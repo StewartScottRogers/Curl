@@ -23,19 +23,23 @@ internal sealed class RoutingFtpProtocolHandler(IProtocolHandler httpHandler, IP
     /// <summary>The one scheme an HTTP proxy forwards.</summary>
     private const string FtpScheme = "ftp";
 
+    /// <summary>The scheme of the protocol a forwarded transfer is performed with.</summary>
+    private const string ForwardingScheme = "http";
+
     /// <inheritdoc />
     public IReadOnlyCollection<string> SupportedSchemes => ftpHandler.SupportedSchemes;
 
     /// <summary>
     /// Performs a forwarded <c>ftp</c> transfer with the HTTP handler, and any other with the
-    /// FTP handler.
+    /// FTP handler. A forwarded transfer's result, successful or not, names <c>http</c> as its
+    /// <see cref="TransferResult.ConnectionScheme" />, as curl reports it (measured, BL-6098).
     /// </summary>
     /// <param name="context">The transfer to perform.</param>
     /// <returns>The result of the handler the transfer was routed to.</returns>
-    public ValueTask<TransferResult> ExecuteAsync(ITransferContext context) =>
+    public async ValueTask<TransferResult> ExecuteAsync(ITransferContext context) =>
         IsForwarded(context)
-            ? httpHandler.ExecuteAsync(context)
-            : ftpHandler.ExecuteAsync(context);
+            ? (await httpHandler.ExecuteAsync(context).ConfigureAwait(false)) with { ConnectionScheme = ForwardingScheme }
+            : await ftpHandler.ExecuteAsync(context).ConfigureAwait(false);
 
     /// <summary>Tells whether the transfer is an <c>ftp</c> one through an HTTP proxy without <c>-p</c>.</summary>
     private static bool IsForwarded(ITransferContext context) =>

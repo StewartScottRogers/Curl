@@ -38,14 +38,18 @@ internal static partial class TransferInfoFromReport
     };
 
     /// <summary>
-    /// The scheme <c>%{scheme}</c> prints for a transfer of <paramref name="requestUrl" />: the URL's, in lower case, or
+    /// The scheme <c>%{scheme}</c> prints for a transfer of <paramref name="requestUrl" />: the result's
+    /// <see cref="TransferResult.ConnectionScheme" /> when it names one, else the URL's, in lower case, or
     /// <see langword="null" /> (printed as nothing) when the URL cannot be parsed or no handler serves its scheme, as
     /// curl 8.21.0 prints it for <c>dict://exa mple.com/</c> and <c>xyz://a/b</c>.
     /// </summary>
     /// <param name="requestUrl">The URL, with any <c>-G</c> / <c>--url-query</c> query.</param>
     /// <param name="result">The transfer's result.</param>
     /// <returns>The scheme, or <see langword="null" />.</returns>
-    internal static string? RequestSchemeOf(string requestUrl, TransferResult result)
+    internal static string? RequestSchemeOf(string requestUrl, TransferResult result) =>
+        result.ConnectionScheme ?? UrlRequestSchemeOf(requestUrl, result);
+
+    private static string? UrlRequestSchemeOf(string requestUrl, TransferResult result)
     {
         if (RedirectRefused(result))
         {
@@ -62,9 +66,15 @@ internal static partial class TransferInfoFromReport
     /// <paramref name="info" /> with the scheme and <c>CURLPROTO_*</c> bit libcurl's handle keeps from its last connection:
     /// the effective URL's, except that a redirect refused by <c>CURLOPT_REDIR_PROTOCOLS</c> never reaches its target, so
     /// the transfer's own URL's stay (<c>file://</c> redirect from http answers http and 1), and a <c>file://</c> transfer
-    /// whose file cannot be read, which has no report, answers its URL's (<c>file</c> and 1024).
+    /// whose file cannot be read, which has no report, answers its URL's (<c>file</c> and 1024). A result that names its
+    /// <see cref="TransferResult.ConnectionScheme" /> answers that one, with or without a report.
     /// </summary>
-    private static TransferInfo WithSchemeAndProtocol(TransferInfo info, TransferResult result, string requestUrl, string effectiveUrl)
+    private static TransferInfo WithSchemeAndProtocol(TransferInfo info, TransferResult result, string requestUrl, string effectiveUrl) =>
+        result.ConnectionScheme is { } connectionScheme
+            ? WithScheme(info, connectionScheme)
+            : WithUrlSchemeAndProtocol(info, result, requestUrl, effectiveUrl);
+
+    private static TransferInfo WithUrlSchemeAndProtocol(TransferInfo info, TransferResult result, string requestUrl, string effectiveUrl)
     {
         if (result.Report is null && result.ExitCode != CurlExitCode.FileCouldntReadFile)
         {
