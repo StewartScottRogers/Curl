@@ -32,3 +32,4 @@ Found while doing BL-6097 (2026-11-28, Windows). `curl -x socks5://nonexistent.i
 ## Log
 
 - 2026-11-28: Created.
+- 2026-11-28: Backlog -> Doing. Criteria at claim: e000de79 48cc034b d08bff81 3d836d5e.
