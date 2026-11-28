@@ -101,7 +101,7 @@ internal sealed class EndPointReportingProtocolHandler(IProtocolHandler handler,
             return StartedFrom(result, own, TimedFrom(result, context, own.Started));
         }
 
-        return result with { Report = TimedReport(report, result.IsSuccess, context, TimedFrom(result, context, started), UploadSizeOf(report, result.IsSuccess, uploaded)) };
+        return result with { Report = TimedReport(report, result, context, TimedFrom(result, context, started), UploadSizeOf(report, result.IsSuccess, uploaded)) };
     }
 
     // A failure with no report stays without one (BL-5421), unless it is a connect failure curl times.
@@ -121,17 +121,31 @@ internal sealed class EndPointReportingProtocolHandler(IProtocolHandler handler,
         started == own.Started ? result : result with { Report = result.Report! with { Timings = own with { Started = started } } };
 
     // The report with its timings and upload size, and a UDP channel's local end when the scheme reports one (BL-5493).
-    private TransferReport TimedReport(TransferReport report, bool succeeded, ITransferContext context, long started, long uploadSize)
+    private TransferReport TimedReport(TransferReport report, TransferResult result, ITransferContext context, long started, long uploadSize)
     {
         long completed = context.TimeProvider.GetTimestamp();
         if (!ReportsPhases(context))
         {
-            return report with { Timings = new TransferTimings(started, recorder.FirstConnectTimings, null, null, null, completed), UploadSize = uploadSize };
+            return report with { Timings = UnphasedTimingsOf(context, result.ExitCode, started, completed), UploadSize = uploadSize };
         }
 
-        TransferTimings timings = PhaseTimingsOf(context, started, succeeded, completed);
+        TransferTimings timings = PhaseTimingsOf(context, started, result.IsSuccess, completed);
         return report with { Timings = timings, UploadSize = uploadSize, LocalEndPoint = report.LocalEndPoint ?? recorder.DatagramLocalEndPoint };
     }
+
+    // The timings of a transfer that reports no phases. One of curl's own whose connect failed stamps pretransfer, posttransfer and starttransfer at the end (measured, BL-6097).
+    private TransferTimings UnphasedTimingsOf(ITransferContext context, CurlExitCode exitCode, long started, long completed)
+    {
+        long? atEnd = IsFailedConnectOfCurlsOwnScheme(context, exitCode) ? completed : null;
+        return new TransferTimings(started, recorder.FirstConnectTimings, atEnd, atEnd, atEnd, completed);
+    }
+
+    // A connect that failed opened no connection and no UDP channel. HTTP times itself, and an extension's scheme keeps ADR-1478's phases.
+    private bool IsFailedConnectOfCurlsOwnScheme(ITransferContext context, CurlExitCode exitCode) =>
+        IsConnectFailureExitCode(exitCode) && !OpenedAnything() && !CountsItsConnections(context) && !IsExtendedScheme(context.Url);
+
+    private static bool IsConnectFailureExitCode(CurlExitCode exitCode) =>
+        exitCode is CurlExitCode.CouldntResolveProxy or CurlExitCode.CouldntResolveHost or CurlExitCode.CouldntConnect or CurlExitCode.OperationTimedOut;
 
     // curl's own schemes stamp pretransfer and starttransfer at the end (measured, BL-515). An extension's are ready once the first connection is set up and receive their first byte at the first body write, the end standing in for either that did not happen on a success, and for the setup on any (ADR-1478).
     private TransferTimings PhaseTimingsOf(ITransferContext context, long started, bool succeeded, long completed)
@@ -152,7 +166,10 @@ internal sealed class EndPointReportingProtocolHandler(IProtocolHandler handler,
 
     // A scheme whose handler times nothing itself reports the transfer's phases (PhaseTimingsOf), as curl does for every scheme. HTTP times itself, and TFTP's unconnected socket reports no local end and no phases (measured, BL-515, BL-5493).
     private bool ReportsPhases(ITransferContext context) =>
-        context.Url.Scheme is not ("http" or "https" or "tftp") && (recorder.FirstConnectTimings is not null || recorder.DatagramOpenedAt is not null);
+        context.Url.Scheme is not ("http" or "https" or "tftp") && OpenedAnything();
+
+    // Whether the transfer opened a connection or a UDP channel through the recording connectors.
+    private bool OpenedAnything() => recorder.FirstConnectTimings is not null || recorder.DatagramOpenedAt is not null;
 
     // The first connection's timings, else a UDP channel's: connected when it opened, within the transfer.
     private ConnectTimings? ConnectTimingsOf(long started, long completed)
