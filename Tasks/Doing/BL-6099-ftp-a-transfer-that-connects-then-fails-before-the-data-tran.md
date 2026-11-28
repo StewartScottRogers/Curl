@@ -32,3 +32,4 @@ Found while doing BL-6097 (2026-11-28, Windows, real curl 8.22.0 Schannel, `Reco
 ## Log
 
 - 2026-11-28: Created.
+- 2026-11-28: Backlog -> Doing. Criteria at claim: eee72959 48cc034b d08bff81 3d836d5e.
