@@ -5,10 +5,10 @@ priority: Low
 assignee: Claude
 pipeline: feature
 depends-on: [BL-6019, BL-6093]
-touches: [Curl.Engine.UnitLibrary/EndPointReportingProtocolHandler.cs, Curl.Engine.UnitLibrary/ConnectionEndPointRecorder.EndPoints.cs, Curl.Engine.UnitLibrary/TransferPerformer.cs, Curl.Engine.UnitLibrary/TransferContextFactory.cs, Curl.Core.UnitLibrary/MaxTimeWatchdog.cs, Curl.Core.UnitTests/MaxTimeWatchdogTests.cs, Curl.Engine.UnitTests/EndPointReportingProtocolHandlerTimingsTests.cs, Curl.Engine.UnitTests/EndPointReportingProtocolHandlerTests.cs, Curl.Engine.UnitTests/TransferPerformerTests.cs, Curl.Engine.UnitTests/TransferContextFactoryTests.cs, Curl.Engine.UnitTests/Ext097ReceiveTimingsTests.cs]
+touches: [Curl.Engine.UnitLibrary/EndPointReportingProtocolHandler.cs, Curl.Engine.UnitLibrary/ConnectionEndPointRecorder.EndPoints.cs, Curl.Engine.UnitLibrary/TransferPerformer.cs, Curl.Engine.UnitLibrary/TransferContextFactory.cs, Curl.Core.UnitLibrary/MaxTimeWatchdog.cs, Curl.Core.UnitTests/MaxTimeWatchdogTests.cs, Curl.Engine.UnitTests/EndPointReportingProtocolHandlerTimingsTests.cs, Curl.Engine.UnitTests/EndPointReportingProtocolHandlerTests.cs, Curl.Engine.UnitTests/TransferPerformerTests.cs, Curl.Engine.UnitTests/TransferContextFactoryTests.cs, Curl.Engine.UnitTests/Ext097ReceiveTimingsTests.cs, Curl.Engine.UnitLibrary/FirstWriteStampingStream.cs]
 requirement: none
 created: 2026-11-28
-completed:
+completed: 2026-11-28
 ---
 # BL-6094 — Stamp pretransfer at setup and starttransfer at first byte for an extended protocol receive ended by -m (EXT-097, part 2)
 
@@ -37,17 +37,22 @@ needs a first-write stamp on the output stream (the wrapped output of
 
 ## Acceptance criteria
 
-- [ ] The NATS receive repro prints `pt` under 1 and `st` greater than 2 and less than `t`.
-- [ ] A focused unit test in `Curl.Engine.UnitTests` pins both stamps for an extended scheme, and one pins that a curl scheme still stamps both at the end (ADR-0482).
-- [ ] `Measure-CodeQuality.ps1` reports no member this task changes or adds outside a gate.
-- [ ] `dotnet build` is clean and the fast tests pass.
+- [x] The NATS receive repro prints `pt` under 1 and `st` greater than 2 and less than `t`.
+- [x] A focused unit test in `Curl.Engine.UnitTests` pins both stamps for an extended scheme, and one pins that a curl scheme still stamps both at the end (ADR-0482).
+- [x] `Measure-CodeQuality.ps1` reports no member this task changes or adds outside a gate.
+- [x] `dotnet build` is clean and the fast tests pass.
 
 ## Notes
 
 Split from BL-6033. Depends on BL-6093 because both change
 `EndPointReportingProtocolHandler.cs`.
 
+Done (ADR-1478): `TransferContextFactory` wraps an extended schemes body output in the new `FirstWriteStampingStream.cs` (added to `touches`; BL-6098, the other task in Doing, does not name it), and `EndPointReportingProtocolHandler` takes pretransfer from the connection setup and starttransfer from that stamp. This holds for a successful extended transfer too, so the Redis end-stamp test (BL-5493) now uses `dict`, a curl scheme. `TransferPerformer` needed no change.
+
+Measured against a PowerShell NATS stand-in: `[pt=0.297098 st=2.905444 t=5.035918]`, exit 28. Quality run for `Curl.Engine.UnitLibrary`: 0 failing members. `dotnet build` clean, fast tests green. The new tests are platform-neutral.
+
 ## Log
 
 - 2026-11-28: Created.
 - 2026-11-28: Backlog -> Doing. Criteria at claim: 93495ac0 57a4eb97 d08bff81 3d836d5e.
+- 2026-11-28: Doing -> Done. An extended protocol receive ended by -m reports pretransfer at setup and starttransfer at the first body write (ADR-1478)
