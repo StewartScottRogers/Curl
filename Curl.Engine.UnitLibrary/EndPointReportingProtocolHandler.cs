@@ -47,7 +47,7 @@ internal sealed class EndPointReportingProtocolHandler(IProtocolHandler handler,
     {
         recorder.Clear(context.Http?.RedirectsFollowed > 0);
         recorder.TransferClock = context.TimeProvider;
-        recorder.ReportsEndPointsOfFailedConnects = IsExtendedScheme(context);
+        recorder.ReportsEndPointsOfFailedConnects = IsExtendedScheme(context.Url);
         long started = context.TimeProvider.GetTimestamp();
         long uploadStart = UploadPosition(context);
         TransferResult result;
@@ -74,9 +74,15 @@ internal sealed class EndPointReportingProtocolHandler(IProtocolHandler handler,
         return StampTimingsAndUploadSize(result, context, started, UploadedBy(context, UploadPosition(context) - uploadStart, result.IsSuccess));
     }
 
-    // A scheme curl itself does not serve is an extension's, which reports the end points of a TLS handshake -m ended (EXT-097, ADR-1475).
-    private static bool IsExtendedScheme(ITransferContext context) =>
-        !ManagedCurlVersion.Protocols.Contains(context.Url.Scheme, StringComparer.OrdinalIgnoreCase);
+    /// <summary>
+    /// Gets whether <paramref name="url" />'s scheme is one curl itself does not serve, so an extension's:
+    /// it reports the end points of a TLS handshake <c>-m</c> ended (EXT-097, ADR-1475) and, when its
+    /// handler times nothing itself, the setup and first-byte times (ADR-1478).
+    /// </summary>
+    /// <param name="url">The transfer's URL.</param>
+    /// <returns><see langword="true" /> for an extension's scheme.</returns>
+    internal static bool IsExtendedScheme(CurlUrl url) =>
+        !ManagedCurlVersion.Protocols.Contains(url.Scheme, StringComparer.OrdinalIgnoreCase);
 
     // Only the HTTP handler counts its connections on its report; every other scheme's are counted by the recorder.
     private static bool CountsItsConnections(ITransferContext context) => context.Url.Scheme is "http" or "https";
@@ -123,11 +129,28 @@ internal sealed class EndPointReportingProtocolHandler(IProtocolHandler handler,
             return report with { Timings = new TransferTimings(started, recorder.FirstConnectTimings, null, null, null, completed), UploadSize = uploadSize };
         }
 
-        TransferTimings timings = new(started, ConnectTimingsOf(started, completed), completed, null, succeeded ? completed : null, completed);
+        TransferTimings timings = PhaseTimingsOf(context, started, succeeded, completed);
         return report with { Timings = timings, UploadSize = uploadSize, LocalEndPoint = report.LocalEndPoint ?? recorder.DatagramLocalEndPoint };
     }
 
-    // A scheme whose handler times nothing itself reports the transfer's phases, as curl does for every scheme: pretransfer and starttransfer are the end of the transfer, which reads its first byte as it goes. HTTP times itself, and TFTP's unconnected socket reports no local end and no phases (measured, BL-515, BL-5493).
+    // curl's own schemes stamp pretransfer and starttransfer at the end (measured, BL-515). An extension's are ready once the first connection is set up and receive their first byte at the first body write, the end standing in for either that did not happen on a success, and for the setup on any (ADR-1478).
+    private TransferTimings PhaseTimingsOf(ITransferContext context, long started, bool succeeded, long completed)
+    {
+        ConnectTimings connect = ConnectTimingsOf(started, completed)!;
+        long? atEnd = succeeded ? completed : null;
+        if (!IsExtendedScheme(context.Url))
+        {
+            return new TransferTimings(started, connect, completed, null, atEnd, completed);
+        }
+
+        long ready = Math.Clamp(connect.TlsHandshakeCompleted ?? connect.Connected ?? completed, started, completed);
+        return new TransferTimings(started, connect, ready, null, FirstWriteOf(context) ?? atEnd, completed);
+    }
+
+    // When the context's body output was first written, null for one never written or not stamped.
+    private static long? FirstWriteOf(ITransferContext context) => (context.Output as FirstWriteStampingStream)?.FirstWriteAt;
+
+    // A scheme whose handler times nothing itself reports the transfer's phases (PhaseTimingsOf), as curl does for every scheme. HTTP times itself, and TFTP's unconnected socket reports no local end and no phases (measured, BL-515, BL-5493).
     private bool ReportsPhases(ITransferContext context) =>
         context.Url.Scheme is not ("http" or "https" or "tftp") && (recorder.FirstConnectTimings is not null || recorder.DatagramOpenedAt is not null);
 

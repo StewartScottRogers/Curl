@@ -247,12 +247,12 @@ public sealed class EndPointReportingProtocolHandlerTimingsTests
     }
 
     [TestMethod]
-    public async Task ExecuteAsync_ConnectedRedisTransferSucceeds_ReportsPretransferAndStarttransferAtTheEnd_BL5493()
+    public async Task ExecuteAsync_ConnectedDictTransferSucceeds_ReportsPretransferAndStarttransferAtTheEnd_BL5493()
     {
         ManualTimeProvider time = new();
         ConnectionEndPointRecorder recorder = new();
         EndPointReportingProtocolHandler handler = new(
-            new RecordingProtocolHandler("redis", _ =>
+            new RecordingProtocolHandler("dict", _ =>
             {
                 recorder.Record(null, Remote, false, new ConnectTimings(0, 1, 5, null));
                 time.Advance(20);
@@ -260,7 +260,7 @@ public sealed class EndPointReportingProtocolHandlerTimingsTests
             }),
             recorder);
 
-        TransferResult result = await handler.ExecuteAsync(ContextOf(time));
+        TransferResult result = await handler.ExecuteAsync(ContextOf(time, url: "dict://127.0.0.1/"));
 
         TransferTimings timings = result.Report!.Timings!;
         Assert.AreEqual(timings.Completed, timings.RequestReady);

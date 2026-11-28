@@ -206,7 +206,9 @@ internal sealed class TransferContextFactory(Stream standardInput, TimeProvider?
     /// <c>-T</c> <paramref name="upload" />, and its
     /// <see cref="TransferContext.HeaderOutput" /> is <see cref="HeaderOutputOf" />'s, wrapped by
     /// <paramref name="watchHeaderOutput" /> when given; its <see cref="TransferContext.DumpHeaderOutput" /> is
-    /// <paramref name="headerOutput" />, the <c>-D</c> stream alone, whatever <c>-i</c> says.
+    /// <paramref name="headerOutput" />, the <c>-D</c> stream alone, whatever <c>-i</c> says. For a URL
+    /// whose scheme is an extension's, <see cref="TransferContext.Output" /> is a
+    /// <see cref="FirstWriteStampingStream" />.
     /// </returns>
     internal TransferContext Create(
         EngineTransferSettings settings,
@@ -242,7 +244,7 @@ internal sealed class TransferContextFactory(Stream standardInput, TimeProvider?
         return new()
         {
             Url = url,
-            Output = WatchedOutput(output, lowSpeedWatchdog),
+            Output = StampedOutput(url, WatchedOutput(output, lowSpeedWatchdog)),
             HeaderOutput = transferHeaderOutput,
             DumpHeaderOutput = headerOutput,
             NoBody = transfer.NoBody,
@@ -377,6 +379,10 @@ internal sealed class TransferContextFactory(Stream standardInput, TimeProvider?
     /// <returns>The output the context carries.</returns>
     private static Stream WatchedOutput(Stream output, LowSpeedWatchdog? lowSpeedWatchdog) =>
         lowSpeedWatchdog is null ? output : lowSpeedWatchdog.WatchOutput(output);
+
+    // An extended protocol's handler times nothing itself, so its body output stamps the first write, %{time_starttransfer} (ADR-1478).
+    private Stream StampedOutput(CurlUrl url, Stream output) =>
+        EndPointReportingProtocolHandler.IsExtendedScheme(url) ? new FirstWriteStampingStream(output, clock) : output;
 
     /// <summary>
     /// Gets <paramref name="http" /> storing <c>Alt-Svc</c> headers in <paramref name="altSvc" /> and with the

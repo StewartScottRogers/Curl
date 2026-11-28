@@ -32,6 +32,20 @@ public sealed class TransferContextFactoryTests
     private TestDiagnostics Diagnostics => TestDiagnostics.For(TestContext);
 
     [TestMethod]
+    [DataRow("nats://127.0.0.1/s", true)]
+    [DataRow("dict://127.0.0.1/", false)]
+    public void Create_Context_StampsTheOutputOfAnExtendedSchemeAlone_EXT097(string url, bool stamped)
+    {
+        using MemoryStream standardInput = new();
+        using MemoryStream output = new();
+
+        TransferContext context = new TransferContextFactory(standardInput)
+            .Create(EasyOptionsFromCommandLine.TransferSettingsOf(Parse(url)), HttpOf(url), BehaviourOf(url), TransferOf(url), ProtocolOf(url), ProxyOf(url), AuthenticationOf(url), NetworkOf(url), CurlUrl.Parse(url), output, null, null, null);
+
+        Assert.AreEqual(stamped, context.Output is FirstWriteStampingStream);
+    }
+
+    [TestMethod]
     public void Create_PerTransferValues_AreCopiedAsGiven()
     {
         using MemoryStream standardInput = new();
