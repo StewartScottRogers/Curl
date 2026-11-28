@@ -32,3 +32,4 @@ Found by reading the code while doing BL-6097 (2026-11-28). `ClearEndPoints` nev
 ## Log
 
 - 2026-11-28: Created.
+- 2026-11-28: Backlog -> Doing. Criteria at claim: 38a3aee3 48cc034b d08bff81 3d836d5e.
