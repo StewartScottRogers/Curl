@@ -32,3 +32,4 @@ Measured while doing BL-6127 (2026-11-29, Windows, real curl 8.22.0) with `Recor
 ## Log
 
 - 2026-11-29: Created.
+- 2026-11-29: Backlog -> Doing. Criteria at claim: 64a08bc4 48cc034b d08bff81 3d836d5e.
