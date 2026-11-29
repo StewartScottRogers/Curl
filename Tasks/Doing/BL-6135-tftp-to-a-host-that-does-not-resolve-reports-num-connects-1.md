@@ -37,3 +37,4 @@ and `* closing connection #0`. Curl prints `nc=1` and none of those lines.
 ## Log
 
 - 2026-11-28: Created.
+- 2026-11-28: Backlog -> Doing. Criteria at claim: 38931f69 38c2219b 30d6daac d08bff81 3d836d5e.
