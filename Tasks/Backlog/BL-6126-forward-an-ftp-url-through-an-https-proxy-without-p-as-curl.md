@@ -18,7 +18,7 @@ An `ftp` URL sent through an HTTPS proxy without `-p` is performed as curl perfo
 
 ## Context
 
-Found while doing BL-6098 (2026-11-28, Windows, real curl 8.22.0 Schannel): `-s -x https://nonexistent.invalid:1 -w "%{exitcode}|%{scheme}" ftp://example.test/` prints `5|https` from real curl and `5|ftp` from Curl, so curl appears to forward it as HTTP. Measure the request curl sends to a TLS proxy with `Record-CurlExchange.ps1` first. `RoutingFtpProtocolHandler` forwards only `Http` and `Http10` proxies (ADR-0323, ADR-1478).
+Found while doing BL-6098 (2026-11-28, Windows, real curl 8.22.0 Schannel): `-s -x https://nonexistent.invalid:1 -w "%{exitcode}|%{scheme}" ftp://example.test/` prints `5|https` from real curl and `5|ftp` from Curl, so curl appears to forward it as HTTP. Measure the request curl sends to a TLS proxy with `Record-CurlExchange.ps1` first. `RoutingFtpProtocolHandler` forwards only `Http` and `Http10` proxies (ADR-0323, ADR-1485).
 
 ## Acceptance criteria
 

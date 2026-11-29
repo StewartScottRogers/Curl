@@ -35,7 +35,7 @@ test file in `touches` anew if the fix lands elsewhere.
 
 - Added `Curl.Protocol.Abstractions.UnitLibrary/TransferResult.cs` to `touches`: only the router
   knows a transfer was forwarded, and a failed connect may have no report, so the result carries
-  it (`ConnectionScheme`, ADR-1478). No other task in Doing (BL-6094) names that file.
+  it (`ConnectionScheme`, ADR-1485). No other task in Doing (BL-6094) names that file.
 - Measured (real curl 8.22.0 Schannel): forwarded `ftp` prints `http` when the proxy answers,
   refuses (`7|http`) or cannot be resolved (`5|http`); `-p`, SOCKS and `ftps` keep the URL's.
 - Found beside it and filed: an HTTPS proxy prints `https` (BL-6126); curl does not follow a

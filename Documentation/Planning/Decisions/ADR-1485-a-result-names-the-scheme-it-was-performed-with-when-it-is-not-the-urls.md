@@ -1,4 +1,4 @@
-# ADR-1478: A result names the scheme it was performed with when it is not the URL's
+# ADR-1485: A result names the scheme it was performed with when it is not the URL's
 
 - Status: Accepted
 - Date: 2026-11-28

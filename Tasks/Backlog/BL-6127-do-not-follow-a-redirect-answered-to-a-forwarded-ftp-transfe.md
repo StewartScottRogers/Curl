@@ -18,7 +18,7 @@ Under `-L`, a redirect answered to an `ftp` transfer forwarded through an HTTP p
 
 ## Context
 
-Measured while doing BL-6098 (2026-11-28, Windows, real curl 8.22.0 Schannel) with `Record-CurlExchange.ps1`: `-s -L -x http://127.0.0.1:PORT -w "%{exitcode}|%{scheme}|%{url_effective}|%{response_code}" ftp://example.test/f` answered `302` with `Location: http://example.test/g` prints `0|http|ftp://example.test/f|302` after one request; Curl requests the target and prints `0|http|http://example.test/g|200`. With `--proto-redir =http` and `Location: ftp://example.test/g` curl prints the same `0|...|302`; Curl exits 1 with `1|ftp|ftp://example.test/g|302`. A redirect from an `http` URL to an `ftp` one through the proxy is followed by both. A forwarded result is marked by `TransferResult.ConnectionScheme` (ADR-1478).
+Measured while doing BL-6098 (2026-11-28, Windows, real curl 8.22.0 Schannel) with `Record-CurlExchange.ps1`: `-s -L -x http://127.0.0.1:PORT -w "%{exitcode}|%{scheme}|%{url_effective}|%{response_code}" ftp://example.test/f` answered `302` with `Location: http://example.test/g` prints `0|http|ftp://example.test/f|302` after one request; Curl requests the target and prints `0|http|http://example.test/g|200`. With `--proto-redir =http` and `Location: ftp://example.test/g` curl prints the same `0|...|302`; Curl exits 1 with `1|ftp|ftp://example.test/g|302`. A redirect from an `http` URL to an `ftp` one through the proxy is followed by both. A forwarded result is marked by `TransferResult.ConnectionScheme` (ADR-1485).
 
 ## Acceptance criteria
 
