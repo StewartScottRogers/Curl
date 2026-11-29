@@ -63,10 +63,27 @@ public sealed partial class TcpConnector
         {
             var message = $"Connection timed out after {TimedOutMilliseconds(started, connectLimit)} milliseconds";
             target.Events.ReportInfo(message);
-            return ConnectResult.Failed(CurlExitCode.OperationTimedOut, message, (canceled as CanceledAfterResolveException)?.Timings)
-                .WithTcpConnectedBeforeFailure(canceled.Data.Contains(ConnectResult.TcpConnectedOnCancellationKey))
-                .WithEndPointsBeforeFailure(ConnectResult.CarriedBy(canceled)?.LocalEndPointBeforeFailure, ConnectResult.CarriedBy(canceled)?.RemoteEndPointBeforeFailure);
+            return TimedOutFailure(canceled, message);
         }
+    }
+
+    // The exit 28 failure of a connect its limit ended, carrying the resolve's timings and whatever the cancellation
+    // carried: that the TCP connection was open (STD-231), its end points, and a proxy's reply to the CONNECT (STD-238).
+    private static ConnectResult TimedOutFailure(OperationCanceledException canceled, string message)
+    {
+        var carried = ConnectResult.CarriedBy(canceled) ?? ConnectResult.Failed(CurlExitCode.OperationTimedOut, message);
+        return ConnectResult.Failed(
+                CurlExitCode.OperationTimedOut,
+                message,
+                (canceled as CanceledAfterResolveException)?.Timings,
+                carried.ConnectionNumber,
+                carried.ProxyConnectResponseCode,
+                carried.LastSocketError,
+                carried.ProxyError,
+                carried.ConnectReplyHeadersStored,
+                carried.ProxyConnectHeaderBytes)
+            .WithTcpConnectedBeforeFailure(carried.IsTcpConnectedBeforeFailure)
+            .WithEndPointsBeforeFailure(carried.LocalEndPointBeforeFailure, carried.RemoteEndPointBeforeFailure);
     }
 
     // True when this connect's own timer fired, which on Linux can be a few milliseconds before the clock reads the
