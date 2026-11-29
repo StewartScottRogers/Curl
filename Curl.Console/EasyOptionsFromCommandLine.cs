@@ -96,6 +96,8 @@ internal static class EasyOptionsFromCommandLine
     /// URL <c>-L</c> and <c>--follow</c> are left out, as curl sets <c>CURLOPT_FOLLOWLOCATION</c> by the URL's scheme, so a
     /// redirect an HTTP proxy answers it with is not followed (ADR-1500). <c>--compressed</c> and <c>--tr-encoding</c> are
     /// left out for it the same way, so the proxy is asked for no encoding and none is decoded for them (ADR-1502).
+    /// So are <c>--http1.0</c> and the other HTTP version options, <c>--proxy-header</c>, <c>--http0.9</c> and the value of
+    /// <c>--aws-sigv4</c>, whose request is signed with the default <c>aws:amz</c> (ADR-1504).
     /// </summary>
     /// <param name="options">The parsed command line.</param>
     /// <param name="url">The transfer's URL, or <see langword="null" /> where nothing is requested of a server.</param>
@@ -125,7 +127,8 @@ internal static class EasyOptionsFromCommandLine
             HttpRequestOptionsMapping.HappyEyeballsTimeoutOf(options.HappyEyeballsTimeout),
             url => QueryUrl.Append(url, options),
             IgnoresFollowLocation: url?.Scheme == "ftp",
-            IgnoresEncodingRequests: url?.Scheme == "ftp");
+            IgnoresEncodingRequests: url?.Scheme == "ftp",
+            IgnoresHttpOnlyOptions: url?.Scheme == "ftp");
 
     // XMPP puts the body into an XML stream, which is UTF-8, so typed text must not go out in the ANSI code page;
     // every other scheme gets the bytes curl sends.
