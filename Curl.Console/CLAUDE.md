@@ -284,7 +284,9 @@ comes first (BL-6163, ADR-1515). A result that ends a serial run without
 the running transfers finish. As curl 8.22.0 sets up `--parallel-max` plus one transfers before it
 performs any, `ParallelRun` holds that first batch unstarted, opening each `-D` file, making each
 `--create-dirs` output directory and then opening each `-T` file as it is held (a `-D` file is created,
-or truncated for its group's first transfer, then); a
+or truncated for its group's first transfer, then; a seekable one is closed again for its transfer to
+reopen, and one that cannot be sought, as a named pipe cannot, is kept open for the transfer, so its
+reader is not ended, and closed at the run's end if no transfer took it, BL-6159); a
 setup failure among them abandons the batch, nothing starts and each held transfer is reported with
 the failure's code (a `-T` failure of the extra transfer past `--parallel-max` starts the others, a
 `-D` or directory failure of it does not, and the `--libcurl` source holds nothing of a `-D` or

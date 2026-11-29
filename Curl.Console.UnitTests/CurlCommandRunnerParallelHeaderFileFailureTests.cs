@@ -121,15 +121,64 @@ public sealed class CurlCommandRunnerParallelHeaderFileFailureTests
         Assert.DoesNotContain("http://h.test/failing", source, StringComparison.Ordinal);
     }
 
-    private Task<int> RunAsync(string[] arguments) =>
+    [TestMethod]
+    public async Task RunAsync_FirstBatchHeaderFileThatCannotBeSought_OpensItOnceAndWritesTheHeadThere()
+    {
+        files.UnseekablePaths.Add("pipe");
+
+        int exitCode = await RunAsync(["-Z", "-sS", "-D", "pipe", "http://h.test/a"], WritingHeads());
+
+        Assert.AreEqual(0, exitCode);
+        Assert.HasCount(1, files.WriteModes);
+        Assert.AreEqual("head of /a\r\n", Encoding.UTF8.GetString(files.Written["pipe"].ToArray()));
+        Assert.IsFalse(files.Written["pipe"].CanWrite);
+    }
+
+    [TestMethod]
+    public async Task RunAsync_BatchAbandonedAfterAnUnseekableHeaderFileOpened_ClosesIt()
+    {
+        files.UnseekablePaths.Add("pipe");
+
+        int exitCode = await RunAsync(
+            ["-Z", "-sS", "-D", "pipe", "http://h.test/ok", "--next", "-sS", "-D", "nodir/h", "http://h.test/a"]);
+
+        Assert.AreEqual(23, exitCode);
+        Assert.HasCount(2, files.WriteModes);
+        Assert.IsFalse(files.Written["pipe"].CanWrite);
+    }
+
+    [TestMethod]
+    public async Task RunAsync_TwoFirstBatchTransfersSharingARegularHeaderFile_WriteBothHeads()
+    {
+        InMemoryFileSystem appending = new() { AppendsToWrittenContent = true };
+
+        int exitCode = await RunAsync(
+            ["-Z", "--parallel-max", "1", "-sS", "-D", "heads", "http://h.test/a", "http://h.test/b"],
+            WritingHeads(),
+            appending);
+
+        Assert.AreEqual(0, exitCode);
+        Assert.AreEqual("head of /a\r\nhead of /b\r\n", Encoding.UTF8.GetString(appending.Written["heads"].ToArray()));
+    }
+
+    private static RecordingProtocolHandler WritingHeads() =>
+        new("http", async context =>
+        {
+            await context.HeaderOutput!.WriteAsync(
+                Encoding.UTF8.GetBytes($"head of {context.Url.AbsolutePath}\r\n"),
+                context.CancellationToken);
+            return TransferResult.Success(0);
+        });
+
+    private Task<int> RunAsync(string[] arguments, RecordingProtocolHandler? handler = null, InMemoryFileSystem? fileSystem = null) =>
         new CurlCommandRunner(
-                _ => new TransferDispatch(new ProtocolDispatcher([http])),
-                files,
-                files,
+                _ => new TransferDispatch(new ProtocolDispatcher([handler ?? http])),
+                fileSystem ?? files,
+                fileSystem ?? files,
                 standardOutput,
                 standardError,
                 new MemoryStream(),
                 runsOnWindows: true,
-                outputPaths: files)
+                outputPaths: fileSystem ?? files)
             .RunAsync(arguments);
 }

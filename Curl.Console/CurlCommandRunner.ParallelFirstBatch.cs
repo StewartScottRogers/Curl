@@ -17,6 +17,12 @@ internal sealed partial class CurlCommandRunner
     private RunningTransferState? stateWhoseHeaderFileAbandonedFirstBatch;
 
     /// <summary>
+    /// The transfers of a <c>-Z</c> run's first batch whose <c>-D</c> file was kept open at set-up
+    /// (<see cref="CloseOrKeepSetUpHeaderStreamAsync" />).
+    /// </summary>
+    private readonly List<RunningTransferState> statesKeepingAHeaderStream = [];
+
+    /// <summary>
     /// Holds a transfer of a <c>-Z</c> run's first batch unstarted, as curl 8.22.0 sets up
     /// <c>--parallel-max</c> plus one transfers before it performs any: its <c>-D</c> file is opened, its
     /// <c>--create-dirs</c> output directories are made and then its <c>-T</c> file is opened and its <c>-F</c> form
@@ -87,9 +93,10 @@ internal sealed partial class CurlCommandRunner
     }
 
     /// <summary>
-    /// Opens the <c>-D</c> file of a transfer in a <c>-Z</c> run's first batch and closes it, as curl 8.22.0 opens
-    /// it while setting the transfer up, creating it, or truncating it for its option group's first transfer. One
-    /// that cannot be opened is reported as the transfer reports it (<see cref="OpenHeaderFileAsync" />).
+    /// Opens the <c>-D</c> file of a transfer in a <c>-Z</c> run's first batch, as curl 8.22.0 opens it while setting
+    /// the transfer up, creating it, or truncating it for its option group's first transfer, and then closes or keeps
+    /// it (<see cref="CloseOrKeepSetUpHeaderStreamAsync" />). One that cannot be opened is reported as the transfer
+    /// reports it (<see cref="OpenHeaderFileAsync" />).
     /// </summary>
     /// <param name="options">The transfer's option group.</param>
     /// <param name="transfer">The transfer.</param>
@@ -109,10 +116,47 @@ internal sealed partial class CurlCommandRunner
         (Stream? headerStream, TransferResult? failure) = await OpenHeaderFileAsync(options, transfer, headerFile).ConfigureAwait(false);
         if (headerStream is not null)
         {
-            await new WriteFailureIgnoringStream(headerStream).DisposeAsync().ConfigureAwait(false);
+            await CloseOrKeepSetUpHeaderStreamAsync(headerStream, state).ConfigureAwait(false);
         }
 
         return failure;
+    }
+
+    /// <summary>
+    /// Closes a <c>-D</c> file just opened at set-up when it can be sought, as a regular file can: its transfer opens
+    /// it again, so that it appends after what earlier transfers wrote to it. One that cannot be sought, as a named
+    /// pipe cannot, is kept open for the transfer, because curl 8.22.0 opens it once and a close would end its
+    /// reader (BL-6159).
+    /// </summary>
+    /// <param name="headerStream">The open <c>-D</c> file.</param>
+    /// <param name="state">The transfer's state.</param>
+    /// <returns>A task that completes when the file is closed or kept.</returns>
+    private async Task CloseOrKeepSetUpHeaderStreamAsync(Stream headerStream, RunningTransferState state)
+    {
+        if (headerStream.CanSeek)
+        {
+            await new WriteFailureIgnoringStream(headerStream).DisposeAsync().ConfigureAwait(false);
+            return;
+        }
+
+        state.HeaderStreamKeptFromSetup = headerStream;
+        statesKeepingAHeaderStream.Add(state);
+    }
+
+    /// <summary>
+    /// Closes each <c>-D</c> file kept open from set-up whose transfer never took it, as one of an abandoned first
+    /// batch does not.
+    /// </summary>
+    /// <returns>A task that completes when they are closed.</returns>
+    private async Task CloseHeaderStreamsNoTransferTookAsync()
+    {
+        foreach (RunningTransferState state in statesKeepingAHeaderStream)
+        {
+            if (state.TakeHeaderStreamKeptFromSetup() is { } headerStream)
+            {
+                await new WriteFailureIgnoringStream(headerStream).DisposeAsync().ConfigureAwait(false);
+            }
+        }
     }
 
     /// <summary>

@@ -60,8 +60,9 @@ internal sealed partial class CurlCommandRunner
     }
 
     /// <summary>
-    /// Opens the <c>-D</c> file (<see cref="OpenHeaderFileAsync" />), performs the transfer with its
-    /// header lines going there, and closes the file.
+    /// Opens the <c>-D</c> file (<see cref="OpenHeaderFileAsync" />), or takes the one a <c>-Z</c> run's first batch
+    /// kept open for the transfer (<see cref="RunningTransferState.HeaderStreamKeptFromSetup" />), performs the
+    /// transfer with its header lines going there, and closes the file.
     /// </summary>
     /// <param name="dispatch">Performs the transfer with the handler for its scheme, after its warning lines.</param>
     /// <param name="options">The accepted command line.</param>
@@ -81,7 +82,9 @@ internal sealed partial class CurlCommandRunner
         UrlTransfer transfer,
         string headerFile)
     {
-        (Stream? headerStream, TransferResult? failure) = await OpenHeaderFileAsync(options, transfer, headerFile).ConfigureAwait(false);
+        (Stream? headerStream, TransferResult? failure) = Running.TakeHeaderStreamKeptFromSetup() is { } kept
+            ? (kept, null)
+            : await OpenHeaderFileAsync(options, transfer, headerFile).ConfigureAwait(false);
         if (headerStream is null)
         {
             return failure!;

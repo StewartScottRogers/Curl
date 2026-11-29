@@ -194,6 +194,24 @@ internal sealed class RunningTransferState(
     internal string? OutputFileOpenWarning { get; set; }
 
     /// <summary>
+    /// Gets or sets the <c>-D</c> file opened while a <c>-Z</c> run's first batch was set up and kept open for the
+    /// transfer because it cannot be sought, as a named pipe cannot, whose reader a close would end;
+    /// <see langword="null" /> when none was kept or it has been taken (<see cref="TakeHeaderStreamKeptFromSetup" />).
+    /// </summary>
+    internal Stream? HeaderStreamKeptFromSetup { get; set; }
+
+    /// <summary>
+    /// Takes <see cref="HeaderStreamKeptFromSetup" />, which the caller then closes.
+    /// </summary>
+    /// <returns>The stream, or <see langword="null" /> when there is none to take.</returns>
+    internal Stream? TakeHeaderStreamKeptFromSetup()
+    {
+        Stream? kept = HeaderStreamKeptFromSetup;
+        HeaderStreamKeptFromSetup = null;
+        return kept;
+    }
+
+    /// <summary>
     /// Gets or sets the transfer's <c>-o</c> file, which <see cref="OutputFileOpenFailureTransferEvents" /> asks
     /// whether it could be opened; <see langword="null" /> when the body goes elsewhere.
     /// </summary>
