@@ -1,5 +1,5 @@
 ---
-id: BL-6137
+id: BL-6142
 title: Send no Accept-Encoding under --compressed for an ftp URL forwarded through a proxy, as curl sends none
 priority: Low
 assignee: Claude
@@ -10,7 +10,7 @@ requirement: none
 created: 2026-11-29
 completed:
 ---
-# BL-6137 — Send no Accept-Encoding under --compressed for an ftp URL forwarded through a proxy, as curl sends none
+# BL-6142 — Send no Accept-Encoding under --compressed for an ftp URL forwarded through a proxy, as curl sends none
 
 ## Goal
 
