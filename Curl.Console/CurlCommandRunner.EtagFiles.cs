@@ -1,0 +1,205 @@
+using Curl.Authentication;
+using Curl.Cli;
+using Curl.Protocol.Abstractions;
+
+namespace Curl.Console;
+
+// --etag-compare and --etag-save.
+internal sealed partial class CurlCommandRunner
+{
+    /// <summary>The <c>If-None-Match</c> line <c>--etag-compare</c> sends for a file that is missing or empty.</summary>
+    private const string EmptyIfNoneMatchHeader = "If-None-Match: \"\"";
+
+    /// <summary>
+    /// The <c>If-None-Match</c> lines <c>--etag-compare</c> has added to each option group, one per
+    /// transfer started, as curl 8.21.0 adds them to the group's header list (BL-619 Notes). Locked
+    /// while read or changed, as <c>-Z</c> transfers start at once.
+    /// </summary>
+    private readonly Dictionary<CommandLineOptions, List<string>> ifNoneMatchHeadersByGroup = [];
+
+    /// <summary>
+    /// Sets the transfer up for <c>--etag-compare</c> and <c>--etag-save</c>, in that order, as curl 8.21.0
+    /// does before it connects: the compare file's <c>If-None-Match</c> line joins the group's
+    /// (<see cref="AddIfNoneMatchHeader" />), and the save file is created, or kept as it is, and chosen as
+    /// where the transfer's ETag goes (measured 2026-09-29, BL-619 Notes).
+    /// </summary>
+    /// <param name="options">The transfer's option group.</param>
+    /// <returns>
+    /// <see langword="null" /> when the transfer goes ahead; <see cref="CannotCreateDirectoryFailure" /> when a
+    /// <c>--create-dirs</c> directory of the save file cannot be made, or <see cref="EtagSaveFileSkippedTransfer" />
+    /// when the save file cannot be created.
+    /// </returns>
+    private async Task<TransferResult?> PrepareEtagFilesAsync(CommandLineOptions options)
+    {
+        if (options.EtagCompareFile is { } compareFile)
+        {
+            string header = await ReadIfNoneMatchHeaderAsync(options, compareFile).ConfigureAwait(false);
+            IReadOnlyList<string> headers = AddIfNoneMatchHeader(options, header);
+            Running.IfNoneMatchHeaders = headers;
+            UpdateLibcurlTransfer(entry => entry with { IfNoneMatchHeaders = headers });
+        }
+
+        return options.EtagSaveFile is { } saveFile
+            ? await PrepareEtagSaveFileAsync(options, saveFile).ConfigureAwait(false)
+            : null;
+    }
+
+    /// <summary>
+    /// Reads the <c>--etag-compare</c> file into the <c>If-None-Match</c> line curl 8.21.0 sends: its bytes with
+    /// every carriage return and line feed dropped, so several lines run together, or <c>""</c> when the file is
+    /// empty or cannot be opened, after <c>Warning: Failed to open &lt;file&gt;: &lt;reason&gt;</c> unless <c>-s</c>
+    /// was given (measured 2026-09-29, BL-619 Notes). The bytes are read as the platform's command-line text,
+    /// which is what the header is sent in.
+    /// </summary>
+    /// <param name="options">The transfer's option group.</param>
+    /// <param name="compareFile">The <c>--etag-compare</c> value.</param>
+    /// <returns>The header line.</returns>
+    private async Task<string> ReadIfNoneMatchHeaderAsync(CommandLineOptions options, string compareFile)
+    {
+        FileOpenResult opened = await fileSystem.OpenForReadAsync(compareFile, CancellationToken.None).ConfigureAwait(false);
+        if (opened.Content is not { } content)
+        {
+            await WriteWarningUnlessSilentAsync(options, $"Warning: Failed to open {compareFile}: {OutputFileOpenWarning.ReasonFor(opened.Status)}")
+                .ConfigureAwait(false);
+            return EmptyIfNoneMatchHeader;
+        }
+
+        using MemoryStream read = new();
+        await using (content.ConfigureAwait(false))
+        {
+            await content.CopyToAsync(read).ConfigureAwait(false);
+        }
+
+        byte[] etag = [.. read.ToArray().Where(value => value is not ((byte)'\r' or (byte)'\n'))];
+        return etag.Length == 0
+            ? EmptyIfNoneMatchHeader
+            : "If-None-Match: " + CredentialEncoding.ForPlatform(runsOnWindows).GetString(etag);
+    }
+
+    /// <summary>
+    /// Adds <paramref name="header" /> to the <c>If-None-Match</c> lines of <paramref name="options" />'s group.
+    /// </summary>
+    /// <param name="options">The transfer's option group.</param>
+    /// <param name="header">The line this transfer adds.</param>
+    /// <returns>Every line the group has added so far, this one last.</returns>
+    private IReadOnlyList<string> AddIfNoneMatchHeader(CommandLineOptions options, string header)
+    {
+        lock (ifNoneMatchHeadersByGroup)
+        {
+            if (!ifNoneMatchHeadersByGroup.TryGetValue(options, out List<string>? headers))
+            {
+                headers = [];
+                ifNoneMatchHeadersByGroup[options] = headers;
+            }
+
+            headers.Add(header);
+            return [.. headers];
+        }
+    }
+
+    /// <summary>
+    /// Chooses where the transfer's ETag goes: standard output for <c>-</c>; otherwise the file, which is
+    /// created now if it is missing, its <c>--create-dirs</c> directories first, and otherwise kept as it
+    /// is until an ETag arrives, as curl 8.21.0 opens it for appending before it connects. A file that cannot
+    /// be created skips the transfer, after
+    /// <c>Warning: Failed creating file for saving etags: "&lt;file&gt;". Skip this transfer</c> unless
+    /// <c>-s</c> was given (measured 2026-09-29, BL-619 Notes).
+    /// </summary>
+    /// <param name="options">The transfer's option group.</param>
+    /// <param name="saveFile">The <c>--etag-save</c> value.</param>
+    /// <returns>
+    /// <see langword="null" /> when the transfer goes ahead; otherwise <see cref="CannotCreateDirectoryFailure" />
+    /// or <see cref="EtagSaveFileSkippedTransfer" />.
+    /// </returns>
+    private async Task<TransferResult?> PrepareEtagSaveFileAsync(CommandLineOptions options, string saveFile)
+    {
+        if (saveFile == StandardOutputHeaderFile)
+        {
+            Running.SaveEtag = SaveEtagToStandardOutputAsync;
+            return null;
+        }
+
+        if (options.CreateDirectories
+            && OutputFileDirectories.CreateLeadingDirectories(OutputPaths, saveFile, runsOnWindows) is { } failure)
+        {
+            return await ReportCannotCreateDirectoryAsync(options, failure).ConfigureAwait(false);
+        }
+
+        if (await CreateEtagSaveFileAsync(saveFile).ConfigureAwait(false) is not { } created)
+        {
+            await WriteWarningUnlessSilentAsync(options, $"Warning: Failed creating file for saving etags: \"{saveFile}\". Skip this transfer")
+                .ConfigureAwait(false);
+            return EtagSaveFileSkippedTransfer;
+        }
+
+        await created.DisposeAsync().ConfigureAwait(false);
+        Running.SaveEtag = (etagLine, cancellationToken) => SaveEtagToFileAsync(saveFile, etagLine, cancellationToken);
+        return null;
+    }
+
+    /// <summary>
+    /// Opens the <c>--etag-save</c> file for appending, creating it when it is missing, unless on Windows
+    /// it is the open <c>--stderr</c> file (<see cref="IsOpenStandardErrorFileOnWindows" />).
+    /// </summary>
+    /// <param name="saveFile">The <c>--etag-save</c> file.</param>
+    /// <returns>The opened file, or <see langword="null" /> when it cannot be opened.</returns>
+    private async Task<Stream?> CreateEtagSaveFileAsync(string saveFile)
+    {
+        if (IsOpenStandardErrorFileOnWindows(saveFile))
+        {
+            return null;
+        }
+
+        FileOpenResult opened = await fileSystem
+            .OpenForWriteAsync(saveFile, FileWriteMode.Append, DeferredOutputFileStream.CreateMode, CancellationToken.None)
+            .ConfigureAwait(false);
+        return opened.Content;
+    }
+
+    /// <summary>
+    /// Tells whether, on Windows, <paramref name="path" /> names the file an <c>--stderr</c> holds open,
+    /// which curl 8.22.0's Schannel build cannot open again for <c>--etag-save</c>, so it skips the
+    /// transfer and exits 26 (AF-0538, ADR-1221). Windows paths compare without regard to case.
+    /// </summary>
+    /// <param name="path">The <c>--etag-save</c> file.</param>
+    /// <returns><see langword="true" /> when the run is on Windows and the file is the open <c>--stderr</c> file.</returns>
+    private bool IsOpenStandardErrorFileOnWindows(string path) =>
+        runsOnWindows
+        && standardErrorFileFullPath is { } held
+        && string.Equals(Path.GetFullPath(path), held, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>Writes an <c>--etag-save -</c> ETag line to standard output, among the header and body bytes.</summary>
+    /// <param name="etagLine">The ETag and its line feed.</param>
+    /// <param name="cancellationToken">Cancels the write.</param>
+    /// <returns>A task that completes when the line is flushed.</returns>
+    private async ValueTask SaveEtagToStandardOutputAsync(byte[] etagLine, CancellationToken cancellationToken)
+    {
+        await GatedStandardOutput.WriteAsync(etagLine, cancellationToken).ConfigureAwait(false);
+        await GatedStandardOutput.FlushAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Replaces what the <c>--etag-save</c> file holds with an ETag line, as curl 8.21.0 truncates the file
+    /// before each one it writes.
+    /// </summary>
+    /// <param name="saveFile">The <c>--etag-save</c> file.</param>
+    /// <param name="etagLine">The ETag and its line feed.</param>
+    /// <param name="cancellationToken">Cancels the write.</param>
+    /// <returns>A task that completes when the file is closed.</returns>
+    /// <exception cref="IOException">The file could not be opened again, which fails the transfer's header write.</exception>
+    private async ValueTask SaveEtagToFileAsync(string saveFile, byte[] etagLine, CancellationToken cancellationToken)
+    {
+        FileOpenResult opened = await fileSystem
+            .OpenForWriteAsync(saveFile, FileWriteMode.Truncate, DeferredOutputFileStream.CreateMode, cancellationToken)
+            .ConfigureAwait(false);
+        if (opened.Content is not { } saved)
+        {
+            throw new IOException($"Could not write the ETag to {saveFile}.");
+        }
+
+        await using (saved.ConfigureAwait(false))
+        {
+            await saved.WriteAsync(etagLine, cancellationToken).ConfigureAwait(false);
+        }
+    }
+}

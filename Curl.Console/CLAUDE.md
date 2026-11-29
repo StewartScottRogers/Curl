@@ -50,6 +50,14 @@ known-hosts file found without `--knownhosts` stays per transfer (ADR-0529).
 `NetworkOf` is read by the engine's connection factories (BL-2323); the others are not read yet:
 BL-2324, BL-2325, BL-2338 and BL-2348 hand their records to the engine's classes. `BehaviourOf` and `TransferOf` are read by `TransferContextFactory`, `HttpRequestOptionsMapping`, `MailRequestOptionsMapping`, the performer's watchdog starts and `TransferTimers`; the runner adds each transfer's `-T` upload, resuming from -1 under `-C -` (`TransferOptionsOf`, BL-2347, ADR-0534). `HttpOf` is also read by `HttpRequestOptionsMapping`, `RedirectPolicyMapping` and `TransferContextFactory` (BL-2345, ADR-0532), by the transport, TCP connector and pooling connector factories for the HTTP version (BL-2350), and by `CookieEngine`, `AltSvcTransferCache`, `HstsCacheFile` and the performer's cookie, HSTS and alt-svc steps (BL-2346, ADR-0533).
 
+`CurlCommandRunner` is one `partial` class, one `CurlCommandRunner.<Concern>.cs` file per concern
+of a run, each opening with a `//` comment saying what it holds; a method this file names as the
+runner's is in one of them. `CurlCommandRunner.cs` keeps the constructor, the state more than one
+part uses and the run's own stages. Put new behaviour in the part for its concern, or in a new part,
+so `touches` names only that file. Keep a `static readonly` field that another static initialiser
+reads in the same file as that initialiser, as their order across files is not defined (ADR-1504,
+BL-6149).
+
 `Program.Main` only opens the standard streams, builds the composition and hands the
 arguments to `CurlCommandRunner`, which parses them, runs each URL and prints curl's
 `curl: (N) <message>` lines, each transfer's message cut to curl's 255-byte error buffer by

@@ -1,0 +1,109 @@
+using System.Text;
+using Curl.Cli;
+using Curl.Protocol.Abstractions;
+
+namespace Curl.Console;
+
+// --libcurl: recording each transfer's options and writing the C source.
+internal sealed partial class CurlCommandRunner
+{
+    /// <summary>
+    /// Notes a transfer for the <c>--libcurl</c> source file, in the order the transfers start; nothing
+    /// without <c>--libcurl</c>.
+    /// </summary>
+    /// <param name="options">The transfer's option group.</param>
+    /// <param name="givenUrl">The URL as the glob expanded it, before any scheme is guessed.</param>
+    /// <param name="uploadFile">The URL's <c>-T</c> file, or <see langword="null" /> when it uploads nothing.</param>
+    private void RecordLibcurlTransfer(CommandLineOptions options, string givenUrl, string? uploadFile)
+    {
+        if (options.LibcurlFile is null)
+        {
+            return;
+        }
+
+        lock (libcurlTransfers)
+        {
+            Running.LibcurlTransferIndex = libcurlTransfers.Count;
+            // Nothing of it is written until its URL, remote name and ETag files pass their checks.
+            libcurlTransfers.Add(new LibcurlTransfer(options, givenUrl) { UploadFile = uploadFile, SetupFailure = LibcurlSetupFailure.BeforeAnyOption });
+        }
+    }
+
+    /// <summary>
+    /// Ends the running transfer before libcurl is set up for it: it writes none of the files curl writes at
+    /// cleanup, and nothing in the <c>--libcurl</c> source.
+    /// </summary>
+    private void EndBeforeLibcurlIsSetUp()
+    {
+        Running.EndedBeforeLibcurlWasSetUp = true;
+        NoteLibcurlSetupFailure(LibcurlSetupFailure.BeforeAnyOption);
+    }
+
+    /// <summary>Notes in the transfer's <c>--libcurl</c> entry where setting it up failed, or that it did not.</summary>
+    /// <param name="failure">Where the setup failed.</param>
+    private void NoteLibcurlSetupFailure(LibcurlSetupFailure failure) =>
+        UpdateLibcurlTransfer(entry => entry with { SetupFailure = failure });
+
+    /// <summary>
+    /// Notes what the transfer learnt about its files and setup in its <c>--libcurl</c> entry; nothing without
+    /// <c>--libcurl</c>.
+    /// </summary>
+    /// <param name="change">Makes the entry with the new facts from the old one.</param>
+    private void UpdateLibcurlTransfer(Func<LibcurlTransfer, LibcurlTransfer> change)
+    {
+        if (Running.LibcurlTransferIndex is not { } index)
+        {
+            return;
+        }
+
+        lock (libcurlTransfers)
+        {
+            libcurlTransfers[index] = change(libcurlTransfers[index]);
+        }
+    }
+
+    /// <summary>
+    /// Writes the <c>--libcurl</c> source file once the transfers are done, as curl 8.21.0 does whether
+    /// they succeeded or not (<see cref="LibcurlSourceCode" />): <c>-</c> to standard output with
+    /// <c>\r\n</c> line ends on Windows while standard output is in text mode (CGR-178, BL-3707), and a file in text mode, so with <c>\r\n</c> on Windows. A file that cannot
+    /// be opened gets curl's warning, unless <c>-s</c> was given (measured 2026-10-01, BL-652 Notes).
+    /// </summary>
+    /// <param name="options">The first option group; <c>--libcurl</c> is global.</param>
+    /// <returns>A task that completes when the file is written.</returns>
+    private async Task WriteLibcurlSourceAsync(CommandLineOptions options)
+    {
+        if (options.LibcurlFile is not { } file)
+        {
+            return;
+        }
+
+        string source = LibcurlSourceCode.Generate(libcurlTransfers);
+        if (file == "-")
+        {
+            await GatedStandardOutput.WriteAsync(LibcurlSourceBytes(source, runsOnWindows && !standardOutputSwitchedToBinary)).ConfigureAwait(false);
+            await GatedStandardOutput.FlushAsync().ConfigureAwait(false);
+            return;
+        }
+
+        FileOpenResult opened = await fileSystem
+            .OpenForWriteAsync(file, FileWriteMode.Truncate, DeferredOutputFileStream.CreateMode, CancellationToken.None)
+            .ConfigureAwait(false);
+        if (opened.Content is not { } content)
+        {
+            await (options.Silent ? Task.CompletedTask : WriteErrorLineAsync($"Warning: Failed to open {file} to write libcurl code")).ConfigureAwait(false);
+            return;
+        }
+
+        await using (content.ConfigureAwait(false))
+        {
+            await content.WriteAsync(LibcurlSourceBytes(source, runsOnWindows)).ConfigureAwait(false);
+        }
+    }
+
+    /// <summary>The <c>--libcurl</c> source as UTF-8, with <c>\r\n</c> line ends when the output is in text mode on Windows.</summary>
+    /// <param name="source">The generated source, with <c>\n</c> line ends.</param>
+    /// <param name="textMode">Whether the output turns each line feed into a carriage return and line feed.</param>
+    /// <returns>The bytes to write.</returns>
+    private static byte[] LibcurlSourceBytes(string source, bool textMode) =>
+        Encoding.UTF8.GetBytes(textMode ? source.Replace("\n", "\r\n", StringComparison.Ordinal) : source);
+}

@@ -1,0 +1,98 @@
+using Curl.Cli;
+using Curl.Core;
+using Curl.Engine;
+using Curl.Protocol.Abstractions;
+using Libcurl.Misc.ErrorText;
+
+namespace Curl.Console;
+
+// -Z: reporting transfers that were skipped or abandoned in the first batch.
+internal sealed partial class CurlCommandRunner
+{
+    /// <summary>
+    /// Writes the report of a transfer <c>--fail-early</c> kept from starting: it ends with the first
+    /// failure's code and curl's generic text for it (<see cref="CurlEasyErrorText" />), as curl 8.21.0
+    /// reports it (ADR-0127, rows 12 and 13).
+    /// </summary>
+    /// <param name="dispatch">What the transfer would have gone through, with its cookies.</param>
+    /// <param name="options">The transfer's option group.</param>
+    /// <param name="transfer">The transfer.</param>
+    /// <param name="state">The transfer's state.</param>
+    /// <param name="firstFailure">The run's first failure.</param>
+    /// <returns>A task that completes when the report is written.</returns>
+    private Task ReportSkippedAsync(
+        TransferDispatch dispatch,
+        CommandLineOptions options,
+        UrlTransfer transfer,
+        RunningTransferState state,
+        TransferResult firstFailure)
+    {
+        TransferResult skipped = ReferenceEquals(firstFailure, ParallelRun.AbortedResult) || ReferenceEquals(firstFailure, fatalSetupFailure)
+            ? firstFailure
+            : TransferResult.Failure(firstFailure.ExitCode, CurlEasyErrorText.Of(firstFailure.ExitCode));
+        if (ReferenceEquals(firstFailure, CannotOpenUploadFileFailure) || ReferenceEquals(firstFailure, cannotOpenUploadFileAfterFailure))
+        {
+            NoteUploadFileCouldNotBeOpened(state, options, transfer);
+        }
+
+        state.EndedBeforeBeingPerformed = true;
+        return ReportAsync(dispatch, options, transfer, state, skipped, transfer.Url, UnperformedTransferUrlOf(options, transfer));
+    }
+
+    /// <summary>
+    /// Writes the report of a transfer held in a <c>-Z</c> run's abandoned first batch
+    /// (<see cref="ReportSkippedAsync" />), after noting it for the <c>--libcurl</c> source
+    /// (<see cref="RecordAbandonedLibcurlTransferAsync" />) and reading its <c>--alt-svc</c> file
+    /// (<see cref="OpenAltSvcCacheAsync" />), so the report's cleanup writes it, as curl 8.22.0 does for each transfer
+    /// it had set up (measured 2026-11-28, BL-6122).
+    /// </summary>
+    /// <param name="dispatch">What the transfer would have gone through, with its cookies.</param>
+    /// <param name="options">The transfer's option group.</param>
+    /// <param name="transfer">The transfer.</param>
+    /// <param name="state">The transfer's state.</param>
+    /// <param name="failure">The failure that abandoned the batch.</param>
+    /// <returns>A task that completes when the report is written.</returns>
+    private async Task ReportAbandonedInFirstBatchAsync(
+        TransferDispatch dispatch,
+        CommandLineOptions options,
+        UrlTransfer transfer,
+        RunningTransferState state,
+        TransferResult failure)
+    {
+        await RecordAbandonedLibcurlTransferAsync(options, transfer, state, failure).ConfigureAwait(false);
+        await OpenAltSvcCacheAsync(options, state, UnperformedTransferUrlOf(options, transfer)).ConfigureAwait(false);
+        await ReportSkippedAsync(dispatch, options, transfer, state, failure).ConfigureAwait(false);
+    }
+
+    /// <summary>Opens a <c>-T</c> file to learn its size, for the <c>--libcurl</c> source, and closes it.</summary>
+    /// <param name="uploadFile">The <c>-T</c> value, or <see langword="null" />.</param>
+    /// <returns>The size; <see langword="null" /> for no upload, standard input or a file that cannot be opened.</returns>
+    private async Task<long?> UploadFileSizeAsync(string? uploadFile)
+    {
+        if (uploadFile is null || UploadUrl.IsStandardInput(uploadFile))
+        {
+            return null;
+        }
+
+        FileOpenResult opened = await fileSystem.OpenForReadAsync(uploadFile, CancellationToken.None).ConfigureAwait(false);
+        if (opened.Content is not { } content)
+        {
+            return null;
+        }
+
+        await content.DisposeAsync().ConfigureAwait(false);
+        return opened.Length;
+    }
+
+    /// <summary>
+    /// Gives the URL a transfer that was never performed would have transferred: resolved as
+    /// <see cref="TryResolveTransferUrl" /> does, or, for a <c>-T</c> URL that cannot be parsed, only given a scheme.
+    /// </summary>
+    /// <param name="options">The transfer's option group.</param>
+    /// <param name="transfer">The transfer.</param>
+    /// <returns>The URL.</returns>
+    private static string UnperformedTransferUrlOf(CommandLineOptions options, UrlTransfer transfer) =>
+        TryResolveTransferUrl(options, transfer.Url, transfer.UploadFile, out string transferUrl)
+            ? transferUrl
+            : UrlSchemeGuesser.AddScheme(transfer.Url, options.DefaultProtocol);
+}
