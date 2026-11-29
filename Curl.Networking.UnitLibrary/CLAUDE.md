@@ -351,8 +351,9 @@ given cache, which only its owner closes, and puts `configuration` into `Connect
 of one run - reuse each other's connections only when their configurations are equal.
 Per ADR-1491 (BL-6115) the HTTP version options are no part of that: `PoolingConnector.ReusableHttpVersions`
 (`Any` by default; `Over` keeps it) refuses an `http` or `https` TCP connection speaking a version outside it, idle
-or shareable, a connection speaking HTTP/2 when it agreed `h2`, was opened by a connector allowing HTTP/2 alone, or
-holds a multiplexing session (`PoolEntry.HttpVersionSpoken`).
+or shareable, a connection speaking HTTP/2 when it agreed `h2`, was opened by a connector allowing HTTP/2 alone over
+cleartext straight to the origin (no proxy, no ALPN protocol; BL-6147), or holds a multiplexing session
+(`PoolEntry.HttpVersionSpoken`).
 The cache is also the run's `IConnectionNumbers`, which `PoolingConnector.ConnectionNumbers`
 hands to `FileProtocolHandler`, so a `file://` transfer takes the next number in the same count
 (ADR-0347, BL-977), as `NumberingDatagrams` does for a TFTP channel (ADR-0346).
