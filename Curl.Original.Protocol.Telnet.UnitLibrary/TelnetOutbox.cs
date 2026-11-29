@@ -35,7 +35,7 @@ internal sealed class TelnetOutbox(ITransferEvents events, bool runsOnWindows)
     /// yet to answer: upload bytes have been sent in this session, and either a reply or
     /// upload bytes have gone out since data was last written (BL-6012, ADR-1418), or fewer
     /// than two reads' data has been written, the one piece being perhaps only the server's
-    /// prompt (BL-6108, ADR-1480).
+    /// prompt (BL-6108, ADR-1486).
     /// </summary>
     /// <param name="bytesWritten">The bytes written to the output so far.</param>
     /// <returns><see langword="true" /> when the failed read is a receive failure.</returns>

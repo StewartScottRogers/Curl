@@ -44,7 +44,7 @@ The finding, verbatim:
 ## Notes
 
 - Reproduced on this branch with a C# loopback mock, 60 runs each. With a 20 ms pause between the SB requests and `login: `, Curl printed `0/7` in 55 runs; curl 8.21.0 Schannel gave only `0/22` and `56/7`. After the fix Curl gave `0/22` x2 and `56/7` x58; with the two sends back to back, `0/22` x1, `56/0` x58, `56/7` x1. No run printed `0/7`.
-- Fix (ADR-1480): on Windows, once upload bytes are sent, a failed read is exit 0 only when two reads' data has been written and nothing was sent since the last; one piece may be only the prompt. Cost: a server whose only data answers the upload and then resets ends in 56 with all data written.
+- Fix (ADR-1486): on Windows, once upload bytes are sent, a failed read is exit 0 only when two reads' data has been written and nothing was sent since the last; one piece may be only the prompt. Cost: a server whose only data answers the upload and then resets ends in 56 with all data written.
 - Added to `touches`: the Telnet library's CLAUDE.md (it states the rule) and `TelnetProtocolHandlerNegotiationResetTests.cs` (the ADR-0482 test). No other task in Doing on origin/work/dark-factory names Telnet.
 - New test: `ExecuteAsync_ReadFailsAfterOnlyThePromptCameInItsOwnReadAfterTheUpload_ExitsWith56KeepingTheData`.
 - Checks: build 0 warnings, 0 errors; fast tests pass; `Measure-CodeQuality.ps1` for the Telnet library, 0 failing members.
@@ -53,4 +53,4 @@ The finding, verbatim:
 
 - 2026-11-28: Created from fitness review 2026-11-28T1301.
 - 2026-11-28: Backlog -> Doing. Criteria at claim: eb271d27 69116afe 3d836d5e.
-- 2026-11-28: Doing -> Done. A Windows TELNET reset after an upload no longer exits 0 with only the prompt written (ADR-1480)
+- 2026-11-28: Doing -> Done. A Windows TELNET reset after an upload no longer exits 0 with only the prompt written (ADR-1486)

@@ -1,4 +1,4 @@
-# ADR-1480: A Windows TELNET reset after an upload exits 0 only once two reads' data is written (BL-6108)
+# ADR-1486: A Windows TELNET reset after an upload exits 0 only once two reads' data is written (BL-6108)
 
 Status: Accepted. Decided by Claude under Stewart's delegation. Amends ADR-1418.
 

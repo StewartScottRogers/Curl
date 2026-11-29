@@ -39,7 +39,7 @@ namespace Curl.Original.Protocol.Telnet;
 /// did not take, or replies sent and no data written yet): then it ends with exit 56, so
 /// what the server sent is never lost under exit 0 (ADR-1352). It also ends with exit 56
 /// when upload bytes have been sent and either something was sent since data was last
-/// written or fewer than two reads' data has been written (ADR-1418, ADR-1480). A send of the
+/// written or fewer than two reads' data has been written (ADR-1418, ADR-1486). A send of the
 /// upload the connection fails ends it with exit 55 (<see cref="CurlExitCode.SendError" />), and an
 /// output that refuses a write with exit 23 (<see cref="CurlExitCode.WriteError" />). Each
 /// negotiation reply is its own write, as curl sends it; one the connection fails with a
@@ -415,7 +415,7 @@ public sealed class TelnetProtocolHandler(IConnector connector) : IProtocolHandl
     /// filter's <c>Recv failure:</c> text for a socket error: every reset as curl 8.18.0 on
     /// Linux ends it (measured, BL-5918), and on Windows a reset during the option
     /// negotiation (measured against curl 8.23.0, BL-5882) or one that may have struck an
-    /// upload the server had yet to answer (BL-6012, ADR-1418; BL-6108, ADR-1480). Any other ends the session like a
+    /// upload the server had yet to answer (BL-6012, ADR-1418; BL-6108, ADR-1486). Any other ends the session like a
     /// close, with exit 0: curl on Windows sees a reset of an idle session as the socket's
     /// close event.
     /// </summary>
