@@ -32,3 +32,4 @@ of the same test, so start with what that task changed.
 ## Log
 
 - 2026-11-28: Created.
+- 2026-11-28: Backlog -> Doing. Criteria at claim: 21fb5c2b 3d836d5e.
