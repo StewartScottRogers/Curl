@@ -19,7 +19,7 @@ With `--ws-repl` on two URLs, the first line typed after the server ends the fir
 ## Context
 
 BL-6120 made `WebSocketReplSession` await each line on a thread-pool thread and abandon that wait when the session
-ends (ADR-1480). The abandoned read of `Console.In` stays pending, takes the next line typed and drops it, so the next
+ends (ADR-1482). The abandoned read of `Console.In` stays pending, takes the next line typed and drops it, so the next
 URL's session never sees it. The pending read has to be carried by something that outlives one session, such as a
 line reader `WebSocketReplTransferHook` holds and hands to each session.
 

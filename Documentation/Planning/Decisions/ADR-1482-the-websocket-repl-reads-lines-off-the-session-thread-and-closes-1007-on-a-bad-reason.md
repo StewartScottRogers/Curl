@@ -1,4 +1,4 @@
-# ADR-1480 — The WebSocket REPL reads lines off the session's thread and closes 1007 on a close reason that is not UTF-8
+# ADR-1482 — The WebSocket REPL reads lines off the session's thread and closes 1007 on a close reason that is not UTF-8
 
 - **Status:** Accepted
 - **Date:** 2026-11-28

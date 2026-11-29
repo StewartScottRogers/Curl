@@ -45,7 +45,7 @@ The finding, verbatim:
 
 - Reproduced cause: `Console.In.ReadLineAsync` blocks its caller and ignores cancellation, and `RunAsync` called it
   before the receive loop started. Each line is now awaited on a thread-pool thread, abandoned when the session ends,
-  and receiving starts first (ADR-1480).
+  and receiving starts first (ADR-1482).
 - Also fixed, from the same finding: every ping is answered, not only a read's last one (Autobahn 2.10); a server
   close reason that is not UTF-8 gets close 1007 and exit 56 (7.5.1); nothing but a pong follows the client's close.
 - Measured on Windows with a PowerShell loopback mock, stdin held open: pong `p1` at 0.08 s, server close at 3.02 s,
@@ -57,7 +57,7 @@ The finding, verbatim:
 - `touches` widened to the session folder and its tests (enum and outcome doc comments, new tests); no task in Doing
   names them.
 - With stdin at EOF the client still sends close 1000 at once, so a server close arriving after that cannot be given
-  its own code (ADR-1480, Consequences).
+  its own code (ADR-1482, Consequences).
 - Fast tests: the whole solution passed before the last ping change; after it the extension's 65 tests passed and
   `Curl.Console` built clean. `Measure-CodeQuality.ps1`: 100% line and branch, complexity at most 10, 0 failing.
 - Filed BL-6123: the line read left pending by a server-ended session is lost to the next URL's session.
@@ -66,4 +66,4 @@ The finding, verbatim:
 
 - 2026-11-28: Created from fitness review 2026-11-28T1301.
 - 2026-11-28: Backlog -> Doing. Criteria at claim: 1b3f7661 69116afe 3d836d5e.
-- 2026-11-28: Doing -> Done. The ws-repl option now shows messages and answers every ping and the server's close while standard input stays open; Autobahn 2.1 to 2.11 and 7.5.1 OK (ADR-1480).
+- 2026-11-28: Doing -> Done. The ws-repl option now shows messages and answers every ping and the server's close while standard input stays open; Autobahn 2.1 to 2.11 and 7.5.1 OK (ADR-1482).
