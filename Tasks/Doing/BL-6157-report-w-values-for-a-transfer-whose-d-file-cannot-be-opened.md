@@ -37,3 +37,4 @@ Found by BL-6145 (measured 2026-11-29, `/ucrt64/bin/curl.exe` 8.22.0, port 1 ref
 ## Log
 
 - 2026-11-29: Created.
+- 2026-11-29: Backlog -> Doing. Criteria at claim: 31c15094 6062d7e5 3d836d5e.
