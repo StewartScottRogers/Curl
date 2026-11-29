@@ -43,3 +43,4 @@ traced: start at `Curl.Console/CurlCommandRunner.cs` and widen `touches` as the 
 ## Log
 
 - 2026-11-28: Created.
+- 2026-11-28: Backlog -> Doing. Criteria at claim: 1d54ae35 ceee0219 3d836d5e.
