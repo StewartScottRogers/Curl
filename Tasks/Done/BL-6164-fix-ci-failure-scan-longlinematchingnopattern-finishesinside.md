@@ -32,7 +32,7 @@ Lanes test only on Windows, so reproduce with `gh run view 46298806809 --log-fai
 
 - Cause: `UpstreamRegex.MatchTimeout` (10 seconds) is wall-clock time, so a starved
   `windows-latest` runner threw `RegexMatchTimeoutException` after 27 seconds of the test.
-  The limit is now one minute (ADR-1513).
+  The limit is now one minute (ADR-1514).
 - The same run failed `Check_TheVendoredFiles_WritesOk` (BL-6165) with the same exception;
   this change covers it too.
 - Here (Windows): `dotnet build` clean, fast tests green (`Curl.Conformance.UnitTests` 4387
@@ -45,4 +45,4 @@ Lanes test only on Windows, so reproduce with `gh run view 46298806809 --log-fai
 
 - 2026-11-29: Created.
 - 2026-11-29: Backlog -> Doing. Criteria at claim: 583e8c8f.
-- 2026-11-29: Doing -> Done. Conformance harness regex matches now run for one minute before they are abandoned, so a starved CI runner no longer fails the long-line scan (ADR-1513)
+- 2026-11-29: Doing -> Done. Conformance harness regex matches now run for one minute before they are abandoned, so a starved CI runner no longer fails the long-line scan (ADR-1514)

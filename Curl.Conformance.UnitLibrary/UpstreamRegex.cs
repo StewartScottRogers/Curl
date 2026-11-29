@@ -14,7 +14,7 @@ internal static class UpstreamRegex
     /// long enough that a starved test runner never cuts short a pattern the harness or upstream's
     /// cases use (a starved CI runner has taken more than 10 seconds over a match that takes
     /// milliseconds), and short enough that a pattern that backtracks without end still stops
-    /// (BL-1718, BL-6164, ADR-1513).
+    /// (BL-1718, BL-6164, ADR-1514).
     /// </summary>
     public static readonly TimeSpan MatchTimeout = TimeSpan.FromMinutes(1);
 
