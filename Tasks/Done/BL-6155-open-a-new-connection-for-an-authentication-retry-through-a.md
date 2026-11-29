@@ -37,7 +37,7 @@ Found while doing BL-6152. Measured with curl 8.18.0s nghttp2 build (`Record-Cur
   second connection) and the `--max-redirs 2` ending. For the early 417 it reconnects too, but writes the existing
   "while waiting for a 100" / left intact lines where this run of 8.18.0 wrote "while sending data" / shutting down;
   that wording turns on when the 417 arrives and was pinned against 8.21.0 (BL-260, BL-319), so it is left as it is.
-- Decision and why: ADR-1507. Negotiate of more than one leg on this route was not measured (needs a SPNEGO server).
+- Decision and why: ADR-1508. Negotiate of more than one leg on this route was not measured (needs a SPNEGO server).
 - The direct-origin half of criterion 2 is the existing
   `ExecuteAsync_Http2Digest401WhoseDataEndsTheStream_RetriesWithNoReset` (prior knowledge, stream 3, one connect) and
   the existing HTTP/1.1 retry tests; the forwarding-proxy half without prior knowledge is a new test.
@@ -52,4 +52,4 @@ Found while doing BL-6152. Measured with curl 8.18.0s nghttp2 build (`Record-Cur
 
 - 2026-11-29: Created.
 - 2026-11-29: Backlog -> Doing. Criteria at claim: 9a8ccbc8 3c078102 4a08a4be.
-- 2026-11-29: Doing -> Done. A repeated request through a forwarding proxy under --http2-prior-knowledge opens a new connection, and NTLM sends Type 1 again there, as curl 8.18.0 does (ADR-1507).
+- 2026-11-29: Doing -> Done. A repeated request through a forwarding proxy under --http2-prior-knowledge opens a new connection, and NTLM sends Type 1 again there, as curl 8.18.0 does (ADR-1508).

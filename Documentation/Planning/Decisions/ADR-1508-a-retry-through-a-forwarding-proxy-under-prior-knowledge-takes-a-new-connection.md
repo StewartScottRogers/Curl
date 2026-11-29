@@ -1,4 +1,4 @@
-# ADR-1507: A retry through a forwarding proxy under HTTP/2 prior knowledge takes a new connection
+# ADR-1508: A retry through a forwarding proxy under HTTP/2 prior knowledge takes a new connection
 
 - **Status:** Accepted
 - **Date:** 2026-11-29
