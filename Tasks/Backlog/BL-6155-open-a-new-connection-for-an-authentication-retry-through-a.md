@@ -1,5 +1,5 @@
 ---
-id: BL-6153
+id: BL-6155
 title: Open a new connection for an authentication retry through a forwarding proxy under --http2-prior-knowledge, as curl does
 priority: Low
 assignee: Claude
@@ -10,7 +10,7 @@ requirement: none
 created: 2026-11-29
 completed:
 ---
-# BL-6153 — Open a new connection for an authentication retry through a forwarding proxy under --http2-prior-knowledge, as curl does
+# BL-6155 — Open a new connection for an authentication retry through a forwarding proxy under --http2-prior-knowledge, as curl does
 
 ## Goal
 

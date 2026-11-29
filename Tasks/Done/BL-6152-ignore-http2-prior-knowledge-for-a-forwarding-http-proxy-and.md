@@ -45,7 +45,7 @@ on it is what makes the pool judge it HTTP/2 today.
   - `-p -x http://` (tunnel): `using HTTP/2`, the `PRI` preface after the 200, no Ignoring line (exit 16 against an HTTP/1.1 peer).
   - `-k https://` where TLS agreed no ALPN: `ALPN: server did not agree on a protocol. Uses default.`, `using HTTP/2`, the preface, exit 16. Curl already did this.
   - `http://` origin direct: HTTP/2 from the first byte. Curl already did this.
-  - A second URL, and a 407 digest retry, through the forwarding proxy open a new connection, which writes the Ignoring line again. For a later URL the pool already refuses reuse (BL-6147). The same-transfer retry still reuses in Curl: filed as BL-6153.
+  - A second URL, and a 407 digest retry, through the forwarding proxy open a new connection, which writes the Ignoring line again. For a later URL the pool already refuses reuse (BL-6147). The same-transfer retry still reuses in Curl: filed as BL-6155.
 - The `-v` output of the built `curl.exe` for the forwarding-proxy command matched real curl line for line (User-Agent version aside).
 - `touches` widened: HeadExchange.cs and ResponseExchange.cs (the line is written where `using HTTP/1.x` is), HttpConnectionInfoLines.cs (the line's text), ADR-1491 (its addendum said the handler still starts HTTP/2). No task in Doing named any of them.
 - The forwarding-proxy connection still holds the ordinary `Http1VersionSeen` record; the criterion is that no `Http2Session` is left.
