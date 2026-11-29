@@ -1,5 +1,5 @@
 ---
-id: BL-6142
+id: BL-6146
 title: Under -Z a telnet or rtsp fatal setup failure after --next: curl exits 7 and --libcurl writes every option line; Curl exits 48 or 43
 priority: Low
 assignee: Claude
@@ -10,7 +10,7 @@ requirement: none
 created: 2026-11-29
 completed:
 ---
-# BL-6142 — Under -Z a telnet or rtsp fatal setup failure after --next: curl exits 7 and --libcurl writes every option line; Curl exits 48 or 43
+# BL-6146 — Under -Z a telnet or rtsp fatal setup failure after --next: curl exits 7 and --libcurl writes every option line; Curl exits 48 or 43
 
 ## Goal
 

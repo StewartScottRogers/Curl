@@ -1,5 +1,5 @@
 ---
-id: BL-6141
+id: BL-6145
 title: Under -Z a -D file that cannot be opened in a later first-batch transfer abandons the batch with exit 23 in curl; Curl starts the transfers
 priority: Low
 assignee: Claude
@@ -10,7 +10,7 @@ requirement: none
 created: 2026-11-29
 completed:
 ---
-# BL-6141 — Under -Z a -D file that cannot be opened in a later first-batch transfer abandons the batch with exit 23 in curl; Curl starts the transfers
+# BL-6145 — Under -Z a -D file that cannot be opened in a later first-batch transfer abandons the batch with exit 23 in curl; Curl starts the transfers
 
 ## Goal
 

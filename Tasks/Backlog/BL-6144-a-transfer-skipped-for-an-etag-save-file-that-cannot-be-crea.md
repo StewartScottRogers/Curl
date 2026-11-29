@@ -1,5 +1,5 @@
 ---
-id: BL-6140
+id: BL-6144
 title: A transfer skipped for an --etag-save file that cannot be created before --next: curl performs its URL, Curl performs the next one
 priority: Low
 assignee: Claude
@@ -10,7 +10,7 @@ requirement: none
 created: 2026-11-29
 completed:
 ---
-# BL-6140 — A transfer skipped for an --etag-save file that cannot be created before --next: curl performs its URL, Curl performs the next one
+# BL-6144 — A transfer skipped for an --etag-save file that cannot be created before --next: curl performs its URL, Curl performs the next one
 
 ## Goal
 

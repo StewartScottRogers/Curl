@@ -44,7 +44,7 @@ under real curl exits 7 with a source naming URL `/a`; Curl's names `/b`. Measur
 - Byte-identical to curl afterwards: `-T`, `-F`, several transfers, `--next`, `--parallel-max 1` with the extra
   transfer failing, `-T .`, a `-T` URL ending in `/`, and a bad glob after a good URL.
 - `--etag-save` then `--next`: curl performs and names `/a` (with the second group's `-w`); Curl performs `/b`.
-  Filed as BL-6140. Also filed: BL-6141 (`-Z` `-D` failure exit code), BL-6142 (fatal telnet/rtsp batch, left
+  Filed as BL-6144. Also filed: BL-6145 (`-Z` `-D` failure exit code), BL-6146 (fatal telnet/rtsp batch, left
   noting nothing here because it is reported out of set-up order), BL-6143 (`--etag-compare` header missing).
 - Seen, not filed: curl 8.22.0 loops, printing errors without end, on
   `-Z --parallel-max 1 U/1 U/2 --next -sS -F f=@nofile U/3` (55 MB of stderr before it was stopped); that is
