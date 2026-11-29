@@ -18,7 +18,8 @@ internal sealed class EndPointRecordingConnector(IConnector connector, Connectio
     /// a failed connect records its last socket error and proxy error (BL-2374, BL-3328); either records the proxy
     /// CONNECT reply, the source of <c>%{http_connect}</c> and of the tunnel's part of <c>%{size_header}</c> and <c>%{num_headers}</c> (BL-5893, BL-6019);
     /// a connect that failed, or was cancelled, after its TCP connection opened is counted for <c>%{num_connects}</c> (STD-231),
-    /// and a cancelled one records the CONNECT reply its cancellation carries, a handshake's inside a tunnel (STD-238).
+    /// a cancelled one records the CONNECT reply its cancellation carries, a handshake's inside a tunnel (STD-238),
+    /// and one whose TLS handshake failed with exit 35 or 60 also keeps its timings (BL-6100).
     /// </summary>
     /// <param name="target">Where to connect.</param>
     /// <param name="cancellationToken">Cancels the connect.</param>
@@ -49,6 +50,7 @@ internal sealed class EndPointRecordingConnector(IConnector connector, Connectio
             recorder.RecordFailedAfterOpening(connect.LocalEndPointBeforeFailure, connect.RemoteEndPointBeforeFailure);
         }
 
+        recorder.RecordFailedHandshake(connect);
         recorder.RecordProxyConnect(connect);
         if (connect.Connection is { } connection)
         {

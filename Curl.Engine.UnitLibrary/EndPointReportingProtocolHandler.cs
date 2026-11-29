@@ -133,16 +133,20 @@ internal sealed class EndPointReportingProtocolHandler(IProtocolHandler handler,
         return report with { Timings = timings, UploadSize = uploadSize, LocalEndPoint = report.LocalEndPoint ?? recorder.DatagramLocalEndPoint };
     }
 
-    // The timings of a transfer that reports no phases. One of curl's own whose connect failed stamps pretransfer, posttransfer and starttransfer at the end (measured, BL-6097).
+    // The timings of a transfer that reports no phases. One of curl's own whose connect failed stamps pretransfer, posttransfer and starttransfer at the end (measured, BL-6097); one whose TLS handshake failed keeps that connect's timings (measured, BL-6100).
     private TransferTimings UnphasedTimingsOf(ITransferContext context, CurlExitCode exitCode, long started, long completed)
     {
         long? atEnd = IsFailedConnectOfCurlsOwnScheme(context, exitCode) ? completed : null;
-        return new TransferTimings(started, recorder.FirstConnectTimings, atEnd, atEnd, atEnd, completed);
+        return new TransferTimings(started, recorder.FirstConnectTimings ?? recorder.FailedHandshakeTimings, atEnd, atEnd, atEnd, completed);
     }
 
     // A connect that failed opened no connection and no UDP channel. HTTP times itself, and an extension's scheme keeps ADR-1478's phases.
     private bool IsFailedConnectOfCurlsOwnScheme(ITransferContext context, CurlExitCode exitCode) =>
-        IsConnectFailureExitCode(exitCode) && !OpenedAnything() && !CountsItsConnections(context) && !IsExtendedScheme(context.Url);
+        IsConnectFailure(exitCode) && !OpenedAnything() && !CountsItsConnections(context) && !IsExtendedScheme(context.Url);
+
+    // A resolve failure, a refusal or a timeout by its exit code, or a TLS handshake failure the recorder saw (exit 35 or 60).
+    private bool IsConnectFailure(CurlExitCode exitCode) =>
+        IsConnectFailureExitCode(exitCode) || recorder.FailedHandshakeTimings is not null;
 
     private static bool IsConnectFailureExitCode(CurlExitCode exitCode) =>
         exitCode is CurlExitCode.CouldntResolveProxy or CurlExitCode.CouldntResolveHost or CurlExitCode.CouldntConnect or CurlExitCode.OperationTimedOut;
