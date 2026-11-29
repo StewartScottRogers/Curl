@@ -34,3 +34,4 @@ Found while doing BL-6101 (2026-11-29, Windows, real curl 8.22.0 Schannel, `Reco
 
 - 2026-11-29: Created.
 - 2026-11-29: Backlog -> Doing. Criteria at claim: b2c38eca cebf9c3a 30d6daac d08bff81 3d836d5e.
+- 2026-11-29: Doing -> Backlog. Lane 6 claimed it after the shift's time was up and never started it.
