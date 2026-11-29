@@ -8,7 +8,7 @@ depends-on: []
 touches: [Curl.Engine.UnitLibrary/EngineTransferSettings.cs, Curl.Engine.UnitLibrary/HttpRequestOptionsMapping.cs, Curl.Console/EasyOptionsFromCommandLine.cs, Curl.Console.UnitTests/FtpCompressedTests.cs]
 requirement: none
 created: 2026-11-29
-completed:
+completed: 2026-11-29
 ---
 # BL-6142 — Send no Accept-Encoding under --compressed for an ftp URL forwarded through a proxy, as curl sends none
 
@@ -22,14 +22,27 @@ Measured while doing BL-6127 (2026-11-29, Windows, real curl 8.22.0) with `Recor
 
 ## Acceptance criteria
 
-- [ ] The command line above sends what real curl sends.
-- [ ] A focused unit test in the fixed library's `.UnitTests` project pins the behaviour (ADR-0482).
-- [ ] `Measure-CodeQuality.ps1` reports no member this task changes or adds outside a gate.
-- [ ] `dotnet build` is clean and the fast tests pass.
+- [x] The command line above sends what real curl sends.
+- [x] A focused unit test in the fixed library's `.UnitTests` project pins the behaviour (ADR-0482).
+- [x] `Measure-CodeQuality.ps1` reports no member this task changes or adds outside a gate.
+- [x] `dotnet build` is clean and the fast tests pass.
 
 ## Notes
+
+- Measured 2026-11-29 (Windows, real curl 8.22.0, `Record-CurlExchange.ps1`), forwarded `ftp` URL:
+  `--compressed` sends no `Accept-Encoding` and writes a `Content-Encoding: gzip` body undecoded;
+  `--tr-encoding` sends no `TE`/`Connection: TE` and fails an unasked gzip transfer coding with
+  exit 61; `--raw` applies (chunked body written as it arrived).
+- Fix (ADR-1501): `EngineTransferSettings.IgnoresEncodingRequests`, set by `Curl.Console` for an
+  `ftp` URL; `HttpRequestOptionsMapping` then sets neither `Compressed` nor `TransferEncoding`.
+- Checked: the Context command line's request equals real curl's but for the version in
+  `User-Agent`; `dotnet build` 0 warnings; fast tests pass; `Measure-CodeQuality.ps1 -Library
+  Curl.Engine.UnitLibrary,Curl.Console` reports 0 failing members.
+- Found beside it, filed as a follow-up: curl also drops `--http1.0`, `--proxy-header`,
+  `--http0.9` and `--aws-sigv4`'s parameters for an `ftp` URL; Curl does not.
 
 ## Log
 
 - 2026-11-29: Created.
 - 2026-11-29: Backlog -> Doing. Criteria at claim: 64a08bc4 48cc034b d08bff81 3d836d5e.
+- 2026-11-29: Doing -> Done. An ftp URL forwarded through a proxy asks for no encoding under --compressed or --tr-encoding, as curl (ADR-1501)
