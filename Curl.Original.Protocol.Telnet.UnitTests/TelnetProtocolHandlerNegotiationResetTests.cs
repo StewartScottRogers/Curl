@@ -10,7 +10,7 @@ namespace Curl.Original.Protocol.Telnet;
 /// Pins how a <c>telnet://</c> session meets a connection read that fails during the option
 /// negotiation: exit 56, never exit 0 with the server's data lost (BL-5882, ADR-1352),
 /// against curl 8.23.0 on Windows, and one that strikes an upload the server has yet to
-/// answer (BL-6012, ADR-1418). The Windows rule runs on every platform here, beside
+/// answer (BL-6012, ADR-1418; BL-6108, ADR-1480). The Windows rule runs on every platform here, beside
 /// the Linux and macOS rule (BL-5918, ADR-1382); each platform's own answer is pinned in
 /// <c>TelnetProtocolHandlerResetByPlatformTests</c>.
 /// </summary>
@@ -130,6 +130,25 @@ public sealed class TelnetProtocolHandlerNegotiationResetTests
         Diagnostics.AssertExitCode(CurlExitCode.RecvError, result.ExitCode);
         Diagnostics.Diff("output", "login: ", output);
         Assert.AreEqual(CurlExitCode.RecvError, result.ExitCode);
+        Assert.AreEqual("login: ", output);
+    }
+
+    [TestMethod]
+    public async Task ExecuteAsync_ReadFailsAfterOnlyThePromptCameInItsOwnReadAfterTheUpload_ExitsWith56KeepingTheData()
+    {
+        // STD-201: the upload goes out after the first read, the requests are answered, login:
+        // arrives on its own with nothing to answer, and the reset destroys the server's last line.
+        var connection = new FaultingConnection([0xFF, 0xFD, 0x18], [0xFF, 0xFD, 0x1F], "login: "u8.ToArray())
+        {
+            ReadFailsAfterReads = true,
+        };
+
+        (TransferResult result, string output) = await RunAsync(connection, upload: "quit\n");
+
+        Diagnostics.AssertExitCode(CurlExitCode.RecvError, result.ExitCode);
+        Diagnostics.Diff("output", "login: ", output);
+        Assert.AreEqual(CurlExitCode.RecvError, result.ExitCode);
+        Assert.AreEqual(7, result.BytesTransferred);
         Assert.AreEqual("login: ", output);
     }
 
