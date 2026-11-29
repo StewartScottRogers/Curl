@@ -51,9 +51,9 @@ The finding, verbatim:
 - End to end over loopback TLS: this Curl and curl 8.21.0 Schannel gave the same answers for z_rid_bad, z_rid_ok, z_ridp_bad (exit 60, 0x00001000), z_ridp_none (exit 0) and an excluded-DNS-plus-registeredID leaf (0x00009000).
 - The existing test `VerifyPeer_AlternativeNameOfAnUnconstrainedKind_Accepts` pinned the wrong Schannel behaviour (a registeredID under DNS constraints) and was replaced.
 - Added to `touches`: `Curl.Networking.UnitTests/ServerCertificateVerificationTests.NameConstraints.cs` (the focused unit tests, ADR-0482); no other task in Doing names it.
-- Build clean. Fast tests: all pass but one unrelated load-dependent failure in `Curl.Conformance.Extended.UnitTests`, which passes alone (filed BL-6122). The new `VerifyPeer` test is Windows only; the others build no chain, so are platform neutral.
+- Build clean. Fast tests: all pass but one unrelated load-dependent failure in `Curl.Conformance.Extended.UnitTests`, which passes alone (filed BL-6129). The new `VerifyPeer` test is Windows only; the others build no chain, so are platform neutral.
 - `Measure-CodeQuality.ps1 -Library Curl.Networking.UnitLibrary`: 0 failing members.
-- Follow-up filed: BL-6121 (x400Address and ediPartyName, the same gap).
+- Follow-up filed: BL-6128 (x400Address and ediPartyName, the same gap).
 
 ## Log
 

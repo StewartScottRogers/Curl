@@ -1,5 +1,5 @@
 ---
-id: BL-6121
+id: BL-6128
 title: Refuse x400Address and ediPartyName names under name constraints below an intermediate anchor
 priority: Normal
 assignee: Claude
@@ -10,7 +10,7 @@ requirement: none
 created: 2026-11-28
 completed:
 ---
-# BL-6121 — Refuse x400Address and ediPartyName names under name constraints below an intermediate anchor
+# BL-6128 — Refuse x400Address and ediPartyName names under name constraints below an intermediate anchor
 
 ## Goal
 

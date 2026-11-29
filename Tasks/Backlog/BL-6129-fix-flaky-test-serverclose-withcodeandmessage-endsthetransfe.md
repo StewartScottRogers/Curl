@@ -1,5 +1,5 @@
 ---
-id: BL-6122
+id: BL-6129
 title: Fix flaky test ServerClose_WithCodeAndMessage_EndsTheTransferWithExit56AndTheClientSendsOnlyFin
 priority: Normal
 assignee: Claude
@@ -10,7 +10,7 @@ requirement: none
 created: 2026-11-28
 completed:
 ---
-# BL-6122 — Fix flaky test ServerClose_WithCodeAndMessage_EndsTheTransferWithExit56AndTheClientSendsOnlyFin
+# BL-6129 — Fix flaky test ServerClose_WithCodeAndMessage_EndsTheTransferWithExit56AndTheClientSendsOnlyFin
 
 ## Goal
 
