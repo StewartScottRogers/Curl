@@ -10,11 +10,13 @@ namespace Curl.Conformance;
 internal static class UpstreamRegex
 {
     /// <summary>
-    /// How long one match may run before it is abandoned: long enough that a busy test runner's
-    /// stall never cuts short a pattern upstream's cases use, which matches in microseconds, and
-    /// short enough that a pattern that backtracks without end still stops (BL-1718).
+    /// How long one match may run before it is abandoned. The limit is wall-clock time, so it is
+    /// long enough that a starved test runner never cuts short a pattern the harness or upstream's
+    /// cases use (a starved CI runner has taken more than 10 seconds over a match that takes
+    /// milliseconds), and short enough that a pattern that backtracks without end still stops
+    /// (BL-1718, BL-6164, ADR-1513).
     /// </summary>
-    public static readonly TimeSpan MatchTimeout = TimeSpan.FromSeconds(10);
+    public static readonly TimeSpan MatchTimeout = TimeSpan.FromMinutes(1);
 
     /// <summary>Compiles a pattern whose matches may run for <see cref="MatchTimeout"/>.</summary>
     /// <param name="pattern">The pattern, as written between the delimiters.</param>
