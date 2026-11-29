@@ -202,10 +202,10 @@ internal sealed class RunningTransferState(
 
     /// <summary>
     /// Gets or sets how setting up the transfer's <c>--etag-compare</c> and <c>--etag-save</c> files ended, when
-    /// that was done as a <c>-Z</c> run's first batch was set up: a completed task of the failure that skips the
-    /// transfer, or of <see langword="null" />; <see langword="null" /> when they are yet to be set up (BL-6143).
+    /// that was done before a <c>-Z</c> transfer started: a completed task of the failure the transfer ends with,
+    /// or of <see langword="null" />; <see langword="null" /> when they are yet to be set up (BL-6143, BL-6144).
     /// </summary>
-    internal Task<TransferResult?>? EtagFilesSetUpInFirstBatch { get; set; }
+    internal Task<TransferResult?>? EtagFilesSetUpBeforeStart { get; set; }
 
     /// <summary>
     /// Gets or sets where the transfer's entry is in the <c>--libcurl</c> file's list of transfers;

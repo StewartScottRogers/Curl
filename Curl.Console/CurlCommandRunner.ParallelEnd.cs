@@ -31,10 +31,6 @@ internal sealed partial class CurlCommandRunner
         (TransferResult Result, string GivenUrl, string TransferUrl) ended,
         bool cancelledWhileWaiting)
     {
-        if (NotesSkippedTransfer(options, ended.Result))
-        {
-            return Task.CompletedTask;
-        }
 
         if (run.FatalSessionFailure is not null)
         {

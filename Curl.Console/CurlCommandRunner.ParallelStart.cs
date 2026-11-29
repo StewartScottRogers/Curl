@@ -100,6 +100,11 @@ internal sealed partial class CurlCommandRunner
             return false;
         }
 
+        if (await SkipsAtEtagSetupAsync(dispatch, options, transfer, state).ConfigureAwait(false))
+        {
+            return false;
+        }
+
         state.ParallelProgress = run.ProgressMeter?.AddTransfer();
 
         LogParallelScheduler("started", transfer);

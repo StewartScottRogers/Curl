@@ -661,6 +661,12 @@ internal sealed partial class CurlCommandRunner(
     private CommandLineOptions? lastSkippedTransferGroup;
 
     /// <summary>
+    /// The URL a transfer skipped for its <c>--etag-save</c> file left for the next option group to transfer: the
+    /// skipped transfer's group and its <c>%{urlnum}</c>; <see langword="null" /> while there is none.
+    /// </summary>
+    private (CommandLineOptions Group, int UrlNumber)? urlLeftBySkippedTransfer;
+
+    /// <summary>
     /// The failure <see cref="CannotOpenUploadFileResult" /> made from a failed earlier transfer,
     /// compared by reference, so that <see cref="EndsTheRun" /> stops the run after it as after
     /// <see cref="CannotOpenUploadFileFailure" />; <see langword="null" /> until it makes one.

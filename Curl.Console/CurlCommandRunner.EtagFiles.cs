@@ -23,9 +23,9 @@ internal sealed partial class CurlCommandRunner
     /// Sets the transfer up for <c>--etag-compare</c> and <c>--etag-save</c>, in that order, as curl 8.21.0
     /// does before it connects: the compare file's <c>If-None-Match</c> line joins the group's
     /// (<see cref="AddIfNoneMatchHeader" />), and the save file is created, or kept as it is, and chosen as
-    /// where the transfer's ETag goes (measured 2026-09-29, BL-619 Notes). One of a <c>-Z</c> run's first batch was
-    /// set up already (<see cref="SetUpEtagFilesAndHoldInFirstBatchAsync" />), so only its <c>--libcurl</c> entry is
-    /// told of its lines.
+    /// where the transfer's ETag goes (measured 2026-09-29, BL-619 Notes). A <c>-Z</c> transfer was set up
+    /// before it started (<see cref="SkipsAtEtagSetupAsync" />), so only its <c>--libcurl</c> entry is told of
+    /// its lines.
     /// </summary>
     /// <param name="options">The transfer's option group.</param>
     /// <returns>
@@ -35,7 +35,7 @@ internal sealed partial class CurlCommandRunner
     /// </returns>
     private async Task<TransferResult?> PrepareEtagFilesAsync(CommandLineOptions options)
     {
-        TransferResult? failure = await (Running.EtagFilesSetUpInFirstBatch ?? SetUpEtagFilesAsync(options)).ConfigureAwait(false);
+        TransferResult? failure = await (Running.EtagFilesSetUpBeforeStart ?? SetUpEtagFilesAsync(options)).ConfigureAwait(false);
         if (Running.IfNoneMatchHeaders is { } headers)
         {
             UpdateLibcurlTransfer(entry => entry with { IfNoneMatchHeaders = headers });
@@ -48,8 +48,8 @@ internal sealed partial class CurlCommandRunner
     /// Holds a transfer of a <c>-Z</c> run's first batch as <see cref="HoldInFirstBatchAsync" /> does, after setting
     /// up its <c>--etag-compare</c> and <c>--etag-save</c> files, as curl 8.22.0 does while it sets the batch up: so
     /// their warnings come before any transfer is performed, and a transfer of an abandoned batch has its
-    /// <c>If-None-Match</c> line (measured 2026-11-29, BL-6143). A transfer refused before its ETag files are
-    /// reached (<see cref="ReachesEtagFiles" />) sets up none.
+    /// <c>If-None-Match</c> line (measured 2026-11-29, BL-6143). A transfer skipped for its <c>--etag-save</c> file
+    /// is not held.
     /// </summary>
     /// <param name="run">The run.</param>
     /// <param name="dispatch">Performs the transfer with the handler for its scheme, after its warning lines.</param>
@@ -62,16 +62,37 @@ internal sealed partial class CurlCommandRunner
         TransferDispatch dispatch,
         CommandLineOptions options,
         UrlTransfer transfer,
+        RunningTransferState state) =>
+        !await SkipsAtEtagSetupAsync(dispatch, options, transfer, state).ConfigureAwait(false)
+        && await HoldInFirstBatchAsync(run, dispatch, options, transfer, state).ConfigureAwait(false);
+
+    /// <summary>
+    /// Sets up a <c>-Z</c> transfer's <c>--etag-compare</c> and <c>--etag-save</c> files before it starts, so one
+    /// skipped for its save file is known before the next group is set up. A transfer set up already, in the first
+    /// batch, and one refused before its ETag files are reached (<see cref="ReachesEtagFiles" />) are left as they
+    /// are.
+    /// </summary>
+    /// <param name="dispatch">The option group's dispatch.</param>
+    /// <param name="options">The transfer's option group.</param>
+    /// <param name="transfer">The transfer.</param>
+    /// <param name="state">The transfer's state, which keeps how the setup ended.</param>
+    /// <returns><see langword="true" /> when the transfer is skipped (<see cref="NotesSkippedTransfer" />).</returns>
+    private async Task<bool> SkipsAtEtagSetupAsync(
+        TransferDispatch dispatch,
+        CommandLineOptions options,
+        UrlTransfer transfer,
         RunningTransferState state)
     {
-        if (ReachesEtagFiles(dispatch, options, transfer))
+        if (state.EtagFilesSetUpBeforeStart is not null || !ReachesEtagFiles(dispatch, options, transfer))
         {
-            // Flows to the setup below only: an async method's change to it never reaches the caller.
-            runningTransfer.Value = state;
-            state.EtagFilesSetUpInFirstBatch = Task.FromResult(await SetUpEtagFilesAsync(options).ConfigureAwait(false));
+            return false;
         }
 
-        return await HoldInFirstBatchAsync(run, dispatch, options, transfer, state).ConfigureAwait(false);
+        // Flows to the setup below only: an async method's change to it never reaches the caller.
+        runningTransfer.Value = state;
+        TransferResult? failure = await SetUpEtagFilesAsync(options).ConfigureAwait(false);
+        state.EtagFilesSetUpBeforeStart = Task.FromResult(failure);
+        return NotesSkippedTransfer(options, transfer, failure);
     }
 
     /// <summary>
