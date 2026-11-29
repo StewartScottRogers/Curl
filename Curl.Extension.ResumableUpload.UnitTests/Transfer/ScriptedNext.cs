@@ -41,8 +41,13 @@ internal sealed class ScriptedNext(params ScriptedNext.Answer[] answers)
         await context.Output.WriteAsync(Encoding.ASCII.GetBytes(answer.Body));
         return answer.Status == 0
             ? TransferResult.Success(answer.Body.Length)
-            : TransferResult.Success(answer.Body.Length) with { Report = new TransferReport { ResponseCode = answer.Status, ResponseHeaders = fields } };
+            : TransferResult.Success(answer.Body.Length) with { Report = new TransferReport { ResponseCode = answer.Status, ResponseHeaders = fields, RedirectUrl = RedirectUrlOf(context, answer.Status, fields) } };
     }
+
+    private static string? RedirectUrlOf(ITransferContext context, int status, List<KeyValuePair<string, string>> fields) =>
+        status is >= 300 and < 400 && fields.Find(field => field.Key == "Location").Value is { } location
+            ? new Uri(new Uri(context.Url.OriginalString), location).AbsoluteUri
+            : null;
 
     /// <summary>One scripted answer; a status of 0 gives a result without a report.</summary>
     internal sealed record Answer(int Status, string[] Headers, string Body, CurlExitCode? ExitCode, string? Message);

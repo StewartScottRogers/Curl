@@ -15,6 +15,10 @@ namespace Curl.Extension.ResumableUpload.Transfer;
 /// transfer ends (ADR-1401). It ends with <see cref="CurlExitCode.ReadError" /> when the upload cannot be read and
 /// <see cref="CurlExitCode.WriteError" /> when the temporary file cannot be written. A seekable upload is sent from
 /// where it stands without a copy.
+/// <para />
+/// With <c>-L</c>, a redirect of the <c>OPTIONS</c> or creation request is curl's redirect follower's to follow, and the
+/// upload starts over at its target; a redirect that would not carry the upload there ends the transfer with an error
+/// (ADR-1480).
 /// </remarks>
 public sealed class ResumableUploadTransferHook : ITransferHook
 {
@@ -68,14 +72,31 @@ public sealed class ResumableUploadTransferHook : ITransferHook
 
     private async Task<TransferResult> UploadAsync(ITransferContext context, Func<ITransferContext, ValueTask<TransferResult>> next)
     {
-        await using var body = await RereadableUpload.OpenAsync(context.Upload!, memoryLimit, createSpoolFile, context.CancellationToken);
         var target = TargetOf(context.Url);
         var session = new ResumableUploadSession(context, next, target);
+
+        // Asked before the upload is read, so a redirected OPTIONS leaves even stdin whole for the next hop.
         var options = await session.SendAsync("OPTIONS", target, []);
+        if (options.Redirect is not null)
+        {
+            return await ResumableUploadOutcome.HandToRedirectFollowerAsync(context, options);
+        }
+
+        await using var body = await RereadableUpload.OpenAsync(context.Upload!, memoryLimit, createSpoolFile, context.CancellationToken);
         IResumableUploadProtocol protocol = OffersTus(options) ? TusUploadProtocol.Instance : new IetfUploadProtocol(context.Http?.CustomMethod ?? "PUT");
         var response = await new ResumableUploadFlow(protocol, session, MaxResumptions).UploadAsync(target, body);
-        return await ResumableUploadOutcome.WriteAsync(context, response, body.Length);
+        return response.Redirect is null
+            ? await ResumableUploadOutcome.WriteAsync(context, response, body.Length)
+            : await FollowRedirectedCreationAsync(context, response);
     }
+
+    private static Task<TransferResult> FollowRedirectedCreationAsync(ITransferContext context, ResumableUploadExchange creation) =>
+        context.Upload is { CanSeek: true } or IUploadRewinder
+            ? ResumableUploadOutcome.HandToRedirectFollowerAsync(context, creation)
+            : throw new ResumableUploadTransferException(
+                CurlExitCode.SendFailRewind,
+                $"The upload was redirected with {creation.StatusCode} after it was read, and it cannot be rewound, so no upload bytes were sent.",
+                canResume: false);
 
     private static bool IsResumableUpload(ITransferContext context) =>
         context.Upload is not null

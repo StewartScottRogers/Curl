@@ -5,10 +5,10 @@ priority: Normal
 assignee: Claude
 pipeline: feature
 depends-on: []
-touches: [Curl.Extension.ResumableUpload.UnitLibrary/Transfer/ResumableUploadTransferHook.cs, Curl.Extension.ResumableUpload.UnitLibrary/Transfer/ResumableUploadFlow.cs]
+touches: [Curl.Extension.ResumableUpload.UnitLibrary/Transfer, Curl.Extension.ResumableUpload.UnitLibrary/CLAUDE.md, Curl.Extension.ResumableUpload.UnitTests/Transfer]
 requirement: none
 created: 2026-11-28
-completed:
+completed: 2026-11-28
 ---
 # BL-6119 — Fix fitness finding EXT-131: --resumable-upload -L does not follow a 307 on OPTIONS or on the creation request, so nothing is uploaded and the exit code is 0
 
@@ -36,13 +36,26 @@ The finding, verbatim:
 
 ## Acceptance criteria
 
-- [ ] the repro logs OPTIONS and POST on `/tus` and PATCH on the upload resource, prints a 2xx with `1` redirect, and exits 0 — or exits non-zero with a message saying the upload was redirected.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482).
-- [ ] `dotnet build` is clean and the fast tests pass.
+- [x] the repro logs OPTIONS and POST on `/tus` and PATCH on the upload resource, prints a 2xx with `1` redirect, and exits 0 — or exits non-zero with a message saying the upload was redirected.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482).
+- [x] `dotnet build` is clean and the fast tests pass.
 
 ## Notes
+
+- ADR-1480: with `-L`, the hook gives a redirected `OPTIONS` or creation to curl's redirect follower
+  (`--max-redirs`, `--proto-redir`, credential rules and `%{num_redirects}` come with it). A 303, a redirected
+  append or offset retrieval (exit 22) and a redirected creation of an unrewindable upload (exit 65) fail,
+  saying the upload was redirected. `OPTIONS` now goes before the upload is read, so
+  `-T -` follows a redirected `OPTIONS`. Without `-L` nothing changed.
+- Repro run against a PowerShell loopback mock with the built `curl.exe`: `OPTIONS /r307`, `OPTIONS /tus`,
+  `POST /tus`, `PATCH /files/1`, output `204 1`, exit 0; the same for a 307 on the creation request.
+- `touches` widened to the extension's `Transfer` folders and its `CLAUDE.md`: the redirect has to be carried on
+  the exchange (session, exchange, outcome, exception). No other task in Doing named them.
+- `Measure-CodeQuality.ps1 -Library Curl.Extension.ResumableUpload.UnitLibrary`: 100% line and branch, no failing
+  member.
 
 ## Log
 
 - 2026-11-28: Created from fitness review 2026-11-28T1301.
 - 2026-11-28: Backlog -> Doing. Criteria at claim: cec5ac00 69116afe 3d836d5e.
+- 2026-11-28: Doing -> Done. --resumable-upload -L now follows a redirected OPTIONS or creation request, and fails saying the upload was redirected where it cannot (ADR-1480).

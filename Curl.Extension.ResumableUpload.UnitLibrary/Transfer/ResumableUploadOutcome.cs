@@ -18,9 +18,7 @@ internal static class ResumableUploadOutcome
         var head = response.Head;
         if (!(failed && fail == HttpFailMode.Fail))
         {
-            await WriteHeadAsync(context.HeaderOutput, head, context.CancellationToken);
-            await WriteHeadAsync(context.DumpHeaderOutput, head, context.CancellationToken);
-            await context.Output.WriteAsync(response.Body, context.CancellationToken);
+            await WriteResponseAsync(context, response);
         }
 
         var report = new TransferReport
@@ -36,6 +34,32 @@ internal static class ResumableUploadOutcome
         return failed
             ? TransferResult.Failure(CurlExitCode.HttpReturnedError, $"The requested URL returned error: {response.StatusCode}") with { Report = report }
             : TransferResult.Success(response.Body.Length) with { Report = report };
+    }
+
+    /// <summary>
+    /// Writes a redirected exchange's head and body as curl writes a followed response's, and gives the result curl's
+    /// redirect follower follows to the target, where the upload starts over.
+    /// </summary>
+    /// <param name="context">The transfer.</param>
+    /// <param name="redirected">An exchange whose <see cref="ResumableUploadExchange.Redirect" /> is set.</param>
+    /// <returns>Success with the redirect response's report.</returns>
+    /// <exception cref="ResumableUploadTransferException">The status is 303, which curl follows without the upload's body.</exception>
+    public static async Task<TransferResult> HandToRedirectFollowerAsync(ITransferContext context, ResumableUploadExchange redirected)
+    {
+        if (redirected.StatusCode == (int)HttpStatusCode.SeeOther)
+        {
+            throw ResumableUploadTransferException.UnfollowableRedirect(redirected);
+        }
+
+        await WriteResponseAsync(context, redirected);
+        return TransferResult.Success(redirected.Body.Length) with { Report = redirected.Redirect };
+    }
+
+    private static async Task WriteResponseAsync(ITransferContext context, ResumableUploadExchange response)
+    {
+        await WriteHeadAsync(context.HeaderOutput, response.Head, context.CancellationToken);
+        await WriteHeadAsync(context.DumpHeaderOutput, response.Head, context.CancellationToken);
+        await context.Output.WriteAsync(response.Body, context.CancellationToken);
     }
 
     private static async Task WriteHeadAsync(Stream? output, byte[] head, CancellationToken cancellationToken)
