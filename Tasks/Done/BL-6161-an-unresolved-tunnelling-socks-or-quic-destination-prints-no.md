@@ -37,7 +37,7 @@ Only the direct path calls `HostNotResolved` (`TcpConnector.ResolveFailure.cs`);
   `--http3-only`, one set per transfer. Decisions in ADR-1513.
 - Added `Socks5Handshake.cs` to `touches` (no task in Doing names it): it repeated the exit 6 message
   as a `-v` line, which curl does not.
-- Follow-ups filed: BL-6166 (`--trace-config dns` says 6, not 5, for a proxy) and BL-6167 (`--http3`
+- Follow-ups filed: BL-6168 (`--trace-config dns` says 6, not 5, for a proxy) and BL-6169 (`--http3`
   writes `Negative DNS entry` twice).
 - Built binary compared with real curl: `-p -x http://`, `-x socks5://`, `-x socks4://` match line for line.
 - `Measure-CodeQuality.ps1 -Library Curl.Networking.UnitLibrary`: 0 failing members. Fast tests green.

@@ -1,5 +1,5 @@
 ---
-id: BL-6166
+id: BL-6168
 title: Report [DNS] error resolving 5, not 6, for an unresolved proxy under --trace-config dns
 priority: Low
 assignee: Claude
@@ -10,7 +10,7 @@ requirement: none
 created: 2026-11-29
 completed:
 ---
-# BL-6166 — Report [DNS] error resolving 5, not 6, for an unresolved proxy under --trace-config dns
+# BL-6168 — Report [DNS] error resolving 5, not 6, for an unresolved proxy under --trace-config dns
 
 ## Goal
 

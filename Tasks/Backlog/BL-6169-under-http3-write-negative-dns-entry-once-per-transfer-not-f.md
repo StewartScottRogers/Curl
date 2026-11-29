@@ -1,5 +1,5 @@
 ---
-id: BL-6167
+id: BL-6169
 title: Under --http3 write Negative DNS entry once per transfer, not for both the QUIC and TCP attempts
 priority: Low
 assignee: Claude
@@ -10,7 +10,7 @@ requirement: none
 created: 2026-11-29
 completed:
 ---
-# BL-6167 — Under --http3 write Negative DNS entry once per transfer, not for both the QUIC and TCP attempts
+# BL-6169 — Under --http3 write Negative DNS entry once per transfer, not for both the QUIC and TCP attempts
 
 ## Goal
 
