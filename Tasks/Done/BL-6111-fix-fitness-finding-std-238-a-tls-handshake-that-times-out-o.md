@@ -59,7 +59,7 @@ The finding, verbatim:
   identical, `[28|35 hc=000 cn=200 nc=1 hs=39 nh=0 hv=0]`. With two headers in the CONNECT reply both print
   `hs=62 nh=2` on a failure, so the old test pinning 0 stored headers was wrong and now pins the count.
 - Linux: the change is platform-neutral and the fast tests pass here; CI covers it (lane rule).
-- Not covered by this task: the progress meter's stderr bytes without `-s` differ, filed as BL-6122.
+- Not covered by this task: the progress meter's stderr bytes without `-s` differ, filed as BL-6131.
 - Quality: `Measure-CodeQuality.ps1 -Library Curl.Networking.UnitLibrary,Curl.Engine.UnitLibrary`, 0 failing members.
 
 ## Log

@@ -1,5 +1,5 @@
 ---
-id: BL-6122
+id: BL-6131
 title: Draw curl's progress meter bytes when a TLS handshake fails inside a CONNECT tunnel
 priority: Low
 assignee: Claude
@@ -10,7 +10,7 @@ requirement: none
 created: 2026-11-28
 completed:
 ---
-# BL-6122 — Draw curl's progress meter bytes when a TLS handshake fails inside a CONNECT tunnel
+# BL-6131 — Draw curl's progress meter bytes when a TLS handshake fails inside a CONNECT tunnel
 
 ## Goal
 
