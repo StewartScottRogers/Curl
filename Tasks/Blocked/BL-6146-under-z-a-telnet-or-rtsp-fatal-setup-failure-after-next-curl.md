@@ -47,3 +47,4 @@ first while curl writes the source in set-up order; also measure the same failur
 
 - 2026-11-29: Created.
 - 2026-11-29: Backlog -> Doing. Criteria at claim: b1e4a7f5 6062d7e5 3d836d5e.
+- 2026-11-29: Doing -> Blocked. Stewart: dark factory timed out after 120 min and again after 30 min of overtime; see Z:\repos\Curl.logs\BL-6146-20261129-030034-L1.jsonl
