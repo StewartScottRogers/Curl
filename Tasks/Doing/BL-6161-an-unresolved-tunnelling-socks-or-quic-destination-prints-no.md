@@ -34,3 +34,4 @@ Only the direct path calls `HostNotResolved` (`TcpConnector.ResolveFailure.cs`);
 ## Log
 
 - 2026-11-29: Created.
+- 2026-11-29: Backlog -> Doing. Criteria at claim: c9e9beef 1c4e4924 93355795 3d836d5e.
