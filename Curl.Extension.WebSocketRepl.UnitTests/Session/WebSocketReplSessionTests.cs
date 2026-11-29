@@ -138,6 +138,23 @@ public sealed class WebSocketReplSessionTests
     }
 
     [TestMethod]
+    public async Task RunAsync_SeveralPingsBeforeACloseInTheSameReads_AnswersEachInOrderThenTheClose()
+    {
+        byte[] second = ServerFrame(0x89, (byte)'b', (byte)'c');
+        ScriptedConnection connection = new(
+            (0, [.. ServerFrame(0x89, (byte)'a'), .. second[..3]]), (1, [.. second[3..], .. ServerFrame(0x89), .. ServerClose1000]));
+
+        await RunAsync(connection, new ScriptedLineReader(false));
+
+        AssertWrites(
+            connection,
+            ClientFrame(0x8A, "a"u8),
+            ClientFrame(0x8A, "bc"u8),
+            ClientFrame(0x8A, []),
+            ClientFrame(0x88, [0x03, 0xE8]));
+    }
+
+    [TestMethod]
     public async Task RunAsync_PingAfterClientClose_IsStillAnsweredAndTheCloseNotRepeated()
     {
         ScriptedConnection connection = new((1, ServerFrame(0x89)), (2, ServerClose1000));
@@ -181,6 +198,51 @@ public sealed class WebSocketReplSessionTests
         await Assert.ThrowsAsync<OperationCanceledException>(async () =>
             await session.RunAsync(reader, Stream.Null, ReadOnlyMemory<byte>.Empty, cancellation.Token));
         Assert.IsLessThanOrEqualTo(1, reader.LinesRead);
+    }
+
+    [TestMethod]
+    public async Task RunAsync_ReaderBlocksItsCaller_ShowsMessagesAndAnswersPingAndClose()
+    {
+        using BlockingLineReader reader = new();
+        ScriptedConnection connection = new(
+            (0, [.. ServerFrame(0x81, (byte)'h', (byte)'i'), .. ServerFrame(0x89, (byte)'p')]), (1, ServerClose1000));
+
+        (WebSocketReplOutcome outcome, string shown) = await RunAsync(connection, reader);
+
+        Assert.AreEqual(WebSocketReplEnding.ClosedByServer, outcome.Ending);
+        Assert.AreEqual("hi\n", shown);
+        AssertWrites(connection, ClientFrame(0x8A, "p"u8), ClientFrame(0x88, [0x03, 0xE8]));
+    }
+
+    [TestMethod]
+    public async Task RunAsync_PingWithTheHandshakeAndEndOfInput_SendsThePongBeforeTheClose()
+    {
+        ScriptedConnection connection = new((2, ServerClose1000));
+
+        await RunAsync(connection, new ScriptedLineReader(true), ServerFrame(0x89, (byte)'p'));
+
+        AssertWrites(connection, ClientFrame(0x8A, "p"u8), ClientFrame(0x88, [0x03, 0xE8]));
+    }
+
+    [TestMethod]
+    public async Task RunAsync_LineAfterTheServersClose_IsNotSent()
+    {
+        ScriptedConnection connection = new();
+
+        await RunAsync(connection, new ScriptedLineReader(false, "late"), ServerClose1000);
+
+        AssertWrites(connection, ClientFrame(0x88, [0x03, 0xE8]));
+    }
+
+    [TestMethod]
+    public async Task RunAsync_ServerCloseReasonNotUtf8_SendsClose1007AndReportsTheViolation()
+    {
+        ScriptedConnection connection = new((0, ServerFrame(0x88, 0x03, 0xE8, 0xCE, 0xBA, 0xED, 0xA0, 0x80)));
+
+        (WebSocketReplOutcome outcome, _) = await RunAsync(connection, new ScriptedLineReader(false));
+
+        Assert.AreEqual(new WebSocketReplOutcome(WebSocketReplEnding.ProtocolViolation, "[WS] close reason is not UTF-8"), outcome);
+        AssertWrites(connection, ClientFrame(0x88, [0x03, 0xEF]));
     }
 
     [TestMethod]

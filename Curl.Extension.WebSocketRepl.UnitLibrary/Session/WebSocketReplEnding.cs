@@ -12,6 +12,9 @@ public enum WebSocketReplEnding
     /// <summary>The connection ended with no closing handshake finished.</summary>
     ConnectionEnded,
 
-    /// <summary>The server sent a frame RFC 6455 forbids; the client sent close code 1002 (section 7.4.1).</summary>
+    /// <summary>
+    /// The server sent a frame RFC 6455 forbids (close code 1002) or a close reason that is not UTF-8 (1007).
+    /// The client sends that close unless it had already sent its own.
+    /// </summary>
     ProtocolViolation,
 }

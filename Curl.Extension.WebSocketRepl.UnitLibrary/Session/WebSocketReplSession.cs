@@ -1,4 +1,5 @@
 using System.Buffers;
+using System.Text.Unicode;
 using Curl.Protocol.Abstractions;
 using Curl.WebSocket;
 
@@ -11,21 +12,31 @@ namespace Curl.Extension.WebSocketRepl.Session;
 /// and 7).
 /// </summary>
 /// <remarks>
-/// Lines are read and frames received at the same time. The end of input sends a close with code 1000, as
-/// <c>/close</c> does, and the session then reads on until the server answers it or the connection ends. A
-/// close from the server is answered with its own status code and ends the session at once.
+/// Lines are read and frames received at the same time: each line is awaited on a thread-pool thread, so a
+/// reader that blocks its caller, as standard input does, holds up no frame, and a line still awaited when the
+/// session ends is abandoned. Frames that came with the handshake are handled before the first line is read. The
+/// end of input sends a close with code 1000, as <c>/close</c> does, and the session then reads on until the
+/// server answers it or the connection ends. A close from the server is answered with its own status code (1007
+/// when its reason is not UTF-8, section 8.1) and ends the session at once. After its close the client sends
+/// only pongs.
 /// </remarks>
 /// <param name="connection">The connection, its opening handshake done.</param>
 /// <param name="randomSource">Supplies each sent frame's mask.</param>
 public sealed class WebSocketReplSession(IConnection connection, IWebSocketRandomSource randomSource) : IDisposable
 {
+    private const string InvalidCloseReasonMessage = "[WS] close reason is not UTF-8";
+
     private static readonly byte[] ProtocolError = [0x03, 0xEA];
+
+    private static readonly byte[] InvalidPayloadData = [0x03, 0xEF];
 
     private readonly SemaphoreSlim sending = new(1, 1);
 
     private readonly WsFrameMetadataDecoder decoder = new();
 
     private readonly ArrayBufferWriter<byte> closePayload = new();
+
+    private readonly ArrayBufferWriter<byte> pingPayload = new();
 
     private bool isCloseSent;
 
@@ -41,8 +52,9 @@ public sealed class WebSocketReplSession(IConnection connection, IWebSocketRando
         ArgumentNullException.ThrowIfNull(input);
         ArgumentNullException.ThrowIfNull(output);
         using CancellationTokenSource inputStop = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        Task sendingLines = SendLinesAsync(input, inputStop.Token);
+        // Receiving starts first, so what came with the handshake is answered before any line or end of input.
         Task<WebSocketReplOutcome> receiving = ReceiveAsync(new WebSocketReplOutput(output), alreadyReceived, cancellationToken);
+        Task sendingLines = SendLinesAsync(input, inputStop.Token);
 
         // Waits for receiving to end however it ends, then stops the lines before passing on its outcome or fault.
         await Task.WhenAny(receiving).ConfigureAwait(false);
@@ -68,7 +80,7 @@ public sealed class WebSocketReplSession(IConnection connection, IWebSocketRando
 
     private async Task SendLinesAsync(TextReader input, CancellationToken cancellationToken)
     {
-        while (await input.ReadLineAsync(cancellationToken).ConfigureAwait(false) is { } line)
+        while (await ReadLineAsync(input, cancellationToken).ConfigureAwait(false) is { } line)
         {
             (WsOpcode opcode, byte[] payload) = WebSocketReplLine.Read(line);
             await SendAsync(opcode, payload, cancellationToken).ConfigureAwait(false);
@@ -81,13 +93,19 @@ public sealed class WebSocketReplSession(IConnection connection, IWebSocketRando
         await SendAsync(WsOpcode.Close, WebSocketReplLine.NormalClosure, cancellationToken).ConfigureAwait(false);
     }
 
-    // Sends one frame, unless it is a second close: after its close an endpoint sends no other (section 5.5.1).
+    // Console.In reads on the calling thread and ignores cancellation, so the read runs on a thread-pool thread
+    // and cancelling abandons it.
+    private static Task<string?> ReadLineAsync(TextReader input, CancellationToken cancellationToken) =>
+        Task.Run(() => input.ReadLineAsync(cancellationToken).AsTask(), cancellationToken).WaitAsync(cancellationToken);
+
+    // Sends one frame, unless the close has been sent and this is not a pong: after its close an endpoint sends
+    // no data frame and no second close (section 5.5.1), and this one sends no ping either.
     private async ValueTask<bool> SendAsync(WsOpcode opcode, ReadOnlyMemory<byte> payload, CancellationToken cancellationToken)
     {
         await sending.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            if (opcode == WsOpcode.Close && isCloseSent)
+            if (isCloseSent && opcode != WsOpcode.Pong)
             {
                 return false;
             }
@@ -132,16 +150,24 @@ public sealed class WebSocketReplSession(IConnection connection, IWebSocketRando
         {
             if (await HandleRunIsCloseEndAsync(run, output, cancellationToken).ConfigureAwait(false))
             {
-                return await AnswerCloseAsync(cancellationToken).ConfigureAwait(false);
+                return await EndOnServerCloseAsync(cancellationToken).ConfigureAwait(false);
             }
         }
 
-        return await AnswerPingAndViolationAsync(decoded, cancellationToken).ConfigureAwait(false);
+        return decoded.ViolationMessage is { } violation
+            ? await FailAsync(ProtocolError, violation, cancellationToken).ConfigureAwait(false)
+            : null;
     }
 
-    // Shows a message's run or keeps a close frame's; true once the close frame has ended.
+    // Shows a message's run, answers a ping's or keeps a close frame's; true once the close frame has ended.
     private async ValueTask<bool> HandleRunIsCloseEndAsync(WsFrameRun run, WebSocketReplOutput output, CancellationToken cancellationToken)
     {
+        if (run.Opcode == WsOpcode.Ping)
+        {
+            await AnswerPingRunAsync(run, cancellationToken).ConfigureAwait(false);
+            return false;
+        }
+
         if (run.Opcode != WsOpcode.Close)
         {
             await output.ShowAsync(run, cancellationToken).ConfigureAwait(false);
@@ -152,17 +178,23 @@ public sealed class WebSocketReplSession(IConnection connection, IWebSocketRando
         return run.BytesLeft == 0;
     }
 
-    private async ValueTask<WebSocketReplOutcome?> AnswerPingAndViolationAsync(WsDecodedFrames decoded, CancellationToken cancellationToken)
+    // Keeps a ping's run and, once its frame has ended, sends the pong with its payload. Every ping gets one, in
+    // order, so the decoder's CompletedPing, which names only a read's last ping, is not used.
+    private async ValueTask AnswerPingRunAsync(WsFrameRun run, CancellationToken cancellationToken)
     {
-        if (decoded.CompletedPing is { } ping)
+        pingPayload.Write(run.Payload.Span);
+        if (run.BytesLeft == 0)
         {
-            await SendAsync(WsOpcode.Pong, ping, cancellationToken).ConfigureAwait(false);
+            await SendAsync(WsOpcode.Pong, pingPayload.WrittenMemory, cancellationToken).ConfigureAwait(false);
+            pingPayload.ResetWrittenCount();
         }
-
-        return decoded.ViolationMessage is { } violation
-            ? await FailAsync(violation, cancellationToken).ConfigureAwait(false)
-            : null;
     }
+
+    // A close reason follows the two-byte status code and must be UTF-8 (sections 5.5.1 and 8.1).
+    private ValueTask<WebSocketReplOutcome> EndOnServerCloseAsync(CancellationToken cancellationToken) =>
+        Utf8.IsValid(closePayload.WrittenSpan[Math.Min(2, closePayload.WrittenCount)..])
+            ? AnswerCloseAsync(cancellationToken)
+            : FailAsync(InvalidPayloadData, InvalidCloseReasonMessage, cancellationToken);
 
     // Answers with the status code the server's close carried, or with none when it carried none (section 5.5.1).
     private async ValueTask<WebSocketReplOutcome> AnswerCloseAsync(CancellationToken cancellationToken)
@@ -172,9 +204,9 @@ public sealed class WebSocketReplSession(IConnection connection, IWebSocketRando
         return new WebSocketReplOutcome(isAnswer ? WebSocketReplEnding.ClosedByServer : WebSocketReplEnding.ClosedByClient, null);
     }
 
-    private async ValueTask<WebSocketReplOutcome> FailAsync(string violation, CancellationToken cancellationToken)
+    private async ValueTask<WebSocketReplOutcome> FailAsync(byte[] statusCode, string violation, CancellationToken cancellationToken)
     {
-        await SendAsync(WsOpcode.Close, ProtocolError, cancellationToken).ConfigureAwait(false);
+        await SendAsync(WsOpcode.Close, statusCode, cancellationToken).ConfigureAwait(false);
         return new WebSocketReplOutcome(WebSocketReplEnding.ProtocolViolation, violation);
     }
 }

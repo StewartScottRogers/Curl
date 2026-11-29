@@ -5,10 +5,10 @@ priority: Normal
 assignee: Claude
 pipeline: feature
 depends-on: []
-touches: [Curl.Extension.WebSocketRepl.UnitLibrary/Session/WebSocketReplSession.cs]
+touches: [Curl.Extension.WebSocketRepl.UnitLibrary/Session, Curl.Extension.WebSocketRepl.UnitTests/Session, Curl.Extension.WebSocketRepl.UnitTests/BlockingLineReader.cs]
 requirement: none
 created: 2026-11-28
-completed:
+completed: 2026-11-28
 ---
 # BL-6120 — Fix fitness finding EXT-132: --ws-repl never answers pings, never shows server messages and never answers the server's close while standard input stays open; the session ends with exit 2
 
@@ -37,13 +37,33 @@ The finding, verbatim:
 
 ## Acceptance criteria
 
-- [ ] with the repro, the server log shows a client pong (`opcode 10`, payload `p1`) at ~0.0 s and a client close right after the server's close at ~3.0 s; `rp4.out` contains `hi`; exit 0. Autobahn case 2.2 with stdin held open reports OK.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482).
-- [ ] `dotnet build` is clean and the fast tests pass.
+- [x] with the repro, the server log shows a client pong (`opcode 10`, payload `p1`) at ~0.0 s and a client close right after the server's close at ~3.0 s; `rp4.out` contains `hi`; exit 0. Autobahn case 2.2 with stdin held open reports OK.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482).
+- [x] `dotnet build` is clean and the fast tests pass.
 
 ## Notes
+
+- Reproduced cause: `Console.In.ReadLineAsync` blocks its caller and ignores cancellation, and `RunAsync` called it
+  before the receive loop started. Each line is now awaited on a thread-pool thread, abandoned when the session ends,
+  and receiving starts first (ADR-1480).
+- Also fixed, from the same finding: every ping is answered, not only a read's last one (Autobahn 2.10); a server
+  close reason that is not UTF-8 gets close 1007 and exit 56 (7.5.1); nothing but a pong follows the client's close.
+- Measured on Windows with a PowerShell loopback mock, stdin held open: pong `p1` at 0.08 s, server close at 3.02 s,
+  client close 1000 at 3.08 s, `rp4.out` = `hi`, exit 0.
+- Autobahn `crossbario/autobahn-testsuite:25.10.1` (image already on this machine), stdin held open: cases 2.1 to
+  2.11 and 7.5.1 all `OK`, close `OK`.
+- Linux and macOS: the change is platform-neutral (no path, OS error or certificate), and the new tests wait on
+  scripted writes, not on scheduling.
+- `touches` widened to the session folder and its tests (enum and outcome doc comments, new tests); no task in Doing
+  names them.
+- With stdin at EOF the client still sends close 1000 at once, so a server close arriving after that cannot be given
+  its own code (ADR-1480, Consequences).
+- Fast tests: the whole solution passed before the last ping change; after it the extension's 65 tests passed and
+  `Curl.Console` built clean. `Measure-CodeQuality.ps1`: 100% line and branch, complexity at most 10, 0 failing.
+- Filed BL-6121: the line read left pending by a server-ended session is lost to the next URL's session.
 
 ## Log
 
 - 2026-11-28: Created from fitness review 2026-11-28T1301.
 - 2026-11-28: Backlog -> Doing. Criteria at claim: 1b3f7661 69116afe 3d836d5e.
+- 2026-11-28: Doing -> Done. The ws-repl option now shows messages and answers every ping and the server's close while standard input stays open; Autobahn 2.1 to 2.11 and 7.5.1 OK (ADR-1480).
