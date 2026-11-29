@@ -31,3 +31,4 @@ Found by BL-6107 (ADR-1487), the same gap as registeredID: `ConstrainedNameTags`
 ## Log
 
 - 2026-11-28: Created.
+- 2026-11-28: Backlog -> Doing. Criteria at claim: c0e02e64 68db1e12 3d836d5e.
