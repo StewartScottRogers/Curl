@@ -491,13 +491,15 @@ the file, opened truncated even when nothing is written, or to standard output f
 opened prints `Warning: Warning: Failed to open <file>` where standard error goes at that point,
 unless `-s` came before the option, and standard error stays put (BL-410, BL-476 Notes).
 
-After each successful transfer, after one `-f` failed with exit 22, and after one that failed
-once its handler reported it past connect or open (BL-130), standard error gets curl's progress
+After each successful transfer, after one `-f` failed with exit 22, after one that failed
+once its handler reported it past connect or open (BL-130), and after one that failed in a proxy's
+CONNECT tunnel before that (BL-6131), standard error gets curl's progress
 meter: `** Resuming transfer from byte position N` when it resumed past byte zero (N is `-1`
 for a `-T` upload under `-C -`, whatever the `-o` file holds, BL-416), the two
 header lines (`ProgressMeterLines`), the status lines, and one newline - none for a `-T .` upload,
 which curl 8.22.0 reads under its own progress callback, so `Curl_pgrsDone` writes none (upstream
-test1498, BL-2170). The status lines come
+test1498, BL-2170), and none for the transfer that failed in the tunnel before it started, whose
+`curl: (N)` line follows the zero line directly (ADR-1493). The status lines come
 from `TransferProgressRecorder`, the transfer's `ITransferProgress` sink, which draws them on the
 runner's `TimeProvider` as curl 8.21.0's `progress_calc` and `progress_meter` do, with the fields
 `ProgressMeterFields` formats (`max6out`, `time2str`): the all-zero line when the transfer

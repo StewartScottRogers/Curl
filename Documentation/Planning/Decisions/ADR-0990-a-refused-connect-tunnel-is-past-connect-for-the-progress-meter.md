@@ -1,6 +1,6 @@
 # ADR-0990: A CONNECT the proxy refused is past connect for the progress meter
 
-- Status: Accepted
+- Status: Accepted; superseded in part by [ADR-1493](ADR-1493-the-meter-of-a-transfer-that-fails-in-a-connect-tunnel-gets-no-newline.md): no newline follows the zero row, and the HTTP handler no longer reports a first request started
 - Date: 2026-10-29
 - Decided by Claude under Stewart's delegation (BL-3771)
 

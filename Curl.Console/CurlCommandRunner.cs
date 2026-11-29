@@ -5404,7 +5404,7 @@ internal sealed class CurlCommandRunner(
         if (EndsWithProgressMeter(options, result, state, toStandardOutput))
         {
             FinishTransferProgress(state, result);
-            await WriteMeterEndAsync(state, resumeFrom).ConfigureAwait(false);
+            await WriteMeterEndAsync(state, resumeFrom, FailsInProxyTunnelBeforeStarting(result, state)).ConfigureAwait(false);
         }
 
         // Every transfer runs after TransferEachUrlAsync has opened the event output.
@@ -5417,15 +5417,18 @@ internal sealed class CurlCommandRunner(
     /// Writes the progress meter's header lines not yet written and the lines that end it. A
     /// <c>-T .</c> upload's status lines get no newline after them: curl 8.22.0 reads that
     /// standard input under its own progress callback, which keeps <c>Curl_pgrsDone</c> from
-    /// writing one (upstream test1498, BL-2170).
+    /// writing one (upstream test1498, BL-2170). Nor do those of a transfer that failed in a
+    /// proxy's CONNECT tunnel before it started: curl writes its <c>curl: (N)</c> line straight
+    /// after the zero line (measured, BL-6131).
     /// </summary>
     /// <param name="state">The transfer's state.</param>
     /// <param name="resumeFrom">The resolved <c>-C</c> offset, or <see langword="null" />.</param>
+    /// <param name="failedInProxyTunnel">Whether <see cref="FailsInProxyTunnelBeforeStarting" /> holds.</param>
     /// <returns>A task that completes when the lines are written.</returns>
-    private async Task WriteMeterEndAsync(RunningTransferState state, long? resumeFrom)
+    private async Task WriteMeterEndAsync(RunningTransferState state, long? resumeFrom, bool failedInProxyTunnel)
     {
         IReadOnlyList<string> headerLines = TakeProgressMeterHeaderLines(state, resumeFrom);
-        if (state.UploadsFromStandardInputWithoutBlocking && state.OutputFileOpenWarning is null)
+        if (failedInProxyTunnel || (state.UploadsFromStandardInputWithoutBlocking && state.OutputFileOpenWarning is null))
         {
             await WriteErrorLinesAsync(headerLines).ConfigureAwait(false);
             await WriteErrorTextAsync(state.Progress.TakeUnwrittenStatusLines()).ConfigureAwait(false);
@@ -5460,8 +5463,10 @@ internal sealed class CurlCommandRunner(
 
     /// <summary>
     /// Tells whether a finished transfer writes its progress meter's end: after a success, after a
-    /// <c>-f</c> failure (exit 22) and after a failure once the handler reported the transfer
-    /// started, when <see cref="ShowsProgressMeter" /> says the meter is shown.
+    /// <c>-f</c> failure (exit 22), after a failure once the handler reported the transfer
+    /// started and after one in a proxy's CONNECT tunnel
+    /// (<see cref="FailsInProxyTunnelBeforeStarting" />), when
+    /// <see cref="ShowsProgressMeter" /> says the meter is shown.
     /// </summary>
     /// <param name="options">The accepted command line.</param>
     /// <param name="result">The transfer's result.</param>
@@ -5469,8 +5474,20 @@ internal sealed class CurlCommandRunner(
     /// <param name="toStandardOutput">Whether the transfer wrote its body to standard output.</param>
     /// <returns><see langword="true" /> when the meter's end is written.</returns>
     private bool EndsWithProgressMeter(CommandLineOptions options, TransferResult result, RunningTransferState state, bool toStandardOutput) =>
-        (result.IsSuccess || result.ExitCode == CurlExitCode.HttpReturnedError || state.Progress.HasTransferStarted)
+        (result.IsSuccess || result.ExitCode == CurlExitCode.HttpReturnedError || state.Progress.HasTransferStarted
+            || FailsInProxyTunnelBeforeStarting(result, state))
         && ShowsProgressMeter(options, toStandardOutput);
+
+    /// <summary>
+    /// Tells whether a transfer failed after the proxy answered its CONNECT and before the
+    /// handler reported it started: a refused CONNECT, or a TLS handshake inside the tunnel that
+    /// failed or timed out. curl draws its meter for these and never ends it.
+    /// </summary>
+    /// <param name="result">The transfer's result.</param>
+    /// <param name="state">The transfer's state.</param>
+    /// <returns><see langword="true" /> when the transfer failed there.</returns>
+    private static bool FailsInProxyTunnelBeforeStarting(TransferResult result, RunningTransferState state) =>
+        !result.IsSuccess && !state.Progress.HasTransferStarted && result.Report is { ProxyConnectResponseCode: not 0 };
 
     /// <summary>
     /// Makes the draws curl 8.21.0 makes as <paramref name="state" />'s transfer ends: a
