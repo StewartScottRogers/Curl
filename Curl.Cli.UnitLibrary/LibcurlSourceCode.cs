@@ -131,7 +131,8 @@ public static partial class LibcurlSourceCode
     /// <summary>
     /// Builds the source file as <see cref="Generate(IReadOnlyList{LibcurlTransfer})" /> does, as curl writes it
     /// on the platform <paramref name="isWindows" /> names: its Windows (Schannel) build writes no
-    /// <c>CURLOPT_CRLFILE</c> or <c>CURLOPT_PROXY_CRLFILE</c> line, its OpenSSL build elsewhere does.
+    /// <c>CURLOPT_CAPATH</c>, <c>CURLOPT_PROXY_CAPATH</c>, <c>CURLOPT_CRLFILE</c> or
+    /// <c>CURLOPT_PROXY_CRLFILE</c> line, its OpenSSL build elsewhere does.
     /// </summary>
     /// <param name="transfers">Each transfer and its facts.</param>
     /// <param name="isWindows">Whether to write the source curl's Windows build writes.</param>
