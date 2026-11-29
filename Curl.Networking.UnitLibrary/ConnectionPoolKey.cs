@@ -14,6 +14,8 @@ namespace Curl.Networking;
 /// settings a connection is opened with are the <see cref="Configuration" /> of the
 /// <see cref="PoolingConnector" /> asking: every <c>-:</c>/<c>--next</c> option group has its
 /// own, and a connection is reused across groups only when they are equal (ADR-0285, BL-754).
+/// The HTTP version options are no part of the key: whether a transfer may take a connection of
+/// the version it speaks is <see cref="PoolingConnector.ReusableHttpVersions" />' to say (ADR-1483).
 /// </remarks>
 /// <param name="Scheme">The target's <see cref="ConnectTarget.PoolScheme" />, lower-cased.</param>
 /// <param name="Host">The target's host, upper-cased so the comparison ignores case.</param>

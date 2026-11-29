@@ -66,6 +66,19 @@ internal sealed record PoolEntry(
     public IConnectionSession? Session { get; set; }
 
     /// <summary>
+    /// Gets a value indicating whether the connection spoke HTTP/2 from when it was opened: it agreed
+    /// <c>h2</c> with ALPN, or a connector allowing HTTP/2 alone opened it.
+    /// </summary>
+    public bool OpenedAsHttp2 { get; init; }
+
+    /// <summary>
+    /// Gets the HTTP version the connection speaks: HTTP/2 when <see cref="OpenedAsHttp2" /> or its
+    /// <see cref="Session" /> multiplexes, as after an h2c upgrade, else HTTP/1.x (ADR-1483).
+    /// </summary>
+    public ReusableHttpVersions HttpVersionSpoken =>
+        OpenedAsHttp2 || Session?.ConcurrentTransferLimit is not null ? ReusableHttpVersions.Http2 : ReusableHttpVersions.Http1;
+
+    /// <summary>
     /// Gets or sets how many transfers hold a lease of the connection: one, or more while its
     /// <see cref="Session" /> multiplexes them (BL-717). Read and written under the pool's lock.
     /// </summary>

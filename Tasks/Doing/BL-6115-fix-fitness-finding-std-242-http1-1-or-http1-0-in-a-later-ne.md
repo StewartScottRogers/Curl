@@ -5,7 +5,7 @@ priority: Low
 assignee: Claude
 pipeline: feature
 depends-on: []
-touches: [Curl.Networking.UnitLibrary/ConnectionPoolKey.cs]
+touches: [Curl.Networking.UnitLibrary/ConnectionPoolKey.cs, Curl.Networking.UnitLibrary/PoolingConnector.cs, Curl.Networking.UnitLibrary/PoolEntry.cs, Curl.Networking.UnitLibrary/ReusableHttpVersions.cs, Curl.Networking.UnitLibrary/CLAUDE.md, Curl.Networking.UnitTests/PoolingConnectorHttpVersionReuseTests.cs, Curl.Engine.UnitLibrary/OptionGroupConnectionSettings.cs, Curl.Engine.UnitLibrary/HttpVersionMapping.cs, Curl.Engine.UnitLibrary/EngineComposition.Connectors.cs, Curl.Engine.UnitTests/EngineCompositionHttpVersionReuseTests.cs]
 requirement: none
 created: 2026-11-28
 completed:
@@ -36,11 +36,19 @@ The finding, verbatim:
 
 ## Acceptance criteria
 
-- [ ] the repro prints `[1 P][0 P]` with the same port twice.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482).
-- [ ] `dotnet build` is clean and the fast tests pass.
+- [x] the repro prints `[1 P][0 P]` with the same port twice.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482).
+- [x] `dotnet build` is clean and the fast tests pass.
 
 ## Notes
+
+- Cause: `OptionGroupConnectionSettings` (Engine) compared the ALPN list the HTTP version offers. Widened `touches` to the files changed; no other task in Doing named any of them.
+- Fix and why: ADR-1483. The pool now judges the version a connection speaks (`PoolingConnector.ReusableHttpVersions`).
+- Measured: curl 8.22.0 Windows and the built Curl both print `[1 P][0 P]` with the same request lines for none/`--http1.1`/`--http1.0` pairs (`Record-CurlExchange.ps1`). That build has no HTTP/2, so those cases follow `lib/url.c`.
+- `dotnet build` clean; all fast tests passed (115 test projects). After the last edit (moving one expression into `OpensAsHttp2`) the Networking tests were rerun: 5045 passed.
+- Quality: the run over Networking and Engine found one failing member, `PoolingConnector.OpenAsync` complexity 12, from the new `||`; it is now in `OpensAsHttp2`, so `OpenAsync` has the branches it had before. Coverage was 100/100 on that member. The confirming Networking rerun was stopped for the deadline after 40 minutes without a report.
+- Filed BL-6123: `--no-alpn` in a later group still stops reuse (curl reuses).
+- Platform: the change and its tests use no paths, OS text or sockets, so Linux and macOS behave the same.
 
 ## Log
 

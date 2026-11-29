@@ -47,6 +47,21 @@ internal static class HttpVersionMapping
     internal static IReadOnlyList<string> HttpOverTlsApplicationProtocolsOf(HttpVersion version) =>
         version == HttpVersion.None ? HttpApplicationProtocols.H2ThenHttp11 : OfferedFor(version);
 
+    /// <summary>
+    /// The HTTP versions a pooled connection may speak for a group's transfers to reuse it, as curl
+    /// 8.22.0 compares the connection's version with the versions the group allows (ADR-1483):
+    /// HTTP/1.x alone under <c>--http1.0</c> and <c>--http1.1</c>, HTTP/2 alone under
+    /// <c>--http2-prior-knowledge</c>, and either under every other choice.
+    /// </summary>
+    /// <param name="version">The option group's HTTP version.</param>
+    /// <returns>The versions.</returns>
+    internal static ReusableHttpVersions ReusableHttpVersionsOf(HttpVersion version) => version switch
+    {
+        HttpVersion.Http10 or HttpVersion.Http11 => ReusableHttpVersions.Http1,
+        HttpVersion.Http2PriorKnowledge => ReusableHttpVersions.Http2,
+        _ => ReusableHttpVersions.Any,
+    };
+
     private static IReadOnlyList<string> OfferedFor(HttpVersion version) => version switch
     {
         HttpVersion.Http2 or HttpVersion.Http2Tls or HttpVersion.Http3 or HttpVersion.Http3Only => HttpApplicationProtocols.H2ThenHttp11,

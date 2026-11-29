@@ -16,6 +16,9 @@ namespace Curl.Engine;
 /// connection checks agree (ADR-0285, BL-754). The <c>--connect-to</c> values are not compared
 /// here: the pool key holds the host and port a mapping dials (<c>ConnectionPoolKey.ConnectToAuthority</c>),
 /// so groups whose mappings reach the same place share a connection, as curl 8.22.0's do (test2051, BL-2164).
+/// Nor are the HTTP version options and the ALPN list they offer: curl 8.22.0 compares the version a
+/// connection speaks with the versions the asking group allows, which the pool does
+/// (<see cref="PoolingConnector.ReusableHttpVersions" />, ADR-1483).
 /// </summary>
 /// <param name="Tls">The origin's TLS options (<see cref="TlsClientOptionsMapping.Of" />).</param>
 /// <param name="ProxyTls">The HTTPS proxy's TLS options (<see cref="TlsClientOptionsMapping.ProxyOf" />).</param>
@@ -24,7 +27,6 @@ namespace Curl.Engine;
 /// <param name="AddressFamily">The <c>-4</c>/<c>-6</c> choice.</param>
 /// <param name="HaproxyProtocol">The PROXY protocol line's settings, or <see langword="null" />.</param>
 /// <param name="PreProxy">The <c>--preproxy</c>, or <see langword="null" />.</param>
-/// <param name="ApplicationProtocols">What HTTP over TLS offers through ALPN, one per line.</param>
 internal sealed record OptionGroupConnectionSettings(
     TlsClientOptions Tls,
     TlsClientOptions ProxyTls,
@@ -32,14 +34,13 @@ internal sealed record OptionGroupConnectionSettings(
     LocalBinding? LocalBinding,
     AddressFamily AddressFamily,
     HaproxyProtocolHeader? HaproxyProtocol,
-    ProxyEndpoint? PreProxy,
-    string ApplicationProtocols)
+    ProxyEndpoint? PreProxy)
 {
     /// <summary>Reads the settings of one option group.</summary>
     /// <param name="tool">The curl tool's own settings, for its <c>--ssl-sessions</c> option.</param>
     /// <param name="network">The option group's network options, for its socket, binding and IP version.</param>
     /// <param name="tls">The option group's TLS options, for the target's and the HTTPS proxy's handshakes.</param>
-    /// <param name="http">The option group's HTTP options, for the HTTP version and ALPN setting the ALPN list follows.</param>
+    /// <param name="http">The option group's HTTP options, for the ALPN setting of its TLS options.</param>
     /// <param name="proxy">The option group's proxy options, for its pre-proxy and HAProxy line.</param>
     /// <returns>The settings, the certificate and key types upper-cased, as curl 8.22.0's
     /// <c>match_ssl_primary_config</c> compares <c>cert_type</c> and <c>key_type</c> with
@@ -52,8 +53,7 @@ internal sealed record OptionGroupConnectionSettings(
             EngineComposition.LocalBindingOf(network),
             EngineComposition.AddressFamilyOf(network),
             EngineComposition.HaproxyProtocolOf(proxy),
-            EngineComposition.PreProxyOf(proxy),
-            string.Join('\n', HttpVersionMapping.HttpOverTlsApplicationProtocolsOf(http.HttpVersion)));
+            EngineComposition.PreProxyOf(proxy));
 
     private static TlsClientOptions WithUpperCaseTypes(TlsClientOptions options) =>
         options with
