@@ -31,3 +31,4 @@ Found while doing BL-6099 (2026-11-28, Windows, curl 8.22.0 Schannel, `Record-Cu
 ## Log
 
 - 2026-11-28: Created.
+- 2026-11-29: Backlog -> Doing. Criteria at claim: 4af12658 cb5e3aed 3d836d5e.
