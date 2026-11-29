@@ -84,7 +84,10 @@ namespace Curl.Original.Protocol.Tftp;
 /// any other failed open is returned with the connector's code and message. Otherwise the
 /// transfer ends with exit 97 <c>Send failure: Socket is not connected</c>: curl 8.21.0's
 /// Schannel build tries to send the SOCKS greeting on the unconnected UDP socket (ADR-0096;
-/// measured by BL-398).
+/// measured by BL-398). Both failures report their <c>-v</c> lines to
+/// <see cref="ITransferContext.Events" /> and mark the report as having used a proxy; exit 97's
+/// report also times the proxy's name lookup and the transfer's end (measured with curl 8.22.0,
+/// BL-6124).
 /// </para>
 /// </remarks>
 /// <param name="proxyConnector">
@@ -170,25 +173,43 @@ public sealed class TftpProtocolHandler(
             null => await TransferFileAsync(context, port, startTimestamp).ConfigureAwait(false),
             { Kind: ProxyKind.Http or ProxyKind.Http10 or ProxyKind.Https } proxy =>
                 await FailThroughHttpProxyAsync(context, proxy, port).ConfigureAwait(false),
-            { } proxy => await FailThroughSocksProxyAsync(context, proxy).ConfigureAwait(false),
+            { } proxy => await FailThroughSocksProxyAsync(context, proxy, startTimestamp).ConfigureAwait(false),
         };
     }
 
     // Resolves the SOCKS proxy's name, sends nothing, and fails as curl does.
-    private async ValueTask<TransferResult> FailThroughSocksProxyAsync(ITransferContext context, ProxyEndpoint proxy)
+    private async ValueTask<TransferResult> FailThroughSocksProxyAsync(ITransferContext context, ProxyEndpoint proxy, long startTimestamp)
     {
         var opened = await socksProxyConnector
             .OpenAsync(proxy.Host, proxy.Port, context.CancellationToken)
             .ConfigureAwait(false);
-        if (opened.Channel is { } channel)
+        var events = new TftpTransferEvents(context.Events);
+        if (opened.Channel is not { } channel)
         {
-            await channel.DisposeAsync().ConfigureAwait(false);
-            return TransferResult.Failure(CurlExitCode.Proxy, SocksProxyFailureMessage);
+            return opened.ExitCode == CurlExitCode.CouldntResolveHost
+                ? FailToResolveSocksProxy(events, proxy, opened)
+                : TransferResult.Failure(opened.ExitCode, opened.ErrorMessage!);
         }
 
-        return opened.ExitCode == CurlExitCode.CouldntResolveHost
-            ? TransferResult.Failure(CurlExitCode.CouldntResolveProxy, AsProxyResolveFailure(opened.ErrorMessage!))
-            : TransferResult.Failure(opened.ExitCode, opened.ErrorMessage!);
+        var proxyResolved = context.TimeProvider.GetTimestamp();
+        events.SocksGreetingNotSent(channel.ServerEndPoint, SocksProxyFailureMessage, opened.ConnectionNumber);
+        await channel.DisposeAsync().ConfigureAwait(false);
+
+        // curl times the proxy's name lookup, never a connect, and stamps the later phases at the end (BL-6124).
+        var completed = context.TimeProvider.GetTimestamp();
+        var timings = new TransferTimings(
+            startTimestamp, new ConnectTimings(startTimestamp, proxyResolved, null, null), completed, completed, completed, completed);
+        var report = new TransferReport { UsedProxy = true, Timings = timings };
+        return TransferResult.Failure(CurlExitCode.Proxy, SocksProxyFailureMessage) with { Report = report };
+    }
+
+    // Reports curl's -v lines for a SOCKS proxy whose name does not resolve, and fails with exit 5.
+    private static TransferResult FailToResolveSocksProxy(TftpTransferEvents events, ProxyEndpoint proxy, DatagramOpenResult opened)
+    {
+        var message = AsProxyResolveFailure(opened.ErrorMessage!);
+        events.SocksProxyNotResolved(message, proxy.Host, proxy.Port, opened.ConnectionNumber);
+        var report = new TransferReport { UsedProxy = true };
+        return TransferResult.Failure(CurlExitCode.CouldntResolveProxy, message) with { Report = report };
     }
 
     // The connector names the host it could not resolve a "host"; curl names a proxy a "proxy".

@@ -127,6 +127,41 @@ internal sealed class TftpTransferEvents(ITransferEvents events)
     }
 
     /// <summary>
+    /// Reports the lines curl 8.22.0 notes when a SOCKS proxy's name does not resolve: the failure
+    /// twice, <c>Could not resolve: host:port</c> and <c>closing connection #N</c> (BL-6124).
+    /// </summary>
+    /// <param name="message">The <c>Could not resolve proxy: name</c> failure.</param>
+    /// <param name="proxyHost">The proxy's name.</param>
+    /// <param name="proxyPort">The proxy's port.</param>
+    /// <param name="connectionNumber">The number the failed open was given.</param>
+    public void SocksProxyNotResolved(string message, string proxyHost, int proxyPort, long connectionNumber)
+    {
+        events.ReportInfo(message);
+        events.ReportInfo(message);
+        events.ReportInfo(string.Create(CultureInfo.InvariantCulture, $"Could not resolve: {proxyHost}:{proxyPort}"));
+        Closing(connectionNumber);
+    }
+
+    /// <summary>
+    /// Reports the lines curl 8.22.0 notes when it cannot send the SOCKS greeting on the unconnected
+    /// UDP socket: <c>  Trying &lt;endpoint&gt;...</c>, the send's failure, <c>Failed to send SOCKS
+    /// request</c> and <c>closing connection #N</c> (BL-6124).
+    /// </summary>
+    /// <param name="proxy">The proxy's endpoint.</param>
+    /// <param name="sendFailure">The send's failure message.</param>
+    /// <param name="connectionNumber">The number the open was given.</param>
+    public void SocksGreetingNotSent(EndPoint proxy, string sendFailure, long connectionNumber)
+    {
+        events.ReportInfo($"  Trying {proxy}...");
+        events.ReportInfo(sendFailure);
+        events.ReportInfo("Failed to send SOCKS request: Failed sending data to the peer");
+        Closing(connectionNumber);
+    }
+
+    private void Closing(long connectionNumber) =>
+        events.ReportInfo(string.Create(CultureInfo.InvariantCulture, $"closing connection #{connectionNumber}"));
+
+    /// <summary>
     /// Reports the message curl 8.21.0 notes when it refuses to send a request, such as
     /// <c>TFTP filename too long</c>.
     /// </summary>

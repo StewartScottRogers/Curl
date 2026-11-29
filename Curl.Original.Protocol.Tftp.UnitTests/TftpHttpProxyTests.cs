@@ -278,6 +278,62 @@ public sealed class TftpHttpProxyTests
     }
 
     [TestMethod]
+    public async Task ExecuteAsync_SocksProxyNameDoesNotResolve_ReportsCurlsLinesAndAProxyUsed()
+    {
+        // Measured (BL-6124): curl 8.22.0 -sS -v -x socks5://nonexistent.invalid:1 tftp://127.0.0.1:1/x.
+        var proxyResolver = new RecordingDatagramConnector(
+            DatagramOpenResult.Failed(CurlExitCode.CouldntResolveHost, "Could not resolve host: nonexistent.invalid").WithConnectionNumber(3));
+        var events = new RecordingTransferEvents();
+
+        var result = await Execute(
+            new TftpProtocolHandler(DatagramConnector(), socksProxyConnector: proxyResolver),
+            Context("tftp://127.0.0.1:1/x", new ProxyEndpoint(ProxyKind.Socks5, "nonexistent.invalid", 1, null), events: events));
+
+        CollectionAssert.AreEqual(
+            new[]
+            {
+                "Could not resolve proxy: nonexistent.invalid",
+                "Could not resolve proxy: nonexistent.invalid",
+                "Could not resolve: nonexistent.invalid:1",
+                "closing connection #3",
+            },
+            events.Steps);
+        Assert.IsTrue(result.Report?.UsedProxy);
+        Assert.IsNull(result.Report?.Timings);
+    }
+
+    [TestMethod]
+    public async Task ExecuteAsync_SocksProxyResolves_ReportsCurlsLinesAProxyUsedAndTimes()
+    {
+        // Measured (BL-6124): curl 8.22.0 -sS -v -x socks5://127.0.0.1:1 tftp://127.0.0.1:1/x.
+        var proxyResolver = new RecordingDatagramConnector(
+            DatagramOpenResult.Opened(new ScriptedDatagramChannel(new IPEndPoint(IPAddress.Loopback, 1), [])).WithConnectionNumber(2));
+        var events = new RecordingTransferEvents();
+
+        var result = await Execute(
+            new TftpProtocolHandler(DatagramConnector(), socksProxyConnector: proxyResolver),
+            Context("tftp://127.0.0.1:1/x", new ProxyEndpoint(ProxyKind.Socks5, "127.0.0.1", 1, null), events: events));
+
+        CollectionAssert.AreEqual(
+            new[]
+            {
+                "  Trying 127.0.0.1:1...",
+                "Send failure: Socket is not connected",
+                "Failed to send SOCKS request: Failed sending data to the peer",
+                "closing connection #2",
+            },
+            events.Steps);
+        Assert.IsTrue(result.Report?.UsedProxy);
+        var timings = result.Report?.Timings;
+        Assert.IsNotNull(timings);
+        Assert.IsNotNull(timings.Connect?.NameResolved);
+        Assert.IsNull(timings.Connect.Connected);
+        Assert.AreEqual(timings.Completed, timings.RequestReady);
+        Assert.AreEqual(timings.Completed, timings.RequestSent);
+        Assert.AreEqual(timings.Completed, timings.FirstByteReceived);
+    }
+
+    [TestMethod]
     public async Task ExecuteAsync_HttpsProxy_SendsMeasuredMasqueRequestOverTls()
     {
         // Measured (BL-398): curl -sS --proxy-insecure -x https://127.0.0.1:18398 tftp://example.com/f
@@ -420,12 +476,12 @@ public sealed class TftpHttpProxyTests
             new IPEndPoint(IPAddress.Loopback, 69),
             [([0, 3, 0, 1, (byte)'x'], new IPEndPoint(IPAddress.Loopback, 50123))])));
 
-    private TransferContext Context(string url, ProxyEndpoint? proxy, HttpRequestOptions? http = null)
+    private TransferContext Context(string url, ProxyEndpoint? proxy, HttpRequestOptions? http = null, ITransferEvents? events = null)
     {
         Diagnostics.Arrange("url", url);
         Diagnostics.Arrange("proxy", proxy is null ? "(none)" : $"{proxy.Kind} {proxy.Host}:{proxy.Port}, credential user {proxy.Credential?.UserName ?? "(none)"}");
         Diagnostics.Arrange("user agent option", http is null ? "(default)" : http.UserAgent is null ? "(default)" : $"\"{http.UserAgent}\"");
-        return new() { Url = CurlUrl.Parse(url), Output = new MemoryStream(), Proxy = proxy, Http = http };
+        return new() { Url = CurlUrl.Parse(url), Output = new MemoryStream(), Proxy = proxy, Http = http, Events = events ?? new RecordingTransferEvents() };
     }
 
     private async Task<TransferResult> Execute(TftpProtocolHandler handler, TransferContext context, RecordingConnection? connection = null)

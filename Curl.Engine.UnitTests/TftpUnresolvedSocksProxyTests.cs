@@ -29,6 +29,8 @@ public sealed class TftpUnresolvedSocksProxyTests
         CollectionAssert.AreEqual(new[] { ("nonexistent.invalid", 1) }, datagrams.Opens);
         Assert.IsGreaterThan(TimeSpan.Zero, transfer.Info.PreTransferTime);
         Assert.IsGreaterThan(TimeSpan.Zero, transfer.Info.StartTransferTime);
+        Assert.AreEqual(0, transfer.Info.NumConnects);
+        Assert.AreEqual(1, transfer.Info.UsedProxy);
     }
 
     [TestMethod]
@@ -43,6 +45,12 @@ public sealed class TftpUnresolvedSocksProxyTests
         Assert.AreEqual(CurlCode.Proxy, code);
         Assert.AreEqual("Send failure: Socket is not connected", transfer.ErrorText);
         Assert.IsTrue(string.IsNullOrEmpty(transfer.Info.PrimaryIp), transfer.Info.PrimaryIp);
+        Assert.AreEqual(1, transfer.Info.NumConnects);
+        Assert.AreEqual(1, transfer.Info.UsedProxy);
+        Assert.AreEqual(TimeSpan.Zero, transfer.Info.ConnectTime);
+        Assert.IsGreaterThan(TimeSpan.Zero, transfer.Info.NameLookupTime);
+        Assert.IsGreaterThan(TimeSpan.Zero, transfer.Info.PreTransferTime);
+        Assert.IsGreaterThan(TimeSpan.Zero, transfer.Info.TotalTime);
     }
 
     private static IEasyTransfer CreateTransfer(ManagedCurlEngine engine, string proxy)

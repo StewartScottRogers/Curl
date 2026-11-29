@@ -115,7 +115,9 @@ which a byte stream cannot express. The tests in the matching `.UnitTests` proje
   resolve ends with exit 5 `Could not resolve proxy: <name>` (ADR-1483, measured by
   BL-6103), any other failed open with the connector's code and message, and otherwise the
   transfer ends with exit 97 `Send failure: Socket is not connected` (ADR-0096; measured
-  by BL-398).
+  by BL-398). Both failures report curl 8.22.0's `-v` lines (`SocksProxyNotResolved`,
+  `SocksGreetingNotSent`) and a report marked `UsedProxy`; exit 97's also times the proxy's
+  name lookup and the end (BL-6124).
 - Diagnostic log (`--log-level`, ADR-0222, BL-927): `TftpTransferLog` writes under the
   `tftp` component - a download's read request and its options and the options an OACK
   agreed (`info`), each packet received (`verbose`), a retransmission and a `blksize` the
