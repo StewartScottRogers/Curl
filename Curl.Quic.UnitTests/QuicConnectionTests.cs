@@ -475,6 +475,60 @@ public sealed class QuicConnectionTests
 
     [TestMethod]
     [Timeout(QuicTest.HangTimeoutMilliseconds, CooperativeCancellation = true)]
+    public async Task CloseAsync_StreamWriteTheLoopHasNotSent_SendsItBeforeTheClose()
+    {
+        Diagnostics.Arrange("payload", "bye with fin, written while the woken loop is held in its cancelled receive");
+        (QuicConnection connection, QuicTestLiveChannel channel, _) = await ConnectAsync();
+        await using (connection)
+        {
+            IMultiplexedStream stream = await connection.OpenBidirectionalStreamAsync(TestContext.CancellationToken);
+            channel.Silence();
+            await channel.WaitUntilReceiveWaitsAsync();
+            TaskCompletionSource release = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            channel.CancelledReceiveReleased = release.Task;
+            await stream.WriteAsync("bye"u8.ToArray(), endStream: true, TestContext.CancellationToken);
+
+            Task close = connection.CloseAsync(0, TestContext.CancellationToken).AsTask();
+            release.SetResult();
+            await close;
+
+            AssertStreamSentBeforeClose(channel);
+        }
+    }
+
+    [TestMethod]
+    [Timeout(QuicTest.HangTimeoutMilliseconds, CooperativeCancellation = true)]
+    public async Task CloseAsync_StopCancelsTheLoopsSend_SendsThatDatagramBeforeTheClose()
+    {
+        Diagnostics.Arrange("payload", "bye with fin, whose send by the loop waits until the close cancels it");
+        (QuicConnection connection, QuicTestLiveChannel channel, _) = await ConnectAsync();
+        await using (connection)
+        {
+            IMultiplexedStream stream = await connection.OpenBidirectionalStreamAsync(TestContext.CancellationToken);
+            channel.Silence();
+            await channel.WaitUntilReceiveWaitsAsync();
+            Task held = channel.HoldNextSend();
+            await stream.WriteAsync("bye"u8.ToArray(), endStream: true, TestContext.CancellationToken);
+            await held.WaitAsync(QuicTestLiveChannel.HangGuard, TestContext.CancellationToken);
+
+            await connection.CloseAsync(0, TestContext.CancellationToken);
+
+            AssertStreamSentBeforeClose(channel);
+        }
+    }
+
+    private void AssertStreamSentBeforeClose(QuicTestLiveChannel channel)
+    {
+        string sent = string.Join(
+            ", ",
+            channel.Sent<QuicFrame>().Where(frame => frame is QuicStreamFrame or QuicConnectionCloseFrame).Select(frame => frame.GetType().Name));
+        const string Expected = $"{nameof(QuicStreamFrame)}, {nameof(QuicConnectionCloseFrame)}";
+        Diagnostics.Assert("STREAM and CONNECTION_CLOSE frames in the order the server took them", Expected, sent);
+        Assert.AreEqual(Expected, sent);
+    }
+
+    [TestMethod]
+    [Timeout(QuicTest.HangTimeoutMilliseconds, CooperativeCancellation = true)]
     public async Task DisposeAsync_OpenConnection_ClosesWithApplicationErrorZero()
     {
         Diagnostics.Arrange("connection", "open, never used");

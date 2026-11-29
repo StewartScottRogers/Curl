@@ -47,6 +47,12 @@ internal sealed class QuicTestLiveChannel(QuicTestServer server) : IDatagramChan
     /// <summary>Makes a receive its token cancels end as a socket failure with this code, as a receive that really failed while the cancel raced it does.</summary>
     public System.Net.Sockets.SocketError? FailsCancelledReceiveWith { get; set; }
 
+    /// <summary>When set, a receive its token cancels does not end until this task does, so the loop that was woken or stopped stays where it was.</summary>
+    public Task? CancelledReceiveReleased { get; set; }
+
+    // Completed by the next send, which then ends only when its token cancels it.
+    private TaskCompletionSource? nextSendHeld;
+
     public EndPoint ServerEndPoint => QuicTestChannel.ServerAddress;
 
     public EndPoint? LocalEndPoint => ClientAddress;
@@ -123,8 +129,23 @@ internal sealed class QuicTestLiveChannel(QuicTestServer server) : IDatagramChan
         }
     }
 
+    /// <summary>Makes the next send wait until its token cancels it, without the server taking the datagram.</summary>
+    /// <returns>A task that completes once that send is waiting.</returns>
+    public Task HoldNextSend()
+    {
+        TaskCompletionSource held = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        nextSendHeld = held;
+        return held.Task;
+    }
+
     public ValueTask SendAsync(ReadOnlyMemory<byte> datagram, EndPoint destination, CancellationToken cancellationToken)
     {
+        if (Interlocked.Exchange(ref nextSendHeld, null) is { } held)
+        {
+            held.SetResult();
+            return new ValueTask(Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken));
+        }
+
         IReadOnlyList<byte[]> answers = [];
         TaskCompletionSource taken;
         lock (gate)
@@ -192,6 +213,11 @@ internal sealed class QuicTestLiveChannel(QuicTestServer server) : IDatagramChan
         {
             // A wait that is cancelled takes no count, so the datagram stays queued for the next receive.
             await inboundCount.WaitAsync(cancellationToken);
+        }
+        catch (OperationCanceledException) when (CancelledReceiveReleased is not null)
+        {
+            await CancelledReceiveReleased;
+            throw;
         }
         catch (OperationCanceledException) when (FailsCancelledReceiveWith is not null)
         {

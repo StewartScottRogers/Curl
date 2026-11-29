@@ -29,6 +29,9 @@ public sealed class QuicConnection : IMultiplexedConnection, IDatagramCarryingCo
 
     private readonly Task loop;
 
+    // Datagrams taken from the state and not yet sent: only the loop touches them, and CloseAsync once it has stopped.
+    private readonly Queue<byte[]> unsent = new();
+
     private CancellationTokenSource wake = new();
 
     private TaskCompletionSource changed = NewSignal();
@@ -115,23 +118,40 @@ public sealed class QuicConnection : IMultiplexedConnection, IDatagramCarryingCo
     public ValueTask<ReadOnlyMemory<byte>> ReceiveDatagramAsync(CancellationToken cancellationToken) =>
         WaitForAsync(state.TakeReceivedDatagram, cancellationToken);
 
-    /// <inheritdoc />
+    /// <summary>
+    /// Stops the loop, sends what it had not sent yet - a stream's last bytes and FIN among it - and then
+    /// CONNECTION_CLOSE, so a write that completed before the close reaches the peer ahead of it. A connection
+    /// that has failed sends nothing.
+    /// </summary>
+    /// <param name="applicationErrorCode">The application error CONNECTION_CLOSE carries.</param>
+    /// <param name="cancellationToken">Cancels the sends.</param>
+    /// <returns>A task that completes when the datagrams are sent.</returns>
     public async ValueTask CloseAsync(long applicationErrorCode, CancellationToken cancellationToken)
     {
-        IReadOnlyList<byte[]> datagrams;
         lock (gate)
         {
             ObjectDisposedException.ThrowIf(closed, this);
             closed = true;
-            datagrams = failure is null ? state.CloseWithApplicationError((ulong)applicationErrorCode) : [];
         }
 
         await stop.CancelAsync().ConfigureAwait(false);
         await loop.ConfigureAwait(false);
         Signal();
-        foreach (var datagram in datagrams)
+        foreach (var datagram in TakeClosingDatagrams((ulong)applicationErrorCode))
         {
             await channel.SendAsync(datagram, channel.ServerEndPoint, cancellationToken).ConfigureAwait(false);
+        }
+    }
+
+    // What the stopped loop had taken and not sent, then what is still queued, then the close, in
+    // packets of its own: CONNECTION_CLOSE would otherwise go ahead of the queued stream frames.
+    private IReadOnlyList<byte[]> TakeClosingDatagrams(ulong applicationErrorCode)
+    {
+        lock (gate)
+        {
+            return failure is null
+                ? [.. unsent, .. state.TakeDatagramsToSend(), .. state.CloseWithApplicationError(applicationErrorCode)]
+                : [];
         }
     }
 
@@ -349,9 +369,15 @@ public sealed class QuicConnection : IMultiplexedConnection, IDatagramCarryingCo
         Signal();
     }
 
+    // A datagram leaves the queue once the channel has taken it, so one the stop cancels stays for CloseAsync.
     private async Task SendAsync(IReadOnlyList<byte[]> datagrams)
     {
-        foreach (var datagram in datagrams)
+        foreach (var taken in datagrams)
+        {
+            unsent.Enqueue(taken);
+        }
+
+        while (unsent.TryPeek(out var datagram))
         {
             TimeSpan wait;
             lock (gate)
@@ -366,6 +392,7 @@ public sealed class QuicConnection : IMultiplexedConnection, IDatagramCarryingCo
             }
 
             await channel.SendAsync(datagram, channel.ServerEndPoint, stop.Token).ConfigureAwait(false);
+            unsent.Dequeue();
         }
     }
 
