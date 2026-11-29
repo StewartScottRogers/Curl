@@ -49,9 +49,22 @@ transfer with no URL, and the run ends with exit 3; no later URL is requested (c
 - The transfer that took the URL uploads only the first `-T` match, and on Windows its `-w` line
   feeds are CR LF when it wrote nothing to standard output, as no later URL switches it to binary.
 
+## The `-D` file of a transfer with no URL (BL-6171, without `-Z`)
+
+curl sets a `-D` file up before it finds no URL (measured on Windows against curl 8.22.0,
+2026-11-29). Curl copies it:
+
+- After its ETag files, each group that gets a transfer with no URL has its `-D` file opened and
+  closed: created or truncated for a later group, and appended to for the group that transferred the
+  skipped URL, so that transfer's header lines stay. A group skipped for its `--etag-save` file
+  leaves its `-D` file alone.
+- A `-D` file that cannot be opened, or whose `--create-dirs` directory cannot be made, is reported
+  at once and no later group is set up. Each transfer already set up, the failing one included, then
+  fails with `curl: (23) Failed writing received data to disk/application`, prints `%{xfer_id}` -1
+  and adds nothing to the `--libcurl` source, and the run ends with exit 23.
+
 ## Not copied yet
 
 Under `-Z`, a skipped glob of several URLs: curl reports the transfers with no URL as
-`curl: (3) No URL set`, with `%{xfer_id}` counting on, and Curl reports none. Without `-Z`, curl
-also opens the `-D` file of a group that gets a transfer with no URL, and Curl does not. Each is a
-task of its own.
+`curl: (3) No URL set`, with `%{xfer_id}` counting on, and Curl reports none. It is a task of its
+own.
