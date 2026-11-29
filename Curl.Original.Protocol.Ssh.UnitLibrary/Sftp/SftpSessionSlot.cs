@@ -1,3 +1,4 @@
+using Curl.Protocol.Abstractions;
 using Curl.Ssh;
 using Curl.Ssh.Transport;
 
@@ -71,4 +72,14 @@ internal sealed class SftpSessionSlot(bool keepsSession)
             () => started.RealPathAsync(HomeDirectoryPath, cancellationToken)).ConfigureAwait(false);
         return homeDirectory;
     }
+
+    /// <summary>
+    /// Gets <paramref name="result" /> with the home directory reported as
+    /// <c>%{ftp_entry_path}</c>, which curl keeps from <c>REALPATH .</c> whether or not the
+    /// transfer then fails; the result as it is while the slot has found no home directory.
+    /// </summary>
+    /// <param name="result">A transfer's outcome.</param>
+    /// <returns>The outcome with what the slot knows.</returns>
+    internal TransferResult ReportingEntryPath(TransferResult result) =>
+        homeDirectory is { } known ? SftpFileDownload.ReportingEntryPath(result, known) : result;
 }

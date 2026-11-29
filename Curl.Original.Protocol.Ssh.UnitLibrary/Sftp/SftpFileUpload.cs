@@ -60,7 +60,8 @@ internal sealed class SftpFileUpload(SshTransport transport, ITransferEvents eve
     /// <returns>
     /// Success with the bytes uploaded, or exit 79, <c>Error in the SSH layer</c>, when a
     /// write is refused or the connection breaks during the copy, with the bytes
-    /// acknowledged before it; either reports those bytes as <c>%{size_upload}</c>.
+    /// acknowledged before it; either reports those bytes as <c>%{size_upload}</c> and the
+    /// home directory as <c>%{ftp_entry_path}</c>.
     /// </returns>
     /// <exception cref="SshTransferException">
     /// The session could not start (<see cref="SftpSession.StartAsync" />); <c>REALPATH</c>
@@ -109,7 +110,8 @@ internal sealed class SftpFileUpload(SshTransport transport, ITransferEvents eve
                 Trace.Enter("SSH_SFTP_CLOSE");
                 result = await quotes.FinishAsync(session, handle, homeDirectory, result, cancellationToken).ConfigureAwait(false);
                 Trace.EndSftpDonePhase();
-                return result with { Report = new TransferReport { UploadSize = result.BytesTransferred } };
+                result = result with { Report = new TransferReport { UploadSize = result.BytesTransferred } };
+                return SftpFileDownload.ReportingEntryPath(result, homeDirectory);
             },
             cancellationToken).ConfigureAwait(false);
     }

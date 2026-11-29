@@ -5,10 +5,10 @@ priority: Low
 assignee: Claude
 pipeline: feature
 depends-on: []
-touches: [Curl.Original.Protocol.Ssh.UnitLibrary/Sftp/SftpFileUpload.cs, Curl.Original.Protocol.Ssh.UnitLibrary/Sftp/SftpFileDownload.cs]
+touches: [Curl.Original.Protocol.Ssh.UnitLibrary/Sftp/SftpFileUpload.cs, Curl.Original.Protocol.Ssh.UnitLibrary/Sftp/SftpFileDownload.cs, Curl.Original.Protocol.Ssh.UnitLibrary/Sftp/SftpSessionSlot.cs, Curl.Original.Protocol.Ssh.UnitLibrary/SshProtocolHandler.cs, Curl.Original.Protocol.Ssh.UnitTests/Cgr267Tests.cs]
 requirement: none
 created: 2026-11-28
-completed:
+completed: 2026-11-28
 ---
 # BL-6112 — Fix fitness finding STD-239: SFTP %{ftp_entry_path} is empty after an upload or a failed download; curl reports the home directory
 
@@ -38,13 +38,28 @@ The finding, verbatim:
 
 ## Acceptance criteria
 
-- [ ] both repros print `[/]`.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482).
-- [ ] `dotnet build` is clean and the fast tests pass.
+- [x] both repros print `[/]`.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482).
+- [x] `dotnet build` is clean and the fast tests pass.
 
 ## Notes
+
+- Fix: `SftpFileUpload` reports the home directory on the results it returns, as the download
+  and the listing already do; `SshProtocolHandler.TransferAsync` adds it, through the new
+  `SftpSessionSlot.ReportingEntryPath`, to a failure thrown after `REALPATH .` (failed open,
+  unknown `-Q` command), which the transfer classes cannot report because they throw.
+- Touches widened to `SftpSessionSlot.cs`, `SshProtocolHandler.cs` and `Cgr267Tests.cs` for
+  that thrown path; no other task in Doing on `origin/work/dark-factory` names them.
+- The repros are pinned end to end through the handler against `InMemorySshServer`
+  (`Cgr267Tests`: upload, overwriting upload, missing download, `-Q bogus`), asserting
+  `TransferReport.FtpEntryPath`; there is no real SFTP server here, so the expected `[/]`
+  is the finding's own REF and REF2 measurement.
+- No ADR: matching curl's measured output, no design choice.
+- `Measure-CodeQuality.ps1 -Library Curl.Original.Protocol.Ssh.UnitLibrary`: 100% line and
+  branch, 0 failing members.
 
 ## Log
 
 - 2026-11-28: Created from fitness review 2026-11-28T1301.
 - 2026-11-28: Backlog -> Doing. Criteria at claim: 21929d19 69116afe 3d836d5e.
+- 2026-11-28: Doing -> Done. SFTP uploads and failures after REALPATH report the home directory as %{ftp_entry_path}.
