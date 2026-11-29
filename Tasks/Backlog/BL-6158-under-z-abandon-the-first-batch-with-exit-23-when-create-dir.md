@@ -1,5 +1,5 @@
 ---
-id: BL-6154
+id: BL-6158
 title: Under -Z abandon the first batch with exit 23 when --create-dirs cannot make an -o directory
 priority: Low
 assignee: Claude
@@ -10,7 +10,7 @@ requirement: none
 created: 2026-11-29
 completed:
 ---
-# BL-6154 — Under -Z abandon the first batch with exit 23 when --create-dirs cannot make an -o directory
+# BL-6158 — Under -Z abandon the first batch with exit 23 when --create-dirs cannot make an -o directory
 
 ## Goal
 

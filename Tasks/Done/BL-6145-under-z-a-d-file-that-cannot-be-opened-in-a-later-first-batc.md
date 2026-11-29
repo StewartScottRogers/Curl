@@ -44,7 +44,7 @@ bytes already match. See `HoldInFirstBatchAsync` in `Curl.Console/CurlCommandRun
   wrote before is no longer written, as curl writes none.
 - touches: added `CurlCommandRunner.HeaderOutput.cs` (the shared open), `CurlCommandRunner.ParallelSkippedTransfers.cs`
   (the `--libcurl` entry) and `Curl.Console/CLAUDE.md`; no task in Doing on `origin/work/dark-factory` names them.
-- Follow-ups filed: BL-6153 (`-w` values), BL-6154 (`--create-dirs -o` under `-Z`), BL-6155 (`-D` named pipe). The
+- Follow-ups filed: BL-6157 (`-w` values), BL-6158 (`--create-dirs -o` under `-Z`), BL-6159 (`-D` named pipe). The
   shift may renumber them, as the shared branch already holds those IDs.
 - curl 8.22.0 loops, printing `Failed to open` and `(3) No URL set` without end, when the failing `-D` transfer is
   past the first batch (`--parallel-max 1 U/1 U/2 U/3 --next -D nodir/h U/4`); curl's defect, nothing to copy.

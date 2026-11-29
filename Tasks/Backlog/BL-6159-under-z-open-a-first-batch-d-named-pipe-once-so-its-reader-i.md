@@ -1,5 +1,5 @@
 ---
-id: BL-6155
+id: BL-6159
 title: Under -Z open a first-batch -D named pipe once, so its reader is not ended at set-up
 priority: Low
 assignee: Claude
@@ -10,7 +10,7 @@ requirement: none
 created: 2026-11-29
 completed:
 ---
-# BL-6155 — Under -Z open a first-batch -D named pipe once, so its reader is not ended at set-up
+# BL-6159 — Under -Z open a first-batch -D named pipe once, so its reader is not ended at set-up
 
 ## Goal
 

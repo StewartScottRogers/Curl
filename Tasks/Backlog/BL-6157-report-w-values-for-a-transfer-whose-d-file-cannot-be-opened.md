@@ -1,5 +1,5 @@
 ---
-id: BL-6153
+id: BL-6157
 title: Report -w values for a transfer whose -D file cannot be opened as curl does: xfer_id -1 and an empty url
 priority: Low
 assignee: Claude
@@ -10,7 +10,7 @@ requirement: none
 created: 2026-11-29
 completed:
 ---
-# BL-6153 — Report -w values for a transfer whose -D file cannot be opened as curl does: xfer_id -1 and an empty url
+# BL-6157 — Report -w values for a transfer whose -D file cannot be opened as curl does: xfer_id -1 and an empty url
 
 ## Goal
 
