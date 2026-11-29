@@ -29,3 +29,4 @@ Found by BL-6161: `curl -s -v --http3 https://t.invalid/ https://t.invalid/` thr
 ## Log
 
 - 2026-11-29: Created.
+- 2026-11-29: Backlog -> Doing. Criteria at claim: 2cedb3b8.
