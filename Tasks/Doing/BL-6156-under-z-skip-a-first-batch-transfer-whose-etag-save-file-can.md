@@ -41,3 +41,4 @@ before `HoldInFirstBatchAsync` and keeps the outcome in `RunningTransferState.Et
 ## Log
 
 - 2026-11-29: Created.
+- 2026-11-29: Backlog -> Doing. Criteria at claim: b5227925 6062d7e5 3d836d5e.
