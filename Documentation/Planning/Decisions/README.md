@@ -1529,3 +1529,4 @@ Each option and the specific reason it lost.
 | [1486](ADR-1486-a-windows-telnet-reset-after-an-upload-exits-0-only-once-two-reads-data-is-written.md) | A Windows TELNET reset after an upload exits 0 only once two reads' data is written, else 56 (BL-6108) | Accepted | 2026-11-28 |
 | [1487](ADR-1487-a-registeredid-name-under-name-constraints-is-refused-as-each-platform-build-refuses-it.md) | A registeredID name under name constraints is refused as each platform build refuses it (BL-6107) | Accepted | 2026-11-28 |
 | [1488](ADR-1488-schannel-takes-no-ocsp-answer-from-a-responder-that-needs-a-revocation-check.md) | The Schannel revocation checks take no OCSP answer from a delegated responder that has a CRL distribution point and no `id-pkix-ocsp-nocheck` (BL-6106) | Accepted | 2026-11-28 |
+| [1480](ADR-1480-an-upload-keeps-an-azure-storage-account-name-as-typed.md) | An upload keeps an Azure Storage account name as typed (BL-6118) | Accepted | 2026-11-28 |

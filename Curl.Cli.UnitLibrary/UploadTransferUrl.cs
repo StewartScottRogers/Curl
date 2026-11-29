@@ -1,3 +1,4 @@
+using System.Net;
 using System.Text;
 using Curl.Protocol.Abstractions;
 
@@ -29,7 +30,9 @@ public static class UploadTransferUrl
     /// (<c>-</c> or <c>.</c>); otherwise the URL with the file name appended when its path names no
     /// file, normalised as curl writes it back: the scheme lower case and guessed (<c>http</c>) when
     /// absent, <c>http:/host</c> read as <c>http://host</c>, an absent path written as <c>/</c> and
-    /// dot segments removed. The bucket name of an <c>s3</c> or <c>gs</c> URL stays as typed.
+    /// dot segments removed. The host of an <c>s3</c>, <c>gs</c>, <c>az</c>, <c>abfs</c> or <c>abfss</c> URL (a bucket
+    /// or storage account name) stays as typed, except that a numeric spelling of an Azure emulator's IPv4 address
+    /// (a first octet other than 0, such as <c>0x7f000001</c>) is written as the dotted quad.
     /// The empty string when the URL cannot be parsed, which is what curl's
     /// <c>%{url_effective}</c> prints then.
     /// </param>
@@ -64,8 +67,9 @@ public static class UploadTransferUrl
     /// <summary>
     /// Writes <paramref name="url"/> back out from its parts, as curl's <c>curl_url_get</c> writes a
     /// whole URL. A port equal to the scheme's default is left out unless it was typed, which curl
-    /// keeps; the host is written as <see cref="CurlUrl.Host"/> holds it, except that an <c>s3</c> or
-    /// <c>gs</c> URL's bucket name is written as typed.
+    /// keeps; the host is written as <see cref="CurlUrl.Host"/> holds it, except that the host of an
+    /// <c>s3</c>, <c>gs</c>, <c>az</c>, <c>abfs</c> or <c>abfss</c> URL is written as typed, unless
+    /// <see cref="IsAzureEmulatorAddress"/> says it is an emulator's address.
     /// </summary>
     private static string Format(CurlUrl url)
     {
@@ -129,19 +133,32 @@ public static class UploadTransferUrl
         text.Append(HostToWrite(url));
     }
 
-    // The host of an s3 or gs URL is a bucket name, so it is written as typed: CurlUrl.Host would turn an
-    // all-digit or hex name into a dotted quad, and the upload would go to another bucket (ADR-1445).
+    // The host of an s3 or gs URL is a bucket name, and that of an az, abfs or abfss URL a storage account name, so
+    // it is written as typed: CurlUrl.Host would turn an all-digit or hex name into a dotted quad, and the upload
+    // would go to another bucket or account (ADR-1445, ADR-1480).
     private static string HostToWrite(CurlUrl url)
     {
-        string name = BucketNameAsTyped(url);
-        return name.Length == 0 || name[0] == '[' ? url.Host : name;
+        string host = CloudStorageHostAsTyped(url);
+        return host.Length == 0 || host[0] == '[' || IsAzureEmulatorAddress(url) ? url.Host : host;
     }
 
-    // The host text of an "s3://" or "gs://" URL, without user information and port; empty for any other URL.
-    private static string BucketNameAsTyped(CurlUrl url)
+    // An az, abfs or abfss host CurlUrl read as an IPv4 address with a first octet other than 0 is an emulator's
+    // address, never an account name (the Azure Storage URL mapping's rule), and only the dotted quad resolves.
+    private static bool IsAzureEmulatorAddress(CurlUrl url) =>
+        IsAzureStorageScheme(url.Scheme)
+        && IPAddress.TryParse(url.Host, out _)
+        && !url.Host.StartsWith("0.", StringComparison.Ordinal);
+
+    private static bool IsAzureStorageScheme(string scheme) => scheme is "az" or "abfs" or "abfss";
+
+    private static bool IsCloudStorageScheme(string scheme) => scheme is "s3" or "gs" || IsAzureStorageScheme(scheme);
+
+    // The host text of an "s3://", "gs://", "az://", "abfs://" or "abfss://" URL, without user information and port;
+    // empty for any other URL.
+    private static string CloudStorageHostAsTyped(CurlUrl url)
     {
         string prefix = url.Scheme + "://";
-        if (url.Scheme is not ("s3" or "gs") || !url.OriginalString.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+        if (!IsCloudStorageScheme(url.Scheme) || !url.OriginalString.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
         {
             return string.Empty;
         }

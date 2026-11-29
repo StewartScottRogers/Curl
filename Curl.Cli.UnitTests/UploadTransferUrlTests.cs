@@ -56,13 +56,26 @@ public sealed class UploadTransferUrlTests
     [DataRow("S3://12345678", "s3://12345678/local.txt")]
     [DataRow("s3://u:p@12345678:9000/d/", "s3://u:p@12345678:9000/d/local.txt")]
     [DataRow("gs://0x10/", "gs://0x10/local.txt")]
-    // With no bucket in "scheme://authority", the host is written as curl normalises it.
+    // An Azure Storage account name is written as typed too (ADR-1480).
+    [DataRow("az://12345678/ctr/b", "az://12345678/ctr/b")]
+    [DataRow("AZ://12345678/ctr/", "az://12345678/ctr/local.txt")]
+    [DataRow("abfs://fs@0x10/x", "abfs://fs@0x10/x")]
+    [DataRow("abfss://fs@12345678/x", "abfss://fs@12345678/x")]
+    [DataRow("az://123/ctr/b", "az://123/ctr/b")]
+    [DataRow("az://0xstore/ctr/b", "az://0xstore/ctr/b")]
+    [DataRow("az://localhost:10000/a/ctr/b", "az://localhost:10000/a/ctr/b")]
+    // A numeric spelling of an Azure emulator's address is written as the dotted quad.
+    [DataRow("abfss://fs@0x7f000001:10000/d/", "abfss://fs@127.0.0.1:10000/d/local.txt")]
+    [DataRow("abfs://fs@127.1/x", "abfs://fs@127.0.0.1/x")]
+    [DataRow("az://2130706433/a/ctr/b", "az://127.0.0.1/a/ctr/b")]
+    [DataRow("az://[0:0::1]/ctr/b", "az://[::1]/ctr/b")]
+    // With no host in "scheme://authority", the host is written as curl normalises it.
     [DataRow("s3:/12345678/k", "s3://0.188.97.78/k")]
     [DataRow("s3:///12345678/k", "s3://0.188.97.78/k")]
     [DataRow("s3://[0:0::1]/k", "s3://[::1]/k")]
     // A server's host is still normalised.
     [DataRow("http://127.1/k", "http://127.0.0.1/k")]
-    public void TryResolve_BucketUrl_KeepsTheBucketNameAsTyped(string url, string expected)
+    public void TryResolve_CloudStorageUrl_KeepsTheHostAsTyped(string url, string expected)
     {
         ArrangeUpload(url, "local.txt");
 
