@@ -85,7 +85,8 @@ namespace Curl.Original.Protocol.Tftp;
 /// any other failed open is returned with the connector's code and message. Otherwise the
 /// transfer ends with exit 97 <c>Send failure: Socket is not connected</c>: curl 8.21.0's
 /// Schannel build tries to send the SOCKS greeting on the unconnected UDP socket (ADR-0096;
-/// measured by BL-398). Both failures report their <c>-v</c> lines to
+/// measured by BL-398). Before exit 97's lines <see cref="ReportSocksProxyResolve" /> reports the
+/// proxy's resolve and DNS cache lines (ADR-1498). Both failures report their <c>-v</c> lines to
 /// <see cref="ITransferContext.Events" /> and mark the report as having used a proxy; exit 97's
 /// report also times the proxy's name lookup and the transfer's end (measured with curl 8.22.0,
 /// BL-6124).
@@ -130,6 +131,14 @@ public sealed class TftpProtocolHandler(
     private readonly Encoding proxyCredentialEncoding = proxyCredentialEncoding ?? Encoding.UTF8;
 
     private readonly IDatagramConnector socksProxyConnector = socksProxyConnector ?? connector;
+
+    /// <summary>
+    /// Reports curl's resolve and DNS cache <c>-v</c> lines for a SOCKS proxy that resolved, given its host,
+    /// port, the transfer's events and cancellation, before its <c>Trying</c> line (BL-6136). It reports
+    /// nothing by default.
+    /// </summary>
+    public Func<string, int, ITransferEvents, CancellationToken, ValueTask> ReportSocksProxyResolve { get; init; } =
+        static (_, _, _, _) => ValueTask.CompletedTask;
 
     /// <inheritdoc />
     public IReadOnlyCollection<string> SupportedSchemes => Schemes;
@@ -193,8 +202,11 @@ public sealed class TftpProtocolHandler(
         }
 
         var proxyResolved = context.TimeProvider.GetTimestamp();
-        events.SocksGreetingNotSent(channel.ServerEndPoint, SocksProxyFailureMessage, opened.ConnectionNumber);
-        await channel.DisposeAsync().ConfigureAwait(false);
+        await using (channel.ConfigureAwait(false))
+        {
+            await ReportSocksProxyResolve(proxy.Host, proxy.Port, context.Events, context.CancellationToken).ConfigureAwait(false);
+            events.SocksGreetingNotSent(channel.ServerEndPoint, SocksProxyFailureMessage, opened.ConnectionNumber);
+        }
 
         // curl times the proxy's name lookup, never a connect, and stamps the later phases at the end (BL-6124).
         var completed = context.TimeProvider.GetTimestamp();

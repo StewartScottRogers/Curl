@@ -334,6 +334,28 @@ public sealed class TftpHttpProxyTests
     }
 
     [TestMethod]
+    public async Task ExecuteAsync_SocksProxyResolves_ReportsTheProxysResolveBeforeTheTryingLine()
+    {
+        // Measured (BL-6136): curl 8.22.0 -sS -v -x socks5h://localhost:1 tftp://127.0.0.1:1/x writes
+        // "Host localhost:1 was resolved." and the address lines before "  Trying [::1]:1...".
+        var proxyResolver = new RecordingDatagramConnector(
+            DatagramOpenResult.Opened(new ScriptedDatagramChannel(new IPEndPoint(IPAddress.IPv6Loopback, 1), [])));
+        var events = new RecordingTransferEvents();
+        var handler = new TftpProtocolHandler(DatagramConnector(), socksProxyConnector: proxyResolver)
+        {
+            ReportSocksProxyResolve = (host, port, transferEvents, _) =>
+            {
+                transferEvents.ReportInfo($"resolve {host}:{port}");
+                return ValueTask.CompletedTask;
+            },
+        };
+
+        await Execute(handler, Context("tftp://127.0.0.1:1/x", new ProxyEndpoint(ProxyKind.Socks5Hostname, "localhost", 1, null), events: events));
+
+        CollectionAssert.AreEqual(new[] { "resolve localhost:1", "  Trying [::1]:1..." }, events.Steps.Take(2).ToArray());
+    }
+
+    [TestMethod]
     public async Task ExecuteAsync_HttpsProxy_SendsMeasuredMasqueRequestOverTls()
     {
         // Measured (BL-398): curl -sS --proxy-insecure -x https://127.0.0.1:18398 tftp://example.com/f

@@ -160,6 +160,22 @@ public sealed class PoolingConnector : IConnector, IAsyncDisposable
     }
 
     /// <summary>
+    /// Has the inner <see cref="TcpConnector" /> resolve a name and report curl's resolve and DNS cache
+    /// lines (<see cref="TcpConnector.ReportResolveAsync" />), for a handler that sends to the name over
+    /// no connection of this pool, as TFTP does to a SOCKS proxy (BL-6136). Over any other inner
+    /// connector nothing is resolved or reported.
+    /// </summary>
+    /// <param name="host">The name to resolve.</param>
+    /// <param name="port">The port it is resolved for.</param>
+    /// <param name="events">The transfer's events.</param>
+    /// <param name="cancellationToken">Cancels the look-up.</param>
+    /// <returns>A task that ends when the lines are reported.</returns>
+    public ValueTask ReportResolveAsync(string host, int port, ITransferEvents events, CancellationToken cancellationToken) =>
+        _innerConnector is TcpConnector tcpConnector
+            ? tcpConnector.ReportResolveAsync(host, port, events, cancellationToken)
+            : ValueTask.CompletedTask;
+
+    /// <summary>
     /// Gets the count this pool numbers its connections in, for a handler that numbers a
     /// transfer as a connection without connecting: curl 8.21.0 numbers a <c>file://</c>
     /// transfer with the connections before it (BL-977).

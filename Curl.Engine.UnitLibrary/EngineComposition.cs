@@ -190,7 +190,7 @@ internal static partial class EngineComposition
             new LazyProtocolHandler(["dict"], () => new DictProtocolHandler(recordingConnector)),
             new LazyProtocolHandler(["gopher", "gophers"], () => new GopherProtocolHandler(recordingConnector)),
             new LazyProtocolHandler(["telnet"], () => new TelnetProtocolHandler(recordingConnector)),
-            new LazyProtocolHandler(["tftp"], () => new TftpProtocolHandler(recordingDatagramConnector, recordingConnector, CredentialEncoding.ForPlatform(OperatingSystem.IsWindows()), numberedDatagramConnector)),
+            new LazyProtocolHandler(["tftp"], () => new TftpProtocolHandler(recordingDatagramConnector, recordingConnector, CredentialEncoding.ForPlatform(OperatingSystem.IsWindows()), numberedDatagramConnector) { ReportSocksProxyResolve = SocksProxyResolveReportOf(connector) }),
             new LazyProtocolHandler(["mqtt", "mqtts"], () => new MqttProtocolHandler(recordingConnector)),
             new LazyProtocolHandler(["imap", "imaps"], () => new ImapProtocolHandler(recordingConnector, tlsProvider, CreateSaslAuthenticator(contexts.Value, saslDelegation, diagnosticLog, digestRandomBytes))),
             new LazyProtocolHandler(["pop3", "pop3s"], () => new Pop3ProtocolHandler(recordingConnector, tlsProvider, CreateSaslAuthenticator(contexts.Value, saslDelegation, diagnosticLog, digestRandomBytes))),
@@ -213,4 +213,9 @@ internal static partial class EngineComposition
 
         return [.. handlers.Select(handler => new EndPointReportingProtocolHandler(ThroughTransferHooks(handler, extensionTransferHooks), recorder))];
     }
+
+    // How a tftp transfer reports its SOCKS proxy's resolve and DNS cache -v lines: through the DNS
+    // cache of the pool's TCP connector, which the UDP connectors do not keep (BL-6136, ADR-1498).
+    private static Func<string, int, ITransferEvents, CancellationToken, ValueTask> SocksProxyResolveReportOf(IConnector connector) =>
+        connector is PoolingConnector pool ? pool.ReportResolveAsync : static (_, _, _, _) => ValueTask.CompletedTask;
 }

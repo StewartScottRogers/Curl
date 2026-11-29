@@ -28,6 +28,23 @@ public sealed partial class TcpConnector
         (await ResolveNotingCacheAsync(host, port, target, cancellationToken).ConfigureAwait(false)).Resolution;
 
     /// <summary>
+    /// Resolves <paramref name="host" /> for <paramref name="port" /> through this connector's DNS cache, as a
+    /// connect does, and reports curl's resolve and DNS cache lines on <paramref name="events" />; nothing is
+    /// dialled, and a name that does not resolve is reported as nothing here (ADR-1498).
+    /// </summary>
+    /// <param name="host">The name to resolve.</param>
+    /// <param name="port">The port it is resolved for.</param>
+    /// <param name="events">The transfer's events.</param>
+    /// <param name="cancellationToken">Cancels the look-up.</param>
+    /// <returns>A task that ends when the lines are reported.</returns>
+    public async ValueTask ReportResolveAsync(string host, int port, ITransferEvents events, CancellationToken cancellationToken)
+    {
+        LoadResolveEntriesUnlessLoaded(events);
+        var target = new ConnectTarget(host, port, UseTls: false) { Events = events };
+        await ResolveWithFailureReasonAsync(host, port, target, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
     /// Marks a cancellation that arrived while a host name was being resolved (CGR-284), also under
     /// <see cref="ConnectCancellationKeys.ArrivedWhileResolving" /> for a caller that ended the connect itself.
     /// </summary>
