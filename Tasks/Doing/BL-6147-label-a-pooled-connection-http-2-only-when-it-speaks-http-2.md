@@ -60,3 +60,4 @@ is new. Measure real curl 8.22.0 with `Record-CurlExchange.ps1` before pinning t
 ## Log
 
 - 2026-11-29: Created.
+- 2026-11-29: Backlog -> Doing. Criteria at claim: ad838010 6b9786c5 54f78a7d 7b456a1f a1825454 5e0b4f52.
