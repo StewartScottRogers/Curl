@@ -29,3 +29,4 @@ Found by BL-6161: `curl -s -v --trace-config dns -p -x http://t.invalid:3128 htt
 ## Log
 
 - 2026-11-29: Created.
+- 2026-11-29: Backlog -> Doing. Criteria at claim: c16d01f6.
