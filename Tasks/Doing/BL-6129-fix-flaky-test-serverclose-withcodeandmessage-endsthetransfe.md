@@ -30,3 +30,4 @@ Failed once (4 s) in the full fast-test run on Windows during BL-6107 on 2026-11
 ## Log
 
 - 2026-11-28: Created.
+- 2026-11-28: Backlog -> Doing. Criteria at claim: 2ee842e0 3d836d5e.
