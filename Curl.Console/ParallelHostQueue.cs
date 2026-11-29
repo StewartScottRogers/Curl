@@ -13,7 +13,7 @@ namespace Curl.Console;
 /// first transfer succeeds, the first to wait for it (curl's pending transfer) starts after the others, as
 /// curl 8.22.0 does against a server that closes each connection (ADR-0768); when that first connection stays
 /// open the waiter reuses it and starts in URL order (ADR-0786), as the waiters do when it fails
-/// (ADR-1513). The transfers a
+/// (ADR-1515). The transfers a
 /// <see cref="Leave" /> frees start only at <see cref="StartReleased" />, one after another, so that
 /// they start in that order every run rather than racing.
 /// </summary>
@@ -75,13 +75,13 @@ internal sealed class ParallelHostQueue(int maxPerHost, bool parallelImmediate)
     /// (CGR-172), for <see cref="StartReleased" /> to start. When it is the
     /// host's first to end, succeeding on a connection then closed, the first transfer to wait for the host is
     /// freed after the others (ADR-0768); when the connection stayed open (ADR-0786) or the transfer failed
-    /// (ADR-1513) they are freed in the order they waited.
+    /// (ADR-1515) they are freed in the order they waited.
     /// </summary>
     /// <param name="url">The URL <see cref="WaitForHostAsync(string, CancellationToken)" /> was given.</param>
     /// <param name="connectionStayedOpen">Whether the ended transfer's connection was kept for reuse.</param>
     /// <param name="failed">Whether the transfer failed: the transfers its end frees at its host then start even
     /// when their wait is cancelled afterwards, as <c>--fail-early</c> does at once, because curl 8.22.0 has them in
-    /// its multi handle and lets them connect until it aborts the run (BL-6163, ADR-1513).</param>
+    /// its multi handle and lets them connect until it aborts the run (BL-6163, ADR-1515).</param>
     internal void Leave(string url, bool connectionStayedOpen = false, bool failed = false)
     {
         lock (hosts)

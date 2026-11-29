@@ -278,7 +278,7 @@ both are reported in command-line order after the run's other transfers. curl se
 transfer past `--parallel-max`: that one prints `%{xfer_id}` and `%{conn_id}` `-1`, no scheme or
 `Referer` and `%{url_effective}` as given, and no later URL is set up or reported. Transfers waiting
 for the failed one's host still connect, in URL order, and report their own result unless the abort
-comes first (BL-6163, ADR-1513). A result that ends a serial run without
+comes first (BL-6163, ADR-1515). A result that ends a serial run without
 `--fail-early` (a bad glob, a `-T` or `-D` file that cannot be opened) stops further starts and lets
 the running transfers finish. As curl 8.22.0 sets up `--parallel-max` plus one transfers before it
 performs any, `ParallelRun` holds that first batch unstarted, opening each `-D` file and then each

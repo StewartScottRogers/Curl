@@ -37,7 +37,7 @@ ADR-0127 rows 12 and 13, which `ReportSkippedAsync` implements. See `DeferReport
 - The run cut off before this one had left no change in the working tree; this run did the work.
 - Measured (curl 8.22.0, ucrt64): `--parallel-max` 1, 2, 3, default, `--next` groups and a glob. curl
   reports the added transfers and one more, which prints `x=-1 c=-1`, no scheme or Referer, and
-  `%{url_effective}` as given. Decisions in ADR-1513.
+  `%{url_effective}` as given. Decisions in ADR-1515.
 - `--parallel-max 2` also needed the same-host waiter to connect (Curl reported it as exit 42), so
   `ParallelHostQueue` and `ParallelHostWait` changed too. `touches` widened; no task in Doing on the
   shared branch named any added file.
@@ -52,4 +52,4 @@ ADR-0127 rows 12 and 13, which `ReportSkippedAsync` implements. See `DeferReport
 
 - 2026-11-29: Created.
 - 2026-11-29: Backlog -> Doing. Criteria at claim: fc71c434 6c3d3e11 3d836d5e.
-- 2026-11-29: Doing -> Done. -Z --fail-early reports only the transfers curl sets up, the extra one with xfer_id -1; same-host waiters connect (ADR-1513).
+- 2026-11-29: Doing -> Done. -Z --fail-early reports only the transfers curl sets up, the extra one with xfer_id -1; same-host waiters connect (ADR-1515).

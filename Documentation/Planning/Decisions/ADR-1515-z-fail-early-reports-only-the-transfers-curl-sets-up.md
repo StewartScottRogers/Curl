@@ -1,4 +1,4 @@
-# ADR-1513: `-Z --fail-early` reports only the transfers curl sets up
+# ADR-1515: `-Z --fail-early` reports only the transfers curl sets up
 
 - Status: Accepted
 - Date: 2026-11-29

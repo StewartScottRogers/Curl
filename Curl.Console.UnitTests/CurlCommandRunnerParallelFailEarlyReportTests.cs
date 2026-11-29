@@ -8,7 +8,7 @@ namespace Curl.Console;
 /// <summary>
 /// Pins which transfers <c>-Z --fail-early</c> reports when a failure ends the run before the later URLs
 /// start, and with which <c>-w</c> values: the running ones and the one transfer past
-/// <c>--parallel-max</c> that curl has set up and never added, no later one (BL-6163, ADR-1513). Measured on
+/// <c>--parallel-max</c> that curl has set up and never added, no later one (BL-6163, ADR-1515). Measured on
 /// curl 8.22.0 (Schannel) against a refusing port.
 /// </summary>
 [TestClass]

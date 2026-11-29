@@ -129,7 +129,7 @@ internal sealed partial class CurlCommandRunner
     /// <c>--parallel-max</c> plus one transfers ahead, so under <c>--fail-early</c> a skipped transfer past
     /// <c>--parallel-max</c> is the last one reported, as
     /// <see cref="RunningTransferState.NeverAddedAfterEarlyFailure" />, and no later one is set up (BL-6163,
-    /// ADR-1513).
+    /// ADR-1515).
     /// </summary>
     /// <param name="run">The run.</param>
     /// <param name="dispatch">What the transfer would go through.</param>

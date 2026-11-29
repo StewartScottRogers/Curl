@@ -250,7 +250,7 @@ public sealed class CurlCommandRunnerParallelTests
     [TestMethod]
     public async Task RunAsync_FailEarlyWithParallelMaxOne_ReportsOnlyOneQueuedTransferWithTheFirstFailuresCode()
     {
-        // ADR-0127 row 13 as curl 8.22.0 prints it (ADR-1513): -Z --parallel-max 1 --fail-early -sS -w '%{urlnum} %{exitcode}\n' R A C.
+        // ADR-0127 row 13 as curl 8.22.0 prints it (ADR-1515): -Z --parallel-max 1 --fail-early -sS -w '%{urlnum} %{exitcode}\n' R A C.
         HeldTransferHandler http = new();
 
         Task<int> run = RunAsync(http, ["-Z", "--parallel-max", "1", "--fail-early", "-sS", "-w", "%{urlnum} %{exitcode}\\n", R, A, C]);
