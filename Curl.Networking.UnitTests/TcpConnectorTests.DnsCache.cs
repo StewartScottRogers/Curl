@@ -118,6 +118,84 @@ public sealed partial class TcpConnectorTests
     }
 
     [TestMethod]
+    public async Task ConnectAsync_AfterTwoFailedLookUps_FailsTheThirdFromANegativeDnsEntryWithoutAskingAgain()
+    {
+        // curl 8.22.0 (threaded resolver) -v http://x.invalid/a http://x.invalid/b http://x.invalid/c ->
+        // Could not resolve host twice for the first two, then Negative DNS entry (BL-6140, BL-6153).
+        // The host is compared ignoring case.
+        var resolver = new FakeDnsResolver();
+        var connector = CreateConnector(resolver, new FakeTcpDialer(), new FakeTlsProvider());
+        var second = new RecordingTransferEvents();
+        var third = new RecordingTransferEvents();
+
+        await ConnectLoggedAsync(connector, new ConnectTarget("nonexistent.invalid", 80, UseTls: false));
+        await ConnectLoggedAsync(connector, new ConnectTarget("nonexistent.invalid", 80, UseTls: false) { Events = second });
+        var result = await ConnectLoggedAsync(connector, new ConnectTarget("NONEXISTENT.invalid", 80, UseTls: false) { Events = third });
+
+        Diagnostics.Assert("look-ups", 2, resolver.ResolvedHosts.Count);
+        Assert.HasCount(2, resolver.ResolvedHosts);
+        Assert.DoesNotContain("Negative DNS entry", second.Info);
+        Assert.AreEqual(CurlExitCode.CouldntResolveHost, result.ExitCode);
+        Assert.AreEqual("Could not resolve host: NONEXISTENT.invalid", result.ErrorMessage);
+        CollectionAssert.AreEqual(
+            new[] { "Negative DNS entry", "Could not resolve host: NONEXISTENT.invalid", "Could not resolve: NONEXISTENT.invalid:80", "Could not resolve: NONEXISTENT.invalid" },
+            third.Info.ToArray());
+    }
+
+    [TestMethod]
+    public async Task ConnectAsync_ToAnotherPortAfterTwoFailedLookUps_AsksTheResolverAgain()
+    {
+        var resolver = new FakeDnsResolver();
+        var connector = CreateConnector(resolver, new FakeTcpDialer(), new FakeTlsProvider());
+        var other = new RecordingTransferEvents();
+
+        await ConnectLoggedAsync(connector, new ConnectTarget("nonexistent.invalid", 80, UseTls: false));
+        await ConnectLoggedAsync(connector, new ConnectTarget("nonexistent.invalid", 80, UseTls: false));
+        await ConnectLoggedAsync(connector, new ConnectTarget("nonexistent.invalid", 81, UseTls: false) { Events = other });
+
+        Diagnostics.Assert("look-ups", 3, resolver.ResolvedHosts.Count);
+        Assert.HasCount(3, resolver.ResolvedHosts);
+        Assert.DoesNotContain("Negative DNS entry", other.Info);
+    }
+
+    [TestMethod]
+    public async Task ConnectAsync_AfterTwoFailedDohLookUps_AsksTheResolverAgain()
+    {
+        // A DoH look-up's failure is not counted: curl 8.22.0 never keeps one whose requests failed (BL-6153).
+        var resolver = new UnansweringDohUrlResolver();
+        var connector = new TcpConnector(resolver, new FakeTcpDialer(), new FakeTlsProvider(), new ManualTimeProvider());
+        var third = new RecordingTransferEvents();
+
+        await ConnectLoggedAsync(connector, new ConnectTarget("nonexistent.invalid", 80, UseTls: false));
+        await ConnectLoggedAsync(connector, new ConnectTarget("nonexistent.invalid", 80, UseTls: false));
+        await ConnectLoggedAsync(connector, new ConnectTarget("nonexistent.invalid", 80, UseTls: false) { Events = third });
+
+        Diagnostics.Assert("look-ups", 3, resolver.LookUps);
+        Assert.AreEqual(3, resolver.LookUps);
+        Assert.DoesNotContain("Negative DNS entry", third.Info);
+    }
+
+    [TestMethod]
+    public async Task ConnectAsync_ToALiteralTheFamilyChoiceRefusesThreeTimes_NeverReportsANegativeDnsEntry()
+    {
+        // The OpenSSL build's -6 http://127.0.0.1/ is exit 7 (CGR-186): nothing failed to resolve, so nothing is counted.
+        var resolver = new FakeDnsResolver(Loopback);
+        var connector = new TcpConnector(
+            resolver, new FakeTcpDialer(), new FakeTlsProvider(), new ManualTimeProvider(), addressFamily: AddressFamily.InterNetworkV6)
+        { FiltersAddressLiterals = true };
+        var third = new RecordingTransferEvents();
+
+        await ConnectLoggedAsync(connector, new ConnectTarget("127.0.0.1", 80, UseTls: false));
+        await ConnectLoggedAsync(connector, new ConnectTarget("127.0.0.1", 80, UseTls: false));
+        var result = await ConnectLoggedAsync(connector, new ConnectTarget("127.0.0.1", 80, UseTls: false) { Events = third });
+
+        Diagnostics.Assert("result.ExitCode", CurlExitCode.CouldntConnect, result.ExitCode);
+        Assert.AreEqual(CurlExitCode.CouldntConnect, result.ExitCode);
+        Assert.HasCount(3, resolver.ResolvedHosts);
+        Assert.DoesNotContain("Negative DNS entry", third.Info);
+    }
+
+    [TestMethod]
     public async Task ConnectAsync_AfterADnsServerFoundNoSuchName_FailsFromANegativeDnsEntryWithoutAskingTheServerAgain()
     {
         // curl 8.22.0's c-ares build caches a failed resolve (lib/hostip.c, Curl_dnscache_add_negative):
@@ -334,6 +412,17 @@ public sealed partial class TcpConnectorTests
         Diagnostics.Assert("result.ExitCode", CurlExitCode.SetoptOptionSyntax, result.ExitCode);
         Assert.AreEqual(CurlExitCode.SetoptOptionSyntax, result.ExitCode);
         CollectionAssert.AreEqual(new[] { "[DNS] added Foo.Example:47181:127.0.0.1 to cache" }, events.Info);
+    }
+
+    private sealed class UnansweringDohUrlResolver : IDohUrlDnsResolver
+    {
+        public int LookUps { get; private set; }
+
+        public ValueTask<IReadOnlyList<IPAddress>> ResolveAsync(string host, CancellationToken cancellationToken)
+        {
+            LookUps++;
+            return ValueTask.FromResult<IReadOnlyList<IPAddress>>([]);
+        }
     }
 
     private static TcpConnector CreateConnectorWithResolveEntries(params string[] entries) =>
