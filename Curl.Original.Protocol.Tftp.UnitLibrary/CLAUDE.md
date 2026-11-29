@@ -109,9 +109,13 @@ which a byte stream cannot express. The tests in the matching `.UnitTests` proje
   rule 4; ADR-0096; measured by BL-330, BL-345 and BL-398). Without that connector the
   request is not sent and the result is exit 7 `bind() failed; Invalid arguments`.
 - Through a SOCKS proxy (`Socks4`, `Socks4a`, `Socks5`, `Socks5Hostname`) nothing is sent,
-  neither to the proxy nor to the server, and the transfer ends with exit 97
-  `Send failure: Socket is not connected`, before the file name is checked (ADR-0096;
-  measured by BL-398).
+  neither to the proxy nor to the server, and the file name is not checked. The proxy's
+  name is resolved first: a channel to the proxy is opened over the optional
+  `socksProxyConnector` (else the handler's own) and closed unused. A name that does not
+  resolve ends with exit 5 `Could not resolve proxy: <name>` (ADR-1480, measured by
+  BL-6103), any other failed open with the connector's code and message, and otherwise the
+  transfer ends with exit 97 `Send failure: Socket is not connected` (ADR-0096; measured
+  by BL-398).
 - Diagnostic log (`--log-level`, ADR-0222, BL-927): `TftpTransferLog` writes under the
   `tftp` component - a download's read request and its options and the options an OACK
   agreed (`info`), each packet received (`verbose`), a retransmission and a `blksize` the
