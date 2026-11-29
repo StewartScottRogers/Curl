@@ -40,3 +40,4 @@ other non-HTTP schemes under `-p` too.
 ## Log
 
 - 2026-11-29: Created.
+- 2026-11-29: Backlog -> Doing. Criteria at claim: f9e21c5e 86419269 866a6c5d d08bff81 3d836d5e.
