@@ -32,3 +32,4 @@ Measured while doing BL-6098 (2026-11-28, Windows, real curl 8.22.0 Schannel) wi
 ## Log
 
 - 2026-11-28: Created.
+- 2026-11-28: Backlog -> Doing. Criteria at claim: 5f0d3459 48cc034b d08bff81 3d836d5e.
