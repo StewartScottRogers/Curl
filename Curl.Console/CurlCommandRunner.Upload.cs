@@ -138,8 +138,17 @@ internal sealed partial class CurlCommandRunner
         RedirectFollower follower = new(
             dispatch.Dispatcher,
             (CurlUrl hopUrl, out ProxyEndpoint? hopProxy, [NotNullWhen(false)] out TransferResult? hopFailure) =>
-                TransferProxySelection.TrySelect(dispatch.ProxySelector, proxyOptions, options.UnixSocketPath is not null, options.ProxyCredentials, hopUrl, out hopProxy, out hopFailure, diagnosticLog)
-                && TransferCredentialLookup.TryCheckUrlCredentials(authentication, hopUrl, out hopFailure),
+            {
+                if (!TransferProxySelection.TrySelect(dispatch.ProxySelector, proxyOptions, options.UnixSocketPath is not null, options.ProxyCredentials, hopUrl, out hopProxy, out hopFailure, diagnosticLog)
+                    || !TransferCredentialLookup.TryCheckUrlCredentials(authentication, hopUrl, out hopFailure))
+                {
+                    return false;
+                }
+
+                // A hop keeps the CONNECT headers of the transfer's first URL, not of its own (ADR-1507).
+                hopProxy = ToolConnectHeaderRule.ProxyForTransferOf(transferUrl, hopProxy);
+                return true;
+            },
             hsts: Hsts,
             selectHopAltSvc: (hopUrl, hopHttp) => Running.AltSvc is { } altSvc ? altSvc.ApplyTo(hopUrl, hopHttp) : hopHttp,
             selectHopCredentials: CredentialLookup.ForRedirectHops(authentication, transferUrl));

@@ -44,6 +44,18 @@ public sealed record ProxyEndpoint(
     /// </summary>
     public string? UnixSocketPath { get; init; }
 
+    /// <summary>
+    /// Gets a value indicating whether a CONNECT or CONNECT-UDP request that opens a tunnel through this
+    /// proxy leaves out every custom header line the connector was built with (<c>--proxy-header</c>), so it
+    /// carries only curl's own; <see langword="false" />, the default, to send them.
+    /// </summary>
+    /// <remarks>
+    /// The curl tool gives libcurl no proxy headers for a transfer whose URL is, say, <c>ftp</c> or
+    /// <c>smtp</c>, while one connector serves every URL of its option group, so the transfer's proxy says so
+    /// (ADR-1507).
+    /// </remarks>
+    public bool SendsNoCustomConnectHeaders { get; init; }
+
     private static string RequireHost(string host)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(host, nameof(Host));

@@ -34,7 +34,7 @@ internal static class HttpProxyTunnel
     {
         var authority = FormatAuthority(WithoutZoneId(host), port);
         var version = proxy.Kind == ProxyKind.Http10 ? "HTTP/1.0" : "HTTP/1.1";
-        HttpProxyTunnelHeader[] proxyHeaders = [.. options.ProxyHeaders.Select(value => HttpProxyTunnelHeader.Parse(RequestText(value, options)))];
+        HttpProxyTunnelHeader[] proxyHeaders = ProxyHeadersOf(proxy, options);
         var request = new StringBuilder()
             .Append(CultureInfo.InvariantCulture, $"CONNECT {authority} {version}\r\n");
 
@@ -63,7 +63,7 @@ internal static class HttpProxyTunnel
         var proxyAuthority = FormatAuthority(proxy.Host, proxy.Port);
         var scheme = proxy.Kind == ProxyKind.Https ? "https" : "http";
         var version = proxy.Kind == ProxyKind.Http10 ? "HTTP/1.0" : "HTTP/1.1";
-        HttpProxyTunnelHeader[] proxyHeaders = [.. options.ProxyHeaders.Select(value => HttpProxyTunnelHeader.Parse(RequestText(value, options)))];
+        HttpProxyTunnelHeader[] proxyHeaders = ProxyHeadersOf(proxy, options);
         var target = string.Create(CultureInfo.InvariantCulture, $"/.well-known/masque/udp/{Uri.EscapeDataString(host.Trim('[', ']'))}/{port}/");
         var request = new StringBuilder()
             .Append(CultureInfo.InvariantCulture, $"GET {scheme}://{proxyAuthority}{target} {version}\r\n");
@@ -75,6 +75,13 @@ internal static class HttpProxyTunnel
         AppendUnlessNamed(request, proxyHeaders, "Capsule-Protocol", "?1");
         return EndRequest(request, proxyHeaders);
     }
+
+    // The --proxy-header values both tunnel requests carry: none when the transfer's proxy says so
+    // (ADR-1507).
+    private static HttpProxyTunnelHeader[] ProxyHeadersOf(ProxyEndpoint proxy, HttpProxyTunnelOptions options) =>
+        proxy.SendsNoCustomConnectHeaders
+            ? []
+            : [.. options.ProxyHeaders.Select(value => HttpProxyTunnelHeader.Parse(RequestText(value, options)))];
 
     // The headers both tunnel requests send after Host: Proxy-Authorization, User-Agent and
     // Proxy-Connection.

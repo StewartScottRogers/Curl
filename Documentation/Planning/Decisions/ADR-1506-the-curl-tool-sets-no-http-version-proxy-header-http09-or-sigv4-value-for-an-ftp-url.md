@@ -34,5 +34,4 @@ The rule is the same on every platform: it is the tool's, not the TLS backend's.
 
 An `ftp` hop redirected to from an `http` URL still gets these options, since they follow the
 transfer's first URL. Under `-p`, real curl's `CONNECT` for an `ftp` URL carries no `--proxy-header`
-line either; the `CONNECT` headers are chosen per option group where the transports are built, not by
-this setting, so that is a task of its own.
+line either; that is ADR-1507's rule, carried by the transfer's proxy rather than by this setting.
