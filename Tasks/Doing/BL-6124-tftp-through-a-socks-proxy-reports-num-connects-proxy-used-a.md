@@ -47,3 +47,4 @@ Found while doing BL-6103 (ADR-1483). Measured on Windows with curl 8.22.0 (Scha
 ## Log
 
 - 2026-11-28: Created.
+- 2026-11-28: Backlog -> Doing. Criteria at claim: 799f002f d171f417 aaf8dea8 30d6daac d08bff81 3d836d5e.
