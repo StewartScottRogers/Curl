@@ -291,7 +291,7 @@ fatally (an `rtsp` `Session` `-H` header, exit 43, or an unknown `telnet` `-t` o
 failure only once connected, so the whole batch is noted in the `--libcurl` source in set-up order and that
 transfer is performed before the others: failing fatally, it is reported first, those within
 `--parallel-max` as 42 and the one past it with its failure; ending any other way, as on a refused
-connection (7), the others run (`FatalSetupCandidate`, ADR-1509). Each transfer also writes standard output through a
+connection (7), the others run (`FatalSetupCandidate`, ADR-1510). Each transfer also writes standard output through a
 `StandardOutputFailureDeferringStream` of its own (`RunningTransferState.StandardOutput`), so a write
 failure ends only the transfer whose write failed with exit 23, and the others' bodies and `-w` text
 still reach standard output (BL-773). Without `-Z` nothing changes: every transfer shares the run's one.

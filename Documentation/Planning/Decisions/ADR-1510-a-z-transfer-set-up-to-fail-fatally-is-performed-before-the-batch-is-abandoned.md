@@ -1,4 +1,4 @@
-# ADR-1509: A -Z transfer set up to fail fatally is performed before its batch is abandoned
+# ADR-1510: A -Z transfer set up to fail fatally is performed before its batch is abandoned
 
 - Status: Accepted
 - Date: 2026-11-29
