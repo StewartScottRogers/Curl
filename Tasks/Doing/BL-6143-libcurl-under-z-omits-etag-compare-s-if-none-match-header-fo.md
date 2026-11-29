@@ -36,3 +36,4 @@ transfer gets them (watch for its warning lines, which curl may print here too).
 ## Log
 
 - 2026-11-29: Created.
+- 2026-11-29: Backlog -> Doing. Criteria at claim: 9182b53a 6062d7e5 3d836d5e.
