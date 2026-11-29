@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.Net;
 using System.Net.Security;
+using System.Security.Authentication;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 
@@ -84,7 +85,9 @@ public sealed class Cgr223Tests
     }
 
     [TestMethod]
-    public async Task ReadAsync_AfterTheServerSendsGarbageRecords_FailsWithTheAlertText()
+    [DataRow(SslProtocols.None)]
+    [DataRow(SslProtocols.Tls12)]
+    public async Task ReadAsync_AfterTheServerSendsGarbageRecords_FailsWithTheAlertText(SslProtocols serverProtocols)
     {
         var matchesSchannelBuild = OperatingSystem.IsWindows();
         var (client, server) = InMemoryDuplexStream.CreatePair();
@@ -93,12 +96,13 @@ public sealed class Cgr223Tests
         var serverTask = Task.Run(async () =>
         {
             var serverStream = new SslStream(server, leaveInnerStreamOpen: true);
-            await serverStream.AuthenticateAsServerAsync(s_serverCertificate);
+            await serverStream.AuthenticateAsServerAsync(
+                new SslServerAuthenticationOptions { ServerCertificate = s_serverCertificate, EnabledSslProtocols = serverProtocols });
 
             // The garbage record must reach the client only after its handshake has finished, so the
             // client meets it in ReadAsync and never inside its own last handshake read (BL-4655).
             await clientHandshakeDone.Task;
-            await server.WriteAsync(new byte[] { 0x63, 0x03, 0x03, 0x00, 0x05, 1, 2, 3, 4, 5 });
+            await server.WriteAsync(GarbageApplicationDataRecord());
             return serverStream;
         });
 
@@ -114,4 +118,11 @@ public sealed class Cgr223Tests
         var expectedStart = matchesSchannelBuild ? "schannel: failed to read data from server: " : "OpenSSL SSL_read: OpenSSL/3.5.5: error:0A00045C";
         Assert.StartsWith(expectedStart, failure.Message);
     }
+
+    // An application data record whose 64 bytes decrypt under no key. It must be long enough to hold
+    // TLS 1.2's AES-GCM nonce and tag (24 bytes): Schannel reports a shorter one as
+    // SEC_E_INCOMPLETE_MESSAGE, and a type it does not know as SEC_E_INVALID_TOKEN. The client can
+    // negotiate TLS 1.2 here even with a server that also offers TLS 1.3, once other tests have
+    // made TLS 1.2 connections to the same host name (BL-6132).
+    private static byte[] GarbageApplicationDataRecord() => [0x17, 0x03, 0x03, 0x00, 0x40, .. Enumerable.Repeat((byte)0x5A, 64)];
 }
