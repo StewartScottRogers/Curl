@@ -27,7 +27,7 @@ behind a `LazyProtocolHandler` that names its schemes and builds the handler on 
 
 An `ftp` or `ftps` URL is claimed by `RoutingFtpProtocolHandler`, which hands an `ftp` one to the HTTP
 handler when its proxy is `Http`, `Http10` or `Https` and `-p` is not given, so it is forwarded to the
-proxy as `GET ftp://host/path` with `Host: host:21` (ADR-0056, rule 3; BL-344; ADR-1489), and its
+proxy as `GET ftp://host/path` with `Host: host:21` (ADR-0056, rule 3; BL-344; ADR-1495), and its
 result names `https` (an HTTPS proxy) or `http` as its scheme (ADR-1485); any other transfer goes to
 `FtpProtocolHandler`.
 

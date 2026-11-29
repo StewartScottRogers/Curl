@@ -27,4 +27,4 @@ the console and the engine would state the routing rule twice.
 ## Consequences
 
 An HTTPS proxy was not covered here; since BL-6126 Curl forwards through one too, and the result
-names `https` (ADR-1489).
+names `https` (ADR-1495).

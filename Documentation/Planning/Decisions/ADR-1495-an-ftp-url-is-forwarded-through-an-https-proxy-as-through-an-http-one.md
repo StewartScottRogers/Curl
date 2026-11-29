@@ -1,4 +1,4 @@
-# ADR-1489: An ftp URL is forwarded through an HTTPS proxy as through an HTTP one
+# ADR-1495: An ftp URL is forwarded through an HTTPS proxy as through an HTTP one
 
 - Status: Accepted
 - Date: 2026-11-28
