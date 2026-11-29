@@ -1,5 +1,5 @@
 ---
-id: BL-6104
+id: BL-6125
 title: ftp: a download that fails before any data byte reports time_starttransfer as the total; check curl, which printed 0
 priority: Low
 assignee: Claude
@@ -10,7 +10,7 @@ requirement: none
 created: 2026-11-28
 completed:
 ---
-# BL-6104 — ftp: a download that fails before any data byte reports time_starttransfer as the total; check curl, which printed 0
+# BL-6125 — ftp: a download that fails before any data byte reports time_starttransfer as the total; check curl, which printed 0
 
 ## Goal
 

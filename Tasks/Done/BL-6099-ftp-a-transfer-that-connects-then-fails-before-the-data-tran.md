@@ -34,7 +34,7 @@ Found while doing BL-6097 (2026-11-28, Windows, real curl 8.22.0 Schannel, `Reco
 - `touches`: added `Curl.Original.Protocol.Ftp.UnitTests/Cgr107TimingTests.cs`, whose refused-login test pinned the old empty times; no task in Doing names it.
 - Criterion 3: quality report read from coverage of the FTP unit tests alone (`-SkipTestRun`), the full run for the library passing the 25 minute limit set for it: 100% line, 100% branch, 0 failing members.
 - Criterion 4: the whole fast run passed in every project but the FTP tests, where only this task's first drafts of the new tests failed or hung; after correcting them the FTP project passes (1402 passed, 10 skipped).
-- Filed BL-6104: a `RETR` answered `150` twice (exit 56, no data) printed `time_starttransfer` 0 from curl and the total from Curl.
+- Filed BL-6125: a `RETR` answered `150` twice (exit 56, no data) printed `time_starttransfer` 0 from curl and the total from Curl.
 
 ## Log
 
