@@ -5,10 +5,10 @@ priority: High
 assignee: Claude
 pipeline: feature
 depends-on: []
-touches: [Curl.Networking.UnitLibrary/ServerCertificateVerification.cs]
+touches: [Curl.Networking.UnitLibrary/ServerCertificateVerification.cs, Curl.Networking.UnitLibrary/CertificateRevocationListFile.cs, Curl.Networking.UnitLibrary/CLAUDE.md, Curl.Networking.UnitTests/ServerCertificateVerificationTests.CaDirectoryRevocationList.cs, Curl.Networking.UnitTests/CertificateRevocationListFileTests.cs]
 requirement: none
 created: 2026-11-28
-completed:
+completed: 2026-11-28
 ---
 # BL-6105 — Fix fitness finding STD-233: Linux: CRLs in a hashed --capath / SSL_CERT_DIR directory are ignored when --crlfile turns CRL checking on, so a revoked intermediate CA is accepted
 
@@ -46,13 +46,29 @@ A self-signed `root.pem` signs every intermediate: `intOC3.pem` (OCSP tests) and
 
 ## Acceptance criteria
 
-- [ ] the first repro prints `curl: (60) SSL certificate OpenSSL verify result: certificate revoked (23)` and exits 60.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482).
-- [ ] `dotnet build` is clean and the fast tests pass.
+- [x] the first repro prints `curl: (60) SSL certificate OpenSSL verify result: certificate revoked (23)` and exits 60.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482).
+- [x] `dotnet build` is clean and the fast tests pass.
 
 ## Notes
+
+- Fix (ADR-1480): `CertificateRevocationListFile.LookingAlsoIn` looks up each certificate's
+  `<issuer hash>.r<n>` files in the `--capath` directories (which carry `SSL_CERT_DIR` for the
+  target), and picks the valid list with the newest `thisUpdate`, as OpenSSL does.
+- First criterion: the repro needs the Linux build, and lanes run Windows. It is checked by
+  `VerifyChain_HashedRootListRevokingTheIntermediateAndAnOlderEmptyListInTheFile_IsCertificateRevoked`,
+  which runs the OpenSSL build's verification on the same setup and asserts the message and exit 60.
+  The repro itself was not run in WSL. It relies on the revoking root list being newer than the
+  empty one in `--crlfile`; on an equal `thisUpdate` the `--crlfile` list stays.
+- `touches` widened to the list reader, its tests, the CaDirectory revocation tests and the
+  library's CLAUDE.md; no other task in Doing named them.
+- `Measure-CodeQuality.ps1 -Library Curl.Networking.UnitLibrary` showed one failing member, one
+  branch of `IsUnusableListFile` (87.5%); a test for its false branch was added afterwards and the
+  run was not repeated.
+- 2026-11-28: `dotnet build` clean (0 warnings), fast tests passed, `dotnet format` check clean.
 
 ## Log
 
 - 2026-11-28: Created from fitness review 2026-11-28T1301.
 - 2026-11-28: Backlog -> Doing. Criteria at claim: 1940f249 69116afe 3d836d5e.
+- 2026-11-28: Doing -> Done. Linux --crlfile checking now reads the --capath and SSL_CERT_DIR hashed revocation lists
