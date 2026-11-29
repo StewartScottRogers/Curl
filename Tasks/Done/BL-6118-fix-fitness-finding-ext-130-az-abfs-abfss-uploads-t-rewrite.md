@@ -5,10 +5,10 @@ priority: High
 assignee: Claude
 pipeline: feature
 depends-on: []
-touches: [Curl.Cli.UnitLibrary/UploadTransferUrl.cs]
+touches: [Curl.Cli.UnitLibrary/UploadTransferUrl.cs, Curl.Cli.UnitTests/UploadTransferUrlTests.cs]
 requirement: none
 created: 2026-11-28
-completed:
+completed: 2026-11-28
 ---
 # BL-6118 — Fix fitness finding EXT-130: az/abfs/abfss uploads (-T) rewrite an all-digit or hex account name into a dotted quad, so the upload and the bearer token go to the wrong host, or fail
 
@@ -39,13 +39,29 @@ The finding, verbatim:
 
 ## Acceptance criteria
 
-- [ ] step 1 logs `Host: 12345678.dfs.core.windows.net` for all three requests; step 2 logs `PUT /ctr/b` with `Host: 12345678.blob.core.windows.net` and exits 0; `abfss://fs@0x7f000001/x -T` still goes to the emulator host 127.0.0.1.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482).
-- [ ] `dotnet build` is clean and the fast tests pass.
+- [x] step 1 logs `Host: 12345678.dfs.core.windows.net` for all three requests; step 2 logs `PUT /ctr/b` with `Host: 12345678.blob.core.windows.net` and exits 0; `abfss://fs@0x7f000001/x -T` still goes to the emulator host 127.0.0.1.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482).
+- [x] `dotnet build` is clean and the fast tests pass.
 
 ## Notes
+
+- Reproduced in code, fixed in `UploadTransferUrl` (ADR-1480): `az`, `abfs` and `abfss` hosts are written as typed.
+  Adding the schemes alone was not enough: `-T abfss://fs@0x7f000001:port/x` then failed `(6)`, so a host `CurlUrl`
+  reads as an IPv4 address with a first octet other than 0 is still written as the dotted quad.
+- Measured with `Record-CurlExchange.ps1 -Tls` against the built `curl.exe`: abfss step 1 sends all three requests
+  with `Host: 12345678.dfs.core.windows.net`, exit 0; az step 2 sends `PUT /ctr/b` with
+  `Host: 12345678.blob.core.windows.net`, exit 0; `abfss://fs@0x7f000001:27022/x -T` without `--connect-to`
+  uploads to `Host: 127.0.0.1:27022`, exit 0.
+- Added `Curl.Cli.UnitTests/UploadTransferUrlTests.cs` to `touches` for the focused test; no Doing task names it.
+- The change is platform-neutral (string handling only), so no per-platform test is needed.
+- Fast tests: all 115 assemblies passed before a last refactor for complexity; after it, `Curl.Cli.UnitTests` and the
+  upload tests of `Curl.Console.UnitTests` passed. The full quality run of `Curl.Cli.UnitLibrary` found one method at
+  complexity 14; after the split a coverage run of `UploadTransferUrlTests` shows the class at 100% line and branch,
+  highest complexity 8.
+- Download of a numeric emulator host fails `(6)` (not this task's upload path): filed BL-6121.
 
 ## Log
 
 - 2026-11-28: Created from fitness review 2026-11-28T1301.
 - 2026-11-28: Backlog -> Doing. Criteria at claim: 77789b16 69116afe 3d836d5e.
+- 2026-11-28: Doing -> Done. az, abfs and abfss uploads keep the account name as typed; a numeric emulator address still uploads to its dotted quad
