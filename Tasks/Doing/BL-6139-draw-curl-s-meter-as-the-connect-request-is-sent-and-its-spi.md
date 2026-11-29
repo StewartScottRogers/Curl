@@ -31,3 +31,4 @@ Found by BL-6131 (ADR-1497), measured on Windows against curl 8.21.0 Schannel wi
 ## Log
 
 - 2026-11-28: Created.
+- 2026-11-29: Backlog -> Doing. Criteria at claim: 73b902ee 074e02de 3d836d5e.
