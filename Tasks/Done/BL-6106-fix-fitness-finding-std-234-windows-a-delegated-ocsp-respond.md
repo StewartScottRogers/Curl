@@ -5,10 +5,10 @@ priority: High
 assignee: Claude
 pipeline: feature
 depends-on: []
-touches: [Curl.Tls.UnitLibrary/OcspStapleVerifier.cs]
+touches: [Curl.Tls.UnitLibrary/OcspStapleVerifier.cs, Curl.Tls.UnitLibrary/OcspCertificateFields.cs, Curl.Tls.UnitLibrary/CLAUDE.md, Curl.Tls.UnitTests/OcspStapleVerifierTests.cs, Curl.Tls.UnitTests/OcspTestPki.cs, Curl.Networking.UnitTests/ServerCertificateVerificationTests.AnchorOcsp.cs]
 requirement: none
 created: 2026-11-28
-completed:
+completed: 2026-11-28
 ---
 # BL-6106 — Fix fitness finding STD-234: Windows: a delegated OCSP responder without id-pkix-ocsp-nocheck is trusted without any revocation check of the responder
 
@@ -41,13 +41,19 @@ The finding, verbatim:
 
 ## Acceptance criteria
 
-- [ ] the `z_rrevchk_good` command exits 60 "the revocation status is unknown" (or "revoked"); `z_rrevnc_good` and `z_rnocdpchk_good` still exit 0.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482).
-- [ ] `dotnet build` is clean and the fast tests pass.
+- [x] the `z_rrevchk_good` command exits 60 "the revocation status is unknown" (or "revoked"); `z_rrevnc_good` and `z_rnocdpchk_good` still exit 0.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482).
+- [x] `dotnet build` is clean and the fast tests pass.
 
 ## Notes
+
+- Reproduced rule: the Schannel revocation checks (`VerifyForSchannelRevocationCheck`) now report `ResponderNotAuthorised` for a delegated responder with a CRL distribution point and no `id-pkix-ocsp-nocheck`; its CRL is not fetched, since Schannel refuses a clean one too (ADR-1480). `--cert-status` (OpenSSL path) is unchanged.
+- Verified end to end with a throwaway C# loopback mock (TLS leaves, OCSP and CRL over HTTP, `--cacert` an intermediate), Curl against Git curl 8.21.0 Schannel, identical on both: rrevchk_good 60 unknown, rcleanchk_good 60 unknown, rrevnc_good 0, rnocdpchk_good 0, revoked answer with `--ssl-revoke-best-effort` 0. The proxy form was not run; it takes the same verifier.
+- `touches` widened to `OcspCertificateFields.cs`, the library CLAUDE.md and the tests; no task in Doing named them.
+- Fast tests green (whole solution); `Measure-CodeQuality.ps1 -Library Curl.Tls.UnitLibrary`: 0 failing members.
 
 ## Log
 
 - 2026-11-28: Created from fitness review 2026-11-28T1301.
 - 2026-11-28: Backlog -> Doing. Criteria at claim: cd57db82 69116afe 3d836d5e.
+- 2026-11-28: Doing -> Done. A delegated OCSP responder with a CRL distribution point and no ocsp-nocheck no longer answers for a certificate on Windows, matching Schannel curl

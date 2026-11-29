@@ -5,8 +5,10 @@ namespace Curl.Tls;
 /// <summary>
 /// The parts of a DER X.509 certificate that checking an OCSP response needs (RFC 5280
 /// section 4.1): the signed body and its signature, the serial number, the issuer and
-/// subject names as DER, the public key, its validity period, and whether the extended
-/// key usage allows OCSP signing (RFC 6960 section 4.2.2.2).
+/// subject names as DER, the public key, its validity period, whether the extended key
+/// usage allows OCSP signing (RFC 6960 section 4.2.2.2), and what says whether the
+/// certificate's own revocation is checked: <c>id-pkix-ocsp-nocheck</c> and CRL
+/// distribution points.
 /// </summary>
 /// <param name="TbsCertificate">The DER <c>tbsCertificate</c>, the bytes the issuer signed.</param>
 /// <param name="SignatureAlgorithm">The DER <c>AlgorithmIdentifier</c> of the issuer's signature.</param>
@@ -18,6 +20,8 @@ namespace Curl.Tls;
 /// <param name="NotBefore">The first moment the certificate is valid.</param>
 /// <param name="NotAfter">The last moment the certificate is valid.</param>
 /// <param name="CanSignOcspResponses">Whether the extended key usage names <c>id-kp-OCSPSigning</c>.</param>
+/// <param name="HasOcspNoCheck">Whether it carries <c>id-pkix-ocsp-nocheck</c> (RFC 6960 section 4.2.2.2.1).</param>
+/// <param name="HasCrlDistributionPoints">Whether it carries the CRL distribution points extension (RFC 5280 section 4.2.1.13).</param>
 internal sealed record OcspCertificateFields(
     byte[] TbsCertificate,
     byte[] SignatureAlgorithm,
@@ -28,10 +32,14 @@ internal sealed record OcspCertificateFields(
     TlsCertificatePublicKey PublicKey,
     DateTimeOffset NotBefore,
     DateTimeOffset NotAfter,
-    bool CanSignOcspResponses)
+    bool CanSignOcspResponses,
+    bool HasOcspNoCheck,
+    bool HasCrlDistributionPoints)
 {
     private const string ExtendedKeyUsageOid = "2.5.29.37";
     private const string OcspSigningOid = "1.3.6.1.5.5.7.3.9";
+    private const string OcspNoCheckOid = "1.3.6.1.5.5.7.48.1.5";
+    private const string CrlDistributionPointsOid = "2.5.29.31";
 
     private static readonly Asn1Tag VersionTag = new(TagClass.ContextSpecific, 0, true);
     private static readonly Asn1Tag ExtensionsTag = new(TagClass.ContextSpecific, 3, true);
@@ -64,7 +72,20 @@ internal sealed record OcspCertificateFields(
         DateTimeOffset notAfter = ReadTime(validity);
         byte[] subject = tbs.ReadEncodedValue().ToArray();
         TlsCertificatePublicKey publicKey = TlsCertificatePublicKey.ReadSubjectPublicKeyInfo(tbs.ReadEncodedValue().ToArray());
-        return new OcspCertificateFields(tbsCertificate, signatureAlgorithm, signature, serialNumber, issuer, subject, publicKey, notBefore, notAfter, AllowsOcspSigning(tbs));
+        Dictionary<string, byte[]> extensions = ReadExtensionValues(tbs);
+        return new OcspCertificateFields(
+            tbsCertificate,
+            signatureAlgorithm,
+            signature,
+            serialNumber,
+            issuer,
+            subject,
+            publicKey,
+            notBefore,
+            notAfter,
+            extensions.TryGetValue(ExtendedKeyUsageOid, out byte[]? usages) && KeyUsagesIncludeOcspSigning(usages),
+            extensions.ContainsKey(OcspNoCheckOid),
+            extensions.ContainsKey(CrlDistributionPointsOid));
     }
 
     /// <summary>The next <c>Time</c> of a <c>Validity</c>: a <c>UTCTime</c> through 2049, a <c>GeneralizedTime</c> after (RFC 5280 section 4.1.2.5).</summary>
@@ -73,39 +94,38 @@ internal sealed record OcspCertificateFields(
             ? validity.ReadUtcTime()
             : validity.ReadGeneralizedTime();
 
-    /// <summary>Reads the rest of a <c>tbsCertificate</c> after its key: the unique IDs, skipped, and the extensions.</summary>
-    private static bool AllowsOcspSigning(AsnReader tbs)
+    /// <summary>Reads the rest of a <c>tbsCertificate</c> after its key: the unique IDs, skipped, and the extensions' values by OID.</summary>
+    private static Dictionary<string, byte[]> ReadExtensionValues(AsnReader tbs)
     {
+        Dictionary<string, byte[]> values = [];
         while (tbs.HasData)
         {
             if (tbs.PeekTag().HasSameClassAndValue(ExtensionsTag))
             {
-                return ExtensionsAllowOcspSigning(tbs.ReadSequence(ExtensionsTag).ReadSequence());
+                AddExtensionValues(tbs.ReadSequence(ExtensionsTag).ReadSequence(), values);
             }
-
-            tbs.ReadEncodedValue();
+            else
+            {
+                tbs.ReadEncodedValue();
+            }
         }
 
-        return false;
+        return values;
     }
 
-    private static bool ExtensionsAllowOcspSigning(AsnReader extensions)
+    private static void AddExtensionValues(AsnReader extensions, Dictionary<string, byte[]> values)
     {
         while (extensions.HasData)
         {
             AsnReader extension = extensions.ReadSequence();
-            if (extension.ReadObjectIdentifier() == ExtendedKeyUsageOid)
+            string oid = extension.ReadObjectIdentifier();
+            if (extension.PeekTag().HasSameClassAndValue(Asn1Tag.Boolean))
             {
-                if (extension.PeekTag().HasSameClassAndValue(Asn1Tag.Boolean))
-                {
-                    extension.ReadBoolean();
-                }
-
-                return KeyUsagesIncludeOcspSigning(extension.ReadOctetString());
+                extension.ReadBoolean();
             }
-        }
 
-        return false;
+            values.TryAdd(oid, extension.ReadOctetString());
+        }
     }
 
     private static bool KeyUsagesIncludeOcspSigning(byte[] extendedKeyUsage)

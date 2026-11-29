@@ -11,8 +11,9 @@ namespace Curl.Tls;
 /// signed with <c>id-kp-OCSPSigning</c>; a <c>SingleResponse</c> names the leaf by a SHA-1
 /// <c>CertID</c>; its status is good; and <c>thisUpdate</c> and <c>nextUpdate</c> hold at the
 /// given time with OpenSSL's five minutes' leeway (<c>OCSP_check_validity</c>, no maximum
-/// age). <see cref="VerifyForSchannelRevocationCheck" /> differs in one rule: it accepts a
-/// delegated responder that is not yet valid, as curl's Schannel build does.
+/// age). <see cref="VerifyForSchannelRevocationCheck" /> differs in two rules, as curl's
+/// Schannel build does: it accepts a delegated responder that is not yet valid, and it
+/// refuses one that names CRL distribution points without <c>id-pkix-ocsp-nocheck</c>.
 /// </summary>
 public static class OcspStapleVerifier
 {
@@ -28,12 +29,14 @@ public static class OcspStapleVerifier
     /// <returns>The outcome; only <see cref="OcspStapleStatus.Good" /> passes.</returns>
     /// <exception cref="ArgumentException"><paramref name="serverCertificates" /> is empty.</exception>
     public static OcspStapleOutcome Verify(byte[]? ocspResponse, IReadOnlyList<byte[]> serverCertificates, DateTimeOffset now) =>
-        VerifyResponse(ocspResponse, serverCertificates, now, acceptNotYetValidResponder: false);
+        VerifyResponse(ocspResponse, serverCertificates, now, forSchannel: false);
 
     /// <summary>
     /// Checks <paramref name="ocspResponse" /> as <see cref="Verify" /> does, but for the Schannel build's
     /// revocation check: a delegated responder not yet valid at <paramref name="now" /> is accepted; an
-    /// expired one is still refused.
+    /// expired one is still refused. A delegated responder that names CRL distribution points and lacks
+    /// <c>id-pkix-ocsp-nocheck</c> is refused too, listed on its CRL or not: its own revocation would need
+    /// checking, and the Schannel build takes no answer from it (ADR-1480).
     /// </summary>
     /// <param name="ocspResponse">The DER <c>OCSPResponse</c>, stapled or fetched, or <see langword="null" /> when there is none.</param>
     /// <param name="serverCertificates">DER certificates: the one asked about first, among them its issuer.</param>
@@ -41,9 +44,9 @@ public static class OcspStapleVerifier
     /// <returns>The outcome; only <see cref="OcspStapleStatus.Good" /> passes.</returns>
     /// <exception cref="ArgumentException"><paramref name="serverCertificates" /> is empty.</exception>
     public static OcspStapleOutcome VerifyForSchannelRevocationCheck(byte[]? ocspResponse, IReadOnlyList<byte[]> serverCertificates, DateTimeOffset now) =>
-        VerifyResponse(ocspResponse, serverCertificates, now, acceptNotYetValidResponder: true);
+        VerifyResponse(ocspResponse, serverCertificates, now, forSchannel: true);
 
-    private static OcspStapleOutcome VerifyResponse(byte[]? ocspResponse, IReadOnlyList<byte[]> serverCertificates, DateTimeOffset now, bool acceptNotYetValidResponder)
+    private static OcspStapleOutcome VerifyResponse(byte[]? ocspResponse, IReadOnlyList<byte[]> serverCertificates, DateTimeOffset now, bool forSchannel)
     {
         ArgumentNullException.ThrowIfNull(serverCertificates);
         if (serverCertificates.Count == 0)
@@ -58,7 +61,7 @@ public static class OcspStapleVerifier
 
         try
         {
-            return Check(ocspResponse, serverCertificates, now, acceptNotYetValidResponder);
+            return Check(ocspResponse, serverCertificates, now, forSchannel);
         }
         catch (AsnContentException)
         {
@@ -66,7 +69,7 @@ public static class OcspStapleVerifier
         }
     }
 
-    private static OcspStapleOutcome Check(byte[] ocspResponse, IReadOnlyList<byte[]> serverCertificates, DateTimeOffset now, bool acceptNotYetValidResponder)
+    private static OcspStapleOutcome Check(byte[] ocspResponse, IReadOnlyList<byte[]> serverCertificates, DateTimeOffset now, bool forSchannel)
     {
         OcspBasicResponse? basic = OcspBasicResponse.Read(ocspResponse, out int responseStatus);
         if (basic is null)
@@ -81,7 +84,7 @@ public static class OcspStapleVerifier
             return new OcspStapleOutcome(OcspStapleStatus.IssuerNotFound);
         }
 
-        if (CheckResponder(basic, issuer, now, acceptNotYetValidResponder) is { } responderProblem)
+        if (CheckResponder(basic, issuer, now, forSchannel) is { } responderProblem)
         {
             return new OcspStapleOutcome(responderProblem);
         }
@@ -154,7 +157,7 @@ public static class OcspStapleVerifier
     }
 
     /// <summary>Finds the responder, checks its signature over the response, then its authority to sign for the issuer.</summary>
-    private static OcspStapleStatus? CheckResponder(OcspBasicResponse basic, OcspCertificateFields issuer, DateTimeOffset now, bool acceptNotYetValidResponder)
+    private static OcspStapleStatus? CheckResponder(OcspBasicResponse basic, OcspCertificateFields issuer, DateTimeOffset now, bool forSchannel)
     {
         OcspCertificateFields? responder = FindResponder(basic, issuer);
         if (responder is null)
@@ -167,21 +170,27 @@ public static class OcspStapleVerifier
             return OcspStapleStatus.SignatureInvalid;
         }
 
-        return IsAuthorised(responder, issuer, now, acceptNotYetValidResponder) ? null : OcspStapleStatus.ResponderNotAuthorised;
+        return IsAuthorised(responder, issuer, now, forSchannel) ? null : OcspStapleStatus.ResponderNotAuthorised;
     }
 
     private static bool IsResponder(OcspBasicResponse basic, OcspCertificateFields candidate) => basic.ResponderName is { } name
         ? name.AsSpan().SequenceEqual(candidate.Subject)
         : basic.ResponderKeyHash.AsSpan().SequenceEqual(SHA1.HashData(candidate.PublicKey.KeyBits));
 
-    /// <summary>RFC 6960 section 4.2.2.2: the issuer itself, or a certificate it issued for OCSP signing that is within its validity.</summary>
-    private static bool IsAuthorised(OcspCertificateFields responder, OcspCertificateFields issuer, DateTimeOffset now, bool acceptNotYetValidResponder) =>
+    /// <summary>RFC 6960 section 4.2.2.2: the issuer itself, or a certificate it issued for OCSP signing that is within its validity and, for Schannel, needs no revocation check.</summary>
+    private static bool IsAuthorised(OcspCertificateFields responder, OcspCertificateFields issuer, DateTimeOffset now, bool forSchannel) =>
         ReferenceEquals(responder, issuer)
-        || (IsWithinValidity(responder, now, acceptNotYetValidResponder) && IsDelegatedBy(responder, issuer));
+        || (IsWithinValidity(responder, now, forSchannel)
+            && !(forSchannel && NeedsRevocationCheck(responder))
+            && IsDelegatedBy(responder, issuer));
 
-    /// <summary>Not past <c>notAfter</c>, and not before <c>notBefore</c> unless that is accepted; no leeway, as OpenSSL's chain check has none.</summary>
-    private static bool IsWithinValidity(OcspCertificateFields responder, DateTimeOffset now, bool acceptNotYetValidResponder) =>
-        responder.NotAfter >= now && (acceptNotYetValidResponder || responder.NotBefore <= now);
+    /// <summary>Not past <c>notAfter</c>, and not before <c>notBefore</c> except for Schannel; no leeway, as OpenSSL's chain check has none.</summary>
+    private static bool IsWithinValidity(OcspCertificateFields responder, DateTimeOffset now, bool forSchannel) =>
+        responder.NotAfter >= now && (forSchannel || responder.NotBefore <= now);
+
+    /// <summary>Whether the responder says where its revocation is published and does not exempt itself with <c>id-pkix-ocsp-nocheck</c>.</summary>
+    private static bool NeedsRevocationCheck(OcspCertificateFields responder) =>
+        responder.HasCrlDistributionPoints && !responder.HasOcspNoCheck;
 
     private static bool IsDelegatedBy(OcspCertificateFields responder, OcspCertificateFields issuer) =>
         responder.CanSignOcspResponses
