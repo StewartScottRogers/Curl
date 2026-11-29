@@ -44,7 +44,9 @@ internal sealed partial class CurlCommandRunner
     /// <summary>
     /// Starts one transfer of a <c>-Z</c> run once fewer than <c>--parallel-max</c> are running, without
     /// waiting for it to end (ADR-0127, decision 1). Once <c>--fail-early</c> has aborted the run the
-    /// transfer is not started, and its report is left for the end of the run.
+    /// transfer is not started, and its report is left for the end of the run. Its ETag files are set up before
+    /// the wait (<see cref="SkipsAtEtagSetupAheadOfSlotAsync" />), and the transfer added before it is performed
+    /// only then (<see cref="PerformPermissionOf" />).
     /// </summary>
     /// <param name="run">The run.</param>
     /// <param name="dispatch">Performs the transfer with the handler for its scheme, after its warning lines.</param>
@@ -59,6 +61,12 @@ internal sealed partial class CurlCommandRunner
         UrlTransfer transfer,
         RunningTransferState state)
     {
+        if (await SkipsAtEtagSetupAheadOfSlotAsync(run, dispatch, options, transfer, state).ConfigureAwait(false))
+        {
+            return false;
+        }
+
+        run.Queue.ReleaseAddedTransfer();
         Task slotFree = run.WaitForFreeSlotAsync();
         bool beginsABatch = !slotFree.IsCompleted || !run.Queue.HasStartedAny;
         await slotFree.ConfigureAwait(false);
@@ -69,6 +77,27 @@ internal sealed partial class CurlCommandRunner
 
         return await StartInFreeSlotAsync(run, dispatch, options, transfer, state).ConfigureAwait(false);
     }
+
+    /// <summary>
+    /// Sets up a transfer's ETag files (<see cref="SkipsAtEtagSetupAsync" />) before it waits for a slot, unless
+    /// the run has ended or failed early. curl 8.22.0 sets a transfer up as soon as it has added the one before
+    /// it, so past the first batch an <c>--etag-save</c> warning comes before the failure lines of the transfers
+    /// then running (measured 2026-11-29 on Windows, BL-6166 Notes).
+    /// </summary>
+    /// <param name="run">The run.</param>
+    /// <param name="dispatch">The option group's dispatch.</param>
+    /// <param name="options">The transfer's option group.</param>
+    /// <param name="transfer">The transfer.</param>
+    /// <param name="state">The transfer's state.</param>
+    /// <returns><see langword="true" /> when the transfer is skipped.</returns>
+    private async Task<bool> SkipsAtEtagSetupAheadOfSlotAsync(
+        ParallelRun run,
+        TransferDispatch dispatch,
+        CommandLineOptions options,
+        UrlTransfer transfer,
+        RunningTransferState state) =>
+        run is { HasEnded: false, HasFailedEarly: false }
+        && await SkipsAtEtagSetupAsync(dispatch, options, transfer, state).ConfigureAwait(false);
 
     /// <summary>
     /// Starts one transfer of a <c>-Z</c> run in the slot it waited for, unless the run has ended or failed
@@ -101,18 +130,15 @@ internal sealed partial class CurlCommandRunner
             return DeferReportOfEarlyFailure(run, dispatch, options, transfer, state, isPastParallelMax);
         }
 
-        if (await SkipsAtEtagSetupAsync(dispatch, options, transfer, state).ConfigureAwait(false))
-        {
-            return false;
-        }
-
         state.ParallelProgress = run.ProgressMeter?.AddTransfer();
 
         LogParallelScheduler("started", transfer);
-        Task<TransferResult> running = TransferInParallelAsync(run, dispatch, options, transfer, state);
+        bool isTelnet = UrlSchemeGuesser.AddScheme(transfer.Url, options.DefaultProtocol).StartsWith("telnet:", StringComparison.OrdinalIgnoreCase);
+        Task mayPerform = PerformPermissionOf(run, options, state, isTelnet);
+        Task<TransferResult> running = TransferInParallelAsync(run, dispatch, options, transfer, state, mayPerform);
         run.Queue.Add(running);
 
-        if (UrlSchemeGuesser.AddScheme(transfer.Url, options.DefaultProtocol).StartsWith("telnet:", StringComparison.OrdinalIgnoreCase)
+        if (isTelnet
             && await running.ConfigureAwait(false) is var session
             && IsFatalFailure(session))
         {
@@ -121,6 +147,22 @@ internal sealed partial class CurlCommandRunner
 
         return false;
     }
+
+    /// <summary>
+    /// Tells when a transfer about to be added may be performed: at once, unless its option group or a later one
+    /// has <c>--etag-save</c>, whose warning for the next transfer must come before anything this one reports,
+    /// however fast it ends; then once the next is set up (<see cref="ParallelTransferQueue.HoldAddedTransfer" />).
+    /// A <c>telnet</c> session, which the start itself waits for, is never held.
+    /// </summary>
+    /// <param name="run">The run.</param>
+    /// <param name="options">The transfer's option group.</param>
+    /// <param name="state">The transfer's state.</param>
+    /// <param name="isTelnet">Whether the transfer is a <c>telnet</c> session.</param>
+    /// <returns>A task that completes when the transfer may be performed.</returns>
+    private static Task PerformPermissionOf(ParallelRun run, CommandLineOptions options, RunningTransferState state, bool isTelnet) =>
+        !isTelnet && ((CommandLineOptions[])[options, .. state.LaterGroups]).Any(group => group.EtagSaveFile is not null)
+            ? run.Queue.HoldAddedTransfer()
+            : Task.CompletedTask;
 
     /// <summary>
     /// Leaves the report of a transfer <c>-Z</c> kept from starting once a failure ended the run: aborted
@@ -167,14 +209,17 @@ internal sealed partial class CurlCommandRunner
     /// <param name="options">The transfer's option group.</param>
     /// <param name="transfer">The transfer.</param>
     /// <param name="state">The transfer's state.</param>
+    /// <param name="mayPerform">Completes when the transfer may be performed (<see cref="PerformPermissionOf" />).</param>
     /// <returns>The transfer's result, once it and its report, if not deferred, are done.</returns>
     private async Task<TransferResult> TransferInParallelAsync(
         ParallelRun run,
         TransferDispatch dispatch,
         CommandLineOptions options,
         UrlTransfer transfer,
-        RunningTransferState state)
+        RunningTransferState state,
+        Task mayPerform)
     {
+        await mayPerform.ConfigureAwait(false);
         runningTransfer.Value = state;
         ((TransferResult Result, string GivenUrl, string TransferUrl) ended, bool cancelledWhileWaiting) =
             await PerformInParallelAsync(run, dispatch, options, transfer, state).ConfigureAwait(false);

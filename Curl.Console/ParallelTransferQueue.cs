@@ -16,6 +16,9 @@ internal sealed class ParallelTransferQueue(int maxRunning)
     /// <summary>The transfers started, ended or not.</summary>
     private readonly List<Task> started = [];
 
+    /// <summary>The added transfer held until the next one is set up; <see langword="null" /> while none is.</summary>
+    private TaskCompletionSource? heldAddedTransfer;
+
     /// <summary>
     /// Gets a value indicating whether fewer than the maximum transfers are counted as running, a
     /// transfer that ended and was not yet seen to end included.
@@ -58,6 +61,29 @@ internal sealed class ParallelTransferQueue(int maxRunning)
         started.Add(transfer);
     }
 
+    /// <summary>
+    /// Holds the transfer about to be added until <see cref="ReleaseAddedTransfer" />, which each wait for a
+    /// transfer to end also calls, as curl 8.22.0 sets the next transfer up before it performs the one it has
+    /// just added (BL-6166).
+    /// </summary>
+    /// <returns>A task the transfer awaits before it is performed.</returns>
+    internal Task HoldAddedTransfer()
+    {
+        heldAddedTransfer = new TaskCompletionSource();
+        return heldAddedTransfer.Task;
+    }
+
+    /// <summary>
+    /// Lets the transfer <see cref="HoldAddedTransfer" /> holds, if any, be performed, running it until it first
+    /// waits before this returns.
+    /// </summary>
+    internal void ReleaseAddedTransfer()
+    {
+        TaskCompletionSource? held = heldAddedTransfer;
+        heldAddedTransfer = null;
+        held?.SetResult();
+    }
+
     /// <summary>Waits for every started transfer to end.</summary>
     /// <returns>A task that completes when they have, faulted if one did.</returns>
     internal async Task WhenAllEndedAsync()
@@ -70,9 +96,13 @@ internal sealed class ParallelTransferQueue(int maxRunning)
         await Task.WhenAll(started).ConfigureAwait(false);
     }
 
-    /// <summary>Runs <see cref="BeforeEachWait" />, then waits for a running transfer to end and stops counting it.</summary>
+    /// <summary>
+    /// Releases any held transfer and runs <see cref="BeforeEachWait" />, then waits for a running transfer to
+    /// end and stops counting it.
+    /// </summary>
     private async Task WaitForOneToEndAsync()
     {
+        ReleaseAddedTransfer();
         BeforeEachWait();
         running.Remove(await Task.WhenAny(running).ConfigureAwait(false));
     }
