@@ -12,9 +12,10 @@ namespace Curl.Extension.WebSocketRepl.Session;
 /// and 7).
 /// </summary>
 /// <remarks>
-/// Lines are read and frames received at the same time: each line is awaited on a thread-pool thread, so a
-/// reader that blocks its caller, as standard input does, holds up no frame, and a line still awaited when the
-/// session ends is abandoned. Frames that came with the handshake are handled before the first line is read. The
+/// Lines are read and frames received at the same time: <see cref="WebSocketReplLineReader" /> awaits each line
+/// on a thread-pool thread, so a reader that blocks its caller, as standard input does, holds up no frame. A line
+/// still awaited when the session ends, or one the closed session can no longer send, stays with the line reader
+/// for the next session. Frames that came with the handshake are handled before the first line is read. The
 /// end of input sends a close with code 1000, as <c>/close</c> does, and the session then reads on until the
 /// server answers it or the connection ends. A close from the server is answered with its own status code (1007
 /// when its reason is not UTF-8, section 8.1) and ends the session at once. After its close the client sends
@@ -41,20 +42,20 @@ public sealed class WebSocketReplSession(IConnection connection, IWebSocketRando
     private bool isCloseSent;
 
     /// <summary>Runs the session until it closes or the connection ends.</summary>
-    /// <param name="input">The typed lines, standard input in the console.</param>
+    /// <param name="lines">The typed lines, which may outlive this session.</param>
     /// <param name="output">Where received messages are shown, the transfer's output in the console.</param>
     /// <param name="alreadyReceived">Frames the server sent with its handshake response (<c>AlreadyReceived</c>).</param>
     /// <param name="cancellationToken">Cancels the session.</param>
     /// <returns>Why the session ended.</returns>
     public async Task<WebSocketReplOutcome> RunAsync(
-        TextReader input, Stream output, ReadOnlyMemory<byte> alreadyReceived, CancellationToken cancellationToken)
+        WebSocketReplLineReader lines, Stream output, ReadOnlyMemory<byte> alreadyReceived, CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(input);
+        ArgumentNullException.ThrowIfNull(lines);
         ArgumentNullException.ThrowIfNull(output);
         using CancellationTokenSource inputStop = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         // Receiving starts first, so what came with the handshake is answered before any line or end of input.
         Task<WebSocketReplOutcome> receiving = ReceiveAsync(new WebSocketReplOutput(output), alreadyReceived, cancellationToken);
-        Task sendingLines = SendLinesAsync(input, inputStop.Token);
+        Task sendingLines = SendLinesAsync(lines, inputStop.Token);
 
         // Waits for receiving to end however it ends, then stops the lines before passing on its outcome or fault.
         await Task.WhenAny(receiving).ConfigureAwait(false);
@@ -78,25 +79,26 @@ public sealed class WebSocketReplSession(IConnection connection, IWebSocketRando
         }
     }
 
-    private async Task SendLinesAsync(TextReader input, CancellationToken cancellationToken)
+    // Sends each line until a close has been sent. A line the closed session cannot send is not used up.
+    private async Task SendLinesAsync(WebSocketReplLineReader lines, CancellationToken cancellationToken)
     {
-        while (await ReadLineAsync(input, cancellationToken).ConfigureAwait(false) is { } line)
+        bool isNextLineWanted = true;
+        while (isNextLineWanted)
         {
-            (WsOpcode opcode, byte[] payload) = WebSocketReplLine.Read(line);
-            await SendAsync(opcode, payload, cancellationToken).ConfigureAwait(false);
-            if (opcode == WsOpcode.Close)
-            {
-                return;
-            }
+            await lines.OfferNextLineAsync(
+                async line =>
+                {
+                    // The end of input closes as /close does.
+                    (WsOpcode opcode, byte[] payload) = line is null
+                        ? (WsOpcode.Close, WebSocketReplLine.NormalClosure)
+                        : WebSocketReplLine.Read(line);
+                    bool isSent = await SendAsync(opcode, payload, cancellationToken).ConfigureAwait(false);
+                    isNextLineWanted = isSent & (opcode != WsOpcode.Close);
+                    return isSent;
+                },
+                cancellationToken).ConfigureAwait(false);
         }
-
-        await SendAsync(WsOpcode.Close, WebSocketReplLine.NormalClosure, cancellationToken).ConfigureAwait(false);
     }
-
-    // Console.In reads on the calling thread and ignores cancellation, so the read runs on a thread-pool thread
-    // and cancelling abandons it.
-    private static Task<string?> ReadLineAsync(TextReader input, CancellationToken cancellationToken) =>
-        Task.Run(() => input.ReadLineAsync(cancellationToken).AsTask(), cancellationToken).WaitAsync(cancellationToken);
 
     // Sends one frame, unless the close has been sent and this is not a pong: after its close an endpoint sends
     // no data frame and no second close (section 5.5.1), and this one sends no ping either.

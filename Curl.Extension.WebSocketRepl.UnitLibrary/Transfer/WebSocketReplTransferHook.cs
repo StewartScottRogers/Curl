@@ -17,9 +17,9 @@ namespace Curl.Extension.WebSocketRepl.Transfer;
 /// <see cref="CurlExitCode.WeirdServerReply" />, and a server that breaks RFC 6455's framing rules with
 /// <see cref="CurlExitCode.RecvError" />. A session that closes or whose connection ends succeeds.
 /// </remarks>
-/// <param name="input">The typed lines: standard input in the console.</param>
+/// <param name="lines">The typed lines, standard input in the console, handed to each session in turn.</param>
 /// <param name="randomSource">Supplies the handshake key and each frame's mask.</param>
-internal sealed class WebSocketReplTransferHook(TextReader input, IWebSocketRandomSource randomSource) : ITransferHook
+internal sealed class WebSocketReplTransferHook(WebSocketReplLineReader lines, IWebSocketRandomSource randomSource) : ITransferHook
 {
     /// <summary>The failure when the host gives no connector.</summary>
     public const string NoServicesMessage = "--ws-repl needs curl's connector, which this transfer was not given.";
@@ -80,7 +80,7 @@ internal sealed class WebSocketReplTransferHook(TextReader input, IWebSocketRand
 
         using WebSocketReplSession session = new(connection, randomSource);
         WebSocketReplOutcome outcome = await session
-            .RunAsync(input, context.Output, handshake.AlreadyReceived, context.CancellationToken)
+            .RunAsync(lines, context.Output, handshake.AlreadyReceived, context.CancellationToken)
             .ConfigureAwait(false);
         return outcome.Ending == WebSocketReplEnding.ProtocolViolation
             ? TransferResult.Failure(CurlExitCode.RecvError, $"WebSocket protocol violation: {outcome.ViolationMessage}")

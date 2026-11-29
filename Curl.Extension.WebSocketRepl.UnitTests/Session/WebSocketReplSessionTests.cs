@@ -194,9 +194,10 @@ public sealed class WebSocketReplSessionTests
         using WebSocketReplSession session = new(new ScriptedConnection((1, ServerClose1000)), new FixedRandomSource());
 
         ScriptedLineReader reader = new(false, "never read", "/ping");
+        using WebSocketReplLineReader lines = new(reader);
 
         await Assert.ThrowsAsync<OperationCanceledException>(async () =>
-            await session.RunAsync(reader, Stream.Null, ReadOnlyMemory<byte>.Empty, cancellation.Token));
+            await session.RunAsync(lines, Stream.Null, ReadOnlyMemory<byte>.Empty, cancellation.Token));
         Assert.IsLessThanOrEqualTo(1, reader.LinesRead);
     }
 
@@ -235,6 +236,20 @@ public sealed class WebSocketReplSessionTests
     }
 
     [TestMethod]
+    public async Task RunAsync_LineReadAfterTheServersClose_IsSentByTheNextSession()
+    {
+        using WebSocketReplLineReader lines = new(new ScriptedLineReader(false, "late"));
+        using WebSocketReplSession closed = new(new ScriptedConnection(), new FixedRandomSource());
+        ScriptedConnection connection = new((1, ServerClose1000));
+        using WebSocketReplSession next = new(connection, new FixedRandomSource());
+
+        await closed.RunAsync(lines, Stream.Null, ServerClose1000, TestContext.CancellationToken);
+        await next.RunAsync(lines, Stream.Null, ReadOnlyMemory<byte>.Empty, TestContext.CancellationToken);
+
+        AssertWrites(connection, ClientFrame(0x81, "late"u8), ClientFrame(0x88, [0x03, 0xE8]));
+    }
+
+    [TestMethod]
     public async Task RunAsync_ServerCloseReasonNotUtf8_SendsClose1007AndReportsTheViolation()
     {
         ScriptedConnection connection = new((0, ServerFrame(0x88, 0x03, 0xE8, 0xCE, 0xBA, 0xED, 0xA0, 0x80)));
@@ -249,11 +264,12 @@ public sealed class WebSocketReplSessionTests
     public async Task RunAsync_NullInputOrOutput_Throws()
     {
         using WebSocketReplSession session = new(new ScriptedConnection(), new FixedRandomSource());
+        using WebSocketReplLineReader lines = new(TextReader.Null);
 
         await Assert.ThrowsExactlyAsync<ArgumentNullException>(async () =>
             await session.RunAsync(null!, Stream.Null, ReadOnlyMemory<byte>.Empty, TestContext.CancellationToken));
         await Assert.ThrowsExactlyAsync<ArgumentNullException>(async () =>
-            await session.RunAsync(TextReader.Null, null!, ReadOnlyMemory<byte>.Empty, TestContext.CancellationToken));
+            await session.RunAsync(lines, null!, ReadOnlyMemory<byte>.Empty, TestContext.CancellationToken));
     }
 
     private static byte[] ServerFrame(byte first, params byte[] payload) => [first, (byte)payload.Length, .. payload];
@@ -276,7 +292,8 @@ public sealed class WebSocketReplSessionTests
     {
         using WebSocketReplSession session = new(connection, new FixedRandomSource());
         using MemoryStream output = new();
-        WebSocketReplOutcome outcome = await session.RunAsync(input, output, alreadyReceived ?? [], TestContext.CancellationToken);
+        using WebSocketReplLineReader lines = new(input);
+        WebSocketReplOutcome outcome = await session.RunAsync(lines, output, alreadyReceived ?? [], TestContext.CancellationToken);
         return (outcome, Encoding.UTF8.GetString(output.ToArray()));
     }
 }

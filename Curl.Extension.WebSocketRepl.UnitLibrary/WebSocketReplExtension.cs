@@ -1,6 +1,7 @@
 using Curl.Extension.Abstractions;
 using Curl.Extension.Abstractions.Description;
 using Curl.Extension.Abstractions.Transfer;
+using Curl.Extension.WebSocketRepl.Session;
 using Curl.Extension.WebSocketRepl.Transfer;
 using Curl.WebSocket;
 
@@ -14,6 +15,9 @@ namespace Curl.Extension.WebSocketRepl;
 /// </summary>
 public static class WebSocketReplExtension
 {
+    // The process has one standard input, so every hook shares its pending line, across --next groups too.
+    private static readonly Lazy<WebSocketReplLineReader> StandardInputLines = new(() => new(Console.In));
+
     /// <summary>Gets the <c>--ws-repl</c> flag.</summary>
     public static ExtensionOption Option { get; } = new(
         "ws-repl",
@@ -34,6 +38,6 @@ public static class WebSocketReplExtension
     public static ITransferHook? HookFor(ExtensionOptionValues values)
     {
         ArgumentNullException.ThrowIfNull(values);
-        return values.IsGiven(Option) ? new WebSocketReplTransferHook(Console.In, new SystemWebSocketRandomSource()) : null;
+        return values.IsGiven(Option) ? new WebSocketReplTransferHook(StandardInputLines.Value, new SystemWebSocketRandomSource()) : null;
     }
 }
