@@ -320,8 +320,8 @@ internal sealed class FtpSession(
 
     /// <summary>
     /// The directory the <c>257</c> reply to <c>PWD</c> named, reported as
-    /// <see cref="TransferReport.FtpEntryPath" />; <see langword="null" /> before <c>PWD</c>
-    /// or when the reply named none.
+    /// <see cref="TransferReport.FtpEntryPath" />; <see langword="null" /> before <c>PWD</c>,
+    /// when the reply named none, or on a reused connection, which sends no <c>PWD</c>.
     /// </summary>
     private string? entryPath;
 
@@ -545,12 +545,13 @@ internal sealed class FtpSession(
     /// <summary>
     /// Carries on over a control connection a previous transfer left intact: no greeting,
     /// login, <c>PBSZ</c>, <c>PROT</c> or <c>PWD</c>, as curl 8.21.0 skips its connect phase on
-    /// a reused connection, with the entry path and data protection it found (BL-1981).
+    /// a reused connection, with the data protection it found (BL-1981). It reports no entry
+    /// path: curl 8.22.0 fills <c>%{ftp_entry_path}</c> only on the transfer that sends
+    /// <c>PWD</c> (BL-6113).
     /// </summary>
     private TransferResult? ResumeKeptConnection()
     {
         reused!.QuitsOnShutDown = false;
-        entryPath = reused.EntryPath;
         protectData = reused.ProtectsData;
         if (reused.SecuredControl is { } secured)
         {
@@ -3091,7 +3092,8 @@ internal sealed class FtpSession(
 
         // The kept session owns AUTH's secured connection now, so disposing the session leaves it open.
         securedControl = null;
-        kept.Remember(entryPath, protectData, transferType, rememberedPath, control.TakeUnreadBytesAsync());
+        // A reused connection keeps the entry path its first transfer found.
+        kept.Remember(kept.EntryPath ?? entryPath, protectData, transferType, rememberedPath, control.TakeUnreadBytesAsync());
         kept.EpsvRefused = epsvRefused;
         kept.EprtRefused = eprtRefused;
         originalControl.MarkReusable();

@@ -108,7 +108,7 @@ public sealed class FtpProtocolHandlerConnectOnlyTests
 
         Assert.AreSame(kept, outcome.Connection);
         Assert.AreEqual(sentBefore, kept.Script.Sent.Length);
-        Assert.AreEqual("/", outcome.Result.Report!.FtpEntryPath);
+        Assert.IsNull(outcome.Result.Report!.FtpEntryPath);
     }
 
     [TestMethod]
