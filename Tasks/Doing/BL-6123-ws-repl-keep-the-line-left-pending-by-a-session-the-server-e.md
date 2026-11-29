@@ -33,3 +33,4 @@ line reader `WebSocketReplTransferHook` holds and hands to each session.
 ## Log
 
 - 2026-11-28: Created.
+- 2026-11-28: Backlog -> Doing. Criteria at claim: acf316f2 3d836d5e.
