@@ -127,6 +127,43 @@ public sealed class DatagramOpenResultTests
         Assert.AreEqual(2L, result.ConnectionNumber);
     }
 
+    [TestMethod]
+    public void WithUnresolvedDestination_KeepsTheFailureAndSurvivesNumbering()
+    {
+        TestDiagnostics diagnostics = TestDiagnostics.For(TestContext);
+        diagnostics.Arrange("unresolved destination", "b.invalid:70, a negative DNS cache entry");
+
+        var result = DatagramOpenResult.Failed(CurlExitCode.CouldntResolveHost, "unresolved")
+            .WithConnectionNumber(4)
+            .WithUnresolvedDestination("b.invalid", 70, isNegativeDnsCacheEntry: true);
+        var renumbered = result.WithConnectionNumber(5);
+
+        diagnostics.Act("unresolved destination", $"{renumbered.UnresolvedHost}:{renumbered.UnresolvedPort}");
+        diagnostics.Assert("connection number", 4L, result.ConnectionNumber);
+        Assert.AreEqual(4L, result.ConnectionNumber);
+        Assert.AreEqual(5L, renumbered.ConnectionNumber);
+        Assert.AreEqual(CurlExitCode.CouldntResolveHost, renumbered.ExitCode);
+        Assert.AreEqual("unresolved", renumbered.ErrorMessage);
+        Assert.AreEqual("b.invalid", renumbered.UnresolvedHost);
+        Assert.AreEqual(70, renumbered.UnresolvedPort);
+        Assert.IsTrue(renumbered.IsNegativeDnsCacheEntry);
+    }
+
+    [TestMethod]
+    public void Failed_NamesNoUnresolvedDestination()
+    {
+        TestDiagnostics diagnostics = TestDiagnostics.For(TestContext);
+        diagnostics.Arrange("exit code", CurlExitCode.CouldntConnect);
+
+        var result = DatagramOpenResult.Failed(CurlExitCode.CouldntConnect, "refused");
+
+        diagnostics.Act("unresolved host", result.UnresolvedHost ?? "none");
+        diagnostics.Assert("negative DNS cache entry", false, result.IsNegativeDnsCacheEntry);
+        Assert.IsNull(result.UnresolvedHost);
+        Assert.IsNull(result.UnresolvedPort);
+        Assert.IsFalse(result.IsNegativeDnsCacheEntry);
+    }
+
     private sealed class UnusedDatagramChannel : IDatagramChannel
     {
         public EndPoint ServerEndPoint { get; } = new IPEndPoint(IPAddress.Loopback, 69);

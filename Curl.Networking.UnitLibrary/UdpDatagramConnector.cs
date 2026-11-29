@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Net;
 using System.Net.Sockets;
 
@@ -21,6 +22,8 @@ public sealed class UdpDatagramConnector : IDatagramConnector
     private readonly ConnectToMappings _connectToMappings;
     private readonly AddressFamily _addressFamily;
     private readonly NetworkDiagnosticLog _log;
+    private readonly ConcurrentDictionary<string, int> _failedLookUps = new(StringComparer.OrdinalIgnoreCase);
+    private readonly int _failedLookUpsBeforeNegativeEntry;
 
     /// <summary>
     /// Initializes a connector that opens <see cref="UdpDatagramChannel" /> sockets.
@@ -87,6 +90,8 @@ public sealed class UdpDatagramConnector : IDatagramConnector
         _resolveOverrides = resolveOverrides ?? ResolveOverrides.None;
         _connectToMappings = connectToMappings ?? ConnectToMappings.None;
         _addressFamily = addressFamily;
+        _failedLookUpsBeforeNegativeEntry =
+            (dnsResolver is ShufflingDnsResolver shuffling ? shuffling.Inner : dnsResolver) is DnsServerResolver ? 1 : 2;
     }
 
     /// <summary>
@@ -117,21 +122,24 @@ public sealed class UdpDatagramConnector : IDatagramConnector
     /// that says why a name did not resolve adds the reason, or makes it exit 43, as
     /// <see cref="NameResolutionFailure" /> words it (BL-694).
     /// </para>
+    /// <para>
+    /// A host and port whose look-ups answered no address is kept as a negative DNS entry, as curl
+    /// 8.22.0 keeps one: after the second such look-up with the system resolver, after the first
+    /// through a <see cref="DnsServerResolver" />, and never for an exit 43 (ADR-1502). A later open
+    /// for it asks nothing and fails with exit 6, its result marked
+    /// <see cref="DatagramOpenResult.IsNegativeDnsCacheEntry" />. A name that is refused or does not
+    /// resolve is given, mapped host and port, as <see cref="DatagramOpenResult.UnresolvedHost" />
+    /// and <see cref="DatagramOpenResult.UnresolvedPort" />.
+    /// </para>
     /// </remarks>
     public async ValueTask<DatagramOpenResult> OpenAsync(string host, int port, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(host);
 
         var destination = _connectToMappings.Map(host, port);
-        if ((_resolveOverrides.ParseError ?? destination.ParseError) is { } parseError)
+        if (FailureWithoutLookUp(destination) is { } refused)
         {
-            return DatagramOpenResult.Failed(_resolveOverrides.ParseFailureCodeWith(destination), parseError);
-        }
-
-        if (OnionAddress.IsRefused(destination.Host))
-        {
-            _log.Failed(DiagnosticLogComponents.Dns, CurlExitCode.CouldntResolveHost, OnionAddress.RefusalMessage);
-            return DatagramOpenResult.Failed(CurlExitCode.CouldntResolveHost, OnionAddress.RefusalMessage);
+            return refused;
         }
 
         var resolveStarted = _timeProvider.GetTimestamp();
@@ -154,6 +162,32 @@ public sealed class UdpDatagramConnector : IDatagramConnector
     }
 
     /// <summary>
+    /// The failure of an open that looks nothing up: a <c>--resolve</c> or <c>--connect-to</c> value
+    /// that did not parse, a refused <c>.onion</c> name, or a negative DNS entry; else
+    /// <see langword="null" />.
+    /// </summary>
+    private DatagramOpenResult? FailureWithoutLookUp(ConnectDestination destination)
+    {
+        if ((_resolveOverrides.ParseError ?? destination.ParseError) is { } parseError)
+        {
+            return DatagramOpenResult.Failed(_resolveOverrides.ParseFailureCodeWith(destination), parseError);
+        }
+
+        if (OnionAddress.IsRefused(destination.Host))
+        {
+            return NotResolved(destination, CurlExitCode.CouldntResolveHost, OnionAddress.RefusalMessage);
+        }
+
+        if (!HasNegativeDnsEntry(destination))
+        {
+            return null;
+        }
+
+        var (exitCode, message) = DescribeResolveFailure(destination, DnsLookupFailure.None);
+        return NotResolved(destination, exitCode, message, isNegativeDnsCacheEntry: true);
+    }
+
+    /// <summary>
     /// Fails an open whose resolve left no address: exit 7 for an IP address literal the family
     /// choice filtered out (ADR-0968), else exit 6 or the resolver's reason.
     /// </summary>
@@ -164,10 +198,28 @@ public sealed class UdpDatagramConnector : IDatagramConnector
             return OpenFailure(host, port, destination, resolveStarted);
         }
 
-        var (exitCode, message) = NameResolutionFailure.Describe(CurlExitCode.CouldntResolveHost, "host", destination.Host, destination.Port, failure);
-        _log.Failed(DiagnosticLogComponents.Dns, exitCode, message);
-        return DatagramOpenResult.Failed(exitCode, message);
+        if (failure != DnsLookupFailure.BadConfiguration)
+        {
+            _failedLookUps.AddOrUpdate(DnsEntryKey(destination), 1, static (_, failures) => failures + 1);
+        }
+
+        var (exitCode, message) = DescribeResolveFailure(destination, failure);
+        return NotResolved(destination, exitCode, message);
     }
+
+    private static (CurlExitCode ExitCode, string Message) DescribeResolveFailure(ConnectDestination destination, DnsLookupFailure failure) =>
+        NameResolutionFailure.Describe(CurlExitCode.CouldntResolveHost, "host", destination.Host, destination.Port, failure);
+
+    private DatagramOpenResult NotResolved(ConnectDestination destination, CurlExitCode exitCode, string message, bool isNegativeDnsCacheEntry = false)
+    {
+        _log.Failed(DiagnosticLogComponents.Dns, exitCode, message);
+        return DatagramOpenResult.Failed(exitCode, message).WithUnresolvedDestination(destination.Host, destination.Port, isNegativeDnsCacheEntry);
+    }
+
+    private bool HasNegativeDnsEntry(ConnectDestination destination) =>
+        _failedLookUps.GetValueOrDefault(DnsEntryKey(destination)) >= _failedLookUpsBeforeNegativeEntry;
+
+    private static string DnsEntryKey(ConnectDestination destination) => $"{destination.Host}:{destination.Port}";
 
     private bool IsOverridden(ConnectDestination destination) =>
         _resolveOverrides.Find(destination.Host, destination.Port) is not null;

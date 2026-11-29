@@ -220,7 +220,7 @@ public sealed class TftpProtocolHandler(
     private static TransferResult FailToResolveSocksProxy(TftpTransferEvents events, ProxyEndpoint proxy, DatagramOpenResult opened)
     {
         var message = AsProxyResolveFailure(opened.ErrorMessage!);
-        events.NameNotResolved(message, proxy.Host, proxy.Port, opened.ConnectionNumber);
+        NoteNameNotResolved(events, message, opened, proxy.Host, proxy.Port);
         var report = new TransferReport { UsedProxy = true };
         return TransferResult.Failure(CurlExitCode.CouldntResolveProxy, message) with { Report = report };
     }
@@ -264,6 +264,13 @@ public sealed class TftpProtocolHandler(
         return result;
     }
 
+    // Notes curl's lines for a name that did not resolve, naming the destination the connector
+    // gives, a --connect-to mapping's, else the one the open was asked for.
+    private static void NoteNameNotResolved(
+        TftpTransferEvents events, string message, DatagramOpenResult opened, string host, int port) =>
+        events.NameNotResolved(
+            message, opened.UnresolvedHost ?? host, opened.UnresolvedPort ?? port, opened.ConnectionNumber, opened.IsNegativeDnsCacheEntry);
+
     // The failure of a channel to the server that did not open, after curl's -v lines for a host
     // that does not resolve.
     private static TransferResult FailToOpen(
@@ -271,7 +278,7 @@ public sealed class TftpProtocolHandler(
     {
         if (opened.ExitCode == CurlExitCode.CouldntResolveHost)
         {
-            events.NameNotResolved(opened.ErrorMessage!, host, port, opened.ConnectionNumber);
+            NoteNameNotResolved(events, opened.ErrorMessage!, opened, host, port);
         }
 
         return RefusalBeforeConnecting(file, opened, events)

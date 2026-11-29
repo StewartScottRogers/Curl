@@ -458,6 +458,57 @@ public sealed class TftpTransferEventsTests
     }
 
     [TestMethod]
+    public async Task ExecuteAsync_ConnectToDestinationDoesNotResolve_NamesItInTheLines()
+    {
+        // Measured (BL-6140): curl 8.22.0 -sS -v tftp://a.invalid/x --connect-to a.invalid:69:b.invalid:70.
+        var events = new RecordingTransferEvents();
+        Diagnostics.Arrange("unresolved destination", "b.invalid:70");
+        var connector = new RecordingDatagramConnector(
+            DatagramOpenResult.Failed(CurlExitCode.CouldntResolveHost, "Could not resolve host: b.invalid")
+                .WithUnresolvedDestination("b.invalid", 70, isNegativeDnsCacheEntry: false));
+
+        await new TftpProtocolHandler(connector).ExecuteAsync(Context(events, new ManualTimeProvider()));
+
+        Diagnostics.Act("event steps", Show(events.Steps));
+        CollectionAssert.AreEqual(
+            new[]
+            {
+                "Could not resolve host: b.invalid",
+                "Could not resolve host: b.invalid",
+                "Could not resolve: b.invalid:70",
+                "closing connection #0",
+            },
+            events.Steps);
+    }
+
+    [TestMethod]
+    public async Task ExecuteAsync_NegativeDnsEntry_ReportsCurlsLines()
+    {
+        // Measured (BL-6140): the third transfer of curl 8.22.0 -sS -v tftp://x.invalid/1 .../2 .../3.
+        var events = new RecordingTransferEvents();
+        Diagnostics.Arrange("unresolved destination", "x.invalid:69, a negative DNS cache entry");
+        var connector = new RecordingDatagramConnector(
+            DatagramOpenResult.Failed(CurlExitCode.CouldntResolveHost, "Could not resolve host: x.invalid")
+                .WithUnresolvedDestination("x.invalid", 69, isNegativeDnsCacheEntry: true)
+                .WithConnectionNumber(2));
+
+        var result = await new TftpProtocolHandler(connector).ExecuteAsync(Context(events, new ManualTimeProvider()));
+
+        Diagnostics.Act("event steps", Show(events.Steps));
+        CollectionAssert.AreEqual(
+            new[]
+            {
+                "Negative DNS entry",
+                "Could not resolve host: x.invalid",
+                "Could not resolve: x.invalid:69",
+                "Could not resolve: x.invalid",
+                "closing connection #2",
+            },
+            events.Steps);
+        Assert.AreEqual(CurlExitCode.CouldntResolveHost, result.ExitCode);
+    }
+
+    [TestMethod]
     public void NameNotResolved_OnionRefusal_NotesItOnceThenBothNames()
     {
         // Measured (BL-6135): curl 8.22.0 -sS -v tftp://abc.onion/x.
