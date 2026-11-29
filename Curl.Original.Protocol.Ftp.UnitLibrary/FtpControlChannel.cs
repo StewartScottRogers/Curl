@@ -12,7 +12,7 @@ namespace Curl.Original.Protocol.Ftp;
 /// Where <c>-v</c> and <c>--trace</c> learn of each command sent, as a request header, and
 /// each reply line read, as a response header.
 /// </param>
-/// <param name="cancellationToken">Cancels every send and read, until <see cref="CancellationToken" /> is set.</param>
+/// <param name="cancellationToken">Cancels every send and every wait for a read, until <see cref="CancellationToken" /> is set.</param>
 /// <param name="diagnostics">
 /// Where the diagnostic log learns of each command sent and each reply read, at
 /// <c>verbose</c>, <c>QUIT</c> included (BL-924).
@@ -79,8 +79,8 @@ internal sealed class FtpControlChannel(IConnection connection, ITransferEvents 
     public void SwitchTo(IConnection secured) => connection = secured;
 
     /// <summary>
-    /// Gets or sets the token that cancels every send and read: the connect phase's limit
-    /// while the session logs in, the transfer's afterwards (BL-512).
+    /// Gets or sets the token that cancels every send and every wait for a read: the connect
+    /// phase's limit while the session logs in, the transfer's afterwards (BL-512).
     /// </summary>
     public CancellationToken CancellationToken { get; set; } = cancellationToken;
 
@@ -96,7 +96,7 @@ internal sealed class FtpControlChannel(IConnection connection, ITransferEvents 
 
     private int bufferEnd;
 
-    /// <summary>The read <see cref="WaitForBytesAsync" /> started, which the next reply takes over.</summary>
+    /// <summary>The read <see cref="WaitForBytesAsync" /> or <see cref="ReadFirst" /> left, which the next reply takes over.</summary>
     private Task<bool>? pendingFill;
 
     /// <summary>The bytes the reply being read has taken so far, line ends included.</summary>
@@ -354,22 +354,34 @@ internal sealed class FtpControlChannel(IConnection connection, ITransferEvents 
     /// Called only with no bytes buffered and no such read pending.
     /// </summary>
     /// <returns>A task whose result says whether any bytes arrived.</returns>
-    public Task<bool> WaitForBytesAsync() => pendingFill = FillAsync();
+    /// <remarks>
+    /// No token cancels this read itself, because a kept connection may hand it to a later
+    /// transfer, which the token of the transfer that started it must not fail: each wait for it
+    /// is cancelled by <see cref="CancellationToken" /> as it is then, and closing the connection
+    /// ends the read (BL-6148).
+    /// </remarks>
+    public Task<bool> WaitForBytesAsync() => pendingFill = FillAsync(CancellationToken.None);
 
     private async ValueTask<bool> TryFillAsync()
     {
-        Task<bool> fill = pendingFill ?? FillAsync();
+        if (pendingFill is not { } pending)
+        {
+            return await FillAsync(CancellationToken).ConfigureAwait(false);
+        }
+
+        // A cancelled wait leaves the read pending, so no second read starts beside it.
+        bool filled = await pending.WaitAsync(CancellationToken).ConfigureAwait(false);
         pendingFill = null;
-        return await fill.ConfigureAwait(false);
+        return filled;
     }
 
-    private async Task<bool> FillAsync()
+    private async Task<bool> FillAsync(CancellationToken readToken)
     {
         bufferStart = 0;
         bufferEnd = 0;
         try
         {
-            bufferEnd = await connection.ReadAsync(buffer, CancellationToken).ConfigureAwait(false);
+            bufferEnd = await connection.ReadAsync(buffer, readToken).ConfigureAwait(false);
         }
         catch (IOException)
         {
