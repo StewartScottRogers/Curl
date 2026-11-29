@@ -75,6 +75,14 @@ public sealed class CertificateRevocationListFileTests
     }
 
     [TestMethod]
+    public void IsUnusableListFile_WithAnExceptionThatIsNotAboutTheFile_IsFalse()
+    {
+        var unusable = CertificateRevocationListFile.IsUnusableListFile(new InvalidOperationException());
+
+        Assert.IsFalse(unusable);
+    }
+
+    [TestMethod]
     public void Load_WithADirectory_Throws()
     {
         Diagnostics.Arrange("path is a directory", Directory.Exists(_directory));

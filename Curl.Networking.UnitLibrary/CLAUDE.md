@@ -79,7 +79,9 @@ reads `--crlfile` (`TlsClientOptions.CertificateRevocationListFile`) in `ReadTru
 `CertificateRevocationListFile` (exit 82 through `CertificateRevocationListFileException` and
 `TrustAnchorsUnusable`) and `Judge` checks every chain certificate against a list from its issuer,
 decoded and signature-checked by `CertificateRevocationList`, exit 60 with OpenSSL's verify result;
-the Schannel build ignores `--crlfile`. The hand-built path's other exit 35 texts are
+the Schannel build ignores `--crlfile`. Per ADR-1480 (BL-6105, STD-233) those lists also look up,
+per certificate, the `<issuer hash>.r<n>` files of the `--capath` directories, and of the lists from
+one issuer the valid one with the newest `thisUpdate` is used. The hand-built path's other exit 35 texts are
 `TlsFailureMessages.SchannelHandBuiltHandshakeFailure` and `OpenSslHandBuiltHandshakeFailure`.
 Its tests run it against a server-side `SslStream` over `Fakes/InMemoryDuplexStream`, TLS 1.3
 excluded on macOS, and compare each failure with `SslStreamTlsProvider`'s.
