@@ -1,5 +1,5 @@
 ---
-id: BL-6123
+id: BL-6134
 title: --no-alpn in a later --next group stops reuse of a kept-alive connection curl reuses
 priority: Low
 assignee: Claude
@@ -10,7 +10,7 @@ requirement: none
 created: 2026-11-28
 completed:
 ---
-# BL-6123 — --no-alpn in a later --next group stops reuse of a kept-alive connection curl reuses
+# BL-6134 — --no-alpn in a later --next group stops reuse of a kept-alive connection curl reuses
 
 ## Goal
 
