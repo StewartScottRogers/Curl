@@ -19,7 +19,7 @@ times and its `-v` lines as curl does, whether or not the proxy's name resolves.
 
 ## Context
 
-Found while doing BL-6103 (ADR-1480). Measured on Windows with curl 8.22.0 (Schannel),
+Found while doing BL-6103 (ADR-1483). Measured on Windows with curl 8.22.0 (Schannel),
 `curl -sS -v -x <proxy> tftp://127.0.0.1:1/x -w ...`:
 
 - `socks5://nonexistent.invalid:1` (exit 5): `num_connects` 0 (Curl: 1), `proxy_used` 1

@@ -112,7 +112,7 @@ which a byte stream cannot express. The tests in the matching `.UnitTests` proje
   neither to the proxy nor to the server, and the file name is not checked. The proxy's
   name is resolved first: a channel to the proxy is opened over the optional
   `socksProxyConnector` (else the handler's own) and closed unused. A name that does not
-  resolve ends with exit 5 `Could not resolve proxy: <name>` (ADR-1480, measured by
+  resolve ends with exit 5 `Could not resolve proxy: <name>` (ADR-1483, measured by
   BL-6103), any other failed open with the connector's code and message, and otherwise the
   transfer ends with exit 97 `Send failure: Socket is not connected` (ADR-0096; measured
   by BL-398).

@@ -29,7 +29,7 @@ Found while doing BL-6097 (2026-11-28, Windows). `curl -x socks5://nonexistent.i
 
 ## Notes
 
-- The SOCKS refusal is in `TftpProtocolHandler`, so the fix is there; ADR-1480 records it.
+- The SOCKS refusal is in `TftpProtocolHandler`, so the fix is there; ADR-1483 records it.
 - Measured with curl 8.22.0: all four SOCKS kinds exit 5
   `curl: (5) Could not resolve proxy: nonexistent.invalid`, with or without a file name;
   a control code in `-u` still wins with exit 43; a resolvable proxy stays exit 97.
@@ -47,4 +47,4 @@ Found while doing BL-6097 (2026-11-28, Windows). `curl -x socks5://nonexistent.i
 
 - 2026-11-28: Created.
 - 2026-11-28: Backlog -> Doing. Criteria at claim: e000de79 48cc034b d08bff81 3d836d5e.
-- 2026-11-28: Doing -> Done. tftp through an unresolved SOCKS proxy exits 5 as curl does (ADR-1480)
+- 2026-11-28: Doing -> Done. tftp through an unresolved SOCKS proxy exits 5 as curl does (ADR-1483)

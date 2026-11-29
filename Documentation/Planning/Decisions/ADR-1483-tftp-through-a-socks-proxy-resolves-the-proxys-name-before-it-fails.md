@@ -1,4 +1,4 @@
-# ADR-1480: `tftp://` through a SOCKS proxy resolves the proxy's name before it fails
+# ADR-1483: `tftp://` through a SOCKS proxy resolves the proxy's name before it fails
 
 - Status: Accepted. Decided by Claude under Stewart's delegation.
 - Date: 2026-11-28
