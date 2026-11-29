@@ -1,4 +1,4 @@
-# ADR-1490 — The WebSocket REPL gives a line a session did not send to the next session
+# ADR-1492 — The WebSocket REPL gives a line a session did not send to the next session
 
 - **Status:** Accepted
 - **Date:** 2026-11-28

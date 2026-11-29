@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-11-28
-- **Amended by:** ADR-1490 (a pending or unsent line goes to the next session; it is no longer dropped)
+- **Amended by:** ADR-1492 (a pending or unsent line goes to the next session; it is no longer dropped)
 
 Decided by Claude under Stewart's delegation (root `CLAUDE.md`, "Decisions"), in BL-6120.
 

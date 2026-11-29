@@ -1532,4 +1532,4 @@ Each option and the specific reason it lost.
 | [1489](ADR-1489-an-upload-keeps-an-azure-storage-account-name-as-typed.md) | An upload keeps an Azure Storage account name as typed (BL-6118) | Accepted | 2026-11-28 |
 | [1490](ADR-1490-a-numeric-azure-emulator-host-is-requested-as-its-dotted-quad.md) | A numeric Azure Storage emulator host is requested as its dotted quad (BL-6130) | Accepted | 2026-11-28 |
 | [1491](ADR-1491-the-pool-judges-reuse-by-the-http-version-a-connection-speaks.md) | The connection pool judges reuse across --next groups by the HTTP version a connection speaks, not by the version option (BL-6115) | Accepted | 2026-11-28 |
-| [1490](ADR-1490-the-websocket-repl-gives-a-line-a-session-did-not-send-to-the-next-session.md) | The WebSocket REPL keeps a line a session did not send for the next session; amends ADR-1482 (BL-6123) | Accepted | 2026-11-28 |
+| [1492](ADR-1492-the-websocket-repl-gives-a-line-a-session-did-not-send-to-the-next-session.md) | The WebSocket REPL keeps a line a session did not send for the next session; amends ADR-1482 (BL-6123) | Accepted | 2026-11-28 |

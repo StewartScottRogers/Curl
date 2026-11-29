@@ -31,7 +31,7 @@ line reader `WebSocketReplTransferHook` holds and hands to each session.
 ## Notes
 
 - Delivered in this session without pipeline subagents (small change, run cost cap).
-- `WebSocketReplLineReader` (Session) holds the pending read; a line is used up only once sent (ADR-1490, amends ADR-1482).
+- `WebSocketReplLineReader` (Session) holds the pending read; a line is used up only once sent (ADR-1492, amends ADR-1482).
 - `WebSocketReplExtension` shares one reader of standard input across hooks, so `--next` groups keep the line too.
   Parallel sessions take turns at it, so no line is sent twice.
 - Added to `touches`: `WebSocketReplExtension.cs`, the library's `CLAUDE.md` and ADR-1482. No other task in Doing named them.
@@ -43,4 +43,4 @@ line reader `WebSocketReplTransferHook` holds and hands to each session.
 
 - 2026-11-28: Created.
 - 2026-11-28: Backlog -> Doing. Criteria at claim: acf316f2 3d836d5e.
-- 2026-11-28: Doing -> Done. --ws-repl keeps the line a server-ended session was awaiting and sends it on the next URL's session (ADR-1490)
+- 2026-11-28: Doing -> Done. --ws-repl keeps the line a server-ended session was awaiting and sends it on the next URL's session (ADR-1492)
