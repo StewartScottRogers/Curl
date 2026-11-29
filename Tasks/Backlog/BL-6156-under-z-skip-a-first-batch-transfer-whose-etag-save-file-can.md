@@ -1,5 +1,5 @@
 ---
-id: BL-6153
+id: BL-6156
 title: Under -Z, skip a first-batch transfer whose --etag-save file cannot be created before its -T or -F file is opened
 priority: Low
 assignee: Claude
@@ -10,7 +10,7 @@ requirement: none
 created: 2026-11-29
 completed:
 ---
-# BL-6153 — Under -Z, skip a first-batch transfer whose --etag-save file cannot be created before its -T or -F file is opened
+# BL-6156 — Under -Z, skip a first-batch transfer whose --etag-save file cannot be created before its -T or -F file is opened
 
 ## Goal
 

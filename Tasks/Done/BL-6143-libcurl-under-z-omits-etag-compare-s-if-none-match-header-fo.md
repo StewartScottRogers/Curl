@@ -43,7 +43,7 @@ transfer gets them (watch for its warning lines, which curl may print here too).
 - `touches` widened to `CurlCommandRunner.ParallelStart.cs` (the hook; `ParallelFirstBatch.cs` is BL-6145's),
   `RunningTransferState.cs` and `Curl.Console/CLAUDE.md`; no task in Doing named them.
 - Compared with curl afterwards: the repro and its `-F`, glob, `-T` glob, `--next` and serial variants are identical
-  (exit code, stderr, source). A `--etag-save` skip in the first batch still differs, as before: filed as BL-6153.
+  (exit code, stderr, source). A `--etag-save` skip in the first batch still differs, as before: filed as BL-6156.
 - Gates: build clean (0 warnings), fast tests green (all 115 test assemblies passed),
   `Measure-CodeQuality.ps1 -Library Curl.Console` 0 failing members.
 
