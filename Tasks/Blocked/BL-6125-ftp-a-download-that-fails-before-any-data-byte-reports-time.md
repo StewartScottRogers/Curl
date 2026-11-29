@@ -32,3 +32,4 @@ Found while doing BL-6099 (2026-11-28, Windows, curl 8.22.0 Schannel, `Record-Cu
 
 - 2026-11-28: Created.
 - 2026-11-29: Backlog -> Doing. Criteria at claim: 4af12658 cb5e3aed 3d836d5e.
+- 2026-11-29: Doing -> Blocked. Stewart: dark factory timed out after 120 min and again after 30 min of overtime; see Z:\repos\Curl.logs\BL-6125-20261129-030034-L2.jsonl
