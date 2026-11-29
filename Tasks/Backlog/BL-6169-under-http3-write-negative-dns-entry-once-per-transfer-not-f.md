@@ -18,7 +18,7 @@ Under `--http3` a transfer answered from a negative DNS cache entry writes `Nega
 
 ## Context
 
-Found by BL-6161: `curl -s -v --http3 https://t.invalid/ https://t.invalid/` through Curl writes `Negative DNS entry` twice before the second transfer's `Could not resolve host:` lines, once from the QUIC attempt's resolve (`TcpConnector.Multiplexed.cs`) and once from the TCP attempt's. curl.se's 8.18.0 ngtcp2 build writes it once (measured by BL-6161, ADR-1513). `QuicResolveFailureEvents` already silences the other failure lines of the QUIC attempt.
+Found by BL-6161: `curl -s -v --http3 https://t.invalid/ https://t.invalid/` through Curl writes `Negative DNS entry` twice before the second transfer's `Could not resolve host:` lines, once from the QUIC attempt's resolve (`TcpConnector.Multiplexed.cs`) and once from the TCP attempt's. curl.se's 8.18.0 ngtcp2 build writes it once (measured by BL-6161, ADR-1516). `QuicResolveFailureEvents` already silences the other failure lines of the QUIC attempt.
 
 ## Acceptance criteria
 

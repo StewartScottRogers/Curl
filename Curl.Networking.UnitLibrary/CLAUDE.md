@@ -222,7 +222,7 @@ is kept from the second such look-up of a host and port (`DnsCache.CountFailedLo
 so, as curl 8.22.0's threaded resolver build does; an IP address literal `-4`/`-6` refuses is not counted. Per
 ADR-1512 (BL-6160) a `DohDnsResolver` look-up is kept at once when the server answered every address query with
 NXDOMAIN or no address (`DnsLookupFailure.DohNoAddress`), and not when any query ended otherwise.
-Per ADR-1513 (BL-6161) every other resolve that fails writes the same `-v` lines as a direct connect's:
+Per ADR-1516 (BL-6161) every other resolve that fails writes the same `-v` lines as a direct connect's:
 a tunnelling or SOCKS proxy (`ResolveProxyAsync`, naming `proxy`), a SOCKS4 or SOCKS5 destination
 (`ResolveForSocksAsync`, after which the handshake writes no line of its own; an answer with no IPv4
 address is unresolved to SOCKS4), and a CONNECT-UDP proxy or QUIC destination when no TCP attempt

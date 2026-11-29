@@ -1,4 +1,4 @@
-# ADR-1513: `TcpConnector` writes the resolve failure lines for proxy, SOCKS and QUIC names
+# ADR-1516: `TcpConnector` writes the resolve failure lines for proxy, SOCKS and QUIC names
 
 - Status: Accepted
 - Date: 2026-11-29

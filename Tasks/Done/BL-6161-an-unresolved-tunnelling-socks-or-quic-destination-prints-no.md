@@ -34,7 +34,7 @@ Only the direct path calls `HostNotResolved` (`TcpConnector.ResolveFailure.cs`);
 - Measured with curl 8.22.0 (Git for Windows ucrt64): unresolved SOCKS proxy names and SOCKS4/SOCKS5
   destinations (loopback proxy through `Record-CurlExchange.ps1`) write a direct connect's lines.
   HTTP/3: that build has none; curl.se 8.18.0 (ngtcp2) writes its direct lines for `--http3` and
-  `--http3-only`, one set per transfer. Decisions in ADR-1513.
+  `--http3-only`, one set per transfer. Decisions in ADR-1516.
 - Added `Socks5Handshake.cs` to `touches` (no task in Doing names it): it repeated the exit 6 message
   as a `-v` line, which curl does not.
 - Follow-ups filed: BL-6168 (`--trace-config dns` says 6, not 5, for a proxy) and BL-6169 (`--http3`
@@ -46,4 +46,4 @@ Only the direct path calls `HostNotResolved` (`TcpConnector.ResolveFailure.cs`);
 
 - 2026-11-29: Created.
 - 2026-11-29: Backlog -> Doing. Criteria at claim: c9e9beef 1c4e4924 93355795 3d836d5e.
-- 2026-11-29: Doing -> Done. Unresolved tunnelling, SOCKS, CONNECT-UDP and QUIC names write curl's resolve failure lines (ADR-1513).
+- 2026-11-29: Doing -> Done. Unresolved tunnelling, SOCKS, CONNECT-UDP and QUIC names write curl's resolve failure lines (ADR-1516).
