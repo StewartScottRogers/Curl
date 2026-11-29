@@ -1,5 +1,5 @@
 ---
-id: BL-6099
+id: BL-6126
 title: Forward an ftp URL through an HTTPS proxy without -p, as curl does, and report %{scheme} https
 priority: Low
 assignee: Claude
@@ -10,7 +10,7 @@ requirement: none
 created: 2026-11-28
 completed:
 ---
-# BL-6099 — Forward an ftp URL through an HTTPS proxy without -p, as curl does, and report %{scheme} https
+# BL-6126 — Forward an ftp URL through an HTTPS proxy without -p, as curl does, and report %{scheme} https
 
 ## Goal
 

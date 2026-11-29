@@ -1,5 +1,5 @@
 ---
-id: BL-6100
+id: BL-6127
 title: Do not follow a redirect answered to a forwarded ftp transfer under -L, as curl does not
 priority: Low
 assignee: Claude
@@ -10,7 +10,7 @@ requirement: none
 created: 2026-11-28
 completed:
 ---
-# BL-6100 — Do not follow a redirect answered to a forwarded ftp transfer under -L, as curl does not
+# BL-6127 — Do not follow a redirect answered to a forwarded ftp transfer under -L, as curl does not
 
 ## Goal
 

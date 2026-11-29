@@ -38,8 +38,8 @@ test file in `touches` anew if the fix lands elsewhere.
   it (`ConnectionScheme`, ADR-1478). No other task in Doing (BL-6094) names that file.
 - Measured (real curl 8.22.0 Schannel): forwarded `ftp` prints `http` when the proxy answers,
   refuses (`7|http`) or cannot be resolved (`5|http`); `-p`, SOCKS and `ftps` keep the URL's.
-- Found beside it and filed: an HTTPS proxy prints `https` (BL-6099); curl does not follow a
-  redirect answered to a forwarded `ftp` transfer, Curl does (BL-6100).
+- Found beside it and filed: an HTTPS proxy prints `https` (BL-6126); curl does not follow a
+  redirect answered to a forwarded `ftp` transfer, Curl does (BL-6127).
 - Verified: Curl prints `5|http` for the command line; solution build clean; fast tests exit 0;
   Measure-CodeQuality for Engine and Protocol.Abstractions 100% line and branch, 0 failing members.
 
