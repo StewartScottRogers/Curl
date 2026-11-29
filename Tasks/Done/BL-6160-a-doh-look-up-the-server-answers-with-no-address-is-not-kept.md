@@ -31,7 +31,7 @@ Measured by BL-6153 on curl 8.22.0 (Git for Windows, ucrt64), with `-s -v --doh-
 
 ## Notes
 
-- Decision and measurements: ADR-1509. curl keeps the entry only when every address query was answered with NXDOMAIN or
+- Decision and measurements: ADR-1512. curl keeps the entry only when every address query was answered with NXDOMAIN or
   NOERROR with no record; an HTTP error status, an undecodable body, another response code or one such failure beside
   a good answer keeps nothing.
 - `DohDnsResolver` reports that as `DnsLookupFailure.DohNoAddress`; its HTTPS-origin resolve now passes the failure
@@ -48,4 +48,4 @@ Measured by BL-6153 on curl 8.22.0 (Git for Windows, ucrt64), with `-s -v --doh-
 
 - 2026-11-29: Created.
 - 2026-11-29: Backlog -> Doing. Criteria at claim: 0662a40b a9d2c83e 93355795 3d836d5e.
-- 2026-11-29: Doing -> Done. A DoH look-up the server answers with no address is kept as a negative DNS entry (ADR-1509).
+- 2026-11-29: Doing -> Done. A DoH look-up the server answers with no address is kept as a negative DNS entry (ADR-1512).

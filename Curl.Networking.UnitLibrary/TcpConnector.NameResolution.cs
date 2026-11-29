@@ -114,7 +114,7 @@ public sealed partial class TcpConnector
     /// one for its host and port, so curl 8.22.0's third transfer says <c>Negative DNS entry</c>
     /// (ADR-1505, BL-6153); an IP address literal that <c>-4</c> or <c>-6</c> left nothing of is not
     /// counted. A <see cref="DohDnsResolver" />'s is kept at once when the DoH server answered with no
-    /// address (<see cref="DnsLookupFailure.DohNoAddress" />, ADR-1509, BL-6160) and not otherwise.
+    /// address (<see cref="DnsLookupFailure.DohNoAddress" />, ADR-1512, BL-6160) and not otherwise.
     /// Never kept: a look-up that failed on its own configuration (exit 43), which asked nothing, and
     /// one through an <see cref="IDohUrlDnsResolver" />, which sends nothing.
     /// </summary>
@@ -169,7 +169,7 @@ public sealed partial class TcpConnector
     }
 
     // The DoH resolver also says why it found no address (a name it cannot encode, curl 8.22.0's exit 27, CGR-158;
-    // a server answering none, ADR-1509); any other HTTPS-origin resolver gives addresses only.
+    // a server answering none, ADR-1512); any other HTTPS-origin resolver gives addresses only.
     private static async ValueTask<DnsResolution> AskHttpsOriginAsync(IHttpsOriginDnsResolver resolver, string host, int port, CancellationToken cancellationToken) =>
         resolver is DohDnsResolver doh
             ? await doh.ResolveHttpsOriginWithFailureReasonAsync(host, port, cancellationToken).ConfigureAwait(false)

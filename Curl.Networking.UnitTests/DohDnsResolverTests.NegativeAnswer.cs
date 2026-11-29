@@ -4,7 +4,7 @@ using Curl.Protocol.Abstractions;
 namespace Curl.Networking;
 
 // Which DoH look-ups with no address say the server answered so, and which TcpConnector then keeps as a
-// negative DNS entry, as curl 8.22.0 was measured to (ADR-1509, BL-6160).
+// negative DNS entry, as curl 8.22.0 was measured to (ADR-1512, BL-6160).
 public sealed partial class DohDnsResolverTests
 {
     private const byte FormatError = 1;

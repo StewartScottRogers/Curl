@@ -1,4 +1,4 @@
-# ADR-1509: `TcpConnector` keeps a DoH look-up the server answered with no address
+# ADR-1512: `TcpConnector` keeps a DoH look-up the server answered with no address
 
 - Status: Accepted
 - Date: 2026-11-29

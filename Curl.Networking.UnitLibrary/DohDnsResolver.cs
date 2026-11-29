@@ -166,7 +166,7 @@ public sealed partial class DohDnsResolver : IHttpsOriginDnsResolver, IDnsResolv
     /// before anything is sent, so the transfer fails with curl 8.22.0's exit 27 <c>Failed to encode DoH packet [N]</c>
     /// rather than exit 6 (CGR-158). A name whose every query was answered with no address is
     /// <see cref="DnsLookupFailure.DohNoAddress" />; any other name with no address is
-    /// <see cref="DnsLookupFailure.None" /> (ADR-1509).
+    /// <see cref="DnsLookupFailure.None" /> (ADR-1512).
     /// </summary>
     /// <param name="host">The host name or literal address to resolve.</param>
     /// <param name="cancellationToken">Cancels the lookup.</param>
@@ -198,7 +198,7 @@ public sealed partial class DohDnsResolver : IHttpsOriginDnsResolver, IDnsResolv
 
     // curl 8.22.0 keeps a negative DNS entry only when every query it sent was answered with NXDOMAIN or with
     // a decoded answer holding no address; a refused connection, an HTTP error status, another response code or
-    // an answer that does not decode keeps nothing (measured, ADR-1509).
+    // an answer that does not decode keeps nothing (measured, ADR-1512).
     private static DnsLookupFailure FailureOf(IPAddress[] addresses, DohQueryResult[] results) =>
         addresses.Length == 0 && results.All(result => result.Answer is { Failure: DnsMessageFailure.None or DnsMessageFailure.NxDomain })
             ? DnsLookupFailure.DohNoAddress

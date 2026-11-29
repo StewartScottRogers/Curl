@@ -70,7 +70,7 @@ public enum DnsLookupFailure
     /// <summary>
     /// The DoH server answered every address query the DoH resolver sent with NXDOMAIN or with no address. The
     /// transfer fails with the plain <c>Could not resolve host</c> message, and <see cref="TcpConnector" /> keeps
-    /// the failure as a negative DNS cache entry at once (ADR-1509, BL-6160).
+    /// the failure as a negative DNS cache entry at once (ADR-1512, BL-6160).
     /// </summary>
     DohNoAddress,
 }
