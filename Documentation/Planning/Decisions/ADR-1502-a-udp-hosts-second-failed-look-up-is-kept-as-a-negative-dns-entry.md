@@ -33,7 +33,7 @@ transfers only, so its "the system resolver keeps nothing" holds for the second 
 - The same count applies on every platform: it is curl's own cache, and no OpenSSL build is available
   here to measure a difference.
 - The entries are the connector's own, one connector per option group, and do not expire, as ADR-0499's
-  do not. `TcpConnector` follows the same count in BL-6147.
+  do not. `TcpConnector` follows the same count in BL-6153.
 
 ## Consequences
 

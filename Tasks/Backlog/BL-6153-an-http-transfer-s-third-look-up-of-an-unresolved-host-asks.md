@@ -1,5 +1,5 @@
 ---
-id: BL-6147
+id: BL-6153
 title: An HTTP transfer's third look-up of an unresolved host asks the system resolver again instead of saying Negative DNS entry
 priority: Low
 assignee: Claude
@@ -10,7 +10,7 @@ requirement: none
 created: 2026-11-29
 completed:
 ---
-# BL-6147 — An HTTP transfer's third look-up of an unresolved host asks the system resolver again instead of saying Negative DNS entry
+# BL-6153 — An HTTP transfer's third look-up of an unresolved host asks the system resolver again instead of saying Negative DNS entry
 
 ## Goal
 
