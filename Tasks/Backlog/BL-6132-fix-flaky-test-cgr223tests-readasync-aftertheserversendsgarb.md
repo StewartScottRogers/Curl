@@ -1,5 +1,5 @@
 ---
-id: BL-6125
+id: BL-6132
 title: Fix flaky test Cgr223Tests ReadAsync_AfterTheServerSendsGarbageRecords_FailsWithTheAlertText under a loaded fast run
 priority: Normal
 assignee: Claude
@@ -10,7 +10,7 @@ requirement: none
 created: 2026-11-28
 completed:
 ---
-# BL-6125 — Fix flaky test Cgr223Tests ReadAsync_AfterTheServerSendsGarbageRecords_FailsWithTheAlertText under a loaded fast run
+# BL-6132 — Fix flaky test Cgr223Tests ReadAsync_AfterTheServerSendsGarbageRecords_FailsWithTheAlertText under a loaded fast run
 
 ## Goal
 

@@ -1,5 +1,5 @@
 ---
-id: BL-6126
+id: BL-6133
 title: --libcurl under -Z writes nothing for a transfer whose -T or -F setup fails; curl writes its option lines
 priority: Low
 assignee: Claude
@@ -10,7 +10,7 @@ requirement: none
 created: 2026-11-28
 completed:
 ---
-# BL-6126 — --libcurl under -Z writes nothing for a transfer whose -T or -F setup fails; curl writes its option lines
+# BL-6133 — --libcurl under -Z writes nothing for a transfer whose -T or -F setup fails; curl writes its option lines
 
 ## Goal
 

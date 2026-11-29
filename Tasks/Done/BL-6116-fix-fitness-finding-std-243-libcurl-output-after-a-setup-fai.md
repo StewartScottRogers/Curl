@@ -54,10 +54,10 @@ The finding, verbatim:
   (`Generate`, `TransferUrlAsync`, `TransferOpeningUploadFileAsync`) from the added cached lambdas and one
   branch. Fixed by extracting `BodyLines` and `NoteLibcurlSetupFailure`; not re-measured (32-minute run,
   one run per change, 20:52 deadline). Build clean afterwards. `dotnet format` not run (format hook).
-- Fast tests after the final change: all pass but one Networking test that passes alone (BL-6125).
-- Left out: under `-Z` a `-T`/`-F` setup failure still writes no option lines (BL-6126). Seen while
+- Fast tests after the final change: all pass but one Networking test that passes alone (BL-6132).
+- Left out: under `-Z` a `-T`/`-F` setup failure still writes no option lines (BL-6133). Seen while
   measuring: with `--etag-save nodir/x URL-a --next URL-b` curl writes (and its source names) URL-a,
-  Curl URL-b; noted in BL-6126 to check.
+  Curl URL-b; noted in BL-6133 to check.
 
 ## Log
 
