@@ -1,5 +1,5 @@
 ---
-id: BL-6121
+id: BL-6130
 title: AzureStorage: a download from a numeric emulator host (abfss://fs@0x7f000001) fails with curl: (6) instead of connecting to 127.0.0.1
 priority: Normal
 assignee: Claude
@@ -10,7 +10,7 @@ requirement: none
 created: 2026-11-28
 completed:
 ---
-# BL-6121 — AzureStorage: a download from a numeric emulator host (abfss://fs@0x7f000001) fails with curl: (6) instead of connecting to 127.0.0.1
+# BL-6130 — AzureStorage: a download from a numeric emulator host (abfss://fs@0x7f000001) fails with curl: (6) instead of connecting to 127.0.0.1
 
 ## Goal
 

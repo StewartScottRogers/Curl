@@ -58,7 +58,7 @@ The finding, verbatim:
   upload tests of `Curl.Console.UnitTests` passed. The full quality run of `Curl.Cli.UnitLibrary` found one method at
   complexity 14; after the split a coverage run of `UploadTransferUrlTests` shows the class at 100% line and branch,
   highest complexity 8.
-- Download of a numeric emulator host fails `(6)` (not this task's upload path): filed BL-6121.
+- Download of a numeric emulator host fails `(6)` (not this task's upload path): filed BL-6130.
 
 ## Log
 
