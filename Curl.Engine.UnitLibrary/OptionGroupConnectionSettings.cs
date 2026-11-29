@@ -18,7 +18,7 @@ namespace Curl.Engine;
 /// so groups whose mappings reach the same place share a connection, as curl 8.22.0's do (test2051, BL-2164).
 /// Nor are the HTTP version options and the ALPN list they offer: curl 8.22.0 compares the version a
 /// connection speaks with the versions the asking group allows, which the pool does
-/// (<see cref="PoolingConnector.ReusableHttpVersions" />, ADR-1483).
+/// (<see cref="PoolingConnector.ReusableHttpVersions" />, ADR-1491).
 /// </summary>
 /// <param name="Tls">The origin's TLS options (<see cref="TlsClientOptionsMapping.Of" />).</param>
 /// <param name="ProxyTls">The HTTPS proxy's TLS options (<see cref="TlsClientOptionsMapping.ProxyOf" />).</param>

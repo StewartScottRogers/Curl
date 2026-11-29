@@ -73,7 +73,7 @@ internal sealed record PoolEntry(
 
     /// <summary>
     /// Gets the HTTP version the connection speaks: HTTP/2 when <see cref="OpenedAsHttp2" /> or its
-    /// <see cref="Session" /> multiplexes, as after an h2c upgrade, else HTTP/1.x (ADR-1483).
+    /// <see cref="Session" /> multiplexes, as after an h2c upgrade, else HTTP/1.x (ADR-1491).
     /// </summary>
     public ReusableHttpVersions HttpVersionSpoken =>
         OpenedAsHttp2 || Session?.ConcurrentTransferLimit is not null ? ReusableHttpVersions.Http2 : ReusableHttpVersions.Http1;

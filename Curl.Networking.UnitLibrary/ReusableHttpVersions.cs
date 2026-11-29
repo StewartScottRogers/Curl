@@ -5,7 +5,7 @@ namespace Curl.Networking;
 /// HTTP transfers to take it: curl 8.22.0 compares the version a connection speaks with the
 /// versions the asking transfer allows, never the version options themselves, so
 /// <c>--http1.0</c>, <c>--http1.1</c> and no version option share an HTTP/1.x connection
-/// (ADR-1483).
+/// (ADR-1491).
 /// </summary>
 [Flags]
 public enum ReusableHttpVersions

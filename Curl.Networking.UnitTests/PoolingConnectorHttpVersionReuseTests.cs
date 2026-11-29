@@ -8,7 +8,7 @@ namespace Curl.Networking;
 /// Pins that a <see cref="PoolingConnector" /> takes an <c>http</c> or <c>https</c> connection
 /// another connector over the same <see cref="ConnectionCache" /> left only when the version it
 /// speaks is one of its <see cref="PoolingConnector.ReusableHttpVersions" />, as curl 8.22.0
-/// does across <c>-:</c>/<c>--next</c> option groups (ADR-1483, BL-6115).
+/// does across <c>-:</c>/<c>--next</c> option groups (ADR-1491, BL-6115).
 /// </summary>
 [TestClass]
 public sealed class PoolingConnectorHttpVersionReuseTests

@@ -116,7 +116,7 @@ public sealed class PoolingConnector : IConnector, IAsyncDisposable
     /// <c>https</c> transfers to reuse or share it, <see cref="Networking.ReusableHttpVersions.Any" />
     /// by default: a connection speaks HTTP/2 when it agreed <c>h2</c> with ALPN, was opened by a
     /// connector allowing HTTP/2 alone, or holds a session that multiplexes, and HTTP/1.x otherwise
-    /// (ADR-1483). A QUIC connection and another scheme's are not judged by it.
+    /// (ADR-1491). A QUIC connection and another scheme's are not judged by it.
     /// </summary>
     public ReusableHttpVersions ReusableHttpVersions { get; init; } = ReusableHttpVersions.Any;
 

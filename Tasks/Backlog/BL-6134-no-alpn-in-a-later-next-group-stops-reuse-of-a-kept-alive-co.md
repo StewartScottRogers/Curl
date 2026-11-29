@@ -18,7 +18,7 @@ A later `--next` group given `--no-alpn` reuses an earlier group's kept-alive `h
 
 ## Context
 
-Found by BL-6115. curl 8.22.0 (Windows) prints `[1 P][0 P]` for `-w "[%{num_connects} %{local_port}]" URL --next --no-alpn -w ... URL`; Curl prints `[1 P][1 Q]`, because `OptionGroupConnectionSettings.Tls` and `ProxyTls` compare the ALPN setting, which curl's `Curl_ssl_conn_config_match` does not. See ADR-1483.
+Found by BL-6115. curl 8.22.0 (Windows) prints `[1 P][0 P]` for `-w "[%{num_connects} %{local_port}]" URL --next --no-alpn -w ... URL`; Curl prints `[1 P][1 Q]`, because `OptionGroupConnectionSettings.Tls` and `ProxyTls` compare the ALPN setting, which curl's `Curl_ssl_conn_config_match` does not. See ADR-1491.
 
 ## Acceptance criteria
 

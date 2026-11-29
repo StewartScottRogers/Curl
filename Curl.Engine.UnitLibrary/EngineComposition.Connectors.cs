@@ -23,7 +23,7 @@ internal static partial class EngineComposition
     /// <param name="tool">The curl tool's own settings, whose <c>-Z</c> and <c>--ssl-sessions</c> the pool's settings hold.</param>
     /// <param name="network">The option group's network options, whose <c>--connect-to</c> entries, binding, socket and IP version the pool's settings hold, and whose <c>CURLOPT_MAXLIFETIME_CONN</c> the connector retires connections by (BL-2730).</param>
     /// <param name="tls">The option group's TLS options, which the pool's settings hold.</param>
-    /// <param name="http">The option group's HTTP options, whose ALPN setting the pool's settings hold and whose HTTP version says which connections the connector may reuse (ADR-1483).</param>
+    /// <param name="http">The option group's HTTP options, whose ALPN setting the pool's settings hold and whose HTTP version says which connections the connector may reuse (ADR-1491).</param>
     /// <param name="proxy">The option group's proxy options, whose pre-proxy and HAProxy line the pool's settings hold.</param>
     /// <param name="connector">Opens a connection when the pool has none to reuse.</param>
     /// <param name="timeProvider">The clock a pool of its own measures idle time on.</param>

@@ -346,7 +346,7 @@ one, closed by its `DisposeAsync`; `new PoolingConnector(inner, cache, configura
 given cache, which only its owner closes, and puts `configuration` into `ConnectionPoolKey`
 (`Configuration`, compared with `Equals`), so connectors over one cache - the `--next` option groups
 of one run - reuse each other's connections only when their configurations are equal.
-Per ADR-1483 (BL-6115) the HTTP version options are no part of that: `PoolingConnector.ReusableHttpVersions`
+Per ADR-1491 (BL-6115) the HTTP version options are no part of that: `PoolingConnector.ReusableHttpVersions`
 (`Any` by default; `Over` keeps it) refuses an `http` or `https` TCP connection speaking a version outside it, idle
 or shareable, a connection speaking HTTP/2 when it agreed `h2`, was opened by a connector allowing HTTP/2 alone, or
 holds a multiplexing session (`PoolEntry.HttpVersionSpoken`).

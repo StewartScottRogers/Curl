@@ -1,4 +1,4 @@
-# ADR-1483: The pool judges reuse by the HTTP version a connection speaks, not by the version option
+# ADR-1491: The pool judges reuse by the HTTP version a connection speaks, not by the version option
 
 - **Status:** Accepted
 - **Date:** 2026-11-28

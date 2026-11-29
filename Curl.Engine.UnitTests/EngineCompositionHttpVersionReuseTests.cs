@@ -9,7 +9,7 @@ namespace Curl.Engine;
 /// <summary>
 /// Pins that the pooling connectors of two <c>-:</c>/<c>--next</c> option groups that differ only
 /// in their HTTP version option share an HTTP/1.x connection when both allow HTTP/1.x, as curl
-/// 8.22.0 does (measured, BL-6115, ADR-1483).
+/// 8.22.0 does (measured, BL-6115, ADR-1491).
 /// </summary>
 [TestClass]
 public sealed class EngineCompositionHttpVersionReuseTests

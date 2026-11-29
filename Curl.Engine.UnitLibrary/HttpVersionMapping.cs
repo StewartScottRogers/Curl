@@ -49,7 +49,7 @@ internal static class HttpVersionMapping
 
     /// <summary>
     /// The HTTP versions a pooled connection may speak for a group's transfers to reuse it, as curl
-    /// 8.22.0 compares the connection's version with the versions the group allows (ADR-1483):
+    /// 8.22.0 compares the connection's version with the versions the group allows (ADR-1491):
     /// HTTP/1.x alone under <c>--http1.0</c> and <c>--http1.1</c>, HTTP/2 alone under
     /// <c>--http2-prior-knowledge</c>, and either under every other choice.
     /// </summary>
