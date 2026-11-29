@@ -69,6 +69,25 @@ internal sealed class RunningTransferState(
     internal bool UploadFileCouldNotBeOpened { get; set; }
 
     /// <summary>
+    /// Gets or sets whether the transfer's <c>-D</c> file, or a leading directory of it, could not be opened: curl
+    /// stops before it hands the URL on, so <c>-w</c> prints no URL, number or connection for it (BL-6157).
+    /// </summary>
+    internal bool HeaderFileCouldNotBeOpened { get; set; }
+
+    /// <summary>
+    /// Gets or sets whether another transfer's file that cannot be opened abandoned the <c>-Z</c> first batch holding
+    /// this one, which is therefore never performed (BL-6157).
+    /// </summary>
+    internal bool AbandonedForAnUnopenedFile { get; set; }
+
+    /// <summary>
+    /// Gets whether a file that cannot be opened, its own or another's, kept the transfer from being performed, so
+    /// <c>-w</c> prints <c>%{conn_id}</c> -1 and no <c>%{scheme}</c> or <c>%{referer}</c>, as curl 8.22.0 does.
+    /// </summary>
+    internal bool NeverPerformedForAnUnopenedFile =>
+        HeaderFileCouldNotBeOpened || UploadFileCouldNotBeOpened || AbandonedForAnUnopenedFile;
+
+    /// <summary>
     /// Gets or sets whether <c>--skip-existing</c> skipped the transfer because its output file was
     /// already there; under <c>-Z</c> its report then waits for the running transfers (CGR-293).
     /// </summary>

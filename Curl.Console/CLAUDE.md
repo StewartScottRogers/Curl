@@ -551,7 +551,11 @@ in curl. No `** Resuming` line is written under `-#` (ADR-0082, BL-132 Notes).
 
 With `-w`, each transfer's template is rendered by `Curl.Output`'s `WriteOutTemplateRenderer`
 after its failure lines, after a failure as after a success (a `-D` or resumed `-o` file that
-cannot be opened included), with `TransferWriteOutVariables` as its values. A transfer's libcurl values, `-Z` or not, are its easy handle's
+cannot be opened included), with `TransferWriteOutVariables` as its values. One whose `-D` file or its
+leading directory cannot be opened prints `%{xfer_id}` and `%{conn_id}` `-1` and no URL, URL part, scheme, `Referer`
+or file name; every transfer a file that cannot be opened keeps from being performed (that one, a `-T` one, each other
+of an abandoned `-Z` first batch) prints `%{conn_id}` `-1` and no scheme or `Referer`, the others of the batch keeping
+their number, URL and `-o` name (BL-6157). A transfer's libcurl values, `-Z` or not, are its easy handle's
 `curl_easy_getinfo` answers, read through `CurlEasy.GetInfo` after its last attempt and before cleanup
 (`EasyHandleWriteOutInfo`, kept as `RunningTransferState.EasyWriteOutInfo`) and used when they describe the
 reported result (ADR-0628), as they are: the handle answers the runner's own scheme, `Referer`, IDs, verify results

@@ -45,7 +45,8 @@ internal sealed partial class CurlCommandRunner
     /// (<see cref="RecordAbandonedLibcurlTransferAsync" />; not the one whose <c>-D</c> file abandoned the batch, of
     /// which curl writes nothing) and reading its <c>--alt-svc</c> file
     /// (<see cref="OpenAltSvcCacheAsync" />), so the report's cleanup writes it, as curl 8.22.0 does for each transfer
-    /// it had set up (measured 2026-11-28, BL-6122).
+    /// it had set up (measured 2026-11-28, BL-6122). When a file that cannot be opened abandoned the batch, each other
+    /// transfer is noted first as never performed (<see cref="NoteAbandonedForUnopenedFile" />).
     /// </summary>
     /// <param name="dispatch">What the transfer would have gone through, with its cookies.</param>
     /// <param name="options">The transfer's option group.</param>
@@ -65,8 +66,29 @@ internal sealed partial class CurlCommandRunner
             await RecordAbandonedLibcurlTransferAsync(options, transfer, state, failure).ConfigureAwait(false);
         }
 
+        NoteAbandonedForUnopenedFile(options, transfer, state);
         await OpenAltSvcCacheAsync(options, state, UnperformedTransferUrlOf(options, transfer)).ConfigureAwait(false);
         await ReportSkippedAsync(dispatch, options, transfer, state, failure).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Records, for <c>-w</c>, that a <c>-D</c>, <c>-T</c> or <c>-F</c> file that cannot be opened kept a transfer of
+    /// the <c>-Z</c> first batch from being performed: curl 8.22.0 has named its <c>-o</c> file by then, so
+    /// <c>%{filename_effective}</c> prints it (measured 2026-11-29, BL-6157). Does nothing for the transfer whose
+    /// own <c>-D</c> file it was, which curl never named a file for, nor when no file abandoned the batch.
+    /// </summary>
+    /// <param name="options">The transfer's option group.</param>
+    /// <param name="transfer">The transfer.</param>
+    /// <param name="state">The transfer's state.</param>
+    private void NoteAbandonedForUnopenedFile(CommandLineOptions options, UrlTransfer transfer, RunningTransferState state)
+    {
+        if (state.HeaderFileCouldNotBeOpened || (stateWhoseHeaderFileAbandonedFirstBatch ?? stateWhoseSetupAbandonedFirstBatch) is null)
+        {
+            return;
+        }
+
+        state.AbandonedForAnUnopenedFile = true;
+        state.OutputFileName = transfer.OutputFileName is { } fileName ? InOutputDirectory(options, fileName) : null;
     }
 
     /// <summary>Opens a <c>-T</c> file to learn its size, for the <c>--libcurl</c> source, and closes it.</summary>

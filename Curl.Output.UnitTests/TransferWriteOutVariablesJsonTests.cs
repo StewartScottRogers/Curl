@@ -294,6 +294,25 @@ public sealed class TransferWriteOutVariablesJsonTests
         StringAssert.EndsWith(json, "\"curl_version\":\"" + expected + "\"}");
     }
 
+    [TestMethod]
+    [DataRow(false, "\"url\":\"\",", DisplayName = "an empty URL")]
+    [DataRow(true, "\"url\":null,", DisplayName = "no URL ever set")]
+    public void TryGetVariableText_JsonOfAnEmptyGivenUrl_PrintsNullOnlyWhenItWasNeverSet(bool wasNeverSet, string expected)
+    {
+        TestDiagnostics diagnostics = TestDiagnostics.For(TestContext);
+        TransferWriteOutVariables variables = new(TransferResult.Success(0), string.Empty, 0, string.Empty, null, Clock)
+        {
+            GivenUrlWasNeverSet = wasNeverSet,
+        };
+        diagnostics.Arrange("never set", wasNeverSet);
+
+        string json = Get(variables, "json");
+
+        diagnostics.Act("json", json);
+        Assert.Contains(expected, json, StringComparison.Ordinal);
+        Assert.AreEqual(string.Empty, Get(variables, "url"));
+    }
+
     private static TransferWriteOutVariables WithReport(TransferReport report)
     {
         return new TransferWriteOutVariables(TransferResult.Success(0) with { Report = report }, "http://h/", 0, "http://h/", "http", Clock);
