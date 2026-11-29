@@ -30,7 +30,7 @@ Cases not measured are placed with the nearest measured one: a refused `-T` URL,
 a refused `--ech` or `--engine`, and a `-Z` transfer never started, in the second.
 
 Where a second-row transfer never opened its alt-svc cache (a `-Z` batch abandoned for a `-T` file,
-a refused `--interface` or `--ech`), Curl writes no alt-svc file, as before; BL-6121 closes that.
+a refused `--interface` or `--ech`), Curl writes no alt-svc file, as before; BL-6122 closes that.
 
 curl also drops the entries already in an `--hsts` file in some second-row cases, because it writes a
 cache it never loaded. Curl keeps what it has read, as before: this decision changes which files are

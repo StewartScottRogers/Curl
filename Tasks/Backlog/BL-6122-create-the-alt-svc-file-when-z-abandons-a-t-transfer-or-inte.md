@@ -1,5 +1,5 @@
 ---
-id: BL-6121
+id: BL-6122
 title: Create the --alt-svc file when -Z abandons a -T transfer or --interface is refused, as curl does
 priority: Low
 assignee: Claude
@@ -10,7 +10,7 @@ requirement: none
 created: 2026-11-28
 completed:
 ---
-# BL-6121 — Create the --alt-svc file when -Z abandons a -T transfer or --interface is refused, as curl does
+# BL-6122 — Create the --alt-svc file when -Z abandons a -T transfer or --interface is refused, as curl does
 
 ## Goal
 

@@ -51,7 +51,7 @@ The finding, verbatim:
   the `keep` line stays, no `j2.txt` is created.
 - `touches` widened: `RunningTransferState.cs` (the flags), the new test file, `Curl.Console/CLAUDE.md`
   (it said the jar is written whatever the outcome). No other task in Doing names them.
-- Left to BL-6121: `-Z -T` missing file and refused `--interface` still create no alt-svc file.
+- Left to BL-6122: `-Z -T` missing file and refused `--interface` still create no alt-svc file.
 - The tests use the in-memory file system and no network, so they are platform-neutral. The Linux
   behaviour was not measured here; the finding reports REF2 (Linux) matching REF for `-F`.
 - `Measure-CodeQuality.ps1 -Library Curl.Console`: 0 failing members.
