@@ -38,7 +38,7 @@ Found while doing BL-6097 (2026-11-28, Windows). `curl -x socks5://nonexistent.i
   `CLAUDE.md` and `TftpHttpProxyTests.cs`. No task in Doing named them.
   `EndPointRecordingDatagramConnector.cs` and `UdpDatagramConnector.cs` needed no change.
 - The built curl now matches the exit code, stderr line and the shape of the `%{time_*}`
-  values. `num_connects`, `proxy_used` and the `-v` lines still differ: BL-6104.
+  values. `num_connects`, `proxy_used` and the `-v` lines still differ: BL-6124.
 - `--connect-to` is applied by `UdpDatagramConnector` to the proxy open too; only a mapping
   that matches the proxy's own host and port (or a wildcard one) is affected. Left as is.
 - Quality: 0 failing members for the Tftp and Engine libraries.

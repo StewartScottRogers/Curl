@@ -1,5 +1,5 @@
 ---
-id: BL-6104
+id: BL-6124
 title: tftp through a SOCKS proxy reports num_connects, proxy_used and -v lines unlike curl
 priority: Low
 assignee: Claude
@@ -10,7 +10,7 @@ requirement: none
 created: 2026-11-28
 completed:
 ---
-# BL-6104 — tftp through a SOCKS proxy reports num_connects, proxy_used and -v lines unlike curl
+# BL-6124 — tftp through a SOCKS proxy reports num_connects, proxy_used and -v lines unlike curl
 
 ## Goal
 
