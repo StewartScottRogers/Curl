@@ -56,7 +56,7 @@ public sealed class UploadTransferUrlTests
     [DataRow("S3://12345678", "s3://12345678/local.txt")]
     [DataRow("s3://u:p@12345678:9000/d/", "s3://u:p@12345678:9000/d/local.txt")]
     [DataRow("gs://0x10/", "gs://0x10/local.txt")]
-    // An Azure Storage account name is written as typed too (ADR-1480).
+    // An Azure Storage account name is written as typed too (ADR-1489).
     [DataRow("az://12345678/ctr/b", "az://12345678/ctr/b")]
     [DataRow("AZ://12345678/ctr/", "az://12345678/ctr/local.txt")]
     [DataRow("abfs://fs@0x10/x", "abfs://fs@0x10/x")]

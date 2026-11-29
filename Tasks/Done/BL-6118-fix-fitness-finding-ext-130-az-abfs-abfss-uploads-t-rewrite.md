@@ -45,7 +45,7 @@ The finding, verbatim:
 
 ## Notes
 
-- Reproduced in code, fixed in `UploadTransferUrl` (ADR-1480): `az`, `abfs` and `abfss` hosts are written as typed.
+- Reproduced in code, fixed in `UploadTransferUrl` (ADR-1489): `az`, `abfs` and `abfss` hosts are written as typed.
   Adding the schemes alone was not enough: `-T abfss://fs@0x7f000001:port/x` then failed `(6)`, so a host `CurlUrl`
   reads as an IPv4 address with a first octet other than 0 is still written as the dotted quad.
 - Measured with `Record-CurlExchange.ps1 -Tls` against the built `curl.exe`: abfss step 1 sends all three requests

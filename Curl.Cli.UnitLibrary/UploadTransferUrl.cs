@@ -135,7 +135,7 @@ public static class UploadTransferUrl
 
     // The host of an s3 or gs URL is a bucket name, and that of an az, abfs or abfss URL a storage account name, so
     // it is written as typed: CurlUrl.Host would turn an all-digit or hex name into a dotted quad, and the upload
-    // would go to another bucket or account (ADR-1445, ADR-1480).
+    // would go to another bucket or account (ADR-1445, ADR-1489).
     private static string HostToWrite(CurlUrl url)
     {
         string host = CloudStorageHostAsTyped(url);

@@ -1,4 +1,4 @@
-# ADR-1480: An upload keeps an Azure Storage account name as typed
+# ADR-1489: An upload keeps an Azure Storage account name as typed
 
 - Status: Accepted
 - Date: 2026-11-28
