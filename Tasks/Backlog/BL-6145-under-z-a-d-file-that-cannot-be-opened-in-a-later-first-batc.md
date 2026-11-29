@@ -5,7 +5,7 @@ priority: Low
 assignee: Claude
 pipeline: direct
 depends-on: [BL-6133]
-touches: [Curl.Console/CurlCommandRunner.cs, Curl.Console.UnitTests/CurlCommandRunnerParallelHeaderFileFailureTests.cs]
+touches: [Curl.Console/CurlCommandRunner.ParallelFirstBatch.cs, Curl.Console.UnitTests/CurlCommandRunnerParallelHeaderFileFailureTests.cs]
 requirement: none
 created: 2026-11-29
 completed:
@@ -22,7 +22,7 @@ does.
 Measured by BL-6133 (2026-11-29) with `/ucrt64/bin/curl.exe` 8.22.0, port 1 refusing:
 `-Z -sS U/ok --next -sS -D nodir/h U/a` exits 23 under curl and 7 under Curl, and
 `-Z -sS U/ok -D nodir/h --next -sS -T nofile U/a` exits 23 under curl and 26 under Curl. The `--libcurl`
-bytes already match. See `HoldInFirstBatchAsync` in `Curl.Console/CurlCommandRunner.cs`.
+bytes already match. See `HoldInFirstBatchAsync` in `Curl.Console/CurlCommandRunner.ParallelFirstBatch.cs`.
 
 ## Acceptance criteria
 

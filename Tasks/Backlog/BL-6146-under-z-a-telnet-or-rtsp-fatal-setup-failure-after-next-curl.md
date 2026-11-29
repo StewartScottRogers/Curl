@@ -5,7 +5,7 @@ priority: Low
 assignee: Claude
 pipeline: direct
 depends-on: [BL-6133]
-touches: [Curl.Console/CurlCommandRunner.cs, Curl.Console/ParallelRun.cs, Curl.Console.UnitTests/CurlCommandRunnerLibcurlTests.cs, Curl.Console.UnitTests/CurlCommandRunnerParallelFatalSetupTests.cs]
+touches: [Curl.Console/CurlCommandRunner.AbandonedBatchLibcurl.cs, Curl.Console/CurlCommandRunner.ParallelFatalSetup.cs, Curl.Console/ParallelRun.cs, Curl.Console.UnitTests/CurlCommandRunnerLibcurlTests.cs, Curl.Console.UnitTests/CurlCommandRunnerParallelFatalSetupTests.cs]
 requirement: none
 created: 2026-11-29
 completed:
@@ -23,7 +23,7 @@ Measured by BL-6133 (2026-11-29) with `/ucrt64/bin/curl.exe` 8.22.0, port 1 refu
 `-Z -sS --libcurl lc.c U/ok --next -sS -t BOGUS=1 telnet://127.0.0.1:1` and
 `... --next -sS -H 'Session: 1' rtsp://127.0.0.1:1/` exit 7 under curl, which writes both transfers' option lines
 (`CURLOPT_TELNETOPTIONS` / `CURLOPT_HTTPHEADER` included) and no perform; Curl exits 48 / 43 and writes no option
-line. `RecordAbandonedLibcurlTransferAsync` in `Curl.Console/CurlCommandRunner.cs` notes nothing for a batch a
+line. `RecordAbandonedLibcurlTransferAsync` in `Curl.Console/CurlCommandRunner.AbandonedBatchLibcurl.cs` notes nothing for a batch a
 fatal failure abandoned, because `ParallelRun.AbandonFirstBatchOnFatalFailureAsync` reports the failing transfer
 first while curl writes the source in set-up order; also measure the same failure without `--next`.
 `RunAsync_LibcurlInParallelWithAFatalSetupFailureAbandoningTheFirstBatch_NotesNoTransferOfIt` pins today's source.

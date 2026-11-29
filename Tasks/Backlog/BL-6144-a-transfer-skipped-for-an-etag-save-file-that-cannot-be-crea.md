@@ -5,7 +5,7 @@ priority: Low
 assignee: Claude
 pipeline: direct
 depends-on: [BL-6133]
-touches: [Curl.Console/CurlCommandRunner.cs, Curl.Console.UnitTests/CurlCommandRunnerEtagSkippedTransferTests.cs]
+touches: [Curl.Console/CurlCommandRunner.EtagFiles.cs, Curl.Console/CurlCommandRunner.TransferReport.cs, Curl.Console/CurlCommandRunner.OptionGroups.cs, Curl.Console.UnitTests/CurlCommandRunnerEtagSkippedTransferTests.cs]
 requirement: none
 created: 2026-11-29
 completed:
@@ -24,7 +24,7 @@ Measured by BL-6133 (2026-11-29) with `/ucrt64/bin/curl.exe` 8.22.0, port 1 refu
 `[U/a]` (the second group's `-w`, the first group's URL), exits 7 and its source names `U/a` with
 `curl_easy_perform`; Curl performs and names `U/b`. With `--next -sS U/b U/c` curl's source again names only
 `U/a`. Under `-Z` (`-Z --etag-save nodir/x U/a --next -sS -T nofile U/b`) curl exits 7 and writes `U/a`'s
-option lines; Curl exits 26. Start at `PrepareEtagFilesAsync` in `Curl.Console/CurlCommandRunner.cs`; use a
+option lines; Curl exits 26. Start at `PrepareEtagFilesAsync` in `Curl.Console/CurlCommandRunner.EtagFiles.cs`; use a
 loopback server (`Record-CurlExchange.ps1`) to see which requests are sent and with which group's options.
 
 ## Acceptance criteria

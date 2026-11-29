@@ -5,7 +5,7 @@ priority: Low
 assignee: Claude
 pipeline: direct
 depends-on: [BL-6133]
-touches: [Curl.Console/CurlCommandRunner.cs, Curl.Console.UnitTests/CurlCommandRunnerLibcurlTests.cs]
+touches: [Curl.Console/CurlCommandRunner.AbandonedBatchLibcurl.cs, Curl.Console/CurlCommandRunner.EtagFiles.cs, Curl.Console.UnitTests/CurlCommandRunnerLibcurlTests.cs]
 requirement: none
 created: 2026-11-29
 completed:
@@ -22,7 +22,7 @@ Under `-Z` with `--etag-compare`, the `--libcurl` source after an abandoned firs
 Measured by BL-6133 (2026-11-29) with `/ucrt64/bin/curl.exe` 8.22.0:
 `-Z -sS --libcurl lc.c --etag-compare noetag -T nofile http://127.0.0.1:1/a` writes 1168 bytes, with the
 `If-None-Match` header list; Curl writes 951, without it. `RecordAbandonedLibcurlTransferAsync` in
-`Curl.Console/CurlCommandRunner.cs` sets no `IfNoneMatchHeaders`; `PrepareEtagFilesAsync` shows how a performed
+`Curl.Console/CurlCommandRunner.AbandonedBatchLibcurl.cs` sets no `IfNoneMatchHeaders`; `PrepareEtagFilesAsync` shows how a performed
 transfer gets them (watch for its warning lines, which curl may print here too).
 
 ## Acceptance criteria
