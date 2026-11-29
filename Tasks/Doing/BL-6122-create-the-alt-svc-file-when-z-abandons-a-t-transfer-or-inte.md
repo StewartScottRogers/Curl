@@ -35,3 +35,4 @@ and an existing `as.txt` with entries before pinning.
 ## Log
 
 - 2026-11-28: Created.
+- 2026-11-28: Backlog -> Doing. Criteria at claim: ca925057 3d836d5e.
