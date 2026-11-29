@@ -2256,6 +2256,7 @@ internal sealed class CurlCommandRunner(
         if (await FormSetupFailureAsync(options, transfer).ConfigureAwait(false) is { } formFailure)
         {
             stateWhoseSetupAbandonedFirstBatch = state;
+            state.EndedBeforeLibcurlWasSetUp = true;
             await run.AbandonFirstBatchAsync(formFailure).ConfigureAwait(false);
             return true;
         }
@@ -2481,6 +2482,7 @@ internal sealed class CurlCommandRunner(
     private void DeferReportOfEarlyFailure(ParallelRun run, TransferDispatch dispatch, CommandLineOptions options, UrlTransfer transfer, RunningTransferState state)
     {
         TransferResult first = run.FirstFailure!;
+        state.EndedBeforeBeingPerformed = true;
         run.DeferReport(
             transfer.TransferId,
             !options.FailEarly && IsFatalFailure(first)
@@ -2515,6 +2517,7 @@ internal sealed class CurlCommandRunner(
         catch (OperationCanceledException) when (run.HasFailedEarly)
         {
             cancelledWhileWaiting = true;
+            state.EndedBeforeBeingPerformed = true;
             ended = (AbortedResultOf(state), transfer.Url, UrlSchemeGuesser.AddScheme(transfer.Url, options.DefaultProtocol));
         }
 
@@ -2796,6 +2799,7 @@ internal sealed class CurlCommandRunner(
             NoteUploadFileCouldNotBeOpened(state, options, transfer);
         }
 
+        state.EndedBeforeBeingPerformed = true;
         if (!TryResolveTransferUrl(options, transfer.Url, transfer.UploadFile, out string transferUrl))
         {
             transferUrl = UrlSchemeGuesser.AddScheme(transfer.Url, options.DefaultProtocol);
@@ -2883,7 +2887,8 @@ internal sealed class CurlCommandRunner(
 
     /// <summary>
     /// Writes a finished transfer's report: its failure lines, the <c>-#</c> bar's newline, the
-    /// <c>--remove-on-error</c> removal, its <c>-w</c> output and the <c>-c</c> jar.
+    /// <c>--remove-on-error</c> removal, its <c>-w</c> output and its cleanup files
+    /// (<see cref="WriteCleanupFilesAsync" />).
     /// </summary>
     /// <param name="dispatch">What the transfer went through, with its cookies.</param>
     /// <param name="options">The transfer's option group.</param>
@@ -2921,11 +2926,39 @@ internal sealed class CurlCommandRunner(
         bool standardOutputIsBinary = IsStandardOutputBinaryForWriteOut(
             options, transfer.UrlIndex, standardOutputSwitchedToBinary, endsTheRun);
         await WriteOutAsync(options, transfer, givenUrl, transferUrl, result, standardOutputIsBinary).ConfigureAwait(false);
-        await transferPerformer.WriteCookieJarAltSvcAndHstsFilesAsync(
-                dispatch.Cookies, EasyOptionsFromCommandLine.TransferSettingsOf(options), EasyOptionsFromCommandLine.HttpOf(options), transferUrl, () => CookieJarStandardOutput(standardOutputIsBinary), state, Hsts, fileSystem, runsOnWindows)
-            .ConfigureAwait(false);
+        await WriteCleanupFilesAsync(dispatch, options, state, transferUrl, standardOutputIsBinary).ConfigureAwait(false);
 
         previousTransferResult = result;
+    }
+
+    /// <summary>
+    /// Writes the <c>-c</c> jar and the <c>--alt-svc</c> and <c>--hsts</c> files after a transfer's report, as far as
+    /// curl 8.21.0 writes them (measured 2026-11-28, BL-6109). A transfer that
+    /// <see cref="RunningTransferState.EndedBeforeLibcurlWasSetUp" /> writes none of them. One that
+    /// <see cref="RunningTransferState.EndedBeforeBeingPerformed" />, or that <c>--skip-existing</c> skipped, writes no
+    /// jar, so the cookies already in it stay.
+    /// </summary>
+    /// <param name="dispatch">What the transfer went through, with its cookies.</param>
+    /// <param name="options">The transfer's option group.</param>
+    /// <param name="state">The transfer's state.</param>
+    /// <param name="transferUrl">The URL transferred.</param>
+    /// <param name="standardOutputIsBinary">Whether <c>-c -</c> prints its line feeds as they are.</param>
+    /// <returns>A task that completes when the files are written.</returns>
+    private Task WriteCleanupFilesAsync(
+        TransferDispatch dispatch,
+        CommandLineOptions options,
+        RunningTransferState state,
+        string transferUrl,
+        bool standardOutputIsBinary)
+    {
+        if (state.EndedBeforeLibcurlWasSetUp)
+        {
+            return Task.CompletedTask;
+        }
+
+        CookieEngine? cookies = state.EndedBeforeBeingPerformed || state.SkippedExistingOutputFile ? null : dispatch.Cookies;
+        return transferPerformer.WriteCookieJarAltSvcAndHstsFilesAsync(
+            cookies, EasyOptionsFromCommandLine.TransferSettingsOf(options), EasyOptionsFromCommandLine.HttpOf(options), transferUrl, () => CookieJarStandardOutput(standardOutputIsBinary), state, Hsts, fileSystem, runsOnWindows);
     }
 
     /// <summary>
@@ -3050,6 +3083,7 @@ internal sealed class CurlCommandRunner(
         UrlTransfer transfer)
     {
         LogTransferStarted(options, transfer);
+        Running.EndedBeforeLibcurlWasSetUp = true;
         if (TakesRemoteNameFromIpfsUrl(transfer))
         {
             return (await RefuseIpfsRemoteNameAsync(options).ConfigureAwait(false), transfer.Url, string.Empty);
@@ -3082,6 +3116,7 @@ internal sealed class CurlCommandRunner(
             return (etagFailure, givenUrl, transferUrl);
         }
 
+        Running.EndedBeforeLibcurlWasSetUp = false;
         (TransferResult result, string finalUrl) = await TransferAfterSetupAsync(dispatch, options, transfer, givenUrl, transferUrl, uploadFile).ConfigureAwait(false);
         return (result, givenUrl, finalUrl);
     }
@@ -3108,6 +3143,7 @@ internal sealed class CurlCommandRunner(
         ITransferEvents eventsBeforeConnecting = SetUpTransferEvents(options, transfer);
         if (TransferPerformer.RefuseMalformedSetopt(EasyOptionsFromCommandLine.NetworkOf(options), EasyOptionsFromCommandLine.TransferSettingsOf(options), eventsBeforeConnecting) is { } setoptFailure)
         {
+            Running.EndedBeforeBeingPerformed = true;
             return (setoptFailure, transferUrl);
         }
 
@@ -4473,6 +4509,7 @@ internal sealed class CurlCommandRunner(
             await WriteErrorPiecesAsync(WrappedMessage.Lines("curl: ", $"Failed to open {headerFile}", terminalColumns)).ConfigureAwait(false);
         }
 
+        Running.EndedBeforeLibcurlWasSetUp = true;
         return CannotOpenHeaderFileFailure;
     }
 
@@ -4532,8 +4569,13 @@ internal sealed class CurlCommandRunner(
 
         await WriteCustomRequestLinesAsync(options, uploadFile).ConfigureAwait(false);
         Stream? etagWatchedHeaderOutput = Running.SaveEtag is { } saveEtag ? new EtagSaveStream(saveEtag, headerOutput) : headerOutput;
-        return await transferPerformer.SetupFailureAsync(dispatch.Cookies, EasyOptionsFromCommandLine.TransferSettingsOf(options), runsOnWindows, WriteWrappedWarningAsync).ConfigureAwait(false)
-            ?? await TransferOpeningUploadFileAsync(dispatch, options, url, uploadFile, transfer, etagWatchedHeaderOutput).ConfigureAwait(false);
+        if (await transferPerformer.SetupFailureAsync(dispatch.Cookies, EasyOptionsFromCommandLine.TransferSettingsOf(options), runsOnWindows, WriteWrappedWarningAsync).ConfigureAwait(false) is { } setupFailure)
+        {
+            Running.EndedBeforeBeingPerformed = true;
+            return setupFailure;
+        }
+
+        return await TransferOpeningUploadFileAsync(dispatch, options, url, uploadFile, transfer, etagWatchedHeaderOutput).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -4635,6 +4677,7 @@ internal sealed class CurlCommandRunner(
             await WriteErrorLinesAsync([$"curl: cannot open '{uploadFile}'", CommandLineRefusal.TryHelpLine], commandLineEchoEncoding)
                 .ConfigureAwait(false);
             NoteUploadFileCouldNotBeOpened(Running, options, transfer);
+            Running.EndedBeforeBeingPerformed = true;
             return CannotOpenUploadFileResult();
         }
 
@@ -4689,6 +4732,8 @@ internal sealed class CurlCommandRunner(
 
         if (!TryCheckResolveEntriesAndParseUrl(url, options, transfer, out CurlUrl? transferUrl, out TransferResult? urlFailure))
         {
+            // curl writes nothing for a URL it cannot parse, but does after a malformed --resolve entry (BL-6109).
+            Running.EndedBeforeLibcurlWasSetUp = urlFailure.ExitCode == CurlExitCode.UrlMalformat;
             return urlFailure;
         }
 
@@ -4874,6 +4919,7 @@ internal sealed class CurlCommandRunner(
     /// <returns>The run-ending failure for a file that cannot be opened, else <paramref name="failure" />.</returns>
     private TransferResult FormSetupFailureOf(TransferResult failure, CommandLineOptions options, UrlTransfer transfer)
     {
+        Running.EndedBeforeLibcurlWasSetUp = true;
         if (!ReferenceEquals(FormRunEndingFailureOf(failure), CannotOpenUploadFileFailure))
         {
             return failure;
@@ -5210,6 +5256,7 @@ internal sealed class CurlCommandRunner(
             await WriteErrorLineAsync(failure.Message(errorNumbers)).ConfigureAwait(false);
         }
 
+        Running.EndedBeforeLibcurlWasSetUp = true;
         return CannotCreateDirectoryFailure;
     }
 
@@ -5927,6 +5974,7 @@ internal sealed class CurlCommandRunner(
             await WriteErrorLineAsync($"curl: cannot open '{outputFile}'", commandLineEchoEncoding).ConfigureAwait(false);
         }
 
+        Running.EndedBeforeLibcurlWasSetUp = true;
         return CannotOpenForResumeFailure;
     }
 

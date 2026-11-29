@@ -5,10 +5,10 @@ priority: Normal
 assignee: Claude
 pipeline: feature
 depends-on: []
-touches: [Curl.Console/CurlCommandRunner.cs]
+touches: [Curl.Console/CurlCommandRunner.cs, Curl.Console/RunningTransferState.cs, Curl.Console/CLAUDE.md, Curl.Console.UnitTests/CurlCommandRunnerSetupFailureCleanupFileTests.cs]
 requirement: none
 created: 2026-11-28
-completed:
+completed: 2026-11-28
 ---
 # BL-6109 — Fix fitness finding STD-236: a transfer that fails at setup (-F/-T missing file) rewrites the -c cookie jar and wipes the cookies already in it
 
@@ -38,13 +38,26 @@ The finding, verbatim:
 
 ## Acceptance criteria
 
-- [ ] after the repro, `grep -c keep jar.txt` prints `1`; in an empty directory, `curl -sS -c j2.txt -F f=@nofile.txt http://127.0.0.1:24000/hello; ls j2.txt` reports "No such file".
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482).
-- [ ] `dotnet build` is clean and the fast tests pass.
+- [x] after the repro, `grep -c keep jar.txt` prints `1`; in an empty directory, `curl -sS -c j2.txt -F f=@nofile.txt http://127.0.0.1:24000/hello; ls j2.txt` reports "No such file".
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482).
+- [x] `dotnet build` is clean and the fast tests pass.
 
 ## Notes
+
+- Fix: `CurlCommandRunner.WriteCleanupFilesAsync` writes none of the three files, or no jar, by how far
+  the transfer got (two flags on `RunningTransferState`). Table and reasons in ADR-1480.
+- Measured real curl 8.21.0 (Git for Windows, the one on this host) rather than 8.22.0, port 1, no mock
+  server: a setup failure needs none. The repro was run on the built `curl.exe` against port 1: exit 26,
+  the `keep` line stays, no `j2.txt` is created.
+- `touches` widened: `RunningTransferState.cs` (the flags), the new test file, `Curl.Console/CLAUDE.md`
+  (it said the jar is written whatever the outcome). No other task in Doing names them.
+- Left to BL-6121: `-Z -T` missing file and refused `--interface` still create no alt-svc file.
+- The tests use the in-memory file system and no network, so they are platform-neutral. The Linux
+  behaviour was not measured here; the finding reports REF2 (Linux) matching REF for `-F`.
+- `Measure-CodeQuality.ps1 -Library Curl.Console`: 0 failing members.
 
 ## Log
 
 - 2026-11-28: Created from fitness review 2026-11-28T1301.
 - 2026-11-28: Backlog -> Doing. Criteria at claim: 7829749e 69116afe 3d836d5e.
+- 2026-11-28: Doing -> Done. A transfer that fails at setup keeps the -c cookie jar, and a missing -F file creates no jar, HSTS or alt-svc file

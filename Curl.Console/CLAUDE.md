@@ -127,7 +127,7 @@ does; the shipped `curl` never turns it on (ADR-0497, BL-2263).
 The run holds one HSTS cache, `Curl.Core`'s `HstsTransferPolicy`, shared by every transfer of every
 group with or without `--hsts`. Under `--hsts <file>` each transfer reads the file (`Curl.Engine`'s `HstsCacheFile`)
 just before it connects, a missing one as empty, and writes the cache back after the `--alt-svc`
-file, whatever the outcome; one that cannot be written is left alone, and `--hsts ""` does neither.
+file, whatever the outcome (but for the setup failures listed under `-c` below); one that cannot be written is left alone, and `--hsts ""` does neither.
 An `http` URL whose host the cache knows is switched to `https` (the scheme only; an explicit port
 stays), `-v` printing `* Switched from HTTP to HTTPS due to HSTS => <url>`; `RedirectFollower` learns
 every hop's `https` `Strict-Transport-Security` and switches a known `http` redirect target the same
@@ -192,10 +192,18 @@ shared by every URL of every group (`CurlComposition.SharingRunCookies`), the `-
 no space before a string starting with a blank; one of 8200 bytes or more fails every transfer
 of the group before it connects with exit 100, after `Warning: skipped provided cookie ...`
 unless `-s`, BL-1391), and
-the `-c` jar written after every `http`/`https` transfer, after its `-w` output, whatever its
-outcome, and after no other scheme's (`-c -` prints it to standard output each time, in the
+the `-c` jar written after every `http`/`https` transfer that was performed, after its `-w` output,
+whatever its outcome, and after no other scheme's (`-c -` prints it to standard output each time, in the
 mode standard output is in). With nothing but `-b` strings, received cookies are not stored,
 as curl's cookie engine stays off. Measured on curl 8.21.0 (BL-237 Notes).
+A transfer that fails at setup keeps what the jar holds (`CurlCommandRunner.WriteCleanupFilesAsync`,
+ADR-1480, BL-6109): one whose `-F` or `-D` file, resumed `-o` file or `--create-dirs` directory
+cannot be opened or made, whose URL cannot be parsed (exit 3), or that is refused before its options
+are set (a `-T` URL, remote name, IPFS or `--etag-save` directory failure) writes no `-c` jar, no
+`--alt-svc` file and no `--hsts` file; one never performed (a `-T` file that cannot be opened, a
+refused `--interface`, `--ech`, `--engine` or too-long `-b` string, a `-Z` transfer never started)
+or skipped by `--skip-existing` writes no jar but still writes its `--hsts` file, and its
+`--alt-svc` file if it got far enough to read it.
 `-D -` sends the handler's header lines to standard output and `-D %` to standard error, even
 under `-s` - the stream the runner was given, or a `--stderr` file, but never standard output
 for `--stderr -`, as curl 8.21.0's `freopen`ed C `stderr` does (BL-1815); any other `-D` name is opened
