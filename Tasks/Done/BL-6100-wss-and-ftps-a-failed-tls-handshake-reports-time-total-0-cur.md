@@ -30,7 +30,7 @@ Found while doing BL-6097 (2026-11-28, Windows, real curl 8.22.0 Schannel, `Reco
 ## Notes
 
 - Measured, real curl 8.22.0 Schannel (`-w` of exitcode, num_connects, every time, remote_ip and ports; the server delays 400 ms): `wss`, `ftps`, `https` exit 35 and 60, `gophers` 35, `imaps` 60 all give num_connects 1, real namelookup and connect times, appconnect 0, pretransfer = posttransfer = starttransfer = total, remote_ip empty, ports -1. Before the fix Curl printed 0 for all of these on the non-HTTP schemes; after it, Curl matches on every case above.
-- Plan: the connector's failed result already carries the connect timings, so the fix is in the engine only. `ConnectionEndPointRecorder.RecordFailedHandshake` (new `.FailedHandshake.cs`) counts the connection and keeps its timings; `EndPointReportingProtocolHandler` reports them and stamps the phases (ADR-1490).
+- Plan: the connector's failed result already carries the connect timings, so the fix is in the engine only. `ConnectionEndPointRecorder.RecordFailedHandshake` (new `.FailedHandshake.cs`) counts the connection and keeps its timings; `EndPointReportingProtocolHandler` reports them and stamps the phases (ADR-1493).
 - `touches` widened to `EndPointRecordingConnector.cs`, `ConnectionEndPointRecorder.cs` and `ConnectionEndPointRecorder.FailedHandshake.cs`: the handler alone never sees the connect's timings. No other task in Doing on `origin/work/dark-factory` names them.
 - `Measure-CodeQuality.ps1 -Library Curl.Engine.UnitLibrary`: 0 failing members. Fast tests: all 115 test assemblies passed.
 - The behaviour comes from the engine, not from the platform's TLS text, and the tests use fakes, so it is the same on Linux and macOS.

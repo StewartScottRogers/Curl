@@ -1,4 +1,4 @@
-# ADR-1490: A failed TLS handshake of curl's own non-HTTP transfer reports its connect and elapsed times
+# ADR-1493: A failed TLS handshake of curl's own non-HTTP transfer reports its connect and elapsed times
 
 - Status: Accepted. Decided by Claude under Stewart's delegation.
 - Date: 2026-11-28
