@@ -347,7 +347,7 @@ copies `-P`, `--disable-eprt`, `--ssl`/`--ssl-reqd` and `--ftp-ssl-control` into
 Every transfer goes through `Curl.Core`'s `RedirectFollower`. `-L` becomes
 `HttpRequestOptions.FollowRedirects` - except for an `ftp` URL, as curl sets `CURLOPT_FOLLOWLOCATION` by the URL's
 scheme (`EngineTransferSettings.IgnoresFollowLocation`, ADR-1500; the encodings, ADR-1502, and the HTTP version,
-`--proxy-header`, `--http0.9` and the `--aws-sigv4` value, ADR-1504, are left out for it the same way) - and `Curl.Engine`'s `RedirectPolicyMapping` turns `--max-redirs`,
+`--proxy-header`, `--http0.9` and the `--aws-sigv4` value, ADR-1506, are left out for it the same way) - and `Curl.Engine`'s `RedirectPolicyMapping` turns `--max-redirs`,
 `--post301`/`--post302`/`--post303` and `--location-trusted` into its `RedirectPolicy`; `--follow`
 follows as `-L` does but drops a `-X` method whenever a redirect switches the request to GET
 (`RedirectPolicy.DropsCustomMethodOnSwitchToGet`, BL-627). Every

@@ -36,7 +36,7 @@ curl's tool sets these HTTP options only for an `http` or `https` URL (ADR-1500,
 
 ## Notes
 
-- Plan: one flag, `EngineTransferSettings.IgnoresHttpOnlyOptions`, set by `Curl.Console` for an `ftp` URL and read by `HttpRequestOptionsMapping` (ADR-1504). Done directly in this run, without the feature pipeline's subagents.
+- Plan: one flag, `EngineTransferSettings.IgnoresHttpOnlyOptions`, set by `Curl.Console` for an `ftp` URL and read by `HttpRequestOptionsMapping` (ADR-1506). Done directly in this run, without the feature pipeline's subagents.
 - Compared with `Record-CurlExchange.ps1` (2026-11-29, Windows, real curl 8.23.0, the `curl.exe` on PATH): the four command lines, and `--aws-sigv4 osc:osc2:r:s` against `ftp://svc.reg1.example.test/f`, give the same request, stdout, stderr and exit code, apart from the version number, signature and time.
 - `--aws-sigv4`: curl does not drop the signing; it signs with the default `aws:amz`, taking region and service from the host name. So the flag turns a set value into `aws:amz`.
 - `-p --proxy-header`: real curl sends no such line in the `ftp` URL's `CONNECT`, Curl still does. The `CONNECT` headers are built per option group, outside this task's files: filed as BL-6154.
@@ -47,4 +47,4 @@ curl's tool sets these HTTP options only for an `http` or `https` URL (ADR-1500,
 
 - 2026-11-29: Created.
 - 2026-11-29: Backlog -> Doing. Criteria at claim: 5a2963b5 a1887ea5 d08bff81 3d836d5e.
-- 2026-11-29: Doing -> Done. A forwarded ftp URL ignores --http1.0, --proxy-header, --http0.9 and the --aws-sigv4 value, as curl does (ADR-1504)
+- 2026-11-29: Doing -> Done. A forwarded ftp URL ignores --http1.0, --proxy-header, --http0.9 and the --aws-sigv4 value, as curl does (ADR-1506)

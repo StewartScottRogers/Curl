@@ -10,7 +10,7 @@ namespace Curl.Console;
 /// <summary>
 /// Pins that <c>--http1.0</c>, <c>--proxy-header</c>, <c>--http0.9</c> and the value of <c>--aws-sigv4</c> are left
 /// out for an <c>ftp</c> URL forwarded through an HTTP proxy, as curl sets none of them for it by the URL's scheme
-/// (ADR-1504). Measured on 2026-11-29 with curl 8.23.0 (Schannel, Windows) against <c>Record-CurlExchange.ps1</c>
+/// (ADR-1506). Measured on 2026-11-29 with curl 8.23.0 (Schannel, Windows) against <c>Record-CurlExchange.ps1</c>
 /// (BL-6150 Notes).
 /// </summary>
 [TestClass]

@@ -1,4 +1,4 @@
-# ADR-1504: The curl tool sets no HTTP version, proxy header, HTTP/0.9 or SigV4 value for an ftp URL
+# ADR-1506: The curl tool sets no HTTP version, proxy header, HTTP/0.9 or SigV4 value for an ftp URL
 
 - Status: Accepted
 - Date: 2026-11-29

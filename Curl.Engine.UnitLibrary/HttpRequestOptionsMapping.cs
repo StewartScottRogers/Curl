@@ -80,7 +80,7 @@ internal static class HttpRequestOptionsMapping
     /// nor <see cref="EasyHttpOptions.TransferEncoding" />;
     /// under <see cref="EngineTransferSettings.IgnoresHttpOnlyOptions" /> neither <see cref="EasyHttpOptions.HttpVersion" />,
     /// <see cref="EasyHttpOptions.Http09Allowed" /> nor <see cref="EngineTransferSettings.ProxyHeaders" />, and a set
-    /// <see cref="EasyAuthenticationOptions.AwsSigV4" /> as <c>aws:amz</c>, libcurl's default (ADR-1504);
+    /// <see cref="EasyAuthenticationOptions.AwsSigV4" /> as <c>aws:amz</c>, libcurl's default (ADR-1506);
     /// <see cref="EasyHttpOptions.TransferEncoding" />, <see cref="EasyHttpOptions.IgnoreContentLength" /> and
     /// <see cref="EasyHttpOptions.Http09Allowed" /> verbatim; and <see cref="EasyHttpOptions.Expect100Timeout" /> as
     /// <see cref="HttpRequestOptions.ContinueWait" />. <see cref="EasyTransferOptions.CustomRequest" /> as

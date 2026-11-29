@@ -97,7 +97,7 @@ internal static class EasyOptionsFromCommandLine
     /// redirect an HTTP proxy answers it with is not followed (ADR-1500). <c>--compressed</c> and <c>--tr-encoding</c> are
     /// left out for it the same way, so the proxy is asked for no encoding and none is decoded for them (ADR-1502).
     /// So are <c>--http1.0</c> and the other HTTP version options, <c>--proxy-header</c>, <c>--http0.9</c> and the value of
-    /// <c>--aws-sigv4</c>, whose request is signed with the default <c>aws:amz</c> (ADR-1504).
+    /// <c>--aws-sigv4</c>, whose request is signed with the default <c>aws:amz</c> (ADR-1506).
     /// </summary>
     /// <param name="options">The parsed command line.</param>
     /// <param name="url">The transfer's URL, or <see langword="null" /> where nothing is requested of a server.</param>
