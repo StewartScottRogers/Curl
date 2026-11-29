@@ -259,7 +259,7 @@ internal sealed partial class ManagedEasyTransfer
     /// <summary>
     /// The <c>CURLINFO_NUM_CONNECTS</c> of a performed transfer: the report's, else 1 where libcurl 8.22.0 counts a
     /// connection the report does not (BL-3316): a <c>tftp</c> transfer (its socket is the connection) other than one
-    /// whose proxy's name did not resolve (BL-6124), a transfer under
+    /// whose host's or proxy's name did not resolve (BL-6124, BL-6135), a transfer under
     /// <c>CURLOPT_FRESH_CONNECT</c> or <c>CURLOPT_FORBID_REUSE</c> that succeeded (libcurl always opens a new connection
     /// for it; this engine does not yet, see BL-3316 Notes), and one a watchdog cut off after the response head came, as the
     /// low-speed timeout does, one that timed out with no report, whose attempted connection libcurl counts (BL-3302),
@@ -282,7 +282,8 @@ internal sealed partial class ManagedEasyTransfer
     }
 
     private static bool CountsItsTftpSocket(TransferResult result, string requestUrl) =>
-        result.ExitCode != CurlExitCode.CouldntResolveProxy && requestUrl.StartsWith("tftp:", StringComparison.OrdinalIgnoreCase);
+        result.ExitCode is not (CurlExitCode.CouldntResolveProxy or CurlExitCode.CouldntResolveHost)
+        && requestUrl.StartsWith("tftp:", StringComparison.OrdinalIgnoreCase);
 
     private static bool CountsAFailedConnection(TransferInfo info, TransferResult result) =>
         CutOffAfterHead(info, result) || TimedOutWithNoReport(result) || ProxyRefusedTheTunnel(info);

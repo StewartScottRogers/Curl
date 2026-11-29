@@ -29,6 +29,9 @@ internal sealed class TftpTransferEvents(ITransferEvents events)
     /// <summary>curl's number for an upload's state once the server has answered.</summary>
     internal const int TransmitState = 2;
 
+    /// <summary>curl's failure for a <c>.onion</c> name, which it refuses to look up.</summary>
+    internal const string OnionRefusalMessage = "Not resolving .onion address (RFC 7686)";
+
     /// <summary>
     /// Reports <c>  Trying &lt;endpoint&gt;...</c> and the <c>Established connection</c>
     /// line, whose local end curl leaves empty for an unconnected UDP socket.
@@ -127,18 +130,31 @@ internal sealed class TftpTransferEvents(ITransferEvents events)
     }
 
     /// <summary>
-    /// Reports the lines curl 8.22.0 notes when a SOCKS proxy's name does not resolve: the failure
-    /// twice, <c>Could not resolve: host:port</c> and <c>closing connection #N</c> (BL-6124).
+    /// Reports the lines curl 8.22.0 notes when the server's or a SOCKS proxy's name does not
+    /// resolve: the failure twice, <c>Could not resolve: host:port</c> and <c>closing connection
+    /// #N</c> (BL-6124, BL-6135). The refusal of a <c>.onion</c> name
+    /// (<see cref="OnionRefusalMessage" />) is noted once, and <c>Could not resolve: host</c>
+    /// follows the <c>host:port</c> line.
     /// </summary>
-    /// <param name="message">The <c>Could not resolve proxy: name</c> failure.</param>
-    /// <param name="proxyHost">The proxy's name.</param>
-    /// <param name="proxyPort">The proxy's port.</param>
+    /// <param name="message">The failure, such as <c>Could not resolve host: name</c>.</param>
+    /// <param name="host">The name that did not resolve.</param>
+    /// <param name="port">The port the open was for.</param>
     /// <param name="connectionNumber">The number the failed open was given.</param>
-    public void SocksProxyNotResolved(string message, string proxyHost, int proxyPort, long connectionNumber)
+    public void NameNotResolved(string message, string host, int port, long connectionNumber)
     {
+        bool isOnionRefusal = message == OnionRefusalMessage;
         events.ReportInfo(message);
-        events.ReportInfo(message);
-        events.ReportInfo(string.Create(CultureInfo.InvariantCulture, $"Could not resolve: {proxyHost}:{proxyPort}"));
+        if (!isOnionRefusal)
+        {
+            events.ReportInfo(message);
+        }
+
+        events.ReportInfo(string.Create(CultureInfo.InvariantCulture, $"Could not resolve: {host}:{port}"));
+        if (isOnionRefusal)
+        {
+            events.ReportInfo($"Could not resolve: {host}");
+        }
+
         Closing(connectionNumber);
     }
 

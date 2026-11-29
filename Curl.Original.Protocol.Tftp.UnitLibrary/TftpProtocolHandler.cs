@@ -52,6 +52,7 @@ namespace Curl.Original.Protocol.Tftp;
 /// lines to <see cref="ITransferContext.Events" />: the connect lines, the timeouts, the
 /// options an OACK carried, a retransmission, an ERROR packet's text, each downloaded
 /// block as data received, and the connection's shutdown (<see cref="TftpTransferEvents" />).
+/// A host that does not resolve reports curl 8.22.0's lines for it (measured, BL-6135).
 /// </para>
 /// <para>
 /// A download or an upload re-sends its last packet to a silent server on curl's
@@ -207,7 +208,7 @@ public sealed class TftpProtocolHandler(
     private static TransferResult FailToResolveSocksProxy(TftpTransferEvents events, ProxyEndpoint proxy, DatagramOpenResult opened)
     {
         var message = AsProxyResolveFailure(opened.ErrorMessage!);
-        events.SocksProxyNotResolved(message, proxy.Host, proxy.Port, opened.ConnectionNumber);
+        events.NameNotResolved(message, proxy.Host, proxy.Port, opened.ConnectionNumber);
         var report = new TransferReport { UsedProxy = true };
         return TransferResult.Failure(CurlExitCode.CouldntResolveProxy, message) with { Report = report };
     }
@@ -235,8 +236,7 @@ public sealed class TftpProtocolHandler(
         var events = new TftpTransferEvents(context.Events);
         if (opened.Channel is not { } channel)
         {
-            return RefusalBeforeConnecting(file, opened, events)
-                ?? TransferResult.Failure(opened.ExitCode, opened.ErrorMessage!);
+            return FailToOpen(file, opened, events, context.Url.IdnHost, port);
         }
 
         events.Connected(context.Url.IdnHost, channel.ServerEndPoint);
@@ -250,6 +250,20 @@ public sealed class TftpProtocolHandler(
 
         events.ShuttingDown(opened.ConnectionNumber);
         return result;
+    }
+
+    // The failure of a channel to the server that did not open, after curl's -v lines for a host
+    // that does not resolve.
+    private static TransferResult FailToOpen(
+        TftpRequestFile file, DatagramOpenResult opened, TftpTransferEvents events, string host, int port)
+    {
+        if (opened.ExitCode == CurlExitCode.CouldntResolveHost)
+        {
+            events.NameNotResolved(opened.ErrorMessage!, host, port, opened.ConnectionNumber);
+        }
+
+        return RefusalBeforeConnecting(file, opened, events)
+            ?? TransferResult.Failure(opened.ExitCode, opened.ErrorMessage!);
     }
 
     // curl's UDP socket opens without contacting the server, so the file name checks of its
