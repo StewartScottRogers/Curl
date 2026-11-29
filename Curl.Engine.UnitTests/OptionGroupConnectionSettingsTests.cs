@@ -10,11 +10,18 @@ namespace Curl.Engine;
 /// <c>--proxy-cert-type</c> or <c>--proxy-key-type</c> differ only in letter case read equal
 /// settings, and so share a pooled connection, as curl 8.22.0's <c>match_ssl_primary_config</c>
 /// compares them with <c>curl_strequal</c> (<c>lib/vtls/vtls_config.c</c>, BL-2974), while
-/// different types do not.
+/// different types do not. Two groups differing only in <c>--no-alpn</c> read equal settings too,
+/// as curl 8.22.0's <c>Curl_ssl_conn_config_match</c> leaves ALPN out (BL-6134, ADR-1492).
 /// </summary>
 [TestClass]
 public sealed class OptionGroupConnectionSettingsTests
 {
+    [TestMethod]
+    public void Of_GroupsDifferingOnlyInNoAlpn_AreEqual() =>
+        Assert.AreEqual(
+            SettingsOf(new EasyTlsOptions(), new EasyHttpOptions { SslEnableAlpn = true }),
+            SettingsOf(new EasyTlsOptions(), new EasyHttpOptions { SslEnableAlpn = false }));
+
     [TestMethod]
     public void Of_CertificateTypesDifferingOnlyInCase_AreEqual() =>
         Assert.AreEqual(SettingsOf(Origin(certificateType: "PEM")), SettingsOf(Origin(certificateType: "pem")));
@@ -49,6 +56,6 @@ public sealed class OptionGroupConnectionSettingsTests
     private static EasyTlsOptions Proxy(string? certificateType, string? keyType) =>
         new() { Proxy = new TlsPeerOptions { Certificate = "client.pem", CertificateType = certificateType, KeyType = keyType } };
 
-    private static OptionGroupConnectionSettings SettingsOf(EasyTlsOptions tls) =>
-        OptionGroupConnectionSettings.Of(new EngineToolOptions(false, false, null, null), new EasyNetworkOptions(), tls, new EasyHttpOptions(), new EasyProxyOptions());
+    private static OptionGroupConnectionSettings SettingsOf(EasyTlsOptions tls, EasyHttpOptions? http = null) =>
+        OptionGroupConnectionSettings.Of(new EngineToolOptions(false, false, null, null), new EasyNetworkOptions(), tls, http ?? new EasyHttpOptions(), new EasyProxyOptions());
 }
