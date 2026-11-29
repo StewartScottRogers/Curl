@@ -1,4 +1,4 @@
-# ADR-1492: --no-alpn does not stop reuse of a connection across --next groups
+# ADR-1496: --no-alpn does not stop reuse of a connection across --next groups
 
 - **Status:** Accepted
 - **Date:** 2026-11-28

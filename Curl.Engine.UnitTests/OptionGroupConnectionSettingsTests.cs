@@ -11,7 +11,7 @@ namespace Curl.Engine;
 /// settings, and so share a pooled connection, as curl 8.22.0's <c>match_ssl_primary_config</c>
 /// compares them with <c>curl_strequal</c> (<c>lib/vtls/vtls_config.c</c>, BL-2974), while
 /// different types do not. Two groups differing only in <c>--no-alpn</c> read equal settings too,
-/// as curl 8.22.0's <c>Curl_ssl_conn_config_match</c> leaves ALPN out (BL-6134, ADR-1492).
+/// as curl 8.22.0's <c>Curl_ssl_conn_config_match</c> leaves ALPN out (BL-6134, ADR-1496).
 /// </summary>
 [TestClass]
 public sealed class OptionGroupConnectionSettingsTests

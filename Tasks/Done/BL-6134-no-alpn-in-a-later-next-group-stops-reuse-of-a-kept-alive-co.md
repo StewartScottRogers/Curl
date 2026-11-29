@@ -28,7 +28,7 @@ Found by BL-6115. curl 8.22.0 (Windows) prints `[1 P][0 P]` for `-w "[%{num_conn
 
 ## Notes
 
-- `OptionGroupConnectionSettings.Of` now leaves `UseAlpn` on in both `Tls` and `ProxyTls`, so `--no-alpn` is not compared (ADR-1492). The signature is unchanged, so nothing outside `touches` changed.
+- `OptionGroupConnectionSettings.Of` now leaves `UseAlpn` on in both `Tls` and `ProxyTls`, so `--no-alpn` is not compared (ADR-1496). The signature is unchanged, so nothing outside `touches` changed.
 - Built `curl.exe` against `Record-CurlExchange.ps1 -HoldOpenMilliseconds 3000 -AnswerHeldRequests 1` printed `[1 57869][0 57869]`.
 - `dotnet build`: 0 warnings, 0 errors. Fast tests: exit 0. `Measure-CodeQuality.ps1 -Library Curl.Engine.UnitLibrary`: 0 failing members.
 

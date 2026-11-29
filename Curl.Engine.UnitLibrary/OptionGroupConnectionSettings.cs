@@ -20,7 +20,7 @@ namespace Curl.Engine;
 /// connection speaks with the versions the asking group allows, which the pool does
 /// (<see cref="PoolingConnector.ReusableHttpVersions" />, ADR-1491). Nor is <c>--no-alpn</c>, which
 /// <c>Curl_ssl_conn_config_match</c> leaves out, so a group given it reuses a connection one without it
-/// opened, over TLS or not (ADR-1492).
+/// opened, over TLS or not (ADR-1496).
 /// </summary>
 /// <param name="Tls">The origin's TLS options (<see cref="TlsClientOptionsMapping.Of" />).</param>
 /// <param name="ProxyTls">The HTTPS proxy's TLS options (<see cref="TlsClientOptionsMapping.ProxyOf" />).</param>
