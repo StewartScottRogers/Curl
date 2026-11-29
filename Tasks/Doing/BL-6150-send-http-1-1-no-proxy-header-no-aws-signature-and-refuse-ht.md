@@ -39,3 +39,4 @@ curl's tool sets these HTTP options only for an `http` or `https` URL (ADR-1500,
 ## Log
 
 - 2026-11-29: Created.
+- 2026-11-29: Backlog -> Doing. Criteria at claim: 5a2963b5 a1887ea5 d08bff81 3d836d5e.
