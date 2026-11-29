@@ -1,5 +1,5 @@
 ---
-id: BL-6134
+id: BL-6137
 title: --libcurl on Linux and macOS omits CURLOPT_CAPATH and CURLOPT_PROXY_CAPATH, which curl writes
 priority: Low
 assignee: Claude
@@ -10,7 +10,7 @@ requirement: none
 created: 2026-11-28
 completed:
 ---
-# BL-6134 — --libcurl on Linux and macOS omits CURLOPT_CAPATH and CURLOPT_PROXY_CAPATH, which curl writes
+# BL-6137 — --libcurl on Linux and macOS omits CURLOPT_CAPATH and CURLOPT_PROXY_CAPATH, which curl writes
 
 ## Goal
 

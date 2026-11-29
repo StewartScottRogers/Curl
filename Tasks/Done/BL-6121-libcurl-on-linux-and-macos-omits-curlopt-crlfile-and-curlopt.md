@@ -48,7 +48,7 @@ that with real curl before changing them. Measure the lines' order among the oth
   platforms' output is tested on every platform. The Schannel-pinning tests now pass `isWindows: true`;
   without that their two `crlfile` rows would fail on Linux and macOS. No ADR: this only matches the
   platform's curl.
-- Filed BL-6134: the OpenSSL build also writes `CAPATH` and `PROXY_CAPATH`, which Curl omits.
+- Filed BL-6137: the OpenSSL build also writes `CAPATH` and `PROXY_CAPATH`, which Curl omits.
 - `Measure-CodeQuality.ps1 -Library Curl.Cli.UnitLibrary`: 0 failing members.
 
 ## Log
