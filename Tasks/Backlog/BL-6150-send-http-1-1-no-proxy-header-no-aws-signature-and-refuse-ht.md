@@ -1,5 +1,5 @@
 ---
-id: BL-6147
+id: BL-6150
 title: Send HTTP/1.1, no --proxy-header, no AWS signature and refuse HTTP/0.9 for an ftp URL forwarded through a proxy, as curl does
 priority: Low
 assignee: Claude
@@ -10,7 +10,7 @@ requirement: none
 created: 2026-11-29
 completed:
 ---
-# BL-6147 — Send HTTP/1.1, no --proxy-header, no AWS signature and refuse HTTP/0.9 for an ftp URL forwarded through a proxy, as curl does
+# BL-6150 — Send HTTP/1.1, no --proxy-header, no AWS signature and refuse HTTP/0.9 for an ftp URL forwarded through a proxy, as curl does
 
 ## Goal
 
