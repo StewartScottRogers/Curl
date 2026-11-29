@@ -40,7 +40,7 @@ one waiting for a response) before changing the delay, and see ADR-1515.
   files. No task in Doing on origin/work/dark-factory named them; RunningTransferState.cs (BL-6159) and
   ParallelStart.cs (BL-6166) were avoided.
 - Task command line and the stalled HTTP, HTTPS, FTP, proxy and SOCKS cases give curl's exit codes per urlnum.
-  Report line order differs when a connecting transfer ends after an aborted one: filed as BL-6173.
+  Report line order differs when a connecting transfer ends after an aborted one: filed as BL-6175.
 - Quality run (Curl.Console) found one uncovered branch in `ParallelRun.HasAborted`; it was removed by
   simplifying the method (not measured again). Build clean, fast tests of all 115 projects pass.
 

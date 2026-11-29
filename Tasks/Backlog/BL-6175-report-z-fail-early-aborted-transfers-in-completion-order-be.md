@@ -1,5 +1,5 @@
 ---
-id: BL-6173
+id: BL-6175
 title: Report -Z --fail-early aborted transfers in completion order, before a connecting transfer that ends later
 priority: Low
 assignee: Claude
@@ -10,7 +10,7 @@ requirement: none
 created: 2026-11-29
 completed:
 ---
-# BL-6173 — Report -Z --fail-early aborted transfers in completion order, before a connecting transfer that ends later
+# BL-6175 — Report -Z --fail-early aborted transfers in completion order, before a connecting transfer that ends later
 
 ## Goal
 
