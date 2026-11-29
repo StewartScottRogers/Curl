@@ -1,5 +1,5 @@
 ---
-id: BL-6137
+id: BL-6141
 title: time_starttransfer of a successful dict transfer and of a ws transfer -m ends after the 101 differs from curl
 priority: Low
 assignee: Claude
@@ -10,7 +10,7 @@ requirement: none
 created: 2026-11-29
 completed:
 ---
-# BL-6137 — time_starttransfer of a successful dict transfer and of a ws transfer -m ends after the 101 differs from curl
+# BL-6141 — time_starttransfer of a successful dict transfer and of a ws transfer -m ends after the 101 differs from curl
 
 ## Goal
 
