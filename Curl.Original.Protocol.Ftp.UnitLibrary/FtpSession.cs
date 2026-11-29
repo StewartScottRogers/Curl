@@ -84,7 +84,8 @@ namespace Curl.Original.Protocol.Ftp;
 /// A file download honours <c>-r</c> and <c>-C</c> through <see cref="FtpDownloadWindow" />:
 /// a non-zero offset sends <c>REST</c> before <c>RETR</c> (exit 31, with no <c>QUIT</c>,
 /// when it is refused; exit 36 when it lies past the <c>SIZE</c> count), and a range with
-/// a byte limit stops reading at the limit and sends <c>ABOR</c> before <c>QUIT</c>. With
+/// a byte limit stops reading at the limit, sends <c>ABOR</c>, closes the data connection and
+/// reads the reply before <c>QUIT</c>. With
 /// <c>-I</c> no data connection is opened: a file sends <c>MDTM</c>, <c>TYPE I</c>,
 /// <c>SIZE</c> and <c>REST 0</c> and writes curl's <c>Last-Modified</c>,
 /// <c>Content-Length</c> and <c>Accept-ranges</c> lines to the header output; a directory
@@ -2703,7 +2704,7 @@ internal sealed class FtpSession(
         }
 
         ReportRememberedDirectory();
-        await AbortRangeAsync().ConfigureAwait(false);
+        await AbortRangeAsync(downloadOpened: true).ConfigureAwait(false);
         context.Events.ReportInfo(FtpTransferMessages.PartialDownloadClosing);
         (FtpQuoteCommand Command, int Code)? refused = await RunPostQuotesAsync().ConfigureAwait(false);
         context.Events.ReportInfo(FtpTransferMessages.ShuttingDownConnection(controlName.Number));
@@ -2928,14 +2929,32 @@ internal sealed class FtpSession(
 
     /// <summary>
     /// Sends <c>ABOR</c> when the window has a byte limit, as curl does once the outcome is
-    /// decided.
+    /// decided, and reads its reply.
     /// </summary>
-    private async ValueTask AbortRangeAsync()
+    /// <param name="downloadOpened">
+    /// Whether <c>RETR</c> opened a download, whose data connection is then closed before the reply is read.
+    /// </param>
+    private async ValueTask AbortRangeAsync(bool downloadOpened = false)
     {
-        if (window.MaxDownload is not null && await SendIgnoringReplyAsync("ABOR", trace.ClosingDataConnection).ConfigureAwait(false) is { } aborted)
+        if (window.MaxDownload is not null && await SendIgnoringReplyAsync("ABOR", () => CloseAbortedDataConnectionAsync(downloadOpened)).ConfigureAwait(false) is { } aborted)
         {
             trace.TransferReplyRead(aborted);
             lastReplyCode = aborted.Code;
+        }
+    }
+
+    /// <summary>
+    /// Writes the <c>--trace-config ftp</c> line for the closing data connection once <c>ABOR</c>
+    /// is sent, and closes the connection of an opened download, as curl's <c>ftp_done</c> does:
+    /// vsftpd answers a TLS download's <c>ABOR</c> only after that close (BL-6110). Before
+    /// <c>RETR</c> the connection carries no TLS yet and is closed when the session is disposed.
+    /// </summary>
+    private async ValueTask CloseAbortedDataConnectionAsync(bool downloadOpened)
+    {
+        trace.ClosingDataConnection();
+        if (downloadOpened)
+        {
+            await CloseDataConnectionAsync().ConfigureAwait(false);
         }
     }
 
@@ -3093,14 +3112,14 @@ internal sealed class FtpSession(
     /// The reply, or <see langword="null" /> when the command could not be sent or no
     /// complete reply of a readable size arrived.
     /// </returns>
-    private async ValueTask<FtpReply?> SendIgnoringReplyAsync(string command, Action? afterSent = null)
+    private async ValueTask<FtpReply?> SendIgnoringReplyAsync(string command, Func<ValueTask>? afterSent = null)
     {
         if (await control.SendAsync(command).ConfigureAwait(false) is not null)
         {
             return null;
         }
 
-        afterSent?.Invoke();
+        await (afterSent?.Invoke() ?? ValueTask.CompletedTask).ConfigureAwait(false);
 
         try
         {

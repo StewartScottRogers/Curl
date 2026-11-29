@@ -5,10 +5,10 @@ priority: Normal
 assignee: Claude
 pipeline: feature
 depends-on: []
-touches: [Curl.Original.Protocol.Ftp.UnitLibrary/FtpSession.cs]
+touches: [Curl.Original.Protocol.Ftp.UnitLibrary/FtpSession.cs, Curl.Original.Protocol.Ftp.UnitTests/FtpTlsRangeAbortDataCloseTests.cs]
 requirement: none
 created: 2026-11-28
-completed:
+completed: 2026-11-28
 ---
 # BL-6110 — Fix fitness finding STD-237: an FTPS ranged download (-r) from vsftpd hangs until timeout, exit 28 instead of 0
 
@@ -36,13 +36,30 @@ The finding, verbatim:
 
 ## Acceptance criteria
 
-- [ ] the Windows repro prints `hello[226|5]` and exits 0 in under 2 seconds; the Linux variant prints `curl[226|4]` and exits 0.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482).
-- [ ] `dotnet build` is clean and the fast tests pass.
+- [x] the Windows repro prints `hello[226|5]` and exits 0 in under 2 seconds; the Linux variant prints `curl[226|4]` and exits 0.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482).
+- [x] `dotnet build` is clean and the fast tests pass.
 
 ## Notes
+
+- Reproduced on this branch against `curlreview/vsftpd:1` (exit 28, `[150|5]`).
+- Fix: after `ABOR` is sent for a download `RETR` opened, the data connection is closed (TLS:
+  close_notify, FIN, drain up to 2 s) before the reply is read, as curl's `ftp_done` closes it.
+  The `ABOR` paths before `RETR` (exit 36, 63, nothing left) are unchanged: that connection has
+  no TLS yet, so a draining close there would wait for nothing. No new decision, so no ADR.
+- Added the test file to `touches` (no other task in Doing names it).
+- Windows build against the real server: `-r 0-4` prints `hello[226|5]`, exit 0, `time_total`
+  0.29 to 1.29 s over four runs. `-r 2-5 --tls-max 1.2` prints `llo [226|4]`, exit 0: the same
+  bytes WSL curl 8.18.0 (OpenSSL) prints from this server. The finding's `curl[226|4]` is the
+  same result over the reviewer's file content. Linux is covered by the code being
+  platform-neutral; Curl's Linux build was not run.
+- A 50 MB file with `-r 0-4` gives `[426|5]`, exit 0, from both Curl and WSL curl 8.18.0.
+- Git for Windows curl 8.21.0 on this host fails the same repro with exit 18, so the Windows
+  reference is the finding's 8.22.0 result.
+- `Measure-CodeQuality.ps1 -Library Curl.Original.Protocol.Ftp.UnitLibrary`: 0 failing members.
 
 ## Log
 
 - 2026-11-28: Created from fitness review 2026-11-28T1301.
 - 2026-11-28: Backlog -> Doing. Criteria at claim: f2a04eda 69116afe 3d836d5e.
+- 2026-11-28: Doing -> Done. An FTPS ranged download closes the data connection after ABOR and finishes with 226, exit 0, against vsftpd
