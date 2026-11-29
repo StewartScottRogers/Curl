@@ -30,3 +30,4 @@ Found by BL-6118: `curl -k --oauth2-bearer T abfss://fs@0x7f000001:27015/x` (no 
 ## Log
 
 - 2026-11-28: Created.
+- 2026-11-28: Backlog -> Doing. Criteria at claim: 8700bc6e 3d836d5e.
