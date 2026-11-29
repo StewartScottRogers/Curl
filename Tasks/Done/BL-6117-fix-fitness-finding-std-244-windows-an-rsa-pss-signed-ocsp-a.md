@@ -8,7 +8,7 @@ depends-on: [BL-6106]
 touches: [Curl.Tls.UnitLibrary/OcspSignatureAlgorithm.cs, Curl.Tls.UnitLibrary/OcspStapleVerifier.cs, Curl.Tls.UnitTests/OcspSchannelMaskHashTests.cs]
 requirement: none
 created: 2026-11-28
-completed:
+completed: 2026-11-29
 ---
 # BL-6117 — Fix fitness finding STD-244: Windows: an RSA-PSS-signed OCSP answer whose MGF1 hash differs from the signature hash is used, where Windows reports the status unknown
 
@@ -38,9 +38,9 @@ The finding, verbatim:
 
 ## Acceptance criteria
 
-- [ ] the repro exits 60 "the revocation status is unknown"; `z_p384` still exits 0.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482).
-- [ ] `dotnet build` is clean and the fast tests pass.
+- [x] the repro exits 60 "the revocation status is unknown"; `z_p384` still exits 0.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482).
+- [x] `dotnet build` is clean and the fast tests pass.
 
 ## Notes
 
@@ -59,9 +59,23 @@ The finding, verbatim:
   status is unknown" or for `--ssl-revoke-best-effort`.
 - Record the decision in an ADR when building it.
 
+- 2026-11-29 (lane 1): built it. `OcspStapleVerifier.Verifies` takes `forSchannel` (threaded through
+  `CheckResponder`, `IsAuthorised` and `IsDelegatedBy`) and, for Schannel, refuses an RSASSA-PSS rule
+  whose MGF1 hash differs from its hash (`MasksWithAnotherHash`). Chose to test the rule in the verifier
+  rather than change `OcspSignatureAlgorithm.FindRule`: same effect, no signature change there, and
+  `--cert-status` keeps OpenSSL's rule. Decision recorded in ADR-1501.
+- Repro criterion: the anchor OCSP path (`ServerCertificateVerification.AnchorOcsp.cs:37`) maps every
+  status but Good and Revoked to no answer, which is curl's "revocation status is unknown" (exit 60,
+  passing under `--ssl-revoke-best-effort`); `OcspSchannelMaskHashTests` pins `SignatureInvalid` for
+  the three mismatched shapes of the finding and Good for the matched `z_p384`/`z_p512` shapes. The
+  reviewer's Docker/PKI end-to-end setup was not rebuilt here; REF behaviour is the finding's measurement.
+- Platform: the new test builds certificates in memory with the BCL and opens no file or socket.
+- Measure-CodeQuality -Library Curl.Tls.UnitLibrary: 0 failing members. Fast tests: 115 projects passed.
+
 ## Log
 
 - 2026-11-28: Created from fitness review 2026-11-28T1301.
 - 2026-11-28: Backlog -> Doing. Criteria at claim: ce2d5cc3 69116afe 3d836d5e.
 - 2026-11-28: Doing -> Backlog. Needs Curl.Tls.UnitLibrary/OcspStapleVerifier.cs, which BL-6106 holds in Doing; the plan is under Notes
 - 2026-11-29: Backlog -> Doing. Criteria at claim: ce2d5cc3 69116afe 3d836d5e.
+- 2026-11-29: Doing -> Done. Windows' OCSP revocation check treats an RSASSA-PSS answer whose MGF1 hash differs from its hash as unverifiable, so the status is unknown as with Schannel
