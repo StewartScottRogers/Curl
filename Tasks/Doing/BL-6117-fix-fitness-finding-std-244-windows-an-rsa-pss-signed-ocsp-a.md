@@ -64,3 +64,4 @@ The finding, verbatim:
 - 2026-11-28: Created from fitness review 2026-11-28T1301.
 - 2026-11-28: Backlog -> Doing. Criteria at claim: ce2d5cc3 69116afe 3d836d5e.
 - 2026-11-28: Doing -> Backlog. Needs Curl.Tls.UnitLibrary/OcspStapleVerifier.cs, which BL-6106 holds in Doing; the plan is under Notes
+- 2026-11-29: Backlog -> Doing. Criteria at claim: ce2d5cc3 69116afe 3d836d5e.
