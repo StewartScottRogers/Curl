@@ -32,7 +32,7 @@ public sealed class WebTransportCloseTests
         {
             using WebTransportReferenceServer server = WebTransportRun.Server(new WebTransportServerScript { CloseSession = new WebTransportCloseSession(7, "going away") });
 
-            CurlRunResult result = await WebTransportRun.RunAsync(server, WebTransportRun.Url, "-m", "3", "-d", "hi");
+            CurlRunResult result = await WebTransportRun.RunAsync(server, WebTransportRun.Url, "-d", "hi");
 
             WebTransportRun.AssertFailed(result, 56, "The server closed the WebTransport session: code 7, going away");
             Assert.IsEmpty(server.Capsules);
