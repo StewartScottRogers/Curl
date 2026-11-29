@@ -317,7 +317,7 @@ public sealed class CurlCommandRunnerEtagTests
     }
 
     [TestMethod]
-    public async Task RunAsync_EtagSaveFileCannotBeCreatedInAParallelRun_ExitsWith26()
+    public async Task RunAsync_EtagSaveFileCannotBeCreatedInAParallelRun_ExitsWith0AndPrintsNothing()
     {
         files.UnwritablePaths.Add("nodir/x.txt");
         Diagnostics.Arrange("unwritable path", "nodir/x.txt");
@@ -325,14 +325,11 @@ public sealed class CurlCommandRunnerEtagTests
 
         int exitCode = await RunAsync(["-sS", "-Z", "--etag-save", "nodir/x.txt", Url], http);
 
-        Diagnostics.Assert("exit code", (int)CurlExitCode.ReadError, exitCode);
-        Diagnostics.Assert(
-            "stderr",
-            "curl: no transfer performed\n",
-            StandardErrorText.Replace("\r\n", "\n", StringComparison.Ordinal));
+        Diagnostics.Assert("exit code", 0, exitCode);
+        Diagnostics.Assert("stderr", string.Empty, StandardErrorText);
         Diagnostics.Assert("transfers started", 0, http.Contexts.Count);
-        Assert.AreEqual((int)CurlExitCode.ReadError, exitCode);
-        Assert.AreEqual("curl: no transfer performed" + NewLine, StandardErrorText);
+        Assert.AreEqual(0, exitCode);
+        Assert.AreEqual(string.Empty, StandardErrorText);
         Assert.IsEmpty(http.Contexts);
     }
 

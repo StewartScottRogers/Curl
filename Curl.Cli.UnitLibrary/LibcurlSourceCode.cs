@@ -120,8 +120,9 @@ public static partial class LibcurlSourceCode
     /// tool fails to set (<see cref="LibcurlTransfer.SshKnownHostsFileMissing" />) or whose <c>-F</c> form cannot
     /// be built ends the transfers at that option, and one whose <c>-T</c> file cannot be opened ends them after
     /// its option lines, all without its list of options or <c>curl_easy_perform</c>; one that ended before any
-    /// option was set writes nothing (<see cref="LibcurlTransfer.SetupFailure" />). The source is the one curl
-    /// writes on the platform this process runs on.
+    /// option was set writes nothing, and one performed with no option set only its <c>curl_easy_perform</c>
+    /// (<see cref="LibcurlTransfer.SetupFailure" />). The source is the one curl writes on the platform this process
+    /// runs on.
     /// </summary>
     /// <param name="transfers">Each transfer and its facts.</param>
     /// <returns>The source text, every line ending in <c>\n</c>.</returns>
@@ -166,6 +167,13 @@ public static partial class LibcurlSourceCode
         List<string> body = [];
         foreach (LibcurlTransfer transfer in transfers.Where(transfer => transfer.SetupFailure != LibcurlSetupFailure.BeforeAnyOption))
         {
+            if (transfer.SetupFailure == LibcurlSetupFailure.PerformedWithNoOptionSet)
+            {
+                // The footer of a transfer's list of options, without the comment it closes.
+                body.AddRange([UngeneratableOptionFooterLines[0], .. UngeneratableOptionFooterLines[3..]]);
+                continue;
+            }
+
             List<string> transferLines = TransferLines(transfer, variables, isWindows);
             int failed = transferLines.IndexOf(SetoptsStopHere);
             if (failed >= 0)

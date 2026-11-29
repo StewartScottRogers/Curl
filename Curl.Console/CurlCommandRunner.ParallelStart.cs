@@ -21,7 +21,8 @@ internal sealed partial class CurlCommandRunner
     /// <param name="transfer">The transfer.</param>
     /// <returns>
     /// <see langword="true" /> when a result that ends the run without <c>--fail-early</c> has stopped
-    /// every further start.
+    /// every further start, or the transfer is the last one reported after a <c>--fail-early</c> failure
+    /// (<see cref="DeferReportOfEarlyFailure" />).
     /// </returns>
     private Task<bool> StartInParallelAsync(
         ParallelRun run,
@@ -94,10 +95,10 @@ internal sealed partial class CurlCommandRunner
             return true;
         }
 
+        bool isPastParallelMax = run.CountStartAndTellWhetherPastParallelMax();
         if (run.HasFailedEarly && !run.IsStartingBehindFatalSession)
         {
-            DeferReportOfEarlyFailure(run, dispatch, options, transfer, state);
-            return false;
+            return DeferReportOfEarlyFailure(run, dispatch, options, transfer, state, isPastParallelMax);
         }
 
         if (await SkipsAtEtagSetupAsync(dispatch, options, transfer, state).ConfigureAwait(false))
@@ -124,23 +125,38 @@ internal sealed partial class CurlCommandRunner
     /// <summary>
     /// Leaves the report of a transfer <c>-Z</c> kept from starting once a failure ended the run: aborted
     /// (exit 42) when the failure is fatal and <c>--fail-early</c> was not given, as curl aborts every other
-    /// transfer, otherwise skipped with the first failure's code (BL-5386).
+    /// transfer, otherwise skipped with the first failure's code (BL-5386). curl 8.22.0 sets up only
+    /// <c>--parallel-max</c> plus one transfers ahead, so under <c>--fail-early</c> a skipped transfer past
+    /// <c>--parallel-max</c> is the last one reported, as
+    /// <see cref="RunningTransferState.NeverAddedAfterEarlyFailure" />, and no later one is set up (BL-6163,
+    /// ADR-1515).
     /// </summary>
     /// <param name="run">The run.</param>
     /// <param name="dispatch">What the transfer would go through.</param>
     /// <param name="options">The transfer's option group.</param>
     /// <param name="transfer">The transfer.</param>
     /// <param name="state">The transfer's state.</param>
-    private void DeferReportOfEarlyFailure(ParallelRun run, TransferDispatch dispatch, CommandLineOptions options, UrlTransfer transfer, RunningTransferState state)
+    /// <param name="isPastParallelMax">Whether the transfer comes after the run's first <c>--parallel-max</c>.</param>
+    /// <returns><see langword="true" /> when no later transfer is to be set up.</returns>
+    private bool DeferReportOfEarlyFailure(ParallelRun run, TransferDispatch dispatch, CommandLineOptions options, UrlTransfer transfer, RunningTransferState state, bool isPastParallelMax)
     {
         TransferResult first = run.FirstFailure!;
         state.EndedBeforeBeingPerformed = true;
+        bool abortsAsFatal = !options.FailEarly && IsFatalFailure(first);
+        bool isLastReported = isPastParallelMax && !abortsAsFatal;
+        if (isLastReported)
+        {
+            NoteNeverAddedAfterEarlyFailure(options, transfer, state);
+        }
+
         run.DeferReport(
             transfer.TransferId,
-            !options.FailEarly && IsFatalFailure(first)
+            abortsAsFatal
                 ? () => ReportAsync(dispatch, options, transfer, state, AbortedResultOf(state), transfer.Url, UrlSchemeGuesser.AddScheme(transfer.Url, options.DefaultProtocol))
                 : () => ReportSkippedAsync(dispatch, options, transfer, state, first));
+        return isLastReported;
     }
+
     /// <summary>
     /// Performs one transfer of a <c>-Z</c> run, then, holding the run's <see cref="writeGate" />,
     /// records how it ended and writes its report (<see cref="EndParallelTransferAsync" />). A transfer

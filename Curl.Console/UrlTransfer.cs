@@ -70,7 +70,18 @@ internal sealed class UrlTransfer
         return true;
     }
 
-    /// <summary>Creates the transfer of one URL a glob expanded to, its <c>-o</c> name already resolved.</summary>
+    /// <summary>
+    /// Creates a transfer curl sets up with no URL: an empty URL, no <c>-T</c> file and no <c>-o</c> name, paired with
+    /// the group's first output entry (BL-6162).
+    /// </summary>
+    /// <param name="options">The transfer's option group.</param>
+    /// <param name="urlNumber">The <c>%{urlnum}</c> it prints.</param>
+    /// <param name="transferId">The <c>%{xfer_id}</c> it prints.</param>
+    /// <returns>The transfer.</returns>
+    internal static UrlTransfer WithNoUrl(CommandLineOptions options, int urlNumber, long transferId) =>
+        new(options, urlIndex: 0, urlNumber, transferId, string.Empty, uploadFile: null, outputFileName: null);
+
+    /// <summary>Creates a transfer, its <c>-o</c> name already resolved.</summary>
     private UrlTransfer(
         CommandLineOptions options,
         int urlIndex,
@@ -98,8 +109,23 @@ internal sealed class UrlTransfer
     /// <summary>Gets the run-wide number of the command-line URL, printed by <c>%{urlnum}</c>.</summary>
     internal int UrlNumber { get; }
 
-    /// <summary>Gets the run-wide zero-based number of the transfer, printed by <c>%{xfer_id}</c>.</summary>
-    internal long TransferId { get; }
+    /// <summary>
+    /// Gets the run-wide zero-based number of the transfer, printed by <c>%{xfer_id}</c>; -1 for one
+    /// <see cref="WithoutTransferNumber" /> made.
+    /// </summary>
+    internal long TransferId { get; private set; }
+
+    /// <summary>
+    /// Copies the transfer as one curl never numbered, for the report of one it stopped setting up before it became
+    /// a transfer.
+    /// </summary>
+    /// <returns>The copy, whose <see cref="TransferId" /> is -1.</returns>
+    internal UrlTransfer WithoutTransferNumber()
+    {
+        UrlTransfer copy = (UrlTransfer)MemberwiseClone();
+        copy.TransferId = -1;
+        return copy;
+    }
 
     /// <summary>Gets the URL as the glob expanded it, before any scheme is guessed or IPFS gateway applied.</summary>
     internal string Url { get; }

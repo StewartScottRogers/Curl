@@ -75,6 +75,19 @@ public sealed class UpstreamTest1275ScriptTests
         Assert.AreEqual(0, UpstreamTest1275Script.Check(root).ExitCode);
     }
 
+    // The patterns run with no match timeout (ADR-1513), so a line long enough to stall a pattern that took more than
+    // linear time in it would never finish here.
+    [TestMethod]
+    public void Check_AVeryLongLineOfPeriodsAndSpaces_IsReadToItsLowercaseWord()
+    {
+        string line = "Start" + string.Concat(Enumerable.Repeat(".     ", 100_000)) + "end";
+        Write("a.md", line + "\n");
+
+        UpstreamTest1275Script.Result result = UpstreamTest1275Script.Check(root);
+
+        StringAssert.StartsWith(result.Error, $"{root}/a.md:1:{line.Length - 7}:error: lowercase end after period\n");
+    }
+
     [TestMethod]
     public void Check_FrontMatterIndentedLinesAndFences_AreSkipped()
     {

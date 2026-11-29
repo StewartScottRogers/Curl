@@ -2,6 +2,7 @@ using Curl.Cli;
 using Curl.Core.Multipart;
 using Curl.Engine;
 using Curl.Protocol.Abstractions;
+using Libcurl.Misc.ErrorText;
 using EasyMimeBody = Curl.Api.Options.Http.EasyMimeBody;
 
 namespace Curl.Console;
@@ -17,10 +18,11 @@ internal sealed partial class CurlCommandRunner
 
     /// <summary>
     /// Holds a transfer of a <c>-Z</c> run's first batch unstarted, as curl 8.22.0 sets up
-    /// <c>--parallel-max</c> plus one transfers before it performs any: its <c>-D</c> file and then its <c>-T</c>
-    /// file are opened now, and one that cannot be opened abandons the batch
+    /// <c>--parallel-max</c> plus one transfers before it performs any: its <c>-D</c> file is opened, its
+    /// <c>--create-dirs</c> output directories are made and then its <c>-T</c> file is opened and its <c>-F</c> form
+    /// built now, and one of these that fails abandons the batch
     /// (<see cref="ParallelRun.AbandonFirstBatchAsync" />), this transfer included, after curl's lines naming the
-    /// file. Once the batch is complete its transfers start (BL-3699 Notes, BL-6145).
+    /// file or directory. Once the batch is complete its transfers start (BL-3699 Notes, BL-6145, BL-6158).
     /// </summary>
     /// <param name="run">The run.</param>
     /// <param name="dispatch">Performs the transfer with the handler for its scheme, after its warning lines.</param>
@@ -37,13 +39,24 @@ internal sealed partial class CurlCommandRunner
     {
         bool batchIsComplete = run.HoldInFirstBatch(
             () => StartNowInParallelAsync(run, dispatch, options, transfer, state),
-            failure => ReportAbandonedInFirstBatchAsync(dispatch, options, transfer, state, failure));
+            failure => state.OutputDirectoryCouldNotBeMade
+                ? ReportUnmadeOutputDirectoryAsync(dispatch, options, transfer, state, failure)
+                : ReportAbandonedInFirstBatchAsync(dispatch, options, transfer, state, failure));
         if (await HeaderFileSetupFailureAsync(options, transfer, state).ConfigureAwait(false) is { } headerFailure)
         {
             stateWhoseHeaderFileAbandonedFirstBatch = state;
 
             // Unlike a -T file, a -D file of the batch's extra transfer starts none of the others (measured, BL-6145).
             await run.AbandonFirstBatchAsync(headerFailure).ConfigureAwait(false);
+            return true;
+        }
+
+        if (await OutputDirectorySetupFailureAsync(options, transfer, state).ConfigureAwait(false) is { } directoryFailure)
+        {
+            stateWhoseSetupAbandonedFirstBatch = state;
+
+            // As for a -D file, the batch's extra transfer failing here starts none of the others (measured, BL-6158).
+            await run.AbandonFirstBatchAsync(directoryFailure).ConfigureAwait(false);
             return true;
         }
 
@@ -101,6 +114,84 @@ internal sealed partial class CurlCommandRunner
 
         return failure;
     }
+
+    /// <summary>
+    /// Makes the <c>--create-dirs</c> directories of the output file of a transfer in a <c>-Z</c> run's first batch,
+    /// as curl 8.22.0 makes them while setting the transfer up, after its <c>-D</c> file and before its <c>-T</c> and
+    /// <c>-F</c> files. One that cannot be made is reported as the transfer reports it
+    /// (<see cref="ReportCannotCreateDirectoryAsync" />).
+    /// </summary>
+    /// <param name="options">The transfer's option group.</param>
+    /// <param name="transfer">The transfer.</param>
+    /// <param name="state">The transfer's state.</param>
+    /// <returns>
+    /// The failure, or <see langword="null" /> when the directories are there, <c>--create-dirs</c> was not given or
+    /// the body goes to no file.
+    /// </returns>
+    private async Task<TransferResult?> OutputDirectorySetupFailureAsync(
+        CommandLineOptions options,
+        UrlTransfer transfer,
+        RunningTransferState state)
+    {
+        if (!options.CreateDirectories
+            || OutputFileAtSetupOf(options, transfer) is not { } outputFile
+            || OutputFileDirectories.CreateLeadingDirectories(OutputPaths, outputFile, runsOnWindows) is not { } failure)
+        {
+            return null;
+        }
+
+        runningTransfer.Value = state;
+        state.OutputDirectoryCouldNotBeMade = true;
+        return await ReportCannotCreateDirectoryAsync(options, failure).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Names the file a transfer will save its body to, as far as its setup knows it: the <c>-o</c> name, whatever
+    /// the URL, or the remote name of a URL that parses (<see cref="ResolveOutputFile" />).
+    /// </summary>
+    /// <param name="options">The transfer's option group.</param>
+    /// <param name="transfer">The transfer.</param>
+    /// <returns>The file, or <see langword="null" /> when there is none to name.</returns>
+    private string? OutputFileAtSetupOf(CommandLineOptions options, UrlTransfer transfer)
+    {
+        if (transfer.OutputFileName is { } fileName)
+        {
+            return InOutputDirectory(options, fileName);
+        }
+
+        string url = QueryUrl.Append(UnperformedTransferUrlOf(options, transfer), options);
+        return TransferPerformer.TryParseTransferUrl(url, options.DisallowUsernameInUrl, QueryUrl.KeepsPathAsIs(options), out CurlUrl? parsed, out _)
+            ? ResolveOutputFile(options, transfer, parsed)
+            : null;
+    }
+
+    /// <summary>
+    /// Writes the report of the transfer whose <c>--create-dirs</c> directory abandoned a <c>-Z</c> run's first
+    /// batch. curl 8.22.0 stops before it numbers the transfer or hands its URL on, so <c>-w</c> prints
+    /// <c>%{xfer_id}</c> and <c>%{conn_id}</c> -1, <c>%{url}</c> as given and no <c>%{url_effective}</c>,
+    /// <c>%{filename_effective}</c> or <c>%{scheme}</c>; it writes none of the cleanup files and nothing in the
+    /// <c>--libcurl</c> source (measured 2026-11-29, BL-6158).
+    /// </summary>
+    /// <param name="dispatch">What the transfer would have gone through, with its cookies.</param>
+    /// <param name="options">The transfer's option group.</param>
+    /// <param name="transfer">The transfer.</param>
+    /// <param name="state">The transfer's state.</param>
+    /// <param name="failure">The failure that abandoned the batch.</param>
+    /// <returns>A task that completes when the report is written.</returns>
+    private Task ReportUnmadeOutputDirectoryAsync(
+        TransferDispatch dispatch,
+        CommandLineOptions options,
+        UrlTransfer transfer,
+        RunningTransferState state,
+        TransferResult failure) =>
+        ReportAsync(
+            dispatch,
+            options,
+            transfer.WithoutTransferNumber(),
+            state,
+            TransferResult.Failure(failure.ExitCode, CurlEasyErrorText.Of(failure.ExitCode)),
+            transfer.Url,
+            transferUrl: string.Empty);
 
     /// <summary>
     /// Sets up the <c>-F</c> form of an option group's first URL in a <c>-Z</c> run's first batch, as curl 8.22.0 sets

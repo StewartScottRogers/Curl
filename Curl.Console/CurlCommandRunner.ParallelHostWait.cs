@@ -40,15 +40,17 @@ internal sealed partial class CurlCommandRunner
         // socket prints its curl: (7) line before the meter draws.
         Running.ParallelProgress?.MarkLive(bindsInterface: options.Interface is not null || options.MultipathTcp);
         bool connectionStayedOpen = false;
+        bool failed = false;
         try
         {
             var ended = await TransferUrlAsync(dispatch, options, transfer).ConfigureAwait(false);
             connectionStayedOpen = ParallelHostQueue.ConnectionStayedOpen(ended.Result);
+            failed = !ended.Result.IsSuccess;
             return ended;
         }
         finally
         {
-            LeaveHost(run.Hosts, url, failsBeforeItsHost, connectionStayedOpen);
+            LeaveHost(run.Hosts, url, failsBeforeItsHost, connectionStayedOpen, failed);
         }
     }
 
@@ -57,7 +59,8 @@ internal sealed partial class CurlCommandRunner
     /// <param name="url">The transfer's URL, with its scheme.</param>
     /// <param name="failedBeforeItsHost">Whether it never waited for or counted at its host.</param>
     /// <param name="connectionStayedOpen">Whether its connection was kept for reuse.</param>
-    private static void LeaveHost(ParallelHostQueue hosts, string url, bool failedBeforeItsHost, bool connectionStayedOpen)
+    /// <param name="failed">Whether the transfer failed.</param>
+    private static void LeaveHost(ParallelHostQueue hosts, string url, bool failedBeforeItsHost, bool connectionStayedOpen, bool failed)
     {
         if (failedBeforeItsHost)
         {
@@ -65,7 +68,7 @@ internal sealed partial class CurlCommandRunner
         }
         else
         {
-            hosts.Leave(url, connectionStayedOpen);
+            hosts.Leave(url, connectionStayedOpen, failed);
         }
     }
 

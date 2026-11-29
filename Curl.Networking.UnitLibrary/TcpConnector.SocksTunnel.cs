@@ -88,7 +88,7 @@ public sealed partial class TcpConnector
                 proxy,
                 destination.Host,
                 destination.Port,
-                (host, port, token) => ResolveWithFailureReasonAsync(host, port, target, token),
+                (host, port, token) => ResolveForSocksAsync(host, port, proxy.Kind, target, token),
                 Socks5Authentication,
                 target.Events,
                 TracesSocksFilter ? target.Events : null,
@@ -107,11 +107,12 @@ public sealed partial class TcpConnector
     /// </summary>
     /// <summary>
     /// Writes a failed SOCKS4 or SOCKS4a handshake's message as a <c>-v</c> line, as curl 8.22.0's
-    /// <c>failf</c> does (measured, BL-3617); SOCKS5's failures already wrote theirs.
+    /// <c>failf</c> does (measured, BL-3617); SOCKS5's failures already wrote theirs. A destination that did not
+    /// resolve (exit 6) wrote only the resolve failure lines (<see cref="ResolveForSocksAsync" />, BL-6161).
     /// </summary>
     private static void ReportSocks4Failure(ITransferEvents events, ProxyEndpoint socks, ConnectResult failure)
     {
-        if (socks.Kind is ProxyKind.Socks4 or ProxyKind.Socks4a)
+        if (socks.Kind is ProxyKind.Socks4 or ProxyKind.Socks4a && failure.ExitCode != CurlExitCode.CouldntResolveHost)
         {
             events.ReportInfo(failure.ErrorMessage!);
         }

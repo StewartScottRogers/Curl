@@ -461,8 +461,8 @@ internal sealed partial class CurlCommandRunner(
 
     /// <summary>
     /// The result of a transfer skipped because its <c>--etag-save</c> file could not be created. It is
-    /// compared by reference: the transfer is not reported, and a run whose every transfer was skipped
-    /// ends with <see cref="NoTransferPerformedLine" /> and exit 26, as curl 8.21.0 does (measured
+    /// compared by reference: the transfer is not reported, and a run without <c>-Z</c> whose every transfer
+    /// was skipped ends with <see cref="NoTransferPerformedLine" /> and exit 26, as curl 8.21.0 does (measured
     /// 2026-09-29, BL-619 Notes).
     /// </summary>
     private static readonly TransferResult EtagSaveFileSkippedTransfer =
@@ -649,8 +649,8 @@ internal sealed partial class CurlCommandRunner(
     private HstsTransferPolicy? hsts;
 
     /// <summary>
-    /// Whether any transfer of the run has been reported (<see cref="ReportAsync" />); a run with none
-    /// whose transfers were skipped ends with <see cref="NoTransferPerformedLine" />.
+    /// Whether any transfer of the run has been reported (<see cref="ReportAsync" />); a run without
+    /// <c>-Z</c> with none whose transfers were skipped ends with <see cref="NoTransferPerformedLine" />.
     /// </summary>
     private bool anyTransferReported;
 

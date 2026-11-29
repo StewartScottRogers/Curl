@@ -77,10 +77,11 @@ internal static class Socks5Handshake
     }
 
     // curl 8.22.0's failf also writes the message as a -v line (measured, BL-3950); a failed
-    // GSS-API exchange has already written its own lines.
+    // GSS-API exchange has already written its own lines. A destination that did not resolve (exit 6)
+    // writes none here: the resolve itself writes curl's lines (measured, BL-6161).
     private static ConnectResult? EchoFailure(ConnectResult? failure, ITransferEvents events)
     {
-        if (failure is not null)
+        if (failure is not null && failure.ExitCode != CurlExitCode.CouldntResolveHost)
         {
             events.ReportInfo(failure.ErrorMessage!);
         }

@@ -9,12 +9,12 @@ namespace Curl.Conformance;
 public sealed class UpstreamRegexTests
 {
     [TestMethod]
-    public void TryCreate_WithoutATimeout_GivesEachMatchTenSecondsSoARunnerStallCannotCutItShort()
+    public void TryCreate_WithoutATimeout_GivesEachMatchOneMinuteSoAStarvedRunnerDoesNotCutItShort()
     {
         Regex? regex = UpstreamRegex.TryCreate("^Date:", RegexOptions.None);
 
         Assert.IsNotNull(regex);
-        Assert.AreEqual(TimeSpan.FromSeconds(10), regex.MatchTimeout);
+        Assert.AreEqual(TimeSpan.FromMinutes(1), regex.MatchTimeout);
     }
 
     [TestMethod]

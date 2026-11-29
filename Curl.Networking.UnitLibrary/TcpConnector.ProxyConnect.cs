@@ -81,11 +81,10 @@ public sealed partial class TcpConnector
         IReadOnlyList<IPAddress> addresses = [];
         if (firstHop.UnixSocketPath is null)
         {
-            (addresses, var failure) = await ResolveWithFailureReasonAsync(firstHop.Host, firstHop.Port, target, cancellationToken).ConfigureAwait(false);
+            (addresses, var exitCode, var message) = await ResolveProxyAsync(firstHop, target, target.Events, cancellationToken).ConfigureAwait(false);
             if (addresses.Count == 0)
             {
-                var (exitCode, message) = NameResolutionFailure.Describe(CurlExitCode.CouldntResolveProxy, "proxy", firstHop.Host, firstHop.Port, failure);
-                return ConnectResult.Failed(exitCode, message);
+                return ConnectResult.Failed(exitCode, message!);
             }
         }
 

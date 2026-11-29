@@ -107,11 +107,10 @@ public sealed partial class TcpConnector
         CancellationToken cancellationToken)
     {
         var (proxy, _, started) = route;
-        var (addresses, resolveFailure) = await ResolveWithFailureReasonAsync(proxy.Host, proxy.Port, target, cancellationToken).ConfigureAwait(false);
+        var (addresses, exitCode, message) = await ResolveProxyAsync(proxy, target, QuicResolveFailureEvents(target), cancellationToken).ConfigureAwait(false);
         if (addresses.Count == 0)
         {
-            var (exitCode, message) = NameResolutionFailure.Describe(CurlExitCode.CouldntResolveProxy, "proxy", proxy.Host, proxy.Port, resolveFailure);
-            return (null, MultiplexedConnectResult.Failed(exitCode, message));
+            return (null, MultiplexedConnectResult.Failed(exitCode, message!));
         }
 
         var nameResolved = timeProvider.GetTimestamp();
