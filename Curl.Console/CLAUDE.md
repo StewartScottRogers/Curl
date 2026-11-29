@@ -272,9 +272,13 @@ standard error goes through one `WriteGate` (`WriteGateStream`), so a body chunk
 finished transfer's error line and `-w` text are written together, in completion order. `ParallelRun`
 holds the exit code - the first failure's in completion order, not the last's - and, under
 `--fail-early`, cancels the running transfers through the context's token: each ends with
-`curl: (42) Transfer aborted due to critical error in another transfer`, each queued one is not
-started and ends with the first failure's code and `CurlEasyErrorText`'s text, and both are reported
-in command-line order after the run's other transfers. A result that ends a serial run without
+`curl: (42) Transfer aborted due to critical error in another transfer`, each queued one curl would
+have set up is not started and ends with the first failure's code and `CurlEasyErrorText`'s text, and
+both are reported in command-line order after the run's other transfers. curl sets up only one
+transfer past `--parallel-max`: that one prints `%{xfer_id}` and `%{conn_id}` `-1`, no scheme or
+`Referer` and `%{url_effective}` as given, and no later URL is set up or reported. Transfers waiting
+for the failed one's host still connect, in URL order, and report their own result unless the abort
+comes first (BL-6163, ADR-1513). A result that ends a serial run without
 `--fail-early` (a bad glob, a `-T` or `-D` file that cannot be opened) stops further starts and lets
 the running transfers finish. As curl 8.22.0 sets up `--parallel-max` plus one transfers before it
 performs any, `ParallelRun` holds that first batch unstarted, opening each `-D` file and then each

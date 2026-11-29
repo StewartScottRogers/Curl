@@ -210,7 +210,10 @@ internal sealed partial class CurlCommandRunner
         TransferResult result,
         long connectionId)
     {
-        string requestUrl = WriteOutRequestUrl(options, transferUrl, transfer.Url);
+        // A transfer curl set up and never added still holds the URL its tool gave it, with no guessed scheme.
+        string requestUrl = Running.NeverAddedAfterEarlyFailure
+            ? WriteOutGivenUrl(options, transfer.Url, transferUrl)
+            : WriteOutRequestUrl(options, transferUrl, transfer.Url);
         Api.Info.TransferInfo info = WriteOutTransferInfo.FromReport(result, requestUrl, timeProvider);
         Api.Info.TransferInfo reported = info with
         {
@@ -224,18 +227,22 @@ internal sealed partial class CurlCommandRunner
         };
 
         // curl sets the scheme and the Referer only as it performs a transfer.
-        return Running.NeverPerformedForAnUnopenedFile ? reported with { Scheme = null, Referer = null } : reported;
+        return Running.HasNoConnectionSchemeOrReferer ? reported with { Scheme = null, Referer = null } : reported;
     }
 
     /// <summary>
-    /// The running transfer's <c>%{xfer_id}</c>: <see cref="NoTransferId" /> when it never became a transfer or
-    /// <see cref="LostItsTransferNumberToUnopenedFile" />, else the number of its latest <c>--retry</c> attempt or its own.
+    /// The running transfer's <c>%{xfer_id}</c>: <see cref="NoTransferId" /> when it never became a transfer,
+    /// <see cref="LostItsTransferNumberToUnopenedFile" /> or
+    /// <see cref="RunningTransferState.NeverAddedAfterEarlyFailure" />, else the number of its latest <c>--retry</c>
+    /// attempt or its own.
     /// </summary>
     /// <param name="transfer">The transfer.</param>
     /// <param name="result">The transfer's result.</param>
     /// <returns>The number <c>%{xfer_id}</c> prints.</returns>
     private long ReportedTransferId(UrlTransfer transfer, TransferResult result) =>
-        HasNoTransferNumber(result) || LostItsTransferNumberToUnopenedFile ? NoTransferId : Running.RetryTransferId ?? transfer.TransferId;
+        HasNoTransferNumber(result) || LostItsTransferNumberToUnopenedFile || Running.NeverAddedAfterEarlyFailure
+            ? NoTransferId
+            : Running.RetryTransferId ?? transfer.TransferId;
 
     /// <summary>
     /// The <c>%{conn_id}</c> of a transfer that used no connection, as curl 8.21.0 prints it.

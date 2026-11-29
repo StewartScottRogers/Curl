@@ -12,7 +12,7 @@ internal sealed partial class CurlCommandRunner
     /// <param name="result">The transfer's result.</param>
     /// <returns>The number <c>%{conn_id}</c> prints.</returns>
     private long TakeConnectionId(TransferResult result) =>
-        UsedAConnection(result) && !Running.NeverPerformedForAnUnopenedFile ? Running.ConnectionId ?? transferPerformer.TakeConnectionId() : NoConnectionId;
+        UsedAConnection(result) && !Running.HasNoConnectionSchemeOrReferer ? Running.ConnectionId ?? transferPerformer.TakeConnectionId() : NoConnectionId;
 
     /// <summary>
     /// Gives what takes <paramref name="state" />'s <c>%{conn_id}</c>: the run's next connection number, kept on the

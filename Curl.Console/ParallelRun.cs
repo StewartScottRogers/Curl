@@ -54,6 +54,17 @@ internal sealed class ParallelRun(int maxRunning, int maxPerHost, bool parallelI
     /// </summary>
     private int setupsLeftInFirstBatch = maxRunning + 1;
 
+    /// <summary>How many transfers have come to their start (<see cref="CountStartAndTellWhetherPastParallelMax" />).</summary>
+    private int transfersAtStart;
+
+    /// <summary>
+    /// Counts a transfer coming to its start and tells whether it comes after the run's first
+    /// <c>--parallel-max</c>. Once <c>--fail-early</c> has seen a failure, such a transfer is the one curl 8.22.0
+    /// had set up and not yet added to its multi handle, the last it reports (BL-6163).
+    /// </summary>
+    /// <returns><see langword="true" /> when more than <c>--parallel-max</c> transfers have come to their start.</returns>
+    internal bool CountStartAndTellWhetherPastParallelMax() => ++transfersAtStart > maxRunning;
+
     /// <summary>
     /// Gets the queue the run's transfers wait in for a free slot; before each wait it starts the transfers
     /// <see cref="Hosts" /> freed.

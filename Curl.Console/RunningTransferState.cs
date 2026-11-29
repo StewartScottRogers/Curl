@@ -88,6 +88,19 @@ internal sealed class RunningTransferState(
         HeaderFileCouldNotBeOpened || UploadFileCouldNotBeOpened || AbandonedForAnUnopenedFile;
 
     /// <summary>
+    /// Gets or sets whether a <c>--fail-early</c> failure ended the <c>-Z</c> run while this transfer, past
+    /// <c>--parallel-max</c>, was waiting to start: curl 8.22.0 has set it up but never adds it to its multi
+    /// handle, so <c>-w</c> prints <c>%{xfer_id}</c> -1 and <c>%{url_effective}</c> as given (BL-6163).
+    /// </summary>
+    internal bool NeverAddedAfterEarlyFailure { get; set; }
+
+    /// <summary>
+    /// Gets whether <c>-w</c> prints <c>%{conn_id}</c> -1 and no <c>%{scheme}</c> or <c>%{referer}</c>
+    /// (<see cref="NeverPerformedForAnUnopenedFile" />, <see cref="NeverAddedAfterEarlyFailure" />).
+    /// </summary>
+    internal bool HasNoConnectionSchemeOrReferer => NeverPerformedForAnUnopenedFile || NeverAddedAfterEarlyFailure;
+
+    /// <summary>
     /// Gets or sets whether <c>--skip-existing</c> skipped the transfer because its output file was
     /// already there; under <c>-Z</c> its report then waits for the running transfers (CGR-293).
     /// </summary>

@@ -9,8 +9,8 @@ namespace Curl.Console;
 /// Pins how the runner runs transfers at once under <c>-Z</c> (ADR-0127): at most <c>--parallel-max</c>
 /// running, each transfer run once, its body and then its error line and <c>-w</c> text written in
 /// completion order, the exit code the first failure's in completion order, and under
-/// <c>--fail-early</c> the running transfers aborted with exit 42 and the queued ones ended with the
-/// first failure's code, both reported in command-line order after it. Each case is one of the ADR's
+/// <c>--fail-early</c> the running transfers aborted with exit 42 and the queued ones curl sets up ended
+/// with the first failure's code, both reported in command-line order after it. Each case is one of the ADR's
 /// rows measured on curl 8.21.0 (Schannel), with <see cref="HeldTransferHandler" /> ending the transfers
 /// in the measured order instead of real delays. Each of the ADR's URLs is on a host of its own, so
 /// <see cref="ParallelHostQueue" /> holds none back; the BL-520 cases put several on one host.
@@ -248,9 +248,9 @@ public sealed class CurlCommandRunnerParallelTests
     }
 
     [TestMethod]
-    public async Task RunAsync_FailEarlyWithParallelMaxOne_ReportsEveryQueuedTransferWithTheFirstFailuresCode()
+    public async Task RunAsync_FailEarlyWithParallelMaxOne_ReportsOnlyOneQueuedTransferWithTheFirstFailuresCode()
     {
-        // ADR-0127 row 13: -Z --parallel-max 1 --fail-early -sS -w '%{urlnum} %{exitcode}\n' R A C.
+        // ADR-0127 row 13 as curl 8.22.0 prints it (ADR-1513): -Z --parallel-max 1 --fail-early -sS -w '%{urlnum} %{exitcode}\n' R A C.
         HeldTransferHandler http = new();
 
         Task<int> run = RunAsync(http, ["-Z", "--parallel-max", "1", "--fail-early", "-sS", "-w", "%{urlnum} %{exitcode}\\n", R, A, C]);
@@ -259,13 +259,13 @@ public sealed class CurlCommandRunnerParallelTests
 
         int exitCode = await run;
         string skipped = "curl: (7) Could not connect to server" + NewLine;
-        string expectedStandardError = $"curl: (7) {CouldNotConnect}{NewLine}{skipped}{skipped}";
+        string expectedStandardError = $"curl: (7) {CouldNotConnect}{NewLine}{skipped}";
         Diagnostics.Assert("exit code", 7, exitCode);
-        Diagnostics.Diff("stdout", "0 7\n1 7\n2 7\n", Lf(standardOutput.Text));
+        Diagnostics.Diff("stdout", "0 7\n1 7\n", Lf(standardOutput.Text));
         Diagnostics.Diff("stderr", Lf(expectedStandardError), Lf(standardError.Text));
         Diagnostics.Assert("started paths", "/r", string.Join(',', http.Started.ToArray()));
         Assert.AreEqual(7, exitCode);
-        Assert.AreEqual("0 7\n1 7\n2 7\n", standardOutput.Text);
+        Assert.AreEqual("0 7\n1 7\n", standardOutput.Text);
         Assert.AreEqual(expectedStandardError, standardError.Text);
         CollectionAssert.AreEqual(new[] { "/r" }, http.Started.ToArray());
     }

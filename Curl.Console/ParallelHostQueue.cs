@@ -10,9 +10,10 @@ namespace Curl.Console;
 /// it can multiplex, which an HTTP/1.1 connection over plain TCP only shows once its transfer ends
 /// (measured 2026-09-28, BL-520 Notes). A waiting transfer keeps its <c>--parallel-max</c> slot, as it
 /// does in curl, and waiting transfers start in the order they began to wait, except that when a host's
-/// first transfer ends, the first to wait for it (curl's pending transfer) starts after the others, as
+/// first transfer succeeds, the first to wait for it (curl's pending transfer) starts after the others, as
 /// curl 8.22.0 does against a server that closes each connection (ADR-0768); when that first connection stays
-/// open the waiter reuses it and starts in URL order (ADR-0786). The transfers a
+/// open the waiter reuses it and starts in URL order (ADR-0786), as the waiters do when it fails
+/// (ADR-1513). The transfers a
 /// <see cref="Leave" /> frees start only at <see cref="StartReleased" />, one after another, so that
 /// they start in that order every run rather than racing.
 /// </summary>
@@ -72,12 +73,16 @@ internal sealed class ParallelHostQueue(int maxPerHost, bool parallelImmediate)
     /// Counts the transfer of <paramref name="url" /> as no longer running at its host, and frees the
     /// transfers waiting for it that may now start, and those waiting for another host's first transfer to end
     /// (CGR-172), for <see cref="StartReleased" /> to start. When it is the
-    /// host's first to end and its connection was closed, the first transfer to wait for the host is freed after
-    /// the others (ADR-0768); when the connection stayed open they are freed in the order they waited (ADR-0786).
+    /// host's first to end, succeeding on a connection then closed, the first transfer to wait for the host is
+    /// freed after the others (ADR-0768); when the connection stayed open (ADR-0786) or the transfer failed
+    /// (ADR-1513) they are freed in the order they waited.
     /// </summary>
     /// <param name="url">The URL <see cref="WaitForHostAsync(string, CancellationToken)" /> was given.</param>
     /// <param name="connectionStayedOpen">Whether the ended transfer's connection was kept for reuse.</param>
-    internal void Leave(string url, bool connectionStayedOpen = false)
+    /// <param name="failed">Whether the transfer failed: the transfers its end frees at its host then start even
+    /// when their wait is cancelled afterwards, as <c>--fail-early</c> does at once, because curl 8.22.0 has them in
+    /// its multi handle and lets them connect until it aborts the run (BL-6163, ADR-1513).</param>
+    internal void Leave(string url, bool connectionStayedOpen = false, bool failed = false)
     {
         lock (hosts)
         {
@@ -85,9 +90,9 @@ internal sealed class ParallelHostQueue(int maxPerHost, bool parallelImmediate)
             {
                 HostTransfers transfers = hosts[destination.Host];
                 transfers.Running--;
-                WaitingTransfer? pending = transfers.FirstHasEnded || connectionStayedOpen ? null : transfers.Waiting.First?.Value;
+                WaitingTransfer? pending = transfers.FirstHasEnded || connectionStayedOpen || failed ? null : transfers.Waiting.First?.Value;
                 transfers.FirstHasEnded = true;
-                FreeWaiting(transfers, pending);
+                FreeWaiting(transfers, pending, outliveCancel: failed);
             }
 
             FreeWaitersForFirstToEnd();
@@ -118,7 +123,7 @@ internal sealed class ParallelHostQueue(int maxPerHost, bool parallelImmediate)
         foreach (HostTransfers transfers in hosts.Values.Where(transfers => !transfers.FirstHasEnded && transfers.Waiting.Count > 0))
         {
             transfers.FirstHasEnded = true;
-            FreeWaiting(transfers, pending: null);
+            FreeWaiting(transfers, pending: null, outliveCancel: false);
         }
     }
 
@@ -149,11 +154,13 @@ internal sealed class ParallelHostQueue(int maxPerHost, bool parallelImmediate)
     /// </summary>
     /// <param name="transfers">The host's transfers.</param>
     /// <param name="pending">The first transfer to wait for the host, when its first transfer just ended.</param>
-    private void FreeWaiting(HostTransfers transfers, WaitingTransfer? pending)
+    /// <param name="outliveCancel">Whether the freed transfers start even when their wait is cancelled afterwards.</param>
+    private void FreeWaiting(HostTransfers transfers, WaitingTransfer? pending, bool outliveCancel)
     {
         LinkedListNode<WaitingTransfer>? pendingNode = null;
         while (transfers.Waiting.First is { } next && transfers.MayStart(next.Value, maxPerHost))
         {
+            next.Value.OutlivesCancel = outliveCancel;
             transfers.Waiting.RemoveFirst();
             transfers.Running++;
             released.AddLast(next);
@@ -213,21 +220,39 @@ internal sealed class ParallelHostQueue(int maxPerHost, bool parallelImmediate)
     /// Waits for a queued transfer's turn; when <paramref name="abortToken" /> is cancelled first, the
     /// transfer leaves the queue, or gives back its count at the host when it was freed and not yet
     /// started, and the wait throws. The bookkeeping is done, under the lock, before the wait is cancelled,
-    /// and the cancelled transfer's code runs outside the lock.
+    /// and the cancelled transfer's code runs outside the lock. A transfer a failed one's end freed at its
+    /// host is not cancelled (<see cref="Leave" />).
     /// </summary>
     private async Task WaitForTurnAsync(HostTransfers transfers, WaitingTransfer transfer, CancellationToken abortToken)
     {
         using CancellationTokenRegistration withdrawal = abortToken.Register(() =>
         {
-            lock (hosts)
+            if (TryWithdraw(transfers, transfer))
             {
-                transfers.Waiting.Remove(transfer);
-                transfers.Running -= Convert.ToInt32(released.Remove(transfer));
+                transfer.Turn.TrySetCanceled(abortToken);
             }
-
-            transfer.Turn.TrySetCanceled(abortToken);
         });
         await transfer.Turn.Task.ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Takes a transfer whose wait was cancelled out of the queues, giving back its count at the host when it
+    /// was freed and not yet started, unless it <see cref="WaitingTransfer.OutlivesCancel" />.
+    /// </summary>
+    /// <returns><see langword="true" /> when its wait is to be cancelled.</returns>
+    private bool TryWithdraw(HostTransfers transfers, WaitingTransfer transfer)
+    {
+        lock (hosts)
+        {
+            if (transfer.OutlivesCancel)
+            {
+                return false;
+            }
+
+            transfers.Waiting.Remove(transfer);
+            transfers.Running -= Convert.ToInt32(released.Remove(transfer));
+            return true;
+        }
     }
 
     /// <summary>
@@ -286,6 +311,9 @@ internal sealed class ParallelHostQueue(int maxPerHost, bool parallelImmediate)
 
         /// <summary>Gets a value indicating whether it waits for the host's first transfer to end.</summary>
         internal bool WaitsForFirstToEnd { get; } = waitsForFirstToEnd;
+
+        /// <summary>Gets or sets a value indicating whether cancelling its wait no longer stops it starting.</summary>
+        internal bool OutlivesCancel { get; set; }
 
         /// <summary>
         /// Gets the signal set when it may start, or cancelled when its wait is abandoned. Its waiter resumes

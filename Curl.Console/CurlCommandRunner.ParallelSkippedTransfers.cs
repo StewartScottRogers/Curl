@@ -40,6 +40,27 @@ internal sealed partial class CurlCommandRunner
     }
 
     /// <summary>
+    /// Records, for <c>-w</c>, that the transfer is <see cref="RunningTransferState.NeverAddedAfterEarlyFailure" />:
+    /// curl 8.22.0 has named its <c>-o</c> file by then, so <c>%{filename_effective}</c> prints it (measured
+    /// 2026-11-29, BL-6163).
+    /// </summary>
+    /// <param name="options">The transfer's option group.</param>
+    /// <param name="transfer">The transfer.</param>
+    /// <param name="state">The transfer's state.</param>
+    private static void NoteNeverAddedAfterEarlyFailure(CommandLineOptions options, UrlTransfer transfer, RunningTransferState state)
+    {
+        state.NeverAddedAfterEarlyFailure = true;
+        state.OutputFileName = NamedOutputFileOf(options, transfer);
+    }
+
+    /// <summary>Gives the <c>-o</c> file a transfer that was never performed names.</summary>
+    /// <param name="options">The transfer's option group.</param>
+    /// <param name="transfer">The transfer.</param>
+    /// <returns>The file name, under <c>--output-dir</c>; <see langword="null" /> when the transfer names none.</returns>
+    private static string? NamedOutputFileOf(CommandLineOptions options, UrlTransfer transfer) =>
+        transfer.OutputFileName is { } fileName ? InOutputDirectory(options, fileName) : null;
+
+    /// <summary>
     /// Writes the report of a transfer held in a <c>-Z</c> run's abandoned first batch
     /// (<see cref="ReportSkippedAsync" />), after noting it for the <c>--libcurl</c> source
     /// (<see cref="RecordAbandonedLibcurlTransferAsync" />; not the one whose <c>-D</c> file abandoned the batch, of
@@ -88,7 +109,7 @@ internal sealed partial class CurlCommandRunner
         }
 
         state.AbandonedForAnUnopenedFile = true;
-        state.OutputFileName = transfer.OutputFileName is { } fileName ? InOutputDirectory(options, fileName) : null;
+        state.OutputFileName = NamedOutputFileOf(options, transfer);
     }
 
     /// <summary>Opens a <c>-T</c> file to learn its size, for the <c>--libcurl</c> source, and closes it.</summary>
