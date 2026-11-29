@@ -81,11 +81,18 @@ internal sealed class RunningTransferState(
     internal bool AbandonedForAnUnopenedFile { get; set; }
 
     /// <summary>
-    /// Gets whether a file that cannot be opened, its own or another's, kept the transfer from being performed, so
-    /// <c>-w</c> prints <c>%{conn_id}</c> -1 and no <c>%{scheme}</c> or <c>%{referer}</c>, as curl 8.22.0 does.
+    /// Gets or sets whether a <c>--create-dirs</c> directory of the transfer's output file could not be made while a
+    /// <c>-Z</c> run's first batch was being set up (BL-6158).
+    /// </summary>
+    internal bool OutputDirectoryCouldNotBeMade { get; set; }
+
+    /// <summary>
+    /// Gets whether a file that cannot be opened, its own or another's, or its own output directory that cannot be
+    /// made, kept the transfer from being performed, so <c>-w</c> prints <c>%{conn_id}</c> -1 and no
+    /// <c>%{scheme}</c> or <c>%{referer}</c>, as curl 8.22.0 does.
     /// </summary>
     internal bool NeverPerformedForAnUnopenedFile =>
-        HeaderFileCouldNotBeOpened || UploadFileCouldNotBeOpened || AbandonedForAnUnopenedFile;
+        HeaderFileCouldNotBeOpened || UploadFileCouldNotBeOpened || AbandonedForAnUnopenedFile || OutputDirectoryCouldNotBeMade;
 
     /// <summary>
     /// Gets or sets whether a <c>--fail-early</c> failure ended the <c>-Z</c> run while this transfer, past

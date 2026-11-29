@@ -15,9 +15,10 @@ internal sealed partial class CurlCommandRunner
     private TransferResult? fatalSetupFailure;
 
     /// <summary>
-    /// The state of the transfer whose <c>-T</c> or <c>-F</c> file could not be opened while a <c>-Z</c> run's first
-    /// batch was being set up; <see langword="null" /> while none has. curl 8.22.0 prints <c>%{xfer_id}</c> -1 for it
-    /// alone, and each other transfer of the batch keeps its number (measured 2026-11-26, BL-6043).
+    /// The state of the transfer whose <c>-T</c> or <c>-F</c> file could not be opened, or whose
+    /// <c>--create-dirs</c> directory could not be made, while a <c>-Z</c> run's first batch was being set up;
+    /// <see langword="null" /> while none has. curl 8.22.0 prints <c>%{xfer_id}</c> -1 for it
+    /// alone, and each other transfer of the batch keeps its number (measured 2026-11-26, BL-6043; BL-6158).
     /// </summary>
     private RunningTransferState? stateWhoseSetupAbandonedFirstBatch;
 

@@ -282,11 +282,13 @@ for the failed one's host still connect, in URL order, and report their own resu
 comes first (BL-6163, ADR-1515). A result that ends a serial run without
 `--fail-early` (a bad glob, a `-T` or `-D` file that cannot be opened) stops further starts and lets
 the running transfers finish. As curl 8.22.0 sets up `--parallel-max` plus one transfers before it
-performs any, `ParallelRun` holds that first batch unstarted, opening each `-D` file and then each
-`-T` file as it is held (a `-D` file is created, or truncated for its group's first transfer, then); a
+performs any, `ParallelRun` holds that first batch unstarted, opening each `-D` file, making each
+`--create-dirs` output directory and then opening each `-T` file as it is held (a `-D` file is created,
+or truncated for its group's first transfer, then); a
 setup failure among them abandons the batch, nothing starts and each held transfer is reported with
 the failure's code (a `-T` failure of the extra transfer past `--parallel-max` starts the others, a
-`-D` failure of it does not, and the `--libcurl` source holds nothing of a `-D` failing one, BL-6145),
+`-D` or directory failure of it does not, and the `--libcurl` source holds nothing of a `-D` or
+directory failing one, BL-6145, BL-6158),
 while a URL past it that is not a well-formed glob is taken as written and the run
 carries on with the glob's exit code (CGR-170, ADR-0954). A `telnet` transfer holds back every later
 start until its session ends, as curl runs the whole session inside one call of its loop (ADR-1420);
@@ -568,7 +570,9 @@ cannot be opened included), with `TransferWriteOutVariables` as its values. One 
 leading directory cannot be opened prints `%{xfer_id}` and `%{conn_id}` `-1` and no URL, URL part, scheme, `Referer`
 or file name; every transfer a file that cannot be opened keeps from being performed (that one, a `-T` one, each other
 of an abandoned `-Z` first batch) prints `%{conn_id}` `-1` and no scheme or `Referer`, the others of the batch keeping
-their number, URL and `-o` name (BL-6157). A transfer's libcurl values, `-Z` or not, are its easy handle's
+their number, URL and `-o` name (BL-6157). The `-Z` first-batch transfer whose `--create-dirs` directory cannot be
+made prints `%{xfer_id}` and `%{conn_id}` `-1` and `%{url}` as given, with no `%{url_effective}`,
+`%{filename_effective}`, scheme or `Referer`, and reads no `--alt-svc` file (BL-6158). A transfer's libcurl values, `-Z` or not, are its easy handle's
 `curl_easy_getinfo` answers, read through `CurlEasy.GetInfo` after its last attempt and before cleanup
 (`EasyHandleWriteOutInfo`, kept as `RunningTransferState.EasyWriteOutInfo`) and used when they describe the
 reported result (ADR-0628), as they are: the handle answers the runner's own scheme, `Referer`, IDs, verify results

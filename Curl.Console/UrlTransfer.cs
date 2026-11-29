@@ -109,8 +109,23 @@ internal sealed class UrlTransfer
     /// <summary>Gets the run-wide number of the command-line URL, printed by <c>%{urlnum}</c>.</summary>
     internal int UrlNumber { get; }
 
-    /// <summary>Gets the run-wide zero-based number of the transfer, printed by <c>%{xfer_id}</c>.</summary>
-    internal long TransferId { get; }
+    /// <summary>
+    /// Gets the run-wide zero-based number of the transfer, printed by <c>%{xfer_id}</c>; -1 for one
+    /// <see cref="WithoutTransferNumber" /> made.
+    /// </summary>
+    internal long TransferId { get; private set; }
+
+    /// <summary>
+    /// Copies the transfer as one curl never numbered, for the report of one it stopped setting up before it became
+    /// a transfer.
+    /// </summary>
+    /// <returns>The copy, whose <see cref="TransferId" /> is -1.</returns>
+    internal UrlTransfer WithoutTransferNumber()
+    {
+        UrlTransfer copy = (UrlTransfer)MemberwiseClone();
+        copy.TransferId = -1;
+        return copy;
+    }
 
     /// <summary>Gets the URL as the glob expanded it, before any scheme is guessed or IPFS gateway applied.</summary>
     internal string Url { get; }
