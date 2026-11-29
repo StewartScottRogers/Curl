@@ -35,3 +35,4 @@ bytes already match. See `HoldInFirstBatchAsync` in `Curl.Console/CurlCommandRun
 ## Log
 
 - 2026-11-29: Created.
+- 2026-11-29: Backlog -> Doing. Criteria at claim: fda47cec 6062d7e5 3d836d5e.
