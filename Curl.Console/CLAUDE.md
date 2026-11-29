@@ -337,7 +337,8 @@ limit (ADR-0286, BL-797) and `--connect-to` maps to its host only, keeping the r
 copies `-P`, `--disable-eprt`, `--ssl`/`--ssl-reqd` and `--ftp-ssl-control` into the context.
 
 Every transfer goes through `Curl.Core`'s `RedirectFollower`. `-L` becomes
-`HttpRequestOptions.FollowRedirects`, and `Curl.Engine`'s `RedirectPolicyMapping` turns `--max-redirs`,
+`HttpRequestOptions.FollowRedirects` - except for an `ftp` URL, as curl sets `CURLOPT_FOLLOWLOCATION` by the URL's
+scheme (`EngineTransferSettings.IgnoresFollowLocation`, ADR-1500) - and `Curl.Engine`'s `RedirectPolicyMapping` turns `--max-redirs`,
 `--post301`/`--post302`/`--post303` and `--location-trusted` into its `RedirectPolicy`; `--follow`
 follows as `-L` does but drops a `-X` method whenever a redirect switches the request to GET
 (`RedirectPolicy.DropsCustomMethodOnSwitchToGet`, BL-627). Every

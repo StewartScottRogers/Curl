@@ -65,7 +65,7 @@ internal static class HttpRequestOptionsMapping
     /// <see cref="EasyHttpOptions.HttpHeaders" /> followed by <paramref name="ifNoneMatchHeaders" />;
     /// <paramref name="formBody" /> when given, otherwise <see cref="EasyHttpOptions.PostFields" /> as a
     /// <see cref="BytesBody" />; <see cref="EasyHttpOptions.FollowLocation" /> other than
-    /// <see cref="FollowLocation.None" /> as <see cref="HttpRequestOptions.FollowRedirects" />;
+    /// <see cref="FollowLocation.None" /> as <see cref="HttpRequestOptions.FollowRedirects" />, unless <see cref="EngineTransferSettings.IgnoresFollowLocation" />;
     /// <see cref="EasyHttpOptions.MaxRedirects" /> verbatim; <see cref="EasyHttpOptions.HttpVersion" /> as
     /// <see cref="HttpRequestOptions.Version" />, as <see cref="HttpVersionMapping.ToHttpVersionPreference" />
     /// maps it; a set <see cref="EasyHttpOptions.AcceptEncoding" /> as <see cref="HttpRequestOptions.Compressed" />
@@ -122,7 +122,7 @@ internal static class HttpRequestOptionsMapping
             Body = RequestBodyOf(http, transfer, formBody),
             Fail = behaviour.FailOnError ? HttpFailMode.Fail : settings.FailMode,
             KeepSendingOnError = behaviour.KeepSendingOnError,
-            FollowRedirects = http.FollowLocation != FollowLocation.None,
+            FollowRedirects = !settings.IgnoresFollowLocation && http.FollowLocation != FollowLocation.None,
             MaxRedirects = (int)http.MaxRedirects,
             AuthSchemes = HttpSignatureSetup.Of(authentication).Settings is null ? AuthSchemesOf(authentication) : HttpAuthSchemes.None,
             BearerToken = authentication.XOAuth2Bearer,

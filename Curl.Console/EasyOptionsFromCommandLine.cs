@@ -92,10 +92,12 @@ internal static class EasyOptionsFromCommandLine
     /// <c>--proto</c>, <c>--proto-redir</c>, the <c>--ssl*</c> level, <c>-l</c>, <c>--upload-flags</c>,
     /// <c>--proxy-header</c>, <c>-p</c>, <c>--unix-socket</c>, <c>--happy-eyeballs-timeout-ms</c> and the
     /// <c>-G</c> / <c>--url-query</c> query (BL-2357). For an <c>xmpp</c> or <c>xmpps</c> URL, whose body is UTF-8
-    /// text, the <c>-d</c> body is <see cref="CommandLineOptions.PostDataWithTypedTextAsUtf8"/> (ADR-1360).
+    /// text, the <c>-d</c> body is <see cref="CommandLineOptions.PostDataWithTypedTextAsUtf8"/> (ADR-1360). For an <c>ftp</c>
+    /// URL <c>-L</c> and <c>--follow</c> are left out, as curl sets <c>CURLOPT_FOLLOWLOCATION</c> by the URL's scheme, so a
+    /// redirect an HTTP proxy answers it with is not followed (ADR-1500).
     /// </summary>
     /// <param name="options">The parsed command line.</param>
-    /// <param name="url">The transfer's URL, or <see langword="null" /> where the body is not sent.</param>
+    /// <param name="url">The transfer's URL, or <see langword="null" /> where the body is not sent and no redirect is followed.</param>
     /// <returns>The transfer settings.</returns>
     internal static EngineTransferSettings TransferSettingsOf(CommandLineOptions options, CurlUrl? url = null) =>
         new(
@@ -120,7 +122,8 @@ internal static class EasyOptionsFromCommandLine
             options.ProxyTunnel,
             options.UnixSocketPath is not null,
             HttpRequestOptionsMapping.HappyEyeballsTimeoutOf(options.HappyEyeballsTimeout),
-            url => QueryUrl.Append(url, options));
+            url => QueryUrl.Append(url, options),
+            IgnoresFollowLocation: url?.Scheme == "ftp");
 
     // XMPP puts the body into an XML stream, which is UTF-8, so typed text must not go out in the ANSI code page;
     // every other scheme gets the bytes curl sends.
