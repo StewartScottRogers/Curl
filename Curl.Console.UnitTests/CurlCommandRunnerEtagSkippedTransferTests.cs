@@ -24,6 +24,8 @@ public sealed class CurlCommandRunnerEtagSkippedTransferTests
     private readonly InMemoryFileSystem files = new();
     private readonly RecordingProtocolHandler http = RecordingProtocolHandler.WritingPath("http");
 
+    private bool runsOnWindows;
+
     public TestContext TestContext { get; set; } = null!;
 
     private TestDiagnostics Diagnostics => TestDiagnostics.For(TestContext);
@@ -125,6 +127,82 @@ public sealed class CurlCommandRunnerEtagSkippedTransferTests
         Assert.AreEqual("/1,/2,/a", Paths());
     }
 
+    [TestMethod]
+    public async Task RunAsync_SkippedGlobOfSeveralUrls_TheNextGroupAlsoFailsATransferWithNoUrl()
+    {
+        int exitCode = await RunAsync(
+            "--libcurl", "lc.c", "-sS", "--etag-save", "nodir/x", "-H", "X-G: 1", "-w", "1[%{url}]\n", Base + "{a,a2}",
+            "--next", "-sS", "-H", "X-G: 2", "-w", "2[%{url} %{urlnum} %{xfer_id}]\n", Base + "b", Base + "c");
+
+        Diagnostics.Assert("exit code", 3, exitCode);
+        Diagnostics.Assert("transfers", 1, http.Contexts.Count);
+        Assert.AreEqual(3, exitCode);
+        Assert.HasCount(1, http.Contexts);
+        CollectionAssert.AreEqual(new[] { "X-G: 2" }, http.Contexts[0].Http!.Headers.ToArray());
+        Assert.AreEqual($"/{{a,a2}}2[{Base}{{a,a2}} 0 0]\n2[ 0 0]\n", StandardOutputText);
+        Assert.AreEqual("curl: (3) URL using bad/illegal format or missing URL\n", StandardErrorText);
+        string source = LibcurlSource();
+        Assert.AreEqual(2, Occurrences(source, PerformLine));
+        Assert.Contains($"{PerformLine}\n\n\n{PerformLine}\n\n  curl_easy_cleanup(curl);\n", source);
+    }
+
+    [TestMethod]
+    public async Task RunAsync_SkippedGlobWithGroupsAfterTheTakingOne_EachGetsATransferWithNoUrl()
+    {
+        const string Values = "[%{url}|%{urlnum}|%{xfer_id}|%{conn_id}|%{exitcode}|%{scheme}|%{referer}]";
+
+        int exitCode = await RunAsync(
+            "--libcurl", "lc.c", "-sS", Base + "x",
+            "--next", "-sS", "--etag-save", "nodir/x", Base + "[1-3]",
+            "--next", "-sS", "-w", "%{urlnum};", Base + "b",
+            "--next", "-sS", "-e", "http://r/", "-w", Values, Base + "d",
+            "--next", "-sS", "--etag-save", "nodir/x", "-w", "[skipped]", Base + "e",
+            "--next", "-s", "-w", Values, Base + "f");
+
+        Diagnostics.Assert("exit code", 3, exitCode);
+        Diagnostics.Assert("transfers", 2, http.Contexts.Count);
+        Assert.AreEqual(3, exitCode);
+        Assert.HasCount(2, http.Contexts);
+        Assert.AreEqual("/x/[1-3]1;1;[|1|0|-1|3||][|1|0|-1|3||]", StandardOutputText);
+        Assert.AreEqual(3, Occurrences(StandardErrorText, "curl: (3) "));
+        Assert.AreEqual(5, Occurrences(LibcurlSource(), PerformLine));
+    }
+
+    [TestMethod]
+    public async Task RunAsync_SkippedGlobUnderFailEarly_OnlyTheFirstTransferWithNoUrlIsPerformed()
+    {
+        int exitCode = await RunAsync(
+            "--libcurl", "lc.c", "-sS", "--fail-early", "--etag-save", "nodir/x", Base + "{a,b}",
+            "--next", "-sS", "-w", "[%{xfer_id}]", Base + "c",
+            "--next", "-sS", "-w", "[%{xfer_id}]", Base + "d");
+
+        Diagnostics.Assert("exit code", 3, exitCode);
+        Assert.AreEqual(3, exitCode);
+        Assert.AreEqual("/{a,b}[0][0][-1]", StandardOutputText);
+        Assert.AreEqual(2, Occurrences(LibcurlSource(), PerformLine));
+    }
+
+    [TestMethod]
+    public async Task RunAsync_SkippedGlobOnWindows_TheTakingTransfersWriteOutStaysInTextMode()
+    {
+        runsOnWindows = true;
+
+        await RunAsync(
+            "--etag-save", "nodir/x", "-o", "o1", Base + "{a,b}",
+            "--next", "-s", "-w", "%{exitcode}\n", Base + "c",
+            "--next", "-s", Base + "d");
+
+        Diagnostics.Assert("stdout", "0\r\n3\r\n", StandardOutputText);
+        Assert.AreEqual("0\r\n3\r\n", StandardOutputText);
+    }
+
+    private const string PerformLine = "  result = curl_easy_perform(curl);";
+
+    private static int Occurrences(string text, string part) => text.Split(part).Length - 1;
+
+    private string LibcurlSource() =>
+        Encoding.UTF8.GetString(files.Written["lc.c"].ToArray()).Replace("\r\n", "\n", StringComparison.Ordinal);
+
     private string Paths() => string.Join(",", http.Contexts.Select(context => context.Url.AbsolutePath));
 
     private async Task<int> RunAsync(params string[] arguments)
@@ -138,7 +216,7 @@ public sealed class CurlCommandRunnerEtagSkippedTransferTests
             standardOutput,
             standardError,
             new MemoryStream(),
-            runsOnWindows: false,
+            runsOnWindows: runsOnWindows,
             outputPaths: files);
 
         int exitCode = await runner.RunAsync(arguments);

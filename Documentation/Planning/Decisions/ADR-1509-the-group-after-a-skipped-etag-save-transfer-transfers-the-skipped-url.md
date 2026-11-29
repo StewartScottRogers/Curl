@@ -32,7 +32,26 @@ Curl copies it:
 
 `CommandLineOptions.TakingOverUrlOf` makes the next group's options over the skipped URL.
 
+## A skipped glob of several URLs (BL-6162, without `-Z`)
+
+curl keeps the glob's URL count past the skip, so the group that transfers the URL does not move
+past it. Once that transfer is done (and did not end the run), the group and each later one get one
+transfer with no URL, and the run ends with exit 3; no later URL is requested (curl 8.22.0's
+`src/tool_operate.c`, measured on Windows, 2026-11-29). Curl copies it:
+
+- Each prints `curl: (3) URL using bad/illegal format or missing URL` and its group's `-w`, with an
+  empty URL, the skipped URL's `%{urlnum}`, `%{conn_id}` -1 and no scheme or `Referer`.
+- The first, and without `--fail-early` every one, prints `%{xfer_id}` 0 and adds a
+  `curl_easy_perform` call with no option to the `--libcurl` source; the others, under
+  `--fail-early`, print -1 and add nothing.
+- Each group's ETag files are set up first; a group whose `--etag-save` file cannot be created gets
+  no such transfer.
+- The transfer that took the URL uploads only the first `-T` match, and on Windows its `-w` line
+  feeds are CR LF when it wrote nothing to standard output, as no later URL switches it to binary.
+
 ## Not copied yet
 
-For a skipped URL that is a glob of several URLs, curl then also reports a second transfer with no
-URL (exit 3). That is a task of its own.
+Under `-Z`, a skipped glob of several URLs: curl reports the transfers with no URL as
+`curl: (3) No URL set`, with `%{xfer_id}` counting on, and Curl reports none. Without `-Z`, curl
+also opens the `-D` file of a group that gets a transfer with no URL, and Curl does not. Each is a
+task of its own.

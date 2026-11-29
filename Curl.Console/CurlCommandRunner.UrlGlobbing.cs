@@ -110,6 +110,9 @@ internal sealed partial class CurlCommandRunner
     /// <param name="options">The option group.</param>
     /// <param name="exitCode">The exit code so far, returned when nothing is transferred.</param>
     /// <returns>The exit code and run end <see cref="TransferAllAsync" /> returns.</returns>
+    /// <remarks>
+    /// A group that transferred a skipped glob URL of several URLs ends as <see cref="EndGroupUrlsAsync" /> does.
+    /// </remarks>
     private async Task<(CurlExitCode ExitCode, bool RunEnded)> TransferEachUrlAsync(
         TransferDispatch dispatch,
         CommandLineOptions options,
@@ -132,7 +135,7 @@ internal sealed partial class CurlCommandRunner
             await SizeUploadBeforeTraceFileOpensAsync(options, index).ConfigureAwait(false);
             await SizeFormFilesBeforeTraceFileOpensAsync(options).ConfigureAwait(false);
             await OpenTransferEventOutputOnceAsync(options).ConfigureAwait(false);
-            (exitCode, bool runEnded) = await TransferEachMatchAsync(dispatch, options, index, uploadFiles, glob, exitCode)
+            (exitCode, bool runEnded) = await TransferEachMatchAsync(dispatch, options, index, UploadsPairedWithUrl(uploadFiles), glob, exitCode)
                 .ConfigureAwait(false);
             if (runEnded)
             {
@@ -140,7 +143,7 @@ internal sealed partial class CurlCommandRunner
             }
         }
 
-        return (exitCode, false);
+        return await EndGroupUrlsAsync(options, exitCode).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -234,6 +237,7 @@ internal sealed partial class CurlCommandRunner
                 (exitCode, bool runEnded) = await RunTransferAsync(dispatch, options, transfer, exitCode).ConfigureAwait(false);
                 if (runEnded || urlLeftBySkippedTransfer is not null)
                 {
+                    NoteSkippedGlob(glob, transfer.UrlNumber);
                     return (exitCode, runEnded);
                 }
             }

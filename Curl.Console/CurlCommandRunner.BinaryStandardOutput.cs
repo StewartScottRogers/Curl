@@ -109,7 +109,8 @@ internal sealed partial class CurlCommandRunner
     /// Measured on 2026-09-26: <c>-o NUL -o NUL -w "%{exitcode}\n" f f g</c>, with <c>g</c> to
     /// standard output, writes <c>0\n0\n</c> before <c>g</c>'s body. A later transfer whose
     /// resumed <c>-o</c> file cannot be opened stops the run before that URL, which curl reports as
-    /// CR LF and this reports as LF; that case is not modelled.
+    /// CR LF and this reports as LF; that case is not modelled. After a skipped glob URL of several URLs
+    /// (<see cref="NoteSkippedGlob" />) no later URL is transferred, so none switches it.
     /// </returns>
     private bool IsStandardOutputBinaryForWriteOut(
         CommandLineOptions options,
@@ -118,5 +119,7 @@ internal sealed partial class CurlCommandRunner
         bool endsTheRun) =>
         !runsOnWindows
         || standardOutputSwitchedToBinary
-        || ((!endsTheRun || parallelRun is not null) && LaterUrlSwitchesStandardOutputToBinary(options, index));
+        || ((!endsTheRun || parallelRun is not null)
+            && urlNumberOfSkippedGlob is null
+            && LaterUrlSwitchesStandardOutputToBinary(options, index));
 }
