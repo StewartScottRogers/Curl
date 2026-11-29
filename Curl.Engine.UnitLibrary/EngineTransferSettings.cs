@@ -32,6 +32,7 @@ namespace Curl.Engine;
 /// <param name="AppendUrlQuery">Appends the <c>-G</c> / <c>--url-query</c> query to a URL.</param>
 /// <param name="PostWithoutData">Whether a POST was asked for with no data to post (<c>CURLOPT_POST</c> alone), which an MQTT transfer fails with exit 43.</param>
 /// <param name="IgnoresFollowLocation">Whether <see cref="Api.Options.Http.EasyHttpOptions.FollowLocation" /> is left out of the transfer, as the curl tool sets no <c>CURLOPT_FOLLOWLOCATION</c> for an <c>ftp</c> URL (ADR-1500).</param>
+/// <param name="IgnoresEncodingRequests">Whether <see cref="Api.Options.Http.EasyHttpOptions.AcceptEncoding" /> and <see cref="Api.Options.Http.EasyHttpOptions.TransferEncoding" /> are left out of the transfer, as the curl tool sets neither <c>CURLOPT_ACCEPT_ENCODING</c> nor <c>CURLOPT_TRANSFER_ENCODING</c> for an <c>ftp</c> URL (ADR-1501).</param>
 public sealed record EngineTransferSettings(
     bool Silent,
     bool ShowError,
@@ -56,4 +57,5 @@ public sealed record EngineTransferSettings(
     TimeSpan HappyEyeballsTimeout,
     Func<string, string> AppendUrlQuery,
     bool PostWithoutData = false,
-    bool IgnoresFollowLocation = false);
+    bool IgnoresFollowLocation = false,
+    bool IgnoresEncodingRequests = false);

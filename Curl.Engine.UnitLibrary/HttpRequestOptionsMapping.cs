@@ -73,6 +73,8 @@ internal static class HttpRequestOptionsMapping
     /// <see cref="EasyHttpOptions.HttpContentDecoding" /> and <see cref="EasyHttpOptions.HttpTransferDecoding" /> off
     /// (each half of <c>--raw</c>) as <see cref="HttpRequestOptions.PassesContentCoding" /> and
     /// <see cref="HttpRequestOptions.PassesTransferCoding" />, each on its own (ADR-0780);
+    /// under <see cref="EngineTransferSettings.IgnoresEncodingRequests" /> neither <see cref="EasyHttpOptions.AcceptEncoding" />
+    /// nor <see cref="EasyHttpOptions.TransferEncoding" />;
     /// <see cref="EasyHttpOptions.TransferEncoding" />, <see cref="EasyHttpOptions.IgnoreContentLength" /> and
     /// <see cref="EasyHttpOptions.Http09Allowed" /> verbatim; and <see cref="EasyHttpOptions.Expect100Timeout" /> as
     /// <see cref="HttpRequestOptions.ContinueWait" />. <see cref="EasyTransferOptions.CustomRequest" /> as
@@ -132,9 +134,9 @@ internal static class HttpRequestOptionsMapping
             AwsSigV4 = authentication.AwsSigV4,
             HttpSignature = HttpSignatureSetup.Of(authentication).Settings,
             Version = HttpVersionMapping.ToHttpVersionPreference(http.HttpVersion),
-            Compressed = http.AcceptEncoding is not null,
+            Compressed = AsksForContentEncoding(settings, http),
             AcceptEncoding = http.AcceptEncoding is { Length: > 0 } given ? given : HttpRequestOptions.DefaultAcceptEncoding,
-            TransferEncoding = http.TransferEncoding,
+            TransferEncoding = AsksForTransferEncoding(settings, http),
             PassesContentCoding = !http.HttpContentDecoding,
             PassesTransferCoding = !http.HttpTransferDecoding,
             IgnoreContentLength = http.IgnoreContentLength,
@@ -148,6 +150,12 @@ internal static class HttpRequestOptionsMapping
             SendBytesPerSecond = transfer.MaxSendSpeed > 0 ? transfer.MaxSendSpeed : null,
             ReceiveBytesPerSecond = transfer.MaxReceiveSpeed > 0 ? transfer.MaxReceiveSpeed : null,
         };
+
+    private static bool AsksForContentEncoding(EngineTransferSettings settings, EasyHttpOptions http) =>
+        !settings.IgnoresEncodingRequests && http.AcceptEncoding is not null;
+
+    private static bool AsksForTransferEncoding(EngineTransferSettings settings, EasyHttpOptions http) =>
+        !settings.IgnoresEncodingRequests && http.TransferEncoding;
 
     /// <summary>
     /// How long a <c>--http3</c> transfer waits for the QUIC handshake before it also connects over
