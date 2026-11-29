@@ -8,7 +8,8 @@ namespace Curl.Original.Protocol.Http;
 public sealed partial class HttpProtocolHandler
 {
     /// <summary>
-    /// Decides whether a response is answered with one more request, and which: the same
+    /// Decides whether a response is answered with one more request, and which: the NTLM Type 1
+    /// value sent again where <see cref="NtlmType1SentAgain" /> gives it, the same
     /// request with the <c>Proxy-Authorization</c> value <see cref="RetryProxyAuthorizationAsync" />
     /// gives, or with the <c>Authorization</c> value <see cref="RetryAuthorizationAsync" /> gives, or
     /// else, for a 417 <see cref="RetriesWithoutExpect" /> accepts, the same request without
@@ -21,6 +22,12 @@ public sealed partial class HttpProtocolHandler
     private async ValueTask<HttpRequestPlan?> RetryOfAsync(HttpRequestPlan plan, HttpResponseHead head, bool bodyLeftUnsent, HttpRequestBodyWriter upload, CancellationToken cancellationToken)
     {
         EndUnchallengedAuthorizations(plan, head.StatusLine.StatusCode);
+        if (NtlmType1SentAgain(plan, head) is { } restarted)
+        {
+            RewindForResend(plan, upload);
+            return restarted.DowngradedAfter(head).FailingUploadRewind(upload.RewindFailure);
+        }
+
         if (await RetryProxyAuthorizationAsync(plan, head, cancellationToken).ConfigureAwait(false) is { } proxyAuthorization)
         {
             RewindForResend(plan, upload);

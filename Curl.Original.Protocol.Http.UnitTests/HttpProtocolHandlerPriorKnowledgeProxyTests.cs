@@ -113,6 +113,115 @@ public sealed class HttpProtocolHandlerPriorKnowledgeProxyTests
         Assert.DoesNotContain(Ignoring, events.Info);
     }
 
+    [TestMethod]
+    public async Task ExecuteAsync_PriorKnowledgeProxyDigestRetry_GoesOutOnASecondConnectionAsMeasured()
+    {
+        TurnTakingConnection first = new(int.MaxValue, DigestChallenge, OkResponse);
+        TurnTakingConnection second = new(int.MaxValue, OkResponse);
+        QueueConnector connector = new(
+            ConnectResult.Connected(first, null, connectionNumber: 0),
+            ConnectResult.Connected(second, null, connectionNumber: 1));
+        MemoryStream output = new();
+        RecordingTransferEvents events = new();
+        ScriptedAuthenticator authenticator = new(null, "Digest username=\"u\"");
+
+        TransferResult result = await new HttpProtocolHandler(connector, authenticator)
+            .ExecuteAsync(Context(output, events, PriorKnowledge(HttpProxy)));
+
+        Diagnostics.Act("info lines", string.Join(" | ", events.Info));
+        Assert.AreEqual(CurlExitCode.Ok, result.ExitCode);
+        Assert.AreEqual("hi", System.Text.Encoding.ASCII.GetString(output.ToArray()));
+        Assert.HasCount(2, connector.Targets);
+        Assert.AreEqual(ForwardedRequest, first.Written);
+        Assert.Contains("Proxy-Authorization: Digest username=\"u\"\r\n", second.Written);
+        int leftIntact = events.Info.IndexOf("Connection #0 to host 127.0.0.1:18652 left intact");
+        Assert.IsGreaterThanOrEqualTo(0, leftIntact);
+        Assert.AreEqual("Issue another request to this URL: 'http://a/'", events.Info[leftIntact + 1]);
+        int ignoringAgain = events.Info.IndexOf(Ignoring, leftIntact);
+        Assert.IsGreaterThan(leftIntact, ignoringAgain);
+        Assert.AreEqual("using HTTP/1.x", events.Info[ignoringAgain + 1]);
+        Assert.AreEqual(2, events.Info.Count(line => line == Ignoring));
+    }
+
+    [TestMethod]
+    [DataRow(true, DisplayName = "--proxy-ntlm")]
+    [DataRow(false, DisplayName = "--ntlm through a proxy")]
+    public async Task ExecuteAsync_PriorKnowledgeNtlmThroughAForwardingProxy_SendsType1AgainOnTheNewConnection(bool toProxy)
+    {
+        string header = toProxy ? "Proxy-Authorization: " : "Authorization: ";
+        string challenge = toProxy
+            ? "HTTP/1.1 407 No\r\nProxy-Authenticate: " + NtlmType2Challenge + "\r\nContent-Length: 0\r\n\r\n"
+            : "HTTP/1.1 401 No\r\nWWW-Authenticate: " + NtlmType2Challenge + "\r\nContent-Length: 0\r\n\r\n";
+        TurnTakingConnection first = new(int.MaxValue, challenge);
+        TurnTakingConnection second = new(int.MaxValue, OkResponse);
+        QueueConnector connector = QueueConnector.For(first, second);
+        OneSideNtlmAuthenticator authenticator = new(toProxy);
+        Diagnostics.Arrange("to the proxy", toProxy);
+
+        TransferResult result = await new HttpProtocolHandler(connector, authenticator)
+            .ExecuteAsync(Context(new MemoryStream(), new RecordingTransferEvents(), PriorKnowledge(HttpProxy)));
+
+        Diagnostics.Act("requests written", $"{first.Written} | {second.Written}");
+        Assert.AreEqual(CurlExitCode.Ok, result.ExitCode);
+        Assert.HasCount(2, connector.Targets);
+        Assert.Contains(header + NtlmType1 + "\r\n", first.Written);
+        Assert.AreEqual(first.Written, second.Written);
+        Assert.AreEqual(0, authenticator.Continuations);
+    }
+
+    [TestMethod]
+    public async Task ExecuteAsync_PriorKnowledgeNtlm401ThatClosesTheConnection_EndsTheTransfer()
+    {
+        QueueConnector connector = QueueConnector.For(new TurnTakingConnection(
+            int.MaxValue,
+            "HTTP/1.1 401 No\r\nWWW-Authenticate: " + NtlmType2Challenge + "\r\nConnection: close\r\nContent-Length: 0\r\n\r\n"));
+        OneSideNtlmAuthenticator authenticator = new(answersProxy: false);
+
+        TransferResult result = await new HttpProtocolHandler(connector, authenticator)
+            .ExecuteAsync(Context(new MemoryStream(), new RecordingTransferEvents(), PriorKnowledge(HttpProxy)));
+
+        Diagnostics.Act("exit code and connects", $"{result.ExitCode}, {connector.Targets.Count}");
+        Assert.AreEqual(CurlExitCode.Ok, result.ExitCode);
+        Assert.HasCount(1, connector.Targets);
+        Assert.AreEqual(0, authenticator.Continuations);
+    }
+
+    [TestMethod]
+    public async Task ExecuteAsync_ForwardingProxyDigestRetryWithoutPriorKnowledge_GoesOnTheSameConnection()
+    {
+        TurnTakingConnection connection = new(int.MaxValue, DigestChallenge, OkResponse);
+        QueueConnector connector = QueueConnector.For(connection);
+
+        TransferResult result = await new HttpProtocolHandler(connector, new ScriptedAuthenticator(null, "Digest username=\"u\""))
+            .ExecuteAsync(Context(new MemoryStream(), new RecordingTransferEvents(), new HttpRequestOptions { ForwardProxy = HttpProxy }));
+
+        Diagnostics.Act("requests written", connection.Written);
+        Assert.AreEqual(CurlExitCode.Ok, result.ExitCode);
+        Assert.HasCount(1, connector.Targets);
+        Assert.Contains("Proxy-Authorization: Digest username=\"u\"\r\n", connection.Written);
+    }
+
+    private const string DigestChallenge = "HTTP/1.1 407 No\r\nProxy-Authenticate: Digest realm=\"r\", nonce=\"abc\", qop=\"auth\"\r\nContent-Length: 0\r\n\r\n";
+
+    private const string NtlmType1 = "NTLM TlRMTVNTUAABAAAAl4II4gAAAAAAAAAAAAAAAAAAAAAKAPRlAAAADw==";
+
+    private const string NtlmType2Challenge = "NTLM TlRMTVNTUAACAAAAAAAAADAAAAABAgAAASNFZ4mrze8AAAAAAAAAAAAAAAAwAAAA";
+
+    /// <summary>Answers one side, the proxy or the origin, with NTLM's Type 1 first and counts the continuations asked for; the other with nothing.</summary>
+    private sealed class OneSideNtlmAuthenticator(bool answersProxy) : IHttpAuthenticator
+    {
+        public int Continuations { get; private set; }
+
+        public string? CreateAuthorization(HttpAuthRequest request, IReadOnlyList<string> challenges) =>
+            request.IsProxy == answersProxy && challenges.Count == 0 ? NtlmType1 : null;
+
+        public ValueTask<string?> ContinueAuthorizationAsync(HttpAuthRequest request, string sentAuthorization, bool sentBeforeAnyChallenge, IReadOnlyList<string> challenges, CancellationToken cancellationToken)
+        {
+            Continuations++;
+            return ValueTask.FromResult<string?>(null);
+        }
+    }
+
     private static ProxyEndpoint HttpProxy => new(ProxyKind.Http, "127.0.0.1", 18652, null);
 
     private static HttpRequestOptions PriorKnowledge(ProxyEndpoint? proxy) =>

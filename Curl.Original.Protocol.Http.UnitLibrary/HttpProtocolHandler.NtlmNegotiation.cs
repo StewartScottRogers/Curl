@@ -34,9 +34,43 @@ public sealed partial class HttpProtocolHandler
         HttpRequestOptions options = plan.Options;
         return head.StatusLine.StatusCode == 401
             && IsNtlmType1(plan.Authorization)
-            && ValuesOf(head, "WWW-Authenticate").Any(IsNtlmType2Challenge)
+            && CarriesNtlmType2Challenge(head, "WWW-Authenticate")
             && !HttpConnectionPersistence.KeepsAlive(head, plan.Context.NoBody, options.PassesTransferCoding, options.IgnoreContentLength, options.TransferEncoding, IsThroughHttpProxy(options));
     }
+
+    /// <summary>
+    /// Gives the retry that sends an NTLM Type 1 message again to the side, proxy (407) or origin
+    /// (401), that answered it with a Type 2 challenge, when
+    /// <see cref="HttpVersionPreference.Http2PriorKnowledge" /> is ignored for a forwarding proxy
+    /// (<see cref="IgnoresPriorKnowledge" />): the retry goes on a new connection, which has seen
+    /// no Type 1, so curl 8.18.0 never makes the Type 3 message and the handshake starts over
+    /// (measured, BL-6155 Notes). Gives <see langword="null" /> for any other exchange.
+    /// </summary>
+    private HttpRequestPlan? NtlmType1SentAgain(HttpRequestPlan plan, HttpResponseHead head) =>
+        IgnoresPriorKnowledge(plan) ? ProxyNtlmType1SentAgain(plan, head) ?? OriginNtlmType1SentAgain(plan, head) : null;
+
+    /// <summary>Gives <see cref="NtlmType1SentAgain" />'s retry for the proxy's side, or <see langword="null" />.</summary>
+    private HttpRequestPlan? ProxyNtlmType1SentAgain(HttpRequestPlan plan, HttpResponseHead head) =>
+        DrawsNtlmType2(plan.ProxyAuthorization, head, "Proxy-Authenticate") && MayRetry(plan, head, 407)
+            ? plan.WithProxyAuthorization(plan.ProxyAuthorization!, KeptAuthorizationForProxyRetry(plan))
+            : null;
+
+    /// <summary>Gives <see cref="NtlmType1SentAgain" />'s retry for the origin's side, or <see langword="null" />.</summary>
+    private HttpRequestPlan? OriginNtlmType1SentAgain(HttpRequestPlan plan, HttpResponseHead head) =>
+        DrawsNtlmType2(plan.Authorization, head, "WWW-Authenticate") && MayRetry(plan, head, 401) && !ClosesWhileNegotiatingNtlm(plan, head)
+            ? plan.WithAuthorization(plan.Authorization!, [], RepeatProxyAuthorization(plan))
+            : null;
+
+    /// <summary>
+    /// Decides whether an NTLM Type 1 value <paramref name="sent" /> drew a Type 2 challenge in
+    /// <paramref name="head" />'s <paramref name="challengeHeader" />.
+    /// </summary>
+    private static bool DrawsNtlmType2(string? sent, HttpResponseHead head, string challengeHeader) =>
+        IsNtlmType1(sent) && CarriesNtlmType2Challenge(head, challengeHeader);
+
+    /// <summary>Decides whether any <paramref name="challengeHeader" /> of <paramref name="head" /> is an NTLM challenge that carries a message.</summary>
+    private static bool CarriesNtlmType2Challenge(HttpResponseHead head, string challengeHeader) =>
+        ValuesOf(head, challengeHeader).Any(IsNtlmType2Challenge);
 
     /// <summary>
     /// Reports <see cref="NtlmConnectionClosureLine" /> for a 401 <see cref="ClosesWhileNegotiatingNtlm" />

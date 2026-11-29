@@ -244,10 +244,14 @@ public sealed partial class HttpProtocolHandler
     /// connection: the connection persists and its peer has not closed it. curl 8.21.0 asks a
     /// kept connection whether it is alive before it sends on it again; one the server has
     /// closed is left intact and the retry issued anew, so the pool reports it dead and opens a
-    /// fresh one (BL-2018, ADR-0467). Gives <see langword="null" /> otherwise.
+    /// fresh one (BL-2018, ADR-0467). A retry whose
+    /// <see cref="HttpVersionPreference.Http2PriorKnowledge" /> is ignored for a forwarding proxy
+    /// (<see cref="IgnoresPriorKnowledge" />) never does: curl wants HTTP/2 alone, so it does not
+    /// reuse the HTTP/1.x connection (measured, BL-6155 Notes). Gives <see langword="null" />
+    /// otherwise.
     /// </summary>
     private static HttpRequestPlan? RetryOnSameConnection(HttpAttemptOutcome outcome, IConnection connection) =>
-        outcome.KeepsAlive && !connection.HasPeerClosed ? outcome.Retry : null;
+        outcome.KeepsAlive && !connection.HasPeerClosed && outcome.Retry is { } retry && !IgnoresPriorKnowledge(retry) ? retry : null;
 
     /// <summary>
     /// Reports what curl 8.21.0 writes between a response it answers with another request and
