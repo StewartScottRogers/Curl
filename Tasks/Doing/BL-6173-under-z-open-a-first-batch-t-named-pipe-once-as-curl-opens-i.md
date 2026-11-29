@@ -37,3 +37,4 @@ next open waits for a new writer. BL-6159 fixed the same for `-D` by keeping a s
 ## Log
 
 - 2026-11-29: Created.
+- 2026-11-29: Backlog -> Doing. Criteria at claim: a695ff24 e5438caa 3d836d5e.
