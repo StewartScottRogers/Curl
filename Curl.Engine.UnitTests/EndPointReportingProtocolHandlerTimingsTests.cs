@@ -247,12 +247,12 @@ public sealed class EndPointReportingProtocolHandlerTimingsTests
     }
 
     [TestMethod]
-    public async Task ExecuteAsync_ConnectedDictTransferSucceeds_ReportsPretransferAndStarttransferAtTheEnd_BL5493()
+    public async Task ExecuteAsync_ConnectedMqttTransferSucceeds_ReportsPretransferPosttransferAndStarttransferAtTheEnd_BL6101()
     {
         ManualTimeProvider time = new();
         ConnectionEndPointRecorder recorder = new();
         EndPointReportingProtocolHandler handler = new(
-            new RecordingProtocolHandler("dict", _ =>
+            new RecordingProtocolHandler("mqtt", _ =>
             {
                 recorder.Record(null, Remote, false, new ConnectTimings(0, 1, 5, null));
                 time.Advance(20);
@@ -260,12 +260,38 @@ public sealed class EndPointReportingProtocolHandlerTimingsTests
             }),
             recorder);
 
-        TransferResult result = await handler.ExecuteAsync(ContextOf(time, url: "dict://127.0.0.1/"));
+        TransferResult result = await handler.ExecuteAsync(ContextOf(time, url: "mqtt://127.0.0.1/t"));
 
         TransferTimings timings = result.Report!.Timings!;
         Assert.AreEqual(timings.Completed, timings.RequestReady);
+        Assert.AreEqual(timings.Completed, timings.RequestSent);
         Assert.AreEqual(timings.Completed, timings.FirstByteReceived);
         Assert.AreEqual(5, timings.Connect!.Connected);
+    }
+
+    [TestMethod]
+    [DataRow("dict", null, 5L)]
+    [DataRow("ws", null, 5L)]
+    [DataRow("wss", 9L, 9L)]
+    public async Task ExecuteAsync_ConnectedDictOrWsTransferFails_ReportsPretransferAndPosttransferOnceConnected_BL6101(string scheme, long? handshakeCompleted, long ready)
+    {
+        ManualTimeProvider time = new();
+        ConnectionEndPointRecorder recorder = new();
+        EndPointReportingProtocolHandler handler = new(
+            new RecordingProtocolHandler(scheme, _ =>
+            {
+                recorder.Record(null, Remote, false, new ConnectTimings(0, 1, 5, handshakeCompleted));
+                time.Advance(20);
+                return ValueTask.FromResult(TransferResult.Failure(CurlExitCode.GotNothing, "x") with { Report = new TransferReport() });
+            }),
+            recorder);
+
+        TransferResult result = await handler.ExecuteAsync(ContextOf(time, url: scheme + "://127.0.0.1/"));
+
+        TransferTimings timings = result.Report!.Timings!;
+        Assert.AreEqual(ready, timings.RequestReady);
+        Assert.AreEqual(ready, timings.RequestSent);
+        Assert.IsNull(timings.FirstByteReceived);
     }
 
     [TestMethod]

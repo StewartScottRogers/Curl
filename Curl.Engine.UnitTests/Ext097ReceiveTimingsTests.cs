@@ -56,7 +56,7 @@ public sealed class Ext097ReceiveTimingsTests
         ConnectionEndPointRecorder recorder = new();
         MemoryStream body = new();
         EndPointReportingProtocolHandler handler = new(
-            new RecordingProtocolHandler("dict", async context =>
+            new RecordingProtocolHandler("mqtt", async context =>
             {
                 recorder.Record(null, Remote, false, new ConnectTimings(0, 1, 5, null));
                 time.Advance(25);
@@ -66,7 +66,7 @@ public sealed class Ext097ReceiveTimingsTests
             }),
             recorder);
 
-        TransferResult result = await handler.ExecuteAsync(ContextOf(time, "dict://127.0.0.1/", new FirstWriteStampingStream(body, time)));
+        TransferResult result = await handler.ExecuteAsync(ContextOf(time, "mqtt://127.0.0.1/t", new FirstWriteStampingStream(body, time)));
 
         Assert.AreEqual(55, result.Report!.Timings!.RequestReady);
         Assert.AreEqual(55, result.Report.Timings.FirstByteReceived);

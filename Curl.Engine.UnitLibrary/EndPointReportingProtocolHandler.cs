@@ -151,19 +151,22 @@ internal sealed class EndPointReportingProtocolHandler(IProtocolHandler handler,
     private static bool IsConnectFailureExitCode(CurlExitCode exitCode) =>
         exitCode is CurlExitCode.CouldntResolveProxy or CurlExitCode.CouldntResolveHost or CurlExitCode.CouldntConnect or CurlExitCode.OperationTimedOut;
 
-    // curl's own schemes stamp pretransfer and starttransfer at the end (measured, BL-515). An extension's are ready once the first connection is set up and receive their first byte at the first body write, the end standing in for either that did not happen on a success, and for the setup on any (ADR-1478).
+    // curl's own schemes report posttransfer equal to pretransfer (measured, BL-6101) and stamp starttransfer at the end of a success (BL-515); dict, ws and wss are ready once the first connection is set up (measured, BL-6101), the others at the end (BL-515). An extension's are ready once the first connection is set up and receive their first byte at the first body write, the end standing in for either that did not happen on a success, and for the setup on any (ADR-1478).
     private TransferTimings PhaseTimingsOf(ITransferContext context, long started, bool succeeded, long completed)
     {
         ConnectTimings connect = ConnectTimingsOf(started, completed)!;
         long? atEnd = succeeded ? completed : null;
+        long ready = Math.Clamp(connect.TlsHandshakeCompleted ?? connect.Connected ?? completed, started, completed);
         if (!IsExtendedScheme(context.Url))
         {
-            return new TransferTimings(started, connect, completed, null, atEnd, completed);
+            long requested = SendsItsRequestOnceConnected(context.Url) ? ready : completed;
+            return new TransferTimings(started, connect, requested, requested, atEnd, completed);
         }
 
-        long ready = Math.Clamp(connect.TlsHandshakeCompleted ?? connect.Connected ?? completed, started, completed);
         return new TransferTimings(started, connect, ready, null, FirstWriteOf(context) ?? atEnd, completed);
     }
+
+    private static bool SendsItsRequestOnceConnected(CurlUrl url) => url.Scheme is "dict" or "ws" or "wss";
 
     // When the context's body output was first written, null for one never written or not stamped.
     private static long? FirstWriteOf(ITransferContext context) => (context.Output as FirstWriteStampingStream)?.FirstWriteAt;

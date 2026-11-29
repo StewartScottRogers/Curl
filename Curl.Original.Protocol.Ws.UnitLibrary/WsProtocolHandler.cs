@@ -154,6 +154,7 @@ public sealed class WsProtocolHandler(
     // connection is closed unless the outcome hands it back.
     private async ValueTask<WsUpgradeOutcome> ConnectAndUpgradeAsync(ITransferContext context, bool exchangesFrames)
     {
+        long started = context.TimeProvider.GetTimestamp();
         CurlUrl url = context.Url;
         var target = new ConnectTarget(url.IdnHost, url.Port, url.Scheme == "wss")
         {
@@ -174,12 +175,13 @@ public sealed class WsProtocolHandler(
         context.Events.ReportInfo(WsInfoLines.UsingHttp1);
         var authLines = new WsInfoLineRecorder();
         var lease = new WsConnectionLease(connection);
+        var connected = new TransferTimings(started, connect.Timings, null, null, null, started);
         WsUpgradeOutcome outcome;
         await using (lease.ConfigureAwait(false))
         {
             try
             {
-                outcome = await UpgradeAsync(connection, context, connect.ConnectionNumber, authLines, exchangesFrames).ConfigureAwait(false);
+                outcome = await UpgradeAsync(connection, context, connected, connect.ConnectionNumber, authLines, exchangesFrames).ConfigureAwait(false);
             }
             catch (WsTransferException failure)
             {
@@ -191,8 +193,16 @@ public sealed class WsProtocolHandler(
             lease.IsHandedBack = outcome.Connection is not null;
         }
 
-        return outcome with { Result = WithFirstAuthFailure(outcome.Result, authLines.Lines) };
+        TransferResult completed = StampCompletion(outcome.Result, context.TimeProvider);
+        return outcome with { Result = WithFirstAuthFailure(completed, authLines.Lines) };
     }
+
+    // Stamps %{time_total}'s end on the timings of a transfer whose reply head arrived; one that
+    // failed before it carries no report, and the engine times it.
+    private static TransferResult StampCompletion(TransferResult result, TimeProvider timeProvider) =>
+        result.Report is { Timings: { } timings } report
+            ? result with { Report = report with { Timings = timings with { Completed = timeProvider.GetTimestamp() } } }
+            : result;
 
     // Whether -f fails the transfer when a proxy refuses the CONNECT; --fail-with-body does not.
     private static bool FailsOnProxyStatus(ITransferContext context) => context.Http?.Fail == HttpFailMode.Fail;
@@ -345,8 +355,12 @@ public sealed class WsProtocolHandler(
     /// <c>--trace</c> as curl 8.21.0 does (BL-584): the request as one header event, the head
     /// one line at a time, and on a refusal <c>closing connection #N</c>. An accepted upgrade goes
     /// on to the frames, or, unless <paramref name="exchangesFrames" />, hands the connection back.
+    /// The report adds to <paramref name="connected" /> when the request was ready, when it was sent
+    /// and when the reply head had arrived, as curl 8.22.0 times <c>%{time_pretransfer}</c>,
+    /// <c>%{time_posttransfer}</c> and <c>%{time_starttransfer}</c>, a refused upgrade's too
+    /// (measured, BL-6101).
     /// </summary>
-    private async Task<WsUpgradeOutcome> UpgradeAsync(IConnection connection, ITransferContext context, long connectionNumber, WsInfoLineRecorder authLines, bool exchangesFrames)
+    private async Task<WsUpgradeOutcome> UpgradeAsync(IConnection connection, ITransferContext context, TransferTimings connected, long connectionNumber, WsInfoLineRecorder authLines, bool exchangesFrames)
     {
         HttpRequestOptions options = context.Http ?? new HttpRequestOptions();
         string method = options.CustomMethod ?? (context.NoBody ? "HEAD" : "GET");
@@ -361,11 +375,14 @@ public sealed class WsProtocolHandler(
         string? authorization = await CreateAuthorizationAsync(authRequest, options, authLines, context.Events, context.CancellationToken).ConfigureAwait(false);
         byte[] request = WsUpgradeRequestFormatter.Format(context.Url, options, method, NewKey(), authorization, WsUpgradeRequestFormatter.RangeValue(context.ResumeFrom, context.RangeText));
         context.Events.ReportRequestHeader(request);
+        long requestReady = context.TimeProvider.GetTimestamp();
         await SendAsync(connection, request, context.CancellationToken).ConfigureAwait(false);
+        long requestSent = context.TimeProvider.GetTimestamp();
         context.Events.ReportInfo(WsInfoLines.RequestSent);
         var log = new WsTransferLog(context.DiagnosticLog);
         log.UpgradeRequested(method, WsUpgradeRequestFormatter.RequestTarget(context.Url));
         WsUpgradeResponse response = await WsUpgradeResponseReader.ReadAsync(connection, context.CancellationToken).ConfigureAwait(false);
+        long headReceived = context.TimeProvider.GetTimestamp();
         EndSentAuthorization(authorization);
         WsContentLengthCheck lengths = CheckHead(response, options, context.MaxFileSize);
         await WriteHeadAsync(context.HeaderOutput, response.Head[..lengths.AcceptedLength], context.CancellationToken).ConfigureAwait(false);
@@ -377,6 +394,7 @@ public sealed class WsProtocolHandler(
             HeaderSize = lengths.AcceptedLength,
             RequestSize = request.Length,
             PseudoHeaders = HeaderLines(response.Head[..lengths.AcceptedLength]),
+            Timings = connected with { RequestReady = requestReady, RequestSent = requestSent, FirstByteReceived = headReceived },
         };
         if (response.StatusCode != SwitchingProtocols || lengths.FailureMessage is not null)
         {
