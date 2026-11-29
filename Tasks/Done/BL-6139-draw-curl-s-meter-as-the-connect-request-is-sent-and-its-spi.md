@@ -29,7 +29,7 @@ Found by BL-6131 (ADR-1497), measured on Windows against curl 8.21.0 Schannel wi
 ## Notes
 
 - 2026-11-29: touches changed. The connector needed no new report (it already passes the CONNECT request and reply to the transfer's events), so the two Networking files were dropped; added the new console events class, Curl.Console/CLAUDE.md and the progress recorder with its test in Curl.Engine. No other task in Doing on origin/work/dark-factory named them.
-- Measured curl 8.22.0 (Record-CurlExchange.ps1 -Script); decision and bytes in ADR-1501. Curl.exe matched them for -v refused, -m 1 and -m 3 unanswered, late refused meter, -# unanswered and -# refused after a delay. A reply sent at once draws no -# frame in either, only the newline.
+- Measured curl 8.22.0 (Record-CurlExchange.ps1 -Script); decision and bytes in ADR-1503. Curl.exe matched them for -v refused, -m 1 and -m 3 unanswered, late refused meter, -# unanswered and -# refused after a delay. A reply sent at once draws no -# frame in either, only the newline.
 - Left as it was: the -# bar is still written after the transfer (ADR-0082), so under -v -# the frames follow the -v lines.
 - The fast tests pin platform-neutral bytes (line endings normalised) on a manual clock.
 - Verified: build -warnaserror clean, format clean on changed files, fast tests pass (Console 3401, Engine 3356, none failed anywhere); Measure-CodeQuality for Curl.Console and Curl.Engine.UnitLibrary: 0 failing members.

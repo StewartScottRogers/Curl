@@ -1,4 +1,4 @@
-# ADR-1501: A proxy CONNECT request draws the progress meter as it is sent
+# ADR-1503: A proxy CONNECT request draws the progress meter as it is sent
 
 - Status: Accepted
 - Date: 2026-11-29

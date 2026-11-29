@@ -503,7 +503,7 @@ test1498, BL-2170), and none for the transfer that failed in the tunnel before i
 `curl: (N)` line follows the zero line directly (ADR-1497). Through a CONNECT tunnel the header
 lines and zero row are written as the request is sent, a row a second while the reply is awaited,
 and `-#` draws its spinner from there: `ProxyConnectProgressTransferEvents` tells the recorder when a
-`CONNECT` request head passes and when reply lines come (ADR-1501, BL-6139). The status lines come
+`CONNECT` request head passes and when reply lines come (ADR-1503, BL-6139). The status lines come
 from `TransferProgressRecorder`, the transfer's `ITransferProgress` sink, which draws them on the
 runner's `TimeProvider` as curl 8.21.0's `progress_calc` and `progress_meter` do, with the fields
 `ProgressMeterFields` formats (`max6out`, `time2str`): the all-zero line when the transfer
