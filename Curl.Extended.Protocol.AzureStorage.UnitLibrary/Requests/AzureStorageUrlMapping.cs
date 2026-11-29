@@ -1,11 +1,15 @@
+using System.Buffers.Binary;
+using System.Net;
+
 namespace Curl.Extended.Protocol.AzureStorage.Requests;
 
 /// <summary>
 /// Maps <c>az://account/container/blob</c> to the Blob service endpoint ("Addressing Blob Service Resources") and
 /// <c>abfs://filesystem@account.dfs.core.windows.net/path</c> (or <c>abfss://</c>) to the Data Lake Storage Gen2 DFS
 /// endpoint (the ADLS Gen2 URI). A bare account name gets the public cloud's suffix; a host with a dot is used as it is.
-/// An IPv4 or IPv6 address or <c>localhost</c> is a path-style emulator host (ADR-1291): the host is kept as it is
-/// and the first path segment is the account, not the host.
+/// An IPv4 or IPv6 address or <c>localhost</c> is a path-style emulator host (ADR-1291): it gets no suffix, and on an
+/// <c>az</c> URL the first path segment is the account, not the host. A numeric spelling of an IPv4 address (<c>0x7f000001</c>,
+/// <c>127.1</c>) maps to its dotted quad, the form that resolves (ADR-1490); any other emulator host is kept as it is.
 /// </summary>
 public static class AzureStorageUrlMapping
 {
@@ -32,22 +36,41 @@ public static class AzureStorageUrlMapping
 
     // A path-style emulator (Azurite) is an IP address or localhost: the account is the first path segment, not part of the host.
     private static AzureStorageEndpoint MapBlob(Uri url) =>
-        IsPathStyleHost(url)
-            ? new(url.Host, url.AbsolutePath, Query(url), PortOf(url), true)
+        EmulatorHost(url) is { } emulator
+            ? new(emulator, url.AbsolutePath, Query(url), PortOf(url), true)
             : new(AccountHost(url, BlobHostSuffix), url.AbsolutePath, Query(url), PortOf(url));
 
-    private static bool IsPathStyleHost(Uri url) =>
+    // The host to connect to when the URL's host is an emulator's; null when it names an account or a service host.
+    private static string? EmulatorHost(Uri url) =>
         url.HostNameType is UriHostNameType.IPv4 or UriHostNameType.IPv6
         || string.Equals(url.Host, "localhost", StringComparison.OrdinalIgnoreCase)
-        || IsNumericIpv4Spelling(url.Host);
+            ? url.Host
+            : DottedQuadOfNumericIpv4Spelling(url.Host);
 
-    // A numeric spelling of a routable IPv4 address (0x7f000001, 2130706433, 0177.0.0.1) the port's URL parser reads as 127.0.0.1 (EXT-105);
-    // never an account name. A spelling that is no address (0xstore, a first octet of 0 as in 12345678 or 123, too many parts) is an
-    // account name: Azure account names are 3 to 24 lowercase letters and digits (EXT-117).
-    private static bool IsNumericIpv4Spelling(string host)
+    // A numeric spelling of a routable IPv4 address (0x7f000001, 2130706433, 0177.0.0.1) the port's URL parser reads as 127.0.0.1 (EXT-105)
+    // as that dotted quad, since the spelling itself does not resolve (ADR-1490); never an account name. Null for a spelling that is no
+    // address (0xstore, a first octet of 0 as in 12345678 or 123, too many parts): it is an account name, as Azure account names are 3 to
+    // 24 lowercase letters and digits (EXT-117).
+    private static string? DottedQuadOfNumericIpv4Spelling(string host)
     {
         var parts = host.Split('.');
-        return parts.Length <= 4 && TryParseParts(parts, out var values) && IsRoutableAddress(values);
+        return parts.Length <= 4 && TryParseParts(parts, out var values) && IsRoutableAddress(values)
+            ? DottedQuad(values)
+            : null;
+    }
+
+    // Each leading part is one octet from the left; the last part fills the remaining bytes.
+    private static string DottedQuad(ulong[] values)
+    {
+        var address = values[^1];
+        for (var index = 0; index < values.Length - 1; index++)
+        {
+            address |= values[index] << (24 - (8 * index));
+        }
+
+        var bytes = new byte[4];
+        BinaryPrimitives.WriteUInt32BigEndian(bytes, (uint)address);
+        return new IPAddress(bytes).ToString();
     }
 
     private static bool TryParseParts(string[] parts, out ulong[] values)
@@ -113,8 +136,8 @@ public static class AzureStorageUrlMapping
 
     private static AzureStorageEndpoint MapDfs(Uri url)
     {
-        // An emulator host (IP address or localhost) is used as given, never given the public suffix (EXT-085).
-        var host = IsPathStyleHost(url) ? url.Host : AccountHost(url, DfsHostSuffix);
+        // An emulator host (IP address or localhost) is never given the public suffix (EXT-085).
+        var host = EmulatorHost(url) ?? AccountHost(url, DfsHostSuffix);
         var fileSystem = url.UserInfo;
         if (fileSystem.Length == 0)
         {

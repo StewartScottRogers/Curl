@@ -1530,3 +1530,4 @@ Each option and the specific reason it lost.
 | [1487](ADR-1487-a-registeredid-name-under-name-constraints-is-refused-as-each-platform-build-refuses-it.md) | A registeredID name under name constraints is refused as each platform build refuses it (BL-6107) | Accepted | 2026-11-28 |
 | [1488](ADR-1488-schannel-takes-no-ocsp-answer-from-a-responder-that-needs-a-revocation-check.md) | The Schannel revocation checks take no OCSP answer from a delegated responder that has a CRL distribution point and no `id-pkix-ocsp-nocheck` (BL-6106) | Accepted | 2026-11-28 |
 | [1489](ADR-1489-an-upload-keeps-an-azure-storage-account-name-as-typed.md) | An upload keeps an Azure Storage account name as typed (BL-6118) | Accepted | 2026-11-28 |
+| [1490](ADR-1490-a-numeric-azure-emulator-host-is-requested-as-its-dotted-quad.md) | A numeric Azure Storage emulator host is requested as its dotted quad (BL-6130) | Accepted | 2026-11-28 |
