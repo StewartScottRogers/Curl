@@ -39,3 +39,4 @@ before `select_next_url` finds no URL for it.
 ## Log
 
 - 2026-11-29: Created.
+- 2026-11-29: Backlog -> Doing. Criteria at claim: 2743576a 6062d7e5 584a4d46 3d836d5e.
