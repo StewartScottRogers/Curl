@@ -11,6 +11,7 @@ internal sealed class LibcurlSourceVariables
 {
     private int stringLists;
     private int mimes;
+    private bool stringListsStopped;
 
     /// <summary>The declaration lines, in the order the variables were made.</summary>
     public List<string> Declarations { get; } = [];
@@ -21,12 +22,23 @@ internal sealed class LibcurlSourceVariables
     /// <summary>The lines that free each variable, in the order the variables were made.</summary>
     public List<string> Cleanups { get; } = [];
 
-    /// <summary>Makes the next <c>slist</c> variable, filled with <paramref name="items" /> in order.</summary>
+    /// <summary>Keeps every <c>slist</c> variable made from now on out of the declaration, initialisation and cleanup lines.</summary>
+    public void StopMakingStringLists() => stringListsStopped = true;
+
+    /// <summary>
+    /// Makes the next <c>slist</c> variable, filled with <paramref name="items" /> in order; after
+    /// <see cref="StopMakingStringLists" /> it only names it.
+    /// </summary>
     /// <param name="items">The strings appended to the list.</param>
     /// <returns>The variable's name, <c>slist</c> and its number.</returns>
     public string AddStringList(IEnumerable<string> items)
     {
         string name = $"slist{++stringLists}";
+        if (stringListsStopped)
+        {
+            return name;
+        }
+
         Declarations.Add($"  struct curl_slist *{name};");
         Initialisations.Add($"  {name} = NULL;");
         Initialisations.AddRange(items.Select(item => $"  {name} = curl_slist_append({name}, {LibcurlSourceCode.QuoteCString(item)});"));

@@ -1279,12 +1279,28 @@ internal sealed class CurlCommandRunner(
         lock (libcurlTransfers)
         {
             Running.LibcurlTransferIndex = libcurlTransfers.Count;
-            libcurlTransfers.Add(new LibcurlTransfer(options, givenUrl) { UploadFile = uploadFile });
+            // Nothing of it is written until its URL, remote name and ETag files pass their checks.
+            libcurlTransfers.Add(new LibcurlTransfer(options, givenUrl) { UploadFile = uploadFile, SetupFailure = LibcurlSetupFailure.BeforeAnyOption });
         }
     }
 
     /// <summary>
-    /// Notes what the transfer learnt about its files in its <c>--libcurl</c> entry; nothing without
+    /// Ends the running transfer before libcurl is set up for it: it writes none of the files curl writes at
+    /// cleanup, and nothing in the <c>--libcurl</c> source.
+    /// </summary>
+    private void EndBeforeLibcurlIsSetUp()
+    {
+        Running.EndedBeforeLibcurlWasSetUp = true;
+        NoteLibcurlSetupFailure(LibcurlSetupFailure.BeforeAnyOption);
+    }
+
+    /// <summary>Notes in the transfer's <c>--libcurl</c> entry where setting it up failed, or that it did not.</summary>
+    /// <param name="failure">Where the setup failed.</param>
+    private void NoteLibcurlSetupFailure(LibcurlSetupFailure failure) =>
+        UpdateLibcurlTransfer(entry => entry with { SetupFailure = failure });
+
+    /// <summary>
+    /// Notes what the transfer learnt about its files and setup in its <c>--libcurl</c> entry; nothing without
     /// <c>--libcurl</c>.
     /// </summary>
     /// <param name="change">Makes the entry with the new facts from the old one.</param>
@@ -3117,6 +3133,7 @@ internal sealed class CurlCommandRunner(
         }
 
         Running.EndedBeforeLibcurlWasSetUp = false;
+        NoteLibcurlSetupFailure(LibcurlSetupFailure.None);
         (TransferResult result, string finalUrl) = await TransferAfterSetupAsync(dispatch, options, transfer, givenUrl, transferUrl, uploadFile).ConfigureAwait(false);
         return (result, givenUrl, finalUrl);
     }
@@ -4509,7 +4526,7 @@ internal sealed class CurlCommandRunner(
             await WriteErrorPiecesAsync(WrappedMessage.Lines("curl: ", $"Failed to open {headerFile}", terminalColumns)).ConfigureAwait(false);
         }
 
-        Running.EndedBeforeLibcurlWasSetUp = true;
+        EndBeforeLibcurlIsSetUp();
         return CannotOpenHeaderFileFailure;
     }
 
@@ -4678,6 +4695,7 @@ internal sealed class CurlCommandRunner(
                 .ConfigureAwait(false);
             NoteUploadFileCouldNotBeOpened(Running, options, transfer);
             Running.EndedBeforeBeingPerformed = true;
+            NoteLibcurlSetupFailure(LibcurlSetupFailure.UploadFileNotOpened);
             return CannotOpenUploadFileResult();
         }
 
@@ -4920,6 +4938,7 @@ internal sealed class CurlCommandRunner(
     private TransferResult FormSetupFailureOf(TransferResult failure, CommandLineOptions options, UrlTransfer transfer)
     {
         Running.EndedBeforeLibcurlWasSetUp = true;
+        NoteLibcurlSetupFailure(LibcurlSetupFailure.FormNotBuilt);
         if (!ReferenceEquals(FormRunEndingFailureOf(failure), CannotOpenUploadFileFailure))
         {
             return failure;
@@ -5256,7 +5275,7 @@ internal sealed class CurlCommandRunner(
             await WriteErrorLineAsync(failure.Message(errorNumbers)).ConfigureAwait(false);
         }
 
-        Running.EndedBeforeLibcurlWasSetUp = true;
+        EndBeforeLibcurlIsSetUp();
         return CannotCreateDirectoryFailure;
     }
 
@@ -5974,7 +5993,7 @@ internal sealed class CurlCommandRunner(
             await WriteErrorLineAsync($"curl: cannot open '{outputFile}'", commandLineEchoEncoding).ConfigureAwait(false);
         }
 
-        Running.EndedBeforeLibcurlWasSetUp = true;
+        EndBeforeLibcurlIsSetUp();
         return CannotOpenForResumeFailure;
     }
 

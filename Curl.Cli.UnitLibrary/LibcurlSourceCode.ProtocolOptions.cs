@@ -87,7 +87,7 @@ public static partial class LibcurlSourceCode
     /// The lines curl 8.22.0 writes for an <c>scp</c> or <c>sftp</c> URL, after the FTP lines: the private
     /// and public key files, the host key hashes, <c>--compressed-ssh</c> and the known-hosts file.
     /// </summary>
-    private static List<string> SshLines(LibcurlTransfer transfer, string scheme)
+    private static List<string> SshLines(LibcurlTransfer transfer, string scheme, LibcurlSourceVariables variables)
     {
         if (scheme is not ("scp" or "sftp"))
         {
@@ -101,7 +101,7 @@ public static partial class LibcurlSourceCode
         AddStringIf(lines, "CURLOPT_SSH_HOST_PUBLIC_KEY_MD5", options.SshHostPublicKeyMd5);
         AddStringIf(lines, "CURLOPT_SSH_HOST_PUBLIC_KEY_SHA256", options.SshHostPublicKeySha256);
         AddIf(lines, options.SshCompression, SetoptOn("CURLOPT_SSH_COMPRESSION"));
-        lines.AddRange(KnownHostsLines(transfer));
+        lines.AddRange(KnownHostsLines(transfer, variables));
         return lines;
     }
 

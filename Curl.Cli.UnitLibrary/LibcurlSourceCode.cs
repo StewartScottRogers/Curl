@@ -116,9 +116,11 @@ public static partial class LibcurlSourceCode
 
     /// <summary>
     /// Builds the source file for the transfers performed, in the order they were performed, with what the
-    /// console learnt about each transfer's files. A transfer whose <c>CURLOPT_SSH_KNOWNHOSTS</c> curl's tool
-    /// fails to set (<see cref="LibcurlTransfer.SshKnownHostsFileMissing" />) ends the transfers there, without
-    /// its list of options or <c>curl_easy_perform</c>, as curl 8.22.0 ends them with exit 2.
+    /// console learnt about each transfer's files and setup. A transfer whose <c>CURLOPT_SSH_KNOWNHOSTS</c> curl's
+    /// tool fails to set (<see cref="LibcurlTransfer.SshKnownHostsFileMissing" />) or whose <c>-F</c> form cannot
+    /// be built ends the transfers at that option, and one whose <c>-T</c> file cannot be opened ends them after
+    /// its option lines, all without its list of options or <c>curl_easy_perform</c>; one that ended before any
+    /// option was set writes nothing (<see cref="LibcurlTransfer.SetupFailure" />).
     /// </summary>
     /// <param name="transfers">Each transfer and its facts.</param>
     /// <returns>The source text, every line ending in <c>\n</c>.</returns>
@@ -128,21 +130,7 @@ public static partial class LibcurlSourceCode
         ArgumentNullException.ThrowIfNull(transfers);
 
         LibcurlSourceVariables variables = new();
-        List<string> body = [];
-        foreach (LibcurlTransfer transfer in transfers)
-        {
-            List<string> transferLines = TransferLines(transfer, variables);
-            int failed = transferLines.IndexOf(KnownHostsSetoptFailed);
-            if (failed >= 0)
-            {
-                body.AddRange(transferLines.Take(failed));
-                break;
-            }
-
-            body.AddRange(transferLines);
-            body.AddRange(UngeneratableOptionLinesFor(transfer.Options));
-        }
-
+        List<string> body = BodyLines(transfers, variables);
         List<string> lines = [.. HeaderLines, .. variables.Declarations];
         if (variables.Initialisations.Count > 0)
         {
@@ -154,6 +142,35 @@ public static partial class LibcurlSourceCode
         lines.AddRange(variables.Cleanups);
         lines.AddRange(FooterLines);
         return string.Concat(lines.Select(line => line + "\n"));
+    }
+
+    /// <summary>
+    /// The lines between <c>curl_easy_init</c> and <c>curl_easy_cleanup</c>: each set-up transfer's, up to the
+    /// first whose setup failed part of the way.
+    /// </summary>
+    private static List<string> BodyLines(IReadOnlyList<LibcurlTransfer> transfers, LibcurlSourceVariables variables)
+    {
+        List<string> body = [];
+        foreach (LibcurlTransfer transfer in transfers.Where(transfer => transfer.SetupFailure != LibcurlSetupFailure.BeforeAnyOption))
+        {
+            List<string> transferLines = TransferLines(transfer, variables);
+            int failed = transferLines.IndexOf(SetoptsStopHere);
+            if (failed >= 0)
+            {
+                body.AddRange(transferLines.Take(failed));
+                break;
+            }
+
+            body.AddRange(transferLines);
+            if (transfer.SetupFailure == LibcurlSetupFailure.UploadFileNotOpened)
+            {
+                break;
+            }
+
+            body.AddRange(UngeneratableOptionLinesFor(transfer.Options));
+        }
+
+        return body;
     }
 
     /// <summary>
@@ -216,7 +233,7 @@ public static partial class LibcurlSourceCode
         lines.AddRange(CredentialAndHeaderLines(transfer, variables));
         lines.AddRange(TransferSettingLines(transfer, variables));
         lines.AddRange(SchemeLines(options, scheme, variables));
-        lines.AddRange(SshLines(transfer, scheme));
+        lines.AddRange(SshLines(transfer, scheme, variables));
         lines.AddRange(TlsLines(options));
         lines.AddRange(DnsAndNetworkLines(options, variables));
         lines.AddRange(MailAndSaslLines(options, variables));
@@ -259,7 +276,7 @@ public static partial class LibcurlSourceCode
         lines.AddRange(TransferModeLines(options, transfer.UploadFile is not null));
         AddStringIf(lines, "CURLOPT_RANGE", options.Range);
         AddIf(lines, options.MaxTime > TimeSpan.Zero, () => SetoptMilliseconds("CURLOPT_TIMEOUT_MS", options.MaxTime!.Value));
-        lines.AddRange(RequestBodyLines(options, variables));
+        lines.AddRange(RequestBodyLines(transfer, variables));
         AddIf(lines, options.FormEscape, SetoptOn("CURLOPT_MIME_OPTIONS"));
         lines.AddRange(SpeedAndResumeLines(options, ResumeOffsetOf(transfer)));
         lines.AddRange(PathFileTimeAndConditionLines(options, variables));
@@ -283,10 +300,17 @@ public static partial class LibcurlSourceCode
     /// <summary>
     /// The request body's lines: the <c>-F</c> form as <c>curl_mime</c> calls and <c>CURLOPT_MIMEPOST</c>, or
     /// the <c>-d</c> family's bytes as <c>CURLOPT_POSTFIELDS</c> and, when not empty, their size; nothing
-    /// when there is neither, or when <c>-G</c> moves the data into the URL.
+    /// when there is neither, or when <c>-G</c> moves the data into the URL. A form that could not be built
+    /// stops the transfer's lines here.
     /// </summary>
-    private static List<string> RequestBodyLines(CommandLineOptions options, LibcurlSourceVariables variables)
+    private static List<string> RequestBodyLines(LibcurlTransfer transfer, LibcurlSourceVariables variables)
     {
+        if (transfer.SetupFailure == LibcurlSetupFailure.FormNotBuilt)
+        {
+            return [StopSetopts(variables)];
+        }
+
+        CommandLineOptions options = transfer.Options;
         if (options.FormParts.Count > 0)
         {
             List<string> lines = MimeLines(options.FormParts, variables, out int mime);

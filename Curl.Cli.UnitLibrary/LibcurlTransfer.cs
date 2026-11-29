@@ -29,4 +29,7 @@ public sealed record LibcurlTransfer(CommandLineOptions Options, string Url)
     /// <c>CURLOPT_SSH_KNOWNHOSTS</c>, and the source stops there.
     /// </summary>
     public bool SshKnownHostsFileMissing { get; init; }
+
+    /// <summary>Where setting the transfer up failed, if it did.</summary>
+    public LibcurlSetupFailure SetupFailure { get; init; }
 }

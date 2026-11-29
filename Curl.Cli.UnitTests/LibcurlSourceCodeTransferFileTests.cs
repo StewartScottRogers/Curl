@@ -260,6 +260,53 @@ public sealed class LibcurlSourceCodeTransferFileTests
     }
 
     [TestMethod]
+    public void Generate_FormNotBuilt_StopsBeforeTheMimeCallsAndDeclaresNoLaterVariables()
+    {
+        const string Arguments = "-H|h: v|-F|f=@nofile|-Q|PWD|--resolve|x:1:127.0.0.1|";
+        LibcurlTransfer form = new(Parse(Arguments + HttpUrl), HttpUrl) { SetupFailure = LibcurlSetupFailure.FormNotBuilt };
+
+        string source = LibcurlSourceCode.Generate([form, new(Parse(HttpUrl), HttpUrl)]);
+        Diagnostics.Act("source", source);
+
+        string expected =
+            "  CURL *curl;\n  struct curl_slist *slist1;\n\n  slist1 = NULL;\n  slist1 = curl_slist_append(slist1, \"h: v\");\n\n"
+            + "  curl = curl_easy_init();\n" + Buffer + "  curl_easy_setopt(curl, CURLOPT_URL, \"" + HttpUrl + "\");\n" + NoProgress
+            + "  curl_easy_setopt(curl, CURLOPT_HTTPHEADER, slist1);\n" + Agent
+            + "  curl_easy_cleanup(curl);\n  curl = NULL;\n  curl_slist_free_all(slist1);\n  slist1 = NULL;\n\n  return (int)result;\n}\n/**** End of sample code ****/\n";
+        Diagnostics.Assert("source ends with", true, source.EndsWith(expected, StringComparison.Ordinal));
+        Assert.EndsWith(expected, source);
+    }
+
+    [TestMethod]
+    public void Generate_UploadFileNotOpened_WritesItsLinesWithoutTheOptionListOrPerformAndEndsTheTransfers()
+    {
+        LibcurlTransfer upload = new(Parse("-T|nofile|" + HttpUrl), HttpUrl) { UploadFile = "nofile", SetupFailure = LibcurlSetupFailure.UploadFileNotOpened };
+
+        string source = LibcurlSourceCode.Generate([upload, new(Parse(HttpUrl), HttpUrl)]);
+        Diagnostics.Act("source", source);
+
+        string expectedEnd =
+            "  curl = curl_easy_init();\n" + Buffer + "  curl_easy_setopt(curl, CURLOPT_URL, \"http://127.0.0.1:1/nofile\");\n" + NoProgress + Agent + Upload + MaxRedirs + After
+            + "  curl_easy_cleanup(curl);\n  curl = NULL;\n\n  return (int)result;\n}\n/**** End of sample code ****/\n";
+        Diagnostics.Assert("source ends with", true, source.EndsWith(expectedEnd, StringComparison.Ordinal));
+        Assert.EndsWith(expectedEnd, source);
+    }
+
+    [TestMethod]
+    public void Generate_FailureBeforeAnyOption_WritesNothingOfThatTransferAndGoesOn()
+    {
+        LibcurlTransfer refused = new(Parse("-H|h: v|" + HttpUrl), HttpUrl) { SetupFailure = LibcurlSetupFailure.BeforeAnyOption };
+        LibcurlTransfer performed = new(Parse(HttpUrl), HttpUrl);
+
+        string source = LibcurlSourceCode.Generate([refused, performed]);
+        Diagnostics.Act("source", source);
+
+        string expected = Generate(performed);
+        Diagnostics.Diff("source", expected, source);
+        Assert.AreEqual(expected, source);
+    }
+
+    [TestMethod]
     public void Generate_NullTransfers_Throws()
     {
         Diagnostics.Arrange("transfers", "null");

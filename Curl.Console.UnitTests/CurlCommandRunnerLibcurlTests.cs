@@ -1,6 +1,7 @@
 using System.Text;
 using Curl.Cli;
 using Curl.Core;
+using Curl.Core.Multipart;
 using Curl.Engine;
 using Curl.Protocol.Abstractions;
 using Curl.Testing;
@@ -19,6 +20,8 @@ public sealed class CurlCommandRunnerLibcurlTests
     private const string SourceFile = "out.c";
 
     private const string Url = "http://localhost:47652/";
+
+    private const string SourceEndWithoutPerform = "  curl_easy_cleanup(curl);\n  curl = NULL;\n\n  return (int)result;\n}\n/**** End of sample code ****/\n";
 
     private readonly MemoryStream standardOutput = new();
     private readonly MemoryStream standardError = new();
@@ -178,6 +181,62 @@ public sealed class CurlCommandRunnerLibcurlTests
         Assert.Contains(expectedResumeLine, Lf(StandardOutputText));
     }
 
+    [TestMethod]
+    [DataRow("f=@nofile.txt")]
+    [DataRow("f=<nofile.txt")]
+    [DataRow("f=x;encoder=bogus")]
+    public async Task RunAsync_LibcurlWithAFormThatCannotBeBuilt_StopsTheSourceBeforeTheMimeCalls(string part)
+    {
+        files.UnreadablePaths.Add("nofile.txt");
+        Diagnostics.Arrange("unreadable path", "nofile.txt");
+
+        await RunAsync(["-s", "--libcurl", "-", "-F", part, Url]);
+
+        string source = Lf(StandardOutputText);
+        string expectedEnd = "  curl_easy_setopt(curl, CURLOPT_USERAGENT, \"curl/8.22.0\");\n" + SourceEndWithoutPerform;
+        Diagnostics.Assert("source ends with", true, source.EndsWith(expectedEnd, StringComparison.Ordinal));
+        Diagnostics.Assert("source mentions mime", false, source.Contains("mime", StringComparison.Ordinal));
+        Assert.EndsWith(expectedEnd, source);
+        Assert.DoesNotContain("mime", source);
+    }
+
+    [TestMethod]
+    public async Task RunAsync_LibcurlWithAnUploadFileThatCannotBeOpened_WritesTheOptionsWithoutPerform()
+    {
+        files.UnreadablePaths.Add("nofile.txt");
+        Diagnostics.Arrange("unreadable path", "nofile.txt");
+
+        int exitCode = await RunAsync(["-s", "--libcurl", "-", "-T", "nofile.txt", Url]);
+
+        string source = Lf(StandardOutputText);
+        string expectedEnd = "  curl_easy_setopt(curl, CURLOPT_TCP_KEEPALIVE, 1L);\n" + SourceEndWithoutPerform;
+        Diagnostics.Assert("exit code", 26, exitCode);
+        Diagnostics.Assert("source ends with", true, source.EndsWith(expectedEnd, StringComparison.Ordinal));
+        Diagnostics.Assert("source performs", false, source.Contains("curl_easy_perform", StringComparison.Ordinal));
+        Assert.AreEqual(26, exitCode);
+        Assert.EndsWith(expectedEnd, source);
+        Assert.DoesNotContain("curl_easy_perform", source);
+    }
+
+    [TestMethod]
+    [DataRow("-D|blocked|" + Url, 23)]
+    [DataRow("--etag-save|blocked|" + Url, 26)]
+    [DataRow("-C|5|-o|blocked|" + Url, 23)]
+    [DataRow("-g|-T|up.txt|http://[/", 3)]
+    public async Task RunAsync_LibcurlWithATransferThatEndsBeforeLibcurlIsSetUp_WritesNoOptionOfIt(string arguments, int expectedExitCode)
+    {
+        files.UnwritablePaths.Add("blocked");
+
+        int exitCode = await RunAsync(["-s", "--libcurl", "-", .. arguments.Split('|')]);
+
+        string source = Lf(StandardOutputText);
+        string expectedEnd = "  curl = curl_easy_init();\n" + SourceEndWithoutPerform;
+        Diagnostics.Assert("exit code", expectedExitCode, exitCode);
+        Diagnostics.Assert("source ends with", true, source.EndsWith(expectedEnd, StringComparison.Ordinal));
+        Assert.AreEqual(expectedExitCode, exitCode);
+        Assert.EndsWith(expectedEnd, source);
+    }
+
     private static string Lf(string text) => text.Replace("\r\n", "\n", StringComparison.Ordinal);
 
     private static int CountCrLf(string text) => text.Split("\r\n").Length - 1;
@@ -205,7 +264,8 @@ public sealed class CurlCommandRunnerLibcurlTests
                     standardOutput,
                     standardError,
                     new MemoryStream(),
-                    runsOnWindows: runsOnWindows)
+                    runsOnWindows: runsOnWindows,
+                    formBodyBuilder: new MultipartFormBodyBuilder(files, Encoding.UTF8, MultipartBoundary.CreateRandom, new MemoryStream()))
                 .RunAsync(arguments);
         }
 
