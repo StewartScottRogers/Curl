@@ -1,5 +1,5 @@
 ---
-id: BL-6151
+id: BL-6154
 title: Send no --proxy-header in the CONNECT request of an ftp URL tunnelled with -p, as curl does
 priority: Low
 assignee: Claude
@@ -10,7 +10,7 @@ requirement: none
 created: 2026-11-29
 completed:
 ---
-# BL-6151 — Send no --proxy-header in the CONNECT request of an ftp URL tunnelled with -p, as curl does
+# BL-6154 — Send no --proxy-header in the CONNECT request of an ftp URL tunnelled with -p, as curl does
 
 ## Goal
 

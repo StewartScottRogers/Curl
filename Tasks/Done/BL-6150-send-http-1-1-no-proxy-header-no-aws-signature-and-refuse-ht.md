@@ -39,7 +39,7 @@ curl's tool sets these HTTP options only for an `http` or `https` URL (ADR-1500,
 - Plan: one flag, `EngineTransferSettings.IgnoresHttpOnlyOptions`, set by `Curl.Console` for an `ftp` URL and read by `HttpRequestOptionsMapping` (ADR-1504). Done directly in this run, without the feature pipeline's subagents.
 - Compared with `Record-CurlExchange.ps1` (2026-11-29, Windows, real curl 8.23.0, the `curl.exe` on PATH): the four command lines, and `--aws-sigv4 osc:osc2:r:s` against `ftp://svc.reg1.example.test/f`, give the same request, stdout, stderr and exit code, apart from the version number, signature and time.
 - `--aws-sigv4`: curl does not drop the signing; it signs with the default `aws:amz`, taking region and service from the host name. So the flag turns a set value into `aws:amz`.
-- `-p --proxy-header`: real curl sends no such line in the `ftp` URL's `CONNECT`, Curl still does. The `CONNECT` headers are built per option group, outside this task's files: filed as BL-6151.
+- `-p --proxy-header`: real curl sends no such line in the `ftp` URL's `CONNECT`, Curl still does. The `CONNECT` headers are built per option group, outside this task's files: filed as BL-6154.
 - `touches` widened to `Curl.Console/CLAUDE.md`, whose redirect paragraph names the options left out for `ftp`; no task in Doing names it.
 - `Measure-CodeQuality.ps1 -Library Curl.Engine.UnitLibrary,Curl.Console`: 0 failing members. Fast tests: 115 test projects passed.
 
