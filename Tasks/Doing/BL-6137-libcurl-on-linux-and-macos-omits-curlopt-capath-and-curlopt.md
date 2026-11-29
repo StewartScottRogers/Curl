@@ -32,3 +32,4 @@ Found during BL-6121. curl 8.18.0 (OpenSSL 3.5.5, WSL Ubuntu, 2026-11-28), `curl
 ## Log
 
 - 2026-11-28: Created.
+- 2026-11-28: Backlog -> Doing. Criteria at claim: 1c122a14 84a342d7 1407ea31 3d836d5e.
