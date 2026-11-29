@@ -34,4 +34,4 @@ ADR-0990 recorded a newline there for a refused CONNECT. A failure after the con
 `CurlCommandRunnerTunnelHandshakeMeterTests` and both `Cgr242Tests` classes pin it. curl draws
 the meter earlier still, as the CONNECT request is sent: under `-v` its lines sit between the
 CONNECT request and the proxy's reply, it appears when the proxy never answers, and `-#` draws
-its spinner. Curl does none of those three yet (BL-6134).
+its spinner. Curl does none of those three yet (BL-6139).

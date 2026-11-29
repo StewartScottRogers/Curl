@@ -1,5 +1,5 @@
 ---
-id: BL-6134
+id: BL-6139
 title: Draw curl's meter as the CONNECT request is sent, and its -# spinner for a failed tunnel
 priority: Low
 assignee: Claude
@@ -10,7 +10,7 @@ requirement: none
 created: 2026-11-28
 completed:
 ---
-# BL-6134 — Draw curl's meter as the CONNECT request is sent, and its -# spinner for a failed tunnel
+# BL-6139 — Draw curl's meter as the CONNECT request is sent, and its -# spinner for a failed tunnel
 
 ## Goal
 

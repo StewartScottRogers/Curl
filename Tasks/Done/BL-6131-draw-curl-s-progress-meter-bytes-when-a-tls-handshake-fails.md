@@ -54,7 +54,7 @@ traced: start at `Curl.Console/CurlCommandRunner.cs` and widen `touches` as the 
   CONNECT (a retry still does).
 - `touches` widened (no task in Doing names any): the HTTP handler's `Connecting.cs`, both
   `Cgr242Tests.cs`, `Curl.Console/CLAUDE.md` and ADR-0990.
-- Not done, filed as BL-6134: curl draws the meter as the CONNECT is sent (`-v` order, a proxy that
+- Not done, filed as BL-6139: curl draws the meter as the CONNECT is sent (`-v` order, a proxy that
   never answers) and draws the `-#` spinner.
 - Quality: Console 100/100, no failing member; HTTP 100/100 with one member over complexity
   (`ConnectAndExchangeAsync`, 12), fixed by moving the retry condition into
