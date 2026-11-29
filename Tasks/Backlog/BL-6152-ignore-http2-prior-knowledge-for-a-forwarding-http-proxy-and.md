@@ -1,5 +1,5 @@
 ---
-id: BL-6150
+id: BL-6152
 title: Ignore --http2-prior-knowledge for a forwarding HTTP proxy and speak HTTP/1.x to it, as curl does
 priority: Normal
 assignee: Claude
@@ -10,7 +10,7 @@ requirement: none
 created: 2026-11-29
 completed:
 ---
-# BL-6150 — Ignore --http2-prior-knowledge for a forwarding HTTP proxy and speak HTTP/1.x to it, as curl does
+# BL-6152 — Ignore --http2-prior-knowledge for a forwarding HTTP proxy and speak HTTP/1.x to it, as curl does
 
 ## Goal
 

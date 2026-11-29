@@ -61,7 +61,7 @@ is new. Measure real curl 8.22.0 with `Record-CurlExchange.ps1` before pinning t
 - Six new cases in `PoolingConnectorHttpVersionReuseTests` failed before the fix and pass after it. The existing prior-knowledge direct `http://` cases are unchanged.
 - Measured curl: the platform's 8.22.0 build has no HTTP/2, so curl 8.18.0's nghttp2 build (ADR-0871 is Curl's reference for these options). Recorded in the test's comment and ADR-1491's addendum.
 - `touches` widened with `PoolEntry.cs`, the library's `CLAUDE.md` and ADR-1491, whose text said the old rule; no other task in Doing named them.
-- End to end, `Curl.Original.Protocol.Http` still starts HTTP/2 on a forward-proxy connection under prior knowledge (exit 16 against an HTTP/1.1 proxy), so the Context's example reuses only once BL-6150 is done.
+- End to end, `Curl.Original.Protocol.Http` still starts HTTP/2 on a forward-proxy connection under prior knowledge (exit 16 against an HTTP/1.1 proxy), so the Context's example reuses only once BL-6152 is done.
 - Gates: `dotnet build` clean; fast tests 59470 passed, 366 skipped; `Curl.Networking.UnitLibrary` 100% line and branch coverage, 0 failing members.
 
 ## Log
