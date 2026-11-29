@@ -2821,7 +2821,8 @@ internal sealed class CurlCommandRunner(
 
     /// <summary>
     /// Writes the report of a transfer held in a <c>-Z</c> run's abandoned first batch
-    /// (<see cref="ReportSkippedAsync" />), after reading its <c>--alt-svc</c> file
+    /// (<see cref="ReportSkippedAsync" />), after noting it for the <c>--libcurl</c> source
+    /// (<see cref="RecordAbandonedLibcurlTransferAsync" />) and reading its <c>--alt-svc</c> file
     /// (<see cref="OpenAltSvcCacheAsync" />), so the report's cleanup writes it, as curl 8.22.0 does for each transfer
     /// it had set up (measured 2026-11-28, BL-6122).
     /// </summary>
@@ -2838,8 +2839,81 @@ internal sealed class CurlCommandRunner(
         RunningTransferState state,
         TransferResult failure)
     {
+        await RecordAbandonedLibcurlTransferAsync(options, transfer, state, failure).ConfigureAwait(false);
         await OpenAltSvcCacheAsync(options, state, UnperformedTransferUrlOf(options, transfer)).ConfigureAwait(false);
         await ReportSkippedAsync(dispatch, options, transfer, state, failure).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Notes for the <c>--libcurl</c> source a transfer held in a <c>-Z</c> run's first batch that a setup failure
+    /// abandoned, as curl 8.22.0 has written the option lines of every transfer it set up, the failing one's up to
+    /// where its setup stopped (measured 2026-11-29, BL-6133). Nothing is noted without <c>--libcurl</c>, or for a
+    /// batch a fatal setup failure (exit 43 or 48) abandoned, whose transfers are not reported in the order they
+    /// were set up.
+    /// </summary>
+    /// <param name="options">The transfer's option group.</param>
+    /// <param name="transfer">The transfer.</param>
+    /// <param name="state">The transfer's state.</param>
+    /// <param name="failure">The failure the transfer is reported with.</param>
+    /// <returns>A task that completes when the transfer is noted.</returns>
+    private async Task RecordAbandonedLibcurlTransferAsync(
+        CommandLineOptions options,
+        UrlTransfer transfer,
+        RunningTransferState state,
+        TransferResult failure)
+    {
+        if (options.LibcurlFile is null || ReferenceEquals(failure, ParallelRun.AbortedResult) || ReferenceEquals(failure, fatalSetupFailure))
+        {
+            return;
+        }
+
+        _ = TryRewriteIpfsUrl(options, transfer.Url, out string givenUrl, out _);
+        LibcurlTransfer entry = new(options, givenUrl)
+        {
+            UploadFile = transfer.UploadFile,
+            UploadFileSize = await UploadFileSizeAsync(transfer.UploadFile).ConfigureAwait(false),
+            SetupFailure = FirstBatchLibcurlSetupFailureOf(state),
+        };
+        lock (libcurlTransfers)
+        {
+            libcurlTransfers.Add(entry);
+        }
+    }
+
+    /// <summary>
+    /// Where setting up a transfer of a <c>-Z</c> run's first batch stopped: nowhere, unless it is the one whose
+    /// <c>-F</c> form or <c>-T</c> file abandoned the batch.
+    /// </summary>
+    /// <param name="state">The transfer's state.</param>
+    /// <returns>The failure, for the <c>--libcurl</c> source.</returns>
+    private LibcurlSetupFailure FirstBatchLibcurlSetupFailureOf(RunningTransferState state)
+    {
+        if (!ReferenceEquals(state, stateWhoseSetupAbandonedFirstBatch))
+        {
+            return LibcurlSetupFailure.None;
+        }
+
+        return state.EndedBeforeLibcurlWasSetUp ? LibcurlSetupFailure.FormNotBuilt : LibcurlSetupFailure.UploadFileNotOpened;
+    }
+
+    /// <summary>Opens a <c>-T</c> file to learn its size, for the <c>--libcurl</c> source, and closes it.</summary>
+    /// <param name="uploadFile">The <c>-T</c> value, or <see langword="null" />.</param>
+    /// <returns>The size; <see langword="null" /> for no upload, standard input or a file that cannot be opened.</returns>
+    private async Task<long?> UploadFileSizeAsync(string? uploadFile)
+    {
+        if (uploadFile is null || UploadUrl.IsStandardInput(uploadFile))
+        {
+            return null;
+        }
+
+        FileOpenResult opened = await fileSystem.OpenForReadAsync(uploadFile, CancellationToken.None).ConfigureAwait(false);
+        if (opened.Content is not { } content)
+        {
+            return null;
+        }
+
+        await content.DisposeAsync().ConfigureAwait(false);
+        return opened.Length;
     }
 
     /// <summary>
