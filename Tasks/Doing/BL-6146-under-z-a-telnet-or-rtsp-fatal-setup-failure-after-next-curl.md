@@ -39,3 +39,4 @@ first while curl writes the source in set-up order; also measure the same failur
 ## Log
 
 - 2026-11-29: Created.
+- 2026-11-29: Backlog -> Doing. Criteria at claim: b1e4a7f5 6062d7e5 3d836d5e.
