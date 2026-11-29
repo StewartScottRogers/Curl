@@ -34,3 +34,4 @@ Measured by BL-6153 on curl 8.22.0 (Git for Windows, ucrt64), with `-s -v --doh-
 ## Log
 
 - 2026-11-29: Created.
+- 2026-11-29: Backlog -> Doing. Criteria at claim: 0662a40b a9d2c83e 93355795 3d836d5e.
