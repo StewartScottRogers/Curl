@@ -1,4 +1,4 @@
-# ADR-1507: The curl tool sends no `--proxy-header` in the CONNECT of a URL that is not `http` or `https`
+# ADR-1511: The curl tool sends no `--proxy-header` in the CONNECT of a URL that is not `http` or `https`
 
 - Status: Accepted
 - Date: 2026-11-29

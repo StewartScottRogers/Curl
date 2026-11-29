@@ -7,7 +7,7 @@ namespace Curl.Console;
 
 /// <summary>
 /// Pins which transfers' <c>CONNECT</c> requests carry the <c>--proxy-header</c> lines: an <c>http</c> or
-/// <c>https</c> URL's do, and those of curl's other schemes do not, as curl sets none for them (ADR-1507).
+/// <c>https</c> URL's do, and those of curl's other schemes do not, as curl sets none for them (ADR-1511).
 /// Measured on 2026-11-29 with real curl (Schannel, Windows) against <c>Record-CurlExchange.ps1</c>, the
 /// proxy answering <c>403</c> (BL-6154 Notes).
 /// </summary>

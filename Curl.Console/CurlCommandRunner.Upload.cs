@@ -145,7 +145,7 @@ internal sealed partial class CurlCommandRunner
                     return false;
                 }
 
-                // A hop keeps the CONNECT headers of the transfer's first URL, not of its own (ADR-1507).
+                // A hop keeps the CONNECT headers of the transfer's first URL, not of its own (ADR-1511).
                 hopProxy = ToolConnectHeaderRule.ProxyForTransferOf(transferUrl, hopProxy);
                 return true;
             },

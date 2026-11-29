@@ -6,7 +6,7 @@ namespace Curl.Console;
 /// <summary>
 /// The curl tool's rule for the <c>--proxy-header</c> lines of a <c>CONNECT</c> request: it sets them
 /// for a transfer whose URL is <c>http</c> or <c>https</c>, not for one of curl's other schemes, so a
-/// tunnel such a transfer opens carries only curl's own headers (ADR-1507). The URL that counts is the
+/// tunnel such a transfer opens carries only curl's own headers (ADR-1511). The URL that counts is the
 /// transfer's first, whatever scheme a redirect leads to.
 /// </summary>
 internal static class ToolConnectHeaderRule

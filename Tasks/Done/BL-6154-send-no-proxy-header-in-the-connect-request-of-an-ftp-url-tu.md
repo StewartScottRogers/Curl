@@ -43,7 +43,7 @@ other non-HTTP schemes under `-p` too.
   `gophers`, `dict`, `telnet`, `smtp`, `pop3`, `imap`, `ldap`, `mqtt` and `rtsp` do not. `smb` is disabled
   in that build (exit 1). Without `-p`, `smtp`, `ws` and `gopher` tunnel anyway and Curl now matches real
   curl 8.23.0 byte for byte but for the version number, as do `ftp`, `http`, `smtp` and `ws` under `-p`.
-- Design (ADR-1507): `ProxyEndpoint.SendsNoCustomConnectHeaders`, set on the transfer's proxy by
+- Design (ADR-1511): `ProxyEndpoint.SendsNoCustomConnectHeaders`, set on the transfer's proxy by
   `Curl.Console`'s `ToolConnectHeaderRule` and honoured by `HttpProxyTunnel`. It is on the proxy, not on
   `ConnectTarget`, because every handler already copies the transfer's proxy onto its targets, so no
   handler changes and FTP's data connection is covered. The transfer's first URL decides, redirects
@@ -59,4 +59,4 @@ other non-HTTP schemes under `-p` too.
 
 - 2026-11-29: Created.
 - 2026-11-29: Backlog -> Doing. Criteria at claim: f9e21c5e 86419269 866a6c5d d08bff81 3d836d5e.
-- 2026-11-29: Doing -> Done. ftp and curl's other non-HTTP URLs send no --proxy-header in their CONNECT (ADR-1507)
+- 2026-11-29: Doing -> Done. ftp and curl's other non-HTTP URLs send no --proxy-header in their CONNECT (ADR-1511)

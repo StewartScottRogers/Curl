@@ -333,7 +333,7 @@ through the same `RankedHttpAuthenticator` the origin uses (`CreateProxyTunnelOp
 and a forward proxy's `407` is answered with the same pick, which `CreateProtocolHandlers` hands
 the HTTP handler (ADR-0239). A transfer whose URL is of one of curl's schemes other than `http` and
 `https` has `ToolConnectHeaderRule` mark its proxy, redirect hops' proxies included, so its `CONNECT`
-carries no `--proxy-header` line (ADR-1507, BL-6154). Under
+carries no `--proxy-header` line (ADR-1511, BL-6154). Under
 `--unix-socket` or `--abstract-unix-socket` no proxy is chosen or even parsed, and the group's
 `TcpConnector` dials that socket (`EngineComposition.UnixSocketOf`), as curl 8.21.0 does (ADR-0149, BL-507).
 With `--preproxy` (ADR-0273, BL-614) the environment is not read: `--noproxy` drops both proxies, an

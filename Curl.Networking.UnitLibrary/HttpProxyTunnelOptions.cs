@@ -32,7 +32,7 @@ public sealed record HttpProxyTunnelOptions(string? UserAgent, Encoding Credenti
     /// that names a header replaces curl's own CONNECT header of that name, and each one
     /// that sends a line is appended after curl's own headers (BL-347). Empty by default. A tunnel
     /// through a <see cref="ProxyEndpoint" /> with <see cref="ProxyEndpoint.SendsNoCustomConnectHeaders" />
-    /// set uses none of them (ADR-1507).
+    /// set uses none of them (ADR-1511).
     /// </summary>
     public IReadOnlyList<string> ProxyHeaders { get; init; } = [];
 

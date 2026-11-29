@@ -253,7 +253,7 @@ public sealed class HttpProxyTunnelTests
     [DataRow(true, DisplayName = "CONNECT-UDP")]
     public void BuildConnectRequest_ThroughAProxyThatSendsNoCustomConnectHeaders_SendsCurlsOwnHeadersAlone(bool udp)
     {
-        // curl -s -p -x http://127.0.0.1:PORT --proxy-header "User-Agent: z" --proxy-header "X-B: 2" ftp://example.com/ (ADR-1507).
+        // curl -s -p -x http://127.0.0.1:PORT --proxy-header "User-Agent: z" --proxy-header "X-B: 2" ftp://example.com/ (ADR-1511).
         var proxy = HttpProxy with { SendsNoCustomConnectHeaders = true };
         var options = HttpProxyTunnelOptions.Default with { ProxyHeaders = ["User-Agent: z", "X-B: 2"] };
         ArrangeRequest("example.com:21", proxy, "proxy headers User-Agent: z | X-B: 2, none sent", null);

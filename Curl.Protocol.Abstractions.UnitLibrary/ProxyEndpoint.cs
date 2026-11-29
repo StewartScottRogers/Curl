@@ -52,7 +52,7 @@ public sealed record ProxyEndpoint(
     /// <remarks>
     /// The curl tool gives libcurl no proxy headers for a transfer whose URL is, say, <c>ftp</c> or
     /// <c>smtp</c>, while one connector serves every URL of its option group, so the transfer's proxy says so
-    /// (ADR-1507).
+    /// (ADR-1511).
     /// </remarks>
     public bool SendsNoCustomConnectHeaders { get; init; }
 

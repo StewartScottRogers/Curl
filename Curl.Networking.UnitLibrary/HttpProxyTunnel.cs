@@ -77,7 +77,7 @@ internal static class HttpProxyTunnel
     }
 
     // The --proxy-header values both tunnel requests carry: none when the transfer's proxy says so
-    // (ADR-1507).
+    // (ADR-1511).
     private static HttpProxyTunnelHeader[] ProxyHeadersOf(ProxyEndpoint proxy, HttpProxyTunnelOptions options) =>
         proxy.SendsNoCustomConnectHeaders
             ? []
