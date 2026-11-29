@@ -42,7 +42,8 @@ internal sealed partial class CurlCommandRunner
     /// <summary>
     /// Writes the report of a transfer held in a <c>-Z</c> run's abandoned first batch
     /// (<see cref="ReportSkippedAsync" />), after noting it for the <c>--libcurl</c> source
-    /// (<see cref="RecordAbandonedLibcurlTransferAsync" />) and reading its <c>--alt-svc</c> file
+    /// (<see cref="RecordAbandonedLibcurlTransferAsync" />; not the one whose <c>-D</c> file abandoned the batch, of
+    /// which curl writes nothing) and reading its <c>--alt-svc</c> file
     /// (<see cref="OpenAltSvcCacheAsync" />), so the report's cleanup writes it, as curl 8.22.0 does for each transfer
     /// it had set up (measured 2026-11-28, BL-6122).
     /// </summary>
@@ -59,7 +60,11 @@ internal sealed partial class CurlCommandRunner
         RunningTransferState state,
         TransferResult failure)
     {
-        await RecordAbandonedLibcurlTransferAsync(options, transfer, state, failure).ConfigureAwait(false);
+        if (!ReferenceEquals(state, stateWhoseHeaderFileAbandonedFirstBatch))
+        {
+            await RecordAbandonedLibcurlTransferAsync(options, transfer, state, failure).ConfigureAwait(false);
+        }
+
         await OpenAltSvcCacheAsync(options, state, UnperformedTransferUrlOf(options, transfer)).ConfigureAwait(false);
         await ReportSkippedAsync(dispatch, options, transfer, state, failure).ConfigureAwait(false);
     }

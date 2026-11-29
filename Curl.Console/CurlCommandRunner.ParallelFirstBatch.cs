@@ -10,11 +10,17 @@ namespace Curl.Console;
 internal sealed partial class CurlCommandRunner
 {
     /// <summary>
+    /// The state of the transfer whose <c>-D</c> file could not be opened while a <c>-Z</c> run's first batch was
+    /// being set up, of which the <c>--libcurl</c> source holds nothing; <see langword="null" /> while none has.
+    /// </summary>
+    private RunningTransferState? stateWhoseHeaderFileAbandonedFirstBatch;
+
+    /// <summary>
     /// Holds a transfer of a <c>-Z</c> run's first batch unstarted, as curl 8.22.0 sets up
-    /// <c>--parallel-max</c> plus one transfers before it performs any: its <c>-T</c> file is opened now,
-    /// and one that cannot be opened abandons the batch (<see cref="ParallelRun.AbandonFirstBatchAsync" />),
-    /// this transfer included, after curl's <c>cannot open</c> lines. Once the batch is complete its
-    /// transfers start (BL-3699 Notes).
+    /// <c>--parallel-max</c> plus one transfers before it performs any: its <c>-D</c> file and then its <c>-T</c>
+    /// file are opened now, and one that cannot be opened abandons the batch
+    /// (<see cref="ParallelRun.AbandonFirstBatchAsync" />), this transfer included, after curl's lines naming the
+    /// file. Once the batch is complete its transfers start (BL-3699 Notes, BL-6145).
     /// </summary>
     /// <param name="run">The run.</param>
     /// <param name="dispatch">Performs the transfer with the handler for its scheme, after its warning lines.</param>
@@ -32,6 +38,15 @@ internal sealed partial class CurlCommandRunner
         bool batchIsComplete = run.HoldInFirstBatch(
             () => StartNowInParallelAsync(run, dispatch, options, transfer, state),
             failure => ReportAbandonedInFirstBatchAsync(dispatch, options, transfer, state, failure));
+        if (await HeaderFileSetupFailureAsync(options, transfer, state).ConfigureAwait(false) is { } headerFailure)
+        {
+            stateWhoseHeaderFileAbandonedFirstBatch = state;
+
+            // Unlike a -T file, a -D file of the batch's extra transfer starts none of the others (measured, BL-6145).
+            await run.AbandonFirstBatchAsync(headerFailure).ConfigureAwait(false);
+            return true;
+        }
+
         if (!await UploadFileOpensAsync(transfer.UploadFile).ConfigureAwait(false))
         {
             stateWhoseSetupAbandonedFirstBatch = state;
@@ -54,6 +69,35 @@ internal sealed partial class CurlCommandRunner
         }
 
         return batchIsComplete && await run.StartHeldAsync().ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Opens the <c>-D</c> file of a transfer in a <c>-Z</c> run's first batch and closes it, as curl 8.22.0 opens
+    /// it while setting the transfer up, creating it, or truncating it for its option group's first transfer. One
+    /// that cannot be opened is reported as the transfer reports it (<see cref="OpenHeaderFileAsync" />).
+    /// </summary>
+    /// <param name="options">The transfer's option group.</param>
+    /// <param name="transfer">The transfer.</param>
+    /// <param name="state">The transfer's state.</param>
+    /// <returns>The failure, or <see langword="null" /> when the file opens or <c>-D</c> names no file.</returns>
+    private async Task<TransferResult?> HeaderFileSetupFailureAsync(
+        CommandLineOptions options,
+        UrlTransfer transfer,
+        RunningTransferState state)
+    {
+        if (options.DumpHeaderFile is not { } headerFile || headerFile is StandardOutputHeaderFile or StandardErrorHeaderFile)
+        {
+            return null;
+        }
+
+        runningTransfer.Value = state;
+        (Stream? headerStream, TransferResult? failure) = await OpenHeaderFileAsync(options, transfer, headerFile).ConfigureAwait(false);
+        if (headerStream is not null)
+        {
+            await new WriteFailureIgnoringStream(headerStream).DisposeAsync().ConfigureAwait(false);
+        }
+
+        return failure;
     }
 
     /// <summary>

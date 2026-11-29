@@ -60,10 +60,8 @@ internal sealed partial class CurlCommandRunner
     }
 
     /// <summary>
-    /// Creates the <c>-D</c> file's leading directories under <c>--create-dirs</c>, as curl 8.21.0
-    /// does (upstream test 3031, BL-1852), opens the file (truncated for the first transfer,
-    /// appended to after it), performs the transfer with its header lines going there, and closes
-    /// the file; reports a directory that cannot be created, or the file when it cannot be opened.
+    /// Opens the <c>-D</c> file (<see cref="OpenHeaderFileAsync" />), performs the transfer with its
+    /// header lines going there, and closes the file.
     /// </summary>
     /// <param name="dispatch">Performs the transfer with the handler for its scheme, after its warning lines.</param>
     /// <param name="options">The accepted command line.</param>
@@ -83,10 +81,40 @@ internal sealed partial class CurlCommandRunner
         UrlTransfer transfer,
         string headerFile)
     {
+        (Stream? headerStream, TransferResult? failure) = await OpenHeaderFileAsync(options, transfer, headerFile).ConfigureAwait(false);
+        if (headerStream is null)
+        {
+            return failure!;
+        }
+
+        // curl ignores the -D file's fclose result, so a close that fails (a full device whose
+        // header write already failed) leaves the transfer's result alone (CGR-026, BL-3830).
+        await using (new WriteFailureIgnoringStream(headerStream).ConfigureAwait(false))
+        {
+            return await TransferReportingHeaderWriteFailureAsync(dispatch, options, url, uploadFile, transfer, headerFile, headerStream)
+                .ConfigureAwait(false);
+        }
+    }
+
+    /// <summary>
+    /// Creates the <c>-D</c> file's leading directories under <c>--create-dirs</c>, as curl 8.21.0
+    /// does (upstream test 3031, BL-1852), and opens the file, truncated for the first transfer of
+    /// its option group and appended to after it; reports a directory that cannot be created, or the
+    /// file when it cannot be opened.
+    /// </summary>
+    /// <param name="options">The transfer's option group.</param>
+    /// <param name="transfer">The transfer, the running one.</param>
+    /// <param name="headerFile">The <c>-D</c> file name, used as given.</param>
+    /// <returns>The open file, or <see langword="null" /> and the transfer's failure.</returns>
+    private async Task<(Stream? Stream, TransferResult? Failure)> OpenHeaderFileAsync(
+        CommandLineOptions options,
+        UrlTransfer transfer,
+        string headerFile)
+    {
         if (options.CreateDirectories
             && OutputFileDirectories.CreateLeadingDirectories(OutputPaths, headerFile, runsOnWindows) is { } failure)
         {
-            return await ReportCannotCreateDirectoryAsync(options, failure).ConfigureAwait(false);
+            return (null, await ReportCannotCreateDirectoryAsync(options, failure).ConfigureAwait(false));
         }
 
         // A -D name holding an argument byte that is not valid UTF-8 opens under its raw bytes off
@@ -101,18 +129,9 @@ internal sealed partial class CurlCommandRunner
                 CancellationToken.None)
             .ConfigureAwait(false);
 
-        if (opened.Content is not { } headerStream)
-        {
-            return await ReportCannotOpenHeaderFileAsync(options, headerFile).ConfigureAwait(false);
-        }
-
-        // curl ignores the -D file's fclose result, so a close that fails (a full device whose
-        // header write already failed) leaves the transfer's result alone (CGR-026, BL-3830).
-        await using (new WriteFailureIgnoringStream(headerStream).ConfigureAwait(false))
-        {
-            return await TransferReportingHeaderWriteFailureAsync(dispatch, options, url, uploadFile, transfer, headerFile, headerStream)
-                .ConfigureAwait(false);
-        }
+        return opened.Content is { } content
+            ? (content, null)
+            : (null, await ReportCannotOpenHeaderFileAsync(options, headerFile).ConfigureAwait(false));
     }
 
     /// <summary>
