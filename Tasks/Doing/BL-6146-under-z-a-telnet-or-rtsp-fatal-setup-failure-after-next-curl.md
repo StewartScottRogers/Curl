@@ -5,7 +5,7 @@ priority: Low
 assignee: Claude
 pipeline: direct
 depends-on: [BL-6133]
-touches: [Curl.Console/CurlCommandRunner.AbandonedBatchLibcurl.cs, Curl.Console/CurlCommandRunner.ParallelFatalSetup.cs, Curl.Console/ParallelRun.cs, Curl.Console.UnitTests/CurlCommandRunnerLibcurlTests.cs, Curl.Console.UnitTests/CurlCommandRunnerParallelFatalSetupTests.cs]
+touches: [Curl.Console/CurlCommandRunner.AbandonedBatchLibcurl.cs, Curl.Console/CurlCommandRunner.ParallelFatalSetup.cs, Curl.Console/ParallelRun.cs, Curl.Console.UnitTests/CurlCommandRunnerLibcurlTests.cs, Curl.Console.UnitTests/CurlCommandRunnerParallelFatalSetupTests.cs, Curl.Console/CurlCommandRunner.Libcurl.cs, Curl.Console/CurlCommandRunner.ParallelFirstBatch.cs, Curl.Console/CurlCommandRunner.ParallelStart.cs, Curl.Console/FatalSetupCandidate.cs, Curl.Console.UnitTests/CurlCommandRunnerFatalErrorTests.cs, Curl.Console/CLAUDE.md]
 requirement: none
 created: 2026-11-29
 completed:
@@ -30,11 +30,18 @@ first while curl writes the source in set-up order; also measure the same failur
 
 ## Acceptance criteria
 
-- [ ] Both repros, with and without `--next`, give the same exit code and `--libcurl` bytes as curl 8.22.0.
-- [ ] A focused unit test in `Curl.Console.UnitTests` pins the behaviour.
-- [ ] `dotnet build` is clean and the fast tests pass.
+- [x] Both repros, with and without `--next`, give the same exit code and `--libcurl` bytes as curl 8.22.0.
+- [x] A focused unit test in `Curl.Console.UnitTests` pins the behaviour.
+- [x] `dotnet build` is clean and the fast tests pass.
 
 ## Notes
+
+- 2026-11-29 (overtime run): built clean, all fast tests green. The max-time test now draws the parallel meter, covering the last half-covered branch (checked with a Console coverage run; the quality script was not rerun, as overtime rules say).
+
+- 2026-11-29: Code and tests done, uncommitted (stashed by the shift). Cause: Curl judged the fault before connecting; curl meets it only after connecting. Fix: `FatalSetupCandidate` is performed first and the batch noted in `--libcurl` in set-up order (ADR-1509).
+- Measured: 6 refused-port and 5 listening-server command lines were byte-identical to curl 8.22.0 (exit, stdout, stderr, lc.c). Full build, format and all fast tests were green before the last edit.
+- Left: Measure-CodeQuality found 2 half-covered branches; edited (removed `StartHeldWithinMaxExceptAsync`, dropped `-sS` in the max-time test) but not yet built or tested, as the machine was too slow before the deadline. Build, run Curl.Console.UnitTests, rerun the quality script for Curl.Console, commit.
+- Touched beyond `touches` (no other Doing task named them): Libcurl.cs, ParallelFirstBatch.cs, ParallelStart.cs, FatalSetupCandidate.cs, CurlCommandRunnerFatalErrorTests.cs, Curl.Console/CLAUDE.md.
 
 ## Log
 

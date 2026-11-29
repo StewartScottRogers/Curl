@@ -7,24 +7,40 @@ namespace Curl.Console;
 internal sealed partial class CurlCommandRunner
 {
     /// <summary>
-    /// Notes for the <c>--libcurl</c> source a transfer held in a <c>-Z</c> run's first batch that a setup failure
-    /// abandoned, as curl 8.22.0 has written the option lines of every transfer it set up, the failing one's up to
-    /// where its setup stopped (measured 2026-11-29, BL-6133). Nothing is noted without <c>--libcurl</c>, or for a
-    /// batch a fatal setup failure (exit 43 or 48) abandoned, whose transfers are not reported in the order they
-    /// were set up.
+    /// Notes for the <c>--libcurl</c> source a transfer held in a <c>-Z</c> run's first batch that a <c>-T</c> or
+    /// <c>-F</c> setup failure abandoned, as curl 8.22.0 has written the option lines of every transfer it set up,
+    /// the failing one's up to where its setup stopped (measured 2026-11-29, BL-6133). Nothing is noted for a
+    /// transfer reported as aborted, nor with a fatal failure (exit 43 or 48), whose batch is noted in set-up order
+    /// before any of it is performed (<see cref="NoteFirstBatchInLibcurlSourceAsync" />).
     /// </summary>
     /// <param name="options">The transfer's option group.</param>
     /// <param name="transfer">The transfer.</param>
     /// <param name="state">The transfer's state.</param>
     /// <param name="failure">The failure the transfer is reported with.</param>
     /// <returns>A task that completes when the transfer is noted.</returns>
-    private async Task RecordAbandonedLibcurlTransferAsync(
+    private Task RecordAbandonedLibcurlTransferAsync(
         CommandLineOptions options,
         UrlTransfer transfer,
         RunningTransferState state,
-        TransferResult failure)
+        TransferResult failure) =>
+        ReferenceEquals(failure, ParallelRun.AbortedResult) || ReferenceEquals(failure, fatalSetupFailure)
+            ? Task.CompletedTask
+            : NoteHeldLibcurlTransferAsync(options, transfer, state);
+
+    /// <summary>
+    /// Notes for the <c>--libcurl</c> source a transfer held in a <c>-Z</c> run's first batch, in the place it
+    /// keeps if it is performed after all; nothing without <c>--libcurl</c>.
+    /// </summary>
+    /// <param name="options">The transfer's option group.</param>
+    /// <param name="transfer">The transfer.</param>
+    /// <param name="state">The transfer's state.</param>
+    /// <returns>A task that completes when the transfer is noted.</returns>
+    private async Task NoteHeldLibcurlTransferAsync(
+        CommandLineOptions options,
+        UrlTransfer transfer,
+        RunningTransferState state)
     {
-        if (options.LibcurlFile is null || ReferenceEquals(failure, ParallelRun.AbortedResult) || ReferenceEquals(failure, fatalSetupFailure))
+        if (options.LibcurlFile is null)
         {
             return;
         }
@@ -39,6 +55,7 @@ internal sealed partial class CurlCommandRunner
         };
         lock (libcurlTransfers)
         {
+            state.LibcurlTransferIndex = libcurlTransfers.Count;
             libcurlTransfers.Add(entry);
         }
     }

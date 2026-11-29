@@ -143,14 +143,23 @@ internal sealed class ParallelRun(int maxRunning, int maxPerHost, bool parallelI
     internal async Task<bool> StartHeldAsync()
     {
         setupsLeftInFirstBatch = 0;
-        if (fatalSetupFailure is { } fatal)
-        {
-            await AbandonFirstBatchOnFatalFailureAsync(fatal).ConfigureAwait(false);
-            return true;
-        }
-
         (Func<Task<bool>> Start, Func<TransferResult, Task> Abandon)[] held = [.. heldTransfers];
         heldTransfers.Clear();
+        FatalSetupCandidate? candidate = fatalSetupCandidate;
+        fatalSetupCandidate = null;
+        return candidate is null
+            ? await StartInOrderAsync(held).ConfigureAwait(false)
+            : await StartHeldAroundFatalCandidateAsync(held, candidate).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Starts held transfers in order, ending the first batch at a <c>telnet</c> session that fails fatally
+    /// (<see cref="FatalSessionFailure" />).
+    /// </summary>
+    /// <param name="held">The held transfers to start.</param>
+    /// <returns><see langword="true" /> when the run has ended.</returns>
+    private async Task<bool> StartInOrderAsync((Func<Task<bool>> Start, Func<TransferResult, Task> Abandon)[] held)
+    {
         bool hasEnded = false;
         for (int index = 0; index < held.Length; index++)
         {
@@ -242,12 +251,15 @@ internal sealed class ParallelRun(int maxRunning, int maxPerHost, bool parallelI
         setupsLeftInFirstBatch = 0;
         if (startsOthersWhenExtraFails && heldTransfers.Count - 1 >= maxRunning)
         {
-            int failingIndex = heldTransfers.Count - 1;
             (Func<Task<bool>> Start, Func<TransferResult, Task> Abandon)[] held = [.. heldTransfers];
             heldTransfers.Clear();
-            await StartHeldWithinMaxExceptAsync(held, failingIndex).ConfigureAwait(false);
+            foreach ((Func<Task<bool>> start, _) in held[..maxRunning])
+            {
+                await start().ConfigureAwait(false);
+            }
+
             RecordSetupFailure(failure, endsTheRun: true);
-            await held[failingIndex].Abandon(failure).ConfigureAwait(false);
+            await held[^1].Abandon(failure).ConfigureAwait(false);
             return;
         }
 
@@ -257,78 +269,82 @@ internal sealed class ParallelRun(int maxRunning, int maxPerHost, bool parallelI
     }
 
     /// <summary>
-    /// Records a fatal setup failure (exit 43 or 48) of the first batch's last-held transfer, the first one only;
-    /// the run is ended later by <see cref="AbandonFirstBatchOnFatalFailureAsync" />.
+    /// Records that the first batch's last-held transfer is set up to fail fatally (exit 43 or 48) once it connects,
+    /// the first such transfer only; <see cref="StartHeldAsync" /> performs it before it starts the others.
     /// </summary>
-    /// <param name="failure">The fatal setup failure of the last transfer held.</param>
-    internal void NoteFatalSetupFailureOfLastHeld(TransferResult failure)
+    /// <param name="candidate">How to perform that transfer, the last one held.</param>
+    internal void NoteFatalSetupCandidateAsLastHeld(FatalSetupCandidate candidate)
     {
-        if (fatalSetupFailure is null)
+        if (fatalSetupCandidate is null)
         {
-            fatalSetupFailure = failure;
-            fatalSetupFailureIndex = heldTransfers.Count - 1;
+            fatalSetupCandidate = candidate;
+            fatalSetupCandidateIndex = heldTransfers.Count - 1;
         }
     }
 
     /// <summary>
-    /// Ends the run at a fatal setup failure (exit 43 or 48) of the first batch's last-held transfer, as curl 8.22.0
-    /// finds it while setting the transfers up: nothing starts, the failing transfer is reported first with its own
-    /// message and every other held one as aborted by a critical error in another transfer (STD-074, BL-5469).
+    /// Starts a first batch holding a transfer set up to fail fatally. curl 8.22.0 meets that failure only once the
+    /// transfer has connected, so the transfer is performed first. When it fails fatally the run ends: it is reported
+    /// first with its own message and every other held transfer as aborted by a critical error in another transfer
+    /// (STD-074, BL-5469). When it ends any other way, as when its connection is refused (exit 7), the others start
+    /// and it is reported in its place among them (BL-6146).
     /// </summary>
-    /// <param name="failure">The fatal setup failure of the last transfer held.</param>
-    /// <returns>A task that completes when the held transfers are reported.</returns>
-
-    private async Task AbandonFirstBatchOnFatalFailureAsync(TransferResult failure)
-    {
-        // The batch holds --parallel-max transfers and one more. When the failing one is that extra one, the
-        // others have started by then and run on; otherwise nothing starts and those within --parallel-max are
-        // aborted. The extra one, failing or not, is reported with the failure (STD-183, BL-5851).
-        (Func<Task<bool>> Start, Func<TransferResult, Task> Abandon)[] held = [.. heldTransfers];
-        heldTransfers.Clear();
-        bool startsTheOthers = fatalSetupFailureIndex >= maxRunning;
-        if (startsTheOthers)
-        {
-            await StartHeldWithinMaxExceptAsync(held, fatalSetupFailureIndex).ConfigureAwait(false);
-        }
-
-        RecordSetupFailure(failure, endsTheRun: true);
-        FirstFailure ??= failure;
-        for (int index = 0; index < held.Length; index++)
-        {
-            TransferResult? reported = ResultReportedFor(index, failure, startsTheOthers);
-            if (reported is not null)
-            {
-                await held[index].Abandon(reported).ConfigureAwait(false);
-            }
-        }
-    }
-
-    private async Task StartHeldWithinMaxExceptAsync(
+    /// <param name="held">The batch's transfers, in set-up order.</param>
+    /// <param name="candidate">The transfer set up to fail fatally.</param>
+    /// <returns><see langword="true" /> when the run has ended.</returns>
+    private async Task<bool> StartHeldAroundFatalCandidateAsync(
         (Func<Task<bool>> Start, Func<TransferResult, Task> Abandon)[] held,
-        int exceptIndex)
+        FatalSetupCandidate candidate)
     {
-        for (int index = 0; index < held.Length && index < maxRunning; index++)
+        // The batch holds --parallel-max transfers and one more. When the candidate is that extra one, the others
+        // have started by then and run on whatever it does (STD-183, BL-5851).
+        await candidate.NoteBatchSetUp().ConfigureAwait(false);
+        (Func<Task<bool>> Start, Func<TransferResult, Task> Abandon)[] before = held[..fatalSetupCandidateIndex];
+        (Func<Task<bool>> Start, Func<TransferResult, Task> Abandon)[] after = held[(fatalSetupCandidateIndex + 1)..];
+        bool hasEnded = false;
+        if (fatalSetupCandidateIndex >= maxRunning)
         {
-            if (index != exceptIndex)
-            {
-                await held[index].Start().ConfigureAwait(false);
-            }
-        }
-    }
-
-    private TransferResult? ResultReportedFor(int index, TransferResult failure, bool startsTheOthers)
-    {
-        if (index >= maxRunning || index == fatalSetupFailureIndex)
-        {
-            return failure;
+            hasEnded = await StartInOrderAsync(before).ConfigureAwait(false);
+            before = [];
         }
 
-        return startsTheOthers ? null : AbortedResult;
+        await Queue.WaitForFreeSlotAsync().ConfigureAwait(false);
+        (TransferResult? fatalFailure, Func<Task> report) = await candidate.Perform().ConfigureAwait(false);
+        if (fatalFailure is null)
+        {
+            hasEnded |= await StartInOrderAsync(before).ConfigureAwait(false);
+            await Queue.WhenAllEndedAsync().ConfigureAwait(false);
+            await report().ConfigureAwait(false);
+            return await StartInOrderAsync(after).ConfigureAwait(false) || hasEnded;
+        }
+
+        RecordSetupFailure(fatalFailure, endsTheRun: true);
+        FirstFailure ??= fatalFailure;
+        await report().ConfigureAwait(false);
+        await AbandonBesideFatalCandidateAsync([.. before, .. after], fatalFailure).ConfigureAwait(false);
+        return true;
     }
 
-    private TransferResult? fatalSetupFailure;
+    /// <summary>
+    /// Reports the transfers not started beside a transfer that failed fatally: those within <c>--parallel-max</c>
+    /// as aborted, the one past it with the failure.
+    /// </summary>
+    /// <param name="unstarted">The held transfers other than the failing one, in set-up order.</param>
+    /// <param name="failure">The fatal failure.</param>
+    /// <returns>A task that completes when they are reported.</returns>
+    private async Task AbandonBesideFatalCandidateAsync(
+        (Func<Task<bool>> Start, Func<TransferResult, Task> Abandon)[] unstarted,
+        TransferResult failure)
+    {
+        // A failing transfer past --parallel-max leaves nothing unstarted, so here it holds one of the places.
+        int withinMax = Math.Min(unstarted.Length, maxRunning - 1);
+        await AbandonEachAsync(unstarted[..withinMax], AbortedResult).ConfigureAwait(false);
+        await AbandonEachAsync(unstarted[withinMax..], failure).ConfigureAwait(false);
+    }
 
-    private int fatalSetupFailureIndex;
+    private FatalSetupCandidate? fatalSetupCandidate;
+
+    private int fatalSetupCandidateIndex;
 
     /// <summary>
     /// Records a failure to set a transfer up, whose code becomes the run's (<see cref="SetupFailure" />).

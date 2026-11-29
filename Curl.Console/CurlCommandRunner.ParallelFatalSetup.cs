@@ -1,5 +1,6 @@
 using Curl.Cli;
 using Curl.Core;
+using Curl.Engine;
 using Curl.Protocol.Abstractions;
 
 namespace Curl.Console;
@@ -7,7 +8,10 @@ namespace Curl.Console;
 // -Z: the setup failures that abandon the first batch.
 internal sealed partial class CurlCommandRunner
 {
-    /// <summary>The fatal setup failure that abandoned a <c>-Z</c> run's first batch, reported as it is.</summary>
+    /// <summary>
+    /// The fatal setup failure that ended a <c>-Z</c> run's first batch, once its transfer has met it; one abandoned
+    /// with it is reported with its message.
+    /// </summary>
     private TransferResult? fatalSetupFailure;
 
     /// <summary>
@@ -18,13 +22,63 @@ internal sealed partial class CurlCommandRunner
     private RunningTransferState? stateWhoseSetupAbandonedFirstBatch;
 
     /// <summary>
-    /// Finds the failure curl 8.22.0 meets while setting an <c>rtsp</c> or <c>telnet</c> transfer up, one of its fatal
-    /// codes (43 for a <c>Session</c> <c>-H</c> header, 48 for an unknown <c>-t</c> option): it ends a <c>-Z</c> run
-    /// before any transfer starts (STD-074, BL-5469).
+    /// The transfers of a <c>-Z</c> run's first batch whose <c>-T</c> file and <c>-F</c> form set up, in set-up
+    /// order.
+    /// </summary>
+    private readonly List<(CommandLineOptions Options, UrlTransfer Transfer, RunningTransferState State)> firstBatchSetUps = [];
+
+    /// <summary>Notes every transfer of the first batch in the <c>--libcurl</c> source, in set-up order.</summary>
+    /// <returns>A task that completes when they are noted.</returns>
+    private async Task NoteFirstBatchInLibcurlSourceAsync()
+    {
+        foreach ((CommandLineOptions options, UrlTransfer transfer, RunningTransferState state) in firstBatchSetUps)
+        {
+            await NoteHeldLibcurlTransferAsync(options, transfer, state).ConfigureAwait(false);
+        }
+    }
+
+    /// <summary>
+    /// Performs the transfer of a <c>-Z</c> run's first batch that is set up to fail fatally, outside the run's
+    /// queue, and leaves its report to the caller: as it ended when it failed fatally, otherwise as any
+    /// transfer's end is recorded and reported.
+    /// </summary>
+    /// <param name="run">The run.</param>
+    /// <param name="dispatch">Performs the transfer with the handler for its scheme, after its warning lines.</param>
+    /// <param name="options">The transfer's option group.</param>
+    /// <param name="transfer">The transfer.</param>
+    /// <param name="state">The transfer's state.</param>
+    /// <returns>As <see cref="FatalSetupCandidate.Perform" />.</returns>
+    private async Task<(TransferResult? FatalFailure, Func<Task> Report)> PerformFatalSetupCandidateAsync(
+        ParallelRun run,
+        TransferDispatch dispatch,
+        CommandLineOptions options,
+        UrlTransfer transfer,
+        RunningTransferState state)
+    {
+        runningTransfer.Value = state;
+        // The candidate starts here, so -m and the timings count from here.
+        run.Queue.BatchAddedTimestamp = timeProvider.GetTimestamp();
+        state.ParallelProgress = run.ProgressMeter?.AddTransfer();
+        LogParallelScheduler("started", transfer);
+        ((TransferResult Result, string GivenUrl, string TransferUrl) ended, bool cancelledWhileWaiting) =
+            await PerformInParallelAsync(run, dispatch, options, transfer, state).ConfigureAwait(false);
+        if (IsFatalFailure(ended.Result))
+        {
+            fatalSetupFailure = ended.Result;
+            return (ended.Result, () => EndInParallelAsync(transfer, state, () => ReportAsync(dispatch, options, transfer, state, ended.Result, ended.GivenUrl, ended.TransferUrl)));
+        }
+
+        return (null, () => EndInParallelAsync(transfer, state, () => EndParallelTransferAsync(run, dispatch, options, transfer, state, ended, cancelledWhileWaiting)));
+    }
+
+    /// <summary>
+    /// Finds the failure curl 8.22.0 meets once an <c>rtsp</c> or <c>telnet</c> transfer set up this way has
+    /// connected, one of its fatal codes (43 for a <c>Session</c> <c>-H</c> header, 48 for an unknown <c>-t</c>
+    /// option), which ends a <c>-Z</c> run (STD-074, BL-5469; BL-6146).
     /// </summary>
     /// <param name="options">The transfer's option group.</param>
     /// <param name="transfer">The transfer.</param>
-    /// <returns>The failure, or <see langword="null" /> when setup finds none.</returns>
+    /// <returns>The failure, or <see langword="null" /> when the set-up holds none.</returns>
     private static TransferResult? FatalSetupFailureOf(CommandLineOptions options, UrlTransfer transfer)
     {
         string url = UrlSchemeGuesser.AddScheme(transfer.Url, options.DefaultProtocol);

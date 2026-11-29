@@ -94,10 +94,10 @@ public sealed class CurlCommandRunnerFatalErrorTests
     [TestMethod]
     [DataRow("rtsp://h.test/m", "Session: 1", 43, "(43) Session ID cannot be set as a custom header.")]
     [DataRow("telnet://h.test", "x", 48, "(48) An unknown option was passed in to libcurl")]
-    public async Task RunAsync_FatalSetupFailureUnderParallel_StartsNothingAndAbortsTheOthers(string url, string marker, int code, string line)
+    public async Task RunAsync_FatalSetupFailureUnderParallel_PerformsOnlyTheFailingTransferAndAbortsTheOthers(string url, string marker, int code, string line)
     {
         RecordingProtocolHandler http = Handler(CurlExitCode.Ok);
-        RecordingProtocolHandler other = new(new Uri(url).Scheme, _ => ValueTask.FromResult(TransferResult.Success(0)));
+        RecordingProtocolHandler other = Failing(new Uri(url).Scheme, (CurlExitCode)code, line[(line.IndexOf(' ') + 1)..]);
         string[] first = marker == "x" ? [url, "-t", "BOGUS=1"] : url.StartsWith("telnet", StringComparison.Ordinal) ? [url, "-t", marker] : [url, "-H", marker];
 
         int exitCode = await new CurlCommandRunner(
@@ -112,7 +112,7 @@ public sealed class CurlCommandRunnerFatalErrorTests
 
         Assert.AreEqual(code, exitCode);
         Assert.IsEmpty(http.Contexts);
-        Assert.IsEmpty(other.Contexts);
+        Assert.HasCount(1, other.Contexts);
         Assert.AreEqual($"curl: {line}\n{Aborted}\n", StandardErrorText);
         Assert.AreEqual($"[{code}]\n[42]\n", StandardOutputText);
     }
@@ -121,7 +121,7 @@ public sealed class CurlCommandRunnerFatalErrorTests
     public async Task RunAsync_FatalSetupFailureFirstUnderParallelMaxOne_ReportsTheNextTransferWithTheFailureToo()
     {
         RecordingProtocolHandler http = Handler(CurlExitCode.Ok);
-        RecordingProtocolHandler telnet = new("telnet", _ => ValueTask.FromResult(TransferResult.Success(0)));
+        RecordingProtocolHandler telnet = Failing("telnet", CurlExitCode.UnknownOption, "Unknown telnet option NOPE=1");
 
         int exitCode = await RunWithAsync(
             [http, telnet],
@@ -163,7 +163,7 @@ public sealed class CurlCommandRunnerFatalErrorTests
     public async Task RunAsync_FatalSetupFailureBeyondParallelMax_LetsTheEarlierTransferRun()
     {
         RecordingProtocolHandler http = Handler(CurlExitCode.Ok);
-        RecordingProtocolHandler telnet = new("telnet", _ => ValueTask.FromResult(TransferResult.Success(0)));
+        RecordingProtocolHandler telnet = Failing("telnet", CurlExitCode.UnknownOption, "Unknown telnet option NOPE=1");
 
         int exitCode = await RunWithAsync(
             [http, telnet],
@@ -171,7 +171,7 @@ public sealed class CurlCommandRunnerFatalErrorTests
 
         Assert.AreEqual(48, exitCode);
         Assert.HasCount(1, http.Contexts);
-        Assert.IsEmpty(telnet.Contexts);
+        Assert.HasCount(1, telnet.Contexts);
         Assert.AreEqual("hi[0]\n[48]\n", StandardOutputText);
         Assert.DoesNotContain("Index", StandardErrorText, StringComparison.Ordinal);
     }
@@ -200,7 +200,7 @@ public sealed class CurlCommandRunnerFatalErrorTests
     [TestMethod]
     public async Task RunAsync_TwoFatalSetupFailuresUnderParallel_ReportsTheFirstWithItsOwnMessage()
     {
-        RecordingProtocolHandler rtsp = new("rtsp", _ => ValueTask.FromResult(TransferResult.Success(0)));
+        RecordingProtocolHandler rtsp = Failing("rtsp", CurlExitCode.BadFunctionArgument, "Session ID cannot be set as a custom header.");
         RecordingProtocolHandler telnet = new("telnet", _ => ValueTask.FromResult(TransferResult.Success(0)));
 
         int exitCode = await new CurlCommandRunner(
@@ -214,10 +214,61 @@ public sealed class CurlCommandRunnerFatalErrorTests
             .RunAsync(["-sS", "-Z", "rtsp://h.test/m", "-H", "Session: 1", "--next", "telnet://h.test", "-t", "NOPE=1"]);
 
         Assert.AreEqual(43, exitCode);
-        Assert.IsEmpty(rtsp.Contexts);
+        Assert.HasCount(1, rtsp.Contexts);
         Assert.IsEmpty(telnet.Contexts);
         Assert.AreEqual($"curl: (43) Session ID cannot be set as a custom header.\n{Aborted}\n", StandardErrorText);
     }
+
+    [TestMethod]
+    [DataRow("", "http://h.test/hello", "telnet://h.test", "hi[0]\n[7]\n")]
+    [DataRow("", "telnet://h.test", "http://h.test/hello", "[7]\nhi[0]\n")]
+    [DataRow("1", "http://h.test/hello", "telnet://h.test", "hi[0]\n[7]\n")]
+    [DataRow("1", "telnet://h.test", "http://h.test/hello", "[7]\nhi[0]\n")]
+    public async Task RunAsync_FatalSetupTransferThatCannotConnectUnderParallel_RunsEveryTransfer(
+        string parallelMax,
+        string firstUrl,
+        string secondUrl,
+        string expected)
+    {
+        RecordingProtocolHandler http = Handler(CurlExitCode.Ok);
+        RecordingProtocolHandler telnet = Failing("telnet", CurlExitCode.CouldntConnect, "refused");
+        string[] maximum = parallelMax.Length == 0 ? [] : ["--parallel-max", parallelMax];
+
+        int exitCode = await RunWithAsync(
+            [http, telnet],
+            ["-sS", "-Z", .. maximum, "-t", "BOGUS=1", "-w", "[%{exitcode}]\n", firstUrl, "--next", "-sS", "-t", "BOGUS=1", "-w", "[%{exitcode}]\n", secondUrl]);
+
+        Assert.AreEqual(7, exitCode);
+        Assert.HasCount(1, http.Contexts);
+        Assert.HasCount(1, telnet.Contexts);
+        Assert.AreEqual("curl: (7) refused\n", StandardErrorText);
+        Assert.AreEqual(expected, StandardOutputText);
+    }
+
+    [TestMethod]
+    public async Task RunAsync_FatalSetupTransferUnderParallelWithMaxTime_CountsItFromWhenItStarts()
+    {
+        RecordingProtocolHandler telnet = Failing("telnet", CurlExitCode.CouldntConnect, "refused");
+        long before = TimeProvider.System.GetTimestamp();
+
+        await new CurlCommandRunner(
+                _ => new TransferDispatch(new ProtocolDispatcher([telnet])),
+                new InMemoryFileSystem(),
+                new InMemoryFileSystem(),
+                standardOutput,
+                standardError,
+                new MemoryStream(),
+                runsOnWindows: true,
+                writesProgressMeter: true)
+            .RunAsync(["-Z", "-m", "5", "-t", "BOGUS=1", "telnet://h.test"]);
+
+        Assert.HasCount(1, telnet.Contexts);
+        Assert.Contains("DL%", StandardErrorText, StringComparison.Ordinal);
+        Assert.IsGreaterThanOrEqualTo(before, telnet.Contexts[0].OperationStarted!.Value);
+    }
+
+    private static RecordingProtocolHandler Failing(string scheme, CurlExitCode code, string message) =>
+        new(scheme, _ => ValueTask.FromResult(TransferResult.Failure(code, message)));
 
     private static RecordingProtocolHandler Handler(CurlExitCode code) =>
         new("http", async context =>
