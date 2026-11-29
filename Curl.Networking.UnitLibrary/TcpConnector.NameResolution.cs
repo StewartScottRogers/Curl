@@ -58,7 +58,17 @@ public sealed partial class TcpConnector
     }
 
     // Resolves as ResolveWithFailureReasonAsync does, and says whether the DNS cache answered.
-    private async ValueTask<(DnsResolution Resolution, bool FromCache)> ResolveNotingCacheAsync(string host, int port, ConnectTarget target, CancellationToken cancellationToken)
+    private ValueTask<(DnsResolution Resolution, bool FromCache)> ResolveNotingCacheAsync(string host, int port, ConnectTarget target, CancellationToken cancellationToken) =>
+        ResolveNotingCacheAsync(host, port, target, target.Events, cancellationToken);
+
+    // As above, with a negative entry's `Negative DNS entry` line reported on failureEvents, where the
+    // caller's other resolve failure lines go.
+    private async ValueTask<(DnsResolution Resolution, bool FromCache)> ResolveNotingCacheAsync(
+        string host,
+        int port,
+        ConnectTarget target,
+        ITransferEvents failureEvents,
+        CancellationToken cancellationToken)
     {
         var log = new NetworkDiagnosticLog(target.DiagnosticLog);
         var resolveStarted = log.IsEnabled(DiagnosticLogLevel.Info) ? timeProvider.GetTimestamp() : 0;
@@ -66,7 +76,7 @@ public sealed partial class TcpConnector
         if ((_dnsCache.Find(cacheKey) ?? _dnsCache.Find(DnsCacheKey(AnyHost, port))) is { } cached)
         {
             ReportCachedHttpsRecord(host, port, cacheKey, target);
-            var fromCache = AnswerFromCache(host, cached, target.Events);
+            var fromCache = AnswerFromCache(host, cached, target.Events, failureEvents);
             LogResolution(log, host, port, fromCache, fromCache: true, resolveStarted);
             return (new DnsResolution(fromCache, DnsLookupFailure.None), true);
         }
@@ -206,12 +216,12 @@ public sealed partial class TcpConnector
         }
     }
 
-    private IReadOnlyList<IPAddress> AnswerFromCache(string host, DnsCacheEntry cached, ITransferEvents events)
+    private IReadOnlyList<IPAddress> AnswerFromCache(string host, DnsCacheEntry cached, ITransferEvents events, ITransferEvents failureEvents)
     {
         var dialable = AddressFamilyFilter.Dialable(host, cached.Addresses, addressFamily, !FiltersAddressLiterals);
         if (dialable.Count == 0)
         {
-            events.ReportInfo("Negative DNS entry");
+            failureEvents.ReportInfo("Negative DNS entry");
             return dialable;
         }
 

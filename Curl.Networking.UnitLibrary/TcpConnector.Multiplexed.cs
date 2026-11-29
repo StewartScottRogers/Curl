@@ -86,10 +86,11 @@ public sealed partial class TcpConnector
         long started,
         CancellationToken cancellationToken)
     {
-        var ((addresses, failure), fromCache) = await ResolveNotingCacheAsync(destination.Host, destination.Port, target, cancellationToken).ConfigureAwait(false);
+        var failureEvents = QuicResolveFailureEvents(target);
+        var ((addresses, failure), fromCache) = await ResolveNotingCacheAsync(destination.Host, destination.Port, target, failureEvents, cancellationToken).ConfigureAwait(false);
         if (addresses.Count == 0)
         {
-            var (exitCode, message) = ReportNotResolved(QuicResolveFailureEvents(target), destination, CurlExitCode.CouldntResolveHost, failure, fromCache);
+            var (exitCode, message) = ReportNotResolved(failureEvents, destination, CurlExitCode.CouldntResolveHost, failure, fromCache);
             return (null, MultiplexedConnectResult.Failed(exitCode, message));
         }
 
