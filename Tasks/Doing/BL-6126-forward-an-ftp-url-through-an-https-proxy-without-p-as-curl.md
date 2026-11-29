@@ -33,3 +33,4 @@ Found while doing BL-6098 (2026-11-28, Windows, real curl 8.22.0 Schannel): `-s 
 ## Log
 
 - 2026-11-28: Created.
+- 2026-11-28: Backlog -> Doing. Criteria at claim: 40304072 bc52a673 31332653 d08bff81 3d836d5e.
