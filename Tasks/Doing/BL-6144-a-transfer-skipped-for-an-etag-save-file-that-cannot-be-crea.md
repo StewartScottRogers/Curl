@@ -39,3 +39,4 @@ loopback server (`Record-CurlExchange.ps1`) to see which requests are sent and w
 ## Log
 
 - 2026-11-29: Created.
+- 2026-11-29: Backlog -> Doing. Criteria at claim: 718ba228 2c5059ef 6062d7e5 3d836d5e.
