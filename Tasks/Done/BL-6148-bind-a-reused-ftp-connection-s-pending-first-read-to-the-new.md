@@ -63,7 +63,7 @@ Before BL-6138, a reused connection's first bytes were always a finished array.
   10 skipped (off-Windows cases). `Measure-CodeQuality.ps1 -Library Curl.Original.Protocol.Ftp.UnitLibrary`:
   0 failing members. Whole-solution fast tests: one failure, upstream case 1275 in
   `Curl.Conformance.UnitTests` past its 20-second limit under load; it passed alone in 801 ms,
-  is not FTP code, and is filed as BL-6150.
+  is not FTP code, and is filed as BL-6151.
 - Platform-neutral: the new tests use only the in-memory fakes.
 
 ## Log
