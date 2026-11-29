@@ -1,4 +1,4 @@
-# ADR-1480: The Schannel revocation checks take no OCSP answer from a delegated responder that needs its own revocation check
+# ADR-1488: The Schannel revocation checks take no OCSP answer from a delegated responder that needs its own revocation check
 
 - Status: Accepted
 - Date: 2026-11-28

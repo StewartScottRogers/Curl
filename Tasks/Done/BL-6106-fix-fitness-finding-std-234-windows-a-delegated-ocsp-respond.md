@@ -47,7 +47,7 @@ The finding, verbatim:
 
 ## Notes
 
-- Reproduced rule: the Schannel revocation checks (`VerifyForSchannelRevocationCheck`) now report `ResponderNotAuthorised` for a delegated responder with a CRL distribution point and no `id-pkix-ocsp-nocheck`; its CRL is not fetched, since Schannel refuses a clean one too (ADR-1480). `--cert-status` (OpenSSL path) is unchanged.
+- Reproduced rule: the Schannel revocation checks (`VerifyForSchannelRevocationCheck`) now report `ResponderNotAuthorised` for a delegated responder with a CRL distribution point and no `id-pkix-ocsp-nocheck`; its CRL is not fetched, since Schannel refuses a clean one too (ADR-1488). `--cert-status` (OpenSSL path) is unchanged.
 - Verified end to end with a throwaway C# loopback mock (TLS leaves, OCSP and CRL over HTTP, `--cacert` an intermediate), Curl against Git curl 8.21.0 Schannel, identical on both: rrevchk_good 60 unknown, rcleanchk_good 60 unknown, rrevnc_good 0, rnocdpchk_good 0, revoked answer with `--ssl-revoke-best-effort` 0. The proxy form was not run; it takes the same verifier.
 - `touches` widened to `OcspCertificateFields.cs`, the library CLAUDE.md and the tests; no task in Doing named them.
 - Fast tests green (whole solution); `Measure-CodeQuality.ps1 -Library Curl.Tls.UnitLibrary`: 0 failing members.

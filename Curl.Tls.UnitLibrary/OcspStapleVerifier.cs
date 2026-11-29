@@ -36,7 +36,7 @@ public static class OcspStapleVerifier
     /// revocation check: a delegated responder not yet valid at <paramref name="now" /> is accepted; an
     /// expired one is still refused. A delegated responder that names CRL distribution points and lacks
     /// <c>id-pkix-ocsp-nocheck</c> is refused too, listed on its CRL or not: its own revocation would need
-    /// checking, and the Schannel build takes no answer from it (ADR-1480).
+    /// checking, and the Schannel build takes no answer from it (ADR-1488).
     /// </summary>
     /// <param name="ocspResponse">The DER <c>OCSPResponse</c>, stapled or fetched, or <see langword="null" /> when there is none.</param>
     /// <param name="serverCertificates">DER certificates: the one asked about first, among them its issuer.</param>
