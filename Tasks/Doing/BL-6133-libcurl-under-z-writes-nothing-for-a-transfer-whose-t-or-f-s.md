@@ -38,3 +38,4 @@ under real curl exits 7 with a source naming URL `/a`; Curl's names `/b`. Measur
 ## Log
 
 - 2026-11-28: Created.
+- 2026-11-29: Backlog -> Doing. Criteria at claim: ef542fc5 af0a4191 6062d7e5 3d836d5e.
