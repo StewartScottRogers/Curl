@@ -83,14 +83,23 @@ public sealed partial class HttpProtocolHandler
     /// <summary>
     /// Reports <c>using HTTP/1.x</c>, <c>using HTTP/2</c> or <c>using HTTP/3</c>, before the first request on a
     /// connection this transfer opened; curl 8.21.0 prints nothing of the kind for a connection
-    /// it reuses (measured, BL-407 Notes).
+    /// it reuses (measured, BL-407 Notes). When prior knowledge is ignored for a forwarding
+    /// proxy (<see cref="IgnoresPriorKnowledge" />), curl says so first (measured, BL-6152 Notes).
     /// </summary>
-    private static void ReportProtocolChosen(ITransferEvents events, bool newConnection, IHttpStreamSession? streams)
+    private static void ReportProtocolChosen(HttpRequestPlan plan, bool newConnection, IHttpStreamSession? streams)
     {
-        if (newConnection)
+        if (!newConnection)
         {
-            events.ReportInfo(streams?.UsingLine ?? HttpConnectionInfoLines.UsingHttp1);
+            return;
         }
+
+        ITransferEvents events = plan.Context.Events;
+        if (IgnoresPriorKnowledge(plan))
+        {
+            events.ReportInfo(HttpConnectionInfoLines.IgnoringPriorKnowledgeForProxy);
+        }
+
+        events.ReportInfo(streams?.UsingLine ?? HttpConnectionInfoLines.UsingHttp1);
     }
 
     /// <summary>

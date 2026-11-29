@@ -59,5 +59,8 @@ has no HTTP/2). The first transfer, under `--http2-prior-knowledge`, prints `[1 
 version option print `[0 0]` (reused); `--next --http2-prior-knowledge`, or a second URL in the
 same group, prints `[1 1]` (a new connection).
 
-`Curl.Original.Protocol.Http` still starts HTTP/2 on a forward-proxy connection under prior
-knowledge, and the session it leaves there makes the pool judge that connection as HTTP/2.
+`Curl.Original.Protocol.Http` speaks HTTP/1.x to a forwarding proxy, HTTP or HTTPS, under prior
+knowledge, writing `Ignoring HTTP/2 prior knowledge due to proxy` before `using HTTP/1.x` on each
+connection it opens, and leaves no HTTP/2 session there (BL-6152). Through a tunnel, straight to an
+`http://` origin, and over TLS that agreed no ALPN protocol, it speaks HTTP/2 from the first byte,
+as the same curl does (measured, BL-6152).

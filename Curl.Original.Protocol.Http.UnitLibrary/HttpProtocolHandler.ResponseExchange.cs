@@ -28,7 +28,7 @@ public sealed partial class HttpProtocolHandler
 
         // curl 8.21.0 says which version it uses before it builds the request, so the cookie
         // store's limit lines come after it (measured, BL-1136 Notes).
-        ReportProtocolChosen(context.Events, newConnection, streams);
+        ReportProtocolChosen(plan, newConnection, streams);
         IHttpStreamConnection? requestStream = CreateRequestStream(plan, streams);
         IConnection connection = ExchangeConnectionOf(plan, requestStream, transport);
         plan = PlanForConnection(plan, connection);

@@ -272,12 +272,22 @@ public sealed partial class HttpProtocolHandler
     }
 
     /// <summary>
-    /// Decides whether the connection speaks HTTP/2 (ADR-0141): with
-    /// <see cref="HttpVersionPreference.Http2PriorKnowledge" />, from the first byte, and else
-    /// when the TLS handshake agreed <c>h2</c> with ALPN.
+    /// Decides whether the connection speaks HTTP/2 (ADR-0141): when the TLS handshake agreed
+    /// <c>h2</c> with ALPN, and else, from the first byte, with
+    /// <see cref="HttpVersionPreference.Http2PriorKnowledge" /> unless the request goes to a
+    /// forwarding proxy (<see cref="IgnoresPriorKnowledge" />).
     /// </summary>
     private static bool SpeaksHttp2(HttpRequestPlan plan, ConnectResult connect) =>
-        plan.Options.Version == HttpVersionPreference.Http2PriorKnowledge || connect.ApplicationProtocol == "h2";
+        connect.ApplicationProtocol == "h2"
+            || (plan.Options.Version == HttpVersionPreference.Http2PriorKnowledge && !IgnoresPriorKnowledge(plan));
+
+    /// <summary>
+    /// Tells whether <see cref="HttpVersionPreference.Http2PriorKnowledge" /> is ignored
+    /// because the request goes to a forwarding proxy, HTTP or HTTPS, which curl speaks HTTP/1.x
+    /// to; through a tunnel it is honoured (measured, BL-6152 Notes).
+    /// </summary>
+    private static bool IgnoresPriorKnowledge(HttpRequestPlan plan) =>
+        plan.Options.Version == HttpVersionPreference.Http2PriorKnowledge && plan.ForwardProxy is not null;
 
     /// <summary>
     /// Gives the session that carries each request on a stream of its own over the connection:
