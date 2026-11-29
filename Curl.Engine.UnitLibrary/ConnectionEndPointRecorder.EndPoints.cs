@@ -162,9 +162,11 @@ internal sealed partial class ConnectionEndPointRecorder
         connectionRecorded = true;
     }
 
-    /// <summary>Forgets the transfer's connections.</summary>
+    /// <summary>Forgets the transfer's connections and its datagram channel.</summary>
     private void ClearEndPoints()
     {
+        DatagramLocalEndPoint = null;
+        DatagramOpenedAt = null;
         connectionsOpened = 0;
         connectionsFailedAfterOpening = 0;
         failedLocalEndPoint = null;
