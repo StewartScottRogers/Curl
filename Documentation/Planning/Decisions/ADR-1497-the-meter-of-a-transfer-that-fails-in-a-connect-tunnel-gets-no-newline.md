@@ -1,4 +1,4 @@
-# ADR-1493: The meter of a transfer that fails in a CONNECT tunnel gets no newline
+# ADR-1497: The meter of a transfer that fails in a CONNECT tunnel gets no newline
 
 - Status: Accepted
 - Date: 2026-11-28

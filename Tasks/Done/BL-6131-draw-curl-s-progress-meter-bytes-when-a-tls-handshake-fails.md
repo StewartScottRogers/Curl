@@ -48,7 +48,7 @@ traced: start at `Curl.Console/CurlCommandRunner.cs` and widen `touches` as the 
   timeout differs only in the millisecond count; the closed tunnel only in which of two receive
   errors the close race gives, as in an earlier run of the same script.
 - A refused CONNECT had Curl writing a newline (ADR-0990, BL-3771); no Schannel curl writes one, so
-  ADR-1493 supersedes that part and both `Cgr242Tests` follow.
+  ADR-1497 supersedes that part and both `Cgr242Tests` follow.
 - Plan: the runner draws the unterminated meter for a failed, never-started transfer whose report
   carries a CONNECT status; the HTTP handler no longer reports a first request started for a failed
   CONNECT (a retry still does).

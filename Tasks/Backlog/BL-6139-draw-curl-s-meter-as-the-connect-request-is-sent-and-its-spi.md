@@ -18,7 +18,7 @@ A transfer through an HTTP proxy's CONNECT tunnel draws its progress meter or `-
 
 ## Context
 
-Found by BL-6131 (ADR-1493), measured on Windows against curl 8.21.0 Schannel with `Record-CurlExchange.ps1 -Script`, `-p -x <proxy>`: under `-v` curl writes the meter's header and zero row between the CONNECT request lines and the proxy's `< HTTP/1.1 ...` lines; when the proxy never answers (`-m 1`) curl still draws them before `curl: (28)`; under `-#` a failed tunnel writes `\r#=#=#` padded with spaces, then `curl: (N)`. Curl draws the meter after the failure's `-v` lines, none for an unanswered CONNECT, and no `-#` bar. Widen `touches` if the connector needs a new report to the progress sink.
+Found by BL-6131 (ADR-1497), measured on Windows against curl 8.21.0 Schannel with `Record-CurlExchange.ps1 -Script`, `-p -x <proxy>`: under `-v` curl writes the meter's header and zero row between the CONNECT request lines and the proxy's `< HTTP/1.1 ...` lines; when the proxy never answers (`-m 1`) curl still draws them before `curl: (28)`; under `-#` a failed tunnel writes `\r#=#=#` padded with spaces, then `curl: (N)`. Curl draws the meter after the failure's `-v` lines, none for an unanswered CONNECT, and no `-#` bar. Widen `touches` if the connector needs a new report to the progress sink.
 
 ## Acceptance criteria
 
