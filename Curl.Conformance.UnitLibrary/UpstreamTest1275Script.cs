@@ -8,14 +8,16 @@ namespace Curl.Conformance;
 /// to check that no sentence in the Markdown documents starts with a lowercase word after a period, without running Perl (BL-3414).
 /// </summary>
 /// <remarks>
-/// The script lists the tree with <c>git ls-files</c>; here every <c>*.md</c> file under the root is read in ordinal path order,
-/// except the root's own <c>README.md</c>, which is the vendored tree's description and not an upstream file. Files are read as
-/// Latin-1 and split at line feeds. A leading <c>---</c> block (front matter), lines starting with four spaces and fenced code
+/// The script lists the tree with <c>git ls-files</c>; here every <c>*.md</c> file under the root is checked in ordinal path order,
+/// except the root's own <c>README.md</c>, which is the vendored tree's description and not an upstream file. Files are read,
+/// up to 16 at once, as Latin-1 and split at line feeds. A leading <c>---</c> block (front matter), lines starting with four spaces and fenced code
 /// blocks are skipped. Each offending line writes the script's three standard error lines; the script then exits 1, or writes
 /// <c>ok</c> and exits 0.
 /// </remarks>
 internal static class UpstreamTest1275Script
 {
+    private const int ConcurrentReads = 16;
+
     private static readonly string[] AcceptedWords = ["curl", "libcurl", "macOS", "wolfSSL", "mbedTLS", "rustls", "c-ares"];
 
     private static readonly Regex LowercaseStart = new(@"^( *)([a-z][A-Za-z-]*)", RegexOptions.CultureInvariant, UpstreamRegex.MatchTimeout);
@@ -52,17 +54,26 @@ internal static class UpstreamTest1275Script
     public static Result Check(string root)
     {
         string rootReadme = Path.GetFullPath(Path.Combine(root, "README.md"));
+        string[] files = [.. Directory.EnumerateFiles(root, "*.md", SearchOption.AllDirectories).Where(file => Path.GetFullPath(file) != rootReadme).Order(StringComparer.Ordinal)];
+        string[] texts = ReadSeveralAtOnce(files);
         StringBuilder error = new();
         int errors = 0;
-        foreach (string file in Directory.EnumerateFiles(root, "*.md", SearchOption.AllDirectories).Order(StringComparer.Ordinal))
+        for (int index = 0; index < files.Length; index++)
         {
-            if (Path.GetFullPath(file) != rootReadme)
-            {
-                errors += CheckFile(root.TrimEnd('/', '\\') + "/" + Path.GetRelativePath(root, file).Replace('\\', '/'), File.ReadAllText(file, Encoding.Latin1), error);
-            }
+            errors += CheckFile(root.TrimEnd('/', '\\') + "/" + Path.GetRelativePath(root, files[index]).Replace('\\', '/'), texts[index], error);
         }
 
         return errors > 0 ? new Result("", error.ToString(), 1) : new Result("ok\n", "", 0);
+    }
+
+    // The files' texts, in the files' order. The first read of a newly written file can take 5 to 15 ms on Windows, so
+    // reading the vendored tree's 1,700 files one at a time outran the case's time limit on a busy machine (BL-6151);
+    // reads that overlap share that wait.
+    private static string[] ReadSeveralAtOnce(string[] files)
+    {
+        string[] texts = new string[files.Length];
+        Parallel.For(0, files.Length, new ParallelOptions { MaxDegreeOfParallelism = ConcurrentReads }, index => texts[index] = File.ReadAllText(files[index], Encoding.Latin1));
+        return texts;
     }
 
     // checkfile: the number of offending lines, each written to the error text.

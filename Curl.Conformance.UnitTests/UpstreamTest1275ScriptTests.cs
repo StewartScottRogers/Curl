@@ -107,6 +107,21 @@ public sealed class UpstreamTest1275ScriptTests
     }
 
     [TestMethod]
+    public void Check_MoreOffendingFilesThanAreReadAtOnce_ReportsEachInOrdinalPathOrder()
+    {
+        string[] names = [.. Enumerable.Range(0, 100).Select(number => $"{number}.md").Order(StringComparer.Ordinal)];
+        foreach (string name in names)
+        {
+            Write(name, "End. code\n");
+        }
+
+        UpstreamTest1275Script.Result result = UpstreamTest1275Script.Check(root);
+
+        string expected = string.Concat(names.Select(name => $"{root}/{name}:1:5:error: lowercase code after period\nEnd. code\n     ^\n"));
+        Assert.AreEqual(expected, result.Error);
+    }
+
+    [TestMethod]
     public async Task RunAsync_TheSourceRoot_WritesTheResultToStandardOutputAndError()
     {
         Write("a.md", "End. code\n");
