@@ -5,10 +5,10 @@ priority: High
 assignee: Claude
 pipeline: feature
 depends-on: []
-touches: [Curl.Networking.UnitLibrary/CertificateNameConstraints.cs]
+touches: [Curl.Networking.UnitLibrary/CertificateNameConstraints.cs, Curl.Networking.UnitTests/ServerCertificateVerificationTests.NameConstraints.cs]
 requirement: none
 created: 2026-11-28
-completed:
+completed: 2026-11-28
 ---
 # BL-6107 — Fix fitness finding STD-235: Windows: registeredID name constraints are ignored below an intermediate anchor
 
@@ -40,13 +40,23 @@ The finding, verbatim:
 
 ## Acceptance criteria
 
-- [ ] both repro commands exit 60 with `schannel: error 0x00001000`; `z_ridp_none` exits 0.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482).
-- [ ] `dotnet build` is clean and the fast tests pass.
+- [x] both repro commands exit 60 with `schannel: error 0x00001000`; `z_ridp_none` exits 0.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482).
+- [x] `dotnet build` is clean and the fast tests pass.
 
 ## Notes
+
+- Reproduced by code reading and measurement: `ConstrainedNameTags` and `SchannelAlternativeNameTags` lacked registeredID `[8]`. Fixed in `CertificateNameConstraints.cs` (ADR-1480).
+- Measured CryptoAPI (`X509Chain`) and `openssl verify` 3.5.9: Schannel build flags any registeredID leaf name under any name constraints (0x1000, OR-ed with not-permitted/excluded); OpenSSL build answers 51 only when a registeredID subtree applies.
+- End to end over loopback TLS: this Curl and curl 8.21.0 Schannel gave the same answers for z_rid_bad, z_rid_ok, z_ridp_bad (exit 60, 0x00001000), z_ridp_none (exit 0) and an excluded-DNS-plus-registeredID leaf (0x00009000).
+- The existing test `VerifyPeer_AlternativeNameOfAnUnconstrainedKind_Accepts` pinned the wrong Schannel behaviour (a registeredID under DNS constraints) and was replaced.
+- Added to `touches`: `Curl.Networking.UnitTests/ServerCertificateVerificationTests.NameConstraints.cs` (the focused unit tests, ADR-0482); no other task in Doing names it.
+- Build clean. Fast tests: all pass but one unrelated load-dependent failure in `Curl.Conformance.Extended.UnitTests`, which passes alone (filed BL-6122). The new `VerifyPeer` test is Windows only; the others build no chain, so are platform neutral.
+- `Measure-CodeQuality.ps1 -Library Curl.Networking.UnitLibrary`: 0 failing members.
+- Follow-up filed: BL-6121 (x400Address and ediPartyName, the same gap).
 
 ## Log
 
 - 2026-11-28: Created from fitness review 2026-11-28T1301.
 - 2026-11-28: Backlog -> Doing. Criteria at claim: 742ad857 69116afe 3d836d5e.
+- 2026-11-28: Doing -> Done. A registeredID name below a name-constrained intermediate anchor is refused with exit 60, as curl refuses it.

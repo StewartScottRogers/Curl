@@ -431,9 +431,83 @@ public sealed class ServerCertificateVerificationNameConstraintTests
         return writer.Encode();
     }
 
+    // CryptoAPI supports no registeredID constraint, whether the identifier is inside the subtree or not (BL-6107).
     [TestMethod]
-    public void VerifyPeer_AlternativeNameOfAnUnconstrainedKind_Accepts() =>
-        Assert.IsNull(Verify(Constraints(permitted: Host), Host, true, alternativeNames: AlternativeNames(GeneralName(2, Host), [0x88, 0x01, 0x2A])));
+    [DataRow(true, "1.2.3.4")]
+    [DataRow(true, "1.2.3.5")]
+    [DataRow(true, "1.2.3.4.1")]
+    [DataRow(false, "1.2.3.5")]
+    [DataRow(false, "1.2.3.4")]
+    public void FindViolation_SchannelBuildRegisteredIdUnderARegisteredIdConstraint_IsUnsupportedNameSyntax(bool excluded, string identifier) =>
+        Assert.AreEqual(
+            CertificateNameConstraints.UnsupportedNameSyntax,
+            FindViolationOfAlternativeNames(RegisteredIdConstraints(excluded), AlternativeNames(GeneralName(2, Host), RegisteredId(identifier))));
+
+    [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public void FindViolation_SchannelBuildNoRegisteredIdUnderARegisteredIdConstraint_FindsNone(bool excluded) =>
+        Assert.AreEqual(0, FindViolationOfAlternativeNames(RegisteredIdConstraints(excluded), AlternativeNames(GeneralName(2, Host))));
+
+    [TestMethod]
+    public void FindViolation_SchannelBuildRegisteredIdUnderADnsConstraintOnly_IsUnsupportedNameSyntax() =>
+        Assert.AreEqual(
+            CertificateNameConstraints.UnsupportedNameSyntax,
+            FindViolationOfAlternativeNames(Constraints(permitted: Host), AlternativeNames(GeneralName(2, Host), RegisteredId("1.2.3.4"))));
+
+    // CryptoAPI reports the unsupported constraint beside the broken one.
+    [TestMethod]
+    public void FindViolation_SchannelBuildRegisteredIdBesideAnExcludedDnsName_ReportsBoth() =>
+        Assert.AreEqual(
+            CertificateNameConstraints.UnsupportedNameSyntax | CertificateNameConstraints.Excluded,
+            FindViolationOfAlternativeNames(
+                Constraints(excluded: Host, permittedName: RegisteredId("1.2.3.4")), AlternativeNames(GeneralName(2, Host), RegisteredId("1.2.3.4"))));
+
+    [TestMethod]
+    public void FindViolation_SchannelBuildRegisteredIdBesideADnsNameNotPermitted_ReportsBoth() =>
+        Assert.AreEqual(
+            CertificateNameConstraints.UnsupportedNameSyntax | CertificateNameConstraints.NotPermitted,
+            FindViolationOfAlternativeNames(
+                Constraints(permitted: "other.test", excludedName: RegisteredId("1.2.3.4")), AlternativeNames(GeneralName(2, Host), RegisteredId("1.2.3.4"))));
+
+    // openssl verify 3.5: error 51, unsupported name constraint type (BL-6107).
+    [TestMethod]
+    [DataRow(true, "1.2.3.4")]
+    [DataRow(false, "1.2.3.4")]
+    public void FindViolation_OpenSslBuildRegisteredIdUnderARegisteredIdConstraint_IsUnsupportedConstraintType(bool excluded, string identifier) =>
+        Assert.AreEqual(
+            CertificateNameConstraints.UnsupportedConstraintType,
+            FindViolationOfAlternativeNames(
+                RegisteredIdConstraints(excluded), AlternativeNames(GeneralName(2, Host), RegisteredId(identifier)), matchesSchannelBuild: false));
+
+    [TestMethod]
+    public void FindViolation_OpenSslBuildRegisteredIdUnderADnsConstraintOnly_FindsNone() =>
+        Assert.AreEqual(
+            0,
+            FindViolationOfAlternativeNames(
+                Constraints(permitted: Host), AlternativeNames(GeneralName(2, Host), RegisteredId("1.2.3.4")), matchesSchannelBuild: false));
+
+    // Windows only: the chain .NET builds elsewhere for a registeredID constraint is that platform's own.
+    [TestMethod]
+    [OSCondition(OperatingSystems.Windows)]
+    public void VerifyPeer_RegisteredIdUnderAnExcludedRegisteredIdOfTheAnchor_IsSchannelError0x1000() =>
+        Assert.AreEqual(
+            (CurlExitCode.PeerFailedVerification, "schannel: error 0x00001000"),
+            Verify(RegisteredIdConstraints(excluded: true), Host, true, alternativeNames: AlternativeNames(GeneralName(2, Host), RegisteredId("1.2.3.4"))));
+
+    private static byte[] RegisteredIdConstraints(bool excluded)
+    {
+        var registeredId = RegisteredId("1.2.3.4");
+        return excluded ? Constraints(excludedName: registeredId) : Constraints(permittedName: registeredId);
+    }
+
+    // A GeneralName registeredID: [8] OBJECT IDENTIFIER.
+    private static byte[] RegisteredId(string identifier)
+    {
+        var writer = new AsnWriter(AsnEncodingRules.DER);
+        writer.WriteObjectIdentifier(identifier, new Asn1Tag(TagClass.ContextSpecific, 8));
+        return writer.Encode();
+    }
 
     private static byte[] GeneralName(int tag, string value)
     {
