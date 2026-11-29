@@ -15,7 +15,7 @@ namespace Curl.Networking;
 /// verify result curl prints. curl's Schannel build ignores <c>--crlfile</c> (measured,
 /// BL-609), so only the OpenSSL build loads one. With the check on, OpenSSL's hashed directory
 /// lookup also supplies the <c>&lt;issuer hash&gt;.r&lt;n&gt;</c> lists of the <c>--capath</c> or
-/// <c>SSL_CERT_DIR</c> directories (<see cref="LookingAlsoIn" />, ADR-1480, STD-233).
+/// <c>SSL_CERT_DIR</c> directories (<see cref="LookingAlsoIn" />, ADR-1484, STD-233).
 /// </summary>
 internal sealed class CertificateRevocationListFile
 {

@@ -156,7 +156,7 @@ internal sealed partial class ServerCertificateVerification(TlsClientOptions opt
     /// revocation endpoint fails with exit 60 as in curl (ADR-0321); the OpenSSL build never
     /// checks it. The OpenSSL build then loads the <c>--crlfile</c> lists, as curl loads them
     /// after the <c>--cacert</c> file (BL-609), and has them look up the <c>--capath</c>
-    /// directories' <c>&lt;hash&gt;.r&lt;n&gt;</c> lists too (ADR-1480); the Schannel build ignores <c>--crlfile</c>.
+    /// directories' <c>&lt;hash&gt;.r&lt;n&gt;</c> lists too (ADR-1484); the Schannel build ignores <c>--crlfile</c>.
     /// Under <c>-k</c> no trust anchor is read; the OpenSSL build still gets the policy that disables certificate downloads.
     /// </summary>
     /// <returns>

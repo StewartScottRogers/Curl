@@ -52,7 +52,7 @@ A self-signed `root.pem` signs every intermediate: `intOC3.pem` (OCSP tests) and
 
 ## Notes
 
-- Fix (ADR-1480): `CertificateRevocationListFile.LookingAlsoIn` looks up each certificate's
+- Fix (ADR-1484): `CertificateRevocationListFile.LookingAlsoIn` looks up each certificate's
   `<issuer hash>.r<n>` files in the `--capath` directories (which carry `SSL_CERT_DIR` for the
   target), and picks the valid list with the newest `thisUpdate`, as OpenSSL does.
 - First criterion: the repro needs the Linux build, and lanes run Windows. It is checked by

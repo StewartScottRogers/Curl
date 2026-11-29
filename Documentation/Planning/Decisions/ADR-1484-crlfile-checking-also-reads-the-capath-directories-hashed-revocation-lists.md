@@ -1,4 +1,4 @@
-# ADR-1480: `--crlfile` checking also reads the `--capath` directories' hashed revocation lists
+# ADR-1484: `--crlfile` checking also reads the `--capath` directories' hashed revocation lists
 
 - Status: Accepted
 - Date: 2026-11-28
