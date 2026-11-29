@@ -1,5 +1,5 @@
 ---
-id: BL-6121
+id: BL-6123
 title: ws-repl: keep the line left pending by a session the server ended for the next URL's session
 priority: Low
 assignee: Claude
@@ -10,7 +10,7 @@ requirement: none
 created: 2026-11-28
 completed:
 ---
-# BL-6121 — ws-repl: keep the line left pending by a session the server ended for the next URL's session
+# BL-6123 — ws-repl: keep the line left pending by a session the server ended for the next URL's session
 
 ## Goal
 

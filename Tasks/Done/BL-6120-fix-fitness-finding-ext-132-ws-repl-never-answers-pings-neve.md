@@ -60,7 +60,7 @@ The finding, verbatim:
   its own code (ADR-1480, Consequences).
 - Fast tests: the whole solution passed before the last ping change; after it the extension's 65 tests passed and
   `Curl.Console` built clean. `Measure-CodeQuality.ps1`: 100% line and branch, complexity at most 10, 0 failing.
-- Filed BL-6121: the line read left pending by a server-ended session is lost to the next URL's session.
+- Filed BL-6123: the line read left pending by a server-ended session is lost to the next URL's session.
 
 ## Log
 
