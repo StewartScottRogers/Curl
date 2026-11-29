@@ -26,4 +26,10 @@ public enum LibcurlSetupFailure
     /// <c>curl_easy_perform</c>.
     /// </summary>
     UploadFileNotOpened,
+
+    /// <summary>
+    /// The tool performs the transfer without having set it up, as for a transfer with no URL after a skipped
+    /// <c>--etag-save</c> glob URL: only its <c>curl_easy_perform</c> is written (measured 2026-11-29, BL-6162).
+    /// </summary>
+    PerformedWithNoOptionSet,
 }
