@@ -84,6 +84,53 @@ public sealed class PoolingConnectorHttpVersionReuseTests
         Assert.AreEqual(shares, second.IsReused);
     }
 
+    // curl 8.18.0 (nghttp2 build), measured with Record-CurlExchange.ps1 against a loopback proxy:
+    // `-x http://127.0.0.1:P --http2-prior-knowledge http://a/ --next -x ... --http1.1 http://a/` with
+    // -w '%{num_connects} %{conn_id}' prints [1 0] then [0 0]; -v says `Ignoring HTTP/2 prior knowledge
+    // due to proxy`, sends HTTP/1.1, then `Reusing existing http: connection with proxy 127.0.0.1`.
+    // A second --http2-prior-knowledge transfer instead prints [1 1]: it does not take that connection.
+    [TestMethod]
+    [DataRow(true, false, ReusableHttpVersions.Http1, true)]
+    [DataRow(false, true, ReusableHttpVersions.Http1, true)]
+    [DataRow(true, false, ReusableHttpVersions.Http2, false)]
+    public async Task ConnectAsync_ForAProxyConnectionAPriorKnowledgeConnectorOpened_JudgesItAsHttpOne(
+        bool isForwardProxy,
+        bool isTunnelled,
+        ReusableHttpVersions later,
+        bool reuses)
+    {
+        var cache = new ConnectionCache(_time);
+        ConnectTarget target = Target("http") with
+        {
+            IsForwardProxy = isForwardProxy,
+            Proxy = isTunnelled ? new ProxyEndpoint(ProxyKind.Http, "proxy.example", 3128, null) : null,
+        };
+        await ReturnToCacheAsync(Pool(cache, ReusableHttpVersions.Http2), target, session: null);
+
+        ConnectResult result = await Pool(cache, later).ConnectAsync(target, CancellationToken.None);
+
+        Diagnostics.Assert("reused", reuses, result.IsReused);
+        Assert.AreEqual(reuses, result.IsReused);
+    }
+
+    [TestMethod]
+    [DataRow("https", null)]
+    [DataRow("https", "http/1.1")]
+    [DataRow("http", "http/1.1")]
+    public async Task ConnectAsync_ForAPriorKnowledgeConnectionThatDidNotAgreeH2_CarriesItForAnHttpOneConnector(
+        string scheme,
+        string? applicationProtocol)
+    {
+        var cache = new ConnectionCache(_time);
+        _inner.ApplicationProtocol = applicationProtocol;
+        await ReturnToCacheAsync(Pool(cache, ReusableHttpVersions.Http2), Target(scheme), session: null);
+
+        ConnectResult result = await Pool(cache, ReusableHttpVersions.Http1).ConnectAsync(Target(scheme), CancellationToken.None);
+
+        Diagnostics.Assert("reused", true, result.IsReused);
+        Assert.IsTrue(result.IsReused);
+    }
+
     [TestMethod]
     public void Over_KeepsTheReusableHttpVersions()
     {

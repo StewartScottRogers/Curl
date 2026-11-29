@@ -244,10 +244,14 @@ public sealed partial class HttpProtocolHandler
     /// connection: the connection persists and its peer has not closed it. curl 8.21.0 asks a
     /// kept connection whether it is alive before it sends on it again; one the server has
     /// closed is left intact and the retry issued anew, so the pool reports it dead and opens a
-    /// fresh one (BL-2018, ADR-0467). Gives <see langword="null" /> otherwise.
+    /// fresh one (BL-2018, ADR-0467). A retry whose
+    /// <see cref="HttpVersionPreference.Http2PriorKnowledge" /> is ignored for a forwarding proxy
+    /// (<see cref="IgnoresPriorKnowledge" />) never does: curl wants HTTP/2 alone, so it does not
+    /// reuse the HTTP/1.x connection (measured, BL-6155 Notes). Gives <see langword="null" />
+    /// otherwise.
     /// </summary>
     private static HttpRequestPlan? RetryOnSameConnection(HttpAttemptOutcome outcome, IConnection connection) =>
-        outcome.KeepsAlive && !connection.HasPeerClosed ? outcome.Retry : null;
+        outcome.KeepsAlive && !connection.HasPeerClosed && outcome.Retry is { } retry && !IgnoresPriorKnowledge(retry) ? retry : null;
 
     /// <summary>
     /// Reports what curl 8.21.0 writes between a response it answers with another request and
@@ -272,12 +276,22 @@ public sealed partial class HttpProtocolHandler
     }
 
     /// <summary>
-    /// Decides whether the connection speaks HTTP/2 (ADR-0141): with
-    /// <see cref="HttpVersionPreference.Http2PriorKnowledge" />, from the first byte, and else
-    /// when the TLS handshake agreed <c>h2</c> with ALPN.
+    /// Decides whether the connection speaks HTTP/2 (ADR-0141): when the TLS handshake agreed
+    /// <c>h2</c> with ALPN, and else, from the first byte, with
+    /// <see cref="HttpVersionPreference.Http2PriorKnowledge" /> unless the request goes to a
+    /// forwarding proxy (<see cref="IgnoresPriorKnowledge" />).
     /// </summary>
     private static bool SpeaksHttp2(HttpRequestPlan plan, ConnectResult connect) =>
-        plan.Options.Version == HttpVersionPreference.Http2PriorKnowledge || connect.ApplicationProtocol == "h2";
+        connect.ApplicationProtocol == "h2"
+            || (plan.Options.Version == HttpVersionPreference.Http2PriorKnowledge && !IgnoresPriorKnowledge(plan));
+
+    /// <summary>
+    /// Tells whether <see cref="HttpVersionPreference.Http2PriorKnowledge" /> is ignored
+    /// because the request goes to a forwarding proxy, HTTP or HTTPS, which curl speaks HTTP/1.x
+    /// to; through a tunnel it is honoured (measured, BL-6152 Notes).
+    /// </summary>
+    private static bool IgnoresPriorKnowledge(HttpRequestPlan plan) =>
+        plan.Options.Version == HttpVersionPreference.Http2PriorKnowledge && plan.ForwardProxy is not null;
 
     /// <summary>
     /// Gives the session that carries each request on a stream of its own over the connection:

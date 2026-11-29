@@ -1,0 +1,194 @@
+using System.Globalization;
+using Curl.Cli;
+using Curl.Core;
+using Curl.Engine;
+using Curl.Protocol.Abstractions;
+using EasyMimeBody = Curl.Api.Options.Http.EasyMimeBody;
+
+namespace Curl.Console;
+
+// -Z: starting a transfer, in a free slot, and deferring the report of an early failure.
+internal sealed partial class CurlCommandRunner
+{
+    /// <summary>
+    /// Starts one transfer of a <c>-Z</c> run as <see cref="StartNowInParallelAsync" /> does, unless it is
+    /// one of the run's first batch, which <see cref="SetUpEtagFilesAndHoldInFirstBatchAsync" /> holds until
+    /// the batch is set up (CGR-170, BL-3699).
+    /// </summary>
+    /// <param name="run">The run.</param>
+    /// <param name="dispatch">Performs the transfer with the handler for its scheme, after its warning lines.</param>
+    /// <param name="options">The transfer's option group.</param>
+    /// <param name="transfer">The transfer.</param>
+    /// <returns>
+    /// <see langword="true" /> when a result that ends the run without <c>--fail-early</c> has stopped
+    /// every further start.
+    /// </returns>
+    private Task<bool> StartInParallelAsync(
+        ParallelRun run,
+        TransferDispatch dispatch,
+        CommandLineOptions options,
+        UrlTransfer transfer)
+    {
+        StandardOutputFailureDeferringStream transferStandardOutput = new(standardOutput);
+        RunningTransferState state = NewRunningTransferState(run.AbortToken, transferStandardOutput, writeGate.Guard(transferStandardOutput));
+
+        return run.HoldsFirstBatch
+            ? SetUpEtagFilesAndHoldInFirstBatchAsync(run, dispatch, options, transfer, state)
+            : StartNowInParallelAsync(run, dispatch, options, transfer, state);
+    }
+
+    private static bool ReadsStandardInput(EasyMimeBody mimePost) =>
+        MultipartFormPartMapping.FromMimeBody(mimePost).Any(part => part.ReadsStandardInput);
+
+    /// <summary>
+    /// Starts one transfer of a <c>-Z</c> run once fewer than <c>--parallel-max</c> are running, without
+    /// waiting for it to end (ADR-0127, decision 1). Once <c>--fail-early</c> has aborted the run the
+    /// transfer is not started, and its report is left for the end of the run.
+    /// </summary>
+    /// <param name="run">The run.</param>
+    /// <param name="dispatch">Performs the transfer with the handler for its scheme, after its warning lines.</param>
+    /// <param name="options">The transfer's option group.</param>
+    /// <param name="transfer">The transfer.</param>
+    /// <param name="state">The transfer's state.</param>
+    /// <returns>As <see cref="StartInParallelAsync" />.</returns>
+    private async Task<bool> StartNowInParallelAsync(
+        ParallelRun run,
+        TransferDispatch dispatch,
+        CommandLineOptions options,
+        UrlTransfer transfer,
+        RunningTransferState state)
+    {
+        Task slotFree = run.WaitForFreeSlotAsync();
+        bool beginsABatch = !slotFree.IsCompleted || !run.Queue.HasStartedAny;
+        await slotFree.ConfigureAwait(false);
+        if (beginsABatch)
+        {
+            run.Queue.BatchAddedTimestamp = timeProvider.GetTimestamp();
+        }
+
+        return await StartInFreeSlotAsync(run, dispatch, options, transfer, state).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Starts one transfer of a <c>-Z</c> run in the slot it waited for, unless the run has ended or failed
+    /// early. curl 8.22.0 runs a whole <c>telnet</c> session inside one call of its <c>-Z</c> loop, so for a
+    /// <c>telnet</c> transfer this completes, and later transfers start, only once the session has ended
+    /// (STD-183, BL-6017, ADR-1420). A session that fails fatally is noted on the run
+    /// (<see cref="ParallelRun.NoteFatalSessionFailure" />, BL-6035).
+    /// </summary>
+    /// <param name="run">The run.</param>
+    /// <param name="dispatch">Performs the transfer with the handler for its scheme, after its warning lines.</param>
+    /// <param name="options">The transfer's option group.</param>
+    /// <param name="transfer">The transfer.</param>
+    /// <param name="state">The transfer's state.</param>
+    /// <returns>As <see cref="StartInParallelAsync" />.</returns>
+    private async Task<bool> StartInFreeSlotAsync(
+        ParallelRun run,
+        TransferDispatch dispatch,
+        CommandLineOptions options,
+        UrlTransfer transfer,
+        RunningTransferState state)
+    {
+        if (run.HasEnded)
+        {
+            return true;
+        }
+
+        if (run.HasFailedEarly && !run.IsStartingBehindFatalSession)
+        {
+            DeferReportOfEarlyFailure(run, dispatch, options, transfer, state);
+            return false;
+        }
+
+        state.ParallelProgress = run.ProgressMeter?.AddTransfer();
+
+        LogParallelScheduler("started", transfer);
+        Task<TransferResult> running = TransferInParallelAsync(run, dispatch, options, transfer, state);
+        run.Queue.Add(running);
+
+        if (UrlSchemeGuesser.AddScheme(transfer.Url, options.DefaultProtocol).StartsWith("telnet:", StringComparison.OrdinalIgnoreCase)
+            && await running.ConfigureAwait(false) is var session
+            && IsFatalFailure(session))
+        {
+            run.NoteFatalSessionFailure(session);
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// Leaves the report of a transfer <c>-Z</c> kept from starting once a failure ended the run: aborted
+    /// (exit 42) when the failure is fatal and <c>--fail-early</c> was not given, as curl aborts every other
+    /// transfer, otherwise skipped with the first failure's code (BL-5386).
+    /// </summary>
+    /// <param name="run">The run.</param>
+    /// <param name="dispatch">What the transfer would go through.</param>
+    /// <param name="options">The transfer's option group.</param>
+    /// <param name="transfer">The transfer.</param>
+    /// <param name="state">The transfer's state.</param>
+    private void DeferReportOfEarlyFailure(ParallelRun run, TransferDispatch dispatch, CommandLineOptions options, UrlTransfer transfer, RunningTransferState state)
+    {
+        TransferResult first = run.FirstFailure!;
+        state.EndedBeforeBeingPerformed = true;
+        run.DeferReport(
+            transfer.TransferId,
+            !options.FailEarly && IsFatalFailure(first)
+                ? () => ReportAsync(dispatch, options, transfer, state, AbortedResultOf(state), transfer.Url, UrlSchemeGuesser.AddScheme(transfer.Url, options.DefaultProtocol))
+                : () => ReportSkippedAsync(dispatch, options, transfer, state, first));
+    }
+    /// <summary>
+    /// Performs one transfer of a <c>-Z</c> run, then, holding the run's <see cref="writeGate" />,
+    /// records how it ended and writes its report (<see cref="EndParallelTransferAsync" />). A transfer
+    /// that <c>--fail-early</c> cancels ends as <see cref="ParallelRun.AbortedResult" />.
+    /// </summary>
+    /// <param name="run">The run.</param>
+    /// <param name="dispatch">Performs the transfer with the handler for its scheme, after its warning lines.</param>
+    /// <param name="options">The transfer's option group.</param>
+    /// <param name="transfer">The transfer.</param>
+    /// <param name="state">The transfer's state.</param>
+    /// <returns>The transfer's result, once it and its report, if not deferred, are done.</returns>
+    private async Task<TransferResult> TransferInParallelAsync(
+        ParallelRun run,
+        TransferDispatch dispatch,
+        CommandLineOptions options,
+        UrlTransfer transfer,
+        RunningTransferState state)
+    {
+        runningTransfer.Value = state;
+        (TransferResult Result, string GivenUrl, string TransferUrl) ended;
+        bool cancelledWhileWaiting = false;
+        try
+        {
+            ended = await TransferOnceHostIsFreeAsync(run, dispatch, options, transfer, run.HostWaitToken).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (run.HasFailedEarly)
+        {
+            cancelledWhileWaiting = true;
+            state.EndedBeforeBeingPerformed = true;
+            ended = (AbortedResultOf(state), transfer.Url, UrlSchemeGuesser.AddScheme(transfer.Url, options.DefaultProtocol));
+        }
+
+        LogParallelScheduler("finished", transfer);
+
+        await writeGate.RunExclusiveAsync(() => EndParallelTransferAsync(run, dispatch, options, transfer, state, ended, cancelledWhileWaiting))
+            .ConfigureAwait(false);
+        state.ParallelProgress?.End();
+        return ended.Result;
+    }
+
+    /// <summary>
+    /// Logs, at <c>verbose</c>, the <c>-Z</c> scheduler starting or finishing a transfer.
+    /// </summary>
+    /// <param name="happened">What the scheduler did: <c>started</c> or <c>finished</c>.</param>
+    /// <param name="transfer">The transfer.</param>
+    private void LogParallelScheduler(string happened, UrlTransfer transfer)
+    {
+        if (diagnosticLog.IsEnabled(DiagnosticLogLevel.Verbose))
+        {
+            diagnosticLog.Write(
+                DiagnosticLogLevel.Verbose,
+                DiagnosticLogComponents.Runner,
+                string.Create(CultureInfo.InvariantCulture, $"parallel scheduler {happened} transfer {transfer.TransferId}"));
+        }
+    }
+}

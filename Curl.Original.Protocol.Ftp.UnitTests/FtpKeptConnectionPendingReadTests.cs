@@ -61,10 +61,8 @@ public sealed class FtpKeptConnectionPendingReadTests
     public async Task ExecuteAsync_ReusingTheConnectionAfterAnAcceptTimeout_ReadsTheReplyTheWaitsReadReceives()
     {
         QueuedReadConnection control = await TimeOutAcceptingAsync();
-        var context = new TransferContext { Url = CurlUrl.Parse(Url), Output = new MemoryStream(), FtpPort = "-" };
-        var connector = new QueuedConnector(ConnectResult.Connected(control, null, isReused: true));
 
-        Task<TransferResult> second = new FtpProtocolHandler(connector, ListenerNeverConnectedTo(), new QueuedTlsProvider()).ExecuteAsync(context).AsTask();
+        Task<TransferResult> second = ReuseAsync(control, CancellationToken.None);
         control.Deliver("550 No EPRT here\r\n");
         control.Deliver("550 No PORT here\r\n");
         TransferResult result = await second.WaitAsync(TimeSpan.FromSeconds(10));
@@ -72,15 +70,54 @@ public sealed class FtpKeptConnectionPendingReadTests
         Assert.AreEqual(CurlExitCode.FtpPortFailed, result.ExitCode);
     }
 
+    [TestMethod]
+    public async Task ExecuteAsync_ReusingTheConnectionWithTheReadStillPending_EndsWhenItsOwnTokenIsCancelled()
+    {
+        QueuedReadConnection control = await TimeOutAcceptingAsync();
+        using var secondLimit = new CancellationTokenSource();
+
+        Task<TransferResult> second = ReuseAsync(control, secondLimit.Token);
+        Assert.IsFalse(second.IsCompleted);
+        await secondLimit.CancelAsync();
+
+        // The cancellation leaves the handler, as under -m, for the engine to report as a time-out.
+        OperationCanceledException cancelled = await Assert.ThrowsAsync<OperationCanceledException>(() => second.WaitAsync(TimeSpan.FromSeconds(10)));
+        Assert.AreEqual(secondLimit.Token, cancelled.CancellationToken);
+    }
+
+    [TestMethod]
+    public async Task ExecuteAsync_ReusingTheConnectionAfterTheFirstTransfersTokenIsCancelled_ReadsTheReplyThePendingReadDelivers()
+    {
+        using var firstLimit = new CancellationTokenSource();
+        QueuedReadConnection control = await TimeOutAcceptingAsync(firstLimit.Token);
+        await firstLimit.CancelAsync();
+
+        Task<TransferResult> second = ReuseAsync(control, CancellationToken.None);
+        control.Deliver("550 No EPRT here\r\n");
+        control.Deliver("550 No PORT here\r\n");
+        TransferResult result = await second.WaitAsync(TimeSpan.FromSeconds(10));
+
+        Assert.AreEqual(CurlExitCode.FtpPortFailed, result.ExitCode);
+    }
+
+    private static Task<TransferResult> ReuseAsync(QueuedReadConnection control, CancellationToken cancellationToken)
+    {
+        var context = new TransferContext { Url = CurlUrl.Parse(Url), Output = new MemoryStream(), FtpPort = "-", CancellationToken = cancellationToken };
+        var connector = new QueuedConnector(ConnectResult.Connected(control, null, isReused: true));
+
+        return new FtpProtocolHandler(connector, ListenerNeverConnectedTo(), new QueuedTlsProvider()).ExecuteAsync(context).AsTask();
+    }
+
     // Twice: a refused EPRT listens again before PORT.
     private static QueuedListener ListenerNeverConnectedTo() =>
         new([.. Enumerable.Range(52274, 2).Select(port => ListenResult.Listening(new ScriptedPendingConnection(new IPEndPoint(IPAddress.Loopback, port), null)))]);
 
-    private static async Task<QueuedReadConnection> TimeOutAcceptingAsync()
+    private static async Task<QueuedReadConnection> TimeOutAcceptingAsync(CancellationToken cancellationToken = default)
     {
         var control = new QueuedReadConnection(UntilThe150);
         var context = new TransferContext
         {
+            CancellationToken = cancellationToken,
             Url = CurlUrl.Parse(Url),
             Output = new MemoryStream(),
             FtpPort = "-",

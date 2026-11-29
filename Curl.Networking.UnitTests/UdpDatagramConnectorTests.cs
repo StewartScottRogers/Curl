@@ -575,6 +575,89 @@ public sealed class UdpDatagramConnectorTests
             log.At(DiagnosticLogLevel.Error, DiagnosticLogComponents.Connect));
     }
 
+    [TestMethod]
+    public async Task OpenAsync_WhenAMappedHostDoesNotResolve_NamesTheMappedDestination()
+    {
+        Diagnostics.Arrange("connect-to", "a.invalid:69:b.invalid:70");
+        var connector = CreateConnector(
+            new FakeDnsResolver(), OpenFake([]), connectToMappings: new ConnectToMappings(["a.invalid:69:b.invalid:70"]));
+
+        var result = await connector.OpenAsync("a.invalid", 69, CancellationToken.None);
+
+        ActResult(result);
+        Diagnostics.Assert("unresolved destination", "b.invalid:70", $"{result.UnresolvedHost}:{result.UnresolvedPort}");
+        Assert.AreEqual("b.invalid", result.UnresolvedHost);
+        Assert.AreEqual(70, result.UnresolvedPort);
+        Assert.IsFalse(result.IsNegativeDnsCacheEntry);
+    }
+
+    [TestMethod]
+    public async Task OpenAsync_AfterTwoFailedLookUps_FailsFromTheNegativeEntryWithoutAskingAgain()
+    {
+        // curl 8.22.0: the third transfer to a host and port says Negative DNS entry (BL-6140).
+        Diagnostics.Arrange("opens", "x.invalid:69 twice, X.INVALID:69, then x.invalid:70");
+        var resolver = new FakeDnsResolver();
+        var connector = CreateConnector(resolver, OpenFake([]));
+
+        var first = await connector.OpenAsync("x.invalid", 69, CancellationToken.None);
+        var second = await connector.OpenAsync("x.invalid", 69, CancellationToken.None);
+        var third = await connector.OpenAsync("X.INVALID", 69, CancellationToken.None);
+        var otherPort = await connector.OpenAsync("x.invalid", 70, CancellationToken.None);
+
+        ActResult(third);
+        Diagnostics.Assert("look-ups", 3, resolver.ResolvedHosts.Count);
+        Assert.IsFalse(first.IsNegativeDnsCacheEntry);
+        Assert.IsFalse(second.IsNegativeDnsCacheEntry);
+        Assert.IsTrue(third.IsNegativeDnsCacheEntry);
+        Assert.AreEqual(CurlExitCode.CouldntResolveHost, third.ExitCode);
+        Assert.AreEqual("Could not resolve host: X.INVALID", third.ErrorMessage);
+        Assert.AreEqual("X.INVALID", third.UnresolvedHost);
+        Assert.IsFalse(otherPort.IsNegativeDnsCacheEntry);
+        Assert.HasCount(3, resolver.ResolvedHosts);
+    }
+
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public async Task OpenAsync_AfterOneFailedLookUpThroughTheDnsServerResolver_FailsFromTheNegativeEntry(bool shuffled)
+    {
+        // The c-ares path keeps its first failure (ADR-0499).
+        Diagnostics.Arrange("resolver", shuffled ? "DNS server resolver, shuffled" : "DNS server resolver");
+        var dnsServer = new IPEndPoint(IPAddress.Parse("192.0.2.1"), 53);
+        var opener = new ScriptedDnsSocketOpener(new ManualTimeProvider(), (dnsServer, ScriptedDnsServer.AnsweringCode(3)));
+        byte nextQueryId = 0;
+        var dnsServerResolver = new DnsServerResolver(
+            new DnsServerResolverOptions("192.0.2.1", null, null, null), new ManualTimeProvider(), opener, () => [], _ => null,
+            queryId => queryId.Fill(++nextQueryId));
+        var connector = CreateConnector(
+            shuffled ? new ShufflingDnsResolver(dnsServerResolver, _ => 0) : dnsServerResolver, OpenFake([]));
+
+        var first = await connector.OpenAsync("x.invalid", 69, CancellationToken.None);
+        var second = await connector.OpenAsync("x.invalid", 69, CancellationToken.None);
+
+        ActResult(second);
+        Diagnostics.Assert("second is a negative entry", true, second.IsNegativeDnsCacheEntry);
+        Assert.IsFalse(first.IsNegativeDnsCacheEntry);
+        Assert.IsTrue(second.IsNegativeDnsCacheEntry);
+        Assert.AreEqual("Could not resolve host: x.invalid", second.ErrorMessage);
+    }
+
+    [TestMethod]
+    public async Task OpenAsync_AfterConfigurationFailures_KeepsNoNegativeEntry()
+    {
+        Diagnostics.Arrange("resolver failure", DnsLookupFailure.BadConfiguration);
+        var connector = CreateConnector(new ReasoningDnsResolver(new DnsResolution([], DnsLookupFailure.BadConfiguration)), OpenFake([]));
+
+        await connector.OpenAsync("x.invalid", 69, CancellationToken.None);
+        await connector.OpenAsync("x.invalid", 69, CancellationToken.None);
+        var third = await connector.OpenAsync("x.invalid", 69, CancellationToken.None);
+
+        ActResult(third);
+        Diagnostics.Assert("exit code", CurlExitCode.BadFunctionArgument, third.ExitCode);
+        Assert.AreEqual(CurlExitCode.BadFunctionArgument, third.ExitCode);
+        Assert.IsFalse(third.IsNegativeDnsCacheEntry);
+    }
+
     private static UdpDatagramConnector CreateConnector(
         IDnsResolver resolver,
         Func<IPEndPoint, IDatagramChannel> openChannel,

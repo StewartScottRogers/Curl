@@ -217,7 +217,10 @@ cached (none for an IP address), and `LoadResolveEntries` loads the `--resolve` 
 cache` lines at a transfer's start; until a transfer calls it, the first connect loads them.
 Per ADR-0499 (BL-2262) a look-up through `DnsServerResolver` that answered no address (exit 43 aside) is
 cached as a negative entry, as curl 8.22.0's c-ares build caches it, so later connects to that host and
-port fail with `Negative DNS entry` and exit 6 without asking again; other resolvers' failures are not kept.
+port fail with `Negative DNS entry` and exit 6 without asking again. Per ADR-1505 (BL-6153) the system resolver's
+is kept from the second such look-up of a host and port (`DnsCache.CountFailedLookUp`), so the third connect says
+so, as curl 8.22.0's threaded resolver build does; an IP address literal `-4`/`-6` refuses is not counted, and a
+DoH look-up's failure is not kept.
 Per ADR-0117 (BL-510) each `ConnectAsync` runs its resolve, dials, tunnel and TLS handshakes under
 one limit, the constructor's `connectTimeout` (`CurlComposition.ConnectTimeoutOf`: `--connect-timeout`,
 or a smaller `-m`), else `DefaultConnectTimeout` (300 s), on its `TimeProvider`; when it passes the
@@ -351,8 +354,9 @@ given cache, which only its owner closes, and puts `configuration` into `Connect
 of one run - reuse each other's connections only when their configurations are equal.
 Per ADR-1491 (BL-6115) the HTTP version options are no part of that: `PoolingConnector.ReusableHttpVersions`
 (`Any` by default; `Over` keeps it) refuses an `http` or `https` TCP connection speaking a version outside it, idle
-or shareable, a connection speaking HTTP/2 when it agreed `h2`, was opened by a connector allowing HTTP/2 alone, or
-holds a multiplexing session (`PoolEntry.HttpVersionSpoken`).
+or shareable, a connection speaking HTTP/2 when it agreed `h2`, was opened by a connector allowing HTTP/2 alone over
+cleartext straight to the origin (no proxy, no ALPN protocol; BL-6147), or holds a multiplexing session
+(`PoolEntry.HttpVersionSpoken`).
 The cache is also the run's `IConnectionNumbers`, which `PoolingConnector.ConnectionNumbers`
 hands to `FileProtocolHandler`, so a `file://` transfer takes the next number in the same count
 (ADR-0347, BL-977), as `NumberingDatagrams` does for a TFTP channel (ADR-0346).

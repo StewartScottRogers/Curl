@@ -67,7 +67,8 @@ internal sealed record PoolEntry(
 
     /// <summary>
     /// Gets a value indicating whether the connection spoke HTTP/2 from when it was opened: it agreed
-    /// <c>h2</c> with ALPN, or a connector allowing HTTP/2 alone opened it.
+    /// <c>h2</c> with ALPN, or a connector allowing HTTP/2 alone (prior knowledge) opened it over
+    /// cleartext straight to the origin, with no proxy and no ALPN protocol.
     /// </summary>
     public bool OpenedAsHttp2 { get; init; }
 

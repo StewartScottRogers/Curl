@@ -115,8 +115,9 @@ public sealed class PoolingConnector : IConnector, IAsyncDisposable
     /// Gets the HTTP versions a pooled TCP connection may speak for this connector's <c>http</c> and
     /// <c>https</c> transfers to reuse or share it, <see cref="Networking.ReusableHttpVersions.Any" />
     /// by default: a connection speaks HTTP/2 when it agreed <c>h2</c> with ALPN, was opened by a
-    /// connector allowing HTTP/2 alone, or holds a session that multiplexes, and HTTP/1.x otherwise
-    /// (ADR-1491). A QUIC connection and another scheme's are not judged by it.
+    /// connector allowing HTTP/2 alone over cleartext straight to the origin with no ALPN protocol,
+    /// or holds a session that multiplexes, and HTTP/1.x otherwise (ADR-1491). A QUIC connection and
+    /// another scheme's are not judged by it.
     /// </summary>
     public ReusableHttpVersions ReusableHttpVersions { get; init; } = ReusableHttpVersions.Any;
 
@@ -662,7 +663,7 @@ public sealed class PoolingConnector : IConnector, IAsyncDisposable
         {
             Session = isQuic ? connect.Connection as IConnectionSession : null,
             Owner = _cache.OpeningOwner,
-            OpenedAsHttp2 = OpensAsHttp2(connect),
+            OpenedAsHttp2 = OpensAsHttp2(target, connect),
             OpenedAt = _cache.TimeProvider.GetTimestamp(),
         });
         if (!isQuic && MayMultiplex(target, connect))
@@ -691,8 +692,12 @@ public sealed class PoolingConnector : IConnector, IAsyncDisposable
             lastSocketError: connect.LastSocketError);
     }
 
-    private bool OpensAsHttp2(ConnectResult connect) =>
-        connect.ApplicationProtocol == "h2" || ReusableHttpVersions == ReusableHttpVersions.Http2;
+    // Prior knowledge says HTTP/2 only of a cleartext connection straight to the origin: curl ignores it for a
+    // forwarding proxy, and TLS settles its version with ALPN. Any other connection is HTTP/2 once its session says so.
+    private bool OpensAsHttp2(ConnectTarget target, ConnectResult connect) =>
+        connect.ApplicationProtocol == "h2"
+            || (ReusableHttpVersions == ReusableHttpVersions.Http2
+                && !target.UseTls && !target.IsForwardProxy && target.Proxy is null && connect.ApplicationProtocol is null);
 
     // A cancelled TCP connect may be a time limit's, which curl numbers like any failed connect; only the caller
     // knows whether it reports it, so it is handed the means to take the number (BL-6074), the one a --doh-url

@@ -41,3 +41,26 @@ the pool key cannot say this, because the version is known only once a connectio
 A group with no version option now reuses a `--http2-prior-knowledge` group's connection, as
 curl does. Under `-Z`, an HTTP/1.x connection one group opened marks its key as not
 multiplexing for every group with the same settings.
+
+## Addendum, 2026-11-29: prior knowledge says HTTP/2 only of a cleartext connection to the origin (BL-6147)
+
+Decided by Claude under Stewart's delegation. It narrows the third Decision bullet.
+
+A connector allowing HTTP/2 alone opens a connection speaking HTTP/2 only over cleartext straight
+to the origin: no TLS, no forward or tunnelling proxy and no ALPN protocol. Any other connection it
+opens speaks HTTP/2 when it agreed `h2` with ALPN or holds a multiplexing session, so one that
+holds neither is HTTP/1.x, and a `--http1.0` or `--http1.1` group takes it. Reading the connector's
+option alone labelled a forward-proxy connection and an `https` connection without ALPN as HTTP/2.
+
+Measured with curl 8.18.0's nghttp2 build (`Record-CurlExchange.ps1`, a loopback proxy,
+`-x http://127.0.0.1:P http://a/`, `-w '%{num_connects} %{conn_id}'`; the platform's 8.22.0 build
+has no HTTP/2). The first transfer, under `--http2-prior-knowledge`, prints `[1 0]` and `-v` says
+`Ignoring HTTP/2 prior knowledge due to proxy`. After it, `--next --http1.1` and `--next` with no
+version option print `[0 0]` (reused); `--next --http2-prior-knowledge`, or a second URL in the
+same group, prints `[1 1]` (a new connection).
+
+`Curl.Original.Protocol.Http` speaks HTTP/1.x to a forwarding proxy, HTTP or HTTPS, under prior
+knowledge, writing `Ignoring HTTP/2 prior knowledge due to proxy` before `using HTTP/1.x` on each
+connection it opens, and leaves no HTTP/2 session there (BL-6152). Through a tunnel, straight to an
+`http://` origin, and over TLS that agreed no ALPN protocol, it speaks HTTP/2 from the first byte,
+as the same curl does (measured, BL-6152).

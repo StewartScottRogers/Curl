@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Runtime.CompilerServices;
 
 using Curl.Protocol.Abstractions;
 
@@ -118,14 +119,15 @@ public sealed class DictProtocolHandler(IConnector connector) : IProtocolHandler
 
         context.Progress.ReportTransferStarted();
         long requestStarted = context.TimeProvider.GetTimestamp();
+        var firstByte = new StrongBox<long?>();
         TransferResult result;
         await using (connection.ConfigureAwait(false))
         {
-            result = await ExchangeAsync(connection, context, log).ConfigureAwait(false);
+            result = await ExchangeAsync(connection, context, log, firstByte).ConfigureAwait(false);
         }
 
         ReportConnectionEnd(context.Events, result, connect.ConnectionNumber);
-        return StampTimings(result, context.TimeProvider, started, connect.Timings, requestStarted);
+        return StampTimings(result, context.TimeProvider, started, connect.Timings, requestStarted, firstByte.Value ?? requestStarted);
     }
 
     // Whether -f fails the transfer when a proxy refuses the CONNECT; --fail-with-body does not.
@@ -153,8 +155,9 @@ public sealed class DictProtocolHandler(IConnector connector) : IProtocolHandler
     }
 
     // Adds the timings behind %{time_*} and %{speed_download} to the report the transfer made (BL-5390).
-    // The first byte is stamped with the completion time: the reply is read until the server closes.
-    private static TransferResult StampTimings(TransferResult result, TimeProvider timeProvider, long started, ConnectTimings? connect, long requestStarted)
+    // The first byte is stamped when the first read of the reply returned (curl 8.22.0, measured, BL-6141), or when the request
+    // started for a -I transfer that reads none.
+    private static TransferResult StampTimings(TransferResult result, TimeProvider timeProvider, long started, ConnectTimings? connect, long requestStarted, long firstByteReceived)
     {
         if (result.ExitCode != CurlExitCode.Ok)
         {
@@ -162,7 +165,7 @@ public sealed class DictProtocolHandler(IConnector connector) : IProtocolHandler
         }
 
         long completed = timeProvider.GetTimestamp();
-        var timings = new TransferTimings(started, connect, requestStarted, requestStarted, requestStarted, completed);
+        var timings = new TransferTimings(started, connect, requestStarted, requestStarted, firstByteReceived, completed);
         return result with { Report = result.Report! with { Timings = timings } };
     }
 
@@ -193,7 +196,7 @@ public sealed class DictProtocolHandler(IConnector connector) : IProtocolHandler
         events.ReportInfo(string.Create(CultureInfo.InvariantCulture, $"closing connection #{connectionNumber}"));
     }
 
-    private static async Task<TransferResult> ExchangeAsync(IConnection connection, ITransferContext context, DictDiagnosticLog log)
+    private static async Task<TransferResult> ExchangeAsync(IConnection connection, ITransferContext context, DictDiagnosticLog log, StrongBox<long?> firstByte)
     {
         if (!DictRequest.TryEncode(context.Url.AbsolutePath, out byte[] request, out bool wordMissing))
         {
@@ -219,11 +222,11 @@ public sealed class DictProtocolHandler(IConnector connector) : IProtocolHandler
         log.CommandSent(request);
         TransferResult result = context.NoBody
             ? TransferResult.Success(0)
-            : await CopyReplyAsync(connection, context).ConfigureAwait(false);
+            : await CopyReplyAsync(connection, context, firstByte).ConfigureAwait(false);
         return result with { Report = new TransferReport { DownloadSize = result.BytesTransferred, RequestSize = request.Length } };
     }
 
-    private static async Task<TransferResult> CopyReplyAsync(IConnection connection, ITransferContext context)
+    private static async Task<TransferResult> CopyReplyAsync(IConnection connection, ITransferContext context, StrongBox<long?> firstByte)
     {
         var buffer = new byte[BufferSize];
         long? limit = context.MaxFileSize is > 0 ? context.MaxFileSize : null;
@@ -240,6 +243,7 @@ public sealed class DictProtocolHandler(IConnector connector) : IProtocolHandler
                 return DictIoFailures.ReceiveFailed(bytesWritten, exception);
             }
 
+            firstByte.Value ??= context.TimeProvider.GetTimestamp();
             context.Events.ReportDataReceived(buffer.AsSpan(0, read));
             if (read == 0)
             {

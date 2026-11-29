@@ -32,6 +32,9 @@ internal static class HttpRequestOptionsMapping
     /// <summary>The <c>Content-Type</c> curl sends a <c>-d</c> family body with.</summary>
     internal const string FormUrlEncoded = "application/x-www-form-urlencoded";
 
+    /// <summary>The <c>--aws-sigv4</c> value libcurl signs with when <c>CURLOPT_AWS_SIGV4</c> is not set.</summary>
+    private const string DefaultAwsSigV4 = "aws:amz";
+
     // The longest delay a .NET timer takes, about 49.7 days; a longer --happy-eyeballs-timeout-ms is held to it.
     private const double LongestTimerDelayMilliseconds = uint.MaxValue - 1;
 
@@ -73,6 +76,11 @@ internal static class HttpRequestOptionsMapping
     /// <see cref="EasyHttpOptions.HttpContentDecoding" /> and <see cref="EasyHttpOptions.HttpTransferDecoding" /> off
     /// (each half of <c>--raw</c>) as <see cref="HttpRequestOptions.PassesContentCoding" /> and
     /// <see cref="HttpRequestOptions.PassesTransferCoding" />, each on its own (ADR-0780);
+    /// under <see cref="EngineTransferSettings.IgnoresEncodingRequests" /> neither <see cref="EasyHttpOptions.AcceptEncoding" />
+    /// nor <see cref="EasyHttpOptions.TransferEncoding" />;
+    /// under <see cref="EngineTransferSettings.IgnoresHttpOnlyOptions" /> neither <see cref="EasyHttpOptions.HttpVersion" />,
+    /// <see cref="EasyHttpOptions.Http09Allowed" /> nor <see cref="EngineTransferSettings.ProxyHeaders" />, and a set
+    /// <see cref="EasyAuthenticationOptions.AwsSigV4" /> as <c>aws:amz</c>, libcurl's default (ADR-1506);
     /// <see cref="EasyHttpOptions.TransferEncoding" />, <see cref="EasyHttpOptions.IgnoreContentLength" /> and
     /// <see cref="EasyHttpOptions.Http09Allowed" /> verbatim; and <see cref="EasyHttpOptions.Expect100Timeout" /> as
     /// <see cref="HttpRequestOptions.ContinueWait" />. <see cref="EasyTransferOptions.CustomRequest" /> as
@@ -112,7 +120,7 @@ internal static class HttpRequestOptionsMapping
             CustomMethod = transfer.CustomRequest,
             RequestTarget = http.RequestTarget,
             Headers = [.. http.HttpHeaders, .. ifNoneMatchHeaders ?? []],
-            ProxyHeaders = settings.ProxyHeaders,
+            ProxyHeaders = ProxyHeadersOf(settings),
             CommandLineTextEncoding = commandLineTextEncoding ?? Encoding.Latin1,
             UserAgent = http.UserAgent,
             Referer = http.Referer,
@@ -129,16 +137,16 @@ internal static class HttpRequestOptionsMapping
             SendsCredentialsToOtherOrigins = authentication.UnrestrictedAuthentication,
             SaslAuthorizationIdentity = authentication.SaslAuthorizationIdentity,
             ServiceName = authentication.ServiceName,
-            AwsSigV4 = authentication.AwsSigV4,
+            AwsSigV4 = AwsSigV4Of(settings, authentication),
             HttpSignature = HttpSignatureSetup.Of(authentication).Settings,
-            Version = HttpVersionMapping.ToHttpVersionPreference(http.HttpVersion),
-            Compressed = http.AcceptEncoding is not null,
+            Version = VersionOf(settings, http),
+            Compressed = AsksForContentEncoding(settings, http),
             AcceptEncoding = http.AcceptEncoding is { Length: > 0 } given ? given : HttpRequestOptions.DefaultAcceptEncoding,
-            TransferEncoding = http.TransferEncoding,
+            TransferEncoding = AsksForTransferEncoding(settings, http),
             PassesContentCoding = !http.HttpContentDecoding,
             PassesTransferCoding = !http.HttpTransferDecoding,
             IgnoreContentLength = http.IgnoreContentLength,
-            AllowHttp09Reply = http.Http09Allowed,
+            AllowHttp09Reply = AllowsHttp09Reply(settings, http),
             Http200Aliases = http.Http200Aliases,
             ForwardProxy = proxy,
             ProxyTunnel = settings.ProxyTunnel,
@@ -148,6 +156,25 @@ internal static class HttpRequestOptionsMapping
             SendBytesPerSecond = transfer.MaxSendSpeed > 0 ? transfer.MaxSendSpeed : null,
             ReceiveBytesPerSecond = transfer.MaxReceiveSpeed > 0 ? transfer.MaxReceiveSpeed : null,
         };
+
+    private static bool AsksForContentEncoding(EngineTransferSettings settings, EasyHttpOptions http) =>
+        !settings.IgnoresEncodingRequests && http.AcceptEncoding is not null;
+
+    private static bool AsksForTransferEncoding(EngineTransferSettings settings, EasyHttpOptions http) =>
+        !settings.IgnoresEncodingRequests && http.TransferEncoding;
+
+    private static IReadOnlyList<string> ProxyHeadersOf(EngineTransferSettings settings) =>
+        settings.IgnoresHttpOnlyOptions ? [] : settings.ProxyHeaders;
+
+    private static HttpVersionPreference VersionOf(EngineTransferSettings settings, EasyHttpOptions http) =>
+        HttpVersionMapping.ToHttpVersionPreference(settings.IgnoresHttpOnlyOptions ? HttpVersion.None : http.HttpVersion);
+
+    private static bool AllowsHttp09Reply(EngineTransferSettings settings, EasyHttpOptions http) =>
+        !settings.IgnoresHttpOnlyOptions && http.Http09Allowed;
+
+    // Ignoring the value leaves CURLOPT_AWS_SIGV4 unset with CURLAUTH_AWS_SIGV4 still chosen, so libcurl signs with its default.
+    private static string? AwsSigV4Of(EngineTransferSettings settings, EasyAuthenticationOptions authentication) =>
+        settings.IgnoresHttpOnlyOptions && authentication.AwsSigV4 is not null ? DefaultAwsSigV4 : authentication.AwsSigV4;
 
     /// <summary>
     /// How long a <c>--http3</c> transfer waits for the QUIC handshake before it also connects over

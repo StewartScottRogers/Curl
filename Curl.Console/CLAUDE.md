@@ -50,6 +50,14 @@ known-hosts file found without `--knownhosts` stays per transfer (ADR-0529).
 `NetworkOf` is read by the engine's connection factories (BL-2323); the others are not read yet:
 BL-2324, BL-2325, BL-2338 and BL-2348 hand their records to the engine's classes. `BehaviourOf` and `TransferOf` are read by `TransferContextFactory`, `HttpRequestOptionsMapping`, `MailRequestOptionsMapping`, the performer's watchdog starts and `TransferTimers`; the runner adds each transfer's `-T` upload, resuming from -1 under `-C -` (`TransferOptionsOf`, BL-2347, ADR-0534). `HttpOf` is also read by `HttpRequestOptionsMapping`, `RedirectPolicyMapping` and `TransferContextFactory` (BL-2345, ADR-0532), by the transport, TCP connector and pooling connector factories for the HTTP version (BL-2350), and by `CookieEngine`, `AltSvcTransferCache`, `HstsCacheFile` and the performer's cookie, HSTS and alt-svc steps (BL-2346, ADR-0533).
 
+`CurlCommandRunner` is one `partial` class, one `CurlCommandRunner.<Concern>.cs` file per concern
+of a run, each opening with a `//` comment saying what it holds; a method this file names as the
+runner's is in one of them. `CurlCommandRunner.cs` keeps the constructor, the state more than one
+part uses and the run's own stages. Put new behaviour in the part for its concern, or in a new part,
+so `touches` names only that file. Keep a `static readonly` field that another static initialiser
+reads in the same file as that initialiser, as their order across files is not defined (ADR-1504,
+BL-6149).
+
 `Program.Main` only opens the standard streams, builds the composition and hands the
 arguments to `CurlCommandRunner`, which parses them, runs each URL and prints curl's
 `curl: (N) <message>` lines, each transfer's message cut to curl's 255-byte error buffer by
@@ -101,7 +109,9 @@ URL starting with `/` gets no guessed scheme, so it is rejected with `No host pr
 Before each transfer connects, `--etag-compare` reads its file through the `IFileSystem` (every CR
 and LF dropped; `""` for a missing or empty file, after `Warning: Failed to open <file>: <reason>`)
 and adds an `If-None-Match` line to its option group, sent after every `-H` and `--json` header;
-the lines pile up, one per transfer of the group, as curl's do. `--etag-save` then creates its
+the lines pile up, one per transfer of the group, as curl's do (under `-Z` each transfer of the
+first batch sets both ETag files up as it is held, so an abandoned one has its line in the
+`--libcurl` source, BL-6143). `--etag-save` then creates its
 file for appending (kept as it is) or chooses standard output for `-`; `EtagSaveStream` watches the
 header lines and replaces the file with the value of each `ETag` of a 200-399 response. A save file
 that cannot be created skips the transfer - no report, no `-w` - and a run whose every transfer was
@@ -262,9 +272,12 @@ started and ends with the first failure's code and `CurlEasyErrorText`'s text, a
 in command-line order after the run's other transfers. A result that ends a serial run without
 `--fail-early` (a bad glob, a `-T` or `-D` file that cannot be opened) stops further starts and lets
 the running transfers finish. As curl 8.22.0 sets up `--parallel-max` plus one transfers before it
-performs any, `ParallelRun` holds that first batch unstarted, opening each `-T` file as it is held; a
+performs any, `ParallelRun` holds that first batch unstarted, opening each `-D` file and then each
+`-T` file as it is held (a `-D` file is created, or truncated for its group's first transfer, then); a
 setup failure among them abandons the batch, nothing starts and each held transfer is reported with
-the failure's code, while a URL past it that is not a well-formed glob is taken as written and the run
+the failure's code (a `-T` failure of the extra transfer past `--parallel-max` starts the others, a
+`-D` failure of it does not, and the `--libcurl` source holds nothing of a `-D` failing one, BL-6145),
+while a URL past it that is not a well-formed glob is taken as written and the run
 carries on with the glob's exit code (CGR-170, ADR-0954). A `telnet` transfer holds back every later
 start until its session ends, as curl runs the whole session inside one call of its loop (ADR-1420);
 when that session fails fatally in the first batch, a lone transfer waiting within `--parallel-max` is
@@ -338,7 +351,8 @@ copies `-P`, `--disable-eprt`, `--ssl`/`--ssl-reqd` and `--ftp-ssl-control` into
 
 Every transfer goes through `Curl.Core`'s `RedirectFollower`. `-L` becomes
 `HttpRequestOptions.FollowRedirects` - except for an `ftp` URL, as curl sets `CURLOPT_FOLLOWLOCATION` by the URL's
-scheme (`EngineTransferSettings.IgnoresFollowLocation`, ADR-1500) - and `Curl.Engine`'s `RedirectPolicyMapping` turns `--max-redirs`,
+scheme (`EngineTransferSettings.IgnoresFollowLocation`, ADR-1500; the encodings, ADR-1502, and the HTTP version,
+`--proxy-header`, `--http0.9` and the `--aws-sigv4` value, ADR-1506, are left out for it the same way) - and `Curl.Engine`'s `RedirectPolicyMapping` turns `--max-redirs`,
 `--post301`/`--post302`/`--post303` and `--location-trusted` into its `RedirectPolicy`; `--follow`
 follows as `-L` does but drops a `-X` method whenever a redirect switches the request to GET
 (`RedirectPolicy.DropsCustomMethodOnSwitchToGet`, BL-627). Every
@@ -500,7 +514,10 @@ for a `-T` upload under `-C -`, whatever the `-o` file holds, BL-416), the two
 header lines (`ProgressMeterLines`), the status lines, and one newline - none for a `-T .` upload,
 which curl 8.22.0 reads under its own progress callback, so `Curl_pgrsDone` writes none (upstream
 test1498, BL-2170), and none for the transfer that failed in the tunnel before it started, whose
-`curl: (N)` line follows the zero line directly (ADR-1497). The status lines come
+`curl: (N)` line follows the zero line directly (ADR-1497). Through a CONNECT tunnel the header
+lines and zero row are written as the request is sent, a row a second while the reply is awaited,
+and `-#` draws its spinner from there: `ProxyConnectProgressTransferEvents` tells the recorder when a
+`CONNECT` request head passes and when reply lines come (ADR-1503, BL-6139). The status lines come
 from `TransferProgressRecorder`, the transfer's `ITransferProgress` sink, which draws them on the
 runner's `TimeProvider` as curl 8.21.0's `progress_calc` and `progress_meter` do, with the fields
 `ProgressMeterFields` formats (`max6out`, `time2str`): the all-zero line when the transfer

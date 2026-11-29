@@ -1,0 +1,184 @@
+using Curl.Cli;
+using Curl.Engine;
+using Curl.Protocol.Abstractions;
+
+namespace Curl.Console;
+
+// -D / --dump-header: where the headers of a transfer go.
+internal sealed partial class CurlCommandRunner
+{
+    /// <summary>The <c>-D</c> value that sends the header lines to standard error, as curl 8.10.0 and later do.</summary>
+    private const string StandardErrorHeaderFile = "%";
+
+    /// <summary>Gets <see cref="processStandardError" /> through <see cref="writeGate" />, where <c>-D %</c> writes.</summary>
+    private Stream GatedProcessStandardError => gatedProcessStandardError ??= writeGate.Guard(processStandardError);
+
+    /// <summary>
+    /// Performs <paramref name="transfer" /> with its <c>-o</c> file,
+    /// sending its header lines where <c>-D</c> says: nowhere without <c>-D</c>, standard
+    /// output for <c>-D -</c>, otherwise the named file.
+    /// </summary>
+    /// <param name="dispatch">Performs the transfer with the handler for its scheme, after its warning lines.</param>
+    /// <param name="options">The accepted command line.</param>
+    /// <param name="transfer">The transfer, which names its output.</param>
+    /// <param name="url">The URL to transfer: with its guessed scheme, or for a <c>-T</c> upload as <see cref="UploadTransferUrl" /> resolved it.</param>
+    /// <param name="uploadFile">The URL's <c>-T</c> file, or <see langword="null" /> when it uploads nothing.</param>
+    /// <returns>
+    /// The transfer's result; <see cref="CannotOpenHeaderFileFailure" />, with nothing
+    /// transferred, when the <c>-D</c> file cannot be opened.
+    /// </returns>
+    /// <remarks>
+    /// The <c>-D</c> file is opened before the transfer starts and closed after it, as curl
+    /// 8.21.0 does: truncated for the first transfer and appended to for each one after it, even
+    /// one of the same glob (measured 2026-09-27, BL-240 Notes), and
+    /// never renamed by <see cref="WindowsOutputFileNameSanitizer" />, which curl applies to
+    /// <c>-o</c> names only.
+    /// </remarks>
+    private async Task<TransferResult> TransferWithHeaderOutputAsync(
+        TransferDispatch dispatch,
+        CommandLineOptions options,
+        UrlTransfer transfer,
+        string url,
+        string? uploadFile)
+    {
+        string? headerFile = options.DumpHeaderFile;
+
+        if (headerFile is null)
+        {
+            return await TransferAsync(dispatch, options, url, uploadFile, transfer, null).ConfigureAwait(false);
+        }
+
+        if (headerFile is StandardOutputHeaderFile or StandardErrorHeaderFile)
+        {
+            Stream headerStream = headerFile == StandardOutputHeaderFile ? GatedStandardOutput : GatedProcessStandardError;
+            return await TransferReportingHeaderWriteFailureAsync(dispatch, options, url, uploadFile, transfer, headerFile, headerStream)
+                .ConfigureAwait(false);
+        }
+
+        return await TransferWithHeaderFileAsync(dispatch, options, url, uploadFile, transfer, headerFile)
+            .ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Opens the <c>-D</c> file (<see cref="OpenHeaderFileAsync" />), performs the transfer with its
+    /// header lines going there, and closes the file.
+    /// </summary>
+    /// <param name="dispatch">Performs the transfer with the handler for its scheme, after its warning lines.</param>
+    /// <param name="options">The accepted command line.</param>
+    /// <param name="url">The URL to transfer.</param>
+    /// <param name="uploadFile">The URL's <c>-T</c> file, or <see langword="null" /> when it uploads nothing.</param>
+    /// <param name="transfer">The transfer, which names its output.</param>
+    /// <param name="headerFile">The <c>-D</c> file name, used as given.</param>
+    /// <returns>
+    /// The transfer's result; <see cref="CannotOpenHeaderFileFailure" />, with nothing
+    /// transferred, when the <c>-D</c> file cannot be opened.
+    /// </returns>
+    private async Task<TransferResult> TransferWithHeaderFileAsync(
+        TransferDispatch dispatch,
+        CommandLineOptions options,
+        string url,
+        string? uploadFile,
+        UrlTransfer transfer,
+        string headerFile)
+    {
+        (Stream? headerStream, TransferResult? failure) = await OpenHeaderFileAsync(options, transfer, headerFile).ConfigureAwait(false);
+        if (headerStream is null)
+        {
+            return failure!;
+        }
+
+        // curl ignores the -D file's fclose result, so a close that fails (a full device whose
+        // header write already failed) leaves the transfer's result alone (CGR-026, BL-3830).
+        await using (new WriteFailureIgnoringStream(headerStream).ConfigureAwait(false))
+        {
+            return await TransferReportingHeaderWriteFailureAsync(dispatch, options, url, uploadFile, transfer, headerFile, headerStream)
+                .ConfigureAwait(false);
+        }
+    }
+
+    /// <summary>
+    /// Creates the <c>-D</c> file's leading directories under <c>--create-dirs</c>, as curl 8.21.0
+    /// does (upstream test 3031, BL-1852), and opens the file, truncated for the first transfer of
+    /// its option group and appended to after it; reports a directory that cannot be created, or the
+    /// file when it cannot be opened.
+    /// </summary>
+    /// <param name="options">The transfer's option group.</param>
+    /// <param name="transfer">The transfer, the running one.</param>
+    /// <param name="headerFile">The <c>-D</c> file name, used as given.</param>
+    /// <returns>The open file, or <see langword="null" /> and the transfer's failure.</returns>
+    private async Task<(Stream? Stream, TransferResult? Failure)> OpenHeaderFileAsync(
+        CommandLineOptions options,
+        UrlTransfer transfer,
+        string headerFile)
+    {
+        if (options.CreateDirectories
+            && OutputFileDirectories.CreateLeadingDirectories(OutputPaths, headerFile, runsOnWindows) is { } failure)
+        {
+            return (null, await ReportCannotCreateDirectoryAsync(options, failure).ConfigureAwait(false));
+        }
+
+        // A -D name holding an argument byte that is not valid UTF-8 opens under its raw bytes off
+        // Windows, as curl 8.18.0's fopen does (CGR-016, BL-3868).
+        FileOpenResult opened = await RawByteFileName
+            .OpenForWriteAsync(
+                fileSystem,
+                headerFile,
+                transfer.TransferId == Running.FirstTransferIdOfGroup ? FileWriteMode.Truncate : FileWriteMode.Append,
+                DeferredOutputFileStream.CreateMode,
+                OutputPaths.OpenUnderRawBytes,
+                CancellationToken.None)
+            .ConfigureAwait(false);
+
+        return opened.Content is { } content
+            ? (content, null)
+            : (null, await ReportCannotOpenHeaderFileAsync(options, headerFile).ConfigureAwait(false));
+    }
+
+    /// <summary>
+    /// Performs the transfer with its header lines going to <paramref name="destination" />
+    /// through a <see cref="DumpHeaderOutputStream" />, which prints curl's
+    /// <c>curl: Failed writing headers to &lt;file&gt;</c> line to standard error the moment a
+    /// header write fails, naming the <c>-D</c> value as given, unless <c>-s</c> was given
+    /// without <c>-S</c>; curl 8.21.0 prints it before the handler's <c>-v</c> line and the
+    /// transfer's <c>curl: (23)</c> line (measured 2026-09-26, BL-111 Notes; BL-388).
+    /// </summary>
+    /// <param name="dispatch">Performs the transfer with the handler for its scheme, after its warning lines.</param>
+    /// <param name="options">The accepted command line.</param>
+    /// <param name="url">The URL to transfer.</param>
+    /// <param name="uploadFile">The URL's <c>-T</c> file, or <see langword="null" /> when it uploads nothing.</param>
+    /// <param name="transfer">The transfer, which names its output.</param>
+    /// <param name="headerFile">The <c>-D</c> value, as given.</param>
+    /// <param name="destination">Standard output for <c>-D -</c>, otherwise the opened <c>-D</c> file.</param>
+    /// <returns>The transfer's result.</returns>
+    private async Task<TransferResult> TransferReportingHeaderWriteFailureAsync(
+        TransferDispatch dispatch,
+        CommandLineOptions options,
+        string url,
+        string? uploadFile,
+        UrlTransfer transfer,
+        string headerFile,
+        Stream destination)
+    {
+        DumpHeaderOutputStream headerOutput = new(destination, headerFile, ShowsErrors(options) ? standardError : null);
+
+        return await TransferAsync(dispatch, options, url, uploadFile, transfer, headerOutput).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Prints curl's <c>curl: Failed to open &lt;file&gt;</c> line for a <c>-D</c> file that
+    /// could not be opened, unless <c>-s</c> was given without <c>-S</c>.
+    /// </summary>
+    /// <param name="options">The accepted command line.</param>
+    /// <param name="headerFile">The <c>-D</c> value.</param>
+    /// <returns><see cref="CannotOpenHeaderFileFailure" />: exit 23 with <see cref="WriteReceivedDataFailedMessage" />.</returns>
+    private async Task<TransferResult> ReportCannotOpenHeaderFileAsync(CommandLineOptions options, string headerFile)
+    {
+        if (ShowsErrors(options))
+        {
+            await WriteErrorPiecesAsync(WrappedMessage.Lines("curl: ", $"Failed to open {headerFile}", terminalColumns)).ConfigureAwait(false);
+        }
+
+        EndBeforeLibcurlIsSetUp();
+        return CannotOpenHeaderFileFailure;
+    }
+}

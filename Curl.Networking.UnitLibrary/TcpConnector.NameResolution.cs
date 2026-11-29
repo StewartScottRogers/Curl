@@ -6,13 +6,15 @@ namespace Curl.Networking;
 
 public sealed partial class TcpConnector
 {
+    private const int SystemResolverFailedLookUpsBeforeNegativeEntry = 2;
+
     /// <summary>
     /// Resolves <paramref name="host" /> for <paramref name="port" /> as curl 8.21.0's DNS cache
     /// does (BL-481): a <c>--resolve</c> entry for the host or for <c>*</c>, or a host and port
     /// this connector already resolved, answers without <see cref="IDnsResolver" /> and is
     /// reported on the target's events as <c>Hostname &lt;host&gt; was found in DNS
-    /// cache</c>. A host that did not resolve is kept as a negative entry only when
-    /// <see cref="CachesFailedLookUp" /> says so, and is otherwise looked up again. Every
+    /// cache</c>. A host that did not resolve is looked up again until
+    /// <see cref="CachesFailedLookUp" /> keeps it as a negative entry. Every
     /// answer is then reported as curl's resolved lines (<see cref="ReportResolved" />), and
     /// written to the target's diagnostic log (<see cref="LogResolution" />, BL-920).
     /// </summary>
@@ -99,21 +101,29 @@ public sealed partial class TcpConnector
             _dnsCache.Store(cacheKey, answer);
             ReportResolved(answer, events);
         }
-        else if (CachesFailedLookUp(failure))
+        else if (CachesFailedLookUp(answer.Name, cacheKey, failure))
         {
             _dnsCache.Store(cacheKey, answer);
         }
     }
 
     /// <summary>
-    /// Tells whether a look-up that answered no address is kept as a negative DNS cache entry, as
-    /// curl 8.22.0's c-ares build keeps one (ADR-0499, BL-2262): only <see cref="DnsServerResolver" />'s,
-    /// the c-ares path, and not one that failed on its own configuration (exit 43), which asked nothing.
-    /// The system's threaded resolver build asks again for every transfer (measured), so other resolvers
-    /// keep nothing.
+    /// Tells whether a look-up that answered no address is now kept as a negative DNS cache entry,
+    /// counting it in the cache when the count decides. A <see cref="DnsServerResolver" />'s, curl's
+    /// c-ares path, is kept at once (ADR-0499, BL-2262). The system resolver's is kept from the second
+    /// one for its host and port, so curl 8.22.0's third transfer says <c>Negative DNS entry</c>
+    /// (ADR-1505, BL-6153); an IP address literal that <c>-4</c> or <c>-6</c> left nothing of is not
+    /// counted. Never kept: a look-up that failed on its own configuration (exit 43), which asked
+    /// nothing, and one through DoH (<see cref="DohDnsResolver" />, <see cref="IDohUrlDnsResolver" />).
     /// </summary>
-    private bool CachesFailedLookUp(DnsLookupFailure failure) =>
-        KindOfResolver is DnsServerResolver && failure != DnsLookupFailure.BadConfiguration;
+    private bool CachesFailedLookUp(string host, string cacheKey, DnsLookupFailure failure) =>
+        failure != DnsLookupFailure.BadConfiguration && KindOfResolver switch
+        {
+            DnsServerResolver => true,
+            DohDnsResolver or IDohUrlDnsResolver => false,
+            _ => !AddressFamilyFilter.IsRefusedLiteral(host, addressFamily, !FiltersAddressLiterals)
+                && _dnsCache.CountFailedLookUp(cacheKey) >= SystemResolverFailedLookUpsBeforeNegativeEntry,
+        };
 
     /// <summary>
     /// Writes a resolve's answer to the diagnostic log: the addresses and elapsed milliseconds at

@@ -11,9 +11,10 @@ namespace Curl.Tls;
 /// signed with <c>id-kp-OCSPSigning</c>; a <c>SingleResponse</c> names the leaf by a SHA-1
 /// <c>CertID</c>; its status is good; and <c>thisUpdate</c> and <c>nextUpdate</c> hold at the
 /// given time with OpenSSL's five minutes' leeway (<c>OCSP_check_validity</c>, no maximum
-/// age). <see cref="VerifyForSchannelRevocationCheck" /> differs in two rules, as curl's
-/// Schannel build does: it accepts a delegated responder that is not yet valid, and it
-/// refuses one that names CRL distribution points without <c>id-pkix-ocsp-nocheck</c>.
+/// age). <see cref="VerifyForSchannelRevocationCheck" /> differs in three rules, as curl's
+/// Schannel build does: it accepts a delegated responder that is not yet valid, it
+/// refuses one that names CRL distribution points without <c>id-pkix-ocsp-nocheck</c>, and
+/// it takes no RSASSA-PSS signature whose MGF1 hash differs from its hash as verified.
 /// </summary>
 public static class OcspStapleVerifier
 {
@@ -165,7 +166,7 @@ public static class OcspStapleVerifier
             return OcspStapleStatus.ResponderNotAuthorised;
         }
 
-        if (!Verifies(responder.PublicKey, basic.SignatureAlgorithm, basic.ResponseData, basic.Signature))
+        if (!Verifies(responder.PublicKey, basic.SignatureAlgorithm, basic.ResponseData, basic.Signature, forSchannel))
         {
             return OcspStapleStatus.SignatureInvalid;
         }
@@ -182,7 +183,7 @@ public static class OcspStapleVerifier
         ReferenceEquals(responder, issuer)
         || (IsWithinValidity(responder, now, forSchannel)
             && !(forSchannel && NeedsRevocationCheck(responder))
-            && IsDelegatedBy(responder, issuer));
+            && IsDelegatedBy(responder, issuer, forSchannel));
 
     /// <summary>Not past <c>notAfter</c>, and not before <c>notBefore</c> except for Schannel; no leeway, as OpenSSL's chain check has none.</summary>
     private static bool IsWithinValidity(OcspCertificateFields responder, DateTimeOffset now, bool forSchannel) =>
@@ -192,13 +193,19 @@ public static class OcspStapleVerifier
     private static bool NeedsRevocationCheck(OcspCertificateFields responder) =>
         responder.HasCrlDistributionPoints && !responder.HasOcspNoCheck;
 
-    private static bool IsDelegatedBy(OcspCertificateFields responder, OcspCertificateFields issuer) =>
+    private static bool IsDelegatedBy(OcspCertificateFields responder, OcspCertificateFields issuer, bool forSchannel) =>
         responder.CanSignOcspResponses
         && responder.Issuer.AsSpan().SequenceEqual(issuer.Subject)
-        && Verifies(issuer.PublicKey, responder.SignatureAlgorithm, responder.TbsCertificate, responder.Signature);
+        && Verifies(issuer.PublicKey, responder.SignatureAlgorithm, responder.TbsCertificate, responder.Signature, forSchannel);
 
-    private static bool Verifies(TlsCertificatePublicKey signer, byte[] algorithm, byte[] content, byte[] signature) =>
-        OcspSignatureAlgorithm.FindRule(algorithm, signer) is { } rule && signer.VerifySignature(rule, content, signature) is null;
+    /// <summary>Whether <paramref name="signature" /> verifies; for Schannel an RSASSA-PSS signature whose MGF1 hash is not its hash never does, as CryptoAPI cannot check one (ADR-1501).</summary>
+    private static bool Verifies(TlsCertificatePublicKey signer, byte[] algorithm, byte[] content, byte[] signature, bool forSchannel) =>
+        OcspSignatureAlgorithm.FindRule(algorithm, signer) is { } rule
+        && !(forSchannel && MasksWithAnotherHash(rule))
+        && signer.VerifySignature(rule, content, signature) is null;
+
+    private static bool MasksWithAnotherHash(TlsSignatureRule rule) =>
+        rule.PssEncoding is { } encoding && encoding.MaskHash != rule.Hash;
 
     /// <summary>Only a SHA-1 <c>CertID</c> names the leaf: curl asks by SHA-1 and takes no answer under another hash (ADR-1431).</summary>
     private static bool NamesCertificate(OcspSingleResponse response, OcspCertificateFields leaf, OcspCertificateFields issuer) =>

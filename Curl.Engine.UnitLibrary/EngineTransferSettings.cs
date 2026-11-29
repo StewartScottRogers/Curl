@@ -32,6 +32,8 @@ namespace Curl.Engine;
 /// <param name="AppendUrlQuery">Appends the <c>-G</c> / <c>--url-query</c> query to a URL.</param>
 /// <param name="PostWithoutData">Whether a POST was asked for with no data to post (<c>CURLOPT_POST</c> alone), which an MQTT transfer fails with exit 43.</param>
 /// <param name="IgnoresFollowLocation">Whether <see cref="Api.Options.Http.EasyHttpOptions.FollowLocation" /> is left out of the transfer, as the curl tool sets no <c>CURLOPT_FOLLOWLOCATION</c> for an <c>ftp</c> URL (ADR-1500).</param>
+/// <param name="IgnoresEncodingRequests">Whether <see cref="Api.Options.Http.EasyHttpOptions.AcceptEncoding" /> and <see cref="Api.Options.Http.EasyHttpOptions.TransferEncoding" /> are left out of the transfer, as the curl tool sets neither <c>CURLOPT_ACCEPT_ENCODING</c> nor <c>CURLOPT_TRANSFER_ENCODING</c> for an <c>ftp</c> URL (ADR-1502).</param>
+/// <param name="IgnoresHttpOnlyOptions">Whether <see cref="Api.Options.Http.EasyHttpOptions.HttpVersion" />, <see cref="Api.Options.Http.EasyHttpOptions.Http09Allowed" />, <paramref name="ProxyHeaders" /> and the value of <see cref="Api.Options.Authentication.EasyAuthenticationOptions.AwsSigV4" /> (the request is signed with the default <c>aws:amz</c>) are left out of an HTTP request, as the curl tool sets none of them for an <c>ftp</c> URL (ADR-1506).</param>
 public sealed record EngineTransferSettings(
     bool Silent,
     bool ShowError,
@@ -56,4 +58,6 @@ public sealed record EngineTransferSettings(
     TimeSpan HappyEyeballsTimeout,
     Func<string, string> AppendUrlQuery,
     bool PostWithoutData = false,
-    bool IgnoresFollowLocation = false);
+    bool IgnoresFollowLocation = false,
+    bool IgnoresEncodingRequests = false,
+    bool IgnoresHttpOnlyOptions = false);

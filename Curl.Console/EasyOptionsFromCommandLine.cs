@@ -94,10 +94,13 @@ internal static class EasyOptionsFromCommandLine
     /// <c>-G</c> / <c>--url-query</c> query (BL-2357). For an <c>xmpp</c> or <c>xmpps</c> URL, whose body is UTF-8
     /// text, the <c>-d</c> body is <see cref="CommandLineOptions.PostDataWithTypedTextAsUtf8"/> (ADR-1360). For an <c>ftp</c>
     /// URL <c>-L</c> and <c>--follow</c> are left out, as curl sets <c>CURLOPT_FOLLOWLOCATION</c> by the URL's scheme, so a
-    /// redirect an HTTP proxy answers it with is not followed (ADR-1500).
+    /// redirect an HTTP proxy answers it with is not followed (ADR-1500). <c>--compressed</c> and <c>--tr-encoding</c> are
+    /// left out for it the same way, so the proxy is asked for no encoding and none is decoded for them (ADR-1502).
+    /// So are <c>--http1.0</c> and the other HTTP version options, <c>--proxy-header</c>, <c>--http0.9</c> and the value of
+    /// <c>--aws-sigv4</c>, whose request is signed with the default <c>aws:amz</c> (ADR-1506).
     /// </summary>
     /// <param name="options">The parsed command line.</param>
-    /// <param name="url">The transfer's URL, or <see langword="null" /> where the body is not sent and no redirect is followed.</param>
+    /// <param name="url">The transfer's URL, or <see langword="null" /> where nothing is requested of a server.</param>
     /// <returns>The transfer settings.</returns>
     internal static EngineTransferSettings TransferSettingsOf(CommandLineOptions options, CurlUrl? url = null) =>
         new(
@@ -123,7 +126,9 @@ internal static class EasyOptionsFromCommandLine
             options.UnixSocketPath is not null,
             HttpRequestOptionsMapping.HappyEyeballsTimeoutOf(options.HappyEyeballsTimeout),
             url => QueryUrl.Append(url, options),
-            IgnoresFollowLocation: url?.Scheme == "ftp");
+            IgnoresFollowLocation: url?.Scheme == "ftp",
+            IgnoresEncodingRequests: url?.Scheme == "ftp",
+            IgnoresHttpOnlyOptions: url?.Scheme == "ftp");
 
     // XMPP puts the body into an XML stream, which is UTF-8, so typed text must not go out in the ANSI code page;
     // every other scheme gets the bytes curl sends.

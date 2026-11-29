@@ -47,13 +47,60 @@ public sealed class DatagramOpenResult
     public long ConnectionNumber { get; private init; }
 
     /// <summary>
+    /// Gets the host that did not resolve, which a <c>--connect-to</c> mapping may have made
+    /// another than the one the open was asked for, or <see langword="null" /> unless
+    /// <see cref="WithUnresolvedDestination(string, int, bool)" /> named one.
+    /// </summary>
+    public string? UnresolvedHost { get; private init; }
+
+    /// <summary>
+    /// Gets the port <see cref="UnresolvedHost" /> was resolved for, or <see langword="null" />
+    /// when that is <see langword="null" />.
+    /// </summary>
+    public int? UnresolvedPort { get; private init; }
+
+    /// <summary>
+    /// Gets a value indicating whether a negative DNS cache entry, kept from earlier look-ups,
+    /// failed the open without asking again: curl's <c>Negative DNS entry</c>.
+    /// </summary>
+    public bool IsNegativeDnsCacheEntry { get; private init; }
+
+    /// <summary>
     /// Returns this result with <paramref name="connectionNumber" /> as its
-    /// <see cref="ConnectionNumber" />, keeping its channel, exit code and message.
+    /// <see cref="ConnectionNumber" />, keeping everything else.
     /// </summary>
     /// <param name="connectionNumber">curl's number for the connection.</param>
     /// <returns>The numbered result.</returns>
     public DatagramOpenResult WithConnectionNumber(long connectionNumber) =>
-        new(Channel, ExitCode, ErrorMessage) { ConnectionNumber = connectionNumber };
+        new(Channel, ExitCode, ErrorMessage)
+        {
+            ConnectionNumber = connectionNumber,
+            UnresolvedHost = UnresolvedHost,
+            UnresolvedPort = UnresolvedPort,
+            IsNegativeDnsCacheEntry = IsNegativeDnsCacheEntry,
+        };
+
+    /// <summary>
+    /// Returns this result naming the destination that did not resolve, keeping its channel,
+    /// exit code, message and connection number.
+    /// </summary>
+    /// <param name="host">The host that did not resolve.</param>
+    /// <param name="port">The port it was resolved for.</param>
+    /// <param name="isNegativeDnsCacheEntry">Whether a negative DNS cache entry answered.</param>
+    /// <returns>The result with the destination.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="host" /> is <see langword="null" />.</exception>
+    public DatagramOpenResult WithUnresolvedDestination(string host, int port, bool isNegativeDnsCacheEntry)
+    {
+        ArgumentNullException.ThrowIfNull(host);
+
+        return new(Channel, ExitCode, ErrorMessage)
+        {
+            ConnectionNumber = ConnectionNumber,
+            UnresolvedHost = host,
+            UnresolvedPort = port,
+            IsNegativeDnsCacheEntry = isNegativeDnsCacheEntry,
+        };
+    }
 
     /// <summary>
     /// Creates the result of a successful open.

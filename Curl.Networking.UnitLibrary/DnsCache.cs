@@ -13,6 +13,7 @@ namespace Curl.Networking;
 public sealed class DnsCache
 {
     private readonly ConcurrentDictionary<string, DnsCacheEntry> _entries = new(StringComparer.OrdinalIgnoreCase);
+    private readonly ConcurrentDictionary<string, int> _failedLookUps = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>Gets the entry cached for <paramref name="key" />, or <see langword="null" />.</summary>
     internal DnsCacheEntry? Find(string key) => _entries.GetValueOrDefault(key);
@@ -23,12 +24,27 @@ public sealed class DnsCache
     /// <summary>Caches <paramref name="entry" /> for <paramref name="key" />, in place of any entry there.</summary>
     internal void Store(string key, DnsCacheEntry entry) => _entries[key] = entry;
 
-    /// <summary>Drops the entry cached for <paramref name="key" />, if there is one.</summary>
-    internal void Remove(string key) => _entries.TryRemove(key, out _);
+    /// <summary>
+    /// Counts one more look-up for <paramref name="key" /> that answered no address, and gives how many
+    /// there have been, which decides when a negative entry is cached (ADR-1505).
+    /// </summary>
+    internal int CountFailedLookUp(string key) => _failedLookUps.AddOrUpdate(key, 1, static (_, failures) => failures + 1);
+
+    /// <summary>Drops the entry cached for <paramref name="key" />, if there is one, and its failed look-up count.</summary>
+    internal void Remove(string key)
+    {
+        _entries.TryRemove(key, out _);
+        _failedLookUps.TryRemove(key, out _);
+    }
 
     /// <summary>
     /// Drops every entry, <c>--resolve</c> ones included, as libcurl's <c>CURLMNWC_CLEAR_DNS</c> empties
-    /// its DNS cache when the network changed; the next lookup of every name resolves it again.
+    /// its DNS cache when the network changed, and every failed look-up count; the next lookup of every
+    /// name resolves it again.
     /// </summary>
-    public void Clear() => _entries.Clear();
+    public void Clear()
+    {
+        _entries.Clear();
+        _failedLookUps.Clear();
+    }
 }

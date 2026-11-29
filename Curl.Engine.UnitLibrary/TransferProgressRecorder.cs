@@ -47,6 +47,9 @@ internal sealed class TransferProgressRecorder : ITransferProgress
     /// <summary>How often the meter and the bar are refreshed while no data arrives, as curl's progress callback runs about once a second.</summary>
     private static readonly TimeSpan TickInterval = TimeSpan.FromSeconds(1);
 
+    /// <summary>How much after each second a tick comes while a proxy <c>CONNECT</c> is unanswered.</summary>
+    private static readonly TimeSpan ProxyConnectTickDelay = TimeSpan.FromMilliseconds(100);
+
     /// <summary>The gap between speed samples that lets a draw through: a second less 50 ms, so a once-a-second tick that a coarse timer fires a few milliseconds early still draws and the meter skips no second (BL-5863).</summary>
     private const long SampleIntervalMicroseconds = 950000;
 
@@ -149,7 +152,7 @@ internal sealed class TransferProgressRecorder : ITransferProgress
     /// <param name="progressBar">The <c>-#</c> bar every report is passed on to, or <see langword="null" /> without one.</param>
     /// <param name="writeLive">
     /// Writes status-line text to standard error while the transfer runs, from the first
-    /// <see cref="ReportTransferStarted" /> on; <see langword="null" /> when the meter is not shown.
+    /// <see cref="ReportTransferStarted" /> or <see cref="ReportProxyConnectSent" /> on; <see langword="null" /> when the meter is not shown.
     /// </param>
     /// <param name="eventOutput">
     /// The stream the run's <c>-v</c> and trace lines go through, held from the handler's
@@ -240,14 +243,42 @@ internal sealed class TransferProgressRecorder : ITransferProgress
     }
 
     /// <summary>
+    /// Gets a value indicating whether a proxy <c>CONNECT</c> request was sent before the handler reported the
+    /// transfer started (<see cref="ReportProxyConnectSent" />).
+    /// </summary>
+    internal bool HasProxyConnectBeenSent { get; private set; }
+
+    /// <summary>
+    /// Records that a proxy <c>CONNECT</c> request was sent. Before the transfer started, it hands the live
+    /// writer the lines drawn so far and calls the bar, whose first call draws nothing, as curl 8.21.0 draws
+    /// its meter's header and zero row straight after the request (measured, BL-6139); from then on
+    /// <see cref="ReportTimePassed" /> draws. The once-a-second ticks count on from here,
+    /// <see cref="ProxyConnectTickDelay" /> late, so a limit of whole seconds ends an unanswered CONNECT before
+    /// that second's draw, as curl does. Once the transfer started it does nothing.
+    /// </summary>
+    internal void ReportProxyConnectSent()
+    {
+        lock (gate)
+        {
+            if (!HasTransferStarted)
+            {
+                HasProxyConnectBeenSent = true;
+                ticker?.Change(TickInterval + ProxyConnectTickDelay, TickInterval);
+                ReportTimePassed();
+            }
+        }
+    }
+
+    /// <summary>
     /// Refreshes the status line and the bar for time that passed with no data, as curl's progress
-    /// callback does once a second whatever the transfer is doing (CGR-217).
+    /// callback does once a second whatever the transfer is doing (CGR-217), once the transfer started or a
+    /// proxy <c>CONNECT</c> request was sent.
     /// </summary>
     internal void ReportTimePassed()
     {
         lock (gate)
         {
-            if (finished || !HasTransferStarted)
+            if (finished || !IsDrawingLive)
             {
                 return;
             }
@@ -318,13 +349,16 @@ internal sealed class TransferProgressRecorder : ITransferProgress
         return unwritten;
     }
 
+    /// <summary>Whether the transfer reported starting or a proxy <c>CONNECT</c> request was sent.</summary>
+    private bool IsDrawingLive => HasTransferStarted || HasProxyConnectBeenSent;
+
     /// <summary>
-    /// Hands the live writer, when there is one and the transfer has reported starting, the
-    /// lines drawn since it was last handed any.
+    /// Hands the live writer, when there is one and the transfer has reported starting or a proxy
+    /// <c>CONNECT</c> request was sent, the lines drawn since it was last handed any.
     /// </summary>
     private void WriteLive()
     {
-        if (writeLive is not null && HasTransferStarted && statusLines.Length > writtenLength)
+        if (writeLive is not null && IsDrawingLive && statusLines.Length > writtenLength)
         {
             writeLive(TakeUnwrittenStatusLines());
         }

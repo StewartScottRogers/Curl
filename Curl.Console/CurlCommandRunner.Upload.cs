@@ -1,0 +1,173 @@
+using System.Diagnostics.CodeAnalysis;
+using Curl.Cli;
+using Curl.Core;
+using Curl.Engine;
+using Curl.Protocol.Abstractions;
+using EasyAuthenticationOptions = Curl.Api.Options.Authentication.EasyAuthenticationOptions;
+using EasyMimeBody = Curl.Api.Options.Http.EasyMimeBody;
+using EasyProxyOptions = Curl.Api.Options.Proxy.EasyProxyOptions;
+
+namespace Curl.Console;
+
+// -T / --upload-file.
+internal sealed partial class CurlCommandRunner
+{
+    /// <summary>
+    /// The <c>-T</c> file uploaded to the URL at <paramref name="index" />: the Nth <c>-T</c> value
+    /// goes to the Nth URL, as curl 8.21.0 pairs them.
+    /// </summary>
+    /// <param name="options">The accepted command line.</param>
+    /// <param name="index">The URL's position on the command line.</param>
+    /// <returns>
+    /// The <c>-T</c> value, or <see langword="null" /> when the URL has none or an empty one, which
+    /// curl 8.21.0 takes as no upload (measured 2026-09-27, BL-030).
+    /// </returns>
+    private static string? UploadFileOf(CommandLineOptions options, int index) =>
+        index < options.UploadFiles.Count && options.UploadFiles[index].Length > 0
+            ? options.UploadFiles[index]
+            : null;
+
+    /// <summary>
+    /// Performs one transfer for <see cref="TransferAsync" /> once its warning lines are written,
+    /// opening the <c>-T</c> file first when it names one other than standard input.
+    /// </summary>
+    /// <param name="dispatch">Performs the transfer with the handler for its scheme.</param>
+    /// <param name="options">The accepted command line.</param>
+    /// <param name="url">The URL to transfer.</param>
+    /// <param name="uploadFile">The URL's <c>-T</c> file, or <see langword="null" /> when it uploads nothing.</param>
+    /// <param name="transfer">The transfer, which names its output.</param>
+    /// <param name="headerOutput">Where the <c>-D</c> header lines go, or <see langword="null" /> without <c>-D</c>.</param>
+    /// <returns>The transfer's result, as <see cref="TransferAsync" /> describes it.</returns>
+    private async Task<TransferResult> TransferOpeningUploadFileAsync(
+        TransferDispatch dispatch,
+        CommandLineOptions options,
+        string url,
+        string? uploadFile,
+        UrlTransfer transfer,
+        Stream? headerOutput)
+    {
+        Running.UploadsFromStandardInputWithoutBlocking = uploadFile == ".";
+        if (uploadFile is null || UploadUrl.IsStandardInput(uploadFile))
+        {
+            Stream? standardInputUpload = uploadFile is null ? null : new StandardInputUploadStream(standardInput);
+            return await TransferUploadingAsync(dispatch, options, url, standardInputUpload, transfer, headerOutput)
+                .ConfigureAwait(false);
+        }
+
+        FileOpenResult opened = await fileSystem.OpenForReadAsync(uploadFile, CancellationToken.None).ConfigureAwait(false);
+        if (opened.Content is not { } upload)
+        {
+            if (UploadsDirectoryAsEmptyStream(opened))
+            {
+                return await TransferUploadingAsync(dispatch, options, url, new StandardInputUploadStream(new MemoryStream()), transfer, headerOutput)
+                    .ConfigureAwait(false);
+            }
+
+            await WriteErrorLinesAsync([$"curl: cannot open '{uploadFile}'", CommandLineRefusal.TryHelpLine], commandLineEchoEncoding)
+                .ConfigureAwait(false);
+            NoteUploadFileCouldNotBeOpened(Running, options, transfer);
+            Running.EndedBeforeBeingPerformed = true;
+            NoteLibcurlSetupFailure(LibcurlSetupFailure.UploadFileNotOpened);
+            return CannotOpenUploadFileResult();
+        }
+
+        (Stream sizedUpload, long uploadLength) = UploadSizedAtOpen(uploadFile, opened, upload);
+        UpdateLibcurlTransfer(entry => entry with { UploadFileSize = uploadLength });
+        await using (sizedUpload.ConfigureAwait(false))
+        {
+            return await TransferUploadingAsync(dispatch, options, url, sizedUpload, transfer, headerOutput)
+                .ConfigureAwait(false);
+        }
+    }
+
+    /// <summary>
+    /// Tells whether a <c>-T</c> path that failed to open is a directory curl uploads as an empty stream of
+    /// unknown size, as it uploads standard input: off Windows curl's <c>open(2)</c> of a directory succeeds,
+    /// <c>fstat</c> finds no regular file so the size stays unknown (HTTP sends it chunked), and <c>read(2)</c>'s
+    /// <c>EISDIR</c> ends it, so Linux curl sends only the last chunk and exits 0 (CGR-069, BL-3895). The
+    /// Windows build cannot open a directory and refuses it with <c>cannot open</c>.
+    /// </summary>
+    /// <param name="opened">The failed open of the <c>-T</c> path.</param>
+    /// <returns><see langword="true" /> when the path is a directory and this is not the Windows build.</returns>
+    private bool UploadsDirectoryAsEmptyStream(FileOpenResult opened) =>
+        !runsOnWindows && opened.Status == FileAccessStatus.IsDirectory;
+
+    /// <summary>
+    /// Performs one transfer that sends <paramref name="upload" /> when given, to
+    /// the file <paramref name="transfer" /> names when it names one and to standard output otherwise.
+    /// </summary>
+    /// <param name="dispatch">Performs the transfer with the handler for its scheme.</param>
+    /// <param name="options">The accepted command line.</param>
+    /// <param name="url">
+    /// The URL to transfer; the <c>-G</c> / <c>--url-query</c> query is appended by
+    /// <see cref="QueryUrl" /> before it is parsed.
+    /// </param>
+    /// <param name="upload">
+    /// The <c>-T</c> source, or <see langword="null" /> without <c>-T</c>, when a <c>telnet</c>
+    /// transfer still uploads standard input.
+    /// </param>
+    /// <param name="transfer">The transfer, which names its output.</param>
+    /// <param name="headerOutput">Where the <c>-D</c> header lines go, or <see langword="null" /> without <c>-D</c>.</param>
+    /// <returns>The transfer's result, as <see cref="TransferAsync" /> describes it.</returns>
+    private async Task<TransferResult> TransferUploadingAsync(
+        TransferDispatch dispatch,
+        CommandLineOptions options,
+        string url,
+        Stream? upload,
+        UrlTransfer transfer,
+        Stream? headerOutput)
+    {
+        EasyProxyOptions proxyOptions = EasyOptionsFromCommandLine.ProxyOf(options);
+        EasyAuthenticationOptions authentication = EasyOptionsFromCommandLine.AuthenticationOf(options);
+
+        if (!TryCheckResolveEntriesAndParseUrl(url, options, transfer, out CurlUrl? transferUrl, out TransferResult? urlFailure))
+        {
+            // curl writes nothing for a URL it cannot parse, but does after a malformed --resolve entry (BL-6109).
+            Running.EndedBeforeLibcurlWasSetUp = urlFailure.ExitCode == CurlExitCode.UrlMalformat;
+            return urlFailure;
+        }
+
+        if (TransferPerformer.ParsedUrlRefusal(transferUrl) is { } refusal)
+        {
+            return refusal;
+        }
+
+        // The callback below selects the proxy and checks the URL credentials of each hop, so a redirect
+        // is judged afresh; the follower is built per transfer because the options are the group's, and
+        // after the URL is parsed because a -u transfer's netrc lookup for a hop compares it (BL-5035).
+        RedirectFollower follower = new(
+            dispatch.Dispatcher,
+            (CurlUrl hopUrl, out ProxyEndpoint? hopProxy, [NotNullWhen(false)] out TransferResult? hopFailure) =>
+                TransferProxySelection.TrySelect(dispatch.ProxySelector, proxyOptions, options.UnixSocketPath is not null, options.ProxyCredentials, hopUrl, out hopProxy, out hopFailure, diagnosticLog)
+                && TransferCredentialLookup.TryCheckUrlCredentials(authentication, hopUrl, out hopFailure),
+            hsts: Hsts,
+            selectHopAltSvc: (hopUrl, hopHttp) => Running.AltSvc is { } altSvc ? altSvc.ApplyTo(hopUrl, hopHttp) : hopHttp,
+            selectHopCredentials: CredentialLookup.ForRedirectHops(authentication, transferUrl));
+
+        ByteRange? range = ParseRange(options.Range);
+
+        EasyMimeBody? mimePost = EasyOptionsFromCommandLine.HttpOf(options).MimePost;
+        if (mimePost is null)
+        {
+            return await TransferWithBodyAsync(
+                    follower, dispatch, options, transferUrl, transfer, range, headerOutput, null, upload)
+                .ConfigureAwait(false);
+        }
+
+        return await TransferWithFormAsync(follower, dispatch, options, transferUrl, transfer, range, headerOutput, upload, mimePost)
+            .ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Records, for <c>-w</c>, that a transfer ended because its <c>-T</c> file could not be opened: curl has named the
+    /// <c>-o</c> file by then, so <c>%{filename_effective}</c> prints it, but it never reached the URL's scheme (BL-5339).
+    /// </summary>
+    /// <param name="running">The transfer's state.</param>
+    /// <param name="options">The accepted command line.</param>
+    /// <param name="transfer">The transfer, which names its output.</param>
+    private static void NoteUploadFileCouldNotBeOpened(RunningTransferState running, CommandLineOptions options, UrlTransfer transfer)
+    {
+        running.OutputFileName = transfer.OutputFileName is { } fileName ? InOutputDirectory(options, fileName) : null;
+        running.UploadFileCouldNotBeOpened = true;
+    }
+}

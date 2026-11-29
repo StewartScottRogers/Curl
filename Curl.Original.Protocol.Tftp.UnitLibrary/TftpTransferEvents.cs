@@ -134,23 +134,32 @@ internal sealed class TftpTransferEvents(ITransferEvents events)
     /// resolve: the failure twice, <c>Could not resolve: host:port</c> and <c>closing connection
     /// #N</c> (BL-6124, BL-6135). The refusal of a <c>.onion</c> name
     /// (<see cref="OnionRefusalMessage" />) is noted once, and <c>Could not resolve: host</c>
-    /// follows the <c>host:port</c> line.
+    /// follows the <c>host:port</c> line. A failure a negative DNS cache entry answered is noted
+    /// as <c>Negative DNS entry</c>, the failure once, then both <c>Could not resolve:</c> lines
+    /// (BL-6140).
     /// </summary>
     /// <param name="message">The failure, such as <c>Could not resolve host: name</c>.</param>
     /// <param name="host">The name that did not resolve.</param>
-    /// <param name="port">The port the open was for.</param>
+    /// <param name="port">The port it was resolved for.</param>
     /// <param name="connectionNumber">The number the failed open was given.</param>
-    public void NameNotResolved(string message, string host, int port, long connectionNumber)
+    /// <param name="isNegativeDnsCacheEntry">Whether a negative DNS cache entry answered.</param>
+    public void NameNotResolved(
+        string message, string host, int port, long connectionNumber, bool isNegativeDnsCacheEntry = false)
     {
-        bool isOnionRefusal = message == OnionRefusalMessage;
+        bool isNotedOnce = message == OnionRefusalMessage || isNegativeDnsCacheEntry;
+        if (isNegativeDnsCacheEntry)
+        {
+            events.ReportInfo("Negative DNS entry");
+        }
+
         events.ReportInfo(message);
-        if (!isOnionRefusal)
+        if (!isNotedOnce)
         {
             events.ReportInfo(message);
         }
 
         events.ReportInfo(string.Create(CultureInfo.InvariantCulture, $"Could not resolve: {host}:{port}"));
-        if (isOnionRefusal)
+        if (isNotedOnce)
         {
             events.ReportInfo($"Could not resolve: {host}");
         }
