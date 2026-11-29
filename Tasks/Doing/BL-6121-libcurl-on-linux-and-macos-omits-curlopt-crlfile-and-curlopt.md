@@ -39,3 +39,4 @@ that with real curl before changing them. Measure the lines' order among the oth
 ## Log
 
 - 2026-11-28: Created.
+- 2026-11-28: Backlog -> Doing. Criteria at claim: 20a73f53 84a342d7 1407ea31 3d836d5e.
