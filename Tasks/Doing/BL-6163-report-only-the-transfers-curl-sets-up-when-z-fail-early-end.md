@@ -37,3 +37,4 @@ ADR-0127 rows 12 and 13, which `ReportSkippedAsync` implements. See `DeferReport
 ## Log
 
 - 2026-11-29: Created.
+- 2026-11-29: Backlog -> Doing. Criteria at claim: fc71c434 6c3d3e11 3d836d5e.
