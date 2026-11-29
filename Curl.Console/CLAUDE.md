@@ -272,7 +272,10 @@ it; each group's dispatch stays open until the run ends. Each transfer keeps its
 standard error goes through one `WriteGate` (`WriteGateStream`), so a body chunk is never split and a
 finished transfer's error line and `-w` text are written together, in completion order. `ParallelRun`
 holds the exit code - the first failure's in completion order, not the last's - and, under
-`--fail-early`, cancels the running transfers through the context's token: each ends with
+`--fail-early`, cancels the running transfers through the context's token about a second after the first failure,
+each through its own `ParallelTransferAbort`, which a transfer still in its TCP connect, TLS handshake or SOCKS
+handshake (from its `  Trying ` line, `ConnectWatchingTransferEvents`) holds off until it has connected, so one that
+fails to connect reports its own result and the others carry on (BL-6167, ADR-1517). An aborted one ends with
 `curl: (42) Transfer aborted due to critical error in another transfer`, each queued one curl would
 have set up is not started and ends with the first failure's code and `CurlEasyErrorText`'s text, and
 both are reported in command-line order after the run's other transfers. curl sets up only one

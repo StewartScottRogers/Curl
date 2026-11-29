@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using Curl.Engine;
 using Curl.Protocol.Abstractions;
 
@@ -86,7 +87,10 @@ internal sealed class ParallelRun(int maxRunning, int maxPerHost, bool parallelI
     /// </summary>
     internal ParallelTransferMulti? Transfers { get; init; }
 
-    /// <summary>Gets the token every transfer of the run is aborted through.</summary>
+    /// <summary>
+    /// Gets the token the run's <c>--fail-early</c> abort cancels; a performed transfer is aborted through its own
+    /// token (<see cref="AbortOf" />), which follows this one once the transfer is not connecting.
+    /// </summary>
     internal CancellationToken AbortToken => abort.Token;
 
     /// <summary>
@@ -96,8 +100,28 @@ internal sealed class ParallelRun(int maxRunning, int maxPerHost, bool parallelI
     /// </summary>
     internal static readonly TimeSpan AbortDelay = TimeSpan.FromSeconds(1);
 
-    /// <summary>Gets a value indicating whether <c>--fail-early</c> has aborted the running transfers.</summary>
+    /// <summary>Each performed transfer's part in the abort (<see cref="AbortOf" />).</summary>
+    private readonly ConditionalWeakTable<RunningTransferState, ParallelTransferAbort> transferAborts = [];
+
+    /// <summary>Gets a value indicating whether the <c>--fail-early</c> abort has come (<see cref="HasAborted" />).</summary>
     internal bool IsAborted => abort.IsCancellationRequested;
+
+    /// <summary>
+    /// Gets a transfer's part in the <c>--fail-early</c> abort, the same one for each of its attempts, whose
+    /// token its attempts are cancelled through.
+    /// </summary>
+    /// <param name="transfer">The transfer's state.</param>
+    /// <returns>The transfer's abort.</returns>
+    internal ParallelTransferAbort AbortOf(RunningTransferState transfer) =>
+        transferAborts.GetValue(transfer, _ => new ParallelTransferAbort(abort.Token));
+
+    /// <summary>
+    /// Tells whether <c>--fail-early</c> has aborted a transfer that is ending: the run is aborted and the
+    /// transfer is not ending while still connecting, which curl 8.22.0 reports with its own result (BL-6167).
+    /// </summary>
+    /// <param name="transfer">The transfer's state.</param>
+    /// <returns><see langword="true" /> when it is reported as aborted.</returns>
+    internal bool HasAborted(RunningTransferState transfer) => IsAborted && !AbortOf(transfer).IsConnecting;
 
     /// <summary>Gets a value indicating whether <c>--fail-early</c> has seen its first failure, so no transfer starts.</summary>
     internal bool HasFailedEarly => stopStarts.IsCancellationRequested;

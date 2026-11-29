@@ -9,8 +9,8 @@ internal sealed partial class CurlCommandRunner
 {
     /// <summary>
     /// Ends one transfer of a <c>-Z</c> run, holding the run's <see cref="writeGate" />: once
-    /// <c>--fail-early</c> has aborted the run, the transfer counts as aborted and its report is left for
-    /// the end of the run, in command-line order; otherwise its end is recorded
+    /// <c>--fail-early</c> has aborted it (<see cref="ParallelRun.HasAborted" />), the transfer counts as aborted
+    /// and its report is left for the end of the run, in command-line order; otherwise its end is recorded
     /// (<see cref="ParallelRun.RecordEnd" />) and its report written at once, in completion order
     /// (ADR-0127, decisions 2 to 4).
     /// </summary>
@@ -37,7 +37,7 @@ internal sealed partial class CurlCommandRunner
             return ReportAsync(dispatch, options, transfer, state, ResultBehindFatalSessionOf(run, state, ended.Result), ended.GivenUrl, ended.TransferUrl);
         }
 
-        if (run.IsAborted || cancelledWhileWaiting)
+        if (run.HasAborted(state) || cancelledWhileWaiting)
         {
             run.DeferReport(
                 transfer.TransferId,
