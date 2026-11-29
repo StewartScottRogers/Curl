@@ -4,8 +4,8 @@ title: Fix fitness finding STD-244: Windows: an RSA-PSS-signed OCSP answer whose
 priority: Low
 assignee: Claude
 pipeline: feature
-depends-on: []
-touches: [Curl.Tls.UnitLibrary/OcspSignatureAlgorithm.cs]
+depends-on: [BL-6106]
+touches: [Curl.Tls.UnitLibrary/OcspSignatureAlgorithm.cs, Curl.Tls.UnitLibrary/OcspStapleVerifier.cs, Curl.Tls.UnitTests/OcspSchannelMaskHashTests.cs]
 requirement: none
 created: 2026-11-28
 completed:
@@ -44,7 +44,23 @@ The finding, verbatim:
 
 ## Notes
 
+- 2026-11-28 (lane 9): requeued before any code edit; nothing to stash. `touches` widened to
+  `OcspStapleVerifier.cs` and a new test file; BL-6106 holds `OcspStapleVerifier.cs`.
+- Why that file: the rejection is Windows-only (the finding is against CryptoAPI; the Linux
+  build matches OpenSSL, which takes the stated MGF1 hash whatever the signature hash is), and
+  `OcspSignatureAlgorithm.FindRule` cannot tell which build asks. Do not read the OS inside it.
+- Plan (not yet built or tested): `VerifyForSchannelRevocationCheck` already marks the Schannel
+  path. Carry that choice from `VerifyResponse` through `CheckResponder`, `IsAuthorised`,
+  `IsDelegatedBy` and `Verifies` into `FindRule`, which then returns null for an RSASSA-PSS
+  rule whose MGF1 hash differs from its hash. `Verify` (`--cert-status`) keeps accepting it, so
+  the mismatched row in `OcspSignatureAlgorithmTests` stays valid.
+- From reading the code, `ServerCertificateVerification.AnchorOcsp.cs` maps any status other
+  than good or revoked to no answer, so no Networking change should be needed for "revocation
+  status is unknown" or for `--ssl-revoke-best-effort`.
+- Record the decision in an ADR when building it.
+
 ## Log
 
 - 2026-11-28: Created from fitness review 2026-11-28T1301.
 - 2026-11-28: Backlog -> Doing. Criteria at claim: ce2d5cc3 69116afe 3d836d5e.
+- 2026-11-28: Doing -> Backlog. Needs Curl.Tls.UnitLibrary/OcspStapleVerifier.cs, which BL-6106 holds in Doing; the plan is under Notes
