@@ -13,7 +13,7 @@ internal static class ProxyTransferModeType
 {
     /// <summary>
     /// Gives the transfer type when <paramref name="proxyTransferMode" /> is set and the transfer is forwarded
-    /// through an HTTP or HTTP/1.0 proxy without a tunnel; <see langword="null" /> otherwise.
+    /// through an HTTP, HTTP/1.0 or HTTPS proxy without a tunnel; <see langword="null" /> otherwise.
     /// </summary>
     /// <param name="proxy">The transfer's proxy, or <see langword="null" /> for none.</param>
     /// <param name="tunnels">Whether the transfer tunnels through the proxy with <c>CONNECT</c>.</param>
@@ -23,12 +23,12 @@ internal static class ProxyTransferModeType
     internal static char? Of(ProxyEndpoint? proxy, bool tunnels, bool proxyTransferMode, bool ascii) =>
         proxyTransferMode && IsForwarded(proxy, tunnels) ? LetterOf(ascii) : null;
 
-    /// <summary>Whether the transfer is forwarded through an HTTP or HTTP/1.0 proxy without a tunnel.</summary>
+    /// <summary>Whether the transfer is forwarded through an HTTP, HTTP/1.0 or HTTPS proxy without a tunnel.</summary>
     /// <param name="proxy">The transfer's proxy, or <see langword="null" /> for none.</param>
     /// <param name="tunnels">Whether the transfer tunnels through the proxy with <c>CONNECT</c>.</param>
     /// <returns><see langword="true" /> when the proxy is sent the whole URL.</returns>
     private static bool IsForwarded(ProxyEndpoint? proxy, bool tunnels) =>
-        !tunnels && proxy is { Kind: ProxyKind.Http or ProxyKind.Http10 };
+        !tunnels && proxy is { Kind: ProxyKind.Http or ProxyKind.Http10 or ProxyKind.Https };
 
     /// <summary>Gives <c>a</c> for ASCII and <c>i</c> for binary.</summary>
     /// <param name="ascii">Whether <c>CURLOPT_TRANSFERTEXT</c> asks for ASCII.</param>

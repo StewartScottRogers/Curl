@@ -325,7 +325,7 @@ too (BL-330). Redirect hops keep the first URL's proxy (BL-329). Measured on cur
 
 The runner asks `Curl.Engine`'s `TransferCredentialLookup` for the transfer's credentials, once per URL, and keeps them as the running transfer's `LookedUpCredentials`, which `TransferContextFactory` puts on every attempt's context in place of `-u`'s; `RedirectFollower` gets `TransferCredentialLookup.ForRedirectHops` for each hop. The lookup's rules (URL credentials, netrc) are in `Curl.Engine.UnitLibrary/CLAUDE.md`.
 An `ftp` or `ftps` URL is claimed by `Curl.Engine`'s `RoutingFtpProtocolHandler`, which hands an `ftp` one to
-the HTTP handler when its proxy is `Http` or `Http10` and `-p` is not given, so it is forwarded
+the HTTP handler when its proxy is `Http`, `Http10` or `Https` and `-p` is not given, so it is forwarded
 to the proxy as `GET ftp://host/path` with `Host: host:21` (ADR-0056, rule 3; BL-344); any
 other transfer, `ftps` through an HTTP proxy included (curl 8.21.0 tunnels it with
 `CONNECT host:990`, BL-458), goes to `FtpProtocolHandler` over the pooling connector

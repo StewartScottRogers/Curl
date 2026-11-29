@@ -26,5 +26,5 @@ the console and the engine would state the routing rule twice.
 
 ## Consequences
 
-An HTTPS proxy is not covered: real curl prints `https` for an `ftp` URL through one, and Curl
-tunnels FTP through it instead of forwarding (filed separately).
+An HTTPS proxy was not covered here; since BL-6126 Curl forwards through one too, and the result
+names `https` (ADR-1489).
