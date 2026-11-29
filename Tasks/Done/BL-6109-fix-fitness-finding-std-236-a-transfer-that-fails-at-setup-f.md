@@ -45,7 +45,7 @@ The finding, verbatim:
 ## Notes
 
 - Fix: `CurlCommandRunner.WriteCleanupFilesAsync` writes none of the three files, or no jar, by how far
-  the transfer got (two flags on `RunningTransferState`). Table and reasons in ADR-1480.
+  the transfer got (two flags on `RunningTransferState`). Table and reasons in ADR-1481.
 - Measured real curl 8.21.0 (Git for Windows, the one on this host) rather than 8.22.0, port 1, no mock
   server: a setup failure needs none. The repro was run on the built `curl.exe` against port 1: exit 26,
   the `keep` line stays, no `j2.txt` is created.

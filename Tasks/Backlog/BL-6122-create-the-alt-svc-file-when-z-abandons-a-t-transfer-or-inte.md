@@ -18,7 +18,7 @@ With `--alt-svc as.txt` and an `http` URL, `as.txt` is created, as curl creates 
 
 ## Context
 
-Found during BL-6109 (ADR-1480). Measured 2026-11-28 on Windows with
+Found during BL-6109 (ADR-1481). Measured 2026-11-28 on Windows with
 `-q -sS -c jar.txt --hsts hs.txt --alt-svc as.txt` against `http://127.0.0.1:1/a`: for `-Z -T nofile.txt`
 and `--interface if!`, curl 8.21.0 creates `hs.txt` and `as.txt`; Curl creates only `hs.txt`, because it
 never opens the transfer's alt-svc cache on those paths (`CurlCommandRunner.ReportSkippedAsync` and the

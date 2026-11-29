@@ -1,4 +1,4 @@
-# ADR-1480: A transfer that fails at setup writes no cookie jar, and some write no cleanup file at all
+# ADR-1481: A transfer that fails at setup writes no cookie jar, and some write no cleanup file at all
 
 - **Status:** Accepted
 - **Date:** 2026-11-28

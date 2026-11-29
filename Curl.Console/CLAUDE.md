@@ -197,7 +197,7 @@ whatever its outcome, and after no other scheme's (`-c -` prints it to standard 
 mode standard output is in). With nothing but `-b` strings, received cookies are not stored,
 as curl's cookie engine stays off. Measured on curl 8.21.0 (BL-237 Notes).
 A transfer that fails at setup keeps what the jar holds (`CurlCommandRunner.WriteCleanupFilesAsync`,
-ADR-1480, BL-6109): one whose `-F` or `-D` file, resumed `-o` file or `--create-dirs` directory
+ADR-1481, BL-6109): one whose `-F` or `-D` file, resumed `-o` file or `--create-dirs` directory
 cannot be opened or made, whose URL cannot be parsed (exit 3), or that is refused before its options
 are set (a `-T` URL, remote name, IPFS or `--etag-save` directory failure) writes no `-c` jar, no
 `--alt-svc` file and no `--hsts` file; one never performed (a `-T` file that cannot be opened, a
