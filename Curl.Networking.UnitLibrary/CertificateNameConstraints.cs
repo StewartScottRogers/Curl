@@ -19,13 +19,14 @@ internal static class CertificateNameConstraints
     /// build's refusal of a subject CN holding a NUL, or of a subject emailAddress that is not an IA5String
     /// (<c>X509_V_ERR_UNSUPPORTED_NAME_SYNTAX</c>), of a SmtpUTF8Mailbox it cannot compare (BL-6047), and of an
     /// rfc822Name with no <c>@</c> under an rfc822Name constraint (BL-6054). The Schannel build also refuses
-    /// with it a server certificate's registeredID name under any name constraints (BL-6107).
+    /// with it a server certificate's registeredID name under any name constraints (BL-6107), and its
+    /// x400Address and ediPartyName names likewise (BL-6128).
     /// </summary>
     internal const int UnsupportedNameSyntax = 0x1000;
 
     /// <summary>
     /// The OpenSSL build's refusal of an otherName under a constraint of its type-id (BL-6047), or of a
-    /// registeredID under a registeredID constraint (BL-6107)
+    /// registeredID, x400Address or ediPartyName under a constraint of its kind (BL-6107, BL-6128)
     /// (<c>X509_V_ERR_UNSUPPORTED_CONSTRAINT_TYPE</c>); a bit no <see cref="X509ChainStatusFlags" /> value uses.
     /// </summary>
     internal const int UnsupportedConstraintType = 0x2000_0000;
@@ -68,16 +69,19 @@ internal static class CertificateNameConstraints
 
     private static readonly Asn1Tag DirectoryNameTag = new(TagClass.ContextSpecific, 4, true);
 
-    private static readonly Asn1Tag RegisteredIdTag = new(TagClass.ContextSpecific, 8);
+    // The name kinds neither build compares with a subtree (BL-6107, BL-6128): x400Address, ediPartyName and
+    // registeredID.
+    private static readonly Asn1Tag[] UncomparableNameTags =
+        [new(TagClass.ContextSpecific, 3, true), new(TagClass.ContextSpecific, 5, true), new(TagClass.ContextSpecific, 8)];
 
     // The name kinds whose constraint is a primitive string or octet string.
     private static readonly Asn1Tag[] OctetNameTags = [DnsNameTag, IpAddressTag, EmailTag, UriTag];
 
     // Every kind of subtree read, and of alternative name the OpenSSL build checks constraints for.
-    private static readonly Asn1Tag[] ConstrainedNameTags = [OtherNameTag, DirectoryNameTag, RegisteredIdTag, .. OctetNameTags];
+    private static readonly Asn1Tag[] ConstrainedNameTags = [OtherNameTag, DirectoryNameTag, .. UncomparableNameTags, .. OctetNameTags];
 
     // The alternative names the Schannel build takes in extension order: its DNS names and addresses are listed apart.
-    private static readonly Asn1Tag[] SchannelAlternativeNameTags = [OtherNameTag, DirectoryNameTag, EmailTag, UriTag, RegisteredIdTag];
+    private static readonly Asn1Tag[] SchannelAlternativeNameTags = [OtherNameTag, DirectoryNameTag, EmailTag, UriTag, .. UncomparableNameTags];
 
     /// <summary>
     /// Finds the first name constraint a certificate's names break. The Schannel build checks the server
@@ -90,8 +94,8 @@ internal static class CertificateNameConstraints
     /// the alternative names in the order the certificate holds them, and last, for the server certificate,
     /// its subject CNs. The OpenSSL build checks a SmtpUTF8Mailbox otherName against the rfc822Name
     /// subtrees, and refuses any other otherName that a subtree of its type-id applies to, and a
-    /// registeredID that a registeredID subtree applies to. The Schannel build refuses a registeredID under
-    /// any authority's constraints, whatever kinds they name.
+    /// registeredID, x400Address or ediPartyName that a subtree of its kind applies to. The Schannel build
+    /// refuses those three kinds under any authority's constraints, whatever kinds they name.
     /// </summary>
     /// <param name="chain">The chain built for the server certificate, leaf first.</param>
     /// <param name="matchesSchannelBuild">
@@ -102,8 +106,9 @@ internal static class CertificateNameConstraints
     /// <returns>
     /// <see cref="NotPermitted" />, <see cref="Excluded" />, <see cref="UnsupportedNameSyntax" />,
     /// <see cref="UnsupportedConstraintType" />, <see cref="UnspecifiedError" />, or 0 when no constraint is broken.
-    /// For a registeredID the Schannel build sets <see cref="UnsupportedNameSyntax" /> beside any
-    /// <see cref="NotPermitted" /> or <see cref="Excluded" /> the other names earn.
+    /// For a registeredID, x400Address or ediPartyName the Schannel build sets
+    /// <see cref="UnsupportedNameSyntax" /> beside any <see cref="NotPermitted" /> or <see cref="Excluded" />
+    /// the other names earn.
     /// </returns>
     internal static int FindViolation(X509Chain chain, bool matchesSchannelBuild = false) =>
         chain.ChainElements.Count < 2
@@ -281,11 +286,12 @@ internal static class CertificateNameConstraints
         return names;
     }
 
-    // An otherName is kept whole, a directoryName is an explicitly tagged Name, and every other constrained kind
-    // is a primitive (a string, octet string or object identifier), kept as its content bytes.
+    // A directoryName is an explicitly tagged Name; every other constructed kind (otherName, x400Address,
+    // ediPartyName) is kept whole, and every primitive one (a string, octet string or object identifier) as its
+    // content bytes.
     private static byte[] ReadNameValue(AsnReader reader, Asn1Tag tag) =>
-        tag == OtherNameTag ? reader.ReadEncodedValue().ToArray()
-        : tag == DirectoryNameTag ? reader.ReadSequence(tag).ReadEncodedValue().ToArray()
+        tag == DirectoryNameTag ? reader.ReadSequence(tag).ReadEncodedValue().ToArray()
+        : tag.IsConstructed ? reader.ReadEncodedValue().ToArray()
         : reader.ReadOctetString(tag);
 
     // The type-id of an otherName and its value's text, null when the value is not a character string.
@@ -405,12 +411,12 @@ internal static class CertificateNameConstraints
     }
 
     // An excluded name outranks an otherName whose permitted subtree cannot be compared, as in CryptoAPI (BL-6011).
-    // CryptoAPI compares no registeredID: one is unsupported whatever the subtrees, and that bit joins whatever
-    // the other names earn (measured with X509Chain on Windows, BL-6107).
+    // CryptoAPI compares no registeredID, x400Address or ediPartyName: one is unsupported whatever the subtrees,
+    // and that bit joins whatever the other names earn (measured with X509Chain on Windows, BL-6107, BL-6128).
     private static int FindSchannelViolation(
         List<(Asn1Tag Tag, byte[] Value)> permitted, List<(Asn1Tag Tag, byte[] Value)> excluded, List<(Asn1Tag Tag, byte[] Value)> names)
     {
-        var comparable = names.Where(name => name.Tag != RegisteredIdTag).ToList();
+        var comparable = names.Where(name => !UncomparableNameTags.Contains(name.Tag)).ToList();
         var permittedViolation = FindPermittedViolation(permitted, comparable);
         var violation = permittedViolation != NotPermitted && BreaksExcluded(excluded, comparable) ? Excluded : permittedViolation;
         return comparable.Count < names.Count ? violation | UnsupportedNameSyntax : violation;
@@ -448,10 +454,10 @@ internal static class CertificateNameConstraints
                 .Select(subtree => OpenSslSmtpUtf8Mailbox.Compare(subtree.Value, ReadEncodedOtherName(name.Value).Value))
             : subtrees.Where(subtree => IsSameKind(subtree, name)).Select(subtree => CompareForOpenSsl(subtree, name));
 
-    // OpenSSL can compare no other otherName with a subtree of its type-id (BL-6047), nor any registeredID with a
-    // registeredID subtree (BL-6107).
+    // OpenSSL can compare no other otherName with a subtree of its type-id (BL-6047), nor any registeredID,
+    // x400Address or ediPartyName with a subtree of its kind (BL-6107, BL-6128).
     private static int CompareForOpenSsl((Asn1Tag Tag, byte[] Value) subtree, (Asn1Tag Tag, byte[] Value) name) =>
-        name.Tag == OtherNameTag || name.Tag == RegisteredIdTag ? UnsupportedConstraintType
+        name.Tag == OtherNameTag || UncomparableNameTags.Contains(name.Tag) ? UnsupportedConstraintType
         : name.Tag == EmailTag ? CompareEmailForOpenSsl(subtree.Value, name.Value)
         : IsWithin(name, subtree) ? 0
         : NotPermitted;

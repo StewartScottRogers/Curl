@@ -495,6 +495,118 @@ public sealed class ServerCertificateVerificationNameConstraintTests
             (CurlExitCode.PeerFailedVerification, "schannel: error 0x00001000"),
             Verify(RegisteredIdConstraints(excluded: true), Host, true, alternativeNames: AlternativeNames(GeneralName(2, Host), RegisteredId("1.2.3.4"))));
 
+    // CryptoAPI supports no x400Address or ediPartyName constraint, whether the name is inside the subtree or not (BL-6128).
+    [TestMethod]
+    [DataRow(3, true, "alpha")]
+    [DataRow(3, true, "beta")]
+    [DataRow(3, false, "alpha")]
+    [DataRow(3, false, "beta")]
+    [DataRow(5, true, "alpha")]
+    [DataRow(5, true, "beta")]
+    [DataRow(5, false, "alpha")]
+    [DataRow(5, false, "beta")]
+    public void FindViolation_SchannelBuildX400OrEdiPartyNameUnderAConstraintOfItsKind_IsUnsupportedNameSyntax(int tag, bool excluded, string name) =>
+        Assert.AreEqual(
+            CertificateNameConstraints.UnsupportedNameSyntax,
+            FindViolationOfAlternativeNames(UncomparableConstraints(tag, excluded), AlternativeNames(GeneralName(2, Host), UncomparableName(tag, name))));
+
+    // openssl verify 3.5: error 51, unsupported name constraint type (BL-6128).
+    [TestMethod]
+    [DataRow(3, true, "alpha")]
+    [DataRow(3, true, "beta")]
+    [DataRow(3, false, "alpha")]
+    [DataRow(3, false, "beta")]
+    [DataRow(5, true, "alpha")]
+    [DataRow(5, true, "beta")]
+    [DataRow(5, false, "alpha")]
+    [DataRow(5, false, "beta")]
+    public void FindViolation_OpenSslBuildX400OrEdiPartyNameUnderAConstraintOfItsKind_IsUnsupportedConstraintType(int tag, bool excluded, string name) =>
+        Assert.AreEqual(
+            CertificateNameConstraints.UnsupportedConstraintType,
+            FindViolationOfAlternativeNames(
+                UncomparableConstraints(tag, excluded), AlternativeNames(GeneralName(2, Host), UncomparableName(tag, name)), matchesSchannelBuild: false));
+
+    [TestMethod]
+    [DataRow(3, true)]
+    [DataRow(3, false)]
+    [DataRow(5, true)]
+    [DataRow(5, false)]
+    public void FindViolation_NoX400OrEdiPartyNameUnderAConstraintOfItsKind_FindsNoneInEitherBuild(int tag, bool excluded)
+    {
+        var constraints = UncomparableConstraints(tag, excluded);
+        var names = AlternativeNames(GeneralName(2, Host));
+
+        Assert.AreEqual(0, FindViolationOfAlternativeNames(constraints, names));
+        Assert.AreEqual(0, FindViolationOfAlternativeNames(constraints, names, matchesSchannelBuild: false));
+    }
+
+    // A constrained tag of 2 stands for a DNS constraint; 3 and 5 for the other of the two kinds.
+    [TestMethod]
+    [DataRow(3, 2)]
+    [DataRow(5, 2)]
+    [DataRow(3, 5)]
+    [DataRow(5, 3)]
+    public void FindViolation_X400OrEdiPartyNameUnderConstraintsOfOtherKinds_IsRefusedByTheSchannelBuildOnly(int tag, int constrained)
+    {
+        var constraints = constrained == 2 ? Constraints(permitted: Host) : UncomparableConstraints(constrained, excluded: true);
+        var names = AlternativeNames(GeneralName(2, Host), UncomparableName(tag, "alpha"));
+
+        Assert.AreEqual(CertificateNameConstraints.UnsupportedNameSyntax, FindViolationOfAlternativeNames(constraints, names));
+        Assert.AreEqual(0, FindViolationOfAlternativeNames(constraints, names, matchesSchannelBuild: false));
+    }
+
+    [TestMethod]
+    [DataRow(3)]
+    [DataRow(5)]
+    public void FindViolation_SchannelBuildX400OrEdiPartyNameBesideAnExcludedDnsName_ReportsBoth(int tag) =>
+        Assert.AreEqual(
+            CertificateNameConstraints.UnsupportedNameSyntax | CertificateNameConstraints.Excluded,
+            FindViolationOfAlternativeNames(
+                Constraints(excluded: Host, permittedName: UncomparableName(tag, "alpha")),
+                AlternativeNames(GeneralName(2, Host), UncomparableName(tag, "alpha"))));
+
+    [TestMethod]
+    [DataRow(3)]
+    [DataRow(5)]
+    public void FindViolation_SchannelBuildX400OrEdiPartyNameBesideADnsNameNotPermitted_ReportsBoth(int tag) =>
+        Assert.AreEqual(
+            CertificateNameConstraints.UnsupportedNameSyntax | CertificateNameConstraints.NotPermitted,
+            FindViolationOfAlternativeNames(
+                Constraints(permitted: "other.test", excludedName: UncomparableName(tag, "alpha")),
+                AlternativeNames(GeneralName(2, Host), UncomparableName(tag, "alpha"))));
+
+    // Windows only: the chain .NET builds elsewhere for these constraints is that platform's own.
+    [TestMethod]
+    [OSCondition(OperatingSystems.Windows)]
+    [DataRow(3)]
+    [DataRow(5)]
+    public void VerifyPeer_X400OrEdiPartyNameUnderAnExcludedNameOfItsKindOfTheAnchor_IsSchannelError0x1000(int tag) =>
+        Assert.AreEqual(
+            (CurlExitCode.PeerFailedVerification, "schannel: error 0x00001000"),
+            Verify(
+                UncomparableConstraints(tag, excluded: true), Host, true,
+                alternativeNames: AlternativeNames(GeneralName(2, Host), UncomparableName(tag, "alpha"))));
+
+    private static byte[] UncomparableConstraints(int tag, bool excluded)
+    {
+        var name = UncomparableName(tag, "alpha");
+        return excluded ? Constraints(excludedName: name) : Constraints(permittedName: name);
+    }
+
+    // A GeneralName x400Address ([3], an ORAddress holding an organization-name) or ediPartyName ([5], a partyName).
+    private static byte[] UncomparableName(int tag, string value)
+    {
+        var writer = new AsnWriter(AsnEncodingRules.DER);
+        using (writer.PushSequence(new Asn1Tag(TagClass.ContextSpecific, tag, true)))
+        using (writer.PushSequence(tag == 3 ? Asn1Tag.Sequence : new Asn1Tag(TagClass.ContextSpecific, 1, true)))
+        {
+            writer.WriteCharacterString(
+                UniversalTagNumber.PrintableString, value, tag == 3 ? new Asn1Tag(TagClass.ContextSpecific, 3) : null);
+        }
+
+        return writer.Encode();
+    }
+
     private static byte[] RegisteredIdConstraints(bool excluded)
     {
         var registeredId = RegisteredId("1.2.3.4");
