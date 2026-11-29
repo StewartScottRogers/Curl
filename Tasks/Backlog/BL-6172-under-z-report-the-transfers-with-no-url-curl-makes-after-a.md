@@ -1,5 +1,5 @@
 ---
-id: BL-6168
+id: BL-6172
 title: Under -Z, report the transfers with no URL curl makes after a skipped --etag-save glob URL
 priority: Low
 assignee: Claude
@@ -10,7 +10,7 @@ requirement: none
 created: 2026-11-29
 completed:
 ---
-# BL-6168 — Under -Z, report the transfers with no URL curl makes after a skipped --etag-save glob URL
+# BL-6172 — Under -Z, report the transfers with no URL curl makes after a skipped --etag-save glob URL
 
 ## Goal
 

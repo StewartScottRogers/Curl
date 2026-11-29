@@ -1,5 +1,5 @@
 ---
-id: BL-6167
+id: BL-6171
 title: Open the -D file of an option group that gets a transfer with no URL after a skipped --etag-save glob
 priority: Low
 assignee: Claude
@@ -10,7 +10,7 @@ requirement: none
 created: 2026-11-29
 completed:
 ---
-# BL-6167 — Open the -D file of an option group that gets a transfer with no URL after a skipped --etag-save glob
+# BL-6171 — Open the -D file of an option group that gets a transfer with no URL after a skipped --etag-save glob
 
 ## Goal
 

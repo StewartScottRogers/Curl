@@ -53,11 +53,11 @@ before `select_next_url` finds no URL for it.
   `UploadsPairedWithUrl` and `EndGroupUrlsAsync`, which restores its previous branches. Not rerun.
 - One `Curl.Console.UnitTests` run after that refactor had one failure,
   `RunAsync_ThreeUrlsToOneOrigin_...` (HTTP/2 multiplexing, 1 minute); it passed alone and in the
-  full fast run. Filed as BL-6166.
-- Filed for what is not copied: BL-6167 (`-D` file of such a group) and BL-6168 (`-Z`).
+  full fast run. Filed as BL-6170.
+- Filed for what is not copied: BL-6171 (`-D` file of such a group) and BL-6172 (`-Z`).
 
 ## Log
 
 - 2026-11-29: Created.
 - 2026-11-29: Backlog -> Doing. Criteria at claim: 2743576a 6062d7e5 584a4d46 3d836d5e.
-- 2026-11-29: Doing -> Done. Without -Z, a skipped --etag-save glob URL now also fails the transfers with no URL curl 8.22.0 makes (exit 3), byte for byte; -Z is BL-6168, the -D file BL-6167.
+- 2026-11-29: Doing -> Done. Without -Z, a skipped --etag-save glob URL now also fails the transfers with no URL curl 8.22.0 makes (exit 3), byte for byte; -Z is BL-6172, the -D file BL-6171.
