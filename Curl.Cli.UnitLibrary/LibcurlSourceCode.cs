@@ -120,17 +120,29 @@ public static partial class LibcurlSourceCode
     /// tool fails to set (<see cref="LibcurlTransfer.SshKnownHostsFileMissing" />) or whose <c>-F</c> form cannot
     /// be built ends the transfers at that option, and one whose <c>-T</c> file cannot be opened ends them after
     /// its option lines, all without its list of options or <c>curl_easy_perform</c>; one that ended before any
-    /// option was set writes nothing (<see cref="LibcurlTransfer.SetupFailure" />).
+    /// option was set writes nothing (<see cref="LibcurlTransfer.SetupFailure" />). The source is the one curl
+    /// writes on the platform this process runs on.
     /// </summary>
     /// <param name="transfers">Each transfer and its facts.</param>
     /// <returns>The source text, every line ending in <c>\n</c>.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="transfers" /> is <see langword="null" />.</exception>
-    public static string Generate(IReadOnlyList<LibcurlTransfer> transfers)
+    public static string Generate(IReadOnlyList<LibcurlTransfer> transfers) => Generate(transfers, OperatingSystem.IsWindows());
+
+    /// <summary>
+    /// Builds the source file as <see cref="Generate(IReadOnlyList{LibcurlTransfer})" /> does, as curl writes it
+    /// on the platform <paramref name="isWindows" /> names: its Windows (Schannel) build writes no
+    /// <c>CURLOPT_CRLFILE</c> or <c>CURLOPT_PROXY_CRLFILE</c> line, its OpenSSL build elsewhere does.
+    /// </summary>
+    /// <param name="transfers">Each transfer and its facts.</param>
+    /// <param name="isWindows">Whether to write the source curl's Windows build writes.</param>
+    /// <returns>The source text, every line ending in <c>\n</c>.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="transfers" /> is <see langword="null" />.</exception>
+    public static string Generate(IReadOnlyList<LibcurlTransfer> transfers, bool isWindows)
     {
         ArgumentNullException.ThrowIfNull(transfers);
 
         LibcurlSourceVariables variables = new();
-        List<string> body = BodyLines(transfers, variables);
+        List<string> body = BodyLines(transfers, variables, isWindows);
         List<string> lines = [.. HeaderLines, .. variables.Declarations];
         if (variables.Initialisations.Count > 0)
         {
@@ -148,12 +160,12 @@ public static partial class LibcurlSourceCode
     /// The lines between <c>curl_easy_init</c> and <c>curl_easy_cleanup</c>: each set-up transfer's, up to the
     /// first whose setup failed part of the way.
     /// </summary>
-    private static List<string> BodyLines(IReadOnlyList<LibcurlTransfer> transfers, LibcurlSourceVariables variables)
+    private static List<string> BodyLines(IReadOnlyList<LibcurlTransfer> transfers, LibcurlSourceVariables variables, bool isWindows)
     {
         List<string> body = [];
         foreach (LibcurlTransfer transfer in transfers.Where(transfer => transfer.SetupFailure != LibcurlSetupFailure.BeforeAnyOption))
         {
-            List<string> transferLines = TransferLines(transfer, variables);
+            List<string> transferLines = TransferLines(transfer, variables, isWindows);
             int failed = transferLines.IndexOf(SetoptsStopHere);
             if (failed >= 0)
             {
@@ -221,7 +233,7 @@ public static partial class LibcurlSourceCode
 
     private static string SetoptMilliseconds(string option, TimeSpan time) => Setopt(option, $"{(long)time.TotalMilliseconds}L");
 
-    private static List<string> TransferLines(LibcurlTransfer transfer, LibcurlSourceVariables variables)
+    private static List<string> TransferLines(LibcurlTransfer transfer, LibcurlSourceVariables variables, bool isWindows)
     {
         CommandLineOptions options = transfer.Options;
         string scheme = SchemeOf(options, transfer.Url);
@@ -234,7 +246,7 @@ public static partial class LibcurlSourceCode
         lines.AddRange(TransferSettingLines(transfer, variables));
         lines.AddRange(SchemeLines(options, scheme, variables));
         lines.AddRange(SshLines(transfer, scheme, variables));
-        lines.AddRange(TlsLines(options));
+        lines.AddRange(TlsLines(options, isWindows));
         lines.AddRange(DnsAndNetworkLines(options, variables));
         lines.AddRange(MailAndSaslLines(options, variables));
         lines.AddRange(MiscellaneousLines(options, variables));
