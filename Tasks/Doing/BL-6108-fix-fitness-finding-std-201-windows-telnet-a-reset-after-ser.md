@@ -46,3 +46,4 @@ The finding, verbatim:
 ## Log
 
 - 2026-11-28: Created from fitness review 2026-11-28T1301.
+- 2026-11-28: Backlog -> Doing. Criteria at claim: eb271d27 69116afe 3d836d5e.
