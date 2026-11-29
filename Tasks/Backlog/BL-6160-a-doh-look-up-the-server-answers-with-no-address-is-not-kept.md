@@ -1,5 +1,5 @@
 ---
-id: BL-6154
+id: BL-6160
 title: A DoH look-up the server answers with no address is not kept as a negative DNS entry
 priority: Low
 assignee: Claude
@@ -10,7 +10,7 @@ requirement: none
 created: 2026-11-29
 completed:
 ---
-# BL-6154 — A DoH look-up the server answers with no address is not kept as a negative DNS entry
+# BL-6160 — A DoH look-up the server answers with no address is not kept as a negative DNS entry
 
 ## Goal
 

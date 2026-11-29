@@ -1,5 +1,5 @@
 ---
-id: BL-6155
+id: BL-6161
 title: An unresolved tunnelling, SOCKS or QUIC destination prints none of curl's Could not resolve -v lines
 priority: Low
 assignee: Claude
@@ -10,7 +10,7 @@ requirement: none
 created: 2026-11-29
 completed:
 ---
-# BL-6155 — An unresolved tunnelling, SOCKS or QUIC destination prints none of curl's Could not resolve -v lines
+# BL-6161 — An unresolved tunnelling, SOCKS or QUIC destination prints none of curl's Could not resolve -v lines
 
 ## Goal
 

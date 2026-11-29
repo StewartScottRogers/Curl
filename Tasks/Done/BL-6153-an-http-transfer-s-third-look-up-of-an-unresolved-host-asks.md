@@ -43,11 +43,11 @@ before changing it.
   host and port, counted in `DnsCache` (shared by `--next` groups, measured). DoH is left uncounted.
 - DoH measured differently from the system resolver (kept from the first failure the server answered,
   never when the requests failed), so the first criterion's "a resolver other than `DnsServerResolver`"
-  holds for every such resolver but DoH. Filed as BL-6154.
+  holds for every such resolver but DoH. Filed as BL-6160.
 - Curl run through `Record-CurlExchange.ps1 -NoServer`: three transfers to an unresolved host, direct and
   through an HTTP forward proxy, now match curl's lines. A `-p` tunnel or `socks5h` proxy now says
   `Negative DNS entry` on the third but writes none of the other resolve lines on any transfer, as before
-  this task. Filed as BL-6155.
+  this task. Filed as BL-6161.
 - Quality: 0 failing members in `Curl.Networking.UnitLibrary`. Fast tests pass on Windows; the new tests
   set `FiltersAddressLiterals` explicitly where it matters, so they do not depend on the platform.
 
