@@ -42,7 +42,7 @@ Measured on Windows with curl 8.22.0 (Schannel):
 - The Context's second measurement does not hold on that build: the second transfer repeats the first's
   lines, which Curl already printed. `Negative DNS entry` starts with the third transfer to a host and
   port (mingw64 8.21.0 starts it with the second). `UdpDatagramConnector` now does the third-on case,
-  also identical to curl for four ports/case mixes, a SOCKS proxy and `--connect-to` (ADR-1502).
+  also identical to curl for four ports/case mixes, a SOCKS proxy and `--connect-to` (ADR-1505).
 - `TcpConnector` has the same third-transfer gap: filed as BL-6153.
 - Quality: the whole `-Library` run hit a 45-minute limit (it reaches nearly every test project), so
   coverage was collected from the three direct test projects and scored with `-SkipTestRun`. It found

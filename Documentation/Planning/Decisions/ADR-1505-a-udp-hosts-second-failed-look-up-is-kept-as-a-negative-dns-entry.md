@@ -1,4 +1,4 @@
-# ADR-1502: A UDP host's second failed look-up is kept as a negative DNS entry
+# ADR-1505: A UDP host's second failed look-up is kept as a negative DNS entry
 
 - Status: Accepted
 - Date: 2026-11-29

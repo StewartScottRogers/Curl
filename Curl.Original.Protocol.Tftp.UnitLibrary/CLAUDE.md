@@ -135,7 +135,7 @@ which a byte stream cannot express. The tests in the matching `.UnitTests` proje
   entry answered (`DatagramOpenResult.IsNegativeDnsCacheEntry`; with the system resolver the
   third transfer to a host and port on, the second only repeating the first's lines) reports
   `Negative DNS entry`, the failure once, both `Could not resolve:` lines and the closing line,
-  for a SOCKS proxy's name too (BL-6140, ADR-1502).
+  for a SOCKS proxy's name too (BL-6140, ADR-1505).
 - `-v` and `--trace` (BL-933): `TftpTransferEvents` reports curl 8.21.0's lines to
   `ITransferContext.Events` once the channel opens - `  Trying <ip>:<port>...`,
   `Established connection to <host> (<ip> port <port>) from  port 0 `, `set timeouts for

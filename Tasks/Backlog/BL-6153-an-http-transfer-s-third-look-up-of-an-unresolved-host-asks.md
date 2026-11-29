@@ -24,7 +24,7 @@ Measured by BL-6140 on curl 8.22.0 (Git for Windows, ucrt64, threaded resolver) 
 `Could not resolve host: x.invalid`, `Could not resolve: x.invalid:80`, `Could not resolve: x.invalid`,
 `closing connection #2`. The count is per host and port, the host compared ignoring case.
 
-ADR-0499 measured two transfers only and concluded the system resolver keeps nothing; ADR-1502 records the
+ADR-0499 measured two transfers only and concluded the system resolver keeps nothing; ADR-1505 records the
 three-transfer measurement, and `UdpDatagramConnector` already follows it. `TcpConnector.CachesFailedLookUp`
 (`Curl.Networking.UnitLibrary/TcpConnector.NameResolution.cs`) caches a failure only for `DnsServerResolver`.
 A SOCKS or HTTP proxy's name follows the same count (measured for a SOCKS proxy through `tftp`). Measure DoH

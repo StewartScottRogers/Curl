@@ -125,7 +125,7 @@ public sealed class UdpDatagramConnector : IDatagramConnector
     /// <para>
     /// A host and port whose look-ups answered no address is kept as a negative DNS entry, as curl
     /// 8.22.0 keeps one: after the second such look-up with the system resolver, after the first
-    /// through a <see cref="DnsServerResolver" />, and never for an exit 43 (ADR-1502). A later open
+    /// through a <see cref="DnsServerResolver" />, and never for an exit 43 (ADR-1505). A later open
     /// for it asks nothing and fails with exit 6, its result marked
     /// <see cref="DatagramOpenResult.IsNegativeDnsCacheEntry" />. A name that is refused or does not
     /// resolve is given, mapped host and port, as <see cref="DatagramOpenResult.UnresolvedHost" />
