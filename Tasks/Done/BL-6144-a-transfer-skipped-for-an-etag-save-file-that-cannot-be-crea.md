@@ -45,7 +45,7 @@ loopback server (`Record-CurlExchange.ps1`) to see which requests are sent and w
   bytes are identical; stderr differs only in measured times and speeds. The `-Z` repro matches (exit 7).
 - Touches widened for `Curl.Cli` (`CommandLineOptions.TakingOverUrlOf`, `UrlOutput`), `Curl.Engine`
   (`TransferPerformer.ReturnTransferId`) and more runner files; no task in Doing named them.
-- The skipped glob URL's second, URL-less transfer is filed as BL-6157.
+- The skipped glob URL's second, URL-less transfer is filed as BL-6162.
 - Gates: build clean, fast tests green after one fix to a new test, `dotnet format` clean on the changed files,
   `Measure-CodeQuality.ps1 -Library Curl.Console, Curl.Cli.UnitLibrary, Curl.Engine.UnitLibrary` 0 failing members.
   CI on Linux and macOS: the new tests use no platform path, error text or certificate.

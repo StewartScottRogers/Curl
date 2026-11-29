@@ -1,5 +1,5 @@
 ---
-id: BL-6157
+id: BL-6162
 title: After a skipped --etag-save transfer of a glob URL, curl also fails a transfer with no URL (exit 3); Curl does not
 priority: Low
 assignee: Claude
@@ -10,7 +10,7 @@ requirement: none
 created: 2026-11-29
 completed:
 ---
-# BL-6157 — After a skipped --etag-save transfer of a glob URL, curl also fails a transfer with no URL (exit 3); Curl does not
+# BL-6162 — After a skipped --etag-save transfer of a glob URL, curl also fails a transfer with no URL (exit 3); Curl does not
 
 ## Goal
 
