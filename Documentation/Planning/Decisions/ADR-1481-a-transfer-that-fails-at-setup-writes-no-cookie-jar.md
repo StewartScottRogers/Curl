@@ -29,8 +29,14 @@ Cases not measured are placed with the nearest measured one: a refused `-T` URL,
 `--etag-save` directory failure, and a `-F` form that fails for another reason, go in the first row;
 a refused `--ech` or `--engine`, and a `-Z` transfer never started, in the second.
 
-Where a second-row transfer never opened its alt-svc cache (a `-Z` batch abandoned for a `-T` file,
-a refused `--interface` or `--ech`), Curl writes no alt-svc file, as before; BL-6122 closes that.
+An `http` or `https` transfer of a `-Z` first batch that is abandoned, or one with a refused
+`--interface` or `--ech`, reads its `--alt-svc` file before it is reported, so the file is written as
+curl writes it: created when missing, and otherwise rewritten with its unexpired entries (BL-6122).
+curl 8.22.0 (mingw, Schannel), measured on Windows on 2026-11-28, does so for `-Z -T` and
+`--interface`, and for a `-Z` transfer set up before a later `--next` group's `-F` file fails; it
+writes none for a `file` URL, nor for an `http` URL after the one that abandoned the batch. That
+build refuses `--ech` while parsing (exit 2, no file), so `--ech` follows `--interface`. A `-Z`
+transfer that was never in the first batch opens no alt-svc cache.
 
 curl also drops the entries already in an `--hsts` file in some second-row cases, because it writes a
 cache it never loaded. Curl keeps what it has read, as before: this decision changes which files are

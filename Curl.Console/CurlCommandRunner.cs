@@ -2261,7 +2261,7 @@ internal sealed class CurlCommandRunner(
     {
         bool batchIsComplete = run.HoldInFirstBatch(
             () => StartNowInParallelAsync(run, dispatch, options, transfer, state),
-            failure => ReportSkippedAsync(dispatch, options, transfer, state, failure));
+            failure => ReportAbandonedInFirstBatchAsync(dispatch, options, transfer, state, failure));
         if (!await UploadFileOpensAsync(transfer.UploadFile).ConfigureAwait(false))
         {
             stateWhoseSetupAbandonedFirstBatch = state;
@@ -2816,13 +2816,43 @@ internal sealed class CurlCommandRunner(
         }
 
         state.EndedBeforeBeingPerformed = true;
-        if (!TryResolveTransferUrl(options, transfer.Url, transfer.UploadFile, out string transferUrl))
-        {
-            transferUrl = UrlSchemeGuesser.AddScheme(transfer.Url, options.DefaultProtocol);
-        }
-
-        return ReportAsync(dispatch, options, transfer, state, skipped, transfer.Url, transferUrl);
+        return ReportAsync(dispatch, options, transfer, state, skipped, transfer.Url, UnperformedTransferUrlOf(options, transfer));
     }
+
+    /// <summary>
+    /// Writes the report of a transfer held in a <c>-Z</c> run's abandoned first batch
+    /// (<see cref="ReportSkippedAsync" />), after reading its <c>--alt-svc</c> file
+    /// (<see cref="OpenAltSvcCacheAsync" />), so the report's cleanup writes it, as curl 8.22.0 does for each transfer
+    /// it had set up (measured 2026-11-28, BL-6122).
+    /// </summary>
+    /// <param name="dispatch">What the transfer would have gone through, with its cookies.</param>
+    /// <param name="options">The transfer's option group.</param>
+    /// <param name="transfer">The transfer.</param>
+    /// <param name="state">The transfer's state.</param>
+    /// <param name="failure">The failure that abandoned the batch.</param>
+    /// <returns>A task that completes when the report is written.</returns>
+    private async Task ReportAbandonedInFirstBatchAsync(
+        TransferDispatch dispatch,
+        CommandLineOptions options,
+        UrlTransfer transfer,
+        RunningTransferState state,
+        TransferResult failure)
+    {
+        await OpenAltSvcCacheAsync(options, state, UnperformedTransferUrlOf(options, transfer)).ConfigureAwait(false);
+        await ReportSkippedAsync(dispatch, options, transfer, state, failure).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Gives the URL a transfer that was never performed would have transferred: resolved as
+    /// <see cref="TryResolveTransferUrl" /> does, or, for a <c>-T</c> URL that cannot be parsed, only given a scheme.
+    /// </summary>
+    /// <param name="options">The transfer's option group.</param>
+    /// <param name="transfer">The transfer.</param>
+    /// <returns>The URL.</returns>
+    private static string UnperformedTransferUrlOf(CommandLineOptions options, UrlTransfer transfer) =>
+        TryResolveTransferUrl(options, transfer.Url, transfer.UploadFile, out string transferUrl)
+            ? transferUrl
+            : UrlSchemeGuesser.AddScheme(transfer.Url, options.DefaultProtocol);
 
     /// <summary>
     /// Records, under <c>-Z</c> and holding the run's <see cref="writeGate" />, a failure that ends the
@@ -3161,6 +3191,7 @@ internal sealed class CurlCommandRunner(
         if (TransferPerformer.RefuseMalformedSetopt(EasyOptionsFromCommandLine.NetworkOf(options), EasyOptionsFromCommandLine.TransferSettingsOf(options), eventsBeforeConnecting) is { } setoptFailure)
         {
             Running.EndedBeforeBeingPerformed = true;
+            await OpenAltSvcCacheAsync(options, Running, transferUrl).ConfigureAwait(false);
             return (setoptFailure, transferUrl);
         }
 
@@ -3172,7 +3203,7 @@ internal sealed class CurlCommandRunner(
         }
 
         EasyHttpOptions http = EasyOptionsFromCommandLine.HttpOf(options);
-        await transferPerformer.OpenAltSvcCacheAsync(Running, EasyOptionsFromCommandLine.TransferSettingsOf(options), EasyOptionsFromCommandLine.NetworkOf(options), http, transferUrl, fileSystem, diagnosticLog, altSvcUsesOverHttp).ConfigureAwait(false);
+        await OpenAltSvcCacheAsync(options, Running, transferUrl).ConfigureAwait(false);
         transferUrl = await TransferPerformer.SwitchToHttpsForHstsAsync(Hsts, EasyOptionsFromCommandLine.TransferSettingsOf(options), EasyOptionsFromCommandLine.NetworkOf(options), http, transferUrl, fileSystem, eventsBeforeConnecting).ConfigureAwait(false);
         Running.TransferId = transfer.TransferId;
         Running.RequestUrl = WriteOutRequestUrl(options, transferUrl, givenUrl);
@@ -3180,6 +3211,17 @@ internal sealed class CurlCommandRunner(
             .ConfigureAwait(false);
         return (result, transferUrl);
     }
+
+    /// <summary>
+    /// Gives an <c>http</c> or <c>https</c> transfer of a group with <c>--alt-svc</c> its alt-svc cache, its file
+    /// read now (<see cref="TransferPerformer.OpenAltSvcCacheAsync" />), which the transfer's cleanup writes back.
+    /// </summary>
+    /// <param name="options">The transfer's option group.</param>
+    /// <param name="state">The transfer's state, which keeps the cache.</param>
+    /// <param name="transferUrl">The URL transferred, or that would have been.</param>
+    /// <returns>A task that completes when the file is read.</returns>
+    private Task OpenAltSvcCacheAsync(CommandLineOptions options, RunningTransferState state, string transferUrl) =>
+        transferPerformer.OpenAltSvcCacheAsync(state, EasyOptionsFromCommandLine.TransferSettingsOf(options), EasyOptionsFromCommandLine.NetworkOf(options), EasyOptionsFromCommandLine.HttpOf(options), transferUrl, fileSystem, diagnosticLog, altSvcUsesOverHttp);
 
     /// <summary>
     /// Gives a URL typed without a scheme the <c>--proto-default</c> scheme or the one

@@ -202,8 +202,10 @@ cannot be opened or made, whose URL cannot be parsed (exit 3), or that is refuse
 are set (a `-T` URL, remote name, IPFS or `--etag-save` directory failure) writes no `-c` jar, no
 `--alt-svc` file and no `--hsts` file; one never performed (a `-T` file that cannot be opened, a
 refused `--interface`, `--ech`, `--engine` or too-long `-b` string, a `-Z` transfer never started)
-or skipped by `--skip-existing` writes no jar but still writes its `--hsts` file, and its
-`--alt-svc` file if it got far enough to read it.
+or skipped by `--skip-existing` writes no jar but still writes its `--hsts` file. Such an `http`
+or `https` transfer reads and writes its `--alt-svc` file too (a `-Z` first batch's abandoned
+transfers and a refused `--interface` or `--ech` included, BL-6122), except a `-Z` transfer the
+ended run reports without having held it in the first batch, which opens no alt-svc cache.
 `-D -` sends the handler's header lines to standard output and `-D %` to standard error, even
 under `-s` - the stream the runner was given, or a `--stderr` file, but never standard output
 for `--stderr -`, as curl 8.21.0's `freopen`ed C `stderr` does (BL-1815); any other `-D` name is opened
