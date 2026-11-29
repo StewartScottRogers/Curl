@@ -41,3 +41,4 @@ Measured on Windows with curl 8.22.0 (Schannel):
 ## Log
 
 - 2026-11-28: Created.
+- 2026-11-29: Backlog -> Doing. Criteria at claim: 9711d93e 29d36d66 d08bff81 3d836d5e.
