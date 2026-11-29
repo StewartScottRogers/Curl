@@ -41,3 +41,4 @@ datagram connector `EngineComposition` gives the handler.
 ## Log
 
 - 2026-11-28: Created.
+- 2026-11-29: Backlog -> Doing. Criteria at claim: 407d9725 30d6daac d08bff81 3d836d5e.
