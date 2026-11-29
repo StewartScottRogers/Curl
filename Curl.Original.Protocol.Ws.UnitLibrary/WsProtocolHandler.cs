@@ -634,6 +634,14 @@ public sealed class WsProtocolHandler(
             result = TransferResult.Failure(failure.ExitCode, failure.Message, receiver.BytesReceived);
             isFrameViolation = failure.IsFrameViolation;
         }
+        catch (OperationCanceledException cancelled)
+        {
+            // -m ends the frames with no result: the engine reads the report, its first byte the 101's, from the
+            // cancellation, as curl 8.22.0 times it (measured, BL-6101, BL-6141).
+            TransferReport framesReport = FramesReport(report, receiver, uploaded);
+            cancelled.Data[CancelledReportDataKey] = framesReport with { Timings = framesReport.Timings! with { Completed = context.TimeProvider.GetTimestamp() } };
+            throw;
+        }
         finally
         {
             PerformConnection?.Close();
@@ -642,17 +650,21 @@ public sealed class WsProtocolHandler(
         ReportFailure(context.Events, result, isFrameViolation);
 
         context.Progress.ReportTransferDone();
-        return result with
-        {
-            Report = report with
-            {
-                RequestSize = report.RequestSize + uploaded + receiver.BytesSent,
-                DownloadSize = receiver.BytesReceived,
-                DeliveredSize = receiver.BytesDelivered,
-                UploadSize = uploaded,
-            },
-        };
+        return result with { Report = FramesReport(report, receiver, uploaded) };
     }
+
+    /// <summary>The key the engine reads a cancelled transfer's report from, spelled as <c>EndPointReportingProtocolHandler.ReportDataKey</c> spells it.</summary>
+    private const string CancelledReportDataKey = "Curl.Engine.TransferReport";
+
+    // The upgrade's report with the sizes the frames exchanged so far add to it.
+    private static TransferReport FramesReport(TransferReport report, WsFrameReceiver receiver, long uploaded) =>
+        report with
+        {
+            RequestSize = report.RequestSize + uploaded + receiver.BytesSent,
+            DownloadSize = receiver.BytesReceived,
+            DeliveredSize = receiver.BytesDelivered,
+            UploadSize = uploaded,
+        };
 
     /// <summary>
     /// Sends <see cref="ITransferContext.Upload" /> read by read as curl 8.22.0's <c>cr_ws_read</c> does
