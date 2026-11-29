@@ -75,6 +75,19 @@ internal sealed class RunningTransferState(
     internal bool SkippedExistingOutputFile { get; set; }
 
     /// <summary>
+    /// Gets or sets whether the transfer ended before curl handed its options to libcurl (a <c>-F</c> or <c>-D</c> file
+    /// or an output file that cannot be opened, a URL curl cannot parse), so its report writes no <c>-c</c> jar,
+    /// <c>--alt-svc</c> file or <c>--hsts</c> file (BL-6109).
+    /// </summary>
+    internal bool EndedBeforeLibcurlWasSetUp { get; set; }
+
+    /// <summary>
+    /// Gets or sets whether the transfer ended without being performed (a <c>-T</c> file that cannot be opened, a
+    /// refused option, a <c>-Z</c> transfer never started), so its report writes no <c>-c</c> jar (BL-6109).
+    /// </summary>
+    internal bool EndedBeforeBeingPerformed { get; set; }
+
+    /// <summary>
     /// Gets or sets the output file the transfer opened, which <c>--remove-on-error</c> deletes when
     /// it fails; <see langword="null" /> while no file was opened.
     /// </summary>

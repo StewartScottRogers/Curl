@@ -424,6 +424,28 @@ public sealed class OcspStapleVerifierTests
     }
 
     [TestMethod]
+    [DataRow(true, false, OcspStapleStatus.ResponderNotAuthorised)]
+    [DataRow(true, true, OcspStapleStatus.Good)]
+    [DataRow(false, false, OcspStapleStatus.Good)]
+    [DataRow(false, true, OcspStapleStatus.Good)]
+    public void TheSchannelRevocationCheckRefusesAResponderWithADistributionPointAndNoOcspNoCheck(bool distributionPoint, bool noCheck, OcspStapleStatus expected)
+    {
+        using OcspTestPki pki = new();
+        using ECDsa responderKey = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+        using X509Certificate2 responder = pki.IssueRevocableResponder(responderKey, distributionPoint, noCheck);
+        byte[] response = Delegated(pki, responder, responderKey).Build();
+        Diagnostics.Arrange("responder", $"CRL distribution point {distributionPoint}, ocsp-nocheck {noCheck}");
+
+        OcspStapleStatus schannel = OcspStapleVerifier.VerifyForSchannelRevocationCheck(response, pki.Chain, Now).Status;
+        OcspStapleStatus certStatus = OcspStapleVerifier.Verify(response, pki.Chain, Now).Status;
+
+        Diagnostics.Assert("Schannel status", expected, schannel);
+        Diagnostics.Assert("--cert-status status", OcspStapleStatus.Good, certStatus);
+        Assert.AreEqual(expected, schannel);
+        Assert.AreEqual(OcspStapleStatus.Good, certStatus);
+    }
+
+    [TestMethod]
     public void TheSchannelRevocationCheckAcceptsANotYetValidResponderButNoExpiredOne()
     {
         using OcspTestPki pki = new();

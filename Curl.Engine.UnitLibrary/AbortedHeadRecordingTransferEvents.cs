@@ -24,6 +24,8 @@ internal sealed class AbortedHeadRecordingTransferEvents(ITransferEvents inner) 
     private long requestSize;
     private long downloadSize;
     private int connectionCount;
+    // Whether a connection was opened or reused: until one is, every response head is a proxy's reply to a CONNECT.
+    private bool reachedConnection;
     private IPEndPoint? firstLocalEndPoint;
     private IPEndPoint? firstRemoteEndPoint;
 
@@ -39,10 +41,19 @@ internal sealed class AbortedHeadRecordingTransferEvents(ITransferEvents inner) 
             : result;
 
     // What was recorded fills what a watchdog's report lacks, as the larger count, so a -m that ends a transfer keeps its sizes (BL-5613).
-    private TransferReport MergedInto(TransferReport report) => report with
+    // A report with a CONNECT status but no connection reached ended inside the tunnel, as a TLS handshake does: the
+    // heads recorded are the proxy's, whose status is %{http_connect}'s and never %{response_code}'s (STD-238).
+    private TransferReport MergedInto(TransferReport report) =>
+        reachedConnection || report.ProxyConnectResponseCode == 0
+            ? WithSizesInto(report) with
+            {
+                ResponseCode = Math.Max(report.ResponseCode, responseCode),
+                HttpVersion = report.HttpVersion ?? httpVersion,
+            }
+            : WithSizesInto(report);
+
+    private TransferReport WithSizesInto(TransferReport report) => report with
     {
-        ResponseCode = Math.Max(report.ResponseCode, responseCode),
-        HttpVersion = report.HttpVersion ?? httpVersion,
         HeaderSize = Math.Max(report.HeaderSize, headerSize),
         RequestSize = Math.Max(report.RequestSize, requestSize),
         DownloadSize = Math.Max(report.DownloadSize, downloadSize),
@@ -65,6 +76,7 @@ internal sealed class AbortedHeadRecordingTransferEvents(ITransferEvents inner) 
         responseCode = 0;
         httpVersion = null;
         countsHeaderBytes = false;
+        reachedConnection = true;
         connectionCount++;
         if (connectionCount == 1)
         {
@@ -76,7 +88,11 @@ internal sealed class AbortedHeadRecordingTransferEvents(ITransferEvents inner) 
     }
 
     /// <inheritdoc />
-    public void ReportConnectionReused(ConnectionReusedEvent reused) => inner.ReportConnectionReused(reused);
+    public void ReportConnectionReused(ConnectionReusedEvent reused)
+    {
+        reachedConnection = true;
+        inner.ReportConnectionReused(reused);
+    }
 
     /// <inheritdoc />
     public void ReportTlsHandshake(TlsHandshakeEvent handshake) => inner.ReportTlsHandshake(handshake);

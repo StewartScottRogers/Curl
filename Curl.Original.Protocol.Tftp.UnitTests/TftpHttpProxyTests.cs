@@ -215,8 +215,144 @@ public sealed class TftpHttpProxyTests
         Assert.AreEqual("Send failure: Socket is not connected", result.ErrorMessage);
         Diagnostics.Assert("proxyConnector Targets count", 0, proxyConnector.Targets.Count);
         Assert.IsEmpty(proxyConnector.Targets);
-        Diagnostics.Assert("datagramConnector Opens count", 0, datagramConnector.Opens.Count);
+        // The one open resolves the proxy's name (BL-6103); none reaches the server.
+        Diagnostics.Assert("datagramConnector opens", "127.0.0.1:18398", string.Join(",", datagramConnector.Opens.Select(open => $"{open.Host}:{open.Port}")));
+        CollectionAssert.AreEqual(new[] { ("127.0.0.1", 18398) }, datagramConnector.Opens);
+    }
+
+    [TestMethod]
+    [DataRow(ProxyKind.Socks4)]
+    [DataRow(ProxyKind.Socks4a)]
+    [DataRow(ProxyKind.Socks5)]
+    [DataRow(ProxyKind.Socks5Hostname)]
+    public async Task ExecuteAsync_SocksProxyNameDoesNotResolve_FailsWithCouldNotResolveProxy(ProxyKind kind)
+    {
+        // Measured (BL-6103): curl 8.22.0 -sS -x socks5://nonexistent.invalid:1 tftp://127.0.0.1:1/x,
+        // the other SOCKS kinds and a URL with no file name exit 5.
+        var proxyResolver = new RecordingDatagramConnector(
+            DatagramOpenResult.Failed(CurlExitCode.CouldntResolveHost, "Could not resolve host: nonexistent.invalid"));
+        var datagramConnector = DatagramConnector();
+
+        var result = await Execute(
+            new TftpProtocolHandler(datagramConnector, socksProxyConnector: proxyResolver),
+            Context("tftp://127.0.0.1:1/", new ProxyEndpoint(kind, "nonexistent.invalid", 1, null)));
+
+        Diagnostics.Assert("ExitCode", CurlExitCode.CouldntResolveProxy, result.ExitCode);
+        Assert.AreEqual(CurlExitCode.CouldntResolveProxy, result.ExitCode);
+        Diagnostics.Assert("ErrorMessage", "Could not resolve proxy: nonexistent.invalid", result.ErrorMessage);
+        Assert.AreEqual("Could not resolve proxy: nonexistent.invalid", result.ErrorMessage);
+        CollectionAssert.AreEqual(new[] { ("nonexistent.invalid", 1) }, proxyResolver.Opens);
         Assert.IsEmpty(datagramConnector.Opens);
+    }
+
+    [TestMethod]
+    public async Task ExecuteAsync_SocksProxyNameTooLongToReport_CutsTheMessageToCurlsErrorBuffer()
+    {
+        // The connector cuts its "host" message to 255 characters (ADR-0072); "proxy" is one longer.
+        var hostMessage = ("Could not resolve host: " + new string('a', 300))[..255];
+        var proxyResolver = new RecordingDatagramConnector(DatagramOpenResult.Failed(CurlExitCode.CouldntResolveHost, hostMessage));
+
+        var result = await Execute(
+            new TftpProtocolHandler(DatagramConnector(), socksProxyConnector: proxyResolver),
+            Context("tftp://example.com/f", new ProxyEndpoint(ProxyKind.Socks5, new string('a', 300), 1080, null)));
+
+        var expected = "Could not resolve proxy: " + new string('a', 230);
+        Diagnostics.Assert("ErrorMessage", expected, result.ErrorMessage);
+        Assert.AreEqual(expected, result.ErrorMessage);
+    }
+
+    [TestMethod]
+    public async Task ExecuteAsync_SocksProxyChannelFailsOtherThanResolving_ReturnsConnectorsFailureUnchanged()
+    {
+        const string badServers = "Could not resolve host: proxy.example (Misformatted domain name)";
+        var proxyResolver = new RecordingDatagramConnector(DatagramOpenResult.Failed(CurlExitCode.BadFunctionArgument, badServers));
+
+        var result = await Execute(
+            new TftpProtocolHandler(DatagramConnector(), socksProxyConnector: proxyResolver),
+            Context("tftp://example.com/f", new ProxyEndpoint(ProxyKind.Socks5, "proxy.example", 1080, null)));
+
+        Diagnostics.Assert("ExitCode", CurlExitCode.BadFunctionArgument, result.ExitCode);
+        Assert.AreEqual(CurlExitCode.BadFunctionArgument, result.ExitCode);
+        Diagnostics.Assert("ErrorMessage", badServers, result.ErrorMessage);
+        Assert.AreEqual(badServers, result.ErrorMessage);
+    }
+
+    [TestMethod]
+    public async Task ExecuteAsync_SocksProxyNameDoesNotResolve_ReportsCurlsLinesAndAProxyUsed()
+    {
+        // Measured (BL-6124): curl 8.22.0 -sS -v -x socks5://nonexistent.invalid:1 tftp://127.0.0.1:1/x.
+        var proxyResolver = new RecordingDatagramConnector(
+            DatagramOpenResult.Failed(CurlExitCode.CouldntResolveHost, "Could not resolve host: nonexistent.invalid").WithConnectionNumber(3));
+        var events = new RecordingTransferEvents();
+
+        var result = await Execute(
+            new TftpProtocolHandler(DatagramConnector(), socksProxyConnector: proxyResolver),
+            Context("tftp://127.0.0.1:1/x", new ProxyEndpoint(ProxyKind.Socks5, "nonexistent.invalid", 1, null), events: events));
+
+        CollectionAssert.AreEqual(
+            new[]
+            {
+                "Could not resolve proxy: nonexistent.invalid",
+                "Could not resolve proxy: nonexistent.invalid",
+                "Could not resolve: nonexistent.invalid:1",
+                "closing connection #3",
+            },
+            events.Steps);
+        Assert.IsTrue(result.Report?.UsedProxy);
+        Assert.IsNull(result.Report?.Timings);
+    }
+
+    [TestMethod]
+    public async Task ExecuteAsync_SocksProxyResolves_ReportsCurlsLinesAProxyUsedAndTimes()
+    {
+        // Measured (BL-6124): curl 8.22.0 -sS -v -x socks5://127.0.0.1:1 tftp://127.0.0.1:1/x.
+        var proxyResolver = new RecordingDatagramConnector(
+            DatagramOpenResult.Opened(new ScriptedDatagramChannel(new IPEndPoint(IPAddress.Loopback, 1), [])).WithConnectionNumber(2));
+        var events = new RecordingTransferEvents();
+
+        var result = await Execute(
+            new TftpProtocolHandler(DatagramConnector(), socksProxyConnector: proxyResolver),
+            Context("tftp://127.0.0.1:1/x", new ProxyEndpoint(ProxyKind.Socks5, "127.0.0.1", 1, null), events: events));
+
+        CollectionAssert.AreEqual(
+            new[]
+            {
+                "  Trying 127.0.0.1:1...",
+                "Send failure: Socket is not connected",
+                "Failed to send SOCKS request: Failed sending data to the peer",
+                "closing connection #2",
+            },
+            events.Steps);
+        Assert.IsTrue(result.Report?.UsedProxy);
+        var timings = result.Report?.Timings;
+        Assert.IsNotNull(timings);
+        Assert.IsNotNull(timings.Connect?.NameResolved);
+        Assert.IsNull(timings.Connect.Connected);
+        Assert.AreEqual(timings.Completed, timings.RequestReady);
+        Assert.AreEqual(timings.Completed, timings.RequestSent);
+        Assert.AreEqual(timings.Completed, timings.FirstByteReceived);
+    }
+
+    [TestMethod]
+    public async Task ExecuteAsync_SocksProxyResolves_ReportsTheProxysResolveBeforeTheTryingLine()
+    {
+        // Measured (BL-6136): curl 8.22.0 -sS -v -x socks5h://localhost:1 tftp://127.0.0.1:1/x writes
+        // "Host localhost:1 was resolved." and the address lines before "  Trying [::1]:1...".
+        var proxyResolver = new RecordingDatagramConnector(
+            DatagramOpenResult.Opened(new ScriptedDatagramChannel(new IPEndPoint(IPAddress.IPv6Loopback, 1), [])));
+        var events = new RecordingTransferEvents();
+        var handler = new TftpProtocolHandler(DatagramConnector(), socksProxyConnector: proxyResolver)
+        {
+            ReportSocksProxyResolve = (host, port, transferEvents, _) =>
+            {
+                transferEvents.ReportInfo($"resolve {host}:{port}");
+                return ValueTask.CompletedTask;
+            },
+        };
+
+        await Execute(handler, Context("tftp://127.0.0.1:1/x", new ProxyEndpoint(ProxyKind.Socks5Hostname, "localhost", 1, null), events: events));
+
+        CollectionAssert.AreEqual(new[] { "resolve localhost:1", "  Trying [::1]:1..." }, events.Steps.Take(2).ToArray());
     }
 
     [TestMethod]
@@ -362,12 +498,12 @@ public sealed class TftpHttpProxyTests
             new IPEndPoint(IPAddress.Loopback, 69),
             [([0, 3, 0, 1, (byte)'x'], new IPEndPoint(IPAddress.Loopback, 50123))])));
 
-    private TransferContext Context(string url, ProxyEndpoint? proxy, HttpRequestOptions? http = null)
+    private TransferContext Context(string url, ProxyEndpoint? proxy, HttpRequestOptions? http = null, ITransferEvents? events = null)
     {
         Diagnostics.Arrange("url", url);
         Diagnostics.Arrange("proxy", proxy is null ? "(none)" : $"{proxy.Kind} {proxy.Host}:{proxy.Port}, credential user {proxy.Credential?.UserName ?? "(none)"}");
         Diagnostics.Arrange("user agent option", http is null ? "(default)" : http.UserAgent is null ? "(default)" : $"\"{http.UserAgent}\"");
-        return new() { Url = CurlUrl.Parse(url), Output = new MemoryStream(), Proxy = proxy, Http = http };
+        return new() { Url = CurlUrl.Parse(url), Output = new MemoryStream(), Proxy = proxy, Http = http, Events = events ?? new RecordingTransferEvents() };
     }
 
     private async Task<TransferResult> Execute(TftpProtocolHandler handler, TransferContext context, RecordingConnection? connection = null)

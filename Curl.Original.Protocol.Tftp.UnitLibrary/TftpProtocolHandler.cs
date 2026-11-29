@@ -52,6 +52,7 @@ namespace Curl.Original.Protocol.Tftp;
 /// lines to <see cref="ITransferContext.Events" />: the connect lines, the timeouts, the
 /// options an OACK carried, a retransmission, an ERROR packet's text, each downloaded
 /// block as data received, and the connection's shutdown (<see cref="TftpTransferEvents" />).
+/// A host that does not resolve reports curl 8.22.0's lines for it (measured, BL-6135).
 /// </para>
 /// <para>
 /// A download or an upload re-sends its last packet to a silent server on curl's
@@ -77,10 +78,18 @@ namespace Curl.Original.Protocol.Tftp;
 /// the connector's code and message unchanged.
 /// </para>
 /// <para>
-/// Through a SOCKS proxy (any other kind) nothing is sent at all and the transfer ends with
-/// exit 97 <c>Send failure: Socket is not connected</c>, before the file name is checked:
-/// curl 8.21.0's Schannel build tries to send the SOCKS greeting on the unconnected UDP
-/// socket (ADR-0096; measured by BL-398).
+/// Through a SOCKS proxy (any other kind) nothing is sent at all, and the file name is not
+/// checked. The proxy's name is resolved first, by opening a channel to the proxy over
+/// <paramref name="socksProxyConnector" /> and closing it unused: a name that does not resolve
+/// is exit 5 <c>Could not resolve proxy: name</c> (measured with curl 8.22.0, BL-6103), and
+/// any other failed open is returned with the connector's code and message. Otherwise the
+/// transfer ends with exit 97 <c>Send failure: Socket is not connected</c>: curl 8.21.0's
+/// Schannel build tries to send the SOCKS greeting on the unconnected UDP socket (ADR-0096;
+/// measured by BL-398). Before exit 97's lines <see cref="ReportSocksProxyResolve" /> reports the
+/// proxy's resolve and DNS cache lines (ADR-1498). Both failures report their <c>-v</c> lines to
+/// <see cref="ITransferContext.Events" /> and mark the report as having used a proxy; exit 97's
+/// report also times the proxy's name lookup and the transfer's end (measured with curl 8.22.0,
+/// BL-6124).
 /// </para>
 /// </remarks>
 /// <param name="proxyConnector">
@@ -91,10 +100,16 @@ namespace Curl.Original.Protocol.Tftp;
 /// The encoding a proxy credential is base64-encoded from, the platform's (ADR-0059);
 /// UTF-8 when <see langword="null" />.
 /// </param>
+/// <param name="socksProxyConnector">
+/// Opens the channel that resolves a SOCKS proxy's name, apart from
+/// <paramref name="connector" /> so that a caller recording the server's channel does not record
+/// the proxy's; <paramref name="connector" /> when <see langword="null" />.
+/// </param>
 public sealed class TftpProtocolHandler(
     IDatagramConnector connector,
     IConnector? proxyConnector = null,
-    Encoding? proxyCredentialEncoding = null) : IProtocolHandler
+    Encoding? proxyCredentialEncoding = null,
+    IDatagramConnector? socksProxyConnector = null) : IProtocolHandler
 {
     /// <summary>The user name or password held a byte below 0x20 (exit 43), curl 8.22.0's text (BL-2179).</summary>
     private const string CredentialsHaveControlCode = "control code detected in credentials";
@@ -105,12 +120,25 @@ public sealed class TftpProtocolHandler(
     /// <summary>What curl 8.21.0's Schannel build reports for a <c>tftp://</c> URL through a SOCKS proxy (measured by BL-398).</summary>
     private const string SocksProxyFailureMessage = "Send failure: Socket is not connected";
 
+    /// <summary>The most characters curl's error buffer holds of a message (ADR-0072).</summary>
+    private const int LongestErrorMessage = 255;
+
     private static readonly string[] Schemes = ["tftp"];
 
     private readonly IDatagramConnector connector =
         connector ?? throw new ArgumentNullException(nameof(connector));
 
     private readonly Encoding proxyCredentialEncoding = proxyCredentialEncoding ?? Encoding.UTF8;
+
+    private readonly IDatagramConnector socksProxyConnector = socksProxyConnector ?? connector;
+
+    /// <summary>
+    /// Reports curl's resolve and DNS cache <c>-v</c> lines for a SOCKS proxy that resolved, given its host,
+    /// port, the transfer's events and cancellation, before its <c>Trying</c> line (BL-6136). It reports
+    /// nothing by default.
+    /// </summary>
+    public Func<string, int, ITransferEvents, CancellationToken, ValueTask> ReportSocksProxyResolve { get; init; } =
+        static (_, _, _, _) => ValueTask.CompletedTask;
 
     /// <inheritdoc />
     public IReadOnlyCollection<string> SupportedSchemes => Schemes;
@@ -155,8 +183,53 @@ public sealed class TftpProtocolHandler(
             null => await TransferFileAsync(context, port, startTimestamp).ConfigureAwait(false),
             { Kind: ProxyKind.Http or ProxyKind.Http10 or ProxyKind.Https } proxy =>
                 await FailThroughHttpProxyAsync(context, proxy, port).ConfigureAwait(false),
-            _ => TransferResult.Failure(CurlExitCode.Proxy, SocksProxyFailureMessage),
+            { } proxy => await FailThroughSocksProxyAsync(context, proxy, startTimestamp).ConfigureAwait(false),
         };
+    }
+
+    // Resolves the SOCKS proxy's name, sends nothing, and fails as curl does.
+    private async ValueTask<TransferResult> FailThroughSocksProxyAsync(ITransferContext context, ProxyEndpoint proxy, long startTimestamp)
+    {
+        var opened = await socksProxyConnector
+            .OpenAsync(proxy.Host, proxy.Port, context.CancellationToken)
+            .ConfigureAwait(false);
+        var events = new TftpTransferEvents(context.Events);
+        if (opened.Channel is not { } channel)
+        {
+            return opened.ExitCode == CurlExitCode.CouldntResolveHost
+                ? FailToResolveSocksProxy(events, proxy, opened)
+                : TransferResult.Failure(opened.ExitCode, opened.ErrorMessage!);
+        }
+
+        var proxyResolved = context.TimeProvider.GetTimestamp();
+        await using (channel.ConfigureAwait(false))
+        {
+            await ReportSocksProxyResolve(proxy.Host, proxy.Port, context.Events, context.CancellationToken).ConfigureAwait(false);
+            events.SocksGreetingNotSent(channel.ServerEndPoint, SocksProxyFailureMessage, opened.ConnectionNumber);
+        }
+
+        // curl times the proxy's name lookup, never a connect, and stamps the later phases at the end (BL-6124).
+        var completed = context.TimeProvider.GetTimestamp();
+        var timings = new TransferTimings(
+            startTimestamp, new ConnectTimings(startTimestamp, proxyResolved, null, null), completed, completed, completed, completed);
+        var report = new TransferReport { UsedProxy = true, Timings = timings };
+        return TransferResult.Failure(CurlExitCode.Proxy, SocksProxyFailureMessage) with { Report = report };
+    }
+
+    // Reports curl's -v lines for a SOCKS proxy whose name does not resolve, and fails with exit 5.
+    private static TransferResult FailToResolveSocksProxy(TftpTransferEvents events, ProxyEndpoint proxy, DatagramOpenResult opened)
+    {
+        var message = AsProxyResolveFailure(opened.ErrorMessage!);
+        events.NameNotResolved(message, proxy.Host, proxy.Port, opened.ConnectionNumber);
+        var report = new TransferReport { UsedProxy = true };
+        return TransferResult.Failure(CurlExitCode.CouldntResolveProxy, message) with { Report = report };
+    }
+
+    // The connector names the host it could not resolve a "host"; curl names a proxy a "proxy".
+    private static string AsProxyResolveFailure(string hostFailure)
+    {
+        var message = hostFailure.Replace("Could not resolve host: ", "Could not resolve proxy: ", StringComparison.Ordinal);
+        return message[..Math.Min(message.Length, LongestErrorMessage)];
     }
 
     // Downloads or uploads the URL's file over a datagram channel to the server.
@@ -175,8 +248,7 @@ public sealed class TftpProtocolHandler(
         var events = new TftpTransferEvents(context.Events);
         if (opened.Channel is not { } channel)
         {
-            return RefusalBeforeConnecting(file, opened, events)
-                ?? TransferResult.Failure(opened.ExitCode, opened.ErrorMessage!);
+            return FailToOpen(file, opened, events, context.Url.IdnHost, port);
         }
 
         events.Connected(context.Url.IdnHost, channel.ServerEndPoint);
@@ -190,6 +262,20 @@ public sealed class TftpProtocolHandler(
 
         events.ShuttingDown(opened.ConnectionNumber);
         return result;
+    }
+
+    // The failure of a channel to the server that did not open, after curl's -v lines for a host
+    // that does not resolve.
+    private static TransferResult FailToOpen(
+        TftpRequestFile file, DatagramOpenResult opened, TftpTransferEvents events, string host, int port)
+    {
+        if (opened.ExitCode == CurlExitCode.CouldntResolveHost)
+        {
+            events.NameNotResolved(opened.ErrorMessage!, host, port, opened.ConnectionNumber);
+        }
+
+        return RefusalBeforeConnecting(file, opened, events)
+            ?? TransferResult.Failure(opened.ExitCode, opened.ErrorMessage!);
     }
 
     // curl's UDP socket opens without contacting the server, so the file name checks of its

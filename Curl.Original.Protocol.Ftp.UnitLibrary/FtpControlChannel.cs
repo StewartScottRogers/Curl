@@ -136,10 +136,24 @@ internal sealed class FtpControlChannel(IConnection connection, ITransferEvents 
     public bool HasBufferedNegativeReply => bufferStart < bufferEnd && buffer[bufferStart] > (byte)'3';
 
     /// <summary>
-    /// Gets the bytes read from the connection past the last reply, which the next transfer on a
-    /// kept connection reads first (BL-1981).
+    /// Takes what the next user of a kept connection reads before anything more from it: the
+    /// bytes read past the last reply (BL-1981), or, when a read
+    /// <see cref="WaitForBytesAsync" /> started is still running, the bytes that read will give,
+    /// so no reply goes to a reader nothing listens to (BL-6138).
     /// </summary>
-    public byte[] UnreadBytes => buffer[bufferStart..bufferEnd];
+    /// <returns>The bytes, completed unless that read still runs; empty when the connection ends.</returns>
+    public Task<byte[]> TakeUnreadBytesAsync()
+    {
+        Task<bool>? fill = pendingFill;
+        pendingFill = null;
+        return fill is { IsCompleted: false } ? BytesReadByAsync(fill) : Task.FromResult(buffer[bufferStart..bufferEnd]);
+    }
+
+    private async Task<byte[]> BytesReadByAsync(Task<bool> fill)
+    {
+        await fill.ConfigureAwait(false);
+        return buffer[bufferStart..bufferEnd];
+    }
 
     /// <summary>
     /// Whether bytes past the last reply have already been read: a reply the server pipelined
@@ -148,15 +162,26 @@ internal sealed class FtpControlChannel(IConnection connection, ITransferEvents 
     public bool HasBufferedBytes => bufferStart < bufferEnd;
 
     /// <summary>
-    /// Reads <paramref name="unread" /> before anything more from the connection: the bytes a
-    /// previous transfer on the kept connection read past its last reply. Called before any read.
+    /// Reads <paramref name="unread" /> before anything more from the connection: what a
+    /// previous transfer on the kept connection took from it past its last reply, as
+    /// <see cref="TakeUnreadBytesAsync" /> gave it. Called before any read.
     /// </summary>
-    /// <param name="unread">The bytes, at most a buffer's worth.</param>
-    public void ReadFirst(byte[] unread)
+    /// <param name="unread">The bytes, at most a buffer's worth, which may still be being read.</param>
+    public void ReadFirst(Task<byte[]> unread)
     {
-        unread.CopyTo(buffer, 0);
+        Task<bool> taken = BufferAsync(unread);
+
+        // Bytes already here are in the buffer; a read still running answers the next fill.
+        pendingFill = taken.IsCompleted ? null : taken;
+    }
+
+    private async Task<bool> BufferAsync(Task<byte[]> unread)
+    {
+        byte[] bytes = await unread.ConfigureAwait(false);
+        bytes.CopyTo(buffer, 0);
         bufferStart = 0;
-        bufferEnd = unread.Length;
+        bufferEnd = bytes.Length;
+        return bytes.Length > 0;
     }
 
     /// <summary>

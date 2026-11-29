@@ -10,7 +10,8 @@ The interactive WebSocket session extension behind `--ws-repl` (ADR-0999, ADR-10
 - `Session/`: `WebSocketReplSession` sends each typed line as a masked frame (`WebSocketReplLine`: `/binary`,
   `/ping`, `/close`, `//` to send a line starting with `/`), shows received messages (`WebSocketReplOutput`:
   text as it is, binary as hex, one line each), answers pings and closes, and says why it ended
-  (`WebSocketReplOutcome`).
+  (`WebSocketReplOutcome`). `WebSocketReplLineReader` gives the lines to one session after another and keeps a
+  line a session ended without sending (ADR-1492).
 - `Transfer/`: `WebSocketReplTransferHook` takes over a `ws://` or `wss://` transfer when `--ws-repl` is given
   (ADR-1081): it connects through curl's connector, performs the handshake and runs the session on standard input
   and the transfer's output. Any other scheme's transfer goes on unchanged.

@@ -39,12 +39,7 @@ public sealed partial class HttpProtocolHandler
         ConnectResult connect = await ConnectAsync(plan, target).ConfigureAwait(false);
         if (connect.Connection is not { } connection)
         {
-            if (connect.ProxyConnectResponseCode != 0)
-            {
-                // The proxy answered the CONNECT, so curl is past connect and still draws the meter (CGR-242).
-                ReportRequestStarted(plan, earlier, resentAfterConnectionDied);
-            }
-
+            ReportRetryWhoseTunnelFailed(plan, connect, earlier, resentAfterConnectionDied);
             plan.Context.Events.ReportInfo(HttpConnectionInfoLines.Closing(connect.ConnectionNumber));
             return FailedConnectResult(plan, connect);
         }
@@ -68,6 +63,19 @@ public sealed partial class HttpProtocolHandler
         return outcome.Retry is { } reconnect
             ? await ConnectAndExchangeAsync(await CountedOnIfResentAsync(reconnect, outcome.DiedBeforeResponse).ConfigureAwait(false), outcome.Result.Report, outcome.DiedBeforeResponse).ConfigureAwait(false)
             : outcome.Result;
+    }
+
+    /// <summary>
+    /// Reports a retry started when the proxy answered the CONNECT of its failed connect, so it draws
+    /// its own meter line. A first request stays unstarted: the runner ends its meter with no newline,
+    /// as curl does (BL-6131).
+    /// </summary>
+    private static void ReportRetryWhoseTunnelFailed(HttpRequestPlan plan, ConnectResult connect, TransferReport? earlier, bool resentAfterConnectionDied)
+    {
+        if (earlier is not null && connect.ProxyConnectResponseCode != 0)
+        {
+            ReportRequestStarted(plan, earlier, resentAfterConnectionDied);
+        }
     }
 
     /// <summary>

@@ -138,8 +138,9 @@ public sealed partial class TcpConnectorTests
     }
 
     [TestMethod]
-    public async Task ConnectAsync_WhenTheHandshakeInsideTheTunnelFails_ReturnsTheFailureWithNoHeaderCount()
+    public async Task ConnectAsync_WhenTheHandshakeInsideTheTunnelFails_ReturnsTheFailureWithTheReplysHeaderCount()
     {
+        // curl 8.21.0 prints %{num_headers} 2 for a failed handshake behind a CONNECT reply of two headers (BL-6111).
         const string reply = "HTTP/1.1 200 Connection established\r\nX-A: 1\r\n\r\n";
         var proxyConnection = new ScriptedConnection(Encoding.Latin1.GetBytes(reply));
         var tlsProvider = new FakeTlsProvider { FailureToReturn = ConnectResult.Failed(CurlExitCode.SslConnectError, "handshake refused") };
@@ -150,7 +151,7 @@ public sealed partial class TcpConnectorTests
         Diagnostics.Assert("result.ExitCode", CurlExitCode.SslConnectError, result.ExitCode);
         Assert.AreEqual(CurlExitCode.SslConnectError, result.ExitCode);
         Assert.IsNull(result.Connection);
-        Assert.AreEqual(0, result.ConnectReplyHeadersStored);
+        Assert.AreEqual(1, result.ConnectReplyHeadersStored);
     }
 
     [TestMethod]

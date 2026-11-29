@@ -62,16 +62,16 @@ public sealed class Cgr107TimingTests
     }
 
     [TestMethod]
-    public async Task ExecuteAsync_RefusedLogin_ReportsNoPretransferOrStarttransfer()
+    public async Task ExecuteAsync_RefusedLogin_ReportsPretransferAndStarttransferAtTheEnd()
     {
         var clock = new TickingTimeProvider();
 
         TransferReport report = await RunAsync(clock, null, "220 Ready\r\n331 Password required\r\n530 Login incorrect\r\n", c => c);
 
         TransferTimings timings = report.Timings!;
-        Assert.IsNull(timings.RequestReady);
-        Assert.IsNull(timings.RequestSent);
-        Assert.IsNull(timings.FirstByteReceived);
+        Assert.AreEqual(timings.Completed, timings.RequestReady);
+        Assert.AreEqual(timings.Completed, timings.RequestSent);
+        Assert.AreEqual(timings.Completed, timings.FirstByteReceived);
         Assert.IsTrue(timings.Completed > timings.Started);
     }
 

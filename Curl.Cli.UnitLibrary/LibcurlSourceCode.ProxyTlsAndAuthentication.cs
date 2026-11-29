@@ -7,7 +7,10 @@ namespace Curl.Cli;
 
 /// <summary>
 /// The <c>curl_easy_setopt</c> lines curl 8.22.0 (Schannel) writes for the proxy, TLS and authentication
-/// options, measured 2026-10-01 (BL-654 Notes, ADR-0326), in the order BL-2966 measured on 2026-10-21.
+/// options, measured 2026-10-01 (BL-654 Notes, ADR-0326), in the order BL-2966 measured on 2026-10-21. Off
+/// Windows it also writes the <c>--capath</c>, <c>--proxy-capath</c>, <c>--crlfile</c> and
+/// <c>--proxy-crlfile</c> lines, as curl 8.18.0 (OpenSSL) writes them, measured 2026-11-28 (BL-6121 and
+/// BL-6137 Notes).
 /// </summary>
 public static partial class LibcurlSourceCode
 {
@@ -129,19 +132,35 @@ public static partial class LibcurlSourceCode
     /// The lines of curl 8.22.0's <c>ssl_ca_setopts</c> and <c>ssl_setopts</c> for the server and the proxy,
     /// written for every scheme after the SSH lines.
     /// </summary>
-    private static List<string> TlsLines(CommandLineOptions options)
+    private static List<string> TlsLines(CommandLineOptions options, bool isWindows)
     {
         string? certificate = SplitCertificate(options.ClientCertificate).Certificate;
         string? proxyCertificate = SplitCertificate(options.ProxyClientCertificate).Certificate;
         List<string> lines = [];
         AddStringIf(lines, "CURLOPT_CAINFO", options.CaCertificateFile);
         AddStringIf(lines, "CURLOPT_PROXY_CAINFO", options.ProxyCaCertificateFile);
+        lines.AddRange(isWindows ? [] : OpenSslCaDirectoryAndRevocationListLines(options));
         AddStringIf(lines, "CURLOPT_PINNEDPUBLICKEY", options.PinnedPublicKey);
         AddStringIf(lines, "CURLOPT_PROXY_PINNEDPUBLICKEY", options.ProxyPinnedPublicKey);
         AddIf(lines, options.WriteOut is not null, SetoptOn("CURLOPT_CERTINFO"));
         lines.AddRange(CertificateAndKeyLines(options, certificate, proxyCertificate));
         lines.AddRange(VerificationAndVersionLines(options));
         lines.AddRange(SslOptionAndCipherLines(options));
+        return lines;
+    }
+
+    /// <summary>
+    /// The <c>--capath</c>, <c>--proxy-capath</c>, <c>--crlfile</c> and <c>--proxy-crlfile</c> lines of curl's
+    /// OpenSSL build: the proxy's directory or file is <c>--capath</c>'s or <c>--crlfile</c>'s when
+    /// <c>--proxy-capath</c> or <c>--proxy-crlfile</c> gives none.
+    /// </summary>
+    private static List<string> OpenSslCaDirectoryAndRevocationListLines(CommandLineOptions options)
+    {
+        List<string> lines = [];
+        AddStringIf(lines, "CURLOPT_CAPATH", options.CaCertificateDirectory);
+        AddStringIf(lines, "CURLOPT_PROXY_CAPATH", options.ProxyCaCertificateDirectory ?? options.CaCertificateDirectory);
+        AddStringIf(lines, "CURLOPT_CRLFILE", options.CertificateRevocationListFile);
+        AddStringIf(lines, "CURLOPT_PROXY_CRLFILE", options.ProxyCertificateRevocationListFile ?? options.CertificateRevocationListFile);
         return lines;
     }
 

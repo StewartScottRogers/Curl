@@ -69,6 +69,25 @@ internal sealed class OcspTestPki : IDisposable
         return request.Create(Ca.SubjectName, X509SignatureGenerator.CreateForECDsa(CaKey), notBefore, notAfter, [0x79]);
     }
 
+    /// <summary>A currently valid responder certificate for OCSP signing, with or without a CRL distribution point and <c>id-pkix-ocsp-nocheck</c>.</summary>
+    public X509Certificate2 IssueRevocableResponder(ECDsa key, bool distributionPoint, bool noCheck)
+    {
+        X509CertificateRequest request = new("CN=Test OCSP Responder", key, HashAlgorithmName.SHA256);
+        request.CertificateExtensions.Add(new X509EnhancedKeyUsageExtension([new Oid(OcspSigningOid)], false));
+        if (distributionPoint)
+        {
+            request.CertificateExtensions.Add(CertificateRevocationListBuilder.BuildCrlDistributionPointExtension(["http://127.0.0.1:1/responder.crl"]));
+        }
+
+        if (noCheck)
+        {
+            request.CertificateExtensions.Add(new X509Extension("1.3.6.1.5.5.7.48.1.5", [0x05, 0x00], false));
+        }
+
+        DateTimeOffset notBefore = new(2026, 1, 1, 0, 0, 0, TimeSpan.Zero);
+        return request.Create(Ca.SubjectName, X509SignatureGenerator.CreateForECDsa(CaKey), notBefore, DateTimeOffset.UtcNow.AddDays(29), [0x7a]);
+    }
+
     /// <summary>A responder certificate with OCSP signing that names the CA as issuer but is signed by another key.</summary>
     public X509Certificate2 ForgeResponder(ECDsa key)
     {

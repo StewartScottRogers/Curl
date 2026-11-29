@@ -480,7 +480,9 @@ public sealed class SshProtocolHandler : IProtocolHandler
             }
 
             trace.Fail(exception.ExitCode);
-            return TransferResult.Failure(exception.ExitCode, exception.Message);
+
+            // An SFTP failure thrown after REALPATH still reports the home directory (STD-239).
+            return sftp.ReportingEntryPath(TransferResult.Failure(exception.ExitCode, exception.Message));
         }
 
         log.TransferEnded(result, context.TimeProvider.GetElapsedTime(started));

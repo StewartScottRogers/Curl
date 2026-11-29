@@ -7,8 +7,18 @@ namespace Curl.Cli;
 /// </summary>
 public static partial class LibcurlSourceCode
 {
-    /// <summary>Stands in a transfer's lines where curl's tool fails to set <c>CURLOPT_SSH_KNOWNHOSTS</c>; never written.</summary>
-    private const string KnownHostsSetoptFailed = "\0CURLOPT_SSH_KNOWNHOSTS failed";
+    /// <summary>Stands in a transfer's lines where curl's tool fails to set an option; never written.</summary>
+    private const string SetoptsStopHere = "\0an option could not be set";
+
+    /// <summary>
+    /// Marks where curl's tool fails to set an option: no variable made after it reaches the source.
+    /// </summary>
+    /// <returns><see cref="SetoptsStopHere" />, the line that stands there.</returns>
+    private static string StopSetopts(LibcurlSourceVariables variables)
+    {
+        variables.StopMakingStringLists();
+        return SetoptsStopHere;
+    }
 
     /// <summary>
     /// The URL <c>CURLOPT_URL</c> quotes: for a <c>-T</c> upload the URL <see cref="UploadTransferUrl" />
@@ -30,17 +40,17 @@ public static partial class LibcurlSourceCode
 
     /// <summary>
     /// The lines after <c>--compressed-ssh</c>'s on an <c>scp</c> or <c>sftp</c> URL: the known-hosts file, or
-    /// <see cref="KnownHostsSetoptFailed" /> when none was found and no host key fingerprint lets the
+    /// <see cref="SetoptsStopHere" /> when none was found and no host key fingerprint lets the
     /// transfer go on without one.
     /// </summary>
-    private static List<string> KnownHostsLines(LibcurlTransfer transfer)
+    private static List<string> KnownHostsLines(LibcurlTransfer transfer, LibcurlSourceVariables variables)
     {
         List<string> lines = [];
         AddStringIf(lines, "CURLOPT_SSH_KNOWNHOSTS", transfer.SshKnownHostsFile);
         AddIf(
             lines,
             transfer.SshKnownHostsFileMissing && transfer.Options.SshHostPublicKeyMd5 is null && transfer.Options.SshHostPublicKeySha256 is null,
-            KnownHostsSetoptFailed);
+            () => StopSetopts(variables));
         return lines;
     }
 }

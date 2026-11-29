@@ -7,7 +7,8 @@ namespace Curl.Networking;
 
 /// <summary>
 /// Pins OpenSSL curl's <c>--crlfile</c> check of a chain anchored by a <c>--capath</c> root the
-/// server does not send (STD-219): the lists are checked up to that root.
+/// server does not send (STD-219): the lists are checked up to that root, the directory's
+/// <c>&lt;hash&gt;.r&lt;n&gt;</c> lists among them (STD-233).
 /// </summary>
 [TestClass]
 public sealed class ServerCertificateVerificationCaDirectoryRevocationListTests
@@ -78,29 +79,118 @@ public sealed class ServerCertificateVerificationCaDirectoryRevocationListTests
         AssertRefused("SSL certificate OpenSSL verify result: unable to get issuer certificate (2)", verdict);
     }
 
+    [TestMethod]
+    public void VerifyChain_HashedRootListRevokingTheIntermediateAndAnOlderEmptyListInTheFile_IsCertificateRevoked()
+    {
+        WriteHashedList(s_root, 0, List(s_root, s_intermediate));
+
+        var verdict = Verify(s_root, EmptyList(s_root, hoursOld: 2), EmptyList(s_intermediate));
+
+        AssertRefused(Revoked, verdict);
+    }
+
+    [TestMethod]
+    public void VerifyChain_HashedRootListRevokingTheIntermediateAndNoRootListInTheFile_IsCertificateRevoked()
+    {
+        WriteHashedList(s_root, 0, List(s_root, s_intermediate));
+
+        var verdict = Verify(s_root, EmptyList(s_intermediate));
+
+        AssertRefused(Revoked, verdict);
+    }
+
+    [TestMethod]
+    public void VerifyChain_HashedIntermediateListRevokingTheServerCertificate_IsCertificateRevoked()
+    {
+        WriteHashedList(s_intermediate, 0, List(s_intermediate, s_leaf));
+
+        var verdict = Verify(s_root, EmptyList(s_root));
+
+        AssertRefused(Revoked, verdict);
+    }
+
+    [TestMethod]
+    public void VerifyChain_NewerEmptyListInTheFileThanTheHashedRevokingList_Accepts()
+    {
+        WriteHashedList(s_root, 0, List(s_root, s_intermediate, hoursOld: 2));
+
+        var verdict = Verify(s_root, EmptyList(s_root), EmptyList(s_intermediate));
+
+        Assert.AreEqual(ServerCertificateChainVerdict.Accepted, verdict);
+    }
+
+    [TestMethod]
+    public void VerifyChain_SecondHashedListNewerThanTheFirst_IsCertificateRevoked()
+    {
+        WriteHashedList(s_root, 0, EmptyList(s_root, hoursOld: 2));
+        WriteHashedList(s_root, 1, List(s_root, s_intermediate));
+
+        var verdict = Verify(s_root, EmptyList(s_intermediate));
+
+        AssertRefused(Revoked, verdict);
+    }
+
+    [TestMethod]
+    [DataRow("no list at all", DisplayName = "no block")]
+    [DataRow("-----BEGIN X509 CRL-----\nAAAA\n-----END X509 CRL-----", DisplayName = "undecodable block")]
+    public void VerifyChain_HashedListAfterAFileThatDoesNotLoad_IsNotRead(string unloadable)
+    {
+        WriteHashedList(s_root, 0, unloadable);
+        WriteHashedList(s_root, 1, EmptyList(s_root));
+
+        var verdict = Verify(s_root, EmptyList(s_intermediate));
+
+        AssertRefused("SSL certificate OpenSSL verify result: unable to get certificate CRL (3)", verdict);
+    }
+
+    [TestMethod]
+    public void VerifyChain_RootListOnlyInASecondDirectory_IsRead()
+    {
+        var second = Path.Combine(_directory, "second");
+        Directory.CreateDirectory(second);
+        File.WriteAllText(Path.Combine(second, $"{OpenSslSubjectNameHash.Of(s_root.SubjectName)}.r0"), List(s_root, s_intermediate));
+
+        var verdict = VerifyWithSecondDirectory(s_root, second, EmptyList(s_intermediate));
+
+        AssertRefused(Revoked, verdict);
+    }
+
+    private const string Revoked = "SSL certificate OpenSSL verify result: certificate revoked (23)";
+
     private static void AssertRefused(string message, ServerCertificateChainVerdict verdict)
     {
         Assert.AreEqual(message, verdict.ErrorMessage);
         Assert.AreEqual(CurlExitCode.PeerFailedVerification, verdict.ExitCode);
     }
 
+    private string CaDirectory => Path.Combine(_directory, "capath");
+
+    private void WriteHashedList(X509Certificate2 issuer, int number, string list)
+    {
+        Directory.CreateDirectory(CaDirectory);
+        File.WriteAllText(Path.Combine(CaDirectory, $"{OpenSslSubjectNameHash.Of(issuer.SubjectName)}.r{number}"), list);
+    }
+
     // The OpenSSL build, as --capath <directory> --crlfile <lists>, for a server sending its
     // certificate and the intermediate.
-    private ServerCertificateChainVerdict Verify(X509Certificate2 anchor, params string[] lists)
+    private ServerCertificateChainVerdict Verify(X509Certificate2 anchor, params string[] lists) =>
+        VerifyWithSecondDirectory(anchor, null, lists);
+
+    private ServerCertificateChainVerdict VerifyWithSecondDirectory(X509Certificate2 anchor, string? secondDirectory, params string[] lists)
     {
-        var directory = Path.Combine(_directory, "capath");
-        Directory.CreateDirectory(directory);
-        File.WriteAllText(Path.Combine(directory, $"{OpenSslSubjectNameHash.Of(anchor.SubjectName)}.0"), anchor.ExportCertificatePem());
+        Directory.CreateDirectory(CaDirectory);
+        File.WriteAllText(Path.Combine(CaDirectory, $"{OpenSslSubjectNameHash.Of(anchor.SubjectName)}.0"), anchor.ExportCertificatePem());
         var listFile = Path.Combine(_directory, "lists.pem");
         File.WriteAllText(listFile, string.Join('\n', lists));
-        var options = new TlsClientOptions(CaCertificateDirectory: directory, CertificateRevocationListFile: listFile);
+        var directories = secondDirectory is null ? CaDirectory : $"{CaDirectory}{Path.PathSeparator}{secondDirectory}";
+        var options = new TlsClientOptions(CaCertificateDirectory: directories, CertificateRevocationListFile: listFile);
         var verification = new ServerCertificateVerification(options, false, TimeProvider.System);
         return verification.VerifyChain([s_leaf.RawData, s_intermediate.RawData], Host);
     }
 
-    private static string EmptyList(X509Certificate2 issuer) => List(issuer, null);
+    private static string EmptyList(X509Certificate2 issuer, int hoursOld = 1) => List(issuer, null, hoursOld);
 
-    private static string List(X509Certificate2 issuer, X509Certificate2? revoked)
+    private static string List(X509Certificate2 issuer, X509Certificate2? revoked, int hoursOld = 1)
     {
         var builder = new CertificateRevocationListBuilder();
         if (revoked is not null)
@@ -109,7 +199,7 @@ public sealed class ServerCertificateVerificationCaDirectoryRevocationListTests
         }
 
         var now = DateTimeOffset.UtcNow;
-        var der = builder.Build(issuer, 1, now.AddDays(1), HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1, now.AddHours(-1));
+        var der = builder.Build(issuer, 1, now.AddDays(1), HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1, now.AddHours(-hoursOld));
         return PemEncoding.WriteString("X509 CRL", der);
     }
 

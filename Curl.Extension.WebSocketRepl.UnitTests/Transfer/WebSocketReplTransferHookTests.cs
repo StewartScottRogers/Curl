@@ -1,5 +1,6 @@
 using System.Text;
 using Curl.Extension.Abstractions.Transfer;
+using Curl.Extension.WebSocketRepl.Session;
 using Curl.Protocol.Abstractions;
 
 namespace Curl.Extension.WebSocketRepl.Transfer;
@@ -75,6 +76,30 @@ public sealed class WebSocketReplTransferHookTests
         Assert.AreEqual("WebSocket protocol violation: [WS] masked input frame", result.ErrorMessage);
     }
 
+    // The first session's read is still pending when the server closes it; the line it gets goes to the next URL.
+    [TestMethod]
+    public async Task ExecuteAsync_ServerClosesWhileALineIsAwaited_TheNextSessionSendsThatLine()
+    {
+        ScriptedConnection first = new((1, [.. RfcResponse, 0x88, 0x02, 0x03, 0xE8]));
+        ScriptedConnection second = new((1, RfcResponse), (2, [0x88, 0x02, 0x03, 0xE8]));
+        PendingLineReader reader = new();
+        WebSocketReplTransferHook hook = Hook(reader);
+
+        await hook.ExecuteAsync(
+            Context("ws://server.example.com/one"), Services(new RecordingConnector(ConnectResult.Connected(first))), NeverSent);
+        await reader.FirstReadStarted.WaitAsync(TestContext.CancellationToken);
+        Task<TransferResult> secondTransfer = hook.ExecuteAsync(
+            Context("ws://server.example.com/two"), Services(new RecordingConnector(ConnectResult.Connected(second))), NeverSent).AsTask();
+        reader.TypeFirstLine("hi");
+        TransferResult result = await secondTransfer.WaitAsync(TestContext.CancellationToken);
+
+        Assert.AreEqual(CurlExitCode.Ok, result.ExitCode);
+        Assert.HasCount(2, first.Writes);
+        // A masked text frame; the fixed random source's mask is the sample nonce's first four bytes, "the ".
+        CollectionAssert.AreEqual(
+            new byte[] { 0x81, 0x82, (byte)'t', (byte)'h', (byte)'e', (byte)' ', (byte)('h' ^ 't'), (byte)('i' ^ 'h') }, second.Writes[1]);
+    }
+
     [TestMethod]
     public async Task ExecuteAsync_ConnectFails_FailsWithTheConnectorsExitCode()
     {
@@ -115,7 +140,7 @@ public sealed class WebSocketReplTransferHookTests
     }
 
     private static WebSocketReplTransferHook Hook(TextReader input) =>
-        new(input, new FixedRandomSource(Encoding.ASCII.GetBytes("the sample nonce")));
+        new(new WebSocketReplLineReader(input), new FixedRandomSource(Encoding.ASCII.GetBytes("the sample nonce")));
 
     private static TransferHookServices Services(IConnector connector) => new(connector, new UnusedListener());
 

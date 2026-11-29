@@ -249,8 +249,9 @@ public sealed record TransferReport
     /// <summary>
     /// Gets the directory the FTP server's <c>257</c> reply to <c>PWD</c> named at login,
     /// its doubled quotes undoubled, the source of <c>%{ftp_entry_path}</c>;
-    /// <see langword="null" /> for a transfer that is not FTP, or when the reply named no
-    /// directory (BL-514).
+    /// <see langword="null" /> when the reply named no directory (BL-514) or the FTP transfer
+    /// reused a connection and so sent no <c>PWD</c> (BL-6113). An SFTP transfer reports the
+    /// home directory here (CGR-267); other protocols report <see langword="null" />.
     /// </summary>
     public string? FtpEntryPath { get; init; }
 

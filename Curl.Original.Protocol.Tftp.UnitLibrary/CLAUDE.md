@@ -109,15 +109,28 @@ which a byte stream cannot express. The tests in the matching `.UnitTests` proje
   rule 4; ADR-0096; measured by BL-330, BL-345 and BL-398). Without that connector the
   request is not sent and the result is exit 7 `bind() failed; Invalid arguments`.
 - Through a SOCKS proxy (`Socks4`, `Socks4a`, `Socks5`, `Socks5Hostname`) nothing is sent,
-  neither to the proxy nor to the server, and the transfer ends with exit 97
-  `Send failure: Socket is not connected`, before the file name is checked (ADR-0096;
-  measured by BL-398).
+  neither to the proxy nor to the server, and the file name is not checked. The proxy's
+  name is resolved first: a channel to the proxy is opened over the optional
+  `socksProxyConnector` (else the handler's own) and closed unused. A name that does not
+  resolve ends with exit 5 `Could not resolve proxy: <name>` (ADR-1483, measured by
+  BL-6103), any other failed open with the connector's code and message, and otherwise the
+  transfer ends with exit 97 `Send failure: Socket is not connected` (ADR-0096; measured
+  by BL-398). Both failures report curl 8.22.0's `-v` lines (`NameNotResolved`,
+  `SocksGreetingNotSent`) and a report marked `UsedProxy`; exit 97's also times the proxy's
+  name lookup and the end (BL-6124). Before exit 97's lines the handler's
+  `ReportSocksProxyResolve` writes the proxy's `Host <name>:<port> was resolved.`, `IPv6:`,
+  `IPv4:` and `was found in DNS cache` lines; the engine sets it to the pool's
+  `ReportResolveAsync` (BL-6136, ADR-1498).
 - Diagnostic log (`--log-level`, ADR-0222, BL-927): `TftpTransferLog` writes under the
   `tftp` component - a download's read request and its options and the options an OACK
   agreed (`info`), each packet received (`verbose`), a retransmission and a `blksize` the
   server changed or ignored (`warning`), an ERROR packet's code and text (`error`) - and,
   for every transfer, its end: bytes and milliseconds at `info`, or its `CurlExitCode`
   at `error`.
+- A host that does not resolve (exit 6) reports to `-v` the failure twice, `Could not
+  resolve: <host>:<port>` and `closing connection #N`; a refused `.onion` name reports the
+  refusal once, then `Could not resolve: <host>:<port>`, `Could not resolve: <host>` and
+  the closing line (`NameNotResolved`, measured with curl 8.22.0, BL-6135).
 - `-v` and `--trace` (BL-933): `TftpTransferEvents` reports curl 8.21.0's lines to
   `ITransferContext.Events` once the channel opens - `  Trying <ip>:<port>...`,
   `Established connection to <host> (<ip> port <port>) from  port 0 `, `set timeouts for

@@ -56,7 +56,7 @@ internal static partial class EngineComposition
     /// proxy over <paramref name="connector" /> with the proxy credential in the platform's
     /// encoding (ADR-0056, rule 4); and <c>ftp</c> and <c>ftps</c>, which
     /// <see cref="RoutingFtpProtocolHandler" /> hands to the HTTP handler when an <c>ftp</c>
-    /// transfer is forwarded through an HTTP proxy without <c>-p</c> (ADR-0056, rule 3) and
+    /// transfer is forwarded through an HTTP or HTTPS proxy without <c>-p</c> (ADR-0056, rule 3) and
     /// otherwise to <see cref="CreateFtpProtocolHandler" />'s handler (ADR-0323, ADR-0102).
     /// Each scheme is claimed by exactly one handler. Every handler connects through an
     /// <see cref="EndPointRecordingConnector" /> and an <see cref="EndPointRecordingDatagramConnector" />
@@ -177,7 +177,8 @@ internal static partial class EngineComposition
         Func<RtspRequestSettings?> rtspSettingsOf = rtspRequestSettings ?? (() => null);
         ConnectionEndPointRecorder recorder = new();
         EndPointRecordingConnector recordingConnector = new(connector, recorder);
-        EndPointRecordingDatagramConnector recordingDatagramConnector = new(NumberedDatagramsOf(connector, datagramConnector), recorder);
+        IDatagramConnector numberedDatagramConnector = NumberedDatagramsOf(connector, datagramConnector);
+        EndPointRecordingDatagramConnector recordingDatagramConnector = new(numberedDatagramConnector, recorder);
         Lazy<ISecurityContextFactory> contexts = new(() => securityContexts ?? CreateSecurityContextFactory(connector, datagramConnector, diagnosticLog));
         Lazy<RankedHttpAuthenticator> httpAuthenticator = new(() => CreateHttpAuthenticator(contexts.Value, negotiateOptions, diagnosticLog, digestRandomBytes));
         SecurityDelegation saslDelegation = (negotiateOptions ?? NegotiateOptions.Default).Delegation;
@@ -189,7 +190,7 @@ internal static partial class EngineComposition
             new LazyProtocolHandler(["dict"], () => new DictProtocolHandler(recordingConnector)),
             new LazyProtocolHandler(["gopher", "gophers"], () => new GopherProtocolHandler(recordingConnector)),
             new LazyProtocolHandler(["telnet"], () => new TelnetProtocolHandler(recordingConnector)),
-            new LazyProtocolHandler(["tftp"], () => new TftpProtocolHandler(recordingDatagramConnector, recordingConnector, CredentialEncoding.ForPlatform(OperatingSystem.IsWindows()))),
+            new LazyProtocolHandler(["tftp"], () => new TftpProtocolHandler(recordingDatagramConnector, recordingConnector, CredentialEncoding.ForPlatform(OperatingSystem.IsWindows()), numberedDatagramConnector) { ReportSocksProxyResolve = SocksProxyResolveReportOf(connector) }),
             new LazyProtocolHandler(["mqtt", "mqtts"], () => new MqttProtocolHandler(recordingConnector)),
             new LazyProtocolHandler(["imap", "imaps"], () => new ImapProtocolHandler(recordingConnector, tlsProvider, CreateSaslAuthenticator(contexts.Value, saslDelegation, diagnosticLog, digestRandomBytes))),
             new LazyProtocolHandler(["pop3", "pop3s"], () => new Pop3ProtocolHandler(recordingConnector, tlsProvider, CreateSaslAuthenticator(contexts.Value, saslDelegation, diagnosticLog, digestRandomBytes))),
@@ -212,4 +213,9 @@ internal static partial class EngineComposition
 
         return [.. handlers.Select(handler => new EndPointReportingProtocolHandler(ThroughTransferHooks(handler, extensionTransferHooks), recorder))];
     }
+
+    // How a tftp transfer reports its SOCKS proxy's resolve and DNS cache -v lines: through the DNS
+    // cache of the pool's TCP connector, which the UDP connectors do not keep (BL-6136, ADR-1498).
+    private static Func<string, int, ITransferEvents, CancellationToken, ValueTask> SocksProxyResolveReportOf(IConnector connector) =>
+        connector is PoolingConnector pool ? pool.ReportResolveAsync : static (_, _, _, _) => ValueTask.CompletedTask;
 }

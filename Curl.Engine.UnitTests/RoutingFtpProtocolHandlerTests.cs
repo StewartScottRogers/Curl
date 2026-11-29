@@ -23,7 +23,8 @@ public sealed class RoutingFtpProtocolHandlerTests
     [TestMethod]
     [DataRow(ProxyKind.Http)]
     [DataRow(ProxyKind.Http10)]
-    public async Task ExecuteAsync_HttpProxyWithoutProxyTunnel_IsPerformedByTheHttpHandler(ProxyKind kind)
+    [DataRow(ProxyKind.Https)]
+    public async Task ExecuteAsync_HttpOrHttpsProxyWithoutProxyTunnel_IsPerformedByTheHttpHandler(ProxyKind kind)
     {
         RecordingProtocolHandler http = RecordingProtocolHandler.WritingPath("http");
         RecordingProtocolHandler ftp = RecordingProtocolHandler.WritingPath("ftp");
@@ -41,7 +42,7 @@ public sealed class RoutingFtpProtocolHandlerTests
     [TestMethod]
     [DataRow(ProxyKind.Http, true)]
     [DataRow(ProxyKind.Http10, true)]
-    [DataRow(ProxyKind.Https, false)]
+    [DataRow(ProxyKind.Https, true)]
     [DataRow(ProxyKind.Socks5, false)]
     public async Task ExecuteAsync_ProxyThatIsNotForwardedThrough_IsPerformedByTheFtpHandler(ProxyKind kind, bool proxyTunnel)
     {

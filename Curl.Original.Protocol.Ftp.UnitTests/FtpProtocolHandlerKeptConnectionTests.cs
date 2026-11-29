@@ -53,6 +53,28 @@ public sealed class FtpProtocolHandlerKeptConnectionTests
     }
 
     [TestMethod]
+    public async Task ExecuteAsync_UrlsOnAReusedConnection_ReportNoEntryPathButStillChangeBackToIt()
+    {
+        // curl 8.22.0 prints %{ftp_entry_path} only for the transfer that sent PWD (BL-6113).
+        string replies = LoggedIn + Ok + Retrieved + Ok + Ok + RetrievedAgain + Ok + RetrievedAgain;
+        var control = new KeepingConnection(new ScriptedConnection(Encoding.Latin1.GetBytes(replies)));
+        var script = new Script(control);
+
+        TransferResult first = await script.RunAsync(Host + "/a/f", reused: false);
+        TransferResult second = await script.RunAsync(Host + "/b/f", reused: true);
+        TransferResult third = await script.RunAsync(Host + "/f", reused: true);
+
+        Assert.AreEqual("/", first.Report?.FtpEntryPath);
+        Assert.IsTrue(second.IsSuccess);
+        Assert.IsNull(second.Report?.FtpEntryPath);
+        Assert.IsTrue(third.IsSuccess);
+        Assert.IsNull(third.Report?.FtpEntryPath);
+        Assert.AreEqual(
+            LoginSent + "CWD a\r\nEPSV\r\nTYPE I\r\nSIZE f\r\nRETR f\r\nCWD /\r\nCWD b\r\nEPSV\r\nSIZE f\r\nRETR f\r\nCWD /\r\nEPSV\r\nSIZE f\r\nRETR f\r\n",
+            script.Sent);
+    }
+
+    [TestMethod]
     public async Task ExecuteAsync_SecondUrlOnTheSamePath_SendsNoCwdAndNoType()
     {
         string replies = LoggedIn + Ok + Ok + Ok + Listed + ListedAgain;

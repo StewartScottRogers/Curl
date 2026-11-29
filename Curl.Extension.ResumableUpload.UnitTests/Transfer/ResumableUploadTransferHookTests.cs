@@ -15,6 +15,7 @@ namespace Curl.Extension.ResumableUpload.Transfer;
 [TestClass]
 public sealed class ResumableUploadTransferHookTests
 {
+    private static readonly HttpRequestOptions Following = new() { FollowRedirects = true };
     private static readonly Answer TusOptions = Response(204, "", "Tus-Resumable: 1.0.0", "Tus-Version: 1.0.0,0.2.2", "Tus-Extension: creation,expiration");
     private static readonly Answer TusCreated = Response(201, "", "Location: /files/24e5", "Tus-Resumable: 1.0.0");
     private static readonly Answer TusPatched = Response(204, "", "Tus-Resumable: 1.0.0", "Upload-Offset: 5");
@@ -247,9 +248,9 @@ public sealed class ResumableUploadTransferHookTests
     }
 
     [TestMethod]
-    public async Task ExecuteAsync_SpoolFileThatCannotBeCreated_EndsWithWriteErrorAndSendsNothing()
+    public async Task ExecuteAsync_SpoolFileThatCannotBeCreated_EndsWithWriteErrorAfterOnlyTheOptions()
     {
-        var next = new ScriptedNext();
+        var next = new ScriptedNext(PlainOptions);
         var upload = new UnseekableUpload(Encoding.ASCII.GetBytes("hello"));
 
         var result = await new ResumableUploadTransferHook(memoryLimit: 0, createSpoolFile: () => throw new IOException("disk full"))
@@ -257,7 +258,7 @@ public sealed class ResumableUploadTransferHookTests
 
         Assert.AreEqual(CurlExitCode.WriteError, result.ExitCode);
         Assert.AreEqual("Failed writing the upload to a temporary file: disk full", result.ErrorMessage);
-        Assert.IsEmpty(next.Sent);
+        Assert.HasCount(1, next.Sent);
     }
 
     [TestMethod]
@@ -318,6 +319,94 @@ public sealed class ResumableUploadTransferHookTests
 
         Assert.AreEqual(CurlExitCode.HttpReturnedError, result.ExitCode);
         Assert.AreEqual("no", Encoding.ASCII.GetString(((MemoryStream)context.Output).ToArray()));
+        Assert.HasCount(2, next.Sent);
+    }
+
+    [TestMethod]
+    public async Task ExecuteAsync_FollowedRedirectOfOptions_GivesTheFollowerTheRedirectWithoutReadingTheUpload()
+    {
+        // EXT-131, ADR-1480: curl's follower follows it, and the upload starts over at the target.
+        var next = new ScriptedNext(Response(307, "", "Location: /tus"));
+        var upload = new MemoryStream(Encoding.ASCII.GetBytes("hello"));
+        var headers = new MemoryStream();
+        var dumped = new MemoryStream();
+        var context = Context("http://up.example.com/r307", upload, Following, headers, dumped);
+
+        var result = await new ResumableUploadTransferHook().ExecuteAsync(context, next.SendAsync);
+
+        Assert.AreEqual(CurlExitCode.Ok, result.ExitCode);
+        Assert.AreEqual(307, result.Report!.ResponseCode);
+        Assert.AreEqual("http://up.example.com/tus", result.Report.RedirectUrl);
+        Assert.AreEqual(0, upload.Position);
+        Assert.AreEqual("HTTP/1.1 307 R\r\nLocation: /tus\r\n\r\n", Encoding.ASCII.GetString(headers.ToArray()));
+        CollectionAssert.AreEqual(headers.ToArray(), dumped.ToArray());
+        Assert.HasCount(1, next.Sent);
+    }
+
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public async Task ExecuteAsync_FollowedRedirectOfTheCreation_GivesTheFollowerTheRedirect(bool rewinder)
+    {
+        var next = new ScriptedNext(TusOptions, Response(307, "", "Location: /tus2"));
+        Stream upload = rewinder ? new RewindableUpload("hello"u8.ToArray()) : new MemoryStream("hello"u8.ToArray());
+
+        var result = await new ResumableUploadTransferHook().ExecuteAsync(Context("http://up.example.com/files", upload, Following), next.SendAsync);
+
+        Assert.AreEqual(CurlExitCode.Ok, result.ExitCode);
+        Assert.AreEqual("http://up.example.com/tus2", result.Report!.RedirectUrl);
+        Assert.HasCount(2, next.Sent);
+    }
+
+    [TestMethod]
+    public async Task ExecuteAsync_FollowedRedirectOfTheCreationWithAnUploadThatCannotRewind_EndsWithSendFailRewind()
+    {
+        var next = new ScriptedNext(TusOptions, Response(307, "", "Location: /tus2"));
+        var context = Context("http://up.example.com/files", new UnseekableUpload("hello"u8.ToArray()), Following);
+
+        var result = await new ResumableUploadTransferHook().ExecuteAsync(context, next.SendAsync);
+
+        Assert.AreEqual(CurlExitCode.SendFailRewind, result.ExitCode);
+        Assert.Contains("redirected with 307", result.ErrorMessage!);
+    }
+
+    [TestMethod]
+    [DataRow(0)]
+    [DataRow(1)]
+    [DataRow(2)]
+    public async Task ExecuteAsync_RedirectThatCannotCarryTheUpload_FailsSayingItWasRedirected(int stage)
+    {
+        // A 303 of OPTIONS (followed without a body), and a redirect of the append or of the offset retrieval.
+        Answer[] script = stage switch
+        {
+            0 => [Response(303, "", "Location: /other")],
+            1 => [TusOptions, TusCreated, Response(307, "", "Location: /other")],
+            _ => [TusOptions, TusCreated, Failure(CurlExitCode.RecvError), Response(308, "", "Location: /other")],
+        };
+        var next = new ScriptedNext(script);
+
+        var result = await new ResumableUploadTransferHook().ExecuteAsync(Context("http://up.example.com/files", http: Following), next.SendAsync);
+
+        Assert.AreEqual(CurlExitCode.HttpReturnedError, result.ExitCode);
+        Assert.StartsWith("The upload was redirected: ", result.ErrorMessage!);
+        Assert.HasCount(script.Length, next.Sent);
+    }
+
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public async Task ExecuteAsync_RedirectNotToFollow_IsTheCreationsAnswer(bool following)
+    {
+        // Without -L any 3xx, and with -L one naming no target, is an answer like any other.
+        Answer redirect = following ? Response(307) : Response(307, "", "Location: /tus");
+        var next = new ScriptedNext(redirect, redirect);
+
+        var result = await new ResumableUploadTransferHook().ExecuteAsync(
+            Context("http://up.example.com/files", http: following ? Following : null), next.SendAsync);
+
+        Assert.AreEqual(CurlExitCode.Ok, result.ExitCode);
+        Assert.AreEqual(307, result.Report!.ResponseCode);
+        Assert.IsNull(result.Report.RedirectUrl);
         Assert.HasCount(2, next.Sent);
     }
 

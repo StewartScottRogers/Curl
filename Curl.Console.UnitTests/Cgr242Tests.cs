@@ -8,8 +8,8 @@ namespace Curl.Console;
 
 /// <summary>
 /// Pins CGR-242: a refused CONNECT is past connect, so the progress meter's header and a zero
-/// row come before curl's error line, as curl 8.22.0 writes them (measured on Windows,
-/// 2026-10-29, BL-3771).
+/// row come before curl's error line, with no newline between the row and the line, as curl
+/// 8.21.0 to 8.23.0 write them (measured on Windows, BL-6131).
 /// </summary>
 [TestClass]
 public sealed class Cgr242Tests
@@ -42,7 +42,7 @@ public sealed class Cgr242Tests
         string expected =
             "  % Total    % Received % Xferd  Average Speed  Time    Time    Time   Current\n"
             + "                                 Dload  Upload  Total   Spent   Left   Speed\n"
-            + "\r  0      0   0      0   0      0      0      0                              0\n"
+            + "\r  0      0   0      0   0      0      0      0                              0"
             + "curl: (7) CONNECT tunnel failed, response 403\n";
         Diagnostics.Assert("exit code", 7, exitCode);
         Diagnostics.Diff("stderr", expected, standardErrorText);

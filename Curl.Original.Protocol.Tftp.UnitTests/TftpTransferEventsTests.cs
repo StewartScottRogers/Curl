@@ -413,11 +413,11 @@ public sealed class TftpTransferEventsTests
     }
 
     [TestMethod]
-    public async Task ExecuteAsync_ChannelThatWillNotOpen_ReportsNothing()
+    public async Task ExecuteAsync_ChannelThatWillNotConnect_ReportsNothing()
     {
         var events = new RecordingTransferEvents();
-        Diagnostics.Arrange("connector", "fails to open with CouldntResolveHost: Could not resolve host: h");
-        var connector = new RecordingDatagramConnector(DatagramOpenResult.Failed(CurlExitCode.CouldntResolveHost, "Could not resolve host: h"));
+        Diagnostics.Arrange("connector", "fails to open with CouldntConnect: Failed to connect");
+        var connector = new RecordingDatagramConnector(DatagramOpenResult.Failed(CurlExitCode.CouldntConnect, "Failed to connect"));
         var context = Context(events, new ManualTimeProvider());
 
         TransferResult result;
@@ -430,6 +430,52 @@ public sealed class TftpTransferEventsTests
         Diagnostics.Act("event steps", Show(events.Steps));
         Diagnostics.Assert("event step count", 0, events.Steps.Count);
         Assert.IsEmpty(events.Steps);
+    }
+
+    [TestMethod]
+    public async Task ExecuteAsync_HostDoesNotResolve_ReportsCurlsLines()
+    {
+        // Measured (BL-6135): curl 8.22.0 -sS -v tftp://nonexistent.invalid/x.
+        var events = new RecordingTransferEvents();
+        Diagnostics.Arrange("connector", "fails to open with CouldntResolveHost on connection 2: Could not resolve host: 127.0.0.1");
+        var connector = new RecordingDatagramConnector(
+            DatagramOpenResult.Failed(CurlExitCode.CouldntResolveHost, "Could not resolve host: 127.0.0.1").WithConnectionNumber(2));
+
+        var result = await new TftpProtocolHandler(connector).ExecuteAsync(Context(events, new ManualTimeProvider()));
+
+        Diagnostics.Act("event steps", Show(events.Steps));
+        CollectionAssert.AreEqual(
+            new[]
+            {
+                "Could not resolve host: 127.0.0.1",
+                "Could not resolve host: 127.0.0.1",
+                "Could not resolve: 127.0.0.1:69",
+                "closing connection #2",
+            },
+            events.Steps);
+        Assert.AreEqual(CurlExitCode.CouldntResolveHost, result.ExitCode);
+        Assert.AreEqual("Could not resolve host: 127.0.0.1", result.ErrorMessage);
+    }
+
+    [TestMethod]
+    public void NameNotResolved_OnionRefusal_NotesItOnceThenBothNames()
+    {
+        // Measured (BL-6135): curl 8.22.0 -sS -v tftp://abc.onion/x.
+        var events = new RecordingTransferEvents();
+        Diagnostics.Arrange("host", "abc.onion");
+
+        new TftpTransferEvents(events).NameNotResolved("Not resolving .onion address (RFC 7686)", "abc.onion", 69, 0);
+
+        Diagnostics.Act("event steps", Show(events.Steps));
+        CollectionAssert.AreEqual(
+            new[]
+            {
+                "Not resolving .onion address (RFC 7686)",
+                "Could not resolve: abc.onion:69",
+                "Could not resolve: abc.onion",
+                "closing connection #0",
+            },
+            events.Steps);
     }
 
     [TestMethod]

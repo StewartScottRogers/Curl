@@ -6,7 +6,10 @@ namespace Curl.Cli;
 /// Pins the <c>curl_easy_setopt</c> lines <see cref="LibcurlSourceCode" /> writes for the proxy, TLS and
 /// authentication options against curl 8.21.0 (mingw, Schannel), measured on 2026-10-01 and reordered to curl 8.22.0 (config2setopts.c order) with
 /// <c>Record-CurlExchange.ps1 -NoServer</c> and <c>--libcurl - -s</c> (BL-654 Notes). Each row is one
-/// measured command line; the transfer's lines are compared byte for byte.
+/// measured command line; the transfer's lines are compared byte for byte. Each source is generated as on
+/// Windows, so the tests answer the same on every platform, except where a test says otherwise: those of
+/// the <c>--capath</c>, <c>--proxy-capath</c>, <c>--crlfile</c> and <c>--proxy-crlfile</c> lines curl 8.18.0
+/// (OpenSSL) writes off Windows, measured on 2026-11-28 in WSL (BL-6121 and BL-6137 Notes).
 /// </summary>
 [TestClass]
 public sealed class LibcurlSourceCodeProxyTlsAndAuthenticationTests
@@ -35,6 +38,12 @@ public sealed class LibcurlSourceCodeProxyTlsAndAuthenticationTests
     private const string Socks = "  curl_easy_setopt(curl, CURLOPT_PROXY, \"p:1080\");\n  curl_easy_setopt(curl, CURLOPT_PROXYTYPE, (long)CURLPROXY_SOCKS5);\n";
     private const string Credentials = "  curl_easy_setopt(curl, CURLOPT_USERPWD, \"a:b\");\n";
     private const string Indent = "                                           ";
+    private const string CrlFile = "  curl_easy_setopt(curl, CURLOPT_CRLFILE, \"c.crl\");\n";
+    private const string ProxyCrlFile = "  curl_easy_setopt(curl, CURLOPT_PROXY_CRLFILE, \"p.crl\");\n";
+    private const string ProxyCrlFileFromCrlFile = "  curl_easy_setopt(curl, CURLOPT_PROXY_CRLFILE, \"c.crl\");\n";
+    private const string CaPath = "  curl_easy_setopt(curl, CURLOPT_CAPATH, \"cad\");\n";
+    private const string ProxyCaPath = "  curl_easy_setopt(curl, CURLOPT_PROXY_CAPATH, \"pcad\");\n";
+    private const string ProxyCaPathFromCaPath = "  curl_easy_setopt(curl, CURLOPT_PROXY_CAPATH, \"cad\");\n";
 
     public TestContext TestContext { get; set; } = null!;
 
@@ -340,21 +349,124 @@ public sealed class LibcurlSourceCodeProxyTlsAndAuthenticationTests
         Assert.Contains(Freed, source);
     }
 
-    /// <summary>Parses <paramref name="arguments"/> (separated by <c>|</c>, after <c>-s</c>), generates the libcurl source for its last element as the URL, and writes both.</summary>
-    private string GenerateFor(string arguments)
+    [TestMethod]
+    [DataRow("--crlfile|c.crl|" + HttpUrl, HttpStart + Agent + MaxRedirs + CrlFile + ProxyCrlFileFromCrlFile + Tls + KeepAlive)]
+    [DataRow("--crlfile|c.crl|" + Url, Start + Agent + MaxRedirs + CrlFile + ProxyCrlFileFromCrlFile + Tls + KeepAlive)]
+    [DataRow("--proxy-crlfile|p.crl|" + HttpUrl, HttpStart + Agent + MaxRedirs + ProxyCrlFile + Tls + KeepAlive)]
+    [DataRow("--proxy-crlfile|p.crl|-x|https://p:3128|" + Url, Start + HttpsProxy + Agent + MaxRedirs + HeaderOpt + ProxyCrlFile + Tls + KeepAlive)]
+    [DataRow("--proxy-crlfile|p.crl|--crlfile|c.crl|" + Url, Start + Agent + MaxRedirs + CrlFile + ProxyCrlFile + Tls + KeepAlive)]
+    [DataRow(
+        "--crlfile|c.crl|--proxy-crlfile|p.crl|--pinnedpubkey|sha256//a|--proxy-cacert|pca.pem|--cacert|ca.pem|" + Url,
+        Start + Agent + MaxRedirs
+            + "  curl_easy_setopt(curl, CURLOPT_CAINFO, \"ca.pem\");\n  curl_easy_setopt(curl, CURLOPT_PROXY_CAINFO, \"pca.pem\");\n"
+            + CrlFile + ProxyCrlFile
+            + "  curl_easy_setopt(curl, CURLOPT_PINNEDPUBLICKEY, \"sha256//a\");\n"
+            + Tls + KeepAlive)]
+    public void Generate_RevocationListOffWindows_WritesCurlsLines(string arguments, string transfer)
     {
-        string[] parts = arguments.Split('|');
-        string[] parsedArguments = ["-s", .. parts];
-        Diagnostics.ArrangeArguments(parsedArguments);
-        CommandLineOptions options = CommandLineParser.Parse(parsedArguments, _ => true).Options!;
-        string source = LibcurlSourceCode.Generate([(options, parts[^1])]);
+        string actual = TransferLinesFor(arguments, isWindows: false);
+
+        Diagnostics.Diff("transfer lines", transfer, actual);
+        Assert.AreEqual(transfer, actual);
+    }
+
+    [TestMethod]
+    [OSCondition(OperatingSystems.Windows)]
+    public void Generate_RevocationListOnWindows_WritesNeitherLine()
+    {
+        string source = GenerateForThisPlatform("--crlfile|c.crl|--proxy-crlfile|p.crl|" + Url);
+
+        Diagnostics.Assert("contains CRLFILE", false, source.Contains("CRLFILE", StringComparison.Ordinal));
+        Assert.DoesNotContain("CRLFILE", source);
+    }
+
+    [TestMethod]
+    [OSCondition(ConditionMode.Exclude, OperatingSystems.Windows)]
+    public void Generate_RevocationListOnThisPlatformOffWindows_WritesBothLines()
+    {
+        string source = GenerateForThisPlatform("--crlfile|c.crl|--proxy-crlfile|p.crl|" + Url);
+
+        Diagnostics.Assert("contains both lines", true, source.Contains(CrlFile + ProxyCrlFile, StringComparison.Ordinal));
+        Assert.Contains(CrlFile + ProxyCrlFile, source);
+    }
+
+    [TestMethod]
+    [DataRow("--capath|cad|" + Url, Start + Agent + MaxRedirs + CaPath + ProxyCaPathFromCaPath + Tls + KeepAlive)]
+    [DataRow("--capath|cad|" + HttpUrl, HttpStart + Agent + MaxRedirs + CaPath + ProxyCaPathFromCaPath + Tls + KeepAlive)]
+    [DataRow("--proxy-capath|pcad|" + Url, Start + Agent + MaxRedirs + ProxyCaPath + Tls + KeepAlive)]
+    [DataRow("--proxy-capath|pcad|-x|https://p:3128|" + Url, Start + HttpsProxy + Agent + MaxRedirs + HeaderOpt + ProxyCaPath + Tls + KeepAlive)]
+    [DataRow("--capath|cad|--proxy-capath|pcad|" + Url, Start + Agent + MaxRedirs + CaPath + ProxyCaPath + Tls + KeepAlive)]
+    [DataRow("--proxy-capath|pcad|--capath|cad|" + Url, Start + Agent + MaxRedirs + CaPath + ProxyCaPath + Tls + KeepAlive)]
+    [DataRow(
+        "-k|--capath|cad|" + Url,
+        Start + Agent + MaxRedirs + CaPath + ProxyCaPathFromCaPath
+            + "  curl_easy_setopt(curl, CURLOPT_SSL_VERIFYPEER, 0L);\n  curl_easy_setopt(curl, CURLOPT_SSL_VERIFYHOST, 0L);\n"
+            + Tls + KeepAlive)]
+    [DataRow(
+        "--pinnedpubkey|sha256//a|--crlfile|c.crl|--capath|cad|--proxy-cacert|pca.pem|--cacert|ca.pem|" + Url,
+        Start + Agent + MaxRedirs
+            + "  curl_easy_setopt(curl, CURLOPT_CAINFO, \"ca.pem\");\n  curl_easy_setopt(curl, CURLOPT_PROXY_CAINFO, \"pca.pem\");\n"
+            + CaPath + ProxyCaPathFromCaPath + CrlFile + ProxyCrlFileFromCrlFile
+            + "  curl_easy_setopt(curl, CURLOPT_PINNEDPUBLICKEY, \"sha256//a\");\n"
+            + Tls + KeepAlive)]
+    public void Generate_CaDirectoryOffWindows_WritesCurlsLines(string arguments, string transfer)
+    {
+        string actual = TransferLinesFor(arguments, isWindows: false);
+
+        Diagnostics.Diff("transfer lines", transfer, actual);
+        Assert.AreEqual(transfer, actual);
+    }
+
+    [TestMethod]
+    [OSCondition(OperatingSystems.Windows)]
+    public void Generate_CaDirectoryOnWindows_WritesNeitherLine()
+    {
+        string source = GenerateForThisPlatform("--capath|cad|--proxy-capath|pcad|" + Url);
+
+        Diagnostics.Assert("contains CAPATH", false, source.Contains("CAPATH", StringComparison.Ordinal));
+        Assert.DoesNotContain("CAPATH", source);
+    }
+
+    [TestMethod]
+    [OSCondition(ConditionMode.Exclude, OperatingSystems.Windows)]
+    public void Generate_CaDirectoryOnThisPlatformOffWindows_WritesBothLines()
+    {
+        string source = GenerateForThisPlatform("--capath|cad|--proxy-capath|pcad|" + Url);
+
+        Diagnostics.Assert("contains both lines", true, source.Contains(CaPath + ProxyCaPath, StringComparison.Ordinal));
+        Assert.Contains(CaPath + ProxyCaPath, source);
+    }
+
+    /// <summary>The source for <paramref name="arguments"/> as curl writes it on <paramref name="isWindows"/>'s platform; see <see cref="Parse"/>.</summary>
+    private string GenerateFor(string arguments, bool isWindows = true)
+    {
+        (CommandLineOptions options, string url) = Parse(arguments);
+        string source = LibcurlSourceCode.Generate([new LibcurlTransfer(options, url)], isWindows);
         Diagnostics.Act("source", source);
         return source;
     }
 
-    private string TransferLinesFor(string arguments)
+    /// <summary>The source for <paramref name="arguments"/> as the running platform gets it; see <see cref="Parse"/>.</summary>
+    private string GenerateForThisPlatform(string arguments)
     {
-        string source = GenerateFor(arguments);
+        (CommandLineOptions options, string url) = Parse(arguments);
+        string source = LibcurlSourceCode.Generate([(options, url)]);
+        Diagnostics.Act("source", source);
+        return source;
+    }
+
+    /// <summary>Parses <paramref name="arguments"/> (separated by <c>|</c>, after <c>-s</c>), whose last element is the URL, and writes them.</summary>
+    private (CommandLineOptions Options, string Url) Parse(string arguments)
+    {
+        string[] parts = arguments.Split('|');
+        string[] parsedArguments = ["-s", .. parts];
+        Diagnostics.ArrangeArguments(parsedArguments);
+        return (CommandLineParser.Parse(parsedArguments, _ => true).Options!, parts[^1]);
+    }
+
+    private string TransferLinesFor(string arguments, bool isWindows = true)
+    {
+        string source = GenerateFor(arguments, isWindows);
         int start = source.IndexOf("  curl_easy_setopt(curl, CURLOPT_BUFFERSIZE", StringComparison.Ordinal);
         int end = source.IndexOf("\n  /* Here is a list", StringComparison.Ordinal);
         return source[start..end];

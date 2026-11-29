@@ -79,7 +79,9 @@ reads `--crlfile` (`TlsClientOptions.CertificateRevocationListFile`) in `ReadTru
 `CertificateRevocationListFile` (exit 82 through `CertificateRevocationListFileException` and
 `TrustAnchorsUnusable`) and `Judge` checks every chain certificate against a list from its issuer,
 decoded and signature-checked by `CertificateRevocationList`, exit 60 with OpenSSL's verify result;
-the Schannel build ignores `--crlfile`. The hand-built path's other exit 35 texts are
+the Schannel build ignores `--crlfile`. Per ADR-1484 (BL-6105, STD-233) those lists also look up,
+per certificate, the `<issuer hash>.r<n>` files of the `--capath` directories, and of the lists from
+one issuer the valid one with the newest `thisUpdate` is used. The hand-built path's other exit 35 texts are
 `TlsFailureMessages.SchannelHandBuiltHandshakeFailure` and `OpenSslHandBuiltHandshakeFailure`.
 Its tests run it against a server-side `SslStream` over `Fakes/InMemoryDuplexStream`, TLS 1.3
 excluded on macOS, and compare each failure with `SslStreamTlsProvider`'s.
@@ -203,6 +205,9 @@ each dial, `connect to ... failed: <reason>` after each failed one (the reason f
 TLS handshake are done, numbering its connections from `0` in `ConnectResult.ConnectionNumber`.
 Per ADR-0109 a connect that fails after its options parse takes the next number too, through
 `NumberedConnectFailure`, as curl 8.21.0 numbers the connection it tried.
+`ReportResolveAsync`, which `PoolingConnector.ReportResolveAsync` forwards to, resolves a name
+through that cache and writes the resolve lines below without dialling, for a TFTP transfer's
+SOCKS proxy (ADR-1498, BL-6136).
 Per ADR-0113 it keeps curl's DNS cache, a `DnsCache` it is given (one per run, shared by every `--next` option group, BL-1053) or one of its own: a host and port it
 resolved before, or one a `--resolve` entry answers, is answered without `IDnsResolver` and
 reported as `Hostname H was found in DNS cache` before `Trying`. Per ADR-0114 every answer is
@@ -344,6 +349,10 @@ one, closed by its `DisposeAsync`; `new PoolingConnector(inner, cache, configura
 given cache, which only its owner closes, and puts `configuration` into `ConnectionPoolKey`
 (`Configuration`, compared with `Equals`), so connectors over one cache - the `--next` option groups
 of one run - reuse each other's connections only when their configurations are equal.
+Per ADR-1491 (BL-6115) the HTTP version options are no part of that: `PoolingConnector.ReusableHttpVersions`
+(`Any` by default; `Over` keeps it) refuses an `http` or `https` TCP connection speaking a version outside it, idle
+or shareable, a connection speaking HTTP/2 when it agreed `h2`, was opened by a connector allowing HTTP/2 alone, or
+holds a multiplexing session (`PoolEntry.HttpVersionSpoken`).
 The cache is also the run's `IConnectionNumbers`, which `PoolingConnector.ConnectionNumbers`
 hands to `FileProtocolHandler`, so a `file://` transfer takes the next number in the same count
 (ADR-0347, BL-977), as `NumberingDatagrams` does for a TFTP channel (ADR-0346).

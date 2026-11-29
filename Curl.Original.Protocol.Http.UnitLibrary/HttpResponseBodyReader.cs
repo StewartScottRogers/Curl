@@ -634,9 +634,11 @@ internal sealed class HttpResponseBodyReader(IConnection connection)
     }
 
     /// <summary>
-    /// Writes one piece of chunk data. Bytes after the end of a decoded coding's stream fail
-    /// with exit 23 and the chunked message, as curl 8.21.0 reports them inside chunks
-    /// (measured, BL-365 Notes); every other failure keeps its own message.
+    /// Writes one piece of chunk data. A decoding failure that has no message of its own takes
+    /// the chunked one, which is also a <c>-v</c> line, and keeps its exit code: bytes after the
+    /// end of a decoded coding's stream (exit 23, measured with curl 8.21.0, BL-365 Notes), and a
+    /// body failing with the generic exit 61 text, such as a corrupt Zstandard or Brotli stream
+    /// (measured with curl 8.22.0, BL-6114 Notes). Every other failure keeps its own message.
     /// </summary>
     [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder))]
     private async ValueTask WriteChunkDataAsync(Stream output, ReadOnlyMemory<byte> data, CancellationToken cancellationToken)
@@ -645,9 +647,13 @@ internal sealed class HttpResponseBodyReader(IConnection connection)
         {
             await WriteAsync(output, data, cancellationToken).ConfigureAwait(false);
         }
-        catch (HttpTransferException exception) when (exception.Message == HttpTransferMessages.ReceivedDataWriteFailed)
+        catch (HttpTransferException exception) when (exception.Message
+            is HttpTransferMessages.ReceivedDataWriteFailed or HttpTransferMessages.BadContentEncoding)
         {
-            throw new HttpTransferException(exception.ExitCode, HttpTransferMessages.ChunkedStreamReadFailed);
+            throw new HttpTransferException(exception.ExitCode, HttpTransferMessages.ChunkedStreamReadFailed)
+            {
+                InfoLines = [HttpTransferMessages.ChunkedStreamReadFailed],
+            };
         }
     }
 

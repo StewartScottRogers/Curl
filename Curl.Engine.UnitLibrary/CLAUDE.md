@@ -26,8 +26,9 @@ behind a `LazyProtocolHandler` that names its schemes and builds the handler on 
 (BL-1715, AF-0063); `EndPointReportingProtocolHandler.Handler` gives the built handler.
 
 An `ftp` or `ftps` URL is claimed by `RoutingFtpProtocolHandler`, which hands an `ftp` one to the HTTP
-handler when its proxy is `Http` or `Http10` and `-p` is not given, so it is forwarded to the proxy
-as `GET ftp://host/path` with `Host: host:21` (ADR-0056, rule 3; BL-344); any other transfer goes to
+handler when its proxy is `Http`, `Http10` or `Https` and `-p` is not given, so it is forwarded to the
+proxy as `GET ftp://host/path` with `Host: host:21` (ADR-0056, rule 3; BL-344; ADR-1495), and its
+result names `https` (an HTTPS proxy) or `http` as its scheme (ADR-1485); any other transfer goes to
 `FtpProtocolHandler`.
 
 The trace-event decorators `ClientReaderResetTraceEvents` (the `[READ] client_reset, clear readers`

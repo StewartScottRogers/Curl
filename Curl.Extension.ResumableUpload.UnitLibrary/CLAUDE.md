@@ -23,6 +23,9 @@ another extension.
   a seekable one, otherwise a copy in memory up to a limit and in a delete-on-close temporary file past it, ending with
   exit 26 when the upload cannot be read and 23 when the file cannot be written (ADR-1401). The hook's constructor takes
   how many resumptions to allow, the memory limit and what creates the spool file.
+  With `-L`, a redirected `OPTIONS` or creation is given to curl's redirect follower, which calls the hook again at the
+  target; `OPTIONS` goes before the upload is read. A 303, a redirected append or offset retrieval (exit 22) and a
+  redirected creation of an upload that cannot be rewound (exit 65) fail, saying the upload was redirected (ADR-1480).
 
 - `Fields/` holds one type per header field: `Ietf*Field` for draft-ietf-httpbis-resumable-upload's
   Structured Fields and `Tus*Field` for tus 1.0's, each with `Name`, `Format` and `TryParse`.

@@ -30,12 +30,13 @@ public sealed partial class TcpConnector
     private static ConnectResult WithTimingsWhenFailedWithout(ConnectResult result, ConnectTimings timings) =>
         result.Connection is not null || result.Timings is not null
             ? result
-            : ConnectResult.Failed(result.ExitCode, result.ErrorMessage!, timings, result.ConnectionNumber, result.ProxyConnectResponseCode, result.LastSocketError, result.ProxyError, result.ConnectReplyHeadersStored, result.ProxyConnectHeaderBytes).WithProxyAuthenticationProblem(result.IsProxyAuthenticationProblem);
+            : ConnectResult.Failed(result.ExitCode, result.ErrorMessage!, timings, result.ConnectionNumber, result.ProxyConnectResponseCode, result.LastSocketError, result.ProxyError, result.ConnectReplyHeadersStored, result.ProxyConnectHeaderBytes).WithProxyAuthenticationProblem(result.IsProxyAuthenticationProblem).WithTcpConnectedBeforeFailure(result.IsTcpConnectedBeforeFailure).WithEndPointsBeforeFailure(result.LocalEndPointBeforeFailure, result.RemoteEndPointBeforeFailure);
 
     /// <summary>
     /// Awaits <paramref name="dial" />; a cancellation, such as the connect limit passing after
     /// the proxy resolved, leaves as a <see cref="CanceledAfterResolveException" /> carrying
-    /// <paramref name="timings" />, so the timeout's failure reports <c>%{time_namelookup}</c> (STD-145).
+    /// <paramref name="timings" />, so the timeout's failure reports <c>%{time_namelookup}</c> (STD-145),
+    /// and what the cancellation carried of an open connection (<see cref="ConnectResult.CarriedBy" />).
     /// </summary>
     private static async ValueTask<(ConnectResult? Result, string? RedialAuthorization)> CarryingTimingsIfCanceledAsync(
         ValueTask<(ConnectResult? Result, string? RedialAuthorization)> dial,
@@ -49,6 +50,11 @@ public sealed partial class TcpConnector
         {
             var carrying = new CanceledAfterResolveException(timings, canceled);
             carrying.Data[ConnectTimings.CarriedOnCancellationKey] = timings;
+            if (ConnectResult.CarriedBy(canceled) is { } carried)
+            {
+                carrying.Data[ConnectResult.TcpConnectedOnCancellationKey] = carried;
+            }
+
             throw carrying;
         }
     }

@@ -109,7 +109,16 @@ public sealed class PoolingConnector : IConnector, IAsyncDisposable
     /// <param name="innerConnector">Opens a connection when the cache has none for the key.</param>
     /// <returns>The connector.</returns>
     public PoolingConnector Over(IConnector innerConnector) =>
-        new(innerConnector, _cache, _configuration, _connectTo) { WaitsForMultiplexing = WaitsForMultiplexing, PlainTcpMayMultiplex = PlainTcpMayMultiplex, MaximumConnectionLifetime = MaximumConnectionLifetime, FreshConnect = FreshConnect, ForbidReuse = ForbidReuse };
+        new(innerConnector, _cache, _configuration, _connectTo) { WaitsForMultiplexing = WaitsForMultiplexing, PlainTcpMayMultiplex = PlainTcpMayMultiplex, MaximumConnectionLifetime = MaximumConnectionLifetime, FreshConnect = FreshConnect, ForbidReuse = ForbidReuse, ReusableHttpVersions = ReusableHttpVersions };
+
+    /// <summary>
+    /// Gets the HTTP versions a pooled TCP connection may speak for this connector's <c>http</c> and
+    /// <c>https</c> transfers to reuse or share it, <see cref="Networking.ReusableHttpVersions.Any" />
+    /// by default: a connection speaks HTTP/2 when it agreed <c>h2</c> with ALPN, was opened by a
+    /// connector allowing HTTP/2 alone, or holds a session that multiplexes, and HTTP/1.x otherwise
+    /// (ADR-1491). A QUIC connection and another scheme's are not judged by it.
+    /// </summary>
+    public ReusableHttpVersions ReusableHttpVersions { get; init; } = ReusableHttpVersions.Any;
 
     /// <summary>
     /// Gets what the inner connector's handshake for HTTP over TLS to an origin offers through ALPN (ADR-1066).
@@ -149,6 +158,22 @@ public sealed class PoolingConnector : IConnector, IAsyncDisposable
         ArgumentNullException.ThrowIfNull(datagramConnector);
         return new ConnectionNumberingDatagramConnector(datagramConnector, _cache);
     }
+
+    /// <summary>
+    /// Has the inner <see cref="TcpConnector" /> resolve a name and report curl's resolve and DNS cache
+    /// lines (<see cref="TcpConnector.ReportResolveAsync" />), for a handler that sends to the name over
+    /// no connection of this pool, as TFTP does to a SOCKS proxy (BL-6136). Over any other inner
+    /// connector nothing is resolved or reported.
+    /// </summary>
+    /// <param name="host">The name to resolve.</param>
+    /// <param name="port">The port it is resolved for.</param>
+    /// <param name="events">The transfer's events.</param>
+    /// <param name="cancellationToken">Cancels the look-up.</param>
+    /// <returns>A task that ends when the lines are reported.</returns>
+    public ValueTask ReportResolveAsync(string host, int port, ITransferEvents events, CancellationToken cancellationToken) =>
+        _innerConnector is TcpConnector tcpConnector
+            ? tcpConnector.ReportResolveAsync(host, port, events, cancellationToken)
+            : ValueTask.CompletedTask;
 
     /// <summary>
     /// Gets the count this pool numbers its connections in, for a handler that numbers a
@@ -390,8 +415,12 @@ public sealed class PoolingConnector : IConnector, IAsyncDisposable
         connect.ApplicationProtocol == "h2"
             || (!target.IsForwardProxy && target.Proxy is null && (PlainTcpMayMultiplex || connect.ApplicationProtocol is not null || connect.PeerCertificates.Count > 0));
 
-    private static int? ConcurrentTransferLimitOf(PoolEntry entry, ConnectionPoolKey key) =>
-        key.Equals(entry.Key) && !entry.IsShareBarred && !entry.HasReadPeerClose
+    private bool CanCarry(PoolEntry entry, ConnectionPoolKey key) =>
+        key.Equals(entry.Key)
+            && (key.IsQuic || key.Scheme is not ("http" or "https") || ReusableHttpVersions.HasFlag(entry.HttpVersionSpoken));
+
+    private int? ConcurrentTransferLimitOf(PoolEntry entry, ConnectionPoolKey key) =>
+        CanCarry(entry, key) && !entry.IsShareBarred && !entry.HasReadPeerClose
             ? entry.Session?.ConcurrentTransferLimit
             : null;
 
@@ -553,7 +582,7 @@ public sealed class PoolingConnector : IConnector, IAsyncDisposable
         lock (_cache.Gate)
         {
             expired = RemoveExpired();
-            match = _cache.Idle.Find(entry => key.Equals(entry.Key));
+            match = _cache.Idle.Find(entry => CanCarry(entry, key));
 
             if (match is not null)
             {
@@ -633,6 +662,7 @@ public sealed class PoolingConnector : IConnector, IAsyncDisposable
         {
             Session = isQuic ? connect.Connection as IConnectionSession : null,
             Owner = _cache.OpeningOwner,
+            OpenedAsHttp2 = OpensAsHttp2(connect),
             OpenedAt = _cache.TimeProvider.GetTimestamp(),
         });
         if (!isQuic && MayMultiplex(target, connect))
@@ -660,6 +690,9 @@ public sealed class PoolingConnector : IConnector, IAsyncDisposable
             proxyConnectHeaderBytes: connect.ProxyConnectHeaderBytes,
             lastSocketError: connect.LastSocketError);
     }
+
+    private bool OpensAsHttp2(ConnectResult connect) =>
+        connect.ApplicationProtocol == "h2" || ReusableHttpVersions == ReusableHttpVersions.Http2;
 
     // A cancelled TCP connect may be a time limit's, which curl numbers like any failed connect; only the caller
     // knows whether it reports it, so it is handed the means to take the number (BL-6074), the one a --doh-url

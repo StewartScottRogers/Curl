@@ -17,7 +17,9 @@ internal sealed class EndPointRecordingConnector(IConnector connector, Connectio
     /// succeeds after an earlier address failed also records that address's last socket error, and
     /// a failed connect records its last socket error and proxy error (BL-2374, BL-3328); either records the proxy
     /// CONNECT reply, the source of <c>%{http_connect}</c> and of the tunnel's part of <c>%{size_header}</c> and <c>%{num_headers}</c> (BL-5893, BL-6019);
-    /// a connect that failed, or was cancelled, after its TCP connection opened is counted for <c>%{num_connects}</c> (STD-231).
+    /// a connect that failed, or was cancelled, after its TCP connection opened is counted for <c>%{num_connects}</c> (STD-231),
+    /// a cancelled one records the CONNECT reply its cancellation carries, a handshake's inside a tunnel (STD-238),
+    /// and one whose TLS handshake failed with exit 35 or 60 also keeps its timings (BL-6100).
     /// </summary>
     /// <param name="target">Where to connect.</param>
     /// <param name="cancellationToken">Cancels the connect.</param>
@@ -34,6 +36,12 @@ internal sealed class EndPointRecordingConnector(IConnector connector, Connectio
             // -m ended a TLS handshake over an open TCP connection, which curl counts in %{num_connects} (STD-231).
             ConnectResult? carried = ConnectResult.CarriedBy(canceled);
             recorder.RecordFailedAfterOpening(carried?.LocalEndPointBeforeFailure, carried?.RemoteEndPointBeforeFailure);
+            if (carried is not null)
+            {
+                // The handshake ran inside a proxy's tunnel, whose CONNECT reply %{http_connect} reports (STD-238).
+                recorder.RecordProxyConnect(carried);
+            }
+
             throw;
         }
 
@@ -42,6 +50,7 @@ internal sealed class EndPointRecordingConnector(IConnector connector, Connectio
             recorder.RecordFailedAfterOpening(connect.LocalEndPointBeforeFailure, connect.RemoteEndPointBeforeFailure);
         }
 
+        recorder.RecordFailedHandshake(connect);
         recorder.RecordProxyConnect(connect);
         if (connect.Connection is { } connection)
         {

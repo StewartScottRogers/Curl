@@ -111,7 +111,8 @@ public sealed partial class TcpConnector
             var (reply, exception) = await RequestTunnelAsync(connection, tunnel, trace, proxyAuthorization, answersChallenge, cancellationToken).ConfigureAwait(false);
             if (exception is null && reply.OpensTunnel)
             {
-                return (WithConnectReplyHeaders(await SecureOpenedTunnelAsync(dialed, trace, tunnel, reply.StatusCode, proxyAuthorization, cancellationToken).ConfigureAwait(false), reply.HeaderCount, tunnel.ReplyHeadBytes.Value), null);
+                var securing = SecureOpenedTunnelAsync(dialed, trace, tunnel, reply.StatusCode, proxyAuthorization, cancellationToken);
+                return (await CarryingConnectReplyAsync(securing, dialed, new ConnectReply(reply.StatusCode, reply.HeaderCount, tunnel.ReplyHeadBytes.Value)).ConfigureAwait(false), null);
             }
 
             var (answer, onThisConnection, failure) = exception is null
@@ -206,28 +207,64 @@ public sealed partial class TcpConnector
     }
 
     /// <summary>
+    /// Awaits <paramref name="securing" />, what runs inside an opened tunnel, and puts the proxy's
+    /// <paramref name="reply" /> on its result, or on what a cancellation of it carries, so a TLS
+    /// handshake that fails or times out inside the tunnel still reports <c>%{http_connect}</c> and
+    /// counts the connection in <c>%{num_connects}</c>, as curl 8.22.0 does (STD-238).
+    /// </summary>
+    private static async ValueTask<ConnectResult> CarryingConnectReplyAsync(ValueTask<ConnectResult> securing, DialedSocket dialed, ConnectReply reply)
+    {
+        try
+        {
+            return WithConnectReply(await securing.ConfigureAwait(false), dialed, reply);
+        }
+        catch (OperationCanceledException canceled) when (ConnectResult.CarriedBy(canceled) is { } carried)
+        {
+            canceled.Data[ConnectResult.TcpConnectedOnCancellationKey] = WithConnectReply(carried, dialed, reply);
+            throw;
+        }
+    }
+
+    /// <summary>
     /// Gives an opened tunnel's result carrying how many header lines the proxy's opening reply
     /// held, which curl 8.21.0 counts toward its 5000 response headers (measured, BL-1609 Notes),
     /// and how many bytes every reply head to the tunnel's CONNECTs held, which it adds to
     /// <c>%{size_header}</c> (BL-2010); a failed result, such as a refused TLS handshake inside
-    /// the tunnel, as it is.
+    /// the tunnel, also carrying the reply's status and that the proxy connection was open.
     /// </summary>
-    private static ConnectResult WithConnectReplyHeaders(ConnectResult opened, int headerCount, long headBytes) =>
-        opened.Connection is { } connection
+    private static ConnectResult WithConnectReply(ConnectResult secured, DialedSocket dialed, ConnectReply reply) =>
+        secured.Connection is { } connection
             ? ConnectResult.Connected(
                 connection,
-                opened.Timings,
-                opened.LocalEndPoint,
-                opened.ProxyConnectResponseCode,
-                opened.PeerCertificates,
-                opened.IsReused,
-                opened.ConnectionNumber,
-                opened.ApplicationProtocol,
-                opened.UnixSocketPath,
-                opened.MappedHost,
-                opened.MappedPort,
-                headerCount,
-                headBytes,
-                lastSocketError: opened.LastSocketError)
-            : opened;
+                secured.Timings,
+                secured.LocalEndPoint,
+                secured.ProxyConnectResponseCode,
+                secured.PeerCertificates,
+                secured.IsReused,
+                secured.ConnectionNumber,
+                secured.ApplicationProtocol,
+                secured.UnixSocketPath,
+                secured.MappedHost,
+                secured.MappedPort,
+                reply.HeaderCount,
+                reply.HeadBytes,
+                lastSocketError: secured.LastSocketError)
+            : ConnectResult.Failed(
+                    secured.ExitCode,
+                    secured.ErrorMessage!,
+                    secured.Timings,
+                    secured.ConnectionNumber,
+                    reply.StatusCode,
+                    secured.LastSocketError,
+                    secured.ProxyError,
+                    reply.HeaderCount,
+                    reply.HeadBytes)
+                .WithTcpConnectedBeforeFailure(true)
+                .WithEndPointsBeforeFailure(dialed.LocalEndPoint, dialed.RemoteEndPoint);
+
+    /// <summary>
+    /// The proxy's reply that opened a tunnel: its status, how many header lines it held, and the
+    /// bytes of every reply head to the tunnel's CONNECTs.
+    /// </summary>
+    private readonly record struct ConnectReply(int StatusCode, int HeaderCount, long HeadBytes);
 }

@@ -13,7 +13,9 @@ namespace Curl.Networking;
 /// <see cref="X509Chain" /> built: each certificate, from the server's own to the root, is
 /// checked as OpenSSL's <c>check_crl</c> and <c>cert_crl</c> do, and the first failure is the
 /// verify result curl prints. curl's Schannel build ignores <c>--crlfile</c> (measured,
-/// BL-609), so only the OpenSSL build loads one.
+/// BL-609), so only the OpenSSL build loads one. With the check on, OpenSSL's hashed directory
+/// lookup also supplies the <c>&lt;issuer hash&gt;.r&lt;n&gt;</c> lists of the <c>--capath</c> or
+/// <c>SSL_CERT_DIR</c> directories (<see cref="LookingAlsoIn" />, ADR-1484, STD-233).
 /// </summary>
 internal sealed class CertificateRevocationListFile
 {
@@ -21,7 +23,13 @@ internal sealed class CertificateRevocationListFile
 
     private readonly IReadOnlyList<CertificateRevocationList> _lists;
 
-    private CertificateRevocationListFile(IReadOnlyList<CertificateRevocationList> lists) => _lists = lists;
+    private readonly IReadOnlyList<string> _hashedDirectories;
+
+    private CertificateRevocationListFile(IReadOnlyList<CertificateRevocationList> lists, IReadOnlyList<string> hashedDirectories)
+    {
+        _lists = lists;
+        _hashedDirectories = hashedDirectories;
+    }
 
     /// <summary>
     /// Reads every PEM <c>X509 CRL</c> block of the file; any other text and any other block
@@ -36,13 +44,26 @@ internal sealed class CertificateRevocationListFile
     {
         try
         {
-            return new CertificateRevocationListFile(DecodeAll(File.ReadAllText(path)));
+            var lists = new List<CertificateRevocationList>();
+            DecodeInto(lists, File.ReadAllText(path));
+            return new CertificateRevocationListFile(lists, []);
         }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or AsnContentException or CryptographicException)
+        catch (Exception exception) when (IsUnusableListFile(exception))
         {
             throw new CertificateRevocationListFileException(path, exception);
         }
     }
+
+    /// <summary>
+    /// The same lists, with those of hashed CA directories looked up beside them as each
+    /// certificate is checked, as OpenSSL's <c>by_dir.c</c> lookup does: in each directory the
+    /// files <c>&lt;issuer hash&gt;.r0</c>, <c>.r1</c> and on, until one is missing or does not
+    /// load; the next directory is read only while no list from the issuer is held.
+    /// </summary>
+    /// <param name="hashedDirectories">The <c>--capath</c> or <c>SSL_CERT_DIR</c> directories, in order.</param>
+    /// <returns>The lists and the directories.</returns>
+    public CertificateRevocationListFile LookingAlsoIn(IReadOnlyList<string> hashedDirectories) =>
+        new(_lists, hashedDirectories);
 
     /// <summary>
     /// Checks every certificate of a verified chain against the lists, the server's own first.
@@ -83,8 +104,9 @@ internal sealed class CertificateRevocationListFile
 
     /// <summary>
     /// Checks one certificate as OpenSSL's <c>check_crl</c> and <c>cert_crl</c> do: a list
-    /// from its issuer must be found (the first one valid at <paramref name="now" />, else the
-    /// first), the issuer's key usage, if it has one, must allow CRL signing, the list must be
+    /// from its issuer must be found (of those valid at <paramref name="now" />, else of all,
+    /// the one with the newest <c>thisUpdate</c>, a <c>--crlfile</c> list before a directory's
+    /// on a tie), the issuer's key usage, if it has one, must allow CRL signing, the list must be
     /// valid at <paramref name="now" /> and signed by the issuer, and must not name the
     /// certificate's serial number.
     /// </summary>
@@ -94,13 +116,15 @@ internal sealed class CertificateRevocationListFile
     /// <returns><see langword="null" /> to accept, otherwise the OpenSSL verify result.</returns>
     internal long? Refusal(X509Certificate2 certificate, X509Certificate2 issuer, DateTimeOffset now)
     {
-        var candidates = _lists.Where(list => list.CoversCertificatesIssuedFor(certificate)).ToList();
-        if (candidates.Count == 0)
+        var list = ListsFromTheIssuerOf(certificate)
+            .OrderByDescending(candidate => DateRefusal(candidate, now) is null)
+            .ThenByDescending(candidate => candidate.ThisUpdate)
+            .FirstOrDefault();
+        if (list is null)
         {
             return OpenSslVerifyResult.UnableToGetCertificateRevocationList;
         }
 
-        var list = candidates.FirstOrDefault(candidate => DateRefusal(candidate, now) is null) ?? candidates[0];
         if (!AllowsSigningRevocationLists(issuer))
         {
             return OpenSslVerifyResult.KeyUsageDoesNotIncludeCrlSigning;
@@ -134,9 +158,56 @@ internal sealed class CertificateRevocationListFile
         issuer.Extensions.OfType<X509KeyUsageExtension>().FirstOrDefault() is not { } keyUsage
         || keyUsage.KeyUsages.HasFlag(X509KeyUsageFlags.CrlSign);
 
-    private static List<CertificateRevocationList> DecodeAll(string pem)
+    // The --crlfile's lists from the certificate's issuer, then the hashed directories'.
+    private List<CertificateRevocationList> ListsFromTheIssuerOf(X509Certificate2 certificate)
+    {
+        var held = _lists.Where(list => list.CoversCertificatesIssuedFor(certificate)).ToList();
+        var issuerHash = OpenSslSubjectNameHash.Of(certificate.IssuerName);
+        foreach (var directory in _hashedDirectories)
+        {
+            held.AddRange(ReadHashedLists(directory, issuerHash).Where(list => list.CoversCertificatesIssuedFor(certificate)));
+            if (held.Count > 0)
+            {
+                break;
+            }
+        }
+
+        return held;
+    }
+
+    private static List<CertificateRevocationList> ReadHashedLists(string directory, string issuerHash)
     {
         var lists = new List<CertificateRevocationList>();
+        var number = 0;
+        while (TryDecodeInto(lists, Path.Combine(directory, $"{issuerHash}.r{number}")))
+        {
+            number++;
+        }
+
+        return lists;
+    }
+
+    // False for a file that is missing or does not load; the lists decoded before a bad block
+    // stay, as X509_load_crl_file has added them to the store by then.
+    private static bool TryDecodeInto(List<CertificateRevocationList> lists, string path)
+    {
+        try
+        {
+            DecodeInto(lists, File.ReadAllText(path));
+            return true;
+        }
+        catch (Exception exception) when (IsUnusableListFile(exception))
+        {
+            return false;
+        }
+    }
+
+    internal static bool IsUnusableListFile(Exception exception) =>
+        exception is IOException or UnauthorizedAccessException or AsnContentException or CryptographicException;
+
+    private static void DecodeInto(List<CertificateRevocationList> lists, string pem)
+    {
+        var before = lists.Count;
         var rest = pem.AsMemory();
         while (PemEncoding.TryFind(rest.Span, out var fields))
         {
@@ -148,8 +219,9 @@ internal sealed class CertificateRevocationListFile
             rest = rest[fields.Location.End..];
         }
 
-        return lists.Count == 0
-            ? throw new CryptographicException("The file holds no certificate revocation list.")
-            : lists;
+        if (lists.Count == before)
+        {
+            throw new CryptographicException("The file holds no certificate revocation list.");
+        }
     }
 }

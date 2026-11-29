@@ -5,13 +5,14 @@ using HttpRequestOptions = Curl.Protocol.Abstractions.HttpRequestOptions;
 namespace Curl.Original.Protocol.Http;
 
 /// <summary>
-/// CGR-242: a connect that failed after the proxy answered the CONNECT is past connect, so the
-/// transfer is reported started and the progress meter is drawn before the error, as curl 8.22.0 does.
+/// CGR-242 and BL-6131: a first request whose connect failed after the proxy answered the CONNECT
+/// is not reported started, so the runner ends its progress meter with no newline, as curl does; a
+/// retry that fails so still reports its request.
 /// </summary>
 public sealed partial class HttpProtocolHandlerTests
 {
     [TestMethod]
-    public async Task ExecuteAsync_ConnectRefusedByProxyWith403_ReportsTheTransferStarted()
+    public async Task ExecuteAsync_ConnectRefusedByProxyWith403_ReportsNothing()
     {
         RecordingTransferProgress progress = new();
         QueueConnector connector = new(ConnectResult.Failed(CurlExitCode.CouldntConnect, "CONNECT tunnel failed, response 403", null, 0, 403));
@@ -20,7 +21,22 @@ public sealed partial class HttpProtocolHandlerTests
         TransferResult result = await Handler(connector).ExecuteAsync(context);
 
         Assert.AreEqual(CurlExitCode.CouldntConnect, result.ExitCode);
-        CollectionAssert.AreEqual(new[] { "started" }, progress.Reports.ToArray());
+        Assert.IsEmpty(progress.Reports);
+        Assert.AreEqual(403, result.Report!.ProxyConnectResponseCode);
+    }
+
+    [TestMethod]
+    public async Task ExecuteAsync_RetryRefusedByProxyWith403_ReportsTheRequestRetried()
+    {
+        RecordingTransferProgress progress = new();
+        TurnTakingConnection first = new(65536, ClosingChallengeHead + "nope");
+        QueueConnector connector = new(ConnectResult.Connected(first), ConnectResult.Failed(CurlExitCode.CouldntConnect, "CONNECT tunnel failed, response 403", null, 0, 403));
+
+        TransferResult result = await new HttpProtocolHandler(connector, new ScriptedAuthenticator(null, DigestValue))
+            .ExecuteAsync(ProgressContext(AuthUrl, progress));
+
+        Assert.AreEqual(CurlExitCode.CouldntConnect, result.ExitCode);
+        CollectionAssert.AreEqual(new[] { "started", "retried" }, progress.Reports.ToArray());
     }
 
     [TestMethod]

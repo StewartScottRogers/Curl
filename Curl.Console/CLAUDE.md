@@ -127,7 +127,7 @@ does; the shipped `curl` never turns it on (ADR-0497, BL-2263).
 The run holds one HSTS cache, `Curl.Core`'s `HstsTransferPolicy`, shared by every transfer of every
 group with or without `--hsts`. Under `--hsts <file>` each transfer reads the file (`Curl.Engine`'s `HstsCacheFile`)
 just before it connects, a missing one as empty, and writes the cache back after the `--alt-svc`
-file, whatever the outcome; one that cannot be written is left alone, and `--hsts ""` does neither.
+file, whatever the outcome (but for the setup failures listed under `-c` below); one that cannot be written is left alone, and `--hsts ""` does neither.
 An `http` URL whose host the cache knows is switched to `https` (the scheme only; an explicit port
 stays), `-v` printing `* Switched from HTTP to HTTPS due to HSTS => <url>`; `RedirectFollower` learns
 every hop's `https` `Strict-Transport-Security` and switches a known `http` redirect target the same
@@ -192,10 +192,20 @@ shared by every URL of every group (`CurlComposition.SharingRunCookies`), the `-
 no space before a string starting with a blank; one of 8200 bytes or more fails every transfer
 of the group before it connects with exit 100, after `Warning: skipped provided cookie ...`
 unless `-s`, BL-1391), and
-the `-c` jar written after every `http`/`https` transfer, after its `-w` output, whatever its
-outcome, and after no other scheme's (`-c -` prints it to standard output each time, in the
+the `-c` jar written after every `http`/`https` transfer that was performed, after its `-w` output,
+whatever its outcome, and after no other scheme's (`-c -` prints it to standard output each time, in the
 mode standard output is in). With nothing but `-b` strings, received cookies are not stored,
 as curl's cookie engine stays off. Measured on curl 8.21.0 (BL-237 Notes).
+A transfer that fails at setup keeps what the jar holds (`CurlCommandRunner.WriteCleanupFilesAsync`,
+ADR-1481, BL-6109): one whose `-F` or `-D` file, resumed `-o` file or `--create-dirs` directory
+cannot be opened or made, whose URL cannot be parsed (exit 3), or that is refused before its options
+are set (a `-T` URL, remote name, IPFS or `--etag-save` directory failure) writes no `-c` jar, no
+`--alt-svc` file and no `--hsts` file; one never performed (a `-T` file that cannot be opened, a
+refused `--interface`, `--ech`, `--engine` or too-long `-b` string, a `-Z` transfer never started)
+or skipped by `--skip-existing` writes no jar but still writes its `--hsts` file. Such an `http`
+or `https` transfer reads and writes its `--alt-svc` file too (a `-Z` first batch's abandoned
+transfers and a refused `--interface` or `--ech` included, BL-6122), except a `-Z` transfer the
+ended run reports without having held it in the first batch, which opens no alt-svc cache.
 `-D -` sends the handler's header lines to standard output and `-D %` to standard error, even
 under `-s` - the stream the runner was given, or a `--stderr` file, but never standard output
 for `--stderr -`, as curl 8.21.0's `freopen`ed C `stderr` does (BL-1815); any other `-D` name is opened
@@ -315,7 +325,7 @@ too (BL-330). Redirect hops keep the first URL's proxy (BL-329). Measured on cur
 
 The runner asks `Curl.Engine`'s `TransferCredentialLookup` for the transfer's credentials, once per URL, and keeps them as the running transfer's `LookedUpCredentials`, which `TransferContextFactory` puts on every attempt's context in place of `-u`'s; `RedirectFollower` gets `TransferCredentialLookup.ForRedirectHops` for each hop. The lookup's rules (URL credentials, netrc) are in `Curl.Engine.UnitLibrary/CLAUDE.md`.
 An `ftp` or `ftps` URL is claimed by `Curl.Engine`'s `RoutingFtpProtocolHandler`, which hands an `ftp` one to
-the HTTP handler when its proxy is `Http` or `Http10` and `-p` is not given, so it is forwarded
+the HTTP handler when its proxy is `Http`, `Http10` or `Https` and `-p` is not given, so it is forwarded
 to the proxy as `GET ftp://host/path` with `Host: host:21` (ADR-0056, rule 3; BL-344); any
 other transfer, `ftps` through an HTTP proxy included (curl 8.21.0 tunnels it with
 `CONNECT host:990`, BL-458), goes to `FtpProtocolHandler` over the pooling connector
@@ -327,7 +337,8 @@ limit (ADR-0286, BL-797) and `--connect-to` maps to its host only, keeping the r
 copies `-P`, `--disable-eprt`, `--ssl`/`--ssl-reqd` and `--ftp-ssl-control` into the context.
 
 Every transfer goes through `Curl.Core`'s `RedirectFollower`. `-L` becomes
-`HttpRequestOptions.FollowRedirects`, and `Curl.Engine`'s `RedirectPolicyMapping` turns `--max-redirs`,
+`HttpRequestOptions.FollowRedirects` - except for an `ftp` URL, as curl sets `CURLOPT_FOLLOWLOCATION` by the URL's
+scheme (`EngineTransferSettings.IgnoresFollowLocation`, ADR-1500) - and `Curl.Engine`'s `RedirectPolicyMapping` turns `--max-redirs`,
 `--post301`/`--post302`/`--post303` and `--location-trusted` into its `RedirectPolicy`; `--follow`
 follows as `-L` does but drops a `-X` method whenever a redirect switches the request to GET
 (`RedirectPolicy.DropsCustomMethodOnSwitchToGet`, BL-627). Every
@@ -481,13 +492,15 @@ the file, opened truncated even when nothing is written, or to standard output f
 opened prints `Warning: Warning: Failed to open <file>` where standard error goes at that point,
 unless `-s` came before the option, and standard error stays put (BL-410, BL-476 Notes).
 
-After each successful transfer, after one `-f` failed with exit 22, and after one that failed
-once its handler reported it past connect or open (BL-130), standard error gets curl's progress
+After each successful transfer, after one `-f` failed with exit 22, after one that failed
+once its handler reported it past connect or open (BL-130), and after one that failed in a proxy's
+CONNECT tunnel before that (BL-6131), standard error gets curl's progress
 meter: `** Resuming transfer from byte position N` when it resumed past byte zero (N is `-1`
 for a `-T` upload under `-C -`, whatever the `-o` file holds, BL-416), the two
 header lines (`ProgressMeterLines`), the status lines, and one newline - none for a `-T .` upload,
 which curl 8.22.0 reads under its own progress callback, so `Curl_pgrsDone` writes none (upstream
-test1498, BL-2170). The status lines come
+test1498, BL-2170), and none for the transfer that failed in the tunnel before it started, whose
+`curl: (N)` line follows the zero line directly (ADR-1497). The status lines come
 from `TransferProgressRecorder`, the transfer's `ITransferProgress` sink, which draws them on the
 runner's `TimeProvider` as curl 8.21.0's `progress_calc` and `progress_meter` do, with the fields
 `ProgressMeterFields` formats (`max6out`, `time2str`): the all-zero line when the transfer

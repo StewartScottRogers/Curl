@@ -60,8 +60,13 @@ internal sealed class ResumableUploadSession(ITransferContext context, Func<ITra
         return ExchangeOf(method, uri, result.Report, head, output);
     }
 
-    private static ResumableUploadExchange ExchangeOf(string method, Uri uri, TransferReport? report, MemoryStream head, MemoryStream output) =>
-        new(method, uri, report?.ResponseCode ?? 0, report?.ResponseHeaders ?? [], head.ToArray(), output.ToArray());
+    private ResumableUploadExchange ExchangeOf(string method, Uri uri, TransferReport? report, MemoryStream head, MemoryStream output) =>
+        new(method, uri, report?.ResponseCode ?? 0, report?.ResponseHeaders ?? [], head.ToArray(), output.ToArray()) { Redirect = RedirectToFollow(report) };
+
+    private TransferReport? RedirectToFollow(TransferReport? report) =>
+        context.Http is { FollowRedirects: true } && IsRedirect(report) ? report : null;
+
+    private static bool IsRedirect(TransferReport? report) => report is { ResponseCode: >= 300 and < 400, RedirectUrl: not null };
 
     private ResumableUploadRequestContext RequestFor(
         string method,

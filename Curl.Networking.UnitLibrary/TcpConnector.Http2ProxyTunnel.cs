@@ -52,6 +52,7 @@ public sealed partial class TcpConnector
         events.ReportInfo("CONNECT phase completed");
         var timings = new ConnectTimings(tunnel.Started, tunnel.NameResolved, timeProvider.GetTimestamp(), null);
         new NetworkDiagnosticLog(tunnel.Target.DiagnosticLog).TunnelEstablished(tunnel.Proxy, tunnel.Destination.Host, tunnel.Destination.Port, statusCode);
-        return await SecureWhenAskedAsync(dialed with { Connection = tunnelConnection }, tunnel.Target, timings, statusCode, cancellationToken).ConfigureAwait(false);
+        var securing = SecureWhenAskedAsync(dialed with { Connection = tunnelConnection }, tunnel.Target, timings, statusCode, cancellationToken);
+        return await CarryingConnectReplyAsync(securing, dialed, new ConnectReply(statusCode, 0, 0)).ConfigureAwait(false);
     }
 }

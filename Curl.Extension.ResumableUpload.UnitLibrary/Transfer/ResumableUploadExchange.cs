@@ -1,3 +1,5 @@
+using Curl.Protocol.Abstractions;
+
 namespace Curl.Extension.ResumableUpload.Transfer;
 
 /// <summary>One request of a resumable upload and its final response, the body read whole.</summary>
@@ -10,6 +12,12 @@ namespace Curl.Extension.ResumableUpload.Transfer;
 internal sealed record ResumableUploadExchange(
     string Method, Uri Uri, int StatusCode, IReadOnlyList<KeyValuePair<string, string>> Headers, byte[] Head, byte[] Body)
 {
+    /// <summary>
+    /// Gets the report of a 3xx response naming a target when <c>-L</c> asks for it to be followed, otherwise
+    /// <see langword="null" />.
+    /// </summary>
+    public TransferReport? Redirect { get; init; }
+
     /// <summary>Gets a value indicating whether the status code is 2xx (RFC 9110 §15.3).</summary>
     public bool IsSuccess => StatusCode is >= 200 and < 300;
 

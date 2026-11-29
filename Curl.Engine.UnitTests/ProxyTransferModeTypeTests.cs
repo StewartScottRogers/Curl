@@ -17,6 +17,7 @@ public sealed class ProxyTransferModeTypeTests
     [DataRow(ProxyKind.Http, false, 'i', DisplayName = "Binary")]
     [DataRow(ProxyKind.Http, true, 'a', DisplayName = "ASCII")]
     [DataRow(ProxyKind.Http10, true, 'a', DisplayName = "HTTP/1.0 proxy")]
+    [DataRow(ProxyKind.Https, false, 'i', DisplayName = "HTTPS proxy")]
     public void Of_ForwardedWithTheModeSet_GivesTheType(ProxyKind kind, bool ascii, char expected)
     {
         char? type = ProxyTransferModeType.Of(new ProxyEndpoint(kind, "proxy", 3128, null), tunnels: false, proxyTransferMode: true, ascii);
@@ -28,7 +29,6 @@ public sealed class ProxyTransferModeTypeTests
     [DataRow(ProxyKind.Http, false, false, DisplayName = "Mode not set")]
     [DataRow(ProxyKind.Http, true, true, DisplayName = "Tunnelled")]
     [DataRow(ProxyKind.Socks5, false, true, DisplayName = "SOCKS proxy")]
-    [DataRow(ProxyKind.Https, false, true, DisplayName = "HTTPS proxy")]
     public void Of_NotForwardedWithTheMode_GivesNone(ProxyKind kind, bool tunnels, bool mode)
     {
         Assert.IsNull(ProxyTransferModeType.Of(new ProxyEndpoint(kind, "proxy", 1080, null), tunnels, mode, false));

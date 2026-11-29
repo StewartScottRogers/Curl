@@ -51,6 +51,14 @@ public sealed record TransferResult(
     public string? WriteOutErrorMessage { get; init; }
 
     /// <summary>
+    /// Gets the scheme of the protocol the transfer was performed with when it is not the URL's,
+    /// which <c>%{scheme}</c>, <c>CURLINFO_SCHEME</c> and <c>CURLINFO_PROTOCOL</c> then answer:
+    /// <c>http</c> for an <c>ftp</c> URL forwarded through an HTTP proxy, even one that cannot be
+    /// resolved (measured, BL-6098); <see langword="null" /> when the URL's scheme names it.
+    /// </summary>
+    public string? ConnectionScheme { get; init; }
+
+    /// <summary>
     /// Gets a value indicating whether the transfer succeeded.
     /// </summary>
     public bool IsSuccess => ExitCode == CurlExitCode.Ok;

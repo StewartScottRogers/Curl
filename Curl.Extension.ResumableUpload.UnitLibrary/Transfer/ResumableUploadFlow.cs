@@ -14,8 +14,8 @@ internal sealed class ResumableUploadFlow(IResumableUploadProtocol protocol, Res
     /// <summary>Uploads <paramref name="body" /> to <paramref name="target" />.</summary>
     /// <param name="target">The transfer's URL.</param>
     /// <param name="body">The whole upload, seekable.</param>
-    /// <returns>The last exchange: the append's, or a creation or offset retrieval answered with a failure.</returns>
-    /// <exception cref="ResumableUploadTransferException">A step failed for good.</exception>
+    /// <returns>The last exchange: the append's, or a creation (a redirected one included) or offset retrieval answered with a failure.</returns>
+    /// <exception cref="ResumableUploadTransferException">A step failed for good, or <c>-L</c> met a redirect of the append or offset retrieval, which cannot be followed.</exception>
     public async Task<ResumableUploadExchange> UploadAsync(Uri target, Stream body)
     {
         // The creation has no body, only Content-Length: 0: curl's handler sends a request with a body, however empty,
@@ -35,7 +35,7 @@ internal sealed class ResumableUploadFlow(IResumableUploadProtocol protocol, Res
 
         var upload = new Uri(target, location);
         long offset = 0;
-        return await ResumeAsync(async resuming =>
+        var last = await ResumeAsync(async resuming =>
         {
             if (resuming)
             {
@@ -50,6 +50,7 @@ internal sealed class ResumableUploadFlow(IResumableUploadProtocol protocol, Res
 
             return await session.SendAsync("PATCH", upload, protocol.AppendHeaders(offset), body, offset, protocol.AppendProbeHeaders(offset));
         });
+        return last.Redirect is null ? last : throw ResumableUploadTransferException.UnfollowableRedirect(last);
     }
 
     private long OffsetIn(ResumableUploadExchange retrieval, long length) =>

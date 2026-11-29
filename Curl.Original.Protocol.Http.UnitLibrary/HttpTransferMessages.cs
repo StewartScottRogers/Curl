@@ -529,8 +529,11 @@ internal static class HttpTransferMessages
     internal const string MultiMemberGzipNotSupported = "Multi-member gzip response not supported";
 
     /// <summary>
-    /// The exit 23 message for a decoded chunked body with bytes after the end of its gzip,
-    /// zlib or Brotli stream (measured, BL-365 Notes).
+    /// The message for a decoded chunked body whose decoding failure has none of its own: exit
+    /// 23 for bytes after the end of its gzip, zlib or Brotli stream (measured, BL-365 Notes),
+    /// exit 61 where the body would otherwise fail with <see cref="BadContentEncoding" />
+    /// (measured, BL-6114 Notes). Also a <c>-v</c> line after
+    /// <see cref="TooManyResponseHeaders" /> among a chunked body's trailers (BL-1448).
     /// </summary>
     internal const string ChunkedStreamReadFailed = "Failed reading the chunked-encoded stream";
 
