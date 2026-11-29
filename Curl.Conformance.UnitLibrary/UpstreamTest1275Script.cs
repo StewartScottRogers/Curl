@@ -20,11 +20,13 @@ internal static class UpstreamTest1275Script
 
     private static readonly string[] AcceptedWords = ["curl", "libcurl", "macOS", "wolfSSL", "mbedTLS", "rustls", "c-ares"];
 
-    private static readonly Regex LowercaseStart = new(@"^( *)([a-z][A-Za-z-]*)", RegexOptions.CultureInvariant, UpstreamRegex.MatchTimeout);
+    // No match timeout (ADR-1513): the three patterns are fixed and take time linear in the line, and .NET's timeout
+    // counts elapsed time, so on a stalled machine it fails a match that would have finished (BL-6165).
+    private static readonly Regex LowercaseStart = new(@"^( *)([a-z][A-Za-z-]*)", RegexOptions.CultureInvariant, Regex.InfiniteMatchTimeout);
 
-    private static readonly Regex PeriodThenWord = new(@"^(.*)\. +([a-z-]+)", RegexOptions.CultureInvariant, UpstreamRegex.MatchTimeout);
+    private static readonly Regex PeriodThenWord = new(@"^(.*)\. +([a-z-]+)", RegexOptions.CultureInvariant, Regex.InfiniteMatchTimeout);
 
-    private static readonly Regex Abbreviation = new(@"(\.\.|[0-9]|e.g|i.e|E.g|etc)\z", RegexOptions.CultureInvariant, UpstreamRegex.MatchTimeout);
+    private static readonly Regex Abbreviation = new(@"(\.\.|[0-9]|e.g|i.e|E.g|etc)\z", RegexOptions.CultureInvariant, Regex.InfiniteMatchTimeout);
 
     /// <summary>The file name of the upstream script this class interprets.</summary>
     public const string ScriptName = "test1275.pl";
