@@ -46,10 +46,10 @@ on the same certificates. x400Address (organization-name) and ediPartyName (part
 An empty ORAddress (`A3 02 30 00`) under a DNS permitted subtree: 0x1000, OK.
 
 Curl itself was not rerun: ADR-1487 measured that its Schannel build prints CryptoAPI's whole mask.
-Decision in ADR-1489. `Measure-CodeQuality.ps1 -Library Curl.Networking.UnitLibrary`: 0 failing members.
+Decision in ADR-1494. `Measure-CodeQuality.ps1 -Library Curl.Networking.UnitLibrary`: 0 failing members.
 
 ## Log
 
 - 2026-11-28: Created.
 - 2026-11-28: Backlog -> Doing. Criteria at claim: c0e02e64 68db1e12 3d836d5e.
-- 2026-11-28: Doing -> Done. x400Address and ediPartyName names under name constraints are refused as each build refuses them (ADR-1489)
+- 2026-11-28: Doing -> Done. x400Address and ediPartyName names under name constraints are refused as each build refuses them (ADR-1494)

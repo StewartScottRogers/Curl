@@ -1,4 +1,4 @@
-# ADR-1489: x400Address and ediPartyName names under name constraints are refused as registeredID ones are
+# ADR-1494: x400Address and ediPartyName names under name constraints are refused as registeredID ones are
 
 - Status: Accepted
 - Date: 2026-11-28
