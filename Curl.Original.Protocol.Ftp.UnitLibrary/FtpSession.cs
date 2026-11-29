@@ -3091,7 +3091,7 @@ internal sealed class FtpSession(
 
         // The kept session owns AUTH's secured connection now, so disposing the session leaves it open.
         securedControl = null;
-        kept.Remember(entryPath, protectData, transferType, rememberedPath, control.UnreadBytes);
+        kept.Remember(entryPath, protectData, transferType, rememberedPath, control.TakeUnreadBytesAsync());
         kept.EpsvRefused = epsvRefused;
         kept.EprtRefused = eprtRefused;
         originalControl.MarkReusable();

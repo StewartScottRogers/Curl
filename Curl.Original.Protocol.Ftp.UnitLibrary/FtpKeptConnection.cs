@@ -26,8 +26,8 @@ internal sealed class FtpKeptConnection(IConnection connection, string loginKey,
     /// <summary>Gets the directory the <c>PWD</c> after login named, which a reused connection changes back to.</summary>
     public string? EntryPath { get; private set; }
 
-    /// <summary>Gets the bytes the last transfer read past its last reply.</summary>
-    public byte[] UnreadBytes { get; private set; } = [];
+    /// <summary>Gets the bytes the last transfer took from the connection past its last reply, still being read when a data-connection wait left that read running.</summary>
+    public Task<byte[]> UnreadBytes { get; private set; } = Task.FromResult<byte[]>([]);
 
     /// <summary>Gets whether an accepted <c>PROT P</c> secures every data connection.</summary>
     public bool ProtectsData { get; private set; }
@@ -93,8 +93,8 @@ internal sealed class FtpKeptConnection(IConnection connection, string loginKey,
     /// <param name="protectsData">Whether data connections are TLS.</param>
     /// <param name="transferType">The type last accepted.</param>
     /// <param name="previousPath">The directory part remembered, or <see langword="null" />.</param>
-    /// <param name="unreadBytes">The bytes read past the last reply, which the next transfer reads first.</param>
-    public void Remember(string? entryPath, bool protectsData, char? transferType, string? previousPath, byte[] unreadBytes)
+    /// <param name="unreadBytes">The bytes taken from the connection past the last reply, which the next transfer or the closing <c>QUIT</c> reads first.</param>
+    public void Remember(string? entryPath, bool protectsData, char? transferType, string? previousPath, Task<byte[]> unreadBytes)
     {
         EntryPath = entryPath;
         ProtectsData = protectsData;
@@ -137,6 +137,16 @@ internal sealed class FtpKeptConnection(IConnection connection, string loginKey,
 
     private async ValueTask ReadReplyLineAsync(CancellationToken cancellationToken)
     {
+        // A read the last transfer left running takes the connection's next bytes (BL-6138).
+        if (!UnreadBytes.IsCompleted)
+        {
+            byte[] first = await UnreadBytes.WaitAsync(cancellationToken).ConfigureAwait(false);
+            if (first.Length == 0 || Array.IndexOf(first, (byte)'\n') >= 0)
+            {
+                return;
+            }
+        }
+
         byte[] buffer = new byte[256];
         int read;
         do
