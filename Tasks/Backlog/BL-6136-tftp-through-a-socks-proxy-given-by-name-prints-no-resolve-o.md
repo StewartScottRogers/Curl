@@ -1,5 +1,5 @@
 ---
-id: BL-6126
+id: BL-6136
 title: tftp through a SOCKS proxy given by name prints no resolve or DNS cache -v lines
 priority: Low
 assignee: Claude
@@ -10,7 +10,7 @@ requirement: none
 created: 2026-11-28
 completed:
 ---
-# BL-6126 — tftp through a SOCKS proxy given by name prints no resolve or DNS cache -v lines
+# BL-6136 — tftp through a SOCKS proxy given by name prints no resolve or DNS cache -v lines
 
 ## Goal
 

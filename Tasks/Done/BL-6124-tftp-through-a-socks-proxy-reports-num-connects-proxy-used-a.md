@@ -49,7 +49,7 @@ Found while doing BL-6103 (ADR-1483). Measured on Windows with curl 8.22.0 (Scha
 - `touches` widened by `TftpTransferEvents.cs` (where the TFTP `-v` lines live) and the library's `CLAUDE.md`; no task in Doing named either file.
 - No ADR: no new decision, only measured curl behaviour; ADR-1483 still holds.
 - Checked: built Curl.Console output for both commands (counts and lines match), build 0 warnings, 59235 fast tests pass, Measure-CodeQuality on both libraries: 0 failing members.
-- Filed: BL-6125 (unresolved host without a proxy), BL-6126 (resolve and DNS cache lines for a SOCKS proxy).
+- Filed: BL-6135 (unresolved host without a proxy), BL-6136 (resolve and DNS cache lines for a SOCKS proxy).
 
 ## Log
 

@@ -1,5 +1,5 @@
 ---
-id: BL-6125
+id: BL-6135
 title: tftp to a host that does not resolve reports num_connects 1 where curl reports 0 and prints no -v lines
 priority: Low
 assignee: Claude
@@ -10,7 +10,7 @@ requirement: none
 created: 2026-11-28
 completed:
 ---
-# BL-6125 — tftp to a host that does not resolve reports num_connects 1 where curl reports 0 and prints no -v lines
+# BL-6135 — tftp to a host that does not resolve reports num_connects 1 where curl reports 0 and prints no -v lines
 
 ## Goal
 
