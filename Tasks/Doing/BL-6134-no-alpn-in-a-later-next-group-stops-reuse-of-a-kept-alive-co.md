@@ -31,3 +31,4 @@ Found by BL-6115. curl 8.22.0 (Windows) prints `[1 P][0 P]` for `-w "[%{num_conn
 ## Log
 
 - 2026-11-28: Created.
+- 2026-11-28: Backlog -> Doing. Criteria at claim: f09c9c5d 12a2e8aa 3d836d5e.
