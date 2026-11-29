@@ -1,4 +1,4 @@
-# ADR-1501: The curl tool asks for no encoding for an ftp URL
+# ADR-1502: The curl tool asks for no encoding for an ftp URL
 
 - Status: Accepted
 - Date: 2026-11-29

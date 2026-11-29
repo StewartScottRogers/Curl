@@ -33,7 +33,7 @@ Measured while doing BL-6127 (2026-11-29, Windows, real curl 8.22.0) with `Recor
   `--compressed` sends no `Accept-Encoding` and writes a `Content-Encoding: gzip` body undecoded;
   `--tr-encoding` sends no `TE`/`Connection: TE` and fails an unasked gzip transfer coding with
   exit 61; `--raw` applies (chunked body written as it arrived).
-- Fix (ADR-1501): `EngineTransferSettings.IgnoresEncodingRequests`, set by `Curl.Console` for an
+- Fix (ADR-1502): `EngineTransferSettings.IgnoresEncodingRequests`, set by `Curl.Console` for an
   `ftp` URL; `HttpRequestOptionsMapping` then sets neither `Compressed` nor `TransferEncoding`.
 - Checked: the Context command line's request equals real curl's but for the version in
   `User-Agent`; `dotnet build` 0 warnings; fast tests pass; `Measure-CodeQuality.ps1 -Library
@@ -45,4 +45,4 @@ Measured while doing BL-6127 (2026-11-29, Windows, real curl 8.22.0) with `Recor
 
 - 2026-11-29: Created.
 - 2026-11-29: Backlog -> Doing. Criteria at claim: 64a08bc4 48cc034b d08bff81 3d836d5e.
-- 2026-11-29: Doing -> Done. An ftp URL forwarded through a proxy asks for no encoding under --compressed or --tr-encoding, as curl (ADR-1501)
+- 2026-11-29: Doing -> Done. An ftp URL forwarded through a proxy asks for no encoding under --compressed or --tr-encoding, as curl (ADR-1502)

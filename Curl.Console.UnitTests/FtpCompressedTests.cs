@@ -10,7 +10,7 @@ namespace Curl.Console;
 
 /// <summary>
 /// Pins that <c>--compressed</c> and <c>--tr-encoding</c> ask for no encoding and decode none for an <c>ftp</c> URL
-/// forwarded through an HTTP proxy, as curl sets neither option for it by the URL's scheme (ADR-1501). Measured on
+/// forwarded through an HTTP proxy, as curl sets neither option for it by the URL's scheme (ADR-1502). Measured on
 /// 2026-11-29 with curl 8.22.0 (Schannel, Windows) against <c>Record-CurlExchange.ps1</c> (BL-6142 Notes).
 /// </summary>
 [TestClass]

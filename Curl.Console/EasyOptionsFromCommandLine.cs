@@ -95,7 +95,7 @@ internal static class EasyOptionsFromCommandLine
     /// text, the <c>-d</c> body is <see cref="CommandLineOptions.PostDataWithTypedTextAsUtf8"/> (ADR-1360). For an <c>ftp</c>
     /// URL <c>-L</c> and <c>--follow</c> are left out, as curl sets <c>CURLOPT_FOLLOWLOCATION</c> by the URL's scheme, so a
     /// redirect an HTTP proxy answers it with is not followed (ADR-1500). <c>--compressed</c> and <c>--tr-encoding</c> are
-    /// left out for it the same way, so the proxy is asked for no encoding and none is decoded for them (ADR-1501).
+    /// left out for it the same way, so the proxy is asked for no encoding and none is decoded for them (ADR-1502).
     /// </summary>
     /// <param name="options">The parsed command line.</param>
     /// <param name="url">The transfer's URL, or <see langword="null" /> where nothing is requested of a server.</param>

@@ -18,7 +18,7 @@ An `ftp` URL forwarded through an HTTP proxy ignores `--http1.0`, `--proxy-heade
 
 ## Context
 
-curl's tool sets these HTTP options only for an `http` or `https` URL (ADR-1500, ADR-1501). Measured while doing BL-6142 (2026-11-29, Windows, real curl 8.22.0, `Record-CurlExchange.ps1`, `-x http://127.0.0.1:PORT ftp://example.test/f`):
+curl's tool sets these HTTP options only for an `http` or `https` URL (ADR-1500, ADR-1502). Measured while doing BL-6142 (2026-11-29, Windows, real curl 8.22.0, `Record-CurlExchange.ps1`, `-x http://127.0.0.1:PORT ftp://example.test/f`):
 
 - `--http1.0`: curl's request line says `HTTP/1.1`.
 - `--proxy-header "X-P: 2"`: curl sends no `X-P`.
