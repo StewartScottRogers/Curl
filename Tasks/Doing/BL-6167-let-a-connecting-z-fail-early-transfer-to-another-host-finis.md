@@ -34,3 +34,4 @@ one waiting for a response) before changing the delay, and see ADR-1515.
 ## Log
 
 - 2026-11-29: Created.
+- 2026-11-29: Backlog -> Doing. Criteria at claim: 6bdf396e eba82372.
