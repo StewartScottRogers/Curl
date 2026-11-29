@@ -293,6 +293,12 @@ internal sealed class FtpSession(
     /// <summary>When the first byte of a download arrived on the data connection, curl's <c>TIMER_STARTTRANSFER</c>.</summary>
     private long? firstByteReceived;
 
+    /// <summary>
+    /// Whether the transfer got past the commands that set it up: its data connection was ready
+    /// for the data, or the post-transfer quotes began.
+    /// </summary>
+    private bool reachedTransfer;
+
     /// <summary>The bytes an upload of a known size has to send, or <see langword="null" /> for a download or an upload of unknown size.</summary>
     private long? uploadSize;
 
@@ -374,33 +380,44 @@ internal sealed class FtpSession(
             // connection: the engine writes this -v line after the timeout's (BL-6053, BL-6064). It also takes
             // this report of what was read off the exception (STD-111, BL-6016).
             cancelled.Data[CancelledClosingLineDataKey] = FtpTransferMessages.ClosingConnection(controlName.Number);
-            cancelled.Data[CancelledReportDataKey] = new TransferReport
-            {
-                ResponseCode = lastReplyCode,
-                FtpEntryPath = entryPath,
-                PseudoHeaders = CountedPseudoHeaders(),
-            };
+            cancelled.Data[CancelledReportDataKey] = CancelledReport();
             throw;
         }
 
         trace.Ended(result.ExitCode);
         log.SessionEnded(result, context.TimeProvider.GetElapsedTime(started));
-        bool uploaded = context.Upload is not null;
         return result with
         {
-            Report = new TransferReport
-            {
-                ResponseCode = lastReplyCode,
-                FtpEntryPath = entryPath,
-                PseudoHeaders = CountedPseudoHeaders(),
-                DownloadSize = uploaded ? 0 : result.BytesTransferred,
-                UploadSize = uploaded ? result.BytesTransferred : 0,
-                RequestSize = uploaded ? result.BytesTransferred : 0,
-                Timings = TimingsAt(context.TimeProvider.GetTimestamp()),
-            },
+            Report = EndedReport(result),
             SourceLastWriteTimeUtc = result.IsSuccess && context.RemoteTime ? modifiedUtc : null,
         };
     }
+
+    /// <summary>The report of a transfer that ended with <paramref name="result" />.</summary>
+    private TransferReport EndedReport(TransferResult result)
+    {
+        bool uploaded = context.Upload is not null;
+        return new TransferReport
+        {
+            ResponseCode = lastReplyCode,
+            FtpEntryPath = entryPath,
+            PseudoHeaders = CountedPseudoHeaders(),
+            DownloadSize = uploaded ? 0 : result.BytesTransferred,
+            UploadSize = uploaded ? result.BytesTransferred : 0,
+            RequestSize = uploaded ? result.BytesTransferred : 0,
+            Timings = TimingsAt(context.TimeProvider.GetTimestamp(), result.IsSuccess),
+        };
+    }
+
+    /// <summary>The report of what a cancelled transfer had read and sent when it was cancelled.</summary>
+    private TransferReport CancelledReport() => new()
+    {
+        ResponseCode = lastReplyCode,
+        FtpEntryPath = entryPath,
+        PseudoHeaders = CountedPseudoHeaders(),
+        UploadSize = context.Upload is null ? 0 : bytesTransferred,
+        Timings = TimingsAt(context.TimeProvider.GetTimestamp(), succeeded: false),
+    };
 
     /// <summary>
     /// Runs curl's connect phase on a new control connection, or takes up a kept one, and
@@ -419,12 +436,19 @@ internal sealed class FtpSession(
 
     /// <summary>
     /// The report's timings, as curl 8.22.0 was measured to fill them for FTP (BL-3962):
-    /// <c>%{time_pretransfer}</c> when the connect phase ended, <c>%{time_starttransfer}</c>
-    /// when a download's first byte arrived, or for an upload or an empty download when the
-    /// transfer <paramref name="completed" />, and neither when the connect phase failed.
+    /// <c>%{time_pretransfer}</c> and <c>%{time_posttransfer}</c> when the connect phase ended,
+    /// <c>%{time_starttransfer}</c> when a download's first byte arrived, or for an upload or an
+    /// empty download when the transfer <paramref name="completed" />. A transfer that failed or
+    /// was cancelled before it got past its setup commands (a refused login or <c>RETR</c>, a
+    /// stalled greeting) has all three at <paramref name="completed" /> (BL-6099).
     /// </summary>
-    private TransferTimings TimingsAt(long completed) =>
-        new(TransferStarted, ControlConnectTimings, connectPhaseEnded, connectPhaseEnded, connectPhaseEnded is null ? null : firstByteReceived ?? completed, completed);
+    private TransferTimings TimingsAt(long completed, bool succeeded)
+    {
+        bool failedInSetup = !succeeded && !reachedTransfer;
+        long? preTransfer = failedInSetup ? completed : connectPhaseEnded;
+        long? startTransfer = failedInSetup ? completed : firstByteReceived ?? completed;
+        return new(TransferStarted, ControlConnectTimings, preTransfer, preTransfer, startTransfer, completed);
+    }
 
     /// <summary>
     /// Runs only curl's connect phase - the greeting, <c>AUTH</c>, the login, <c>PBSZ</c>,
@@ -1308,6 +1332,7 @@ internal sealed class FtpSession(
             return notReady;
         }
 
+        reachedTransfer = true;
         trace.TransferInitiated();
         return await CopyUploadAsync(upload).ConfigureAwait(false)
             ?? await ReadTransferCompleteAsync().ConfigureAwait(false);
@@ -2471,6 +2496,7 @@ internal sealed class FtpSession(
                 return notReady;
             }
 
+            reachedTransfer = true;
             trace.TransferInitiated();
             return await CopyDataAsync().ConfigureAwait(false)
                 ?? await WriteOutputAsync(lineEndings.Finish()).ConfigureAwait(false)
@@ -2876,6 +2902,7 @@ internal sealed class FtpSession(
     /// <returns>The refused quote and its reply's code, or <see langword="null" /> when none was refused.</returns>
     private async ValueTask<(FtpQuoteCommand Command, int Code)?> RunPostQuotesAsync()
     {
+        reachedTransfer = true;
         (FtpQuoteCommand Command, int Code)? refused = await FindRefusedQuoteAsync(quotes.AfterTransfer, FtpQuoteStage.AfterTransfer).ConfigureAwait(false);
         trace.Ended(refused is null ? CurlExitCode.Ok : CurlExitCode.QuoteError);
         return refused;
