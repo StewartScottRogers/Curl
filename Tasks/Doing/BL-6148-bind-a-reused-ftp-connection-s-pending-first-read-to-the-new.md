@@ -52,3 +52,4 @@ Before BL-6138, a reused connection's first bytes were always a finished array.
 ## Log
 
 - 2026-11-29: Created.
+- 2026-11-29: Backlog -> Doing. Criteria at claim: 01200abb 8e6bfe04 1d4c8573 19e00e7a 892d6b7d.
