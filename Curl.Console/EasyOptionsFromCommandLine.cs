@@ -354,7 +354,8 @@ internal static class EasyOptionsFromCommandLine
         };
     }
 
-    // An HTTPS proxy's TLS options. --capath reaches the proxy without --proxy-capath; -k, --cacert and --tls-max never do.
+    // An HTTPS proxy's TLS options. --capath and --crlfile reach the proxy without --proxy-capath and --proxy-crlfile,
+    // as curl's tool sets both proxy options from them; -k, --cacert and --tls-max never do.
     private static TlsPeerOptions ProxyTlsOf(CommandLineOptions options)
     {
         (string? certificate, string? passphrase) = CertificateOf(options.ProxyClientCertificate);
@@ -370,7 +371,7 @@ internal static class EasyOptionsFromCommandLine
             VerifyHost = !options.ProxyInsecure,
             CertificateAuthorityFile = options.ProxyCaCertificateFile,
             CertificateAuthorityPath = options.ProxyCaCertificateDirectory ?? options.CaCertificateDirectory,
-            RevocationListFile = options.ProxyCertificateRevocationListFile,
+            RevocationListFile = options.ProxyCertificateRevocationListFile ?? options.CertificateRevocationListFile,
             PinnedPublicKey = options.ProxyPinnedPublicKey,
             CipherList = options.ProxyCiphers,
             Tls13Ciphers = options.ProxyTls13Ciphers,

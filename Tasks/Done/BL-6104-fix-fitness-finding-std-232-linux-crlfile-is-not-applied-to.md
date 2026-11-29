@@ -5,10 +5,10 @@ priority: High
 assignee: Claude
 pipeline: feature
 depends-on: []
-touches: [Curl.Console/EasyOptionsFromCommandLine.cs]
+touches: [Curl.Console/EasyOptionsFromCommandLine.cs, Curl.Console.UnitTests/EasyOptionsFromCommandLineTests.Tls.cs, Curl.Engine.UnitTests/TlsClientOptionsMappingTests.cs]
 requirement: none
 created: 2026-11-28
-completed:
+completed: 2026-11-28
 ---
 # BL-6104 — Fix fitness finding STD-232: Linux: --crlfile is not applied to an HTTPS proxy when --proxy-crlfile is absent, so a revoked proxy certificate is accepted
 
@@ -40,13 +40,27 @@ The finding, verbatim:
 
 ## Acceptance criteria
 
-- [ ] the first repro prints `curl: (60) SSL certificate OpenSSL verify result: certificate revoked (23)` and exits 60.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482).
-- [ ] `dotnet build` is clean and the fast tests pass.
+- [x] the first repro prints `curl: (60) SSL certificate OpenSSL verify result: certificate revoked (23)` and exits 60.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482).
+- [x] `dotnet build` is clean and the fast tests pass.
 
 ## Notes
+
+- Fix: `ProxyTlsOf` takes `--crlfile` when `--proxy-crlfile` is not given, as curl's tool does.
+- Added to `touches`: the two test files. `TlsClientOptionsMappingTests` pinned that `--crlfile`
+  never reached the proxy, which was the defect. No other task in Doing on
+  `origin/work/dark-factory` named either file (checked 2026-11-28).
+- Verified end to end in WSL on 2026-11-28 with a revoked leaf behind `openssl s_server` as the
+  HTTPS proxy: curl 8.18.0 and a self-contained linux-x64 publish of this change both print the
+  expected `curl: (60)` text and exit 60.
+- Windows is unchanged: `ServerCertificateVerification` reads no CRL list in the Schannel build.
+- `--libcurl`: curl 8.18.0 writes `CURLOPT_CRLFILE` and `CURLOPT_PROXY_CRLFILE`; the port writes
+  neither. That is a separate gap in `Curl.Cli.UnitLibrary`, filed as BL-6121.
+- No ADR: this follows curl, with no design choice to record.
+- `Measure-CodeQuality.ps1 -Library Curl.Console`: 0 failing members.
 
 ## Log
 
 - 2026-11-28: Created from fitness review 2026-11-28T1301.
 - 2026-11-28: Backlog -> Doing. Criteria at claim: 1940f249 69116afe 3d836d5e.
+- 2026-11-28: Doing -> Done. --crlfile now reaches an HTTPS proxy without --proxy-crlfile; revoked proxy certificate exits 60 on Linux

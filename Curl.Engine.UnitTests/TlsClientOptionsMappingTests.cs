@@ -435,10 +435,10 @@ public sealed class TlsClientOptionsMappingTests
     }
 
     [TestMethod]
-    public void FromCommandLine_Crlfile_SetsTheTargetsCertificateRevocationListFileOnly()
+    public void FromCommandLine_Crlfile_SetsTheTargetsAndTheProxysCertificateRevocationListFile()
     {
         Assert.AreEqual(Expect(new TlsClientOptions(CertificateRevocationListFile: "revoked.crl")), Map("--crlfile", "revoked.crl", Url));
-        Assert.AreEqual(Expect(new TlsClientOptions()), MapProxy("--crlfile", "revoked.crl", Url));
+        Assert.AreEqual(Expect(new TlsClientOptions(CertificateRevocationListFile: "revoked.crl")), MapProxy("--crlfile", "revoked.crl", Url));
     }
 
     [TestMethod]
