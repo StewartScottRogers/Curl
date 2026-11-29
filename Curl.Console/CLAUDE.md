@@ -115,7 +115,8 @@ first batch sets both ETag files up as it is held, so an abandoned one has its l
 file for appending (kept as it is) or chooses standard output for `-`; `EtagSaveStream` watches the
 header lines and replaces the file with the value of each `ETag` of a 200-399 response. A save file
 that cannot be created skips the transfer - no report, no `-w` - and a run whose every transfer was
-skipped ends with `curl: no transfer performed` and exit 26 (BL-619 Notes). The skipped URL is left
+skipped ends with `curl: no transfer performed` and exit 26 (BL-619 Notes), or, under `-Z`, with no
+line of its own and exit 0 (BL-6156). The skipped URL is left
 for the next `--next` group, which transfers it, with its own options and that URL's output entry, `-T`
 file and `%{urlnum}`, in place of its own URLs; the skipped transfer takes no `%{xfer_id}`, and under
 `-Z` each transfer's ETag files are set up before it starts, so a skipped one never does (ADR-1509,

@@ -24,8 +24,8 @@ internal sealed partial class CurlCommandRunner
     /// (<see cref="EndParallelRunAsync" />), or <see cref="CurlExitCode.Ok" /> when there was none; or
     /// <see langword="null" /> when a group's request methods conflict
     /// (<see cref="RequestMethodConflictLines" />), whose lines are written and whose group and those
-    /// after it are not run, as curl 8.21.0 refuses it once the groups before it have run. A run whose
-    /// every transfer was skipped for its <c>--etag-save</c> file ends with
+    /// after it are not run, as curl 8.21.0 refuses it once the groups before it have run. A run without
+    /// <c>-Z</c> whose every transfer was skipped for its <c>--etag-save</c> file ends with
     /// <see cref="CurlExitCode.ReadError" /> instead (<see cref="ReportNoTransferPerformedAsync" />).
     /// </returns>
     /// <remarks>
@@ -43,17 +43,19 @@ internal sealed partial class CurlCommandRunner
     }
 
     /// <summary>
-    /// Runs the option groups in order, then ends a <c>-Z</c> run and reports a run whose every
-    /// transfer was skipped.
+    /// Runs the option groups in order, then ends a <c>-Z</c> run, or, without <c>-Z</c>, reports a run
+    /// whose every transfer was skipped: curl 8.22.0 ends a <c>-Z</c> run of nothing but skipped transfers
+    /// with exit 0 and no line of its own (measured 2026-11-29, BL-6156).
     /// </summary>
     /// <param name="groups">The option groups to run.</param>
     /// <returns>As <see cref="TransferAllGroupsAsync" />.</returns>
     private async Task<CurlExitCode?> TransferGroupsAndEndRunAsync(IReadOnlyList<CommandLineOptions> groups)
     {
         CurlExitCode? exitCode = await TransferGroupsInOrderAsync(groups).ConfigureAwait(false);
-        exitCode = parallelRun is { } run ? await EndParallelRunAsync(run, exitCode).ConfigureAwait(false) : exitCode;
 
-        return await ReportNoTransferPerformedAsync(exitCode).ConfigureAwait(false);
+        return parallelRun is { } run
+            ? await EndParallelRunAsync(run, exitCode).ConfigureAwait(false)
+            : await ReportNoTransferPerformedAsync(exitCode).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -85,7 +87,7 @@ internal sealed partial class CurlCommandRunner
     }
 
     /// <summary>
-    /// Ends a run whose every transfer was skipped for its <c>--etag-save</c> file as curl 8.21.0 does:
+    /// Ends a run without <c>-Z</c> whose every transfer was skipped for its <c>--etag-save</c> file as curl 8.21.0 does:
     /// <see cref="NoTransferPerformedLine" />, unless <c>-s</c> was given without <c>-S</c> in the last
     /// skipped transfer's group, and exit 26 (measured 2026-09-29, BL-619 Notes).
     /// </summary>
