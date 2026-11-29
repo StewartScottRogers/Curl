@@ -35,3 +35,4 @@ and two `curl: (23)` lines; Curl starts the transfers and exits 7. The `-D` case
 ## Log
 
 - 2026-11-29: Created.
+- 2026-11-29: Backlog -> Doing. Criteria at claim: e71f7a59 6062d7e5 3d836d5e.
