@@ -43,3 +43,4 @@ on it is what makes the pool judge it HTTP/2 today.
 ## Log
 
 - 2026-11-29: Created.
+- 2026-11-29: Backlog -> Doing. Criteria at claim: c0cee239 0fcf2789 8eed661e 4a08a4be.
