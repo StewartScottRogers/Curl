@@ -31,3 +31,4 @@ Found while doing BL-6152. Measured with curl 8.18.0s nghttp2 build (`Record-Cur
 ## Log
 
 - 2026-11-29: Created.
+- 2026-11-29: Backlog -> Doing. Criteria at claim: 9a8ccbc8 3c078102 4a08a4be.
