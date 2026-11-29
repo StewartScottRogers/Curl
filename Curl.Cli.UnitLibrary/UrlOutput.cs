@@ -52,4 +52,13 @@ public sealed class UrlOutput
     /// with this entry, so the next such option pairs with the entry after it.
     /// </summary>
     internal bool HasOutputOption { get; set; }
+
+    /// <summary>Copies the entry with <see cref="IsUnglobbed"/> set, for <see cref="CommandLineOptions.TakingOverUrlOf"/>.</summary>
+    /// <returns>The copy.</returns>
+    internal UrlOutput TakenAsWritten()
+    {
+        UrlOutput copy = (UrlOutput)MemberwiseClone();
+        copy.IsUnglobbed = true;
+        return copy;
+    }
 }

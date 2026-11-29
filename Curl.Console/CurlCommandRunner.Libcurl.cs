@@ -23,9 +23,13 @@ internal sealed partial class CurlCommandRunner
 
         lock (libcurlTransfers)
         {
-            Running.LibcurlTransferIndex = libcurlTransfers.Count;
+            // A transfer of an abandoned -Z first batch that is performed after all keeps the place it was noted in.
+            int index = Running.LibcurlTransferIndex ?? libcurlTransfers.Count;
+            Running.LibcurlTransferIndex = index;
             // Nothing of it is written until its URL, remote name and ETag files pass their checks.
-            libcurlTransfers.Add(new LibcurlTransfer(options, givenUrl) { UploadFile = uploadFile, SetupFailure = LibcurlSetupFailure.BeforeAnyOption });
+            LibcurlTransfer entry = new(options, givenUrl) { UploadFile = uploadFile, SetupFailure = LibcurlSetupFailure.BeforeAnyOption };
+            libcurlTransfers.RemoveRange(index, Math.Min(1, libcurlTransfers.Count - index));
+            libcurlTransfers.Insert(index, entry);
         }
     }
 

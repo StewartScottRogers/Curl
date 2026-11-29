@@ -62,10 +62,12 @@ internal sealed partial class CurlCommandRunner
             return true;
         }
 
-        if (FatalSetupFailureOf(options, transfer) is { } fatalFailure)
+        firstBatchSetUps.Add((options, transfer, state));
+        if (FatalSetupFailureOf(options, transfer) is not null)
         {
-            fatalSetupFailure ??= fatalFailure;
-            run.NoteFatalSetupFailureOfLastHeld(fatalFailure);
+            run.NoteFatalSetupCandidateAsLastHeld(new(
+                NoteFirstBatchInLibcurlSourceAsync,
+                () => PerformFatalSetupCandidateAsync(run, dispatch, options, transfer, state)));
         }
 
         return batchIsComplete && await run.StartHeldAsync().ConfigureAwait(false);

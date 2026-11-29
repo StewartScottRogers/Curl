@@ -150,7 +150,7 @@ public sealed class TransferWriteOutVariables : IWriteOutVariableSource
         ["remote_port"] = variables => WriteOutValue.FromNumber(FindRemotePort(variables.info)),
         ["exitcode"] = variables => WriteOutValue.FromNumber((int)variables.result.ExitCode),
         ["errormsg"] = variables => WriteOutValue.FromText(variables.result.WriteOutErrorMessage ?? variables.result.ErrorMessage),
-        ["url"] = variables => WriteOutValue.FromText(variables.url),
+        ["url"] = variables => WriteOutValue.FromText(variables.GivenUrlWasNeverSet ? null : variables.url),
         ["urlnum"] = variables => WriteOutValue.FromNumber(variables.urlNumber),
         ["scheme"] = variables => WriteOutValue.FromText(variables.info.Scheme),
         ["time_queue"] = variables => FormatSeconds(variables.info.QueueTime),
@@ -273,6 +273,13 @@ public sealed class TransferWriteOutVariables : IWriteOutVariableSource
     /// (measured 2026-09-28, BL-513).
     /// </summary>
     public int RetryCount { get; init; }
+
+    /// <summary>
+    /// Gets whether the transfer ended before curl gave it a URL, as one whose <c>-D</c> file cannot be opened
+    /// does: <c>%{json}</c> then prints <c>url</c> as <c>null</c> rather than an empty string (curl 8.22.0,
+    /// measured 2026-11-29, BL-6157). <see langword="false" /> by default.
+    /// </summary>
+    public bool GivenUrlWasNeverSet { get; init; }
 
     /// <summary>
     /// Gets the OpenSSL <c>X509_V_</c> code the origin's certificate check ended with,

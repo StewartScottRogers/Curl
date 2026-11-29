@@ -60,6 +60,19 @@ internal sealed partial class TransferPerformer(TimeProvider timeProvider, Func<
     /// <returns>The transfer's number.</returns>
     internal long TakeTransferId() => nextTransferId++;
 
+    /// <summary>
+    /// Gives back <paramref name="transferId"/> when it is still the last one taken, so the next transfer takes it:
+    /// curl 8.22.0 counts no <c>%{xfer_id}</c> for a transfer it skips for its <c>--etag-save</c> file (BL-6144).
+    /// </summary>
+    /// <param name="transferId">The skipped transfer's number.</param>
+    internal void ReturnTransferId(long transferId)
+    {
+        if (transferId == nextTransferId - 1)
+        {
+            nextTransferId = transferId;
+        }
+    }
+
     /// <summary>Takes the next <c>%{conn_id}</c>.</summary>
     /// <returns>The connection's number.</returns>
     internal long TakeConnectionId() => nextConnectionId++;

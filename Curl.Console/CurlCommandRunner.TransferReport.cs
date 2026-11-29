@@ -54,7 +54,7 @@ internal sealed partial class CurlCommandRunner
         runningTransfer.Value = state;
         (TransferResult result, string givenUrl, string transferUrl) = await TransferUrlAsync(dispatch, options, transfer)
             .ConfigureAwait(false);
-        if (NotesSkippedTransfer(options, result))
+        if (NotesSkippedTransfer(options, transfer, result))
         {
             return result;
         }
@@ -66,12 +66,15 @@ internal sealed partial class CurlCommandRunner
 
     /// <summary>
     /// Tells whether <paramref name="result" /> is a transfer skipped for its <c>--etag-save</c> file, which is
-    /// not reported, and remembers its group for <see cref="ReportNoTransferPerformedAsync" /> when it is.
+    /// not reported and takes no <c>%{xfer_id}</c>; when it is, remembers its group for
+    /// <see cref="ReportNoTransferPerformedAsync" /> and leaves its URL for the next group
+    /// (<see cref="TakeOverUrlLeftBySkippedTransfer" />).
     /// </summary>
     /// <param name="options">The transfer's option group.</param>
+    /// <param name="transfer">The transfer.</param>
     /// <param name="result">The transfer's result.</param>
     /// <returns><see langword="true" /> for <see cref="EtagSaveFileSkippedTransfer" />.</returns>
-    private bool NotesSkippedTransfer(CommandLineOptions options, TransferResult result)
+    private bool NotesSkippedTransfer(CommandLineOptions options, UrlTransfer transfer, TransferResult? result)
     {
         if (!ReferenceEquals(result, EtagSaveFileSkippedTransfer))
         {
@@ -79,6 +82,8 @@ internal sealed partial class CurlCommandRunner
         }
 
         lastSkippedTransferGroup = options;
+        urlLeftBySkippedTransfer = (options, transfer.UrlNumber);
+        transferPerformer.ReturnTransferId(transfer.TransferId);
         return true;
     }
 

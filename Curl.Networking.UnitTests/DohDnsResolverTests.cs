@@ -17,7 +17,7 @@ namespace Curl.Networking;
 /// <see cref="FakeTlsProvider" />, so no test touches the network.
 /// </summary>
 [TestClass]
-public sealed class DohDnsResolverTests
+public sealed partial class DohDnsResolverTests
 {
     private const int DohPort = 48711;
 

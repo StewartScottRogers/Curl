@@ -14,9 +14,9 @@ namespace Curl.Cli;
 /// </summary>
 public sealed class CommandLineOptions
 {
-    private readonly List<string> urls = [];
-    private readonly List<UrlOutput> urlOutputs = [];
-    private readonly List<string> uploadFiles = [];
+    private List<string> urls = [];
+    private List<UrlOutput> urlOutputs = [];
+    private List<string> uploadFiles = [];
     private readonly Dictionary<string, string> extensionOptionValues = new(StringComparer.Ordinal);
 
     private readonly List<bool> remoteNameAllAtEachUploadFile = [];
@@ -157,6 +157,25 @@ public sealed class CommandLineOptions
     /// uploads nothing, as curl 8.21.0 pairs them. An empty value keeps its place and uploads nothing.
     /// </summary>
     public IReadOnlyList<string> UploadFiles => uploadFiles;
+
+    /// <summary>
+    /// Copies this group with <paramref name="skipped"/>'s first URL, its output entry and its <c>-T</c> file in
+    /// place of this group's own, as curl 8.22.0 runs the group after one whose transfer it skipped for an
+    /// <c>--etag-save</c> file it could not create: its URL list stays where it stopped, and the next group's
+    /// options transfer it, never that group's own URLs (BL-6144). The URL is taken as written, never as a glob;
+    /// a skipping group under <c>-g</c> leaves no <c>-T</c> file.
+    /// </summary>
+    /// <param name="skipped">The group whose transfer was skipped, which has at least one URL.</param>
+    /// <returns>The copy; it is not one of the parsed groups, and this group is unchanged.</returns>
+    public CommandLineOptions TakingOverUrlOf(CommandLineOptions skipped)
+    {
+        ArgumentNullException.ThrowIfNull(skipped);
+        CommandLineOptions copy = (CommandLineOptions)MemberwiseClone();
+        copy.urls = [skipped.urls[0]];
+        copy.urlOutputs = [skipped.urlOutputs[0].TakenAsWritten()];
+        copy.uploadFiles = skipped.GlobOff ? [] : [.. skipped.uploadFiles.Take(1)];
+        return copy;
+    }
 
     /// <summary>
     /// <see langword="true"/> when <c>-g</c> / <c>--globoff</c> was given and no <c>--no-globoff</c>

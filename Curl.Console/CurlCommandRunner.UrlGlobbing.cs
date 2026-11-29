@@ -16,11 +16,19 @@ internal sealed partial class CurlCommandRunner
     private int firstUrlNumberOfGroup;
 
     /// <summary>
+    /// The <c>%{urlnum}</c> of the first URL the running option group transfers: <see cref="firstUrlNumberOfGroup" />,
+    /// or the number of the URL it took over from a skipped transfer (<see cref="TakeOverUrlLeftBySkippedTransfer" />).
+    /// </summary>
+    private int firstUrlNumberTransferred;
+
+    /// <summary>
     /// Transfers every URL of one option group in order, each command-line URL once for every URL
     /// its glob expands to, and reports each failure, then disposes the group's
-    /// <see cref="TransferDispatch" />, closing its connection pool, whatever the outcome.
+    /// <see cref="TransferDispatch" />, closing its connection pool, whatever the outcome. A group that runs after
+    /// a transfer skipped for its <c>--etag-save</c> file transfers that URL in place of its own
+    /// (<see cref="TakeOverUrlLeftBySkippedTransfer" />).
     /// </summary>
-    /// <param name="options">The option group.</param>
+    /// <param name="group">The option group.</param>
     /// <param name="exitCode">The exit code so far, returned when nothing is transferred.</param>
     /// <returns>
     /// The last transfer's exit code, and whether the run ended: a transfer <see cref="EndsTheRun" />
@@ -28,8 +36,9 @@ internal sealed partial class CurlCommandRunner
     /// glob also ends the run, with exit 3, and a group whose extension options claim its connection twice
     /// (<see cref="ExtensionOptionConflictException" />) ends it with exit 2 before anything is transferred.
     /// </returns>
-    private async Task<(CurlExitCode ExitCode, bool RunEnded)> TransferAllAsync(CommandLineOptions options, CurlExitCode exitCode)
+    private async Task<(CurlExitCode ExitCode, bool RunEnded)> TransferAllAsync(CommandLineOptions group, CurlExitCode exitCode)
     {
+        CommandLineOptions options = TakeOverUrlLeftBySkippedTransfer(group);
         firstTransferIdOfGroup = transferPerformer.NextTransferId;
         TransferDispatch dispatch;
         try
@@ -43,7 +52,22 @@ internal sealed partial class CurlCommandRunner
             return (CurlExitCode.FailedInit, true);
         }
 
-        return await ThenCleanUpAsync(TransferEachUrlAsync(dispatch, options, exitCode), () => EndGroupAsync(dispatch, options)).ConfigureAwait(false);
+        return await ThenCleanUpAsync(TransferEachUrlAsync(dispatch, options, exitCode), () => EndGroupAsync(dispatch, group)).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Gives the options a group transfers with: the group's own, or, when the group before it left its URL
+    /// behind in <see cref="urlLeftBySkippedTransfer" />, the group's options over that URL, its output entry and
+    /// <c>-T</c> file, its own URLs never transferred, as curl 8.22.0 does (measured 2026-11-29, BL-6144).
+    /// </summary>
+    /// <param name="group">The option group.</param>
+    /// <returns>The options the group transfers with.</returns>
+    private CommandLineOptions TakeOverUrlLeftBySkippedTransfer(CommandLineOptions group)
+    {
+        (CommandLineOptions Group, int UrlNumber)? left = urlLeftBySkippedTransfer;
+        urlLeftBySkippedTransfer = null;
+        firstUrlNumberTransferred = left?.UrlNumber ?? firstUrlNumberOfGroup;
+        return left is { } skipped ? group.TakingOverUrlOf(skipped.Group) : group;
     }
 
     /// <summary>
@@ -184,7 +208,10 @@ internal sealed partial class CurlCommandRunner
     /// <param name="uploadFiles">The upload files, or one <see langword="null" /> for no upload.</param>
     /// <param name="glob">The URL's glob.</param>
     /// <param name="exitCode">The exit code so far, returned when nothing is transferred.</param>
-    /// <returns>The last transfer's exit code, and whether a transfer <see cref="EndsTheRun" /> names ended the run.</returns>
+    /// <returns>
+    /// The last transfer's exit code, and whether a transfer <see cref="EndsTheRun" /> names ended the run. A transfer
+    /// skipped for its <c>--etag-save</c> file is the group's last: curl 8.22.0 goes on to the next group.
+    /// </returns>
     private async Task<(CurlExitCode ExitCode, bool RunEnded)> TransferEachMatchAsync(
         TransferDispatch dispatch,
         CommandLineOptions options,
@@ -197,7 +224,7 @@ internal sealed partial class CurlCommandRunner
         {
             foreach (UrlGlobMatch match in glob.Expand())
             {
-                if (!UrlTransfer.TryCreate(options, index, firstUrlNumberOfGroup + index, transferPerformer.TakeTransferId(), match, uploadMatch, runsOnWindows, out UrlTransfer? transfer, out TransferResult? nameFailure))
+                if (!UrlTransfer.TryCreate(options, index, firstUrlNumberTransferred + index, transferPerformer.TakeTransferId(), match, uploadMatch, runsOnWindows, out UrlTransfer? transfer, out TransferResult? nameFailure))
                 {
                     await WriteGlobFailureLinesAsync(options, nameFailure).ConfigureAwait(false);
                     await RecordParallelRunEndAsync(nameFailure).ConfigureAwait(false);
@@ -205,9 +232,9 @@ internal sealed partial class CurlCommandRunner
                 }
 
                 (exitCode, bool runEnded) = await RunTransferAsync(dispatch, options, transfer, exitCode).ConfigureAwait(false);
-                if (runEnded)
+                if (runEnded || urlLeftBySkippedTransfer is not null)
                 {
-                    return (exitCode, true);
+                    return (exitCode, runEnded);
                 }
             }
         }

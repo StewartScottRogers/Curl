@@ -115,7 +115,11 @@ first batch sets both ETag files up as it is held, so an abandoned one has its l
 file for appending (kept as it is) or chooses standard output for `-`; `EtagSaveStream` watches the
 header lines and replaces the file with the value of each `ETag` of a 200-399 response. A save file
 that cannot be created skips the transfer - no report, no `-w` - and a run whose every transfer was
-skipped ends with `curl: no transfer performed` and exit 26 (BL-619 Notes). On Windows a save file naming the file a `--stderr` holds open is such a file, as curl's Schannel build cannot open it again (ADR-1221, BL-4644).
+skipped ends with `curl: no transfer performed` and exit 26 (BL-619 Notes). The skipped URL is left
+for the next `--next` group, which transfers it, with its own options and that URL's output entry, `-T`
+file and `%{urlnum}`, in place of its own URLs; the skipped transfer takes no `%{xfer_id}`, and under
+`-Z` each transfer's ETag files are set up before it starts, so a skipped one never does (ADR-1509,
+BL-6144). On Windows a save file naming the file a `--stderr` holds open is such a file, as curl's Schannel build cannot open it again (ADR-1221, BL-4644).
 
 Under `--alt-svc <file>` each `http` or `https` transfer gets its own `Curl.Engine` `AltSvcTransferCache` (an
 `AltSvcCache` from `Curl.Core`, ADR-0175), as curl gives each transfer's handle one: the file is read
@@ -282,7 +286,12 @@ carries on with the glob's exit code (CGR-170, ADR-0954). A `telnet` transfer ho
 start until its session ends, as curl runs the whole session inside one call of its loop (ADR-1420);
 when that session fails fatally in the first batch, a lone transfer waiting within `--parallel-max` is
 performed and reported as exit 42, two or more are reported as 42 unstarted, those past the limit get
-the session's code, and nothing past the batch starts (ADR-1444). Each transfer also writes standard output through a
+the session's code, and nothing past the batch starts (ADR-1444). A first-batch transfer set up to fail
+fatally (an `rtsp` `Session` `-H` header, exit 43, or an unknown `telnet` `-t` option, exit 48) meets that
+failure only once connected, so the whole batch is noted in the `--libcurl` source in set-up order and that
+transfer is performed before the others: failing fatally, it is reported first, those within
+`--parallel-max` as 42 and the one past it with its failure; ending any other way, as on a refused
+connection (7), the others run (`FatalSetupCandidate`, ADR-1510). Each transfer also writes standard output through a
 `StandardOutputFailureDeferringStream` of its own (`RunningTransferState.StandardOutput`), so a write
 failure ends only the transfer whose write failed with exit 23, and the others' bodies and `-w` text
 still reach standard output (BL-773). Without `-Z` nothing changes: every transfer shares the run's one.
@@ -322,7 +331,9 @@ it goes into `HttpRequestOptions.ForwardProxy` with `-p` as `ProxyTunnel`. A CON
 authenticates with the scheme `--proxy-basic`, `--proxy-digest`, `--proxy-ntlm`, `--proxy-negotiate` and `--proxy-anyauth` pick,
 through the same `RankedHttpAuthenticator` the origin uses (`CreateProxyTunnelOptions`, ADR-0186), its contexts from ADR-0142's router through `Curl.Engine`'s `LateBoundSecurityContextFactory` bound once the connectors exist (ADR-0270),
 and a forward proxy's `407` is answered with the same pick, which `CreateProtocolHandlers` hands
-the HTTP handler (ADR-0239). Under
+the HTTP handler (ADR-0239). A transfer whose URL is of one of curl's schemes other than `http` and
+`https` has `ToolConnectHeaderRule` mark its proxy, redirect hops' proxies included, so its `CONNECT`
+carries no `--proxy-header` line (ADR-1511, BL-6154). Under
 `--unix-socket` or `--abstract-unix-socket` no proxy is chosen or even parsed, and the group's
 `TcpConnector` dials that socket (`EngineComposition.UnixSocketOf`), as curl 8.21.0 does (ADR-0149, BL-507).
 With `--preproxy` (ADR-0273, BL-614) the environment is not read: `--noproxy` drops both proxies, an
@@ -547,7 +558,11 @@ in curl. No `** Resuming` line is written under `-#` (ADR-0082, BL-132 Notes).
 
 With `-w`, each transfer's template is rendered by `Curl.Output`'s `WriteOutTemplateRenderer`
 after its failure lines, after a failure as after a success (a `-D` or resumed `-o` file that
-cannot be opened included), with `TransferWriteOutVariables` as its values. A transfer's libcurl values, `-Z` or not, are its easy handle's
+cannot be opened included), with `TransferWriteOutVariables` as its values. One whose `-D` file or its
+leading directory cannot be opened prints `%{xfer_id}` and `%{conn_id}` `-1` and no URL, URL part, scheme, `Referer`
+or file name; every transfer a file that cannot be opened keeps from being performed (that one, a `-T` one, each other
+of an abandoned `-Z` first batch) prints `%{conn_id}` `-1` and no scheme or `Referer`, the others of the batch keeping
+their number, URL and `-o` name (BL-6157). A transfer's libcurl values, `-Z` or not, are its easy handle's
 `curl_easy_getinfo` answers, read through `CurlEasy.GetInfo` after its last attempt and before cleanup
 (`EasyHandleWriteOutInfo`, kept as `RunningTransferState.EasyWriteOutInfo`) and used when they describe the
 reported result (ADR-0628), as they are: the handle answers the runner's own scheme, `Referer`, IDs, verify results

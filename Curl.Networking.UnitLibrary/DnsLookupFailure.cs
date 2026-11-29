@@ -1,9 +1,10 @@
 namespace Curl.Networking;
 
 /// <summary>
-/// Why a <see cref="DnsServerResolver" /> lookup found nothing, one value per c-ares status it can
-/// end with (<c>ares_status_t</c>). <see cref="DnsLookupFailureText.Describe" /> gives the text
-/// curl's c-ares build prints in brackets after <c>Could not resolve host: &lt;host&gt;</c>.
+/// Why a lookup found nothing. A <see cref="DnsServerResolver" />'s values are one per c-ares status it can
+/// end with (<c>ares_status_t</c>), and <see cref="DnsLookupFailureText.Describe" /> gives the text curl's
+/// c-ares build prints in brackets after <c>Could not resolve host: &lt;host&gt;</c>; the <c>Doh</c> values are
+/// <see cref="DohDnsResolver" />'s.
 /// </summary>
 public enum DnsLookupFailure
 {
@@ -65,4 +66,11 @@ public enum DnsLookupFailure
     /// and sends nothing (CGR-158).
     /// </summary>
     DohNameTooLong,
+
+    /// <summary>
+    /// The DoH server answered every address query the DoH resolver sent with NXDOMAIN or with no address. The
+    /// transfer fails with the plain <c>Could not resolve host</c> message, and <see cref="TcpConnector" /> keeps
+    /// the failure as a negative DNS cache entry at once (ADR-1512, BL-6160).
+    /// </summary>
+    DohNoAddress,
 }

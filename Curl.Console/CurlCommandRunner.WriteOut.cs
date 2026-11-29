@@ -81,7 +81,8 @@ internal sealed partial class CurlCommandRunner
     /// <see cref="ReportWriteOutInfo" />'s; and the tool's own beside it.
     /// <c>%{referer}</c> is the <c>Referer</c> the last request was sent with - under
     /// <c>-e "...;auto" -L</c> the URL the last redirect came from, as the redirect follower reports
-    /// it - else the <c>-e</c> text (BL-361 Notes).
+    /// it - else the <c>-e</c> text (BL-361 Notes). A transfer whose <c>-D</c> file cannot be opened has no URL:
+    /// curl 8.22.0 prints <c>%{url}</c>, <c>%{url_effective}</c> and every URL part empty (BL-6157).
     /// </summary>
     /// <param name="options">The transfer's option group.</param>
     /// <param name="transfer">The transfer.</param>
@@ -98,12 +99,16 @@ internal sealed partial class CurlCommandRunner
         TransferResult result,
         long connectionId)
     {
+        (string heldGivenUrl, string heldTransferUrl) = Running.HeaderFileCouldNotBeOpened
+            ? (string.Empty, string.Empty)
+            : (givenUrl, transferUrl);
         Api.Info.TransferInfo info = Running.EasyWriteOutInfo is { } easyInfo && easyInfo.Describes(result)
             ? easyInfo.Info
-            : ReportWriteOutInfo(options, transfer, transferUrl, result, connectionId);
-        string urlAsCurlHoldsIt = UrlWithUploadFileName(givenUrl, transfer.UploadFile, transferUrl);
-        return new(debugWriteOut.Apply(info), result, WriteOutGivenUrl(options, urlAsCurlHoldsIt, transferUrl), transfer.UrlNumber)
+            : ReportWriteOutInfo(options, transfer, heldTransferUrl, result, connectionId);
+        string urlAsCurlHoldsIt = UrlWithUploadFileName(heldGivenUrl, transfer.UploadFile, heldTransferUrl);
+        return new(debugWriteOut.Apply(info), result, WriteOutGivenUrl(options, urlAsCurlHoldsIt, heldTransferUrl), transfer.UrlNumber)
         {
+            GivenUrlWasNeverSet = Running.HeaderFileCouldNotBeOpened,
             OutputFileName = Running.OutputFileName,
             RetryCount = Running.RetryCount,
             LibraryVersion = debugWriteOut.LibraryVersionOr(TransferWriteOutVariables.FormatLibraryVersion(OperatingSystem.IsWindows(), OperatingSystem.IsMacOS())),
@@ -207,17 +212,30 @@ internal sealed partial class CurlCommandRunner
     {
         string requestUrl = WriteOutRequestUrl(options, transferUrl, transfer.Url);
         Api.Info.TransferInfo info = WriteOutTransferInfo.FromReport(result, requestUrl, timeProvider);
-        return info with
+        Api.Info.TransferInfo reported = info with
         {
-            Scheme = Running.UploadFileCouldNotBeOpened ? null : TransferInfoFromReport.RequestSchemeOf(requestUrl, result),
+            Scheme = TransferInfoFromReport.RequestSchemeOf(requestUrl, result),
             Referer = info.Referer ?? options.Referer,
             ConnectionId = connectionId,
-            TransferId = HasNoTransferNumber(result) || LostItsTransferNumberToUnopenedFile ? NoTransferId : Running.RetryTransferId ?? transfer.TransferId,
+            TransferId = ReportedTransferId(transfer, result),
             SslVerifyResult = Running.SslVerifyResult,
             ProxySslVerifyResult = Running.ProxySslVerifyResult,
             EarlyDataSent = Running.TlsEarlyDataSent,
         };
+
+        // curl sets the scheme and the Referer only as it performs a transfer.
+        return Running.NeverPerformedForAnUnopenedFile ? reported with { Scheme = null, Referer = null } : reported;
     }
+
+    /// <summary>
+    /// The running transfer's <c>%{xfer_id}</c>: <see cref="NoTransferId" /> when it never became a transfer or
+    /// <see cref="LostItsTransferNumberToUnopenedFile" />, else the number of its latest <c>--retry</c> attempt or its own.
+    /// </summary>
+    /// <param name="transfer">The transfer.</param>
+    /// <param name="result">The transfer's result.</param>
+    /// <returns>The number <c>%{xfer_id}</c> prints.</returns>
+    private long ReportedTransferId(UrlTransfer transfer, TransferResult result) =>
+        HasNoTransferNumber(result) || LostItsTransferNumberToUnopenedFile ? NoTransferId : Running.RetryTransferId ?? transfer.TransferId;
 
     /// <summary>
     /// The <c>%{conn_id}</c> of a transfer that used no connection, as curl 8.21.0 prints it.
@@ -228,13 +246,14 @@ internal sealed partial class CurlCommandRunner
     private const long NoTransferId = -1;
 
     /// <summary>
-    /// Gets whether the running transfer's <c>%{xfer_id}</c> is <see cref="NoTransferId" /> because its <c>-T</c> or
-    /// <c>-F</c> file could not be opened. A transfer reported only because another's file abandoned a <c>-Z</c> run's
-    /// first batch keeps its number (<see cref="stateWhoseSetupAbandonedFirstBatch" />).
+    /// Gets whether the running transfer's <c>%{xfer_id}</c> is <see cref="NoTransferId" /> because its <c>-D</c>,
+    /// <c>-T</c> or <c>-F</c> file could not be opened. A transfer reported only because another's file abandoned a
+    /// <c>-Z</c> run's first batch keeps its number (<see cref="stateWhoseSetupAbandonedFirstBatch" />).
     /// </summary>
     private bool LostItsTransferNumberToUnopenedFile =>
-        Running.UploadFileCouldNotBeOpened
-        && (stateWhoseSetupAbandonedFirstBatch is null || ReferenceEquals(Running, stateWhoseSetupAbandonedFirstBatch));
+        Running.HeaderFileCouldNotBeOpened
+        || (Running.UploadFileCouldNotBeOpened
+            && (stateWhoseSetupAbandonedFirstBatch is null || ReferenceEquals(Running, stateWhoseSetupAbandonedFirstBatch)));
 
     /// <summary>
     /// Tells whether a transfer got as far as a connection of its own: every transfer does

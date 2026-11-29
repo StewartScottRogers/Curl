@@ -100,6 +100,11 @@ internal sealed partial class CurlCommandRunner
             return false;
         }
 
+        if (await SkipsAtEtagSetupAsync(dispatch, options, transfer, state).ConfigureAwait(false))
+        {
+            return false;
+        }
+
         state.ParallelProgress = run.ProgressMeter?.AddTransfer();
 
         LogParallelScheduler("started", transfer);
@@ -155,25 +160,57 @@ internal sealed partial class CurlCommandRunner
         RunningTransferState state)
     {
         runningTransfer.Value = state;
-        (TransferResult Result, string GivenUrl, string TransferUrl) ended;
-        bool cancelledWhileWaiting = false;
+        ((TransferResult Result, string GivenUrl, string TransferUrl) ended, bool cancelledWhileWaiting) =
+            await PerformInParallelAsync(run, dispatch, options, transfer, state).ConfigureAwait(false);
+        await EndInParallelAsync(transfer, state, () => EndParallelTransferAsync(run, dispatch, options, transfer, state, ended, cancelledWhileWaiting))
+            .ConfigureAwait(false);
+        return ended.Result;
+    }
+
+    /// <summary>
+    /// Performs one transfer of a <c>-Z</c> run once its host is free; one that <c>--fail-early</c> cancels while
+    /// it waits ends as <see cref="ParallelRun.AbortedResult" />.
+    /// </summary>
+    /// <param name="run">The run.</param>
+    /// <param name="dispatch">Performs the transfer with the handler for its scheme, after its warning lines.</param>
+    /// <param name="options">The transfer's option group.</param>
+    /// <param name="transfer">The transfer.</param>
+    /// <param name="state">The transfer's state.</param>
+    /// <returns>How the transfer ended, and whether it was cancelled while it waited.</returns>
+    private async Task<((TransferResult Result, string GivenUrl, string TransferUrl) Ended, bool CancelledWhileWaiting)> PerformInParallelAsync(
+        ParallelRun run,
+        TransferDispatch dispatch,
+        CommandLineOptions options,
+        UrlTransfer transfer,
+        RunningTransferState state)
+    {
+        runningTransfer.Value = state;
         try
         {
-            ended = await TransferOnceHostIsFreeAsync(run, dispatch, options, transfer, run.HostWaitToken).ConfigureAwait(false);
+            return (await TransferOnceHostIsFreeAsync(run, dispatch, options, transfer, run.HostWaitToken).ConfigureAwait(false), false);
         }
         catch (OperationCanceledException) when (run.HasFailedEarly)
         {
-            cancelledWhileWaiting = true;
             state.EndedBeforeBeingPerformed = true;
-            ended = (AbortedResultOf(state), transfer.Url, UrlSchemeGuesser.AddScheme(transfer.Url, options.DefaultProtocol));
+            return ((AbortedResultOf(state), transfer.Url, UrlSchemeGuesser.AddScheme(transfer.Url, options.DefaultProtocol)), true);
         }
+    }
 
+    /// <summary>
+    /// Ends a performed <c>-Z</c> transfer: logs that it finished, writes its report holding the run's
+    /// <see cref="writeGate" />, and ends its part in the progress meter.
+    /// </summary>
+    /// <param name="transfer">The transfer.</param>
+    /// <param name="state">The transfer's state.</param>
+    /// <param name="report">Writes the transfer's report.</param>
+    /// <returns>A task that completes when the transfer has ended.</returns>
+    private async Task EndInParallelAsync(UrlTransfer transfer, RunningTransferState state, Func<Task> report)
+    {
+        runningTransfer.Value = state;
         LogParallelScheduler("finished", transfer);
 
-        await writeGate.RunExclusiveAsync(() => EndParallelTransferAsync(run, dispatch, options, transfer, state, ended, cancelledWhileWaiting))
-            .ConfigureAwait(false);
+        await writeGate.RunExclusiveAsync(report).ConfigureAwait(false);
         state.ParallelProgress?.End();
-        return ended.Result;
     }
 
     /// <summary>

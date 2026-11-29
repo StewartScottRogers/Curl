@@ -304,16 +304,64 @@ public sealed class CurlCommandRunnerLibcurlTests
     }
 
     [TestMethod]
-    public async Task RunAsync_LibcurlInParallelWithAFatalSetupFailureAbandoningTheFirstBatch_NotesNoTransferOfIt()
+    public async Task RunAsync_LibcurlInParallelWithAFatalSetupFailureAbandoningTheFirstBatch_NotesEveryTransferInSetUpOrder()
     {
-        int exitCode = await RunAsync(["-s", "--libcurl", "-", "-Z", "-t", "BOGUS=1", Url, "telnet://127.0.0.1:1"]);
+        int exitCode = await RunAsync(["-s", "--libcurl", "-", "-Z", Url, "--next", "-s", "-t", "BOGUS=1", "telnet://127.0.0.1:1"]);
 
         string source = Lf(StandardOutputText);
-        string expectedEnd = "  curl = curl_easy_init();\n" + SourceEndWithoutPerform;
+        AssertNotesHttpThenTelnet(source);
         Diagnostics.Assert("exit code", 48, exitCode);
-        Diagnostics.Assert("source ends with", true, source.EndsWith(expectedEnd, StringComparison.Ordinal));
         Assert.AreEqual(48, exitCode);
-        Assert.EndsWith(expectedEnd, source);
+    }
+
+    [TestMethod]
+    [DataRow("telnet://127.0.0.1:1", "-t", "BOGUS=1", "CURLOPT_TELNETOPTIONS")]
+    [DataRow("rtsp://127.0.0.1:1/", "-H", "Session: 1", "CURLOPT_HTTPHEADER")]
+    public async Task RunAsync_LibcurlInParallelWithAFatalSetupTransferThatCannotConnect_ExitsSevenAndNotesEveryTransfer(
+        string url,
+        string option,
+        string value,
+        string setOption)
+    {
+        RecordingConnector refusing = new(CurlExitCode.CouldntConnect, "refused");
+        CurlCommandRunner runner = new(
+            _ => new TransferDispatch(new ProtocolDispatcher(EngineComposition.CreateProtocolHandlers(
+                refusing,
+                new RecordingDatagramConnector(CurlExitCode.CouldntConnect, "unused"),
+                new PassThroughTlsProvider(),
+                new LoopbackDnsResolver()))),
+            files,
+            files,
+            standardOutput,
+            standardError,
+            new MemoryStream(),
+            runsOnWindows: true);
+
+        int exitCode = await runner.RunAsync(["-sS", "--libcurl", "-", "-Z", Url, "--next", "-sS", option, value, url]);
+
+        string source = Lf(StandardOutputText);
+        int first = source.IndexOf($"CURLOPT_URL, \"{Url}\"", StringComparison.Ordinal);
+        int second = source.IndexOf($"CURLOPT_URL, \"{url}\"", StringComparison.Ordinal);
+        Diagnostics.Assert("exit code", 7, exitCode);
+        Diagnostics.Assert("stderr", "curl: (7) refused\ncurl: (7) refused\n", Lf(StandardErrorText));
+        Diagnostics.Assert("source", "both URLs in order, no perform", source);
+        Assert.AreEqual(7, exitCode);
+        Assert.AreEqual("curl: (7) refused\ncurl: (7) refused\n", Lf(StandardErrorText));
+        Assert.IsGreaterThanOrEqualTo(0, first);
+        Assert.IsGreaterThan(first, second);
+        Assert.AreEqual(2, source.Split("CURLOPT_URL, ").Length - 1);
+        Assert.Contains(setOption, source);
+        Assert.DoesNotContain("curl_easy_perform", source);
+    }
+
+    private static void AssertNotesHttpThenTelnet(string source)
+    {
+        int first = source.IndexOf($"CURLOPT_URL, \"{Url}\"", StringComparison.Ordinal);
+        int second = source.IndexOf("CURLOPT_URL, \"telnet://127.0.0.1:1\"", StringComparison.Ordinal);
+        Assert.IsGreaterThanOrEqualTo(0, first);
+        Assert.IsGreaterThan(first, second);
+        Assert.Contains("CURLOPT_TELNETOPTIONS", source);
+        Assert.DoesNotContain("curl_easy_perform", source);
     }
 
     [TestMethod]

@@ -66,6 +66,8 @@ internal sealed partial class CurlCommandRunner
             return proxyFailure;
         }
 
+        proxy = ToolConnectHeaderRule.ProxyForTransferOf(url, proxy);
+
         if (await transferPerformer.ResolveSshOptionsAsync(
                 EasyOptionsFromCommandLine.TransferSettingsOf(options),
                 EasyOptionsFromCommandLine.ProtocolOf(options).Ssh,

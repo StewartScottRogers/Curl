@@ -161,7 +161,7 @@ public sealed partial class TcpConnectorTests
     [TestMethod]
     public async Task ConnectAsync_AfterTwoFailedDohLookUps_AsksTheResolverAgain()
     {
-        // A DoH look-up's failure is not counted: curl 8.22.0 never keeps one whose requests failed (BL-6153).
+        // An IDohUrlDnsResolver sends nothing, so its failed look-ups are neither counted nor kept (BL-6153).
         var resolver = new UnansweringDohUrlResolver();
         var connector = new TcpConnector(resolver, new FakeTcpDialer(), new FakeTlsProvider(), new ManualTimeProvider());
         var third = new RecordingTransferEvents();

@@ -49,12 +49,16 @@ public sealed partial class DohDnsResolver
     /// <param name="port">The port the transfer connects to.</param>
     /// <param name="cancellationToken">Cancels the look-up.</param>
     /// <returns>The addresses <see cref="ResolveAsync" /> returns for <paramref name="host" />.</returns>
-    public async ValueTask<IReadOnlyList<IPAddress>> ResolveHttpsOriginAsync(string host, int port, CancellationToken cancellationToken)
+    public async ValueTask<IReadOnlyList<IPAddress>> ResolveHttpsOriginAsync(string host, int port, CancellationToken cancellationToken) =>
+        (await ResolveHttpsOriginWithFailureReasonAsync(host, port, cancellationToken).ConfigureAwait(false)).Addresses;
+
+    // Resolves as ResolveHttpsOriginAsync does, and says why there is no address, as ResolveWithFailureReasonAsync does.
+    internal async ValueTask<DnsResolution> ResolveHttpsOriginWithFailureReasonAsync(string host, int port, CancellationToken cancellationToken)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(host);
 
         _httpsRecords[(host, port)] = await QueryHttpsRecordAsync(host, port, cancellationToken).ConfigureAwait(false);
-        return await ResolveAsync(host, cancellationToken).ConfigureAwait(false);
+        return await ResolveWithFailureReasonAsync(host, cancellationToken).ConfigureAwait(false);
     }
 
     /// <inheritdoc />

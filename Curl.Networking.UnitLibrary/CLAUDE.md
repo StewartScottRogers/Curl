@@ -219,8 +219,9 @@ Per ADR-0499 (BL-2262) a look-up through `DnsServerResolver` that answered no ad
 cached as a negative entry, as curl 8.22.0's c-ares build caches it, so later connects to that host and
 port fail with `Negative DNS entry` and exit 6 without asking again. Per ADR-1505 (BL-6153) the system resolver's
 is kept from the second such look-up of a host and port (`DnsCache.CountFailedLookUp`), so the third connect says
-so, as curl 8.22.0's threaded resolver build does; an IP address literal `-4`/`-6` refuses is not counted, and a
-DoH look-up's failure is not kept.
+so, as curl 8.22.0's threaded resolver build does; an IP address literal `-4`/`-6` refuses is not counted. Per
+ADR-1512 (BL-6160) a `DohDnsResolver` look-up is kept at once when the server answered every address query with
+NXDOMAIN or no address (`DnsLookupFailure.DohNoAddress`), and not when any query ended otherwise.
 Per ADR-0117 (BL-510) each `ConnectAsync` runs its resolve, dials, tunnel and TLS handshakes under
 one limit, the constructor's `connectTimeout` (`CurlComposition.ConnectTimeoutOf`: `--connect-timeout`,
 or a smaller `-m`), else `DefaultConnectTimeout` (300 s), on its `TimeProvider`; when it passes the

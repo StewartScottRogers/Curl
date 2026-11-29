@@ -69,6 +69,25 @@ internal sealed class RunningTransferState(
     internal bool UploadFileCouldNotBeOpened { get; set; }
 
     /// <summary>
+    /// Gets or sets whether the transfer's <c>-D</c> file, or a leading directory of it, could not be opened: curl
+    /// stops before it hands the URL on, so <c>-w</c> prints no URL, number or connection for it (BL-6157).
+    /// </summary>
+    internal bool HeaderFileCouldNotBeOpened { get; set; }
+
+    /// <summary>
+    /// Gets or sets whether another transfer's file that cannot be opened abandoned the <c>-Z</c> first batch holding
+    /// this one, which is therefore never performed (BL-6157).
+    /// </summary>
+    internal bool AbandonedForAnUnopenedFile { get; set; }
+
+    /// <summary>
+    /// Gets whether a file that cannot be opened, its own or another's, kept the transfer from being performed, so
+    /// <c>-w</c> prints <c>%{conn_id}</c> -1 and no <c>%{scheme}</c> or <c>%{referer}</c>, as curl 8.22.0 does.
+    /// </summary>
+    internal bool NeverPerformedForAnUnopenedFile =>
+        HeaderFileCouldNotBeOpened || UploadFileCouldNotBeOpened || AbandonedForAnUnopenedFile;
+
+    /// <summary>
     /// Gets or sets whether <c>--skip-existing</c> skipped the transfer because its output file was
     /// already there; under <c>-Z</c> its report then waits for the running transfers (CGR-293).
     /// </summary>
@@ -202,10 +221,10 @@ internal sealed class RunningTransferState(
 
     /// <summary>
     /// Gets or sets how setting up the transfer's <c>--etag-compare</c> and <c>--etag-save</c> files ended, when
-    /// that was done as a <c>-Z</c> run's first batch was set up: a completed task of the failure that skips the
-    /// transfer, or of <see langword="null" />; <see langword="null" /> when they are yet to be set up (BL-6143).
+    /// that was done before a <c>-Z</c> transfer started: a completed task of the failure the transfer ends with,
+    /// or of <see langword="null" />; <see langword="null" /> when they are yet to be set up (BL-6143, BL-6144).
     /// </summary>
-    internal Task<TransferResult?>? EtagFilesSetUpInFirstBatch { get; set; }
+    internal Task<TransferResult?>? EtagFilesSetUpBeforeStart { get; set; }
 
     /// <summary>
     /// Gets or sets where the transfer's entry is in the <c>--libcurl</c> file's list of transfers;

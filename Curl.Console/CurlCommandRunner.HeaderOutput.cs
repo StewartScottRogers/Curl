@@ -100,7 +100,8 @@ internal sealed partial class CurlCommandRunner
     /// Creates the <c>-D</c> file's leading directories under <c>--create-dirs</c>, as curl 8.21.0
     /// does (upstream test 3031, BL-1852), and opens the file, truncated for the first transfer of
     /// its option group and appended to after it; reports a directory that cannot be created, or the
-    /// file when it cannot be opened.
+    /// file when it cannot be opened, and notes either failure on the running transfer for its <c>-w</c>
+    /// (<see cref="RunningTransferState.HeaderFileCouldNotBeOpened" />).
     /// </summary>
     /// <param name="options">The transfer's option group.</param>
     /// <param name="transfer">The transfer, the running one.</param>
@@ -114,6 +115,7 @@ internal sealed partial class CurlCommandRunner
         if (options.CreateDirectories
             && OutputFileDirectories.CreateLeadingDirectories(OutputPaths, headerFile, runsOnWindows) is { } failure)
         {
+            Running.HeaderFileCouldNotBeOpened = true;
             return (null, await ReportCannotCreateDirectoryAsync(options, failure).ConfigureAwait(false));
         }
 
@@ -129,9 +131,13 @@ internal sealed partial class CurlCommandRunner
                 CancellationToken.None)
             .ConfigureAwait(false);
 
-        return opened.Content is { } content
-            ? (content, null)
-            : (null, await ReportCannotOpenHeaderFileAsync(options, headerFile).ConfigureAwait(false));
+        if (opened.Content is { } content)
+        {
+            return (content, null);
+        }
+
+        Running.HeaderFileCouldNotBeOpened = true;
+        return (null, await ReportCannotOpenHeaderFileAsync(options, headerFile).ConfigureAwait(false));
     }
 
     /// <summary>

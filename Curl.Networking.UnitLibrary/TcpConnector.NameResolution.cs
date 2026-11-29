@@ -113,14 +113,17 @@ public sealed partial class TcpConnector
     /// c-ares path, is kept at once (ADR-0499, BL-2262). The system resolver's is kept from the second
     /// one for its host and port, so curl 8.22.0's third transfer says <c>Negative DNS entry</c>
     /// (ADR-1505, BL-6153); an IP address literal that <c>-4</c> or <c>-6</c> left nothing of is not
-    /// counted. Never kept: a look-up that failed on its own configuration (exit 43), which asked
-    /// nothing, and one through DoH (<see cref="DohDnsResolver" />, <see cref="IDohUrlDnsResolver" />).
+    /// counted. A <see cref="DohDnsResolver" />'s is kept at once when the DoH server answered with no
+    /// address (<see cref="DnsLookupFailure.DohNoAddress" />, ADR-1512, BL-6160) and not otherwise.
+    /// Never kept: a look-up that failed on its own configuration (exit 43), which asked nothing, and
+    /// one through an <see cref="IDohUrlDnsResolver" />, which sends nothing.
     /// </summary>
     private bool CachesFailedLookUp(string host, string cacheKey, DnsLookupFailure failure) =>
         failure != DnsLookupFailure.BadConfiguration && KindOfResolver switch
         {
             DnsServerResolver => true,
-            DohDnsResolver or IDohUrlDnsResolver => false,
+            DohDnsResolver => failure == DnsLookupFailure.DohNoAddress,
+            IDohUrlDnsResolver => false,
             _ => !AddressFamilyFilter.IsRefusedLiteral(host, addressFamily, !FiltersAddressLiterals)
                 && _dnsCache.CountFailedLookUp(cacheKey) >= SystemResolverFailedLookUpsBeforeNegativeEntry,
         };
@@ -154,10 +157,10 @@ public sealed partial class TcpConnector
         ResolverEvents?.Current = target.Events;
         if (HttpsOriginResolverFor(target) is { } httpsOriginResolver)
         {
-            var addresses = await httpsOriginResolver.ResolveHttpsOriginAsync(host, port, cancellationToken).ConfigureAwait(false);
+            var resolution = await AskHttpsOriginAsync(httpsOriginResolver, host, port, cancellationToken).ConfigureAwait(false);
             _httpsRecordsResolved[DnsCacheKey(host, port)] = true;
             ReportHttpsRecord(host, port, httpsOriginResolver.HttpsRecordFor(host, port), target.Events);
-            return new DnsResolution(dnsResolver is ShufflingDnsResolver shuffling ? shuffling.Shuffle(addresses) : addresses, addresses.Count == 0 ? DohEncodingFailureOf(host) : DnsLookupFailure.None);
+            return dnsResolver is ShufflingDnsResolver shuffling ? resolution with { Addresses = shuffling.Shuffle(resolution.Addresses) } : resolution;
         }
 
         return dnsResolver is IDnsResolverWithFailureReason withFailureReason
@@ -165,12 +168,12 @@ public sealed partial class TcpConnector
             : new DnsResolution(await dnsResolver.ResolveAsync(host, cancellationToken).ConfigureAwait(false), DnsLookupFailure.None);
     }
 
-    // Why the DoH resolver found no address for host without sending anything: a name its A query cannot
-    // encode is curl 8.22.0's exit 27 (CGR-158, BL-3915); None for any other empty answer.
-    private DnsLookupFailure DohEncodingFailureOf(string host) =>
-        KindOfResolver is DohDnsResolver && DnsQueryEncoder.Encode(host, DnsRecordType.A).Failure is var failure && failure != DnsMessageFailure.None
-            ? failure == DnsMessageFailure.NameTooLong ? DnsLookupFailure.DohNameTooLong : DnsLookupFailure.DohBadLabel
-            : DnsLookupFailure.None;
+    // The DoH resolver also says why it found no address (a name it cannot encode, curl 8.22.0's exit 27, CGR-158;
+    // a server answering none, ADR-1512); any other HTTPS-origin resolver gives addresses only.
+    private static async ValueTask<DnsResolution> AskHttpsOriginAsync(IHttpsOriginDnsResolver resolver, string host, int port, CancellationToken cancellationToken) =>
+        resolver is DohDnsResolver doh
+            ? await doh.ResolveHttpsOriginWithFailureReasonAsync(host, port, cancellationToken).ConfigureAwait(false)
+            : new DnsResolution(await resolver.ResolveHttpsOriginAsync(host, port, cancellationToken).ConfigureAwait(false), DnsLookupFailure.None);
 
     // The resolver the look-ups reach, seen through a DNS shuffle wrapper: the kind decides the DoH, DNS-server and HTTPS-RR behaviour.
     private IDnsResolver KindOfResolver => dnsResolver is ShufflingDnsResolver shuffling ? shuffling.Inner : dnsResolver;
