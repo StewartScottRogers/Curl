@@ -12,8 +12,8 @@ internal sealed partial class CurlCommandRunner
 {
     /// <summary>
     /// Starts one transfer of a <c>-Z</c> run as <see cref="StartNowInParallelAsync" /> does, unless it is
-    /// one of the run's first batch, which <see cref="HoldInFirstBatchAsync" /> holds until the batch is
-    /// set up (CGR-170, BL-3699).
+    /// one of the run's first batch, which <see cref="SetUpEtagFilesAndHoldInFirstBatchAsync" /> holds until
+    /// the batch is set up (CGR-170, BL-3699).
     /// </summary>
     /// <param name="run">The run.</param>
     /// <param name="dispatch">Performs the transfer with the handler for its scheme, after its warning lines.</param>
@@ -33,7 +33,7 @@ internal sealed partial class CurlCommandRunner
         RunningTransferState state = NewRunningTransferState(run.AbortToken, transferStandardOutput, writeGate.Guard(transferStandardOutput));
 
         return run.HoldsFirstBatch
-            ? HoldInFirstBatchAsync(run, dispatch, options, transfer, state)
+            ? SetUpEtagFilesAndHoldInFirstBatchAsync(run, dispatch, options, transfer, state)
             : StartNowInParallelAsync(run, dispatch, options, transfer, state);
     }
 

@@ -1,5 +1,7 @@
 using Curl.Authentication;
 using Curl.Cli;
+using Curl.Core;
+using Curl.Engine;
 using Curl.Protocol.Abstractions;
 
 namespace Curl.Console;
@@ -21,7 +23,9 @@ internal sealed partial class CurlCommandRunner
     /// Sets the transfer up for <c>--etag-compare</c> and <c>--etag-save</c>, in that order, as curl 8.21.0
     /// does before it connects: the compare file's <c>If-None-Match</c> line joins the group's
     /// (<see cref="AddIfNoneMatchHeader" />), and the save file is created, or kept as it is, and chosen as
-    /// where the transfer's ETag goes (measured 2026-09-29, BL-619 Notes).
+    /// where the transfer's ETag goes (measured 2026-09-29, BL-619 Notes). One of a <c>-Z</c> run's first batch was
+    /// set up already (<see cref="SetUpEtagFilesAndHoldInFirstBatchAsync" />), so only its <c>--libcurl</c> entry is
+    /// told of its lines.
     /// </summary>
     /// <param name="options">The transfer's option group.</param>
     /// <returns>
@@ -31,12 +35,72 @@ internal sealed partial class CurlCommandRunner
     /// </returns>
     private async Task<TransferResult?> PrepareEtagFilesAsync(CommandLineOptions options)
     {
+        TransferResult? failure = await (Running.EtagFilesSetUpInFirstBatch ?? SetUpEtagFilesAsync(options)).ConfigureAwait(false);
+        if (Running.IfNoneMatchHeaders is { } headers)
+        {
+            UpdateLibcurlTransfer(entry => entry with { IfNoneMatchHeaders = headers });
+        }
+
+        return failure;
+    }
+
+    /// <summary>
+    /// Holds a transfer of a <c>-Z</c> run's first batch as <see cref="HoldInFirstBatchAsync" /> does, after setting
+    /// up its <c>--etag-compare</c> and <c>--etag-save</c> files, as curl 8.22.0 does while it sets the batch up: so
+    /// their warnings come before any transfer is performed, and a transfer of an abandoned batch has its
+    /// <c>If-None-Match</c> line (measured 2026-11-29, BL-6143). A transfer refused before its ETag files are
+    /// reached (<see cref="ReachesEtagFiles" />) sets up none.
+    /// </summary>
+    /// <param name="run">The run.</param>
+    /// <param name="dispatch">Performs the transfer with the handler for its scheme, after its warning lines.</param>
+    /// <param name="options">The transfer's option group.</param>
+    /// <param name="transfer">The transfer.</param>
+    /// <param name="state">The transfer's state.</param>
+    /// <returns>As <see cref="StartInParallelAsync" />.</returns>
+    private async Task<bool> SetUpEtagFilesAndHoldInFirstBatchAsync(
+        ParallelRun run,
+        TransferDispatch dispatch,
+        CommandLineOptions options,
+        UrlTransfer transfer,
+        RunningTransferState state)
+    {
+        if (ReachesEtagFiles(dispatch, options, transfer))
+        {
+            // Flows to the setup below only: an async method's change to it never reaches the caller.
+            runningTransfer.Value = state;
+            state.EtagFilesSetUpInFirstBatch = Task.FromResult(await SetUpEtagFilesAsync(options).ConfigureAwait(false));
+        }
+
+        return await HoldInFirstBatchAsync(run, dispatch, options, transfer, state).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Tells whether setting a transfer up gets as far as its ETag files: its IPFS URL can be rewritten, its
+    /// <c>-T</c> URL parsed and its remote name taken, the checks <see cref="TransferUrlAsync" /> makes first.
+    /// </summary>
+    /// <param name="dispatch">The option group's dispatch.</param>
+    /// <param name="options">The transfer's option group.</param>
+    /// <param name="transfer">The transfer.</param>
+    /// <returns><see langword="true" /> when it does.</returns>
+    private bool ReachesEtagFiles(TransferDispatch dispatch, CommandLineOptions options, UrlTransfer transfer) =>
+        !TakesRemoteNameFromIpfsUrl(transfer)
+        && !AppendsQueryToIpfsUrl(options, transfer)
+        && TryRewriteIpfsUrl(options, transfer.Url, out string givenUrl, out _)
+        && TryResolveTransferUrl(options, givenUrl, transfer.UploadFile, out string transferUrl)
+        && RemoteNameExtractionFailureOf(dispatch.Dispatcher, options, transfer, transferUrl) is null;
+
+    /// <summary>
+    /// Does what <see cref="PrepareEtagFilesAsync" /> sets up, once per transfer: for <c>--etag-compare</c> the
+    /// running transfer's <c>If-None-Match</c> lines, then for <c>--etag-save</c> where its ETag goes.
+    /// </summary>
+    /// <param name="options">The transfer's option group.</param>
+    /// <returns>As <see cref="PrepareEtagFilesAsync" />.</returns>
+    private async Task<TransferResult?> SetUpEtagFilesAsync(CommandLineOptions options)
+    {
         if (options.EtagCompareFile is { } compareFile)
         {
             string header = await ReadIfNoneMatchHeaderAsync(options, compareFile).ConfigureAwait(false);
-            IReadOnlyList<string> headers = AddIfNoneMatchHeader(options, header);
-            Running.IfNoneMatchHeaders = headers;
-            UpdateLibcurlTransfer(entry => entry with { IfNoneMatchHeaders = headers });
+            Running.IfNoneMatchHeaders = AddIfNoneMatchHeader(options, header);
         }
 
         return options.EtagSaveFile is { } saveFile

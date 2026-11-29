@@ -109,7 +109,9 @@ URL starting with `/` gets no guessed scheme, so it is rejected with `No host pr
 Before each transfer connects, `--etag-compare` reads its file through the `IFileSystem` (every CR
 and LF dropped; `""` for a missing or empty file, after `Warning: Failed to open <file>: <reason>`)
 and adds an `If-None-Match` line to its option group, sent after every `-H` and `--json` header;
-the lines pile up, one per transfer of the group, as curl's do. `--etag-save` then creates its
+the lines pile up, one per transfer of the group, as curl's do (under `-Z` each transfer of the
+first batch sets both ETag files up as it is held, so an abandoned one has its line in the
+`--libcurl` source, BL-6143). `--etag-save` then creates its
 file for appending (kept as it is) or chooses standard output for `-`; `EtagSaveStream` watches the
 header lines and replaces the file with the value of each `ETag` of a 200-399 response. A save file
 that cannot be created skips the transfer - no report, no `-w` - and a run whose every transfer was

@@ -35,6 +35,7 @@ internal sealed partial class CurlCommandRunner
             UploadFile = transfer.UploadFile,
             UploadFileSize = await UploadFileSizeAsync(transfer.UploadFile).ConfigureAwait(false),
             SetupFailure = FirstBatchLibcurlSetupFailureOf(state),
+            IfNoneMatchHeaders = state.IfNoneMatchHeaders ?? [],
         };
         lock (libcurlTransfers)
         {

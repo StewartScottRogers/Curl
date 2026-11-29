@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text;
 using Curl.Cli;
 using Curl.Core;
@@ -313,6 +314,89 @@ public sealed class CurlCommandRunnerLibcurlTests
         Diagnostics.Assert("source ends with", true, source.EndsWith(expectedEnd, StringComparison.Ordinal));
         Assert.AreEqual(48, exitCode);
         Assert.EndsWith(expectedEnd, source);
+    }
+
+    [TestMethod]
+    [DataRow("-T", "nofile.txt")]
+    [DataRow("-F", "f=@nofile.txt")]
+    public async Task RunAsync_LibcurlInParallelWithEtagCompareAndASetupFailure_WritesTheIfNoneMatchHeader(
+        string option,
+        string value)
+    {
+        files.UnreadablePaths.Add("nofile.txt");
+        files.UnreadablePaths.Add("noetag");
+        Diagnostics.Arrange("unreadable paths", "nofile.txt, noetag");
+
+        int exitCode = await RunAsync(["--libcurl", "-", "-Z", "--etag-compare", "noetag", option, value, Url]);
+
+        string source = Lf(StandardOutputText);
+        string error = Lf(StandardErrorText);
+        string appended = "  slist1 = curl_slist_append(slist1, \"If-None-Match: \\\"\\\"\");\n";
+        string used = "  curl_easy_setopt(curl, CURLOPT_HTTPHEADER, slist1);\n";
+        Diagnostics.Assert("exit code", 26, exitCode);
+        Diagnostics.Assert("source appends and sets the header", true, source.Contains(appended, StringComparison.Ordinal) && source.Contains(used, StringComparison.Ordinal));
+        Diagnostics.Assert("stderr starts with the etag warning", true, error.StartsWith("Warning: Failed to open noetag: ", StringComparison.Ordinal));
+        Assert.AreEqual(26, exitCode);
+        Assert.Contains(appended, source);
+        Assert.Contains(used, source);
+        Assert.StartsWith("Warning: Failed to open noetag: ", error);
+        Assert.AreEqual(1, error.Split("Failed to open noetag").Length - 1);
+    }
+
+    [TestMethod]
+    public async Task RunAsync_LibcurlInParallelWithEtagCompareAndALaterUploadFileThatCannotBeOpened_PilesUpEachTransfersHeader()
+    {
+        files.ExistingContent["up.txt"] = Encoding.ASCII.GetBytes("up\n");
+        files.ExistingContent["etag.txt"] = Encoding.ASCII.GetBytes("\"x\"\n");
+        files.UnreadablePaths.Add("nofile.txt");
+        Diagnostics.Arrange("existing up.txt and etag.txt, unreadable path", "nofile.txt");
+
+        await RunAsync(["-s", "--libcurl", "-", "-Z", "--etag-compare", "etag.txt", "-T", "{up.txt,nofile.txt}", Url + "d/"]);
+
+        string source = Lf(StandardOutputText);
+        string line = "curl_slist_append(slist{0}, \"If-None-Match: \\\"x\\\"\");";
+        int first = source.Split(string.Format(CultureInfo.InvariantCulture, line, 1)).Length - 1;
+        int second = source.Split(string.Format(CultureInfo.InvariantCulture, line, 2)).Length - 1;
+        Diagnostics.Assert("first transfer's header lines", 1, first);
+        Diagnostics.Assert("second transfer's header lines", 2, second);
+        Assert.AreEqual(1, first);
+        Assert.AreEqual(2, second);
+    }
+
+    [TestMethod]
+    public async Task RunAsync_LibcurlInParallelWithEtagCompare_SetsEachTransfersHeaderUpOnce()
+    {
+        files.UnreadablePaths.Add("noetag");
+        Diagnostics.Arrange("unreadable path", "noetag");
+
+        await RunAsync(["--libcurl", "-", "-Z", "--etag-compare", "noetag", Url + "{a,b}"]);
+
+        string source = Lf(StandardOutputText);
+        int warnings = StandardErrorText.Split("Failed to open noetag").Length - 1;
+        int appended = source.Split("\"If-None-Match: \\\"\\\"\");").Length - 1;
+        Diagnostics.Assert("warnings", 2, warnings);
+        Diagnostics.Assert("header lines appended", 3, appended);
+        Assert.AreEqual(2, warnings);
+        Assert.AreEqual(3, appended);
+    }
+
+    [TestMethod]
+    [DataRow("-O|ipfs://bafy")]
+    [DataRow("--url-query|a=b|ipfs://bafy")]
+    [DataRow("ipfs://bafy")]
+    [DataRow("-T|up.txt|http://localhost:999999/")]
+    [DataRow("-O|bogus://localhost/name")]
+    public async Task RunAsync_InParallelWithATransferRefusedBeforeItsEtagFiles_ReadsNoEtagFile(string commandLine)
+    {
+        files.ExistingContent["up.txt"] = Encoding.ASCII.GetBytes("up\n");
+        files.UnreadablePaths.Add("noetag");
+        Diagnostics.Arrange("unreadable path", "noetag");
+
+        await RunAsync(["-Z", "--etag-compare", "noetag", .. commandLine.Split('|')]);
+
+        bool warned = StandardErrorText.Contains("noetag", StringComparison.Ordinal);
+        Diagnostics.Assert("stderr names the etag file", false, warned);
+        Assert.IsFalse(warned);
     }
 
     private static string Lf(string text) => text.Replace("\r\n", "\n", StringComparison.Ordinal);
