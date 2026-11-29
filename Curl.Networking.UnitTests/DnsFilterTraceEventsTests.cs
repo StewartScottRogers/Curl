@@ -212,6 +212,64 @@ public sealed class DnsFilterTraceEventsTests
     }
 
     [TestMethod]
+    [DataRow("proxy", 5)]
+    [DataRow("host", 6)]
+    public void ReportInfo_AnUnresolvedName_ReportsExit5ForAProxyAnd6ForAHost(string subject, int exitCode)
+    {
+        // curl 8.22.0 -s -v --trace-config dns -p -x http://t.invalid:3128 http://a.test/ (BL-6168 Notes).
+        var inner = new CountingTransferEvents();
+        var events = new DnsFilterTraceEvents(inner, host: "t.invalid", port: 3128);
+        Diagnostics.Arrange("subject", subject);
+
+        events.ReportInfo($"Could not resolve {subject}: t.invalid");
+        events.ReportInfo(DnsFilterTraceEvents.CouldNotResolveLine("t.invalid", 3128));
+
+        var expected = new[]
+        {
+            $"Could not resolve {subject}: t.invalid",
+            "[DNS] cache negative name resolve for t.invalid:3128 type=A+AAAA",
+            "Could not resolve: t.invalid:3128",
+            $"[DNS] error resolving: {exitCode}",
+            $"[DNS] Curl_conn_connect(block=0) -> {exitCode}, done=0",
+            $"[DNS] Curl_conn_connect(), filter returned {exitCode}",
+            "[DNS] [1] shutdown async",
+        };
+        AssertLines(expected, inner);
+        CollectionAssert.AreEqual(expected, inner.Calls);
+    }
+
+    [TestMethod]
+    [DataRow("proxy", 5)]
+    [DataRow("host", 6)]
+    public void ReportInfo_ANegativeCacheEntry_EndsWithExit5ForAProxyAnd6ForAHost(string subject, int exitCode)
+    {
+        // curl 8.22.0 -s -v --trace-config dns -x http://t.invalid:3128 http://a.test/ http://a.test/2 http://a.test/3,
+        // the second and third transfers (BL-6168 Notes).
+        var inner = new CountingTransferEvents();
+        var events = new DnsFilterTraceEvents(inner, host: "t.invalid", port: 3128);
+        Diagnostics.Arrange("subject", subject);
+
+        events.ReportInfo("Negative DNS entry");
+        events.ReportInfo($"Could not resolve {subject}: t.invalid");
+        events.ReportInfo(DnsFilterTraceEvents.CouldNotResolveLine("t.invalid", 3128));
+        events.ReportInfo(DnsFilterTraceEvents.CouldNotResolveLine("t.invalid"));
+
+        var expected = new[]
+        {
+            "[DNS] cache entry does not have type=A+AAAA addresses",
+            "Negative DNS entry",
+            $"Could not resolve {subject}: t.invalid",
+            "Could not resolve: t.invalid:3128",
+            "Could not resolve: t.invalid",
+            $"[DNS] error resolving: {exitCode}",
+            $"[DNS] Curl_conn_connect(block=0) -> {exitCode}, done=0",
+            $"[DNS] Curl_conn_connect(), filter returned {exitCode}",
+        };
+        AssertLines(expected, inner);
+        CollectionAssert.AreEqual(expected, inner.Calls);
+    }
+
+    [TestMethod]
     public void ReportInfo_ALookedUpNameThenARefusedDial_CompletesTheResolveAndShutsItDown()
     {
         var inner = new CountingTransferEvents();
