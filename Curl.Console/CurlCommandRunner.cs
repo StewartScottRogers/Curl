@@ -4198,6 +4198,8 @@ internal sealed class CurlCommandRunner(
     /// verify codes <c>%{ssl_verify_result}</c> and <c>%{proxy_ssl_verify_result}</c> print and the
     /// early data bytes <c>%{tls_earlydata}</c> prints (<see cref="TlsResultRecordingTransferEvents" />,
     /// BL-661, BL-1150); nothing else reads them.
+    /// A proxy CONNECT request draws the progress meter's first rows as it is sent
+    /// (<see cref="ProxyConnectProgressTransferEvents" />, BL-6139).
     /// Where <c>-w</c> or <c>--trace-ids</c> prints it, a transfer that reuses a connection takes that connection's <c>%{conn_id}</c> (<see cref="ConnectionIdRecordingTransferEvents" />, BL-1052).
     /// Under <c>--trace-config dns</c> a failed resolve's <c>[DNS] [1] destroy async</c> follows its
     /// <c>closing connection #N</c> (<see cref="AsyncResolveTeardownTraceEvents" />, BL-1157).
@@ -4214,7 +4216,7 @@ internal sealed class CurlCommandRunner(
         RunningTransferState state = Running;
         Func<long> takeConnectionId = ConnectionIdTakerFor(state);
         transferPerformer.NumberRunningTransfer = () => ConnectionIdTakerFor(Running)();
-        ITransferEvents output = transferEventOutput.EventsFor(transfer.TransferId, () => takeConnectionId());
+        ITransferEvents output = WithProxyConnectProgressEvents(transferEventOutput.EventsFor(transfer.TransferId, () => takeConnectionId()), state);
         ITransferEvents events = WithTraceLineEvents(options, output, takeConnectionId);
         ITransferEvents recorded = options.WriteOut is null
             ? events
@@ -4225,6 +4227,16 @@ internal sealed class CurlCommandRunner(
             : new ConnectionIdRecordingTransferEvents(withFileFailure, state, connectionIdsByPoolNumber, takeConnectionId);
         return EventsBeforeConnecting(transfer);
     }
+
+    /// <summary>
+    /// Wraps <paramref name="output" /> in the events that draw the progress meter's first rows as a proxy
+    /// CONNECT request is sent, when this runner writes progress; otherwise gives it as it is.
+    /// </summary>
+    /// <param name="output">The transfer's own events.</param>
+    /// <param name="state">The running transfer.</param>
+    /// <returns>The wrapping events, or <paramref name="output" />.</returns>
+    private ITransferEvents WithProxyConnectProgressEvents(ITransferEvents output, RunningTransferState state) =>
+        writesProgressMeter ? new ProxyConnectProgressTransferEvents(output, state) : output;
 
     /// <summary>
     /// Wraps <paramref name="recorded" /> in the events that report a trace file that cannot be opened, under a
@@ -5553,15 +5565,16 @@ internal sealed class CurlCommandRunner(
         && ShowsProgressMeter(options, toStandardOutput);
 
     /// <summary>
-    /// Tells whether a transfer failed after the proxy answered its CONNECT and before the
-    /// handler reported it started: a refused CONNECT, or a TLS handshake inside the tunnel that
-    /// failed or timed out. curl draws its meter for these and never ends it.
+    /// Tells whether a transfer failed after its proxy CONNECT was sent or answered and before the
+    /// handler reported it started: an unanswered or refused CONNECT, or a TLS handshake inside the
+    /// tunnel that failed or timed out. curl draws its meter for these and never ends it.
     /// </summary>
     /// <param name="result">The transfer's result.</param>
     /// <param name="state">The transfer's state.</param>
     /// <returns><see langword="true" /> when the transfer failed there.</returns>
     private static bool FailsInProxyTunnelBeforeStarting(TransferResult result, RunningTransferState state) =>
-        !result.IsSuccess && !state.Progress.HasTransferStarted && result.Report is { ProxyConnectResponseCode: not 0 };
+        !result.IsSuccess && !state.Progress.HasTransferStarted
+        && (state.Progress.HasProxyConnectBeenSent || result.Report is { ProxyConnectResponseCode: not 0 });
 
     /// <summary>
     /// Makes the draws curl 8.21.0 makes as <paramref name="state" />'s transfer ends: a
