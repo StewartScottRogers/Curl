@@ -43,7 +43,7 @@ Found by BL-6145 (measured 2026-11-29, `/ucrt64/bin/curl.exe` 8.22.0, port 1 ref
 - `touches` widened to `RunningTransferState.cs`, `CurlCommandRunner.ConnectionIds.cs`, `Curl.Console/CLAUDE.md`,
   and `Curl.Output`'s `TransferWriteOutVariables.cs` with its JSON tests (`GivenUrlWasNeverSet`, for `"url":null`);
   no task in Doing named any of them.
-- The one command line then still differing from curl's `-w` bytes is `-Z --fail-early` skips: filed as BL-6160.
+- The one command line then still differing from curl's `-w` bytes is `-Z --fail-early` skips: filed as BL-6163.
   (`%{json}`'s `curl_version` differs as it did before this task.)
 - Quality run (`Curl.Console`, `Curl.Output.UnitLibrary`): 100% line and branch; it found `ReportWriteOutInfo` at
   complexity 12, then split into `ReportedTransferId` and one condition; build and fast tests rerun green.

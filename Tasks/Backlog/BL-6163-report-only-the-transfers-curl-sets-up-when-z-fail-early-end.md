@@ -1,5 +1,5 @@
 ---
-id: BL-6160
+id: BL-6163
 title: Report only the transfers curl sets up when -Z --fail-early ends a run, with %{xfer_id} -1 for the skipped one
 priority: Low
 assignee: Claude
@@ -10,7 +10,7 @@ requirement: none
 created: 2026-11-29
 completed:
 ---
-# BL-6160 — Report only the transfers curl sets up when -Z --fail-early ends a run, with %{xfer_id} -1 for the skipped one
+# BL-6163 — Report only the transfers curl sets up when -Z --fail-early ends a run, with %{xfer_id} -1 for the skipped one
 
 ## Goal
 
