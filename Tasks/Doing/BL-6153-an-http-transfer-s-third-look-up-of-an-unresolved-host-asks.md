@@ -42,3 +42,4 @@ before changing it.
 ## Log
 
 - 2026-11-29: Created.
+- 2026-11-29: Backlog -> Doing. Criteria at claim: 3ae8bc9d 1408dd90 93355795 3d836d5e.
