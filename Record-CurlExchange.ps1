@@ -681,6 +681,17 @@
     by the same responder as DnsPort, with 200 and Content-Type application/dns-message,
     and logged in dns.txt with the transport doh. Works in every mode, -NoServer included.
 
+.PARAMETER DohStatus
+    The HTTP status every DohPort response carries, e.g. 503. Default 200.
+
+.PARAMETER DohBody
+    Text every DohPort response carries as its body in place of the DNS answer, e.g. junk, to
+    measure an answer that does not decode. Default empty: the responder's DNS answer.
+
+.PARAMETER DohAaaaResponseCode
+    The RCODE a DohPort answer to an AAAA query carries in place of DnsResponseCode, to measure
+    two address queries that are answered differently. Default -1: DnsResponseCode.
+
 .PARAMETER DnsEchConfigList
     Answer HTTPS (type 65) queries with one ServiceMode record, priority 1, target ".",
     whose only parameter is ech (key 5) holding this base64 ECHConfigList (BL-1173). Without
@@ -812,6 +823,9 @@ param(
     [switch] $DnsTruncate,
     [ValidateRange(0, 15)] [int] $DnsResponseCode = 0,
     [int[]] $DohPort = @(),
+    [ValidateRange(100, 999)] [int] $DohStatus = 200,
+    [string] $DohBody = '',
+    [ValidateRange(-1, 15)] [int] $DohAaaaResponseCode = -1,
     [string] $DnsEchConfigList = '',
     [string] $UnixSocket
 )
@@ -2934,10 +2948,16 @@ public sealed class RecorderDnsResponder
     private readonly byte[] _echConfigList;
     private readonly System.Security.Cryptography.X509Certificates.X509Certificate2 _dohCertificate;
     private int _responseCode;
+    private readonly int _dohStatus;
+    private readonly byte[] _dohBody;
+    private readonly int _dohAaaaResponseCode;
 
-    public RecorderDnsResponder(IPAddress address, int[] ports, int[] silentPorts, IPAddress[] answers, bool truncate, int responseCode, int[] dohPorts, byte[] echConfigList, System.Security.Cryptography.X509Certificates.X509Certificate2 dohCertificate)
+    public RecorderDnsResponder(IPAddress address, int[] ports, int[] silentPorts, IPAddress[] answers, bool truncate, int responseCode, int[] dohPorts, byte[] echConfigList, System.Security.Cryptography.X509Certificates.X509Certificate2 dohCertificate, int dohStatus, byte[] dohBody, int dohAaaaResponseCode)
     {
         _responseCode = responseCode;
+        _dohStatus = dohStatus;
+        _dohBody = dohBody;
+        _dohAaaaResponseCode = dohAaaaResponseCode;
         _answers = answers;
         _truncate = truncate;
         _echConfigList = echConfigList;
@@ -3092,8 +3112,8 @@ public sealed class RecorderDnsResponder
                         query = Convert.FromBase64String(encoded.PadRight(encoded.Length + (4 - encoded.Length % 4) % 4, '='));
                     }
                     Record("doh", port, query, query.Length);
-                    byte[] reply = Answer(query, query.Length, false);
-                    byte[] header = Encoding.ASCII.GetBytes("HTTP/1.1 200 OK\r\nContent-Type: application/dns-message\r\nContent-Length: " + reply.Length + "\r\n\r\n");
+                    byte[] reply = _dohBody ?? AnswerOverDoh(query);
+                    byte[] header = Encoding.ASCII.GetBytes("HTTP/1.1 " + _dohStatus + " Answer\r\nContent-Type: application/dns-message\r\nContent-Length: " + reply.Length + "\r\n\r\n");
                     stream.Write(header, 0, header.Length);
                     stream.Write(reply, 0, reply.Length);
                 }
@@ -3127,6 +3147,19 @@ public sealed class RecorderDnsResponder
             read += n;
         }
         return bytes;
+    }
+
+    // The DNS answer, an AAAA query's with DohAaaaResponseCode when one is given.
+    private byte[] AnswerOverDoh(byte[] query)
+    {
+        byte[] reply = Answer(query, query.Length, false);
+        int end = 12;
+        while (end < query.Length && query[end] != 0) { end += 1 + query[end]; }
+        if (_dohAaaaResponseCode >= 0 && query[end + 2] == 28)
+        {
+            reply[3] = (byte)(0x80 | _dohAaaaResponseCode);
+        }
+        return reply;
     }
 
     /// The query's header and question, then one answer record per address of the asked family.
@@ -3170,7 +3203,8 @@ public sealed class RecorderDnsResponder
 }
 '@
     $echConfigListBytes = if ($DnsEchConfigList) { [System.Convert]::FromBase64String($DnsEchConfigList) } else { $null }
-    $dnsResponder = New-Object RecorderDnsResponder($ListenAddress, $DnsPort, $DnsSilentPort, $DnsAnswerAddress, [bool] $DnsTruncate, $DnsResponseCode, $DohPort, $echConfigListBytes, $tlsCertificate)
+    $dohBodyBytes = if ($DohBody) { [System.Text.Encoding]::UTF8.GetBytes($DohBody) } else { $null }
+    $dnsResponder = New-Object RecorderDnsResponder($ListenAddress, $DnsPort, $DnsSilentPort, $DnsAnswerAddress, [bool] $DnsTruncate, $DnsResponseCode, $DohPort, $echConfigListBytes, $tlsCertificate, $DohStatus, $dohBodyBytes, $DohAaaaResponseCode)
 }
 $tftpResponder = $null
 if ($Tftp) {
