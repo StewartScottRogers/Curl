@@ -46,7 +46,7 @@ The finding, verbatim:
 
 ## Notes
 
-- Reproduced by code reading and measurement: `ConstrainedNameTags` and `SchannelAlternativeNameTags` lacked registeredID `[8]`. Fixed in `CertificateNameConstraints.cs` (ADR-1480).
+- Reproduced by code reading and measurement: `ConstrainedNameTags` and `SchannelAlternativeNameTags` lacked registeredID `[8]`. Fixed in `CertificateNameConstraints.cs` (ADR-1487).
 - Measured CryptoAPI (`X509Chain`) and `openssl verify` 3.5.9: Schannel build flags any registeredID leaf name under any name constraints (0x1000, OR-ed with not-permitted/excluded); OpenSSL build answers 51 only when a registeredID subtree applies.
 - End to end over loopback TLS: this Curl and curl 8.21.0 Schannel gave the same answers for z_rid_bad, z_rid_ok, z_ridp_bad (exit 60, 0x00001000), z_ridp_none (exit 0) and an excluded-DNS-plus-registeredID leaf (0x00009000).
 - The existing test `VerifyPeer_AlternativeNameOfAnUnconstrainedKind_Accepts` pinned the wrong Schannel behaviour (a registeredID under DNS constraints) and was replaced.

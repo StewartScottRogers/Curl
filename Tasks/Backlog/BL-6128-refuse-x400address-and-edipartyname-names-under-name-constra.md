@@ -18,7 +18,7 @@ A server certificate with an x400Address or ediPartyName alternative name below 
 
 ## Context
 
-Found by BL-6107 (ADR-1480), the same gap as registeredID: `ConstrainedNameTags` and `SchannelAlternativeNameTags` in `Curl.Networking.UnitLibrary/CertificateNameConstraints.cs` lack the tags `[3]` and `[5]` (both constructed), so both are skipped. Measured on Windows with `X509Chain` (root-anchored, constraint of the same kind excluded): `HasNotSupportedNameConstraint`; `openssl verify` 3.5.9: error 51. Not yet measured: constraints of other kinds only, and a permitted subtree.
+Found by BL-6107 (ADR-1487), the same gap as registeredID: `ConstrainedNameTags` and `SchannelAlternativeNameTags` in `Curl.Networking.UnitLibrary/CertificateNameConstraints.cs` lack the tags `[3]` and `[5]` (both constructed), so both are skipped. Measured on Windows with `X509Chain` (root-anchored, constraint of the same kind excluded): `HasNotSupportedNameConstraint`; `openssl verify` 3.5.9: error 51. Not yet measured: constraints of other kinds only, and a permitted subtree.
 
 ## Acceptance criteria
 

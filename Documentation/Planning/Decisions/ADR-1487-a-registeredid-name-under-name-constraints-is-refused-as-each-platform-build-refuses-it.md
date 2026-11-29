@@ -1,4 +1,4 @@
-# ADR-1480: A registeredID name under name constraints is refused as each platform build refuses it
+# ADR-1487: A registeredID name under name constraints is refused as each platform build refuses it
 
 - Status: Accepted
 - Date: 2026-11-28
