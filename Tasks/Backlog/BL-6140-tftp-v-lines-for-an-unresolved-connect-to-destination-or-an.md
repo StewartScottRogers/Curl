@@ -1,5 +1,5 @@
 ---
-id: BL-6137
+id: BL-6140
 title: tftp -v lines for an unresolved --connect-to destination or an already unresolved host differ from curl
 priority: Low
 assignee: Claude
@@ -10,7 +10,7 @@ requirement: none
 created: 2026-11-28
 completed:
 ---
-# BL-6137 — tftp -v lines for an unresolved --connect-to destination or an already unresolved host differ from curl
+# BL-6140 — tftp -v lines for an unresolved --connect-to destination or an already unresolved host differ from curl
 
 ## Goal
 

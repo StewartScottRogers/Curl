@@ -39,7 +39,7 @@ and `* closing connection #0`. Curl prints `nc=1` and none of those lines.
   `Could not resolve: abc.onion`, `closing connection #0`, and `nc=0`. `NameNotResolved` (was
   `SocksProxyNotResolved`) writes both shapes. No ADR: the behaviour is curl's, measured.
 - `touches` gained the Tftp library's `CLAUDE.md`, which described the renamed method; no task in Doing names it.
-- The `--connect-to` destination and second-URL `Negative DNS entry` variants need other projects: BL-6137.
+- The `--connect-to` destination and second-URL `Negative DNS entry` variants need other projects: BL-6140.
 - Full fast run: the only failure was this task's new Tftp test (it expected the wrong host); fixed, and the
   Tftp test project then passed 308 of 308. `Measure-CodeQuality.ps1` for the Engine and Tftp libraries:
   0 failing members.
