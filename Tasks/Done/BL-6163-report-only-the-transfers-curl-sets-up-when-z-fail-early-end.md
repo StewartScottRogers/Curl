@@ -45,7 +45,7 @@ ADR-0127 rows 12 and 13, which `ReportSkippedAsync` implements. See `DeferReport
   default limit with same-host URLs was fixed by the same queue change).
 - `Measure-CodeQuality.ps1 -Library Curl.Console`: 0 failing members.
 - Unit tests are platform-neutral (fake handler, no sockets or files).
-- Left to BL-6166: a connecting transfer to another host is aborted after 1 s here, curl lets it fail (7).
+- Left to BL-6167: a connecting transfer to another host is aborted after 1 s here, curl lets it fail (7).
   A fatal failure without `--fail-early` was not measured and is unchanged.
 
 ## Log

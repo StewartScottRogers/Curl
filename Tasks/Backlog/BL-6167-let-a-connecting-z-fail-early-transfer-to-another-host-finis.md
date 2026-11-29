@@ -1,5 +1,5 @@
 ---
-id: BL-6166
+id: BL-6167
 title: Let a connecting -Z --fail-early transfer to another host finish past the abort delay, as curl reports it
 priority: Low
 assignee: Claude
@@ -10,7 +10,7 @@ requirement: none
 created: 2026-11-29
 completed:
 ---
-# BL-6166 — Let a connecting -Z --fail-early transfer to another host finish past the abort delay, as curl reports it
+# BL-6167 — Let a connecting -Z --fail-early transfer to another host finish past the abort delay, as curl reports it
 
 ## Goal
 
