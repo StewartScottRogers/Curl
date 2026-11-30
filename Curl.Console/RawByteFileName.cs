@@ -114,7 +114,8 @@ internal static partial class RawByteFileName
     /// <summary>
     /// Opens the NUL-terminated name <paramref name="path" /> with the runtime's <c>open</c>, an
     /// <see cref="FileWriteMode.Append" /> as an unbuffered <see cref="EndAppendingStream" />, so each
-    /// write goes to the file's current end (ADR-1520).
+    /// write goes to the file's current end (ADR-1520). A file that cannot seek, such as a named
+    /// pipe, has no length to ask for and opens with length 0.
     /// </summary>
     /// <param name="path">The name's raw bytes and a NUL.</param>
     /// <param name="mode">How existing content is treated.</param>
@@ -144,7 +145,7 @@ internal static partial class RawByteFileName
             ? new EndAppendingStream(new FileStream(handle, FileAccess.Write, bufferSize: 1)) // 1: no buffer.
             : new FileStream(handle, FileAccess.Write);
 
-        return FileOpenResult.Opened(stream, stream.Length, null);
+        return FileOpenResult.Opened(stream, stream.CanSeek ? stream.Length : 0, null);
     }
 
     /// <summary>

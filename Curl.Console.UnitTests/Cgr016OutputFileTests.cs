@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Curl.Protocol.Abstractions;
 
 namespace Curl.Console;
@@ -104,6 +105,41 @@ public sealed class Cgr016OutputFileTests
             }
 
             Assert.AreEqual("xonetwo", File.ReadAllText(file));
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    // Each end's open of a named pipe waits for the other's, so the reader runs beside the writer.
+    [TestMethod]
+    [OSCondition(ConditionMode.Exclude, OperatingSystems.Windows)]
+    [DataRow(FileWriteMode.Truncate)]
+    [DataRow(FileWriteMode.Append)]
+    public async Task OpenUnderRawBytes_NamedPipeWithAReader_OpensWithLengthZero(FileWriteMode mode)
+    {
+        string root = Directory.CreateTempSubdirectory("curl-cgr016-pipe-").FullName;
+        try
+        {
+            string pipe = Path.Combine(root, "pipe");
+            using (Process makePipe = Process.Start("mkfifo", [pipe]))
+            {
+                await makePipe.WaitForExitAsync(TestContext.CancellationToken);
+                Assert.AreEqual(0, makePipe.ExitCode);
+            }
+
+            Task<byte[]> reading = Task.Run(() => File.ReadAllBytes(pipe), TestContext.CancellationToken);
+            FileOpenResult opened = RawByteFileName.OpenUnderRawBytes(
+                RawByteFileName.NullTerminatedBytes(pipe), mode, DeferredOutputFileStream.CreateMode);
+            using (Stream content = opened.Content!)
+            {
+                content.Write("piped"u8);
+            }
+
+            Assert.IsTrue(opened.IsOpen);
+            Assert.AreEqual(0, opened.Length);
+            CollectionAssert.AreEqual("piped"u8.ToArray(), await reading);
         }
         finally
         {
