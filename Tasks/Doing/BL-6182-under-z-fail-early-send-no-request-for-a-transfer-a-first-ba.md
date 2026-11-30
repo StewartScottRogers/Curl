@@ -37,3 +37,4 @@ BL-6167 (ADR-1517) holds the abort off while a transfer connects: measure both b
 ## Log
 
 - 2026-11-29: Created.
+- 2026-11-29: Backlog -> Doing. Criteria at claim: cccfeddc 6062d7e5 3d836d5e.
