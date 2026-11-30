@@ -1,5 +1,5 @@
 ---
-id: BL-6173
+id: BL-6177
 title: Wake an HTTP/2 upload when another stream read its WINDOW_UPDATE before it began to wait
 priority: Low
 assignee: Claude
@@ -10,7 +10,7 @@ requirement: none
 created: 2026-11-29
 completed:
 ---
-# BL-6173 — Wake an HTTP/2 upload when another stream read its WINDOW_UPDATE before it began to wait
+# BL-6177 — Wake an HTTP/2 upload when another stream read its WINDOW_UPDATE before it began to wait
 
 ## Goal
 

@@ -34,7 +34,7 @@ alone it passes in under a second.
 - Fix: the read is begun or joined holding the frame lock, after checking the stream was handed nothing (`BeginReadTowardsNextFrame`). The wait for a free stream place (`StartStreamAsync`) had the same gap and is closed the same way.
 - The test file is unchanged: it already waits for the events it controls (the connection opened, three streams opened), and with the product fix no order of the transfers' reads after the release can stall it.
 - Touches widened to `Http2Session.cs` and `Http2SessionTests.cs`; no other task in Doing on origin/work/dark-factory named them. No ADR: a bug fix with no behaviour decision.
-- Left out: an upload waiting for a WINDOW_UPDATE has a like gap, filed as BL-6173.
+- Left out: an upload waiting for a WINDOW_UPDATE has a like gap, filed as BL-6177.
 - Checked: build 0 warnings; fast tests 59657 passed, 366 skipped; Measure-CodeQuality for the HTTP library 0 failing members; format clean on the changed files. The change is platform-neutral (in-memory fakes only).
 
 ## Log
