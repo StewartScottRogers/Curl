@@ -1,4 +1,4 @@
-# ADR-1517: `-Z` with `--etag-save` sets the next transfer up before it performs the one just added
+# ADR-1518: `-Z` with `--etag-save` sets the next transfer up before it performs the one just added
 
 - Status: Accepted
 - Date: 2026-11-29

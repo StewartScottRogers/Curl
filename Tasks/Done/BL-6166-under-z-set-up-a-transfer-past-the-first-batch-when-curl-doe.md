@@ -43,7 +43,7 @@ values first.
   `abc|d` two `(7)` lines, no warning. So transfer N+1 is set up when N is added.
 - Setting ETag files up before the slot wait was not enough: the built curl still wrote `7 7 7 W`, a refused
   connect ending before the next setup. A transfer just added is now also held until the next is set up, only
-  when `--etag-save` is in its group or a later one (ADR-1517).
+  when `--etag-save` is in its group or a later one (ADR-1518).
 - Built curl after the change: max 1 cases and `--fail-early` match curl (`abc|d` three runs in three). Above
   max 1 the warning came later than curl's, as transfers already running ended during the setup: BL-6176.
 - Touches widened: `ParallelTransferQueue.cs` (the gate; `ParallelRun.cs` was left alone, BL-6167 in Doing

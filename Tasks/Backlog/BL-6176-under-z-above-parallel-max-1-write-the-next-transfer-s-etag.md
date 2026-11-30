@@ -24,7 +24,7 @@ Measured by BL-6166 (2026-11-29, Windows, once; curl 8.22.0), nothing listening 
 Curl writes `7`, `7`, `7`, the warning, `7` (likewise one failure line late with five and seven URLs). With
 `--parallel-max 1` the orders agree. Each connect fails in about a millisecond, so a transfer already running
 ends and reports while the next one is set up; curl handles one ended transfer at a time and sets the next one up
-between two (ADR-1517). See `PerformPermissionOf` in `Curl.Console/CurlCommandRunner.ParallelStart.cs` and
+between two (ADR-1518). See `PerformPermissionOf` in `Curl.Console/CurlCommandRunner.ParallelStart.cs` and
 `ParallelTransferQueue.HoldAddedTransfer`; holding a report, not only a perform, while a transfer is held is one
 way. Measure real curl more than once first: its order may vary between runs.
 
