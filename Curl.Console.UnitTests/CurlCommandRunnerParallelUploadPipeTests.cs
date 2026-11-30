@@ -1,14 +1,16 @@
 using System.Text;
 
 using Curl.Core;
+using Curl.Core.Multipart;
 using Curl.Engine;
 using Curl.Protocol.Abstractions;
 
 namespace Curl.Console;
 
 /// <summary>
-/// Pins that under <c>-Z</c> a first-batch <c>-T</c> file that cannot be sought, as a named pipe cannot, is opened
-/// once, as curl 8.22.0 opens it: the open made while the batch is set up is the one its transfer uploads (BL-6173).
+/// Pins that under <c>-Z</c> a first-batch <c>-T</c> or <c>-F</c> file that cannot be sought, as a named pipe cannot,
+/// is not consumed by the batch set-up: the open made while the batch is set up is the one its transfer sends
+/// (BL-6173, BL-6179).
 /// </summary>
 [TestClass]
 public sealed class CurlCommandRunnerParallelUploadPipeTests
@@ -88,12 +90,49 @@ public sealed class CurlCommandRunnerParallelUploadPipeTests
         Assert.IsFalse(files.UnseekableReads.Single().CanRead);
     }
 
+    [TestMethod]
+    public async Task RunAsync_FirstBatchFormFileCannotBeSought_OpensItOnceAndSendsItsBytes()
+    {
+        int exitCode = await RunAsync(["-Z", "-sS", "-F", "f=@pipe", "http://h.test/a"]);
+
+        Assert.AreEqual(0, exitCode);
+        CollectionAssert.AreEqual(new[] { "pipe" }, files.ReadPaths);
+        Assert.Contains(FromTheWriter, uploaded.Single());
+        Assert.IsFalse(files.UnseekableReads.Single().CanRead);
+    }
+
+    [TestMethod]
+    public async Task RunAsync_FirstBatchGlobSharesAnUnseekableFormFile_OpensItOnlyForEachSend()
+    {
+        int exitCode = await RunAsync(["-Z", "-sS", "-F", "f=@pipe", "http://h.test/{a,b}"]);
+
+        Assert.AreEqual(0, exitCode);
+        CollectionAssert.AreEqual(new[] { "pipe", "pipe" }, files.ReadPaths);
+        Assert.HasCount(2, uploaded);
+        Assert.IsTrue(uploaded.All(body => body.Contains(FromTheWriter, StringComparison.Ordinal)));
+    }
+
+    [TestMethod]
+    public async Task RunAsync_BatchAbandonedAfterAnUnseekableFormFileOpened_ClosesIt()
+    {
+        files.UnreadablePaths.Add("nofile");
+
+        int exitCode = await RunAsync(
+            ["-Z", "-sS", "-F", "f=@pipe", "http://h.test/ok", "--next", "-sS", "-F", "f=@nofile", "http://h.test/a"]);
+
+        Assert.AreEqual(26, exitCode);
+        Assert.IsEmpty(uploaded);
+        Assert.AreEqual(1, files.ReadPaths.Count(path => path == "pipe"));
+        Assert.IsFalse(files.UnseekableReads.Single().CanRead);
+    }
+
     private async Task<int> RunAsync(string[] arguments)
     {
         RecordingProtocolHandler http = new("http", async context =>
         {
             using MemoryStream received = new();
-            await context.Upload!.CopyToAsync(received, context.CancellationToken);
+            Stream sent = context.Upload ?? ((StreamBody)context.Http!.Body!).Content;
+            await sent.CopyToAsync(received, context.CancellationToken);
             uploaded.Add(Encoding.UTF8.GetString(received.ToArray()));
             return TransferResult.Success(0);
         });
@@ -106,7 +145,8 @@ public sealed class CurlCommandRunnerParallelUploadPipeTests
                 standardError,
                 new MemoryStream(),
                 runsOnWindows: true,
-                outputPaths: files)
+                outputPaths: files,
+                formBodyBuilder: new MultipartFormBodyBuilder(files, Encoding.UTF8, () => "boundary", unseekableFileLength: _ => null))
             .RunAsync(arguments);
     }
 }

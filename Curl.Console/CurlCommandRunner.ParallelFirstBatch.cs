@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using Curl.Cli;
 using Curl.Core.Multipart;
 using Curl.Engine;
@@ -21,6 +22,14 @@ internal sealed partial class CurlCommandRunner
     /// (<see cref="CloseOrKeepSetUpHeaderStreamAsync" />, <see cref="CloseOrKeepSetUpUploadAsync" />).
     /// </summary>
     private readonly List<RunningTransferState> statesKeepingASetUpStream = [];
+
+    /// <summary>
+    /// The <c>-F</c> bodies of a <c>-Z</c> run's first batch kept from set-up because they cannot be sought, as one
+    /// holding a named pipe cannot, by option group and whether it is a mail message
+    /// (<see cref="CloseOrKeepSetUpFormAsync" />); the group's first send takes one
+    /// (<see cref="BuildFormAsync" />).
+    /// </summary>
+    private readonly ConcurrentDictionary<(CommandLineOptions Options, bool MimeMessage), MultipartFormBuildResult> formsKeptFromSetup = new();
 
     /// <summary>
     /// Holds a transfer of a <c>-Z</c> run's first batch unstarted, as curl 8.22.0 sets up
@@ -166,8 +175,29 @@ internal sealed partial class CurlCommandRunner
     }
 
     /// <summary>
-    /// Closes each <c>-D</c> and <c>-T</c> file kept open from set-up whose transfer never took it, as one of an
-    /// abandoned first batch does not.
+    /// Closes a <c>-F</c> body just built at set-up when it can be sought, as one of regular files and text can: its
+    /// transfer builds it again. One that cannot be sought, as one holding a named pipe cannot, is kept for the
+    /// transfer that sends it, so the pipe is opened once and its writer's bytes are sent, as curl 8.22.0 opens a
+    /// form file only to send it (BL-6179, ADR-1520).
+    /// </summary>
+    /// <param name="body">The built body.</param>
+    /// <param name="options">The transfer's option group.</param>
+    /// <param name="mimeMessage">Whether the body is a mail message rather than a form.</param>
+    /// <returns>A task that completes when the body is closed or kept.</returns>
+    private async Task CloseOrKeepSetUpFormAsync(StreamBody body, CommandLineOptions options, bool mimeMessage)
+    {
+        if (body.Content.CanSeek)
+        {
+            await body.Content.DisposeAsync().ConfigureAwait(false);
+            return;
+        }
+
+        formsKeptFromSetup[(options, mimeMessage)] = new MultipartFormBuildResult(body, null);
+    }
+
+    /// <summary>
+    /// Closes each <c>-D</c> and <c>-T</c> file and <c>-F</c> body kept open from set-up that no transfer took, as
+    /// those of an abandoned first batch are not.
     /// </summary>
     /// <returns>A task that completes when they are closed.</returns>
     private async Task CloseSetUpStreamsNoTransferTookAsync()
@@ -183,6 +213,11 @@ internal sealed partial class CurlCommandRunner
             {
                 await upload.Content!.DisposeAsync().ConfigureAwait(false);
             }
+        }
+
+        foreach (MultipartFormBuildResult form in formsKeptFromSetup.Values)
+        {
+            await form.Body!.Content.DisposeAsync().ConfigureAwait(false);
         }
     }
 
@@ -268,7 +303,8 @@ internal sealed partial class CurlCommandRunner
     /// Sets up the <c>-F</c> form of an option group's first URL in a <c>-Z</c> run's first batch, as curl 8.22.0 sets
     /// every handle up before it performs any: a part whose file cannot be opened abandons the batch with exit 26 and
     /// nothing is sent (STD-123, BL-5441; BL-6043). A form reading standard input is left to the transfer, which must
-    /// not drain it.
+    /// not drain it, and a form already kept from an earlier set-up of the group, as for a globbed URL, is not built
+    /// again (<see cref="CloseOrKeepSetUpFormAsync" />).
     /// </summary>
     /// <param name="options">The transfer's option group.</param>
     /// <param name="transfer">The transfer.</param>
@@ -283,13 +319,19 @@ internal sealed partial class CurlCommandRunner
 
         _ = TryResolveTransferUrl(options, transfer.Url, transfer.UploadFile, out string transferUrl);
         string scheme = transferUrl[..Math.Max(transferUrl.IndexOf(':', StringComparison.Ordinal), 0)];
-        MultipartFormBuildResult form = await BuildFormAsync(options, mimePost, scheme, MailRequestOptionsMapping.SendsFormAsMimeMessage(scheme), isSendingBuild: false).ConfigureAwait(false);
+        bool mimeMessage = MailRequestOptionsMapping.SendsFormAsMimeMessage(scheme);
+        if (formsKeptFromSetup.ContainsKey((options, mimeMessage)))
+        {
+            return null;
+        }
+
+        MultipartFormBuildResult form = await BuildFormAsync(options, mimePost, scheme, mimeMessage, isSendingBuild: false).ConfigureAwait(false);
         if (!form.IsBuilt)
         {
             return FormRunEndingFailureOf(form.Failure);
         }
 
-        await form.Body.Content.DisposeAsync().ConfigureAwait(false);
+        await CloseOrKeepSetUpFormAsync(form.Body, options, mimeMessage).ConfigureAwait(false);
         return null;
     }
 
