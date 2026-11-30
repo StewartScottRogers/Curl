@@ -31,6 +31,6 @@ ends in about a millisecond, sooner than the next transfer's setup, and its fail
 
 ## Consequences
 
-With `--parallel-max 1` the order is curl's however fast a transfer ends. Above 1, a transfer that
-was already running can still end, and report, while the next is being set up; curl handles one
-ended transfer at a time and sets the next up between two.
+With `--parallel-max 1` the order is curl's however fast a transfer ends. Above 1, this decision
+alone let a transfer that was already running end, and report, while the next was being set up;
+curl handles one ended transfer at a time and sets the next up between two, which ADR-1522 does.

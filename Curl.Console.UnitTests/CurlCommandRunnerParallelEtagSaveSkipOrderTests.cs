@@ -77,6 +77,34 @@ public sealed class CurlCommandRunnerParallelEtagSaveSkipOrderTests
         AssertRun(FailureLine + FailureLine + SkipWarning + FailureLine, exitCode);
     }
 
+    [TestMethod]
+    [DataRow("2", 3, 1)]
+    [DataRow("2", 4, 2)]
+    [DataRow("2", 6, 4)]
+    [DataRow("3", 3, 0)]
+    [DataRow("3", 6, 3)]
+    public async Task RunAsync_ParallelMaxAbove1TransfersFailingAtOnce_WarnsAfterAsManyFailuresAsCurlWrites(
+        string parallelMax,
+        int urlsBeforeNext,
+        int failuresBeforeWarning)
+    {
+        string[] arguments =
+        [
+            "-Z", "--no-progress-meter", "--parallel-max", parallelMax,
+            .. Enumerable.Range(1, urlsBeforeNext).Select(number => Base + number),
+            "--next", "--etag-save", "nodir/x", Base + "e",
+        ];
+
+        int exitCode = await StartRunAsync(
+            RecordingProtocolHandler.Failing("http", CurlExitCode.CouldntConnect, "refused"),
+            arguments).WaitAsync(Patience, TestContext.CancellationToken);
+
+        string expected = string.Concat(Enumerable.Repeat(FailureLine, failuresBeforeWarning))
+            + SkipWarning
+            + string.Concat(Enumerable.Repeat(FailureLine, urlsBeforeNext - failuresBeforeWarning));
+        AssertRun(expected, exitCode);
+    }
+
     private async Task FailAsync(string path)
     {
         await http.WhenStartedAsync(path).WaitAsync(Patience, TestContext.CancellationToken);

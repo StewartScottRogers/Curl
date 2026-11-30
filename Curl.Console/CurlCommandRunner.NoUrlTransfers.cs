@@ -291,8 +291,10 @@ internal sealed partial class CurlCommandRunner
         RunningTransferState state,
         Task mayPerform)
     {
+        bool isHeld = !mayPerform.IsCompleted;
         await mayPerform.ConfigureAwait(false);
         TransferResult failure = TransferResult.Failure(CurlExitCode.UrlMalformat, NoUrlSetMessage);
+        await WaitForReportTurnIfHeldAsync(run, isHeld).ConfigureAwait(false);
         await EndInParallelAsync(transfer, state, () =>
         {
             RecordParallelTransferEnd(run, options, failure);

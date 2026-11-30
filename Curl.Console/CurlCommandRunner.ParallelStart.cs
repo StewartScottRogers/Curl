@@ -162,6 +162,8 @@ internal sealed partial class CurlCommandRunner
     /// Tells when a transfer about to be added may be performed: at once, unless its option group or a later one
     /// has <c>--etag-save</c>, whose warning for the next transfer must come before anything this one reports,
     /// however fast it ends; then once the next is set up (<see cref="ParallelTransferQueue.HoldAddedTransfer" />).
+    /// A transfer held so also reports only in its turn (<see cref="ParallelTransferQueue.WaitForReportTurnAsync" />),
+    /// so that transfers ending while a later one is set up do not report ahead of its warning.
     /// A <c>telnet</c> session, which the start itself waits for, is never held.
     /// </summary>
     /// <param name="run">The run.</param>
@@ -211,8 +213,8 @@ internal sealed partial class CurlCommandRunner
 
     /// <summary>
     /// Performs one transfer of a <c>-Z</c> run, then, holding the run's <see cref="writeGate" />,
-    /// records how it ended and writes its report (<see cref="EndParallelTransferAsync" />). A transfer
-    /// that <c>--fail-early</c> cancels ends as <see cref="ParallelRun.AbortedResult" />.
+    /// records how it ended and writes its report (<see cref="EndParallelTransferAsync" />), a held one only in its
+    /// report turn. A transfer that <c>--fail-early</c> cancels ends as <see cref="ParallelRun.AbortedResult" />.
     /// </summary>
     /// <param name="run">The run.</param>
     /// <param name="dispatch">Performs the transfer with the handler for its scheme, after its warning lines.</param>
@@ -229,14 +231,25 @@ internal sealed partial class CurlCommandRunner
         RunningTransferState state,
         Task mayPerform)
     {
+        bool isHeld = !mayPerform.IsCompleted;
         await mayPerform.ConfigureAwait(false);
         runningTransfer.Value = state;
         ((TransferResult Result, string GivenUrl, string TransferUrl) ended, bool cancelledWhileWaiting) =
             await PerformInParallelAsync(run, dispatch, options, transfer, state).ConfigureAwait(false);
+        await WaitForReportTurnIfHeldAsync(run, isHeld).ConfigureAwait(false);
         await EndInParallelAsync(transfer, state, () => EndParallelTransferAsync(run, dispatch, options, transfer, state, ended, cancelledWhileWaiting))
             .ConfigureAwait(false);
         return ended.Result;
     }
+
+    /// <summary>
+    /// Waits, for an ended transfer that was held before it was performed, until the queue gives it its report turn.
+    /// </summary>
+    /// <param name="run">The run.</param>
+    /// <param name="isHeld">Whether the transfer was held (<see cref="PerformPermissionOf" />).</param>
+    /// <returns>A task that completes when the transfer may report.</returns>
+    private static Task WaitForReportTurnIfHeldAsync(ParallelRun run, bool isHeld) =>
+        isHeld ? run.Queue.WaitForReportTurnAsync() : Task.CompletedTask;
 
     /// <summary>
     /// Performs one transfer of a <c>-Z</c> run once its host is free; one that <c>--fail-early</c> cancels while
