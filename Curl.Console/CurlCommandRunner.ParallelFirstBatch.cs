@@ -178,7 +178,7 @@ internal sealed partial class CurlCommandRunner
     /// Closes a <c>-F</c> body just built at set-up when it can be sought, as one of regular files and text can: its
     /// transfer builds it again. One that cannot be sought, as one holding a named pipe cannot, is kept for the
     /// transfer that sends it, so the pipe is opened once and its writer's bytes are sent, as curl 8.22.0 opens a
-    /// form file only to send it (BL-6179, ADR-1520).
+    /// form file only to send it (BL-6179, ADR-1521).
     /// </summary>
     /// <param name="body">The built body.</param>
     /// <param name="options">The transfer's option group.</param>

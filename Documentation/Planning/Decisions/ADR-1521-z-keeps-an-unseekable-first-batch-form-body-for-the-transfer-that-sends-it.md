@@ -1,4 +1,4 @@
-# ADR-1520: `-Z` keeps an unseekable first-batch `-F` body for the transfer that sends it
+# ADR-1521: `-Z` keeps an unseekable first-batch `-F` body for the transfer that sends it
 
 - Status: Accepted
 - Date: 2026-11-29

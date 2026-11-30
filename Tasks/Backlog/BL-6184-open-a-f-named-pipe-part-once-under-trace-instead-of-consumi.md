@@ -21,7 +21,7 @@ Under `--trace` or `--trace-ascii`, a `-F` part naming a named pipe sends what i
 Found in BL-6179 (2026-11-29), read from the code, not measured. `SizeFormFilesBeforeTraceFileOpensAsync`
 (`CurlCommandRunner.TraceFileOpening.cs`) opens and closes every `-F` file part before the trace file opens; for a FIFO
 off Windows the close ends its writer and the build waits for another. curl 8.22.0's `curl_mime_filedata` only calls
-`stat`. See BL-6178 (the same for `-T`) and ADR-1520.
+`stat`. See BL-6178 (the same for `-T`) and ADR-1521.
 
 ## Acceptance criteria
 

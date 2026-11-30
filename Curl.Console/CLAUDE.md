@@ -296,7 +296,7 @@ reader is not ended, and closed at the run's end if no transfer took it, BL-6159
 closed again for its transfer to reopen when seekable, and otherwise opened once and kept for it, so its
 writer is not ended, BL-6173; each `-F` form is built too, and closed again for its transfer to build when
 it can be sought, while one that cannot be sought, as one holding a named pipe cannot, is kept for the first
-transfer of its group that sends it, BL-6179, ADR-1520); a
+transfer of its group that sends it, BL-6179, ADR-1521); a
 setup failure among them abandons the batch, nothing starts and each held transfer is reported with
 the failure's code (a `-T` failure of the extra transfer past `--parallel-max` starts the others, a
 `-D` or directory failure of it does not, and the `--libcurl` source holds nothing of a `-D` or
