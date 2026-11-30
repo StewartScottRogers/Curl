@@ -1,5 +1,5 @@
 ---
-id: BL-6173
+id: BL-6176
 title: Under -Z above --parallel-max 1, write the next transfer's --etag-save warning before the failure lines of transfers that end while it is set up
 priority: Low
 assignee: Claude
@@ -10,7 +10,7 @@ requirement: none
 created: 2026-11-29
 completed:
 ---
-# BL-6173 — Under -Z above --parallel-max 1, write the next transfer's --etag-save warning before the failure lines of transfers that end while it is set up
+# BL-6176 — Under -Z above --parallel-max 1, write the next transfer's --etag-save warning before the failure lines of transfers that end while it is set up
 
 ## Goal
 

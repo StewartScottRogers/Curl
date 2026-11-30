@@ -45,7 +45,7 @@ values first.
   connect ending before the next setup. A transfer just added is now also held until the next is set up, only
   when `--etag-save` is in its group or a later one (ADR-1517).
 - Built curl after the change: max 1 cases and `--fail-early` match curl (`abc|d` three runs in three). Above
-  max 1 the warning came later than curl's, as transfers already running ended during the setup: BL-6173.
+  max 1 the warning came later than curl's, as transfers already running ended during the setup: BL-6176.
 - Touches widened: `ParallelTransferQueue.cs` (the gate; `ParallelRun.cs` was left alone, BL-6167 in Doing
   holds it) and `Curl.Console/CLAUDE.md`. No other task in Doing named either.
 - `dotnet build` 0 warnings; fast tests 115 test projects passed, none failed; `Measure-CodeQuality.ps1
