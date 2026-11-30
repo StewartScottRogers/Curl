@@ -34,3 +34,4 @@ Start at `Curl.Console/ConnectWatchingTransferEvents.cs` and `CurlCommandRunner.
 ## Log
 
 - 2026-11-29: Created.
+- 2026-11-29: Backlog -> Doing. Criteria at claim: af9699bf 6062d7e5 3d836d5e.
