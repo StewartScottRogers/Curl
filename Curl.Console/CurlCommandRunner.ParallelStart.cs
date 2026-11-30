@@ -66,6 +66,18 @@ internal sealed partial class CurlCommandRunner
             return false;
         }
 
+        await WaitForSlotAsync(run).ConfigureAwait(false);
+        return await StartInFreeSlotAsync(run, dispatch, options, transfer, state).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Lets the transfer added before be performed, then waits until fewer than <c>--parallel-max</c> transfers are
+    /// running, noting when a new batch of added transfers begins.
+    /// </summary>
+    /// <param name="run">The run.</param>
+    /// <returns>A task that completes when a transfer may start.</returns>
+    private async Task WaitForSlotAsync(ParallelRun run)
+    {
         run.Queue.ReleaseAddedTransfer();
         Task slotFree = run.WaitForFreeSlotAsync();
         bool beginsABatch = !slotFree.IsCompleted || !run.Queue.HasStartedAny;
@@ -74,8 +86,6 @@ internal sealed partial class CurlCommandRunner
         {
             run.Queue.BatchAddedTimestamp = timeProvider.GetTimestamp();
         }
-
-        return await StartInFreeSlotAsync(run, dispatch, options, transfer, state).ConfigureAwait(false);
     }
 
     /// <summary>

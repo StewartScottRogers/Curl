@@ -122,7 +122,7 @@ file and `%{urlnum}`, in place of its own URLs; the skipped transfer takes no `%
 `-Z` each transfer's ETag files are set up before it starts, so a skipped one never does (ADR-1509,
 BL-6144), and past the first batch as soon as the one before it is added, which is performed only then
 when `--etag-save` is in its group or a later one (ADR-1518, BL-6166). Without `-Z`, when the skipped URL globs to several URLs, that group and each later one then
-get a transfer with no URL (exit 3, `CurlCommandRunner.NoUrlTransfers.cs`) and the run ends (BL-6162). On Windows a save file naming the file a `--stderr` holds open is such a file, as curl's Schannel build cannot open it again (ADR-1221, BL-4644).
+get a transfer with no URL (exit 3, `CurlCommandRunner.NoUrlTransfers.cs`) and the run ends (BL-6162); under `-Z` those transfers are all set up at once, then take slots and fail with `No URL set` in completion order (BL-6172). On Windows a save file naming the file a `--stderr` holds open is such a file, as curl's Schannel build cannot open it again (ADR-1221, BL-4644).
 
 Under `--alt-svc <file>` each `http` or `https` transfer gets its own `Curl.Engine` `AltSvcTransferCache` (an
 `AltSvcCache` from `Curl.Core`, ADR-0175), as curl gives each transfer's handle one: the file is read
