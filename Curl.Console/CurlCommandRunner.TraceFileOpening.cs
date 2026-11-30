@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using Curl.Cli;
 using Curl.Core.Multipart;
 using Curl.Engine;
@@ -107,12 +108,21 @@ internal sealed partial class CurlCommandRunner
         uploadKeptFromTraceSizing is { } kept ? kept.Open.Content!.DisposeAsync() : ValueTask.CompletedTask;
 
     /// <summary>
+    /// The opens of <c>-F</c> files that cannot be sought, made before the run's trace file opened and kept, by
+    /// path and in part order, each for the first form build that reads that path
+    /// (<see cref="TakeFormFileKeptFromTraceSizing" />).
+    /// </summary>
+    private readonly ConcurrentDictionary<string, ConcurrentQueue<FileOpenResult>> formFilesKeptFromTraceSizing = new();
+
+    /// <summary>
     /// Sizes the <c>-F</c> file parts before the run's trace file opens and truncates one of them, handing the
     /// sizes to the form builder so a part whose file shrinks fails with exit 26 as curl 8.22.0's does (AF-0982).
-    /// Does nothing once the event output is open or without a trace file.
+    /// One that cannot be sought is not sized but kept open for the form build
+    /// (<see cref="SizeAndCloseOrKeepFormFileAsync" />). Does nothing once the event output is open or without a
+    /// trace file.
     /// </summary>
     /// <param name="options">The option group.</param>
-    /// <returns>A task that completes when the files are sized.</returns>
+    /// <returns>A task that completes when the files are sized or kept.</returns>
     private async Task SizeFormFilesBeforeTraceFileOpensAsync(CommandLineOptions options)
     {
         if (eventStandardError is not null || options.TraceFile is null
@@ -127,12 +137,58 @@ internal sealed partial class CurlCommandRunner
             FileOpenResult opened = await fileSystem.OpenForReadAsync(part.Content, CancellationToken.None).ConfigureAwait(false);
             if (opened.Content is { } content)
             {
-                await content.DisposeAsync().ConfigureAwait(false);
-                sizes[part.Content] = opened.Length;
+                await SizeAndCloseOrKeepFormFileAsync(part.Content, opened, content, sizes).ConfigureAwait(false);
             }
         }
 
         formFileSizesBeforeTrace = sizes;
+    }
+
+    /// <summary>
+    /// Sizes and closes a <c>-F</c> file that can be sought, as a regular file can: the form build opens it again.
+    /// One that cannot be sought, as a named pipe cannot, has no size and is kept open for the build, because a
+    /// close would end its writer and a second open wait for another; curl 8.22.0 only <c>stat</c>s the file here
+    /// (BL-6184, ADR-1522).
+    /// </summary>
+    /// <param name="path">The part's file.</param>
+    /// <param name="opened">The successful open of the file.</param>
+    /// <param name="content">The open file.</param>
+    /// <param name="sizes">The sizes to add the file's to, by path.</param>
+    /// <returns>A task that completes when the file is closed or kept.</returns>
+    private async Task SizeAndCloseOrKeepFormFileAsync(string path, FileOpenResult opened, Stream content, Dictionary<string, long> sizes)
+    {
+        if (!content.CanSeek)
+        {
+            formFilesKeptFromTraceSizing.GetOrAdd(path, _ => new()).Enqueue(opened);
+            return;
+        }
+
+        await content.DisposeAsync().ConfigureAwait(false);
+        sizes[path] = opened.Length;
+    }
+
+    /// <summary>
+    /// Takes the next open of <paramref name="path" /> kept from <see cref="SizeFormFilesBeforeTraceFileOpensAsync" />,
+    /// whose file the caller closes.
+    /// </summary>
+    /// <param name="path">A form part's file.</param>
+    /// <returns>The open, or <see langword="null" /> when none of the path is kept.</returns>
+    private FileOpenResult? TakeFormFileKeptFromTraceSizing(string path) =>
+        formFilesKeptFromTraceSizing.TryGetValue(path, out ConcurrentQueue<FileOpenResult>? opens) && opens.TryDequeue(out FileOpenResult? open)
+            ? open
+            : null;
+
+    /// <summary>
+    /// Closes each <c>-F</c> file kept open from <see cref="SizeFormFilesBeforeTraceFileOpensAsync" /> that no form
+    /// build took, as when the transfer fails before its form is built.
+    /// </summary>
+    /// <returns>A task that completes when they are closed.</returns>
+    private async Task CloseFormFilesNoBuildTookFromTraceSizingAsync()
+    {
+        foreach (FileOpenResult open in formFilesKeptFromTraceSizing.Values.SelectMany(opens => opens))
+        {
+            await open.Content!.DisposeAsync().ConfigureAwait(false);
+        }
     }
 
     private static IEnumerable<MultipartFormPart> FormFileParts(IEnumerable<MultipartFormPart> parts) =>

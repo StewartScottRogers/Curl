@@ -139,7 +139,9 @@ internal sealed partial class CurlCommandRunner
     /// <param name="isSendingBuild">Whether the body is the one sent, which uses up the sizes taken before the trace file opened.</param>
     /// <returns>
     /// The body, or the failure that stops the transfer before it connects. A sending build takes the body
-    /// <see cref="CloseOrKeepSetUpFormAsync" /> kept for the group, when there is one, and builds nothing.
+    /// <see cref="CloseOrKeepSetUpFormAsync" /> kept for the group, when there is one, and builds nothing. A build
+    /// reads each file kept open from before the trace file opened instead of opening it
+    /// (<see cref="TakeFormFileKeptFromTraceSizing" />).
     /// </returns>
     private async ValueTask<MultipartFormBuildResult> BuildFormAsync(CommandLineOptions options, EasyMimeBody mimePost, string scheme, bool mimeMessage, bool isSendingBuild = true)
     {
@@ -157,13 +159,15 @@ internal sealed partial class CurlCommandRunner
                     MultipartFormPartMapping.NameEscapingOf(options.FormEscape, scheme),
                     options.Headers,
                     CancellationToken.None,
-                    fileSizesBeforeTrace).ConfigureAwait(false)
+                    fileSizesBeforeTrace,
+                    TakeFormFileKeptFromTraceSizing).ConfigureAwait(false)
                 : await formBodyBuilder.BuildAsync(
                     MultipartFormPartMapping.FromMimeBody(mimePost),
                     MultipartFormPartMapping.NameEscapingOf(options.FormEscape, scheme),
                     MultipartFormPartMapping.RequestContentTypeOf(options.Headers),
                     CancellationToken.None,
-                    fileSizesBeforeTrace).ConfigureAwait(false);
+                    fileSizesBeforeTrace,
+                    TakeFormFileKeptFromTraceSizing).ConfigureAwait(false);
     }
 
     /// <summary>Gives the run-ending <see cref="CannotOpenUploadFileFailure" /> for a form part whose file cannot be opened.</summary>
