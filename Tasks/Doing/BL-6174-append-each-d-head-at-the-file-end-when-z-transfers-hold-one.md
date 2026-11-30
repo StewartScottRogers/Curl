@@ -36,3 +36,4 @@ mode or the pattern. BCL only.
 ## Log
 
 - 2026-11-29: Created.
+- 2026-11-29: Backlog -> Doing. Criteria at claim: d9e44168 0aa7a435.
