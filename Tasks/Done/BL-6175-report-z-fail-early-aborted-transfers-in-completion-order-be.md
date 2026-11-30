@@ -40,7 +40,7 @@ aborted transfers, and of ones that never started, on 8.22.0 before changing it.
   order. No other task in Doing names either.
 - Verified: the Goal's command and six more mixes give curl's output with the built `curl.exe`; one of two runs of a
   seventh (first failure at once, before the rest of the batch starts) differs because those are skipped, as before this
-  change; filed as BL-6177. Fast tests pass; `Measure-CodeQuality.ps1 -Library Curl.Console`: 100% line and branch,
+  change; filed as BL-6180. Fast tests pass; `Measure-CodeQuality.ps1 -Library Curl.Console`: 100% line and branch,
   0 failing members.
 
 ## Log

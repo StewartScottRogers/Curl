@@ -1,5 +1,5 @@
 ---
-id: BL-6177
+id: BL-6180
 title: Under -Z --fail-early, run a first-batch transfer that an at-once failure keeps from starting, as curl runs it
 priority: Low
 assignee: Claude
@@ -10,7 +10,7 @@ requirement: none
 created: 2026-11-29
 completed:
 ---
-# BL-6177 — Under -Z --fail-early, run a first-batch transfer that an at-once failure keeps from starting, as curl runs it
+# BL-6180 — Under -Z --fail-early, run a first-batch transfer that an at-once failure keeps from starting, as curl runs it
 
 ## Goal
 
