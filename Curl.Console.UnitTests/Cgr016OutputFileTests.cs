@@ -85,6 +85,32 @@ public sealed class Cgr016OutputFileTests
         Assert.AreEqual(Always, RawByteFileName.OpenFlagsFor(FileWriteMode.Append));
     }
 
+    // The name is valid UTF-8 because macOS refuses any other; the open takes it as bytes either way.
+    [TestMethod]
+    [OSCondition(ConditionMode.Exclude, OperatingSystems.Windows)]
+    public void OpenUnderRawBytes_TwoAppendOpensWrittenInTurn_KeepBothWrites()
+    {
+        string root = Directory.CreateTempSubdirectory("curl-cgr016-append-").FullName;
+        try
+        {
+            string file = Path.Combine(root, "appended.txt");
+            File.WriteAllText(file, "x");
+            byte[] name = RawByteFileName.NullTerminatedBytes(file);
+            using (Stream first = RawByteFileName.OpenUnderRawBytes(name, FileWriteMode.Append, DeferredOutputFileStream.CreateMode).Content!)
+            using (Stream second = RawByteFileName.OpenUnderRawBytes(name, FileWriteMode.Append, DeferredOutputFileStream.CreateMode).Content!)
+            {
+                first.Write("one"u8);
+                second.Write("two"u8);
+            }
+
+            Assert.AreEqual("xonetwo", File.ReadAllText(file));
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
     [TestMethod]
     [DataRow(1, FileAccessStatus.AccessDenied)]
     [DataRow(13, FileAccessStatus.AccessDenied)]

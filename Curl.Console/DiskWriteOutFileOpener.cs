@@ -1,4 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
+using Curl.Core.FileSystem;
 using Curl.Output;
 using Curl.Protocol.Abstractions;
 
@@ -64,15 +65,22 @@ internal sealed class DiskWriteOutFileOpener(
     internal static bool IsOpenFailure(Exception exception) =>
         exception is IOException or UnauthorizedAccessException or ArgumentException;
 
-    /// <summary>Opens <paramref name="path" /> with a shared <see cref="FileStream" />.</summary>
+    /// <summary>
+    /// Opens <paramref name="path" /> with a shared <see cref="FileStream" />, an append as an
+    /// unbuffered <see cref="EndAppendingStream" />, so each write goes to the file's current end
+    /// (ADR-1520). Not <see cref="FileMode.Append" />, whose stream keeps its own position from
+    /// the open.
+    /// </summary>
     /// <param name="path">The file's name.</param>
     /// <param name="append">Whether to append rather than truncate.</param>
     /// <returns>The file, or <see langword="null" /> when it cannot be opened.</returns>
-    private static FileStream? OpenThroughFileStream(string path, bool append)
+    private static Stream? OpenThroughFileStream(string path, bool append)
     {
         try
         {
-            return new FileStream(path, append ? FileMode.Append : FileMode.Create, FileAccess.Write, FileShare.ReadWrite);
+            return append
+                ? new EndAppendingStream(new FileStream(path, FileMode.OpenOrCreate, FileAccess.Write, FileShare.ReadWrite, bufferSize: 0))
+                : new FileStream(path, FileMode.Create, FileAccess.Write, FileShare.ReadWrite);
         }
         catch (Exception exception) when (IsOpenFailure(exception))
         {

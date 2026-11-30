@@ -95,6 +95,25 @@ public sealed class Cgr016WriteOutFileNameTests
         Assert.IsEmpty(rawOpens);
     }
 
+    [TestMethod]
+    public void TryOpen_TwoAppendOpensThroughFileStreamWrittenInTurn_KeepBothWrites()
+    {
+        string file = Path.Combine(root, "appended.txt");
+        File.WriteAllText(file, "x");
+        DiskWriteOutFileOpener opener = Opener(writesLineFeedAsCrLf: false, isWindows: false);
+
+        Assert.IsTrue(opener.TryOpen(file, append: true, out Stream? first));
+        Assert.IsTrue(opener.TryOpen(file, append: true, out Stream? second));
+        using (first)
+        using (second)
+        {
+            first.Write("one"u8);
+            second.Write("two"u8);
+        }
+
+        Assert.AreEqual("xonetwo", File.ReadAllText(file));
+    }
+
     private DiskWriteOutFileOpener Opener(bool writesLineFeedAsCrLf, bool isWindows) => new(writesLineFeedAsCrLf, isWindows, RecordRawOpen);
 
     private FileOpenResult RecordRawOpen(byte[] path, FileWriteMode mode, UnixFileMode createMode)
