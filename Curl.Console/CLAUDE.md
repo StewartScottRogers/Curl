@@ -280,11 +280,12 @@ handshake (from its `  Trying ` line, `ConnectWatchingTransferEvents`) holds off
 fails to connect reports its own result and the others carry on (BL-6167, ADR-1517). An aborted one ends with
 `curl: (42) Transfer aborted due to critical error in another transfer`; those aborted together are
 reported, in command-line order among them, once every transfer the abort has reached has ended, so ahead of
-a connecting one that ends later (BL-6175, ADR-1519). Each queued one curl would have set up is not started,
-ends with the first failure's code and `CurlEasyErrorText`'s text, and is reported at the end of the run, in
-command-line order. curl sets up only one
-transfer past `--parallel-max`: that one prints `%{xfer_id}` and `%{conn_id}` `-1`, no scheme or
-`Referer` and `%{url_effective}` as given, and no later URL is set up or reported. Transfers waiting
+a connecting one that ends later (BL-6175, ADR-1519). The first `--parallel-max` transfers all start, even
+when one fails at once before the later ones have started, as curl adds them all before it performs any
+(BL-6180, ADR-1523). curl sets up only one
+transfer past `--parallel-max`: that one is not started, ends with the first failure's code and
+`CurlEasyErrorText`'s text, is reported at the end of the run, prints `%{xfer_id}` and `%{conn_id}` `-1`, no
+scheme or `Referer` and `%{url_effective}` as given, and no later URL is set up or reported. Transfers waiting
 for the failed one's host still connect, in URL order, and report their own result unless the abort
 comes first (BL-6163, ADR-1515). A result that ends a serial run without
 `--fail-early` (a bad glob, a `-T` or `-D` file that cannot be opened) stops further starts and lets

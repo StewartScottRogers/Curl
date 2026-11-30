@@ -43,8 +43,8 @@ internal sealed partial class CurlCommandRunner
 
     /// <summary>
     /// Starts one transfer of a <c>-Z</c> run once fewer than <c>--parallel-max</c> are running, without
-    /// waiting for it to end (ADR-0127, decision 1). Once <c>--fail-early</c> has aborted the run the
-    /// transfer is not started, and its report is left for the end of the run. Its ETag files are set up before
+    /// waiting for it to end (ADR-0127, decision 1). One an early failure keeps from starting
+    /// (<see cref="IsKeptFromStartingByEarlyFailure" />) has its report left for the end of the run. Its ETag files are set up before
     /// the wait (<see cref="SkipsAtEtagSetupAheadOfSlotAsync" />), and the transfer added before it is performed
     /// only then (<see cref="PerformPermissionOf" />).
     /// </summary>
@@ -110,8 +110,9 @@ internal sealed partial class CurlCommandRunner
         && await SkipsAtEtagSetupAsync(dispatch, options, transfer, state).ConfigureAwait(false);
 
     /// <summary>
-    /// Starts one transfer of a <c>-Z</c> run in the slot it waited for, unless the run has ended or failed
-    /// early. curl 8.22.0 runs a whole <c>telnet</c> session inside one call of its <c>-Z</c> loop, so for a
+    /// Starts one transfer of a <c>-Z</c> run in the slot it waited for, unless the run has ended or an early
+    /// failure keeps it from starting (<see cref="IsKeptFromStartingByEarlyFailure" />). curl 8.22.0 runs a
+    /// whole <c>telnet</c> session inside one call of its <c>-Z</c> loop, so for a
     /// <c>telnet</c> transfer this completes, and later transfers start, only once the session has ended
     /// (STD-183, BL-6017, ADR-1420). A session that fails fatally is noted on the run
     /// (<see cref="ParallelRun.NoteFatalSessionFailure" />, BL-6035).
@@ -135,9 +136,9 @@ internal sealed partial class CurlCommandRunner
         }
 
         bool isPastParallelMax = run.CountStartAndTellWhetherPastParallelMax();
-        if (run.HasFailedEarly && !run.IsStartingBehindFatalSession)
+        if (IsKeptFromStartingByEarlyFailure(run, options, isPastParallelMax))
         {
-            return DeferReportOfEarlyFailure(run, dispatch, options, transfer, state, isPastParallelMax);
+            return DeferReportOfEarlyFailure(run, dispatch, options, transfer, state);
         }
 
         state.ParallelProgress = run.ProgressMeter?.AddTransfer();
@@ -177,11 +178,36 @@ internal sealed partial class CurlCommandRunner
             : Task.CompletedTask;
 
     /// <summary>
+    /// Tells whether a failure that ended the run keeps a transfer from starting: one past
+    /// <c>--parallel-max</c>, or any when the failure is fatal without <c>--fail-early</c>. Under
+    /// <c>--fail-early</c> the first <c>--parallel-max</c> still start, however soon the failure came, as curl
+    /// 8.22.0 adds them all before it performs any (BL-6180, ADR-1523). The one transfer started behind a
+    /// fatally failed <c>telnet</c> session is never kept.
+    /// </summary>
+    /// <param name="run">The run.</param>
+    /// <param name="options">The transfer's option group.</param>
+    /// <param name="isPastParallelMax">Whether the transfer comes after the run's first <c>--parallel-max</c>.</param>
+    /// <returns><see langword="true" /> when the transfer is not to start.</returns>
+    private static bool IsKeptFromStartingByEarlyFailure(ParallelRun run, CommandLineOptions options, bool isPastParallelMax) =>
+        run is { HasFailedEarly: true, IsStartingBehindFatalSession: false }
+        && (isPastParallelMax || AbortsAsFatal(options, run.FirstFailure!));
+
+    /// <summary>
+    /// Tells whether a first failure aborts every other transfer as fatal: it is fatal and <c>--fail-early</c>
+    /// was not given.
+    /// </summary>
+    /// <param name="options">The transfer's option group.</param>
+    /// <param name="first">The run's first failure.</param>
+    /// <returns><see langword="true" /> when it does.</returns>
+    private static bool AbortsAsFatal(CommandLineOptions options, TransferResult first) =>
+        !options.FailEarly && IsFatalFailure(first);
+
+    /// <summary>
     /// Leaves the report of a transfer <c>-Z</c> kept from starting once a failure ended the run: aborted
     /// (exit 42) when the failure is fatal and <c>--fail-early</c> was not given, as curl aborts every other
     /// transfer, otherwise skipped with the first failure's code (BL-5386). curl 8.22.0 sets up only
-    /// <c>--parallel-max</c> plus one transfers ahead, so under <c>--fail-early</c> a skipped transfer past
-    /// <c>--parallel-max</c> is the last one reported, as
+    /// <c>--parallel-max</c> plus one transfers ahead, so under <c>--fail-early</c> the skipped transfer, the one
+    /// past <c>--parallel-max</c>, is the last one reported, as
     /// <see cref="RunningTransferState.NeverAddedAfterEarlyFailure" />, and no later one is set up (BL-6163,
     /// ADR-1515).
     /// </summary>
@@ -190,15 +216,13 @@ internal sealed partial class CurlCommandRunner
     /// <param name="options">The transfer's option group.</param>
     /// <param name="transfer">The transfer.</param>
     /// <param name="state">The transfer's state.</param>
-    /// <param name="isPastParallelMax">Whether the transfer comes after the run's first <c>--parallel-max</c>.</param>
     /// <returns><see langword="true" /> when no later transfer is to be set up.</returns>
-    private bool DeferReportOfEarlyFailure(ParallelRun run, TransferDispatch dispatch, CommandLineOptions options, UrlTransfer transfer, RunningTransferState state, bool isPastParallelMax)
+    private bool DeferReportOfEarlyFailure(ParallelRun run, TransferDispatch dispatch, CommandLineOptions options, UrlTransfer transfer, RunningTransferState state)
     {
         TransferResult first = run.FirstFailure!;
         state.EndedBeforeBeingPerformed = true;
-        bool abortsAsFatal = !options.FailEarly && IsFatalFailure(first);
-        bool isLastReported = isPastParallelMax && !abortsAsFatal;
-        if (isLastReported)
+        bool abortsAsFatal = AbortsAsFatal(options, first);
+        if (!abortsAsFatal)
         {
             NoteNeverAddedAfterEarlyFailure(options, transfer, state);
         }
@@ -208,7 +232,7 @@ internal sealed partial class CurlCommandRunner
             abortsAsFatal
                 ? () => ReportAsync(dispatch, options, transfer, state, AbortedResultOf(state), transfer.Url, UrlSchemeGuesser.AddScheme(transfer.Url, options.DefaultProtocol))
                 : () => ReportSkippedAsync(dispatch, options, transfer, state, first));
-        return isLastReported;
+        return !abortsAsFatal;
     }
 
     /// <summary>
