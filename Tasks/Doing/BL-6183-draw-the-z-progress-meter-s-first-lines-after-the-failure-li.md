@@ -35,3 +35,4 @@ writes the header and a first status line before them. Final `Xfers` is 3 in bot
 ## Log
 
 - 2026-11-29: Created.
+- 2026-11-29: Backlog -> Doing. Criteria at claim: 9802f6c8 6a7dee18 3d836d5e.
