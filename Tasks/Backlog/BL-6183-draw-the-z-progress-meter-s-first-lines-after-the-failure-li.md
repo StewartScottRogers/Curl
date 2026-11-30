@@ -1,5 +1,5 @@
 ---
-id: BL-6178
+id: BL-6183
 title: Draw the -Z progress meter's first lines after the failure lines of transfers that fail at once
 priority: Low
 assignee: Claude
@@ -10,7 +10,7 @@ requirement: none
 created: 2026-11-29
 completed:
 ---
-# BL-6178 — Draw the -Z progress meter's first lines after the failure lines of transfers that fail at once
+# BL-6183 — Draw the -Z progress meter's first lines after the failure lines of transfers that fail at once
 
 ## Goal
 

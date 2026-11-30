@@ -1,5 +1,5 @@
 ---
-id: BL-6177
+id: BL-6182
 title: Under -Z --fail-early, send no request for a transfer a first-batch failure aborts before it connects
 priority: Low
 assignee: Claude
@@ -10,7 +10,7 @@ requirement: none
 created: 2026-11-29
 completed:
 ---
-# BL-6177 — Under -Z --fail-early, send no request for a transfer a first-batch failure aborts before it connects
+# BL-6182 — Under -Z --fail-early, send no request for a transfer a first-batch failure aborts before it connects
 
 ## Goal
 
