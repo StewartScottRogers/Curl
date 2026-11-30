@@ -212,6 +212,24 @@ internal sealed class RunningTransferState(
     }
 
     /// <summary>
+    /// Gets or sets the open of the <c>-T</c> file made while a <c>-Z</c> run's first batch was set up and kept for
+    /// the transfer because the file cannot be sought, as a named pipe cannot, whose writer a close would end;
+    /// <see langword="null" /> when none was kept or it has been taken (<see cref="TakeUploadKeptFromSetup" />).
+    /// </summary>
+    internal FileOpenResult? UploadKeptFromSetup { get; set; }
+
+    /// <summary>
+    /// Takes <see cref="UploadKeptFromSetup" />, whose file the caller then closes.
+    /// </summary>
+    /// <returns>The open, or <see langword="null" /> when there is none to take.</returns>
+    internal FileOpenResult? TakeUploadKeptFromSetup()
+    {
+        FileOpenResult? kept = UploadKeptFromSetup;
+        UploadKeptFromSetup = null;
+        return kept;
+    }
+
+    /// <summary>
     /// Gets or sets the transfer's <c>-o</c> file, which <see cref="OutputFileOpenFailureTransferEvents" /> asks
     /// whether it could be opened; <see langword="null" /> when the body goes elsewhere.
     /// </summary>

@@ -49,7 +49,7 @@ internal sealed partial class CurlCommandRunner
         LibcurlTransfer entry = new(options, givenUrl)
         {
             UploadFile = transfer.UploadFile,
-            UploadFileSize = await UploadFileSizeAsync(transfer.UploadFile).ConfigureAwait(false),
+            UploadFileSize = await UploadFileSizeAsync(state, transfer.UploadFile).ConfigureAwait(false),
             SetupFailure = FirstBatchLibcurlSetupFailureOf(state),
             IfNoneMatchHeaders = state.IfNoneMatchHeaders ?? [],
         };

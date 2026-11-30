@@ -112,12 +112,19 @@ internal sealed partial class CurlCommandRunner
         state.OutputFileName = NamedOutputFileOf(options, transfer);
     }
 
-    /// <summary>Opens a <c>-T</c> file to learn its size, for the <c>--libcurl</c> source, and closes it.</summary>
+    /// <summary>
+    /// Opens a <c>-T</c> file to learn its size, for the <c>--libcurl</c> source, and closes it. One kept open from
+    /// set-up is not opened again: it cannot be sought, as a named pipe cannot, and so has no size.
+    /// </summary>
+    /// <param name="state">The transfer's state.</param>
     /// <param name="uploadFile">The <c>-T</c> value, or <see langword="null" />.</param>
-    /// <returns>The size; <see langword="null" /> for no upload, standard input or a file that cannot be opened.</returns>
-    private async Task<long?> UploadFileSizeAsync(string? uploadFile)
+    /// <returns>
+    /// The size; <see langword="null" /> for no upload, standard input, a file kept open from set-up or one that
+    /// cannot be opened.
+    /// </returns>
+    private async Task<long?> UploadFileSizeAsync(RunningTransferState state, string? uploadFile)
     {
-        if (uploadFile is null || UploadUrl.IsStandardInput(uploadFile))
+        if (uploadFile is null || UploadUrl.IsStandardInput(uploadFile) || state.UploadKeptFromSetup is not null)
         {
             return null;
         }

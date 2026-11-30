@@ -9,7 +9,8 @@ namespace Curl.Console;
 /// <see cref="UnreadablePaths" />; writes land in <see cref="Written" />, appending to the
 /// path's <see cref="ExistingContent" /> under <see cref="FileWriteMode.Append" />, or, under
 /// <see cref="AppendsToWrittenContent" />, to what an earlier open of the path wrote; a path in
-/// <see cref="UnseekablePaths" /> opens for writing as a stream that cannot be sought, as a named pipe does; a path
+/// <see cref="UnseekablePaths" /> opens for writing, and for reading with a length of zero, as a stream that cannot
+/// be sought, as a named pipe does, each such read stream kept in <see cref="UnseekableReads" />; a path
 /// in <see cref="UnwritablePaths" /> fails to open for writing with <see cref="UnwritableStatus" />, and so does a
 /// path in <see cref="UntruncatablePaths" /> opened with <see cref="FileWriteMode.Truncate" />.
 /// Each last-write time set is recorded in <see cref="LastWriteTimesSet" />, with whether the
@@ -76,6 +77,8 @@ internal sealed class InMemoryFileSystem : IFileSystem, IFileTimeSetter, IOutput
 
     public List<string> ReadPaths { get; } = [];
 
+    public List<Stream> UnseekableReads { get; } = [];
+
     public ValueTask<FileOpenResult> OpenForReadAsync(string path, CancellationToken cancellationToken)
     {
         ReadPaths.Add(path);
@@ -85,6 +88,13 @@ internal sealed class InMemoryFileSystem : IFileSystem, IFileTimeSetter, IOutput
         }
 
         byte[] content = ExistingContent.GetValueOrDefault(path, ReadContent);
+        if (UnseekablePaths.Contains(path))
+        {
+            UnseekableReadStream pipe = new(content);
+            UnseekableReads.Add(pipe);
+
+            return ValueTask.FromResult(FileOpenResult.Opened(pipe, 0, null));
+        }
 
         return ValueTask.FromResult(FileOpenResult.Opened(new MemoryStream(content, writable: false), content.Length, null));
     }
@@ -135,6 +145,11 @@ internal sealed class InMemoryFileSystem : IFileSystem, IFileTimeSetter, IOutput
             : ExistingContent.GetValueOrDefault(path);
 
     private sealed class UnseekableWriteStream : MemoryStream
+    {
+        public override bool CanSeek => false;
+    }
+
+    private sealed class UnseekableReadStream(byte[] content) : MemoryStream(content, writable: false)
     {
         public override bool CanSeek => false;
     }

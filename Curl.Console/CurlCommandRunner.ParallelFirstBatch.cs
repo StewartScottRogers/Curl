@@ -17,10 +17,10 @@ internal sealed partial class CurlCommandRunner
     private RunningTransferState? stateWhoseHeaderFileAbandonedFirstBatch;
 
     /// <summary>
-    /// The transfers of a <c>-Z</c> run's first batch whose <c>-D</c> file was kept open at set-up
-    /// (<see cref="CloseOrKeepSetUpHeaderStreamAsync" />).
+    /// The transfers of a <c>-Z</c> run's first batch whose <c>-D</c> or <c>-T</c> file was kept open at set-up
+    /// (<see cref="CloseOrKeepSetUpHeaderStreamAsync" />, <see cref="CloseOrKeepSetUpUploadAsync" />).
     /// </summary>
-    private readonly List<RunningTransferState> statesKeepingAHeaderStream = [];
+    private readonly List<RunningTransferState> statesKeepingASetUpStream = [];
 
     /// <summary>
     /// Holds a transfer of a <c>-Z</c> run's first batch unstarted, as curl 8.22.0 sets up
@@ -66,7 +66,7 @@ internal sealed partial class CurlCommandRunner
             return true;
         }
 
-        if (!await UploadFileOpensAsync(transfer.UploadFile).ConfigureAwait(false))
+        if (!await OpenUploadFileAtSetUpAsync(transfer.UploadFile, state).ConfigureAwait(false))
         {
             stateWhoseSetupAbandonedFirstBatch = state;
             await run.AbandonFirstBatchAsync(CannotOpenUploadFileFailure, startsOthersWhenExtraFails: true).ConfigureAwait(false);
@@ -140,21 +140,48 @@ internal sealed partial class CurlCommandRunner
         }
 
         state.HeaderStreamKeptFromSetup = headerStream;
-        statesKeepingAHeaderStream.Add(state);
+        statesKeepingASetUpStream.Add(state);
     }
 
     /// <summary>
-    /// Closes each <c>-D</c> file kept open from set-up whose transfer never took it, as one of an abandoned first
-    /// batch does not.
+    /// Closes a <c>-T</c> file just opened at set-up when it can be sought, as a regular file can: its transfer opens
+    /// it again. One that cannot be sought, as a named pipe cannot, is kept open for the transfer, because curl
+    /// 8.22.0 opens it once, and a close would break its writer's pipe and a second open wait for another writer
+    /// (BL-6173).
+    /// </summary>
+    /// <param name="opened">The successful open of the <c>-T</c> file.</param>
+    /// <param name="content">The open file.</param>
+    /// <param name="state">The transfer's state.</param>
+    /// <returns>A task that completes when the file is closed or kept.</returns>
+    private async Task CloseOrKeepSetUpUploadAsync(FileOpenResult opened, Stream content, RunningTransferState state)
+    {
+        if (content.CanSeek)
+        {
+            await content.DisposeAsync().ConfigureAwait(false);
+            return;
+        }
+
+        state.UploadKeptFromSetup = opened;
+        statesKeepingASetUpStream.Add(state);
+    }
+
+    /// <summary>
+    /// Closes each <c>-D</c> and <c>-T</c> file kept open from set-up whose transfer never took it, as one of an
+    /// abandoned first batch does not.
     /// </summary>
     /// <returns>A task that completes when they are closed.</returns>
-    private async Task CloseHeaderStreamsNoTransferTookAsync()
+    private async Task CloseSetUpStreamsNoTransferTookAsync()
     {
-        foreach (RunningTransferState state in statesKeepingAHeaderStream)
+        foreach (RunningTransferState state in statesKeepingASetUpStream)
         {
             if (state.TakeHeaderStreamKeptFromSetup() is { } headerStream)
             {
                 await new WriteFailureIgnoringStream(headerStream).DisposeAsync().ConfigureAwait(false);
+            }
+
+            if (state.TakeUploadKeptFromSetup() is { } upload)
+            {
+                await upload.Content!.DisposeAsync().ConfigureAwait(false);
             }
         }
     }
@@ -267,12 +294,14 @@ internal sealed partial class CurlCommandRunner
     }
 
     /// <summary>
-    /// Tells whether a transfer's <c>-T</c> file opens, writing curl's <c>cannot open</c> and try-help
-    /// lines, even under <c>-s</c>, when it does not. Standard input and no upload always open.
+    /// Opens the <c>-T</c> file of a transfer in a <c>-Z</c> run's first batch and then closes or keeps it
+    /// (<see cref="CloseOrKeepSetUpUploadAsync" />), writing curl's <c>cannot open</c> and try-help lines, even
+    /// under <c>-s</c>, when it does not open. Standard input and no upload always open.
     /// </summary>
     /// <param name="uploadFile">The <c>-T</c> file, or <see langword="null" /> when the transfer uploads nothing.</param>
+    /// <param name="state">The transfer's state.</param>
     /// <returns><see langword="false" /> when the file cannot be opened.</returns>
-    private async Task<bool> UploadFileOpensAsync(string? uploadFile)
+    private async Task<bool> OpenUploadFileAtSetUpAsync(string? uploadFile, RunningTransferState state)
     {
         if (uploadFile is null || UploadUrl.IsStandardInput(uploadFile))
         {
@@ -282,7 +311,7 @@ internal sealed partial class CurlCommandRunner
         FileOpenResult opened = await fileSystem.OpenForReadAsync(uploadFile, CancellationToken.None).ConfigureAwait(false);
         if (opened.Content is { } content)
         {
-            await content.DisposeAsync().ConfigureAwait(false);
+            await CloseOrKeepSetUpUploadAsync(opened, content, state).ConfigureAwait(false);
             return true;
         }
 
