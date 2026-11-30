@@ -39,3 +39,4 @@ way. Measure real curl more than once first: its order may vary between runs.
 ## Log
 
 - 2026-11-29: Created.
+- 2026-11-29: Backlog -> Doing. Criteria at claim: 9679cabb 9c022c66 3d836d5e.
