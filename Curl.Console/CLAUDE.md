@@ -340,7 +340,7 @@ URL's `-T` file is also opened before the trace file: a seekable one is sized an
 (ADR-1175), and one that cannot be sought, as a named pipe cannot, is kept open for its transfer, so it
 is opened once, and closed at the run's end if no transfer took it (BL-6183). The first URL's `-F` files are
 handled the same way: one that cannot be sought is kept open for the first form build that reads it, under `-Z`
-or not, and closed at the run's end if no build took it (BL-6184, ADR-1522). One that cannot be opened
+or not, and closed at the run's end if no build took it (BL-6184, ADR-1523). One that cannot be opened
 prints `curl: cannot open '<file>'` and the try-help line even under `-s`, is exit 26, and
 stops the run, a `-T` glob match as much as a lone file. When the run's previous transfer
 failed, it reports that transfer's code instead, with the text `CurlEasyErrorText` gives it

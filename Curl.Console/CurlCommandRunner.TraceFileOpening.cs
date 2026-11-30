@@ -148,7 +148,7 @@ internal sealed partial class CurlCommandRunner
     /// Sizes and closes a <c>-F</c> file that can be sought, as a regular file can: the form build opens it again.
     /// One that cannot be sought, as a named pipe cannot, has no size and is kept open for the build, because a
     /// close would end its writer and a second open wait for another; curl 8.22.0 only <c>stat</c>s the file here
-    /// (BL-6184, ADR-1522).
+    /// (BL-6184, ADR-1523).
     /// </summary>
     /// <param name="path">The part's file.</param>
     /// <param name="opened">The successful open of the file.</param>

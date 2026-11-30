@@ -1,4 +1,4 @@
-# ADR-1522: A `--trace` run keeps an unseekable `-F` file's open for the form build
+# ADR-1523: A `--trace` run keeps an unseekable `-F` file's open for the form build
 
 - Status: Accepted
 - Date: 2026-11-29

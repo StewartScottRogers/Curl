@@ -97,7 +97,7 @@ environment is always HTTP) and `socks://` is SOCKS4 (BL-269). `CurlComposition`
 `StreamBody` curl 8.21.0 sends for `-F`, byte for byte (ADR-0027): headers chosen as
 libcurl's `Curl_mime_prepare_headers` chooses them, files opened through `IFileSystem` while
 building so `Content-Length` is known (a build handed `takeFileOpenedBeforeTrace` reads the open it gives
-for a path, as `Curl.Console` keeps a named pipe's under `--trace`, ADR-1522), then streamed; an unopenable file is exit 26 before
+for a path, as `Curl.Console` keeps a named pipe's under `--trace`, ADR-1523), then streamed; an unopenable file is exit 26 before
 anything is sent, except a directory off Windows (`SendsDirectoryEmpty`), which goes as a part
 with its file name and no data, the body chunked, as curl's Linux build sends it (CGR-069, BL-3896). The text encoding and the boundary source are injected. A part's
 `Encoder` (`;encoder=`) goes through `MultipartPartEncoder`: every file part streams, and

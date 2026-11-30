@@ -32,7 +32,7 @@ off Windows the close ends its writer and the build waits for another. curl 8.22
 
 - The sizing open of a file that cannot be sought is now kept (by path, in part order) and handed to the form build
   through a new `takeFileOpenedBeforeTrace` parameter of `BuildAsync`/`BuildMailMessageAsync`; any build takes it,
-  the `-Z` set-up build included, and one no build took is closed at the run's end (ADR-1522). Matches the `-T`
+  the `-Z` set-up build included, and one no build took is closed at the run's end (ADR-1523). Matches the `-T`
   handling of BL-6178; curl itself only `stat`s (read in `lib/mime.c`, not measured, no new output text).
 - `touches` widened for `CurlCommandRunner.Form.cs` (passes the kept open), `CurlCommandRunner.OptionGroups.cs`
   (closes untaken opens) and the two project `CLAUDE.md` files; no other task in Doing named any of them.
@@ -44,4 +44,4 @@ off Windows the close ends its writer and the build waits for another. curl 8.22
 
 - 2026-11-29: Created.
 - 2026-11-29: Backlog -> Doing. Criteria at claim: be354131 3d836d5e.
-- 2026-11-29: Doing -> Done. A -F named pipe part under --trace is opened once and its writer's bytes are sent (ADR-1522).
+- 2026-11-29: Doing -> Done. A -F named pipe part under --trace is opened once and its writer's bytes are sent (ADR-1523).
