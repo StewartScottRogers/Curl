@@ -30,3 +30,4 @@ Found by reading the code in BL-6170, which closed the same gap for a stream's o
 ## Log
 
 - 2026-11-29: Created.
+- 2026-11-29: Backlog -> Doing. Criteria at claim: a9dbe92f 3d836d5e.
