@@ -1,5 +1,5 @@
 ---
-id: BL-6176
+id: BL-6179
 title: Under -Z do not consume a first-batch -F named pipe part while setting the batch up
 priority: Low
 assignee: Claude
@@ -10,7 +10,7 @@ requirement: none
 created: 2026-11-29
 completed:
 ---
-# BL-6176 — Under -Z do not consume a first-batch -F named pipe part while setting the batch up
+# BL-6179 — Under -Z do not consume a first-batch -F named pipe part while setting the batch up
 
 ## Goal
 

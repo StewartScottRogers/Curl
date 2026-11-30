@@ -42,8 +42,8 @@ next open waits for a new writer. BL-6159 fixed the same for `-D` by keeping a s
   reopen it and gives it no size, as curl sizes only a regular file. No ADR: it follows BL-6159's choice.
 - Not measured against real curl: lanes run on Windows, which has no FIFO. The tests use an unseekable in-memory
   stream, so they are platform-neutral.
-- Filed BL-6175 (`--trace` still opens a `-T` pipe twice; `--libcurl` size of a performed pipe upload is 0) and
-  BL-6176 (a first-batch `-F` pipe part is consumed at set-up).
+- Filed BL-6178 (`--trace` still opens a `-T` pipe twice; `--libcurl` size of a performed pipe upload is 0) and
+  BL-6179 (a first-batch `-F` pipe part is consumed at set-up).
 - `Measure-CodeQuality.ps1 -Library Curl.Console`: 100% line and branch, no failing member.
 
 ## Log

@@ -1,5 +1,5 @@
 ---
-id: BL-6175
+id: BL-6178
 title: Open a -T named pipe once under --trace, and leave its size unknown in the --libcurl source
 priority: Low
 assignee: Claude
@@ -10,7 +10,7 @@ requirement: none
 created: 2026-11-29
 completed:
 ---
-# BL-6175 — Open a -T named pipe once under --trace, and leave its size unknown in the --libcurl source
+# BL-6178 — Open a -T named pipe once under --trace, and leave its size unknown in the --libcurl source
 
 ## Goal
 
