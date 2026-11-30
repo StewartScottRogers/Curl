@@ -1,0 +1,35 @@
+---
+id: BL-6176
+title: Under -Z do not consume a first-batch -F named pipe part while setting the batch up
+priority: Low
+assignee: Claude
+pipeline: direct
+depends-on: [BL-6173]
+touches: [Curl.Console/CurlCommandRunner.ParallelFirstBatch.cs, Curl.Console.UnitTests/CurlCommandRunnerParallelUploadPipeTests.cs]
+requirement: none
+created: 2026-11-29
+completed:
+---
+# BL-6176 — Under -Z do not consume a first-batch -F named pipe part while setting the batch up
+
+## Goal
+
+Under `-Z`, a first-batch `-F` part naming a named pipe sends what its writer sends, the pipe not consumed by the batch set-up.
+
+## Context
+
+Found in BL-6173 (2026-11-29), reasoned from the code, not measured (lanes run on Windows).
+`FormSetupFailureAsync` (`CurlCommandRunner.ParallelFirstBatch.cs`) builds the form, which opens each file part
+(`MultipartFormBodyBuilder`), and disposes it; the transfer builds it again. For a FIFO off Windows the close ends its
+writer and the second open waits for another. Measure or read what curl 8.22.0's `curl_mime_filedata` opens at set-up.
+
+## Acceptance criteria
+
+- [ ] A unit test in `Curl.Console.UnitTests` shows a first-batch `-F` file part that cannot be sought opened for reading once, its bytes sent.
+- [ ] `dotnet build` is clean and the fast tests pass.
+
+## Notes
+
+## Log
+
+- 2026-11-29: Created.
