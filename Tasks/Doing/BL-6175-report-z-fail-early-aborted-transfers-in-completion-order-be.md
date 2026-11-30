@@ -35,3 +35,4 @@ aborted transfers, and of ones that never started, on 8.22.0 before changing it.
 ## Log
 
 - 2026-11-29: Created.
+- 2026-11-29: Backlog -> Doing. Criteria at claim: 95adf788 2ee8109a.
