@@ -34,3 +34,4 @@ own position: `DiskWriteOutFileOpener.OpenThroughFileStream` uses `FileMode.Appe
 ## Log
 
 - 2026-11-29: Created.
+- 2026-11-29: Backlog -> Doing. Criteria at claim: 390d9814 f57b4c1e.
