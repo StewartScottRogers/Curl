@@ -33,3 +33,4 @@ off Windows the close ends its writer and the build waits for another. curl 8.22
 ## Log
 
 - 2026-11-29: Created.
+- 2026-11-29: Backlog -> Doing. Criteria at claim: be354131 3d836d5e.
