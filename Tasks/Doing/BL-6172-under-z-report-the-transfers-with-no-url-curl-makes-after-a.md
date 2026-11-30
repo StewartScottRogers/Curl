@@ -40,3 +40,4 @@ Measured 2026-11-29 (Git for Windows `ucrt64` curl 8.22.0, `Record-CurlExchange.
 ## Log
 
 - 2026-11-29: Created.
+- 2026-11-29: Backlog -> Doing. Criteria at claim: ea93fa57 6062d7e5 584a4d46 3d836d5e.
