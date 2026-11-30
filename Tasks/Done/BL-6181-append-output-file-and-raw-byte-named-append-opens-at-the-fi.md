@@ -40,7 +40,7 @@ own position: `DiskWriteOutFileOpener.OpenThroughFileStream` uses `FileMode.Appe
   lane and first run by CI). Its name is valid UTF-8 because macOS refuses any other; the open takes bytes.
 - Measured 2026-11-29: build clean, fast tests exit 0, `Measure-CodeQuality.ps1 -Library Curl.Console`
   100% line and branch, highest complexity 10, 0 failing members.
-- Follow-up BL-6182: the raw open asks the length of a file that cannot seek (older than this task).
+- Follow-up BL-6185: the raw open asks the length of a file that cannot seek (older than this task).
 
 ## Log
 

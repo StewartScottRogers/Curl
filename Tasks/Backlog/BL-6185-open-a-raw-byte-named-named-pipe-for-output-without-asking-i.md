@@ -1,5 +1,5 @@
 ---
-id: BL-6182
+id: BL-6185
 title: Open a raw-byte-named named pipe for output without asking its length
 priority: Low
 assignee: Claude
@@ -10,7 +10,7 @@ requirement: none
 created: 2026-11-29
 completed:
 ---
-# BL-6182 — Open a raw-byte-named named pipe for output without asking its length
+# BL-6185 — Open a raw-byte-named named pipe for output without asking its length
 
 ## Goal
 
