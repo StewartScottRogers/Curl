@@ -277,7 +277,11 @@ holds the exit code - the first failure's in completion order, not the last's - 
 `--fail-early`, cancels the running transfers through the context's token about a second after the first failure,
 each through its own `ParallelTransferAbort`, which a transfer still in its TCP connect, TLS handshake or SOCKS
 handshake (from its `  Trying ` line, `ConnectWatchingTransferEvents`) holds off until it has connected, so one that
-fails to connect reports its own result and the others carry on (BL-6167, ADR-1517). An aborted one ends with
+fails to connect reports its own result and the others carry on (BL-6167, ADR-1517). One whose connect ends
+after that first failure is aborted as it connects, before it sends its request, and reported at once; so that
+this also happens in the first batch, its transfers with no URL, in a `--fail-early` group, are started first
+when the batch is within `--parallel-max`, and a first-batch transfer sets standard output to binary as it is
+set up (BL-6182, ADR-1525). An aborted one ends with
 `curl: (42) Transfer aborted due to critical error in another transfer`; those aborted together are
 reported, in command-line order among them, once every transfer the abort has reached has ended, so ahead of
 a connecting one that ends later (BL-6175, ADR-1519). The first `--parallel-max` transfers all start, even

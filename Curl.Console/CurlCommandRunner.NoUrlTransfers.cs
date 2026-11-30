@@ -225,6 +225,11 @@ internal sealed partial class CurlCommandRunner
                 () => StartNoUrlTransferInParallelAsync(run, group, transfer, state),
                 failure => writeGate.RunExclusiveAsync(
                     () => ReportUnperformedTransferWithNoUrlAsync(state, group, urlNumber, failure.ExitCode)));
+            if (group.FailEarly)
+            {
+                run.NoteLastHeldFailsAtOnce();
+            }
+
             headerFileFailure = await HeaderFileSetupFailureAsync(group, transfer, state).ConfigureAwait(false);
             if (headerFileFailure is not null)
             {

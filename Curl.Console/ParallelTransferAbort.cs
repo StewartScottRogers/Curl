@@ -4,7 +4,8 @@ namespace Curl.Console;
 /// One <c>-Z</c> transfer's part in the <c>--fail-early</c> abort: the abort reaches it at once unless it is
 /// connecting, and one that is connecting is aborted only once it has connected. curl 8.22.0 leaves a transfer
 /// in its TCP connect, TLS handshake or SOCKS handshake to end by itself, with its own result (measured
-/// 2026-11-29, BL-6167, ADR-1517).
+/// 2026-11-29, BL-6167, ADR-1517). One that connects after the run has failed early is aborted as it connects,
+/// without waiting for the run's abort, so it sends no request (BL-6182, ADR-1525).
 /// </summary>
 internal sealed class ParallelTransferAbort
 {
@@ -12,15 +13,25 @@ internal sealed class ParallelTransferAbort
 
     private readonly CancellationTokenSource abort = new();
 
+    private readonly CancellationToken runFailedEarly;
+
     private bool isRunAborted;
 
     private bool isConnecting;
 
-    /// <summary>Makes the abort of a transfer of the run aborted through <paramref name="runAbort" />.</summary>
+    private bool hasConnectedAfterEarlyFailure;
+
+    /// <summary>
+    /// Makes the abort of a transfer of the run that fails early through <paramref name="runFailedEarly" /> and is
+    /// aborted through <paramref name="runAbort" />.
+    /// </summary>
+    /// <param name="runFailedEarly">The token the first failure of a <c>--fail-early</c> run cancels.</param>
     /// <param name="runAbort">The token the run's <c>--fail-early</c> abort cancels.</param>
-    internal ParallelTransferAbort(CancellationToken runAbort) => runAbort.UnsafeRegister(
-        static state => ((ParallelTransferAbort)state!).NoteRunAborted(),
-        this);
+    internal ParallelTransferAbort(CancellationToken runFailedEarly, CancellationToken runAbort)
+    {
+        this.runFailedEarly = runFailedEarly;
+        runAbort.UnsafeRegister(static state => ((ParallelTransferAbort)state!).NoteRunAborted(), this);
+    }
 
     /// <summary>Gets the token cancelled when the abort reaches the transfer.</summary>
     internal CancellationToken Token => abort.Token;
@@ -46,11 +57,15 @@ internal sealed class ParallelTransferAbort
         }
     }
 
-    /// <summary>Records that the transfer has connected, and aborts it if the run has been aborted.</summary>
+    /// <summary>
+    /// Records that the transfer has connected, and aborts it if the run has been aborted, or if this ends a
+    /// connect and the run has failed early.
+    /// </summary>
     internal void NoteConnected()
     {
         lock (gate)
         {
+            hasConnectedAfterEarlyFailure |= isConnecting && runFailedEarly.IsCancellationRequested;
             isConnecting = false;
         }
 
@@ -73,7 +88,7 @@ internal sealed class ParallelTransferAbort
         bool isReached;
         lock (gate)
         {
-            isReached = isRunAborted && !isConnecting;
+            isReached = hasConnectedAfterEarlyFailure || (isRunAborted && !isConnecting);
         }
 
         if (isReached)

@@ -41,13 +41,14 @@ internal sealed partial class CurlCommandRunner
         }
 
         bool isAborted = run.HasAborted(state) || cancelledWhileWaiting;
+        bool endedAheadOfTheDelay = run.HasAbortedAheadOfTheDelay(state);
         run.LeaveAbort(state);
         if (isAborted)
         {
             run.HoldAbortedReport(
                 transfer.TransferId,
                 () => ReportAsync(dispatch, options, transfer, state, AbortedResultOf(state), ended.GivenUrl, ended.TransferUrl));
-            await run.WriteAbortedReportsOnceAllHaveEndedAsync().ConfigureAwait(false);
+            await run.WriteAbortedReportsOnceAllHaveEndedAsync(endedAheadOfTheDelay).ConfigureAwait(false);
             return;
         }
 

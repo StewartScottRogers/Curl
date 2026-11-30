@@ -123,15 +123,26 @@ internal sealed class ParallelRun(int maxRunning, int maxPerHost, bool parallelI
     /// <param name="transfer">The transfer's state.</param>
     /// <returns>The transfer's abort.</returns>
     internal ParallelTransferAbort AbortOf(RunningTransferState transfer) =>
-        transferAborts.GetValue(transfer, _ => new ParallelTransferAbort(abort.Token));
+        transferAborts.GetValue(transfer, _ => new ParallelTransferAbort(stopStarts.Token, abort.Token));
 
     /// <summary>
     /// Tells whether <c>--fail-early</c> has aborted a transfer that is ending: the run is aborted and the
-    /// transfer is not ending while still connecting, which curl 8.22.0 reports with its own result (BL-6167).
+    /// transfer is not ending while still connecting, which curl 8.22.0 reports with its own result (BL-6167),
+    /// or the transfer was aborted as it connected (<see cref="HasAbortedAheadOfTheDelay" />).
     /// </summary>
     /// <param name="transfer">The transfer's state.</param>
     /// <returns><see langword="true" /> when it is reported as aborted.</returns>
-    internal bool HasAborted(RunningTransferState transfer) => IsAborted && !AbortOf(transfer).IsConnecting;
+    internal bool HasAborted(RunningTransferState transfer) =>
+        HasAbortedAheadOfTheDelay(transfer) || (IsAborted && !AbortOf(transfer).IsConnecting);
+
+    /// <summary>
+    /// Tells whether a transfer that is ending was aborted as it connected, before the run's abort came
+    /// (<see cref="ParallelTransferAbort.NoteConnected" />, BL-6182).
+    /// </summary>
+    /// <param name="transfer">The transfer's state.</param>
+    /// <returns><see langword="true" /> when it was.</returns>
+    internal bool HasAbortedAheadOfTheDelay(RunningTransferState transfer) =>
+        !IsAborted && AbortOf(transfer).Token.IsCancellationRequested;
 
     /// <summary>Takes an ending transfer out of the abort, so <see cref="WriteAbortedReportsOnceAllHaveEndedAsync" /> no longer waits for it.</summary>
     /// <param name="transfer">The transfer's state.</param>
@@ -148,11 +159,13 @@ internal sealed class ParallelRun(int maxRunning, int maxPerHost, bool parallelI
     /// Writes the held aborted reports once the abort has come and every transfer it has reached has ended; a
     /// transfer still connecting is out of its reach. curl 8.22.0 ends the transfers it aborts in one turn of
     /// its loop and reports them there, in the order it added them, ahead of a connecting one that ends later
-    /// and of a transfer it never added (measured 2026-11-29, BL-6175, ADR-1519).
+    /// and of a transfer it never added (measured 2026-11-29, BL-6175, ADR-1519). A transfer aborted as it
+    /// connected, before the abort came, is written at once (BL-6182, ADR-1525).
     /// </summary>
+    /// <param name="endedAheadOfTheDelay">Whether the transfer just held was aborted before the abort came.</param>
     /// <returns>A task that completes when the reports are written, or at once while they are held.</returns>
-    internal Task WriteAbortedReportsOnceAllHaveEndedAsync() =>
-        IsAborted && transferAborts.All(transfer => transfer.Value.IsConnecting)
+    internal Task WriteAbortedReportsOnceAllHaveEndedAsync(bool endedAheadOfTheDelay) =>
+        endedAheadOfTheDelay || (IsAborted && transferAborts.All(transfer => transfer.Value.IsConnecting))
             ? WriteAbortedReportsAsync()
             : Task.CompletedTask;
 
@@ -219,9 +232,34 @@ internal sealed class ParallelRun(int maxRunning, int maxPerHost, bool parallelI
         return --setupsLeftInFirstBatch == 0;
     }
 
+    /// <summary>The starts of the held transfers noted to fail at once (<see cref="NoteLastHeldFailsAtOnce" />).</summary>
+    private readonly HashSet<Func<Task<bool>>> startsThatFailAtOnce = [];
+
     /// <summary>
-    /// Ends the first batch and starts its held transfers in order; once one finds the run ended, every
-    /// later one finds it ended too and starts nothing, as <see cref="HasEnded" /> never clears.
+    /// Notes that the last transfer held in the first batch fails as soon as it is performed, in an option group
+    /// with <c>--fail-early</c>.
+    /// </summary>
+    internal void NoteLastHeldFailsAtOnce() => startsThatFailAtOnce.Add(heldTransfers[^1].Start);
+
+    /// <summary>
+    /// Gives the held transfers in the order to start them: those that fail at once under <c>--fail-early</c>
+    /// first, when the whole batch is within <c>--parallel-max</c>, otherwise as set up. curl 8.22.0 adds every
+    /// such transfer before it performs any, so the failure comes while the others are still connecting and they
+    /// send no request (measured 2026-11-29, BL-6182, ADR-1525). Curl's start may run a loopback connect and send
+    /// the request before it returns, so the failure has to be recorded first.
+    /// </summary>
+    /// <param name="held">The held transfers, in set-up order.</param>
+    /// <returns>Them in start order.</returns>
+    private (Func<Task<bool>> Start, Func<TransferResult, Task> Abandon)[] InStartOrder(
+        (Func<Task<bool>> Start, Func<TransferResult, Task> Abandon)[] held) =>
+        held.Length > maxRunning
+            ? held
+            : [.. held.OrderByDescending(transfer => startsThatFailAtOnce.Contains(transfer.Start))];
+
+    /// <summary>
+    /// Ends the first batch and starts its held transfers in order, but for those that fail at once
+    /// (<see cref="InStartOrder" />); once one finds the run ended, every later one finds it ended too and starts
+    /// nothing, as <see cref="HasEnded" /> never clears.
     /// </summary>
     /// <returns><see langword="true" /> when the run has ended.</returns>
     internal async Task<bool> StartHeldAsync()
@@ -232,7 +270,7 @@ internal sealed class ParallelRun(int maxRunning, int maxPerHost, bool parallelI
         FatalSetupCandidate? candidate = fatalSetupCandidate;
         fatalSetupCandidate = null;
         return candidate is null
-            ? await StartInOrderAsync(held).ConfigureAwait(false)
+            ? await StartInOrderAsync(InStartOrder(held)).ConfigureAwait(false)
             : await StartHeldAroundFatalCandidateAsync(held, candidate).ConfigureAwait(false);
     }
 

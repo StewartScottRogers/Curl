@@ -90,6 +90,9 @@ internal sealed partial class CurlCommandRunner
             return true;
         }
 
+        // curl switches standard output to binary mode as it sets the transfer up, so the -w lines of a transfer
+        // of the batch that ends before this one is performed already end in a bare line feed (BL-6182).
+        standardOutputSwitchedToBinary |= !options.UseAscii && !transfer.WritesToFile;
         firstBatchSetUps.Add((options, transfer, state));
         if (FatalSetupFailureOf(options, transfer) is not null)
         {
