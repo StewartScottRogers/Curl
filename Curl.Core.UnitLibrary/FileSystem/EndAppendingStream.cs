@@ -4,7 +4,7 @@ namespace Curl.Core.FileSystem;
 /// The stream of a <see cref="Curl.Protocol.Abstractions.FileWriteMode.Append" /> open: every
 /// write to a seekable file goes to the end the file has at that moment, as curl's
 /// <c>fopen</c> <c>"ab"</c> does, so streams sharing one file lose none of each other's writes
-/// (ADR-1518). One lock, shared by every instance, holds the seek and its write together;
+/// (ADR-1520). One lock, shared by every instance, holds the seek and its write together;
 /// another process may still write between them, as it may under the Windows C runtime. A
 /// stream that cannot seek is written as it is.
 /// </summary>

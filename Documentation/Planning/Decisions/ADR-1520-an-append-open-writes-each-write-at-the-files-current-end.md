@@ -1,4 +1,4 @@
-# ADR-1518: An append open writes each write at the file's current end
+# ADR-1520: An append open writes each write at the file's current end
 
 - Status: Accepted
 - Date: 2026-11-29

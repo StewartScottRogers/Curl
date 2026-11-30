@@ -18,7 +18,7 @@ completed:
 
 ## Context
 
-BL-6174 (ADR-1518) made `PhysicalFileSystem`'s append open return `EndAppendingStream`
+BL-6174 (ADR-1520) made `PhysicalFileSystem`'s append open return `EndAppendingStream`
 (`Curl.Core.UnitLibrary/FileSystem`, visible to the `curl` assembly). Two Console opens still keep their
 own position: `DiskWriteOutFileOpener.OpenThroughFileStream` uses `FileMode.Append`, and `RawByteFileName`
 (off Windows) seeks to the end once at open, which a `-D`, `-o` or `%output` name holding a raw byte takes.

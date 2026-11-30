@@ -34,7 +34,7 @@ mode or the pattern. BCL only.
 ## Notes
 
 - `FileWriteMode.Append` now opens `OpenOrCreate`, unbuffered, as `EndAppendingStream`, which seeks to the end
-  before each write under one process-wide lock (ADR-1518). Test:
+  before each write under one process-wide lock (ADR-1520). Test:
   `OpenForWriteAsync_TwoAppendOpensWrittenOneAfterTheOther_KeepsBothWrites`.
 - Build clean, fast tests green (115 projects), Core integration tests green, `Curl.Core.UnitLibrary` 100% line
   and branch, 0 failing members (`OpenForWriteAsync` was split to keep complexity within 10).
@@ -47,4 +47,4 @@ mode or the pattern. BCL only.
 
 - 2026-11-29: Created.
 - 2026-11-29: Backlog -> Doing. Criteria at claim: d9e44168 0aa7a435.
-- 2026-11-29: Doing -> Done. Append opens write each write at the file's current end (ADR-1518); follow-up BL-6181.
+- 2026-11-29: Doing -> Done. Append opens write each write at the file's current end (ADR-1520); follow-up BL-6181.
