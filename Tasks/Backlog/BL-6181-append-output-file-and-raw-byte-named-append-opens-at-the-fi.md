@@ -1,5 +1,5 @@
 ---
-id: BL-6176
+id: BL-6181
 title: Append %output{>>file} and raw-byte-named append opens at the file's current end
 priority: Low
 assignee: Claude
@@ -10,7 +10,7 @@ requirement: none
 created: 2026-11-29
 completed:
 ---
-# BL-6176 — Append %output{>>file} and raw-byte-named append opens at the file's current end
+# BL-6181 — Append %output{>>file} and raw-byte-named append opens at the file's current end
 
 ## Goal
 

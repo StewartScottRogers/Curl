@@ -40,11 +40,11 @@ mode or the pattern. BCL only.
   and branch, 0 failing members (`OpenForWriteAsync` was split to keep complexity within 10).
 - Checked `-o` resume: it takes the same open, and `--retry` cutting the file back still works through the stream.
   `%output{>>file}` opens in `Curl.Console` with its own `FileMode.Append`, as does the raw-byte-name open off
-  Windows seek once: filed as BL-6176.
+  Windows seek once: filed as BL-6181.
 - CI on Linux and macOS: the new tests use temporary files only and are platform-neutral.
 
 ## Log
 
 - 2026-11-29: Created.
 - 2026-11-29: Backlog -> Doing. Criteria at claim: d9e44168 0aa7a435.
-- 2026-11-29: Doing -> Done. Append opens write each write at the file's current end (ADR-1518); follow-up BL-6176.
+- 2026-11-29: Doing -> Done. Append opens write each write at the file's current end (ADR-1518); follow-up BL-6181.
