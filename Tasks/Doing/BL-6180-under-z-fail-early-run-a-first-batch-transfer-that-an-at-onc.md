@@ -35,3 +35,4 @@ within `--parallel-max` before it performs any.
 ## Log
 
 - 2026-11-29: Created.
+- 2026-11-29: Backlog -> Doing. Criteria at claim: e47391a5 385a9d14.
