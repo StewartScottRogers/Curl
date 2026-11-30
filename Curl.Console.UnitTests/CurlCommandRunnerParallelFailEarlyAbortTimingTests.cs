@@ -72,14 +72,57 @@ public sealed class CurlCommandRunnerParallelFailEarlyAbortTimingTests
         http.Of("/1").Ending.SetResult(Refused);
         await standardOutput.WhenEndsWithAsync("n=0 e=7\n");
         clock.Advance(1000);
+        await standardOutput.WhenEndsWithAsync("n=2 e=42\n");
         bool isCancelled = http.Of("/2").Token.IsCancellationRequested;
         http.Of("/2").Ending.SetResult(Refused);
         int exitCode = await run;
 
-        Diagnostics.Diff("stdout", "n=0 e=7\nn=1 e=7\nn=2 e=42\n", Output);
+        Diagnostics.Diff("stdout", "n=0 e=7\nn=2 e=42\nn=1 e=7\n", Output);
         Assert.IsFalse(isCancelled);
         Assert.AreEqual(7, exitCode);
-        Assert.AreEqual("n=0 e=7\nn=1 e=7\nn=2 e=42\n", Output);
+        Assert.AreEqual("n=0 e=7\nn=2 e=42\nn=1 e=7\n", Output);
+    }
+
+    [TestMethod]
+    public async Task RunAsync_SeveralAbortedBesideAConnectingOne_AreReportedInCommandLineOrderBeforeItEnds()
+    {
+        ScriptedHandler http = new(events => events.ReportInfo("  Trying 127.0.0.2:80..."));
+        Task<int> run = RunAsync(http, "http://c/3", "http://d/4", "http://e/5");
+        foreach (string path in (string[])["/1", "/2", "/3", "/4", "/5"])
+        {
+            await http.WhenStartedAsync(path);
+        }
+
+        http.Of("/3").Ending.SetResult(Refused);
+        await standardOutput.WhenEndsWithAsync("n=2 e=7\n");
+        clock.Advance(1000);
+        await standardOutput.WhenEndsWithAsync("n=4 e=42\n");
+        http.Of("/2").Ending.SetResult(Refused);
+        int exitCode = await run;
+
+        const string Expected = "n=2 e=7\nn=0 e=42\nn=3 e=42\nn=4 e=42\nn=1 e=7\n";
+        Diagnostics.Diff("stdout", Expected, Output);
+        Assert.AreEqual(7, exitCode);
+        Assert.AreEqual(Expected, Output);
+    }
+
+    [TestMethod]
+    public async Task RunAsync_TransferNeverAddedBesideAnAbortedOne_IsReportedAfterIt()
+    {
+        ScriptedHandler http = new(_ => { });
+        Task<int> run = RunAsync(http, "--parallel-max", "2", "http://c/3");
+        await http.WhenStartedAsync("/1");
+        await http.WhenStartedAsync("/2");
+
+        http.Of("/2").Ending.SetResult(Refused);
+        await standardOutput.WhenEndsWithAsync("n=1 e=7\n");
+        clock.Advance(1000);
+        int exitCode = await run;
+
+        const string Expected = "n=1 e=7\nn=0 e=42\nn=2 e=7\n";
+        Diagnostics.Diff("stdout", Expected, Output);
+        Assert.AreEqual(7, exitCode);
+        Assert.AreEqual(Expected, Output);
     }
 
     [TestMethod]

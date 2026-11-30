@@ -10,9 +10,11 @@ internal sealed partial class CurlCommandRunner
     /// <summary>
     /// Ends one transfer of a <c>-Z</c> run, holding the run's <see cref="writeGate" />: once
     /// <c>--fail-early</c> has aborted it (<see cref="ParallelRun.HasAborted" />), the transfer counts as aborted
-    /// and its report is left for the end of the run, in command-line order; otherwise its end is recorded
-    /// (<see cref="ParallelRun.RecordEnd" />) and its report written at once, in completion order
-    /// (ADR-0127, decisions 2 to 4).
+    /// and its report is written once every transfer the abort has reached has ended, in command-line order among
+    /// them (<see cref="ParallelRun.HoldAbortedReport" />); otherwise its end is recorded
+    /// (<see cref="ParallelRun.RecordEnd" />) and its report written at once, after any aborted reports the abort
+    /// has already brought in, so reports come in completion order (ADR-0127, decisions 2 to 4; BL-6175,
+    /// ADR-1519). A <c>--skip-existing</c> transfer's report is left for the end of the run.
     /// </summary>
     /// <param name="run">The run.</param>
     /// <param name="dispatch">What the transfer went through, with its cookies.</param>
@@ -22,7 +24,7 @@ internal sealed partial class CurlCommandRunner
     /// <param name="ended">The transfer's result and URLs, as <see cref="TransferUrlAsync" /> gives them.</param>
     /// <param name="cancelledWhileWaiting">Whether <c>--fail-early</c> ended its wait to start, so it is reported as aborted.</param>
     /// <returns>A task that completes when the report is written or left.</returns>
-    private Task EndParallelTransferAsync(
+    private async Task EndParallelTransferAsync(
         ParallelRun run,
         TransferDispatch dispatch,
         CommandLineOptions options,
@@ -31,20 +33,25 @@ internal sealed partial class CurlCommandRunner
         (TransferResult Result, string GivenUrl, string TransferUrl) ended,
         bool cancelledWhileWaiting)
     {
-
         if (run.FatalSessionFailure is not null)
         {
-            return ReportAsync(dispatch, options, transfer, state, ResultBehindFatalSessionOf(run, state, ended.Result), ended.GivenUrl, ended.TransferUrl);
+            await ReportAsync(dispatch, options, transfer, state, ResultBehindFatalSessionOf(run, state, ended.Result), ended.GivenUrl, ended.TransferUrl)
+                .ConfigureAwait(false);
+            return;
         }
 
-        if (run.HasAborted(state) || cancelledWhileWaiting)
+        bool isAborted = run.HasAborted(state) || cancelledWhileWaiting;
+        run.LeaveAbort(state);
+        if (isAborted)
         {
-            run.DeferReport(
+            run.HoldAbortedReport(
                 transfer.TransferId,
                 () => ReportAsync(dispatch, options, transfer, state, AbortedResultOf(state), ended.GivenUrl, ended.TransferUrl));
-            return Task.CompletedTask;
+            await run.WriteAbortedReportsOnceAllHaveEndedAsync().ConfigureAwait(false);
+            return;
         }
 
+        await run.WriteAbortedReportsAheadOfOwnResultAsync().ConfigureAwait(false);
         RecordParallelTransferEnd(run, options, ended.Result);
 
         if (state.SkippedExistingOutputFile)
@@ -52,10 +59,10 @@ internal sealed partial class CurlCommandRunner
             run.DeferReport(
                 transfer.TransferId,
                 () => ReportAsync(dispatch, options, transfer, state, ended.Result, ended.GivenUrl, ended.TransferUrl));
-            return Task.CompletedTask;
+            return;
         }
 
-        return ReportAsync(dispatch, options, transfer, state, ended.Result, ended.GivenUrl, ended.TransferUrl);
+        await ReportAsync(dispatch, options, transfer, state, ended.Result, ended.GivenUrl, ended.TransferUrl).ConfigureAwait(false);
     }
 
     /// <summary>

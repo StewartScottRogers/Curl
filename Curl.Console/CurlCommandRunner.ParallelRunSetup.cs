@@ -41,7 +41,7 @@ internal sealed partial class CurlCommandRunner
 
     /// <summary>
     /// Ends a <c>-Z</c> run once every transfer has been started: waits for the running ones, writes
-    /// what <c>--fail-early</c> left to report, in command-line order, closes the dispatches and then each
+    /// the aborted reports still held and then those left for the end, closes the dispatches and then each
     /// <c>-D</c> and <c>-T</c> file kept open from set-up that no transfer took
     /// (<see cref="CloseSetUpStreamsNoTransferTookAsync" />).
     /// </summary>
