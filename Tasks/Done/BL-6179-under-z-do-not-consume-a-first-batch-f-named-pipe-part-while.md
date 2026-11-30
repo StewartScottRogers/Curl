@@ -34,7 +34,7 @@ writer and the second open waits for another. Measure or read what curl 8.22.0's
 - curl 8.22.0 read, not measured (a FIFO needs Linux or macOS): `curl_mime_filedata` only stats the file, and opens it to send.
 - Chose to keep the unseekable set-up body for the transfer that sends it (ADR-1520), as BL-6173 does for `-T`.
 - Tests: `Curl.Console.UnitTests` 3530 passed, 38 skipped; `Measure-CodeQuality.ps1 -Library Curl.Console`: 0 failing members. Platform-neutral: in-memory files only.
-- The `--trace` form sizing still consumes a pipe part: filed as BL-6181.
+- The `--trace` form sizing still consumes a pipe part: filed as BL-6184.
 
 ## Log
 

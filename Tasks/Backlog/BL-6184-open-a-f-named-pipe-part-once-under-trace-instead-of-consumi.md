@@ -1,5 +1,5 @@
 ---
-id: BL-6181
+id: BL-6184
 title: Open a -F named pipe part once under --trace instead of consuming it while sizing form files
 priority: Low
 assignee: Claude
@@ -10,7 +10,7 @@ requirement: none
 created: 2026-11-29
 completed:
 ---
-# BL-6181 — Open a -F named pipe part once under --trace instead of consuming it while sizing form files
+# BL-6184 — Open a -F named pipe part once under --trace instead of consuming it while sizing form files
 
 ## Goal
 
