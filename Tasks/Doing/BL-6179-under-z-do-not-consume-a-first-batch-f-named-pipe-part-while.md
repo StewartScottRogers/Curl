@@ -33,3 +33,4 @@ writer and the second open waits for another. Measure or read what curl 8.22.0's
 ## Log
 
 - 2026-11-29: Created.
+- 2026-11-29: Backlog -> Doing. Criteria at claim: 2c12e4fd 3d836d5e.
