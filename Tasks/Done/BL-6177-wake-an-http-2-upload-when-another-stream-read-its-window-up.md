@@ -8,7 +8,7 @@ depends-on: []
 touches: [Curl.Original.Protocol.Http.UnitLibrary/Http2Session.cs, Curl.Original.Protocol.Http.UnitLibrary/Http2StreamConnection.cs, Curl.Original.Protocol.Http.UnitTests/Http2SessionWindowWaitTests.cs]
 requirement: none
 created: 2026-11-29
-completed:
+completed: 2026-11-29
 ---
 # BL-6177 — Wake an HTTP/2 upload when another stream read its WINDOW_UPDATE before it began to wait
 
@@ -22,12 +22,20 @@ Found by reading the code in BL-6170, which closed the same gap for a stream's o
 
 ## Acceptance criteria
 
-- [ ] A test in `Curl.Original.Protocol.Http.UnitTests` has another stream read the WINDOW_UPDATE between a stream's refused DATA write and its wait, the server sending nothing more, and the upload completes.
-- [ ] `dotnet build` is clean and the fast tests pass.
+- [x] A test in `Curl.Original.Protocol.Http.UnitTests` has another stream read the WINDOW_UPDATE between a stream's refused DATA write and its wait, the server sending nothing more, and the upload completes.
+- [x] `dotnet build` is clean and the fast tests pass.
 
 ## Notes
+
+- Reproduced: `Http2SessionWindowWaitTests` times out without the fix and passes with it.
+- Fix: a refused body write (`Http2Session.WriteBodyDataAsync`) records, under the frame lock, how many frames had been read;
+  `Http2Session.ReceiveAsync` starts no read for that stream once the count has moved, so the write is tried again.
+  A count, not a query of the send window, because the frame layer throws for a stream a late reset closed.
+  The same record covers DATA withheld after a status of 300 or above, and a concurrent response read on the same stream.
+- Build clean, fast tests green, format clean, Measure-CodeQuality for the HTTP library: 0 failing members.
 
 ## Log
 
 - 2026-11-29: Created.
 - 2026-11-29: Backlog -> Doing. Criteria at claim: a9dbe92f 3d836d5e.
+- 2026-11-29: Doing -> Done. An HTTP/2 upload wakes once its window has been reopened, whichever stream read the WINDOW_UPDATE.
