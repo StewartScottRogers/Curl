@@ -10,7 +10,7 @@ namespace Curl.Console;
 /// <summary>
 /// Pins that <c>-Z --fail-early</c> still performs the first <c>--parallel-max</c> transfers when the first one
 /// fails before the later ones have started: curl 8.22.0 adds them all to its multi handle before it performs any,
-/// so each ends with its own connect result or is aborted with 42 (BL-6180, ADR-1523). Measured on curl 8.22.0
+/// so each ends with its own connect result or is aborted with 42 (BL-6180, ADR-1524). Measured on curl 8.22.0
 /// (Schannel) with refusing ports and loopback listeners that never reply.
 /// </summary>
 [TestClass]

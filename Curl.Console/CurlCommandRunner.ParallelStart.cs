@@ -181,7 +181,7 @@ internal sealed partial class CurlCommandRunner
     /// Tells whether a failure that ended the run keeps a transfer from starting: one past
     /// <c>--parallel-max</c>, or any when the failure is fatal without <c>--fail-early</c>. Under
     /// <c>--fail-early</c> the first <c>--parallel-max</c> still start, however soon the failure came, as curl
-    /// 8.22.0 adds them all before it performs any (BL-6180, ADR-1523). The one transfer started behind a
+    /// 8.22.0 adds them all before it performs any (BL-6180, ADR-1524). The one transfer started behind a
     /// fatally failed <c>telnet</c> session is never kept.
     /// </summary>
     /// <param name="run">The run.</param>

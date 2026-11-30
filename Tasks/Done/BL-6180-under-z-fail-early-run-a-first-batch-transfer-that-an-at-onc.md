@@ -33,7 +33,7 @@ within `--parallel-max` before it performs any.
 ## Notes
 
 - Fix: `StartInFreeSlotAsync` now keeps a transfer from starting only when it is past `--parallel-max`, or the
-  failure is fatal without `--fail-early` (`IsKeptFromStartingByEarlyFailure`); ADR-1523 replaces ADR-1515
+  failure is fatal without `--fail-early` (`IsKeptFromStartingByEarlyFailure`); ADR-1524 replaces ADR-1515
   decision 2. `ParallelRun.cs` needed no change.
 - Pinned by `CurlCommandRunnerParallelFailEarlyFirstBatchTests` (the measured five-URL order from Context,
   `--parallel-max 2`, and a transfer waiting for another host). Curl's behaviour was taken from the
@@ -47,4 +47,4 @@ within `--parallel-max` before it performs any.
 
 - 2026-11-29: Created.
 - 2026-11-29: Backlog -> Doing. Criteria at claim: e47391a5 385a9d14.
-- 2026-11-29: Doing -> Done. -Z --fail-early starts the whole first --parallel-max batch even when the first transfer fails at once (ADR-1523)
+- 2026-11-29: Doing -> Done. -Z --fail-early starts the whole first --parallel-max batch even when the first transfer fails at once (ADR-1524)

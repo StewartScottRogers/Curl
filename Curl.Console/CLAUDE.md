@@ -282,7 +282,7 @@ fails to connect reports its own result and the others carry on (BL-6167, ADR-15
 reported, in command-line order among them, once every transfer the abort has reached has ended, so ahead of
 a connecting one that ends later (BL-6175, ADR-1519). The first `--parallel-max` transfers all start, even
 when one fails at once before the later ones have started, as curl adds them all before it performs any
-(BL-6180, ADR-1523). curl sets up only one
+(BL-6180, ADR-1524). curl sets up only one
 transfer past `--parallel-max`: that one is not started, ends with the first failure's code and
 `CurlEasyErrorText`'s text, is reported at the end of the run, prints `%{xfer_id}` and `%{conn_id}` `-1`, no
 scheme or `Referer` and `%{url_effective}` as given, and no later URL is set up or reported. Transfers waiting

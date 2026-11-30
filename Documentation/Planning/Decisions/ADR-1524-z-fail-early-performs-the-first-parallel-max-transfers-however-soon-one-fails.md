@@ -1,4 +1,4 @@
-# ADR-1523: `-Z --fail-early` performs the first `--parallel-max` transfers however soon one fails
+# ADR-1524: `-Z --fail-early` performs the first `--parallel-max` transfers however soon one fails
 
 - Status: Accepted
 - Date: 2026-11-29
