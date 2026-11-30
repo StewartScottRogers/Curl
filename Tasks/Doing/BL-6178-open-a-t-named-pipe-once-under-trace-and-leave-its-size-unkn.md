@@ -35,3 +35,4 @@ curl sets a size only for a regular file.
 ## Log
 
 - 2026-11-29: Created.
+- 2026-11-29: Backlog -> Doing. Criteria at claim: 169ddf57 7c0f55ff 3d836d5e.
