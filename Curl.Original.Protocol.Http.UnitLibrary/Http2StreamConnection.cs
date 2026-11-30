@@ -141,6 +141,13 @@ internal sealed class Http2StreamConnection(Http2Session session, string scheme,
     internal bool HasReceived => !inbox.IsEmpty;
 
     /// <summary>
+    /// Gets or sets how many frames the session had read when the windows last cut this stream's
+    /// DATA short, or <see langword="null" /> when no DATA waits for window
+    /// (<see cref="Http2Session.WriteBodyDataAsync" />).
+    /// </summary>
+    internal long? DataRefusedAtFrame { get; set; }
+
+    /// <summary>
     /// Gets a value indicating whether the stream is done with its response: it has read the end,
     /// or ended it here as <c>-I</c> does at the first DATA frame (<see cref="EndsAtFinalHead" />).
     /// </summary>
@@ -446,6 +453,31 @@ internal sealed class Http2StreamConnection(Http2Session session, string scheme,
 
     private async ValueTask SendDataAsync(ReadOnlyMemory<byte> data, CancellationToken cancellationToken)
     {
+        try
+        {
+            await SendDataWithinWindowsAsync(data, cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            // A write that gave up leaves no DATA waiting for window; withheld DATA still does.
+            if (withheldData.IsEmpty)
+            {
+                DataRefusedAtFrame = null;
+            }
+        }
+
+        if (isRequestEnded)
+        {
+            await GrowReceiveWindowOnceAsync(cancellationToken).ConfigureAwait(false);
+        }
+    }
+
+    /// <summary>
+    /// Sends <paramref name="data" />, taking a frame whenever the windows are used up, until it
+    /// has gone, the response's end stops it, or a stopped upload withholds the rest.
+    /// </summary>
+    private async ValueTask SendDataWithinWindowsAsync(ReadOnlyMemory<byte> data, CancellationToken cancellationToken)
+    {
         while (!data.IsEmpty && !StopsSendingData)
         {
             int framesSeen = framesTaken;
@@ -461,11 +493,6 @@ internal sealed class Http2StreamConnection(Http2Session session, string scheme,
 
                 await ReceiveFrameAsync(framesSeen, cancellationToken).ConfigureAwait(false);
             }
-        }
-
-        if (isRequestEnded)
-        {
-            await GrowReceiveWindowOnceAsync(cancellationToken).ConfigureAwait(false);
         }
     }
 
@@ -553,7 +580,7 @@ internal sealed class Http2StreamConnection(Http2Session session, string scheme,
     private async ValueTask<int> WriteDataFrameAsync(ReadOnlyMemory<byte> data, CancellationToken cancellationToken)
     {
         bool isLast = bodyBytesSent + data.Length == bodyLength;
-        int sent = await session.WriteDataAsync(streamId, data, isLast, cancellationToken).ConfigureAwait(false);
+        int sent = await session.WriteBodyDataAsync(this, data, isLast, cancellationToken).ConfigureAwait(false);
         bodyBytesSent += sent;
         isRequestEnded = isLast && sent == data.Length;
         if (sent > 0)
