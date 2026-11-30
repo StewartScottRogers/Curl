@@ -64,6 +64,30 @@ public sealed class CurlCommandRunnerParallelUploadPipeTests
         Assert.DoesNotContain("CURLOPT_INFILESIZE_LARGE", source);
     }
 
+    [TestMethod]
+    public async Task RunAsync_FirstBatchUploadFileCannotBeSoughtUnderTrace_OpensItOnceAndUploadsItsBytes()
+    {
+        int exitCode = await RunAsync(["-Z", "-sS", "--trace", "t.txt", "-T", "pipe", "http://h.test/a"]);
+
+        Assert.AreEqual(0, exitCode);
+        CollectionAssert.AreEqual(new[] { "pipe" }, files.ReadPaths);
+        CollectionAssert.AreEqual(new[] { FromTheWriter }, uploaded);
+        Assert.IsFalse(files.UnseekableReads.Single().CanRead);
+    }
+
+    [TestMethod]
+    public async Task RunAsync_TracedBatchAbandonedAfterAnUnseekableUploadFileOpenedUnderLibcurl_OpensItOnceAndClosesIt()
+    {
+        files.UnwritablePaths.Add("head");
+
+        int exitCode = await RunAsync(
+            ["-Z", "-sS", "--trace", "t.txt", "--libcurl", "source.c", "-T", "pipe", "http://h.test/ok", "--next", "-sS", "-D", "head", "http://h.test/a"]);
+
+        Assert.AreEqual(23, exitCode);
+        Assert.AreEqual(1, files.ReadPaths.Count(path => path == "pipe"));
+        Assert.IsFalse(files.UnseekableReads.Single().CanRead);
+    }
+
     private async Task<int> RunAsync(string[] arguments)
     {
         RecordingProtocolHandler http = new("http", async context =>

@@ -308,7 +308,7 @@ internal sealed partial class CurlCommandRunner
             return true;
         }
 
-        FileOpenResult opened = await fileSystem.OpenForReadAsync(uploadFile, CancellationToken.None).ConfigureAwait(false);
+        FileOpenResult opened = await OpenUploadFileAsync(uploadFile).ConfigureAwait(false);
         if (opened.Content is { } content)
         {
             await CloseOrKeepSetUpUploadAsync(opened, content, state).ConfigureAwait(false);

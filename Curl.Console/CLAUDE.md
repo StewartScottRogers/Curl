@@ -332,7 +332,10 @@ transfers running beside it (BL-773).
 The Nth `-T` / `--upload-file` value uploads to the Nth URL (ADR-0051). Its URL is resolved
 by `UploadTransferUrl` before anything else of that transfer: one it cannot parse is exit 3
 with no warning lines. The `-T` file is opened through the runner's `IFileSystem` after the
-before-transfer warning lines and becomes the context's `Upload`; one that cannot be opened
+before-transfer warning lines and becomes the context's `Upload`. Under a `--trace` option the first
+URL's `-T` file is also opened before the trace file: a seekable one is sized and closed again
+(ADR-1175), and one that cannot be sought, as a named pipe cannot, is kept open for its transfer, so it
+is opened once, and closed at the run's end if no transfer took it (BL-6178). One that cannot be opened
 prints `curl: cannot open '<file>'` and the try-help line even under `-s`, is exit 26, and
 stops the run, a `-T` glob match as much as a lone file. When the run's previous transfer
 failed, it reports that transfer's code instead, with the text `CurlEasyErrorText` gives it

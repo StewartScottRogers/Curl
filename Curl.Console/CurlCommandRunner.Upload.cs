@@ -83,13 +83,14 @@ internal sealed partial class CurlCommandRunner
 
     /// <summary>
     /// Takes the running transfer's <c>-T</c> file kept open from a <c>-Z</c> run's first-batch set-up
-    /// (<see cref="RunningTransferState.TakeUploadKeptFromSetup" />), or opens it when none was kept.
+    /// (<see cref="RunningTransferState.TakeUploadKeptFromSetup" />), or takes or makes its open
+    /// (<see cref="OpenUploadFileAsync" />) when none was kept.
     /// </summary>
     /// <param name="uploadFile">The <c>-T</c> file.</param>
     /// <returns>The open, which may have failed.</returns>
     private async ValueTask<FileOpenResult> TakeOrOpenUploadFileAsync(string uploadFile) =>
         Running.TakeUploadKeptFromSetup()
-            ?? await fileSystem.OpenForReadAsync(uploadFile, CancellationToken.None).ConfigureAwait(false);
+            ?? await OpenUploadFileAsync(uploadFile).ConfigureAwait(false);
 
     /// <summary>
     /// Tells whether a <c>-T</c> path that failed to open is a directory curl uploads as an empty stream of
