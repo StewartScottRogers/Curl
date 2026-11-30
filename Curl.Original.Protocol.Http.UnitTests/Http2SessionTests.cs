@@ -231,6 +231,55 @@ public sealed class Http2SessionTests
         Assert.IsFalse(second.HasReceived);
     }
 
+    // Another stream can read this stream's last frame between this one finding its inbox empty and
+    // asking to receive; a read started then would wait for bytes the server never sends (BL-6170).
+    [TestMethod]
+    public async Task ReceiveAsync_WhenTheReceiverWasHandedItsFrameAndNoMoreArrives_ReturnsWithoutReading()
+    {
+        HpackEncoder server = new();
+        PushedBytesConnection connection = new();
+        Http2Session session = new(connection);
+        Http2StreamConnection first = await StartAsync(session, "/1");
+        byte[] pushed = [.. Http2FrameCodec.Serialize(Http2FrameFactory.CreateSettings([])), .. Http2FrameCodec.Serialize(Headers(server, 1, isEndStream: true))];
+        Diagnostics.Arrange("server frames, nothing after them", "SETTINGS, HEADERS 1 end");
+        Diagnostics.Bytes("pushed bytes", pushed);
+        connection.Push(pushed);
+        await session.ReceiveAsync(first, CancellationToken.None);
+        await session.ReceiveAsync(first, CancellationToken.None);
+
+        Task received = session.ReceiveAsync(first, CancellationToken.None).AsTask();
+
+        Diagnostics.Act("received at once, connection reads", string.Join(", ", received.IsCompletedSuccessfully, connection.ReadCount));
+        Diagnostics.Assert("connection reads", 1, connection.ReadCount);
+        Assert.IsTrue(received.IsCompletedSuccessfully);
+        Assert.AreEqual(1, connection.ReadCount);
+    }
+
+    [TestMethod]
+    public async Task ReceiveAsync_TwoWaitsOfOneStreamAndTwoFramesArrive_TheSecondLeavesTheNextFrameUnread()
+    {
+        HpackEncoder server = new();
+        PushedBytesConnection connection = new();
+        Http2Session session = new(connection);
+        Http2StreamConnection first = await StartAsync(session, "/1");
+        Http2StreamConnection second = await StartAsync(session, "/2");
+        connection.Push(Http2FrameCodec.Serialize(Http2FrameFactory.CreateSettings([])));
+        await session.ReceiveAsync(first, CancellationToken.None);
+        Task oneWait = session.ReceiveAsync(first, CancellationToken.None).AsTask();
+        Task otherWait = session.ReceiveAsync(first, CancellationToken.None).AsTask();
+        byte[] pushed = [.. Http2FrameCodec.Serialize(Headers(server, 1, isEndStream: true)), .. Http2FrameCodec.Serialize(Headers(server, 3, isEndStream: true))];
+        Diagnostics.Arrange("frames pushed in one read while stream 1 waits twice", "HEADERS 1 end, HEADERS 3 end");
+        Diagnostics.Bytes("pushed bytes", pushed);
+
+        connection.Push(pushed);
+        await Task.WhenAll(oneWait, otherWait);
+
+        Diagnostics.Act("received by stream 1 and stream 3", string.Join(", ", first.HasReceived, second.HasReceived));
+        Diagnostics.Assert("stream 3 received", false, second.HasReceived);
+        Assert.IsTrue(first.HasReceived);
+        Assert.IsFalse(second.HasReceived);
+    }
+
     [TestMethod]
     public async Task ReceiveAsync_TwoStreamsWaitingForOneFrame_OneReadsItAndTheOtherReturns()
     {

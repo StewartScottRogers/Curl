@@ -268,6 +268,7 @@ internal sealed class Http2Session : IHttpStreamSession, IConnectionSession
     {
         while (true)
         {
+            Task read;
             await frameLock.WaitAsync(cancellationToken).ConfigureAwait(false);
             try
             {
@@ -275,13 +276,15 @@ internal sealed class Http2Session : IHttpStreamSession, IConnectionSession
                 {
                     return await OpenStreamAsync(receiver, fields, isEndStream, cancellationToken).ConfigureAwait(false);
                 }
+
+                read = BeginReadTowardsNextFrame(cancellationToken);
             }
             finally
             {
                 frameLock.Release();
             }
 
-            await ReceiveAsync(null, cancellationToken).ConfigureAwait(false);
+            await RouteNextFrameAsync(read, null, cancellationToken).ConfigureAwait(false);
         }
     }
 
@@ -390,12 +393,13 @@ internal sealed class Http2Session : IHttpStreamSession, IConnectionSession
     }
 
     /// <summary>
-    /// Waits for more of the connection's next frame, then, once it is whole and unless another
-    /// stream has read it or already handed <paramref name="receiver" /> a frame, reads it and
-    /// hands it to the stream it belongs to: the header blocks of every stream are decoded here,
-    /// in the order they arrive, as HPACK requires, and frames for a stream no longer open are
-    /// dropped. A reset of another stream goes to that stream while it is open, and is dropped
-    /// after.
+    /// Returns at once when <paramref name="receiver" /> has already been handed a frame.
+    /// Otherwise waits for more of the connection's next frame, then, once it is whole and unless
+    /// another stream has read it or handed <paramref name="receiver" /> a frame meanwhile, reads
+    /// it and hands it to the stream it belongs to: the header blocks of every stream are decoded
+    /// here, in the order they arrive, as HPACK requires, and frames for a stream no longer open
+    /// are dropped. A reset of another stream goes to that stream while it is open, and is
+    /// dropped after.
     /// </summary>
     /// <param name="receiver">The stream reading, or <see langword="null" /> for none.</param>
     /// <param name="cancellationToken">Cancels the wait and the read; a frame not yet whole stays to be read.</param>
@@ -404,8 +408,34 @@ internal sealed class Http2Session : IHttpStreamSession, IConnectionSession
     /// <exception cref="HttpTransferException">A header block did not decode (exit 16).</exception>
     internal async ValueTask ReceiveAsync(Http2StreamConnection? receiver, CancellationToken cancellationToken)
     {
+        Task read;
+        await frameLock.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            read = receiver?.HasReceived == true ? Task.CompletedTask : BeginReadTowardsNextFrame(cancellationToken);
+        }
+        finally
+        {
+            frameLock.Release();
+        }
+
+        await RouteNextFrameAsync(read, receiver, cancellationToken).ConfigureAwait(false);
+    }
+
+    // Called holding the lock. Frames are routed only under it, so a read begun or joined under it
+    // cannot miss the frame its caller is waiting for: no other stream can take that frame between
+    // the caller's check and the wait (BL-6170).
+    private Task BeginReadTowardsNextFrame(CancellationToken cancellationToken)
+    {
         connectionFailure?.Throw();
-        await incoming.ReadTowardsNextFrameAsync(cancellationToken).ConfigureAwait(false);
+        return incoming.ReadTowardsNextFrameAsync(cancellationToken);
+    }
+
+    // Waits for the read, then routes the next frame unless another stream has read it or has
+    // handed the receiver a frame meanwhile.
+    private async ValueTask RouteNextFrameAsync(Task read, Http2StreamConnection? receiver, CancellationToken cancellationToken)
+    {
+        await read.ConfigureAwait(false);
         await frameLock.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
