@@ -40,28 +40,38 @@ The release diff from 8.22.0, built locally with the fixed tool, shows `protocol
 2 (`smb`, `smbs`) and `behaviour` added 67, removed 1, changed 418. Options, features,
 write-out, exit codes and environment are unchanged.
 
-### The reference build has already moved
+### The reference builds
 
-This machine's Windows reference curl reports
-`curl 8.23.0 (Windows) libcurl/8.23.0 Schannel zlib/1.3.2 WinIDN WinLDAP`, Release-Date
-2026-10-14. Its protocols are `dict file ftp ftps gopher gophers http https imap imaps ipfs
-ipns ldap ldaps mqtt mqtts pop3 pop3s smtp smtps telnet tftp ws wss`. The reference answers
-are:
+The gap office's Windows reference is Git for Windows' Schannel curl
+(`Get-GapReferenceCurlPath`: `<Git>\ucrt64\bin\curl.exe`, the lookup `Record-CurlExchange.ps1`
+uses too). On this machine, with Git 2.56.0.windows.2, it is still
+`curl 8.22.0 (x86_64-w64-mingw32) libcurl/8.22.0 Schannel ...`. Git for Windows 2.56.0.windows.3
+(2026-10-22) and every later release ship curl 8.23.0, and the latest is 2.56.1.windows.2
+(2026-11-30). As in ADR-0479, the machine's Git is upgraded before the gap run, so the
+reference matches the target.
+
+Windows' own `C:\Windows\System32\curl.exe` is already 8.23.0
+(`curl 8.23.0 (Windows) libcurl/8.23.0 Schannel zlib/1.3.2 WinIDN WinLDAP`, Release-Date
+2026-10-14), and it was used for the measurements in this ADR. It is not the gap reference, and
+its feature set differs (no brotli, zstd, libssh2 or libpsl). Its protocols are `dict file
+ftp ftps gopher gophers http https imap imaps ipfs ipns ldap ldaps mqtt mqtts pop3 pop3s smtp
+smtps telnet tftp ws wss`, and it answered:
 
 - `curl smb://127.0.0.1:1/share/x`: `curl: (1) Protocol "smb" not supported`, exit 1.
 - `--proto =smb`: `curl: unrecognized protocol 'smb'` and then the `--proto` usage lines,
   exit 2.
 
-While the target stays at 8.22.0, every Windows reference probe compares against a
-different release, which is the mismatch ADR-0479 decision 1 was written to avoid.
+Those answers come from curl's own tool code, so the Git for Windows 8.23.0 build is expected to
+give them too. They are re-measured against it once Git is upgraded.
 
 ## Decision
 
 Curl and the gap office retarget to curl 8.23.0 now.
 
-1. **Why.** Curl is complete against 8.22.0, and the platform's reference curl is already
-   8.23.0. Staying behind leaves the gap office measuring against documents only, and it
-   leaves Curl offering a protocol that the curl it replaces no longer has.
+1. **Why.** Curl is complete against 8.22.0, and every current Git for Windows release ships
+   curl 8.23.0, as does Windows itself. Staying behind means the next routine Git update
+   leaves the gap office measuring against documents only, and it leaves Curl offering a
+   protocol that the curl it replaces no longer has.
 2. **SMB becomes an extended protocol (ADR-0999).** `smb` and `smbs` leave curl's protocol
    set: `-V`, `--proto`, the engine's original handlers and libcurl's protocol list. With
    `CURL_EXTENSIONS=0`, Curl answers exactly as 8.23.0 does (exit 1, exit 2). The working
@@ -76,7 +86,10 @@ Curl and the gap office retarget to curl 8.23.0 now.
       commit. SMB leaves curl's protocol set in a separate task.
    2. The upstream test data is re-vendored at `curl-8_23_0`.
    3. The no-clobber naming and the `CURL_GLOBAL_WINSOCK` rename follow, as their own tasks.
-   4. `Gap/Baselines/target.json` becomes `8.23.0`. The release watch's `scope: newest`
+   4. The machine's Git for Windows is upgraded to 2.56.0.windows.3 or later, so the gap run's
+      and `Record-CurlExchange.ps1`'s reference is curl 8.23.0. This needs an administrator
+      prompt on Stewart's machine.
+   5. `Gap/Baselines/target.json` becomes `8.23.0`. The release watch's `scope: newest`
       findings turn into `scope: target` findings, a gap run measures all three platforms,
       and `Close GF-####` tasks are filed. This step is interactive only, because it
       writes `Gap/`.
@@ -84,7 +97,7 @@ Curl and the gap office retarget to curl 8.23.0 now.
    that says "as curl 8.22.0 does" stays true of what was measured. It is rewritten only
    when 8.23.0 is shown to answer differently.
 5. **Linux and macOS** keep the tarball-built OpenSSL references of ADR-0505.
-   `gap-platforms.yml` builds whatever `target.json` names, so they move with step 3.4.
+   `gap-platforms.yml` builds whatever `target.json` names, so they move with step 3.5.
 
 ## Follow-up tasks
 
