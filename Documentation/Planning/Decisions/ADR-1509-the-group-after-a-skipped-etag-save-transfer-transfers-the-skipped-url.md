@@ -49,9 +49,45 @@ transfer with no URL, and the run ends with exit 3; no later URL is requested (c
 - The transfer that took the URL uploads only the first `-T` match, and on Windows its `-w` line
   feeds are CR LF when it wrote nothing to standard output, as no later URL switches it to binary.
 
-## Not copied yet
+## The `-D` file of a transfer with no URL (BL-6171, without `-Z`)
 
-Under `-Z`, a skipped glob of several URLs: curl reports the transfers with no URL as
-`curl: (3) No URL set`, with `%{xfer_id}` counting on, and Curl reports none. Without `-Z`, curl
-also opens the `-D` file of a group that gets a transfer with no URL, and Curl does not. Each is a
-task of its own.
+curl sets a `-D` file up before it finds no URL (measured on Windows against curl 8.22.0,
+2026-11-29). Curl copies it:
+
+- After its ETag files, each group that gets a transfer with no URL has its `-D` file opened and
+  closed: created or truncated for a later group, and appended to for the group that transferred the
+  skipped URL, so that transfer's header lines stay. A group skipped for its `--etag-save` file
+  leaves its `-D` file alone.
+- A `-D` file that cannot be opened, or whose `--create-dirs` directory cannot be made, is reported
+  at once and no later group is set up. Each transfer already set up, the failing one included, then
+  fails with `curl: (23) Failed writing received data to disk/application`, prints `%{xfer_id}` -1
+  and adds nothing to the `--libcurl` source, and the run ends with exit 23.
+
+## The same under `-Z` (BL-6172)
+
+Under `-Z` the transfers with no URL are ordinary transfers of the run that fail at once (curl
+8.22.0, measured on Windows, 2026-11-29). Curl copies it:
+
+- The group that took the URL and each later one get one, unless its `--etag-save` file cannot be
+  created. Each takes the next `%{xfer_id}`, prints `curl: (3) No URL set`, and adds nothing to the
+  `--libcurl` source. It counts in the progress meter's `Xfers`.
+- All are set up (ETag files, then `-D`) as soon as the taking transfer is added, however low
+  `--parallel-max` is. Then each takes a slot as any transfer does, so they are reported in
+  completion order.
+- After a `--fail-early` failure, one past the run's first `--parallel-max` transfers is not
+  performed: it prints `%{xfer_id}` -1 and the first failure's code and text, and so does each later
+  one.
+- A `-D` file that cannot be opened ends the setup, and every transfer not yet started, the failing
+  one included, prints `%{xfer_id}` -1 and exit 23.
+
+## Not copied
+
+- When the run has already started transfers before that `-D` failure (the skipped URL is past the
+  first batch), curl 8.22.0 never ends: it printed the failing group's `-w` text for ever, with
+  `%{xfer_id}` counting on, until it was stopped (measured on Windows, 2026-11-29, BL-6172). Curl
+  does not copy an endless loop, which no script can depend on: it reports the transfers with no URL
+  as above and ends with exit 23.
+- Two timing differences come from Curl's `-Z` run in general, not from these transfers: a
+  `--fail-early` failure aborts a running transfer about a second later (ADR-0127), so a response
+  that arrives sooner is kept where curl aborted it, and the progress meter may draw its first lines
+  before the failure lines.

@@ -60,12 +60,15 @@ internal sealed partial class CurlCommandRunner
 
     /// <summary>
     /// Closes what the run kept open across its groups, whatever its outcome: the connection cache,
-    /// then the <c>--ssl-sessions</c> file, saved, then the <c>-v</c> and trace output.
+    /// then the <c>--ssl-sessions</c> file, saved, then the <c>-v</c> and trace output; before them, the <c>-T</c>
+    /// and <c>-F</c> files kept open from before the trace file opened that nothing took.
     /// </summary>
     /// <param name="firstGroup">The first option group, which holds the global <c>--ssl-sessions</c>.</param>
-    /// <returns>A task that completes when all three are closed.</returns>
+    /// <returns>A task that completes when all are closed.</returns>
     private async Task CloseRunAsync(CommandLineOptions firstGroup)
     {
+        await CloseUploadNoTransferTookFromTraceSizingAsync().ConfigureAwait(false);
+        await CloseFormFilesNoBuildTookFromTraceSizingAsync().ConfigureAwait(false);
         await (runConnectionCache?.DisposeAsync() ?? ValueTask.CompletedTask).ConfigureAwait(false);
         await WriteTlsSessionLinesAsync(firstGroup, (sessions, options) => TlsSessionFileLines.Save(sessions, options, runsOnWindows)).ConfigureAwait(false);
         await transferEventOutput.DisposeAsync().ConfigureAwait(false);

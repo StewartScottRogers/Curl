@@ -1,3 +1,5 @@
+using System.Threading.Channels;
+
 namespace Curl.Console;
 
 /// <summary>
@@ -15,6 +17,12 @@ internal sealed class ParallelTransferQueue(int maxRunning)
 
     /// <summary>The transfers started, ended or not.</summary>
     private readonly List<Task> started = [];
+
+    /// <summary>The added transfer held until the next one is set up; <see langword="null" /> while none is.</summary>
+    private TaskCompletionSource? heldAddedTransfer;
+
+    /// <summary>The ended transfers waiting for their turn to report (<see cref="WaitForReportTurnAsync" />), in the order they ended.</summary>
+    private readonly Channel<TaskCompletionSource> awaitingReportTurn = Channel.CreateUnbounded<TaskCompletionSource>();
 
     /// <summary>
     /// Gets a value indicating whether fewer than the maximum transfers are counted as running, a
@@ -58,6 +66,43 @@ internal sealed class ParallelTransferQueue(int maxRunning)
         started.Add(transfer);
     }
 
+    /// <summary>
+    /// Holds the transfer about to be added until <see cref="ReleaseAddedTransfer" />, which each wait for a
+    /// transfer to end also calls, as curl 8.22.0 sets the next transfer up before it performs the one it has
+    /// just added (BL-6166).
+    /// </summary>
+    /// <returns>A task the transfer awaits before it is performed.</returns>
+    internal Task HoldAddedTransfer()
+    {
+        heldAddedTransfer = new TaskCompletionSource();
+        return heldAddedTransfer.Task;
+    }
+
+    /// <summary>
+    /// Lets the transfer <see cref="HoldAddedTransfer" /> holds, if any, be performed, running it until it first
+    /// waits before this returns.
+    /// </summary>
+    internal void ReleaseAddedTransfer()
+    {
+        TaskCompletionSource? held = heldAddedTransfer;
+        heldAddedTransfer = null;
+        held?.SetResult();
+    }
+
+    /// <summary>
+    /// Asks, for a transfer <see cref="HoldAddedTransfer" /> held that has now ended, for its turn to report. The
+    /// queue gives one turn each time it waits for a transfer to end, to the one that ended first, as curl 8.22.0
+    /// handles one ended transfer, adds the next and sets up the one after before it handles another, so the next
+    /// transfer's setup warning is not preceded by more reports than curl writes (BL-6176, ADR-1522).
+    /// </summary>
+    /// <returns>A task the ended transfer awaits before it reports; it then ends.</returns>
+    internal Task WaitForReportTurnAsync()
+    {
+        TaskCompletionSource turn = new();
+        awaitingReportTurn.Writer.TryWrite(turn);
+        return turn.Task;
+    }
+
     /// <summary>Waits for every started transfer to end.</summary>
     /// <returns>A task that completes when they have, faulted if one did.</returns>
     internal async Task WhenAllEndedAsync()
@@ -70,10 +115,36 @@ internal sealed class ParallelTransferQueue(int maxRunning)
         await Task.WhenAll(started).ConfigureAwait(false);
     }
 
-    /// <summary>Runs <see cref="BeforeEachWait" />, then waits for a running transfer to end and stops counting it.</summary>
+    /// <summary>
+    /// Releases any held transfer and runs <see cref="BeforeEachWait" />, then waits for a running transfer to
+    /// end, giving a report turn if need be, and stops counting it.
+    /// </summary>
     private async Task WaitForOneToEndAsync()
     {
+        ReleaseAddedTransfer();
         BeforeEachWait();
-        running.Remove(await Task.WhenAny(running).ConfigureAwait(false));
+        Task<Task> oneEnded = Task.WhenAny(running);
+        await GiveReportTurnUnlessOneEndsFirstAsync(oneEnded).ConfigureAwait(false);
+        running.Remove(await oneEnded.ConfigureAwait(false));
+    }
+
+    /// <summary>
+    /// Waits until a running transfer has ended or one asks for its report turn, and in the second case gives the
+    /// turn to the first that asked, whose report then ends it.
+    /// </summary>
+    /// <param name="oneEnded">Completes when a running transfer has ended.</param>
+    /// <returns>A task that completes when a transfer has ended or a turn is given.</returns>
+    private async Task GiveReportTurnUnlessOneEndsFirstAsync(Task oneEnded)
+    {
+        using CancellationTokenSource stopListening = new();
+        Task turnAsked = awaitingReportTurn.Reader.WaitToReadAsync(stopListening.Token).AsTask();
+        await Task.WhenAny(oneEnded, turnAsked).ConfigureAwait(false);
+        if (!oneEnded.IsCompleted)
+        {
+            TaskCompletionSource turn = await awaitingReportTurn.Reader.ReadAsync(CancellationToken.None).ConfigureAwait(false);
+            turn.SetResult();
+        }
+
+        await stopListening.CancelAsync().ConfigureAwait(false);
     }
 }

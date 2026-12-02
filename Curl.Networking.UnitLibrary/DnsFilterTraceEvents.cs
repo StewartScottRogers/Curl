@@ -13,9 +13,11 @@ namespace Curl.Networking;
 /// <c>Trying</c> line of a host's dial, the chain's connecting brackets <c>Established connection</c>,
 /// and a dial that fails ends with the exit 7 it returns. A name the resolver answered nothing for
 /// brackets <c>Could not resolve: &lt;host&gt;:&lt;port&gt;</c> with the negative cache entry before
-/// it and the exit 6 after it, up to <c>[DNS] [1] shutdown async</c> (measured, BL-1157 Notes). A
-/// negative DNS cache entry is preceded by <c>[DNS] cache entry does not have type=&lt;type&gt;
-/// addresses</c> and its last <c>Could not resolve: &lt;host&gt;</c> followed by the exit 6 alone;
+/// it and the exit code after it, up to <c>[DNS] [1] shutdown async</c> (measured, BL-1157 Notes):
+/// 5 once <c>Could not resolve proxy:</c> named the unresolved name a proxy (measured, BL-6168
+/// Notes), else 6. A negative DNS cache entry is preceded by <c>[DNS] cache entry does not have
+/// type=&lt;type&gt; addresses</c> and its last <c>Could not resolve: &lt;host&gt;</c> followed by
+/// the exit code alone;
 /// a name the resolver answered writes <c>[DNS] resolve complete for &lt;host&gt;:&lt;port&gt;</c>
 /// before <c>Host &lt;host&gt;:&lt;port&gt; was resolved.</c> and <c>[DNS] [1] shutdown async</c>
 /// after a refused dial's exit 7 (measured, BL-1181 Notes).
@@ -41,11 +43,13 @@ internal sealed class DnsFilterTraceEvents(
     private const string TryingPrefix = "  Trying ";
     private const string FailedToConnectPrefix = "Failed to connect to ";
     private const string CouldNotResolvePrefix = "Could not resolve: ";
+    private const string CouldNotResolveProxyPrefix = "Could not resolve proxy: ";
     private const string NegativeEntryLine = "Negative DNS entry";
 
     private bool _foundInCache;
     private bool _negativeEntry;
     private bool _resolvedAsynchronously;
+    private CurlExitCode _resolveFailureExitCode = CurlExitCode.CouldntResolveHost;
 
     /// <summary>
     /// Gives the <c>-v</c> line curl writes after <c>Could not resolve host:</c> once a name its
@@ -139,12 +143,17 @@ internal sealed class DnsFilterTraceEvents(
 
     // The lines curl writes after the given one. A name found in the DNS cache was not resolved
     // asynchronously; one that was is shut down after the filter's exit 7 and destroyed after
-    // "closing connection #N" (AsyncResolveTeardownTraceEvents).
+    // "closing connection #N" (AsyncResolveTeardownTraceEvents). An unresolved proxy's own line
+    // makes the resolve failure that follows exit 5.
     private void ReportAfter(string text)
     {
         if (text == $"Hostname {host} was found in DNS cache")
         {
             _foundInCache = true;
+        }
+        else if (text.StartsWith(CouldNotResolveProxyPrefix, StringComparison.Ordinal))
+        {
+            _resolveFailureExitCode = CurlExitCode.CouldntResolveProxy;
         }
         else if (writesDialProgress && text.StartsWith(TryingPrefix, StringComparison.Ordinal))
         {
@@ -167,7 +176,7 @@ internal sealed class DnsFilterTraceEvents(
     }
 
     // A negative DNS cache entry's "Could not resolve" lines pass on, and its last, naming the host
-    // alone, ends with the filter's exit 6 and no asynchronous resolve to shut down (measured,
+    // alone, ends with the filter's exit code and no asynchronous resolve to shut down (measured,
     // BL-1181 Notes); any other is a failed resolve's.
     private void ReportCouldNotResolve(string text)
     {
@@ -184,7 +193,7 @@ internal sealed class DnsFilterTraceEvents(
         }
     }
 
-    // curl caches the name as negative, writes its own line, and its filter returns exit 6 and
+    // curl caches the name as negative, writes its own line, and its filter returns the exit code and
     // shuts its asynchronous resolve down; the resolve is destroyed after "closing connection #N"
     // (AsyncResolveTeardownTraceEvents).
     private void ReportResolveFailed(string text)
@@ -197,9 +206,10 @@ internal sealed class DnsFilterTraceEvents(
 
     private void ReportResolveError()
     {
-        inner.ReportInfo("[DNS] error resolving: 6");
-        inner.ReportInfo("[DNS] Curl_conn_connect(block=0) -> 6, done=0");
-        inner.ReportInfo("[DNS] Curl_conn_connect(), filter returned 6");
+        var exitCode = (int)_resolveFailureExitCode;
+        inner.ReportInfo($"[DNS] error resolving: {exitCode}");
+        inner.ReportInfo($"[DNS] Curl_conn_connect(block=0) -> {exitCode}, done=0");
+        inner.ReportInfo($"[DNS] Curl_conn_connect(), filter returned {exitCode}");
     }
 
     /// <inheritdoc />

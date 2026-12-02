@@ -227,7 +227,8 @@ a tunnelling or SOCKS proxy (`ResolveProxyAsync`, naming `proxy`), a SOCKS4 or S
 (`ResolveForSocksAsync`, after which the handshake writes no line of its own; an answer with no IPv4
 address is unresolved to SOCKS4), and a CONNECT-UDP proxy or QUIC destination when no TCP attempt
 takes part in the transfer (`QuicResolveFailureEvents`: `--http3-only`; under `--http3` the TCP
-attempt writes them).
+attempt writes them). Where `DnsFilterTraceEvents` brackets a proxy's failed resolve, its `[DNS]`
+lines say exit 5, not 6 (BL-6168).
 Per ADR-0117 (BL-510) each `ConnectAsync` runs its resolve, dials, tunnel and TLS handshakes under
 one limit, the constructor's `connectTimeout` (`CurlComposition.ConnectTimeoutOf`: `--connect-timeout`,
 or a smaller `-m`), else `DefaultConnectTimeout` (300 s), on its `TimeProvider`; when it passes the

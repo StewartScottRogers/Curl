@@ -1,6 +1,7 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Runtime.InteropServices;
 using Curl.Cli;
+using Curl.Core.FileSystem;
 using Curl.Protocol.Abstractions;
 using Microsoft.Win32.SafeHandles;
 
@@ -89,8 +90,8 @@ internal static partial class RawByteFileName
 
     /// <summary>
     /// The runtime's <c>open</c> flags for <paramref name="mode" />. It has no <c>O_APPEND</c>, so
-    /// <see cref="FileWriteMode.Append" /> opens without truncating and the stream seeks to the end,
-    /// as <see cref="FileMode.Append" /> does.
+    /// <see cref="FileWriteMode.Append" /> opens without truncating and
+    /// <see cref="OpenUnderRawBytes" /> seeks to the end before each write.
     /// </summary>
     /// <param name="mode">How existing content is treated.</param>
     /// <returns>The flags.</returns>
@@ -110,7 +111,12 @@ internal static partial class RawByteFileName
     /// <returns>The status.</returns>
     internal static FileAccessStatus StatusFor(int errno) => StatusesByErrno.GetValueOrDefault(errno, FileAccessStatus.IoError);
 
-    /// <summary>Opens the NUL-terminated name <paramref name="path" /> with the runtime's <c>open</c>.</summary>
+    /// <summary>
+    /// Opens the NUL-terminated name <paramref name="path" /> with the runtime's <c>open</c>, an
+    /// <see cref="FileWriteMode.Append" /> as an unbuffered <see cref="EndAppendingStream" />, so each
+    /// write goes to the file's current end (ADR-1520). A file that cannot seek, such as a named
+    /// pipe, has no length to ask for and opens with length 0.
+    /// </summary>
     /// <param name="path">The name's raw bytes and a NUL.</param>
     /// <param name="mode">How existing content is treated.</param>
     /// <param name="createMode">The permissions a created file gets, before the umask.</param>
@@ -134,13 +140,12 @@ internal static partial class RawByteFileName
             return FileOpenResult.Failed(StatusFor(errno));
         }
 
-        FileStream stream = new(new SafeFileHandle(descriptor, ownsHandle: true), FileAccess.Write);
-        if (mode == FileWriteMode.Append)
-        {
-            stream.Seek(0, SeekOrigin.End);
-        }
+        SafeFileHandle handle = new(descriptor, ownsHandle: true);
+        Stream stream = mode == FileWriteMode.Append
+            ? new EndAppendingStream(new FileStream(handle, FileAccess.Write, bufferSize: 1)) // 1: no buffer.
+            : new FileStream(handle, FileAccess.Write);
 
-        return FileOpenResult.Opened(stream, stream.Length, null);
+        return FileOpenResult.Opened(stream, stream.CanSeek ? stream.Length : 0, null);
     }
 
     /// <summary>

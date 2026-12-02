@@ -196,6 +196,70 @@ public sealed class CurlCommandRunnerEtagSkippedTransferTests
         Assert.AreEqual("0\r\n3\r\n", StandardOutputText);
     }
 
+    [TestMethod]
+    public async Task RunAsync_SkippedGlobWithHeaderFileInALaterGroup_TheExistingFileIsLeftEmpty()
+    {
+        files.ExistingContent["hdr.txt"] = "OLD\n"u8.ToArray();
+
+        int exitCode = await RunAsync(
+            "--etag-save", "nodir/x", Base + "{a,a2}", "--next", "-s", Base + "b",
+            "--next", "-s", "-D", "hdr.txt", Base + "d");
+
+        Diagnostics.Assert("exit code", 3, exitCode);
+        Diagnostics.Assert("hdr.txt length", 0, files.Written["hdr.txt"].ToArray().Length);
+        Assert.AreEqual(3, exitCode);
+        Assert.AreEqual("/{a,a2}", Uri.UnescapeDataString(Paths()));
+        Assert.AreEqual(0, files.Written["hdr.txt"].ToArray().Length);
+    }
+
+    [TestMethod]
+    public async Task RunAsync_SkippedGlobHeaderFiles_TheTakingGroupAppendsAndALaterGroupTruncates()
+    {
+        // The in-memory file system keeps a file's old content only when it is opened to append.
+        files.ExistingContent["taking.txt"] = "OLD"u8.ToArray();
+        files.ExistingContent["later.txt"] = "OLD"u8.ToArray();
+
+        await RunAsync(
+            "--etag-save", "nodir/x", Base + "{a,b}",
+            "--next", "-s", "-D", "taking.txt", Base + "c",
+            "--next", "-s", "--fail-early", "-D", "later.txt", Base + "d",
+            "--next", "-s", "--etag-save", "nodir/x", "-D", "skipped.txt", Base + "e",
+            "--next", "-s", "-D", "-", Base + "f");
+
+        Diagnostics.Bytes("taking.txt", files.Written["taking.txt"].ToArray());
+        Diagnostics.Bytes("later.txt", files.Written["later.txt"].ToArray());
+        CollectionAssert.AreEqual("OLD"u8.ToArray(), files.Written["taking.txt"].ToArray());
+        Assert.AreEqual(0, files.Written["later.txt"].ToArray().Length);
+        Assert.IsFalse(files.Written.ContainsKey("skipped.txt"));
+        Assert.IsFalse(files.Written.ContainsKey("-"));
+    }
+
+    [TestMethod]
+    [DataRow("nodir/h", false, "curl: Failed to open nodir/h")]
+    [DataRow("blocked/h", true, "curl: Error creating directory blocked")]
+    public async Task RunAsync_SkippedGlobUnopenableHeaderFile_EndsEveryTransferSetUpWithExit23(
+        string headerFile, bool createDirectories, string firstLine)
+    {
+        files.UnwritablePaths.Add("nodir/h");
+        files.UncreatableDirectories.Add("blocked");
+
+        int exitCode = await RunAsync(
+            "--libcurl", "lc.c", "-sS", "--etag-save", "nodir/x", Base + "{a,b}",
+            "--next", "-sS", "-w", "2[%{urlnum} %{xfer_id} %{exitcode}]", Base + "c",
+            "--next", "-sS", createDirectories ? "--create-dirs" : "--no-create-dirs", "-D", headerFile,
+            "-w", "3[%{xfer_id} %{conn_id} %{exitcode}]", Base + "d",
+            "--next", "-sS", "-D", "never.txt", "-w", "never", Base + "e");
+
+        Diagnostics.Assert("exit code", 23, exitCode);
+        Assert.AreEqual(23, exitCode);
+        Assert.AreEqual("/{a,b}2[0 0 0]2[0 -1 23]3[-1 -1 23]", Uri.UnescapeDataString(StandardOutputText));
+        Assert.StartsWith(firstLine, StandardErrorText);
+        Assert.AreEqual(2, Occurrences(StandardErrorText, "curl: (23) Failed writing received data to disk/application\n"));
+        Assert.AreEqual(0, Occurrences(StandardErrorText, "curl: (3) "));
+        Assert.IsFalse(files.Written.ContainsKey("never.txt"));
+        Assert.AreEqual(1, Occurrences(LibcurlSource(), PerformLine));
+    }
+
     private const string PerformLine = "  result = curl_easy_perform(curl);";
 
     private static int Occurrences(string text, string part) => text.Split(part).Length - 1;

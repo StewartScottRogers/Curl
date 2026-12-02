@@ -140,6 +140,12 @@ internal sealed class RunningTransferState(
     internal int? ReceivedResponseCode { get; set; }
 
     /// <summary>
+    /// Gets or sets whether a <c>-Z --fail-early</c> run had failed when the transfer connected, so it is aborted
+    /// as it connects and reports one connection, as curl 8.22.0 does (BL-6186).
+    /// </summary>
+    internal bool ConnectedAfterEarlyFailure { get; set; }
+
+    /// <summary>
     /// Gets or sets what records whether the transfer's handler reported it past connect or open, and
     /// the status lines its byte reports draw; a new one for each attempt. The first is only a placeholder.
     /// </summary>
@@ -192,6 +198,42 @@ internal sealed class RunningTransferState(
     /// or it was already printed.
     /// </summary>
     internal string? OutputFileOpenWarning { get; set; }
+
+    /// <summary>
+    /// Gets or sets the <c>-D</c> file opened while a <c>-Z</c> run's first batch was set up and kept open for the
+    /// transfer because it cannot be sought, as a named pipe cannot, whose reader a close would end;
+    /// <see langword="null" /> when none was kept or it has been taken (<see cref="TakeHeaderStreamKeptFromSetup" />).
+    /// </summary>
+    internal Stream? HeaderStreamKeptFromSetup { get; set; }
+
+    /// <summary>
+    /// Takes <see cref="HeaderStreamKeptFromSetup" />, which the caller then closes.
+    /// </summary>
+    /// <returns>The stream, or <see langword="null" /> when there is none to take.</returns>
+    internal Stream? TakeHeaderStreamKeptFromSetup()
+    {
+        Stream? kept = HeaderStreamKeptFromSetup;
+        HeaderStreamKeptFromSetup = null;
+        return kept;
+    }
+
+    /// <summary>
+    /// Gets or sets the open of the <c>-T</c> file made while a <c>-Z</c> run's first batch was set up and kept for
+    /// the transfer because the file cannot be sought, as a named pipe cannot, whose writer a close would end;
+    /// <see langword="null" /> when none was kept or it has been taken (<see cref="TakeUploadKeptFromSetup" />).
+    /// </summary>
+    internal FileOpenResult? UploadKeptFromSetup { get; set; }
+
+    /// <summary>
+    /// Takes <see cref="UploadKeptFromSetup" />, whose file the caller then closes.
+    /// </summary>
+    /// <returns>The open, or <see langword="null" /> when there is none to take.</returns>
+    internal FileOpenResult? TakeUploadKeptFromSetup()
+    {
+        FileOpenResult? kept = UploadKeptFromSetup;
+        UploadKeptFromSetup = null;
+        return kept;
+    }
 
     /// <summary>
     /// Gets or sets the transfer's <c>-o</c> file, which <see cref="OutputFileOpenFailureTransferEvents" /> asks

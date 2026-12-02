@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using Curl.Engine;
 using Curl.Protocol.Abstractions;
 
@@ -5,9 +6,10 @@ namespace Curl.Console;
 
 /// <summary>
 /// The state of one <c>-Z</c> run (ADR-0127): the queue that keeps up to <c>--parallel-max</c>
-/// transfers running, the first failure in completion order, which is the run's exit code, and what
-/// <c>--fail-early</c> leaves to report once every running transfer has ended. Its members are called
-/// holding the run's <see cref="WriteGate" />, or from the one flow that starts the transfers.
+/// transfers running, the first failure in completion order, which is the run's exit code, the reports of
+/// the transfers <c>--fail-early</c> has aborted until all of them have ended, and the reports left for the
+/// end of the run. Its members are called holding the run's <see cref="WriteGate" />, or from the one flow
+/// that starts the transfers.
 /// </summary>
 /// <param name="maxRunning">The <c>--parallel-max</c> limit.</param>
 /// <param name="maxPerHost">The <c>--parallel-max-host</c> limit; zero for none.</param>
@@ -86,7 +88,10 @@ internal sealed class ParallelRun(int maxRunning, int maxPerHost, bool parallelI
     /// </summary>
     internal ParallelTransferMulti? Transfers { get; init; }
 
-    /// <summary>Gets the token every transfer of the run is aborted through.</summary>
+    /// <summary>
+    /// Gets the token the run's <c>--fail-early</c> abort cancels; a performed transfer is aborted through its own
+    /// token (<see cref="AbortOf" />), which follows this one once the transfer is not connecting.
+    /// </summary>
     internal CancellationToken AbortToken => abort.Token;
 
     /// <summary>
@@ -96,8 +101,89 @@ internal sealed class ParallelRun(int maxRunning, int maxPerHost, bool parallelI
     /// </summary>
     internal static readonly TimeSpan AbortDelay = TimeSpan.FromSeconds(1);
 
-    /// <summary>Gets a value indicating whether <c>--fail-early</c> has aborted the running transfers.</summary>
+    /// <summary>
+    /// Each performed transfer's part in the abort (<see cref="AbortOf" />), until the transfer ends
+    /// (<see cref="LeaveAbort" />).
+    /// </summary>
+    private readonly ConditionalWeakTable<RunningTransferState, ParallelTransferAbort> transferAborts = [];
+
+    /// <summary>
+    /// The reports of aborted transfers not yet written (<see cref="HoldAbortedReport" />), with the transfer
+    /// number they are ordered by.
+    /// </summary>
+    private readonly List<(long TransferId, Func<Task> Report)> abortedReports = [];
+
+    /// <summary>Gets a value indicating whether the <c>--fail-early</c> abort has come (<see cref="HasAborted" />).</summary>
     internal bool IsAborted => abort.IsCancellationRequested;
+
+    /// <summary>
+    /// Gets a transfer's part in the <c>--fail-early</c> abort, the same one for each of its attempts, whose
+    /// token its attempts are cancelled through.
+    /// </summary>
+    /// <param name="transfer">The transfer's state.</param>
+    /// <returns>The transfer's abort.</returns>
+    internal ParallelTransferAbort AbortOf(RunningTransferState transfer) =>
+        transferAborts.GetValue(transfer, _ => new ParallelTransferAbort(stopStarts.Token, abort.Token, transfer));
+
+    /// <summary>
+    /// Tells whether <c>--fail-early</c> has aborted a transfer that is ending: the run is aborted and the
+    /// transfer is not ending while still connecting, which curl 8.22.0 reports with its own result (BL-6167),
+    /// or the transfer was aborted as it connected (<see cref="HasAbortedAheadOfTheDelay" />).
+    /// </summary>
+    /// <param name="transfer">The transfer's state.</param>
+    /// <returns><see langword="true" /> when it is reported as aborted.</returns>
+    internal bool HasAborted(RunningTransferState transfer) =>
+        HasAbortedAheadOfTheDelay(transfer) || (IsAborted && !AbortOf(transfer).IsConnecting);
+
+    /// <summary>
+    /// Tells whether a transfer that is ending was aborted as it connected, before the run's abort came
+    /// (<see cref="ParallelTransferAbort.NoteConnected" />, BL-6182).
+    /// </summary>
+    /// <param name="transfer">The transfer's state.</param>
+    /// <returns><see langword="true" /> when it was.</returns>
+    internal bool HasAbortedAheadOfTheDelay(RunningTransferState transfer) =>
+        !IsAborted && AbortOf(transfer).Token.IsCancellationRequested;
+
+    /// <summary>Takes an ending transfer out of the abort, so <see cref="WriteAbortedReportsOnceAllHaveEndedAsync" /> no longer waits for it.</summary>
+    /// <param name="transfer">The transfer's state.</param>
+    internal void LeaveAbort(RunningTransferState transfer) => transferAborts.Remove(transfer);
+
+    /// <summary>
+    /// Holds an aborted transfer's report until it is written with those of the transfers aborted beside it.
+    /// </summary>
+    /// <param name="transferId">The transfer's <c>%{xfer_id}</c>, which orders the reports written together.</param>
+    /// <param name="report">Writes the transfer's failure lines and <c>-w</c> output.</param>
+    internal void HoldAbortedReport(long transferId, Func<Task> report) => abortedReports.Add((transferId, report));
+
+    /// <summary>
+    /// Writes the held aborted reports once the abort has come and every transfer it has reached has ended; a
+    /// transfer still connecting is out of its reach. curl 8.22.0 ends the transfers it aborts in one turn of
+    /// its loop and reports them there, in the order it added them, ahead of a connecting one that ends later
+    /// and of a transfer it never added (measured 2026-11-29, BL-6175, ADR-1519). A transfer aborted as it
+    /// connected, before the abort came, is written at once (BL-6182, ADR-1525).
+    /// </summary>
+    /// <param name="endedAheadOfTheDelay">Whether the transfer just held was aborted before the abort came.</param>
+    /// <returns>A task that completes when the reports are written, or at once while they are held.</returns>
+    internal Task WriteAbortedReportsOnceAllHaveEndedAsync(bool endedAheadOfTheDelay) =>
+        endedAheadOfTheDelay || (IsAborted && transferAborts.All(transfer => transfer.Value.IsConnecting))
+            ? WriteAbortedReportsAsync()
+            : Task.CompletedTask;
+
+    /// <summary>
+    /// Writes the held aborted reports, once the abort has come, ahead of the report of a transfer ending with
+    /// its own result. Before the abort they stay held, as curl 8.22.0 has not yet ended those transfers.
+    /// </summary>
+    /// <returns>A task that completes when the reports are written, or at once before the abort.</returns>
+    internal Task WriteAbortedReportsAheadOfOwnResultAsync() => IsAborted ? WriteAbortedReportsAsync() : Task.CompletedTask;
+
+    /// <summary>Writes the held aborted reports in command-line order.</summary>
+    /// <returns>A task that completes when they are written.</returns>
+    private async Task WriteAbortedReportsAsync()
+    {
+        (long TransferId, Func<Task> Report)[] held = [.. abortedReports.OrderBy(aborted => aborted.TransferId)];
+        abortedReports.Clear();
+        await WriteInTurnAsync(held.Select(aborted => aborted.Report)).ConfigureAwait(false);
+    }
 
     /// <summary>Gets a value indicating whether <c>--fail-early</c> has seen its first failure, so no transfer starts.</summary>
     internal bool HasFailedEarly => stopStarts.IsCancellationRequested;
@@ -146,12 +232,72 @@ internal sealed class ParallelRun(int maxRunning, int maxPerHost, bool parallelI
         return --setupsLeftInFirstBatch == 0;
     }
 
+    /// <summary>The starts of the held transfers noted to fail at once (<see cref="NoteLastHeldFailsAtOnce" />).</summary>
+    private readonly HashSet<Func<Task<bool>>> startsThatFailAtOnce = [];
+
     /// <summary>
-    /// Ends the first batch and starts its held transfers in order; once one finds the run ended, every
-    /// later one finds it ended too and starts nothing, as <see cref="HasEnded" /> never clears.
+    /// Notes that the last transfer held in the first batch fails as soon as it is performed, in an option group
+    /// with <c>--fail-early</c>.
+    /// </summary>
+    internal void NoteLastHeldFailsAtOnce() => startsThatFailAtOnce.Add(heldTransfers[^1].Start);
+
+    /// <summary>
+    /// Holds the meter back until the first batch has been started, so the failure lines of the transfers with no URL
+    /// come before it, as in curl 8.22.0 (BL-6183).
+    /// </summary>
+    internal void HoldMeterUntilFirstBatchStarted()
+    {
+        if (ProgressMeter is { } meter)
+        {
+            meter.IsHeldUntilRunLoop = true;
+        }
+    }
+
+    /// <summary>Lets the meter draw again once the run ends (<see cref="HoldMeterUntilFirstBatchStarted" />).</summary>
+    /// <param name="meter">The run's meter, or <see langword="null" /> when it draws none.</param>
+    private static void ReleaseMeterHold(ParallelProgressMeter? meter)
+    {
+        if (meter is not null)
+        {
+            meter.IsHeldUntilRunLoop = false;
+        }
+    }
+
+    /// <summary>
+    /// Gives the held transfers in the order to start them: those that fail at once under <c>--fail-early</c>
+    /// first, when the whole batch is within <c>--parallel-max</c>, otherwise as set up. curl 8.22.0 adds every
+    /// such transfer before it performs any, so the failure comes while the others are still connecting and they
+    /// send no request (measured 2026-11-29, BL-6182, ADR-1525). Curl's start may run a loopback connect and send
+    /// the request before it returns, so the failure has to be recorded first.
+    /// </summary>
+    /// <param name="held">The held transfers, in set-up order.</param>
+    /// <returns>Them in start order.</returns>
+    private (Func<Task<bool>> Start, Func<TransferResult, Task> Abandon)[] InStartOrder(
+        (Func<Task<bool>> Start, Func<TransferResult, Task> Abandon)[] held) =>
+        held.Length > maxRunning
+            ? held
+            : [.. held.OrderByDescending(transfer => startsThatFailAtOnce.Contains(transfer.Start))];
+
+    /// <summary>
+    /// Ends the first batch and starts its held transfers in order, but for those that fail at once
+    /// (<see cref="InStartOrder" />); once one finds the run ended, every later one finds it ended too and starts
+    /// nothing, as <see cref="HasEnded" /> never clears.
     /// </summary>
     /// <returns><see langword="true" /> when the run has ended.</returns>
     internal async Task<bool> StartHeldAsync()
+    {
+        bool hasEnded = await StartHeldBeforeRunLoopAsync().ConfigureAwait(false);
+        if (ProgressMeter is { IsHeldUntilRunLoop: true } meter)
+        {
+            meter.DrawFromRunLoop();
+        }
+
+        return hasEnded;
+    }
+
+    /// <summary>Starts the held transfers as <see cref="StartHeldAsync" /> says, while the meter is held back.</summary>
+    /// <returns><see langword="true" /> when the run has ended.</returns>
+    private async Task<bool> StartHeldBeforeRunLoopAsync()
     {
         setupsLeftInFirstBatch = 0;
         (Func<Task<bool>> Start, Func<TransferResult, Task> Abandon)[] held = [.. heldTransfers];
@@ -159,7 +305,7 @@ internal sealed class ParallelRun(int maxRunning, int maxPerHost, bool parallelI
         FatalSetupCandidate? candidate = fatalSetupCandidate;
         fatalSetupCandidate = null;
         return candidate is null
-            ? await StartInOrderAsync(held).ConfigureAwait(false)
+            ? await StartInOrderAsync(InStartOrder(held)).ConfigureAwait(false)
             : await StartHeldAroundFatalCandidateAsync(held, candidate).ConfigureAwait(false);
     }
 
@@ -447,8 +593,9 @@ internal sealed class ParallelRun(int maxRunning, int maxPerHost, bool parallelI
     internal void CloseAtEnd(TransferDispatch dispatch) => dispatches.Add(dispatch);
 
     /// <summary>
-    /// Waits for every started transfer to end, writes the deferred reports in command-line order and
-    /// the meter's final line, then cleans up the multi handle and closes the option groups' dispatches. Every transfer has been
+    /// Waits for every started transfer to end, writes any aborted reports still held, then the deferred
+    /// reports, each in command-line order, and the meter's final line, then cleans up the multi handle and
+    /// closes the option groups' dispatches. Every transfer has been
     /// started when it is called, so the meter first draws when due. A run that started no transfer,
     /// one a bad glob or a refused <c>-T</c> upload ended first, draws no meter at all, as curl 8.21.0
     /// draws none (measured 2026-10-07, BL-1683).
@@ -462,10 +609,12 @@ internal sealed class ParallelRun(int maxRunning, int maxPerHost, bool parallelI
     internal async Task EndAsync()
     {
         using ParallelProgressMeter? ownedMeter = ProgressMeter;
+        ReleaseMeterHold(ownedMeter);
+
         ParallelProgressMeter? meter = Queue.HasStartedAny ? ownedMeter : null;
         meter?.DrawIfDue();
         await Queue.WhenAllEndedAsync().ConfigureAwait(false);
-        await WriteDeferredReportsAsync().ConfigureAwait(false);
+        await WriteHeldAndDeferredReportsAsync().ConfigureAwait(false);
         meter?.DrawFinal();
         if (Transfers is { } transfers)
         {
@@ -477,11 +626,21 @@ internal sealed class ParallelRun(int maxRunning, int maxPerHost, bool parallelI
         abort.Dispose();
     }
 
-    /// <summary>Writes the deferred reports in command-line order.</summary>
+    /// <summary>Writes the aborted reports still held, then the deferred ones, each in command-line order.</summary>
     /// <returns>A task that completes when every report is written.</returns>
-    private async Task WriteDeferredReportsAsync()
+    private async Task WriteHeldAndDeferredReportsAsync()
     {
-        foreach ((_, Func<Task> report) in deferredReports.OrderBy(deferred => deferred.TransferId))
+        await WriteAbortedReportsAsync().ConfigureAwait(false);
+        await WriteInTurnAsync(deferredReports.OrderBy(deferred => deferred.TransferId).Select(deferred => deferred.Report))
+            .ConfigureAwait(false);
+    }
+
+    /// <summary>Writes reports one after another, in the order given.</summary>
+    /// <param name="reports">The reports.</param>
+    /// <returns>A task that completes when every report is written.</returns>
+    private static async Task WriteInTurnAsync(IEnumerable<Func<Task>> reports)
+    {
+        foreach (Func<Task> report in reports)
         {
             await report().ConfigureAwait(false);
         }

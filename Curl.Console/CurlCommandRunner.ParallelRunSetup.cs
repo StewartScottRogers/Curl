@@ -41,7 +41,9 @@ internal sealed partial class CurlCommandRunner
 
     /// <summary>
     /// Ends a <c>-Z</c> run once every transfer has been started: waits for the running ones, writes
-    /// what <c>--fail-early</c> left to report, in command-line order, and closes the dispatches.
+    /// the aborted reports still held and then those left for the end, closes the dispatches and then each
+    /// <c>-D</c> and <c>-T</c> file kept open from set-up that no transfer took
+    /// (<see cref="CloseSetUpStreamsNoTransferTookAsync" />).
     /// </summary>
     /// <param name="run">The run.</param>
     /// <param name="exitCode">
@@ -52,11 +54,12 @@ internal sealed partial class CurlCommandRunner
     /// <see langword="null" /> when <paramref name="exitCode" /> is; otherwise the code of the first
     /// transfer to fail, in completion order, or <see cref="CurlExitCode.Ok" /> (ADR-0127, decision 3).
     /// </returns>
-    private static async Task<CurlExitCode?> EndParallelRunAsync(ParallelRun run, CurlExitCode? exitCode)
+    private async Task<CurlExitCode?> EndParallelRunAsync(ParallelRun run, CurlExitCode? exitCode)
     {
         // A first batch that ran out of URLs before it was complete starts now (BL-3699).
         await run.StartHeldAsync().ConfigureAwait(false);
         await run.EndAsync().ConfigureAwait(false);
+        await CloseSetUpStreamsNoTransferTookAsync().ConfigureAwait(false);
 
         return exitCode is null ? null : run.ExitCode;
     }

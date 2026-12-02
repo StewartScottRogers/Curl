@@ -120,8 +120,10 @@ line of its own and exit 0 (BL-6156). The skipped URL is left
 for the next `--next` group, which transfers it, with its own options and that URL's output entry, `-T`
 file and `%{urlnum}`, in place of its own URLs; the skipped transfer takes no `%{xfer_id}`, and under
 `-Z` each transfer's ETag files are set up before it starts, so a skipped one never does (ADR-1509,
-BL-6144). Without `-Z`, when the skipped URL globs to several URLs, that group and each later one then
-get a transfer with no URL (exit 3, `CurlCommandRunner.NoUrlTransfers.cs`) and the run ends (BL-6162). On Windows a save file naming the file a `--stderr` holds open is such a file, as curl's Schannel build cannot open it again (ADR-1221, BL-4644).
+BL-6144), and past the first batch as soon as the one before it is added, which is performed only then
+when `--etag-save` is in its group or a later one (ADR-1518, BL-6166); such a transfer also reports only in its turn, one ended
+transfer each time the run waits for one to end, as curl handles them (ADR-1522, BL-6176). Without `-Z`, when the skipped URL globs to several URLs, that group and each later one then
+get a transfer with no URL (exit 3, `CurlCommandRunner.NoUrlTransfers.cs`) and the run ends (BL-6162); under `-Z` those transfers are all set up at once, then take slots and fail with `No URL set` in completion order (BL-6172). On Windows a save file naming the file a `--stderr` holds open is such a file, as curl's Schannel build cannot open it again (ADR-1221, BL-4644).
 
 Under `--alt-svc <file>` each `http` or `https` transfer gets its own `Curl.Engine` `AltSvcTransferCache` (an
 `AltSvcCache` from `Curl.Core`, ADR-0175), as curl gives each transfer's handle one: the file is read
@@ -272,19 +274,35 @@ it; each group's dispatch stays open until the run ends. Each transfer keeps its
 standard error goes through one `WriteGate` (`WriteGateStream`), so a body chunk is never split and a
 finished transfer's error line and `-w` text are written together, in completion order. `ParallelRun`
 holds the exit code - the first failure's in completion order, not the last's - and, under
-`--fail-early`, cancels the running transfers through the context's token: each ends with
-`curl: (42) Transfer aborted due to critical error in another transfer`, each queued one curl would
-have set up is not started and ends with the first failure's code and `CurlEasyErrorText`'s text, and
-both are reported in command-line order after the run's other transfers. curl sets up only one
-transfer past `--parallel-max`: that one prints `%{xfer_id}` and `%{conn_id}` `-1`, no scheme or
-`Referer` and `%{url_effective}` as given, and no later URL is set up or reported. Transfers waiting
+`--fail-early`, cancels the running transfers through the context's token about a second after the first failure,
+each through its own `ParallelTransferAbort`, which a transfer still in its TCP connect, TLS handshake or SOCKS
+handshake (from its `  Trying ` line, `ConnectWatchingTransferEvents`) holds off until it has connected, so one that
+fails to connect reports its own result and the others carry on (BL-6167, ADR-1517). One whose connect ends
+after that first failure is aborted as it connects, before it sends its request, and reported at once; so that
+this also happens in the first batch, its transfers with no URL, in a `--fail-early` group, are started first
+when the batch is within `--parallel-max`, and a first-batch transfer sets standard output to binary as it is
+set up (BL-6182, ADR-1525), and so is one whose URL curl rejects (BL-6187, ADR-1527); it prints `%{num_connects}` 1 (BL-6186). An aborted one ends with
+`curl: (42) Transfer aborted due to critical error in another transfer`; those aborted together are
+reported, in command-line order among them, once every transfer the abort has reached has ended, so ahead of
+a connecting one that ends later (BL-6175, ADR-1519). The first `--parallel-max` transfers all start, even
+when one fails at once before the later ones have started, as curl adds them all before it performs any
+(BL-6180, ADR-1524). curl sets up only one
+transfer past `--parallel-max`: that one is not started, ends with the first failure's code and
+`CurlEasyErrorText`'s text, is reported at the end of the run, prints `%{xfer_id}` and `%{conn_id}` `-1`, no
+scheme or `Referer` and `%{url_effective}` as given, and no later URL is set up or reported. Transfers waiting
 for the failed one's host still connect, in URL order, and report their own result unless the abort
 comes first (BL-6163, ADR-1515). A result that ends a serial run without
 `--fail-early` (a bad glob, a `-T` or `-D` file that cannot be opened) stops further starts and lets
 the running transfers finish. As curl 8.22.0 sets up `--parallel-max` plus one transfers before it
 performs any, `ParallelRun` holds that first batch unstarted, opening each `-D` file, making each
 `--create-dirs` output directory and then opening each `-T` file as it is held (a `-D` file is created,
-or truncated for its group's first transfer, then); a
+or truncated for its group's first transfer, then; a seekable one is closed again for its transfer to
+reopen, and one that cannot be sought, as a named pipe cannot, is kept open for the transfer, so its
+reader is not ended, and closed at the run's end if no transfer took it, BL-6159; a `-T` file is likewise
+closed again for its transfer to reopen when seekable, and otherwise opened once and kept for it, so its
+writer is not ended, BL-6173; each `-F` form is built too, and closed again for its transfer to build when
+it can be sought, while one that cannot be sought, as one holding a named pipe cannot, is kept for the first
+transfer of its group that sends it, BL-6179, ADR-1521); a
 setup failure among them abandons the batch, nothing starts and each held transfer is reported with
 the failure's code (a `-T` failure of the extra transfer past `--parallel-max` starts the others, a
 `-D` or directory failure of it does not, and the `--libcurl` source holds nothing of a `-D` or
@@ -322,7 +340,12 @@ transfers running beside it (BL-773).
 The Nth `-T` / `--upload-file` value uploads to the Nth URL (ADR-0051). Its URL is resolved
 by `UploadTransferUrl` before anything else of that transfer: one it cannot parse is exit 3
 with no warning lines. The `-T` file is opened through the runner's `IFileSystem` after the
-before-transfer warning lines and becomes the context's `Upload`; one that cannot be opened
+before-transfer warning lines and becomes the context's `Upload`. Under a `--trace` option the first
+URL's `-T` file is also opened before the trace file: a seekable one is sized and closed again
+(ADR-1175), and one that cannot be sought, as a named pipe cannot, is kept open for its transfer, so it
+is opened once, and closed at the run's end if no transfer took it (BL-6183). The first URL's `-F` files are
+handled the same way: one that cannot be sought is kept open for the first form build that reads it, under `-Z`
+or not, and closed at the run's end if no build took it (BL-6184, ADR-1523). One that cannot be opened
 prints `curl: cannot open '<file>'` and the try-help line even under `-s`, is exit 26, and
 stops the run, a `-T` glob match as much as a lone file. When the run's previous transfer
 failed, it reports that transfer's code instead, with the text `CurlEasyErrorText` gives it

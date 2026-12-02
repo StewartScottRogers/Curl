@@ -184,6 +184,7 @@ public sealed class MultipartFormBodyBuilder(
     /// </param>
     /// <param name="cancellationToken">Cancels the file opens.</param>
     /// <param name="fileSizesBeforeTrace">The sizes form files had before the run's trace file opened, by path: a file now smaller than its entry is declared at the entry's size, so the send reads it short and fails with exit 26, as curl 8.22.0 sizes a part before its first trace event truncates a file the trace names (AF-0982); <see langword="null" /> for none.</param>
+    /// <param name="takeFileOpenedBeforeTrace">Gives the open of a form file made before the run's trace file opened and not yet used, by path, which the part then reads and closes instead of opening the file, as a named pipe must be opened once (BL-6184); it gives <see langword="null" /> for a path with none, and is itself <see langword="null" /> when no file was kept open.</param>
     /// <returns>The body or the failure, as <see cref="BuildAsync(IReadOnlyList{MultipartFormPart}, CancellationToken)" /> gives them.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="parts" /> is <see langword="null" />.</exception>
     public async ValueTask<MultipartFormBuildResult> BuildAsync(
@@ -191,14 +192,16 @@ public sealed class MultipartFormBodyBuilder(
         MultipartNameEscaping nameEscaping,
         string? requestContentType,
         CancellationToken cancellationToken,
-        IReadOnlyDictionary<string, long>? fileSizesBeforeTrace = null)
+        IReadOnlyDictionary<string, long>? fileSizesBeforeTrace = null,
+        Func<string, FileOpenResult?>? takeFileOpenedBeforeTrace = null)
     {
         ArgumentNullException.ThrowIfNull(parts);
 
         string? disposition = requestContentType is null || MultipartPartHeaders.IsContentType(requestContentType, "multipart/form-data")
             ? FormDataDisposition
             : null;
-        return await BuildBodyAsync(parts, "multipart/form-data", null, disposition, nameEscaping, false, fileSizesBeforeTrace, cancellationToken)
+        FilesBeforeTrace beforeTrace = new(fileSizesBeforeTrace, takeFileOpenedBeforeTrace);
+        return await BuildBodyAsync(parts, "multipart/form-data", null, disposition, nameEscaping, false, beforeTrace, cancellationToken)
             .ConfigureAwait(false);
     }
 
@@ -216,7 +219,8 @@ public sealed class MultipartFormBodyBuilder(
     /// <param name="nameEscaping">How names and file names are escaped in <c>Content-Disposition</c>.</param>
     /// <param name="messageHeaders">The <c>-H</c> headers, each sent as given, after <c>Mime-Version</c>.</param>
     /// <param name="cancellationToken">Cancels the file opens.</param>
-    /// <param name="fileSizesBeforeTrace">The sizes form files had before the run's trace file opened, by path, as <see cref="BuildAsync(IReadOnlyList{MultipartFormPart}, MultipartNameEscaping, string?, CancellationToken, IReadOnlyDictionary{string, long}?)" /> takes them; <see langword="null" /> for none.</param>
+    /// <param name="fileSizesBeforeTrace">The sizes form files had before the run's trace file opened, by path, as <see cref="BuildAsync(IReadOnlyList{MultipartFormPart}, MultipartNameEscaping, string?, CancellationToken, IReadOnlyDictionary{string, long}?, Func{string, FileOpenResult?}?)" /> takes them; <see langword="null" /> for none.</param>
+    /// <param name="takeFileOpenedBeforeTrace">Gives the open of a message file made before the run's trace file opened, as that overload takes it; <see langword="null" /> when no file was kept open.</param>
     /// <returns>
     /// The message, its headers included, with the outermost multipart's content type; or the
     /// failure, as <see cref="BuildAsync(IReadOnlyList{MultipartFormPart}, CancellationToken)" /> gives it.
@@ -227,11 +231,13 @@ public sealed class MultipartFormBodyBuilder(
         MultipartNameEscaping nameEscaping,
         IReadOnlyList<string> messageHeaders,
         CancellationToken cancellationToken,
-        IReadOnlyDictionary<string, long>? fileSizesBeforeTrace = null)
+        IReadOnlyDictionary<string, long>? fileSizesBeforeTrace = null,
+        Func<string, FileOpenResult?>? takeFileOpenedBeforeTrace = null)
     {
         ArgumentNullException.ThrowIfNull(parts);
         ArgumentNullException.ThrowIfNull(messageHeaders);
-        return BuildBodyAsync(parts, "multipart/mixed", messageHeaders, null, nameEscaping, true, fileSizesBeforeTrace, cancellationToken);
+        FilesBeforeTrace beforeTrace = new(fileSizesBeforeTrace, takeFileOpenedBeforeTrace);
+        return BuildBodyAsync(parts, "multipart/mixed", messageHeaders, null, nameEscaping, true, beforeTrace, cancellationToken);
     }
 
     /// <summary>
@@ -245,7 +251,7 @@ public sealed class MultipartFormBodyBuilder(
         string? disposition,
         MultipartNameEscaping nameEscaping,
         bool forMail,
-        IReadOnlyDictionary<string, long>? fileSizesBeforeTrace,
+        FilesBeforeTrace beforeTrace,
         CancellationToken cancellationToken)
     {
         using MultipartBodySegments segments = new(textEncoding);
@@ -257,7 +263,7 @@ public sealed class MultipartFormBodyBuilder(
                 + string.Concat(messageHeaders.Select(header => header + "\r\n")) + "\r\n");
         }
 
-        TransferResult? failure = await AddPartsAsync(segments, parts, boundary, disposition, nameEscaping, forMail, fileSizesBeforeTrace, cancellationToken)
+        TransferResult? failure = await AddPartsAsync(segments, parts, boundary, disposition, nameEscaping, forMail, beforeTrace, cancellationToken)
             .ConfigureAwait(false);
         if (failure is not null)
         {
@@ -283,7 +289,7 @@ public sealed class MultipartFormBodyBuilder(
         string? disposition,
         MultipartNameEscaping nameEscaping,
         bool forMail,
-        IReadOnlyDictionary<string, long>? fileSizesBeforeTrace,
+        FilesBeforeTrace beforeTrace,
         CancellationToken cancellationToken)
     {
         string lineBefore = string.Empty;
@@ -291,7 +297,7 @@ public sealed class MultipartFormBodyBuilder(
         {
             segments.AddText($"{lineBefore}--{boundary}\r\n");
             TransferResult? failure = RefuseLineBreakInName(part, nameEscaping, forMail)
-                ?? await AddPartAsync(segments, part, disposition, nameEscaping, forMail, fileSizesBeforeTrace, cancellationToken).ConfigureAwait(false);
+                ?? await AddPartAsync(segments, part, disposition, nameEscaping, forMail, beforeTrace, cancellationToken).ConfigureAwait(false);
             if (failure is not null)
             {
                 return failure;
@@ -310,13 +316,13 @@ public sealed class MultipartFormBodyBuilder(
         string? disposition,
         MultipartNameEscaping nameEscaping,
         bool forMail,
-        IReadOnlyDictionary<string, long>? fileSizesBeforeTrace,
+        FilesBeforeTrace beforeTrace,
         CancellationToken cancellationToken)
     {
         if (part.Kind == MultipartFormPartKind.Multipart)
         {
             // An encoder libcurl does not have is ignored here, as it always was for a nested multipart.
-            return await AddMultipartPartAsync(segments, part, disposition, nameEscaping, forMail, part.Encoder is null ? null : MultipartPartEncoder.Find(part.Encoder), fileSizesBeforeTrace, cancellationToken).ConfigureAwait(false);
+            return await AddMultipartPartAsync(segments, part, disposition, nameEscaping, forMail, part.Encoder is null ? null : MultipartPartEncoder.Find(part.Encoder), beforeTrace, cancellationToken).ConfigureAwait(false);
         }
 
         if (!TryFindEncoder(part.Encoder, out MultipartPartEncoder? encoder))
@@ -330,7 +336,7 @@ public sealed class MultipartFormBodyBuilder(
             return null;
         }
 
-        return await AddFilePartAsync(segments, part, disposition, nameEscaping, forMail, encoder, fileSizesBeforeTrace, cancellationToken).ConfigureAwait(false);
+        return await AddFilePartAsync(segments, part, disposition, nameEscaping, forMail, encoder, beforeTrace, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -345,7 +351,7 @@ public sealed class MultipartFormBodyBuilder(
         MultipartNameEscaping nameEscaping,
         bool forMail,
         MultipartPartEncoder? encoder,
-        IReadOnlyDictionary<string, long>? fileSizesBeforeTrace,
+        FilesBeforeTrace beforeTrace,
         CancellationToken cancellationToken)
     {
         string boundary = createBoundary();
@@ -353,10 +359,10 @@ public sealed class MultipartFormBodyBuilder(
         string? partsDisposition = MultipartPartHeaders.IsContentType(contentType, "multipart/form-data") ? FormDataDisposition : null;
         if (encoder is null || encoder.PassesDataThrough)
         {
-            return await AddPartsAsync(segments, part.Parts, boundary, partsDisposition, nameEscaping, forMail, fileSizesBeforeTrace, cancellationToken).ConfigureAwait(false);
+            return await AddPartsAsync(segments, part.Parts, boundary, partsDisposition, nameEscaping, forMail, beforeTrace, cancellationToken).ConfigureAwait(false);
         }
 
-        return await AddEncodedPartsAsync(segments, part.Parts, boundary, partsDisposition, nameEscaping, forMail, encoder, fileSizesBeforeTrace, cancellationToken).ConfigureAwait(false);
+        return await AddEncodedPartsAsync(segments, part.Parts, boundary, partsDisposition, nameEscaping, forMail, encoder, beforeTrace, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>Adds the nested multipart block of <paramref name="parts" />, built whole and encoded as it is sent.</summary>
@@ -368,11 +374,11 @@ public sealed class MultipartFormBodyBuilder(
         MultipartNameEscaping nameEscaping,
         bool forMail,
         MultipartPartEncoder encoder,
-        IReadOnlyDictionary<string, long>? fileSizesBeforeTrace,
+        FilesBeforeTrace beforeTrace,
         CancellationToken cancellationToken)
     {
         MultipartBodySegments nested = new(textEncoding);
-        TransferResult? failure = await AddPartsAsync(nested, parts, boundary, disposition, nameEscaping, forMail, fileSizesBeforeTrace, cancellationToken).ConfigureAwait(false);
+        TransferResult? failure = await AddPartsAsync(nested, parts, boundary, disposition, nameEscaping, forMail, beforeTrace, cancellationToken).ConfigureAwait(false);
         if (failure is not null)
         {
             nested.Dispose();
@@ -416,16 +422,27 @@ public sealed class MultipartFormBodyBuilder(
         MultipartNameEscaping nameEscaping,
         bool forMail,
         MultipartPartEncoder? encoder,
-        IReadOnlyDictionary<string, long>? fileSizesBeforeTrace,
+        FilesBeforeTrace beforeTrace,
         CancellationToken cancellationToken) =>
         part.ReadsStandardInput && standardInput is not null
             ? AddStandardInputPartAsync(segments, part, disposition, nameEscaping, forMail, encoder, standardInput, cancellationToken)
-            : AddOpenedFilePartAsync(segments, part, disposition, nameEscaping, forMail, encoder, fileSizesBeforeTrace, cancellationToken);
+            : AddOpenedFilePartAsync(segments, part, disposition, nameEscaping, forMail, encoder, beforeTrace, cancellationToken);
 
-    private static long SizeBeforeTrace(IReadOnlyDictionary<string, long>? fileSizesBeforeTrace, string path, long openedLength) =>
-        fileSizesBeforeTrace is not null && fileSizesBeforeTrace.TryGetValue(path, out long sized) && sized > openedLength
-            ? sized
-            : openedLength;
+    /// <summary>What a build is given of the form files as they were before the run's trace file opened.</summary>
+    private readonly struct FilesBeforeTrace(
+        IReadOnlyDictionary<string, long>? sizes,
+        Func<string, FileOpenResult?>? takeOpened)
+    {
+        /// <summary>Gives the open kept of <paramref name="path" />, or opens the file when none is kept.</summary>
+        public ValueTask<FileOpenResult> OpenAsync(IFileSystem fileSystem, string path, CancellationToken cancellationToken) =>
+            takeOpened?.Invoke(path) is { } kept ? ValueTask.FromResult(kept) : fileSystem.OpenForReadAsync(path, cancellationToken);
+
+        /// <summary>The larger of the size <paramref name="path" /> had before the trace file opened and <paramref name="openedLength" />.</summary>
+        public long SizeOf(string path, long openedLength) =>
+            sizes is not null && sizes.TryGetValue(path, out long sized) && sized > openedLength
+                ? sized
+                : openedLength;
+    }
 
     private async ValueTask<TransferResult?> AddOpenedFilePartAsync(
         MultipartBodySegments segments,
@@ -434,10 +451,10 @@ public sealed class MultipartFormBodyBuilder(
         MultipartNameEscaping nameEscaping,
         bool forMail,
         MultipartPartEncoder? encoder,
-        IReadOnlyDictionary<string, long>? fileSizesBeforeTrace,
+        FilesBeforeTrace beforeTrace,
         CancellationToken cancellationToken)
     {
-        FileOpenResult opened = await fileSystem.OpenForReadAsync(part.Content, cancellationToken).ConfigureAwait(false);
+        FileOpenResult opened = await beforeTrace.OpenAsync(fileSystem, part.Content, cancellationToken).ConfigureAwait(false);
         if (!opened.IsOpen)
         {
             return await AddUnopenedFilePartAsync(segments, part, opened.Status, disposition, nameEscaping, forMail, encoder, cancellationToken)
@@ -446,7 +463,7 @@ public sealed class MultipartFormBodyBuilder(
 
         Stream content = opened.Content!;
         segments.AddText(MultipartPartHeaders.Format(part, disposition, null, encoder?.Name, nameEscaping, forMail, out _));
-        long? length = content.CanSeek ? seekableFileLength(part.Content, SizeBeforeTrace(fileSizesBeforeTrace, part.Content, opened.Length)) : unseekableFileLength(part.Content);
+        long? length = content.CanSeek ? seekableFileLength(part.Content, beforeTrace.SizeOf(part.Content, opened.Length)) : unseekableFileLength(part.Content);
         return await AddFileDataAsync(segments, content, length, encoder, forMail, cancellationToken)
             .ConfigureAwait(false);
     }

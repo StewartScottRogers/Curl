@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Curl.Protocol.Abstractions;
 
 namespace Curl.Console;
@@ -83,6 +84,67 @@ public sealed class Cgr016OutputFileTests
         Assert.AreEqual(Always | RawByteFileName.Truncate, RawByteFileName.OpenFlagsFor(FileWriteMode.Truncate));
         Assert.AreEqual(Always | RawByteFileName.Exclusive, RawByteFileName.OpenFlagsFor(FileWriteMode.CreateNew));
         Assert.AreEqual(Always, RawByteFileName.OpenFlagsFor(FileWriteMode.Append));
+    }
+
+    // The name is valid UTF-8 because macOS refuses any other; the open takes it as bytes either way.
+    [TestMethod]
+    [OSCondition(ConditionMode.Exclude, OperatingSystems.Windows)]
+    public void OpenUnderRawBytes_TwoAppendOpensWrittenInTurn_KeepBothWrites()
+    {
+        string root = Directory.CreateTempSubdirectory("curl-cgr016-append-").FullName;
+        try
+        {
+            string file = Path.Combine(root, "appended.txt");
+            File.WriteAllText(file, "x");
+            byte[] name = RawByteFileName.NullTerminatedBytes(file);
+            using (Stream first = RawByteFileName.OpenUnderRawBytes(name, FileWriteMode.Append, DeferredOutputFileStream.CreateMode).Content!)
+            using (Stream second = RawByteFileName.OpenUnderRawBytes(name, FileWriteMode.Append, DeferredOutputFileStream.CreateMode).Content!)
+            {
+                first.Write("one"u8);
+                second.Write("two"u8);
+            }
+
+            Assert.AreEqual("xonetwo", File.ReadAllText(file));
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    // Each end's open of a named pipe waits for the other's, so the reader runs beside the writer.
+    [TestMethod]
+    [OSCondition(ConditionMode.Exclude, OperatingSystems.Windows)]
+    [DataRow(FileWriteMode.Truncate)]
+    [DataRow(FileWriteMode.Append)]
+    public async Task OpenUnderRawBytes_NamedPipeWithAReader_OpensWithLengthZero(FileWriteMode mode)
+    {
+        string root = Directory.CreateTempSubdirectory("curl-cgr016-pipe-").FullName;
+        try
+        {
+            string pipe = Path.Combine(root, "pipe");
+            using (Process makePipe = Process.Start("mkfifo", [pipe]))
+            {
+                await makePipe.WaitForExitAsync(TestContext.CancellationToken);
+                Assert.AreEqual(0, makePipe.ExitCode);
+            }
+
+            Task<byte[]> reading = Task.Run(() => File.ReadAllBytes(pipe), TestContext.CancellationToken);
+            FileOpenResult opened = RawByteFileName.OpenUnderRawBytes(
+                RawByteFileName.NullTerminatedBytes(pipe), mode, DeferredOutputFileStream.CreateMode);
+            using (Stream content = opened.Content!)
+            {
+                content.Write("piped"u8);
+            }
+
+            Assert.IsTrue(opened.IsOpen);
+            Assert.AreEqual(0, opened.Length);
+            CollectionAssert.AreEqual("piped"u8.ToArray(), await reading);
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
     }
 
     [TestMethod]

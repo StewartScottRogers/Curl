@@ -76,6 +76,50 @@ public sealed class UploadSizedBeforeTraceTests
     }
 
     [TestMethod]
+    [DataRow("--trace", DisplayName = "--trace")]
+    [DataRow("--trace-ascii", DisplayName = "--trace-ascii")]
+    public async Task RunAsync_UploadFileCannotBeSoughtWithTrace_OpensItOnceAndUploadsItsBytes(string traceOption)
+    {
+        files.UnseekablePaths.Add("pipe");
+        files.ExistingContent["pipe"] = "piped"u8.ToArray();
+
+        await RunAsync("-T", "pipe", traceOption, "t.txt", "http://127.0.0.1:22000/");
+
+        Diagnostics.Assert("uploads (length, read)", "(-1, 5)", string.Join(' ', uploads));
+        CollectionAssert.AreEqual(new[] { "pipe" }, files.ReadPaths);
+        CollectionAssert.AreEqual(new[] { (-1L, 5) }, uploads);
+        Assert.IsFalse(files.UnseekableReads.Single().CanRead);
+    }
+
+    [TestMethod]
+    public async Task RunAsync_UnseekableUploadFileWithTraceAndLibcurl_GivesTheSourceNoInfileSize()
+    {
+        files.UnseekablePaths.Add("pipe");
+
+        await RunAsync("-T", "pipe", "--trace", "t.txt", "--libcurl", "source.c", "http://127.0.0.1:22000/");
+
+        string source = Encoding.UTF8.GetString(files.Written["source.c"].ToArray());
+        Diagnostics.Assert("source holds CURLOPT_UPLOAD", true, source.Contains("CURLOPT_UPLOAD", StringComparison.Ordinal));
+        Assert.Contains("CURLOPT_UPLOAD", source);
+        Assert.DoesNotContain("CURLOPT_INFILESIZE_LARGE", source);
+    }
+
+    [TestMethod]
+    public async Task RunAsync_UnseekableUploadFileNoTransferTakes_ClosesItAtTheRunsEnd()
+    {
+        files.UnseekablePaths.Add("pipe");
+        files.UnwritablePaths.Add("head");
+
+        int exitCode = await RunAsync("-T", "pipe", "--trace", "t.txt", "-D", "head", "http://127.0.0.1:22000/");
+
+        Diagnostics.Assert("exit code", 23, exitCode);
+        Assert.AreEqual(23, exitCode);
+        Assert.IsEmpty(uploads);
+        CollectionAssert.AreEqual(new[] { "pipe" }, files.ReadPaths);
+        Assert.IsFalse(files.UnseekableReads.Single().CanRead);
+    }
+
+    [TestMethod]
     public async Task RunAsync_UploadFromStandardInputWithTrace_ReadsStandardInputOnce()
     {
         await RunAsync("-T", "-", "--trace", "t.txt", "http://127.0.0.1:22000/");

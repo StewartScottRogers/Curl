@@ -236,17 +236,12 @@ public sealed partial class PhysicalFileSystem : IFileSystem, IDirectoryLister, 
     {
         cancellationToken.ThrowIfCancellationRequested();
 
-        if (mode == FileWriteMode.Replace && isReplacedUnopened?.Invoke(path) == true)
+        return ValueTask.FromResult(mode switch
         {
-            return ValueTask.FromResult(OpenTemporaryBeside(path, createMode, WindowsRenameRetryWindow));
-        }
-
-        FileOpenResult opened = Open(path, WriteOptionsFor(FileModeFor(mode), createMode));
-
-        return ValueTask.FromResult(
-            mode == FileWriteMode.Replace && readReplaceableMode is not null
-                ? OpenReplacementOf(path, opened, readReplaceableMode)
-                : opened);
+            FileWriteMode.Append => OpenForAppend(path, createMode),
+            FileWriteMode.Replace => OpenForReplace(path, createMode),
+            _ => Open(path, WriteOptionsFor(FileModeFor(mode), createMode)),
+        });
     }
 
     /// <inheritdoc />
@@ -306,19 +301,32 @@ public sealed partial class PhysicalFileSystem : IFileSystem, IDirectoryLister, 
     }
 
     /// <summary>
-    /// The <see cref="FileMode" /> a write open asks for.
+    /// The <see cref="FileMode" /> a truncating or exclusive write open asks for.
     /// </summary>
     /// <param name="mode">How existing content is treated.</param>
     /// <returns>
-    /// <see cref="FileMode.Append" />, <see cref="FileMode.CreateNew" /> - one exclusive
-    /// create, as curl's <c>O_EXCL</c> - or <see cref="FileMode.Create" /> for a truncating open.
+    /// <see cref="FileMode.CreateNew" /> - one exclusive create, as curl's <c>O_EXCL</c> - or
+    /// <see cref="FileMode.Create" /> for a truncating open.
     /// </returns>
-    private static FileMode FileModeFor(FileWriteMode mode) => mode switch
+    private static FileMode FileModeFor(FileWriteMode mode) =>
+        mode == FileWriteMode.CreateNew ? FileMode.CreateNew : FileMode.Create;
+
+    /// <summary>
+    /// Opens or creates <paramref name="path" /> keeping its content, as an
+    /// <see cref="EndAppendingStream" />. Not <see cref="FileMode.Append" />, whose stream
+    /// keeps its own position from the open, so two on one file overwrite each other.
+    /// </summary>
+    /// <param name="path">The file to append to.</param>
+    /// <param name="createMode">The mode a newly created file receives, before the umask.</param>
+    /// <returns>The handle to write to, or the reason there is none.</returns>
+    private FileOpenResult OpenForAppend(string path, UnixFileMode createMode)
     {
-        FileWriteMode.Append => FileMode.Append,
-        FileWriteMode.CreateNew => FileMode.CreateNew,
-        _ => FileMode.Create,
-    };
+        FileStreamOptions options = WriteOptionsFor(FileMode.OpenOrCreate, createMode);
+        options.BufferSize = 0; // Each write reaches the file while the end it sought is still the end.
+        FileOpenResult opened = Open(path, options);
+
+        return opened.Content is { } file ? opened with { Content = new EndAppendingStream(file) } : opened;
+    }
 
     /// <summary>
     /// The options for a write open, which set the mode a created file receives where this
@@ -331,6 +339,26 @@ public sealed partial class PhysicalFileSystem : IFileSystem, IDirectoryLister, 
         setsUnixCreateMode
             ? WriteOptionsWithCreateMode(fileMode, createMode)
             : OptionsFor(fileMode, FileAccess.Write, WriteShare);
+
+    /// <summary>
+    /// A <see cref="FileWriteMode.Replace" /> open: a temporary file beside a path replaced
+    /// unopened, otherwise a truncating open of the path, then replaced as
+    /// <see cref="OpenReplacementOf" /> decides where this instance reads a file's mode.
+    /// </summary>
+    /// <param name="path">The file to replace.</param>
+    /// <param name="createMode">The mode a newly created file receives, before the umask.</param>
+    /// <returns>The handle to write to, or the reason there is none.</returns>
+    private FileOpenResult OpenForReplace(string path, UnixFileMode createMode)
+    {
+        if (isReplacedUnopened?.Invoke(path) == true)
+        {
+            return OpenTemporaryBeside(path, createMode, WindowsRenameRetryWindow);
+        }
+
+        FileOpenResult opened = Open(path, WriteOptionsFor(FileMode.Create, createMode));
+
+        return readReplaceableMode is null ? opened : OpenReplacementOf(path, opened, readReplaceableMode);
+    }
 
     /// <summary>
     /// The result of a <see cref="FileWriteMode.Replace" /> open once the path itself is open:

@@ -74,7 +74,7 @@ public sealed partial class TcpConnector
         ITransferEvents failureEvents,
         CancellationToken cancellationToken)
     {
-        var (resolution, fromCache) = await ResolveNotingCacheAsync(proxy.Host, proxy.Port, target, cancellationToken).ConfigureAwait(false);
+        var (resolution, fromCache) = await ResolveNotingCacheAsync(proxy.Host, proxy.Port, target, failureEvents, cancellationToken).ConfigureAwait(false);
         if (resolution.Addresses.Count > 0)
         {
             return (resolution.Addresses, CurlExitCode.Ok, null);
@@ -108,7 +108,8 @@ public sealed partial class TcpConnector
     }
 
     /// <summary>
-    /// Where a QUIC connect's resolve failure lines go: nowhere when a TCP attempt takes part in the same race
+    /// Where a QUIC connect's resolve failure lines, a negative DNS cache entry's <c>Negative DNS entry</c>
+    /// among them, go: nowhere when a TCP attempt takes part in the same race
     /// (<c>--http3</c>, or one an <c>--alt-svc</c> entry put first), whose resolve writes them, so a transfer
     /// writes them once, as curl does (measured, BL-6161); else the target's events.
     /// </summary>

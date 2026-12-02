@@ -66,13 +66,32 @@ internal sealed partial class CurlCommandRunner
         IToolEasyTransfer hooks = easy.Hooks;
         hooks.ToolOutputs = attempt.Outputs();
         hooks.ToolInputs = attempt.Inputs(resumeFrom) with { Url = attempt.Url };
-        hooks.ToolEvents = new EngineToolTransferEvents(state.Events, state, ConnectionIdTakerFor(state));
-        hooks.ToolProgress = new EngineToolTransferProgress(state.Progress, state.AbortToken);
+        (ITransferEvents events, CancellationToken abortToken) = EventsAndAbortTokenOf(state);
+        hooks.ToolEvents = new EngineToolTransferEvents(events, state, ConnectionIdTakerFor(state));
+        hooks.ToolProgress = new EngineToolTransferProgress(state.Progress, abortToken);
         hooks.ToolDispatch = new EngineToolTransferDispatch(follower, transferContextFactory);
         _ = parallelRun is null
             ? await easy.Easy.PerformAsync(CancellationToken.None).ConfigureAwait(false)
-            : await parallelRun.Transfers!.PerformAsync(easy.Easy).ConfigureAwait(false);
+            : await parallelRun.Transfers!.PerformAsync(easy.Easy, abortToken).ConfigureAwait(false);
         return hooks.LastResult!;
+    }
+
+    /// <summary>
+    /// Gives the events an attempt reports to and the token that aborts it: under <c>-Z</c> the transfer's events
+    /// watched for its connecting (<see cref="ConnectWatchingTransferEvents" />) and its own part in the
+    /// <c>--fail-early</c> abort (<see cref="ParallelRun.AbortOf" />).
+    /// </summary>
+    /// <param name="state">The running transfer.</param>
+    /// <returns>The events and the token.</returns>
+    private (ITransferEvents Events, CancellationToken AbortToken) EventsAndAbortTokenOf(RunningTransferState state)
+    {
+        if (parallelRun is null)
+        {
+            return (state.Events, state.AbortToken);
+        }
+
+        ParallelTransferAbort abort = parallelRun.AbortOf(state);
+        return (new ConnectWatchingTransferEvents(state.Events, abort), abort.Token);
     }
 
     /// <summary>Tells whether <paramref name="scheme" /> is <c>http</c> or <c>https</c>.</summary>

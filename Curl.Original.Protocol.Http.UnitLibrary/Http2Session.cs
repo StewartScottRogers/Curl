@@ -91,6 +91,9 @@ internal sealed class Http2Session : IHttpStreamSession, IConnectionSession
 
     private ExceptionDispatchInfo? connectionFailure;
 
+    /// <summary>How many times a frame has been read from the connection; used only holding the frame lock.</summary>
+    private long framesRead;
+
     /// <summary>
     /// Where the connection's own frames are logged: the log of the transfer that last opened a
     /// stream on the session, which a pooled session hands on to each transfer it carries (ADR-0345).
@@ -268,6 +271,7 @@ internal sealed class Http2Session : IHttpStreamSession, IConnectionSession
     {
         while (true)
         {
+            Task read;
             await frameLock.WaitAsync(cancellationToken).ConfigureAwait(false);
             try
             {
@@ -275,13 +279,15 @@ internal sealed class Http2Session : IHttpStreamSession, IConnectionSession
                 {
                     return await OpenStreamAsync(receiver, fields, isEndStream, cancellationToken).ConfigureAwait(false);
                 }
+
+                read = BeginReadTowardsNextFrame(cancellationToken);
             }
             finally
             {
                 frameLock.Release();
             }
 
-            await ReceiveAsync(null, cancellationToken).ConfigureAwait(false);
+            await RouteNextFrameAsync(read, null, cancellationToken).ConfigureAwait(false);
         }
     }
 
@@ -370,6 +376,32 @@ internal sealed class Http2Session : IHttpStreamSession, IConnectionSession
         }
     }
 
+    /// <summary>
+    /// Sends <paramref name="sender" />'s body DATA as <see cref="WriteDataAsync" /> does and, when
+    /// the windows cut it short, records in <see cref="Http2StreamConnection.DataRefusedAtFrame" />
+    /// how many frames had been read by then, so <see cref="ReceiveAsync" /> starts no read for the
+    /// stream once a later frame, which may have reopened the window, has been read (BL-6177).
+    /// </summary>
+    /// <param name="sender">The stream sending.</param>
+    /// <param name="data">The bytes to send.</param>
+    /// <param name="isEndStream">Whether the last byte sent ends the stream.</param>
+    /// <param name="cancellationToken">Cancels the write.</param>
+    /// <returns>How many bytes went out, 0 when the windows are used up.</returns>
+    internal async ValueTask<int> WriteBodyDataAsync(Http2StreamConnection sender, ReadOnlyMemory<byte> data, bool isEndStream, CancellationToken cancellationToken)
+    {
+        await frameLock.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            int sent = await Frames.WriteDataAsync(sender.StreamId, data, isEndStream, cancellationToken).ConfigureAwait(false);
+            sender.DataRefusedAtFrame = sent < data.Length ? framesRead : null;
+            return sent;
+        }
+        finally
+        {
+            frameLock.Release();
+        }
+    }
+
     /// <summary>Resets a stream with <paramref name="errorCode" />.</summary>
     /// <param name="streamId">The stream.</param>
     /// <param name="errorCode">The RST_STREAM error code.</param>
@@ -390,12 +422,14 @@ internal sealed class Http2Session : IHttpStreamSession, IConnectionSession
     }
 
     /// <summary>
-    /// Waits for more of the connection's next frame, then, once it is whole and unless another
-    /// stream has read it or already handed <paramref name="receiver" /> a frame, reads it and
-    /// hands it to the stream it belongs to: the header blocks of every stream are decoded here,
-    /// in the order they arrive, as HPACK requires, and frames for a stream no longer open are
-    /// dropped. A reset of another stream goes to that stream while it is open, and is dropped
-    /// after.
+    /// Returns without waiting when <paramref name="receiver" /> has already been handed a frame, or
+    /// when a frame has been read since the windows cut its DATA short, so it can try that again.
+    /// Otherwise waits for more of the connection's next frame, then, once it is whole and unless
+    /// another stream has read it or handed <paramref name="receiver" /> a frame meanwhile, reads
+    /// it and hands it to the stream it belongs to: the header blocks of every stream are decoded
+    /// here, in the order they arrive, as HPACK requires, and frames for a stream no longer open
+    /// are dropped. A reset of another stream goes to that stream while it is open, and is
+    /// dropped after.
     /// </summary>
     /// <param name="receiver">The stream reading, or <see langword="null" /> for none.</param>
     /// <param name="cancellationToken">Cancels the wait and the read; a frame not yet whole stays to be read.</param>
@@ -404,8 +438,39 @@ internal sealed class Http2Session : IHttpStreamSession, IConnectionSession
     /// <exception cref="HttpTransferException">A header block did not decode (exit 16).</exception>
     internal async ValueTask ReceiveAsync(Http2StreamConnection? receiver, CancellationToken cancellationToken)
     {
+        Task read;
+        await frameLock.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            read = receiver is not null && HasCauseToLookAgain(receiver) ? Task.CompletedTask : BeginReadTowardsNextFrame(cancellationToken);
+        }
+        finally
+        {
+            frameLock.Release();
+        }
+
+        await RouteNextFrameAsync(read, receiver, cancellationToken).ConfigureAwait(false);
+    }
+
+    // Called holding the lock. A WINDOW_UPDATE is handed to no stream, so a stream with refused DATA
+    // is told by the count of frames read instead (BL-6177).
+    private bool HasCauseToLookAgain(Http2StreamConnection receiver) =>
+        receiver.HasReceived || (receiver.DataRefusedAtFrame is { } refusedAt && refusedAt != framesRead);
+
+    // Called holding the lock. Frames are read only under it, so a read begun or joined under it
+    // cannot miss the frame its caller is waiting for: no other stream can take that frame between
+    // the caller's check and the wait (BL-6170).
+    private Task BeginReadTowardsNextFrame(CancellationToken cancellationToken)
+    {
         connectionFailure?.Throw();
-        await incoming.ReadTowardsNextFrameAsync(cancellationToken).ConfigureAwait(false);
+        return incoming.ReadTowardsNextFrameAsync(cancellationToken);
+    }
+
+    // Waits for the read, then routes the next frame unless another stream has read it or has
+    // handed the receiver a frame meanwhile.
+    private async ValueTask RouteNextFrameAsync(Task read, Http2StreamConnection? receiver, CancellationToken cancellationToken)
+    {
+        await read.ConfigureAwait(false);
         await frameLock.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
@@ -473,6 +538,7 @@ internal sealed class Http2Session : IHttpStreamSession, IConnectionSession
     {
         bool wasSettingsReceived = Frames.IsPeerSettingsReceived;
         bool wasGoAwayReceived = Frames.PeerGoAway is not null;
+        framesRead++;
         Http2StreamFrame? frame;
         try
         {

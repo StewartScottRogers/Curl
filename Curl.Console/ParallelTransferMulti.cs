@@ -28,7 +28,7 @@ internal sealed class ParallelTransferMulti(CurlMulti multi) : IAsyncDisposable
     private readonly SemaphoreSlim gate = new(1, 1);
 
     /// <summary>The attempts added and not yet ended, by their easy handle.</summary>
-    private readonly Dictionary<CurlEasy, TaskCompletionSource<CurlCode>> waiting = new(ReferenceEqualityComparer.Instance);
+    private readonly Dictionary<CurlEasy, WaitingAttempt> waiting = new(ReferenceEqualityComparer.Instance);
 
     /// <summary>The loop, while one runs; completed otherwise.</summary>
     private Task loop = Task.CompletedTask;
@@ -42,9 +42,11 @@ internal sealed class ParallelTransferMulti(CurlMulti multi) : IAsyncDisposable
     /// reports it done if it already is, and waits for its <c>CURLMSG_DONE</c> message.
     /// </summary>
     /// <param name="easy">The transfer's easy handle, set up for the attempt and in no multi handle.</param>
+    /// <param name="abortToken">The token <c>--fail-early</c> aborts the attempt through.</param>
     /// <returns>The attempt's result, from its message; the handle has been removed again.</returns>
+    /// <exception cref="OperationCanceledException">The attempt was aborted and its transfer's perform threw so.</exception>
     /// <exception cref="Exception">A transfer's perform threw, which ends every attempt waiting with it.</exception>
-    internal async Task<CurlCode> PerformAsync(CurlEasy easy)
+    internal async Task<CurlCode> PerformAsync(CurlEasy easy, CancellationToken abortToken = default)
     {
         TaskCompletionSource<CurlCode> ended = new(TaskCreationOptions.RunContinuationsAsynchronously);
         _ = multi.Wakeup();
@@ -53,7 +55,7 @@ internal sealed class ParallelTransferMulti(CurlMulti multi) : IAsyncDisposable
         {
             // A handle in no multi handle is always added.
             _ = multi.AddHandle(easy);
-            waiting.Add(easy, ended);
+            waiting.Add(easy, new WaitingAttempt(ended, abortToken));
 
             // The perform that starts a transfer never reports it done, as libcurl's first perform only begins
             // its connect; a second takes the message of one that has already finished (BL-2743).
@@ -122,39 +124,58 @@ internal sealed class ParallelTransferMulti(CurlMulti multi) : IAsyncDisposable
 
     /// <summary>
     /// <c>curl_multi_perform</c>, then each <c>CURLMSG_DONE</c> message ends its attempt, holding <see cref="gate" />.
-    /// A perform that throws, because a transfer's perform threw, ends every waiting attempt with that exception.
+    /// A perform that throws a cancellation while attempts have been aborted ends those alone and performs again, so
+    /// the others, such as one still connecting, carry on (BL-6167); any other throw, because a transfer's perform
+    /// threw, ends every waiting attempt with that exception.
     /// </summary>
     /// <returns>A task that completes once the messages are taken.</returns>
     private async Task PerformAndTakeMessagesAsync()
     {
-        try
+        while (true)
         {
-            _ = await multi.PerformAsync().ConfigureAwait(false);
-        }
-        catch (Exception exception)
-        {
-            EndEveryWaitingAttempt(exception);
-            return;
+            try
+            {
+                _ = await multi.PerformAsync().ConfigureAwait(false);
+                break;
+            }
+            catch (OperationCanceledException exception) when (waiting.Values.Any(attempt => attempt.IsAborted))
+            {
+                EndWaitingAttempts(exception, attempt => attempt.IsAborted);
+            }
+            catch (Exception exception)
+            {
+                EndWaitingAttempts(exception, _ => true);
+                return;
+            }
         }
 
         while (multi.InfoRead(out _) is { } message)
         {
             _ = multi.RemoveHandle(message.Easy);
-            _ = waiting.Remove(message.Easy, out TaskCompletionSource<CurlCode>? ended);
-            ended!.SetResult(message.Result);
+            _ = waiting.Remove(message.Easy, out WaitingAttempt? attempt);
+            attempt!.Ended.SetResult(message.Result);
         }
     }
 
-    /// <summary>Ends every waiting attempt with <paramref name="exception" />.</summary>
+    /// <summary>Ends the waiting attempts <paramref name="ends" /> picks with <paramref name="exception" />.</summary>
     /// <param name="exception">What a transfer's perform threw.</param>
-    private void EndEveryWaitingAttempt(Exception exception)
+    /// <param name="ends">Whether an attempt ends with it.</param>
+    private void EndWaitingAttempts(Exception exception, Func<WaitingAttempt, bool> ends)
     {
-        foreach ((CurlEasy easy, TaskCompletionSource<CurlCode> ended) in waiting)
+        foreach ((CurlEasy easy, WaitingAttempt attempt) in waiting.Where(entry => ends(entry.Value)).ToArray())
         {
             _ = multi.RemoveHandle(easy);
-            ended.SetException(exception);
+            _ = waiting.Remove(easy);
+            attempt.Ended.SetException(exception);
         }
+    }
 
-        waiting.Clear();
+    /// <summary>An attempt added and not yet ended.</summary>
+    /// <param name="Ended">Completed with the attempt's result.</param>
+    /// <param name="AbortToken">The token the attempt is aborted through.</param>
+    private sealed record WaitingAttempt(TaskCompletionSource<CurlCode> Ended, CancellationToken AbortToken)
+    {
+        /// <summary>Gets a value indicating whether the attempt has been aborted.</summary>
+        internal bool IsAborted => AbortToken.IsCancellationRequested;
     }
 }

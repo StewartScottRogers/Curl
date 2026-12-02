@@ -291,8 +291,14 @@ internal sealed class FtpSession(
     /// <summary>When the connect phase ended and the transfer's own commands began, curl's <c>TIMER_PRETRANSFER</c>.</summary>
     private long? connectPhaseEnded;
 
-    /// <summary>When the first byte of a download arrived on the data connection, curl's <c>TIMER_STARTTRANSFER</c>.</summary>
-    private long? firstByteReceived;
+    /// <summary>
+    /// When a download's first read of the data connection returned, with its first byte or the end
+    /// of data, curl's <c>TIMER_STARTTRANSFER</c>.
+    /// </summary>
+    private long? firstDataRead;
+
+    /// <summary>Whether a download's data connection became ready for the data.</summary>
+    private bool downloadBegan;
 
     /// <summary>
     /// Whether the transfer got past the commands that set it up: its data connection was ready
@@ -438,18 +444,23 @@ internal sealed class FtpSession(
     /// <summary>
     /// The report's timings, as curl 8.22.0 was measured to fill them for FTP (BL-3962):
     /// <c>%{time_pretransfer}</c> and <c>%{time_posttransfer}</c> when the connect phase ended,
-    /// <c>%{time_starttransfer}</c> when a download's first byte arrived, or for an upload or an
-    /// empty download when the transfer <paramref name="completed" />. A transfer that failed or
-    /// was cancelled before it got past its setup commands (a refused login or <c>RETR</c>, a
-    /// stalled greeting) has all three at <paramref name="completed" /> (BL-6099).
+    /// <c>%{time_starttransfer}</c> when a download's first read of the data connection returned, or
+    /// for an upload or a success that read nothing when the transfer <paramref name="completed" />.
+    /// A transfer that failed or was cancelled before it got past its setup commands (a refused
+    /// login or <c>RETR</c>, a stalled greeting) has all three at <paramref name="completed" />
+    /// (BL-6099). A download that failed or was cancelled with its data connection ready and no read
+    /// of it returned has no <c>%{time_starttransfer}</c>, which <c>-w</c> writes as 0 (BL-6125).
     /// </summary>
     private TransferTimings TimingsAt(long completed, bool succeeded)
     {
         bool failedInSetup = !succeeded && !reachedTransfer;
         long? preTransfer = failedInSetup ? completed : connectPhaseEnded;
-        long? startTransfer = failedInSetup ? completed : firstByteReceived ?? completed;
+        long? startTransfer = failedInSetup ? completed : StartTransferAt(completed, succeeded);
         return new(TransferStarted, ControlConnectTimings, preTransfer, preTransfer, startTransfer, completed);
     }
+
+    private long? StartTransferAt(long completed, bool succeeded) =>
+        !succeeded && downloadBegan ? firstDataRead : firstDataRead ?? completed;
 
     /// <summary>
     /// Runs only curl's connect phase - the greeting, <c>AUTH</c>, the login, <c>PBSZ</c>,
@@ -2499,8 +2510,9 @@ internal sealed class FtpSession(
             }
 
             reachedTransfer = true;
+            downloadBegan = true;
             trace.TransferInitiated();
-            return await CopyDataAsync().ConfigureAwait(false)
+            return await ReceiveDataAsync().ConfigureAwait(false)
                 ?? await WriteOutputAsync(lineEndings.Finish()).ConfigureAwait(false)
                 ?? await (window.MaxDownload is null ? ReadTransferCompleteAsync() : EndRangeAsync()).ConfigureAwait(false);
         }
@@ -2525,13 +2537,11 @@ internal sealed class FtpSession(
     }
 
     /// <summary>
-    /// Writes bytes read from the data connection to the output, noting when the first of them
-    /// arrived (<c>%{time_starttransfer}</c>, BL-3962) and reporting the progress, or returns the
-    /// failed write's result.
+    /// Writes bytes read from the data connection to the output and reports the progress, or
+    /// returns the failed write's result.
     /// </summary>
     private async ValueTask<TransferResult?> WriteReceivedAsync(ReadOnlyMemory<byte> received)
     {
-        firstByteReceived ??= context.TimeProvider.GetTimestamp();
         if (await WriteOutputAsync(lineEndings.Convert(received)).ConfigureAwait(false) is { } writeFailed)
         {
             return writeFailed;
@@ -2542,20 +2552,53 @@ internal sealed class FtpSession(
         return null;
     }
 
+    /// <summary>Receives a download's data from the data connection.</summary>
+    private ValueTask<TransferResult?> ReceiveDataAsync() =>
+        expectedSize == 0 ? AwaitEmptyDownloadAsync() : CopyDataAsync();
+
+    /// <summary>
+    /// Waits for the data connection of a file <c>SIZE</c> announced as 0 bytes to send or end, and
+    /// takes none of what it sends, as curl 8.22.0 does (measured, BL-6125).
+    /// </summary>
+    private async ValueTask<TransferResult?> AwaitEmptyDownloadAsync()
+    {
+        if ((await ReadDataAsync(new byte[1]).ConfigureAwait(false)).Failed is { } failed)
+        {
+            return failed;
+        }
+
+        context.Events.ReportDataReceived([]);
+        return null;
+    }
+
+    /// <summary>
+    /// Reads from the data connection once, noting when the first such read returned, an end of data
+    /// with no byte before it included (<c>%{time_starttransfer}</c>, BL-3962, BL-6125), or returns
+    /// the failed read's result.
+    /// </summary>
+    private async ValueTask<(int Count, TransferResult? Failed)> ReadDataAsync(Memory<byte> buffer)
+    {
+        try
+        {
+            int count = await dataConnection!.ReadAsync(buffer, context.CancellationToken).ConfigureAwait(false);
+            firstDataRead ??= context.TimeProvider.GetTimestamp();
+            return (count, null);
+        }
+        catch (IOException failure)
+        {
+            return (0, TransferResult.Failure(CurlExitCode.RecvError, FtpTransferMessages.ReceiveFailed(failure), bytesTransferred));
+        }
+    }
+
     private async ValueTask<TransferResult?> CopyDataAsync()
     {
-        IConnection data = dataConnection!;
         byte[] buffer = new byte[DataReadBufferSize];
         while (!IsWindowRead() && !IsExpectedSizeRead())
         {
-            int read;
-            try
+            (int read, TransferResult? readFailed) = await ReadDataAsync(buffer.AsMemory(0, NextDataReadLength())).ConfigureAwait(false);
+            if (readFailed is not null)
             {
-                read = await data.ReadAsync(buffer.AsMemory(0, NextDataReadLength()), context.CancellationToken).ConfigureAwait(false);
-            }
-            catch (IOException failure)
-            {
-                return TransferResult.Failure(CurlExitCode.RecvError, FtpTransferMessages.ReceiveFailed(failure), bytesTransferred);
+                return readFailed;
             }
 
             int wanted = CountWithinWindow(read);
@@ -2566,25 +2609,42 @@ internal sealed class FtpSession(
                 return null;
             }
 
-            if (await WriteReceivedAsync(buffer.AsMemory(0, allowed)).ConfigureAwait(false) is { } writeFailed)
+            if (await WriteWithinMaxFileSizeAsync(buffer.AsMemory(0, allowed), wanted).ConfigureAwait(false) is { } writeFailed)
             {
                 return writeFailed;
             }
-
-            if (allowed < wanted)
-            {
-                return TransferResult.Failure(CurlExitCode.FilesizeExceeded, FtpTransferMessages.MaxFileSizeExceededWhileReading(maxFileSize!.Value, bytesTransferred), bytesTransferred);
-            }
         }
 
-        // Read to the announced size, curl shuts the data connection down and writes the empty
-        // block, { [0 bytes data], an end of data would have written (measured, BL-1259 Notes).
+        ReportAnnouncedSizeRead();
+        return null;
+    }
+
+    /// <summary>
+    /// Writes the <paramref name="allowed" /> bytes of a read to the output, then fails with exit 63
+    /// when the read held more than <c>--max-filesize</c> allowed of the <paramref name="wanted" />.
+    /// </summary>
+    private async ValueTask<TransferResult?> WriteWithinMaxFileSizeAsync(ReadOnlyMemory<byte> allowed, int wanted)
+    {
+        if (await WriteReceivedAsync(allowed).ConfigureAwait(false) is { } writeFailed)
+        {
+            return writeFailed;
+        }
+
+        return allowed.Length < wanted
+            ? TransferResult.Failure(CurlExitCode.FilesizeExceeded, FtpTransferMessages.MaxFileSizeExceededWhileReading(maxFileSize!.Value, bytesTransferred), bytesTransferred)
+            : null;
+    }
+
+    /// <summary>
+    /// Read to the announced size, curl shuts the data connection down and writes the empty
+    /// block, <c>{ [0 bytes data]</c>, an end of data would have written (measured, BL-1259 Notes).
+    /// </summary>
+    private void ReportAnnouncedSizeRead()
+    {
         if (!IsWindowRead())
         {
             context.Events.ReportDataReceived([]);
         }
-
-        return null;
     }
 
     /// <summary>

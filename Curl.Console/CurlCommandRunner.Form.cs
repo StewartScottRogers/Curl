@@ -137,25 +137,37 @@ internal sealed partial class CurlCommandRunner
     /// <param name="scheme">The transfer URL's scheme, which picks the names' escaping.</param>
     /// <param name="mimeMessage">Whether the parts are a mail message rather than a form.</param>
     /// <param name="isSendingBuild">Whether the body is the one sent, which uses up the sizes taken before the trace file opened.</param>
-    /// <returns>The body, or the failure that stops the transfer before it connects.</returns>
+    /// <returns>
+    /// The body, or the failure that stops the transfer before it connects. A sending build takes the body
+    /// <see cref="CloseOrKeepSetUpFormAsync" /> kept for the group, when there is one, and builds nothing. A build
+    /// reads each file kept open from before the trace file opened instead of opening it
+    /// (<see cref="TakeFormFileKeptFromTraceSizing" />).
+    /// </returns>
     private async ValueTask<MultipartFormBuildResult> BuildFormAsync(CommandLineOptions options, EasyMimeBody mimePost, string scheme, bool mimeMessage, bool isSendingBuild = true)
     {
         // The sizes taken before the trace file opened belong to exactly one sending build, the first to ask
-        // (BL-5784, BL-5800); the build that only checks the form under -Z takes none (BL-5795).
+        // (BL-5784, BL-5800); the set-up build under -Z takes none (BL-5795).
         IReadOnlyDictionary<string, long>? fileSizesBeforeTrace = isSendingBuild ? Interlocked.Exchange(ref formFileSizesBeforeTrace, null) : null;
+        if (isSendingBuild && formsKeptFromSetup.TryRemove((options, mimeMessage), out MultipartFormBuildResult? kept))
+        {
+            return kept;
+        }
+
         return mimeMessage
                 ? await formBodyBuilder.BuildMailMessageAsync(
                     MultipartFormPartMapping.FromMimeBody(mimePost),
                     MultipartFormPartMapping.NameEscapingOf(options.FormEscape, scheme),
                     options.Headers,
                     CancellationToken.None,
-                    fileSizesBeforeTrace).ConfigureAwait(false)
+                    fileSizesBeforeTrace,
+                    TakeFormFileKeptFromTraceSizing).ConfigureAwait(false)
                 : await formBodyBuilder.BuildAsync(
                     MultipartFormPartMapping.FromMimeBody(mimePost),
                     MultipartFormPartMapping.NameEscapingOf(options.FormEscape, scheme),
                     MultipartFormPartMapping.RequestContentTypeOf(options.Headers),
                     CancellationToken.None,
-                    fileSizesBeforeTrace).ConfigureAwait(false);
+                    fileSizesBeforeTrace,
+                    TakeFormFileKeptFromTraceSizing).ConfigureAwait(false);
     }
 
     /// <summary>Gives the run-ending <see cref="CannotOpenUploadFileFailure" /> for a form part whose file cannot be opened.</summary>

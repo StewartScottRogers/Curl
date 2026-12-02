@@ -870,7 +870,7 @@ public sealed partial class PhysicalFileSystemTests
     /// A directory under the system temporary path, removed with everything in it on
     /// disposal.
     /// </summary>
-    private sealed class TemporaryDirectory : IDisposable
+    internal sealed class TemporaryDirectory : IDisposable
     {
         public TemporaryDirectory()
         {
