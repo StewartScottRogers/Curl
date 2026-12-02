@@ -8,7 +8,7 @@ depends-on: [BL-6188, BL-6189]
 touches: [Curl.Conformance.UnitLibrary, Curl.Conformance.UnitTests]
 requirement: none
 created: 2026-12-02
-completed:
+completed: 2026-12-02
 ---
 # BL-6191 — Re-vendor the upstream test data at curl-8_23_0
 
@@ -55,3 +55,4 @@ Re-vendored at curl-8_23_0 (2138 test files; test1850 gone). No listed case left
 
 - 2026-12-02: Created.
 - 2026-12-02: Backlog -> Doing. Criteria at claim: fa28158d 786e4fab 9f02f8d2 44447f62.
+- 2026-12-02: Doing -> Done. Re-vendored at curl-8_23_0; 13 added cases listed, none dropped
