@@ -1,0 +1,60 @@
+{
+    "schema":  1,
+    "shift":  "20261202-132658",
+    "branch":  "work/dark-factory",
+    "state":  "running",
+    "publishedAt":  "2026-12-02T23:13:45Z",
+    "autoLanes":  {
+                      "lanes":  3,
+                      "target":  3.3,
+                      "binding":  "weekly pace",
+                      "reason":  "lanes 1 -\u003e 3 (up to 3 lanes run unpaced)",
+                      "changedAt":  "2026-12-02T22:26:40Z"
+                  },
+    "lanes":  [
+                  {
+                      "lane":  1,
+                      "task":  "BL-6205",
+                      "title":  "Fix fitness finding STD-245: Linux: a CRL\u0027s scope (IssuingDistributionPoint) is ignored, so an out-of-scope CRL hides the CRL that revokes the leaf",
+                      "model":  "sonnet",
+                      "modelWhy":  "feature pipeline, first run",
+                      "phase":  "integrate",
+                      "step":  "quality gates before the lock",
+                      "taskStartedAt":  "2026-12-02T22:26:57Z",
+                      "heartbeatAt":  "2026-12-02T23:00:41Z"
+                  },
+                  {
+                      "lane":  2,
+                      "task":  "BL-6207",
+                      "title":  "Fix fitness finding STD-247: --proxy-header Authorization and Cookie are sent to the redirect target on a cross-host or cross-port redirect through a forwarding proxy",
+                      "model":  "sonnet",
+                      "modelWhy":  "feature pipeline, first run",
+                      "phase":  "run",
+                      "step":  "quality",
+                      "taskStartedAt":  "2026-12-02T22:31:32Z",
+                      "heartbeatAt":  "2026-12-02T23:13:32Z"
+                  },
+                  {
+                      "lane":  3,
+                      "task":  "BL-6208",
+                      "title":  "Fix fitness finding STD-248: Windows intermediate anchor: a delegated OCSP responder whose only revocation pointer is AIA OCSP is trusted even when revoked",
+                      "model":  "sonnet",
+                      "modelWhy":  "feature pipeline, first run",
+                      "phase":  "run",
+                      "step":  "quality",
+                      "taskStartedAt":  "2026-12-02T22:59:06Z",
+                      "heartbeatAt":  "2026-12-02T23:12:51Z"
+                  },
+                  {
+                      "lane":  4,
+                      "task":  null,
+                      "title":  null,
+                      "model":  null,
+                      "modelWhy":  null,
+                      "phase":  "finished",
+                      "step":  "retired",
+                      "taskStartedAt":  null,
+                      "heartbeatAt":  "2026-12-02T22:08:29Z"
+                  }
+              ]
+}
