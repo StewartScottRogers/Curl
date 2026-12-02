@@ -2,38 +2,34 @@
 <testcase>
 <info>
 <keywords>
-SMB
+HTTP
+CONNECT_ONLY
+CURLOPT_SHARE
+libtest
 </keywords>
 </info>
 
 # Server-side
 <reply>
-<data nocheck="yes">
-Basic SMB test complete
-</data>
 </reply>
 
 # Client-side
 <client>
 <server>
-smb
+http
 </server>
 <features>
-smb
+http
 </features>
 <name>
-Two SMB requests in the same command line
+CONNECT_ONLY forgets connection when attaching a shared pool
 </name>
 <command>
--u 'curltest:curltest' smb://%HOSTIP:%SMBPORT/TESTS/%TESTNUMBER smb://%HOSTIP:%SMBPORT/TESTS/%TESTNUMBER
+http://%HOSTIP:%HTTPPORT/%TESTNUMBER
 </command>
 </client>
 
 # Verify data after the test has been "shot"
 <verify>
-<stdout>
-Basic SMB test complete
-Basic SMB test complete
-</stdout>
 </verify>
 </testcase>

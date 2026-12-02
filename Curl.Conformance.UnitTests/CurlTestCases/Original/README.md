@@ -1,13 +1,13 @@
 # Upstream test data
 
-Every `test*` file from `tests/data` in curl at release tag **`curl-8_22_0`** (2072 files),
+Every `test*` file from `tests/data` in curl at release tag **`curl-8_23_0`** (2138 files),
 stored here as `test*.curltest` byte for byte, with curl's `COPYING` notice from the same
 tag beside them. Each is one curl test case in `tests/data`'s own format (server reply, command
 line, expected results) for whatever protocols the case uses, hence `.curltest` (BL-2157). They are the
 upstream test cases the conformance harness runs (ADR-0013, decision 3: vendored and
 pinned; tests never download anything).
 
-- Source: https://github.com/curl/curl/tree/curl-8_22_0/tests/data
+- Source: https://github.com/curl/curl/tree/curl-8_23_0/tests/data
 - Licence: the curl licence, in `COPYING` here (https://curl.se/docs/copyright.html).
 - `.gitattributes` marks the `test*.curltest` files `-text`, so git keeps their line endings exactly.
 - `Curl.Conformance.UnitTests.csproj` copies the `test*.curltest` files and `COPYING` to the test
@@ -17,7 +17,7 @@ Do not edit these files by hand.
 
 ## certs
 
-`certs/` holds every file of `tests/certs` in curl 8.22.0 (tag `curl-8_22_0`, the same files as
+`certs/` holds every file of `tests/certs` in curl 8.22.0 (tag `curl-8_23_0`, the same files as
 the release tarball https://curl.se/download/curl-8.22.0.tar.xz) except its build files
 (`Makefile.*`, `CMakeLists.txt`): `genserv.pl`, `test-ca.cnf` and the `test-*.prm` certificate
 parameters, byte for byte (BL-1922, BL-2153). 8.22.0 dropped the `srp-verifier-*` files. The tarball ships no certificate
@@ -68,7 +68,7 @@ again beside `CurlTestCases/Original`; `.gitattributes` marks them `-text`.
 ## Refresh to another tag
 
 ```
-powershell -NoProfile -ExecutionPolicy Bypass -File Curl.Conformance.UnitTests\CurlTestCases\Original\Update-UpstreamTestData.ps1 -Tag curl-8_22_0
+powershell -NoProfile -ExecutionPolicy Bypass -File Curl.Conformance.UnitTests\CurlTestCases\Original\Update-UpstreamTestData.ps1 -Tag curl-8_23_0
 ```
 
 The script downloads the tag's source archive from GitHub, replaces every `test*.curltest` file in

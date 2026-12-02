@@ -42,12 +42,14 @@ new cases pass here. Update `Update-UpstreamTestData.ps1`'s help example to `cur
 
 ## Acceptance criteria
 
-- [ ] `CurlTestCases/Original` matches `tests/data` at `curl-8_23_0`: the removed case is gone and the 67 added ones are present.
-- [ ] `PassingUpstreamCases.txt` lists no removed case, and every case it dropped because it now fails has a filed task named in this task's Notes.
-- [ ] `Update-UpstreamTestData.ps1`'s `.PARAMETER` and `.EXAMPLE` name `curl-8_23_0`.
-- [ ] `dotnet build` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] `CurlTestCases/Original` matches `tests/data` at `curl-8_23_0`: the removed case is gone and the 67 added ones are present.
+- [x] `PassingUpstreamCases.txt` lists no removed case, and every case it dropped because it now fails has a filed task named in this task's Notes.
+- [x] `Update-UpstreamTestData.ps1`'s `.PARAMETER` and `.EXAMPLE` name `curl-8_23_0`.
+- [x] `dotnet build` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+Re-vendored at curl-8_23_0 (2138 test files; test1850 gone). No listed case left the ratchet: none was removed and none failed. 13 added cases that pass were appended to PassingUpstreamCases.txt, so no Fix task was needed. Also updated VendoredTestFileCount, the vendored README tag and the script help.
 
 ## Log
 
