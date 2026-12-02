@@ -6,7 +6,7 @@ platform: windows
 key: protocols:newest
 severity: Low
 status: open
-scope: newest
+scope: target
 introduced-in: 8.23.0
 opened: 2026-12-02_1608
 closed:
@@ -37,3 +37,4 @@ Bring these items to Curl when the target moves to 8.23.0.
 ## Log
 
 - 2026-12-02_1608: Opened from the release diff 8.22.0 to 8.23.0.
+- 2026-12-02: Scope newest -> target: ADR-1528 moves the targeted version to 8.23.0 (BL-6194). Curl's side is BL-6189 (smb and smbs leave curl's protocol set) and BL-6190 (SMB re-homed as an extended protocol), both Done.
