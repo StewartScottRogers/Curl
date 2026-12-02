@@ -49,3 +49,4 @@ four quality gates apply to it as before.
 ## Log
 
 - 2026-12-02: Created.
+- 2026-12-02: Backlog -> Doing. Criteria at claim: b2c93692 a1ae20c2 a6b989b9 2a73b279 21efa0b3.
