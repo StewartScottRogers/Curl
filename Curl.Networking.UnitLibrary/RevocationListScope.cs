@@ -46,6 +46,24 @@ internal sealed class RevocationListScope
     /// <summary>Gets or sets whether the list can answer for no certificate at all.</summary>
     public bool Unusable { get; set; }
 
+    /// <summary>Gets whether the list carries a critical extension this reader does not recognise.</summary>
+    public bool HasUnhandledCriticalExtension { get; private set; }
+
+    /// <summary>Gets whether the list's issuing distribution point says it is an indirect list.</summary>
+    public bool IsIndirect { get; private set; }
+
+    /// <summary>
+    /// Returns whether the list answers for <paramref name="certificate" /> as OpenSSL's scope check does:
+    /// its issuing distribution point, when it names addresses, names one of the certificate's own
+    /// CRL distribution points.
+    /// </summary>
+    /// <param name="certificate">The certificate checked.</param>
+    /// <param name="certificateDistributionPoints">The certificate's own CRL distribution point addresses.</param>
+    /// <returns><see langword="true" /> when the scope covers it.</returns>
+    public bool CoversAnyOf(X509Certificate2 certificate, IReadOnlyList<Uri> certificateDistributionPoints) =>
+        !Unusable && !IsDelta && AdmitsKindOf(certificate)
+        && (_distributionPointAddresses is null || certificateDistributionPoints.Any(NamesAddress));
+
     /// <summary>Reads the list's <c>[0] EXPLICIT Extensions</c>, when the list has them.</summary>
     /// <param name="signed">The reader positioned after the revoked certificates.</param>
     /// <returns>The scope the extensions give.</returns>
@@ -189,6 +207,7 @@ internal sealed class RevocationListScope
             case AuthorityKeyIdentifier or IssuerAlternativeName or AuthorityInformationAccess:
                 break;
             default:
+                HasUnhandledCriticalExtension |= critical;
                 Unusable |= critical;
                 break;
         }
@@ -220,7 +239,8 @@ internal sealed class RevocationListScope
         }
         else if (tag.HasSameClassAndValue(ContextTag4))
         {
-            Unusable |= reader.ReadBoolean(ContextTag4);
+            IsIndirect = reader.ReadBoolean(ContextTag4);
+            Unusable |= IsIndirect;
         }
         else if (tag.HasSameClassAndValue(ContextTag5))
         {

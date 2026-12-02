@@ -87,7 +87,7 @@ internal sealed class CertificateRevocationList
     /// Decodes a DER <c>CertificateList</c>: the signed <c>TBSCertList</c> (its optional
     /// version, signature algorithm, issuer, <c>thisUpdate</c>, optional <c>nextUpdate</c>,
     /// optional revoked certificates and extensions), the signature algorithm and the signature.
-    /// The extensions of the list and of each entry are read into a scope (see <see cref="CoversScopeOf" />); the revoked serial numbers are kept whatever the scope.
+    /// The extensions of the list and of each entry are read into a scope (see <see cref="CoversScopeOf(X509Certificate2, Uri)" />); the revoked serial numbers are kept whatever the scope.
     /// </summary>
     /// <param name="der">The list's DER.</param>
     /// <returns>The decoded list.</returns>
@@ -132,6 +132,19 @@ internal sealed class CertificateRevocationList
     /// <returns><see langword="true" /> when the list's scope covers the certificate.</returns>
     public bool CoversScopeOf(X509Certificate2 certificate, Uri distributionPoint) =>
         _scope.Covers(certificate, distributionPoint);
+
+    /// <summary>Gets whether the list is an indirect list, which OpenSSL never takes for its certificates' own issuer's.</summary>
+    public bool IsIndirect => _scope.IsIndirect;
+
+    /// <summary>Gets whether the list has a critical extension nobody here recognises (OpenSSL: unhandled critical CRL extension).</summary>
+    public bool HasUnhandledCriticalExtension => _scope.HasUnhandledCriticalExtension;
+
+    /// <summary>Returns whether the list's scope covers <paramref name="certificate" /> given its own distribution point addresses.</summary>
+    /// <param name="certificate">The certificate checked.</param>
+    /// <param name="certificateDistributionPoints">The certificate's CRL distribution point addresses.</param>
+    /// <returns><see langword="true" /> when the scope covers it.</returns>
+    public bool CoversScopeOf(X509Certificate2 certificate, IReadOnlyList<Uri> certificateDistributionPoints) =>
+        _scope.CoversAnyOf(certificate, certificateDistributionPoints);
 
     /// <summary>
     /// Returns whether the list is the one for certificates <paramref name="certificate" />'s

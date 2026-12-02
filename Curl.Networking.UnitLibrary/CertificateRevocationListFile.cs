@@ -116,10 +116,8 @@ internal sealed class CertificateRevocationListFile
     /// <returns><see langword="null" /> to accept, otherwise the OpenSSL verify result.</returns>
     internal long? Refusal(X509Certificate2 certificate, X509Certificate2 issuer, DateTimeOffset now)
     {
-        var list = ListsFromTheIssuerOf(certificate)
-            .OrderByDescending(candidate => DateRefusal(candidate, now) is null)
-            .ThenByDescending(candidate => candidate.ThisUpdate)
-            .FirstOrDefault();
+        var distributionPoints = ServerCertificateVerification.CrlDistributionPointUris(certificate);
+        var list = BestListFor(certificate, distributionPoints, now);
         if (list is null)
         {
             return OpenSslVerifyResult.UnableToGetCertificateRevocationList;
@@ -130,14 +128,35 @@ internal sealed class CertificateRevocationListFile
             return OpenSslVerifyResult.KeyUsageDoesNotIncludeCrlSigning;
         }
 
-        return DateRefusal(list, now) ?? SignatureOrRevocationRefusal(list, certificate, issuer);
+        return DateRefusal(list, now) ?? SignatureOrRevocationRefusal(list, certificate, issuer, distributionPoints);
     }
 
-    private static long? SignatureOrRevocationRefusal(CertificateRevocationList list, X509Certificate2 certificate, X509Certificate2 issuer)
+    // OpenSSL's get_crl_sk: an indirect list is never a candidate; then no unhandled critical
+    // extension, in scope, valid now and the newest thisUpdate win, in that order.
+    private CertificateRevocationList? BestListFor(X509Certificate2 certificate, IReadOnlyList<Uri> distributionPoints, DateTimeOffset now) =>
+        ListsFromTheIssuerOf(certificate)
+            .Where(candidate => !candidate.IsIndirect)
+            .OrderByDescending(candidate => !candidate.HasUnhandledCriticalExtension)
+            .ThenByDescending(candidate => candidate.CoversScopeOf(certificate, distributionPoints))
+            .ThenByDescending(candidate => DateRefusal(candidate, now) is null)
+            .ThenByDescending(candidate => candidate.ThisUpdate)
+            .FirstOrDefault();
+
+    private static long? SignatureOrRevocationRefusal(CertificateRevocationList list, X509Certificate2 certificate, X509Certificate2 issuer, IReadOnlyList<Uri> distributionPoints)
     {
         if (!list.IsSignedBy(issuer, anotherMaskHashVerifies: true))
         {
             return OpenSslVerifyResult.CertificateRevocationListSignatureFailure;
+        }
+
+        if (list.HasUnhandledCriticalExtension)
+        {
+            return OpenSslVerifyResult.UnhandledCriticalCrlExtension;
+        }
+
+        if (!list.CoversScopeOf(certificate, distributionPoints))
+        {
+            return OpenSslVerifyResult.DifferentCrlScope;
         }
 
         return list.Revokes(certificate) ? OpenSslVerifyResult.CertificateRevoked : null;

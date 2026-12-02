@@ -8,7 +8,7 @@ depends-on: []
 touches: [Curl.Networking.UnitLibrary/CertificateRevocationListFile.cs, Curl.Networking.UnitLibrary/CertificateRevocationList.cs, Curl.Networking.UnitTests/CertificateRevocationListFileScopeTests.cs]
 requirement: none
 created: 2026-12-02
-completed:
+completed: 2026-12-02
 ---
 # BL-6205 — Fix fitness finding STD-245: Linux: a CRL's scope (IssuingDistributionPoint) is ignored, so an out-of-scope CRL hides the CRL that revokes the leaf
 
@@ -54,14 +54,18 @@ The `touches` above are the review's "Likely location" files (checked to exist) 
 
 ## Acceptance criteria
 
-- [ ] case A prints `curl: (60) SSL certificate OpenSSL verify result: certificate revoked (23)` and exits 60; case B prints `different CRL scope (44)` and exits 60.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Curl.Networking.UnitTests/CertificateRevocationListFileScopeTests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] case A prints `curl: (60) SSL certificate OpenSSL verify result: certificate revoked (23)` and exits 60; case B prints `different CRL scope (44)` and exits 60.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Curl.Networking.UnitTests/CertificateRevocationListFileScopeTests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+- Fixed in CertificateRevocationListFile.BestListFor and Refusal: indirect lists are never candidates; choice order is no unhandled critical extension, in scope (IDP names a CDP of the cert, CA/user flags), valid now, newest thisUpdate; the chosen list out of scope is 44, unknown critical is 36 (checked after signature). Not re-measured against real curl 8.23.0 (no WSL OpenSSL here); texts follow the finding. Platform-neutral tests.
+
 
 ## Log
 
 - 2026-12-02: Created.
 - 2026-12-02: Backlog -> Doing. Criteria at claim: 7b960d58 1f188281 06ae493a efc6e1b7.
+- 2026-12-02: Doing -> Done. STD-245 fixed: CRL scope, indirect and critical-extension handling in CertificateRevocationListFile

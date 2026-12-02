@@ -36,6 +36,12 @@ internal static class OpenSslVerifyResult
     /// <summary><c>X509_V_ERR_CERT_REVOKED</c>.</summary>
     internal const long CertificateRevoked = 23;
 
+    /// <summary><c>X509_V_ERR_UNHANDLED_CRITICAL_CRL_EXTENSION</c>.</summary>
+    internal const long UnhandledCriticalCrlExtension = 36;
+
+    /// <summary><c>X509_V_ERR_DIFFERENT_CRL_SCOPE</c>.</summary>
+    internal const long DifferentCrlScope = 44;
+
     /// <summary><c>X509_V_ERR_KEYUSAGE_NO_CRL_SIGN</c>.</summary>
     internal const long KeyUsageDoesNotIncludeCrlSigning = 35;
 

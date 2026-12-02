@@ -223,6 +223,8 @@ internal static class TlsFailureMessages
         [OpenSslVerifyResult.CertificateRevocationListHasExpired] = "CRL has expired",
         [OpenSslVerifyResult.CertificateRevoked] = "certificate revoked",
         [OpenSslVerifyResult.KeyUsageDoesNotIncludeCrlSigning] = "key usage does not include CRL signing",
+        [OpenSslVerifyResult.UnhandledCriticalCrlExtension] = "unhandled critical CRL extension",
+        [OpenSslVerifyResult.DifferentCrlScope] = "different CRL scope",
     }.ToFrozenDictionary();
 
     // OpenSSL's X509_verify_cert_error_string for each chain check after trust (BL-5104).
