@@ -52,3 +52,4 @@ new cases pass here. Update `Update-UpstreamTestData.ps1`'s help example to `cur
 ## Log
 
 - 2026-12-02: Created.
+- 2026-12-02: Backlog -> Doing. Criteria at claim: fa28158d 786e4fab 9f02f8d2 44447f62.
