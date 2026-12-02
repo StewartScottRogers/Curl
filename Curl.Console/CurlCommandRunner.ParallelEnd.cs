@@ -112,9 +112,16 @@ internal sealed partial class CurlCommandRunner
     /// <param name="state">The aborted transfer's state.</param>
     /// <returns>The aborted result.</returns>
     private static TransferResult AbortedResultOf(RunningTransferState state) =>
-        state.ReceivedResponseCode is { } code
-            ? ParallelRun.AbortedResult with { Report = new TransferReport { ResponseCode = code } }
-            : ParallelRun.AbortedResult;
+        state.ReceivedResponseCode is null && !state.ConnectedAfterEarlyFailure
+            ? ParallelRun.AbortedResult
+            : ParallelRun.AbortedResult with
+            {
+                Report = new TransferReport
+                {
+                    ResponseCode = state.ReceivedResponseCode ?? 0,
+                    ConnectionCount = state.ConnectedAfterEarlyFailure ? 1 : 0,
+                },
+            };
 
     /// <summary>
     /// Records, under <c>-Z</c> and holding the run's <see cref="writeGate" />, a failure that ends the

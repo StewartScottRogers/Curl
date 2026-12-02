@@ -184,7 +184,7 @@ public sealed class CurlCommandRunnerParallelFailEarlyAbortTimingTests
     public void NoteConnected_FromAConnectionRequestOrData_LetsTheRunsAbortThrough(string reported)
     {
         using CancellationTokenSource runAbort = new();
-        ParallelTransferAbort abort = new(CancellationToken.None, runAbort.Token);
+        ParallelTransferAbort abort = new(CancellationToken.None, runAbort.Token, NewState());
         ConnectWatchingTransferEvents events = new(new RecordingEvents(), abort);
         events.ReportInfo("  Trying 127.0.0.1:80...");
         runAbort.Cancel();
@@ -220,7 +220,7 @@ public sealed class CurlCommandRunnerParallelFailEarlyAbortTimingTests
     public void ConnectWatchingEvents_EveryReport_IsPassedOnAndOnlyATryingLineStartsConnecting()
     {
         using CancellationTokenSource runAbort = new();
-        ParallelTransferAbort abort = new(CancellationToken.None, runAbort.Token);
+        ParallelTransferAbort abort = new(CancellationToken.None, runAbort.Token, NewState());
         RecordingEvents inner = new();
         ConnectWatchingTransferEvents events = new(inner, abort);
 
@@ -340,5 +340,11 @@ public sealed class CurlCommandRunnerParallelFailEarlyAbortTimingTests
         public void ReportDataSent(ReadOnlySpan<byte> bytes) => Reports.Add("sent");
 
         public void ReportDataReceived(ReadOnlySpan<byte> bytes) => Reports.Add("received");
+    }
+
+    private static RunningTransferState NewState()
+    {
+        StandardOutputFailureDeferringStream standardOutput = new(new MemoryStream());
+        return new RunningTransferState(0, Array.Empty<Curl.Cli.CommandLineOptions>(), CancellationToken.None, standardOutput, standardOutput);
     }
 }

@@ -8,7 +8,7 @@ depends-on: [BL-6182]
 touches: [Curl.Console/ConnectWatchingTransferEvents.cs, Curl.Console/ParallelTransferAbort.cs, Curl.Console/CurlCommandRunner.ParallelEnd.cs, Curl.Console.UnitTests/CurlCommandRunnerParallelFailEarlyAbortBeforeConnectTests.cs, Curl.Console/CLAUDE.md]
 requirement: none
 created: 2026-11-29
-completed:
+completed: 2026-12-02
 ---
 # BL-6186 — Print num_connects 1 for a -Z --fail-early transfer aborted as it connects
 
@@ -25,13 +25,16 @@ Start at `Curl.Console/ConnectWatchingTransferEvents.cs` and `CurlCommandRunner.
 
 ## Acceptance criteria
 
-- [ ] The command line above gives the same stdout, stderr and exit code as curl 8.22.0.
-- [ ] A focused unit test in `Curl.Console.UnitTests` pins the behaviour.
-- [ ] `dotnet build` is clean and the fast tests pass.
+- [x] The command line above gives the same stdout, stderr and exit code as curl 8.22.0.
+- [x] A focused unit test in `Curl.Console.UnitTests` pins the behaviour.
+- [x] `dotnet build` is clean and the fast tests pass.
 
 ## Notes
+
+A transfer that connects after the run failed early is marked (`RunningTransferState.ConnectedAfterEarlyFailure`) and its aborted result reports `ConnectionCount` 1, so `%{num_connects}` prints 1 as curl 8.22.0 does (loopback command line verified by the unit test, not re-run against real curl). Curl.Console quality run: 0 failing members.
 
 ## Log
 
 - 2026-11-29: Created.
 - 2026-11-29: Backlog -> Doing. Criteria at claim: af9699bf 6062d7e5 3d836d5e.
+- 2026-12-02: Doing -> Done. num_connects 1 for a -Z --fail-early transfer aborted as it connects

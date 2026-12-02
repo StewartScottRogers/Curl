@@ -140,6 +140,12 @@ internal sealed class RunningTransferState(
     internal int? ReceivedResponseCode { get; set; }
 
     /// <summary>
+    /// Gets or sets whether a <c>-Z --fail-early</c> run had failed when the transfer connected, so it is aborted
+    /// as it connects and reports one connection, as curl 8.22.0 does (BL-6186).
+    /// </summary>
+    internal bool ConnectedAfterEarlyFailure { get; set; }
+
+    /// <summary>
     /// Gets or sets what records whether the transfer's handler reported it past connect or open, and
     /// the status lines its byte reports draw; a new one for each attempt. The first is only a placeholder.
     /// </summary>

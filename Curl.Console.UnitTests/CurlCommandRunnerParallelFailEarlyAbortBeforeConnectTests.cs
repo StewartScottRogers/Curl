@@ -77,6 +77,37 @@ public sealed class CurlCommandRunnerParallelFailEarlyAbortBeforeConnectTests
         Assert.AreEqual(Expected, standardOutput.Text);
     }
 
+    [TestMethod]
+    public async Task RunAsync_TransferConnectedAfterAnotherFails_PrintsOneConnect()
+    {
+        ConnectingHandler http = new();
+        string[] arguments = ["-Z", "--fail-early", "-s", "-w", "c=%{num_connects} e=%{exitcode}\n", "http://a/1", "http://b/2", "http://c/3"];
+        InMemoryFileSystem fileSystem = new();
+        Task<int> run = new CurlCommandRunner(
+                _ => new TransferDispatch(new ProtocolDispatcher([http])),
+                fileSystem,
+                fileSystem,
+                standardOutput,
+                new MemoryStream(),
+                new MemoryStream(),
+                runsOnWindows: false,
+                timeProvider: clock)
+            .RunAsync(arguments)
+            .WaitAsync(TimeSpan.FromSeconds(30));
+        await http.WhenStartedAsync("/1");
+        await http.WhenStartedAsync("/2");
+        await http.WhenStartedAsync("/3");
+
+        http.Of("/1").Ending.SetResult(TransferResult.Failure(CurlExitCode.CouldntConnect, "refused"));
+        await standardOutput.WhenEndsWithAsync("c=0 e=7\n");
+        http.Of("/2").Events!.ReportConnectionOpened(Opened);
+        await standardOutput.WhenEndsWithAsync("c=1 e=42\n");
+        clock.Advance(1000);
+        await run;
+
+        Assert.AreEqual("c=0 e=7\nc=1 e=42\nc=0 e=42\n", standardOutput.Text);
+    }
+
     // curl on Windows keeps standard output in text mode under -B, and otherwise sets it to binary as it sets the
     // first transfer up, so even the -w lines written before that transfer is performed end in a bare line feed.
     [TestMethod]

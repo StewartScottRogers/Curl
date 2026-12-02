@@ -123,7 +123,7 @@ internal sealed class ParallelRun(int maxRunning, int maxPerHost, bool parallelI
     /// <param name="transfer">The transfer's state.</param>
     /// <returns>The transfer's abort.</returns>
     internal ParallelTransferAbort AbortOf(RunningTransferState transfer) =>
-        transferAborts.GetValue(transfer, _ => new ParallelTransferAbort(stopStarts.Token, abort.Token));
+        transferAborts.GetValue(transfer, _ => new ParallelTransferAbort(stopStarts.Token, abort.Token, transfer));
 
     /// <summary>
     /// Tells whether <c>--fail-early</c> has aborted a transfer that is ending: the run is aborted and the

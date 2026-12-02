@@ -15,6 +15,8 @@ internal sealed class ParallelTransferAbort
 
     private readonly CancellationToken runFailedEarly;
 
+    private readonly RunningTransferState transfer;
+
     private bool isRunAborted;
 
     private bool isConnecting;
@@ -27,9 +29,11 @@ internal sealed class ParallelTransferAbort
     /// </summary>
     /// <param name="runFailedEarly">The token the first failure of a <c>--fail-early</c> run cancels.</param>
     /// <param name="runAbort">The token the run's <c>--fail-early</c> abort cancels.</param>
-    internal ParallelTransferAbort(CancellationToken runFailedEarly, CancellationToken runAbort)
+    /// <param name="transfer">The transfer, told when it connected after the run failed early (BL-6186).</param>
+    internal ParallelTransferAbort(CancellationToken runFailedEarly, CancellationToken runAbort, RunningTransferState transfer)
     {
         this.runFailedEarly = runFailedEarly;
+        this.transfer = transfer;
         runAbort.UnsafeRegister(static state => ((ParallelTransferAbort)state!).NoteRunAborted(), this);
     }
 
@@ -66,6 +70,7 @@ internal sealed class ParallelTransferAbort
         lock (gate)
         {
             hasConnectedAfterEarlyFailure |= isConnecting && runFailedEarly.IsCancellationRequested;
+            transfer.ConnectedAfterEarlyFailure |= hasConnectedAfterEarlyFailure;
             isConnecting = false;
         }
 
