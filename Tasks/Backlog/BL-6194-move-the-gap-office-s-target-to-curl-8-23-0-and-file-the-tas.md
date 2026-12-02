@@ -58,3 +58,4 @@ Steps:
 
 - 2026-12-02: Created.
 - 2026-12-02: Backlog -> Doing. Criteria at claim: 299ca5df e08ff562 b1252851 760bce20.
+- 2026-12-02: Doing -> Backlog. Parked for the shift restart (2026-12-02): an interactive task in Doing that no lane holds stops a shift from starting. Done so far on gap: target.json 8.23.0, GF-0101/GF-0102 scope target, Write-GapFindings rule 8 fix, watch starts CI (PR #454). Next: merge PR #454, reclaim, run the gap analysis.
