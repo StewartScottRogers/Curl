@@ -5,12 +5,13 @@ namespace Curl.Conformance;
 public sealed partial class UpstreamConformanceTests
 {
     // Cases whose <client><setenv> the runner now acts on (BL-1892): 63, 288, 708, 1101, 1249,
-    // 1250 and 1265 set curl's proxy variables, 392 and 1136 TZ, 1143 MSYS2_ARG_CONV_EXCL; 428 needs the blank-env feature from curl-8_23_0 on (BL-6191).
+    // 1250 and 1265 set curl's proxy variables, 392 and 1136 TZ, 1143 MSYS2_ARG_CONV_EXCL; 428 needs blank-env, which the harness reports (BL-6203).
     [TestMethod]
     [TestCategory("Conformance")]
     [DataRow(63)]
     [DataRow(288)]
     [DataRow(392)]
+    [DataRow(428)]
     [DataRow(708)]
     [DataRow(1101)]
     [DataRow(1136)]

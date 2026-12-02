@@ -7,7 +7,7 @@ public sealed partial class UpstreamConformanceTests
     // Cases whose %PERL precheck or postcheck the runner now runs without Perl (BL-1894): 762,
     // 1026, 1027, 1082, 1291 and 1443 run a -e one-liner, 1445 test613.pl; 8 shows a real
     // Curl difference (its Cookie header) and 2072's precheck runs and, on Windows, skips with the
-    // one-liner's own "Test requires a Unix system", so it is not pinned here; 1683 needs the Debug feature from curl-8_23_0 on (BL-6191).
+    // one-liner's own "Test requires a Unix system", so it is not pinned here; 1683 needs Debug and CURL_MAX_CLOBBER, which the harness gives it (BL-6203).
     [TestMethod]
     [TestCategory("Conformance")]
     [DataRow(8)]
@@ -18,6 +18,7 @@ public sealed partial class UpstreamConformanceTests
     [DataRow(1291)]
     [DataRow(1443)]
     [DataRow(1445)]
+    [DataRow(1683)]
     public async Task PerlCheckCase_RunThroughCurl_IsMeasuredNotSkipped(int testNumber)
     {
         var diagnostics = TestDiagnostics.For(TestContext);

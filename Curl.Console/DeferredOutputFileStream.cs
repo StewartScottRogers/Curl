@@ -22,6 +22,7 @@ namespace Curl.Console;
 /// <c>-J</c> name; <see langword="null" />, the default, overwrites an <c>-o</c> or <c>-O</c> file
 /// and not a <c>-J</c> one.
 /// </param>
+/// <param name="lastNumberedName">The highest number <c>--no-clobber</c> tries (<see cref="NoClobberLimit" />); <see cref="NoClobberFileName.LastNumber" />, the default.</param>
 /// <param name="openUnderRawBytes">
 /// Opens a name holding an argument byte that is not valid UTF-8 under its raw bytes
 /// (<see cref="IOutputPaths.OpenUnderRawBytes" />); <see langword="null" />, the default, opens every
@@ -56,7 +57,7 @@ namespace Curl.Console;
 /// curl's <c>fwrite</c> does (BL-1675).
 /// </para>
 /// </remarks>
-internal sealed class DeferredOutputFileStream(IFileSystem fileSystem, string path, FileWriteMode writeMode, bool? clobber = null, Func<byte[], FileWriteMode, UnixFileMode, FileOpenResult>? openUnderRawBytes = null) : Stream
+internal sealed class DeferredOutputFileStream(IFileSystem fileSystem, string path, FileWriteMode writeMode, bool? clobber = null, Func<byte[], FileWriteMode, UnixFileMode, FileOpenResult>? openUnderRawBytes = null, int lastNumberedName = NoClobberFileName.LastNumber) : Stream
 {
     /// <summary>
     /// The mode a newly created <c>-o</c> file receives on a POSIX system, before the umask:
@@ -675,7 +676,7 @@ internal sealed class DeferredOutputFileStream(IFileSystem fileSystem, string pa
             Path = NoClobberFileName.Numbered(takenPath, number);
             opened = await OpenAsync(FileWriteMode.CreateNew, cancellationToken).ConfigureAwait(false);
         }
-        while (opened.Status == FileAccessStatus.AlreadyExists && number < LastNumberedName);
+        while (opened.Status == FileAccessStatus.AlreadyExists && number < lastNumberedName);
 
         return opened;
     }

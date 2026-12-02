@@ -32,6 +32,7 @@ public sealed class CurlCommandRunnerNoClobberTests
     private readonly MemoryStream standardOutput = new();
     private readonly MemoryStream standardError = new();
     private readonly InMemoryFileSystem outputFiles = new();
+    private int maxNoClobberNumber = NoClobberFileName.LastNumber;
 
     public TestContext TestContext { get; set; } = null!;
 
@@ -128,6 +129,20 @@ public sealed class CurlCommandRunnerNoClobberTests
         Assert.AreEqual("curl: (23) client returned ERROR on write of 5 bytes" + NewLine, StandardErrorText);
         Assert.AreEqual(0, outputFiles.Written.Count);
         Assert.AreEqual(10000, outputFiles.WriteModes.Count(mode => mode == FileWriteMode.CreateNew));
+    }
+
+    [TestMethod]
+    public async Task RunAsync_NoClobberCapAtThree_StopsAtThreeWithExit23()
+    {
+        maxNoClobberNumber = 3;
+        TakeTargetAndNumbers(3);
+
+        int exitCode = await RunAsync(Ok, "-sS", "-o", "out.txt", "--no-clobber", "-w", "%{filename_effective}", Url);
+
+        Diagnostics.Assert("exit code", (int)CurlExitCode.WriteError, exitCode);
+        Assert.AreEqual((int)CurlExitCode.WriteError, exitCode);
+        Assert.AreEqual("out-3.txt", StandardOutputText);
+        Assert.AreEqual(4, outputFiles.WriteModes.Count(mode => mode == FileWriteMode.CreateNew));
     }
 
     [TestMethod]
@@ -306,7 +321,8 @@ public sealed class CurlCommandRunnerNoClobberTests
                     standardError,
                     new MemoryStream(),
                     runsOnWindows: false,
-                    outputPaths: outputFiles)
+                    outputPaths: outputFiles,
+                    maxNoClobberNumber: maxNoClobberNumber)
                 .RunAsync(arguments);
         }
 

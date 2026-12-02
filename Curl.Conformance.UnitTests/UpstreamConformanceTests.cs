@@ -220,6 +220,7 @@ public sealed partial class UpstreamConformanceTests
             parsesAsEchBuild: true,
             extendedAttributeWriter: ExtendedAttributeWriterFor(invocation),
             honoursDebugWriteOutVariables: true,
+            honoursMaxClobberVariable: true,
             webSocketRandomSource: WebSocketRandomSourceFor(invocation.EnvironmentVariables),
             fileSystem: FileSystemFor(invocation.EnvironmentVariables),
             securityContexts: SecurityContextsFor(invocation.EnvironmentVariables),

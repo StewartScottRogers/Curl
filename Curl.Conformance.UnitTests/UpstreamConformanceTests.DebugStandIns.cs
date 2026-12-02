@@ -35,6 +35,7 @@ public sealed partial class UpstreamConformanceTests
     // The Digest, DIGEST-MD5 and NTLM cases that name !SSPI (159, 823, 832, 835, 869, 878, 881, 907, 934, 937, 1100
     // and 1647) rely on Debug for CURL_ENTROPY, which pins the Digest cnonce, or only name it: the harness reports Debug
     // to a case naming !SSPI with digest or NTLM, and gives the cnonce the forced sequence under CURL_ENTROPY (ADR-0759, BL-2834).
+    // Case 1683 sets CURL_MAX_CLOBBER, the debug build's cap on the numbers --no-clobber tries: the harness reports Debug to it and RunCurlAsync has Curl honour it (ADR-1530, BL-6203).
     // The table below is the one shared edit a case needing a Debug stand-in makes: one line per rule, each telling
     // from the test file's text whether the case gets the Debug feature.
     private static readonly Func<string, bool>[] DebugStandInRules =
@@ -57,6 +58,7 @@ public sealed partial class UpstreamConformanceTests
         SetsToolTransferDebugVariable,
         SetsStubGssCredentialsVariable,
         SetsToolIsAttyVariable,
+        text => text.Contains("\nCURL_MAX_CLOBBER=", StringComparison.Ordinal),
     ];
 
     // A case naming !SSPI with digest or NTLM: curl's own Digest, DIGEST-MD5 or NTLM code, which the debug build runs (BL-2834).

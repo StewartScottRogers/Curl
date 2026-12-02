@@ -34,4 +34,16 @@ public sealed partial class UpstreamConformanceTests
         Assert.IsTrue(StandardOutputIsTerminalFor(new Dictionary<string, string> { [ToolIsAttyVariableName] = "yes" }));
         Assert.IsFalse(StandardOutputIsTerminalFor(new Dictionary<string, string>()));
     }
+
+    [TestMethod]
+    [DataRow("CURL_MAX_CLOBBER=100\n", true)]
+    [DataRow("CURL_OTHER=100\n", false)]
+    public void PlatformFor_CaseSettingMaxClobber_ReportsDebugOnlyThen(string setenv, bool reportsDebug)
+    {
+        byte[] testFile = Encoding.Latin1.GetBytes($"<testcase>\n<client>\n<server>\nhttp\n</server>\n<setenv>\n{setenv}</setenv>\n</client>\n</testcase>\n");
+
+        UpstreamCurlPlatform platform = PlatformFor(testFile);
+
+        Assert.AreEqual(reportsDebug, platform.Features.Contains("Debug"));
+    }
 }

@@ -341,6 +341,10 @@ internal static class CurlComposition
     /// Sets the <c>--xattr</c> attributes; <see langword="null" /> for a run that sets none. The conformance harness
     /// passes one that prints them as curl's debug build does under <c>CURL_FAKE_XATTR</c> (BL-2833).
     /// </param>
+    /// <param name="honoursMaxClobberVariable">
+    /// Whether <c>CURL_MAX_CLOBBER</c> caps the numbers <c>--no-clobber</c> tries (<see cref="NoClobberLimit" />), as in curl's debug
+    /// build; off by default, as in curl's release build, and turned on by the conformance harness (ADR-1530, BL-6203).
+    /// </param>
     /// <param name="honoursDebugWriteOutVariables">
     /// Whether <c>CURL_TIME</c>, <c>CURL_DEBUG_SIZE</c> and <c>CURL_VERSION</c> change what <c>-w</c> prints
     /// (<see cref="DebugWriteOutStandIn" />), as in curl's debug build; off by default, as in curl's release
@@ -414,7 +418,8 @@ internal static class CurlComposition
         IReadOnlyList<Func<ExtensionOptionValues, IResolverHook?>>? extensionResolverHookActivators = null,
         IReadOnlyList<Func<ExtensionOptionValues, IConnectionHook?>>? extensionConnectionHookActivators = null,
         TimeProvider? timeProvider = null,
-        IExtensionProcessStarter? extensionProcessStarter = null)
+        IExtensionProcessStarter? extensionProcessStarter = null,
+        bool honoursMaxClobberVariable = false)
     {
         TimeProvider clock = RunClockOf(timeProvider);
         ConnectionCache runConnections = new(clock);
@@ -457,7 +462,8 @@ internal static class CurlComposition
             transferPerformer: performer,
             extendedAttributeWriter: extendedAttributeWriter,
             debugWriteOut: DebugWriteOutStandIn.OfHonoured(honoursDebugWriteOutVariables, environment),
-            extensionOptions: extensionOptions);
+            extensionOptions: extensionOptions,
+            maxNoClobberNumber: NoClobberLimit.Of(honoursMaxClobberVariable, environment));
     }
 
     /// <summary>The connection hook activators the dialing runner activates: <paramref name="given" />, or <see cref="ExtensionConnectionHookCatalogue.Entries" /> when none were given.</summary>
@@ -528,7 +534,7 @@ internal static class CurlComposition
         ReferenceEquals(groupResolver, serverResolver) ? null : groupResolver as DohDnsResolver;
 
     /// <summary>
-    /// Builds one option group's dispatch for the dialing <see cref="CreateRunner(Stream, Stream, Stream, ITcpDialer, IDnsResolver, IDatagramConnector, bool, IWriteOutFileOpener?, bool, Func{string, string?}?, IConnectionListener?, DefaultConfigFileSearch?, TimeProvider?, bool, bool, bool, bool, bool?, bool, IExtendedAttributeWriter?, bool, IWebSocketRandomSource?, IFileSystem?, ISecurityContextFactory?, EngineFeatureMask, bool, Func{int, byte[]}?, bool, IReadOnlyList{ExtensionOption}?, IReadOnlyList{Func{ExtensionOptionValues, IResolverHook?}}?, IReadOnlyList{Func{ExtensionOptionValues, IConnectionHook?}}?, TimeProvider?, IExtensionProcessStarter?)" />:
+    /// Builds one option group's dispatch for the dialing <see cref="CreateRunner(Stream, Stream, Stream, ITcpDialer, IDnsResolver, IDatagramConnector, bool, IWriteOutFileOpener?, bool, Func{string, string?}?, IConnectionListener?, DefaultConfigFileSearch?, TimeProvider?, bool, bool, bool, bool, bool?, bool, IExtendedAttributeWriter?, bool, IWebSocketRandomSource?, IFileSystem?, ISecurityContextFactory?, EngineFeatureMask, bool, Func{int, byte[]}?, bool, IReadOnlyList{ExtensionOption}?, IReadOnlyList{Func{ExtensionOptionValues, IResolverHook?}}?, IReadOnlyList{Func{ExtensionOptionValues, IConnectionHook?}}?, TimeProvider?, IExtensionProcessStarter?, bool)" />:
     /// the group's <see cref="TcpConnector" /> over <paramref name="tcpDialer" /> and
     /// <paramref name="dnsResolver" />, pooled in <paramref name="runConnections" />, with a proxy
     /// selector that reads the environment through <paramref name="readEnvironmentVariable" />, and the connector's <c>--resolve</c> entries

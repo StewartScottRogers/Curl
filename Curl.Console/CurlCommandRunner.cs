@@ -283,6 +283,7 @@ namespace Curl.Console;
 /// accepting <c>--ech</c>; off by default, as every reference build refuses it (ADR-0918). Tests and the conformance
 /// harness turn it on to reach the hand-built ECH.
 /// </param>
+/// <param name="maxNoClobberNumber">The highest number <c>--no-clobber</c> tries (<see cref="NoClobberLimit" />); <see cref="NoClobberFileName.LastNumber" />, the default, as in curl's release build (ADR-1530, BL-6203).</param>
 /// <param name="debugWriteOut">What <c>-w</c> prints in place of the clock, the measured values and the library version under curl's debug-build test variables; <see langword="null" />, the default, prints them as measured (ADR-0732, BL-2909).</param>
 /// <param name="extensionOptions">The extensions' long options the parser reads where curl has no option of that name (ADR-1006); <see langword="null" />, the default, reads every registered extension's (<see cref="ExtensionCommandLineOptions.For" />). None is read under <c>CURL_EXTENSIONS=0</c>. Tests pass their own to reach an option no extension registers yet.</param>
 /// <param name="argumentExpanders">The extensions' argument expanders, each replacing its option and value with curl arguments before the command line is parsed (ADR-1040); <see langword="null" />, the default, uses every registered one (<see cref="ExtensionArgumentExpanderCatalogue.Entries" />). None is used under <c>CURL_EXTENSIONS=0</c>. Tests pass their own to reach an expander no extension registers yet.</param>
@@ -323,7 +324,8 @@ internal sealed partial class CurlCommandRunner(
     DebugWriteOutStandIn? debugWriteOut = null,
     bool parsesAsEchBuild = false,
     IReadOnlyList<ExtensionOption>? extensionOptions = null,
-    IReadOnlyList<IArgumentExpander>? argumentExpanders = null)
+    IReadOnlyList<IArgumentExpander>? argumentExpanders = null,
+    int maxNoClobberNumber = NoClobberFileName.LastNumber)
 {
     /// <summary>
     /// curl 8.21.0's message for a resumed transfer whose <c>-o</c> file cannot be opened
