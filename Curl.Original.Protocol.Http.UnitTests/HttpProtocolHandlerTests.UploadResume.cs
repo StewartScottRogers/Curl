@@ -17,25 +17,6 @@ public sealed partial class HttpProtocolHandlerTests
     private const string ResumeUploadFile = "abcdefghij";
 
     [TestMethod]
-    public async Task ExecuteAsync_FileUploadResumedFromThree_SkipsThreeBytesAndSendsTheMeasuredContentRange()
-    {
-        // curl -C 3 -T f.txt http://127.0.0.1:18332/up
-        const string expected = "PUT /up HTTP/1.1\r\nHost: 127.0.0.1:18332\r\nContent-Range: bytes 3-9/10\r\n"
-            + "User-Agent: curl/8.23.0\r\nAccept: */*\r\nContent-Length: 7\r\n\r\ndefghij";
-        foreach (int chunkSize in ChunkSizes)
-        {
-            ScriptedConnection connection = Connection(EmptyOk, chunkSize, expected);
-
-            TransferResult result = await Handler(QueueConnector.For(connection))
-                .ExecuteAsync(ResumedUploadContext("http://127.0.0.1:18332/up", ResumeUploadFileStream(), 3));
-
-            WriteUploadOutcome(result, expected, connection.Written);
-            Assert.AreEqual(CurlExitCode.Ok, result.ExitCode, $"Chunk size {chunkSize}");
-            Assert.AreEqual(7L, result.Report!.UploadSize, $"Chunk size {chunkSize}");
-        }
-    }
-
-    [TestMethod]
     public async Task ExecuteAsync_FileUploadResumedFromZero_SendsNoContentRange()
     {
         // curl -C 0 -T f.txt http://127.0.0.1:18334/up
@@ -51,130 +32,52 @@ public sealed partial class HttpProtocolHandlerTests
     }
 
     [TestMethod]
-    public async Task ExecuteAsync_ResumedUploadWithAContentRangeHeader_SendsTheHeaderInItsPlace()
-    {
-        // curl -C 3 -T f.txt -H "Content-Range: bytes 9-9/10" http://127.0.0.1:18338/up
-        const string expected = "PUT /up HTTP/1.1\r\nHost: 127.0.0.1:18338\r\nUser-Agent: curl/8.23.0\r\nAccept: */*\r\n"
-            + "Content-Range: bytes 9-9/10\r\nContent-Length: 7\r\n\r\ndefghij";
-        ScriptedConnection connection = Connection(EmptyOk, 65536, expected);
-        HttpRequestOptions http = new() { Headers = ["Content-Range: bytes 9-9/10"] };
-
-        TransferResult result = await Handler(QueueConnector.For(connection))
-            .ExecuteAsync(ResumedUploadContext("http://127.0.0.1:18338/up", ResumeUploadFileStream(), 3, http: http));
-
-        WriteUploadOutcome(result, expected, connection.Written);
-        Assert.AreEqual(CurlExitCode.Ok, result.ExitCode);
-    }
-
-    [TestMethod]
+    [DataRow(3L, 18332)]
     [DataRow(10L, 18336)]
     [DataRow(20L, 18335)]
-    public async Task ExecuteAsync_FileUploadResumedFromItsEndOrPast_FailsWithExit18AndSendsNothing(long resumeFrom, int port)
+    public async Task ExecuteAsync_FileUploadResumedFromAnOffset_FailsWithExit43AndSendsNothing(long resumeFrom, int port)
     {
-        // curl -C 10 -T f.txt and curl -C 20 -T f.txt: "File already completely uploaded".
+        // curl 8.23.0 (upstream test33): -C 50 -T file fails with "HTTP upload cannot be resumed".
         ScriptedConnection connection = Connection(EmptyOk, 65536);
 
         TransferResult result = await Handler(QueueConnector.For(connection))
             .ExecuteAsync(ResumedUploadContext($"http://127.0.0.1:{port}/up", ResumeUploadFileStream(), resumeFrom));
 
         WriteUploadOutcome(result, string.Empty, connection.Written);
-        Assert.AreEqual(CurlExitCode.PartialFile, result.ExitCode);
-        Assert.AreEqual("File already completely uploaded", result.ErrorMessage);
+        Assert.AreEqual(CurlExitCode.BadFunctionArgument, result.ExitCode);
+        Assert.AreEqual("HTTP upload cannot be resumed", result.ErrorMessage);
         Assert.IsEmpty(connection.Written);
     }
 
     [TestMethod]
-    public async Task ExecuteAsync_EmptyFileUploadResumedFromThree_FailsWithExit26AndSendsNothing()
+    public async Task ExecuteAsync_StandardInputUploadResumedFromThree_FailsWithExit43AndSendsNothing()
     {
-        // curl -C 3 -T empty.txt http://127.0.0.1:18339/up: "Unable to resume from offset 3".
         ScriptedConnection connection = Connection(EmptyOk, 65536);
 
         TransferResult result = await Handler(QueueConnector.For(connection))
-            .ExecuteAsync(ResumedUploadContext("http://127.0.0.1:18339/up", new MemoryStream(), 3));
+            .ExecuteAsync(ResumedUploadContext("http://127.0.0.1:18337/up", StandardInput(Encoding.Latin1.GetBytes(ResumeUploadFile)), 3));
 
         WriteUploadOutcome(result, string.Empty, connection.Written);
-        Assert.AreEqual(CurlExitCode.ReadError, result.ExitCode);
-        Assert.AreEqual("Unable to resume from offset 3", result.ErrorMessage);
+        Assert.AreEqual(CurlExitCode.BadFunctionArgument, result.ExitCode);
         Assert.IsEmpty(connection.Written);
-    }
-
-    [TestMethod]
-    public async Task ExecuteAsync_StandardInputUploadResumedFromThree_SendsItWholeWithTheMeasuredContentRange()
-    {
-        // printf abcdefghij | curl -C 3 -T - http://127.0.0.1:18337/up: the unknown length counts
-        // as -1, so the range is "bytes 3-1/2", and nothing of standard input is skipped.
-        const string head = "PUT /up HTTP/1.1\r\nHost: 127.0.0.1:18337\r\nContent-Range: bytes 3-1/2\r\n"
-            + "User-Agent: curl/8.23.0\r\nAccept: */*\r\nTransfer-Encoding: chunked\r\nExpect: 100-continue\r\n\r\n";
-        const string body = "a\r\nabcdefghij\r\n0\r\n\r\n";
-        FakeTimeProvider time = new(DateTimeOffset.UnixEpoch);
-        GatedConnection connection = new(Encoding.Latin1.GetBytes(EmptyOk), 65536, head.Length + body.Length);
-
-        Task<TransferResult> transfer = Handler(QueueConnector.For(connection))
-            .ExecuteAsync(ResumedUploadContext("http://127.0.0.1:18337/up", StandardInput(Encoding.Latin1.GetBytes(ResumeUploadFile)), 3, time)).AsTask();
-        await time.TimerCreatedAsync(HttpRequestOptions.DefaultContinueWait);
-        time.Advance(HttpRequestOptions.DefaultContinueWait);
-        TransferResult result = await transfer;
-
-        WriteUploadOutcome(result, head + body, connection.Written);
-        Assert.AreEqual(CurlExitCode.Ok, result.ExitCode);
-        Assert.AreEqual(head + body, Latin1(connection.Written));
     }
 
     [TestMethod]
     [DataRow(null, 18351)]
     [DataRow(3L, 18352)]
-    public async Task ExecuteAsync_FileUploadResumedFromAnUnknownOffset_SendsItWholeWithTheMeasuredContentRange(long? resumeFrom, int port)
+    public async Task ExecuteAsync_FileUploadResumedFromAnUnknownOffset_FailsWithExit43AndSendsNothing(long? resumeFrom, int port)
     {
-        // curl -C - -T f.txt http://127.0.0.1:18351/up, and with -o naming a 3-byte file
-        // (port 18352): the upload's -C - is offset -1 whatever -o names (BL-351 Notes).
-        string expected = $"PUT /up HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nContent-Range: bytes 0-9/10\r\n"
-            + "User-Agent: curl/8.23.0\r\nAccept: */*\r\nContent-Length: 10\r\n\r\nabcdefghij";
-        ScriptedConnection connection = Connection(EmptyOk, 65536, expected);
+        // curl 8.23.0 (upstream test1041): -C - -T file.
+        ScriptedConnection connection = Connection(EmptyOk, 65536);
 
         TransferResult result = await Handler(QueueConnector.For(connection))
             .ExecuteAsync(UnknownOffsetUploadContext($"http://127.0.0.1:{port}/up", ResumeUploadFileStream(), resumeFrom));
 
-        WriteUploadOutcome(result, expected, connection.Written);
-        Assert.AreEqual(CurlExitCode.Ok, result.ExitCode);
-        Assert.AreEqual(10L, result.Report!.UploadSize);
+        WriteUploadOutcome(result, string.Empty, connection.Written);
+        Assert.AreEqual(CurlExitCode.BadFunctionArgument, result.ExitCode);
+        Assert.AreEqual("HTTP upload cannot be resumed", result.ErrorMessage);
+        Assert.IsEmpty(connection.Written);
     }
-
-    [TestMethod]
-    public async Task ExecuteAsync_EmptyFileUploadResumedFromAnUnknownOffset_SendsTheMeasuredContentRange()
-    {
-        // curl -C - -T empty.txt http://127.0.0.1:18353/up
-        const string expected = "PUT /up HTTP/1.1\r\nHost: 127.0.0.1:18353\r\nContent-Range: bytes 0--1/0\r\n"
-            + "User-Agent: curl/8.23.0\r\nAccept: */*\r\nContent-Length: 0\r\n\r\n";
-        ScriptedConnection connection = Connection(EmptyOk, 65536, expected);
-
-        TransferResult result = await Handler(QueueConnector.For(connection))
-            .ExecuteAsync(UnknownOffsetUploadContext("http://127.0.0.1:18353/up", new MemoryStream(), null));
-
-        WriteUploadOutcome(result, expected, connection.Written);
-        Assert.AreEqual(CurlExitCode.Ok, result.ExitCode);
-    }
-
-    [TestMethod]
-    public async Task ExecuteAsync_StandardInputUploadResumedFromAnUnknownOffset_SendsTheMeasuredContentRange()
-    {
-        // curl -C - -T - http://127.0.0.1:18354/up: the unknown length counts as -1.
-        const string head = "PUT /up HTTP/1.1\r\nHost: 127.0.0.1:18354\r\nContent-Range: bytes 0--2/-1\r\n"
-            + "User-Agent: curl/8.23.0\r\nAccept: */*\r\nTransfer-Encoding: chunked\r\nExpect: 100-continue\r\n\r\n";
-        const string body = "a\r\nabcdefghij\r\n0\r\n\r\n";
-        FakeTimeProvider time = new(DateTimeOffset.UnixEpoch);
-        GatedConnection connection = new(Encoding.Latin1.GetBytes(EmptyOk), 65536, head.Length + body.Length);
-
-        Task<TransferResult> transfer = Handler(QueueConnector.For(connection))
-            .ExecuteAsync(UnknownOffsetUploadContext("http://127.0.0.1:18354/up", StandardInput(Encoding.Latin1.GetBytes(ResumeUploadFile)), null, time)).AsTask();
-        await time.TimerCreatedAsync(HttpRequestOptions.DefaultContinueWait);
-        time.Advance(HttpRequestOptions.DefaultContinueWait);
-        TransferResult result = await transfer;
-
-        WriteUploadOutcome(result, head + body, connection.Written);
-        Assert.AreEqual(CurlExitCode.Ok, result.ExitCode);
-        Assert.AreEqual(head + body, Latin1(connection.Written));
-    }
-
     private static MemoryStream ResumeUploadFileStream() => new(Encoding.Latin1.GetBytes(ResumeUploadFile));
 
     private TransferContext ResumedUploadContext(string url, Stream upload, long resumeFrom, TimeProvider? time = null, HttpRequestOptions? http = null)

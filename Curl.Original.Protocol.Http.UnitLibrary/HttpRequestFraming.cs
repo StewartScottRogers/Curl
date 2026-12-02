@@ -176,7 +176,14 @@ internal sealed class HttpRequestFraming
     /// </summary>
     /// <returns>The probe's framing.</returns>
     internal HttpRequestFraming AsAuthProbe() =>
-        new(Method, new BytesBody(ReadOnlyMemory<byte>.Empty, Body!.ContentType), 0, isChunked: IsChunked && !ChunksForUnknownLength, addsExpect: false, awaitsContinue: false, upload: Upload, contentRange: ContentRange, isAuthProbe: true);
+        new(Method, new BytesBody(ReadOnlyMemory<byte>.Empty, Body!.ContentType), 0, isChunked: IsChunked && !ChunksForUnknownLength, addsExpect: false, awaitsContinue: false, upload: Upload, contentRange: ProbeContentRange(), isAuthProbe: true);
+
+    /// <summary>
+    /// Gives the probe's <c>Content-Range</c>: the <c>-r</c> one over the probe's own empty body, <c>bytes R/0</c>
+    /// (upstream test1001, curl 8.23.0), or <see langword="null" /> for none.
+    /// </summary>
+    private string? ProbeContentRange() =>
+        ContentRange is { } range ? string.Concat(range.AsSpan(0, range.LastIndexOf('/') + 1), "0") : null;
 
     /// <summary>
     /// Makes the same framing for an HTTP/2 or HTTP/3 stream, where DATA frames carry the body and the
@@ -353,7 +360,7 @@ internal sealed class HttpRequestFraming
             ContinueAwaitedBy(customHeaders, namesExpect, wantsExpect),
             isHttp10 && chunksForUnknownLength,
             upload,
-            ContentRangeOf(upload, rangeText, length),
+            ContentRangeOf(rangeText, length),
             chunksForUnknownLength: chunksForUnknownLength);
     }
 
@@ -394,12 +401,11 @@ internal sealed class HttpRequestFraming
         body is BytesBody ? rangeText : null;
 
     /// <summary>
-    /// Formats the <c>Content-Range</c> value: the resumed <paramref name="upload" />'s when it
-    /// has one, else the <c>-r</c> <paramref name="rangeText" /> over a body of
+    /// Formats the <c>Content-Range</c> value: the <c>-r</c> <paramref name="rangeText" /> over a body of
     /// <paramref name="length" />, else <see langword="null" />.
     /// </summary>
-    private static string? ContentRangeOf(HttpUploadResume? upload, string? rangeText, long? length) =>
-        upload?.ContentRange ?? (rangeText is null ? null : HttpRangeHeader.ContentRangeFor(rangeText, length));
+    private static string? ContentRangeOf(string? rangeText, long? length) =>
+        rangeText is null ? null : HttpRangeHeader.ContentRangeFor(rangeText, length);
 
     /// <summary>
     /// Tells whether curl wants <c>Expect: 100-continue</c> for a body of

@@ -20,17 +20,16 @@ public sealed class ContinueAtWithBodyWriteOutTests
     private TestDiagnostics Diagnostics => TestDiagnostics.For(TestContext);
 
     [TestMethod]
-    [DataRow("-d", "x", "--data")]
-    [DataRow("-F", "a=b", "--form")]
-    public async Task RunAsync_ContinueAtWithBody_WritesTheWriteOut(string option, string value, string named)
+    [DataRow("-d", "x")]
+    [DataRow("-F", "a=b")]
+    public async Task RunAsync_ContinueAtWithBody_WritesTheWriteOut(string option, string value)
     {
         int exitCode = await RunAsync(["-sS", "-C", "100", option, value, "-w", "[W %{http_code} %{exitcode}]", "http://127.0.0.1:1/"]);
 
-        Diagnostics.Assert("exit code", 2, exitCode);
-        Assert.AreEqual(2, exitCode);
-        Assert.AreEqual("[W 000 2]", Text(standardOutput));
-        StringAssert.Contains(Text(standardError), "curl: cannot mix --continue-at with " + named);
-        StringAssert.Contains(Text(standardError), "curl: (2) Failed initialization");
+        Diagnostics.Assert("exit code", 43, exitCode);
+        Assert.AreEqual(43, exitCode);
+        Assert.AreEqual("[W 000 43]", Text(standardOutput));
+        StringAssert.Contains(Text(standardError), "curl: (43) HTTP upload cannot be resumed");
     }
 
     [TestMethod]
@@ -38,9 +37,9 @@ public sealed class ContinueAtWithBodyWriteOutTests
     {
         int exitCode = await RunAsync(["-sS", "-C", "100", "-X", "POST", "--json", "{}", "-w", "[W %{http_code} %{exitcode}]", "http://127.0.0.1:1/"]);
 
-        Assert.AreEqual(2, exitCode);
-        Assert.AreEqual("[W 000 2]", Text(standardOutput));
-        StringAssert.Contains(Text(standardError), "curl: (2) Failed initialization");
+        Assert.AreEqual(43, exitCode);
+        Assert.AreEqual("[W 000 43]", Text(standardOutput));
+        StringAssert.Contains(Text(standardError), "curl: (43) HTTP upload cannot be resumed");
     }
 
     [TestMethod]
@@ -48,8 +47,8 @@ public sealed class ContinueAtWithBodyWriteOutTests
     {
         int exitCode = await RunAsync(["-sS", "-C", "100", "-d", "x", "-w", "%{onerror}[E %{exitcode}]", "http://127.0.0.1:1/"]);
 
-        Assert.AreEqual(2, exitCode);
-        Assert.AreEqual("[E 2]", Text(standardOutput));
+        Assert.AreEqual(43, exitCode);
+        Assert.AreEqual("[E 43]", Text(standardOutput));
     }
 
     [TestMethod]
@@ -57,7 +56,7 @@ public sealed class ContinueAtWithBodyWriteOutTests
     {
         int exitCode = await RunAsync(["-sS", "-C", "100", "-d", "x", "http://127.0.0.1:1/"]);
 
-        Assert.AreEqual(2, exitCode);
+        Assert.AreEqual(43, exitCode);
         Assert.AreEqual(string.Empty, Text(standardOutput));
         Assert.IsEmpty(handler!.Contexts);
     }

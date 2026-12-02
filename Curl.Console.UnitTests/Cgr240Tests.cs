@@ -7,8 +7,8 @@ using Curl.Testing;
 namespace Curl.Console;
 
 /// <summary>
-/// Pins CGR-240: measured on curl 8.22.0 (Windows), <c>-o out.txt URL -d foobar -C 3</c> exits 2 with
-/// <c>cannot mix --continue-at with --data</c> and leaves an empty <c>out.txt</c>, because curl opens a
+/// Pins CGR-240: measured on curl 8.22.0 (Windows), <c>-o out.txt URL -d foobar -C 3</c> exits 43 with
+/// <c>HTTP upload cannot be resumed</c> (8.23.0) and leaves an empty <c>out.txt</c>, because curl opens a
 /// resumed transfer's output file before it meets that check.
 /// </summary>
 [TestClass]
@@ -27,8 +27,8 @@ public sealed class Cgr240Tests
     {
         int exitCode = await RunAsync(["-o", "out.txt", "http://127.0.0.1:21359/426", "-d", "foobar", "-C", "3"]);
 
-        Diagnostics.Assert("exit code", 2, exitCode);
-        Assert.AreEqual(2, exitCode);
+        Diagnostics.Assert("exit code", 43, exitCode);
+        Assert.AreEqual(43, exitCode);
         Diagnostics.Assert("out.txt written", true, outputFiles.Written.ContainsKey("out.txt"));
         Assert.IsTrue(outputFiles.Written.ContainsKey("out.txt"));
         Assert.IsEmpty(outputFiles.Written["out.txt"].ToArray());
@@ -44,13 +44,13 @@ public sealed class Cgr240Tests
     }
 
     [TestMethod]
-    public async Task RunAsync_ContinueAtWithDataToAnUnwritableFile_StillExitsTwo()
+    public async Task RunAsync_ContinueAtWithDataToAnUnwritableFile_StillExits43()
     {
         outputFiles.UnwritablePaths.Add("out.txt");
 
         int exitCode = await RunAsync(["-o", "out.txt", "http://127.0.0.1:21359/426", "-d", "foobar", "-C", "3"]);
 
-        Assert.AreEqual(2, exitCode);
+        Assert.AreEqual(43, exitCode);
         Assert.IsEmpty(outputFiles.Written);
     }
 
@@ -59,7 +59,7 @@ public sealed class Cgr240Tests
     {
         int exitCode = await RunAsync(["--output-dir", "dir", "-o", "out.txt", "http://127.0.0.1:21359/426", "-F", "a=b", "-C", "3"]);
 
-        Assert.AreEqual(2, exitCode);
+        Assert.AreEqual(43, exitCode);
         Assert.IsTrue(outputFiles.Written.ContainsKey("dir/out.txt"));
     }
 
@@ -70,7 +70,7 @@ public sealed class Cgr240Tests
     {
         int exitCode = await RunAsync([first, second, "http://127.0.0.1:21359/426", "-d", "foobar", "-C", "3"]);
 
-        Assert.AreEqual(2, exitCode);
+        Assert.AreEqual(43, exitCode);
         Assert.IsEmpty(outputFiles.Written);
     }
 

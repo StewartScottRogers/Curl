@@ -349,27 +349,20 @@ public sealed class CommandLineRefusal
 
     /// <summary>
     /// Refuses a byte offset from <c>-C</c>/<c>--continue-at</c> beside a request body, found at transfer
-    /// setup (<see cref="FoundAtTransferSetup"/>): <c>curl: cannot mix --continue-at with &lt;bodyOption&gt;</c>
-    /// and <c>curl: (2) Failed initialization</c>, with no <see cref="TryHelpLine"/>; it exits 2.
+    /// setup (<see cref="FoundAtTransferSetup"/>): <c>curl: (43) HTTP upload cannot be resumed</c>, with no
+    /// <see cref="TryHelpLine"/>; it exits 43.
     /// </summary>
     /// <remarks>
-    /// Measured with the local curl 8.21.0 on 2026-10-02 (BL-1276, audit finding AF-0020):
-    /// <c>-C 10 -d x URL</c>, <c>--data-binary</c>, <c>--data-urlencode</c> and <c>--json</c> name
-    /// <c>--data</c>, <c>-C 10 -F a=b URL</c> names <c>--form</c>, in either order and without connecting;
-    /// <c>-s</c> without <c>-S</c> hides both lines; <c>-C 0</c>, <c>-C -</c> and <c>-G</c> are accepted.
+    /// Upstream test426 (curl 8.23.0, ADR-1530): <c>-d foobar -C 3</c> exits 43 with that message; curl 8.22.0 said
+    /// <c>cannot mix --continue-at with --data</c> and exited 2. <c>-s</c> without <c>-S</c> hides the line;
+    /// <c>-C 0</c>, <c>-C -</c> and <c>-G</c> are accepted.
     /// </remarks>
-    /// <param name="bodyOption">The long option of the body, <c>--data</c> or <c>--form</c>, dashes included.</param>
     /// <param name="errorsHidden"><see langword="true"/> when <c>-s</c> without <c>-S</c> was read.</param>
-    /// <returns>A refusal of two lines, or none when <paramref name="errorsHidden"/>.</returns>
-    /// <exception cref="ArgumentNullException"><paramref name="bodyOption"/> is <see langword="null"/>.</exception>
-    public static CommandLineRefusal ContinueAtWithBody(string bodyOption, bool errorsHidden)
+    /// <returns>A refusal of one line, or none when <paramref name="errorsHidden"/>.</returns>
+    public static CommandLineRefusal ContinueAtWithBody(bool errorsHidden)
     {
-        ArgumentNullException.ThrowIfNull(bodyOption);
-
-        IReadOnlyList<string> lines = errorsHidden
-            ? []
-            : ["curl: cannot mix --continue-at with " + bodyOption, "curl: (2) Failed initialization"];
-        return new(CurlExitCode.FailedInit, [], lines, foundAtTransferSetup: true);
+        IReadOnlyList<string> lines = errorsHidden ? [] : ["curl: (43) HTTP upload cannot be resumed"];
+        return new(CurlExitCode.BadFunctionArgument, [], lines, foundAtTransferSetup: true);
     }
 
     /// <summary>

@@ -421,12 +421,12 @@ public sealed class HttpRequestFramingTests
     }
 
     [TestMethod]
-    public void Of_ResumedUploadWithARange_SendsTheResumeContentRange()
+    public void Of_UploadWithARange_SendsTheRangeOverTheUploadLength()
     {
-        HttpRequestFraming framing = FramingOf(new HttpRequestOptions(), [], upload: new MemoryStream(new byte[10]), resumeFrom: 4, rangeText: "0-1");
+        HttpRequestFraming framing = FramingOf(new HttpRequestOptions(), [], upload: new MemoryStream(new byte[10]), rangeText: "0-1");
 
-        Diagnostics.Assert("framing.ContentRange", "bytes 4-9/10", framing.ContentRange);
-        Assert.AreEqual("bytes 4-9/10", framing.ContentRange);
+        Diagnostics.Assert("framing.ContentRange", "bytes 0-1/10", framing.ContentRange);
+        Assert.AreEqual("bytes 0-1/10", framing.ContentRange);
     }
 
     [TestMethod]

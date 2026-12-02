@@ -771,11 +771,11 @@ public sealed partial class HttpProtocolHandlerTests
     }
 
     /// <summary>
-    /// The probe of a <c>-T</c> upload resumed with <c>-C</c> keeps its <c>Content-Range</c>, as
-    /// curl 8.21.0 sends it (measured, BL-2002 Notes; upstream test1001).
+    /// The probe of a <c>-T</c> upload with <c>-r</c> sends <c>Content-Range</c> over its own empty body,
+    /// <c>bytes 0-4/0</c>, then the upload <c>bytes 0-4/5</c> (curl 8.23.0, upstream test1001).
     /// </summary>
     [TestMethod]
-    public async Task ExecuteAsync_DigestProbeOfAResumedUpload_KeepsItsContentRange()
+    public async Task ExecuteAsync_DigestProbeOfARangeUpload_SendsContentRangeOverItsOwnLength()
     {
         TurnTakingConnection connection = new(65536, ChallengeHead + "nope", OkHead + "ok");
         TransferContext context = new()
@@ -784,10 +784,10 @@ public sealed partial class HttpProtocolHandlerTests
             Output = new MemoryStream(),
             Credentials = new System.Net.NetworkCredential("u", "p"),
             Upload = new MemoryStream("test\n"u8.ToArray()),
-            ResumeFrom = 2,
+            RangeText = "0-4",
             Http = new HttpRequestOptions { AuthSchemes = HttpAuthSchemes.Digest },
         };
-        Diagnostics.Arrange("url, upload, schemes", $"{AuthUrl}, -T 5-byte file -C 2, --digest");
+        Diagnostics.Arrange("url, upload, schemes", $"{AuthUrl}, -T 5-byte file -r 0-4, --digest");
 
         TransferResult result = await new HttpProtocolHandler(QueueConnector.For(connection), new ScriptedAuthenticator(null, DigestValue)).ExecuteAsync(context);
 
@@ -796,10 +796,10 @@ public sealed partial class HttpProtocolHandlerTests
         Assert.AreEqual(CurlExitCode.Ok, result.ExitCode);
         string[] requests = connection.Written.Split("PUT ", StringSplitOptions.RemoveEmptyEntries);
         Assert.HasCount(2, requests, connection.Written);
-        Assert.Contains("Content-Range: bytes 2-4/5\r\n", requests[0]);
+        Assert.Contains("Content-Range: bytes 0-4/0\r\n", requests[0]);
         Assert.EndsWith("Content-Length: 0\r\n\r\n", requests[0]);
-        Assert.Contains("Content-Range: bytes 2-4/5\r\n", requests[1]);
-        Assert.EndsWith("Content-Length: 3\r\n\r\nst\n", requests[1]);
+        Assert.Contains("Content-Range: bytes 0-4/5\r\n", requests[1]);
+        Assert.EndsWith("Content-Length: 5\r\n\r\ntest\n", requests[1]);
     }
 
     /// <summary>

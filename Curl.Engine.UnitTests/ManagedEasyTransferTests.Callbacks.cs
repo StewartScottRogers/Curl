@@ -476,7 +476,7 @@ public sealed partial class ManagedEasyTransferTests
     }
 
     [TestMethod]
-    public async Task PerformAsync_ResumeFromAndSeekReturnsOk_SendsTheBytesFromTheOffset()
+    public async Task PerformAsync_ResumeFromAndSeekReturnsOk_SeeksThenFailsTheHttpResume()
     {
         ScriptedConnector connector = new([Encoding.ASCII.GetBytes(Continue + Response)]);
         await using IEasyTransfer easy = CreateEngine(connector).CreateEasy();
@@ -493,13 +493,13 @@ public sealed partial class ManagedEasyTransferTests
 
         CurlCode code = await easy.PerformAsync(CancellationToken.None);
 
-        Assert.AreEqual(CurlCode.Ok, code);
+        Assert.AreEqual(CurlCode.BadFunctionArgument, code);
         CollectionAssert.AreEqual(new[] { (2L, SeekOrigin.Begin) }, seeks);
-        StringAssert.EndsWith(Encoding.ASCII.GetString(connector.Written), "\r\n3\r\ncde\r\n0\r\n\r\n");
+        Assert.IsEmpty(connector.Written);
     }
 
     [TestMethod]
-    public async Task PerformAsync_ResumeFromAndSeekCantSeek_ReadsAndDiscardsTheOffsetThenSendsTheRest()
+    public async Task PerformAsync_ResumeFromAndSeekCantSeek_DiscardsTheOffsetThenFailsTheHttpResume()
     {
         ScriptedConnector connector = new([Encoding.ASCII.GetBytes(Continue + Response)]);
         await using IEasyTransfer easy = CreateEngine(connector).CreateEasy();
@@ -508,8 +508,8 @@ public sealed partial class ManagedEasyTransferTests
 
         CurlCode code = await easy.PerformAsync(CancellationToken.None);
 
-        Assert.AreEqual(CurlCode.Ok, code);
-        StringAssert.EndsWith(Encoding.ASCII.GetString(connector.Written), "\r\n3\r\ncde\r\n0\r\n\r\n");
+        Assert.AreEqual(CurlCode.BadFunctionArgument, code);
+        Assert.IsEmpty(connector.Written);
     }
 
     [TestMethod]

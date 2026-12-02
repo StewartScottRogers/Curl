@@ -18,8 +18,8 @@ public sealed class WriteOutEarlyFailureNewlineModeTests
     {
         int exitCode = await RunAsync(["-s", "-C", "100", "-d", "x", "-w", "[W %{exitcode}]\n", "http://127.0.0.1:1/"]);
 
-        Assert.AreEqual(2, exitCode);
-        Assert.AreEqual("[W 2]\n", Text());
+        Assert.AreEqual(43, exitCode);
+        Assert.AreEqual("[W 43]\n", Text());
     }
 
     [TestMethod]
@@ -27,7 +27,7 @@ public sealed class WriteOutEarlyFailureNewlineModeTests
     {
         await RunAsync(["-s", "-C", "100", "-d", "x", "-o", "out.bin", "-w", "[W %{exitcode}]\n", "http://127.0.0.1:1/"]);
 
-        Assert.AreEqual("[W 2]\r\n", Text());
+        Assert.AreEqual("[W 43]\r\n", Text());
     }
 
     [TestMethod]
@@ -35,7 +35,7 @@ public sealed class WriteOutEarlyFailureNewlineModeTests
     {
         await RunAsync(["-s", "-B", "-C", "100", "-d", "x", "-w", "[W %{exitcode}]\n", "http://127.0.0.1:1/"]);
 
-        Assert.AreEqual("[W 2]\r\n", Text());
+        Assert.AreEqual("[W 43]\r\n", Text());
     }
 
     [TestMethod]
@@ -43,7 +43,7 @@ public sealed class WriteOutEarlyFailureNewlineModeTests
     {
         await RunAsync(["-s", "-B", "-D", "-", "-C", "100", "-d", "x", "-w", "[W %{exitcode}]\n", "http://127.0.0.1:1/"]);
 
-        Assert.AreEqual("[W 2]\n", Text());
+        Assert.AreEqual("[W 43]\n", Text());
     }
 
     [TestMethod]

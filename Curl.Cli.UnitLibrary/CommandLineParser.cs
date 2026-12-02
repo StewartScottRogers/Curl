@@ -377,11 +377,11 @@ public static class CommandLineParser
     {
         if (formPost)
         {
-            return CommandLineRefusal.ContinueAtWithBody("--form", group.ErrorsHidden);
+            return CommandLineRefusal.ContinueAtWithBody(group.ErrorsHidden);
         }
 
         return group.PostData is not null && !group.DataInQuery
-            ? CommandLineRefusal.ContinueAtWithBody("--data", group.ErrorsHidden)
+            ? CommandLineRefusal.ContinueAtWithBody(group.ErrorsHidden)
             : null;
     }
 

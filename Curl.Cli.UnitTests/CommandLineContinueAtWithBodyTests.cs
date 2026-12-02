@@ -6,15 +6,14 @@ namespace Curl.Cli;
 /// <summary>
 /// Pins <c>-C</c>/<c>--continue-at</c> with a byte offset beside a <c>-d</c> body or a <c>-F</c> form, measured
 /// with the local curl 8.21.0 on 2026-10-02 against <c>http://127.0.0.1:1/</c>: refused at transfer setup with
-/// <c>curl: cannot mix --continue-at with --data</c> (or <c>--form</c>) and <c>curl: (2) Failed initialization</c>,
-/// exit 2, nothing sent (BL-1276, audit finding AF-0020).
+/// <c>curl: (43) HTTP upload cannot be resumed</c>, exit 43, as curl 8.23.0 does (upstream test426, BL-6196; BL-1276 measured 8.21.0's older wording).
 /// </summary>
 [TestClass]
 public sealed class CommandLineContinueAtWithBodyTests
 {
     private const string Url = "http://127.0.0.1:1/";
 
-    private const string FailedInitialization = "curl: (2) Failed initialization";
+    private const string Resumed = "curl: (43) HTTP upload cannot be resumed";
 
     public TestContext TestContext { get; set; } = null!;
 
@@ -28,24 +27,22 @@ public sealed class CommandLineContinueAtWithBodyTests
     [DataRow(new[] { "-C", "10", "--json", "{}", Url })]
     [DataRow(new[] { "-C", "10", "-d", "x", "file:///dir/x" })]
     [DataRow(new[] { "-C", "10", "-d", "x", Url, Url + "x" })]
-    public void Parse_OffsetWithData_IsRefusedNamingData(string[] arguments)
+    public void Parse_OffsetWithData_IsRefusedAsAnUploadResume(string[] arguments)
     {
         AssertRefusedAtTransferSetup(
             Parse(arguments),
-            "curl: cannot mix --continue-at with --data",
-            FailedInitialization);
+            Resumed);
     }
 
     // curl -C 10 -F a=b URL and -F a=b -C 10 URL: names --form.
     [TestMethod]
     [DataRow(new[] { "-C", "10", "-F", "a=b", Url })]
     [DataRow(new[] { "--form-string", "a=b", "-C", "10", Url })]
-    public void Parse_OffsetWithForm_IsRefusedNamingForm(string[] arguments)
+    public void Parse_OffsetWithForm_IsRefusedAsAnUploadResume(string[] arguments)
     {
         AssertRefusedAtTransferSetup(
             Parse(arguments),
-            "curl: cannot mix --continue-at with --form",
-            FailedInitialization);
+            Resumed);
     }
 
     // curl -s -C 10 -d x URL and -C 10 -F a=b -s URL: exit 2 and nothing printed.
@@ -95,20 +92,8 @@ public sealed class CommandLineContinueAtWithBodyTests
         Assert.IsTrue(result.IsAccepted);
         Assert.IsNotNull(result.RefusalAfterGroups);
         CollectionAssert.AreEqual(
-            new[] { "curl: cannot mix --continue-at with --data", FailedInitialization },
+            new[] { Resumed },
             result.RefusalAfterGroups.StandardErrorLines.ToArray());
-    }
-
-    [TestMethod]
-    public void ContinueAtWithBody_NullBodyOption_Throws()
-    {
-        TestDiagnostics diagnostics = TestDiagnostics.For(TestContext);
-        diagnostics.Arrange("body option", "null");
-
-        ArgumentNullException exception = Assert.ThrowsExactly<ArgumentNullException>(() => CommandLineRefusal.ContinueAtWithBody(null!, false));
-
-        diagnostics.Act("exception", exception.GetType().Name);
-        diagnostics.Assert("exception", nameof(ArgumentNullException), exception.GetType().Name);
     }
 
     private CommandLineParseResult Parse(string[] arguments)
@@ -124,10 +109,10 @@ public sealed class CommandLineContinueAtWithBodyTests
     {
         TestDiagnostics diagnostics = TestDiagnostics.For(TestContext);
         diagnostics.Assert("accepted", false, result.IsAccepted);
-        diagnostics.Assert("exit code", CurlExitCode.FailedInit, result.Refusal?.ExitCode);
+        diagnostics.Assert("exit code", CurlExitCode.BadFunctionArgument, result.Refusal?.ExitCode);
         diagnostics.Assert("stderr lines", CommandLineParseDiagnostics.QuoteEach(refusalLines), CommandLineParseDiagnostics.QuoteEach(result.Refusal?.StandardErrorLines ?? []));
         Assert.IsFalse(result.IsAccepted);
-        Assert.AreEqual(CurlExitCode.FailedInit, result.Refusal.ExitCode);
+        Assert.AreEqual(CurlExitCode.BadFunctionArgument, result.Refusal.ExitCode);
         Assert.IsTrue(result.Refusal.FoundAtTransferSetup);
         CollectionAssert.AreEqual(refusalLines, result.Refusal.StandardErrorLines.ToArray());
     }
