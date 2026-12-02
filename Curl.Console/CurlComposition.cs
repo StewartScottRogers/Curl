@@ -346,7 +346,7 @@ internal static class CurlComposition
     /// build; off by default, as in curl's release build, and turned on by the conformance harness (ADR-1530, BL-6203).
     /// </param>
     /// <param name="honoursDebugWriteOutVariables">
-    /// Whether <c>CURL_TIME</c>, <c>CURL_DEBUG_SIZE</c> and <c>CURL_VERSION</c> change what <c>-w</c> prints
+    /// Whether <c>CURL_TIME</c>, <c>CURL_DEBUG_SIZE</c> and <c>CURL_DEBUG_VERSION</c> change what <c>-w</c> prints
     /// (<see cref="DebugWriteOutStandIn" />), as in curl's debug build; off by default, as in curl's release
     /// build, and turned on by the conformance harness (ADR-0732, BL-2909).
     /// </param>

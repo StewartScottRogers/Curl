@@ -10,13 +10,13 @@ namespace Curl.Console;
 /// epoch, with <c>CURL_TIME % 1000000</c> as its microseconds (<c>src/tool_writeout.c</c>), and makes
 /// <c>curl_easy_getinfo</c> answer that number for <c>%{local_port}</c>, every <c>time_*</c> variable
 /// (as microseconds) and both <c>speed_*</c> variables; <c>CURL_DEBUG_SIZE</c> makes it answer that
-/// number for <c>%{size_header}</c> and <c>%{size_request}</c>; and <c>CURL_VERSION</c> replaces what
+/// number for <c>%{size_header}</c> and <c>%{size_request}</c>; and <c>CURL_DEBUG_VERSION</c> replaces what
 /// <c>curl_version()</c> returns, which <c>%{json}</c> prints last (<c>lib/getinfo.c</c>,
 /// <c>lib/version.c</c>, curl-8_22_0). Only the conformance harness turns it on (ADR-0732, BL-2909).
 /// </summary>
 /// <param name="FixedTime">The <c>CURL_TIME</c> number, or <see langword="null" /> when it is not set or not a number up to <see cref="MaximumFixedTime" />.</param>
 /// <param name="DebugSize">The <c>CURL_DEBUG_SIZE</c> number, or <see langword="null" /> when it is not set or not a number.</param>
-/// <param name="Version">The <c>CURL_VERSION</c> text, or <see langword="null" /> when it is not set.</param>
+/// <param name="Version">The <c>CURL_DEBUG_VERSION</c> text, or <see langword="null" /> when it is not set.</param>
 internal sealed record DebugWriteOutStandIn(long? FixedTime, long? DebugSize, string? Version)
 {
     /// <summary>The variable whose number fixes the <c>-w</c> clock, local port, times and speeds.</summary>
@@ -26,7 +26,7 @@ internal sealed record DebugWriteOutStandIn(long? FixedTime, long? DebugSize, st
     internal const string DebugSizeVariableName = "CURL_DEBUG_SIZE";
 
     /// <summary>The variable whose text replaces the library version.</summary>
-    internal const string VersionVariableName = "CURL_VERSION";
+    internal const string VersionVariableName = "CURL_DEBUG_VERSION";
 
     /// <summary>The last second <see cref="DateTimeOffset" /> holds, 9999-12-31T23:59:59Z: a larger <c>CURL_TIME</c> is not honoured.</summary>
     internal const long MaximumFixedTime = 253402300799;
