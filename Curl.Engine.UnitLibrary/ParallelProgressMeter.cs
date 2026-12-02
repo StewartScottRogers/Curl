@@ -130,6 +130,21 @@ internal sealed class ParallelProgressMeter : IDisposable
     internal void DrawIfDue() => writeGate.RunExclusive(() => Draw(final: false));
 
     /// <summary>
+    /// Gets or sets a value indicating whether only the final line is drawn because the run has not yet
+    /// reached its loop (<see cref="DrawFromRunLoop" />). curl draws from the loop that follows adding its
+    /// first transfers and performing them once, so the failure lines of those that fail at once come before
+    /// the meter (BL-6183).
+    /// </summary>
+    internal bool IsHeldUntilRunLoop { get; set; }
+
+    /// <summary>Notes that the run has reached its loop (<see cref="IsHeldUntilRunLoop" />) and draws a line when due.</summary>
+    internal void DrawFromRunLoop()
+    {
+        IsHeldUntilRunLoop = false;
+        DrawIfDue();
+    }
+
+    /// <summary>
     /// Stops the idle draw and draws the final status line, ended by <see cref="Environment.NewLine" />,
     /// whenever the last was drawn.
     /// </summary>
@@ -167,7 +182,7 @@ internal sealed class ParallelProgressMeter : IDisposable
     /// <summary>Tells whether a line that is not the final one is drawn: it is due, and no transfer holds the loop.</summary>
     /// <param name="now">The clock's timestamp.</param>
     /// <returns><see langword="true" /> when the line is drawn.</returns>
-    private bool IsDueAndNotHeld(long now) => IsDue(now) && !IsLoopHeld();
+    private bool IsDueAndNotHeld(long now) => !IsHeldUntilRunLoop && IsDue(now) && !IsLoopHeld();
 
     /// <summary>Tells whether a line is due: none has been drawn, or the last more than 500 ms ago.</summary>
     /// <param name="now">The clock's timestamp.</param>

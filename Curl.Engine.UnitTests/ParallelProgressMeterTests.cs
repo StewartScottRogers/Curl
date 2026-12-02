@@ -301,5 +301,21 @@ public sealed class ParallelProgressMeterTests
     /// <summary>The meter's text with the platform's line ending and carriage returns spelled out, so the diagnostics read the same everywhere.</summary>
     private static string Neutral(string text) => text.Replace(NewLine, "\\n").Replace("\r", "\\r");
 
+    [TestMethod]
+    public void DrawIfDue_HeldUntilTheRunLoop_DrawsNothingUntilDrawFromRunLoop()
+    {
+        using ParallelProgressMeter meter = NewMeter();
+        meter.AddTransfer().MarkLive();
+        meter.IsHeldUntilRunLoop = true;
+
+        meter.DrawIfDue();
+        string whileHeld = written.ToString();
+        meter.DrawFromRunLoop();
+
+        Assert.AreEqual(string.Empty, whileHeld);
+        Assert.IsFalse(meter.IsHeldUntilRunLoop);
+        Assert.StartsWith(Header, written.ToString());
+    }
+
     private ParallelProgressMeter NewMeter() => new(clock, new WriteGate(), text => written.Append(text));
 }

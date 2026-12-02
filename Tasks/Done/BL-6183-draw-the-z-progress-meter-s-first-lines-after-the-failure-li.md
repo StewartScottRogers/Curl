@@ -5,10 +5,10 @@ priority: Low
 assignee: Claude
 pipeline: direct
 depends-on: [BL-6175]
-touches: [Curl.Console/ParallelProgressMeter.cs, Curl.Console/ParallelRun.cs, Curl.Console.UnitTests/CurlCommandRunnerParallelMeterFirstDrawTests.cs]
+touches: [Curl.Engine.UnitLibrary/ParallelProgressMeter.cs, Curl.Engine.UnitTests/ParallelProgressMeterTests.cs, Curl.Console/CurlCommandRunner.NoUrlTransfers.cs, Curl.Console/ParallelRun.cs, Curl.Console.UnitTests/CurlCommandRunnerParallelMeterFirstDrawTests.cs]
 requirement: none
 created: 2026-11-29
-completed:
+completed: 2026-12-02
 ---
 # BL-6183 — Draw the -Z progress meter's first lines after the failure lines of transfers that fail at once
 
@@ -26,13 +26,16 @@ writes the header and a first status line before them. Final `Xfers` is 3 in bot
 
 ## Acceptance criteria
 
-- [ ] The command line above writes its warning, failure lines and meter header in curl 8.22.0's order.
-- [ ] A focused unit test in `Curl.Console.UnitTests` pins the order.
-- [ ] `dotnet build` is clean and the fast tests pass.
+- [x] The command line above writes its warning, failure lines and meter header in curl 8.22.0's order.
+- [x] A focused unit test in `Curl.Console.UnitTests` pins the order.
+- [x] `dotnet build` is clean and the fast tests pass.
 
 ## Notes
+
+The meter lives in Curl.Engine.UnitLibrary, so touches was widened. Decision in ADR-1526: the meter is held until the first batch has started, only when it holds transfers with no URL, since holding it for every first batch broke the measured 8.21 draws. The failure-lines order is pinned by a runner test; the engine test covers the hold.
 
 ## Log
 
 - 2026-11-29: Created.
 - 2026-11-29: Backlog -> Doing. Criteria at claim: 9802f6c8 6a7dee18 3d836d5e.
+- 2026-12-02: Doing -> Done. A -Z run draws its meter's first lines after the failure lines of first-batch transfers with no URL

@@ -242,6 +242,28 @@ internal sealed class ParallelRun(int maxRunning, int maxPerHost, bool parallelI
     internal void NoteLastHeldFailsAtOnce() => startsThatFailAtOnce.Add(heldTransfers[^1].Start);
 
     /// <summary>
+    /// Holds the meter back until the first batch has been started, so the failure lines of the transfers with no URL
+    /// come before it, as in curl 8.22.0 (BL-6183).
+    /// </summary>
+    internal void HoldMeterUntilFirstBatchStarted()
+    {
+        if (ProgressMeter is { } meter)
+        {
+            meter.IsHeldUntilRunLoop = true;
+        }
+    }
+
+    /// <summary>Lets the meter draw again once the run ends (<see cref="HoldMeterUntilFirstBatchStarted" />).</summary>
+    /// <param name="meter">The run's meter, or <see langword="null" /> when it draws none.</param>
+    private static void ReleaseMeterHold(ParallelProgressMeter? meter)
+    {
+        if (meter is not null)
+        {
+            meter.IsHeldUntilRunLoop = false;
+        }
+    }
+
+    /// <summary>
     /// Gives the held transfers in the order to start them: those that fail at once under <c>--fail-early</c>
     /// first, when the whole batch is within <c>--parallel-max</c>, otherwise as set up. curl 8.22.0 adds every
     /// such transfer before it performs any, so the failure comes while the others are still connecting and they
@@ -263,6 +285,19 @@ internal sealed class ParallelRun(int maxRunning, int maxPerHost, bool parallelI
     /// </summary>
     /// <returns><see langword="true" /> when the run has ended.</returns>
     internal async Task<bool> StartHeldAsync()
+    {
+        bool hasEnded = await StartHeldBeforeRunLoopAsync().ConfigureAwait(false);
+        if (ProgressMeter is { IsHeldUntilRunLoop: true } meter)
+        {
+            meter.DrawFromRunLoop();
+        }
+
+        return hasEnded;
+    }
+
+    /// <summary>Starts the held transfers as <see cref="StartHeldAsync" /> says, while the meter is held back.</summary>
+    /// <returns><see langword="true" /> when the run has ended.</returns>
+    private async Task<bool> StartHeldBeforeRunLoopAsync()
     {
         setupsLeftInFirstBatch = 0;
         (Func<Task<bool>> Start, Func<TransferResult, Task> Abandon)[] held = [.. heldTransfers];
@@ -574,6 +609,8 @@ internal sealed class ParallelRun(int maxRunning, int maxPerHost, bool parallelI
     internal async Task EndAsync()
     {
         using ParallelProgressMeter? ownedMeter = ProgressMeter;
+        ReleaseMeterHold(ownedMeter);
+
         ParallelProgressMeter? meter = Queue.HasStartedAny ? ownedMeter : null;
         meter?.DrawIfDue();
         await Queue.WhenAllEndedAsync().ConfigureAwait(false);
