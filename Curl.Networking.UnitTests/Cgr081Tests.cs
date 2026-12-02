@@ -65,7 +65,7 @@ public sealed class Cgr081Tests
         var result = await HttpProxyTunnel.ReadReplyAsync(connection, CancellationToken.None);
 
         Diagnostics.Act("failure message", result.FailureMessage);
-        Assert.AreEqual(CurlExitCode.BadFunctionArgument, result.FailureExitCode);
+        Assert.AreEqual(CurlExitCode.WeirdServerReply, result.FailureExitCode);
         Assert.AreEqual(HttpProxyTunnel.InvalidResponseHeader, result.FailureMessage);
     }
 }

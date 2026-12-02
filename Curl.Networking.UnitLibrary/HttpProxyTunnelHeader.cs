@@ -39,7 +39,7 @@ internal readonly struct HttpProxyTunnelHeader
     internal static HttpProxyTunnelHeader Parse(string entry)
     {
         int separator = entry.IndexOfAny([':', ';']);
-        if (separator <= 0)
+        if (separator <= 0 || entry.AsSpan(0, separator).Trim(" \t").IsEmpty)
         {
             return default;
         }

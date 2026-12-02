@@ -196,7 +196,7 @@ public sealed class HttpProxyTunnelTests
     [DataRow(new[] { "Proxy-Connection: close" }, "Host: example.com:80\r\nUser-Agent: curl/8.23.0\r\nProxy-Connection: close\r\n")]
     [DataRow(new[] { "User-Agent:", "X-E;", "Proxy-Connection;" }, "Host: example.com:80\r\nX-E: \r\nProxy-Connection: \r\n")]
     [DataRow(new[] { "X-P:   spaced  ", "X-T:\tt", "X-N:1" }, "Host: example.com:80\r\nUser-Agent: curl/8.23.0\r\nProxy-Connection: Keep-Alive\r\nX-P: spaced  \r\nX-T: t\r\nX-N: 1\r\n")]
-    [DataRow(new[] { "X-F; junk", "Bogus", ": novalue", "X-G:" }, "Host: example.com:80\r\nUser-Agent: curl/8.23.0\r\nProxy-Connection: Keep-Alive\r\n")]
+    [DataRow(new[] { "X-F; junk", "Bogus", ": novalue", " : ignored", "X-G:" }, "Host: example.com:80\r\nUser-Agent: curl/8.23.0\r\nProxy-Connection: Keep-Alive\r\n")]
     [DataRow(new[] { "X-D: 1", "x-d: 2", "user-agent: lower" }, "Host: example.com:80\r\nProxy-Connection: Keep-Alive\r\nX-D: 1\r\nx-d: 2\r\nuser-agent: lower\r\n")]
     [DataRow(new[] { "Host;", "Content-Length: 5", "Connection: close" }, "User-Agent: curl/8.23.0\r\nProxy-Connection: Keep-Alive\r\nHost: \r\nContent-Length: 5\r\nConnection: close\r\n")]
     [DataRow(new[] { "Host; junk", "User-Agent", "Proxy-Connection;x" }, "User-Agent: curl/8.23.0\r\n")]
@@ -402,9 +402,9 @@ public sealed class HttpProxyTunnelTests
         var result = await HttpProxyTunnel.ReadReplyAsync(connection, CancellationToken.None);
 
         ActReply(result);
-        Diagnostics.Assert("failure exit code", CurlExitCode.BadFunctionArgument, result.FailureExitCode);
+        Diagnostics.Assert("failure exit code", CurlExitCode.WeirdServerReply, result.FailureExitCode);
         Diagnostics.Assert("failure message", "Invalid response header", result.FailureMessage);
-        Assert.AreEqual(CurlExitCode.BadFunctionArgument, result.FailureExitCode);
+        Assert.AreEqual(CurlExitCode.WeirdServerReply, result.FailureExitCode);
         Assert.AreEqual("Invalid response header", result.FailureMessage);
         Assert.IsTrue(result.Head.IsEmpty);
     }

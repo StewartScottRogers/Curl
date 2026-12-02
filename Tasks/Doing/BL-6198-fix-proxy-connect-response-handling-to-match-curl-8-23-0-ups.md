@@ -5,7 +5,7 @@ priority: Normal
 assignee: Claude
 pipeline: feature
 depends-on: [BL-6191]
-touches: [Curl.Original.Protocol.Http.UnitLibrary, Curl.Original.Protocol.Http.UnitTests, Curl.Conformance.UnitTests/PassingUpstreamCases.txt]
+touches: [Curl.Networking.UnitLibrary/HttpProxyTunnel.cs, Curl.Networking.UnitLibrary/HttpProxyTunnelHeader.cs, Curl.Networking.UnitTests/HttpProxyTunnelTests.cs, Curl.Networking.UnitTests/Cgr081Tests.cs, Curl.Conformance.UnitTests/PassingUpstreamCases.txt]
 requirement: none
 created: 2026-12-02
 completed:
@@ -22,11 +22,13 @@ BL-6191 re-vendored the upstream test data at `curl-8_23_0` and took upstream ca
 
 ## Acceptance criteria
 
-- [ ] Upstream cases 750, 1428 pass and are back on `PassingUpstreamCases.txt`.
-- [ ] Each fix has a focused unit test in the fixed library's own `.UnitTests` project (ADR-0482).
-- [ ] `dotnet build` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] Upstream cases 750, 1428 pass and are back on `PassingUpstreamCases.txt`.
+- [x] Each fix has a focused unit test in the fixed library's own `.UnitTests` project (ADR-0482).
+- [x] `dotnet build` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+Cause was in Curl.Networking (not Http); no other Doing task touches it, so touches widened. Fix 750: a CONNECT reply header line without a colon is exit 8 (WeirdServerReply), not 43, as 8.23.0. Fix 1428: a --proxy-header whose name is only blanks (" : ignored") sends nothing. Unit tests updated in HttpProxyTunnelTests/Cgr081Tests; 750, 1428 back on the ratchet; Networking quality run clean. Linux/macOS: change is platform-neutral.
 
 ## Log
 

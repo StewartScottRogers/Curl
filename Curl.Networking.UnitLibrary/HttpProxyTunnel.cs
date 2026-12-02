@@ -253,7 +253,7 @@ internal static class HttpProxyTunnel
 
         if (IsHeaderLineWithoutColon(header, lineStart))
         {
-            return HttpProxyTunnelReply.Failed(InvalidResponseHeader) with { FailureExitCode = CurlExitCode.BadFunctionArgument };
+            return HttpProxyTunnelReply.Failed(InvalidResponseHeader) with { FailureExitCode = CurlExitCode.WeirdServerReply };
         }
 
         lineStart = header.Count;
