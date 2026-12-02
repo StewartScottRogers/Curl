@@ -16,10 +16,10 @@
     Extended, where our own ext<number>.curltest cases live (BL-3462).
 
 .PARAMETER Tag
-    The curl release tag, as named in https://github.com/curl/curl/tags, e.g. curl-8_22_0.
+    The curl release tag, as named in https://github.com/curl/curl/tags, e.g. curl-8_23_0.
 
 .EXAMPLE
-    pwsh -NoProfile -File Update-UpstreamTestData.ps1 -Tag curl-8_22_0
+    pwsh -NoProfile -File Update-UpstreamTestData.ps1 -Tag curl-8_23_0
 #>
 [CmdletBinding()]
 param(

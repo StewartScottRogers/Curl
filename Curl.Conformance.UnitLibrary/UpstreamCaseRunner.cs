@@ -322,8 +322,9 @@ public sealed class UpstreamCaseRunner(
             return UpstreamCaseOutcome.Skipped(parsed.Failure.Message);
         }
 
-        return Screen(expansion, parsed.TestCase, testNumber, logDirectory)
-            ?? await RunScreenedAsync(parsed.TestCase, testNumber, logDirectoryVariable, certificateDirectory).ConfigureAwait(false);
+        UpstreamTestCase testCase = UpstreamDefaultTool.WithDefaultTool(parsed.TestCase, testNumber);
+        return Screen(expansion, testCase, testNumber, logDirectory)
+            ?? await RunScreenedAsync(testCase, testNumber, logDirectoryVariable, certificateDirectory).ConfigureAwait(false);
     }
 
     // The skip outcome of a case the harness cannot run here, or null when it can run: first a

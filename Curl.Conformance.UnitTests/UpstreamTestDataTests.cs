@@ -12,7 +12,7 @@ namespace Curl.Conformance;
 public sealed class UpstreamTestDataTests
 {
     /// <summary>The number of <c>test*</c> files in <c>tests/data</c> at <c>curl-8_22_0</c>.</summary>
-    private const int VendoredTestFileCount = 2072;
+    private const int VendoredTestFileCount = 2138;
 
     /// <summary>The number of <c>*.md</c> files in <c>docs/cmdline-opts</c> at <c>curl-8_22_0</c>.</summary>
     private const int VendoredOptionDocCount = 298;
