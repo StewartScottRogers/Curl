@@ -8,7 +8,7 @@ depends-on: []
 touches: [Curl.Networking.UnitLibrary/ConnectionPoolKey.cs, Curl.Networking.UnitLibrary/PoolingConnector.cs, Curl.Networking.UnitLibrary/PoolEntry.cs, Curl.Networking.UnitLibrary/ReusableHttpVersions.cs, Curl.Networking.UnitLibrary/CLAUDE.md, Curl.Networking.UnitTests/PoolingConnectorHttpVersionReuseTests.cs, Curl.Engine.UnitLibrary/OptionGroupConnectionSettings.cs, Curl.Engine.UnitLibrary/HttpVersionMapping.cs, Curl.Engine.UnitLibrary/EngineComposition.Connectors.cs, Curl.Engine.UnitTests/EngineCompositionHttpVersionReuseTests.cs]
 requirement: none
 created: 2026-11-28
-completed:
+completed: 2026-12-02
 ---
 # BL-6115 — Fix fitness finding STD-242: --http1.1 or --http1.0 in a later --next group stops the port reusing the kept-alive connection
 
@@ -55,3 +55,5 @@ The finding, verbatim:
 - 2026-11-28: Created from fitness review 2026-11-28T1301.
 - 2026-11-28: Backlog -> Doing. Criteria at claim: 0099769c 69116afe 3d836d5e.
 - 2026-11-28: Doing -> Blocked. Stewart: dark factory run ended in Doing, exit 0; see Z:\repos\Curl.logs\BL-6115-20261128-164837-L6.jsonl
+- 2026-12-02: Blocked -> Doing. Criteria at claim: 0099769c 69116afe 3d836d5e.
+- 2026-12-02: Doing -> Done. Verified interactively 2026-12-02: fix already on work/dark-factory; solution build clean and its tests pass.

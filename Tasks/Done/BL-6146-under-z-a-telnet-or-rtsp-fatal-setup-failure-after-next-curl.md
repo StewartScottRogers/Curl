@@ -8,7 +8,7 @@ depends-on: [BL-6133]
 touches: [Curl.Console/CurlCommandRunner.AbandonedBatchLibcurl.cs, Curl.Console/CurlCommandRunner.ParallelFatalSetup.cs, Curl.Console/ParallelRun.cs, Curl.Console.UnitTests/CurlCommandRunnerLibcurlTests.cs, Curl.Console.UnitTests/CurlCommandRunnerParallelFatalSetupTests.cs, Curl.Console/CurlCommandRunner.Libcurl.cs, Curl.Console/CurlCommandRunner.ParallelFirstBatch.cs, Curl.Console/CurlCommandRunner.ParallelStart.cs, Curl.Console/FatalSetupCandidate.cs, Curl.Console.UnitTests/CurlCommandRunnerFatalErrorTests.cs, Curl.Console/CLAUDE.md]
 requirement: none
 created: 2026-11-29
-completed:
+completed: 2026-12-02
 ---
 # BL-6146 — Under -Z a telnet or rtsp fatal setup failure after --next: curl exits 7 and --libcurl writes every option line; Curl exits 48 or 43
 
@@ -48,3 +48,5 @@ first while curl writes the source in set-up order; also measure the same failur
 - 2026-11-29: Created.
 - 2026-11-29: Backlog -> Doing. Criteria at claim: b1e4a7f5 6062d7e5 3d836d5e.
 - 2026-11-29: Doing -> Blocked. Stewart: dark factory timed out after 120 min and again after 30 min of overtime; see Z:\repos\Curl.logs\BL-6146-20261129-030034-L1.jsonl
+- 2026-12-02: Blocked -> Doing. Criteria at claim: b1e4a7f5 6062d7e5 3d836d5e.
+- 2026-12-02: Doing -> Done. Verified interactively 2026-12-02: fix already on work/dark-factory; solution build clean and its tests pass.
