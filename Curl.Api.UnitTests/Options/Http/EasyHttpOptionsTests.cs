@@ -153,7 +153,7 @@ public sealed class EasyHttpOptionsTests
     public void With_EachProperty_ChangesOnlyThatProperty()
     {
         AssertChangesOnly(Defaults with { HttpHeaders = ["X-A: 1"] }, o => o with { HttpHeaders = Defaults.HttpHeaders });
-        AssertChangesOnly(Defaults with { UserAgent = "curl/8.22.0" }, o => o with { UserAgent = null });
+        AssertChangesOnly(Defaults with { UserAgent = "curl/8.23.0" }, o => o with { UserAgent = null });
         AssertChangesOnly(Defaults with { Referer = "http://r/" }, o => o with { Referer = null });
         AssertChangesOnly(Defaults with { AutoReferer = true }, o => o with { AutoReferer = false });
         AssertChangesOnly(Defaults with { AcceptEncoding = "" }, o => o with { AcceptEncoding = null });

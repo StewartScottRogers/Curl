@@ -25,7 +25,7 @@ public sealed partial class HttpProtocolHandlerTests
         TransferResult result = await new HttpProtocolHandler(QueueConnector.For(connection), new RepeatingAuthenticator(answer)).ExecuteAsync(KeptChallengesContext([KeptChallenge, "Basic realm=\"testrealm\""], HttpAuthSchemes.Digest, credentials: true));
 
         WriteResult(result);
-        string expected = "GET /a HTTP/1.1\r\nHost: 127.0.0.1:18183\r\nAuthorization: " + answer + "\r\nUser-Agent: curl/8.22.0\r\nAccept: */*\r\n\r\n";
+        string expected = "GET /a HTTP/1.1\r\nHost: 127.0.0.1:18183\r\nAuthorization: " + answer + "\r\nUser-Agent: curl/8.23.0\r\nAccept: */*\r\n\r\n";
         Diagnostics.Diff("connection written", expected, connection.Written);
         Assert.AreEqual(expected, connection.Written);
     }
@@ -63,8 +63,8 @@ public sealed partial class HttpProtocolHandlerTests
         TransferResult result = await new HttpProtocolHandler(QueueConnector.For(connection), new RepeatingAuthenticator(answer)).ExecuteAsync(KeptChallengesContext([KeptChallenge], HttpAuthSchemes.Digest, credentials: true, digestStaysAvailable: true));
 
         WriteResult(result);
-        string expected = "GET /a HTTP/1.1\r\nHost: 127.0.0.1:18183\r\nAuthorization: " + answer + "\r\nUser-Agent: curl/8.22.0\r\nAccept: */*\r\n\r\n"
-            + "GET /a HTTP/1.1\r\nHost: 127.0.0.1:18183\r\nAuthorization: " + answer + " again for GET /a\r\nUser-Agent: curl/8.22.0\r\nAccept: */*\r\n\r\n";
+        string expected = "GET /a HTTP/1.1\r\nHost: 127.0.0.1:18183\r\nAuthorization: " + answer + "\r\nUser-Agent: curl/8.23.0\r\nAccept: */*\r\n\r\n"
+            + "GET /a HTTP/1.1\r\nHost: 127.0.0.1:18183\r\nAuthorization: " + answer + " again for GET /a\r\nUser-Agent: curl/8.23.0\r\nAccept: */*\r\n\r\n";
         Diagnostics.Diff("connection written", expected, connection.Written);
         Assert.AreEqual(expected, connection.Written);
     }
@@ -86,7 +86,7 @@ public sealed partial class HttpProtocolHandlerTests
         TransferResult result = await new HttpProtocolHandler(QueueConnector.For(connection), new RepeatingAuthenticator(answer)).ExecuteAsync(KeptChallengesContext([KeptChallenge], HttpAuthSchemes.Digest, credentials: true, digestStaysAvailable));
 
         WriteResult(result);
-        string expected = "GET /a HTTP/1.1\r\nHost: 127.0.0.1:18183\r\nAuthorization: " + answer + "\r\nUser-Agent: curl/8.22.0\r\nAccept: */*\r\n\r\n";
+        string expected = "GET /a HTTP/1.1\r\nHost: 127.0.0.1:18183\r\nAuthorization: " + answer + "\r\nUser-Agent: curl/8.23.0\r\nAccept: */*\r\n\r\n";
         Diagnostics.Diff("connection written", expected, connection.Written);
         Assert.AreEqual(expected, connection.Written);
     }

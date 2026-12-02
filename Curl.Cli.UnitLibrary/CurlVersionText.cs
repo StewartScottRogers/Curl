@@ -14,7 +14,7 @@ namespace Curl.Cli;
 public static class CurlVersionText
 {
     /// <summary>The second line, the reference build's release date.</summary>
-    public const string ReleaseDateLine = "Release-Date: 2026-09-02";
+    public const string ReleaseDateLine = "Release-Date: 2026-10-14";
 
     /// <summary>
     /// The third line: the schemes the registered handlers serve, in curl's alphabetical order —
@@ -74,7 +74,7 @@ public static class CurlVersionText
             : [VersionLine(isWindows, isMacOS), ReleaseDateLine, ProtocolsLine, FeaturesLine];
 
     private static string VersionLine(bool isWindows, bool isMacOS) =>
-        isWindows ? "curl 8.22.0 (x86_64-w64-mingw32) libcurl/8.22.0 Schannel"
-        : isMacOS ? "curl 8.22.0 (aarch64-apple-darwin25.0.0) libcurl/8.22.0 SecureTransport"
-        : "curl 8.22.0 (x86_64-pc-linux-gnu) libcurl/8.22.0 OpenSSL";
+        isWindows ? "curl 8.23.0 (Windows) libcurl/8.23.0 Schannel zlib/1.3.2 WinIDN WinLDAP"
+        : isMacOS ? "curl 8.23.0 (aarch64-apple-darwin25.0.0) libcurl/8.23.0 SecureTransport"
+        : "curl 8.23.0 (x86_64-pc-linux-gnu) libcurl/8.23.0 OpenSSL";
 }

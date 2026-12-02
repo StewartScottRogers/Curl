@@ -41,10 +41,10 @@ public sealed class CurlConfigProgramTests
     }
 
     [TestMethod]
-    public async Task RunAsync_VersionAndVernum_AreLibcurl8220()
+    public async Task RunAsync_VersionAndVernum_AreLibcurl8230()
     {
-        Assert.AreEqual((0, "libcurl 8.22.0\n"), await RunAsync("--version"));
-        Assert.AreEqual((0, "081600\n"), await RunAsync("--vernum"));
+        Assert.AreEqual((0, "libcurl 8.23.0\n"), await RunAsync("--version"));
+        Assert.AreEqual((0, "081700\n"), await RunAsync("--vernum"));
     }
 
     [TestMethod]
@@ -75,8 +75,8 @@ public sealed class CurlConfigProgramTests
 
         CurlConfigBuild build = CurlConfigBuild.From(info, isWindows, "/p");
 
-        Assert.AreEqual("8.22.0", build.Version);
-        Assert.AreEqual(0x081600, build.VersionNumber);
+        Assert.AreEqual("8.23.0", build.Version);
+        Assert.AreEqual(0x081700, build.VersionNumber);
         CollectionAssert.AreEqual(new[] { "IPv6" }, build.Features.ToArray());
         Assert.AreEqual(backend, build.SslBackends);
         Assert.AreEqual("/p", build.Prefix);
@@ -113,8 +113,8 @@ public sealed class CurlConfigProgramTests
 
     private static CurlVersionInfoData Info(string[] protocols) => new()
     {
-        Version = "8.22.0",
-        VersionNumber = 0x081600,
+        Version = "8.23.0",
+        VersionNumber = 0x081700,
         Host = "",
         Features = CurlVersionFeatures.IPv6,
         Protocols = protocols,

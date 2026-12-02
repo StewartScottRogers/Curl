@@ -11,7 +11,7 @@ namespace Curl.Original.Protocol.Http;
 /// </summary>
 public sealed partial class HttpRequestHeadFormatterTests
 {
-    private const string LargeHeaderPrefix = "GET / HTTP/1.1\r\nHost: example.com\r\nUser-Agent: curl/8.22.0\r\nAccept: */*\r\nX-Large: ";
+    private const string LargeHeaderPrefix = "GET / HTTP/1.1\r\nHost: example.com\r\nUser-Agent: curl/8.23.0\r\nAccept: */*\r\nX-Large: ";
 
     [TestMethod]
     public void ThrowIfTooLarge_HeadOneByteUnderOneMebibyte_AcceptsIt()

@@ -12,7 +12,7 @@ internal sealed record GrpcRequestHeaderValues(TimeSpan? Timeout, string? UserAg
     /// <summary>
     /// The <c>user-agent</c> a call sends when <c>-A</c> is not given: curl's own, as the HTTP handler sends it.
     /// </summary>
-    public const string DefaultUserAgent = "curl/8.22.0";
+    public const string DefaultUserAgent = "curl/8.23.0";
 
     /// <summary>Gets values that add nothing: no deadline, no <c>user-agent</c> and no Custom-Metadata.</summary>
     public static GrpcRequestHeaderValues None { get; } = new(null, null, []);

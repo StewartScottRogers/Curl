@@ -52,7 +52,7 @@ public sealed class WebTransportProtocolHandlerTests
         Assert.IsTrue(connect.IsWriteEnded, "the session stream is ended after WT_CLOSE_SESSION");
         List<HeaderFieldText> fields = DecodeRequest(connect.Written.ToArray());
         CollectionAssert.AreEqual(
-            new[] { new HeaderFieldText(":method", "CONNECT"), new(":protocol", "webtransport-h3"), new(":scheme", "https"), new(":authority", "example.com:4433"), new(":path", "/chat?room=1"), new("user-agent", "curl/8.22.0") },
+            new[] { new HeaderFieldText(":method", "CONNECT"), new(":protocol", "webtransport-h3"), new(":scheme", "https"), new(":authority", "example.com:4433"), new(":path", "/chat?room=1"), new("user-agent", "curl/8.23.0") },
             fields);
     }
 

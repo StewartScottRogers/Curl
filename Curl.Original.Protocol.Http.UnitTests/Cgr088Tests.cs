@@ -43,6 +43,6 @@ public sealed class Cgr088Tests
                 Url = CurlUrl.Parse("http://127.0.0.1:20700/code/404"),
                 Output = new MemoryStream(),
                 Events = events,
-                Http = new HttpRequestOptions { UserAgent = "curl/8.22.0", Fail = fail },
+                Http = new HttpRequestOptions { UserAgent = "curl/8.23.0", Fail = fail },
             });
 }

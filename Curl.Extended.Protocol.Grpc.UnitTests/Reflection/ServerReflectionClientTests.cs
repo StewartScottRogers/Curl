@@ -54,11 +54,11 @@ public sealed class ServerReflectionClientTests
         (GrpcHttp2Session session, ScriptedConnection connection) = await SessionAsync(Server(
             Headers(1, false, OkHeaders), Message(1, FilesResponse(HelloWorldFile)), Message(1, FilesResponse()), Trailers(1, 0)));
 
-        await ServerReflectionClient.DescribeAsync(session, Greeter, new GrpcRequestHeaderValues(TimeSpan.FromSeconds(1), "curl/8.22.0", ["x-trace: abc"]), CancellationToken.None);
+        await ServerReflectionClient.DescribeAsync(session, Greeter, new GrpcRequestHeaderValues(TimeSpan.FromSeconds(1), "curl/8.23.0", ["x-trace: abc"]), CancellationToken.None);
 
         (List<HeaderField> headers, bool isEndStreamSent) = await SentStreamAsync(connection.Sent);
         CollectionAssert.AreEqual(
-            new[] { ":method: POST", ":scheme: http", ":path: /grpc.reflection.v1.ServerReflection/ServerReflectionInfo", ":authority: example.com:50051", "grpc-timeout: 1000000u", "te: trailers", "content-type: application/grpc", "user-agent: curl/8.22.0", "x-trace: abc" },
+            new[] { ":method: POST", ":scheme: http", ":path: /grpc.reflection.v1.ServerReflection/ServerReflectionInfo", ":authority: example.com:50051", "grpc-timeout: 1000000u", "te: trailers", "content-type: application/grpc", "user-agent: curl/8.23.0", "x-trace: abc" },
             headers.Select(static field => $"{field.Name}: {field.Value}").ToArray());
         Assert.IsTrue(isEndStreamSent);
     }

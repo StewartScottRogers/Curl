@@ -15,7 +15,7 @@ public sealed class DictServerConnectorTests
     {
         IConnection connection = await ConnectAsync(new DictServerConnector(new NoListenPortConnector(new SwsHttpServerConnector(ParsedTestCase.From(string.Empty), TimeProvider.System))));
 
-        await connection.WriteAsync("CLIENT libcurl 8.22.0\r\nDEFINE ! basic\r\nQUIT\r\n"u8.ToArray(), CancellationToken.None);
+        await connection.WriteAsync("CLIENT libcurl 8.23.0\r\nDEFINE ! basic\r\nQUIT\r\n"u8.ToArray(), CancellationToken.None);
 
         Assert.AreEqual("220 dictserver <xnooptions> <msgid@msgid>\n552 No matches\n", await ReadToEndAsync(connection));
     }

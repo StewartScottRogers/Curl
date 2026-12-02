@@ -10,7 +10,7 @@ public sealed class HandshakeHeaderFieldsTests
     [TestMethod]
     public void Of_NoOptions_SendsOnlyCurlsUserAgent() =>
         CollectionAssert.AreEqual(
-            new KeyValuePair<string, string>[] { new("User-Agent", "curl/8.22.0") },
+            new KeyValuePair<string, string>[] { new("User-Agent", "curl/8.23.0") },
             HandshakeHeaderFields.Of(new TransferContext { Url = CurlUrl.Parse("http://example.com/"), Output = new MemoryStream() }).ToArray());
 
     [TestMethod]

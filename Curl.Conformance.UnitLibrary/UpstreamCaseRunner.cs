@@ -245,7 +245,7 @@ public sealed class UpstreamCaseRunner(
     public const string NoListenPort = "47";
 
     /// <summary>The value of <c>%VERSION</c>: the curl release Curl matches.</summary>
-    public const string CurlVersion = "8.22.0";
+    public const string CurlVersion = "8.23.0";
 
     /// <summary>
     /// The value of <c>%LIBTESTS</c>, <c>runtests.pl</c>'s path to the libtest runner. No program stands behind

@@ -41,7 +41,7 @@ internal static class ManagedCurlVersion
     /// <c>SecureTransport</c> on macOS, and the GNU/Linux host and <c>OpenSSL</c> anywhere else.
     /// </returns>
     internal static CurlVersionInfo For(bool isWindows, bool isMacOS) =>
-        isWindows ? Of("x86_64-w64-mingw32", "Schannel", WindowsFeatures)
+        isWindows ? Of("Windows", "Schannel", WindowsFeatures)
         : isMacOS ? Of("aarch64-apple-darwin25.0.0", "SecureTransport", Features)
         : Of("x86_64-pc-linux-gnu", "OpenSSL", Features);
 

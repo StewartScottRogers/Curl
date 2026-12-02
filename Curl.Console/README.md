@@ -1,6 +1,6 @@
 # Curl.Console
 
-A complete managed C# reimplementation of curl and libcurl for .NET 10: no native libcurl, native-AOT ready, and it behaves like curl 8.22.0. Run its `curl` command from nuget.org with `dnx Surly.Curl@<version> --yes -- <curl arguments>`.
+A complete managed C# reimplementation of curl and libcurl for .NET 10: no native libcurl, native-AOT ready, and it behaves like curl 8.23.0. Run its `curl` command from nuget.org with `dnx Surly.Curl@<version> --yes -- <curl arguments>`.
 
 ## Run it from nuget.org
 

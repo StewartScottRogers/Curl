@@ -68,7 +68,7 @@ public sealed class SignalRNegotiatorRedirectCredentialTests
         Queue<ScriptedConnection> pending = new([first, second]);
         SignalRNegotiator negotiator = new(
             (_, _) => ValueTask.FromResult<IConnection>(pending.Dequeue()),
-            [new("Authorization", authorization), new("User-Agent", "curl/8.22.0")],
+            [new("Authorization", authorization), new("User-Agent", "curl/8.23.0")],
             trusted);
 
         NegotiatedWebSocketEndpoint endpoint = await negotiator.NegotiateAsync(new Uri(startUrl), CancellationToken.None);

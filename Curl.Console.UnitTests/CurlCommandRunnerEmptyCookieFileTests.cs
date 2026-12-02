@@ -15,7 +15,7 @@ namespace Curl.Console;
 [TestClass]
 public sealed class CurlCommandRunnerEmptyCookieFileTests
 {
-    private const string Head = "Host: 127.0.0.1:18231\r\nUser-Agent: curl/8.22.0\r\nAccept: */*\r\n";
+    private const string Head = "Host: 127.0.0.1:18231\r\nUser-Agent: curl/8.23.0\r\nAccept: */*\r\n";
 
     private const string RedirectSetsCookie =
         "HTTP/1.1 302 Found\r\nLocation: /2\r\nSet-Cookie: got=g1\r\nContent-Length: 0\r\n\r\n";

@@ -94,10 +94,10 @@ public sealed class FtpTunnelProxyHeaderTests
         Assert.IsNull(ToolConnectHeaderRule.ProxyForTransferOf(CurlUrl.Parse("ftp://example.test/f"), null));
 
     private static string ConnectWithout(int port) =>
-        $"CONNECT example.test:{port} HTTP/1.1\r\nHost: example.test:{port}\r\nUser-Agent: curl/8.22.0\r\nProxy-Connection: Keep-Alive\r\n\r\n";
+        $"CONNECT example.test:{port} HTTP/1.1\r\nHost: example.test:{port}\r\nUser-Agent: curl/8.23.0\r\nProxy-Connection: Keep-Alive\r\n\r\n";
 
     private static string ConnectWith(int port) =>
-        $"CONNECT example.test:{port} HTTP/1.1\r\nHost: example.test:{port}\r\nUser-Agent: curl/8.22.0\r\nProxy-Connection: Keep-Alive\r\nX-P: 2\r\n\r\n";
+        $"CONNECT example.test:{port} HTTP/1.1\r\nHost: example.test:{port}\r\nUser-Agent: curl/8.23.0\r\nProxy-Connection: Keep-Alive\r\nX-P: 2\r\n\r\n";
 
     private static byte[] Latin1(string text) => Encoding.Latin1.GetBytes(text);
 

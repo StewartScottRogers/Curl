@@ -45,7 +45,7 @@ public sealed class Cgr107TimingTests
         Assert.IsTrue(timings.RequestReady < timings.FirstByteReceived, "starttransfer after pretransfer");
         Assert.IsTrue(timings.FirstByteReceived < timings.Completed, "the total after starttransfer");
         Assert.AreEqual(0L, report.RequestSize);
-        Assert.AreEqual(timings.RequestReady, timings.RequestSent, "posttransfer equals pretransfer, as curl 8.22.0 reports it for FTP (BL-5474)");
+        Assert.AreEqual(timings.RequestReady, timings.RequestSent, "posttransfer equals pretransfer, as curl 8.23.0 reports it for FTP (BL-5474)");
     }
 
     [TestMethod]

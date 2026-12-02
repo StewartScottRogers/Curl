@@ -12,7 +12,7 @@ public sealed class Http2ServerRequestRelayTests
     private static readonly HeaderField[] Get1700 =
     [
         new(":method", "GET"), new(":scheme", "http"), new(":authority", "127.0.0.1:8080"), new(":path", "/1700"),
-        new("user-agent", "curl/8.22.0"), new("accept", "*/*"), new("te", "trailers"), new("connection", "close"),
+        new("user-agent", "curl/8.23.0"), new("accept", "*/*"), new("te", "trailers"), new("connection", "close"),
     ];
 
     [TestMethod]
@@ -21,7 +21,7 @@ public sealed class Http2ServerRequestRelayTests
         string request = Encoding.Latin1.GetString(Http2ServerRequestRelay.FormatRequest(Get1700, []));
 
         Assert.AreEqual(
-            "GET /1700 HTTP/1.1\r\nHost: 127.0.0.1:8080\r\nUser-Agent: curl/8.22.0\r\nAccept: */*\r\nX-Forwarded-Proto: http\r\nVia: 2 nghttpx\r\n\r\n",
+            "GET /1700 HTTP/1.1\r\nHost: 127.0.0.1:8080\r\nUser-Agent: curl/8.23.0\r\nAccept: */*\r\nX-Forwarded-Proto: http\r\nVia: 2 nghttpx\r\n\r\n",
             request);
     }
 

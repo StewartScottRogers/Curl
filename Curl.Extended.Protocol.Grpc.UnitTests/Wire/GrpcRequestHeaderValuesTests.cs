@@ -5,7 +5,7 @@ namespace Curl.Extended.Protocol.Grpc.Wire;
 public sealed class GrpcRequestHeaderValuesTests
 {
     [TestMethod]
-    [DataRow(null, "curl/8.22.0")]
+    [DataRow(null, "curl/8.23.0")]
     [DataRow("", null)]
     [DataRow("probe/1", "probe/1")]
     public void UserAgentFor_UserAgentOption_IsCurlsOwnNoneOrTheValue(string? option, string? expected) =>

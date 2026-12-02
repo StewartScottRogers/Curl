@@ -19,7 +19,7 @@ public sealed class Cgr076Tests
 
     private const string HostLine = "GET /ok HTTP/1.1\r\nHost: localhost:18605\r\n";
 
-    private const string DefaultHeaders = "User-Agent: curl/8.22.0\r\nAccept: */*\r\n";
+    private const string DefaultHeaders = "User-Agent: curl/8.23.0\r\nAccept: */*\r\n";
 
     [TestMethod]
     [DataRow("Basic eDp5", DisplayName = "Basic from the Location's user information")]

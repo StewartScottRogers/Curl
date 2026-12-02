@@ -36,7 +36,7 @@ public sealed class GrpcProtocolHandlerTests
         Assert.AreEqual(CurlExitCode.Ok, result.ExitCode, result.ErrorMessage);
         (List<HeaderField> headers, byte[] data) = await SentRequestAsync(call.Connection.Sent);
         CollectionAssert.AreEqual(
-            new[] { ":method: POST", ":scheme: http", ":path: /helloworld.Greeter/SayHello", ":authority: example.com:50051", "grpc-timeout: 2000000u", "te: trailers", "content-type: application/grpc", "user-agent: curl/8.22.0" },
+            new[] { ":method: POST", ":scheme: http", ":path: /helloworld.Greeter/SayHello", ":authority: example.com:50051", "grpc-timeout: 2000000u", "te: trailers", "content-type: application/grpc", "user-agent: curl/8.23.0" },
             headers.Select(static field => $"{field.Name}: {field.Value}").ToArray(),
             string.Join(" | ", headers.Select(static field => $"{field.Name}: {field.Value}")));
         CollectionAssert.AreEqual((byte[])[0, 0, 0, 0, 7, .. HelloWorld], data);

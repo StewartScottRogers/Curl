@@ -12,7 +12,7 @@ public sealed class Http2TlsServerConnectorTests
     private const string Reply = "HTTP/1.1 200 OK\r\nContent-Length: 6\r\nConnection: close\r\n\r\n-foo-\n";
 
     private static readonly HeaderField[] Get2403 =
-        [new(":method", "GET"), new(":scheme", "https"), new(":authority", "127.0.0.1:9018"), new(":path", "/2403"), new("user-agent", "curl/8.22.0"), new("accept", "*/*")];
+        [new(":method", "GET"), new(":scheme", "https"), new(":authority", "127.0.0.1:9018"), new(":path", "/2403"), new("user-agent", "curl/8.23.0"), new("accept", "*/*")];
 
     [TestMethod]
     [Timeout(60_000, CooperativeCancellation = true)]

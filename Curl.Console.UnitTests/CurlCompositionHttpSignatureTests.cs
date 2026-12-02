@@ -24,7 +24,7 @@ public sealed class CurlCompositionHttpSignatureTests
 
     private const string Ed25519Key = "9f8362f87a484a954e6e740c5b4c0e84229139a20aa8ab56ff66586f6a7d29c5";
 
-    private const string Tail = "User-Agent: curl/8.22.0\r\nAccept: */*\r\n";
+    private const string Tail = "User-Agent: curl/8.23.0\r\nAccept: */*\r\n";
 
     [TestMethod]
     public async Task RunAsync_Ed25519GetWithQuery_SignsAsUpstreamTest5001()

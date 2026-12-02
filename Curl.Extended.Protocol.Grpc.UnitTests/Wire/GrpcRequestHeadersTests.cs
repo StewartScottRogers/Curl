@@ -68,7 +68,7 @@ public sealed class GrpcRequestHeadersTests
     [TestMethod]
     public void Build_CustomHeaderNamingACallDefinitionHeader_ReplacesItInPlace()
     {
-        var headers = GrpcRequestHeaders.Build(Greeter, new GrpcRequestHeaderValues(null, "curl/8.22.0", ["User-Agent: probe/1", "content-type: application/grpc+proto"]));
+        var headers = GrpcRequestHeaders.Build(Greeter, new GrpcRequestHeaderValues(null, "curl/8.23.0", ["User-Agent: probe/1", "content-type: application/grpc+proto"]));
 
         CollectionAssert.AreEqual(
             new[] { "te: trailers", "content-type: application/grpc+proto", "user-agent: probe/1" },
@@ -78,7 +78,7 @@ public sealed class GrpcRequestHeadersTests
     [TestMethod]
     public void Build_CustomHeaderRemovingACallDefinitionHeader_LeavesItOut()
     {
-        var headers = GrpcRequestHeaders.Build(Greeter, new GrpcRequestHeaderValues(null, "curl/8.22.0", ["user-agent:"]));
+        var headers = GrpcRequestHeaders.Build(Greeter, new GrpcRequestHeaderValues(null, "curl/8.23.0", ["user-agent:"]));
 
         Assert.IsFalse(headers.Any(static header => header.Key == "user-agent"));
     }
@@ -95,7 +95,7 @@ public sealed class GrpcRequestHeadersTests
     [TestMethod]
     public void Build_RemovingHThenRepeatedMetadata_SendsBothEntriesInOrder()
     {
-        var headers = GrpcRequestHeaders.Build(Greeter, new GrpcRequestHeaderValues(null, "curl/8.22.0", ["user-agent:", "x-a: 1", "x-a: 2"]));
+        var headers = GrpcRequestHeaders.Build(Greeter, new GrpcRequestHeaderValues(null, "curl/8.23.0", ["user-agent:", "x-a: 1", "x-a: 2"]));
 
         CollectionAssert.AreEqual(
             new[] { "x-a: 1", "x-a: 2" },

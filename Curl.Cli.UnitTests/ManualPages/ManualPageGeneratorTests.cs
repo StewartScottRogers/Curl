@@ -26,7 +26,7 @@ public sealed class ManualPageGeneratorTests
         (int exitCode, string output, string error) = Run(1705, "mainpage");
 
         Assert.AreEqual(0, exitCode);
-        Assert.AreEqual(Upstream("data1705-stdout.1").Replace("%DATE", "2026-10-21", StringComparison.Ordinal).Replace("%VERNUM", "8.22.0", StringComparison.Ordinal), output);
+        Assert.AreEqual(Upstream("data1705-stdout.1").Replace("%DATE", "2026-10-21", StringComparison.Ordinal).Replace("%VERNUM", "8.23.0", StringComparison.Ordinal), output);
         Assert.AreEqual(ExpectedWarnings.ReplaceLineEndings("\n"), error);
     }
 
@@ -45,7 +45,7 @@ public sealed class ManualPageGeneratorTests
     public void Run_UnknownCommand_WritesTheUsageLine()
     {
         StringBuilder output = new();
-        int exitCode = new ManualPageGenerator(_ => null, "2026-10-21").Run(["listhelp"], "8.22.0", output, new StringBuilder());
+        int exitCode = new ManualPageGenerator(_ => null, "2026-10-21").Run(["listhelp"], "8.23.0", output, new StringBuilder());
 
         Assert.AreEqual(0, exitCode);
         Assert.AreEqual("Usage: managen [-d dir] <mainpage/ascii/listhelp/single FILE/protos/listcats> [files]\n", output.ToString());
@@ -70,7 +70,7 @@ public sealed class ManualPageGeneratorTests
             [$"{Folder}/option1.md"] = Upstream($"data{testNumber}-2.md"),
             [$"{Folder}/option2.md"] = Upstream($"data{testNumber}-3.md"),
             [$"{Folder}/_footer.md"] = Upstream($"data{testNumber}-4.md"),
-            ["/include/curl/curlver.h"] = "#define LIBCURL_VERSION \"8.22.0-DEV\"\n",
+            ["/include/curl/curlver.h"] = "#define LIBCURL_VERSION \"8.23.0-DEV\"\n",
         };
         StringBuilder output = new();
         StringBuilder error = new();

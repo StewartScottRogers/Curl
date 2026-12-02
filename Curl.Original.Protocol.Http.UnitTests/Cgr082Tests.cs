@@ -21,7 +21,7 @@ public sealed class Cgr082Tests
         HttpRequestOptions options = new() { ProxyHeaders = ["Proxy-Authorization: custom"] };
 
         Assert.AreEqual(
-            "GET http://example.test/ HTTP/1.1\r\nHost: example.test\r\nUser-Agent: curl/8.22.0\r\nAccept: */*\r\nProxy-Connection: Keep-Alive\r\nProxy-Authorization: custom\r\n\r\n",
+            "GET http://example.test/ HTTP/1.1\r\nHost: example.test\r\nUser-Agent: curl/8.23.0\r\nAccept: */*\r\nProxy-Connection: Keep-Alive\r\nProxy-Authorization: custom\r\n\r\n",
             FormatThroughProxy(options));
     }
 
@@ -31,7 +31,7 @@ public sealed class Cgr082Tests
         HttpRequestOptions options = new() { Headers = ["Proxy-Authorization: custom"] };
 
         Assert.AreEqual(
-            "GET http://example.test/ HTTP/1.1\r\nHost: example.test\r\nProxy-Authorization: Basic dTpw\r\nUser-Agent: curl/8.22.0\r\nAccept: */*\r\nProxy-Connection: Keep-Alive\r\nProxy-Authorization: custom\r\n\r\n",
+            "GET http://example.test/ HTTP/1.1\r\nHost: example.test\r\nProxy-Authorization: Basic dTpw\r\nUser-Agent: curl/8.23.0\r\nAccept: */*\r\nProxy-Connection: Keep-Alive\r\nProxy-Authorization: custom\r\n\r\n",
             FormatThroughProxy(options));
     }
 

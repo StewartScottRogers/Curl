@@ -54,11 +54,11 @@ public sealed class Cgr066Tests
     {
         string head = FormatWith("Accept;");
 
-        Assert.EndsWith("User-Agent: curl/8.22.0\r\nAccept:\r\n\r\n", head);
+        Assert.EndsWith("User-Agent: curl/8.23.0\r\nAccept:\r\n\r\n", head);
     }
 
     private static string FormatWith(string header) =>
         Encoding.Latin1.GetString(HttpRequestHeadFormatter.Format(
             CurlUrl.Parse("http://127.0.0.1:20335/a"),
-            new HttpRequestOptions { Headers = [header], UserAgent = "curl/8.22.0" }));
+            new HttpRequestOptions { Headers = [header], UserAgent = "curl/8.23.0" }));
 }

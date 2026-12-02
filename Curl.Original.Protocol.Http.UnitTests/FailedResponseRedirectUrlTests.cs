@@ -47,6 +47,6 @@ public sealed class FailedResponseRedirectUrlTests
                 Url = CurlUrl.Parse(Url),
                 Output = new MemoryStream(),
                 Events = new RecordingTransferEvents(),
-                Http = new HttpRequestOptions { UserAgent = "curl/8.22.0", Fail = fail },
+                Http = new HttpRequestOptions { UserAgent = "curl/8.23.0", Fail = fail },
             });
 }

@@ -11,7 +11,7 @@ namespace Curl.Extended.Protocol.McpClient.StreamableHttp;
 internal static class McpRequestHeaderFields
 {
     /// <summary>The <c>User-Agent</c> curl sends when <c>-A</c> is not given.</summary>
-    internal const string DefaultUserAgent = "curl/8.22.0";
+    internal const string DefaultUserAgent = "curl/8.23.0";
 
     /// <summary>Builds the fields, each as <c>Name: value</c> without its line end.</summary>
     /// <param name="bearerToken">The <c>--oauth2-bearer</c> token, or <see langword="null"/>.</param>

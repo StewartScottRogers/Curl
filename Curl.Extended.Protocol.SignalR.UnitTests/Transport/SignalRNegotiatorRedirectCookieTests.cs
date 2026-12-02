@@ -72,7 +72,7 @@ public sealed class SignalRNegotiatorRedirectCookieTests
         Queue<ScriptedConnection> pending = new([first, second]);
         SignalRNegotiator negotiator = new(
             (_, _) => ValueTask.FromResult<IConnection>(pending.Dequeue()),
-            [new("Authorization", "Basic abc"), new("User-Agent", "curl/8.22.0"), new("Cookie", cookie)],
+            [new("Authorization", "Basic abc"), new("User-Agent", "curl/8.23.0"), new("Cookie", cookie)],
             trusted);
 
         NegotiatedWebSocketEndpoint endpoint = await negotiator.NegotiateAsync(new Uri(startUrl), CancellationToken.None);

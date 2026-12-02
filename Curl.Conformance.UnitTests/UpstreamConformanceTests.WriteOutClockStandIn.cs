@@ -67,13 +67,13 @@ public sealed partial class UpstreamConformanceTests
     {
         DebugWriteOutStandIn standIn = DebugWriteOutStandIn.Of(name => name == "CURL_VERSION" ? "curl-unit-test-fake-version" : null)!;
 
-        Assert.AreEqual("curl-unit-test-fake-version", standIn.LibraryVersionOr("libcurl/8.22.0"));
+        Assert.AreEqual("curl-unit-test-fake-version", standIn.LibraryVersionOr("libcurl/8.23.0"));
     }
 
     [TestMethod]
     public void LibraryVersionOr_NoCurlVersion_IsTheMeasuredVersion()
     {
-        Assert.AreEqual("libcurl/8.22.0", DebugWriteOutStandIn.None.LibraryVersionOr("libcurl/8.22.0"));
+        Assert.AreEqual("libcurl/8.23.0", DebugWriteOutStandIn.None.LibraryVersionOr("libcurl/8.23.0"));
     }
 
     // test970 and test972: CURL_TIME=13 and CURL_DEBUG_SIZE=4019 give %{json} local_port 13, every time 0.000013,

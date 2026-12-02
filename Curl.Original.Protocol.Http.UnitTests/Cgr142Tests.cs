@@ -113,7 +113,7 @@ public sealed class Cgr142Tests
             Url = CurlUrl.Parse("http://127.0.0.1:21612/x"),
             Output = output,
             Events = new RecordingTransferEvents(),
-            Http = new HttpRequestOptions { Version = HttpVersionPreference.Http2PriorKnowledge, UserAgent = "curl/8.22.0" },
+            Http = new HttpRequestOptions { Version = HttpVersionPreference.Http2PriorKnowledge, UserAgent = "curl/8.23.0" },
         });
     }
 

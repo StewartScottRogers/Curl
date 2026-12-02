@@ -37,7 +37,7 @@ public sealed partial class HttpProtocolHandlerTests
         WriteResult(result);
         Diagnostics.Assert("exit code", CurlExitCode.Ok, result.ExitCode);
         Assert.AreEqual(CurlExitCode.Ok, result.ExitCode);
-        string expected = "GET /a HTTP/1.1\r\nHost: example.com:8000\r\n" + SignatureLines + "\r\nUser-Agent: curl/8.22.0\r\nAccept: */*\r\nAuthorization: Bearer t\r\n\r\n";
+        string expected = "GET /a HTTP/1.1\r\nHost: example.com:8000\r\n" + SignatureLines + "\r\nUser-Agent: curl/8.23.0\r\nAccept: */*\r\nAuthorization: Bearer t\r\n\r\n";
         Diagnostics.Diff("connection written", expected, connection.Written);
         Assert.AreEqual(expected, connection.Written);
         HttpSignatureInputs inputs = authenticator.Calls.Single().Request.HttpSignature!;
@@ -82,7 +82,7 @@ public sealed partial class HttpProtocolHandlerTests
         TransferResult result = await new HttpProtocolHandler(QueueConnector.For(connection), authenticator).ExecuteAsync(context);
 
         WriteResult(result);
-        const string expected = "GET /a HTTP/1.1\r\nHost: 127.0.0.1:18183\r\nUser-Agent: curl/8.22.0\r\nAccept: */*\r\nSignature: mine\r\n\r\n";
+        const string expected = "GET /a HTTP/1.1\r\nHost: 127.0.0.1:18183\r\nUser-Agent: curl/8.23.0\r\nAccept: */*\r\nSignature: mine\r\n\r\n";
         Diagnostics.Diff("connection written", expected, connection.Written);
         Assert.AreEqual(expected, connection.Written);
     }

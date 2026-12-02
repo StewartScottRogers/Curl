@@ -30,7 +30,7 @@ public sealed class Cgr143Tests
     {
         // curl 8.18.0 --http2 --data-binary @2m.bin (2 MiB): the head below, then the body.
         const int Length = 2097152;
-        const string Head = "POST /echo HTTP/1.1\r\nHost: 127.0.0.1:21999\r\nUser-Agent: curl/8.22.0\r\nAccept: */*\r\n"
+        const string Head = "POST /echo HTTP/1.1\r\nHost: 127.0.0.1:21999\r\nUser-Agent: curl/8.23.0\r\nAccept: */*\r\n"
             + UpgradeLines + "Content-Length: 2097152\r\nContent-Type: application/x-www-form-urlencoded\r\n"
             + "Connection: Upgrade, HTTP2-Settings\r\n\r\n";
         GatedConnection connection = new(Encoding.Latin1.GetBytes(NoContent), 65536, Head.Length + Length);
@@ -51,7 +51,7 @@ public sealed class Cgr143Tests
     public async Task ExecuteAsync_H2cUpgradeWithChunkedUploadFromStdin_SendsNoExpectAndTheLastChunkAtOnce()
     {
         // curl 8.18.0 --http2 -T - < /dev/null: the head below, then 0\r\n\r\n.
-        const string Request = "PUT /echo HTTP/1.1\r\nHost: 127.0.0.1:21999\r\nUser-Agent: curl/8.22.0\r\nAccept: */*\r\n"
+        const string Request = "PUT /echo HTTP/1.1\r\nHost: 127.0.0.1:21999\r\nUser-Agent: curl/8.23.0\r\nAccept: */*\r\n"
             + "Transfer-Encoding: chunked\r\n" + UpgradeLines + "Connection: Upgrade, HTTP2-Settings\r\n\r\n0\r\n\r\n";
         GatedConnection connection = new(Encoding.Latin1.GetBytes(NoContent), 65536, Request.Length);
         Diagnostics.Arrange("upload, response", $"an empty stream of unknown length, {NoContent}");
@@ -66,7 +66,7 @@ public sealed class Cgr143Tests
     }
 
     private static HttpRequestOptions Http2(HttpRequestBody? body) =>
-        new() { Version = HttpVersionPreference.Http2, UserAgent = "curl/8.22.0", Body = body };
+        new() { Version = HttpVersionPreference.Http2, UserAgent = "curl/8.23.0", Body = body };
 
     // The system clock, so that a wait for 100 Continue, were there one, would end and the
     // test would fail on the Expect line rather than hang.

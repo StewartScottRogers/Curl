@@ -194,7 +194,7 @@ public sealed class CurlCommandRunnerLibcurlTests
         await RunAsync(["-s", "--libcurl", "-", "-F", part, Url]);
 
         string source = Lf(StandardOutputText);
-        string expectedEnd = "  curl_easy_setopt(curl, CURLOPT_USERAGENT, \"curl/8.22.0\");\n" + SourceEndWithoutPerform;
+        string expectedEnd = "  curl_easy_setopt(curl, CURLOPT_USERAGENT, \"curl/8.23.0\");\n" + SourceEndWithoutPerform;
         Diagnostics.Assert("source ends with", true, source.EndsWith(expectedEnd, StringComparison.Ordinal));
         Diagnostics.Assert("source mentions mime", false, source.Contains("mime", StringComparison.Ordinal));
         Assert.EndsWith(expectedEnd, source);
@@ -266,7 +266,7 @@ public sealed class CurlCommandRunnerLibcurlTests
         int exitCode = await RunAsync(["-s", "--libcurl", "-", "-Z", "-F", "f=@nofile.txt", Url]);
 
         string source = Lf(StandardOutputText);
-        string expectedEnd = "  curl_easy_setopt(curl, CURLOPT_USERAGENT, \"curl/8.22.0\");\n" + SourceEndWithoutPerform;
+        string expectedEnd = "  curl_easy_setopt(curl, CURLOPT_USERAGENT, \"curl/8.23.0\");\n" + SourceEndWithoutPerform;
         Diagnostics.Assert("exit code", 26, exitCode);
         Diagnostics.Assert("source ends with", true, source.EndsWith(expectedEnd, StringComparison.Ordinal));
         Assert.AreEqual(26, exitCode);

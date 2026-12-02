@@ -51,7 +51,7 @@ public sealed class UpstreamTest1022ScriptTests
     [DataRow("vernum")]
     public void Run_CurlsLibcurlVersionMatching_ExitsZero(string what)
     {
-        string file = VersionFile("curl 8.22.0 (x86_64-w64-mingw32) libcurl/8.22.0 Schannel\r\nRelease-Date: 2026-09-02\r\n");
+        string file = VersionFile("curl 8.23.0 (Windows) libcurl/8.23.0 Schannel zlib/1.3.2 WinIDN WinLDAP\r\nRelease-Date: 2026-10-14\r\n");
 
         Assert.AreEqual(new UpstreamPerlOneLinerResult(0, ""), UpstreamTest1022Script.Run($"{Script} ../curl-config {file} {what}"));
     }
@@ -59,7 +59,7 @@ public sealed class UpstreamTest1022ScriptTests
     [TestMethod]
     public void Run_VernumAgainstADevVersion_DropsTheSuffix()
     {
-        string file = VersionFile("curl 8.22.0-DEV libcurl/8.22.0-DEV\n");
+        string file = VersionFile("curl 8.23.0-DEV libcurl/8.23.0-DEV\n");
 
         Assert.AreEqual(new UpstreamPerlOneLinerResult(0, ""), UpstreamTest1022Script.Run($"{Script} ../curl-config {file} vernum"));
     }
@@ -69,7 +69,7 @@ public sealed class UpstreamTest1022ScriptTests
     {
         string file = VersionFile("curl 8.21.0 libcurl/8.21.0\n");
 
-        Assert.AreEqual(new UpstreamPerlOneLinerResult(1, "Mismatch in --version:\ncurl:        8.21.0\ncurl-config: 8.22.0\n"), UpstreamTest1022Script.Run($"{Script} ../curl-config {file} version"));
+        Assert.AreEqual(new UpstreamPerlOneLinerResult(1, "Mismatch in --version:\ncurl:        8.21.0\ncurl-config: 8.23.0\n"), UpstreamTest1022Script.Run($"{Script} ../curl-config {file} version"));
     }
 
     [TestMethod]
@@ -77,17 +77,17 @@ public sealed class UpstreamTest1022ScriptTests
     {
         string file = VersionFile("");
 
-        Assert.AreEqual(new UpstreamPerlOneLinerResult(1, "Mismatch in --version:\ncurl:        \ncurl-config: 8.22.0\n"), UpstreamTest1022Script.Run($"{Script} ../curl-config {file} vernum"));
+        Assert.AreEqual(new UpstreamPerlOneLinerResult(1, "Mismatch in --version:\ncurl:        \ncurl-config: 8.23.0\n"), UpstreamTest1022Script.Run($"{Script} ../curl-config {file} vernum"));
     }
 
     [TestMethod]
     public void Run_CurlConfigLineOfAnotherShape_IsAnIllegalValue()
     {
-        string file = VersionFile("libcurl/8.22.0\n");
+        string file = VersionFile("libcurl/8.23.0\n");
 
         UpstreamPerlOneLinerResult? result = UpstreamTest1022Script.Run($"{Script} ../curl-config {file} versionx");
 
-        Assert.AreEqual(new UpstreamPerlOneLinerResult(1, "Mismatch in --version:\ncurl:        8.22.0\ncurl-config: illegal value\n"), result);
+        Assert.AreEqual(new UpstreamPerlOneLinerResult(1, "Mismatch in --version:\ncurl:        8.23.0\ncurl-config: illegal value\n"), result);
     }
 
     [TestMethod]

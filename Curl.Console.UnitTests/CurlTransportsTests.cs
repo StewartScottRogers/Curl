@@ -106,8 +106,8 @@ public sealed class CurlTransportsTests
         CurlTransports transports = EngineComposition.CreateTransports(EasyOptionsFromCommandLine.ToolOptionsOf(NoOptions()), EasyOptionsFromCommandLine.NetworkOf(NoOptions()), EasyOptionsFromCommandLine.TlsOf(NoOptions()), EasyOptionsFromCommandLine.HttpOf(NoOptions()), EasyOptionsFromCommandLine.ProxyOf(NoOptions()), EasyOptionsFromCommandLine.AuthenticationOf(NoOptions()));
         Diagnostics.Act("tunnel user agent", transports.ProxyTunnelOptions.UserAgent);
 
-        Diagnostics.Assert("tunnel user agent", "curl/8.22.0", transports.ProxyTunnelOptions.UserAgent);
-        Assert.AreEqual("curl/8.22.0", transports.ProxyTunnelOptions.UserAgent);
+        Diagnostics.Assert("tunnel user agent", "curl/8.23.0", transports.ProxyTunnelOptions.UserAgent);
+        Assert.AreEqual("curl/8.23.0", transports.ProxyTunnelOptions.UserAgent);
     }
 
     [TestMethod]

@@ -331,9 +331,9 @@ public sealed class TransferWriteOutVariables : IWriteOutVariableSource
     /// <returns>The library version text.</returns>
     public static string FormatLibraryVersion(bool isWindows, bool isMacOS)
     {
-        return isWindows ? "libcurl/8.22.0 Schannel"
-            : isMacOS ? "libcurl/8.22.0 SecureTransport"
-            : "libcurl/8.22.0 OpenSSL";
+        return isWindows ? "libcurl/8.23.0 Schannel zlib/1.3.2 WinIDN WinLDAP"
+            : isMacOS ? "libcurl/8.23.0 SecureTransport"
+            : "libcurl/8.23.0 OpenSSL";
     }
 
     /// <inheritdoc/>

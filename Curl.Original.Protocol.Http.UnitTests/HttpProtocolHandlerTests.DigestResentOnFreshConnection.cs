@@ -36,7 +36,7 @@ public sealed partial class HttpProtocolHandlerTests
 
         WriteResult(result);
         WriteEvents("info lines", events.Info);
-        string expected = "GET /a HTTP/1.1\r\nHost: 127.0.0.1:18183\r\nAuthorization: Digest nc=00000001 again for GET /a\r\nUser-Agent: curl/8.22.0\r\nAccept: */*\r\n\r\n";
+        string expected = "GET /a HTTP/1.1\r\nHost: 127.0.0.1:18183\r\nAuthorization: Digest nc=00000001 again for GET /a\r\nUser-Agent: curl/8.23.0\r\nAccept: */*\r\n\r\n";
         Diagnostics.Assert("exit code", CurlExitCode.Ok, result.ExitCode);
         Diagnostics.Diff("fresh connection written", expected, fresh.Written);
         Assert.AreEqual(CurlExitCode.Ok, result.ExitCode);

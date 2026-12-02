@@ -107,7 +107,7 @@ public sealed partial class ManagedEasyTransferTests
         (byte[] written, CurlCode code) = await PerformThroughEasyAsync(options, ManagedEasyTransfer.TransferSettingsOf(options), Response);
 
         Assert.AreEqual(CurlCode.Ok, code);
-        StringAssert.Contains(Encoding.ASCII.GetString(written), "\r\nUser-Agent: curl/8.22.0\r\n");
+        StringAssert.Contains(Encoding.ASCII.GetString(written), "\r\nUser-Agent: curl/8.23.0\r\n");
     }
 
     [TestMethod]

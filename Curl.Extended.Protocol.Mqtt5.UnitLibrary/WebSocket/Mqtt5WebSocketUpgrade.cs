@@ -22,7 +22,7 @@ internal static class Mqtt5WebSocketUpgrade
     /// <summary>The longest reply head read before the transfer fails.</summary>
     internal const int LongestHead = 65536;
 
-    private const string DefaultUserAgent = "curl/8.22.0";
+    private const string DefaultUserAgent = "curl/8.23.0";
 
     private const int KeyLength = 16;
 

@@ -9,10 +9,10 @@ namespace Curl.Api.EngineContracts;
 public sealed record CurlVersionInfo
 {
     /// <summary><c>version</c>: the version text. Default <c>8.22.0</c>, the targeted libcurl.</summary>
-    public string Version { get; init; } = "8.22.0";
+    public string Version { get; init; } = "8.23.0";
 
     /// <summary><c>version_num</c>: the version as <c>0xXXYYZZ</c>. Default <c>0x081600</c> (8.22.0).</summary>
-    public int VersionNumber { get; init; } = 0x081600;
+    public int VersionNumber { get; init; } = 0x081700;
 
     /// <summary><c>host</c>: the platform the engine was built for. Default empty.</summary>
     public string Host { get; init; } = "";

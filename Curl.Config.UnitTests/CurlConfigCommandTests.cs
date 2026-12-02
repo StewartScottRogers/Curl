@@ -7,7 +7,7 @@ namespace Curl.Config;
 [TestClass]
 public sealed class CurlConfigCommandTests
 {
-    private static readonly CurlConfigBuild Build = new("8.22.0", 0x081600, ["FILE", "HTTP"], ["IPv6", "libz"], "Schannel", "/opt/curl", "");
+    private static readonly CurlConfigBuild Build = new("8.23.0", 0x081700, ["FILE", "HTTP"], ["IPv6", "libz"], "Schannel", "/opt/curl", "");
 
     private static (int ExitCode, string Output) Run(params string[] arguments)
     {
@@ -29,8 +29,8 @@ public sealed class CurlConfigCommandTests
     [DataRow("--protocols", "FILE\nHTTP\n")]
     [DataRow("--ssl-backends", "Schannel\n")]
     [DataRow("--static-libs", "\n")]
-    [DataRow("--version", "libcurl 8.22.0\n")]
-    [DataRow("--vernum", "081600\n")]
+    [DataRow("--version", "libcurl 8.23.0\n")]
+    [DataRow("--vernum", "081700\n")]
     public void Run_Option_PrintsItsAnswerAndExitsZero(string option, string expected)
     {
         Assert.AreEqual((0, expected), Run(option));
@@ -45,7 +45,7 @@ public sealed class CurlConfigCommandTests
     [TestMethod]
     public void Run_Version_EndsTheRunBeforeTheNextOption()
     {
-        Assert.AreEqual((0, "libcurl 8.22.0\n"), Run("--version", "--cc"));
+        Assert.AreEqual((0, "libcurl 8.23.0\n"), Run("--version", "--cc"));
     }
 
     [TestMethod]
@@ -77,8 +77,8 @@ public sealed class CurlConfigCommandTests
     [DataRow("8")]
     [DataRow("7.99.99")]
     [DataRow("8.21.9")]
-    [DataRow("8.22.0")]
-    [DataRow("8.22.0-pre1")]
+    [DataRow("8.23.0")]
+    [DataRow("8.23.0-pre1")]
     [DataRow("7.x")]
     public void Run_CheckforAVersionNoNewer_ExitsZeroSilently(string requested)
     {
@@ -87,21 +87,21 @@ public sealed class CurlConfigCommandTests
 
     [TestMethod]
     [DataRow("9")]
-    [DataRow("8.23.0")]
-    [DataRow("8.22.1")]
-    [DataRow("8.22")]
+    [DataRow("8.24.0")]
+    [DataRow("8.23.1")]
+    [DataRow("8.23")]
     [DataRow("8.x.0")]
-    [DataRow("8.22.x")]
+    [DataRow("8.23.x")]
     [DataRow("x")]
     public void Run_CheckforANewerOrUnreadableVersion_SaysSoAndExitsOne(string requested)
     {
-        Assert.AreEqual((1, $"requested version {requested} is newer than existing 8.22.0\n"), Run("--checkfor", requested));
+        Assert.AreEqual((1, $"requested version {requested} is newer than existing 8.23.0\n"), Run("--checkfor", requested));
     }
 
     [TestMethod]
     public void Run_CheckforWithNoVersion_SaysAnEmptyVersionIsNewerAndExitsOne()
     {
-        Assert.AreEqual((1, "requested version  is newer than existing 8.22.0\n"), Run("--checkfor"));
+        Assert.AreEqual((1, "requested version  is newer than existing 8.23.0\n"), Run("--checkfor"));
     }
 
     [TestMethod]

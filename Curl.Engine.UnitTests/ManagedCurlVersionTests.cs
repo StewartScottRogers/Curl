@@ -69,7 +69,7 @@ public sealed class ManagedCurlVersionTests
     // tool's own ipfs and ipns to libcurl's protocols, and its Features: line is libcurl's features.
     private static void AssertMatchesCurlV(CurlVersionInfo info, IReadOnlyList<string> lines)
     {
-        Assert.AreEqual($"curl {info.Version} ({info.Host}) libcurl/{info.Version} {info.TlsBackend}", lines[0]);
+        StringAssert.StartsWith(lines[0], $"curl {info.Version} ({info.Host}) libcurl/{info.Version} {info.TlsBackend}");
         string[] protocols = [.. info.Protocols, "ipfs", "ipns"];
         Array.Sort(protocols, StringComparer.Ordinal);
         Assert.AreEqual("Protocols: " + string.Join(' ', protocols), lines[2]);

@@ -26,7 +26,7 @@ public sealed class HttpProtocolHandlerEmptyCredentialsTests
     {
         (string request, List<string> events) = await RunAsync("http://127.0.0.1:18183/a", new HttpRequestOptions(), new NetworkCredential(string.Empty, string.Empty));
 
-        Assert.AreEqual("GET /a HTTP/1.1\r\nHost: 127.0.0.1:18183\r\nUser-Agent: curl/8.22.0\r\nAccept: */*\r\n\r\n", request);
+        Assert.AreEqual("GET /a HTTP/1.1\r\nHost: 127.0.0.1:18183\r\nUser-Agent: curl/8.23.0\r\nAccept: */*\r\n\r\n", request);
         Assert.DoesNotContain("authorization:", request.ToLowerInvariant());
         Assert.IsFalse(events.Any(line => line.Contains("Server auth", StringComparison.Ordinal)));
     }

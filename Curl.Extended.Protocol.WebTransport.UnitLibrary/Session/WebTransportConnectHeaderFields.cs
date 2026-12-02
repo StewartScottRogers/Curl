@@ -15,7 +15,7 @@ namespace Curl.Extended.Protocol.WebTransport.Session;
 internal static class WebTransportConnectHeaderFields
 {
     /// <summary>The <c>user-agent</c> curl sends when <c>-A</c> is not given.</summary>
-    internal const string DefaultUserAgent = "curl/8.22.0";
+    internal const string DefaultUserAgent = "curl/8.23.0";
 
     private static readonly HashSet<string> NeverSent = new(StringComparer.Ordinal)
     {

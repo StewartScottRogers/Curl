@@ -12,7 +12,7 @@ namespace Curl.Extended.Protocol.SignalR.Transport;
 internal static class HandshakeHeaderFields
 {
     /// <summary>The <c>User-Agent</c> curl sends when <c>-A</c> is not given.</summary>
-    internal const string DefaultUserAgent = "curl/8.22.0";
+    internal const string DefaultUserAgent = "curl/8.23.0";
 
     /// <summary>Builds the fields of <paramref name="context"/>'s options.</summary>
     /// <param name="context">The transfer whose <c>-H</c>, <c>-A</c>, <c>-b</c>, <c>-u</c> and <c>--oauth2-bearer</c> apply.</param>

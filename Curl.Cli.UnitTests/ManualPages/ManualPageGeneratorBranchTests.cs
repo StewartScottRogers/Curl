@@ -13,7 +13,7 @@ public sealed class ManualPageGeneratorBranchTests
     {
         ManualPageGenerator generator = new(_ => null, "2026-10-21");
 
-        Assert.ThrowsExactly<ArgumentNullException>(() => generator.Run(null!, "8.22.0", new StringBuilder(), new StringBuilder()));
+        Assert.ThrowsExactly<ArgumentNullException>(() => generator.Run(null!, "8.23.0", new StringBuilder(), new StringBuilder()));
     }
 
     [TestMethod]
@@ -24,7 +24,7 @@ public sealed class ManualPageGeneratorBranchTests
     [DataRow("")]
     public void Run_CommandOtherThanMainpageOrAscii_WritesTheUsageLine(string command)
     {
-        (int exitCode, string output, string error) = Run(new Dictionary<string, string>(StringComparer.Ordinal), [command], "8.22.0");
+        (int exitCode, string output, string error) = Run(new Dictionary<string, string>(StringComparer.Ordinal), [command], "8.23.0");
 
         Assert.AreEqual(0, exitCode);
         Assert.AreEqual(Usage, output);
@@ -34,7 +34,7 @@ public sealed class ManualPageGeneratorBranchTests
     [TestMethod]
     public void Run_NoArguments_WritesTheUsageLine()
     {
-        (int exitCode, string output, _) = Run(new Dictionary<string, string>(StringComparer.Ordinal), [], "8.22.0");
+        (int exitCode, string output, _) = Run(new Dictionary<string, string>(StringComparer.Ordinal), [], "8.23.0");
 
         Assert.AreEqual(0, exitCode);
         Assert.AreEqual(Usage, output);
@@ -55,11 +55,11 @@ public sealed class ManualPageGeneratorBranchTests
     public void Run_MakeTgzVersionFalse_ReadsTheVersionFromCurlverH()
     {
         Dictionary<string, string> files = Page("Text.\n");
-        files["/inc/curl/curlver.h"] = "#define LIBCURL_VERSION_MAJOR 8\n#define LIBCURL_VERSION \"8.22.0-DEV\"\n";
+        files["/inc/curl/curlver.h"] = "#define LIBCURL_VERSION_MAJOR 8\n#define LIBCURL_VERSION \"8.23.0-DEV\"\n";
 
         (_, string output, _) = Run(files, ["-d", "/d", "-I", "/inc", "mainpage"], "0");
 
-        StringAssert.Contains(output, "\"curl 8.22.0\"");
+        StringAssert.Contains(output, "\"curl 8.23.0\"");
     }
 
     [TestMethod]
@@ -78,8 +78,8 @@ public sealed class ManualPageGeneratorBranchTests
     {
         Dictionary<string, string> files = Page("```\n0123456789abcdef\n```\n");
 
-        (int narrow, _, string error) = Run(files, ["-d", "/d", "-c", "10", "ascii"], "8.22.0");
-        (int wide, _, _) = Run(files, ["-d", "/d", "ascii"], "8.22.0");
+        (int narrow, _, string error) = Run(files, ["-d", "/d", "-c", "10", "ascii"], "8.23.0");
+        (int wide, _, _) = Run(files, ["-d", "/d", "ascii"], "8.23.0");
 
         Assert.AreEqual(1, narrow);
         StringAssert.Contains(error, "columns is too long\n0123456789abcdef\n");
@@ -96,7 +96,7 @@ public sealed class ManualPageGeneratorBranchTests
         files["/d/c.md"] = "---\nLong: gamma\nScope: global\nLong: ignored\n---\n";
         files["/d/e.md"] = "No header block.\n";
 
-        (_, string output, _) = Run(files, ["-d", "/d", "ascii", "d.md", "e.md", "b.md", "c.md", "a.md"], "8.22.0");
+        (_, string output, _) = Run(files, ["-d", "/d", "ascii", "d.md", "e.md", "b.md", "c.md", "a.md"], "8.23.0");
 
         StringAssert.Contains(output, "Globals: --alpha, --gamma and --delta");
     }
@@ -110,7 +110,7 @@ public sealed class ManualPageGeneratorBranchTests
         files["/d/c.md"] = "---\nScope: global\n---\n";
         files["/d/d.md"] = "---\nLong: delta\nScope: global\n---\n";
 
-        (_, string output, _) = Run(files, ["-d", "/d", "ascii", "a.md", "b.md", "c.md", "d.md"], "8.22.0");
+        (_, string output, _) = Run(files, ["-d", "/d", "ascii", "a.md", "b.md", "c.md", "d.md"], "8.23.0");
 
         // As the script, a name before an empty one is joined with " and ", not ", ".
         StringAssert.Contains(output, "Globals: --alpha and --beta, -- and --delta");
@@ -122,7 +122,7 @@ public sealed class ManualPageGeneratorBranchTests
         Dictionary<string, string> files = Page("Text.\n");
         files["/d/mainpage.idx"] = "# a comment naming no file\n_page.md\n";
 
-        (int exitCode, string output, string error) = Run(files, ["-d", "/d", "ascii"], "8.22.0");
+        (int exitCode, string output, string error) = Run(files, ["-d", "/d", "ascii"], "8.23.0");
 
         Assert.AreEqual(0, exitCode);
         StringAssert.Contains(output, "Text.");
@@ -132,7 +132,7 @@ public sealed class ManualPageGeneratorBranchTests
     [TestMethod]
     public void Run_MissingIndex_DiesWithExitCode2()
     {
-        (int exitCode, _, string error) = Run(new Dictionary<string, string>(StringComparer.Ordinal), ["-d", "/d", "ascii"], "8.22.0");
+        (int exitCode, _, string error) = Run(new Dictionary<string, string>(StringComparer.Ordinal), ["-d", "/d", "ascii"], "8.23.0");
 
         Assert.AreEqual(2, exitCode);
         Assert.AreEqual("no /d/mainpage.idx file\n", error);
@@ -143,7 +143,7 @@ public sealed class ManualPageGeneratorBranchTests
     {
         Dictionary<string, string> files = new(StringComparer.Ordinal) { ["/d/mainpage.idx"] = "_missing.md\n" };
 
-        (int exitCode, _, string error) = Run(files, ["-d", "/d", "ascii"], "8.22.0");
+        (int exitCode, _, string error) = Run(files, ["-d", "/d", "ascii"], "8.23.0");
 
         Assert.AreEqual(2, exitCode);
         Assert.AreEqual("could not find /d/_missing.md\n", error);
@@ -152,7 +152,7 @@ public sealed class ManualPageGeneratorBranchTests
     [TestMethod]
     public void Run_MissingOptionDocument_DiesWithExitCode2()
     {
-        (int exitCode, _, string error) = Run(Page("Text.\n"), ["-d", "/d", "ascii", "gone.md"], "8.22.0");
+        (int exitCode, _, string error) = Run(Page("Text.\n"), ["-d", "/d", "ascii", "gone.md"], "8.23.0");
 
         Assert.AreEqual(2, exitCode);
         Assert.AreEqual("could not find /d/gone.md\n", error);
@@ -165,7 +165,7 @@ public sealed class ManualPageGeneratorBranchTests
         files["/d/mainpage.idx"] = "%options\n";
         files["/d/bad.md"] = "---\n---\n";
 
-        (int exitCode, _, string error) = Run(files, ["-d", "/d", "ascii", "bad.md"], "8.22.0");
+        (int exitCode, _, string error) = Run(files, ["-d", "/d", "ascii", "bad.md"], "8.23.0");
 
         Assert.AreEqual(1, exitCode);
         Assert.AreEqual("ERROR: no 'Long:' in bad.md\n", error);

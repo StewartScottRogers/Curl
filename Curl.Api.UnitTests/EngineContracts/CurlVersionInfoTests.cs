@@ -10,8 +10,8 @@ public sealed class CurlVersionInfoTests
     [TestMethod]
     public void New_Version_IsTheTargetedLibcurl()
     {
-        Assert.AreEqual("8.22.0", Defaults.Version);
-        Assert.AreEqual(0x081600, Defaults.VersionNumber);
+        Assert.AreEqual("8.23.0", Defaults.Version);
+        Assert.AreEqual(0x081700, Defaults.VersionNumber);
     }
 
     [TestMethod]

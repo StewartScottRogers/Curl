@@ -12,7 +12,7 @@ public sealed class Http2ServerSessionTests
     private static readonly byte[] Preface = "PRI * HTTP/2.0\r\n\r\nSM\r\n\r\n"u8.ToArray();
 
     private static readonly HeaderField[] Get1700 =
-        [new(":method", "GET"), new(":scheme", "http"), new(":authority", "127.0.0.1:8080"), new(":path", "/1700"), new("user-agent", "curl/8.22.0"), new("accept", "*/*")];
+        [new(":method", "GET"), new(":scheme", "http"), new(":authority", "127.0.0.1:8080"), new(":path", "/1700"), new("user-agent", "curl/8.23.0"), new("accept", "*/*")];
 
     [TestMethod]
     public async Task RunAsync_PriorKnowledgeGet_ExchangesSettingsRelaysTheRequestAndAnswersPingAndGoAway()
@@ -46,7 +46,7 @@ public sealed class Http2ServerSessionTests
         Assert.AreEqual((Http2FrameType.Ping, 9UL), (ping.Type, Http2FramePayloadParser.ParsePing(ping)));
         Assert.AreEqual(1, Http2FramePayloadParser.ParseGoAway(goAway).LastStreamId);
         Assert.AreEqual(
-            "GET /1700 HTTP/1.1\r\nHost: 127.0.0.1:8080\r\nUser-Agent: curl/8.22.0\r\nAccept: */*\r\nX-Forwarded-Proto: http\r\nVia: 2 nghttpx\r\n\r\n",
+            "GET /1700 HTTP/1.1\r\nHost: 127.0.0.1:8080\r\nUser-Agent: curl/8.23.0\r\nAccept: */*\r\nX-Forwarded-Proto: http\r\nVia: 2 nghttpx\r\n\r\n",
             backend.Requests.Single());
     }
 
@@ -55,7 +55,7 @@ public sealed class Http2ServerSessionTests
     {
         var backend = new RecordingBackendConnector("HTTP/1.1 204 No Content\r\n\r\n");
         (Stream client, Task session) = Start(backend);
-        await client.WriteAsync("GET /1700 HTTP/1.1\r\nHost: 127.0.0.1:8080\r\nUser-Agent: curl/8.22.0\r\nAccept: */*\r\nConnection: Upgrade, HTTP2-Settings\r\nUpgrade: h2c\r\nHTTP2-Settings: AAMAAABkAAQAoAAAAAIAAAAA\r\n\r\n"u8.ToArray());
+        await client.WriteAsync("GET /1700 HTTP/1.1\r\nHost: 127.0.0.1:8080\r\nUser-Agent: curl/8.23.0\r\nAccept: */*\r\nConnection: Upgrade, HTTP2-Settings\r\nUpgrade: h2c\r\nHTTP2-Settings: AAMAAABkAAQAoAAAAAIAAAAA\r\n\r\n"u8.ToArray());
 
         byte[] switching = new byte[71];
         await client.ReadExactlyAsync(switching);
@@ -72,7 +72,7 @@ public sealed class Http2ServerSessionTests
         Assert.AreEqual(":status: 204|server: nghttpx|via: 1.1 nghttpx", Decode(new HpackDecoder(), headers));
         Assert.AreEqual(Http2FrameType.GoAway, goAway.Type);
         Assert.AreEqual(
-            "GET /1700 HTTP/1.1\r\nHost: 127.0.0.1:8080\r\nUser-Agent: curl/8.22.0\r\nAccept: */*\r\nX-Forwarded-Proto: http\r\nVia: 2 nghttpx\r\n\r\n",
+            "GET /1700 HTTP/1.1\r\nHost: 127.0.0.1:8080\r\nUser-Agent: curl/8.23.0\r\nAccept: */*\r\nX-Forwarded-Proto: http\r\nVia: 2 nghttpx\r\n\r\n",
             backend.Requests.Single());
     }
 

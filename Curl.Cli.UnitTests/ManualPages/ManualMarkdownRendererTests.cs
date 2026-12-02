@@ -237,12 +237,12 @@ public sealed class ManualMarkdownRendererTests
     public void Render_Placeholders_AreReplacedWithTheRunsValues()
     {
         ManualPageContext context = NewContext();
-        context.Version = "8.22.0";
+        context.Version = "8.23.0";
         context.Globals = "G";
 
         List<string> description = Render(context, false, 5, "Date `%DATE` version `%VERSION` `%GLOBALS`\n");
 
-        CollectionAssert.AreEqual(new[] { "[1]Date 21 Oct 2026 version 8.22.0 G\n" }, description);
+        CollectionAssert.AreEqual(new[] { "[1]Date 21 Oct 2026 version 8.23.0 G\n" }, description);
     }
 
     [TestMethod]

@@ -65,7 +65,7 @@ public sealed class Cgr055Tests
     }
 
     private static string Request(string requestLine) =>
-        $"{requestLine}\r\nHost: 127.0.0.1:20601\r\nUser-Agent: curl/8.22.0\r\nAccept: */*\r\n\r\n";
+        $"{requestLine}\r\nHost: 127.0.0.1:20601\r\nUser-Agent: curl/8.23.0\r\nAccept: */*\r\n\r\n";
 
     private async Task<int> RunAsync(params string[] arguments)
     {

@@ -43,7 +43,7 @@ public sealed class HeadUnsolicitedSwitchingProtocolsTests
                 HeaderOutput = headerOutput,
                 Events = events,
                 NoBody = true,
-                Http = new HttpRequestOptions { UserAgent = "curl/8.22.0" },
+                Http = new HttpRequestOptions { UserAgent = "curl/8.23.0" },
             });
 
         string[] ending = [.. events.Events.TakeLast(3)];

@@ -34,7 +34,7 @@ public sealed partial class UpstreamCaseRunnerTests
         UpstreamCaseRunner runner = Runner(async invocation =>
         {
             arguments = [.. invocation.Arguments];
-            await ExchangeAsync(invocation.Connector, "GET /5 HTTP/1.1\r\nHost: 127.0.0.1:8990\r\nUser-Agent: curl/8.22.0\r\n\r\n", invocation.Arguments[1]);
+            await ExchangeAsync(invocation.Connector, "GET /5 HTTP/1.1\r\nHost: 127.0.0.1:8990\r\nUser-Agent: curl/8.23.0\r\n\r\n", invocation.Arguments[1]);
             return 0;
         });
 
@@ -304,7 +304,7 @@ public sealed partial class UpstreamCaseRunnerTests
         string testFile = HttpCase.Replace("</reply>", "<servercmd>\nwritedelay: 60000\n</servercmd>\n</reply>", StringComparison.Ordinal);
         UpstreamCaseRunner runner = Runner(async invocation =>
         {
-            await ExchangeAsync(invocation.Connector, "GET /5 HTTP/1.1\r\nHost: 127.0.0.1:8990\r\nUser-Agent: curl/8.22.0\r\n\r\n", invocation.Arguments[1]);
+            await ExchangeAsync(invocation.Connector, "GET /5 HTTP/1.1\r\nHost: 127.0.0.1:8990\r\nUser-Agent: curl/8.23.0\r\n\r\n", invocation.Arguments[1]);
             return 0;
         });
 
@@ -323,7 +323,7 @@ public sealed partial class UpstreamCaseRunnerTests
             .Replace("%TESTNUMBER\n</command>", "%TESTNUMBER -m 5\n</command>", StringComparison.Ordinal);
         UpstreamCaseRunner runner = Runner(async invocation =>
         {
-            await ExchangeAsync(invocation.Connector, "GET /5 HTTP/1.1\r\nHost: 127.0.0.1:8990\r\nUser-Agent: curl/8.22.0\r\n\r\n", invocation.Arguments[1]);
+            await ExchangeAsync(invocation.Connector, "GET /5 HTTP/1.1\r\nHost: 127.0.0.1:8990\r\nUser-Agent: curl/8.23.0\r\n\r\n", invocation.Arguments[1]);
             return 0;
         }, RealClockTimeLimit);
         long startedAt = TimeProvider.System.GetTimestamp();
@@ -1109,9 +1109,9 @@ public sealed partial class UpstreamCaseRunnerTests
 
         UpstreamCaseOutcome outcome = await RunAsync(runner, "<testcase>\n<client>\n<command>\n%DATE %VERNUM\n</command>\n</client>\n</testcase>\n");
 
-        diagnostics.Assert("command words", "2026-03-05 8.22.0", string.Join(' ', arguments!));
+        diagnostics.Assert("command words", "2026-03-05 8.23.0", string.Join(' ', arguments!));
         Assert.AreEqual(UpstreamCaseOutcomeKind.Passed, outcome.Kind, outcome.Detail);
-        CollectionAssert.AreEqual(new[] { "2026-03-05", "8.22.0" }, arguments);
+        CollectionAssert.AreEqual(new[] { "2026-03-05", "8.23.0" }, arguments);
     }
 
     [TestMethod]

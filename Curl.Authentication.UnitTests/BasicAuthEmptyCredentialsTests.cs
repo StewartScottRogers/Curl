@@ -34,8 +34,8 @@ public sealed class BasicAuthEmptyCredentialsTests
     }
 
     [TestMethod]
-    [DataRow("user", "", "Basic dXNlcjo=", DisplayName = "-u user: (curl 8.22.0: Basic dXNlcjo=)")]
-    [DataRow("", "pass", "Basic OnBhc3M=", DisplayName = "-u :pass (curl 8.22.0: Basic OnBhc3M=)")]
+    [DataRow("user", "", "Basic dXNlcjo=", DisplayName = "-u user: (curl 8.23.0: Basic dXNlcjo=)")]
+    [DataRow("", "pass", "Basic OnBhc3M=", DisplayName = "-u :pass (curl 8.23.0: Basic OnBhc3M=)")]
     public void CreateAuthorization_OneEmptyPart_StillGivesTheMeasuredBasicValue(string user, string password, string expected)
     {
         var diagnostics = TestDiagnostics.For(TestContext);

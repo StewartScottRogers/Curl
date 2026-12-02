@@ -22,7 +22,7 @@ public sealed class Http3ServerSessionTests
         using var client = await ConnectAsync(session);
         client.Streams.OpenUnidirectional()!.Write([0x00, 0x04, 0x00], endStream: false);
         var stream = client.Streams.OpenBidirectional()!;
-        stream.Write(Http3TestClient.Headers((":method", "GET"), (":scheme", "https"), (":authority", "localhost:9010"), (":path", "/2500"), ("user-agent", "curl/8.22.0"), ("accept", "*/*")), endStream: false);
+        stream.Write(Http3TestClient.Headers((":method", "GET"), (":scheme", "https"), (":authority", "localhost:9010"), (":path", "/2500"), ("user-agent", "curl/8.23.0"), ("accept", "*/*")), endStream: false);
 
         await Http3TestClient.PumpAsync(client, session, client.TakeDatagramsToSend());
         var beforeFin = backend.Requests.Count;
@@ -31,7 +31,7 @@ public sealed class Http3ServerSessionTests
         (IReadOnlyList<HeaderField> fields, byte[] body) = await Http3TestClient.ReadReplyAsync(Http3TestClient.ReadAll(stream));
 
         Assert.AreEqual(0, beforeFin);
-        Assert.AreEqual("GET https://localhost:9010/2500 HTTP/1.1\r\nHost: localhost:9010\r\nUser-Agent: curl/8.22.0\r\nAccept: */*\r\nVia: 3 nghttpx\r\n\r\n", backend.Requests.Single());
+        Assert.AreEqual("GET https://localhost:9010/2500 HTTP/1.1\r\nHost: localhost:9010\r\nUser-Agent: curl/8.23.0\r\nAccept: */*\r\nVia: 3 nghttpx\r\n\r\n", backend.Requests.Single());
         Assert.IsTrue(stream.IsReadComplete);
         Assert.AreEqual(":status: 200|date: Tue, 09 Nov 2010 14:49:00 GMT|content-length: 6|content-type: text/html|funny-head: yesyes|via: 1.1 nghttpx", string.Join("|", fields.Select(f => $"{f.Name}: {f.Value}")));
         Assert.AreEqual("-foo-\n", Encoding.ASCII.GetString(body));

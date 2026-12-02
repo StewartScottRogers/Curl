@@ -291,7 +291,7 @@ public sealed class RtspProtocolHandlerLibcurlRequestTests
         TransferResult result = await handler.ExecuteAsync(context);
 
         Diagnostics.ActResult(result);
-        Assert.AreEqual("OPTIONS * RTSP/1.0\r\nCSeq: 1\r\nUser-Agent: curl/8.22.0\r\n\r\n", Encoding.Latin1.GetString(server.Sent));
+        Assert.AreEqual("OPTIONS * RTSP/1.0\r\nCSeq: 1\r\nUser-Agent: curl/8.23.0\r\n\r\n", Encoding.Latin1.GetString(server.Sent));
     }
 
     [TestMethod]

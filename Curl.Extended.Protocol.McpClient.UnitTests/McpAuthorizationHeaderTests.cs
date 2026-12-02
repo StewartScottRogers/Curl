@@ -30,7 +30,7 @@ public sealed class McpAuthorizationHeaderTests
 
         Assert.AreEqual(CurlExitCode.Ok, result.ExitCode);
         Assert.AreEqual("a\ttool A\nb\ttool B\n", Encoding.UTF8.GetString(output.ToArray()));
-        Assert.AreEqual(3, CountOf(connection.Written, "POST /secure HTTP/1.1\r\nHost: example.com\r\nAuthorization: Bearer tok1\r\nUser-Agent: curl/8.22.0\r\n"));
+        Assert.AreEqual(3, CountOf(connection.Written, "POST /secure HTTP/1.1\r\nHost: example.com\r\nAuthorization: Bearer tok1\r\nUser-Agent: curl/8.23.0\r\n"));
     }
 
     [TestMethod]
@@ -66,7 +66,7 @@ public sealed class McpAuthorizationHeaderTests
     [TestMethod]
     public void Build_UserAndPassword_SendsBasicAuthorization() =>
         CollectionAssert.AreEqual(
-            new[] { "Authorization: Basic dXNlcjpwdw==", "User-Agent: curl/8.22.0" },
+            new[] { "Authorization: Basic dXNlcjpwdw==", "User-Agent: curl/8.23.0" },
             McpRequestHeaderFields.Build(null, new NetworkCredential("user", "pw"), null, []).ToArray());
 
     [TestMethod]

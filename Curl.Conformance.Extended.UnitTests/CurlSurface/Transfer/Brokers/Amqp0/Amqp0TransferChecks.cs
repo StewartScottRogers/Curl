@@ -44,7 +44,7 @@ internal static class Amqp0TransferChecks
             string error = Text(result.StandardError);
             Assert.AreEqual(0, result.ExitCode, error);
             Assert.AreEqual(Body, Text(result.StandardOutput), "manual, -v: nothing extra on standard output");
-            StringAssert.Contains(error, $"* Established connection to localhost (127.0.0.1 port {Port(scheme)}) from ", "manual, -v: curl 8.22.0's connection line");
+            StringAssert.Contains(error, $"* Established connection to localhost (127.0.0.1 port {Port(scheme)}) from ", "manual, -v: curl 8.23.0's connection line");
             if (IsTls(scheme))
             {
                 StringAssert.Contains(error, TlsLine, "manual, -v: the TLS lines");

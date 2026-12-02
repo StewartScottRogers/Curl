@@ -95,5 +95,5 @@ public sealed class Cgr015Tests
     }
 
     private static byte[] Request(byte[] command) =>
-        [.. "CLIENT libcurl 8.22.0\r\n"u8, .. command, .. "\r\nQUIT\r\n"u8];
+        [.. "CLIENT libcurl 8.23.0\r\n"u8, .. command, .. "\r\nQUIT\r\n"u8];
 }

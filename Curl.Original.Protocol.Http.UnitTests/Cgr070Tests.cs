@@ -91,6 +91,6 @@ public sealed class Cgr070Tests
                 Output = output,
                 HeaderOutput = headerOutput,
                 Events = events ?? new RecordingTransferEvents(),
-                Http = new HttpRequestOptions { UserAgent = "curl/8.22.0" },
+                Http = new HttpRequestOptions { UserAgent = "curl/8.23.0" },
             });
 }

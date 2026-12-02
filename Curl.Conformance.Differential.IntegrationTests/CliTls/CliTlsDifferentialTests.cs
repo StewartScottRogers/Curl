@@ -36,7 +36,7 @@ public sealed class CliTlsDifferentialTests
         var pki = Environment.GetEnvironmentVariable(PkiVariable);
         if (reference is null || string.IsNullOrEmpty(pki))
         {
-            Assert.Inconclusive($"{DifferentialBinaries.ReferenceVariable} and {PkiVariable} must name the reference curl 8.22.0 binary and the tester's pki directory.");
+            Assert.Inconclusive($"{DifferentialBinaries.ReferenceVariable} and {PkiVariable} must name the reference curl 8.23.0 binary and the tester's pki directory.");
             return;
         }
 

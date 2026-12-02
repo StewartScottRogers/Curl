@@ -25,7 +25,7 @@ public sealed partial class HttpProtocolHandlerTests
             Url = CurlUrl.Parse("http://127.0.0.1:41000/"),
             Output = new MemoryStream(),
             HeaderOutput = new MemoryStream(),
-            Http = new HttpRequestOptions { UserAgent = "curl/8.22.0" },
+            Http = new HttpRequestOptions { UserAgent = "curl/8.23.0" },
         });
 
         Diagnostics.Act("exit code, trailer count", $"{result.ExitCode}, {result.Report?.TrailerCount}");
@@ -53,7 +53,7 @@ public sealed partial class HttpProtocolHandlerTests
             Url = CurlUrl.Parse("http://127.0.0.1:41000/"),
             Output = output,
             HeaderOutput = headerOutput,
-            Http = new HttpRequestOptions { UserAgent = "curl/8.22.0", PassesContentCoding = true, PassesTransferCoding = true },
+            Http = new HttpRequestOptions { UserAgent = "curl/8.23.0", PassesContentCoding = true, PassesTransferCoding = true },
         });
 
         Diagnostics.Act("exit code, trailer count", $"{result.ExitCode}, {result.Report?.TrailerCount}");

@@ -52,7 +52,7 @@ public sealed class UpstreamTest1013ScriptTests
     [TestMethod]
     public void Run_ProtocolsMatchingCurlConfig_ExitsZero()
     {
-        string file = VersionFile($"curl 8.22.0\r\nProtocols: {CurlConfigList("--protocols", p => p.ToLowerInvariant())}\r\nFeatures: x\r\n");
+        string file = VersionFile($"curl 8.23.0\r\nProtocols: {CurlConfigList("--protocols", p => p.ToLowerInvariant())}\r\nFeatures: x\r\n");
 
         Assert.AreEqual(new UpstreamPerlOneLinerResult(0, ""), UpstreamTest1013Script.Run($"{Script} ../curl-config {file} protocols"));
     }
@@ -77,7 +77,7 @@ public sealed class UpstreamTest1013ScriptTests
     [TestMethod]
     public void Run_NoListLine_ComparesAnEmptyList()
     {
-        string file = VersionFile("curl 8.22.0\n");
+        string file = VersionFile("curl 8.23.0\n");
 
         Assert.AreEqual(1, UpstreamTest1013Script.Run($"{Script} ../curl-config {file} features")!.ExitCode);
     }

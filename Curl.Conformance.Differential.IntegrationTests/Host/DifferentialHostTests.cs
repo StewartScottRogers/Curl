@@ -21,7 +21,7 @@ public sealed class DifferentialHostTests
         var reference = DifferentialBinaries.FindReference();
         if (reference is null)
         {
-            Assert.Inconclusive($"{DifferentialBinaries.ReferenceVariable} does not name the reference curl 8.22.0 binary.");
+            Assert.Inconclusive($"{DifferentialBinaries.ReferenceVariable} does not name the reference curl 8.23.0 binary.");
             return;
         }
 

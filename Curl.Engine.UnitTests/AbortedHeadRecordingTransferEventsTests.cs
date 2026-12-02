@@ -20,7 +20,7 @@ public sealed class AbortedHeadRecordingTransferEventsTests
     {
         AbortedHeadRecordingTransferEvents events = new(NoTransferEvents.Instance);
         events.ReportConnectionOpened(Opened);
-        events.ReportRequestHeader(Encoding.ASCII.GetBytes("GET /x HTTP/1.1\r\nHost: h\r\nUser-Agent: curl/8.22.0\r\nAccept: */*\r\n\r\n"));
+        events.ReportRequestHeader(Encoding.ASCII.GetBytes("GET /x HTTP/1.1\r\nHost: h\r\nUser-Agent: curl/8.23.0\r\nAccept: */*\r\n\r\n"));
         events.ReportResponseHeader(Encoding.ASCII.GetBytes("HTTP/1.1 200 OK\r\n"));
         events.ReportResponseHeader(new byte[59]);
 

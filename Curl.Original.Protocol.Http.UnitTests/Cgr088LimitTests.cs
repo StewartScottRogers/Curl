@@ -28,7 +28,7 @@ public sealed class Cgr088LimitTests
                 Output = new MemoryStream(),
                 Events = events,
                 Credentials = new System.Net.NetworkCredential("a", "b"),
-                Http = new HttpRequestOptions { UserAgent = "curl/8.22.0", AuthSchemes = HttpAuthSchemes.Digest, MaxRedirects = 0 },
+                Http = new HttpRequestOptions { UserAgent = "curl/8.23.0", AuthSchemes = HttpAuthSchemes.Digest, MaxRedirects = 0 },
             });
 
         Assert.AreEqual(CurlExitCode.TooManyRedirects, result.ExitCode);
@@ -42,7 +42,7 @@ public sealed class Cgr088LimitTests
         TransferResult result = await Execute(
             "HTTP/1.1 200 OK\r\nContent-Length: 100\r\n\r\n0123456789",
             events,
-            new HttpRequestOptions { UserAgent = "curl/8.22.0" },
+            new HttpRequestOptions { UserAgent = "curl/8.23.0" },
             maxFileSize: 5);
 
         Assert.AreEqual(CurlExitCode.FilesizeExceeded, result.ExitCode);
@@ -63,7 +63,7 @@ public sealed class Cgr088LimitTests
                 Events = events,
                 TimeProvider = time,
                 MaxTime = TimeSpan.FromSeconds(1),
-                Http = new HttpRequestOptions { UserAgent = "curl/8.22.0" },
+                Http = new HttpRequestOptions { UserAgent = "curl/8.23.0" },
             }).AsTask();
         await connection.Stalled;
         time.Advance(TimeSpan.FromMilliseconds(1000));

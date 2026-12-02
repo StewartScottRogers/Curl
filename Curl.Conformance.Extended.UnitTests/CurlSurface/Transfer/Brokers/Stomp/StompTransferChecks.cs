@@ -44,7 +44,7 @@ internal static class StompTransferChecks
             string error = Text(result.StandardError);
             Assert.AreEqual(0, result.ExitCode, error);
             Assert.AreEqual(Body, Text(result.StandardOutput), "manual, -v: nothing extra on standard output");
-            StringAssert.Contains(error, $"* Established connection to localhost (127.0.0.1 port {scheme.Port}) from ", "manual, -v: curl 8.22.0's connection line");
+            StringAssert.Contains(error, $"* Established connection to localhost (127.0.0.1 port {scheme.Port}) from ", "manual, -v: curl 8.23.0's connection line");
             if (scheme.Tls)
             {
                 StringAssert.Contains(error, TlsLine, "manual, -v: the TLS lines");

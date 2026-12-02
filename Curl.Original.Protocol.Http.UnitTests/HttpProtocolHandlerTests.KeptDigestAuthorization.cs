@@ -26,7 +26,7 @@ public sealed partial class HttpProtocolHandlerTests
         TransferResult result = await new HttpProtocolHandler(QueueConnector.For(connection), new RepeatingAuthenticator(null)).ExecuteAsync(KeptDigestContext("Digest nc=00000001", HttpAuthSchemes.Digest, credentials: true));
 
         WriteResult(result);
-        string expected = "GET /a HTTP/1.1\r\nHost: 127.0.0.1:18183\r\nAuthorization: " + sent + "\r\nUser-Agent: curl/8.22.0\r\nAccept: */*\r\n\r\n";
+        string expected = "GET /a HTTP/1.1\r\nHost: 127.0.0.1:18183\r\nAuthorization: " + sent + "\r\nUser-Agent: curl/8.23.0\r\nAccept: */*\r\n\r\n";
         Diagnostics.Diff("connection written", expected, connection.Written);
         Assert.AreEqual(expected, connection.Written);
         Diagnostics.Assert("Digest sent", sent, result.Report!.DigestAuthorizationSent);

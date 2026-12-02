@@ -31,7 +31,7 @@ public sealed class Cgr088BodyTests
                 Url = CurlUrl.Parse("http://127.0.0.1:20700/a"),
                 Output = new MemoryStream(),
                 Events = events,
-                Http = new HttpRequestOptions { UserAgent = "curl/8.22.0", Compressed = true },
+                Http = new HttpRequestOptions { UserAgent = "curl/8.23.0", Compressed = true },
             });
 
         Assert.AreEqual(exitCode, result.ExitCode);

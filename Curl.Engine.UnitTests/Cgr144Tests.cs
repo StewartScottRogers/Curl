@@ -28,7 +28,7 @@ public sealed class Cgr144Tests
     {
         SteppingTimeProvider clock = new();
         TaskCompletionSource stalled = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        byte[] request = Encoding.ASCII.GetBytes("GET /x HTTP/1.1\r\nHost: h\r\nUser-Agent: curl/8.22.0\r\nAccept: */*\r\n\r\n");
+        byte[] request = Encoding.ASCII.GetBytes("GET /x HTTP/1.1\r\nHost: h\r\nUser-Agent: curl/8.23.0\r\nAccept: */*\r\n\r\n");
         RecordingProtocolHandler handler = new("http", async context =>
         {
             context.Events.ReportConnectionOpened(Opened);

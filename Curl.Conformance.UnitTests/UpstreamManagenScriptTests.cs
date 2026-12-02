@@ -32,7 +32,7 @@ public sealed class UpstreamManagenScriptTests
     public async Task RunAsync_MainpageOverTheCasesFiles_WritesThePageToStandardOutput()
     {
         Directory.CreateDirectory(Path.Combine(folder, "include", "curl"));
-        File.WriteAllText(Path.Combine(folder, "include", "curl", "curlver.h"), "#define LIBCURL_VERSION \"8.22.0-DEV\"\n");
+        File.WriteAllText(Path.Combine(folder, "include", "curl", "curlver.h"), "#define LIBCURL_VERSION \"8.23.0-DEV\"\n");
         File.WriteAllText(Path.Combine(folder, "mainpage.idx"), "_header.md\n%options\n_footer.md\n");
         File.WriteAllText(Path.Combine(folder, "_header.md"), "# NAME\n\ncurl - transfer a URL\n");
         File.WriteAllText(Path.Combine(folder, "_footer.md"), "# AUTHORS\n\nDaniel\n");

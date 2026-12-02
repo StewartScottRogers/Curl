@@ -16,7 +16,7 @@ public sealed partial class UpstreamConformanceTests
 
     // Measured for 2500, 2502 and 2503 against curl 8.22.0's Schannel build (ADR-0720 addendum, BL-3403).
     private const string Http3CaseNotHeldOnWindowsReason =
-        "Not held on Windows: the Schannel build's revocation check under --cacert fails on the generated test CA, which names no revocation endpoint (curl: (60) schannel: the revocation status is unknown), as curl 8.22.0's Schannel build does; judged on Linux and macOS (ADR-0720).";
+        "Not held on Windows: the Schannel build's revocation check under --cacert fails on the generated test CA, which names no revocation endpoint (curl: (60) schannel: the revocation status is unknown), as curl 8.23.0's Schannel build does; judged on Linux and macOS (ADR-0720).";
 
     /// <summary>
     /// <paramref name="verdictMessage"/>, led by why the case is not held when <see cref="IsHeldOnThisPlatform"/> is false.

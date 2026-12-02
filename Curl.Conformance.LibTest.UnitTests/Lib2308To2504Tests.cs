@@ -524,7 +524,7 @@ public sealed class Lib2308To2504Tests
     [DataRow(new string[0], CurlVersionFeatures.None, null, false)]
     public void Lib2405_UsesThreadedResolver_ReadsTheFeatures(string[] names, CurlVersionFeatures features, string? ares, bool expected)
     {
-        var version = new CurlVersionInfoData { Version = "8.22.0", VersionNumber = 0, Host = "x", Features = features, Protocols = [], FeatureNames = names, Ares = ares };
+        var version = new CurlVersionInfoData { Version = "8.23.0", VersionNumber = 0, Host = "x", Features = features, Protocols = [], FeatureNames = names, Ares = ares };
 
         Assert.AreEqual(expected, Lib2405.UsesThreadedResolver(version));
         Assert.AreEqual(expected ? 1 : 0, Lib2405.WakeupDescriptorCount(version));

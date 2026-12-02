@@ -11,7 +11,7 @@ public sealed class WebTransportConnectHeaderFieldsTests
     [TestMethod]
     public void Of_NoOptions_SendsOnlyCurlsUserAgent() =>
         CollectionAssert.AreEqual(
-            new HeaderField[] { new("user-agent", "curl/8.22.0") },
+            new HeaderField[] { new("user-agent", "curl/8.23.0") },
             WebTransportConnectHeaderFields.Of(new TransferContext { Url = CurlUrl.Parse("webtransport://example.com/"), Output = new MemoryStream() }).ToArray());
 
     [TestMethod]
@@ -51,7 +51,7 @@ public sealed class WebTransportConnectHeaderFieldsTests
     [DataRow("\nX-Evil: b")]
     public void Build_CustomHeaderStartingWithLineBreak_IsIgnoredWhole(string header) =>
         CollectionAssert.AreEqual(
-            new HeaderField[] { new("user-agent", "curl/8.22.0") },
+            new HeaderField[] { new("user-agent", "curl/8.23.0") },
             WebTransportConnectHeaderFields.Build(null, null, null, null, [header]).ToArray());
 
     [TestMethod]
@@ -64,13 +64,13 @@ public sealed class WebTransportConnectHeaderFieldsTests
     [DataRow(":path;")]
     public void Build_PseudoHeaderHostOrConnectionSpecificField_IsNeverAdded(string header) =>
         CollectionAssert.AreEqual(
-            new HeaderField[] { new("user-agent", "curl/8.22.0") },
+            new HeaderField[] { new("user-agent", "curl/8.23.0") },
             WebTransportConnectHeaderFields.Build(null, null, null, null, [header]).ToArray());
 
     [TestMethod]
     public void Build_RepeatedCustomHeader_KeepsEveryOneInOrder() =>
         CollectionAssert.AreEqual(
-            new HeaderField[] { new("user-agent", "curl/8.22.0"), new("x-trace", "a"), new("x-trace", "b") },
+            new HeaderField[] { new("user-agent", "curl/8.23.0"), new("x-trace", "a"), new("x-trace", "b") },
             WebTransportConnectHeaderFields.Build(null, null, null, null, ["X-Trace: a", "X-Trace: b"]).ToArray());
 
     [TestMethod]

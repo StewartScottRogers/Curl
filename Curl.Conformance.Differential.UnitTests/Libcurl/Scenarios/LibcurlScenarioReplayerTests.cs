@@ -63,7 +63,7 @@ public sealed class LibcurlScenarioReplayerTests
         Assert.AreEqual("1 E esc:2", LibcurlScenarioReplayer.Replay(new LibcurlScenario(1, "E", null, 0, 0, null, [1, 2]), target).Single());
         Assert.AreEqual("2 N 0102", LibcurlScenarioReplayer.Replay(new LibcurlScenario(2, "N", null, 0, 0, null, [1, 2]), target).Single());
         Assert.AreEqual("3 D 10", LibcurlScenarioReplayer.Replay(new LibcurlScenario(3, "D", "now", 0, 0, null, []), target).Single());
-        Assert.AreEqual("4 V libcurl/8.22.0", LibcurlScenarioReplayer.Replay(new LibcurlScenario(4, "V", null, 0, 0, null, []), target).Single());
+        Assert.AreEqual("4 V libcurl/8.23.0", LibcurlScenarioReplayer.Replay(new LibcurlScenario(4, "V", null, 0, 0, null, []), target).Single());
     }
 
     [TestMethod]
@@ -106,7 +106,7 @@ public sealed class LibcurlScenarioReplayerTests
 
         public bool Disposed { get; private set; }
 
-        public string Version() => "libcurl/8.22.0";
+        public string Version() => "libcurl/8.23.0";
 
         public string EasyErrorText(int code) => $"easy{code}";
 

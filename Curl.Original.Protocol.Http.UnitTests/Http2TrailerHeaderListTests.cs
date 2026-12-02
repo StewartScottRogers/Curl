@@ -32,7 +32,7 @@ public sealed class Http2TrailerHeaderListTests
                 Url = CurlUrl.Parse("http://127.0.0.1:44101/trail"),
                 Output = new MemoryStream(),
                 HeaderOutput = headerOutput,
-                Http = new HttpRequestOptions { Version = HttpVersionPreference.Http2PriorKnowledge, UserAgent = "curl/8.22.0" },
+                Http = new HttpRequestOptions { Version = HttpVersionPreference.Http2PriorKnowledge, UserAgent = "curl/8.23.0" },
             });
         return (result, Encoding.Latin1.GetString(headerOutput.ToArray()));
     }
@@ -68,7 +68,7 @@ public sealed class Http2TrailerHeaderListTests
                 Url = CurlUrl.Parse("http://127.0.0.1:41000/"),
                 Output = new MemoryStream(),
                 HeaderOutput = headerOutput,
-                Http = new HttpRequestOptions { UserAgent = "curl/8.22.0" },
+                Http = new HttpRequestOptions { UserAgent = "curl/8.23.0" },
             });
 
         Assert.IsFalse(result.Report!.ResponseHeaders.Any(header => header.Key == "X-T"));

@@ -28,7 +28,7 @@ public sealed class LibcurlScenarioDifferentialTests
     {
         if (Environment.GetEnvironmentVariable(ReferenceLibraryVariable) is not { Length: > 0 } referencePath)
         {
-            Assert.Inconclusive($"{ReferenceLibraryVariable} does not name the reference libcurl 8.22.0 library.");
+            Assert.Inconclusive($"{ReferenceLibraryVariable} does not name the reference libcurl 8.23.0 library.");
             return;
         }
 
