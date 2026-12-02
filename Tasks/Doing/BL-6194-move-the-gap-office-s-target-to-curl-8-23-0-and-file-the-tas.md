@@ -57,3 +57,4 @@ Steps:
 ## Log
 
 - 2026-12-02: Created.
+- 2026-12-02: Backlog -> Doing. Criteria at claim: 299ca5df e08ff562 b1252851 760bce20.
