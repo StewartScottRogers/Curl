@@ -8,7 +8,7 @@ depends-on: [BL-6191]
 touches: [Curl.Console, Curl.Console.UnitTests, Curl.Conformance.UnitLibrary/UpstreamCurlPlatform.cs, Curl.Conformance.UnitTests/UpstreamConformanceTests.SetenvCases.cs, Curl.Conformance.UnitTests/UpstreamConformanceTests.PerlCheckCases.cs, Curl.Conformance.UnitTests/PassingUpstreamCases.txt]
 requirement: none
 created: 2026-12-02
-completed:
+completed: 2026-12-02
 ---
 # BL-6203 — Run upstream cases needing blank-env and the Debug CURL_MAX_CLOBBER variable (upstream 428, 1683)
 
@@ -34,3 +34,4 @@ BL-6191 re-vendored the upstream test data at `curl-8_23_0` and took upstream ca
 
 - 2026-12-02: Created.
 - 2026-12-02: Backlog -> Doing. Criteria at claim: c3b5f987 02de8c5f 44447f62.
+- 2026-12-02: Doing -> Done. Cases 428 and 1683 pass and are on the ratchet; ADR-1530
