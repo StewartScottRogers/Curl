@@ -8,7 +8,7 @@ depends-on: [BL-6191]
 touches: [Curl.Original.Protocol.Http.UnitLibrary, Curl.Original.Protocol.Http.UnitTests, Curl.Conformance.UnitTests/PassingUpstreamCases.txt]
 requirement: none
 created: 2026-12-02
-completed:
+completed: 2026-12-02
 ---
 # BL-6201 — Fix upstream case 319 exit 18 to match curl 8.23.0
 
@@ -34,3 +34,4 @@ Under --raw, a Transfer-Encoding header of any coding now makes Content-Length i
 
 - 2026-12-02: Created.
 - 2026-12-02: Backlog -> Doing. Criteria at claim: dd711380 02de8c5f 44447f62.
+- 2026-12-02: Doing -> Done. Fixed
