@@ -92,6 +92,8 @@ public sealed class SetCookieParserTests
     [DataRow("http://localhost/", "k3=11; HTTPONLY=1", "localhost|FALSE|/|FALSE|0|k3|11")]
     [DataRow("http://localhost/", "w7=v; HttpOnly=", "localhost|FALSE|/|FALSE|0|w7|v")]
     [DataRow("http://localhost/", "m4=v; SeCuRe; hTTpOnLy", "#HttpOnly_localhost|FALSE|/|TRUE|0|m4|v")]
+    [DataRow("http://localhost/", "q1=v; httponly =rubbish", "#HttpOnly_localhost|FALSE|/|FALSE|0|q1|v")]
+    [DataRow("https://localhost/", "q2=v; secure = 1", "localhost|FALSE|/|TRUE|0|q2|v")]
     [DataRow("http://localhost/", "n11=v;;; HttpOnly", "#HttpOnly_localhost|FALSE|/|FALSE|0|n11|v")]
     [DataRow("http://localhost/", "t7=v; HttpOnly\t", "#HttpOnly_localhost|FALSE|/|FALSE|0|t7|v")]
     [DataRow("http://localhost/", "n26=v; Version=1; Comment=x; Foo", "localhost|FALSE|/|FALSE|0|n26|v")]

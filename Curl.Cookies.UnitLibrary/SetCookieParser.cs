@@ -246,7 +246,8 @@ public static class SetCookieParser
     {
         int nameEnd = text.IndexOfAny([';', '='], position);
         nameEnd = nameEnd < 0 ? text.Length : nameEnd;
-        string name = text[position..nameEnd].Trim(' ', '\t');
+        string untrimmedName = text[position..nameEnd];
+        string name = untrimmedName.Trim(' ', '\t');
         bool hasEquals = nameEnd < text.Length && text[nameEnd] == '=';
         position = nameEnd;
         if (!hasEquals)
@@ -255,7 +256,10 @@ public static class SetCookieParser
         }
 
         string value = ReadValue(text, ref position, out int valueStart);
-        return new HeaderPart(name, hasEquals: true, value, valueStart);
+        return new HeaderPart(name, hasEquals: true, value, valueStart)
+        {
+            BlankBeforeEquals = untrimmedName.EndsWith(' ') || untrimmedName.EndsWith('\t'),
+        };
     }
 
     /// <summary>
@@ -278,6 +282,9 @@ public static class SetCookieParser
     /// </summary>
     private readonly struct HeaderPart(string name, bool hasEquals, string value, int valueStart)
     {
+        /// <summary>Gets whether a space or tab stood between the name and the <c>=</c>.</summary>
+        public bool BlankBeforeEquals { get; init; }
+
         public string Name { get; } = name;
 
         public bool HasEquals { get; } = hasEquals;
@@ -361,7 +368,14 @@ public static class SetCookieParser
                 return TryApplyFlag(part.Name);
             }
 
-            return part.Value.Length == 0 || TryApplyValuedAttribute(part.Name.ToLowerInvariant(), part);
+            return part.Value.Length == 0 || TryApplyValuedPart(part);
+        }
+
+        private bool TryApplyValuedPart(HeaderPart part)
+        {
+            // curl 8.23.0 reads "secure = 1" and "httponly =rubbish" (a blank before the =) as the flags and ignores the value.
+            string attribute = part.Name.ToLowerInvariant();
+            return part.BlankBeforeEquals && attribute is "secure" or "httponly" ? TryApplyFlag(attribute) : TryApplyValuedAttribute(attribute, part);
         }
 
         private bool TryApplyFlag(string flag)

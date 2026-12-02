@@ -22,11 +22,13 @@ BL-6191 re-vendored the upstream test data at `curl-8_23_0` and took upstream ca
 
 ## Acceptance criteria
 
-- [ ] Upstream cases 31, 414 pass and are back on `PassingUpstreamCases.txt`.
-- [ ] Each fix has a focused unit test in the fixed library's own `.UnitTests` project (ADR-0482).
-- [ ] `dotnet build` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] Upstream cases 31, 414 pass and are back on `PassingUpstreamCases.txt`.
+- [x] Each fix has a focused unit test in the fixed library's own `.UnitTests` project (ADR-0482).
+- [x] `dotnet build` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+- Real curl here is 8.22, so 8.23.0 was inferred from the upstream cases: a blank before the `=` makes `secure` and `httponly` flags and the value is ignored (`secure = 1`, `httponly =rubbish`); `HTTPONLY=1` and `Secure=` stay plain attributes as pinned earlier. Fix in `SetCookieParser` (`BlankBeforeEquals`), DataRows in `SetCookieParserTests`, cases 31 and 414 back on the ratchet. Cookies quality gate: 0 failing members.
 
 ## Log
 
