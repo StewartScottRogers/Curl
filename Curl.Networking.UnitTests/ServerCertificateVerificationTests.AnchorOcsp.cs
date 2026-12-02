@@ -151,6 +151,21 @@ public sealed class ServerCertificateVerificationAnchorOcspTests
     }
 
     [TestMethod]
+    [DataRow(false, false)]
+    [DataRow(true, false)]
+    [DataRow(false, true)]
+    [DataRow(true, true)]
+    public void VerifyPeer_OcspGoodFromADelegatedResponderWhoseOnlyRevocationPointerIsAnAiaOcspAddress_IsUnknownUnlessBestEffort(bool bestEffort, bool isProxy)
+    {
+        using var pki = new Pki(List.None, Responder);
+
+        var failure = Verify(pki, _ => pki.DelegatedGoodResponse(TimeSpan.FromDays(5), responderOcspAddress: true), bestEffort, isProxy);
+
+        Assert.AreEqual(bestEffort ? null : TlsFailureMessages.SchannelRevocationStatusUnknown, failure?.Message);
+        Assert.AreEqual(bestEffort ? null : CurlExitCode.PeerFailedVerification, failure?.ExitCode);
+    }
+
+    [TestMethod]
     public void VerifyPeer_OcspGoodFromANotYetValidDelegatedResponder_Accepts()
     {
         using var pki = new Pki(List.Revoking, Responder);
@@ -323,7 +338,7 @@ public sealed class ServerCertificateVerificationAnchorOcspTests
         public byte[] Response(OcspStapleStatus status) => ResponseBuilder(status).Build();
 
         // "good", signed by a responder the intermediate issued for OCSP signing, which the response carries.
-        public byte[] DelegatedGoodResponse(TimeSpan responderExpiresIn, TimeSpan? responderStartsIn = null, bool responderDistributionPoint = false)
+        public byte[] DelegatedGoodResponse(TimeSpan responderExpiresIn, TimeSpan? responderStartsIn = null, bool responderDistributionPoint = false, bool responderOcspAddress = false)
         {
             var now = DateTimeOffset.UtcNow;
             using var key = ECDsa.Create(ECCurve.NamedCurves.nistP256);
@@ -332,6 +347,11 @@ public sealed class ServerCertificateVerificationAnchorOcspTests
             if (responderDistributionPoint)
             {
                 request.CertificateExtensions.Add(CertificateRevocationListBuilder.BuildCrlDistributionPointExtension([CrlAddress]));
+            }
+
+            if (responderOcspAddress)
+            {
+                request.CertificateExtensions.Add(new X509AuthorityInformationAccessExtension(["http://127.0.0.1:1/ocsp/responder"], null, false));
             }
 
             using var responder = request.Create(

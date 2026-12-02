@@ -22,6 +22,7 @@ namespace Curl.Tls;
 /// <param name="CanSignOcspResponses">Whether the extended key usage names <c>id-kp-OCSPSigning</c>.</param>
 /// <param name="HasOcspNoCheck">Whether it carries <c>id-pkix-ocsp-nocheck</c> (RFC 6960 section 4.2.2.2.1).</param>
 /// <param name="HasCrlDistributionPoints">Whether it carries the CRL distribution points extension (RFC 5280 section 4.2.1.13).</param>
+/// <param name="HasAiaOcspLocation">Whether its authority information access extension names an <c>id-ad-ocsp</c> location (RFC 5280 section 4.2.2.1).</param>
 internal sealed record OcspCertificateFields(
     byte[] TbsCertificate,
     byte[] SignatureAlgorithm,
@@ -34,8 +35,12 @@ internal sealed record OcspCertificateFields(
     DateTimeOffset NotAfter,
     bool CanSignOcspResponses,
     bool HasOcspNoCheck,
-    bool HasCrlDistributionPoints)
+    bool HasCrlDistributionPoints,
+    bool HasAiaOcspLocation)
 {
+    private const string AuthorityInfoAccessOid = "1.3.6.1.5.5.7.1.1";
+    private const string OcspAccessMethodOid = "1.3.6.1.5.5.7.48.1";
+
     private const string ExtendedKeyUsageOid = "2.5.29.37";
     private const string OcspSigningOid = "1.3.6.1.5.5.7.3.9";
     private const string OcspNoCheckOid = "1.3.6.1.5.5.7.48.1.5";
@@ -85,7 +90,24 @@ internal sealed record OcspCertificateFields(
             notAfter,
             extensions.TryGetValue(ExtendedKeyUsageOid, out byte[]? usages) && KeyUsagesIncludeOcspSigning(usages),
             extensions.ContainsKey(OcspNoCheckOid),
-            extensions.ContainsKey(CrlDistributionPointsOid));
+            extensions.ContainsKey(CrlDistributionPointsOid),
+            extensions.TryGetValue(AuthorityInfoAccessOid, out byte[]? access) && AccessIncludesOcsp(access));
+    }
+
+    /// <summary>Whether an <c>AuthorityInfoAccessSyntax</c> holds an <c>id-ad-ocsp</c> access description (RFC 5280 section 4.2.2.1).</summary>
+    private static bool AccessIncludesOcsp(byte[] authorityInfoAccess)
+    {
+        AsnReader descriptions = new AsnReader(authorityInfoAccess, AsnEncodingRules.DER).ReadSequence();
+        while (descriptions.HasData)
+        {
+            AsnReader description = descriptions.ReadSequence();
+            if (description.ReadObjectIdentifier() == OcspAccessMethodOid)
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /// <summary>The next <c>Time</c> of a <c>Validity</c>: a <c>UTCTime</c> through 2049, a <c>GeneralizedTime</c> after (RFC 5280 section 4.1.2.5).</summary>

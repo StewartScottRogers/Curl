@@ -189,9 +189,9 @@ public static class OcspStapleVerifier
     private static bool IsWithinValidity(OcspCertificateFields responder, DateTimeOffset now, bool forSchannel) =>
         responder.NotAfter >= now && (forSchannel || responder.NotBefore <= now);
 
-    /// <summary>Whether the responder says where its revocation is published and does not exempt itself with <c>id-pkix-ocsp-nocheck</c>.</summary>
+    /// <summary>Whether the responder says where its revocation is published (a CRL distribution point or an AIA OCSP location) and does not exempt itself with <c>id-pkix-ocsp-nocheck</c>.</summary>
     private static bool NeedsRevocationCheck(OcspCertificateFields responder) =>
-        responder.HasCrlDistributionPoints && !responder.HasOcspNoCheck;
+        (responder.HasCrlDistributionPoints || responder.HasAiaOcspLocation) && !responder.HasOcspNoCheck;
 
     private static bool IsDelegatedBy(OcspCertificateFields responder, OcspCertificateFields issuer, bool forSchannel) =>
         responder.CanSignOcspResponses

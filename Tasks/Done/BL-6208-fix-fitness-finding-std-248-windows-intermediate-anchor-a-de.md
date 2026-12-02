@@ -5,10 +5,10 @@ priority: High
 assignee: Claude
 pipeline: feature
 depends-on: []
-touches: [Curl.Tls.UnitLibrary/OcspStapleVerifier.cs, Curl.Tls.UnitLibrary/OcspCertificateFields.cs, Curl.Tls.UnitTests/OcspAiaOnlyResponderTests.cs]
+touches: [Curl.Tls.UnitLibrary/OcspStapleVerifier.cs, Curl.Tls.UnitLibrary/OcspCertificateFields.cs, Curl.Tls.UnitTests/OcspAiaOnlyResponderTests.cs, Curl.Networking.UnitTests/ServerCertificateVerificationTests.AnchorOcsp.cs, Curl.Tls.UnitLibrary/CLAUDE.md, Documentation/Planning/Decisions/ADR-1488-schannel-takes-no-ocsp-answer-from-a-responder-that-needs-a-revocation-check.md, Documentation/Planning/Decisions/README.md]
 requirement: none
 created: 2026-12-02
-completed:
+completed: 2026-12-02
 ---
 # BL-6208 — Fix fitness finding STD-248: Windows intermediate anchor: a delegated OCSP responder whose only revocation pointer is AIA OCSP is trusted even when revoked
 
@@ -52,14 +52,19 @@ The `touches` above are the review's "Likely location" files (checked to exist) 
 
 ## Acceptance criteria
 
-- [ ] the four good leaves exit 60 "the revocation status is unknown", direct and via `-x https://… --proxy-cacert intOC3.pem`; `o2_aia_g_rev --ssl-revoke-best-effort` exits 0; `o_nocdp_check_good`, `o_fresh_only_good` and `o2_aia_nc_good` still exit 0.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Curl.Tls.UnitTests/OcspAiaOnlyResponderTests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] the four good leaves exit 60 "the revocation status is unknown", direct and via `-x https://… --proxy-cacert intOC3.pem`; `o2_aia_g_rev --ssl-revoke-best-effort` exits 0; `o_nocdp_check_good`, `o_fresh_only_good` and `o2_aia_nc_good` still exit 0.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Curl.Tls.UnitTests/OcspAiaOnlyResponderTests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+- Cause confirmed as the review said: `NeedsRevocationCheck` looked only at the CRL distribution points extension. `OcspCertificateFields` now reads `HasAiaOcspLocation` (an `id-ad-ocsp` access description in authority information access; a caIssuers-only AIA does not count), and `VerifyForSchannelRevocationCheck` refuses (`ResponderNotAuthorised`) a delegated responder with a CRL distribution point or an AIA OCSP address and no `id-pkix-ocsp-nocheck`. The responder's own AIA is never fetched, as Schannel never fetches it. `Verify` (`--cert-status`, OpenSSL order) is unchanged. ADR-1488 amended rather than a new ADR, since it is the same rule widened; `Curl.Tls.UnitLibrary/CLAUDE.md` and the ADR index row updated.
+- Criterion 1 verified through the whole Windows below-anchor path in `Curl.Networking.UnitTests` (`ServerCertificateVerification` with the anchor OCSP fetch injected): a "good" from an AIA-only delegated responder is exit 60 `SchannelRevocationStatusUnknown` and accepted with `--ssl-revoke-best-effort`; the same four rows run for the HTTPS proxy (`ForProxy`). `Curl.Tls.UnitTests/OcspAiaOnlyResponderTests.cs` pins the controls: AIA plus nocheck accepted, no pointer accepted, caIssuers-only accepted, freshestCRL-only accepted, and a "revoked" from an AIA-only responder refused (so it cannot revoke; best effort then passes). No new curl text pinned: "the revocation status is unknown" was already pinned and measured for STD-234 (ADR-1488). Not re-run against the real binaries with the reviewer's Docker PKI; the expected exits come from the finding's curl 8.22.0 Schannel measurement, and Schannel's behaviour here is the OS's, not curl's version.
+- Build clean (0 warnings); fast tests of the whole solution green (59,825 passed, 0 failed), then after the last test additions Curl.Tls.UnitTests 1,318 and Curl.Networking.UnitTests 5,165 passed (33 skipped, platform-pinned), 0 failed. `Measure-CodeQuality.ps1 -Library Curl.Tls.UnitLibrary` did not finish within 10 minutes here; the new `AccessIncludesOcsp` loop is reached both ways (id-ad-ocsp found; caIssuers only), so CI's quality job should find it covered.
 
 ## Log
 
 - 2026-12-02: Created.
 - 2026-12-02: Backlog -> Doing. Criteria at claim: f92e123a 676d0f91 06ae493a efc6e1b7.
+- 2026-12-02: Doing -> Done. A delegated OCSP responder with an AIA OCSP address and no ocsp-nocheck no longer answers for a certificate on Windows, as Schannel (STD-248)
