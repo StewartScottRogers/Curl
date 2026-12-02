@@ -31,3 +31,4 @@ BL-6191 re-vendored the upstream test data at `curl-8_23_0` and took upstream ca
 ## Log
 
 - 2026-12-02: Created.
+- 2026-12-02: Backlog -> Doing. Criteria at claim: 904fa9cc 02de8c5f 44447f62.
