@@ -17,6 +17,14 @@ namespace Curl.Original.Protocol.Ftp;
 /// (28) all write three times equal to the total. A refused post-transfer quote (21) and
 /// <c>-m 1</c> on a held data connection write <c>%{time_pretransfer}</c> below
 /// <c>%{time_starttransfer}</c> below <c>%{time_total}</c>.
+/// <para>
+/// BL-6125, measured on 2026-11-29 the same way: a download whose data connection never returned a
+/// byte or an end of data (<c>RETR</c> answered <c>150</c> and nothing served, ending in 56 or under
+/// <c>-m 1</c> in 28; a data connection held open empty under <c>-m 1</c>) writes
+/// <c>%{time_starttransfer}</c> 0.000000. One whose data connection ended with no byte (18, after
+/// <c>226</c> or <c>426</c>) writes it below <c>%{time_total}</c>. A file <c>SIZE</c> announces as
+/// 0 bytes is the same: curl waits for its data connection to send or end, and downloads nothing.
+/// </para>
 /// </remarks>
 [TestClass]
 public sealed class FtpFailedTransferTimingTests
@@ -28,6 +36,8 @@ public sealed class FtpFailedTransferTimingTests
     private const string UpToType = Login + "229 Entering Extended Passive Mode (|||61744|)\r\n200 Type set\r\n";
 
     private const string UpToRetr = UpToType + "213 10\r\n150 Opening data connection\r\n";
+
+    private const string UpToEmptyRetr = UpToType + "213 0\r\n150 Opening data connection\r\n";
 
     [TestMethod]
     [DataRow("220 Ready\r\n331 Password required\r\n530 Login incorrect\r\n", CurlExitCode.LoginDenied)]
@@ -96,6 +106,92 @@ public sealed class FtpFailedTransferTimingTests
         Assert.IsTrue(timings.FirstByteReceived < timings.Completed, "the total after starttransfer");
     }
 
+    [TestMethod]
+    public async Task ExecuteAsync_CancelledBeforeAnyDataByte_ReportsNoStartTransfer()
+    {
+        var data = new StallingConnection([]);
+
+        TransferReport report = await ReportOfCancelledAsync(new StallingConnection(Encoding.Latin1.GetBytes(UpToRetr)), data, data);
+
+        AssertNoStartTransfer(report.Timings!);
+    }
+
+    [TestMethod]
+    public async Task ExecuteAsync_FirstDataReadFails_ReportsNoStartTransfer()
+    {
+        var data = new ScriptedConnection { FailReadsWhenExhausted = true };
+        var connector = new QueuedConnector(ConnectResult.Connected(ScriptedConnection.FromReplies(UpToRetr)), ConnectResult.Connected(data));
+
+        TransferResult result = await new FtpProtocolHandler(connector).ExecuteAsync(ContextWith(_ => { }));
+
+        Assert.AreEqual(CurlExitCode.RecvError, result.ExitCode);
+        AssertNoStartTransfer(result.Report!.Timings!);
+    }
+
+    [TestMethod]
+    [DataRow("226 Transfer complete\r\n221 Bye\r\n")]
+    [DataRow("426 Aborted\r\n221 Bye\r\n")]
+    public async Task ExecuteAsync_DataEndsBeforeAnyByte_ReportsStartTransferAtTheEndOfData(string lastReplies)
+    {
+        var control = ScriptedConnection.FromReplies(UpToRetr + lastReplies);
+        var connector = new QueuedConnector(ConnectResult.Connected(control), ConnectResult.Connected(new ScriptedConnection()));
+
+        TransferResult result = await new FtpProtocolHandler(connector).ExecuteAsync(ContextWith(_ => { }));
+
+        Assert.AreEqual(CurlExitCode.PartialFile, result.ExitCode);
+        TransferTimings timings = result.Report!.Timings!;
+        Assert.IsTrue(timings.RequestReady < timings.FirstByteReceived, "starttransfer after pretransfer");
+        Assert.IsTrue(timings.FirstByteReceived < timings.Completed, "the total after starttransfer");
+    }
+
+    [TestMethod]
+    public async Task ExecuteAsync_CancelledWhileAnEmptyFilesDataIsAwaited_ReportsNoStartTransfer()
+    {
+        var data = new StallingConnection([]);
+
+        TransferReport report = await ReportOfCancelledAsync(new StallingConnection(Encoding.Latin1.GetBytes(UpToEmptyRetr)), data, data);
+
+        AssertNoStartTransfer(report.Timings!);
+    }
+
+    [TestMethod]
+    public async Task ExecuteAsync_AnEmptyFilesDataReadFails_ReportsNoStartTransfer()
+    {
+        var data = new ScriptedConnection { FailReadsWhenExhausted = true };
+        var connector = new QueuedConnector(ConnectResult.Connected(ScriptedConnection.FromReplies(UpToEmptyRetr)), ConnectResult.Connected(data));
+
+        TransferResult result = await new FtpProtocolHandler(connector).ExecuteAsync(ContextWith(_ => { }));
+
+        Assert.AreEqual(CurlExitCode.RecvError, result.ExitCode);
+        AssertNoStartTransfer(result.Report!.Timings!);
+    }
+
+    [TestMethod]
+    [DataRow("226 Transfer complete\r\n221 Bye\r\n", CurlExitCode.Ok, "")]
+    [DataRow("226 Transfer complete\r\n221 Bye\r\n", CurlExitCode.Ok, "hello")]
+    [DataRow("426 Aborted\r\n221 Bye\r\n", CurlExitCode.PartialFile, "")]
+    public async Task ExecuteAsync_AnEmptyFile_TakesNoDataAndReportsStartTransferWhenTheDataAnswered(string lastReplies, CurlExitCode exitCode, string sent)
+    {
+        var control = ScriptedConnection.FromReplies(UpToEmptyRetr + lastReplies);
+        var data = new ScriptedConnection(Encoding.Latin1.GetBytes(sent));
+        var connector = new QueuedConnector(ConnectResult.Connected(control), ConnectResult.Connected(data));
+        var output = new MemoryStream();
+
+        TransferResult result = await new FtpProtocolHandler(connector).ExecuteAsync(ContextWith(_ => { }, output));
+
+        Assert.AreEqual(exitCode, result.ExitCode);
+        Assert.AreEqual(0, output.Length);
+        TransferTimings timings = result.Report!.Timings!;
+        Assert.IsTrue(timings.RequestReady < timings.FirstByteReceived, "starttransfer after pretransfer");
+        Assert.IsTrue(timings.FirstByteReceived < timings.Completed, "the total after starttransfer");
+    }
+
+    private static void AssertNoStartTransfer(TransferTimings timings)
+    {
+        Assert.IsNull(timings.FirstByteReceived);
+        Assert.IsTrue(timings.RequestReady < timings.Completed, "the total after pretransfer");
+    }
+
     private static void AssertTheThreeTimesAreTheTotal(TransferTimings timings)
     {
         Assert.AreEqual(timings.Completed, timings.RequestReady);
@@ -122,9 +218,9 @@ public sealed class FtpFailedTransferTimingTests
         return (TransferReport)cancelled.Data[CancelledReportDataKey]!;
     }
 
-    private static TransferContext ContextWith(Action<MutableContext> adjust) =>
+    private static TransferContext ContextWith(Action<MutableContext> adjust, Stream? output = null) =>
         MutableContext.Build(
-            new TransferContext { Url = CurlUrl.Parse("ftp://127.0.0.1:18321/f.txt"), Output = new MemoryStream() },
+            new TransferContext { Url = CurlUrl.Parse("ftp://127.0.0.1:18321/f.txt"), Output = output ?? new MemoryStream() },
             mutable =>
             {
                 mutable.TimeProvider = new TickingTimeProvider();
