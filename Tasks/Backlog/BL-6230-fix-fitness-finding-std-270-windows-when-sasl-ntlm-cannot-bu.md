@@ -1,0 +1,55 @@
+---
+id: BL-6230
+title: Fix fitness finding STD-270: Windows: when SASL NTLM cannot build its type-3 message, IMAP/POP3/SMTP exit 67 instead of 94, without the handshake-failure line
+priority: Low
+assignee: Claude
+pipeline: feature
+depends-on: []
+touches: [Curl.Authentication.UnitLibrary/SecurityContextSaslExchange.cs, Curl.Authentication.UnitTests/SecurityContextSaslExchangeType3FailureTests.cs]
+requirement: none
+created: 2026-12-02
+completed:
+---
+# BL-6230 — Fix fitness finding STD-270: Windows: when SASL NTLM cannot build its type-3 message, IMAP/POP3/SMTP exit 67 instead of 94, without the handshake-failure line
+
+## Goal
+
+STD-270 from the outside fitness review of 2026-12-02T1448 no longer reproduces: Windows: when SASL NTLM cannot build its type-3 message, IMAP/POP3/SMTP exit 67 instead of 94, without the handshake-failure line. Curl behaves as the finding's acceptance check states.
+
+## Context
+
+From the outside fitness review of 2026-12-02T1448, run against commit `12af970d99` (the `preview` release binaries, Windows x64 and Linux x64).
+
+In the finding, .NET is this Curl (the `preview` release build), REF1 is Git for Windows `curl.exe` 8.22.0 (Schannel, WinLDAP), REF2 is WSL Ubuntu curl 8.18.0 (OpenSSL, nghttp2, OpenLDAP, libssh2, MIT krb5).
+
+Curl is now retargeting to curl 8.23.0 (ADR-1528): where the finding quotes curl 8.22.0 or 8.18.0 output, re-measure with the machine's curl 8.23.0 (`Record-CurlExchange.ps1`) before pinning any text, and pin what 8.23.0 does.
+
+The reviewer used Python mocks and real servers in Docker (pinned images named below); rebuild any mock you need in PowerShell or C# (never Python). Mock servers bind 127.0.0.1 and port numbers are examples. Check that it still reproduces on the current branch first.
+
+The finding, verbatim:
+
+- **Severity:** Low · **Confidence:** Confirmed (IMAP, POP3, SMTP; 2+ runs each) · **Area:** mail SASL NTLM, Windows build (the Linux build logs in with NTLM like REF2).
+- **Servers:** `docker run -d --name cyrus -p 127.0.0.1:46143:143 -p 127.0.0.1:46110:110 curlreview/cyrus:1` (wait for `cyrus ready`); for SMTP `docker run -d --name exim -p 127.0.0.1:46025:25 curlreview/exim:1`. Both send an NTLM type-2 message without target information, which Windows SSPI cannot answer.
+- **Repro:**
+  - `curl -sS -u test:test --login-options AUTH=NTLM "imap://127.0.0.1:46143/INBOX/;UID=1"`
+  - `curl -sS -u test:test --login-options AUTH=NTLM pop3://127.0.0.1:46110/1`
+  - `curl -sS -u test:test --login-options AUTH=NTLM --mail-from sender@test.local --mail-rcpt test@test.local -T mail.txt smtp://127.0.0.1:46025/client.test.local`
+- **Expected (REF1 8.22):** exit 94, `curl: (94) An authentication function returned an error`; with `-v`, `* NTLM handshake failure (type-3 message): Status=0x80090302`.
+- **Actual (.NET Windows):** exit 67, `curl: (67) Login denied`, no handshake-failure line. Like REF1, no type-3 message is sent.
+- **Likely location:** `Curl.Authentication.UnitLibrary/SecurityContextSaslExchange.cs`: when `StepAsync` fails on the challenge, `RespondAsync` returns `null` and the mail SASL driver reports "Login denied". Raise `SaslAuthenticationFailedException(CurlExitCode.AuthError, …)` and report `NtlmHandshakeLines.Type3Failure(status)`, as `NtlmHttpAuthenticator` does.
+- **Acceptance check:** the IMAP repro prints `curl: (94) An authentication function returned an error` and exits 94; with `-v` it also prints the handshake-failure line.
+
+The `touches` above are the review's "Likely location" files (checked to exist) plus the new test file; widen them as the lane rules allow when the real cause sits elsewhere.
+
+## Acceptance criteria
+
+- [ ] the IMAP repro prints `curl: (94) An authentication function returned an error` and exits 94; with `-v` it also prints the handshake-failure line.
+- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Curl.Authentication.UnitTests/SecurityContextSaslExchangeType3FailureTests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
+- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+
+## Notes
+
+## Log
+
+- 2026-12-02: Created.
