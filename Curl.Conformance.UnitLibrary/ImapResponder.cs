@@ -96,7 +96,16 @@ internal sealed class ImapResponder : ILineProtocolResponder
     /// ftpserver.pl writes them to the protocol log <c>&lt;verify&gt;&lt;protocol&gt;</c> compares;
     /// the lines carrying an <c>APPEND</c> literal are not among them.
     /// </summary>
-    public IReadOnlyList<string> ReceivedCommandLines => receivedCommandLines;
+    public IReadOnlyList<string> ReceivedCommandLines
+    {
+        get
+        {
+            lock (receivedCommandLines)
+            {
+                return [.. receivedCommandLines];
+            }
+        }
+    }
 
     /// <summary>Gets <see cref="ReceivedCommandLines"/>, each numbered in the order of all servers' writes.</summary>
     internal IReadOnlyList<UpstreamProtocolDumpEntry> ReceivedCommandLineDump => receivedCommandLineDump.Entries;
@@ -115,8 +124,13 @@ internal sealed class ImapResponder : ILineProtocolResponder
             return Reply(ReceiveLiteralLine(commandLine), closesConnection: false);
         }
 
-        receivedCommandLines.Add(commandLine + "\r\n");
-        receivedCommandLineDump.Record(Encoding.Latin1.GetBytes(receivedCommandLines[^1]));
+        string receivedLine = commandLine + "\r\n";
+        lock (receivedCommandLines)
+        {
+            receivedCommandLines.Add(receivedLine);
+        }
+
+        receivedCommandLineDump.Record(Encoding.Latin1.GetBytes(receivedLine));
         if (!TrySplitCommand(commandLine, out string command, out string arguments))
         {
             return Reply(commandLine + " BAD Command\r\n", closesConnection: true);

@@ -22,6 +22,7 @@ public sealed class ImapServerConnector(UpstreamTestCase testCase, IConnector ba
     public const int ImapPort = 8997;
 
     private readonly List<ImapResponder> responders = [];
+    private readonly Lock respondersLock = new();
 
     private LineProtocolServerConnector? server;
 
@@ -30,17 +31,17 @@ public sealed class ImapServerConnector(UpstreamTestCase testCase, IConnector ba
     /// what ftpserver.pl logs for <c>&lt;verify&gt;&lt;protocol&gt;</c>, without an <c>APPEND</c> literal's lines.
     /// </summary>
     public ReadOnlyMemory<byte> ProtocolLog =>
-        Encoding.Latin1.GetBytes(string.Concat(responders.SelectMany(responder => responder.ReceivedCommandLines)));
+        Encoding.Latin1.GetBytes(string.Concat(RespondersSoFar().SelectMany(responder => responder.ReceivedCommandLines)));
 
     /// <summary>The command lines of <see cref="ProtocolLog"/>, each numbered in the order of all servers' writes.</summary>
-    internal IReadOnlyList<UpstreamProtocolDumpEntry> ProtocolDump => [.. responders.SelectMany(responder => responder.ReceivedCommandLineDump)];
+    internal IReadOnlyList<UpstreamProtocolDumpEntry> ProtocolDump => [.. RespondersSoFar().SelectMany(responder => responder.ReceivedCommandLineDump)];
 
     /// <summary>
     /// Gets the last <c>APPEND</c> literal any connection received, as ftpserver.pl stores it for
     /// <c>&lt;verify&gt;&lt;upload&gt;</c>, or nothing when none was sent.
     /// </summary>
     public ReadOnlyMemory<byte> UploadedMessage =>
-        responders.Select(responder => responder.UploadedMessage).LastOrDefault(message => message.Length > 0);
+        RespondersSoFar().Select(responder => responder.UploadedMessage).LastOrDefault(message => message.Length > 0);
 
     /// <summary>Opens an IMAP connection when <paramref name="target"/>'s port is <see cref="ImapPort"/>, otherwise a connection to the wrapped server.</summary>
     /// <param name="target">The host and port to connect to.</param>
@@ -51,6 +52,14 @@ public sealed class ImapServerConnector(UpstreamTestCase testCase, IConnector ba
             ? Server().ConnectAsync(target, cancellationToken)
             : backend.ConnectAsync(target, cancellationToken);
 
+    private ImapResponder[] RespondersSoFar()
+    {
+        lock (respondersLock)
+        {
+            return [.. responders];
+        }
+    }
+
     private ReadOnlyMemory<byte> ServerCommands => testCase.Find("reply", "servercmd")?.Content ?? ReadOnlyMemory<byte>.Empty;
 
     private LineProtocolServerConnector Server() => server ??= new(CreateResponder, clock, ServerCommands);
@@ -60,7 +69,11 @@ public sealed class ImapServerConnector(UpstreamTestCase testCase, IConnector ba
         ImapResponder responder = new(
             LineProtocolServerCommands.Read(ServerCommands.Span),
             testCase.Sections.Where(part => part.Section == "reply").ToDictionary(part => part.Name, UpstreamTestPartBodies.Served, StringComparer.Ordinal));
-        responders.Add(responder);
+        lock (respondersLock)
+        {
+            responders.Add(responder);
+        }
+
         return responder;
     }
 }
