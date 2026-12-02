@@ -162,9 +162,12 @@ function Build-Inventories([string] $ReleaseVersion, [string] $Archive, [string[
         $common = @{ UpstreamRoot = $root; Version = $ReleaseVersion; InventoryOnly = $true }
         if ($Wanted -contains 'options') { & (Join-Path $PSScriptRoot 'Measure-OptionGap.ps1') @common -InventoryDirectory $scratchUpstream | Out-Null }
         if ($Wanted -contains 'writeout') { & (Join-Path $PSScriptRoot 'Measure-WriteOutGap.ps1') @common -InventoryDirectory $scratchUpstream | Out-Null }
-        if ($Wanted -contains 'protocols' -or $Wanted -contains 'features') { & (Join-Path $PSScriptRoot 'Measure-VersionGap.ps1') @common -RepositoryRoot $scratchRepository | Out-Null }
-        if ($Wanted -contains 'exitcodes') { & (Join-Path $PSScriptRoot 'Measure-ExitCodeGap.ps1') @common -RepositoryRoot $scratchRepository | Out-Null }
-        if ($Wanted -contains 'environment') { & (Join-Path $PSScriptRoot 'Measure-EnvironmentGap.ps1') @common -RepositoryRoot $scratchRepository | Out-Null }
+        # -InventoryDirectory, not -RepositoryRoot: since BL-1841 these tools write their
+        # inventory beside themselves unless told where, so the scratch folder stayed empty and
+        # every weekly watch from 2026-10-14 threw "No protocols inventory was built".
+        if ($Wanted -contains 'protocols' -or $Wanted -contains 'features') { & (Join-Path $PSScriptRoot 'Measure-VersionGap.ps1') @common -InventoryDirectory $scratchUpstream | Out-Null }
+        if ($Wanted -contains 'exitcodes') { & (Join-Path $PSScriptRoot 'Measure-ExitCodeGap.ps1') @common -InventoryDirectory $scratchUpstream | Out-Null }
+        if ($Wanted -contains 'environment') { & (Join-Path $PSScriptRoot 'Measure-EnvironmentGap.ps1') @common -InventoryDirectory $scratchUpstream | Out-Null }
         if ($Wanted -contains 'behaviour') { Write-AsciiJsonFile (Join-Path (Join-Path $scratchUpstream $ReleaseVersion) 'behaviour.json') (Get-BehaviourInventory $root $ReleaseVersion) }
         $target = Join-Path $UpstreamDirectory $ReleaseVersion
         if (-not (Test-Path -LiteralPath $target)) { New-Item -ItemType Directory -Path $target -Force | Out-Null }
