@@ -63,6 +63,14 @@ internal static class HttpTransferEncoding
     }
 
     /// <summary>
+    /// Determines whether the headers hold any Transfer-Encoding header, whatever it lists.
+    /// </summary>
+    /// <param name="headers">The final response's headers.</param>
+    /// <returns><see langword="true" /> when a Transfer-Encoding header is present.</returns>
+    internal static bool NamesAny(IReadOnlyList<HttpResponseHeader> headers) =>
+        headers.Any(header => string.Equals(header.Name, HeaderName, StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>
     /// Determines whether any Transfer-Encoding header lists <c>chunked</c>, refusing no
     /// coding: how <c>--raw</c>, which decodes none, reads the headers (measured, BL-180 Notes).
     /// </summary>

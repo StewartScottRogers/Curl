@@ -19,6 +19,7 @@ public sealed class HttpResponseBodyFramingTests
     [DataRow(null, "3", false, false, false, 3L, DisplayName = "Content-Length")]
     [DataRow(null, null, false, false, false, null, DisplayName = "Neither runs to close")]
     [DataRow(null, "3", true, false, false, 3L, DisplayName = "--raw keeps Content-Length")]
+    [DataRow("gobbledigook", "4400", true, false, false, null, DisplayName = "--raw ignores Content-Length beside an unknown Transfer-Encoding (curl 8.23.0)")]
     [DataRow(null, "3", false, true, false, null, DisplayName = "--ignore-content-length runs to close")]
     [DataRow("chunked", "3", false, true, true, null, DisplayName = "--ignore-content-length still decodes chunked")]
     [DataRow(null, "abc", false, true, false, null, DisplayName = "--ignore-content-length reads no Content-Length")]

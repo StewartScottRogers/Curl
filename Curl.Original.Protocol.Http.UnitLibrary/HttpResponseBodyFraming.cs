@@ -99,8 +99,9 @@ internal readonly struct HttpResponseBodyFraming(
     {
         bool isChunked = !passesTransferCoding && HttpTransferEncoding.IsChunked(headers);
         bool passesChunks = passesTransferCoding && HttpTransferEncoding.ListsChunked(headers);
+        bool namesCodingUnderRaw = passesTransferCoding && HttpTransferEncoding.NamesAny(headers);
         long? contentLength = ignoresContentLength ? null : HttpContentLength.Find(headers);
-        return new HttpResponseBodyFraming(isChunked, isChunked || passesChunks ? null : contentLength, passesChunks: passesChunks);
+        return new HttpResponseBodyFraming(isChunked, isChunked || passesChunks || namesCodingUnderRaw ? null : contentLength, passesChunks: passesChunks);
     }
 
     /// <summary>

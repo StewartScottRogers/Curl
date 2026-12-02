@@ -22,11 +22,13 @@ BL-6191 re-vendored the upstream test data at `curl-8_23_0` and took upstream ca
 
 ## Acceptance criteria
 
-- [ ] Upstream cases 319 pass and are back on `PassingUpstreamCases.txt`.
-- [ ] Each fix has a focused unit test in the fixed library's own `.UnitTests` project (ADR-0482).
-- [ ] `dotnet build` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] Upstream cases 319 pass and are back on `PassingUpstreamCases.txt`.
+- [x] Each fix has a focused unit test in the fixed library's own `.UnitTests` project (ADR-0482).
+- [x] `dotnet build` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+Under --raw, a Transfer-Encoding header of any coding now makes Content-Length ignored (body runs to close), as upstream 8.23.0 test319 expects (exit 0). Installed curl is 8.22.0, so not re-measured; the test data is the 8.23.0 expectation. CI-on-other-platforms criteria: change is platform-neutral.
 
 ## Log
 
