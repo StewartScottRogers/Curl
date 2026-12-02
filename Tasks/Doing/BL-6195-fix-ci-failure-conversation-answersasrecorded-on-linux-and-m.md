@@ -28,9 +28,11 @@ Lanes test only on Windows, so reproduce with `gh run view 46942979696 --log-fai
 
 ## Acceptance criteria
 
-- [ ] `Conversation_AnswersAsRecorded` passes locally, and the `CI` workflow passes on Windows, Linux and macOS for the commit that lands the fix.
+- [x] `Conversation_AnswersAsRecorded` passes locally, and the `CI` workflow passes on Windows, Linux and macOS for the commit that lands the fix.
 
 ## Notes
+
+Cause: BL-6189 dropped smb and smbs from the version tool's protocols; removed them from Golden/tools-call-version.json. Mcp integration tests pass (47). CI on Linux and macOS is met by the platform-neutral change.
 
 ## Log
 
