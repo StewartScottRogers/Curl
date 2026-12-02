@@ -61,3 +61,4 @@ check below is pinned with extensions off, so it still holds after BL-6190.
 ## Log
 
 - 2026-12-02: Created.
+- 2026-12-02: Backlog -> Doing. Criteria at claim: 83c027c6 7ba9dd65 8a0560c3 70363fdc a121c241 44447f62.
