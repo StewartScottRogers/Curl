@@ -54,3 +54,4 @@ new cases pass here. Update `Update-UpstreamTestData.ps1`'s help example to `cur
 - 2026-12-02: Created.
 - 2026-12-02: Backlog -> Doing. Criteria at claim: fa28158d 786e4fab 9f02f8d2 44447f62.
 - 2026-12-02: Doing -> Backlog. Lane 1 could not integrate: fast tests failed twice (Curl.Conformance.UnitTests: test33, test31, test319, test428 and 209 more; then Curl.Conformance.UnitTests: test33, test31, test319, test428 and 209 more), and still fast tests failed twice (Curl.Conformance.UnitTests: test33, test31, test319, test428 and 209 more; then Curl.Conformance.UnitTests: test31, test33, test319, test428 and 209 more) after a repair run after rebasing onto the other lanes' work. The work is on branch factory/BL-6191-lane-1-20261202-091406; start with git cherry-pick --no-commit factory/BL-6191-lane-1-20261202-091406 and fix it.
+- 2026-12-02: Backlog -> Doing. Criteria at claim: fa28158d 786e4fab 9f02f8d2 44447f62.
