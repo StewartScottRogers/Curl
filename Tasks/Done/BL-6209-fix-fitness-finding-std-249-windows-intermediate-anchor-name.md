@@ -8,7 +8,7 @@ depends-on: []
 touches: [Curl.Networking.UnitLibrary/CertificateNameConstraints.cs, Curl.Networking.UnitTests/CertificateNameConstraintsIntermediateNamesTests.cs]
 requirement: none
 created: 2026-12-02
-completed:
+completed: 2026-12-02
 ---
 # BL-6209 — Fix fitness finding STD-249: Windows intermediate anchor: name constraints are not applied to the names of intermediate CAs below the anchor
 
@@ -58,14 +58,19 @@ The `touches` above are the review's "Likely location" files (checked to exist) 
 
 ## Acceptance criteria
 
-- [ ] the three repros exit 60 with `0x00008000`, `0x00004000` and `0x00001000`; `m_dx_dnsok` (mid SAN `DNS:good.test`), `m_dirp_subjok`, `m_dp_uri`, `m_ex_subj` and `m_dx_other` still exit 0.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Curl.Networking.UnitTests/CertificateNameConstraintsIntermediateNamesTests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] the three repros exit 60 with `0x00008000`, `0x00004000` and `0x00001000`; `m_dx_dnsok` (mid SAN `DNS:good.test`), `m_dirp_subjok`, `m_dp_uri`, `m_ex_subj` and `m_dx_other` still exit 0.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Curl.Networking.UnitTests/CertificateNameConstraintsIntermediateNamesTests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+- Fixed in `CertificateNameConstraints.FindSchannelViolationAmong`: the Schannel build now checks each constrained CA (leaf upwards) against the server certificate's names, then each intermediate's below it; an intermediate's subject CN is never checked as a DNS name and its subject emailAddress never as an rfc822Name. Names are read lazily, once per certificate (BL-5424 kept).
+- Verified end to end with a throwaway C# loopback mock (the review's PKI rebuilt: R1 root, constrained tops, mids, leaves; leaf + mid + top sent; `-sS --ssl-no-revoke --cacert <top>.pem`), Windows `curl.exe` 8.23.0 Schannel against this Curl, byte-identical stdout/stderr and exit on all 15: m_dx_dnsbad, m_ipx_bad, m_ex_bad, m_upn_bad 60 `0x00008000`; m_dp_dnsbad, m_dirp_subjbad 60 `0x00004000`; m_dx_edi, n_2mid_rid, n_2mid_x400 60 `0x00001000`; m_dx_dnsok, m_dx_other, m_dx_cn (mid CN=evil.test), m_dp_uri, m_dirp_subjok, m_ex_subj 0 `hello <mid>`. Git for Windows `curl.exe` 8.22.0 (Schannel, ADR-1528's named Windows reference) gives the same 15 answers.
+- Unit tests: `Curl.Networking.UnitTests/CertificateNameConstraintsIntermediateNamesTests.cs` (8 tests, platform-neutral). Solution build clean; fast tests green in Curl.Networking.UnitTests (5175 passed) and Curl.Console.UnitTests (3584 passed).
 
 ## Log
 
 - 2026-12-02: Created.
 - 2026-12-02: Backlog -> Doing. Criteria at claim: 8c59f93f 9b72bac1 06ae493a efc6e1b7.
+- 2026-12-02: Doing -> Done. Schannel build checks an anchor's name constraints against the intermediates below it; 15 STD-249 cases match curl 8.23.0 and 8.22.0 Schannel; unit tests added
