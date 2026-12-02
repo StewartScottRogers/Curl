@@ -8,7 +8,7 @@ depends-on: []
 touches: [Curl.Mcp.IntegrationTests, Curl.Mcp.UnitLibrary, Curl.Mcp]
 requirement: none
 created: 2026-12-02
-completed:
+completed: 2026-12-02
 ---
 # BL-6195 — Fix CI failure Conversation_AnswersAsRecorded on Linux and macOS and Windows
 
@@ -38,3 +38,4 @@ Cause: BL-6189 dropped smb and smbs from the version tool's protocols; removed t
 
 - 2026-12-02: Created.
 - 2026-12-02: Backlog -> Doing. Criteria at claim: e70e753a.
+- 2026-12-02: Doing -> Done. Removed smb and smbs from the version golden conversation; Mcp integration tests pass.
