@@ -6,7 +6,7 @@ namespace Curl.Networking;
 
 /// <summary>
 /// Evaluates the name constraints of the CA certificates in a chain against the names of the server
-/// certificate and, in the OpenSSL build, of the intermediates below them. Windows' chain engine never
+/// certificate and of the intermediates below them. Windows' chain engine never
 /// evaluates the constraints of a non-self-signed <c>--cacert</c> anchor (it reports only a partial chain),
 /// yet curl's Schannel build refuses the chain with <c>CERT_TRUST_HAS_NOT_PERMITTED_NAME_CONSTRAINT</c>
 /// or <c>CERT_TRUST_HAS_EXCLUDED_NAME_CONSTRAINT</c> (BL-5375).
@@ -84,10 +84,11 @@ internal static class CertificateNameConstraints
     private static readonly Asn1Tag[] SchannelAlternativeNameTags = [OtherNameTag, DirectoryNameTag, EmailTag, UriTag, .. UncomparableNameTags];
 
     /// <summary>
-    /// Finds the first name constraint a certificate's names break. The Schannel build checks the server
-    /// certificate's names only: it reads the CAs from the leaf upwards and, for each, checks every name
-    /// against the permitted subtrees before any against the excluded ones. Of the subject emailAddresses
-    /// it checks only the first, and none when an alternative name is an rfc822Name. The OpenSSL build
+    /// Finds the first name constraint a certificate's names break. The Schannel build reads the CAs from the
+    /// leaf upwards and, for each, checks the server certificate's names and then each intermediate's below
+    /// it, every name against the permitted subtrees before any against the excluded ones. Of the server
+    /// certificate's subject emailAddresses it checks only the first, and none when an alternative name is
+    /// an rfc822Name; of an intermediate's, none, nor its subject CN as a DNS name. The OpenSSL build
     /// checks the certificates from the top of the chain down, a self-issued one only when it is the
     /// server's own, each against the CAs above it from the top down, and takes the names one at a time,
     /// each against the permitted then the excluded subtrees: the subject, every emailAddress of it, then
@@ -127,7 +128,7 @@ internal static class CertificateNameConstraints
         try
         {
             return matchesSchannelBuild
-                ? FindViolationAgainst(certificates.Skip(1), () => ReadSchannelNames(certificates[0]))
+                ? FindSchannelViolationAmong(certificates)
                 : FindOpenSslViolation(certificates);
         }
         catch (Exception exception) when (exception is AsnContentException or CryptographicException)
@@ -135,6 +136,21 @@ internal static class CertificateNameConstraints
             // A server-controlled name or constraint that does not decode is a refused chain (BL-5415).
             return NotPermitted;
         }
+    }
+
+    // The Schannel build checks each CA's constraints against the server certificate's names and against the
+    // names of every intermediate CA below that CA, as the CAs are read from the leaf upwards (BL-6209). The
+    // names are read only once some CA carries constraints, and each certificate's only once (BL-5424).
+    private static int FindSchannelViolationAmong(X509Certificate2[] certificates)
+    {
+        var names = certificates
+            .Select((certificate, index) => new Lazy<CheckedNames>(() => ReadSchannelNames(certificate, isIntermediate: index > 0)))
+            .ToArray();
+        return Enumerable.Range(1, certificates.Length - 1)
+            .Select(authority => (Authority: authority, Constraints: certificates[authority].Extensions[NameConstraintsOid]))
+            .Where(found => found.Constraints is not null)
+            .SelectMany(found => names.Take(found.Authority).Select(subject => FindViolation(found.Constraints!, subject.Value)))
+            .FirstOrDefault(violation => violation != 0);
     }
 
     // OpenSSL's check_name_constraints takes the certificates from the top of the chain (or the listed anchor)
@@ -191,12 +207,13 @@ internal static class CertificateNameConstraints
         List<string> OpenSslCommonNames,
         bool StopsAtUnsupportedEmailAddress = false);
 
-    // Both builds check the subject CN as a DNS name when the leaf has no dNSName SAN (BL-5432, BL-5829).
-    private static CheckedNames ReadSchannelNames(X509Certificate2 leaf)
+    // Both builds check the subject CN as a DNS name when the leaf has no dNSName SAN (BL-5432, BL-5829); the
+    // Schannel build never checks an intermediate CA's CN that way (BL-6209).
+    private static CheckedNames ReadSchannelNames(X509Certificate2 certificate, bool isIntermediate)
     {
-        var dnsNames = ListDnsNames(leaf);
-        return new CheckedNames(
-            [ListSchannelNames(leaf, dnsNames.Count > 0 ? dnsNames : ListEveryCommonName(leaf))], SchannelNamesCheck, []);
+        var dnsNames = ListDnsNames(certificate);
+        var checkedDnsNames = dnsNames.Count > 0 || isIntermediate ? dnsNames : ListEveryCommonName(certificate);
+        return new CheckedNames([ListSchannelNames(certificate, checkedDnsNames, isIntermediate)], SchannelNamesCheck, []);
     }
 
     private static List<string> ListDnsNames(X509Certificate2 certificate) =>
@@ -228,19 +245,19 @@ internal static class CertificateNameConstraints
     private static bool IsIa5String(byte[] encoded) =>
         Asn1Tag.Decode(encoded, out _).HasSameClassAndValue(new Asn1Tag(UniversalTagNumber.IA5String));
 
-    private static List<(Asn1Tag Tag, byte[] Value)> ListSchannelNames(X509Certificate2 leaf, List<string> dnsNames)
+    private static List<(Asn1Tag Tag, byte[] Value)> ListSchannelNames(X509Certificate2 certificate, List<string> dnsNames, bool isIntermediate)
     {
         var names = dnsNames.Select(DnsName).ToList();
-        names.AddRange(leaf.Extensions.OfType<X509SubjectAlternativeNameExtension>()
+        names.AddRange(certificate.Extensions.OfType<X509SubjectAlternativeNameExtension>()
             .SelectMany(extension => extension.EnumerateIPAddresses())
             .Select(address => (IpAddressTag, address.GetAddressBytes())));
 
         // otherName, directoryName, rfc822Name and URI names are constrained too; the subject counts as a directoryName (BL-5436)
         // and its first emailAddress attribute as an rfc822Name when no alternative name is one
-        // (RFC 5280 Â§4.2.1.10, BL-5804); CryptoAPI reads no later emailAddress (BL-6026).
-        var alternativeNames = ListAlternativeNames(leaf, SchannelAlternativeNameTags);
-        var emailAddressCount = alternativeNames.Exists(name => name.Tag == EmailTag) ? 0 : 1;
-        names.AddRange(ListSubjectNames(leaf, ListEveryAttribute(leaf, EmailAddressOid).Take(emailAddressCount).ToList()));
+        // (RFC 5280 Â§4.2.1.10, BL-5804); CryptoAPI reads no later emailAddress (BL-6026), and none of an intermediate CA (BL-6209).
+        var alternativeNames = ListAlternativeNames(certificate, SchannelAlternativeNameTags);
+        var emailAddressCount = isIntermediate || alternativeNames.Exists(name => name.Tag == EmailTag) ? 0 : 1;
+        names.AddRange(ListSubjectNames(certificate, ListEveryAttribute(certificate, EmailAddressOid).Take(emailAddressCount).ToList()));
         names.AddRange(alternativeNames);
         return names;
     }
