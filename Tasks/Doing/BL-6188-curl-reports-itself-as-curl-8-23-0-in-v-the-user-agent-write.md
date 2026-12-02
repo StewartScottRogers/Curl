@@ -66,3 +66,4 @@ Update `Record-CurlExchange.ps1`'s help to name 8.23.0.
 ## Log
 
 - 2026-12-02: Created.
+- 2026-12-02: Backlog -> Doing. Criteria at claim: 1e591d26 3dde0e4a aa92e00e 781fb8e8 f1c3c974 e2a89da0 44447f62.
