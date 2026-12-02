@@ -1,0 +1,61 @@
+---
+id: BL-6192
+title: Under --no-clobber put the number before the extension and try up to .9999, as curl 8.23.0 does
+priority: Normal
+assignee: Claude
+pipeline: feature
+depends-on: []
+touches: [Curl.Console/CurlCommandRunner.OutputFileTransfer.cs, Curl.Console/DeferredOutputFileStream.cs, Curl.Console/NoClobberFileName.cs, Curl.Console.UnitTests/NoClobberFileNameTests.cs]
+requirement: none
+created: 2026-12-02
+completed:
+---
+# BL-6192 — Under --no-clobber put the number before the extension and try up to .9999, as curl 8.23.0 does
+
+## Goal
+
+`--no-clobber` names a file that already exists the way curl 8.23.0 does: the number goes before the
+last extension, and it tries up to 9999.
+
+## Context
+
+ADR-1528 step 3.3. curl 8.23.0 RELEASE-NOTES: "tool_cb_wrt: inject the no-clobber number
+before the extension" and "tool_cb_wrt: try up to .9999 when no-clobbering". Upstream's code
+is `src/tool_cb_wrt.c` at `curl-8_23_0`.
+
+Measured on 2026-12-02 with the 8.23.0 Schannel reference, `curl -s --no-clobber -o <name>
+file:///.../src.bin`, run repeatedly into one folder:
+
+| `-o` name | 1st | 2nd | 3rd |
+| --- | --- | --- | --- |
+| `a.txt` | `a.txt` | `a-1.txt` | `a-2.txt` |
+| `x.tar.gz` | `x.tar.gz` | `x.tar-1.gz` | |
+| `noext` | `noext` | `noext.1` | |
+| `.hidden` | `.hidden` | `.hidden.1` | |
+
+So the new form is `-N` inserted before the last extension. A name without an extension, or one
+whose only dot is the leading one, keeps the old `.N` suffix. Before 8.23.0 every name got `.N`
+and stopped at 100.
+
+Read `tool_cb_wrt.c` for the exact rule:
+
+- how a dot in a directory part is treated
+- what curl does when every number up to 9999 is taken (exit code and message)
+
+Measure what can be measured before pinning it. The naming goes in one new file,
+`Curl.Console/NoClobberFileName.cs`, called from where the output file is opened today
+(`CurlCommandRunner.OutputFileTransfer.cs`, `DeferredOutputFileStream.cs`).
+
+## Acceptance criteria
+
+- [ ] `NoClobberFileNameTests` pins every row of the table in Context: `a-1.txt`, `a-2.txt`, `x.tar-1.gz`, `noext.1`, `.hidden.1`.
+- [ ] A test pins that the 9999th attempt is tried, and pins what follows when every number up to 9999 is taken, as `tool_cb_wrt.c` at `curl-8_23_0` does.
+- [ ] A dot in a directory part (`dir.d/f`) does not count as the file's extension.
+- [ ] `--ai-help`'s `--no-clobber` entry describes the 8.23.0 naming.
+- [ ] `dotnet build` is clean, and `dotnet test --filter "TestCategory!=Integration"` is green.
+
+## Notes
+
+## Log
+
+- 2026-12-02: Created.
