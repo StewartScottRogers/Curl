@@ -8,7 +8,7 @@ depends-on: [BL-6191]
 touches: [Curl.Networking.UnitLibrary/HttpProxyTunnel.cs, Curl.Networking.UnitLibrary/HttpProxyTunnelHeader.cs, Curl.Networking.UnitTests/HttpProxyTunnelTests.cs, Curl.Networking.UnitTests/Cgr081Tests.cs, Curl.Conformance.UnitTests/PassingUpstreamCases.txt]
 requirement: none
 created: 2026-12-02
-completed:
+completed: 2026-12-02
 ---
 # BL-6198 — Fix proxy CONNECT response handling to match curl 8.23.0 (upstream 750, 1428)
 
@@ -34,3 +34,4 @@ Cause was in Curl.Networking (not Http); no other Doing task touches it, so touc
 
 - 2026-12-02: Created.
 - 2026-12-02: Backlog -> Doing. Criteria at claim: 4bd9e9c7 02de8c5f 44447f62.
+- 2026-12-02: Doing -> Done. CONNECT bad header exit 8; blank proxy-header name dropped; 750, 1428 ratcheted
