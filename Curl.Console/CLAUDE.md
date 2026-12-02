@@ -641,11 +641,11 @@ Under `-N` / `--no-buffer` the runner wraps a transfer's body output, standard o
 the bytes are unchanged (BL-491).
 
 Under `--no-clobber` `DeferredOutputFileStream` opens an `-o`, `-O` or `-J` file only when
-nothing is there (`FileWriteMode.CreateNew`); a name already taken moves on to `<name>.1`,
-`.2` ... `.99`, the first free one taking the body and `%{filename_effective}`. When none is
+nothing is there (`FileWriteMode.CreateNew`); a name already taken moves on to `<name>-1.<ext>` (`NoClobberFileName`: the number before the last extension, `<name>.1` when there is none),
+`-2` ... `-9999`, the first free one taking the body and `%{filename_effective}`. When none is
 free the transfer ends with exit 23 and `client returned ERROR on write of N bytes`, the
-warning names the file asked for (`File exists`), and `%{filename_effective}` names `.99`, as
-curl 8.21.0 does. `--clobber` overwrites even a `-J` name. A resumed (`-C`) file appends
+warning names the file asked for (`File exists`), and `%{filename_effective}` names `-9999`, as
+curl 8.23.0 does (ADR-1529). `--clobber` overwrites even a `-J` name. A resumed (`-C`) file appends
 either way (BL-492 Notes).
 
 Under `--skip-existing` a transfer whose `-o` or `-O` file (after `--output-dir` and

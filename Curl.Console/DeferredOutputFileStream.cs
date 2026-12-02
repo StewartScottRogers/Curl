@@ -74,10 +74,10 @@ internal sealed class DeferredOutputFileStream(IFileSystem fileSystem, string pa
     private const int NotModified = 304;
 
     /// <summary>
-    /// The highest number <c>--no-clobber</c> puts after a taken name: curl 8.21.0 tries
-    /// <c>.1</c> to <c>.99</c> (measured 2026-09-28).
+    /// The highest number <c>--no-clobber</c> puts in a taken name: curl 8.23.0 tries
+    /// 1 to 9999 (curl 8.21.0 stopped at 99).
     /// </summary>
-    internal const int LastNumberedName = 99;
+    internal const int LastNumberedName = NoClobberFileName.LastNumber;
 
     /// <summary>The open file, or <see langword="null" /> before the first open and after a failed one.</summary>
     private Stream? file;
@@ -672,7 +672,7 @@ internal sealed class DeferredOutputFileStream(IFileSystem fileSystem, string pa
         do
         {
             number++;
-            Path = takenPath + "." + number.ToString(CultureInfo.InvariantCulture);
+            Path = NoClobberFileName.Numbered(takenPath, number);
             opened = await OpenAsync(FileWriteMode.CreateNew, cancellationToken).ConfigureAwait(false);
         }
         while (opened.Status == FileAccessStatus.AlreadyExists && number < LastNumberedName);

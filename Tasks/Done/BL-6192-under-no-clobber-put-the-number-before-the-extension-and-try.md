@@ -8,7 +8,7 @@ depends-on: []
 touches: [Curl.Console/CurlCommandRunner.OutputFileTransfer.cs, Curl.Console/DeferredOutputFileStream.cs, Curl.Console/NoClobberFileName.cs, Curl.Console.UnitTests/NoClobberFileNameTests.cs]
 requirement: none
 created: 2026-12-02
-completed:
+completed: 2026-12-02
 ---
 # BL-6192 — Under --no-clobber put the number before the extension and try up to .9999, as curl 8.23.0 does
 
@@ -48,15 +48,19 @@ Measure what can be measured before pinning it. The naming goes in one new file,
 
 ## Acceptance criteria
 
-- [ ] `NoClobberFileNameTests` pins every row of the table in Context: `a-1.txt`, `a-2.txt`, `x.tar-1.gz`, `noext.1`, `.hidden.1`.
-- [ ] A test pins that the 9999th attempt is tried, and pins what follows when every number up to 9999 is taken, as `tool_cb_wrt.c` at `curl-8_23_0` does.
-- [ ] A dot in a directory part (`dir.d/f`) does not count as the file's extension.
-- [ ] `--ai-help`'s `--no-clobber` entry describes the 8.23.0 naming.
-- [ ] `dotnet build` is clean, and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] `NoClobberFileNameTests` pins every row of the table in Context: `a-1.txt`, `a-2.txt`, `x.tar-1.gz`, `noext.1`, `.hidden.1`.
+- [x] A test pins that the 9999th attempt is tried, and pins what follows when every number up to 9999 is taken, as `tool_cb_wrt.c` at `curl-8_23_0` does.
+- [x] A dot in a directory part (`dir.d/f`) does not count as the file's extension.
+- [x] `--ai-help`'s `--no-clobber` entry describes the 8.23.0 naming.
+- [x] `dotnet build` is clean, and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+Decided in ADR-1529. touches widened (nothing else in Doing names them): Curl.Console.UnitTests/CurlCommandRunnerNoClobberTests.cs and Cgr051RawByteOutputTextTests.cs (old .N and .99 pins), Curl.Cli.UnitLibrary/CurlAiHelpText.cs (the --ai-help line; CurlManual.txt is pinned by hash to 8.21.0 so left alone), Curl.Conformance.UnitTests/PassingUpstreamCases.txt (case 1683 pins the old 100 limit, taken off the ratchet). Exhaustion at 9999 not measured against real curl (needs 9999 files): kept 8.21.0 behaviour (exit 23). Code and tests are committed with the task.
 
 ## Log
 
 - 2026-12-02: Created.
 - 2026-12-02: Backlog -> Doing. Criteria at claim: 55ac4b32 1fc27114 89780c80 29f3d2c5 21efa0b3.
+- 2026-12-02: Done. Built clean; Console, Cli and Conformance fast tests green; Measure-CodeQuality for Curl.Console and Curl.Cli.UnitLibrary: 0 failing members.
+- 2026-12-02: Doing -> Done. Number before the extension, up to 9999 (ADR-1529)

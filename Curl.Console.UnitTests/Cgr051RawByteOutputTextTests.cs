@@ -76,9 +76,9 @@ public sealed class Cgr051RawByteOutputTextTests
     private void TakeNameAndNumbers()
     {
         outputFiles.ExistingPaths.Add(EscapedName);
-        for (int number = 1; number <= 99; number++)
+        for (int number = 1; number <= NoClobberFileName.LastNumber; number++)
         {
-            outputFiles.ExistingPaths.Add(EscapedName + "." + number);
+            outputFiles.ExistingPaths.Add(NoClobberFileName.Numbered(EscapedName, number));
         }
     }
 

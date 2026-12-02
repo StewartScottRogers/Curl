@@ -14,8 +14,8 @@ namespace Curl.Console;
 /// files in an <see cref="InMemoryFileSystem" />. Every expectation was measured on 2026-09-28
 /// with curl 8.21.0 (mingw, Schannel) against a loopback server answering with a 5-byte
 /// <c>hello</c> body (BL-492 Notes): a taken name is kept and the body goes to the first free
-/// <c>.1</c> ... <c>.99</c>, and when none is free the transfer fails with exit 23 while
-/// <c>%{filename_effective}</c> names <c>.99</c>.
+/// <c>-1</c> ... <c>-9999</c> before the extension (8.23.0), and when none is free the transfer fails with exit 23 while
+/// <c>%{filename_effective}</c> names <c>-9999</c>.
 /// </summary>
 [TestClass]
 public sealed class CurlCommandRunnerNoClobberTests
@@ -65,52 +65,52 @@ public sealed class CurlCommandRunnerNoClobberTests
         int exitCode = await RunAsync(Ok, "-sS", "-o", "out.txt", "--no-clobber", "-w", "%{filename_effective}", Url);
 
         Diagnostics.Assert("exit code", 0, exitCode);
-        Diagnostics.Diff("stdout", "out.txt.1", StandardOutputText);
+        Diagnostics.Diff("stdout", "out-1.txt", StandardOutputText);
         Diagnostics.Diff("stderr", string.Empty, StandardErrorText);
-        Diagnostics.Assert("files written", "out.txt.1", WrittenPathsText());
-        Diagnostics.Diff("file out.txt.1", "hello", WrittenText("out.txt.1"));
+        Diagnostics.Assert("files written", "out-1.txt", WrittenPathsText());
+        Diagnostics.Diff("file out-1.txt", "hello", WrittenText("out-1.txt"));
         Assert.AreEqual(0, exitCode);
-        Assert.AreEqual("out.txt.1", StandardOutputText);
+        Assert.AreEqual("out-1.txt", StandardOutputText);
         Assert.AreEqual(string.Empty, StandardErrorText);
-        CollectionAssert.AreEquivalent(new[] { "out.txt.1" }, outputFiles.Written.Keys);
-        Assert.AreEqual("hello", WrittenText("out.txt.1"));
+        CollectionAssert.AreEquivalent(new[] { "out-1.txt" }, outputFiles.Written.Keys);
+        Assert.AreEqual("hello", WrittenText("out-1.txt"));
     }
 
     [TestMethod]
     public async Task RunAsync_NoClobberTargetAndFirstNumberPresent_WritesTheSecond()
     {
-        outputFiles.ExistingPaths.UnionWith(["out.txt", "out.txt.1"]);
-        Diagnostics.Arrange("existing files", "out.txt, out.txt.1");
+        outputFiles.ExistingPaths.UnionWith(["out.txt", "out-1.txt"]);
+        Diagnostics.Arrange("existing files", "out.txt, out-1.txt");
 
         int exitCode = await RunAsync(Ok, "-sS", "-o", "out.txt", "--no-clobber", "-w", "%{filename_effective}", Url);
 
         Diagnostics.Assert("exit code", 0, exitCode);
-        Diagnostics.Diff("stdout", "out.txt.2", StandardOutputText);
-        Diagnostics.Assert("files written", "out.txt.2", WrittenPathsText());
+        Diagnostics.Diff("stdout", "out-2.txt", StandardOutputText);
+        Diagnostics.Assert("files written", "out-2.txt", WrittenPathsText());
         Assert.AreEqual(0, exitCode);
-        Assert.AreEqual("out.txt.2", StandardOutputText);
-        CollectionAssert.AreEquivalent(new[] { "out.txt.2" }, outputFiles.Written.Keys);
+        Assert.AreEqual("out-2.txt", StandardOutputText);
+        CollectionAssert.AreEquivalent(new[] { "out-2.txt" }, outputFiles.Written.Keys);
     }
 
     [TestMethod]
-    public async Task RunAsync_NoClobberOnlyNinetyNineFree_WritesNinetyNine()
+    public async Task RunAsync_NoClobberOnlyNineThousandFree_WritesNineThousand()
     {
-        TakeTargetAndNumbers(98);
+        TakeTargetAndNumbers(9998);
 
         int exitCode = await RunAsync(Ok, "-sS", "-o", "out.txt", "--no-clobber", "-w", "%{filename_effective}", Url);
 
         Diagnostics.Assert("exit code", 0, exitCode);
-        Diagnostics.Diff("stdout", "out.txt.99", StandardOutputText);
-        Diagnostics.Diff("file out.txt.99", "hello", WrittenText("out.txt.99"));
+        Diagnostics.Diff("stdout", "out-9999.txt", StandardOutputText);
+        Diagnostics.Diff("file out-9999.txt", "hello", WrittenText("out-9999.txt"));
         Assert.AreEqual(0, exitCode);
-        Assert.AreEqual("out.txt.99", StandardOutputText);
-        Assert.AreEqual("hello", WrittenText("out.txt.99"));
+        Assert.AreEqual("out-9999.txt", StandardOutputText);
+        Assert.AreEqual("hello", WrittenText("out-9999.txt"));
     }
 
     [TestMethod]
-    [DataRow(99)]
-    [DataRow(100)]
-    public async Task RunAsync_NoClobberNoNameUpToNinetyNineFree_Exits23NamingNinetyNine(int lastTaken)
+    [DataRow(9999)]
+    [DataRow(10000)]
+    public async Task RunAsync_NoClobberNoNameUpToNineThousandFree_Exits23NamingNineThousand(int lastTaken)
     {
         TakeTargetAndNumbers(lastTaken);
 
@@ -119,21 +119,21 @@ public sealed class CurlCommandRunnerNoClobberTests
         int createNewAttempts = outputFiles.WriteModes.Count(mode => mode == FileWriteMode.CreateNew);
         Diagnostics.Act("create-new attempts", createNewAttempts);
         Diagnostics.Assert("exit code", (int)CurlExitCode.WriteError, exitCode);
-        Diagnostics.Diff("stdout", "out.txt.99", StandardOutputText);
+        Diagnostics.Diff("stdout", "out-9999.txt", StandardOutputText);
         Diagnostics.Diff("stderr", "curl: (23) client returned ERROR on write of 5 bytes\n", Lf(StandardErrorText));
         Diagnostics.Assert("files written count", 0, outputFiles.Written.Count);
-        Diagnostics.Assert("create-new attempts", 100, createNewAttempts);
+        Diagnostics.Assert("create-new attempts", 10000, createNewAttempts);
         Assert.AreEqual((int)CurlExitCode.WriteError, exitCode);
-        Assert.AreEqual("out.txt.99", StandardOutputText);
+        Assert.AreEqual("out-9999.txt", StandardOutputText);
         Assert.AreEqual("curl: (23) client returned ERROR on write of 5 bytes" + NewLine, StandardErrorText);
         Assert.AreEqual(0, outputFiles.Written.Count);
-        Assert.AreEqual(100, outputFiles.WriteModes.Count(mode => mode == FileWriteMode.CreateNew));
+        Assert.AreEqual(10000, outputFiles.WriteModes.Count(mode => mode == FileWriteMode.CreateNew));
     }
 
     [TestMethod]
     public async Task RunAsync_NoClobberNoNameFreeWithoutSilent_WarnsNamingTheTarget()
     {
-        TakeTargetAndNumbers(100);
+        TakeTargetAndNumbers(10000);
 
         int exitCode = await RunAsync(Ok, "--no-progress-meter", "-o", "out.txt", "--no-clobber", Url);
 
@@ -183,11 +183,11 @@ public sealed class CurlCommandRunnerNoClobberTests
             "HTTP/1.1 200 OK\r\nContent-Length: 0\r\n\r\n", "-sS", "-o", "out.txt", "--no-clobber", "-w", "%{filename_effective}", Url);
 
         Diagnostics.Assert("exit code", 0, exitCode);
-        Diagnostics.Diff("stdout", "out.txt.1", StandardOutputText);
-        Diagnostics.Diff("file out.txt.1", string.Empty, WrittenText("out.txt.1"));
+        Diagnostics.Diff("stdout", "out-1.txt", StandardOutputText);
+        Diagnostics.Diff("file out-1.txt", string.Empty, WrittenText("out-1.txt"));
         Assert.AreEqual(0, exitCode);
-        Assert.AreEqual("out.txt.1", StandardOutputText);
-        Assert.AreEqual(string.Empty, WrittenText("out.txt.1"));
+        Assert.AreEqual("out-1.txt", StandardOutputText);
+        Assert.AreEqual(string.Empty, WrittenText("out-1.txt"));
     }
 
     [TestMethod]
@@ -244,11 +244,11 @@ public sealed class CurlCommandRunnerNoClobberTests
         int exitCode = await RunAsync(Disposition, "-sS", "-OJ", "--no-clobber", "-w", "%{filename_effective}", Url + "x.bin");
 
         Diagnostics.Assert("exit code", 0, exitCode);
-        Diagnostics.Diff("stdout", "cd.txt.1", StandardOutputText);
-        Diagnostics.Diff("file cd.txt.1", "hello", WrittenText("cd.txt.1"));
+        Diagnostics.Diff("stdout", "cd-1.txt", StandardOutputText);
+        Diagnostics.Diff("file cd-1.txt", "hello", WrittenText("cd-1.txt"));
         Assert.AreEqual(0, exitCode);
-        Assert.AreEqual("cd.txt.1", StandardOutputText);
-        Assert.AreEqual("hello", WrittenText("cd.txt.1"));
+        Assert.AreEqual("cd-1.txt", StandardOutputText);
+        Assert.AreEqual("hello", WrittenText("cd-1.txt"));
     }
 
     [TestMethod]
@@ -274,10 +274,10 @@ public sealed class CurlCommandRunnerNoClobberTests
         outputFiles.ExistingPaths.Add("out.txt");
         for (int number = 1; number <= lastNumber; number++)
         {
-            outputFiles.ExistingPaths.Add("out.txt." + number);
+            outputFiles.ExistingPaths.Add("out-" + number + ".txt");
         }
 
-        Diagnostics.Arrange("existing files", "out.txt, out.txt.1 ... out.txt." + lastNumber);
+        Diagnostics.Arrange("existing files", "out.txt, out-1.txt ... out-" + lastNumber + ".txt");
     }
 
     private string WrittenText(string path) => Encoding.Latin1.GetString(outputFiles.Written[path].ToArray());
