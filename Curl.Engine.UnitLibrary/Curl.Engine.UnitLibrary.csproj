@@ -31,7 +31,6 @@
     <ProjectReference Include="..\Curl.Original.Protocol.Mqtt.UnitLibrary\Curl.Original.Protocol.Mqtt.UnitLibrary.csproj" />
     <ProjectReference Include="..\Curl.Original.Protocol.Pop3.UnitLibrary\Curl.Original.Protocol.Pop3.UnitLibrary.csproj" />
     <ProjectReference Include="..\Curl.Original.Protocol.Rtsp.UnitLibrary\Curl.Original.Protocol.Rtsp.UnitLibrary.csproj" />
-    <ProjectReference Include="..\Curl.Original.Protocol.Smb.UnitLibrary\Curl.Original.Protocol.Smb.UnitLibrary.csproj" />
     <ProjectReference Include="..\Curl.Original.Protocol.Smtp.UnitLibrary\Curl.Original.Protocol.Smtp.UnitLibrary.csproj" />
     <ProjectReference Include="..\Curl.Original.Protocol.Ssh.UnitLibrary\Curl.Original.Protocol.Ssh.UnitLibrary.csproj" />
     <ProjectReference Include="..\Curl.Original.Protocol.Telnet.UnitLibrary\Curl.Original.Protocol.Telnet.UnitLibrary.csproj" />

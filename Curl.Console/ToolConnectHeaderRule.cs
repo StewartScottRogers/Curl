@@ -30,8 +30,6 @@ internal static class ToolConnectHeaderRule
         "rtsp",
         "scp",
         "sftp",
-        "smb",
-        "smbs",
         "smtp",
         "smtps",
         "telnet",

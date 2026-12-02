@@ -22,10 +22,9 @@ public static class CurlVersionText
     /// <c>imap</c>/<c>imaps</c>, <c>mqtt</c>/<c>mqtts</c>, <c>pop3</c>/<c>pop3s</c>, <c>rtsp</c>, <c>scp</c>/<c>sftp</c>, <c>smtp</c>/<c>smtps</c>, <c>ws</c>/<c>wss</c> and <c>http</c>/<c>https</c> —
     /// and <c>ipfs</c>/<c>ipns</c>, which the tool serves by rewriting to a gateway as curl does and which
     /// every curl 8.21.0 build lists (ADR-0021 amendment, BL-1417). The same line on every platform.
-    /// <c>smb</c> and <c>smbs</c> are served by <c>Curl.Original.Protocol.Smb.UnitLibrary</c>, as the OpenSSL reference build lists them,
-    /// on every platform (ADR-1281, superseding ADR-0835).
+    /// curl 8.23.0 dropped SMB, so <c>smb</c> and <c>smbs</c> are not listed (BL-6189, ADR-1528).
     /// </summary>
-    public const string ProtocolsLine = "Protocols: dict file ftp ftps gopher gophers http https imap imaps ipfs ipns ldap ldaps mqtt mqtts pop3 pop3s rtsp scp sftp smb smbs smtp smtps telnet tftp ws wss";
+    public const string ProtocolsLine = "Protocols: dict file ftp ftps gopher gophers http https imap imaps ipfs ipns ldap ldaps mqtt mqtts pop3 pop3s rtsp scp sftp smtp smtps telnet tftp ws wss";
 
     /// <summary>
     /// The fourth line: the curl features the code gives evidence for, in curl's order (alphabetical,

@@ -25,13 +25,9 @@ namespace Curl.Cli;
 /// <c>-sS</c> keeps it; <c>HTTP</c> is taken. curl 8.21.0 only warned and went on (BL-522).
 /// </para>
 /// <para>
-/// <c>smb</c> and <c>smbs</c> are unrecognized here on every platform, as neither reference build of curl
-/// 8.22.0 has SMB: measured on Windows on 2026-10-26, <c>--proto =smb -sS smb://127.0.0.1:20002/share/x</c>
-/// exits 2 with <c>curl: unrecognized protocol 'smb'</c> and sends nothing (CGR-043, BL-3888, ADR-0835), and
-/// <c>--proto-default smb -sS 127.0.0.1:20002/share/x</c> exits 1 with <c>curl: option --proto-default: a
-/// specified protocol is unsupported by libcurl</c> and the try-help line, sending nothing (BL-3889).
-/// <see cref="KnownScheme"/>, which <c>--proto-default</c> reads, does not know them either;
-/// <see cref="SchemeLibcurlNames"/>, curl's scheme table for unit1627, still does.
+/// <c>smb</c> and <c>smbs</c> are unrecognized here on every platform, as curl 8.23.0 dropped SMB: the 8.23.0
+/// Schannel reference printed <c>curl: unrecognized protocol 'smb'</c>, <c>curl: option --proto: is badly used here</c>
+/// and the try-help line for <c>--proto =smb</c> and exited 2 on 2026-12-02 (BL-6189, ADR-1528).
 /// </para>
 /// </remarks>
 internal static class CommandLineProtocolSet
@@ -42,14 +38,14 @@ internal static class CommandLineProtocolSet
     /// <summary>
     /// The schemes curl 8.21.0 knows for these options: the <c>Protocols:</c> line of the Windows (Schannel)
     /// build's <c>curl -V</c>, less <c>ipfs</c> and <c>ipns</c>, which that build's curl tool handles itself and
-    /// its libcurl does not know, plus <c>smb</c> and <c>smbs</c>, which Curl serves and the Linux (OpenSSL) build
-    /// knows. The same set on every platform, so a command line reads the same everywhere
+    /// its libcurl does not know
+    /// The same set on every platform, so a command line reads the same everywhere
     /// (ADR-0189).
     /// </summary>
     internal static FrozenSet<string> KnownSchemes { get; } = FrozenSet.Create(
         StringComparer.OrdinalIgnoreCase,
         "dict", "file", "ftp", "ftps", "gopher", "gophers", "http", "https", "imap", "imaps", "ldap", "ldaps",
-        "mqtt", "mqtts", "pop3", "pop3s", "rtsp", "scp", "sftp", "smb", "smbs", "smtp", "smtps", "telnet", "tftp", "ws",
+        "mqtt", "mqtts", "pop3", "pop3s", "rtsp", "scp", "sftp", "smtp", "smtps", "telnet", "tftp", "ws",
         "wss");
 
     /// <summary>
@@ -104,7 +100,10 @@ internal static class CommandLineProtocolSet
     /// </summary>
     /// <param name="name">The scheme, in any case.</param>
     /// <returns>The scheme, lowercase, or <see langword="null"/>.</returns>
-    internal static string? SchemeLibcurlNames(string name) => FindIn(KnownSchemes, name);
+    internal static string? SchemeLibcurlNames(string name) => FindIn(KnownSchemes, name) ?? FindIn(DroppedSchemes, name);
+
+    /// <summary>The schemes curl 8.23.0 dropped but unit1627's scheme table, upstream data not yet re-measured, still holds.</summary>
+    private static FrozenSet<string> DroppedSchemes { get; } = FrozenSet.Create(StringComparer.OrdinalIgnoreCase, "smb", "smbs");
 
     private static string? FindIn(FrozenSet<string> schemes, string name) =>
         schemes.TryGetValue(name, out string? scheme) ? scheme : null;
