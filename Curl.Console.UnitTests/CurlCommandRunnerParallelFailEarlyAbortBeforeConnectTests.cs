@@ -158,6 +158,60 @@ public sealed class CurlCommandRunnerParallelFailEarlyAbortBeforeConnectTests
         Assert.AreEqual(ExpectedError, errorText);
     }
 
+    // The -w line of a transfer with no URL ends in a bare line feed off Windows when no transfer has switched
+    // standard output to binary: every other transfer writes to a file (BL-6187).
+    [TestMethod]
+    public async Task RunAsync_NoUrlTransferOffWindowsWithEveryOtherTransferWritingToFile_EndsItsLineInLineFeed()
+    {
+        ConnectingAtOnceHandler http = new();
+        InMemoryFileSystem fileSystem = new();
+        fileSystem.UnwritablePaths.Add("nodir/x");
+        MemoryStream output = new();
+        string[] arguments = ["-Z", "-sS", "-o", "out", "-w", Template, "--etag-save", "nodir/x", "http://a/{a,a2}", "--next", "-sS", "-o", "out2", "-w", Template, "http://a/d"];
+
+        await new CurlCommandRunner(
+                _ => new TransferDispatch(new ProtocolDispatcher([http])),
+                fileSystem,
+                fileSystem,
+                output,
+                new MemoryStream(),
+                new MemoryStream(),
+                runsOnWindows: false,
+                timeProvider: clock)
+            .RunAsync(arguments)
+            .WaitAsync(TimeSpan.FromSeconds(30));
+
+        Assert.AreEqual("n=0 e=0\nn=0 e=3\n", Encoding.UTF8.GetString(output.ToArray()));
+    }
+
+    // Measured on curl 8.22.0: -Z -sS --fail-early U/a 'http://127.0.0.1:99999/' sends no request, writes
+    // "1 3" then "0 42" for -w '%{urlnum} %{exitcode}\n' and exits 3 (BL-6187).
+    [TestMethod]
+    public async Task RunAsync_LaterFirstBatchTransferFailsAtOnceWithUrlError_SendsNoRequest()
+    {
+        ConnectingAtOnceHandler http = new();
+        InMemoryFileSystem fileSystem = new();
+        MemoryStream output = new();
+        MemoryStream error = new();
+        string[] arguments = ["-Z", "-sS", "--fail-early", "-w", "u=%{urlnum} e=%{exitcode}\n", "http://a/a", "http://a:99999/"];
+
+        int exitCode = await new CurlCommandRunner(
+                _ => new TransferDispatch(new ProtocolDispatcher([http])),
+                fileSystem,
+                fileSystem,
+                output,
+                error,
+                new MemoryStream(),
+                runsOnWindows: false,
+                timeProvider: clock)
+            .RunAsync(arguments)
+            .WaitAsync(TimeSpan.FromSeconds(30));
+
+        Assert.AreEqual(0, http.RequestsSent);
+        Assert.AreEqual(3, exitCode);
+        Assert.AreEqual("u=1 e=3\nu=0 e=42\n", Encoding.UTF8.GetString(output.ToArray()));
+    }
+
     /// <summary>Connects at once, as a loopback connect can, and sends its request unless it was aborted by then.</summary>
     private sealed class ConnectingAtOnceHandler : IProtocolHandler
     {

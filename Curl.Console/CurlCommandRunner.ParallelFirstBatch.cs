@@ -94,6 +94,8 @@ internal sealed partial class CurlCommandRunner
         // of the batch that ends before this one is performed already end in a bare line feed (BL-6182).
         standardOutputSwitchedToBinary |= !options.UseAscii && !transfer.WritesToFile;
         firstBatchSetUps.Add((options, transfer, state));
+        NoteLastHeldFailsAtOnceWhenUrlRejected(run, options, transfer);
+
         if (FatalSetupFailureOf(options, transfer) is not null)
         {
             run.NoteFatalSetupCandidateAsLastHeld(new(
@@ -103,6 +105,30 @@ internal sealed partial class CurlCommandRunner
 
         return batchIsComplete && await run.StartHeldAsync().ConfigureAwait(false);
     }
+
+    /// <summary>
+    /// Notes the transfer just held as failing at once when its URL is one curl cannot parse: it fails with exit 3 as
+    /// soon as it is performed, ahead of every connection (BL-6187).
+    /// </summary>
+    /// <param name="run">The run.</param>
+    /// <param name="options">The transfer's option group.</param>
+    /// <param name="transfer">The transfer.</param>
+    private static void NoteLastHeldFailsAtOnceWhenUrlRejected(ParallelRun run, CommandLineOptions options, UrlTransfer transfer)
+    {
+        if (options.FailEarly && IsUrlRejectedAtOnce(options, transfer))
+        {
+            run.NoteLastHeldFailsAtOnce();
+        }
+    }
+
+    /// <summary>Whether the transfer's URL is one curl cannot parse (BL-6187).</summary>
+    private static bool IsUrlRejectedAtOnce(CommandLineOptions options, UrlTransfer transfer) =>
+        !TransferPerformer.TryParseTransferUrl(
+            QueryUrl.Append(transfer.Url, options),
+            options.DisallowUsernameInUrl,
+            QueryUrl.KeepsPathAsIs(options),
+            out _,
+            out _);
 
     /// <summary>
     /// Opens the <c>-D</c> file of a transfer in a <c>-Z</c> run's first batch, as curl 8.22.0 opens it while setting

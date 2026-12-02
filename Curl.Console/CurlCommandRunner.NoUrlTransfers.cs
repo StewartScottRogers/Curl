@@ -361,6 +361,6 @@ internal sealed partial class CurlCommandRunner
             await WriteFailureLinesAsync(failure).ConfigureAwait(false);
         }
 
-        await WriteOutAsync(options, transfer, string.Empty, string.Empty, failure, standardOutputSwitchedToBinary).ConfigureAwait(false);
+        await WriteOutAsync(options, transfer, string.Empty, string.Empty, failure, !runsOnWindows || standardOutputSwitchedToBinary).ConfigureAwait(false);
     }
 }

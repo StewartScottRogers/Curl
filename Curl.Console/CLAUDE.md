@@ -281,7 +281,7 @@ fails to connect reports its own result and the others carry on (BL-6167, ADR-15
 after that first failure is aborted as it connects, before it sends its request, and reported at once; so that
 this also happens in the first batch, its transfers with no URL, in a `--fail-early` group, are started first
 when the batch is within `--parallel-max`, and a first-batch transfer sets standard output to binary as it is
-set up (BL-6182, ADR-1525); it prints `%{num_connects}` 1 (BL-6186). An aborted one ends with
+set up (BL-6182, ADR-1525), and so is one whose URL curl rejects (BL-6187, ADR-1527); it prints `%{num_connects}` 1 (BL-6186). An aborted one ends with
 `curl: (42) Transfer aborted due to critical error in another transfer`; those aborted together are
 reported, in command-line order among them, once every transfer the abort has reached has ended, so ahead of
 a connecting one that ends later (BL-6175, ADR-1519). The first `--parallel-max` transfers all start, even
