@@ -809,18 +809,24 @@ public sealed class RedirectFollower(
             ForwardProxy = forwardProxy,
             Referer = http.AutoReferer ? AutoReferer(previousUrl) : http.Referer,
         };
-        return sendCredentials
-            ? hopHttp
-            : hopHttp with
-            {
-                BearerToken = null,
-                HttpSignature = null,
-                KeptDigestAuthorization = null,
-                Headers = [.. hopHttp.Headers.Where(header => !IsCredentialHeader(header))],
-                AuthorizationHeaderWithheld = hopHttp.Headers.Any(header => HeaderNameIs(header, "Authorization")),
-                SendsCookieStrings = false,
-            };
+        return sendCredentials ? hopHttp : WithoutCredentials(hopHttp);
     }
+
+    /// <summary>
+    /// The hop's HTTP options without credentials: bearer token, signature, kept digest value and
+    /// any <c>Authorization</c> or <c>Cookie</c> in <c>-H</c> and <c>--proxy-header</c> values.
+    /// </summary>
+    private static HttpRequestOptions WithoutCredentials(HttpRequestOptions hopHttp) =>
+        hopHttp with
+        {
+            BearerToken = null,
+            HttpSignature = null,
+            KeptDigestAuthorization = null,
+            Headers = [.. hopHttp.Headers.Where(header => !IsCredentialHeader(header))],
+            ProxyHeaders = [.. hopHttp.ProxyHeaders.Where(header => !IsCredentialHeader(header))],
+            AuthorizationHeaderWithheld = hopHttp.Headers.Any(header => HeaderNameIs(header, "Authorization")),
+            SendsCookieStrings = false,
+        };
 
     /// <summary>
     /// The <c>Referer</c> <c>-e "...;auto"</c> sends on a followed hop: the URL the redirect came

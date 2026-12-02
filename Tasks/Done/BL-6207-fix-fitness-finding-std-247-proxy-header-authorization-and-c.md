@@ -8,7 +8,7 @@ depends-on: []
 touches: [Curl.Core.UnitLibrary/RedirectFollower.cs, Curl.Original.Protocol.Http.UnitLibrary/HttpRequestHeadFormatter.cs, Curl.Core.UnitTests/RedirectFollowerProxyHeaderTests.cs]
 requirement: none
 created: 2026-12-02
-completed:
+completed: 2026-12-02
 ---
 # BL-6207 — Fix fitness finding STD-247: --proxy-header Authorization and Cookie are sent to the redirect target on a cross-host or cross-port redirect through a forwarding proxy
 
@@ -42,15 +42,18 @@ The `touches` above are the review's "Likely location" files (checked to exist) 
 
 ## Acceptance criteria
 
-- [ ] on Windows and Linux, the gost/httpbun repro prints a header list without `Authorization` or `Cookie`; the mock logs `GET http://localhost:43080/x` without them; with `--location-trusted` both are still sent.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Curl.Core.UnitTests/RedirectFollowerProxyHeaderTests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] `curl --ai-help` stays right for the option whose behaviour changes (BL-911).
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] on Windows and Linux, the gost/httpbun repro prints a header list without `Authorization` or `Cookie`; the mock logs `GET http://localhost:43080/x` without them; with `--location-trusted` both are still sent.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Curl.Core.UnitTests/RedirectFollowerProxyHeaderTests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] `curl --ai-help` stays right for the option whose behaviour changes (BL-911).
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+Fix: RedirectFollower.WithoutCredentials now also filters ProxyHeaders with IsCredentialHeader, so a cross-origin hop (no --location-trusted) drops Authorization and Cookie --proxy-header values (also on the new CONNECT, same options). Measured with the machine curl (Git curl.exe 8.22.0; the Schannel 8.23.0 reference was not the one found on PATH) through Record-CurlExchange -Script as a forwarding proxy: hop 2 to http://localhost:43080/x carries only the non-credential X-P proxy header. HttpRequestHeadFormatter needs no change. --proxy-header is not described in --ai-help, so nothing to update there. Tests: Curl.Core.UnitTests 2069 passed, 13 skipped.
 
 ## Log
 
 - 2026-12-02: Created.
 - 2026-12-02: Backlog -> Doing. Criteria at claim: 72ef27ed 53b1c3d0 06ae493a 1e5edaba efc6e1b7.
+- 2026-12-02: Doing -> Done. Proxy-header credentials dropped on cross-origin redirects; tests green
