@@ -18,10 +18,10 @@ public sealed class CurlGlobalTests
     {
         var counter = new GlobalInitCounter();
 
-        await using var library = CurlGlobal.InitCounting(new FakeCurlEngine(), CurlGlobalFlags.Win32 | CurlGlobalFlags.AckEintr, counter);
+        await using var library = CurlGlobal.InitCounting(new FakeCurlEngine(), CurlGlobalFlags.Winsock | CurlGlobalFlags.AckEintr, counter);
 
         Assert.AreEqual(1, counter.Count);
-        Assert.AreEqual(CurlGlobalFlags.Win32 | CurlGlobalFlags.AckEintr, library.Flags);
+        Assert.AreEqual(CurlGlobalFlags.Winsock | CurlGlobalFlags.AckEintr, library.Flags);
         Assert.IsFalse(library.IsCleanedUp);
     }
 
