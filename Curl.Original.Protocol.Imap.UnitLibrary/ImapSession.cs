@@ -636,11 +636,11 @@ internal sealed class ImapSession(
 
     /// <summary>
     /// Whether <paramref name="mailbox" /> is already selected on the connection, as curl's
-    /// <c>imap_perform</c> judges it: the same name in any case, and the URL's UIDVALIDITY, when
-    /// it gives a number and the selection reported one, the same (upstream test 804).
+    /// <c>imap_perform</c> judges it: the same name in the same case (curl 8.23.0), and the URL's
+    /// UIDVALIDITY, when it gives a number and the selection reported one, the same (upstream test 804).
     /// </summary>
     private bool IsSelected(string mailbox, ImapUrlPath path) =>
-        string.Equals(mailbox, selectedMailbox, StringComparison.OrdinalIgnoreCase)
+        string.Equals(mailbox, selectedMailbox, StringComparison.Ordinal)
         && (selectedUidValidity is not { } actual
             || path.UidValidity is not { } requested
             || LeadingNumberOf(requested) is not { } expected

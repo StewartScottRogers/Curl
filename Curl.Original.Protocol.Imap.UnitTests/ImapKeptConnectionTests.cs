@@ -43,6 +43,27 @@ public sealed class ImapKeptConnectionTests
     }
 
     [TestMethod]
+    public async Task ExecuteAsync_SecondUrlNamesTheMailboxInAnotherCase_SelectsAgain()
+    {
+        var connection = new PoolingScriptedConnection(
+            Read(Greeting), Read(Capability), Read("A002 OK LOGIN completed\r\n"), Read("A003 OK [READ-WRITE] SELECT completed\r\n"),
+            Read("* 123 FETCH (BODY[1] {5}\r\nhello)\r\nA004 OK FETCH completed\r\n"),
+            Read("A005 OK [READ-WRITE] SELECT completed\r\n"),
+            Read("* 456 FETCH (BODY[2.3] {3}\r\nbye)\r\nA006 OK FETCH completed\r\n"),
+            Read("* BYE\r\nA007 OK LOGOUT completed\r\n"));
+        var handler = new ImapProtocolHandler(Reusing(connection), new QueuedTlsProvider());
+        var output = new MemoryStream();
+
+        await handler.ExecuteAsync(Context("imap://127.0.0.1/Private/;MAILINDEX=123/;SECTION=1", output));
+        await handler.ExecuteAsync(Context("imap://127.0.0.1/private/;MAILINDEX=456/;SECTION=2.3", output));
+        await connection.CloseAsync();
+
+        Assert.AreEqual(
+            "A001 CAPABILITY\r\nA002 LOGIN user secret\r\nA003 SELECT Private\r\nA004 FETCH 123 BODY[1]\r\nA005 SELECT private\r\nA006 FETCH 456 BODY[2.3]\r\nA007 LOGOUT\r\n",
+            Encoding.Latin1.GetString(connection.Sent));
+    }
+
+    [TestMethod]
     public async Task ExecuteAsync_CustomCommandsOnTheSameMailbox_SendTheSecondWithoutSelectingAgain()
     {
         var connection = new PoolingScriptedConnection(
@@ -62,7 +83,7 @@ public sealed class ImapKeptConnectionTests
     [TestMethod]
     [DataRow("imap://127.0.0.1/OTHER;UID=2", "A003 SELECT OTHER\r\nA004 UID FETCH 2 BODY[]\r\n", DisplayName = "another mailbox")]
     [DataRow("imap://127.0.0.1/INBOX;UIDVALIDITY=8;UID=2", "A003 SELECT INBOX\r\nA004 UID FETCH 2 BODY[]\r\n", DisplayName = "another UIDVALIDITY")]
-    [DataRow("imap://127.0.0.1/inbox;UIDVALIDITY=7;UID=2", "A003 UID FETCH 2 BODY[]\r\n", DisplayName = "same UIDVALIDITY, name in another case")]
+    [DataRow("imap://127.0.0.1/inbox;UIDVALIDITY=7;UID=2", "A003 SELECT inbox\r\nA004 UID FETCH 2 BODY[]\r\n", DisplayName = "same UIDVALIDITY, name in another case")]
     [DataRow("imap://127.0.0.1/INBOX;UIDVALIDITY=x;UID=2", "A003 UID FETCH 2 BODY[]\r\n", DisplayName = "UIDVALIDITY not a number")]
     public async Task ExecuteAsync_KeptConnectionWithInboxSelected_SelectsOnlyWhenTheUrlAsksForAnotherSelection(string url, string expectedSent)
     {
