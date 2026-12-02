@@ -8,7 +8,7 @@ depends-on: [BL-6189]
 touches: [Curl.Original.Protocol.Smb.UnitLibrary, Curl.Original.Protocol.Smb.UnitTests, Curl.Extended.Protocol.Smb.UnitLibrary, Curl.Extended.Protocol.Smb.UnitTests, Curl.Extension.Composition.UnitLibrary/ExtensionCatalogue.cs, Curl.slnx, Documentation/Protocols.md, README.md, Curl.Extension.Composition.UnitLibrary/ExtensionDescriptionCatalogue.cs, Curl.Conformance.UnitTests, Curl.Console.UnitTests/CurlCompositionTests.cs, Curl.Conformance.Extended.UnitTests/CurlSurface/Discovery/DiscoveryCaseRun.cs, Documentation/Conformance/Extended/CurlSurface-Transfer-Smb.md, Curl.Protocol.Abstractions.UnitLibrary/CurlUrlScheme.cs, Curl.Engine.UnitLibrary/CLAUDE.md]
 requirement: none
 created: 2026-12-02
-completed:
+completed: 2026-12-02
 ---
 # BL-6190 — Re-home SMB as the extended protocol Curl.Extended.Protocol.Smb
 
@@ -56,3 +56,4 @@ four quality gates apply to it as before.
 
 - 2026-12-02: Created.
 - 2026-12-02: Backlog -> Doing. Criteria at claim: b2c93692 a1ae20c2 a6b989b9 2a73b279 21efa0b3.
+- 2026-12-02: Doing -> Done. SMB re-homed as Curl.Extended.Protocol.Smb, served by default and off with CURL_EXTENSIONS=0; build clean, fast tests green.
