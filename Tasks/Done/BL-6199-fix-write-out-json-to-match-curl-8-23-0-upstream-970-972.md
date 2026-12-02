@@ -8,7 +8,7 @@ depends-on: [BL-6191]
 touches: [Curl.Console, Curl.Console.UnitTests, Curl.Conformance.UnitTests/PassingUpstreamCases.txt, Curl.Conformance.UnitTests/UpstreamConformanceTests.WriteOutClockStandIn.cs]
 requirement: none
 created: 2026-12-02
-completed:
+completed: 2026-12-02
 ---
 # BL-6199 — Fix --write-out %{json} to match curl 8.23.0 (upstream 970, 972)
 
@@ -34,3 +34,4 @@ BL-6191 re-vendored the upstream test data at `curl-8_23_0` and took upstream ca
 
 - 2026-12-02: Created.
 - 2026-12-02: Backlog -> Doing. Criteria at claim: fecdb55a 02de8c5f 44447f62.
+- 2026-12-02: Doing -> Done. 970 and 972 pass
