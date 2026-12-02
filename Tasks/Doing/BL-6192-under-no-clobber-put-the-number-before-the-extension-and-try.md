@@ -59,3 +59,4 @@ Measure what can be measured before pinning it. The naming goes in one new file,
 ## Log
 
 - 2026-12-02: Created.
+- 2026-12-02: Backlog -> Doing. Criteria at claim: 55ac4b32 1fc27114 89780c80 29f3d2c5 21efa0b3.
