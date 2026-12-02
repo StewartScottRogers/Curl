@@ -1,13 +1,13 @@
 using System.Buffers.Binary;
 using System.Text;
-using Curl.Original.Protocol.Smb;
+using Curl.Extended.Protocol.Smb;
 using Curl.Protocol.Abstractions;
 
 namespace Curl.Conformance;
 
 /// <summary>
 /// Pins <see cref="SmbServerConnector"/> and its <see cref="SmbServerConnection"/>, driven by Curl's own SMB client
-/// (<c>Curl.Original.Protocol.Smb.UnitLibrary</c>'s handler) and by hand-made messages for what curl never sends.
+/// (<c>Curl.Extended.Protocol.Smb.UnitLibrary</c>'s handler) and by hand-made messages for what curl never sends.
 /// </summary>
 [TestClass]
 public sealed class SmbServerConnectorTests

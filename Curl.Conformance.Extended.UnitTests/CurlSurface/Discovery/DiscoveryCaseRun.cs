@@ -40,6 +40,7 @@ internal static class DiscoveryCaseRun
         ["redis"] = ["redis", "rediss"],
         ["s3"] = ["s3"],
         ["signalr"] = ["signalr", "signalrs"],
+        ["smb"] = ["smb", "smbs"],
         ["socketio"] = ["socketio", "socketios"],
         ["stomp"] = ["stomp", "stomps"],
         ["webtransport"] = ["webtransport"],

@@ -34,5 +34,6 @@ internal static class ExtensionCatalogue
         Curl.Extended.Protocol.DnsQuery.Client.DnsQueryExtension.CreateHandler,
         services => Curl.Extended.Protocol.Plugin.PluginProtocolExtension.CreateHandler(services, ExtensionDescriptionCatalogue.Entries.SelectMany(description => description.Schemes)),
         Curl.Extended.Protocol.Grpc.Client.GrpcExtension.CreateHandler,
+        Curl.Extended.Protocol.Smb.SmbExtension.CreateHandler,
     ];
 }

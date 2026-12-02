@@ -5,7 +5,7 @@ priority: Normal
 assignee: Claude
 pipeline: feature
 depends-on: [BL-6189]
-touches: [Curl.Original.Protocol.Smb.UnitLibrary, Curl.Original.Protocol.Smb.UnitTests, Curl.Extended.Protocol.Smb.UnitLibrary, Curl.Extended.Protocol.Smb.UnitTests, Curl.Extension.Composition.UnitLibrary/ExtensionCatalogue.cs, Curl.slnx, Documentation/Protocols.md, README.md]
+touches: [Curl.Original.Protocol.Smb.UnitLibrary, Curl.Original.Protocol.Smb.UnitTests, Curl.Extended.Protocol.Smb.UnitLibrary, Curl.Extended.Protocol.Smb.UnitTests, Curl.Extension.Composition.UnitLibrary/ExtensionCatalogue.cs, Curl.slnx, Documentation/Protocols.md, README.md, Curl.Extension.Composition.UnitLibrary/ExtensionDescriptionCatalogue.cs, Curl.Conformance.UnitTests, Curl.Console.UnitTests/CurlCompositionTests.cs, Curl.Conformance.Extended.UnitTests/CurlSurface/Discovery/DiscoveryCaseRun.cs, Documentation/Conformance/Extended/CurlSurface-Transfer-Smb.md, Curl.Protocol.Abstractions.UnitLibrary/CurlUrlScheme.cs, Curl.Engine.UnitLibrary/CLAUDE.md]
 requirement: none
 created: 2026-12-02
 completed:
@@ -38,13 +38,19 @@ four quality gates apply to it as before.
 
 ## Acceptance criteria
 
-- [ ] `Curl.Extended.Protocol.Smb.UnitLibrary` and `Curl.Extended.Protocol.Smb.UnitTests` exist, and no `Curl.Original.Protocol.Smb.*` folder or project remains.
-- [ ] `ExtensionCatalogue.cs` registers `smb` and `smbs` with one line, and a default `curl smb://...` transfer reaches the SMB handler, pinned in `Curl.Extended.Protocol.Smb.UnitTests`.
-- [ ] BL-6189's `CURL_EXTENSIONS=0` tests still pass, and `curl -V` still lists neither scheme.
-- [ ] `Documentation/Protocols.md` and the root `README.md` list SMB as an extended protocol.
-- [ ] `dotnet build` is clean, and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] `Curl.Extended.Protocol.Smb.UnitLibrary` and `Curl.Extended.Protocol.Smb.UnitTests` exist, and no `Curl.Original.Protocol.Smb.*` folder or project remains.
+- [x] `ExtensionCatalogue.cs` registers `smb` and `smbs` with one line, and a default `curl smb://...` transfer reaches the SMB handler, pinned in `Curl.Extended.Protocol.Smb.UnitTests`.
+- [x] BL-6189's `CURL_EXTENSIONS=0` tests still pass, and `curl -V` still lists neither scheme.
+- [x] `Documentation/Protocols.md` and the root `README.md` list SMB as an extended protocol.
+- [x] `dotnet build` is clean, and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+- Added `SmbExtension` (description + `CreateHandler`) and its line in `ExtensionDescriptionCatalogue.cs` beside `ExtensionCatalogue.cs`; no other task in Doing held these files.
+- `SmbProtocolHandler`'s constructor no longer throws on a null connector: the composition tests build every catalogue handler over null services, as the other extensions' primary constructors allow. Its test was dropped.
+- `Curl.Conformance.UnitTests` no longer references the SMB library directly (the build forbids it); `SmbServerConnectorTests` reaches the handler through `Curl.Console`.
+- Removed `smb`/`smbs` from `CurlUrlScheme.DefaultPorts` (curl 8.23.0 knows no SMB; the handler has its own port 445), so `CURL_EXTENSIONS=0` refuses the schemes in the MCP url tools. Updated Console composition test (31 connecting handlers) and added `CurlSurface-Transfer-Smb.md` with 14 `n/a` rows (no SMB reference server in the extended harness) plus the scheme in `DiscoveryCaseRun`.
+- Linux/macOS CI: nothing platform-specific added; fast tests green here. Measure-CodeQuality for the SMB library: 0 failing members.
+- Decided by Claude under Stewart's delegation: the ADR-1528 decision 2 already records this; no new ADR needed.
 
 ## Log
 

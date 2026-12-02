@@ -536,7 +536,7 @@ Before each perform it starts, `ManagedMultiTransfer` gives a `ManagedEasyTransf
 
 ## smb and smbs served (BL-5286)
 
-`CreateProtocolHandlers` serves `smb` and `smbs` with `Curl.Original.Protocol.Smb.UnitLibrary`'s `SmbProtocolHandler`, as the OpenSSL reference build does (ADR-1281, superseding ADR-0835). Its tests are `EngineCompositionTests` and `Curl.Original.Protocol.Smb.UnitTests`.
+Since BL-6190 `smb` and `smbs` are an extension (`Curl.Extended.Protocol.Smb.UnitLibrary`, ADR-1528), registered through `ExtensionCatalogue`; `CreateProtocolHandlers` does not serve them. Tests: `Curl.Extended.Protocol.Smb.UnitTests`.
 
 ## CURLINFO_SIZE_DELIVERED (BL-3655)
 

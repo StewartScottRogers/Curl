@@ -71,6 +71,7 @@ internal static class ExtensionDescriptionCatalogue
         Curl.Extension.OsCredentialStore.OsCredentialStoreExtension.Description,
         Curl.Extension.Dpop.DpopExtension.Description,
         Curl.Extended.Protocol.Grpc.Client.GrpcExtension.Description,
+        Curl.Extended.Protocol.Smb.SmbExtension.Description,
         Curl.Extension.Masque.MasqueExtension.Description,
         Curl.Extension.CompressionDictionary.CompressionDictionaryExtension.Description,
         Curl.Extension.ObliviousHttp.ObliviousHttpExtension.Description,

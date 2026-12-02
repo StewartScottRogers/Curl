@@ -94,7 +94,7 @@ difference between 16 libraries and 29 with duplicated TLS in each.
 | `Curl.Original.Protocol.Pop3.UnitLibrary` | `pop3`, `pop3s` |
 | `Curl.Original.Protocol.Ldap.UnitLibrary` | `ldap`, `ldaps` |
 | `Curl.Original.Protocol.Mqtt.UnitLibrary` | `mqtt`, `mqtts` |
-| `Curl.Original.Protocol.Smb.UnitLibrary` | `smb`, `smbs` |
+| `Curl.Extended.Protocol.Smb.UnitLibrary` | `smb`, `smbs` |
 | `Curl.Original.Protocol.Gopher.UnitLibrary` | `gopher`, `gophers` |
 | `Curl.Original.Protocol.Rtsp.UnitLibrary` | `rtsp` |
 | `Curl.Original.Protocol.Tftp.UnitLibrary` | `tftp` |

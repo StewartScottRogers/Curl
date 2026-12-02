@@ -197,10 +197,6 @@
     <Project Path="Curl.Original.Protocol.Rtsp.UnitLibrary/Curl.Original.Protocol.Rtsp.UnitLibrary.csproj" />
     <Project Path="Curl.Original.Protocol.Rtsp.UnitTests/Curl.Original.Protocol.Rtsp.UnitTests.csproj" />
   </Folder>
-  <Folder Name="/Original/Protocols/Smb/">
-    <Project Path="Curl.Original.Protocol.Smb.UnitLibrary/Curl.Original.Protocol.Smb.UnitLibrary.csproj" />
-    <Project Path="Curl.Original.Protocol.Smb.UnitTests/Curl.Original.Protocol.Smb.UnitTests.csproj" />
-  </Folder>
   <Folder Name="/Original/Protocols/Smtp/">
     <Project Path="Curl.Original.Protocol.Smtp.UnitLibrary/Curl.Original.Protocol.Smtp.UnitLibrary.csproj" />
     <Project Path="Curl.Original.Protocol.Smtp.UnitTests/Curl.Original.Protocol.Smtp.UnitTests.csproj" />
@@ -358,6 +354,7 @@
   <Folder Name="/Extended/Features/" />
   <Folder Name="/Extended/Protocols/" />
   <!-- A new extension adds ONE line directly below this comment: a single-line <Folder Name="/Extended/Features/<Name>/"> (/Extended/Protocols/<Name>/ for an extension that serves its own URL scheme, ADR-1177) holding its UnitLibrary and UnitTests <Project/> elements. One line, so merge=union keeps two branches' lines whole (ADR-1003). -->
+  <Folder Name="/Extended/Protocols/Smb/"><Project Path="Curl.Extended.Protocol.Smb.UnitLibrary/Curl.Extended.Protocol.Smb.UnitLibrary.csproj" /><Project Path="Curl.Extended.Protocol.Smb.UnitTests/Curl.Extended.Protocol.Smb.UnitTests.csproj" /></Folder>
   <Folder Name="/Extended/Features/SshJump/"><Project Path="Curl.Extension.SshJump.UnitLibrary/Curl.Extension.SshJump.UnitLibrary.csproj" /><Project Path="Curl.Extension.SshJump.UnitTests/Curl.Extension.SshJump.UnitTests.csproj" /></Folder>
   <Folder Name="/Extended/Features/StructuredFields/"><Project Path="Curl.Extension.StructuredFields.UnitLibrary/Curl.Extension.StructuredFields.UnitLibrary.csproj" /><Project Path="Curl.Extension.StructuredFields.UnitTests/Curl.Extension.StructuredFields.UnitTests.csproj" /></Folder>
   <Folder Name="/Extended/Features/OsCredentialStore/"><Project Path="Curl.Extension.OsCredentialStore.UnitLibrary/Curl.Extension.OsCredentialStore.UnitLibrary.csproj" /><Project Path="Curl.Extension.OsCredentialStore.UnitTests/Curl.Extension.OsCredentialStore.UnitTests.csproj" /></Folder>

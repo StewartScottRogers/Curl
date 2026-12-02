@@ -30,8 +30,6 @@ internal static class CurlUrlScheme
         ["rtsp"] = 554,
         ["scp"] = 22,
         ["sftp"] = 22,
-        ["smb"] = 445,
-        ["smbs"] = 445,
         ["smtp"] = 25,
         ["smtps"] = 465,
         ["telnet"] = 23,
