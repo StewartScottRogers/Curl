@@ -53,7 +53,8 @@
        changed items listed. Severity (ADR-0433 decision 3): added is High (missing
        outright), changed is Medium, removed is Low; the finding takes the highest. A later
        diff that lists the same item key adds nothing; new keys are added to the same
-       finding.
+       finding, but only while it is still scope newest: once the target has moved to its
+       release (scope target), a later diff files a new scope newest finding instead.
     9. One summary line: new, still open, closed, reopened as regressions, ungrouped items.
 
 .PARAMETER RunDirectory
@@ -257,7 +258,11 @@ function Invoke-ReleaseDiff([string] $Path) {
         $severity = 'Low'
         foreach ($item in $areaGroup.Group) { if ($script:SeverityRank[$severityOf[$item.change]] -gt $script:SeverityRank[$severity]) { $severity = $severityOf[$item.change] } }
         $keys = @($areaGroup.Group | ForEach-Object { $_.key })
+        # Only a finding still scope newest takes the diff's items. One the target has since
+        # moved to keeps its <area>:newest key as scope target, often closed; matching it put
+        # curl 8.23.0's behaviour items into 8.22.0's closed GF-0038 (BL-6194).
         $finding = Find-ByKey "${area}:newest" 'windows'
+        if ($null -ne $finding -and $finding.Front['scope'] -ne 'newest') { $finding = $null }
         if ($null -eq $finding) {
             $finding = New-Finding -Area $area -Platform 'windows' -Key "${area}:newest" -Title "Upstream curl $($diff.toVersion) changed $area items" -Severity $severity -Scope 'newest' -IntroducedIn $diff.toVersion -Items $keys -Touches @()
             Add-SectionLine $finding 'Summary' "Upstream curl $($diff.toVersion) added, changed or removed $area items since $($diff.fromVersion)."
@@ -518,6 +523,17 @@ function Invoke-SelfTest {
         $output = Invoke-Run $folder '2026-11-10_0900' 'release-9.9.11.json'
         $newest = @(Get-ChildItem -Path (Join-Path $folder 'existing') -Filter 'GF-*.md' | ForEach-Object { Read-Finding $_.FullName } | Where-Object { $_.Front['key'] -eq 'writeout:newest' })
         Assert-Check 'rule 8: a later release diff listing the same item adds new keys to that finding rather than filing again' ($newest.Count -eq 1 -and $newest[0].Front['items'] -eq '[writeout:time_example, writeout:time_other]' -and @(Get-ChildItem -Path (Join-Path $folder 'existing') -Filter 'GF-*.md').Count -eq $countBefore)
+        # The target moves to 9.9.11: the newest finding becomes scope target and closes. The
+        # next release's diff must file its own finding, not add to the moved one (BL-6194).
+        $movedPath = (Get-ChildItem -Path (Join-Path $folder 'existing') -Filter 'GF-*.md' | Where-Object { (Read-Finding $_.FullName).Front['key'] -eq 'writeout:newest' })[0].FullName
+        $movedText = [IO.File]::ReadAllText($movedPath) -replace '(?m)^scope: newest$', 'scope: target' -replace '(?m)^status: open$', 'status: closed'
+        [IO.File]::WriteAllText($movedPath, $movedText, (New-Object Text.UTF8Encoding($false)))
+        [IO.File]::WriteAllText((Join-Path $folder 'release-9.9.12.json'), '{"fromVersion":"9.9.11","toVersion":"9.9.12","items":[{"key":"writeout:time_later","change":"added","before":null,"after":{"key":"writeout:time_later","name":"time_later","introducedIn":null,"attributes":{}}}]}', (New-Object Text.UTF8Encoding($false)))
+        $null = Invoke-Run $folder '2026-11-11_0900' 'release-9.9.12.json'
+        $afterMove = @(Get-ChildItem -Path (Join-Path $folder 'existing') -Filter 'GF-*.md' | ForEach-Object { Read-Finding $_.FullName } | Where-Object { $_.Front['key'] -eq 'writeout:newest' })
+        $moved = @($afterMove | Where-Object { $_.Front['scope'] -eq 'target' })
+        $fresh = @($afterMove | Where-Object { $_.Front['scope'] -eq 'newest' })
+        Assert-Check 'rule 8: a release diff never adds items to a finding the target has moved to (scope target); it files a new scope newest finding' ($moved.Count -eq 1 -and $moved[0].Front['items'] -eq '[writeout:time_example, writeout:time_other]' -and $moved[0].Front['status'] -eq 'closed' -and $fresh.Count -eq 1 -and $fresh[0].Front['items'] -eq '[writeout:time_later]' -and $fresh[0].Front['introduced-in'] -eq '9.9.12')
     }
     finally { Remove-Item -Path $folder -Recurse -Force }
     $folder = New-Copy
