@@ -7,13 +7,13 @@ namespace Curl.Conformance.UnitProgram.UnitTests.UrlParsing;
 public sealed class Unit1627SchemeLookupTests
 {
     [TestMethod]
-    public async Task RunAsync_CurlSchemes_Writes547InvokesAndPasses()
+    public async Task RunAsync_CurlSchemes_Writes541InvokesAndPasses()
     {
         using MemoryStream standardOutput = new();
 
         UnitProgramResult result = await RunAsync(new Unit1627SchemeLookup(), standardOutput);
 
-        Assert.AreEqual("547 invokes\n", Encoding.ASCII.GetString(standardOutput.ToArray()));
+        Assert.AreEqual("541 invokes\n", Encoding.ASCII.GetString(standardOutput.ToArray()));
         Assert.AreEqual(0, result.ExitCode);
         Assert.AreEqual("unit1627", new Unit1627SchemeLookup().ProgramName);
     }
@@ -69,7 +69,7 @@ public sealed class Unit1627SchemeLookupTests
 
         UnitProgramResult result = await RunAsync(program, standardOutput);
 
-        Assert.AreEqual("Input: tt, expected not okay\n" + "99 invokes\n", Encoding.ASCII.GetString(standardOutput.ToArray()));
+        Assert.AreEqual("Input: tt, expected not okay\n" + "93 invokes\n", Encoding.ASCII.GetString(standardOutput.ToArray()));
         Assert.AreEqual(2, result.ExitCode);
     }
 

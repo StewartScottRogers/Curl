@@ -101,8 +101,8 @@ public sealed class ManagedShareHandleTests
         string[] connect = [nameof(CurlLockData.Connect)];
         string[] expected =
         [
-            "Share", .. Repeat(connect, 4), .. Repeat(connect, 1), "Share", "|",
             "Share", .. Repeat(connect, 3), .. Repeat(connect, 1), "Share", "|",
+            "Share", .. Repeat(connect, 2), .. Repeat(connect, 1), "Share", "|",
             "Share", .. Repeat(connect, 1),
         ];
         CollectionAssert.AreEqual(expected, calls.Where(call => call != "Cookie" && call != "Dns").ToArray());
@@ -149,7 +149,7 @@ public sealed class ManagedShareHandleTests
     }
 
     [TestMethod]
-    public async Task PerformAsync_ConnectionsSharedAndNoUrl_LocksTheConnectionsThreeTimesToTakeThePoolAndOnceWhenDone()
+    public async Task PerformAsync_ConnectionsSharedAndNoUrl_LocksTheConnectionsTwiceToTakeThePoolAndOnceWhenDone()
     {
         await using ManagedCurlEngine engine = CreateEngine(new ScriptedConnector([]));
         IShareHandle share = engine.CreateShare();
@@ -160,7 +160,7 @@ public sealed class ManagedShareHandleTests
 
         await PerformAsync(engine, string.Empty, share);
 
-        Assert.AreEqual(3 + 1, locks, "three locks while the perform takes the shared pool, one when it is done");
+        Assert.AreEqual(2 + 1, locks, "two locks while the perform takes the shared pool, one when it is done");
     }
 
     [TestMethod]

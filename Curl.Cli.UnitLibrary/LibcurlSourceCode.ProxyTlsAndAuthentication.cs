@@ -97,7 +97,7 @@ public static partial class LibcurlSourceCode
         AddIf(lines, options.ProxyAuthSchemeRequested, () => Setopt("CURLOPT_PROXYAUTH", $"(long){ProxyAuthNames[options.ProxyAuthSchemes]}"));
         AddStringIf(lines, "CURLOPT_NOPROXY", options.NoProxy);
         AddIf(lines, options.SuppressConnectHeaders, SetoptOn("CURLOPT_SUPPRESS_CONNECT_HEADERS"));
-        AddStringIf(lines, "CURLOPT_PROXY_SERVICE_NAME", options.ProxyServiceName);
+        AddStringIf(lines, "CURLOPT_PROXY_SERVICE_NAME", options.ProxyServiceName ?? options.Socks5GssapiServiceName);
         AddIf(lines, options.HaproxyProtocol, SetoptOn("CURLOPT_HAPROXYPROTOCOL"));
         AddStringIf(lines, "CURLOPT_HAPROXY_CLIENT_IP", options.HaproxyClientIp);
         AddStringIf(lines, "CURLOPT_PROXY_KEYPASSWD", options.ProxyPassphrase ?? SplitCertificate(options.ProxyClientCertificate).Password);

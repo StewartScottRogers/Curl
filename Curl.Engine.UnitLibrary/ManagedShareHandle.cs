@@ -258,8 +258,8 @@ internal sealed class ManagedShareHandle(TimeProvider timeProvider) : IShareHand
     }
 
     /// <summary>
-    /// The connection cache a perform uses: this handle's, after the connect lock three times while it shares
-    /// connections (the pool checks its limits, looks for a connection to reuse and counts it), and a fourth when
+    /// The connection cache a perform uses: this handle's, after the connect lock twice while it shares
+    /// connections (the pool checks its limits, looks for a connection to reuse and counts it), and a third when
     /// <paramref name="hostKey" /> is one this handle has not connected to yet, which adds the new connection (upstream
     /// test1554); else <paramref name="engine" />.
     /// </summary>
@@ -274,7 +274,7 @@ internal sealed class ManagedShareHandle(TimeProvider timeProvider) : IShareHand
             return engine;
         }
 
-        int locks = hostKey is not null && connectedHosts.Add(hostKey) ? 4 : 3;
+        int locks = hostKey is not null && connectedHosts.Add(hostKey) ? 3 : 2;
         for (int time = 0; time < locks; time++)
         {
             _ = Locked(transfer, CurlLockData.Connect, () => time);

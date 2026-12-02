@@ -448,6 +448,18 @@ public sealed class UpstreamCaseScreeningTests
     }
 
     [TestMethod]
+    public void CaseFeatures_LibTest1662_AddsDebugAndAnotherLibTestAddsNothing()
+    {
+        const string client = "<client>\n<features>\nMime\nDebug\n</features>\n<tool>\nlib{0}\n</tool>\n</client>\n";
+
+        IReadOnlySet<string> own = UpstreamCaseScreening.CaseFeatures(ParsedTestCase.From(string.Format(System.Globalization.CultureInfo.InvariantCulture, client, 1662)), 1662, Features, null);
+        IReadOnlySet<string> other = UpstreamCaseScreening.CaseFeatures(ParsedTestCase.From(string.Format(System.Globalization.CultureInfo.InvariantCulture, client, 1500)), 1500, Features, null);
+
+        Assert.IsTrue(own.Contains("Debug"));
+        Assert.IsFalse(other.Contains("Debug"));
+    }
+
+    [TestMethod]
     public void CaseFeatures_PortedUnitProgram_AddsUnittestDebugAndTrackMemory()
     {
         IReadOnlySet<string> features = UpstreamCaseScreening.CaseFeatures(ParsedTestCase.From(UnitCaseClient), 1302, Features, program => program == "unit1302");

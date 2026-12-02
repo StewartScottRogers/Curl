@@ -200,6 +200,7 @@ public sealed class LibTestPrograms
         new Lib1597(),
         new Lib1598(),
         new Lib1599(),
+        new Lib1605(),
         new Lib1647(),
         new Lib1648(),
         new Lib1649(),

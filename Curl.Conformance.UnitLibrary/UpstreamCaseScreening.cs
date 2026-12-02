@@ -227,6 +227,13 @@ internal static class UpstreamCaseScreening
         ["unit1608"] = ["shuffle-dns"],
     };
 
+    // The build features one ported libtest program's case also meets, because the port needs none of the C build's
+    // debug hooks: lib1662's case names Debug since curl 8.23.0 (BL-6202).
+    private static readonly Dictionary<string, string[]> LibTestOwnFeatures = new(StringComparer.Ordinal)
+    {
+        ["lib1662"] = ["Debug"],
+    };
+
     private static readonly string[] UnitProgramPrefixes = ["unit", "tool"];
 
     private static bool IsNumberedProgram(string tool, string prefix) =>
@@ -248,7 +255,9 @@ internal static class UpstreamCaseScreening
         ArgumentNullException.ThrowIfNull(features);
         return UnitProgramName(testCase, testNumber) is { } program && OrNone(isPortedUnitProgram)(program)
             ? features.Union(UnitProgramFeatures).Union(UnitProgramOwnFeatures.GetValueOrDefault(program, [])).ToHashSet(StringComparer.Ordinal)
-            : features;
+            : LibTestProgramName(testCase) is { } libTest && LibTestOwnFeatures.TryGetValue(libTest, out string[]? own)
+                ? features.Union(own).ToHashSet(StringComparer.Ordinal)
+                : features;
     }
 
     /// <summary>The reason a <c>unittest</c> case is skipped whose unit program has no port yet.</summary>
