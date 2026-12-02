@@ -8,7 +8,7 @@ depends-on: [BL-6188, BL-6189]
 touches: [Curl.Conformance.UnitLibrary, Curl.Conformance.UnitTests]
 requirement: none
 created: 2026-12-02
-completed:
+completed: 2026-12-02
 ---
 # BL-6191 — Re-vendor the upstream test data at curl-8_23_0
 
@@ -49,7 +49,11 @@ new cases pass here. Update `Update-UpstreamTestData.ps1`'s help example to `cur
 
 ## Notes
 
-Re-vendored at curl-8_23_0 (2138 test files; test1850 gone). No listed case left the ratchet: none was removed and none failed. 13 added cases that pass were appended to PassingUpstreamCases.txt, so no Fix task was needed. Also updated VendoredTestFileCount, the vendored README tag and the script help.
+Re-vendored at curl-8_23_0 (2138 test files; test1850 gone), cherry-picked from the first claim's branch factory/BL-6191-lane-1-20261202-091406; also VendoredTestFileCount, the vendored README tag and the script help.
+
+Second claim: after the rebase 266 conformance tests failed. Cause 1 (most of them): from 8.23.0 runtests.pl gives a case with no `<tool>` the program its keyword names (`libtest` -> `lib<n>`, `unittest` -> `unit<n>`, `tunittest` -> `tool<n>`; docs/tests/FILEFORMAT.md), and upstream dropped those `<tool>` lines. Fixed in the harness by `UpstreamDefaultTool.WithDefaultTool`, applied in `UpstreamCaseRunner.RunAsync` after parsing (`UpstreamDefaultToolTests`). No ADR: it follows upstream's documented runner. Measure-CodeQuality for Curl.Conformance.UnitLibrary: 0 failing members.
+
+Cause 2: 18 listed cases changed expectations in 8.23.0 and now fail; they left PassingUpstreamCases.txt with Fix tasks filed: BL-6196 (33, 426, 1001, 1041: HTTP upload resume), BL-6197 (31, 414: cookies), BL-6198 (750, 1428: proxy CONNECT), BL-6199 (970, 972: --write-out json), BL-6200 (804: IMAP), BL-6201 (319: exit 18), BL-6202 (1481, 1554, 1605, 1627, 1662: libtest and unit ports), BL-6203 (428 blank-env, 1683 Debug; their rows also left the SetenvCase and PerlCheckCase IsMeasuredNotSkipped tests). Added cases that pass: the first claim's 13 plus 1705 and 4644. Fast tests green in all 115 test projects; the change is platform-neutral (no paths, OS text or certificates), which covers CI on Linux and macOS.
 
 ## Log
 
@@ -57,3 +61,4 @@ Re-vendored at curl-8_23_0 (2138 test files; test1850 gone). No listed case left
 - 2026-12-02: Backlog -> Doing. Criteria at claim: fa28158d 786e4fab 9f02f8d2 44447f62.
 - 2026-12-02: Doing -> Backlog. Lane 1 could not integrate: fast tests failed twice (Curl.Conformance.UnitTests: test33, test31, test319, test428 and 209 more; then Curl.Conformance.UnitTests: test33, test31, test319, test428 and 209 more), and still fast tests failed twice (Curl.Conformance.UnitTests: test33, test31, test319, test428 and 209 more; then Curl.Conformance.UnitTests: test31, test33, test319, test428 and 209 more) after a repair run after rebasing onto the other lanes' work. The work is on branch factory/BL-6191-lane-1-20261202-091406; start with git cherry-pick --no-commit factory/BL-6191-lane-1-20261202-091406 and fix it.
 - 2026-12-02: Backlog -> Doing. Criteria at claim: fa28158d 786e4fab 9f02f8d2 44447f62.
+- 2026-12-02: Doing -> Done. Upstream test data re-vendored at curl-8_23_0; the harness defaults <tool> from the libtest/unittest/tunittest keywords; ratchet green with 18 changed cases filed as BL-6196 to BL-6203

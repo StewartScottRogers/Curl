@@ -1,0 +1,33 @@
+---
+id: BL-6197
+title: Fix cookie handling to match curl 8.23.0 (upstream 31, 414)
+priority: Normal
+assignee: Claude
+pipeline: feature
+depends-on: [BL-6191]
+touches: [Curl.Cookies.UnitLibrary, Curl.Cookies.UnitTests, Curl.Conformance.UnitTests/PassingUpstreamCases.txt]
+requirement: none
+created: 2026-12-02
+completed:
+---
+# BL-6197 — Fix cookie handling to match curl 8.23.0 (upstream 31, 414)
+
+## Goal
+
+Curl's cookie engine behaves as curl 8.23.0's, and upstream cases 31 and 414 pass again.
+
+## Context
+
+BL-6191 re-vendored the upstream test data at `curl-8_23_0` and took upstream cases 31, 414 off `PassingUpstreamCases.txt` because their expectations changed in 8.23.0. test31's cookie jar differs at line 11 (`test31.curl` entry); test414 expects no `Cookie: second=originaltoken` header on its second request. Measure real curl 8.23.0 with `Record-CurlExchange.ps1` before pinning output; the touches are a best guess from the symptom, widen them as the lane rules allow.
+
+## Acceptance criteria
+
+- [ ] Upstream cases 31, 414 pass and are back on `PassingUpstreamCases.txt`.
+- [ ] Each fix has a focused unit test in the fixed library's own `.UnitTests` project (ADR-0482).
+- [ ] `dotnet build` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+
+## Notes
+
+## Log
+
+- 2026-12-02: Created.
