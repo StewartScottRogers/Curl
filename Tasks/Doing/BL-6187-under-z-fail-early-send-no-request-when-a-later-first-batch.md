@@ -36,3 +36,4 @@ those `-w` lines in CR LF.
 ## Log
 
 - 2026-11-29: Created.
+- 2026-12-02: Backlog -> Doing. Criteria at claim: dd6310d0 77cad2e3 3d836d5e.
