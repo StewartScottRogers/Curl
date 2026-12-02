@@ -10,7 +10,7 @@ namespace Curl.Original.Protocol.Http;
 /// <remarks>
 /// With no offset, or an offset of 0, the source is sent from its position. Any other offset, and
 /// <c>-C -</c>, fail with exit 43 <c>HTTP upload cannot be resumed</c> once connected, before a
-/// byte is sent (decided under ADR-1530; curl 8.22.0 resumed such uploads with a
+/// byte is sent (decided under ADR-1531; curl 8.22.0 resumed such uploads with a
 /// <c>Content-Range</c>).
 /// </remarks>
 internal sealed class HttpUploadResume

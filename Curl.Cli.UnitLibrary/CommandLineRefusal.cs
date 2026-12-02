@@ -353,7 +353,7 @@ public sealed class CommandLineRefusal
     /// <see cref="TryHelpLine"/>; it exits 43.
     /// </summary>
     /// <remarks>
-    /// Upstream test426 (curl 8.23.0, ADR-1530): <c>-d foobar -C 3</c> exits 43 with that message; curl 8.22.0 said
+    /// Upstream test426 (curl 8.23.0, ADR-1531): <c>-d foobar -C 3</c> exits 43 with that message; curl 8.22.0 said
     /// <c>cannot mix --continue-at with --data</c> and exited 2. <c>-s</c> without <c>-S</c> hides the line;
     /// <c>-C 0</c>, <c>-C -</c> and <c>-G</c> are accepted.
     /// </remarks>

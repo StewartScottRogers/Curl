@@ -28,7 +28,7 @@ BL-6191 re-vendored the upstream test data at `curl-8_23_0` and took upstream ca
 
 ## Notes
 
-Decided by Claude under Stewart's delegation, ADR-1530. Only curl 8.22.0 was available, so the upstream 8.23.0 expectations are the pin. `-T` with `-C N` or `-C -` fails exit 43 once connected (HttpUploadResume); `-d`/`-F` with `-C N` is refused at setup with the same message (CommandLineRefusal.ContinueAtWithBody); the Digest/NTLM probe sends `Content-Range: bytes R/0`. Touches widened to the CLI, Console and Engine tests that pinned the old exit 2 and resume behaviour (no other Doing task names them). Linux/macOS: no platform-dependent output. Measure-CodeQuality for the Http and Cli libraries: 0 failing members.
+Decided by Claude under Stewart's delegation, ADR-1531. Only curl 8.22.0 was available, so the upstream 8.23.0 expectations are the pin. `-T` with `-C N` or `-C -` fails exit 43 once connected (HttpUploadResume); `-d`/`-F` with `-C N` is refused at setup with the same message (CommandLineRefusal.ContinueAtWithBody); the Digest/NTLM probe sends `Content-Range: bytes R/0`. Touches widened to the CLI, Console and Engine tests that pinned the old exit 2 and resume behaviour (no other Doing task names them). Linux/macOS: no platform-dependent output. Measure-CodeQuality for the Http and Cli libraries: 0 failing members.
 
 ## Log
 

@@ -1,4 +1,4 @@
-# ADR-1530: HTTP upload resume fails with exit 43 `HTTP upload cannot be resumed`, as curl 8.23.0 does
+# ADR-1531: HTTP upload resume fails with exit 43 `HTTP upload cannot be resumed`, as curl 8.23.0 does
 
 - Status: Accepted
 - Date: 2026-12-02
