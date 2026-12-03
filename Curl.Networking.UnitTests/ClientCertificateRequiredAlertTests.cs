@@ -117,10 +117,13 @@ public sealed class ClientCertificateRequiredAlertTests
         }
     }
 
+    // Each call mints a new key, so the subject carries a unique suffix: the Windows chain engine
+    // caches certificates by name, and a name reused with a new key from an earlier run makes
+    // X509Chain.Build throw "An unknown chain building error occurred" (BL-6275).
     private static X509Certificate2 CreateAuthority(string subject, X509Certificate2? issuer)
     {
         using var key = RSA.Create(2048);
-        var request = new CertificateRequest(subject, key, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
+        var request = new CertificateRequest($"{subject} {Guid.NewGuid():N}", key, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
         request.CertificateExtensions.Add(new X509BasicConstraintsExtension(true, false, 0, true));
         request.CertificateExtensions.Add(new X509KeyUsageExtension(X509KeyUsageFlags.KeyCertSign, true));
         if (issuer is null)
