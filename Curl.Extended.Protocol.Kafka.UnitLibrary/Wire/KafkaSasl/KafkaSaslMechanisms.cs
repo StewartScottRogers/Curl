@@ -8,6 +8,9 @@ internal static class KafkaSaslMechanisms
     /// <summary>RFC 4616 PLAIN, the mechanism the client tries first.</summary>
     internal const string Plain = "PLAIN";
 
+    /// <summary>RFC 7628 OAUTHBEARER, the mechanism <c>--oauth2-bearer</c> uses (KIP-255).</summary>
+    internal const string OAuthBearer = "OAUTHBEARER";
+
     /// <summary>RFC 7677 SCRAM-SHA-256.</summary>
     internal const string ScramSha256 = "SCRAM-SHA-256";
 

@@ -11,7 +11,7 @@ namespace Curl.Extended.Protocol.Kafka.Client;
 /// is the body, otherwise it consumes the partition from the offset to its end. It asks the URL's broker for Metadata
 /// first and, when another broker leads the partition, connects to that leader instead (ADR-1080); a produce whose
 /// leader moves to another broker during its retries connects to the new leader (ADR-1377). With
-/// <c>--user</c> it authenticates every connection with SASL before its first request: PLAIN, or SCRAM-SHA-512 or SCRAM-SHA-256 on a new connection when the broker does not enable PLAIN but offers one (ADR-1082, ADR-1317). The exchange
+/// <c>--user</c> (or, with no <c>--user</c>, <c>--oauth2-bearer</c> over SASL OAUTHBEARER, BL-6245) it authenticates every connection with SASL before its first request: PLAIN, or SCRAM-SHA-512 or SCRAM-SHA-256 on a new connection when the broker does not enable PLAIN but offers one (ADR-1082, ADR-1317). The exchange
 /// itself is <see cref="KafkaClientFlow"/>.
 /// </summary>
 /// <param name="connector">Opens the connection to the broker.</param>
@@ -159,6 +159,10 @@ internal sealed class KafkaProtocolHandler(IConnector connector, Func<string>? n
                         state.Mechanism.Value = offered;
                         return TransferResult.Success(0);
                     }
+                }
+                else if (context.Http?.BearerToken is { Length: > 0 } token)
+                {
+                    await flow.AuthenticateBearerAsync(token).ConfigureAwait(false);
                 }
 
                 await exchange(flow).ConfigureAwait(false);

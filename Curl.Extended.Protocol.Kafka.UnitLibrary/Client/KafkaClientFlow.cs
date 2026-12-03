@@ -6,7 +6,7 @@ using Curl.Protocol.Abstractions;
 namespace Curl.Extended.Protocol.Kafka.Client;
 
 /// <summary>
-/// The Kafka exchange over any byte transport (ADR-1076, ADR-1080, ADR-1082): SASL (PLAIN, SCRAM-SHA-256 or SCRAM-SHA-512) when the transfer has
+/// The Kafka exchange over any byte transport (ADR-1076, ADR-1080, ADR-1082): SASL (PLAIN, SCRAM-SHA-256, SCRAM-SHA-512 or OAUTHBEARER) when the transfer has
 /// credentials, Metadata v4 to find the partition's leader, then
 /// Produce v3 of one record and its acknowledgement, or Fetch v4 from an offset, writing each record's value and a line
 /// feed to the output and fetching again until the partition's high watermark. A topic or partition error, a malformed
@@ -52,6 +52,22 @@ internal sealed class KafkaClientFlow(IConnection transport, Stream output, ITra
 
         await ScramAsync(credentials, mechanism).ConfigureAwait(false);
         return null;
+    }
+
+    /// <summary>
+    /// Authenticates with OAUTHBEARER (RFC 7628, KIP-255) for <c>--oauth2-bearer</c>: SaslHandshake v1 naming it, then SaslAuthenticate v0
+    /// carrying the token. A broker that does not enable OAUTHBEARER, or refuses the token, ends with exit 67.
+    /// </summary>
+    internal async ValueTask AuthenticateBearerAsync(string token)
+    {
+        ReadOnlyMemory<byte> handshakeBody = await ExchangeAsync("SaslHandshake", id => KafkaSaslRequests.Handshake(id, KafkaSaslMechanisms.OAuthBearer)).ConfigureAwait(false);
+        KafkaSaslHandshakeResponse handshake = Decoded(() => KafkaSaslResponses.ReadHandshake(handshakeBody));
+        if (handshake.ErrorCode != 0)
+        {
+            throw new KafkaClientException(CurlExitCode.LoginDenied, KafkaSaslMessages.OAuthBearerNotEnabled(handshake.Mechanisms));
+        }
+
+        await SendAuthenticateAsync(id => KafkaSaslRequests.AuthenticateOAuthBearer(id, token), KafkaSaslMechanisms.OAuthBearer).ConfigureAwait(false);
     }
 
     private async ValueTask ScramAsync(System.Net.NetworkCredential credentials, string mechanism)

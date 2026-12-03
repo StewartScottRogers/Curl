@@ -39,6 +39,13 @@ internal static class KafkaSaslRequests
     /// </summary>
     internal static byte[] PlainMessage(string userName, string password) => Encoding.UTF8.GetBytes($"\0{userName}\0{password}");
 
+    /// <summary>Gives SaslAuthenticate v0 carrying <see cref="OAuthBearerMessage"/> for <paramref name="token"/>.</summary>
+    internal static byte[] AuthenticateOAuthBearer(int correlationId, string token) =>
+        Framed(Header(AuthenticateApiKey, AuthenticateVersion, correlationId).Bytes(OAuthBearerMessage(token)));
+
+    /// <summary>Gives RFC 7628's OAUTHBEARER client message in UTF-8: <c>n,,</c>, SOH, <c>auth=Bearer </c> and <paramref name="token"/>, SOH, SOH.</summary>
+    internal static byte[] OAuthBearerMessage(string token) => Encoding.UTF8.GetBytes($"n,,\u0001auth=Bearer {token}\u0001\u0001");
+
     private static KafkaWriter Header(short apiKey, short apiVersion, int correlationId) =>
         new KafkaWriter().Int16(apiKey).Int16(apiVersion).Int32(correlationId).String(KafkaRequests.ClientId);
 

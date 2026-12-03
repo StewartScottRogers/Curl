@@ -8,7 +8,7 @@ depends-on: []
 touches: [Curl.Extended.Protocol.Kafka.UnitLibrary/Client/KafkaProtocolHandler.cs, Curl.Extended.Protocol.Kafka.UnitLibrary/Client/KafkaClientFlow.cs, Curl.Extended.Protocol.Kafka.UnitLibrary/Wire/KafkaSasl/KafkaSaslMechanisms.cs, Curl.Extended.Protocol.Kafka.UnitTests/KafkaOAuthBearerTests.cs]
 requirement: none
 created: 2026-12-02
-completed:
+completed: 2026-12-03
 ---
 # BL-6245 — Fix fitness finding EXT-138: kafka ignores --oauth2-bearer: against an OAUTHBEARER-only broker it fails with exit 56 instead of authenticating or refusing clearly
 
@@ -38,15 +38,18 @@ The `touches` above are the review's "Likely location" files (checked to exist) 
 
 ## Acceptance criteria
 
-- [ ] the repro produces the record and exits 0, or exits 67 with a message naming OAUTHBEARER / `--oauth2-bearer`.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Curl.Extended.Protocol.Kafka.UnitTests/KafkaOAuthBearerTests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] `curl --ai-help` stays right for the option whose behaviour changes (BL-911).
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] the repro produces the record and exits 0, or exits 67 with a message naming OAUTHBEARER / `--oauth2-bearer`.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Curl.Extended.Protocol.Kafka.UnitTests/KafkaOAuthBearerTests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] `curl --ai-help` stays right for the option whose behaviour changes (BL-911).
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+Fixed: with --oauth2-bearer and no -u, kafka now logs in with SASL OAUTHBEARER (RFC 7628 message, SaslHandshake v1 + SaslAuthenticate v0) before Metadata/Produce; a broker not enabling it ends exit 67 "Kafka broker does not enable SASL OAUTHBEARER for --oauth2-bearer, it enables: ...". -u still wins. Own 20-line builder, since Curl.Authentication is not reachable from an extension. Not run against the Strimzi+Keycloak broker (no Docker here); verified against a scripted broker. Measured: Kafka.UnitTests 290 passed (7 new); Composition 84, Abstractions 118, Console 3594, Conformance.Extended 1737 passed; dotnet build -warnaserror clean; Measure-CodeQuality.ps1 -Library Curl.Extended.Protocol.Kafka.UnitLibrary: 0 failing members. Updated KafkaExtension description (--extended-help) and the library CLAUDE.md; curl --ai-help covers no kafka option text.
 
 ## Log
 
 - 2026-12-02: Created.
 - 2026-12-03: Backlog -> Doing. Criteria at claim: c65a31e7 5f55d629 06ae493a 1e5edaba efc6e1b7.
+- 2026-12-03: Doing -> Done. Fixed and tested; kafka --oauth2-bearer uses SASL OAUTHBEARER
