@@ -1,3 +1,4 @@
+using System.Diagnostics.Tracing;
 using System.Runtime.ExceptionServices;
 
 namespace Curl.Engine;
@@ -264,37 +265,70 @@ public sealed class MultiCallbackQueueTests
     // A transfer asking for a callback blocks its thread-pool thread until a perform runs the callback, and the
     // perform runs on the pool too. Blocked on an event the pool could not see, more callers than it had threads
     // were started only as its starvation check added one thread every half second or slower, so the HTTP/2 multi
-    // upstream cases stalled past 20 seconds on a four-core runner (BL-6294). Seen as blocking, they are started at once.
+    // upstream cases stalled past 20 seconds on a four-core runner (BL-6294). Seen as blocking, the pool adds threads
+    // for them at once. The check is which of the pool's two ways added the threads - its runtime events name a
+    // cooperative-blocking adjustment only for a wait it saw - not how long they took, which depends on the
+    // machine's load (BL-6298). The pool adds threads for a wait it sees only below the GC's high-memory load, so the
+    // project file tells it to ignore memory load. The perform starts only once every caller is blocked in the queue.
     [TestMethod]
     [DoNotParallelize]
-    public async Task Run_MoreCallersOnThePoolThanItHasThreads_ThePoolStartsThemAllSoonAndThePerformRunsEach()
+    public async Task Run_MoreCallersOnThePoolThanItHasThreads_ThePoolAddsThreadsBecauseItSeesThemBlockedAndThePerformRunsEach()
     {
+        using ThreadPoolAdjustmentListener adjustments = new();
         MultiCallbackQueue queue = new();
         ThreadPool.GetMinThreads(out int startedAtOnce, out _);
         int callerCount = Math.Max(ThreadPool.ThreadCount, startedAtOnce) + StarvedCallers;
-        var elapsed = System.Diagnostics.Stopwatch.StartNew();
         Task<int>[] callers = [.. Enumerable.Range(0, callerCount).Select(_ => Task.Run(() => queue.Run(() => 1, CancellationToken.None)))];
-        Task perform = Task.Run(async () =>
+
+        bool allBlockedAtOnce = SpinWait.SpinUntil(() => queue.QueuedCount == callerCount, Limit);
+        Task<int[]> allRun = Task.WhenAll(callers);
+        while (allBlockedAtOnce && !allRun.IsCompleted)
         {
-            while (!Task.WhenAll(callers).IsCompleted)
-            {
-                queue.RunQueued();
-                await Task.Yield();
-            }
-        });
+            queue.RunQueued();
+        }
 
-        await perform.WaitAsync(Limit);
-        elapsed.Stop();
-
-        Assert.AreEqual(callerCount, (await Task.WhenAll(callers)).Sum());
-        Assert.IsLessThan(StarvedCallersLimit, elapsed.Elapsed, $"{callerCount} callers took {elapsed.Elapsed.TotalSeconds:0.0} s: the pool did not see them blocked");
+        Assert.IsTrue(allBlockedAtOnce, $"only {queue.QueuedCount} of {callerCount} callers were blocked in the queue at once");
+        Assert.AreEqual(callerCount, (await allRun.WaitAsync(Limit)).Sum());
+        Assert.IsTrue(
+            SpinWait.SpinUntil(() => adjustments.CooperativeBlockingAdjustments > 0, Limit),
+            "the thread pool added no thread because it saw a caller blocked: only its starvation check started them");
     }
 
-    // Callers beyond the threads the pool has or starts without waiting: unseen, each needs a starvation step of
-    // half a second or more, 8 seconds or more in all.
+    // Callers beyond the threads the pool has or starts without waiting, so the pool must add threads to start them.
     private const int StarvedCallers = 16;
 
-    private static readonly TimeSpan StarvedCallersLimit = TimeSpan.FromSeconds(6);
+    /// <summary>
+    /// Counts the thread pool's thread-count adjustments made because a pool thread blocked in a wait the pool can see
+    /// (reason <c>CooperativeBlocking</c> of the runtime's <c>ThreadPoolWorkerThreadAdjustmentAdjustment</c> event), as
+    /// opposed to those its starvation check or hill climbing makes.
+    /// </summary>
+    private sealed class ThreadPoolAdjustmentListener : EventListener
+    {
+        private const string RuntimeEventSourceName = "Microsoft-Windows-DotNETRuntime";
+        private const EventKeywords ThreadingKeyword = (EventKeywords)0x10000;
+        private const uint CooperativeBlockingReason = 8;
+        private int cooperativeBlockingAdjustments;
+
+        public int CooperativeBlockingAdjustments => Volatile.Read(ref cooperativeBlockingAdjustments);
+
+        protected override void OnEventSourceCreated(EventSource eventSource)
+        {
+            if (eventSource.Name == RuntimeEventSourceName)
+            {
+                EnableEvents(eventSource, EventLevel.Informational, ThreadingKeyword);
+            }
+        }
+
+        protected override void OnEventWritten(EventWrittenEventArgs eventData)
+        {
+            if (eventData.EventName == "ThreadPoolWorkerThreadAdjustmentAdjustment"
+                && eventData.PayloadNames?.IndexOf("Reason") is int reasonIndex and >= 0
+                && Convert.ToUInt32(eventData.Payload![reasonIndex], System.Globalization.CultureInfo.InvariantCulture) == CooperativeBlockingReason)
+            {
+                Interlocked.Increment(ref cooperativeBlockingAdjustments);
+            }
+        }
+    }
 
     // One work item that queues itself again on the pool's shared queue until the load is cancelled.
     private static void KeepThePoolBusy(CancellationToken busy) => ThreadPool.UnsafeQueueUserWorkItem(
