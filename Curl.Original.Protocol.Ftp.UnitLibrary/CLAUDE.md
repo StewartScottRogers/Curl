@@ -78,3 +78,8 @@ keeps the control connection open for a long wait. The reply `STALL` (e.g. `USER
 `GREETING=STALL`) answers nothing, and `-FtpDataHoldMilliseconds` holds a download's data
 connection open after its bytes, to measure a stall (BL-512). `-ListenAddress` with `-Curl wsl.exe`
 measures the Linux (OpenSSL) build from WSL, which cannot reach Windows' loopback (BL-474).
+
+Wildcard names (upstream test2805, BL-6279): a matched file is requested as the directory plus
+`FtpUrlPath.PercentEncode(name)` (curl's `curl_easy_escape`), so the decoding `FtpUrlPath.Parse` does hands the server the
+listed name, a `%` in it included; a listed name holding a `/` is dropped before the match callback is asked, as curl 8.23.0's
+`ftp_pl_insert_finfo` does.

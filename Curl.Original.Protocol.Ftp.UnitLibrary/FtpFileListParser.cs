@@ -91,7 +91,8 @@ public sealed class FtpFileListParser
 
     private void Keep(FtpFileListEntry entry)
     {
-        bool selected = selectsFileName(entry.FileName);
+        // A real file name cannot contain a slash, so curl 8.23.0 drops such an entry before it asks the match callback.
+        bool selected = !entry.FileName.Contains('/') && selectsFileName(entry.FileName);
         bool chainedLink = entry.Target is not null && entry.Target.Contains(ChainedLinkArrow, StringComparison.Ordinal);
         if (selected && !chainedLink)
         {

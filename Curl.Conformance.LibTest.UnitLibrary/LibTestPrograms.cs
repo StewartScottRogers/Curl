@@ -285,6 +285,7 @@ public sealed class LibTestPrograms
         new Lib2504(),
         new Lib2505(),
         new Lib2506(),
+        new Lib2805(),
         new Lib2700(TimeProvider.System),
         new Lib2924(),
         new Lib3010(),
@@ -306,6 +307,8 @@ public sealed class LibTestPrograms
         new Lib3596(),
         new Lib3231(TimeProvider.System),
         new Lib3234(),
+        new Lib3233(),
+        new Lib464(static () => new Lib464DnsServerSocket()),
         new Lib5000(),
         new Lib5004(),
     ]);

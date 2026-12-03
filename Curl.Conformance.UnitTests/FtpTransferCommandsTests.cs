@@ -195,6 +195,35 @@ public sealed class FtpTransferCommandsTests
     }
 
     [TestMethod]
+    [DataRow("someothertext.txt", "Some junk ;-) This file does not really exist.\n")]
+    [DataRow("some%2etxt", "percent in file name.\n")]
+    public async Task TryAnswer_RetrInThePercentDirectory_SendsTheFileCurlAsksForByItsListedName(string name, string expectedData)
+    {
+        List<FtpDataConnection> opened = [];
+        FtpTransferCommands commands = Create(string.Empty, opened);
+        commands.ChangeDirectory("/fully_simulated/percent/");
+        Answer(commands, "EPSV", string.Empty);
+
+        Answer(commands, "RETR", name);
+
+        Assert.AreEqual(expectedData, await ReadToEndAsync(opened[0]));
+    }
+
+    [TestMethod]
+    public async Task TryAnswer_ListInThePercentDirectory_NamesAFileWithAPercentSignAndOneWithASlash()
+    {
+        List<FtpDataConnection> opened = [];
+        FtpTransferCommands commands = Create(string.Empty, opened);
+        commands.ChangeDirectory("/fully_simulated/percent/");
+        Answer(commands, "EPSV", string.Empty);
+
+        Answer(commands, "LIST", string.Empty);
+
+        string listing = await ReadToEndAsync(opened[0]);
+        Assert.Contains(" some%2etxt\r\n", listing);
+        Assert.Contains(" really/special\r\n", listing);
+    }
+    [TestMethod]
     public void TryAnswer_OtherCommand_IsNotATransferCommand()
     {
         bool answered = Create(string.Empty, []).TryAnswer("LPRT", "1", out string answer);

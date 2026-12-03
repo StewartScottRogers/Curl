@@ -195,6 +195,7 @@ public sealed class RtspProtocolHandler(
         {
             RtspSessionState session = sessionState ?? new RtspSessionState();
             session.StartTransfer(requestSettings, connect.IsReused);
+            session.RequestOrigin = OriginOf(context.Url);
             plan = await plan.WithUploadAsync(context.Upload, context.CancellationToken).ConfigureAwait(false);
             TransferResult result = await RequestAsync(connection, context, session).ConfigureAwait(false);
             ReportConnectionEnd(context.Events, target, connect, result, session.ClosesConnection, ReceivedSuccessfully(result));
@@ -410,7 +411,7 @@ public sealed class RtspProtocolHandler(
         RtspReplyHead head = await RtspReplyReader.ReadHeadAsync(connection, session, context.HeaderOutput, events, context.CancellationToken, log, context.MaxFileSize, Frames(session)).ConfigureAwait(false);
         log.ReplyRead(head, session.SessionId);
         session.LastReceivedSequenceNumber = head.SequenceNumber;
-        TransferReport report = ReportOf(head, session, requestSize);
+        TransferReport report = ReportOf(head, session, requestSize) with { RedirectUrl = RtspRedirectLocation.Find(context.Url, head) };
         (string? answerToChallenge, HttpRequestOptions statusOptions) = ChallengeAnswer(context, options, head, authorization);
         if (StatusFailure(head, statusOptions, context.MaxFileSize, events) is { } statusFailure)
         {
@@ -540,12 +541,15 @@ public sealed class RtspProtocolHandler(
             new RtspMethod(plan.MethodName),
             plan.Target,
             session.NextSequenceNumber,
-            session.SessionId,
+            session.SessionIdToSend(options.SendsCredentialsToOtherOrigins),
             plan.SendsRange ? RtspRequestFormatter.RangeValue(context.ResumeFrom, context.RangeText) : null,
             options,
             authorization,
             plan,
             context.TimeCondition);
+
+    /// <summary>The origin curl's <c>Curl_peer_equal</c> compares: scheme, host and port.</summary>
+    private static string OriginOf(CurlUrl url) => $"{url.Scheme}://{url.Host}:{url.Port}";
 
     private string? Authorization(ITransferContext context, HttpRequestOptions options, IReadOnlyList<string> challenges) =>
         authenticator.CreateAuthorization(

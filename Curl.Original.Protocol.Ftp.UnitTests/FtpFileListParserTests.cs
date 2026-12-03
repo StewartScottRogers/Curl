@@ -81,6 +81,19 @@ public sealed class FtpFileListParserTests
     }
 
     [TestMethod]
+    public void Read_EntryWithASlashInItsName_IsDroppedWithoutAskingWhetherItsNameIsSelected()
+    {
+        List<string> asked = [];
+
+        FtpFileListParser parser = Parse(
+            "-rw-rw-rw-    1 ftp-default ftp-default      19 Jan 17 11:01 really/special\r\n-rw-r--r--    1 ftp-default ftp-default      22 Apr 17 11:01 some%2etxt\r\n",
+            name => { asked.Add(name); return true; });
+
+        Assert.IsNull(parser.Failure);
+        CollectionAssert.AreEqual(new[] { "some%2etxt" }, asked);
+        CollectionAssert.AreEqual(new[] { "some%2etxt" }, parser.Entries.Select(entry => entry.FileName).ToArray());
+    }
+    [TestMethod]
     public void Read_ListingFedOneByteAtATime_ReadsTheSameEntries()
     {
         FtpFileListParser parser = new(_ => true, runsOnWindows: true);

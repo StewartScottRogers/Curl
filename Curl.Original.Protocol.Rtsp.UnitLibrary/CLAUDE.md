@@ -46,3 +46,9 @@ session-ID refusal in 8.22.0.
 Reply bodies (BL-2789): a libcurl `DESCRIBE` or `GET_PARAMETER` writes its reply body to the body
 output (the libcurl write callback), the kinds `lib/rtsp.c`'s `rtsp_do` clears `no_body` for
 (`RtspRequestPlan.WritesReplyBody`), and a libcurl `OPTIONS` unless `CURLOPT_NOBODY` is set (BL-6293); every other kind and the tool's `OPTIONS *` read and discard it.
+
+Redirects (upstream test3233, BL-6279): a reply's first non-empty `Location` is the report's `RedirectUrl`
+(`RtspRedirectLocation`: an absolute value as sent, any other resolved against the request URL), so
+`CURLOPT_FOLLOWLOCATION` follows it. `RtspSessionState` remembers the origin (scheme, host and port) a session ID was
+learned from, and a request to another origin sends no `Session` header unless `SendsCredentialsToOtherOrigins`
+(`CURLOPT_UNRESTRICTED_AUTH`) is set, as `rtsp_do` in curl 8.23.0; an ID the caller set carries no origin and goes everywhere.

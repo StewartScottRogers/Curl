@@ -132,6 +132,29 @@ internal sealed record FtpUrlPath(IReadOnlyList<string> Directories, string File
         return new FtpUrlPath([], fileName.Length == 0 ? string.Empty : path, listArgument);
     }
 
+    private static readonly System.Buffers.SearchValues<char> Unreserved = System.Buffers.SearchValues.Create("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~");
+
+    /// <summary>
+    /// Percent-encodes a listed file name as <c>curl_easy_escape</c> does, for <c>wc_statemach</c>
+    /// to append to the wildcard's directory: every byte but <c>A-Z a-z 0-9 - . _ ~</c> becomes
+    /// <c>%XX</c>, so the decoding <see cref="Parse" /> does hands the server the listed name,
+    /// a <c>%</c> in it included (upstream test2805).
+    /// </summary>
+    /// <param name="fileName">The listed file name, one byte per <see cref="char" />.</param>
+    /// <returns>The name as a URL path segment.</returns>
+    public static string PercentEncode(string fileName)
+    {
+        var encoded = new StringBuilder(fileName.Length);
+        foreach (char character in fileName)
+        {
+            _ = Unreserved.Contains(character)
+                ? encoded.Append(character)
+                : encoded.Append('%').Append(((byte)character).ToString("X2", System.Globalization.CultureInfo.InvariantCulture));
+        }
+
+        return encoded.ToString();
+    }
+
     private static string PercentDecode(string segment)
     {
         byte[] encoded = Encoding.UTF8.GetBytes(segment);

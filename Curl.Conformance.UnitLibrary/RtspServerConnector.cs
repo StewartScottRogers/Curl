@@ -27,6 +27,8 @@ public sealed class RtspServerConnector(UpstreamTestCase testCase, IConnector ba
 
     private readonly SwsServerRecording recording = new();
 
+    private readonly RtspBounceMemory bounce = new();
+
     /// <summary>Every request byte a client wrote, as rtspd's protocol dump holds them.</summary>
     public ReadOnlyMemory<byte> ReceivedBytes => recording.Bytes;
 
@@ -43,7 +45,7 @@ public sealed class RtspServerConnector(UpstreamTestCase testCase, IConnector ba
     /// <returns>The connection's result.</returns>
     public ValueTask<ConnectResult> ConnectAsync(ConnectTarget target, CancellationToken cancellationToken) =>
         target.Port == RtspPort
-            ? ValueTask.FromResult(ConnectResult.Connected(new RtspServerConnection(testCase, recording)
+            ? ValueTask.FromResult(ConnectResult.Connected(new RtspServerConnection(testCase, recording, bounce)
             {
                 RemoteEndPoint = new IPEndPoint(LoopbackAddress.For(target.Host), target.Port),
             }))

@@ -27,6 +27,11 @@ internal static class FtpSimulatedDirectories
         + "-rw-r--r--    1 ftp-default ftp-default      47 Apr 27 11:01 someothertext.txt\r\n"
         + "drwxr-xrwx    2 ftp-default ftp-default    4096 Apr 23  3:12 weirddir.txt\r\n";
 
+    private const string PercentListing =
+        "-rw-r--r--    1 ftp-default ftp-default      47 Apr 27 11:01 someothertext.txt\r\n"
+        + "-rw-r--r--    1 ftp-default ftp-default      22 Apr 17 11:01 some%2etxt\r\n"
+        + "-rw-rw-rw-    1 ftp-default ftp-default      19 Jan 17 11:01 really/special\r\n";
+
     private const string DosListing =
         "04-27-10  05:12AM       <DIR>          .\r\n"
         + "04-23-10  03:12AM       <DIR>          ..\r\n"
@@ -45,6 +50,7 @@ internal static class FtpSimulatedDirectories
     {
         ["/fully_simulated/UNIX/"] = UnixListing,
         ["/fully_simulated/DOS/"] = DosListing,
+        ["/fully_simulated/percent/"] = PercentListing,
     };
 
     // directories.pm gives content only to the regular files; any other name it lists has none.
@@ -56,6 +62,8 @@ internal static class FtpSimulatedDirectories
         ["empty_file.dat"] = string.Empty,
         ["file.txt"] = "This is content of file \"file.txt\"\n",
         ["someothertext.txt"] = "Some junk ;-) This file does not really exist.\n",
+        ["some%2etxt"] = "percent in file name.\n",
+        ["really/special"] = "slash in the name \n",
     };
 
     /// <summary>Whether ftpserver.pl serves the directory from these lists: its <c>/^\/fully_simulated/</c>.</summary>

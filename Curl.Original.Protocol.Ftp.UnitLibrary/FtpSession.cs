@@ -1134,7 +1134,7 @@ internal sealed class FtpSession(
 
         TransferResult? ended = answer == FtpChunkBeginAnswer.Skip || entry.FileType != FtpFileType.File
             ? null
-            : await DownloadMatchAsync(directory + entry.FileName, method, entry.Size).ConfigureAwait(false);
+            : await DownloadMatchAsync(directory + FtpUrlPath.PercentEncode(entry.FileName), method, entry.Size).ConfigureAwait(false);
         hooks.EndChunk();
         return ended;
     }

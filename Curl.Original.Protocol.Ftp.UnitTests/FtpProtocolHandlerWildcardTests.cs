@@ -240,6 +240,35 @@ public sealed class FtpProtocolHandlerWildcardTests
         Assert.AreEqual(FtpChunkEndAnswer.CarryOn, FtpDownloadEveryMatch.Instance.EndChunk());
     }
 
+    [TestMethod]
+    public async Task ExecuteAsync_MatchNamedWithAPercentSign_IsRequestedByItsListedNameAndASlashNameIsNeverOffered()
+    {
+        const string percentListing =
+            "-rw-r--r-- 1 u g 3 Jan 11 10:00 some%2etxt\r\n"
+            + "-rw-r--r-- 1 u g 9 Jan 11 10:00 really/special\r\n"
+            + "-rw-r--r-- 1 u g 2 Jan 11 10:00 a b.txt\r\n";
+        var hooks = new RecordingWildcardHooks();
+
+        WildcardRun run = await RunAsync(
+            hooks,
+            Listed + Passive + TypeSet + Opened + Complete + Passive + Opened + Complete + Bye,
+            [percentListing, "abc", "xy"],
+            "ftp://127.0.0.1:47380/d/*");
+
+        Assert.AreEqual(ListedSent + "EPSV\r\nTYPE I\r\nRETR some%2etxt\r\nEPSV\r\nRETR a b.txt\r\nQUIT\r\n", run.Sent);
+        Assert.AreEqual("abcxy", run.OutputText);
+        CollectionAssert.AreEqual((string[])["match some%2etxt", "match a b.txt", "begin some%2etxt 2", "end", "begin a b.txt 1", "end"], hooks.Calls);
+    }
+
+    [TestMethod]
+    [DataRow("a-b.c_d~e9Z", "a-b.c_d~e9Z")]
+    [DataRow("some%2etxt", "some%252etxt")]
+    [DataRow("a b/c", "a%20b%2Fc")]
+    [DataRow("caf\u00e9", "caf%E9")]
+    public void PercentEncode_EscapesEveryByteCurlEasyEscapeEscapes(string name, string expected)
+    {
+        Assert.AreEqual(expected, FtpUrlPath.PercentEncode(name));
+    }
     private static async Task<WildcardRun> RunAsync(
         IFtpWildcardHooks hooks,
         string replies,

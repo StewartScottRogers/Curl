@@ -65,6 +65,21 @@ public sealed class RtspSessionState
     /// </summary>
     public void ForgetSessionId() => SessionId = null;
 
+    /// <summary>Gets the origin (scheme, host and port) of the request the kept session ID was learned from, or <see langword="null" /> when it was set rather than learned.</summary>
+    internal string? SessionOrigin { get; private set; }
+
+    /// <summary>Gets the origin (scheme, host and port) of the request in flight, which a session ID learned from its reply belongs to.</summary>
+    internal string? RequestOrigin { get; set; }
+
+    /// <summary>
+    /// Gives the session ID the request in flight may carry, as curl 8.23.0's <c>rtsp_do</c> decides: a session ID learned from
+    /// another origin is not sent here unless <c>CURLOPT_UNRESTRICTED_AUTH</c> allows it (upstream test3233).
+    /// </summary>
+    /// <param name="allowsOtherOrigins">Whether credentials may go to another origin (<c>--location-trusted</c>).</param>
+    /// <returns>The session ID, or <see langword="null" /> when there is none or it belongs to another origin.</returns>
+    internal string? SessionIdToSend(bool allowsOtherOrigins) =>
+        SessionOrigin is not null && !allowsOtherOrigins && SessionOrigin != RequestOrigin ? null : SessionId;
+
     /// <summary>
     /// Gets a value indicating whether a reply has made curl close the connection after the
     /// transfer instead of keeping it, as a <c>Content-Length</c> too large for 64 bits does
@@ -187,6 +202,7 @@ public sealed class RtspSessionState
         if (SessionId is null)
         {
             SessionId = id;
+            SessionOrigin = RequestOrigin;
         }
         else if (SessionId != id)
         {

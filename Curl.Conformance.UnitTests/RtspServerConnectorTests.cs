@@ -49,6 +49,20 @@ public sealed class RtspServerConnectorTests
     }
 
     [TestMethod]
+    public async Task ReplyWithSwsbounce_AnswersTheNextRequestOnANewConnectionWithThePartAfterIt()
+    {
+        UpstreamTestCase testCase = ParsedTestCase.From("<reply>\n<data>\n302 swsbounce swsclose\n</data>\n<data1>\nok swsclose\n</data1>\n</reply>\n");
+        RtspServerConnector rtsp = new(testCase, new SwsHttpServerConnector(testCase, TimeProvider.System));
+        IConnection first = (await rtsp.ConnectAsync(new ConnectTarget("127.0.0.1", RtspServerConnector.RtspPort, false), CancellationToken.None)).Connection!;
+        IConnection second = (await rtsp.ConnectAsync(new ConnectTarget("127.0.0.1", RtspServerConnector.RtspPort, false), CancellationToken.None)).Connection!;
+
+        await first.WriteAsync("OPTIONS rtsp://h/3233 RTSP/1.0\r\n\r\n"u8.ToArray(), CancellationToken.None);
+        await second.WriteAsync("OPTIONS rtsp://h/3233 RTSP/1.0\r\n\r\n"u8.ToArray(), CancellationToken.None);
+
+        Assert.AreEqual("302 swsbounce swsclose\n", await ReadToEndAsync(first));
+        Assert.AreEqual("ok swsclose\n", await ReadToEndAsync(second));
+    }
+    [TestMethod]
     public async Task ReplyWithSwsclose_ClosesTheConnectionOnceRead()
     {
         (_, IConnection connection) = await ConnectAsync(Parts);
