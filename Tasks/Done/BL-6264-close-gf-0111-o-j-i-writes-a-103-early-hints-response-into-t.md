@@ -8,7 +8,7 @@ depends-on: []
 touches: [Curl.Console, Curl.Console.UnitTests]
 requirement: none
 created: 2026-12-02
-completed:
+completed: 2026-12-02
 ---
 # BL-6264 — Close GF-0111: -O -J -i writes a 103 Early Hints response into the URL-named file, overwriting an existing file, instead of exiting 23
 
@@ -36,13 +36,16 @@ In Curl.Console/RemoteHeaderNameStream.cs, do not open the output file for a 1xx
 
 ## Acceptance criteria
 
-- [ ] `behaviour:test3037`: Curl answers what curl 8.23.0 answers, `reference curl exits 23; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `dotnet build -warnaserror` is clean and the fast tests (`dotnet test --filter "TestCategory!=Integration"`) are green.
-- [ ] When an option is added or changed, `curl --ai-help` is kept right (CLAUDE.md).
+- [x] `behaviour:test3037`: Curl answers what curl 8.23.0 answers, `reference curl exits 23; stdout 0 bytes: `, so the item measures `match`.
+- [x] `dotnet build -warnaserror` is clean and the fast tests (`dotnet test --filter "TestCategory!=Integration"`) are green.
+- [x] When an option is added or changed, `curl --ai-help` is kept right (CLAUDE.md).
 
 ## Notes
+
+Fix: RemoteHeaderNameStream holds a 1xx head with the final head instead of flushing it at its empty line, so the 103 opens nothing and the 200's Content-Disposition names the file (exit 23, existing file kept). Test3037 passes through the manual runner and is added to PassingUpstreamCases.txt. Measured: dotnet build 0 warnings/errors; Curl.Console.UnitTests 3593 passed, Curl.Conformance.UnitTests 4415 passed; Measure-CodeQuality -Library Curl.Console 0 failing members (100/100, worst CRAP 10). No option added or changed, so --ai-help is unchanged.
 
 ## Log
 
 - 2026-12-02: Created.
 - 2026-12-02: Backlog -> Doing. Criteria at claim: afec1395 1fd5de8c 28346828.
+- 2026-12-02: Doing -> Done. Closed: test3037 passes, quality gate clean
