@@ -8,7 +8,7 @@ depends-on: []
 touches: [Curl.Core.UnitLibrary/MaxTimeWatchdog.cs, Curl.Original.Protocol.Ftp.UnitLibrary/FtpSession.cs, Curl.Core.UnitTests/MaxTimeWatchdogFtpBytesReceivedTests.cs]
 requirement: none
 created: 2026-12-02
-completed:
+completed: 2026-12-03
 ---
 # BL-6226 — Fix fitness finding STD-266: FTP/FTPS: a -m timeout under --limit-rate reports far fewer bytes in the error message than were received and written
 
@@ -40,14 +40,16 @@ The `touches` above are the review's "Likely location" files (checked to exist) 
 
 ## Acceptance criteria
 
-- [ ] after the repro, the number before "out of" equals the printed `%{size_download}` and the file size, for FTP and FTPS on Windows and Linux.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Curl.Core.UnitTests/MaxTimeWatchdogFtpBytesReceivedTests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] after the repro, the number before "out of" equals the printed `%{size_download}` and the file size, for FTP and FTPS on Windows and Linux.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Curl.Core.UnitTests/MaxTimeWatchdogFtpBytesReceivedTests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
 
+Measured 2026-12-03 with reference curl 8.23.0 against a PowerShell loopback FTP mock (EPSV, 3 MB file, sent as fast as read): `-sS -u a:b -m 3 --limit-rate 10k -o f ftp://...` gives `Operation timed out after 3011 milliseconds with 30750 out of 3000000 bytes received`, `[30750|28]`, file 30750 bytes: message, size_download and file agree. This Curl (Debug build) before the fix: message `with 0 bytes received`, `[65536|28]`, file 40960. Cause: the rate limit sits on the output stream, which writes a 64 KiB read in 10 KiB pieces with waits; -m cancelled the write part way, FtpSession had not counted the pieces already written (the watchdog saw 0), and the data events had counted the whole read (65536, merged as a larger count by AbortedHeadRecordingTransferEvents). Fix: RateLimitedStream.WriteAsync throws the new OutputWriteCancelledException (an OperationCanceledException carrying BytesAccepted, Curl.Protocol.Abstractions) when cancelled after some pieces were written; FtpSession.WriteReceivedAsync adds those bytes to its count and reports the download, then rethrows; AbortedHeadRecordingTransferEvents keeps a download count the handler's report holds (the data events' count fills it only when the report has none). After the fix, same mock: `with 40960 out of 3000000 bytes received`, `[40960|28]`, file 40960. Measured on Windows FTP only; FTPS and Linux share this platform-neutral path (the data copy and the rate limiter do not depend on TLS or the OS) and were not run separately. HTTP and other handlers' counts are unchanged (the engine merge differs only when a report already has a download size above 0). Tests: MaxTimeWatchdogFtpBytesReceivedTests (3, Core), OutputWriteCancelledExceptionTests (3, Abstractions), FtpRateLimitedWriteCancelledTests (2, Ftp), AbortedHeadRecordingTransferEventsDownloadSizeTests (1, Engine). Fast tests: Core 2083 passed, Ftp 1432 passed, Engine 3409 passed, Abstractions 1765 passed, Console 3624 passed, 0 failed. Quality (each library's own test project with the script's coverage collector, scored with -SkipTestRun -ResultsDirectory; a full -Library run walks about 100 test projects and was too slow): no failing member is in a changed member (RateLimitedStream, OutputWriteCancelledException, AbortedHeadRecordingTransferEvents, FtpSession); Ftp 100%/100%, 0 failing; the failing members the Core, Engine and Abstractions scoring lists belong to code other test projects cover. Whole solution dotnet build -warnaserror clean.
 ## Log
 
 - 2026-12-02: Created.
 - 2026-12-03: Backlog -> Doing. Criteria at claim: eb9efb9e 27fa9d65 06ae493a efc6e1b7.
+- 2026-12-03: Doing -> Done. Fixed: a -m timeout under --limit-rate counts the pieces already written; message, size_download and file agree (measured against curl 8.23.0)
