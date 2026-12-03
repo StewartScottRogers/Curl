@@ -51,3 +51,4 @@ Curl, as BL-6233 did. The finding's OpenSSL text is `...alert handshake failure`
 ## Log
 
 - 2026-12-02: Created.
+- 2026-12-02: Backlog -> Doing. Criteria at claim: 896cb5ef cdcc7cd0 347fe39e.
