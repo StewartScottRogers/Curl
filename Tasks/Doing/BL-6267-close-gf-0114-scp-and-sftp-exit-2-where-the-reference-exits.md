@@ -46,3 +46,4 @@ Find where the console path returns CURLE_FAILED_INIT for an scp or sftp URL and
 ## Log
 
 - 2026-12-02: Created.
+- 2026-12-02: Backlog -> Doing. Criteria at claim: 81a85478 5eeede67 1fd5de8c 28346828.
