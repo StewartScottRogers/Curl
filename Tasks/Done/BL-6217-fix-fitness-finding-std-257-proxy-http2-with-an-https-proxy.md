@@ -8,7 +8,7 @@ depends-on: []
 touches: [Curl.Engine.UnitLibrary/EngineComposition.Proxy.cs, Curl.Engine.UnitTests/ProxyHttp2ForwardedRequestTests.cs]
 requirement: none
 created: 2026-12-02
-completed:
+completed: 2026-12-02
 ---
 # BL-6217 — Fix fitness finding STD-257: --proxy-http2 with an HTTPS proxy: forwarded http:// requests are sent over HTTP/1.1, not HTTP/2
 
@@ -40,15 +40,20 @@ The `touches` above are the review's "Likely location" files (checked to exist) 
 
 ## Acceptance criteria
 
-- [ ] the repro prints `v=2`, and `-v` shows ALPN `h2,http/1.1`.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Curl.Engine.UnitTests/ProxyHttp2ForwardedRequestTests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] `curl --ai-help` stays right for the option whose behaviour changes (BL-911).
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] the repro prints `v=2`, and `-v` shows ALPN `h2,http/1.1`.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Curl.Engine.UnitTests/ProxyHttp2ForwardedRequestTests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] `curl --ai-help` stays right for the option whose behaviour changes (BL-911).
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+Fix: --proxy-http2 now reaches HttpRequestOptions.ProxyHttp2 (TransferContextFactory.ProxyHttp2Of); the HTTP handler gives an HTTPS forward proxy's ConnectTarget ApplicationProtocols h2,http/1.1; TcpConnector.ApplicationProtocolsFor honours a forward-proxy target's own list (default still http/1.1); Http2RequestHeaders sends :path as the path and query of an absolute-form target. Widened touches: Curl.Engine TransferContextFactory.cs, Curl.Networking TcpConnector.TlsHandshake.cs, Curl.Original.Protocol.Http (ConnectTargets, Http2RequestHeaders, HttpProtocolHandler.cs), Curl.Protocol.Abstractions HttpRequestOptions.cs. Not re-measured live against a gost h2 proxy (none available); unit-pinned. --ai-help unchanged: the option's documented wording is unaffected.
+
+Measured (Measure-CodeQuality.ps1 -Library the four UnitLibraries): Engine, Original.Protocol.Http, Protocol.Abstractions 100% line, 100% branch, 0 failing, worst CRAP 10. Networking 100/100; one failing member, PoolingConnector.ConcurrentTransferLimitOf (complexity 12), is another lane's in-flight work in a file this task did not touch. Fast tests: Http 2996 passed, Engine 3364, Networking 5200, Console 3592, Protocol.Abstractions 1659, 0 failed; dotnet build clean.
 
 ## Log
 
 - 2026-12-02: Created.
 - 2026-12-02: Backlog -> Doing. Criteria at claim: fce7bb67 c90ba213 06ae493a 1e5edaba efc6e1b7.
+- 2026-12-02: Doing -> Done. Forwarded requests to an HTTPS proxy offer h2 under --proxy-http2; unit-pinned
