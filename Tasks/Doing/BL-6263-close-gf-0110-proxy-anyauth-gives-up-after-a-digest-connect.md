@@ -45,3 +45,4 @@ In Curl.Networking.UnitLibrary, TcpConnector.ProxyChallenge.cs and TcpConnector.
 ## Log
 
 - 2026-12-02: Created.
+- 2026-12-02: Backlog -> Doing. Criteria at claim: 8401dd38 1fd5de8c 28346828.
