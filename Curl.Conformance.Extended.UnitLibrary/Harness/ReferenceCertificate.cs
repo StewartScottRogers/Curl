@@ -19,6 +19,6 @@ public static class ReferenceCertificate
         request.CertificateExtensions.Add(alternativeNames.Build());
         DateTimeOffset now = DateTimeOffset.UtcNow;
         using X509Certificate2 created = request.CreateSelfSigned(now.AddMinutes(-5), now.AddDays(1));
-        return X509CertificateLoader.LoadPkcs12(created.Export(X509ContentType.Pkcs12), password: null);
+        return TlsServerCertificateKeys.Load(created);
     }
 }

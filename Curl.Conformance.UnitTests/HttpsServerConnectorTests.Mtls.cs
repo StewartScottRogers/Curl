@@ -105,7 +105,7 @@ public sealed partial class HttpsServerConnectorTests
     {
         string certs = Path.Combine(certificateDirectory, "certs");
         using X509Certificate2 ephemeral = X509Certificate2.CreateFromPemFile(Path.Combine(certs, name + ".crt"), Path.Combine(certs, name + ".key"));
-        return X509CertificateLoader.LoadPkcs12(ephemeral.Export(X509ContentType.Pkcs12), password: null);
+        return Curl.Testing.TestServerCertificateKeys.Persist(ephemeral);
     }
 
     private static string GenerateMtlsCertificates() => MtlsTestCertificates.CertificateDirectory;

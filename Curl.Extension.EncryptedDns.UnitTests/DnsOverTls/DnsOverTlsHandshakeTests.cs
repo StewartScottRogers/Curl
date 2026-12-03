@@ -41,7 +41,7 @@ public sealed class DnsOverTlsHandshakeTests
         serverRequest.CertificateExtensions.Add(new X509EnhancedKeyUsageExtension([new Oid("1.3.6.1.5.5.7.3.1")], false));
         using var issued = serverRequest.Create(ca, DateTimeOffset.UtcNow.AddHours(-1), DateTimeOffset.UtcNow.AddDays(1), [1, 2, 3, 4]);
         using var withKey = issued.CopyWithPrivateKey(serverKey);
-        s_serverCertificate = X509CertificateLoader.LoadPkcs12(withKey.Export(X509ContentType.Pkcs12), null);
+        s_serverCertificate = Curl.Testing.TestServerCertificateKeys.Persist(withKey);
 
         s_directory = Directory.CreateTempSubdirectory("dot-ca-").FullName;
         s_caFile = Path.Combine(s_directory, "ca.pem");

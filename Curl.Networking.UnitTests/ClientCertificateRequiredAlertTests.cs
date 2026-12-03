@@ -133,7 +133,7 @@ public sealed class ClientCertificateRequiredAlertTests
 
         using var signed = request.Create(issuer, DateTimeOffset.UtcNow.AddMonths(-6), DateTimeOffset.UtcNow.AddMonths(6), [4]);
         using var withKey = signed.CopyWithPrivateKey(key);
-        return X509CertificateLoader.LoadPkcs12(withKey.Export(X509ContentType.Pkcs12), null);
+        return Curl.Testing.TestServerCertificateKeys.Persist(withKey);
     }
 
     private static X509Certificate2 CreateLeaf(X509Certificate2 issuer)
@@ -146,6 +146,6 @@ public sealed class ClientCertificateRequiredAlertTests
         request.CertificateExtensions.Add(new X509EnhancedKeyUsageExtension([new Oid("1.3.6.1.5.5.7.3.1")], critical: false));
         using var signed = request.Create(issuer, DateTimeOffset.UtcNow.AddDays(-1), DateTimeOffset.UtcNow.AddDays(1), [5]);
         using var withKey = signed.CopyWithPrivateKey(key);
-        return X509CertificateLoader.LoadPkcs12(withKey.Export(X509ContentType.Pkcs12), null);
+        return Curl.Testing.TestServerCertificateKeys.Persist(withKey);
     }
 }

@@ -102,6 +102,6 @@ public sealed class SslStreamTlsProviderPeerCertificatesIntegrationTests
             DateTimeOffset.UtcNow.AddDays(1),
             [3]);
         using var withKey = signed.CopyWithPrivateKey(key);
-        return X509CertificateLoader.LoadPkcs12(withKey.Export(X509ContentType.Pkcs12), null);
+        return Curl.Testing.TestServerCertificateKeys.Persist(withKey);
     }
 }

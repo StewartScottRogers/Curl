@@ -117,7 +117,7 @@ public sealed partial class EngineCompositionTests
         using RSA key = RSA.Create(2048);
         CertificateRequest request = new("CN=127.0.0.1", key, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
         using X509Certificate2 created = request.CreateSelfSigned(DateTimeOffset.UtcNow.AddDays(-1), DateTimeOffset.UtcNow.AddDays(1));
-        using X509Certificate2 certificate = X509CertificateLoader.LoadPkcs12(created.Export(X509ContentType.Pfx), null);
+        using X509Certificate2 certificate = Curl.Testing.TestServerCertificateKeys.Persist(created);
         using TcpListener listener = new(IPAddress.Loopback, 0);
         listener.Start();
         Task serverTask = ServeOneHandshakeAsync(listener, certificate);

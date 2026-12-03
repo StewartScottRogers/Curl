@@ -104,7 +104,7 @@ public sealed class OpenSslVerifyResultNameConstrainedAnchorTests
         using var certificate = issuer is null
             ? request.CreateSelfSigned(notBefore, notBefore.AddDays(60))
             : request.Create(issuer, notBefore, notBefore.AddDays(30), RandomNumberGenerator.GetBytes(8)).CopyWithPrivateKey(key);
-        return X509CertificateLoader.LoadPkcs12(certificate.Export(X509ContentType.Pfx), null);
+        return Curl.Testing.TestServerCertificateKeys.Persist(certificate);
     }
 
     private static X509Certificate2 Leaf(X509Certificate2 issuer)

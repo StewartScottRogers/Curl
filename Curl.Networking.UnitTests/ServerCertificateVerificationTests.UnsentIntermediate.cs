@@ -133,7 +133,7 @@ public sealed class ServerCertificateVerificationUnsentIntermediateTests
         if (issuer is null)
         {
             using var selfSigned = request.CreateSelfSigned(DateTimeOffset.UtcNow.AddDays(-1), DateTimeOffset.UtcNow.AddDays(30));
-            return X509CertificateLoader.LoadPkcs12(selfSigned.Export(X509ContentType.Pfx), null);
+            return Curl.Testing.TestServerCertificateKeys.Persist(selfSigned);
         }
 
         using var publicOnly = request.Create(issuer, DateTimeOffset.UtcNow.AddDays(-1), DateTimeOffset.UtcNow.AddDays(20), [serial]);

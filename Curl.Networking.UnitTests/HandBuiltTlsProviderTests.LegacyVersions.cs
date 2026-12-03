@@ -203,7 +203,7 @@ public sealed partial class HandBuiltTlsProviderTests
     {
         var store = new FakeClientCertificateStore
         {
-            Certificates = [X509CertificateLoader.LoadPkcs12(s_clientCertificate.Export(X509ContentType.Pkcs12), null)],
+            Certificates = [Curl.Testing.TestServerCertificateKeys.Persist(s_clientCertificate)],
         };
         var provider = new HandBuiltTlsProvider(
             new TlsClientOptions(Insecure: true, AutoClientCertificate: true, MaximumVersion: TlsVersion.Tls10), OpenSslBuild, TimeProvider.System, store, SystemTlsRandomSource.Instance);

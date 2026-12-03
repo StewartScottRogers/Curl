@@ -105,7 +105,7 @@ public sealed class Std192ClientCertificateRefusalTests
         using var key = RSA.Create(2048);
         var request = new CertificateRequest("CN=localhost", key, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
         using var ephemeral = request.CreateSelfSigned(DateTimeOffset.UtcNow.AddDays(-1), DateTimeOffset.UtcNow.AddDays(1));
-        var certificate = X509CertificateLoader.LoadPkcs12(ephemeral.Export(X509ContentType.Pkcs12), null);
+        var certificate = Curl.Testing.TestServerCertificateKeys.Persist(ephemeral);
         var (client, server) = InMemoryDuplexStream.CreatePair();
         var stream = new ResettableStream(client);
         var sslStream = new SslStream(stream, false, (_, _, _, _) => true);

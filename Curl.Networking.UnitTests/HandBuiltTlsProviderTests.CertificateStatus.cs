@@ -191,8 +191,7 @@ public sealed partial class HandBuiltTlsProviderTests
         using var pki = new OcspTestPki();
         var store = new FakeClientCertificateStore
         {
-            Certificates = [X509CertificateLoader.LoadPkcs12(
-                s_clientCertificate.Export(X509ContentType.Pkcs12), null)],
+            Certificates = [Curl.Testing.TestServerCertificateKeys.Persist(s_clientCertificate)],
         };
         var testServer = new Tls13TestServer(pki.LeafCredential) { RequestClientCertificate = true };
         var provider = new HandBuiltTlsProvider(

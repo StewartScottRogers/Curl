@@ -102,6 +102,6 @@ public sealed partial class SslStreamTlsProviderTests
     // trip gives the test's certificate one.
     private static FakeClientCertificateStore StoreHoldingTheClientCertificate() => new()
     {
-        Certificates = [X509CertificateLoader.LoadPkcs12(s_clientCertificate.Export(X509ContentType.Pkcs12), null)],
+        Certificates = [Curl.Testing.TestServerCertificateKeys.Persist(s_clientCertificate)],
     };
 }

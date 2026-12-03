@@ -62,7 +62,7 @@ public sealed partial class SslStreamTlsProviderTests
 
         // A server certificate with an ephemeral key can fail the handshake on Windows;
         // reloading it from PKCS#12 gives it a key the platform can use.
-        s_serverCertificate = X509CertificateLoader.LoadPkcs12(ephemeral.Export(X509ContentType.Pkcs12), null);
+        s_serverCertificate = Curl.Testing.TestServerCertificateKeys.Persist(ephemeral);
     }
 
     [ClassCleanup]

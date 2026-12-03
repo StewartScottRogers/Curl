@@ -33,7 +33,7 @@ public sealed class Cgr223Tests
         using var key = RSA.Create(2048);
         var request = new CertificateRequest("CN=localhost", key, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
         using var ephemeral = request.CreateSelfSigned(DateTimeOffset.UtcNow.AddDays(-1), DateTimeOffset.UtcNow.AddDays(1));
-        s_serverCertificate = X509CertificateLoader.LoadPkcs12(ephemeral.Export(X509ContentType.Pkcs12), null);
+        s_serverCertificate = Curl.Testing.TestServerCertificateKeys.Persist(ephemeral);
     }
 
     [ClassCleanup]

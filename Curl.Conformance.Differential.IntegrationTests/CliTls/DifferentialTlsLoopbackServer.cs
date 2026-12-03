@@ -62,7 +62,7 @@ internal sealed class DifferentialTlsLoopbackServer : IAsyncDisposable
 
         using (pem)
         {
-            return X509CertificateLoader.LoadPkcs12(pem.Export(X509ContentType.Pkcs12), null);
+            return Curl.Testing.TestServerCertificateKeys.Persist(pem);
         }
     }
 

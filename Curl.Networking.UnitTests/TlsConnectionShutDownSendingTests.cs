@@ -36,7 +36,7 @@ public sealed class TlsConnectionShutDownSendingTests
         request.CertificateExtensions.Add(names.Build());
         request.CertificateExtensions.Add(new X509EnhancedKeyUsageExtension([new Oid("1.3.6.1.5.5.7.3.1")], critical: false));
         using var ephemeral = request.CreateSelfSigned(DateTimeOffset.UtcNow.AddDays(-1), DateTimeOffset.UtcNow.AddDays(1));
-        s_serverCertificate = X509CertificateLoader.LoadPkcs12(ephemeral.Export(X509ContentType.Pkcs12), null);
+        s_serverCertificate = Curl.Testing.TestServerCertificateKeys.Persist(ephemeral);
     }
 
     [ClassCleanup]

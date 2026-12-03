@@ -333,7 +333,7 @@ public sealed partial class SslStreamTlsProviderTests
             new X509EnhancedKeyUsageExtension([new Oid("1.3.6.1.5.5.7.3.1")], critical: false));
         using var signed = request.Create(issuer, notBefore, notAfter, [5]);
         using var withKey = signed.CopyWithPrivateKey(key);
-        return X509CertificateLoader.LoadPkcs12(withKey.Export(X509ContentType.Pkcs12), null);
+        return Curl.Testing.TestServerCertificateKeys.Persist(withKey);
     }
 
     private async Task<(ConnectResult Result, bool PlaintextDisposed)> HandshakeWithServerCertificateAsync(

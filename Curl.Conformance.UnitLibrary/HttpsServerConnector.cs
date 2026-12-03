@@ -59,7 +59,7 @@ public sealed class HttpsServerConnector(
     {
         string pem = File.ReadAllText(pemPath);
         using X509Certificate2 ephemeral = X509Certificate2.CreateFromPem(pem, pem);
-        return X509CertificateLoader.LoadPkcs12(ephemeral.Export(X509ContentType.Pkcs12), password: null);
+        return TlsServerCertificateKeys.Load(ephemeral);
     }
 
     /// <summary>Opens a TLS connection to the sws emulation on this server's port; any other on the wrapped connector.</summary>

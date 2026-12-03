@@ -166,7 +166,7 @@ public sealed partial class HttpsServerConnectorTests
         using ECDsa key = ECDsa.Create(ECCurve.NamedCurves.nistP256);
         CertificateRequest request = new("CN=localhost", key, HashAlgorithmName.SHA256);
         using X509Certificate2 ephemeral = request.CreateSelfSigned(DateTimeOffset.UtcNow.AddDays(-1), DateTimeOffset.UtcNow.AddDays(1));
-        return X509CertificateLoader.LoadPkcs12(ephemeral.Export(X509ContentType.Pkcs12), password: null);
+        return Curl.Testing.TestServerCertificateKeys.Persist(ephemeral);
     }
 
     // The client's view of the connection as a stream, for SslStream.

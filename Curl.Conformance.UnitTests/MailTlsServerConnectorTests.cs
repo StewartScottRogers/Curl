@@ -162,7 +162,7 @@ public sealed class MailTlsServerConnectorTests
         using ECDsa key = ECDsa.Create(ECCurve.NamedCurves.nistP256);
         CertificateRequest request = new("CN=localhost", key, HashAlgorithmName.SHA256);
         using X509Certificate2 ephemeral = request.CreateSelfSigned(DateTimeOffset.UtcNow.AddDays(-1), DateTimeOffset.UtcNow.AddDays(1));
-        return X509CertificateLoader.LoadPkcs12(ephemeral.Export(X509ContentType.Pkcs12), password: null);
+        return Curl.Testing.TestServerCertificateKeys.Persist(ephemeral);
     }
 
     // Greets with "hello", answers QUIT with "bye" and a close, and every other line with "ok".

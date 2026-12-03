@@ -59,12 +59,12 @@ public sealed partial class HandBuiltTlsProviderTests
         request.CertificateExtensions.Add(names.Build());
         request.CertificateExtensions.Add(new X509EnhancedKeyUsageExtension([new Oid("1.3.6.1.5.5.7.3.1")], critical: false));
         using var ephemeral = request.CreateSelfSigned(DateTimeOffset.UtcNow.AddDays(-1), DateTimeOffset.UtcNow.AddDays(1));
-        s_serverCertificate = X509CertificateLoader.LoadPkcs12(ephemeral.Export(X509ContentType.Pkcs12), null);
+        s_serverCertificate = Curl.Testing.TestServerCertificateKeys.Persist(ephemeral);
 
         using var clientKey = RSA.Create(2048);
         var clientRequest = new CertificateRequest("CN=Curl Test Client", clientKey, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
         using var client = clientRequest.CreateSelfSigned(DateTimeOffset.UtcNow.AddDays(-1), DateTimeOffset.UtcNow.AddDays(1));
-        s_clientCertificate = X509CertificateLoader.LoadPkcs12(client.Export(X509ContentType.Pkcs12), null, X509KeyStorageFlags.Exportable);
+        s_clientCertificate = Curl.Testing.TestServerCertificateKeys.Persist(client, X509KeyStorageFlags.Exportable);
     }
 
     [ClassCleanup]
