@@ -8,7 +8,7 @@ depends-on: []
 touches: [Curl.Extension.OsCredentialStore.UnitLibrary/OsCredentialStoreTransferHook.cs, Curl.Extension.OsCredentialStore.UnitLibrary/CredentialedTransferContext.cs, Curl.Extension.OsCredentialStore.UnitTests/OsCredentialStoreRedirectTests.cs]
 requirement: none
 created: 2026-12-02
-completed:
+completed: 2026-12-02
 ---
 # BL-6240 — Fix fitness finding EXT-133: --user-from-keychain sends the stored user name and password to any redirect target without --location-trusted
 
@@ -57,3 +57,4 @@ OsCredentialStoreTransferHook now passes a hop with RedirectsFollowed > 0 and Se
 
 - 2026-12-02: Created.
 - 2026-12-02: Backlog -> Doing. Criteria at claim: 10487af0 4f65b345 06ae493a 1e5edaba efc6e1b7.
+- 2026-12-02: Doing -> Done. Hook passes a withheld redirect hop through with no credential and no store lookup; 5 new tests green.
