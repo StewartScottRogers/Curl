@@ -5,10 +5,10 @@ priority: Normal
 assignee: Claude
 pipeline: feature
 depends-on: []
-touches: [Curl.Core.UnitLibrary/Hsts, Curl.Core.UnitTests/Hsts, Curl.Conformance.UnitTests/PassingUpstreamCases.txt]
+touches: [Curl.Core.UnitLibrary/Hsts/HstsCache.cs, Curl.Core.UnitTests/Hsts/HstsCacheTests.cs, Curl.Console.UnitTests/CurlCommandRunnerHstsTests.cs, Curl.Conformance.UnitTests/PassingUpstreamCases.txt]
 requirement: none
 created: 2026-12-03
-completed:
+completed: 2026-12-03
 ---
 # BL-6286 — Write the HSTS cache file as curl does for cases 1862 and 3109
 
@@ -29,13 +29,19 @@ Upstream cases test1862, test3109 pass through the conformance harness, as curl 
 
 ## Acceptance criteria
 
-- [ ] upstream test1862 passes through the manual runner and is on PassingUpstreamCases.txt
-- [ ] upstream test3109 passes through the manual runner and is on PassingUpstreamCases.txt
-- [ ] `dotnet build -warnaserror` is clean, the fast tests (`dotnet test --filter "TestCategory!=Integration"`) are green, and `Measure-CodeQuality.ps1` holds the gates for every library changed.
+- [x] upstream test1862 passes through the manual runner and is on PassingUpstreamCases.txt
+- [x] upstream test3109 passes through the manual runner and is on PassingUpstreamCases.txt
+- [x] `dotnet build -warnaserror` is clean, the fast tests (`dotnet test --filter "TestCategory!=Integration"`) are green, and `Measure-CodeQuality.ps1` holds the gates for every library changed.
 
 ## Notes
+
+- Measured with the reference curl 8.23.0 (Record-CurlExchange.ps1, CURL_HSTS_HTTP=yes): a header's max-age is capped at 63072000 seconds (730 days), so no header makes an "unlimited" entry (test1862's 2032-11-09 23:00:00 is now plus 2 years). A file line is matched against the host's own entry only on load, so a parent with includeSubDomains no longer skips a child's line (test3109); seven file layouts kept every line, duplicates merged to the later expiry.
+- Fix in Curl.Core.UnitLibrary/Hsts/HstsCache.cs (MaxHeaderMaxAgeSeconds; AddFileEntry looks up the exact host only). Unit tests updated/added in HstsCacheTests.cs and CurlCommandRunnerHstsTests.cs (the Windows-limit tests now seed the file, since a header can no longer reach it).
+- test1862 and test3109 pass through the manual runner; both appended to PassingUpstreamCases.txt. Full Curl.Conformance.UnitTests ratchet green (4426 passed).
+- Fast tests: Core 2080, Engine 3371, Console 3593, Api 1040, Libcurl 1561, UnitProgram 304, LibTest 1251, all passed. Whole solution build 0 warnings 0 errors. Measure-CodeQuality.ps1 -Library Curl.Core.UnitLibrary: 0 failing members.
 
 ## Log
 
 - 2026-12-03: Created by splitting BL-6255.
 - 2026-12-03: Backlog -> Doing. Criteria at claim: 1d431fae 11a83c08 3e765149.
+- 2026-12-03: Doing -> Done. Fixed: max-age capped at two years, child lines kept on file load; test1862 and test3109 pass
