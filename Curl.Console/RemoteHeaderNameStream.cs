@@ -1,3 +1,4 @@
+using Curl.Engine;
 using Curl.Protocol.Abstractions;
 
 namespace Curl.Console;
@@ -46,7 +47,7 @@ internal sealed class RemoteHeaderNameStream(
     Stream? headerOutput,
     Func<string, string> pathOf,
     bool followsRedirects = false,
-    System.Text.Encoding? fileNameEncoding = null) : Stream
+    System.Text.Encoding? fileNameEncoding = null) : Stream, IConnectReplyHeadMarking
 {
     /// <summary>The start of a status line.</summary>
     private static ReadOnlySpan<byte> StatusLinePrefix => "HTTP/"u8;
@@ -59,6 +60,16 @@ internal sealed class RemoteHeaderNameStream(
     /// none is held; see <see cref="ForwardLineAsync" />.
     /// </summary>
     private MemoryStream? heldHead;
+
+    /// <summary>
+    /// Whether the head being read is a proxy's <c>CONNECT</c> reply, marked by
+    /// <see cref="MarkConnectReplyHead" />: curl 8.23.0's header callback takes no file name from it (upstream test 4656).
+    /// </summary>
+    private bool inConnectReplyHead;
+
+    /// <inheritdoc />
+    /// <remarks>The head that follows names no file, neither by <c>Content-Disposition</c> nor by <c>Location</c>.</remarks>
+    public void MarkConnectReplyHead() => inConnectReplyHead = true;
 
     /// <inheritdoc />
     public override bool CanRead => false;
@@ -193,6 +204,12 @@ internal sealed class RemoteHeaderNameStream(
         if (line.AsSpan().StartsWith(StatusLinePrefix))
         {
             statusClass = StatusClassOf(line);
+            return;
+        }
+
+        if (inConnectReplyHead)
+        {
+            inConnectReplyHead = !line.AsSpan().TrimEnd("\r\n"u8).IsEmpty;
             return;
         }
 

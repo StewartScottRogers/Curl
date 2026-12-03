@@ -173,6 +173,19 @@ public sealed class HeaderLineTeeStreamTests
     }
 
     [TestMethod]
+    public void MarkConnectReplyHead_BodyOutputTakesMarks_PassesTheMarkOnToIt()
+    {
+        Api.EngineContracts.Headers.CurlHeaderOrigin connect = Api.EngineContracts.Headers.CurlHeaderOrigin.Connect;
+        TransferHeaderStore store = new();
+        using HeaderLineTeeStream stream = new(Stream.Null, new HeaderRecordingStream(store, null));
+
+        stream.MarkConnectReplyHead();
+        stream.Write(Encoding.Latin1.GetBytes("HTTP/1.1 200 OK\r\nVia: p\r\n\r\n"));
+
+        Assert.AreEqual(Api.Codes.CurlHeaderCode.Ok, store.Find("Via", 0, connect, 0, out _));
+    }
+
+    [TestMethod]
     public void MarkConnectReplyHead_DumpOutputTakesNoMarks_DoesNothing()
     {
         using MemoryStream dumpHeader = new();

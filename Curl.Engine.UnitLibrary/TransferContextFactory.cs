@@ -240,7 +240,7 @@ internal sealed class TransferContextFactory(Stream standardInput, TimeProvider?
         SshOptions? ssh = null,
         EngineFeatureMask featureMask = EngineFeatureMask.None)
     {
-        Stream? transferHeaderOutput = WatchedHeaderOutput(watchHeaderOutput, HeaderOutputOf(behaviour, transfer, url, output, headerOutput, bodyHeaderStyles));
+        Stream? transferHeaderOutput = WatchedHeaderOutput(watchHeaderOutput, behaviour, transfer, url, output, headerOutput, bodyHeaderStyles);
         return new()
         {
             Url = url,
@@ -311,8 +311,31 @@ internal sealed class TransferContextFactory(Stream standardInput, TimeProvider?
         };
     }
 
-    private static Stream? WatchedHeaderOutput(Func<Stream?, Stream>? watchHeaderOutput, Stream? headerOutput) =>
-        watchHeaderOutput is null ? headerOutput : watchHeaderOutput(headerOutput);
+    /// <summary>
+    /// Gives the transfer's header output. Without <paramref name="watchHeaderOutput" /> it is
+    /// <see cref="HeaderOutputOf" />'s. With it (<c>-J</c>), only the body's header lines go through the watcher, which holds
+    /// them until it has opened the file the <c>Content-Disposition</c> names, while the <c>-D</c> output (and so the
+    /// <c>--etag-save</c> reader in front of it) gets each line first, as curl's header callback writes
+    /// <c>-D</c> and saves the ETag before it opens the file: a name already taken ends the transfer with exit 23
+    /// after the ETag line before it was saved (upstream test 3038).
+    /// </summary>
+    private static Stream? WatchedHeaderOutput(
+        Func<Stream?, Stream>? watchHeaderOutput,
+        EasyBehaviourOptions behaviour,
+        EasyTransferOptions transfer,
+        CurlUrl url,
+        Stream output,
+        Stream? dumpHeaderOutput,
+        StyledHeaderLines? bodyHeaderStyles)
+    {
+        if (watchHeaderOutput is null)
+        {
+            return HeaderOutputOf(behaviour, transfer, url, output, dumpHeaderOutput, bodyHeaderStyles);
+        }
+
+        Stream watched = watchHeaderOutput(HeaderOutputOf(behaviour, transfer, url, output, null, bodyHeaderStyles));
+        return dumpHeaderOutput is null ? watched : new HeaderLineTeeStream(dumpHeaderOutput, watched);
+    }
 
     private static NetworkCredential? CredentialsOrNtlmIdentityOf(EasyAuthenticationOptions authentication, CurlUrl url) =>
         CredentialsOf(authentication) ?? AuthorizationIdentityNtlmCredentialsOf(authentication, url);

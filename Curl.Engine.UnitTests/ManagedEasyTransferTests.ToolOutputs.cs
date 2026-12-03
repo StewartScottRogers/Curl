@@ -51,12 +51,12 @@ public sealed partial class ManagedEasyTransferTests
     }
 
     [TestMethod]
-    public async Task PerformAsync_ToolOutputsWithARemoteHeaderNameWatcher_ShowsItEachLineBeforeTheDumpAsTheRunnersContextDoes()
+    public async Task PerformAsync_ToolOutputsWithARemoteHeaderNameWatcher_GivesTheDumpEachLineBeforeTheWatcherAsTheRunnersContextDoes()
     {
         (IReadOnlyList<string> fromOptions, IReadOnlyList<string> fromAttempt, _) = await WritesBothWaysAsync(new EasyBehaviourOptions(), dumpHeaders: true, watchHeaders: true, styled: false);
 
-        Assert.AreEqual("watch:HTTP/1.1 200 OK\r\n", fromOptions[0]);
-        Assert.AreEqual("dump:HTTP/1.1 200 OK\r\n", fromOptions[1]);
+        Assert.AreEqual("dump:HTTP/1.1 200 OK\r\n", fromOptions[0]);
+        Assert.AreEqual("watch:HTTP/1.1 200 OK\r\n", fromOptions[1]);
         Assert.Contains("watch:Content-Disposition: attachment; filename=\"f.txt\"\r\n", fromOptions);
         CollectionAssert.AreEqual(fromAttempt.ToArray(), fromOptions.ToArray());
     }

@@ -41,6 +41,27 @@ public sealed class RemoteHeaderNameStreamTests
     }
 
     [TestMethod]
+    public async Task WriteAsync_ConnectReplyHeadNamesAFile_NamesNoFileButTheNextHeadStill()
+    {
+        DeferredOutputFileStream output = new(files, "u.txt", FileWriteMode.Truncate);
+        RemoteHeaderNameStream stream = new(output, passedOn, name => name);
+        string connectHead = "HTTP/1.1 200 welcome\r\nContent-Disposition: attachment; filename=\"proxy-chosen.bin\"\r\n\r\n";
+        string finalHead = "HTTP/1.1 200 OK\r\n" + Disposition + "\r\n";
+        Diagnostics.Arrange("CONNECT reply head", connectHead.ReplaceLineEndings("\n"));
+        Diagnostics.Arrange("final head", finalHead.ReplaceLineEndings("\n"));
+
+        stream.MarkConnectReplyHead();
+        await stream.WriteAsync(Encoding.ASCII.GetBytes(connectHead));
+        string pathAfterConnectHead = output.Path;
+        await stream.WriteAsync(Encoding.ASCII.GetBytes(finalHead));
+        ActOutput(output);
+
+        Diagnostics.Assert("path after the CONNECT head / after the final head", "u.txt / x.txt", $"{pathAfterConnectHead} / {output.Path}");
+        Assert.AreEqual("u.txt", pathAfterConnectHead);
+        Assert.AreEqual("x.txt", output.Path);
+        Assert.AreEqual(connectHead + finalHead, Encoding.ASCII.GetString(passedOn.ToArray()));
+    }
+    [TestMethod]
     public async Task WriteAsync_SecondName_IsIgnored()
     {
         DeferredOutputFileStream output = new(files, "u.txt", FileWriteMode.Truncate);

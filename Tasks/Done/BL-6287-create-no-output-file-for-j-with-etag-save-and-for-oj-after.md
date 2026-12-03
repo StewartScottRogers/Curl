@@ -5,10 +5,10 @@ priority: Normal
 assignee: Claude
 pipeline: feature
 depends-on: []
-touches: [Curl.Engine.UnitLibrary/EngineToolTransferOutputs.cs, Curl.Engine.UnitTests, Curl.Conformance.UnitTests/PassingUpstreamCases.txt]
+touches: [Curl.Engine.UnitLibrary/TransferContextFactory.cs, Curl.Engine.UnitLibrary/HeaderLineTeeStream.cs, Curl.Engine.UnitTests, Curl.Console/RemoteHeaderNameStream.cs, Curl.Console.UnitTests/RemoteHeaderNameStreamTests.cs, Curl.Conformance.UnitTests/PassingUpstreamCases.txt]
 requirement: none
 created: 2026-12-03
-completed:
+completed: 2026-12-03
 ---
 # BL-6287 — Create no output file for -J with --etag-save and for -OJ after a CONNECT redirect (cases 3038 and 4656)
 
@@ -29,13 +29,18 @@ Upstream cases test3038, test4656 pass through the conformance harness, as curl 
 
 ## Acceptance criteria
 
-- [ ] upstream test3038 passes through the manual runner and is on PassingUpstreamCases.txt
-- [ ] upstream test4656 passes through the manual runner and is on PassingUpstreamCases.txt
-- [ ] `dotnet build -warnaserror` is clean, the fast tests (`dotnet test --filter "TestCategory!=Integration"`) are green, and `Measure-CodeQuality.ps1` holds the gates for every library changed.
+- [x] upstream test3038 passes through the manual runner and is on PassingUpstreamCases.txt
+- [x] upstream test4656 passes through the manual runner and is on PassingUpstreamCases.txt
+- [x] `dotnet build -warnaserror` is clean, the fast tests (`dotnet test --filter "TestCategory!=Integration"`) are green, and `Measure-CodeQuality.ps1` holds the gates for every library changed.
 
 ## Notes
+
+- Cause 1 (3038): the -J stream held a head until its blank line and threw on the taken name before the --etag-save reader behind it saw the ETag line. TransferContextFactory now gives the -D/etag output each line first (HeaderLineTeeStream, dump then watcher), as curl writes -D and saves the ETag before opening the -J file. Existing engine test pinning watcher-before-dump updated to dump-first.
+- Cause 2 (4656): the proxy CONNECT reply head (Content-Disposition: proxy-chosen.bin) named the -OJ file. RemoteHeaderNameStream now implements IConnectReplyHeadMarking and takes no name from a marked head; HeaderLineTeeStream passes the mark on to the body side too.
+- Measured: both cases pass through the manual runner and the whole Conformance ratchet (2038 passed, 0 failed). Fast tests: Engine 3372, Console 3594, Libcurl 1561, Api 1040 passed, 0 failed. dotnet build 0 warnings, 0 errors. Measure-CodeQuality -Library Curl.Engine.UnitLibrary,Curl.Console: 0 failing members.
 
 ## Log
 
 - 2026-12-03: Created by splitting BL-6255.
 - 2026-12-03: Backlog -> Doing. Criteria at claim: 97b09ca2 9954faf6 3e765149.
+- 2026-12-03: Doing -> Done. Both cases pass; fix in header output order and CONNECT head handling

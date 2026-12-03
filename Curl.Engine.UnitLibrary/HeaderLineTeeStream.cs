@@ -16,8 +16,12 @@ namespace Curl.Engine;
 /// </remarks>
 internal sealed class HeaderLineTeeStream(Stream dumpHeaderOutput, Stream bodyOutput) : Stream, IConnectReplyHeadMarking
 {
-    /// <summary>Passes the mark on to the <c>-D</c> output when it takes one (ADR-0603).</summary>
-    public void MarkConnectReplyHead() => (dumpHeaderOutput as IConnectReplyHeadMarking)?.MarkConnectReplyHead();
+    /// <summary>Passes the mark on to the <c>-D</c> output and the body output when they take one (ADR-0603).</summary>
+    public void MarkConnectReplyHead()
+    {
+        (dumpHeaderOutput as IConnectReplyHeadMarking)?.MarkConnectReplyHead();
+        (bodyOutput as IConnectReplyHeadMarking)?.MarkConnectReplyHead();
+    }
 
     /// <inheritdoc />
     public override bool CanRead => false;
