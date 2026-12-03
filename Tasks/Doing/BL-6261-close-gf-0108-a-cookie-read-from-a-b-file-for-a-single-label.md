@@ -37,10 +37,14 @@ In Curl.Cookies.UnitLibrary, change CookieStore.IsSetOnPublicSuffix and PublicSu
 ## Acceptance criteria
 
 - [ ] `behaviour:test2582`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `dotnet build -warnaserror` is clean and the fast tests (`dotnet test --filter "TestCategory!=Integration"`) are green.
-- [ ] When an option is added or changed, `curl --ai-help` is kept right (CLAUDE.md).
+- [x] `dotnet build -warnaserror` is clean and the fast tests (`dotnet test --filter "TestCategory!=Integration"`) are green.
+- [x] When an option is added or changed, `curl --ai-help` is kept right (CLAUDE.md). (No option changed.)
 
 ## Notes
+
+- Measured: the local reference (Git for Windows curl, libpsl 0.21.5, `-V` says 8.23.0, sends User-Agent curl/8.22.0) still drops `my-machine FALSE` from a `-b` file (`PSL check set-cookie`, then `cookie 'world' dropped`, no Cookie header). Upstream 8.23.0's test2582 data (in Curl.Conformance.UnitTests CurlTestCases) expects `Cookie: world=crazy`. Followed the test data and the finding: a host-only (`FALSE`) `-b` line whose domain is one non-empty label no list rule names is kept; tailmatching lines, listed labels (`com`, `uk`), `co.uk` and `github.io` are still dropped (test409 unchanged).
+- Changed `PublicSuffixList.IsCookieFileDomainAcceptable` (new `includesSubdomains` parameter) and its caller in `CookieStore`. Unit tests in Curl.Cookies.UnitTests pin the kept and dropped cases and a sent Cookie header. Bracketed `[::1] FALSE` moves from dropped to kept (an unlisted single label).
+- The first box stays open: only a later gap run can confirm `behaviour:test2582` measures `match`, since the local reference curl disagrees with the test data.
 
 ## Log
 
