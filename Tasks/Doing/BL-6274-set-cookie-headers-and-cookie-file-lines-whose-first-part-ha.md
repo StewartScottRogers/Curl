@@ -43,3 +43,4 @@ before pinning anything.
 ## Log
 
 - 2026-12-03: Created.
+- 2026-12-03: Backlog -> Doing. Criteria at claim: cb430327 73850c73 f2c8f7bb.
