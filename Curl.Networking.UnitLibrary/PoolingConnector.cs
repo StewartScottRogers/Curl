@@ -612,6 +612,9 @@ public sealed class PoolingConnector : IConnector, IAsyncDisposable
         return match;
     }
 
+    private bool MustOpenNewConnection(ConnectTarget target) =>
+        FreshConnect || (_configuration is IPoolingConfiguration pooling && pooling.RequiresNewConnectionFor(target));
+
     private async ValueTask<ConnectResult> ConnectThroughPoolAsync(
         ConnectTarget target,
         ConnectionPoolKey? key,
@@ -619,7 +622,7 @@ public sealed class PoolingConnector : IConnector, IAsyncDisposable
         bool isQuic,
         CancellationToken cancellationToken)
     {
-        if (FreshConnect || (_configuration is IPoolingConfiguration pooling && pooling.RequiresNewConnectionFor(target)))
+        if (MustOpenNewConnection(target))
         {
             return await OpenAsync(target, key, openAsync, isQuic, cancellationToken);
         }
