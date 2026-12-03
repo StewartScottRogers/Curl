@@ -17,8 +17,10 @@ namespace Curl.Networking;
 /// alone, so the intermediate the server sent was missing and the run ended exit 60, where curl
 /// ends it exit 35 with the alert. With the intermediate in the chain the certificate is
 /// trusted and the handshake's failure stands.
-/// The handshake test runs off Windows only: a .NET server on Windows lets the client finish the
-/// handshake before it refuses the missing certificate, where an OpenSSL server alerts inside it.
+/// A .NET server, on every platform, lets the client finish the handshake and refuses the missing
+/// certificate only afterwards, so the handshake test's server refuses through
+/// <see cref="ClientCertificateRefusingServerStream" />, which sends the handshake_failure alert
+/// inside the handshake as an OpenSSL server does (BL-6268).
 /// </summary>
 [TestClass]
 public sealed class ClientCertificateRequiredAlertTests
@@ -30,7 +32,6 @@ public sealed class ClientCertificateRequiredAlertTests
     public TestContext TestContext { get; set; } = null!;
 
     [TestMethod]
-    [OSCondition(ConditionMode.Exclude, OperatingSystems.Windows)]
     [DataRow(true)]
     [DataRow(false)]
     public async Task AuthenticateAsClientAsync_Tls12ServerRequiringAClientCertificateNoneIsSent_IsExit35NotAVerificationFailure(bool matchesSchannelBuild)
@@ -43,9 +44,10 @@ public sealed class ClientCertificateRequiredAlertTests
         try
         {
             var (client, server) = InMemoryDuplexStream.CreatePair();
+            var refusingServer = new ClientCertificateRefusingServerStream(server);
             var serverTask = Task.Run(async () =>
             {
-                await using var sslStream = new SslStream(server);
+                await using var sslStream = new SslStream(refusingServer);
                 await sslStream.AuthenticateAsServerAsync(new SslServerAuthenticationOptions
                 {
                     ServerCertificateContext = SslStreamCertificateContext.Create(leaf, [intermediate]),
@@ -60,6 +62,7 @@ public sealed class ClientCertificateRequiredAlertTests
             TestDiagnostics.For(TestContext).Act("result", $"{result.ExitCode} {result.ErrorMessage}");
             Assert.AreEqual(CurlExitCode.SslConnectError, result.ExitCode, result.ErrorMessage);
             Assert.IsNull(result.Connection);
+            Assert.IsTrue(refusingServer.AlertSent, "The server never reached the client's answer to its CertificateRequest.");
             await IgnoreFailureAsync(serverTask);
         }
         finally
