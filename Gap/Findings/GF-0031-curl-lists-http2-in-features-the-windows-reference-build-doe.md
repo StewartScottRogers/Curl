@@ -5,11 +5,11 @@ area: features
 platform: windows
 key: features:http2-not-in-reference
 severity: Medium
-status: closed
+status: open
 scope: target
 introduced-in:
 opened: 2026-10-08_1640
-closed: 2026-10-25_1542
+closed:
 regression: true
 items: [features:HTTP2]
 touches: [Curl.Cli.UnitLibrary, Curl.Cli.UnitTests]
@@ -57,6 +57,7 @@ In Curl.Cli.UnitLibrary/CurlVersionText.cs, make FeaturesLine platform-specific 
 - 2026-11-03_1616: 0 of 1 items are gaps.
 - 2026-11-14_0201: 0 of 1 items are gaps.
 - 2026-11-15_1929: 0 of 1 items are gaps.
+- 2026-12-02_1655: 1 of 1 items are gaps.
 
 ## Log
 
@@ -66,3 +67,4 @@ In Curl.Cli.UnitLibrary/CurlVersionText.cs, make FeaturesLine platform-specific 
 - 2026-10-23_1637: Reopened as a regression: run 2026-10-23_1637 measured features:HTTP2 as gap again on windows.
 - 2026-10-23_1729: Filed BL-3430.
 - 2026-10-25_1542: Closed: run 2026-10-25_1542 measured every item as match or excluded on windows.
+- 2026-12-02_1655: Reopened as a regression: run 2026-12-02_1655 measured features:HTTP2 as gap again on windows.

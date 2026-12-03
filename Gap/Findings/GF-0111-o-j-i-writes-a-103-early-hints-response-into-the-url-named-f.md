@@ -1,0 +1,39 @@
+---
+id: GF-0111
+title: -O -J -i writes a 103 Early Hints response into the URL-named file, overwriting an existing file, instead of exiting 23
+area: behaviour
+platform: windows
+key: behaviour:remote-header-name-opens-output-on-informational-response
+severity: High
+status: open
+scope: target
+introduced-in:
+opened: 2026-12-02_1655
+closed:
+regression: false
+items: [behaviour:test3037]
+touches: [Curl.Console, Curl.Console.UnitTests]
+task:
+tasks: []
+---
+# GF-0111 - -O -J -i writes a 103 Early Hints response into the URL-named file, overwriting an existing file, instead of exiting 23
+
+## Summary
+
+Curl differs from upstream curl in behaviour: -O -J -i writes a 103 Early Hints response into the URL-named file, overwriting an existing file, instead of exiting 23.
+
+## Evidence
+
+test3037 (-O -J -i --output-dir, reply '103 Early Hints' then a 200 with Content-Disposition filename=victim3037, and victim3037 already exists holding 'original'): <verify><file> victim3037 differs at byte 0 (line 1): expected "original", got "HTTP/1.1 103 Early Hints". Upstream expects exit 23. Reproduce: dotnet run --file Gap/Tools/Measure-UpstreamCases.cs -- <release>/tests/data $env:TEMP/raw.json 3037
+
+## Suggestion
+
+In Curl.Console/RemoteHeaderNameStream.cs, do not open the output file for a 1xx informational response's header lines. Hold them, or open nothing, until the final response's headers decide the name. A name already taken then fails as it does for a 2xx ('File exists', exit 23) and the existing file is kept, as curl 8.23.0 does.
+
+## Measurements
+
+- 2026-12-02_1655: 1 of 1 items are gaps.
+
+## Log
+
+- 2026-12-02_1655: Opened by gap-behaviour.

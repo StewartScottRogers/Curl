@@ -1,0 +1,39 @@
+---
+id: GF-0106
+title: An ftps:// transfer whose PROT P is refused carries on in plaintext instead of failing with exit 64
+area: behaviour
+platform: windows
+key: behaviour:ftps-implicit-refused-prot-p-not-fatal
+severity: High
+status: open
+scope: target
+introduced-in:
+opened: 2026-12-02_1655
+closed:
+regression: false
+items: [behaviour:test1790]
+touches: [Curl.Original.Protocol.Ftp.UnitLibrary, Curl.Original.Protocol.Ftp.UnitTests]
+task:
+tasks: []
+---
+# GF-0106 - An ftps:// transfer whose PROT P is refused carries on in plaintext instead of failing with exit 64
+
+## Summary
+
+Curl differs from upstream curl in behaviour: An ftps:// transfer whose PROT P is refused carries on in plaintext instead of failing with exit 64.
+
+## Evidence
+
+test1790 (--insecure ftps://host/, server replies '534 Policy denies SSL' to PROT P): <verify><protocol> differs at byte 54 (line 5): expected the end after 'PROT P', got 'PWD', 'EPSV', 'TYPE A', 'LIST', 'QUIT'. Upstream expects <errorcode> 64. Reproduce: dotnet run --file Gap/Tools/Measure-UpstreamCases.cs -- <release>/tests/data $env:TEMP/raw.json 1790
+
+## Suggestion
+
+In Curl.Original.Protocol.Ftp.UnitLibrary/FtpSession.cs, have ProtectDataAsync fail a refused PROT P with exit 64 (RequestedSslLevelFailed) and no QUIT on an implicit ftps:// URL, as it already does under --ssl-reqd. Do this by treating ftps:// as FtpTlsRequirement.AllConnections wherever tlsRequirement is chosen. Keep the plaintext fallback for explicit ftp:// with --ssl.
+
+## Measurements
+
+- 2026-12-02_1655: 1 of 1 items are gaps.
+
+## Log
+
+- 2026-12-02_1655: Opened by gap-behaviour.

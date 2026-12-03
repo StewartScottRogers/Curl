@@ -50,6 +50,7 @@ In Curl.Protocol.Http.UnitLibrary, cap the request head as curl 8.22.0's request
 - 2026-11-03_1616: 0 of 1 items are gaps.
 - 2026-11-14_0201: 0 of 1 items are gaps.
 - 2026-11-15_1929: 0 of 1 items are gaps.
+- 2026-12-02_1655: 0 of 1 items are gaps.
 
 ## Log
 
