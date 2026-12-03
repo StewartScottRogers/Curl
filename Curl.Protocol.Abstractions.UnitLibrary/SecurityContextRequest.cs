@@ -29,6 +29,14 @@ public sealed record SecurityContextRequest(SecurityMechanism Mechanism, string 
     public SecurityDelegation Delegation { get; init; }
 
     /// <summary>
+    /// Gets whether the context asks the acceptor to prove itself (<c>GSS_C_MUTUAL_FLAG</c>, a
+    /// Kerberos AP-REQ with <c>mutual-required</c>), as curl's <c>Curl_gss_init_sec_context</c>
+    /// does when its caller passes <c>mutual_auth</c>: HTTP Negotiate and SOCKS5 GSS-API ask it,
+    /// SASL <c>GSSAPI</c> does not. <see langword="false" />, the default, asks none.
+    /// </summary>
+    public bool MutualAuthentication { get; init; }
+
+    /// <summary>
     /// Gets the message protection the context must negotiate for <see cref="ISecurityContext.Wrap" />
     /// and <see cref="ISecurityContext.Unwrap" /> (ADR-0183). <see cref="ProtectionLevel.None" />,
     /// the default and what HTTP asks, leaves the tokens as curl sends them; SSPI's NTLM then

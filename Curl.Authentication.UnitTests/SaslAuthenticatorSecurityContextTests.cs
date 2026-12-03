@@ -545,11 +545,13 @@ public sealed class SaslAuthenticatorSecurityContextTests
     }
 
     [TestMethod]
-    public async Task Begin_GssapiOnTheHandBuiltKerberos_CompletesAgainstAnAcceptor()
+    public async Task Begin_GssapiOnTheHandBuiltKerberos_AsksNoMutualAuthenticationAndAnswersTheOfferNext()
     {
         // The hand-built route, as off Windows without a system GSS-API: a ticket for service/host
-        // from the in-memory KDC, the AP-REP read back, and RFC 4121 wrap tokens both ways. The
-        // KDC issues tickets for HTTP/server.example.test only, so --service-name HTTP names it.
+        // from the in-memory KDC and RFC 4121 wrap tokens both ways. curl's SASL passes
+        // mutual_auth FALSE (curl_sasl.c), so the AP-REQ asks no AP-REP and the server's next
+        // message is the wrapped offer. The KDC issues tickets for HTTP/server.example.test only,
+        // so --service-name HTTP names it.
         var diagnostics = TestDiagnostics.For(TestContext);
         diagnostics.Arrange("mechanism", "GSSAPI");
         diagnostics.Arrange("service", "HTTP");
@@ -561,8 +563,7 @@ public sealed class SaslAuthenticatorSecurityContextTests
             .Begin("GSSAPI", Request(new NetworkCredential("", ""), "z") with { ServiceName = "HTTP", Host = "server.example.test" });
 
         acceptor.Accept((await exchange.GetInitialResponseAsync(CancellationToken.None))!);
-        CollectionAssert.AreEqual(Array.Empty<byte>(), await exchange.RespondAsync(acceptor.Reply(), CancellationToken.None));
-        byte[]? answer = await exchange.RespondAsync(acceptor.Rfc4121Wrap([0x07, 0x00, 0x10, 0x00], acceptor.AcceptorSequence!.Value, encrypt: true), CancellationToken.None);
+        byte[]? answer = await exchange.RespondAsync(acceptor.Rfc4121Wrap([0x07, 0x00, 0x10, 0x00], acceptor.InitiatorSequence, encrypt: true), CancellationToken.None);
 
         (byte[] message, _, bool encrypted) = acceptor.Rfc4121Unwrap(answer!);
         diagnostics.Bytes("wrapped answer", answer);
@@ -570,6 +571,8 @@ public sealed class SaslAuthenticatorSecurityContextTests
         diagnostics.Act("encrypted", encrypted);
         diagnostics.Assert("ticket service name", "HTTP/server.example.test", string.Join("/", kdc.Requests.Single().Body.ServerName!.Components.ToArray()));
         diagnostics.Diff("unwrapped message", new byte[] { 0x01, 0x00, 0x00, 0x00, (byte)'z' }, message);
+        diagnostics.Assert("ap-options", KerberosApOptions.None, acceptor.Request!.Options);
+        Assert.AreEqual(KerberosApOptions.None, acceptor.Request.Options);
         CollectionAssert.AreEqual(new[] { "HTTP", "server.example.test" }, kdc.Requests.Single().Body.ServerName!.Components.ToArray());
         CollectionAssert.AreEqual(new byte[] { 0x01, 0x00, 0x00, 0x00, (byte)'z' }, message);
         Assert.IsFalse(encrypted, "curl wraps its choice without encryption.");

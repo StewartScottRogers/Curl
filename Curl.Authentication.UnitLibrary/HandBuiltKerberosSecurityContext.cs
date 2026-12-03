@@ -152,6 +152,7 @@ internal sealed class HandBuiltKerberosSecurityContext(
             forwardedTicketGrantingTicket = await ForwardedTicketGrantingTicketAsync(serviceTicket, cancellationToken).ConfigureAwait(false);
             KerberosGssContextOptions options = new()
             {
+                RequestedFlags = KerberosGssFlags.ReplayDetection | (request.MutualAuthentication ? KerberosGssFlags.MutualAuthentication : KerberosGssFlags.None),
                 Delegation = DelegationOf(request.Delegation),
                 ForwardedTicketGrantingTicket = forwardedTicketGrantingTicket,
                 ChannelBindings = channelBindings,

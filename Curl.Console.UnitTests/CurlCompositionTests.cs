@@ -630,7 +630,7 @@ public sealed partial class CurlCompositionTests
             .RunAsync(["--negotiate", "-u", ":", "http://127.0.0.1:18527/p"]);
 
         Assert.AreEqual(0, exitCode);
-        Assert.AreEqual(new SecurityContextRequest(SecurityMechanism.Negotiate, "HTTP", "127.0.0.1"), securityContexts.Requests.Single());
+        Assert.AreEqual(new SecurityContextRequest(SecurityMechanism.Negotiate, "HTTP", "127.0.0.1") { MutualAuthentication = true }, securityContexts.Requests.Single());
         StringAssert.Contains(Encoding.Latin1.GetString(server.Written), "Authorization: Negotiate YAEA\r\n");
     }
 

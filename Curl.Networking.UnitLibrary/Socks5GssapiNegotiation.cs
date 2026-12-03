@@ -81,6 +81,7 @@ internal static class Socks5GssapiNegotiation
         {
             Delegation = options.GssapiDelegation,
             MessageProtection = ProtectionLevel.EncryptAndSign,
+            MutualAuthentication = true,
         };
     }
 

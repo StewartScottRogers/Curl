@@ -41,7 +41,7 @@ public sealed class CurlCompositionNegotiateTests
         Assert.AreEqual(0, exitCode);
         Assert.AreEqual(Request.Replace("User-Agent", "Authorization: Negotiate YAEA\r\nUser-Agent", StringComparison.Ordinal), Latin1(server.Written));
         Assert.AreEqual("hello", standardOutput);
-        Assert.AreEqual(new SecurityContextRequest(SecurityMechanism.Negotiate, "HTTP", "127.0.0.1"), tokens.Requests.Single());
+        Assert.AreEqual(new SecurityContextRequest(SecurityMechanism.Negotiate, "HTTP", "127.0.0.1") { MutualAuthentication = true }, tokens.Requests.Single());
     }
 
     [TestMethod]
@@ -54,7 +54,7 @@ public sealed class CurlCompositionNegotiateTests
 
         Diagnostics.Assert("exit code", 0, exitCode);
         Assert.AreEqual(0, exitCode);
-        Assert.AreEqual(new SecurityContextRequest(SecurityMechanism.Negotiate, "svc", "127.0.0.1") { Delegation = SecurityDelegation.Always }, tokens.Requests.Single());
+        Assert.AreEqual(new SecurityContextRequest(SecurityMechanism.Negotiate, "svc", "127.0.0.1") { Delegation = SecurityDelegation.Always, MutualAuthentication = true }, tokens.Requests.Single());
     }
 
     [TestMethod]

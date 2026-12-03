@@ -26,4 +26,17 @@ public sealed class Socks5GssapiNegotiationTests
 
         Assert.AreEqual((serviceName, hostName), (request.ServiceName, request.HostName));
     }
+
+    [TestMethod]
+    public void RequestFor_AsksMutualAuthenticationAsCurlsSocksGssapiDoes()
+    {
+        // curl's socks_gssapi.c passes mutual_auth TRUE to Curl_gss_init_sec_context (BL-6219).
+        Diagnostics.Arrange("proxy host", "proxy.example");
+
+        var request = Socks5GssapiNegotiation.RequestFor("proxy.example", Socks5AuthenticationOptions.Default);
+
+        Diagnostics.Act("mutual authentication", request.MutualAuthentication);
+        Diagnostics.Assert("mutual authentication", true, request.MutualAuthentication);
+        Assert.IsTrue(request.MutualAuthentication);
+    }
 }

@@ -358,10 +358,10 @@ public sealed class NegotiateHttpAuthenticatorTests
 
         SecurityContextRequest request = Default.ContextRequestFor(Request(userColonPassword));
 
-        SecurityContextRequest expected = new(SecurityMechanism.Negotiate, "HTTP", "server.example.test");
+        SecurityContextRequest expected = new(SecurityMechanism.Negotiate, "HTTP", "server.example.test") { MutualAuthentication = true };
         diagnostics.Act("request", request);
         diagnostics.Assert("request", expected, request);
-        Assert.AreEqual(new SecurityContextRequest(SecurityMechanism.Negotiate, "HTTP", "server.example.test"), request);
+        Assert.AreEqual(new SecurityContextRequest(SecurityMechanism.Negotiate, "HTTP", "server.example.test") { MutualAuthentication = true }, request);
     }
 
     [TestMethod]
@@ -450,10 +450,10 @@ public sealed class NegotiateHttpAuthenticatorTests
 
         SecurityContextRequest request = authenticator.ContextRequestFor(Request(":") with { IsProxy = isProxy });
 
-        SecurityContextRequest expected = new(SecurityMechanism.Negotiate, serviceName, "server.example.test");
+        SecurityContextRequest expected = new(SecurityMechanism.Negotiate, serviceName, "server.example.test") { MutualAuthentication = true };
         diagnostics.Act("request", request);
         diagnostics.Assert("request", expected, request);
-        Assert.AreEqual(new SecurityContextRequest(SecurityMechanism.Negotiate, serviceName, "server.example.test"), request);
+        Assert.AreEqual(new SecurityContextRequest(SecurityMechanism.Negotiate, serviceName, "server.example.test") { MutualAuthentication = true }, request);
     }
 
     [TestMethod]
@@ -502,10 +502,10 @@ public sealed class NegotiateHttpAuthenticatorTests
 
         await new NegotiateHttpAuthenticator(factory, new NegotiateOptions("svc", null, SecurityDelegation.Always)).CreateAuthorizationAsync(Request(":"), CancellationToken.None);
 
-        SecurityContextRequest expected = new(SecurityMechanism.Negotiate, "svc", "server.example.test") { Delegation = SecurityDelegation.Always };
+        SecurityContextRequest expected = new(SecurityMechanism.Negotiate, "svc", "server.example.test") { Delegation = SecurityDelegation.Always, MutualAuthentication = true };
         diagnostics.Act("factory request", factory.Requests.Single());
         diagnostics.Assert("factory request", expected, factory.Requests.Single());
-        Assert.AreEqual(new SecurityContextRequest(SecurityMechanism.Negotiate, "svc", "server.example.test") { Delegation = SecurityDelegation.Always }, factory.Requests.Single());
+        Assert.AreEqual(new SecurityContextRequest(SecurityMechanism.Negotiate, "svc", "server.example.test") { Delegation = SecurityDelegation.Always, MutualAuthentication = true }, factory.Requests.Single());
     }
 
     [TestMethod]
@@ -596,7 +596,7 @@ public sealed class NegotiateHttpAuthenticatorTests
 
         await new NegotiateHttpAuthenticator(factory, wordsFailuresAsSspi: true).StepWithoutAnsweringAsync(Request(null) with { Events = events }, ["Negotiate"], CancellationToken.None);
 
-        SecurityContextRequest expectedRequest = new(SecurityMechanism.Negotiate, "HTTP", "server.example.test");
+        SecurityContextRequest expectedRequest = new(SecurityMechanism.Negotiate, "HTTP", "server.example.test") { MutualAuthentication = true };
         diagnostics.Act("info lines", string.Join(" | ", events.Info));
         diagnostics.Act("factory request", factory.Requests.Single());
         diagnostics.Diff("info lines", NegotiateFailureLines.For(SecurityContextStatus.NoCredentials, wordsAsSspi: true), string.Join(" | ", events.Info));
@@ -604,7 +604,7 @@ public sealed class NegotiateHttpAuthenticatorTests
         diagnostics.Assert("factory request", expectedRequest, factory.Requests.Single());
         CollectionAssert.AreEqual(new[] { NegotiateFailureLines.For(SecurityContextStatus.NoCredentials, wordsAsSspi: true) }, events.Info);
         Assert.IsTrue(context.IsDisposed);
-        Assert.AreEqual(new SecurityContextRequest(SecurityMechanism.Negotiate, "HTTP", "server.example.test"), factory.Requests.Single());
+        Assert.AreEqual(new SecurityContextRequest(SecurityMechanism.Negotiate, "HTTP", "server.example.test") { MutualAuthentication = true }, factory.Requests.Single());
     }
 
     [TestMethod]

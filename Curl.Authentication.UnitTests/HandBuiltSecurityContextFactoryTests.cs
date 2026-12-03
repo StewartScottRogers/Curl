@@ -410,7 +410,8 @@ public sealed partial class HandBuiltSecurityContextFactoryTests
         diagnostics.Assert("exception type", nameof(ArgumentNullException), failure.GetType().Name);
     }
 
-    private static SecurityContextRequest Request(SecurityMechanism mechanism) => new(mechanism, "HTTP", Host);
+    /// <summary>A request as HTTP Negotiate makes it: mutual authentication asked, as curl's <c>spnego_gssapi.c</c> asks it.</summary>
+    private static SecurityContextRequest Request(SecurityMechanism mechanism) => new(mechanism, "HTTP", Host) { MutualAuthentication = true };
 
     internal static HandBuiltSecurityContextFactory Factory(FakeKdc kdc) => Factory(Tickets(kdc, () => Cache(TicketGrantingTicket())));
 

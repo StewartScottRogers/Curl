@@ -176,7 +176,7 @@ public sealed partial class HttpProtocolHandlerTests
             Assert.HasCount(1, connector.Targets, $"Chunk size {chunkSize}");
             CollectionAssert.AreEqual(new byte[] { 4, 5, 6 }, tokens.IncomingTokens[1], $"Chunk size {chunkSize}");
             Assert.AreEqual(1, tokens.ContextsDisposed, $"Chunk size {chunkSize}");
-            Assert.AreEqual(new SecurityContextRequest(SecurityMechanism.Negotiate, "HTTP", "127.0.0.1") { UserName = "u", Password = "p" }, tokens.Requests.Single() with { Delegation = default }, $"Chunk size {chunkSize}");
+            Assert.AreEqual(new SecurityContextRequest(SecurityMechanism.Negotiate, "HTTP", "127.0.0.1") { UserName = "u", Password = "p", MutualAuthentication = true }, tokens.Requests.Single() with { Delegation = default }, $"Chunk size {chunkSize}");
         }
     }
 

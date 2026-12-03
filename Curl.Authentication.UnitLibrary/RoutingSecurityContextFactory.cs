@@ -24,9 +24,11 @@ public sealed class RoutingSecurityContextFactory(bool isWindows, ISecurityConte
         ArgumentNullException.ThrowIfNull(request);
         if (isWindows)
         {
-            // curl's SSPI code never reads --delegation: its contexts ask no delegation (ADR-0188).
+            // curl's SSPI code never reads --delegation: its contexts ask no delegation (ADR-0188),
+            // and its SSPI Negotiate asks ISC_REQ_MUTUAL_AUTH only with delegation, so never here.
             log.SecurityContextChosen(request, "system (SSPI)", "Windows, as curl's Schannel build uses SSPI");
-            ISecurityContext sspi = system.Create(request with { Delegation = SecurityDelegation.None });
+            bool mutual = request.MutualAuthentication && request.Mechanism != SecurityMechanism.Negotiate;
+            ISecurityContext sspi = system.Create(request with { Delegation = SecurityDelegation.None, MutualAuthentication = mutual });
             return request.Mechanism == SecurityMechanism.Negotiate ? new SspiNegotiateSecurityContext(sspi) : sspi;
         }
 

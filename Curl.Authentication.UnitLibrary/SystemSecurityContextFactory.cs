@@ -42,6 +42,7 @@ public sealed class SystemSecurityContextFactory : ISecurityContextFactory
             ? TokenImpersonationLevel.Delegation
             : TokenImpersonationLevel.None,
         RequiredProtectionLevel = request.MessageProtection,
+        RequireMutualAuthentication = request.MutualAuthentication,
     };
 
     private static string PackageOf(SecurityMechanism mechanism) => mechanism switch

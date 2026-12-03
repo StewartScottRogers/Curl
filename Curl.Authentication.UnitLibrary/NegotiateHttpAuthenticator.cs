@@ -144,8 +144,9 @@ public sealed class NegotiateHttpAuthenticator(ISecurityContextFactory securityC
     /// <param name="request">The request being authorised.</param>
     /// <returns>
     /// A Negotiate request for the server's (or proxy's) service on the URL's host, with the
-    /// delegation level, the connection's server certificate for channel bindings, and the
-    /// explicit credential if any.
+    /// delegation level, the connection's server certificate for channel bindings, mutual
+    /// authentication asked as curl's <c>spnego_gssapi.c</c> asks it, and the explicit
+    /// credential if any.
     /// </returns>
     internal SecurityContextRequest ContextRequestFor(HttpAuthRequest request)
     {
@@ -154,6 +155,7 @@ public sealed class NegotiateHttpAuthenticator(ISecurityContextFactory securityC
         {
             Delegation = options.Delegation,
             ServerCertificate = request.ServerCertificate,
+            MutualAuthentication = true,
         };
         if (request.Credential is not { UserName.Length: > 0 } credential)
         {

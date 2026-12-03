@@ -121,7 +121,7 @@ public sealed partial class TcpConnectorTests
         Assert.AreEqual(CurlExitCode.Ok, result.ExitCode);
         Assert.AreEqual(TokenConnect("Negotiate AQID") + TokenConnect("Negotiate BwgJ"), Encoding.Latin1.GetString([.. connection.Written]));
         CollectionAssert.AreEqual(new byte[] { 4, 5, 6 }, tokens.IncomingTokens[1]);
-        Assert.AreEqual(new SecurityContextRequest(SecurityMechanism.Negotiate, "HTTP", "127.0.0.1") { UserName = "u", Password = "p" }, tokens.Requests.Single() with { Delegation = default });
+        Assert.AreEqual(new SecurityContextRequest(SecurityMechanism.Negotiate, "HTTP", "127.0.0.1") { UserName = "u", Password = "p", MutualAuthentication = true }, tokens.Requests.Single() with { Delegation = default });
         Assert.AreEqual(1, tokens.ContextsDisposed);
     }
 
