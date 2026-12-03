@@ -40,6 +40,7 @@ public sealed partial class UnitPrograms
         .. HeadersPrograms,
         .. DnsPrograms,
         .. LimitsPrograms,
+        .. TransportPrograms,
     ]);
 
     /// <summary>The names of the programs in the table, such as <c>unit1302</c>.</summary>

@@ -60,7 +60,7 @@ public sealed class UnitProgramsTests
     [TestMethod]
     public void Ported_HoldsTheProgramsOfEveryAreaFile()
     {
-        string[] areas = ["Hashes", "Asn1", "UrlParsing", "ToolParsers", "Headers", "Dns", "Limits"];
+        string[] areas = ["Hashes", "Asn1", "UrlParsing", "ToolParsers", "Headers", "Dns", "Limits", "Transport"];
         List<string> expected = [];
         foreach (string area in areas)
         {
