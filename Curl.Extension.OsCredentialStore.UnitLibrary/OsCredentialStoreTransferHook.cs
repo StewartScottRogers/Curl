@@ -13,9 +13,22 @@ internal sealed class OsCredentialStoreTransferHook(ICredentialStore store, stri
 {
     public async ValueTask<TransferResult> ExecuteAsync(ITransferContext context, Func<ITransferContext, ValueTask<TransferResult>> next)
     {
+        if (WithholdsCredentials(context))
+        {
+            return await next(context);
+        }
+
         var credential = await store.FindAsync(name, context.CancellationToken);
         return credential is null
             ? TransferResult.Failure(CurlExitCode.LoginDenied, $"No credential named {name} in the {store.Name}")
             : await next(new CredentialedTransferContext(context, credential));
     }
+
+    /// <summary>
+    /// Whether this is a followed hop curl withholds <c>-u</c> credentials from: another scheme, host or port without
+    /// <c>--location-trusted</c> (seen as <c>SendsCookieStrings</c> false, as the OAuth2 hook reads it, BL-5011). The stored
+    /// credential stands in for <c>-u</c>, so such a hop gets neither it nor a store lookup (EXT-133).
+    /// </summary>
+    private static bool WithholdsCredentials(ITransferContext context) =>
+        context.Http is { RedirectsFollowed: > 0, SendsCookieStrings: false };
 }
