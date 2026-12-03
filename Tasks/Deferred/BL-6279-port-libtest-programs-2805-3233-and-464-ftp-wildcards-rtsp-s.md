@@ -46,3 +46,4 @@ Upstream cases test2805, test3233, test464 pass through the conformance harness,
 - 2026-12-03: Created by splitting BL-6255.
 - 2026-12-03: Backlog -> Doing. Criteria at claim: 9634a4df a597ec72 aa8e2f97 3e765149.
 - 2026-12-03: Doing -> Blocked. test464 needs the features Debug and asyn-rr, which the reference builds lack (ADR-0957), so upstream skips it too; Stewart or an interactive session must decide: accept the feature-skip as the match (reword the criterion in Backlog) or build asyn-rr HTTPS RR resolution. test2805 and test3233 pass and lib464 is ported.
+- 2026-12-03: Blocked -> Deferred. Decided by Claude under Stewart's delegation: test2805 and test3233 pass and are on the ratchet (5c830a14e4). test464 needs the Debug and asyn-rr features, which the reference builds lack (ADR-0957), so curl skips it too; a feature skip is the matching answer and the gap item should measure excluded, not be built.
