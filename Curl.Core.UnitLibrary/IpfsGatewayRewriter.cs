@@ -61,6 +61,9 @@ public sealed class IpfsGatewayRewriter(
     /// <summary>The environment variable naming the home folder whose <c>.ipfs</c> folder is the default IPFS data folder.</summary>
     public const string HomeVariableName = "HOME";
 
+    /// <summary>Marks a slash that came from <c>%2F</c>: it is written back as <c>%2F</c>, so it never becomes a path separator (curl keeps it encoded).</summary>
+    private const int EncodedSlash = 0x12F;
+
     private const string EncodedPathBytes = " \"#%<>?\\^`|";
 
     private readonly Func<string, string?> readEnvironmentVariable =
@@ -179,22 +182,24 @@ public sealed class IpfsGatewayRewriter(
     {
         string gatewayPath = gateway.AbsolutePath.EndsWith('/') ? gateway.AbsolutePath : gateway.AbsolutePath + "/";
         string inputPath = url.AbsolutePath == "/" ? string.Empty : url.AbsolutePath;
-        List<byte> decoded = [];
+        List<int> decoded = [];
         PercentDecode(gatewayPath + url.Scheme + "/", decoded);
-        decoded.AddRange(Encoding.UTF8.GetBytes(url.Host));
+        foreach (byte hostByte in Encoding.UTF8.GetBytes(url.Host))
+        {
+            decoded.Add(hostByte);
+        }
+
         PercentDecode(inputPath, decoded);
 
         return TryPercentEncodePath(decoded, out path);
     }
 
-    private static void PercentDecode(string text, List<byte> bytes)
+    private static void PercentDecode(string text, List<int> bytes)
     {
         int index = 0;
         while (index < text.Length)
         {
-            if (text[index] == '%'
-                && index + 2 < text.Length
-                && byte.TryParse(text.AsSpan(index + 1, 2), NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out byte value))
+            if (TryReadEscape(text, index, out int value))
             {
                 bytes.Add(value);
                 index += 3;
@@ -202,17 +207,36 @@ public sealed class IpfsGatewayRewriter(
             else
             {
                 int length = char.IsSurrogatePair(text, index) ? 2 : 1;
-                bytes.AddRange(Encoding.UTF8.GetBytes(text.Substring(index, length)));
+                foreach (byte utf8 in Encoding.UTF8.GetBytes(text.Substring(index, length)))
+                {
+                    bytes.Add(utf8);
+                }
+
                 index += length;
             }
         }
     }
 
-    private static bool TryPercentEncodePath(List<byte> bytes, [NotNullWhen(true)] out string? path)
+    /// <summary>Reads the <c>%XX</c> at <paramref name="index" />; a decoded slash comes back as <see cref="EncodedSlash" />.</summary>
+    private static bool TryReadEscape(string text, int index, out int value)
+    {
+        value = 0;
+        if (text[index] != '%'
+            || index + 2 >= text.Length
+            || !byte.TryParse(text.AsSpan(index + 1, 2), NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out byte decoded))
+        {
+            return false;
+        }
+
+        value = decoded == (byte)'/' ? EncodedSlash : decoded;
+        return true;
+    }
+
+    private static bool TryPercentEncodePath(List<int> bytes, [NotNullWhen(true)] out string? path)
     {
         path = null;
         StringBuilder builder = new(bytes.Count);
-        foreach (byte value in bytes)
+        foreach (int value in bytes)
         {
             if (value < 0x20)
             {
@@ -221,7 +245,7 @@ public sealed class IpfsGatewayRewriter(
 
             if (value >= 0x7F || EncodedPathBytes.Contains((char)value, StringComparison.Ordinal))
             {
-                builder.Append('%').Append(value.ToString("X2", CultureInfo.InvariantCulture));
+                builder.Append('%').Append((value & 0xFF).ToString("X2", CultureInfo.InvariantCulture));
             }
             else
             {

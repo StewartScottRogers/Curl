@@ -34,7 +34,9 @@ public sealed class IpfsGatewayRewriterTests
     [DataRow("ftp://127.0.0.1:1", "ipfs://cid", "ftp://127.0.0.1:1/ipfs/cid")]
     [DataRow("http://127.0.0.1", "ipfs://cid:99", "http://127.0.0.1:80/ipfs/cid")]
     [DataRow("HTTP://Host.Example", "ipfs://cid", "http://Host.Example:80/ipfs/cid")]
-    [DataRow("http://127.0.0.1:1/a%20b", "ipfs://cid/c%2Fd", "http://127.0.0.1:1/a%20b/ipfs/cid/c/d")]
+    [DataRow("http://127.0.0.1:1/a%20b", "ipfs://cid/c%2Fd", "http://127.0.0.1:1/a%20b/ipfs/cid/c%2Fd")]
+    [DataRow("http://127.0.0.1:1/private/gateway", "ipfs://cid/%2F..%2F..%2Fadmin/config", "http://127.0.0.1:1/private/gateway/ipfs/cid/%2F..%2F..%2Fadmin/config")]
+    [DataRow("http://127.0.0.1:1/private/gateway", "ipns://name/%2f..%2f..%2Fadmin/config", "http://127.0.0.1:1/private/gateway/ipns/name/%2F..%2F..%2Fadmin/config")]
     [DataRow("http://127.0.0.1:1/a/b/", "ipfs://cid/", "http://127.0.0.1:1/a/b/ipfs/cid")]
     [DataRow("http://127.0.0.1:1/", "ipfs://cid//x", "http://127.0.0.1:1/ipfs/cid//x")]
     [DataRow("http://127.0.0.1:1/g#frag", "ipfs://cid/x#y", "http://127.0.0.1:1/g/ipfs/cid/x#y")]
@@ -78,7 +80,7 @@ public sealed class IpfsGatewayRewriterTests
     {
         var diagnostics = TestDiagnostics.For(TestContext);
         string path = string.Concat(Enumerable.Range(0x20, 0x7F - 0x20).Select(value => $"%{value:X2}"));
-        const string Expected = "http://127.0.0.1:1/ipfs/cid/%20!%22%23$%25&'()*+,-./0123456789:;%3C=%3E%3F@ABCDEFGHIJKLMNOPQRSTUVWXYZ[%5C]%5E_%60abcdefghijklmnopqrstuvwxyz{%7C}~";
+        const string Expected = "http://127.0.0.1:1/ipfs/cid/%20!%22%23$%25&'()*+,-.%2F0123456789:;%3C=%3E%3F@ABCDEFGHIJKLMNOPQRSTUVWXYZ[%5C]%5E_%60abcdefghijklmnopqrstuvwxyz{%7C}~";
         diagnostics.Arrange("path", path);
 
         bool rewritten = CreateRewriter().TryRewrite(CurlUrl.Parse("ipfs://cid/" + path), "http://127.0.0.1:1/", out string? gatewayUrl, out _);
