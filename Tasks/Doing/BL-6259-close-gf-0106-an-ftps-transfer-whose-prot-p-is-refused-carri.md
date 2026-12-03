@@ -45,3 +45,4 @@ In Curl.Original.Protocol.Ftp.UnitLibrary/FtpSession.cs, have ProtectDataAsync f
 ## Log
 
 - 2026-12-02: Created.
+- 2026-12-02: Backlog -> Doing. Criteria at claim: 73eaa478 1fd5de8c 28346828.
