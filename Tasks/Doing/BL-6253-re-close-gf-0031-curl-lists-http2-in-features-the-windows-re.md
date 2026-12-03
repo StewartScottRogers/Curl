@@ -47,3 +47,4 @@ In Curl.Cli.UnitLibrary/CurlVersionText.cs, make FeaturesLine platform-specific 
 ## Log
 
 - 2026-12-02: Created.
+- 2026-12-03: Backlog -> Doing. Criteria at claim: 2e55dc3b 1fd5de8c 28346828.
