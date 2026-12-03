@@ -5,11 +5,11 @@ area: behaviour
 platform: windows
 key: behaviour:continue-at-dash-beside-post-body-not-refused
 severity: Critical
-status: open
+status: closed
 scope: target
 introduced-in:
 opened: 2026-12-02_1655
-closed:
+closed: 2026-12-03_1440
 regression: false
 items: [behaviour:test2271, behaviour:test2272]
 touches: [Curl.Cli.UnitLibrary, Curl.Cli.UnitTests]
@@ -33,8 +33,10 @@ In Curl.Cli.UnitLibrary/CommandLineParser.cs, make BodyRefusal call ContinueAtWi
 ## Measurements
 
 - 2026-12-02_1655: 2 of 2 items are gaps.
+- 2026-12-03_1440: 0 of 2 items are gaps.
 
 ## Log
 
 - 2026-12-02_1655: Opened by gap-behaviour.
 - 2026-12-02_1821: Filed BL-6260.
+- 2026-12-03_1440: Closed: run 2026-12-03_1440 measured every item as match or excluded on windows.

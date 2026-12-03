@@ -33,6 +33,7 @@ In Curl.Cookies.UnitLibrary, change CookieStore.IsSetOnPublicSuffix and PublicSu
 ## Measurements
 
 - 2026-12-02_1655: 1 of 1 items are gaps.
+- 2026-12-03_1440: 1 of 1 items are gaps.
 
 ## Log
 

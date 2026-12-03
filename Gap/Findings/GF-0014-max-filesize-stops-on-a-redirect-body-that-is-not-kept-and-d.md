@@ -5,12 +5,12 @@ area: behaviour
 platform: windows
 key: behaviour:max-filesize-on-redirect-and-decoded-body
 severity: High
-status: closed
+status: open
 scope: target
 introduced-in:
 opened: 2026-10-08_1640
-closed: 2026-10-11_0936
-regression: false
+closed:
+regression: true
 items: [behaviour:test477, behaviour:test1618]
 touches: [Curl.Protocol.Http.UnitLibrary, Curl.Protocol.Http.UnitTests]
 task: BL-2007
@@ -58,6 +58,7 @@ In Curl.Protocol.Http.UnitLibrary's HttpDownloadConditions / HttpContentLength: 
 - 2026-11-14_0201: 0 of 2 items are gaps.
 - 2026-11-15_1929: 0 of 2 items are gaps.
 - 2026-12-02_1655: 0 of 2 items are gaps.
+- 2026-12-03_1440: 1 of 2 items are gaps.
 
 ## Log
 
@@ -65,3 +66,4 @@ In Curl.Protocol.Http.UnitLibrary's HttpDownloadConditions / HttpContentLength: 
 - 2026-10-08_1731: Filed BL-1807.
 - 2026-10-10_0756: Filed BL-2007.
 - 2026-10-11_0936: Closed: run 2026-10-11_0936 measured every item as match or excluded.
+- 2026-12-03_1440: Reopened as a regression: run 2026-12-03_1440 measured behaviour:test1618 as gap again on windows.

@@ -5,12 +5,12 @@ area: behaviour
 platform: windows
 key: behaviour:stdin-upload-of-unknown-size
 severity: High
-status: closed
+status: open
 scope: target
 introduced-in:
 opened: 2026-10-08_1640
-closed: 2026-10-13_1406
-regression: false
+closed:
+regression: true
 items: [behaviour:test60, behaviour:test98, behaviour:test1068, behaviour:test1069, behaviour:test1072, behaviour:test1073]
 touches: [Curl.Protocol.Http.UnitLibrary, Curl.Protocol.Http.UnitTests, Curl.Console, Curl.Console.UnitTests]
 task: BL-2075
@@ -58,6 +58,7 @@ In Curl.Protocol.Http.UnitLibrary (HttpRequestFraming, HttpRequestBodyWriter), t
 - 2026-11-14_0201: 0 of 6 items are gaps.
 - 2026-11-15_1929: 0 of 6 items are gaps.
 - 2026-12-02_1655: 0 of 6 items are gaps.
+- 2026-12-03_1440: 5 of 6 items are gaps.
 
 ## Log
 
@@ -66,3 +67,4 @@ In Curl.Protocol.Http.UnitLibrary (HttpRequestFraming, HttpRequestBodyWriter), t
 - 2026-10-10_0756: Filed BL-2003.
 - 2026-10-11_1029: Filed BL-2075.
 - 2026-10-13_1406: Closed: run 2026-10-13_1406 measured every item as match or excluded.
+- 2026-12-03_1440: Reopened as a regression: run 2026-12-03_1440 measured behaviour:test60, behaviour:test98, behaviour:test1068, behaviour:test1072, behaviour:test1073 as gap again on windows.

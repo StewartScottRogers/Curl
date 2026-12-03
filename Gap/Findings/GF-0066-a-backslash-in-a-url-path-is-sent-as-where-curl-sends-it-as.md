@@ -5,12 +5,12 @@ area: behaviour
 platform: windows
 key: behaviour:url-path-backslash-rewritten
 severity: High
-status: closed
+status: open
 scope: target
 introduced-in:
 opened: 2026-10-10_0657
-closed: 2026-10-11_0936
-regression: false
+closed:
+regression: true
 items: [behaviour:test214]
 touches: [Curl.Cli.UnitLibrary, Curl.Cli.UnitTests, Curl.Core.UnitLibrary, Curl.Core.UnitTests]
 task: BL-1996
@@ -56,9 +56,11 @@ In Curl.Cli.UnitLibrary's URL globbing (ADR-0032), unescape only the glob charac
 - 2026-11-14_0201: 0 of 1 items are gaps.
 - 2026-11-15_1929: 0 of 1 items are gaps.
 - 2026-12-02_1655: 0 of 1 items are gaps.
+- 2026-12-03_1440: 1 of 1 items are gaps.
 
 ## Log
 
 - 2026-10-10_0657: Opened by gap-behaviour.
 - 2026-10-10_0756: Filed BL-1996.
 - 2026-10-11_0936: Closed: run 2026-10-11_0936 measured every item as match or excluded.
+- 2026-12-03_1440: Reopened as a regression: run 2026-12-03_1440 measured behaviour:test214 as gap again on windows.

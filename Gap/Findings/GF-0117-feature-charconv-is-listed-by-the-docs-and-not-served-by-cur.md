@@ -1,0 +1,39 @@
+---
+id: GF-0117
+title: Feature CharConv is listed by the docs and not served by Curl
+area: features
+platform: windows
+key: features:charconv-missing
+severity: High
+status: open
+scope: target
+introduced-in:
+opened: 2026-12-03_1440
+closed:
+regression: false
+items: [features:CharConv]
+touches: [Curl.CharConv.UnitLibrary, Curl.CharConv.UnitTests, Curl.Cli.UnitLibrary, Curl.Cli.UnitTests]
+task:
+tasks: []
+---
+# GF-0117 - Feature CharConv is listed by the docs and not served by Curl
+
+## Summary
+
+Curl differs from upstream curl in features: Feature CharConv is listed by the docs and not served by Curl.
+
+## Evidence
+
+features:CharConv: expected listed (docs fallback, reference null), actual not listed, from the curl -V Features: line. Reproduce: powershell -NoProfile -File Gap/Tools/Measure-VersionGap.ps1 -OutDirectory $env:TEMP/gap-features
+
+## Suggestion
+
+Explained by ADR-0021: CharConv is EBCDIC host conversion and Curl runs only on ASCII hosts. To list it, hand-build the ASCII and EBCDIC conversion in a new Curl.CharConv.UnitLibrary with its Curl.CharConv.UnitTests, use it where the protocols convert text, then add CharConv to CurlVersionText.FeaturesLine and WindowsFeaturesLine in Curl.Cli.UnitLibrary.
+
+## Measurements
+
+- 2026-12-03_1440: 1 of 1 items are gaps.
+
+## Log
+
+- 2026-12-03_1440: Opened by gap-features.

@@ -33,6 +33,7 @@ In Curl.Core.UnitLibrary/IpfsGatewayRewriter.cs (TryBuildPath, PercentDecode, Tr
 ## Measurements
 
 - 2026-12-02_1655: 2 of 2 items are gaps.
+- 2026-12-03_1440: 2 of 2 items are gaps.
 
 ## Log
 

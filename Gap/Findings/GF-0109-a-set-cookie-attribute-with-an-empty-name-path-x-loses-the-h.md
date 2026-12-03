@@ -5,11 +5,11 @@ area: behaviour
 platform: windows
 key: behaviour:set-cookie-nameless-attribute-stops-parsing
 severity: High
-status: open
+status: closed
 scope: target
 introduced-in:
 opened: 2026-12-02_1655
-closed:
+closed: 2026-12-03_1440
 regression: false
 items: [behaviour:test3611]
 touches: [Curl.Cookies.UnitLibrary, Curl.Cookies.UnitTests]
@@ -33,8 +33,10 @@ In Curl.Cookies.UnitLibrary/SetCookieParser.cs, make TryApplyAttribute ignore an
 ## Measurements
 
 - 2026-12-02_1655: 1 of 1 items are gaps.
+- 2026-12-03_1440: 0 of 1 items are gaps.
 
 ## Log
 
 - 2026-12-02_1655: Opened by gap-behaviour.
 - 2026-12-02_1821: Filed BL-6262.
+- 2026-12-03_1440: Closed: run 2026-12-03_1440 measured every item as match or excluded on windows.

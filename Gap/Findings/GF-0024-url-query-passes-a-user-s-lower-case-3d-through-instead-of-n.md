@@ -5,12 +5,12 @@ area: behaviour
 platform: windows
 key: behaviour:url-query-escape-case
 severity: High
-status: closed
+status: open
 scope: target
 introduced-in:
 opened: 2026-10-08_1640
-closed: 2026-10-08_2029
-regression: false
+closed:
+regression: true
 items: [behaviour:test1221]
 touches: [Curl.Protocol.Abstractions.UnitLibrary, Curl.Protocol.Abstractions.UnitTests]
 task: BL-1817
@@ -58,9 +58,11 @@ In Curl.Protocol.Abstractions.UnitLibrary's CurlUrl query building (used by --ur
 - 2026-11-14_0201: 0 of 1 items are gaps.
 - 2026-11-15_1929: 0 of 1 items are gaps.
 - 2026-12-02_1655: 0 of 1 items are gaps.
+- 2026-12-03_1440: 1 of 1 items are gaps.
 
 ## Log
 
 - 2026-10-08_1640: Opened by gap-behaviour.
 - 2026-10-08_1731: Filed BL-1817.
 - 2026-10-08_2029: Closed: run 2026-10-08_2029 measured every item as match or excluded.
+- 2026-12-03_1440: Reopened as a regression: run 2026-12-03_1440 measured behaviour:test1221 as gap again on windows.

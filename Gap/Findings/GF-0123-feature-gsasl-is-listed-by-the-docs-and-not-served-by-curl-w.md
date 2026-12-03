@@ -1,0 +1,39 @@
+---
+id: GF-0123
+title: Feature gsasl is listed by the docs and not served by Curl, which answers SCRAM with not builtin
+area: features
+platform: windows
+key: features:gsasl-missing
+severity: High
+status: open
+scope: target
+introduced-in:
+opened: 2026-12-03_1440
+closed:
+regression: false
+items: [features:gsasl]
+touches: [Curl.Authentication.UnitLibrary, Curl.Authentication.UnitTests, Curl.Original.Protocol.Imap.UnitLibrary, Curl.Original.Protocol.Imap.UnitTests, Curl.Original.Protocol.Pop3.UnitLibrary, Curl.Original.Protocol.Pop3.UnitTests, Curl.Cli.UnitLibrary, Curl.Cli.UnitTests]
+task:
+tasks: []
+---
+# GF-0123 - Feature gsasl is listed by the docs and not served by Curl, which answers SCRAM with not builtin
+
+## Summary
+
+Curl differs from upstream curl in features: Feature gsasl is listed by the docs and not served by Curl, which answers SCRAM with not builtin.
+
+## Evidence
+
+features:gsasl: expected listed (docs fallback, reference null), actual not listed, from the curl -V Features: line. Reproduce: powershell -NoProfile -File Gap/Tools/Measure-VersionGap.ps1 -OutDirectory $env:TEMP/gap-features
+
+## Suggestion
+
+Explained by ADR-0021 (SCRAM through libgsasl; Curl answers SCRAM with not builtin in ImapAuthentication and Pop3Login). To close it, hand-build SCRAM-SHA-1 (RFC 5802) as a mechanism in Curl.Authentication.UnitLibrary beside SaslAuthenticator, with its tests, let ImapAuthentication and Pop3Login use it, then add gsasl to CurlVersionText.FeaturesLine in Curl.Cli.UnitLibrary.
+
+## Measurements
+
+- 2026-12-03_1440: 1 of 1 items are gaps.
+
+## Log
+
+- 2026-12-03_1440: Opened by gap-features.

@@ -33,6 +33,7 @@ In Curl.Protocol.Abstractions.UnitLibrary/CurlUrlParser.cs, stop IsMalformedInpu
 ## Measurements
 
 - 2026-12-02_1655: 1 of 1 items are gaps.
+- 2026-12-03_1440: 1 of 1 items are gaps.
 
 ## Log
 
