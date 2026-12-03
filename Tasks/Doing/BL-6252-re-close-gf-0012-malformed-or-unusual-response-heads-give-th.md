@@ -52,3 +52,4 @@ In Curl.Protocol.Http.UnitLibrary's HttpResponseHeadReader and HttpChunkedDecode
 ## Log
 
 - 2026-12-02: Created.
+- 2026-12-03: Backlog -> Doing. Criteria at claim: bf91c699 7e4f4270 9390e0fc 98460b6b e5741d04 50bd92dd 1fd5de8c 28346828.
