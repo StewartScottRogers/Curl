@@ -266,6 +266,7 @@ public sealed class LibTestPrograms
         new Lib2023(),
         new Lib2032(TimeProvider.System),
         new Lib2082(),
+        new Lib2095(),
         new Lib2118(),
         new Lib2270(),
         new Lib2301(),

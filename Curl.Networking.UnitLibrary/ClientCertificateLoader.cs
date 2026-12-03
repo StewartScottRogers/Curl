@@ -1,4 +1,5 @@
 using System.Security.Cryptography;
+using System.Text;
 using System.Security.Cryptography.X509Certificates;
 
 using Curl.Protocol.Abstractions;
@@ -18,6 +19,8 @@ internal static class ClientCertificateLoader
 
     // A traditional OpenSSL PEM key encrypted with its own DEK-Info header.
     private const string LegacyEncryptedPemHeader = "Proc-Type: 4,ENCRYPTED";
+
+    private const string MemoryBlobName = "(memory blob)";
 
     private const string PrivateKeyLabel = "PRIVATE KEY";
 
@@ -51,7 +54,7 @@ internal static class ClientCertificateLoader
         bool matchesSchannelBuild,
         IClientCertificateStore certificateStore,
         DateTimeOffset now) =>
-        options.ClientCertificate is null && options.AutoClientCertificate
+        options.ClientCertificate is null && options.ClientCertificateBlob is null && options.AutoClientCertificate
             ? (AutomaticClientCertificate.Choose(certificateStore, now), null)
             : Load(options, matchesSchannelBuild, certificateStore);
 
@@ -71,7 +74,7 @@ internal static class ClientCertificateLoader
         TlsClientOptions options,
         bool matchesSchannelBuild,
         IClientCertificateStore certificateStore) =>
-        options.ClientCertificate is not { } path || !matchesSchannelBuild
+        options.ClientCertificate is not { } path || options.ClientCertificateBlob is not null || !matchesSchannelBuild
             ? LoadAsOpenSslBuild(options)
             : LoadAsSchannelBuild(path, options.Passphrase, options.CertificateType, certificateStore);
 
@@ -86,7 +89,9 @@ internal static class ClientCertificateLoader
     /// key, or the exit 58 or exit 43 failure <see cref="LoadAsOpenSslBuild(string, string?, string?, string?, string?, IPemPassPhrasePrompt?)" /> reports.
     /// </returns>
     public static (X509Certificate2? Certificate, ConnectResult? Failure) LoadAsOpenSslBuild(TlsClientOptions options) =>
-        options.ClientCertificate is { } path
+        options.ClientCertificateBlob is not null
+            ? LoadFromBlobsAsOpenSslBuild(options)
+            : options.ClientCertificate is { } path
             ? LoadAsOpenSslBuild(path, options.Passphrase, options.PrivateKey, options.CertificateType, options.PrivateKeyType, options.PemPassPhrasePrompt)
             : (null, null);
 
@@ -237,6 +242,45 @@ internal static class ClientCertificateLoader
             : CombineWithPrivateKeyFile(certificatePem, privateKeyPath ?? path, privateKeyType, passphrase ?? AskedPassPhrase(privateKeyPath ?? path, privateKeyType, passPhrasePrompt));
     }
 
+    // CURLOPT_SSLCERT_BLOB and CURLOPT_SSLKEY_BLOB (BL-6300): the certificate and its key from memory, in the format
+    // --cert-type and --key-type name, the key taken from the certificate's own bytes when no key blob is given.
+    private static (X509Certificate2? Certificate, ConnectResult? Failure) LoadFromBlobsAsOpenSslBuild(TlsClientOptions options)
+    {
+        byte[] certificate = options.ClientCertificateBlob!.Value.ToArray();
+        var certificateFileType = ClientCertificateFileTypeName.Parse(options.CertificateType);
+        if (certificateFileType == ClientCertificateFileType.Pkcs12)
+        {
+            return LoadPkcs12Contents(MemoryBlobName, certificate, options.Passphrase);
+        }
+
+        var (certificatePem, failure) = certificateFileType switch
+        {
+            ClientCertificateFileType.Pem => BlobPemCertificate(certificate),
+            ClientCertificateFileType.Der => BlobDerCertificate(certificate),
+            _ => (null, OpenSslCertificateTypeRefused(certificateFileType, options.CertificateType!, MemoryBlobName)),
+        };
+        byte[] key = options.PrivateKeyBlob is { } keyBlob ? keyBlob.ToArray() : certificate;
+        return certificatePem is null
+            ? (null, failure)
+            : CombineWithPrivateKey(certificatePem, MemoryBlobName, () => key, options.PrivateKeyType, options.Passphrase);
+    }
+
+    private static (string? CertificatePem, ConnectResult? Failure) BlobPemCertificate(byte[] certificate)
+    {
+        var (certificatePem, openSslError) = FirstCertificatePem(Encoding.UTF8.GetString(certificate));
+        return certificatePem is null
+            ? (null, SslCertProblem(TlsFailureMessages.OpenSslClientCertificateNotLoaded(MemoryBlobName, openSslError!)))
+            : (certificatePem, null);
+    }
+
+    private static (string? CertificatePem, ConnectResult? Failure) BlobDerCertificate(byte[] certificate)
+    {
+        var (certificatePem, openSslError) = DerCertificateFile.Read(certificate);
+        return certificatePem is null
+            ? (null, SslCertProblem(TlsFailureMessages.OpenSslDerClientCertificateNotLoaded(MemoryBlobName, openSslError!)))
+            : (certificatePem, null);
+    }
+
     // curl 8.18.0's OpenSSL build asks once when a line is read and again at the end of the
     // input, then fails as a key the pass phrase does not open (measured, ADR-0948).
     private static string? AskedPassPhrase(string keyPath, string? privateKeyType, IPemPassPhrasePrompt? passPhrasePrompt) =>
@@ -308,6 +352,14 @@ internal static class ClientCertificateLoader
         string certificatePem,
         string keyPath,
         string? privateKeyType,
+        string? passphrase) =>
+        CombineWithPrivateKey(certificatePem, keyPath, () => File.ReadAllBytes(keyPath), privateKeyType, passphrase);
+
+    private static (X509Certificate2? Certificate, ConnectResult? Failure) CombineWithPrivateKey(
+        string certificatePem,
+        string keyPath,
+        Func<byte[]> readKey,
+        string? privateKeyType,
         string? passphrase)
     {
         var keyFileType = ClientCertificateFileTypeName.Parse(privateKeyType);
@@ -319,7 +371,7 @@ internal static class ClientCertificateLoader
 
         try
         {
-            return (LoadWithPrivateKey(certificatePem, keyPath, keyFileType == ClientCertificateFileType.Der, passphrase), null);
+            return (LoadWithPrivateKey(certificatePem, readKey(), keyFileType == ClientCertificateFileType.Der, passphrase), null);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException or CryptographicException)
         {
@@ -345,9 +397,14 @@ internal static class ClientCertificateLoader
                 : TlsFailureMessages.OpenSslPkcs12NotOpened(path));
         }
 
+        return LoadPkcs12Contents(path, contents, passphrase);
+    }
+
+    private static (X509Certificate2? Certificate, ConnectResult? Failure) LoadPkcs12Contents(string name, byte[] contents, string? passphrase)
+    {
         if (contents.Length == 0 || !IsPkcs12(contents))
         {
-            return Failed(TlsFailureMessages.OpenSslPkcs12NotRead(path));
+            return Failed(TlsFailureMessages.OpenSslPkcs12NotRead(name));
         }
 
         try
@@ -378,6 +435,11 @@ internal static class ClientCertificateLoader
             text = string.Empty;
         }
 
+        return FirstCertificatePem(text);
+    }
+
+    private static (string? CertificatePem, string? OpenSslError) FirstCertificatePem(string text)
+    {
         var certificates = new X509Certificate2Collection();
         try
         {
@@ -411,20 +473,20 @@ internal static class ClientCertificateLoader
 
     // An Ed25519, Ed448 or ML-DSA certificate's key is read by hand, since the BCL holds
     // none of them on every platform (ADR-0301); any other goes to the BCL.
-    private static X509Certificate2 LoadWithPrivateKey(string certificatePem, string keyPath, bool isDer, string? passphrase)
+    private static X509Certificate2 LoadWithPrivateKey(string certificatePem, byte[] key, bool isDer, string? passphrase)
     {
         using var certificate = X509Certificate2.CreateFromPem(certificatePem);
         var keyAlgorithm = certificate.PublicKey.Oid.Value;
         if (HandBuiltPrivateKeyReader.Reads(keyAlgorithm))
         {
-            var privateKeyInfo = isDer ? File.ReadAllBytes(keyPath) : PemPrivateKeyInfo(File.ReadAllText(keyPath), passphrase);
+            var privateKeyInfo = isDer ? key : PemPrivateKeyInfo(Encoding.UTF8.GetString(key), passphrase);
             var signingKey = HandBuiltPrivateKeyReader.Read(privateKeyInfo, keyAlgorithm!, certificate.PublicKey.EncodedKeyValue.RawData);
             return new HandBuiltKeyCertificate(certificate, signingKey);
         }
 
         using var withKey = isDer
-            ? CombineWithDerKey(certificatePem, File.ReadAllBytes(keyPath))
-            : CombineWithKey(certificatePem, File.ReadAllText(keyPath), passphrase);
+            ? CombineWithDerKey(certificatePem, key)
+            : CombineWithKey(certificatePem, Encoding.UTF8.GetString(key), passphrase);
         return Reimport(withKey);
     }
 

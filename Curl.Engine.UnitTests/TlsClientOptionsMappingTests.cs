@@ -79,6 +79,18 @@ public sealed class TlsClientOptionsMappingTests
     }
 
     [TestMethod]
+    public void Of_ClientCertificateAndKeyBlobs_CarryTheOriginsBlobs()
+    {
+        byte[] certificate = [1, 2];
+        byte[] key = [3];
+        var tls = new EasyTlsOptions { Origin = new TlsPeerOptions { CertificateBlob = certificate, KeyBlob = key } };
+
+        var target = TlsClientOptionsMapping.Of(tls, useAlpn: true, sslSessionsFile: null);
+
+        CollectionAssert.AreEqual(certificate, target.ClientCertificateBlob!.Value.ToArray());
+        CollectionAssert.AreEqual(key, target.PrivateKeyBlob!.Value.ToArray());
+    }
+    [TestMethod]
     public void FromCommandLine_CaCertificateFile_CopiesThePathVerbatim()
     {
         Assert.AreEqual(Expect(new TlsClientOptions(CaCertificateFile: "x.pem")), Map("--cacert", "x.pem", Url));

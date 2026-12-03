@@ -98,7 +98,9 @@ internal static class TlsClientOptionsMapping
             ChecksHostNameWhenInsecure(origin),
             origin.CertificateAuthorityBlob,
             TerminalPemPassPhrasePrompt.Instance,
-            tracesHandshakeMessages);
+            tracesHandshakeMessages,
+            origin.CertificateBlob,
+            origin.KeyBlob);
     }
 
     /// <summary>
