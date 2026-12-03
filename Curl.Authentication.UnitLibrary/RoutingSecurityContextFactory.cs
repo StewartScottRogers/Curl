@@ -24,12 +24,7 @@ public sealed class RoutingSecurityContextFactory(bool isWindows, ISecurityConte
         ArgumentNullException.ThrowIfNull(request);
         if (isWindows)
         {
-            // curl's SSPI code never reads --delegation: its contexts ask no delegation (ADR-0188),
-            // and its SSPI Negotiate asks ISC_REQ_MUTUAL_AUTH only with delegation, so never here.
-            log.SecurityContextChosen(request, "system (SSPI)", "Windows, as curl's Schannel build uses SSPI");
-            bool mutual = request.MutualAuthentication && request.Mechanism != SecurityMechanism.Negotiate;
-            ISecurityContext sspi = system.Create(request with { Delegation = SecurityDelegation.None, MutualAuthentication = mutual });
-            return request.Mechanism == SecurityMechanism.Negotiate ? new SspiNegotiateSecurityContext(sspi) : sspi;
+            return CreateSspiContext(request);
         }
 
         if (request.Mechanism == SecurityMechanism.Ntlm)
@@ -42,5 +37,19 @@ public sealed class RoutingSecurityContextFactory(bool isWindows, ISecurityConte
         SecurityContextRequest cached = request with { UserName = null, Password = null, Domain = null };
         log.SecurityContextChosen(request, "system GSS-API, else hand-built", "off Windows the default credentials, falling back when GSS-API is unsupported");
         return new FallbackSecurityContext(system.Create(cached), () => handBuilt.Create(cached));
+    }
+
+    private ISecurityContext CreateSspiContext(SecurityContextRequest request)
+    {
+        // curl's spnego_sspi.c reads --delegation: with CURLGSSAPI_DELEGATION_FLAG (always) it asks
+        // ISC_REQ_DELEGATE | ISC_REQ_MUTUAL_AUTH, with none or policy neither (BL-6273, ADR-0188).
+        // No other SSPI route reads it (krb5_sspi.c, ntlm_sspi.c); SSPI Kerberos keeps the caller's mutual choice.
+        log.SecurityContextChosen(request, "system (SSPI)", "Windows, as curl's Schannel build uses SSPI");
+        bool isNegotiate = request.Mechanism == SecurityMechanism.Negotiate;
+        bool delegates = isNegotiate && request.Delegation == SecurityDelegation.Always;
+        bool mutual = isNegotiate ? delegates : request.MutualAuthentication;
+        SecurityDelegation delegation = delegates ? SecurityDelegation.Always : SecurityDelegation.None;
+        ISecurityContext sspi = system.Create(request with { Delegation = delegation, MutualAuthentication = mutual });
+        return isNegotiate ? new SspiNegotiateSecurityContext(sspi) : sspi;
     }
 }

@@ -134,9 +134,9 @@ public sealed class RoutingSecurityContextFactoryTests
     }
 
     [TestMethod]
-    [DataRow(SecurityMechanism.Negotiate)]
     [DataRow(SecurityMechanism.Kerberos)]
-    public void Create_WindowsWithDelegation_AsksSspiForNoneAsCurlsSspiCodeDoes(SecurityMechanism mechanism)
+    [DataRow(SecurityMechanism.Ntlm)]
+    public void Create_WindowsWithDelegation_AsksSspiForNoneAsCurlsOtherSspiCodeDoes(SecurityMechanism mechanism)
     {
         var diagnostics = TestDiagnostics.For(TestContext);
         diagnostics.Arrange("mechanism", mechanism);

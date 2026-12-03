@@ -12,8 +12,8 @@ Negotiate (BL-527, ADR-0142, ADR-0176): `RankedHttpAuthenticator.CreateAuthoriza
 hands a Negotiate pick to `NegotiateHttpAuthenticator`, which asks an `ISecurityContextFactory`
 (the seam in `Curl.Protocol.Abstractions`) for the first token of a context for `HTTP` on the
 URL's host, or the service its `NegotiateOptions` name (`--service-name`, or
-`--proxy-service-name` for a proxy), with the `--delegation` level (ADR-0188); the router drops
-the level on Windows, as SSPI curl never delegates. The production factory is `RoutingSecurityContextFactory`: on Windows
+`--proxy-service-name` for a proxy), with the `--delegation` level (ADR-0188); the router passes it to SSPI Negotiate for `always` only
+(with mutual authentication) and drops it elsewhere on Windows, as curl's `spnego_sspi.c` does (BL-6273). The production factory is `RoutingSecurityContextFactory`: on Windows
 `SystemSecurityContextFactory` (the BCL's `NegotiateAuthentication`, SSPI), with Negotiate
 wrapped in `SspiNegotiateSecurityContext` so a token that falls back to NTLM counts as no
 credentials, as curl's SSPI gets `SEC_E_NO_CREDENTIALS`; elsewhere the system GSS-API through

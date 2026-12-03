@@ -40,3 +40,10 @@ asks mutual authentication there; SSPI Kerberos for SOCKS5 keeps it.
   the wrapped security-layer offer, which `SecurityContextSaslExchange` already answers
   (ADR-0184).
 - Windows SOCKS5 GSS-API over SSPI now asks `ISC_REQ_MUTUAL_AUTH`, as `socks_sspi.c` does.
+
+## Correction (BL-6273, 2026-12-03)
+
+The Windows sentence in the Decision is superseded: curl's SSPI Negotiate does read `--delegation`
+(ADR-0188's correction), and `spnego_sspi.c` asks `ISC_REQ_MUTUAL_AUTH` with `ISC_REQ_DELEGATE` for
+`--delegation always`. The router asks mutual authentication for SSPI Negotiate exactly then, and
+none for `none` and `policy`. Every other route is unchanged.
