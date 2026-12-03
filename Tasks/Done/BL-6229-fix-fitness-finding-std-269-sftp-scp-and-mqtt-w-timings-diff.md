@@ -8,7 +8,7 @@ depends-on: []
 touches: [Curl.Original.Protocol.Ssh.UnitLibrary/SshProtocolHandler.cs, Curl.Original.Protocol.Mqtt.UnitLibrary/MqttProtocolHandler.cs, Curl.Original.Protocol.Ssh.UnitTests/SshTransferTimingFailureTests.cs, Curl.Original.Protocol.Mqtt.UnitTests/MqttStartTransferTimingTests.cs]
 requirement: none
 created: 2026-12-02
-completed:
+completed: 2026-12-03
 ---
 # BL-6229 — Fix fitness finding STD-269: SFTP/SCP and MQTT -w timings differ from curl (pretransfer/starttransfer on failure, appconnect after a login failure, MQTT starttransfer)
 
@@ -44,10 +44,10 @@ The `touches` above are the review's "Likely location" files (checked to exist) 
 
 ## Acceptance criteria
 
-- [ ] (a) prints `pt` = `st` ≈ `tt`; (b) prints `ac` ≈ `ct`, not 0; (c) prints `st` at the PUBLISH arrival (about 0.04 s, greater than the connect time); (d) prints `st=0.000000`.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Curl.Original.Protocol.Ssh.UnitTests/SshTransferTimingFailureTests.cs`, `Curl.Original.Protocol.Mqtt.UnitTests/MqttStartTransferTimingTests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] (a) prints `pt` = `st` ≈ `tt`; (b) prints `ac` ≈ `ct`, not 0; (c) prints `st` at the PUBLISH arrival (about 0.04 s, greater than the connect time); (d) prints `st=0.000000`.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Curl.Original.Protocol.Ssh.UnitTests/SshTransferTimingFailureTests.cs`, `Curl.Original.Protocol.Mqtt.UnitTests/MqttStartTransferTimingTests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
 
@@ -55,3 +55,4 @@ The `touches` above are the review's "Likely location" files (checked to exist) 
 
 - 2026-12-02: Created.
 - 2026-12-03: Backlog -> Doing. Criteria at claim: 3cb0c2a9 381c2b68 06ae493a efc6e1b7.
+- 2026-12-03: Doing -> Done. STD-269 fixed: failed SFTP/SCP transfers report pt=st=total, refused login ac=ct, MQTT st at first PUBLISH; measured against curl 8.23.0
