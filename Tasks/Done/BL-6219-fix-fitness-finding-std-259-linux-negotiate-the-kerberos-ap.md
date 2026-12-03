@@ -8,7 +8,7 @@ depends-on: []
 touches: [Curl.Kerberos.UnitLibrary/KerberosGssContext.cs, Curl.Kerberos.UnitLibrary/KerberosApRequest.cs, Curl.Kerberos.UnitTests/KerberosGssContextMutualAuthenticationTests.cs]
 requirement: none
 created: 2026-12-02
-completed:
+completed: 2026-12-02
 ---
 # BL-6219 — Fix fitness finding STD-259: Linux --negotiate: the Kerberos AP-REQ does not request mutual authentication
 
@@ -40,14 +40,39 @@ The `touches` above are the review's "Likely location" files (checked to exist) 
 
 ## Acceptance criteria
 
-- [ ] the repro prints `200 hs=506`, and the AP-REQ `ap-options` is `0x20000000`.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Curl.Kerberos.UnitTests/KerberosGssContextMutualAuthenticationTests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] the repro prints `200 hs=506`, and the AP-REQ `ap-options` is `0x20000000`.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Curl.Kerberos.UnitTests/KerberosGssContextMutualAuthenticationTests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+- Cause: not the Kerberos library (its default flags already ask `MutualAuthentication`). Off
+  Windows, Negotiate runs on `NegotiateAuthentication` over the system GSS-API (ADR-0142), and
+  `SystemSecurityContextFactory` never set `RequireMutualAuthentication`, so MIT sent ap-options 0.
+- Fix (ADR-1535): `SecurityContextRequest.MutualAuthentication`, set by `NegotiateHttpAuthenticator`
+  and `Socks5GssapiNegotiation` (curl's `spnego_gssapi.c`/`socks_gssapi.c` pass `mutual_auth` TRUE),
+  left false by SASL (`curl_sasl.c` FALSE). `SystemSecurityContextFactory` maps it to
+  `RequireMutualAuthentication`; the hand-built Kerberos context asks `Mutual|Replay` or `Replay`
+  from it; on Windows the router clears it for Negotiate (curl's `spnego_sspi.c` asks
+  `ISC_REQ_MUTUAL_AUTH` only with delegation, which the SSPI route drops). curl reads the 200's
+  AP-REP never (only 401/407 `WWW-Authenticate`, ADR-0248), so no new failure path.
+- Repro measured for real with the review's images (`curlreview/krb5-kdc:1`, `curlreview/apache-gssapi:1`,
+  client `curlreview/debian-curl:1`, Curl published `linux-x64` self-contained): curl and Curl both print
+  `200 hs=506` (`/both/` 506, `--anyauth` 723); Curl's AP-REQ bytes `a2 07 03 05 00 20 00 00 00` (0x20000000), same as curl.
+- Tests: new `Curl.Kerberos.UnitTests/KerberosGssContextMutualAuthenticationTests.cs` (3),
+  `Curl.Authentication.UnitTests/MutualAuthenticationRequestTests.cs` (7 rows), one in
+  `Socks5GssapiNegotiationTests`; expected requests updated in Negotiate/HandBuilt/Console/Http/TcpConnector tests;
+  SASL hand-built test now pins curl's no-mutual flow (offer right after the AP-REQ). All platform-neutral.
+- `dotnet build -warnaserror` clean; full fast run: 115 test projects green after the request updates
+  (Kerberos 785, Authentication 1063 passed + 6 skipped, Networking 5198 passed + 35 skipped, Http 2988, Console 3592 rerun green).
+- Measure-CodeQuality -Library: Curl.Authentication.UnitLibrary 100% line / 100% branch, worst CRAP 10, 0 failing;
+  Curl.Protocol.Abstractions.UnitLibrary 100/100, worst CRAP 10, 0 failing; Curl.Networking.UnitLibrary 100/100,
+  1 failing member `PoolingConnector.ConcurrentTransferLimitOf` (Cx 12), not touched here (pre-existing).
+  Every touched member is within all four gates.
 
 ## Log
 
 - 2026-12-02: Created.
 - 2026-12-02: Backlog -> Doing. Criteria at claim: 02229418 7f3a0652 06ae493a efc6e1b7.
+- 2026-12-02: Doing -> Done. Linux --negotiate asks GSS_C_MUTUAL_FLAG: the AP-REQ carries mutual-required and the repro prints 200 hs=506 as curl does
