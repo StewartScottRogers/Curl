@@ -65,12 +65,9 @@ public sealed class Lib2095 : ILibTest
         {
             return File.ReadAllBytes(path);
         }
-        catch (IOException)
+        catch (SystemException)
         {
-            return null;
-        }
-        catch (UnauthorizedAccessException)
-        {
+            // Whatever stops the file being read (missing, a directory, no permission, a malformed path): fopen fails.
             return null;
         }
     }
@@ -129,31 +126,39 @@ public sealed class Lib2095 : ILibTest
 
         await using (easy.ConfigureAwait(false))
         {
-            _ = easy.SetOption(CurlOption.Writefunction, (WriteCallback)(data => WriteOutput(context, data)));
-            _ = easy.SetOption(CurlOption.Verbose, 1L);
-            _ = easy.SetOption(CurlOption.Header, 1L);
-            _ = easy.SetOption(CurlOption.Url, context.Url);
-            _ = easy.SetOption(CurlOption.Useragent, UserAgent);
-            if (LoadFile(context.Argument2) is { } authority)
-            {
-                _ = easy.SetOption(CurlOption.CainfoBlob, authority);
-            }
-
-            CurlCode result = CurlCode.OutOfMemory;
-            if (LoadFile(context.Argument3) is { } certificate)
-            {
-                result = easy.SetOption(CurlOption.SslcertBlob, certificate);
-            }
-
-            if (result == CurlCode.Ok && LoadFile(context.Argument4) is { } key)
-            {
-                result = easy.SetOption(CurlOption.SslkeyBlob, key);
-            }
-
+            CurlCode result = SetTransferOptions(context, easy.SetOption);
             return result == CurlCode.Ok ? await easy.PerformAsync(cancellationToken).ConfigureAwait(false) : result;
         }
     }
 
+    /// <summary>
+    /// The options of the transfer: verbose, headers, the URL, the user agent and the three blobs read from the files
+    /// <c>libtest_arg2</c>, <c>libtest_arg3</c> and <c>libtest_arg4</c>.
+    /// </summary>
+    /// <param name="context">The program's context.</param>
+    /// <param name="setOption">Sets an option on the handle, answering its code.</param>
+    /// <returns>
+    /// <see cref="CurlCode.Ok"/>, or the code of the certificate or key blob that was refused, or
+    /// <see cref="CurlCode.OutOfMemory"/> when the certificate file cannot be read.
+    /// </returns>
+    private static CurlCode SetTransferOptions(LibTestContext context, Func<CurlOption, object?, CurlCode> setOption)
+    {
+        _ = setOption(CurlOption.Writefunction, (WriteCallback)(data => WriteOutput(context, data)));
+        _ = setOption(CurlOption.Verbose, 1L);
+        _ = setOption(CurlOption.Header, 1L);
+        _ = setOption(CurlOption.Url, context.Url);
+        _ = setOption(CurlOption.Useragent, UserAgent);
+        if (LoadFile(context.Argument2) is { } authority)
+        {
+            _ = setOption(CurlOption.CainfoBlob, authority);
+        }
+
+        CurlCode result = SetBlobFromFile(setOption, CurlOption.SslcertBlob, context.Argument3, CurlCode.OutOfMemory);
+        return result == CurlCode.Ok ? SetBlobFromFile(setOption, CurlOption.SslkeyBlob, context.Argument4, CurlCode.Ok) : result;
+    }
+
+    private static CurlCode SetBlobFromFile(Func<CurlOption, object?, CurlCode> setOption, CurlOption option, string? path, CurlCode whenUnreadable) =>
+        LoadFile(path) is { } bytes ? setOption(option, bytes) : whenUnreadable;
     private static long WriteOutput(LibTestContext context, ReadOnlySpan<byte> data)
     {
         context.StandardOutput.Write(data);

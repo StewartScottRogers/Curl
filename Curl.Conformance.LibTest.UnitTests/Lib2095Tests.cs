@@ -39,6 +39,7 @@ public sealed class Lib2095Tests
             Assert.IsNull(Lib2095.LoadFile(null));
             Assert.IsNull(Lib2095.LoadFile(path + ".missing"));
             Assert.IsNull(Lib2095.LoadFile(Path.GetTempPath()));
+            Assert.IsNull(Lib2095.LoadFile(string.Empty));
         }
         finally
         {
