@@ -8,7 +8,7 @@ depends-on: []
 touches: [Curl.Core.UnitLibrary/RedirectFollower.cs, Curl.Core.UnitTests/RedirectFollowerOneLetterSchemeTests.cs]
 requirement: none
 created: 2026-12-02
-completed:
+completed: 2026-12-02
 ---
 # BL-6221 — Fix fitness finding STD-261: Windows: a redirect to a one-letter scheme (X:/y) exits 3 instead of 1
 
@@ -40,14 +40,17 @@ The `touches` above are the review's "Likely location" files (checked to exist) 
 
 ## Acceptance criteria
 
-- [ ] the repro prints the REF1 line and exits 1.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Curl.Core.UnitTests/RedirectFollowerOneLetterSchemeTests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] the repro prints the REF1 line and exits 1.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Curl.Core.UnitTests/RedirectFollowerOneLetterSchemeTests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+Measured 2026-12-02 with curl 8.23.0 (Git for Windows Schannel build) through Record-CurlExchange.ps1, loopback 302 with -sS -L: Location X:/y, c:/win/x, X:y and ab:/y all print "curl: (1) The redirect target URL could not be parsed: Unsupported URL scheme", exit 1. So the Windows drive-letter reading (colon > 1) does not apply to a redirect target; it belongs to a command-line URL only. Fix: RedirectFollower.NamesSchemeCurlCannotParse treats any ASCII letter run before a colon as a scheme on every platform (driveLetterIsNotScheme field removed; method now static). Linux curl was not re-measured (finding says Linux already matched; one rule now serves both). Test: Curl.Core.UnitTests/RedirectFollowerOneLetterSchemeTests.cs (6 cases, both runsOnWindows values). Existing Cgr018Tests unchanged and green. dotnet build -warnaserror clean; fast tests Curl.Core.UnitTests 2075 passed, Curl.Engine.UnitTests 3360 passed, Curl.Console.UnitTests 3592 passed. Measure-CodeQuality.ps1 -Library Curl.Core.UnitLibrary: 0 failing members (100% line and branch, complexity <= 10, CRAP <= 30).
 
 ## Log
 
 - 2026-12-02: Created.
 - 2026-12-02: Backlog -> Doing. Criteria at claim: 9aeadc25 ffd968a1 06ae493a efc6e1b7.
+- 2026-12-02: Doing -> Done. Redirect to a one-letter scheme now exits 1 on every platform; measured against curl 8.23.0
