@@ -139,7 +139,7 @@ internal static class TlsFailureMessages
     /// <returns>The message curl prints, or <see langword="null" />.</returns>
     internal static string? AlertReadFailure(IOException failure, bool matchesSchannelBuild, bool presentedClientCertificate, bool insideTlsTunnel = false, bool serverRequestedClientCertificate = false, bool peerVerified = false) =>
         matchesSchannelBuild
-            ? SchannelAlertReadFailure(failure, insideTlsTunnel, serverRequestedClientCertificate && !presentedClientCertificate, peerVerified)
+            ? SchannelAlertReadFailure(failure, insideTlsTunnel, serverRequestedClientCertificate && (!presentedClientCertificate || !peerVerified), peerVerified)
             : OpenSslAlertReadFailure(failure, presentedClientCertificate);
 
     /// <summary>The Schannel build's exit 56 text for a read the hand-built client saw a server alert end (BL-5330).</summary>
