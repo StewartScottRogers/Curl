@@ -58,7 +58,7 @@ public sealed class TransportOptionGuardTests
     {
         SslOptions allSsl = SslOptions.AllowBeast | SslOptions.NoRevoke | SslOptions.NoPartialChain | SslOptions.RevokeBestEffort
             | SslOptions.NativeCa | SslOptions.AutoClientCert | SslOptions.EarlyData;
-        Socks5Authentication allSocks = Socks5Authentication.Basic | Socks5Authentication.GssApi;
+        Socks5Authentication allSocks = Socks5Authentication.Basic | Socks5Authentication.GssApi | Socks5Authentication.Only;
 
         Assert.AreEqual(allSsl, TransportOptionGuard.Flags(allSsl, "Member"));
         Assert.AreEqual(allSocks, TransportOptionGuard.Flags(allSocks, "Member"));

@@ -67,9 +67,11 @@ public sealed class EasyProxyOptionsTests
     [TestMethod]
     public void Socks5Authentication_Members_HoldLibcurlsCurlauthBits()
     {
-        Assert.AreEqual(0, (int)Socks5Authentication.None);
-        Assert.AreEqual(1, (int)Socks5Authentication.Basic);
-        Assert.AreEqual(4, (int)Socks5Authentication.GssApi);
+        Assert.AreEqual(0u, (uint)Socks5Authentication.None);
+        Assert.AreEqual(1u, (uint)Socks5Authentication.Basic);
+        Assert.AreEqual(4u, (uint)Socks5Authentication.GssApi);
+        Socks5Authentication only = Socks5Authentication.Only;
+        Assert.AreEqual(2147483648u, (uint)only);
     }
 
     [TestMethod]

@@ -13,7 +13,7 @@ internal static class TransportOptionGuard
     private const SslOptions AllSslOptions = (SslOptions)((1 << 7) - 1);
 
     /// <summary>Every <see cref="Socks5Authentication"/> bit libcurl 8.22.0 defines.</summary>
-    private const Socks5Authentication AllSocks5Authentication = Socks5Authentication.Basic | Socks5Authentication.GssApi;
+    private const Socks5Authentication AllSocks5Authentication = Socks5Authentication.Basic | Socks5Authentication.GssApi | Socks5Authentication.Only;
 
     /// <summary><paramref name="value"/> when it is zero or more.</summary>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="value"/> is negative.</exception>

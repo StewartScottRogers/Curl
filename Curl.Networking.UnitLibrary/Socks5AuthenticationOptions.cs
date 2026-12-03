@@ -25,6 +25,12 @@ public sealed record Socks5AuthenticationOptions(bool AllowUserNameAndPassword, 
     public static Socks5AuthenticationOptions Default { get; } = new(true, true);
 
     /// <summary>
+    /// Gets whether the greeting leaves out the no-authentication method and a proxy that picks it fails the
+    /// connection: <c>CURLAUTH_ONLY</c> of <c>CURLOPT_SOCKS5_AUTH</c> (curl 8.23.0, test1742).
+    /// </summary>
+    public bool RequiresAuthentication { get; init; }
+
+    /// <summary>
     /// Gets the service GSS-API authenticates to: <c>--socks5-gssapi-service</c>, else
     /// <c>--proxy-service-name</c>, else <see cref="DefaultGssapiServiceName" />. A value with a
     /// <c>/</c> names the whole target, as curl takes it; any other is joined to the proxy's host.

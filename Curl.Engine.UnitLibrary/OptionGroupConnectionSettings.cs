@@ -29,6 +29,7 @@ namespace Curl.Engine;
 /// <param name="AddressFamily">The <c>-4</c>/<c>-6</c> choice.</param>
 /// <param name="HaproxyProtocol">The PROXY protocol line's settings, or <see langword="null" />.</param>
 /// <param name="PreProxy">The <c>--preproxy</c>, or <see langword="null" />.</param>
+/// <param name="Socks5AuthenticationRequired">Whether <c>CURLAUTH_ONLY</c> is set on <c>CURLOPT_SOCKS5_AUTH</c>: a connection that did not authenticate to the SOCKS5 proxy is not reused for it (test1744).</param>
 internal sealed record OptionGroupConnectionSettings(
     TlsClientOptions Tls,
     TlsClientOptions ProxyTls,
@@ -36,7 +37,8 @@ internal sealed record OptionGroupConnectionSettings(
     LocalBinding? LocalBinding,
     AddressFamily AddressFamily,
     HaproxyProtocolHeader? HaproxyProtocol,
-    ProxyEndpoint? PreProxy)
+    ProxyEndpoint? PreProxy,
+    bool Socks5AuthenticationRequired = false)
 {
     /// <summary>Reads the settings of one option group.</summary>
     /// <param name="tool">The curl tool's own settings, for its <c>--ssl-sessions</c> option.</param>
@@ -56,7 +58,8 @@ internal sealed record OptionGroupConnectionSettings(
             EngineComposition.LocalBindingOf(network),
             EngineComposition.AddressFamilyOf(network),
             EngineComposition.HaproxyProtocolOf(proxy),
-            EngineComposition.PreProxyOf(proxy));
+            EngineComposition.PreProxyOf(proxy),
+            proxy.Socks5Authentication.HasFlag(Socks5Authentication.Only));
 
     private static TlsClientOptions AsCompared(TlsClientOptions options) =>
         options with

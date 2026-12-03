@@ -84,12 +84,22 @@ internal static class EasyProxyOptionSetters
             : Set(ref options, p => p with { ProxyType = (ProxyType)type });
     }
 
-    /// <summary><c>CURLOPT_SOCKS5_AUTH</c>: only <c>CURLAUTH_BASIC</c> and <c>CURLAUTH_GSSAPI</c>; any other bit is <see cref="CurlCode.NotBuiltIn"/>.</summary>
+    /// <summary>
+    /// <c>CURLOPT_SOCKS5_AUTH</c>: <c>CURLAUTH_BASIC</c>, <c>CURLAUTH_GSSAPI</c> and <c>CURLAUTH_ONLY</c>; any other bit is
+    /// <see cref="CurlCode.NotBuiltIn"/>, and <c>CURLAUTH_ONLY</c> with no method is <see cref="CurlCode.BadFunctionArgument"/>
+    /// (curl 8.23.0).
+    /// </summary>
     private static CurlCode SetSocks5Authentication(ref EasyOptions options, object? value)
     {
         var methods = NumberOf(value);
-        return (methods & ~(long)(Socks5Authentication.Basic | Socks5Authentication.GssApi)) != 0
-            ? CurlCode.NotBuiltIn
+        const long onlyBit = (long)Socks5Authentication.Only;
+        if ((methods & ~(long)(Socks5Authentication.Basic | Socks5Authentication.GssApi | Socks5Authentication.Only)) != 0)
+        {
+            return CurlCode.NotBuiltIn;
+        }
+
+        return methods == onlyBit
+            ? CurlCode.BadFunctionArgument
             : Set(ref options, p => p with { Socks5Authentication = (Socks5Authentication)methods });
     }
 

@@ -91,6 +91,19 @@ public sealed class EasyProxyOptionSettersTests
     }
 
     [TestMethod]
+    public void SetOption_Socks5Auth_OnlyWithAMethodIsKeptAndOnlyAloneIsABadFunctionArgument()
+    {
+        Assert.AreEqual(
+            Socks5Authentication.Basic | Socks5Authentication.Only,
+            SetOk(new EasyOptions(), CurlOption.Socks5Auth, 1L | (1L << 31)).Proxy.Socks5Authentication);
+        Assert.AreEqual(
+            Socks5Authentication.Basic | Socks5Authentication.GssApi | Socks5Authentication.Only,
+            SetOk(new EasyOptions(), CurlOption.Socks5Auth, 5L | (1L << 31)).Proxy.Socks5Authentication);
+        AssertRefused(CurlOption.Socks5Auth, 1L << 31, CurlCode.BadFunctionArgument);
+        AssertRefused(CurlOption.Socks5Auth, (1L << 31) | 2L, CurlCode.NotBuiltIn);
+    }
+
+    [TestMethod]
     public void SetOption_Socks5GssapiNec_IsOnForNonZeroAndOffForZero()
     {
         AssertSwitch(CurlOption.Socks5GssapiNec, p => p.Socks5GssApiNec);

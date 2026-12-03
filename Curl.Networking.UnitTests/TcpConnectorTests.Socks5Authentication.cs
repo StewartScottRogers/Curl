@@ -62,6 +62,38 @@ public sealed partial class TcpConnectorTests
     }
 
     [TestMethod]
+    public async Task ConnectAsync_WithSocks5AuthenticationRequired_LeavesOutTheNoAuthenticationMethod()
+    {
+        // curl 8.23.0, test1742: CURLAUTH_BASIC | CURLAUTH_ONLY offers just user name and password.
+        var (result, proxyConnection) = await ConnectThroughSocksAsync(
+            ProxyKind.Socks5,
+            "127.0.0.1",
+            [0x05, 0x02, 0x01, 0x00, .. Socks5Succeeded],
+            new NetworkCredential("u", "p"),
+            socks5Authentication: BasicOnly with { RequiresAuthentication = true });
+
+        Assert.AreEqual(CurlExitCode.Ok, result.ExitCode);
+        CollectionAssert.AreEqual(
+            (byte[])[0x05, 0x01, 0x02, 0x01, 0x01, (byte)(char)117, 0x01, (byte)(char)112, .. SentConnectRequest],
+            proxyConnection.Written);
+    }
+
+    [TestMethod]
+    public async Task ConnectAsync_WithSocks5AuthenticationRequiredWhenTheProxyPicksNoAuthentication_Fails()
+    {
+        // curl 8.23.0, test1743: the proxy picks method 0 although it was not offered; curl fails with exit 97.
+        var (result, proxyConnection) = await ConnectThroughSocksAsync(
+            ProxyKind.Socks5,
+            "127.0.0.1",
+            Socks5NoAuthentication,
+            new NetworkCredential("u", "p"),
+            socks5Authentication: BasicOnly with { RequiresAuthentication = true });
+
+        AssertProxyFailure(result, proxyConnection, "The SOCKS5 proxy selected no authentication, which is not accepted.");
+        CollectionAssert.AreEqual(new byte[] { 0x05, 0x01, 0x02 }, proxyConnection.Written);
+    }
+
+    [TestMethod]
     public async Task ConnectAsync_WithSocks5BasicWhenTheProxyPicksUserNameAndPassword_SendsTheCredential()
     {
         var (result, proxyConnection) = await ConnectThroughSocksAsync(

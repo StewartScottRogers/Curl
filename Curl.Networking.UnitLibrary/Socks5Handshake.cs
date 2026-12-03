@@ -113,14 +113,14 @@ internal static class Socks5Handshake
     {
         // Without user name and password allowed, curl forgets the credential (measured).
         var credential = authentication.AllowUserNameAndPassword ? proxy.Credential : null;
-        await SocksProxyTunnel.SendAsync(connection, Greeting(authentication.AllowGssapi, credential is not null), CurlProxyCode.SendRequest, "Unable to send initial SOCKS5 request.", cancellationToken).ConfigureAwait(false);
+        await SocksProxyTunnel.SendAsync(connection, Greeting(authentication.AllowGssapi, credential is not null, !authentication.RequiresAuthentication), CurlProxyCode.SendRequest, "Unable to send initial SOCKS5 request.", cancellationToken).ConfigureAwait(false);
         SocksProxyTunnel.Trace(trace, "adjust pollset in (7)");
 
         return await SocksProxyTunnel.ReadReplyAsync(connection, 2, cancellationToken).ConfigureAwait(false) switch
         {
             null => SocksProxyTunnel.Failed(CurlProxyCode.Closed, SocksProxyTunnel.ProxyClosedMessage),
             [not 5, _] => SocksProxyTunnel.Failed(CurlProxyCode.BadVersion, "Received invalid version in initial SOCKS5 response."),
-            [_, NoAuthentication] => null,
+            [_, NoAuthentication] => authentication.RequiresAuthentication ? SocksProxyTunnel.Failed(CurlProxyCode.NoAuthentication, "The SOCKS5 proxy selected no authentication, which is not accepted.") : null,
             [_, UserNameAndPassword] when !authentication.AllowUserNameAndPassword =>
                 SocksProxyTunnel.Failed(CurlProxyCode.NoAuthentication, "BASIC authentication proposed but not enabled."),
             [_, UserNameAndPassword] => await AuthenticateAsync(connection, credential, cancellationToken).ConfigureAwait(false),
@@ -134,9 +134,9 @@ internal static class Socks5Handshake
 
     // Version 5, the method count, then no authentication, GSSAPI and user name and password
     // as allowed, in that order (measured).
-    private static byte[] Greeting(bool offerGssapi, bool offerUserNameAndPassword)
+    private static byte[] Greeting(bool offerGssapi, bool offerUserNameAndPassword, bool offerNoAuthentication)
     {
-        List<byte> methods = [NoAuthentication];
+        List<byte> methods = offerNoAuthentication ? [NoAuthentication] : [];
         if (offerGssapi)
         {
             methods.Add(Gssapi);

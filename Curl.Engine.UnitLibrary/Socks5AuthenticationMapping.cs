@@ -38,5 +38,6 @@ internal static class Socks5AuthenticationMapping
             GssapiDelegation = usesSspi ? SecurityDelegation.None : negotiate.Delegation,
             SecurityContexts = securityContexts,
             UsesSspiTexts = usesSspi,
+            RequiresAuthentication = proxy.Socks5Authentication.HasFlag(Socks5Authentication.Only),
         };
 }
