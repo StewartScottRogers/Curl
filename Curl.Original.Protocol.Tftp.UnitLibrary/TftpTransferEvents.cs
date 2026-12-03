@@ -183,7 +183,9 @@ internal sealed class TftpTransferEvents(ITransferEvents events)
         Closing(connectionNumber);
     }
 
-    private void Closing(long connectionNumber) =>
+    /// <summary>Reports <c>closing connection #N</c>.</summary>
+    /// <param name="connectionNumber">curl's number for the connection.</param>
+    internal void Closing(long connectionNumber) =>
         events.ReportInfo(string.Create(CultureInfo.InvariantCulture, $"closing connection #{connectionNumber}"));
 
     /// <summary>

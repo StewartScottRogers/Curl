@@ -182,7 +182,7 @@ public sealed class TftpProtocolHandler(
         {
             null => await TransferFileAsync(context, port, startTimestamp).ConfigureAwait(false),
             { Kind: ProxyKind.Http or ProxyKind.Http10 or ProxyKind.Https } proxy =>
-                await FailThroughHttpProxyAsync(context, proxy, port).ConfigureAwait(false),
+                await FailThroughHttpProxyAsync(context, proxy, port, startTimestamp).ConfigureAwait(false),
             { } proxy => await FailThroughSocksProxyAsync(context, proxy, startTimestamp).ConfigureAwait(false),
         };
     }
@@ -293,28 +293,43 @@ public sealed class TftpProtocolHandler(
         opened.ExitCode == CurlExitCode.CouldntConnect ? file.RefuseUnsendableName(events) : null;
 
     // Sends the MASQUE request to the proxy, when there is a connector to reach it, and
-    // fails as curl 8.21.0 does once the proxy has replied.
-    private async ValueTask<TransferResult> FailThroughHttpProxyAsync(ITransferContext context, ProxyEndpoint proxy, int port)
+    // fails as curl 8.21.0 does once the proxy has replied, reporting curl's -v lines on the way
+    // and naming the TFTP server, not the proxy, in a connect failure (BL-6223).
+    private async ValueTask<TransferResult> FailThroughHttpProxyAsync(ITransferContext context, ProxyEndpoint proxy, int port, long startTimestamp)
     {
         if (proxyConnector is null)
         {
             return TransferResult.Failure(CurlExitCode.CouldntConnect, TftpMasqueReply.BindFailedMessage);
         }
 
-        var target = new ConnectTarget(proxy.Host, proxy.Port, UseTls: proxy.Kind == ProxyKind.Https) { IsForwardProxy = true, DiagnosticLog = context.DiagnosticLog };
-        var connected = await proxyConnector.ConnectAsync(target, context.CancellationToken).ConfigureAwait(false);
-        if (connected.Connection is not { } connection)
+        var target = new ConnectTarget(proxy.Host, proxy.Port, UseTls: proxy.Kind == ProxyKind.Https)
         {
-            return TransferResult.Failure(connected.ExitCode, connected.ErrorMessage!);
-        }
+            IsForwardProxy = true,
+            DiagnosticLog = context.DiagnosticLog,
+            Events = context.Events,
+            ConnectFailureDestination = $"{context.Url.IdnHost}:{port}",
+        };
+        var connected = await proxyConnector.ConnectAsync(target, context.CancellationToken).ConfigureAwait(false);
+        var result = connected.Connection is { } connection
+            ? await RequestUdpTunnelAsync(context, proxy, port, startTimestamp, connected, connection).ConfigureAwait(false)
+            : TransferResult.Failure(connected.ExitCode, connected.ErrorMessage!);
+        new TftpTransferEvents(context.Events).Closing(connected.ConnectionNumber);
+        return result;
+    }
 
+    // Asks the proxy for a CONNECT-UDP tunnel to the server and reads its reply.
+    private async ValueTask<TransferResult> RequestUdpTunnelAsync(
+        ITransferContext context, ProxyEndpoint proxy, int port, long startTimestamp, ConnectResult connected, IConnection connection)
+    {
         await using (connection.ConfigureAwait(false))
         {
             var request = TftpMasqueRequest.Build(
                 context.Url.IdnHost, port, proxy, context.Http?.UserAgent, proxyCredentialEncoding);
+            var events = new TftpMasqueEvents(context.Events, context.Url.IdnHost, proxy, new TftpTimeLimits(context, startTimestamp).RequestSchedule());
+            events.TunnelRequested(connected.ApplicationProtocol, TftpMasqueRequest.FormatAuthority(context.Url.IdnHost, port), request);
             await connection.WriteAsync(request, context.CancellationToken).ConfigureAwait(false);
             await connection.FlushAsync(context.CancellationToken).ConfigureAwait(false);
-            return await TftpMasqueReply.ReadAsync(connection, context.CancellationToken).ConfigureAwait(false);
+            return await TftpMasqueReply.ReadAsync(connection, events, context.CancellationToken).ConfigureAwait(false);
         }
     }
 }

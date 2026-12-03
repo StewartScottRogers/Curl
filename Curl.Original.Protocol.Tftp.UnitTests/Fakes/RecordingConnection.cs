@@ -12,7 +12,8 @@ namespace Curl.Original.Protocol.Tftp.Fakes;
 /// What the connection's reads return, as Latin-1 text; <see langword="null" /> for an
 /// empty <c>200</c> reply, <c>""</c> for none.
 /// </param>
-public sealed class RecordingConnection(string? reply = null) : IConnection
+/// <param name="remoteEndPoint">What <see cref="RemoteEndPoint" /> returns; <see langword="null" /> for none.</param>
+public sealed class RecordingConnection(string? reply = null, EndPoint? remoteEndPoint = null) : IConnection
 {
     private readonly MemoryStream written = new();
 
@@ -37,7 +38,7 @@ public sealed class RecordingConnection(string? reply = null) : IConnection
     public bool IsSecure => false;
 
     /// <inheritdoc />
-    public EndPoint? RemoteEndPoint => null;
+    public EndPoint? RemoteEndPoint => remoteEndPoint;
 
     /// <inheritdoc />
     public ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken) =>

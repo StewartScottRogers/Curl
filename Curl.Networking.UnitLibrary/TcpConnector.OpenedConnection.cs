@@ -16,7 +16,7 @@ public sealed partial class TcpConnector
         var tracesHttpIo = ReferenceEquals(lines, TcpIoTraceConnection.HttpLines);
         var connection = lines is null ? dialed.Connection : new TcpIoTraceConnection(dialed.Connection, target.Events, lines);
         var opened = WithSetupFiltersRemoved(
-            Opened(dialed, target.Events, connection, timings, proxyConnectResponseCode, peerCertificates: null, applicationProtocol: null),
+            Opened(dialed, OpenedEventsOf(target), connection, timings, proxyConnectResponseCode, peerCertificates: null, applicationProtocol: null),
             dialed, target.Events);
         WriteQueryAlpnLine(dialed, target, tracesHttpIo);
         return opened;
@@ -64,6 +64,12 @@ public sealed partial class TcpConnector
 
         return opened;
     }
+
+    // Where a connection's opening is reported: the target's events, or nowhere for the proxy a
+    // tftp:// transfer tunnels UDP through, whose Established connection line curl writes only once the
+    // tunnel is open, and the TFTP handler writes it then (BL-6223).
+    private static ITransferEvents OpenedEventsOf(ConnectTarget target) =>
+        AsksForUdpTunnel(target) ? NoTransferEvents.Instance : target.Events;
 
     // curl 8.22.0 writes an IPv6 literal host bracketed in the Established connection line (CGR-221).
     private static string BracketedIfIpv6Literal(string hostName, string? unixSocketRemoteIp)

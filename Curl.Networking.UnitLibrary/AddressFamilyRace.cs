@@ -29,13 +29,19 @@ namespace Curl.Networking;
 /// what the race does between its <c>Trying</c> lines (BL-1161); <see langword="null" /> when neither
 /// is traced.
 /// </param>
+/// <param name="namesNoLocalEnd">
+/// <see langword="true" /> for a dial whose <c>connect to ... failed</c> line names no local end
+/// (<c>from  port 0</c>), as curl's does for the proxy a <c>tftp://</c> transfer tunnels UDP through
+/// (BL-6223); <see langword="false" /> for the local end the failed socket held.
+/// </param>
 internal sealed class AddressFamilyRace(
     ITcpDialer tcpDialer,
     TimeProvider timeProvider,
     TimeSpan happyEyeballsTimeout,
     ITransferEvents events,
     NetworkDiagnosticLog log,
-    ConnectAttemptTraceEvents? trace = null)
+    ConnectAttemptTraceEvents? trace = null,
+    bool namesNoLocalEnd = false)
 {
     private readonly List<Attempt> _running = [];
     private SocketError _lastError = SocketError.Success;
@@ -295,11 +301,16 @@ internal sealed class AddressFamilyRace(
     /// whose local end could not be bound names no local address at all and errno 0's reason, as in
     /// <c>connect to 127.0.0.1 port 47599 from  port 0 failed: No error</c> (measured, BL-600 Notes).
     /// </summary>
-    private static string ConnectFailedLine(IPEndPoint remoteEndPoint, SocketException exception)
+    private string ConnectFailedLine(IPEndPoint remoteEndPoint, SocketException exception)
     {
         if (exception is LocalBindException)
         {
             return $"connect to {remoteEndPoint.Address} port {remoteEndPoint.Port} from  port 0 failed: {LocalBindException.ReasonText(OperatingSystem.IsWindows())}";
+        }
+
+        if (namesNoLocalEnd)
+        {
+            return $"connect to {remoteEndPoint.Address} port {remoteEndPoint.Port} from  port 0 failed: {ConnectFailureReason.Describe(exception, OperatingSystem.IsWindows())}";
         }
 
         var localEnd = exception is BoundConnectFailedException bound

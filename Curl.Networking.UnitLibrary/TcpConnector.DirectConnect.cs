@@ -40,6 +40,17 @@ public sealed partial class TcpConnector
         return ResolveAndDialDirectlyAsync(target, destination, started, trace, cancellationToken);
     }
 
+    // The host:port a failed dial names: the target's, or for a forward proxy asked to tunnel
+    // elsewhere (tftp:// through an HTTP proxy) the destination it was given (BL-6223).
+    private static string NamedInConnectFailure(ConnectTarget target) =>
+        AsksForUdpTunnel(target)
+            ? target.ConnectFailureDestination!
+            : $"{HostWithoutZoneId(target.Host)}:{target.Port}";
+
+    // A forward proxy that is asked to tunnel UDP to the destination the failure names.
+    private static bool AsksForUdpTunnel(ConnectTarget target) =>
+        target.IsForwardProxy && target.ConnectFailureDestination is not null;
+
     private async ValueTask<ConnectResult> ResolveAndDialDirectlyAsync(
         ConnectTarget target,
         ConnectDestination destination,
@@ -60,12 +71,13 @@ public sealed partial class TcpConnector
             var elapsedMilliseconds = (long)timeProvider.GetElapsedTime(nameResolved).TotalMilliseconds;
             var via = destination.IsMapped ? $" via {destination.Host}:{destination.Port}" : string.Empty;
             var overProxy = target.IsForwardProxy ? $" over proxy {target.Host}" : string.Empty;
+            var failureNames = NamedInConnectFailure(target);
             return DialFailure(
                 target.Events,
                 lastDialError,
                 lastBindFailure,
                 new ConnectTimings(started, nameResolved, null, null),
-                $"Failed to connect to {HostWithoutZoneId(target.Host)}:{target.Port}{via}{overProxy} after {elapsedMilliseconds} ms: {DialFailureText(lastBindFailure)}");
+                $"Failed to connect to {failureNames}{via}{overProxy} after {elapsedMilliseconds} ms: {DialFailureText(lastBindFailure)}");
         }
 
         var timings = new ConnectTimings(started, nameResolved, timeProvider.GetTimestamp(), null);

@@ -23,18 +23,22 @@ internal static class TftpMasqueReply
     /// <summary>What curl 8.21.0's Schannel build reports once the proxy accepts the tunnel.</summary>
     public const string BindFailedMessage = "bind() failed; Invalid arguments";
 
+    private const string AbortedMessage = "Proxy CONNECT aborted";
+
     /// <summary>
     /// Reads the proxy's reply from <paramref name="connection" /> and returns the failure
     /// the transfer ends with.
     /// </summary>
     /// <param name="connection">The connection to the proxy, the request already written.</param>
+    /// <param name="events">Where each reply line and the step that follows the reply are reported (BL-6223).</param>
     /// <param name="cancellationToken">Cancels the read.</param>
     /// <returns>The transfer's result: always a failure, as curl never tunnels TFTP.</returns>
-    public static async ValueTask<TransferResult> ReadAsync(IConnection connection, CancellationToken cancellationToken)
+    public static async ValueTask<TransferResult> ReadAsync(IConnection connection, TftpMasqueEvents events, CancellationToken cancellationToken)
     {
         var header = new List<byte>();
         var oneByte = new byte[1];
         var lineStart = 0;
+        var statusCode = 0;
         while (await connection.ReadAsync(oneByte, cancellationToken).ConfigureAwait(false) == 1)
         {
             header.Add(oneByte[0]);
@@ -43,23 +47,33 @@ internal static class TftpMasqueReply
                 continue;
             }
 
+            statusCode = lineStart == 0 ? ParseStatusCode(header) : statusCode;
+            events.ReplyLine(System.Runtime.InteropServices.CollectionsMarshal.AsSpan(header)[lineStart..], statusCode);
             if (IsEmptyLine(header, lineStart))
             {
-                return ResultForStatus(ParseStatusCode(header));
+                return ResultForStatus(statusCode, connection.RemoteEndPoint, events);
             }
 
             lineStart = header.Count;
         }
 
-        return TransferResult.Failure(CurlExitCode.RecvError, "Proxy CONNECT aborted");
+        events.Failed(AbortedMessage);
+        return TransferResult.Failure(CurlExitCode.RecvError, AbortedMessage);
     }
 
-    private static TransferResult ResultForStatus(int statusCode) =>
-        statusCode == 101 || statusCode / 100 == 2
-            ? TransferResult.Failure(CurlExitCode.CouldntConnect, BindFailedMessage)
-            : TransferResult.Failure(
-                CurlExitCode.CouldntConnect,
-                string.Create(CultureInfo.InvariantCulture, $"CONNECT-UDP tunnel failed, response {statusCode}"));
+    private static TransferResult ResultForStatus(int statusCode, System.Net.EndPoint? proxyEndPoint, TftpMasqueEvents events)
+    {
+        if (TftpMasqueEvents.OpensTunnel(statusCode))
+        {
+            events.TunnelOpened(statusCode, proxyEndPoint);
+            events.Failed(BindFailedMessage);
+            return TransferResult.Failure(CurlExitCode.CouldntConnect, BindFailedMessage);
+        }
+
+        var message = string.Create(CultureInfo.InvariantCulture, $"CONNECT-UDP tunnel failed, response {statusCode}");
+        events.Failed(message);
+        return TransferResult.Failure(CurlExitCode.CouldntConnect, message);
+    }
 
     // The line from lineStart to the LF just read holds nothing but that LF, or a CR and it.
     private static bool IsEmptyLine(List<byte> header, int lineStart) =>

@@ -50,8 +50,8 @@ public sealed class TftpHttpProxyTests
         Assert.IsEmpty(datagramConnector.Opens);
         Diagnostics.Assert("connection disposed", true, connection.IsDisposed);
         Assert.IsTrue(connection.IsDisposed);
-        Diagnostics.Assert("proxy connect target", new ConnectTarget("127.0.0.1", 18331, UseTls: false) { IsForwardProxy = true }, proxyConnector.Targets.Single());
-        Assert.AreEqual(new ConnectTarget("127.0.0.1", 18331, UseTls: false) { IsForwardProxy = true }, proxyConnector.Targets.Single());
+        Diagnostics.Assert("proxy connect target", new ConnectTarget("127.0.0.1", 18331, UseTls: false) { IsForwardProxy = true, ConnectFailureDestination = "example.com:69" }, proxyConnector.Targets.Single() with { Events = NoTransferEvents.Instance });
+        Assert.AreEqual(new ConnectTarget("127.0.0.1", 18331, UseTls: false) { IsForwardProxy = true, ConnectFailureDestination = "example.com:69" }, proxyConnector.Targets.Single() with { Events = NoTransferEvents.Instance });
     }
 
     [TestMethod]
@@ -377,8 +377,8 @@ public sealed class TftpHttpProxyTests
             "Capsule-Protocol: ?1\r\n" +
             "\r\n",
             Encoding.ASCII.GetString(connection.Written));
-        Diagnostics.Assert("proxy connect target", new ConnectTarget("127.0.0.1", 18398, UseTls: true) { IsForwardProxy = true }, proxyConnector.Targets.Single());
-        Assert.AreEqual(new ConnectTarget("127.0.0.1", 18398, UseTls: true) { IsForwardProxy = true }, proxyConnector.Targets.Single());
+        Diagnostics.Assert("proxy connect target", new ConnectTarget("127.0.0.1", 18398, UseTls: true) { IsForwardProxy = true, ConnectFailureDestination = "example.com:69" }, proxyConnector.Targets.Single() with { Events = NoTransferEvents.Instance });
+        Assert.AreEqual(new ConnectTarget("127.0.0.1", 18398, UseTls: true) { IsForwardProxy = true, ConnectFailureDestination = "example.com:69" }, proxyConnector.Targets.Single() with { Events = NoTransferEvents.Instance });
         Diagnostics.Assert("datagramConnector Opens count", 0, datagramConnector.Opens.Count);
         Assert.IsEmpty(datagramConnector.Opens);
     }

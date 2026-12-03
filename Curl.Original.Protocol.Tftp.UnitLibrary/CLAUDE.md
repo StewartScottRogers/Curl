@@ -105,7 +105,13 @@ which a byte stream cannot express. The tests in the matching `.UnitTests` proje
   (`TftpMasqueReply`): `101` or `2xx` is exit 7 `bind() failed; Invalid arguments`, any
   other status exit 7 `CONNECT-UDP tunnel failed, response N` (0 for a first line that is
   not a status line), a close before the header block ends exit 56
-  `Proxy CONNECT aborted`. All of it happens before the file name is checked (ADR-0056,
+  `Proxy CONNECT aborted`. `-v` shows curl 8.22.0's lines (`TftpMasqueEvents`, BL-6223): the
+  ALPN line, `Establishing HTTP proxy UDP tunnel to host:port`, the request and reply heads,
+  `CONNECT-UDP tunnel failed, response N` or, after a tunnel that opens, `CONNECT-UDP phase
+  completed ...`, `Established connection ...`, `set timeouts for state 0 ...` and the bind
+  failure, then `closing connection #N`. The connect target carries `ConnectFailureDestination`
+  (the server's `host:port`), so a proxy that cannot be dialled fails as
+  `Failed to connect to <server>:<port> over proxy <proxy host> ...`. All of it happens before the file name is checked (ADR-0056,
   rule 4; ADR-0096; measured by BL-330, BL-345 and BL-398). Without that connector the
   request is not sent and the result is exit 7 `bind() failed; Invalid arguments`.
 - Through a SOCKS proxy (`Socks4`, `Socks4a`, `Socks5`, `Socks5Hostname`) nothing is sent,

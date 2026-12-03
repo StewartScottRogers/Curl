@@ -61,7 +61,7 @@ internal static class TftpMasqueRequest
     }
 
     // host:port, with an IPv6 address in brackets.
-    private static string FormatAuthority(string host, int port) =>
+    internal static string FormatAuthority(string host, int port) =>
         host.Contains(':', StringComparison.Ordinal) && !host.StartsWith('[')
             ? $"[{host}]:{port}"
             : $"{host}:{port}";

@@ -48,7 +48,7 @@ public sealed partial class TcpConnector
         var opened = WithSetupFiltersRemoved(
             Opened(
                 dialed,
-                target.Events,
+                OpenedEventsOf(target),
                 securedConnection,
                 timings with { TlsHandshakeCompleted = handshakeCompleted },
                 proxyConnectResponseCode,

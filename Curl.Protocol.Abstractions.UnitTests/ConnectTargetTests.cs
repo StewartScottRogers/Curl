@@ -222,6 +222,31 @@ public sealed class ConnectTargetTests
     }
 
     [TestMethod]
+    public void ConnectFailureDestination_WhenNotSet_IsNull()
+    {
+        TestDiagnostics diagnostics = TestDiagnostics.For(TestContext);
+
+        var target = new ConnectTarget("proxy.example", 3128, false) { IsForwardProxy = true };
+
+        diagnostics.Act("connect failure destination", target.ConnectFailureDestination);
+        diagnostics.Assert("connect failure destination", null, target.ConnectFailureDestination);
+        Assert.IsNull(target.ConnectFailureDestination);
+    }
+
+    [TestMethod]
+    public void ConnectFailureDestination_WhenSetWithInitializer_RoundTrips()
+    {
+        TestDiagnostics diagnostics = TestDiagnostics.For(TestContext);
+        diagnostics.Arrange("connect failure destination", "tftp.example:69");
+
+        var target = new ConnectTarget("proxy.example", 3128, false) { IsForwardProxy = true, ConnectFailureDestination = "tftp.example:69" };
+
+        diagnostics.Act("connect failure destination", target.ConnectFailureDestination);
+        diagnostics.Assert("connect failure destination", "tftp.example:69", target.ConnectFailureDestination);
+        Assert.AreEqual("tftp.example:69", target.ConnectFailureDestination);
+    }
+
+    [TestMethod]
     public void Events_WhenNotSet_IsNoTransferEvents()
     {
         TestDiagnostics diagnostics = TestDiagnostics.For(TestContext);

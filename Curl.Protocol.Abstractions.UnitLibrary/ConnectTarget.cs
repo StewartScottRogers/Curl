@@ -59,6 +59,22 @@ public sealed record ConnectTarget(string Host, int Port, bool UseTls)
     public bool IsForwardProxy { get; init; }
 
     /// <summary>
+    /// Gets the <c>host:port</c> a dial failure to a forward proxy names in place of
+    /// <see cref="Host" /> and <see cref="Port" />, or <see langword="null" />, the default, to
+    /// name them (BL-6223).
+    /// </summary>
+    /// <remarks>
+    /// <c>tftp://</c> through an HTTP proxy dials the proxy but asks it for a CONNECT-UDP tunnel to the
+    /// TFTP server, and curl 8.23.0 writes <c>Failed to connect to &lt;server&gt;:&lt;port&gt; over
+    /// proxy &lt;proxy host&gt;</c>, naming the server, and writes the failed dial's
+    /// <c>connect to ... failed</c> line with no local end (<c>from  port 0</c>). The connector also
+    /// leaves the connection's opening unreported, as curl writes <c>Established connection</c> only
+    /// once the tunnel is open and the handler writes it then. Only a target with
+    /// <see cref="IsForwardProxy" /> set uses it.
+    /// </remarks>
+    public string? ConnectFailureDestination { get; init; }
+
+    /// <summary>
     /// Gets the forward proxy <see cref="Host" /> and <see cref="Port" /> name when
     /// <see cref="IsForwardProxy" /> is set, with the credential each request is sent it, or
     /// <see langword="null" />, the default, when the pool need not tell its users apart.
