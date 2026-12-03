@@ -173,7 +173,7 @@ public sealed class Pop3ProtocolHandlerDiagnosticLogTests
         CollectionAssert.AreEqual(
             new[] { "reply +OK", "sent CAPA", "reply -ERR", "sent LIST", "reply +OK", "sent QUIT", "reply +OK" },
             log.MessagesAt(DiagnosticLogLevel.Verbose));
-        CollectionAssert.AreEqual(new[] { "greeting +OK received", "transfer done, 6 bytes in 28 ms" }, log.MessagesAt(DiagnosticLogLevel.Info));
+        CollectionAssert.AreEqual(new[] { "greeting +OK received", "transfer done, 6 bytes in 35 ms" }, log.MessagesAt(DiagnosticLogLevel.Info));
     }
 
     [TestMethod]

@@ -244,7 +244,7 @@ public sealed class ImapProtocolHandler : IProtocolHandler
             }
 
             ReportConnectionEnd(context.Events, result, session.Phase, target, connected.ConnectionNumber);
-            return StampTimings(result, context, started, connected, connectEnded);
+            return StampTimings(result, context, started, connected, connectEnded, session);
         }
     }
 
@@ -338,11 +338,11 @@ public sealed class ImapProtocolHandler : IProtocolHandler
     /// <summary>
     /// Gives a successful transfer the timings behind <c>%{time_connect}</c>, <c>%{time_pretransfer}</c>,
     /// <c>%{time_posttransfer}</c>, <c>%{time_starttransfer}</c> and <c>%{time_total}</c> (BL-5473):
-    /// the pre- and post-transfer stamps are taken when the connect phase ended and the first byte
+    /// the pre- and post-transfer stamps are taken when the session's login ended (STD-271), <c>%{time_appconnect}</c> when its <c>STARTTLS</c> handshake ended, and the first byte
     /// when the transfer completed, so <c>connect &lt;= pretransfer &lt;= starttransfer &lt;= total</c>.
     /// A failure keeps the report it has.
     /// </summary>
-    private static TransferResult StampTimings(TransferResult result, ITransferContext context, long started, ConnectResult connected, long connectEnded)
+    private static TransferResult StampTimings(TransferResult result, ITransferContext context, long started, ConnectResult connected, long connectEnded, ImapSession session)
     {
         if (!result.IsSuccess)
         {
@@ -350,7 +350,7 @@ public sealed class ImapProtocolHandler : IProtocolHandler
         }
 
         long completed = context.TimeProvider.GetTimestamp();
-        var timings = new TransferTimings(started, connected.Timings, connectEnded, connectEnded, completed, completed);
+        var timings = MailTransferTimings.Of(started, connected.Timings, connectEnded, session.ConnectPhaseEnded, session.UpgradeHandshakeEnded, completed);
         return result with { Report = (result.Report ?? new TransferReport { DownloadSize = result.BytesTransferred }) with { Timings = timings } };
     }
 }

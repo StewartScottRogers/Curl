@@ -71,6 +71,11 @@ internal sealed class SmtpSession(
     /// <summary>The reply to the last accepted <c>EHLO</c>; <see langword="null" /> once greeted with <c>HELO</c>.</summary>
     private SmtpReply? capabilities;
 
+    /// <summary>Gets when the connect phase (greeting, capabilities, upgrade and login) ended, or <see langword="null" /> when this session ran none (STD-271).</summary>
+    public long? ConnectPhaseEnded { get; private set; }
+
+    /// <summary>Gets when the <c>STARTTLS</c> handshake ended, or <see langword="null" /> when the session made none (STD-271).</summary>
+    public long? UpgradeHandshakeEnded { get; private set; }
     /// <summary>
     /// Opens the session, authenticates, sends the message when there is one or the commands
     /// when there is not, and closes it with <c>QUIT</c>.
@@ -191,7 +196,9 @@ internal sealed class SmtpSession(
         channel.CancellationToken = connectPhase.Token;
         try
         {
-            return await OpenAsync().ConfigureAwait(false) ?? await AuthenticateAsync().ConfigureAwait(false);
+            TransferResult? failure = await OpenAsync().ConfigureAwait(false) ?? await AuthenticateAsync().ConfigureAwait(false);
+            ConnectPhaseEnded = context.TimeProvider.GetTimestamp();
+            return failure;
         }
         catch (OperationCanceledException) when (connectPhase.HasPassed)
         {
@@ -308,6 +315,7 @@ internal sealed class SmtpSession(
             context.Events.ReportConnectionOpened(opened);
         }
 
+        UpgradeHandshakeEnded = context.TimeProvider.GetTimestamp();
         securedConnection = connection;
         channel.SwitchTo(connection);
         secure = true;

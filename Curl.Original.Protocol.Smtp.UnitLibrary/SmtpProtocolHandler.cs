@@ -215,12 +215,12 @@ public sealed class SmtpProtocolHandler : IProtocolHandler
 
             // curl reads the login options and decodes the path once connected, so malformed
             // ones still cost a connect (CGR-104).
-            TransferResult result = SmtpSaslAuthentication.AreLoginOptionsValid(context.Mail?.LoginOptions ?? url.Options)
+            (TransferResult result, long? connectPhaseEnded, long? upgradeHandshakeEnded) = SmtpSaslAuthentication.AreLoginOptionsValid(context.Mail?.LoginOptions ?? url.Options)
                 && SmtpEhloDomain.Read(url, localHostName) is { } domain
                 ? await RunSessionAsync(channel, context, connectPhase, domain, implicitTls, connectEvents.Opened, KeptConnectionOf(connected, loginKey, context)).ConfigureAwait(false)
-                : TransferResult.Failure(CurlExitCode.UrlMalformat, SmtpSessionMessages.MalformedUrl);
+                : (TransferResult.Failure(CurlExitCode.UrlMalformat, SmtpSessionMessages.MalformedUrl), null, null);
             ReportConnectionEnd(context.Events, result, channel, target, connected.ConnectionNumber);
-            return StampTimings(result, context, started, connected, connectEnded);
+            return StampTimings(result, context, started, connected, connectEnded, connectPhaseEnded, upgradeHandshakeEnded);
         }
     }
 
@@ -334,24 +334,25 @@ public sealed class SmtpProtocolHandler : IProtocolHandler
             ? reused.ResumedOn(connected.Connection!)
             : new SmtpKeptConnection(connected.Connection!, loginKey, context.TimeProvider);
 
-    private async ValueTask<TransferResult> RunSessionAsync(
+    private async ValueTask<(TransferResult Result, long? ConnectPhaseEnded, long? UpgradeHandshakeEnded)> RunSessionAsync(
         SmtpControlChannel channel, ITransferContext context, SmtpConnectPhaseLimit connectPhase, string domain, bool implicitTls, ConnectionOpenedEvent? opened, SmtpKeptConnection kept)
     {
         var session = new SmtpSession(channel, tlsProvider, saslAuthenticator, context, domain, implicitTls, commandLineText, opened, kept, connectPhase);
         await using (session.ConfigureAwait(false))
         {
-            return await session.RunAsync().ConfigureAwait(false);
+            TransferResult result = await session.RunAsync().ConfigureAwait(false);
+            return (result, session.ConnectPhaseEnded, session.UpgradeHandshakeEnded);
         }
     }
 
     /// <summary>
     /// Gives a successful transfer the timings behind <c>%{time_connect}</c>, <c>%{time_pretransfer}</c>,
     /// <c>%{time_posttransfer}</c>, <c>%{time_starttransfer}</c> and <c>%{time_total}</c> (BL-5473):
-    /// the pre- and post-transfer stamps are taken when the connect phase ended and the first byte
+    /// the pre- and post-transfer stamps are taken when the session's login ended (STD-271), <c>%{time_appconnect}</c> when its <c>STARTTLS</c> handshake ended, and the first byte
     /// when the transfer completed, so <c>connect &lt;= pretransfer &lt;= starttransfer &lt;= total</c>.
     /// A failure keeps the report it has; every success here carries one.
     /// </summary>
-    private static TransferResult StampTimings(TransferResult result, ITransferContext context, long started, ConnectResult connected, long connectEnded)
+    private static TransferResult StampTimings(TransferResult result, ITransferContext context, long started, ConnectResult connected, long connectEnded, long? connectPhaseEnded, long? upgradeHandshakeEnded)
     {
         if (!result.IsSuccess)
         {
@@ -359,7 +360,7 @@ public sealed class SmtpProtocolHandler : IProtocolHandler
         }
 
         long completed = context.TimeProvider.GetTimestamp();
-        var timings = new TransferTimings(started, connected.Timings, connectEnded, connectEnded, completed, completed);
+        var timings = MailTransferTimings.Of(started, connected.Timings, connectEnded, connectPhaseEnded, upgradeHandshakeEnded, completed);
         return result with { Report = result.Report! with { Timings = timings } };
     }
 }

@@ -112,6 +112,12 @@ internal sealed class ImapSession(
     /// </summary>
     public ImapSessionPhase Phase { get; private set; }
 
+    /// <summary>Gets when the connect phase (greeting, capabilities, upgrade and login) ended, or <see langword="null" /> when this session ran none (STD-271).</summary>
+    public long? ConnectPhaseEnded { get; private set; }
+
+    /// <summary>Gets when the <c>STARTTLS</c> handshake ended, or <see langword="null" /> when the session made none (STD-271).</summary>
+    public long? UpgradeHandshakeEnded { get; private set; }
+
     /// <summary>
     /// Opens the session, logs in, fetches, lists, searches or sends the <c>-X</c> command as
     /// the URL asks, and closes the session again with <c>LOGOUT</c>. Login options curl rejects are exit 3
@@ -364,7 +370,9 @@ internal sealed class ImapSession(
         channel.CancellationToken = connectPhase.Token;
         try
         {
-            return await OpenAsync().ConfigureAwait(false) ?? await LoginAsync(loginOptions).ConfigureAwait(false);
+            TransferResult? failed = await OpenAsync().ConfigureAwait(false) ?? await LoginAsync(loginOptions).ConfigureAwait(false);
+            ConnectPhaseEnded = context.TimeProvider.GetTimestamp();
+            return failed;
         }
         catch (OperationCanceledException) when (connectPhase.HasPassed)
         {
@@ -484,6 +492,7 @@ internal sealed class ImapSession(
             context.Events.ReportConnectionOpened(opened);
         }
 
+        UpgradeHandshakeEnded = context.TimeProvider.GetTimestamp();
         securedConnection = connection;
         channel.SwitchTo(connection);
         secure = true;

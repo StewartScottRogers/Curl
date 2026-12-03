@@ -90,6 +90,11 @@ internal sealed class Pop3Session(
     /// </summary>
     public bool IsOpen { get; private set; }
 
+    /// <summary>Gets when the connect phase (greeting, capabilities, upgrade and login) ended, or <see langword="null" /> when this session ran none (STD-271).</summary>
+    public long? ConnectPhaseEnded { get; private set; }
+
+    /// <summary>Gets when the <c>STLS</c> handshake ended, or <see langword="null" /> when the session made none (STD-271).</summary>
+    public long? UpgradeHandshakeEnded { get; private set; }
     /// <summary>
     /// Opens or resumes the session, lists or retrieves, and closes the session again with
     /// <c>QUIT</c> or, after a success, keeps the connection logged in for the next URL.
@@ -174,10 +179,12 @@ internal sealed class Pop3Session(
 
         Pop3DiagnosticLogLines.GreetingReceived(context.DiagnosticLog);
         ApopTimestamp = Pop3ApopTimestamp.Read(greeting.Line);
-        return await ReadCapabilitiesAsync().ConfigureAwait(false)
+        TransferResult? failure = await ReadCapabilitiesAsync().ConfigureAwait(false)
             ?? await new Pop3Login(channel, saslAuthenticator, context)
                 .LogInAsync(loginOptions, Capabilities, ApopTimestamp)
                 .ConfigureAwait(false);
+        ConnectPhaseEnded = context.TimeProvider.GetTimestamp();
+        return failure;
     }
 
     /// <summary>
@@ -251,6 +258,7 @@ internal sealed class Pop3Session(
             context.Events.ReportConnectionOpened(opened);
         }
 
+        UpgradeHandshakeEnded = context.TimeProvider.GetTimestamp();
         securedConnection = connection;
         channel.SwitchTo(connection);
         secure = true;
