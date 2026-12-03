@@ -43,3 +43,4 @@ measured. The Windows (Schannel) answer is out of scope unless it also differs.
 ## Log
 
 - 2026-12-02: Created.
+- 2026-12-03: Backlog -> Doing. Criteria at claim: e11e35d6 c117d3ab 989de885.
