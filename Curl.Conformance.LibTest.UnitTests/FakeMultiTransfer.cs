@@ -208,9 +208,22 @@ internal sealed class FakeMultiTransfer : IMultiTransfer
         return CurlMultiCode.Ok;
     }
 
-    public (CurlMultiCode Code, long Value) GetInfo(CurlMultiInfo info) => throw new NotSupportedException();
+    /// <summary>Answers each <c>curl_multi_get_offt</c>; the call throws when it is not set.</summary>
+    public Func<CurlMultiInfo, (CurlMultiCode Code, long Value)>? GettingInfo { get; set; }
 
-    public CurlMultiCode EnableNotification(CurlMultiNotification notification) => throw new NotSupportedException();
+    public (CurlMultiCode Code, long Value) GetInfo(CurlMultiInfo info) => GettingInfo is { } getting ? getting(info) : throw new NotSupportedException();
+
+    /// <summary>What switching a notification on answers.</summary>
+    public CurlMultiCode EnableNotificationResult { get; set; } = CurlMultiCode.Ok;
+
+    /// <summary>The notifications switched on, in order.</summary>
+    public List<CurlMultiNotification> Enabled { get; } = [];
+
+    public CurlMultiCode EnableNotification(CurlMultiNotification notification)
+    {
+        Enabled.Add(notification);
+        return EnableNotificationResult;
+    }
 
     public CurlMultiCode DisableNotification(CurlMultiNotification notification) => throw new NotSupportedException();
 
