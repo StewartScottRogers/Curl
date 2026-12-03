@@ -105,17 +105,18 @@ internal sealed class KnownHostsFile
     }
 
     /// <summary>
-    /// Finds the entry curl 8.21.0 narrows the host-key list by: the first entry that is
-    /// hashed (whatever host it hashes, as curl cannot read a hashed name), is plain and
-    /// equals <paramref name="host" />, or is <c>[name]:port</c> with this port and a
-    /// <c>name</c> <paramref name="host" /> starts with (curl compares only the bracketed
-    /// name's length). A <c>[</c> entry without <c>]:</c> is skipped.
+    /// Finds the entry curl 8.23.0 narrows the host-key list by: the first entry that is plain and
+    /// equals <paramref name="host" />, is <c>[name]:port</c> with this port and a <c>name</c>
+    /// <paramref name="host" /> starts with (curl compares only the bracketed name's length), or is
+    /// hashed and has a key that <c>libssh2_knownhost_checkp</c> finds for <paramref name="host" />
+    /// among the entries of its type (a hashed name cannot be read, so curl asks libssh2 whether
+    /// the host has that very key). A <c>[</c> entry without <c>]:</c> is skipped.
     /// </summary>
     /// <param name="host">The URL's host name.</param>
     /// <param name="port">The port connected to, 22 included.</param>
     /// <returns>The entry, or <see langword="null" /> when none names the host.</returns>
     internal KnownHostsEntry? FindNarrowingEntry(string host, int port) =>
-        entries.FirstOrDefault(entry => entry.PlainName is not { } name || NamesHostForNarrowing(name, host, port));
+        entries.FirstOrDefault(entry => entry.PlainName is { } name ? NamesHostForNarrowing(name, host, port) : HostHasKeyOf(entry, host, port));
 
     /// <summary>
     /// Checks the server's host key as <c>libssh2_knownhost_checkp</c> does for curl: on a
@@ -143,9 +144,7 @@ internal sealed class KnownHostsFile
     {
         KnownHostKeyType type = KnownHostKeyTypeNames.FromName(SshKeyBlobReader.ReadKeyTypeName(hostKey));
         string key = Convert.ToBase64String(hostKey);
-        string[] names = port == 22 ? [host] : [$"[{host}]:{port}", host];
-        List<KnownHostsEntry> candidates = [.. names.SelectMany(name => entries.Where(entry => entry.Names(name)))
-            .Where(entry => type != KnownHostKeyType.Unknown && entry.KeyType == type)];
+        List<KnownHostsEntry> candidates = EntriesNaming(host, port, type);
         if (candidates.Count == 0)
         {
             return new KnownHostsLookup(KnownHostsCheck.NotFound, null);
@@ -214,6 +213,20 @@ internal sealed class KnownHostsFile
                 events.ReportInfo(SshInfoLines.KnownHostsWriteFailed(path));
             }
         }
+    }
+
+    // libssh2_knownhost_checkp of the entry's own key and type for the host: the entries of that type that name the
+    // host ([host]:port first, off port 22) are searched for the key, and a match is all curl takes.
+    private bool HostHasKeyOf(KnownHostsEntry stored, string host, int port) =>
+        EntriesNaming(host, port, stored.KeyType).Any(entry => entry.Key == stored.Key);
+
+    // The entries of the key type that name the host, as libssh2_knownhost_check walks them: on a port other than 22
+    // [host]:port first and then host, on port 22 host alone. An unrecognized type takes part in nothing.
+    private List<KnownHostsEntry> EntriesNaming(string host, int port, KnownHostKeyType type)
+    {
+        string[] names = port == 22 ? [host] : [$"[{host}]:{port}", host];
+        return [.. names.SelectMany(name => entries.Where(entry => entry.Names(name)))
+            .Where(entry => type != KnownHostKeyType.Unknown && entry.KeyType == type)];
     }
 
     private static bool NamesHostForNarrowing(string name, string host, int port)

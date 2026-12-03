@@ -245,8 +245,27 @@ public sealed partial class KnownHostsFileTests
         Assert.IsNull(found);
     }
 
+    // curl 8.23.0 (BL-6285, test3500): a hashed entry narrows the host-key list only when libssh2 finds its key for the host.
     [TestMethod]
-    public void FindNarrowingEntry_AHashedEntry_IsFoundForAnyHost()
+    [DataRow("127.0.0.1", 22, HashOfPlainHost, DisplayName = "plain host on port 22")]
+    [DataRow("127.0.0.1", 2222, HashOfPlainHost, DisplayName = "plain host off port 22")]
+    [DataRow("127.0.0.1", 2222, HashOfBracketedHost, DisplayName = "[host]:port off port 22")]
+    public void FindNarrowingEntry_AHashedEntryNamingTheHost_IsFound(string host, int port, string hash)
+    {
+        var diagnostics = TestDiagnostics.For(TestContext);
+        KnownHostsFile file = KnownHostsFile.Parse($"|1|{Salt}|{hash} ssh-ed25519 {HostKeyBase64}");
+        diagnostics.Arrange("known hosts", $"|1|{Salt}|{hash} ssh-ed25519 <host key>");
+        diagnostics.Arrange("host and port", $"{host}:{port}");
+
+        KnownHostsEntry? found = file.FindNarrowingEntry(host, port);
+
+        diagnostics.Act("found the hashed entry", ReferenceEquals(file.Entries.Single(), found));
+        diagnostics.Assert("found the hashed entry", true, ReferenceEquals(file.Entries.Single(), found));
+        Assert.AreSame(file.Entries.Single(), found);
+    }
+
+    [TestMethod]
+    public void FindNarrowingEntry_AHashedEntryNamingAnotherHost_FindsNothing()
     {
         var diagnostics = TestDiagnostics.For(TestContext);
         KnownHostsFile file = KnownHostsFile.Parse($"|1|{Salt}|{HashOfPlainHost} ssh-ed25519 {HostKeyBase64}");
@@ -255,11 +274,28 @@ public sealed partial class KnownHostsFileTests
 
         KnownHostsEntry? found = file.FindNarrowingEntry("elsewhere.example", 22);
 
-        diagnostics.Act("found the hashed entry", ReferenceEquals(file.Entries.Single(), found));
-        diagnostics.Assert("found the hashed entry", true, ReferenceEquals(file.Entries.Single(), found));
-        Assert.AreSame(file.Entries.Single(), found);
+        diagnostics.Act("narrowing entry", found is null ? "(none)" : "found");
+        diagnostics.Assert("narrowing entry", "(none)", found is null ? "(none)" : "found");
+        Assert.IsNull(found);
     }
 
+    [TestMethod]
+    [DataRow("ssh-ed25519", "ssh-rsa", DisplayName = "an entry of another key type, as test3500's unrelated entry")]
+    [DataRow("ssh-ed25519", "ssh-ed25519", DisplayName = "an entry of the same type with another key")]
+    public void FindNarrowingEntry_AnEarlierHashedEntryForAnotherHost_IsSkippedForTheOneNamingTheHost(string unrelatedType, string hostType)
+    {
+        var diagnostics = TestDiagnostics.For(TestContext);
+        string unrelatedHash = "AAAAAAAAAAAAAAAAAAAAAAAAAAA=";
+        string hostKey = hostType == unrelatedType ? OtherKeyBase64 : HostKeyBase64;
+        KnownHostsFile file = KnownHostsFile.Parse($"|1|{Salt}|{unrelatedHash} {unrelatedType} {HostKeyBase64}\n|1|{Salt}|{HashOfPlainHost} {hostType} {hostKey}\n");
+        diagnostics.Arrange("known hosts", $"two hashed entries, the second naming {Host}, of types {unrelatedType} then {hostType}");
+
+        KnownHostsEntry? found = file.FindNarrowingEntry(Host, 22);
+
+        diagnostics.Act("found the second entry", ReferenceEquals(file.Entries[1], found));
+        diagnostics.Assert("found the second entry", true, ReferenceEquals(file.Entries[1], found));
+        Assert.AreSame(file.Entries[1], found);
+    }
     [TestMethod]
     public async Task LoadAsync_AnOpenedFile_ReadsItsEntries()
     {
