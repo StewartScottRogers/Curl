@@ -18,7 +18,7 @@ namespace Curl.Extension.WebSocketRepl.Session;
 /// for the next session. Frames that came with the handshake are handled before the first line is read. The
 /// end of input sends a close with code 1000, as <c>/close</c> does, and the session then reads on until the
 /// server answers it or the connection ends. A close from the server is answered with its own status code (1007
-/// when its reason is not UTF-8, section 8.1) and ends the session at once. After its close the client sends
+/// when its reason is not UTF-8, section 8.1, and 1002 when its code may not be sent, section 7.4.1) and ends the session at once. After its close the client sends
 /// only pongs.
 /// </remarks>
 /// <param name="connection">The connection, its opening handshake done.</param>
@@ -27,7 +27,11 @@ public sealed class WebSocketReplSession(IConnection connection, IWebSocketRando
 {
     private const string InvalidCloseReasonMessage = "[WS] close reason is not UTF-8";
 
+    private const string InvalidCloseCodeMessage = "[WS] close status code is not allowed on the wire";
+
     private static readonly byte[] ProtocolError = [0x03, 0xEA];
+
+    private static readonly (int First, int Last)[] AllowedStatusCodeRanges = [(1000, 1003), (1007, 1011), (3000, 4999)];
 
     private static readonly byte[] InvalidPayloadData = [0x03, 0xEF];
 
@@ -192,11 +196,27 @@ public sealed class WebSocketReplSession(IConnection connection, IWebSocketRando
         }
     }
 
-    // A close reason follows the two-byte status code and must be UTF-8 (sections 5.5.1 and 8.1).
-    private ValueTask<WebSocketReplOutcome> EndOnServerCloseAsync(CancellationToken cancellationToken) =>
-        Utf8.IsValid(closePayload.WrittenSpan[Math.Min(2, closePayload.WrittenCount)..])
+    // A status code must be one section 7.4 allows on the wire (a protocol error otherwise), and a close reason
+    // follows it and must be UTF-8 (sections 5.5.1 and 8.1).
+    private ValueTask<WebSocketReplOutcome> EndOnServerCloseAsync(CancellationToken cancellationToken)
+    {
+        if (closePayload.WrittenCount >= 2 && !IsStatusCodeAllowedOnTheWire(closePayload.WrittenSpan))
+        {
+            return FailAsync(ProtocolError, InvalidCloseCodeMessage, cancellationToken);
+        }
+
+        return Utf8.IsValid(closePayload.WrittenSpan[Math.Min(2, closePayload.WrittenCount)..])
             ? AnswerCloseAsync(cancellationToken)
             : FailAsync(InvalidPayloadData, InvalidCloseReasonMessage, cancellationToken);
+    }
+
+    // Section 7.4.1: 1000-1003 and 1007-1011 are defined, 3000-4999 are registered or private; everything else,
+    // including 1004, 1005, 1006, 1015 and the unassigned ranges, must not appear in a close frame.
+    private static bool IsStatusCodeAllowedOnTheWire(ReadOnlySpan<byte> payload)
+    {
+        int code = (payload[0] << 8) | payload[1];
+        return AllowedStatusCodeRanges.Any(range => code >= range.First && code <= range.Last);
+    }
 
     // Answers with the status code the server's close carried, or with none when it carried none (section 5.5.1).
     private async ValueTask<WebSocketReplOutcome> AnswerCloseAsync(CancellationToken cancellationToken)
