@@ -44,3 +44,4 @@ not change.
 ## Log
 
 - 2026-12-03: Created.
+- 2026-12-03: Backlog -> Doing. Criteria at claim: ceff46a3 895867ac 758abf2a.
