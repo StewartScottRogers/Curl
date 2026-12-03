@@ -9,6 +9,13 @@ public sealed partial class TcpConnector
     private const string Http2ApplicationProtocol = "h2";
 
     /// <summary>
+    /// The <c>%{http_connect}</c> an HTTP/2 tunnel records: none. curl 8.23.0's <c>cf-h2-proxy.c</c>
+    /// never sets <c>data->info.httpproxycode</c> (STD-258), so it prints <c>000</c> after a
+    /// <c>200</c> answer; a refused CONNECT is exit 7 and records none either.
+    /// </summary>
+    private const int NoRecordedConnectCode = 0;
+
+    /// <summary>
     /// Tunnels through an HTTPS proxy that agreed on <c>h2</c> with an HTTP/2 <c>CONNECT</c> stream
     /// (<see cref="Http2ProxyTunnelConnection" />, ADR-0408), with curl 8.18.0's <c>-v</c> lines
     /// (measured, BL-1413 Notes): <c>Establish HTTP/2 proxy tunnel to</c> first; on a <c>2xx</c>
@@ -52,7 +59,7 @@ public sealed partial class TcpConnector
         events.ReportInfo("CONNECT phase completed");
         var timings = new ConnectTimings(tunnel.Started, tunnel.NameResolved, timeProvider.GetTimestamp(), null);
         new NetworkDiagnosticLog(tunnel.Target.DiagnosticLog).TunnelEstablished(tunnel.Proxy, tunnel.Destination.Host, tunnel.Destination.Port, statusCode);
-        var securing = SecureWhenAskedAsync(dialed with { Connection = tunnelConnection }, tunnel.Target, timings, statusCode, cancellationToken);
-        return await CarryingConnectReplyAsync(securing, dialed, new ConnectReply(statusCode, 0, 0)).ConfigureAwait(false);
+        var securing = SecureWhenAskedAsync(dialed with { Connection = tunnelConnection }, tunnel.Target, timings, NoRecordedConnectCode, cancellationToken);
+        return await CarryingConnectReplyAsync(securing, dialed, new ConnectReply(NoRecordedConnectCode, 0, 0)).ConfigureAwait(false);
     }
 }

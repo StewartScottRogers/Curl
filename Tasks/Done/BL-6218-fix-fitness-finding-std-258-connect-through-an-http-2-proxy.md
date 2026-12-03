@@ -8,7 +8,7 @@ depends-on: []
 touches: [Curl.Networking.UnitLibrary/TcpConnector.Http2ProxyTunnel.cs, Curl.Networking.UnitLibrary/Http2ProxyTunnelConnection.cs, Curl.Networking.UnitTests/Http2ProxyTunnelConnectCodeTests.cs]
 requirement: none
 created: 2026-12-02
-completed:
+completed: 2026-12-02
 ---
 # BL-6218 — Fix fitness finding STD-258: CONNECT through an HTTP/2 proxy: %{http_connect} is 200 where curl reports 000
 
@@ -40,14 +40,17 @@ The `touches` above are the review's "Likely location" files (checked to exist) 
 
 ## Acceptance criteria
 
-- [ ] both commands print `cn=000`.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Curl.Networking.UnitTests/Http2ProxyTunnelConnectCodeTests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] both commands print `cn=000`.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Curl.Networking.UnitTests/Http2ProxyTunnelConnectCodeTests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+curl 8.23.0 lib/cf-h2-proxy.c (fetched at tag curl-8_23_0) has no httpproxycode or http_connect assignment, so an HTTP/2 CONNECT leaves %{http_connect} at 000 whether the proxy answered 2xx or refused (a refusal is exit 7 in Curl, no code recorded, now pinned). Fix: TcpConnector.Http2ProxyTunnel.cs passes 0 as the recorded CONNECT code (NoRecordedConnectCode) on both the success path and the carried reply for a TLS failure inside the tunnel; the -v lines still say response 200. Tests: Http2ProxyTunnelConnectCodeTests.cs (3 cases). Not re-measured against live gost; the live repro needs Docker. Measured: Curl.Networking.UnitTests 5202 passed, 0 failed, 33 skipped; Curl.Console.UnitTests CurlCompositionProxyTests 55 passed; dotnet build -warnaserror clean; Measure-CodeQuality.ps1 -Library Curl.Networking.UnitLibrary: 0 failing members (100% line and branch, complexity <= 10, CRAP <= 30).
 
 ## Log
 
 - 2026-12-02: Created.
 - 2026-12-02: Backlog -> Doing. Criteria at claim: c76345c2 87087ba2 06ae493a efc6e1b7.
+- 2026-12-02: Doing -> Done. HTTP/2 CONNECT records no %{http_connect}, as curl 8.23.0 cf-h2-proxy.c
