@@ -45,3 +45,4 @@ In Curl.Console/RemoteHeaderNameStream.cs, do not open the output file for a 1xx
 ## Log
 
 - 2026-12-02: Created.
+- 2026-12-02: Backlog -> Doing. Criteria at claim: afec1395 1fd5de8c 28346828.
