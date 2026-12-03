@@ -38,3 +38,4 @@ Upstream cases test3038, test4656 pass through the conformance harness, as curl 
 ## Log
 
 - 2026-12-03: Created by splitting BL-6255.
+- 2026-12-03: Backlog -> Doing. Criteria at claim: 97b09ca2 9954faf6 3e765149.
