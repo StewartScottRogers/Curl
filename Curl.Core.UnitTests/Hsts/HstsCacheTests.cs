@@ -101,7 +101,9 @@ public sealed class HstsCacheTests
     [TestMethod]
     [DataRow("max-age=99999999999999999999999; includeSubDomains", ".localhost")]
     [DataRow("max-age=9223372036854775807", "localhost")]
-    public void ApplyHeader_MaxAgePastSixtyFourBits_WritesUnlimited(string headerValue, string written)
+    [DataRow("max-age=63072001", "localhost")]
+    [DataRow("max-age=63072000", "localhost")]
+    public void ApplyHeader_MaxAgePastTwoYears_ExpiresInTwoYears(string headerValue, string written)
     {
         var diagnostics = TestDiagnostics.For(TestContext);
         HstsCache cache = CacheAt(2026, 9, 29, 6, 0, 2);
@@ -111,13 +113,13 @@ public sealed class HstsCacheTests
         cache.ApplyHeader(headerValue, "localhost");
         string? file = cache.FormatFile("\r\n", Windows);
 
-        string expected = Header + "a.test \"20300101 00:00:00\"\r\n" + written + " \"unlimited\"\r\n";
+        string expected = Header + "a.test \"20300101 00:00:00\"\r\n" + written + " \"20280928 06:00:02\"\r\n";
         diagnostics.Act("file", file);
         diagnostics.Assert("file", expected, file);
         Assert.AreEqual(expected, file);
         diagnostics.Act("second entry unlimited", cache.Entries[1].IsUnlimited);
-        diagnostics.Assert("second entry unlimited", true, cache.Entries[1].IsUnlimited);
-        Assert.IsTrue(cache.Entries[1].IsUnlimited);
+        diagnostics.Assert("second entry unlimited", false, cache.Entries[1].IsUnlimited);
+        Assert.IsFalse(cache.Entries[1].IsUnlimited);
     }
 
     [TestMethod]
@@ -151,20 +153,20 @@ public sealed class HstsCacheTests
     }
 
     [TestMethod]
-    public void FormatFile_MaxAgePastTheWindowsLimit_WritesNothingOnWindowsAndTheYearElsewhere()
+    public void FormatFile_ExpiryPastTheWindowsLimit_WritesNothingOnWindowsAndTheYearElsewhere()
     {
         var diagnostics = TestDiagnostics.For(TestContext);
         HstsCache cache = CacheAt(2026, 9, 29, 6, 0, 25);
-        diagnostics.Arrange("header", "max-age=251611639175 for localhost");
+        diagnostics.Arrange("file read", "localhost expiring 30020101 00:00:00");
+        cache.ReadFile("localhost \"30020101 00:00:00\"\n");
 
-        cache.ApplyHeader("max-age=251611639175", "localhost");
         string? windowsFile = cache.FormatFile("\r\n", Windows);
         string? otherFile = cache.FormatFile("\n", HstsCache.LatestWritableExpiryOffWindows);
 
         diagnostics.Act("windows file", windowsFile ?? "null");
         diagnostics.Assert("windows file", "null", windowsFile ?? "null");
         Assert.IsNull(windowsFile);
-        string expected = string.Join('\n', HstsCache.FileHeaderLines) + "\nlocalhost \"100000101 00:00:00\"\n";
+        string expected = string.Join('\n', HstsCache.FileHeaderLines) + "\nlocalhost \"30020101 00:00:00\"\n";
         diagnostics.Act("other file", otherFile);
         diagnostics.Assert("other file", expected, otherFile);
         Assert.AreEqual(expected, otherFile);
@@ -175,11 +177,11 @@ public sealed class HstsCacheTests
     {
         var diagnostics = TestDiagnostics.For(TestContext);
         HstsCache cache = CacheAt(2026, 9, 29, 6, 0, 0);
-        string header = "max-age=" + (HstsCache.LatestWritableExpiryOffWindows + 1 - new DateTimeOffset(2026, 9, 29, 6, 0, 0, TimeSpan.Zero).ToUnixTimeSeconds());
-        diagnostics.Arrange("header", header);
+        diagnostics.Arrange("file read", "localhost expiring 20300101 00:00:00");
+        cache.ReadFile("localhost \"20300101 00:00:00\"\n");
+        long expiry = new DateTimeOffset(2030, 1, 1, 0, 0, 0, TimeSpan.Zero).ToUnixTimeSeconds();
 
-        cache.ApplyHeader(header, "localhost");
-        string? file = cache.FormatFile("\n", HstsCache.LatestWritableExpiryOffWindows);
+        string? file = cache.FormatFile("\n", expiry - 1);
 
         diagnostics.Act("file", file ?? "null");
         diagnostics.Assert("file", "null", file ?? "null");
@@ -329,7 +331,24 @@ public sealed class HstsCacheTests
     }
 
     [TestMethod]
-    public void ReadFile_SubdomainLineUnderAHeldParent_SkipsOnlyTheDottedOne()
+    public void ReadFile_ChildLineAfterAParentThatExpiresFirst_KeepsBoth()
+    {
+        var diagnostics = TestDiagnostics.For(TestContext);
+        HstsCache cache = CacheAt(2024, 10, 1, 6, 0, 0);
+        diagnostics.Arrange("file read", ".example.test expiring 2024, .child.example.test expiring 2025 (upstream test3109)");
+
+        cache.ReadFile(".example.test \"20241010 09:42:27\"\n.child.example.test \"20251010 09:42:27\"\n");
+        string? file = cache.FormatFile("\n", HstsCache.LatestWritableExpiryOffWindows);
+
+        string expected = string.Join('\n', HstsCache.FileHeaderLines)
+            + "\n.example.test \"20241010 09:42:27\"\n.child.example.test \"20251010 09:42:27\"\n";
+        diagnostics.Act("file", file);
+        diagnostics.Assert("file", expected, file);
+        Assert.AreEqual(expected, file);
+    }
+
+    [TestMethod]
+    public void ReadFile_SubdomainLineUnderAHeldParent_KeepsEveryLine()
     {
         var diagnostics = TestDiagnostics.For(TestContext);
         HstsCache cache = CacheAt(2026, 9, 29, 6, 1, 6);
@@ -341,7 +360,7 @@ public sealed class HstsCacheTests
         cache.ApplyHeader("max-age=0", "localhost");
         string? file = cache.FormatFile("\r\n", Windows);
 
-        string expected = Header + ".sub.test \"20300101 00:00:00\"\r\nb.sub.test \"20300101 00:00:00\"\r\n";
+        string expected = Header + ".sub.test \"20300101 00:00:00\"\r\n.a.sub.test \"20300101 00:00:00\"\r\nb.sub.test \"20300101 00:00:00\"\r\n";
         diagnostics.Act("file", file);
         diagnostics.Assert("file", expected, file);
         Assert.AreEqual(expected, file);

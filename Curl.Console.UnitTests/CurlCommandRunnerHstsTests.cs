@@ -251,7 +251,8 @@ public sealed class CurlCommandRunnerHstsTests
     [TestMethod]
     public async Task RunAsync_ExpiryPastTheWindowsLimit_LeavesTheFileAsItWas()
     {
-        int exitCode = await RunAsync(Serve("Strict-Transport-Security: max-age=300000000000"), ["-s", "--hsts", CacheFile, "https://localhost:18443/"]);
+        CacheFileHolds("far.example \"30020101 00:00:00\"");
+        int exitCode = await RunAsync(Serve(MaxAge60), ["-s", "--hsts", CacheFile, "https://localhost:18443/"]);
 
         Diagnostics.Assert("exit code", 0, exitCode);
         Diagnostics.Assert("files written", 0, files.Written.Count);

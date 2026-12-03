@@ -61,6 +61,13 @@ public sealed class HstsCache(TimeProvider timeProvider, IDiagnosticLog? diagnos
     /// </summary>
     public const long LatestWritableExpiryOffWindows = 67_768_036_191_676_799;
 
+    /// <summary>
+    /// The longest <c>max-age</c> a header is given, 63072000 seconds (730 days): curl 8.23.0
+    /// counts a longer one as this, measured on 2026-12-03 (BL-6286), so a header never makes an
+    /// entry that never expires.
+    /// </summary>
+    public const long MaxHeaderMaxAgeSeconds = 63_072_000;
+
     private const string UnlimitedText = "unlimited";
 
     private readonly List<HstsEntry> entries = [];
@@ -93,8 +100,8 @@ public sealed class HstsCache(TimeProvider timeProvider, IDiagnosticLog? diagnos
     /// line <see cref="HstsFileLineParser" /> reads is an entry expiring at its date, read by
     /// <see cref="CurlDateParser" />, or never for <c>unlimited</c>; an expired or unreadable
     /// date skips the line. A host already held (ignoring case) keeps its place and takes the
-    /// later expiry, and a leading dot on either sets <c>includeSubDomains</c>; a subdomain of a
-    /// host held with <c>includeSubDomains</c> is skipped when its own line has a leading dot.
+    /// later expiry, and a leading dot on either sets <c>includeSubDomains</c>; a parent held with
+    /// <c>includeSubDomains</c> never skips a subdomain's line, as curl 8.23.0 keeps it (BL-6286).
     /// A line longer than <see cref="MaxFileLineLength" />, comment or not, ends the reading.
     /// </summary>
     /// <param name="fileText">The whole file, lines ending in LF or CR LF.</param>
@@ -124,7 +131,7 @@ public sealed class HstsCache(TimeProvider timeProvider, IDiagnosticLog? diagnos
     /// <see cref="HstsHeaderParser" /> refuses; <c>max-age=0</c> removes the host's own entry
     /// (never a parent's); otherwise the host's entry, if held, takes the new expiry and
     /// <c>includeSubDomains</c> in its place, and a new one is added last. The expiry is
-    /// <c>max-age</c> seconds from now, or never when that is past 64 bits.
+    /// <c>max-age</c> seconds from now, at most <see cref="MaxHeaderMaxAgeSeconds" />.
     /// </summary>
     /// <param name="headerValue">The header value, as received.</param>
     /// <param name="host">The host the response came from, an IPv6 address without brackets.</param>
@@ -169,8 +176,7 @@ public sealed class HstsCache(TimeProvider timeProvider, IDiagnosticLog? diagnos
             return true;
         }
 
-        long nowSeconds = now.ToUnixTimeSeconds();
-        long expires = long.MaxValue - nowSeconds < header.MaxAgeSeconds ? HstsEntry.UnlimitedExpiry : nowSeconds + header.MaxAgeSeconds;
+        long expires = now.ToUnixTimeSeconds() + Math.Min(header.MaxAgeSeconds, MaxHeaderMaxAgeSeconds);
         if (index < 0)
         {
             Add(host, header.IncludeSubDomains, expires);
@@ -286,12 +292,12 @@ public sealed class HstsCache(TimeProvider timeProvider, IDiagnosticLog? diagnos
             return;
         }
 
-        int index = IndexOf(host, includingParents: includeSubDomains);
+        int index = IndexOf(host, includingParents: false);
         if (index < 0)
         {
             Add(host, includeSubDomains, expires);
         }
-        else if (AsciiText.EqualsIgnoringCase(entries[index].Host, host))
+        else
         {
             HstsEntry held = entries[index];
             Replace(index, held with
