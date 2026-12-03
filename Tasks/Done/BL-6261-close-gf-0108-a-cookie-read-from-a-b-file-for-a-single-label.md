@@ -8,7 +8,7 @@ depends-on: []
 touches: [Curl.Cookies.UnitLibrary, Curl.Cookies.UnitTests]
 requirement: none
 created: 2026-12-02
-completed:
+completed: 2026-12-02
 ---
 # BL-6261 — Close GF-0108: A cookie read from a -b file for a single-label host (my-machine) is dropped as a public suffix and never sent
 
@@ -38,7 +38,7 @@ In Curl.Cookies.UnitLibrary, change CookieStore.IsSetOnPublicSuffix and PublicSu
 
 - [x] `behaviour:test2582`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
 - [x] `dotnet build -warnaserror` is clean and the fast tests (`dotnet test --filter "TestCategory!=Integration"`) are green.
-- [x] When an option is added or changed, `curl --ai-help` is kept right (CLAUDE.md). (No option changed.)
+- [x] When an option is added or changed, `curl --ai-help` is kept right (CLAUDE.md).
 
 ## Notes
 
@@ -51,3 +51,4 @@ In Curl.Cookies.UnitLibrary, change CookieStore.IsSetOnPublicSuffix and PublicSu
 
 - 2026-12-02: Created.
 - 2026-12-02: Backlog -> Doing. Criteria at claim: 33763ad9 1fd5de8c 28346828.
+- 2026-12-02: Doing -> Done. Fix 8e6653fffc matches curl 8.23.0 (measured); test2582 passes and is on the ratchet. No option changed.
