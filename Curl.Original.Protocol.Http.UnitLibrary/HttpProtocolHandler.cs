@@ -226,6 +226,8 @@ public sealed partial class HttpProtocolHandler(
     /// </summary>
     private static readonly IReadOnlyList<string> Http11ApplicationProtocols = ["http/1.1"];
 
+    private static readonly IReadOnlyList<string> H2ThenHttp11ApplicationProtocols = ["h2", "http/1.1"];
+
     private static readonly string[] Schemes = ["http", "https"];
 
     private readonly IConnector connector = connector ?? throw new ArgumentNullException(nameof(connector));

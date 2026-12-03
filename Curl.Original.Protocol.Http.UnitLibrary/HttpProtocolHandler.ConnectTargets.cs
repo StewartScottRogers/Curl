@@ -26,7 +26,7 @@ public sealed partial class HttpProtocolHandler
     {
         ConnectTarget urlTarget = TargetOf(plan.Context.Url);
         ConnectTarget target = plan.ForwardProxy is { } proxy
-            ? new ConnectTarget(proxy.Host, proxy.Port, proxy.Kind == ProxyKind.Https) { IsForwardProxy = true, ForwardProxy = proxy }
+            ? new ConnectTarget(proxy.Host, proxy.Port, proxy.Kind == ProxyKind.Https) { IsForwardProxy = true, ForwardProxy = proxy, ApplicationProtocols = ForwardProxyApplicationProtocols(plan, proxy) }
             : urlTarget with
             {
                 Proxy = plan.Options.ForwardProxy,
@@ -41,6 +41,14 @@ public sealed partial class HttpProtocolHandler
             FailsOnHttpErrorStatus = plan.Options.Fail == HttpFailMode.Fail,
         };
     }
+
+    /// <summary>
+    /// Gives what the handshake with a forward proxy offers through ALPN: <c>h2</c> then <c>http/1.1</c> to an
+    /// HTTPS proxy under <c>--proxy-http2</c>, as curl 8.23.0 does for a forwarded request (BL-6217);
+    /// <see langword="null" /> otherwise, which leaves the connector's <c>http/1.1</c> alone.
+    /// </summary>
+    private static IReadOnlyList<string>? ForwardProxyApplicationProtocols(HttpRequestPlan plan, ProxyEndpoint proxy) =>
+        plan.Options.ProxyHttp2 && proxy.Kind == ProxyKind.Https && !plan.DowngradedToHttp11 ? H2ThenHttp11ApplicationProtocols : null;
 
     /// <summary>
     /// Gives the proxy the request is forwarded through in absolute form: an HTTP-kind proxy,

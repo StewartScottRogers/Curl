@@ -297,6 +297,7 @@ internal sealed class TransferContextFactory(Stream standardInput, TimeProvider?
                     DigestStaysAvailable = KeptDigestStaysAvailable,
                     AuthSchemePicked = KeptAuthSchemePicked,
                     ProxyTunnel = TunnelsThroughProxy(proxyOptions, network, url, proxy),
+                    ProxyHttp2 = ProxyHttp2Of(proxyOptions),
                     ProxyTransferType = ProxyTransferModeType.Of(proxy, TunnelsThroughProxy(proxyOptions, network, url, proxy), transfer.ProxyTransferMode, transfer.TransferText),
                 },
                 altSvc),
@@ -580,6 +581,14 @@ internal sealed class TransferContextFactory(Stream standardInput, TimeProvider?
     /// <param name="events">The sink given to <see cref="Create" />.</param>
     /// <returns>The sink the context carries.</returns>
     private static ITransferEvents EventsOrNone(ITransferEvents? events) => events ?? NoTransferEvents.Instance;
+
+    /// <summary>
+    /// Whether <c>--proxy-http2</c> was given, which <see cref="ProxyType.Https2" /> holds (ADR-0515): an HTTPS forward
+    /// proxy is then offered <c>h2</c> through ALPN (BL-6217).
+    /// </summary>
+    /// <param name="proxyOptions">The option group's proxy options.</param>
+    /// <returns>The context's <see cref="HttpRequestOptions.ProxyHttp2" />.</returns>
+    internal static bool ProxyHttp2Of(EasyProxyOptions proxyOptions) => proxyOptions.ProxyType == ProxyType.Https2;
 
     /// <summary>Tells whether the transfer tunnels through its proxy: <c>-p</c>, or a <c>--connect-to</c> mapping that <see cref="ConnectToTunnelsThroughProxy" /> says does.</summary>
     /// <param name="proxyOptions">The option group's proxy options, whose <see cref="EasyProxyOptions.HttpProxyTunnel" /> is <c>-p</c>.</param>

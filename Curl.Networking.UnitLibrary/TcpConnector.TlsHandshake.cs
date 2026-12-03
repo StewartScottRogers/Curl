@@ -131,7 +131,7 @@ public sealed partial class TcpConnector
     /// handler pools as <c>https</c> (BL-490, ADR-0141), unless the target names its own
     /// <see cref="ConnectTarget.ApplicationProtocols" />, as a connect to an Alt-Svc alternative of
     /// another HTTP version does (BL-948); <c>http/1.1</c> alone for an HTTPS forward proxy, whatever
-    /// the HTTP version options say, as both curl 8.21.0 builds offer it (measured, BL-753,
+    /// the HTTP version options say, unless the target names its own (<c>h2</c> first under <c>--proxy-http2</c>, BL-6217), as both curl 8.21.0 builds offer it (measured, BL-753,
     /// ADR-0190); nothing for any other protocol, which curl offers no ALPN.
     /// </summary>
     /// <param name="target">The target whose handshake is about to run.</param>
@@ -139,7 +139,7 @@ public sealed partial class TcpConnector
     /// <returns>The protocols, in preference order; empty to offer none.</returns>
     internal static IReadOnlyList<string> ApplicationProtocolsFor(ConnectTarget target, IReadOnlyList<string> httpOverTls) =>
         target.IsForwardProxy
-            ? HttpApplicationProtocols.Http11Only
+            ? target.ApplicationProtocols ?? HttpApplicationProtocols.Http11Only
             : string.Equals(target.PoolScheme, "https", StringComparison.OrdinalIgnoreCase)
                 ? target.ApplicationProtocols ?? httpOverTls
                 : [];

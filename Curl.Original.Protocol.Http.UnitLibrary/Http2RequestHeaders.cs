@@ -46,9 +46,24 @@ internal static class Http2RequestHeaders
             fields.Add(new(":authority", headers[hostIndex].Value));
         }
 
-        fields.Add(new(":path", methodAndTarget[(targetStart + 1)..]));
+        fields.Add(new(":path", PathOf(methodAndTarget[(targetStart + 1)..])));
         fields.AddRange(headers.Select(Permitted).OfType<HeaderField>());
         return RefuseOversizedFields(fields);
+    }
+
+    // A request forwarded to a proxy names its absolute URL; HTTP/2 sends its path and query as :path, with :scheme and :authority beside it.
+    private static string PathOf(string target)
+    {
+        int authorityStart = target.StartsWith("http://", StringComparison.OrdinalIgnoreCase) ? 7
+            : target.StartsWith("https://", StringComparison.OrdinalIgnoreCase) ? 8
+            : 0;
+        if (authorityStart == 0)
+        {
+            return target;
+        }
+
+        int pathStart = target.AsSpan(authorityStart).IndexOfAny('/', '?');
+        return pathStart < 0 ? "/" : target[authorityStart + pathStart] == '/' ? target[(authorityStart + pathStart)..] : "/" + target[(authorityStart + pathStart)..];
     }
 
     private static List<HeaderField> RefuseOversizedFields(List<HeaderField> fields) =>

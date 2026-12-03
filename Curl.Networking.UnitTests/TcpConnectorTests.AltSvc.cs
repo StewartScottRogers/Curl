@@ -130,13 +130,21 @@ public sealed partial class TcpConnectorTests
     }
 
     [TestMethod]
-    public void ApplicationProtocolsFor_AForwardProxyWithAPerConnectList_StillOffersHttp11()
+    public void ApplicationProtocolsFor_AForwardProxyWithAPerConnectList_OffersThatList()
     {
         var target = new ConnectTarget("proxy.example", 443, UseTls: true) { PoolScheme = "https", IsForwardProxy = true, ApplicationProtocols = ["h2"] };
         Diagnostics.Arrange("target", "forward proxy proxy.example:443, per-connect ALPN list h2");
         Diagnostics.Act("offered", string.Join(",", TcpConnector.ApplicationProtocolsFor(target, HttpApplicationProtocols.H2ThenHttp11)));
 
-        Diagnostics.Assert("TcpConnector.ApplicationProtocolsFor(target, HttpApplicationProtocols.H2ThenHttp11).ToArray()", string.Join(" | ", new[] { "http/1.1" }), string.Join(" | ", TcpConnector.ApplicationProtocolsFor(target, HttpApplicationProtocols.H2ThenHttp11).ToArray()));
+        Diagnostics.Assert("TcpConnector.ApplicationProtocolsFor(target, HttpApplicationProtocols.H2ThenHttp11).ToArray()", string.Join(" | ", new[] { "h2" }), string.Join(" | ", TcpConnector.ApplicationProtocolsFor(target, HttpApplicationProtocols.H2ThenHttp11).ToArray()));
+        CollectionAssert.AreEqual(new[] { "h2" }, TcpConnector.ApplicationProtocolsFor(target, HttpApplicationProtocols.H2ThenHttp11).ToArray());
+    }
+
+    [TestMethod]
+    public void ApplicationProtocolsFor_AForwardProxyWithoutAPerConnectList_StillOffersHttp11()
+    {
+        var target = new ConnectTarget("proxy.example", 443, UseTls: true) { PoolScheme = "https", IsForwardProxy = true };
+
         CollectionAssert.AreEqual(new[] { "http/1.1" }, TcpConnector.ApplicationProtocolsFor(target, HttpApplicationProtocols.H2ThenHttp11).ToArray());
     }
 
