@@ -40,7 +40,7 @@ internal sealed class AbortedHeadRecordingTransferEvents(ITransferEvents inner) 
             ? result with { Report = MergedInto(result.Report ?? new TransferReport()) }
             : result;
 
-    // What was recorded fills what a watchdog's report lacks, as the larger count, so a -m that ends a transfer keeps its sizes (BL-5613).
+    // What was recorded fills what a watchdog's report lacks, so a -m that ends a transfer keeps its sizes (BL-5613); a download count the report holds is the handler's own and stays, as a rate-limited write cut part way counts only what was written (BL-6226).
     // A report with a CONNECT status but no connection reached ended inside the tunnel, as a TLS handshake does: the
     // heads recorded are the proxy's, whose status is %{http_connect}'s and never %{response_code}'s (STD-238).
     private TransferReport MergedInto(TransferReport report) =>
@@ -56,7 +56,7 @@ internal sealed class AbortedHeadRecordingTransferEvents(ITransferEvents inner) 
     {
         HeaderSize = Math.Max(report.HeaderSize, headerSize),
         RequestSize = Math.Max(report.RequestSize, requestSize),
-        DownloadSize = Math.Max(report.DownloadSize, downloadSize),
+        DownloadSize = report.DownloadSize > 0 ? report.DownloadSize : downloadSize,
         ConnectionCount = Math.Max(report.ConnectionCount, connectionCount),
         LocalEndPoint = report.LocalEndPoint ?? firstLocalEndPoint,
         RemoteEndPoint = report.RemoteEndPoint ?? firstRemoteEndPoint,

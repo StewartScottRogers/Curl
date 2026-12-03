@@ -1,3 +1,5 @@
+using Curl.Protocol.Abstractions;
+
 namespace Curl.Core;
 
 /// <summary>
@@ -102,15 +104,26 @@ public sealed class RateLimitedStream : Stream
 
     /// <inheritdoc />
     /// <remarks>Writes in pieces of at most one second's worth of bytes, waiting for the rate after each, the last included, so the average speed of a transfer is the rate, as curl 8.22.0's limiter waits for tokens to turn positive again after the last drain.</remarks>
+    /// <exception cref="OutputWriteCancelledException">The write was cancelled after some pieces were written; carries how many.</exception>
     public override async ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken = default)
     {
-        while (!buffer.IsEmpty)
+        int written = 0;
+        try
         {
-            ReadOnlyMemory<byte> piece = buffer[..OneSecondOf(buffer.Length)];
-            await inner.WriteAsync(piece, cancellationToken).ConfigureAwait(false);
-            bytesMoved += piece.Length;
-            buffer = buffer[piece.Length..];
-            await WaitForRateAsync(cancellationToken).ConfigureAwait(false);
+            while (!buffer.IsEmpty)
+            {
+                ReadOnlyMemory<byte> piece = buffer[..OneSecondOf(buffer.Length)];
+                await inner.WriteAsync(piece, cancellationToken).ConfigureAwait(false);
+                bytesMoved += piece.Length;
+                written += piece.Length;
+                buffer = buffer[piece.Length..];
+                await WaitForRateAsync(cancellationToken).ConfigureAwait(false);
+            }
+        }
+        catch (OperationCanceledException cancelled) when (written > 0)
+        {
+            // Some pieces are already in the destination: say how many, so a count of what was downloaded stays true (BL-6226).
+            throw new OutputWriteCancelledException(written, cancelled);
         }
     }
 

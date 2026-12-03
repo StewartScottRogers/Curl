@@ -2598,9 +2598,19 @@ internal sealed class FtpSession(
     /// </summary>
     private async ValueTask<TransferResult?> WriteReceivedAsync(ReadOnlyMemory<byte> received)
     {
-        if (await WriteOutputAsync(lineEndings.Convert(received)).ConfigureAwait(false) is { } writeFailed)
+        try
         {
-            return writeFailed;
+            if (await WriteOutputAsync(lineEndings.Convert(received)).ConfigureAwait(false) is { } writeFailed)
+            {
+                return writeFailed;
+            }
+        }
+        catch (OutputWriteCancelledException partial)
+        {
+            // -m passed while a rate-limited write was part way: the pieces already written count as downloaded (STD-266, BL-6226).
+            bytesTransferred += Math.Min(partial.BytesAccepted, received.Length);
+            context.Progress.ReportDownloaded(bytesTransferred, expectedSize);
+            throw;
         }
 
         bytesTransferred += received.Length;
