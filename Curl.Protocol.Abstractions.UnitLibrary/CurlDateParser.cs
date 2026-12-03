@@ -26,9 +26,7 @@ public static class CurlDateParser
 
     private const int Unset = -1;
 
-    private static readonly FrozenSet<string> WeekdayNames = FrozenSet.ToFrozenSet(
-        ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"],
-        StringComparer.OrdinalIgnoreCase);
+    private static readonly string[] WeekdayNames = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 
     private static readonly string[] MonthNames = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
@@ -180,6 +178,47 @@ public static class CurlDateParser
     /// <returns>The instant in seconds since the Unix epoch, or 0 when the text is not a date.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="text"/> is <see langword="null"/>.</exception>
     public static long ParseOrEpoch(string text) => TryReadUnixSeconds(text, out long unixSeconds) ? unixSeconds : 0;
+
+    /// <summary>
+    /// Reads a weekday name as libcurl's <c>checkday</c> does: the three-letter form (<c>Mon</c>) or the
+    /// full name (<c>Monday</c>), in any case, and nothing else (<c>Monda</c> and <c> Monday</c> are not weekdays).
+    /// </summary>
+    /// <param name="name">The word.</param>
+    /// <returns>0 for Monday to 6 for Sunday, or -1 when <paramref name="name"/> is no weekday.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="name"/> is <see langword="null"/>.</exception>
+    public static int WeekdayNumber(string name)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        return Array.FindIndex(WeekdayNames, weekday => name.Length == 3
+            ? weekday.StartsWith(name, StringComparison.OrdinalIgnoreCase)
+            : string.Equals(weekday, name, StringComparison.OrdinalIgnoreCase));
+    }
+
+    /// <summary>
+    /// Reads a month name as libcurl's <c>checkmonth</c> does: the three-letter form (<c>Jan</c>) in any
+    /// case, never the full name (<c>January</c>).
+    /// </summary>
+    /// <param name="name">The word.</param>
+    /// <returns>0 for January to 11 for December, or -1 when <paramref name="name"/> is no month.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="name"/> is <see langword="null"/>.</exception>
+    public static int MonthNumber(string name)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        return Array.FindIndex(MonthNames, monthName => string.Equals(monthName, name, StringComparison.OrdinalIgnoreCase));
+    }
+
+    /// <summary>
+    /// Reads a zone name as libcurl's <c>checktz</c> does: the capitals of the zone table (<c>GMT</c>,
+    /// <c>EST</c>, <c>CEST</c>, and the military letters but <c>J</c>), and how many seconds behind UTC it is.
+    /// </summary>
+    /// <param name="name">The word.</param>
+    /// <returns>The seconds to add to a local time to reach UTC, or -1 when <paramref name="name"/> is no zone.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="name"/> is <see langword="null"/>.</exception>
+    public static int ZoneNameSecondsBehindUtc(string name)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        return ZoneMinutesBehindUtc.TryGetValue(name, out int minutes) ? minutes * 60 : Unset;
+    }
 
     /// <summary>
     /// Reads <paramref name="text"/> as <see cref="TryParse"/> documents, keeping the instant one
@@ -350,14 +389,14 @@ public static class CurlDateParser
 
         private bool TryTakeWeekday(string name)
         {
-            bool taken = !WeekdayRead && WeekdayNames.Contains(name);
+            bool taken = !WeekdayRead && WeekdayNumber(name) != Unset;
             WeekdayRead |= taken;
             return taken;
         }
 
         private bool TryTakeMonth(string name)
         {
-            int month = Array.FindIndex(MonthNames, monthName => string.Equals(monthName, name, StringComparison.OrdinalIgnoreCase));
+            int month = MonthNumber(name);
             bool taken = Month == Unset && month != Unset;
             Month = taken ? month : Month;
             return taken;
@@ -365,12 +404,13 @@ public static class CurlDateParser
 
         private bool TryTakeZoneName(string name)
         {
-            if (ZoneSecondsBehindUtc != Unset || !ZoneMinutesBehindUtc.TryGetValue(name, out int minutes))
+            int seconds = ZoneNameSecondsBehindUtc(name);
+            if (ZoneSecondsBehindUtc != Unset || seconds == Unset)
             {
                 return false;
             }
 
-            ZoneSecondsBehindUtc = minutes * 60;
+            ZoneSecondsBehindUtc = seconds;
             return true;
         }
 
