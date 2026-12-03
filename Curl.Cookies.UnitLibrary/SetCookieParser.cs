@@ -203,7 +203,11 @@ public static class SetCookieParser
         bool isFirstPart = true;
         while (true)
         {
-            if (!SkipsNamelessPart(text, position, isFirstPart, cookie))
+            if (SkipsNamelessPart(text, position, isFirstPart, cookie))
+            {
+                position = cookie.IsFromCookieFile ? position : SkipToNextSemicolon(text, position);
+            }
+            else
             {
                 HeaderPart part = ReadPart(text, ref position);
                 if (!cookie.TryApplyPart(part, isFirstPart))
@@ -229,6 +233,16 @@ public static class SetCookieParser
     /// </summary>
     private static bool SkipsNamelessPart(string text, int position, bool isFirstPart, CookieUnderConstruction cookie) =>
         StartsNameless(text, position) && (!isFirstPart || cookie.IsFromCookieFile);
+
+    /// <summary>
+    /// Returns the position of the next <c>;</c> at or after <paramref name="position"/>, or the end: a nameless part
+    /// such as <c>=path=/x</c> in a response header is dropped whole, so the parts after it still apply (a line of a cookie file still ends the reading there).
+    /// </summary>
+    private static int SkipToNextSemicolon(string text, int position)
+    {
+        int semicolon = text.IndexOf(';', position);
+        return semicolon < 0 ? text.Length : semicolon;
+    }
 
     /// <summary>Tells whether the part at <paramref name="position"/> starts at a <c>;</c>, a <c>=</c> or the end.</summary>
     private static bool StartsNameless(string text, int position) =>

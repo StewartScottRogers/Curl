@@ -94,6 +94,7 @@ public sealed class SetCookieParserTests
     [DataRow("http://localhost/", "m4=v; SeCuRe; hTTpOnLy", "#HttpOnly_localhost|FALSE|/|TRUE|0|m4|v")]
     [DataRow("http://localhost/", "q1=v; httponly =rubbish", "#HttpOnly_localhost|FALSE|/|FALSE|0|q1|v")]
     [DataRow("https://localhost/", "q2=v; secure = 1", "localhost|FALSE|/|TRUE|0|q2|v")]
+    [DataRow("https://my-machine/moo/3611", "session=content;=path=/insane; HttpOnly; Secure; path=/moo", "#HttpOnly_my-machine|FALSE|/moo|TRUE|0|session|content")]
     [DataRow("http://localhost/", "n11=v;;; HttpOnly", "#HttpOnly_localhost|FALSE|/|FALSE|0|n11|v")]
     [DataRow("http://localhost/", "t7=v; HttpOnly\t", "#HttpOnly_localhost|FALSE|/|FALSE|0|t7|v")]
     [DataRow("http://localhost/", "n26=v; Version=1; Comment=x; Foo", "localhost|FALSE|/|FALSE|0|n26|v")]
@@ -442,18 +443,19 @@ public sealed class SetCookieParserTests
     }
 
     /// <summary>
-    /// Measured 2026-09-27 (BL-461): served to <c>curl -s -v -c - http://127.0.0.1:&lt;port&gt;/</c>, a part with no
-    /// name at all ends the reading unless a <c>;</c> follows it, so the <c>Path</c> or the control character after
-    /// <c>=x</c> is never read, while after an empty part it is.
+    /// Measured 2026-12-02 (BL-6262, curl 8.23.0; 8.21.0 ended the reading at <c>=x</c>): served to <c>curl -s -v -c - http://127.0.0.1:&lt;port&gt;/</c>, a part with no
+    /// name at all, such as <c>=x</c> or <c>=path=/insane</c>, is dropped whole up to its <c>;</c>, so the attributes after it apply and a control character after
+    /// <c>=x</c> still refuses the cookie.
     /// </summary>
     [TestMethod]
-    [DataRow("a=b;=x; Path=/q", "127.0.0.1|FALSE|/|FALSE|0|a|b", DisplayName = "=x ends the reading")]
-    [DataRow("a=b;=x; Y=\u0001", "127.0.0.1|FALSE|/|FALSE|0|a|b", DisplayName = "=x hides a control character")]
+    [DataRow("a=b;=x; Path=/q", "127.0.0.1|FALSE|/q|FALSE|0|a|b", DisplayName = "=x does not end the reading")]
+    [DataRow("a=b;=x; Y=\u0001", null, DisplayName = "=x does not hide a control character")]
+    [DataRow("a=b;=path=/insane; Path=/moo", "127.0.0.1|FALSE|/moo|FALSE|0|a|b", DisplayName = "=path=/insane is dropped whole")]
     [DataRow("a=b;;Path=/q", "127.0.0.1|FALSE|/q|FALSE|0|a|b", DisplayName = "an empty part does not")]
     [DataRow("a=b; =x; Path=/q", "127.0.0.1|FALSE|/q|FALSE|0|a|b", DisplayName = "nor a blank name")]
     [DataRow(";a=b", null, DisplayName = "a nameless first part is refused")]
     [DataRow("=x;a=b", null, DisplayName = "=x first is refused")]
-    public void Parse_NamelessPart_EndsTheReadingAsCurlDid(string header, string? expectedJarLine) =>
+    public void Parse_NamelessPart_IsDroppedAndTheReadingGoesOnAsCurlDid(string header, string? expectedJarLine) =>
         AssertParsesAsCurlDid("http://127.0.0.1/", header, expectedJarLine);
 
     [TestMethod]

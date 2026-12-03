@@ -8,7 +8,7 @@ depends-on: []
 touches: [Curl.Cookies.UnitLibrary, Curl.Cookies.UnitTests]
 requirement: none
 created: 2026-12-02
-completed:
+completed: 2026-12-03
 ---
 # BL-6262 — Close GF-0109: A Set-Cookie attribute with an empty name (=path=/x) loses the HttpOnly and Secure attributes after it
 
@@ -36,13 +36,18 @@ In Curl.Cookies.UnitLibrary/SetCookieParser.cs, make TryApplyAttribute ignore an
 
 ## Acceptance criteria
 
-- [ ] `behaviour:test3611`: Curl answers what curl 8.23.0 answers, `upstream test3611 passes`, so the item measures `match`.
-- [ ] `dotnet build -warnaserror` is clean and the fast tests (`dotnet test --filter "TestCategory!=Integration"`) are green.
-- [ ] When an option is added or changed, `curl --ai-help` is kept right (CLAUDE.md).
+- [x] `behaviour:test3611`: Curl answers what curl 8.23.0 answers, `upstream test3611 passes`, so the item measures `match`.
+- [x] `dotnet build -warnaserror` is clean and the fast tests (`dotnet test --filter "TestCategory!=Integration"`) are green.
+- [x] When an option is added or changed, `curl --ai-help` is kept right (CLAUDE.md).
 
 ## Notes
+
+- SetCookieParser.TryReadParts now drops a nameless part (`=x`, `=path=/insane`) up to its next `;` in a response header, so a later HttpOnly, Secure and path apply. Measured with curl 8.23.0 through Record-CurlExchange.ps1: `a=b;=x; Path=/q` stores path /q (8.21.0 ended the reading). A cookie-file line keeps its old ending-the-reading behaviour, so the existing file-line tests stay as pinned.
+- Upstream test3611 passes through the manual runner and is appended to PassingUpstreamCases.txt. Tests updated and added in SetCookieParserTests. No option added or changed, so --ai-help is unaffected.
+- dotnet build -warnaserror clean; fast tests green: Cookies 578, Engine 3364, Console 3593, Conformance.UnitProgram 304, Conformance 4422.
 
 ## Log
 
 - 2026-12-02: Created.
 - 2026-12-02: Backlog -> Doing. Criteria at claim: 9a52a8d7 1fd5de8c 28346828.
+- 2026-12-03: Doing -> Done. Fixed: a nameless Set-Cookie part is dropped whole; test3611 passes, Cookies quality 0 failing
