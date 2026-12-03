@@ -64,14 +64,42 @@ public sealed class TransferContextFactoryConnectReplyHeadTests
         Assert.IsFalse(writesHeads);
     }
 
-    private static bool WritesConnectReplyHeads(string[] arguments, ProxyEndpoint proxy, Stream? headerOutput)
+    [TestMethod]
+    [DataRow("https://example.com/", true)]
+    [DataRow("http://example.com/", true)]
+    [DataRow("telnet://example.com/", false)]
+    [DataRow("gopher://example.com/", false)]
+    [DataRow("dict://example.com/d:x", false)]
+    [DataRow("ftp://example.com/", false)]
+    public void Create_IncludeWithoutDumpOutput_WritesConnectReplyHeadsOnlyForHttpUrls(string url, bool expected)
+    {
+        Diagnostics.Arrange("url", url);
+
+        bool writesHeads = WritesConnectReplyHeads(["--include", url], new ProxyEndpoint(ProxyKind.Http, "proxy", 3128, null), null, url);
+
+        Diagnostics.Assert("events write CONNECT reply heads", expected, writesHeads);
+        Assert.AreEqual(expected, writesHeads);
+    }
+
+    [TestMethod]
+    public void Create_IncludeWithDumpOutputOnATelnetUrl_WritesConnectReplyHeadsToTheDumpOutputOnly()
+    {
+        using MemoryStream headerOutput = new();
+
+        bool writesHeads = WritesConnectReplyHeads(["--include", "telnet://example.com/"], new ProxyEndpoint(ProxyKind.Http, "proxy", 3128, null), headerOutput, "telnet://example.com/");
+
+        Diagnostics.Assert("events write CONNECT reply heads", true, writesHeads);
+        Assert.IsTrue(writesHeads);
+    }
+
+    private static bool WritesConnectReplyHeads(string[] arguments, ProxyEndpoint proxy, Stream? headerOutput, string url = Url)
     {
         using MemoryStream standardInput = new();
         using MemoryStream output = new();
         CommandLineOptions options = CommandLineParser.Parse(arguments, _ => true).Options!;
 
         TransferContext context = new TransferContextFactory(standardInput)
-            .Create(EasyOptionsFromCommandLine.TransferSettingsOf(options), EasyOptionsFromCommandLine.HttpOf(options), EasyOptionsFromCommandLine.BehaviourOf(options), EasyOptionsFromCommandLine.TransferOf(options), EasyOptionsFromCommandLine.ProtocolOf(options), EasyOptionsFromCommandLine.ProxyOf(options), EasyOptionsFromCommandLine.AuthenticationOf(options), EasyOptionsFromCommandLine.NetworkOf(options), CurlUrl.Parse(Url), output, null, null, headerOutput, proxy: proxy);
+            .Create(EasyOptionsFromCommandLine.TransferSettingsOf(options), EasyOptionsFromCommandLine.HttpOf(options), EasyOptionsFromCommandLine.BehaviourOf(options), EasyOptionsFromCommandLine.TransferOf(options), EasyOptionsFromCommandLine.ProtocolOf(options), EasyOptionsFromCommandLine.ProxyOf(options), EasyOptionsFromCommandLine.AuthenticationOf(options), EasyOptionsFromCommandLine.NetworkOf(options), CurlUrl.Parse(url), output, null, null, headerOutput, proxy: proxy);
         return context.Events is IConnectReplyHeadWritingEvents;
     }
 }

@@ -8,7 +8,7 @@ depends-on: []
 touches: [Curl.Networking.UnitLibrary, Curl.Networking.UnitTests, Curl.Original.Protocol.Telnet.UnitLibrary, Curl.Original.Protocol.Telnet.UnitTests]
 requirement: none
 created: 2026-12-02
-completed:
+completed: 2026-12-03
 ---
 # BL-6265 — Close GF-0112: telnet:// through an HTTP proxy tunnel (-p -x) writes the proxy's CONNECT reply to stdout as session data
 
@@ -36,13 +36,21 @@ In Curl.Networking.UnitLibrary (TcpConnector.HttpProxyTunnel.cs and HttpProxyTun
 
 ## Acceptance criteria
 
-- [ ] `behaviour:test3555`: Curl answers what curl 8.23.0 answers, `upstream test3555 passes`, so the item measures `match`.
-- [ ] `dotnet build -warnaserror` is clean and the fast tests (`dotnet test --filter "TestCategory!=Integration"`) are green.
-- [ ] When an option is added or changed, `curl --ai-help` is kept right (CLAUDE.md).
+- [x] `behaviour:test3555`: Curl answers what curl 8.23.0 answers, `upstream test3555 passes`, so the item measures `match`.
+- [x] `dotnet build -warnaserror` is clean and the fast tests (`dotnet test --filter "TestCategory!=Integration"`) are green.
+- [x] When an option is added or changed, `curl --ai-help` is kept right (CLAUDE.md).
 
 ## Notes
+
+- Two causes, neither in Networking or Telnet (CONNECT was sent and its reply fully consumed; the tunnel opened on the 200 with Connection: close):
+  1. The harness (`UpstreamCaseRunner`) relayed a CONNECT only to the mail/FTP/HTTPS ports, so the tunnel to `%TELNETPORT` reached nothing; it now relays that port to the telnet stand-in.
+  2. The runner adds `--include` to every case, and Curl wrote the CONNECT reply head to the body output for every scheme. Measured with the reference curl 8.23.0 (Git for Windows) against a loopback proxy: `--include -p -x` writes the head for `http://` only; `telnet://`, `gopher://`, `dict://` and `ftp://` write nothing. `TransferContextFactory.ConnectReplyHeadOutputOf` now sends the head to the `-D` output only for those, to the body too for http and https.
+- Focused unit tests: `TransferContextFactoryConnectReplyHeadTests` (6 scheme rows plus the `-D` case).
+- `CURL_UPSTREAM_CASE=3555 ... TestCategory=Manual` passes; 3555 appended to `PassingUpstreamCases.txt`.
+- Fast tests: Engine 3371, Console 3593, Conformance 4424, Api 1040, Libcurl 1561 passed, 0 failed. `dotnet build` 0 warnings, 0 errors. No option changed, so `--ai-help` is unaffected.
 
 ## Log
 
 - 2026-12-02: Created.
 - 2026-12-03: Backlog -> Doing. Criteria at claim: 5840d550 1fd5de8c 28346828.
+- 2026-12-03: Doing -> Done. GF-0112 test3555 passes; CONNECT head kept off the body for non-HTTP schemes, telnet port tunnelled in harness

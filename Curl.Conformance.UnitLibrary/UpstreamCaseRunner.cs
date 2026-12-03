@@ -464,9 +464,10 @@ public sealed class UpstreamCaseRunner(
         GopherServerConnector gopher = new(testCase, rtsp);
         TelnetServerConnector telnet = new(new DictServerConnector(fronts.Wrap(UpstreamStandInStage.Gopher, gopher, standIns)));
         IConnector servers = fronts.Wrap(UpstreamStandInStage.Outermost, telnet, standIns);
+        // A CONNECT to %TELNETPORT reaches the telnet stand-in (test3555, BL-6265).
         // A CONNECT through the http-proxy to a mail port or the FTP control or passive port reaches that stand-in
         // (test1319 to 1321, BL-2011; test714 and test715, BL-2035); one to %HTTPSPORT reaches the HTTPS stand-in, whose TLS handshake travels inside the tunnel (BL-2225).
-        server.TunnelServerForPort = port => TunnelledPorts.Contains(port) ? pop3 : null;
+        server.TunnelServerForPort = port => port == TelnetServerConnector.TelnetPort ? telnet : TunnelledPorts.Contains(port) ? pop3 : null;
         // Stderr is written through a synchronized wrapper: a libtest program's threads write their verbose lines to it
         // at once, and concurrent writes to a bare MemoryStream corrupt it (test3207's 16 threads, BL-3909).
         UpstreamCurlInvocation invocation = new(arguments, standardOutput, Stream.Synchronized(standardError), standardInput, servers, fronts.WrapDatagram(dns, standIns), perlScript is null ? EnvironmentVariables(testCase) : ScriptEnvironmentVariables(testCase)) { ConnectionListener = ftp.ActiveModeListener };

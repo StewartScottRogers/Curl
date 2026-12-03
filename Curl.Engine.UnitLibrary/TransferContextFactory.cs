@@ -304,7 +304,7 @@ internal sealed class TransferContextFactory(Stream standardInput, TimeProvider?
             Mail = MailRequestOptionsMapping.FromCommandLine(settings, transfer, protocol.Smtp, authentication, url.Scheme, featureMask),
             Ssh = ssh,
             Progress = WatchedProgress(progress, lowSpeedWatchdog, maxTimeWatchdog),
-            Events = EventsWritingConnectReplyHeads(proxyOptions, proxy, EventsOrNone(events), transferHeaderOutput),
+            Events = EventsWritingConnectReplyHeads(proxyOptions, proxy, EventsOrNone(events), ConnectReplyHeadOutputOf(behaviour, transfer, url, transferHeaderOutput, headerOutput)),
             TimeProvider = clock,
             DiagnosticLog = DiagnosticLog,
             CancellationToken = TokenOf(abortToken, lowSpeedWatchdog, maxTimeWatchdog),
@@ -649,6 +649,23 @@ internal sealed class TransferContextFactory(Stream standardInput, TimeProvider?
         IsHttpOrHttpsProxy(proxy) && headerOutput is not null && !proxyOptions.SuppressConnectHeaders
             ? new ConnectReplyHeadWritingEvents(events, headerOutput)
             : events;
+
+    /// <summary>
+    /// Chooses where the CONNECT reply head of a tunnelling proxy goes. Under <c>-i</c> or <c>-I</c> curl 8.23.0
+    /// writes it to the body output only for an <c>http</c> or <c>https</c> URL; a <c>telnet</c>, <c>gopher</c>,
+    /// <c>dict</c> or <c>ftp</c> transfer through the tunnel leaves it out of the body, so only the <c>-D</c> output
+    /// receives it (measured with <c>--include -p -x</c> against a loopback proxy, BL-6265).
+    /// </summary>
+    /// <param name="behaviour">The option group's behaviour options.</param>
+    /// <param name="transfer">The transfer's options.</param>
+    /// <param name="url">The URL to transfer.</param>
+    /// <param name="transferHeaderOutput">Where the transfer's header lines go.</param>
+    /// <param name="dumpHeaderOutput">Where the <c>-D</c> header lines go, or <see langword="null" /> without <c>-D</c>.</param>
+    /// <returns>The output the CONNECT reply head is written to, or <see langword="null" /> for none.</returns>
+    private static Stream? ConnectReplyHeadOutputOf(EasyBehaviourOptions behaviour, EasyTransferOptions transfer, CurlUrl url, Stream? transferHeaderOutput, Stream? dumpHeaderOutput) =>
+        url.Scheme is "http" or "https" || !WritesHeaderLinesToBody(behaviour, transfer, url)
+            ? transferHeaderOutput
+            : dumpHeaderOutput;
 
     /// <summary>
     /// Chooses where a transfer's header lines go. <c>-i</c> (<c>CURLOPT_HEADER</c>, which <c>-I</c> sets too)
