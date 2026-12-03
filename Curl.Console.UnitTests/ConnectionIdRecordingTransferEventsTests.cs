@@ -164,6 +164,38 @@ public sealed class ConnectionIdRecordingTransferEventsTests
         CollectionAssert.AreEqual(new[] { "Info   Trying 127.0.0.1:80..." }, inner.Calls);
     }
 
+    [TestMethod]
+    [DataRow("Multiplexed connection found", true)]
+    [DataRow("MAX_CONCURRENT_STREAMS reached, skip (8)", true)]
+    [DataRow("Reusing existing http: connection with host h", false)]
+    public void ReportInfo_ALineOfThePoolsSearchForAConnection_IsMarkedChoosingOnlyWhileItIsReported(string text, bool expectChoosing)
+    {
+        RunningTransferState state = NewState();
+        bool choosingWhileReported = false;
+        CallRecordingEvents inner = new() { OnInfo = () => choosingWhileReported = state.IsChoosingConnection };
+        ITransferEvents events = new ConnectionIdRecordingTransferEvents(inner, state, new ConcurrentDictionary<long, long>(), () => 0);
+        Diagnostics.Arrange("line", text);
+
+        events.ReportInfo(text);
+
+        Diagnostics.Act("choosing while reported, after", $"{choosingWhileReported}, {state.IsChoosingConnection}");
+        Diagnostics.Assert("choosing while reported", expectChoosing, choosingWhileReported);
+        Assert.AreEqual(expectChoosing, choosingWhileReported);
+        Assert.IsFalse(state.IsChoosingConnection);
+    }
+
+    [TestMethod]
+    public void ReportInfo_WhenTheInnerEventsThrow_LeavesTheTransferNotChoosing()
+    {
+        RunningTransferState state = NewState();
+        CallRecordingEvents inner = new() { OnInfo = () => throw new InvalidOperationException("sink failed") };
+        ITransferEvents events = new ConnectionIdRecordingTransferEvents(inner, state, new ConcurrentDictionary<long, long>(), () => 0);
+
+        Assert.Throws<InvalidOperationException>(() => events.ReportInfo("Multiplexed connection found"));
+
+        Assert.IsFalse(state.IsChoosingConnection);
+    }
+
     private static RunningTransferState NewState()
     {
         StandardOutputFailureDeferringStream standardOutput = new(new MemoryStream());
@@ -175,7 +207,13 @@ public sealed class ConnectionIdRecordingTransferEventsTests
     {
         public List<string> Calls { get; } = [];
 
-        public void ReportInfo(string text) => Calls.Add($"Info {text}");
+        public Action? OnInfo { get; init; }
+
+        public void ReportInfo(string text)
+        {
+            Calls.Add($"Info {text}");
+            OnInfo?.Invoke();
+        }
 
         public void ReportConnectionOpened(ConnectionOpenedEvent opened) => Calls.Add("Opened");
 

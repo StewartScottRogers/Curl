@@ -108,6 +108,14 @@ internal sealed class RunningTransferState(
     internal bool HasNoConnectionSchemeOrReferer => NeverPerformedForAnUnopenedFile || NeverAddedAfterEarlyFailure;
 
     /// <summary>
+    /// Gets or sets whether the transfer is reporting a line from the pool's search for a connection to share
+    /// (<c>Multiplexed connection found</c>, <c>MAX_CONCURRENT_STREAMS reached, skip</c>), which curl writes
+    /// before the transfer has a connection, so its <c>--trace-ids</c> marker reads <c>[&lt;xfer&gt;-x]</c>
+    /// and takes no <c>%{conn_id}</c> (measured, BL-6249).
+    /// </summary>
+    internal bool IsChoosingConnection { get; set; }
+
+    /// <summary>
     /// Gets or sets whether <c>--skip-existing</c> skipped the transfer because its output file was
     /// already there; under <c>-Z</c> its report then waits for the running transfers (CGR-293).
     /// </summary>

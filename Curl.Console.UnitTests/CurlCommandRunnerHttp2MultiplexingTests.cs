@@ -117,6 +117,37 @@ public sealed class CurlCommandRunnerHttp2MultiplexingTests
     }
 
     [TestMethod]
+    public async Task RunAsync_SixUrlsOnConnectionsOfTwoStreams_NumbersTheThreeConnectionsZeroOneTwoInTheTraceIdsAndConnId()
+    {
+        Http2ServerConnector server = new(maxConcurrentStreams: 2) { HoldsResponses = true };
+
+        Task<int> run = RunAsync(server, ["-Z", "--http2-prior-knowledge", "-v", "--trace-ids", "-s", "-w", "%{conn_id}\\n", "http://h/1", "http://h/2", "http://h/3", "http://h/4", "http://h/5", "http://h/6"]);
+        await WhenOpenedAsync(server, "h", 3);
+        foreach (Http2ServerConnection connection in server.To("h"))
+        {
+            await connection.StreamsOpenedAsync(2);
+        }
+
+        foreach (Http2ServerConnection connection in server.To("h"))
+        {
+            connection.ReleaseResponses();
+        }
+
+        int exitCode = await run;
+        string[] joins = Lines(standardError.Text).Where(line => line.EndsWith("* Multiplexed connection found", StringComparison.Ordinal)).ToArray();
+        Diagnostics.Assert("exit code", 0, exitCode);
+        Diagnostics.Assert("conn_id lines (sorted)", "0|0|1|1|2|2", string.Join("|", Lines(standardOutput.Text).Where(line => line.Length == 1).Order(StringComparer.Ordinal)));
+        Diagnostics.Assert("joining lines", 3, joins.Length);
+        Assert.AreEqual(0, exitCode);
+        CollectionAssert.AreEqual(new[] { "0", "0", "1", "1", "2", "2" }, Lines(standardOutput.Text).Where(line => line.Length == 1).Order(StringComparer.Ordinal).ToArray());
+        Assert.HasCount(3, joins);
+        Assert.IsTrue(joins.All(line => line.EndsWith("-x] * Multiplexed connection found", StringComparison.Ordinal)));
+        long[] markedConnectionIds = [.. Lines(standardError.Text).Select(line => System.Text.RegularExpressions.Regex.Match(line, @"^\[\d+-(\d+)\] ")).Where(match => match.Success).Select(match => long.Parse(match.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture))];
+        Assert.IsTrue(markedConnectionIds.Length > 0);
+        Assert.IsTrue(markedConnectionIds.All(id => id <= 2));
+    }
+
+    [TestMethod]
     public async Task RunAsync_ParallelImmediateWhileTheFirstConnectionIsBeingOpened_OpensOneConnectionPerTransfer()
     {
         Http2ServerConnector server = new(connectsHeldTogether: 3);

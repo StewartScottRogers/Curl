@@ -18,6 +18,11 @@ namespace Curl.Console;
 /// connect after a reused connection died, the line after <c>Issue another request to this URL</c>
 /// takes the next <c>%{conn_id}</c>, as curl 8.22.0 printed <c>2</c> for three hops on closed
 /// connections and marked the second hop's lines <c>[0-1]</c> (measured, BL-3619 Notes; CGR-090).
+/// The pool's <c>Multiplexed connection found</c> and <c>MAX_CONCURRENT_STREAMS reached, skip</c> lines come before
+/// the transfer has a connection, so they are reported with <see cref="RunningTransferState.IsChoosingConnection" />
+/// set, which keeps their <c>--trace-ids</c> marker at <c>[&lt;xfer&gt;-x]</c> and takes no <c>%{conn_id}</c> for a
+/// transfer that then joins a connection, as curl 8.18.0 numbered four <c>-Z</c> HTTP/2 connections 0, 1, 2, 3
+/// (measured, BL-6249).
 /// </summary>
 /// <param name="inner">The transfer's own events.</param>
 /// <param name="state">The running transfer whose <see cref="Curl.Engine.EngineTransferState.ConnectionId" /> is kept.</param>
@@ -31,6 +36,12 @@ internal sealed class ConnectionIdRecordingTransferEvents(
 {
     /// <summary>The start of the info line a connect attempt reports, <c>  Trying 127.0.0.1:80...</c>.</summary>
     private const string ConnectAttemptPrefix = "  Trying ";
+
+    /// <summary>The info line a transfer reports when it joins an HTTP/2 or HTTP/3 connection another transfer opened.</summary>
+    private const string MultiplexedConnectionFoundMessage = "Multiplexed connection found";
+
+    /// <summary>The start of the info line a transfer reports for a connection that holds as many transfers as its server allows.</summary>
+    private const string MaxConcurrentStreamsSkipPrefix = "MAX_CONCURRENT_STREAMS reached, skip (";
 
     /// <inheritdoc />
     public void ReportConnectionOpened(ConnectionOpenedEvent opened)
@@ -59,7 +70,7 @@ internal sealed class ConnectionIdRecordingTransferEvents(
     /// <inheritdoc />
     public void ReportInfo(string text)
     {
-        inner.ReportInfo(text);
+        ReportInfoThroughInner(text);
         if (text.StartsWith(RedirectFollower.IssueAnotherRequestMessagePrefix, StringComparison.Ordinal))
         {
             state.ConnectionId = null;
@@ -69,6 +80,24 @@ internal sealed class ConnectionIdRecordingTransferEvents(
             state.ParallelProgress?.ReportConnectAttemptStarted();
         }
     }
+
+    // The pool's search for a connection to share reports before the transfer has one: curl marks those lines [<xfer>-x]
+    // and numbers no connection for them, so the transfer that joins a connection takes none (BL-6249).
+    private void ReportInfoThroughInner(string text)
+    {
+        state.IsChoosingConnection = IsConnectionChoiceLine(text);
+        try
+        {
+            inner.ReportInfo(text);
+        }
+        finally
+        {
+            state.IsChoosingConnection = false;
+        }
+    }
+
+    private static bool IsConnectionChoiceLine(string text) =>
+        text == MultiplexedConnectionFoundMessage || text.StartsWith(MaxConcurrentStreamsSkipPrefix, StringComparison.Ordinal);
 
     /// <inheritdoc />
     public void ReportTlsHandshake(TlsHandshakeEvent handshake) => inner.ReportTlsHandshake(handshake);

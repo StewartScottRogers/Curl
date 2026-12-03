@@ -44,7 +44,7 @@ internal sealed partial class CurlCommandRunner
         RunningTransferState state = Running;
         Func<long> takeConnectionId = ConnectionIdTakerFor(state);
         transferPerformer.NumberRunningTransfer = () => ConnectionIdTakerFor(Running)();
-        ITransferEvents output = WithProxyConnectProgressEvents(transferEventOutput.EventsFor(transfer.TransferId, () => takeConnectionId()), state);
+        ITransferEvents output = WithProxyConnectProgressEvents(transferEventOutput.EventsFor(transfer.TransferId, () => state.IsChoosingConnection ? state.ConnectionId : takeConnectionId()), state);
         ITransferEvents events = WithTraceLineEvents(options, output, takeConnectionId);
         ITransferEvents recorded = options.WriteOut is null
             ? events
