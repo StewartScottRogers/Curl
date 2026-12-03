@@ -1,4 +1,4 @@
-# ADR-1538: Curl's hosts let the thread pool add threads for blocked waits at any memory load
+# ADR-1539: Curl's hosts let the thread pool add threads for blocked waits at any memory load
 
 - Status: Accepted
 - Date: 2026-12-03

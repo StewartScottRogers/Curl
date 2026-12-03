@@ -10,7 +10,7 @@
     A multi-driven transfer's thread-pool thread blocks on a task until a perform runs its callback, and the pool adds
     a thread for such a wait (cooperative blocking) only while the GC's memory load is below its high-memory
     threshold; above it, only the half-second starvation check adds threads, so a transfer could stall (BL-6299,
-    ADR-1538). This host lets the pool add them at any memory load. Native AOT bakes the option into the binary.
+    ADR-1539). This host lets the pool add them at any memory load. Native AOT bakes the option into the binary.
   -->
   <ItemGroup>
     <RuntimeHostConfigurationOption Include="System.Threading.ThreadPool.Blocking.IgnoreMemoryUsage" Value="true" />

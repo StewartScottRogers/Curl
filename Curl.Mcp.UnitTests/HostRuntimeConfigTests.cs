@@ -3,7 +3,7 @@ using System.Text.Json;
 namespace Curl.Mcp;
 
 /// <summary>
-/// Pins the thread-pool option this host's runtime configuration carries (BL-6299, ADR-1538): a multi-driven
+/// Pins the thread-pool option this host's runtime configuration carries (BL-6299, ADR-1539): a multi-driven
 /// transfer's pool thread blocks on a task until a perform runs its callback, and the pool adds a thread for such a
 /// wait at any memory load only with <c>System.Threading.ThreadPool.Blocking.IgnoreMemoryUsage</c> set.
 /// </summary>

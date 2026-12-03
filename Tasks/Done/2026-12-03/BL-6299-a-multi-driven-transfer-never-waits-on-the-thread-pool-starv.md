@@ -5,7 +5,7 @@ priority: Normal
 assignee: Claude
 pipeline: direct
 depends-on: []
-touches: [Curl.Engine.UnitLibrary/MultiCallbackQueue.cs, Curl.Engine.UnitTests/MultiCallbackQueueTests.cs, Curl.Console/Curl.Console.csproj, Curl.Console.UnitTests/HostRuntimeConfigTests.cs, Curl.Mcp/Curl.Mcp.csproj, Curl.Mcp.UnitTests/HostRuntimeConfigTests.cs, Libcurl/README.md, Curl.Api/README.md, Documentation/Planning/Decisions/ADR-1538-curl-hosts-let-the-thread-pool-compensate-blocked-waits-at-any-memory-load.md, Documentation/Planning/Decisions/README.md]
+touches: [Curl.Engine.UnitLibrary/MultiCallbackQueue.cs, Curl.Engine.UnitTests/MultiCallbackQueueTests.cs, Curl.Console/Curl.Console.csproj, Curl.Console.UnitTests/HostRuntimeConfigTests.cs, Curl.Mcp/Curl.Mcp.csproj, Curl.Mcp.UnitTests/HostRuntimeConfigTests.cs, Libcurl/README.md, Curl.Api/README.md, Documentation/Planning/Decisions/ADR-1539-curl-hosts-let-the-thread-pool-compensate-blocked-waits-at-any-memory-load.md, Documentation/Planning/Decisions/README.md]
 requirement: none
 created: 2026-12-03
 completed: 2026-12-03
@@ -30,7 +30,7 @@ Pick the fix: drive queued callbacks so a blocked caller never needs a pool thre
 
 ## Notes
 
-**Decision (Decided by Claude under Stewart's delegation; ADR-1538).** The hosts Curl owns set
+**Decision (Decided by Claude under Stewart's delegation; ADR-1539).** The hosts Curl owns set
 `System.Threading.ThreadPool.Blocking.IgnoreMemoryUsage=true` as a `RuntimeHostConfigurationOption`. These are
 `Curl.Console` (`curl`) and `Curl.Mcp` (`curl-mcp`, which runs curl in process through `InProcessCurl`). Programs
 that host `Libcurl` or `Curl.Api` own their runtime configuration, so `Libcurl/README.md` ("Set the thread pool switch
@@ -88,4 +88,4 @@ guard.
 
 - 2026-12-03: Created.
 - 2026-12-03: Backlog -> Doing. Criteria at claim: dbdc7c0a 5a3a0b2e 0db37419.
-- 2026-12-03: Doing -> Done. curl and curl-mcp set the thread pool's IgnoreMemoryUsage switch, pinned by tests; Libcurl and Curl.Api hosts are told to set it (ADR-1538)
+- 2026-12-03: Doing -> Done. curl and curl-mcp set the thread pool's IgnoreMemoryUsage switch, pinned by tests; Libcurl and Curl.Api hosts are told to set it (ADR-1539)

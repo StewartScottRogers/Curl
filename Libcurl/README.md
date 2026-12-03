@@ -100,7 +100,7 @@ while (true)
 A transfer driven through a multi handle runs on thread-pool threads, and each callback it asks for runs inside your
 next `curl_multi_perform` while the transfer's thread waits on a task. The .NET thread pool adds a thread for such a
 wait at once only while the GC's memory load is below its high-memory threshold; above it, threads come only from the
-pool's starvation check, about one every half second, so transfers can stall (BL-6299, ADR-1538). Curl's own hosts
+pool's starvation check, about one every half second, so transfers can stall (BL-6299, ADR-1539). Curl's own hosts
 (`curl`, `curl-mcp`) set the runtime switch that lifts that limit. Your program owns its runtime configuration, so set
 it in your project file:
 
