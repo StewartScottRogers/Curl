@@ -38,3 +38,4 @@ raise a threshold.
 ## Log
 
 - 2026-12-02: Created.
+- 2026-12-02: Backlog -> Doing. Criteria at claim: 520af75f 86bdf93d 42b24d12.
