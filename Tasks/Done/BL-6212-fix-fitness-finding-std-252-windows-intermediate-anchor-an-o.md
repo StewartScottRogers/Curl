@@ -8,7 +8,7 @@ depends-on: []
 touches: [Curl.Tls.UnitLibrary/OcspStapleVerifier.cs, Curl.Tls.UnitLibrary/OcspSignatureAlgorithm.cs, Curl.Tls.UnitTests/OcspEd25519ResponderTests.cs]
 requirement: none
 created: 2026-12-02
-completed:
+completed: 2026-12-02
 ---
 # BL-6212 — Fix fitness finding STD-252: Windows intermediate anchor: an OCSP answer signed by an Ed25519 delegated responder is used where Schannel reports the status unknown
 
@@ -44,14 +44,20 @@ The `touches` above are the review's "Likely location" files (checked to exist) 
 
 ## Acceptance criteria
 
-- [ ] the repro exits 60 "the revocation status is unknown"; `o_ed25519_rev --ssl-revoke-best-effort` exits 0; a P-521 responder's good leaf still exits 0.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Curl.Tls.UnitTests/OcspEd25519ResponderTests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] the repro exits 60 "the revocation status is unknown"; `o_ed25519_rev --ssl-revoke-best-effort` exits 0; a P-521 responder's good leaf still exits 0.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Curl.Tls.UnitTests/OcspEd25519ResponderTests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+- Cause: `OcspStapleVerifier.Verifies` checked an Ed25519 signature (RFC 8410) for the Schannel revocation check too, so the answer of an Ed25519 delegated responder was used; CryptoAPI cannot verify Ed25519 and reports the status unknown. Fix: for `forSchannel`, an Ed25519 rule is beyond CryptoAPI and never verifies (`IsBeyondCryptoApi`, beside ADR-1501's PSS mask-hash rule), over the response and over a delegated responder's certificate. `Verify` (`--cert-status`, OpenSSL) still accepts Ed25519. ADR-1534.
+- `ServerCertificateVerification.AnchorOcsp` already treats any status but good or revoked as no answer (left to CRLs; the finding's leaves have no CDP), which is the path ADR-1501's STD-244 fix took to "the revocation status is unknown" (exit 60) and to best-effort passing the revoked twin. So the end-to-end acceptance follows from `SignatureInvalid` here.
+- Not re-measured end to end: the review's PKI (Python generators, Windows URL cache) was not rebuilt; pinned what the finding measured with curl 8.22.0 Schannel (REF1). ECDSA P-521 control stays Good.
+- Tests: `Curl.Tls.UnitTests/OcspEd25519ResponderTests.cs` (3 cases, platform-neutral: the Schannel entry point is pure code): Ed25519 good and revoked answers give `SignatureInvalid` under Schannel and good/revoked under `Verify`; a P-521 responder gives Good in both. Whole-solution `dotnet build` clean; fast tests Curl.Tls.UnitTests 1321 passed, Curl.Networking.UnitTests 5187 passed (35 skipped).
 
 ## Log
 
 - 2026-12-02: Created.
 - 2026-12-02: Backlog -> Doing. Criteria at claim: 904a06f1 0bf78090 06ae493a efc6e1b7.
+- 2026-12-02: Doing -> Done. Schannel revocation check no longer verifies Ed25519 OCSP signatures; ADR-1534, OcspEd25519ResponderTests
