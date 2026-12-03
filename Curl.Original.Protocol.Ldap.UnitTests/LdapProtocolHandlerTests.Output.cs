@@ -44,9 +44,9 @@ public sealed partial class LdapProtocolHandlerTests
         (TransferResult result, byte[] sent, byte[] output) = await RunSearchWritingAsync(LdapDialect.WinLdap, replies);
 
         Diagnostics.Arrange("recording", recording);
-        Diagnostics.Assert("result", TransferResult.Success(expected.Length), result);
+        Diagnostics.Assert("result", TransferResult.Success(expected.Length), result with { Report = null });
         Diagnostics.Diff("output", Encoding.Latin1.GetBytes(expected), output);
-        Assert.AreEqual(TransferResult.Success(expected.Length), result, recording);
+        Assert.AreEqual(TransferResult.Success(expected.Length), result with { Report = null }, recording);
         CollectionAssert.AreEqual(Encoding.Latin1.GetBytes(expected), output, recording);
         CollectionAssert.AreEqual(Hex.Bytes(WinLdapBindCnU + " " + WinLdapSearchX + " " + WinLdapUnbind3), sent, recording);
     }
@@ -71,9 +71,9 @@ public sealed partial class LdapProtocolHandlerTests
         (TransferResult result, _, byte[] output) = await RunSearchWritingAsync(LdapDialect.OpenLdap, replies);
 
         Diagnostics.Arrange("recording", recording);
-        Diagnostics.Assert("result", TransferResult.Success(expected.Length), result);
+        Diagnostics.Assert("result", TransferResult.Success(expected.Length), result with { Report = null });
         Diagnostics.Diff("output", Encoding.Latin1.GetBytes(expected), output);
-        Assert.AreEqual(TransferResult.Success(expected.Length), result, recording);
+        Assert.AreEqual(TransferResult.Success(expected.Length), result with { Report = null }, recording);
         CollectionAssert.AreEqual(Encoding.Latin1.GetBytes(expected), output, recording);
     }
 
@@ -94,9 +94,9 @@ public sealed partial class LdapProtocolHandlerTests
     {
         (TransferResult result, byte[] sent, byte[] output) = await RunSearchWritingAsync(LdapDialect.OpenLdap, EntryF + " " + SearchNoSuchObject);
 
-        Diagnostics.Assert("result", new TransferResult(CurlExitCode.LdapSearchFailed, 17, "LDAP remote: search failed No such object "), result);
+        Diagnostics.Assert("result", new TransferResult(CurlExitCode.LdapSearchFailed, 17, "LDAP remote: search failed No such object "), result with { Report = null });
         Diagnostics.Diff("output", Encoding.Latin1.GetBytes("DN: cn=f\n\ta: 1\n\n\n"), output);
-        Assert.AreEqual(new TransferResult(CurlExitCode.LdapSearchFailed, 17, "LDAP remote: search failed No such object "), result);
+        Assert.AreEqual(new TransferResult(CurlExitCode.LdapSearchFailed, 17, "LDAP remote: search failed No such object "), result with { Report = null });
         CollectionAssert.AreEqual(Encoding.Latin1.GetBytes("DN: cn=f\n\ta: 1\n\n\n"), output);
         CollectionAssert.AreEqual(Hex.Bytes(OpenLdapBindCnU + " " + OpenLdapSearchX + " " + OpenLdapUnbind3), sent);
     }

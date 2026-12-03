@@ -187,13 +187,13 @@ internal static class LdapSearch
                 events.ReportInfo(LdapVerboseLines.MoreThan(entries.EntryCount));
             }
 
-            return TransferResult.Success(0);
+            return LdapBind.WithResponseCode(TransferResult.Success(0), dialect == LdapDialect.OpenLdap ? done.ResultCode : 0);
         }
 
         string message = dialect == LdapDialect.WinLdap
             ? WinLdapRemotePrefix + WinLdapResultText.Of(done.ResultCode)
             : OpenLdapSearchFailedPrefix + LibLdapResultText.Of(done.ResultCode) + " " + done.DiagnosticMessage;
-        return TransferResult.Failure(CurlExitCode.LdapSearchFailed, message);
+        return LdapBind.WithResponseCode(TransferResult.Failure(CurlExitCode.LdapSearchFailed, message), dialect == LdapDialect.OpenLdap ? done.ResultCode : 0);
     }
 
     private static async ValueTask<TransferResult> AbandonAsync(LdapExchange exchange, int messageId, TransferResult result, CancellationToken cancellationToken)

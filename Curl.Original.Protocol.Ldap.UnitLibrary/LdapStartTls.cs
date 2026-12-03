@@ -104,7 +104,7 @@ internal static class LdapStartTls
             await exchange.AbandonAsync(StartTlsMessageId, cancellationToken).ConfigureAwait(false);
         }
 
-        TransferResult failure = LdapBind.OpenLdapMappedFailure(reply.ResultCode) ?? TransferResult.Failure(CurlExitCode.UseSslFailed, UseSslFailedText);
+        TransferResult failure = LdapBind.OpenLdapMappedFailure(reply.ResultCode) ?? LdapBind.WithResponseCode(TransferResult.Failure(CurlExitCode.UseSslFailed, UseSslFailedText), reply.ResultCode);
         return await LdapBind.UnbindAndFailAsync(exchange, failure, cancellationToken).ConfigureAwait(false);
     }
 

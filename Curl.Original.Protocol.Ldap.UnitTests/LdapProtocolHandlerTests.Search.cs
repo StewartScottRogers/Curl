@@ -185,9 +185,9 @@ public sealed partial class LdapProtocolHandlerTests
     {
         (TransferResult result, byte[] sent) = await RunSearchAsync(LdapDialect.OpenLdap, "x", BindSuccess1, done);
 
-        Diagnostics.Assert("result", TransferResult.Failure(CurlExitCode.LdapSearchFailed, message), result);
+        Diagnostics.Assert("result", TransferResult.Failure(CurlExitCode.LdapSearchFailed, message), result with { Report = null });
         Diagnostics.Diff("sent", Hex.Bytes(OpenLdapBindCnU + " " + OpenLdapSearchX + " " + OpenLdapUnbind3), sent);
-        Assert.AreEqual(TransferResult.Failure(CurlExitCode.LdapSearchFailed, message), result);
+        Assert.AreEqual(TransferResult.Failure(CurlExitCode.LdapSearchFailed, message), result with { Report = null });
         CollectionAssert.AreEqual(Hex.Bytes(OpenLdapBindCnU + " " + OpenLdapSearchX + " " + OpenLdapUnbind3), sent);
     }
 
@@ -199,7 +199,7 @@ public sealed partial class LdapProtocolHandlerTests
         (TransferResult result, _) = await RunSearchAsync(dialect, "x", BindSuccess1, "30 0c 02 01 02 65 07 0a 01 04 04 00 04 00");
 
         Diagnostics.Assert("result", TransferResult.Success(0), result);
-        Assert.AreEqual(TransferResult.Success(0), result);
+        Assert.AreEqual(TransferResult.Success(0), result with { Report = null });
     }
 
     [TestMethod]

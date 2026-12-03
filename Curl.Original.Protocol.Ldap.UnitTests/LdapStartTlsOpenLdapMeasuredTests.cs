@@ -27,7 +27,8 @@ public sealed class LdapStartTlsOpenLdapMeasuredTests
 
         TransferResult result = await RunAsync(server, TransportSecurityLevel.Required);
 
-        Assert.AreEqual(TransferResult.Failure(CurlExitCode.UnsupportedProtocol, "Unsupported protocol"), result);
+        Assert.AreEqual(TransferResult.Failure(CurlExitCode.UnsupportedProtocol, "Unsupported protocol"), result with { Report = null });
+        Assert.AreEqual(2, result.Report?.ResponseCode);
         Assert.AreEqual(StartTlsRequest + UnbindAsMessage2, Sent(server));
     }
 
@@ -159,7 +160,8 @@ public sealed class LdapStartTlsOpenLdapMeasuredTests
 
         TransferResult result = await RunAsync(server, TransportSecurityLevel.Required);
 
-        Assert.AreEqual(TransferResult.Failure(exitCode, message), result);
+        Assert.AreEqual(TransferResult.Failure(exitCode, message), result with { Report = null });
+        Assert.AreEqual(Convert.ToInt32(resultCode, 16), result.Report?.ResponseCode);
         Assert.AreEqual(StartTlsRequest + UnbindAsMessage2, Sent(server));
     }
 
@@ -196,7 +198,8 @@ public sealed class LdapStartTlsOpenLdapMeasuredTests
 
         TransferResult result = await RunAsync(server, TransportSecurityLevel.Required);
 
-        Assert.AreEqual(TransferResult.Failure(exitCode, message), result);
+        Assert.AreEqual(TransferResult.Failure(exitCode, message), result with { Report = null });
+        Assert.AreEqual(Convert.ToInt32(resultCode, 16), result.Report?.ResponseCode);
         Assert.AreEqual(StartTlsRequest + UnbindAsMessage2, Sent(server));
     }
 

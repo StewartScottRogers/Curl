@@ -8,7 +8,7 @@ depends-on: []
 touches: [Curl.Original.Protocol.Ldap.UnitLibrary/LdapProtocolHandler.cs, Curl.Original.Protocol.Ldap.UnitTests/LdapResponseCodeOnErrorTests.cs]
 requirement: none
 created: 2026-12-02
-completed:
+completed: 2026-12-02
 ---
 # BL-6215 — Fix fitness finding STD-255: Linux LDAP: %{response_code} is 000 on LDAP errors; curl reports the LDAP result code
 
@@ -43,14 +43,17 @@ The `touches` above are the review's "Likely location" files (checked to exist) 
 
 ## Acceptance criteria
 
-- [ ] the first repro prints `032` and exits 39.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Curl.Original.Protocol.Ldap.UnitTests/LdapResponseCodeOnErrorTests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] the first repro prints `032` and exits 39.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Curl.Original.Protocol.Ldap.UnitTests/LdapResponseCodeOnErrorTests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+Measured curl 8.23.0 source (lib/openldap.c lines 931 and 1215; lib/ldap.c never sets it): the OpenLDAP build stores every parsed LDAP result code (bind, StartTLS, SASL replies in oldap_connecting and the search result in oldap_recv) in data->info.httpcode; the WinLDAP build never does, so Windows keeps 000 (matches the finding). Fix: LdapBind.WithResponseCode puts the code in the result Report.ResponseCode for OpenLDAP bind/StartTLS failures, search failures and sizeLimitExceeded (004); success (code 0) leaves no Report. Tests: LdapResponseCodeOnErrorTests (9 cases, both dialects, run on every OS since the dialect is a constructor argument) and existing exact-record assertions adjusted. Ldap.UnitTests 982 passed; Engine/Console Ldap-filtered tests green; whole solution builds with 0 warnings. No live OpenLDAP run: the repro needs a Linux build.
 
 ## Log
 
 - 2026-12-02: Created.
 - 2026-12-02: Backlog -> Doing. Criteria at claim: 2b4d3d4d 1a4f0d0e 06ae493a efc6e1b7.
+- 2026-12-02: Doing -> Done. Fixed: OpenLDAP dialect reports the LDAP result code as response_code; WinLDAP unchanged

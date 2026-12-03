@@ -147,11 +147,22 @@ internal static class LdapBind
     internal static TransferResult? OpenLdapMappedFailure(int resultCode) =>
         resultCode switch
         {
-            ProtocolError => TransferResult.Failure(CurlExitCode.UnsupportedProtocol, "Unsupported protocol"),
-            InvalidCredentials => TransferResult.Failure(CurlExitCode.LoginDenied, OpenLdapLoginDenied),
-            InsufficientAccessRights => TransferResult.Failure(CurlExitCode.RemoteAccessDenied, "Access denied to remote resource"),
+            ProtocolError => WithResponseCode(TransferResult.Failure(CurlExitCode.UnsupportedProtocol, "Unsupported protocol"), resultCode),
+            InvalidCredentials => WithResponseCode(TransferResult.Failure(CurlExitCode.LoginDenied, OpenLdapLoginDenied), resultCode),
+            InsufficientAccessRights => WithResponseCode(TransferResult.Failure(CurlExitCode.RemoteAccessDenied, "Access denied to remote resource"), resultCode),
             _ => null,
         };
+
+    /// <summary>
+    /// <paramref name="result" /> carrying <paramref name="resultCode" /> as its response code, as <c>openldap.c</c> stores every
+    /// parsed LDAP result code in <c>data->info.httpcode</c> for <c>%{response_code}</c> (curl 8.23.0); a code of 0 (success, or a
+    /// reply that carries none) leaves <paramref name="result" /> as it is. Only the OpenLDAP build does so: <c>ldap.c</c> never sets it.
+    /// </summary>
+    /// <param name="result">The transfer's result.</param>
+    /// <param name="resultCode">The LDAP result code the server answered with.</param>
+    /// <returns>The result with its response code.</returns>
+    internal static TransferResult WithResponseCode(TransferResult result, int resultCode) =>
+        resultCode == 0 ? result : result with { Report = new TransferReport { ResponseCode = resultCode } };
 
     /// <summary>The OpenLDAP build's exit 7 for a server that closed instead of answering.</summary>
     /// <returns>The failed transfer's result.</returns>
@@ -170,7 +181,7 @@ internal static class LdapBind
 
     /// <summary>The failure for a reply the server sent: its result code's mapping, else exit 38; a reply that is not a BindResponse carries code 0, which maps to nothing.</summary>
     private static TransferResult OpenLdapAnsweredFailure(LdapBindReply reply) =>
-        OpenLdapMappedFailure(reply.ResultCode) ?? TransferResult.Failure(CurlExitCode.LdapCannotBind, OpenLdapCannotBind);
+        OpenLdapMappedFailure(reply.ResultCode) ?? WithResponseCode(TransferResult.Failure(CurlExitCode.LdapCannotBind, OpenLdapCannotBind), reply.ResultCode);
 
     /// <summary>The OpenLDAP build's exit 67 <c>Login denied</c> for a server that offers no SASL mechanism the auth mask allows, after an UnbindRequest.</summary>
     internal static ValueTask<TransferResult?> OpenLdapLoginDeniedAsync(LdapExchange exchange, CancellationToken cancellationToken) =>

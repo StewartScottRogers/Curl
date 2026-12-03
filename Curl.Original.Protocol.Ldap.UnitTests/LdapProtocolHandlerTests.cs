@@ -263,8 +263,9 @@ public sealed partial class LdapProtocolHandlerTests
     {
         (TransferResult result, byte[] sent) = await RunAsync(LdapDialect.OpenLdap, withUser ? User : null, BindInvalidCredentials1);
 
-        Diagnostics.Assert("result", TransferResult.Failure(CurlExitCode.LoginDenied, "Login denied"), result);
-        Assert.AreEqual(TransferResult.Failure(CurlExitCode.LoginDenied, "Login denied"), result);
+        Diagnostics.Assert("result", TransferResult.Failure(CurlExitCode.LoginDenied, "Login denied"), result with { Report = null });
+        Assert.AreEqual(TransferResult.Failure(CurlExitCode.LoginDenied, "Login denied"), result with { Report = null });
+        Assert.AreEqual(49, result.Report?.ResponseCode);
         CollectionAssert.AreEqual(Hex.Bytes((withUser ? OpenLdapBind : OpenLdapAnonymousBind) + " " + OpenLdapUnbind), sent);
     }
 
@@ -276,8 +277,9 @@ public sealed partial class LdapProtocolHandlerTests
     {
         (TransferResult result, byte[] sent) = await RunAsync(LdapDialect.OpenLdap, User, reply);
 
-        Diagnostics.Assert("result", TransferResult.Failure(CurlExitCode.LdapCannotBind, "LDAP: cannot bind"), result);
-        Assert.AreEqual(TransferResult.Failure(CurlExitCode.LdapCannotBind, "LDAP: cannot bind"), result);
+        Diagnostics.Assert("result", TransferResult.Failure(CurlExitCode.LdapCannotBind, "LDAP: cannot bind"), result with { Report = null });
+        Assert.AreEqual(TransferResult.Failure(CurlExitCode.LdapCannotBind, "LDAP: cannot bind"), result with { Report = null });
+        Assert.AreEqual(reply == NotABindResponse || reply == NotASequence ? null : 53, result.Report?.ResponseCode);
         CollectionAssert.AreEqual(Hex.Bytes(OpenLdapBind + " " + OpenLdapUnbind), sent);
     }
 
