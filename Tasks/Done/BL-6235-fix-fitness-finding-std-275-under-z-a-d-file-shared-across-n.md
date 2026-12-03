@@ -5,10 +5,10 @@ priority: Normal
 assignee: Claude
 pipeline: feature
 depends-on: []
-touches: [Curl.Console/CurlCommandRunner.HeaderOutput.cs, Curl.Console.UnitTests/ParallelDumpHeaderAcrossNextGroupsTests.cs]
+touches: [Curl.Console/CurlCommandRunner.HeaderOutput.cs, Curl.Console/CurlCommandRunner.NoUrlTransfers.cs, Curl.Console/CurlCommandRunner.ParallelFirstBatch.cs, Curl.Console/RunningTransferState.cs, Curl.Console.UnitTests/ParallelDumpHeaderAcrossNextGroupsTests.cs]
 requirement: none
 created: 2026-12-02
-completed:
+completed: 2026-12-02
 ---
 # BL-6235 — Fix fitness finding STD-275: under -Z, a -D file shared across --next groups keeps only the last group's headers
 
@@ -40,15 +40,21 @@ The `touches` above are the review's "Likely location" files (checked to exist) 
 
 ## Acceptance criteria
 
-- [ ] under `-Z`, `grep -c HTTP h.txt` prints `3`.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Curl.Console.UnitTests/ParallelDumpHeaderAcrossNextGroupsTests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] `curl --ai-help` stays right for the option whose behaviour changes (BL-911).
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] under `-Z`, `grep -c HTTP h.txt` prints `3`.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Curl.Console.UnitTests/ParallelDumpHeaderAcrossNextGroupsTests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] `curl --ai-help` stays right for the option whose behaviour changes (BL-911).
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+Measured with curl 8.23.0 (Git for Windows) through Record-CurlExchange.ps1, three --next groups, each -D h.txt: -Z gives all three heads (126 bytes), without -Z only the last (39). Two groups with different -D names under -Z: both files are truncated (pre-existing content gone), so the append is per name, not per group: only the first open of a name in the -Z first batch truncates, later opens of that name append.
+Cause: the first batch opened the file at set-up, but each transfer then reopened it, truncating again for its group's first transfer. Fix: set-up truncates only for the first open of a name (RunningTransferState.HeaderFileOpenedAtSetUp, headerFilesOpenedAtSetUp), and the transfer's own open then appends. Built Curl.Console now gives 126 bytes / 201,202,203 under -Z.
+Not fixed: with --parallel-max 1, curl 8.23.0 (and 8.22.0 here) keeps the last M+1 heads (202,203 of three; 205,206 of six; with --parallel-max 2, the last three), not all, contrary to the finding; Curl keeps only the last. That depends on when curl sets up transfers beyond the first batch; the finding's acceptance check (default -Z) is met. --ai-help does not describe -D truncation, so it is unchanged.
+Tests: Curl.Console.UnitTests 3589 passed, 41 skipped, 0 failed (5 new in ParallelDumpHeaderAcrossNextGroupsTests); whole solution builds with 0 warnings.
 
 ## Log
 
 - 2026-12-02: Created.
 - 2026-12-02: Backlog -> Doing. Criteria at claim: 282c6c4f 6d537ceb 06ae493a 1e5edaba efc6e1b7.
+- 2026-12-02: Doing -> Done. Default -Z shared -D file keeps every group's headers; verified against curl 8.23.0
