@@ -150,15 +150,16 @@ public sealed class UdpDatagramConnector : IDatagramConnector
         }
 
         _log.Resolved(destination.Host, destination.Port, addresses, IsOverridden(destination), _timeProvider.GetElapsedTime(resolveStarted));
+        var resolution = new DatagramResolution(destination.Host, destination.Port, addresses, IsOverridden(destination));
         var openStarted = _timeProvider.GetTimestamp();
         var (channel, openedIndex) = OpenFirstAvailable(addresses, destination.Port);
         if (channel is null)
         {
-            return OpenFailure(host, port, destination, openStarted);
+            return OpenFailure(host, port, destination, openStarted).WithResolution(resolution);
         }
 
         var remaining = addresses.Skip(openedIndex + 1).Select(address => new IPEndPoint(address, destination.Port)).ToList();
-        return Opened(new PortUnreachableReportingDatagramChannel(channel, () => FailedToConnectMessage(host, port, destination, openStarted), remaining, _openChannel));
+        return Opened(new PortUnreachableReportingDatagramChannel(channel, () => FailedToConnectMessage(host, port, destination, openStarted), remaining, _openChannel)).WithResolution(resolution);
     }
 
     /// <summary>

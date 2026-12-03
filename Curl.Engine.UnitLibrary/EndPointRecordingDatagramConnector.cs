@@ -35,7 +35,7 @@ internal sealed class EndPointRecordingDatagramConnector(IDatagramConnector conn
         // recorded end points, so only it is wrapped to re-record them (BL-5536). Both recordings run.
         bool firstConnection = recorder.Record(null, channel.ServerEndPoint as IPEndPoint);
         bool firstChannel = recorder.RecordDatagramChannel(channel.LocalEndPoint as IPEndPoint, recorder.TransferClock.GetTimestamp());
-        return firstConnection & firstChannel ? DatagramOpenResult.Opened(new ReRecordingChannel(channel, recorder)).WithConnectionNumber(opened.ConnectionNumber) : opened;
+        return firstConnection & firstChannel ? opened.WithChannel(new ReRecordingChannel(channel, recorder)) : opened;
     }
 
     /// <summary>

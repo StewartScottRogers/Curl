@@ -37,6 +37,20 @@ public sealed class EndPointRecordingDatagramConnectorTests
     }
 
     [TestMethod]
+    public async Task OpenAsync_FirstChannelWrapped_KeepsTheResolutionAndConnectionNumber()
+    {
+        IPEndPoint server = new(IPAddress.Loopback, 69);
+        DatagramResolution resolution = new("h", 69, [IPAddress.Loopback], IsFromResolveEntry: false);
+        EndPointRecordingDatagramConnector connector = new(new ResolvingConnector(new SwitchingChannel(server, server, server), resolution), new ConnectionEndPointRecorder());
+
+        DatagramOpenResult opened = await connector.OpenAsync("h", 69, CancellationToken.None);
+
+        Assert.AreSame(resolution, opened.Resolution);
+        Assert.AreEqual(9L, opened.ConnectionNumber);
+        Assert.IsNotNull(opened.Channel);
+    }
+
+    [TestMethod]
     public async Task OpenAsync_Failed_RecordsNothing()
     {
         ConnectionEndPointRecorder recorder = new();
@@ -216,6 +230,12 @@ public sealed class EndPointRecordingDatagramConnectorTests
 
         public ValueTask<DatagramOpenResult> OpenAsync(string host, int port, CancellationToken cancellationToken) =>
             ValueTask.FromResult(DatagramOpenResult.Opened(channels[_next++]));
+    }
+
+    private sealed class ResolvingConnector(IDatagramChannel channel, DatagramResolution resolution) : IDatagramConnector
+    {
+        public ValueTask<DatagramOpenResult> OpenAsync(string host, int port, CancellationToken cancellationToken) =>
+            ValueTask.FromResult(DatagramOpenResult.Opened(channel).WithResolution(resolution).WithConnectionNumber(9));
     }
 
     private sealed class SingleChannelConnector(IDatagramChannel channel) : IDatagramConnector

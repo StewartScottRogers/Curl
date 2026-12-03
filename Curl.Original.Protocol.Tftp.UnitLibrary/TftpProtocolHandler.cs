@@ -251,6 +251,7 @@ public sealed class TftpProtocolHandler(
             return FailToOpen(file, opened, events, context.Url.IdnHost, port);
         }
 
+        events.Resolved(opened.Resolution);
         events.Connected(context.Url.IdnHost, channel.ServerEndPoint);
         TransferResult result;
         await using (channel.ConfigureAwait(false))
@@ -276,6 +277,7 @@ public sealed class TftpProtocolHandler(
     private static TransferResult FailToOpen(
         TftpRequestFile file, DatagramOpenResult opened, TftpTransferEvents events, string host, int port)
     {
+        events.Resolved(opened.Resolution);
         if (opened.ExitCode == CurlExitCode.CouldntResolveHost)
         {
             NoteNameNotResolved(events, opened.ErrorMessage!, opened, host, port);

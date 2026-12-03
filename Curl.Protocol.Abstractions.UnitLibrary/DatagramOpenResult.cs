@@ -66,6 +66,54 @@ public sealed class DatagramOpenResult
     public bool IsNegativeDnsCacheEntry { get; private init; }
 
     /// <summary>
+    /// Gets what the host resolved to, for curl's <c>Host ... was resolved.</c> lines, or
+    /// <see langword="null" /> unless <see cref="WithResolution(DatagramResolution)" /> gave it.
+    /// </summary>
+    public DatagramResolution? Resolution { get; private init; }
+
+    /// <summary>
+    /// Returns this result with <paramref name="resolution" /> as its <see cref="Resolution" />,
+    /// keeping everything else.
+    /// </summary>
+    /// <param name="resolution">What the host resolved to.</param>
+    /// <returns>The result with the resolution.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="resolution" /> is <see langword="null" />.</exception>
+    public DatagramOpenResult WithResolution(DatagramResolution resolution)
+    {
+        ArgumentNullException.ThrowIfNull(resolution);
+
+        return new(Channel, ExitCode, ErrorMessage)
+        {
+            ConnectionNumber = ConnectionNumber,
+            UnresolvedHost = UnresolvedHost,
+            UnresolvedPort = UnresolvedPort,
+            IsNegativeDnsCacheEntry = IsNegativeDnsCacheEntry,
+            Resolution = resolution,
+        };
+    }
+
+    /// <summary>
+    /// Returns this successful result with <paramref name="channel" /> in place of its channel, keeping
+    /// everything else: the connection number and the <see cref="Resolution" />, for a connector that wraps the channel.
+    /// </summary>
+    /// <param name="channel">The channel that replaces the open one.</param>
+    /// <returns>The result with the other channel.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="channel" /> is <see langword="null" />.</exception>
+    public DatagramOpenResult WithChannel(IDatagramChannel channel)
+    {
+        ArgumentNullException.ThrowIfNull(channel);
+
+        return new(channel, ExitCode, ErrorMessage)
+        {
+            ConnectionNumber = ConnectionNumber,
+            UnresolvedHost = UnresolvedHost,
+            UnresolvedPort = UnresolvedPort,
+            IsNegativeDnsCacheEntry = IsNegativeDnsCacheEntry,
+            Resolution = Resolution,
+        };
+    }
+
+    /// <summary>
     /// Returns this result with <paramref name="connectionNumber" /> as its
     /// <see cref="ConnectionNumber" />, keeping everything else.
     /// </summary>
@@ -78,6 +126,7 @@ public sealed class DatagramOpenResult
             UnresolvedHost = UnresolvedHost,
             UnresolvedPort = UnresolvedPort,
             IsNegativeDnsCacheEntry = IsNegativeDnsCacheEntry,
+            Resolution = Resolution,
         };
 
     /// <summary>
@@ -99,6 +148,7 @@ public sealed class DatagramOpenResult
             UnresolvedHost = host,
             UnresolvedPort = port,
             IsNegativeDnsCacheEntry = isNegativeDnsCacheEntry,
+            Resolution = Resolution,
         };
     }
 

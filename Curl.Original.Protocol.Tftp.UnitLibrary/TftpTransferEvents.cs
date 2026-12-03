@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Net;
+using System.Net.Sockets;
 using System.Text;
 using Curl.Protocol.Abstractions;
 
@@ -31,6 +32,36 @@ internal sealed class TftpTransferEvents(ITransferEvents events)
 
     /// <summary>curl's failure for a <c>.onion</c> name, which it refuses to look up.</summary>
     internal const string OnionRefusalMessage = "Not resolving .onion address (RFC 7686)";
+
+    /// <summary>
+    /// Reports what the server's name resolved to as curl 8.23.0 notes it before <c>Trying</c>:
+    /// <c>Hostname H was found in DNS cache</c> when a <c>--resolve</c> entry answered, then
+    /// <c>Host H:P was resolved.</c>, <c>IPv6: ...</c> and <c>IPv4: ...</c>, each family's addresses
+    /// in order joined by <c>, </c> or <c>(none)</c>. A host named by an IP address literal reports
+    /// none of them, and neither does a result that carries no resolution (BL-6224).
+    /// </summary>
+    /// <param name="resolution">What the open resolved, or <see langword="null" />.</param>
+    public void Resolved(DatagramResolution? resolution)
+    {
+        if (resolution is null || IPAddress.TryParse(resolution.Host.Trim('[', ']'), out _))
+        {
+            return;
+        }
+
+        if (resolution.IsFromResolveEntry)
+        {
+            events.ReportInfo($"Hostname {resolution.Host} was found in DNS cache");
+        }
+
+        events.ReportInfo(string.Create(CultureInfo.InvariantCulture, $"Host {resolution.Host}:{resolution.Port} was resolved."));
+        events.ReportInfo($"IPv6: {AddressesOf(resolution.Addresses, AddressFamily.InterNetworkV6)}");
+        events.ReportInfo($"IPv4: {AddressesOf(resolution.Addresses, AddressFamily.InterNetwork)}");
+    }
+
+    private static string AddressesOf(IReadOnlyList<IPAddress> addresses, AddressFamily family) =>
+        addresses.Where(address => address.AddressFamily == family).Select(address => address.ToString()).ToArray() is { Length: > 0 } inFamily
+            ? string.Join(", ", inFamily)
+            : "(none)";
 
     /// <summary>
     /// Reports <c>  Trying &lt;endpoint&gt;...</c> and the <c>Established connection</c>

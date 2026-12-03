@@ -164,6 +164,45 @@ public sealed class DatagramOpenResultTests
         Assert.IsFalse(result.IsNegativeDnsCacheEntry);
     }
 
+    [TestMethod]
+    public void WithResolution_KeepsTheResultAndSurvivesNumberingAndUnresolvedDestination()
+    {
+        var resolution = new DatagramResolution("h.test", 69, [IPAddress.Loopback], IsFromResolveEntry: true);
+
+        var result = DatagramOpenResult.Failed(CurlExitCode.CouldntConnect, "refused")
+            .WithResolution(resolution)
+            .WithConnectionNumber(3)
+            .WithUnresolvedDestination("h.test", 69, isNegativeDnsCacheEntry: false);
+
+        Assert.AreSame(resolution, result.Resolution);
+        Assert.AreSame(resolution, result.WithConnectionNumber(4).Resolution);
+        Assert.AreEqual(3L, result.ConnectionNumber);
+        Assert.AreEqual("refused", result.ErrorMessage);
+        Assert.AreEqual("h.test", result.UnresolvedHost);
+        Assert.IsNull(DatagramOpenResult.Failed(CurlExitCode.CouldntConnect, "x").Resolution);
+    }
+
+    [TestMethod]
+    public void WithResolution_WithNullResolution_ThrowsArgumentNullException()
+    {
+        Assert.ThrowsExactly<ArgumentNullException>(
+            () => DatagramOpenResult.Failed(CurlExitCode.CouldntConnect, "x").WithResolution(null!));
+    }
+
+    [TestMethod]
+    public void WithChannel_ReplacesTheChannelAndKeepsTheNumberAndResolution()
+    {
+        var resolution = new DatagramResolution("h.test", 69, [IPAddress.Loopback], IsFromResolveEntry: false);
+        var other = new UnusedDatagramChannel();
+
+        var result = DatagramOpenResult.Opened(new UnusedDatagramChannel()).WithResolution(resolution).WithConnectionNumber(6).WithChannel(other);
+
+        Assert.AreSame(other, result.Channel);
+        Assert.AreSame(resolution, result.Resolution);
+        Assert.AreEqual(6L, result.ConnectionNumber);
+        Assert.ThrowsExactly<ArgumentNullException>(() => result.WithChannel(null!));
+    }
+
     private sealed class UnusedDatagramChannel : IDatagramChannel
     {
         public EndPoint ServerEndPoint { get; } = new IPEndPoint(IPAddress.Loopback, 69);
