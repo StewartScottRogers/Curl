@@ -1,0 +1,48 @@
+---
+id: BL-6258
+title: Close GF-0105: An ipfs:// or ipns:// path's %2F is decoded, so '..' segments climb out of the gateway path
+priority: High
+assignee: Claude
+pipeline: feature
+depends-on: []
+touches: [Curl.Core.UnitLibrary, Curl.Core.UnitTests]
+requirement: none
+created: 2026-12-02
+completed:
+---
+# BL-6258 — Close GF-0105: An ipfs:// or ipns:// path's %2F is decoded, so '..' segments climb out of the gateway path
+
+## Goal
+
+Curl behaves as curl 8.23.0 does for every item of gap finding GF-0105 (An ipfs:// or ipns:// path's %2F is decoded, so '..' segments climb out of the gateway path), so a later gap analysis measures each of `behaviour:test1691`, `behaviour:test1692` as `match`.
+
+## Context
+
+- Finding: GF-0105, filed by the gap analysis office (ADR-0433).
+- Area: behaviour. Severity: High. Introduced in: not stated upstream.
+- Platform: windows, measured against the Schannel curl of Git for Windows.
+- Items: `behaviour:test1691`, `behaviour:test1692`.
+- Targeted curl version: 8.23.0 (Gap/Baselines/target.json).
+- Yardstick: `tests/data/test*` in the curl 8.23.0 release tarball.
+- The gap closes only when a later gap analysis re-measures every item as `match` (ADR-0433 decision 5), never because this task reaches Done.
+
+Evidence, copied from the finding:
+
+test1691: <verify><protocol> differs at byte 5 (line 1): expected "GET /private/gateway/ipfs/bafybeidecnvkrygux6uoukouzps5ofkeevoqland7kopseiod6pzqvjg7u/%2F..%2F..%2F..%2F..%2F..%2Fadmin/config HTTP/1.1", got "GET /admin/config HTTP/1.1". test1692 (ipns) is the same. Reproduce: dotnet run --file Gap/Tools/Measure-UpstreamCases.cs -- <release>/tests/data $env:TEMP/raw.json 1691
+
+Suggestion, copied from the finding:
+
+In Curl.Core.UnitLibrary/IpfsGatewayRewriter.cs (TryBuildPath, PercentDecode, TryPercentEncodePath), keep an encoded slash in the input path encoded: re-encode a decoded '/' from the ipfs/ipns path as uppercase %2F, as curl 8.23.0 does. The dot segments then stay literal and the request stays under the gateway's /ipfs/<cid>/ prefix. Add unit tests for both schemes.
+
+## Acceptance criteria
+
+- [ ] `behaviour:test1691`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [ ] `behaviour:test1692`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [ ] `dotnet build -warnaserror` is clean and the fast tests (`dotnet test --filter "TestCategory!=Integration"`) are green.
+- [ ] When an option is added or changed, `curl --ai-help` is kept right (CLAUDE.md).
+
+## Notes
+
+## Log
+
+- 2026-12-02: Created.
