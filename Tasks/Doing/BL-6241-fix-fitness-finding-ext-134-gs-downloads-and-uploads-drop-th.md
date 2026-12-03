@@ -50,3 +50,4 @@ The `touches` above are the review's "Likely location" files (checked to exist) 
 ## Log
 
 - 2026-12-02: Created.
+- 2026-12-02: Backlog -> Doing. Criteria at claim: bca98a3a 96060eaa 06ae493a efc6e1b7.
