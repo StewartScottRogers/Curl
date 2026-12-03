@@ -8,7 +8,7 @@ depends-on: []
 touches: [Curl.Cli.UnitLibrary, Curl.Cli.UnitTests]
 requirement: none
 created: 2026-12-02
-completed:
+completed: 2026-12-02
 ---
 # BL-6257 — Close GF-0104: --libcurl source omits curl_easy_reset(curl) between --next transfers
 
@@ -36,8 +36,8 @@ In Curl.Cli.UnitLibrary/LibcurlSourceCode.cs, make BodyLines write '  curl_easy_
 
 ## Acceptance criteria
 
-- [ ] `behaviour:test1679`: Curl answers what curl 8.23.0 answers, `upstream test1679 passes`, so the item measures `match`.
-- [ ] `behaviour:test1687`: Curl answers what curl 8.23.0 answers, `upstream test1687 passes`, so the item measures `match`.
+- [x] `behaviour:test1679`: Curl answers what curl 8.23.0 answers, `upstream test1679 passes`, so the item measures `match`.
+- [x] `behaviour:test1687`: Curl answers what curl 8.23.0 answers, `upstream test1687 passes`, so the item measures `match`.
 - [x] `dotnet build -warnaserror` is clean and the fast tests (`dotnet test --filter "TestCategory!=Integration"`) are green.
 - [x] When an option is added or changed, `curl --ai-help` is kept right (CLAUDE.md).
 
@@ -45,7 +45,10 @@ In Curl.Cli.UnitLibrary/LibcurlSourceCode.cs, make BodyLines write '  curl_easy_
 
 Generator is Curl.Cli.UnitLibrary/LibcurlSourceCode.cs BodyLines (as the task said). Measured reference curl 8.23.0 (Schannel): `--libcurl f -s URL1 --next -s URL2` and `URL1 URL2` both write a blank line after the first perform, then `  curl_easy_reset(curl);`, then the second transfer's setopts. No option changed, so --ai-help is unaffected. Fix: ResetLinesBefore prepends the reset to every emitted transfer after the first; the PerformedWithNoOptionSet case is left unchanged (still pinned by its 8.22 measurement). Updated 3 multi-transfer tests, added Generate_TwoTransfers_ResetsTheHandleOnlyBeforeTheSecond. Curl.Cli.UnitTests 4611 passed, Curl.Console.UnitTests 3592 passed; Measure-CodeQuality -Library Curl.Cli.UnitLibrary: 0 failing (first attempt had BodyLines at complexity 12, refactored). The two test1679/test1687 criteria stay open until a later gap run re-measures them; the upstream cases themselves were not run here (Gap/ is off limits).
 
+Second pass (criteria 1 and 2): `CURL_UPSTREAM_CASE=1679` and `1687` failed through the harness because both cases `%includetext` `%SRCDIR/data/data1679.c` and `data1687.c`, which Update-UpstreamTestData.ps1 did not vendor, and a file the harness cannot read is included as nothing (expected file empty). Fixed by vendoring both files from the curl-8_23_0 tarball under Curl.Conformance.UnitTests/CurlTestCases/Original/data and adding them to the updater's libcurlFiles list. With the reset in place test1687 then passed; test1679 differed for a real product reason: curl 8.23.0 writes `CURLOPT_SSL_VERIFYPEER, 1L` and `CURLOPT_SSL_VERIFYHOST, 1L` in a transfer that is not --insecure once an earlier transfer of the command line had --insecure or --proxy-insecure (measured with curl 8.23.0: insecure,plain gives 1L,1L in every later plain transfer; plain,insecure gives 0L only in the second; proxy-insecure,plain gives 1L,1L). Added that to LibcurlSourceCode (VerificationAndVersionLines, state carried by BodyLines) with three focused tests in Curl.Cli.UnitTests/LibcurlSourceCodeTests.cs. Both cases pass and are added to PassingUpstreamCases.txt.
+
 ## Log
 
 - 2026-12-02: Created.
 - 2026-12-02: Backlog -> Doing. Criteria at claim: 3d28bf2c a14b3236 1fd5de8c 28346828.
+- 2026-12-02: Doing -> Done. upstream test1679 and test1687 pass: vendored data1679.c/data1687.c and wrote verification back on after --insecure as curl 8.23.0 does
