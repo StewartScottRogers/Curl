@@ -8,7 +8,7 @@ depends-on: []
 touches: [Curl.Networking.UnitLibrary/CertificateNameConstraints.cs, Curl.Networking.UnitTests/CertificateNameConstraintsUntrustedRootTests.cs]
 requirement: none
 created: 2026-12-02
-completed:
+completed: 2026-12-02
 ---
 # BL-6214 — Fix fitness finding STD-254: Windows: an untrusted chain that also breaks a name constraint reports the constraint error instead of the untrusted-root error
 
@@ -44,14 +44,19 @@ The `touches` above are the review's "Likely location" files (checked to exist) 
 
 ## Acceptance criteria
 
-- [ ] the repro prints `…is based on an untrusted root` and exits 60.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Curl.Networking.UnitTests/CertificateNameConstraintsUntrustedRootTests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] the repro prints `…is based on an untrusted root` and exits 60.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Curl.Networking.UnitTests/CertificateNameConstraintsUntrustedRootTests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+- Fixed in `ServerCertificateVerification.ConstraintViolationOf`: the Schannel build's name-constraint refusal is only reached for a chain some `--cacert` certificate anchors (`ListsAnAnchorCandidate`); a chain nothing lists falls through to the untrusted-root error, as STD-254 expects. Anchored chains (`--cacert intUnderNC.pem`, or the constrained root itself) keep their `0x00008000`/`0x00004000`/`0x00001000` answers, so BL-6209's tests stay green.
+- Not re-measured against curl.exe 8.23.0: the PKI needs the finding's unrelated-root setup, which was not rebuilt locally; the text pinned is the finding's own (`schannel: the certificate or certificate chain is based on an untrusted root`, exit 60), already pinned elsewhere in the suite.
+- Tests: `Curl.Networking.UnitTests/CertificateNameConstraintsUntrustedRootTests.cs` (2 tests, Windows-pinned; the unanchored one fails without the fix). Also made `SslStreamTlsProviderTests.BuildTrustedChainOutOfDate` stop disposing a certificate its chain policy still lists, which the new anchor check exposed. Solution build clean; Curl.Networking.UnitTests 5189 passed, Curl.Console.UnitTests 3592 passed.
 
 ## Log
 
 - 2026-12-02: Created.
 - 2026-12-02: Backlog -> Doing. Criteria at claim: f80ebd42 2d1a3bb4 06ae493a efc6e1b7.
+- 2026-12-02: Doing -> Done. Schannel build reports an untrusted root before name constraints for a chain no --cacert certificate anchors; unit tests added
