@@ -431,9 +431,15 @@ public sealed class PoolingConnector : IConnector, IAsyncDisposable
             && (key.IsQuic || key.Scheme is not ("http" or "https") || ReusableHttpVersions.HasFlag(entry.HttpVersionSpoken));
 
     private int? ConcurrentTransferLimitOf(PoolEntry entry, ConnectionPoolKey key) =>
-        CanCarry(entry, key) && !entry.IsShareBarred && !entry.HasReadPeerClose && entry.Session?.ConcurrentTransferLimitSettled.IsCompleted != false
+        CanCarry(entry, key) && IsShareable(entry) && IsConcurrentTransferLimitSettled(entry)
             ? entry.Session?.ConcurrentTransferLimit
             : null;
+
+    private static bool IsShareable(PoolEntry entry) =>
+        !entry.IsShareBarred && !entry.HasReadPeerClose;
+
+    private static bool IsConcurrentTransferLimitSettled(PoolEntry entry) =>
+        entry.Session?.ConcurrentTransferLimitSettled.IsCompleted != false;
 
     private async ValueTask<PoolEntry?> ShareAsync(ConnectionPoolKey? key, ITransferEvents events, CancellationToken cancellationToken)
     {

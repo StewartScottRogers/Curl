@@ -8,7 +8,7 @@ depends-on: []
 touches: [Curl.Networking.UnitLibrary/PoolingConnector.cs]
 requirement: none
 created: 2026-12-02
-completed:
+completed: 2026-12-02
 ---
 # BL-6271 — Fix CI quality gate: PoolingConnector.ConcurrentTransferLimitOf complexity 12
 
@@ -28,13 +28,16 @@ behaviour identical. Do not raise a threshold.
 
 ## Acceptance criteria
 
-- [ ] `Measure-CodeQuality.ps1`, scoped to `Curl.Networking.UnitLibrary` or run whole, reports `ConcurrentTransferLimitOf` and any extracted method at complexity 10 or less, with 100% line and branch coverage kept.
-- [ ] `PoolingConnectorSettledLimitTests`, `Http2SessionMaxConcurrentStreamsTests` and the rest of `Curl.Networking.UnitTests` pass.
-- [ ] `dotnet build` is clean.
+- [x] `Measure-CodeQuality.ps1`, scoped to `Curl.Networking.UnitLibrary` or run whole, reports `ConcurrentTransferLimitOf` and any extracted method at complexity 10 or less, with 100% line and branch coverage kept.
+- [x] `PoolingConnectorSettledLimitTests`, `Http2SessionMaxConcurrentStreamsTests` and the rest of `Curl.Networking.UnitTests` pass.
+- [x] `dotnet build` is clean.
 
 ## Notes
+
+Measured by Measure-CodeQuality.ps1 -Library Curl.Networking.UnitLibrary (0 failing members): ConcurrentTransferLimitOf complexity 8 (was 12), extracted IsShareable 2, IsConcurrentTransferLimitSettled 2; all 100% line and branch. Curl.Networking.UnitTests: 5197 passed, 0 failed, 35 skipped.
 
 ## Log
 
 - 2026-12-02: Created.
 - 2026-12-02: Backlog -> Doing. Criteria at claim: e46b3c2f 82c6a673 42b24d12.
+- 2026-12-02: Doing -> Done. ConcurrentTransferLimitOf split into IsShareable and IsConcurrentTransferLimitSettled; complexity 8, coverage 100%
