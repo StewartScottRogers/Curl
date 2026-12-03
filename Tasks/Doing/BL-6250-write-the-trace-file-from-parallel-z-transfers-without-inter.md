@@ -46,3 +46,4 @@ writers at once, rather than relying on that server.
 ## Log
 
 - 2026-12-02: Created.
+- 2026-12-02: Backlog -> Doing. Criteria at claim: 74b20e8c e1dd3b64 27ddf02c.
