@@ -11,6 +11,8 @@ namespace Curl.Console;
 /// <param name="path">The <c>--trace</c> or <c>--trace-ascii</c> file name.</param>
 /// <param name="standardError">Where the dump goes when the file cannot be opened; never disposed by this stream.</param>
 /// <remarks>
+/// Parallel <c>-Z</c> transfers share one of these, so every write, flush and close holds one lock and
+/// each trace event's bytes reach the file whole, in the order the writers took the lock (BL-6250).
 /// A failed write, flush or close of the file is ignored, as curl ignores it (CGR-026, BL-3830).
 /// Trace events are reported synchronously, so the open cannot be awaited:
 /// <see cref="IFileSystem.OpenForWriteAsync" /> must hand back a completed task, as the physical
@@ -18,7 +20,7 @@ namespace Curl.Console;
 /// </remarks>
 internal sealed class TraceFileOpenedOnFirstWriteStream(IFileSystem fileSystem, string path, Stream standardError) : Stream
 {
-    private readonly Lock openGate = new();
+    private readonly Lock openGate = new();  // Held for the open, every write, flush and the close.
 
     private Stream? target;
 
@@ -48,7 +50,13 @@ internal sealed class TraceFileOpenedOnFirstWriteStream(IFileSystem fileSystem, 
     public void OpenNow() => OpenOnce();
 
     /// <summary>Flushes what the dump goes to; does nothing while no file is open, and opens none.</summary>
-    public override void Flush() => target?.Flush();
+    public override void Flush()
+    {
+        lock (openGate)
+        {
+            target?.Flush();
+        }
+    }
 
     /// <inheritdoc />
     public override int Read(byte[] buffer, int offset, int count) => throw new NotSupportedException();
@@ -64,12 +72,22 @@ internal sealed class TraceFileOpenedOnFirstWriteStream(IFileSystem fileSystem, 
 
     /// <inheritdoc />
     /// <exception cref="InvalidOperationException">The file system's open for writing did not complete synchronously.</exception>
-    public override void Write(ReadOnlySpan<byte> buffer) => OpenOnce().Write(buffer);
+    public override void Write(ReadOnlySpan<byte> buffer)
+    {
+        lock (openGate)
+        {
+            (target ??= Open()).Write(buffer);
+        }
+    }
 
     /// <inheritdoc />
     protected override void Dispose(bool disposing)
     {
-        openedFile?.Dispose();
+        lock (openGate)
+        {
+            openedFile?.Dispose();
+        }
+
         base.Dispose(disposing);
     }
 
