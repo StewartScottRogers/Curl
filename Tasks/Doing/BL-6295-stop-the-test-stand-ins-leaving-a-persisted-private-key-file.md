@@ -55,3 +55,4 @@ test run instead. The fix has to stop new files appearing.
 ## Log
 
 - 2026-12-03: Created.
+- 2026-12-03: Backlog -> Doing. Criteria at claim: fda09a3a e430b8ee 8b190b9f.
