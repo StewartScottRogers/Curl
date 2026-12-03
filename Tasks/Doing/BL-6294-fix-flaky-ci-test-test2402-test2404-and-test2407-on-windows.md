@@ -51,3 +51,4 @@ runs, and with `-v`/`--trace` in the case's command line if the harness allows. 
 ## Log
 
 - 2026-12-03: Created.
+- 2026-12-03: Backlog -> Doing. Criteria at claim: f448d689 3d6b0c07 2f8b0ec3 0d3bbb7e.
