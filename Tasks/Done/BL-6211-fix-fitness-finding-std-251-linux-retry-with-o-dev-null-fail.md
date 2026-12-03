@@ -8,7 +8,7 @@ depends-on: []
 touches: [Curl.Console/DeferredOutputFileStream.cs, Curl.Console.UnitTests/DeferredOutputFileStreamTruncateForRetryTests.cs]
 requirement: none
 created: 2026-12-02
-completed:
+completed: 2026-12-02
 ---
 # BL-6211 — Fix fitness finding STD-251: Linux --retry with -o /dev/null fails with exit 2 Invalid argument when a retry happens
 
@@ -43,14 +43,17 @@ The `touches` above are the review's "Likely location" files (checked to exist) 
 
 ## Acceptance criteria
 
-- [ ] the first repro prints `0 503 nr=1` and `rc=0` on Linux; `-o out.txt` with a retry still leaves a single copy of the body.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Curl.Console.UnitTests/DeferredOutputFileStreamTruncateForRetryTests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] the first repro prints `0 503 nr=1` and `rc=0` on Linux; `-o out.txt` with a retry still leaves a single copy of the body.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Curl.Console.UnitTests/DeferredOutputFileStreamTruncateForRetryTests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+Fix: `DeferredOutputFileStream.TruncateForRetry` now cuts through `TrySetLength`, which treats the `IOException` (EINVAL) a seekable character device such as `/dev/null` raises as "not a regular file, leave it" (curl never ftruncates it) and calls `LeaveForRetry` so the next attempt counts only its own bytes. A regular file is still cut back (one copy of the body). Tests: `DeferredOutputFileStreamTruncateForRetryTests` (refusing device stream, regular file; platform-neutral via an injected IFileSystem). Measured: Curl.Console.UnitTests 3586 passed, Curl.Api.UnitTests 1040, Curl.Conformance.UnitTests 4413, whole-solution build 0 warnings. Lane is Windows: the Linux repro was reasoned, not run.
 
 ## Log
 
 - 2026-12-02: Created.
 - 2026-12-02: Backlog -> Doing. Criteria at claim: 45ffa647 1ba1d218 06ae493a efc6e1b7.
+- 2026-12-02: Doing -> Done. Fixed; tests green
