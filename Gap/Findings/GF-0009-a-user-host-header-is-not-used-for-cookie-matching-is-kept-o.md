@@ -13,8 +13,8 @@ closed:
 regression: true
 items: [behaviour:test62, behaviour:test1258, behaviour:test184, behaviour:test461]
 touches: [Curl.Protocol.Http.UnitLibrary, Curl.Protocol.Http.UnitTests, Curl.Cookies.UnitLibrary, Curl.Cookies.UnitTests]
-task: BL-1802
-tasks: [BL-1802]
+task: BL-6306
+tasks: [BL-1802, BL-6306]
 ---
 # GF-0009 - A user Host: header is not used for cookie matching, is kept on a redirect to another host, and a lower-case 'host:' does not remove it
 
@@ -66,3 +66,4 @@ In Curl.Protocol.Http.UnitLibrary (HttpCustomHeader, HttpRequestHeadFormatter) a
 - 2026-10-08_1731: Filed BL-1802.
 - 2026-10-08_2029: Closed: run 2026-10-08_2029 measured every item as match or excluded.
 - 2026-12-03_1440: Reopened as a regression: run 2026-12-03_1440 measured behaviour:test62, behaviour:test1258, behaviour:test461 as gap again on windows.
+- 2026-12-03_1554: Filed BL-6306.

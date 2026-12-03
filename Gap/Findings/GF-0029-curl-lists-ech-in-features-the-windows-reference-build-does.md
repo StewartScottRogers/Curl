@@ -13,8 +13,8 @@ closed:
 regression: true
 items: [features:ECH]
 touches: [Curl.Cli.UnitLibrary, Curl.Cli.UnitTests]
-task: BL-1822
-tasks: [BL-1822]
+task: BL-6320
+tasks: [BL-1822, BL-6320]
 ---
 # GF-0029 - Curl lists ECH in Features; the Windows reference build does not
 
@@ -66,3 +66,4 @@ In Curl.Cli.UnitLibrary/CurlVersionText.cs, make FeaturesLine platform-specific 
 - 2026-10-08_1731: Filed BL-1822.
 - 2026-10-10_0657: Closed: run 2026-10-10_0657 measured every item as match or excluded.
 - 2026-12-03_1440: Reopened as a regression: run 2026-12-03_1440 measured features:ECH as gap again on windows.
+- 2026-12-03_1554: Filed BL-6320.

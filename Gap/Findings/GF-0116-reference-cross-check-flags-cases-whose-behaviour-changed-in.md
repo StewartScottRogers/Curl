@@ -13,8 +13,8 @@ closed:
 regression: false
 items: [behaviour:test1041, behaviour:test1877, behaviour:test2429, behaviour:test2918, behaviour:test319, behaviour:test33]
 touches: [Curl.Conformance.UnitLibrary, Curl.Conformance.UnitTests]
-task:
-tasks: []
+task: BL-6333
+tasks: [BL-6333]
 ---
 # GF-0116 - Reference cross-check flags cases whose behaviour changed in curl 8.23.0, because the Windows reference curl is 8.22.0 and still behaves the old way
 
@@ -37,3 +37,4 @@ No change to Curl's product code: Curl already does what upstream 8.23.0's case 
 ## Log
 
 - 2026-12-03_1440: Opened by gap-behaviour.
+- 2026-12-03_1554: Filed BL-6333.

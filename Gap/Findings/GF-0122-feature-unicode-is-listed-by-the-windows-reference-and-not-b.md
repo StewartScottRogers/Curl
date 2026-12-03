@@ -13,8 +13,8 @@ closed:
 regression: false
 items: [features:Unicode]
 touches: [Curl.Authentication.UnitLibrary, Curl.Authentication.UnitTests, Curl.Cli.UnitLibrary, Curl.Cli.UnitTests]
-task:
-tasks: []
+task: BL-6339
+tasks: [BL-6339]
 ---
 # GF-0122 - Feature Unicode is listed by the Windows reference and not by Curl's Windows Features line
 
@@ -37,3 +37,4 @@ Explained by ADR-0737: Unicode stays off until Curl's --aws-sigv4 signs a non-AS
 ## Log
 
 - 2026-12-03_1440: Opened by gap-features.
+- 2026-12-03_1554: Filed BL-6339.

@@ -13,8 +13,8 @@ closed:
 regression: false
 items: [features:SSLS-EXPORT]
 touches: []
-task:
-tasks: []
+task: BL-6338
+tasks: [BL-6338]
 ---
 # GF-0121 - Feature SSLS-EXPORT is listed by the docs and missing from Curl's Features line on Windows
 
@@ -37,3 +37,4 @@ No Curl change is indicated on Windows. Explained by ADR-0519 (SSLS-EXPORT is of
 ## Log
 
 - 2026-12-03_1440: Opened by gap-features.
+- 2026-12-03_1554: Filed BL-6338.

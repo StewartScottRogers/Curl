@@ -13,8 +13,8 @@ closed:
 regression: false
 items: [features:NTLM_WB]
 touches: [Curl.Ntlm.UnitLibrary, Curl.Ntlm.UnitTests, Curl.Cli.UnitLibrary, Curl.Cli.UnitTests]
-task:
-tasks: []
+task: BL-6337
+tasks: [BL-6337]
 ---
 # GF-0120 - Feature NTLM_WB is listed by the docs and not served by Curl
 
@@ -37,3 +37,4 @@ Hand-build the winbind NTLM helper protocol (the ntlm_auth helper that curl's nt
 ## Log
 
 - 2026-12-03_1440: Opened by gap-features.
+- 2026-12-03_1554: Filed BL-6337.

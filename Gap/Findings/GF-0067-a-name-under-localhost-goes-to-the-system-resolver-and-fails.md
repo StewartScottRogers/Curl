@@ -13,8 +13,8 @@ closed:
 regression: true
 items: [behaviour:test389]
 touches: [Curl.Networking.UnitLibrary, Curl.Networking.UnitTests]
-task: BL-2113
-tasks: [BL-2113]
+task: BL-6324
+tasks: [BL-2113, BL-6324]
 ---
 # GF-0067 - A name under .localhost goes to the system resolver and fails with exit 6, where curl resolves it to 127.0.0.1 and ::1
 
@@ -61,3 +61,4 @@ In Curl.Networking.UnitLibrary, change SystemDnsResolver.ResolveAsync (the produ
 - 2026-10-12_1039: Filed BL-2113.
 - 2026-10-12_2042: Closed: run 2026-10-12_2042 measured every item as match or excluded.
 - 2026-12-03_1440: Reopened as a regression: run 2026-12-03_1440 measured behaviour:test389 as gap again on windows.
+- 2026-12-03_1554: Filed BL-6324.

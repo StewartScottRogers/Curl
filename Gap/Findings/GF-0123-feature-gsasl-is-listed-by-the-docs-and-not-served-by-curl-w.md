@@ -13,8 +13,8 @@ closed:
 regression: false
 items: [features:gsasl]
 touches: [Curl.Authentication.UnitLibrary, Curl.Authentication.UnitTests, Curl.Original.Protocol.Imap.UnitLibrary, Curl.Original.Protocol.Imap.UnitTests, Curl.Original.Protocol.Pop3.UnitLibrary, Curl.Original.Protocol.Pop3.UnitTests, Curl.Cli.UnitLibrary, Curl.Cli.UnitTests]
-task:
-tasks: []
+task: BL-6340
+tasks: [BL-6340]
 ---
 # GF-0123 - Feature gsasl is listed by the docs and not served by Curl, which answers SCRAM with not builtin
 
@@ -37,3 +37,4 @@ Explained by ADR-0021 (SCRAM through libgsasl; Curl answers SCRAM with not built
 ## Log
 
 - 2026-12-03_1440: Opened by gap-features.
+- 2026-12-03_1554: Filed BL-6340.

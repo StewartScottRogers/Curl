@@ -13,8 +13,8 @@ closed:
 regression: true
 items: [behaviour:test60, behaviour:test98, behaviour:test1068, behaviour:test1069, behaviour:test1072, behaviour:test1073]
 touches: [Curl.Protocol.Http.UnitLibrary, Curl.Protocol.Http.UnitTests, Curl.Console, Curl.Console.UnitTests]
-task: BL-2075
-tasks: [BL-1800, BL-2003, BL-2075]
+task: BL-6305
+tasks: [BL-1800, BL-2003, BL-2075, BL-6305]
 ---
 # GF-0007 - -T - (stdin) is read whole and sent with Content-Length, not chunked; no Expect: 100-continue, and no exit 25 under HTTP/1.0
 
@@ -68,3 +68,4 @@ In Curl.Protocol.Http.UnitLibrary (HttpRequestFraming, HttpRequestBodyWriter), t
 - 2026-10-11_1029: Filed BL-2075.
 - 2026-10-13_1406: Closed: run 2026-10-13_1406 measured every item as match or excluded.
 - 2026-12-03_1440: Reopened as a regression: run 2026-12-03_1440 measured behaviour:test60, behaviour:test98, behaviour:test1068, behaviour:test1072, behaviour:test1073 as gap again on windows.
+- 2026-12-03_1554: Filed BL-6305.

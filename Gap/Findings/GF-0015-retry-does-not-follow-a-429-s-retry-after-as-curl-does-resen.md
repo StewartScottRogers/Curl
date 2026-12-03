@@ -13,8 +13,8 @@ closed:
 regression: true
 items: [behaviour:test366, behaviour:test1633, behaviour:test1634]
 touches: [Curl.Console, Curl.Console.UnitTests]
-task: BL-2008
-tasks: [BL-1808, BL-2008]
+task: BL-6310
+tasks: [BL-1808, BL-2008, BL-6310]
 ---
 # GF-0015 - --retry does not follow a 429's Retry-After as curl does (resend, --fail, --retry-max-time warning)
 
@@ -67,3 +67,4 @@ In Curl.Console's retry loop: on a 429 with Retry-After, keep the 429's output w
 - 2026-10-10_0756: Filed BL-2008.
 - 2026-10-11_0936: Closed: run 2026-10-11_0936 measured every item as match or excluded.
 - 2026-12-03_1440: Reopened as a regression: run 2026-12-03_1440 measured behaviour:test366 as gap again on windows.
+- 2026-12-03_1554: Filed BL-6310.

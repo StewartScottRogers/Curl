@@ -13,8 +13,8 @@ closed:
 regression: true
 items: [behaviour:test1629, behaviour:test2015]
 touches: [Curl.Cookies.UnitLibrary, Curl.Cookies.UnitTests]
-task: BL-1803
-tasks: [BL-1803]
+task: BL-6307
+tasks: [BL-1803, BL-6307]
 ---
 # GF-0010 - A cookie set for a trailing-dot public suffix is sent, and a -b name=value cookie follows a redirect to another host
 
@@ -66,3 +66,4 @@ In Curl.Cookies.UnitLibrary: strip a trailing dot from both the Domain attribute
 - 2026-10-08_1731: Filed BL-1803.
 - 2026-10-10_0657: Closed: run 2026-10-10_0657 measured every item as match or excluded.
 - 2026-12-03_1440: Reopened as a regression: run 2026-12-03_1440 measured behaviour:test1629 as gap again on windows.
+- 2026-12-03_1554: Filed BL-6307.

@@ -13,8 +13,8 @@ closed:
 regression: true
 items: [behaviour:test1489]
 touches: [Curl.Cli.UnitLibrary, Curl.Cli.UnitTests, Curl.Console, Curl.Console.UnitTests]
-task: BL-1815
-tasks: [BL-1815]
+task: BL-6316
+tasks: [BL-1815, BL-6316]
 ---
 # GF-0022 - -D % (headers to stderr) writes nothing
 
@@ -66,3 +66,4 @@ In Curl.Cli.UnitLibrary and Curl.Console's -D target opening, accept '%' as stde
 - 2026-10-08_1731: Filed BL-1815.
 - 2026-10-08_2029: Closed: run 2026-10-08_2029 measured every item as match or excluded.
 - 2026-12-03_1440: Reopened as a regression: run 2026-12-03_1440 measured behaviour:test1489 as gap again on windows.
+- 2026-12-03_1554: Filed BL-6316.

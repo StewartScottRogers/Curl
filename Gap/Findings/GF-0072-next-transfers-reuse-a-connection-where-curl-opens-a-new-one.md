@@ -13,8 +13,8 @@ closed:
 regression: true
 items: [behaviour:test2051, behaviour:test3225]
 touches: [Curl.Console, Curl.Console.UnitTests, Curl.Networking.UnitLibrary, Curl.Networking.UnitTests]
-task: BL-2164
-tasks: [BL-2164]
+task: BL-6325
+tasks: [BL-2164, BL-6325]
 ---
 # GF-0072 - --next transfers reuse a connection where curl opens a new one (another host name at the same --resolve address) and open one where curl reuses (only --connect-to differs)
 
@@ -59,3 +59,4 @@ Align the connection match with curl 8.22.0's. In Curl.Console's OptionGroupConn
 - 2026-10-13_1457: Filed BL-2164.
 - 2026-10-14_0904: Closed: run 2026-10-14_0904 measured every item as match or excluded.
 - 2026-12-03_1440: Reopened as a regression: run 2026-12-03_1440 measured behaviour:test2051 as gap again on windows.
+- 2026-12-03_1554: Filed BL-6325.

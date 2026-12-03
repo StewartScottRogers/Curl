@@ -13,8 +13,8 @@ closed:
 regression: false
 items: [features:CharConv]
 touches: [Curl.CharConv.UnitLibrary, Curl.CharConv.UnitTests, Curl.Cli.UnitLibrary, Curl.Cli.UnitTests]
-task:
-tasks: []
+task: BL-6334
+tasks: [BL-6334]
 ---
 # GF-0117 - Feature CharConv is listed by the docs and not served by Curl
 
@@ -37,3 +37,4 @@ Explained by ADR-0021: CharConv is EBCDIC host conversion and Curl runs only on 
 ## Log
 
 - 2026-12-03_1440: Opened by gap-features.
+- 2026-12-03_1554: Filed BL-6334.

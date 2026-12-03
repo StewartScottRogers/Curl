@@ -13,8 +13,8 @@ closed:
 regression: true
 items: [behaviour:test1221]
 touches: [Curl.Protocol.Abstractions.UnitLibrary, Curl.Protocol.Abstractions.UnitTests]
-task: BL-1817
-tasks: [BL-1817]
+task: BL-6318
+tasks: [BL-1817, BL-6318]
 ---
 # GF-0024 - --url-query passes a user's lower-case %3d through instead of normalising it to %3D
 
@@ -66,3 +66,4 @@ In Curl.Protocol.Abstractions.UnitLibrary's CurlUrl query building (used by --ur
 - 2026-10-08_1731: Filed BL-1817.
 - 2026-10-08_2029: Closed: run 2026-10-08_2029 measured every item as match or excluded.
 - 2026-12-03_1440: Reopened as a regression: run 2026-12-03_1440 measured behaviour:test1221 as gap again on windows.
+- 2026-12-03_1554: Filed BL-6318.

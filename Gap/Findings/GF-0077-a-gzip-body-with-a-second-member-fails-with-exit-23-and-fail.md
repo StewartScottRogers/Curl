@@ -13,8 +13,8 @@ closed:
 regression: true
 items: [behaviour:test2305]
 touches: [Curl.Protocol.Http.UnitLibrary, Curl.Protocol.Http.UnitTests]
-task: BL-2169
-tasks: [BL-2169]
+task: BL-6327
+tasks: [BL-2169, BL-6327]
 ---
 # GF-0077 - A gzip body with a second member fails with exit 23 and 'Failed writing received data to disk/application' where curl says 'Multi-member gzip response not supported'
 
@@ -59,3 +59,4 @@ In Curl.Protocol.Http.UnitLibrary, when HttpContentCodingDecoder finds a second 
 - 2026-10-13_1457: Filed BL-2169.
 - 2026-10-14_0904: Closed: run 2026-10-14_0904 measured every item as match or excluded.
 - 2026-12-03_1440: Reopened as a regression: run 2026-12-03_1440 measured behaviour:test2305 as gap again on windows.
+- 2026-12-03_1554: Filed BL-6327.

@@ -13,8 +13,8 @@ closed:
 regression: false
 items: [features:MultiSSL]
 touches: [Curl.Tls.UnitLibrary, Curl.Tls.UnitTests, Curl.Cli.UnitLibrary, Curl.Cli.UnitTests]
-task:
-tasks: []
+task: BL-6336
+tasks: [BL-6336]
 ---
 # GF-0119 - Feature MultiSSL is listed by the docs and Curl has no runtime choice between TLS backends
 
@@ -37,3 +37,4 @@ Explained by ADR-0021 (MultiSSL names several TLS backends to choose from; Curl 
 ## Log
 
 - 2026-12-03_1440: Opened by gap-features.
+- 2026-12-03_1554: Filed BL-6336.

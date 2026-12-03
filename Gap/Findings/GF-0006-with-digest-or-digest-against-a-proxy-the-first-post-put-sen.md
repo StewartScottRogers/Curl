@@ -13,8 +13,8 @@ closed:
 regression: true
 items: [behaviour:test88, behaviour:test175, behaviour:test177, behaviour:test245, behaviour:test246, behaviour:test1001, behaviour:test1002, behaviour:test1284, behaviour:test1285, behaviour:test2058, behaviour:test2059, behaviour:test2060, behaviour:test2067, behaviour:test2068, behaviour:test2069]
 touches: [Curl.Protocol.Http.UnitLibrary, Curl.Protocol.Http.UnitTests]
-task: BL-2002
-tasks: [BL-1799, BL-2002]
+task: BL-6304
+tasks: [BL-1799, BL-2002, BL-6304]
 ---
 # GF-0006 - With --digest (or Digest against a proxy), the first POST/PUT sends its body instead of Content-Length: 0
 
@@ -67,3 +67,4 @@ In Curl.Protocol.Http.UnitLibrary, when --digest is chosen for the origin or the
 - 2026-10-10_0756: Filed BL-2002.
 - 2026-10-11_0936: Closed: run 2026-10-11_0936 measured every item as match or excluded.
 - 2026-12-03_1440: Reopened as a regression: run 2026-12-03_1440 measured behaviour:test177 as gap again on windows.
+- 2026-12-03_1554: Filed BL-6304.

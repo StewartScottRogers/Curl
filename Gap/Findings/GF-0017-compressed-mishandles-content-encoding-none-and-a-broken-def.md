@@ -13,8 +13,8 @@ closed:
 regression: true
 items: [behaviour:test223, behaviour:test328]
 touches: [Curl.Protocol.Http.UnitLibrary, Curl.Protocol.Http.UnitTests]
-task: BL-1810
-tasks: [BL-1810]
+task: BL-6312
+tasks: [BL-1810, BL-6312]
 ---
 # GF-0017 - --compressed mishandles 'Content-Encoding: none' and a broken deflate header
 
@@ -66,3 +66,4 @@ In Curl.Protocol.Http.UnitLibrary's HttpContentCoding / HttpContentDecoder: trea
 - 2026-10-08_1731: Filed BL-1810.
 - 2026-10-08_2029: Closed: run 2026-10-08_2029 measured every item as match or excluded.
 - 2026-12-03_1440: Reopened as a regression: run 2026-12-03_1440 measured behaviour:test223, behaviour:test328 as gap again on windows.
+- 2026-12-03_1554: Filed BL-6312.

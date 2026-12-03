@@ -13,8 +13,8 @@ closed:
 regression: true
 items: [behaviour:test338, behaviour:test1421, behaviour:test1134, behaviour:test48, behaviour:test1418, behaviour:test1419, behaviour:test435, behaviour:test1074, behaviour:test1479, behaviour:test471]
 touches: [Curl.Console, Curl.Console.UnitTests, Curl.Conformance.UnitLibrary, Curl.Conformance.UnitTests]
-task: BL-2073
-tasks: [BL-1795, BL-1998, BL-2073]
+task: BL-6302
+tasks: [BL-1795, BL-1998, BL-2073, BL-6302]
 ---
 # GF-0002 - In process, Curl opens a new connection for every request, so connection-reuse cases see [DISCONNECT], local port -1 and the wrong verdict for the second response
 
@@ -68,3 +68,4 @@ In Curl.Console, make InProcessCurl.RunAsync create a run ConnectionCache and pa
 - 2026-10-11_1029: Filed BL-2073.
 - 2026-10-11_1950: Closed: run 2026-10-11_1950 measured every item as match or excluded.
 - 2026-12-03_1440: Reopened as a regression: run 2026-12-03_1440 measured behaviour:test435 as gap again on windows.
+- 2026-12-03_1554: Filed BL-6302.

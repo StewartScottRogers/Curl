@@ -13,8 +13,8 @@ closed:
 regression: true
 items: [behaviour:test214]
 touches: [Curl.Cli.UnitLibrary, Curl.Cli.UnitTests, Curl.Core.UnitLibrary, Curl.Core.UnitTests]
-task: BL-1996
-tasks: [BL-1996]
+task: BL-6323
+tasks: [BL-1996, BL-6323]
 ---
 # GF-0066 - A backslash in a URL path is sent as '/', where curl sends it as written
 
@@ -64,3 +64,4 @@ In Curl.Cli.UnitLibrary's URL globbing (ADR-0032), unescape only the glob charac
 - 2026-10-10_0756: Filed BL-1996.
 - 2026-10-11_0936: Closed: run 2026-10-11_0936 measured every item as match or excluded.
 - 2026-12-03_1440: Reopened as a regression: run 2026-12-03_1440 measured behaviour:test214 as gap again on windows.
+- 2026-12-03_1554: Filed BL-6323.

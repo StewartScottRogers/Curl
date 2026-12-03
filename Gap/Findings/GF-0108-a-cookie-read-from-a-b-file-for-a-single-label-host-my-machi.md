@@ -13,8 +13,8 @@ closed:
 regression: false
 items: [behaviour:test2582]
 touches: [Curl.Cookies.UnitLibrary, Curl.Cookies.UnitTests]
-task: BL-6261
-tasks: [BL-6261]
+task: BL-6330
+tasks: [BL-6261, BL-6330]
 ---
 # GF-0108 - A cookie read from a -b file for a single-label host (my-machine) is dropped as a public suffix and never sent
 
@@ -39,3 +39,4 @@ In Curl.Cookies.UnitLibrary, change CookieStore.IsSetOnPublicSuffix and PublicSu
 
 - 2026-12-02_1655: Opened by gap-behaviour.
 - 2026-12-02_1821: Filed BL-6261.
+- 2026-12-03_1554: Filed BL-6330.

@@ -13,8 +13,8 @@ closed:
 regression: true
 items: [behaviour:test194]
 touches: [Curl.Protocol.Http.UnitLibrary, Curl.Protocol.Http.UnitTests]
-task: BL-1820
-tasks: [BL-1820]
+task: BL-6319
+tasks: [BL-1820, BL-6319]
 ---
 # GF-0027 - -C N --fail against a 416 whose Content-Range says the file is complete exits 22 instead of 0
 
@@ -66,3 +66,4 @@ In Curl.Protocol.Http.UnitLibrary's HttpDownloadConditions / HttpContentRange: t
 - 2026-10-08_1731: Filed BL-1820.
 - 2026-10-08_2029: Closed: run 2026-10-08_2029 measured every item as match or excluded.
 - 2026-12-03_1440: Reopened as a regression: run 2026-12-03_1440 measured behaviour:test194 as gap again on windows.
+- 2026-12-03_1554: Filed BL-6319.

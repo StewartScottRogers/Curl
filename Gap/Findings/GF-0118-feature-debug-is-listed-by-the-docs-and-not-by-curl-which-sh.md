@@ -13,8 +13,8 @@ closed:
 regression: false
 items: [features:Debug]
 touches: []
-task:
-tasks: []
+task: BL-6335
+tasks: [BL-6335]
 ---
 # GF-0118 - Feature Debug is listed by the docs and not by Curl, which ships a release build
 
@@ -37,3 +37,4 @@ No Curl change is indicated. Explained by ADR-0021 (a debug build of libcurl; Cu
 ## Log
 
 - 2026-12-03_1440: Opened by gap-features.
+- 2026-12-03_1554: Filed BL-6335.

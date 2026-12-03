@@ -13,8 +13,8 @@ closed:
 regression: true
 items: [behaviour:test268]
 touches: [Curl.Cli.UnitLibrary, Curl.Cli.UnitTests]
-task: BL-1814
-tasks: [BL-1814]
+task: BL-6315
+tasks: [BL-1814, BL-6315]
 ---
 # GF-0021 - --variable ... {{name:json}} encodes a Unicode string differently (stderr)
 
@@ -66,3 +66,4 @@ In Curl.Cli.UnitLibrary's --variable / --expand-* expansion, make the ':json' fu
 - 2026-10-08_1731: Filed BL-1814.
 - 2026-10-10_0657: Closed: run 2026-10-10_0657 measured every item as match or excluded.
 - 2026-12-03_1440: Reopened as a regression: run 2026-12-03_1440 measured behaviour:test268 as gap again on windows.
+- 2026-12-03_1554: Filed BL-6315.
