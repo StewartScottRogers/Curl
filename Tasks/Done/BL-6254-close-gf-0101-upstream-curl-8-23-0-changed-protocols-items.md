@@ -8,7 +8,7 @@ depends-on: []
 touches: []
 requirement: none
 created: 2026-12-02
-completed:
+completed: 2026-12-03
 ---
 # BL-6254 — Close GF-0101: Upstream curl 8.23.0 changed protocols items
 
@@ -39,13 +39,21 @@ Bring these items to Curl when the target moves to 8.23.0.
 
 ## Acceptance criteria
 
-- [ ] `protocols:smb`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
-- [ ] `protocols:smbs`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
-- [ ] `dotnet build -warnaserror` is clean and the fast tests (`dotnet test --filter "TestCategory!=Integration"`) are green.
-- [ ] When an option is added or changed, `curl --ai-help` is kept right (CLAUDE.md).
+- [x] `protocols:smb`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
+- [x] `protocols:smbs`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
+- [x] `dotnet build -warnaserror` is clean and the fast tests (`dotnet test --filter "TestCategory!=Integration"`) are green.
+- [x] When an option is added or changed, `curl --ai-help` is kept right (CLAUDE.md).
 
 ## Notes
+
+The change landed in BL-6189 (982b72d5d9, ADR-1528): CommandLineProtocolSet.DroppedSchemes removes smb and smbs. Measured on 2026-12-03 with the built curl.exe, with and without CURL_EXTENSIONS=0, `-V` prints:
+
+`Protocols: dict file ftp ftps gopher gophers http https imap imaps ipfs ipns ldap ldaps mqtt mqtts pop3 pop3s rtsp scp sftp smtp smtps telnet tftp ws wss`
+
+Pinned by CurlVersionTextTests.Lines_AnyPlatform_ProtocolsLineListsNeitherSmbNorSmbs and Smb823ProtoTests in Curl.Cli.UnitTests (4612 passed). No option added or changed, so --ai-help is unchanged. No code changed in this task.
 
 ## Log
 
 - 2026-12-02: Created.
+- 2026-12-03: Backlog -> Doing. Criteria at claim: 396dfd9e 90046669 1fd5de8c 28346828.
+- 2026-12-03: Doing -> Done. Landed in BL-6189; verified
