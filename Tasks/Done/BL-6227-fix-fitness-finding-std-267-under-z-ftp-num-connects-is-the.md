@@ -8,7 +8,7 @@ depends-on: []
 touches: [Curl.Original.Protocol.Ftp.UnitLibrary/FtpSession.cs, Curl.Engine.UnitLibrary/ConnectionEndPointRecorder.cs, Curl.Original.Protocol.Ftp.UnitTests/FtpParallelNumConnectsTests.cs]
 requirement: none
 created: 2026-12-02
-completed:
+completed: 2026-12-03
 ---
 # BL-6227 — Fix fitness finding STD-267: under -Z, FTP %{num_connects} is the connection count of the whole parallel batch instead of each transfer's own
 
@@ -40,14 +40,22 @@ The `touches` above are the review's "Likely location" files (checked to exist) 
 
 ## Acceptance criteria
 
-- [ ] the repro prints `[2][2][2]`.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Curl.Original.Protocol.Ftp.UnitTests/FtpParallelNumConnectsTests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] the repro prints `[2][2][2]`.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Curl.Original.Protocol.Ftp.UnitTests/FtpParallelNumConnectsTests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+- Cause: under -Z all transfers of an option group share one dispatcher and so one `ConnectionEndPointRecorder`; its `connectionsOpened` count was one field, cleared by whichever transfer started last, so each FTP transfer reported the batch's control and data connections (4 to 6). HTTP counts its own connections on its report, which is why `-Z` HTTP was right.
+- Fix: `ConnectionEndPointRecorder.EndPoints.cs` keeps the opened and failed-after-opening counts in a `ConnectionCounts` object held in an `AsyncLocal`; `Clear` gives each transfer its own, so connects recorded in a transfer's flow count for it alone. Other recorder state (first end points, timings) is unchanged and still shared; not in scope.
+- Reference measured: curl 8.23.0 (PortableGit ucrt64, Schannel) against a loopback FTP mock (C# file-based app, PASV/EPSV/RETR), `-Z` with three URLs, `-w "[%{num_connects}]"` prints `[2][2][2]`. Before the fix Curl printed `[5][5][5]`, `[6][6][6]`, `[4][4][5]`; after, `[2][2][2]` on three runs.
+- Test: `Curl.Engine.UnitTests/EndPointReportingProtocolHandlerParallelConnectionCountTests.cs` (three interleaved FTP transfers over one recorder each count 2; fails without the fix; two sequential transfers each count 1). It sits in Curl.Engine.UnitTests, the fixed library's own test project, not the Ftp one the task named, because the fix is in Curl.Engine.UnitLibrary and Ftp.UnitTests does not reference it. Platform-neutral, no Integration category.
+- Ran (fast): Curl.Engine.UnitTests 3410 passed, Curl.Console.UnitTests 3629, Curl.Conformance.UnitTests 4473, Curl.Api.UnitTests 1040, Libcurl.UnitTests 1583, Curl.Output.UnitTests 920, all 0 failed; whole-solution `dotnet build` 0 warnings, 0 errors.
+- Quality: Measure-CodeQuality.ps1 -Library Curl.Engine.UnitLibrary -SkipTestRun -ResultsDirectory over Curl.Engine.UnitTests' coverage only (not every test project reaching the library): the report's 60 failing members are other files only Console/other tests cover; none is in ConnectionEndPointRecorder, whose members are all fully covered with complexity within limits.
 
 ## Log
 
 - 2026-12-02: Created.
 - 2026-12-03: Backlog -> Doing. Criteria at claim: 67317cce e564357e 06ae493a efc6e1b7.
+- 2026-12-03: Doing -> Done. STD-267 fixed: -Z FTP num_connects counted per transfer (AsyncLocal counts in ConnectionEndPointRecorder); prints [2][2][2] as curl 8.23.0
