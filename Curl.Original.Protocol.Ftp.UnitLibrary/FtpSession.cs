@@ -2060,25 +2060,57 @@ internal sealed class FtpSession(
     /// <summary>
     /// Accepts the server's data connection while watching the control connection, as curl
     /// 8.22.0's <c>ReceivedServerConnect</c> polls both: a 4xx or 5xx reply arriving first stops
-    /// the accept (CGR-099). Bytes already read, or any other reply, leave the accept to finish.
+    /// the accept (CGR-099). Bytes already read, or any other reply, leave the accept to finish. A control
+    /// connection that ends first fails the transfer at once with exit 8 and <c>response reading failed (errno: 0)</c>
+    /// and no <c>QUIT</c>, as curl 8.23.0 measured against a server that closes after <c>150</c> (STD-265, BL-6225).
     /// </summary>
     /// <returns>The accept's result, or <see langword="null" /> when a 4xx or 5xx reply came first.</returns>
     private async ValueTask<ConnectResult?> AcceptWatchingControlAsync(IPendingConnection pending, CancellationToken cancellationToken)
     {
         using var stop = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         Task<ConnectResult> accept = pending.AcceptAsync(stop.Token).AsTask();
-        Task replied = control.HasBufferedBytes ? Task.CompletedTask : control.WaitForBytesAsync();
+        Task<bool> replied = control.HasBufferedBytes ? Task.FromResult(true) : control.WaitForBytesAsync();
         await Task.WhenAny(accept, replied).ConfigureAwait(false);
-        if (accept.IsCompleted || !control.HasBufferedNegativeReply)
+        if (accept.IsCompleted)
         {
             return await accept.ConfigureAwait(false);
         }
 
-        await stop.CancelAsync().ConfigureAwait(false);
-        await ((Task)accept).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+        // The accept has not finished, so the control connection has: it ended, or bytes arrived.
+        if (!await replied.ConfigureAwait(false))
+        {
+            throw await ControlClosedWhileAcceptingAsync(stop, accept).ConfigureAwait(false);
+        }
+
+        if (!control.HasBufferedNegativeReply)
+        {
+            return await accept.ConfigureAwait(false);
+        }
+
+        await StopAcceptingAsync(stop, accept).ConfigureAwait(false);
         return null;
     }
 
+    private static async ValueTask StopAcceptingAsync(CancellationTokenSource stop, Task<ConnectResult> accept)
+    {
+        await stop.CancelAsync().ConfigureAwait(false);
+        await ((Task)accept).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+    }
+
+    /// <summary>
+    /// Ends the accept wait for a control connection the server closed: curl 8.23.0 reports its
+    /// <c>Ctrl conn has data while waiting for data conn</c> line, then fails reading the reply with
+    /// exit 8 and no <c>QUIT</c>, <c>%{response_code}</c> 000 (STD-265, BL-6225).
+    /// </summary>
+    /// <returns>The exception carrying the transfer's result, for the caller to throw.</returns>
+    private async ValueTask<FtpControlConversationFailedException> ControlClosedWhileAcceptingAsync(CancellationTokenSource stop, Task<ConnectResult> accept)
+    {
+        await StopAcceptingAsync(stop, accept).ConfigureAwait(false);
+        context.Events.ReportInfo(FtpTransferMessages.ControlConnectionHasDataWhileAwaitingServerConnect);
+        context.Events.ReportInfo(FtpTransferMessages.ResponseReadingFailed);
+        lastReplyCode = 0;
+        return Failed(CurlExitCode.WeirdServerReply, FtpTransferMessages.ResponseReadingFailed);
+    }
     /// <summary>
     /// Reads the 4xx or 5xx reply that ends the wait for the server's data connection and
     /// sends <c>QUIT</c>: exit 10, with curl 8.22.0's partial-file message for a download whose
