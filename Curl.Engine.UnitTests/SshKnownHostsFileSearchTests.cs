@@ -77,6 +77,22 @@ public sealed class SshKnownHostsFileSearchTests
         Assert.AreEqual("h/.ssh/known_hosts", found);
     }
 
+    [TestMethod]
+    [DataRow(true, "C:\\h", "C:\\h\\.ssh\\known_hosts")]
+    [DataRow(true, null, "\\.ssh\\known_hosts")]
+    [DataRow(false, "/h", "/h/.ssh/known_hosts")]
+    [DataRow(false, null, "/.ssh/known_hosts")]
+    public void DefaultPath_HomeOrNothing_IsJoinedWithCurlsSeparator(bool runsOnWindows, string? home, string expected)
+    {
+        Diagnostics.Arrange("runs on Windows / HOME", $"{runsOnWindows} / {home ?? "null"}");
+        SshKnownHostsFileSearch search = new(name => name == "HOME" ? home : "ignored", runsOnWindows, "account");
+        string path = search.DefaultPath;
+        Diagnostics.Act("default path", path);
+
+        Diagnostics.Assert("default path", expected, path);
+        Assert.AreEqual(expected, path);
+    }
+
     private SshKnownHostsFileSearch Search(bool runsOnWindows, string accountHomeDirectory)
     {
         Diagnostics.Arrange("variables", string.Join(", ", EveryVariable.Select(pair => $"{pair.Key}={pair.Value}")));

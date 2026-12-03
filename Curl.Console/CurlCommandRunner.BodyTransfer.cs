@@ -68,17 +68,13 @@ internal sealed partial class CurlCommandRunner
 
         proxy = ToolConnectHeaderRule.ProxyForTransferOf(url, proxy);
 
-        if (await transferPerformer.ResolveSshOptionsAsync(
-                EasyOptionsFromCommandLine.TransferSettingsOf(options),
-                EasyOptionsFromCommandLine.ProtocolOf(options).Ssh,
-                url,
-                Running,
-                () => KnownHostsSearch.Find(ReadDataFile),
-                (knownHosts, missing) => UpdateLibcurlTransfer(entry => entry with { SshKnownHostsFile = knownHosts, SshKnownHostsFileMissing = missing }),
-                WriteErrorLineAsync).ConfigureAwait(false) is { } sshFailure)
-        {
-            return sshFailure;
-        }
+        TransferPerformer.ResolveSshOptions(
+            EasyOptionsFromCommandLine.TransferSettingsOf(options),
+            EasyOptionsFromCommandLine.ProtocolOf(options).Ssh,
+            url,
+            Running,
+            () => KnownHostsSearch.Find(ReadDataFile) ?? KnownHostsSearch.DefaultPath,
+            knownHosts => UpdateLibcurlTransfer(entry => entry with { SshKnownHostsFile = knownHosts }));
 
         if (outputFile is null)
         {

@@ -1,3 +1,4 @@
+using System.Text;
 using Curl.Api.Callbacks;
 using Curl.Api.Codes;
 using Curl.Api.EngineContracts;
@@ -8,6 +9,7 @@ using Curl.Api.Options;
 using Curl.Api.Options.Http;
 using Curl.Api.Options.Network;
 using Curl.Api.Options.Protocols;
+using Curl.Cookies;
 
 namespace Curl.Engine;
 
@@ -96,7 +98,7 @@ public sealed partial class ManagedCurlEngineTests
     {
         await using ManagedCurlEngine engine = new();
 
-        Assert.AreEqual(string.Empty, engine.Shared.Performer.KnownHostsFileMissingFailure.ErrorMessage);
+        Assert.AreEqual(string.Empty, (await TooLongCookieFailureOfAsync(engine))!.ErrorMessage);
     }
 
     [TestMethod]
@@ -104,8 +106,15 @@ public sealed partial class ManagedCurlEngineTests
     {
         await using ManagedCurlEngine engine = new(TimeProvider.System, null, code => $"text {(int)code}");
 
-        Assert.AreEqual("text 2", engine.Shared.Performer.KnownHostsFileMissingFailure.ErrorMessage);
+        Assert.AreEqual("text 100", (await TooLongCookieFailureOfAsync(engine))!.ErrorMessage);
     }
+
+    private static Task<Curl.Protocol.Abstractions.TransferResult?> TooLongCookieFailureOfAsync(ManagedCurlEngine engine) =>
+        engine.Shared.Performer.SetupFailureAsync(
+            CookieEngine.FromHttpOptions(new EasyHttpOptions { Cookie = "c=" + new string('a', CookieEngine.LongestCookieLine) }, new CookieStore(), Encoding.UTF8),
+            ManagedEasyTransfer.TransferSettingsOf(new EasyOptions()),
+            runsOnWindows: false,
+            _ => Task.CompletedTask);
 
     [TestMethod]
     public async Task SharedHsts_EnvironmentSetsCurlHstsHttp_LearnsOverPlainHttp()

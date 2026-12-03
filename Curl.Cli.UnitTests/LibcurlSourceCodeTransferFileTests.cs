@@ -219,47 +219,6 @@ public sealed class LibcurlSourceCodeTransferFileTests
     }
 
     [TestMethod]
-    [DataRow("--hostpubmd5|0123456789abcdef0123456789abcdef|")]
-    [DataRow("--hostpubsha256|abc=|")]
-    public void Generate_SshKnownHostsMissingWithAFingerprint_GoesOnWithoutTheLine(string fingerprint)
-    {
-        Diagnostics.Arrange("known hosts file missing", true);
-        LibcurlTransfer transfer = new(Parse(fingerprint + SftpUrl), SftpUrl) { SshKnownHostsFileMissing = true };
-
-        string source = Generate(transfer);
-
-        Diagnostics.Assert("contains KNOWNHOSTS", false, source.Contains("KNOWNHOSTS", StringComparison.Ordinal));
-        Diagnostics.Assert("contains perform line", true, source.Contains("  result = curl_easy_perform(curl);\n", StringComparison.Ordinal));
-        Assert.DoesNotContain("KNOWNHOSTS", source);
-        Assert.Contains("  result = curl_easy_perform(curl);\n", source);
-    }
-
-    [TestMethod]
-    public void Generate_SshKnownHostsMissing_StopsBeforeTheKnownHostsLineAndEndsTheTransfers()
-    {
-        LibcurlTransfer http = new(Parse(HttpUrl), HttpUrl);
-        LibcurlTransfer sftp = new(Parse("--key|k|-T|up.txt|--create-file-mode|0600|sftp://127.0.0.1:1/"), "sftp://127.0.0.1:1/")
-        {
-            UploadFile = "up.txt",
-            UploadFileSize = 5,
-            SshKnownHostsFileMissing = true,
-        };
-
-        string source = LibcurlSourceCode.Generate([http, sftp, http]);
-        Diagnostics.Act("source", source);
-
-        string expectedEnd =
-            "  result = curl_easy_perform(curl);\n\n"
-            + "  curl_easy_reset(curl);\n" + Buffer + "  curl_easy_setopt(curl, CURLOPT_URL, \"sftp://127.0.0.1:1/up.txt\");\n" + NoProgress + Agent + Upload
-            + "  curl_easy_setopt(curl, CURLOPT_SSH_PRIVATE_KEYFILE, \"k\");\n"
-            + "  curl_easy_cleanup(curl);\n  curl = NULL;\n\n  return (int)result;\n}\n/**** End of sample code ****/\n";
-        Diagnostics.Assert("source ends with", true, source.EndsWith(expectedEnd, StringComparison.Ordinal));
-        Diagnostics.Assert("curl_easy_perform count", 1, source.Split("curl_easy_perform").Length - 1);
-        Assert.EndsWith(expectedEnd, source);
-        Assert.AreEqual(1, source.Split("curl_easy_perform").Length - 1);
-    }
-
-    [TestMethod]
     public void Generate_FormNotBuilt_StopsBeforeTheMimeCallsAndDeclaresNoLaterVariables()
     {
         const string Arguments = "-H|h: v|-F|f=@nofile|-Q|PWD|--resolve|x:1:127.0.0.1|";

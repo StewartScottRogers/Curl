@@ -88,7 +88,7 @@ because each drives `CurlCommandRunner` or `CurlComposition`, which are tool-sid
 The per-transfer stores moved too (BL-2287), in `Curl.Engine`: `CookieEngine` is the cookies of
 one run, as curl's tool sets them up from `-b`, `-c` and `-j`; `HstsTransferPolicy`'s test clock
 is `FixedWallClock` and `ClockOverridingHstsStore` (a `CURL_TIME` of whole seconds, ADR-0493);
-`SshKnownHostsFileSearch` finds the known-hosts file a scp or sftp transfer checks (ADR-0122);
+`SshKnownHostsFileSearch` finds the known-hosts file a scp or sftp transfer checks (ADR-0122) and gives the default path when none is readable (BL-6267);
 `CRuntimeErrorNumbers` words a C runtime errno as `strerror` does; and `CurlErrorBuffer` cuts a
 message to curl's 255-byte error buffer (ADR-0072; `Curl.Networking` has its own internal copy).
 
@@ -183,8 +183,8 @@ running transfer is `EngineTransferState` (the attempt's watchdogs, the retry an
 looked-up credentials, the SSH options and the alt-svc cache); `Curl.Console`'s `RunningTransferState`
 derives from it and adds the tool's part. curl's easy error text comes in through the constructor's
 `easyErrorText` (`CurlEasyErrorText.Of` in production, which lives in `Libcurl/Misc/ErrorText` and which `Curl.Console` passes in), so
-`KnownHostsFileMissingFailure` is one per performer and `ResolveSshOptionsAsync` and
-`SetupFailureAsync` are instance methods. `HstsCacheFile` and `UrlEffective` (`%{url_effective}`,
+the setup steps and the numbering are instance members and `ResolveSshOptions` is static;
+`HstsCacheFile` and `UrlEffective` (`%{url_effective}`,
 which the HSTS switch line prints) moved with it. `TransferPerformerTests` and `UrlEffectiveTests`
 are in `Curl.Engine.UnitTests`; the setup tests use their own `ReadRecordingFileSystem` fake, as
 `Curl.Console.UnitTests`' `InMemoryFileSystem` uses tool-side types.
@@ -215,7 +215,7 @@ are in `Curl.Engine.UnitTests`; the setup tests use their own `ReadRecordingFile
 
 ## The protocol settings (BL-2348)
 
-`TransferContextFactory.Create` takes `EasyProtocolOptions` for FTP's `-P`, `-Q` (`Quote`, `PreQuote` behind `+` and `PostQuote` behind `-`, one list the handlers sort by prefix), `-a`, `--disable-epsv`/`--disable-eprt`, `--ftp-pret`, `--ftp-create-dirs`, `--ftp-alternative-to-user`, `--ftp-skip-pasv-ip`, `--ftp-ssl-ccc`, `--ftp-account` and `--ftp-method`, and for `--tftp-blksize` (512 is `null`, not given), `--tftp-no-options` and `-t`; `MailRequestOptionsMapping.FromCommandLine` reads the sender, recipients, `AUTH` and allow-fails from `EasySmtpOptions`; `TransferPerformer.ResolveSshOptionsAsync` and `SshOptionsMapping.Of` read the SSH keys, fingerprints, compression and `--knownhosts` from `EasySshOptions` (`--pass`, `-k`, `-s` and `-S` still from `CommandLineOptions`). `RoutingFtpProtocolHandler`, `CreateFtpProtocolHandler` and `SshKnownHostsFileSearch` read no option (ADR-0535).
+`TransferContextFactory.Create` takes `EasyProtocolOptions` for FTP's `-P`, `-Q` (`Quote`, `PreQuote` behind `+` and `PostQuote` behind `-`, one list the handlers sort by prefix), `-a`, `--disable-epsv`/`--disable-eprt`, `--ftp-pret`, `--ftp-create-dirs`, `--ftp-alternative-to-user`, `--ftp-skip-pasv-ip`, `--ftp-ssl-ccc`, `--ftp-account` and `--ftp-method`, and for `--tftp-blksize` (512 is `null`, not given), `--tftp-no-options` and `-t`; `MailRequestOptionsMapping.FromCommandLine` reads the sender, recipients, `AUTH` and allow-fails from `EasySmtpOptions`; `TransferPerformer.ResolveSshOptions` and `SshOptionsMapping.Of` read the SSH keys, fingerprints, compression and `--knownhosts` from `EasySshOptions` (`--pass`, `-k`, `-s` and `-S` still from `CommandLineOptions`). `RoutingFtpProtocolHandler`, `CreateFtpProtocolHandler` and `SshKnownHostsFileSearch` read no option (ADR-0535).
 
 ## The proxy settings (BL-2325)
 
@@ -231,7 +231,7 @@ are in `Curl.Engine.UnitTests`; the setup tests use their own `ReadRecordingFile
 
 ## The transfer settings (BL-2357)
 
-`TransferPerformer`'s setup steps (`TryParseTransferUrl`, `RefuseMalformedSetopt`, `TrySelectProxyAndCredentials`, `ResolveSshOptionsAsync`, `LoadCookieFilesAsync`, `SwitchToHttpsForHstsAsync`, `OpenAltSvcCacheAsync`, `SetupFailureAsync`, `WriteCookieJarAltSvcAndHstsFilesAsync`), `TransferContextFactory.Create`, `RedirectPolicyMapping.Of`, `HttpRequestOptionsMapping.Of` and `MailRequestOptionsMapping.FromCommandLine` take an `EngineTransferSettings` for the curl tool's own settings (`-s`, `-S`, `--fail`, `-k`, `--pass`, `--engine`, `--ech`, `-d`, `-U`, `--proto`, `--proto-redir`, the `--ssl*` level, `-l`, `--upload-flags`, `--proxy-header`, `-p`, `--unix-socket`, `--happy-eyeballs-timeout-ms` and the `-G` / `--url-query` query), which `Curl.Console` builds with `EasyOptionsFromCommandLine.TransferSettingsOf`; `--path-as-is`, `--interface` and `--connect-to` come from `EasyNetworkOptions` (ADR-0539).
+`TransferPerformer`'s setup steps (`TryParseTransferUrl`, `RefuseMalformedSetopt`, `TrySelectProxyAndCredentials`, `ResolveSshOptions`, `LoadCookieFilesAsync`, `SwitchToHttpsForHstsAsync`, `OpenAltSvcCacheAsync`, `SetupFailureAsync`, `WriteCookieJarAltSvcAndHstsFilesAsync`), `TransferContextFactory.Create`, `RedirectPolicyMapping.Of`, `HttpRequestOptionsMapping.Of` and `MailRequestOptionsMapping.FromCommandLine` take an `EngineTransferSettings` for the curl tool's own settings (`-s`, `-S`, `--fail`, `-k`, `--pass`, `--engine`, `--ech`, `-d`, `-U`, `--proto`, `--proto-redir`, the `--ssl*` level, `-l`, `--upload-flags`, `--proxy-header`, `-p`, `--unix-socket`, `--happy-eyeballs-timeout-ms` and the `-G` / `--url-query` query), which `Curl.Console` builds with `EasyOptionsFromCommandLine.TransferSettingsOf`; `--path-as-is`, `--interface` and `--connect-to` come from `EasyNetworkOptions` (ADR-0539).
 
 ## The last Curl.Cli types in the mappings and lookups (BL-2358)
 

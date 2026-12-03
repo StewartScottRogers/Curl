@@ -889,8 +889,7 @@ internal sealed partial class CurlCommandRunner(
     /// the options: a resumed <c>-o</c> file, a <c>-T</c> or <c>-D</c> file that cannot be opened,
     /// a <c>--create-dirs</c> directory that cannot be created, an IPFS URL that cannot be
     /// rewritten or asked for its remote name, and an <c>--interface</c> value or <c>--ech</c> mode
-    /// libcurl refuses when curl sets it. An SSH transfer with no known-hosts file ends the run too,
-    /// through the performer's own <see cref="TransferPerformer.KnownHostsFileMissingFailure" />.
+    /// libcurl refuses when curl sets it.
     /// </summary>
     private static readonly HashSet<TransferResult> RunEndingFailures = new(ReferenceEqualityComparer.Instance)
     {

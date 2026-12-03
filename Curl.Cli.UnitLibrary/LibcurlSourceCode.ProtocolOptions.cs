@@ -101,7 +101,7 @@ public static partial class LibcurlSourceCode
         AddStringIf(lines, "CURLOPT_SSH_HOST_PUBLIC_KEY_MD5", options.SshHostPublicKeyMd5);
         AddStringIf(lines, "CURLOPT_SSH_HOST_PUBLIC_KEY_SHA256", options.SshHostPublicKeySha256);
         AddIf(lines, options.SshCompression, SetoptOn("CURLOPT_SSH_COMPRESSION"));
-        lines.AddRange(KnownHostsLines(transfer, variables));
+        lines.AddRange(KnownHostsLines(transfer));
         return lines;
     }
 

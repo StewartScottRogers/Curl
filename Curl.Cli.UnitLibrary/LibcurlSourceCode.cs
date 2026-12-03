@@ -116,8 +116,7 @@ public static partial class LibcurlSourceCode
 
     /// <summary>
     /// Builds the source file for the transfers performed, in the order they were performed, with what the
-    /// console learnt about each transfer's files and setup. A transfer whose <c>CURLOPT_SSH_KNOWNHOSTS</c> curl's
-    /// tool fails to set (<see cref="LibcurlTransfer.SshKnownHostsFileMissing" />) or whose <c>-F</c> form cannot
+    /// console learnt about each transfer's files and setup. A transfer whose <c>-F</c> form cannot
     /// be built ends the transfers at that option, and one whose <c>-T</c> file cannot be opened ends them after
     /// its option lines, all without its list of options or <c>curl_easy_perform</c>; one that ended before any
     /// option was set writes nothing, and one performed with no option set only its <c>curl_easy_perform</c>

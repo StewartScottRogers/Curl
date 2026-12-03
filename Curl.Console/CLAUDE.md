@@ -455,16 +455,16 @@ each `CURLMSG_DONE` with `curl_multi_info_read`, removing the handle and handing
 call on the multi handle holds one gate, and an attempt about to add wakes the loop's poll. No connection limit
 is set on the multi handle, so `ParallelTransferQueue` and `ParallelHostQueue` still decide when a transfer
 starts (ADR-0628, BL-2453). `CurlComposition.CreateRunner` builds the engine; a
-runner given none makes one on its own clock. Both hand it `Libcurl`'s `CurlEasyErrorText.Of` (`curl_easy_strerror`'s table, BL-2450) for the text its known-hosts and cookie-line failures carry.
+runner given none makes one on its own clock. Both hand it `Libcurl`'s `CurlEasyErrorText.Of` (`curl_easy_strerror`'s table, BL-2450) for the text its cookie-line failures carry.
 It also owns the per-transfer setup libcurl does before it connects (`TransferPerformer.Setup.cs`,
 BL-2283): the URL parse and its refusals (`TryParseTransferUrl`, `ReportUrlRejected`,
 `ParsedUrlRefusal`), the `--interface` and `--ech` setopt refusals (`RefuseMalformedSetopt`), the
 scheme, proxy and credential choice (`TrySelectProxyAndCredentials`), the SSH options and the
-known-hosts check (`ResolveSshOptionsAsync`), the `-b` files (`LoadCookieFilesAsync`), the HSTS
+known-hosts choice (`ResolveSshOptions`, static: a missing file is no failure, curl 8.23.0 connects first, BL-6267), the `-b` files (`LoadCookieFilesAsync`), the HSTS
 upgrade (`SwitchToHttpsForHstsAsync`), the alt-svc cache (`OpenAltSvcCacheAsync`), the setup
 failures (`SetupFailureAsync`: the too-long `-b` string, `--engine`), and the `-c` jar, alt-svc and
 HSTS write-back libcurl does at cleanup (`WriteCookieJarAltSvcAndHstsFilesAsync`). Its run-ending
-failures (`KnownHostsFileMissingFailure`, one per performer, and the static `InterfaceSetoptFailure` and `EchSetoptFailure`) are
+failures (the static `InterfaceSetoptFailure` and `EchSetoptFailure`) are
 compared by reference in the runner. A step that writes to standard error does it through a
 delegate the runner passes (`WriteErrorLineAsync`, its wrapped warning writer), `-c -` prints the
 jar to the stream the runner's `jarPrintTarget` gives, and an attempt's body and header bytes go to

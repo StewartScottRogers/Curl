@@ -61,21 +61,6 @@ internal sealed partial class TransferPerformer
     /// <summary>curl 8.21.0's message for a host longer than <see cref="MaximumHostLength" />.</summary>
     internal const string TooLongHostnameMessage = "Too long hostname (maximum is 65535)";
 
-    /// <summary>The line curl 8.21.0 prints before exit 2 when an SSH transfer has no known-hosts file.</summary>
-    internal const string KnownHostsFileMissingLine = "curl: Could not find a known_hosts file";
-
-    /// <summary>The warning curl 8.21.0 prints instead when a host key fingerprint was given.</summary>
-    internal const string KnownHostsFileMissingWarning = "Warning: Could not find a known_hosts file";
-
-    /// <summary>
-    /// The result of an <c>scp</c> or <c>sftp</c> transfer with no <c>-k</c>, no <c>--knownhosts</c>, no
-    /// host key fingerprint and no known-hosts file to be found: exit 2 with curl's text for it, before
-    /// any connection, measured on curl 8.21.0 (BL-576 Notes). It is compared by reference, so that
-    /// the runner stops before the remaining URLs, as curl does.
-    /// </summary>
-    internal TransferResult KnownHostsFileMissingFailure { get; } =
-        TransferResult.Failure(CurlExitCode.FailedInit, easyErrorText(CurlExitCode.FailedInit));
-
     /// <summary>
     /// The result of a transfer whose <c>--interface</c> value libcurl refuses when curl sets it
     /// (<c>CURLOPT_INTERFACE</c>, option 10062, 0x274e): exit 43 with curl 8.21.0's message, before
@@ -253,46 +238,35 @@ internal sealed partial class TransferPerformer
 
     /// <summary>
     /// Sets <see cref="EngineTransferState.Ssh" /> for an <c>scp</c> or <c>sftp</c> transfer, resolving its
-    /// known-hosts file as curl 8.21.0's tool does (ADR-0122): none under <c>-k</c>, whatever
-    /// <c>--knownhosts</c> says; else the <c>--knownhosts</c> file; else <paramref name="findKnownHostsFile" />'s.
-    /// When none is found, a <c>--hostpubmd5</c> or <c>--hostpubsha256</c> fingerprint lets the transfer
-    /// go on after <see cref="KnownHostsFileMissingWarning" /> (hidden by <c>-s</c>); without one,
-    /// <see cref="KnownHostsFileMissingLine" /> (hidden by <c>-s</c> unless <c>-S</c>) and
-    /// <see cref="KnownHostsFileMissingFailure" /> end the run before any connection (measured 2026-09-29,
-    /// BL-576 Notes). Any other scheme is left without SSH options.
+    /// known-hosts file as curl 8.23.0's tool does: none under <c>-k</c>, whatever <c>--knownhosts</c> says;
+    /// else the <c>--knownhosts</c> file; else <paramref name="chooseKnownHostsFile" />'s, which is a file it
+    /// found or else the default path. A missing file stops nothing here: the transfer connects, so a refused
+    /// connection exits 7, and the SSH handler reports the unreadable file once the host key is to be checked
+    /// (measured 2026-12-02 against curl 8.23.0, BL-6267; curl 8.21.0 exited 2 before any connection, BL-576).
+    /// Any other scheme is left without SSH options.
     /// </summary>
-    /// <param name="settings">The tool settings, for <c>-k</c>, <c>-s</c>, <c>-S</c> and <c>--pass</c>.</param>
+    /// <param name="settings">The tool settings, for <c>-k</c> and <c>--pass</c>.</param>
     /// <param name="ssh">The option group's SSH options: the keys, the host key fingerprints, compression and <c>--knownhosts</c>.</param>
     /// <param name="url">The URL to transfer.</param>
     /// <param name="state">The running transfer, which keeps the SSH options.</param>
-    /// <param name="findKnownHostsFile">Finds the default known-hosts file, or gives <see langword="null" />.</param>
-    /// <param name="recordKnownHostsFile">Records the file chosen, and whether it is missing, for <c>--libcurl</c>.</param>
-    /// <param name="writeErrorLine">Writes a line to standard error.</param>
-    /// <returns><see cref="KnownHostsFileMissingFailure" />, or <see langword="null" /> to go on.</returns>
-    internal async Task<TransferResult?> ResolveSshOptionsAsync(
+    /// <param name="chooseKnownHostsFile">Gives the known-hosts file curl uses when none was named: one it found, or the default path.</param>
+    /// <param name="recordKnownHostsFile">Records the file chosen, for <c>--libcurl</c>.</param>
+    internal static void ResolveSshOptions(
         EngineTransferSettings settings,
         EasySshOptions ssh,
         CurlUrl url,
         EngineTransferState state,
-        Func<string?> findKnownHostsFile,
-        Action<string?, bool> recordKnownHostsFile,
-        Func<string, Task> writeErrorLine)
+        Func<string> chooseKnownHostsFile,
+        Action<string?> recordKnownHostsFile)
     {
         if (!SshOptionsMapping.IsSshScheme(url.Scheme))
         {
-            return null;
+            return;
         }
 
-        string? knownHosts = settings.Insecure ? null : ssh.KnownHostsFile ?? findKnownHostsFile();
-        bool missing = knownHosts is null && !settings.Insecure;
-        recordKnownHostsFile(knownHosts, missing);
-        if (missing && await ReportKnownHostsFileMissingAsync(settings, ssh, writeErrorLine).ConfigureAwait(false) is { } failure)
-        {
-            return failure;
-        }
-
+        string? knownHosts = settings.Insecure ? null : ssh.KnownHostsFile ?? chooseKnownHostsFile();
+        recordKnownHostsFile(knownHosts);
         state.Ssh = SshOptionsMapping.Of(ssh, settings.Passphrase, knownHosts);
-        return null;
     }
 
     /// <summary>
@@ -475,36 +449,6 @@ internal sealed partial class TransferPerformer
 
         await HstsCacheFile.WriteAsync(http, hsts, fileSystem, runsOnWindows).ConfigureAwait(false);
     }
-
-    /// <summary>
-    /// Reports that an SSH transfer checked by known hosts has no known-hosts file, for
-    /// <see cref="ResolveSshOptionsAsync" />: <see cref="KnownHostsFileMissingWarning" />, unless <c>-s</c>,
-    /// when a host key fingerprint was given, and otherwise <see cref="KnownHostsFileMissingLine" />, unless
-    /// <c>-s</c> without <c>-S</c>, and <see cref="KnownHostsFileMissingFailure" />.
-    /// </summary>
-    /// <param name="settings">The tool settings, for <c>-s</c> and <c>-S</c>.</param>
-    /// <param name="ssh">The option group's SSH options, for the host key fingerprints.</param>
-    /// <param name="writeErrorLine">Writes a line to standard error.</param>
-    /// <returns><see cref="KnownHostsFileMissingFailure" />, or <see langword="null" /> when the transfer goes on.</returns>
-    private async Task<TransferResult?> ReportKnownHostsFileMissingAsync(EngineTransferSettings settings, EasySshOptions ssh, Func<string, Task> writeErrorLine)
-    {
-        if (ssh.HostPublicKeyMd5 is not null || ssh.HostPublicKeySha256 is not null)
-        {
-            await WriteUnlessHiddenAsync(settings.Silent, KnownHostsFileMissingWarning, writeErrorLine).ConfigureAwait(false);
-            return null;
-        }
-
-        await WriteUnlessHiddenAsync(settings.Silent && !settings.ShowError, KnownHostsFileMissingLine, writeErrorLine).ConfigureAwait(false);
-        return KnownHostsFileMissingFailure;
-    }
-
-    /// <summary>Writes <paramref name="line" /> unless <paramref name="hidden" />.</summary>
-    /// <param name="hidden">Whether the line is hidden.</param>
-    /// <param name="line">The line.</param>
-    /// <param name="writeErrorLine">Writes a line to standard error.</param>
-    /// <returns>A task that completes when the line is written, or at once when hidden.</returns>
-    private static Task WriteUnlessHiddenAsync(bool hidden, string line, Func<string, Task> writeErrorLine) =>
-        hidden ? Task.CompletedTask : writeErrorLine(line);
 
     /// <summary>
     /// Refuses a <c>--interface</c> value libcurl refuses when curl sets it

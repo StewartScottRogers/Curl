@@ -30,7 +30,6 @@ internal sealed partial class CurlCommandRunner
     private bool IsRunEndingSetupFailure(TransferResult result) =>
         RunEndingFailures.Contains(result)
         || setoptFailures.ContainsKey(result)
-        || ReferenceEquals(result, transferPerformer.KnownHostsFileMissingFailure)
         || ReferenceEquals(result, cannotOpenUploadFileAfterFailure);
 
     /// <summary>

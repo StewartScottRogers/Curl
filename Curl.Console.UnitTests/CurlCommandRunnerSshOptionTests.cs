@@ -163,61 +163,41 @@ public sealed class CurlCommandRunnerSshOptionTests
     }
 
     [TestMethod]
-    public async Task RunAsync_NoKnownHostsFile_PrintsCurlsLinesExits2AndEndsTheRun()
+    public async Task RunAsync_NoKnownHostsFile_GoesOnWithHomesDefaultPathAndPrintsNothing()
     {
         environment["HOME"] = "home";
 
         int exitCode = await RunAsync(["http://h/a", "sftp://h/f", "http://h/b"]);
 
-        Diagnostics.Assert("exit code", 2, exitCode);
-        Assert.AreEqual(2, exitCode);
-        Diagnostics.Assert("sftp transfers", 0, sftp.Contexts.Count);
-        Assert.IsEmpty(sftp.Contexts);
-        Diagnostics.Assert("http transfers", 1, http.Contexts.Count);
-        Assert.HasCount(1, http.Contexts, "curl transfers nothing after the failure");
-        Diagnostics.Diff("stderr", "curl: Could not find a known_hosts file\ncurl: (2) Failed initialization\n", Lf(StandardErrorText));
-        Assert.AreEqual("curl: Could not find a known_hosts file" + NewLine + "curl: (2) Failed initialization" + NewLine, StandardErrorText);
-        Diagnostics.Assert("data files read", "home/.ssh/known_hosts", string.Join(", ", dataFiles.PathsRead));
-        CollectionAssert.AreEqual(new[] { "home/.ssh/known_hosts" }, dataFiles.PathsRead);
-    }
-
-    [TestMethod]
-    public async Task RunAsync_NoKnownHostsFileSilent_PrintsNothingAndExits2()
-    {
-        int exitCode = await RunAsync(["-s", "scp://h/f"]);
-
-        Diagnostics.Assert("exit code", 2, exitCode);
-        Assert.AreEqual(2, exitCode);
-        Diagnostics.Assert("scp transfers", 0, scp.Contexts.Count);
-        Assert.IsEmpty(scp.Contexts);
+        Diagnostics.Assert("exit code", 0, exitCode);
+        Assert.AreEqual(0, exitCode);
+        Assert.HasCount(2, http.Contexts, "curl no longer ends the run before the sftp URL (8.23.0)");
+        Diagnostics.Assert("known hosts path", "home/.ssh/known_hosts", sftp.Contexts.Single().Ssh!.KnownHostsPath);
+        Assert.AreEqual("home/.ssh/known_hosts", sftp.Contexts.Single().Ssh!.KnownHostsPath);
         Diagnostics.Diff("stderr", string.Empty, Lf(StandardErrorText));
         Assert.AreEqual(string.Empty, StandardErrorText);
     }
 
     [TestMethod]
-    [DataRow("--hostpubmd5", Md5)]
-    [DataRow("--hostpubsha256", "c2hh")]
-    public async Task RunAsync_NoKnownHostsFileButAFingerprint_WarnsAndTransfers(string option, string value)
+    public async Task RunAsync_NoKnownHostsFileAndNoHome_GoesOnWithTheRootedDefaultPath()
     {
-        int exitCode = await RunAsync([option, value, "sftp://h/f"]);
+        int exitCode = await RunAsync(["scp://h/f"]);
 
         Diagnostics.Assert("exit code", 0, exitCode);
         Assert.AreEqual(0, exitCode);
-        Diagnostics.Assert("known hosts path", "(null)", sftp.Contexts.Single().Ssh!.KnownHostsPath ?? "(null)");
-        Assert.IsNull(sftp.Contexts.Single().Ssh!.KnownHostsPath);
-        Diagnostics.Diff("stderr", "Warning: Could not find a known_hosts file\n", Lf(StandardErrorText));
-        Assert.AreEqual("Warning: Could not find a known_hosts file" + NewLine, StandardErrorText);
+        Diagnostics.Assert("known hosts path", "/.ssh/known_hosts", scp.Contexts.Single().Ssh!.KnownHostsPath);
+        Assert.AreEqual("/.ssh/known_hosts", scp.Contexts.Single().Ssh!.KnownHostsPath);
     }
 
     [TestMethod]
-    public async Task RunAsync_NoKnownHostsFileButAFingerprintSilent_TransfersWithoutTheWarning()
+    public async Task RunAsync_NoKnownHostsFileOnWindows_GoesOnWithTheBackslashedDefaultPath()
     {
-        int exitCode = await RunAsync(["-sS", "--hostpubmd5", Md5, "sftp://h/f"]);
+        environment["HOME"] = @"C:\h";
 
-        Diagnostics.Assert("exit code", 0, exitCode);
-        Assert.AreEqual(0, exitCode);
-        Diagnostics.Diff("stderr", string.Empty, Lf(StandardErrorText));
-        Assert.AreEqual(string.Empty, StandardErrorText);
+        await RunAsync(["sftp://h/f"], runsOnWindows: true);
+
+        Diagnostics.Assert("known hosts path", @"C:\h\.ssh\known_hosts", sftp.Contexts.Single().Ssh!.KnownHostsPath);
+        Assert.AreEqual(@"C:\h\.ssh\known_hosts", sftp.Contexts.Single().Ssh!.KnownHostsPath);
     }
 
     [TestMethod]
@@ -238,18 +218,14 @@ public sealed class CurlCommandRunnerSshOptionTests
     }
 
     [TestMethod]
-    public async Task RunAsync_LibcurlWithoutAKnownHostsFile_StopsTheSourceWhereCurlFails()
+    public async Task RunAsync_LibcurlWithoutAKnownHostsFile_WritesTheDefaultPathCurlSets()
     {
-        int exitCode = await RunAsync(["-s", "--libcurl", "-", "sftp://h/f", "http://h/b"]);
+        int exitCode = await RunAsync(["-s", "--libcurl", "-", "sftp://h/f"]);
 
-        Diagnostics.Assert("exit code", 2, exitCode);
-        Assert.AreEqual(2, exitCode);
-        Diagnostics.Assert(
-            "stdout ends where curl fails",
-            true,
-            StandardOutputText.EndsWith("  curl_easy_setopt(curl, CURLOPT_USERAGENT, \"curl/8.23.0\");\n  curl_easy_cleanup(curl);\n  curl = NULL;\n\n  return (int)result;\n}\n/**** End of sample code ****/\n", StringComparison.Ordinal));
-        Assert.EndsWith(
-            "  curl_easy_setopt(curl, CURLOPT_USERAGENT, \"curl/8.23.0\");\n  curl_easy_cleanup(curl);\n  curl = NULL;\n\n  return (int)result;\n}\n/**** End of sample code ****/\n",
+        Diagnostics.Assert("exit code", 0, exitCode);
+        Assert.AreEqual(0, exitCode);
+        Assert.Contains(
+            "  curl_easy_setopt(curl, CURLOPT_SSH_KNOWNHOSTS, \"/.ssh/known_hosts\");\n",
             Encoding.UTF8.GetString(standardOutput.ToArray()));
     }
 

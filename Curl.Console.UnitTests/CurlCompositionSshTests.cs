@@ -123,7 +123,7 @@ public sealed class CurlCompositionSshTests
     }
 
     [TestMethod]
-    public async Task CreateRunner_NoKnownHostsFileButTheHostKeyFingerprint_WarnsAndDownloads()
+    public async Task CreateRunner_NoKnownHostsFileButTheHostKeyFingerprint_DownloadsWithoutAWarning()
     {
         InMemorySshServer server = new(User, Password);
         server.Files["/f"] = Hello;
@@ -139,12 +139,12 @@ public sealed class CurlCompositionSshTests
         Diagnostics.Act("standard error", standardError);
         Diagnostics.Assert("exit code", 0, exitCode);
         Assert.AreEqual("hello world", standardOutput);
-        Assert.AreEqual("Warning: Could not find a known_hosts file" + Environment.NewLine, standardError);
+        Assert.AreEqual(string.Empty, standardError);
         Assert.AreEqual(0, exitCode);
     }
 
     [TestMethod]
-    public async Task CreateRunner_NoKnownHostsFile_FailsWithExit2BeforeConnecting()
+    public async Task CreateRunner_NoKnownHostsFile_ConnectsThenRefusesTheHostKeyWithExit60()
     {
         InMemorySshServer server = new(User, Password);
 
@@ -155,13 +155,28 @@ public sealed class CurlCompositionSshTests
         Diagnostics.Act("exit code", exitCode);
         Diagnostics.Act("standard error", standardError);
         Diagnostics.Act("connection targets", server.Targets.Count);
-        Diagnostics.Assert("exit code", 2, exitCode);
+        Diagnostics.Assert("exit code", 60, exitCode);
         Assert.AreEqual(string.Empty, standardOutput);
-        Assert.AreEqual(
-            "curl: Could not find a known_hosts file" + Environment.NewLine + "curl: (2) Failed initialization" + Environment.NewLine,
-            standardError);
-        Assert.AreEqual(2, exitCode);
-        Assert.IsEmpty(server.Targets);
+        Assert.StartsWith("curl: (60) SSL peer certificate or SSH remote key was not OK", standardError);
+        Assert.AreEqual(60, exitCode);
+        Assert.HasCount(1, server.Targets, "curl 8.23.0 connects before it looks for the known_hosts file");
+    }
+
+    [TestMethod]
+    [DataRow("scp")]
+    [DataRow("sftp")]
+    public async Task CreateRunner_ConnectionRefusedWithNoKnownHostsFile_Exits7NotFailedInit(string scheme)
+    {
+        Diagnostics.Arrange("url", scheme + "://127.0.0.1:1/");
+
+        (int exitCode, string standardOutput, string standardError) = await RunAsync(new RefusingConnector(), [scheme + "://127.0.0.1:1/"]);
+
+        Diagnostics.Act("exit code", exitCode);
+        Diagnostics.Act("standard error", standardError);
+        Diagnostics.Assert("exit code", 7, exitCode);
+        Assert.AreEqual(string.Empty, standardOutput);
+        Assert.StartsWith("curl: (7) ", standardError);
+        Assert.AreEqual(7, exitCode);
     }
 
     [TestMethod]
@@ -180,7 +195,7 @@ public sealed class CurlCompositionSshTests
     }
 
     private static async Task<(int ExitCode, string StandardOutput, string StandardError)> RunAsync(
-        InMemorySshServer server, string[] arguments, bool silent = true)
+        IConnector server, string[] arguments, bool silent = true)
     {
         using MemoryStream standardOutput = new();
         using MemoryStream standardError = new();
@@ -191,5 +206,11 @@ public sealed class CurlCompositionSshTests
             .RunAsync(silent ? ["-sS", .. arguments] : arguments);
 
         return (exitCode, Encoding.Latin1.GetString(standardOutput.ToArray()), Encoding.UTF8.GetString(standardError.ToArray()));
+    }
+
+    private sealed class RefusingConnector : IConnector
+    {
+        public ValueTask<ConnectResult> ConnectAsync(ConnectTarget target, CancellationToken cancellationToken) =>
+            ValueTask.FromResult(ConnectResult.Failed(CurlExitCode.CouldntConnect, "Could not connect to server"));
     }
 }

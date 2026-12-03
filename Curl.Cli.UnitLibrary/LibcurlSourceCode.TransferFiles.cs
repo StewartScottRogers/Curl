@@ -39,18 +39,13 @@ public static partial class LibcurlSourceCode
         : transfer.OutputFileSize ?? 0;
 
     /// <summary>
-    /// The lines after <c>--compressed-ssh</c>'s on an <c>scp</c> or <c>sftp</c> URL: the known-hosts file, or
-    /// <see cref="SetoptsStopHere" /> when none was found and no host key fingerprint lets the
-    /// transfer go on without one.
+    /// The lines after <c>--compressed-ssh</c>'s on an <c>scp</c> or <c>sftp</c> URL: the known-hosts file,
+    /// which curl 8.23.0's tool sets even when no such file exists (BL-6267).
     /// </summary>
-    private static List<string> KnownHostsLines(LibcurlTransfer transfer, LibcurlSourceVariables variables)
+    private static List<string> KnownHostsLines(LibcurlTransfer transfer)
     {
         List<string> lines = [];
         AddStringIf(lines, "CURLOPT_SSH_KNOWNHOSTS", transfer.SshKnownHostsFile);
-        AddIf(
-            lines,
-            transfer.SshKnownHostsFileMissing && transfer.Options.SshHostPublicKeyMd5 is null && transfer.Options.SshHostPublicKeySha256 is null,
-            () => StopSetopts(variables));
         return lines;
     }
 }

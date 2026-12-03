@@ -1574,3 +1574,4 @@ Each option and the specific reason it lost.
 | [1533](ADR-1533-storage-and-registry-schemes-refuse-request-body-options-with-exit-4.md) | s3, gs, az, abfs, abfss and oci refuse `-d`, `--data-binary`, `-F` and `--json` with exit 4, naming `-T` (BL-6242). | Accepted | 2026-12-02 |
 | [1534](ADR-1534-schannel-takes-no-ocsp-answer-signed-with-ed25519.md) | The Schannel revocation check takes no OCSP answer signed with Ed25519, by a delegated responder or over its certificate (BL-6212) | Accepted | 2026-12-02 |
 | [1535](ADR-1535-gss-api-contexts-ask-mutual-authentication-where-curl-passes-mutual-auth.md) | GSS-API contexts ask mutual authentication where curl passes `mutual_auth`: HTTP Negotiate and SOCKS5, not SASL (BL-6219). | Accepted | 2026-12-02 |
+| [1536](ADR-1536-scp-and-sftp-connect-before-looking-for-a-known-hosts-file.md) | scp and sftp connect before they look for a known-hosts file, so a refused host exits 7 (BL-6267) | Accepted | 2026-12-02 |

@@ -54,6 +54,17 @@ internal sealed class SshKnownHostsFileSearch(Func<string, string?> readEnvironm
         return string.IsNullOrEmpty(home) ? null : home + entry.Suffix;
     }
 
+    /// <summary>
+    /// Gives the path curl 8.23.0's tool sets when no candidate can be read: <c>HOME</c> (when set and not empty) or
+    /// nothing, then the separator and <see cref="RelativePath" />, so a missing <c>HOME</c> gives <c>\.ssh\known_hosts</c>
+    /// on Windows. Measured 2026-12-02 with the reference's <c>--libcurl</c> output: <c>CURL_HOME</c>, <c>USERPROFILE</c>
+    /// and <c>APPDATA</c> are not used for it (BL-6267).
+    /// </summary>
+    internal string DefaultPath =>
+        runsOnWindows
+            ? (readEnvironmentVariable("HOME") ?? string.Empty) + "\\" + RelativePath.Replace('/', '\\')
+            : (readEnvironmentVariable("HOME") ?? string.Empty) + "/" + RelativePath;
+
     /// <summary>Finds the first candidate path <paramref name="readFile" /> can read.</summary>
     /// <param name="readFile">Reads a candidate file: its bytes, or <see langword="null" /> when it cannot be read.</param>
     /// <returns>The known-hosts file, or <see langword="null" /> when none can be read.</returns>

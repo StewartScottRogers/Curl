@@ -13,7 +13,7 @@ namespace Curl.Engine;
 /// </summary>
 /// <param name="Proxy">The proxy <c>TransferPerformer.TrySelectProxyAndCredentials</c> chose, or <see langword="null" /> to connect directly.</param>
 /// <param name="LookedUpCredentials">The credentials it looked up, carried in place of <c>-u</c>'s, or <see langword="null" /> to carry <c>-u</c>'s.</param>
-/// <param name="Ssh">The SSH options <c>TransferPerformer.ResolveSshOptionsAsync</c> resolved, or <see langword="null" /> for any scheme but <c>scp</c> and <c>sftp</c>.</param>
+/// <param name="Ssh">The SSH options <c>TransferPerformer.ResolveSshOptions</c> resolved, or <see langword="null" /> for any scheme but <c>scp</c> and <c>sftp</c>.</param>
 /// <param name="IfNoneMatchHeaders">The <c>If-None-Match</c> lines <c>--etag-compare</c> added, or <see langword="null" /> for none.</param>
 /// <param name="Range">The parsed <c>-r</c> range, or <see langword="null" /> for the whole resource.</param>
 /// <param name="ResumeFrom">The <c>-C</c> offset, already resolved for <c>-C -</c>, or <see langword="null" /> for none.</param>

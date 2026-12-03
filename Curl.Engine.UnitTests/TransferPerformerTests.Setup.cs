@@ -20,15 +20,6 @@ public sealed partial class TransferPerformerTests
     private readonly TransferPerformer sshPerformer = new(TimeProvider.System, EasyErrorText);
 
     [TestMethod]
-    public void KnownHostsFileMissingFailure_GivenEasyErrorText_Exits2WithItsTextForExit2()
-    {
-        TransferResult failure = sshPerformer.KnownHostsFileMissingFailure;
-
-        Assert.AreEqual(CurlExitCode.FailedInit, failure.ExitCode);
-        Assert.AreEqual(EasyErrorText(CurlExitCode.FailedInit), failure.ErrorMessage);
-    }
-
-    [TestMethod]
     public void ReportUrlRejected_UnparsableHost_Exits3AndReportsTheRejection()
     {
         CommandLineOptions options = Parse("http://exa mple.com/");
@@ -120,89 +111,52 @@ public sealed partial class TransferPerformerTests
     }
 
     [TestMethod]
-    public async Task ResolveSshOptionsAsync_NoKnownHostsFile_WritesCurlsLineAndFailsBeforeConnecting()
+    public void ResolveSshOptions_NoKnownHostsFileFound_UsesTheDefaultPathAndGoesOn()
     {
-        List<string> lines = [];
-        List<(string? File, bool Missing)> recorded = [];
-
-        TransferResult? failure = await ResolveSshAsync(Parse(SftpUrl), lines, recorded);
-
-        Assert.AreSame(sshPerformer.KnownHostsFileMissingFailure, failure);
-        CollectionAssert.AreEqual(new[] { TransferPerformer.KnownHostsFileMissingLine }, lines);
-        CollectionAssert.AreEqual(new (string?, bool)[] { (null, true) }, recorded);
-    }
-
-    [TestMethod]
-    public async Task ResolveSshOptionsAsync_NoKnownHostsFileUnderSilent_WritesNothingAndFails()
-    {
-        List<string> lines = [];
-
-        TransferResult? failure = await ResolveSshAsync(Parse("-s", SftpUrl), lines, []);
-
-        Assert.AreSame(sshPerformer.KnownHostsFileMissingFailure, failure);
-        Assert.IsEmpty(lines);
-    }
-
-    [TestMethod]
-    public async Task ResolveSshOptionsAsync_NoKnownHostsFileUnderSilentShowError_WritesCurlsLine()
-    {
-        List<string> lines = [];
-
-        await ResolveSshAsync(Parse("-sS", SftpUrl), lines, []);
-
-        CollectionAssert.AreEqual(new[] { TransferPerformer.KnownHostsFileMissingLine }, lines);
-    }
-
-    [TestMethod]
-    public async Task ResolveSshOptionsAsync_NoKnownHostsFileWithFingerprint_WarnsAndGoesOn()
-    {
-        List<string> lines = [];
+        List<string?> recorded = [];
         EngineTransferState state = NewState();
 
-        TransferResult? failure = await sshPerformer.ResolveSshOptionsAsync(
-            EasyOptionsFromCommandLine.TransferSettingsOf(Parse(SftpUrl)), new EasySshOptions { HostPublicKeyMd5 = Md5Fingerprint }, CurlUrl.Parse(SftpUrl), state, () => null, (_, _) => { }, Recorder(lines));
+        TransferPerformer.ResolveSshOptions(
+            EasyOptionsFromCommandLine.TransferSettingsOf(Parse(SftpUrl)), new EasySshOptions(), CurlUrl.Parse(SftpUrl), state, () => "/.ssh/known_hosts", recorded.Add);
 
-        Assert.IsNull(failure);
-        CollectionAssert.AreEqual(new[] { TransferPerformer.KnownHostsFileMissingWarning }, lines);
-        Assert.IsNotNull(state.Ssh);
+        CollectionAssert.AreEqual(new[] { "/.ssh/known_hosts" }, recorded);
+        Assert.AreEqual("/.ssh/known_hosts", state.Ssh!.KnownHostsPath);
     }
 
     [TestMethod]
-    public async Task ResolveSshOptionsAsync_KnownHostsFileFoundWithoutInsecure_RecordsItPresentWritesNothingAndGoesOn()
+    public void ResolveSshOptions_KnownHostsOptionGiven_UsesItWithoutSearching()
     {
-        List<string> lines = [];
-        List<(string? File, bool Missing)> recorded = [];
+        List<string?> recorded = [];
         EngineTransferState state = NewState();
 
-        TransferResult? failure = await sshPerformer.ResolveSshOptionsAsync(
-            EasyOptionsFromCommandLine.TransferSettingsOf(Parse(SftpUrl)), new EasySshOptions(), CurlUrl.Parse(SftpUrl), state, () => "/home/user/.ssh/known_hosts", (file, missing) => recorded.Add((file, missing)), Recorder(lines));
+        TransferPerformer.ResolveSshOptions(
+            EasyOptionsFromCommandLine.TransferSettingsOf(Parse(SftpUrl)), new EasySshOptions { KnownHostsFile = "given" }, CurlUrl.Parse(SftpUrl), state, () => throw new AssertFailedException("searched"), recorded.Add);
 
-        Assert.IsNull(failure);
-        Assert.IsEmpty(lines);
-        CollectionAssert.AreEqual(new[] { ((string?)"/home/user/.ssh/known_hosts", false) }, recorded);
-        Assert.IsNotNull(state.Ssh);
+        CollectionAssert.AreEqual(new[] { "given" }, recorded);
+        Assert.AreEqual("given", state.Ssh!.KnownHostsPath);
     }
 
     [TestMethod]
-    public async Task ResolveSshOptionsAsync_NoKnownHostsFileWithFingerprintUnderSilent_WritesNothing()
+    public void ResolveSshOptions_InsecureGiven_UsesNoKnownHostsFileWithoutSearching()
     {
-        List<string> lines = [];
+        List<string?> recorded = [];
+        EngineTransferState state = NewState();
 
-        TransferResult? failure = await ResolveSshAsync(Parse("-s", "--hostpubmd5", Md5Fingerprint, SftpUrl), lines, []);
+        TransferPerformer.ResolveSshOptions(
+            EasyOptionsFromCommandLine.TransferSettingsOf(Parse("-k", SftpUrl)), new EasySshOptions { KnownHostsFile = "given" }, CurlUrl.Parse(SftpUrl), state, () => throw new AssertFailedException("searched"), recorded.Add);
 
-        Assert.IsNull(failure);
-        Assert.IsEmpty(lines);
+        CollectionAssert.AreEqual(new string?[] { null }, recorded);
+        Assert.IsNull(state.Ssh!.KnownHostsPath);
     }
 
     [TestMethod]
-    public async Task ResolveSshOptionsAsync_HttpUrl_LeavesTheTransferWithoutSshOptions()
+    public void ResolveSshOptions_HttpUrl_LeavesTheTransferWithoutSshOptions()
     {
         EngineTransferState state = NewState();
 
-        TransferResult? failure = await sshPerformer.ResolveSshOptionsAsync(
-            EasyOptionsFromCommandLine.TransferSettingsOf(Parse(First)), new EasySshOptions(), CurlUrl.Parse(First), state, () => throw new AssertFailedException("searched"), (_, _) => { }, Recorder([]));
+        TransferPerformer.ResolveSshOptions(
+            EasyOptionsFromCommandLine.TransferSettingsOf(Parse(First)), new EasySshOptions(), CurlUrl.Parse(First), state, () => throw new AssertFailedException("searched"), _ => throw new AssertFailedException("recorded"));
 
-        Assert.IsNull(failure);
         Assert.IsNull(state.Ssh);
     }
 
@@ -295,8 +249,6 @@ public sealed partial class TransferPerformerTests
         }
     }
 
-    private const string Md5Fingerprint = "00112233445566778899aabbccddeeff";
-
     private static CommandLineOptions Parse(params string[] arguments) => CommandLineParser.Parse(arguments, _ => true).Options!;
 
     private static EngineTransferSettings SettingsOf(string url) => EasyOptionsFromCommandLine.TransferSettingsOf(Parse(url));
@@ -306,16 +258,6 @@ public sealed partial class TransferPerformerTests
     private static TransferDispatch HttpDispatch() => new(new ProtocolDispatcher([new ScriptedHandler()]));
 
     private static TransferCredentialLookup CredentialLookup() => new(_ => null, _ => null, runsOnWindows: false);
-
-    private static Func<string, Task> Recorder(List<string> lines) => line =>
-    {
-        lines.Add(line);
-        return Task.CompletedTask;
-    };
-
-    private Task<TransferResult?> ResolveSshAsync(CommandLineOptions options, List<string> lines, List<(string? File, bool Missing)> recorded) =>
-        sshPerformer.ResolveSshOptionsAsync(
-            EasyOptionsFromCommandLine.TransferSettingsOf(options), EasyOptionsFromCommandLine.ProtocolOf(options).Ssh, CurlUrl.Parse(SftpUrl), NewState(), () => null, (file, missing) => recorded.Add((file, missing)), Recorder(lines));
 
     /// <summary>Records the info lines; drops the rest.</summary>
     private sealed class InfoRecordingEvents : ITransferEvents

@@ -20,15 +20,8 @@ public sealed record LibcurlTransfer(CommandLineOptions Options, string Url)
     /// <summary>For <c>-C -</c>, the size of the output file the download resumes; <see langword="null" /> when it cannot be opened.</summary>
     public long? OutputFileSize { get; init; }
 
-    /// <summary>The known-hosts file an <c>scp</c> or <c>sftp</c> transfer checks the host key against; <see langword="null" /> under <c>-k</c> or when none was found.</summary>
+    /// <summary>The known-hosts file an <c>scp</c> or <c>sftp</c> transfer checks the host key against; <see langword="null" /> under <c>-k</c>; when none exists, the default path curl's tool still sets.</summary>
     public string? SshKnownHostsFile { get; init; }
-
-    /// <summary>
-    /// Whether an <c>scp</c> or <c>sftp</c> transfer checked by known hosts found no known-hosts file: without
-    /// <c>--hostpubmd5</c> or <c>--hostpubsha256</c> curl's tool then fails before it sets
-    /// <c>CURLOPT_SSH_KNOWNHOSTS</c>, and the source stops there.
-    /// </summary>
-    public bool SshKnownHostsFileMissing { get; init; }
 
     /// <summary>Where setting the transfer up failed, if it did.</summary>
     public LibcurlSetupFailure SetupFailure { get; init; }
