@@ -13,3 +13,5 @@ With no HTTP version option, `https` offers `h2,http/1.1` on every platform, Win
 ## Consequences
 
 ADR-0141's Windows default is amended; its other measurements stand.
+
+The Git for Windows (Schannel) reference build lists no `HTTP2`, so the gap analysis office measured `features:HTTP2` on Windows as a gap (GF-0031, BL-6253). Curl keeps listing it, because the Features line says what the build serves and this build serves HTTP/2 by default. `Gap/Baselines/platform-exclusions.json` excludes that item on Windows with reason `decided:ADR-1274`, as it already excludes `features:HTTP3` under ADR-1282. Decided by Claude under Stewart's delegation, 2026-12-03.
