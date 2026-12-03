@@ -8,7 +8,7 @@ depends-on: []
 touches: [Curl.Networking.UnitLibrary, Curl.Networking.UnitTests]
 requirement: none
 created: 2026-12-02
-completed:
+completed: 2026-12-02
 ---
 # BL-6263 — Close GF-0110: --proxy-anyauth gives up after a Digest CONNECT draws a second 407 offering Basic, instead of retrying with Basic
 
@@ -36,13 +36,18 @@ In Curl.Networking.UnitLibrary, TcpConnector.ProxyChallenge.cs and TcpConnector.
 
 ## Acceptance criteria
 
-- [ ] `behaviour:test2824`: Curl answers what curl 8.23.0 answers, `upstream test2824 passes`, so the item measures `match`.
-- [ ] `dotnet build -warnaserror` is clean and the fast tests (`dotnet test --filter "TestCategory!=Integration"`) are green.
-- [ ] When an option is added or changed, `curl --ai-help` is kept right (CLAUDE.md).
+- [x] `behaviour:test2824`: Curl answers what curl 8.23.0 answers, `upstream test2824 passes`, so the item measures `match`.
+- [x] `dotnet build -warnaserror` is clean and the fast tests (`dotnet test --filter "TestCategory!=Integration"`) are green.
+- [x] When an option is added or changed, `curl --ai-help` is kept right (CLAUDE.md).
 
 ## Notes
+
+- Fix: under `--proxy-anyauth` a 407 to a CONNECT that sent Basic or Digest now draws the Basic or Digest scheme the 407 offers that no CONNECT of the exchange has answered with yet (new `ProxyAuthSchemeRetry`, `TcpConnector.ProxyChallenge.cs`, `TcpConnector.HttpProxyTunnel.cs` track the tried schemes), sent on the same kept-alive connection; each scheme is tried once, so both-offered 407s end with the 407. `--proxy-digest` alone allows only Digest, so it still gives up.
+- Measured: `CURL_UPSTREAM_CASE=2824` through the manual runner passed (was: differs at byte 471, `[DISCONNECT]`); 2824 appended to PassingUpstreamCases.txt. Unit tests: Networking.UnitTests fast 5220 passed, 33 skipped, 0 failed.
+- No option was added or changed (proxy auth behaviour only), so `--ai-help` needs no change.
 
 ## Log
 
 - 2026-12-02: Created.
 - 2026-12-02: Backlog -> Doing. Criteria at claim: 8401dd38 1fd5de8c 28346828.
+- 2026-12-02: Doing -> Done. Upstream test2824 passes; fast tests green; Networking quality 0 failing
