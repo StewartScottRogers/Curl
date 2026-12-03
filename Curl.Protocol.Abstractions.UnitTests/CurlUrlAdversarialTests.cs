@@ -55,13 +55,13 @@ public sealed class CurlUrlAdversarialTests
     }
 
     [TestMethod]
-    [DataRow("http://h: 80/")]
-    [DataRow("http://h/a b")]
-    public void TryParse_WithASpaceInThePortOrPath_RejectsItAsMalformedInput(string text)
+    [DataRow("http://h: 80/", CurlUrlRejection.BadPortNumber)]
+    [DataRow("http://h/a b", CurlUrlRejection.BadPath)]
+    public void TryParse_WithASpaceInThePortOrPath_RejectsItAsThatPart(string text, CurlUrlRejection expected)
     {
         TestDiagnostics diagnostics = TestDiagnostics.For(TestContext);
 
-        AssertRejected(diagnostics, text, CurlUrlRejection.MalformedInput);
+        AssertRejected(diagnostics, text, expected);
     }
 
     [TestMethod]

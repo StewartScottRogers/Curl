@@ -71,6 +71,12 @@ public sealed class CurlCommandRunnerDisallowUsernameInUrlTests
     [DataRow("http://u@[::1]x/", DisplayName = "user and text after an IPv6 host")]
     [DataRow("http://u@:80/", DisplayName = "user and no host")]
     [DataRow("foo://u@127.0.0.1/", DisplayName = "user and unsupported scheme")]
+    [DataRow("http://u@h/a b", DisplayName = "user and a space in the path")]
+    [DataRow("http://u ser@h/", DisplayName = "user holding a space")]
+    [DataRow("http://u:p w@h/", DisplayName = "password holding a space")]
+    [DataRow("http://u@h /", DisplayName = "user and a space in the host")]
+    [DataRow("http://u@h/?a b", DisplayName = "user and a space in the query")]
+    [DataRow("http://u@h/#a b", DisplayName = "user and a space in the fragment")]
     public async Task RunAsync_UrlWithUserInformationAndALaterBadPart_Exits67(string url)
     {
         int exitCode = await RunAsync([Ok], "-sS", "--disallow-username-in-url", url);
@@ -104,7 +110,10 @@ public sealed class CurlCommandRunnerDisallowUsernameInUrlTests
     }
 
     [TestMethod]
-    [DataRow("http://u@h/a b", "curl: (3) URL rejected: Malformed input to a URL function", DisplayName = "space in the URL")]
+    [DataRow("http://h/a b", "curl: (3) URL rejected: Bad path", DisplayName = "space in the path, no user")]
+    [DataRow("http://h x/a b", "curl: (3) URL rejected: Bad hostname", DisplayName = "space in the host, no user")]
+    [DataRow("http://h/?a b", "curl: (3) URL rejected: Bad query", DisplayName = "space in the query, no user")]
+    [DataRow("http://h/#a b", "curl: (3) URL rejected: Bad fragment", DisplayName = "space in the fragment, no user")]
     [DataRow("http:////u@127.0.0.1/", "curl: (3) URL rejected: Unsupported number of slashes following scheme", DisplayName = "four slashes")]
     [DataRow("http://u@[::1/", "curl: (3) bad range specification in position 11:", DisplayName = "unclosed bracket, a glob error")]
     public async Task RunAsync_UrlRejectedBeforeItsLoginIsParsed_KeepsExit3(string url, string expectedFirstLine)

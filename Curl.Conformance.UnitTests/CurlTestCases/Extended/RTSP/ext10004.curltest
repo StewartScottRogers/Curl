@@ -7,7 +7,7 @@ URL
 malformed
 </keywords>
 </info>
-# Expected output measured from real curl 8.22.0 (Schannel, WinLDAP) by running the same command line: exit code and
+# Expected output measured from real curl 8.23.0 (Schannel, WinLDAP; Bad path, where 8.22.0 said Malformed input, BL-6296) by running the same command line: exit code and
 # -w text as pinned below.
 # Upstream cases searched in Original/ for RTSP: test1400, test1405 to test1407, test1420, test1481, test1538, test3100,
 # test445, test567 to test572, test577, test689 (all need the RTSP server or a --libcurl/lib tool; none checks URL rejection).
@@ -32,7 +32,7 @@ RTSP URL with a space in the path is rejected
 3
 </errorcode>
 <stdout>
-3|URL rejected: Malformed input to a URL function
+3|URL rejected: Bad path
 </stdout>
 </verify>
 </testcase>

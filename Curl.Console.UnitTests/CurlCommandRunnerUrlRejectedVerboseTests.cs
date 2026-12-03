@@ -13,7 +13,7 @@ namespace Curl.Console;
 [TestClass]
 public sealed class CurlCommandRunnerUrlRejectedVerboseTests
 {
-    private const string MalformedLine = "URL rejected: Malformed input to a URL function";
+    private const string MalformedLine = "URL rejected: Bad path";
 
     private static readonly string NewLine = Environment.NewLine;
 
@@ -33,7 +33,7 @@ public sealed class CurlCommandRunnerUrlRejectedVerboseTests
     [TestMethod]
     public async Task RunAsync_WithVerboseAndAMalformedUrl_WritesTheInfoLineThenTheErrorLine()
     {
-        // curl -v "http://h/a b" -> * URL rejected: Malformed input to a URL function, then curl: (3) ..., exit 3.
+        // curl -v "http://h/a b" -> * URL rejected: Bad path, then curl: (3) ..., exit 3.
         int exitCode = await RunAsync(["-v", "http://h/a b"]);
 
         Diagnostics.Assert("exit code", 3, exitCode);
@@ -47,7 +47,7 @@ public sealed class CurlCommandRunnerUrlRejectedVerboseTests
     [TestMethod]
     public async Task RunAsync_WithSilentVerboseAndAMalformedUrl_WritesOnlyTheInfoLine()
     {
-        // curl -sv "http://h/a b" -> only * URL rejected: Malformed input to a URL function, exit 3.
+        // curl -sv "http://h/a b" -> only * URL rejected: Bad path, exit 3.
         int exitCode = await RunAsync(["-sv", "http://h/a b"]);
 
         Diagnostics.Assert("exit code", 3, exitCode);

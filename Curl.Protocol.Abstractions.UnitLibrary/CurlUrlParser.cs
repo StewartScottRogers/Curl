@@ -46,7 +46,7 @@ internal static class CurlUrlParser
         bool fileSchemeWithoutSlash = false,
         bool refuseUnconvertibleName = false)
     {
-        if (IsMalformedInput(text, driveLetters, fileSchemeWithoutSlash, allowEmptyHost))
+        if (IsMalformedInput(text))
         {
             rejection = CurlUrlRejection.MalformedInput;
 
@@ -59,10 +59,7 @@ internal static class CurlUrlParser
             return ParseWithAuthority(text, scheme, new AuthorityRules(pathAsIs, disallowUser, allowEmptyHost, refuseUnconvertibleName), out rejection);
         }
 
-        CurlUrl? url = ParseFile(text, pathAsIs, driveLetters);
-        rejection = url is null ? CurlUrlRejection.BadFileUrl : CurlUrlRejection.None;
-
-        return url;
+        return ParseFile(text, pathAsIs, driveLetters, out rejection);
     }
 
     /// <summary>
@@ -82,47 +79,18 @@ internal static class CurlUrlParser
     }
 
     /// <summary>
-    /// Whether curl rejects <paramref name="text" /> as <see cref="CurlUrlRejection.MalformedInput" />: empty,
-    /// longer than <see cref="MaximumLength" /> bytes, or holding a control character or a space anywhere but in
-    /// the host of a URL with an authority, where the host check answers <see cref="CurlUrlRejection.BadHostname" />
-    /// instead (curl 8.23.0's test423: <c>local host</c>).
+    /// Whether curl rejects <paramref name="text" /> as <see cref="CurlUrlRejection.MalformedInput" />: empty or
+    /// longer than <see cref="MaximumLength" /> bytes. A control character or a space is not malformed input as a
+    /// whole: curl 8.23.0 rejects it by the part it is in, after the <c>--disallow-username-in-url</c> check, as
+    /// <see cref="CurlUrlRejection.BadUser" />, <see cref="CurlUrlRejection.BadPassword" />,
+    /// <see cref="CurlUrlRejection.BadHostname" />, <see cref="CurlUrlRejection.BadPath" />,
+    /// <see cref="CurlUrlRejection.BadQuery" /> or <see cref="CurlUrlRejection.BadFragment" /> (BL-6256, BL-6296).
     /// </summary>
-    private static bool IsMalformedInput(string text, bool driveLetters, bool fileSchemeWithoutSlash, bool allowEmptyHost)
-    {
-        if (text.Length == 0 || Encoding.UTF8.GetByteCount(text) > MaximumLength)
-        {
-            return true;
-        }
+    private static bool IsMalformedInput(string text) =>
+        text.Length == 0 || Encoding.UTF8.GetByteCount(text) > MaximumLength;
 
-        return CountBlanks(text) > 0 && !BlanksAreOnlyInHost(text, driveLetters, fileSchemeWithoutSlash, allowEmptyHost);
-    }
-
+    /// <summary>Whether <paramref name="character" /> is a control character or a space, which a URL's parts may not hold.</summary>
     private static bool IsControlOrSpace(char character) => character <= ' ' || character == '\x7f';
-
-    /// <summary>
-    /// Whether every control character and space of <paramref name="text" /> sits in the host of its authority:
-    /// the URL is not a <c>file</c> URL and the authority's text after its last <c>@</c> and before its last
-    /// <c>:</c> (all of it with no <c>:</c>) holds them all, so none is in the scheme, user information, port,
-    /// path, query or fragment.
-    /// </summary>
-    private static bool BlanksAreOnlyInHost(string text, bool driveLetters, bool fileSchemeWithoutSlash, bool allowEmptyHost)
-    {
-        string? scheme = ReadScheme(text, driveLetters, fileSchemeWithoutSlash);
-        string? rest = scheme is null ? text : SkipSchemeAndSlashes(text, scheme, allowEmptyHost);
-        if (scheme == FileScheme || rest is null)
-        {
-            return false;
-        }
-
-        string authority = rest[..AuthorityLength(rest)];
-        string hostAndPort = authority[(authority.LastIndexOf('@') + 1)..];
-        int portStart = hostAndPort.LastIndexOf(':');
-        string host = portStart < 0 ? hostAndPort : hostAndPort[..portStart];
-
-        return CountBlanks(text) == CountBlanks(host);
-    }
-
-    private static int CountBlanks(string text) => text.Count(IsControlOrSpace);
 
     /// <summary>
     /// The scheme <see cref="CurlUrlScheme.Read" /> finds, else <see cref="FileSchemeWithoutSlash" />'s. A drive
@@ -159,7 +127,7 @@ internal static class CurlUrlParser
 
         return authority is null
             ? null
-            : Build(text, scheme ?? CurlUrlScheme.Guess(authority.Host), authority, rest[hostEnd..], rules.PathAsIs);
+            : Build(text, scheme ?? CurlUrlScheme.Guess(authority.Host), authority, rest[hostEnd..], rules.PathAsIs, out rejection);
     }
 
     /// <summary>
@@ -218,13 +186,19 @@ internal static class CurlUrlParser
     /// <c>file:./</c>, <c>file:?q</c> and <c>file:#f</c> are rejected (lib1560; the curl tool,
     /// measured, exits 3 for each).
     /// </summary>
-    private static CurlUrl? ParseFile(string text, bool pathAsIs, bool driveLetters)
+    private static CurlUrl? ParseFile(string text, bool pathAsIs, bool driveLetters, out CurlUrlRejection rejection)
     {
         string afterScheme = text[(FileScheme.Length + 1)..];
         string? rest = afterScheme.Length < 2 ? null : SkipFileAuthority(afterScheme);
         string? path = rest is null || !StartsAsFilePath(rest) ? null : ApplyDriveLetterRule(rest, driveLetters);
+        if (path is null)
+        {
+            rejection = CurlUrlRejection.BadFileUrl;
 
-        return path is null ? null : Build(text, FileScheme, CurlUrlAuthority.None, path, pathAsIs);
+            return null;
+        }
+
+        return Build(text, FileScheme, CurlUrlAuthority.None, path, pathAsIs, out rejection);
     }
 
     private static bool StartsAsFilePath(string rest) => rest.StartsWith('/') || StartsWithDriveLetter(rest, 0);
@@ -291,9 +265,11 @@ internal static class CurlUrlParser
     /// <summary>
     /// Splits the fragment at the first <c>#</c> and the query at the first <c>?</c>
     /// before it, then settles the path: <c>/</c> when it is empty or one character, and
-    /// without dot segments unless <paramref name="pathAsIs" /> is set.
+    /// without dot segments unless <paramref name="pathAsIs" /> is set. A control character or a space in
+    /// any of the three is rejected, the fragment first, then the query, then the path, as curl 8.23.0 does
+    /// (<see cref="BlankPartRejection" />).
     /// </summary>
-    private static CurlUrl Build(string text, string scheme, CurlUrlAuthority authority, string tail, bool pathAsIs)
+    private static CurlUrl? Build(string text, string scheme, CurlUrlAuthority authority, string tail, bool pathAsIs, out CurlUrlRejection rejection)
     {
         string? fragment = null;
         int hash = tail.IndexOf('#');
@@ -311,6 +287,12 @@ internal static class CurlUrlParser
             tail = tail[..question];
         }
 
+        rejection = BlankPartRejection(tail, query, fragment);
+        if (rejection != CurlUrlRejection.None)
+        {
+            return null;
+        }
+
         string path = tail.Length <= 1 ? "/" : tail;
         if (!pathAsIs)
         {
@@ -319,4 +301,27 @@ internal static class CurlUrlParser
 
         return new CurlUrl(text, scheme, authority, path, query, fragment);
     }
+
+    /// <summary>
+    /// Why curl 8.23.0 rejects a control character or a space in the path, query or fragment, checking the
+    /// fragment first, then the query, then the path (measured: <c>http://h/a b?c d#e f</c> is
+    /// <c>Bad fragment</c>), or <see cref="CurlUrlRejection.None" /> when none holds one.
+    /// </summary>
+    private static CurlUrlRejection BlankPartRejection(string path, string? query, string? fragment)
+    {
+        if (HasBlank(fragment))
+        {
+            return CurlUrlRejection.BadFragment;
+        }
+
+        if (HasBlank(query))
+        {
+            return CurlUrlRejection.BadQuery;
+        }
+
+        return HasBlank(path) ? CurlUrlRejection.BadPath : CurlUrlRejection.None;
+    }
+
+    /// <summary>Whether <paramref name="part" /> holds a control character or a space.</summary>
+    internal static bool HasBlank(string? part) => part is not null && part.Any(IsControlOrSpace);
 }

@@ -196,7 +196,7 @@ public sealed class CurlCommandRunnerTests
     [DataRow("http://h:99999/", "Port number was not a decimal number between 0 and 65535")]
     [DataRow("http://[::g]/", "Bad IPv6 address")]
     [DataRow("http://a!b/", "Bad hostname")]
-    [DataRow("http://h/a b", "Malformed input to a URL function")]
+    [DataRow("http://h/a b", "Bad path")]
     public async Task RunAsync_UrlCurlRejects_PrintsCurlsReasonAndReturns3(string url, string reason)
     {
         RecordingProtocolHandler http = RecordingProtocolHandler.WritingPath("http");
@@ -212,9 +212,9 @@ public sealed class CurlCommandRunnerTests
         Assert.IsEmpty(http.Contexts);
     }
 
-    // FR-064: curl 8.21.0 refuses a --url-query name holding a space before connecting.
+    // FR-064: curl 8.23.0 refuses a --url-query name holding a space before connecting, as Bad query (BL-6296).
     [TestMethod]
-    public async Task RunAsync_UrlQueryNameHoldingASpace_PrintsMalformedInputAndReturns3WithoutConnecting()
+    public async Task RunAsync_UrlQueryNameHoldingASpace_PrintsBadQueryAndReturns3WithoutConnecting()
     {
         RecordingProtocolHandler http = RecordingProtocolHandler.WritingPath("http");
 
@@ -222,8 +222,8 @@ public sealed class CurlCommandRunnerTests
 
         Diagnostics.Assert("exit code", 3, exitCode);
         Assert.AreEqual(3, exitCode);
-        Diagnostics.Diff("stderr", "curl: (3) URL rejected: Malformed input to a URL function\n", Lf(StandardErrorText));
-        Assert.AreEqual("curl: (3) URL rejected: Malformed input to a URL function" + NewLine, StandardErrorText);
+        Diagnostics.Diff("stderr", "curl: (3) URL rejected: Bad query\n", Lf(StandardErrorText));
+        Assert.AreEqual("curl: (3) URL rejected: Bad query" + NewLine, StandardErrorText);
         Diagnostics.Assert("http contexts", 0, http.Contexts.Count);
         Assert.IsEmpty(http.Contexts);
     }

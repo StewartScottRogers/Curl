@@ -39,6 +39,11 @@ internal sealed class ManagedCurlUrlHandle : ICurlUrlHandle
         CurlUrlCode.BadFileUrl,
         CurlUrlCode.UserNotAllowed,
         CurlUrlCode.Backslash,
+        CurlUrlCode.BadUser,
+        CurlUrlCode.BadPassword,
+        CurlUrlCode.BadPath,
+        CurlUrlCode.BadQuery,
+        CurlUrlCode.BadFragment,
     ];
 
     /// <summary>The schemes whose handler takes login options (upstream's <c>PROTOPT_URLOPTIONS</c>).</summary>

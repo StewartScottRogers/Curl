@@ -61,17 +61,43 @@ internal sealed record CurlUrlAuthority(
             return null;
         }
 
+        CurlUrlAuthority login = at < 0
+            ? None
+            : ParseLoginDetails(text[..at], CurlUrlScheme.HasLoginOptions(scheme));
+        rejection = BlankLoginRejection(login);
+        if (rejection != CurlUrlRejection.None)
+        {
+            return null;
+        }
+
         CurlUrlAuthority? hostAndPort = ParseHostAndPort(text[(at + 1)..], scheme is not null, refuseUnconvertibleName, out rejection);
         if (hostAndPort is null)
         {
             return null;
         }
 
-        CurlUrlAuthority login = at < 0
-            ? None
-            : ParseLoginDetails(text[..at], CurlUrlScheme.HasLoginOptions(scheme));
-
         return hostAndPort with { User = login.User, Password = login.Password, Options = login.Options };
+    }
+
+    /// <summary>
+    /// Why curl 8.23.0 rejects a control character or a space in the user information, checked after the
+    /// <c>--disallow-username-in-url</c> test and before the host and port: the user first
+    /// (<see cref="CurlUrlRejection.BadUser" />), then the password (<see cref="CurlUrlRejection.BadPassword" />), then
+    /// the login options (<see cref="CurlUrlRejection.MalformedInput" />, as measured for <c>imap://u;AUTH=a b@h/</c>).
+    /// </summary>
+    private static CurlUrlRejection BlankLoginRejection(CurlUrlAuthority login)
+    {
+        if (CurlUrlParser.HasBlank(login.User))
+        {
+            return CurlUrlRejection.BadUser;
+        }
+
+        if (CurlUrlParser.HasBlank(login.Password))
+        {
+            return CurlUrlRejection.BadPassword;
+        }
+
+        return CurlUrlParser.HasBlank(login.Options) ? CurlUrlRejection.MalformedInput : CurlUrlRejection.None;
     }
 
     /// <summary>

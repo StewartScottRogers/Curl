@@ -45,6 +45,21 @@ public enum CurlUrlRejection
     /// </summary>
     Backslash,
 
+    /// <summary>The user holds a control character or a space (<c>CURLUE_BAD_USER</c>), checked after the disallow-user test.</summary>
+    BadUser,
+
+    /// <summary>The password holds a control character or a space (<c>CURLUE_BAD_PASSWORD</c>).</summary>
+    BadPassword,
+
+    /// <summary>The path holds a control character or a space (<c>CURLUE_BAD_PATH</c>).</summary>
+    BadPath,
+
+    /// <summary>The query holds a control character or a space (<c>CURLUE_BAD_QUERY</c>).</summary>
+    BadQuery,
+
+    /// <summary>The fragment holds a control character or a space (<c>CURLUE_BAD_FRAGMENT</c>).</summary>
+    BadFragment,
+
     /// <summary>
     /// The host is a name IDNA cannot convert to punycode, which only a transfer's URL refuses; curl
     /// fails it with <c>CURLE_URL_MALFORMAT</c> and that code's own text, not a <c>CURLUE_*</c> one (CGR-059).

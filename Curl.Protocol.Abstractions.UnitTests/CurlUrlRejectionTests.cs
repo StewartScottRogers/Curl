@@ -16,19 +16,19 @@ public sealed class CurlUrlRejectionTests
     // libcurl 8.22.0's curl_easy_perform with CURLOPT_URL "" (measured 2026-10-23, BL-3303's emptyurl case):
     // exit 3, "URL rejected: Malformed input to a URL function".
     [DataRow("", CurlUrlRejection.MalformedInput)]
-    [DataRow("http://h/a b", CurlUrlRejection.MalformedInput)]
-    [DataRow("http://h/\x7f", CurlUrlRejection.MalformedInput)]
-    // curl 8.23.0's test423: a blank in the host is a bad host name; one anywhere else stays malformed input.
+    [DataRow("http://h/a b", CurlUrlRejection.BadPath)]
+    [DataRow("http://h/\x7f", CurlUrlRejection.BadPath)]
+    // curl 8.23.0's test423: a blank in the host is a bad host name; BL-6296: one in another part is that part's error.
     [DataRow("local host", CurlUrlRejection.BadHostname)]
     [DataRow("http://local host/", CurlUrlRejection.BadHostname)]
     [DataRow("http://u@local host:80/", CurlUrlRejection.BadHostname)]
     [DataRow("http://h\x01x/", CurlUrlRejection.BadHostname)]
-    [DataRow("http://u ser@h/", CurlUrlRejection.MalformedInput)]
-    [DataRow("http://h:8 0/", CurlUrlRejection.MalformedInput)]
-    [DataRow("http://h /a b", CurlUrlRejection.MalformedInput)]
+    [DataRow("http://u ser@h/", CurlUrlRejection.BadUser)]
+    [DataRow("http://h:8 0/", CurlUrlRejection.BadPortNumber)]
+    [DataRow("http://h /a b", CurlUrlRejection.BadHostname)]
     [DataRow("ht tp://h/", CurlUrlRejection.BadPortNumber)]
-    [DataRow("file://a b/c", CurlUrlRejection.MalformedInput)]
-    [DataRow("http:////h x/", CurlUrlRejection.MalformedInput)]
+    [DataRow("file://a b/c", CurlUrlRejection.BadFileUrl)]
+    [DataRow("http:////h x/", CurlUrlRejection.BadSlashes)]
     [DataRow("http:////h/", CurlUrlRejection.BadSlashes)]
     [DataRow("http:////", CurlUrlRejection.BadSlashes)]
     [DataRow("http:/", CurlUrlRejection.NoHost)]
@@ -165,7 +165,7 @@ public sealed class CurlUrlRejectionTests
     }
 
     [TestMethod]
-    public void TryParse_WithADriveLetterPathHoldingASpace_SaysTheInputIsMalformed()
+    public void TryParse_WithADriveLetterPathHoldingASpace_SaysBadPath()
     {
         TestDiagnostics diagnostics = TestDiagnostics.For(TestContext);
         diagnostics.Arrange("url text", "file:///C:/Users/Stewart Rogers/f.txt%00x");
@@ -175,9 +175,9 @@ public sealed class CurlUrlRejectionTests
         diagnostics.Act("parsed", parsed);
         diagnostics.Act("rejection", rejection);
         diagnostics.Assert("parsed", false, parsed);
-        diagnostics.Assert("rejection", CurlUrlRejection.MalformedInput, rejection);
+        diagnostics.Assert("rejection", CurlUrlRejection.BadPath, rejection);
         Assert.IsFalse(parsed);
-        Assert.AreEqual(CurlUrlRejection.MalformedInput, rejection);
+        Assert.AreEqual(CurlUrlRejection.BadPath, rejection);
     }
 
     [TestMethod]
@@ -228,7 +228,7 @@ public sealed class CurlUrlRejectionTests
     [TestMethod]
     [DataRow("http://h:99999/", CurlUrlRejection.BadPortNumber)]
     [DataRow("http:////u@h/", CurlUrlRejection.BadSlashes)]
-    [DataRow("http://u@h/a b", CurlUrlRejection.MalformedInput)]
+    [DataRow("http://h/a b", CurlUrlRejection.BadPath)]
     public void TryParseDisallowingUser_WithARejectionBeforeOrWithoutALogin_SaysThatRejection(string text, CurlUrlRejection expected)
     {
         TestDiagnostics diagnostics = TestDiagnostics.For(TestContext);
