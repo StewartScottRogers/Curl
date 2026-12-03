@@ -1,5 +1,5 @@
 ---
-id: BL-6301
+id: BL-6342
 title: Fix CI failure Lib2095 quality gates on Windows
 priority: High
 assignee: Claude
@@ -10,7 +10,7 @@ requirement: none
 created: 2026-12-03
 completed: 2026-12-03
 ---
-# BL-6301 — Fix CI failure Lib2095 quality gates on Windows
+# BL-6342 — Fix CI failure Lib2095 quality gates on Windows
 
 ## Goal
 
