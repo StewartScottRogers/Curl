@@ -72,11 +72,23 @@ internal sealed class PublicSuffixList
     /// <c>.co.uk</c> and <c>uk</c> are refused and <c>foo.co.uk</c> is kept (upstream test409, BL-2165).
     /// </summary>
     /// <param name="cookieDomain">The cookie's domain, without the file's leading dot.</param>
-    public bool IsCookieFileDomainAcceptable(string cookieDomain)
+    /// <param name="includesSubdomains">
+    /// Whether the line was tailmatching (<c>TRUE</c>). A host-only line (<c>FALSE</c>) for a single label no rule
+    /// names, such as <c>my-machine</c>, is kept: libpsl's implicit <c>*</c> rule does not make it a public suffix,
+    /// as curl 8.23.0 keeps it (upstream test2582, BL-6261).
+    /// </param>
+    public bool IsCookieFileDomainAcceptable(string cookieDomain, bool includesSubdomains)
     {
         string lowerDomain = WithoutTrailingDot(cookieDomain).ToLowerInvariant();
-        return lowerDomain.Length <= LongestHost && (lowerDomain == "localhost" || !IsPublicSuffix(lowerDomain));
+        return lowerDomain.Length <= LongestHost
+            && (lowerDomain == "localhost"
+                || !IsPublicSuffix(lowerDomain)
+                || (!includesSubdomains && IsSingleLabelNoRuleNames(lowerDomain)));
     }
+
+    /// <summary>A name of one non-empty label that no rule of the list names, so only the implicit <c>*</c> rule makes it a suffix.</summary>
+    private bool IsSingleLabelNoRuleNames(string domain) =>
+        domain.Length > 0 && !domain.Contains('.', StringComparison.Ordinal) && !rules.ContainsKey(domain);
 
     /// <summary><paramref name="name"/> without its one trailing dot, or unchanged when it has none.</summary>
     private static string WithoutTrailingDot(string name) => name.EndsWith('.') ? name[..^1] : name;

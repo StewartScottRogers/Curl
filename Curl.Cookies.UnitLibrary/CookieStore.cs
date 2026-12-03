@@ -591,7 +591,7 @@ public sealed class CookieStore : ICookieStore
     private static bool IsSetOnPublicSuffix(Cookie cookie) =>
         cookie.Domain is { } domain
         && !IsIpAddressLiteral(domain)
-        && !PublicSuffixList.Embedded.IsCookieFileDomainAcceptable(domain);
+        && !PublicSuffixList.Embedded.IsCookieFileDomainAcceptable(domain, cookie.IncludesSubdomains);
 
     /// <summary>
     /// <c>Curl_host_is_ipnum</c>: a dotted-quad IPv4 address or an unbracketed IPv6 address, as <c>inet_pton</c>

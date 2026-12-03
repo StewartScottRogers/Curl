@@ -36,7 +36,8 @@ public sealed partial class CookieStoreTests
     [DataRow(".CO.UK\tTRUE", "CO.UK", DisplayName = "A public suffix in upper case")]
     [DataRow("github.io\tFALSE", "github.io", DisplayName = "A private-section suffix")]
     [DataRow("com.\tFALSE", "com.", DisplayName = "A top-level domain with a trailing dot")]
-    [DataRow("[::1]\tFALSE", "[::1]", DisplayName = "A bracketed IPv6 address, a single label to libpsl")]
+    [DataRow("my-machine\tTRUE", "my-machine", DisplayName = "A tailmatching single label no rule names")]
+    [DataRow(".my-machine\tTRUE", "my-machine", DisplayName = "A tailmatching single label with a leading dot")]
     public void LoadCookieFile_DomainIsAPublicSuffix_DropsTheCookieAndReportsIt(string domainFields, string reportedDomain)
     {
         string file = $"{domainFields}\t/\tFALSE\t0\tn\tv\n";
@@ -59,6 +60,9 @@ public sealed partial class CookieStoreTests
     [DataRow("example.com.\tFALSE", DisplayName = "A registrable domain with a trailing dot")]
     [DataRow("127.0.0.1\tTRUE", DisplayName = "An IPv4 address")]
     [DataRow("::1\tFALSE", DisplayName = "An unbracketed IPv6 address")]
+    [DataRow("my-machine\tFALSE", DisplayName = "A host-only single label no rule names (upstream test2582)")]
+    [DataRow("my-machine.\tFALSE", DisplayName = "A host-only single label with a trailing dot")]
+    [DataRow("[::1]\tFALSE", DisplayName = "A bracketed IPv6 address, a host-only single label no rule names")]
     public void LoadCookieFile_DomainIsNotAPublicSuffix_StoresTheCookieSilently(string domainFields)
     {
         string file = $"{domainFields}\t/\tFALSE\t0\tn\tv\n";
@@ -72,6 +76,22 @@ public sealed partial class CookieStoreTests
         Diagnostics.Assert("stored cookie count", 1, store.Cookies.Count);
         Assert.HasCount(1, store.Cookies);
         Assert.IsEmpty(events.Info);
+    }
+
+    [TestMethod]
+    public void LoadCookieFile_HostOnlySingleLabelCookie_IsSentToThatHost()
+    {
+        const string file = "# Netscape HTTP Cookie File\n\nmy-machine\tFALSE\t/\tFALSE\t0\tworld\tcrazy\n";
+        RecordingTransferEvents events = new();
+        CookieStore store = new();
+        Diagnostics.ArrangeText("cookie file", file);
+
+        store.LoadCookieFile(new StringReader(file), discardSessionCookies: false, Now, events);
+        string? header = store.GetCookieHeader(CurlUrl.Parse("http://my-machine/2582"), secure: false, Now);
+        Diagnostics.Act("Cookie header", header);
+
+        Diagnostics.Assert("Cookie header", "world=crazy", header);
+        Assert.AreEqual("world=crazy", header);
     }
 
     [TestMethod]
