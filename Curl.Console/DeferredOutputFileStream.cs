@@ -347,7 +347,7 @@ internal sealed class DeferredOutputFileStream(IFileSystem fileSystem, string pa
     {
         if (failedWriteLength is { } length)
         {
-            return WriteFailure(length) with { Report = result.Report };
+            return WriteFailure(length) with { Report = WithoutRedirectUrl(result.Report) };
         }
 
         if (file is { } open)
@@ -361,10 +361,25 @@ internal sealed class DeferredOutputFileStream(IFileSystem fileSystem, string pa
         CreatedEmptyAfterTransfer = createsEmptyFile;
 
         return createsEmptyFile && await TryOpenAsync(CancellationToken.None).ConfigureAwait(false) is null
-            ? new TransferResult(CurlExitCode.WriteError, 0)
+            ? WithCloseFailure(result with { ExitCode = CurlExitCode.WriteError })
             : result;
     }
 
+    /// <summary>
+    /// Drops the redirect target from a report: curl aborts a transfer whose body cannot be written before it
+    /// reads <c>Location</c>, so <c>%{redirect_url}</c> is empty (curl 8.23.0, BL-6237).
+    /// </summary>
+    /// <param name="report">The handler's report, or <see langword="null" /> for none.</param>
+    /// <returns>The report without its redirect URL, or <see langword="null" />.</returns>
+    private static TransferReport? WithoutRedirectUrl(TransferReport? report) => report is null ? null : report with { RedirectUrl = null };
+
+    /// <summary>
+    /// Gives a response that arrived whole but whose empty file could not be created curl's <c>%{errormsg}</c>,
+    /// keeping its report: curl 8.23.0 still prints the status, connection count and port (BL-6237).
+    /// </summary>
+    /// <param name="result">The exit 23 result built from the successful one.</param>
+    /// <returns>The result whose <c>%{errormsg}</c> is <see cref="CloseFailureMessage" />, the stderr line unchanged.</returns>
+    private static TransferResult WithCloseFailure(TransferResult result) => result with { WriteOutErrorMessage = CloseFailureMessage };
     /// <summary>
     /// Flushes what the open file still buffers, as curl's <c>fclose</c> of the file does.
     /// </summary>

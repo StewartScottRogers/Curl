@@ -8,7 +8,7 @@ depends-on: []
 touches: [Curl.Console/CurlCommandRunner.OutputFileTransfer.cs, Curl.Console.UnitTests/OutputWriteFailureWriteOutTests.cs]
 requirement: none
 created: 2026-12-02
-completed:
+completed: 2026-12-03
 ---
 # BL-6237 — Fix fitness finding STD-277: write-out variables after an -o write failure (exit 23) differ from curl
 
@@ -42,14 +42,17 @@ The `touches` above are the review's "Likely location" files (checked to exist) 
 
 ## Acceptance criteria
 
-- [ ] (a) prints `[|302]`; (b) prints `[200|1|44000|Failed writing received data to disk/application]`.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Curl.Console.UnitTests/OutputWriteFailureWriteOutTests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] (a) prints `[|302]`; (b) prints `[200|1|44000|Failed writing received data to disk/application]`.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Curl.Console.UnitTests/OutputWriteFailureWriteOutTests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+Re-measured with curl 8.23.0 on loopback, -o nodir/x: (a) `[|302]` exit 23; (b) `[200|1|<port>|Failed writing received data to disk/application]` exit 23, no stderr. Before: Curl printed the redirect URL and `[000|0|-1|]`. Fix in DeferredOutputFileStream.CompleteAsync: a failed first write drops the report redirect URL; a bodiless success whose empty file cannot be created keeps its report and sets WriteOutErrorMessage. After the fix the built curl.exe prints the reference output byte for byte. Curl.Console.UnitTests fast tests: 3596 passed, 41 skipped, 0 failed (incl. 2 new). Measure-CodeQuality.ps1 -Library Curl.Console: 0 failing, 100% line and branch, worst CRAP 10. dotnet build -warnaserror clean. Only Curl.Console changed.
 
 ## Log
 
 - 2026-12-02: Created.
 - 2026-12-03: Backlog -> Doing. Criteria at claim: 8f3c02b5 510470c2 06ae493a efc6e1b7.
+- 2026-12-03: Doing -> Done. STD-277 fixed and measured against curl 8.23.0
