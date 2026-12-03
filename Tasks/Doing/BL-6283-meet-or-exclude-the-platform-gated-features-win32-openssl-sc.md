@@ -52,3 +52,4 @@ Upstream cases test1517, test1582, test1587, test1678, test1689, test2072, test2
 ## Log
 
 - 2026-12-03: Created by splitting BL-6255.
+- 2026-12-03: Backlog -> Doing. Criteria at claim: e910d217 7a88ae01 ab66c9dd d0b68372 c40926ca cc9c7472 7ea2cb06 ffb730d0 264523fe 3e765149.
