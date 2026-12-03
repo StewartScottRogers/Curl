@@ -33,3 +33,4 @@ Pick the fix: drive queued callbacks so a blocked caller never needs a pool thre
 ## Log
 
 - 2026-12-03: Created.
+- 2026-12-03: Backlog -> Doing. Criteria at claim: dbdc7c0a 5a3a0b2e 0db37419.
