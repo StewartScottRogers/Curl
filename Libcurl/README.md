@@ -95,6 +95,24 @@ while (true)
 }
 ```
 
+## Set the thread pool switch in your program
+
+A transfer driven through a multi handle runs on thread-pool threads, and each callback it asks for runs inside your
+next `curl_multi_perform` while the transfer's thread waits on a task. The .NET thread pool adds a thread for such a
+wait at once only while the GC's memory load is below its high-memory threshold; above it, threads come only from the
+pool's starvation check, about one every half second, so transfers can stall (BL-6299, ADR-1538). Curl's own hosts
+(`curl`, `curl-mcp`) set the runtime switch that lifts that limit. Your program owns its runtime configuration, so set
+it in your project file:
+
+```xml
+<ItemGroup>
+  <RuntimeHostConfigurationOption Include="System.Threading.ThreadPool.Blocking.IgnoreMemoryUsage" Value="true" />
+</ItemGroup>
+```
+
+The switch lands in your `.runtimeconfig.json`, and native AOT compiles it into the binary. A native-AOT program on
+Windows uses the Windows thread pool by default, which the switch does not affect.
+
 ## Folder map
 
 - `Global`: library initialisation and cleanup, and the allocation callbacks (`EasyAllocations`

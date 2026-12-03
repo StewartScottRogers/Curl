@@ -292,6 +292,17 @@ foreach (CurlResponse response in await Task.WhenAll(transfers))
 }
 ```
 
+The multi handle runs each transfer on thread-pool threads, which wait on a task while the handle runs their
+callbacks. The .NET thread pool adds a thread for such a wait at once only below the GC's high-memory load, so a
+program running several transfers at once sets the switch that lifts that limit in its project file, as Curl's own
+hosts do (BL-6299, ADR-1538):
+
+```xml
+<ItemGroup>
+  <RuntimeHostConfigurationOption Include="System.Threading.ThreadPool.Blocking.IgnoreMemoryUsage" Value="true" />
+</ItemGroup>
+```
+
 ## Use it with HttpClient
 
 `CurlHttpMessageHandler` is an `HttpMessageHandler` over a `CurlClient` that it does not own, so
