@@ -26,11 +26,22 @@ internal static class RtspRedirectLocation
             return null;
         }
 
-        if (Uri.TryCreate(location, UriKind.Absolute, out _))
+        if (HasScheme(location))
         {
             return location;
         }
 
         return Uri.TryCreate(new Uri(requestUrl.OriginalString), location, out Uri? resolved) ? resolved.OriginalString : null;
+    }
+
+    /// <summary>
+    /// Tells whether a value starts with a URL scheme, as RFC 3986 reads it. <c>Uri.TryCreate</c> with
+    /// <see cref="UriKind.Absolute" /> is not used because off Windows it accepts a path such as <c>/other</c>
+    /// as an absolute <c>file:///other</c> URI, which would keep the path unresolved.
+    /// </summary>
+    private static bool HasScheme(string location)
+    {
+        int colon = location.IndexOf(':', StringComparison.Ordinal);
+        return colon > 0 && Uri.CheckSchemeName(location[..colon]);
     }
 }

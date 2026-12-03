@@ -31,6 +31,20 @@ public sealed class RtspRedirectAndSessionOriginTests
         Assert.AreEqual(expected, target);
     }
 
+    /// <remarks>
+    /// Off Windows <c>Uri.TryCreate("/x", UriKind.Absolute, ...)</c> succeeds as <c>file:///x</c>, so a check that
+    /// asked <c>Uri</c> whether the value is absolute kept these values unresolved there (BL-6297).
+    /// </remarks>
+    [TestMethod]
+    [DataRow("/a/b?c=1", "rtsp://127.0.0.1:47950/a/b?c=1")]
+    [DataRow("/with:colon", "rtsp://127.0.0.1:47950/with:colon")]
+    [DataRow(":nothing", "rtsp://127.0.0.1:47950/:nothing")]
+    [DataRow("//other.example:554/x", "rtsp://other.example:554/x")]
+    public void Find_PathOrNetworkPathLocation_IsResolvedAgainstTheRequestUrlOnEveryPlatform(string location, string expected)
+    {
+        Assert.AreEqual(expected, RtspRedirectLocation.Find(CurlUrl.Parse(FirstUrl), HeadOf(("Location", location))));
+    }
+
     [TestMethod]
     public void Find_EmptyLocationBeforeAFilledOne_TakesTheFilledOne()
     {
