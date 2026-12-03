@@ -85,16 +85,24 @@ internal sealed partial class ManagedMultiTransfer
             return true;
         }
 
-        return IsWithin(Options.MaxHostConnections, ConnectionsUsed(running.FindAll(entry => entry.Origin == origin)))
-            && IsWithin(Options.MaxTotalConnections, ConnectionsUsed(running));
+        List<MultiEntry> holding = entries.FindAll(entry => entry.Perform is not null && (!entry.Done || HoldsConnectOnlyConnection(entry)));
+        return IsWithin(Options.MaxHostConnections, ConnectionsUsed(holding.FindAll(entry => entry.Origin == origin)))
+            && IsWithin(Options.MaxTotalConnections, ConnectionsUsed(holding));
     }
+
+    /// <summary>
+    /// Whether the finished <paramref name="entry" /> still owns the connection its <c>CURLOPT_CONNECT_ONLY</c> perform left
+    /// open: it has detached from the transfer loop, but the application holds the connection until it removes the handle, so
+    /// the connection still counts against both limits and a transfer that would need a slot waits (upstream test3231 and test3232).
+    /// </summary>
+    private static bool HoldsConnectOnlyConnection(MultiEntry entry) => entry.Transfer.Info.ActiveSocket != CurlSocket.Bad.Handle;
 
     private static bool IsWithin(long limit, long used) => limit <= 0 || used < limit;
 
     private long ConnectionsUsed(List<MultiEntry> running)
     {
         long streams = ConcurrentStreams();
-        return running.GroupBy(entry => (entry.Origin, entry.Multiplexed))
+        return running.GroupBy(entry => (entry.Origin, Multiplexed: entry.Multiplexed && !entry.Done))
             .Sum(group => group.Key.Multiplexed ? (group.Count() + streams - 1) / streams : group.Count());
     }
 

@@ -174,6 +174,22 @@ public sealed partial class ManagedMultiTransferTests
     }
 
     [TestMethod]
+    public async Task GetInfo_TransfersDone_CountsOnlyCompletionMessagesNotYetRead()
+    {
+        await using ManagedCurlEngine engine = new();
+        await using IMultiTransfer multi = engine.CreateMulti();
+        ControlledEasyTransfer transfer = new();
+        multi.Add(transfer);
+        await multi.PerformAsync(CancellationToken.None);
+        transfer.Finish(CurlCode.Ok);
+        await multi.PerformAsync(CancellationToken.None);
+
+        Assert.AreEqual((CurlMultiCode.Ok, 1L), multi.GetInfo(CurlMultiInfo.TransfersDone));
+        Assert.IsTrue(multi.TryReadInfo(out _, out _));
+        Assert.AreEqual((CurlMultiCode.Ok, 0L), multi.GetInfo(CurlMultiInfo.TransfersDone));
+    }
+
+    [TestMethod]
     public async Task GetInfo_NoneOrAnUnknownNumber_IsUnknownOption()
     {
         await using ManagedCurlEngine engine = new();

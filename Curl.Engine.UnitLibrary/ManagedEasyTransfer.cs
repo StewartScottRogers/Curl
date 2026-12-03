@@ -69,7 +69,9 @@ internal sealed partial class ManagedEasyTransfer(
         {
             EasyOptions previous = options;
             options = value;
+            ManagedShareHandle? attachedBefore = optionShare;
             optionShare = ManagedShareHandle.Reattach(optionShare, value.Behaviour.Share as ManagedShareHandle, this);
+            ForgetConnectOnlyConnectionWhenPoolChanged(attachedBefore);
             TakeCookieListItems(previous.Http.CookieList.Count, value.Http);
         }
     }
@@ -134,6 +136,21 @@ internal sealed partial class ManagedEasyTransfer(
         connectOnly is { LiveSocket.Handle: var socket }
             ? info with { ActiveSocket = socket, LastSocket = socket }
             : info;
+
+    /// <summary>
+    /// Lets go of the open <c>CURLOPT_CONNECT_ONLY</c> connection when <c>CURLOPT_SHARE</c> attached the handle to another
+    /// share handle than <paramref name="attachedBefore" />, as libcurl does for a connection pool change: the handle then has no
+    /// connection, so its socket is <see cref="CurlSocket.Bad" /> and a raw send
+    /// answers <see cref="CurlCode.UnsupportedProtocol" /> (upstream test3234).
+    /// </summary>
+    /// <param name="attachedBefore">The share handle the handle was attached to before the options were set.</param>
+    private void ForgetConnectOnlyConnectionWhenPoolChanged(ManagedShareHandle? attachedBefore)
+    {
+        if (!ReferenceEquals(attachedBefore, optionShare))
+        {
+            _ = connectOnly?.Forget();
+        }
+    }
 
     /// <summary>
     /// The events of <paramref name="events" /> the connect-only connection numbered <paramref name="socket" /> is

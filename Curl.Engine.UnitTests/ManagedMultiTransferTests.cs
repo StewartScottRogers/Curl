@@ -326,7 +326,7 @@ public sealed partial class ManagedMultiTransferTests
 
         public EasyOptions Options { get; set; } = new();
 
-        public TransferInfo Info => throw new NotSupportedException();
+        public TransferInfo Info { get; set; } = new();
 
         public string ErrorText => throw new NotSupportedException();
 

@@ -15,7 +15,7 @@ internal sealed partial class ManagedMultiTransfer
     /// <c>curl_multi_get_offt</c>: one of the handle's transfer counts, as curl 8.22.0 keeps them. Current is
     /// every transfer added and not removed; pending every one of those not started that a connection limit
     /// holds back; running every other one whose message is not yet queued, started or not; done every one
-    /// whose message is queued; added every transfer ever added.
+    /// whose message is queued and not yet read by <c>curl_multi_info_read</c> (<c>msgsent</c>, upstream test2453); added every transfer ever added.
     /// </summary>
     /// <param name="info">The count to report.</param>
     /// <returns>
@@ -35,7 +35,7 @@ internal sealed partial class ManagedMultiTransfer
             CurlMultiInfo.TransfersCurrent => (CurlMultiCode.Ok, entries.Count),
             CurlMultiInfo.TransfersRunning => (CurlMultiCode.Ok, entries.Count(entry => !entry.Done && !IsPending(entry))),
             CurlMultiInfo.TransfersPending => (CurlMultiCode.Ok, entries.Count(IsPending)),
-            CurlMultiInfo.TransfersDone => (CurlMultiCode.Ok, entries.Count(entry => entry.Done)),
+            CurlMultiInfo.TransfersDone => (CurlMultiCode.Ok, messages.Count),
             CurlMultiInfo.TransfersAdded => (CurlMultiCode.Ok, transfersAdded),
             _ => (CurlMultiCode.UnknownOption, 0),
         };

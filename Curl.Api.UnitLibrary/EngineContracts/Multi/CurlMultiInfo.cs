@@ -18,7 +18,7 @@ public enum CurlMultiInfo
     /// <summary><c>CURLMINFO_XFERS_PENDING</c> (3): transfers waiting for a connection or a limit.</summary>
     TransfersPending = 3,
 
-    /// <summary><c>CURLMINFO_XFERS_DONE</c> (4): transfers done and not yet removed.</summary>
+    /// <summary><c>CURLMINFO_XFERS_DONE</c> (4): transfers done whose completion message <c>curl_multi_info_read</c> has not yet returned (and that are not yet removed).</summary>
     TransfersDone = 4,
 
     /// <summary><c>CURLMINFO_XFERS_ADDED</c> (5): transfers ever added to the multi handle.</summary>

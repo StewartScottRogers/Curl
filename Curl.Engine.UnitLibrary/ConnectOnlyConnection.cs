@@ -30,6 +30,8 @@ internal sealed class ConnectOnlyConnection(Func<bool> isConnectOnly) : IConnect
     /// <summary>The last socket number <see cref="OpenAsync" /> gave (<see cref="FirstSocket" /> before any), shared by every handle in the process.</summary>
     private static long nextSocket = FirstSocket;
 
+    private readonly List<IConnection> forgotten = [];
+
     private IConnection? connection;
 
     private Task<int>? pendingRead;
@@ -104,9 +106,28 @@ internal sealed class ConnectOnlyConnection(Func<bool> isConnectOnly) : IConnect
 
     private bool IsReadable(IConnection live) => !unread.IsEmpty || (pendingRead ??= StartRead(live, WaitReadLength)).IsCompleted;
 
-    /// <summary>Closes the connection open now, if any, forgetting any bytes read and not yet received.</summary>
-    /// <returns>A task that completes once the connection is closed.</returns>
+    /// <summary>Closes the connection open now and every one <see cref="Forget" /> let go, forgetting any bytes read and not yet received.</summary>
+    /// <returns>A task that completes once the connections are closed.</returns>
     internal async ValueTask CloseAsync()
+    {
+        _ = Forget();
+        IConnection[] closing = [.. forgotten];
+        forgotten.Clear();
+        foreach (IConnection forgottenConnection in closing)
+        {
+            await forgottenConnection.DisposeAsync().ConfigureAwait(false);
+        }
+    }
+
+    /// <summary>
+    /// Lets go of the connection open now at once, as libcurl does when its handle is attached to another connection
+    /// pool: <see cref="Socket" /> is <see cref="CurlSocket.Bad" /> and a receive or send answers
+    /// <see cref="CurlCode.UnsupportedProtocol" /> from now on, forgetting any bytes read and not yet received. The
+    /// connection itself is closed by the next <see cref="CloseAsync" />, which every later open, and the handle's
+    /// cleanup, make (upstream test3234).
+    /// </summary>
+    /// <returns><see langword="true" /> when a connection was open.</returns>
+    internal bool Forget()
     {
         IConnection? open = connection;
         connection = null;
@@ -114,10 +135,13 @@ internal sealed class ConnectOnlyConnection(Func<bool> isConnectOnly) : IConnect
         pendingRead = null;
         pendingSend = null;
         unread = default;
-        if (open is not null)
+        if (open is null)
         {
-            await open.DisposeAsync().ConfigureAwait(false);
+            return false;
         }
+
+        forgotten.Add(open);
+        return true;
     }
 
     /// <inheritdoc />
