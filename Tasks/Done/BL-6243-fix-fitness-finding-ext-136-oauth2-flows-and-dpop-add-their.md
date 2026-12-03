@@ -8,7 +8,7 @@ depends-on: []
 touches: [Curl.Extension.OAuth2.UnitLibrary/Options/OAuth2TransferHook.cs, Curl.Extension.Dpop.UnitLibrary/DpopTransferHook.cs, Curl.Extension.OAuth2.UnitTests/OAuth2AuthorizationHeaderConflictTests.cs, Curl.Extension.Dpop.UnitTests/DpopAuthorizationHeaderConflictTests.cs]
 requirement: none
 created: 2026-12-02
-completed:
+completed: 2026-12-02
 ---
 # BL-6243 — Fix fitness finding EXT-136: OAuth2 flows and --dpop add their own Authorization header next to a user -H Authorization so two are sent
 
@@ -41,14 +41,17 @@ The `touches` above are the review's "Likely location" files (checked to exist) 
 
 ## Acceptance criteria
 
-- [ ] request 1 has exactly one `Authorization` header (`Bearer HDRTOK7`) or exits 2 naming the conflict; request 2 has none; request 3 has exactly one.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Curl.Extension.OAuth2.UnitTests/OAuth2AuthorizationHeaderConflictTests.cs`, `Curl.Extension.Dpop.UnitTests/DpopAuthorizationHeaderConflictTests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] request 1 has exactly one `Authorization` header (`Bearer HDRTOK7`) or exits 2 naming the conflict; request 2 has none; request 3 has exactly one.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Curl.Extension.OAuth2.UnitTests/OAuth2AuthorizationHeaderConflictTests.cs`, `Curl.Extension.Dpop.UnitTests/DpopAuthorizationHeaderConflictTests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+A user `-H` header named `Authorization` (any value, or empty to remove it) now wins: the OAuth2 hook sends the transfer as it is and asks no endpoint, so requests 1 and 2 of the finding carry exactly one Authorization header and none; `--dpop` adds no `Authorization: DPoP` for `--oauth2-bearer` beside it and binds no `ath` to the unused bearer token (request 3 carries one). New tests: OAuth2AuthorizationHeaderConflictTests, DpopAuthorizationHeaderConflictTests. Verified: whole-solution `dotnet build` 0 warnings 0 errors; fast tests OAuth2 207 passed, Dpop 53 passed, Console 3591 passed, Composition 84 passed.
 
 ## Log
 
 - 2026-12-02: Created.
 - 2026-12-02: Backlog -> Doing. Criteria at claim: 70d1e11a c9e42ed2 06ae493a efc6e1b7.
+- 2026-12-02: Doing -> Done. Fixed and tested
