@@ -44,3 +44,4 @@ Upstream cases test2453, test3107, test3231, test3232, test3234 pass through the
 ## Log
 
 - 2026-12-03: Created by splitting BL-6255.
+- 2026-12-03: Backlog -> Doing. Criteria at claim: a5716fae 17886947 039c48cf e44eccc5 63f779b1 3e765149.
