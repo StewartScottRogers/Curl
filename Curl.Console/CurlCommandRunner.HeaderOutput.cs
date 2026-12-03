@@ -112,6 +112,41 @@ internal sealed partial class CurlCommandRunner
             : FileWriteMode.Append;
 
     /// <summary>
+    /// Truncates the <c>-D</c> file of the first transfer of an option group when a <c>-Z</c> run sets that transfer
+    /// up past its first batch, as curl 8.23.0 does: it sets a transfer up as soon as it has added the one before, so
+    /// the heads of the transfers that have already finished are lost, and only those of the last
+    /// <c>--parallel-max</c> plus one transfers are left in a file shared across <c>--next</c> groups (BL-6248). The
+    /// transfer's own open then appends. A file that cannot be opened here is left to the transfer's own open, which
+    /// reports it.
+    /// </summary>
+    /// <param name="options">The transfer's option group.</param>
+    /// <param name="transfer">The transfer.</param>
+    /// <param name="state">The transfer's state.</param>
+    /// <returns>A task that completes when the file is truncated and closed or kept.</returns>
+    private async Task TruncateHeaderFileAtLaterSetUpAsync(CommandLineOptions options, UrlTransfer transfer, RunningTransferState state)
+    {
+        if (transfer.TransferId != state.FirstTransferIdOfGroup || !DumpsHeadersToFile(options))
+        {
+            return;
+        }
+
+        FileOpenResult opened = await RawByteFileName
+            .OpenForWriteAsync(
+                fileSystem,
+                options.DumpHeaderFile!,
+                FileWriteMode.Truncate,
+                DeferredOutputFileStream.CreateMode,
+                OutputPaths.OpenUnderRawBytes,
+                CancellationToken.None)
+            .ConfigureAwait(false);
+        if (opened.Content is { } content)
+        {
+            state.HeaderFileOpenedAtSetUp = true;
+            await CloseOrKeepSetUpHeaderStreamAsync(content, state).ConfigureAwait(false);
+        }
+    }
+
+    /// <summary>
     /// Creates the <c>-D</c> file's leading directories under <c>--create-dirs</c>, as curl 8.21.0
     /// does (upstream test 3031, BL-1852), and opens the file, truncated for the first transfer of
     /// its option group and appended to after it; reports a directory that cannot be created, or the

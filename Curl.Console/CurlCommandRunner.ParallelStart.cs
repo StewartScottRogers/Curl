@@ -35,7 +35,28 @@ internal sealed partial class CurlCommandRunner
 
         return run.HoldsFirstBatch
             ? SetUpEtagFilesAndHoldInFirstBatchAsync(run, dispatch, options, transfer, state)
-            : StartNowInParallelAsync(run, dispatch, options, transfer, state);
+            : SetUpHeaderFileAndStartNowInParallelAsync(run, dispatch, options, transfer, state);
+    }
+
+    /// <summary>
+    /// Sets up the <c>-D</c> file of a transfer past a <c>-Z</c> run's first batch
+    /// (<see cref="TruncateHeaderFileAtLaterSetUpAsync" />), then starts it as <see cref="StartNowInParallelAsync" /> does.
+    /// </summary>
+    /// <param name="run">The run.</param>
+    /// <param name="dispatch">Performs the transfer with the handler for its scheme, after its warning lines.</param>
+    /// <param name="options">The transfer's option group.</param>
+    /// <param name="transfer">The transfer.</param>
+    /// <param name="state">The transfer's state.</param>
+    /// <returns>As <see cref="StartInParallelAsync" />.</returns>
+    private async Task<bool> SetUpHeaderFileAndStartNowInParallelAsync(
+        ParallelRun run,
+        TransferDispatch dispatch,
+        CommandLineOptions options,
+        UrlTransfer transfer,
+        RunningTransferState state)
+    {
+        await TruncateHeaderFileAtLaterSetUpAsync(options, transfer, state).ConfigureAwait(false);
+        return await StartNowInParallelAsync(run, dispatch, options, transfer, state).ConfigureAwait(false);
     }
 
     private static bool ReadsStandardInput(EasyMimeBody mimePost) =>
@@ -162,7 +183,10 @@ internal sealed partial class CurlCommandRunner
     /// <summary>
     /// Tells when a transfer about to be added may be performed: at once, unless its option group or a later one
     /// has <c>--etag-save</c>, whose warning for the next transfer must come before anything this one reports,
-    /// however fast it ends; then once the next is set up (<see cref="ParallelTransferQueue.HoldAddedTransfer" />).
+    /// however fast it ends, or a later group dumps headers to a file, which setting up that group's first transfer
+    /// truncates (<see cref="TruncateHeaderFileAtLaterSetUpAsync" />) before this one has written its head, as curl
+    /// 8.23.0 sets the next transfer up as it adds this one (BL-6248); then once the next is set up
+    /// (<see cref="ParallelTransferQueue.HoldAddedTransfer" />).
     /// A transfer held so also reports only in its turn (<see cref="ParallelTransferQueue.WaitForReportTurnAsync" />),
     /// so that transfers ending while a later one is set up do not report ahead of its warning.
     /// A <c>telnet</c> session, which the start itself waits for, is never held.
@@ -173,9 +197,19 @@ internal sealed partial class CurlCommandRunner
     /// <param name="isTelnet">Whether the transfer is a <c>telnet</c> session.</param>
     /// <returns>A task that completes when the transfer may be performed.</returns>
     private static Task PerformPermissionOf(ParallelRun run, CommandLineOptions options, RunningTransferState state, bool isTelnet) =>
-        !isTelnet && ((CommandLineOptions[])[options, .. state.LaterGroups]).Any(group => group.EtagSaveFile is not null)
-            ? run.Queue.HoldAddedTransfer()
-            : Task.CompletedTask;
+        isTelnet ? Task.CompletedTask
+        : HasEtagSaveFile(options, state) ? run.Queue.HoldAddedTransfer()
+        : state.LaterGroups.Any(DumpsHeadersToFile) ? run.Queue.HoldAddedTransferUntilPolled()
+        : Task.CompletedTask;
+
+    private static bool HasEtagSaveFile(CommandLineOptions options, RunningTransferState state) =>
+        ((CommandLineOptions[])[options, .. state.LaterGroups]).Any(group => group.EtagSaveFile is not null);
+
+    /// <summary>Tells whether an option group's <c>-D</c> names a file rather than standard output or error.</summary>
+    /// <param name="group">The option group.</param>
+    /// <returns><see langword="true" /> when its transfers dump headers to a file.</returns>
+    private static bool DumpsHeadersToFile(CommandLineOptions group) =>
+        group.DumpHeaderFile is not null and not (StandardOutputHeaderFile or StandardErrorHeaderFile);
 
     /// <summary>
     /// Tells whether a failure that ended the run keeps a transfer from starting: one past

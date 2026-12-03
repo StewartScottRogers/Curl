@@ -21,6 +21,9 @@ internal sealed class ParallelTransferQueue(int maxRunning)
     /// <summary>The added transfer held until the next one is set up; <see langword="null" /> while none is.</summary>
     private TaskCompletionSource? heldAddedTransfer;
 
+    /// <summary>The added transfers held until the queue polls (<see cref="HoldAddedTransferUntilPolled" />), oldest first.</summary>
+    private readonly Queue<TaskCompletionSource> heldUntilPolled = new();
+
     /// <summary>The ended transfers waiting for their turn to report (<see cref="WaitForReportTurnAsync" />), in the order they ended.</summary>
     private readonly Channel<TaskCompletionSource> awaitingReportTurn = Channel.CreateUnbounded<TaskCompletionSource>();
 
@@ -79,6 +82,21 @@ internal sealed class ParallelTransferQueue(int maxRunning)
     }
 
     /// <summary>
+    /// Holds the transfer about to be added until the queue next waits for a transfer to end, when the oldest
+    /// transfer so held is performed. curl 8.23.0 adds transfers, and sets each next one up, without performing any
+    /// until it polls, and what it polls ends one transfer at a time in the order they were added, so a transfer
+    /// that is not yet performed has written nothing when the next one's set-up truncates a shared <c>-D</c> file
+    /// (BL-6248).
+    /// </summary>
+    /// <returns>A task the transfer awaits before it is performed.</returns>
+    internal Task HoldAddedTransferUntilPolled()
+    {
+        TaskCompletionSource held = new();
+        heldUntilPolled.Enqueue(held);
+        return held.Task;
+    }
+
+    /// <summary>
     /// Lets the transfer <see cref="HoldAddedTransfer" /> holds, if any, be performed, running it until it first
     /// waits before this returns.
     /// </summary>
@@ -122,6 +140,11 @@ internal sealed class ParallelTransferQueue(int maxRunning)
     private async Task WaitForOneToEndAsync()
     {
         ReleaseAddedTransfer();
+        if (heldUntilPolled.TryDequeue(out TaskCompletionSource? polled))
+        {
+            polled.SetResult();
+        }
+
         BeforeEachWait();
         Task<Task> oneEnded = Task.WhenAny(running);
         await GiveReportTurnUnlessOneEndsFirstAsync(oneEnded).ConfigureAwait(false);
