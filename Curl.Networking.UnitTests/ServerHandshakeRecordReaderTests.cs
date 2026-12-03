@@ -240,6 +240,45 @@ public sealed class ServerHandshakeRecordReaderTests
     private static byte[] Signature(ushort scheme, int length) =>
         [(byte)(scheme >> 8), (byte)scheme, (byte)(length >> 8), (byte)length, .. new byte[length]];
 
+    [TestMethod]
+    public void SentIntermediateCertificates_Tls12CertificateMessage_ListsEveryCertificateAfterTheServersOwn()
+    {
+        var reader = Read(Record(Handshake, CertificateMessage([1, 2], [3, 4, 5], [6])));
+
+        Assert.AreEqual(2, reader.SentIntermediateCertificates.Count);
+        CollectionAssert.AreEqual(new byte[] { 3, 4, 5 }, reader.SentIntermediateCertificates[0]);
+        CollectionAssert.AreEqual(new byte[] { 6 }, reader.SentIntermediateCertificates[1]);
+    }
+
+    [TestMethod]
+    public void SentIntermediateCertificates_OnlyTheServersOwnCertificate_IsEmpty()
+    {
+        Assert.AreEqual(0, Read(Record(Handshake, CertificateMessage([1, 2]))).SentIntermediateCertificates.Count);
+    }
+
+    [TestMethod]
+    public void SentIntermediateCertificates_NoCertificateMessageYet_IsEmpty()
+    {
+        Assert.AreEqual(0, Read(Record(Handshake, ServerHello(KeyShare(0x001d, 32)))).SentIntermediateCertificates.Count);
+        Assert.AreEqual(0, new ServerHandshakeRecordReader().SentIntermediateCertificates.Count);
+    }
+
+    [TestMethod]
+    public void SentIntermediateCertificates_MessageCutShort_IsEmptyAndNeverThrows()
+    {
+        var whole = CertificateMessage([1, 2], [3, 4, 5]);
+
+        Assert.AreEqual(0, Read(Record(Handshake, whole[..^3])).SentIntermediateCertificates.Count);
+        Assert.AreEqual(0, Read(Record(Handshake, Message(11, [0, 0]))).SentIntermediateCertificates.Count);
+        Assert.AreEqual(0, Read(Record(Handshake, Message(11, [0, 0, 9, 0, 0, 5, 1]))).SentIntermediateCertificates.Count);
+    }
+
+    private static byte[] CertificateMessage(params byte[][] certificates)
+    {
+        var list = certificates.SelectMany(certificate => (byte[])[0, (byte)(certificate.Length >> 8), (byte)certificate.Length, .. certificate]).ToArray();
+        return Message(11, [0, (byte)(list.Length >> 8), (byte)list.Length, .. list]);
+    }
+
     private static ServerHandshakeRecordReader Read(params byte[][] chunks)
     {
         var reader = new ServerHandshakeRecordReader();

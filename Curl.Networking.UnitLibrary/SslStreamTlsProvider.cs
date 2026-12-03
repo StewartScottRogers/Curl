@@ -515,6 +515,8 @@ public sealed class SslStreamTlsProvider : IHandshakeReportingTlsProvider, ITlsP
         var peerVerification = PeerVerification.Unobserved;
         var judgedHandshake = Unnegotiated(offeredApplicationProtocols);
         var clientCertificateRequested = false;
+        var transport = OpenTransport(plaintext);
+        transport.HoldsWritesAfterFirstRead = _matchesSchannelBuild;
         var authenticationOptions = new SslClientAuthenticationOptions
         {
             TargetHost = ServerNameIndication(targetHost),
@@ -530,7 +532,7 @@ public sealed class SslStreamTlsProvider : IHandshakeReportingTlsProvider, ITlsP
                 if (remote is not null && chainPolicy is not null)
                 {
                     (peerCertificates, peerVerification, verificationFailure) = JudgeCertificateOfClientCertificateRequest(
-                        verification, remote, chainPolicy, targetHost, anchorsBesideSystemStore, revocationLists);
+                        verification, remote, chainPolicy, targetHost, anchorsBesideSystemStore, revocationLists, SentIntermediates(transport));
                 }
 
                 return (ToCertificateSelection(clientCertificate, _matchesSchannelBuild) ?? ((_, _, _, _, _) => null!))(sender, host, local, remote, issuers);
@@ -547,8 +549,6 @@ public sealed class SslStreamTlsProvider : IHandshakeReportingTlsProvider, ITlsP
             },
         };
 
-        var transport = OpenTransport(plaintext);
-        transport.HoldsWritesAfterFirstRead = _matchesSchannelBuild;
         var sslStream = new SslStream(transport, leaveInnerStreamOpen: true);
         Exception failure;
         try
@@ -557,7 +557,7 @@ public sealed class SslStreamTlsProvider : IHandshakeReportingTlsProvider, ITlsP
             await AuthenticateSslStreamAsClientAsync(sslStream, authenticationOptions, cancellationToken).ConfigureAwait(false);
             await transport.ReleaseHeldWritesAsync(cancellationToken).ConfigureAwait(false);
             peerVerification.ReportVerifyResult(events, isProxy, _matchesSchannelBuild);
-            var handshake = DescribeHandshake(sslStream, peerVerification, offeredApplicationProtocols, transport.HandshakeRecords) with
+            var handshake = DescribeHandshake(sslStream, peerVerification, offeredApplicationProtocols, NamedHandshakeRecords(transport)) with
             {
                 IsProxy = isProxy,
                 VerifiedHostName = VerifiedHostName(targetHost, _options.Insecure),
@@ -667,8 +667,8 @@ public sealed class SslStreamTlsProvider : IHandshakeReportingTlsProvider, ITlsP
     /// Judges the server certificate when the server asks for a client certificate, before the
     /// handshake can end for want of one: a server that then ends it never reaches the
     /// validation callback, yet curl's Schannel build judged the certificate first, exit 60
-    /// (STD-174, BL-5822). The chain is built from the trust anchors alone, so a certificate
-    /// whose intermediates the server sent is judged again by the validation callback.
+    /// (STD-174, BL-5822). The chain is built from the trust anchors and the intermediates the
+    /// server's Certificate message carried (STD-250, BL-6210), as the validation callback's is.
     /// </summary>
     /// <param name="verification">What judges the certificate.</param>
     /// <param name="remote">The server's certificate.</param>
@@ -676,6 +676,7 @@ public sealed class SslStreamTlsProvider : IHandshakeReportingTlsProvider, ITlsP
     /// <param name="targetHost">The host the certificate is checked against.</param>
     /// <param name="anchorsBesideSystemStore">The <c>--capath</c> roots trusted beside the system store.</param>
     /// <param name="revocationLists">The <c>--crlfile</c> lists, or <see langword="null" />.</param>
+    /// <param name="intermediatesSent">The certificates after the server's own that its Certificate message carried, when readable.</param>
     /// <returns>What the server sent, the observation and the failure, or <see langword="null" /> to accept.</returns>
     internal static (ReadOnlyMemory<byte>[] PeerCertificates, PeerVerification Observed, (CurlExitCode ExitCode, string Message)? Failure) JudgeCertificateOfClientCertificateRequest(
         ServerCertificateVerification verification,
@@ -683,9 +684,16 @@ public sealed class SslStreamTlsProvider : IHandshakeReportingTlsProvider, ITlsP
         X509ChainPolicy chainPolicy,
         string targetHost,
         X509Certificate2Collection anchorsBesideSystemStore,
-        CertificateRevocationListFile? revocationLists)
+        CertificateRevocationListFile? revocationLists,
+        IReadOnlyList<byte[]> intermediatesSent)
     {
-        using var chain = new X509Chain { ChainPolicy = chainPolicy };
+        var policy = chainPolicy.Clone();
+        foreach (var intermediate in intermediatesSent)
+        {
+            policy.ExtraStore.Add(X509CertificateLoader.LoadCertificate(intermediate));
+        }
+
+        using var chain = new X509Chain { ChainPolicy = policy };
         var errors = CertificateChainBuild.Build(chain, X509CertificateLoader.LoadCertificate(remote.GetRawCertData()))
             ? SslPolicyErrors.None
             : SslPolicyErrors.RemoteCertificateChainErrors;
@@ -749,12 +757,20 @@ public sealed class SslStreamTlsProvider : IHandshakeReportingTlsProvider, ITlsP
     private static void NameRenegotiatedHandshake(SessionTicketRecordDetector? ticketRecords, TlsHandshakeEvent handshake) =>
         ticketRecords?.TicketMessage = SessionTicketRecordDetector.NewSessionTicketReceived with { RenegotiatedHandshake = handshake };
 
+    // The certificates after the server's own that its Certificate message carried, none when unreadable; OpenTransport always sets the reader.
+    private static IReadOnlyList<byte[]> SentIntermediates(ConnectionStream transport) =>
+        transport.HandshakeRecords!.SentIntermediateCertificates;
+
+    // Only the OpenSSL build reports the group and signature names the records give (BL-4041).
+    private ServerHandshakeRecordReader? NamedHandshakeRecords(ConnectionStream transport) =>
+        _matchesSchannelBuild ? null : transport.HandshakeRecords;
+
     // The Schannel build watches the records read for TLS 1.3 session tickets (BL-1089); the
     // OpenSSL build reads the handshake records for the group and signature names (BL-4041).
     private ConnectionStream OpenTransport(IConnection plaintext) => new(plaintext)
     {
         TicketRecords = _matchesSchannelBuild ? new SessionTicketRecordDetector() : null,
-        HandshakeRecords = _matchesSchannelBuild ? null : new ServerHandshakeRecordReader(),
+        HandshakeRecords = new ServerHandshakeRecordReader(),
     };
 
     /// <summary>

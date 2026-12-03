@@ -32,6 +32,7 @@ internal sealed class ServerHandshakeRecordReader
     private const byte HandshakeRecord = 22;
     private const byte ApplicationDataRecord = 23;
     private const byte ServerHelloMessage = 2;
+    private const byte CertificateMessage = 11;
     private const byte ServerKeyExchangeMessage = 12;
     private const ushort KeyShareExtension = 0x0033;
     private const ushort SupportedVersionsExtension = 0x002b;
@@ -115,6 +116,13 @@ internal sealed class ServerHandshakeRecordReader
     public string? GroupName =>
         FindLast(CollectionsMarshal.AsSpan(handshake), MessageGroup) is { } group && NamesByGroup.TryGetValue(group, out var name) ? name : null;
 
+    /// <summary>
+    /// Gets the certificates after the server's own in the Certificate message of a TLS 1.2 or
+    /// earlier handshake read so far, DER encoded in the order sent. Empty when the server sent
+    /// none, the message is not readable (TLS 1.3 encrypts it) or it is malformed.
+    /// </summary>
+    public IReadOnlyList<byte[]> SentIntermediateCertificates => ReadSentIntermediateCertificates(CollectionsMarshal.AsSpan(handshake));
+
     private delegate ushort? MessageValueReader(byte messageType, ReadOnlySpan<byte> body);
 
     /// <summary>
@@ -182,6 +190,59 @@ internal sealed class ServerHandshakeRecordReader
         {
             handshake.AddRange(payload);
         }
+    }
+
+    private static List<byte[]> ReadSentIntermediateCertificates(ReadOnlySpan<byte> messages)
+    {
+        while (messages.Length >= HandshakeHeaderLength)
+        {
+            var length = messages[1] << 16 | messages[2] << 8 | messages[3];
+            if (messages.Length - HandshakeHeaderLength < length)
+            {
+                break;
+            }
+
+            if (messages[0] == CertificateMessage)
+            {
+                return CertificateList(messages.Slice(HandshakeHeaderLength, length));
+            }
+
+            messages = messages[(HandshakeHeaderLength + length)..];
+        }
+
+        return [];
+    }
+
+    // certificate_list: a 3-byte total length, then each certificate with its own 3-byte length.
+    // The first is the server's own and is not returned; a list cut short returns what was whole.
+    private static List<byte[]> CertificateList(ReadOnlySpan<byte> body)
+    {
+        List<byte[]> certificates = [];
+        if (body.Length < 3)
+        {
+            return certificates;
+        }
+
+        var list = body[3..];
+        var first = true;
+        while (list.Length >= 3)
+        {
+            var length = list[0] << 16 | list[1] << 8 | list[2];
+            if (list.Length - 3 < length)
+            {
+                break;
+            }
+
+            if (!first)
+            {
+                certificates.Add(list.Slice(3, length).ToArray());
+            }
+
+            first = false;
+            list = list[(3 + length)..];
+        }
+
+        return certificates;
     }
 
     private static ushort? FindLast(ReadOnlySpan<byte> messages, MessageValueReader read)

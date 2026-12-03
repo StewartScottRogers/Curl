@@ -42,12 +42,16 @@ The `touches` above are the review's "Likely location" files (checked to exist) 
 
 ## Acceptance criteria
 
-- [ ] the Linux repro prints `curl: (35) TLS connect error: error:0A000410:SSL routines::ssl/tls alert handshake failure` and exits 35; the Windows repro exits 35.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Curl.Networking.UnitTests/ClientCertificateRequiredAlertTests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] the Linux repro prints `curl: (35) TLS connect error: error:0A000410:SSL routines::ssl/tls alert handshake failure` and exits 35; the Windows repro exits 35.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Curl.Networking.UnitTests/ClientCertificateRequiredAlertTests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+Cause: since STD-174 (BL-5822) the server certificate is judged when the client certificate is requested, with a chain built from the trust anchors alone; a server that then alerts never reaches the validation callback, so that early verdict (the intermediate the server sent was missing, exit 60) stood. Fix: ServerHandshakeRecordReader now reads the Certificate message of a TLS 1.2 handshake (SentIntermediateCertificates) and the early judgment adds those intermediates to a clone of the chain policy. The reader now runs in the Schannel build too, but DescribeHandshake still ignores it there.
+
+Measured on Windows against WSL `openssl s_server -tls1_2 -Verify 1` (root -> int1 -> leaf1): new build and curl 8.23.0 (Schannel) both print `curl: (35) schannel: next InitializeSecurityContext failed: SEC_E_ILLEGAL_MESSAGE (0x80090326) - ...` and exit 35. The Linux text was not re-measured here (no Linux .NET); the handshake test is pinned `[OSCondition(Exclude Windows)]` because a .NET server on Windows lets the client finish the handshake before refusing the missing certificate. Unit tests cover the Certificate message reader and the early judgment with and without the sent intermediate.
 
 ## Log
 

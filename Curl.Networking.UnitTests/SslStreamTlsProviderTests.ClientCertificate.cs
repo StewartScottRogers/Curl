@@ -436,7 +436,7 @@ public sealed partial class SslStreamTlsProviderTests
         var verification = new ServerCertificateVerification(options, SchannelBuild, TimeProvider.System);
 
         var (peerCertificates, _, failure) = SslStreamTlsProvider.JudgeCertificateOfClientCertificateRequest(
-            verification, s_serverCertificate, new X509ChainPolicy(), CertificateHost, [], null);
+            verification, s_serverCertificate, new X509ChainPolicy(), CertificateHost, [], null, []);
 
         Assert.AreEqual(1, peerCertificates.Length);
         Assert.AreEqual((CurlExitCode.PeerFailedVerification, UntrustedRootLine), failure);
@@ -451,7 +451,7 @@ public sealed partial class SslStreamTlsProviderTests
         policy.CustomTrustStore.Add(s_serverCertificate);
 
         var (_, _, failure) = SslStreamTlsProvider.JudgeCertificateOfClientCertificateRequest(
-            verification, s_serverCertificate, policy, CertificateHost, [], null);
+            verification, s_serverCertificate, policy, CertificateHost, [], null, []);
 
         Assert.IsNull(failure);
     }
