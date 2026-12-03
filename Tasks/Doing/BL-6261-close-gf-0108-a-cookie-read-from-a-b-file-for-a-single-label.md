@@ -44,7 +44,8 @@ In Curl.Cookies.UnitLibrary, change CookieStore.IsSetOnPublicSuffix and PublicSu
 
 - Measured: the local reference (Git for Windows curl, libpsl 0.21.5, `-V` says 8.23.0, sends User-Agent curl/8.22.0) still drops `my-machine FALSE` from a `-b` file (`PSL check set-cookie`, then `cookie 'world' dropped`, no Cookie header). Upstream 8.23.0's test2582 data (in Curl.Conformance.UnitTests CurlTestCases) expects `Cookie: world=crazy`. Followed the test data and the finding: a host-only (`FALSE`) `-b` line whose domain is one non-empty label no list rule names is kept; tailmatching lines, listed labels (`com`, `uk`), `co.uk` and `github.io` are still dropped (test409 unchanged).
 - Changed `PublicSuffixList.IsCookieFileDomainAcceptable` (new `includesSubdomains` parameter) and its caller in `CookieStore`. Unit tests in Curl.Cookies.UnitTests pin the kept and dropped cases and a sent Cookie header. Bracketed `[::1] FALSE` moves from dropped to kept (an unlisted single label).
-- The first box stays open: only a later gap run can confirm `behaviour:test2582` measures `match`, since the local reference curl disagrees with the test data.
+- The first box stays open: only a later gap run can confirm that `behaviour:test2582` measures `match`.
+- **Correction, 2026-12-02 (interactive session).** The measurement in the first bullet was taken with the 8.22.0 curl on PATH, as its `User-Agent: curl/8.22.0` shows. The 8.23.0 reference (`%LOCALAPPDATA%\Curl\reference\PortableGit-2.56.1.2\ucrt64\bin\curl.exe`, `User-Agent: curl/8.23.0`) was then run against a loopback server with a `-b` file line `my-machine FALSE / FALSE 0 world crazy` and `--resolve my-machine:<port>:127.0.0.1`. It sends `Cookie: world=crazy`. So curl 8.23.0 agrees with the upstream test data and with this fix, and the change from 8.22.0 is part of the 8.23.0 release.
 
 ## Log
 
