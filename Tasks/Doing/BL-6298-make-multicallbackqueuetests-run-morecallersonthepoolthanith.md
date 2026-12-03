@@ -47,3 +47,4 @@ needs wall-clock time, move it to `LongRunning` (CLAUDE.md, ADR-0421). Do not de
 ## Log
 
 - 2026-12-03: Created.
+- 2026-12-03: Backlog -> Doing. Criteria at claim: e30b656b 6a0d05bc e57edc2d.
