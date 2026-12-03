@@ -372,7 +372,9 @@ internal static class CurlComposition
     /// </param>
     /// <param name="standardOutputIsTerminal">
     /// Whether the run treats standard output as a terminal; <see langword="false" />, the default. The conformance
-    /// harness passes <see langword="true" /> for a case setting the debug build's <c>CURL_ISATTY</c> (BL-2908).
+    /// harness passes <see langword="true" /> for a case setting the debug build's <c>CURL_ISATTY</c> (BL-2908). Off Windows
+    /// that terminal also renders bold, so <c>--styled-output</c> styles the header lines as on a Unix terminal (test1689,
+    /// BL-6300); on Windows it does not, as no virtual-terminal processing is turned on.
     /// </param>
     /// <param name="digestRandomBytes">
     /// Where Digest and DIGEST-MD5 draw their client nonce's bytes from; <see langword="null" />, the default, for
@@ -445,6 +447,7 @@ internal static class CurlComposition
             terminalColumns: TerminalColumns.Resolve(environment(TerminalColumns.ColumnsVariableName), () => null),
             writesProgressMeter: writesProgressMeter,
             standardOutputIsTerminal: standardOutputIsTerminal,
+            terminalRendersStyles: standardOutputIsTerminal && !OperatingSystem.IsWindows(),
             writeOutFileOpener: writeOutFileOpener,
             writeOutTimeDialect: WriteOutTimeDialectFor(OperatingSystem.IsWindows()),
             outputPaths: new PhysicalOutputPaths(),
