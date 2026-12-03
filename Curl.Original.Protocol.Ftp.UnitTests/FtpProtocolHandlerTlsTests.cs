@@ -88,20 +88,88 @@ public sealed class FtpProtocolHandlerTlsTests
     }
 
     [TestMethod]
-    public async Task ExecuteAsync_FtpsUrlWithProtRefused_TransfersTheDataInPlaintext()
+    public async Task ExecuteAsync_FtpsUrlWithProtRefused_EndsWithExit64WithoutQuit()
     {
         var diagnostics = TestDiagnostics.For(TestContext);
-        // curl -k ftps://127.0.0.1:18437/a.txt, PROT answered 500 no: exit 0.
+        // curl 8.23.0 -k ftps://host/, PROT P answered 534 Policy denies SSL: exit 64 and nothing
+        // after PROT P, so no data moves in plaintext (upstream test1790, BL-6259).
         TlsRun run = await RunAsync(diagnostics,
-            "ftps://127.0.0.1:18437/a.txt",
-            Greeting + LoggedIn + "200 PBSZ=0\r\n" + Refused + Pwd + Retrieved,
+            "ftps://127.0.0.1:18437/",
+            Greeting + LoggedIn + "200 PBSZ=0\r\n534 Policy denies SSL\r\n" + Pwd + Retrieved,
             _ => { },
             data: "hello");
 
-        var expectedSent = LogInSent + "PBSZ 0\r\nPROT P\r\n" + RetrieveSent;
+        var expectedSent = LogInSent + "PBSZ 0\r\nPROT P\r\n";
         diagnostics.DiffSent(expectedSent, run.Sent);
         Assert.AreEqual(expectedSent, run.Sent);
-        Assert.IsEmpty(run.Tls.Handshakes);
+        Assert.HasCount(1, run.Connector.Targets);
+        Assert.AreEqual(string.Empty, run.OutputText);
+        var expectedResult = TransferResult.Failure(CurlExitCode.UseSslFailed, "Requested SSL level failed");
+        diagnostics.Assert("result", expectedResult, run.Result);
+        Assert.AreEqual(expectedResult, run.Result);
+    }
+
+    [TestMethod]
+    public async Task ExecuteAsync_FtpsUrlUnderSslWithProtRefused_EndsWithExit64WithoutQuit()
+    {
+        var diagnostics = TestDiagnostics.For(TestContext);
+        // --ssl only tries TLS on ftp://; an ftps:// URL is TLS throughout, so its refused PROT P
+        // still ends the transfer (BL-6259).
+        TlsRun run = await RunAsync(diagnostics,
+            "ftps://127.0.0.1:18437/a.txt",
+            Greeting + LoggedIn + "200 PBSZ=0\r\n" + Refused + Pwd + Retrieved,
+            context => context.SslLevel = TransportSecurityLevel.Try,
+            data: "hello");
+
+        var expectedSent = LogInSent + "PBSZ 0\r\nPROT P\r\n";
+        diagnostics.DiffSent(expectedSent, run.Sent);
+        Assert.AreEqual(expectedSent, run.Sent);
+        var expectedResult = TransferResult.Failure(CurlExitCode.UseSslFailed, "Requested SSL level failed");
+        diagnostics.Assert("result", expectedResult, run.Result);
+        Assert.AreEqual(expectedResult, run.Result);
+    }
+
+    [TestMethod]
+    public async Task ExecuteAsync_FtpsUrlUnderFtpSslControlWithProtCRefused_CarriesOn()
+    {
+        var diagnostics = TestDiagnostics.For(TestContext);
+        // --ftp-ssl-control asks for PROT C, plaintext data by request: its refusal changes nothing.
+        TlsRun run = await RunAsync(diagnostics,
+            "ftps://127.0.0.1:18437/a.txt",
+            Greeting + LoggedIn + "200 PBSZ=0\r\n" + Refused + Pwd + Retrieved,
+            context => context.FtpSslControlOnly = true,
+            data: "hello");
+
+        var expectedSent = LogInSent + "PBSZ 0\r\nPROT C\r\n" + RetrieveSent;
+        diagnostics.DiffSent(expectedSent, run.Sent);
+        Assert.AreEqual(expectedSent, run.Sent);
+        var expectedResult = TransferResult.Success(5);
+        diagnostics.Assert("result", expectedResult, run.Result);
+        Assert.AreEqual(expectedResult, run.Result);
+    }
+
+    [TestMethod]
+    public async Task ExecuteAsync_SslWithProtRefused_TransfersTheDataInPlaintextAndWarns()
+    {
+        var diagnostics = TestDiagnostics.For(TestContext);
+        // curl -k --ssl ftp://127.0.0.1:18437/a.txt, PROT answered 500 no: --ssl only tries TLS,
+        // so the data goes on in plaintext (exit 0), with a warning in Curl's own log.
+        var log = new RecordingDiagnosticLog(DiagnosticLogLevel.Warning);
+        var securedControl = Scripted(LoggedIn + "200 PBSZ=0\r\n" + Refused + Pwd + Retrieved);
+        TlsRun run = await RunAsync(diagnostics,
+            "ftp://127.0.0.1:18437/a.txt",
+            Greeting + AuthAccepted,
+            context =>
+            {
+                context.SslLevel = TransportSecurityLevel.Try;
+                context.DiagnosticLog = log;
+            },
+            [ConnectResult.Connected(securedControl)],
+            "hello");
+
+        Assert.AreEqual(LogInSent + "PBSZ 0\r\nPROT P\r\n" + RetrieveSent, Encoding.Latin1.GetString(securedControl.Sent));
+        Assert.AreEqual("hello", run.OutputText);
+        CollectionAssert.AreEqual(new[] { "PROT P refused; data connections stay plaintext" }, log.At(DiagnosticLogLevel.Warning));
         var expectedResult = TransferResult.Success(5);
         diagnostics.Assert("result", expectedResult, run.Result);
         Assert.AreEqual(expectedResult, run.Result);

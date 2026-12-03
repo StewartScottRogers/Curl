@@ -28,7 +28,7 @@ password, `--ftp-account` or `--ftp-alternative-to-user` command holding a byte 
 exit 43 before the command is built, with no `QUIT`; credentials are refused before any
 command is sent, as curl 8.22.0 does (BL-2162). TLS: `ftps://` is TLS from the first byte, and `--ssl`,
 `--ssl-reqd` and `--ftp-ssl-control` upgrade `ftp://` with `AUTH`, then `PBSZ` and `PROT`
-(ADR-0102 and its BL-437 addendum); under `--ftp-ssl-ccc` `CCC` follows `PROT`, a 5xx keeps
+(ADR-0102 and its BL-437 addendum); a refused `PROT P` is exit 64 with no `QUIT` on `ftps://` and under `--ssl-reqd`, and goes on in plaintext only under `--ssl` on `ftp://`, as curl 8.23.0 does (upstream test1790, BL-6259); under `--ftp-ssl-ccc` `CCC` follows `PROT`, a 5xx keeps
 TLS, and any other reply clears it through `IConnection.ClearTlsAsync` (plain text after it on
 the OpenSSL build, exit 81 with no `QUIT` on the Schannel build, ADR-0280, BL-636). Time limits (BL-512): the handler reports
 `ReportTransferStarted` once the control connection is up, so the runner's `-m` watchdog
@@ -42,7 +42,7 @@ every data-connection byte as data. `-D` (BL-1131, ADR-0329): the same reply lin
 `-i` never prints; a refused write is exit 23. Curl's own diagnostic log (`--log-level`, ADR-0222,
 BL-924): `FtpDiagnosticLog` writes component `ftp` from `ITransferContext.DiagnosticLog` -
 the failure that ends a session as `error` with its `CurlExitCode`, the EPSV-to-PASV and
-EPRT-to-PORT fallbacks, a skipped `227` address, a refused `AUTH` or `PROT P` and an
+EPRT-to-PORT fallbacks, a skipped `227` address, a refused `AUTH` or `PROT P` that leaves plaintext and an
 ignored `*` quote as `warning`, login, TLS, directory reached, data connection and
 transfer start and end as `info`, and each command and reply as `verbose`, the argument
 of `PASS` and `ACCT` never; both connect targets carry the log on. For wildcard downloads

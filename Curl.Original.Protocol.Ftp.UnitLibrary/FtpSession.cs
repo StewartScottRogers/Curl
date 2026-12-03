@@ -208,6 +208,13 @@ internal sealed class FtpSession(
 
     private readonly FtpTlsRequirement tlsRequirement = FtpTlsRequirements.Of(context);
 
+    /// <summary>
+    /// Whether a refused <c>PROT P</c> ends the transfer with exit 64 and no <c>QUIT</c> rather
+    /// than move the data in plaintext: under <c>--ssl-reqd</c>, and on every <c>ftps://</c> URL,
+    /// as curl 8.23.0 does (upstream test1790, BL-6259).
+    /// </summary>
+    private readonly bool privateDataRequired = implicitTls || FtpTlsRequirements.Of(context) == FtpTlsRequirement.AllConnections;
+
     /// <summary>The URL path without its <c>;type=</c> suffix, and whether it asks for ASCII or a name-only listing.</summary>
     private readonly FtpTypeCode typeCode = FtpTypeCode.Of(context);
 
@@ -811,7 +818,8 @@ internal sealed class FtpSession(
     /// Once logged in over TLS, sends <c>PBSZ 0</c>, whose reply curl does not check, and
     /// <c>PROT P</c>, or <c>PROT C</c> under <c>--ftp-ssl-control</c>. An accepted
     /// <c>PROT P</c> secures the data connections; a refused one is exit 64 with no
-    /// <c>QUIT</c> under <c>--ssl-reqd</c> and plaintext data otherwise.
+    /// <c>QUIT</c> under <c>--ssl-reqd</c> and on an <c>ftps://</c> URL (curl 8.23.0, upstream
+    /// test1790), and plaintext data otherwise; a refused <c>PROT C</c> always carries on.
     /// </summary>
     private async ValueTask<TransferResult?> ProtectDataAsync()
     {
@@ -823,11 +831,27 @@ internal sealed class FtpSession(
         await ExchangeAsync("PBSZ 0").ConfigureAwait(false);
         bool privateData = tlsRequirement != FtpTlsRequirement.ControlConnection;
         FtpReply prot = await ExchangeAsync(privateData ? "PROT P" : "PROT C").ConfigureAwait(false);
-        protectData = privateData && prot.IsCompletion;
-        log.DataProtection(privateData, prot.IsCompletion);
-        return prot.IsCompletion || tlsRequirement != FtpTlsRequirement.AllConnections
-            ? null
-            : TransferResult.Failure(CurlExitCode.UseSslFailed, FtpTransferMessages.RequestedSslLevelFailed);
+        return SettleDataProtection(privateData, prot.IsCompletion);
+    }
+
+    /// <summary>
+    /// Acts on the <c>PROT</c> reply: records whether the data connections are TLS, and ends the
+    /// transfer with exit 64 when a refused <c>PROT P</c> would leave data in plaintext that
+    /// <see cref="privateDataRequired" /> forbids; otherwise logs the outcome and goes on.
+    /// </summary>
+    /// <param name="privateData">Whether <c>PROT P</c> was sent rather than <c>PROT C</c>.</param>
+    /// <param name="accepted">Whether the server answered it with a 2xx.</param>
+    private TransferResult? SettleDataProtection(bool privateData, bool accepted)
+    {
+        protectData = privateData && accepted;
+        if (privateData && privateDataRequired && !accepted)
+        {
+            // Never moves data in plaintext when TLS was asked for: the session's end logs the exit 64.
+            return TransferResult.Failure(CurlExitCode.UseSslFailed, FtpTransferMessages.RequestedSslLevelFailed);
+        }
+
+        log.DataProtection(privateData, accepted);
+        return null;
     }
 
     /// <summary>

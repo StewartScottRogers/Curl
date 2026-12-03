@@ -307,13 +307,14 @@ public sealed class FtpProtocolHandlerDiagnosticLogTests
     }
 
     [TestMethod]
-    public async Task ExecuteAsync_FtpsProtRefused_WarnsTheDataStaysPlaintext()
+    public async Task ExecuteAsync_FtpsProtRefused_LogsTheExit64AndNoPlaintextWarning()
     {
         var diagnostics = TestDiagnostics.For(TestContext);
 
         var log = new RecordingDiagnosticLog(DiagnosticLogLevel.Warning);
         diagnostics.Arrange("log level", DiagnosticLogLevel.Warning);
 
+        // An ftps:// transfer never goes on in plaintext after a refused PROT P (upstream test1790, BL-6259).
         await RunAsync(
             diagnostics,
             "ftps://127.0.0.1:18321/file.txt",
@@ -322,8 +323,9 @@ public sealed class FtpProtocolHandlerDiagnosticLogTests
             data: "hello",
             tls: new QueuedTlsProvider());
 
-        diagnostics.Assert("Warning lines", "PROT P refused; data connections stay plaintext", string.Join(" | ", log.At(DiagnosticLogLevel.Warning)));
-        CollectionAssert.AreEqual(new[] { "PROT P refused; data connections stay plaintext" }, log.At(DiagnosticLogLevel.Warning));
+        diagnostics.Assert("Warning lines", string.Empty, string.Join(" | ", log.At(DiagnosticLogLevel.Warning)));
+        Assert.IsEmpty(log.At(DiagnosticLogLevel.Warning));
+        StringAssert.Contains(log.At(DiagnosticLogLevel.Error).Single(), "UseSslFailed (64)");
     }
 
     [TestMethod]
