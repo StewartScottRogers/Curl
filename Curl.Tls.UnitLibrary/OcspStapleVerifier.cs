@@ -11,10 +11,11 @@ namespace Curl.Tls;
 /// signed with <c>id-kp-OCSPSigning</c>; a <c>SingleResponse</c> names the leaf by a SHA-1
 /// <c>CertID</c>; its status is good; and <c>thisUpdate</c> and <c>nextUpdate</c> hold at the
 /// given time with OpenSSL's five minutes' leeway (<c>OCSP_check_validity</c>, no maximum
-/// age). <see cref="VerifyForSchannelRevocationCheck" /> differs in three rules, as curl's
+/// age). <see cref="VerifyForSchannelRevocationCheck" /> differs in four rules, as curl's
 /// Schannel build does: it accepts a delegated responder that is not yet valid, it
 /// refuses one that names CRL distribution points without <c>id-pkix-ocsp-nocheck</c>, and
-/// it takes no RSASSA-PSS signature whose MGF1 hash differs from its hash as verified.
+/// it takes neither an RSASSA-PSS signature whose MGF1 hash differs from its hash nor an
+/// Ed25519 signature as verified.
 /// </summary>
 public static class OcspStapleVerifier
 {
@@ -198,14 +199,19 @@ public static class OcspStapleVerifier
         && responder.Issuer.AsSpan().SequenceEqual(issuer.Subject)
         && Verifies(issuer.PublicKey, responder.SignatureAlgorithm, responder.TbsCertificate, responder.Signature, forSchannel);
 
-    /// <summary>Whether <paramref name="signature" /> verifies; for Schannel an RSASSA-PSS signature whose MGF1 hash is not its hash never does, as CryptoAPI cannot check one (ADR-1501).</summary>
+    /// <summary>
+    /// Whether <paramref name="signature" /> verifies; for Schannel an RSASSA-PSS signature whose MGF1 hash is
+    /// not its hash (ADR-1501) and an Ed25519 signature (ADR-1534) never do, as CryptoAPI cannot check either.
+    /// </summary>
     private static bool Verifies(TlsCertificatePublicKey signer, byte[] algorithm, byte[] content, byte[] signature, bool forSchannel) =>
         OcspSignatureAlgorithm.FindRule(algorithm, signer) is { } rule
-        && !(forSchannel && MasksWithAnotherHash(rule))
+        && !(forSchannel && IsBeyondCryptoApi(rule))
         && signer.VerifySignature(rule, content, signature) is null;
 
-    private static bool MasksWithAnotherHash(TlsSignatureRule rule) =>
-        rule.PssEncoding is { } encoding && encoding.MaskHash != rule.Hash;
+    /// <summary>Whether CryptoAPI's revocation check cannot verify a signature made by <paramref name="rule" />: Ed25519, or RSASSA-PSS masking under another hash.</summary>
+    private static bool IsBeyondCryptoApi(TlsSignatureRule rule) =>
+        rule.Kind == TlsSignatureKind.Ed25519
+        || (rule.PssEncoding is { } encoding && encoding.MaskHash != rule.Hash);
 
     /// <summary>Only a SHA-1 <c>CertID</c> names the leaf: curl asks by SHA-1 and takes no answer under another hash (ADR-1431).</summary>
     private static bool NamesCertificate(OcspSingleResponse response, OcspCertificateFields leaf, OcspCertificateFields issuer) =>
