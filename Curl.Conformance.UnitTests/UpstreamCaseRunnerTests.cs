@@ -756,6 +756,7 @@ public sealed partial class UpstreamCaseRunnerTests
             "abc/def")
         {
             HostKeyAlgorithm = "ssh-rsa",
+            HostPublicKeyFile = Encoding.ASCII.GetBytes("ssh-rsa hostkey\n"),
         };
         UpstreamCaseRunner runner = new(
             async invocation =>
@@ -778,6 +779,34 @@ public sealed partial class UpstreamCaseRunnerTests
         Assert.AreEqual("ssh server", sshServerReached);
         Assert.AreEqual("private", await File.ReadAllTextAsync(Path.Combine(logDirectory, "server", "curl_client_key")));
         Assert.AreEqual("public", await File.ReadAllTextAsync(Path.Combine(logDirectory, "server", "curl_client_key.pub")));
+        Assert.AreEqual("ssh-rsa hostkey\n", await File.ReadAllTextAsync(Path.Combine(logDirectory, "server", "curl_host_key.pub")));
+    }
+
+    [TestMethod]
+    public async Task RunAsync_WithSshServer_WritesTheKeyFilesBeforeThePrecheckRuns()
+    {
+        string logDirectory = CreateLogDirectory();
+        UpstreamSshServer sshServer = new(() => new RefusingConnector("ssh server"), "curltest", Encoding.ASCII.GetBytes("private"), Encoding.ASCII.GetBytes("public"), "0011", "abc/def")
+        {
+            HostPublicKeyFile = Encoding.ASCII.GetBytes("ssh-ed25519 AAAA\n"),
+        };
+        bool curlRan = false;
+        UpstreamCaseRunner runner = new(
+            _ =>
+            {
+                curlRan = true;
+                return Task.FromResult(0);
+            },
+            UpstreamCurlPlatform.Unix,
+            TimeProvider.System,
+            TimeSpan.FromSeconds(10),
+            sshServer);
+
+        UpstreamCaseOutcome outcome = await RunWithLogDirectoryAsync(runner, "<testcase>\n<client>\n<server>\nsftp\n</server>\n<precheck>\n%PERL %SRCDIR/libtest/test3500.pl %LOGDIR/server/curl_host_key.pub %LOGDIR/known%TESTNUMBER \"[%HOSTIP]:%SSHPORT\"\n</precheck>\n<command option=\"no-output,no-include\">\nx\n</command>\n</client>\n</testcase>\n", logDirectory);
+
+        Assert.IsTrue(curlRan, outcome.Detail);
+        string known = await File.ReadAllTextAsync(Directory.EnumerateFiles(logDirectory, "known*").Single());
+        Assert.Contains(" ssh-ed25519 AAAA\n", known);
     }
 
     [TestMethod]

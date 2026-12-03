@@ -16,6 +16,7 @@ public sealed class UpstreamSshServerFactoryTests
         Assert.AreEqual(SshServerRsaHostKey.Md5Fingerprint, server.HostKeyMd5);
         Assert.AreEqual(SshServerRsaHostKey.Sha256Fingerprint, server.HostKeySha256);
         Assert.AreEqual("ssh-rsa", server.HostKeyAlgorithm);
+        Assert.AreEqual($"ssh-rsa {Convert.ToBase64String(SshServerRsaHostKey.Blob)}\n", Encoding.ASCII.GetString(server.HostPublicKeyFile.Span));
     }
 
     [TestMethod]
@@ -29,6 +30,7 @@ public sealed class UpstreamSshServerFactoryTests
         Assert.AreEqual(SshServerHostKey.Md5Fingerprint, server.HostKeyMd5);
         Assert.AreEqual(SshServerHostKey.Sha256Fingerprint, server.HostKeySha256);
         Assert.AreEqual("ssh-ed25519", server.HostKeyAlgorithm);
+        Assert.AreEqual($"ssh-ed25519 {Convert.ToBase64String(SshServerHostKey.Blob)}\n", Encoding.ASCII.GetString(server.HostPublicKeyFile.Span));
     }
 
     [TestMethod]

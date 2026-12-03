@@ -22,6 +22,12 @@ public sealed record UpstreamSshServer(
     string HostKeyMd5,
     string HostKeySha256)
 {
+    /// <summary>
+    /// The server's host public key file, <c>algorithm base64-key</c> and a line feed, written as
+    /// <c>%LOGDIR/server/curl_host_key.pub</c> as <c>sshserver.pl</c> does, which case 3500's precheck reads (empty unless set).
+    /// </summary>
+    public ReadOnlyMemory<byte> HostPublicKeyFile { get; init; }
+
     /// <summary>The value of <c>%SSHPORT</c>.</summary>
     public const int SshPort = 9003;
 

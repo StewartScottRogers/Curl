@@ -15,6 +15,7 @@ public sealed class UpstreamTestDirectoryCompositionTests
     [TestMethod]
     [DataRow("%PERL %SRCDIR/libtest/test613.pl prepare %PWD/%LOGDIR/test%TESTNUMBER.dir", "%PERL ./libtest/test613.pl prepare %LOGDIR/test%TESTNUMBER.dir")]
     [DataRow("%PERL %SRCDIR/libtest/test610.pl mkdir %PWD/%LOGDIR/a", "%PERL ./libtest/test610.pl mkdir %LOGDIR/a")]
+    [DataRow("%PERL %SRCDIR/libtest/test3500.pl %LOGDIR/server/curl_host_key.pub %LOGDIR/known%TESTNUMBER t", "%PERL ./libtest/test3500.pl %LOGDIR/server/curl_host_key.pub %LOGDIR/known%TESTNUMBER t")]
     [DataRow("--output-dir %PWD/not-there", "--output-dir %PWD/not-there")]
     [DataRow("%SRCDIR/data/x %SRCDIR/libtest/test1013.pl", "%SRCDIR/data/x %SRCDIR/libtest/test1013.pl")]
     [DataRow("%PWD%LOGDIR", "%PWD%LOGDIR")]

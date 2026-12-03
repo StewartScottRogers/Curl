@@ -373,7 +373,10 @@ with that line; `%HOST6IP` is `[::1]`, which lets test1085 run. A `%PERL` check 
 runs a `-e` one-liner with `UpstreamPerlOneLiner` and a line whose program is `test610.pl` or
 `test613.pl`, in whatever folder (`perl ./libtest/test613.pl ...`), with `UpstreamTest610Script`
 or `UpstreamTest613Script`, and a line whose program is `test1013.pl` or `test1022.pl` with
-`UpstreamTest1013Script` or `UpstreamTest1022Script`. Any other check line skips the case, naming it. The result is an
+`UpstreamTest1013Script` or `UpstreamTest1022Script`, and `test3500.pl` with `UpstreamTest3500Script` (BL-6285: it writes
+the hashed `known_hosts` file from `%LOGDIR/server/curl_host_key.pub`, which `UpstreamSshFront` writes before the precheck
+runs, from `UpstreamSshServer.HostPublicKeyFile`; the `libssh2` feature is `UpstreamSshLibraryFeatures`). A `<tool>` named
+`cli_` and lowercase words (`cli_ev_download`, case 2330) is looked up in the libtest table as a `lib<n>` one is. Any other check line skips the case, naming it. The result is an
 `UpstreamCaseOutcome` (passed, failed or skipped, with its detail), which
 `UpstreamCaseRatchet.Judge` turns into the `UpstreamCaseVerdict` a test row reports, given
 whether the case is on the passing list. Before any other screening the runner asks

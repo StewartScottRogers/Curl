@@ -426,13 +426,14 @@ public sealed class UpstreamCaseRunner(
 
     private async Task<UpstreamCaseOutcome> RunScreenedAsync(UpstreamTestCase testCase, int testNumber, string logDirectory, string? certificateDirectory)
     {
+        // The servers are up before a precheck runs, so sshserver.pl's key files are in the log folder for it (test3500).
+        fronts.PrepareLogDirectory(logDirectory);
         if (await PrecheckSkipReasonAsync(testCase, testNumber, logDirectory).ConfigureAwait(false) is { } skipReason)
         {
             return UpstreamCaseOutcome.Skipped(skipReason);
         }
 
         string outputFile = $"{logDirectory}/curl{testNumber.ToString(CultureInfo.InvariantCulture)}.out";
-        fronts.PrepareLogDirectory(logDirectory);
         WriteClientFiles(testCase);
         ILibTest? libTest = FindLibTest(testCase);
         IUnitProgram? unitProgram = FindUnitProgram(testCase, testNumber);

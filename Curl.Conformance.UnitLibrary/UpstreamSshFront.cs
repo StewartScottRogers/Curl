@@ -25,6 +25,7 @@ internal sealed class UpstreamSshFront(UpstreamSshServer sshServer) : UpstreamSt
         Directory.CreateDirectory($"{logDirectory}/server");
         File.WriteAllBytes($"{logDirectory}/server/curl_client_key", sshServer.ClientPrivateKeyFile.ToArray());
         File.WriteAllBytes($"{logDirectory}/server/curl_client_key.pub", sshServer.ClientPublicKeyFile.ToArray());
+        File.WriteAllBytes($"{logDirectory}/server/curl_host_key.pub", sshServer.HostPublicKeyFile.ToArray());
     }
 
     // Upstream's sshd runs the real scp and sftp-server, which write an upload where the URL names it; the SCP and SFTP

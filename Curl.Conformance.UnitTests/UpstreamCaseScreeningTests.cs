@@ -407,6 +407,9 @@ public sealed class UpstreamCaseScreeningTests
     [DataRow("<client>\n<tool>\nlib%TESTNUMBER\n</tool>\n</client>\n", null)]
     [DataRow("<client>\n<tool>\n lib500 \n</tool>\n</client>\n", "lib500")]
     [DataRow("<client>\n<tool>\ntool1394\n</tool>\n</client>\n", null)]
+    [DataRow("<client>\n<tool>\ncli_ev_download\n</tool>\n</client>\n", "cli_ev_download")]
+    [DataRow("<client>\n<tool>\ncli_\n</tool>\n</client>\n", null)]
+    [DataRow("<client>\n<tool>\ncli_Ev-download\n</tool>\n</client>\n", null)]
     [DataRow("<client>\n<name>\nno tool\n</name>\n</client>\n", null)]
     public void LibTestProgramName_IsTheLibProgramTheToolLineNames(string sections, string? expected)
     {

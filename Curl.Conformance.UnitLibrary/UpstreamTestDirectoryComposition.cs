@@ -21,10 +21,10 @@ namespace Curl.Conformance;
 /// <c>%FILE_PWD</c> the value <see cref="FilePwdBefore"/> returns for its log directory.
 /// </para>
 /// <para>
-/// <c>%SRCDIR/libtest/test610.pl</c> and <c>%SRCDIR/libtest/test613.pl</c> become
+/// <c>%SRCDIR/libtest/test610.pl</c>, <c>test613.pl</c> and <c>test3500.pl</c> become
 /// <c>./libtest/…</c>, as <c>runtests.pl</c>'s default <c>$srcdir</c> of <c>.</c> names them: those
-/// are the two scripts the harness emulates (<see cref="UpstreamTest610Script"/>,
-/// <see cref="UpstreamTest613Script"/>). Every other <c>%SRCDIR</c> is left as written, so the
+/// are the scripts the harness emulates with no source directory (<see cref="UpstreamTest610Script"/>,
+/// <see cref="UpstreamTest613Script"/>, <see cref="UpstreamTest3500Script"/>). Every other <c>%SRCDIR</c> is left as written, so the
 /// case is skipped for a variable with no value rather than failing on a file not vendored.
 /// </para>
 /// <para>
@@ -42,6 +42,7 @@ public static class UpstreamTestDirectoryComposition
         ("%FILE_PWD/%LOGDIR", "%FILE_PWD%LOGDIR"),
         ("%SRCDIR/libtest/test610.pl", "./libtest/test610.pl"),
         ("%SRCDIR/libtest/test613.pl", "./libtest/test613.pl"),
+        ("%SRCDIR/libtest/test3500.pl", "./libtest/test3500.pl"),
         ("filename=%DEV_NULL", "filename=/dev/null"),
         ("filename=\"%DEV_NULL\"", "filename=\"/dev/null\""),
     ];

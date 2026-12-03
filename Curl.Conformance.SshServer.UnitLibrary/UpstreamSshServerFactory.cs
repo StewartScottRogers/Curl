@@ -31,6 +31,7 @@ public static class UpstreamSshServerFactory
             SshServerRsaHostKey.Sha256Fingerprint)
         {
             HostKeyAlgorithm = "ssh-rsa",
+            HostPublicKeyFile = PublicKeyFile("ssh-rsa", SshServerRsaHostKey.Blob),
         }
         : new(
             ServerPerCase,
@@ -41,7 +42,12 @@ public static class UpstreamSshServerFactory
             SshServerHostKey.Sha256Fingerprint)
         {
             HostKeyAlgorithm = "ssh-ed25519",
+            HostPublicKeyFile = PublicKeyFile("ssh-ed25519", SshServerHostKey.Blob),
         };
+
+    // The host key as an OpenSSH public key file holds it: the algorithm, the blob in base64 and a line feed.
+    private static byte[] PublicKeyFile(string algorithm, byte[] blob) =>
+        Encoding.ASCII.GetBytes($"{algorithm} {Convert.ToBase64String(blob)}\n");
 
     // Held in a field, so Create has no delegate-cache branch for a test to miss.
     private static readonly Func<IConnector> ServerPerCase = () => new SshServerConnector(new SystemSshRandomSource());

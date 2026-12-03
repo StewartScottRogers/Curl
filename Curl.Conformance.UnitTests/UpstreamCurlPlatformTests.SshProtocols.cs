@@ -7,7 +7,8 @@ public sealed partial class UpstreamCurlPlatformTests
     [TestMethod]
     [DataRow("sftp")]
     [DataRow("scp")]
-    public void AllPlatforms_ListTheSshProtocolsTheHarnessEmulates(string feature)
+    [DataRow("libssh2")]
+    public void AllPlatforms_ListTheSshProtocolsAndLibraryTheHarnessEmulates(string feature)
     {
         var diagnostics = TestDiagnostics.For(TestContext);
         diagnostics.Arrange("feature", feature);

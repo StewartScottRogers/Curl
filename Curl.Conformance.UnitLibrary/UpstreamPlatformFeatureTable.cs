@@ -14,6 +14,7 @@ internal static class UpstreamPlatformFeatureTable
         .. UpstreamToolFeatures.Names,
         .. UpstreamHarnessFeatures.Names,
         .. UpstreamHttp2Features.Names,
+        .. UpstreamSshLibraryFeatures.Names,
     ];
 
     /// <summary>The features only Windows reports.</summary>
