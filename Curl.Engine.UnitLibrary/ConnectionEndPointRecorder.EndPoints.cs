@@ -12,16 +12,33 @@ internal sealed partial class ConnectionEndPointRecorder
     private const int UnixSocketPathOffset = 2;
 
     /// <summary>
-    /// The number of connections the transfer opened, every one the recording connectors
-    /// reported: for FTP the control connection and each data connection.
+    /// The connection counts of the transfer running in the current asynchronous flow. <see cref="Clear" /> gives
+    /// each transfer its own, so under <c>-Z</c> the transfers that share this recorder count their own connections
+    /// and not the whole batch's (BL-6227); the connections a transfer opens are reported from its own flow.
     /// </summary>
-    private int connectionsOpened;
+    private readonly AsyncLocal<ConnectionCounts> transferCounts = new();
 
-    /// <summary>
-    /// The number of connects that failed with their TCP connection open, as a TLS handshake the connect
-    /// limit or <c>-m</c> ended, which curl 8.22.0 counts in a failed transfer's <c>%{num_connects}</c> (STD-231).
-    /// </summary>
-    private int connectionsFailedAfterOpening;
+    /// <summary>Creates a recorder whose flows share one set of counts until a transfer clears it for its own.</summary>
+    internal ConnectionEndPointRecorder() => transferCounts.Value = new ConnectionCounts();
+
+    /// <summary>The connection counts of one transfer.</summary>
+    private sealed class ConnectionCounts
+    {
+        /// <summary>
+        /// The number of connections the transfer opened, every one the recording connectors
+        /// reported: for FTP the control connection and each data connection.
+        /// </summary>
+        internal int Opened;
+
+        /// <summary>
+        /// The number of connects that failed with their TCP connection open, as a TLS handshake the connect
+        /// limit or <c>-m</c> ended, which curl 8.22.0 counts in a failed transfer's <c>%{num_connects}</c> (STD-231).
+        /// </summary>
+        internal int FailedAfterOpening;
+    }
+
+    /// <summary>The counts of the transfer running in this flow, one shared by the flows that never cleared the recorder.</summary>
+    private ConnectionCounts Counts => transferCounts.Value!;
 
     /// <summary>
     /// Records a connect that failed after its TCP connection opened, which a failed transfer counts in
@@ -31,7 +48,7 @@ internal sealed partial class ConnectionEndPointRecorder
     /// <param name="remote">The peer of the connection that was open, <see langword="null" /> when not known.</param>
     internal void RecordFailedAfterOpening(IPEndPoint? local = null, IPEndPoint? remote = null)
     {
-        connectionsFailedAfterOpening++;
+        Interlocked.Increment(ref Counts.FailedAfterOpening);
         if (failedRemoteEndPoint is null)
         {
             failedLocalEndPoint = local;
@@ -133,7 +150,7 @@ internal sealed partial class ConnectionEndPointRecorder
             return false;
         }
 
-        connectionsOpened += reused ? 0 : 1;
+        Interlocked.Add(ref Counts.Opened, reused ? 0 : 1);
         if (connectionRecorded)
         {
             return false;
@@ -160,8 +177,7 @@ internal sealed partial class ConnectionEndPointRecorder
     {
         DatagramLocalEndPoint = null;
         DatagramOpenedAt = null;
-        connectionsOpened = 0;
-        connectionsFailedAfterOpening = 0;
+        transferCounts.Value = new ConnectionCounts();
         failedLocalEndPoint = null;
         failedRemoteEndPoint = null;
         connectionRecorded = false;
@@ -223,7 +239,7 @@ internal sealed partial class ConnectionEndPointRecorder
     /// <returns><paramref name="result" /> with the count on its report, or itself when nothing was counted or the handler's report counted some.</returns>
     private TransferResult WithConnectionCount(TransferResult result, bool handlerCountsConnections)
     {
-        int count = (handlerCountsConnections ? 0 : connectionsOpened) + (result.IsSuccess ? 0 : connectionsFailedAfterOpening);
+        int count = (handlerCountsConnections ? 0 : Counts.Opened) + (result.IsSuccess ? 0 : Counts.FailedAfterOpening);
         if (count == 0)
         {
             return result;
