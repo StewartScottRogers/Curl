@@ -21,9 +21,14 @@ internal static class S3RequestMethod
             return $"{context.Url.Scheme}:// does not support -I/--head; it sends only GET, DELETE with -X DELETE, or PUT with -T";
         }
 
+        return CustomMethodRefusalOf(context) ?? RequestBodyOptionRefusal.RefusalOf(context);
+    }
+
+    private static string? CustomMethodRefusalOf(ITransferContext context)
+    {
         string[] sends = context.Upload is null ? ["GET", "DELETE"] : ["PUT"];
-        return (context.Http?.CustomMethod is { } method && !sends.Contains(method)
+        return context.Http?.CustomMethod is { } method && !sends.Contains(method)
             ? $"{context.Url.Scheme}:// does not support -X {method}; it sends only GET, DELETE with -X DELETE, or PUT with -T"
-            : null) ?? RequestBodyOptionRefusal.RefusalOf(context);
+            : null;
     }
 }

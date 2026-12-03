@@ -24,10 +24,13 @@ internal static class AzureStorageRequestMethod
             return $"{context.Url.Scheme}:// does not support -I/--head; it sends only {only}";
         }
 
-        return (context.Http?.CustomMethod is { } method && !Sends(context.Upload is not null, deletes).Contains(method)
-            ? $"{context.Url.Scheme}:// does not support -X {method}; it sends only {only}"
-            : null) ?? RequestBodyOptionRefusal.RefusalOf(context);
+        return CustomMethodRefusalOf(context, deletes, only) ?? RequestBodyOptionRefusal.RefusalOf(context);
     }
+
+    private static string? CustomMethodRefusalOf(ITransferContext context, bool deletes, string only) =>
+        context.Http?.CustomMethod is { } method && !Sends(context.Upload is not null, deletes).Contains(method)
+            ? $"{context.Url.Scheme}:// does not support -X {method}; it sends only {only}"
+            : null;
 
     private static string[] Sends(bool uploads, bool deletes) => uploads ? ["PUT"] : deletes ? ["GET", "DELETE"] : ["GET"];
 }

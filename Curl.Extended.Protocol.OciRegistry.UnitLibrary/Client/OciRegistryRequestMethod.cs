@@ -21,9 +21,14 @@ internal static class OciRegistryRequestMethod
             return $"{context.Url.Scheme}:// does not support -I/--head; it sends only GET, or PUT with -T";
         }
 
+        return CustomMethodRefusalOf(context) ?? RequestBodyOptionRefusal.RefusalOf(context);
+    }
+
+    private static string? CustomMethodRefusalOf(ITransferContext context)
+    {
         string sent = context.Upload is null ? "GET" : "PUT";
-        return (context.Http?.CustomMethod is { } method && method != sent
+        return context.Http?.CustomMethod is { } method && method != sent
             ? $"{context.Url.Scheme}:// does not support -X {method}; it sends only GET, or PUT with -T"
-            : null) ?? RequestBodyOptionRefusal.RefusalOf(context);
+            : null;
     }
 }
