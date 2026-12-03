@@ -619,7 +619,7 @@ public sealed class PoolingConnector : IConnector, IAsyncDisposable
         bool isQuic,
         CancellationToken cancellationToken)
     {
-        if (FreshConnect)
+        if (FreshConnect || (_configuration is IPoolingConfiguration pooling && pooling.RequiresNewConnectionFor(target)))
         {
             return await OpenAsync(target, key, openAsync, isQuic, cancellationToken);
         }

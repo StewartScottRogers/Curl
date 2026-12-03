@@ -32,7 +32,8 @@ namespace Curl.Networking;
 /// </param>
 /// <param name="Configuration">
 /// The asking <see cref="PoolingConnector" />'s configuration, compared with
-/// <see cref="object.Equals(object?)" />, or <see langword="null" /> for none.
+/// <see cref="object.Equals(object?)" />, or <see langword="null" /> for none; a configuration that is an
+/// <see cref="IPoolingConfiguration" /> contributes only what it says matters to the target (BL-6236).
 /// </param>
 /// <param name="IsQuic">Whether the connection runs over QUIC, which a transfer over TCP never shares (BL-735).</param>
 /// <param name="ConnectToAuthority">
@@ -71,7 +72,7 @@ internal sealed record ConnectionPoolKey(
                 target.IsForwardProxy,
                 ConnectionPoolProxyKey.Of(target.Proxy ?? target.ForwardProxy),
                 AltSvcAuthorityOf(target.AltSvcRoute),
-                configuration,
+                configuration is IPoolingConfiguration pooling ? pooling.ComparedFor(target) : configuration,
                 ConnectToAuthority: ConnectToAuthorityOf(target, connectTo));
 
     private static string? ConnectToAuthorityOf(ConnectTarget target, ConnectToMappings? connectTo)

@@ -30,6 +30,7 @@ namespace Curl.Engine;
 /// <param name="HaproxyProtocol">The PROXY protocol line's settings, or <see langword="null" />.</param>
 /// <param name="PreProxy">The <c>--preproxy</c>, or <see langword="null" />.</param>
 /// <param name="Socks5AuthenticationRequired">Whether <c>CURLAUTH_ONLY</c> is set on <c>CURLOPT_SOCKS5_AUTH</c>: a connection that did not authenticate to the SOCKS5 proxy is not reused for it (test1744).</param>
+/// <param name="SslRequired">Whether <c>--ssl-reqd</c> or <c>--ftp-ssl-control</c> asks for TLS: a cleartext HTTP connection never serves such a group (BL-6236).</param>
 internal sealed record OptionGroupConnectionSettings(
     TlsClientOptions Tls,
     TlsClientOptions ProxyTls,
@@ -38,7 +39,8 @@ internal sealed record OptionGroupConnectionSettings(
     AddressFamily AddressFamily,
     HaproxyProtocolHeader? HaproxyProtocol,
     ProxyEndpoint? PreProxy,
-    bool Socks5AuthenticationRequired = false)
+    bool Socks5AuthenticationRequired = false,
+    bool SslRequired = false) : IPoolingConfiguration
 {
     /// <summary>Reads the settings of one option group.</summary>
     /// <param name="tool">The curl tool's own settings, for its <c>--ssl-sessions</c> option.</param>
@@ -59,7 +61,36 @@ internal sealed record OptionGroupConnectionSettings(
             EngineComposition.AddressFamilyOf(network),
             EngineComposition.HaproxyProtocolOf(proxy),
             EngineComposition.PreProxyOf(proxy),
-            proxy.Socks5Authentication.HasFlag(Socks5Authentication.Only));
+            proxy.Socks5Authentication.HasFlag(Socks5Authentication.Only),
+            ManagedEasyTransfer.SslLevelOf(network.UseSsl) == TransportSecurityLevel.Required);
+
+    private static readonly TlsClientOptions UncomparedTls = new();
+
+    /// <summary>
+    /// Gives these settings as two connections must share them for a connection to one target to serve another:
+    /// the origin's TLS options only when the target uses TLS, and the HTTPS proxy's only when the connection
+    /// goes through a TLS proxy, as curl 8.23.0 compares TLS settings only for a connection that uses TLS, so
+    /// <c>--next -k</c> after a cleartext <c>http://</c> transfer reuses its connection. <see cref="SslRequired" />
+    /// is left out: it only bars a cleartext HTTP connection (<see cref="RequiresNewConnectionFor" />).
+    /// </summary>
+    /// <param name="target">The target a connection is asked for.</param>
+    /// <returns>The settings to compare.</returns>
+    public object? ComparedFor(ConnectTarget target) =>
+        this with
+        {
+            Tls = target.UseTls ? Tls : UncomparedTls,
+            ProxyTls = target.UseTls || target.Proxy?.Kind == ProxyKind.Https ? ProxyTls : UncomparedTls,
+            SslRequired = false,
+        };
+
+    /// <summary>
+    /// Gives whether a group that requires TLS (<c>--ssl-reqd</c>, <c>--ftp-ssl-control</c>) asks for a connection
+    /// to a cleartext HTTP target: curl 8.23.0 never reuses a connection that did not upgrade to TLS for it,
+    /// though a later group without the option reuses the connection it opens (BL-6236).
+    /// </summary>
+    /// <param name="target">The target a connection is asked for.</param>
+    /// <returns><see langword="true" /> for a cleartext HTTP target of a group that requires TLS.</returns>
+    public bool RequiresNewConnectionFor(ConnectTarget target) => SslRequired && target.PoolScheme == "http";
 
     private static TlsClientOptions AsCompared(TlsClientOptions options) =>
         options with
