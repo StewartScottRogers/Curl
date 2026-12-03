@@ -45,3 +45,4 @@ through the router's request, as BL-6219's `MutualAuthenticationRequestTests` do
 ## Log
 
 - 2026-12-02: Created.
+- 2026-12-03: Backlog -> Doing. Criteria at claim: e5fcb3e4 89b02d12 041c4c4d c4c042fa.
