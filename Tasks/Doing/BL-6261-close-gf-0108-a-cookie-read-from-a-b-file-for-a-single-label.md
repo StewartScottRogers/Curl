@@ -45,3 +45,4 @@ In Curl.Cookies.UnitLibrary, change CookieStore.IsSetOnPublicSuffix and PublicSu
 ## Log
 
 - 2026-12-02: Created.
+- 2026-12-02: Backlog -> Doing. Criteria at claim: 33763ad9 1fd5de8c 28346828.
