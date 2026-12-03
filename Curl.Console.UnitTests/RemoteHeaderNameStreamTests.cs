@@ -320,6 +320,27 @@ public sealed class RemoteHeaderNameStreamTests
         Assert.AreEqual("u.txt", output.Path);
     }
 
+    [TestMethod]
+    public async Task WriteAsync_EarlyHintsHeadThenOkHead_OpensNothingUntilTheFinalHeadAndPassesBothOn()
+    {
+        DeferredOutputFileStream output = new(files, "u.txt", FileWriteMode.Truncate);
+        RemoteHeaderNameStream stream = new(output, passedOn, name => name);
+        string early = "HTTP/1.1 103 Early Hints\r\nLink: </a>; rel=preload\r\n\r\n";
+        Diagnostics.Arrange("heads", "103 Early Hints, then a 200 naming x.txt");
+
+        await stream.WriteAsync(Encoding.ASCII.GetBytes(early));
+        string afterEarly = Encoding.ASCII.GetString(passedOn.ToArray());
+        bool openAfterEarly = output.IsOpen;
+        await stream.WriteAsync(Encoding.ASCII.GetBytes("HTTP/1.1 200 OK\r\n" + Disposition + "\r\n"));
+        ActOutput(output);
+
+        Diagnostics.Assert("passed on after the 103 head / open", " / False", $"{afterEarly} / {openAfterEarly}");
+        Assert.AreEqual(string.Empty, afterEarly);
+        Assert.IsFalse(openAfterEarly);
+        Assert.AreEqual("x.txt", output.Path);
+        Assert.AreEqual(early + "HTTP/1.1 200 OK\r\n" + Disposition + "\r\n", Encoding.ASCII.GetString(passedOn.ToArray()));
+    }
+
     private void ActOutput(DeferredOutputFileStream output)
     {
         Diagnostics.Act("output path", output.Path);

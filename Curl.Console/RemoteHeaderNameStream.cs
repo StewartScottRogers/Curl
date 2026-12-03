@@ -112,7 +112,10 @@ internal sealed class RemoteHeaderNameStream(
     /// (measured with Record-CurlExchange.ps1 on 2026-10-11, BL-2009). Until then a head's lines,
     /// from its status line to its empty line, are held and go on together once the head ends,
     /// after the <c>Content-Disposition</c> line has opened the file they land in - whether the
-    /// handler writes the head at once or a line at a time (BL-2092).
+    /// handler writes the head at once or a line at a time (BL-2092). The head of a 1xx informational
+    /// response (a <c>103 Early Hints</c>) is held on with the final response's head, so it opens
+    /// nothing: the final head's <c>Content-Disposition</c> names the file, and a name already taken
+    /// fails with exit 23 and keeps the existing file (upstream test 3037, BL-6264).
     /// </remarks>
     public override async ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken = default)
     {
@@ -147,13 +150,22 @@ internal sealed class RemoteHeaderNameStream(
 
         heldHead ??= new MemoryStream();
         heldHead.Write(line.Span);
-        if (line.Span.TrimEnd("\r\n"u8).IsEmpty)
+        if (EndsFinalHead(line.Span))
         {
             byte[] head = heldHead.ToArray();
             heldHead = null;
             await target.WriteAsync(head, cancellationToken).ConfigureAwait(false);
         }
     }
+
+    /// <summary>
+    /// Tells whether a line is the empty line that ends a head other than a 1xx informational
+    /// response's, which is held on with the head that follows it.
+    /// </summary>
+    /// <param name="line">One header line, its line feed included.</param>
+    /// <returns><see langword="true" /> when the held head is complete and goes on.</returns>
+    private bool EndsFinalHead(ReadOnlySpan<byte> line) =>
+        statusClass != 1 && line.TrimEnd("\r\n"u8).IsEmpty;
 
     /// <summary>
     /// Gives the length of the first line in <paramref name="rest" />: up to and including its line
