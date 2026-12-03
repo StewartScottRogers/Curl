@@ -32,6 +32,32 @@ public sealed class TcpConnectorStd231Tests
     }
 
     [TestMethod]
+    public async Task ConnectAsync_HandshakeEndedByTheConnectLimit_CarriesTheConnectTimings()
+    {
+        var time = new ManualTimeProvider();
+        var tlsProvider = new StallingTlsProvider { OnStalled = () => time.Advance(1006) };
+        var dialer = new FakeTcpDialer { DialOutcome = _ => new FakeConnection() };
+        var connector = new TcpConnector(new FakeDnsResolver(Loopback), dialer, tlsProvider, time, connectTimeout: OneSecond);
+
+        var result = await connector.ConnectAsync(new ConnectTarget("127.0.0.1", 29990, UseTls: true), CancellationToken.None);
+
+        Assert.IsNotNull(result.Timings?.Connected, "curl 8.23.0 reports a non-zero time_connect for it (GF-0113, test5029)");
+    }
+
+    [TestMethod]
+    public async Task ConnectAsync_HandshakeFailed_CarriesTheEndPointsOfTheOpenConnection()
+    {
+        var failure = ConnectResult.Failed(CurlExitCode.SslConnectError, "wrong version number");
+        var dialer = new FakeTcpDialer { DialOutcome = _ => new FakeConnection() };
+        var connector = new TcpConnector(new FakeDnsResolver(Loopback), dialer, new FakeTlsProvider { FailureToReturn = failure }, new ManualTimeProvider());
+
+        var result = await connector.ConnectAsync(new ConnectTarget("127.0.0.1", 29990, UseTls: true), CancellationToken.None);
+
+        Assert.AreEqual(CurlExitCode.SslConnectError, result.ExitCode);
+        Assert.AreEqual(new IPEndPoint(Loopback, 29990), result.RemoteEndPointBeforeFailure, "curl 8.23.0 reports remote_ip and remote_port (GF-0113, test5030)");
+    }
+
+    [TestMethod]
     public async Task ConnectAsync_DialEndedByTheConnectLimit_SaysNoTcpConnectionWasOpen()
     {
         var time = new ManualTimeProvider();

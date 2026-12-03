@@ -45,13 +45,6 @@ internal sealed partial class ConnectionEndPointRecorder
     /// <summary>The peer of the first connect that failed with its TCP connection open (EXT-097).</summary>
     private IPEndPoint? failedRemoteEndPoint;
 
-    /// <summary>
-    /// Gets or sets whether a failed transfer that recorded no connection reports the end points of a connect
-    /// that failed with its TCP connection open, as an extended protocol's does and curl's own schemes' do not:
-    /// curl prints <c>%{remote_ip}</c> empty for an https TLS handshake <c>-m</c> ends (measured, EXT-097).
-    /// </summary>
-    internal bool ReportsEndPointsOfFailedConnects { get; set; }
-
     /// <summary>Gets the connect timings of the transfer's first connection, or <see langword="null" /> when none was given.</summary>
     internal ConnectTimings? FirstConnectTimings { get; private set; }
 
@@ -180,11 +173,11 @@ internal sealed partial class ConnectionEndPointRecorder
 
     /// <summary>
     /// Puts the end points of the first connect that failed with its TCP connection open on a failed
-    /// transfer's report when <see cref="ReportsEndPointsOfFailedConnects" /> is set and the report has none (EXT-097).
+    /// transfer's report when the report has none: curl 8.23.0 reports them for every scheme, where 8.22.0 printed them empty for curl's own (EXT-097, GF-0113).
     /// </summary>
     private TransferResult WithEndPointsOfFailedConnect(TransferResult result)
     {
-        if (!ReportsEndPointsOfFailedConnects || result.IsSuccess || failedRemoteEndPoint is null)
+        if (result.IsSuccess || failedRemoteEndPoint is null)
         {
             return result;
         }

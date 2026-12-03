@@ -17,17 +17,26 @@ internal sealed partial class ConnectionEndPointRecorder
     /// <c>%{time_appconnect}</c> 0 and no end points (measured, BL-6100). Any other result records nothing.
     /// </summary>
     /// <param name="connect">The connect's result.</param>
-    internal void RecordFailedHandshake(ConnectResult connect)
+    /// <returns><see langword="true" /> when the connect was a failed handshake and was counted, with its end points.</returns>
+    internal bool RecordFailedHandshake(ConnectResult connect)
     {
         if (!IsFailedHandshake(connect))
         {
-            return;
+            return false;
         }
 
         FailedHandshakeTimings ??= connect.Timings;
-        RecordFailedAfterOpening();
+        RecordFailedAfterOpening(connect.LocalEndPointBeforeFailure, connect.RemoteEndPointBeforeFailure);
+        return true;
     }
 
+    // Exit 35 or 60 with a connect time, or the connect limit ending the handshake over an open connection (GF-0113, test5029).
     private static bool IsFailedHandshake(ConnectResult connect) =>
-        connect.ExitCode is CurlExitCode.SslConnectError or CurlExitCode.PeerFailedVerification && connect.Timings?.Connected is not null;
+        connect.Timings?.Connected is not null && (IsTlsFailure(connect.ExitCode) || IsTimedOutAfterConnecting(connect));
+
+    private static bool IsTlsFailure(CurlExitCode exitCode) =>
+        exitCode is CurlExitCode.SslConnectError or CurlExitCode.PeerFailedVerification;
+
+    private static bool IsTimedOutAfterConnecting(ConnectResult connect) =>
+        connect.ExitCode == CurlExitCode.OperationTimedOut && connect.IsTcpConnectedBeforeFailure;
 }

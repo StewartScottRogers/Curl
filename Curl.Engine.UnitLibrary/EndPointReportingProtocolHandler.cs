@@ -47,7 +47,6 @@ internal sealed class EndPointReportingProtocolHandler(IProtocolHandler handler,
     {
         recorder.Clear(context.Http?.RedirectsFollowed > 0);
         recorder.TransferClock = context.TimeProvider;
-        recorder.ReportsEndPointsOfFailedConnects = IsExtendedScheme(context.Url);
         long started = context.TimeProvider.GetTimestamp();
         long uploadStart = UploadPosition(context);
         TransferResult result;

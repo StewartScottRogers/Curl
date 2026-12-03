@@ -7,7 +7,7 @@ namespace Curl.Engine;
 /// <summary>
 /// Pins EXT-097: a TLS handshake <c>-m</c> or the connect limit ends over an extended protocol reports the open TCP
 /// connection's end points as <c>%{remote_ip}</c> and <c>%{remote_port}</c>, as the plain-TCP extended protocols do;
-/// curl's own schemes keep them empty, as curl prints <c>ip=:-1</c> for such an https transfer (measured, ADR-1475).
+/// curl's own schemes report them too since curl 8.23.0 (upstream test5029 and test5030, GF-0113); 8.22.0 printed them empty (measured, ADR-1475).
 /// </summary>
 [TestClass]
 public sealed class Ext097Tests
@@ -24,9 +24,9 @@ public sealed class Ext097Tests
             .WithEndPointsBeforeFailure(Local, Remote);
 
     [TestMethod]
-    [DataRow("amqps", true, DisplayName = "An extended protocol reports the end points")]
-    [DataRow("https", false, DisplayName = "curl's own scheme reports none, as curl does")]
-    public async Task ExecuteAsync_HandshakeTimedOut_ReportsTheEndPointsOnlyForAnExtendedProtocol(string scheme, bool reports)
+    [DataRow("amqps", DisplayName = "An extended protocol reports the end points")]
+    [DataRow("https", DisplayName = "curl's own scheme reports them too, as curl 8.23.0 does (GF-0113)")]
+    public async Task ExecuteAsync_HandshakeTimedOut_ReportsTheEndPoints(string scheme)
     {
         ConnectionEndPointRecorder recorder = new();
         EndPointRecordingConnector connector = new(new AnsweringConnector(() => HandshakeTimedOut), recorder);
@@ -34,8 +34,8 @@ public sealed class Ext097Tests
 
         TransferResult result = await handler.ExecuteAsync(ContextFor(scheme));
 
-        Assert.AreEqual(reports ? Remote : null, result.Report!.RemoteEndPoint);
-        Assert.AreEqual(reports ? Local : null, result.Report.LocalEndPoint);
+        Assert.AreEqual(Remote, result.Report!.RemoteEndPoint);
+        Assert.AreEqual(Local, result.Report.LocalEndPoint);
     }
 
     [TestMethod]
@@ -67,7 +67,7 @@ public sealed class Ext097Tests
     [TestMethod]
     public async Task ReportOn_FailedConnectWithNoKnownPeer_ReportsNoEndPoint()
     {
-        ConnectionEndPointRecorder recorder = new() { ReportsEndPointsOfFailedConnects = true };
+        ConnectionEndPointRecorder recorder = new();
         EndPointRecordingConnector connector = new(new AnsweringConnector(() => HandshakeTimedOut.WithEndPointsBeforeFailure(null, null)), recorder);
         await connector.ConnectAsync(Target, CancellationToken.None);
 
@@ -80,7 +80,7 @@ public sealed class Ext097Tests
     public async Task ReportOn_HandlerReportedItsOwnPeer_KeepsIt()
     {
         IPEndPoint own = new(IPAddress.Loopback, 1);
-        ConnectionEndPointRecorder recorder = new() { ReportsEndPointsOfFailedConnects = true };
+        ConnectionEndPointRecorder recorder = new();
         EndPointRecordingConnector connector = new(new AnsweringConnector(() => HandshakeTimedOut), recorder);
         await connector.ConnectAsync(Target, CancellationToken.None);
         await connector.ConnectAsync(Target, CancellationToken.None);
@@ -89,6 +89,27 @@ public sealed class Ext097Tests
 
         Assert.AreEqual(own, result.Report!.RemoteEndPoint);
         Assert.AreEqual(2, result.Report.ConnectionCount);
+    }
+
+    [TestMethod]
+    [DataRow(CurlExitCode.OperationTimedOut, DisplayName = "A handshake the connect limit ends")]
+    [DataRow(CurlExitCode.SslConnectError, DisplayName = "A handshake that failed")]
+    public async Task ConnectAsync_HandshakeFailedAfterConnecting_CountsOnceAndKeepsEndPointsAndConnectTime(CurlExitCode exitCode)
+    {
+        ConnectTimings timings = new(1, 2, 3, null);
+        ConnectResult failed = ConnectResult.Failed(exitCode, "x", timings)
+            .WithTcpConnectedBeforeFailure(exitCode == CurlExitCode.OperationTimedOut)
+            .WithEndPointsBeforeFailure(Local, Remote);
+        ConnectionEndPointRecorder recorder = new();
+        EndPointRecordingConnector connector = new(new AnsweringConnector(() => failed), recorder);
+        await connector.ConnectAsync(Target, CancellationToken.None);
+
+        TransferResult result = recorder.ReportOn(TransferResult.Failure(exitCode, "x"));
+
+        Assert.AreEqual(1, result.Report!.ConnectionCount);
+        Assert.AreEqual(Remote, result.Report.RemoteEndPoint);
+        Assert.AreEqual(Local, result.Report.LocalEndPoint);
+        Assert.AreEqual(timings, recorder.FailedHandshakeTimings);
     }
 
     private static TransferContext ContextFor(string scheme) =>

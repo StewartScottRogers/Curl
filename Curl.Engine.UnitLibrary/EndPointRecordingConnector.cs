@@ -33,24 +33,15 @@ internal sealed class EndPointRecordingConnector(IConnector connector, Connectio
         }
         catch (OperationCanceledException canceled) when (canceled.Data.Contains(ConnectResult.TcpConnectedOnCancellationKey))
         {
-            // -m ended a TLS handshake over an open TCP connection, which curl counts in %{num_connects} (STD-231).
-            ConnectResult? carried = ConnectResult.CarriedBy(canceled);
-            recorder.RecordFailedAfterOpening(carried?.LocalEndPointBeforeFailure, carried?.RemoteEndPointBeforeFailure);
-            if (carried is not null)
-            {
-                // The handshake ran inside a proxy's tunnel, whose CONNECT reply %{http_connect} reports (STD-238).
-                recorder.RecordProxyConnect(carried);
-            }
-
+            RecordCancelledHandshake(canceled);
             throw;
         }
 
-        if (connect.IsTcpConnectedBeforeFailure)
+        if (!recorder.RecordFailedHandshake(connect) && connect.IsTcpConnectedBeforeFailure)
         {
             recorder.RecordFailedAfterOpening(connect.LocalEndPointBeforeFailure, connect.RemoteEndPointBeforeFailure);
         }
 
-        recorder.RecordFailedHandshake(connect);
         recorder.RecordProxyConnect(connect);
         if (connect.Connection is { } connection)
         {
@@ -63,6 +54,18 @@ internal sealed class EndPointRecordingConnector(IConnector connector, Connectio
         }
 
         return connect;
+    }
+
+    // -m ended a TLS handshake over an open TCP connection, which curl counts in %{num_connects} (STD-231).
+    private void RecordCancelledHandshake(OperationCanceledException canceled)
+    {
+        ConnectResult? carried = ConnectResult.CarriedBy(canceled);
+        recorder.RecordFailedAfterOpening(carried?.LocalEndPointBeforeFailure, carried?.RemoteEndPointBeforeFailure);
+        if (carried is not null)
+        {
+            // The handshake ran inside a proxy's tunnel, whose CONNECT reply %{http_connect} reports (STD-238).
+            recorder.RecordProxyConnect(carried);
+        }
     }
 
     /// <summary>

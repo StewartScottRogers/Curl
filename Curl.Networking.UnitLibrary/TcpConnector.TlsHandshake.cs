@@ -31,7 +31,7 @@ public sealed partial class TcpConnector
         {
             // The TCP connection was open when the handshake was cancelled, which curl counts in %{num_connects} (STD-231).
             // It carries the connection's end points, which an extended protocol reports (EXT-097).
-            canceled.Data[ConnectResult.TcpConnectedOnCancellationKey] = ConnectResult.Failed(CurlExitCode.OperationTimedOut, canceled.Message)
+            canceled.Data[ConnectResult.TcpConnectedOnCancellationKey] = ConnectResult.Failed(CurlExitCode.OperationTimedOut, canceled.Message, timings)
                 .WithTcpConnectedBeforeFailure(true)
                 .WithEndPointsBeforeFailure(dialed.LocalEndPoint, dialed.RemoteEndPoint);
             throw;
@@ -39,7 +39,8 @@ public sealed partial class TcpConnector
 
         if (secured.Connection is not { } securedConnection)
         {
-            return secured;
+            // The handshake failed over an open TCP connection: curl 8.23.0 reports its peer and local end (GF-0113).
+            return secured.WithEndPointsBeforeFailure(dialed.LocalEndPoint, dialed.RemoteEndPoint);
         }
 
         // A provider that measured its handshake is trusted for the moment it completed; for

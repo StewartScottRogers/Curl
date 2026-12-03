@@ -75,7 +75,7 @@ public sealed partial class TcpConnector
         return ConnectResult.Failed(
                 CurlExitCode.OperationTimedOut,
                 message,
-                (canceled as CanceledAfterResolveException)?.Timings,
+                carried.Timings ?? (canceled as CanceledAfterResolveException)?.Timings,
                 carried.ConnectionNumber,
                 carried.ProxyConnectResponseCode,
                 carried.LastSocketError,

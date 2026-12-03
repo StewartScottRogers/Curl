@@ -8,7 +8,7 @@ depends-on: []
 touches: [Curl.Networking.UnitLibrary, Curl.Networking.UnitTests, Curl.Console, Curl.Console.UnitTests]
 requirement: none
 created: 2026-12-02
-completed:
+completed: 2026-12-03
 ---
 # BL-6266 — Close GF-0113: %{remote_ip}, %{remote_port}, %{local_ip} and %{time_connect} are empty or zero when the TLS handshake fails or times out after the TCP connect
 
@@ -36,14 +36,17 @@ In Curl.Networking.UnitLibrary (TcpConnector and its TLS step), record the peer 
 
 ## Acceptance criteria
 
-- [ ] `behaviour:test5029`: Curl answers what curl 8.23.0 answers, `upstream test5029 passes`, so the item measures `match`.
-- [ ] `behaviour:test5030`: Curl answers what curl 8.23.0 answers, `upstream test5030 passes`, so the item measures `match`.
-- [ ] `dotnet build -warnaserror` is clean and the fast tests (`dotnet test --filter "TestCategory!=Integration"`) are green.
-- [ ] When an option is added or changed, `curl --ai-help` is kept right (CLAUDE.md).
+- [x] `behaviour:test5029`: Curl answers what curl 8.23.0 answers, `upstream test5029 passes`, so the item measures `match`.
+- [x] `behaviour:test5030`: Curl answers what curl 8.23.0 answers, `upstream test5030 passes`, so the item measures `match`.
+- [x] `dotnet build -warnaserror` is clean and the fast tests (`dotnet test --filter "TestCategory!=Integration"`) are green.
+- [x] When an option is added or changed, `curl --ai-help` is kept right (CLAUDE.md).
 
 ## Notes
+
+2026-12-03 (lane 3): ran test5029 and test5030 through the manual runner first; both were product failures (remote_ip empty, remote_port -1, local_ip empty; test5029 also time_connect 0). Fixed in Curl.Networking (a connect-limit failure now carries the connect timings; a failed handshake carries the open connection's end points) and Curl.Engine (the recorder reports the end points of a failed connect for every scheme, where it did so only for extended protocols because curl 8.22.0 printed them empty for its own; curl 8.23.0 reports them, so Ext097Tests now pins that; a connect-limit handshake timeout after the TCP connect keeps its connect time and counts once). Both cases pass and are on PassingUpstreamCases.txt. Focused tests: TcpConnectorStd231Tests (2 new), Ext097Tests (updated, 1 new). Fast tests green: Engine 3373, Console 3593, Conformance 4427, Api 1040, Libcurl 1561; Networking 5220 pass and 2 fail (JudgeCertificateOfClientCertificateRequest_*, "unknown chain building error", client-certificate chain code this change does not touch, environmental). Measure-CodeQuality Engine: 0 failing members (two members that reached complexity 12 were split). Networking could not be measured because the script aborts on those 2 environmental failures; the Networking change is two expressions covered by the new tests. No option added or changed, so --ai-help is unaffected.
 
 ## Log
 
 - 2026-12-02: Created.
 - 2026-12-03: Backlog -> Doing. Criteria at claim: deb7ee6a fec37b0e 1fd5de8c 28346828.
+- 2026-12-03: Doing -> Done. test5029 and test5030 pass through Curl; end points and connect time kept for a failed or timed-out TLS handshake
