@@ -158,9 +158,36 @@ internal sealed partial class CurlCommandRunner
         }
 
         runningTransfer.Value = state;
-        FileWriteMode writeMode = transfer.TransferId == state.FirstTransferIdOfGroup && headerFilesOpenedAtSetUp.Add(headerFile)
+        return await OpenSetUpHeaderFileAsync(options, transfer, headerFile, state, ChooseSetUpWriteMode(transfer, state, headerFile)).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Truncate for the first transfer of an option group that reaches a <c>-D</c> file not yet opened at set-up;
+    /// append for every other transfer.
+    /// </summary>
+    /// <param name="transfer">The transfer.</param>
+    /// <param name="state">The transfer's state.</param>
+    /// <param name="headerFile">The <c>-D</c> file name.</param>
+    /// <returns>The mode to open the file in.</returns>
+    private FileWriteMode ChooseSetUpWriteMode(UrlTransfer transfer, RunningTransferState state, string headerFile) =>
+        transfer.TransferId == state.FirstTransferIdOfGroup && headerFilesOpenedAtSetUp.Add(headerFile)
             ? FileWriteMode.Truncate
             : FileWriteMode.Append;
+
+    /// <summary>Opens a <c>-D</c> file at set-up, notes it opened, and closes or keeps it.</summary>
+    /// <param name="options">The transfer's option group.</param>
+    /// <param name="transfer">The transfer.</param>
+    /// <param name="headerFile">The <c>-D</c> file name.</param>
+    /// <param name="state">The transfer's state.</param>
+    /// <param name="writeMode">The mode to open the file in.</param>
+    /// <returns>The failure, or <see langword="null" /> when the file opens.</returns>
+    private async Task<TransferResult?> OpenSetUpHeaderFileAsync(
+        CommandLineOptions options,
+        UrlTransfer transfer,
+        string headerFile,
+        RunningTransferState state,
+        FileWriteMode writeMode)
+    {
         (Stream? headerStream, TransferResult? failure) = await OpenHeaderFileAsync(options, transfer, headerFile, writeMode).ConfigureAwait(false);
         if (headerStream is not null)
         {
