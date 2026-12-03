@@ -30,6 +30,7 @@ public sealed partial class HttpProtocolHandler
             : urlTarget with
             {
                 Proxy = plan.Options.ForwardProxy,
+                SpeaksHttp = true,
                 AltSvcRoute = plan.Options.AltSvcRoute,
                 ApplicationProtocols = plan.DowngradedToHttp11 ? Http11ApplicationProtocols : AltSvcApplicationProtocols.Of(plan.Options.AltSvcRoute),
             };

@@ -315,7 +315,7 @@ public sealed partial class HttpProtocolHandlerTests
             Diagnostics.Assert("connect target", $"{host}:{port} tls {useTls}", connector.Targets.Single());
             Assert.AreEqual(CurlExitCode.Ok, result.ExitCode, $"Chunk size {chunkSize}");
             Assert.AreEqual(expected, connection.Written, $"Chunk size {chunkSize}");
-            Assert.AreEqual(new ConnectTarget(host, port, useTls) { Proxy = proxy, PoolScheme = useTls ? "https" : "http" }, connector.Targets.Single(), $"Chunk size {chunkSize}");
+            Assert.AreEqual(new ConnectTarget(host, port, useTls) { Proxy = proxy, PoolScheme = useTls ? "https" : "http", SpeaksHttp = true }, connector.Targets.Single(), $"Chunk size {chunkSize}");
             Assert.IsFalse(authenticator.Calls.Any(call => call.Request.IsProxy), $"Chunk size {chunkSize}");
             Assert.IsTrue(result.Report!.UsedProxy, $"Chunk size {chunkSize}");
         }

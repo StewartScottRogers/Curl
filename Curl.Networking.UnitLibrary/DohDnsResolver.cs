@@ -98,6 +98,7 @@ public sealed partial class DohDnsResolver : IHttpsOriginDnsResolver, IDnsResolv
         _dohServer = new ConnectTarget(dohUrl.IdnHost, dohUrl.Port, isHttps)
         {
             PoolScheme = dohUrl.Scheme,
+            SpeaksHttp = true,
             ApplicationProtocols = isHttps ? HttpApplicationProtocols.H2ThenHttp11 : null,
         };
     }

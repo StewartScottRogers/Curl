@@ -136,6 +136,14 @@ public sealed record ConnectTarget(string Host, int Port, bool UseTls)
     public bool IsNeverPooled { get; init; }
 
     /// <summary>
+    /// Gets a value indicating whether the transfer this connection serves is an HTTP-family one - <c>http</c>, <c>https</c>,
+    /// <c>ws</c> or <c>wss</c> - which decides what the connector does with a CONNECT reply header line that holds no colon:
+    /// curl 8.23.0 fails such a transfer with exit 43 and skips the line for every other scheme (STD-260).
+    /// <see langword="false" />, the default, for any other protocol.
+    /// </summary>
+    public bool SpeaksHttp { get; init; }
+
+    /// <summary>
     /// Gets how a plain connection's I/O is written as curl's TCP filter lines when the connector
     /// traces that filter, or <see langword="null" />, the default, to leave it to
     /// <see cref="PoolScheme" />: an <c>http</c> connection is written as <c>[TCP]</c> with curl's

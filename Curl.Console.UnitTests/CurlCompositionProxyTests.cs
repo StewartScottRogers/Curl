@@ -114,8 +114,8 @@ public sealed partial class CurlCompositionProxyTests
         Assert.AreEqual(
             "GET /a HTTP/1.1\r\nHost: 127.0.0.1:18238\r\nUser-Agent: curl/8.23.0\r\nAccept: */*\r\n\r\n",
             Latin1(server.Written));
-        Diagnostics.Assert("server.Targets.Single()", Proxy with { PoolScheme = "http" }, server.Targets.Single());
-        Assert.AreEqual(Proxy with { PoolScheme = "http" }, server.Targets.Single());
+        Diagnostics.Assert("server.Targets.Single()", Proxy with { PoolScheme = "http", SpeaksHttp = true }, server.Targets.Single());
+        Assert.AreEqual(Proxy with { PoolScheme = "http", SpeaksHttp = true }, server.Targets.Single());
     }
 
     [TestMethod]

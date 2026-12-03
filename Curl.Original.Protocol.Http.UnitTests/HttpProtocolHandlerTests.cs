@@ -111,7 +111,7 @@ public sealed partial class HttpProtocolHandlerTests
         Diagnostics.Assert("exit code", CurlExitCode.Ok, result.ExitCode);
         Diagnostics.Assert("connect target", $"{host}:{port} tls {useTls}", $"{connector.Targets.Single().Host}:{connector.Targets.Single().Port} tls {connector.Targets.Single().UseTls}");
         Assert.AreEqual(CurlExitCode.Ok, result.ExitCode);
-        Assert.AreEqual(new ConnectTarget(host, port, useTls) { PoolScheme = useTls ? "https" : "http" }, connector.Targets.Single());
+        Assert.AreEqual(new ConnectTarget(host, port, useTls) { PoolScheme = useTls ? "https" : "http", SpeaksHttp = true }, connector.Targets.Single());
     }
 
     [TestMethod]

@@ -41,14 +41,14 @@ public sealed class CurlCommandRunnerHttp3Tests
 
         Diagnostics.Assert("exit code", 0, exitCode);
         Diagnostics.Diff("stdout", "HTTP/3 200 \r\ncontent-length: 5\r\n\r\nhello|3", standardOutput);
-        Diagnostics.Assert("QUIC target", new ConnectTarget("localhost", 18443, true) { PoolScheme = "https" }, connector.QuicTargets.Single() with { Events = NoTransferEvents.Instance });
+        Diagnostics.Assert("QUIC target", new ConnectTarget("localhost", 18443, true) { PoolScheme = "https", SpeaksHttp = true }, connector.QuicTargets.Single() with { Events = NoTransferEvents.Instance });
         Diagnostics.Assert("TCP connects", 0, connector.TcpConnectCount);
         Diagnostics.Assert("QUIC close code", 0x100L, quic.CloseCode);
         Diagnostics.Assert("request bytes written on the QUIC stream", true, stream.Written.Length > 0L);
 
         Assert.AreEqual(0, exitCode, standardError);
         Assert.AreEqual("HTTP/3 200 \r\ncontent-length: 5\r\n\r\nhello|3", standardOutput);
-        Assert.AreEqual(new ConnectTarget("localhost", 18443, true) { PoolScheme = "https" }, connector.QuicTargets.Single() with { Events = NoTransferEvents.Instance });
+        Assert.AreEqual(new ConnectTarget("localhost", 18443, true) { PoolScheme = "https", SpeaksHttp = true }, connector.QuicTargets.Single() with { Events = NoTransferEvents.Instance });
         Assert.AreEqual(0, connector.TcpConnectCount);
         Assert.AreEqual(0x100L, quic.CloseCode, "closed with H3_NO_ERROR");
         Assert.IsGreaterThan(0L, stream.Written.Length, "the request went out on the QUIC stream");

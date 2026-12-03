@@ -162,6 +162,7 @@ public sealed class WsProtocolHandler(
             Events = context.Events,
             DiagnosticLog = context.DiagnosticLog,
             FailsOnHttpErrorStatus = FailsOnProxyStatus(context),
+            SpeaksHttp = true,
         };
         ConnectResult connect = await connector.ConnectAsync(target, context.CancellationToken).ConfigureAwait(false);
         if (connect.Connection is not { } connection)

@@ -394,8 +394,8 @@ public sealed class HttpProxyTunnelTests
     [TestMethod]
     public async Task ReadReplyAsync_WhenTheSecondLineHoldsNoColon_FailsWithInvalidResponseHeader()
     {
-        // Upstream test750: curl 8.22.0 fails the reply once its second line, "<head>", ends
-        // holding no colon, exit 43 (the first line not starting with HTTP/ alone is exit 7, CGR-081).
+        // Upstream test750: curl 8.23.0 fails the reply once its second line, "<head>", ends
+        // holding no colon, exit 8 (the first line not starting with HTTP/ alone is exit 7, CGR-081; after an HTTP status line it is exit 43, STD-260).
         var connection = new ScriptedConnection(Encoding.Latin1.GetBytes("<html>\r\n<head>\r\n"));
         ArrangeReply("<html>\r\n<head>\r\n");
 
@@ -516,7 +516,7 @@ public sealed class HttpProxyTunnelTests
         ArrangeReply(before + field + "X-After: 1\r\n\r\nbody");
         Diagnostics.Arrange("for CONNECT-UDP", forConnectUdp);
 
-        var result = await HttpProxyTunnel.ReadReplyAsync(connection, forConnectUdp, CancellationToken.None);
+        var result = await HttpProxyTunnel.ReadReplyAsync(connection, forConnectUdp, ignoresHeaderLinesWithoutColon: false, CancellationToken.None);
 
         ActReply(result);
         Diagnostics.Assert("failure exit code", CurlExitCode.WeirdServerReply, result.FailureExitCode);
@@ -543,7 +543,7 @@ public sealed class HttpProxyTunnelTests
         ArrangeReply(head + "tunnel");
         Diagnostics.Arrange("for CONNECT-UDP", forConnectUdp);
 
-        var result = await HttpProxyTunnel.ReadReplyAsync(connection, forConnectUdp, CancellationToken.None);
+        var result = await HttpProxyTunnel.ReadReplyAsync(connection, forConnectUdp, ignoresHeaderLinesWithoutColon: false, CancellationToken.None);
 
         ActReply(result);
         Diagnostics.Act("unread bytes", connection.UnreadCount);

@@ -69,11 +69,11 @@ public sealed class CurlCommandRunnerAltSvcVersionTests
 
         Diagnostics.Assert("exit code", 0, exitCode);
         Diagnostics.Assert("stdout", "hello|3", StandardOutputText);
-        Diagnostics.Assert("QUIC target", new ConnectTarget("localhost", 18443, true) { PoolScheme = "https" }, secondServer.QuicTargets.Single() with { Events = NoTransferEvents.Instance });
+        Diagnostics.Assert("QUIC target", new ConnectTarget("localhost", 18443, true) { PoolScheme = "https", SpeaksHttp = true }, secondServer.QuicTargets.Single() with { Events = NoTransferEvents.Instance });
         Diagnostics.Assert("TCP connects", 0, secondServer.TcpConnectCount);
         Assert.AreEqual(0, exitCode, StandardErrorText);
         Assert.AreEqual("hello|3", StandardOutputText);
-        Assert.AreEqual(new ConnectTarget("localhost", 18443, true) { PoolScheme = "https" }, secondServer.QuicTargets.Single() with { Events = NoTransferEvents.Instance });
+        Assert.AreEqual(new ConnectTarget("localhost", 18443, true) { PoolScheme = "https", SpeaksHttp = true }, secondServer.QuicTargets.Single() with { Events = NoTransferEvents.Instance });
         Assert.AreEqual(0, secondServer.TcpConnectCount);
     }
 

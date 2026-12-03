@@ -167,7 +167,7 @@ internal static class HttpProxyTunnel
     /// exception the read throws escapes.
     /// </returns>
     public static ValueTask<HttpProxyTunnelReply> ReadReplyAsync(IConnection connection, CancellationToken cancellationToken) =>
-        ReadReplyAsync(connection, forConnectUdp: false, cancellationToken);
+        ReadReplyAsync(connection, forConnectUdp: false, ignoresHeaderLinesWithoutColon: false, cancellationToken);
 
     /// <summary>
     /// Reads the proxy's reply to CONNECT, or to CONNECT-UDP when <paramref name="forConnectUdp" />
@@ -178,6 +178,12 @@ internal static class HttpProxyTunnel
     /// <see langword="true" /> for a CONNECT-UDP reply, whose <c>101</c> ignores <c>Content-Length</c>
     /// as a <c>2xx</c> does (curl 8.21.0's <c>lib/cf-h1-proxy.c</c>, BL-1399).
     /// </param>
+    /// <param name="ignoresHeaderLinesWithoutColon">
+    /// <see langword="true" /> when the tunnel is for a scheme that is not HTTP, WebSocket or their TLS
+    /// forms: a header line with no colon after an HTTP status line is then skipped and the tunnel is
+    /// kept, as curl 8.23.0 does for <c>ftp</c>, <c>imap</c>, <c>telnet</c> and the like (STD-260). Otherwise
+    /// it ends the read with exit 43, <see cref="InvalidResponseHeader" />, keeping the status and the head before the line.
+    /// </param>
     /// <param name="cancellationToken">Cancels the read.</param>
     /// <returns>
     /// The reply as <see cref="ReadReplyAsync(IConnection, CancellationToken)" /> returns it; a
@@ -186,7 +192,7 @@ internal static class HttpProxyTunnel
     /// <see cref="UnsupportedContentLength" />, its head ending with that field's line; a header
     /// line holding a NUL byte is exit 8 <see cref="NulByteInHeader" />, its head the lines before it.
     /// </returns>
-    public static async ValueTask<HttpProxyTunnelReply> ReadReplyAsync(IConnection connection, bool forConnectUdp, CancellationToken cancellationToken)
+    public static async ValueTask<HttpProxyTunnelReply> ReadReplyAsync(IConnection connection, bool forConnectUdp, bool ignoresHeaderLinesWithoutColon, CancellationToken cancellationToken)
     {
         var header = new List<byte>();
         var oneByte = new byte[1];
@@ -196,7 +202,7 @@ internal static class HttpProxyTunnel
             while (await connection.ReadAsync(oneByte, cancellationToken).ConfigureAwait(false) == 1)
             {
                 header.Add(oneByte[0]);
-                if (ReplyAfterLatestByte(header, ref lineStart, forConnectUdp) is { } reply)
+                if (ReplyAfterLatestByte(header, ref lineStart, forConnectUdp, ignoresHeaderLinesWithoutColon) is { } reply)
                 {
                     return reply;
                 }
@@ -221,7 +227,7 @@ internal static class HttpProxyTunnel
 
     // The reply once the byte just added ends it, or null while more is to be read; a line
     // holding nothing but an optional CR ends the block, as curl accepts bare LF line endings.
-    private static HttpProxyTunnelReply? ReplyAfterLatestByte(List<byte> header, ref int lineStart, bool forConnectUdp)
+    private static HttpProxyTunnelReply? ReplyAfterLatestByte(List<byte> header, ref int lineStart, bool forConnectUdp, bool ignoresHeaderLinesWithoutColon)
     {
         var lineBytes = header.Count - lineStart;
         if (lineBytes > MaximumLineBytes)
@@ -229,11 +235,11 @@ internal static class HttpProxyTunnel
             return HttpProxyTunnelReply.Failed("CONNECT response too large");
         }
 
-        return header[^1] == '\n' ? ReplyAfterLineEnd(header, ref lineStart, forConnectUdp) : null;
+        return header[^1] == '\n' ? ReplyAfterLineEnd(header, ref lineStart, forConnectUdp, ignoresHeaderLinesWithoutColon) : null;
     }
 
     // The reply once the LF just added ends a line, or null while more is to be read.
-    private static HttpProxyTunnelReply? ReplyAfterLineEnd(List<byte> header, ref int lineStart, bool forConnectUdp)
+    private static HttpProxyTunnelReply? ReplyAfterLineEnd(List<byte> header, ref int lineStart, bool forConnectUdp, bool ignoresHeaderLinesWithoutColon)
     {
         if (header.Count > MaximumHeaderBytes)
         {
@@ -251,20 +257,28 @@ internal static class HttpProxyTunnel
             return ParseReply(header, forConnectUdp);
         }
 
-        if (IsHeaderLineWithoutColon(header, lineStart))
+        if (RefusalOfLineWithoutColon(header, lineStart, ignoresHeaderLinesWithoutColon) is { } refusal)
         {
-            return HttpProxyTunnelReply.Failed(InvalidResponseHeader) with { FailureExitCode = CurlExitCode.WeirdServerReply };
+            return refusal;
         }
 
         lineStart = header.Count;
         return null;
     }
 
+    // The failure for a header line with no colon, or null when the line has one, or is skipped
+    // because the tunnel is for a scheme that is not HTTP and the reply began with a status line.
+    private static HttpProxyTunnelReply? RefusalOfLineWithoutColon(List<byte> header, int lineStart, bool ignoresHeaderLinesWithoutColon) =>
+        IsHeaderLineWithoutColon(header, lineStart) && !(ignoresHeaderLinesWithoutColon && ParseStatusCode(header) > 0)
+            ? HeaderLineWithoutColonReply(header, lineStart)
+            : null;
+
     /// <summary>
-    /// The message curl 8.22.0 fails a reply with, exit 43, once a line after the first has ended
-    /// that is neither a folded continuation (starting with a space or tab) nor holds a colon
-    /// (measured, upstream test750, BL-1857, CGR-081/BL-3610). A first line that is not
-    /// <c>HTTP/1.x</c> is no failure of its own: it leaves the status 0, exit 7.
+    /// The message curl 8.23.0 fails a reply with once a line after the first has ended that is neither a
+    /// folded continuation (starting with a space or tab) nor holds a colon (measured, upstream test750,
+    /// BL-1857, CGR-081/BL-3610, STD-260): exit 43 keeping the status after an HTTP status line, unless the
+    /// tunnel is for a scheme that is not HTTP, which skips the line; exit 8 after a first line that is no
+    /// status line. A first line that is not <c>HTTP/1.x</c> alone is no failure: it leaves the status 0, exit 7.
     /// </summary>
     internal const string InvalidResponseHeader = "Invalid response header";
 
@@ -273,6 +287,21 @@ internal static class HttpProxyTunnel
     /// has ended (<c>lib/http.c</c>'s <c>verify_header</c>, upstream test2107, BL-1975).
     /// </summary>
     internal const string NulByteInHeader = "Nul byte in header";
+
+    // The reply for a header line with no colon that curl refuses. After an HTTP status line it is
+    // exit 43 that keeps the status and the head up to the line (curl 8.23.0, measured, STD-260);
+    // after any other first line there is no status to keep and it is exit 8 (upstream test750).
+    private static HttpProxyTunnelReply HeaderLineWithoutColonReply(List<byte> header, int lineStart)
+    {
+        var statusCode = ParseStatusCode(header);
+        return statusCode == 0
+            ? HttpProxyTunnelReply.Failed(InvalidResponseHeader) with { FailureExitCode = CurlExitCode.WeirdServerReply }
+            : new HttpProxyTunnelReply(statusCode, InvalidResponseHeader)
+            {
+                FailureExitCode = CurlExitCode.BadFunctionArgument,
+                Head = header[..lineStart].ToArray(),
+            };
+    }
 
     // The exit 8 reply for a line holding a NUL byte, its head the lines before it, as curl
     // refuses the line before writing it to -v.

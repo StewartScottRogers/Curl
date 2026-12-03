@@ -185,7 +185,7 @@ public sealed partial class TcpConnector
             await connection.WriteAsync(request, cancellationToken).ConfigureAwait(false);
             await connection.FlushAsync(cancellationToken).ConfigureAwait(false);
             trace.ReportReceiving(events);
-            var reply = await HttpProxyTunnel.ReadReplyAsync(connection, cancellationToken).ConfigureAwait(false);
+            var reply = await HttpProxyTunnel.ReadReplyAsync(connection, forConnectUdp: false, ignoresHeaderLinesWithoutColon: IgnoresHeaderLinesWithoutColon(tunnel.Target), cancellationToken).ConfigureAwait(false);
             tunnel.ReplyHeadBytes.Value += reply.Head.Length;
             if (reply.StatusCode > 0)
             {
@@ -207,6 +207,11 @@ public sealed partial class TcpConnector
             return (default, ExceptionDispatchInfo.Capture(exception));
         }
     }
+
+    // curl 8.23.0 refuses a CONNECT reply's header line with no colon only for a transfer of the HTTP
+    // family (http, https, ws, wss), exit 43; for any other scheme it skips the line and keeps the
+    // tunnel (measured, STD-260).
+    private static bool IgnoresHeaderLinesWithoutColon(ConnectTarget target) => !target.SpeaksHttp;
 
     /// <summary>
     /// Awaits <paramref name="securing" />, what runs inside an opened tunnel, and puts the proxy's

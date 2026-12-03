@@ -238,7 +238,7 @@ public sealed partial class TcpConnector
             events.ReportRequestHeader(request);
             await connection.WriteAsync(request, cancellationToken).ConfigureAwait(false);
             await connection.FlushAsync(cancellationToken).ConfigureAwait(false);
-            var reply = await HttpProxyTunnel.ReadReplyAsync(connection, forConnectUdp: true, cancellationToken).ConfigureAwait(false);
+            var reply = await HttpProxyTunnel.ReadReplyAsync(connection, forConnectUdp: true, ignoresHeaderLinesWithoutColon: true, cancellationToken).ConfigureAwait(false);
             EndProxyAuthorization(proxyAuthorization);
             ConnectTunnelVerboseLines.ReportReplyHead(events, reply.Head.Span, reply.StatusCode, proxyAuthorization, digestNonceIsStale: false, forConnectUdp: true);
             if (headOutput is not null && !reply.Head.IsEmpty)

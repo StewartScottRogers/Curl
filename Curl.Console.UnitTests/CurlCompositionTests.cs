@@ -83,7 +83,7 @@ public sealed partial class CurlCompositionTests
 
         await RunWithFakeConnectorsAsync(url, connector, new RecordingDatagramConnector(CurlExitCode.CouldntConnect, ConnectFailure));
 
-        ConnectTarget expected = new("h", port, useTls) { PoolScheme = poolScheme };
+        ConnectTarget expected = new("h", port, useTls) { PoolScheme = poolScheme, SpeaksHttp = url.StartsWith("http", StringComparison.Ordinal) || url.StartsWith("ws", StringComparison.Ordinal) };
         ConnectTarget actual = connector.Targets.Single() with { Events = NoTransferEvents.Instance, DiagnosticLog = NoDiagnosticLog.Instance };
         Diagnostics.Act("connector target", actual);
         Diagnostics.Assert("connector target", expected, actual);
@@ -472,7 +472,7 @@ public sealed partial class CurlCompositionTests
         Diagnostics.Assert("standard output", "ab", output);
         Assert.AreEqual(0, exitCode);
         Assert.AreEqual("ab", Encoding.Latin1.GetString(standardOutput.ToArray()));
-        Assert.AreEqual(new ConnectTarget("h", 18233, false) { PoolScheme = "http" }, server.Targets.Single());
+        Assert.AreEqual(new ConnectTarget("h", 18233, false) { PoolScheme = "http", SpeaksHttp = true }, server.Targets.Single());
     }
 
     [TestMethod]

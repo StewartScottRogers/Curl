@@ -55,7 +55,6 @@ public sealed class Cgr081Tests
     [TestMethod]
     [DataRow("garbage\r\nFoo\r\n\r\n")]
     [DataRow("garbage\r\nFoo\r\n")]
-    [DataRow("HTTP/1.1 200 OK\r\nFoo\r\n\r\n")]
     [DataRow("<html>\n<h1>400 Bad request</h1>\n</html>\n")]
     public async Task ReadReplyAsync_LaterLineWithoutColon_FailsWithInvalidResponseHeader(string reply)
     {

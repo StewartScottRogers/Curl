@@ -103,7 +103,7 @@ public sealed class WsProtocolHandlerTests
 
         TransferResult result = await Handler(connector).ExecuteAsync(Context("ws://127.0.0.1:47901/chat"));
 
-        ConnectTarget expected = new("127.0.0.1", 47901, false);
+        ConnectTarget expected = new("127.0.0.1", 47901, false) { SpeaksHttp = true };
         diagnostics.Act("result", Describe(result));
         diagnostics.Act("connect target", connector.Targets.Single());
         diagnostics.Assert("connect target", expected, connector.Targets.Single());
@@ -120,7 +120,7 @@ public sealed class WsProtocolHandlerTests
 
         TransferResult result = await Handler(connector).ExecuteAsync(Context("wss://example.invalid/"));
 
-        ConnectTarget expected = new("example.invalid", 443, true);
+        ConnectTarget expected = new("example.invalid", 443, true) { SpeaksHttp = true };
         diagnostics.Act("result", Describe(result));
         diagnostics.Act("connect target", connector.Targets.Single());
         diagnostics.Assert("connect target", expected, connector.Targets.Single());
@@ -139,7 +139,7 @@ public sealed class WsProtocolHandlerTests
 
         TransferResult result = await Handler(connector).ExecuteAsync(new TransferContext { Url = CurlUrl.Parse("ws://example.invalid/"), Output = new MemoryStream(), Proxy = proxy });
 
-        ConnectTarget expected = new("example.invalid", 80, false) { Proxy = proxy };
+        ConnectTarget expected = new("example.invalid", 80, false) { Proxy = proxy, SpeaksHttp = true };
         diagnostics.Act("result", Describe(result));
         diagnostics.Act("connect target", connector.Targets.Single());
         diagnostics.Assert("connect target", expected, connector.Targets.Single());

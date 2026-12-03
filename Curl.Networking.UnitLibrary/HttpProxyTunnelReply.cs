@@ -3,7 +3,7 @@ using Curl.Protocol.Abstractions;
 namespace Curl.Networking;
 
 /// <summary>
-/// What <see cref="HttpProxyTunnel.ReadReplyAsync(Protocol.Abstractions.IConnection, bool, CancellationToken)" /> read from the proxy: the status code
+/// What <see cref="HttpProxyTunnel.ReadReplyAsync(Protocol.Abstractions.IConnection, CancellationToken)" /> read from the proxy: the status code
 /// and the header fields curl acts on of a complete reply, or the exit code and message for one
 /// curl gives up on.
 /// </summary>
