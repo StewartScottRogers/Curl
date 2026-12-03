@@ -178,7 +178,7 @@ internal static class UpstreamCaseScreening
             : null;
 
     /// <summary>
-    /// The libtest program a case's <c>&lt;client&gt;&lt;tool&gt;</c> line names, such as <c>lib500</c>
+    /// The libtest program a case's <c>&lt;client&gt;&lt;tool&gt;</c> line names, such as <c>lib500</c> or the command-line client <c>cli_ev_download</c>
     /// (<c>lib%TESTNUMBER</c> once expanded, or <c>libNNN</c>); <see langword="null"/> when it has no
     /// <c>&lt;tool&gt;</c> or names another kind of program.
     /// </summary>
@@ -188,7 +188,7 @@ internal static class UpstreamCaseScreening
     {
         ArgumentNullException.ThrowIfNull(testCase);
         string tool = UpstreamTestPartBodies.Text(testCase.Find("client", "tool")).Trim();
-        return tool.Length > 3 && tool.StartsWith("lib", StringComparison.Ordinal) && tool[3..].All(char.IsAsciiDigit) ? tool : null;
+        return IsNumberedProgram(tool, "lib") || IsCliProgram(tool) ? tool : null;
     }
 
     /// <summary>
@@ -235,6 +235,13 @@ internal static class UpstreamCaseScreening
     };
 
     private static readonly string[] UnitProgramPrefixes = ["unit", "tool"];
+
+    // A libtest bundle's command-line client, such as cli_ev_download (BL-6285): cli_, then lowercase letters, digits and underscores.
+    private static bool IsCliProgram(string tool) =>
+        tool.Length > CliProgramPrefix.Length && tool.StartsWith(CliProgramPrefix, StringComparison.Ordinal)
+        && tool[CliProgramPrefix.Length..].All(character => char.IsAsciiLetterLower(character) || char.IsAsciiDigit(character) || character == '_');
+
+    private const string CliProgramPrefix = "cli_";
 
     private static bool IsNumberedProgram(string tool, string prefix) =>
         tool.Length > prefix.Length && tool.StartsWith(prefix, StringComparison.Ordinal) && !tool.AsSpan(prefix.Length).ContainsAnyExceptInRange('0', '9');

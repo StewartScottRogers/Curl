@@ -33,6 +33,7 @@ public sealed class LibTestPrograms
     public static LibTestPrograms Ported { get; } = new(
     [
         new Lib500(TimeProvider.System),
+        new CliEvDownload(TimeProvider.System),
         new Lib501(),
         new Lib502(TimeProvider.System),
         new Lib503(TimeProvider.System),
