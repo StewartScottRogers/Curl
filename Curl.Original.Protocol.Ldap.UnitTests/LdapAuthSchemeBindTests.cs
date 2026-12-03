@@ -46,11 +46,9 @@ public sealed class LdapAuthSchemeBindTests
     }
 
     [TestMethod]
-    [DataRow(HttpAuthSchemes.Ntlm)]
-    [DataRow(HttpAuthSchemes.Digest)]
-    public async Task ExecuteAsync_ServerClosesDuringTheBind_FailsWith38Timeout(HttpAuthSchemes schemes)
+    public async Task ExecuteAsync_ServerClosesDuringTheDigestBind_FailsWith38Timeout()
     {
-        (TransferResult result, _) = await RunAsync(schemes);
+        (TransferResult result, _) = await RunAsync(HttpAuthSchemes.Digest);
 
         Assert.AreEqual(TransferResult.Failure(CurlExitCode.LdapCannotBind, "LDAP local: bind via ldap_win_bind Timeout"), result);
     }

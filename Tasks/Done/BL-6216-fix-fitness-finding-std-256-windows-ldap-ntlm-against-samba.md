@@ -8,7 +8,7 @@ depends-on: []
 touches: [Curl.Original.Protocol.Ldap.UnitLibrary/LdapBind.cs, Curl.Original.Protocol.Ldap.UnitLibrary/WinLdapResultText.cs, Curl.Original.Protocol.Ldap.UnitTests/WinLdapNtlmUnavailableTextTests.cs]
 requirement: none
 created: 2026-12-02
-completed:
+completed: 2026-12-02
 ---
 # BL-6216 — Fix fitness finding STD-256: Windows LDAP --ntlm against Samba AD: Timeout instead of Unavailable
 
@@ -40,14 +40,17 @@ The `touches` above are the review's "Likely location" files (checked to exist) 
 
 ## Acceptance criteria
 
-- [ ] the repro prints `…ldap_win_bind Unavailable`.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Curl.Original.Protocol.Ldap.UnitTests/WinLdapNtlmUnavailableTextTests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] the repro prints `…ldap_win_bind Unavailable`.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Curl.Original.Protocol.Ldap.UnitTests/WinLdapNtlmUnavailableTextTests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+Reproduced with the finding's Samba AD image (nowsci/samba-domain:20261101025201, started locally): curl 8.23.0 (Git for Windows, WinLDAP) prints `Unavailable` for `-u --ntlm`; this Curl printed `Timeout`. A raw probe of the Sicily negotiate bind (tag 0x8a) showed Samba closes the connection without a reply, so a closed server on the Sicily NTLM bind now maps to Unavailable (LdapAuthenticatedBind.LostBindResultCode); a reply that is not a BindResponse stays Timeout. Measured on the same server: `--digest` gives `Operations Error` and `--negotiate` binds, on both binaries, so they already match (the finding's `--digest` claim does not reproduce). DIGEST-MD5 and negotiate closes keep Timeout (unmeasured). Tests: WinLdapNtlmUnavailableTextTests; LdapAuthSchemeBindTests close case narrowed to Digest. Ldap.UnitTests 974 passed, Curl.Console.UnitTests LDAP filter 4 passed, solution build 0 warnings 0 errors.
 
 ## Log
 
 - 2026-12-02: Created.
 - 2026-12-02: Backlog -> Doing. Criteria at claim: e841acbf 98f8cf89 06ae493a efc6e1b7.
+- 2026-12-02: Doing -> Done. STD-256 fixed: closed Sicily NTLM bind reports Unavailable; verified against Samba AD

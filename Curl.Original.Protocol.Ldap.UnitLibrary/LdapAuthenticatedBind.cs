@@ -43,10 +43,18 @@ internal static class LdapAuthenticatedBind
     public static async ValueTask<TransferResult?> BindAsync(LdapBindKind kind, LdapExchange exchange, NetworkCredential credentials, string host, bool overTls, ILdapLogonTokenSource tokenSource, CancellationToken cancellationToken)
     {
         LdapBindReply reply = await ChosenBindAsync(kind, exchange, credentials, host, overTls, tokenSource, cancellationToken).ConfigureAwait(false);
-        return reply.Status != LdapBindReplyStatus.Answered ? LdapBind.WinLdapBindFailed(WinLdapResultText.Timeout)
+        return reply.Status != LdapBindReplyStatus.Answered ? LdapBind.WinLdapBindFailed(LostBindResultCode(kind, reply.Status))
             : reply.IsSuccess ? null
             : await LdapBind.UnbindAndFailAsync(exchange, LdapBind.WinLdapBindFailed(reply.ResultCode), cancellationToken).ConfigureAwait(false);
     }
+
+    /// <summary>
+    /// WinLDAP's result code for a bind the server did not answer: <c>Unavailable</c> when a server closed on the Sicily NTLM
+    /// bind, which Samba AD does because it knows no such authentication choice (STD-256, measured against
+    /// <c>nowsci/samba-domain</c>); <c>Timeout</c> for any other lost bind.
+    /// </summary>
+    private static int LostBindResultCode(LdapBindKind kind, LdapBindReplyStatus status) =>
+        kind == LdapBindKind.Ntlm && status == LdapBindReplyStatus.Closed ? WinLdapResultText.Unavailable : WinLdapResultText.Timeout;
 
     /// <summary>Makes the bind <paramref name="kind" /> names: DIGEST-MD5, negotiated or Sicily NTLM.</summary>
     private static ValueTask<LdapBindReply> ChosenBindAsync(LdapBindKind kind, LdapExchange exchange, NetworkCredential credentials, string host, bool overTls, ILdapLogonTokenSource tokenSource, CancellationToken cancellationToken) =>
