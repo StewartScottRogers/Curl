@@ -57,7 +57,12 @@ internal sealed class SslStreamSessionPartitions
         FullPath(options.CaCertificateDirectory),
         options.PinnedPublicKey,
         FullPath(options.ClientCertificate),
-        FullPath(options.PrivateKey));
+        FullPath(options.PrivateKey),
+        BlobDigest(options.ClientCertificateBlob),
+        BlobDigest(options.PrivateKeyBlob));
+
+    private static string BlobDigest(ReadOnlyMemory<byte>? blob) =>
+        blob is { } bytes ? Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(bytes.Span)) : string.Empty;
 
     private static string FullPath(string? path) =>
         string.IsNullOrEmpty(path) ? string.Empty : Path.GetFullPath(path);

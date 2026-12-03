@@ -40,6 +40,15 @@ namespace Curl.Networking;
 /// from the certificate file when this is <see langword="null" />; the Schannel build, and
 /// the OpenSSL build for a PKCS#12 file, take the key from the PKCS#12 file and ignore it.
 /// </param>
+/// <param name="ClientCertificateBlob">
+/// curl's <c>CURLOPT_SSLCERT_BLOB</c>: the client certificate's bytes, in the format <paramref name="CertificateType" />
+/// names (PEM when <see langword="null" />), used in place of <paramref name="ClientCertificate" /> (<see cref="ClientCertificateLoader" />).
+/// <see langword="null" /> when not given.
+/// </param>
+/// <param name="PrivateKeyBlob">
+/// curl's <c>CURLOPT_SSLKEY_BLOB</c>: the private key's bytes, in the format <paramref name="PrivateKeyType" /> names,
+/// for <paramref name="ClientCertificateBlob" />; <see langword="null" /> reads the key from the certificate's own bytes.
+/// </param>
 /// <param name="Ciphers">
 /// curl's <c>--ciphers</c> value, verbatim: the TLS 1.2-and-below suites to offer. The
 /// Schannel build refuses any value with exit 59; the OpenSSL build offers the suites it
@@ -234,7 +243,9 @@ public sealed record TlsClientOptions(
     bool ChecksHostNameWhenInsecure = false,
     ReadOnlyMemory<byte>? CaCertificateBlob = null,
     IPemPassPhrasePrompt? PemPassPhrasePrompt = null,
-    bool TracesHandshakeMessages = false)
+    bool TracesHandshakeMessages = false,
+    ReadOnlyMemory<byte>? ClientCertificateBlob = null,
+    ReadOnlyMemory<byte>? PrivateKeyBlob = null)
 {
     /// <summary>
     /// Whether the chain must lead to roots of the handshake's own, a <see cref="CaCertificateFile" />

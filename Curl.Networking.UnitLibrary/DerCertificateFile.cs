@@ -37,6 +37,14 @@ internal static class DerCertificateFile
             return (null, Directory.Exists(path) ? TlsFailureMessages.OpenSslIsADirectory : TlsFailureMessages.OpenSslPermissionDenied);
         }
 
+        return Read(contents);
+    }
+
+    /// <summary>Reads the certificate in DER bytes held in memory (<c>CURLOPT_SSLCERT_BLOB</c> with a DER type).</summary>
+    /// <param name="contents">The certificate's bytes.</param>
+    /// <returns>The certificate as PEM, or the OpenSSL error string for why the bytes did not load.</returns>
+    public static (string? CertificatePem, string? OpenSslError) Read(byte[] contents)
+    {
         var outerError = OuterValueError(contents);
         if (outerError is not null)
         {
