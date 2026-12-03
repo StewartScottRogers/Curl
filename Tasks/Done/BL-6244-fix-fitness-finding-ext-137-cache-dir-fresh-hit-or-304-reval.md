@@ -8,7 +8,7 @@ depends-on: []
 touches: [Curl.Extension.HttpCache.UnitLibrary/StoredResponseOutput.cs, Curl.Extension.RecordReplay.UnitLibrary/RecordReplayTransferHook.cs, Curl.Extension.HttpCache.UnitTests/StoredResponseOutputDumpHeaderTests.cs, Curl.Extension.RecordReplay.UnitTests/RecordReplayDumpHeaderTests.cs]
 requirement: none
 created: 2026-12-02
-completed:
+completed: 2026-12-02
 ---
 # BL-6244 — Fix fitness finding EXT-137: --cache-dir (fresh hit or 304 revalidation) and --replay write the header block twice to -D
 
@@ -40,10 +40,10 @@ The `touches` above are the review's "Likely location" files (checked to exist) 
 
 ## Acceptance criteria
 
-- [ ] both `grep -c` commands print `1`; with `-i -D h -o o`, each file has one block.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Curl.Extension.HttpCache.UnitTests/StoredResponseOutputDumpHeaderTests.cs`, `Curl.Extension.RecordReplay.UnitTests/RecordReplayDumpHeaderTests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] both `grep -c` commands print `1`; with `-i -D h -o o`, each file has one block.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Curl.Extension.HttpCache.UnitTests/StoredResponseOutputDumpHeaderTests.cs`, `Curl.Extension.RecordReplay.UnitTests/RecordReplayDumpHeaderTests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
 
@@ -51,3 +51,4 @@ The `touches` above are the review's "Likely location" files (checked to exist) 
 
 - 2026-12-02: Created.
 - 2026-12-02: Backlog -> Doing. Criteria at claim: e9f5a58a 9c0b4bb8 06ae493a efc6e1b7.
+- 2026-12-02: Doing -> Done. Fixed: cache hits, 304 revalidation and --replay write the head once to -D; tests added
