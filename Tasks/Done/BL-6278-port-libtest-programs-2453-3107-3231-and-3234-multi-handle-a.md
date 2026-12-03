@@ -8,7 +8,7 @@ depends-on: []
 touches: [Curl.Conformance.LibTest.UnitLibrary/Lib2453.cs, Curl.Conformance.LibTest.UnitLibrary/Lib3107.cs, Curl.Conformance.LibTest.UnitLibrary/Lib3231.cs, Curl.Conformance.LibTest.UnitLibrary/Lib3234.cs, Curl.Conformance.LibTest.UnitTests/Lib3231Tests.cs, Curl.Conformance.UnitTests/PassingUpstreamCases.txt]
 requirement: none
 created: 2026-12-03
-completed:
+completed: 2026-12-03
 ---
 # BL-6278 — Port libtest programs 2453, 3107, 3231 and 3234 (multi handle and CONNECT_ONLY cases) and cases 2453, 3107 and 3231 to 3234 to the ratchet
 
@@ -32,16 +32,19 @@ Upstream cases test2453, test3107, test3231, test3232, test3234 pass through the
 
 ## Acceptance criteria
 
-- [ ] upstream test2453 passes through the manual runner and is on PassingUpstreamCases.txt
-- [ ] upstream test3107 passes through the manual runner and is on PassingUpstreamCases.txt
-- [ ] upstream test3231 passes through the manual runner and is on PassingUpstreamCases.txt
-- [ ] upstream test3232 passes through the manual runner and is on PassingUpstreamCases.txt
-- [ ] upstream test3234 passes through the manual runner and is on PassingUpstreamCases.txt
-- [ ] `dotnet build -warnaserror` is clean, the fast tests (`dotnet test --filter "TestCategory!=Integration"`) are green, and `Measure-CodeQuality.ps1` holds the gates for every library changed.
+- [x] upstream test2453 passes through the manual runner and is on PassingUpstreamCases.txt
+- [x] upstream test3107 passes through the manual runner and is on PassingUpstreamCases.txt
+- [x] upstream test3231 passes through the manual runner and is on PassingUpstreamCases.txt
+- [x] upstream test3232 passes through the manual runner and is on PassingUpstreamCases.txt
+- [x] upstream test3234 passes through the manual runner and is on PassingUpstreamCases.txt
+- [x] `dotnet build -warnaserror` is clean, the fast tests (`dotnet test --filter "TestCategory!=Integration"`) are green, and `Measure-CodeQuality.ps1` holds the gates for every library changed.
 
 ## Notes
+
+Cases 2453, 3107, 3231, 3232 and 3234 each report Passed: 1 through the manual runner and are on PassingUpstreamCases.txt. Decisions in ADR-1537: TransfersDone counts unread completion messages; a finished connect-only entry holds its host and total connection slot; a CURLOPT_SHARE change forgets a connect-only connection; Libcurl gains CurlMultiNotifyCallback with an internal CurlEasy for InfoRead. Fast tests: LibTest 1326, Engine 3383, Libcurl 1566, Api 1040, Conformance 4438, Console 3594, Mcp 665, all green; whole-solution dotnet build 0 warnings, 0 errors. Measure-CodeQuality.ps1: Curl.Conformance.LibTest.UnitLibrary, Libcurl, Curl.Engine.UnitLibrary and Curl.Api.UnitLibrary all 0 failing members, 100% line and branch, worst CRAP 10.
 
 ## Log
 
 - 2026-12-03: Created by splitting BL-6255.
 - 2026-12-03: Backlog -> Doing. Criteria at claim: a5716fae 17886947 039c48cf e44eccc5 63f779b1 3e765149.
+- 2026-12-03: Doing -> Done. Cases 2453 3107 3231 3232 3234 pass and are on the ratchet
