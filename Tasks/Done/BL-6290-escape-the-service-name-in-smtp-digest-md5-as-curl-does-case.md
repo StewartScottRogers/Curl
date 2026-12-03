@@ -5,10 +5,10 @@ priority: Normal
 assignee: Claude
 pipeline: feature
 depends-on: []
-touches: [Curl.Authentication.UnitLibrary/SaslDigestMd5.cs, Curl.Authentication.UnitTests, Curl.Conformance.UnitTests/PassingUpstreamCases.txt]
+touches: [Curl.Authentication.UnitLibrary/SaslDigestMd5.cs, Curl.Authentication.UnitTests/SaslDigestMd5Tests.cs, Curl.Conformance.UnitTests/PassingUpstreamCases.txt]
 requirement: none
 created: 2026-12-03
-completed:
+completed: 2026-12-03
 ---
 # BL-6290 — Escape the service name in SMTP DIGEST-MD5 as curl does (case 2967)
 
@@ -28,12 +28,15 @@ Upstream cases test2967 pass through the conformance harness, as curl 8.23.0 pas
 
 ## Acceptance criteria
 
-- [ ] upstream test2967 passes through the manual runner and is on PassingUpstreamCases.txt
-- [ ] `dotnet build -warnaserror` is clean, the fast tests (`dotnet test --filter "TestCategory!=Integration"`) are green, and `Measure-CodeQuality.ps1` holds the gates for every library changed.
+- [x] upstream test2967 passes through the manual runner and is on PassingUpstreamCases.txt
+- [x] `dotnet build -warnaserror` is clean, the fast tests (`dotnet test --filter "TestCategory!=Integration"`) are green, and `Measure-CodeQuality.ps1` holds the gates for every library changed.
 
 ## Notes
+
+Curl's own DIGEST-MD5 answer now escapes the nonce and the digest-uri (service name) with Quoted(), as curl 8.23.0 auth_digest_string_quoted does; the response hash still uses them as given. test2967 passes through the manual runner (1 passed) and is on PassingUpstreamCases.txt; ratchet 2072 passed, 0 failed. Curl.Authentication.UnitTests 1075 passed, 6 skipped. Full dotnet build clean (0 warnings, 0 errors). Measure-CodeQuality.ps1 -Library Curl.Authentication.UnitLibrary: 0 failing members.
 
 ## Log
 
 - 2026-12-03: Created by splitting BL-6255.
 - 2026-12-03: Backlog -> Doing. Criteria at claim: bc88135e 3e765149.
+- 2026-12-03: Doing -> Done. Fixed: case 2967 passes, quality gates hold

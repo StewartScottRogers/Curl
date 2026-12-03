@@ -151,6 +151,23 @@ public sealed class SaslDigestMd5Tests
     }
 
     [TestMethod]
+    public void AnswerAsCurl_QuoteInNonceOrDigestUri_EscapesThemInTheMessageButHashesThemAsGiven()
+    {
+        // Upstream case 2967: a service name that closes the quote and injects a directive.
+        var diagnostics = TestDiagnostics.For(TestContext);
+        const string challenge = "realm=\"cu\\\"rl\",nonce=\"n\\\"1\",algorithm=md5-sess,qop=\"auth\"";
+        diagnostics.Arrange("challenge", challenge);
+
+        string answer = Encoding.Latin1.GetString(SaslDigestMd5.AnswerAsCurl(
+            Encoding.ASCII.GetBytes(challenge), Encoding.UTF8, "us\"er", "secret", "smtp\",injected=1,x=\"/127.0.0.1", "34333231353332313633323137333231")!);
+
+        const string expected = "username=\"us\\\"er\",realm=\"cu\\\"rl\",nonce=\"n\\\"1\",cnonce=\"34333231353332313633323137333231\",nc=\"00000001\",digest-uri=\"smtp\\\",injected=1,x=\\\"/127.0.0.1\",response=";
+        diagnostics.Assert("answer", expected, answer);
+        StringAssert.StartsWith(answer, expected);
+        Assert.AreEqual(32, answer.Length - expected.Length - ",qop=auth".Length);
+    }
+
+    [TestMethod]
     public void AnswerAsSspi_DovecotQuotedAlgorithmAndCharset_MatchesCurlSchannel()
     {
         // curl 8.22.0 (Schannel), measured with Record-CurlExchange.ps1 on 2026-11-24 (BL-5881).

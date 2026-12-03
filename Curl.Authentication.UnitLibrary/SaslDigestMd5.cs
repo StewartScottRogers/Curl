@@ -55,8 +55,8 @@ internal static class SaslDigestMd5
     /// a backslash taking the character after it, and an unquoted one to a comma. A value
     /// that does not fit curl's buffer counts as absent: <c>nonce</c> over 63 characters,
     /// <c>realm</c> over 127, <c>algorithm</c> and <c>qop</c> over 63. A missing
-    /// <c>realm</c> is sent empty. The user name and realm are hashed as they are and sent
-    /// with each double quote and backslash escaped (upstream case 907).
+    /// <c>realm</c> is sent empty. The user name, realm, nonce and digest URI are hashed as they are and sent
+    /// with each double quote and backslash escaped (upstream cases 907 and 2967).
     /// </remarks>
     internal static byte[]? AnswerAsCurl(byte[] challenge, Encoding credentialEncoding, string user, string password, string digestUri, string clientNonce)
     {
@@ -75,7 +75,7 @@ internal static class SaslDigestMd5
             credentialEncoding,
             "username=\"",
             Quoted(user),
-            $"\",realm=\"{Quoted(realm)}\",nonce=\"{nonce}\",cnonce=\"{clientNonce}\",nc=\"{NonceCount}\",digest-uri=\"{digestUri}\",response={response},qop=auth");
+            $"\",realm=\"{Quoted(realm)}\",nonce=\"{Quoted(nonce)}\",cnonce=\"{clientNonce}\",nc=\"{NonceCount}\",digest-uri=\"{Quoted(digestUri)}\",response={response},qop=auth");
     }
 
     /// <summary>
