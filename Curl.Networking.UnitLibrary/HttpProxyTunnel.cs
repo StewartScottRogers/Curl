@@ -161,9 +161,9 @@ internal static class HttpProxyTunnel
     /// reports it, with the <c>Proxy-Authenticate</c> values, the body length and whether the
     /// connection can carry another CONNECT; or the exit 56 message when the proxy closed the connection before the
     /// header block ended or sent more than curl reads. A read that fails with a socket error
-    /// before the reply's first byte is <see cref="CurlSocketErrorText.ReceiveFailure(IOException)" />'s
-    /// <c>Recv failure: ...</c>, as curl 8.21.0's socket filter words it (BL-1449); one that
-    /// fails with one after part of the head is <c>Proxy CONNECT aborted</c>; any other
+    /// before the reply's first line has ended is <see cref="CurlSocketErrorText.ReceiveFailure(IOException)" />'s
+    /// <c>Recv failure: ...</c>, as curl 8.21.0's socket filter words it (BL-1449, STD-262); one that
+    /// fails with one after a first line has ended is <c>Proxy CONNECT aborted</c>; any other
     /// exception the read throws escapes.
     /// </returns>
     public static ValueTask<HttpProxyTunnelReply> ReadReplyAsync(IConnection connection, CancellationToken cancellationToken) =>
@@ -208,7 +208,7 @@ internal static class HttpProxyTunnel
                 }
             }
         }
-        catch (IOException failure) when (header.Count == 0 && ReadFailureText(failure) is { } receiveFailure)
+        catch (IOException failure) when (ResetBeforeFirstLineEnded(header, failure) && ReadFailureText(failure) is { } receiveFailure)
         {
             return HttpProxyTunnelReply.Failed(receiveFailure);
         }
@@ -219,6 +219,14 @@ internal static class HttpProxyTunnel
 
         return HttpProxyTunnelReply.Failed("Proxy CONNECT aborted");
     }
+
+    // Whether the read failed before the reply's first line ended: a socket reset then discards
+    // whatever the system had buffered, which curl's one large read would have lost whole, so it
+    // reports the reset as a failed first read, not as a cut-short head (STD-262, measured with
+    // curl 8.23.0 against a proxy that sends junk and resets at once). A TLS end without
+    // close_notify keeps "Proxy CONNECT aborted" once a byte has arrived.
+    private static bool ResetBeforeFirstLineEnded(List<byte> header, IOException failure) =>
+        header.Count == 0 || (failure is not MissingCloseNotifyException && !header.Contains((byte)'\n'));
 
     // The text curl reports for a failed read of the reply, or null when the failure is neither
     // a socket error nor a TLS end without close_notify (BL-5092: that is exit 56, not 2).
