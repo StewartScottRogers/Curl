@@ -8,7 +8,7 @@ depends-on: []
 touches: [Curl.Console/TraceFileOpenedOnFirstWriteStream.cs, Curl.Output.UnitLibrary/TraceTransferEventWriter.cs, Curl.Console.UnitTests/TraceFileParallelWriteTests.cs]
 requirement: none
 created: 2026-12-02
-completed:
+completed: 2026-12-02
 ---
 # BL-6250 — Write the --trace file from parallel -Z transfers without interleaving or a crash with exit 2
 
@@ -37,13 +37,16 @@ writers at once, rather than relying on that server.
 
 ## Acceptance criteria
 
-- [ ] `TraceFileParallelWriteTests` drives at least 16 concurrent transfers' trace writes into one trace stream, and shows that every line is whole, the file has no NUL bytes, and no exception is thrown.
-- [ ] The trace writer serialises writes, through a lock or a single writer queue, without changing the bytes a single transfer writes. The existing trace tests still pass.
-- [ ] `dotnet build` is clean, and `dotnet test --filter "TestCategory!=Integration"` is green for `Curl.Console.UnitTests` and `Curl.Output.UnitTests`.
+- [x] `TraceFileParallelWriteTests` drives at least 16 concurrent transfers' trace writes into one trace stream, and shows that every line is whole, the file has no NUL bytes, and no exception is thrown.
+- [x] The trace writer serialises writes, through a lock or a single writer queue, without changing the bytes a single transfer writes. The existing trace tests still pass.
+- [x] `dotnet build` is clean, and `dotnet test --filter "TestCategory!=Integration"` is green for `Curl.Console.UnitTests` and `Curl.Output.UnitTests`.
 
 ## Notes
+
+Cause confirmed: `TraceFileOpenedOnFirstWriteStream` locked only the open, so every `Write` and `Flush` ran unsynchronised on the shared file stream. `TraceTransferEventWriter` already builds each event as one buffer and does one `Write`, so it needed no change; the fix is the lock in the stream (Write, Flush and the close now hold the one gate). New `TraceFileParallelWriteTests` (16 concurrent writers, 300 events each, over a shared stream backed by a MemoryStream) failed before the fix with NUL bytes in the file and passes after. Built the whole solution (0 warnings); fast tests: Curl.Console.UnitTests 3592 passed, 41 skipped, 0 failed; Curl.Output.UnitTests 920 passed, 4 skipped, 0 failed.
 
 ## Log
 
 - 2026-12-02: Created.
 - 2026-12-02: Backlog -> Doing. Criteria at claim: 74b20e8c e1dd3b64 27ddf02c.
+- 2026-12-02: Doing -> Done. Trace file writes serialised; parallel test added
