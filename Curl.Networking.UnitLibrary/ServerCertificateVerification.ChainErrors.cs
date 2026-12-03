@@ -113,9 +113,10 @@ internal sealed partial class ServerCertificateVerification
         && ReadBelowAnchorRevocation(chain!) is not BelowAnchorRevocation.Clean;
 
     // A chain error with a name constraint of a CA in the chain broken by the server certificate
-    // is named by Schannel's trust error (BL-5375); 0 for any other failure.
+    // is named by Schannel's trust error (BL-5375); 0 for any other failure, and for a chain no listed
+    // certificate anchors, whose untrusted root Schannel reports before it evaluates any constraint (STD-254).
     private static int ConstraintViolationOf(SslPolicyErrors errors, X509Chain? chain) =>
-        errors.HasFlag(SslPolicyErrors.RemoteCertificateChainErrors) && chain is not null
+        errors.HasFlag(SslPolicyErrors.RemoteCertificateChainErrors) && chain is not null && ListsAnAnchorCandidate(chain)
             ? CertificateNameConstraints.FindViolation(chain, matchesSchannelBuild: true)
             : 0;
 
