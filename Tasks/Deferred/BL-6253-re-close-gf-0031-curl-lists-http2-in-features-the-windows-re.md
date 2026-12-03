@@ -53,3 +53,4 @@ In Curl.Cli.UnitLibrary/CurlVersionText.cs, make FeaturesLine platform-specific 
 - 2026-12-02: Created.
 - 2026-12-03: Backlog -> Doing. Criteria at claim: 2e55dc3b 1fd5de8c 28346828.
 - 2026-12-03: Doing -> Blocked. Finding conflicts with ADR-1274/ADR-1282 (Curl really speaks h2/h3 by default; curl.se Windows build lists both). Unblocks when an interactive session excludes features:HTTP2 in the gap tooling or decides to revert ADR-1274 for Windows
+- 2026-12-03: Blocked -> Deferred. Decided by Claude under Stewart's delegation: Curl keeps HTTP2 in the Windows Features line because it serves h2 by default (ADR-1274); gap PR #456 excludes features:HTTP2 on Windows with reason decided:ADR-1274, as features:HTTP3 is under ADR-1282.
