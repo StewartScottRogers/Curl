@@ -24,9 +24,13 @@ namespace Libcurl.Easy;
 /// </summary>
 public sealed partial class CurlEasy : IDisposable, IAsyncDisposable
 {
+    // libcurl's MAX_MIME_LEVELS.
+    private const int MaxMimeLevels = 40;
+
     private readonly IEasyTransfer transfer;
     private readonly EasyOptionDispatch dispatch;
     private readonly EasyAllocations allocations;
+
     private CurlMime? boundMime;
     private int cleanedUp;
 
@@ -146,7 +150,7 @@ public sealed partial class CurlEasy : IDisposable, IAsyncDisposable
     /// <returns>The engine's result for the transfer.</returns>
     /// <exception cref="ObjectDisposedException">The handle has been cleaned up.</exception>
     public ValueTask<CurlCode> PerformAsync(CancellationToken cancellationToken = default) =>
-        PerformFillingErrorBufferAsync(LiveTransferWithMimeAsNow(), cancellationToken);
+        IsBoundMimeTooDeep() ? ValueTask.FromResult(CurlCode.TooLarge) : PerformFillingErrorBufferAsync(LiveTransferWithMimeAsNow(), cancellationToken);
 
     /// <summary>
     /// The text of the last perform's error as <c>CURLOPT_ERRORBUFFER</c> holds it: the engine's text cut
@@ -175,7 +179,17 @@ public sealed partial class CurlEasy : IDisposable, IAsyncDisposable
     /// </summary>
     /// <returns>The new handle; the caller disposes it (<c>curl_easy_cleanup</c>).</returns>
     /// <exception cref="ObjectDisposedException">The handle has been cleaned up.</exception>
-    public CurlEasy DupHandle() => new(LiveTransferWithMimeAsNow().Duplicate(), dispatch, allocations.ForDuplicate());
+    /// <exception cref="InvalidOperationException">The <c>CURLOPT_MIMEPOST</c> structure nests deeper than libcurl's 40 levels, where <c>curl_easy_duphandle</c> answers <c>NULL</c>; <see cref="DupHandleOrNull"/> answers <see langword="null"/> there.</exception>
+    public CurlEasy DupHandle() => DupHandleOrNull() ?? throw new InvalidOperationException("The handle's MIME post nests too deep to duplicate.");
+
+    /// <summary>
+    /// <c>curl_easy_duphandle</c> as C answers it: <see cref="DupHandle"/>, or <see langword="null"/> when a
+    /// <c>CURLOPT_MIMEPOST</c> structure nests deeper than libcurl's <c>MAX_MIME_LEVELS</c> (40) levels, where
+    /// <c>Curl_mime_duppart</c> fails with <c>CURLE_TOO_LARGE</c> before copying any part or calling any free callback.
+    /// </summary>
+    /// <returns>The new handle, which the caller disposes (<c>curl_easy_cleanup</c>); or <see langword="null"/> when the structure is too deep.</returns>
+    /// <exception cref="ObjectDisposedException">The handle has been cleaned up.</exception>
+    public CurlEasy? DupHandleOrNull() => IsBoundMimeTooDeep() ? null : new(LiveTransferWithMimeAsNow().Duplicate(), dispatch, allocations.ForDuplicate());
 
     /// <summary>
     /// <c>curl_easy_pause</c>: leaves the directions set in <paramref name="directions"/> paused and
@@ -313,6 +327,15 @@ public sealed partial class CurlEasy : IDisposable, IAsyncDisposable
         {
             boundMime = value as CurlMime;
         }
+    }
+
+    /// <summary>Whether the bound <c>CURLOPT_MIMEPOST</c> structure has a part more than <c>MAX_MIME_LEVELS</c> (40) levels deep, the structure itself counting one: libcurl's <c>mime_is_too_deep</c>.</summary>
+    /// <returns><see langword="true"/> when libcurl would answer <c>CURLE_TOO_LARGE</c>.</returns>
+    /// <exception cref="ObjectDisposedException">The handle has been cleaned up.</exception>
+    private bool IsBoundMimeTooDeep()
+    {
+        _ = LiveTransfer();
+        return boundMime is { IsFreed: false } mime && mime.IsTooDeep(2, MaxMimeLevels);
     }
 
     /// <summary>The live transfer, its options carrying the bound MIME structure as it is now.</summary>
