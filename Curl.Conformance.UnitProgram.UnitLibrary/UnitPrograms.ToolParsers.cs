@@ -14,11 +14,14 @@ public sealed partial class UnitPrograms
         new Tool1622ProgressFields(),
         new Tool1623SizeParameter(),
         new Unit1636ProgressMeterFields(),
+        new Unit1664StrParse(),
         new Unit1668Ftp213Date(),
         new Tool1720DirectoryHierarchy(),
         new Unit2604GetPathname(),
         new Unit2605SshRange(),
         new Unit3200GetLine(),
+        new Unit3211UintSets(),
         new Unit3227MailPartLineBreaks(),
+        new Unit4781DateNames(),
     ];
 }
