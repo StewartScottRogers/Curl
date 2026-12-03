@@ -5,10 +5,10 @@ priority: Normal
 assignee: Claude
 pipeline: feature
 depends-on: []
-touches: [Curl.Extended.Protocol.GoogleCloudStorage.UnitLibrary/Client/GcsRequestMethod.cs, Curl.Extended.Protocol.S3.UnitLibrary/Client/S3RequestMethod.cs, Curl.Extended.Protocol.AzureStorage.UnitLibrary/Client/AzureStorageRequestMethod.cs, Curl.Extended.Protocol.OciRegistry.UnitLibrary/Client/OciRegistryRequestMethod.cs, Curl.Extended.Protocol.GoogleCloudStorage.UnitTests/GcsRequestBodyOptionRefusalTests.cs, Curl.Extended.Protocol.S3.UnitTests/S3RequestBodyOptionRefusalTests.cs, Curl.Extended.Protocol.AzureStorage.UnitTests/AzureStorageRequestBodyOptionRefusalTests.cs, Curl.Extended.Protocol.OciRegistry.UnitTests/OciRegistryRequestBodyOptionRefusalTests.cs]
+touches: [Curl.Extended.Protocol.GoogleCloudStorage.UnitLibrary/Client/GcsRequestMethod.cs, Curl.Extended.Protocol.S3.UnitLibrary/Client/S3RequestMethod.cs, Curl.Extended.Protocol.AzureStorage.UnitLibrary/Client/AzureStorageRequestMethod.cs, Curl.Extended.Protocol.OciRegistry.UnitLibrary/Client/OciRegistryRequestMethod.cs, Curl.Extended.Protocol.GoogleCloudStorage.UnitTests/GcsRequestBodyOptionRefusalTests.cs, Curl.Extended.Protocol.S3.UnitTests/S3RequestBodyOptionRefusalTests.cs, Curl.Extended.Protocol.AzureStorage.UnitTests/AzureStorageRequestBodyOptionRefusalTests.cs, Curl.Extended.Protocol.OciRegistry.UnitTests/OciRegistryRequestBodyOptionRefusalTests.cs, Curl.Protocol.Abstractions.UnitLibrary/RequestBodyOptionRefusal.cs, Curl.Protocol.Abstractions.UnitTests/RequestBodyOptionRefusalTests.cs, Documentation/Planning/Decisions/ADR-1533-storage-and-registry-schemes-refuse-request-body-options-with-exit-4.md]
 requirement: none
 created: 2026-12-02
-completed:
+completed: 2026-12-02
 ---
 # BL-6242 — Fix fitness finding EXT-135: -d, --data-binary, -F and --json are silently ignored on s3, gs, az, abfs/abfss and oci: a plain GET is sent and nothing is uploaded
 
@@ -40,15 +40,18 @@ The `touches` above are the review's "Likely location" files (checked to exist) 
 
 ## Acceptance criteria
 
-- [ ] `curl -d data s3://bkt/obj` exits 4 with a message naming `-T`, and the mock logs no request; the same for each scheme and option listed.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Curl.Extended.Protocol.GoogleCloudStorage.UnitTests/GcsRequestBodyOptionRefusalTests.cs`, `Curl.Extended.Protocol.S3.UnitTests/S3RequestBodyOptionRefusalTests.cs`, `Curl.Extended.Protocol.AzureStorage.UnitTests/AzureStorageRequestBodyOptionRefusalTests.cs`, `Curl.Extended.Protocol.OciRegistry.UnitTests/OciRegistryRequestBodyOptionRefusalTests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] `curl --ai-help` stays right for the option whose behaviour changes (BL-911).
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] `curl -d data s3://bkt/obj` exits 4 with a message naming `-T`, and the mock logs no request; the same for each scheme and option listed.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Curl.Extended.Protocol.GoogleCloudStorage.UnitTests/GcsRequestBodyOptionRefusalTests.cs`, `Curl.Extended.Protocol.S3.UnitTests/S3RequestBodyOptionRefusalTests.cs`, `Curl.Extended.Protocol.AzureStorage.UnitTests/AzureStorageRequestBodyOptionRefusalTests.cs`, `Curl.Extended.Protocol.OciRegistry.UnitTests/OciRegistryRequestBodyOptionRefusalTests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] `curl --ai-help` stays right for the option whose behaviour changes (BL-911).
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+Decision (ADR-1533): refuse, not upload. Shared `RequestBodyOptionRefusal.RefusalOf` in Curl.Protocol.Abstractions (PostData or Http.Body set) is chained after each scheme's -I and -X checks. Verified with a Debug curl.exe: -d, --data-binary @file, -F, --json on s3, gs, az, abfss and oci each exit 4 with a message naming -T before any connection. Unit tests: Abstractions 1659 passed, S3 198, GCS 182, Azure 274, OCI 240, Composition 84; whole-solution build clean. --ai-help names none of these schemes, so no change needed.
 
 ## Log
 
 - 2026-12-02: Created.
 - 2026-12-02: Backlog -> Doing. Criteria at claim: 213efd1b 93a180ca 06ae493a 1e5edaba efc6e1b7.
+- 2026-12-02: Doing -> Done. Refused with exit 4 naming -T on all five schemes, shared helper, ADR-1533, tests green
