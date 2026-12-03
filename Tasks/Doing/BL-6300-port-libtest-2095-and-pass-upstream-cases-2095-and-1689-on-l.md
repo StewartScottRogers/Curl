@@ -36,3 +36,4 @@ WSL Ubuntu on this machine has a .NET SDK 10.0.404 under `~/.dotnet10`, as BL-62
 ## Log
 
 - 2026-12-03: Created.
+- 2026-12-03: Backlog -> Doing. Criteria at claim: 5455ac83 2bdbe08e 43ed1f19.
