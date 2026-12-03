@@ -49,3 +49,4 @@ for the exact rule, and measure it with `Record-CurlExchange.ps1` before pinning
 ## Log
 
 - 2026-12-02: Created.
+- 2026-12-03: Backlog -> Doing. Criteria at claim: d47af3e4 158b8c9e a87ff37d.
