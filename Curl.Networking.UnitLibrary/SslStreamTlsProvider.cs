@@ -515,6 +515,7 @@ public sealed class SslStreamTlsProvider : IHandshakeReportingTlsProvider, ITlsP
         var peerVerification = PeerVerification.Unobserved;
         var judgedHandshake = Unnegotiated(offeredApplicationProtocols);
         var clientCertificateRequested = false;
+        var peerValidated = false;
         var transport = OpenTransport(plaintext);
         transport.HoldsWritesAfterFirstRead = _matchesSchannelBuild;
         var authenticationOptions = new SslClientAuthenticationOptions
@@ -541,6 +542,7 @@ public sealed class SslStreamTlsProvider : IHandshakeReportingTlsProvider, ITlsP
             ApplicationProtocols = ToSslApplicationProtocols(offeredApplicationProtocols),
             RemoteCertificateValidationCallback = (sender, certificate, chain, errors) =>
             {
+                peerValidated = true;
                 judgedHandshake = DescribeNegotiation((SslStream)sender, offeredApplicationProtocols);
                 peerCertificates = ListPeerCertificates(certificate, chain);
                 (peerVerification, verificationFailure) = verification.Judge(
@@ -589,7 +591,8 @@ public sealed class SslStreamTlsProvider : IHandshakeReportingTlsProvider, ITlsP
         clientCertificate?.Dispose();
         await DisposeAfterFailedHandshakeAsync(sslStream, plaintext).ConfigureAwait(false);
         RethrowIfCancellation(failure);
-        (peerVerification, verificationFailure) = JudgeFailedHandshake(failure, peerVerification, verificationFailure);
+        (peerVerification, verificationFailure) = JudgeFailedHandshake(
+            failure, peerVerification, verificationFailure, clientCertificateRequested, peerValidated);
         peerVerification.ReportVerifyResult(events, isProxy, _matchesSchannelBuild);
         return IsRunAgainByHand(failure)
             ? AskForRedial(targetHost, failure)
@@ -649,11 +652,22 @@ public sealed class SslStreamTlsProvider : IHandshakeReportingTlsProvider, ITlsP
     // when .NET on Linux threw from its own chain build for OpenSSL's error 1, before the
     // validation callback (ADR-1452). The OpenSSL build refuses that as verify result 1. Under -k
     // only the verify result is added: the connect error stands until the redial (ADR-1459).
+    // A handshake the server ended after asking for a client certificate, before the validation
+    // callback ran, ends in the OpenSSL build as the alert's connect error with verify result 1,
+    // whatever the early judgment of the certificate found, with --cacert, without it and under
+    // -k (measured with curl 8.18.0, OpenSSL 3.5.5, against openssl s_server -Verify 1; BL-6272).
     private (PeerVerification Observed, (CurlExitCode ExitCode, string Message)? Refusal) JudgeFailedHandshake(
         Exception failure,
         PeerVerification observed,
-        (CurlExitCode ExitCode, string Message)? refusal)
+        (CurlExitCode ExitCode, string Message)? refusal,
+        bool clientCertificateRequested,
+        bool peerValidated)
     {
+        if (!_matchesSchannelBuild && clientCertificateRequested && !peerValidated)
+        {
+            return (observed with { Verified = false, VerifyResult = OpenSslVerifyResult.Unspecified }, null);
+        }
+
         if (!EndedAsOpenSslError1(failure))
         {
             return (observed, refusal);
