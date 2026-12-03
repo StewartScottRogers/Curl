@@ -37,3 +37,4 @@ behaviour identical. Do not raise a threshold.
 ## Log
 
 - 2026-12-02: Created.
+- 2026-12-02: Backlog -> Doing. Criteria at claim: e46b3c2f 82c6a673 42b24d12.
