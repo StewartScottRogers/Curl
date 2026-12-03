@@ -8,7 +8,7 @@ depends-on: []
 touches: [Curl.Conformance.LibTest.UnitLibrary/Lib1451.cs, Curl.Conformance.LibTest.UnitLibrary/Lib1989.cs, Curl.Conformance.LibTest.UnitLibrary/Lib2380.cs, Curl.Conformance.LibTest.UnitLibrary/Lib3595.cs, Curl.Conformance.LibTest.UnitLibrary/Lib3596.cs, Curl.Conformance.LibTest.UnitTests/Lib1451Tests.cs, Curl.Conformance.UnitTests/PassingUpstreamCases.txt]
 requirement: none
 created: 2026-12-03
-completed:
+completed: 2026-12-03
 ---
 # BL-6280 — Port libtest programs 1451, 1989, 2380, 3595 and 3596 (mprintf, curl_url_dup and mime internals) and their cases to the ratchet
 
@@ -32,16 +32,19 @@ Upstream cases test1451, test1989, test2380, test3595, test3596 pass through the
 
 ## Acceptance criteria
 
-- [ ] upstream test1451 passes through the manual runner and is on PassingUpstreamCases.txt
-- [ ] upstream test1989 passes through the manual runner and is on PassingUpstreamCases.txt
-- [ ] upstream test2380 passes through the manual runner and is on PassingUpstreamCases.txt
-- [ ] upstream test3595 passes through the manual runner and is on PassingUpstreamCases.txt
-- [ ] upstream test3596 passes through the manual runner and is on PassingUpstreamCases.txt
-- [ ] `dotnet build -warnaserror` is clean, the fast tests (`dotnet test --filter "TestCategory!=Integration"`) are green, and `Measure-CodeQuality.ps1` holds the gates for every library changed.
+- [x] upstream test1451 passes through the manual runner and is on PassingUpstreamCases.txt
+- [x] upstream test1989 passes through the manual runner and is on PassingUpstreamCases.txt
+- [x] upstream test2380 passes through the manual runner and is on PassingUpstreamCases.txt
+- [x] upstream test3595 passes through the manual runner and is on PassingUpstreamCases.txt
+- [x] upstream test3596 passes through the manual runner and is on PassingUpstreamCases.txt
+- [x] `dotnet build -warnaserror` is clean, the fast tests (`dotnet test --filter "TestCategory!=Integration"`) are green, and `Measure-CodeQuality.ps1` holds the gates for every library changed.
 
 ## Notes
+
+Ran each of cases 1451, 1989, 2380, 3595 and 3596 through the manual runner (CURL_UPSTREAM_CASE=n): all Passed; the five are appended to PassingUpstreamCases.txt and the Conformance ratchet passes (2043 passed, 125 skipped, 0 failed). Ports Lib1451 (checks only on Windows, as upstream compiles them), Lib1989, Lib2380 (the build without setrlimit: succeeds at once), Lib3595, Lib3596. Lib3596 needed product changes in Libcurl: CurlMimePart.SetDataCallback takes the free callback, CurlMime.Dispose frees nested handles and calls each free callback once, a MIME post nested past 40 levels (MAX_MIME_LEVELS) makes Perform answer TooLarge, and CurlEasy.DupHandleOrNull answers null there (DupHandle throws). Focused tests: Lib1451/1989/2380/3595/3596 tests in Curl.Conformance.LibTest.UnitTests (1274 passed), CurlMimeFreeTests and CurlEasyMimeDepthTests in Libcurl.UnitTests (1577 passed, 1 skipped); Curl.Conformance.UnitProgram.UnitTests 304 passed. dotnet build clean. Quality: Measure-CodeQuality.ps1 over -Library Curl.Conformance.LibTest.UnitLibrary and Libcurl reaches the whole solution, so I ran the two test projects with the script collector and scored with -SkipTestRun: Libcurl 0 failing members; LibTest library 0 failing in my files, the only 2 failing are Lib553.cs:61 and Lib2032.cs:261 lambdas that only Curl.Conformance.UnitTests cases reach (not part of that restricted run).
 
 ## Log
 
 - 2026-12-03: Created by splitting BL-6255.
 - 2026-12-03: Backlog -> Doing. Criteria at claim: c5494c20 5cd44737 a7a554e1 69d280cc 6504af28 3e765149.
+- 2026-12-03: Doing -> Done. All five upstream cases pass through the manual runner and are on the ratchet; gates measured.
