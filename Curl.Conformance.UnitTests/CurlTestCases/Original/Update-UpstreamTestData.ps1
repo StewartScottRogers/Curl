@@ -102,8 +102,8 @@ try {
     New-Item -ItemType Directory -Path $dataDestination -Force | Out-Null
     Get-ChildItem -LiteralPath $dataDestination -File | Remove-Item -Force
     # data1461.txt and data1463.txt are curl's --help and --help file text, which cases 1461, 1463 and 1464 include (BL-2830).
-    # data1400.c to data1407.c, data1420.c, data1465.c and data1481.c are the C the --libcurl cases expect (BL-2965).
-    $libcurlFiles = '1400', '1401', '1402', '1403', '1404', '1405', '1406', '1407', '1420', '1465', '1481' | ForEach-Object { "data$_.c" }
+    # data1400.c to data1407.c, data1420.c, data1465.c, data1481.c, data1679.c and data1687.c are the C the --libcurl cases expect (BL-2965, BL-6257).
+    $libcurlFiles = '1400', '1401', '1402', '1403', '1404', '1405', '1406', '1407', '1420', '1465', '1481', '1679', '1687' | ForEach-Object { "data$_.c" }
     # data1705-1.md to -4.md, data1706-1.md to -4.md, data1705-stdout.1 and data1706-stdout.txt are the managen cases' pages and expected output (BL-3002).
     $managenFiles = @('1705', '1706' | ForEach-Object { $case = $_; '1', '2', '3', '4' | ForEach-Object { "data$case-$_.md" } }) + 'data1705-stdout.1', 'data1706-stdout.txt'
     foreach ($dataFile in @('data-httpsig-ed25519.key', 'data-httpsig-hmac-sha256.key', 'data-xml1', 'data1461.txt', 'data1463.txt') + $libcurlFiles + $managenFiles) {
