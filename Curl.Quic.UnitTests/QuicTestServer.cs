@@ -72,6 +72,12 @@ internal sealed class QuicTestServer : IDisposable
     /// <summary>Gets each packet the client sent, decrypted, with its datagram's index.</summary>
     public List<(int Datagram, QuicPacketType Type, IReadOnlyList<QuicFrame> Frames)> ClientPackets { get; } = [];
 
+    /// <summary>Gets the Key Phase bit of each 1-RTT packet the client sent, in order (RFC 9001 section 6).</summary>
+    public List<bool> ClientKeyPhases { get; } = [];
+
+    /// <summary>Gets the Key Phase bit the server's 1-RTT packets go out with.</summary>
+    public bool KeyPhase => application.SendProtection!.KeyPhase;
+
     public int DatagramsReceived { get; private set; }
 
     public bool ClientFinishedReceived { get; private set; }
@@ -103,6 +109,9 @@ internal sealed class QuicTestServer : IDisposable
 
         return QuicDatagramAssembler.Assemble([space], Address, TimeSpan.Zero, long.MaxValue).Datagrams.Single();
     }
+
+    /// <summary>Starts a key update, as quic-go does after its first 100 packets: the server's 1-RTT packets go out under the next keys from now on (RFC 9001 section 6.1).</summary>
+    public void UpdateKeys() => application.SendProtection!.UpdateKeys();
 
     public void Dispose()
     {
@@ -155,6 +164,11 @@ internal sealed class QuicTestServer : IDisposable
             ReadOnlyMemory<byte> payload = result.Packet is QuicLongHeaderPacket protectedLong ? protectedLong.Payload : ((QuicShortHeaderPacket)result.Packet!).Payload;
             IReadOnlyList<QuicFrame> frames = QuicFrameCodec.Decode(payload, space.PacketType);
             ClientPackets.Add((DatagramsReceived, space.PacketType, frames));
+            if (result.Packet is QuicShortHeaderPacket shortHeader)
+            {
+                ClientKeyPhases.Add(shortHeader.KeyPhase);
+            }
+
             if (frames.Any(IsAckEliciting))
             {
                 space.RequireAcknowledgement();

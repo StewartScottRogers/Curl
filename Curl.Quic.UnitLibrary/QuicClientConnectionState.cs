@@ -617,6 +617,7 @@ public sealed class QuicClientConnectionState : IDisposable
     private QuicPacket? Open(QuicPacketNumberSpace space, ReadOnlyMemory<byte> bytes)
     {
         var result = space.ReceiveProtection?.Unprotect(bytes, settings.ConnectionIdLength, space.LargestReceived);
+        FollowPeerKeyUpdate(space, result);
         if (result is not { Status: QuicUnprotectStatus.Unprotected } || !space.RecordReceived(result.PacketNumber, Now()))
         {
             return null;
@@ -629,6 +630,18 @@ public sealed class QuicClientConnectionState : IDisposable
         idleSince = Now();
         ackElicitingSentSinceReceived = false;
         return result.Packet;
+    }
+
+    // A packet of the server's next key phase moved the receiving keys on; the client's own
+    // packets, the acknowledgement of that one included, go out under the next keys from now
+    // on, or the server closes with KEY_UPDATE_ERROR (RFC 9001 section 6.2).
+    private static void FollowPeerKeyUpdate(QuicPacketNumberSpace space, QuicUnprotectResult? result)
+    {
+        if (result is { KeyPhaseChanged: true })
+        {
+            space.SendProtection!.UpdateKeys();
+            space.SendProtection.DiscardPreviousKeys();
+        }
     }
 
     private void AdoptServerConnectionId(byte[] connectionId)
