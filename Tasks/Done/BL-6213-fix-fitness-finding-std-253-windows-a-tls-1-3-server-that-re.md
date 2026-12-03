@@ -8,7 +8,7 @@ depends-on: []
 touches: [Curl.Networking.UnitLibrary/TlsFailureMessages.cs, Curl.Networking.UnitTests/TlsClientCertificateRequiredReceiveTextTests.cs]
 requirement: none
 created: 2026-12-02
-completed:
+completed: 2026-12-02
 ---
 # BL-6213 — Fix fitness finding STD-253: Windows: a TLS 1.3 server that requires a client certificate gives different error text (same exit 56)
 
@@ -40,14 +40,20 @@ The `touches` above are the review's "Likely location" files (checked to exist) 
 
 ## Acceptance criteria
 
-- [ ] both commands print exactly `curl: (56) Recv failure: Connection was aborted` and exit 56.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Curl.Networking.UnitTests/TlsClientCertificateRequiredReceiveTextTests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] both commands print exactly `curl: (56) Recv failure: Connection was aborted` and exit 56.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Curl.Networking.UnitTests/TlsClientCertificateRequiredReceiveTextTests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+- Measured with curl 8.23.0 Schannel (Git for Windows) against WSL `openssl s_server -tls1_3 -Verify 1` (and a variant with -CAfile -verify_return_error so a presented client certificate is refused): with the server certificate verified (`--cacert`, with or without `--ssl-no-revoke`, with or without `--ssl-auto-client-cert`) curl prints `curl: (56) Recv failure: Connection was aborted`; under `-k` it prints `schannel: failed to read data from server: SEC_E_ILLEGAL_MESSAGE ...` (STD-192, unchanged). With a TLS 1.2-only server both builds give exit 35. The deciding factor is peer verification, not the TLS version or the auto-cert option.
+- Fix: `TlsFailureMessages.AlertReadFailure` and `SchannelHandBuiltAlertReadFailure` take `peerVerified` (the hand-built one replaces `automaticClientCertificate`); `SslStreamConnection.PeerVerified` and the hand-built provider pass `!Insecure`. Tests: `TlsClientCertificateRequiredReceiveTextTests` (platform-neutral, pure text mapping) and one connection-level case in `Std192ClientCertificateRefusalTests`.
+- Not reproduced: the finding's `--ssl-auto-client-cert` "Failure when receiving data from the peer" no longer appears on this branch (now `Recv failure: Connection was aborted`). Remaining known gap, outside this finding: `-k --ssl-auto-client-cert` against a server that refuses the presented certificate prints the aborted text where 8.23.0 prints the SEC_E_ILLEGAL_MESSAGE text.
+- Networking fast tests: 5195 passed, 35 skipped, 0 failed; whole-solution `dotnet build` clean.
 
 ## Log
 
 - 2026-12-02: Created.
 - 2026-12-02: Backlog -> Doing. Criteria at claim: dd420679 ab40ad62 06ae493a efc6e1b7.
+- 2026-12-02: Doing -> Done. STD-253 fixed: Schannel text for a TLS 1.3 client-certificate refusal is the aborted-read text when the peer is verified; tests pass
