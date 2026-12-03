@@ -38,3 +38,4 @@ Upstream cases test5029, test5030 pass through the conformance harness, as curl 
 ## Log
 
 - 2026-12-03: Created by splitting BL-6255.
+- 2026-12-03: Backlog -> Deferred. Duplicate of BL-6266 (in Doing), which closes test5029 and test5030 for GF-0113.
