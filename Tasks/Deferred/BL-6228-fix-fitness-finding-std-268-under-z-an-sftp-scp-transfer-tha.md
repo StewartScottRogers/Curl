@@ -43,13 +43,19 @@ The `touches` above are the review's "Likely location" files (checked to exist) 
 ## Acceptance criteria
 
 - [ ] both repros print one error pair and one `[2]`, and exit 2.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Curl.Console.UnitTests/ParallelRunFailedInitEndsRunTests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Curl.Console.UnitTests/ParallelRunFailedInitEndsRunTests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
 
+- Re-measured 2026-12-03 on the reference curl 8.23.0 (Git for Windows PortableGit 2.56.1.2, libssh2 1.11.1), HOME with no `.ssh/known_hosts`, a WSL OpenSSH sshd on 127.0.0.1:2222 (rsa host key, DH group14/ecdh-nistp256 so libssh2 can exchange keys) and a refused port 127.0.0.1:1.
+- The premise is gone (BL-6267, ADR-1536): a missing known_hosts file no longer exits 2. Reference: refused port -> exit 7; reachable server -> it connects and the host-key check fails with `curl: (60) SSL peer certificate or SSH remote key was not OK`, `[60]`.
+- `-Z` and `-Z --parallel-max 1` with `sftp://` + `scp://` on the reachable server: reference prints two exit-60 errors and `[60]` twice, rc=60, no 42. Mixed with a refused-port scp and a failing file URL, every transfer reports its own code (60, 7, 37); exit 60 ends nothing. Built Curl.Console gives the same transfers/codes (only the ordering of stdout against stderr lines differs, an artifact of piping both; the run's exit is the last-finishing transfer's, in both).
+- Exit 2 under -Z still ends the run in the reference (a libssh2 key-exchange failure `curl: (2) Failure establishing ssh session`): beside it, the queued transfer reports `[42]` (`-Z`) or `curl: (2) Failed initialization` `[2]` (`--parallel-max 1`), rc=2. Curl already has this run-ending rule for FailedInit (`CurlCommandRunner.RunEndingFailures.cs`); no product change needed.
+- Added `Curl.Console.UnitTests/ParallelRunFailedInitEndsRunTests.cs` pinning exit 60 for sftp+scp under -Z (parallel-max 1 and 2) ending nothing, a sibling still completing, and FailedInit from sftp aborting scp with 42 / exit 2. No product code changed, so no quality measurement was needed. Criterion 1 is left unticked: its exit-2 / one-error-pair expectation no longer describes 8.23.0.
 ## Log
 
 - 2026-12-02: Created.
 - 2026-12-03: Backlog -> Doing. Criteria at claim: 65bb1a35 056c5aa6 06ae493a efc6e1b7.
+- 2026-12-03: Doing -> Deferred. Decided by Claude under Stewart's delegation: curl 8.23.0 no longer fails with exit 2 for a missing known_hosts (BL-6267, ADR-1536); it connects first and the host-key check fails with exit 60, which ends no -Z run, and Curl matches; a pinning test was added
