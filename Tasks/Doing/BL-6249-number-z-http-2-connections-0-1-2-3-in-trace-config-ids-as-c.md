@@ -44,3 +44,4 @@ The same counter feeds `%{conn_id}`, so check that write-out too.
 ## Log
 
 - 2026-12-02: Created.
+- 2026-12-03: Backlog -> Doing. Criteria at claim: 59a42563 4f6e3fd9 cce4c1c2.
