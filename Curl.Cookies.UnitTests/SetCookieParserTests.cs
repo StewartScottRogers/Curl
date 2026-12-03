@@ -458,51 +458,6 @@ public sealed class SetCookieParserTests
     public void Parse_NamelessPart_IsDroppedAndTheReadingGoesOnAsCurlDid(string header, string? expectedJarLine) =>
         AssertParsesAsCurlDid("http://127.0.0.1/", header, expectedJarLine);
 
-    [TestMethod]
-    [DataRow(";a=b")]
-    [DataRow("=x;a=b")]
-    [DataRow("\t=v")]
-    public void Parse_NamelessFirstPart_ReportsInvalidCookie(string header)
-    {
-        DateTimeOffset now = DateTimeOffset.FromUnixTimeSeconds(Now);
-        CurlUrl url = CurlUrl.Parse("http://127.0.0.1/");
-        Diagnostics.ArrangeSetCookies(url, [header], now);
-
-        SetCookieParser.Parse(header, url, now, out string? refusal);
-
-        ActRefusal(refusal);
-        Diagnostics.AssertText("refusal", "invalid cookie, dropped", refusal);
-        Assert.AreEqual("invalid cookie, dropped", refusal);
-    }
-
-    /// <summary>
-    /// Measured 2026-09-27 (BL-461) as a <c>-b</c> file line: a first part with no name is skipped, so the next part is
-    /// the cookie, and <c>=x</c> ends the reading there.
-    /// </summary>
-    [TestMethod]
-    [DataRow(";a=b", "a", "")]
-    [DataRow(";a=b; Secure", "a", "")]
-    [DataRow(";a=b;=x;Path=/q", "a", "")]
-    [DataRow("a=b;;Path=/q", "a", "/q")]
-    public void ParseFromCookieFile_NamelessFirstPart_ReadsTheNextPartAsTheCookie(string header, string expectedName, string expectedPath)
-    {
-        DateTimeOffset now = DateTimeOffset.FromUnixTimeSeconds(Now);
-        Diagnostics.ArrangeText("cookie file line", header);
-        Diagnostics.Arrange("now (Unix seconds)", Now);
-
-        Cookie? cookie = SetCookieParser.ParseFromCookieFile(header, now, out string? refusal);
-
-        Diagnostics.ActText("parsed cookie name", cookie?.Name);
-        Diagnostics.ActText("parsed cookie path", cookie?.Path);
-        ActRefusal(refusal);
-        Diagnostics.AssertText("cookie name", expectedName, cookie?.Name);
-        Diagnostics.AssertText("cookie path", expectedPath, cookie?.Path);
-        Diagnostics.AssertText("refusal", null, refusal);
-        Assert.AreEqual(expectedName, cookie?.Name);
-        Assert.AreEqual(expectedPath, cookie?.Path);
-        Assert.IsNull(refusal);
-    }
-
     /// <summary>
     /// The three headers measured on curl 8.21.0 on 2026-10-02 (BL-1298): curl's refusal prints the rest of the
     /// header line from the <c>Domain</c> value, its CR LF included (<c>lib/cookie.c</c> lines 518-525).

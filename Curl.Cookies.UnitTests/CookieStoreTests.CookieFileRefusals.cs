@@ -15,7 +15,7 @@ public sealed partial class CookieStoreTests
 {
     /// <summary>
     /// The measured file: header lines refused for their octets or a bad first part, header lines <c>Secure</c> and
-    /// <c>Domain</c> never refuse, a first part with no name, and tab-separated lines refused silently.
+    /// <c>Domain</c> never refuse, a first part with no name, which curl 8.23.0 reports as invalid (BL-6274), and tab-separated lines refused silently.
     /// </summary>
     private const string RefusingCookieFile =
         "Set-Cookie: a=v; X=\u0001\n"
@@ -71,12 +71,13 @@ public sealed partial class CookieStoreTests
         Diagnostics.ActCookies("stored cookies", store.Cookies);
         Diagnostics.Act("-v lines reported", CookieTestDiagnostics.Shown(events.Info));
 
-        Diagnostics.AssertTexts("-v lines reported", ["invalid octets in value, cookie dropped", "invalid octets in name, cookie dropped", "invalid cookie, dropped", "invalid octets in value, cookie dropped"], events.Info);
+        Diagnostics.AssertTexts("-v lines reported", ["invalid octets in value, cookie dropped", "invalid octets in name, cookie dropped", "invalid cookie, dropped", "invalid cookie, dropped", "invalid octets in value, cookie dropped"], events.Info);
         CollectionAssert.AreEqual(
             new[]
             {
                 "invalid octets in value, cookie dropped",
                 "invalid octets in name, cookie dropped",
+                "invalid cookie, dropped",
                 "invalid cookie, dropped",
                 "invalid octets in value, cookie dropped",
             },
@@ -86,24 +87,24 @@ public sealed partial class CookieStoreTests
     }
 
     /// <summary>
-    /// Measured, one file line each: those that print a line, and those curl drops silently because their first part
-    /// has no name at all.
+    /// Measured, one file line each: every one of which prints a line: the first part has no name at all (curl 8.23.0, BL-6274; 8.21.0 dropped
+    /// those silently).
     /// </summary>
     [TestMethod]
     [DataRow("Set-Cookie: c;a=b", "invalid cookie, dropped", DisplayName = "c;a=b")]
     [DataRow("Set-Cookie: ; ;a=b", "invalid cookie, dropped", DisplayName = "; ;a=b")]
     [DataRow("Set-Cookie: ; =v", "invalid cookie, dropped", DisplayName = "; =v")]
     [DataRow("Set-Cookie: \u0001=v", "invalid octets in name, cookie dropped", DisplayName = "<01>=v")]
-    [DataRow("Set-Cookie: =v; X=\u0001", null, DisplayName = "=v; X=<01>")]
-    [DataRow("Set-Cookie: =", null, DisplayName = "=")]
-    [DataRow("Set-Cookie:=v", null, DisplayName = "no blank")]
-    [DataRow("Set-Cookie:  =v", null, DisplayName = "two blanks")]
-    [DataRow("Set-Cookie: \t=v", null, DisplayName = "tab")]
-    [DataRow("Set-Cookie: =v;", null, DisplayName = "=v;")]
-    [DataRow("Set-Cookie: ;=x;a=b", null, DisplayName = ";=x;a=b")]
-    [DataRow("Set-Cookie: ;;", null, DisplayName = ";;")]
-    [DataRow("Set-Cookie:", null, DisplayName = "empty")]
-    [DataRow("Set-Cookie:   ", null, DisplayName = "blanks only")]
+    [DataRow("Set-Cookie: =v; X=\u0001", "invalid cookie, dropped", DisplayName = "=v; X=<01>")]
+    [DataRow("Set-Cookie: =", "invalid cookie, dropped", DisplayName = "=")]
+    [DataRow("Set-Cookie:=v", "invalid cookie, dropped", DisplayName = "no blank")]
+    [DataRow("Set-Cookie:  =v", "invalid cookie, dropped", DisplayName = "two blanks")]
+    [DataRow("Set-Cookie: \t=v", "invalid cookie, dropped", DisplayName = "tab")]
+    [DataRow("Set-Cookie: =v;", "invalid cookie, dropped", DisplayName = "=v;")]
+    [DataRow("Set-Cookie: ;=x;a=b", "invalid cookie, dropped", DisplayName = ";=x;a=b")]
+    [DataRow("Set-Cookie: ;;", "invalid cookie, dropped", DisplayName = ";;")]
+    [DataRow("Set-Cookie:", "invalid cookie, dropped", DisplayName = "empty")]
+    [DataRow("Set-Cookie:   ", "invalid cookie, dropped", DisplayName = "blanks only")]
     public void LoadCookieFile_RefusedSetCookieLine_ReportsWhatCurlPrinted(string line, string? expected)
     {
         RecordingTransferEvents events = new();

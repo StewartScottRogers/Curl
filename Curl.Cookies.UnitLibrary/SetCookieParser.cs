@@ -153,8 +153,8 @@ public static class SetCookieParser
     /// </summary>
     /// <remarks>
     /// The lines are <see cref="Parse(string, CurlUrl, DateTimeOffset, out string?)"/>'s for the invalid octets
-    /// and for a first part with no <c>=</c> or a blank name; <c>Secure</c> and <c>Domain</c> never refuse a
-    /// cookie file line, and a first part with no name at all is skipped without a line.
+    /// and for a first part with no <c>=</c> or no name, which curl 8.23.0 drops as <c>invalid cookie, dropped</c>
+    /// (BL-6274); <c>Secure</c> and <c>Domain</c> never refuse a cookie file line.
     /// </remarks>
     /// <param name="headerValue">As for <see cref="ParseFromCookieFile(string, DateTimeOffset)"/>.</param>
     /// <param name="now">As for <see cref="ParseFromCookieFile(string, DateTimeOffset)"/>.</param>
@@ -193,9 +193,9 @@ public static class SetCookieParser
     /// <remarks>
     /// A part that starts with no name at all - at a <c>;</c>, a <c>=</c> or the end - is skipped,
     /// and the reading stops there unless a <c>;</c> follows at once: <c>a=b;=x; Path=/q</c> keeps the default
-    /// path. A header's first part is the exception, refused as <c>invalid cookie, dropped</c>; a cookie
-    /// file line skips it too, so <c>;a=b</c> there is the cookie <c>a=b</c> and <c>=v</c> is dropped
-    /// silently (measured 2026-09-27, BL-461 Notes).
+    /// path. A first part is the exception, in a header and in a cookie file line: it is refused as
+    /// <c>invalid cookie, dropped</c> (curl 8.23.0, BL-6274; 8.21.0 skipped it in a cookie file, so <c>;a=b</c>
+    /// there was the cookie <c>a=b</c>). A cookie file line still ends the reading at a later nameless part.
     /// </remarks>
     private static bool TryReadParts(string text, CookieUnderConstruction cookie)
     {
@@ -203,7 +203,7 @@ public static class SetCookieParser
         bool isFirstPart = true;
         while (true)
         {
-            if (SkipsNamelessPart(text, position, isFirstPart, cookie))
+            if (SkipsNamelessPart(text, position, isFirstPart))
             {
                 position = cookie.IsFromCookieFile ? position : SkipToNextSemicolon(text, position);
             }
@@ -231,8 +231,8 @@ public static class SetCookieParser
     /// Tells whether the part at <paramref name="position"/> is skipped: it has no name - it starts at a <c>;</c>, a
     /// <c>=</c> or the end - and is not a header's first part.
     /// </summary>
-    private static bool SkipsNamelessPart(string text, int position, bool isFirstPart, CookieUnderConstruction cookie) =>
-        StartsNameless(text, position) && (!isFirstPart || cookie.IsFromCookieFile);
+    private static bool SkipsNamelessPart(string text, int position, bool isFirstPart) =>
+        !isFirstPart && StartsNameless(text, position);
 
     /// <summary>
     /// Returns the position of the next <c>;</c> at or after <paramref name="position"/>, or the end: a nameless part
