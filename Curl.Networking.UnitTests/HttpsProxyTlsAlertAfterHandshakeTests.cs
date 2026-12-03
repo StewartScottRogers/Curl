@@ -38,9 +38,9 @@ public sealed class HttpsProxyTlsAlertAfterHandshakeTests
 
     [TestMethod]
     public void SchannelHandBuiltAlertReadFailure_InsideTlsTunnel_IsRecvFailure() =>
-        AssertRecvFailure(TlsFailureMessages.SchannelHandBuiltAlertReadFailure(automaticClientCertificate: false, insideTlsTunnel: true));
+        AssertRecvFailure(TlsFailureMessages.SchannelHandBuiltAlertReadFailure(peerVerified: false, insideTlsTunnel: true));
 
     [TestMethod]
     public void SchannelHandBuiltAlertReadFailure_Direct_KeepsTheSchannelReadText() =>
-        Assert.StartsWith("schannel: failed to read data from server", TlsFailureMessages.SchannelHandBuiltAlertReadFailure(automaticClientCertificate: false));
+        Assert.StartsWith("schannel: failed to read data from server", TlsFailureMessages.SchannelHandBuiltAlertReadFailure(peerVerified: false));
 }

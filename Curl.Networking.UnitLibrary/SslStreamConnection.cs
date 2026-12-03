@@ -61,6 +61,9 @@ internal sealed class SslStreamConnection(
     /// <summary>Whether the server asked for a client certificate during the handshake (STD-192).</summary>
     internal Func<bool> ServerRequestedClientCertificate { get; init; } = static () => false;
 
+    /// <summary>Whether the server certificate is verified, that is, not <c>--insecure</c>; the Schannel build words a read cut by an alert differently then (STD-253).</summary>
+    internal bool PeerVerified { get; init; }
+
     private bool _plaintextReceived;
 
     private bool RefusedForWantOfCertificate => ServerRequestedClientCertificate() && !_plaintextReceived;
@@ -110,11 +113,11 @@ internal sealed class SslStreamConnection(
             throw new MissingCloseNotifyException(missingCloseNotifyMessage);
         }
         catch (IOException failure) when (
-            TlsFailureMessages.AlertReadFailure(failure, MatchesSchannelBuild, clientCertificate is not null, plaintext.IsSecure, RefusedForWantOfCertificate) is not null)
+            TlsFailureMessages.AlertReadFailure(failure, MatchesSchannelBuild, clientCertificate is not null, plaintext.IsSecure, RefusedForWantOfCertificate, PeerVerified) is not null)
         {
             // MissingCloseNotifyException is the exception whose message the HTTP handler prints as it stands.
             throw new MissingCloseNotifyException(
-                TlsFailureMessages.AlertReadFailure(failure, MatchesSchannelBuild, clientCertificate is not null, plaintext.IsSecure, RefusedForWantOfCertificate)!);
+                TlsFailureMessages.AlertReadFailure(failure, MatchesSchannelBuild, clientCertificate is not null, plaintext.IsSecure, RefusedForWantOfCertificate, PeerVerified)!);
         }
 
         if (read == 0 && !buffer.IsEmpty && transport.TransportEnded)

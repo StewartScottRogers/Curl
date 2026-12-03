@@ -571,6 +571,7 @@ public sealed class SslStreamTlsProvider : IHandshakeReportingTlsProvider, ITlsP
                 new SslStreamConnection(sslStream, transport, plaintext, clientCertificate, TlsFailureMessages.MissingCloseNotify(_matchesSchannelBuild), matchesOpenSslBuild: !_matchesSchannelBuild)
                 {
                     MatchesSchannelBuild = _matchesSchannelBuild,
+                    PeerVerified = !_options.Insecure,
                     ServerRequestedClientCertificate = () => clientCertificateRequested,
                     TicketRecords = FollowTicketRecordsAfterHandshake(transport, sslStream.SslProtocol),
                     TicketEvents = events,

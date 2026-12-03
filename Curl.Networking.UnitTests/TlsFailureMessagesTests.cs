@@ -969,12 +969,12 @@ public sealed partial class TlsFailureMessagesTests
     }
 
     [TestMethod]
-    public void SchannelHandBuiltAlertReadFailure_WithoutAutomaticCertificate_IsTheSchannelReadPhaseText() =>
-        Assert.AreEqual(SchannelReadAlertText, TlsFailureMessages.SchannelHandBuiltAlertReadFailure(automaticClientCertificate: false));
+    public void SchannelHandBuiltAlertReadFailure_WithoutPeerVerification_IsTheSchannelReadPhaseText() =>
+        Assert.AreEqual(SchannelReadAlertText, TlsFailureMessages.SchannelHandBuiltAlertReadFailure(peerVerified: false));
 
     [TestMethod]
-    public void SchannelHandBuiltAlertReadFailure_WithAutomaticCertificate_IsRecvFailureConnectionAborted() =>
-        Assert.AreEqual("Recv failure: Connection was aborted", TlsFailureMessages.SchannelHandBuiltAlertReadFailure(automaticClientCertificate: true));
+    public void SchannelHandBuiltAlertReadFailure_WithPeerVerification_IsRecvFailureConnectionAborted() =>
+        Assert.AreEqual("Recv failure: Connection was aborted", TlsFailureMessages.SchannelHandBuiltAlertReadFailure(peerVerified: true));
 
     [TestMethod]
     public async Task HandBuiltReadAsync_ServerAlertWithMessageSet_FailsWithThatMessage()

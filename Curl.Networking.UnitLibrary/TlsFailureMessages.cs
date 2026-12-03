@@ -135,26 +135,27 @@ internal static class TlsFailureMessages
     /// <param name="presentedClientCertificate"><see langword="true" /> when <c>--cert</c> was presented.</param>
     /// <param name="insideTlsTunnel"><see langword="true" /> for TLS inside an HTTPS proxy's tunnel, where the Schannel build reports the read aborted (BL-5388).</param>
     /// <param name="serverRequestedClientCertificate"><see langword="true" /> when the handshake carried a client-certificate request (STD-192).</param>
+    /// <param name="peerVerified"><see langword="true" /> unless <c>--insecure</c>: the Schannel build then reports the read as aborted (STD-253).</param>
     /// <returns>The message curl prints, or <see langword="null" />.</returns>
-    internal static string? AlertReadFailure(IOException failure, bool matchesSchannelBuild, bool presentedClientCertificate, bool insideTlsTunnel = false, bool serverRequestedClientCertificate = false) =>
+    internal static string? AlertReadFailure(IOException failure, bool matchesSchannelBuild, bool presentedClientCertificate, bool insideTlsTunnel = false, bool serverRequestedClientCertificate = false, bool peerVerified = false) =>
         matchesSchannelBuild
-            ? SchannelAlertReadFailure(failure, insideTlsTunnel, serverRequestedClientCertificate && !presentedClientCertificate)
+            ? SchannelAlertReadFailure(failure, insideTlsTunnel, serverRequestedClientCertificate && !presentedClientCertificate, peerVerified)
             : OpenSslAlertReadFailure(failure, presentedClientCertificate);
 
     /// <summary>The Schannel build's exit 56 text for a read the hand-built client saw a server alert end (BL-5330).</summary>
-    /// <param name="automaticClientCertificate"><see langword="true" /> under <c>--ssl-auto-client-cert</c>, where curl's read is aborted instead.</param>
+    /// <param name="peerVerified"><see langword="true" /> unless <c>--insecure</c>: with the server certificate verified, curl 8.23.0 Schannel reports the read as aborted instead (STD-253, measured against <c>openssl s_server -tls1_3 -Verify 1</c>).</param>
     /// <param name="insideTlsTunnel"><see langword="true" /> inside an HTTPS proxy's TLS tunnel, where curl's read is aborted too (BL-5388).</param>
     /// <returns>The message curl prints.</returns>
-    internal static string SchannelHandBuiltAlertReadFailure(bool automaticClientCertificate, bool insideTlsTunnel = false) =>
-        automaticClientCertificate || insideTlsTunnel
+    internal static string SchannelHandBuiltAlertReadFailure(bool peerVerified, bool insideTlsTunnel = false) =>
+        peerVerified || insideTlsTunnel
             ? "Recv failure: " + SchannelSocketErrorTexts[SocketError.ConnectionAborted]
             : SchannelFatalAlertReceived.Replace("next InitializeSecurityContext failed", "failed to read data from server", StringComparison.Ordinal);
 
-    private static string? SchannelAlertReadFailure(IOException failure, bool insideTlsTunnel, bool refusedForWantOfCertificate)
+    private static string? SchannelAlertReadFailure(IOException failure, bool insideTlsTunnel, bool refusedForWantOfCertificate, bool peerVerified)
     {
         var code = FindInnerException<Win32Exception>(failure)?.NativeErrorCode;
         return code == SecEIllegalMessage || code == SecEDecryptFailure || EndedBySocketAfterRefusal(failure, refusedForWantOfCertificate)
-            ? SchannelHandBuiltAlertReadFailure(automaticClientCertificate: false, insideTlsTunnel)
+            ? SchannelHandBuiltAlertReadFailure(peerVerified, insideTlsTunnel)
             : null;
     }
 

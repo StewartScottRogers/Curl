@@ -63,6 +63,18 @@ public sealed class Std192ClientCertificateRefusalTests
     }
 
     [TestMethod]
+    public async Task ReadAsync_SchannelPeerVerifiedServerAskedForCertificateAndFirstReadIsReset_ReportsRecvFailureAborted()
+    {
+        await using var scenario = await ConnectAsync(serverRequested: true, peerVerified: true);
+        scenario.Stream.FailReads = true;
+
+        var failure = await Assert.ThrowsAsync<MissingCloseNotifyException>(
+            () => scenario.Connection.ReadAsync(new byte[16], CancellationToken.None).AsTask());
+
+        Assert.AreEqual("Recv failure: Connection was aborted", failure.Message);
+    }
+
+    [TestMethod]
     public async Task ReadAsync_SchannelNoCertificateAsked_LeavesTheResetAsItIs()
     {
         await using var scenario = await ConnectAsync(serverRequested: false);
@@ -88,7 +100,7 @@ public sealed class Std192ClientCertificateRefusalTests
         Assert.IsNotInstanceOfType<MissingCloseNotifyException>(failure);
     }
 
-    private static async Task<Scenario> ConnectAsync(bool serverRequested)
+    private static async Task<Scenario> ConnectAsync(bool serverRequested, bool peerVerified = false)
     {
         using var key = RSA.Create(2048);
         var request = new CertificateRequest("CN=localhost", key, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
@@ -112,6 +124,7 @@ public sealed class Std192ClientCertificateRefusalTests
             {
                 MatchesSchannelBuild = true,
                 ServerRequestedClientCertificate = static () => true,
+                PeerVerified = peerVerified,
             };
         }
 
