@@ -18,7 +18,9 @@ namespace Curl.Extension.OAuth2.Options;
 /// <see cref="CurlExitCode.WeirdServerReply"/>. This hook runs before <c>--dpop</c>'s, which therefore signs the request
 /// carrying the token; a DPoP key that cannot be read is left to that hook to report, and no endpoint is asked. An HTTP
 /// transfer that already carries a <c>DPoP</c> proof header (<c>-H</c>) fails with <see cref="CurlExitCode.FailedInit"/>
-/// before any endpoint is asked: curl cannot give that proof the token's <c>ath</c> (RFC 9449 §4.2).
+/// before any endpoint is asked: curl cannot give that proof the token's <c>ath</c> (RFC 9449 §4.2). A transfer whose
+/// <c>-H</c> gives an <c>Authorization</c> header (even an empty one, which removes it) is sent as it is, asking no
+/// endpoint: a header of the same name wins over a generated one, so one <c>Authorization</c> field is sent (RFC 9110 §11.6.2).
 /// </remarks>
 /// <param name="configuration">What the options ask for, or <see langword="null"/> when they are wrong.</param>
 /// <param name="optionError">What is wrong with the options, when <paramref name="configuration"/> is <see langword="null"/>.</param>
@@ -59,6 +61,11 @@ internal sealed class OAuth2TransferHook(OAuth2Configuration? configuration, str
             return TransferResult.Failure(CurlExitCode.FailedInit, DpopProofMessage);
         }
 
+        if (SendsAuthorizationHeader(context))
+        {
+            return await next(context);
+        }
+
         if (TryHopWithoutAsking(context, out var hop))
         {
             return await next(hop);
@@ -75,6 +82,14 @@ internal sealed class OAuth2TransferHook(OAuth2Configuration? configuration, str
     }
 
     private static bool SendsDpopProof(ITransferContext context) => context.Http is { } http && http.Headers.Any(IsDpopProof);
+
+    /// <summary>
+    /// Tells whether <c>-H</c> gives an <c>Authorization</c> header, even an empty one that removes it: a header of the same
+    /// name wins over a generated one, as in curl, so no token is asked for or sent beside it.
+    /// </summary>
+    private static bool SendsAuthorizationHeader(ITransferContext context) =>
+        context.Http is { } http
+        && http.Headers.Any(header => header.Split([':', ';'], 2)[0].Trim().Equals("Authorization", StringComparison.OrdinalIgnoreCase));
 
     private static bool IsDpopProof(string header) =>
         header.StartsWith(DpopHeaderPrefix, StringComparison.OrdinalIgnoreCase) && !string.IsNullOrWhiteSpace(header[DpopHeaderPrefix.Length..]);

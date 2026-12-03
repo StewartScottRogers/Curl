@@ -8,7 +8,8 @@ namespace Curl.Extension.Dpop;
 /// (RFC 9449 §4.1), signed with the key read once from the key file. An <c>--oauth2-bearer</c> token, or the token of a
 /// <c>Authorization: DPoP</c> header (<c>-H</c>'s, or an outer hook's for a token it fetched with this hook's key), is
 /// bound to the proof by <c>ath</c>, and <c>--oauth2-bearer</c>'s is sent as <c>Authorization: DPoP</c> (§7.1) unless
-/// such a header already sends a token. The last <c>DPoP-Nonce</c> each origin sent goes into its proofs, and a 400 or 401
+/// such a header already sends a token, and not at all when <c>-H</c> gives any other <c>Authorization</c> header (or an
+/// empty one), which wins as in curl so one field is sent (RFC 9110 §11.6.2). The last <c>DPoP-Nonce</c> each origin sent goes into its proofs, and a 400 or 401
 /// answer that brings a new one is retried once with it (§8, §9), its <c>-T</c> upload and its streamed request body
 /// (<see cref="StreamBody" />) rewound first, and not retried when either cannot be rewound; the response is held until
 /// then, so only the one kept is written. The hook runs inside every hook that sends several requests or changes a
@@ -89,7 +90,7 @@ internal sealed class DpopTransferHook(string keyFile) : IDpopKeySource
     /// Gives the access token the request sends: that of an <c>Authorization: DPoP ...</c> header, which curl sends in place
     /// of its own, else <c>--oauth2-bearer</c>'s.
     /// </summary>
-    internal static string? AccessTokenOf(HttpRequestOptions http) => HeaderTokenOf(http) ?? http.BearerToken;
+    internal static string? AccessTokenOf(HttpRequestOptions http) => HeaderTokenOf(http) ?? (SendsAuthorizationHeader(http) ? null : http.BearerToken);
 
     private static long PositionOf(Stream? sent) => sent is { CanSeek: true } ? sent.Position : 0;
 
@@ -110,6 +111,10 @@ internal sealed class DpopTransferHook(string keyFile) : IDpopKeySource
                 return false;
         }
     }
+
+    /// <summary>Tells whether <c>-H</c> gives an <c>Authorization</c> header, even an empty one that removes it: a header of the same name wins over <c>--oauth2-bearer</c>'s, as in curl.</summary>
+    private static bool SendsAuthorizationHeader(HttpRequestOptions http) =>
+        http.Headers.Any(header => header.Split([':', ';'], 2)[0].Trim().Equals("Authorization", StringComparison.OrdinalIgnoreCase));
 
     private static string? HeaderTokenOf(HttpRequestOptions http) =>
         http.Headers.Where(header => header.StartsWith(AuthorizationPrefix, StringComparison.OrdinalIgnoreCase)).Select(header => header[AuthorizationPrefix.Length..].Trim()).FirstOrDefault();
@@ -154,7 +159,7 @@ internal sealed class DpopTransferHook(string keyFile) : IDpopKeySource
     private static List<string> HeadersFor(string proofHeader, HttpRequestOptions http)
     {
         List<string> headers = [proofHeader];
-        if (http.BearerToken is { } bearer && HeaderTokenOf(http) is null)
+        if (http.BearerToken is { } bearer && !SendsAuthorizationHeader(http))
         {
             headers.Add(AuthorizationPrefix + bearer);
         }
