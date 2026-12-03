@@ -542,8 +542,8 @@ public sealed class SshProtocolHandler : IProtocolHandler
     // curl's SSH_AUTH_DONE sets TIMER_APPCONNECT, pretransfer as the transfer starts,
     // starttransfer at the first byte written to the output, and the total as the handler
     // returns, a failure's included. A transfer that fails before its first byte, such as a
-    // missing file, has no pretransfer, as curl sets it only once its DO phase is done
-    // (measured, BL-3957).
+    // missing file or a refused login, has pretransfer and starttransfer at the moment it
+    // failed, and a failed login has appconnect at the connect (measured, BL-6229).
     private sealed class SshTransferClock(TimeProvider timeProvider)
     {
         private readonly long started = timeProvider.GetTimestamp();
@@ -564,10 +564,22 @@ public sealed class SshProtocolHandler : IProtocolHandler
 
         public TransferResult Stamp(TransferResult result)
         {
-            ConnectTimings connect = (Connect ?? new ConnectTimings(started, null, null, null)) with { TlsHandshakeCompleted = authenticated };
-            long? requestReady = result.IsSuccess || firstByteReceived is not null ? transferReady : null;
-            TransferTimings timings = new(started, connect, requestReady, null, firstByteReceived, timeProvider.GetTimestamp());
+            long completed = timeProvider.GetTimestamp();
+            TransferTimings timings = new(started, ConnectTimingsAtLogin(), null, null, null, completed);
+
+            // A transfer that failed before its first byte has pretransfer and starttransfer at
+            // the moment it ended, as curl 8.23.0 reports them (measured, BL-6229).
+            timings = !result.IsSuccess && firstByteReceived is null
+                ? timings with { RequestReady = completed, FirstByteReceived = completed }
+                : timings with { RequestReady = transferReady, FirstByteReceived = firstByteReceived };
             return result with { Report = ReportOf(result) with { Timings = timings } };
+        }
+
+        // Appconnect is the end of the login, or the connect when the login did not finish.
+        private ConnectTimings ConnectTimingsAtLogin()
+        {
+            ConnectTimings connect = Connect ?? new ConnectTimings(started, null, null, null);
+            return connect with { TlsHandshakeCompleted = authenticated ?? connect.Connected };
         }
     }
 }

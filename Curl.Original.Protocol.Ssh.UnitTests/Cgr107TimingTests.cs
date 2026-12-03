@@ -10,7 +10,8 @@ namespace Curl.Original.Protocol.Ssh;
 /// <c>-w</c> times on the report as curl 8.22.0's libssh2 backend takes them - the
 /// connector's name lookup and connect, appconnect at <c>Authentication complete</c>,
 /// pretransfer, starttransfer at the first byte and the total, in that order - and a
-/// failed transfer of a missing file still has its connect and total times.
+/// failed transfer of a missing file still has its connect and total times (its pretransfer
+/// and starttransfer are pinned in <see cref="SshTransferTimingFailureTests" />).
 /// </summary>
 [TestClass]
 public sealed class Cgr107TimingTests
@@ -63,8 +64,6 @@ public sealed class Cgr107TimingTests
         TransferTimings timings = result.Report!.Timings!;
         Assert.IsGreaterThan(timings.Started, timings.Connect!.Connected!.Value);
         Assert.IsGreaterThan(timings.Connect.Connected!.Value, timings.Completed);
-        Assert.IsNull(timings.RequestReady);
-        Assert.IsNull(timings.FirstByteReceived);
     }
 
     [TestMethod]
@@ -106,7 +105,6 @@ public sealed class Cgr107TimingTests
         Assert.AreEqual(CurlExitCode.CouldntConnect, result.ExitCode);
         TransferTimings timings = result.Report!.Timings!;
         Assert.IsNull(timings.Connect!.TlsHandshakeCompleted);
-        Assert.IsNull(timings.RequestReady);
         Assert.IsGreaterThan(timings.Started, timings.Completed);
     }
 

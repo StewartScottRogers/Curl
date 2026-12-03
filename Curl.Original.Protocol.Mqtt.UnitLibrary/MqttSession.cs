@@ -127,6 +127,12 @@ internal sealed class MqttSession(
     internal long BytesWritten { get; private set; }
 
     /// <summary>
+    /// Gets the timestamp at which the first PUBLISH body byte arrived, which is curl's starttransfer,
+    /// or <see langword="null" /> when none did (measured, BL-6229).
+    /// </summary>
+    internal long? FirstByteReceived { get; private set; }
+
+    /// <summary>
     /// Gets the number of packet bytes sent to the server so far, which curl 8.22.0 reports as
     /// <c>%{size_request}</c> (34 for a subscribe to a one-character topic; CGR-107, BL-3959).
     /// </summary>
@@ -517,6 +523,7 @@ internal sealed class MqttSession(
     /// </summary>
     private async ValueTask WriteOutputSliceAsync(ReadOnlyMemory<byte> slice)
     {
+        FirstByteReceived ??= timeProvider.GetTimestamp();
         events.ReportDataReceived(slice.Span);
         if (noBody)
         {

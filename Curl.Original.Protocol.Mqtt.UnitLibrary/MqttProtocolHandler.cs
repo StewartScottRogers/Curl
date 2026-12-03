@@ -198,6 +198,7 @@ public sealed class MqttProtocolHandler : IProtocolHandler
         long requestStarted = context.TimeProvider.GetTimestamp();
         TransferResult result;
         string? followingLine = null;
+        long? firstByteReceived;
         await using (connection.ConfigureAwait(false))
         {
             MqttSession session = new(connection, context.Output, context.Progress, context.Events, log, context.MaxFileSize, context.NoBody, context.TimeProvider, context.CancellationToken);
@@ -222,10 +223,12 @@ public sealed class MqttProtocolHandler : IProtocolHandler
             {
                 result = WithRequestSize(new TransferResult(CurlExitCode.OperationTimedOut, session.BytesWritten, TimedOutMessage(context, started, session.PublishBytesWritten, session.ExpectedTotal)), session.BytesSent);
             }
+
+            firstByteReceived = session.FirstByteReceived;
         }
 
         ReportConnectionEnd(context.Events, result, followingLine, connected.ConnectionNumber);
-        return StampTimings(result, context.TimeProvider, started, connected.Timings, requestStarted);
+        return StampTimings(result, context.TimeProvider, started, connected.Timings, requestStarted, firstByteReceived);
     }
 
     // The limit -m set has passed: the watchdog cancels the token only then.
@@ -238,10 +241,10 @@ public sealed class MqttProtocolHandler : IProtocolHandler
             $"Operation timed out after {(long)context.TimeProvider.GetElapsedTime(context.OperationStarted ?? started).TotalMilliseconds} milliseconds with {bytesReceived}{(expectedTotal is { } total ? $" out of {total}" : string.Empty)} bytes received");
 
     // Adds the timings behind %{time_*} and %{speed_download} to the report; the engine then leaves %{size_upload} at the report's 0, as curl prints for MQTT (BL-5475).
-    private static TransferResult StampTimings(TransferResult result, TimeProvider timeProvider, long started, ConnectTimings? connect, long requestStarted)
+    private static TransferResult StampTimings(TransferResult result, TimeProvider timeProvider, long started, ConnectTimings? connect, long requestStarted, long? firstByteReceived)
     {
         long completed = timeProvider.GetTimestamp();
-        var timings = new TransferTimings(started, connect, requestStarted, requestStarted, requestStarted, completed);
+        var timings = new TransferTimings(started, connect, requestStarted, requestStarted, firstByteReceived, completed);
         return result with { Report = result.Report! with { Timings = timings } };
     }
 
