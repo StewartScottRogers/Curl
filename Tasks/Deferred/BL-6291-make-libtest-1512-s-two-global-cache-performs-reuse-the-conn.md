@@ -33,7 +33,10 @@ Upstream cases test1512 pass through the conformance harness, as curl 8.23.0 pas
 
 ## Notes
 
+- 2026-12-03: Stopped on the coordinator's instruction. Upstream curl 8.23.0 disables test1512: tests/data/DISABLED line 45 lists it under "fnmatch differences are too common to make testing them sensible", so curl never runs it. Measured cause: lib1512 hands only the first handle the CURLOPT_RESOLVE entry, and in 8.23.0 CURLOPT_DNS_USE_GLOBAL_CACHE is a no-op (setopt.c "deprecated"; the DNS cache is per multi/share), so the second perform cannot resolve server.example.curl (exit 6) in curl as in Curl. A prototype honouring the option with an engine-wide cache passed the case, but was discarded unpushed. The gap item should measure excluded.
+
 ## Log
 
 - 2026-12-03: Created by splitting BL-6255.
 - 2026-12-03: Backlog -> Doing. Criteria at claim: 9ae77282 3e765149.
+- 2026-12-03: Doing -> Deferred. Decided by Claude under Stewart's delegation: upstream 8.23.0 tests/data/DISABLED lists 1512, so curl never runs it; the gap item should measure excluded.
