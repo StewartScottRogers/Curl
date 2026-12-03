@@ -8,7 +8,7 @@ depends-on: []
 touches: [Curl.Networking.UnitLibrary/UdpDatagramConnector.cs, Curl.Original.Protocol.Tftp.UnitLibrary/TftpTransferEvents.cs, Curl.Original.Protocol.Tftp.UnitTests/TftpResolveVerboseLinesTests.cs]
 requirement: none
 created: 2026-12-02
-completed:
+completed: 2026-12-03
 ---
 # BL-6224 — Fix fitness finding STD-264: TFTP -v is missing the name-resolution lines for the target host
 
@@ -42,14 +42,21 @@ The `touches` above are the review's "Likely location" files (checked to exist) 
 
 ## Acceptance criteria
 
-- [ ] both repros print the same resolve and DNS-cache lines as REF, in the same order, before `Trying`.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Curl.Original.Protocol.Tftp.UnitTests/TftpResolveVerboseLinesTests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] both repros print the same resolve and DNS-cache lines as REF, in the same order, before `Trying`.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Curl.Original.Protocol.Tftp.UnitTests/TftpResolveVerboseLinesTests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
 
+- Measured with curl 8.23.0 (reference Git for Windows build, a Debug libcurl) against a closed loopback UDP port: `tftp://localhost:45069/hello.txt` prints `Host localhost:45069 was resolved.`, `IPv6: ::1`, `IPv4: 127.0.0.1` then `Trying [::1]:45069...`; with `--resolve localhost:45069:127.0.0.1` it prints `[DNS] added ...`, `Hostname localhost was found in DNS cache`, `Host localhost:45069 was resolved.`, `IPv6: (none)`, `IPv4: 127.0.0.1`, then `Trying 127.0.0.1:45069...`. The built Curl.Console prints exactly these lines in that order for both repros; an IP address literal prints none, as curl does.
+- Cause: `UdpDatagramConnector` only logged the resolve to the diagnostic log. Fix: new `DatagramResolution` record and `DatagramOpenResult.Resolution`/`WithResolution`/`WithChannel` (Curl.Protocol.Abstractions); the connector attaches it to its opened and exit 7 results; `TftpTransferEvents.Resolved` reports the lines before `Trying`, and the handler calls it on success and on a connect failure; `EndPointRecordingDatagramConnector` now keeps the resolution when it wraps the channel (it dropped it).
+- Not matched: a `--resolve` wildcard entry (`*:port`) names the real host, where curl's cache entry names `*`; and `-4`/`-6` filtering of the IPv6/IPv4 lines is not separately measured.
+- Tests: `TftpResolveVerboseLinesTests` (5), `UdpDatagramConnectorResolutionTests` (5), `DatagramOpenResultTests` (+3), `EndPointRecordingDatagramConnectorTests` (+1). Fast tests green: Tftp 323, Networking 5229, Protocol.Abstractions 1698, Engine 3409, Console 3598, Conformance 4472. `dotnet build Curl.slnx -warnaserror` clean.
+- Quality: `Measure-CodeQuality.ps1 -Library Curl.Original.Protocol.Tftp.UnitLibrary,Curl.Networking.UnitLibrary,Curl.Protocol.Abstractions.UnitLibrary,Curl.Engine.UnitLibrary` reports 0 failing members.
+- Touches widened beyond the finding's list: Curl.Protocol.Abstractions.UnitLibrary/DatagramOpenResult.cs and DatagramResolution.cs, Curl.Original.Protocol.Tftp.UnitLibrary/TftpProtocolHandler.cs, Curl.Engine.UnitLibrary/EndPointRecordingDatagramConnector.cs and their tests.
 ## Log
 
 - 2026-12-02: Created.
 - 2026-12-03: Backlog -> Doing. Criteria at claim: 10bdb17a 36a0d677 06ae493a efc6e1b7.
+- 2026-12-03: Doing -> Done. Fixed: TFTP -v prints the name-resolution lines as curl 8.23.0; quality 0 failing
