@@ -71,13 +71,13 @@ public sealed class WebSocketReplSessionTests
     }
 
     [TestMethod]
-    public async Task RunAsync_ServerCloseWithOneByte_AnswersWithNoCode()
+    public async Task RunAsync_ServerCloseWithOneByte_AnswersProtocolError1002()
     {
         ScriptedConnection connection = new((0, ServerFrame(0x88, 0x03)));
 
         await RunAsync(connection, new ScriptedLineReader(false));
 
-        AssertWrites(connection, ClientFrame(0x88, []));
+        AssertWrites(connection, ClientFrame(0x88, [0x03, 0xEA]));
     }
 
     [TestMethod]

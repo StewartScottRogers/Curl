@@ -13,7 +13,6 @@ public sealed class WebSocketReplReservedCloseCodeTests
     [DataRow(1004)]
     [DataRow(1005)]
     [DataRow(1006)]
-    [DataRow(1012)]
     [DataRow(1015)]
     [DataRow(1016)]
     [DataRow(2999)]
@@ -38,6 +37,9 @@ public sealed class WebSocketReplReservedCloseCodeTests
     [DataRow(1009)]
     [DataRow(1010)]
     [DataRow(1011)]
+    [DataRow(1012)]
+    [DataRow(1013)]
+    [DataRow(1014)]
     [DataRow(3000)]
     [DataRow(4999)]
     public async Task RunAsync_ServerCloseCodeAllowedOnTheWire_EchoesTheCode(int code)
@@ -49,6 +51,17 @@ public sealed class WebSocketReplReservedCloseCodeTests
         Assert.AreEqual(WebSocketReplEnding.ClosedByServer, outcome.Ending);
         CollectionAssert.AreEqual(
             new byte[] { 0x88, 0x82, 0, 0, 0, 0, (byte)(code >> 8), (byte)code }, connection.Writes.Single());
+    }
+
+    [TestMethod]
+    public async Task RunAsync_ServerCloseOneBytePayload_AnswersProtocolError1002()
+    {
+        ScriptedConnection connection = new((0, [0x88, 0x01, 0x03]));
+
+        WebSocketReplOutcome outcome = await RunAsync(connection);
+
+        Assert.AreEqual(WebSocketReplEnding.ProtocolViolation, outcome.Ending);
+        CollectionAssert.AreEqual(new byte[] { 0x88, 0x82, 0, 0, 0, 0, 0x03, 0xEA }, connection.Writes.Single());
     }
 
     private static byte[] CloseFrame(int code) => [0x88, 0x02, (byte)(code >> 8), (byte)code];
