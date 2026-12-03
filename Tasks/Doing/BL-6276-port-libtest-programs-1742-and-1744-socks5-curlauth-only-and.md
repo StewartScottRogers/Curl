@@ -42,3 +42,4 @@ Upstream cases test1742, test1743, test1744, test1745 pass through the conforman
 ## Log
 
 - 2026-12-03: Created by splitting BL-6255.
+- 2026-12-03: Backlog -> Doing. Criteria at claim: 0a2f37ec 3b905fc9 f4348b22 2d979ecf 3e765149.
