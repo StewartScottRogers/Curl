@@ -13,8 +13,8 @@ closed:
 regression: false
 items: [protocols:smb, protocols:smbs]
 touches: []
-task:
-tasks: []
+task: BL-6254
+tasks: [BL-6254]
 ---
 # GF-0101 - Upstream curl 8.23.0 changed protocols items
 
@@ -39,3 +39,4 @@ Bring these items to Curl when the target moves to 8.23.0.
 
 - 2026-12-02_1608: Opened from the release diff 8.22.0 to 8.23.0.
 - 2026-12-02: Scope newest -> target: ADR-1528 moves the targeted version to 8.23.0 (BL-6194). Curl's side is BL-6189 (smb and smbs leave curl's protocol set) and BL-6190 (SMB re-homed as an extended protocol), both Done.
+- 2026-12-02_1821: Filed BL-6254.

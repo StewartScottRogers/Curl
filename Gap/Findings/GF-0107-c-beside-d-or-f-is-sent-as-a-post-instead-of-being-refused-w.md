@@ -13,8 +13,8 @@ closed:
 regression: false
 items: [behaviour:test2271, behaviour:test2272]
 touches: [Curl.Cli.UnitLibrary, Curl.Cli.UnitTests]
-task:
-tasks: []
+task: BL-6260
+tasks: [BL-6260]
 ---
 # GF-0107 - -C - beside -d or -F is sent as a POST instead of being refused with exit 43 'HTTP upload cannot be resumed'
 
@@ -37,3 +37,4 @@ In Curl.Cli.UnitLibrary/CommandLineParser.cs, make BodyRefusal call ContinueAtWi
 ## Log
 
 - 2026-12-02_1655: Opened by gap-behaviour.
+- 2026-12-02_1821: Filed BL-6260.

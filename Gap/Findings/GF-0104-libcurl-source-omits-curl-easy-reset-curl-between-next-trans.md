@@ -13,8 +13,8 @@ closed:
 regression: false
 items: [behaviour:test1679, behaviour:test1687]
 touches: [Curl.Cli.UnitLibrary, Curl.Cli.UnitTests]
-task:
-tasks: []
+task: BL-6257
+tasks: [BL-6257]
 ---
 # GF-0104 - --libcurl source omits curl_easy_reset(curl) between --next transfers
 
@@ -37,3 +37,4 @@ In Curl.Cli.UnitLibrary/LibcurlSourceCode.cs, make BodyLines write '  curl_easy_
 ## Log
 
 - 2026-12-02_1655: Opened by gap-behaviour.
+- 2026-12-02_1821: Filed BL-6257.

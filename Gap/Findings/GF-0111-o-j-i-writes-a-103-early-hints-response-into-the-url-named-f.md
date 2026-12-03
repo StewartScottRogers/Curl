@@ -13,8 +13,8 @@ closed:
 regression: false
 items: [behaviour:test3037]
 touches: [Curl.Console, Curl.Console.UnitTests]
-task:
-tasks: []
+task: BL-6264
+tasks: [BL-6264]
 ---
 # GF-0111 - -O -J -i writes a 103 Early Hints response into the URL-named file, overwriting an existing file, instead of exiting 23
 
@@ -37,3 +37,4 @@ In Curl.Console/RemoteHeaderNameStream.cs, do not open the output file for a 1xx
 ## Log
 
 - 2026-12-02_1655: Opened by gap-behaviour.
+- 2026-12-02_1821: Filed BL-6264.

@@ -13,8 +13,8 @@ closed:
 regression: false
 items: [behaviour:test1790]
 touches: [Curl.Original.Protocol.Ftp.UnitLibrary, Curl.Original.Protocol.Ftp.UnitTests]
-task:
-tasks: []
+task: BL-6259
+tasks: [BL-6259]
 ---
 # GF-0106 - An ftps:// transfer whose PROT P is refused carries on in plaintext instead of failing with exit 64
 
@@ -37,3 +37,4 @@ In Curl.Original.Protocol.Ftp.UnitLibrary/FtpSession.cs, have ProtectDataAsync f
 ## Log
 
 - 2026-12-02_1655: Opened by gap-behaviour.
+- 2026-12-02_1821: Filed BL-6259.

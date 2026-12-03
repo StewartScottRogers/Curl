@@ -13,8 +13,8 @@ closed:
 regression: true
 items: [features:HTTP2]
 touches: [Curl.Cli.UnitLibrary, Curl.Cli.UnitTests]
-task: BL-3430
-tasks: [BL-1824, BL-3430]
+task: BL-6253
+tasks: [BL-1824, BL-3430, BL-6253]
 ---
 # GF-0031 - Curl lists HTTP2 in Features; the Windows reference build does not
 
@@ -68,3 +68,4 @@ In Curl.Cli.UnitLibrary/CurlVersionText.cs, make FeaturesLine platform-specific 
 - 2026-10-23_1729: Filed BL-3430.
 - 2026-10-25_1542: Closed: run 2026-10-25_1542 measured every item as match or excluded on windows.
 - 2026-12-02_1655: Reopened as a regression: run 2026-12-02_1655 measured features:HTTP2 as gap again on windows.
+- 2026-12-02_1821: Filed BL-6253.

@@ -13,8 +13,8 @@ closed:
 regression: false
 items: [behaviour:test3555]
 touches: [Curl.Networking.UnitLibrary, Curl.Networking.UnitTests, Curl.Original.Protocol.Telnet.UnitLibrary, Curl.Original.Protocol.Telnet.UnitTests]
-task:
-tasks: []
+task: BL-6265
+tasks: [BL-6265]
 ---
 # GF-0112 - telnet:// through an HTTP proxy tunnel (-p -x) writes the proxy's CONNECT reply to stdout as session data
 
@@ -37,3 +37,4 @@ In Curl.Networking.UnitLibrary (TcpConnector.HttpProxyTunnel.cs and HttpProxyTun
 ## Log
 
 - 2026-12-02_1655: Opened by gap-behaviour.
+- 2026-12-02_1821: Filed BL-6265.

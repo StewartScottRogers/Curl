@@ -13,8 +13,8 @@ closed:
 regression: false
 items: [behaviour:test2824]
 touches: [Curl.Networking.UnitLibrary, Curl.Networking.UnitTests]
-task:
-tasks: []
+task: BL-6263
+tasks: [BL-6263]
 ---
 # GF-0110 - --proxy-anyauth gives up after a Digest CONNECT draws a second 407 offering Basic, instead of retrying with Basic
 
@@ -37,3 +37,4 @@ In Curl.Networking.UnitLibrary, TcpConnector.ProxyChallenge.cs and TcpConnector.
 ## Log
 
 - 2026-12-02_1655: Opened by gap-behaviour.
+- 2026-12-02_1821: Filed BL-6263.

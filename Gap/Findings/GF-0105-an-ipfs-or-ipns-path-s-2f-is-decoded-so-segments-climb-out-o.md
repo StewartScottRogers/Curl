@@ -13,8 +13,8 @@ closed:
 regression: false
 items: [behaviour:test1691, behaviour:test1692]
 touches: [Curl.Core.UnitLibrary, Curl.Core.UnitTests]
-task:
-tasks: []
+task: BL-6258
+tasks: [BL-6258]
 ---
 # GF-0105 - An ipfs:// or ipns:// path's %2F is decoded, so '..' segments climb out of the gateway path
 
@@ -37,3 +37,4 @@ In Curl.Core.UnitLibrary/IpfsGatewayRewriter.cs (TryBuildPath, PercentDecode, Tr
 ## Log
 
 - 2026-12-02_1655: Opened by gap-behaviour.
+- 2026-12-02_1821: Filed BL-6258.

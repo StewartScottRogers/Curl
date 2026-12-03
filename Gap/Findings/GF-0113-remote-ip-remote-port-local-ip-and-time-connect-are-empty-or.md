@@ -13,8 +13,8 @@ closed:
 regression: false
 items: [behaviour:test5029, behaviour:test5030]
 touches: [Curl.Networking.UnitLibrary, Curl.Networking.UnitTests, Curl.Console, Curl.Console.UnitTests]
-task:
-tasks: []
+task: BL-6266
+tasks: [BL-6266]
 ---
 # GF-0113 - %{remote_ip}, %{remote_port}, %{local_ip} and %{time_connect} are empty or zero when the TLS handshake fails or times out after the TCP connect
 
@@ -37,3 +37,4 @@ In Curl.Networking.UnitLibrary (TcpConnector and its TLS step), record the peer 
 ## Log
 
 - 2026-12-02_1655: Opened by gap-behaviour.
+- 2026-12-02_1821: Filed BL-6266.

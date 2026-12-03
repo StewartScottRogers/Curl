@@ -13,8 +13,8 @@ closed:
 regression: false
 items: [protocols:scp, protocols:sftp]
 touches: [Curl.Original.Protocol.Ssh.UnitLibrary, Curl.Original.Protocol.Ssh.UnitTests]
-task:
-tasks: []
+task: BL-6267
+tasks: [BL-6267]
 ---
 # GF-0114 - scp and sftp exit 2 where the reference exits 7 when the host refuses the connection
 
@@ -37,3 +37,4 @@ Find where the console path returns CURLE_FAILED_INIT for an scp or sftp URL and
 ## Log
 
 - 2026-12-02_1655: Opened by gap-protocols.
+- 2026-12-02_1821: Filed BL-6267.

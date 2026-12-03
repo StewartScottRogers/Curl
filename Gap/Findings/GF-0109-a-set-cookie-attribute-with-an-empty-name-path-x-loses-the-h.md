@@ -13,8 +13,8 @@ closed:
 regression: false
 items: [behaviour:test3611]
 touches: [Curl.Cookies.UnitLibrary, Curl.Cookies.UnitTests]
-task:
-tasks: []
+task: BL-6262
+tasks: [BL-6262]
 ---
 # GF-0109 - A Set-Cookie attribute with an empty name (=path=/x) loses the HttpOnly and Secure attributes after it
 
@@ -37,3 +37,4 @@ In Curl.Cookies.UnitLibrary/SetCookieParser.cs, make TryApplyAttribute ignore an
 ## Log
 
 - 2026-12-02_1655: Opened by gap-behaviour.
+- 2026-12-02_1821: Filed BL-6262.
