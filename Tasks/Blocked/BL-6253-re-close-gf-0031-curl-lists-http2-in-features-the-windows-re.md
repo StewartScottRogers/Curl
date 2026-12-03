@@ -43,8 +43,13 @@ In Curl.Cli.UnitLibrary/CurlVersionText.cs, make FeaturesLine platform-specific 
 - [ ] When an option is added or changed, `curl --ai-help` is kept right (CLAUDE.md).
 
 ## Notes
+- 2026-12-03 (lane 3): Not fixed; the finding conflicts with a standing decision, so it is blocked rather than flipped back. Reference measured (Git for Windows curl 8.23.0, Schannel): `Features: alt-svc AsynchDNS brotli Debug HSTS HTTPS-proxy IDN IPv6 Kerberos Largefile libz NTLM PSL SPNEGO SSL SSPI threadsafe UnixSockets zstd` (no HTTP2, no HTTP3). Curl on Windows lists `... HSTS HTTP2 HTTP3 HTTPS-proxy ...`.
+- Why BL-1824 and BL-3430 did not hold: BL-1824 (5b0149850f) and AF-0382 (e44d1aaf5f) did drop HTTP2 from `CurlVersionText.WindowsFeaturesLine`, and BL-3430 only verified that. Then 7c52366c82 re-listed it when `--http2` ran on Windows, and 3eeb23796f (BL-5288, ADR-1274) made https offer `h2,http/1.1` by ALPN by default on every platform, Windows included, and put HTTP2 back in the Windows line; ADR-1282 (BL-5289) added HTTP3 on every platform. The line is also pinned in Curl.Engine's ManagedCurlVersion.WindowsFeatures (Libcurl curl_version_info) and in Http2OnWindowsTests, Http3OptionsAcceptedTests, CurlVersionTextTests.
+- The line is truthful: ADR-0141's table shows curl.se's own Windows build lists HTTP2 and HTTP3, and Curl does speak h2 by default now. Dropping HTTP2 from `-V` alone would make the line say less than Curl does (against "say what it does"); making it match the Git for Windows build for real means reverting ADR-1274 on Windows (HttpVersionMapping default offer back to http/1.1 on Windows) and ADR-1282's HTTP3 listing, undoing BL-5288/BL-5289 which came from the Surly book's measurements.
+- Unblocks when an interactive session either (a) marks features:HTTP2 (and HTTP3) as excluded with reason ADR-1274/ADR-1282 in the gap tooling (Gap/ is an audit path, lanes may not touch it), or (b) decides to revert ADR-1274 for Windows, after which this task is a small change in Curl.Engine.UnitLibrary/HttpVersionMapping.cs, CurlVersionText.cs, ManagedCurlVersion.cs and their tests.
 
 ## Log
 
 - 2026-12-02: Created.
 - 2026-12-03: Backlog -> Doing. Criteria at claim: 2e55dc3b 1fd5de8c 28346828.
+- 2026-12-03: Doing -> Blocked. Finding conflicts with ADR-1274/ADR-1282 (Curl really speaks h2/h3 by default; curl.se Windows build lists both). Unblocks when an interactive session excludes features:HTTP2 in the gap tooling or decides to revert ADR-1274 for Windows
