@@ -237,8 +237,7 @@ internal sealed class SmtpMailTransaction(
         context.Events.ReportInfo(SmtpConnectionInfoLines.UploadSent(uploaded));
         trace.Enter(PostData);
 
-        // Measured: curl reports response code 000 when the server closes instead of answering the message.
-        responseCode = 0;
+        // Measured (curl 8.23.0): when the server closes instead of answering the message, curl keeps the 354 of DATA as the response code.
         SmtpReply reply = await ReadReplyAsync().ConfigureAwait(false);
         if (reply.Code != MessageAccepted)
         {

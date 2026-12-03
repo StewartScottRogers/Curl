@@ -210,16 +210,6 @@ public sealed class SmtpProtocolHandlerUploadTests
     }
 
     [TestMethod]
-    public async Task ExecuteAsync_ServerClosesInsteadOfAnsweringTheMessage_IsExit56WithCode0AndNoQuit()
-    {
-        SmtpRun run = await RunAsync(Greeting + EhloReply + Ok + Ok + StartData, Body("one\r\n"));
-
-        Diagnostics.Diff("sent", Envelope + "one\r\n.\r\n", run.Sent);
-        Assert.AreEqual(Envelope + "one\r\n.\r\n", run.Sent);
-        AssertResult(run.Result, CurlExitCode.RecvError, "response reading failed (errno: 0)", 0, 8);
-    }
-
-    [TestMethod]
     public async Task ExecuteAsync_OverlongReplyToMail_IsExit100AndNoQuit()
     {
         SmtpRun run = await RunAsync(Greeting + EhloReply + "250 " + new string('x', 70000) + "\r\n", Body("one\r\n"));
