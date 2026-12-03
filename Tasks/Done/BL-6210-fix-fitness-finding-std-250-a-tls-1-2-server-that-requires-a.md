@@ -8,7 +8,7 @@ depends-on: []
 touches: [Curl.Networking.UnitLibrary/SslStreamTlsProvider.cs, Curl.Networking.UnitLibrary/ServerCertificateVerification.cs, Curl.Networking.UnitTests/ClientCertificateRequiredAlertTests.cs]
 requirement: none
 created: 2026-12-02
-completed:
+completed: 2026-12-02
 ---
 # BL-6210 — Fix fitness finding STD-250: a TLS 1.2 server that requires a client certificate gives exit 60 instead of exit 35 when none is sent
 
@@ -57,3 +57,4 @@ Measured on Windows against WSL `openssl s_server -tls1_2 -Verify 1` (root -> in
 
 - 2026-12-02: Created.
 - 2026-12-02: Backlog -> Doing. Criteria at claim: a698b2c1 3992f848 06ae493a efc6e1b7.
+- 2026-12-02: Doing -> Done. Early certificate judgment now includes the intermediates the server sent; Windows repro exit 35 matches curl 8.23.0.
