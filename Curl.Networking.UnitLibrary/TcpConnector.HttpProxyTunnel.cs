@@ -104,6 +104,7 @@ public sealed partial class TcpConnector
         var connection = dialed.Connection;
         var log = new NetworkDiagnosticLog(tunnel.Target.DiagnosticLog);
         var answersChallenge = tunnel.AuthorizationAnswersChallenge;
+        var triedSchemes = ProxyAuthSchemeRetry.SchemeSent(proxyAuthorization);
         ConnectTunnelVerboseLines.ReportNewProxyConnection(tunnel.Target.Events, _proxyTunnelOptions.MatchesSchannelBuild);
         while (true)
         {
@@ -116,7 +117,7 @@ public sealed partial class TcpConnector
             }
 
             var (answer, onThisConnection, failure) = exception is null
-                ? await AnswerProxyChallengeAsync(connection, reply, tunnel, proxyAuthorization, answersChallenge, cancellationToken).ConfigureAwait(false)
+                ? await AnswerProxyChallengeAsync(connection, reply, tunnel, proxyAuthorization, answersChallenge, triedSchemes, cancellationToken).ConfigureAwait(false)
                 : (null, false, null);
             if (failure is not null)
             {
@@ -131,6 +132,7 @@ public sealed partial class TcpConnector
 
             proxyAuthorization = answer;
             answersChallenge = true;
+            triedSchemes |= ProxyAuthSchemeRetry.SchemeSent(answer);
         }
     }
 

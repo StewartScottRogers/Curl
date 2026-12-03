@@ -20,6 +20,7 @@ public sealed partial class TcpConnector
         TunnelRequest tunnel,
         string? sentAuthorization,
         bool sentAnswersChallenge,
+        HttpAuthSchemes triedSchemes,
         CancellationToken cancellationToken)
     {
         if (reply.StatusCode != 407)
@@ -28,7 +29,7 @@ public sealed partial class TcpConnector
             return (null, false, null);
         }
 
-        var (answer, authenticationFailure) = await AskAuthenticatorToAnswer407Async(reply, tunnel, sentAuthorization, sentAnswersChallenge, cancellationToken).ConfigureAwait(false);
+        var (answer, authenticationFailure) = await AskAuthenticatorToAnswer407Async(reply, tunnel, sentAuthorization, sentAnswersChallenge, triedSchemes, cancellationToken).ConfigureAwait(false);
         if (authenticationFailure is not null)
         {
             return (null, false, authenticationFailure);
@@ -59,19 +60,44 @@ public sealed partial class TcpConnector
         TunnelRequest tunnel,
         string? sentAuthorization,
         bool sentAnswersChallenge,
+        HttpAuthSchemes triedSchemes,
         CancellationToken cancellationToken)
     {
         try
         {
             var answer = sentAuthorization is null || AnswersStaleDigest(sentAuthorization, reply)
                 ? await CreateProxyAuthorizationAsync(tunnel.Destination, tunnel.Proxy, reply.ProxyAuthenticate, tunnel.AuthenticatorEvents, cancellationToken).ConfigureAwait(false)
-                : await ProxyAuthenticator.ContinueAuthorizationAsync(ProxyAuthRequestOf(tunnel.Destination, tunnel.Proxy) with { Events = tunnel.AuthenticatorEvents }, sentAuthorization, !sentAnswersChallenge, reply.ProxyAuthenticate, cancellationToken).ConfigureAwait(false);
+                : await AnswerRejectedCredentialAsync(reply, tunnel, sentAuthorization, sentAnswersChallenge, triedSchemes, cancellationToken).ConfigureAwait(false);
             return (answer, null);
         }
         catch (HttpAuthenticationFailedException failure)
         {
             return (null, ConnectResult.Failed(failure.ExitCode, failure.Message));
         }
+    }
+
+    /// <summary>
+    /// Answers a <c>407</c> to a CONNECT that sent a credential: with the Basic or Digest scheme
+    /// it offers that no CONNECT has been answered with yet, as <c>--proxy-anyauth</c> goes on
+    /// to Basic after a Digest answer is refused (curl 8.23.0, upstream test2824, BL-6263); else
+    /// as the next leg of the handshake behind <paramref name="sentAuthorization" />, which only
+    /// NTLM and Negotiate go on from.
+    /// </summary>
+    private ValueTask<string?> AnswerRejectedCredentialAsync(
+        HttpProxyTunnelReply reply,
+        TunnelRequest tunnel,
+        string sentAuthorization,
+        bool sentAnswersChallenge,
+        HttpAuthSchemes triedSchemes,
+        CancellationToken cancellationToken)
+    {
+        var request = ProxyAuthRequestOf(tunnel.Destination, tunnel.Proxy) with { Events = tunnel.AuthenticatorEvents };
+        var untried = ProxyAuthSchemeRetry.SchemeSent(sentAuthorization) == HttpAuthSchemes.None
+            ? HttpAuthSchemes.None
+            : ProxyAuthSchemeRetry.UntriedOffered(reply.ProxyAuthenticate, request.AllowedSchemes, triedSchemes);
+        return untried == HttpAuthSchemes.None
+            ? ProxyAuthenticator.ContinueAuthorizationAsync(request, sentAuthorization, !sentAnswersChallenge, reply.ProxyAuthenticate, cancellationToken)
+            : ProxyAuthenticator.CreateAuthorizationAsync(request with { AllowedSchemes = untried }, reply.ProxyAuthenticate, cancellationToken);
     }
 
     /// <summary>
