@@ -8,7 +8,7 @@ depends-on: []
 touches: [Curl.Original.Protocol.Rtsp.UnitLibrary, Curl.Original.Protocol.Rtsp.UnitTests, Curl.Conformance.UnitTests/PassingUpstreamCases.txt]
 requirement: none
 created: 2026-12-03
-completed:
+completed: 2026-12-03
 ---
 # BL-6293 — Return an RTSP OPTIONS response body to the program as curl does (case 657, libtest 567)
 
@@ -28,12 +28,15 @@ Upstream cases test657 pass through the conformance harness, as curl 8.23.0 pass
 
 ## Acceptance criteria
 
-- [ ] upstream test657 passes through the manual runner and is on PassingUpstreamCases.txt
-- [ ] `dotnet build -warnaserror` is clean, the fast tests (`dotnet test --filter "TestCategory!=Integration"`) are green, and `Measure-CodeQuality.ps1` holds the gates for every library changed.
+- [x] upstream test657 passes through the manual runner and is on PassingUpstreamCases.txt
+- [x] `dotnet build -warnaserror` is clean, the fast tests (`dotnet test --filter "TestCategory!=Integration"`) are green, and `Measure-CodeQuality.ps1` holds the gates for every library changed.
 
 ## Notes
+Cause: curl 8.23.0 returns an OPTIONS reply's body to the program unless CURLOPT_NOBODY is set (cases 657 and 1688); the handler discarded it. Fix: RtspRequestPlan.WritesReplyBody(noBody) now includes a libcurl OPTIONS without NoBody; Lib567 sets CURLOPT_NOBODY for case 1688 (as its name says). Tool OPTIONS * still discards (ADR-0169).
+Measured: manual runner passes 657, 1688 and 567; rtsp ratchet 11 passed, 1 skipped; Rtsp.UnitTests 383 passed (6 platform skips); Conformance.LibTest.UnitTests 1254 passed; solution build 0 warnings 0 errors; Measure-CodeQuality.ps1 for Rtsp and Conformance.LibTest libraries: 0 failing members. Source of rtsp.c was not available locally; behaviour inferred from the cases' expected output.
 
 ## Log
 
 - 2026-12-03: Created by splitting BL-6255.
 - 2026-12-03: Backlog -> Doing. Criteria at claim: 025e9e5d 3e765149.
+- 2026-12-03: Doing -> Done. Fixed; test657 passes and is listed

@@ -423,7 +423,7 @@ public sealed class RtspProtocolHandler(
         TransferResult result = head.SequenceNumber == sequenceNumber
             ? TransferResult.Success(bodyRead)
             : Fail(events, CurlExitCode.RtspCseqError, SequenceMismatch(sequenceNumber, head.SequenceNumber), bodyRead);
-        result = result with { Report = report with { DownloadSize = plan.WritesReplyBody ? bodyRead : 0, ContentType = ContentTypeOf(head) } };
+        result = result with { Report = report with { DownloadSize = plan.WritesReplyBody(context.NoBody) ? bodyRead : 0, ContentType = ContentTypeOf(head) } };
         return new(result, result.IsSuccess ? answerToChallenge : null);
     }
 
@@ -479,7 +479,7 @@ public sealed class RtspProtocolHandler(
     private async ValueTask<long> ReadBodyAsync(IConnection connection, ITransferContext context, RtspReplyHead head) =>
         plan.SkipsReplyBody
             ? 0
-            : await RtspReplyReader.ReadBodyAsync(connection, head.Remaining, head.ContentLength, plan.WritesReplyBody ? context.Output : null, context.Progress, context.Events, context.CancellationToken).ConfigureAwait(false);
+            : await RtspReplyReader.ReadBodyAsync(connection, head.Remaining, head.ContentLength, plan.WritesReplyBody(context.NoBody) ? context.Output : null, context.Progress, context.Events, context.CancellationToken).ConfigureAwait(false);
 
     /// <summary>
     /// Hands the frames that came in the same read after the reply's body to the interleave sink, as curl 8.22.0's

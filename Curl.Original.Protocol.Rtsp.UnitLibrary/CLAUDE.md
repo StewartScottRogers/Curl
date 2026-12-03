@@ -45,4 +45,4 @@ session-ID refusal in 8.22.0.
 
 Reply bodies (BL-2789): a libcurl `DESCRIBE` or `GET_PARAMETER` writes its reply body to the body
 output (the libcurl write callback), the kinds `lib/rtsp.c`'s `rtsp_do` clears `no_body` for
-(`RtspRequestPlan.WritesReplyBody`); every other kind and the tool's `OPTIONS *` read and discard it.
+(`RtspRequestPlan.WritesReplyBody`), and a libcurl `OPTIONS` unless `CURLOPT_NOBODY` is set (BL-6293); every other kind and the tool's `OPTIONS *` read and discard it.

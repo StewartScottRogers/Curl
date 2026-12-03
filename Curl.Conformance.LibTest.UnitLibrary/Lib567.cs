@@ -8,11 +8,13 @@ namespace Curl.Conformance.LibTest;
 
 /// <summary>
 /// <c>lib567.c</c>: one verbose RTSP <c>OPTIONS</c> request of the case's URL, which is also the stream URI, with the
-/// user agent <c>test567</c> and the custom header <c>Test-Number: 567</c>, headers and body to stdout. The program
+/// user agent <c>test567</c> and the custom header <c>Test-Number: 567</c>, headers and body to stdout, and for case 1688 <c>CURLOPT_NOBODY</c>. The program
 /// answers the transfer's code.
 /// </summary>
 public sealed class Lib567 : ILibTest
 {
+    private const int NobodyTestNumber = 1688;
+
     /// <inheritdoc/>
     public string ProgramName => "lib567";
 
@@ -50,6 +52,7 @@ public sealed class Lib567 : ILibTest
                     (CurlOption.RtspRequest, (long)RtspRequest.Options),
                     (CurlOption.Useragent, "test567"),
                     (CurlOption.Rtspheader, headers),
+                    (CurlOption.Nobody, context.TestNumber == NobodyTestNumber ? 1L : 0L),
                 ],
                 cancellationToken).ConfigureAwait(false);
             CurlSlist.FreeAll(headers);

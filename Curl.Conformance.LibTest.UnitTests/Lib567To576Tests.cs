@@ -97,6 +97,19 @@ public sealed class Lib567To572Tests
     }
 
     [TestMethod]
+    [DataRow(567, false)]
+    [DataRow(657, false)]
+    [DataRow(1688, true)]
+    public async Task Lib567_SetsNoBodyOnlyForCase1688(int testNumber, bool noBody)
+    {
+        bool? seen = null;
+        var run = new PortRun(new FakeCurlEngine { Performing = o => { seen = o.Transfer.NoBody; return CurlCode.Ok; } }, testNumber, "rtsp://x/567");
+
+        await new Lib567().RunAsync(run.Context, CancellationToken.None);
+
+        Assert.AreEqual(noBody, seen);
+    }
+    [TestMethod]
     public async Task EveryPort_OnACleanedUpLibrary_FailsMajorBad()
     {
         CurlLibrary library = await PortRun.CleanedUpLibraryAsync();

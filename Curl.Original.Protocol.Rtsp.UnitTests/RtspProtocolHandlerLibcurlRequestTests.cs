@@ -327,9 +327,9 @@ public sealed class RtspProtocolHandlerLibcurlRequestTests
     [TestMethod]
     [DataRow(RtspRequestKind.Describe, "v=0\r\ns=x\r\n")]
     [DataRow(RtspRequestKind.GetParameter, "v=0\r\ns=x\r\n")]
-    [DataRow(RtspRequestKind.Options, "")]
+    [DataRow(RtspRequestKind.Options, "v=0\r\ns=x\r\n")]
     [DataRow(RtspRequestKind.Setup, "")]
-    public async Task ExecuteAsync_ReplyBody_IsWrittenToTheOutputForDescribeAndGetParameterOnly(RtspRequestKind kind, string expected)
+    public async Task ExecuteAsync_ReplyBody_IsWrittenToTheOutputForDescribeGetParameterAndOptionsOnly(RtspRequestKind kind, string expected)
     {
         // Upstream case 3100's 200 reply carries its SDP body to stdout (BL-2789).
         var server = new ScriptedConnection(Bytes("RTSP/1.0 200 OK\r\nCSeq: 1\r\nContent-Length: 10\r\n\r\nv=0\r\n"), Bytes("s=x\r\n"));
@@ -344,6 +344,21 @@ public sealed class RtspProtocolHandlerLibcurlRequestTests
         Assert.AreEqual(expected, Encoding.Latin1.GetString(((MemoryStream)context.Output).ToArray()));
     }
 
+    [TestMethod]
+    public async Task ExecuteAsync_OptionsReplyBodyWithNoBodySet_IsNotWrittenToTheOutput()
+    {
+        // Upstream case 1688: the same OPTIONS reply as case 657's, with CURLOPT_NOBODY set (BL-6293).
+        var server = new ScriptedConnection(Bytes("RTSP/1.0 200 OK\r\nCSeq: 1\r\nContent-Length: 18\r\n\r\nNo-More: sessions\n"));
+        TransferContext context = new() { Url = CurlUrl.Parse(Uri), Output = new MemoryStream(), NoBody = true };
+        Diagnostics.ArrangeContext(context);
+
+        TransferResult result = await Handler(server, new RtspRequestSettings { Kind = RtspRequestKind.Options, StreamUri = Uri }).ExecuteAsync(context);
+
+        Diagnostics.ActResult(result);
+        Assert.AreEqual(CurlExitCode.Ok, result.ExitCode);
+        Assert.AreEqual(18, result.BytesTransferred);
+        Assert.AreEqual(0, context.Output.Length);
+    }
     [TestMethod]
     public async Task ExecuteAsync_ToolOptionsReplyBody_IsNotWrittenToTheOutput()
     {

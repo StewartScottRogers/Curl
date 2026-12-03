@@ -57,12 +57,16 @@ internal sealed record RtspRequestPlan(RtspRequestKind Kind, string Target, stri
     internal bool SkipsReplyBody => Kind == RtspRequestKind.GetParameter && SentBody.Length == 0;
 
     /// <summary>
-    /// Gets a value indicating whether the reply body is written to the body output: only for a
-    /// libcurl <c>DESCRIBE</c> or <c>GET_PARAMETER</c>, the kinds <c>lib/rtsp.c</c>'s <c>rtsp_do</c>
-    /// clears <c>no_body</c> for; every other kind, and the curl tool's <c>OPTIONS *</c>, reads and
-    /// discards it (BL-2789, ADR-0169).
+    /// Says whether the reply body is written to the body output: for a libcurl <c>DESCRIBE</c> or
+    /// <c>GET_PARAMETER</c>, the kinds <c>lib/rtsp.c</c>'s <c>rtsp_do</c> clears <c>no_body</c> for, and for
+    /// a libcurl <c>OPTIONS</c> unless <c>CURLOPT_NOBODY</c> is set, as curl 8.23.0 returns an
+    /// <c>OPTIONS</c> reply's body (upstream cases 657 and 1688); every other kind, and the curl tool's
+    /// <c>OPTIONS *</c>, reads and discards it (BL-2789, BL-6293, ADR-0169).
     /// </summary>
-    internal bool WritesReplyBody => !IsToolTransfer && Kind is RtspRequestKind.Describe or RtspRequestKind.GetParameter;
+    /// <param name="noBody">Whether <c>CURLOPT_NOBODY</c> is set.</param>
+    /// <returns><see langword="true"/> when the body goes to the body output.</returns>
+    internal bool WritesReplyBody(bool noBody) =>
+        !IsToolTransfer && (Kind is RtspRequestKind.Describe or RtspRequestKind.GetParameter || (Kind == RtspRequestKind.Options && !noBody));
 
     /// <summary>Gives the plan for <paramref name="settings" />, or the tool's when none are given.</summary>
     /// <param name="settings">The libcurl request settings, or <see langword="null" />.</param>
