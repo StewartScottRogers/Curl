@@ -5,12 +5,12 @@ priority: High
 assignee: Claude
 pipeline: feature
 depends-on: []
-touches: [Curl.Quic.UnitLibrary/QuicTransportParameters.cs, Curl.Quic.UnitLibrary/QuicReceiveCredit.cs, Curl.Quic.UnitLibrary/QuicStreamSet.cs, Curl.Quic.UnitTests/QuicReceiveFlowControlLargeDownloadTests.cs]
+touches: [Curl.Quic.UnitLibrary/QuicTransportParameters.cs, Curl.Quic.UnitLibrary/QuicReceiveCredit.cs, Curl.Quic.UnitLibrary/QuicStreamSet.cs, Curl.Quic.UnitTests/QuicReceiveFlowControlLargeDownloadTests.cs, Curl.Quic.UnitLibrary/QuicClientConnectionState.cs, Curl.Quic.UnitLibrary/CLAUDE.md, Curl.Quic.UnitTests/QuicTestServer.cs]
 model: opus
 model: opus
 requirement: none
 created: 2026-12-02
-completed:
+completed: 2026-12-02
 ---
 # BL-6233 — Fix fitness finding STD-273: HTTP/3 downloads fail with exit 56 after about 100-137 KB per connection
 
@@ -47,14 +47,45 @@ The `touches` above are the review's "Likely location" files (checked to exist) 
 
 ## Acceptance criteria
 
-- [ ] the Caddy command prints `[0 1000000 3]` and `cmp p.bin www/big.bin` succeeds; the two-download Traefik command prints `[0 100000][0 100000]`; the same on the Linux build.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Curl.Quic.UnitTests/QuicReceiveFlowControlLargeDownloadTests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] the Caddy command prints `[0 1000000 3]` and `cmp p.bin www/big.bin` succeeds; the two-download Traefik command prints `[0 100000][0 100000]`; the same on the Linux build.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Curl.Quic.UnitTests/QuicReceiveFlowControlLargeDownloadTests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+- Cause was not flow control but a key update. Reproduced on the branch against Caddy
+  `caddy:2.11.9-alpine` (`[56 132411 3]`, `[56 133817 3]`); a temporary trace showed the
+  server's CONNECTION_CLOSE: error 0x0e KEY_UPDATE_ERROR, "received ACK for key phase 1, but
+  peer didn't update keys". quic-go (Caddy, Traefik) starts its first key update after 100
+  packets (about 130 KB). `QuicPacketProtection.Unprotect` already moved the receiving keys to
+  the next phase and reported `KeyPhaseChanged`, but `QuicClientConnectionState` never acted on
+  it, so the client kept sending (and acknowledging) under the old keys. Fix:
+  `QuicClientConnectionState.FollowPeerKeyUpdate` updates the 1-RTT sending keys when a
+  received packet changes the key phase (RFC 9001 section 6.2). `touches` widened to
+  `QuicClientConnectionState.cs`, the library's `CLAUDE.md` and the test server
+  `Curl.Quic.UnitTests/QuicTestServer.cs` (new `UpdateKeys`, `KeyPhase`, `ClientKeyPhases`).
+  The flow-control files the finding named needed no change.
+- Measured after the fix (Debug build, Windows): Caddy `--http3-only` big.bin `[0 1000000 3]`
+  five runs, `--http3` once, `cmp` identical each time; Traefik `traefik:v3.8.0` +
+  `traefik/whoami:v1.12.0` two 100 KB downloads `[0 100000][0 100000]` three runs,
+  `size=1000000` `[0 1000000 3]`, 300 KB POST `[0 200 up=300000 dl=300437]`. Reference curl
+  8.23.0 (`i81b4u/byo-curl:8.23.0-2026120101`) on Traefik `size=1000000`: `[0 1000000 3]`.
+- Linux build: self-contained linux-x64 publish (non-AOT) run in `mcr.microsoft.com/dotnet/sdk:11.0`
+  with `--connect-to` to the host: Caddy `[0 1000000 3]` and `cmp` identical; Traefik two
+  downloads `[0 100000][0 100000]`.
+- Unit test `QuicReceiveFlowControlLargeDownloadTests` (file name fixed by the criterion; the
+  class comment says the cause was the key update): a 1200-byte download over a 100-byte
+  window in 24 packets, the in-memory server updating keys every 4; checks every client 1-RTT
+  packet after an update carries the server's phase, every byte arrives, and MAX_STREAM_DATA
+  rose past the response. Fails without the fix, passes with it.
+- `dotnet build Curl.slnx -warnaserror` clean; fast tests green: Quic 512, Http3 362,
+  Networking 5179 (33 skipped), Conformance.Http3Server 70, DnsQuery 280 (8 skipped),
+  WebTransport 92, EncryptedDns 107, Console 3584 (41 skipped), Engine 3360 (7 skipped),
+  Api 1040 (2 skipped), Libcurl 1561 (1 skipped).
 
 ## Log
 
 - 2026-12-02: Created.
 - 2026-12-02: Backlog -> Doing. Criteria at claim: 94d983a2 0b7ce202 06ae493a efc6e1b7.
+- 2026-12-02: Doing -> Done. HTTP/3 downloads past a server key update finish: the client's sending keys follow the server's key phase
