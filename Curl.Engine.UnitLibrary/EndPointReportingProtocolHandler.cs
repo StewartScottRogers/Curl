@@ -207,7 +207,11 @@ internal sealed class EndPointReportingProtocolHandler(IProtocolHandler handler,
     private static bool SendsPostDataEvenOnFailure(ITransferContext context, bool succeeded) =>
         succeeded || context.Url.Scheme is "http" or "https";
 
-    // The upload stream's position, or 0 when there is no upload or it cannot report one.
-    private static long UploadPosition(ITransferContext context) =>
-        context.Upload is { CanSeek: true } upload ? upload.Position : 0;
+    // The upload stream's position, the bytes an unseekable one has given, or 0 when there is no upload.
+    private static long UploadPosition(ITransferContext context) => context.Upload switch
+    {
+        ReadCountingStream counting => counting.BytesRead,
+        { CanSeek: true } upload => upload.Position,
+        _ => 0,
+    };
 }

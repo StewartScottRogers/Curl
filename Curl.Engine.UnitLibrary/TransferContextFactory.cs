@@ -253,7 +253,7 @@ internal sealed class TransferContextFactory(Stream standardInput, TimeProvider?
             ResumeFrom = resumeFrom,
             ResumeUploadFromUnknownOffset = ResumesUploadFromUnknownOffset(transfer, upload),
             MaxFileSize = MaxFileSizeOf(transfer),
-            Upload = UploadOf(url, upload),
+            Upload = CountedUpload(url, UploadOf(url, upload)),
             PostData = settings.PostData,
             PostWithoutData = settings.PostWithoutData,
             Credentials = lookedUpCredentials ?? CredentialsOrNtlmIdentityOf(authentication, url),
@@ -448,6 +448,10 @@ internal sealed class TransferContextFactory(Stream standardInput, TimeProvider?
     /// <returns>The context's <see cref="TransferContext.Upload" />.</returns>
     private Stream? UploadOf(CurlUrl url, Stream? upload) =>
         upload ?? (string.Equals(url.Scheme, TelnetScheme, StringComparison.Ordinal) ? TelnetStandardInput() : null);
+
+    // An extended protocol's upload that cannot seek (standard input) counts the bytes read, which are its %{size_upload} (EXT-139).
+    private static Stream? CountedUpload(CurlUrl url, Stream? upload) =>
+        upload is { CanSeek: false } && EndPointReportingProtocolHandler.IsExtendedScheme(url) ? new ReadCountingStream(upload) : upload;
 
     private Stream TelnetStandardInput() =>
         telnetStandardInput ??= ReadsTelnetStandardInputInTextMode ? new WindowsTextModeReadStream(standardInput) : standardInput;

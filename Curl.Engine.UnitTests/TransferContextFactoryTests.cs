@@ -46,6 +46,27 @@ public sealed class TransferContextFactoryTests
     }
 
     [TestMethod]
+    [DataRow("redis://127.0.0.1/SET/k", false, true)]
+    [DataRow("redis://127.0.0.1/SET/k", true, false)]
+    [DataRow("ftp://127.0.0.1/k", false, false)]
+    public void Create_Context_CountsTheReadsOfAnUnseekableUploadOfAnExtendedSchemeAlone_EXT139(string url, bool seekable, bool counted)
+    {
+        using MemoryStream standardInput = new();
+        using MemoryStream output = new();
+        using Stream upload = seekable ? new MemoryStream() : new UnseekableUpload();
+
+        TransferContext context = new TransferContextFactory(standardInput)
+            .Create(EasyOptionsFromCommandLine.TransferSettingsOf(Parse(url)), HttpOf(url), BehaviourOf(url), TransferOf(url), ProtocolOf(url), ProxyOf(url), AuthenticationOf(url), NetworkOf(url), CurlUrl.Parse(url), output, null, null, null, upload: upload);
+
+        Assert.AreEqual(counted, context.Upload is ReadCountingStream);
+    }
+
+    private sealed class UnseekableUpload : MemoryStream
+    {
+        public override bool CanSeek => false;
+    }
+
+    [TestMethod]
     public void Create_PerTransferValues_AreCopiedAsGiven()
     {
         using MemoryStream standardInput = new();

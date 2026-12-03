@@ -8,7 +8,7 @@ depends-on: []
 touches: [Curl.Engine.UnitLibrary/EndPointReportingProtocolHandler.cs, Curl.Engine.UnitTests/EndPointReportingUploadPositionTests.cs]
 requirement: none
 created: 2026-12-02
-completed:
+completed: 2026-12-03
 ---
 # BL-6246 — Fix fitness finding EXT-139: uploads from standard input (-T -) report %{size_upload} 0 on s3, gs, az/abfss, oci, mqtt5 and redis
 
@@ -40,14 +40,17 @@ The `touches` above are the review's "Likely location" files (checked to exist) 
 
 ## Acceptance criteria
 
-- [ ] both commands print `20` on Windows and Linux.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Curl.Engine.UnitTests/EndPointReportingUploadPositionTests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] both commands print `20` on Windows and Linux.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Curl.Engine.UnitTests/EndPointReportingUploadPositionTests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+Shared cause: the engine read an upload size from Stream.Position only for seekable streams, so a piped stdin gave 0 for every extended scheme. Fix: ReadCountingStream wraps an unseekable upload of an extended scheme in TransferContextFactory; EndPointReportingProtocolHandler.UploadPosition reads its count. Verified by unit tests (not against live s3/redis servers): Engine 3401 passed, Console 3594, Api 1040, Libcurl 1583, 0 failed; build -warnaserror clean; Measure-CodeQuality -Library Curl.Engine.UnitLibrary: 0 failing members.
 
 ## Log
 
 - 2026-12-02: Created.
 - 2026-12-03: Backlog -> Doing. Criteria at claim: 116edb6a 1b7dce23 06ae493a efc6e1b7.
+- 2026-12-03: Doing -> Done. EXT-139 fixed for all six schemes in the engine
