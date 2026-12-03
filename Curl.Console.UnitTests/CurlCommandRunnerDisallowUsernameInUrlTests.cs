@@ -104,7 +104,7 @@ public sealed class CurlCommandRunnerDisallowUsernameInUrlTests
     }
 
     [TestMethod]
-    [DataRow("http://u@ex ample/", "curl: (3) URL rejected: Malformed input to a URL function", DisplayName = "space in the URL")]
+    [DataRow("http://u@h/a b", "curl: (3) URL rejected: Malformed input to a URL function", DisplayName = "space in the URL")]
     [DataRow("http:////u@127.0.0.1/", "curl: (3) URL rejected: Unsupported number of slashes following scheme", DisplayName = "four slashes")]
     [DataRow("http://u@[::1/", "curl: (3) bad range specification in position 11:", DisplayName = "unclosed bracket, a glob error")]
     public async Task RunAsync_UrlRejectedBeforeItsLoginIsParsed_KeepsExit3(string url, string expectedFirstLine)

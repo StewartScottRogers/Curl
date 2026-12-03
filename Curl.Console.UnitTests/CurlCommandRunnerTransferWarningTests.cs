@@ -122,10 +122,10 @@ public sealed class CurlCommandRunnerTransferWarningTests
         Assert.AreEqual(3, exitCode);
         Diagnostics.Diff(
             "stderr",
-            Normalized(ExpectedWarnings) + "curl: (3) URL rejected: Malformed input to a URL function\n",
+            Normalized(ExpectedWarnings) + "curl: (3) URL rejected: Bad hostname\n",
             Normalized(StandardErrorText));
         Assert.AreEqual(
-            ExpectedWarnings + "curl: (3) URL rejected: Malformed input to a URL function" + Environment.NewLine,
+            ExpectedWarnings + "curl: (3) URL rejected: Bad hostname" + Environment.NewLine,
             StandardErrorText);
     }
 

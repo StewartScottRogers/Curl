@@ -76,15 +76,15 @@ public sealed class UrlSchemeGuesserRejectionTests
     }
 
     [TestMethod]
-    public void AddScheme_SpaceInTheScheme_StaysMalformedInput()
+    public void AddScheme_SpaceInTheScheme_ReadsTheSchemeAsAHostAndRejectsItsPort()
     {
-        // curl -sS "ht tp://x/" -> curl: (3) URL rejected: Malformed input to a URL function.
+        // curl 8.23.0 -sS "ht tp://x/" -> curl: (3) URL rejected: Port number was not a decimal number between 0 and 65535.
         string withScheme = UrlSchemeGuesser.AddScheme("ht tp://x/", null);
 
         bool parsed = CurlUrl.TryParse(withScheme, pathAsIs: false, out _, out CurlUrlRejection rejection);
 
         Assert.IsFalse(parsed);
-        Assert.AreEqual("Malformed input to a URL function", rejection.ToCurlMessage());
+        Assert.AreEqual("Port number was not a decimal number between 0 and 65535", rejection.ToCurlMessage());
     }
 
     private void AssertRejectedAsABadPort(string url)

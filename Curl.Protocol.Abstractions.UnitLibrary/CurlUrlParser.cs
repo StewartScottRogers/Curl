@@ -46,7 +46,7 @@ internal static class CurlUrlParser
         bool fileSchemeWithoutSlash = false,
         bool refuseUnconvertibleName = false)
     {
-        if (IsMalformedInput(text))
+        if (IsMalformedInput(text, driveLetters, fileSchemeWithoutSlash, allowEmptyHost))
         {
             rejection = CurlUrlRejection.MalformedInput;
 
@@ -83,12 +83,46 @@ internal static class CurlUrlParser
 
     /// <summary>
     /// Whether curl rejects <paramref name="text" /> as <see cref="CurlUrlRejection.MalformedInput" />: empty,
-    /// longer than <see cref="MaximumLength" /> bytes, or holding a control character or a space.
+    /// longer than <see cref="MaximumLength" /> bytes, or holding a control character or a space anywhere but in
+    /// the host of a URL with an authority, where the host check answers <see cref="CurlUrlRejection.BadHostname" />
+    /// instead (curl 8.23.0's test423: <c>local host</c>).
     /// </summary>
-    private static bool IsMalformedInput(string text) =>
-        text.Length == 0 || Encoding.UTF8.GetByteCount(text) > MaximumLength || text.Any(IsControlOrSpace);
+    private static bool IsMalformedInput(string text, bool driveLetters, bool fileSchemeWithoutSlash, bool allowEmptyHost)
+    {
+        if (text.Length == 0 || Encoding.UTF8.GetByteCount(text) > MaximumLength)
+        {
+            return true;
+        }
+
+        return CountBlanks(text) > 0 && !BlanksAreOnlyInHost(text, driveLetters, fileSchemeWithoutSlash, allowEmptyHost);
+    }
 
     private static bool IsControlOrSpace(char character) => character <= ' ' || character == '\x7f';
+
+    /// <summary>
+    /// Whether every control character and space of <paramref name="text" /> sits in the host of its authority:
+    /// the URL is not a <c>file</c> URL and the authority's text after its last <c>@</c> and before its last
+    /// <c>:</c> (all of it with no <c>:</c>) holds them all, so none is in the scheme, user information, port,
+    /// path, query or fragment.
+    /// </summary>
+    private static bool BlanksAreOnlyInHost(string text, bool driveLetters, bool fileSchemeWithoutSlash, bool allowEmptyHost)
+    {
+        string? scheme = ReadScheme(text, driveLetters, fileSchemeWithoutSlash);
+        string? rest = scheme is null ? text : SkipSchemeAndSlashes(text, scheme, allowEmptyHost);
+        if (scheme == FileScheme || rest is null)
+        {
+            return false;
+        }
+
+        string authority = rest[..AuthorityLength(rest)];
+        string hostAndPort = authority[(authority.LastIndexOf('@') + 1)..];
+        int portStart = hostAndPort.LastIndexOf(':');
+        string host = portStart < 0 ? hostAndPort : hostAndPort[..portStart];
+
+        return CountBlanks(text) == CountBlanks(host);
+    }
+
+    private static int CountBlanks(string text) => text.Count(IsControlOrSpace);
 
     /// <summary>
     /// The scheme <see cref="CurlUrlScheme.Read" /> finds, else <see cref="FileSchemeWithoutSlash" />'s. A drive

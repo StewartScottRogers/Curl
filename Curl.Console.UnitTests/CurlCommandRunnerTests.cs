@@ -95,8 +95,8 @@ public sealed class CurlCommandRunnerTests
 
         Diagnostics.Assert("exit code", 3, exitCode);
         Assert.AreEqual(3, exitCode);
-        Diagnostics.Diff("stderr", "curl: (3) URL rejected: Malformed input to a URL function\n", Lf(StandardErrorText));
-        Assert.AreEqual("curl: (3) URL rejected: Malformed input to a URL function" + NewLine, StandardErrorText);
+        Diagnostics.Diff("stderr", "curl: (3) URL rejected: Bad hostname\n", Lf(StandardErrorText));
+        Assert.AreEqual("curl: (3) URL rejected: Bad hostname" + NewLine, StandardErrorText);
         Diagnostics.Assert("dict contexts", 0, dict.Contexts.Count);
         Assert.IsEmpty(dict.Contexts);
     }

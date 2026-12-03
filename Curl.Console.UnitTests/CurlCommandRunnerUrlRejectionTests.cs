@@ -42,7 +42,7 @@ public sealed class CurlCommandRunnerUrlRejectionTests
     [DataRow("//127.0.0.1:18080/echo", "No host present", DisplayName = "two leading slashes")]
     [DataRow("/127.0.0.1:9/", "No host present", DisplayName = "one leading slash")]
     [DataRow("http:127.0.0.1:18080/echo", "Port number was not a decimal number between 0 and 65535", DisplayName = "scheme without slashes")]
-    [DataRow(" http://127.0.0.1:9/echo", "Malformed input to a URL function", DisplayName = "leading space")]
+    [DataRow(" http://127.0.0.1:9/echo", "Port number was not a decimal number between 0 and 65535", DisplayName = "leading space")]
     [DataRow("http://127.0.0.1:9/echo ", "Malformed input to a URL function", DisplayName = "trailing space")]
     public async Task RunAsync_RejectedUrl_Exits3AndWritesTheUrlAsGiven(string url, string reason)
     {

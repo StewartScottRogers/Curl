@@ -15,7 +15,7 @@ public sealed class CurlCommandRunnerUrlRejectionPortTests
 {
     private const string BadPortLine = "curl: (3) URL rejected: Port number was not a decimal number between 0 and 65535";
 
-    private const string MalformedLine = "curl: (3) URL rejected: Malformed input to a URL function";
+    private const string PortRejectionLine = "curl: (3) URL rejected: Port number was not a decimal number between 0 and 65535";
 
     private readonly MemoryStream standardOutput = new();
     private readonly MemoryStream standardError = new();
@@ -49,11 +49,11 @@ public sealed class CurlCommandRunnerUrlRejectionPortTests
     }
 
     [TestMethod]
-    public async Task RunAsync_SpaceInTheScheme_StaysMalformedInput()
+    public async Task RunAsync_SpaceInTheScheme_ReadsTheSchemeAsAHostAndRejectsItsPort()
     {
         int exitCode = await RunAsync(["-sS", "ht tp://127.0.0.1:9/"]);
 
-        AssertRejected(MalformedLine, exitCode);
+        AssertRejected(PortRejectionLine, exitCode);
     }
 
     private void AssertRejected(string expectedLine, int exitCode)

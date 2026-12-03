@@ -32,7 +32,7 @@ internal static class UrlErrorChecks
         {
             BadPort => ("localhost:99999", "Port number was not a decimal number between 0 and 65535"),
             BadPercentEncoding => ("local%zzhost", "Bad hostname"),
-            _ => ("local host", "Malformed input to a URL function"),
+            _ => ("local host", "Bad hostname"),
         };
         return Known.RunCaseAsync(
             [scheme.Requirement(check)],
