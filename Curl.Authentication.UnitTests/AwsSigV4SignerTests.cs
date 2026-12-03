@@ -642,6 +642,7 @@ public sealed class AwsSigV4SignerTests
 
     [TestMethod]
     [DataRow("s3", "/a%20b", DisplayName = "s3")]
+    [DataRow("s3express", "/a%20b", DisplayName = "s3express")]
     [DataRow("s3-express", "/a%20b", DisplayName = "s3-express")]
     [DataRow("s3-outposts", "/a%20b", DisplayName = "s3-outposts")]
     [DataRow("S3", "/a%2520b", DisplayName = "S3 compares case-sensitively")]

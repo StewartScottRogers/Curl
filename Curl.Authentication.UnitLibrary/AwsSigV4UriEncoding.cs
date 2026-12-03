@@ -16,7 +16,7 @@ internal static class AwsSigV4UriEncoding
 
     /// <summary>
     /// Builds the canonical URI from the path as the request line carries it
-    /// (<see cref="PathAsSent" />): that path for S3 (<c>s3</c>, <c>s3-express</c>,
+    /// (<see cref="PathAsSent" />): that path for S3 (<c>s3</c>, <c>s3express</c>, <c>s3-express</c>,
     /// <c>s3-outposts</c>), otherwise every byte but an unreserved one or <c>/</c>
     /// percent-encoded again; <c>/</c> when empty.
     /// </summary>
@@ -27,11 +27,13 @@ internal static class AwsSigV4UriEncoding
     internal static string CanonicalPath(string path, string service, Encoding encoding)
     {
         string sent = PathAsSent(path, encoding);
-        string canonical = service is "s3" or "s3-express" or "s3-outposts"
+        string canonical = IsS3Service(service)
             ? sent
             : Escape(Encoding.ASCII.GetBytes(sent), keepSlash: true);
         return canonical.Length == 0 ? "/" : canonical;
     }
+
+    private static bool IsS3Service(string service) => service is "s3" or "s3express" or "s3-express" or "s3-outposts";
 
     /// <summary>
     /// Gives <paramref name="path" /> as the HTTP request line carries it: its bytes in
