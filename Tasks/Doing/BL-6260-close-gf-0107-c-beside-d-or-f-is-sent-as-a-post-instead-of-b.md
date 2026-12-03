@@ -46,3 +46,4 @@ In Curl.Cli.UnitLibrary/CommandLineParser.cs, make BodyRefusal call ContinueAtWi
 ## Log
 
 - 2026-12-02: Created.
+- 2026-12-02: Backlog -> Doing. Criteria at claim: e5d7b121 4d6c7216 1fd5de8c 28346828.
