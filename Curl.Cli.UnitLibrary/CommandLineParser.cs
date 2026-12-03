@@ -366,11 +366,11 @@ public static class CommandLineParser
             return RefuseFormAndDataBoth(group);
         }
 
-        return group.ResumeFrom > 0 ? ContinueAtWithBodyRefusal(group, formPost) : null;
+        return group.ResumeFrom > 0 || group.ResumeFromOutputSize ? ContinueAtWithBodyRefusal(group, formPost) : null;
     }
 
     /// <summary>
-    /// Refuses a <c>-C</c> byte offset beside a <c>-F</c> form or a <c>-d</c> body sent as a POST, as
+    /// Refuses a <c>-C</c> byte offset or <c>-C -</c> beside a <c>-F</c> form or a <c>-d</c> body sent as a POST, as
     /// curl 8.21.0 does; <see langword="null"/> when there is neither, or <c>-G</c> sends the body as the query.
     /// </summary>
     private static CommandLineRefusal? ContinueAtWithBodyRefusal(CommandLineOptions group, bool formPost)

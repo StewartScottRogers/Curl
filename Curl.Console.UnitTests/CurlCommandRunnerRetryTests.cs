@@ -564,7 +564,7 @@ public sealed class CurlCommandRunnerRetryTests
 
     [TestMethod]
     [DataRow("-X", "GET")]
-    [DataRow("-d", "x")]
+    [DataRow("-X", "POST")]
     public async Task RunAsync_RetriedResumeOfARequestNotAPlainGet_ThrowsTheBytesAway(string option, string value)
     {
         ScriptedConnector server = ShortOkThen(AcceptsRanges, FullOk);

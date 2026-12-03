@@ -27,6 +27,7 @@ public sealed class CommandLineContinueAtWithBodyTests
     [DataRow(new[] { "-C", "10", "--json", "{}", Url })]
     [DataRow(new[] { "-C", "10", "-d", "x", "file:///dir/x" })]
     [DataRow(new[] { "-C", "10", "-d", "x", Url, Url + "x" })]
+    [DataRow(new[] { "-d", "foobar", "-C", "-", Url })]
     public void Parse_OffsetWithData_IsRefusedAsAnUploadResume(string[] arguments)
     {
         AssertRefusedAtTransferSetup(
@@ -38,6 +39,7 @@ public sealed class CommandLineContinueAtWithBodyTests
     [TestMethod]
     [DataRow(new[] { "-C", "10", "-F", "a=b", Url })]
     [DataRow(new[] { "--form-string", "a=b", "-C", "10", Url })]
+    [DataRow(new[] { "-F", "name=value", "-C", "-", Url })]
     public void Parse_OffsetWithForm_IsRefusedAsAnUploadResume(string[] arguments)
     {
         AssertRefusedAtTransferSetup(
@@ -65,11 +67,10 @@ public sealed class CommandLineContinueAtWithBodyTests
         Assert.StartsWith("Warning: You can only select one HTTP request method!", result.Refusal.StandardErrorLines[0]);
     }
 
-    // curl -C 0 -d x, -C - -F a=b, -C - -d x, -C 10 -G -d x: accepted, curl goes on to connect.
+    // curl -C 0 -d x, -C - -G -d x, -C 10 -G -d x: accepted, curl goes on to connect.
     [TestMethod]
     [DataRow(new[] { "-C", "0", "-d", "x", Url })]
-    [DataRow(new[] { "-C", "-", "-F", "a=b", Url })]
-    [DataRow(new[] { "-C", "-", "-d", "x", Url })]
+    [DataRow(new[] { "-C", "-", "-G", "-d", "x", Url })]
     [DataRow(new[] { "-C", "10", "-G", "-d", "x", Url })]
     [DataRow(new[] { "-C", "10", Url })]
     public void Parse_NoOffsetOrNoPostBody_IsAccepted(string[] arguments)
