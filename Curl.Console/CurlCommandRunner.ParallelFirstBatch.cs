@@ -24,6 +24,13 @@ internal sealed partial class CurlCommandRunner
     private readonly List<RunningTransferState> statesKeepingASetUpStream = [];
 
     /// <summary>
+    /// The <c>-D</c> file names a <c>-Z</c> run's first batch has opened at set-up for the first transfer of an option
+    /// group. Only the first such open of a name truncates it: curl 8.23.0 appends to a file an earlier transfer of the
+    /// batch already opened, so a name shared by several option groups keeps every group's headers (BL-6235).
+    /// </summary>
+    private readonly HashSet<string> headerFilesOpenedAtSetUp = [];
+
+    /// <summary>
     /// The <c>-F</c> bodies of a <c>-Z</c> run's first batch kept from set-up because they cannot be sought, as one
     /// holding a named pipe cannot, by option group and whether it is a mail message
     /// (<see cref="CloseOrKeepSetUpFormAsync" />); the group's first send takes one
@@ -151,9 +158,13 @@ internal sealed partial class CurlCommandRunner
         }
 
         runningTransfer.Value = state;
-        (Stream? headerStream, TransferResult? failure) = await OpenHeaderFileAsync(options, transfer, headerFile).ConfigureAwait(false);
+        FileWriteMode writeMode = transfer.TransferId == state.FirstTransferIdOfGroup && headerFilesOpenedAtSetUp.Add(headerFile)
+            ? FileWriteMode.Truncate
+            : FileWriteMode.Append;
+        (Stream? headerStream, TransferResult? failure) = await OpenHeaderFileAsync(options, transfer, headerFile, writeMode).ConfigureAwait(false);
         if (headerStream is not null)
         {
+            state.HeaderFileOpenedAtSetUp = true;
             await CloseOrKeepSetUpHeaderStreamAsync(headerStream, state).ConfigureAwait(false);
         }
 

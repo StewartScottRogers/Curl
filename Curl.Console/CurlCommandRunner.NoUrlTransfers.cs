@@ -178,7 +178,7 @@ internal sealed partial class CurlCommandRunner
             return null;
         }
 
-        (Stream? headerStream, TransferResult? failure) = await OpenHeaderFileAsync(options, transfer, headerFile).ConfigureAwait(false);
+        (Stream? headerStream, TransferResult? failure) = await OpenHeaderFileAsync(options, transfer, headerFile, HeaderFileWriteModeAtTransfer(transfer)).ConfigureAwait(false);
         if (headerStream is not null)
         {
             await new WriteFailureIgnoringStream(headerStream).DisposeAsync().ConfigureAwait(false);

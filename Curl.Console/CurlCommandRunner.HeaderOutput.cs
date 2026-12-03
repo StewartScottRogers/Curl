@@ -84,7 +84,7 @@ internal sealed partial class CurlCommandRunner
     {
         (Stream? headerStream, TransferResult? failure) = Running.TakeHeaderStreamKeptFromSetup() is { } kept
             ? (kept, null)
-            : await OpenHeaderFileAsync(options, transfer, headerFile).ConfigureAwait(false);
+            : await OpenHeaderFileAsync(options, transfer, headerFile, HeaderFileWriteModeAtTransfer(transfer)).ConfigureAwait(false);
         if (headerStream is null)
         {
             return failure!;
@@ -100,6 +100,18 @@ internal sealed partial class CurlCommandRunner
     }
 
     /// <summary>
+    /// How a transfer opens its <c>-D</c> file: appending when the file was already opened while its <c>-Z</c> run's
+    /// first batch was set up (<see cref="RunningTransferState.HeaderFileOpenedAtSetUp" />), which truncated it then
+    /// if it was to be; otherwise truncating for its option group's first transfer and appending after it.
+    /// </summary>
+    /// <param name="transfer">The transfer, the running one.</param>
+    /// <returns>The write mode of the open.</returns>
+    private FileWriteMode HeaderFileWriteModeAtTransfer(UrlTransfer transfer) =>
+        !Running.HeaderFileOpenedAtSetUp && transfer.TransferId == Running.FirstTransferIdOfGroup
+            ? FileWriteMode.Truncate
+            : FileWriteMode.Append;
+
+    /// <summary>
     /// Creates the <c>-D</c> file's leading directories under <c>--create-dirs</c>, as curl 8.21.0
     /// does (upstream test 3031, BL-1852), and opens the file, truncated for the first transfer of
     /// its option group and appended to after it; reports a directory that cannot be created, or the
@@ -109,11 +121,13 @@ internal sealed partial class CurlCommandRunner
     /// <param name="options">The transfer's option group.</param>
     /// <param name="transfer">The transfer, the running one.</param>
     /// <param name="headerFile">The <c>-D</c> file name, used as given.</param>
+    /// <param name="writeMode">Whether the open truncates the file or appends to it.</param>
     /// <returns>The open file, or <see langword="null" /> and the transfer's failure.</returns>
     private async Task<(Stream? Stream, TransferResult? Failure)> OpenHeaderFileAsync(
         CommandLineOptions options,
         UrlTransfer transfer,
-        string headerFile)
+        string headerFile,
+        FileWriteMode writeMode)
     {
         if (options.CreateDirectories
             && OutputFileDirectories.CreateLeadingDirectories(OutputPaths, headerFile, runsOnWindows) is { } failure)
@@ -128,7 +142,7 @@ internal sealed partial class CurlCommandRunner
             .OpenForWriteAsync(
                 fileSystem,
                 headerFile,
-                transfer.TransferId == Running.FirstTransferIdOfGroup ? FileWriteMode.Truncate : FileWriteMode.Append,
+                writeMode,
                 DeferredOutputFileStream.CreateMode,
                 OutputPaths.OpenUnderRawBytes,
                 CancellationToken.None)

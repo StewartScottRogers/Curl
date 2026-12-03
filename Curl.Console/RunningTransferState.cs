@@ -200,6 +200,12 @@ internal sealed class RunningTransferState(
     internal string? OutputFileOpenWarning { get; set; }
 
     /// <summary>
+    /// Gets or sets whether the transfer's <c>-D</c> file was opened while a <c>-Z</c> run's first batch was set up,
+    /// which truncated it if it was to be, so the transfer's own open appends (BL-6235).
+    /// </summary>
+    internal bool HeaderFileOpenedAtSetUp { get; set; }
+
+    /// <summary>
     /// Gets or sets the <c>-D</c> file opened while a <c>-Z</c> run's first batch was set up and kept open for the
     /// transfer because it cannot be sought, as a named pipe cannot, whose reader a close would end;
     /// <see langword="null" /> when none was kept or it has been taken (<see cref="TakeHeaderStreamKeptFromSetup" />).
