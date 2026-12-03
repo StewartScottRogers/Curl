@@ -598,11 +598,38 @@ internal sealed class DeferredOutputFileStream(IFileSystem fileSystem, string pa
         if (file is { CanSeek: true } opened)
         {
             opened.Flush();
-            opened.SetLength(lengthAtAttemptStart);
+            if (!TrySetLength(opened, lengthAtAttemptStart))
+            {
+                LeaveForRetry();
+                return;
+            }
+
             opened.Position = lengthAtAttemptStart;
         }
 
         bytesLeftByEarlierAttempts = 0;
+    }
+
+    /// <summary>
+    /// Cuts <paramref name="opened" /> to <paramref name="length" />, as curl's <c>ftruncate</c>
+    /// does for a regular file only. A character device such as <c>/dev/null</c> reports that it
+    /// can seek yet refuses the cut with an <see cref="IOException" /> (<c>EINVAL</c>); curl never
+    /// truncates it, so the refusal is not an error and the device is left as it is (BL-6211).
+    /// </summary>
+    /// <param name="opened">The file to cut.</param>
+    /// <param name="length">The length to cut it to.</param>
+    /// <returns><see langword="true" /> when the file was cut; <see langword="false" /> when it is not a regular file.</returns>
+    private static bool TrySetLength(Stream opened, long length)
+    {
+        try
+        {
+            opened.SetLength(length);
+            return true;
+        }
+        catch (IOException)
+        {
+            return false;
+        }
     }
 
     /// <summary>
