@@ -107,6 +107,47 @@ public sealed class LibcurlSourceCodeTests
         Assert.IsFalse(source.Contains("curl_easy_init();\n  curl_easy_reset", StringComparison.Ordinal));
     }
 
+    private const string VerifyPeerOn = "  curl_easy_setopt(curl, CURLOPT_SSL_VERIFYPEER, 1L);\n  curl_easy_setopt(curl, CURLOPT_SSL_VERIFYHOST, 1L);\n";
+
+    private const string VerifyPeerOff = "  curl_easy_setopt(curl, CURLOPT_SSL_VERIFYPEER, 0L);\n  curl_easy_setopt(curl, CURLOPT_SSL_VERIFYHOST, 0L);\n";
+
+    [TestMethod]
+    public void Generate_InsecureThenPlainTransfer_WritesVerificationBackOnForTheLaterOneEveryTime()
+    {
+        CommandLineOptions insecure = Parse("--libcurl", "-", "--insecure", "http://x/a");
+        CommandLineOptions plain = Parse("http://x/b");
+
+        string source = GenerateSource([(insecure, "http://x/a"), (plain, "http://x/b"), (plain, "http://x/c")]);
+
+        Assert.AreEqual(1, source.Split(VerifyPeerOff).Length - 1);
+        Assert.AreEqual(2, source.Split(VerifyPeerOn).Length - 1);
+        StringAssert.Contains(source, "CURLOPT_USERAGENT, \"curl/8.23.0\");\n  curl_easy_setopt(curl, CURLOPT_MAXREDIRS, 50L);\n" + VerifyPeerOn + "  curl_easy_setopt(curl, CURLOPT_SSLVERSION");
+    }
+
+    [TestMethod]
+    public void Generate_ProxyInsecureThenPlainTransfer_WritesServerVerificationOnForTheLaterOne()
+    {
+        CommandLineOptions proxyInsecure = Parse("--libcurl", "-", "--proxy-insecure", "http://x/a");
+        CommandLineOptions plain = Parse("http://x/b");
+
+        string source = GenerateSource([(proxyInsecure, "http://x/a"), (plain, "http://x/b")]);
+
+        Assert.AreEqual(1, source.Split(VerifyPeerOn).Length - 1);
+        Assert.IsFalse(source.Contains(VerifyPeerOff, StringComparison.Ordinal));
+    }
+
+    [TestMethod]
+    public void Generate_PlainThenInsecureTransfer_WritesVerificationOffOnlyForTheLaterOne()
+    {
+        CommandLineOptions plain = Parse("--libcurl", "-", "http://x/a");
+        CommandLineOptions insecure = Parse("--insecure", "http://x/b");
+
+        string source = GenerateSource([(plain, "http://x/a"), (insecure, "http://x/b")]);
+
+        Assert.AreEqual(1, source.Split(VerifyPeerOff).Length - 1);
+        Assert.IsFalse(source.Contains(VerifyPeerOn, StringComparison.Ordinal));
+    }
+
     [TestMethod]
     public void Generate_NoProgressMeter_SetsNoProgressAsSilentDoes()
     {

@@ -165,6 +165,7 @@ public static partial class LibcurlSourceCode
     private static List<string> BodyLines(IReadOnlyList<LibcurlTransfer> transfers, LibcurlSourceVariables variables, bool isWindows)
     {
         List<string> body = [];
+        bool verificationRelaxedEarlier = false;
         foreach (LibcurlTransfer transfer in transfers.Where(transfer => transfer.SetupFailure != LibcurlSetupFailure.BeforeAnyOption))
         {
             if (transfer.SetupFailure == LibcurlSetupFailure.PerformedWithNoOptionSet)
@@ -174,25 +175,31 @@ public static partial class LibcurlSourceCode
                 continue;
             }
 
-            List<string> transferLines = [.. ResetLinesBefore(body), .. TransferLines(transfer, variables, isWindows)];
-            int failed = transferLines.IndexOf(SetoptsStopHere);
-            if (failed >= 0)
-            {
-                body.AddRange(transferLines.Take(failed));
-                break;
-            }
-
-            body.AddRange(transferLines);
-            if (transfer.SetupFailure == LibcurlSetupFailure.UploadFileNotOpened)
+            List<string> transferLines = [.. ResetLinesBefore(body), .. TransferLines(transfer, variables, isWindows, verificationRelaxedEarlier)];
+            if (!AddTransferLines(body, transferLines, transfer))
             {
                 break;
             }
 
+            verificationRelaxedEarlier |= VerificationRelaxedBy(transfer);
             body.AddRange(UngeneratableOptionLinesFor(transfer.Options));
         }
 
         return body;
     }
+
+    /// <summary>
+    /// Adds a transfer's lines to <paramref name="body" />, those before the point its setup failed when it did.
+    /// </summary>
+    /// <returns>Whether the next transfer's lines follow: not after a failed setup or an upload file that did not open.</returns>
+    private static bool AddTransferLines(List<string> body, List<string> transferLines, LibcurlTransfer transfer)
+    {
+        int failed = transferLines.IndexOf(SetoptsStopHere);
+        body.AddRange(failed >= 0 ? transferLines.Take(failed) : transferLines);
+        return failed < 0 && transfer.SetupFailure != LibcurlSetupFailure.UploadFileNotOpened;
+    }
+
+    private static bool VerificationRelaxedBy(LibcurlTransfer transfer) => transfer.Options.Insecure || transfer.Options.ProxyInsecure;
 
     /// <summary>
     /// curl 8.23.0 resets the handle before every transfer after the first: <c>curl_easy_reset(curl);</c>
@@ -248,7 +255,7 @@ public static partial class LibcurlSourceCode
 
     private static string SetoptMilliseconds(string option, TimeSpan time) => Setopt(option, $"{(long)time.TotalMilliseconds}L");
 
-    private static List<string> TransferLines(LibcurlTransfer transfer, LibcurlSourceVariables variables, bool isWindows)
+    private static List<string> TransferLines(LibcurlTransfer transfer, LibcurlSourceVariables variables, bool isWindows, bool verificationRelaxedEarlier)
     {
         CommandLineOptions options = transfer.Options;
         string scheme = SchemeOf(options, transfer.Url);
@@ -261,7 +268,7 @@ public static partial class LibcurlSourceCode
         lines.AddRange(TransferSettingLines(transfer, variables));
         lines.AddRange(SchemeLines(options, scheme, variables));
         lines.AddRange(SshLines(transfer, scheme, variables));
-        lines.AddRange(TlsLines(options, isWindows));
+        lines.AddRange(TlsLines(options, isWindows, verificationRelaxedEarlier));
         lines.AddRange(DnsAndNetworkLines(options, variables));
         lines.AddRange(MailAndSaslLines(options, variables));
         lines.AddRange(MiscellaneousLines(options, variables));
