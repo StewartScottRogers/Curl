@@ -46,3 +46,4 @@ In Curl.Networking.UnitLibrary (TcpConnector and its TLS step), record the peer 
 ## Log
 
 - 2026-12-02: Created.
+- 2026-12-03: Backlog -> Doing. Criteria at claim: deb7ee6a fec37b0e 1fd5de8c 28346828.
