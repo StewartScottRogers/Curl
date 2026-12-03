@@ -53,6 +53,25 @@ public sealed class SmtpProtocolHandlerSaslAuthErrorTests
     }
 
     [TestMethod]
+    public async Task ExecuteAsync_ExchangeFailsWithAnInfoLine_WritesItThenFailsWithAuthError()
+    {
+        // BL-6230: curl 8.23.0 (SSPI) writes the type-3 failure line, then ends with exit 94.
+        const string InfoLine = "NTLM handshake failure (type-3 message): Status=0x80090302\n";
+        var sasl = new RejectingSaslAuthenticator("NTLM", infoLine: InfoLine);
+        var events = new RecordingTransferEvents();
+
+        SmtpRun run = await SmtpRun.ExecuteAsync(
+            Diagnostics,
+            new TransferContext { Url = CurlUrl.Parse(Url), Output = Stream.Null, Credentials = new NetworkCredential("user", "pencil"), Events = events },
+            new ScriptedConnection(Encoding.Latin1.GetBytes("220 localhost ESMTP\r\n250-localhost\r\n250 AUTH NTLM\r\n334 \r\n235 ok\r\n")),
+            sasl);
+
+        Diagnostics.Act("transcript", string.Join(" | ", events.Transcript));
+        Assert.AreEqual(TransferResult.Failure(CurlExitCode.AuthError, "An authentication function returned an error"), run.Result);
+        CollectionAssert.Contains(events.Transcript, "* " + InfoLine);
+    }
+
+    [TestMethod]
     [DataRow(false, "EHLO x\r\nAUTH GSSAPI\r\n", DisplayName = "Without --sasl-ir: AUTH GSSAPI, 334, then (94)")]
     [DataRow(true, "EHLO x\r\n", DisplayName = "--sasl-ir: no AUTH, then (94)")]
     public async Task ExecuteAsync_ExchangeCannotMakeItsInitialResponse_FailsWithAuthErrorSendingNothingMore(bool saslInitialResponse, string expectedSent)

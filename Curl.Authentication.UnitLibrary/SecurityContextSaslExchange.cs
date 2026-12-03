@@ -88,7 +88,7 @@ internal sealed class SecurityContextSaslExchange(string mechanism, ISecurityCon
 
         if (!context.IsCompleted)
         {
-            byte[]? token = await StepAsync(challenge, cancellationToken).ConfigureAwait(false);
+            byte[]? token = await StepAnsweringChallengeAsync(challenge, cancellationToken).ConfigureAwait(false);
             FinishUnless(token is not null && securityLayerAuthorizationIdentity is not null);
             return token;
         }
@@ -121,12 +121,36 @@ internal sealed class SecurityContextSaslExchange(string mechanism, ISecurityCon
         _ => null,
     };
 
+    private async ValueTask<byte[]?> StepAnsweringChallengeAsync(ReadOnlyMemory<byte> challenge, CancellationToken cancellationToken)
+    {
+        SecurityContextStep step = await StepOnAsync(challenge, cancellationToken).ConfigureAwait(false);
+        byte[]? token = step.Status is SecurityContextStatus.ContinueNeeded or SecurityContextStatus.Completed ? step.Token : null;
+        ThrowIfSspiNtlmType3Failed(step, token);
+        return token;
+    }
+
+    // Windows SSPI that cannot make the Type 3 message ends the transfer with exit 94 after the
+    // -v line, as curl 8.23.0's Curl_auth_create_ntlm_type3_message does (BL-6230); curl's own
+    // NTLM and the other mechanisms keep their answer.
+    private void ThrowIfSspiNtlmType3Failed(SecurityContextStep step, byte[]? token)
+    {
+        if (token is null && securityLayerAuthorizationIdentity is null && wordsFailuresAsSspi && context is not HandBuiltNtlmSecurityContext)
+        {
+            throw new SaslAuthenticationFailedException(CurlExitCode.AuthError, AuthErrorMessage, NtlmHandshakeLines.Type3Failure(step.Status));
+        }
+    }
+
     private async ValueTask<byte[]?> StepAsync(ReadOnlyMemory<byte> incomingToken, CancellationToken cancellationToken)
     {
+        SecurityContextStep step = await StepOnAsync(incomingToken, cancellationToken).ConfigureAwait(false);
+        return step.Status is SecurityContextStatus.ContinueNeeded or SecurityContextStatus.Completed ? step.Token : null;
+    }
+
+    private async ValueTask<SecurityContextStep> StepOnAsync(ReadOnlyMemory<byte> incomingToken, CancellationToken cancellationToken)
+    {
         SecurityContextStep step = await context.NextTokenAsync(incomingToken, cancellationToken).ConfigureAwait(false);
-        bool answered = step.Status is SecurityContextStatus.ContinueNeeded or SecurityContextStatus.Completed;
-        FinishUnless(answered);
-        return answered ? step.Token : null;
+        FinishUnless(step.Status is SecurityContextStatus.ContinueNeeded or SecurityContextStatus.Completed);
+        return step;
     }
 
     private void FinishUnless(bool goesOn)

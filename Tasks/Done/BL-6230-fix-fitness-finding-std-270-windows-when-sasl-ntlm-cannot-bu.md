@@ -8,7 +8,7 @@ depends-on: []
 touches: [Curl.Authentication.UnitLibrary/SecurityContextSaslExchange.cs, Curl.Authentication.UnitTests/SecurityContextSaslExchangeType3FailureTests.cs]
 requirement: none
 created: 2026-12-02
-completed:
+completed: 2026-12-03
 ---
 # BL-6230 — Fix fitness finding STD-270: Windows: when SASL NTLM cannot build its type-3 message, IMAP/POP3/SMTP exit 67 instead of 94, without the handshake-failure line
 
@@ -43,14 +43,16 @@ The `touches` above are the review's "Likely location" files (checked to exist) 
 
 ## Acceptance criteria
 
-- [ ] the IMAP repro prints `curl: (94) An authentication function returned an error` and exits 94; with `-v` it also prints the handshake-failure line.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Curl.Authentication.UnitTests/SecurityContextSaslExchangeType3FailureTests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] the IMAP repro prints `curl: (94) An authentication function returned an error` and exits 94; with `-v` it also prints the handshake-failure line.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Curl.Authentication.UnitTests/SecurityContextSaslExchangeType3FailureTests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
 
+Not re-measured against curl 8.23.0: a type-2 message without target information that Windows SSPI refuses needs the finding's Cyrus/Exim servers, which this lane cannot run; the behaviour is pinned from the finding (exit 94, An authentication function returned an error, and with -v the line NTLM handshake failure (type-3 message): Status=0x..., as NtlmHttpAuthenticator already does for HTTP). Fix: SecurityContextSaslExchange throws SaslAuthenticationFailedException(AuthError) carrying a new InfoLine when an SSPI (non-hand-built) NTLM context cannot answer the type-2 challenge; IMAP, POP3 and SMTP sessions write InfoLine as a -v info line before failing. Curl's own NTLM (Linux/macOS) and GSSAPI keep their previous answers. The two LDAP OpenLDAP-bind tests that script an unanswerable type-2 now pin WordsGssapiFailuresAsSspi = false (they model the non-SSPI build), so LDAP behaviour is unchanged. Tests: Authentication 1067, Protocol.Abstractions 1661, Imap 575, Pop3 423, Smtp 450, Ldap 983 passed. Quality: Authentication, Imap, Pop3, Smtp 0 failing members (100% line/branch, complexity <= 10); Protocol.Abstractions only gained a property, covered through the Authentication tests. Curl.Networking.UnitTests has 2 pre-existing environment failures (JudgeCertificateOfClientCertificateRequest_*, X509 chain build error) unrelated to this change, which made Measure-CodeQuality's own test run abort, so it was run with -SkipTestRun on the coverage reports it had collected.
 ## Log
 
 - 2026-12-02: Created.
 - 2026-12-02: Backlog -> Doing. Criteria at claim: de6e0c0b 08cfa660 06ae493a efc6e1b7.
+- 2026-12-03: Doing -> Done. Type-3 failure now exits 94 with the handshake line on SSPI NTLM

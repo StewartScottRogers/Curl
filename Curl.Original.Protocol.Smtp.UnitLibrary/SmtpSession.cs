@@ -104,6 +104,11 @@ internal sealed class SmtpSession(
         catch (SaslAuthenticationFailedException failure)
         {
             // Nothing more is sent, not even QUIT, as curl's Schannel build does (BL-781).
+            if (failure.InfoLine is { } infoLine)
+            {
+                context.Events.ReportInfo(infoLine);
+            }
+
             return TransferResult.Failure(failure.ExitCode, failure.Message);
         }
 

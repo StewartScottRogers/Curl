@@ -12,7 +12,8 @@ namespace Curl.Original.Protocol.Imap.Fakes;
 /// </summary>
 /// <param name="mechanism">The one mechanism this authenticator can use.</param>
 /// <param name="failsInitialResponse">Whether the exchange fails when asked for its initial response.</param>
-public sealed class RejectingSaslAuthenticator(string mechanism, bool failsInitialResponse = false) : ISaslAuthenticator
+/// <param name="infoLine">The <c>-v</c> info line the exchange's failure to answer a challenge carries, or <see langword="null" /> for none.</param>
+public sealed class RejectingSaslAuthenticator(string mechanism, bool failsInitialResponse = false, string? infoLine = null) : ISaslAuthenticator
 {
     /// <summary>Gets every challenge handed to the exchange, in order.</summary>
     public List<byte[]> Challenges { get; } = [];
@@ -21,6 +22,8 @@ public sealed class RejectingSaslAuthenticator(string mechanism, bool failsIniti
     public int InitialResponsesAsked { get; private set; }
 
     private bool FailsInitialResponse => failsInitialResponse;
+
+    private string? InfoLine => infoLine;
 
     /// <inheritdoc />
     public string? ChooseMechanism(SaslRequest request, IReadOnlyList<string> offeredMechanisms) =>
@@ -44,7 +47,7 @@ public sealed class RejectingSaslAuthenticator(string mechanism, bool failsIniti
         public ValueTask<byte[]?> RespondAsync(ReadOnlyMemory<byte> challenge, CancellationToken cancellationToken)
         {
             owner.Challenges.Add(challenge.ToArray());
-            throw new SaslAuthenticationFailedException(CurlExitCode.AuthError, "An authentication function returned an error");
+            throw new SaslAuthenticationFailedException(CurlExitCode.AuthError, "An authentication function returned an error", owner.InfoLine);
         }
     }
 }

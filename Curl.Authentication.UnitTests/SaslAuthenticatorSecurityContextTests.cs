@@ -280,7 +280,7 @@ public sealed class SaslAuthenticatorSecurityContextTests
         diagnostics.Bytes("scripted Type 1", Type1);
         diagnostics.Bytes("server Type 2", "bad"u8);
         ScriptedSecurityContext context = new(new(SecurityContextStatus.ContinueNeeded, Type1), new(SecurityContextStatus.MalformedToken, []));
-        ISaslExchange exchange = Authenticator(new ScriptedSecurityContextFactory(context)).Begin("NTLM", Request(new NetworkCredential("u", "p")));
+        ISaslExchange exchange = new SaslAuthenticator(Windows1252, new ScriptedSecurityContextFactory(context)) { WordsGssapiFailuresAsSspi = false }.Begin("NTLM", Request(new NetworkCredential("u", "p")));
         await exchange.GetInitialResponseAsync(CancellationToken.None);
 
         byte[]? answer = await exchange.RespondAsync("bad"u8.ToArray(), CancellationToken.None);
@@ -505,7 +505,7 @@ public sealed class SaslAuthenticatorSecurityContextTests
         diagnostics.Arrange("credential", "u:p");
         diagnostics.Bytes("scripted Type 1", Type1);
         diagnostics.Bytes("server Type 2", Type2);
-        ISaslExchange exchange = Authenticator(new ScriptedSecurityContextFactory(context)).Begin("NTLM", Request(new NetworkCredential("u", "p")));
+        ISaslExchange exchange = new SaslAuthenticator(Windows1252, new ScriptedSecurityContextFactory(context)) { WordsGssapiFailuresAsSspi = false }.Begin("NTLM", Request(new NetworkCredential("u", "p")));
 
         byte[]? initial = await exchange.GetInitialResponseAsync(CancellationToken.None);
         byte[]? answer = await exchange.RespondAsync(Type2, CancellationToken.None);

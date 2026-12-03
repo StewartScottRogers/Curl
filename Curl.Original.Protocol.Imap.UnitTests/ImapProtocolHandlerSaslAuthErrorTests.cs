@@ -47,6 +47,24 @@ public sealed class ImapProtocolHandlerSaslAuthErrorTests
     }
 
     [TestMethod]
+    public async Task ExecuteAsync_ExchangeFailsWithAnInfoLine_WritesItThenFailsWithAuthError()
+    {
+        // BL-6230: curl 8.23.0 (SSPI) writes the type-3 failure line, then ends with exit 94.
+        const string InfoLine = "NTLM handshake failure (type-3 message): Status=0x80090302\n";
+        var sasl = new RejectingSaslAuthenticator("NTLM", infoLine: InfoLine);
+        var events = new RecordingTransferEvents();
+
+        ImapRun run = await ImapRun.ExecuteAsync(
+            new TransferContext { Url = CurlUrl.Parse(Url), Output = Stream.Null, Credentials = new NetworkCredential("user", "pencil"), Events = events },
+            new ScriptedConnection(Encoding.Latin1.GetBytes("* OK ready\r\n* CAPABILITY IMAP4rev1 AUTH=NTLM\r\nA001 OK done\r\n+ \r\nA002 NO failed\r\n")),
+            sasl);
+
+        Diagnostics.Act("transcript", DiagnosticText.Lines(events.Transcript));
+        Assert.AreEqual(TransferResult.Failure(CurlExitCode.AuthError, "An authentication function returned an error"), run.Result);
+        CollectionAssert.Contains(events.Transcript, "* " + InfoLine);
+    }
+
+    [TestMethod]
     public async Task ExecuteAsync_OkBeforeTheNtlmTypeTwo_FailsWithLoginDeniedSendingNothingMore()
     {
         var sasl = new RankedSaslAuthenticator(("NTLM", Encoding.Latin1.GetBytes("T1"), [Encoding.Latin1.GetBytes("T3")]));

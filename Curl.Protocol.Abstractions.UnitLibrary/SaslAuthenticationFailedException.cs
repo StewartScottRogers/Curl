@@ -17,11 +17,23 @@ public sealed class SaslAuthenticationFailedException : Exception
     /// </summary>
     /// <param name="exitCode">The exit code curl ends the transfer with.</param>
     /// <param name="message">The message curl prints for it.</param>
-    public SaslAuthenticationFailedException(CurlExitCode exitCode, string message)
+    /// <param name="infoLine">
+    /// The <c>-v</c> info line curl writes before it fails the transfer, or <see langword="null" />
+    /// for none; the handler writes it as an info line.
+    /// </param>
+    public SaslAuthenticationFailedException(CurlExitCode exitCode, string message, string? infoLine = null)
         : base(message)
     {
         ExitCode = exitCode;
+        InfoLine = infoLine;
     }
+
+    /// <summary>
+    /// Gets the <c>-v</c> info line curl writes before it fails the transfer, such as
+    /// <c>NTLM handshake failure (type-3 message): Status=0x80090302</c>; <see langword="null" />
+    /// when curl writes none.
+    /// </summary>
+    public string? InfoLine { get; }
 
     /// <summary>Gets the exit code curl ends the transfer with.</summary>
     public CurlExitCode ExitCode { get; }

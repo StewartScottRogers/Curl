@@ -407,7 +407,7 @@ public sealed class LdapOpenLdapSaslBindMechanismTests
                 ? new(connector, LdapDialect.OpenLdap, tokens)
                 : new(connector, LdapDialect.OpenLdap, tokens)
                 {
-                    SaslAuthenticator = Contexts is null ? new SaslAuthenticator(Encoding.UTF8) : new SaslAuthenticator(Encoding.UTF8, Contexts),
+                    SaslAuthenticator = Contexts is null ? new SaslAuthenticator(Encoding.UTF8) : new SaslAuthenticator(Encoding.UTF8, Contexts) { WordsGssapiFailuresAsSspi = false },
                 };
             var context = new TransferContext
             {
