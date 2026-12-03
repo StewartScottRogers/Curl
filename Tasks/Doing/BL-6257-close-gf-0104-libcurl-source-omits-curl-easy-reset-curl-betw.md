@@ -46,3 +46,4 @@ In Curl.Cli.UnitLibrary/LibcurlSourceCode.cs, make BodyLines write '  curl_easy_
 ## Log
 
 - 2026-12-02: Created.
+- 2026-12-02: Backlog -> Doing. Criteria at claim: 3d28bf2c a14b3236 1fd5de8c 28346828.
