@@ -140,10 +140,17 @@ internal sealed class MultiCallbackQueue
         }
     }
 
-    /// <summary>One queued callback, taken once: by the perform that runs it, or by its own thread when cancelled.</summary>
+    /// <summary>
+    /// One queued callback, taken once: by the perform that runs it, or by its own thread when cancelled. Its thread
+    /// waits on a task, not on an event: that thread is usually a thread-pool thread, and the perform that runs the
+    /// callback usually needs one too, so the pool must see the wait as blocking and add a thread for it. Blocked on
+    /// a <see cref="ManualResetEventSlim" /> it saw nothing and added a thread only every half second or slower, and
+    /// the HTTP/2 multi upstream cases stalled past 20 seconds on a four-core runner (BL-6294).
+    /// </summary>
     private sealed class QueuedCallback(Action run)
     {
-        private readonly ManualResetEventSlim ran = new();
+        // Continuations run on the perform's thread: completing them through the pool would wait for a thread too.
+        private readonly TaskCompletionSource ran = new();
         private int taken;
 
         public ExceptionDispatchInfo? Failure { get; private set; }
@@ -165,7 +172,7 @@ internal sealed class MultiCallbackQueue
             }
             finally
             {
-                ran.Set();
+                ran.SetResult();
             }
         }
 
@@ -174,7 +181,7 @@ internal sealed class MultiCallbackQueue
         {
             try
             {
-                ran.Wait(cancellationToken);
+                ran.Task.WaitAsync(cancellationToken).GetAwaiter().GetResult();
                 return true;
             }
             catch (OperationCanceledException)
@@ -184,7 +191,7 @@ internal sealed class MultiCallbackQueue
                     return false;
                 }
 
-                ran.Wait(CancellationToken.None);
+                ran.Task.GetAwaiter().GetResult();
                 return true;
             }
         }

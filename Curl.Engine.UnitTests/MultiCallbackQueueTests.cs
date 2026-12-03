@@ -261,6 +261,41 @@ public sealed class MultiCallbackQueueTests
         return !busy.IsCancellationRequested;
     }
 
+    // A transfer asking for a callback blocks its thread-pool thread until a perform runs the callback, and the
+    // perform runs on the pool too. Blocked on an event the pool could not see, more callers than it had threads
+    // were started only as its starvation check added one thread every half second or slower, so the HTTP/2 multi
+    // upstream cases stalled past 20 seconds on a four-core runner (BL-6294). Seen as blocking, they are started at once.
+    [TestMethod]
+    [DoNotParallelize]
+    public async Task Run_MoreCallersOnThePoolThanItHasThreads_ThePoolStartsThemAllSoonAndThePerformRunsEach()
+    {
+        MultiCallbackQueue queue = new();
+        ThreadPool.GetMinThreads(out int startedAtOnce, out _);
+        int callerCount = Math.Max(ThreadPool.ThreadCount, startedAtOnce) + StarvedCallers;
+        var elapsed = System.Diagnostics.Stopwatch.StartNew();
+        Task<int>[] callers = [.. Enumerable.Range(0, callerCount).Select(_ => Task.Run(() => queue.Run(() => 1, CancellationToken.None)))];
+        Task perform = Task.Run(async () =>
+        {
+            while (!Task.WhenAll(callers).IsCompleted)
+            {
+                queue.RunQueued();
+                await Task.Yield();
+            }
+        });
+
+        await perform.WaitAsync(Limit);
+        elapsed.Stop();
+
+        Assert.AreEqual(callerCount, (await Task.WhenAll(callers)).Sum());
+        Assert.IsLessThan(StarvedCallersLimit, elapsed.Elapsed, $"{callerCount} callers took {elapsed.Elapsed.TotalSeconds:0.0} s: the pool did not see them blocked");
+    }
+
+    // Callers beyond the threads the pool has or starts without waiting: unseen, each needs a starvation step of
+    // half a second or more, 8 seconds or more in all.
+    private const int StarvedCallers = 16;
+
+    private static readonly TimeSpan StarvedCallersLimit = TimeSpan.FromSeconds(6);
+
     // One work item that queues itself again on the pool's shared queue until the load is cancelled.
     private static void KeepThePoolBusy(CancellationToken busy) => ThreadPool.UnsafeQueueUserWorkItem(
         static token =>
