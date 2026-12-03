@@ -43,7 +43,7 @@ Data Lake Storage Gen2 (`abfs://`, `abfss://`) has its own matrix: [AzureStorage
 
 ## Request methods
 
-`az://` sends only the methods its operations need: GET to download or list, and with `-T` PUT (Put Blob, Put Block, Put Block List); `abfs://` and `abfss://` behave the same. `-X GET` without `-T` and `-X PUT` with it are accepted, since they name what is sent anyway. `-I`/`--head` and every other `-X` (`DELETE`, `HEAD`, `POST`, ...) fail with exit 4 and `az:// does not support ...` before any connection, so a destructive method is never reported done while a GET was sent instead (ADR-1249, `AzureStorageRequestMethodTests`).
+`az://` sends only the methods its operations need: GET to download or list, and with `-T` PUT (Put Blob, Put Block, Put Block List); `abfs://` and `abfss://` behave the same. `-X GET` without `-T` and `-X PUT` with it are accepted, since they name what is sent anyway. `-I`/`--head` and every other `-X` (`DELETE`, `HEAD`, `POST`, ...) fail with exit 4 and `az:// does not support ...` before any connection, so a destructive method is never reported done while a GET was sent instead (ADR-1249, `AzureStorageRequestMethodTests`). `-d`, `--data-binary`, `-F` and `--json` fail the same way with a message naming `-T`, since no request body is sent (ADR-1533, `AzureStorageRequestBodyOptionRefusalTests`).
 
 ## URL port
 

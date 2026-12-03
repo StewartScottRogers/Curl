@@ -3,7 +3,7 @@ using Curl.Protocol.Abstractions;
 namespace Curl.Extended.Protocol.S3.Client;
 
 /// <summary>
-/// Refuses the request methods an <c>s3://</c> transfer cannot send (ADR-1249): <c>-I</c>/<c>--head</c>, and a
+/// Refuses the request methods an <c>s3://</c> transfer cannot send, and any request body from <c>-d</c>, <c>-F</c> or <c>--json</c> (ADR-1249, ADR-1533): <c>-I</c>/<c>--head</c>, and a
 /// <c>-X</c> other than <c>GET</c> without <c>-T</c> or <c>PUT</c> with it, so a <c>-X DELETE</c> never downloads instead.
 /// </summary>
 internal static class S3RequestMethod
@@ -22,8 +22,8 @@ internal static class S3RequestMethod
         }
 
         string[] sends = context.Upload is null ? ["GET", "DELETE"] : ["PUT"];
-        return context.Http?.CustomMethod is { } method && !sends.Contains(method)
+        return (context.Http?.CustomMethod is { } method && !sends.Contains(method)
             ? $"{context.Url.Scheme}:// does not support -X {method}; it sends only GET, DELETE with -X DELETE, or PUT with -T"
-            : null;
+            : null) ?? RequestBodyOptionRefusal.RefusalOf(context);
     }
 }

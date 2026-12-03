@@ -53,4 +53,4 @@ Authentication Specification).
 
 ## Request methods
 
-`oci://` sends only the methods its operations need: GET to pull, and with `-T` the push's HEAD, POST, PUT and PATCH. `-X GET` without `-T` and `-X PUT` with it are accepted, since they name what is sent anyway. `-I`/`--head` and every other `-X` (`DELETE`, `HEAD`, `POST`, ...) fail with exit 4 and `oci:// does not support ...` before any connection, so a destructive method is never reported done while a GET was sent instead (ADR-1238, `OciRegistryRequestMethodTests`).
+`oci://` sends only the methods its operations need: GET to pull, and with `-T` the push's HEAD, POST, PUT and PATCH. `-X GET` without `-T` and `-X PUT` with it are accepted, since they name what is sent anyway. `-I`/`--head` and every other `-X` (`DELETE`, `HEAD`, `POST`, ...) fail with exit 4 and `oci:// does not support ...` before any connection, so a destructive method is never reported done while a GET was sent instead (ADR-1238, `OciRegistryRequestMethodTests`). `-d`, `--data-binary`, `-F` and `--json` fail the same way with a message naming `-T`, since no request body is sent (ADR-1533, `OciRegistryRequestBodyOptionRefusalTests`).

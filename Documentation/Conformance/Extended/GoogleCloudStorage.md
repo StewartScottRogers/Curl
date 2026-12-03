@@ -34,4 +34,4 @@ An object download sends `-C <offset>` above 0 as `Range: bytes=<offset>-` and o
 
 ## Request methods
 
-`gs://` sends only the methods its operations need: GET to download or list, and with `-T` PUT. `-X GET` without `-T` and `-X PUT` with it are accepted, since they name what is sent anyway. `-I`/`--head` and every other `-X` (`DELETE`, `HEAD`, `POST`, ...) fail with exit 4 and `gs:// does not support ...` before any connection, so a destructive method is never reported done while a GET was sent instead (ADR-1249, `GcsRequestMethodTests`).
+`gs://` sends only the methods its operations need: GET to download or list, and with `-T` PUT. `-X GET` without `-T` and `-X PUT` with it are accepted, since they name what is sent anyway. `-I`/`--head` and every other `-X` (`DELETE`, `HEAD`, `POST`, ...) fail with exit 4 and `gs:// does not support ...` before any connection, so a destructive method is never reported done while a GET was sent instead (ADR-1249, `GcsRequestMethodTests`). `-d`, `--data-binary`, `-F` and `--json` fail the same way with a message naming `-T`, since no request body is sent (ADR-1533, `GoogleCloudStorageRequestBodyOptionRefusalTests`).
