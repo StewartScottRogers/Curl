@@ -18,7 +18,7 @@ public sealed class Cgr147Tests
     public async Task PerformAsync_OfAnEasyHandleStillInAMultiHandle_AnswersFailedInit()
     {
         await using ManagedCurlEngine engine = new();
-        await using CurlMulti multi = new(engine.CreateMulti());
+        await using CurlMulti multi = new(engine.CreateMulti(), () => new Libcurl.UnitTests.Easy.FakeEasyTransfer());
         using CurlEasy easy = new(engine.CreateEasy(), EasyOptionDispatch.Default);
         Assert.AreEqual(CurlMultiCode.Ok, multi.AddHandle(easy));
         DateTime deadline = DateTime.UtcNow.AddSeconds(60);

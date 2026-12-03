@@ -16,7 +16,7 @@ public sealed class CurlMultiTests
     public async Task AddHandle_AddsTheEasyHandlesTransferToTheEngine()
     {
         var engine = new FakeMultiTransfer();
-        await using var multi = new CurlMulti(engine);
+        await using var multi = new CurlMulti(engine, () => new FakeEasyTransfer());
         var transfer = new FakeEasyTransfer();
         using var easy = NewEasy(transfer);
 
@@ -29,7 +29,7 @@ public sealed class CurlMultiTests
     public async Task AddHandle_AHandleAddedAlready_AnswersAddedAlreadyWithoutAskingTheEngine()
     {
         var engine = new FakeMultiTransfer();
-        await using var multi = new CurlMulti(engine);
+        await using var multi = new CurlMulti(engine, () => new FakeEasyTransfer());
         using var easy = NewEasy(new FakeEasyTransfer());
         multi.AddHandle(easy);
 
@@ -42,7 +42,7 @@ public sealed class CurlMultiTests
     public async Task AddHandle_TheEngineRefuses_AnswersItsCodeAndHoldsNothing()
     {
         var engine = new FakeMultiTransfer { AddResult = CurlMultiCode.AddedAlready };
-        await using var multi = new CurlMulti(engine);
+        await using var multi = new CurlMulti(engine, () => new FakeEasyTransfer());
         using var easy = NewEasy(new FakeEasyTransfer());
 
         Assert.AreEqual(CurlMultiCode.AddedAlready, multi.AddHandle(easy));
@@ -56,7 +56,7 @@ public sealed class CurlMultiTests
     public async Task AddHandle_ANullOrCleanedUpHandle_AnswersBadEasyHandle()
     {
         var engine = new FakeMultiTransfer();
-        await using var multi = new CurlMulti(engine);
+        await using var multi = new CurlMulti(engine, () => new FakeEasyTransfer());
         var easy = NewEasy(new FakeEasyTransfer());
         easy.Dispose();
 
@@ -70,7 +70,7 @@ public sealed class CurlMultiTests
     public async Task RemoveHandle_RemovesTheTransferSoItCanBeAddedAgain()
     {
         var engine = new FakeMultiTransfer();
-        await using var multi = new CurlMulti(engine);
+        await using var multi = new CurlMulti(engine, () => new FakeEasyTransfer());
         var transfer = new FakeEasyTransfer();
         using var easy = NewEasy(transfer);
         multi.AddHandle(easy);
@@ -86,7 +86,7 @@ public sealed class CurlMultiTests
     public async Task RemoveHandle_TheEngineRefuses_AnswersItsCodeAndKeepsTheHandle()
     {
         var engine = new FakeMultiTransfer { RemoveResult = CurlMultiCode.BadEasyHandle };
-        await using var multi = new CurlMulti(engine);
+        await using var multi = new CurlMulti(engine, () => new FakeEasyTransfer());
         using var easy = NewEasy(new FakeEasyTransfer());
         multi.AddHandle(easy);
 
@@ -99,7 +99,7 @@ public sealed class CurlMultiTests
     public async Task RemoveHandle_ANullOrCleanedUpHandle_AnswersBadEasyHandle()
     {
         var engine = new FakeMultiTransfer();
-        await using var multi = new CurlMulti(engine);
+        await using var multi = new CurlMulti(engine, () => new FakeEasyTransfer());
         var easy = NewEasy(new FakeEasyTransfer());
         easy.Dispose();
 
@@ -113,7 +113,7 @@ public sealed class CurlMultiTests
     public async Task PerformAsync_AnswersTheEnginesCodeAndRunningCountAndPassesTheToken()
     {
         var engine = new FakeMultiTransfer { PerformResult = (CurlMultiCode.Ok, 2) };
-        await using var multi = new CurlMulti(engine);
+        await using var multi = new CurlMulti(engine, () => new FakeEasyTransfer());
         using var source = new CancellationTokenSource();
 
         var (code, running) = await multi.PerformAsync(source.Token);
@@ -127,7 +127,7 @@ public sealed class CurlMultiTests
     public async Task InfoRead_MapsEachMessageToTheAddedEasyHandleThenAnswersNull()
     {
         var engine = new FakeMultiTransfer();
-        await using var multi = new CurlMulti(engine);
+        await using var multi = new CurlMulti(engine, () => new FakeEasyTransfer());
         var first = new FakeEasyTransfer();
         var second = new FakeEasyTransfer();
         using var firstEasy = NewEasy(first);
@@ -153,7 +153,7 @@ public sealed class CurlMultiTests
     public async Task DisposeAsync_DisposesTheEngineTransferOnceAndRefusesLaterCalls()
     {
         var engine = new FakeMultiTransfer();
-        var multi = new CurlMulti(engine);
+        var multi = new CurlMulti(engine, () => new FakeEasyTransfer());
         using var easy = NewEasy(new FakeEasyTransfer());
 
         await multi.DisposeAsync();

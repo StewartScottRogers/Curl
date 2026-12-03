@@ -89,7 +89,7 @@ public sealed class CurlMultiPollBusyWaitTests
             : multi.WaitAsync(Memory<CurlWaitSocket>.Empty, waitMilliseconds);
 
     private static CurlMulti NewMulti() =>
-        new(new ManagedMultiTransfer(new ConcurrentDictionary<IEasyTransfer, ManagedMultiTransfer>(ReferenceEqualityComparer.Instance), TimeProvider.System, SocketWaitPoller.Instance, () => ValueTask.CompletedTask, _ => ValueTask.CompletedTask, () => { }));
+        new(new ManagedMultiTransfer(new ConcurrentDictionary<IEasyTransfer, ManagedMultiTransfer>(ReferenceEqualityComparer.Instance), TimeProvider.System, SocketWaitPoller.Instance, () => ValueTask.CompletedTask, _ => ValueTask.CompletedTask, () => { }), () => new Libcurl.UnitTests.Easy.FakeEasyTransfer());
 
     private static CurlEasy TimedEasy(long timeoutMilliseconds)
     {

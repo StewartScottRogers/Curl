@@ -21,7 +21,7 @@ public sealed class Cgr012Tests
     {
         await using ManagedCurlEngine engine = new();
         IMultiTransfer engineMulti = engine.CreateMulti();
-        CurlMulti multi = new(engineMulti);
+        CurlMulti multi = new(engineMulti, () => new Libcurl.UnitTests.Easy.FakeEasyTransfer());
         CleaningUpEasyTransfer transfer = new(multi);
         engineMulti.Add(transfer);
 
@@ -49,7 +49,7 @@ public sealed class Cgr012Tests
     public async Task CleanupAsync_OutsideEveryCallback_AnswersOkThenBadHandle()
     {
         FakeMultiTransfer engineMulti = new();
-        CurlMulti multi = new(engineMulti);
+        CurlMulti multi = new(engineMulti, () => new Libcurl.UnitTests.Easy.FakeEasyTransfer());
 
         CurlMultiCode first = await multi.CleanupAsync();
         CurlMultiCode second = await multi.CleanupAsync();

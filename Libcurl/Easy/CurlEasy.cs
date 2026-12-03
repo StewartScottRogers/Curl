@@ -45,6 +45,32 @@ public sealed partial class CurlEasy : IDisposable, IAsyncDisposable
         this.allocations = allocations ?? EasyAllocations.None;
     }
 
+    /// <summary>
+    /// Wraps the engine's <paramref name="transfer"/> as a multi handle's own internal handle (libcurl's <c>admin</c> handle), which
+    /// <see cref="Multi.CurlMulti"/>'s <c>CURLMNOTIFY_INFO_READ</c> notification hands the application (<see cref="IsInternal"/>).
+    /// </summary>
+    /// <param name="transfer">The engine's easy transfer; only <see cref="ReleaseInternalAsync"/> disposes it.</param>
+    /// <returns>The internal handle.</returns>
+    internal static CurlEasy ForInternalUse(IEasyTransfer transfer) =>
+        new(transfer, EasyOptionDispatch.Default) { IsInternal = true };
+
+    /// <summary>
+    /// Whether this is a multi handle's own internal handle (<c>CURLMNOTIFY_INFO_READ</c>'s <c>easy</c>), not one the application made:
+    /// <see cref="SetOption"/> answers <see cref="CurlCode.BadFunctionArgument"/>, <see cref="Dispose"/> and <see cref="DisposeAsync"/>
+    /// do nothing and <see cref="Multi.CurlMulti"/> neither adds nor removes it, as libcurl 8.23.0 refuses an internal handle in each.
+    /// </summary>
+    public bool IsInternal { get; private init; }
+
+    /// <summary>Cleans an internal handle up, which <see cref="DisposeAsync"/> leaves to the multi handle that owns it.</summary>
+    /// <returns>A task that completes once the engine's transfer is disposed.</returns>
+    internal async ValueTask ReleaseInternalAsync()
+    {
+        if (Interlocked.Exchange(ref cleanedUp, 1) == 0)
+        {
+            await transfer.DisposeAsync().ConfigureAwait(false);
+        }
+    }
+
     /// <summary>The handle's <c>curl_global_init_mem</c> allocations, which <c>curl_easy_escape</c> adds to.</summary>
     internal EasyAllocations Allocations => allocations;
 
@@ -71,6 +97,11 @@ public sealed partial class CurlEasy : IDisposable, IAsyncDisposable
     public CurlCode SetOption(CurlOption option, object? value)
     {
         var live = LiveTransfer();
+        if (IsInternal)
+        {
+            return CurlCode.BadFunctionArgument;
+        }
+
         var options = live.Options;
         var code = dispatch.SetOption(ref options, option, value);
         if (code == CurlCode.Ok)
@@ -274,11 +305,11 @@ public sealed partial class CurlEasy : IDisposable, IAsyncDisposable
     /// </summary>
     public void Dispose() => DisposeAsync().AsTask().GetAwaiter().GetResult();
 
-    /// <summary><c>curl_easy_cleanup</c>: disposes the engine's transfer. A second cleanup does nothing.</summary>
+    /// <summary><c>curl_easy_cleanup</c>: disposes the engine's transfer. A second cleanup does nothing, and neither does one of an <see cref="IsInternal"/> handle.</summary>
     /// <returns>A task that completes once the transfer is disposed.</returns>
     public async ValueTask DisposeAsync()
     {
-        if (Interlocked.Exchange(ref cleanedUp, 1) != 0)
+        if (IsInternal || Interlocked.Exchange(ref cleanedUp, 1) != 0)
         {
             return;
         }

@@ -64,7 +64,7 @@ public sealed class CurlMultiWaitFirstPerformTests
             : multi.WaitAsync(Memory<CurlWaitSocket>.Empty, 10_000);
 
     private static CurlMulti NewMulti() =>
-        new(new ManagedMultiTransfer(new ConcurrentDictionary<IEasyTransfer, ManagedMultiTransfer>(ReferenceEqualityComparer.Instance), TimeProvider.System, SocketWaitPoller.Instance, () => ValueTask.CompletedTask, _ => ValueTask.CompletedTask, () => { }));
+        new(new ManagedMultiTransfer(new ConcurrentDictionary<IEasyTransfer, ManagedMultiTransfer>(ReferenceEqualityComparer.Instance), TimeProvider.System, SocketWaitPoller.Instance, () => ValueTask.CompletedTask, _ => ValueTask.CompletedTask, () => { }), () => new Libcurl.UnitTests.Easy.FakeEasyTransfer());
 
     /// <summary>A transfer whose perform ends only when it is cancelled, like one waiting on a slow body.</summary>
     private sealed class NeverEndingTransfer : IEasyTransfer

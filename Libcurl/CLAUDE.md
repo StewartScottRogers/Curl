@@ -156,6 +156,11 @@ seam has no `fdset`. `Multi/Sockets` has `SocketActionAsync`
 internal `SetSocketFunction` and `SetTimerFunction`, which `SetOption` calls for a `SOCKETFUNCTION` or
 `TIMERFUNCTION` value of Libcurl's own `CurlMultiSocketCallback` (given the added `CurlEasy`) or
 `CurlMultiTimerCallback` (given the `CurlMulti`): they wrap it into the seam's delegate (ADR-0588).
+`Multi/Settings` also has `CurlMultiNotifyCallback`, which `SetOption` takes for a `NOTIFYFUNCTION` value: it is given the
+`CurlMulti`, the notification and the application's `CurlEasy` (for `EasyDone`) or the multi handle's own internal
+`CurlEasy` (for `InfoRead`, `IsInternal`: `SetOption` answers `BadFunctionArgument`, cleanup does nothing, `AddHandle` and
+`RemoveHandle` answer `BadEasyHandle`; `CurlMulti` makes it over `CurlLibrary`'s engine on the first notification and releases it
+at cleanup, ADR-1537).
 
 `Share` holds `CurlShare`, the share handle `CurlLibrary.ShareInit` (`curl_share_init`) returns over
 the engine's `IShareHandle`, and `CurlShareOption` (ADR-0581). `SetOption` is `curl_share_setopt`:

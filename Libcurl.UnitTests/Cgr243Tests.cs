@@ -17,7 +17,7 @@ public sealed class Cgr243Tests
     [DataRow(21)]
     public async Task SetOption_ResolveThreadsMaxOrQuickExit_AnswersOk(int option)
     {
-        await using var multi = new CurlMulti(new SettingsFakeMultiTransfer());
+        await using var multi = new CurlMulti(new SettingsFakeMultiTransfer(), () => new Libcurl.UnitTests.Easy.FakeEasyTransfer());
 
         Assert.AreEqual(CurlMultiCode.Ok, multi.SetOption((CurlMultiOption)option, 1L));
     }

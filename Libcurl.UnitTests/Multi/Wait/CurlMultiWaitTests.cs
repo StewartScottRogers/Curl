@@ -12,7 +12,7 @@ public sealed class CurlMultiWaitTests
     public async Task WaitAsync_HandsTheEngineTheSocketsTimeoutAndToken_AndAnswersItsResult()
     {
         var engine = new FakeWaitMultiTransfer { WaitResult = (CurlMultiCode.Ok, 1) };
-        await using var multi = new CurlMulti(engine);
+        await using var multi = new CurlMulti(engine, () => new Libcurl.UnitTests.Easy.FakeEasyTransfer());
         var extra = new[] { new CurlWaitSocket(new CurlSocket(7), CurlWaitEvents.PollIn, CurlWaitEvents.None) };
         using var cancellation = new CancellationTokenSource();
 
@@ -29,7 +29,7 @@ public sealed class CurlMultiWaitTests
     public async Task WaitAsync_ANegativeTimeout_AnswersBadFunctionArgumentWithoutTheEngine()
     {
         var engine = new FakeWaitMultiTransfer { WaitResult = (CurlMultiCode.Ok, 3) };
-        await using var multi = new CurlMulti(engine);
+        await using var multi = new CurlMulti(engine, () => new Libcurl.UnitTests.Easy.FakeEasyTransfer());
 
         var result = await multi.WaitAsync(Memory<CurlWaitSocket>.Empty, -1);
 
@@ -41,7 +41,7 @@ public sealed class CurlMultiWaitTests
     public async Task PollAsync_HandsTheEngineTheSocketsAndTimeout_AndAnswersItsResult()
     {
         var engine = new FakeWaitMultiTransfer { WaitResult = (CurlMultiCode.UnrecoverablePoll, 0) };
-        await using var multi = new CurlMulti(engine);
+        await using var multi = new CurlMulti(engine, () => new Libcurl.UnitTests.Easy.FakeEasyTransfer());
         var extra = new[] { new CurlWaitSocket(new CurlSocket(9), CurlWaitEvents.PollOut, CurlWaitEvents.None) };
 
         var result = await multi.PollAsync(extra, 0);
@@ -56,7 +56,7 @@ public sealed class CurlMultiWaitTests
     public async Task PollAsync_ANegativeTimeout_AnswersBadFunctionArgumentWithoutTheEngine()
     {
         var engine = new FakeWaitMultiTransfer();
-        await using var multi = new CurlMulti(engine);
+        await using var multi = new CurlMulti(engine, () => new Libcurl.UnitTests.Easy.FakeEasyTransfer());
 
         var result = await multi.PollAsync(Memory<CurlWaitSocket>.Empty, int.MinValue);
 
@@ -68,7 +68,7 @@ public sealed class CurlMultiWaitTests
     public async Task Wakeup_AsksTheEngine_AndAnswersItsResult()
     {
         var engine = new FakeWaitMultiTransfer { WakeupResult = CurlMultiCode.WakeupFailure };
-        await using var multi = new CurlMulti(engine);
+        await using var multi = new CurlMulti(engine, () => new Libcurl.UnitTests.Easy.FakeEasyTransfer());
 
         Assert.AreEqual(CurlMultiCode.WakeupFailure, multi.Wakeup());
 
@@ -79,7 +79,7 @@ public sealed class CurlMultiWaitTests
     public async Task Timeout_AnswersTheEnginesMilliseconds()
     {
         var engine = new FakeWaitMultiTransfer { TimeoutResult = (CurlMultiCode.Ok, -1) };
-        await using var multi = new CurlMulti(engine);
+        await using var multi = new CurlMulti(engine, () => new Libcurl.UnitTests.Easy.FakeEasyTransfer());
 
         Assert.AreEqual((CurlMultiCode.Ok, -1L), multi.Timeout());
         engine.TimeoutResult = (CurlMultiCode.Ok, 1500);
@@ -93,7 +93,7 @@ public sealed class CurlMultiWaitTests
         engine.WaitSockets.Add(new CurlWaitSocket(new CurlSocket(12), CurlWaitEvents.PollIn, CurlWaitEvents.None));
         engine.WaitSockets.Add(new CurlWaitSocket(new CurlSocket(30), CurlWaitEvents.PollOut, CurlWaitEvents.None));
         engine.WaitSockets.Add(new CurlWaitSocket(new CurlSocket(5), CurlWaitEvents.PollIn | CurlWaitEvents.PollOut | CurlWaitEvents.PollPriority, CurlWaitEvents.None));
-        await using var multi = new CurlMulti(engine);
+        await using var multi = new CurlMulti(engine, () => new Libcurl.UnitTests.Easy.FakeEasyTransfer());
         var read = new HashSet<CurlSocket> { new(99) };
         var write = new HashSet<CurlSocket>();
         var exception = new HashSet<CurlSocket>();
@@ -111,7 +111,7 @@ public sealed class CurlMultiWaitTests
     {
         var engine = new FakeWaitMultiTransfer();
         engine.WaitSockets.Add(new CurlWaitSocket(new CurlSocket(4), CurlWaitEvents.PollIn | CurlWaitEvents.PollOut | CurlWaitEvents.PollPriority, CurlWaitEvents.None));
-        await using var multi = new CurlMulti(engine);
+        await using var multi = new CurlMulti(engine, () => new Libcurl.UnitTests.Easy.FakeEasyTransfer());
 
         Assert.AreEqual(CurlMultiCode.Ok, multi.FdSet(null, null, null, out var maxSocket));
 
@@ -122,7 +122,7 @@ public sealed class CurlMultiWaitTests
     public async Task FdSet_NoSockets_ChangesNoSetAndAnswersMinusOne()
     {
         var engine = new FakeWaitMultiTransfer();
-        await using var multi = new CurlMulti(engine);
+        await using var multi = new CurlMulti(engine, () => new Libcurl.UnitTests.Easy.FakeEasyTransfer());
         var read = new HashSet<CurlSocket>();
 
         Assert.AreEqual(CurlMultiCode.Ok, multi.FdSet(read, null, null, out var maxSocket));
@@ -137,7 +137,7 @@ public sealed class CurlMultiWaitTests
     {
         var engine = new FakeWaitMultiTransfer { WaitSocketsResult = CurlMultiCode.InternalError };
         engine.WaitSockets.Add(new CurlWaitSocket(new CurlSocket(4), CurlWaitEvents.PollIn, CurlWaitEvents.None));
-        await using var multi = new CurlMulti(engine);
+        await using var multi = new CurlMulti(engine, () => new Libcurl.UnitTests.Easy.FakeEasyTransfer());
         var read = new HashSet<CurlSocket>();
 
         Assert.AreEqual(CurlMultiCode.InternalError, multi.FdSet(read, null, null, out var maxSocket));
@@ -151,7 +151,7 @@ public sealed class CurlMultiWaitTests
     {
         var engine = new FakeWaitMultiTransfer { WaitSocketsResult = CurlMultiCode.BadHandle, WaitSocketsResultFromCall = 2 };
         engine.WaitSockets.Add(new CurlWaitSocket(new CurlSocket(4), CurlWaitEvents.PollIn, CurlWaitEvents.None));
-        await using var multi = new CurlMulti(engine);
+        await using var multi = new CurlMulti(engine, () => new Libcurl.UnitTests.Easy.FakeEasyTransfer());
         var read = new HashSet<CurlSocket>();
 
         Assert.AreEqual(CurlMultiCode.BadHandle, multi.FdSet(read, null, null, out var maxSocket));
@@ -163,7 +163,7 @@ public sealed class CurlMultiWaitTests
     [TestMethod]
     public async Task EveryMember_AfterCleanup_ThrowsObjectDisposedException()
     {
-        var multi = new CurlMulti(new FakeWaitMultiTransfer());
+        var multi = new CurlMulti(new FakeWaitMultiTransfer(), () => new Libcurl.UnitTests.Easy.FakeEasyTransfer());
         await multi.DisposeAsync();
 
         await Assert.ThrowsExactlyAsync<ObjectDisposedException>(async () => await multi.WaitAsync(Memory<CurlWaitSocket>.Empty, 0));

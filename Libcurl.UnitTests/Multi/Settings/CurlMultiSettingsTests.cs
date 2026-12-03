@@ -15,7 +15,7 @@ public sealed class CurlMultiSettingsTests
     public async Task SetOption_AnAcceptedValue_WritesTheChangedOptionsToTheEngine()
     {
         var engine = new SettingsFakeMultiTransfer();
-        await using var multi = new CurlMulti(engine);
+        await using var multi = new CurlMulti(engine, () => new Libcurl.UnitTests.Easy.FakeEasyTransfer());
 
         var code = multi.SetOption(CurlMultiOption.MaxHostConnections, 6L);
 
@@ -28,7 +28,7 @@ public sealed class CurlMultiSettingsTests
     {
         var before = new MultiOptions { MaxConnects = 9 };
         var engine = new SettingsFakeMultiTransfer { Options = before };
-        await using var multi = new CurlMulti(engine);
+        await using var multi = new CurlMulti(engine, () => new Libcurl.UnitTests.Easy.FakeEasyTransfer());
 
         var code = multi.SetOption(CurlMultiOption.MaxConnects, -1L);
 
@@ -41,7 +41,7 @@ public sealed class CurlMultiSettingsTests
     {
         var before = new MultiOptions { MaxConnects = 9 };
         var engine = new SettingsFakeMultiTransfer { Options = before };
-        await using var multi = new CurlMulti(engine);
+        await using var multi = new CurlMulti(engine, () => new Libcurl.UnitTests.Easy.FakeEasyTransfer());
         CurlMultiSocketCallback socketCallback = (_, _, _, _) => 0;
 
         var code = multi.SetOption(CurlMultiOption.TimerFunction, socketCallback);
@@ -55,7 +55,7 @@ public sealed class CurlMultiSettingsTests
     {
         var engine = new SettingsFakeMultiTransfer();
         engine.Extra.Add(new FakeEasyTransfer());
-        await using var multi = new CurlMulti(engine);
+        await using var multi = new CurlMulti(engine, () => new Libcurl.UnitTests.Easy.FakeEasyTransfer());
         using var first = NewEasy();
         using var second = NewEasy();
         using var removed = NewEasy();
@@ -74,7 +74,7 @@ public sealed class CurlMultiSettingsTests
     {
         var socket = new CurlWaitSocket(new CurlSocket(7), CurlWaitEvents.PollIn, CurlWaitEvents.None);
         var engine = new SettingsFakeMultiTransfer { WaitSockets = [socket] };
-        await using var multi = new CurlMulti(engine);
+        await using var multi = new CurlMulti(engine, () => new Libcurl.UnitTests.Easy.FakeEasyTransfer());
         var sockets = new CurlWaitSocket[2];
 
         var code = multi.WaitFds(sockets, out var count);
@@ -97,7 +97,7 @@ public sealed class CurlMultiSettingsTests
     {
         var engine = new SettingsFakeMultiTransfer();
         engine.Counts[info] = expected;
-        await using var multi = new CurlMulti(engine);
+        await using var multi = new CurlMulti(engine, () => new Libcurl.UnitTests.Easy.FakeEasyTransfer());
 
         var code = multi.GetInfo(info, out var value);
 
@@ -112,7 +112,7 @@ public sealed class CurlMultiSettingsTests
     public async Task GetInfo_NoneOrACountMultiHLacks_AnswersUnknownOptionAndMinusOneWithoutAskingTheEngine(CurlMultiInfo info)
     {
         var engine = new SettingsFakeMultiTransfer();
-        await using var multi = new CurlMulti(engine);
+        await using var multi = new CurlMulti(engine, () => new Libcurl.UnitTests.Easy.FakeEasyTransfer());
 
         var code = multi.GetInfo(info, out var value);
 
@@ -125,7 +125,7 @@ public sealed class CurlMultiSettingsTests
     public async Task NotifyEnableAndDisable_PassEachNotificationToTheEngineAndAnswerItsCode()
     {
         var engine = new SettingsFakeMultiTransfer { NotifyResult = CurlMultiCode.BadFunctionArgument };
-        await using var multi = new CurlMulti(engine);
+        await using var multi = new CurlMulti(engine, () => new Libcurl.UnitTests.Easy.FakeEasyTransfer());
 
         var enabled = multi.NotifyEnable(CurlMultiNotification.InfoRead);
         var disabled = multi.NotifyDisable(CurlMultiNotification.EasyDone);
@@ -141,7 +141,7 @@ public sealed class CurlMultiSettingsTests
     public async Task NotifyEnableAndDisable_ANotificationMultiHLacks_AnswersUnknownOptionWithoutAskingTheEngine()
     {
         var engine = new SettingsFakeMultiTransfer();
-        await using var multi = new CurlMulti(engine);
+        await using var multi = new CurlMulti(engine, () => new Libcurl.UnitTests.Easy.FakeEasyTransfer());
 
         Assert.AreEqual(CurlMultiCode.UnknownOption, multi.NotifyEnable((CurlMultiNotification)2));
         Assert.AreEqual(CurlMultiCode.UnknownOption, multi.NotifyDisable((CurlMultiNotification)(-1)));
@@ -152,7 +152,7 @@ public sealed class CurlMultiSettingsTests
     [TestMethod]
     public async Task SettingsMembers_AfterCleanup_ThrowObjectDisposedException()
     {
-        var multi = new CurlMulti(new SettingsFakeMultiTransfer());
+        var multi = new CurlMulti(new SettingsFakeMultiTransfer(), () => new Libcurl.UnitTests.Easy.FakeEasyTransfer());
         await multi.DisposeAsync();
 
         Assert.ThrowsExactly<ObjectDisposedException>(() => multi.SetOption(CurlMultiOption.MaxConnects, 1L));

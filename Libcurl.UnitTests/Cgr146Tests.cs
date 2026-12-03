@@ -25,7 +25,7 @@ public sealed class Cgr146Tests
     public async Task AddHandleAndInfoRead_FromInsideATransferCallback_AnswerRecursiveApiCallAndNoMessage()
     {
         await using ManagedCurlEngine engine = new();
-        await using CurlMulti multi = new(engine.CreateMulti());
+        await using CurlMulti multi = new(engine.CreateMulti(), () => new Libcurl.UnitTests.Easy.FakeEasyTransfer());
         CallingBackEasyTransfer transfer = new();
         using CurlEasy easy = new(transfer, EasyOptionDispatch.Default);
         CurlEasy other = new(new CallingBackEasyTransfer(), EasyOptionDispatch.Default);

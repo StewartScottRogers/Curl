@@ -1,4 +1,5 @@
 using Curl.Api.Codes;
+using Curl.Api.EngineContracts;
 using Curl.Api.EngineContracts.Multi;
 using Libcurl.Easy;
 
@@ -17,8 +18,8 @@ public sealed partial class CurlMulti
     /// The value: a <see cref="long"/> or <see cref="int"/> for a <c>long</c> or <c>curl_off_t</c> option (or the
     /// option's enum, <see cref="CurlPipelining"/> or <see cref="CurlNetworkChange"/>), the option's own
     /// delegate type or <see langword="null"/> for a function, any value but a delegate for an object pointer.
-    /// <c>SOCKETFUNCTION</c> and <c>TIMERFUNCTION</c> also take Libcurl's <see cref="CurlMultiSocketCallback"/>
-    /// and <see cref="CurlMultiTimerCallback"/>, which receive the <see cref="CurlEasy"/> and this handle (ADR-0588).
+    /// <c>SOCKETFUNCTION</c>, <c>TIMERFUNCTION</c> and <c>NOTIFYFUNCTION</c> also take Libcurl's <see cref="CurlMultiSocketCallback"/>,
+    /// <see cref="CurlMultiTimerCallback"/> and <see cref="CurlMultiNotifyCallback"/>, which receive the <see cref="CurlEasy"/> and this handle (ADR-0588).
     /// </param>
     /// <returns>
     /// <see cref="CurlMultiCode.Ok"/> once the option is set, <see cref="CurlMultiCode.UnknownOption"/> for an
@@ -30,8 +31,40 @@ public sealed partial class CurlMulti
     {
         (CurlMultiOption.SocketFunction, CurlMultiSocketCallback socketCallback) => SetSocketFunction(socketCallback),
         (CurlMultiOption.TimerFunction, CurlMultiTimerCallback timerCallback) => SetTimerFunction(timerCallback),
-        _ => SetEngineOption(option, value),
+        _ => SetNotifyOrEngineOption(option, value),
     };
+
+    /// <summary>Sets <c>NOTIFYFUNCTION</c> to Libcurl's <see cref="CurlMultiNotifyCallback"/> when that is the value, else the option as the engine takes it.</summary>
+    /// <param name="option">The option to set.</param>
+    /// <param name="value">The value to set it to.</param>
+    /// <returns>The setter's answer.</returns>
+    private CurlMultiCode SetNotifyOrEngineOption(CurlMultiOption option, object? value) =>
+        option == CurlMultiOption.NotifyFunction && value is CurlMultiNotifyCallback notifyCallback
+            ? SetNotifyFunction(notifyCallback)
+            : SetEngineOption(option, value);
+
+    /// <summary>
+    /// <c>CURLMOPT_NOTIFYFUNCTION</c>: sets the engine's notify callback to one that calls <paramref name="callback"/> with this multi
+    /// handle and the application's easy handle, or, for <c>CURLMNOTIFY_INFO_READ</c> (and for a transfer no <see cref="CurlEasy"/> was
+    /// added for), the handle's internal easy handle (<see cref="CurlEasy.IsInternal"/>, ADR-1537).
+    /// </summary>
+    /// <param name="callback">The application's notify callback.</param>
+    /// <returns><see cref="CurlMultiCode.Ok"/>.</returns>
+    private CurlMultiCode SetNotifyFunction(CurlMultiNotifyCallback callback)
+    {
+        var live = LiveTransfer();
+        live.Options = live.Options with { Notify = (notification, easyTransfer) => callback(this, notification, EasyToNotify(notification, easyTransfer)) };
+        return CurlMultiCode.Ok;
+    }
+
+    /// <summary>The handle a notification names: the application's own for <c>CURLMNOTIFY_EASY_DONE</c>, else the internal one.</summary>
+    /// <param name="notification">What happened.</param>
+    /// <param name="easyTransfer">The engine's transfer it happened to.</param>
+    /// <returns>The application's easy handle, or the multi handle's internal one.</returns>
+    private CurlEasy EasyToNotify(CurlMultiNotification notification, IEasyTransfer easyTransfer) =>
+        notification == CurlMultiNotification.EasyDone && handles.TryGetValue(easyTransfer, out var easy)
+            ? easy
+            : internalEasy ??= CurlEasy.ForInternalUse(createInternalTransfer());
 
     /// <summary>Sets an option on a copy of the engine's options, writing it back only when the setter answered Ok.</summary>
     /// <param name="option">The option to set.</param>

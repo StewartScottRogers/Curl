@@ -15,7 +15,7 @@ public sealed class CurlMultiSocketsTests
     public async Task SocketActionAsync_PassesTheSocketEventsAndTokenAndAnswersTheRunningHandles()
     {
         var engine = new FakeSocketMultiTransfer { SocketActionResult = (CurlMultiCode.Ok, 3) };
-        await using var multi = new CurlMulti(engine);
+        await using var multi = new CurlMulti(engine, () => new Libcurl.UnitTests.Easy.FakeEasyTransfer());
         using var source = new CancellationTokenSource();
 
         var (code, running) = await multi.SocketActionAsync(new CurlSocket(42), CurlSocketSelect.In | CurlSocketSelect.Error, source.Token);
@@ -29,7 +29,7 @@ public sealed class CurlMultiSocketsTests
     public async Task SocketActionAsync_TheTimeoutSocket_ReachesTheEngineAsCurlSocketBadAndAnswersItsCode()
     {
         var engine = new FakeSocketMultiTransfer { SocketActionResult = (CurlMultiCode.BadSocket, 0) };
-        await using var multi = new CurlMulti(engine);
+        await using var multi = new CurlMulti(engine, () => new Libcurl.UnitTests.Easy.FakeEasyTransfer());
 
         var (code, running) = await multi.SocketActionAsync(CurlMultiSockets.Timeout, CurlSocketSelect.None);
 
@@ -42,7 +42,7 @@ public sealed class CurlMultiSocketsTests
     public async Task Assign_PassesTheSocketAndStateAndAnswersTheEnginesCode()
     {
         var engine = new FakeSocketMultiTransfer { AssignResult = CurlMultiCode.BadSocket };
-        await using var multi = new CurlMulti(engine);
+        await using var multi = new CurlMulti(engine, () => new Libcurl.UnitTests.Easy.FakeEasyTransfer());
         var state = new object();
 
         Assert.AreEqual(CurlMultiCode.BadSocket, multi.Assign(new CurlSocket(7), state));
@@ -55,7 +55,7 @@ public sealed class CurlMultiSocketsTests
     public async Task SetSocketFunction_TheEnginesCallback_CallsTheApplicationsWithTheAddedEasyHandle()
     {
         var engine = new FakeSocketMultiTransfer();
-        await using var multi = new CurlMulti(engine);
+        await using var multi = new CurlMulti(engine, () => new Libcurl.UnitTests.Easy.FakeEasyTransfer());
         var transfer = new FakeEasyTransfer();
         using var easy = new CurlEasy(transfer, EasyOptionDispatch.Default);
         multi.AddHandle(easy);
@@ -79,7 +79,7 @@ public sealed class CurlMultiSocketsTests
     public async Task SetTimerFunction_TheEnginesCallback_CallsTheApplicationsWithThisMultiHandle()
     {
         var engine = new FakeSocketMultiTransfer();
-        await using var multi = new CurlMulti(engine);
+        await using var multi = new CurlMulti(engine, () => new Libcurl.UnitTests.Easy.FakeEasyTransfer());
         (CurlMulti Multi, long Timeout)? called = null;
 
         Assert.AreEqual(CurlMultiCode.Ok, multi.SetTimerFunction((handle, timeout) =>
@@ -97,7 +97,7 @@ public sealed class CurlMultiSocketsTests
     public async Task SetSocketAndTimerFunction_Null_ClearTheEnginesCallbacksAndKeepItsOtherOptions()
     {
         var engine = new FakeSocketMultiTransfer { Options = new MultiOptions { MaxConnects = 5 } };
-        await using var multi = new CurlMulti(engine);
+        await using var multi = new CurlMulti(engine, () => new Libcurl.UnitTests.Easy.FakeEasyTransfer());
         multi.SetSocketFunction((_, _, _, _) => 0);
         multi.SetTimerFunction((_, _) => 0);
 
@@ -113,7 +113,7 @@ public sealed class CurlMultiSocketsTests
     public async Task SetOption_LibcurlsSocketAndTimerCallbacks_ReachTheEngineWrappedAroundTheLibcurlHandles()
     {
         var engine = new FakeSocketMultiTransfer();
-        await using var multi = new CurlMulti(engine);
+        await using var multi = new CurlMulti(engine, () => new Libcurl.UnitTests.Easy.FakeEasyTransfer());
         var transfer = new FakeEasyTransfer();
         using var easy = new CurlEasy(transfer, EasyOptionDispatch.Default);
         multi.AddHandle(easy);
@@ -143,7 +143,7 @@ public sealed class CurlMultiSocketsTests
     public async Task SetOption_LibcurlsTimerCallbackForSocketFunction_AnswersBadFunctionArgument()
     {
         var engine = new FakeSocketMultiTransfer();
-        await using var multi = new CurlMulti(engine);
+        await using var multi = new CurlMulti(engine, () => new Libcurl.UnitTests.Easy.FakeEasyTransfer());
         CurlMultiTimerCallback timerCallback = (_, _) => 0;
 
         Assert.AreEqual(CurlMultiCode.BadFunctionArgument, multi.SetOption(CurlMultiOption.SocketFunction, timerCallback));
@@ -154,7 +154,7 @@ public sealed class CurlMultiSocketsTests
     [TestMethod]
     public async Task EveryMember_AfterCleanup_ThrowsObjectDisposedException()
     {
-        var multi = new CurlMulti(new FakeSocketMultiTransfer());
+        var multi = new CurlMulti(new FakeSocketMultiTransfer(), () => new Libcurl.UnitTests.Easy.FakeEasyTransfer());
         await multi.DisposeAsync();
 
         await Assert.ThrowsExactlyAsync<ObjectDisposedException>(async () => await multi.SocketActionAsync(CurlMultiSockets.Timeout, CurlSocketSelect.None));

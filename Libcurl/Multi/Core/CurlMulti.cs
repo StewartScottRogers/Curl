@@ -24,12 +24,17 @@ public sealed partial class CurlMulti : IAsyncDisposable
     private readonly Dictionary<IEasyTransfer, CurlEasy> handles = new(ReferenceEqualityComparer.Instance);
     // 0 until CleanupAsync runs; the handle is for one thread at a time, so cleanup happens once.
     private int cleanedUp;
+    private readonly Func<IEasyTransfer> createInternalTransfer;
+    // The handle's own internal easy handle, made when the first CURLMNOTIFY_INFO_READ notification needs it.
+    private CurlEasy? internalEasy;
 
     /// <summary>Wraps the engine's multi <paramref name="transfer"/>.</summary>
     /// <param name="transfer">The engine's multi transfer; the handle disposes it on cleanup.</param>
-    internal CurlMulti(IMultiTransfer transfer)
+    /// <param name="createInternalTransfer">Makes the engine transfer behind the handle's internal easy handle, which the handle disposes on cleanup.</param>
+    internal CurlMulti(IMultiTransfer transfer, Func<IEasyTransfer> createInternalTransfer)
     {
         this.transfer = transfer;
+        this.createInternalTransfer = createInternalTransfer;
     }
 
     /// <summary>Whether <see cref="DisposeAsync"/> (<c>curl_multi_cleanup</c>) has run.</summary>
@@ -38,7 +43,7 @@ public sealed partial class CurlMulti : IAsyncDisposable
     /// <summary><c>curl_multi_add_handle</c>: adds <paramref name="easy"/>, whose transfer starts on the next perform.</summary>
     /// <param name="easy">The easy handle to add.</param>
     /// <returns>
-    /// <see cref="CurlMultiCode.BadEasyHandle"/> for a <see langword="null"/> or cleaned-up handle,
+    /// <see cref="CurlMultiCode.BadEasyHandle"/> for a <see langword="null"/>, cleaned-up or <see cref="CurlEasy.IsInternal"/> handle,
     /// <see cref="CurlMultiCode.RecursiveApiCall"/> from inside one of the handle's transfer callbacks, even
     /// for a handle it holds already, as libcurl 8.22.0 answers (CGR-146),
     /// <see cref="CurlMultiCode.AddedAlready"/> for one this handle holds already, else the engine's answer
@@ -48,7 +53,7 @@ public sealed partial class CurlMulti : IAsyncDisposable
     public CurlMultiCode AddHandle(CurlEasy? easy)
     {
         var live = LiveTransfer();
-        if (easy is null || easy.IsCleanedUp)
+        if (!IsUsable(easy))
         {
             return CurlMultiCode.BadEasyHandle;
         }
@@ -76,14 +81,14 @@ public sealed partial class CurlMulti : IAsyncDisposable
     /// <summary><c>curl_multi_remove_handle</c>: removes <paramref name="easy"/>, stopping its transfer if it still runs.</summary>
     /// <param name="easy">The easy handle to remove.</param>
     /// <returns>
-    /// <see cref="CurlMultiCode.BadEasyHandle"/> for a <see langword="null"/> or cleaned-up handle, else the
+    /// <see cref="CurlMultiCode.BadEasyHandle"/> for a <see langword="null"/>, cleaned-up or <see cref="CurlEasy.IsInternal"/> handle, else the
     /// engine's answer.
     /// </returns>
     /// <exception cref="ObjectDisposedException">The multi handle has been cleaned up.</exception>
     public CurlMultiCode RemoveHandle(CurlEasy? easy)
     {
         var live = LiveTransfer();
-        if (easy is null || easy.IsCleanedUp)
+        if (!IsUsable(easy))
         {
             return CurlMultiCode.BadEasyHandle;
         }
@@ -141,12 +146,21 @@ public sealed partial class CurlMulti : IAsyncDisposable
         Volatile.Write(ref cleanedUp, 1);
         handles.Clear();
         await transfer.DisposeAsync().ConfigureAwait(false);
+        if (internalEasy is not null)
+        {
+            await internalEasy.ReleaseInternalAsync().ConfigureAwait(false);
+        }
+
         return CurlMultiCode.Ok;
     }
 
     /// <summary><c>curl_multi_cleanup</c>, its answer dropped: see <see cref="CleanupAsync"/>.</summary>
     /// <returns>A task that completes once the cleanup has run.</returns>
     public async ValueTask DisposeAsync() => await CleanupAsync().ConfigureAwait(false);
+
+    /// <summary>Whether <paramref name="easy"/> is a handle the application may add or remove: neither missing, cleaned up nor internal.</summary>
+    private static bool IsUsable([System.Diagnostics.CodeAnalysis.NotNullWhen(true)] CurlEasy? easy) =>
+        easy is { IsCleanedUp: false, IsInternal: false };
 
     /// <summary>The engine transfer, for a member that must not run after cleanup.</summary>
     /// <returns>The engine's multi transfer.</returns>
