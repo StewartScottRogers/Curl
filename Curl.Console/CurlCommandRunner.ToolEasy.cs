@@ -1,3 +1,4 @@
+using System.Globalization;
 using Curl.Cli;
 using Curl.Core;
 using Curl.Engine;
@@ -63,6 +64,7 @@ internal sealed partial class CurlCommandRunner
     private async Task<TransferResult> PerformThroughEasyAsync(ToolEasyHandle easy, RedirectFollower follower, TransferAttemptPieces attempt, long? resumeFrom)
     {
         RunningTransferState state = Running;
+        state.EtagWriteFailureLength = null;
         IToolEasyTransfer hooks = easy.Hooks;
         hooks.ToolOutputs = attempt.Outputs();
         hooks.ToolInputs = attempt.Inputs(resumeFrom) with { Url = attempt.Url };
@@ -73,7 +75,15 @@ internal sealed partial class CurlCommandRunner
         _ = parallelRun is null
             ? await easy.Easy.PerformAsync(CancellationToken.None).ConfigureAwait(false)
             : await parallelRun.Transfers!.PerformAsync(easy.Easy, abortToken).ConfigureAwait(false);
-        return hooks.LastResult!;
+        TransferResult performed = hooks.LastResult!;
+
+        // curl's header callback fails when the --etag-save file cannot be truncated; the handler only saw its write fail.
+        return state.EtagWriteFailureLength is { } failedLength
+            ? TransferResult.Failure(
+                CurlExitCode.WriteError,
+                "client returned ERROR on write of " + failedLength.ToString(CultureInfo.InvariantCulture) + " bytes") with
+            { Report = performed.Report }
+            : performed;
     }
 
     /// <summary>

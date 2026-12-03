@@ -62,7 +62,7 @@ internal sealed partial class CurlCommandRunner
         }
 
         await WriteCustomRequestLinesAsync(options, uploadFile).ConfigureAwait(false);
-        Stream? etagWatchedHeaderOutput = Running.SaveEtag is { } saveEtag ? new EtagSaveStream(saveEtag, headerOutput) : headerOutput;
+        Stream? etagWatchedHeaderOutput = Running.SaveEtag is { } saveEtag ? new EtagSaveStream(saveEtag, headerOutput, length => Running.EtagWriteFailureLength = length) : headerOutput;
         if (await transferPerformer.SetupFailureAsync(dispatch.Cookies, EasyOptionsFromCommandLine.TransferSettingsOf(options), runsOnWindows, WriteWrappedWarningAsync).ConfigureAwait(false) is { } setupFailure)
         {
             Running.EndedBeforeBeingPerformed = true;

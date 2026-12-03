@@ -212,6 +212,9 @@ internal sealed class PhysicalOutputPaths(
         ? raw.FileTypeOf(RawByteFileName.NullTerminatedBytes(path)) >= 0
         : File.Exists(path) || Directory.Exists(path) || (findsDosDevices && IsDosDeviceName(path));
 
+    /// <inheritdoc />
+    public bool IsSpecialFile(string path) => isRegularFile is { } test && File.Exists(path) && !test(path);
+
     /// <summary>Whether <paramref name="path" /> is exactly a DOS device name, in any case.</summary>
     /// <param name="path">The output file's name.</param>
     /// <returns><see langword="true" /> for <c>NUL</c>, <c>nul</c>, <c>COM1</c> and the like.</returns>

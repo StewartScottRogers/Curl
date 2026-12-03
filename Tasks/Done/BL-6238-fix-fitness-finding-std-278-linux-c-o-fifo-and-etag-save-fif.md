@@ -8,7 +8,7 @@ depends-on: []
 touches: [Curl.Console/DeferredOutputFileStream.cs, Curl.Console/CurlCommandRunner.EtagFiles.cs, Curl.Core.UnitLibrary/FileSystem/EndAppendingStream.cs, Curl.Core.UnitLibrary/FileSystem/PhysicalFileSystem.cs, Curl.Console.UnitTests/NamedPipeResumeAndEtagSaveTests.cs]
 requirement: none
 created: 2026-12-02
-completed:
+completed: 2026-12-03
 ---
 # BL-6238 — Fix fitness finding STD-278: Linux: -C - -o <FIFO> and --etag-save <FIFO> hang
 
@@ -42,14 +42,24 @@ The `touches` above are the review's "Likely location" files (checked to exist) 
 
 ## Acceptance criteria
 
-- [ ] the `-C -` repro gives rc=0 with 100 bytes received; the `--etag-save` repro ends within 2 seconds.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Curl.Console.UnitTests/NamedPipeResumeAndEtagSaveTests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] the `-C -` repro gives rc=0 with 100 bytes received; the `--etag-save` repro ends within 2 seconds.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Curl.Console.UnitTests/NamedPipeResumeAndEtagSaveTests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+Measured 2026-12-03 in WSL with curl 8.18.0 (OpenSSL), a loopback `nc` responder and `mkfifo` + `cat p > got.txt`:
+- `curl -C - -o p` rc=0, 100 bytes received (stat sizes a FIFO 0; no open for reading).
+- `curl --etag-save p -o /dev/null` rc=23 `client returned ERROR on write of 16 bytes` (16 = the `ETag: "abc123"\r\n` header line); `--etag-save /dev/null` also rc=23, a regular file rc=0.
+Curl before: both rc=124. Cause: `ResolveResumeFromAsync` opened the FIFO for reading (blocks for a writer, which is the transfer itself); `--etag-save` closed the setup open, so `cat` saw EOF, and the per-ETag truncating open blocked with no reader.
+Fix: `IOutputPaths.IsSpecialFile` (exists, not a regular file, not a directory; false on Windows) over the existing `NativeRegularFileTest`. `-C -` on such a path resolves to 0 without opening it. `SaveEtagToFileAsync` throws on such a path, `EtagSaveStream` reports the header line length, and `PerformThroughEasyAsync` turns the result into curl's `client returned ERROR on write of N bytes`.
+After (Curl linux-x64 self-contained, in WSL): `-C -` rc=0 got=100; `--etag-save p` rc=23 with curl's message in under 1 s; `/dev/null` rc=23; regular file rc=0 and `"abc123"` saved.
+Tests: Curl.Console.UnitTests/NamedPipeResumeAndEtagSaveTests.cs, 9 tests (8 run on Windows, 1 real-mkfifo test is OSCondition non-Windows; the rest use InMemoryFileSystem). Console fast tests 3638 passed, 42 skipped; Core 2083 passed.
+Quality (Measure-CodeQuality.ps1 -Library Curl.Console -SkipTestRun over Console.UnitTests coverage): every changed member passes; the 10 members still failing are pre-existing and untouched (DebugWriteOutStandIn, OpenDiagnosticLogAsync, FormFileParts lambda, HonouredHstsClockOf, DataFileReader lambda).
 
 ## Log
 
 - 2026-12-02: Created.
 - 2026-12-03: Backlog -> Doing. Criteria at claim: d65e8506 3a2d1081 06ae493a efc6e1b7.
+- 2026-12-03: Doing -> Done. FIFO -C - and --etag-save fixed to match curl; tests and quality pass

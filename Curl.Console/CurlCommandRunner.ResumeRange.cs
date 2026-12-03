@@ -42,6 +42,14 @@ internal sealed partial class CurlCommandRunner
             return options.ResumeFrom;
         }
 
+        if (OutputPaths.IsSpecialFile(outputFile))
+        {
+            // curl asks <c>stat</c> for the size, which is 0 for a named pipe; opening one for reading waits for a writer.
+            UpdateLibcurlTransfer(entry => entry with { OutputFileSize = 0 });
+
+            return 0;
+        }
+
         FileOpenResult existing = await fileSystem
             .OpenForReadAsync(outputFile, CancellationToken.None)
             .ConfigureAwait(false);

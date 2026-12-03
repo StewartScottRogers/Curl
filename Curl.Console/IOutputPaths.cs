@@ -35,6 +35,15 @@ internal interface IOutputPaths
     bool Exists(string path);
 
     /// <summary>
+    /// Tells whether <paramref name="path" /> names something other than a regular file or a directory - a named pipe,
+    /// a device, a socket - which curl's <c>stat</c> sizes as 0 and whose <c>ftruncate</c> fails. Always
+    /// <see langword="false" /> on Windows, where the check is not made (BL-6238).
+    /// </summary>
+    /// <param name="path">The path.</param>
+    /// <returns><see langword="true" /> when something there is neither a regular file nor a directory.</returns>
+    bool IsSpecialFile(string path);
+
+    /// <summary>
     /// Deletes the <c>--remove-on-error</c> output file at <paramref name="path" /> when it is a
     /// regular file, as curl 8.21.0's <c>stat</c>, <c>S_ISREG</c> and <c>unlink</c> do.
     /// </summary>

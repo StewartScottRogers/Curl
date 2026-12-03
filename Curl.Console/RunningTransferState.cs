@@ -313,4 +313,11 @@ internal sealed class RunningTransferState(
     /// <see cref="EtagSaveStream" /> calls; <see langword="null" /> without <c>--etag-save</c> (task BL-619).
     /// </summary>
     internal Func<byte[], CancellationToken, ValueTask>? SaveEtag { get; set; }
+
+    /// <summary>
+    /// Gets or sets the length of the header line whose <c>--etag-save</c> write failed during the attempt, or
+    /// <see langword="null" /> when none did; it turns the handler's write failure into curl's
+    /// <c>client returned ERROR on write of N bytes</c> (BL-6238).
+    /// </summary>
+    internal int? EtagWriteFailureLength { get; set; }
 }

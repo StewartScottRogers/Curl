@@ -13,6 +13,10 @@ namespace Curl.Console;
 /// Where the header lines go on to: the <c>-D</c> output, or <see langword="null" /> for nowhere. Under
 /// <c>-i</c> the lines reach the body output after this stream, so the ETag line comes first there.
 /// </param>
+/// <param name="writeFailed">
+/// Told the length of the header line, line ending included, whose ETag could not be saved, which is the
+/// <c>N</c> of curl's <c>client returned ERROR on write of N bytes</c> (BL-6238); <see langword="null" /> for nobody.
+/// </param>
 /// <remarks>
 /// Measured on Windows with curl 8.21.0 on 2026-09-29 (BL-619 Notes): a line is an ETag line when it
 /// starts with <c>etag:</c> in any case; its value is what follows, with spaces and tabs skipped at the
@@ -23,7 +27,8 @@ namespace Curl.Console;
 /// </remarks>
 internal sealed class EtagSaveStream(
     Func<byte[], CancellationToken, ValueTask> saveEtag,
-    Stream? headerOutput) : Stream
+    Stream? headerOutput,
+    Action<int>? writeFailed = null) : Stream
 {
     /// <summary>The start of a status line.</summary>
     private static ReadOnlySpan<byte> StatusLinePrefix => "HTTP/"u8;
@@ -116,7 +121,15 @@ internal sealed class EtagSaveStream(
 
         if (statusCode is >= 200 and < 400 && EtagLineValue(completed) is { } value)
         {
-            await saveEtag([.. value, (byte)'\n'], cancellationToken).ConfigureAwait(false);
+            try
+            {
+                await saveEtag([.. value, (byte)'\n'], cancellationToken).ConfigureAwait(false);
+            }
+            catch (IOException)
+            {
+                writeFailed?.Invoke(completed.Length);
+                throw;
+            }
         }
     }
 

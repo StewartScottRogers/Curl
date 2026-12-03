@@ -274,6 +274,12 @@ internal sealed partial class CurlCommandRunner
     /// <exception cref="IOException">The file could not be opened again, which fails the transfer's header write.</exception>
     private async ValueTask SaveEtagToFileAsync(string saveFile, byte[] etagLine, CancellationToken cancellationToken)
     {
+        if (OutputPaths.IsSpecialFile(saveFile))
+        {
+            // curl truncates the file it holds open before each ETag it writes; that fails on a pipe or a device.
+            throw new IOException($"Could not truncate {saveFile} to write the ETag.");
+        }
+
         FileOpenResult opened = await fileSystem
             .OpenForWriteAsync(saveFile, FileWriteMode.Truncate, DeferredOutputFileStream.CreateMode, cancellationToken)
             .ConfigureAwait(false);
