@@ -147,10 +147,24 @@ internal sealed partial class ManagedEasyTransfer
         new(
             Proxy: proxy,
             LookedUpCredentials: lookedUpCredentials,
-            ResumeFrom: options.Transfer.ResumeFrom > 0 ? options.Transfer.ResumeFrom : null,
+            ResumeFrom: ResumeFromOf(options),
             Upload: UploadOf(options, url, pauseGate),
             AltSvc: state.AltSvc,
             Ssh: SshOptionsMapping.IsSshScheme(url.Scheme) ? SshOptionsMapping.OfHandle(options.Protocols.Ssh, options.Callbacks, settings.Passphrase) : null);
+
+    /// <summary>
+    /// The offset <c>CURLOPT_RESUME_FROM_LARGE</c> asks to resume from: above zero as given, and a negative one only
+    /// for a body post (<c>CURLOPT_POSTFIELDS</c>, <c>CURLOPT_MIMEPOST</c> or <c>CURLOPT_HTTPPOST</c>), which HTTP refuses
+    /// to resume at any non-zero offset (curl 8.23.0's <c>http_resume</c>, upstream test2270).
+    /// </summary>
+    /// <param name="options">The handle's options.</param>
+    /// <returns>The offset, or <see langword="null" /> for none.</returns>
+    private static long? ResumeFromOf(EasyOptions options)
+    {
+        long offset = options.Transfer.ResumeFrom;
+        bool postsBody = !options.Transfer.Upload && (options.Http.PostFields is not null || options.Http.MimePost is not null || options.Http.HttpPost is not null);
+        return offset > 0 || (offset < 0 && postsBody) ? offset : null;
+    }
 
     /// <summary>
     /// The setup the curl tool's runner does around its serial attempt, before connecting

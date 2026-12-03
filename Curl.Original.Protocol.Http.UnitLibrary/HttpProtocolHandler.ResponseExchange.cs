@@ -52,7 +52,7 @@ public sealed partial class HttpProtocolHandler
         try
         {
             HttpRequestHeadFormatter.ThrowIfTooLarge(request);
-            ThrowIfRefused(framing);
+            ThrowIfRefused(plan, framing);
             ThrowIfChunkedResendToHttp10(plan);
             ThrowIfAuthorizationFailed(plan);
             exchange.RequestReady = context.TimeProvider.GetTimestamp();

@@ -10,17 +10,23 @@ public sealed partial class HttpProtocolHandler
     /// Fails a request before any byte of it is sent, as curl 8.21.0 does once connected: a
     /// <c>-T</c> upload whose <c>-C</c> offset cannot be resumed from (exit 18 or 26, measured,
     /// BL-332 Notes), and an HTTP/1.0 request whose body length is unknown (exit 25, measured,
-    /// BL-180 Notes).
+    /// BL-180 Notes), and a body post (<c>-d</c>, <c>-F</c>) with a <c>-C</c> offset (exit 43, upstream test2270).
     /// </summary>
     /// <exception cref="HttpTransferException">
     /// <see cref="HttpRequestFraming.ResumeFailure" /> or
     /// <see cref="HttpRequestFraming.RefusesUnknownLength" /> is set.
     /// </exception>
-    private static void ThrowIfRefused(HttpRequestFraming framing)
+    private static void ThrowIfRefused(HttpRequestPlan plan, HttpRequestFraming framing)
     {
         if (framing.ResumeFailure is { } resumeFailure)
         {
             throw resumeFailure;
+        }
+
+        // curl 8.23.0's http_resume: a POST, form or MIME post cannot be resumed either (upstream test2270).
+        if (!framing.IsUpload && plan.Options.Body is not null && plan.Context.ResumeFrom.GetValueOrDefault() != 0)
+        {
+            throw new HttpTransferException(CurlExitCode.BadFunctionArgument, HttpTransferMessages.UploadCannotBeResumed);
         }
 
         if (framing.RefusesUnknownLength)

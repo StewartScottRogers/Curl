@@ -2,6 +2,7 @@ using System.Net;
 using System.Text;
 using Curl.Api.Codes;
 using Curl.Api.EngineContracts;
+using Curl.Api.EngineContracts.Mime;
 using Curl.Api.Options;
 using Curl.Api.Options.Http;
 using Curl.Api.Options.Network;
@@ -209,6 +210,35 @@ public sealed partial class ManagedEasyTransferTests
         await easy.PerformAsync(CancellationToken.None);
 
         Assert.IsNull(handler.Contexts.Single().ResumeFrom);
+    }
+
+    [TestMethod]
+    [DataRow(-1L, "fields", false, -1L)]
+    [DataRow(-1L, "mime", false, -1L)]
+    [DataRow(-1L, "form", false, -1L)]
+    [DataRow(-1L, "none", false, null)]
+    [DataRow(-1L, "fields", true, null)]
+    [DataRow(0L, "fields", false, null)]
+    public async Task PerformAsync_NegativeResumeOffset_ReachesTheHandlerOnlyForABodyPost(long resumeFrom, string body, bool upload, long? expected)
+    {
+        RecordingProtocolHandler handler = RecordingProtocolHandler.WritingPath("http");
+        await using ManagedEasyTransfer easy = EasyOver(handler);
+        easy.Options = new EasyOptions
+        {
+            Network = new EasyNetworkOptions { Url = "http://h/x" },
+            Transfer = new() { ResumeFrom = resumeFrom, Upload = upload },
+            Http = body switch
+            {
+                "fields" => new EasyHttpOptions { PostFields = "a=b"u8.ToArray() },
+                "mime" => new EasyHttpOptions { MimePost = new EasyMimeBody() },
+                "form" => new EasyHttpOptions { HttpPost = new EasyMimeBody() },
+                _ => new EasyHttpOptions(),
+            },
+        };
+
+        await easy.PerformAsync(CancellationToken.None);
+
+        Assert.AreEqual(expected, handler.Contexts.Single().ResumeFrom);
     }
 
     [TestMethod]

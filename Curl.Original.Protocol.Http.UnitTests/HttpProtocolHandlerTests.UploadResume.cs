@@ -78,6 +78,51 @@ public sealed partial class HttpProtocolHandlerTests
         Assert.AreEqual("HTTP upload cannot be resumed", result.ErrorMessage);
         Assert.IsEmpty(connection.Written);
     }
+
+    [TestMethod]
+    [DataRow(5L, 18361)]
+    [DataRow(-1L, 18362)]
+    public async Task ExecuteAsync_BodyPostResumedFromAnOffset_FailsWithExit43AndSendsNothing(long resumeFrom, int port)
+    {
+        // curl 8.23.0 (upstream test2270): a POST, form or MIME post with a resume offset fails in http_resume.
+        ScriptedConnection connection = Connection(EmptyOk, 65536);
+        TransferContext context = new()
+        {
+            Http = new HttpRequestOptions { Body = new BytesBody("field=value"u8.ToArray(), "application/x-www-form-urlencoded") },
+            Url = CurlUrl.Parse($"http://127.0.0.1:{port}/post"),
+            Output = new MemoryStream(),
+            ResumeFrom = resumeFrom,
+            TimeProvider = TimeProvider.System,
+        };
+
+        TransferResult result = await Handler(QueueConnector.For(connection)).ExecuteAsync(context);
+
+        WriteUploadOutcome(result, string.Empty, connection.Written);
+        Assert.AreEqual(CurlExitCode.BadFunctionArgument, result.ExitCode);
+        Assert.AreEqual("HTTP upload cannot be resumed", result.ErrorMessage);
+        Assert.IsEmpty(connection.Written);
+    }
+
+    [TestMethod]
+    public async Task ExecuteAsync_BodyPostResumedFromZero_SendsThePost()
+    {
+        ScriptedConnection connection = Connection(EmptyOk, 65536);
+        TransferContext context = new()
+        {
+            Http = new HttpRequestOptions { Body = new BytesBody("field=value"u8.ToArray(), "application/x-www-form-urlencoded") },
+            Url = CurlUrl.Parse("http://127.0.0.1:18363/post"),
+            Output = new MemoryStream(),
+            ResumeFrom = 0,
+            TimeProvider = TimeProvider.System,
+        };
+
+        TransferResult result = await Handler(QueueConnector.For(connection)).ExecuteAsync(context);
+
+        WriteResult(result);
+        Assert.AreEqual(CurlExitCode.Ok, result.ExitCode);
+        StringAssert.StartsWith(Latin1(connection.Written), "POST /post HTTP/1.1\r\n");
+    }
+
     private static MemoryStream ResumeUploadFileStream() => new(Encoding.Latin1.GetBytes(ResumeUploadFile));
 
     private TransferContext ResumedUploadContext(string url, Stream upload, long resumeFrom, TimeProvider? time = null, HttpRequestOptions? http = null)
