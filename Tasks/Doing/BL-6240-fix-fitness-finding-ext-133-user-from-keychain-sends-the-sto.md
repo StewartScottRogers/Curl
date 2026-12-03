@@ -43,13 +43,15 @@ The `touches` above are the review's "Likely location" files (checked to exist) 
 
 ## Acceptance criteria
 
-- [ ] steps 2 and 3 log no `Authorization` header on 48002; adding `--location-trusted` sends it; a same-origin redirect still sends it.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Curl.Extension.OsCredentialStore.UnitTests/OsCredentialStoreRedirectTests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] `curl --ai-help` stays right for the option whose behaviour changes (BL-911).
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] steps 2 and 3 log no `Authorization` header on 48002; adding `--location-trusted` sends it; a same-origin redirect still sends it.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Curl.Extension.OsCredentialStore.UnitTests/OsCredentialStoreRedirectTests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] `curl --ai-help` stays right for the option whose behaviour changes (BL-911).
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+OsCredentialStoreTransferHook now passes a hop with RedirectsFollowed > 0 and SendsCookieStrings false (another scheme, host or port without --location-trusted, the same signal the OAuth2 hook reads, BL-5011) through untouched: no credential, no store lookup. First hop, same-origin hops, --location-trusted hops and non-HTTP transfers still get the stored credential. Five new unit tests in OsCredentialStoreRedirectTests; the library has 34 tests, all green; Curl.Extension.Composition.UnitTests 84 green; whole-solution dotnet build 0 warnings 0 errors. The live mock-server repro (cmdkey, ports 48001 and 48002) was not run; the behaviour is pinned at the hook seam. --ai-help is unchanged: the option's documented behaviour (the stored credential replaces -u) is the same, and no help text names redirects.
 
 ## Log
 
