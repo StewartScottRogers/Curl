@@ -161,9 +161,6 @@ public sealed class RedirectFollower(
 
     private readonly bool rewindFailsAsReadError = runsOnWindows ?? OperatingSystem.IsWindows();
 
-    // curl's Windows build reads a single letter and a colon as a drive prefix, not a scheme.
-    private readonly bool driveLetterIsNotScheme = runsOnWindows ?? OperatingSystem.IsWindows();
-
     private static readonly HashSet<string> SchemesCurlParses = new(
         [
             "dict", "file", "ftp", "ftps", "gopher", "gophers", "http", "https", "imap",
@@ -589,12 +586,14 @@ public sealed class RedirectFollower(
     /// Whether <paramref name="target" /> starts with an RFC 3986 scheme and a colon, with or
     /// without <c>//</c>, that curl does not know: curl 8.22.0 reads <c>localhost:20200/x</c> as
     /// the scheme <c>localhost</c> and refuses it, where a URL typed on the command line would
-    /// have its scheme guessed (CGR-018).
+    /// have its scheme guessed (CGR-018). A single letter before the colon (<c>X:/y</c>) is a scheme here
+    /// on every platform: the Windows drive-letter reading applies only to a URL typed on the command
+    /// line (curl 8.23.0 Schannel, BL-6221).
     /// </summary>
-    private bool NamesSchemeCurlCannotParse(string target)
+    private static bool NamesSchemeCurlCannotParse(string target)
     {
         int colon = target.IndexOf(':', StringComparison.Ordinal);
-        bool namesScheme = colon > (driveLetterIsNotScheme ? 1 : 0)
+        bool namesScheme = colon > 0
             && char.IsAsciiLetter(target[0])
             && !target.AsSpan(1, colon - 1).ContainsAnyExcept(SchemeCharacters);
         return namesScheme && !SchemesCurlParses.Contains(target[..colon].ToLowerInvariant());
