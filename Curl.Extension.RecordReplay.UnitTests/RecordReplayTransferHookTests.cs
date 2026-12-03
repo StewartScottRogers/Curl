@@ -32,7 +32,7 @@ public sealed class RecordReplayTransferHookTests
 
         Assert.AreEqual("body", Text(context.Output));
         Assert.AreEqual(Head, Text(context.HeaderOutput!));
-        Assert.AreEqual(Head, Text(context.DumpHeaderOutput!));
+        Assert.AreEqual(string.Empty, Text(context.DumpHeaderOutput!));
         Assert.AreEqual(200, result.Report!.ResponseCode);
         var file = Directory.GetFiles(_directory).Single();
         Assert.AreEqual(ExchangeKey.For("GET", "http://example.com/r", default) + ".exchange", Path.GetFileName(file));
@@ -49,7 +49,7 @@ public sealed class RecordReplayTransferHookTests
 
         Assert.AreEqual("body", Text(context.Output));
         Assert.AreEqual(Head, Text(context.HeaderOutput!));
-        Assert.AreEqual(Head, Text(context.DumpHeaderOutput!));
+        Assert.AreEqual(string.Empty, Text(context.DumpHeaderOutput!));
         Assert.AreEqual(4, result.BytesTransferred);
         Assert.AreEqual(200, result.Report!.ResponseCode);
         Assert.AreEqual("GET", result.Report.Method);
@@ -312,10 +312,6 @@ public sealed class RecordReplayTransferHookTests
             Calls++;
             var headBytes = Encoding.Latin1.GetBytes(head);
             await context.HeaderOutput!.WriteAsync(headBytes);
-            if (context.DumpHeaderOutput is { } dump)
-            {
-                await dump.WriteAsync(headBytes);
-            }
 
             await context.Output.WriteAsync(Encoding.Latin1.GetBytes(body));
             var code = int.Parse(head.Split('\n').Last(line => line.StartsWith("HTTP/", StringComparison.Ordinal)).Split(' ')[1], System.Globalization.CultureInfo.InvariantCulture);

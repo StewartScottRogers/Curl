@@ -77,11 +77,16 @@ internal sealed class RecordReplayTransferHook(ExchangeDirectory? replay, Exchan
         var outcome = OutcomeOf(exchange, failMode);
         if (failMode != HttpFailMode.Fail)
         {
+            // HeaderOutput already is the -D stream, or a tee of it and -i's: the head goes there once (ADR-1135).
             await WriteIfGivenAsync(context.HeaderOutput, exchange.Head, context.CancellationToken);
             await context.Output.WriteAsync(exchange.Body, context.CancellationToken);
         }
+        else
+        {
+            // Under -f the head is for -D alone, not for -i.
+            await WriteIfGivenAsync(context.DumpHeaderOutput, exchange.Head, context.CancellationToken);
+        }
 
-        await WriteIfGivenAsync(context.DumpHeaderOutput, exchange.Head, context.CancellationToken);
         var headers = RecordedHead.FieldsOfLastResponse(exchange.Head);
         return outcome with
         {

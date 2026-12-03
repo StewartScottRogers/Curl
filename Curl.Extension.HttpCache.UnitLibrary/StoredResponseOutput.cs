@@ -4,7 +4,8 @@ namespace Curl.Extension.HttpCache;
 
 /// <summary>
 /// Writes a stored response to a transfer's outputs as curl's handler would have written it: the status
-/// line and header fields to the <c>-i</c> and <c>-D</c> outputs, the body to the body output.
+/// line and header fields to the header output (which is the <c>-D</c> stream, or a tee of it and <c>-i</c>'s, so once
+/// is enough), the body to the body output.
 /// </summary>
 internal static class StoredResponseOutput
 {
@@ -15,7 +16,6 @@ internal static class StoredResponseOutput
         var head = Encoding.Latin1.GetBytes(
             stored.StatusLine + "\r\n" + string.Concat(stored.Headers.Select(field => field.Key + ": " + field.Value + "\r\n")) + "\r\n");
         await WriteIfGivenAsync(context.HeaderOutput, head, context.CancellationToken);
-        await WriteIfGivenAsync(context.DumpHeaderOutput, head, context.CancellationToken);
         await context.Output.WriteAsync(stored.Body, context.CancellationToken);
         return (stored.Body.Length, head.Length);
     }

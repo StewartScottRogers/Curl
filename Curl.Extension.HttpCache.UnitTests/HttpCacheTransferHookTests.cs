@@ -39,7 +39,7 @@ public sealed class HttpCacheTransferHookTests
         Assert.IsFalse(contacted);
         Assert.AreEqual("fresh body", Text(later.Output));
         Assert.AreEqual("HTTP/1.1 200 OK\r\nCache-Control: max-age=60\r\n\r\n", Text(later.HeaderOutput!));
-        Assert.AreEqual("HTTP/1.1 200 OK\r\nCache-Control: max-age=60\r\n\r\n", Text(later.DumpHeaderOutput!));
+        Assert.AreEqual(string.Empty, Text(later.DumpHeaderOutput!));
         Assert.AreEqual(10, result.BytesTransferred);
         Assert.AreEqual(200, result.Report!.ResponseCode);
         Assert.AreEqual("GET", result.Report.Method);
@@ -94,7 +94,7 @@ public sealed class HttpCacheTransferHookTests
 
         Assert.AreEqual("body", Text(context.Output));
         Assert.AreEqual("HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nCache-Control: max-age=60\r\n\r\n", Text(context.HeaderOutput!));
-        Assert.AreEqual("HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nCache-Control: max-age=60\r\n\r\n", Text(context.DumpHeaderOutput!));
+        Assert.AreEqual(string.Empty, Text(context.DumpHeaderOutput!));
         Assert.AreEqual(200, result.Report!.ResponseCode);
         var fresh = Context(Noon.AddSeconds(1));
         var answered = await Hook().ExecuteAsync(fresh, NeverCalled);
@@ -316,10 +316,6 @@ public sealed class HttpCacheTransferHookTests
             Sent = context;
             var head = Encoding.Latin1.GetBytes($"HTTP/1.1 {code} {reason}\r\n" + string.Concat(fields.Select(field => field + "\r\n")) + "\r\n");
             await context.HeaderOutput!.WriteAsync(head);
-            if (context.DumpHeaderOutput is { } dump)
-            {
-                await dump.WriteAsync(head);
-            }
 
             await context.Output.WriteAsync(Encoding.Latin1.GetBytes(body));
             return TransferResult.Success(body.Length) with
