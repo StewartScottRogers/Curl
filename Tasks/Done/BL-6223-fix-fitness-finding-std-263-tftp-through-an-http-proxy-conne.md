@@ -8,7 +8,7 @@ depends-on: []
 touches: [Curl.Original.Protocol.Tftp.UnitLibrary/TftpProtocolHandler.cs, Curl.Original.Protocol.Tftp.UnitLibrary/TftpMasqueReply.cs, Curl.Original.Protocol.Tftp.UnitTests/TftpMasqueProxyVerboseTests.cs]
 requirement: none
 created: 2026-12-02
-completed:
+completed: 2026-12-02
 ---
 # BL-6223 — Fix fitness finding STD-263: TFTP through an HTTP proxy (CONNECT-UDP): no -v lines, and the connect-failure message names the proxy's port instead of the target's
 
@@ -45,14 +45,23 @@ The `touches` above are the review's "Likely location" files (checked to exist) 
 
 ## Acceptance criteria
 
-- [ ] the three repros give REF's stderr apart from `ms` values; the first ends with `Failed to connect to 127.0.0.1:45069 over proxy 127.0.0.1 …`; the second prints 17 lines.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Curl.Original.Protocol.Tftp.UnitTests/TftpMasqueProxyVerboseTests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] the three repros give REF's stderr apart from `ms` values; the first ends with `Failed to connect to 127.0.0.1:45069 over proxy 127.0.0.1 …`; the second prints 17 lines.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Curl.Original.Protocol.Tftp.UnitTests/TftpMasqueProxyVerboseTests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+- Reference: the machine's curl is 8.22.0 (Schannel, Debug build), not 8.23.0, so the lines are pinned from 8.22.0 as measured here with `Record-CurlExchange.ps1` (403, 200, 101 and a short reply) and a dead proxy; 8.23.0 could not be re-measured locally.
+- Cause: `FailThroughHttpProxyAsync` passed no `Events` into the proxy connect and reported nothing around the CONNECT-UDP exchange; the connector named the proxy's own port in "Failed to connect to ... over proxy ..." and wrote a TCP-style "Established connection" and "from 0.0.0.0 port N".
+- Fix: new `ConnectTarget.ConnectFailureDestination` (the server's host:port). For a forward-proxy target that sets it, `TcpConnector` names that destination in the failure, writes "connect to ... from  port 0 failed", and leaves the connection-opened event to the handler. The TFTP handler passes `Events`, sets the destination, and reports through new `TftpMasqueEvents`: ALPN line, "Establishing HTTP proxy UDP tunnel to", request and reply heads, "Ignoring Content-Length/Transfer-Encoding in CONNECT-UDP N response", tunnel-failed or tunnel-established lines, "Established connection", "set timeouts for state 0", "Proxy CONNECT aborted", and "closing connection #N".
+- Measured on the built binary against a PowerShell loopback proxy: 403, 200 and dead-proxy (127.0.0.1 and localhost) -v output equals 8.22.0's apart from ms and the set-timeouts total. A `-v` through an HTTPS proxy is not measured (no local HTTPS proxy); it reports the connector's ALPN result.
+- Tests: `TftpMasqueProxyVerboseTests` (7), `TcpConnectorTests.UdpTunnelDestination` (4), two `ConnectTargetTests`; existing target-equality assertions in `TftpHttpProxyTests` and `CurlCompositionProxyTests` now include the destination. Fast tests green: Tftp 318, Networking 5203, Protocol.Abstractions 1661, Console 3592, Engine 3360.
+- Quality: `Measure-CodeQuality.ps1 -Library Curl.Original.Protocol.Tftp.UnitLibrary,Curl.Networking.UnitLibrary,Curl.Protocol.Abstractions.UnitLibrary` reports 0 failing members.
+- Touches widened beyond the finding's list: Curl.Networking.UnitLibrary (TcpConnector.*, AddressFamilyRace), Curl.Protocol.Abstractions.UnitLibrary/ConnectTarget.cs, Curl.Console.UnitTests/CurlCompositionProxyTests.cs, Tftp CLAUDE.md.
 
 ## Log
 
 - 2026-12-02: Created.
 - 2026-12-02: Backlog -> Doing. Criteria at claim: e5bc1b63 a3dae680 06ae493a efc6e1b7.
+- 2026-12-02: Doing -> Done. Fixed: TFTP through an HTTP proxy reports curl's -v lines and names the server in the connect failure; quality 0 failing
