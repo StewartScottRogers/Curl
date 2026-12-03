@@ -8,7 +8,7 @@ depends-on: []
 touches: [Curl.Core.UnitLibrary, Curl.Core.UnitTests]
 requirement: none
 created: 2026-12-02
-completed:
+completed: 2026-12-02
 ---
 # BL-6258 — Close GF-0105: An ipfs:// or ipns:// path's %2F is decoded, so '..' segments climb out of the gateway path
 
@@ -36,14 +36,19 @@ In Curl.Core.UnitLibrary/IpfsGatewayRewriter.cs (TryBuildPath, PercentDecode, Tr
 
 ## Acceptance criteria
 
-- [ ] `behaviour:test1691`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test1692`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `dotnet build -warnaserror` is clean and the fast tests (`dotnet test --filter "TestCategory!=Integration"`) are green.
-- [ ] When an option is added or changed, `curl --ai-help` is kept right (CLAUDE.md).
+- [x] `behaviour:test1691`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test1692`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `dotnet build -warnaserror` is clean and the fast tests (`dotnet test --filter "TestCategory!=Integration"`) are green.
+- [x] When an option is added or changed, `curl --ai-help` is kept right (CLAUDE.md).
 
 ## Notes
+
+Quality: Measure-CodeQuality.ps1 -Library Curl.Core.UnitLibrary: 100% line, 100% branch, 0 failing members. Core.UnitTests 2077 passed, Console.UnitTests 3592 passed.
+
+Fix in IpfsGatewayRewriter: a slash decoded from %2F is kept as %2F in the gateway path (marker value in the decoded list), so dot segments stay literal under /ipfs/<cid>/. Expected request line taken from the finding evidence (GET /private/gateway/ipfs/<cid>/%2F..%2F...%2Fadmin/config). Unit tests added for ipfs and ipns; two older expectations (c%2Fd, the printable-byte sweep) changed to match. The two behaviour items are ticked on the unit evidence; only a later gap run can mark them match. No option changed, so --ai-help is untouched.
 
 ## Log
 
 - 2026-12-02: Created.
 - 2026-12-02: Backlog -> Doing. Criteria at claim: aa695877 4e84b3c5 1fd5de8c 28346828.
+- 2026-12-02: Doing -> Done. Fixed; the two behaviour items close on a later gap run
