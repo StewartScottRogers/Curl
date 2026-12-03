@@ -23,17 +23,18 @@ internal sealed class GcsOperations(GcsClient client, string bucket, Cancellatio
     /// nothing, and a resume answered whole otherwise fails with exit 33 (ADR-1359).
     /// </summary>
     /// <param name="objectName">The object name.</param>
+    /// <param name="urlQuery">The URL's query parameters (<c>?generation=N</c> names a version), sent with the request and signed.</param>
     /// <param name="output">Where the object's bytes go.</param>
     /// <param name="resumeFrom">The offset <c>-C</c> resumes from; when above 0 it wins over <paramref name="rangeText"/>.</param>
     /// <param name="rangeText">The <c>-r</c> text, sent as <c>bytes=</c> and that text, or <see langword="null"/>.</param>
     /// <returns>The number of bytes written.</returns>
-    internal Task<long> DownloadAsync(string objectName, Stream output, long? resumeFrom, string? rangeText)
+    internal Task<long> DownloadAsync(string objectName, IReadOnlyList<KeyValuePair<string, string>> urlQuery, Stream output, long? resumeFrom, string? rangeText)
     {
         long? offset = resumeFrom > 0 ? resumeFrom : null;
         string? range = offset is null
             ? rangeText is null ? null : "bytes=" + rangeText
             : string.Create(CultureInfo.InvariantCulture, $"bytes={offset}-");
-        return client.ExchangeAsync("GET", GcsEndpoint.PathOf(bucket, objectName), [], null, response => ReadObjectAsync(response, output, offset), range, offset is not null);
+        return client.ExchangeAsync("GET", GcsEndpoint.PathOf(bucket, objectName), urlQuery, null, response => ReadObjectAsync(response, output, offset), range, offset is not null);
     }
 
     /// <summary>Writes, one per line, the common prefixes and then the object names of each page of the listing under <paramref name="prefix"/> (List objects).</summary>
@@ -59,14 +60,15 @@ internal sealed class GcsOperations(GcsClient client, string bucket, Cancellatio
 
     /// <summary>Uploads <paramref name="upload"/> as the object <paramref name="objectName"/> in one PUT Object, read whole first so its SHA-256 can be signed.</summary>
     /// <param name="objectName">The object name.</param>
+    /// <param name="urlQuery">The URL's query parameters (<c>?generation=N</c> is a precondition), sent with the request and signed.</param>
     /// <param name="upload">The bytes to upload.</param>
     /// <returns>The number of bytes uploaded.</returns>
-    internal async Task<long> UploadAsync(string objectName, Stream upload)
+    internal async Task<long> UploadAsync(string objectName, IReadOnlyList<KeyValuePair<string, string>> urlQuery, Stream upload)
     {
         using MemoryStream buffered = new();
         await upload.CopyToAsync(buffered, cancellationToken);
         byte[] body = buffered.ToArray();
-        return await client.ExchangeAsync("PUT", GcsEndpoint.PathOf(bucket, objectName), [], body, _ => Task.FromResult((long)body.Length));
+        return await client.ExchangeAsync("PUT", GcsEndpoint.PathOf(bucket, objectName), urlQuery, body, _ => Task.FromResult((long)body.Length));
     }
 
     private static List<KeyValuePair<string, string>> ListQuery(string prefix, IReadOnlyList<KeyValuePair<string, string>> urlQuery, string? continuationToken)

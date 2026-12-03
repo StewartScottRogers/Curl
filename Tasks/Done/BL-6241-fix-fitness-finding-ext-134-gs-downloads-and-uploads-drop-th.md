@@ -8,7 +8,7 @@ depends-on: []
 touches: [Curl.Extended.Protocol.GoogleCloudStorage.UnitLibrary/Client/GcsProtocolHandler.cs, Curl.Extended.Protocol.GoogleCloudStorage.UnitLibrary/Signing/GcsRequestSigner.cs, Curl.Extended.Protocol.GoogleCloudStorage.UnitTests/GcsObjectGenerationQueryTests.cs]
 requirement: none
 created: 2026-12-02
-completed:
+completed: 2026-12-02
 ---
 # BL-6241 — Fix fitness finding EXT-134: gs:// downloads and uploads drop the URL query (?generation=N), so the live object is read or overwritten with exit 0
 
@@ -40,14 +40,17 @@ The `touches` above are the review's "Likely location" files (checked to exist) 
 
 ## Acceptance criteria
 
-- [ ] the mock logs `GET /bkt/obj?generation=1700000000000001` and `PUT /bkt/obj2?generation=5`.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Curl.Extended.Protocol.GoogleCloudStorage.UnitTests/GcsObjectGenerationQueryTests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] the mock logs `GET /bkt/obj?generation=1700000000000001` and `PUT /bkt/obj2?generation=5`.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Curl.Extended.Protocol.GoogleCloudStorage.UnitTests/GcsObjectGenerationQueryTests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+GcsProtocolHandler.TransferAsync now passes GcsEndpoint.QueryOf(url query) to GcsOperations.DownloadAsync and UploadAsync, which hand it to GcsClient.ExchangeAsync; the client already encodes it into the target and into GcsRequestSigner's canonical query, so the signer needed no change. Verified: 6 new tests in GcsObjectGenerationQueryTests (GET ?generation=1700000000000001, PUT ?generation=5, multiple parameters, none, HMAC signature differs with the query on GET and PUT); GoogleCloudStorage.UnitTests 180 passed; whole-solution dotnet build 0 warnings 0 errors.
 
 ## Log
 
 - 2026-12-02: Created.
 - 2026-12-02: Backlog -> Doing. Criteria at claim: bca98a3a 96060eaa 06ae493a efc6e1b7.
+- 2026-12-02: Doing -> Done. gs:// object downloads and uploads send and sign the URL query; verified by 6 new unit tests and a clean build
