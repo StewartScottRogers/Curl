@@ -103,6 +103,9 @@ internal sealed class Http2Session : IHttpStreamSession, IConnectionSession
     /// <summary>Where the connection's <c>-v</c> lines go: the latest registered stream's, or <see langword="null" /> for none.</summary>
     private HttpStreamOpenedLines? connectionInfoLines;
 
+    /// <summary>Completed once the server's first SETTINGS is read, or the session shuts down (<see cref="ConcurrentTransferLimitSettled" />).</summary>
+    private readonly TaskCompletionSource limitSettled = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
     /// <summary>Initializes a new instance of the <see cref="Http2Session" /> class.</summary>
     /// <param name="connection">The connection; the handler keeps ownership.</param>
     /// <param name="isPushEnabled">
@@ -160,6 +163,15 @@ internal sealed class Http2Session : IHttpStreamSession, IConnectionSession
         : 0;
 
     /// <summary>
+    /// Gets a task that completes once the server's first SETTINGS has been read, so
+    /// <see cref="ConcurrentTransferLimit" /> is its own MAX_CONCURRENT_STREAMS, or once the session
+    /// shuts down. A pool shares the connection only after it, as curl 8.18.0 lets <c>-Z</c> transfers
+    /// waiting to multiplex join only after its <c>notify MAX_CONCURRENT_STREAMS</c>: before it, every
+    /// waiting transfer joined and opened a stream past the server's limit (measured, BL-6234 Notes).
+    /// </summary>
+    public Task ConcurrentTransferLimitSettled => limitSettled.Task;
+
+    /// <summary>
     /// Creates the stream a request is sent and its response read on; nothing is sent until
     /// its head is written.
     /// </summary>
@@ -201,6 +213,7 @@ internal sealed class Http2Session : IHttpStreamSession, IConnectionSession
     /// <returns>A task that completes when the frames are written or given up, or at once when none is due.</returns>
     public async ValueTask ShutDownAsync(CancellationToken cancellationToken)
     {
+        _ = limitSettled.TrySetResult();
         using CancellationTokenSource limit = new(ClosingLimit, timeProvider);
         using CancellationTokenSource bounded = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, limit.Token);
         try
@@ -695,6 +708,7 @@ internal sealed class Http2Session : IHttpStreamSession, IConnectionSession
         if (!wasSettingsReceived && Frames.IsPeerSettingsReceived)
         {
             connectionLog.SettingsReceived(Frames.PeerSettings);
+            _ = limitSettled.TrySetResult();
         }
 
         if (!wasGoAwayReceived && Frames.PeerGoAway is { } goAway)

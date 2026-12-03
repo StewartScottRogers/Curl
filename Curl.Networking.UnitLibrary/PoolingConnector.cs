@@ -219,7 +219,8 @@ public sealed class PoolingConnector : IConnector, IAsyncDisposable
     /// one idle for less is handed out without asking, as curl 8.22.0 does (ADR-0467).
     /// <para>
     /// Before any of that, a connection in use with the key whose session carries several
-    /// transfers at once (<see cref="IConnectionSession.ConcurrentTransferLimit" />) and has a
+    /// transfers at once (<see cref="IConnectionSession.ConcurrentTransferLimit" />, once
+    /// <see cref="IConnectionSession.ConcurrentTransferLimitSettled" />) and has a
     /// stream to spare is shared: curl 8.21.0's <c>Multiplexed connection found</c> is reported
     /// and the reuse as above. One whose streams are all taken is reported as curl's
     /// <c>MAX_CONCURRENT_STREAMS reached, skip (N)</c>, N the transfers on it, and passed over.
@@ -381,12 +382,21 @@ public sealed class PoolingConnector : IConnector, IAsyncDisposable
     /// Records that a transfer handed <paramref name="entry" /> its session, which tells
     /// whether it multiplexes, and wakes the transfers waiting to learn it. A session that carries
     /// one transfer at a time (HTTP/1.x) marks the key as known not to multiplex, so later
-    /// transfers to it open their own connections without waiting (CGR-171, ADR-0933).
+    /// transfers to it open their own connections without waiting (CGR-171, ADR-0933). A session whose
+    /// limit is not settled yet (<see cref="IConnectionSession.ConcurrentTransferLimitSettled" />, an
+    /// HTTP/2 session before the server's SETTINGS) is not shared, and the waiting transfers are woken
+    /// only once it settles, so none opens a stream past the server's MAX_CONCURRENT_STREAMS (BL-6234).
     /// </summary>
     /// <param name="entry">The connection now holding a session.</param>
     internal void SessionHeld(PoolEntry entry)
     {
         MultiplexingNegotiation? negotiation;
+        var settled = entry.Session!.ConcurrentTransferLimitSettled;
+        if (!settled.IsCompleted)
+        {
+            _ = settled.ContinueWith(_ => SessionHeld(entry), CancellationToken.None, TaskContinuationOptions.None, TaskScheduler.Default);
+            return;
+        }
 
         lock (_cache.Gate)
         {
@@ -421,7 +431,7 @@ public sealed class PoolingConnector : IConnector, IAsyncDisposable
             && (key.IsQuic || key.Scheme is not ("http" or "https") || ReusableHttpVersions.HasFlag(entry.HttpVersionSpoken));
 
     private int? ConcurrentTransferLimitOf(PoolEntry entry, ConnectionPoolKey key) =>
-        CanCarry(entry, key) && !entry.IsShareBarred && !entry.HasReadPeerClose
+        CanCarry(entry, key) && !entry.IsShareBarred && !entry.HasReadPeerClose && entry.Session?.ConcurrentTransferLimitSettled.IsCompleted != false
             ? entry.Session?.ConcurrentTransferLimit
             : null;
 

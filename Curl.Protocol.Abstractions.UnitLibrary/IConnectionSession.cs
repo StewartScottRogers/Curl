@@ -30,4 +30,13 @@ public interface IConnectionSession
     /// transfers to its origin, as curl multiplexes <c>-Z</c> transfers (BL-717).
     /// </summary>
     int? ConcurrentTransferLimit => null;
+
+    /// <summary>
+    /// Gets a task that completes once <see cref="ConcurrentTransferLimit" /> is the peer's own
+    /// number rather than a guess, such as once an HTTP/2 server's first SETTINGS has arrived;
+    /// already complete, the default, for a session whose limit never changes. A pool shares the
+    /// connection only after it completes, and transfers waiting for multiplexing wait for it, as
+    /// curl's do until its <c>notify MAX_CONCURRENT_STREAMS</c> (measured, BL-6234 Notes).
+    /// </summary>
+    Task ConcurrentTransferLimitSettled => Task.CompletedTask;
 }
