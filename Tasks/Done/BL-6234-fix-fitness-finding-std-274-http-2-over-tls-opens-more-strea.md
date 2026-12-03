@@ -5,12 +5,12 @@ priority: Normal
 assignee: Claude
 pipeline: feature
 depends-on: []
-touches: [Curl.Original.Protocol.Http.UnitLibrary/Http2Session.cs, Curl.Engine.UnitLibrary/ManagedMultiTransfer.Queueing.cs, Curl.Original.Protocol.Http.UnitTests/Http2SessionMaxConcurrentStreamsTests.cs]
+touches: [Curl.Original.Protocol.Http.UnitLibrary/Http2Session.cs, Curl.Protocol.Abstractions.UnitLibrary/IConnectionSession.cs, Curl.Networking.UnitLibrary/PoolingConnector.cs, Curl.Original.Protocol.Http.UnitTests/Http2SessionMaxConcurrentStreamsTests.cs, Curl.Networking.UnitTests/PoolingConnectorSettledLimitTests.cs]
 model: opus
 model: opus
 requirement: none
 created: 2026-12-02
-completed:
+completed: 2026-12-02
 ---
 # BL-6234 — Fix fitness finding STD-274: HTTP/2 over TLS opens more streams than the server's MAX_CONCURRENT_STREAMS, and a -Z download of 9 or more URLs hangs
 
@@ -42,14 +42,35 @@ The `touches` above are the review's "Likely location" files (checked to exist) 
 
 ## Acceptance criteria
 
-- [ ] the repro exits 0 within 10 seconds in 10 of 10 runs on Windows and Linux, and a trace shows at most 8 open streams per connection at any time.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Curl.Original.Protocol.Http.UnitTests/Http2SessionMaxConcurrentStreamsTests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] the repro exits 0 within 10 seconds in 10 of 10 runs on Windows and Linux, and a trace shows at most 8 open streams per connection at any time.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Curl.Original.Protocol.Http.UnitTests/Http2SessionMaxConcurrentStreamsTests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+- Reproduced on this branch first (Windows, `curlreview/lighttpd:1` on 127.0.0.1:44235): the 30-URL repro hung until
+  `timeout 40` with 8 files short; with `--parallel-max 12 [1-12]` and `--trace-config http/2` all 12 HEADERS (streams
+  1-23) went out before the server's `SETTINGS` (MAX_CONCURRENT_STREAMS 8) was read.
+- Cause: not the admission check in `Http2Session` itself but the pool. The handler hands its session to the connection
+  (`TryHoldSession`) before the first request; `PoolingConnector.SessionHeld` woke every `-Z` transfer waiting to
+  multiplex at once, and the session's limit was still "unlimited", so all of them joined and opened streams.
+- Reference measured (the Windows reference has no HTTP/2, so the Linux one, WSL Ubuntu curl 8.18.0 OpenSSL/nghttp2,
+  as the finding did): `--trace-config http/2,ids` shows transfer 0 open stream 1, read the server's SETTINGS
+  (`notify MAX_CONCURRENT_STREAMS: 8`), and only then transfers 1-7 `Multiplexed connection found`; transfer 8
+  `MAX_CONCURRENT_STREAMS reached, skip (8)` and opens a second connection.
+- Fix: `IConnectionSession.ConcurrentTransferLimitSettled` (default: completed). `Http2Session` completes it when the
+  server's first SETTINGS is read, or when it shuts down. The pool shares no connection whose session is unsettled, and
+  `SessionHeld` wakes the waiting transfers only once it settles - as curl does.
+- Measured after the fix, 10 of 10 runs each: Windows (Debug build) exit 0, 30 of 30 files 98890 bytes, 1.1-2.9 s;
+  Linux (linux-x64 publish run in WSL Ubuntu) exit 0, 30 of 30 files, 1.1-1.8 s. A trace of the 30-URL repro on both
+  shows at most 8 open streams per connection (8, 8, 8, 6 over four connections).
+- Seen, not fixed here: the `ids` connection numbers read 0, 8, 16/15, 24/26 where curl numbers them 0, 1, 2, 3; and
+  one pre-fix traced run ended `curl: (2) Specified argument was out of the range of valid values.` with interleaved,
+  NUL-padded trace output (not seen again after the fix).
 
 ## Log
 
 - 2026-12-02: Created.
 - 2026-12-02: Backlog -> Doing. Criteria at claim: ba912f26 20d7a7e6 06ae493a efc6e1b7.
+- 2026-12-02: Doing -> Done. A -Z download of 30 URLs from lighttpd (MAX_CONCURRENT_STREAMS 8) exits 0 in about 1-3 s, 10 of 10 on Windows and Linux, at most 8 streams per connection
