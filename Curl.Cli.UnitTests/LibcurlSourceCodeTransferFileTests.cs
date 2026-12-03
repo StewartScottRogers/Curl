@@ -250,7 +250,7 @@ public sealed class LibcurlSourceCodeTransferFileTests
 
         string expectedEnd =
             "  result = curl_easy_perform(curl);\n\n"
-            + Buffer + "  curl_easy_setopt(curl, CURLOPT_URL, \"sftp://127.0.0.1:1/up.txt\");\n" + NoProgress + Agent + Upload
+            + "  curl_easy_reset(curl);\n" + Buffer + "  curl_easy_setopt(curl, CURLOPT_URL, \"sftp://127.0.0.1:1/up.txt\");\n" + NoProgress + Agent + Upload
             + "  curl_easy_setopt(curl, CURLOPT_SSH_PRIVATE_KEYFILE, \"k\");\n"
             + "  curl_easy_cleanup(curl);\n  curl = NULL;\n\n  return (int)result;\n}\n/**** End of sample code ****/\n";
         Diagnostics.Assert("source ends with", true, source.EndsWith(expectedEnd, StringComparison.Ordinal));

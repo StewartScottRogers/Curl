@@ -335,7 +335,7 @@ public sealed class LibcurlSourceCodeOptionTests
             + Init
             + Start + "  curl_easy_setopt(curl, CURLOPT_HTTPHEADER, slist1);\n" + Plain
             + performAndCleanup
-            + Start + "  curl_easy_setopt(curl, CURLOPT_HTTPHEADER, slist2);\n" + Plain
+            + "  curl_easy_reset(curl);\n" + Start + "  curl_easy_setopt(curl, CURLOPT_HTTPHEADER, slist2);\n" + Plain
             + "  curl_easy_setopt(curl, CURLOPT_RESOLVE, slist3);\n"
             + Perform
             + Slist1Free + Slist2Free + Slist3Free

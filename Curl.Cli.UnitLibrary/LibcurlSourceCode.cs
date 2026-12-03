@@ -174,7 +174,7 @@ public static partial class LibcurlSourceCode
                 continue;
             }
 
-            List<string> transferLines = TransferLines(transfer, variables, isWindows);
+            List<string> transferLines = [.. ResetLinesBefore(body), .. TransferLines(transfer, variables, isWindows)];
             int failed = transferLines.IndexOf(SetoptsStopHere);
             if (failed >= 0)
             {
@@ -193,6 +193,12 @@ public static partial class LibcurlSourceCode
 
         return body;
     }
+
+    /// <summary>
+    /// curl 8.23.0 resets the handle before every transfer after the first: <c>curl_easy_reset(curl);</c>
+    /// when <paramref name="body" /> already holds an earlier transfer's lines, nothing otherwise.
+    /// </summary>
+    private static string[] ResetLinesBefore(List<string> body) => body.Count > 0 ? ["  curl_easy_reset(curl);"] : [];
 
     /// <summary>
     /// Quotes <paramref name="value" /> as a C string literal the way curl 8.22.0 does: its UTF-8 bytes,

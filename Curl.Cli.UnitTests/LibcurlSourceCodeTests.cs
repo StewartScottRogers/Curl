@@ -90,9 +90,21 @@ public sealed class LibcurlSourceCodeTests
 
         string source = GenerateSource([(options, "http://127.0.0.1:47652/a"), (options, "http://127.0.0.1:47652/b")]);
 
-        string expected = Header + SilentHttpTransfer("a") + SilentHttpTransfer("b") + Footer;
+        string expected = Header + SilentHttpTransfer("a") + "  curl_easy_reset(curl);\n" + SilentHttpTransfer("b") + Footer;
         Diagnostics.Diff("source", expected, source);
         Assert.AreEqual(expected, source);
+    }
+
+    [TestMethod]
+    public void Generate_TwoTransfers_ResetsTheHandleOnlyBeforeTheSecond()
+    {
+        CommandLineOptions options = Parse("-s", "--libcurl", "-", "http://127.0.0.1:47652/a", "http://127.0.0.1:47652/b");
+
+        string source = GenerateSource([(options, "http://127.0.0.1:47652/a"), (options, "http://127.0.0.1:47652/b")]);
+
+        Assert.AreEqual(1, source.Split("curl_easy_reset(curl);\n").Length - 1);
+        StringAssert.Contains(source, "  result = curl_easy_perform(curl);\n\n  curl_easy_reset(curl);\n  curl_easy_setopt(curl, CURLOPT_BUFFERSIZE");
+        Assert.IsFalse(source.Contains("curl_easy_init();\n  curl_easy_reset", StringComparison.Ordinal));
     }
 
     [TestMethod]
