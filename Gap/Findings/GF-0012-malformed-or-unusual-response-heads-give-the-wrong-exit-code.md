@@ -5,11 +5,11 @@ area: behaviour
 platform: windows
 key: behaviour:http-response-parsing-exit-codes
 severity: High
-status: open
+status: closed
 scope: target
 introduced-in:
 opened: 2026-10-08_1640
-closed:
+closed: 2026-12-03_1909
 regression: true
 items: [behaviour:test1144, behaviour:test1473, behaviour:test1480, behaviour:test2106, behaviour:test262, behaviour:test1416]
 touches: [Curl.Protocol.Http.UnitLibrary, Curl.Protocol.Http.UnitTests]
@@ -60,6 +60,7 @@ In Curl.Protocol.Http.UnitLibrary's HttpResponseHeadReader and HttpChunkedDecode
 - 2026-12-02_1655: 3 of 6 items are gaps.
 - 2026-12-03_1440: 6 of 6 items are gaps.
 - 2026-12-03_1618: 3 of 6 items are gaps.
+- 2026-12-03_1909: 0 of 6 items are gaps.
 
 ## Log
 
@@ -70,3 +71,4 @@ In Curl.Protocol.Http.UnitLibrary's HttpResponseHeadReader and HttpChunkedDecode
 - 2026-12-02_1655: Added behaviour:test262, behaviour:test1416 from gap-behaviour.
 - 2026-12-02_1655: Reopened as a regression: run 2026-12-02_1655 measured behaviour:test2106, behaviour:test262, behaviour:test1416 as gap again on windows.
 - 2026-12-02_1821: Filed BL-6252.
+- 2026-12-03_1909: Closed: run 2026-12-03_1909 measured every item as match or excluded on windows.
