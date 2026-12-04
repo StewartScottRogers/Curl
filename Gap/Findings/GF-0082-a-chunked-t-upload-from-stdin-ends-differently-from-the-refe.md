@@ -49,6 +49,7 @@ Make Curl's chunked upload of an unseekable stdin finish on Linux and macOS the 
 - 2026-12-02_1655: 0 of 3 items are gaps.
 - 2026-12-03_1440: 0 of 3 items are gaps.
 - 2026-12-03_2252: 0 of 3 items are gaps.
+- 2026-12-04_0119: 0 of 3 items are gaps.
 
 ## Log
 
