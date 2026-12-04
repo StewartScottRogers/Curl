@@ -13,8 +13,8 @@ closed:
 regression: false
 items: [behaviour:test1587]
 touches: [Libcurl.UnitTests]
-task:
-tasks: []
+task: BL-6349
+tasks: [BL-6349]
 ---
 # GF-0126 - test1587, a libcurl API case whose upstream file omits <tool>lib1587</tool>, is run as a curl command-line case and its libtest-only stdout is never written
 
@@ -37,3 +37,4 @@ No Curl command-line change closes this item: the case exercises the libcurl API
 ## Log
 
 - 2026-12-03_2252: Opened by gap-behaviour.
+- 2026-12-04_0006: Filed BL-6349.
