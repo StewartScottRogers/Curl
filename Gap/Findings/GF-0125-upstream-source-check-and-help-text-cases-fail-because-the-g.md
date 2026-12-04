@@ -5,11 +5,11 @@ area: behaviour
 platform: windows
 key: behaviour:gap-release-extraction-lacks-upstream-source-tree
 severity: High
-status: open
+status: closed
 scope: target
 introduced-in:
 opened: 2026-12-03_1909
-closed:
+closed: 2026-12-03_2150
 regression: false
 items: [behaviour:test1119, behaviour:test1135, behaviour:test1139, behaviour:test1165, behaviour:test1167, behaviour:test1177, behaviour:test1222, behaviour:test1276, behaviour:test1279, behaviour:test1477, behaviour:test1478, behaviour:test1486, behaviour:test1544, behaviour:test1705, behaviour:test1706, behaviour:test1707, behaviour:test1708, behaviour:test1710, behaviour:test745]
 touches: [Curl.Conformance.UnitLibrary, Curl.Conformance.UnitTests]
@@ -33,8 +33,10 @@ Measurement-side cause; Curl's tool output is not involved. (1) Office fix, file
 ## Measurements
 
 - 2026-12-03_1909: 19 of 19 items are gaps.
+- 2026-12-03_2150: 0 of 19 items are gaps.
 
 ## Log
 
 - 2026-12-03_1909: Opened by gap-behaviour.
 - 2026-12-03_2012: Filed BL-6347.
+- 2026-12-03_2150: Closed: run 2026-12-03_2150 measured every item as match or excluded on windows.
