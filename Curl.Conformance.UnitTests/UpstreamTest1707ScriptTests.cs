@@ -106,6 +106,93 @@ public sealed class UpstreamTest1707ScriptTests
     }
 
     [TestMethod]
+    public void OptionDocumentNames_FromMakefileInclude_AreTheDpagesInOrder()
+    {
+        const string Makefile = "SUPPORT = \\\n  _AUTHORS.md \\\n\nDPAGES = \\\n  alt-svc.md \\\n  anyauth.md\n\nOTHER = \\\n  x.md\n";
+
+        CollectionAssert.AreEqual(new[] { "alt-svc.md", "anyauth.md" }, UpstreamTest1707Script.OptionDocumentNames(Makefile).ToArray());
+    }
+
+    [TestMethod]
+    public void OptionDocumentNames_NullText_Throws() =>
+        Assert.ThrowsExactly<ArgumentNullException>(() => UpstreamTest1707Script.OptionDocumentNames(null!));
+
+    [TestMethod]
+    public async Task ReadManualAsync_FileExists_IsItsText()
+    {
+        using TempTree tree = new();
+        string file = Path.Combine(tree.OptionFolder, "curl.txt");
+        await File.WriteAllTextAsync(file, "vendored");
+
+        Assert.AreEqual("vendored", await new UpstreamTest1707Script(tree.Root).ReadManualAsync(file));
+    }
+
+    [TestMethod]
+    public void ReadManualAsync_NoFileAndNoMakefileInclude_Throws()
+    {
+        using TempTree tree = new();
+
+        FileNotFoundException missing = Assert.ThrowsExactly<FileNotFoundException>(() => new UpstreamTest1707Script(tree.Root).ReadManualAsync(Path.Combine(tree.OptionFolder, "curl.txt")).GetAwaiter().GetResult());
+        StringAssert.Contains(missing.Message, "curl.txt");
+    }
+
+    [TestMethod]
+    public void ReadManualAsync_NullPath_Throws() =>
+        Assert.ThrowsExactly<ArgumentNullException>(() => new UpstreamTest1707Script("tree").ReadManualAsync(null!).GetAwaiter().GetResult());
+
+    // The tarball ships no curl.txt; upstream's build makes it with managen from the option documents.
+    [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public async Task ReadManualAsync_NoFile_GeneratesThePageFromTheListedOptionDocuments(bool withAGivenClock)
+    {
+        using TempTree tree = new();
+        await File.WriteAllTextAsync(Path.Combine(tree.OptionFolder, "Makefile.inc"), "DPAGES = \\\n  insecure.md\n\nOTHER = 1\n");
+        await File.WriteAllTextAsync(
+            Path.Combine(tree.OptionFolder, "insecure.md"),
+            "---\nc: Copyright (C) Daniel Stenberg, <daniel@haxx.se>, et al.\nSPDX-License-Identifier: curl\nLong: insecure\nShort: k\nHelp: Allow insecure server connections\nProtocols: TLS\nCategory: tls\nAdded: 7.10\nMulti: boolean\nSee-also:\n  - proxy-insecure\nExample:\n  - --insecure $URL\n---\n\n# `--insecure`\n\nBy default.\n");
+        await File.WriteAllTextAsync(Path.Combine(tree.OptionFolder, "mainpage.idx"), "%options\n");
+        Directory.CreateDirectory(Path.Combine(tree.Root, "include", "curl"));
+        await File.WriteAllTextAsync(Path.Combine(tree.Root, "include", "curl", "curlver.h"), "#define LIBCURL_VERSION \"9.9.9\"\n");
+
+        string page = await new UpstreamTest1707Script(tree.Root, withAGivenClock ? new FixedTime() : null).ReadManualAsync(Path.Combine(tree.OptionFolder, "curl.txt"));
+
+        StringAssert.Contains(page, "-k, --insecure");
+        StringAssert.Contains(page, "By default.");
+    }
+
+    // managen dies on a listed document it cannot read, so there is no page.
+    [TestMethod]
+    public async Task ReadManualAsync_ListedOptionDocumentIsMissing_WritesNoPage()
+    {
+        using TempTree tree = new();
+        await File.WriteAllTextAsync(Path.Combine(tree.OptionFolder, "Makefile.inc"), "DPAGES = \\\n  missing.md\n");
+        await File.WriteAllTextAsync(Path.Combine(tree.OptionFolder, "mainpage.idx"), "%options\n");
+        Directory.CreateDirectory(Path.Combine(tree.Root, "include", "curl"));
+        await File.WriteAllTextAsync(Path.Combine(tree.Root, "include", "curl", "curlver.h"), "#define LIBCURL_VERSION \"9.9.9\"\n");
+
+        Assert.AreEqual("", await new UpstreamTest1707Script(tree.Root).ReadManualAsync(Path.Combine(tree.OptionFolder, "curl.txt")));
+    }
+
+    private sealed class FixedTime : TimeProvider
+    {
+        public override DateTimeOffset GetUtcNow() => new(2026, 12, 3, 0, 0, 0, TimeSpan.Zero);
+    }
+
+    // A source tree with an empty docs/cmdline-opts folder, deleted on disposal.
+    private sealed class TempTree : IDisposable
+    {
+        private readonly DirectoryInfo directory = Directory.CreateTempSubdirectory("curl1707-tree-");
+
+        public TempTree() => Directory.CreateDirectory(OptionFolder);
+
+        public string Root => directory.FullName;
+
+        public string OptionFolder => Path.Combine(directory.FullName, "docs", "cmdline-opts");
+
+        public void Dispose() => directory.Delete(recursive: true);
+    }
+    [TestMethod]
     public void RunAsync_NullArguments_Throw()
     {
         UpstreamTest1707Script script = new("tree");

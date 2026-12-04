@@ -57,17 +57,27 @@ public sealed class UpstreamManagenScriptTests
     }
 
     [TestMethod]
-    public async Task RunAsync_MissingVersionHeader_WritesTheDieMessageToStandardError()
+    public void RunAsync_MissingVersionHeader_ThrowsFileNotFoundNamingTheHeader()
     {
-        using MemoryStream standardOutput = new();
-        using MemoryStream standardError = new();
         string include = Path.Combine(folder, "include");
-        UpstreamCurlInvocation invocation = new(["-d", folder, "-I", include, "mainpage"], standardOutput, standardError, Stream.Null, new UnusedConnector(), new UnreachableDatagramConnector());
+        UpstreamCurlInvocation invocation = new(["-d", folder, "-I", include, "mainpage"], Stream.Null, Stream.Null, Stream.Null, new UnusedConnector(), new UnreachableDatagramConnector());
+
+        FileNotFoundException missing = Assert.ThrowsExactly<FileNotFoundException>(() => Script().RunAsync(invocation, _ => Task.FromResult(0)).GetAwaiter().GetResult());
+
+        StringAssert.Contains(missing.Message, "curlver.h");
+        Assert.AreEqual(Path.Combine(include, "curl", "curlver.h"), missing.FileName);
+    }
+
+    [TestMethod]
+    public async Task RunAsync_NoIncludeFolderGiven_StillDiesLikeTheScript()
+    {
+        using MemoryStream standardError = new();
+        UpstreamCurlInvocation invocation = new(["-d", folder, "mainpage"], Stream.Null, standardError, Stream.Null, new UnusedConnector(), new UnreachableDatagramConnector());
 
         int exitCode = await Script().RunAsync(invocation, _ => Task.FromResult(0));
 
         Assert.AreEqual(2, exitCode);
-        Assert.AreEqual($"no {include}/curl/curlver.h\n", Encoding.Latin1.GetString(standardError.ToArray()));
+        StringAssert.Contains(Encoding.Latin1.GetString(standardError.ToArray()), "curlver.h");
     }
 
     [TestMethod]

@@ -101,7 +101,8 @@ internal static class UpstreamTest1486Script
             .Select(line => UpTo(line[DocumentedVariablePrefix.Length..], '`'))
             .Where(variable => !SpecialVariables.Contains(variable))];
 
-    private static IEnumerable<string> Lines(string path) => File.Exists(path) ? File.ReadLines(path) : [];
+    // A source or document the tree lacks cannot be checked: the case is skipped, naming it (GF-0125).
+    private static IEnumerable<string> Lines(string path) => File.Exists(path) ? File.ReadLines(path) : throw new FileNotFoundException($"Could not find file '{Path.GetFullPath(path)}'.", path);
 
     private static string UpTo(string text, char end) => text.IndexOf(end) is var index and >= 0 ? text[..index] : text;
 }

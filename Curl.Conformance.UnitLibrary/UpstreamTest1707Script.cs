@@ -1,5 +1,7 @@
+using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
+using Curl.Cli.ManualPages;
 
 namespace Curl.Conformance;
 
@@ -21,7 +23,8 @@ namespace Curl.Conformance;
 /// character's code appended, unformatted. It exits with the number of differences.</para>
 /// </remarks>
 /// <param name="sourceTreeFolder">The folder standing in for upstream's source tree, holding <c>docs</c>.</param>
-public sealed class UpstreamTest1707Script(string sourceTreeFolder)
+/// <param name="timeProvider">Gives the page date when the manual has to be generated; the system clock when <see langword="null"/>.</param>
+public sealed class UpstreamTest1707Script(string sourceTreeFolder, TimeProvider? timeProvider = null)
 {
     /// <summary>The file name of the upstream script this class interprets.</summary>
     public const string ScriptName = "test1707.pl";
@@ -41,7 +44,7 @@ public sealed class UpstreamTest1707Script(string sourceTreeFolder)
         List<string> helpLines = SplitLines(await RunCurlAsync(invocation, runCurl, option));
         string helpAll = await RunCurlAsync(invocation, runCurl, "all");
         List<string> manualLines = ManualSection(
-            SplitLines(Encoding.Latin1.GetString(await File.ReadAllBytesAsync(Path.GetFullPath(Path.Combine(sourceTreeFolder, "tests", manualPath))))),
+            SplitLines(await ReadManualAsync(Path.GetFullPath(Path.Combine(sourceTreeFolder, "tests", manualPath)))),
             FullOptionName(option, helpAll));
         StringBuilder report = new();
         int differences = Compare(helpLines, manualLines, option, manualPath, report);
@@ -49,6 +52,57 @@ public sealed class UpstreamTest1707Script(string sourceTreeFolder)
         return differences;
     }
 
+    /// <summary>
+    /// The manual text: the file when the tree has it, else the page upstream's build makes from the option documents,
+    /// <c>managen -d docs/cmdline-opts -I include ascii $(DPAGES)</c> (the tarball ships no <c>curl.txt</c>).
+    /// </summary>
+    /// <param name="manualFile">Where the manual would be, <c>docs/cmdline-opts/curl.txt</c>.</param>
+    /// <returns>The manual text, Latin-1 decoded.</returns>
+    /// <exception cref="FileNotFoundException">The tree holds neither the manual nor the option list to generate it from.</exception>
+    public async Task<string> ReadManualAsync(string manualFile)
+    {
+        ArgumentNullException.ThrowIfNull(manualFile);
+        if (File.Exists(manualFile))
+        {
+            return Encoding.Latin1.GetString(await File.ReadAllBytesAsync(manualFile));
+        }
+
+        string optionFolder = Path.GetDirectoryName(manualFile)!;
+        string listFile = Path.Combine(optionFolder, "Makefile.inc");
+        if (!File.Exists(listFile))
+        {
+            throw new FileNotFoundException($"Could not find the manual {manualFile} or the option list {listFile} to generate it from.", manualFile);
+        }
+
+        List<string> arguments = ["-d", optionFolder, "-I", Path.Combine(sourceTreeFolder, "include"), "ascii", .. OptionDocumentNames(await File.ReadAllTextAsync(listFile))];
+        StringBuilder page = new();
+        new ManualPageGenerator(ReadOptionFile, (timeProvider ?? TimeProvider.System).GetUtcNow().ToString("yyyy-MM-dd", CultureInfo.InvariantCulture))
+            .Run(arguments, null, page, new StringBuilder());
+        return page.ToString();
+    }
+
+    /// <summary>The option documents <c>Makefile.inc</c> lists in <c>DPAGES</c>, in order.</summary>
+    /// <param name="makefileInclude">The text of <c>docs/cmdline-opts/Makefile.inc</c>.</param>
+    /// <returns>The file names, such as <c>abstract-unix-socket.md</c>.</returns>
+    public static IReadOnlyList<string> OptionDocumentNames(string makefileInclude)
+    {
+        ArgumentNullException.ThrowIfNull(makefileInclude);
+        List<string> names = [];
+        bool inList = false;
+        foreach (string line in makefileInclude.Split('\n'))
+        {
+            string trimmed = line.Trim('\r', ' ', '\t', '\\');
+            inList = inList ? trimmed.Length > 0 : trimmed.StartsWith("DPAGES =", StringComparison.Ordinal);
+            if (inList && trimmed.EndsWith(".md", StringComparison.Ordinal))
+            {
+                names.Add(trimmed);
+            }
+        }
+
+        return names;
+    }
+
+    private static string? ReadOptionFile(string path) => File.Exists(path) ? Encoding.Latin1.GetString(File.ReadAllBytes(path)) : null;
     /// <summary>The option's names as the manual's heading gives them: <c>-F, --form</c>, or the long name alone.</summary>
     /// <param name="option">The option the script was given, short (<c>-F</c>) or long (<c>--form</c>).</param>
     /// <param name="helpAll">What <c>curl -h all</c> printed.</param>

@@ -9,13 +9,13 @@ namespace Curl.Conformance;
 /// <c>docs/libcurl/symbols-in-versions</c> agree on deprecations, without running Perl (BL-2992, BL-3000).
 /// </summary>
 /// <remarks>
-/// It reads <c>ROOT/docs/libcurl/symbols-in-versions</c>, whose absence is the script's <c>die</c> (its message to
-/// standard error and exit code 255), then the libcurl manual: the built pages <c>BUILDROOT/docs/libcurl/*.3</c>
+/// It reads <c>ROOT/docs/libcurl/symbols-in-versions</c>, whose absence throws <see cref="FileNotFoundException"/>
+/// (the script's <c>die</c>, but a tree lacking the file cannot judge the case: the runner skips it, GF-0125), then the libcurl manual: the built pages <c>BUILDROOT/docs/libcurl/*.3</c>
 /// and <c>opts/*.3</c> when there are any, else the pages <see cref="UpstreamCd2nroff"/> writes from
 /// <c>ROOT/docs/libcurl</c>'s Markdown, as a build would (ADR-0752). With neither it writes the script's
 /// <c>curl built without the libcurl manual. Skipping test 1222.</c> to standard output and exits 0. Otherwise it
 /// carries out the script's check: <c>scan_header</c> over every <c>ROOT/include/curl/*.h</c> (in ordinal order,
-/// where the script reads the folder's order; a missing folder is its <c>die</c>), <c>scan_man_page</c> over the
+/// where the script reads the folder's order; a missing folder throws <see cref="DirectoryNotFoundException"/>), <c>scan_man_page</c> over the
 /// function pages and the option pages, following <c>.so man3/</c> includes, <c>scan_man_for_opts</c> over
 /// <c>curl_easy_setopt.3</c> and <c>curl_easy_getinfo.3</c> (whose findings, as in the script, land in the function
 /// pages' table), and the table of symbols the four sources disagree on, after the legend. Each problem goes to
@@ -24,8 +24,6 @@ namespace Curl.Conformance;
 /// </remarks>
 internal static class UpstreamTest1222Script
 {
-    private const int Die = 255;
-
     private const string NotDeprecated = "X";
 
     private const string UnknownVersion = "?";
@@ -90,7 +88,7 @@ internal static class UpstreamTest1222Script
         string symbolsInVersions = $"{root}/docs/libcurl/symbols-in-versions";
         if (!File.Exists(symbolsInVersions))
         {
-            return (Die, string.Empty, symbolsInVersions + "\n");
+            throw new FileNotFoundException($"Could not find file '{symbolsInVersions}'.", symbolsInVersions);
         }
 
         Dictionary<string, string> symbols = ReadSymbols(symbolsInVersions);
@@ -103,7 +101,7 @@ internal static class UpstreamTest1222Script
         string includeFolder = $"{root}/include/curl";
         if (!Directory.Exists(includeFolder))
         {
-            return (Die, string.Empty, $"Cannot opendir {includeFolder}\n");
+            throw new DirectoryNotFoundException($"Could not find a part of the path '{includeFolder}'.");
         }
 
         DeprecationSurvey survey = new(symbols, readPage);

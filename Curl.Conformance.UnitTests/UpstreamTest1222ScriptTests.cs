@@ -5,7 +5,7 @@ namespace Curl.Conformance;
 
 /// <summary>
 /// Pins <see cref="UpstreamTest1222Script"/>: upstream's <c>tests/test1222.pl</c> skipping when the libcurl manual
-/// was not built, its <c>die</c>s without <c>symbols-in-versions</c> or the include folder, and its deprecation check
+/// was not built, its refusal (a missing-file exception, so the runner skips the case) without <c>symbols-in-versions</c> or the include folder, and its deprecation check
 /// over built pages and over the vendored release's converted manual (BL-3000).
 /// </summary>
 [TestClass]
@@ -76,15 +76,14 @@ public sealed class UpstreamTest1222ScriptTests
     }
 
     [TestMethod]
-    public void Check_ManualWithoutIncludeFolder_DiesNamingIt()
+    public void Check_ManualWithoutIncludeFolder_ThrowsDirectoryNotFoundNamingIt()
     {
         WriteSymbols();
         WritePage("curl_easy_setopt.3", ".TH curl_easy_setopt 3");
 
-        (int exitCode, _, string standardError) = UpstreamTest1222Script.Check(root, BuildRoot);
+        DirectoryNotFoundException missing = Assert.ThrowsExactly<DirectoryNotFoundException>(() => UpstreamTest1222Script.Check(root, BuildRoot));
 
-        Assert.AreEqual(255, exitCode);
-        Assert.AreEqual($"Cannot opendir {root}/include/curl\n", standardError);
+        StringAssert.Contains(missing.Message, $"{root}/include/curl");
     }
 
     [TestMethod]
@@ -125,12 +124,11 @@ public sealed class UpstreamTest1222ScriptTests
     }
 
     [TestMethod]
-    public void Check_NoSymbolsInVersions_DiesWithExitCode255()
+    public void Check_NoSymbolsInVersions_ThrowsFileNotFoundNamingIt()
     {
-        (int exitCode, _, string standardError) = UpstreamTest1222Script.Check(root, BuildRoot);
+        FileNotFoundException missing = Assert.ThrowsExactly<FileNotFoundException>(() => UpstreamTest1222Script.Check(root, BuildRoot));
 
-        Assert.AreEqual(255, exitCode);
-        Assert.AreEqual($"{root}/docs/libcurl/symbols-in-versions\n", standardError);
+        StringAssert.Contains(missing.Message, $"{root}/docs/libcurl/symbols-in-versions");
     }
 
     [TestMethod]

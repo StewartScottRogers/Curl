@@ -472,10 +472,10 @@ public sealed class UpstreamCaseRunner(
         // Stderr is written through a synchronized wrapper: a libtest program's threads write their verbose lines to it
         // at once, and concurrent writes to a bare MemoryStream corrupt it (test3207's 16 threads, BL-3909).
         UpstreamCurlInvocation invocation = new(arguments, standardOutput, Stream.Synchronized(standardError), standardInput, servers, fronts.WrapDatagram(dns, standIns), perlScript is null ? EnvironmentVariables(testCase) : ScriptEnvironmentVariables(testCase)) { ConnectionListener = ftp.ActiveModeListener };
-        (int exitCode, string? failure) = await RunCurlAsync(perlScript is null ? ProgramRun(libTest, unitProgram, testNumber, invocation) : () => perlScript(invocation), server).ConfigureAwait(false);
-        if (failure is not null)
+        (int exitCode, UpstreamCaseOutcome? notJudged) = await RunCurlToJudgeAsync(perlScript is null ? ProgramRun(libTest, unitProgram, testNumber, invocation) : () => perlScript(invocation), server).ConfigureAwait(false);
+        if (notJudged is not null)
         {
-            return UpstreamCaseOutcome.Failed(failure);
+            return notJudged;
         }
 
         byte[] standardOutputBytes = RedirectStandardOutput(testCase, standardOutput.ToArray());
@@ -559,6 +559,15 @@ public sealed class UpstreamCaseRunner(
 
     private static byte[] ReadOutputFile(string outputFile) => File.Exists(outputFile) ? File.ReadAllBytes(outputFile) : [];
 
+    // A run that threw or timed out is a failed case, and one whose perl script found a file of upstream's source tree absent is a skipped one.
+    private async Task<(int ExitCode, UpstreamCaseOutcome? NotJudged)> RunCurlToJudgeAsync(Func<Task<int>> run, SwsHttpServerConnector server)
+    {
+        (int exitCode, string? failure, string? missingSourceFile) = await RunCurlAsync(run, server).ConfigureAwait(false);
+        return (exitCode, missingSourceFile is not null
+            ? UpstreamCaseOutcome.Skipped($"the upstream source tree lacks a file the perl script reads: {missingSourceFile}")
+            : failure is not null ? UpstreamCaseOutcome.Failed(failure) : null);
+    }
+
     // Any exception curl lets escape is a failure of the case, not of the harness. Curl starts on
     // a thread of its own: against the in-memory server every await can complete at once, so a
     // run that loops would otherwise never return its task, and the time limit would never start.
@@ -568,21 +577,25 @@ public sealed class UpstreamCaseRunner(
     // start and fire the limit (BL-1062). On its own thread curl starts at once, and the limit
     // starts here, synchronously, without waiting for the pool.
     [System.Diagnostics.CodeAnalysis.SuppressMessage("Design", "CA1031:Do not catch general exception types", Justification = "Whatever curl throws is reported as the case's failure.")]
-    private async Task<(int ExitCode, string? Failure)> RunCurlAsync(Func<Task<int>> run, SwsHttpServerConnector server)
+    private async Task<(int ExitCode, string? Failure, string? MissingSourceFile)> RunCurlAsync(Func<Task<int>> run, SwsHttpServerConnector server)
     {
         Task<int> curlRun = Task.Factory.StartNew(run, CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default).Unwrap();
         try
         {
-            return (await curlRun.WaitAsync(timeLimit, timeProvider).ConfigureAwait(false), null);
+            return (await curlRun.WaitAsync(timeLimit, timeProvider).ConfigureAwait(false), null, null);
         }
         catch (TimeoutException)
         {
             server.Abandon();
-            return (0, $"curl did not finish within {timeLimit.TotalSeconds.ToString(CultureInfo.InvariantCulture)} seconds");
+            return (0, $"curl did not finish within {timeLimit.TotalSeconds.ToString(CultureInfo.InvariantCulture)} seconds", null);
+        }
+        catch (UpstreamSourceFileMissingException missing)
+        {
+            return (0, null, missing.Message);
         }
         catch (Exception exception)
         {
-            return (0, $"curl threw {exception.GetType().Name}: {exception.Message}");
+            return (0, $"curl threw {exception.GetType().Name}: {exception.Message}", null);
         }
     }
 
@@ -616,7 +629,7 @@ public sealed class UpstreamCaseRunner(
         SwsHttpServerConnector server = new(testCase, timeProvider);
         MemoryStream standardOutput = new();
         UpstreamCurlInvocation invocation = new(arguments, standardOutput, new MemoryStream(), new MemoryStream(), server, new UnreachableDatagramConnector());
-        (int exitCode, string? failure) = await RunCurlAsync(() => RunLibTestAsync(libTests!.Programs.Find(program)!, testNumber, invocation), server).ConfigureAwait(false);
+        (int exitCode, string? failure, _) = await RunCurlAsync(() => RunLibTestAsync(libTests!.Programs.Find(program)!, testNumber, invocation), server).ConfigureAwait(false);
         return new UpstreamPerlOneLinerResult(failure is null ? exitCode : 1, System.Text.Encoding.Latin1.GetString(standardOutput.ToArray()));
     }
 
@@ -635,8 +648,22 @@ public sealed class UpstreamCaseRunner(
     // Screening let a <command type="perl"> case through only when its script has an interpretation, so perlCommandScripts is given then.
     private Func<UpstreamCurlInvocation, Task<int>>? FindPerlScript(UpstreamTestCase testCase) =>
         UpstreamCaseScreening.PerlScriptName(testCase) is { } script
-            ? invocation => perlCommandScripts![script](invocation, runCurl)
+            ? invocation => RunPerlScriptAsync(perlCommandScripts![script], invocation)
             : null;
+
+    // A perl script that reads upstream's source tree and finds a file absent is not a failure of curl: the case is
+    // skipped, naming the file (ADR-0490: upstream-source-check, GF-0125).
+    private async Task<int> RunPerlScriptAsync(Func<UpstreamCurlInvocation, Func<UpstreamCurlInvocation, Task<int>>, Task<int>> script, UpstreamCurlInvocation invocation)
+    {
+        try
+        {
+            return await script(invocation, runCurl).ConfigureAwait(false);
+        }
+        catch (Exception exception) when (exception is FileNotFoundException or DirectoryNotFoundException)
+        {
+            throw new UpstreamSourceFileMissingException(exception.Message, exception);
+        }
+    }
 
     // Screening let a unittest case through only when its unit program is ported, so unitPrograms is given then.
     private IUnitProgram? FindUnitProgram(UpstreamTestCase testCase, int testNumber) =>

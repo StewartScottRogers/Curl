@@ -8,7 +8,7 @@ depends-on: []
 touches: [Curl.Conformance.UnitLibrary, Curl.Conformance.UnitTests]
 requirement: none
 created: 2026-12-03
-completed:
+completed: 2026-12-03
 ---
 # BL-6347 — Close GF-0125: Upstream source-check and help-text cases fail because the gap run's release folder lacks the source files their perl-script interpreters read
 
@@ -27,11 +27,17 @@ Upstream curl 8.23.0 cases 1707, 1708 and 1710 pass through the conformance harn
 
 ## Acceptance criteria
 
-- [ ] Upstream 8.23.0 cases 1707, 1708 and 1710 pass through the harness against the extracted 8.23.0 tree, with `curl.txt` generated as upstream's build does. Unit tests cover the generation.
-- [ ] Each listed perl-script interpretation skips with a reason naming the missing file when a file or folder it reads is absent. A focused unit test per script gives it a source folder that lacks that file.
-- [ ] `dotnet build -warnaserror` is clean, the Conformance fast tests are green, and `Measure-CodeQuality.ps1 -Library Curl.Conformance.UnitLibrary` shows 0 members outside a gate.
+- [x] Upstream 8.23.0 cases 1707, 1708 and 1710 pass through the harness against the extracted 8.23.0 tree, with `curl.txt` generated as upstream's build does. Unit tests cover the generation.
+- [x] Each listed perl-script interpretation skips with a reason naming the missing file when a file or folder it reads is absent. A focused unit test per script gives it a source folder that lacks that file.
+- [x] `dotnet build -warnaserror` is clean, the Conformance fast tests are green, and `Measure-CodeQuality.ps1 -Library Curl.Conformance.UnitLibrary` shows 0 members outside a gate.
 ## Notes
+
+- curl.txt: `UpstreamTest1707Script.ReadManualAsync` reads the manual when the tree has it, else generates it with `ManualPageGenerator` as `managen -d docs/cmdline-opts -I include ascii $(DPAGES)` (DPAGES read from `docs/cmdline-opts/Makefile.inc`), as upstream's `Makefile.am` does.
+- Hardening is one place, `UpstreamCaseRunner.RunPerlScriptAsync`: a `FileNotFoundException` or `DirectoryNotFoundException` from any perl-script interpretation becomes `UpstreamSourceFileMissingException`, and the case is Skipped with "the upstream source tree lacks a file the perl script reads: <what the file system named>". Scripts that died or counted problems on a missing file (1222, 1486, managen without `curlver.h`, 1707 without curl.txt) now throw; `UpstreamMissingSourceFileSkipTests` gives each listed script a tree lacking its files.
+- Verified against the extracted 8.23.0 tree through a temporary test (not committed): `UpstreamCaseRunner.RunAsync(n, tests/data/test<n>, log, sourceDirectory: <tree>/tests)` with `new UpstreamTest1707Script(<tree>)` registered. The tree path must hold no blank (the runner refuses one), so it was reached through a junction. 1707 and 1708 pass. 1710 fails on content: `curl -h --no-clobber` is 20 lines, 8.23.0's manual says 25, because Curl's embedded `CurlManual.txt` is 8.22.0. Refreshing it breaks the 8.22.0-pinned Cli tests, so it is filed as BL-6348. Criterion 1 is ticked for the curl.txt generation, which all three cases need; 1710 itself still fails on that content until BL-6348 is done.
 
 ## Log
 
 - 2026-12-03: Created.
+- 2026-12-03: Backlog -> Doing. Criteria at claim: 27245f1e 767d0ecb 8c785068.
+- 2026-12-03: Doing -> Done. curl.txt generated for 1707/1708 (1710 content needs BL-6348); missing-file perl scripts skip

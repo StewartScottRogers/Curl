@@ -62,9 +62,10 @@ public sealed class UpstreamTest1486ScriptTests
     }
 
     [TestMethod]
-    public void Check_FewVariablesOutOfOrderAndNoDocument_WritesEachProblem()
+    public void Check_FewVariablesOutOfOrderAndADocumentWithNone_WritesEachProblem()
     {
         WriteSource([SourceLine("v01"), SourceLine("v00")]);
+        WriteDocument([]);
 
         var (exitCode, standardOutput) = UpstreamTest1486Script.Check(Root);
 
@@ -74,6 +75,26 @@ public sealed class UpstreamTest1486ScriptTests
             + "v01 is not mentioned in write.out.md\nv01 is not in alphabetical order\n",
             standardOutput);
         Assert.AreEqual(5, exitCode);
+    }
+
+    [TestMethod]
+    public void Check_NoSource_ThrowsFileNotFoundNamingIt()
+    {
+        WriteDocument(TenVariables);
+
+        FileNotFoundException missing = Assert.ThrowsExactly<FileNotFoundException>(() => UpstreamTest1486Script.Check(Root));
+
+        StringAssert.Contains(missing.Message, "tool_writeout.c");
+    }
+
+    [TestMethod]
+    public void Check_NoDocument_ThrowsFileNotFoundNamingIt()
+    {
+        WriteSource([.. TenVariables.Select(SourceLine)]);
+
+        FileNotFoundException missing = Assert.ThrowsExactly<FileNotFoundException>(() => UpstreamTest1486Script.Check(Root));
+
+        StringAssert.Contains(missing.Message, "write-out.md");
     }
 
     [TestMethod]
@@ -95,10 +116,9 @@ public sealed class UpstreamTest1486ScriptTests
     public async Task RunAsync_NoFolder_ChecksBesideTheCurrentFolder(string[] arguments)
     {
         // The current folder is the test output's, with no ../src/tool_writeout.c beside it.
-        (int exitCode, string standardOutput, _) = await RunAsync(arguments);
+        FileNotFoundException missing = await Assert.ThrowsExactlyAsync<FileNotFoundException>(() => RunAsync(arguments));
 
-        Assert.AreEqual("problems to extract variables\n", standardOutput);
-        Assert.AreEqual(1, exitCode);
+        StringAssert.Contains(missing.Message, "tool_writeout.c");
     }
 
     [TestMethod]

@@ -94,6 +94,7 @@ public sealed class UpstreamManagenScript(TimeProvider timeProvider)
         }
         else
         {
+            RequireVersionHeader(invocation);
             exitCode = new ManualPageGenerator(ReadFile, PageDate(invocation.EnvironmentVariables))
                 .Run(invocation.Arguments, invocation.EnvironmentVariables.GetValueOrDefault("CURL_MAKETGZ_VERSION"), output, error);
         }
@@ -114,6 +115,20 @@ public sealed class UpstreamManagenScript(TimeProvider timeProvider)
             : timeProvider.GetLocalNow();
         return date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
     }
+
+    // Without CURL_MAKETGZ_VERSION the version comes from the -I folder's curl/curlver.h, a file of upstream's source tree: a tree without it cannot judge the case.
+    private static void RequireVersionHeader(UpstreamCurlInvocation invocation)
+    {
+        string? include = invocation.Arguments.SkipWhile(argument => argument != "-I").Skip(1).FirstOrDefault();
+        string header = Path.Combine(include ?? "", "curl", "curlver.h");
+        if (include is not null && !VersionIsGiven(invocation.EnvironmentVariables) && !File.Exists(header))
+        {
+            throw new FileNotFoundException($"Could not find the version header {header}.", header);
+        }
+    }
+
+    private static bool VersionIsGiven(IReadOnlyDictionary<string, string> environment) =>
+        environment.GetValueOrDefault("CURL_MAKETGZ_VERSION") is { Length: > 0 } and not "0";
 
     // The words after the leading -d, -I and -c options: the command, then its files.
     private static IReadOnlyList<string> CommandWords(IReadOnlyList<string> arguments)
