@@ -374,6 +374,25 @@ public sealed class UpstreamCaseScreeningTests
     }
 
     [TestMethod]
+    [DataRow("<info>\n<keywords>\nFTP\nlibtest\n</keywords>\n</info>\n", 520, null)]
+    [DataRow("<info>\n<keywords>\nFTP\nlibtest\n</keywords>\n</info>\n", 521, "libtest program not ported")]
+    [DataRow("<info>\n<keywords>\nFTP\nlibtest\n</keywords>\n</info>\n<client>\n<tool>\nlib520\n</tool>\n</client>\n", 999, null)]
+    [DataRow("<info>\n<keywords>\nFTP\nlibtest\n</keywords>\n</info>\n<client>\n<tool>\nlib521\n</tool>\n</client>\n", 520, "libtest program not ported")]
+    [DataRow("<info>\n<keywords>\nFTP\n</keywords>\n</info>\n", 520, null)]
+    public void FindSkipReason_LibtestKeywordWithoutToolLine_RunsTheProgramNamedByTheTestNumber(string extra, int testNumber, string? expected)
+    {
+        var diagnostics = TestDiagnostics.For(TestContext);
+        string sections = RunnableClient + extra;
+        diagnostics.Arrange("test sections", sections);
+
+        string? reason = UpstreamCaseScreening.FindSkipReason(CleanExpansion, ParsedTestCase.From(sections), Features, isPortedLibTest: program => program == "lib520", testNumber: testNumber);
+        diagnostics.Act("skip reason", reason);
+
+        diagnostics.Assert("skip reason", expected, reason);
+        Assert.AreEqual(expected, reason);
+    }
+
+    [TestMethod]
     [DataRow("lib1", null)]
     [DataRow("lib2", "libtest program not ported")]
     public void FindSkipReason_LibTool_RunsOnlyAPortedProgram(string tool, string? expected)

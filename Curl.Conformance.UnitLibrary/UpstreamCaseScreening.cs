@@ -96,10 +96,11 @@ internal static class UpstreamCaseScreening
     /// Whether a unit program, by name (<c>unit1302</c>, <c>tool1394</c>), has a port the runner can run (BL-2841,
     /// ADR-0711); <see langword="null"/> for none, so every <c>unittest</c> case is skipped as having no port.
     /// </param>
-    /// <param name="testNumber">The case's number, which names the unit program of a <c>unittest</c> case with no <c>&lt;tool&gt;</c>.</param>
+    /// <param name="testNumber">The case's number, which names the program of a case with no <c>&lt;tool&gt;</c>: <c>lib&lt;n&gt;</c> for the <c>libtest</c> keyword, as <see cref="UpstreamDefaultTool"/> adds it (BL-6345), and the unit program of a <c>unittest</c> case.</param>
     /// <returns>A sentence saying why the case is skipped, or <see langword="null"/> when it can run.</returns>
     public static string? FindSkipReason(UpstreamTestFileExpansion expansion, UpstreamTestCase testCase, IReadOnlySet<string> features, bool emulatesHttp2 = false, bool emulatesHttp3 = false, Func<string, bool>? isPortedLibTest = null, Func<string, bool>? interpretsPerlScript = null, Func<string, bool>? isPortedUnitProgram = null, int testNumber = 0)
     {
+        testCase = UpstreamDefaultTool.WithDefaultTool(testCase, testNumber);
         HashSet<string> standIns = StandIns(emulatesHttp2, emulatesHttp3);
         Func<string, bool> isPorted = OrNone(isPortedLibTest);
         Func<string, bool> interpretsScript = OrNone(interpretsPerlScript);
