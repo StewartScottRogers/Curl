@@ -35,7 +35,17 @@
 // Curl's working folder during the run is that log folder, so a case's relative output file
 // (upstream runs curl from tests/) is deleted with it.
 //
-// Host variables (BL-1839): the runner supplies %HOSTIP, %HTTPPORT, %LOGDIR and the like, but not
+// Programs run in place of curl (as UpstreamConformanceTests.RunCaseOnceAsync gives them): the ported libtest
+// programs, over the managed engine with the same in-memory dialing (MeasuredLibTests, below); the ported unit
+// programs (UnitPrograms.Ported); and the C# interpretations of the Perl scripts a <command type="perl"> runs
+// (PerlCommandScriptsFor). So a <tool> libtest or unit case runs instead of being skipped "libtest program not
+// ported", and a case of a newer release whose "libtest" keyword stands for the tool lib<N> gets that <tool>
+// line (NameImpliedLibTestTool). The engine's internals are visible only to Curl.Conformance.UnitTests, so this
+// app is built under that assembly name (#:property below) and compiles that project's four small stand-ins
+// (ForcedEntropy*, ZeroMaskWebSocketRandomSource, StalledLookupDnsResolver) in through Directory.Build.props.
+// Not mirrored: the test project's per-case platform stand-ins (PlatformFor's Debug features and DNS override),
+// feature mask (!proxy, !IPv6, !IDN) and curl composition options; curl itself runs through InProcessCurl.
+//// Host variables (BL-1839): the runner supplies %HOSTIP, %HTTPPORT, %LOGDIR and the like, but not
 // the two that name the machine, so this tool replaces them in each case's bytes before the
 // runner reads it, with the values upstream's runtests.pl (servers.pm subvariables) gives them:
 //   %SRCDIR  the release's tests folder (the parent of <tests/data folder>), forward slashes;
@@ -69,6 +79,14 @@
 #:project ../../Curl.Conformance.Http2Server.UnitLibrary/Curl.Conformance.Http2Server.UnitLibrary.csproj
 #:project ../../Curl.Conformance.Http3Server.UnitLibrary/Curl.Conformance.Http3Server.UnitLibrary.csproj
 #:project ../../Curl.Console/Curl.Console.csproj
+#:project ../../Curl.Conformance.LibTest.UnitLibrary/Curl.Conformance.LibTest.UnitLibrary.csproj
+#:project ../../Curl.Conformance.UnitProgram.UnitLibrary/Curl.Conformance.UnitProgram.UnitLibrary.csproj
+#:project ../../Curl.Engine.UnitLibrary/Curl.Engine.UnitLibrary.csproj
+#:project ../../Libcurl/Libcurl.csproj
+#:project ../../Curl.Api.UnitLibrary/Curl.Api.UnitLibrary.csproj
+#:project ../../Curl.WebSocket.UnitLibrary/Curl.WebSocket.UnitLibrary.csproj
+#:project ../../Curl.Original.Protocol.Ws.UnitLibrary/Curl.Original.Protocol.Ws.UnitLibrary.csproj
+#:property AssemblyName=Curl.Conformance.UnitTests
 using System.Diagnostics;
 using System.Globalization;
 using System.Net;
@@ -78,9 +96,14 @@ using System.Text.Json;
 using Curl.Conformance;
 using Curl.Conformance.Http2Server;
 using Curl.Conformance.Http3Server;
+using Curl.Conformance.LibTest;
 using Curl.Conformance.SshServer;
+using Curl.Conformance.UnitProgram;
 using Curl.Console;
+using Curl.Api.EngineContracts;
+using Curl.Engine;
 using Curl.Networking;
+using Libcurl.Misc.ErrorText;
 using Curl.Protocol.Abstractions;
 using Curl.Tls;
 
@@ -161,6 +184,7 @@ UpstreamServers servers = new(
 // never into the checkout the app was started from.
 string startingFolder = Environment.CurrentDirectory;
 Environment.CurrentDirectory = logFolder;
+IReadOnlyDictionary<string, Func<UpstreamCurlInvocation, Func<UpstreamCurlInvocation, Task<int>>, Task<int>>> perlCommandScripts = PerlCommandScriptsFor(Path.GetDirectoryName(testsFolder)!);
 var results = new (int Number, UpstreamCaseOutcome Outcome, long Milliseconds)[caseNumbers.Count];
 int[] ordered = [.. caseNumbers];
 int finished = 0;
@@ -171,11 +195,11 @@ await Parallel.ForEachAsync(
     async (index, _) =>
     {
         int number = ordered[index];
-        byte[] testFile = ReplyEscapes.ExpandReplyHexEscapes(SubstituteHostVariables(await File.ReadAllBytesAsync(Path.Combine(testDataFolder, $"test{number}")), testsFolder));
+        byte[] testFile = ReplyEscapes.ExpandReplyHexEscapes(NameImpliedLibTestTool(SubstituteHostVariables(await File.ReadAllBytesAsync(Path.Combine(testDataFolder, $"test{number}")), testsFolder)));
         Stopwatch stopwatch = Stopwatch.StartNew();
         UpstreamCaseOutcome outcome = disabledCases.Contains(number)
             ? UpstreamCaseOutcome.Skipped(DisabledCases.Reason)
-            : await RunCaseAsync(number, testFile, Directory.CreateDirectory(Path.Combine(logFolder, $"test{number}-{Guid.NewGuid():N}")), platform, servers, timeLimit, caseHangLimit, keepLogs);
+            : await RunCaseAsync(number, testFile, Directory.CreateDirectory(Path.Combine(logFolder, $"test{number}-{Guid.NewGuid():N}")), platform, servers, perlCommandScripts, timeLimit, caseHangLimit, keepLogs);
         results[index] = (number, outcome, stopwatch.ElapsedMilliseconds);
         int done = Interlocked.Increment(ref finished);
         if (done % 100 == 0 || done == ordered.Length)
@@ -240,11 +264,11 @@ static Task<int> RunCurlAsync(UpstreamCurlInvocation invocation)
 }
 
 // Runs one case in its own log folder, which is deleted afterwards unless keepLogs, and judges a hang or a throw failed.
-static async Task<UpstreamCaseOutcome> RunCaseAsync(int number, byte[] testFile, DirectoryInfo logDirectory, UpstreamCurlPlatform platform, UpstreamServers servers, TimeSpan timeLimit, TimeSpan caseHangLimit, bool keepLogs)
+static async Task<UpstreamCaseOutcome> RunCaseAsync(int number, byte[] testFile, DirectoryInfo logDirectory, UpstreamCurlPlatform platform, UpstreamServers servers, IReadOnlyDictionary<string, Func<UpstreamCurlInvocation, Func<UpstreamCurlInvocation, Task<int>>, Task<int>>> perlCommandScripts, TimeSpan timeLimit, TimeSpan caseHangLimit, bool keepLogs)
 {
     try
     {
-        UpstreamCaseRunner runner = new(RunCurlAsync, platform, TimeProvider.System, timeLimit, servers.Ssh, servers.Http2, servers.Http3);
+        UpstreamCaseRunner runner = new(RunCurlAsync, platform, TimeProvider.System, timeLimit, servers.Ssh, servers.Http2, servers.Http3, libTests: MeasuredLibTests.Programs, unitPrograms: UnitPrograms.Ported, perlCommandScripts: perlCommandScripts);
         return await Task.Run(() => runner.RunAsync(number, testFile, logDirectory.FullName, certificateDirectory: servers.CertificateDirectory)).WaitAsync(caseHangLimit);
     }
     catch (TimeoutException)
@@ -280,6 +304,53 @@ static byte[] SubstituteHostVariables(byte[] testFile, string testsFolder)
     return System.Text.Encoding.Latin1.GetBytes(text);
 }
 
+
+// The Perl scripts a case's <command type="perl"> runs, each interpreted in C#, as the module initializers of
+// Curl.Conformance.UnitTests' UpstreamPerlCommandScripts.*.cs register them (that class is internal there).
+// sourceTreeFolder is the release's folder holding tests and docs, which test1707's script reads.
+static IReadOnlyDictionary<string, Func<UpstreamCurlInvocation, Func<UpstreamCurlInvocation, Task<int>>, Task<int>>> PerlCommandScriptsFor(string sourceTreeFolder) =>
+    new Dictionary<string, Func<UpstreamCurlInvocation, Func<UpstreamCurlInvocation, Task<int>>, Task<int>>>
+    {
+        [UpstreamChecksrcScript.ScriptName] = UpstreamChecksrcScript.RunAsync,
+        [UpstreamManagenScript.ScriptName] = new UpstreamManagenScript(TimeProvider.System).RunAsync,
+        [UpstreamTest1119Script.ScriptName] = UpstreamTest1119Script.RunAsync,
+        [UpstreamTest1135Script.ScriptName] = UpstreamTest1135Script.RunAsync,
+        [UpstreamTest1139Script.ScriptName] = UpstreamTest1139Script.RunAsync,
+        [UpstreamTest1140Script.ScriptName] = UpstreamTest1140Script.RunAsync,
+        [UpstreamTest1165Script.ScriptName] = UpstreamTest1165Script.RunAsync,
+        [UpstreamTest1167Script.ScriptName] = UpstreamTest1167Script.RunAsync,
+        [UpstreamRunTestsScript.ScriptName] = UpstreamRunTestsScript.RunAsync,
+        [UpstreamTest1173Script.ScriptName] = UpstreamTest1173Script.RunAsync,
+        [UpstreamTest1175Script.ScriptName] = UpstreamTest1175Script.RunAsync,
+        [UpstreamTest1177Script.ScriptName] = UpstreamTest1177Script.RunAsync,
+        [UpstreamTest1222Script.ScriptName] = UpstreamTest1222Script.RunAsync,
+        [UpstreamTest1275Script.ScriptName] = UpstreamTest1275Script.RunAsync,
+        [UpstreamTest1276Script.ScriptName] = UpstreamTest1276Script.RunAsync,
+        [UpstreamTest1477Script.ScriptName] = UpstreamTest1477Script.RunAsync,
+        [UpstreamTest1486Script.ScriptName] = UpstreamTest1486Script.RunAsync,
+        [UpstreamTest1488Script.ScriptName] = UpstreamTest1488Script.RunAsync,
+        [UpstreamTest1544Script.ScriptName] = UpstreamTest1544Script.RunAsync,
+        [UpstreamTest1707Script.ScriptName] = (invocation, runCurl) => new UpstreamTest1707Script(sourceTreeFolder).RunAsync(invocation, runCurl),
+        [UpstreamTest745Script.ScriptName] = UpstreamTest745Script.RunAsync,
+        [UpstreamTest971Script.ScriptName] = UpstreamTest971Script.RunAsync,
+    };
+// A libtest case of a newer release names no <client><tool>: its "libtest" keyword stands for the tool
+// lib%TESTNUMBER, which runtests.pl derives and the harness reads only from a <tool> line (the vendored
+// cases still carry it). So a case with the keyword, no <tool> and no unittest feature gets that line.
+static byte[] NameImpliedLibTestTool(byte[] testFile)
+{
+    string text = System.Text.Encoding.Latin1.GetString(testFile);
+    const string ClientStart = "\n<client>\n";
+    int client = text.IndexOf(ClientStart, StringComparison.Ordinal);
+    int keywordsEnd = text.IndexOf("\n</keywords>", StringComparison.Ordinal);
+    bool hasKeyword = keywordsEnd >= 0 && text[..(keywordsEnd + 1)].Contains("\nlibtest\n", StringComparison.Ordinal) && text.IndexOf("<keywords>", StringComparison.Ordinal) is var start and >= 0 && start < keywordsEnd;
+    if (!hasKeyword || client < 0 || text.Contains("\n<tool>", StringComparison.Ordinal) || text.Contains("\nunittest\n", StringComparison.Ordinal))
+    {
+        return testFile;
+    }
+
+    return System.Text.Encoding.Latin1.GetBytes(text.Insert(client + ClientStart.Length, "<tool>\nlib%TESTNUMBER\n</tool>\n"));
+}
 static bool IsSelfTestRequest(string[] arguments) => arguments is ["--self-test"];
 
 static async Task<int> RunSelfTestAsync()
@@ -301,6 +372,11 @@ static async Task<int> RunSelfTestAsync()
     Check(Substitute("%PERL -e 1") == "%PERL -e 1", "%PERL before a one-liner is left for the runner");
     Check(Substitute("http://%HOSTIP:%HTTPPORT/1 100%") == "http://%HOSTIP:%HTTPPORT/1 100%", "other variables and a lone percent are untouched");
 
+    string ImpliedTool(string file) => System.Text.Encoding.Latin1.GetString(NameImpliedLibTestTool(System.Text.Encoding.Latin1.GetBytes(file)));
+
+    Check(ImpliedTool("<testcase>\n<info>\n<keywords>\nFTP\nlibtest\n</keywords>\n</info>\n<client>\n<server>\nftp\n</server>\n</client>\n</testcase>\n").Contains("<client>\n<tool>\nlib%TESTNUMBER\n</tool>\n<server>", StringComparison.Ordinal), "a libtest keyword with no <tool> names lib%TESTNUMBER (8.23.0's test520)");
+    Check(ImpliedTool("<keywords>\nlibtest\n</keywords>\n<client>\n<tool>\nlib1\n</tool>\n</client>\n") == "<keywords>\nlibtest\n</keywords>\n<client>\n<tool>\nlib1\n</tool>\n</client>\n", "a case that names its <tool> is left as written");
+    Check(ImpliedTool("<keywords>\nHTTP\n</keywords>\n<client>\n</client>\n") == "<keywords>\nHTTP\n</keywords>\n<client>\n</client>\n", "a case without the libtest keyword is left as written");
     // The runner, given a case's precheck as the tool leaves it, interprets the line rather than
     // skipping the case as "the harness does not interpret ..." (BL-2857): a printing one-liner
     // skips the case with what it printed, as runtests.pl does, and a test610.pl line runs.
@@ -603,3 +679,68 @@ internal static class ReplyEscapes
 
 // The servers and certificate folder every case's runner gets (BL-2233), built once per run.
 sealed record UpstreamServers(UpstreamSshServer Ssh, UpstreamHttp2Server Http2, UpstreamHttp3Server Http3, string CertificateDirectory);
+
+// The ported libtest programs a <tool> case's program runs from, over the managed engine, as
+// UpstreamConformanceTests.LibTests and CreateEngine give them (both internal there): every TCP dial reaches the
+// case's in-memory servers, names resolve to loopback but test1592's host, whose lookup never answers, the case's
+// <setenv> is the proxy environment, signing is at the epoch, NTLM is hand built, and under CURL_ENTROPY the
+// WebSocket, Digest and MIME form values follow the debug build's forced sequence. lib670's pause is taken off the
+// wall clock (ADR-1169).
+internal static class MeasuredLibTests
+{
+    internal static readonly UpstreamLibTests Programs = new(
+        new LibTestPrograms(LibTestPrograms.Ported.ProgramNames.Select(name => name == Lib670WithItsPauseSkipped.Name ? new Lib670WithItsPauseSkipped() : LibTestPrograms.Ported.Find(name)!)),
+        CreateEngine);
+
+    private static ICurlEngine CreateEngine(UpstreamCurlInvocation invocation) =>
+        new ManagedCurlEngine(
+            TimeProvider.System,
+            createDispatcher: null,
+            CurlEasyErrorText.Of,
+            name => invocation.EnvironmentVariables.GetValueOrDefault(name),
+            new EngineDialing(new InMemoryServerTcpDialer(invocation.Connector), new StalledLookupDnsResolver(new LoopbackOnlyDnsResolver(), TimeProvider.System), invocation.DatagramConnector, invocation.ConnectionListener, UsesHandBuiltNtlm: true),
+            signingClock: SigningClockFor(invocation.EnvironmentVariables),
+            webSocketRandomSource: WebSocketRandomSourceFor(invocation.EnvironmentVariables),
+            standardInput: invocation.StandardInput,
+            stopsFirstFtpTransferBeforePwd: invocation.EnvironmentVariables.ContainsKey("CURL_FTP_PWD_STOP"),
+            createFormBoundary: invocation.EnvironmentVariables.GetValueOrDefault("CURL_ENTROPY") is { } entropy ? () => ForcedEntropyFormBoundary.Of(entropy) : null,
+            standardError: invocation.StandardError);
+
+    private static IWebSocketRandomSource? WebSocketRandomSourceFor(IReadOnlyDictionary<string, string> environment) =>
+        environment.GetValueOrDefault("CURL_ENTROPY") is { } entropy ? new ForcedEntropyWebSocketRandomSource(entropy)
+        : environment.ContainsKey("CURL_WS_FORCE_ZERO_MASK") ? new ZeroMaskWebSocketRandomSource()
+        : null;
+
+    // The signing time of upstream's debug build under CURL_FORCETIME: CURL_HTTPSIG_CREATED seconds after the epoch
+    // when the case sets it (test5004), else the epoch itself.
+    private static FixedClock SigningClockFor(IReadOnlyDictionary<string, string> environment) =>
+        environment.GetValueOrDefault("CURL_HTTPSIG_CREATED") is { } created && long.TryParse(created, NumberStyles.None, CultureInfo.InvariantCulture, out long seconds)
+            ? new FixedClock(DateTimeOffset.FromUnixTimeSeconds(seconds))
+            : new FixedClock(DateTimeOffset.UnixEpoch);
+
+    private sealed class FixedClock(DateTimeOffset now) : TimeProvider
+    {
+        public override DateTimeOffset GetUtcNow() => now;
+    }
+
+    // Copy of UpstreamConformanceTests.Lib670WithItsPauseSkipped: lib670 (cases 670 to 673) over a PauseSkippingClock.
+    private sealed class Lib670WithItsPauseSkipped : ILibTest
+    {
+        internal const string Name = "lib670";
+
+        public string ProgramName => Name;
+
+        public Task<LibTestResult> RunAsync(LibTestContext context, CancellationToken cancellationToken) =>
+            new Lib670(new PauseSkippingClock()).RunAsync(context, cancellationToken);
+    }
+
+    // Copy of UpstreamConformanceTests.PauseSkippingClock: the system clock, but every reading after the first, the
+    // moment lib670's pause began, is Lib670.PauseSeconds later.
+    private sealed class PauseSkippingClock : TimeProvider
+    {
+        private int readings;
+
+        public override long GetTimestamp() =>
+            TimeProvider.System.GetTimestamp() + (Interlocked.Increment(ref readings) == 1 ? 0 : Lib670.PauseSeconds * TimestampFrequency);
+    }
+}

@@ -58,6 +58,8 @@ In Curl.Protocol.Http.UnitLibrary's HttpContinueWaitConnection / HttpRequestBody
 - 2026-11-14_0201: 0 of 1 items are gaps.
 - 2026-11-15_1929: 0 of 1 items are gaps.
 - 2026-12-02_1655: 0 of 1 items are gaps.
+- 2026-12-03_1440: 0 of 1 items are gaps.
+- 2026-12-03_1618: 0 of 1 items are gaps.
 
 ## Log
 

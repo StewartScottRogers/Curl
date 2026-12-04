@@ -5,16 +5,16 @@ area: behaviour
 platform: windows
 key: behaviour:cookie-file-single-label-domain-dropped
 severity: High
-status: open
+status: closed
 scope: target
 introduced-in:
 opened: 2026-12-02_1655
-closed:
+closed: 2026-12-03_1618
 regression: false
 items: [behaviour:test2582]
 touches: [Curl.Cookies.UnitLibrary, Curl.Cookies.UnitTests]
-task: BL-6261
-tasks: [BL-6261]
+task: BL-6330
+tasks: [BL-6261, BL-6330]
 ---
 # GF-0108 - A cookie read from a -b file for a single-label host (my-machine) is dropped as a public suffix and never sent
 
@@ -33,8 +33,12 @@ In Curl.Cookies.UnitLibrary, change CookieStore.IsSetOnPublicSuffix and PublicSu
 ## Measurements
 
 - 2026-12-02_1655: 1 of 1 items are gaps.
+- 2026-12-03_1440: 1 of 1 items are gaps.
+- 2026-12-03_1618: 0 of 1 items are gaps.
 
 ## Log
 
 - 2026-12-02_1655: Opened by gap-behaviour.
 - 2026-12-02_1821: Filed BL-6261.
+- 2026-12-03_1554: Filed BL-6330.
+- 2026-12-03_1618: Closed: run 2026-12-03_1618 measured every item as match or excluded on windows.

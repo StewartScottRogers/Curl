@@ -58,6 +58,8 @@ In Curl.Protocol.Http.UnitLibrary's HttpProtocolHandler, treat a connection that
 - 2026-11-14_0201: 0 of 15 items are gaps.
 - 2026-11-15_1929: 0 of 15 items are gaps.
 - 2026-12-02_1655: 0 of 15 items are gaps.
+- 2026-12-03_1440: 0 of 15 items are gaps.
+- 2026-12-03_1618: 0 of 15 items are gaps.
 
 ## Log
 
