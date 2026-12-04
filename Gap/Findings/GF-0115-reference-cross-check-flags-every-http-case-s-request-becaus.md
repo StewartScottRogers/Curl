@@ -35,6 +35,7 @@ No change to Curl's product code: Curl already does what upstream 8.23.0's case 
 - 2026-12-03_1440: 388 of 388 items are gaps.
 - 2026-12-03_1618: 0 of 388 items are gaps.
 - 2026-12-03_1909: 0 of 388 items are gaps.
+- 2026-12-03_2150: 0 of 388 items are gaps.
 
 ## Log
 
