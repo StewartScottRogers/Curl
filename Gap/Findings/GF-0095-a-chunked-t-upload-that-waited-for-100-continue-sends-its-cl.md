@@ -48,6 +48,7 @@ In Curl.Protocol.Http.UnitLibrary, HttpRequestBodyWriter.StartReading sets heldB
 - 2026-12-02_1655: 0 of 1 items are gaps.
 - 2026-12-03_1440: 0 of 1 items are gaps.
 - 2026-12-03_2252: 0 of 1 items are gaps.
+- 2026-12-04_0234: 0 of 1 items are gaps.
 
 ## Log
 
