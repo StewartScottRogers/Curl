@@ -1,15 +1,17 @@
 <#
 .SYNOPSIS
     Downloads one upstream curl release tarball, checks it against a pinned SHA-256 and
-    caches the parts the gap analysis office reads.
+    caches the release's whole source tree for the gap analysis office.
 
 .DESCRIPTION
     The gap analysis office measures Curl against upstream curl's release tarball
-    (ADR-0433 decision 1). This script fetches that tarball and extracts only
-    curl-<version>/docs, curl-<version>/tests/data, curl-<version>/tests/certs (the test
-    certificates' .prm files, from which Measure-UpstreamCases.cs generates %CERTDIR, BL-2233),
-    curl-<version>/lib/strerror.c and curl-<version>/COPYING into <CacheRoot>/<version>/, a
-    cache outside the repository.
+    (ADR-0433 decision 1). This script fetches that tarball and extracts all of it, without
+    its top folder curl-<version>, into <CacheRoot>/<version>/, a cache outside the
+    repository. The behaviour cases read it: docs/, tests/data, tests/certs (the test
+    certificates' .prm files, from which Measure-UpstreamCases.cs generates %CERTDIR, BL-2233)
+    and, for the source-check cases whose perl scripts scan curl's own tree (tests 745, 1119,
+    1135, 1139, 1165, 1167, 1177, 1222, 1276, 1279, 1477, 1478, 1486, 1544, 1705 to 1708 and
+    1710), include/curl, m4, lib, src and the rest.
     It prints that folder's full path as the only line on standard output.
 
     Download: first
@@ -24,8 +26,9 @@
 
     Cache: <CacheRoot>/<version>/.complete is written last and holds the hash, so an
     interrupted extraction is redone from scratch. When .complete already holds the
-    pinned hash, tests/certs is there and no -ArchivePath is given, the script returns at
-    once without downloading; a cache from before tests/certs was extracted is redone.
+    pinned hash, include/curl/curl.h is there and no -ArchivePath is given, the script
+    returns at once without downloading; a cache from before the whole tree was extracted
+    (only docs, tests/data, tests/certs, lib/strerror.c and COPYING) is redone.
 
     Extraction uses Windows' own System32\tar.exe (a Git Bash GNU tar earlier on PATH
     reads "C:\..." as a remote host), and plain tar off Windows. Runs under Windows
@@ -128,10 +131,9 @@ function Invoke-SelfTest {
         $manifest = if (Test-Path -LiteralPath $manifestPath) { Get-Content -LiteralPath $manifestPath -Raw | ConvertFrom-Json } else { $null }
         Report ($null -ne $manifest -and $manifest.sha256 -eq $hash -and $manifest.version -eq '9.9.9' -and $manifest.tag -eq 'curl-9_9_9') 'first run writes the manifest with the archive''s hash'
 
-        $wanted = @('docs/x.md', 'tests/data/test1', 'tests/certs/test-ca.prm', 'lib/strerror.c', 'COPYING')
+        $wanted = @('docs/x.md', 'tests/data/test1', 'tests/certs/test-ca.prm', 'lib/strerror.c', 'lib/other.c', 'include/curl/curl.h', 'COPYING')
         $allWanted = @($wanted | Where-Object { -not (Test-Path -LiteralPath (Join-Path $versionFolder $_)) }).Count -eq 0
-        $otherAbsent = -not (Test-Path -LiteralPath (Join-Path $versionFolder (Join-Path 'lib' 'other.c')))
-        Report ($allWanted -and $otherAbsent) 'only docs/, tests/data/, tests/certs/, lib/strerror.c and COPYING are extracted'
+        Report $allWanted 'the whole source tree is extracted (docs, tests, lib, include, COPYING)'
 
         Report ($printed.Count -eq 1 -and $printed[0] -eq (Resolve-Path -LiteralPath $versionFolder).Path) 'the printed path is the version''s cache folder'
 
@@ -144,9 +146,9 @@ function Invoke-SelfTest {
         & $PSCommandPath -Version 9.9.9 -ArchivePath $archive -CacheRoot $cache -BaselinesDirectory $baselines -SaveArchiveTo $saved | Out-Null
         Report ((Test-Path -LiteralPath $saved) -and (Get-FileHash -LiteralPath $saved -Algorithm SHA256).Hash.ToLowerInvariant() -eq $hash) '-SaveArchiveTo copies the checked tarball'
 
-        Remove-Item -LiteralPath (Join-Path $versionFolder (Join-Path 'tests' 'certs')) -Recurse -Force
+        Remove-Item -LiteralPath (Join-Path $versionFolder 'include') -Recurse -Force
         & $PSCommandPath -Version 9.9.9 -CacheRoot $cache -BaselinesDirectory $baselines -ArchivePath $archive | Out-Null
-        Report ((Test-Path -LiteralPath (Join-Path $versionFolder 'tests/certs/test-ca.prm')) -and -not (Test-Path -LiteralPath $sentinel)) 'a cache without tests/certs is extracted again'
+        Report ((Test-Path -LiteralPath (Join-Path $versionFolder 'include/curl/curl.h')) -and -not (Test-Path -LiteralPath $sentinel)) 'a cache without include/curl (an old partial extraction) is extracted again'
         Write-Utf8File $sentinel 'left by the self-test'
 
         $otherArchive = Join-Path $work (Join-Path 'other' 'curl-9.9.9.tar.gz')
@@ -184,14 +186,14 @@ $sourceRoot = "curl-$Version"
 $manifestPath = Join-Path $BaselinesDirectory "$sourceRoot.json"
 $versionFolder = Join-Path $CacheRoot $Version
 $completePath = Join-Path $versionFolder '.complete'
-$certsFolder = Join-Path $versionFolder (Join-Path 'tests' 'certs')
+$sourceTreeMarker = Join-Path $versionFolder (Join-Path (Join-Path 'include' 'curl') 'curl.h')
 
 $pinned = $null
 if (Test-Path -LiteralPath $manifestPath) {
     $pinned = (Get-Content -LiteralPath $manifestPath -Raw | ConvertFrom-Json).sha256
 }
 
-if ($pinned -and -not $ArchivePath -and -not $SaveArchiveTo -and (Test-Path -LiteralPath $completePath) -and (Test-Path -LiteralPath $certsFolder) -and
+if ($pinned -and -not $ArchivePath -and -not $SaveArchiveTo -and (Test-Path -LiteralPath $completePath) -and (Test-Path -LiteralPath $sourceTreeMarker) -and
     (Get-Content -LiteralPath $completePath -Raw).Trim() -eq $pinned) {
     Write-Output (Resolve-Path -LiteralPath $versionFolder).Path
     return
@@ -236,7 +238,7 @@ try {
         Copy-Item -LiteralPath $archive -Destination $savePath -Force
     }
 
-    if ($pinned -and (Test-Path -LiteralPath $completePath) -and (Test-Path -LiteralPath $certsFolder) -and
+    if ($pinned -and (Test-Path -LiteralPath $completePath) -and (Test-Path -LiteralPath $sourceTreeMarker) -and
         (Get-Content -LiteralPath $completePath -Raw).Trim() -eq $pinned) {
         Write-Output (Resolve-Path -LiteralPath $versionFolder).Path
         return
@@ -257,7 +259,7 @@ try {
     if (Test-Path -LiteralPath $versionFolder) { Remove-Item -LiteralPath $versionFolder -Recurse -Force }
     New-Item -ItemType Directory -Path $versionFolder -Force | Out-Null
     $tar = Get-TarPath
-    & $tar -xzf $archive -C $versionFolder --strip-components 1 "$sourceRoot/docs" "$sourceRoot/tests/data" "$sourceRoot/tests/certs" "$sourceRoot/lib/strerror.c" "$sourceRoot/COPYING" | Out-Null
+    & $tar -xzf $archive -C $versionFolder --strip-components 1 | Out-Null
     if ($LASTEXITCODE -ne 0) { throw "tar could not extract $sourceRoot from $archive." }
     Write-Utf8File $completePath $hash
     Write-Output (Resolve-Path -LiteralPath $versionFolder).Path
