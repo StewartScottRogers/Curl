@@ -13,8 +13,8 @@ closed:
 regression: false
 items: [behaviour:test1119, behaviour:test1135, behaviour:test1139, behaviour:test1165, behaviour:test1167, behaviour:test1177, behaviour:test1222, behaviour:test1276, behaviour:test1279, behaviour:test1477, behaviour:test1478, behaviour:test1486, behaviour:test1544, behaviour:test1705, behaviour:test1706, behaviour:test1707, behaviour:test1708, behaviour:test1710, behaviour:test745]
 touches: [Curl.Conformance.UnitLibrary, Curl.Conformance.UnitTests]
-task:
-tasks: []
+task: BL-6347
+tasks: [BL-6347]
 ---
 # GF-0125 - Upstream source-check and help-text cases fail because the gap run's release folder lacks the source files their perl-script interpreters read
 
@@ -37,3 +37,4 @@ Measurement-side cause; Curl's tool output is not involved. (1) Office fix, file
 ## Log
 
 - 2026-12-03_1909: Opened by gap-behaviour.
+- 2026-12-03_2012: Filed BL-6347.
