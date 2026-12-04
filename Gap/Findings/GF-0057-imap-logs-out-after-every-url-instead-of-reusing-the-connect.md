@@ -58,6 +58,7 @@ In Curl.Protocol.Imap.UnitLibrary, keep an IMAP connection open after a transfer
 - 2026-12-02_1655: 0 of 6 items are gaps.
 - 2026-12-03_1440: 0 of 6 items are gaps.
 - 2026-12-03_1618: 0 of 6 items are gaps.
+- 2026-12-03_1909: 0 of 6 items are gaps.
 
 ## Log
 

@@ -58,6 +58,7 @@ In Curl.Cli.UnitLibrary's URL globbing (ADR-0032), unescape only the glob charac
 - 2026-12-02_1655: 0 of 1 items are gaps.
 - 2026-12-03_1440: 1 of 1 items are gaps.
 - 2026-12-03_1618: 0 of 1 items are gaps.
+- 2026-12-03_1909: 0 of 1 items are gaps.
 
 ## Log
 
