@@ -2,13 +2,13 @@ namespace Curl.Cli;
 
 /// <summary>
 /// The lines <c>--help &lt;option&gt;</c> prints on standard output (<c>--help -v</c>, <c>--help --verbose</c>,
-/// <c>--help --no-verbose</c>): that option's section of <see cref="CurlManual"/>, ported from curl 8.22.0's
+/// <c>--help --no-verbose</c>): that option's section of <see cref="CurlManual"/>, ported from curl ..22.0's
 /// <c>tool_help</c> and <c>helpscan</c>. The subject is looked up in <see cref="CurlOptionAliasTable"/> by exact
 /// name (after dropping a <c>--no-</c> prefix, which only a boolean may carry) or by its single letter; the
 /// manual after <c>ALL OPTIONS</c> is searched for the option's heading and printed up to the next heading,
 /// or up to <c>FILES</c> for <c>--xattr</c>, the last option. A name curl knows whose heading the manual does
 /// not carry (<c>--help --no-compressed</c>, <c>--help --include</c>) prints nothing, as curl does. Curl's own
-/// <c>--help --ai-help</c> prints <see cref="CurlHelpText.AiHelpSectionLines"/> (BL-2985). The lines
+/// <c>--help --ai-help</c> prints <see cref="CurlHelpText.AiHelpSectionLines"/> (BL-29.5). The lines
 /// carry no line terminator; the console layer chooses the newline.
 /// </summary>
 public static class CurlOptionManualSection

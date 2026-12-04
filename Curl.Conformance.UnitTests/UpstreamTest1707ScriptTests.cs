@@ -211,7 +211,7 @@ public sealed class UpstreamTest1707ScriptTests
         Assert.ThrowsExactly<ArgumentNullException>(() => UpstreamTest1707Script.Compare([], [], "-F", "x", null!));
     }
 
-    // Upstream's cases against Curl's own -h and the vendored curl.txt (real curl 8.22.0's manual), as the ratchet runs them.
+    // Upstream's cases against Curl's own -h and the vendored curl.txt (curl 8.23.0's manual), as the ratchet runs them.
     [TestMethod]
     [DataRow(1707)]
     [DataRow(1708)]

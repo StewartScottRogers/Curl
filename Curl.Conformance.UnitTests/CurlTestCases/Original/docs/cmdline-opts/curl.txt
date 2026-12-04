@@ -16,7 +16,7 @@ DESCRIPTION
     curl is a tool  for transferring data  from or to a  server using URLs.  It
     supports these protocols:  DICT, FILE,  FTP, FTPS,  GOPHER, GOPHERS,  HTTP,
     HTTPS, IMAP,  IMAPS, LDAP,  LDAPS,  MQTT, MQTTS,  POP3, POP3S,  RTSP,  SCP,
-    SFTP, SMB, SMBS, SMTP, SMTPS, TELNET, TFTP, WS and WSS.
+    SFTP, SMTP, SMTPS, TELNET, TFTP, WS and WSS.
 
     curl  is  powered  by  libcurl  for  all  transfer-related  features.   See
     libcurl(3) for details.
@@ -218,10 +218,6 @@ PROTOCOLS
 
 	curl supports SFTP (draft 5) done over SSH version 2.
 
-    SMB(S)
-
-	curl supports SMB version 1 for upload and download.
-
     SMTP(S)
 
 	Uploading contents to an  SMTP server means  sending an email. With  or
@@ -268,7 +264,7 @@ PROGRESS METER
 
 VERSION
 
-    This man page describes  curl 8.22.0. If you  use a later version,  chances
+    This man page describes  curl 8.23.0. If you  use a later version,  chances
     are this  man page  does  not fully  document  it. If  you use  an  earlier
     version, this document  tries to  include version  information about  which
     specific version that introduced changes.
@@ -790,11 +786,8 @@ ALL OPTIONS
 	    resume the transfer. It then  uses the given output/input files  to
 	    figure that out.
 
-	    When  using this  option  for  HTTP  uploads  using  POST  or  PUT,
-	    functionality is not guaranteed. The HTTP protocol has no  standard
-	    interoperable resume  upload and  curl uses  a set  of headers  for
-	    this purpose that  once proved  working for some  servers and  have
-	    been left for those who find that useful.
+	    HTTP uploads using POST or  PUT cannot be resumed. curl returns  an
+	    error when you combine this option with such an upload.
 
 	    This command line  option is mutually  exclusive with --range:  you
 	    can only use one of them for a single transfer.
@@ -2477,8 +2470,9 @@ ALL OPTIONS
 		With OpenSSL 3:
 
 		    openssl genpkey -algorithm ED25519 -out k.pem
-		    openssl pkey -in k.pem -outform RAW -out k.raw
-		    xxd -p -c 64 k.raw | tr -d '\n' > k.hex
+		    openssl pkey -in k.pem -text -noout | \
+		      grep -A3 ^priv: | \
+		      tr -cd '[:xdigit:]' > k.hex
 
 		Use "@k.hex" with "--httpsig-key".
 
@@ -3342,7 +3336,12 @@ ALL OPTIONS
 	    --remote-name,   or   --remote-name-all   options,   curl    avoids
 	    overwriting files that already exist.  Instead, a dot and a  number
 	    gets appended to the name of the file that would be created,  up to
-	    filename.100 after which it does not create any file.
+	    filename.9999 after which it does not create any file.
+
+	    Starting in curl 8.23.0, if the target filename uses an  extension,
+	    curl instead creates the new filename by inserting "-[num]"  before
+	    the extension. Downloading to  "image.jpg" with --no-clobber,  curl
+	    first tries to save it as "image-1.jpg" then "image-2.jpg" etc.
 
 	    Note that this is the negated option name documented. You  can thus
 	    use   --clobber    to    enforce   the    clobbering,    even    if
@@ -3602,11 +3601,17 @@ ALL OPTIONS
 	    on the command line, up until the first --next.
 
 	    If the specified  target directory  does not  exist, the  operation
-	    fails  unless  --create-dirs  is  also  used.  If  --output-dir  is
+	    fails unless --create-dirs is also used.
+
+	    The specified  output directory  is  prepended to  the  destination
+	    filename that  would otherwise  be  used, including  any  directory
+	    component. No  attempt is  made to  neutralize "../"  sequences  or
+	    similar constructs  in  the  resulting  path.  If  --output-dir  is
 	    provided several times, the last set value is used.
 
-	    Example:
+	    Examples:
 	     curl --output-dir "tmp" -O https://example.com
+	     curl --output-dir "tmp" -o filename.html https://example.com
 
 	    Added in 7.73.0. See also --remote-name and --remote-header-name.
 
@@ -5028,8 +5033,11 @@ ALL OPTIONS
 	    --retry-max-time to limit the total time allowed for retries.
 
 	    curl complies  with the  Retry-After: response  header if  one  was
-	    present to know when to issue the next retry (added in  7.66.0). If
-	    --retry is provided several times, the last set value is used.
+	    present to know  when to issue  the next  retry (added in  7.66.0).
+	    That means  the server  can  override the  retry delay.  To  handle
+	    server retry delays that may  be longer than expected, you can  use
+	    --retry-max-time to  limit  the total  retry  time. If  --retry  is
+	    provided several times, the last set value is used.
 
 	    Example:
 	     curl --retry 7 https://example.com
@@ -5098,9 +5106,14 @@ ALL OPTIONS
 	    Starting in  curl 8.16.0,  this option  accepts a  time as  decimal
 	    number  for parts  of  seconds.  The  decimal  value  needs  to  be
 	    provided using  a dot  (.) as  decimal separator  -  not the  local
-	    version  even  if   it  might  be   using  another  separator.   If
-	    --retry-delay is  provided several  times, the  last set  value  is
-	    used.
+	    version even if it might be using another separator.
+
+	    curl complies  with the  Retry-After: response  header if  one  was
+	    present to know  when to issue  the next  retry (added in  7.66.0).
+	    That means  the server  can  override the  retry delay.  To  handle
+	    server retry delays that may  be longer than expected, you can  use
+	    --retry-max-time to limit  the total retry  time. If  --retry-delay
+	    is provided several times, the last set value is used.
 
 	    Example:
 	     curl --retry-delay 5 --retry 7 https://example.com
@@ -5608,7 +5621,20 @@ ALL OPTIONS
 
 	    This feature requires  that the underlying  libcurl was built  with
 	    the experimental  SSL session  import/export feature  (SSLS-EXPORT)
-	    enabled. If --ssl-sessions is provided several times, the last  set
+	    enabled.
+
+	    The  sessions   in  the   file  identify   origin  and   used   TLS
+	    configurations. Configuration parameters identified by a file  path
+	    are only matched to  the path, not  the file's content. Updates  to
+	    CA, CRL or  key file  contents do not  invalidate previously  saved
+	    sessions.
+
+	    Most TLS  sessions handed  out by  servers have  a short  lifetime,
+	    which limits the risk. Also,  curl does not persist TLS session  in
+	    this  file  that  are  tied   to  authentication,  e.g.  a   client
+	    certificate. If  that  all is  not  acceptable, ssl  session  files
+	    should be cleared when older than the CA/CRL file used or  not used
+	    at all. If --ssl-sessions is  provided several times, the last  set
 	    value is used.
 
 	    Example:
@@ -6331,7 +6357,7 @@ ALL OPTIONS
 	    you can set it to a single space (" ").
 
 	    By  default,   curl   uses  curl/VERSION,   such   as   User-Agent:
-	    curl/8.22.0. If --user-agent  is provided several  times, the  last
+	    curl/8.23.0. If --user-agent  is provided several  times, the  last
 	    set value is used.
 
 	    Example:
