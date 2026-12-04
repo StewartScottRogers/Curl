@@ -5,11 +5,11 @@ area: behaviour
 platform: windows
 key: behaviour:writeout-stdout-line-feed
 severity: High
-status: open
+status: closed
 scope: target
 introduced-in:
 opened: 2026-10-08_1640
-closed:
+closed: 2026-12-03_1618
 regression: true
 items: [behaviour:test1341]
 touches: [Curl.Output.UnitLibrary, Curl.Output.UnitTests, Curl.Console, Curl.Console.UnitTests]
@@ -59,6 +59,7 @@ In Curl.Output.UnitLibrary / Curl.Console's -w writer, write a -w line feed to s
 - 2026-11-15_1929: 0 of 1 items are gaps.
 - 2026-12-02_1655: 0 of 1 items are gaps.
 - 2026-12-03_1440: 1 of 1 items are gaps.
+- 2026-12-03_1618: 0 of 1 items are gaps.
 
 ## Log
 
@@ -67,3 +68,4 @@ In Curl.Output.UnitLibrary / Curl.Console's -w writer, write a -w line feed to s
 - 2026-10-08_2029: Closed: run 2026-10-08_2029 measured every item as match or excluded.
 - 2026-12-03_1440: Reopened as a regression: run 2026-12-03_1440 measured behaviour:test1341 as gap again on windows.
 - 2026-12-03_1554: Filed BL-6317.
+- 2026-12-03_1618: Closed: run 2026-12-03_1618 measured every item as match or excluded on windows.

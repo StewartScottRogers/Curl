@@ -59,6 +59,7 @@ In Curl.Protocol.Http.UnitLibrary's HttpResponseHeadReader and HttpChunkedDecode
 - 2026-11-15_1929: 0 of 4 items are gaps.
 - 2026-12-02_1655: 3 of 6 items are gaps.
 - 2026-12-03_1440: 6 of 6 items are gaps.
+- 2026-12-03_1618: 3 of 6 items are gaps.
 
 ## Log
 

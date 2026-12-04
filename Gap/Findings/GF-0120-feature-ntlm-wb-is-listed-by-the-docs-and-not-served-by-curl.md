@@ -5,11 +5,11 @@ area: features
 platform: windows
 key: features:ntlm-wb-missing
 severity: High
-status: open
+status: closed
 scope: target
 introduced-in:
 opened: 2026-12-03_1440
-closed:
+closed: 2026-12-03_1618
 regression: false
 items: [features:NTLM_WB]
 touches: [Curl.Ntlm.UnitLibrary, Curl.Ntlm.UnitTests, Curl.Cli.UnitLibrary, Curl.Cli.UnitTests]
@@ -33,8 +33,10 @@ Hand-build the winbind NTLM helper protocol (the ntlm_auth helper that curl's nt
 ## Measurements
 
 - 2026-12-03_1440: 1 of 1 items are gaps.
+- 2026-12-03_1618: 0 of 1 items are gaps.
 
 ## Log
 
 - 2026-12-03_1440: Opened by gap-features.
 - 2026-12-03_1554: Filed BL-6337.
+- 2026-12-03_1618: Closed: run 2026-12-03_1618 measured every item as match or excluded on windows.

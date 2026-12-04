@@ -5,11 +5,11 @@ area: behaviour
 platform: windows
 key: behaviour:cross-check-reference-lacks-target-release-changes
 severity: Critical
-status: open
+status: closed
 scope: target
 introduced-in:
 opened: 2026-12-03_1440
-closed:
+closed: 2026-12-03_1618
 regression: false
 items: [behaviour:test1041, behaviour:test1877, behaviour:test2429, behaviour:test2918, behaviour:test319, behaviour:test33]
 touches: [Curl.Conformance.UnitLibrary, Curl.Conformance.UnitTests]
@@ -33,8 +33,10 @@ No change to Curl's product code: Curl already does what upstream 8.23.0's case 
 ## Measurements
 
 - 2026-12-03_1440: 6 of 6 items are gaps.
+- 2026-12-03_1618: 0 of 6 items are gaps.
 
 ## Log
 
 - 2026-12-03_1440: Opened by gap-behaviour.
 - 2026-12-03_1554: Filed BL-6333.
+- 2026-12-03_1618: Closed: run 2026-12-03_1618 measured every item as match or excluded on windows.

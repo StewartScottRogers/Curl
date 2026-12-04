@@ -5,11 +5,11 @@ area: features
 platform: windows
 key: features:charconv-missing
 severity: High
-status: open
+status: closed
 scope: target
 introduced-in:
 opened: 2026-12-03_1440
-closed:
+closed: 2026-12-03_1618
 regression: false
 items: [features:CharConv]
 touches: [Curl.CharConv.UnitLibrary, Curl.CharConv.UnitTests, Curl.Cli.UnitLibrary, Curl.Cli.UnitTests]
@@ -33,8 +33,10 @@ Explained by ADR-0021: CharConv is EBCDIC host conversion and Curl runs only on 
 ## Measurements
 
 - 2026-12-03_1440: 1 of 1 items are gaps.
+- 2026-12-03_1618: 0 of 1 items are gaps.
 
 ## Log
 
 - 2026-12-03_1440: Opened by gap-features.
 - 2026-12-03_1554: Filed BL-6334.
+- 2026-12-03_1618: Closed: run 2026-12-03_1618 measured every item as match or excluded on windows.

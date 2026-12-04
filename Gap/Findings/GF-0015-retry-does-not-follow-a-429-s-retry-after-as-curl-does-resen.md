@@ -5,11 +5,11 @@ area: behaviour
 platform: windows
 key: behaviour:retry-after-handling
 severity: High
-status: open
+status: closed
 scope: target
 introduced-in:
 opened: 2026-10-08_1640
-closed:
+closed: 2026-12-03_1618
 regression: true
 items: [behaviour:test366, behaviour:test1633, behaviour:test1634]
 touches: [Curl.Console, Curl.Console.UnitTests]
@@ -59,6 +59,7 @@ In Curl.Console's retry loop: on a 429 with Retry-After, keep the 429's output w
 - 2026-11-15_1929: 0 of 3 items are gaps.
 - 2026-12-02_1655: 0 of 3 items are gaps.
 - 2026-12-03_1440: 1 of 3 items are gaps.
+- 2026-12-03_1618: 0 of 3 items are gaps.
 
 ## Log
 
@@ -68,3 +69,4 @@ In Curl.Console's retry loop: on a 429 with Retry-After, keep the 429's output w
 - 2026-10-11_0936: Closed: run 2026-10-11_0936 measured every item as match or excluded.
 - 2026-12-03_1440: Reopened as a regression: run 2026-12-03_1440 measured behaviour:test366 as gap again on windows.
 - 2026-12-03_1554: Filed BL-6310.
+- 2026-12-03_1618: Closed: run 2026-12-03_1618 measured every item as match or excluded on windows.

@@ -5,11 +5,11 @@ area: behaviour
 platform: windows
 key: behaviour:connection-reuse-match-differs
 severity: High
-status: open
+status: closed
 scope: target
 introduced-in:
 opened: 2026-10-13_1406
-closed:
+closed: 2026-12-03_1618
 regression: true
 items: [behaviour:test2051, behaviour:test3225]
 touches: [Curl.Console, Curl.Console.UnitTests, Curl.Networking.UnitLibrary, Curl.Networking.UnitTests]
@@ -52,6 +52,7 @@ Align the connection match with curl 8.22.0's. In Curl.Console's OptionGroupConn
 - 2026-11-15_1929: 0 of 2 items are gaps.
 - 2026-12-02_1655: 0 of 2 items are gaps.
 - 2026-12-03_1440: 1 of 2 items are gaps.
+- 2026-12-03_1618: 0 of 2 items are gaps.
 
 ## Log
 
@@ -60,3 +61,4 @@ Align the connection match with curl 8.22.0's. In Curl.Console's OptionGroupConn
 - 2026-10-14_0904: Closed: run 2026-10-14_0904 measured every item as match or excluded.
 - 2026-12-03_1440: Reopened as a regression: run 2026-12-03_1440 measured behaviour:test2051 as gap again on windows.
 - 2026-12-03_1554: Filed BL-6325.
+- 2026-12-03_1618: Closed: run 2026-12-03_1618 measured every item as match or excluded on windows.

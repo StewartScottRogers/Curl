@@ -5,11 +5,11 @@ area: behaviour
 platform: windows
 key: behaviour:cookie-file-public-suffix-domain-not-dropped
 severity: High
-status: open
+status: closed
 scope: target
 introduced-in:
 opened: 2026-10-13_1406
-closed:
+closed: 2026-12-03_1618
 regression: true
 items: [behaviour:test409]
 touches: [Curl.Cookies.UnitLibrary, Curl.Cookies.UnitTests]
@@ -52,6 +52,7 @@ In Curl.Cookies.UnitLibrary, apply the Public Suffix List to cookies loaded from
 - 2026-11-15_1929: 0 of 1 items are gaps.
 - 2026-12-02_1655: 0 of 1 items are gaps.
 - 2026-12-03_1440: 1 of 1 items are gaps.
+- 2026-12-03_1618: 0 of 1 items are gaps.
 
 ## Log
 
@@ -60,3 +61,4 @@ In Curl.Cookies.UnitLibrary, apply the Public Suffix List to cookies loaded from
 - 2026-10-14_0904: Closed: run 2026-10-14_0904 measured every item as match or excluded.
 - 2026-12-03_1440: Reopened as a regression: run 2026-12-03_1440 measured behaviour:test409 as gap again on windows.
 - 2026-12-03_1554: Filed BL-6326.
+- 2026-12-03_1618: Closed: run 2026-12-03_1618 measured every item as match or excluded on windows.

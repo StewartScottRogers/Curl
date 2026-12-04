@@ -59,6 +59,7 @@ Remove smb and smbs from the Protocols: line in CurlVersionText.ProtocolsLine (C
 - 2026-11-15_1929: 0 of 2 items are gaps.
 - 2026-12-02_1655: 0 of 2 items are gaps. 2 not in this run's measurement.
 - 2026-12-03_1440: 0 of 2 items are gaps. 2 not in this run's measurement.
+- 2026-12-03_1618: 0 of 2 items are gaps. 2 not in this run's measurement.
 
 ## Log
 

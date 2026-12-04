@@ -519,6 +519,7 @@ Bring these items to Curl when the target moves to 8.23.0.
 
 - 2026-12-02_1655: 15 of 485 items are gaps.
 - 2026-12-03_1440: 21 of 485 items are gaps.
+- 2026-12-03_1618: 1 of 485 items are gaps.
 
 ## Log
 

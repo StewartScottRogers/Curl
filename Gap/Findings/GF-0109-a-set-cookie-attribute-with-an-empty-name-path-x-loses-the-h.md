@@ -34,6 +34,7 @@ In Curl.Cookies.UnitLibrary/SetCookieParser.cs, make TryApplyAttribute ignore an
 
 - 2026-12-02_1655: 1 of 1 items are gaps.
 - 2026-12-03_1440: 0 of 1 items are gaps.
+- 2026-12-03_1618: 0 of 1 items are gaps.
 
 ## Log
 

@@ -5,11 +5,11 @@ area: behaviour
 platform: windows
 key: behaviour:auth-probe-request-sends-body
 severity: High
-status: open
+status: closed
 scope: target
 introduced-in:
 opened: 2026-10-08_1640
-closed:
+closed: 2026-12-03_1618
 regression: true
 items: [behaviour:test88, behaviour:test175, behaviour:test177, behaviour:test245, behaviour:test246, behaviour:test1001, behaviour:test1002, behaviour:test1284, behaviour:test1285, behaviour:test2058, behaviour:test2059, behaviour:test2060, behaviour:test2067, behaviour:test2068, behaviour:test2069]
 touches: [Curl.Protocol.Http.UnitLibrary, Curl.Protocol.Http.UnitTests]
@@ -59,6 +59,7 @@ In Curl.Protocol.Http.UnitLibrary, when --digest is chosen for the origin or the
 - 2026-11-15_1929: 0 of 15 items are gaps.
 - 2026-12-02_1655: 0 of 15 items are gaps.
 - 2026-12-03_1440: 1 of 15 items are gaps.
+- 2026-12-03_1618: 0 of 15 items are gaps.
 
 ## Log
 
@@ -68,3 +69,4 @@ In Curl.Protocol.Http.UnitLibrary, when --digest is chosen for the origin or the
 - 2026-10-11_0936: Closed: run 2026-10-11_0936 measured every item as match or excluded.
 - 2026-12-03_1440: Reopened as a regression: run 2026-12-03_1440 measured behaviour:test177 as gap again on windows.
 - 2026-12-03_1554: Filed BL-6304.
+- 2026-12-03_1618: Closed: run 2026-12-03_1618 measured every item as match or excluded on windows.

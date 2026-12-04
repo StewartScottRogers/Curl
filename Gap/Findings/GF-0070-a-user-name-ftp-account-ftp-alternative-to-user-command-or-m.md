@@ -52,6 +52,7 @@ Reject a CR or LF in any value Curl writes into a protocol command line with exi
 - 2026-11-15_1929: 0 of 4 items are gaps.
 - 2026-12-02_1655: 0 of 4 items are gaps.
 - 2026-12-03_1440: 0 of 4 items are gaps.
+- 2026-12-03_1618: 0 of 4 items are gaps.
 
 ## Log
 
