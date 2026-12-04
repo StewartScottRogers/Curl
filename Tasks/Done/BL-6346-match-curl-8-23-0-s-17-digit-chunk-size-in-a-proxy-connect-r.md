@@ -8,7 +8,7 @@ depends-on: []
 touches: [Curl.Networking.UnitLibrary/HttpProxyTunnelChunkedBody.cs]
 requirement: none
 created: 2026-12-03
-completed:
+completed: 2026-12-03
 ---
 # BL-6346 — Match curl 8.23.0's 17-digit chunk size in a proxy CONNECT response's chunked body
 
@@ -27,12 +27,20 @@ A chunked body in a proxy's CONNECT response is read by curl 8.23.0's chunk-size
 
 ## Acceptance criteria
 
-- [ ] Notes record the reference curl's measured exit codes and stderr for a CONNECT response with 17-digit and with 18-digit chunk sizes.
-- [ ] Curl matches both, with unit tests in `Curl.Networking.UnitTests`.
-- [ ] `dotnet build -warnaserror` is clean, the Networking fast tests are green, and `Measure-CodeQuality.ps1 -Library Curl.Networking.UnitLibrary` shows 0 members outside a gate.
+- [x] Notes record the reference curl's measured exit codes and stderr for a CONNECT response with 17-digit and with 18-digit chunk sizes.
+- [x] Curl matches both, with unit tests in `Curl.Networking.UnitTests`.
+- [x] `dotnet build -warnaserror` is clean, the Networking fast tests are green, and `Measure-CodeQuality.ps1 -Library Curl.Networking.UnitLibrary` shows 0 members outside a gate.
 
 ## Notes
+
+Measured with Record-CurlExchange.ps1 against curl 8.23.0 (Schannel reference): a 407 answer to CONNECT with Transfer-Encoding: chunked.
+- 17 digits, '00000000000000001' (leading zeros): size 1 accepted, body skipped, exit 7 'CONNECT tunnel failed, response 407'.
+- 18 digits, '000000000000000001': exit 56, 'chunk hex-length longer than 17'.
+- 17 digits above long.MaxValue ('10000000000000000', '7fffffffffffffff0', also 16-digit 'ffffffffffffffff'): exit 56, 'invalid chunk size: '<digits>''.
+Matches the task's assumption. Networking cannot reference the Http library, so HttpProxyTunnelChunkedBody keeps its own parser, now with limit 17 and a UInt128 parse.
 
 ## Log
 
 - 2026-12-03: Created.
+- 2026-12-03: Backlog -> Doing. Criteria at claim: 1d02129a d8083933 57de0346.
+- 2026-12-03: Doing -> Done. Proxy CONNECT chunked body now allows 17 hex digits and parses wide, matching curl 8.23.0 (measured); tests and quality gates green.

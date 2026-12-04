@@ -12,10 +12,10 @@ namespace Curl.Networking;
 internal sealed class HttpProxyTunnelChunkedBody
 {
     /// <summary>
-    /// The most hex digits a chunk size may have before curl 8.21.0 gives up with
-    /// <c>chunk hex-length longer than 16</c> (measured).
+    /// The most hex digits a chunk size may have before curl 8.23.0 gives up with
+    /// <c>chunk hex-length longer than 17</c>, leading zeros included (measured, BL-6346).
     /// </summary>
-    public const int MaximumSizeDigits = 16;
+    public const int MaximumSizeDigits = 17;
 
     /// <summary>
     /// The message for a byte where curl expects a CR or LF and finds something else, which
@@ -88,6 +88,7 @@ internal sealed class HttpProxyTunnelChunkedBody
         _ => Position.Malformed,
     ];
 
+    // Seventeen digits fit 68 bits, so the size is parsed wide and one past long.MaxValue is refused with its digits as received.
     // A hex digit extends the size; the first other byte ends it and, being an LF, the line.
     private Position AfterSizeByte(byte value)
     {
@@ -103,7 +104,7 @@ internal sealed class HttpProxyTunnelChunkedBody
             return Malformed(string.Create(CultureInfo.InvariantCulture, $"chunk hex-length char not a hex digit: 0x{value:x}"));
         }
 
-        var size = ulong.Parse(_sizeDigits, NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture);
+        var size = UInt128.Parse(_sizeDigits, NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture);
         if (size > long.MaxValue)
         {
             return Malformed($"invalid chunk size: '{_sizeDigits}'");

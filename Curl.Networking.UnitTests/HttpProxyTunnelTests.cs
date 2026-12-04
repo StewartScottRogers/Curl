@@ -651,6 +651,7 @@ public sealed class HttpProxyTunnelTests
     [DataRow("5\nhello\n0\n\n")]
     [DataRow("A\r\n0123456789\r\r\n0\r\nA: b\nB: c\r\n\r\n")]
     [DataRow("10\r\n0123456789abcdef\r\n0\r\n\n")]
+    [DataRow("00000000000000001\r\nx\r\n0\r\n\r\n")]
     [DataRow("0\r\n\r\n")]
     public async Task DiscardChunkedBodyAsync_ReadsExactlyTheChunkedBody(string body)
     {
@@ -671,7 +672,10 @@ public sealed class HttpProxyTunnelTests
 
     [TestMethod]
     [DataRow("zz\r\nhello\r\n0\r\n\r\n", "chunk hex-length char not a hex digit: 0x7a")]
-    [DataRow("11111111111111111\r\nx\r\n0\r\n\r\n", "chunk hex-length longer than 16")]
+    [DataRow("111111111111111111\r\nx\r\n0\r\n\r\n", "chunk hex-length longer than 17")]
+    [DataRow("000000000000000001\r\nx\r\n0\r\n\r\n", "chunk hex-length longer than 17")]
+    [DataRow("10000000000000000\r\nx\r\n0\r\n\r\n", "invalid chunk size: '10000000000000000'")]
+    [DataRow("7fffffffffffffff0\r\nx\r\n0\r\n\r\n", "invalid chunk size: '7fffffffffffffff0'")]
     [DataRow("ffffffffffffffff\r\nx\r\n0\r\n\r\n", "invalid chunk size: 'ffffffffffffffff'")]
     [DataRow("5\r\nhelloX\r\n0\r\n\r\n", "Failure when receiving data from the peer")]
     [DataRow("5\r\nhello\rX0\r\n\r\n", "Failure when receiving data from the peer")]
@@ -680,7 +684,7 @@ public sealed class HttpProxyTunnelTests
     [DataRow("5\r\nhel", "Proxy CONNECT aborted")]
     public async Task DiscardChunkedBodyAsync_ForAMalformedOrCutShortBody_ReturnsCurlsMessage(string body, string expected)
     {
-        // Measured: curl 8.21.0 exits 56 with each of these messages.
+        // Measured: curl 8.23.0 exits 56 with each of these messages (17 digits are allowed, 18 are not, BL-6346).
         var connection = new ScriptedConnection(Encoding.Latin1.GetBytes(body));
         Diagnostics.Bytes("chunked body", Encoding.Latin1.GetBytes(body));
         Diagnostics.Arrange("after the body", "the proxy closes");
