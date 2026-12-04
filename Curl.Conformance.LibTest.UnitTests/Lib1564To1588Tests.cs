@@ -1,6 +1,8 @@
 using Curl.Api.Callbacks;
 using Curl.Api.Codes;
+using Curl.Api.EngineContracts;
 using Curl.Api.EngineContracts.Multi;
+using Curl.Api.Info;
 using Curl.Api.Options.Authentication;
 using Curl.Api.Options.Http;
 using Libcurl.Global;
@@ -437,12 +439,73 @@ public sealed class Lib1564To1588Tests
     [TestMethod]
     public async Task Lib1587_WithoutOpenSsl_SucceedsAtOnce()
     {
-        var run = new PortRun(null, 1587, "https://x/");
+        int performs = 0;
+        var engine = new FakeCurlEngine { Performing = _ => { performs++; return CurlCode.Ok; } };
+        var run = new PortRun(engine, 1587, "https://x/");
 
         LibTestResult result = await new Lib1587().RunAsync(run.Context, CancellationToken.None);
 
         Assert.AreEqual(0, result.ExitCode);
+        Assert.AreEqual(0, performs);
+        Assert.AreEqual(string.Empty, run.OutputText);
     }
+
+    [TestMethod]
+    public async Task Lib1587_WithOpenSsl_WritesEachLineOnceOnTheFirstWriteAndEndsWithTheTransfersCode()
+    {
+        CurlOptionsSeen? seen = null;
+        var engine = new FakeCurlEngine
+        {
+            VersionInfo = new CurlVersionInfo { Features = ["SSL", "SSLS-EXPORT"] },
+            Info = new TransferInfo { TlsSslBackend = 1 },
+            Performing = options =>
+            {
+                seen = new CurlOptionsSeen(options.Network.Url, options.Tls.Origin.VerifyPeer, options.Tls.Origin.VerifyHost);
+                _ = options.Callbacks.Write!("a"u8);
+                return options.Callbacks.Write!("b"u8) == 1 ? CurlCode.PartialFile : CurlCode.Ok;
+            },
+        };
+        var run = new PortRun(engine, 1587, "https://x/");
+
+        LibTestResult result = await new Lib1587().RunAsync(run.Context, CancellationToken.None);
+
+        Assert.AreEqual((int)CurlCode.PartialFile, result.ExitCode);
+        Assert.AreEqual(Lib1587.SessionLine + Lib1587.SslPtrLine, run.OutputText);
+        Assert.AreEqual("https://x/", seen!.Url);
+        Assert.IsFalse(seen.VerifyPeer);
+        Assert.IsFalse(seen.VerifyHost);
+    }
+
+    [TestMethod]
+    public async Task Lib1587_WithOtherThanTheOpenSslBackend_WritesNothing()
+    {
+        var engine = new FakeCurlEngine
+        {
+            VersionInfo = new CurlVersionInfo { Features = ["SSL", "SSLS-EXPORT"] },
+            Info = new TransferInfo { TlsSslBackend = 8 },
+            Performing = options => { _ = options.Callbacks.Write!("a"u8); return CurlCode.Ok; },
+        };
+        var run = new PortRun(engine, 1587, "https://x/");
+
+        LibTestResult result = await new Lib1587().RunAsync(run.Context, CancellationToken.None);
+
+        Assert.AreEqual(0, result.ExitCode);
+        Assert.AreEqual(string.Empty, run.OutputText);
+    }
+
+    [TestMethod]
+    public async Task Lib1587_OnACleanedUpLibrary_StopsAtTheEasyInit()
+    {
+        CurlLibrary library = await PortRun.CleanedUpLibraryAsync();
+        var run = new PortRun(new FakeCurlEngine(), 1587, "https://x/");
+
+        await Lib1587.TestAsync(run.Context, run.Steps, library, CancellationToken.None);
+
+        Assert.AreEqual(CurlCode.Ok, run.Steps.Result);
+        Assert.AreEqual(string.Empty, run.OutputText);
+    }
+
+    private sealed record CurlOptionsSeen(string? Url, bool VerifyPeer, bool VerifyHost);
 
     [TestMethod]
     public async Task Lib1588_RequestsThroughEachProxyWithTheLineBetween()
