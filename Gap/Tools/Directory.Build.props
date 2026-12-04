@@ -19,4 +19,17 @@
     <PublishAot>false</PublishAot>
   </PropertyGroup>
 
+  <!--
+    Measure-UpstreamCases.cs runs the ported libtest programs over the managed engine as
+    UpstreamConformanceTests does, with the same four small stand-ins, which are internal to
+    Curl.Conformance.UnitTests; compiling those files in avoids a second copy of each.
+  -->
+  <ItemGroup Condition="'$(MSBuildProjectName)' == 'Measure-UpstreamCases.cs'">
+    <Using Include="Curl.WebSocket" />
+    <Compile Include="$(MSBuildThisFileDirectory)../../Curl.Conformance.UnitTests/ForcedEntropyFormBoundary.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)../../Curl.Conformance.UnitTests/ForcedEntropyWebSocketRandomSource.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)../../Curl.Conformance.UnitTests/ZeroMaskWebSocketRandomSource.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)../../Curl.Conformance.UnitTests/StalledLookupDnsResolver.cs" />
+  </ItemGroup>
+
 </Project>
