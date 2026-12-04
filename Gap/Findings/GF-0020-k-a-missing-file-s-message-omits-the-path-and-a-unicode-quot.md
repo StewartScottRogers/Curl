@@ -9,12 +9,12 @@ status: closed
 scope: target
 introduced-in:
 opened: 2026-10-08_1640
-closed: 2026-10-11_1950
-regression: false
+closed: 2026-12-03_1618
+regression: true
 items: [behaviour:test411, behaviour:test470]
 touches: [Curl.Cli.UnitLibrary, Curl.Cli.UnitTests]
-task: BL-2078
-tasks: [BL-1813, BL-1973, BL-2078]
+task: BL-6314
+tasks: [BL-1813, BL-1973, BL-2078, BL-6314]
 ---
 # GF-0020 - -K: a missing file's message omits the path, and a Unicode quote in a config file is read differently
 
@@ -58,6 +58,8 @@ In Curl.Cli.UnitLibrary's config-file reader: put the quoted path in 'cannot rea
 - 2026-11-14_0201: 0 of 2 items are gaps.
 - 2026-11-15_1929: 0 of 2 items are gaps.
 - 2026-12-02_1655: 0 of 2 items are gaps.
+- 2026-12-03_1440: 1 of 2 items are gaps.
+- 2026-12-03_1618: 0 of 2 items are gaps.
 
 ## Log
 
@@ -66,3 +68,6 @@ In Curl.Cli.UnitLibrary's config-file reader: put the quoted path in 'cannot rea
 - 2026-10-10_0756: Filed BL-1973.
 - 2026-10-11_1029: Filed BL-2078.
 - 2026-10-11_1950: Closed: run 2026-10-11_1950 measured every item as match or excluded.
+- 2026-12-03_1440: Reopened as a regression: run 2026-12-03_1440 measured behaviour:test470 as gap again on windows.
+- 2026-12-03_1554: Filed BL-6314.
+- 2026-12-03_1618: Closed: run 2026-12-03_1618 measured every item as match or excluded on windows.

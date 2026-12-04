@@ -5,16 +5,16 @@ area: behaviour
 platform: windows
 key: behaviour:ipfs-encoded-slash-decoded-into-path-traversal
 severity: High
-status: open
+status: closed
 scope: target
 introduced-in:
 opened: 2026-12-02_1655
-closed:
+closed: 2026-12-03_1618
 regression: false
 items: [behaviour:test1691, behaviour:test1692]
 touches: [Curl.Core.UnitLibrary, Curl.Core.UnitTests]
-task: BL-6258
-tasks: [BL-6258]
+task: BL-6329
+tasks: [BL-6258, BL-6329]
 ---
 # GF-0105 - An ipfs:// or ipns:// path's %2F is decoded, so '..' segments climb out of the gateway path
 
@@ -33,8 +33,12 @@ In Curl.Core.UnitLibrary/IpfsGatewayRewriter.cs (TryBuildPath, PercentDecode, Tr
 ## Measurements
 
 - 2026-12-02_1655: 2 of 2 items are gaps.
+- 2026-12-03_1440: 2 of 2 items are gaps.
+- 2026-12-03_1618: 0 of 2 items are gaps.
 
 ## Log
 
 - 2026-12-02_1655: Opened by gap-behaviour.
 - 2026-12-02_1821: Filed BL-6258.
+- 2026-12-03_1554: Filed BL-6329.
+- 2026-12-03_1618: Closed: run 2026-12-03_1618 measured every item as match or excluded on windows.

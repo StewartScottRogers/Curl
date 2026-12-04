@@ -9,12 +9,12 @@ status: closed
 scope: target
 introduced-in:
 opened: 2026-10-08_1640
-closed: 2026-10-11_0936
-regression: false
+closed: 2026-12-03_1618
+regression: true
 items: [behaviour:test1642, behaviour:test1643, behaviour:test3036]
 touches: [Curl.Console, Curl.Console.UnitTests]
-task: BL-2009
-tasks: [BL-1809, BL-2009]
+task: BL-6311
+tasks: [BL-1809, BL-2009, BL-6311]
 ---
 # GF-0016 - -J with -L does not take the file name from the last Location, and -OJ --no-clobber --retry differs
 
@@ -58,6 +58,8 @@ In Curl.Console's -O/-J output naming: with -J and -L and no Content-Disposition
 - 2026-11-14_0201: 0 of 3 items are gaps.
 - 2026-11-15_1929: 0 of 3 items are gaps.
 - 2026-12-02_1655: 0 of 3 items are gaps.
+- 2026-12-03_1440: 1 of 3 items are gaps.
+- 2026-12-03_1618: 0 of 3 items are gaps.
 
 ## Log
 
@@ -66,3 +68,6 @@ In Curl.Console's -O/-J output naming: with -J and -L and no Content-Disposition
 - 2026-10-10_0756: Filed BL-2009.
 - 2026-10-10_2142: BL-2009 re-measured at e52f2c111 (not a gap run, so the finding stays open). The in-process harness passes test1642, test1643 and test3036; Measure-ReferenceCrossCheck.ps1 leaves 1642 and 1643 out (reply-not-one-data), so both are match. test3036 is still a gap from the cross-check, not the harness, three runs of three: both binaries exit 23 with the same request bytes, but on the retry the reference curl (Git for Windows' curl 8.21.0) ends "curl: (23) client returned ERROR on write of 16 bytes" where Curl's Release build says "write of 128 bytes" (the first attempt's "write of 51 bytes" agrees). Reproduce: run Measure-UpstreamCases.cs on 3036, ConvertTo-BehaviourMeasurement.ps1 on its output, then Measure-ReferenceCrossCheck.ps1 -Measurement <that> -WorkDirectory C:\Temp\gap\xcheck, and compare recorded\3036\reference\stderr.txt with recorded\3036\curl\stderr.txt. What is left is product code: the byte count Curl reports for the failed write on the retried attempt of an -OJ transfer.
 - 2026-10-11_0936: Closed: run 2026-10-11_0936 measured every item as match or excluded.
+- 2026-12-03_1440: Reopened as a regression: run 2026-12-03_1440 measured behaviour:test3036 as gap again on windows.
+- 2026-12-03_1554: Filed BL-6311.
+- 2026-12-03_1618: Closed: run 2026-12-03_1618 measured every item as match or excluded on windows.

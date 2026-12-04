@@ -9,12 +9,12 @@ status: closed
 scope: target
 introduced-in:
 opened: 2026-10-13_1406
-closed: 2026-10-14_0904
-regression: false
+closed: 2026-12-03_1618
+regression: true
 items: [behaviour:test409]
 touches: [Curl.Cookies.UnitLibrary, Curl.Cookies.UnitTests]
-task: BL-2165
-tasks: [BL-2165]
+task: BL-6326
+tasks: [BL-2165, BL-6326]
 ---
 # GF-0073 - A cookie loaded with -b from a file for a public suffix domain (.co.uk) is sent, where curl drops it
 
@@ -51,9 +51,14 @@ In Curl.Cookies.UnitLibrary, apply the Public Suffix List to cookies loaded from
 - 2026-11-14_0201: 0 of 1 items are gaps.
 - 2026-11-15_1929: 0 of 1 items are gaps.
 - 2026-12-02_1655: 0 of 1 items are gaps.
+- 2026-12-03_1440: 1 of 1 items are gaps.
+- 2026-12-03_1618: 0 of 1 items are gaps.
 
 ## Log
 
 - 2026-10-13_1406: Opened by gap-behaviour.
 - 2026-10-13_1457: Filed BL-2165.
 - 2026-10-14_0904: Closed: run 2026-10-14_0904 measured every item as match or excluded.
+- 2026-12-03_1440: Reopened as a regression: run 2026-12-03_1440 measured behaviour:test409 as gap again on windows.
+- 2026-12-03_1554: Filed BL-6326.
+- 2026-12-03_1618: Closed: run 2026-12-03_1618 measured every item as match or excluded on windows.

@@ -5,11 +5,11 @@ area: behaviour
 platform: windows
 key: behaviour:writeout-connect-info-lost-on-tls-handshake-failure
 severity: High
-status: open
+status: closed
 scope: target
 introduced-in:
 opened: 2026-12-02_1655
-closed:
+closed: 2026-12-03_1440
 regression: false
 items: [behaviour:test5029, behaviour:test5030]
 touches: [Curl.Networking.UnitLibrary, Curl.Networking.UnitTests, Curl.Console, Curl.Console.UnitTests]
@@ -33,8 +33,11 @@ In Curl.Networking.UnitLibrary (TcpConnector and its TLS step), record the peer 
 ## Measurements
 
 - 2026-12-02_1655: 2 of 2 items are gaps.
+- 2026-12-03_1440: 0 of 2 items are gaps.
+- 2026-12-03_1618: 0 of 2 items are gaps.
 
 ## Log
 
 - 2026-12-02_1655: Opened by gap-behaviour.
 - 2026-12-02_1821: Filed BL-6266.
+- 2026-12-03_1440: Closed: run 2026-12-03_1440 measured every item as match or excluded on windows.

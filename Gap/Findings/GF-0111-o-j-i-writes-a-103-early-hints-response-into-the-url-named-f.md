@@ -5,16 +5,16 @@ area: behaviour
 platform: windows
 key: behaviour:remote-header-name-opens-output-on-informational-response
 severity: High
-status: open
+status: closed
 scope: target
 introduced-in:
 opened: 2026-12-02_1655
-closed:
+closed: 2026-12-03_1618
 regression: false
 items: [behaviour:test3037]
 touches: [Curl.Console, Curl.Console.UnitTests]
-task: BL-6264
-tasks: [BL-6264]
+task: BL-6331
+tasks: [BL-6264, BL-6331]
 ---
 # GF-0111 - -O -J -i writes a 103 Early Hints response into the URL-named file, overwriting an existing file, instead of exiting 23
 
@@ -33,8 +33,12 @@ In Curl.Console/RemoteHeaderNameStream.cs, do not open the output file for a 1xx
 ## Measurements
 
 - 2026-12-02_1655: 1 of 1 items are gaps.
+- 2026-12-03_1440: 1 of 1 items are gaps.
+- 2026-12-03_1618: 0 of 1 items are gaps.
 
 ## Log
 
 - 2026-12-02_1655: Opened by gap-behaviour.
 - 2026-12-02_1821: Filed BL-6264.
+- 2026-12-03_1554: Filed BL-6331.
+- 2026-12-03_1618: Closed: run 2026-12-03_1618 measured every item as match or excluded on windows.
