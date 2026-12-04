@@ -16,6 +16,6 @@ public sealed partial class HttpProtocolHandlerTests
     [DataRow("HTTP/1.1 404 Not\0\r\nContent-Length: 2\r\n\r\nok", "-f", DisplayName = "NUL ending a 404's reason phrase, with -f")]
     public async Task ExecuteAsync_NulByteInTheStatusLine_FailsWithWeirdServerReplyBeforeReportingIt(string response, string options)
     {
-        await AssertWeirdHeaderLineAsync(response, options, "Nul byte in header", []);
+        await AssertWeirdHeaderLineAsync(response, options, "NUL byte in header", []);
     }
 }

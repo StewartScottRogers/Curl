@@ -73,7 +73,7 @@ internal readonly struct HttpLine
     /// </summary>
     /// <exception cref="HttpTransferException">
     /// The content holds a carriage return (exit 8, <c>Carriage return found in header</c>), or
-    /// a NUL byte as well (exit 8, <c>Nul byte in header</c>, which curl checks first, CGR-236).
+    /// a NUL byte as well (exit 8, <c>NUL byte in header</c>, which curl checks first, CGR-236).
     /// </exception>
     internal void RefuseCarriageReturn()
     {

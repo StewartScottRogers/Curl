@@ -20,7 +20,7 @@ public sealed class WsProtocolHandlerHeaderLineTests
 
     [TestMethod]
     [DataRow("BadHeader\r\n", "Header without colon")]
-    [DataRow("X-A: a\0b\r\n", "Nul byte in header")]
+    [DataRow("X-A: a\0b\r\n", "NUL byte in header")]
     [DataRow("X-A: a\rb\r\n", "Carriage return found in header")]
     public async Task ExecuteAsync_200WithRefusedHeaderLine_FailsWith8BeforeTheLine(string line, string message)
     {

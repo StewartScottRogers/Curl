@@ -417,7 +417,7 @@ public sealed class HttpProxyTunnelTests
     public async Task ReadReplyAsync_WhenALineHoldsANulByte_FailsWithExit8BeforeThatLine(string reply, string head)
     {
         // Upstream test2107: curl 8.21.0 refuses a reply header line holding a NUL byte, exit 8,
-        // with lib/http.c's "Nul byte in header", before the line reaches -v.
+        // with lib/http.c's "NUL byte in header", before the line reaches -v.
         var connection = new ScriptedConnection(Encoding.Latin1.GetBytes(reply));
         ArrangeReply(reply);
 
@@ -425,11 +425,11 @@ public sealed class HttpProxyTunnelTests
 
         ActReply(result);
         Diagnostics.Assert("failure exit code", CurlExitCode.WeirdServerReply, result.FailureExitCode);
-        Diagnostics.Assert("failure message", "Nul byte in header", result.FailureMessage);
+        Diagnostics.Assert("failure message", "NUL byte in header", result.FailureMessage);
         Diagnostics.Diff("head", head, Encoding.Latin1.GetString(result.Head.Span));
         Diagnostics.Assert("opens the tunnel", false, result.OpensTunnel);
         Assert.AreEqual(CurlExitCode.WeirdServerReply, result.FailureExitCode);
-        Assert.AreEqual("Nul byte in header", result.FailureMessage);
+        Assert.AreEqual("NUL byte in header", result.FailureMessage);
         Assert.AreEqual(head, Encoding.Latin1.GetString(result.Head.Span));
         Assert.IsFalse(result.OpensTunnel);
     }

@@ -69,10 +69,10 @@ public sealed class RtspReplyHeaderLineTests
 
         Diagnostics.AssertExitCode(CurlExitCode.WeirdServerReply, result);
         Assert.AreEqual(CurlExitCode.WeirdServerReply, result.ExitCode);
-        Assert.AreEqual("Nul byte in header", result.ErrorMessage);
+        Assert.AreEqual("NUL byte in header", result.ErrorMessage);
         Assert.AreEqual("RTSP/1.0 200 OK\r\nCSeq: 1\r\n", headers);
         CollectionAssert.AreEqual(
-            new[] { "< RTSP/1.0 200 OK\r\n", "< CSeq: 1\r\n", "* Nul byte in header", "* closing connection #0" },
+            new[] { "< RTSP/1.0 200 OK\r\n", "< CSeq: 1\r\n", "* NUL byte in header", "* closing connection #0" },
             transcript[^4..]);
     }
 
@@ -88,7 +88,7 @@ public sealed class RtspReplyHeaderLineTests
 
         Diagnostics.AssertExitCode(CurlExitCode.WeirdServerReply, result);
         Assert.AreEqual(CurlExitCode.WeirdServerReply, result.ExitCode);
-        Assert.AreEqual("Nul byte in header", result.ErrorMessage);
+        Assert.AreEqual("NUL byte in header", result.ErrorMessage);
         Assert.AreEqual(written, headers);
     }
 

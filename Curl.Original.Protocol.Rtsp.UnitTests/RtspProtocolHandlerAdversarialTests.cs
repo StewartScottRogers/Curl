@@ -201,7 +201,7 @@ public sealed class RtspProtocolHandlerAdversarialTests
     [TestMethod]
     [DataRow("NoColonHere\r\n", "Header without colon")]
     [DataRow("X: a\rb\r\n", "Carriage return found in header")]
-    [DataRow("X: a\0b\r\n", "Nul byte in header")]
+    [DataRow("X: a\0b\r\n", "NUL byte in header")]
     [DataRow("Content-Length: 2, 3\r\n", "Invalid Content-Length: value")]
     [DataRow("Content-Length: 2\r\nContent-Length: 3\r\n", "Invalid Content-Length: value")]
     [DataRow("Content-Length: -1\r\n", "Invalid Content-Length: value")]

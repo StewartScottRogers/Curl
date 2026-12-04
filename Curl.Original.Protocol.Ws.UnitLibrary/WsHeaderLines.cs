@@ -6,7 +6,7 @@ namespace Curl.Original.Protocol.Ws;
 /// Finds the first header line of an upgrade reply's head that curl 8.21.0's shared HTTP header
 /// code refuses with exit 8 (measured, BL-1405), checking each line in curl's order: a carriage
 /// return anywhere but before the line feed (<c>Carriage return found in header</c>), a NUL byte
-/// (<c>Nul byte in header</c>), no colon, or a continuation line with no header before it
+/// (<c>NUL byte in header</c>), no colon, or a continuation line with no header before it
 /// (<c>Header without colon</c>), and a second non-empty <c>Location</c> whose value differs
 /// from the first (<c>Multiple Location headers</c>). Every head is checked, a <c>101</c>'s too.
 /// </summary>
@@ -20,7 +20,7 @@ internal static class WsHeaderLines
     internal const string HeaderWithoutColon = "Header without colon";
 
     /// <summary>The exit 8 message for a header line holding a NUL byte.</summary>
-    internal const string NulByteInHeader = "Nul byte in header";
+    internal const string NulByteInHeader = "NUL byte in header";
 
     /// <summary>The exit 8 message for a carriage return inside a header line.</summary>
     internal const string CarriageReturnInHeader = "Carriage return found in header";

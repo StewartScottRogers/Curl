@@ -56,7 +56,7 @@ internal sealed class HttpResponseHeadBuilder
     /// </summary>
     /// <param name="statusLine">The status line.</param>
     /// <exception cref="HttpTransferException">
-    /// The status line holds a NUL byte (exit 8, <c>Nul byte in header</c>), which curl 8.22.0
+    /// The status line holds a NUL byte (exit 8, <c>NUL byte in header</c>), which curl 8.22.0
     /// refuses before writing it, as it refuses one in a header line (CGR-116, BL-3645); or the
     /// heads grew past <see cref="MaximumHeadSize" /> (exit 56).
     /// </exception>
@@ -75,7 +75,7 @@ internal sealed class HttpResponseHeadBuilder
     /// </summary>
     /// <param name="line">A non-empty line after the status line.</param>
     /// <exception cref="HttpTransferException">
-    /// The line holds a NUL byte (exit 8, <c>Nul byte in header</c>); or has no colon (exit 8,
+    /// The line holds a NUL byte (exit 8, <c>NUL byte in header</c>); or has no colon (exit 8,
     /// <c>Header without colon</c>); or is a
     /// second <c>Location</c> header that differs from the first (exit 8,
     /// <c>Multiple Location headers</c>); or the heads grew past <see cref="MaximumHeadSize" />

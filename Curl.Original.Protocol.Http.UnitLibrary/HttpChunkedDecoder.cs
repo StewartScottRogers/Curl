@@ -20,9 +20,10 @@ namespace Curl.Original.Protocol.Http;
 internal sealed class HttpChunkedDecoder
 {
     /// <summary>
-    /// The most hexadecimal digits a chunk size may have; one more is exit 56.
+    /// The most hexadecimal digits a chunk size may have, leading zeros included; one more is
+    /// exit 56 (curl 8.23.0 allows 17, measured, BL-6343).
     /// </summary>
-    internal const int MaximumSizeDigits = 16;
+    internal const int MaximumSizeDigits = 17;
 
     /// <summary>
     /// The length, carriage return and line feed included, at which curl 8.21.0 rejects a
@@ -164,13 +165,15 @@ internal sealed class HttpChunkedDecoder
             throw Malformed(HttpTransferMessages.ChunkSizeNotHex(value));
         }
 
-        // Sixteen digits always fit 64 bits; a size past long.MaxValue parses negative.
+        // Seventeen digits fit 68 bits; a size past long.MaxValue is refused with its digits as received.
         string digits = sizeDigits.ToString();
-        remaining = long.Parse(digits, NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture);
-        if (remaining < 0)
+        UInt128 size = UInt128.Parse(digits, NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture);
+        if (size > long.MaxValue)
         {
             throw Malformed(HttpTransferMessages.InvalidChunkSize(digits));
         }
+
+        remaining = (long)size;
 
         sizeDigits.Clear();
         state = State.SizeLine;
@@ -237,7 +240,7 @@ internal sealed class HttpChunkedDecoder
     /// <summary>
     /// Ends a trailer line: the empty line ends the body, and any other line is checked and,
     /// under <see cref="KeepsTrailers" />, kept for header output. A line holding a NUL byte fails
-    /// with exit 8, <c>Nul byte in header</c>, as a head line does (upstream test2106, BL-1805).
+    /// with exit 8, <c>NUL byte in header</c>, as a head line does (upstream test2106, BL-1805).
     /// </summary>
     private void EndTrailerLine()
     {

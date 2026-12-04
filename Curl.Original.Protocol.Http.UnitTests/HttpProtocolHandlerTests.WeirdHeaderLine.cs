@@ -17,7 +17,7 @@ public sealed partial class HttpProtocolHandlerTests
         await AssertWeirdHeaderLineAsync(
             "HTTP/1.1 200 OK\r\nX-A: a\0b\r\nContent-Length: 2\r\n\r\nok",
             "",
-            "Nul byte in header",
+            "NUL byte in header",
             ["< HTTP/1.1 200 OK\r\n"]);
     }
 

@@ -86,7 +86,8 @@ public sealed partial class HttpProtocolHandlerTests
     }
 
     [TestMethod]
-    [DataRow("10000000000000000", "chunk hex-length longer than 16", DisplayName = "Seventeen hex digits")]
+    [DataRow("100000000000000000", "chunk hex-length longer than 17", DisplayName = "Eighteen hex digits")]
+    [DataRow("10000000000000000", "invalid chunk size: '10000000000000000'", DisplayName = "Seventeen hex digits past long.MaxValue")]
     [DataRow("FFFFFFFFFFFFFFFF", "invalid chunk size: 'FFFFFFFFFFFFFFFF'", DisplayName = "Sixteen hex digits past long.MaxValue")]
     [DataRow("zz", "chunk hex-length char not a hex digit: 0x7a", DisplayName = "Not a hex digit")]
     public async Task ExecuteAsync_ChunkSizeCurlRefuses_FailsWithReceiveError(string chunkSize, string message)

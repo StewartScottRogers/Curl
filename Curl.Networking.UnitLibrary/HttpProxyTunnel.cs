@@ -294,7 +294,7 @@ internal static class HttpProxyTunnel
     /// The message curl 8.21.0 fails a reply with, exit 8, once a header line holding a NUL byte
     /// has ended (<c>lib/http.c</c>'s <c>verify_header</c>, upstream test2107, BL-1975).
     /// </summary>
-    internal const string NulByteInHeader = "Nul byte in header";
+    internal const string NulByteInHeader = "NUL byte in header";
 
     // The reply for a header line with no colon that curl refuses. After an HTTP status line it is
     // exit 43 that keeps the status and the head up to the line (curl 8.23.0, measured, STD-260);

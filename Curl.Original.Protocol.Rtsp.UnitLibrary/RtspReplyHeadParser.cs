@@ -23,7 +23,7 @@ namespace Curl.Original.Protocol.Rtsp;
 /// with 63, <c>Maximum file size exceeded</c> (BL-1292). A carriage return inside a line fails with 8,
 /// <c>Carriage return found in header</c> (on the status line only once it has passed the
 /// status check), a NUL byte anywhere in a line, checked before the carriage return and colon
-/// and on the status line too once it has passed the status check, with 8, <c>Nul byte in header</c>
+/// and on the status line too once it has passed the status check, with 8, <c>NUL byte in header</c>
 /// (BL-1406), a second <c>Location</c> whose value differs from the first with 8,
 /// <c>Multiple Location headers</c> (BL-1406), and a header line with no colon with 8, <c>Header without colon</c>; each
 /// header line arrives with its continuation lines already joined (<see cref="RtspHeaderFolding" />).
@@ -56,7 +56,7 @@ internal sealed class RtspReplyHeadParser(RtspSessionState session, long? maxFil
     internal const string HeaderWithoutColon = "Header without colon";
 
     /// <summary>The exit 8 message for a NUL byte in a line of the head.</summary>
-    internal const string NulByteInHeader = "Nul byte in header";
+    internal const string NulByteInHeader = "NUL byte in header";
 
     /// <summary>The exit 8 message for a second <c>Location</c> header that differs from the first.</summary>
     internal const string MultipleLocationHeaders = "Multiple Location headers";

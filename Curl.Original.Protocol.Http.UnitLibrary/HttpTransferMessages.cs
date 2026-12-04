@@ -82,7 +82,7 @@ internal static class HttpTransferMessages
     /// <summary>
     /// The exit 8 message for a head line holding a NUL byte (curl 8.21.0, <c>lib/http.c</c>).
     /// </summary>
-    internal const string NulByteInHeader = "Nul byte in header";
+    internal const string NulByteInHeader = "NUL byte in header";
 
     /// <summary>
     /// The exit 8 message for a second non-empty <c>Location</c> header whose value differs
@@ -352,7 +352,7 @@ internal static class HttpTransferMessages
     /// The exit 56 message for a chunk size of more than
     /// <see cref="HttpChunkedDecoder.MaximumSizeDigits" /> hexadecimal digits.
     /// </summary>
-    internal const string ChunkSizeTooLong = "chunk hex-length longer than 16";
+    internal const string ChunkSizeTooLong = "chunk hex-length longer than 17";
 
     /// <summary>
     /// The exit 56 message for a byte other than a carriage return or line feed after a
