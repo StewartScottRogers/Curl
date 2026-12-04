@@ -52,6 +52,7 @@ First measure the Schannel reference curl on a loopback TLS server with '--cacer
 - 2026-12-03_1440: 0 of 3 items are gaps.
 - 2026-12-03_1618: 0 of 3 items are gaps.
 - 2026-12-03_1909: 0 of 3 items are gaps.
+- 2026-12-03_2150: 0 of 3 items are gaps.
 
 ## Log
 
