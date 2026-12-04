@@ -5,11 +5,11 @@ area: behaviour
 platform: linux
 key: behaviour:libtest-case-without-tool-tag-run-as-tool-case
 severity: High
-status: open
+status: closed
 scope: target
 introduced-in:
 opened: 2026-12-03_2252
-closed:
+closed: 2026-12-04_0119
 regression: false
 items: [behaviour:test1587]
 touches: [Libcurl.UnitTests]
@@ -33,8 +33,10 @@ No Curl command-line change closes this item: the case exercises the libcurl API
 ## Measurements
 
 - 2026-12-03_2252: 1 of 1 items are gaps.
+- 2026-12-04_0119: 0 of 1 items are gaps.
 
 ## Log
 
 - 2026-12-03_2252: Opened by gap-behaviour.
 - 2026-12-04_0006: Filed BL-6349.
+- 2026-12-04_0119: Closed: run 2026-12-04_0119 measured every item as match or excluded on linux.
