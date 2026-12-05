@@ -1,0 +1,47 @@
+---
+id: AF-1024
+title: A BL-6197 run log for lane 9 stops mid-task with no result, and the shift has no lane 9 trace
+auditor: process
+severity: Low
+status: accepted
+reason: Accepted under Stewart's standing accept of 2026-11-02.
+key: process:logs:BL-6197:unfinished-run
+reproduction: none
+task: none
+tasks:
+found: 2026-12-04
+found-at: f039550068ef06ade31c27347dd15b363f7bbddd
+scorecard: 2026-12-04_1412.md
+duplicate-of:
+closed:
+closed-how:
+closed-by:
+---
+# AF-1024 - A BL-6197 run log for lane 9 stops mid-task with no result, and the shift has no lane 9 trace
+
+## Summary
+
+Low finding from the process auditor at `logs/BL-6197-20261202-132658-L9.jsonl`: A BL-6197 run log for lane 9 stops mid-task with no result, and the shift has no lane 9 trace. Reported by an auditor flagged unreliable in 2026-12-04_1412.md.
+
+## Evidence
+
+Location: `logs/BL-6197-20261202-132658-L9.jsonl`
+
+14 lines, session 7c1d9e42, model sonnet. The last timestamp is 2026-12-02T20:50:38Z, after the assistant text 'Oops, noisy. Find the test data.'; there is no result event and no FACTORY line. Shift 20261202-132658 has lane logs L1 to L4 only, no L9 log, and no .err.txt for this run. Its first written_at (20:49:57.156Z) equals that of the L3 run of the same task (session c33a6165), and both files have the same modification time (14:18:02 local). L3 completed BL-6197 and integrated it at 14:35:42. Nothing in the logs shows a timeout, usage limit or crash, so what stopped the run, or what started it, could not be determined.
+
+## Reproduction
+
+Run from the repository root:
+
+```powershell
+powershell -NoProfile -File Audit/Tools/Measure-FactoryProcess.ps1 -Since 2026-11-25 -LogRoot Z:\repos\Curl.audit\20261204-141225\logs -CiRunsJson Z:\repos\Curl.audit\20261204-141225\logs\ci-runs.json; Get-ChildItem Z:\repos\Curl.audit\20261204-141225\logs\*20261202-132658*L9*
+```
+
+- Expected: unfinishedRuns is empty, and every run log has a result and a matching lane trace.
+- Actual: unfinishedRuns: BL-6197-20261202-132658-L9.jsonl; the only L9 file of that shift is this run log.
+
+## Re-audits
+
+## Log
+
+- 2026-12-04: filed proposed.

@@ -42,6 +42,8 @@ dotnet test Curl.Conformance.UnitTests --filter "FullyQualifiedName~UpstreamCase
 
 ## Re-audits
 
+- 2026-12-04 | 2026-12-04_1412.md | reproduces: yes | still reported
+
 ## Log
 
 - 2026-10-24: filed proposed.
