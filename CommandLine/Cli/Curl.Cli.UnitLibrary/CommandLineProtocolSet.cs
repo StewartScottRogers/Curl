@@ -9,7 +9,7 @@ namespace Curl.Cli;
 /// <remarks>
 /// <para>
 /// A set value is a comma-separated list read left to right, starting from every scheme in
-/// <see cref="KnownSchemes"/>, whatever an earlier <c>--proto</c> left. Empty items are skipped. An item may
+/// <see cref="KnownSchemes"/> and, with extensions on, every scheme they serve (BL-6411, ADR-1545), whatever an earlier <c>--proto</c> left. Empty items are skipped. An item may
 /// start with one modifier: <c>+</c> adds the scheme (the same as none), <c>-</c> removes it, <c>=</c> makes it
 /// the only one. The name after the modifier is matched case-insensitively, and <c>all</c> stands for every
 /// known scheme. The first name curl does not know ends the reading: the caller refuses the option with
@@ -61,6 +61,7 @@ internal static class CommandLineProtocolSet
     /// name curl does not know.
     /// </summary>
     /// <param name="value">The value exactly as given.</param>
+    /// <param name="extensionSchemes">The schemes the extensions serve, which the value may name beside curl's own (BL-6411); none when extensions are off, so such a name is unrecognized as in curl.</param>
     /// <param name="unrecognizedName">
     /// The first name curl does not know, without its modifier and cut to its first 31 characters, as curl
     /// repeats it; <see langword="null"/> when every name is known.
@@ -68,13 +69,14 @@ internal static class CommandLineProtocolSet
     /// <returns>
     /// The allowed schemes, lowercase; <see langword="null"/> when a name is unrecognized or the value leaves none.
     /// </returns>
-    internal static FrozenSet<string>? Read(string value, out string? unrecognizedName)
+    internal static FrozenSet<string>? Read(string value, IReadOnlyList<string> extensionSchemes, out string? unrecognizedName)
     {
-        HashSet<string> allowed = new(ProtoSchemes, StringComparer.Ordinal);
+        FrozenSet<string> known = SchemesWith(extensionSchemes);
+        HashSet<string> allowed = new(known, StringComparer.Ordinal);
         unrecognizedName = null;
         foreach (string item in value.Split(','))
         {
-            unrecognizedName = item.Length == 0 ? null : ApplyItem(allowed, item);
+            unrecognizedName = item.Length == 0 ? null : ApplyItem(allowed, known, item);
             if (unrecognizedName is not null)
             {
                 return null;
@@ -84,6 +86,11 @@ internal static class CommandLineProtocolSet
         return allowed.Count == 0 ? null : allowed.ToFrozenSet(StringComparer.Ordinal);
     }
 
+    /// <summary>The schemes <c>--proto</c> and <c>--proto-redir</c> know: curl's, and the extensions' in lowercase (BL-6411).</summary>
+    private static FrozenSet<string> SchemesWith(IReadOnlyList<string> extensionSchemes) =>
+        extensionSchemes.Count == 0
+            ? ProtoSchemes
+            : ProtoSchemes.Concat(extensionSchemes.Select(static scheme => scheme.ToLowerInvariant())).ToFrozenSet(StringComparer.OrdinalIgnoreCase);
     /// <summary>
     /// The lowercase name of a known scheme, for <c>--proto-default</c>; <see langword="null"/> for a name
     /// curl 8.21.0 does not know, <c>all</c>, <c>smb</c> and <c>smbs</c> included, which it refuses as
@@ -112,16 +119,16 @@ internal static class CommandLineProtocolSet
     /// Applies one non-empty item to <paramref name="allowed"/>, or returns its name, as curl repeats it, when
     /// curl does not know it.
     /// </summary>
-    private static string? ApplyItem(HashSet<string> allowed, string item)
+    private static string? ApplyItem(HashSet<string> allowed, FrozenSet<string> known, string item)
     {
         char modifier = SplitModifier(item, out string name);
         if (string.Equals(name, "all", StringComparison.OrdinalIgnoreCase))
         {
-            ApplyToAll(allowed, modifier);
+            ApplyToAll(allowed, known, modifier);
             return null;
         }
 
-        if (!ProtoSchemes.TryGetValue(name, out string? scheme))
+        if (!known.TryGetValue(name, out string? scheme))
         {
             return name[..Math.Min(name.Length, LongestRepeatedName)];
         }
@@ -162,7 +169,7 @@ internal static class CommandLineProtocolSet
         allowed.Add(scheme);
     }
 
-    private static void ApplyToAll(HashSet<string> allowed, char modifier)
+    private static void ApplyToAll(HashSet<string> allowed, FrozenSet<string> known, char modifier)
     {
         if (modifier == '-')
         {
@@ -170,7 +177,7 @@ internal static class CommandLineProtocolSet
         }
         else
         {
-            allowed.UnionWith(ProtoSchemes);
+            allowed.UnionWith(known);
         }
     }
 }

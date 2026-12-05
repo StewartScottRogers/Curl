@@ -8,7 +8,7 @@ depends-on: []
 touches: [CommandLine/Cli/Curl.Cli.UnitLibrary/CommandLineProtocolSet.cs, CommandLine/Cli/Curl.Cli.UnitTests/ProtoNamesExtendedSchemesTests.cs]
 requirement: none
 created: 2026-12-04
-completed:
+completed: 2026-12-05
 ---
 # BL-6411 — Fix fitness finding EXT-145: `--proto` and `--proto-redir` cannot name any extended scheme, so one extended protocol cannot be allowed alone or denied
 
@@ -41,14 +41,17 @@ The finding, verbatim:
 The `touches` above are the review's "Likely location" files (checked to exist) plus a new test file; widen them as the lane rules allow when the real cause sits elsewhere.
 ## Acceptance criteria
 
-- [ ] with extensions on, `curl --proto =smb -u alice:alice smb://127.0.0.1:39641/share/hello.txt` downloads, and `curl --proto -smb smb://…` exits 1 with `Protocol "smb" is disabled` — or the help text and docs state the limit.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `CommandLine/Cli/Curl.Cli.UnitTests/ProtoNamesExtendedSchemesTests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] `curl --ai-help` stays right for the option whose behaviour changes (BL-911).
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] with extensions on, `curl --proto =smb -u alice:alice smb://127.0.0.1:39641/share/hello.txt` downloads, and `curl --proto -smb smb://…` exits 1 with `Protocol "smb" is disabled` — or the help text and docs state the limit.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `CommandLine/Cli/Curl.Cli.UnitTests/ProtoNamesExtendedSchemesTests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] `curl --ai-help` stays right for the option whose behaviour changes (BL-911).
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
 
 ## Log
 
 - 2026-12-04: Created.
+- 2026-12-05: Backlog -> Doing. Criteria at claim: a61a24d0 dfa41e97 06ae493a 1e5edaba efc6e1b7.
+- 2026-12-05: Decided in ADR-1545. The host passes ExtensionListing.Schemes to CommandLineParser.Parse (extensionSchemes); CommandLineProtocolSet starts from curl's plus those; EasyNetworkOptions.HostProtocolNames lets the Libcurl PROTOCOLS_STR check accept them; CURL_EXTENSIONS=0 keeps exit 2. Tests: ProtoNamesExtendedSchemesTests, Console and Libcurl setter tests. Build clean; fast tests green for Cli, Console, Libcurl, Api, Composition, Conformance.UnitProgram; quality 0 failing for the five libraries.
+- 2026-12-05: Doing -> Done. --proto and --proto-redir name the extension schemes with extensions on (ADR-1545)

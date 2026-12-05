@@ -101,6 +101,21 @@ public sealed class CurlCommandRunnerExtensionsTests
     }
 
     [TestMethod]
+    public async Task RunAsync_ProtoNamingAnExtendedScheme_IsAcceptedWithExtensionsOnAndRefusedWithThemOff()
+    {
+        int on = await RunAsync(["-sS", "--proto", "=smb", "file:///x"], _ => null);
+
+        Assert.AreEqual(1, on);
+        StringAssert.Contains(Encoding.UTF8.GetString(standardError.ToArray()), "Protocol \"file\" is disabled");
+
+        standardError.SetLength(0);
+        int off = await RunAsync(["-sS", "--proto", "=smb", "file:///x"], name => name == "CURL_EXTENSIONS" ? "0" : null);
+
+        Assert.AreEqual(2, off);
+        StringAssert.Contains(Encoding.UTF8.GetString(standardError.ToArray()), "curl: unrecognized protocol 'smb'");
+    }
+
+    [TestMethod]
     public async Task RunAsync_AiHelpIndex_ListsTheExtensionsSubject()
     {
         await RunAsync(["--ai-help"], _ => null);

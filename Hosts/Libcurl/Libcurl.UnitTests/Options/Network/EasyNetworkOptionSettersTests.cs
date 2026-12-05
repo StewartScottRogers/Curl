@@ -280,6 +280,27 @@ public sealed class EasyNetworkOptionSettersTests
     }
 
     [TestMethod]
+    [DataRow(CurlOption.ProtocolsStr, "smb")]
+    [DataRow(CurlOption.ProtocolsStr, "http,S3,smb")]
+    [DataRow(CurlOption.RedirProtocolsStr, "s3")]
+    public void SetOption_AProtocolListNamingASchemeTheHostServes_StoresItAsGiven(CurlOption option, string names)
+    {
+        var options = new EasyOptions { Network = new EasyNetworkOptions { HostProtocolNames = ["s3", "smb"] } };
+
+        Assert.AreEqual(CurlCode.Ok, Set(ref options, option, names));
+    }
+
+    [TestMethod]
+    [DataRow(CurlOption.ProtocolsStr, "http,redis")]
+    [DataRow(CurlOption.RedirProtocolsStr, "redis")]
+    public void SetOption_AProtocolListNamingASchemeNoHostServes_ReturnsUnsupportedProtocol(CurlOption option, string names)
+    {
+        var options = new EasyOptions { Network = new EasyNetworkOptions { HostProtocolNames = ["s3"] } };
+
+        Assert.AreEqual(CurlCode.UnsupportedProtocol, Set(ref options, option, names));
+    }
+
+    [TestMethod]
     [DataRow(CurlOption.ProtocolsStr, "", DisplayName = "PROTOCOLS_STR empty")]
     [DataRow(CurlOption.ProtocolsStr, ",", DisplayName = "PROTOCOLS_STR a lone comma")]
     [DataRow(CurlOption.RedirProtocolsStr, "", DisplayName = "REDIR_PROTOCOLS_STR empty")]

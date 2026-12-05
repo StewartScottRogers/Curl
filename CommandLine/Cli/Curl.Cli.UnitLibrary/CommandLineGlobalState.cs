@@ -20,6 +20,9 @@ internal sealed class CommandLineGlobalState
     /// <summary>The extensions' long options the parser reads beyond curl's own, by name (ADR-1006).</summary>
     public IReadOnlyDictionary<string, CommandLineExtensionOption> ExtensionOptions { get; set; } = new Dictionary<string, CommandLineExtensionOption>();
 
+    /// <summary>The URL schemes the extensions serve, which <c>--proto</c> and <c>--proto-redir</c> may name (BL-6411); none when extensions are off.</summary>
+    public IReadOnlyList<string> ExtensionSchemes { get; set; } = [];
+
     /// <summary>Whether the parser reads the options only Curl has; <see langword="false"/> when the host's extensions are off.</summary>
     public bool KnowsPortOnlyOptions { get; set; } = true;
 

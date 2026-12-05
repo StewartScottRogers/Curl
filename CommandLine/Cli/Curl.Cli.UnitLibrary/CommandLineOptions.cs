@@ -305,6 +305,8 @@ public sealed class CommandLineOptions
     internal IReadOnlyDictionary<string, CommandLineExtensionOption> ExtensionOptions { get => globals.ExtensionOptions; set => globals.ExtensionOptions = value; }
 
     /// <summary>Whether <see cref="CommandLineParser"/> reads the options only Curl has; <see langword="false"/> when the host's extensions are off (BL-4937).</summary>
+    internal IReadOnlyList<string> ExtensionSchemes { get => globals.ExtensionSchemes; set => globals.ExtensionSchemes = value; }
+
     internal bool KnowsPortOnlyOptions { get => globals.KnowsPortOnlyOptions; set => globals.KnowsPortOnlyOptions = value; }
 
     /// <summary>

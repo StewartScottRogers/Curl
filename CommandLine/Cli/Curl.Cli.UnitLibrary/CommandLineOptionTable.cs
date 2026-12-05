@@ -1323,7 +1323,7 @@ public static partial class CommandLineOptionTable
     /// </summary>
     private static CommandLineRefusal? SetAllowedProtocols(CommandLineOptions options, string value, string spelledOption, Action<IReadOnlySet<string>> set)
     {
-        IReadOnlySet<string>? allowed = CommandLineProtocolSet.Read(value, out string? unrecognizedName);
+        IReadOnlySet<string>? allowed = CommandLineProtocolSet.Read(value, options.ExtensionSchemes, out string? unrecognizedName);
         if (unrecognizedName is not null)
         {
             return CommandLineRefusal.UnrecognizedProtocol(spelledOption, unrecognizedName, options.ErrorsHidden);

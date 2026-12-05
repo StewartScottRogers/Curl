@@ -32,6 +32,7 @@ public sealed class EasyNetworkOptionsTests
     {
         Assert.IsEmpty(Defaults.ConnectTo);
         Assert.IsEmpty(Defaults.Resolve);
+        Assert.IsEmpty(Defaults.HostProtocolNames);
     }
 
     [TestMethod]
@@ -105,6 +106,7 @@ public sealed class EasyNetworkOptionsTests
         Change("PathAsIs", o => o with { PathAsIs = true }, o => o with { PathAsIs = Defaults.PathAsIs }),
         Change("Protocols", o => o with { Protocols = "http,https" }, o => o with { Protocols = Defaults.Protocols }),
         Change("RedirectProtocols", o => o with { RedirectProtocols = "https" }, o => o with { RedirectProtocols = Defaults.RedirectProtocols }),
+        Change("HostProtocolNames", o => o with { HostProtocolNames = ["smb"] }, o => o with { HostProtocolNames = Defaults.HostProtocolNames }),
         Change("DefaultProtocol", o => o with { DefaultProtocol = "ftp" }, o => o with { DefaultProtocol = Defaults.DefaultProtocol }),
         Change("Port", o => o with { Port = 8080 }, o => o with { Port = Defaults.Port }),
         Change("Interface", o => o with { Interface = "if!eth0" }, o => o with { Interface = Defaults.Interface }),

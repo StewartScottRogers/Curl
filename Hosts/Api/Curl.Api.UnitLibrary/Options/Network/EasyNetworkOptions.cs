@@ -40,6 +40,13 @@ public sealed record EasyNetworkOptions
     public string? RedirectProtocols { get; init; }
 
     /// <summary>
+    /// The URL schemes the host serves beyond libcurl's own, which <c>CURLOPT_PROTOCOLS_STR</c> and
+    /// <c>CURLOPT_REDIR_PROTOCOLS_STR</c> then accept as names (BL-6411): Curl's extensions' schemes, set by the
+    /// <c>curl</c> tool. Default empty, so a name libcurl does not know is refused as libcurl refuses it.
+    /// </summary>
+    public IReadOnlyList<string> HostProtocolNames { get; init; } = [];
+
+    /// <summary>
     /// <c>CURLOPT_DEFAULT_PROTOCOL</c>: the scheme to use for a URL without one. Default
     /// <see langword="null"/>, meaning libcurl guesses from the host name and falls back to HTTP.
     /// </summary>

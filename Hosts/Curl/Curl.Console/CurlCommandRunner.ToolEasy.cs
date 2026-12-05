@@ -2,6 +2,7 @@ using System.Globalization;
 using Curl.Cli;
 using Curl.Core;
 using Curl.Engine;
+using Curl.Extension.Composition;
 using Curl.Protocol.Abstractions;
 using Libcurl.Mime;
 using Libcurl.Options;
@@ -31,6 +32,7 @@ internal sealed partial class CurlCommandRunner
         // freed (ADR-0675), and the tool keeps its form until the transfer ends, as curl's tool frees it at cleanup.
         CurlMime? form = CurlMimeFromFormBody.Of(engine.MimeInit, groups.Http.MimePost);
         Api.Options.EasyOptions hooks = EasySetoptsFromCommandLine.KeptOnHooks(groups);
+        hooks = hooks with { Network = hooks.Network with { HostProtocolNames = ExtensionListing.Schemes(EnvironmentVariables) } };
         easy.Hooks.Options = form is null ? hooks : hooks with { Http = hooks.Http with { MimePost = null } };
 
         // CURLOPT_URL takes any string, so its answer is always CURLE_OK.
