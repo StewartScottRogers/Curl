@@ -3,8 +3,8 @@ id: AF-0996
 title: Surviving mutant: the multi handle can treat a transfer whose deadline is exactly now as still settled (<= -> <)
 auditor: quality
 severity: Medium
-status: accepted
-reason: Accepted under Stewart's standing accept of 2026-11-02.
+status: closed
+reason: Re-audit 2026-12-04_1412.md: the reproduction no longer reproduces, and the runner's targeted mutant was killed on the clean audited commit.
 key: quality:Curl.Engine.UnitLibrary/ManagedMultiTransfer.MovingOn.cs:IsSettled-le:surviving-mutant
 reproduction: mutation Curl.Engine.UnitLibrary/ManagedMultiTransfer.MovingOn.cs:273:<=
 task: BL-5990
@@ -13,9 +13,9 @@ found: 2026-11-25
 found-at: eb33fe3c5ab162945003079cf4f807e5608dde01
 scorecard: 2026-11-25_1306.md
 duplicate-of:
-closed:
-closed-how:
-closed-by:
+closed: 2026-12-04
+closed-how: mechanical
+closed-by: 2026-12-04_1412.md
 ---
 # AF-0996 - Surviving mutant: the multi handle can treat a transfer whose deadline is exactly now as still settled (<= -> <)
 
@@ -42,6 +42,9 @@ powershell -NoProfile -File Audit/Tools/Invoke-MutationTest.ps1 -Site Curl.Engin
 
 ## Re-audits
 
+- 2026-12-04 | 2026-12-04_1412.md | reproduces: no | -Site Curl.Engine.UnitLibrary/ManagedMultiTransfer.MovingOn.cs:273:<= resolved to line 273 ('<=' -> '<' in IsSettled) and the mutant was killed. Runner's targeted mutation rerun on the clean audited commit: killed.
+
 ## Log
 
 - 2026-11-25: filed proposed.
+- 2026-12-04: accepted -> closed. Re-audit 2026-12-04_1412.md: the reproduction no longer reproduces, and the runner's targeted mutant was killed on the clean audited commit.
