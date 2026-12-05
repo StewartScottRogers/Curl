@@ -41,6 +41,8 @@ public sealed partial class TcpConnectorTests
     [DataRow("403 Forbidden", true, "The requested URL returned error: 403", DisplayName = "-f, 403")]
     [DataRow("407 Proxy Authentication Required", true, "The requested URL returned error: 407", DisplayName = "-f, 407 with no challenge")]
     [DataRow("302 Found", true, "CONNECT tunnel failed, response 302", DisplayName = "-f, 302")]
+    [DataRow("400 Bad Request", true, "The requested URL returned error: 400", DisplayName = "-f, 400 (the boundary)")]
+    [DataRow("399 Edge", true, "CONNECT tunnel failed, response 399", DisplayName = "-f, 399 (just below the boundary)")]
     [DataRow("403 Forbidden", false, "CONNECT tunnel failed, response 403", DisplayName = "no -f, 403")]
     public async Task ConnectAsync_RefusedConnect_ReportsCurlsLineAfterTheReplyHead(string status, bool failsOnHttpErrorStatus, string expected)
     {
