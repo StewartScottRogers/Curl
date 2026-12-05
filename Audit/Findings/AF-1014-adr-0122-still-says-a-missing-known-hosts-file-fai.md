@@ -7,8 +7,8 @@ status: accepted
 reason: Accepted under Stewart's standing accept of 2026-11-02.
 key: truthfulness:Documentation/Planning/Decisions/ADR-0122-scp-and-sftp-offer-each-platform-curls-libssh2-algorithms-and-build-every-libssh2-and-libssh-algorithm.md:known-hosts-missing-exit:stale-adr
 reproduction: none
-task: none
-tasks:
+task: BL-6364
+tasks: BL-6364
 found: 2026-12-04
 found-at: f039550068ef06ade31c27347dd15b363f7bbddd
 scorecard: 2026-12-04_1412.md
