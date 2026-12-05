@@ -8,7 +8,7 @@ depends-on: []
 touches: [Extended/Features/WebDavTools/Curl.Extension.WebDavTools.UnitLibrary/Sync/WebDavSyncPlanner.cs, Extended/Features/WebDavTools/Curl.Extension.WebDavTools.UnitTests/WebDavSyncWindowsNameRefusalTests.cs]
 requirement: none
 created: 2026-12-04
-completed:
+completed: 2026-12-04
 ---
 # BL-6383 — Fix fitness finding EXT-148: Windows: `--webdav-sync` writes remote names ending in a dot or a space onto a different local file, and creates device-name files such as `CON`
 
@@ -37,14 +37,17 @@ The finding, verbatim:
 The `touches` above are the review's "Likely location" files (checked to exist) plus a new test file; widen them as the lane rules allow when the real cause sits elsewhere.
 ## Acceptance criteria
 
-- [ ] the repro prints `refused` for `/c/x.txt.`, `/c/y.txt%20`, `/d/CON` and `/d/aux.txt`, and `c/x.txt` contains `/c/x.txt`.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Extended/Features/WebDavTools/Curl.Extension.WebDavTools.UnitTests/WebDavSyncWindowsNameRefusalTests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] `curl --ai-help` stays right for the option whose behaviour changes (BL-911).
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] the repro prints `refused` for `/c/x.txt.`, `/c/y.txt%20`, `/d/CON` and `/d/aux.txt`, and `c/x.txt` contains `/c/x.txt`.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Extended/Features/WebDavTools/Curl.Extension.WebDavTools.UnitTests/WebDavSyncWindowsNameRefusalTests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] `curl --ai-help` stays right for the option whose behaviour changes (BL-911).
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
 
 ## Log
 
 - 2026-12-04: Created.
+- 2026-12-04: Backlog -> Doing. Criteria at claim: 80ea6c19 50347bbd 06ae493a 1e5edaba efc6e1b7.
+- 2026-12-04: Added refusals (InvalidFileName, printed as refused) for names ending in dot or space and for CON, PRN, AUX, NUL, COM0-9, LPT0-9 (superscript 1-3 digits too), case-insensitive, with or without extension; the planner refuses on every platform, tests are platform-neutral. Repro against built Curl.Console with a PowerShell HttpListener mock: sync /c/ printed 'refused /c/x.txt.' and 'refused /c/y.txt ' and 'downloaded c\x.txt' (x.txt holds /c/x.txt, exit 0); sync /d/ printed 'refused /d/CON', 'refused /d/aux.txt', 'downloaded d\ok.txt'. --ai-help has no text on name refusals, so none changed; ADR-1164 updated. Measure-CodeQuality: 0 failing members.
+- 2026-12-04: Doing -> Done. Refused Windows-unholdable names on every platform

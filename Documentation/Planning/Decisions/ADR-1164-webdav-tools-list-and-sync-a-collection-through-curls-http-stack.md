@@ -37,7 +37,7 @@ send a request of its own (`WithRequest`) through curl's handler.
   copy once the answer is a 2xx, its last-write time set to `getlastmodified`; each sub-collection is listed and synced
   into its own folder, depth first after the files. The folder is created when missing. One line per item goes to the
   output: `refused` and the href, `current` or `downloaded` and the local path. A local file is never deleted, and an
-  href that would leave the folder is refused, not followed.
+  href that would leave the folder is refused, not followed, as is a name Windows cannot hold on any platform: one with a character `<>:"|?*`, a control character, a trailing dot or space, or a reserved device name (CON, PRN, AUX, NUL, COM0-9, LPT0-9, with or without an extension; BL-6383).
 - **Failures.** A transfer that is not HTTP fails with exit 1 without contacting the server. A `PROPFIND` answered with
   anything but 207, or a `GET` with anything but a 2xx, fails with exit 22 (as `--fail` would), and a 207 body the
   reader refuses with exit 8 (weird server reply). A transfer that fails keeps its own exit code. A local folder that
