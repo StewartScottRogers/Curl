@@ -1,3 +1,5 @@
+using System.Globalization;
+using System.Reflection;
 using System.Runtime.ExceptionServices;
 
 namespace Curl.Engine;
@@ -264,38 +266,81 @@ public sealed class MultiCallbackQueueTests
     // A transfer asking for a callback blocks its thread-pool thread until a perform runs the callback, and the
     // perform runs on the pool too. Blocked on an event the pool could not see, more callers than it had threads
     // were started only as its starvation check added one thread every half second or slower, so the HTTP/2 multi
-    // upstream cases stalled past 20 seconds on a four-core runner (BL-6294). Seen as blocking, the pool adds threads
-    // for them at once. So many more callers than the pool has threads cannot all be blocked in the queue within the
-    // limit unless the pool added threads for the waits it saw: the pool's own starvation check adds one thread per half
-    // second or slower, so 16 starved callers take 8 seconds or more, while seen blocking they take far less, even on a
-    // three-core macOS runner (BL-6420: 100 starved callers did not all block there in 30 seconds); the check is that
-    // outcome and that every perform ran, never which heuristic of the pool added a
-    // thread (BL-6418). The perform starts only once every caller is blocked in the queue.
+    // upstream cases stalled past 20 seconds on a four-core runner (BL-6294). The pool adds a thread for a wait it
+    // sees only after counting the waiting thread as blocked, at once and before the wait starts, so the check is
+    // that count, not how fast threads come: every timing bound on the pool's thread injection failed on a loaded
+    // three-core runner (BL-6418, BL-6420, BL-6425). The count is the runtime's own, read by reflection; a test
+    // process may, and one that cannot find it fails rather than passes.
     [TestMethod]
     [DoNotParallelize]
-    public async Task Run_MoreCallersOnThePoolThanItHasThreads_ThePoolAddsThreadsBecauseItSeesThemBlockedAndThePerformRunsEach()
+    public async Task Run_CallerOnAThreadPoolThread_WaitsInAWaitThePoolCountsAsBlocked()
+    {
+        MultiCallbackQueue queue = new();
+        int blockedBefore = ThreadPoolBlockedThreadCount();
+        Task<int> caller = Task.Run(() => queue.Run(() => 1, CancellationToken.None));
+        bool queued = SpinWait.SpinUntil(() => queue.HasQueued, Limit);
+
+        bool counted = SpinWait.SpinUntil(() => ThreadPoolBlockedThreadCount() > blockedBefore, BlockedCountLimit);
+        queue.RunQueued();
+
+        Assert.IsTrue(queued);
+        Assert.AreEqual(1, await caller.WaitAsync(Limit));
+        Assert.IsTrue(counted, "the caller's wait for its callback is one the thread pool does not count as blocked, so it adds no thread for it");
+    }
+
+    // Far longer than a pool thread needs from queuing its callback to starting its wait, however loaded the machine.
+    private static readonly TimeSpan BlockedCountLimit = TimeSpan.FromSeconds(10);
+
+    // How many thread-pool threads the runtime counts as blocked in a wait it sees (cooperative blocking).
+    private static int ThreadPoolBlockedThreadCount()
+    {
+        Type pool = typeof(ThreadPool).Assembly.GetType("System.Threading.PortableThreadPool", throwOnError: true)!;
+        object instance = pool.GetField("ThreadPoolInstance", BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic)!.GetValue(null)!;
+        object count = pool.GetField("_numBlockedThreads", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(instance)!;
+        return Convert.ToInt32(count, CultureInfo.InvariantCulture);
+    }
+
+    // The perform is a pool work item queued behind more callers than the pool has threads, so it runs only once the
+    // pool has started a thread for each caller ahead of it. The check is progress - every caller returns with its
+    // callback's answer within a generous limit - never how many callers were blocked at one moment, which depends on
+    // how fast the runtime adds threads (BL-6418, BL-6420, BL-6425). Even the starvation check alone, at one thread
+    // per half second, starts the 16 starved callers well inside it; that the pool sees their waits is the test above.
+    [TestMethod]
+    [DoNotParallelize]
+    public async Task Run_MoreCallersOnThePoolThanItHasThreads_ThePerformQueuedBehindThemRunsEachAndEveryCallerReturns()
     {
         MultiCallbackQueue queue = new();
         ThreadPool.GetMinThreads(out int startedAtOnce, out _);
         int callerCount = Math.Max(ThreadPool.ThreadCount, startedAtOnce) + StarvedCallers;
         Task<int>[] callers = [.. Enumerable.Range(0, callerCount).Select(_ => Task.Run(() => queue.Run(() => 1, CancellationToken.None)))];
-
-        bool allBlockedAtOnce = SpinWait.SpinUntil(() => queue.QueuedCount == callerCount, AllBlockedLimit);
         Task<int[]> allRun = Task.WhenAll(callers);
-        while (allBlockedAtOnce && !allRun.IsCompleted)
-        {
-            queue.RunQueued();
-        }
+        using ManualResetEventSlim performDone = new();
+        ThreadPool.UnsafeQueueUserWorkItem(
+            static state =>
+            {
+                (MultiCallbackQueue performed, Task<int[]> all, ManualResetEventSlim done) = state;
+                while (!all.IsCompleted)
+                {
+                    SpinWait.SpinUntil(() => performed.HasQueued || all.IsCompleted);
+                    performed.RunQueued();
+                }
 
-        Assert.IsTrue(allBlockedAtOnce, $"only {queue.QueuedCount} of {callerCount} callers were blocked in the queue at once");
-        Assert.AreEqual(callerCount, (await allRun.WaitAsync(Limit)).Sum());
+                done.Set();
+            },
+            (queue, allRun, performDone),
+            preferLocal: false);
+
+        bool allReturned = performDone.Wait(ProgressLimit);
+
+        Assert.IsTrue(allReturned, $"{callers.Count(caller => !caller.IsCompleted)} of {callerCount} callers had not returned");
+        Assert.AreEqual(callerCount, (await allRun).Sum());
     }
 
     // Callers beyond the threads the pool has or starts without waiting, so the pool must add threads to start them.
     private const int StarvedCallers = 16;
 
-    // Longer than the pool needs to start the starved callers when it sees them blocked, shorter than its starvation check needs.
-    private static readonly TimeSpan AllBlockedLimit = TimeSpan.FromSeconds(10);
+    // Far longer than the pool needs to start the starved callers, even by its starvation check alone.
+    private static readonly TimeSpan ProgressLimit = TimeSpan.FromSeconds(60);
 
     // One work item that queues itself again on the pool's shared queue until the load is cancelled.
     private static void KeepThePoolBusy(CancellationToken busy) => ThreadPool.UnsafeQueueUserWorkItem(

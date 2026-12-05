@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Engine/Curl.Engine.UnitTests/MultiCallbackQueueTests.cs]
 requirement: none
 created: 2026-12-05
-completed:
+completed: 2026-12-05
 ---
 # BL-6425 — Fix flaky CI test Run_MoreCallersOnThePoolThanItHasThreads on macOS without a blocked-count deadline
 
@@ -33,12 +33,15 @@ Alternatively, raise `ThreadPool.SetMinThreads` for the test (restored in cleanu
 
 ## Acceptance criteria
 
-- [ ] The test no longer asserts a count of callers blocked at the same moment by a deadline.
-- [ ] With the BL-6418 mutant applied by hand, the test fails; reverted, it passes. Recorded in the Log.
-- [ ] 30 consecutive local runs pass while every CPU core is kept busy, for example with a parallel PowerShell busy loop.
+- [x] The test no longer asserts a count of callers blocked at the same moment by a deadline.
+- [x] With the BL-6418 mutant applied by hand, the test fails; reverted, it passes. Recorded in the Log.
+- [x] 30 consecutive local runs pass while every CPU core is kept busy, for example with a parallel PowerShell busy loop.
 
 ## Notes
 
 ## Log
 
 - 2026-12-05: Created.
+- 2026-12-05: Backlog -> Doing. Criteria at claim: 6099ed53 72ac3142 95c0b347.
+- 2026-12-05: Design: split the test in two, no injection-rate dependence. (1) Run_CallerOnAThreadPoolThread_WaitsInAWaitThePoolCountsAsBlocked reads the runtime's own blocked-thread count (PortableThreadPool._numBlockedThreads, by reflection; a missing field fails the test) and asserts a pool caller waiting in the queue raises it within 10 s - the pool counts a visible wait at once, before blocking, so this is deterministic. (2) Run_MoreCallersOnThePoolThanItHasThreads_ThePerformQueuedBehindThemRunsEachAndEveryCallerReturns queues the perform as a pool item behind min/ThreadCount + 16 callers and asserts progress (every caller returns its answer) within 60 s. Rejected: a pure progress bound with 200 starved callers (plus ThreadsToAddWithoutDelay_ProcCountFactor=100): the correct code took 12-43 s under a full busy loop, too close to the mutant's 100 s floor; and SetMinThreads, which still needs a separate visibility check. Mutant (polling Thread.Sleep(1) wait in WaitUntilRun): (1) failed "the caller's wait ... the thread pool does not count as blocked" after 10 s; reverted, both pass. 30/30 runs with every core busy (blocked check max 785 ms, progress max 3 s) and 30/30 with DOTNET_PROCESSOR_COUNT=3 and every core busy (max 933 ms, progress max 7 s). No production change.
+- 2026-12-05: Doing -> Done. test split: deterministic pool blocked-count check plus a 60 s progress check; mutant caught; 60/60 runs under full CPU load
