@@ -31,3 +31,4 @@ Found on 2026-12-05 while doing BL-6419. Case: `openssl s_server -Verify 1` (cli
 ## Log
 
 - 2026-12-05: Created.
+- 2026-12-05: Backlog -> Doing. Criteria at claim: 9959e527 fa913ced 4fb8d122.
