@@ -318,17 +318,23 @@ moving the targeted version is an ADR. Dashboard:
 <https://stewartscottrogers.github.io/Curl/gaps/>.
 
 ## Repository layout
-Flat and linear. Every project is a directory immediately under the repository root.
-There is no `src/` and no `tests/`; do not create them.
+Every project sits on disk at the path of its `Curl.slnx` solution folder, with its full
+name kept as its own folder: `Transfer/Core/Curl.Core.UnitLibrary`,
+`Original/Protocols/Ftp/Curl.Original.Protocol.Ftp.UnitLibrary` (ADR-1540, which replaced
+the flat root of ADR-0731 and ADR-1178). A project and its tests share one area folder.
+There is no `src/` and no `tests/`; do not create them. The shared projects stay at the root.
 ```
 Curl/
 ├── Curl.slnx
-├── Curl.Core.UnitLibrary/        ← production library
-├── Curl.Core.UnitTests/          ← its tests, immediately beside it
-├── Curl.Networking.IntegrationTests/ ← its Integration tests, just before the library
-├── Curl.Networking.UnitLibrary/
-├── Curl.Networking.UnitTests/
-├── ...                           ← every other project, one flat alphabetical run
+├── Transfer/                     ← a group folder, as in Curl.slnx
+│   ├── Core/                     ← an area folder
+│   │   ├── Curl.Core.UnitLibrary/    ← production library
+│   │   └── Curl.Core.UnitTests/      ← its tests, beside it
+│   └── Networking/
+│       ├── Curl.Networking.IntegrationTests/ ← its Integration tests
+│       ├── Curl.Networking.UnitLibrary/
+│       └── Curl.Networking.UnitTests/
+├── ...                           ← CommandLine, Conformance, Extended, Hosts, Original, Protocols, Security, Wire
 ├── Documentation/                ← shared project (docs and planning)
 ├── Tasks/                        ← shared project (task board)
 ├── Audit/                        ← shared project (the audit office; never written by the factory)
@@ -381,9 +387,11 @@ under one folder for its group (ADR-0731, ADR-1178):
   `/Extended/Abstractions/` and the registry, `Curl.Extension.Composition.*`, in `/Extended/Composition/`.
 - `/Shared/`: the shared projects (Audit, Claude, Documentation, Gap, Tasks).
 
-A new area goes in the group it belongs to, in a folder named for the area. Solution
-folders change only the solution file; the
-directories on disk stay flat. The `Solution Items` and `Scripts` solution folders hold
+A new area goes in the group it belongs to, in a folder named for the area, both in
+`Curl.slnx` and on disk: the project directory is `<solution folder>/<project name>`, and
+`/Shared/` alone is not a folder on disk (ADR-1540). A project reference or linked file
+names its target by a relative path from the project's own folder, so a project at another
+depth counts its `..\` again. The `Solution Items` and `Scripts` solution folders hold
 loose files only.
 
 Each project folder may contain its own `CLAUDE.md` with project-specific rules; follow it when working in that folder.
@@ -395,7 +403,7 @@ What Curl adds beyond upstream curl - a scheme or feature curl does not have - i
 - Each is `Curl.Extension.<Name>.UnitLibrary` with its `.UnitTests`; one that serves its own URL
   scheme (an `ExtensionCatalogue.cs` handler) is an *extended protocol*,
   `Curl.Extended.Protocol.<Name>.UnitLibrary` (ADR-1177). Each is registered by one line in
-  `Curl.Extension.Composition.UnitLibrary/ExtensionCatalogue.cs` (a shared list file). An extended
+  `Extended/Composition/Curl.Extension.Composition.UnitLibrary/ExtensionCatalogue.cs` (a shared list file). An extended
   protocol's task also adds its row to `Documentation/Protocols.md` and its scheme to the Protocols
   section of the root `README.md`.
 - It joins the solution with exactly one line in `Curl.slnx`, directly under the marker comment in the
@@ -469,7 +477,7 @@ What Curl adds beyond upstream curl - a scheme or feature curl does not have - i
   production project is AOT-compatible, `Directory.Build.props` sets it, and its
   `VerifyAotCompatibility` target fails the build if a project overrides it - so a new
   project is covered without touching its csproj. Test projects are exempt on purpose:
-  MSTest discovers tests by reflection. `dotnet publish Curl.Console` produces a native
+  MSTest discovers tests by reflection. `dotnet publish Hosts/Curl/Curl.Console` produces a native
   binary by default and needs
   `C:\Program Files (x86)\Microsoft Visual Studio\Installer` on PATH for vswhere.
 
