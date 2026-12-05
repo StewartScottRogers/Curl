@@ -67,7 +67,7 @@ public sealed class Unit4782TlsShutdownRetries : IUnitProgram
         ConnectionStream transportStream = new(transport);
         SslStreamConnection connection = new(session.ClientTls, transportStream, transport, null, string.Empty, matchesOpenSslBuild: false)
         {
-            CloseNotifyTimeout = CloseNotifyBound,
+            CloseNotifyTimeout = CloseNotifyTimeoutOf(scenario),
         };
         scenario.Arrange(session.Scripted);
         if (scenario.EndsTransport)
@@ -92,6 +92,10 @@ public sealed class Unit4782TlsShutdownRetries : IUnitProgram
             checks.FailUnless(read == 0, $"{name}: the server reads the end of the stream");
         }
     }
+
+    // A scenario that delivers its record is given a generous bound, so a slow runner cannot cut it short (BL-6420); one that
+    // must end with nothing delivered is given the short bound, so it ends quickly.
+    private static TimeSpan CloseNotifyTimeoutOf(Scenario scenario) => scenario.DeliversRecord ? GenerousWait : CloseNotifyBound;
 
     /// <summary>Whether <paramref name="bytes" /> are exactly one TLS record: a 5-byte header whose length covers all the rest.</summary>
     private static bool IsOneWholeRecord(byte[] bytes)

@@ -266,8 +266,10 @@ public sealed class MultiCallbackQueueTests
     // were started only as its starvation check added one thread every half second or slower, so the HTTP/2 multi
     // upstream cases stalled past 20 seconds on a four-core runner (BL-6294). Seen as blocking, the pool adds threads
     // for them at once. So many more callers than the pool has threads cannot all be blocked in the queue within the
-    // limit unless the pool added threads for the waits it saw (100 starved callers at one thread per half second take
-    // 50 seconds); the check is that outcome and that every perform ran, never which heuristic of the pool added a
+    // limit unless the pool added threads for the waits it saw: the pool's own starvation check adds one thread per half
+    // second or slower, so 16 starved callers take 8 seconds or more, while seen blocking they take far less, even on a
+    // three-core macOS runner (BL-6420: 100 starved callers did not all block there in 30 seconds); the check is that
+    // outcome and that every perform ran, never which heuristic of the pool added a
     // thread (BL-6418). The perform starts only once every caller is blocked in the queue.
     [TestMethod]
     [DoNotParallelize]
@@ -278,7 +280,7 @@ public sealed class MultiCallbackQueueTests
         int callerCount = Math.Max(ThreadPool.ThreadCount, startedAtOnce) + StarvedCallers;
         Task<int>[] callers = [.. Enumerable.Range(0, callerCount).Select(_ => Task.Run(() => queue.Run(() => 1, CancellationToken.None)))];
 
-        bool allBlockedAtOnce = SpinWait.SpinUntil(() => queue.QueuedCount == callerCount, Limit);
+        bool allBlockedAtOnce = SpinWait.SpinUntil(() => queue.QueuedCount == callerCount, AllBlockedLimit);
         Task<int[]> allRun = Task.WhenAll(callers);
         while (allBlockedAtOnce && !allRun.IsCompleted)
         {
@@ -290,7 +292,10 @@ public sealed class MultiCallbackQueueTests
     }
 
     // Callers beyond the threads the pool has or starts without waiting, so the pool must add threads to start them.
-    private const int StarvedCallers = 100;
+    private const int StarvedCallers = 16;
+
+    // Longer than the pool needs to start the starved callers when it sees them blocked, shorter than its starvation check needs.
+    private static readonly TimeSpan AllBlockedLimit = TimeSpan.FromSeconds(10);
 
     // One work item that queues itself again on the pool's shared queue until the load is cancelled.
     private static void KeepThePoolBusy(CancellationToken busy) => ThreadPool.UnsafeQueueUserWorkItem(
