@@ -29,7 +29,10 @@ Surly bug report `Z:\repos\Surly\Documentation\Bug-Reports\2026-12-05T1400-Curl-
 
 ## Notes
 
+Not a regression: the removal is deliberate. Cause commit 982b72d5d9 (BL-6189, ADR-1528 decision 2): upstream curl 8.23.0 dropped SMB (docs/DEPRECATE.md "SMB support (removed in 8.23.0)"; the 8.23.0 baseline Gap/Baselines/curl-8.23.0.json has no smb), so `curl -V` of 8.23.0 has no `smb smbs`. SMB moved to the extended protocol Curl.Extended.Protocol.Smb (8d498d2916, BL-6190), served by default; CLAUDE.md says an extension "leaves `curl -V` and `Libcurl` alone". Re-adding smb to the Protocols line would break the drop-in match and the pinned tests (CurlVersionTextTests, ManagedCurlVersionTests). Preview.8 listed it because it targeted curl 8.22.0. Surly recipe `smb-read-a-share` case `curl-has-smb` should probe `curl smb://` working, not the -V line. No code changed.
+
 ## Log
 
 - 2026-12-05: Created.
 - 2026-12-05: Backlog -> Doing. Criteria at claim: 8dffdf32 6935a381 9c6a6a95 1f55dff0.
+- 2026-12-05: Doing -> Blocked. Not a regression: curl 8.23.0 dropped SMB (ADR-1528); smb is an extension that leaves curl -V alone. Needs Stewart to confirm the report is declined.
