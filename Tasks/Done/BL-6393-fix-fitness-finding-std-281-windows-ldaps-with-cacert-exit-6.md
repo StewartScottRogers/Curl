@@ -8,7 +8,7 @@ depends-on: []
 touches: [Original/Protocols/Ldap/Curl.Original.Protocol.Ldap.UnitLibrary/LdapProtocolHandler.cs, Original/Protocols/Ldap/Curl.Original.Protocol.Ldap.UnitTests/LdapsCacertBeforeWinLdapHandshakeTests.cs]
 requirement: none
 created: 2026-12-04
-completed:
+completed: 2026-12-05
 ---
 # BL-6393 — Fix fitness finding STD-281: Windows `ldaps://` with `--cacert`: exit 60 with Schannel's raw text where curl gives exit 38 "Server Down" (matching CA) or its own exit-60 text (non-matching CA)
 
@@ -37,13 +37,16 @@ The finding, verbatim:
 The `touches` above are the review's "Likely location" files (checked to exist) plus a new test file; widen them as the lane rules allow when the real cause sits elsewhere.
 ## Acceptance criteria
 
-- [ ] the first repro prints `curl: (38) LDAP local: bind via ldap_win_bind Server Down` (exit 38); the second prints `curl: (60) schannel: the certificate or certificate chain is based on an untrusted root`.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Original/Protocols/Ldap/Curl.Original.Protocol.Ldap.UnitTests/LdapsCacertBeforeWinLdapHandshakeTests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] the first repro prints `curl: (38) LDAP local: bind via ldap_win_bind Server Down` (exit 38); the second prints `curl: (60) schannel: the certificate or certificate chain is based on an untrusted root`.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Original/Protocols/Ldap/Curl.Original.Protocol.Ldap.UnitTests/LdapsCacertBeforeWinLdapHandshakeTests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
 
 ## Log
 
 - 2026-12-04: Created.
+- 2026-12-05: Backlog -> Doing. Criteria at claim: 477838ec b520ec7b 06ae493a efc6e1b7.
+- 2026-12-05: Measured on a PowerShell LDAPS mock (SslStream, self-signed cert, SAN 127.0.0.1): curl 8.23.0 (System32) with -u and --cacert: matching CA -> `curl: (38) LDAP local: bind via ldap_win_bind Server Down`; non-matching CA -> `curl: (60) schannel: the certificate or certificate chain is based on an untrusted root`; no --cacert -> `schannel: SEC_E_UNTRUSTED_ROOT (0x80090325) - ...` (unchanged). The port gave the raw SEC_E_UNTRUSTED_ROOT text for the first two because curl's own connection was forced to trust the Windows store alone. Fix: a handler flag TlsUsesCustomCertificateAuthority (set by EngineComposition from the origin's --cacert/--capath/blob via TlsClientOptionsMapping.NamesCertificateAuthority, wired at the engine and the Console's three dispatcher sites) makes -u over ldaps use curl's own connection with the options' trust, then WinLDAP's second connection. After the fix all three repros match the reference. The finding's glauth server (Docker) was not available; the mock stands in for it. It touches Engine, CurlComposition and the Ldap handler beyond the listed files because the CA option is not visible to the handler otherwise.
+- 2026-12-05: Doing -> Done. ldaps with -u and --cacert checks the CA on curl's own connection first, then WinLDAP's own handshake (Server Down), as curl 8.23.0 does on a mock

@@ -128,6 +128,7 @@ internal static partial class EngineComposition
     /// <param name="extensionCertificateConnector">Puts the connector, after <paramref name="extensionConnector" />, through the certificate checks of the extensions a hosts options activated (ADR-1016), which can only refuse a chain curl accepted; <see langword="null" /> checks nothing more.</param>
     /// <param name="extensionTlsProvider">Puts <paramref name="tlsProvider" /> through those checks for in-place upgrades (ADR-1016); <see langword="null" /> keeps <paramref name="tlsProvider" />.</param>
     /// <param name="extensionProcessStarter">Starts the programs extension handlers run and reads the environment they find them in (ADR-1184), given to them in <see cref="ProtocolHandlerServices.ProcessStarter" />; <see langword="null" /> leaves each extension its real process starter and the process environment.</param>
+    /// <param name="tlsUsesCustomCertificateAuthority">Whether the origin's TLS options name a CA file, directory or blob (<c>--cacert</c>, <c>--capath</c>), which the LDAP handler needs to tell what WinLDAP's <c>ldaps</c> connection repeats (BL-6393).</param>
     internal static IReadOnlyList<IProtocolHandler> CreateProtocolHandlers(
         IConnector connector,
         IDatagramConnector datagramConnector,
@@ -166,7 +167,8 @@ internal static partial class EngineComposition
         Func<IDnsResolver, IDnsResolver>? extensionResolver = null,
         Func<IConnector, IConnector>? extensionCertificateConnector = null,
         Func<ITlsProvider, ITlsProvider>? extensionTlsProvider = null,
-        IExtensionProcessStarter? extensionProcessStarter = null)
+        IExtensionProcessStarter? extensionProcessStarter = null,
+        bool tlsUsesCustomCertificateAuthority = false)
     {
         dnsResolver = ThroughExtension(dnsResolver, extensionResolver);
         connector = ThroughExtension(ThroughExtension(connector, extensionConnector), extensionCertificateConnector);
@@ -193,7 +195,7 @@ internal static partial class EngineComposition
             new LazyProtocolHandler(["imap", "imaps"], () => new ImapProtocolHandler(recordingConnector, tlsProvider, CreateSaslAuthenticator(contexts.Value, saslDelegation, diagnosticLog, digestRandomBytes))),
             new LazyProtocolHandler(["pop3", "pop3s"], () => new Pop3ProtocolHandler(recordingConnector, tlsProvider, CreateSaslAuthenticator(contexts.Value, saslDelegation, diagnosticLog, digestRandomBytes))),
             new LazyProtocolHandler(["smtp", "smtps"], () => new SmtpProtocolHandler(recordingConnector, tlsProvider, CreateSaslAuthenticator(contexts.Value, saslDelegation, diagnosticLog, digestRandomBytes)) { TracesStateMachine = tracesSmtp }),
-            new LazyProtocolHandler(["ldap", "ldaps"], () => new LdapProtocolHandler(recordingConnector, LdapDialectFor(OperatingSystem.IsWindows()), new NegotiateLogonTokenSource(), tlsProvider) { SaslAuthenticator = CreateSaslAuthenticator(contexts.Value, saslDelegation, diagnosticLog, digestRandomBytes) }),
+            new LazyProtocolHandler(["ldap", "ldaps"], () => new LdapProtocolHandler(recordingConnector, LdapDialectFor(OperatingSystem.IsWindows()), new NegotiateLogonTokenSource(), tlsProvider) { SaslAuthenticator = CreateSaslAuthenticator(contexts.Value, saslDelegation, diagnosticLog, digestRandomBytes), TlsUsesCustomCertificateAuthority = tlsUsesCustomCertificateAuthority }),
             new LazyProtocolHandler(["ws", "wss"], () => new WsProtocolHandler(recordingConnector, httpAuthenticator.Value, webSocketRandomSource ?? new SystemWebSocketRandomSource()) { TracesFrames = tracesWs, RawMode = webSocketRawMode, PerformConnection = webSocketPerformConnection }),
             new LazyProtocolHandler(["rtsp"], () => new RtspProtocolHandler(recordingConnector, httpAuthenticator.Value, rtspInterleaveSink, rtspSettingsOf(), rtspSessionState)),
             new LazyProtocolHandler(["scp", "sftp"], () => new SshProtocolHandler(

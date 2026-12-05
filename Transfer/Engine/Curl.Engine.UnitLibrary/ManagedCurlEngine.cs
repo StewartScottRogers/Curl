@@ -284,7 +284,8 @@ public sealed class ManagedCurlEngine : ICurlEngine
             ftpStopsBeforeEntryPath: shared.FtpPwdStop?.TryClaim() == true,
             socketWait: shared.SocketWait,
             extensionHandlers: extensionHandlers,
-            extensionTransferHooks: ExtensionTransferHooksOf(options, extensionTransferHooksFor)));
+            extensionTransferHooks: ExtensionTransferHooksOf(options, extensionTransferHooksFor),
+            tlsUsesCustomCertificateAuthority: TlsClientOptionsMapping.NamesCertificateAuthority(transports.TlsClientOptions)));
     }
 
     /// <summary>The transfer hooks <paramref name="options" />'s extension options activate (BL-5617).</summary>
