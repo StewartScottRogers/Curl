@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Networking/Curl.Networking.UnitLibrary/ServerCertificateVerification.cs, Transfer/Networking/Curl.Networking.UnitTests/FitnessStd300Tests.cs]
 requirement: none
 created: 2026-12-05
-completed:
+completed: 2026-12-05
 ---
 # BL-6432 — Fix fitness finding STD-300: Windows, root anchor: a good stapled OCSP answer for the leaf hides an intermediate whose revocation status is unknown
 
@@ -45,13 +45,38 @@ The finding, verbatim:
 The `touches` above are the review's "Likely location" files (checked to exist) plus a new test file; widen them as the lane rules allow when the real cause sits elsewhere.
 ## Acceptance criteria
 
-- [ ] `curl-port -sS -o NUL --cacert root.pem https://localhost:20320/` exits 60 with `curl: (60) schannel: the revocation status is unknown`; the same command with `--ssl-revoke-best-effort` exits 0; a leaf issued directly by the anchor, with a good staple, still exits 0.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Transfer/Networking/Curl.Networking.UnitTests/FitnessStd300Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] `curl-port -sS -o NUL --cacert root.pem https://localhost:20320/` exits 60 with `curl: (60) schannel: the revocation status is unknown`; the same command with `--ssl-revoke-best-effort` exits 0; a leaf issued directly by the anchor, with a good staple, still exits 0.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Transfer/Networking/Curl.Networking.UnitTests/FitnessStd300Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 ## Notes
+
+- Cause: `ServerCertificateVerification.WithoutUnavailableRevocationAGoodStapleAnswers` cleared
+  `RemoteCertificateChainErrors` for the whole chain whenever the staple said good and the chain's
+  only faults were "revocation unavailable" - including an intermediate's. A staple answers only
+  for the server's own certificate. Fix: the new `AGoodStapleAnswersTheChain` also requires that no
+  intermediate below the anchor (new seam `ReadIntermediatesBelowAnchorStatus`: chain elements after
+  the leaf and before `AnchorIndexOf`) carries `RevocationStatusUnknown`/`OfflineRevocation`. The
+  same rule now decides `RevocationCheckIncomplete`, so `--ssl-revoke-best-effort` accepting such a
+  chain reports the check incomplete in the diagnostic log.
+- Measured (2026-12-05, Windows): a throwaway PowerShell script (not committed) built the finding's
+  PKI with Git's openssl (root -> intermediate with a dead CDP `127.0.0.1:20996` -> leaf with a dead
+  AIA OCSP, staple signed by the intermediate; plus a leaf issued directly by the root with a good
+  root-signed staple) and served it with `openssl s_server -status_file` (and a twin without a
+  staple). `C:\Windows\System32\curl.exe` 8.23.0: staple and no-staple both exit 60
+  `curl: (60) schannel: the revocation status is unknown`, direct and through `-x https://`
+  (`--proxy-cacert`); `--ssl-revoke-best-effort` exit 0; direct-issued leaf with staple exit 0.
+  Curl before the fix: exit 0 for the stapled case (direct and proxy); after the fix all nine cases
+  match curl byte for byte on stderr and exit code.
+- Not measured: the finding's variants with the intermediate's CRL answering 404 or with no CDP at
+  all (the same code path: the intermediate's status is unknown either way), and Linux (the
+  OpenSSL build never lets a staple answer revocation, `StapledRevocationStatus` returns null there).
+- Unit tests: `FitnessStd300Tests` drives `Judge` through the seams (platform-neutral: the Schannel
+  build's logic runs on every OS, as `Cgr014Tests` does) and builds a real root/intermediate/leaf
+  chain with an expired intermediate or leaf to pin which elements the new seam reads.
 
 ## Log
 
 - 2026-12-05: Created.
 - 2026-12-05: Backlog -> Doing. Criteria at claim: 3a7dd99e 2328825a 06ae493a efc6e1b7.
+- 2026-12-05: Doing -> Done. A good staple answers only for the leaf: an intermediate with unknown revocation status now fails exit 60 as curl 8.23.0 does (measured)
