@@ -8,7 +8,7 @@ depends-on: []
 touches: [Extended/Features/HttpCache/Curl.Extension.HttpCache.UnitLibrary/HttpCacheTransferHook.cs, Extended/Features/HttpCache/Curl.Extension.HttpCache.UnitLibrary/CacheableRequest.cs, Extended/Features/HttpCache/Curl.Extension.HttpCache.UnitTests/HttpCacheUnsafeMethodInvalidationTests.cs]
 requirement: none
 created: 2026-12-04
-completed:
+completed: 2026-12-04
 ---
 # BL-6382 — Fix fitness finding EXT-146: `--cache-dir` keeps serving a stored GET after a POST, PUT or DELETE to the same URL
 
@@ -43,14 +43,17 @@ The finding, verbatim:
 The `touches` above are the review's "Likely location" files (checked to exist) plus a new test file; widen them as the lane rules allow when the real cause sits elsewhere.
 ## Acceptance criteria
 
-- [ ] the server logs a fourth request `GET /p2` and the last command prints a new `n=` value.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Extended/Features/HttpCache/Curl.Extension.HttpCache.UnitTests/HttpCacheUnsafeMethodInvalidationTests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] `curl --ai-help` stays right for the option whose behaviour changes (BL-911).
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] the server logs a fourth request `GET /p2` and the last command prints a new `n=` value.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Extended/Features/HttpCache/Curl.Extension.HttpCache.UnitTests/HttpCacheUnsafeMethodInvalidationTests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] `curl --ai-help` stays right for the option whose behaviour changes (BL-911).
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
 
 ## Log
 
 - 2026-12-04: Created.
+- 2026-12-04: Backlog -> Doing. Criteria at claim: 9f19f67f 4e38832b 06ae493a 1e5edaba efc6e1b7.
+- 2026-12-04: Repro against built Curl.Console and a loopback HttpListener mock: GET, PUT, DELETE, GET /p2 -> server logged four requests (n=1 GET, n=2 PUT, n=3 DELETE, n=4 GET), last command printed n=4. --ai-help and the option text state only caching of GET and need no change; the new behaviour is RFC 9111 §4.4.
+- 2026-12-04: Doing -> Done. cache-dir removes stored GET entries for the target URI and same-origin Location and Content-Location after an unsafe method gets a non-error status (RFC 9111 4.4)

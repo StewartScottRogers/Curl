@@ -11,7 +11,10 @@ namespace Curl.Extension.HttpCache;
 public static class CacheKey
 {
     /// <summary>The key of a <paramref name="method"/> request for <paramref name="targetUri"/>.</summary>
-    public static string For(string method, Uri targetUri)
+    public static string For(string method, Uri targetUri) => UriPrefix(method, targetUri);
+
+    /// <summary>The start of every key of a <paramref name="method"/> request for <paramref name="targetUri"/>, whatever else the key adds.</summary>
+    public static string UriPrefix(string method, Uri targetUri)
     {
         var target = targetUri.GetComponents(UriComponents.HttpRequestUrl, UriFormat.UriEscaped);
         return Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(method + " " + target)));

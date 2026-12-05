@@ -20,6 +20,21 @@ internal static class CacheableRequest
             .Where(parts => parts.Length == 2)
             .Select(parts => new KeyValuePair<string, string>(parts[0].Trim(), parts[1].Trim()))];
 
+    /// <summary>
+    /// The target URI of a transfer that changes state at its target (RFC 9111 §4.4): an HTTP request whose method is not
+    /// <c>GET</c>, <c>HEAD</c>, <c>OPTIONS</c> or <c>TRACE</c>, or that sends a body when no method was named;
+    /// <see langword="null" /> for any other transfer.
+    /// </summary>
+    public static Uri? UnsafeTargetUriOf(ITransferContext context) =>
+        context.Http is { } http && ChangesState(context, http) ? TargetUri(context.Url) : null;
+
+    private static readonly HashSet<string> SafeMethods = ["GET", "HEAD", "OPTIONS", "TRACE"];
+
+    private static bool ChangesState(ITransferContext context, HttpRequestOptions http) =>
+        http.CustomMethod is { } method
+            ? !SafeMethods.Contains(method)
+            : http.Body is not null || context.PostData is not null || context.PostWithoutData || context.Upload is not null;
+
     private static bool IsPlainGet(HttpRequestOptions http) => http.CustomMethod is null && http.Body is null;
 
     private static bool SendsNoBody(ITransferContext context) =>

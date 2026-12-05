@@ -41,6 +41,21 @@ public sealed class CacheDirectory(string path)
         return StoredResponseEncoding.Decode(bytes);
     }
 
+    /// <summary>Deletes every entry whose key starts with <paramref name="keyPrefix"/>: the entry of one request and the entries stored for it under other credentials (RFC 9111 §4.4).</summary>
+    /// <param name="keyPrefix">The <see cref="CacheKey.UriPrefix"/> of the target URI.</param>
+    public void RemoveEntries(string keyPrefix)
+    {
+        if (!Directory.Exists(_path))
+        {
+            return;
+        }
+
+        foreach (var entry in Directory.EnumerateFiles(_path, keyPrefix + "*.entry"))
+        {
+            File.Delete(entry);
+        }
+    }
+
     private static string Validated(string path)
     {
         try

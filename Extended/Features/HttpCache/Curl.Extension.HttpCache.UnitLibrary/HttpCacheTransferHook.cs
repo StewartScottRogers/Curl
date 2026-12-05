@@ -21,7 +21,7 @@ internal sealed class HttpCacheTransferHook(CacheDirectory directory) : ITransfe
     {
         if (CacheableRequest.TargetUriOf(context) is not { } target)
         {
-            return await next(context);
+            return await RunInvalidatingAsync(context, next);
         }
 
         var key = CacheKey.For("GET", target);
@@ -34,6 +34,54 @@ internal sealed class HttpCacheTransferHook(CacheDirectory directory) : ITransfe
 
         return await FetchAsync(new CacheLookup(key, requestHeaders, stored), context, next);
     }
+
+    /// <summary>
+    /// Runs a transfer the cache does not answer. When it is an unsafe method (§4.4) that gets a non-error status,
+    /// the stored responses for its target URI, and for a same-origin <c>Location</c> and <c>Content-Location</c>
+    /// it names, are removed.
+    /// </summary>
+    private async ValueTask<TransferResult> RunInvalidatingAsync(ITransferContext context, Func<ITransferContext, ValueTask<TransferResult>> next)
+    {
+        var result = await next(context);
+        if (CacheableRequest.UnsafeTargetUriOf(context) is { } target && result.Report is { ResponseCode: >= 200 and < 400 } report)
+        {
+            TryInvalidate(target, report.ResponseHeaders);
+        }
+
+        return result;
+    }
+
+    private void TryInvalidate(Uri target, IReadOnlyList<KeyValuePair<string, string>> responseHeaders)
+    {
+        try
+        {
+            foreach (var uri in InvalidatedUris(target, responseHeaders))
+            {
+                directory.RemoveEntries(CacheKey.UriPrefix("GET", uri));
+            }
+        }
+        catch (IOException)
+        {
+            // A cache that cannot be written leaves the transfer as it was.
+        }
+    }
+
+    private static IEnumerable<Uri> InvalidatedUris(Uri target, IReadOnlyList<KeyValuePair<string, string>> responseHeaders)
+    {
+        yield return target;
+        foreach (var field in new[] { "Location", "Content-Location" })
+        {
+            if (HttpHeaderValues.FindFirst(responseHeaders, field) is { } value
+                && Uri.TryCreate(target, value, out var named)
+                && IsSameOrigin(target, named))
+            {
+                yield return named;
+            }
+        }
+    }
+
+    private static bool IsSameOrigin(Uri target, Uri other) =>
+        other.GetLeftPart(UriPartial.Authority) == target.GetLeftPart(UriPartial.Authority);
 
     private static bool IsFreshFor(StoredResponse stored, IReadOnlyList<KeyValuePair<string, string>> requestHeaders, TimeProvider timeProvider) =>
         !CacheControlDirectives.Parse(requestHeaders).Has("no-cache")
