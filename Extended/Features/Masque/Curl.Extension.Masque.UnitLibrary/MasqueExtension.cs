@@ -15,7 +15,7 @@ public static class MasqueExtension
     /// <summary>Gets what <c>curl --extended-help</c> says about the extension.</summary>
     public static ExtensionDescription Description { get; } = new(
         "masque",
-        "Proxies UDP (CONNECT-UDP, RFC 9298) or IP (CONNECT-IP, RFC 9484) through an HTTP proxy, so QUIC and HTTP/3 run through it; the template's variables pick which.",
+        "Proxies UDP (CONNECT-UDP, RFC 9298) or IP (CONNECT-IP, RFC 9484) through an HTTP proxy, so QUIC and HTTP/3 run through it; the template's variables pick which. CONNECT-UDP hands the proxy the target's host name to resolve, so the local resolver never sees it.",
         [],
         [Option],
         new Uri("https://www.rfc-editor.org/rfc/rfc9298"));

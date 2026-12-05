@@ -18,6 +18,21 @@ namespace Curl.Networking;
 /// <param name="datagramConnector">Opens each channel to the server.</param>
 public sealed class DatagramConnectorUdpChannelOpener(IDatagramConnector datagramConnector) : IUdpChannelOpener
 {
+    /// <summary>
+    /// Gets a value indicating whether the connector reaches its targets through a proxy that resolves host
+    /// names itself (<see cref="IProxyDatagramConnector.ProxyResolvesHostNames" />), so QUIC hands it the
+    /// target's name through <see cref="OpenByNameAsync" /> instead of resolving it (EXT-150, BL-6380).
+    /// </summary>
+    public bool ProxyResolvesHostNames => datagramConnector is IProxyDatagramConnector { ProxyResolvesHostNames: true };
+
+    /// <summary>Opens a channel to <paramref name="host" /> by name through the connector, which resolves nothing locally.</summary>
+    /// <param name="host">The target's host name as the URL gives it.</param>
+    /// <param name="port">The target's UDP port.</param>
+    /// <param name="cancellationToken">Cancels the open.</param>
+    /// <returns>The connector's result.</returns>
+    internal ValueTask<DatagramOpenResult> OpenByNameAsync(string host, int port, CancellationToken cancellationToken) =>
+        datagramConnector.OpenAsync(host, port, cancellationToken);
+
     /// <inheritdoc />
     public IDatagramChannel Open(IPEndPoint serverEndPoint)
     {

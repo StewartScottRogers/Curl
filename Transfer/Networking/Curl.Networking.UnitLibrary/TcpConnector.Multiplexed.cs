@@ -1,3 +1,5 @@
+using System.Net;
+
 using Curl.Protocol.Abstractions;
 
 namespace Curl.Networking;
@@ -20,6 +22,12 @@ public sealed partial class TcpConnector
     /// handshake has QUIC's own 10 seconds (ADR-0144 section 5). An HTTP or HTTPS proxy on the
     /// target is tunnelled through with CONNECT-UDP, as curl 8.22.0 does (BL-942,
     /// <see cref="ConnectMultiplexedThroughProxyAsync" />); a SOCKS one is not used.
+    /// </para>
+    /// <para>
+    /// When the <see cref="QuicDialer" />'s channels go through a proxy that resolves host names
+    /// (<see cref="IProxyDatagramConnector" />, <c>--masque</c>'s CONNECT-UDP), a host name is not resolved here:
+    /// the proxy is handed the name, so a name the local resolver cannot find still reaches it (EXT-150, BL-6380).
+    /// An IP literal is dialled as before.
     /// </para>
     /// </remarks>
     public async ValueTask<MultiplexedConnectResult> ConnectMultiplexedAsync(ConnectTarget target, CancellationToken cancellationToken)
@@ -47,7 +55,10 @@ public sealed partial class TcpConnector
 
         // The QUIC steps are logged around the dial, so Curl.Quic needs no diagnostic log (BL-920).
         log.QuicDialling(request.DestinationHost, request.Port, request.Addresses);
-        var dialled = await quicDialer.DialAsync(request, cancellationToken).ConfigureAwait(false);
+        // No addresses: the proxy resolves the name (EXT-150).
+        var dialled = request.Addresses.Count == 0
+            ? await quicDialer.DialByNameAsync(request, cancellationToken).ConfigureAwait(false)
+            : await quicDialer.DialAsync(request, cancellationToken).ConfigureAwait(false);
         log.QuicDialled(request.DestinationHost, request.Port, dialled);
         if (dialled.Connection is null)
         {
@@ -77,8 +88,27 @@ public sealed partial class TcpConnector
             return ValueTask.FromResult<(QuicDialRequest?, MultiplexedConnectResult?)>((null, MultiplexedConnectResult.Failed(CurlExitCode.CouldntResolveHost, OnionAddress.RefusalMessage)));
         }
 
-        return ResolveQuicDestinationAsync(target, destination, started, cancellationToken);
+        return quicDialer!.ProxyResolvesHostNames && !IPAddress.TryParse(destination.Host.Trim('[', ']'), out _)
+            ? ValueTask.FromResult<(QuicDialRequest?, MultiplexedConnectResult?)>((UnresolvedRequest(target, destination, started), null))
+            : ResolveQuicDestinationAsync(target, destination, started, cancellationToken);
     }
+
+    // --connect-timeout for a QUIC dial: none unless it is greater than zero.
+    private TimeSpan? QuicConnectTimeout => connectTimeout > TimeSpan.Zero ? connectTimeout : null;
+
+    // The request for a host name the proxy resolves (EXT-150, BL-6380): no addresses, and the name counted as
+    // resolved at once, since nothing is looked up here.
+    private QuicDialRequest UnresolvedRequest(ConnectTarget target, ConnectDestination destination, long started) =>
+        new(
+            target,
+            destination.Host,
+            destination.Port,
+            [],
+            started,
+            timeProvider.GetTimestamp(),
+            QuicConnectTimeout,
+            TakeConnectionNumber(),
+            LocalAddressChooser());
 
     private async ValueTask<(QuicDialRequest? Request, MultiplexedConnectResult? Failure)> ResolveQuicDestinationAsync(
         ConnectTarget target,
@@ -101,7 +131,7 @@ public sealed partial class TcpConnector
             addresses,
             started,
             timeProvider.GetTimestamp(),
-            connectTimeout > TimeSpan.Zero ? connectTimeout : null,
+            QuicConnectTimeout,
             TakeConnectionNumber(),
             LocalAddressChooser()), null);
     }

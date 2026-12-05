@@ -21,8 +21,15 @@ namespace Curl.Extension.Masque.Tunnel;
 /// <param name="connector">curl's connector, which reaches the proxy.</param>
 /// <param name="uriTemplate">The proxy's URI template.</param>
 /// <param name="kind">Which tunnel to open.</param>
-internal sealed class MasqueDatagramConnector(IConnector connector, string uriTemplate, MasqueTunnelKind kind) : IDatagramConnector
+internal sealed class MasqueDatagramConnector(IConnector connector, string uriTemplate, MasqueTunnelKind kind) : IProxyDatagramConnector
 {
+    /// <summary>
+    /// Gets a value indicating whether the proxy resolves a target's host name: <see langword="true" /> for CONNECT-UDP,
+    /// whose <c>target_host</c> may be a DNS name (RFC 9298 section 2), so QUIC sends the name and resolves
+    /// nothing locally (EXT-150, BL-6380); <see langword="false" /> for CONNECT-IP, which needs an address.
+    /// </summary>
+    public bool ProxyResolvesHostNames => kind == MasqueTunnelKind.ConnectUdp;
+
     /// <summary>The request ID of the one <c>ADDRESS_REQUEST</c> a CONNECT-IP tunnel sends.</summary>
     public const ulong AddressRequestId = 1;
 

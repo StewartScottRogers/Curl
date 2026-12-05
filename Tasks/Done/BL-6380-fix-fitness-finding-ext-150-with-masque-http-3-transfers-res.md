@@ -8,7 +8,7 @@ depends-on: []
 touches: [Extended/Features/Masque/Curl.Extension.Masque.UnitLibrary/Tunnel/MasqueDatagramConnector.cs, Extended/Features/Masque/Curl.Extension.Masque.UnitLibrary/Tunnel/MasqueConnectionHook.cs, Extended/Features/Masque/Curl.Extension.Masque.UnitTests/MasqueSendsTargetNameTests.cs]
 requirement: none
 created: 2026-12-04
-completed:
+completed: 2026-12-05
 ---
 # BL-6380 — Fix fitness finding EXT-150: with `--masque`, HTTP/3 transfers resolve the target name locally and send the proxy an IP address (TFTP sends the name)
 
@@ -42,14 +42,17 @@ The finding, verbatim:
 The `touches` above are the review's "Likely location" files (checked to exist) plus a new test file; widen them as the lane rules allow when the real cause sits elsewhere.
 ## Acceptance criteria
 
-- [ ] the first repro logs `?h=localhost&p=39943`, and the `.invalid` repro reaches the proxy listener instead of exiting 6.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Extended/Features/Masque/Curl.Extension.Masque.UnitTests/MasqueSendsTargetNameTests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] `curl --ai-help` stays right for the option whose behaviour changes (BL-911).
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] the first repro logs `?h=localhost&p=39943`, and the `.invalid` repro reaches the proxy listener instead of exiting 6.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Extended/Features/Masque/Curl.Extension.Masque.UnitTests/MasqueSendsTargetNameTests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] `curl --ai-help` stays right for the option whose behaviour changes (BL-911).
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
 
 ## Log
 
 - 2026-12-04: Created.
+- 2026-12-04: Backlog -> Doing. Criteria at claim: 522a18ef 221fe62b 06ae493a 1e5edaba efc6e1b7.
+- 2026-12-05: Done. QUIC through an `IProxyDatagramConnector` whose `ProxyResolvesHostNames` is true (`--masque` CONNECT-UDP) skips local resolution and hands the proxy the URL's host name; IP literals and CONNECT-IP resolve as before; TLS SNI and the certificate check still use the target name. Tests: `Extended/Features/Masque/Curl.Extension.Masque.UnitTests/MasqueSendsTargetNameTests.cs` and `Transfer/Networking/Curl.Networking.UnitTests/TcpConnectorQuicTests.ProxyResolvedName.cs`. `--masque` is an extension, so no reference curl has it; `--ai-help` lists curl's options only, and the `--extended-help` description now says CONNECT-UDP hands the proxy the name. Repro with a PowerShell loopback listener on 127.0.0.1:39944, built Curl: `--http3-only https://localhost:39943/` sends `GET http://127.0.0.1:39944/masque?h=localhost&p=39943` (was `h=%3A%3A1` then `h=127.0.0.1`), and `https://example.invalid.r6test/` sends `?h=example.invalid.r6test&p=443` (was exit 6 before the proxy). TFTP still sends `?h=localhost`.
+- 2026-12-05: Doing -> Done. MASQUE CONNECT-UDP hands the proxy the target name; no local resolution
