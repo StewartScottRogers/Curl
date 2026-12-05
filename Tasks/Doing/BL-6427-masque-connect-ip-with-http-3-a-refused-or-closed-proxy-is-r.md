@@ -33,3 +33,4 @@ completed:
 ## Notes
 
 Follow-up of BL-6412 (EXT-151). A CONNECT-IP tunnel needs an address, so QUIC opens its channel lazily on the first send (`DatagramConnectorUdpChannelOpener.ConnectorDatagramChannel`), and a proxy refusal there becomes a `SocketException` (ConnectionRefused), reported as exit 56. Open the channel eagerly (or carry the connector's exit code and message) so it reads exit 7 with the proxy's message, as CONNECT-UDP now does.
+- 2026-12-05: Backlog -> Doing. Criteria at claim: fbecace0.
