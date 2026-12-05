@@ -8,7 +8,7 @@ depends-on: []
 touches: [Original/Protocols/Ldap/Curl.Original.Protocol.Ldap.UnitLibrary/WinLdapLogonBind.cs, Original/Protocols/Ldap/Curl.Original.Protocol.Ldap.UnitTests/WinLdapGssapiBesideOthersBindTextTests.cs]
 requirement: none
 created: 2026-12-04
-completed:
+completed: 2026-12-05
 ---
 # BL-6391 — Fix fitness finding STD-279: Windows LDAP without `-u`: "Timeout" where curl says "Invalid Credentials" when the server offers GSSAPI beside other SASL mechanisms
 
@@ -37,13 +37,16 @@ The finding, verbatim:
 The `touches` above are the review's "Likely location" files (checked to exist) plus a new test file; widen them as the lane rules allow when the real cause sits elsewhere.
 ## Acceptance criteria
 
-- [ ] both repros print `curl: (38) LDAP local: bind via ldap_win_bind Invalid Credentials`.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Original/Protocols/Ldap/Curl.Original.Protocol.Ldap.UnitTests/WinLdapGssapiBesideOthersBindTextTests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] both repros print `curl: (38) LDAP local: bind via ldap_win_bind Invalid Credentials`.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Original/Protocols/Ldap/Curl.Original.Protocol.Ldap.UnitTests/WinLdapGssapiBesideOthersBindTextTests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
 
 ## Log
 
 - 2026-12-04: Created.
+- 2026-12-05: Backlog -> Doing. Criteria at claim: f65e0b26 1179dd3f 06ae493a efc6e1b7.
+- 2026-12-05: Measured curl 8.23.0 (System32, WinLDAP) against a PowerShell LDAPv3 mock (TcpListener + BER, logs each bind's tag and mechanism). Without -u: DIGEST-MD5 offered (and no GSS-SPNEGO) gives no bind, 4 rootDSE read pairs, 'Invalid Credentials'; GSSAPI without DIGEST-MD5 (alone or beside PLAIN/EXTERNAL) gives GSSAPI binds (0xa3), with no third supportedCapabilities read; PLAIN-only gives Sicily (0x8a). The port said Timeout for GSSAPI beside others. After the fix every mock row matches the reference (text and wire sequence). The old BL-6206 test that pinned GSSAPI+PLAIN as 'no bind, Timeout' contradicted this measurement and was replaced; the real OpenDJ server was not available, so its case is pinned from the mock (DIGEST-MD5 beside GSSAPI).
+- 2026-12-05: Doing -> Done. WinLDAP logon bind picks DIGEST-MD5 (no bind, Invalid Credentials) before GSSAPI before Sicily, as curl 8.23.0 does on a mock

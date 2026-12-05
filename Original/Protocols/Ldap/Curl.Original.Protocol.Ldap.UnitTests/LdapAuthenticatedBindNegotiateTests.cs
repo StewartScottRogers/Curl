@@ -7,12 +7,12 @@ using Curl.Testing;
 namespace Curl.Original.Protocol.Ldap;
 
 /// <summary>
-/// Pins <c>-u --negotiate</c> (BL-5314): the rootDSE read, then a SASL <c>GSS-SPNEGO</c> bind
-/// (or <c>DIGEST-MD5</c> when the server does not offer it), never a Sicily bind; <c>--ntlm</c>
+/// Pins <c>-u --negotiate</c> (BL-5314, BL-6392): the rootDSE read, then a SASL <c>GSS-SPNEGO</c> bind
+/// (or <c>DIGEST-MD5</c>, <c>GSSAPI</c> or the Sicily bind when the server does not offer it); <c>--ntlm</c>
 /// still sends the Sicily bind asking to sign and seal.
 /// </summary>
 [TestClass]
-public sealed class LdapAuthenticatedBindNegotiateTests
+public sealed partial class LdapAuthenticatedBindNegotiateTests
 {
     private const string NtlmChallenge = "4e 54 4c 4d 53 53 50 00 02 00 00 00";
 
@@ -57,12 +57,19 @@ public sealed class LdapAuthenticatedBindNegotiateTests
             DigestOnlyEntry(2),
             Done(2),
             Done(3),
-            Challenge(4, "nonce=\"abc\",qop=\"auth\""),
-            BindReply(5),
-            Done(6));
+            DigestOnlyEntry(4),
+            Done(4),
+            Challenge(5, "nonce=\"abc\",qop=\"auth\""),
+            Done(6),
+            DigestOnlyEntry(7),
+            Done(7),
+            Done(8),
+            DigestOnlyEntry(9),
+            Done(9),
+            Challenge(10, "nonce=\"abc\",qop=\"auth\""));
 
         Assert.AreEqual(TransferResult.Failure(CurlExitCode.LdapCannotBind, "LDAP local: bind via ldap_win_bind Operations Error"), result);
-        Assert.AreEqual(1, CountOf(sent, "DIGEST-MD5"u8.ToArray()));
+        Assert.AreEqual(2, CountOf(sent, "DIGEST-MD5"u8.ToArray()));
         Assert.AreEqual(0, CountOf(sent, "GSS-SPNEGO"u8.ToArray()));
         Assert.AreEqual(0, CountOf(sent, SicilyNegotiateTag));
         Assert.AreEqual(0, tokens.Starts.Count);
@@ -104,7 +111,10 @@ public sealed class LdapAuthenticatedBindNegotiateTests
             new FakeLogonTokenSource(1, (string?)null),
             Done(1),
             MechanismsEntry(2),
-            Done(2));
+            Done(2),
+            Done(3),
+            MechanismsEntry(4),
+            Done(4));
 
         Assert.AreEqual(TransferResult.Failure(CurlExitCode.LdapCannotBind, "LDAP local: bind via ldap_win_bind Local Error"), result);
     }
