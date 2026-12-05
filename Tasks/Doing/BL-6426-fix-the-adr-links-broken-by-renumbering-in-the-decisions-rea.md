@@ -30,3 +30,4 @@ Found on 2026-12-05 by BL-6410 (fitness finding EXT-144, commit cbc5bd2df8). Tho
 ## Log
 
 - 2026-12-05: Created.
+- 2026-12-05: Backlog -> Doing. Criteria at claim: 8269ee55 f4ae9698.
