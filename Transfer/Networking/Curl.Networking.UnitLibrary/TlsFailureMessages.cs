@@ -342,16 +342,17 @@ internal static class TlsFailureMessages
             return SchannelHandshakeNotReceived;
         }
 
-        if (failure.ServerChoseVersionBelowMinimum)
-        {
-            return SchannelServerVersionBelowMinimum;
-        }
+        return failure.ServerChoseVersionBelowMinimum
+            ? SchannelServerVersionBelowMinimum
+            : SchannelHandBuiltAlertFailure(failure, minimumVersion, maximumVersion);
+    }
 
-        return maximumVersion is TlsVersion.Tls10 or TlsVersion.Tls11
+    // Any other alert, sent or received: its text follows the range the client offered.
+    private static string SchannelHandBuiltAlertFailure(TlsHandshakeFailure failure, TlsVersion minimumVersion, TlsVersion maximumVersion) =>
+        maximumVersion is TlsVersion.Tls10 or TlsVersion.Tls11
             ? SchannelAlertBelowTls12(failure.Origin, minimumVersion, maximumVersion)
             : failure.Origin == TlsHandshakeFailureOrigin.AlertReceived && failure.Alert == TlsAlertDescription.ProtocolVersion ? SchannelUnsupportedFunction
             : SchannelFatalAlertReceived;
-    }
 
     // An alert under a TLS 1.0 or 1.1 ceiling (ADR-0987): the client's own keeps BL-502's line,
     // a received one is SEC_E_ILLEGAL_MESSAGE for TLS 1.0 to 1.1 and SEC_E_UNSUPPORTED_FUNCTION
