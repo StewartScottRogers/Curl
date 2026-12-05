@@ -32,3 +32,4 @@ Surly bug report `Z:\repos\Surly\Documentation\Bug-Reports\2026-12-05T1400-Curl-
 ## Log
 
 - 2026-12-05: Created.
+- 2026-12-05: Backlog -> Doing. Criteria at claim: 8dffdf32 6935a381 9c6a6a95 1f55dff0.
