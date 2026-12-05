@@ -12,8 +12,8 @@ namespace Curl.Console;
 /// its transfer starts there and sees the transfer's own <see cref="RunningTransferState" />; a loop then performs
 /// the multi handle each time <c>curl_multi_poll</c> ends, takes every <c>CURLMSG_DONE</c> message with
 /// <c>curl_multi_info_read</c>, removes that handle and hands its result to the attempt waiting on it. The multi
-/// handle is for one flow at a time, so every call on it is made holding one gate; an attempt about to add wakes
-/// the loop's poll (<c>curl_multi_wakeup</c>) so it need not wait for a transfer to end.
+/// handle is for one flow at a time, so every call on it is made holding one gate; an attempt about to add waits in
+/// line for the gate and then wakes the loop's poll (<c>curl_multi_wakeup</c>) so it need not wait for a transfer to end.
 /// </summary>
 /// <param name="multi">The run's multi handle; <see cref="DisposeAsync" /> cleans it up.</param>
 internal sealed class ParallelTransferMulti(CurlMulti multi) : IAsyncDisposable
@@ -49,8 +49,12 @@ internal sealed class ParallelTransferMulti(CurlMulti multi) : IAsyncDisposable
     internal async Task<CurlCode> PerformAsync(CurlEasy easy, CancellationToken abortToken = default)
     {
         TaskCompletionSource<CurlCode> ended = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        // Waits in line for the gate before it wakes the loop: woken first, the loop could take the wakeup, run a turn
+        // and poll again before this attempt waited, and the attempt would then wait out a whole poll (BL-6424).
+        Task enteredGate = gate.WaitAsync();
         _ = multi.Wakeup();
-        await gate.WaitAsync().ConfigureAwait(false);
+        await enteredGate.ConfigureAwait(false);
         try
         {
             // A handle in no multi handle is always added.

@@ -1,3 +1,4 @@
+using Curl.Api.Callbacks;
 using Curl.Api.Codes;
 using Curl.Api.EngineContracts;
 using Curl.Api.EngineContracts.ConnectOnly;
@@ -91,6 +92,34 @@ public sealed class ParallelTransferMultiTests
         Assert.AreSame(thrown, secondException);
     }
 
+    [TestMethod]
+    public async Task PerformAsync_LoopTakesTheWakeupBeforeTheAttemptWaitsForTheGate_TheAttemptStillGetsIn()
+    {
+        // The loop's poll is woken inline, in the second attempt's own Wakeup call, and the loop runs a whole turn there:
+        // as a runner that pauses the attempt's thread between its wakeup and its wait for the gate would let it. The
+        // poll never times out, so an attempt not yet waiting for the gate when the loop polls again waits for ever
+        // (BL-6424).
+        ControlledCurlEngine engine = new() { Multi = new InlineWakeupMulti(new ManagedCurlEngine().CreateMulti()) };
+        CurlLibrary library = CurlGlobal.Init(engine);
+        CurlEasy first = library.EasyInit();
+        CurlEasy second = library.EasyInit();
+        ParallelTransferMulti multi = new(library.MultiInit());
+
+        Task<CurlCode> firstEnded = multi.PerformAsync(first);
+        await engine.Transfers[0].Started;
+        await engine.Multi.Polling.WaitAsync(TimeSpan.FromSeconds(30));
+        Task<CurlCode> secondEnded = multi.PerformAsync(second);
+        Task secondStarted = engine.Transfers[1].Started;
+        bool secondGotIn = await Task.WhenAny(secondStarted, Task.Delay(TimeSpan.FromSeconds(10))) == secondStarted;
+        engine.Multi.EndPolling();
+        engine.Transfers[0].Finish(CurlCode.Ok);
+        engine.Transfers[1].Finish(CurlCode.Ok);
+        await Task.WhenAll(firstEnded, secondEnded).WaitAsync(TimeSpan.FromSeconds(30));
+        await multi.DisposeAsync();
+
+        Assert.IsTrue(secondGotIn);
+    }
+
     private static async Task<CurlCode> PerformInFlowAsync(ParallelTransferMulti multi, CurlEasy easy, string flow)
     {
         Flow.Value = flow;
@@ -115,7 +144,9 @@ public sealed class ParallelTransferMultiTests
             return transfer;
         }
 
-        public IMultiTransfer CreateMulti() => inner.CreateMulti();
+        public InlineWakeupMulti? Multi { get; init; }
+
+        public IMultiTransfer CreateMulti() => Multi ?? inner.CreateMulti();
 
         public IShareHandle CreateShare() => throw new NotSupportedException();
 
@@ -124,6 +155,109 @@ public sealed class ParallelTransferMultiTests
         public IMimeBuilder CreateMime() => throw new NotSupportedException();
 
         public ICurlFormBuilder CreateForm() => throw new NotSupportedException();
+
+        public ValueTask DisposeAsync() => inner.DisposeAsync();
+    }
+
+    /// <summary>
+    /// The managed multi handle with a poll that never times out and a sticky wakeup that ends a waiting poll inline,
+    /// in the <see cref="Wakeup" /> call itself, until <see cref="EndPolling" />.
+    /// </summary>
+    /// <param name="inner">The multi handle every other call goes to.</param>
+    private sealed class InlineWakeupMulti(IMultiTransfer inner) : IMultiTransfer
+    {
+        private readonly Lock gate = new();
+
+        private readonly TaskCompletionSource polling = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        private TaskCompletionSource<(CurlMultiCode Code, int ReadySockets)>? waitingPoll;
+
+        private bool wakeupPending;
+
+        private bool pollingEnded;
+
+        /// <summary>Gets a task that completes once a poll first waits.</summary>
+        public Task Polling => polling.Task;
+
+        public MultiOptions Options { get => inner.Options; set => inner.Options = value; }
+
+        public ValueTask<(CurlMultiCode Code, int ReadySockets)> PollAsync(Memory<CurlWaitSocket> extraSockets, TimeSpan timeout, CancellationToken cancellationToken)
+        {
+            TaskCompletionSource<(CurlMultiCode Code, int ReadySockets)> created;
+            lock (gate)
+            {
+                if (pollingEnded)
+                {
+                    return inner.PollAsync(extraSockets, timeout, cancellationToken);
+                }
+
+                if (wakeupPending)
+                {
+                    wakeupPending = false;
+                    return ValueTask.FromResult((CurlMultiCode.Ok, 0));
+                }
+
+                waitingPoll = new();
+                created = waitingPoll;
+            }
+
+            polling.TrySetResult();
+            return new ValueTask<(CurlMultiCode Code, int ReadySockets)>(created.Task);
+        }
+
+        public CurlMultiCode Wakeup()
+        {
+            TaskCompletionSource<(CurlMultiCode Code, int ReadySockets)>? woken;
+            lock (gate)
+            {
+                woken = waitingPoll;
+                waitingPoll = null;
+                wakeupPending = woken is null;
+            }
+
+            woken?.SetResult((CurlMultiCode.Ok, 0));
+            return inner.Wakeup();
+        }
+
+        /// <summary>Ends the waiting poll, and leaves every later one to the managed multi handle's own poll.</summary>
+        public void EndPolling()
+        {
+            lock (gate)
+            {
+                pollingEnded = true;
+            }
+
+            _ = Wakeup();
+        }
+
+        public CurlMultiCode Add(IEasyTransfer transfer) => inner.Add(transfer);
+
+        public CurlMultiCode Remove(IEasyTransfer transfer) => inner.Remove(transfer);
+
+        public ValueTask<(CurlMultiCode Code, int RunningTransfers)> PerformAsync(CancellationToken cancellationToken) => inner.PerformAsync(cancellationToken);
+
+        public ValueTask<(CurlMultiCode Code, int ReadySockets)> WaitAsync(Memory<CurlWaitSocket> extraSockets, TimeSpan timeout, CancellationToken cancellationToken) =>
+            inner.WaitAsync(extraSockets, timeout, cancellationToken);
+
+        public bool TryReadInfo([System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out CurlMultiMessage? message, out int remainingMessages) =>
+            inner.TryReadInfo(out message, out remainingMessages);
+
+        public ValueTask<(CurlMultiCode Code, int RunningTransfers)> SocketActionAsync(CurlSocket socket, CurlSocketSelect events, CancellationToken cancellationToken) =>
+            inner.SocketActionAsync(socket, events, cancellationToken);
+
+        public CurlMultiCode Assign(CurlSocket socket, object? socketState) => inner.Assign(socket, socketState);
+
+        public (CurlMultiCode Code, long TimeoutMilliseconds) GetTimeout() => inner.GetTimeout();
+
+        public IReadOnlyList<IEasyTransfer> GetHandles() => inner.GetHandles();
+
+        public CurlMultiCode GetWaitSockets(Span<CurlWaitSocket> sockets, out int socketCount) => inner.GetWaitSockets(sockets, out socketCount);
+
+        public (CurlMultiCode Code, long Value) GetInfo(CurlMultiInfo info) => inner.GetInfo(info);
+
+        public CurlMultiCode EnableNotification(CurlMultiNotification notification) => inner.EnableNotification(notification);
+
+        public CurlMultiCode DisableNotification(CurlMultiNotification notification) => inner.DisableNotification(notification);
 
         public ValueTask DisposeAsync() => inner.DisposeAsync();
     }
