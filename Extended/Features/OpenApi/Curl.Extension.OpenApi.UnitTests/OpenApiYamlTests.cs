@@ -36,6 +36,14 @@ public sealed class OpenApiYamlTests
         Assert.AreEqual(json, Encoding.UTF8.GetString(OpenApiYaml.ToJson(yaml)));
 
     [TestMethod]
+    public void ToJson_FoldedScalarWithABlankLineThenAMoreIndentedLine_KeepsTheLineBreakBeforeTheBlankLine() =>
+        Assert.AreEqual("{\"a\":\"one\\n\\n  more\\n\"}", Encoding.UTF8.GetString(OpenApiYaml.ToJson("a: >\n  one\n\n    more\n")));
+
+    [TestMethod]
+    public void ToJson_FlowSequenceEndingAfterAQuotedScalar_ReportsTheMissingSeparatorNotAnUnclosedQuote() =>
+        Assert.AreEqual("a flow collection entry is not followed by , or ]", Assert.ThrowsExactly<FormatException>(() => OpenApiYaml.ToJson("[\"a\"")).Message);
+
+    [TestMethod]
     [DataRow("a: [1")]
     [DataRow("a: [1,")]
     [DataRow("a: 'x")]

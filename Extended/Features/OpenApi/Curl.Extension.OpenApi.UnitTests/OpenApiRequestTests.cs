@@ -41,6 +41,10 @@ public sealed class OpenApiRequestTests
     }
 
     [TestMethod]
+    public void Arguments_ServerUrlStartingWithAGlobCharacter_TurnsGlobbingOff() =>
+        CollectionAssert.AreEqual(new[] { "{scheme}://h/items/1", "--globoff" }, Arguments(Operation("get", "{scheme}://h", Id), null, ("id", "1")).ToArray());
+
+    [TestMethod]
     public void Arguments_RelativeServerUrl_FailsAskingForOpenApiServer() =>
         Assert.AreEqual(
             "openapi: server URL /api is relative; give --openapi-server <url>",

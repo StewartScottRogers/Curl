@@ -8,7 +8,7 @@ depends-on: []
 touches: [Curl.Extension.OpenApi.UnitLibrary]
 requirement: none
 created: 2026-12-04
-completed:
+completed: 2026-12-04
 ---
 # BL-6357 — Fix AF-1007: A quoted flow scalar ending the text is untested; the error for an unclosed flow collection can change
 
@@ -32,11 +32,16 @@ The finding closes only when a later re-audit by the quality auditor confirms th
 
 ## Acceptance criteria
 
-- [ ] With the mutant the evidence describes applied by hand at `Curl.Extension.OpenApi.UnitLibrary/OpenApiYaml.cs line 272`, at least one fast test fails, and with it reverted they all pass; Notes name the test that kills it.
-- [ ] `dotnet build` and the fast tests (`dotnet test --filter "TestCategory!=Integration"`) pass.
+- [x] With the mutant the evidence describes applied by hand at `Curl.Extension.OpenApi.UnitLibrary/OpenApiYaml.cs line 272`, at least one fast test fails, and with it reverted they all pass; Notes name the test that kills it.
+- [x] `dotnet build` and the fast tests (`dotnet test --filter "TestCategory!=Integration"`) pass.
 
 ## Notes
+
+Killed by OpenApiYamlTests.ToJson_FlowSequenceEndingAfterAQuotedScalar_ReportsTheMissingSeparatorNotAnUnclosedQuote: mutant applied by hand, test fails; reverted, all 164 pass.
 
 ## Log
 
 - 2026-12-04: Created.
+- 2026-12-04: Backlog -> Doing. lane-5 working Criteria at claim: 32f37254 9742157d.
+- 2026-12-04: Added the test; mutant killed by hand; build, fast tests and quality clean.
+- 2026-12-04: Doing -> Done. test added, mutant killed
