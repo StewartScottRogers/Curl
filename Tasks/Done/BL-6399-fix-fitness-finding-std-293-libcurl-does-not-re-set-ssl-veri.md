@@ -8,7 +8,7 @@ depends-on: []
 touches: [CommandLine/Cli/Curl.Cli.UnitLibrary/LibcurlSourceCode.ProxyTlsAndAuthentication.cs, CommandLine/Cli/Curl.Cli.UnitTests/LibcurlSslVerificationAfterResetTests.cs]
 requirement: none
 created: 2026-12-04
-completed:
+completed: 2026-12-05
 ---
 # BL-6399 — Fix fitness finding STD-293: `--libcurl` does not re-set SSL verification for later `--next` handles
 
@@ -36,14 +36,18 @@ The finding, verbatim:
 The `touches` above are the review's "Likely location" files (checked to exist) plus a new test file; widen them as the lane rules allow when the real cause sits elsewhere.
 ## Acceptance criteria
 
-- [ ] the repro's `grep -c` prints 2.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `CommandLine/Cli/Curl.Cli.UnitTests/LibcurlSslVerificationAfterResetTests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] `curl --ai-help` stays right for the option whose behaviour changes (BL-911).
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] the repro's `grep -c` prints 2.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `CommandLine/Cli/Curl.Cli.UnitTests/LibcurlSslVerificationAfterResetTests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] `curl --ai-help` stays right for the option whose behaviour changes (BL-911).
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+Measured 2026-12-05 with curl 8.23.0 (Schannel): `--libcurl lc.c URL --next URL --next URL` writes no SSL_VERIFYPEER/HOST for the first handle and `1L` for both after each `curl_easy_reset` (count 2), http or https. Curl now: same (count 2); the `-k` handle writes `0L`. The earlier `verificationRelaxedEarlier` rule is replaced by 'every handle after the first'.
 
 ## Log
 
 - 2026-12-04: Created.
+- 2026-12-05: Backlog -> Doing. Criteria at claim: 3dfdbdde ce11dc8f 06ae493a 1e5edaba efc6e1b7.
+- 2026-12-05: Doing -> Done. libcurl source writes SSL_VERIFYPEER/HOST after every curl_easy_reset, matching curl 8.23.0

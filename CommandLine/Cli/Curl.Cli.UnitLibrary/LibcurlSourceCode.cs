@@ -164,7 +164,6 @@ public static partial class LibcurlSourceCode
     private static List<string> BodyLines(IReadOnlyList<LibcurlTransfer> transfers, LibcurlSourceVariables variables, bool isWindows)
     {
         List<string> body = [];
-        bool verificationRelaxedEarlier = false;
         foreach (LibcurlTransfer transfer in transfers.Where(transfer => transfer.SetupFailure != LibcurlSetupFailure.BeforeAnyOption))
         {
             if (transfer.SetupFailure == LibcurlSetupFailure.PerformedWithNoOptionSet)
@@ -174,13 +173,12 @@ public static partial class LibcurlSourceCode
                 continue;
             }
 
-            List<string> transferLines = [.. ResetLinesBefore(body), .. TransferLines(transfer, variables, isWindows, verificationRelaxedEarlier)];
+            List<string> transferLines = [.. ResetLinesBefore(body), .. TransferLines(transfer, variables, isWindows, body.Count > 0)];
             if (!AddTransferLines(body, transferLines, transfer))
             {
                 break;
             }
 
-            verificationRelaxedEarlier |= VerificationRelaxedBy(transfer);
             body.AddRange(UngeneratableOptionLinesFor(transfer.Options));
         }
 
@@ -197,8 +195,6 @@ public static partial class LibcurlSourceCode
         body.AddRange(failed >= 0 ? transferLines.Take(failed) : transferLines);
         return failed < 0 && transfer.SetupFailure != LibcurlSetupFailure.UploadFileNotOpened;
     }
-
-    private static bool VerificationRelaxedBy(LibcurlTransfer transfer) => transfer.Options.Insecure || transfer.Options.ProxyInsecure;
 
     /// <summary>
     /// curl 8.23.0 resets the handle before every transfer after the first: <c>curl_easy_reset(curl);</c>
@@ -254,7 +250,7 @@ public static partial class LibcurlSourceCode
 
     private static string SetoptMilliseconds(string option, TimeSpan time) => Setopt(option, $"{(long)time.TotalMilliseconds}L");
 
-    private static List<string> TransferLines(LibcurlTransfer transfer, LibcurlSourceVariables variables, bool isWindows, bool verificationRelaxedEarlier)
+    private static List<string> TransferLines(LibcurlTransfer transfer, LibcurlSourceVariables variables, bool isWindows, bool afterReset)
     {
         CommandLineOptions options = transfer.Options;
         string scheme = SchemeOf(options, transfer.Url);
@@ -267,7 +263,7 @@ public static partial class LibcurlSourceCode
         lines.AddRange(TransferSettingLines(transfer, variables));
         lines.AddRange(SchemeLines(options, scheme, variables));
         lines.AddRange(SshLines(transfer, scheme, variables));
-        lines.AddRange(TlsLines(options, isWindows, verificationRelaxedEarlier));
+        lines.AddRange(TlsLines(options, isWindows, afterReset));
         lines.AddRange(DnsAndNetworkLines(options, variables));
         lines.AddRange(MailAndSaslLines(options, variables));
         lines.AddRange(MiscellaneousLines(options, variables));

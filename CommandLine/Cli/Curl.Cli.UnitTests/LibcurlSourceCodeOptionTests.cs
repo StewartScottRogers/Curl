@@ -52,6 +52,8 @@ public sealed class LibcurlSourceCodeOptionTests
     private const string KeepAlive = "  curl_easy_setopt(curl, CURLOPT_TCP_KEEPALIVE, 1L);\n";
     private const string Tail = MaxRedirs + Tls + KeepAlive;
     private const string Plain = Agent + Tail;
+    private const string VerifyOn = "  curl_easy_setopt(curl, CURLOPT_SSL_VERIFYPEER, 1L);\n  curl_easy_setopt(curl, CURLOPT_SSL_VERIFYHOST, 1L);\n";
+    private const string PlainAfterReset = Agent + MaxRedirs + VerifyOn + Tls + KeepAlive;
 
     private const string Perform =
         "\n"
@@ -335,7 +337,7 @@ public sealed class LibcurlSourceCodeOptionTests
             + Init
             + Start + "  curl_easy_setopt(curl, CURLOPT_HTTPHEADER, slist1);\n" + Plain
             + performAndCleanup
-            + "  curl_easy_reset(curl);\n" + Start + "  curl_easy_setopt(curl, CURLOPT_HTTPHEADER, slist2);\n" + Plain
+            + "  curl_easy_reset(curl);\n" + Start + "  curl_easy_setopt(curl, CURLOPT_HTTPHEADER, slist2);\n" + PlainAfterReset
             + "  curl_easy_setopt(curl, CURLOPT_RESOLVE, slist3);\n"
             + Perform
             + Slist1Free + Slist2Free + Slist3Free

@@ -90,7 +90,7 @@ public sealed class LibcurlSourceCodeTests
 
         string source = GenerateSource([(options, "http://127.0.0.1:47652/a"), (options, "http://127.0.0.1:47652/b")]);
 
-        string expected = Header + SilentHttpTransfer("a") + "  curl_easy_reset(curl);\n" + SilentHttpTransfer("b") + Footer;
+        string expected = Header + SilentHttpTransfer("a") + "  curl_easy_reset(curl);\n" + SilentHttpTransfer("b", VerifyPeerOn) + Footer;
         Diagnostics.Diff("source", expected, source);
         Assert.AreEqual(expected, source);
     }
@@ -299,12 +299,13 @@ public sealed class LibcurlSourceCodeTests
         Assert.DoesNotContain("Not supported by this build yet", section);
     }
 
-    private static string SilentHttpTransfer(string path) =>
+    private static string SilentHttpTransfer(string path, string verification = "") =>
         "  curl_easy_setopt(curl, CURLOPT_BUFFERSIZE, 102400L);\n"
         + $"  curl_easy_setopt(curl, CURLOPT_URL, \"http://127.0.0.1:47652/{path}\");\n"
         + "  curl_easy_setopt(curl, CURLOPT_NOPROGRESS, 1L);\n"
         + "  curl_easy_setopt(curl, CURLOPT_USERAGENT, \"curl/8.23.0\");\n"
         + "  curl_easy_setopt(curl, CURLOPT_MAXREDIRS, 50L);\n"
+        + verification
         + TlsAndKeepAlive
         + Perform;
 

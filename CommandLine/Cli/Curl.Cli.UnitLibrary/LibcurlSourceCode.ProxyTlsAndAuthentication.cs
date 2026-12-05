@@ -132,7 +132,7 @@ public static partial class LibcurlSourceCode
     /// The lines of curl 8.22.0's <c>ssl_ca_setopts</c> and <c>ssl_setopts</c> for the server and the proxy,
     /// written for every scheme after the SSH lines.
     /// </summary>
-    private static List<string> TlsLines(CommandLineOptions options, bool isWindows, bool verificationRelaxedEarlier)
+    private static List<string> TlsLines(CommandLineOptions options, bool isWindows, bool afterReset)
     {
         string? certificate = SplitCertificate(options.ClientCertificate).Certificate;
         string? proxyCertificate = SplitCertificate(options.ProxyClientCertificate).Certificate;
@@ -144,7 +144,7 @@ public static partial class LibcurlSourceCode
         AddStringIf(lines, "CURLOPT_PROXY_PINNEDPUBLICKEY", options.ProxyPinnedPublicKey);
         AddIf(lines, options.WriteOut is not null, SetoptOn("CURLOPT_CERTINFO"));
         lines.AddRange(CertificateAndKeyLines(options, certificate, proxyCertificate));
-        lines.AddRange(VerificationAndVersionLines(options, verificationRelaxedEarlier));
+        lines.AddRange(VerificationAndVersionLines(options, afterReset));
         lines.AddRange(SslOptionAndCipherLines(options));
         return lines;
     }
@@ -178,14 +178,14 @@ public static partial class LibcurlSourceCode
         return lines;
     }
 
-    // curl 8.23.0 writes the server verification back on (peer 1L, host 1L) in a transfer that does not
-    // turn it off once an earlier transfer of the command line turned off the server's or the proxy's.
-    private static List<string> VerificationAndVersionLines(CommandLineOptions options, bool verificationRelaxedEarlier)
+    // curl 8.23.0 writes the server verification (peer 1L, host 1L, or 0L with -k) after every curl_easy_reset,
+    // that is in every transfer after the first; the first transfer writes it only for -k.
+    private static List<string> VerificationAndVersionLines(CommandLineOptions options, bool afterReset)
     {
         List<string> lines = [];
         string verification = options.Insecure ? "0L" : "1L";
-        AddIf(lines, options.Insecure || verificationRelaxedEarlier, () => Setopt("CURLOPT_SSL_VERIFYPEER", verification));
-        AddIf(lines, options.Insecure || verificationRelaxedEarlier, () => Setopt("CURLOPT_SSL_VERIFYHOST", verification));
+        AddIf(lines, options.Insecure || afterReset, () => Setopt("CURLOPT_SSL_VERIFYPEER", verification));
+        AddIf(lines, options.Insecure || afterReset, () => Setopt("CURLOPT_SSL_VERIFYHOST", verification));
         AddIf(lines, options.ProxyInsecure, () => Setopt("CURLOPT_PROXY_SSL_VERIFYPEER", "0L"));
         AddIf(lines, options.ProxyInsecure, () => Setopt("CURLOPT_PROXY_SSL_VERIFYHOST", "0L"));
         lines.AddRange(VersionLines(options));
