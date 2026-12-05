@@ -223,7 +223,9 @@ while ($true) {
         $state = Get-TaskState $id
     }
     Register-PrerequisiteRequeueRun $id $state
-    Save-StrayChanges $id
+    # A move out of Doing the run never committed is committed or blocked, never stashed while
+    # the lane reports it (BL-6366, AF-1016: BL-6019 logged DONE, pushed still in Doing).
+    if ($state -in 'Done', 'Blocked', 'Deferred', 'Backlog') { $state = Save-RunEndChanges $id $state } else { Save-StrayChanges $id }
 
     if ($Lane -and $state -in 'Done', 'Blocked', 'Deferred', 'Backlog') {
         $problem = Invoke-Integrate -Id $id -State $state

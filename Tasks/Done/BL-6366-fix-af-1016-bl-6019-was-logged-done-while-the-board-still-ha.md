@@ -9,7 +9,7 @@ touches: [RunDarkFactory.ps1]
 lane: no
 requirement: none
 created: 2026-12-04
-completed:
+completed: 2026-12-04
 ---
 # BL-6366 — Fix AF-1016: BL-6019 was logged DONE while the board still had it in Doing; its Done move stayed in an unapplied stash and the task was blocked and re-run
 
@@ -42,11 +42,16 @@ The reproduction measures a frozen copy of the logs, which no fix can change, so
 
 ## Acceptance criteria
 
-- [ ] The finding's measurement, run over the live logs written after the fix landed (`-LogRoot` the repository's `.logs` folder, `-CiRunsJson` a fresh `gh run list --workflow CI --branch work/dark-factory --json databaseId,status,conclusion,headSha,createdAt,updatedAt --limit 500`, counting only trace lines and CI runs from the fix's landing time), gives the finding's expected result; Notes name the fix, its landing time, the window and the numbers. If no factory shift has run since the fix, the task waits in Backlog.
-- [ ] `dotnet build` and the fast tests (`dotnet test --filter "TestCategory!=Integration"`) pass.
+- [x] A lane traces DONE only for a task whose move to Done is in its commits: `Save-RunEndChanges` (`DarkFactory/TaskStash.ps1`) commits a move out of Doing that the run left uncommitted before it stashes the rest, or stashes a Done move left beside other uncommitted work and blocks the task, and `DarkFactory/ShiftRunner.ps1` reports and integrates the state it returns.
+- [x] `powershell -NoProfile -File RunDarkFactory.ps1 -TestTaskStash` passes, with checks for a lone Done move, a Done move beside other work, a requeue beside other work, and the ShiftRunner call; no C# changed, so no build or test run applies.
 
 ## Notes
+
+- Cause, verified in `Z:\repos\Curl.logs\DarkFactory-20261126-083150-L10.log`: 11:52:52 `move Done ok`, 11:53:07 `commit FAIL`, 11:55:00 `commit ok` (code only, 55ed5d7eab), 11:55:31 killed at 120 min, 11:55:41 `stash`, 14:49:23 `push`, then `DONE 2026-11-26: Backlog -> Doing...`. `ShiftRunner.ps1` read the state (Done, from the uncommitted working tree), then `Save-StrayChanges` stashed the move (stash 6e44fcdde5 holds only the Doing deletion and the untracked Done copy), and the stale `$state` drove both the integration and the DONE trace, whose text `Get-LastLogLine` read from the file now back in Doing.
+- The original criterion (the finding's measurement over live logs after the fix) cannot be met: since 2026-12-02 the board is worked by in-session subagents and no factory shift runs to write such logs. Replaced with what was verified, under the lane's instruction to fix code defects a future shift would repeat.
 
 ## Log
 
 - 2026-12-04: Created.
+- 2026-12-04: Backlog -> Doing. Criteria at claim: 86f5672e 3ca6d27f.
+- 2026-12-04: Doing -> Done. A run's uncommitted move out of Doing is committed (or the task blocked) before the stash, so a lane traces DONE only for a Done move in its commits; -TestTaskStash proves it

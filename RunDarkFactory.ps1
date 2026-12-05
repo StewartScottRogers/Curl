@@ -105,6 +105,11 @@
     same bounded split run, carrying any stash to the new tasks; a split skipped or failed
     blocks it for Stewart to triage. -TestTaskStash proves it.
 
+    A run that moves its task out of Doing but leaves the move uncommitted has the move
+    committed before the rest is stashed, so the lane never reports DONE for a task the
+    stash put back in Doing (BL-6366, AF-1016); a move to Done beside other uncommitted
+    work is stashed with it and the task blocked instead. -TestTaskStash proves it.
+
     THE MODEL PER TASK
 
     Each run uses the Claude model its task calls for (BL-1705), chosen in this order:
