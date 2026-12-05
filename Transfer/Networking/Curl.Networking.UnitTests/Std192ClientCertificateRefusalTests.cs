@@ -8,8 +8,8 @@ using Curl.Protocol.Abstractions;
 namespace Curl.Networking;
 
 /// <summary>
-/// STD-192: with a server that requires a client certificate none is sent for, the Schannel build
-/// prints <c>failed to read data from server: SEC_E_ILLEGAL_MESSAGE</c>, even where
+/// STD-192, BL-6422: with a server that requires a client certificate none is sent for, the Schannel build
+/// prints <c>failed to read data from server: SEC_E_CERT_UNKNOWN</c>, even where
 /// <c>SslStream</c> reports the read as the socket abort that follows the server's alert.
 /// </summary>
 [TestClass]
@@ -21,13 +21,13 @@ public sealed class Std192ClientCertificateRefusalTests
     [TestMethod]
     [DataRow(SocketError.ConnectionAborted)]
     [DataRow(SocketError.ConnectionReset)]
-    public void AlertReadFailure_SchannelCertificateRequestedNonePresentedSocketEnded_ReportsIllegalMessage(SocketError error)
+    public void AlertReadFailure_SchannelCertificateRequestedNonePresentedSocketEnded_ReportsCertUnknown(SocketError error)
     {
         var message = TlsFailureMessages.AlertReadFailure(
             Abort(error), matchesSchannelBuild: true, presentedClientCertificate: false, serverRequestedClientCertificate: true);
 
         Assert.IsNotNull(message);
-        StringAssert.Contains(message, "schannel: failed to read data from server: SEC_E_ILLEGAL_MESSAGE (0x80090326)", StringComparison.Ordinal);
+        StringAssert.Contains(message, "schannel: failed to read data from server: SEC_E_CERT_UNKNOWN (0x80090327)", StringComparison.Ordinal);
     }
 
     [TestMethod]
@@ -51,7 +51,7 @@ public sealed class Std192ClientCertificateRefusalTests
             Abort(SocketError.TimedOut), matchesSchannelBuild: true, presentedClientCertificate: false, serverRequestedClientCertificate: true));
 
     [TestMethod]
-    public async Task ReadAsync_SchannelServerAskedForCertificateAndFirstReadIsReset_ReportsIllegalMessage()
+    public async Task ReadAsync_SchannelServerAskedForCertificateAndFirstReadIsReset_ReportsCertUnknown()
     {
         await using var scenario = await ConnectAsync(serverRequested: true);
         scenario.Stream.FailReads = true;
@@ -59,7 +59,7 @@ public sealed class Std192ClientCertificateRefusalTests
         var failure = await Assert.ThrowsAsync<MissingCloseNotifyException>(
             () => scenario.Connection.ReadAsync(new byte[16], CancellationToken.None).AsTask());
 
-        StringAssert.Contains(failure.Message, "SEC_E_ILLEGAL_MESSAGE", StringComparison.Ordinal);
+        StringAssert.Contains(failure.Message, "SEC_E_CERT_UNKNOWN", StringComparison.Ordinal);
     }
 
     [TestMethod]
