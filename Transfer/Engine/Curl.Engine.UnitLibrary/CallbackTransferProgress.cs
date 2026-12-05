@@ -83,6 +83,9 @@ internal sealed class CallbackTransferProgress(Func<long, long, long, long, int>
     }
 
     /// <inheritdoc />
+    public void ReportDownloadSizeKnown(long expectedTotal) => downloadTotal = expectedTotal;
+
+    /// <inheritdoc />
     public void ReportDownloaded(long bytesSoFar, long? expectedTotal)
     {
         downloaded = bytesSoFar;

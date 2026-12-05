@@ -40,6 +40,17 @@ public interface ITransferProgress
     void ReportRequestResentOnFreshConnection() => ReportRequestRetried();
 
     /// <summary>
+    /// Reports that the size of the body to download is known before its first byte arrives, as
+    /// libcurl's <c>Curl_pgrsSetDownloadSize</c> does once FTP has the <c>SIZE</c> reply: the total
+    /// a progress callback sees from then on, with no callback call of its own. The default body
+    /// does nothing, so a sink that draws no total needs no change.
+    /// </summary>
+    /// <param name="expectedTotal">The body size the handler expects to receive.</param>
+    void ReportDownloadSizeKnown(long expectedTotal)
+    {
+    }
+
+    /// <summary>
     /// Reports the body bytes received so far in this transfer.
     /// </summary>
     /// <param name="bytesSoFar">The running total of body bytes received, never a delta and never decreasing.</param>

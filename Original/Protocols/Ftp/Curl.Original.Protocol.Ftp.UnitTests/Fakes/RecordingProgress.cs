@@ -19,6 +19,12 @@ public sealed class RecordingProgress : ITransferProgress
     /// <inheritdoc />
     public void ReportDownloaded(long bytesSoFar, long? expectedTotal) => Downloaded.Add((bytesSoFar, expectedTotal));
 
+    /// <summary>Gets every size reported known before data arrived, in order.</summary>
+    public List<long> SizesKnown { get; } = [];
+
+    /// <inheritdoc />
+    public void ReportDownloadSizeKnown(long expectedTotal) => SizesKnown.Add(expectedTotal);
+
     /// <summary>Gets every upload report, in order.</summary>
     public List<(long BytesSoFar, long? ExpectedTotal)> Uploaded { get; } = [];
 
