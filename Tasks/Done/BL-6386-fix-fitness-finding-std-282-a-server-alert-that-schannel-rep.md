@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Networking/Curl.Networking.UnitLibrary/TlsFailureMessages.cs, Transfer/Networking/Curl.Networking.UnitTests/SchannelUntrustedRootHandshakeMappingTests.cs]
 requirement: none
 created: 2026-12-04
-completed:
+completed: 2026-12-05
 ---
 # BL-6386 — Fix fitness finding STD-282: a server alert that Schannel reports as SEC_E_UNTRUSTED_ROOT during the handshake gives exit 35; curl gives exit 60
 
@@ -37,13 +37,19 @@ The finding, verbatim:
 The `touches` above are the review's "Likely location" files (checked to exist) plus a new test file; widen them as the lane rules allow when the real cause sits elsewhere.
 ## Acceptance criteria
 
-- [ ] the repro prints `curl: (60) schannel: SEC_E_UNTRUSTED_ROOT (0x80090325) - The certificate chain was issued by an authority that is not trusted.` and exits 60.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Transfer/Networking/Curl.Networking.UnitTests/SchannelUntrustedRootHandshakeMappingTests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] the repro prints `curl: (60) schannel: SEC_E_UNTRUSTED_ROOT (0x80090325) - The certificate chain was issued by an authority that is not trusted.` and exits 60.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Transfer/Networking/Curl.Networking.UnitTests/SchannelUntrustedRootHandshakeMappingTests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+Cause: SchannelSslConnectError named every status but ILLEGAL_MESSAGE as the InitializeSecurityContext line and the provider always gave exit 35. curl 8.23.0's schannel_error (lib/vtls/schannel.c, read from the 8.23.0 tag) maps SEC_E_UNTRUSTED_ROOT to 'schannel: %s' and SEC_E_WRONG_PRINCIPAL to 'schannel: SNI or certificate check failed: %s', both CURLE_PEER_FAILED_VERIFICATION; SEC_E_CERT_EXPIRED has no case, so it stays exit 35 (default). New TlsFailureMessages.SchannelSslConnectExitCode drives the exit code in SslStreamTlsProvider.FailHandshake.
+
+Measured on Windows against openssl s_server -tls1_2 -Verify 1 -verify_return_error with --ssl-no-revoke --ssl-auto-client-cert -k: Curl 'curl: (60) schannel: SEC_E_UNTRUSTED_ROOT (0x80090325) - The certificate chain was issued by an authority that is not trusted.' plus the exit-60 help text; with --cacert root.pem the same. The reference curl 8.23.0 picked a different certificate from this machine's store and got ILLEGAL_MESSAGE exit 35 from the openssl server, so it could not show the Python server's unknown_ca case locally; the text and exit code are pinned from curl's source.
 
 ## Log
 
 - 2026-12-04: Created.
+- 2026-12-04: Backlog -> Doing. Criteria at claim: 122e32a6 9b5da981 06ae493a efc6e1b7.
+- 2026-12-05: Doing -> Done. A Schannel UNTRUSTED_ROOT or WRONG_PRINCIPAL handshake status now gives exit 60 with curl's text

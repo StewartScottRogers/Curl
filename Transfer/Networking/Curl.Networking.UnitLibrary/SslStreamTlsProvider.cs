@@ -617,8 +617,13 @@ public sealed class SslStreamTlsProvider : IHandshakeReportingTlsProvider, ITlsP
 
         return SchannelFailureEcho.Report(events, _matchesSchannelBuild, verificationFailure is { } rejected
             ? ConnectResult.Failed(rejected.ExitCode, rejected.Message)
-            : ConnectResult.Failed(CurlExitCode.SslConnectError, SslConnectError(failure)));
+            : ConnectResult.Failed(SslConnectExitCode(failure), SslConnectError(failure)));
     }
+
+    // Schannel's UNTRUSTED_ROOT and WRONG_PRINCIPAL handshake statuses are exit 60 (STD-282).
+    private CurlExitCode SslConnectExitCode(Exception failure) => _matchesSchannelBuild
+        ? TlsFailureMessages.SchannelSslConnectExitCode(failure, _offeredMaximumVersion)
+        : CurlExitCode.SslConnectError;
 
     /// <inheritdoc />
     ITlsProvider ITlsProviderWithHandBuiltRedial.ProviderFor(string targetHost) =>

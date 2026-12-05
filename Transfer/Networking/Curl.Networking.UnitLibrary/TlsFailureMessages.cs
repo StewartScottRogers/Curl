@@ -7,6 +7,7 @@ using System.Net.Sockets;
 using System.Security.Authentication;
 using System.Security.Cryptography.X509Certificates;
 
+using Curl.Protocol.Abstractions;
 using Curl.Tls;
 
 namespace Curl.Networking;
@@ -242,6 +243,10 @@ internal static class TlsFailureMessages
     }.ToFrozenDictionary();
 
     private const int SecEIllegalMessage = unchecked((int)0x80090326);
+
+    private const int SecEUntrustedRoot = unchecked((int)0x80090325);
+
+    private const int SecEWrongPrincipal = unchecked((int)0x80090322);
 
     // How SslStream names a received protocol_version alert in its AuthenticationException.
     private const string ProtocolVersionAlertNamed = "TLS alert: 'ProtocolVersion'";
@@ -516,14 +521,23 @@ internal static class TlsFailureMessages
             return SchannelHandshakeNotReceived;
         }
 
-        var code = securityStatus.NativeErrorCode;
-        if (code == SecEIllegalMessage)
-        {
-            return SchannelFatalAlertReceived;
-        }
+        return SchannelSecurityStatusFailure(securityStatus);
+    }
 
+    // curl's schannel_error: UNTRUSTED_ROOT and WRONG_PRINCIPAL each have a line of their own
+    // (both exit 60, STD-282); ILLEGAL_MESSAGE's system text is replaced; every other status
+    // is the InitializeSecurityContext line.
+    private static string SchannelSecurityStatusFailure(Win32Exception securityStatus)
+    {
+        var code = securityStatus.NativeErrorCode;
         var name = SecurityStatusNames.GetValueOrDefault(code, "Unknown error");
-        return $"schannel: next InitializeSecurityContext failed: {name} (0x{code:X8}) - {securityStatus.Message}";
+        return code switch
+        {
+            SecEIllegalMessage => SchannelFatalAlertReceived,
+            SecEUntrustedRoot => SchannelUntrustedRoot,
+            SecEWrongPrincipal => $"schannel: SNI or certificate check failed: {name} (0x{code:X8}) - {securityStatus.Message}",
+            _ => $"schannel: next InitializeSecurityContext failed: {name} (0x{code:X8}) - {securityStatus.Message}",
+        };
     }
 
     /// <summary>
@@ -542,6 +556,23 @@ internal static class TlsFailureMessages
         maximumVersion is not (TlsVersion.Tls10 or TlsVersion.Tls11) && IsProtocolVersionRefusal(exception)
             ? SchannelUnsupportedFunction
             : SchannelSslConnectError(exception, maximumVersion is TlsVersion.Tls10 or TlsVersion.Tls11);
+
+    /// <summary>
+    /// The exit code of a failed Schannel-build handshake, as curl 8.23.0's <c>schannel_error</c>
+    /// maps the status: SEC_E_UNTRUSTED_ROOT and SEC_E_WRONG_PRINCIPAL are
+    /// <see cref="CurlExitCode.PeerFailedVerification" />, even under <c>-k</c>; every other
+    /// status is <see cref="CurlExitCode.SslConnectError" /> (STD-282, BL-6386).
+    /// </summary>
+    /// <param name="exception">What the handshake threw.</param>
+    /// <param name="maximumVersion">The highest version offered, <c>--tls-max</c>.</param>
+    /// <returns>The exit code that goes with <see cref="SchannelSslConnectError(Exception, TlsVersion)" />'s message.</returns>
+    public static CurlExitCode SchannelSslConnectExitCode(Exception exception, TlsVersion maximumVersion)
+    {
+        var message = SchannelSslConnectError(exception, maximumVersion);
+        return message == SchannelUntrustedRoot || message.StartsWith("schannel: SNI or certificate check failed", StringComparison.Ordinal)
+            ? CurlExitCode.PeerFailedVerification
+            : CurlExitCode.SslConnectError;
+    }
 
     // SslStream's exception for a protocol_version alert: SEC_E_ILLEGAL_MESSAGE under an
     // AuthenticationException naming the alert.
