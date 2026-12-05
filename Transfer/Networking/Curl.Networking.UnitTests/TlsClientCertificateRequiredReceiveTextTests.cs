@@ -8,6 +8,9 @@ namespace Curl.Networking;
 /// <c>Recv failure: Connection was aborted</c> (measured against <c>openssl s_server -tls1_3 -Verify 1</c>
 /// with <c>--cacert</c>, with and without <c>--ssl-auto-client-cert</c>); under <c>-k</c> it keeps the
 /// <c>SEC_E_ILLEGAL_MESSAGE</c> read text (STD-192).
+/// That aborted text is the read of a connection the server reset before the alert was read; an alert record
+/// Schannel decrypted is its status text whether or not the server certificate was verified (BL-6390, measured
+/// against <c>openssl s_server -tls1_3 -Verify 1</c> again, and a server that closes gracefully after the alert).
 /// </summary>
 [TestClass]
 public sealed class TlsClientCertificateRequiredReceiveTextTests
@@ -26,9 +29,9 @@ public sealed class TlsClientCertificateRequiredReceiveTextTests
                 SocketAbort(error), matchesSchannelBuild: true, presentedClientCertificate: false, serverRequestedClientCertificate: true, peerVerified: true));
 
     [TestMethod]
-    public void AlertReadFailure_SchannelPeerVerifiedIllegalMessageStatus_IsRecvFailureConnectionAborted() =>
-        Assert.AreEqual(
-            AbortedText,
+    public void AlertReadFailure_SchannelPeerVerifiedIllegalMessageStatus_IsTheStatusReadTextBecauseTheAlertWasDecrypted() =>
+        Assert.StartsWith(
+            "schannel: failed to read data from server: SEC_E_ILLEGAL_MESSAGE (0x80090326)",
             TlsFailureMessages.AlertReadFailure(
                 new IOException("read", new System.ComponentModel.Win32Exception(unchecked((int)0x80090326))),
                 matchesSchannelBuild: true,

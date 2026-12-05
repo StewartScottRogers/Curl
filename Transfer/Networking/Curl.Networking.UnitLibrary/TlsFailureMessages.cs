@@ -152,12 +152,31 @@ internal static class TlsFailureMessages
             ? "Recv failure: " + SchannelSocketErrorTexts[SocketError.ConnectionAborted]
             : SchannelFatalAlertReceived.Replace("next InitializeSecurityContext failed", "failed to read data from server", StringComparison.Ordinal);
 
+    // The text follows what the read delivered (STD-253, BL-6390): an alert record Schannel decrypted
+    // is its security status, as curl's schannel_recv prints any DecryptMessage failure; a socket the
+    // server aborted after refusing for want of a certificate is the aborted receive, before the alert
+    // could be read. Inside a proxy's TLS tunnel curl's read is aborted either way (BL-5388).
     private static string? SchannelAlertReadFailure(IOException failure, bool insideTlsTunnel, bool refusedForWantOfCertificate, bool peerVerified)
     {
-        var code = FindInnerException<Win32Exception>(failure)?.NativeErrorCode;
-        return code == SecEIllegalMessage || code == SecEDecryptFailure || EndedBySocketAfterRefusal(failure, refusedForWantOfCertificate)
+        var status = FindSecurityStatus(failure);
+        if (status is not null)
+        {
+            return insideTlsTunnel ? SchannelHandBuiltAlertReadFailure(peerVerified, insideTlsTunnel) : SchannelStatusReadFailure(status);
+        }
+
+        return EndedBySocketAfterRefusal(failure, refusedForWantOfCertificate)
             ? SchannelHandBuiltAlertReadFailure(peerVerified, insideTlsTunnel)
             : null;
+    }
+
+    // DecryptMessage's status as curl prints a failed read; SslStream reports the alert it decrypted as
+    // either of two statuses, both ILLEGAL_MESSAGE to curl, whose own text replaces the system's.
+    private static string SchannelStatusReadFailure(Win32Exception status)
+    {
+        var code = status.NativeErrorCode;
+        return code is SecEIllegalMessage or SecEDecryptFailure
+            ? SchannelFatalAlertReceived.Replace("next InitializeSecurityContext failed", "failed to read data from server", StringComparison.Ordinal)
+            : $"schannel: failed to read data from server: {SecurityStatusNames.GetValueOrDefault(code, "Unknown error")} (0x{code:X8}) - {status.Message}";
     }
 
     // A server that required a certificate none was sent for ends the read with its alert, which
@@ -1132,6 +1151,20 @@ internal static class TlsFailureMessages
     private static bool IsMalformedFrame(Exception exception) =>
         exception.Message.Contains(MalformedFrameNamed, StringComparison.Ordinal)
         || (exception.InnerException is { } inner && IsMalformedFrame(inner));
+
+    // A SocketException is a Win32Exception too, but its code is a Winsock error, not a security status.
+    private static Win32Exception? FindSecurityStatus(Exception exception)
+    {
+        for (Exception? current = exception; current is not null; current = current.InnerException)
+        {
+            if (current is Win32Exception and not SocketException)
+            {
+                return (Win32Exception)current;
+            }
+        }
+
+        return null;
+    }
 
     private static T? FindInnerException<T>(Exception exception)
         where T : Exception
