@@ -35,7 +35,7 @@ public static class HttpCacheExtension
         {
             null => null,
             { Length: 0 } => new EmptyPathTransferHook(Option.Name),
-            var path => new HttpCacheTransferHook(new CacheDirectory(path)),
+            var path => new HttpCacheTransferHook(new CacheDirectory(path), CredentialSupplyingOptions.MaterialOf(values)),
         };
     }
 }
