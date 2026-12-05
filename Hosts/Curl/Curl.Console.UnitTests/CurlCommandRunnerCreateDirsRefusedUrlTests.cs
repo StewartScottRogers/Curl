@@ -57,6 +57,39 @@ public sealed class CurlCommandRunnerCreateDirsRefusedUrlTests
     }
 
     [TestMethod]
+    public async Task RunAsync_MissingUploadFile_CreatesTheOutputDirectoriesAndExits26()
+    {
+        files.UnreadablePaths.Add("missing/up.txt");
+
+        int exitCode = await RunAsync("-s", "--create-dirs", "-o", "d/e/f.txt", "-T", "missing/up.txt", "http://127.0.0.1:1/x");
+
+        Assert.AreEqual(26, exitCode);
+        CollectionAssert.AreEqual(new[] { "d", "d/e" }, files.CreatedDirectories);
+        Assert.IsEmpty(http.Contexts);
+    }
+
+    [TestMethod]
+    public async Task RunAsync_MissingUploadFileWithoutCreateDirs_CreatesNothing()
+    {
+        files.UnreadablePaths.Add("missing/up.txt");
+
+        int exitCode = await RunAsync("-s", "-o", "d/e/f.txt", "-T", "missing/up.txt", "http://127.0.0.1:1/x");
+
+        Assert.AreEqual(26, exitCode);
+        Assert.IsEmpty(files.CreatedDirectories);
+    }
+
+    [TestMethod]
+    public async Task RunAsync_MissingUploadFileAndDirectoryCannotBeMade_ExitsWithTheDirectoryFailure()
+    {
+        files.DirectoryErrorNumbers["d"] = 5;
+
+        int exitCode = await RunAsync("-sS", "--create-dirs", "-o", "d/e/f.txt", "-T", "missing/up.txt", "http://127.0.0.1:1/x");
+
+        Assert.AreEqual(23, exitCode);
+    }
+
+    [TestMethod]
     public async Task RunAsync_RefusedUrlWithoutCreateDirs_CreatesNothing()
     {
         int exitCode = await RunAsync("-s", "-o", "d/e/f.txt", "http://127.0.0.1:99999/x");
