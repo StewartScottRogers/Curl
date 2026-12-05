@@ -270,10 +270,7 @@ public static class SetCookieParser
         }
 
         string value = ReadValue(text, ref position, out int valueStart);
-        return new HeaderPart(name, hasEquals: true, value, valueStart)
-        {
-            BlankBeforeEquals = untrimmedName.EndsWith(' ') || untrimmedName.EndsWith('\t'),
-        };
+        return new HeaderPart(name, hasEquals: true, value, valueStart);
     }
 
     /// <summary>
@@ -296,9 +293,6 @@ public static class SetCookieParser
     /// </summary>
     private readonly struct HeaderPart(string name, bool hasEquals, string value, int valueStart)
     {
-        /// <summary>Gets whether a space or tab stood between the name and the <c>=</c>.</summary>
-        public bool BlankBeforeEquals { get; init; }
-
         public string Name { get; } = name;
 
         public bool HasEquals { get; } = hasEquals;
@@ -382,14 +376,9 @@ public static class SetCookieParser
                 return TryApplyFlag(part.Name);
             }
 
-            return part.Value.Length == 0 || TryApplyValuedPart(part);
-        }
-
-        private bool TryApplyValuedPart(HeaderPart part)
-        {
-            // curl 8.23.0 reads "secure = 1" and "httponly =rubbish" (a blank before the =) as the flags and ignores the value.
+            // curl 8.23.0 reads "Secure=1", "secure = 1", "HttpOnly=yes" and an empty "Secure=" as the flags and ignores the value.
             string attribute = part.Name.ToLowerInvariant();
-            return part.BlankBeforeEquals && attribute is "secure" or "httponly" ? TryApplyFlag(attribute) : TryApplyValuedAttribute(attribute, part);
+            return attribute is "secure" or "httponly" ? TryApplyFlag(attribute) : part.Value.Length == 0 || TryApplyValuedAttribute(attribute, part);
         }
 
         private bool TryApplyFlag(string flag)

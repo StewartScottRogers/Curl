@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Cookies/Curl.Cookies.UnitLibrary/SetCookieParser.cs, Transfer/Cookies/Curl.Cookies.UnitTests/SetCookieSecureHttpOnlyValueTests.cs]
 requirement: none
 created: 2026-12-04
-completed:
+completed: 2026-12-04
 ---
 # BL-6377 — Fix fitness finding STD-287: a `Set-Cookie` `Secure` or `HttpOnly` attribute that carries a value is ignored, so a Secure cookie is sent over plain HTTP
 
@@ -37,13 +37,15 @@ The finding, verbatim:
 The `touches` above are the review's "Likely location" files (checked to exist) plus a new test file; widen them as the lane rules allow when the real cause sits elsewhere.
 ## Acceptance criteria
 
-- [ ] the repro prints `cookie=`, and `-c -` shows `TRUE` in the secure column and a `#HttpOnly_` prefix for `Secure=yes` and `HttpOnly=1`.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Transfer/Cookies/Curl.Cookies.UnitTests/SetCookieSecureHttpOnlyValueTests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] the repro prints `cookie=`, and `-c -` shows `TRUE` in the secure column and a `#HttpOnly_` prefix for `Secure=yes` and `HttpOnly=1`.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Transfer/Cookies/Curl.Cookies.UnitTests/SetCookieSecureHttpOnlyValueTests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
 
 ## Log
 
 - 2026-12-04: Created.
+- 2026-12-04: Backlog -> Doing. Criteria at claim: f67defc0 cac0f43e 06ae493a efc6e1b7.
+- 2026-12-04: Doing -> Done. Secure/HttpOnly with a value (or empty) are flags, as curl 8.23.0
