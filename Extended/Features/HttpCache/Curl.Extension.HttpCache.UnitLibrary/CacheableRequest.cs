@@ -35,6 +35,28 @@ internal static class CacheableRequest
             ? !SafeMethods.Contains(method)
             : http.Body is not null || context.PostData is not null || context.PostWithoutData || context.Upload is not null;
 
+    /// <summary>
+    /// What the request authenticates with, as one string for <see cref="CacheKey"/> to hash (RFC 9111 §3.5): the
+    /// <c>-u</c> credentials, the user information of the URL, an <c>Authorization</c> field, the <c>--oauth2-bearer</c> token
+    /// and the <c>--aws-sigv4</c> value, each labelled so one cannot stand for another; <see langword="null" /> when
+    /// the request carries none of them.
+    /// </summary>
+    public static string? CredentialMaterialOf(ITransferContext context, HttpRequestOptions http)
+    {
+        string?[] material =
+        [
+            Labelled("credentials", context.Credentials is null ? null : context.Credentials.UserName + ":" + context.Credentials.Password),
+            Labelled("url", context.Url.User is null && context.Url.Password is null ? null : context.Url.User + ":" + context.Url.Password),
+            Labelled("authorization", HttpHeaderValues.FindFirst(HeaderFieldsOf(http), "Authorization")),
+            Labelled("bearer", http.BearerToken),
+            Labelled("awssigv4", http.AwsSigV4),
+        ];
+        var present = material.OfType<string>().ToArray();
+        return present.Length == 0 ? null : string.Join('\n', present);
+    }
+
+    private static string? Labelled(string label, string? value) => value is null ? null : label + "=" + value;
+
     private static bool IsPlainGet(HttpRequestOptions http) => http.CustomMethod is null && http.Body is null;
 
     private static bool SendsNoBody(ITransferContext context) =>

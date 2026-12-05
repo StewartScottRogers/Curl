@@ -8,7 +8,7 @@ depends-on: []
 touches: [Extended/Features/HttpCache/Curl.Extension.HttpCache.UnitLibrary/CacheKey.cs, Extended/Features/HttpCache/Curl.Extension.HttpCache.UnitLibrary/HttpCacheTransferHook.cs, Extended/Features/HttpCache/Curl.Extension.HttpCache.UnitTests/HttpCacheCredentialBoundaryTests.cs]
 requirement: none
 created: 2026-12-04
-completed:
+completed: 2026-12-04
 ---
 # BL-6379 — Fix fitness finding EXT-147: `--cache-dir` serves a response fetched with one user's `-u` credentials to a request with other, wrong or no credentials
 
@@ -42,14 +42,18 @@ The finding, verbatim:
 The `touches` above are the review's "Likely location" files (checked to exist) plus a new test file; widen them as the lane rules allow when the real cause sits elsewhere.
 ## Acceptance criteria
 
-- [ ] the second and third commands reach the server (it logs `Auth=Basic Ym9iOldST05H`, then `Auth=None`), and bob gets the server's answer, not alice's.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Extended/Features/HttpCache/Curl.Extension.HttpCache.UnitTests/HttpCacheCredentialBoundaryTests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] `curl --ai-help` stays right for the option whose behaviour changes (BL-911).
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] the second and third commands reach the server (it logs `Auth=Basic Ym9iOldST05H`, then `Auth=None`), and bob gets the server's answer, not alice's.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Extended/Features/HttpCache/Curl.Extension.HttpCache.UnitTests/HttpCacheCredentialBoundaryTests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] `curl --ai-help` stays right for the option whose behaviour changes (BL-911).
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
 
 ## Log
 
 - 2026-12-04: Created.
+- 2026-12-04: Backlog -> Doing. Criteria at claim: a53354c7 93927be8 06ae493a 1e5edaba efc6e1b7.
+- 2026-12-04: Decided by Claude under Stewart's delegation: ADR-1541 records the keying choice (SHA-256 of the credential material appended to the URI key; none for requests without credentials).
+- 2026-12-04: Repro against built Curl.Console and a loopback HttpListener mock: -u alice:pa, -u bob:WRONG, no credentials -> the server logged Auth=Basic YWxpY2U6cGE=, Auth=Basic Ym9iOldST05H, Auth=None (three requests, each answered with its own n=); alice again was served from the cache. Cache directory holds three files named by hashes only. --ai-help and the option text need no change.
+- 2026-12-04: Doing -> Done. cache-dir reuses a stored response only for a request with the same credentials, keyed on a SHA-256 (ADR-1541)

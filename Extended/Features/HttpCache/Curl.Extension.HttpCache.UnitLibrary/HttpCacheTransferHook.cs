@@ -24,7 +24,7 @@ internal sealed class HttpCacheTransferHook(CacheDirectory directory) : ITransfe
             return await RunInvalidatingAsync(context, next);
         }
 
-        var key = CacheKey.For("GET", target);
+        var key = CacheKey.For("GET", target, CacheableRequest.CredentialMaterialOf(context, context.Http!));
         var requestHeaders = CacheableRequest.HeaderFieldsOf(context.Http!);
         var stored = await directory.ReadAsync(key, context.CancellationToken);
         if (stored is not null && IsFreshFor(stored, requestHeaders, context.TimeProvider))
