@@ -8,7 +8,7 @@ depends-on: []
 touches: [CommandLine/Cli/Curl.Cli.UnitLibrary/CommandLineOptionTable.cs, CommandLine/Cli/Curl.Cli.UnitTests/RemoteHeaderNameSuppressesConnectHeadersTests.cs]
 requirement: none
 created: 2026-12-04
-completed:
+completed: 2026-12-05
 ---
 # BL-6387 — Fix fitness finding STD-289: `-J` through a proxy tunnel does not suppress the CONNECT response: the download fails with exit 23 under the wrong name, and `-D` gets the CONNECT headers
 
@@ -42,14 +42,17 @@ The finding, verbatim:
 The `touches` above are the review's "Likely location" files (checked to exist) plus a new test file; widen them as the lane rules allow when the real cause sits elsewhere.
 ## Acceptance criteria
 
-- [ ] (a) and (b) create `cd.txt` and exit 0; (c) `hd.txt` has no CONNECT lines.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `CommandLine/Cli/Curl.Cli.UnitTests/RemoteHeaderNameSuppressesConnectHeadersTests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] `curl --ai-help` stays right for the option whose behaviour changes (BL-911).
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] (a) and (b) create `cd.txt` and exit 0; (c) `hd.txt` has no CONNECT lines.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `CommandLine/Cli/Curl.Cli.UnitTests/RemoteHeaderNameSuppressesConnectHeadersTests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] `curl --ai-help` stays right for the option whose behaviour changes (BL-911).
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
 
 ## Log
 
 - 2026-12-04: Created.
+- 2026-12-05: Backlog -> Doing. Criteria at claim: 9afa73ef c7928be1 06ae493a 1e5edaba efc6e1b7.
+- 2026-12-05: curl 8.23.0 measured with `--libcurl`: `-J` sets CURLOPT_SUPPRESS_CONNECT_HEADERS 1; `--no-remote-header-name` clears it (also after `--suppress-connect-headers`); `-J --no-suppress-connect-headers` leaves it off, the reverse order on. Parser now does the same (SetRemoteHeaderName). Repro against a PowerShell loopback CONNECT proxy, curl 8.23.0 and Curl.Console side by side: `-sS -p -OJ -i` writes cd.txt starting `HTTP/1.1 200 OK`, exit 0, both; `-OJ -D hd.txt` has no CONNECT block, both. `--ai-help` is upstream's own text and says nothing about CONNECT headers, so it stays right.
+- 2026-12-05: Doing -> Done. -J now sets suppress-connect-headers as curl 8.23.0 does; repro matches curl

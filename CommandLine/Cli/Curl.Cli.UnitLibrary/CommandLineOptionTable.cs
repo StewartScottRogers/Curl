@@ -85,7 +85,7 @@ public static partial class CommandLineOptionTable
         CommandLineOption.NegatableFlag("remote-name", 'O', (options, on) => options.PairRemoteName(on)),
         CommandLineOption.NegatableFlag("out-null", null, (options, _) => options.PairDiscardedBody()),
         CommandLineOption.NegatableFlag("remote-name-all", null, (options, on) => options.RemoteNameAll = on),
-        CommandLineOption.NegatableFlag("remote-header-name", 'J', (options, on) => options.RemoteHeaderName = on),
+        CommandLineOption.NegatableFlag("remote-header-name", 'J', SetRemoteHeaderName),
         CommandLineOption.Text("output-dir", null, (options, directory) => options.OutputDirectory = directory),
         CommandLineOption.NegatableFlag("create-dirs", null, (options, on) => options.CreateDirectories = on),
         CommandLineOption.NegatableFlagThatCanRefuse("clobber", null, SetClobber),
@@ -1468,6 +1468,17 @@ public static partial class CommandLineOptionTable
 
         options.RemoveOnError = on;
         return null;
+    }
+
+    /// <summary>
+    /// Records <c>-J</c> or <c>--no-remote-header-name</c> and, as curl 8.23.0's getparam does, sets
+    /// <c>--suppress-connect-headers</c> the same way, so a remote-named download through a proxy tunnel does not
+    /// take the CONNECT response for the transfer's headers (measured with <c>--libcurl</c> 8.23.0, BL-6387).
+    /// </summary>
+    private static void SetRemoteHeaderName(CommandLineOptions options, bool on)
+    {
+        options.RemoteHeaderName = on;
+        options.SuppressConnectHeaders = on;
     }
 
     /// <summary>
