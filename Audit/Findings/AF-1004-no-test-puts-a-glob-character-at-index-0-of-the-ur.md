@@ -7,8 +7,8 @@ status: accepted
 reason: Accepted under Stewart's standing accept of 2026-11-02.
 key: quality:Curl.Extension.OpenApi.UnitLibrary/OpenApiRequest.cs:Assemble-ge:surviving-mutant
 reproduction: mutation Curl.Extension.OpenApi.UnitLibrary/OpenApiRequest.cs:57:>=
-task: none
-tasks:
+task: BL-6354
+tasks: BL-6354
 found: 2026-12-04
 found-at: f039550068ef06ade31c27347dd15b363f7bbddd
 scorecard: 2026-12-04_1412.md

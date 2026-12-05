@@ -7,8 +7,8 @@ status: accepted
 reason: Accepted under Stewart's standing accept of 2026-11-02.
 key: quality:Curl.Engine.UnitLibrary/UrlHandleParts.cs:AuthorityHasPort-gt:surviving-mutant
 reproduction: mutation Curl.Engine.UnitLibrary/UrlHandleParts.cs:154:>
-task: none
-tasks:
+task: BL-6358
+tasks: BL-6358
 found: 2026-12-04
 found-at: f039550068ef06ade31c27347dd15b363f7bbddd
 scorecard: 2026-12-04_1412.md
