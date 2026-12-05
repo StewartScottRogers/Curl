@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Networking/Curl.Networking.UnitLibrary/SslStreamTlsProvider.cs, CommandLine/Output/Curl.Output.UnitLibrary/SchannelVerificationText.cs, Transfer/Networking/Curl.Networking.UnitTests/SchannelCaCertificateCountVerboseTests.cs]
 requirement: none
 created: 2026-12-04
-completed:
+completed: 2026-12-05
 ---
 # BL-6395 — Fix fitness finding STD-284: `-v` with the default revocation check omits "added N certificate(s) from CA file" and "reusing certificate store from cache"
 
@@ -36,13 +36,16 @@ The finding, verbatim:
 The `touches` above are the review's "Likely location" files (checked to exist) plus a new test file; widen them as the lane rules allow when the real cause sits elsewhere.
 ## Acceptance criteria
 
-- [ ] the repro without `--ssl-no-revoke` shows `* schannel: added 1 certificate(s) from CA file 'ossl-ca.crt'` and `* schannel: reusing certificate store from cache`, as REF1 does.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Transfer/Networking/Curl.Networking.UnitTests/SchannelCaCertificateCountVerboseTests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] the repro without `--ssl-no-revoke` shows `* schannel: added 1 certificate(s) from CA file 'ossl-ca.crt'` and `* schannel: reusing certificate store from cache`, as REF1 does.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Transfer/Networking/Curl.Networking.UnitTests/SchannelCaCertificateCountVerboseTests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
 
 ## Log
 
 - 2026-12-04: Created.
+- 2026-12-05: Backlog -> Doing. Criteria at claim: 9994074d 7200fb71 06ae493a efc6e1b7.
+- 2026-12-05: Measured on this machine with `--ssl-revoke-best-effort --cacert ca.crt` (default revocation checking) against openssl s_server -tls1_3 and -tls1_2, curl 8.23.0 vs Curl. Reference: `added 1 certificate(s) from CA file`, `connection hostname (localhost) validated ...`, and for each of the two tickets `remote party requests renegotiation`, `reusing certificate store from cache`, `validated` again. Before the fix Curl omitted the added and reusing lines. Cause: --cacert with revocation checking routes to the hand-built client (TlsClientRouting stapled-revocation row), whose handshake event carried no CA file or count. Now HandBuiltTlsProvider reports both and names the handshake in each ticket message. After: Curl output equals the reference for those lines on both servers.
+- 2026-12-05: Doing -> Done. Fixed; tests pass

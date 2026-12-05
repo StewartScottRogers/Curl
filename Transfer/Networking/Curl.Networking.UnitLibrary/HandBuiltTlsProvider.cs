@@ -384,13 +384,16 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
 
         KeepReceivedSessions(run.PeerKey, handshake.Stream!);
         RememberSessionSource(run.TargetHost, run.Plaintext.RemoteEndPoint, handshake.Stream!);
-        run.Events.ReportTlsHandshake(DescribeHandshake(handshake, run.Prepared.Verifier, run.OfferedApplicationProtocols) with
+        run.ReportedHandshake = DescribeHandshake(handshake, run.Prepared.Verifier, run.OfferedApplicationProtocols) with
         {
             IsProxy = run.IsProxy,
             VerifiedHostName = SslStreamTlsProvider.VerifiedHostName(run.TargetHost, _options.Insecure),
+            CaCertificateFile = _options.CaCertificateFile,
+            CaCertificateCount = run.Prepared.Verifier.CaCertificateCount,
             EchResult = EchResultText.Of(_options, run.Prepared.Settings.EchConfigs, run.TargetHost, handshake.EchRetryConfigs),
             EchRetryConfigLines = EchRetryConfigsText.Grease(handshake.EchRetryConfigs),
-        });
+        };
+        run.Events.ReportTlsHandshake(run.ReportedHandshake);
         CertificateStatusText.Report(run.Events, handshake.CertificateStatus);
         return (handshake, null);
     }
@@ -414,6 +417,7 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
         new(handshake.Stream!, run.Plaintext, run.Prepared.ClientCertificate, TlsFailureMessages.MissingCloseNotify(_matchesSchannelBuild), !_matchesSchannelBuild)
         {
             TicketEvents = _matchesSchannelBuild ? run.Events : null,
+            TicketMessage = SessionTicketRecordDetector.NewSessionTicketReceived with { RenegotiatedHandshake = run.ReportedHandshake },
             AlertReadFailureMessage = _matchesSchannelBuild ? TlsFailureMessages.SchannelHandBuiltAlertReadFailure(!_options.Insecure, run.Plaintext.IsSecure) : null,
         };
 
@@ -536,6 +540,10 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
     {
         // The OpenSSL build's handshake message trace; the Schannel build reports none (BL-4009).
         internal HandBuiltHandshakeMessageTrace? MessageTrace { get; init; }
+
+        // The handshake event the run reported once it completed; the Schannel build's renegotiation lines for a
+        // TLS 1.3 ticket name it, as it checks the same certificate again (BL-4067, BL-6395).
+        internal TlsHandshakeEvent? ReportedHandshake { get; set; }
     }
 
     // The ClientHello's highest version, which OpenSSL's message callback names until the

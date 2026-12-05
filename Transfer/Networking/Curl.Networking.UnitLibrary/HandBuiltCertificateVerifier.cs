@@ -54,6 +54,9 @@ internal sealed class HandBuiltCertificateVerifier(
     /// <summary>Gets the rejection held back by <see cref="DefersRejectionUntilHandshakeEnds" />, or <see langword="null" />.</summary>
     internal (CurlExitCode ExitCode, string Message)? DeferredRejection { get; private set; }
 
+    /// <summary>Gets how many certificates the <c>--cacert</c> file added to the chain policy's trust store, none without one.</summary>
+    internal int CaCertificateCount => chainPolicy?.CustomTrustStore.Count ?? 0;
+
     /// <summary>Gets what the handshake event reports about the certificate once it has been judged.</summary>
     public PeerVerification Observed { get; private set; } = PeerVerification.Unobserved;
 
