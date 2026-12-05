@@ -25,20 +25,48 @@ internal static class AutomaticClientCertificate
     /// </returns>
     public static X509Certificate2? Choose(IClientCertificateStore certificateStore, DateTimeOffset now)
     {
-        var certificates = certificateStore.OpenCertificates(ClientCertificateStoreLocation.CurrentUser, StoreName);
-        if (certificates is null)
-        {
-            return null;
-        }
-
-        var chosen = certificates.FirstOrDefault(certificate => Qualifies(certificate, now));
-        foreach (var certificate in certificates.Where(certificate => !ReferenceEquals(certificate, chosen)))
+        var qualifying = ChooseAll(certificateStore, now);
+        foreach (var certificate in qualifying.Skip(1))
         {
             certificate.Dispose();
         }
 
-        return chosen;
+        return qualifying.FirstOrDefault();
     }
+
+    /// <summary>
+    /// Opens the user's personal store and keeps every certificate that qualifies, in store order, so
+    /// the one the server's request names can be chosen later (<see cref="FirstAcceptedBy" />).
+    /// </summary>
+    /// <param name="certificateStore">Opens the store.</param>
+    /// <param name="now">The time the certificates must be valid at.</param>
+    /// <returns>
+    /// The qualifying certificates, which the caller owns; none when the store cannot be opened or
+    /// holds none that qualifies. Every other certificate is disposed.
+    /// </returns>
+    public static X509Certificate2[] ChooseAll(IClientCertificateStore certificateStore, DateTimeOffset now)
+    {
+        var certificates = certificateStore.OpenCertificates(ClientCertificateStoreLocation.CurrentUser, StoreName);
+        if (certificates is null)
+        {
+            return [];
+        }
+
+        var qualifying = certificates.Where(certificate => Qualifies(certificate, now)).ToArray();
+        foreach (var certificate in certificates.Where(certificate => !qualifying.Any(kept => ReferenceEquals(kept, certificate))))
+        {
+            certificate.Dispose();
+        }
+
+        return qualifying;
+    }
+
+    /// <summary>Picks the first certificate the server's client-certificate request would be answered by.</summary>
+    /// <param name="certificates">The certificates <see cref="ChooseAll" /> kept, in store order.</param>
+    /// <param name="acceptableIssuers">The distinguished names of the authorities the server named.</param>
+    /// <returns>The first certificate <see cref="IsAcceptedBy" /> accepts, or <see langword="null" /> when none is.</returns>
+    internal static X509Certificate2? FirstAcceptedBy(IEnumerable<X509Certificate2> certificates, string[] acceptableIssuers) =>
+        certificates.FirstOrDefault(certificate => IsAcceptedBy(certificate, acceptableIssuers));
 
     /// <summary>Tells whether a certificate may be presented automatically.</summary>
     /// <param name="certificate">A certificate from the store.</param>

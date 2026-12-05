@@ -18,7 +18,7 @@ public sealed partial class SslStreamTlsProviderTests
     [TestMethod]
     public void ToCertificateSelection_ForAnAutomaticCertificateInTheSchannelBuild_OffersItWhenTheServerNamesItsIssuer()
     {
-        var callback = SslStreamTlsProvider.ToCertificateSelection(s_clientCertificate, matchesSchannelBuild: true, chosenAutomatically: true)!;
+        var callback = SslStreamTlsProvider.ToCertificateSelection([s_clientCertificate], matchesSchannelBuild: true, chosenAutomatically: true)!;
 
         var offered = callback(this, CertificateHost, [], null, [s_clientCertificate.Issuer]);
 
@@ -29,7 +29,7 @@ public sealed partial class SslStreamTlsProviderTests
     [TestMethod]
     public void ToCertificateSelection_ForAnAutomaticCertificateInTheSchannelBuild_OffersNoneWhenTheServerNamesOnlyOtherAuthorities()
     {
-        var callback = SslStreamTlsProvider.ToCertificateSelection(s_clientCertificate, matchesSchannelBuild: true, chosenAutomatically: true)!;
+        var callback = SslStreamTlsProvider.ToCertificateSelection([s_clientCertificate], matchesSchannelBuild: true, chosenAutomatically: true)!;
 
         var offered = callback(this, CertificateHost, [], null, s_unrelatedAuthority);
 
@@ -40,7 +40,7 @@ public sealed partial class SslStreamTlsProviderTests
     [TestMethod]
     public void ToCertificateSelection_ForACertCertificateInTheSchannelBuild_OffersItWhateverAuthoritiesTheServerNames()
     {
-        var callback = SslStreamTlsProvider.ToCertificateSelection(s_clientCertificate, matchesSchannelBuild: true, chosenAutomatically: false)!;
+        var callback = SslStreamTlsProvider.ToCertificateSelection([s_clientCertificate], matchesSchannelBuild: true, chosenAutomatically: false)!;
 
         var offered = callback(this, CertificateHost, [], null, s_unrelatedAuthority);
 
@@ -50,7 +50,7 @@ public sealed partial class SslStreamTlsProviderTests
     [TestMethod]
     public void ToCertificateSelection_ForAnAutomaticCertificateInTheOpenSslBuild_OffersItWhateverAuthoritiesTheServerNames()
     {
-        var callback = SslStreamTlsProvider.ToCertificateSelection(s_clientCertificate, matchesSchannelBuild: false, chosenAutomatically: true)!;
+        var callback = SslStreamTlsProvider.ToCertificateSelection([s_clientCertificate], matchesSchannelBuild: false, chosenAutomatically: true)!;
 
         var offered = callback(this, CertificateHost, [], null, s_unrelatedAuthority);
 
@@ -60,10 +60,67 @@ public sealed partial class SslStreamTlsProviderTests
     [TestMethod]
     public void ToCertificateSelection_WithoutACertificate_IsNoCallbackInTheSchannelBuildAndAnEmptyOneInTheOpenSslBuild()
     {
-        var schannel = SslStreamTlsProvider.ToCertificateSelection(null, matchesSchannelBuild: true, chosenAutomatically: false);
-        var openSsl = SslStreamTlsProvider.ToCertificateSelection(null, matchesSchannelBuild: false, chosenAutomatically: false)!;
+        var schannel = SslStreamTlsProvider.ToCertificateSelection([], matchesSchannelBuild: true, chosenAutomatically: false);
+        var openSsl = SslStreamTlsProvider.ToCertificateSelection([], matchesSchannelBuild: false, chosenAutomatically: false)!;
 
         Assert.IsNull(schannel);
         Assert.IsNull(openSsl(this, CertificateHost, [], null, []));
+    }
+
+    [TestMethod]
+    public void ToCertificateSelection_ForAnAutomaticCertificateInTheSchannelBuild_OffersALaterStoreCertificateThatChainsToTheNamedAuthority()
+    {
+        using var first = IssuedBy("CN=Authority The Server Does Not Name");
+        using var second = IssuedBy("CN=Authority The Server Names");
+        var callback = SslStreamTlsProvider.ToCertificateSelection([first, second], matchesSchannelBuild: true, chosenAutomatically: true)!;
+
+        var offered = callback(this, CertificateHost, [], null, [second.Issuer]);
+
+        Diagnostics.Assert("offered", second.Thumbprint, (offered as X509Certificate2)?.Thumbprint);
+        Assert.AreSame(second, offered);
+    }
+
+    [TestMethod]
+    public void KeepOfferedOrFirst_KeepsTheOfferedCertificateAndDisposesTheOthers()
+    {
+        using var first = IssuedBy("CN=First Authority");
+        using var second = IssuedBy("CN=Second Authority");
+
+        var kept = SslStreamTlsProvider.KeepOfferedOrFirst([first, second], second);
+
+        Assert.AreSame(second, kept);
+        Assert.AreNotEqual(IntPtr.Zero, second.Handle);
+        Assert.AreEqual(IntPtr.Zero, first.Handle);
+    }
+
+    [TestMethod]
+    public void KeepOfferedOrFirst_WhenNoneWasOffered_KeepsTheFirstAndDisposesTheOthers()
+    {
+        using var first = IssuedBy("CN=First Authority");
+        using var second = IssuedBy("CN=Second Authority");
+
+        var kept = SslStreamTlsProvider.KeepOfferedOrFirst([first, second], null);
+
+        Assert.AreSame(first, kept);
+        Assert.AreEqual(IntPtr.Zero, second.Handle);
+    }
+
+    [TestMethod]
+    public void KeepOfferedOrFirst_WithNoCertificates_KeepsNone()
+    {
+        Assert.IsNull(SslStreamTlsProvider.KeepOfferedOrFirst([], null));
+    }
+
+    // A leaf certificate with its private key, issued by a throwaway authority of the given name.
+    private static X509Certificate2 IssuedBy(string authorityName)
+    {
+        using var authorityKey = System.Security.Cryptography.ECDsa.Create(System.Security.Cryptography.ECCurve.NamedCurves.nistP256);
+        var authorityRequest = new CertificateRequest(authorityName, authorityKey, System.Security.Cryptography.HashAlgorithmName.SHA256);
+        authorityRequest.CertificateExtensions.Add(new X509BasicConstraintsExtension(true, false, 0, true));
+        using var authority = authorityRequest.CreateSelfSigned(DateTimeOffset.UtcNow.AddDays(-1), DateTimeOffset.UtcNow.AddDays(2));
+        using var leafKey = System.Security.Cryptography.ECDsa.Create(System.Security.Cryptography.ECCurve.NamedCurves.nistP256);
+        var leafRequest = new CertificateRequest("CN=Curl Auto Client", leafKey, System.Security.Cryptography.HashAlgorithmName.SHA256);
+        using var issued = leafRequest.Create(authority, DateTimeOffset.UtcNow.AddDays(-1), DateTimeOffset.UtcNow.AddDays(1), Guid.NewGuid().ToByteArray());
+        return issued.CopyWithPrivateKey(leafKey);
     }
 }
