@@ -57,6 +57,12 @@ internal sealed class Http3StreamConnection(Http3Session session, string scheme,
     /// <summary>The most <c>DATA</c> payload bytes one read off the stream takes.</summary>
     internal const int DataBufferLength = 16 * 1024;
 
+    /// <summary>
+    /// The most body bytes one write to the QUIC stream carries, as curl's 64 KiB upload buffer
+    /// does: between two writes the stream can learn that the server stopped reading (BL-6402).
+    /// </summary>
+    internal const int UploadSliceLength = 64 * 1024;
+
     private readonly byte[] dataBuffer = new byte[DataBufferLength];
 
     private readonly Queue<ReadOnlyMemory<byte>> received = new();
@@ -90,6 +96,27 @@ internal sealed class Http3StreamConnection(Http3Session session, string scheme,
     /// body writer then sends no further piece, and the request is not ended.
     /// </summary>
     internal bool IsUploadStopped => StopsUploadAtErrorStatus && isErrorStatusReceived;
+
+    /// <summary>
+    /// Gets whether the server asked the stream to stop sending (STOP_SENDING) while the body went
+    /// out: the body writer sends no further piece, and the stream is not ended again (BL-6402).
+    /// </summary>
+    internal bool IsUploadStoppedByServer { get; private set; }
+
+    /// <summary>Gets how many body bytes the server's STOP_SENDING kept from going out.</summary>
+    internal long BodyBytesNotSent { get; private set; }
+
+    /// <summary>
+    /// Takes the count of body bytes the server's STOP_SENDING kept from going out in the write
+    /// just made, so the body writer does not count them as sent.
+    /// </summary>
+    /// <returns>The bytes not sent, 0 when the write went out whole.</returns>
+    internal long TakeBodyBytesNotSent()
+    {
+        long notSent = BodyBytesNotSent;
+        BodyBytesNotSent = 0;
+        return notSent;
+    }
 
     /// <summary>Gets a value indicating that QUIC traffic is always encrypted.</summary>
     public bool IsSecure => true;
@@ -157,7 +184,7 @@ internal sealed class Http3StreamConnection(Http3Session session, string scheme,
     /// <exception cref="HttpTransferException">The connection was lost (the connection's own exit code).</exception>
     public async ValueTask EndRequestAsync(CancellationToken cancellationToken)
     {
-        if (isRequestEnded || IsUploadStopped)
+        if (isRequestEnded || IsUploadStopped || IsUploadStoppedByServer)
         {
             return;
         }
@@ -338,8 +365,28 @@ internal sealed class Http3StreamConnection(Http3Session session, string scheme,
 
         bodyBytesSent += data.Length;
         bool isLast = bodyBytesSent == bodyLength;
-        await WriteOnStreamAsync(() => request!.SendDataAsync(data, isLast, cancellationToken)).ConfigureAwait(false);
-        frameLog.FrameSent("DATA", request!.StreamId, data.Length);
+        ReadOnlyMemory<byte> remaining = data;
+        while (!remaining.IsEmpty)
+        {
+            ReadOnlyMemory<byte> slice = remaining[..Math.Min(remaining.Length, UploadSliceLength)];
+            remaining = remaining[slice.Length..];
+            bool endsRequest = isLast && remaining.IsEmpty;
+            try
+            {
+                await WriteOnStreamAsync(() => request!.SendDataAsync(slice, endsRequest, cancellationToken)).ConfigureAwait(false);
+            }
+            catch (MultiplexedStreamResetException)
+            {
+                // The server asked this stream to stop sending (STOP_SENDING): curl 8.23.0 stops the upload there (BL-6402).
+                IsUploadStoppedByServer = true;
+                BodyBytesNotSent += slice.Length + remaining.Length;
+                isRequestEnded = true;
+                return;
+            }
+
+            frameLog.FrameSent("DATA", request!.StreamId, slice.Length);
+        }
+
         isRequestEnded = isLast;
     }
 
