@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Engine/Curl.Engine.UnitTests/MultiCallbackQueueTests.cs]
 requirement: none
 created: 2026-12-05
-completed:
+completed: 2026-12-05
 ---
 # BL-6418 — Fix flaky CI test Run_MoreCallersOnThePoolThanItHasThreads on Windows
 
@@ -25,12 +25,16 @@ BL-6298 (28b8227d47) already replaced a wall-clock limit with this event check, 
 
 ## Acceptance criteria
 
-- [ ] The test asserts that every perform ran, and no longer requires a CooperativeBlocking adjustment event.
-- [ ] The test still fails if `MultiCallbackQueue` blocks pool threads in a way the pool cannot see (re-introduce the BL-6294 bug by hand, see it fail, revert; record it in the Log).
-- [ ] 20 consecutive local runs of the test pass (`dotnet test Transfer/Engine/Curl.Engine.UnitTests --filter "FullyQualifiedName~Run_MoreCallersOnThePoolThanItHasThreads"`).
+- [x] The test asserts that every perform ran, and no longer requires a CooperativeBlocking adjustment event.
+- [x] The test still fails if `MultiCallbackQueue` blocks pool threads in a way the pool cannot see (re-introduce the BL-6294 bug by hand, see it fail, revert; record it in the Log).
+- [x] 20 consecutive local runs of the test pass (`dotnet test Transfer/Engine/Curl.Engine.UnitTests --filter "FullyQualifiedName~Run_MoreCallersOnThePoolThanItHasThreads"`).
 
 ## Notes
 
 ## Log
 
+- 2026-12-05: Removed the CooperativeBlocking event listener and its assertion; the test asserts all 132 callers blocked at once within 30 s (StarvedCallers raised 16 to 100 so a starvation-only pool cannot make it) and every perform ran. Re-introduced the BL-6294 bug by hand (Thread.Sleep polling wait in WaitUntilRun): failed "only 59 of 132 callers were blocked in the queue at once"; reverted. 20 consecutive runs passed.
+
 - 2026-12-05: Created.
+- 2026-12-05: Backlog -> Doing. Criteria at claim: 6acd285d 4454ced1 736aef31.
+- 2026-12-05: Doing -> Done. Test asserts the outcome (all callers blocked, every perform ran), not the pool heuristic
