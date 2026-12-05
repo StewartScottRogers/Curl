@@ -1,0 +1,14 @@
+{
+  "platform": "macOS",
+  "commit": "405698a31ef56d49074e16a54fdcaf4b99bf3fbf",
+  "runUrl": "https://github.com/StewartScottRogers/Curl/actions/runs/47577213627",
+  "measuredAt": "2026-12-05T22:59:36Z",
+  "resultFiles": 248,
+  "projects": 10,
+  "passed": 84,
+  "failed": 1,
+  "notRun": 24,
+  "failedTests": [
+    "curl.networking.integrationtests: DialAsync_ToAPortNothingListensOn_ThrowsNamingTheEphemeralLocalPort"
+  ]
+}

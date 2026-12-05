@@ -1,0 +1,3264 @@
+{
+  "generated": "2026-12-04T10:50:54Z",
+  "target": "8.23.0",
+  "newest": "8.23.0",
+  "latest": {
+    "stamp": "2026-12-04_0234",
+    "commit": "c86c45ff18ee8aad419fdca7e624160b98e90b96",
+    "platform": "macos",
+    "targetVersion": "8.23.0",
+    "newestVersion": "8.23.0",
+    "areas": {
+      "options": {
+        "x": 566,
+        "y": 566
+      },
+      "protocols": {
+        "x": 27,
+        "y": 27
+      },
+      "features": {
+        "x": 20,
+        "y": 20
+      },
+      "writeout": {
+        "x": 138,
+        "y": 138
+      },
+      "exitcodes": {
+        "x": 259,
+        "y": 259
+      },
+      "environment": {
+        "x": 33,
+        "y": 33
+      },
+      "behaviour": {
+        "x": 1934,
+        "y": 1934
+      }
+    },
+    "overall": {
+      "x": 2977,
+      "y": 2977
+    },
+    "newest": {
+      "x": 2977,
+      "y": 2977
+    }
+  },
+  "platforms": {
+    "windows": {
+      "stamp": "2026-12-03_2150",
+      "commit": "0712f7e8ee18adbda14aa1339966430dfc59440f",
+      "platform": "windows",
+      "targetVersion": "8.23.0",
+      "newestVersion": "8.23.0",
+      "areas": {
+        "options": {
+          "x": 562,
+          "y": 562
+        },
+        "protocols": {
+          "x": 27,
+          "y": 27
+        },
+        "features": {
+          "x": 18,
+          "y": 18
+        },
+        "writeout": {
+          "x": 138,
+          "y": 138
+        },
+        "exitcodes": {
+          "x": 259,
+          "y": 259
+        },
+        "environment": {
+          "x": 39,
+          "y": 39
+        },
+        "behaviour": {
+          "x": 1898,
+          "y": 1898
+        }
+      },
+      "overall": {
+        "x": 2941,
+        "y": 2941
+      },
+      "newest": {
+        "x": 2941,
+        "y": 2941
+      }
+    },
+    "linux": {
+      "stamp": "2026-12-04_0119",
+      "commit": "c86c45ff18ee8aad419fdca7e624160b98e90b96",
+      "platform": "linux",
+      "targetVersion": "8.23.0",
+      "newestVersion": "8.23.0",
+      "areas": {
+        "options": {
+          "x": 566,
+          "y": 566
+        },
+        "protocols": {
+          "x": 27,
+          "y": 27
+        },
+        "features": {
+          "x": 20,
+          "y": 20
+        },
+        "writeout": {
+          "x": 138,
+          "y": 138
+        },
+        "exitcodes": {
+          "x": 259,
+          "y": 259
+        },
+        "environment": {
+          "x": 33,
+          "y": 33
+        },
+        "behaviour": {
+          "x": 1934,
+          "y": 1934
+        }
+      },
+      "overall": {
+        "x": 2977,
+        "y": 2977
+      },
+      "newest": {
+        "x": 2977,
+        "y": 2977
+      }
+    },
+    "macos": {
+      "stamp": "2026-12-04_0234",
+      "commit": "c86c45ff18ee8aad419fdca7e624160b98e90b96",
+      "platform": "macos",
+      "targetVersion": "8.23.0",
+      "newestVersion": "8.23.0",
+      "areas": {
+        "options": {
+          "x": 566,
+          "y": 566
+        },
+        "protocols": {
+          "x": 27,
+          "y": 27
+        },
+        "features": {
+          "x": 20,
+          "y": 20
+        },
+        "writeout": {
+          "x": 138,
+          "y": 138
+        },
+        "exitcodes": {
+          "x": 259,
+          "y": 259
+        },
+        "environment": {
+          "x": 33,
+          "y": 33
+        },
+        "behaviour": {
+          "x": 1934,
+          "y": 1934
+        }
+      },
+      "overall": {
+        "x": 2977,
+        "y": 2977
+      },
+      "newest": {
+        "x": 2977,
+        "y": 2977
+      }
+    }
+  },
+  "lowest": {
+    "platform": "windows",
+    "stamp": "2026-12-03_2150",
+    "x": 2941,
+    "y": 2941
+  },
+  "history": [
+    {
+      "stamp": "2026-10-08_1640",
+      "commit": "0fcab8154bc9edd94631a50dfe69b45e56103d61",
+      "platform": "windows",
+      "targetVersion": "8.21.0",
+      "newestVersion": "8.21.0",
+      "areas": {
+        "options": {
+          "x": 567,
+          "y": 573
+        },
+        "protocols": {
+          "x": 27,
+          "y": 29
+        },
+        "features": {
+          "x": 16,
+          "y": 23
+        },
+        "writeout": {
+          "x": 138,
+          "y": 138
+        },
+        "exitcodes": {
+          "x": 259,
+          "y": 259
+        },
+        "environment": {
+          "x": 24,
+          "y": 42
+        },
+        "behaviour": {
+          "x": 578,
+          "y": 1326
+        }
+      },
+      "overall": {
+        "x": 1609,
+        "y": 2390
+      },
+      "newest": {
+        "x": 1609,
+        "y": 2390
+      }
+    },
+    {
+      "stamp": "2026-10-08_2029",
+      "commit": "6383c57058094f578fbb0580b9eea86f7c54cca1",
+      "platform": "windows",
+      "targetVersion": "8.21.0",
+      "newestVersion": "8.22.0",
+      "areas": {
+        "options": {
+          "x": 567,
+          "y": 573
+        },
+        "protocols": {
+          "x": 27,
+          "y": 29
+        },
+        "features": {
+          "x": 18,
+          "y": 23
+        },
+        "writeout": {
+          "x": 138,
+          "y": 138
+        },
+        "exitcodes": {
+          "x": 259,
+          "y": 259
+        },
+        "environment": {
+          "x": 24,
+          "y": 42
+        },
+        "behaviour": {
+          "x": 651,
+          "y": 1327
+        }
+      },
+      "overall": {
+        "x": 1684,
+        "y": 2391
+      },
+      "newest": {
+        "x": 1684,
+        "y": 2391
+      }
+    },
+    {
+      "stamp": "2026-10-10_0657",
+      "commit": "124a991e4e94f00b7f2601b719f980e202d0c231",
+      "platform": "windows",
+      "targetVersion": "8.21.0",
+      "newestVersion": "8.22.0",
+      "areas": {
+        "options": {
+          "x": 568,
+          "y": 573
+        },
+        "protocols": {
+          "x": 27,
+          "y": 27
+        },
+        "features": {
+          "x": 18,
+          "y": 18
+        },
+        "writeout": {
+          "x": 138,
+          "y": 138
+        },
+        "exitcodes": {
+          "x": 259,
+          "y": 259
+        },
+        "environment": {
+          "x": 24,
+          "y": 42
+        },
+        "behaviour": {
+          "x": 1042,
+          "y": 1402
+        }
+      },
+      "overall": {
+        "x": 2076,
+        "y": 2459
+      },
+      "newest": {
+        "x": 2076,
+        "y": 2459
+      }
+    },
+    {
+      "stamp": "2026-10-11_0936",
+      "commit": "73b24de56af52ce71fbb11463260368249d462e3",
+      "platform": "windows",
+      "targetVersion": "8.21.0",
+      "newestVersion": "8.22.0",
+      "areas": {
+        "options": {
+          "x": 568,
+          "y": 568
+        },
+        "protocols": {
+          "x": 27,
+          "y": 27
+        },
+        "features": {
+          "x": 18,
+          "y": 18
+        },
+        "writeout": {
+          "x": 138,
+          "y": 138
+        },
+        "exitcodes": {
+          "x": 259,
+          "y": 259
+        },
+        "environment": {
+          "x": 24,
+          "y": 42
+        },
+        "behaviour": {
+          "x": 1218,
+          "y": 1394
+        }
+      },
+      "overall": {
+        "x": 2252,
+        "y": 2446
+      },
+      "newest": {
+        "x": 2252,
+        "y": 2446
+      }
+    },
+    {
+      "stamp": "2026-10-11_1950",
+      "commit": "9271d48eed05c110220206d6996edd11ecccf1d5",
+      "platform": "windows",
+      "targetVersion": "8.21.0",
+      "newestVersion": "8.22.0",
+      "areas": {
+        "options": {
+          "x": 568,
+          "y": 568
+        },
+        "protocols": {
+          "x": 27,
+          "y": 27
+        },
+        "features": {
+          "x": 18,
+          "y": 18
+        },
+        "writeout": {
+          "x": 138,
+          "y": 138
+        },
+        "exitcodes": {
+          "x": 259,
+          "y": 259
+        },
+        "environment": {
+          "x": 24,
+          "y": 42
+        },
+        "behaviour": {
+          "x": 1241,
+          "y": 1394
+        }
+      },
+      "overall": {
+        "x": 2275,
+        "y": 2446
+      },
+      "newest": {
+        "x": 2275,
+        "y": 2446
+      }
+    },
+    {
+      "stamp": "2026-10-12_0951",
+      "commit": "6e0e22221eb6c219fb70e6d9d9ddf0732717879a",
+      "platform": "windows",
+      "targetVersion": "8.21.0",
+      "newestVersion": "8.22.0",
+      "areas": {
+        "options": {
+          "x": 568,
+          "y": 568
+        },
+        "protocols": {
+          "x": 27,
+          "y": 27
+        },
+        "features": {
+          "x": 18,
+          "y": 18
+        },
+        "writeout": {
+          "x": 138,
+          "y": 138
+        },
+        "exitcodes": {
+          "x": 259,
+          "y": 259
+        },
+        "environment": {
+          "x": 37,
+          "y": 39
+        },
+        "behaviour": {
+          "x": 1240,
+          "y": 1394
+        }
+      },
+      "overall": {
+        "x": 2287,
+        "y": 2443
+      },
+      "newest": {
+        "x": 2287,
+        "y": 2443
+      }
+    },
+    {
+      "stamp": "2026-10-12_2042",
+      "commit": "7851aca9b37fbcc5b3c59186942d0fefd00f04ac",
+      "platform": "windows",
+      "targetVersion": "8.21.0",
+      "newestVersion": "8.22.0",
+      "areas": {
+        "options": {
+          "x": 568,
+          "y": 568
+        },
+        "protocols": {
+          "x": 27,
+          "y": 27
+        },
+        "features": {
+          "x": 18,
+          "y": 18
+        },
+        "writeout": {
+          "x": 138,
+          "y": 138
+        },
+        "exitcodes": {
+          "x": 259,
+          "y": 259
+        },
+        "environment": {
+          "x": 39,
+          "y": 39
+        },
+        "behaviour": {
+          "x": 1241,
+          "y": 1394
+        }
+      },
+      "overall": {
+        "x": 2290,
+        "y": 2443
+      },
+      "newest": {
+        "x": 2290,
+        "y": 2443
+      }
+    },
+    {
+      "stamp": "2026-10-13_1406",
+      "commit": "ea349cba55ff1071102d656cf71828453b0b36c5",
+      "platform": "windows",
+      "targetVersion": "8.22.0",
+      "newestVersion": "8.22.0",
+      "areas": {
+        "options": {
+          "x": 576,
+          "y": 576
+        },
+        "protocols": {
+          "x": 27,
+          "y": 27
+        },
+        "features": {
+          "x": 18,
+          "y": 18
+        },
+        "writeout": {
+          "x": 138,
+          "y": 138
+        },
+        "exitcodes": {
+          "x": 259,
+          "y": 259
+        },
+        "environment": {
+          "x": 39,
+          "y": 39
+        },
+        "behaviour": {
+          "x": 1250,
+          "y": 1417
+        }
+      },
+      "overall": {
+        "x": 2307,
+        "y": 2474
+      },
+      "newest": {
+        "x": 2307,
+        "y": 2474
+      }
+    },
+    {
+      "stamp": "2026-10-14_0904",
+      "commit": "9ffb1cb168b2bd7e9b4c356afb7614996d61993f",
+      "platform": "windows",
+      "targetVersion": "8.22.0",
+      "newestVersion": "8.22.0",
+      "areas": {
+        "options": {
+          "x": 568,
+          "y": 576
+        },
+        "protocols": {
+          "x": 27,
+          "y": 27
+        },
+        "features": {
+          "x": 18,
+          "y": 18
+        },
+        "writeout": {
+          "x": 138,
+          "y": 138
+        },
+        "exitcodes": {
+          "x": 259,
+          "y": 259
+        },
+        "environment": {
+          "x": 39,
+          "y": 39
+        },
+        "behaviour": {
+          "x": 1271,
+          "y": 1387
+        }
+      },
+      "overall": {
+        "x": 2320,
+        "y": 2444
+      },
+      "newest": {
+        "x": 2320,
+        "y": 2444
+      }
+    },
+    {
+      "stamp": "2026-10-15_0304",
+      "commit": "6840229aa577fb1a017a9eafc5f0d758db124387",
+      "platform": "windows",
+      "targetVersion": "8.22.0",
+      "newestVersion": "8.22.0",
+      "areas": {
+        "options": {
+          "x": 568,
+          "y": 568
+        },
+        "protocols": {
+          "x": 27,
+          "y": 27
+        },
+        "features": {
+          "x": 18,
+          "y": 18
+        },
+        "writeout": {
+          "x": 138,
+          "y": 138
+        },
+        "exitcodes": {
+          "x": 259,
+          "y": 259
+        },
+        "environment": {
+          "x": 39,
+          "y": 39
+        },
+        "behaviour": {
+          "x": 1390,
+          "y": 1427
+        }
+      },
+      "overall": {
+        "x": 2439,
+        "y": 2476
+      },
+      "newest": {
+        "x": 2439,
+        "y": 2476
+      }
+    },
+    {
+      "stamp": "2026-10-15_0543",
+      "commit": "433a1953297ac88e63b8a711cf293bfb54f6e77a",
+      "platform": "windows",
+      "targetVersion": "8.22.0",
+      "newestVersion": "8.22.0",
+      "areas": {
+        "options": {
+          "x": 568,
+          "y": 568
+        },
+        "protocols": {
+          "x": 27,
+          "y": 27
+        },
+        "features": {
+          "x": 18,
+          "y": 18
+        },
+        "writeout": {
+          "x": 138,
+          "y": 138
+        },
+        "exitcodes": {
+          "x": 259,
+          "y": 259
+        },
+        "environment": {
+          "x": 39,
+          "y": 39
+        },
+        "behaviour": {
+          "x": 1396,
+          "y": 1427
+        }
+      },
+      "overall": {
+        "x": 2445,
+        "y": 2476
+      },
+      "newest": {
+        "x": 2445,
+        "y": 2476
+      }
+    },
+    {
+      "stamp": "2026-10-15_0751",
+      "commit": "a62a7149d175dc43fac44407f9ba228fbef0947f",
+      "platform": "windows",
+      "targetVersion": "8.22.0",
+      "newestVersion": "8.22.0",
+      "areas": {
+        "options": {
+          "x": 568,
+          "y": 568
+        },
+        "protocols": {
+          "x": 27,
+          "y": 27
+        },
+        "features": {
+          "x": 18,
+          "y": 18
+        },
+        "writeout": {
+          "x": 138,
+          "y": 138
+        },
+        "exitcodes": {
+          "x": 259,
+          "y": 259
+        },
+        "environment": {
+          "x": 39,
+          "y": 39
+        },
+        "behaviour": {
+          "x": 1396,
+          "y": 1427
+        }
+      },
+      "overall": {
+        "x": 2445,
+        "y": 2476
+      },
+      "newest": {
+        "x": 2445,
+        "y": 2476
+      }
+    },
+    {
+      "stamp": "2026-10-15_0751",
+      "commit": "a62a7149d175dc43fac44407f9ba228fbef0947f",
+      "platform": "linux",
+      "targetVersion": "8.22.0",
+      "newestVersion": "8.22.0",
+      "areas": {
+        "options": {
+          "x": 565,
+          "y": 568
+        },
+        "protocols": {
+          "x": 27,
+          "y": 29
+        },
+        "features": {
+          "x": 19,
+          "y": 22
+        },
+        "writeout": {
+          "x": 138,
+          "y": 138
+        },
+        "exitcodes": {
+          "x": 259,
+          "y": 259
+        },
+        "environment": {
+          "x": 28,
+          "y": 33
+        },
+        "behaviour": {
+          "x": 1408,
+          "y": 1445
+        }
+      },
+      "overall": {
+        "x": 2444,
+        "y": 2494
+      },
+      "newest": {
+        "x": 2444,
+        "y": 2494
+      }
+    },
+    {
+      "stamp": "2026-10-15_0751",
+      "commit": "a62a7149d175dc43fac44407f9ba228fbef0947f",
+      "platform": "macos",
+      "targetVersion": "8.22.0",
+      "newestVersion": "8.22.0",
+      "areas": {
+        "options": {
+          "x": 565,
+          "y": 568
+        },
+        "protocols": {
+          "x": 25,
+          "y": 29
+        },
+        "features": {
+          "x": 19,
+          "y": 22
+        },
+        "writeout": {
+          "x": 138,
+          "y": 138
+        },
+        "exitcodes": {
+          "x": 259,
+          "y": 259
+        },
+        "environment": {
+          "x": 28,
+          "y": 33
+        },
+        "behaviour": {
+          "x": 1407,
+          "y": 1445
+        }
+      },
+      "overall": {
+        "x": 2441,
+        "y": 2494
+      },
+      "newest": {
+        "x": 2441,
+        "y": 2494
+      }
+    },
+    {
+      "stamp": "2026-10-15_1657",
+      "commit": "adf07bc2bf2b55cd554c8fe52b7a24ddf3d0eba0",
+      "platform": "windows",
+      "targetVersion": "8.22.0",
+      "newestVersion": "8.22.0",
+      "areas": {
+        "options": {
+          "x": 568,
+          "y": 568
+        },
+        "protocols": {
+          "x": 27,
+          "y": 27
+        },
+        "features": {
+          "x": 18,
+          "y": 18
+        },
+        "writeout": {
+          "x": 138,
+          "y": 138
+        },
+        "exitcodes": {
+          "x": 259,
+          "y": 259
+        },
+        "environment": {
+          "x": 39,
+          "y": 39
+        },
+        "behaviour": {
+          "x": 1396,
+          "y": 1427
+        }
+      },
+      "overall": {
+        "x": 2445,
+        "y": 2476
+      },
+      "newest": {
+        "x": 2445,
+        "y": 2476
+      }
+    },
+    {
+      "stamp": "2026-10-15_1657",
+      "commit": "adf07bc2bf2b55cd554c8fe52b7a24ddf3d0eba0",
+      "platform": "linux",
+      "targetVersion": "8.22.0",
+      "newestVersion": "8.22.0",
+      "areas": {
+        "options": {
+          "x": 567,
+          "y": 568
+        },
+        "protocols": {
+          "x": 27,
+          "y": 27
+        },
+        "features": {
+          "x": 20,
+          "y": 20
+        },
+        "writeout": {
+          "x": 138,
+          "y": 138
+        },
+        "exitcodes": {
+          "x": 259,
+          "y": 259
+        },
+        "environment": {
+          "x": 28,
+          "y": 33
+        },
+        "behaviour": {
+          "x": 1410,
+          "y": 1445
+        }
+      },
+      "overall": {
+        "x": 2449,
+        "y": 2490
+      },
+      "newest": {
+        "x": 2449,
+        "y": 2490
+      }
+    },
+    {
+      "stamp": "2026-10-15_1657",
+      "commit": "adf07bc2bf2b55cd554c8fe52b7a24ddf3d0eba0",
+      "platform": "macos",
+      "targetVersion": "8.22.0",
+      "newestVersion": "8.22.0",
+      "areas": {
+        "options": {
+          "x": 567,
+          "y": 568
+        },
+        "protocols": {
+          "x": 27,
+          "y": 27
+        },
+        "features": {
+          "x": 20,
+          "y": 20
+        },
+        "writeout": {
+          "x": 138,
+          "y": 138
+        },
+        "exitcodes": {
+          "x": 259,
+          "y": 259
+        },
+        "environment": {
+          "x": 28,
+          "y": 33
+        },
+        "behaviour": {
+          "x": 1409,
+          "y": 1445
+        }
+      },
+      "overall": {
+        "x": 2448,
+        "y": 2490
+      },
+      "newest": {
+        "x": 2448,
+        "y": 2490
+      }
+    },
+    {
+      "stamp": "2026-10-17_2225",
+      "commit": "16c54eb486bfa45f682830cb5668cf6d79ec2259",
+      "platform": "windows",
+      "targetVersion": "8.22.0",
+      "newestVersion": "8.22.0",
+      "areas": {
+        "options": {
+          "x": 568,
+          "y": 568
+        },
+        "protocols": {
+          "x": 27,
+          "y": 27
+        },
+        "features": {
+          "x": 18,
+          "y": 18
+        },
+        "writeout": {
+          "x": 138,
+          "y": 138
+        },
+        "exitcodes": {
+          "x": 259,
+          "y": 259
+        },
+        "environment": {
+          "x": 39,
+          "y": 39
+        },
+        "behaviour": {
+          "x": 1396,
+          "y": 1427
+        }
+      },
+      "overall": {
+        "x": 2445,
+        "y": 2476
+      },
+      "newest": {
+        "x": 2445,
+        "y": 2476
+      }
+    },
+    {
+      "stamp": "2026-10-17_2225",
+      "commit": "16c54eb486bfa45f682830cb5668cf6d79ec2259",
+      "platform": "linux",
+      "targetVersion": "8.22.0",
+      "newestVersion": "8.22.0",
+      "areas": {
+        "options": {
+          "x": 567,
+          "y": 568
+        },
+        "protocols": {
+          "x": 27,
+          "y": 27
+        },
+        "features": {
+          "x": 20,
+          "y": 20
+        },
+        "writeout": {
+          "x": 138,
+          "y": 138
+        },
+        "exitcodes": {
+          "x": 259,
+          "y": 259
+        },
+        "environment": {
+          "x": 28,
+          "y": 33
+        },
+        "behaviour": {
+          "x": 1410,
+          "y": 1443
+        }
+      },
+      "overall": {
+        "x": 2449,
+        "y": 2488
+      },
+      "newest": {
+        "x": 2449,
+        "y": 2488
+      }
+    },
+    {
+      "stamp": "2026-10-17_2225",
+      "commit": "16c54eb486bfa45f682830cb5668cf6d79ec2259",
+      "platform": "macos",
+      "targetVersion": "8.22.0",
+      "newestVersion": "8.22.0",
+      "areas": {
+        "options": {
+          "x": 567,
+          "y": 568
+        },
+        "protocols": {
+          "x": 27,
+          "y": 27
+        },
+        "features": {
+          "x": 20,
+          "y": 20
+        },
+        "writeout": {
+          "x": 138,
+          "y": 138
+        },
+        "exitcodes": {
+          "x": 259,
+          "y": 259
+        },
+        "environment": {
+          "x": 28,
+          "y": 33
+        },
+        "behaviour": {
+          "x": 1410,
+          "y": 1443
+        }
+      },
+      "overall": {
+        "x": 2449,
+        "y": 2488
+      },
+      "newest": {
+        "x": 2449,
+        "y": 2488
+      }
+    },
+    {
+      "stamp": "2026-10-19_0804",
+      "commit": "9c855201763179a9c6ee85d89fa601d455b981ec",
+      "platform": "windows",
+      "targetVersion": "8.22.0",
+      "newestVersion": "8.22.0",
+      "areas": {
+        "options": {
+          "x": 568,
+          "y": 568
+        },
+        "protocols": {
+          "x": 27,
+          "y": 27
+        },
+        "features": {
+          "x": 18,
+          "y": 18
+        },
+        "writeout": {
+          "x": 138,
+          "y": 138
+        },
+        "exitcodes": {
+          "x": 259,
+          "y": 259
+        },
+        "environment": {
+          "x": 39,
+          "y": 39
+        },
+        "behaviour": {
+          "x": 1404,
+          "y": 1436
+        }
+      },
+      "overall": {
+        "x": 2453,
+        "y": 2485
+      },
+      "newest": {
+        "x": 2453,
+        "y": 2485
+      }
+    },
+    {
+      "stamp": "2026-10-19_0804",
+      "commit": "9c855201763179a9c6ee85d89fa601d455b981ec",
+      "platform": "linux",
+      "targetVersion": "8.22.0",
+      "newestVersion": "8.22.0",
+      "areas": {
+        "options": {
+          "x": 567,
+          "y": 568
+        },
+        "protocols": {
+          "x": 27,
+          "y": 27
+        },
+        "features": {
+          "x": 20,
+          "y": 20
+        },
+        "writeout": {
+          "x": 138,
+          "y": 138
+        },
+        "exitcodes": {
+          "x": 259,
+          "y": 259
+        },
+        "environment": {
+          "x": 30,
+          "y": 33
+        },
+        "behaviour": {
+          "x": 1421,
+          "y": 1452
+        }
+      },
+      "overall": {
+        "x": 2462,
+        "y": 2497
+      },
+      "newest": {
+        "x": 2462,
+        "y": 2497
+      }
+    },
+    {
+      "stamp": "2026-10-19_0804",
+      "commit": "9c855201763179a9c6ee85d89fa601d455b981ec",
+      "platform": "macos",
+      "targetVersion": "8.22.0",
+      "newestVersion": "8.22.0",
+      "areas": {
+        "options": {
+          "x": 567,
+          "y": 568
+        },
+        "protocols": {
+          "x": 27,
+          "y": 27
+        },
+        "features": {
+          "x": 20,
+          "y": 20
+        },
+        "writeout": {
+          "x": 138,
+          "y": 138
+        },
+        "exitcodes": {
+          "x": 259,
+          "y": 259
+        },
+        "environment": {
+          "x": 30,
+          "y": 33
+        },
+        "behaviour": {
+          "x": 1421,
+          "y": 1452
+        }
+      },
+      "overall": {
+        "x": 2462,
+        "y": 2497
+      },
+      "newest": {
+        "x": 2462,
+        "y": 2497
+      }
+    },
+    {
+      "stamp": "2026-10-19_1329",
+      "commit": "e2e0325cb16a50de45d57fe6eab3a8b22ec41b0a",
+      "platform": "windows",
+      "targetVersion": "8.22.0",
+      "newestVersion": "8.22.0",
+      "areas": {
+        "options": {
+          "x": 568,
+          "y": 568
+        },
+        "protocols": {
+          "x": 27,
+          "y": 27
+        },
+        "features": {
+          "x": 18,
+          "y": 18
+        },
+        "writeout": {
+          "x": 138,
+          "y": 138
+        },
+        "exitcodes": {
+          "x": 259,
+          "y": 259
+        },
+        "environment": {
+          "x": 39,
+          "y": 39
+        },
+        "behaviour": {
+          "x": 1405,
+          "y": 1436
+        }
+      },
+      "overall": {
+        "x": 2454,
+        "y": 2485
+      },
+      "newest": {
+        "x": 2454,
+        "y": 2485
+      }
+    },
+    {
+      "stamp": "2026-10-19_1329",
+      "commit": "e2e0325cb16a50de45d57fe6eab3a8b22ec41b0a",
+      "platform": "linux",
+      "targetVersion": "8.22.0",
+      "newestVersion": "8.22.0",
+      "areas": {
+        "options": {
+          "x": 568,
+          "y": 568
+        },
+        "protocols": {
+          "x": 27,
+          "y": 27
+        },
+        "features": {
+          "x": 20,
+          "y": 20
+        },
+        "writeout": {
+          "x": 138,
+          "y": 138
+        },
+        "exitcodes": {
+          "x": 259,
+          "y": 259
+        },
+        "environment": {
+          "x": 33,
+          "y": 33
+        },
+        "behaviour": {
+          "x": 1421,
+          "y": 1452
+        }
+      },
+      "overall": {
+        "x": 2466,
+        "y": 2497
+      },
+      "newest": {
+        "x": 2466,
+        "y": 2497
+      }
+    },
+    {
+      "stamp": "2026-10-19_1329",
+      "commit": "e2e0325cb16a50de45d57fe6eab3a8b22ec41b0a",
+      "platform": "macos",
+      "targetVersion": "8.22.0",
+      "newestVersion": "8.22.0",
+      "areas": {
+        "options": {
+          "x": 568,
+          "y": 568
+        },
+        "protocols": {
+          "x": 27,
+          "y": 27
+        },
+        "features": {
+          "x": 20,
+          "y": 20
+        },
+        "writeout": {
+          "x": 138,
+          "y": 138
+        },
+        "exitcodes": {
+          "x": 259,
+          "y": 259
+        },
+        "environment": {
+          "x": 33,
+          "y": 33
+        },
+        "behaviour": {
+          "x": 1421,
+          "y": 1452
+        }
+      },
+      "overall": {
+        "x": 2466,
+        "y": 2497
+      },
+      "newest": {
+        "x": 2466,
+        "y": 2497
+      }
+    },
+    {
+      "stamp": "2026-10-22_0148",
+      "commit": "9732950621848913b8949764f9e83d207d2bfa80",
+      "platform": "windows",
+      "targetVersion": "8.22.0",
+      "newestVersion": "8.22.0",
+      "areas": {
+        "options": {
+          "x": 568,
+          "y": 568
+        },
+        "protocols": {
+          "x": 27,
+          "y": 27
+        },
+        "features": {
+          "x": 18,
+          "y": 18
+        },
+        "writeout": {
+          "x": 138,
+          "y": 138
+        },
+        "exitcodes": {
+          "x": 259,
+          "y": 259
+        },
+        "environment": {
+          "x": 39,
+          "y": 39
+        },
+        "behaviour": {
+          "x": 1422,
+          "y": 1452
+        }
+      },
+      "overall": {
+        "x": 2471,
+        "y": 2501
+      },
+      "newest": {
+        "x": 2471,
+        "y": 2501
+      }
+    },
+    {
+      "stamp": "2026-10-22_0148",
+      "commit": "9732950621848913b8949764f9e83d207d2bfa80",
+      "platform": "linux",
+      "targetVersion": "8.22.0",
+      "newestVersion": "8.22.0",
+      "areas": {
+        "options": {
+          "x": 568,
+          "y": 568
+        },
+        "protocols": {
+          "x": 27,
+          "y": 27
+        },
+        "features": {
+          "x": 20,
+          "y": 20
+        },
+        "writeout": {
+          "x": 138,
+          "y": 138
+        },
+        "exitcodes": {
+          "x": 259,
+          "y": 259
+        },
+        "environment": {
+          "x": 33,
+          "y": 33
+        },
+        "behaviour": {
+          "x": 1458,
+          "y": 1488
+        }
+      },
+      "overall": {
+        "x": 2503,
+        "y": 2533
+      },
+      "newest": {
+        "x": 2503,
+        "y": 2533
+      }
+    },
+    {
+      "stamp": "2026-10-22_0148",
+      "commit": "9732950621848913b8949764f9e83d207d2bfa80",
+      "platform": "macos",
+      "targetVersion": "8.22.0",
+      "newestVersion": "8.22.0",
+      "areas": {
+        "options": {
+          "x": 568,
+          "y": 568
+        },
+        "protocols": {
+          "x": 27,
+          "y": 27
+        },
+        "features": {
+          "x": 20,
+          "y": 20
+        },
+        "writeout": {
+          "x": 138,
+          "y": 138
+        },
+        "exitcodes": {
+          "x": 259,
+          "y": 259
+        },
+        "environment": {
+          "x": 33,
+          "y": 33
+        },
+        "behaviour": {
+          "x": 1458,
+          "y": 1488
+        }
+      },
+      "overall": {
+        "x": 2503,
+        "y": 2533
+      },
+      "newest": {
+        "x": 2503,
+        "y": 2533
+      }
+    },
+    {
+      "stamp": "2026-10-23_1637",
+      "commit": "fc447fc533b6662427f12bb402bd4b93cee2889f",
+      "platform": "windows",
+      "targetVersion": "8.22.0",
+      "newestVersion": "8.22.0",
+      "areas": {
+        "options": {
+          "x": 564,
+          "y": 568
+        },
+        "protocols": {
+          "x": 27,
+          "y": 27
+        },
+        "features": {
+          "x": 18,
+          "y": 19
+        },
+        "writeout": {
+          "x": 138,
+          "y": 138
+        },
+        "exitcodes": {
+          "x": 259,
+          "y": 259
+        },
+        "environment": {
+          "x": 39,
+          "y": 39
+        },
+        "behaviour": {
+          "x": 1456,
+          "y": 1457
+        }
+      },
+      "overall": {
+        "x": 2501,
+        "y": 2507
+      },
+      "newest": {
+        "x": 2501,
+        "y": 2507
+      }
+    },
+    {
+      "stamp": "2026-10-23_1637",
+      "commit": "fc447fc533b6662427f12bb402bd4b93cee2889f",
+      "platform": "linux",
+      "targetVersion": "8.22.0",
+      "newestVersion": "8.22.0",
+      "areas": {
+        "options": {
+          "x": 568,
+          "y": 568
+        },
+        "protocols": {
+          "x": 27,
+          "y": 27
+        },
+        "features": {
+          "x": 20,
+          "y": 20
+        },
+        "writeout": {
+          "x": 138,
+          "y": 138
+        },
+        "exitcodes": {
+          "x": 259,
+          "y": 259
+        },
+        "environment": {
+          "x": 33,
+          "y": 33
+        },
+        "behaviour": {
+          "x": 1488,
+          "y": 1488
+        }
+      },
+      "overall": {
+        "x": 2533,
+        "y": 2533
+      },
+      "newest": {
+        "x": 2533,
+        "y": 2533
+      }
+    },
+    {
+      "stamp": "2026-10-23_1637",
+      "commit": "fc447fc533b6662427f12bb402bd4b93cee2889f",
+      "platform": "macos",
+      "targetVersion": "8.22.0",
+      "newestVersion": "8.22.0",
+      "areas": {
+        "options": {
+          "x": 568,
+          "y": 568
+        },
+        "protocols": {
+          "x": 27,
+          "y": 27
+        },
+        "features": {
+          "x": 20,
+          "y": 20
+        },
+        "writeout": {
+          "x": 138,
+          "y": 138
+        },
+        "exitcodes": {
+          "x": 259,
+          "y": 259
+        },
+        "environment": {
+          "x": 33,
+          "y": 33
+        },
+        "behaviour": {
+          "x": 1488,
+          "y": 1488
+        }
+      },
+      "overall": {
+        "x": 2533,
+        "y": 2533
+      },
+      "newest": {
+        "x": 2533,
+        "y": 2533
+      }
+    },
+    {
+      "stamp": "2026-10-25_1542",
+      "commit": "cb96798969fdc083bbbf245bc653f5fc69cb8acf",
+      "platform": "windows",
+      "targetVersion": "8.22.0",
+      "newestVersion": "8.22.0",
+      "areas": {
+        "options": {
+          "x": 564,
+          "y": 564
+        },
+        "protocols": {
+          "x": 27,
+          "y": 27
+        },
+        "features": {
+          "x": 18,
+          "y": 18
+        },
+        "writeout": {
+          "x": 138,
+          "y": 138
+        },
+        "exitcodes": {
+          "x": 259,
+          "y": 259
+        },
+        "environment": {
+          "x": 39,
+          "y": 39
+        },
+        "behaviour": {
+          "x": 1456,
+          "y": 1456
+        }
+      },
+      "overall": {
+        "x": 2501,
+        "y": 2501
+      },
+      "newest": {
+        "x": 2501,
+        "y": 2501
+      }
+    },
+    {
+      "stamp": "2026-10-25_1542",
+      "commit": "cb96798969fdc083bbbf245bc653f5fc69cb8acf",
+      "platform": "linux",
+      "targetVersion": "8.22.0",
+      "newestVersion": "8.22.0",
+      "areas": {
+        "options": {
+          "x": 568,
+          "y": 568
+        },
+        "protocols": {
+          "x": 27,
+          "y": 27
+        },
+        "features": {
+          "x": 20,
+          "y": 20
+        },
+        "writeout": {
+          "x": 138,
+          "y": 138
+        },
+        "exitcodes": {
+          "x": 259,
+          "y": 259
+        },
+        "environment": {
+          "x": 33,
+          "y": 33
+        },
+        "behaviour": {
+          "x": 1488,
+          "y": 1488
+        }
+      },
+      "overall": {
+        "x": 2533,
+        "y": 2533
+      },
+      "newest": {
+        "x": 2533,
+        "y": 2533
+      }
+    },
+    {
+      "stamp": "2026-10-25_1542",
+      "commit": "cb96798969fdc083bbbf245bc653f5fc69cb8acf",
+      "platform": "macos",
+      "targetVersion": "8.22.0",
+      "newestVersion": "8.22.0",
+      "areas": {
+        "options": {
+          "x": 568,
+          "y": 568
+        },
+        "protocols": {
+          "x": 27,
+          "y": 27
+        },
+        "features": {
+          "x": 20,
+          "y": 20
+        },
+        "writeout": {
+          "x": 138,
+          "y": 138
+        },
+        "exitcodes": {
+          "x": 259,
+          "y": 259
+        },
+        "environment": {
+          "x": 33,
+          "y": 33
+        },
+        "behaviour": {
+          "x": 1488,
+          "y": 1488
+        }
+      },
+      "overall": {
+        "x": 2533,
+        "y": 2533
+      },
+      "newest": {
+        "x": 2533,
+        "y": 2533
+      }
+    },
+    {
+      "stamp": "2026-10-30_2103",
+      "commit": "403ec51fe3c380e4b5b914c4b1d1e6e5291492d9",
+      "platform": "windows",
+      "targetVersion": "8.22.0",
+      "newestVersion": "8.22.0",
+      "areas": {
+        "options": {
+          "x": 564,
+          "y": 564
+        },
+        "protocols": {
+          "x": 27,
+          "y": 27
+        },
+        "features": {
+          "x": 18,
+          "y": 18
+        },
+        "writeout": {
+          "x": 138,
+          "y": 138
+        },
+        "exitcodes": {
+          "x": 259,
+          "y": 259
+        },
+        "environment": {
+          "x": 39,
+          "y": 39
+        },
+        "behaviour": {
+          "x": 1452,
+          "y": 1454
+        }
+      },
+      "overall": {
+        "x": 2497,
+        "y": 2499
+      },
+      "newest": {
+        "x": 2497,
+        "y": 2499
+      }
+    },
+    {
+      "stamp": "2026-10-30_2103",
+      "commit": "403ec51fe3c380e4b5b914c4b1d1e6e5291492d9",
+      "platform": "linux",
+      "targetVersion": "8.22.0",
+      "newestVersion": "8.22.0",
+      "areas": {
+        "options": {
+          "x": 568,
+          "y": 568
+        },
+        "protocols": {
+          "x": 27,
+          "y": 27
+        },
+        "features": {
+          "x": 20,
+          "y": 20
+        },
+        "writeout": {
+          "x": 138,
+          "y": 138
+        },
+        "exitcodes": {
+          "x": 259,
+          "y": 259
+        },
+        "environment": {
+          "x": 32,
+          "y": 33
+        },
+        "behaviour": {
+          "x": 1484,
+          "y": 1486
+        }
+      },
+      "overall": {
+        "x": 2528,
+        "y": 2531
+      },
+      "newest": {
+        "x": 2528,
+        "y": 2531
+      }
+    },
+    {
+      "stamp": "2026-10-30_2103",
+      "commit": "403ec51fe3c380e4b5b914c4b1d1e6e5291492d9",
+      "platform": "macos",
+      "targetVersion": "8.22.0",
+      "newestVersion": "8.22.0",
+      "areas": {
+        "options": {
+          "x": 568,
+          "y": 568
+        },
+        "protocols": {
+          "x": 27,
+          "y": 27
+        },
+        "features": {
+          "x": 20,
+          "y": 20
+        },
+        "writeout": {
+          "x": 138,
+          "y": 138
+        },
+        "exitcodes": {
+          "x": 259,
+          "y": 259
+        },
+        "environment": {
+          "x": 33,
+          "y": 33
+        },
+        "behaviour": {
+          "x": 1484,
+          "y": 1486
+        }
+      },
+      "overall": {
+        "x": 2529,
+        "y": 2531
+      },
+      "newest": {
+        "x": 2529,
+        "y": 2531
+      }
+    },
+    {
+      "stamp": "2026-10-31_1828",
+      "commit": "62ac3540122642b04c2ef969cf94bc710b017898",
+      "platform": "windows",
+      "targetVersion": "8.22.0",
+      "newestVersion": "8.22.0",
+      "areas": {
+        "options": {
+          "x": 564,
+          "y": 564
+        },
+        "protocols": {
+          "x": 27,
+          "y": 27
+        },
+        "features": {
+          "x": 18,
+          "y": 18
+        },
+        "writeout": {
+          "x": 138,
+          "y": 138
+        },
+        "exitcodes": {
+          "x": 259,
+          "y": 259
+        },
+        "environment": {
+          "x": 39,
+          "y": 39
+        },
+        "behaviour": {
+          "x": 1454,
+          "y": 1454
+        }
+      },
+      "overall": {
+        "x": 2499,
+        "y": 2499
+      },
+      "newest": {
+        "x": 2499,
+        "y": 2499
+      }
+    },
+    {
+      "stamp": "2026-10-31_1828",
+      "commit": "62ac3540122642b04c2ef969cf94bc710b017898",
+      "platform": "linux",
+      "targetVersion": "8.22.0",
+      "newestVersion": "8.22.0",
+      "areas": {
+        "options": {
+          "x": 568,
+          "y": 568
+        },
+        "protocols": {
+          "x": 27,
+          "y": 27
+        },
+        "features": {
+          "x": 20,
+          "y": 20
+        },
+        "writeout": {
+          "x": 138,
+          "y": 138
+        },
+        "exitcodes": {
+          "x": 259,
+          "y": 259
+        },
+        "environment": {
+          "x": 33,
+          "y": 33
+        },
+        "behaviour": {
+          "x": 1486,
+          "y": 1486
+        }
+      },
+      "overall": {
+        "x": 2531,
+        "y": 2531
+      },
+      "newest": {
+        "x": 2531,
+        "y": 2531
+      }
+    },
+    {
+      "stamp": "2026-10-31_1828",
+      "commit": "62ac3540122642b04c2ef969cf94bc710b017898",
+      "platform": "macos",
+      "targetVersion": "8.22.0",
+      "newestVersion": "8.22.0",
+      "areas": {
+        "options": {
+          "x": 568,
+          "y": 568
+        },
+        "protocols": {
+          "x": 27,
+          "y": 27
+        },
+        "features": {
+          "x": 20,
+          "y": 20
+        },
+        "writeout": {
+          "x": 138,
+          "y": 138
+        },
+        "exitcodes": {
+          "x": 259,
+          "y": 259
+        },
+        "environment": {
+          "x": 33,
+          "y": 33
+        },
+        "behaviour": {
+          "x": 1486,
+          "y": 1486
+        }
+      },
+      "overall": {
+        "x": 2531,
+        "y": 2531
+      },
+      "newest": {
+        "x": 2531,
+        "y": 2531
+      }
+    },
+    {
+      "stamp": "2026-11-02_0859",
+      "commit": "f7a31386f31731c2756408e6aa0a850623540dda",
+      "platform": "windows",
+      "targetVersion": "8.22.0",
+      "newestVersion": "8.22.0",
+      "areas": {
+        "options": {
+          "x": 564,
+          "y": 564
+        },
+        "protocols": {
+          "x": 27,
+          "y": 27
+        },
+        "features": {
+          "x": 18,
+          "y": 18
+        },
+        "writeout": {
+          "x": 138,
+          "y": 138
+        },
+        "exitcodes": {
+          "x": 259,
+          "y": 259
+        },
+        "environment": {
+          "x": 39,
+          "y": 39
+        },
+        "behaviour": {
+          "x": 1454,
+          "y": 1454
+        }
+      },
+      "overall": {
+        "x": 2499,
+        "y": 2499
+      },
+      "newest": {
+        "x": 2499,
+        "y": 2499
+      }
+    },
+    {
+      "stamp": "2026-11-02_0859",
+      "commit": "f7a31386f31731c2756408e6aa0a850623540dda",
+      "platform": "linux",
+      "targetVersion": "8.22.0",
+      "newestVersion": "8.22.0",
+      "areas": {
+        "options": {
+          "x": 568,
+          "y": 568
+        },
+        "protocols": {
+          "x": 27,
+          "y": 27
+        },
+        "features": {
+          "x": 20,
+          "y": 20
+        },
+        "writeout": {
+          "x": 138,
+          "y": 138
+        },
+        "exitcodes": {
+          "x": 259,
+          "y": 259
+        },
+        "environment": {
+          "x": 33,
+          "y": 33
+        },
+        "behaviour": {
+          "x": 1486,
+          "y": 1486
+        }
+      },
+      "overall": {
+        "x": 2531,
+        "y": 2531
+      },
+      "newest": {
+        "x": 2531,
+        "y": 2531
+      }
+    },
+    {
+      "stamp": "2026-11-02_0859",
+      "commit": "f7a31386f31731c2756408e6aa0a850623540dda",
+      "platform": "macos",
+      "targetVersion": "8.22.0",
+      "newestVersion": "8.22.0",
+      "areas": {
+        "options": {
+          "x": 568,
+          "y": 568
+        },
+        "protocols": {
+          "x": 27,
+          "y": 27
+        },
+        "features": {
+          "x": 20,
+          "y": 20
+        },
+        "writeout": {
+          "x": 138,
+          "y": 138
+        },
+        "exitcodes": {
+          "x": 259,
+          "y": 259
+        },
+        "environment": {
+          "x": 33,
+          "y": 33
+        },
+        "behaviour": {
+          "x": 1486,
+          "y": 1486
+        }
+      },
+      "overall": {
+        "x": 2531,
+        "y": 2531
+      },
+      "newest": {
+        "x": 2531,
+        "y": 2531
+      }
+    },
+    {
+      "stamp": "2026-11-03_1616",
+      "commit": "7410f102c809d5232e4f9b210b3ac32486848c27",
+      "platform": "windows",
+      "targetVersion": "8.22.0",
+      "newestVersion": "8.22.0",
+      "areas": {
+        "options": {
+          "x": 564,
+          "y": 564
+        },
+        "protocols": {
+          "x": 27,
+          "y": 27
+        },
+        "features": {
+          "x": 18,
+          "y": 18
+        },
+        "writeout": {
+          "x": 138,
+          "y": 138
+        },
+        "exitcodes": {
+          "x": 259,
+          "y": 259
+        },
+        "environment": {
+          "x": 39,
+          "y": 39
+        },
+        "behaviour": {
+          "x": 1454,
+          "y": 1454
+        }
+      },
+      "overall": {
+        "x": 2499,
+        "y": 2499
+      },
+      "newest": {
+        "x": 2499,
+        "y": 2499
+      }
+    },
+    {
+      "stamp": "2026-11-03_1616",
+      "commit": "7410f102c809d5232e4f9b210b3ac32486848c27",
+      "platform": "linux",
+      "targetVersion": "8.22.0",
+      "newestVersion": "8.22.0",
+      "areas": {
+        "options": {
+          "x": 568,
+          "y": 568
+        },
+        "protocols": {
+          "x": 27,
+          "y": 27
+        },
+        "features": {
+          "x": 20,
+          "y": 20
+        },
+        "writeout": {
+          "x": 138,
+          "y": 138
+        },
+        "exitcodes": {
+          "x": 259,
+          "y": 259
+        },
+        "environment": {
+          "x": 33,
+          "y": 33
+        },
+        "behaviour": {
+          "x": 1486,
+          "y": 1486
+        }
+      },
+      "overall": {
+        "x": 2531,
+        "y": 2531
+      },
+      "newest": {
+        "x": 2531,
+        "y": 2531
+      }
+    },
+    {
+      "stamp": "2026-11-03_1616",
+      "commit": "7410f102c809d5232e4f9b210b3ac32486848c27",
+      "platform": "macos",
+      "targetVersion": "8.22.0",
+      "newestVersion": "8.22.0",
+      "areas": {
+        "options": {
+          "x": 568,
+          "y": 568
+        },
+        "protocols": {
+          "x": 27,
+          "y": 27
+        },
+        "features": {
+          "x": 20,
+          "y": 20
+        },
+        "writeout": {
+          "x": 138,
+          "y": 138
+        },
+        "exitcodes": {
+          "x": 259,
+          "y": 259
+        },
+        "environment": {
+          "x": 33,
+          "y": 33
+        },
+        "behaviour": {
+          "x": 1486,
+          "y": 1486
+        }
+      },
+      "overall": {
+        "x": 2531,
+        "y": 2531
+      },
+      "newest": {
+        "x": 2531,
+        "y": 2531
+      }
+    },
+    {
+      "stamp": "2026-11-14_0201",
+      "commit": "6092a4798bc8b1a088711f8ab1ccac863d97350c",
+      "platform": "windows",
+      "targetVersion": "8.22.0",
+      "newestVersion": "8.22.0",
+      "areas": {
+        "options": {
+          "x": 564,
+          "y": 564
+        },
+        "protocols": {
+          "x": 27,
+          "y": 27
+        },
+        "features": {
+          "x": 18,
+          "y": 18
+        },
+        "writeout": {
+          "x": 138,
+          "y": 138
+        },
+        "exitcodes": {
+          "x": 259,
+          "y": 259
+        },
+        "environment": {
+          "x": 39,
+          "y": 39
+        },
+        "behaviour": {
+          "x": 1454,
+          "y": 1454
+        }
+      },
+      "overall": {
+        "x": 2499,
+        "y": 2499
+      },
+      "newest": {
+        "x": 2499,
+        "y": 2499
+      }
+    },
+    {
+      "stamp": "2026-11-14_0201",
+      "commit": "6092a4798bc8b1a088711f8ab1ccac863d97350c",
+      "platform": "linux",
+      "targetVersion": "8.22.0",
+      "newestVersion": "8.22.0",
+      "areas": {
+        "options": {
+          "x": 568,
+          "y": 568
+        },
+        "protocols": {
+          "x": 27,
+          "y": 27
+        },
+        "features": {
+          "x": 20,
+          "y": 20
+        },
+        "writeout": {
+          "x": 138,
+          "y": 138
+        },
+        "exitcodes": {
+          "x": 259,
+          "y": 259
+        },
+        "environment": {
+          "x": 33,
+          "y": 33
+        },
+        "behaviour": {
+          "x": 1486,
+          "y": 1486
+        }
+      },
+      "overall": {
+        "x": 2531,
+        "y": 2531
+      },
+      "newest": {
+        "x": 2531,
+        "y": 2531
+      }
+    },
+    {
+      "stamp": "2026-11-14_0201",
+      "commit": "6092a4798bc8b1a088711f8ab1ccac863d97350c",
+      "platform": "macos",
+      "targetVersion": "8.22.0",
+      "newestVersion": "8.22.0",
+      "areas": {
+        "options": {
+          "x": 568,
+          "y": 568
+        },
+        "protocols": {
+          "x": 27,
+          "y": 27
+        },
+        "features": {
+          "x": 20,
+          "y": 20
+        },
+        "writeout": {
+          "x": 138,
+          "y": 138
+        },
+        "exitcodes": {
+          "x": 259,
+          "y": 259
+        },
+        "environment": {
+          "x": 33,
+          "y": 33
+        },
+        "behaviour": {
+          "x": 1486,
+          "y": 1486
+        }
+      },
+      "overall": {
+        "x": 2531,
+        "y": 2531
+      },
+      "newest": {
+        "x": 2531,
+        "y": 2531
+      }
+    },
+    {
+      "stamp": "2026-11-15_1929",
+      "commit": "2a5b0f025b7c8fef02cb85fb555414235eb4e132",
+      "platform": "windows",
+      "targetVersion": "8.22.0",
+      "newestVersion": "8.22.0",
+      "areas": {
+        "options": {
+          "x": 564,
+          "y": 564
+        },
+        "protocols": {
+          "x": 27,
+          "y": 27
+        },
+        "features": {
+          "x": 18,
+          "y": 18
+        },
+        "writeout": {
+          "x": 138,
+          "y": 138
+        },
+        "exitcodes": {
+          "x": 259,
+          "y": 259
+        },
+        "environment": {
+          "x": 39,
+          "y": 39
+        },
+        "behaviour": {
+          "x": 1454,
+          "y": 1454
+        }
+      },
+      "overall": {
+        "x": 2499,
+        "y": 2499
+      },
+      "newest": {
+        "x": 2499,
+        "y": 2499
+      }
+    },
+    {
+      "stamp": "2026-11-15_1929",
+      "commit": "2a5b0f025b7c8fef02cb85fb555414235eb4e132",
+      "platform": "linux",
+      "targetVersion": "8.22.0",
+      "newestVersion": "8.22.0",
+      "areas": {
+        "options": {
+          "x": 568,
+          "y": 568
+        },
+        "protocols": {
+          "x": 27,
+          "y": 27
+        },
+        "features": {
+          "x": 20,
+          "y": 20
+        },
+        "writeout": {
+          "x": 138,
+          "y": 138
+        },
+        "exitcodes": {
+          "x": 259,
+          "y": 259
+        },
+        "environment": {
+          "x": 33,
+          "y": 33
+        },
+        "behaviour": {
+          "x": 1486,
+          "y": 1486
+        }
+      },
+      "overall": {
+        "x": 2531,
+        "y": 2531
+      },
+      "newest": {
+        "x": 2531,
+        "y": 2531
+      }
+    },
+    {
+      "stamp": "2026-11-15_1929",
+      "commit": "2a5b0f025b7c8fef02cb85fb555414235eb4e132",
+      "platform": "macos",
+      "targetVersion": "8.22.0",
+      "newestVersion": "8.22.0",
+      "areas": {
+        "options": {
+          "x": 568,
+          "y": 568
+        },
+        "protocols": {
+          "x": 27,
+          "y": 27
+        },
+        "features": {
+          "x": 20,
+          "y": 20
+        },
+        "writeout": {
+          "x": 138,
+          "y": 138
+        },
+        "exitcodes": {
+          "x": 259,
+          "y": 259
+        },
+        "environment": {
+          "x": 33,
+          "y": 33
+        },
+        "behaviour": {
+          "x": 1486,
+          "y": 1486
+        }
+      },
+      "overall": {
+        "x": 2531,
+        "y": 2531
+      },
+      "newest": {
+        "x": 2531,
+        "y": 2531
+      }
+    },
+    {
+      "stamp": "2026-12-02_1655",
+      "commit": "3795412497ff52af21ebee87f9469dd5e130ff95",
+      "platform": "windows",
+      "targetVersion": "8.23.0",
+      "newestVersion": "8.23.0",
+      "areas": {
+        "options": {
+          "x": 562,
+          "y": 562
+        },
+        "protocols": {
+          "x": 25,
+          "y": 27
+        },
+        "features": {
+          "x": 18,
+          "y": 19
+        },
+        "writeout": {
+          "x": 138,
+          "y": 138
+        },
+        "exitcodes": {
+          "x": 259,
+          "y": 259
+        },
+        "environment": {
+          "x": 39,
+          "y": 39
+        },
+        "behaviour": {
+          "x": 1461,
+          "y": 1639
+        }
+      },
+      "overall": {
+        "x": 2502,
+        "y": 2683
+      },
+      "newest": {
+        "x": 2502,
+        "y": 2683
+      }
+    },
+    {
+      "stamp": "2026-12-02_1655",
+      "commit": "3795412497ff52af21ebee87f9469dd5e130ff95",
+      "platform": "linux",
+      "targetVersion": "8.23.0",
+      "newestVersion": "8.23.0",
+      "areas": {
+        "options": {
+          "x": 566,
+          "y": 566
+        },
+        "protocols": {
+          "x": 25,
+          "y": 27
+        },
+        "features": {
+          "x": 20,
+          "y": 20
+        },
+        "writeout": {
+          "x": 138,
+          "y": 138
+        },
+        "exitcodes": {
+          "x": 259,
+          "y": 259
+        },
+        "environment": {
+          "x": 33,
+          "y": 33
+        },
+        "behaviour": {
+          "x": 1493,
+          "y": 1673
+        }
+      },
+      "overall": {
+        "x": 2534,
+        "y": 2716
+      },
+      "newest": {
+        "x": 2534,
+        "y": 2716
+      }
+    },
+    {
+      "stamp": "2026-12-02_1655",
+      "commit": "3795412497ff52af21ebee87f9469dd5e130ff95",
+      "platform": "macos",
+      "targetVersion": "8.23.0",
+      "newestVersion": "8.23.0",
+      "areas": {
+        "options": {
+          "x": 566,
+          "y": 566
+        },
+        "protocols": {
+          "x": 27,
+          "y": 27
+        },
+        "features": {
+          "x": 20,
+          "y": 20
+        },
+        "writeout": {
+          "x": 138,
+          "y": 138
+        },
+        "exitcodes": {
+          "x": 259,
+          "y": 259
+        },
+        "environment": {
+          "x": 33,
+          "y": 33
+        },
+        "behaviour": {
+          "x": 1493,
+          "y": 1673
+        }
+      },
+      "overall": {
+        "x": 2536,
+        "y": 2716
+      },
+      "newest": {
+        "x": 2536,
+        "y": 2716
+      }
+    },
+    {
+      "stamp": "2026-12-03_1440",
+      "commit": "354a2fdf5dfdf19bff7c30e4836efcebc5f0f596",
+      "platform": "windows",
+      "targetVersion": "8.23.0",
+      "newestVersion": "8.23.0",
+      "areas": {
+        "options": {
+          "x": 561,
+          "y": 562
+        },
+        "protocols": {
+          "x": 24,
+          "y": 24
+        },
+        "features": {
+          "x": 17,
+          "y": 26
+        },
+        "writeout": {
+          "x": 76,
+          "y": 138
+        },
+        "exitcodes": {
+          "x": 259,
+          "y": 259
+        },
+        "environment": {
+          "x": 21,
+          "y": 41
+        },
+        "behaviour": {
+          "x": 1035,
+          "y": 1739
+        }
+      },
+      "overall": {
+        "x": 1993,
+        "y": 2789
+      },
+      "newest": {
+        "x": 1993,
+        "y": 2789
+      }
+    },
+    {
+      "stamp": "2026-12-03_1440",
+      "commit": "354a2fdf5dfdf19bff7c30e4836efcebc5f0f596",
+      "platform": "linux",
+      "targetVersion": "8.23.0",
+      "newestVersion": "8.23.0",
+      "areas": {
+        "options": {
+          "x": 566,
+          "y": 566
+        },
+        "protocols": {
+          "x": 27,
+          "y": 27
+        },
+        "features": {
+          "x": 20,
+          "y": 20
+        },
+        "writeout": {
+          "x": 138,
+          "y": 138
+        },
+        "exitcodes": {
+          "x": 259,
+          "y": 259
+        },
+        "environment": {
+          "x": 33,
+          "y": 33
+        },
+        "behaviour": {
+          "x": 1509,
+          "y": 1674
+        }
+      },
+      "overall": {
+        "x": 2552,
+        "y": 2717
+      },
+      "newest": {
+        "x": 2552,
+        "y": 2717
+      }
+    },
+    {
+      "stamp": "2026-12-03_1440",
+      "commit": "354a2fdf5dfdf19bff7c30e4836efcebc5f0f596",
+      "platform": "macos",
+      "targetVersion": "8.23.0",
+      "newestVersion": "8.23.0",
+      "areas": {
+        "options": {
+          "x": 566,
+          "y": 566
+        },
+        "protocols": {
+          "x": 27,
+          "y": 27
+        },
+        "features": {
+          "x": 20,
+          "y": 20
+        },
+        "writeout": {
+          "x": 138,
+          "y": 138
+        },
+        "exitcodes": {
+          "x": 259,
+          "y": 259
+        },
+        "environment": {
+          "x": 33,
+          "y": 33
+        },
+        "behaviour": {
+          "x": 1509,
+          "y": 1674
+        }
+      },
+      "overall": {
+        "x": 2552,
+        "y": 2717
+      },
+      "newest": {
+        "x": 2552,
+        "y": 2717
+      }
+    },
+    {
+      "stamp": "2026-12-03_1618",
+      "commit": "611b2e3357fb7aa0e30c6b0676a2aecb8fba6a52",
+      "platform": "windows",
+      "targetVersion": "8.23.0",
+      "newestVersion": "8.23.0",
+      "areas": {
+        "options": {
+          "x": 562,
+          "y": 562
+        },
+        "protocols": {
+          "x": 27,
+          "y": 27
+        },
+        "features": {
+          "x": 18,
+          "y": 18
+        },
+        "writeout": {
+          "x": 138,
+          "y": 138
+        },
+        "exitcodes": {
+          "x": 259,
+          "y": 259
+        },
+        "environment": {
+          "x": 39,
+          "y": 39
+        },
+        "behaviour": {
+          "x": 1477,
+          "y": 1640
+        }
+      },
+      "overall": {
+        "x": 2520,
+        "y": 2683
+      },
+      "newest": {
+        "x": 2520,
+        "y": 2683
+      }
+    },
+    {
+      "stamp": "2026-12-03_1909",
+      "commit": "96e8b989b4bee3063f4bec95439bdcb45da3c7ba",
+      "platform": "windows",
+      "targetVersion": "8.23.0",
+      "newestVersion": "8.23.0",
+      "areas": {
+        "options": {
+          "x": 562,
+          "y": 562
+        },
+        "protocols": {
+          "x": 27,
+          "y": 27
+        },
+        "features": {
+          "x": 18,
+          "y": 18
+        },
+        "writeout": {
+          "x": 138,
+          "y": 138
+        },
+        "exitcodes": {
+          "x": 259,
+          "y": 259
+        },
+        "environment": {
+          "x": 39,
+          "y": 39
+        },
+        "behaviour": {
+          "x": 1879,
+          "y": 1898
+        }
+      },
+      "overall": {
+        "x": 2922,
+        "y": 2941
+      },
+      "newest": {
+        "x": 2922,
+        "y": 2941
+      }
+    },
+    {
+      "stamp": "2026-12-03_2150",
+      "commit": "0712f7e8ee18adbda14aa1339966430dfc59440f",
+      "platform": "windows",
+      "targetVersion": "8.23.0",
+      "newestVersion": "8.23.0",
+      "areas": {
+        "options": {
+          "x": 562,
+          "y": 562
+        },
+        "protocols": {
+          "x": 27,
+          "y": 27
+        },
+        "features": {
+          "x": 18,
+          "y": 18
+        },
+        "writeout": {
+          "x": 138,
+          "y": 138
+        },
+        "exitcodes": {
+          "x": 259,
+          "y": 259
+        },
+        "environment": {
+          "x": 39,
+          "y": 39
+        },
+        "behaviour": {
+          "x": 1898,
+          "y": 1898
+        }
+      },
+      "overall": {
+        "x": 2941,
+        "y": 2941
+      },
+      "newest": {
+        "x": 2941,
+        "y": 2941
+      }
+    },
+    {
+      "stamp": "2026-12-03_2252",
+      "commit": "0712f7e8ee18adbda14aa1339966430dfc59440f",
+      "platform": "linux",
+      "targetVersion": "8.23.0",
+      "newestVersion": "8.23.0",
+      "areas": {
+        "options": {
+          "x": 566,
+          "y": 566
+        },
+        "protocols": {
+          "x": 27,
+          "y": 27
+        },
+        "features": {
+          "x": 20,
+          "y": 20
+        },
+        "writeout": {
+          "x": 138,
+          "y": 138
+        },
+        "exitcodes": {
+          "x": 259,
+          "y": 259
+        },
+        "environment": {
+          "x": 33,
+          "y": 33
+        },
+        "behaviour": {
+          "x": 1933,
+          "y": 1934
+        }
+      },
+      "overall": {
+        "x": 2976,
+        "y": 2977
+      },
+      "newest": {
+        "x": 2976,
+        "y": 2977
+      }
+    },
+    {
+      "stamp": "2026-12-03_2252",
+      "commit": "0712f7e8ee18adbda14aa1339966430dfc59440f",
+      "platform": "macos",
+      "targetVersion": "8.23.0",
+      "newestVersion": "8.23.0",
+      "areas": {
+        "options": {
+          "x": 566,
+          "y": 566
+        },
+        "protocols": {
+          "x": 27,
+          "y": 27
+        },
+        "features": {
+          "x": 20,
+          "y": 20
+        },
+        "writeout": {
+          "x": 138,
+          "y": 138
+        },
+        "exitcodes": {
+          "x": 259,
+          "y": 259
+        },
+        "environment": {
+          "x": 33,
+          "y": 33
+        },
+        "behaviour": {
+          "x": 1933,
+          "y": 1934
+        }
+      },
+      "overall": {
+        "x": 2976,
+        "y": 2977
+      },
+      "newest": {
+        "x": 2976,
+        "y": 2977
+      }
+    },
+    {
+      "stamp": "2026-12-04_0119",
+      "commit": "c86c45ff18ee8aad419fdca7e624160b98e90b96",
+      "platform": "linux",
+      "targetVersion": "8.23.0",
+      "newestVersion": "8.23.0",
+      "areas": {
+        "options": {
+          "x": 566,
+          "y": 566
+        },
+        "protocols": {
+          "x": 27,
+          "y": 27
+        },
+        "features": {
+          "x": 20,
+          "y": 20
+        },
+        "writeout": {
+          "x": 138,
+          "y": 138
+        },
+        "exitcodes": {
+          "x": 259,
+          "y": 259
+        },
+        "environment": {
+          "x": 33,
+          "y": 33
+        },
+        "behaviour": {
+          "x": 1934,
+          "y": 1934
+        }
+      },
+      "overall": {
+        "x": 2977,
+        "y": 2977
+      },
+      "newest": {
+        "x": 2977,
+        "y": 2977
+      }
+    },
+    {
+      "stamp": "2026-12-04_0234",
+      "commit": "c86c45ff18ee8aad419fdca7e624160b98e90b96",
+      "platform": "macos",
+      "targetVersion": "8.23.0",
+      "newestVersion": "8.23.0",
+      "areas": {
+        "options": {
+          "x": 566,
+          "y": 566
+        },
+        "protocols": {
+          "x": 27,
+          "y": 27
+        },
+        "features": {
+          "x": 20,
+          "y": 20
+        },
+        "writeout": {
+          "x": 138,
+          "y": 138
+        },
+        "exitcodes": {
+          "x": 259,
+          "y": 259
+        },
+        "environment": {
+          "x": 33,
+          "y": 33
+        },
+        "behaviour": {
+          "x": 1934,
+          "y": 1934
+        }
+      },
+      "overall": {
+        "x": 2977,
+        "y": 2977
+      },
+      "newest": {
+        "x": 2977,
+        "y": 2977
+      }
+    }
+  ],
+  "open": [
+    {
+      "id": "GF-0101",
+      "title": "Upstream curl 8.23.0 changed protocols items",
+      "area": "protocols",
+      "platform": "windows",
+      "severity": "Low",
+      "scope": "target",
+      "introducedIn": "8.23.0",
+      "suggestion": "Bring these items to Curl when the target moves to 8.23.0.",
+      "items": 2,
+      "tasks": [
+        "BL-6254"
+      ],
+      "url": "https://github.com/StewartScottRogers/Curl/blob/gap/Gap/Findings/GF-0101-upstream-curl-8-23-0-changed-protocols-items.md"
+    }
+  ],
+  "closed": [
+    {
+      "id": "GF-0012",
+      "title": "Malformed or unusual response heads give the wrong exit code (HTTP/0.9 under -I, header starting with whitespace, 100 without a final response, NUL in a trailer)",
+      "area": "behaviour",
+      "platform": "windows",
+      "severity": "High",
+      "scope": "target",
+      "introducedIn": null,
+      "suggestion": "In Curl.Protocol.Http.UnitLibrary's HttpResponseHeadReader and HttpChunkedDecoder: (1) a HEAD (-I) answered by an HTTP/0.9 body is a weird server reply, exit 8; (2) fold, rather than reject, a first header line that starts with whitespace, as curl 8.21.0 does; (3) after a 1xx, bytes that do not start a status line are a weird server reply (8), not the HTTP/0.9 refusal (1); (4) a NUL byte in a trailer line fails with exit 8.",
+      "items": 6,
+      "tasks": [
+        "BL-1805",
+        "BL-2005",
+        "BL-6252"
+      ],
+      "url": "https://github.com/StewartScottRogers/Curl/blob/gap/Gap/Findings/GF-0012-malformed-or-unusual-response-heads-give-the-wrong-exit-code.md"
+    },
+    {
+      "id": "GF-0038",
+      "title": "Upstream curl 8.22.0 changed behaviour items",
+      "area": "behaviour",
+      "platform": "windows",
+      "severity": "High",
+      "scope": "target",
+      "introducedIn": "8.22.0",
+      "suggestion": "Bring these items to Curl when the target moves to 8.22.0.",
+      "items": 151,
+      "tasks": [
+        "BL-2160",
+        "BL-6322"
+      ],
+      "url": "https://github.com/StewartScottRogers/Curl/blob/gap/Gap/Findings/GF-0038-upstream-curl-8-22-0-changed-behaviour-items.md"
+    },
+    {
+      "id": "GF-0102",
+      "title": "Upstream curl 8.23.0 changed behaviour items",
+      "area": "behaviour",
+      "platform": "windows",
+      "severity": "High",
+      "scope": "target",
+      "introducedIn": "8.23.0",
+      "suggestion": "Bring these items to Curl when the target moves to 8.23.0.",
+      "items": 485,
+      "tasks": [
+        "BL-6255"
+      ],
+      "url": "https://github.com/StewartScottRogers/Curl/blob/gap/Gap/Findings/GF-0102-upstream-curl-8-23-0-changed-behaviour-items.md"
+    },
+    {
+      "id": "GF-0125",
+      "title": "Upstream source-check and help-text cases fail because the gap run's release folder lacks the source files their perl-script interpreters read",
+      "area": "behaviour",
+      "platform": "windows",
+      "severity": "High",
+      "scope": "target",
+      "introducedIn": null,
+      "suggestion": "Measurement-side cause; Curl's tool output is not involved. (1) Office fix, filed interactively: widen the tar extraction in Gap/Tools/Get-UpstreamRelease.ps1 to the whole release tree, or at least include/, src/, lib/, m4/, scripts/, the tests/*.pl scripts and docs/ (with docs/cmdline-opts/curl.txt, generating it with the managen interpretation when the tarball lacks it, as Curl.Conformance.UnitTests/CurlTestCases/Original holds it). Then delete the cached 8.23.0 folder's .complete marker so the next run re-extracts. (2) Curl-side fix, so a partial tree never shows up as a behaviour gap again: in Curl.Conformance.UnitLibrary, make each perl command script interpretation (UpstreamTest1119Script, UpstreamTest1135Script, UpstreamTest1139Script, UpstreamTest1165Script, UpstreamTest1167Script, UpstreamTest1177Script, UpstreamTest1222Script, UpstreamTest1276Script, UpstreamTest1477Script, UpstreamTest1486Script, UpstreamTest1544Script, UpstreamTest745Script, UpstreamManagenScript, UpstreamTest1707Script) report the case Skipped with a reason naming the missing upstream file when a file or folder it reads under %SRCDIR is absent, instead of throwing DirectoryNotFoundException or FileNotFoundException or producing wrong stdout. Add a focused test per script in Curl.Conformance.UnitTests that gives it a source folder missing that file. Explained by ADR-0490: a <command type=\"perl\"> case that never names %CURL is excluded as upstream-source-check when skipped. Once the scripts skip on a missing tree, those cases fall back to that exclusion. ADR-0747 keeps case 1478 off the ratchet, which does not remove it from this group.",
+      "items": 19,
+      "tasks": [
+        "BL-6347"
+      ],
+      "url": "https://github.com/StewartScottRogers/Curl/blob/gap/Gap/Findings/GF-0125-upstream-source-check-and-help-text-cases-fail-because-the-g.md"
+    },
+    {
+      "id": "GF-0126",
+      "title": "test1587, a libcurl API case whose upstream file omits <tool>lib1587</tool>, is run as a curl command-line case and its libtest-only stdout is never written",
+      "area": "behaviour",
+      "platform": "linux",
+      "severity": "High",
+      "scope": "target",
+      "introducedIn": null,
+      "suggestion": "No Curl command-line change closes this item: the case exercises the libcurl API, not the curl tool. Curl's Libcurl already defines CURLINFO_TLS_SESSION and CURLINFO_TLS_SSL_PTR (Libcurl/Info/CurlInfo.cs, CurlTlsSessionInfo.cs). Add a focused unit test to Libcurl.UnitTests that pins what lib1587.c relies on: after an HTTPS transfer, curl_easy_getinfo for CURLINFO_TLS_SESSION and CURLINFO_TLS_SSL_PTR returns CURLE_OK with a curl_tlssessioninfo whose backend matches the build (ADR-0482). The item itself closes once the measurement treats a libtest-keyword case whose tests/libtest/lib<N>.c exists as excluded libcurl-api, even without a <tool> tag. That classifier fix is gap-office work (ConvertTo-BehaviourMeasurement.ps1 rule 1), filed interactively, not a Curl task. Platform-specific: the case needs the OpenSSL feature, so only linux and macos run it.",
+      "items": 1,
+      "tasks": [
+        "BL-6349"
+      ],
+      "url": "https://github.com/StewartScottRogers/Curl/blob/gap/Gap/Findings/GF-0126-test1587-a-libcurl-api-case-whose-upstream-file-omits-tool-l.md"
+    }
+  ],
+  "regressions": [],
+  "release": null
+}
