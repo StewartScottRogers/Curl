@@ -39,6 +39,27 @@ public sealed class CallbackTransferProgressTests
     }
 
     [TestMethod]
+    public void ReportDownloadSizeKnown_BeforeAnyData_GivesTheNextCallbackCallThatTotalWithoutCallingIt()
+    {
+        using CancellationTokenSource abort = new();
+        List<(long, long, long, long)> calls = [];
+        CallbackTransferProgress progress = new((dlTotal, dlNow, ulTotal, ulNow) =>
+        {
+            calls.Add((dlTotal, dlNow, ulTotal, ulNow));
+            return 0;
+        }, abort);
+        progress.ReportTransferStarted();
+        calls.Clear();
+
+        progress.ReportDownloadSizeKnown(1000000);
+        Assert.IsEmpty(calls);
+        CallbackTransferProgress.PausedTickOf(progress)!();
+
+        Assert.HasCount(1, calls);
+        Assert.AreEqual((1000000L, 0L, 0L, 0L), calls[0]);
+    }
+
+    [TestMethod]
     public void Of_NeitherCallbackSet_GivesTheBuiltInMeterAlone()
     {
         using CancellationTokenSource abort = new();

@@ -312,6 +312,18 @@ public sealed class MaxTimeWatchdogTests
         Assert.AreEqual("done", inner.Last);
     }
 
+    [TestMethod]
+    public void WatchProgress_DownloadSizeKnown_PassesTheSizeOn()
+    {
+        using MaxTimeWatchdog watchdog = new(OneSecond, clock);
+        RecordingProgress recorded = new();
+        ITransferProgress progress = watchdog.WatchProgress(recorded);
+
+        progress.ReportDownloadSizeKnown(1000000);
+
+        Assert.AreEqual("size 1000000", recorded.Last);
+    }
+
     private sealed class RecordingProgress : ITransferProgress
     {
         public string Last { get; private set; } = string.Empty;
@@ -321,6 +333,8 @@ public sealed class MaxTimeWatchdogTests
         public void ReportRequestRetried() => Last = "retried";
 
         public void ReportRequestResentOnFreshConnection() => Last = "resent";
+
+        public void ReportDownloadSizeKnown(long expectedTotal) => Last = $"size {expectedTotal}";
 
         public void ReportDownloaded(long bytesSoFar, long? expectedTotal) => Last = $"downloaded {bytesSoFar} of {expectedTotal}";
 

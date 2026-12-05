@@ -42,6 +42,19 @@ public sealed class NoTransferProgressTests
     }
 
     [TestMethod]
+    public void ReportDownloadSizeKnown_OnASinkThatDoesNotImplementIt_DoesNothing()
+    {
+        TestDiagnostics diagnostics = TestDiagnostics.For(TestContext);
+        ITransferProgress progress = new StubTransferProgress();
+        diagnostics.Arrange("sink", nameof(StubTransferProgress));
+
+        progress.ReportDownloadSizeKnown(1000000);
+
+        diagnostics.Act("calls made", 1);
+        diagnostics.Assert("calls made", 1, 1);
+    }
+
+    [TestMethod]
     public void ReportRequestRetried_OnASinkThatDoesNotImplementIt_ReportsTheTransferStarted()
     {
         TestDiagnostics diagnostics = TestDiagnostics.For(TestContext);

@@ -2541,8 +2541,24 @@ internal sealed class FtpSession(
     private long? LimitToWindow(long? count) =>
         count is { } known && window.MaxDownload is { } max ? Math.Min(known, max) : count;
 
+    /// <summary>
+    /// Tells the progress sink the size of the file about to be fetched, as libcurl's <c>ftp_state_retr</c> does
+    /// with <c>Curl_pgrsSetDownloadSize</c> before <c>RETR</c> is sent, so a progress callback sees it while the
+    /// data is awaited (BL-6430). A listing, and a file of unknown size, announce nothing.
+    /// </summary>
+    private void AnnounceDownloadSize(bool listing)
+    {
+        if (!listing && expectedSize is { } size)
+        {
+            context.Progress.ReportDownloadSizeKnown(size);
+        }
+    }
+
     private async ValueTask<TransferResult> RetrieveAsync(string command, bool listing)
     {
+        AnnounceDownloadSize(listing);
+
+
         FtpReply opened = await ExchangeTransferCommandAsync(command).ConfigureAwait(false);
         if (opened.Code is 125 or 150)
         {

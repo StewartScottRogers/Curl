@@ -449,6 +449,18 @@ public sealed class LowSpeedWatchdogTests
         Assert.AreEqual(6, watchdog.Failure.BytesTransferred);
     }
 
+    [TestMethod]
+    public void WatchProgress_DownloadSizeKnown_PassesTheSizeOn()
+    {
+        using LowSpeedWatchdog watchdog = new(1, TimeSpan.FromSeconds(1), clock);
+        RecordingProgress recorded = new();
+        ITransferProgress progress = watchdog.WatchProgress(recorded);
+
+        progress.ReportDownloadSizeKnown(1000000);
+
+        Assert.AreEqual("size 1000000", recorded.Last);
+    }
+
     private sealed class RecordingProgress : ITransferProgress
     {
         public string Last { get; private set; } = string.Empty;
@@ -458,6 +470,8 @@ public sealed class LowSpeedWatchdogTests
         public void ReportRequestRetried() => Last = "retried";
 
         public void ReportRequestResentOnFreshConnection() => Last = "resent";
+
+        public void ReportDownloadSizeKnown(long expectedTotal) => Last = $"size {expectedTotal}";
 
         public void ReportDownloaded(long bytesSoFar, long? expectedTotal) => Last = $"downloaded {bytesSoFar} of {expectedTotal}";
 

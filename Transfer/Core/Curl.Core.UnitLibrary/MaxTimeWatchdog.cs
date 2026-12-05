@@ -231,6 +231,8 @@ public sealed class MaxTimeWatchdog : IDisposable
             }
         }
 
+        public void ReportDownloadSizeKnown(long expectedTotal) => inner.ReportDownloadSizeKnown(expectedTotal);
+
         public void ReportDownloaded(long bytesSoFar, long? expectedTotal)
         {
             lock (watchdog.gate)
