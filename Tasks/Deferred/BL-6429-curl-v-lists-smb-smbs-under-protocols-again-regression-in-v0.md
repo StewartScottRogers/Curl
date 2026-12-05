@@ -36,3 +36,4 @@ Not a regression: the removal is deliberate. Cause commit 982b72d5d9 (BL-6189, A
 - 2026-12-05: Created.
 - 2026-12-05: Backlog -> Doing. Criteria at claim: 8dffdf32 6935a381 9c6a6a95 1f55dff0.
 - 2026-12-05: Doing -> Blocked. Not a regression: curl 8.23.0 dropped SMB (ADR-1528); smb is an extension that leaves curl -V alone. Needs Stewart to confirm the report is declined.
+- 2026-12-05: Blocked -> Deferred. Not a regression: curl 8.23.0 removed SMB (DEPRECATE.md; ADR-1528, BL-6189), so curl -V leaves smb smbs out; Curl serves smb:// as an extended protocol (BL-6190). Surly's -V check should test a transfer instead
