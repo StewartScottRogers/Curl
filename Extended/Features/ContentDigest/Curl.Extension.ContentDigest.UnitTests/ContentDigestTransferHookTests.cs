@@ -103,21 +103,44 @@ public sealed class ContentDigestTransferHookTests
     }
 
     [TestMethod]
-    public async Task ExecuteAsync_ABodyCurlDecodedFromAContentCoding_IsNotChecked()
+    public async Task ExecuteAsync_ABodyCurlDecodedFromAContentCoding_IsCheckedAgainstTheEncodedBytes_Rfc9530Sections2And3()
+    {
+        var compressed = new HttpRequestOptions { Compressed = true };
+        var encodedSha256 = "sha-256=:" + Convert.ToBase64String(SHA256.HashData(Encoding.ASCII.GetBytes("encoded"))) + ":";
+
+        var matching = await _hook.ExecuteAsync(Context(compressed), Decoding("decoded", "encoded", ("Content-Encoding", "gzip"), ("Content-Digest", encodedSha256)));
+        var wrong = await _hook.ExecuteAsync(Context(compressed), Decoding("decoded", "encoded", ("Content-Encoding", "gzip"), ("Content-Digest", HelloWorldSha256)));
+        var overDecoded = await _hook.ExecuteAsync(Context(compressed), Decoding("decoded", "encoded", ("Content-Encoding", "gzip"), ("Repr-Digest", DigestOf("decoded"))));
+
+        Assert.IsTrue(matching.IsSuccess);
+        Assert.AreEqual(CurlExitCode.RecvError, wrong.ExitCode);
+        Assert.AreEqual("Content-Digest sha-256 does not match the response body", wrong.ErrorMessage);
+        Assert.AreEqual(CurlExitCode.RecvError, overDecoded.ExitCode);
+    }
+
+    [TestMethod]
+    public async Task ExecuteAsync_ACompressedTransferWhoseHandlerDecodedNothingForTheTap_IsNotChecked()
+    {
+        var context = Context(new HttpRequestOptions { Compressed = true });
+
+        var result = await _hook.ExecuteAsync(context, Origin(200, "body", ("Content-Encoding", "gzip"), ("Content-Digest", HelloWorldSha256)));
+
+        Assert.IsTrue(result.IsSuccess);
+    }
+
+    [TestMethod]
+    public async Task ExecuteAsync_ACompressedTransferWithNoContentCoding_IsCheckedAgainstTheBodyWritten()
     {
         var compressed = new HttpRequestOptions { Compressed = true };
 
-        var decoded = await _hook.ExecuteAsync(Context(compressed), Origin(200, "body", ("Content-Encoding", "gzip"), ("Content-Digest", HelloWorldSha256)));
         var identity = await _hook.ExecuteAsync(Context(compressed), Origin(200, "body", ("Content-Encoding", " Identity "), ("Content-Digest", HelloWorldSha256)));
         var uncoded = await _hook.ExecuteAsync(Context(compressed), Origin(200, "body", ("Content-Digest", HelloWorldSha256)));
         var raw = await _hook.ExecuteAsync(Context(), Origin(200, "body", ("Content-Encoding", "gzip"), ("Content-Digest", HelloWorldSha256)));
 
-        Assert.IsTrue(decoded.IsSuccess);
         Assert.AreEqual(CurlExitCode.RecvError, identity.ExitCode);
         Assert.AreEqual(CurlExitCode.RecvError, uncoded.ExitCode);
         Assert.AreEqual(CurlExitCode.RecvError, raw.ExitCode);
     }
-
     [TestMethod]
     public async Task ExecuteAsync_AFailedOrReportlessTransfer_IsReturnedAsItIs()
     {
@@ -142,6 +165,16 @@ public sealed class ContentDigestTransferHookTests
 
         Assert.AreSame(context, sent);
     }
+
+    private static string DigestOf(string body) => "sha-256=:" + Convert.ToBase64String(SHA256.HashData(Encoding.ASCII.GetBytes(body))) + ":";
+
+    /// <summary>Stands in for curl's handler decoding a content coding: writes the decoded body to the output and the encoded bytes to the tap.</summary>
+    private static Func<ITransferContext, ValueTask<TransferResult>> Decoding(string decoded, string encoded, params (string Name, string Value)[] fields) =>
+        async context =>
+        {
+            await context.Http!.ContentCodedBodyTap!.WriteAsync(Encoding.ASCII.GetBytes(encoded));
+            return await Origin(200, decoded, fields)(context);
+        };
 
     private static TransferContext Context(HttpRequestOptions? http = null, bool noBody = false) => new()
     {

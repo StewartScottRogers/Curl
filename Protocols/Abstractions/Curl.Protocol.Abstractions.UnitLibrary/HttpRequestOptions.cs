@@ -267,6 +267,13 @@ public sealed record HttpRequestOptions
     public bool PassesContentCoding { get; init; }
 
     /// <summary>
+    /// Gets a stream that is also written every byte of a response body as the server encoded it, before
+    /// <c>Content-Encoding</c> is decoded (extensions hash it, RFC 9530); <see langword="null" /> for none. Nothing
+    /// is written for a body with no coding to decode, or when <c>--tr-encoding</c> decodes a Transfer-Encoding first.
+    /// </summary>
+    public Stream? ContentCodedBodyTap { get; init; }
+
+    /// <summary>
     /// Gets a value indicating whether the transfer codings, <c>chunked</c> included, are passed
     /// through undecoded: <c>CURLOPT_HTTP_TRANSFER_DECODING</c> 0, and half of <c>--raw</c>.
     /// </summary>

@@ -9,9 +9,11 @@ namespace Curl.Extension.ContentDigest;
 /// <c>Content-Digest</c> (§2) and <c>Repr-Digest</c> (§3), the same value since curl sends the body with no
 /// content coding; a field <c>-H</c> already gave is left to it. On the way back it hashes the body as it is
 /// written and fails the transfer with exit 56 when a <c>Content-Digest</c> or <c>Repr-Digest</c> member for
-/// SHA-256 or SHA-512 does not match; other algorithms are ignored (§2). <c>Repr-Digest</c> is checked only
-/// against a whole representation, not a 206, and neither is checked when curl decoded a content coding
-/// (<c>--compressed</c>), or for a response with no content (<c>-I</c>, 304).
+/// SHA-256 or SHA-512 does not match; other algorithms are ignored (§2). Both digests are over the bytes as the
+/// server encoded them (§2, §3), so with <c>--compressed</c> the hook hashes a content-coded body before curl decodes
+/// it (<see cref="TransferContextContentCodedBodyTap" />). <c>Repr-Digest</c> is checked only against a whole
+/// representation, not a 206, and neither is checked for a response with no content (<c>-I</c>, 304), or when
+/// <c>--tr-encoding</c> decodes a Transfer-Encoding before the content coding, which leaves no encoded bytes to hash.
 /// </summary>
 internal sealed class ContentDigestTransferHook : ITransferHook
 {
@@ -51,8 +53,10 @@ internal sealed class ContentDigestTransferHook : ITransferHook
         }
 
         await using DigestingStream received = new(context.Output);
-        var result = await next(context.WithOutputs(received, context.HeaderOutput, context.DumpHeaderOutput));
-        return HasContentToCheck(context, result) && MismatchIn(result.Report!, received) is { } message
+        await using DigestingStream encoded = new(Stream.Null);
+        var hooked = context.WithOutputs(received, context.HeaderOutput, context.DumpHeaderOutput);
+        var result = await next(context.Http.Compressed ? hooked.WithContentCodedBodyTap(encoded) : hooked);
+        return HasContentToCheck(context, result) && DigestedBody(context.Http, result.Report!, received, encoded) is { } body && MismatchIn(result.Report!, body) is { } message
             ? TransferResult.Failure(CurlExitCode.RecvError, message, result.BytesTransferred) with { Report = result.Report }
             : result;
     }
@@ -62,11 +66,11 @@ internal sealed class ContentDigestTransferHook : ITransferHook
 
     private static bool HasContentToCheck(ITransferContext context, TransferResult result) =>
         result is { IsSuccess: true, Report: { ResponseCode: not NotModified } report }
-        && !context.NoBody
-        && !IsDecodedByCurl(context.Http!, report);
+        && !context.NoBody;
 
-    private static bool IsDecodedByCurl(HttpRequestOptions http, TransferReport report) =>
-        http.Compressed && IsContentCoded(report.ResponseHeaders);
+    /// <summary>The body the digests cover: what was written, or for a content-coded response curl decoded, the encoded bytes; <see langword="null" /> when curl decoded without any reaching the tap.</summary>
+    private static DigestingStream? DigestedBody(HttpRequestOptions http, TransferReport report, DigestingStream received, DigestingStream encoded) =>
+        !(http.Compressed && IsContentCoded(report.ResponseHeaders)) ? received : encoded.BytesWritten > 0 ? encoded : null;
 
     private static bool IsContentCoded(IReadOnlyList<KeyValuePair<string, string>> headers) =>
         FieldValueOf(headers, "Content-Encoding") is { } coding && !coding.Trim().Equals("identity", StringComparison.OrdinalIgnoreCase);

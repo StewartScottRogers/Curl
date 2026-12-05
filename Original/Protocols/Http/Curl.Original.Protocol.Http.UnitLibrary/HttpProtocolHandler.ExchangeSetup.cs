@@ -93,6 +93,7 @@ public sealed partial class HttpProtocolHandler
             IgnoresContentLength = options.IgnoreContentLength,
             LimitsFileSize = HttpDownloadConditions.LimitOf(plan.Context.MaxFileSize) is not null,
             DecodesTransferCoding = options.TransferEncoding,
+            ContentCodedBodyTap = options.ContentCodedBodyTap,
             Log = exchangeLog,
             HeadersStoredBefore = HeadersStoredBefore(earlier, options, connect),
         };

@@ -8,7 +8,7 @@ depends-on: []
 touches: [Extended/Features/ContentDigest/Curl.Extension.ContentDigest.UnitLibrary/ContentDigestTransferHook.cs, Extended/Features/ContentDigest/Curl.Extension.ContentDigest.UnitTests/ContentDigestWithCompressedTests.cs]
 requirement: none
 created: 2026-12-04
-completed:
+completed: 2026-12-05
 ---
 # BL-6413 — Fix fitness finding EXT-152: `--content-digest` silently skips verification when `--compressed` decodes the body
 
@@ -41,14 +41,17 @@ The finding, verbatim:
 The `touches` above are the review's "Likely location" files (checked to exist) plus a new test file; widen them as the lane rules allow when the real cause sits elsewhere.
 ## Acceptance criteria
 
-- [ ] the second command exits 56 with the same message.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Extended/Features/ContentDigest/Curl.Extension.ContentDigest.UnitTests/ContentDigestWithCompressedTests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] `curl --ai-help` stays right for the option whose behaviour changes (BL-911).
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] the second command exits 56 with the same message.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Extended/Features/ContentDigest/Curl.Extension.ContentDigest.UnitTests/ContentDigestWithCompressedTests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] `curl --ai-help` stays right for the option whose behaviour changes (BL-911).
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
 
 ## Log
 
 - 2026-12-04: Created.
+- 2026-12-05: Backlog -> Doing. Criteria at claim: 6167adfe 166f2362 06ae493a 1e5edaba efc6e1b7.
+- 2026-12-05: Added HttpRequestOptions.ContentCodedBodyTap (written by the HTTP body reader before decoding) and a WithContentCodedBodyTap hook helper; --content-digest hashes the encoded bytes under --compressed. Repro (PowerShell HttpListener mock, gzip body, wrong Content-Digest): before the --compressed run exited 0, after 'curl: (56) Content-Digest sha-256 does not match the response body' [56], same as without --compressed.
+- 2026-12-05: Doing -> Done. Added HttpRequestOptions.ContentCodedBodyTap (written by the HTTP body reader before decoding) and a WithContentCodedBodyTap hook helper; --content-digest hashes the encoded bytes under --compressed. Repro (PowerShell HttpListener mock, gzip body, wrong Content-Digest): before the --compressed run exited 0, after 'curl: (56) Content-Digest sha-256 does not match the response body' [56], same as without --compressed.

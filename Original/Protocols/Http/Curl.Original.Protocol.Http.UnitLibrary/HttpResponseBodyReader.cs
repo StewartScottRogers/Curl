@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Runtime.CompilerServices;
 using Curl.Protocol.Abstractions;
+using HttpRequestOptions = Curl.Protocol.Abstractions.HttpRequestOptions;
 
 namespace Curl.Original.Protocol.Http;
 
@@ -103,6 +104,12 @@ internal sealed class HttpResponseBodyReader(IConnection connection)
     /// kept (<c>lib/http.c</c>, measured, BL-1387).
     /// </summary>
     internal bool LimitsFileSize { get; set; }
+
+    /// <summary>
+    /// Gets or sets the stream that is also given every content-coded body byte before it is decoded
+    /// (<see cref="HttpRequestOptions.ContentCodedBodyTap" />), or <see langword="null" /> for none.
+    /// </summary>
+    internal Stream? ContentCodedBodyTap { get; set; }
 
     /// <summary>
     /// Gets or sets the most body bytes the output may be given, <c>--max-filesize</c>'s limit,
@@ -730,7 +737,17 @@ internal sealed class HttpResponseBodyReader(IConnection connection)
     private ValueTask WriteDecodedAsync(Stream output, ReadOnlyMemory<byte> bytes, CancellationToken cancellationToken) =>
         contentDecoder is null
             ? output.WriteAsync(bytes, cancellationToken)
-            : contentDecoder.WriteAsync(output, bytes, cancellationToken);
+            : DecodeAndWriteAsync(contentDecoder, output, bytes, cancellationToken);
+
+    private async ValueTask DecodeAndWriteAsync(HttpContentDecoder decoder, Stream output, ReadOnlyMemory<byte> encoded, CancellationToken cancellationToken)
+    {
+        if (ContentCodedBodyTap is { } tap && decoder.TransferCodingCount == 0)
+        {
+            await tap.WriteAsync(encoded, cancellationToken).ConfigureAwait(false);
+        }
+
+        await decoder.WriteAsync(output, encoded, cancellationToken).ConfigureAwait(false);
+    }
 
     /// <summary>
     /// Gets how many more body bytes <see cref="MaximumBodySize" /> allows.

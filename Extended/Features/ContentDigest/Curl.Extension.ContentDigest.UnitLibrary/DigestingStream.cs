@@ -27,6 +27,9 @@ internal sealed class DigestingStream(Stream output) : Stream
         set => throw new NotSupportedException();
     }
 
+    /// <summary>Gets how many bytes have been written.</summary>
+    internal long BytesWritten { get; private set; }
+
     /// <summary>Gives the digest of every byte written so far with the named algorithm.</summary>
     /// <param name="algorithm">The algorithm's name in the Hash Algorithms for HTTP Digest Fields registry.</param>
     /// <returns>The digest, or <see langword="null" /> for an algorithm the extension does not check.</returns>
@@ -71,6 +74,7 @@ internal sealed class DigestingStream(Stream output) : Stream
 
     private void Append(ReadOnlySpan<byte> bytes)
     {
+        BytesWritten += bytes.Length;
         _sha256.AppendData(bytes);
         _sha512.AppendData(bytes);
     }
