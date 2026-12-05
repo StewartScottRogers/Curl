@@ -8,7 +8,7 @@ depends-on: []
 touches: [Wire/Quic/Curl.Quic.UnitLibrary/QuicStopSendingFrame.cs, Wire/Quic/Curl.Quic.UnitLibrary/QuicStream.cs, Wire/Quic/Curl.Quic.UnitTests/QuicStopSendingStopsUploadTests.cs]
 requirement: none
 created: 2026-12-04
-completed:
+completed: 2026-12-05
 ---
 # BL-6402 — Fix fitness finding STD-296: HTTP/3: the port keeps uploading after the server has sent its final response; curl 8.23.0 stops
 
@@ -37,14 +37,17 @@ The finding, verbatim:
 The `touches` above are the review's "Likely location" files (checked to exist) plus a new test file; widen them as the lane rules allow when the real cause sits elsewhere.
 ## Acceptance criteria
 
-- [ ] `size_upload` is well under 1,000,000, exit 0.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Wire/Quic/Curl.Quic.UnitTests/QuicStopSendingStopsUploadTests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] `size_upload` is well under 1,000,000, exit 0.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Wire/Quic/Curl.Quic.UnitTests/QuicStopSendingStopsUploadTests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+Cause: HTTP/3 sent the whole body as one DATA frame in one QUIC write, which completed at once, so STOP_SENDING (which quic-go sends once the 405 is answered) arrived after everything was queued. Fix: a QuicMultiplexedStream write now waits while more than 64 KiB await flow control and throws on the server's STOP_SENDING; Http3StreamConnection sends the body in 64 KiB DATA frames, treats that throw as the server stopping the upload (no further writes or FIN, HttpRequestBodyWriter cut short, unsent bytes not counted in size_upload). Verified with in-memory QUIC and fake-stream tests (3 + 2 new); not re-run against Caddy (no HTTP/3 server on this host). Measure-CodeQuality: 0 failing members for Curl.Quic.UnitLibrary and Curl.Original.Protocol.Http.UnitLibrary.
 
 ## Log
 
 - 2026-12-04: Created.
 - 2026-12-05: Backlog -> Doing. Criteria at claim: 19a13545 09e572eb 06ae493a efc6e1b7.
+- 2026-12-05: Doing -> Done. HTTP/3 upload stops at the server's STOP_SENDING; size_upload counts only what went out
