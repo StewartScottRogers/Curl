@@ -254,9 +254,9 @@ public sealed class SmtpProtocolHandlerSessionTests
         SmtpRun run = await RunAsync(Url, Greeting + "250-localhost\r\n250 SIZE 1000\r\n", Required);
 
         Diagnostics.Diff("sent", Ehlo, run.Sent);
-        Diagnostics.AssertResult(TransferResult.Failure(CurlExitCode.UseSslFailed, "STARTTLS not supported."), run.Result);
+        Diagnostics.AssertResult((TransferResult.Failure(CurlExitCode.UseSslFailed, "STARTTLS not supported.") with { Report = new TransferReport { ResponseCode = 250 } }), run.Result);
         Assert.AreEqual(Ehlo, run.Sent);
-        Assert.AreEqual(TransferResult.Failure(CurlExitCode.UseSslFailed, "STARTTLS not supported."), run.Result);
+        Assert.AreEqual((TransferResult.Failure(CurlExitCode.UseSslFailed, "STARTTLS not supported.") with { Report = new TransferReport { ResponseCode = 250 } }), run.Result);
     }
 
     [TestMethod]

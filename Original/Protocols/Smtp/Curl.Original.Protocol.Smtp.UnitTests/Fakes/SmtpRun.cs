@@ -30,6 +30,13 @@ public sealed record SmtpRun(
     public static TransferResult HelpAnswered { get; } =
         TransferResult.Success(HelpReply.Length) with { Report = new TransferReport { ResponseCode = 214, DownloadSize = HelpReply.Length } };
 
+    /// <summary>
+    /// The failure of a refused login: exit 67 with <paramref name="message" />, reporting the code of the
+    /// last reply read as the response code, as curl does (BL-6403).
+    /// </summary>
+    internal static TransferResult LoginDeniedAfter(int lastReplyCode, string message = "Login denied") =>
+        TransferResult.Failure(CurlExitCode.LoginDenied, message) with { Report = new TransferReport { ResponseCode = lastReplyCode } };
+
     /// <summary>Gets every byte written to the plaintext connection, as Latin-1 text.</summary>
     public string Sent => Encoding.Latin1.GetString(Connection.Sent);
 

@@ -8,7 +8,7 @@ depends-on: []
 touches: [Original/Protocols/Smtp/Curl.Original.Protocol.Smtp.UnitLibrary/SmtpSaslAuthentication.cs, Original/Protocols/Smtp/Curl.Original.Protocol.Smtp.UnitLibrary/SmtpSession.cs, Original/Protocols/Smtp/Curl.Original.Protocol.Smtp.UnitTests/SmtpResponseCodeAfterRefusalTests.cs]
 requirement: none
 created: 2026-12-04
-completed:
+completed: 2026-12-05
 ---
 # BL-6403 — Fix fitness finding STD-297: SMTP `%{response_code}` is 000 after an AUTH refusal, or after a missing STARTTLS under `--ssl-reqd`; curl reports the last reply code
 
@@ -42,13 +42,16 @@ The finding, verbatim:
 The `touches` above are the review's "Likely location" files (checked to exist) plus a new test file; widen them as the lane rules allow when the real cause sits elsewhere.
 ## Acceptance criteria
 
-- [ ] (a) prints `[535]` and (b) prints `[250]`, exit codes unchanged, on Windows and Linux.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Original/Protocols/Smtp/Curl.Original.Protocol.Smtp.UnitTests/SmtpResponseCodeAfterRefusalTests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] (a) prints `[535]` and (b) prints `[250]`, exit codes unchanged, on Windows and Linux.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Original/Protocols/Smtp/Curl.Original.Protocol.Smtp.UnitTests/SmtpResponseCodeAfterRefusalTests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
 
 ## Log
 
 - 2026-12-04: Created.
+- 2026-12-05: Backlog -> Doing. Criteria at claim: 9d939abc caf5034b 06ae493a efc6e1b7.
+- 2026-12-05: Measured with curl 8.23.0 (C:\Windows\System32\curl.exe) against a PowerShell loopback SMTP mock, -u test:wrong --mail-from a@b --mail-rcpt c@d -T file -w '[%{response_code}]': AUTH refused with 535 gives exit 67 'Login denied' and [535]; EHLO offering only 'AUTH FOO' (no mechanism chosen) gives exit 67 and [250] (curl keeps the last reply). Curl before: [000] in both; after: [535] and [250]. Missing STARTTLS under --ssl-reqd: curl 8.23.0 reports the EHLO 250 per the finding; Curl now carries ehlo.Code (SmtpSession.SecureAsync). Login-denied failures (SmtpSaslAuthentication.Denied) carry the last reply read; 32 existing tests updated with SmtpRun.LoginDeniedAfter. Smtp UnitTests 448 passed; build -warnaserror clean; Measure-CodeQuality -Library Curl.Original.Protocol.Smtp.UnitLibrary 0 failing members.
+- 2026-12-05: Doing -> Done. SMTP response_code is now the last reply after an AUTH refusal or missing STARTTLS

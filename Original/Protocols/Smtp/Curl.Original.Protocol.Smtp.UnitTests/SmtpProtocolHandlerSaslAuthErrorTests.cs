@@ -118,6 +118,6 @@ public sealed class SmtpProtocolHandlerSaslAuthErrorTests
 
         Diagnostics.Diff("sent", "EHLO x\r\nAUTH NTLM\r\ndHlwZTE=\r\n", run.Sent);
         Assert.AreEqual("EHLO x\r\nAUTH NTLM\r\ndHlwZTE=\r\n", run.Sent);
-        Assert.AreEqual(TransferResult.Failure(CurlExitCode.LoginDenied, "Login denied"), run.Result);
+        Assert.AreEqual(SmtpRun.LoginDeniedAfter(235), run.Result);
     }
 }

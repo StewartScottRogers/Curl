@@ -197,9 +197,9 @@ public sealed class SmtpProtocolHandlerAuthenticationTests
         Diagnostics.Arrange("refusing reply", SmtpDiagnostics.Show(reply));
         Diagnostics.Arrange("--sasl-ir", saslIr);
         Diagnostics.Diff("sent", Ehlo + auth, run.Sent);
-        Diagnostics.AssertResult(TransferResult.Failure(CurlExitCode.LoginDenied, "Login denied"), run.Result);
+        Diagnostics.AssertResult(SmtpRun.LoginDeniedAfter(int.Parse(reply[..3])), run.Result);
         Assert.AreEqual(Ehlo + auth, run.Sent);
-        Assert.AreEqual(TransferResult.Failure(CurlExitCode.LoginDenied, "Login denied"), run.Result);
+        Assert.AreEqual(SmtpRun.LoginDeniedAfter(int.Parse(reply[..3])), run.Result);
     }
 
     [TestMethod]
@@ -384,9 +384,9 @@ public sealed class SmtpProtocolHandlerAuthenticationTests
         SmtpRun run = await RunAsync(Greeting + ehloReply + HelpReplyAndBye, sasl);
 
         Diagnostics.Diff("sent", Ehlo, run.Sent);
-        Diagnostics.AssertResult(TransferResult.Failure(CurlExitCode.LoginDenied, "Login denied"), run.Result);
+        Diagnostics.AssertResult(SmtpRun.LoginDeniedAfter(250), run.Result);
         Assert.AreEqual(Ehlo, run.Sent);
-        Assert.AreEqual(TransferResult.Failure(CurlExitCode.LoginDenied, "Login denied"), run.Result);
+        Assert.AreEqual(SmtpRun.LoginDeniedAfter(250), run.Result);
     }
 
     [TestMethod]
