@@ -57,6 +57,28 @@ public sealed class WebDavSyncPlannerTests
         Assert.IsEmpty(plan.Downloads);
     }
 
+    // BL-6415: a second sync of an unchanged listing finds the file it downloaded current, with or without refused siblings.
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void Plan_SecondSyncOfAnUnchangedListing_FindsTheDownloadedFileCurrent(bool withRefusedSiblings)
+    {
+        var entries = new List<WebDavResourceEntry> { File("/c/x.txt", 5, Modified) };
+        if (withRefusedSiblings)
+        {
+            entries.Add(File("/c/x.txt.", 5, Modified));
+            entries.Add(File("/c/y.txt ", 5, Modified));
+        }
+
+        var first = new WebDavSyncPlanner(fileSystem).Plan("/c/", entries, LocalFolder);
+        var downloaded = first.Downloads.Single();
+        fileSystem.Add(downloaded.LocalPath, 5, downloaded.LastModified!.Value);
+        var second = new WebDavSyncPlanner(fileSystem).Plan("/c/", entries, LocalFolder);
+
+        Assert.AreEqual("/c/x.txt", second.CurrentFiles.Single().Href);
+        Assert.IsEmpty(second.Downloads);
+        Assert.HasCount(withRefusedSiblings ? 2 : 0, second.Refusals);
+    }
     [TestMethod]
     public void Plan_LocalFileOlderThanGetlastmodified_IsDownloaded()
     {

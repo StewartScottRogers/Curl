@@ -3,7 +3,7 @@
 - Status: Accepted
 - Date: 2026-10-26
 - Decision: Decided by Claude under Stewart's delegation (BL-3582, CGR-053)
-- Relates to: [ADR-0022](ADR-0022-basic-and-bearer-credentials-are-sent-as-the-platform-curl-sends-them.md), [ADR-0909](ADR-0909-url-and-netrc-credentials-are-sent-as-their-bytes.md), [ADR-0909](ADR-0909-linux-and-macos-read-argv-raw-bytes-with-surrogate-escapes.md)
+- Relates to: [ADR-0022](ADR-0022-basic-and-bearer-credentials-are-sent-as-the-platform-curl-sends-them.md), [ADR-0909](ADR-0910-url-and-netrc-credentials-are-sent-as-their-bytes.md), [ADR-0909](ADR-0909-linux-and-macos-read-argv-raw-bytes-with-surrogate-escapes.md)
 
 ## Context
 

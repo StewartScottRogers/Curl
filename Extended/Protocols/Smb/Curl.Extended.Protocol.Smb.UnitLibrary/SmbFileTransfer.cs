@@ -23,6 +23,9 @@ namespace Curl.Extended.Protocol.Smb;
 /// <c>%{size_upload}</c> does, and writes the next piece from there. A download under
 /// <c>-I</c> ends at the first bytes read with exit 8, and one past <c>--max-filesize</c>
 /// writes the bytes allowed and ends with exit 63; both close the file and disconnect first.
+/// A download honours <c>-C</c> and <c>-r</c> (BL-6381, <see cref="SmbReadWindow" />): it reads from the offset,
+/// stops at the range's last byte or the end of the file, and counts only those bytes; a resume past the end
+/// of the file is exit 36 and a range starting past it exit 33, with nothing written.
 /// </remarks>
 /// <param name="connection">The connection the session was set up on.</param>
 /// <param name="reader">Reads the server's messages from <paramref name="connection" />.</param>
@@ -130,37 +133,77 @@ internal sealed class SmbFileTransfer(IConnection connection, SmbMessageReader r
 
     private async ValueTask<(TransferResult Outcome, bool FrameRefused)> ReadFileAsync(ushort treeId, SmbOpenResponse file)
     {
-        ReceiveCount.Expected = file.EndOfFile;
-        context.Progress.ReportDownloaded(0, file.EndOfFile);
-        long offset = 0;
-        while (true)
+        if (SmbReadWindow.Resolve(context, file.EndOfFile, out CurlExitCode windowExitCode) is not { } window)
         {
-            SmbReceivedMessage reply = await ExchangeAsync(SmbReadRequest.Encode(userId, treeId, file.FileId, offset)).ConfigureAwait(false);
-            if (reply.Bytes is not { } read)
+            return (RangeRefused(windowExitCode), false);
+        }
+
+        return await ReadWindowAsync(window, treeId, file).ConfigureAwait(false);
+    }
+
+    private async ValueTask<(TransferResult Outcome, bool FrameRefused)> ReadWindowAsync(SmbReadWindow window, ushort treeId, SmbOpenResponse file)
+    {
+        long expected = window.End - window.Start;
+        ReceiveCount.Expected = expected;
+        context.Progress.ReportDownloaded(0, expected);
+        long received = 0;
+        while (!window.EndsAt(window.Start + received))
+        {
+            (TransferResult? stop, bool frameRefused, int delivered, bool last) = await ReadStepAsync(window, treeId, file.FileId, received).ConfigureAwait(false);
+            if (stop is { } stopped)
             {
-                return (ReceiveFailure(reply) with { BytesTransferred = offset }, true);
+                return (stopped, frameRefused);
             }
 
-            if (SmbReadResponse.ReadDataOrRefusal(read, out ReadOnlyMemory<byte> data) is { } refused)
+            received += delivered;
+            ReceiveCount.Received = received;
+            context.Progress.ReportDownloaded(received, expected);
+            if (last)
             {
-                return (TransferResult.Failure(CurlExitCode.RecvError, refused, offset), false);
-            }
-
-            ReportDataReceived(data.Span);
-            if (await DeliverAsync(data, offset).ConfigureAwait(false) is { } stopped)
-            {
-                return (stopped, false);
-            }
-
-            offset += data.Length;
-            ReceiveCount.Received = offset;
-            context.Progress.ReportDownloaded(offset, file.EndOfFile);
-            if (data.Length < SmbReadRequest.MaxPayloadSize)
-            {
-                return (TransferResult.Success(offset, context.RemoteTime ? file.LastChangeTimeUtc : null), false);
+                break;
             }
         }
+
+        return (TransferResult.Success(received, context.RemoteTime ? file.LastChangeTimeUtc : null), false);
     }
+
+    // One read inside the window, delivered to the output: the failure that ends the transfer
+    // (and whether it is a frame the reader refused), else the bytes delivered and whether the
+    // read was short, which ends a download that does not stop at the window's end.
+    private async ValueTask<(TransferResult? Stop, bool FrameRefused, int Delivered, bool Last)> ReadStepAsync(SmbReadWindow window, ushort treeId, ushort fileId, long received)
+    {
+        long offset = window.Start + received;
+        (ReadOnlyMemory<byte> piece, TransferResult? failure, bool frameRefused) = await ReadPieceAsync(treeId, fileId, offset, received).ConfigureAwait(false);
+        if (failure is not null)
+        {
+            return (failure, frameRefused, 0, true);
+        }
+
+        ReadOnlyMemory<byte> data = window.Trim(piece, offset);
+        ReportDataReceived(data.Span);
+        TransferResult? stopped = await DeliverAsync(data, received).ConfigureAwait(false);
+        return (stopped, false, data.Length, piece.Length < SmbReadRequest.MaxPayloadSize);
+    }
+
+    // One READ_ANDX at offset: the bytes the server returned, or the failure that ends the transfer
+    // and whether it is a frame the reader refused; received is the bytes delivered so far.
+    private async ValueTask<(ReadOnlyMemory<byte> Data, TransferResult? Failure, bool FrameRefused)> ReadPieceAsync(ushort treeId, ushort fileId, long offset, long received)
+    {
+        SmbReceivedMessage reply = await ExchangeAsync(SmbReadRequest.Encode(userId, treeId, fileId, offset)).ConfigureAwait(false);
+        if (reply.Bytes is not { } read)
+        {
+            return (default, ReceiveFailure(reply) with { BytesTransferred = received }, true);
+        }
+
+        return SmbReadResponse.ReadDataOrRefusal(read, out ReadOnlyMemory<byte> data) is { } refused
+            ? (default, TransferResult.Failure(CurlExitCode.RecvError, refused, received), false)
+            : (data, null, false);
+    }
+
+    private static TransferResult RangeRefused(CurlExitCode exitCode) =>
+        exitCode == CurlExitCode.BadDownloadResume
+            ? TransferResult.Failure(exitCode, SmbMessages.BadDownloadResume)
+            : TransferResult.Failure(exitCode, SmbMessages.RangeNotDelivered);
 
     // Writes the source from where it stands to its end, one piece of at most
     // SmbWriteRequest.MaxDataLength bytes per request, each from where the server's count

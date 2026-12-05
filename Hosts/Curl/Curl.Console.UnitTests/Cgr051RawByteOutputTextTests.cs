@@ -87,7 +87,7 @@ public sealed class Cgr051RawByteOutputTextTests
         Diagnostics.Arrange("runs on Windows", runsOnWindows);
         Diagnostics.Arrange("command line", string.Join(' ', arguments));
         ScriptedConnector server = new([Encoding.Latin1.GetBytes(Ok)]);
-        HttpProtocolHandler http = new(server, new BasicAndBearerAuthenticator(CredentialEncoding.ForPlatform(isWindows: false)));
+        HttpProtocolHandler http = new(server, new BasicAndBearerAuthenticator(CredentialEncoding.CommandLineText));
 
         int exitCode = await new CurlCommandRunner(
                 _ => new TransferDispatch(new ProtocolDispatcher([http])),

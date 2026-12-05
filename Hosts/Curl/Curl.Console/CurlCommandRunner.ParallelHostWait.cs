@@ -41,6 +41,10 @@ internal sealed partial class CurlCommandRunner
         Running.ParallelProgress?.MarkLive(bindsInterface: options.Interface is not null || options.MultipathTcp);
         bool connectionStayedOpen = false;
         bool failed = false;
+        ParallelHostSlot? slot = failsBeforeItsHost
+            ? null
+            : new ParallelHostSlot(run.Hosts, url, options.HttpVersion == RequestedHttpVersion.Http2PriorKnowledge, abortToken);
+        Running.HostSlot = slot;
         try
         {
             var ended = await TransferUrlAsync(dispatch, options, transfer).ConfigureAwait(false);
@@ -50,25 +54,24 @@ internal sealed partial class CurlCommandRunner
         }
         finally
         {
-            LeaveHost(run.Hosts, url, failsBeforeItsHost, connectionStayedOpen, failed);
+            LeaveHost(run.Hosts, slot, connectionStayedOpen, failed);
         }
     }
 
     /// <summary>Tells the <c>-Z</c> host queue that a transfer has ended, whether or not it ever counted at its host.</summary>
     /// <param name="hosts">The run's host queue.</param>
-    /// <param name="url">The transfer's URL, with its scheme.</param>
-    /// <param name="failedBeforeItsHost">Whether it never waited for or counted at its host.</param>
+    /// <param name="slot">The transfer's place at its host, or <see langword="null" /> when it never waited for or counted at its host.</param>
     /// <param name="connectionStayedOpen">Whether its connection was kept for reuse.</param>
     /// <param name="failed">Whether the transfer failed.</param>
-    private static void LeaveHost(ParallelHostQueue hosts, string url, bool failedBeforeItsHost, bool connectionStayedOpen, bool failed)
+    private static void LeaveHost(ParallelHostQueue hosts, ParallelHostSlot? slot, bool connectionStayedOpen, bool failed)
     {
-        if (failedBeforeItsHost)
+        if (slot is null)
         {
             hosts.EndWithoutHost();
         }
         else
         {
-            hosts.Leave(url, connectionStayedOpen, failed);
+            slot.Leave(connectionStayedOpen, failed);
         }
     }
 

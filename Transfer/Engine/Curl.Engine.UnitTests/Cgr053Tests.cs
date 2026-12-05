@@ -21,7 +21,7 @@ public sealed class Cgr053Tests
     [TestMethod]
     public void TryLookUp_InvalidUtf8EscapeOffWindows_SendsTheByte()
     {
-        Encoding encoding = CredentialEncoding.ForPlatform(isWindows: false);
+        Encoding encoding = CredentialEncoding.CommandLineText;
 
         NetworkCredential credentials = LookUp(encoding, "http://user:pa%FFss@h/");
 
@@ -31,7 +31,7 @@ public sealed class Cgr053Tests
     [TestMethod]
     public void TryLookUp_InvalidUtf8EscapeOnWindows_SendsTheByte()
     {
-        Encoding encoding = CredentialEncoding.ForPlatform(isWindows: true);
+        Encoding encoding = CredentialEncoding.CommandLineText;
 
         NetworkCredential credentials = LookUp(encoding, "http://user:pa%FFss@h/");
 

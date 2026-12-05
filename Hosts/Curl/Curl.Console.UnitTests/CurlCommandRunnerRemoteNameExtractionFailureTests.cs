@@ -90,7 +90,7 @@ public sealed class CurlCommandRunnerRemoteNameExtractionFailureTests
     {
         string response = "HTTP/1.1 200 OK\r\nContent-Disposition: attachment; filename=\" \"\r\nContent-Length: 5\r\n\r\nhello";
         ScriptedConnector server = new([Encoding.Latin1.GetBytes(response)]);
-        HttpProtocolHandler scripted = new(server, new BasicAndBearerAuthenticator(CredentialEncoding.ForPlatform(isWindows: false)));
+        HttpProtocolHandler scripted = new(server, new BasicAndBearerAuthenticator(CredentialEncoding.CommandLineText));
         CurlCommandRunner runner = new(
             _ => new TransferDispatch(new ProtocolDispatcher([scripted])),
             fileSystem,
@@ -144,7 +144,7 @@ public sealed class CurlCommandRunnerRemoteNameExtractionFailureTests
 
     private async Task<int> RunScriptedAsync(IConnector server, IReadOnlyList<string> arguments)
     {
-        HttpProtocolHandler scripted = new(server, new BasicAndBearerAuthenticator(CredentialEncoding.ForPlatform(isWindows: false)));
+        HttpProtocolHandler scripted = new(server, new BasicAndBearerAuthenticator(CredentialEncoding.CommandLineText));
         CurlCommandRunner runner = new(
             _ => new TransferDispatch(new ProtocolDispatcher([scripted])),
             fileSystem,

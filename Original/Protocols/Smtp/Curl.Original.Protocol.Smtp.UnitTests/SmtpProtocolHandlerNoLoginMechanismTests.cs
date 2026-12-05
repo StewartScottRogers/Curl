@@ -49,10 +49,10 @@ public sealed class SmtpProtocolHandlerNoLoginMechanismTests
         (SmtpRun run, RecordingTransferEvents events) = await RunAsync(mechanisms, user, bearerToken, loginOptions);
 
         string[] expected = ["< 250 AUTH " + mechanisms + "\r\n", expectedLine, Closing];
-        Diagnostics.AssertResult(TransferResult.Failure(CurlExitCode.LoginDenied, "Login denied"), run.Result);
+        Diagnostics.AssertResult(SmtpRun.LoginDeniedAfter(250), run.Result);
         Diagnostics.Diff("sent", "EHLO x\r\n", run.Sent);
         AssertTranscript(expected, events.Transcript.TakeLast(3));
-        Assert.AreEqual(TransferResult.Failure(CurlExitCode.LoginDenied, "Login denied"), run.Result);
+        Assert.AreEqual(SmtpRun.LoginDeniedAfter(250), run.Result);
         Assert.AreEqual("EHLO x\r\n", run.Sent);
         CollectionAssert.AreEqual(expected, events.Transcript.TakeLast(3).ToArray());
     }
@@ -96,10 +96,10 @@ public sealed class SmtpProtocolHandlerNoLoginMechanismTests
         (SmtpRun run, RecordingTransferEvents events) = await RunAsync(mechanisms, "user", null, loginOptions);
 
         string[] expected = ["< 250 AUTH " + mechanisms + "\r\n", Selectable, .. reasons.Select(reason => "* SASL: " + reason), Closing];
-        Diagnostics.AssertResult(TransferResult.Failure(CurlExitCode.LoginDenied, "Login denied"), run.Result);
+        Diagnostics.AssertResult(SmtpRun.LoginDeniedAfter(250), run.Result);
         Diagnostics.Diff("sent", "EHLO x\r\n", run.Sent);
         AssertTranscript(expected, events.Transcript.TakeLast(expected.Length));
-        Assert.AreEqual(TransferResult.Failure(CurlExitCode.LoginDenied, "Login denied"), run.Result);
+        Assert.AreEqual(SmtpRun.LoginDeniedAfter(250), run.Result);
         Assert.AreEqual("EHLO x\r\n", run.Sent);
         CollectionAssert.AreEqual(expected, events.Transcript.TakeLast(expected.Length).ToArray());
     }
@@ -171,9 +171,9 @@ public sealed class SmtpProtocolHandlerNoLoginMechanismTests
         SmtpRun run = await SmtpRun.ExecuteAsync(Diagnostics, context, new ScriptedConnection(Encoding.Latin1.GetBytes(replies)), new FakeSaslAuthenticator("PLAIN", [1]));
         Diagnostics.ActEvents(run.Result, events);
 
-        Diagnostics.AssertResult(TransferResult.Failure(CurlExitCode.LoginDenied, "Login denied"), run.Result);
+        Diagnostics.AssertResult(SmtpRun.LoginDeniedAfter(535), run.Result);
         AssertTranscript(["< 535 no\r\n", Closing], events.Transcript.TakeLast(2));
-        Assert.AreEqual(TransferResult.Failure(CurlExitCode.LoginDenied, "Login denied"), run.Result);
+        Assert.AreEqual(SmtpRun.LoginDeniedAfter(535), run.Result);
         CollectionAssert.AreEqual((string[])["< 535 no\r\n", Closing], events.Transcript.TakeLast(2).ToArray());
     }
 
@@ -207,7 +207,7 @@ public sealed class SmtpProtocolHandlerNoLoginMechanismTests
 
         SmtpRun run = await SmtpRun.ExecuteAsync(Diagnostics, context, new ScriptedConnection(Encoding.Latin1.GetBytes(replies)), sasl);
 
-        TransferResult expected = authenticates ? SmtpRun.HelpAnswered : TransferResult.Failure(CurlExitCode.LoginDenied, "Login denied");
+        TransferResult expected = authenticates ? SmtpRun.HelpAnswered : SmtpRun.LoginDeniedAfter(250);
         Diagnostics.AssertResult(expected, run.Result);
         Assert.AreEqual(expected, run.Result);
         Assert.HasCount(authenticates ? 1 : 0, sasl.Choices);

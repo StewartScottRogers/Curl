@@ -79,6 +79,22 @@ public sealed class DatagramConnectorUdpChannelOpenerTests
     }
 
     [TestMethod]
+    public void ProxyResolvesHostNames_PlainConnector_IsFalse()
+    {
+        Assert.IsFalse(new DatagramConnectorUdpChannelOpener(new EchoConnector()).ProxyResolvesHostNames);
+    }
+
+    [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public void ProxyResolvesHostNames_ProxyConnector_IsWhatTheProxySays(bool resolves)
+    {
+        var proxy = new RecordingProxyDatagramConnector(new QuicServerChannelOpener()) { ProxyResolvesHostNames = resolves };
+
+        Assert.AreEqual(resolves, new DatagramConnectorUdpChannelOpener(proxy).ProxyResolvesHostNames);
+    }
+
+    [TestMethod]
     public void Open_WithANullEndPoint_Throws()
     {
         DatagramConnectorUdpChannelOpener opener = new(new EchoConnector());

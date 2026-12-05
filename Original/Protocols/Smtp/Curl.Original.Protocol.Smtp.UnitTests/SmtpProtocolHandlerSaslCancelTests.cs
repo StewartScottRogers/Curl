@@ -40,7 +40,7 @@ public sealed class SmtpProtocolHandlerSaslCancelTests
 
     private static readonly (string, byte[]?, byte[][]) Plain = ("PLAIN", "\0u\0p"u8.ToArray(), []);
 
-    private static TransferResult AuthenticationCancelled => TransferResult.Failure(CurlExitCode.LoginDenied, "Authentication cancelled");
+    private static TransferResult AuthenticationCancelled => SmtpRun.LoginDeniedAfter(501, "Authentication cancelled");
 
     [TestMethod]
     public async Task ExecuteAsync_BadCramMd5ChallengeWithPlainOffered_CancelsAndAuthenticatesWithPlain()
@@ -116,8 +116,8 @@ public sealed class SmtpProtocolHandlerSaslCancelTests
 
         Diagnostics.Diff("sent", Ehlo + "AUTH CRAM-MD5\r\n*\r\nAUTH PLAIN\r\n", run.Sent);
         Assert.AreEqual(Ehlo + "AUTH CRAM-MD5\r\n*\r\nAUTH PLAIN\r\n", run.Sent);
-        Diagnostics.AssertResult(TransferResult.Failure(CurlExitCode.LoginDenied, "Login denied"), run.Result);
-        Assert.AreEqual(TransferResult.Failure(CurlExitCode.LoginDenied, "Login denied"), run.Result);
+        Diagnostics.AssertResult(SmtpRun.LoginDeniedAfter(535), run.Result);
+        Assert.AreEqual(SmtpRun.LoginDeniedAfter(535), run.Result);
     }
 
     [TestMethod]
@@ -261,8 +261,8 @@ public sealed class SmtpProtocolHandlerSaslCancelTests
 
         Diagnostics.Diff("sent", Ehlo + "AUTH GSSAPI\r\ndG9rZW4=\r\n", run.Sent);
         Assert.AreEqual(Ehlo + "AUTH GSSAPI\r\ndG9rZW4=\r\n", run.Sent);
-        Diagnostics.AssertResult(TransferResult.Failure(CurlExitCode.LoginDenied, "Login denied"), run.Result);
-        Assert.AreEqual(TransferResult.Failure(CurlExitCode.LoginDenied, "Login denied"), run.Result);
+        Diagnostics.AssertResult(SmtpRun.LoginDeniedAfter(334), run.Result);
+        Assert.AreEqual(SmtpRun.LoginDeniedAfter(334), run.Result);
         Diagnostics.AssertValues("an info line starts with GSSAPI", false, events.Info.Any(line => line.StartsWith("GSSAPI", StringComparison.Ordinal)));
         Assert.IsFalse(events.Info.Any(line => line.StartsWith("GSSAPI", StringComparison.Ordinal)));
     }
@@ -280,7 +280,7 @@ public sealed class SmtpProtocolHandlerSaslCancelTests
         string expected = Ehlo + "AUTH DIGEST-MD5\r\n*\r\nAUTH NTLM\r\n" + type1Line + "\r\n"; // No QUIT: the handler sends none after a refused login, as case (b) above.
         Diagnostics.Diff("sent", expected, run.Sent);
         Assert.AreEqual(expected, run.Sent);
-        TransferResult denied = TransferResult.Failure(CurlExitCode.LoginDenied, "Login denied");
+        TransferResult denied = SmtpRun.LoginDeniedAfter(535);
         Diagnostics.AssertResult(denied, run.Result);
         Assert.AreEqual(denied, run.Result);
     }

@@ -89,7 +89,7 @@ public sealed class CurlCommandRunnerRequestTargetTests
     private async Task<int> RunAsync(params string[] arguments)
     {
         server = new ScriptedConnector([Encoding.Latin1.GetBytes(Response)]);
-        HttpProtocolHandler http = new(server, new BasicAndBearerAuthenticator(CredentialEncoding.ForPlatform(isWindows: false)));
+        HttpProtocolHandler http = new(server, new BasicAndBearerAuthenticator(CredentialEncoding.CommandLineText));
         Diagnostics.Arrange("arguments", string.Join(' ', arguments));
         Diagnostics.Arrange("scripted response", Lf(Response));
         int exitCode;

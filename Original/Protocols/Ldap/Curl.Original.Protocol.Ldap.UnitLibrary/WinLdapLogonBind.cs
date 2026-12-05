@@ -15,7 +15,10 @@ namespace Curl.Original.Protocol.Ldap;
 /// <c>supportedSASLMechanisms</c>. When a server has offered <c>GSS-SPNEGO</c> (in this
 /// attempt or an earlier one) it sends SASL <c>GSS-SPNEGO</c> binds with SPNEGO tokens,
 /// answering each <c>saslBindInProgress</c> challenge until the server answers otherwise.
-/// Otherwise it reads <c>supportedCapabilities</c> once more and sends the Sicily NTLM bind:
+/// Failing that, a server that offers <c>DIGEST-MD5</c> gets no bind at all, because WinLDAP has no credentials to answer
+/// its challenge with: the attempt fails as <c>Invalid Credentials</c> after a second <c>supportedCapabilities</c> and
+/// <c>supportedSASLMechanisms</c> read (BL-6391); a server that offers <c>GSSAPI</c> gets SASL <c>GSSAPI</c> binds,
+/// beside other mechanisms or not. Otherwise it reads <c>supportedCapabilities</c> once more and sends the Sicily NTLM bind:
 /// <c>sicilyNegotiate</c> named <c>NTLM</c>, whose answer carries the NTLM challenge in its
 /// matchedDN, then <c>sicilyResponse</c>.
 /// </para>
@@ -40,11 +43,13 @@ internal static class WinLdapLogonBind
 
     private const string Gssapi = "GSSAPI";
 
+    private const string DigestMd5 = "DIGEST-MD5";
+
     /// <summary>What a rootDSE's <c>supportedSASLMechanisms</c> let a logon bind use.</summary>
     /// <param name="Spnego">The server offers <c>GSS-SPNEGO</c> (now or in an earlier attempt).</param>
     /// <param name="Gssapi">The server offers <c>GSSAPI</c>.</param>
-    /// <param name="GssapiOnly">The server offers no mechanism but <c>GSSAPI</c>.</param>
-    internal readonly record struct LogonOffer(bool Spnego, bool Gssapi, bool GssapiOnly);
+    /// <param name="Digest">The server offers <c>DIGEST-MD5</c>, which WinLDAP prefers to <c>GSSAPI</c> (measured by BL-6391).</param>
+    internal readonly record struct LogonOffer(bool Spnego, bool Gssapi, bool Digest);
 
     /// <summary>The name WinLDAP's <c>sicilyNegotiate</c> bind carries.</summary>
     private const string SicilyNegotiateName = "NTLM";
@@ -113,13 +118,6 @@ internal static class WinLdapLogonBind
         overTls && status == LdapBindReplyStatus.Closed ? WinLdapResultText.Unavailable : WinLdapResultText.Timeout;
 
     /// <summary>
-    /// Reads the rootDSE as one attempt does and says whether to bind with <c>GSS-SPNEGO</c>;
-    /// <see langword="null" /> when the server closed or sent bytes that are not an LDAPMessage.
-    /// </summary>
-    internal static async ValueTask<bool?> ReadOffersSpnegoAsync(LdapExchange exchange, bool offeredBefore, CancellationToken cancellationToken) =>
-        (await ReadOfferAsync(exchange, offeredBefore, cancellationToken).ConfigureAwait(false))?.Spnego;
-
-    /// <summary>
     /// Reads the rootDSE as one attempt does and says which SASL mechanisms the bind may use;
     /// <see langword="null" /> when the server closed or sent bytes that are not an LDAPMessage.
     /// </summary>
@@ -131,12 +129,28 @@ internal static class WinLdapLogonBind
             return null;
         }
 
-        bool offersSpnego = offeredBefore || mechanisms.Contains(GssSpnego, StringComparer.OrdinalIgnoreCase);
-        bool offersGssapi = mechanisms.Contains(Gssapi, StringComparer.OrdinalIgnoreCase);
-        var offer = new LogonOffer(offersSpnego, offersGssapi, offersGssapi && mechanisms.TrueForAll(mechanism => string.Equals(mechanism, Gssapi, StringComparison.OrdinalIgnoreCase)));
-        return offersSpnego || await ReadRootDseAsync(exchange, SupportedCapabilities, cancellationToken).ConfigureAwait(false) is not null
-            ? offer
-            : null;
+        var offer = new LogonOffer(
+            offeredBefore || mechanisms.Contains(GssSpnego, StringComparer.OrdinalIgnoreCase),
+            mechanisms.Contains(Gssapi, StringComparer.OrdinalIgnoreCase),
+            mechanisms.Contains(DigestMd5, StringComparer.OrdinalIgnoreCase));
+        return await ReadRestOfOfferAsync(exchange, offer, cancellationToken).ConfigureAwait(false) ? offer : null;
+    }
+
+    /// <summary>
+    /// Makes the reads WinLDAP makes after the first <c>supportedSASLMechanisms</c>, which the mechanism it will pick decides
+    /// (measured by BL-6391): none for <c>GSS-SPNEGO</c> or <c>GSSAPI</c>; for <c>DIGEST-MD5</c> another
+    /// <c>supportedCapabilities</c> and <c>supportedSASLMechanisms</c>; one more <c>supportedCapabilities</c> before the Sicily bind.
+    /// <see langword="false" /> when the server closed.
+    /// </summary>
+    private static async ValueTask<bool> ReadRestOfOfferAsync(LdapExchange exchange, LogonOffer offer, CancellationToken cancellationToken)
+    {
+        if (offer.Spnego || (offer.Gssapi && !offer.Digest))
+        {
+            return true;
+        }
+
+        return await ReadRootDseAsync(exchange, SupportedCapabilities, cancellationToken).ConfigureAwait(false) is not null
+            && (!offer.Digest || await ReadRootDseAsync(exchange, SupportedSaslMechanisms, cancellationToken).ConfigureAwait(false) is not null);
     }
 
     /// <summary>
@@ -221,8 +235,9 @@ internal static class WinLdapLogonBind
     }
 
     /// <summary>
-    /// Binds with the mechanism WinLDAP picks: <c>GSS-SPNEGO</c> when offered; else <c>GSSAPI</c> when it is the
-    /// only mechanism; no bind at all (<c>Timeout</c>) when <c>GSSAPI</c> is offered beside others. It never
+    /// Binds with the mechanism WinLDAP picks: <c>GSS-SPNEGO</c> when offered; else no bind at all
+    /// (<c>Invalid Credentials</c>) when <c>DIGEST-MD5</c> is offered, which needs credentials this bind lacks (BL-6391);
+    /// else <c>GSSAPI</c> when offered, beside other mechanisms or not (BL-6391). It never
     /// sends the Sicily NTLM bind to a server that offers <c>GSSAPI</c>, which would hand it the user's NTLMv2 response (BL-6206).
     /// </summary>
     private static ValueTask<LdapBindReply> BindWithOfferedMechanismAsync(LdapExchange exchange, ILdapLogonAuthentication authentication, LogonOffer offer, CancellationToken cancellationToken)
@@ -232,14 +247,14 @@ internal static class WinLdapLogonBind
             return SaslBindAsync(exchange, authentication, cancellationToken);
         }
 
-        if (!offer.Gssapi)
+        if (offer.Digest)
         {
-            return SicilyBindAsync(exchange, authentication, cancellationToken);
+            return ValueTask.FromResult(new LdapBindReply(LdapBindReplyStatus.Answered, WinLdapResultText.InvalidCredentials));
         }
 
-        return offer.GssapiOnly
+        return offer.Gssapi
             ? SaslBindAsync(exchange, authentication, cancellationToken, Gssapi)
-            : ValueTask.FromResult(new LdapBindReply(LdapBindReplyStatus.Answered, WinLdapResultText.Timeout));
+            : SicilyBindAsync(exchange, authentication, cancellationToken);
     }
 
     /// <summary>Sends <paramref name="mechanism" /> binds, one for each token, until the server answers anything but <c>saslBindInProgress</c>.</summary>

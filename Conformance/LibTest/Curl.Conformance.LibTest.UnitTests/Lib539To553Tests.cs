@@ -132,6 +132,23 @@ public sealed class Lib540Tests
     }
 
     [TestMethod]
+    public async Task RunAsync_TimeoutAfterTheWait_DoesNotGoOnToTheSecondRequest()
+    {
+        var clock = new ManualTimeProvider(DateTimeOffset.UnixEpoch);
+        int performs = 0;
+        var engine = new FakeCurlEngine();
+        engine.Multi.PerformResult = (CurlMultiCode.Ok, 1);
+        engine.Multi.Waiting = () => { performs++; clock.Advance(TimeSpan.FromMinutes(2)); };
+        var run = new PortRun(engine, 540, "http://x/540", "http://proxy", "u:p");
+
+        LibTestResult result = await new Lib540(clock).RunAsync(run.Context, CancellationToken.None);
+
+        Assert.AreEqual((int)LibTestErrorCodes.RunsForever, result.ExitCode);
+        Assert.AreEqual(1, performs, "the loop stops at the first timeout check");
+        Assert.IsFalse(run.Error.ToString().Contains("now we do the request again", StringComparison.Ordinal));
+    }
+
+    [TestMethod]
     public async Task RunAsync_AddHandleFails_AnswersAndCleansUp()
     {
         var engine = new FakeCurlEngine();

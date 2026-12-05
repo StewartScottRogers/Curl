@@ -166,6 +166,13 @@ internal sealed class HttpRequestBodyWriter(IConnection connection)
     internal HttpContinueWaitConnection? EarlyResponseWatch { get; init; }
 
     /// <summary>
+    /// Gets the HTTP/3 request stream the body goes out on, whose server may ask it to stop sending
+    /// (STOP_SENDING) once it has answered: the body is then cut short there, and the bytes that
+    /// never went out are not counted as sent (BL-6402); <see langword="null" /> on any other connection.
+    /// </summary>
+    internal Http3StreamConnection? ServerStoppableStream { get; init; }
+
+    /// <summary>
     /// Gets the connection that reads the response's status line while a read of a stream body
     /// stays pending, as a paused libcurl read callback keeps it, or <see langword="null" /> when
     /// every read is simply awaited (upstream case 1533, BL-2729).
@@ -894,8 +901,10 @@ internal sealed class HttpRequestBodyWriter(IConnection connection)
     /// </summary>
     private void CountPieceSent(ReadOnlyMemory<byte> piece, ReadOnlyMemory<byte> framed)
     {
-        BytesSent += framed.Length;
-        BytesWritten += piece.Length;
+        long notSent = ServerStoppableStream?.TakeBodyBytesNotSent() ?? 0;
+        CutShort |= notSent > 0;
+        BytesSent += framed.Length - notSent;
+        BytesWritten += piece.Length - notSent;
         Progress.ReportUploaded(BytesSent, expectedLength);
     }
 

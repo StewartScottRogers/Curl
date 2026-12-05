@@ -24,6 +24,13 @@ internal sealed class SftpSessionSlot(bool keepsSession)
 
     private byte[]? homeDirectory;
 
+    /// <summary>
+    /// Gets or sets what runs once the session is ready - started now, or kept from an earlier
+    /// transfer - so the transfer clock can stamp <c>%{time_pretransfer}</c> after curl's
+    /// <c>SSH_SFTP_INIT</c> (BL-6406).
+    /// </summary>
+    internal Action? SessionReady { get; set; }
+
     /// <summary>Initializes a new instance of the <see cref="SftpSessionSlot" /> class whose session ends with its transfer.</summary>
     internal SftpSessionSlot()
         : this(keepsSession: false)
@@ -40,14 +47,14 @@ internal sealed class SftpSessionSlot(bool keepsSession)
     /// <exception cref="SshTransferException">The session could not start (<see cref="SftpSession.StartAsync" />).</exception>
     internal async ValueTask<SftpSession> StartAsync(SshTransport transport, SshStateTrace trace, CancellationToken cancellationToken)
     {
-        if (session is { } started)
+        if (session is null)
         {
-            return started;
+            trace.Enter("SSH_SFTP_INIT");
+            session = await SftpSession.StartAsync(transport, cancellationToken).ConfigureAwait(false);
+            session.DefersChannelClose = keepsSession;
         }
 
-        trace.Enter("SSH_SFTP_INIT");
-        session = await SftpSession.StartAsync(transport, cancellationToken).ConfigureAwait(false);
-        session.DefersChannelClose = keepsSession;
+        SessionReady?.Invoke();
         return session;
     }
 

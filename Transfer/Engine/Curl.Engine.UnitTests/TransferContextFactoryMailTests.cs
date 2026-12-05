@@ -137,10 +137,10 @@ public sealed class TransferContextFactoryMailTests
         Diagnostics.Assert(
             "initial response is NUL user NUL password in the platform's encoding",
             true,
-            CredentialEncoding.ForPlatform(OperatingSystem.IsWindows()).GetBytes("\0\u00e9\0p").AsSpan().SequenceEqual(initialResponse));
+            CredentialEncoding.CommandLineText.GetBytes("\0\u00e9\0p").AsSpan().SequenceEqual(initialResponse));
         Assert.IsInstanceOfType<SaslAuthenticator>(authenticator);
         CollectionAssert.AreEqual(
-            CredentialEncoding.ForPlatform(OperatingSystem.IsWindows()).GetBytes("\0\u00e9\0p"),
+            CredentialEncoding.CommandLineText.GetBytes("\0\u00e9\0p"),
             initialResponse);
     }
 

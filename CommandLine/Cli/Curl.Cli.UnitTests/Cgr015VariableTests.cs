@@ -3,12 +3,9 @@ using System.Text;
 namespace Curl.Cli;
 
 /// <summary>
-/// Pins CGR-015 part 6 (BL-3848): curl 8.21.0's Windows build gets its arguments and environment in the
-/// ANSI code page and expands <c>--variable</c> content as bytes, so <c>--variable v=é --expand-data {{v}}</c>
-/// posts E9 under Windows-1252 while <c>--variable v@f.txt</c> with f.txt holding C3 A9 posts C3 A9;
-/// measured with the local curl 8.21.0 (Schannel) on 2026-10-28 through <c>Record-CurlExchange.ps1</c>.
-/// Off Windows the same commands send UTF-8. The Windows parse reads the encoding from
-/// <see cref="CommandLineOptions.ConfigFileWireTextEncoding"/>, which is Windows-1252 on the measuring machine.
+/// Pins CGR-015 part 6 (BL-3848) as ADR-1542 settles it: <c>--variable</c> content expands as bytes, and typed
+/// text and imported environment values are UTF-8 on every platform, since Windows' own curl is a Unicode build;
+/// <c>--variable v@f.txt</c> posts the file's bytes unchanged.
 /// </summary>
 [TestClass]
 public sealed class Cgr015VariableTests
@@ -18,66 +15,51 @@ public sealed class Cgr015VariableTests
     private static readonly byte[] Utf8EAcute = [0xC3, 0xA9];
 
     [TestMethod]
-    public void Parse_TypedVariableOfEAcuteOnWindows_PostsTheAnsiCodePageByte()
+    [DataRow(true)]
+    [DataRow(false)]
+    public void Parse_TypedVariableOfEAcute_PostsUtf8(bool isWindows)
     {
-        CommandLineOptions options = Parse(["--variable", "v=é", "--expand-data", "{{v}}", Url], true, new RecordingDataFileReader());
-
-        CollectionAssert.AreEqual(AnsiBytes(options, "é"), options.PostData!.Value.ToArray());
-    }
-
-    [TestMethod]
-    public void Parse_FileVariableOfUtf8EAcuteOnWindows_PostsTheFileBytesUnchanged()
-    {
-        CommandLineOptions options = Parse(["--variable", "v@f.txt", "--expand-data", "{{v}}", Url], true, FileReader());
+        CommandLineOptions options = Parse(["--variable", "v=é", "--expand-data", "{{v}}", Url], isWindows, new RecordingDataFileReader());
 
         CollectionAssert.AreEqual(Utf8EAcute, options.PostData!.Value.ToArray());
     }
 
     [TestMethod]
-    public void Parse_TypedTextAroundAReferenceOnWindows_PostsTheAnsiCodePageBytes()
+    [DataRow(true)]
+    [DataRow(false)]
+    public void Parse_FileVariableOfUtf8EAcute_PostsTheFileBytesUnchanged(bool isWindows)
+    {
+        CommandLineOptions options = Parse(["--variable", "v@f.txt", "--expand-data", "{{v}}", Url], isWindows, FileReader());
+
+        CollectionAssert.AreEqual(Utf8EAcute, options.PostData!.Value.ToArray());
+    }
+
+    [TestMethod]
+    public void Parse_TypedTextAroundAReferenceOnWindows_PostsUtf8()
     {
         CommandLineOptions options = Parse(["--variable", "v=é", "--expand-data", "é{{v}}é", Url], true, new RecordingDataFileReader());
 
-        CollectionAssert.AreEqual(AnsiBytes(options, "ééé"), options.PostData!.Value.ToArray());
+        CollectionAssert.AreEqual(Encoding.UTF8.GetBytes("ééé"), options.PostData!.Value.ToArray());
     }
 
     [TestMethod]
-    public void Parse_TypedVariableInExpandedUrlQueryOnWindows_EscapesTheAnsiCodePageByte()
+    public void Parse_TypedVariableInExpandedUrlQueryOnWindows_EscapesTheUtf8Bytes()
     {
         CommandLineOptions options = Parse(["--variable", "v=é", "--expand-url-query", "q={{v}}", Url], true, new RecordingDataFileReader());
 
-        Assert.AreEqual("q=%" + Convert.ToHexString(AnsiBytes(options, "é")), options.UrlQuery);
+        Assert.AreEqual("q=%C3%A9", options.UrlQuery);
     }
 
     [TestMethod]
-    public void Parse_FileVariableInExpandedHeaderOnWindows_SendsTypedTextInTheAnsiCodePageAndTheFileBytesUnchanged()
+    public void Parse_FileVariableInExpandedHeaderOnWindows_SendsTypedTextAndTheFileBytesAsUtf8()
     {
         CommandLineOptions options = Parse(["--variable", "v@f.txt", "--expand-header", "X-A: é{{v}}", Url], true, FileReader());
 
-        byte[] sent = options.ConfigFileWireTextEncoding!.GetBytes(options.Headers.Single());
-
-        byte[] expected = [.. Encoding.ASCII.GetBytes("X-A: "), .. AnsiBytes(options, "é"), .. Utf8EAcute];
-        CollectionAssert.AreEqual(expected, sent);
+        Assert.AreEqual("X-A: éé", options.Headers.Single());
     }
 
     [TestMethod]
-    public void Parse_TypedVariableOfEAcuteOffWindows_PostsUtf8()
-    {
-        CommandLineOptions options = Parse(["--variable", "v=é", "--expand-data", "{{v}}", Url], false, new RecordingDataFileReader());
-
-        CollectionAssert.AreEqual(Utf8EAcute, options.PostData!.Value.ToArray());
-    }
-
-    [TestMethod]
-    public void Parse_FileVariableOfUtf8EAcuteOffWindows_PostsTheFileBytesUnchanged()
-    {
-        CommandLineOptions options = Parse(["--variable", "v@f.txt", "--expand-data", "{{v}}", Url], false, FileReader());
-
-        CollectionAssert.AreEqual(Utf8EAcute, options.PostData!.Value.ToArray());
-    }
-
-    [TestMethod]
-    public void Parse_FileVariableOfInvalidUtf8OffWindows_PostsTheFileBytesUnchanged()
+    public void Parse_FileVariableOfInvalidUtf8_PostsTheFileBytesUnchanged()
     {
         RecordingDataFileReader reader = new();
         reader.Files["f.txt"] = [0xFF];
@@ -90,13 +72,12 @@ public sealed class Cgr015VariableTests
     [TestMethod]
     [DataRow(true)]
     [DataRow(false)]
-    public void Parse_ImportedVariableOfEAcute_PostsItInTheArgumentEncoding(bool isWindows)
+    public void Parse_ImportedVariableOfEAcute_PostsItInUtf8(bool isWindows)
     {
         CommandLineParseResult result = CommandLineParser.Parse(
             ["--variable", "%V", "--expand-data", "{{V}}", Url], _ => true, new EmptyPasswordPrompt(), new RecordingDataFileReader(), new DefaultConfigFileSearch(_ => null, false, null, null), isWindows, name => name == "V" ? "é" : null);
 
-        CommandLineOptions options = result.Options!;
-        CollectionAssert.AreEqual(isWindows ? AnsiBytes(options, "é") : Utf8EAcute, options.PostData!.Value.ToArray());
+        CollectionAssert.AreEqual(Utf8EAcute, result.Options!.PostData!.Value.ToArray());
     }
 
     private static RecordingDataFileReader FileReader()
@@ -104,13 +85,6 @@ public sealed class Cgr015VariableTests
         RecordingDataFileReader reader = new();
         reader.Files["f.txt"] = Utf8EAcute;
         return reader;
-    }
-
-    private static byte[] AnsiBytes(CommandLineOptions options, string text)
-    {
-        byte[] expected = options.ConfigFileWireTextEncoding!.GetBytes(text);
-        Assert.HasCount(text.Length, expected);
-        return expected;
     }
 
     private static CommandLineOptions Parse(string[] arguments, bool isWindows, RecordingDataFileReader reader)

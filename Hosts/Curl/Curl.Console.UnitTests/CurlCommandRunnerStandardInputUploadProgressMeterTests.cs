@@ -61,7 +61,7 @@ public sealed class CurlCommandRunnerStandardInputUploadProgressMeterTests
     private async Task<int> RunAsync(params string[] arguments)
     {
         ScriptedConnector server = new([Encoding.Latin1.GetBytes(Ok)]);
-        HttpProtocolHandler http = new(server, new BasicAndBearerAuthenticator(CredentialEncoding.ForPlatform(isWindows: false)));
+        HttpProtocolHandler http = new(server, new BasicAndBearerAuthenticator(CredentialEncoding.CommandLineText));
         InMemoryFileSystem outputFiles = new();
         Diagnostics.Arrange("arguments", string.Join(' ', arguments));
         int exitCode;

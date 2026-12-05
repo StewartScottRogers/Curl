@@ -1,6 +1,6 @@
 # ADR-0122 — scp and sftp offer each platform curl's libssh2 algorithms, in its order, and build every algorithm libssh2 and libssh offer
 
-- **Status:** Accepted
+- **Status:** Accepted; the missing known_hosts refusal with exit 2 is superseded by ADR-1536 (since curl 8.23.0 the transfer connects and the host-key check refuses it with exit 60)
 - **Date:** 2026-09-28
 
 Decided by Claude under Stewart's delegation (root `CLAUDE.md`, "Decisions"), in BL-560.
@@ -276,8 +276,8 @@ as `Http` is null outside HTTP), with `PrivateKeyPath` (`--key`), `PublicKeyPath
 null when `-k` turns the check off), `HostPublicKeyMd5` (`--hostpubmd5`, 32 hex digits),
 `HostPublicKeySha256` (`--hostpubsha256`, base64) and `Compression`
 (`--compressed-ssh`). The console, not the handler, resolves the default
-`~/.ssh/known_hosts` and fails with `curl: Could not find a known_hosts file` and exit 2
-when it is missing and `-k` was not given. The existing `Credentials`, `QuoteCommands`,
+`~/.ssh/known_hosts`, and at this decision failed with curl's missing-file message and exit 2
+when it is missing and `-k` was not given. (Superseded by ADR-1536: that refusal and its message are gone; a missing file now ends in the host-key check's exit 60.) The existing `Credentials`, `QuoteCommands`,
 `Upload`, `Range`, `ResumeFrom`, `CreateFileMode`, `FtpCreateDirectories` and `ListOnly`
 members carry the rest. Timeouts follow ADR-0117: the connector owns the connect
 timeout, the runner owns `-m`, the handler honours the cancellation token and reports

@@ -357,15 +357,7 @@ public sealed class ObliviousHttpTransferHookTests
     }
 
     [TestMethod]
-    [OSCondition(OperatingSystems.Windows)]
-    public async Task ExecuteAsync_NonAsciiPasswordOnWindows_IsEncodedInTheAnsiCodePage()
-    {
-        await AssertBasicValueAsync("dTpw5A==");
-    }
-
-    [TestMethod]
-    [OSCondition(ConditionMode.Exclude, OperatingSystems.Windows)]
-    public async Task ExecuteAsync_NonAsciiPasswordOnPosix_IsEncodedAsUtf8()
+    public async Task ExecuteAsync_NonAsciiPassword_IsEncodedAsUtf8()
     {
         await AssertBasicValueAsync("dTpww6Q=");
     }

@@ -10,13 +10,13 @@ namespace Curl.Engine;
 /// CGR-052: curl 8.22.0 on Windows sends the bytes a URL's user name and password percent-decode to,
 /// and a netrc file's bytes, as they are: <c>curl -sS "http://%C3%A9:%E2%82%AC@127.0.0.1:20581/a"</c>
 /// sends <c>Authorization: Basic w6k64oKs</c> (C3 A9 3A E2 82 AC), not the ANSI code page's
-/// <c>Basic 6TqA</c>, while a raw <c>é</c> on the command line still goes as the ANSI byte E9
-/// (<c>Basic 6To=</c>), as the arguments reach curl in that code page (measured, ADR-0910).
+/// <c>Basic 6TqA</c> (measured, ADR-0910), and a raw <c>é</c> on the command line goes as its UTF-8 bytes C3 A9, as
+/// Windows' own curl 8.23.0, a Unicode build, sends it (ADR-1542).
 /// </summary>
 [TestClass]
 public sealed class Cgr052Tests
 {
-    private static readonly Encoding WindowsCredentialEncoding = CredentialEncoding.ForPlatform(isWindows: true);
+    private static readonly Encoding WindowsCredentialEncoding = CredentialEncoding.CommandLineText;
 
     [TestMethod]
     public void TryLookUp_PercentEncodedUtf8OnWindows_SendsTheDecodedBytes()
@@ -35,11 +35,11 @@ public sealed class Cgr052Tests
     }
 
     [TestMethod]
-    public void TryLookUp_RawCharacterOnWindows_SendsItsAnsiByte()
+    public void TryLookUp_RawCharacterOnWindows_SendsItsUtf8Bytes()
     {
         NetworkCredential credentials = LookUp(WindowsCredentialEncoding, "http://é@h/");
 
-        CollectionAssert.AreEqual(new byte[] { 0xE9 }, WindowsCredentialEncoding.GetBytes(credentials.UserName));
+        CollectionAssert.AreEqual(new byte[] { 0xC3, 0xA9 }, WindowsCredentialEncoding.GetBytes(credentials.UserName));
     }
 
     [TestMethod]

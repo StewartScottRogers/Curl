@@ -10,8 +10,9 @@ namespace Curl.Networking;
 /// BL-1323, BL-1324).
 /// </summary>
 /// <remarks>
-/// Only the failures whose echo has been measured are reported: the untrusted root's
-/// <c>SEC_E_UNTRUSTED_ROOT</c> of exit 60, and every exit 35 handshake failure, such as
+/// Only the failures whose echo has been measured are reported: every exit 60 verification
+/// failure (<c>SEC_E_UNTRUSTED_ROOT</c>, a revoked or unknown revocation status, the incomplete chain,
+/// <c>error 0x...</c>; curl 8.23.0, STD-285, BL-6396), and every exit 35 handshake failure, such as
 /// <c>schannel: failed to receive handshake, SSL/TLS connection failed</c> for a refused TLS
 /// version range. The OpenSSL build's lines before a failure differ and are not reported here.
 /// </remarks>
@@ -36,5 +37,5 @@ internal static class SchannelFailureEcho
     }
 
     private static bool IsEchoed(ConnectResult failure) =>
-        failure.ExitCode == CurlExitCode.SslConnectError || failure.ErrorMessage == TlsFailureMessages.SchannelUntrustedRoot;
+        failure.ExitCode is CurlExitCode.SslConnectError or CurlExitCode.PeerFailedVerification;
 }

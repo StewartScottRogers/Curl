@@ -19,7 +19,7 @@ internal static partial class EngineComposition
     /// allow, with a <see cref="BasicAndBearerAuthenticator" /> for Basic, Bearer
     /// (<c>--oauth2-bearer</c>) and the first request, and a <see cref="DigestAuthenticator" />
     /// drawing each client nonce from the matched build's <see cref="DigestClientNonce.ForBuild(bool)" />, both encoding
-    /// credentials in the platform's encoding (<see cref="CredentialEncoding.ForPlatform" />),
+    /// credentials in the platform's encoding (<see cref="CredentialEncoding.CommandLineText" />),
     /// and a <see cref="NegotiateHttpAuthenticator" /> and an <see cref="NtlmHttpAuthenticator" /> over <paramref name="securityContexts" />
     /// for <c>--negotiate</c> and <c>--ntlm</c> (ADR-0176, ADR-0181), a refused NTLM Type 2 message failing the transfer
     /// on Windows, as curl's SSPI build fails it, Negotiate naming the service and delegating as
@@ -32,7 +32,7 @@ internal static partial class EngineComposition
     /// <param name="digestRandomBytes">Where Digest draws its client nonce's bytes from (ADR-0751, BL-2834); <see langword="null" /> for <see cref="RandomNumberGenerator" />.</param>
     internal static RankedHttpAuthenticator CreateHttpAuthenticator(ISecurityContextFactory securityContexts, NegotiateOptions? negotiateOptions = null, IDiagnosticLog? diagnosticLog = null, Func<int, byte[]>? digestRandomBytes = null)
     {
-        Encoding credentialEncoding = CredentialEncoding.ForPlatform(OperatingSystem.IsWindows());
+        Encoding credentialEncoding = CredentialEncoding.CommandLineText;
         bool digestMatchesSspiBuild = MatchesSspiBuild(securityContexts);
 
         return new RankedHttpAuthenticator(
@@ -132,7 +132,7 @@ internal static partial class EngineComposition
     /// <summary>
     /// Creates the SASL authenticator the SMTP, POP3 and IMAP handlers share (ADR-0121): a
     /// <see cref="SaslAuthenticator" /> encoding credentials in the platform's encoding
-    /// (<see cref="CredentialEncoding.ForPlatform" />), as the HTTP authenticator does, and answering
+    /// (<see cref="CredentialEncoding.CommandLineText" />), as the HTTP authenticator does, and answering
     /// GSSAPI and NTLM on the contexts <paramref name="securityContexts" /> makes (ADR-0184, BL-852),
     /// asking GSSAPI's for the <paramref name="gssapiDelegation" /> level (BL-874).
     /// </summary>
@@ -142,5 +142,5 @@ internal static partial class EngineComposition
     /// <param name="diagnosticLog">The run's diagnostic log, which the authenticators and security contexts write their choices to (BL-923); <see langword="null" /> for none.</param>
     /// <param name="digestRandomBytes">Where DIGEST-MD5 draws its client nonce's bytes from (ADR-0751, BL-2834); <see langword="null" /> for <see cref="RandomNumberGenerator" />. DIGEST-MD5 answers in curl's own form, not SSPI's, over the hand-built contexts, as for HTTP Digest.</param>
     internal static ISaslAuthenticator CreateSaslAuthenticator(ISecurityContextFactory securityContexts, SecurityDelegation gssapiDelegation = SecurityDelegation.None, IDiagnosticLog? diagnosticLog = null, Func<int, byte[]>? digestRandomBytes = null) =>
-        new SaslAuthenticator(CredentialEncoding.ForPlatform(OperatingSystem.IsWindows()), DigestClientNonce.HexFrom(digestRandomBytes ?? SystemRandomBytes), MatchesSspiBuild(securityContexts), securityContexts, diagnosticLog) { GssapiDelegation = gssapiDelegation };
+        new SaslAuthenticator(CredentialEncoding.CommandLineText, DigestClientNonce.HexFrom(digestRandomBytes ?? SystemRandomBytes), MatchesSspiBuild(securityContexts), securityContexts, diagnosticLog) { GssapiDelegation = gssapiDelegation };
 }

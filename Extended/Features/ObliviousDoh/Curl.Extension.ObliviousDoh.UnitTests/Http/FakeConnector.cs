@@ -10,6 +10,9 @@ internal sealed class FakeConnector(Func<byte[], byte[]> respond) : IConnector
 
     public bool ThrowOnWrite { get; init; }
 
+    /// <summary>Gives the exit code a connect to a target fails with, or <see langword="null" /> to let it open.</summary>
+    public Func<ConnectTarget, int, CurlExitCode?>? FailureFor { get; init; }
+
     public List<ConnectTarget> Targets { get; } = [];
 
     public List<ExchangeConnection> Connections { get; } = [];
@@ -17,6 +20,11 @@ internal sealed class FakeConnector(Func<byte[], byte[]> respond) : IConnector
     public ValueTask<ConnectResult> ConnectAsync(ConnectTarget target, CancellationToken cancellationToken)
     {
         Targets.Add(target);
+        if (FailureFor?.Invoke(target, Targets.Count) is { } exitCode)
+        {
+            return ValueTask.FromResult(ConnectResult.Failed(exitCode, "Failed to connect"));
+        }
+
         if (Fails)
         {
             return ValueTask.FromResult(ConnectResult.Failed(CurlExitCode.CouldntConnect, "Failed to connect"));

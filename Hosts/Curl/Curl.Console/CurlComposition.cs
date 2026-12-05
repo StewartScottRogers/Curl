@@ -604,7 +604,7 @@ internal static class CurlComposition
         ISecurityContextFactory securityContexts = givenSecurityContexts ?? CreateDialingSecurityContextFactory(poolingConnector, datagramConnector, diagnosticLog, usesHandBuiltNtlm, clock);
         proxyContexts.Bind(securityContexts);
         return new(
-            new ProtocolDispatcher(CreateProtocolHandlers(poolingConnector, datagramConnector, tlsProvider, dnsResolver, cookies?.HandlerStore, securityContexts, proxyAuthSchemes: proxyTunnelOptions.ProxyAuthSchemes, negotiateOptions: NegotiateOptionsMapping.Of(authentication), signingClock: signingClock, ftpDataConnector: poolingConnector.Over(tcpConnector.ForFtpDataConnections()), diagnosticLog: diagnosticLog, ftpListener: ftpListener, webSocketRandomSource: webSocketRandomSource, digestRandomBytes: digestRandomBytes, extensionHandlers: ExtendedProtocolHandlers.For(readEnvironmentVariable), extensionTransferHooks: ExtensionHandlerHooksOf(options, poolingConnector, ftpListener ?? new TcpConnectionListener()), extensionConnector: ExtensionConnectorOf(connectionHooks, tlsProvider), extensionDatagramConnector: ExtensionDatagramConnectorOf(connectionHooks), extensionCertificateConnector: ExtensionCertificateConnectorOf(certificateCheckHooks), extensionTlsProvider: ExtensionTlsProviderOf(certificateCheckHooks), extensionProcessStarter: extensionProcessStarter)),
+            new ProtocolDispatcher(CreateProtocolHandlers(poolingConnector, datagramConnector, tlsProvider, dnsResolver, cookies?.HandlerStore, securityContexts, proxyAuthSchemes: proxyTunnelOptions.ProxyAuthSchemes, negotiateOptions: NegotiateOptionsMapping.Of(authentication), signingClock: signingClock, ftpDataConnector: poolingConnector.Over(tcpConnector.ForFtpDataConnections()), diagnosticLog: diagnosticLog, ftpListener: ftpListener, webSocketRandomSource: webSocketRandomSource, digestRandomBytes: digestRandomBytes, extensionHandlers: ExtendedProtocolHandlers.For(readEnvironmentVariable), extensionTransferHooks: ExtensionHandlerHooksOf(options, poolingConnector, ftpListener ?? new TcpConnectionListener()), extensionConnector: ExtensionConnectorOf(connectionHooks, tlsProvider), extensionDatagramConnector: ExtensionDatagramConnectorOf(connectionHooks), extensionCertificateConnector: ExtensionCertificateConnectorOf(certificateCheckHooks), extensionTlsProvider: ExtensionTlsProviderOf(certificateCheckHooks), extensionProcessStarter: extensionProcessStarter, tlsUsesCustomCertificateAuthority: TlsClientOptionsMapping.NamesCertificateAuthority(tlsClientOptions))),
             ProxyDisabledLinesOf(featureMask, proxy),
             cookies,
             new ProxySelector(readEnvironmentVariable),
@@ -657,15 +657,13 @@ internal static class CurlComposition
         runsOnWindows ? WriteOutTimeDialect.WindowsCRuntime : WriteOutTimeDialect.Glibc;
 
     /// <summary>
-    /// The encoding the <c>-b name=value</c> strings reach curl's <c>argv</c> in, whose bytes go out as they are: the
-    /// ANSI code page on Windows (<c>CredentialEncoding.ForPlatform</c>), and off Windows UTF-8 that gives each
+    /// Gets the encoding the <c>-b name=value</c> strings reach curl's <c>argv</c> in, whose bytes go out as they are, on
+    /// every platform (Windows' curl is a Unicode build, ADR-1542): UTF-8 that gives each
     /// <see cref="InvalidUtf8ByteEscape" /> surrogate back as its byte, so <c>-b $'a=\xff'</c> sends <c>a=\xff</c>
     /// as curl 8.18.0 does on Linux (CGR-016) and <c>-b c=中</c> still sends its UTF-8 bytes (CGR-065).
     /// </summary>
-    /// <param name="runsOnWindows">Whether the process runs on Windows.</param>
-    /// <returns>The encoding for <see cref="CookieEngine.FromHttpOptions(EasyHttpOptions, CookieStore, Encoding?)" />.</returns>
-    internal static Encoding CookieStringEncodingFor(bool runsOnWindows) =>
-        runsOnWindows ? CredentialEncoding.ForPlatform(true) : InvalidUtf8ByteEscape.Encoding;
+    /// <remarks>The encoding for <see cref="CookieEngine.FromHttpOptions(EasyHttpOptions, CookieStore, Encoding?)" />.</remarks>
+    internal static Encoding CookieStringEncoding => InvalidUtf8ByteEscape.Encoding;
 
     /// <summary>
     /// Wraps a dispatch factory so every <c>-:</c> / <c>--next</c> option group of one run gets its own
@@ -678,7 +676,7 @@ internal static class CurlComposition
         Func<CommandLineOptions, CookieEngine?, TransferDispatch> createTransferDispatch)
     {
         CookieStore runCookies = new();
-        Encoding cookieStringEncoding = CookieStringEncodingFor(OperatingSystem.IsWindows());
+        Encoding cookieStringEncoding = CookieStringEncoding;
         return options => createTransferDispatch(options, CookieEngine.FromHttpOptions(EasyOptionsFromCommandLine.HttpOf(options), runCookies, cookieStringEncoding));
     }
 
@@ -690,7 +688,7 @@ internal static class CurlComposition
     /// <param name="transports">The run's connectors.</param>
     /// <returns>The dispatcher.</returns>
     internal static ProtocolDispatcher CreateDispatcher(CurlTransports transports) =>
-        new(CreateProtocolHandlers(transports.PoolingConnector, transports.UdpDatagramConnector, transports.TlsProvider, transports.DnsResolver, proxyAuthSchemes: transports.ProxyTunnelOptions.ProxyAuthSchemes, ftpDataConnector: FtpDataConnectorOf(transports), diagnosticLog: transports.DiagnosticLog, tracesFtp: transports.TracesFtp, tracesSmtp: transports.TracesSmtp, tracesWs: transports.TracesWs, tracesSsh: transports.TracesSsh, tracesHttp2: transports.TracesHttp2, tracesHttp3: transports.TracesHttp3, tracesRead: transports.TracesRead));
+        new(CreateProtocolHandlers(transports.PoolingConnector, transports.UdpDatagramConnector, transports.TlsProvider, transports.DnsResolver, proxyAuthSchemes: transports.ProxyTunnelOptions.ProxyAuthSchemes, ftpDataConnector: FtpDataConnectorOf(transports), diagnosticLog: transports.DiagnosticLog, tracesFtp: transports.TracesFtp, tracesSmtp: transports.TracesSmtp, tracesWs: transports.TracesWs, tracesSsh: transports.TracesSsh, tracesHttp2: transports.TracesHttp2, tracesHttp3: transports.TracesHttp3, tracesRead: transports.TracesRead, tlsUsesCustomCertificateAuthority: TlsClientOptionsMapping.NamesCertificateAuthority(transports.TlsClientOptions)));
 
     /// <summary>
     /// Creates what one run transfers through: the production handler set, every TCP handler
@@ -754,7 +752,7 @@ internal static class CurlComposition
     /// <param name="options">The option group.</param>
     /// <returns>The group's extension option values, holding none when it gave none.</returns>
     internal static ExtensionOptionValues ExtensionOptionValuesOf(CommandLineOptions options) =>
-        new(options.ExtensionOptionValues, new ExtensionTlsTrust(options.Insecure, options.CaCertificateFile, options.CaCertificateDirectory, options.SkipRevocationCheck));
+        new(options.ExtensionOptionValues, new ExtensionTlsTrust(options.Insecure, options.CaCertificateFile, options.CaCertificateDirectory, options.SkipRevocationCheck), new ExtensionConnectionOverrides([.. options.ResolveEntries], [.. options.ConnectToEntries]));
 
     /// <summary>
     /// Gives what the engine puts each of an option group's protocol handlers through (ADR-1007): the transfer hooks
@@ -1008,7 +1006,7 @@ internal static class CurlComposition
     {
         Func<string, string?> readEnvironmentVariable = ProcessEnvironmentVariable;
         return new(
-            new ProtocolDispatcher(CreateProtocolHandlers(transports.PoolingConnector, transports.UdpDatagramConnector, transports.TlsProvider, transports.DnsResolver, cookies?.HandlerStore, proxyAuthSchemes: transports.ProxyTunnelOptions.ProxyAuthSchemes, negotiateOptions: negotiateOptions, ftpDataConnector: FtpDataConnectorOf(transports), diagnosticLog: transports.DiagnosticLog, tracesFtp: transports.TracesFtp, tracesSmtp: transports.TracesSmtp, tracesWs: transports.TracesWs, tracesSsh: transports.TracesSsh, tracesHttp2: transports.TracesHttp2, tracesHttp3: transports.TracesHttp3, tracesRead: transports.TracesRead, extensionHandlers: ExtendedProtocolHandlers.For(readEnvironmentVariable), extensionTransferHooks: extensionTransferHooks, extensionConnector: ExtensionConnectorOf(extensionConnectionHooks, transports.TlsProvider), extensionDatagramConnector: ExtensionDatagramConnectorOf(extensionConnectionHooks), extensionResolver: ExtensionResolverOf(extensionResolverHooks), extensionCertificateConnector: ExtensionCertificateConnectorOf(extensionCertificateCheckHooks), extensionTlsProvider: ExtensionTlsProviderOf(extensionCertificateCheckHooks))),
+            new ProtocolDispatcher(CreateProtocolHandlers(transports.PoolingConnector, transports.UdpDatagramConnector, transports.TlsProvider, transports.DnsResolver, cookies?.HandlerStore, proxyAuthSchemes: transports.ProxyTunnelOptions.ProxyAuthSchemes, negotiateOptions: negotiateOptions, ftpDataConnector: FtpDataConnectorOf(transports), diagnosticLog: transports.DiagnosticLog, tracesFtp: transports.TracesFtp, tracesSmtp: transports.TracesSmtp, tracesWs: transports.TracesWs, tracesSsh: transports.TracesSsh, tracesHttp2: transports.TracesHttp2, tracesHttp3: transports.TracesHttp3, tracesRead: transports.TracesRead, extensionHandlers: ExtendedProtocolHandlers.For(readEnvironmentVariable), extensionTransferHooks: extensionTransferHooks, extensionConnector: ExtensionConnectorOf(extensionConnectionHooks, transports.TlsProvider), extensionDatagramConnector: ExtensionDatagramConnectorOf(extensionConnectionHooks), extensionResolver: ExtensionResolverOf(extensionResolverHooks), extensionCertificateConnector: ExtensionCertificateConnectorOf(extensionCertificateCheckHooks), extensionTlsProvider: ExtensionTlsProviderOf(extensionCertificateCheckHooks), tlsUsesCustomCertificateAuthority: TlsClientOptionsMapping.NamesCertificateAuthority(transports.TlsClientOptions))),
             WarningLinesBeforeEachTransfer(transports, matchesSchannelBuild),
             cookies,
             new ProxySelector(readEnvironmentVariable),

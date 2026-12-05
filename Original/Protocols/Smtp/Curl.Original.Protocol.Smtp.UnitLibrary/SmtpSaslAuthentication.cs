@@ -73,6 +73,9 @@ internal sealed class SmtpSaslAuthentication(SmtpControlChannel channel, ISaslAu
     /// </summary>
     private static readonly string[] BearerTokenMechanisms = ["OAUTHBEARER", "XOAUTH2"];
 
+    /// <summary>The code of the last reply read, which curl reports as <c>%{response_code}</c> when login is denied (BL-6403).</summary>
+    private int lastReplyCode;
+
     /// <summary>How many challenges the current exchange has been handed.</summary>
     private int challengesHanded;
 
@@ -100,6 +103,7 @@ internal sealed class SmtpSaslAuthentication(SmtpControlChannel channel, ISaslAu
             return null;
         }
 
+        lastReplyCode = ehlo.Code;
         SaslRequest request = CreateRequest();
         if (!CanAuthenticate(request, offered))
         {
@@ -312,7 +316,7 @@ internal sealed class SmtpSaslAuthentication(SmtpControlChannel channel, ISaslAu
             ReportNoWayToLogIn(request, offered);
         }
 
-        return TransferResult.Failure(CurlExitCode.LoginDenied, denial);
+        return Denied(denial);
     }
 
     /// <summary>
@@ -378,13 +382,17 @@ internal sealed class SmtpSaslAuthentication(SmtpControlChannel channel, ISaslAu
     private static bool Allows(string? requiredMechanism, string mechanism) =>
         requiredMechanism is null or "*" || mechanism.Equals(requiredMechanism, StringComparison.OrdinalIgnoreCase);
 
+    /// <summary>Exit 67 carrying the last reply read as the response code.</summary>
+    private TransferResult Denied(string message) =>
+        TransferResult.Failure(CurlExitCode.LoginDenied, message) with { Report = new TransferReport { ResponseCode = lastReplyCode } };
+
     /// <summary>Records whether the exchange was accepted, and fails a refused one with <c>Login denied</c>.</summary>
     private TransferResult? Finish(ExchangeOutcome outcome, string mechanism)
     {
         IsAuthenticated = outcome == ExchangeOutcome.Accepted;
         if (!IsAuthenticated)
         {
-            return TransferResult.Failure(CurlExitCode.LoginDenied, SmtpSessionMessages.LoginDenied);
+            return Denied(SmtpSessionMessages.LoginDenied);
         }
 
         SmtpDiagnosticLogLines.LoggedIn(context.DiagnosticLog, mechanism);
@@ -497,8 +505,12 @@ internal sealed class SmtpSaslAuthentication(SmtpControlChannel channel, ISaslAu
         return ExchangeOutcome.Cancelled;
     }
 
-    private async ValueTask<SmtpReply> ReadReplyAsync() =>
-        await channel.ReadReplyAsync().ConfigureAwait(false) ?? throw new SmtpReplyMissingException();
+    private async ValueTask<SmtpReply> ReadReplyAsync()
+    {
+        SmtpReply reply = await channel.ReadReplyAsync().ConfigureAwait(false) ?? throw new SmtpReplyMissingException();
+        lastReplyCode = reply.Code;
+        return reply;
+    }
 
     /// <summary>How one mechanism's exchange ended.</summary>
     private enum ExchangeOutcome

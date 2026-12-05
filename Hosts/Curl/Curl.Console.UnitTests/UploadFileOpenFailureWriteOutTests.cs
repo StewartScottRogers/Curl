@@ -66,7 +66,7 @@ public sealed class UploadFileOpenFailureWriteOutTests
     private async Task<int> RunAsync(params string[] arguments)
     {
         ScriptedConnector server = new([Encoding.Latin1.GetBytes("HTTP/1.1 200 OK\r\nContent-Length: 0\r\n\r\n")]);
-        HttpProtocolHandler http = new(server, new BasicAndBearerAuthenticator(CredentialEncoding.ForPlatform(isWindows: false)));
+        HttpProtocolHandler http = new(server, new BasicAndBearerAuthenticator(CredentialEncoding.CommandLineText));
         return await new CurlCommandRunner(
                 _ => new TransferDispatch(new ProtocolDispatcher([http])),
                 files,

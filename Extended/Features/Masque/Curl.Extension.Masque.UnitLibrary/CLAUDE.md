@@ -32,7 +32,9 @@ and `MasqueExtension` is the option (ADR-1153).
 - `MasqueDatagramPayload` puts Context ID 0 in front of a payload and takes it off.
 - Everything a proxy or a template gets wrong is a `MasqueException`; its `StatusCode`
   is the status of a refused upgrade.
-- `Tunnel/MasqueDatagramConnector` is the `IDatagramConnector`: it reaches the proxy through
+- `Tunnel/MasqueDatagramConnector` is the `IProxyDatagramConnector`: for CONNECT-UDP its
+  `ProxyResolvesHostNames` is true, so curl's QUIC dialer hands it the target's host name
+  unresolved and the proxy resolves it (EXT-150, BL-6380). It reaches the proxy through
   curl's `IConnector`, upgrades, and returns a `ConnectUdpChannel` (DATAGRAM capsules, Context
   ID 0) or, after `ADDRESS_REQUEST` and `ADDRESS_ASSIGN`, a `ConnectIpChannel` (IP/UDP packets
   from the assigned address). An unreachable proxy keeps the connector's exit code, every other

@@ -14,7 +14,7 @@ namespace Curl.Authentication;
 /// <param name="timeProvider">Gives the signing time, unless a custom date header gives it.</param>
 /// <param name="argumentEncoding">
 /// Turns the credentials, URL and headers into the bytes curl hashes and escapes: the encoding
-/// its arguments reach it in (<see cref="CredentialEncoding.ForPlatform" />).
+/// its arguments reach it in (<see cref="CredentialEncoding.CommandLineText" />).
 /// </param>
 /// <param name="diagnosticLog">Where the scope a request is signed in is logged (BL-1151); <see langword="null" /> logs nothing.</param>
 public sealed class AwsSigV4Signer(TimeProvider timeProvider, Encoding argumentEncoding, IDiagnosticLog? diagnosticLog = null)

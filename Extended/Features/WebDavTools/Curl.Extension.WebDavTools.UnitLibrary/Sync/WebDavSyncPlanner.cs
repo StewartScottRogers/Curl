@@ -13,6 +13,14 @@ public sealed class WebDavSyncPlanner(IWebDavLocalFileSystem fileSystem)
     // A name with a path separator of any platform would reach outside the folder it maps to.
     private static readonly char[] SeparatorCharacters = ['/', '\\'];
 
+    // The device names Windows reserves without a number, matched without regard to case.
+    private static readonly HashSet<string> ReservedDeviceNames = new(["CON", "PRN", "AUX", "NUL"], StringComparer.OrdinalIgnoreCase);
+
+    // The prefixes of the numbered devices, and the digits they take: 0-9 and the superscript 1, 2 and 3.
+    private static readonly HashSet<string> NumberedDevicePrefixes = new(["COM", "LPT"], StringComparer.OrdinalIgnoreCase);
+
+    private const string DeviceDigits = "0123456789¹²³";
+
     // The characters no file name may hold on Windows; refused on every platform so a plan is the same everywhere.
     private static readonly char[] InvalidFileNameCharacters = ['<', '>', ':', '"', '|', '?', '*'];
 
@@ -107,7 +115,24 @@ public sealed class WebDavSyncPlanner(IWebDavLocalFileSystem fileSystem)
     private static bool IsTraversal(string name) => name == "." || name == ".." || name.IndexOfAny(SeparatorCharacters) >= 0;
 
     private static bool IsInvalidFileName(string name) =>
-        name.Length == 0 || name.IndexOfAny(InvalidFileNameCharacters) >= 0 || name.Any(char.IsControl);
+        name.Length == 0 || HasForbiddenCharacter(name) || name[^1] is '.' or ' ' || IsReservedDeviceName(name);
+
+    private static bool HasForbiddenCharacter(string name) =>
+        name.IndexOfAny(InvalidFileNameCharacters) >= 0 || name.Any(char.IsControl);
+
+    // Windows opens CON, PRN, AUX, NUL, COM0-9 and LPT0-9 (and their superscript-digit forms) as devices whatever the
+    // case and whatever follows the first dot, so 'aux.txt' is the device too; refused on every platform.
+    private static bool IsReservedDeviceName(string name)
+    {
+        var dot = name.IndexOf('.');
+        var stem = (dot < 0 ? name : name[..dot]).TrimEnd(' ');
+        return ReservedDeviceNames.Contains(stem) || IsNumberedDevice(stem);
+    }
+
+    // COM0-9 and LPT0-9, whose digit may also be a superscript 1, 2 or 3.
+    private static bool IsNumberedDevice(string stem) =>
+        stem.Length == 4 && NumberedDevicePrefixes.Contains(stem[..3]) && DeviceDigits.Contains(stem[3]);
+
     // RFC 4918 sections 15.4 and 15.7: current when the local file has the listed length and was written no earlier
     // than the listed last-modified time. A listing that leaves either out cannot show the copy current.
     private bool IsCurrent(WebDavResourceEntry entry, string localPath)

@@ -37,4 +37,13 @@ public sealed record TlsHandshakeFailure(TlsAlertDescription Alert, object? Cert
     /// report an alert the server sent and a transport that closed.
     /// </summary>
     public TlsHandshakeFailureOrigin Origin { get; init; } = TlsHandshakeFailureOrigin.AlertSent;
+
+    /// <summary>
+    /// Gets a value indicating whether the client ended the handshake because the server
+    /// answered with a version below the lowest one the client offered (a server that speaks
+    /// only TLS 1.0 answering a client whose range starts at TLS 1.1). Schannel reports that
+    /// as <c>SEC_E_ALGORITHM_MISMATCH</c>, where a <c>protocol_version</c> alert the server sent
+    /// is another status.
+    /// </summary>
+    public bool ServerChoseVersionBelowMinimum { get; init; }
 }

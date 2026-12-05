@@ -25,20 +25,48 @@ internal static class AutomaticClientCertificate
     /// </returns>
     public static X509Certificate2? Choose(IClientCertificateStore certificateStore, DateTimeOffset now)
     {
-        var certificates = certificateStore.OpenCertificates(ClientCertificateStoreLocation.CurrentUser, StoreName);
-        if (certificates is null)
-        {
-            return null;
-        }
-
-        var chosen = certificates.FirstOrDefault(certificate => Qualifies(certificate, now));
-        foreach (var certificate in certificates.Where(certificate => !ReferenceEquals(certificate, chosen)))
+        var qualifying = ChooseAll(certificateStore, now);
+        foreach (var certificate in qualifying.Skip(1))
         {
             certificate.Dispose();
         }
 
-        return chosen;
+        return qualifying.FirstOrDefault();
     }
+
+    /// <summary>
+    /// Opens the user's personal store and keeps every certificate that qualifies, in store order, so
+    /// the one the server's request names can be chosen later (<see cref="FirstAcceptedBy" />).
+    /// </summary>
+    /// <param name="certificateStore">Opens the store.</param>
+    /// <param name="now">The time the certificates must be valid at.</param>
+    /// <returns>
+    /// The qualifying certificates, which the caller owns; none when the store cannot be opened or
+    /// holds none that qualifies. Every other certificate is disposed.
+    /// </returns>
+    public static X509Certificate2[] ChooseAll(IClientCertificateStore certificateStore, DateTimeOffset now)
+    {
+        var certificates = certificateStore.OpenCertificates(ClientCertificateStoreLocation.CurrentUser, StoreName);
+        if (certificates is null)
+        {
+            return [];
+        }
+
+        var qualifying = certificates.Where(certificate => Qualifies(certificate, now)).ToArray();
+        foreach (var certificate in certificates.Where(certificate => !qualifying.Any(kept => ReferenceEquals(kept, certificate))))
+        {
+            certificate.Dispose();
+        }
+
+        return qualifying;
+    }
+
+    /// <summary>Picks the first certificate the server's client-certificate request would be answered by.</summary>
+    /// <param name="certificates">The certificates <see cref="ChooseAll" /> kept, in store order.</param>
+    /// <param name="acceptableIssuers">The distinguished names of the authorities the server named.</param>
+    /// <returns>The first certificate <see cref="IsAcceptedBy" /> accepts, or <see langword="null" /> when none is.</returns>
+    internal static X509Certificate2? FirstAcceptedBy(IEnumerable<X509Certificate2> certificates, string[] acceptableIssuers) =>
+        certificates.FirstOrDefault(certificate => IsAcceptedBy(certificate, acceptableIssuers));
 
     /// <summary>Tells whether a certificate may be presented automatically.</summary>
     /// <param name="certificate">A certificate from the store.</param>
@@ -53,6 +81,29 @@ internal static class AutomaticClientCertificate
         && certificate.NotBefore.ToUniversalTime() <= now.UtcDateTime
         && now.UtcDateTime <= certificate.NotAfter.ToUniversalTime()
         && AllowsClientAuthentication(certificate);
+
+    /// <summary>
+    /// Tells whether the server's client-certificate request would be answered by this certificate, as
+    /// Schannel's automatic credential answers it: the request names the certificate authorities the
+    /// server trusts, and a certificate is offered only when its issuer, or an issuer further up its
+    /// chain, is one of them. A request that names none accepts any certificate.
+    /// </summary>
+    /// <param name="certificate">The certificate chosen by <see cref="Choose" />.</param>
+    /// <param name="acceptableIssuers">The distinguished names of the authorities the server named.</param>
+    /// <returns><see langword="true" /> when the certificate may be offered for that request.</returns>
+    internal static bool IsAcceptedBy(X509Certificate2 certificate, string[] acceptableIssuers)
+    {
+        if (acceptableIssuers.Length == 0)
+        {
+            return true;
+        }
+
+        using var chain = new X509Chain();
+        chain.ChainPolicy.RevocationMode = X509RevocationMode.NoCheck;
+        _ = chain.Build(certificate);
+        var issuersInChain = chain.ChainElements.Select(element => element.Certificate.Subject).Append(certificate.Issuer);
+        return issuersInChain.Any(issuer => acceptableIssuers.Contains(issuer, StringComparer.OrdinalIgnoreCase));
+    }
 
     private static bool AllowsClientAuthentication(X509Certificate2 certificate) =>
         certificate.Extensions.OfType<X509EnhancedKeyUsageExtension>().FirstOrDefault() is not { } usages

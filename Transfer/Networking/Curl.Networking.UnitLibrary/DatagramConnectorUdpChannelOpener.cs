@@ -9,15 +9,31 @@ namespace Curl.Networking;
 /// An <see cref="IUdpChannelOpener" /> whose QUIC channels go through an <see cref="IDatagramConnector" />,
 /// the transport the run's datagram protocols use, so a <see cref="QuicDialer" /> given it reaches
 /// whatever that connector reaches: an in-memory HTTP/3 server in the conformance harness (BL-2260).
-/// Each channel opens to the endpoint's address and port through the connector on its first send or
-/// receive. No local end is bound: <c>--interface</c> and <c>--local-port</c> are left to the connector,
+/// A QuicDialer opens each channel to the endpoint's address and port through the connector before the
+/// handshake, so a refusal is the connector's own exit code and message (EXT-151, BL-6427); a channel from
+/// <see cref="Open" /> used directly opens on its first send or receive. No local end is bound: <c>--interface</c> and <c>--local-port</c> are left to the connector,
 /// which chooses its own, so <see cref="OpenFrom" /> and <see cref="OpenFromDeviceAsync" /> open as
-/// <see cref="Open" /> does and write no bind lines. A connector that cannot open the channel fails
+/// <see cref="Open" /> does and write no bind lines. A connector that cannot open a channel used directly fails
 /// that send or receive with <see cref="SocketError.ConnectionRefused" />.
 /// </summary>
 /// <param name="datagramConnector">Opens each channel to the server.</param>
 public sealed class DatagramConnectorUdpChannelOpener(IDatagramConnector datagramConnector) : IUdpChannelOpener
 {
+    /// <summary>
+    /// Gets a value indicating whether the connector reaches its targets through a proxy that resolves host
+    /// names itself (<see cref="IProxyDatagramConnector.ProxyResolvesHostNames" />), so QUIC hands it the
+    /// target's name through <see cref="OpenByNameAsync" /> instead of resolving it (EXT-150, BL-6380).
+    /// </summary>
+    public bool ProxyResolvesHostNames => datagramConnector is IProxyDatagramConnector { ProxyResolvesHostNames: true };
+
+    /// <summary>Opens a channel to <paramref name="host" /> by name through the connector, which resolves nothing locally.</summary>
+    /// <param name="host">The target's host name as the URL gives it.</param>
+    /// <param name="port">The target's UDP port.</param>
+    /// <param name="cancellationToken">Cancels the open.</param>
+    /// <returns>The connector's result.</returns>
+    internal ValueTask<DatagramOpenResult> OpenByNameAsync(string host, int port, CancellationToken cancellationToken) =>
+        datagramConnector.OpenAsync(host, port, cancellationToken);
+
     /// <inheritdoc />
     public IDatagramChannel Open(IPEndPoint serverEndPoint)
     {

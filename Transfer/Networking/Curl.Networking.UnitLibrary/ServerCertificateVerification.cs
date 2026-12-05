@@ -494,6 +494,17 @@ internal sealed partial class ServerCertificateVerification(TlsClientOptions opt
     private bool JudgesPinnedPublicKeyBeforeVerification =>
         matchesSchannelBuild && HasCaCertificates;
 
+    /// <summary>
+    /// Whether the server certificate is judged only once the handshake is over. With
+    /// <c>--cacert</c> (<c>--proxy-cacert</c> for an HTTPS proxy) curl's Schannel build validates
+    /// the chain itself after the handshake, so a server that ends it with an alert, such as
+    /// one that requires a client certificate, ends it exit 35 whatever its certificate (measured
+    /// with curl 8.23.0: an untrusted chain, an unknown revocation status; STD-250, BL-6385).
+    /// Without <c>--cacert</c> Schannel validates inside the handshake, before the client
+    /// certificate is asked for, and that verdict stands (STD-174, BL-5822).
+    /// </summary>
+    internal bool JudgesCertificateAfterHandshake => matchesSchannelBuild && HasCaCertificates;
+
     // The pin is checked only once the certificate is accepted, and only then does curl print
     // the " public key hash:" line (ADR-0336, BL-877).
     private (PeerVerification Observed, (CurlExitCode ExitCode, string Message)? Failure) JudgePinnedPublicKey(

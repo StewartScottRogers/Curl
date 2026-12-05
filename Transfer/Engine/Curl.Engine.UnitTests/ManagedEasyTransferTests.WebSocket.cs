@@ -153,10 +153,14 @@ public sealed partial class ManagedEasyTransferTests
     [TestMethod]
     public async Task WebSocket_WaitForDataAsync_WithoutAnOpenConnection_CompletesAtOnce()
     {
-        (ManagedEasyTransfer easy, _, _) = CreateWebSocketEasy();
+        (ManagedEasyTransfer easy, _, QueuedConnection peer) = CreateWebSocketEasy();
         await using IEasyTransfer handle = easy;
 
-        await easy.WebSocket.WaitForDataAsync(CancellationToken.None);
+        ValueTask wait = easy.WebSocket.WaitForDataAsync(CancellationToken.None);
+
+        Assert.IsTrue(wait.IsCompletedSuccessfully);
+        Assert.AreEqual(0, peer.Written.Length);
+        await wait;
     }
 
     [TestMethod]

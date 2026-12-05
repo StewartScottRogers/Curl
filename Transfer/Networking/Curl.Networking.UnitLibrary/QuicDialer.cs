@@ -149,6 +149,30 @@ public sealed class QuicDialer
     }
 
     /// <summary>
+    /// Gets a value indicating whether this dialer's channels go through a proxy that resolves host names
+    /// (<see cref="DatagramConnectorUdpChannelOpener.ProxyResolvesHostNames" />), so a host name is dialled
+    /// with <see cref="DialByNameAsync" /> and never resolved locally (EXT-150, BL-6380).
+    /// </summary>
+    internal bool ProxyResolvesHostNames => _channelOpener is DatagramConnectorUdpChannelOpener { ProxyResolvesHostNames: true };
+
+    /// <summary>
+    /// Opens the channel to the target by name through a proxy that resolves it (<c>--masque</c>'s CONNECT-UDP,
+    /// RFC 9298) and runs the handshake over it as over any tunnel: no <c>Trying</c> line, and the target's
+    /// name still the TLS server name the certificate is checked against. The connection's remote end is
+    /// the unspecified address at the target's port, since only the proxy learns the target's address.
+    /// </summary>
+    /// <param name="request">The target, its unresolved destination and the connect's clock.</param>
+    /// <param name="cancellationToken">Cancels the open and the handshake.</param>
+    /// <returns>The QUIC connection, or the open's or the handshake's failure.</returns>
+    internal async ValueTask<MultiplexedConnectResult> DialByNameAsync(QuicDialRequest request, CancellationToken cancellationToken)
+    {
+        var opened = await ((DatagramConnectorUdpChannelOpener)_channelOpener).OpenByNameAsync(request.DestinationHost, request.Port, cancellationToken).ConfigureAwait(false);
+        return opened.Channel is null
+            ? MultiplexedConnectResult.Failed(opened.ExitCode, opened.ErrorMessage!)
+            : await DialThroughTunnelAsync(request, opened.Channel, new IPEndPoint(IPAddress.Any, request.Port), cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
     /// Runs the QUIC handshake over <paramref name="tunnel" />, a CONNECT-UDP tunnel through an
     /// HTTP proxy at <paramref name="proxyEndPoint" /> (BL-942): no <c>Trying</c> line, as
     /// curl 8.22.0 prints none once the tunnel is up (measured), and the tunnel disposed when
@@ -330,6 +354,11 @@ public sealed class QuicDialer
             return (tunnel, null);
         }
 
+        if (_channelOpener is DatagramConnectorUdpChannelOpener connectorOpener)
+        {
+            return await OpenThroughConnectorAsync(connectorOpener, request, endPoint, cancellationToken).ConfigureAwait(false);
+        }
+
         try
         {
             return (await OpenBoundChannelAsync(request.LocalBinding, endPoint, request.Target.Events, cancellationToken).ConfigureAwait(false), null);
@@ -343,6 +372,20 @@ public sealed class QuicDialer
             var failure = new QuicHandshakeFailure(CurlExitCode.CouldntConnect, ConnectFailureReason.Describe(exception, _matchesSchannelBuild));
             return (null, Failed(request, endPoint, failure));
         }
+    }
+
+    // A connector that needs the target's address (--masque's CONNECT-IP) opens now, not on the first send,
+    // so the proxy's refusal is the connector's own exit code and message (EXT-151, BL-6427).
+    private static async ValueTask<(IDatagramChannel? Channel, MultiplexedConnectResult? Failure)> OpenThroughConnectorAsync(
+        DatagramConnectorUdpChannelOpener connectorOpener,
+        QuicDialRequest request,
+        IPEndPoint endPoint,
+        CancellationToken cancellationToken)
+    {
+        var opened = await connectorOpener.OpenByNameAsync(endPoint.Address.ToString(), endPoint.Port, cancellationToken).ConfigureAwait(false);
+        return opened.Channel is null
+            ? (null, MultiplexedConnectResult.Failed(opened.ExitCode, opened.ErrorMessage!))
+            : (opened.Channel, null);
     }
 
     // Unbound without a LocalBinding; else on the address chosen for the family dialled and the

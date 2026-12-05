@@ -476,7 +476,6 @@ public sealed class SslStreamTlsProvider : IHandshakeReportingTlsProvider, ITlsP
         ArgumentNullException.ThrowIfNull(events);
         ArgumentNullException.ThrowIfNull(plaintext);
         ArgumentException.ThrowIfNullOrWhiteSpace(targetHost);
-
         var offeredApplicationProtocols = OfferedApplicationProtocols(applicationProtocols);
         var (cipherSuitesPolicy, cipherFailure) = CreateCipherSuitesPolicy();
         if (cipherFailure is not null)
@@ -485,7 +484,7 @@ public sealed class SslStreamTlsProvider : IHandshakeReportingTlsProvider, ITlsP
             return cipherFailure;
         }
 
-        var (clientCertificate, clientCertificateFailure) = LoadClientCertificate();
+        var (clientCertificates, clientCertificateFailure) = LoadClientCertificates();
         if (clientCertificateFailure is not null)
         {
             ReportTrustBeforeClientCertificateFailure(events, _options, targetHost, _matchesSchannelBuild);
@@ -493,6 +492,7 @@ public sealed class SslStreamTlsProvider : IHandshakeReportingTlsProvider, ITlsP
             return clientCertificateFailure;
         }
 
+        X509Certificate2? offeredCertificate = null;
         events.ReportTlsTrust(DescribeTrust(_options, targetHost) with { ReusesCredentialHandle = AcquiresCachedCredentialHandle(plaintext, targetHost, isProxy) });
         X509ChainPolicy? chainPolicy;
         X509Certificate2Collection anchorsBesideSystemStore;
@@ -503,7 +503,7 @@ public sealed class SslStreamTlsProvider : IHandshakeReportingTlsProvider, ITlsP
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or CryptographicException)
         {
-            clientCertificate?.Dispose();
+            DisposeAll(clientCertificates);
             await plaintext.DisposeAsync().ConfigureAwait(false);
             var (exitCode, message) = verification.TrustAnchorsUnusable(exception);
             ReportUnusableCrlFile(events, exitCode, isProxy, _matchesSchannelBuild);
@@ -536,7 +536,9 @@ public sealed class SslStreamTlsProvider : IHandshakeReportingTlsProvider, ITlsP
                         verification, remote, chainPolicy, targetHost, anchorsBesideSystemStore, revocationLists, SentIntermediates(transport));
                 }
 
-                return (ToCertificateSelection(clientCertificate, _matchesSchannelBuild) ?? ((_, _, _, _, _) => null!))(sender, host, local, remote, issuers);
+                var selected = (ToCertificateSelection(clientCertificates, _matchesSchannelBuild, ChoseClientCertificateAutomatically()) ?? ((_, _, _, _, _) => null!))(sender, host, local, remote, issuers);
+                offeredCertificate = selected as X509Certificate2;
+                return selected;
             },
             CipherSuitesPolicy = cipherSuitesPolicy,
             ApplicationProtocols = ToSslApplicationProtocols(offeredApplicationProtocols),
@@ -547,7 +549,7 @@ public sealed class SslStreamTlsProvider : IHandshakeReportingTlsProvider, ITlsP
                 peerCertificates = ListPeerCertificates(certificate, chain);
                 (peerVerification, verificationFailure) = verification.Judge(
                     errors, chain, targetHost, anchorsBesideSystemStore, revocationLists, peerCertificates);
-                return verificationFailure is null;
+                return verificationFailure is null || verification.JudgesCertificateAfterHandshake;
             },
         };
 
@@ -557,6 +559,7 @@ public sealed class SslStreamTlsProvider : IHandshakeReportingTlsProvider, ITlsP
         {
             var handshakeStarted = _timeProvider.GetTimestamp();
             await AuthenticateSslStreamAsClientAsync(sslStream, authenticationOptions, cancellationToken).ConfigureAwait(false);
+            ThrowWhenRefusedAfterHandshake(verification, verificationFailure);
             await transport.ReleaseHeldWritesAsync(cancellationToken).ConfigureAwait(false);
             peerVerification.ReportVerifyResult(events, isProxy, _matchesSchannelBuild);
             var handshake = DescribeHandshake(sslStream, peerVerification, offeredApplicationProtocols, NamedHandshakeRecords(transport)) with
@@ -569,8 +572,9 @@ public sealed class SslStreamTlsProvider : IHandshakeReportingTlsProvider, ITlsP
             events.ReportTlsHandshake(handshake);
             NameRenegotiatedHandshake(transport.TicketRecords, handshake);
             ReportRevocationCheckIncomplete(events, peerVerification);
+            var connectionCertificate = KeepOfferedOrFirst(clientCertificates, offeredCertificate);
             return ConnectResult.Connected(
-                new SslStreamConnection(sslStream, transport, plaintext, clientCertificate, TlsFailureMessages.MissingCloseNotify(_matchesSchannelBuild), matchesOpenSslBuild: !_matchesSchannelBuild)
+                new SslStreamConnection(sslStream, transport, plaintext, connectionCertificate, TlsFailureMessages.MissingCloseNotify(_matchesSchannelBuild), matchesOpenSslBuild: !_matchesSchannelBuild)
                 {
                     MatchesSchannelBuild = _matchesSchannelBuild,
                     PeerVerified = !_options.Insecure,
@@ -588,9 +592,10 @@ public sealed class SslStreamTlsProvider : IHandshakeReportingTlsProvider, ITlsP
             failure = exception;
         }
 
-        clientCertificate?.Dispose();
+        DisposeAll(clientCertificates);
         await DisposeAfterFailedHandshakeAsync(sslStream, plaintext).ConfigureAwait(false);
         RethrowIfCancellation(failure);
+        verificationFailure = RefusalThatStands(verification, failure, verificationFailure);
         (peerVerification, verificationFailure) = JudgeFailedHandshake(
             failure, peerVerification, verificationFailure, clientCertificateRequested, peerValidated);
         peerVerification.ReportVerifyResult(events, isProxy, _matchesSchannelBuild);
@@ -599,6 +604,27 @@ public sealed class SslStreamTlsProvider : IHandshakeReportingTlsProvider, ITlsP
             : FailHandshake(events, failure, verificationFailure, judgedHandshake, peerVerification, peerCertificates, isProxy, targetHost);
     }
 
+    // With --cacert curl's Schannel build validates the server certificate after the handshake,
+    // so the validation callback lets the handshake run on and the verdict is taken once it is
+    // over (STD-250, BL-6385).
+    private static void ThrowWhenRefusedAfterHandshake(ServerCertificateVerification verification, (CurlExitCode ExitCode, string Message)? refusal)
+    {
+        if (verification.JudgesCertificateAfterHandshake && refusal is not null)
+        {
+            throw new CertificateRefusedAfterHandshakeException();
+        }
+    }
+
+    // A handshake the server ended before it was over is exit 35 whatever the verdict on its
+    // certificate, where curl validates after the handshake; only the refusal taken after a
+    // finished one stands.
+    private static (CurlExitCode ExitCode, string Message)? RefusalThatStands(
+        ServerCertificateVerification verification,
+        Exception failure,
+        (CurlExitCode ExitCode, string Message)? refusal) =>
+        verification.JudgesCertificateAfterHandshake && failure is not CertificateRefusedAfterHandshakeException ? null : refusal;
+
+    private sealed class CertificateRefusedAfterHandshakeException : AuthenticationException;
     // Reports a handshake that failed for good and gives its result: the certificate's refusal
     // when there is one, otherwise the connect error.
     private ConnectResult FailHandshake(
@@ -617,8 +643,13 @@ public sealed class SslStreamTlsProvider : IHandshakeReportingTlsProvider, ITlsP
 
         return SchannelFailureEcho.Report(events, _matchesSchannelBuild, verificationFailure is { } rejected
             ? ConnectResult.Failed(rejected.ExitCode, rejected.Message)
-            : ConnectResult.Failed(CurlExitCode.SslConnectError, SslConnectError(failure)));
+            : ConnectResult.Failed(SslConnectExitCode(failure), SslConnectError(failure)));
     }
+
+    // Schannel's UNTRUSTED_ROOT and WRONG_PRINCIPAL handshake statuses are exit 60 (STD-282).
+    private CurlExitCode SslConnectExitCode(Exception failure) => _matchesSchannelBuild
+        ? TlsFailureMessages.SchannelSslConnectExitCode(failure, _offeredMaximumVersion)
+        : CurlExitCode.SslConnectError;
 
     /// <inheritdoc />
     ITlsProvider ITlsProviderWithHandBuiltRedial.ProviderFor(string targetHost) =>
@@ -1059,8 +1090,36 @@ public sealed class SslStreamTlsProvider : IHandshakeReportingTlsProvider, ITlsP
             : (policy, null);
     }
 
-    private (X509Certificate2? Certificate, ConnectResult? Failure) LoadClientCertificate() =>
-        ClientCertificateLoader.Load(_options, _matchesSchannelBuild, _certificateStore, _timeProvider.GetUtcNow());
+    // The Schannel build with --ssl-auto-client-cert keeps every qualifying certificate of the store, so
+    // the one the server's request names can be chosen at the handshake (BL-6428); every other build
+    // loads the one certificate --cert names, or none.
+    private (X509Certificate2[] Certificates, ConnectResult? Failure) LoadClientCertificates()
+    {
+        if (_matchesSchannelBuild && ChoseClientCertificateAutomatically())
+        {
+            return (AutomaticClientCertificate.ChooseAll(_certificateStore, _timeProvider.GetUtcNow()), null);
+        }
+
+        var (certificate, failure) = ClientCertificateLoader.Load(_options, _matchesSchannelBuild, _certificateStore, _timeProvider.GetUtcNow());
+        return (certificate is null ? [] : [certificate], failure);
+    }
+
+    internal static void DisposeAll(IEnumerable<X509Certificate2> certificates)
+    {
+        foreach (var certificate in certificates)
+        {
+            certificate.Dispose();
+        }
+    }
+
+    // After the handshake the connection owns the certificate the server was offered, or, when none was
+    // offered, the first one loaded; every other loaded certificate is disposed.
+    internal static X509Certificate2? KeepOfferedOrFirst(X509Certificate2[] certificates, X509Certificate2? offered)
+    {
+        var kept = offered ?? certificates.FirstOrDefault();
+        DisposeAll(certificates.Where(certificate => !ReferenceEquals(certificate, kept)));
+        return kept;
+    }
 
     // Selected by callback, not given as ClientCertificateContext: on Windows SslStream opens
     // a handshake that has a certificate context with a credential handle that carries it,
@@ -1071,10 +1130,18 @@ public sealed class SslStreamTlsProvider : IHandshakeReportingTlsProvider, ITlsP
     // even without --cert: SslStream on Linux offers post_handshake_auth only when it has a
     // way to choose a certificate, and curl's OpenSSL build always offers it and answers a
     // TLS 1.3 post-handshake CertificateRequest with an empty Certificate (ADR-0956, CGR-169).
-    private static LocalCertificateSelectionCallback? ToCertificateSelection(X509Certificate2? clientCertificate, bool matchesSchannelBuild) =>
-        clientCertificate is not null ? (_, _, _, _, _) => clientCertificate
-        : matchesSchannelBuild ? null
-        : (_, _, _, _, _) => null!;
+    //
+    // A certificate chosen by --ssl-auto-client-cert is offered as Schannel's automatic credential
+    // offers one, only when it chains to an authority the server's request names, the first of the store's qualifying certificates that does: curl 8.23.0's
+    // Schannel build sent none against a server naming a CA that no certificate of the store
+    // chains to, and the server ended the handshake (exit 56, BL-6423).
+    internal static LocalCertificateSelectionCallback? ToCertificateSelection(IReadOnlyList<X509Certificate2> clientCertificates, bool matchesSchannelBuild, bool chosenAutomatically) =>
+        clientCertificates.Count == 0 ? matchesSchannelBuild ? null : (_, _, _, _, _) => null!
+        : matchesSchannelBuild && chosenAutomatically ? (_, _, _, _, issuers) => AutomaticClientCertificate.FirstAcceptedBy(clientCertificates, issuers)!
+        : (_, _, _, _, _) => clientCertificates[0];
+
+    private bool ChoseClientCertificateAutomatically() =>
+        _options is { AutoClientCertificate: true, ClientCertificate: null, ClientCertificateBlob: null };
 
     private string SslConnectError(Exception failure) => _matchesSchannelBuild
         ? TlsFailureMessages.SchannelSslConnectError(failure, _offeredMaximumVersion)

@@ -4,8 +4,7 @@ using Curl.Protocol.Abstractions;
 namespace Curl.Original.Protocol.Pop3;
 
 /// <summary>
-/// Pins CGR-015 part 5 (BL-3842, ADR-0907): a POP3 <c>-X</c> custom request holding a non-ASCII character is sent as its bytes in the system ANSI code
-/// page on Windows and as UTF-8 elsewhere. Real curl 8.22.0 on Windows (code page 1252) was
+/// Pins CGR-015 part 5 (BL-3842, ADR-0907): a POP3 <c>-X</c> custom request holding a non-ASCII character is sent as UTF-8 on every platform (ADR-1542, superseding ADR-0907; Windows' Unicode curl 8.23.0 measured on 2026-12-05). The ANSI cases below pass an injected encoding. Real curl 8.22.0 on Windows (code page 1252) was
 /// measured with <c>Record-CurlExchange.ps1</c> on 2026-10-26; the encoding is passed in, so
 /// every case runs the same on Linux and macOS.
 /// </summary>
@@ -14,65 +13,17 @@ public sealed class Cgr015Tests
 {
     private static Encoding Windows1252 { get; } = CodePagesEncodingProvider.Instance.GetEncoding(1252)!;
 
-    private static Pop3CommandLineText Ansi { get; } = Pop3CommandLineText.ForPlatform(isWindows: true, Windows1252);
+    private static Pop3CommandLineText Ansi { get; } = new(Windows1252);
 
-    private static Pop3CommandLineText Utf8 { get; } = Pop3CommandLineText.ForPlatform(isWindows: false, systemAnsiCodePage: null);
+    private static Pop3CommandLineText Utf8 { get; } = Pop3CommandLineText.Platform;
 
+    // curl 8.23.0 on Windows (Unicode) sends the UTF-8 bytes: dict:// d:日本 sent \e6\97\a5, -u é日 sent c3 a9 e6 97 a5 (BL-6416).
     [TestMethod]
-    public void ForPlatform_WindowsWithAnsiCodePage_SendsItsBytes()
+    public void Platform_EveryPlatform_SendsUtf8Bytes()
     {
-        byte[] actual = Pop3CommandLineText.ForPlatform(isWindows: true, Windows1252).GetBytes("é€");
+        byte[] actual = Pop3CommandLineText.Platform.GetBytes("é日");
 
-        CollectionAssert.AreEqual(new byte[] { 0xE9, 0x80 }, actual);
-    }
-
-    [TestMethod]
-    public void ForPlatform_WindowsWithoutAnsiCodePage_SendsWindows1252Bytes()
-    {
-        byte[] actual = Pop3CommandLineText.ForPlatform(isWindows: true, systemAnsiCodePage: null).GetBytes("é");
-
-        CollectionAssert.AreEqual(new byte[] { 0xE9 }, actual);
-    }
-
-    [TestMethod]
-    public void ForPlatform_NotWindows_SendsUtf8Bytes()
-    {
-        byte[] actual = Pop3CommandLineText.ForPlatform(isWindows: false, Windows1252).GetBytes("é");
-
-        CollectionAssert.AreEqual(new byte[] { 0xC3, 0xA9 }, actual);
-    }
-
-    [TestMethod]
-    public void Platform_ThisHost_SendsTheHostsCommandLineBytes()
-    {
-        Encoding? ansi = Pop3CommandLineText.ReadSystemAnsiCodePage(() => CodePagesEncodingProvider.Instance.GetEncoding(0));
-        byte[] expected = Pop3CommandLineText.ForPlatform(OperatingSystem.IsWindows(), ansi).GetBytes("é");
-
-        byte[] actual = Pop3CommandLineText.Platform.GetBytes("é");
-
-        CollectionAssert.AreEqual(expected, actual);
-    }
-
-    [TestMethod]
-    public void ReadSystemAnsiCodePage_FirstAnswerIsACodePage_AsksOnce()
-    {
-        int reads = 0;
-
-        Encoding? encoding = Pop3CommandLineText.ReadSystemAnsiCodePage(() => { reads++; return Windows1252; });
-
-        Assert.AreSame(Windows1252, encoding);
-        Assert.AreEqual(1, reads);
-    }
-
-    [TestMethod]
-    public void ReadSystemAnsiCodePage_FirstAnswerIsNull_AsksAgain()
-    {
-        int reads = 0;
-
-        Encoding? encoding = Pop3CommandLineText.ReadSystemAnsiCodePage(() => ++reads == 1 ? null : Windows1252);
-
-        Assert.AreSame(Windows1252, encoding);
-        Assert.AreEqual(2, reads);
+        CollectionAssert.AreEqual(new byte[] { 0xC3, 0xA9, 0xE6, 0x97, 0xA5 }, actual);
     }
 
     [TestMethod]

@@ -18,6 +18,8 @@ public sealed class FakeMultiplexedStream(long streamId, byte[] incoming, int ch
 
     private int position;
 
+    private int writes;
+
     /// <inheritdoc />
     public long StreamId { get; } = streamId;
 
@@ -31,6 +33,9 @@ public sealed class FakeMultiplexedStream(long streamId, byte[] incoming, int ch
     /// Gets the exception every write throws, or <see langword="null" /> to accept writes.
     /// </summary>
     public Exception? WriteException { get; set; }
+
+    /// <summary>Gets how many writes are accepted before <see cref="WriteException" /> is thrown by every later one.</summary>
+    public int WritesBeforeWriteException { get; init; }
 
     /// <summary>Gets every byte the client wrote, in order.</summary>
     public MemoryStream Written { get; } = new();
@@ -97,7 +102,7 @@ public sealed class FakeMultiplexedStream(long streamId, byte[] incoming, int ch
     /// <inheritdoc />
     public ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, bool endStream, CancellationToken cancellationToken)
     {
-        if (WriteException is not null)
+        if (WriteException is not null && writes++ >= WritesBeforeWriteException)
         {
             return ValueTask.FromException(WriteException);
         }

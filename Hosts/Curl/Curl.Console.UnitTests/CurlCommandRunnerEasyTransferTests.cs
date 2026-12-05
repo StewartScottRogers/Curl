@@ -214,7 +214,7 @@ public sealed class CurlCommandRunnerEasyTransferTests
     private async Task<int> RunAsync(string[] responses, params string[] arguments)
     {
         ScriptedConnector server = new(responses.Select(Encoding.Latin1.GetBytes));
-        HttpProtocolHandler handler = new(server, new BasicAndBearerAuthenticator(CredentialEncoding.ForPlatform(isWindows: false)));
+        HttpProtocolHandler handler = new(server, new BasicAndBearerAuthenticator(CredentialEncoding.CommandLineText));
         Diagnostics.Arrange("arguments", string.Join(' ', arguments));
         int exitCode = await new CurlCommandRunner(
                 _ => new TransferDispatch(new ProtocolDispatcher([handler])),

@@ -1,6 +1,6 @@
 # ADR-0838: On Windows the command line is read through the ANSI code page with best fit
 
-- Status: Accepted
+- Status: Superseded by [ADR-1542](ADR-1542-windows-reads-the-command-line-as-unicode-as-windows-own-curl-does.md) (Windows' own curl is a Unicode build)
 - Date: 2026-10-26
 - Decision: Decided by Claude under Stewart's delegation (BL-3544, BL-3843, BL-3892)
 - Relates to: [ADR-0741](ADR-0741-windows-arguments-stay-in-the-ansi-code-page-as-the-mingw-reference-curl-reads-them.md), CGR-015 of the 2026-10-25 curl gap report in `Documentation/Reviews`

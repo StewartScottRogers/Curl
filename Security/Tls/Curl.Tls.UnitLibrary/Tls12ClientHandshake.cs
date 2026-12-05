@@ -53,6 +53,7 @@ public sealed class Tls12ClientHandshake
     private readonly List<byte> transcript = [];
     private ClientHello? clientHello;
     private byte[] serverRandom = [];
+    private bool serverChoseVersionBelowMinimum;
     private byte[] serverSessionId = [];
     private State state = State.Start;
     private Step lastStep;
@@ -399,6 +400,7 @@ public sealed class Tls12ClientHandshake
         TlsProtocolVersion version = (TlsProtocolVersion)hello.LegacyVersion;
         if (version < settings.MinimumVersion || version > settings.MaximumVersion)
         {
+            serverChoseVersionBelowMinimum = version < settings.MinimumVersion;
             return TlsAlertDescription.ProtocolVersion;
         }
 
@@ -890,7 +892,7 @@ public sealed class Tls12ClientHandshake
     private void Fail(TlsAlertDescription alert)
     {
         state = State.Failed;
-        Failure = new TlsHandshakeFailure(alert, certificateRejection) { CertificateStatusRejection = certificateStatusRejection };
+        Failure = new TlsHandshakeFailure(alert, certificateRejection) { CertificateStatusRejection = certificateStatusRejection, ServerChoseVersionBelowMinimum = serverChoseVersionBelowMinimum };
     }
 
     /// <summary>The rule the client's CertificateVerify signs by, and the scheme it names in TLS 1.2.</summary>

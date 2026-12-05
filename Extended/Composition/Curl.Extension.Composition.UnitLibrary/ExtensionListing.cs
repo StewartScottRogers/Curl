@@ -63,7 +63,7 @@ public static class ExtensionListing
         [
             "# extensions",
             string.Empty,
-            "Curl's own additions beyond upstream curl: each adds URL schemes or long options curl does not have and never changes what curl's own options do. Set `CURL_EXTENSIONS=0` to turn every one off. `curl --extended-help` lists them one per line.",
+            "Curl's own additions beyond upstream curl: each adds URL schemes or long options curl does not have and never changes what curl's own options do. Set `CURL_EXTENSIONS=0` to turn every one off. `curl --extended-help` lists them one per line. `--proto` and `--proto-redir` may name any scheme listed here (`--proto =smb`, `--proto -s3`), and with `CURL_EXTENSIONS=0` they refuse those names as curl does.",
             string.Empty,
         ];
         lines.AddRange(off ? ["Extensions are off: `CURL_EXTENSIONS` is `0`."] : descriptions.SelectMany(SectionLines));

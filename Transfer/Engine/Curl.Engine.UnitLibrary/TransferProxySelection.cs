@@ -37,7 +37,7 @@ internal static class TransferProxySelection
     private const string NulInProxyUserMessage = "URL using bad/illegal format or missing URL";
 
     /// <summary>The encoding whose bytes <c>-U</c> is percent-decoded in: the one credentials are sent in.</summary>
-    private static readonly Encoding ProxyUserEncoding = CredentialEncoding.ForPlatform(OperatingSystem.IsWindows());
+    private static readonly Encoding ProxyUserEncoding = CredentialEncoding.CommandLineText;
 
     /// <summary>
     /// The kind proxy text with no scheme names for each <see cref="ProxyType" />. <see cref="ProxyType.Https2" />

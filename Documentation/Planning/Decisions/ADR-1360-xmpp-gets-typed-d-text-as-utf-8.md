@@ -1,6 +1,6 @@
 # ADR-1360: xmpp gets typed -d text as UTF-8
 
-- Status: Accepted
+- Status: Accepted; superseded in part by [ADR-1542](ADR-1542-windows-reads-the-command-line-as-unicode-as-windows-own-curl-does.md): command-line text is UTF-8 on Windows too
 - Date: 2026-11-24
 - Decided by Claude under Stewart's delegation
 - Task: BL-5915

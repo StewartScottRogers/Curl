@@ -38,7 +38,7 @@ public sealed class SmtpProtocolHandlerAddressEncodingTests
 
     private const string Tail = "DATA\r\n" + Message + ".\r\nQUIT\r\n";
 
-    private static SmtpCommandLineText Utf8 { get; } = SmtpCommandLineText.ForPlatform(isWindows: false, systemAnsiCodePage: null);
+    private static SmtpCommandLineText Utf8 { get; } = SmtpCommandLineText.Platform;
 
     [TestMethod]
     public async Task ExecuteAsync_NonAsciiAddressesOnWindows_SendAnsiLocalPartAndALabelHostWithSmtpUtf8()
@@ -118,85 +118,14 @@ public sealed class SmtpProtocolHandlerAddressEncodingTests
         AssertSent("EHLO h\r\n" + expected + "\r\nQUIT\r\n", run);
     }
 
+    // curl 8.23.0 on Windows (Unicode) sends UTF-8: --mail-rcpt é日@y.com sent RCPT TO:<c3 a9 e6 97 a5@y.com> (BL-6416).
     [TestMethod]
-    [DataRow(true, true, "ö", DisplayName = "Windows with its ANSI code page")]
-    [DataRow(true, false, "ö", DisplayName = "Windows behaviour on a host with no ANSI code page: Windows-1252")]
-    [DataRow(false, true, "Ã¶", DisplayName = "Linux and macOS: UTF-8")]
-    public void ForPlatform_ChoosesThePlatformsArgvEncoding(bool windows, bool hostHasAnsiCodePage, string expected)
+    public void Platform_EveryPlatform_IsUtf8()
     {
-        Diagnostics.Arrange("windows", windows);
-        Diagnostics.Arrange("host has ANSI code page", hostHasAnsiCodePage);
-        Encoding? ansi = hostHasAnsiCodePage ? CodePagesEncodingProvider.Instance.GetEncoding(1252) : null;
-
-        string actual = SmtpCommandLineText.ForPlatform(windows, ansi).ToWire("ö");
-
-        Diagnostics.Act("ToWire(\"ö\")", SmtpDiagnostics.Show(actual));
-        Diagnostics.AssertValues("ToWire", expected, actual);
-        Assert.AreEqual(expected, actual);
-    }
-
-    [TestMethod]
-    public void Platform_IsTheHostsArgvEncoding()
-    {
-        Encoding? ansi = SmtpCommandLineText.ReadSystemAnsiCodePage(() => CodePagesEncodingProvider.Instance.GetEncoding(0));
-        string expected = SmtpCommandLineText.ForPlatform(OperatingSystem.IsWindows(), ansi).ToWire("ö");
-        Diagnostics.Arrange("expected ToWire(\"ö\")", SmtpDiagnostics.Show(expected));
-
         string actual = SmtpCommandLineText.Platform.ToWire("ö");
 
         Diagnostics.Act("Platform.ToWire(\"ö\")", SmtpDiagnostics.Show(actual));
-        Diagnostics.AssertValues("Platform.ToWire", expected, actual);
-        Assert.AreEqual(expected, actual);
-    }
-
-    [TestMethod]
-    public void ReadSystemAnsiCodePage_FirstReadAnswersACodePage_ReadsOnce()
-    {
-        Encoding shiftJis = CodePagesEncodingProvider.Instance.GetEncoding(932)!;
-        int reads = 0;
-
-        Diagnostics.Arrange("first read answers", "code page 932");
-
-        Encoding? encoding = SmtpCommandLineText.ReadSystemAnsiCodePage(() => { reads++; return shiftJis; });
-
-        Diagnostics.Act("code page and reads", $"{encoding?.CodePage}, {reads}");
-        Diagnostics.Assert("code page", 932, encoding!.CodePage);
-        Diagnostics.Assert("reads", 1, reads);
-        Assert.AreEqual(932, encoding!.CodePage);
-        Assert.AreEqual(1, reads);
-    }
-
-    [TestMethod]
-    public void ReadSystemAnsiCodePage_FirstReadFails_ReadsAgain()
-    {
-        Encoding shiftJis = CodePagesEncodingProvider.Instance.GetEncoding(932)!;
-        int reads = 0;
-
-        Diagnostics.Arrange("first read answers", "null, then code page 932");
-
-        Encoding? encoding = SmtpCommandLineText.ReadSystemAnsiCodePage(() => ++reads == 1 ? null : shiftJis);
-
-        Diagnostics.Act("code page and reads", $"{encoding?.CodePage}, {reads}");
-        Diagnostics.Assert("code page", 932, encoding!.CodePage);
-        Diagnostics.Assert("reads", 2, reads);
-        Assert.AreEqual(932, encoding!.CodePage);
-        Assert.AreEqual(2, reads);
-    }
-
-    [TestMethod]
-    public void ReadSystemAnsiCodePage_HostHasNone_IsNullAfterTwoReads()
-    {
-        int reads = 0;
-
-        Diagnostics.Arrange("every read answers", "null");
-
-        Encoding? encoding = SmtpCommandLineText.ReadSystemAnsiCodePage(() => { reads++; return null; });
-
-        Diagnostics.Act("encoding and reads", $"{encoding?.CodePage.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "(null)"}, {reads}");
-        Diagnostics.Assert("encoding", "(null)", encoding is null ? "(null)" : "an encoding");
-        Diagnostics.Assert("reads", 2, reads);
-        Assert.IsNull(encoding);
-        Assert.AreEqual(2, reads);
+        Assert.AreEqual("Ã¶", actual);
     }
 
     [TestMethod]

@@ -62,7 +62,7 @@ public sealed class OutputWriteFailureWriteOutTests
         MemoryStream standardOutput = new();
         ScriptedConnector server = new([Encoding.Latin1.GetBytes(response)]);
         Diagnostics.Arrange("scripted HTTP response", response);
-        IProtocolHandler handler = new HttpProtocolHandler(server, new BasicAndBearerAuthenticator(CredentialEncoding.ForPlatform(isWindows: false)));
+        IProtocolHandler handler = new HttpProtocolHandler(server, new BasicAndBearerAuthenticator(CredentialEncoding.CommandLineText));
 
         int exitCode;
         using (Diagnostics.Phase("run"))

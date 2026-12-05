@@ -590,7 +590,7 @@ public sealed class CookieAdversarialTests
     [TestMethod]
     [DataRow("https://www.example.com/", "__Secure-a=1; Secure", true)]
     [DataRow("https://www.example.com/", "__Secure-a=1", false)]
-    [DataRow("https://www.example.com/", "__Secure-a=1; Secure=yes", false)]
+    [DataRow("https://www.example.com/", "__Secure-a=1; Secure=yes", true)]
     [DataRow("https://www.example.com/", "__secure-a=1", true)]
     [DataRow("https://www.example.com/", "__Host-a=1; Secure; Path=/", true)]
     [DataRow("https://www.example.com/a/b", "__Host-a=1; Secure", false)]

@@ -262,7 +262,9 @@ internal sealed class SmtpSession(
         {
             return context.SslLevel == TransportSecurityLevel.Try
                 ? null
-                : TransferResult.Failure(CurlExitCode.UseSslFailed, SmtpSessionMessages.StartTlsNotSupported);
+                : TransferResult.Failure(CurlExitCode.UseSslFailed, SmtpSessionMessages.StartTlsNotSupported)
+                with
+                { Report = new TransferReport { ResponseCode = ehlo.Code } };
         }
 
         return await StartTlsAsync().ConfigureAwait(false);

@@ -9,7 +9,7 @@ namespace Curl.Extended.Protocol.Amqp0.Client;
 /// The AMQP 0-9-1 client flow over any byte transport (ADR-1060): the protocol header, connection.start-ok with the first of PLAIN, ANONYMOUS and AMQPLAIN the server offers (ADR-1312),
 /// tune-ok, connection.open of the virtual host, channel 1, a passive queue.declare (a 404 reopens the channel and declares the queue durable), then with a body basic.publish to the
 /// default exchange and otherwise one basic.get with no-ack, and channel.close and connection.close at the end. A
-/// connection.close or channel.close from the server ends the transfer naming its reply code and text. A basic.return
+/// connection.close or channel.close from the server ends the transfer naming its reply code and text; a connection.close that answers connection.start-ok, whatever its reply code, is a refused login (exit 67). A basic.return
 /// the server sends is read with its returned message and skipped: nothing is written and the transfer goes on (ADR-1198).
 /// A channel.flow is answered with channel.flow-ok carrying the same active bit, and after an active 0 the publish waits
 /// for a channel.flow with active 1 before it sends content (ADR-1200).
@@ -44,6 +44,9 @@ internal sealed class Amqp0ClientFlow(IConnection transport, Stream output, ITra
 
     /// <summary>Whether the broker lets the client send content: true until a channel.flow with active 0 (section 1.5.2.3).</summary>
     private bool flowActive = true;
+
+    /// <summary>Whether connection.start-ok is sent and its answer, the tune, not yet received: a connection.close then refuses the login, whatever its reply code (RabbitMQ answers a wrong password 403, Qpid 530).</summary>
+    private bool awaitingLogin;
 
     /// <summary>The body bytes written to the output so far.</summary>
     internal long BytesWritten { get; private set; }
@@ -84,7 +87,9 @@ internal sealed class Amqp0ClientFlow(IConnection transport, Stream output, ITra
         var mechanism = Amqp0Mechanism.Choose(start.Mechanisms, credentials)
             ?? throw new Amqp0ClientException(CurlExitCode.LoginDenied, Amqp0ClientMessages.NoUsableMechanism(start.Mechanisms));
 
+        awaitingLogin = true;
         var tune = await CallAsync<Amqp0ConnectionTune>(new Amqp0ConnectionStartOk(ClientProperties, mechanism.Name, mechanism.Response, Locale), 0).ConfigureAwait(false);
+        awaitingLogin = false;
         uint frameMax = Negotiate(tune.FrameMax, ClientFrameMax);
         await channel.SendAsync(new Amqp0ConnectionTuneOk((ushort)Negotiate(tune.ChannelMax, ClientChannelMax), frameMax, 0).ToFrame(0)).ConfigureAwait(false);
         channel.FrameMax = frameMax;
@@ -219,10 +224,10 @@ internal sealed class Amqp0ClientFlow(IConnection transport, Stream output, ITra
         {
             case Amqp0ConnectionClose close:
                 await SendCloseBestEffortAsync(new Amqp0ConnectionCloseOk().ToFrame(0)).ConfigureAwait(false);
-                throw ClosedByServer("connection.close", close.ReplyCode, close.ReplyText);
+                throw ClosedByServer("connection.close", close.ReplyCode, close.ReplyText, awaitingLogin);
             case Amqp0ChannelClose close:
                 await SendCloseBestEffortAsync(new Amqp0ChannelCloseOk().ToFrame(ChannelNumber)).ConfigureAwait(false);
-                throw ClosedByServer("channel.close", close.ReplyCode, close.ReplyText);
+                throw ClosedByServer("channel.close", close.ReplyCode, close.ReplyText, false);
         }
     }
 
@@ -240,8 +245,8 @@ internal sealed class Amqp0ClientFlow(IConnection transport, Stream output, ITra
         }
     }
 
-    private static Amqp0ClientException ClosedByServer(string methodName, ushort replyCode, string replyText) =>
-        new(replyCode == AccessRefused ? CurlExitCode.LoginDenied : CurlExitCode.WeirdServerReply, Amqp0ClientMessages.ClosedByServer(methodName, replyCode, replyText));
+    private static Amqp0ClientException ClosedByServer(string methodName, ushort replyCode, string replyText, bool refusesLogin) =>
+        new(refusesLogin || replyCode == AccessRefused ? CurlExitCode.LoginDenied : CurlExitCode.WeirdServerReply, Amqp0ClientMessages.ClosedByServer(methodName, replyCode, replyText));
 
     private static Amqp0ClientException Unexpected(Amqp0Method method) =>
         new(CurlExitCode.WeirdServerReply, Amqp0ClientMessages.UnexpectedMethod(method.ClassId, method.MethodId));

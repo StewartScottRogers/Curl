@@ -1,6 +1,6 @@
 # ADR-0741 — Windows arguments stay in the ANSI code page, as the mingw reference curl reads them
 
-- Status: Accepted
+- Status: Accepted; superseded in part by [ADR-1542](ADR-1542-windows-reads-the-command-line-as-unicode-as-windows-own-curl-does.md): command-line text is UTF-8 on Windows too
 - Date: 2026-10-21
 - Task: BL-2975
 - Amends: ADR-0022 (confirms its argument model against curl 8.22.0)

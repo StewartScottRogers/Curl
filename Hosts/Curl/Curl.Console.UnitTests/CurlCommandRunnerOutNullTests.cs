@@ -199,7 +199,7 @@ public sealed class CurlCommandRunnerOutNullTests
         params string[] arguments)
     {
         ScriptedConnector server = new(responses.Select(Encoding.Latin1.GetBytes));
-        HttpProtocolHandler http = new(server, new BasicAndBearerAuthenticator(CredentialEncoding.ForPlatform(isWindows: false)));
+        HttpProtocolHandler http = new(server, new BasicAndBearerAuthenticator(CredentialEncoding.CommandLineText));
         Diagnostics.Arrange("arguments", string.Join(' ', arguments));
         Diagnostics.Arrange("scripted responses", Lf(string.Join(" | ", responses)));
         Diagnostics.Arrange("runs on Windows", runsOnWindows);

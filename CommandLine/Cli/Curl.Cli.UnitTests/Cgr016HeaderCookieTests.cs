@@ -57,14 +57,6 @@ public sealed class Cgr016HeaderCookieTests
     }
 
     [TestMethod]
-    public void Parse_MethodWithEscapesOnWindows_GivesEachEscapeAsItsByteCharacter()
-    {
-        CommandLineParseResult result = CommandLineParser.Parse(["-X", EscapedFF + "G" + EscapedFF, Url], _ => true, ConsolePasswordPrompt.ForProcessConsole, new RecordingDataFileReader(), true);
-
-        Assert.AreEqual("ÿGÿ", result.Options!.RequestMethod);
-    }
-
-    [TestMethod]
     public void Parse_HeaderOfInvalidByte_KeepsTheEscapeForTheRequestHead()
     {
         CommandLineOptions options = Parse(["-H", "X-A: " + EscapedFF, Url]);

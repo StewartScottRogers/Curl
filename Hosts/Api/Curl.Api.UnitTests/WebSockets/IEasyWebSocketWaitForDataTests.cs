@@ -11,7 +11,10 @@ public sealed class IEasyWebSocketWaitForDataTests
     {
         IEasyWebSocket webSocket = new NonWaitingWebSocket();
 
-        await webSocket.WaitForDataAsync(CancellationToken.None);
+        ValueTask waiting = webSocket.WaitForDataAsync(CancellationToken.None);
+
+        Assert.IsTrue(waiting.IsCompletedSuccessfully);
+        await waiting;
     }
 
     /// <summary>An <see cref="IEasyWebSocket"/> that implements nothing but what the interface requires.</summary>

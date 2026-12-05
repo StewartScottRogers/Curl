@@ -17,7 +17,7 @@ namespace Curl.Cli;
 /// at tag <c>curl-8_21_0</c>. The environment is the one <see cref="CommandLineOptions.ReadEnvironmentVariable"/>
 /// reads: this process's, unless the parse was given the run's own reader (BL-1943); see ADR-0064. Typed
 /// <c>=content</c> is held as the bytes the argument goes out as (<see cref="CommandLineOptions.CommandLineTextBytes"/>)
-/// and an imported value in the ANSI code page on Windows, as curl 8.21.0's Windows build holds both (BL-3848);
+/// and an imported value as UTF-8, on every platform (BL-3848, ADR-1542);
 /// a file's bytes are held unchanged.
 /// </remarks>
 internal static class VariableDefinition
@@ -89,7 +89,7 @@ internal static class VariableDefinition
         }
 
         return imported is not null
-            ? Set(options, name, (options.ConfigFileWireTextEncoding ?? Encoding.UTF8).GetBytes(imported))
+            ? Set(options, name, Encoding.UTF8.GetBytes(imported))
             : ApplyContent(options, name, rest, range, source);
     }
 

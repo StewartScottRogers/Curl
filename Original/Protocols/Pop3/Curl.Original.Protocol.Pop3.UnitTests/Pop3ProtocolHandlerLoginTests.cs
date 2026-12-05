@@ -318,6 +318,18 @@ public sealed class Pop3ProtocolHandlerLoginTests
         Assert.AreEqual(TransferResult.Success(ListedBytes), run.Result);
     }
 
+    // Measured 2026-12-05 against System32 curl 8.23.0 (Unicode): -u é日:ü本 sends USER c3 a9 e6 97 a5 and PASS c3 bc e6 9c ac (BL-6416).
+    [TestMethod]
+    public async Task ExecuteAsync_NonAsciiCredentials_SendUserAndPassAsUtf8Bytes()
+    {
+        Pop3Run run = await RunAsync(
+            PlainGreeting + UserOnlyCapaReply + "+OK\r\n+OK\r\n" + ListReply + Bye, new NetworkCredential("é日", "ü本"));
+
+        string expected = Capa + "USER Ã©æ\u0097¥\r\nPASS Ã¼æ\u009C¬\r\n" + List + Quit;
+        Diagnostics.Diff("sent", expected, run.Sent);
+        Assert.AreEqual(expected, run.Sent);
+    }
+
     [TestMethod]
     public async Task ExecuteAsync_EmptyUser_SendsUserWithNothingAfterIt()
     {

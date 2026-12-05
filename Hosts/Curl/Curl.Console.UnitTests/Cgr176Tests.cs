@@ -35,7 +35,7 @@ public sealed class Cgr176Tests
     private static async Task<string> RunAsync(params string[] arguments)
     {
         ScriptedConnector server = new([Encoding.Latin1.GetBytes(Ok)]);
-        HttpProtocolHandler http = new(server, new BasicAndBearerAuthenticator(CredentialEncoding.ForPlatform(isWindows: false)));
+        HttpProtocolHandler http = new(server, new BasicAndBearerAuthenticator(CredentialEncoding.CommandLineText));
         InMemoryFileSystem files = new();
         using MemoryStream standardError = new();
         await new CurlCommandRunner(

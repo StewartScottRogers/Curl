@@ -42,6 +42,7 @@ public sealed partial class HttpProtocolHandler
             Events = plan.Context.Events,
             EarlyResponseWatch = responseConnection as HttpContinueWaitConnection,
             EarlyResponseRead = responseConnection as HttpEarlyResponseConnection,
+            ServerStoppableStream = requestStream as Http3StreamConnection,
             KeepsSendingOnError = plan.Options.KeepSendingOnError,
             SendBytesPerSecond = plan.Options.SendBytesPerSecond,
             TimeProvider = plan.Context.TimeProvider,
@@ -93,6 +94,7 @@ public sealed partial class HttpProtocolHandler
             IgnoresContentLength = options.IgnoreContentLength,
             LimitsFileSize = HttpDownloadConditions.LimitOf(plan.Context.MaxFileSize) is not null,
             DecodesTransferCoding = options.TransferEncoding,
+            ContentCodedBodyTap = options.ContentCodedBodyTap,
             Log = exchangeLog,
             HeadersStoredBefore = HeadersStoredBefore(earlier, options, connect),
         };

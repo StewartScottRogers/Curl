@@ -18,7 +18,7 @@ public sealed record SmtpRun(
 
     /// <summary>The argv of an English Windows system, which every recording was made on.</summary>
     internal static SmtpCommandLineText Windows1252 { get; } =
-        SmtpCommandLineText.ForPlatform(isWindows: true, CodePagesEncodingProvider.Instance.GetEncoding(1252));
+        new(CodePagesEncodingProvider.Instance.GetEncoding(1252)!);
 
     /// <summary>
     /// The reply the scripted server gives <c>HELP</c>, which a session with no message to
@@ -29,6 +29,13 @@ public sealed record SmtpRun(
     /// <summary>Gets the result of a session whose <c>HELP</c> was answered <see cref="HelpReply" />.</summary>
     public static TransferResult HelpAnswered { get; } =
         TransferResult.Success(HelpReply.Length) with { Report = new TransferReport { ResponseCode = 214, DownloadSize = HelpReply.Length } };
+
+    /// <summary>
+    /// The failure of a refused login: exit 67 with <paramref name="message" />, reporting the code of the
+    /// last reply read as the response code, as curl does (BL-6403).
+    /// </summary>
+    internal static TransferResult LoginDeniedAfter(int lastReplyCode, string message = "Login denied") =>
+        TransferResult.Failure(CurlExitCode.LoginDenied, message) with { Report = new TransferReport { ResponseCode = lastReplyCode } };
 
     /// <summary>Gets every byte written to the plaintext connection, as Latin-1 text.</summary>
     public string Sent => Encoding.Latin1.GetString(Connection.Sent);

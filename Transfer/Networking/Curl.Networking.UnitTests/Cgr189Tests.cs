@@ -22,4 +22,19 @@ public sealed class Cgr189Tests
 
         Assert.AreEqual(expected, result);
     }
+
+    [TestMethod]
+    [DataRow(true, "127.0.0.1", true)]
+    [DataRow(true, "::1", true)]
+    [DataRow(true, "127.0.0.2", false)]
+    [DataRow(true, "10.0.0.1", false)]
+    [DataRow(false, "127.0.0.1", false)]
+    [DataRow(false, "::1", false)]
+    [DataRow(false, "10.0.0.1", false)]
+    public void StopsSynRetransmissions_OnlyAPlainLoopbackOnWindows(bool isWindows, string address, bool expected)
+    {
+        var result = TcpDialer.StopsSynRetransmissions(isWindows, IPAddress.Parse(address));
+
+        Assert.AreEqual(expected, result);
+    }
 }

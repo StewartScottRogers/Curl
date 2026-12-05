@@ -34,15 +34,23 @@ internal static partial class EasyInfoReaders
         readers[CurlInfo.TlsSession] = new EasyInfoReader(ReadTlsSessionInfo);
     }
 
-    private static object? ReadEffectiveUrl(TransferInfo info, EasyOptions options) => AsUrlByteText(info.EffectiveUrl);
+    private static object? ReadEffectiveUrl(TransferInfo info, EasyOptions options) => WithoutCredentials(AsUrlByteText(info.EffectiveUrl));
 
     private static object? ReadEffectiveMethod(TransferInfo info, EasyOptions options) => options.Transfer.CustomRequest ?? info.EffectiveMethod;
 
-    private static object? ReadRedirectUrl(TransferInfo info, EasyOptions options) => AsUrlByteText(info.RedirectUrl);
+    private static object? ReadRedirectUrl(TransferInfo info, EasyOptions options) => WithoutCredentials(AsUrlByteText(info.RedirectUrl));
 
     // A URL carrying a Location's marked header bytes is handed out as libcurl 8.22.0's byte text (BL-3871).
     private static string? AsUrlByteText(string? url) =>
         url is null || !HeaderByteText.HasMarks(url) ? url : UrlByteText.ToText(System.Text.Encoding.Latin1.GetBytes(HeaderByteText.Unmark(url)));
+
+    // curl 8.23.0 hands out both URLs without a user name or password: lib/getinfo.c effective_url() (CURLINFO_EFFECTIVE_URL) and lib/http.c follow_fake()
+    // (the CURLINFO_REDIRECT_URL value) clear them through the URL API, so the stripping lives in libcurl, not only in the tool (BL-6414).
+    // A URL without credentials is handed out exactly as it was.
+    private static string? WithoutCredentials(string? url) =>
+        url is not null && CurlUrl.TryParse(url, pathAsIs: false, out CurlUrl? parsed) && (parsed.User is not null || parsed.Password is not null)
+            ? Curl.Engine.OriginUrlCredentials.Strip(url) ?? url
+            : url;
 
     private static object? ReadContentType(TransferInfo info, EasyOptions options) => info.ContentType;
 

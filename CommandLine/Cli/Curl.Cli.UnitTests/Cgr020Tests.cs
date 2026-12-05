@@ -6,8 +6,8 @@ namespace Curl.Cli;
 /// Pins CGR-020 (BL-3549): curl 8.22.0 sends the bytes of a header file (<c>-H @file</c>,
 /// <c>--proxy-header @file</c>, <c>-F ...;headers=@file</c>) and of a <c>-K</c> file's
 /// <c>cookie</c> and <c>request</c> values unchanged, so the parsed text must encode back into
-/// those bytes on the request side: in the ANSI code page on Windows, in UTF-8 with each unreadable
-/// byte escaped elsewhere, and one character per byte for the cookie and the method.
+/// those bytes on the request side: in UTF-8 with each unreadable byte escaped, on every platform
+/// (ADR-1542), and one character per byte for the cookie and the method.
 /// </summary>
 [TestClass]
 public sealed class Cgr020Tests
@@ -17,27 +17,15 @@ public sealed class Cgr020Tests
     private static readonly byte[] Utf8Header = [0x58, 0x3A, 0x20, 0xC3, 0xA9, 0xE4, 0xB8, 0xAD, 0x0A];
 
     [TestMethod]
-    public void Parse_HeaderFileOfUtf8OnWindows_HeaderEncodesInTheAnsiCodePageToTheFileBytes()
+    [DataRow(true)]
+    [DataRow(false)]
+    public void Parse_HeaderFilesOfUtf8_HoldTheUtf8Text(bool isWindows)
     {
-        CommandLineOptions options = Parse(["-H", "@h.txt", Url], true, ("h.txt", Utf8Header));
+        CommandLineOptions options = Parse(["-H", "@h.txt", "--proxy-header", "@h.txt", "-F", "a=b;headers=@h.txt", Url], isWindows, ("h.txt", Utf8Header));
 
-        CollectionAssert.AreEqual(Utf8Header[..^1], options.ConfigFileWireTextEncoding!.GetBytes(options.Headers.Single()));
-    }
-
-    [TestMethod]
-    public void Parse_ProxyHeaderFileOfUtf8OnWindows_HeaderEncodesInTheAnsiCodePageToTheFileBytes()
-    {
-        CommandLineOptions options = Parse(["--proxy-header", "@h.txt", Url], true, ("h.txt", Utf8Header));
-
-        CollectionAssert.AreEqual(Utf8Header[..^1], options.ConfigFileWireTextEncoding!.GetBytes(options.ProxyHeaders.Single()));
-    }
-
-    [TestMethod]
-    public void Parse_FormHeaderFileOfUtf8OnWindows_PartHeaderEncodesInTheAnsiCodePageToTheFileBytes()
-    {
-        CommandLineOptions options = Parse(["-F", "a=b;headers=@h.txt", Url], true, ("h.txt", Utf8Header));
-
-        CollectionAssert.AreEqual(Utf8Header[..^1], options.ConfigFileWireTextEncoding!.GetBytes(options.FormParts.Single().Headers.Single()));
+        Assert.AreEqual("X: é中", options.Headers.Single());
+        Assert.AreEqual("X: é中", options.ProxyHeaders.Single());
+        Assert.AreEqual("X: é中", options.FormParts.Single().Headers.Single());
     }
 
     [TestMethod]
@@ -82,11 +70,11 @@ public sealed class Cgr020Tests
     }
 
     [TestMethod]
-    public void Parse_ConfigFileCookieInTheAnsiCodePageOnWindows_CookieHoldsTheFileBytesOneCharacterEach()
+    public void Parse_ConfigFileCookieOfLatin1OnWindows_CookieEncodesBackToTheFileBytes()
     {
         CommandLineOptions options = Parse(["-K", "k.txt", Url], true, ("k.txt", [.. Encoding.ASCII.GetBytes("cookie = \"c="), 0xE9, .. Encoding.ASCII.GetBytes("\"\n")]));
 
-        Assert.AreEqual("c=é", options.Cookies.Single().Value);
+        CollectionAssert.AreEqual(new byte[] { 0x63, 0x3D, 0xE9 }, InvalidUtf8ByteEscape.Encoding.GetBytes(options.Cookies.Single().Value));
     }
 
     [TestMethod]
@@ -107,16 +95,16 @@ public sealed class Cgr020Tests
     }
 
     [TestMethod]
-    public void Read_FileTheWireEncodingCannotCarry_ReadsUtf8EscapingTheRest()
+    public void Read_InvalidUtf8_ReadsUtf8EscapingTheRest()
     {
-        string text = HeaderFileText.Read([0x61, 0xE9], Encoding.ASCII);
+        string text = HeaderFileText.Read([0x61, 0xE9]);
 
         Assert.AreEqual("a\uDCE9", text);
     }
 
     [TestMethod]
     public void Read_NullContents_Throws() =>
-        Assert.ThrowsExactly<ArgumentNullException>(() => HeaderFileText.Read(null!, null));
+        Assert.ThrowsExactly<ArgumentNullException>(() => HeaderFileText.Read(null!));
 
     private static CommandLineOptions Parse(string[] arguments, bool isWindows, params (string Path, byte[] Contents)[] files)
     {

@@ -32,7 +32,8 @@ internal sealed partial class CurlCommandRunner
             parsesAsEchBuild,
             actsAsCAresBuild: false,
             ParsedExtensionOptions,
-            ExtensionsAreOn);
+            ExtensionsAreOn,
+            ExtensionListing.Schemes(EnvironmentVariables));
 
     /// <summary>
     /// Gives <paramref name="arguments" /> with each extension expander's option and value replaced by the

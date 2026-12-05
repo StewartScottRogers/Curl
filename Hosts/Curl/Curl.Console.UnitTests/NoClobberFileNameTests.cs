@@ -13,7 +13,7 @@ public sealed class NoClobberFileNameTests
     [DataRow("dir.d/f", 1, "dir.d/f.1")]
     [DataRow("dir.d/f.txt", 3, "dir.d/f-3.txt")]
     [DataRow("dir/.hidden", 1, "dir/.hidden.1")]
-    [DataRow("a.txt", 9999, "a-9999.txt")]
+    [DataRow("a.txt", 9998, "a-9998.txt")]
     public void Numbered_TakenName_PutsTheNumberWhereCurl8230Does(string path, int number, string expected)
     {
         string actual = NoClobberFileName.Numbered(path, number);
@@ -28,9 +28,9 @@ public sealed class NoClobberFileNameTests
     }
 
     [TestMethod]
-    public void LastNumber_Is9999()
+    public void LastNumber_Is9998()
     {
-        Assert.AreEqual(9999, NoClobberFileName.LastNumber);
+        Assert.AreEqual(9998, NoClobberFileName.LastNumber);
     }
 
     [TestMethod]

@@ -14,8 +14,8 @@ namespace Curl.Cli;
 /// <remarks>
 /// Measured with the local curl 8.21.0 on 2026-09-27 through <c>--expand-data</c> against a loopback
 /// server, and checked against <c>src/var.c</c> at tag <c>curl-8_21_0</c>. The value's typed text is
-/// expanded as the bytes it goes out as (<see cref="CommandLineOptions.CommandLineTextBytes"/>: the ANSI code
-/// page on Windows) and the result read back with <see cref="CommandLineOptions.CommandLineText"/>, so every
+/// expanded as the bytes it goes out as (<see cref="CommandLineOptions.CommandLineTextBytes"/>: UTF-8
+/// on every platform) and the result read back with <see cref="CommandLineOptions.CommandLineText"/>, so every
 /// byte, typed or from a variable, goes out unchanged, as curl sends it (BL-3848); see ADR-0064.
 /// </remarks>
 internal static class VariableExpansion

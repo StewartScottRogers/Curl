@@ -45,6 +45,12 @@ internal sealed class HandBuiltTlsConnection(
     internal ITransferEvents? TicketEvents { get; init; }
 
     /// <summary>
+    /// Gets the message each ticket is reported as, which names the handshake the Schannel build checks the
+    /// certificate of again when it renegotiates for the ticket (BL-6395).
+    /// </summary>
+    internal TlsMessageEvent TicketMessage { get; init; } = SessionTicketRecordDetector.NewSessionTicketReceived;
+
+    /// <summary>
     /// Gets the message a read fails with when the server's alert ends it, or <see langword="null" />
     /// to let the alert escape as it is (the OpenSSL build; BL-5330).
     /// </summary>
@@ -93,7 +99,7 @@ internal sealed class HandBuiltTlsConnection(
 
         for (; _ticketsReported < tls13.Handshake.ReceivedTickets.Count; _ticketsReported++)
         {
-            TicketEvents.ReportTlsMessage(SessionTicketRecordDetector.NewSessionTicketReceived);
+            TicketEvents.ReportTlsMessage(TicketMessage);
         }
     }
 

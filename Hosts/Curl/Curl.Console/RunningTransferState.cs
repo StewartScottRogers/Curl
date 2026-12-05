@@ -173,6 +173,13 @@ internal sealed class RunningTransferState(
     internal ParallelTransferProgress? ParallelProgress { get; set; }
 
     /// <summary>
+    /// Gets or sets the transfer's place at its host in a <c>-Z</c> run's <see cref="ParallelHostQueue" />, which <c>--retry</c>
+    /// gives up for the wait between attempts (<see cref="ParallelHostSlot" />); <see langword="null" /> outside a run, and for a
+    /// transfer that never counted at its host.
+    /// </summary>
+    internal ParallelHostSlot? HostSlot { get; set; }
+
+    /// <summary>
     /// Gets or sets a value indicating whether the transfer has written the progress meter's header
     /// lines, which curl 8.21.0 writes once however many times <c>--retry</c> runs the transfer.
     /// </summary>

@@ -13,7 +13,7 @@ namespace Curl.Authentication;
 /// </summary>
 /// <param name="credentialEncoding">
 /// The encoding the user name, password, authorization identity and token are sent in; see
-/// <see cref="CredentialEncoding.ForPlatform" />.
+/// <see cref="CredentialEncoding.CommandLineText" />.
 /// </param>
 /// <param name="createClientNonce">
 /// Creates DIGEST-MD5's client nonce; <see cref="DigestClientNonce.CreateRandomHex" /> in
@@ -70,7 +70,7 @@ public sealed class SaslAuthenticator(
     /// </summary>
     /// <param name="credentialEncoding">
     /// The encoding the user name, password, authorization identity and token are sent in;
-    /// see <see cref="CredentialEncoding.ForPlatform" />.
+    /// see <see cref="CredentialEncoding.CommandLineText" />.
     /// </param>
     public SaslAuthenticator(Encoding credentialEncoding)
         : this(credentialEncoding, DigestClientNonce.CreateRandomHex, OperatingSystem.IsWindows(), securityContexts: null)
@@ -83,7 +83,7 @@ public sealed class SaslAuthenticator(
     /// </summary>
     /// <param name="credentialEncoding">
     /// The encoding the user name, password, authorization identity and token are sent in;
-    /// see <see cref="CredentialEncoding.ForPlatform" />.
+    /// see <see cref="CredentialEncoding.CommandLineText" />.
     /// </param>
     /// <param name="securityContexts">Makes the Kerberos and NTLM contexts; ADR-0142's router in production.</param>
     /// <param name="diagnosticLog">Where the mechanism choices are logged; <see langword="null" /> logs nothing.</param>

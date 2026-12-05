@@ -154,6 +154,63 @@ public sealed class AutomaticClientCertificateTests
         Assert.IsTrue(qualifies);
     }
 
+    [TestMethod]
+    public void IsAcceptedBy_WhenTheServerNamesNoAuthority_ReturnsTrue()
+    {
+        using var certificate = Certificate(null);
+
+        Assert.IsTrue(AutomaticClientCertificate.IsAcceptedBy(certificate, []));
+    }
+
+    [TestMethod]
+    public void IsAcceptedBy_WhenTheServerNamesTheCertificatesIssuer_ReturnsTrueWhateverTheCase()
+    {
+        using var certificate = Certificate(null);
+
+        Assert.IsTrue(AutomaticClientCertificate.IsAcceptedBy(certificate, ["CN=Other", certificate.Issuer.ToUpperInvariant()]));
+    }
+
+    [TestMethod]
+    public void IsAcceptedBy_WhenTheServerNamesOnlyOtherAuthorities_ReturnsFalse()
+    {
+        using var certificate = Certificate(null);
+
+        Assert.IsFalse(AutomaticClientCertificate.IsAcceptedBy(certificate, ["CN=Some Other Authority"]));
+    }
+
+    [TestMethod]
+    public void ChooseAll_KeepsEveryQualifyingCertificateInStoreOrderAndDisposesTheRest()
+    {
+        using var serverOnly = Certificate(ServerAuthentication);
+        using var first = Certificate(ClientAuthentication);
+        using var second = Certificate(null);
+        var store = new FakeClientCertificateStore { Certificates = [serverOnly, first, second] };
+
+        var kept = AutomaticClientCertificate.ChooseAll(store, Now);
+
+        Assert.AreEqual(2, kept.Length);
+        Assert.AreSame(first, kept[0]);
+        Assert.AreSame(second, kept[1]);
+        Assert.AreEqual(IntPtr.Zero, serverOnly.Handle);
+        Assert.AreNotEqual(IntPtr.Zero, second.Handle);
+    }
+
+    [TestMethod]
+    public void ChooseAll_WithAStoreThatCannotOpen_KeepsNone()
+    {
+        Assert.AreEqual(0, AutomaticClientCertificate.ChooseAll(new FakeClientCertificateStore { Certificates = null }, Now).Length);
+    }
+
+    [TestMethod]
+    public void FirstAcceptedBy_ReturnsTheFirstCertificateWhoseIssuerTheServerNames_OrNoneWhenNoneIs()
+    {
+        using var first = Certificate(null);
+        using var second = Certificate(null);
+
+        Assert.AreSame(first, AutomaticClientCertificate.FirstAcceptedBy([first, second], [first.Issuer]));
+        Assert.IsNull(AutomaticClientCertificate.FirstAcceptedBy([first, second], ["CN=Nobody"]));
+    }
+
     // Valid from a day ago to a day ahead, with the one extended key usage given, or none.
     private static X509Certificate2 Certificate(string? usage)
     {

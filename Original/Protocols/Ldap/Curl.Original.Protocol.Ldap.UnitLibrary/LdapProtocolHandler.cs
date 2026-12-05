@@ -124,6 +124,14 @@ public sealed class LdapProtocolHandler(IConnector connector, LdapDialect dialec
     /// </summary>
     public ISaslAuthenticator SaslAuthenticator { get; init; } = new LdapDigestMd5AndPlainSasl();
 
+    /// <summary>
+    /// Gets whether the transfer's TLS options name a CA file, directory or blob (<c>--cacert</c>, <c>--capath</c>). On the WinLDAP
+    /// dialect over <c>ldaps</c> that makes curl check the server's certificate against it on its own connection, which stays
+    /// idle, before WinLDAP opens a second connection and checks the Windows store alone, so a certificate only that CA vouches
+    /// for ends as the bind's <c>Server Down</c> and one it does not vouch for as curl's exit 60 (BL-6393).
+    /// </summary>
+    public bool TlsUsesCustomCertificateAuthority { get; init; }
+
     /// <inheritdoc />
     public IReadOnlyCollection<string> SupportedSchemes => Schemes;
 
@@ -245,10 +253,10 @@ public sealed class LdapProtocolHandler(IConnector connector, LdapDialect dialec
 
     /// <summary>
     /// Whether the bind and search go on a second connection of WinLDAP's own: for the WinLDAP
-    /// dialect over plaintext <c>ldap://</c>, without credentials, or through a proxy.
+    /// dialect over plaintext <c>ldap://</c>, without credentials, through a proxy, or over <c>ldaps</c> with a CA of its own named.
     /// </summary>
     private bool SearchesBesideCurlsConnection(ConnectTarget target, ITransferContext context) =>
-        dialect == LdapDialect.WinLdap && (context.Credentials is null || !target.UseTls || target.Proxy is not null);
+        dialect == LdapDialect.WinLdap && (context.Credentials is null || !target.UseTls || target.Proxy is not null || TlsUsesCustomCertificateAuthority);
 
     /// <summary>The failure a connect that opened no connection ends the transfer with.</summary>
     private static TransferResult ConnectFailure(ConnectResult connect) =>

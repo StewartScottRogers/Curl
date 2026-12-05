@@ -131,6 +131,7 @@ internal sealed partial class CurlCommandRunner
         TransferRetrier retrier = new(async _ =>
         {
             await retryLinesWritten.ConfigureAwait(false);
+            await (Running.HostSlot?.ReenterAsync() ?? Task.CompletedTask).ConfigureAwait(false);
             transferPerformer.RecordSerialAttemptStart(runsInParallel: parallelRun is not null);
             if (retried)
             {
@@ -150,6 +151,7 @@ internal sealed partial class CurlCommandRunner
                 {
                     retried = true;
                     Running.RetryCount++;
+                    Running.HostSlot?.LeaveForRetry();
                     transferPerformer.TakeNextAttemptIds(Running);
                     long? retriedResumeFrom = attemptResumeFrom;
                     long keptBytes = AttemptBytesKeptForResume(options, attemptResult, attempt.Url.Scheme, retriedResumeFrom, outputFile);

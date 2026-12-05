@@ -7,6 +7,7 @@ using System.Net.Sockets;
 using System.Security.Authentication;
 using System.Security.Cryptography.X509Certificates;
 
+using Curl.Protocol.Abstractions;
 using Curl.Tls;
 
 namespace Curl.Networking;
@@ -139,7 +140,7 @@ internal static class TlsFailureMessages
     /// <returns>The message curl prints, or <see langword="null" />.</returns>
     internal static string? AlertReadFailure(IOException failure, bool matchesSchannelBuild, bool presentedClientCertificate, bool insideTlsTunnel = false, bool serverRequestedClientCertificate = false, bool peerVerified = false) =>
         matchesSchannelBuild
-            ? SchannelAlertReadFailure(failure, insideTlsTunnel, serverRequestedClientCertificate && (!presentedClientCertificate || !peerVerified), peerVerified)
+            ? SchannelAlertReadFailure(failure, insideTlsTunnel, serverRequestedClientCertificate && (!presentedClientCertificate || !peerVerified), peerVerified, presentedClientCertificate)
             : OpenSslAlertReadFailure(failure, presentedClientCertificate);
 
     /// <summary>The Schannel build's exit 56 text for a read the hand-built client saw a server alert end (BL-5330).</summary>
@@ -151,12 +152,45 @@ internal static class TlsFailureMessages
             ? "Recv failure: " + SchannelSocketErrorTexts[SocketError.ConnectionAborted]
             : SchannelFatalAlertReceived.Replace("next InitializeSecurityContext failed", "failed to read data from server", StringComparison.Ordinal);
 
-    private static string? SchannelAlertReadFailure(IOException failure, bool insideTlsTunnel, bool refusedForWantOfCertificate, bool peerVerified)
+    // The text follows what the read delivered (STD-253, BL-6390): an alert record Schannel decrypted
+    // is its security status, as curl's schannel_recv prints any DecryptMessage failure; a socket the
+    // server aborted after refusing for want of a certificate is the aborted receive, before the alert
+    // could be read. Inside a proxy's TLS tunnel curl's read is aborted either way (BL-5388).
+    private static string? SchannelAlertReadFailure(IOException failure, bool insideTlsTunnel, bool refusedForWantOfCertificate, bool peerVerified, bool presentedClientCertificate)
     {
-        var code = FindInnerException<Win32Exception>(failure)?.NativeErrorCode;
-        return code == SecEIllegalMessage || code == SecEDecryptFailure || EndedBySocketAfterRefusal(failure, refusedForWantOfCertificate)
+        var status = FindSecurityStatus(failure);
+        if (status is not null)
+        {
+            return insideTlsTunnel ? SchannelHandBuiltAlertReadFailure(peerVerified, insideTlsTunnel) : SchannelStatusReadFailure(status);
+        }
+
+        if (!EndedBySocketAfterRefusal(failure, refusedForWantOfCertificate))
+        {
+            return null;
+        }
+
+        // Unverified (-k) outside a tunnel, the socket ended after the refusal's alert, and curl read that
+        // alert's status: the alert a server sends is certificate_required (none presented) or unknown_ca
+        // (one presented), which Schannel reports as these two statuses (BL-6422, measured, curl 8.23.0).
+        return peerVerified || insideTlsTunnel
             ? SchannelHandBuiltAlertReadFailure(peerVerified, insideTlsTunnel)
-            : null;
+            : presentedClientCertificate ? SchannelRefusedCertificateReadFailure : SchannelNoCertificateReadFailure;
+    }
+
+    private const string SchannelNoCertificateReadFailure =
+        "schannel: failed to read data from server: SEC_E_CERT_UNKNOWN (0x80090327) - An unknown error occurred while processing the certificate.";
+
+    private const string SchannelRefusedCertificateReadFailure =
+        "schannel: failed to read data from server: SEC_E_UNTRUSTED_ROOT (0x80090325) - The certificate chain was issued by an authority that is not trusted.";
+
+    // DecryptMessage's status as curl prints a failed read; SslStream reports the alert it decrypted as
+    // either of two statuses, both ILLEGAL_MESSAGE to curl, whose own text replaces the system's.
+    private static string SchannelStatusReadFailure(Win32Exception status)
+    {
+        var code = status.NativeErrorCode;
+        return code is SecEIllegalMessage or SecEDecryptFailure
+            ? SchannelFatalAlertReceived.Replace("next InitializeSecurityContext failed", "failed to read data from server", StringComparison.Ordinal)
+            : $"schannel: failed to read data from server: {SecurityStatusNames.GetValueOrDefault(code, "Unknown error")} (0x{code:X8}) - {status.Message}";
     }
 
     // A server that required a certificate none was sent for ends the read with its alert, which
@@ -243,8 +277,18 @@ internal static class TlsFailureMessages
 
     private const int SecEIllegalMessage = unchecked((int)0x80090326);
 
+    private const int SecEUntrustedRoot = unchecked((int)0x80090325);
+
+    private const int SecEWrongPrincipal = unchecked((int)0x80090322);
+
     // How SslStream names a received protocol_version alert in its AuthenticationException.
     private const string ProtocolVersionAlertNamed = "TLS alert: 'ProtocolVersion'";
+
+    // The status Schannel returns when the server answers with a version below the client's
+    // lowest (a TLS 1.0-only server against --tlsv1.1; curl 8.23.0 and openssl s_server -tls1,
+    // STD-283, BL-6394).
+    private const string SchannelServerVersionBelowMinimum =
+        "schannel: next InitializeSecurityContext failed: SEC_E_ALGORITHM_MISMATCH (0x80090331) - The client and server cannot communicate, because they do not possess a common algorithm.";
 
     // What curl 8.22.0's Schannel build reports for --tls-max 1.2 against a TLS 1.3-only
     // server (BL-3235's tls-max-1.2-vs-1.3 case, BL-3292).
@@ -312,11 +356,17 @@ internal static class TlsFailureMessages
             return SchannelHandshakeNotReceived;
         }
 
-        return maximumVersion is TlsVersion.Tls10 or TlsVersion.Tls11
+        return failure.ServerChoseVersionBelowMinimum
+            ? SchannelServerVersionBelowMinimum
+            : SchannelHandBuiltAlertFailure(failure, minimumVersion, maximumVersion);
+    }
+
+    // Any other alert, sent or received: its text follows the range the client offered.
+    private static string SchannelHandBuiltAlertFailure(TlsHandshakeFailure failure, TlsVersion minimumVersion, TlsVersion maximumVersion) =>
+        maximumVersion is TlsVersion.Tls10 or TlsVersion.Tls11
             ? SchannelAlertBelowTls12(failure.Origin, minimumVersion, maximumVersion)
             : failure.Origin == TlsHandshakeFailureOrigin.AlertReceived && failure.Alert == TlsAlertDescription.ProtocolVersion ? SchannelUnsupportedFunction
             : SchannelFatalAlertReceived;
-    }
 
     // An alert under a TLS 1.0 or 1.1 ceiling (ADR-0987): the client's own keeps BL-502's line,
     // a received one is SEC_E_ILLEGAL_MESSAGE for TLS 1.0 to 1.1 and SEC_E_UNSUPPORTED_FUNCTION
@@ -516,14 +566,23 @@ internal static class TlsFailureMessages
             return SchannelHandshakeNotReceived;
         }
 
-        var code = securityStatus.NativeErrorCode;
-        if (code == SecEIllegalMessage)
-        {
-            return SchannelFatalAlertReceived;
-        }
+        return SchannelSecurityStatusFailure(securityStatus);
+    }
 
+    // curl's schannel_error: UNTRUSTED_ROOT and WRONG_PRINCIPAL each have a line of their own
+    // (both exit 60, STD-282); ILLEGAL_MESSAGE's system text is replaced; every other status
+    // is the InitializeSecurityContext line.
+    private static string SchannelSecurityStatusFailure(Win32Exception securityStatus)
+    {
+        var code = securityStatus.NativeErrorCode;
         var name = SecurityStatusNames.GetValueOrDefault(code, "Unknown error");
-        return $"schannel: next InitializeSecurityContext failed: {name} (0x{code:X8}) - {securityStatus.Message}";
+        return code switch
+        {
+            SecEIllegalMessage => SchannelFatalAlertReceived,
+            SecEUntrustedRoot => SchannelUntrustedRoot,
+            SecEWrongPrincipal => $"schannel: SNI or certificate check failed: {name} (0x{code:X8}) - {securityStatus.Message}",
+            _ => $"schannel: next InitializeSecurityContext failed: {name} (0x{code:X8}) - {securityStatus.Message}",
+        };
     }
 
     /// <summary>
@@ -542,6 +601,23 @@ internal static class TlsFailureMessages
         maximumVersion is not (TlsVersion.Tls10 or TlsVersion.Tls11) && IsProtocolVersionRefusal(exception)
             ? SchannelUnsupportedFunction
             : SchannelSslConnectError(exception, maximumVersion is TlsVersion.Tls10 or TlsVersion.Tls11);
+
+    /// <summary>
+    /// The exit code of a failed Schannel-build handshake, as curl 8.23.0's <c>schannel_error</c>
+    /// maps the status: SEC_E_UNTRUSTED_ROOT and SEC_E_WRONG_PRINCIPAL are
+    /// <see cref="CurlExitCode.PeerFailedVerification" />, even under <c>-k</c>; every other
+    /// status is <see cref="CurlExitCode.SslConnectError" /> (STD-282, BL-6386).
+    /// </summary>
+    /// <param name="exception">What the handshake threw.</param>
+    /// <param name="maximumVersion">The highest version offered, <c>--tls-max</c>.</param>
+    /// <returns>The exit code that goes with <see cref="SchannelSslConnectError(Exception, TlsVersion)" />'s message.</returns>
+    public static CurlExitCode SchannelSslConnectExitCode(Exception exception, TlsVersion maximumVersion)
+    {
+        var message = SchannelSslConnectError(exception, maximumVersion);
+        return message == SchannelUntrustedRoot || message.StartsWith("schannel: SNI or certificate check failed", StringComparison.Ordinal)
+            ? CurlExitCode.PeerFailedVerification
+            : CurlExitCode.SslConnectError;
+    }
 
     // SslStream's exception for a protocol_version alert: SEC_E_ILLEGAL_MESSAGE under an
     // AuthenticationException naming the alert.
@@ -1090,6 +1166,20 @@ internal static class TlsFailureMessages
     private static bool IsMalformedFrame(Exception exception) =>
         exception.Message.Contains(MalformedFrameNamed, StringComparison.Ordinal)
         || (exception.InnerException is { } inner && IsMalformedFrame(inner));
+
+    // A SocketException is a Win32Exception too, but its code is a Winsock error, not a security status.
+    private static Win32Exception? FindSecurityStatus(Exception exception)
+    {
+        for (Exception? current = exception; current is not null; current = current.InnerException)
+        {
+            if (current is Win32Exception and not SocketException)
+            {
+                return (Win32Exception)current;
+            }
+        }
+
+        return null;
+    }
 
     private static T? FindInnerException<T>(Exception exception)
         where T : Exception

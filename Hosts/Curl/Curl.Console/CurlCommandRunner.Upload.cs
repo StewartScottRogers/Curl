@@ -69,7 +69,7 @@ internal sealed partial class CurlCommandRunner
             NoteUploadFileCouldNotBeOpened(Running, options, transfer);
             Running.EndedBeforeBeingPerformed = true;
             NoteLibcurlSetupFailure(LibcurlSetupFailure.UploadFileNotOpened);
-            return CannotOpenUploadFileResult();
+            return await CreateOutputDirectoriesBeforeRefusingAsync(options, transfer, CannotOpenUploadFileResult()).ConfigureAwait(false);
         }
 
         (Stream sizedUpload, long uploadLength) = UploadSizedAtOpen(uploadFile, opened, upload);
@@ -136,7 +136,7 @@ internal sealed partial class CurlCommandRunner
         {
             // curl writes nothing for a URL it cannot parse, but does after a malformed --resolve entry (BL-6109).
             Running.EndedBeforeLibcurlWasSetUp = urlFailure.ExitCode == CurlExitCode.UrlMalformat;
-            return urlFailure;
+            return await CreateOutputDirectoriesBeforeRefusingAsync(options, transfer, urlFailure).ConfigureAwait(false);
         }
 
         if (TransferPerformer.ParsedUrlRefusal(transferUrl) is { } refusal)

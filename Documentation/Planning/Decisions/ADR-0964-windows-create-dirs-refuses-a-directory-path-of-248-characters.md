@@ -1,6 +1,6 @@
 # ADR-0964: `--create-dirs` on Windows refuses a directory whose full path is 248 characters or more
 
-- Status: Accepted
+- Status: Superseded by ADR-1543
 - Date: 2026-10-28
 - Decided by Claude under Stewart's delegation (CGR-188, BL-3717).
 

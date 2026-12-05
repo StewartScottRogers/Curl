@@ -6,11 +6,11 @@ and POSTs it through a proxy, as RFC 9230 lays out. Tested against RFC 9230, not
 - `ObliviousDohExtension`: the `oblivious-doh` description, the options `--odoh-proxy <URL>` and
   `--odoh-target <URL>` (given together), and `ActivateResolver`, registered in `Curl.Extension.Composition`'s
   `ExtensionResolverHookCatalogue`. `ObliviousDohResolverHook` builds the resolver over `Curl.Networking`'s
-  `TcpConnector` and `SslStreamTlsProvider`, resolving the proxy's and target's own names with curl's resolver.
+  `TcpConnector` and `SslStreamTlsProvider`, resolving the proxy's and target's own names with curl's resolver, honouring the transfer's --resolve and --connect-to (ExtensionConnectionOverrides) and verifying certificates with its --cacert, --capath, -k and --ssl-no-revoke (ExtensionTlsTrust), as --doh-url does.
 - `ObliviousDohEndpoints`: the proxy URL each query goes to (`targethost` and `targetpath` added, section 4.1)
   and the configs URL, `/.well-known/odohconfigs` on the target.
 - `ObliviousDohResolver`: fetches and keeps the target's first usable config, then sends an AAAA and an A query
-  per name (DNS codec from `Curl.Networking`), AAAA addresses first. Any failure gives no addresses.
+  per name (DNS codec from `Curl.Networking`), AAAA addresses first. Any failure gives no addresses; a connect failure or an untrusted certificate says whether the proxy or the target it was (DnsLookupFailure.ObliviousDoh*, printed in brackets after Could not resolve host).
 - `Wire/`: `ObliviousDohConfig` (section 5 configs, key ID of section 6.1), `ObliviousDohMessage`,
   `ObliviousDohPlaintext` (zero padding to 128-octet blocks, RFC 8467), and the vector reader and writer.
 - `Encryption/`: `ObliviousDohQuery` seals a query (section 6.2, HPKE from `Curl.Cryptography`) and opens its

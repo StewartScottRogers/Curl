@@ -246,7 +246,8 @@ public sealed class Http3ServerConnectionTests
 
         Assert.AreEqual(TlsAlertDescription.NoApplicationProtocol, server.TlsFailure!.Alert);
         Assert.IsTrue(server.IsClosed);
-        Assert.IsNotNull(client.Failure);
+        Assert.AreEqual((ulong)QuicTransportErrorCode.CryptoErrorBase + (byte)TlsAlertDescription.NoApplicationProtocol, client.Failure!.ServerClose!.ErrorCode);
+        StringAssert.Contains(client.Failure.Message, "TLS alert NoApplicationProtocol");
     }
 
     [TestMethod]

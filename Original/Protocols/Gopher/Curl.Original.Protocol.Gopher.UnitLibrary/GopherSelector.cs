@@ -17,7 +17,7 @@ namespace Curl.Original.Protocol.Gopher;
 /// </para>
 /// <para>
 /// The path is read from <see cref="CurlUrl.OriginalString" />, as its command-line bytes
-/// (<see cref="GopherCommandLineText" />: the ANSI code page on Windows, UTF-8 elsewhere), and its
+/// (<see cref="GopherCommandLineText" />: UTF-8 on every platform), and its
 /// dot segments are removed here, counting only literal dots, so the two characters
 /// removed are the two written after the authority. Under <c>--path-as-is</c> the dot
 /// segments are kept, as curl keeps them (CGR-105).

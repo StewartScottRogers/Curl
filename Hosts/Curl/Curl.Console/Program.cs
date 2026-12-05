@@ -29,7 +29,7 @@ internal static class Program
         return await UnhandledExceptionGuard.RunAsync(
                 () => CurlComposition
                     .CreateRunner(standardOutput, standardError, standardInput, standardOutputIsTerminal, terminalRendersStyles)
-                    .RunAsync(AnsiCodePageArguments.ForPlatform(arguments, OperatingSystem.IsWindows())),
+                    .RunAsync(arguments),
                 standardOutput,
                 standardError)
             .ConfigureAwait(false);

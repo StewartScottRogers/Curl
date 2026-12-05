@@ -56,6 +56,27 @@ internal sealed partial class CurlCommandRunner
     }
 
     /// <summary>
+    /// Makes the <c>--create-dirs</c> directories of an <c>-o</c> output file for a transfer curl refuses after naming its output
+    /// file, as curl 8.23.0 does for a URL it cannot parse, a <c>-G</c> query it cannot set or a malformed <c>--resolve</c>
+    /// entry: it creates the directories first and then fails the transfer (measured 2026-12-05, BL-6417). A remote name
+    /// needs a parsed URL, so it makes none.
+    /// </summary>
+    /// <param name="options">The accepted command line.</param>
+    /// <param name="transfer">The refused transfer, which names its output.</param>
+    /// <param name="refusal">The refusal.</param>
+    /// <returns><paramref name="refusal" />, or the failure to create a directory.</returns>
+    private async Task<TransferResult> CreateOutputDirectoriesBeforeRefusingAsync(CommandLineOptions options, UrlTransfer transfer, TransferResult refusal)
+    {
+        if (options.CreateDirectories
+            && transfer.OutputFileName is { } fileName
+            && OutputFileDirectories.CreateLeadingDirectories(OutputPaths, InOutputDirectory(options, fileName), runsOnWindows) is { } failure)
+        {
+            return await ReportCannotCreateDirectoryAsync(options, failure).ConfigureAwait(false);
+        }
+
+        return refusal;
+    }
+    /// <summary>
     /// Skips a transfer under <c>--skip-existing</c> because its output file is already there, as
     /// curl 8.21.0 does: nothing is connected, opened or written, no progress meter is drawn, and
     /// the transfer succeeds with <c>%{filename_effective}</c> naming the file. Under <c>-v</c> or a

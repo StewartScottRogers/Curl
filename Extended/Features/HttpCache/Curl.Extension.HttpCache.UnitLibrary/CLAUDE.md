@@ -8,14 +8,16 @@ It references only `Curl.Extension.Abstractions.UnitLibrary` and the shared laye
 - `HttpCacheTransferHook` answers a fresh stored response without the origin (§4.2), revalidates a stale one
   and writes it in place of a 304 that selects it (§4.3), and stores what §3 allows; `CacheableRequest`
   decides which transfers it handles (plain GET of the whole resource) and `StoredResponseOutput` writes a
-  stored response to the transfer's outputs.
+  stored response to the transfer's outputs. An unsafe method (any but GET, HEAD, OPTIONS, TRACE)
+  that gets a 2xx or 3xx status removes the entries for its target URI and its same-origin `Location` and
+  `Content-Location` (§4.4, BL-6382).
 
 - `ResponseStorability` decides whether a response may be stored (§3, §3.5).
 - `FreshnessCalculator` computes the freshness lifetime (§4.2.1, §4.2.2), the current age (§4.2.3)
   and `CacheEntryUsability` against an injected `TimeProvider`.
 - `CacheValidation` builds the conditional request header fields (§4.3.1), decides whether a 304
   selects the stored response and applies its header fields (§3.2, §4.3.4).
-- `CacheKey` derives an entry's file name from the method and target URI (§2);
+- `CacheKey` derives an entry's file name from the method, the target URI (§2) and a SHA-256 of the request's credentials, if any (§3.5, ADR-1541);
   `CacheDirectory` writes and reads one `StoredResponse` per `<key>.entry` file, encoded by
   `StoredResponseEncoding`; a corrupt or truncated file reads as no entry.
 - `CacheControlDirectives`, `DeltaSeconds`, `HttpDate` and `HttpHeaderValues` parse the fields

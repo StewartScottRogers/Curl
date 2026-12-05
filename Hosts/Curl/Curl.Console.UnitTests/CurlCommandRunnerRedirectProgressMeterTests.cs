@@ -102,7 +102,7 @@ public sealed class CurlCommandRunnerRedirectProgressMeterTests
     private async Task<int> RunAsync(string[] responses, params string[] arguments)
     {
         ClockAdvancingConnector server = new(new ScriptedConnector(responses.Select(Encoding.Latin1.GetBytes)), clock);
-        HttpProtocolHandler http = new(server, new BasicAndBearerAuthenticator(CredentialEncoding.ForPlatform(isWindows: false)));
+        HttpProtocolHandler http = new(server, new BasicAndBearerAuthenticator(CredentialEncoding.CommandLineText));
         InMemoryFileSystem outputFiles = new();
         Diagnostics.Arrange("arguments", string.Join(' ', arguments));
         Diagnostics.Arrange("scripted responses", Lf(string.Join(" | ", responses)));

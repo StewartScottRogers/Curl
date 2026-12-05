@@ -8,6 +8,35 @@ function Save-StrayChanges {
     Write-Trace $Id 'stash' "uncommitted work kept: git stash list" 'Yellow'
 }
 
+function Save-RunEndChanges {
+    # Saves what a run left uncommitted after it moved its task out of Doing, and returns the
+    # state the commits hold, which is the state the lane reports and integrates (BL-6366).
+    # AF-1016: BL-6019's run moved it to Done, committed its code without the move and timed
+    # out; the stash took the move, the lane logged DONE and pushed it still in Doing. The move
+    # is committed on its own and the rest stashed, except a move to Done beside other
+    # uncommitted work: Done without that work would be false, so both are stashed and the
+    # task, back in Doing, is blocked so its commits still integrate.
+    param([string]$Id, [string]$State)
+    $own = '^Tasks/(Backlog|Doing|Blocked|Deferred|Done)/' + [regex]::Escape($Id) + '-[^/]*\.md$'
+    $paths = @(git -C $Root status --porcelain --untracked-files=all 2>$null | Where-Object { $_ } | ForEach-Object { ($_.Substring(3) -replace '^.* -> ', '').Trim('"') })
+    $moved = @($paths | Where-Object { $_ -match $own })
+    $others = @($paths | Where-Object { $_ -notmatch $own })
+    if ($moved.Count -and ($State -ne 'Done' -or -not $others.Count)) {
+        git -C $Root add -A -- @moved 2>&1 | Out-Null
+        git -C $Root commit -q -m "chore(tasks): commit the move of $Id to $State that its run left uncommitted" -- @moved 2>&1 | Out-Null
+        if ($LASTEXITCODE -eq 0) { Write-Trace $Id 'commit' "the run left its move to $State uncommitted; committed it" 'Yellow' }
+    }
+    Save-StrayChanges $Id
+    $committed = Get-TaskState $Id
+    if ($committed -eq 'Doing') {
+        Invoke-Board @('move', '-Id', $Id, '-To', 'Blocked', '-Reason', "Stewart: dark factory run moved it to $State but left the move uncommitted beside other uncommitted work, which the shift stashed (git stash list, darkfactory $Id $Stamp); check the work and finish the move") | Out-Null
+        git -C $Root add -A -- Tasks 2>&1 | Out-Null
+        git -C $Root commit -q -m "chore(tasks): block $Id - its move to $State was left uncommitted" 2>&1 | Out-Null
+        $committed = Get-TaskState $Id
+    }
+    return $committed
+}
+
 function Find-StashIndex {
     # The index of the stash list entry whose hash is -Sha, -1 for none.
     param([string]$Sha, [string]$Repo = $Root)
@@ -720,6 +749,36 @@ if ($TestTaskStash) {
             Move-RenumberedStashesAfterPush 'BL-8' @('BL-8 -> BL-9  x') { $true }
         } 6>&1 | Out-String
         & $check 'a throwing move is traced in full and the claim goes on' '1 True True True True' "$script:moveCalls $($outcome -match 'BL-8') $($outcome -match 'BL-9') $($outcome -match 'ref locked') $($outcome -match 'True')"
+
+        # A run's move out of Doing left uncommitted is never stashed while the lane reports it (BL-6366, AF-1016).
+        git -C $repo reset -q --hard HEAD 2>&1 | Out-Null; git -C $repo clean -fdq 2>&1 | Out-Null; git -C $repo stash clear
+        foreach ($s in 'Doing', 'Done', 'Backlog', 'Blocked') { New-Item -ItemType Directory -Force -Path (Join-Path $tasksDir $s) | Out-Null; Set-Content -Path (Join-Path $tasksDir "$s\keep.txt") -Value 'k' }
+        git -C $repo add Tasks; git -C $repo commit -q -m 'state folders' 2>&1 | Out-Null
+        $savedRoot = $Root
+        $runEnd = { param($Id, $State, [scriptblock]$Leave)
+            git -C $repo reset -q --hard HEAD 2>&1 | Out-Null; git -C $repo clean -fdq 2>&1 | Out-Null; git -C $repo stash clear
+            Set-Content -Path (Join-Path $tasksDir "Doing\$Id-x.md") -Value '- 2026-12-04: Backlog -> Doing.'
+            git -C $repo add -A; git -C $repo commit -q -m "claim $Id" 2>&1 | Out-Null
+            Move-Item (Join-Path $tasksDir "Doing\$Id-x.md") (Join-Path $tasksDir "$State\$Id-x.md")
+            & $Leave
+            $script:Root = $repo
+            try {
+                & {
+                    function Invoke-Board { param([string[]]$BoardArgs) Move-Item (Join-Path $tasksDir "Doing\$($BoardArgs[2])-x.md") (Join-Path $tasksDir "Blocked\$($BoardArgs[2])-x.md") }
+                    function Write-Trace { param($Id, $Kind, $Text, $Color) }
+                    Save-RunEndChanges $Id $State
+                }
+            } finally { $script:Root = $savedRoot }
+        }
+        $headFiles = { @(git -C $repo ls-tree -r --name-only HEAD -- Tasks) -join ',' }
+        $r = & $runEnd 'BL-20' 'Done' { }
+        & $check 'a Done move left alone uncommitted is committed, and Done is what the lane reports' 'Done True 0' "$r $((& $headFiles) -match 'Tasks/Done/BL-20-x.md') $(@(git -C $repo stash list).Count)"
+        $r = & $runEnd 'BL-21' 'Done' { Set-Content -Path (Join-Path $repo 'code.txt') -Value 'unfinished' }
+        & $check 'a Done move beside uncommitted work is stashed with it and the task blocked, never reported Done' 'Blocked True 1 True' "$r $((& $headFiles) -match 'Tasks/Blocked/BL-21-x.md') $(@(git -C $repo stash list).Count) $((@(git -C $repo show --name-only --format= 'stash@{0}^3') -join ',') -match 'code.txt')"
+        $r = & $runEnd 'BL-22' 'Backlog' { Set-Content -Path (Join-Path $repo 'code.txt') -Value 'in progress' }
+        & $check 'a requeue left uncommitted commits the move and stashes the work for the next claim' 'Backlog True True' "$r $((& $headFiles) -match 'Tasks/Backlog/BL-22-x.md') $((git -C $repo stash list --format='%gs') -match 'darkfactory BL-22')"
+        & $check 'the move commit holds only the task''s own files' 'True' "$((@(git -C $repo show --name-only --format= HEAD) -join ',') -notmatch 'code.txt')"
+        & $check 'ShiftRunner.ps1 reports the state Save-RunEndChanges returns' 'True' "$((Get-Content (Join-Path $PSScriptRoot 'ShiftRunner.ps1') -Raw).Contains('$state = Save-RunEndChanges $id $state'))"
     } finally {
         Remove-Item -Recurse -Force -Path $repo -ErrorAction SilentlyContinue
     }

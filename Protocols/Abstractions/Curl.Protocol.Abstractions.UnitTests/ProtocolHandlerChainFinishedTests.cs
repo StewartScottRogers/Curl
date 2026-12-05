@@ -8,7 +8,10 @@ public sealed class ProtocolHandlerChainFinishedTests
     {
         IProtocolHandler handler = new PlainHandler();
 
-        await handler.TransferChainFinishedAsync(new TransferContext { Url = CurlUrl.Parse("dict://x/d:a"), Output = Stream.Null }, TransferResult.Success(0));
+        ValueTask finished = handler.TransferChainFinishedAsync(new TransferContext { Url = CurlUrl.Parse("dict://x/d:a"), Output = Stream.Null }, TransferResult.Success(0));
+
+        Assert.IsTrue(finished.IsCompletedSuccessfully);
+        await finished;
     }
 
     private sealed class PlainHandler : IProtocolHandler

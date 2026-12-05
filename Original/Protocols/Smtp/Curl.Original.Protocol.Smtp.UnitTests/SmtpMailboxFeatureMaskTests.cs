@@ -12,7 +12,7 @@ public sealed class SmtpMailboxFeatureMaskTests
 {
     private const string Sender = "sender@åäö.se";
 
-    private static SmtpCommandLineText Utf8 { get; } = SmtpCommandLineText.ForPlatform(isWindows: false, systemAnsiCodePage: null);
+    private static SmtpCommandLineText Utf8 { get; } = SmtpCommandLineText.Platform;
 
     [TestMethod]
     public void Bracketed_HostAsWritten_SendsHostInItsArgvBytes()

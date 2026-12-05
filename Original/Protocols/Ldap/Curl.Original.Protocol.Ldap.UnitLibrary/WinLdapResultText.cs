@@ -31,6 +31,9 @@ internal static class WinLdapResultText
     /// <summary>WinLDAP's <c>LDAP_TIMEOUT</c>, reported when the first bind gets no BindResponse.</summary>
     public const int Timeout = 85;
 
+    /// <summary>WinLDAP's <c>LDAP_INVALID_CREDENTIALS</c>, reported when the logon bind has no credentials for the mechanism it picked, so it sends no bind (BL-6391).</summary>
+    public const int InvalidCredentials = 49;
+
     private static readonly FrozenDictionary<int, string> Texts = new Dictionary<int, string>
     {
         [0] = "Success",

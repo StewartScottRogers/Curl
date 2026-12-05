@@ -441,7 +441,7 @@ public sealed class CurlCommandRunnerWriteOutTests
     private async Task<(int ExitCode, ScriptedConnector Server)> RunHttpWithServerAsync(string[] responses, params string[] arguments)
     {
         ScriptedConnector server = new(responses.Select(Encoding.Latin1.GetBytes));
-        HttpProtocolHandler http = new(server, new BasicAndBearerAuthenticator(CredentialEncoding.ForPlatform(isWindows: false)));
+        HttpProtocolHandler http = new(server, new BasicAndBearerAuthenticator(CredentialEncoding.CommandLineText));
         Diagnostics.Arrange("scripted HTTP responses (CRLF shown as LF)", Normalized(string.Join(" | ", responses)));
 
         int exitCode = await RunAsync(new ProtocolDispatcher([http]), runsOnWindows: false, null, arguments);
@@ -451,7 +451,7 @@ public sealed class CurlCommandRunnerWriteOutTests
     private Task<int> RunHttpAsync(string[] responses, bool runsOnWindows, params string[] arguments)
     {
         ScriptedConnector server = new(responses.Select(Encoding.Latin1.GetBytes));
-        HttpProtocolHandler http = new(server, new BasicAndBearerAuthenticator(CredentialEncoding.ForPlatform(isWindows: false)));
+        HttpProtocolHandler http = new(server, new BasicAndBearerAuthenticator(CredentialEncoding.CommandLineText));
         Diagnostics.Arrange("scripted HTTP responses (CRLF shown as LF)", Normalized(string.Join(" | ", responses)));
 
         return RunAsync(new ProtocolDispatcher([http]), runsOnWindows, null, arguments);

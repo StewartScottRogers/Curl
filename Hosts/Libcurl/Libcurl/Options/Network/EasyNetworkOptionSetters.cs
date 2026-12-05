@@ -139,7 +139,7 @@ internal static class EasyNetworkOptionSetters
     /// <summary><c>CURLOPT_PROTOCOLS_STR</c>: the list is kept as given once <see cref="CheckProtocolNames"/> accepts it.</summary>
     private static CurlCode SetProtocols(ref EasyOptions o, object? v)
     {
-        var check = CheckProtocolNames(v);
+        var check = CheckProtocolNames(v, o.Network.HostProtocolNames);
         var names = (string?)v;
         return check == CurlCode.Ok ? Set(ref o, n => n with { Protocols = names }) : check;
     }
@@ -147,7 +147,7 @@ internal static class EasyNetworkOptionSetters
     /// <summary><c>CURLOPT_REDIR_PROTOCOLS_STR</c>: checked and kept as <see cref="SetProtocols"/> does, for redirects only.</summary>
     private static CurlCode SetRedirectProtocols(ref EasyOptions o, object? v)
     {
-        var check = CheckProtocolNames(v);
+        var check = CheckProtocolNames(v, o.Network.HostProtocolNames);
         var names = (string?)v;
         return check == CurlCode.Ok ? Set(ref o, n => n with { RedirectProtocols = names }) : check;
     }
@@ -277,11 +277,12 @@ internal static class EasyNetworkOptionSetters
     /// <summary>
     /// <c>CURLOPT_PROTOCOLS_STR</c>'s check (<c>protocol2num</c>): <see langword="null"/> (back to the default)
     /// and <c>all</c> are <see cref="CurlCode.Ok"/>, as is a comma-separated list naming at least one known
-    /// scheme in any letter case (empty entries are skipped); a list naming any unknown scheme is
+    /// scheme in any letter case, one the host serves beyond libcurl's included
+    /// (<see cref="EasyNetworkOptions.HostProtocolNames"/>; empty entries are skipped); a list naming any unknown scheme is
     /// <see cref="CurlCode.UnsupportedProtocol"/>, and one naming nothing at all (<c>""</c>, <c>","</c>) is
     /// <see cref="CurlCode.BadFunctionArgument"/>.
     /// </summary>
-    private static CurlCode CheckProtocolNames(object? value)
+    private static CurlCode CheckProtocolNames(object? value, IReadOnlyList<string> hostProtocolNames)
     {
         if (value is not string names || string.Equals(names, "all", StringComparison.OrdinalIgnoreCase))
         {
@@ -294,7 +295,7 @@ internal static class EasyNetworkOptionSetters
             return CurlCode.BadFunctionArgument;
         }
 
-        return listed.All(IsSchemeName)
+        return listed.All(name => IsSchemeName(name) || hostProtocolNames.Contains(name, StringComparer.OrdinalIgnoreCase))
             ? CurlCode.Ok
             : CurlCode.UnsupportedProtocol;
     }

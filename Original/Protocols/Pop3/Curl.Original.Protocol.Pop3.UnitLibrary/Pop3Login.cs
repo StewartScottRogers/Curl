@@ -436,11 +436,11 @@ internal sealed class Pop3Login(Pop3ControlChannel channel, ISaslAuthenticator? 
 
         if (apopTimestamp is not null)
         {
-            return SendApopAsync(credential.UserName, Pop3ApopDigest.Compute(apopTimestamp, credential.Password));
+            return SendApopAsync(Wire(credential.UserName), Pop3ApopDigest.Compute(apopTimestamp, Wire(credential.Password)));
         }
 
         return AllowsUserAndPass(options, capabilities)
-            ? SendUserAndPassAsync(credential.UserName, credential.Password)
+            ? SendUserAndPassAsync(Wire(credential.UserName), Wire(credential.Password))
             : ValueTask.FromResult<TransferResult?>(NoWayToLogIn(options, capabilities, saslCancelled));
     }
 
@@ -570,6 +570,9 @@ internal sealed class Pop3Login(Pop3ControlChannel channel, ISaslAuthenticator? 
     /// </summary>
     private static bool AllowsUserAndPass(Pop3LoginOptions options, Pop3Capabilities? capabilities) =>
         options.Method == Pop3LoginMethod.Any && (capabilities is null || capabilities.AdvertisesUser);
+
+    /// <summary>Turns a user name or password into the one-character-per-byte text whose Latin-1 bytes curl sends: its UTF-8 bytes (ADR-1542, BL-6416).</summary>
+    private static string Wire(string credential) => Pop3CommandLineText.Platform.ToWire(credential);
 
     private async ValueTask<TransferResult?> SendApopAsync(string user, string digest)
     {

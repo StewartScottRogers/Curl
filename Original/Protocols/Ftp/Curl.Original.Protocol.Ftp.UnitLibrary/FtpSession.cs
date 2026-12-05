@@ -977,51 +977,23 @@ internal sealed class FtpSession(
     /// </summary>
     private static bool HasControlByte(string? value) => value is not null && value.Any(character => character < ' ');
 
-    /// <summary>The code page of Windows-1252, the ANSI code page of an English Windows system.</summary>
-    private const int Windows1252CodePage = 1252;
-
     /// <summary>The first surrogate that stands for one byte of a credential, U+DC00 + 0x80 (CGR-053).</summary>
     private const char FirstEscapedByte = '\uDC80';
 
     /// <summary>The last surrogate that stands for one byte of a credential, U+DC00 + 0xFF.</summary>
     private const char LastEscapedByte = '\uDCFF';
 
-    /// <summary>This host's system ANSI code page, or <see langword="null" /> on Linux and macOS.</summary>
-    private static readonly Encoding? SystemAnsiCodePage = ReadSystemAnsiCodePage(() => CodePagesEncodingProvider.Instance.GetEncoding(0));
-
     /// <summary>
-    /// Turns a user name or password into the text <see cref="FtpControlChannel" /> sends, whose
-    /// Latin-1 bytes are the bytes this platform's curl sends (BL-3855).
-    /// </summary>
-    private static string CommandTextOfCredential(string credential) =>
-        CommandTextOfCredential(credential, OperatingSystem.IsWindows(), SystemAnsiCodePage);
-
-    /// <summary>
-    /// Reads the host's system ANSI code page, asking a second time when the first answer is
-    /// <see langword="null" />: Windows fails one of several first calls made at once (BL-1200).
-    /// </summary>
-    /// <param name="readCodePageZero">Asks the code page provider for code page 0.</param>
-    /// <returns>The system ANSI code page, or <see langword="null" /> when the host has none.</returns>
-    internal static Encoding? ReadSystemAnsiCodePage(Func<Encoding?> readCodePageZero) =>
-        readCodePageZero() ?? readCodePageZero();
-
-    /// <summary>
-    /// Turns a user name or password, held as the engine holds credentials (ADR-0022), into
-    /// the text whose Latin-1 bytes are the bytes the platform's curl sends in <c>USER</c> and
-    /// <c>PASS</c>: the system ANSI code page on Windows (Windows-1252 when there is none),
-    /// and UTF-8 elsewhere, each surrogate U+DC80 to U+DCFF giving back the one byte it stands
-    /// for (CGR-053). Measured with curl 8.22.0 on Windows: <c>ftp://u%C3%A9:p%E2%82%AC%FF@host/</c>
-    /// sends <c>75 C3 A9</c> and <c>70 E2 82 AC FF</c>, and <c>-u ué:p€</c> sends <c>75 E9</c> and
-    /// <c>70 80</c> (BL-3855).
+    /// Turns a user name or password, held as the engine holds credentials (ADR-0022), into the text whose Latin-1
+    /// bytes are the bytes curl sends in <c>USER</c> and <c>PASS</c>: UTF-8 on every platform, each surrogate U+DC80 to
+    /// U+DCFF giving back the one byte it stands for (CGR-053, ADR-1542, BL-6416). Measured with curl 8.23.0 (Unicode,
+    /// Schannel) on Windows: <c>-u é日:ü本</c> sends <c>USER c3 a9 e6 97 a5</c> and <c>PASS c3 bc e6 9c ac</c>, and
+    /// <c>ftp://u%C3%A9:p%E2%82%AC%FF@host/</c> sends <c>75 C3 A9</c> and <c>70 E2 82 AC FF</c>.
     /// </summary>
     /// <param name="credential">The user name or password.</param>
-    /// <param name="isWindows"><see langword="true" /> for the Windows (Schannel) build's bytes.</param>
-    /// <param name="systemAnsiCodePage">The host's system ANSI code page, or <see langword="null" /> when it has none.</param>
     /// <returns>One character per byte sent, each below U+0100.</returns>
-    internal static string CommandTextOfCredential(string credential, bool isWindows, Encoding? systemAnsiCodePage) =>
-        Encoding.Latin1.GetString(isWindows
-            ? (systemAnsiCodePage ?? CodePagesEncodingProvider.Instance.GetEncoding(Windows1252CodePage)!).GetBytes(credential)
-            : Utf8KeepingEscapedBytes(credential));
+    internal static string CommandTextOfCredential(string credential) =>
+        Encoding.Latin1.GetString(Utf8KeepingEscapedBytes(credential));
 
     /// <summary>Encodes <paramref name="text" /> as UTF-8, giving each escaping surrogate back its byte.</summary>
     private static byte[] Utf8KeepingEscapedBytes(ReadOnlySpan<char> text)
@@ -1778,13 +1750,35 @@ internal sealed class FtpSession(
                 return await AnnouncedActivelyAsync("EPRT").ConfigureAwait(false);
             }
 
-            await ReleasePendingConnectionAsync().ConfigureAwait(false);
             WarnEprtRefused(ipv6);
+            if (ipv6)
+            {
+                await ReleasePendingConnectionAsync().ConfigureAwait(false);
+            }
         }
 
         return ipv6
             ? await QuitAndFailAsync(CurlExitCode.FtpPortFailed, FtpTransferMessages.FailedToDoPort).ConfigureAwait(false)
-            : await ListenAsync(address, argument).ConfigureAwait(false) ?? await SendPortAsync().ConfigureAwait(false);
+            : await ListenForPortAsync(address, argument).ConfigureAwait(false) ?? await SendPortAsync().ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Binds the listener for <c>PORT</c> while the one <c>EPRT</c> announced is still open, as curl
+    /// 8.23.0's <c>ftp_state_use_port</c> closes it only once the new one is bound: with a fixed
+    /// <c>--ftp-port</c> the second bind meets the first's port in use and ends
+    /// <c>bind() failed, ran out of ports</c> (exit 30) with no <c>PORT</c>, and with a range it
+    /// takes the next port (STD-299). The <c>EPRT</c> listener is closed afterwards either way.
+    /// </summary>
+    private async ValueTask<TransferResult?> ListenForPortAsync(IPAddress address, FtpPortArgument argument)
+    {
+        IPendingConnection? eprtListener = pendingConnection;
+        TransferResult? failed = await ListenAsync(address, argument).ConfigureAwait(false);
+        if (eprtListener is not null)
+        {
+            await eprtListener.DisposeAsync().ConfigureAwait(false);
+        }
+
+        return failed;
     }
 
     private async ValueTask<TransferResult?> SendPortAsync()

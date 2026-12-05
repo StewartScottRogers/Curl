@@ -36,12 +36,13 @@ public sealed class TcpConnectorStd231Tests
     {
         var time = new ManualTimeProvider();
         var tlsProvider = new StallingTlsProvider { OnStalled = () => time.Advance(1006) };
-        var dialer = new FakeTcpDialer { DialOutcome = _ => new FakeConnection() };
+        var dialer = new FakeTcpDialer { DialOutcome = _ => { time.Advance(5); return new FakeConnection(); } };
         var connector = new TcpConnector(new FakeDnsResolver(Loopback), dialer, tlsProvider, time, connectTimeout: OneSecond);
 
         var result = await connector.ConnectAsync(new ConnectTarget("127.0.0.1", 29990, UseTls: true), CancellationToken.None);
 
-        Assert.IsNotNull(result.Timings?.Connected, "curl 8.23.0 reports a non-zero time_connect for it (GF-0113, test5029)");
+        Assert.AreEqual(CurlExitCode.OperationTimedOut, result.ExitCode);
+        Assert.AreEqual(new ConnectTimings(Started: 0, NameResolved: 0, Connected: 5, TlsHandshakeCompleted: null), result.Timings, "curl 8.23.0 reports a non-zero time_connect for it (GF-0113, test5029)");
     }
 
     [TestMethod]

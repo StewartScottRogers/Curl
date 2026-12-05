@@ -6,8 +6,12 @@ namespace Curl.Extension.Abstractions;
 /// </summary>
 /// <param name="valuesByName">Each given option's value by its long name; the last one given wins.</param>
 /// <param name="tlsTrust">The transfer's TLS trust settings; <see langword="null" /> for the system store with verification.</param>
-public sealed class ExtensionOptionValues(IReadOnlyDictionary<string, string> valuesByName, ExtensionTlsTrust? tlsTrust = null)
+/// <param name="connectionOverrides">The transfer's <c>--resolve</c> and <c>--connect-to</c> values; <see langword="null" /> for neither.</param>
+public sealed class ExtensionOptionValues(IReadOnlyDictionary<string, string> valuesByName, ExtensionTlsTrust? tlsTrust = null, ExtensionConnectionOverrides? connectionOverrides = null)
 {
+    /// <summary>Gets the transfer's <c>--resolve</c> and <c>--connect-to</c> values.</summary>
+    public ExtensionConnectionOverrides ConnectionOverrides { get; } = connectionOverrides ?? ExtensionConnectionOverrides.None;
+
     /// <summary>Gets the transfer's TLS trust settings (<c>--cacert</c>, <c>--capath</c>, <c>-k</c>).</summary>
     public ExtensionTlsTrust TlsTrust { get; } = tlsTrust ?? new ExtensionTlsTrust();
 

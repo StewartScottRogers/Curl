@@ -34,7 +34,7 @@ public sealed class CurlCommandRunnerHttpsH2WithAltSvcH3Tests
             options =>
             {
                 PoolingConnector pool = new(server, TimeProvider.System);
-                HttpProtocolHandler http = new(pool, new BasicAndBearerAuthenticator(CredentialEncoding.ForPlatform(isWindows: false)));
+                HttpProtocolHandler http = new(pool, new BasicAndBearerAuthenticator(CredentialEncoding.CommandLineText));
                 return new TransferDispatch(new ProtocolDispatcher([http]), [], connectionPool: pool);
             },
             fileSystem,

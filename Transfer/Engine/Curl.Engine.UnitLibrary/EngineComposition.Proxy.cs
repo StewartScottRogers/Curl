@@ -42,7 +42,7 @@ internal static partial class EngineComposition
     /// Maps the command line to what the CONNECT request through an HTTP proxy carries: the
     /// <c>-A</c> value as its <c>User-Agent</c>, no <c>User-Agent</c> header for <c>-A ""</c>,
     /// <c>curl/8.21.0</c> without <c>-A</c>; the proxy credential encoded as the server
-    /// credential is (<see cref="CredentialEncoding.ForPlatform" />, ADR-0022); and the
+    /// credential is (<see cref="CredentialEncoding.CommandLineText" />, ADR-0022); and the
     /// <c>--proxy-header</c> values verbatim, never the <c>-H</c> ones (ADR-0077); the
     /// <c>-A</c> and <c>--proxy-header</c> text encoded in that same platform encoding (ADR-0067);
     /// and the proxy authenticated with the scheme the <c>--proxy-*</c> auth switches pick
@@ -69,10 +69,10 @@ internal static partial class EngineComposition
                 "" => null,
                 string userAgent => userAgent,
             },
-            CredentialEncoding.ForPlatform(OperatingSystem.IsWindows()))
+            CredentialEncoding.CommandLineText)
         {
             ProxyHeaders = ConnectHeadersOf(http, proxy),
-            CommandLineTextEncoding = CredentialEncoding.ForPlatform(OperatingSystem.IsWindows()),
+            CommandLineTextEncoding = CredentialEncoding.CommandLineText,
             ProxyAuthSchemes = HttpRequestOptionsMapping.ProxyAuthSchemesOf(authentication),
             ProxyAuthenticator = CreateHttpAuthenticator(securityContexts, NegotiateOptionsMapping.Of(authentication), diagnosticLog),
             ProxyHttp2 = proxy.ProxyType == ProxyType.Https2,

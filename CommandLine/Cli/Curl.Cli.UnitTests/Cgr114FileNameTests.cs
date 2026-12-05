@@ -3,9 +3,8 @@ using System.Text;
 namespace Curl.Cli;
 
 /// <summary>
-/// CGR-114 (BL-3900, ADR-0846): curl 8.22.0's mingw build opens a UTF-8 config file's <c>output</c>
-/// value as the file's bytes read in the ANSI code page, so on Windows the parser re-spells it there,
-/// while an <c>-o</c> argument stays as the command line gave it and other platforms read UTF-8.
+/// CGR-114 (BL-3900) as ADR-1542 settles it: a UTF-8 config file's <c>output</c> value and an <c>-o</c>
+/// argument both name the file in Unicode on every platform, since Windows' own curl is a Unicode build.
 /// </summary>
 [TestClass]
 public sealed class Cgr114FileNameTests
@@ -14,19 +13,14 @@ public sealed class Cgr114FileNameTests
     private static readonly byte[] Utf8Name = Encoding.UTF8.GetBytes("café.bin");
 
     [TestMethod]
-    public void Parse_OutputInUtf8ConfigFileOnWindows_TakesTheFileBytesInTheAnsiCodePage()
+    [DataRow(true)]
+    [DataRow(false)]
+    public void Parse_OutputInUtf8ConfigFile_KeepsTheUtf8Name(bool isWindows)
     {
-        CommandLineParseResult result = ParseConfigFile(isWindows: true);
+        RecordingDataFileReader reader = new();
+        reader.Files["c.cfg"] = [.. "output = \""u8, .. Utf8Name, (byte)'"', (byte)'\n'];
 
-        Encoding ansiCodePage = result.Options!.ConfigFileWireTextEncoding!;
-        Assert.AreEqual(ansiCodePage.GetString(Utf8Name), result.Options.UrlOutputs[0].FileName);
-        CollectionAssert.AreEqual(Utf8Name, ansiCodePage.GetBytes(result.Options.UrlOutputs[0].FileName!));
-    }
-
-    [TestMethod]
-    public void Parse_OutputInUtf8ConfigFileOffWindows_KeepsTheUtf8Name()
-    {
-        CommandLineParseResult result = ParseConfigFile(isWindows: false);
+        CommandLineParseResult result = CommandLineParser.Parse(["-K", "c.cfg", Url], _ => true, new RefusingPasswordPrompt(), reader, isWindows);
 
         Assert.AreEqual("café.bin", result.Options!.UrlOutputs[0].FileName);
     }
@@ -34,17 +28,9 @@ public sealed class Cgr114FileNameTests
     [TestMethod]
     public void Parse_OutputArgumentOnWindows_KeepsTheNameAsGiven()
     {
-        CommandLineParseResult result = CommandLineParser.Parse(["-o", "café.bin", Url], _ => true, new RefusingPasswordPrompt(), new RecordingDataFileReader(), isWindows: true);
+        CommandLineParseResult result = CommandLineParser.Parse(["-o", "日本.txt", Url], _ => true, new RefusingPasswordPrompt(), new RecordingDataFileReader(), isWindows: true);
 
-        Assert.AreEqual("café.bin", result.Options!.UrlOutputs[0].FileName);
-    }
-
-    private static CommandLineParseResult ParseConfigFile(bool isWindows)
-    {
-        RecordingDataFileReader reader = new();
-        reader.Files["c.cfg"] = [.. "output = \""u8, .. Utf8Name, (byte)'"', (byte)'\n'];
-
-        return CommandLineParser.Parse(["-K", "c.cfg", Url], _ => true, new RefusingPasswordPrompt(), reader, isWindows);
+        Assert.AreEqual("日本.txt", result.Options!.UrlOutputs[0].FileName);
     }
 
     private sealed class RefusingPasswordPrompt : IPasswordPrompt

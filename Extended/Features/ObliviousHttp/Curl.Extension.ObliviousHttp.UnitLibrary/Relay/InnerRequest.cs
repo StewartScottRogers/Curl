@@ -59,7 +59,7 @@ internal static class InnerRequest
             : context.Http.BearerToken is { } token
                 ? "Bearer " + token
                 : context.Credentials is { } credentials
-                    ? "Basic " + Convert.ToBase64String(CredentialEncoding.ForPlatform(OperatingSystem.IsWindows()).GetBytes(credentials.UserName + ":" + credentials.Password))
+                    ? "Basic " + Convert.ToBase64String(CredentialEncoding.CommandLineText.GetBytes(credentials.UserName + ":" + credentials.Password))
                     : null;
 
     private static string? RefusalOf(ITransferContext context) =>

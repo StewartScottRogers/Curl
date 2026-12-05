@@ -1,5 +1,4 @@
 using System.Text;
-using Curl.Authentication;
 using Curl.Core;
 using Curl.Engine;
 using Curl.Protocol.Abstractions;
@@ -7,9 +6,8 @@ using Curl.Protocol.Abstractions;
 namespace Curl.Console;
 
 /// <summary>
-/// CGR-015 (BL-3544): on Windows the reference curl reads <c>-T ü.txt</c> in the system ANSI code page and
-/// echoes the name it cannot open in those bytes (<c>curl: cannot open '</c> FC <c>.txt'</c>), not as UTF-8.
-/// The tests compare against <see cref="CredentialEncoding.ForPlatform" />, so they pass on every host.
+/// CGR-015 (BL-3544) as ADR-1542 settles it: Windows' own curl 8.23.0, a Unicode build, echoes the <c>-T</c> name it
+/// cannot open in UTF-8, as the Linux build does.
 /// </summary>
 [TestClass]
 public sealed class Cgr015Tests
@@ -17,14 +15,11 @@ public sealed class Cgr015Tests
     private const string CannotOpenLine = "curl: cannot open 'ü.txt'";
 
     [TestMethod]
-    public async Task RunAsync_UnopenableUploadFileOnWindows_EchoesItsNameInTheAnsiCodePage()
+    public async Task RunAsync_UnopenableUploadFileOnWindows_EchoesItsNameAsUtf8()
     {
         byte[] standardError = await RunUploadOfMissingFileAsync(runsOnWindows: true);
 
-        Assert.IsTrue(
-            Contains(standardError, CredentialEncoding.ForPlatform(isWindows: true).GetBytes(CannotOpenLine)),
-            Convert.ToHexString(standardError));
-        Assert.IsFalse(Contains(standardError, Encoding.UTF8.GetBytes("ü")), Convert.ToHexString(standardError));
+        Assert.IsTrue(Contains(standardError, Encoding.UTF8.GetBytes(CannotOpenLine)), Convert.ToHexString(standardError));
     }
 
     [TestMethod]

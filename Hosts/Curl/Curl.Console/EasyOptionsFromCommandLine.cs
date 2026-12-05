@@ -91,8 +91,8 @@ internal static class EasyOptionsFromCommandLine
     /// <c>--create-file-mode</c>, <c>-k</c>, <c>--pass</c>, <c>--engine</c>, <c>--ech</c>, <c>-d</c>, <c>-U</c>,
     /// <c>--proto</c>, <c>--proto-redir</c>, the <c>--ssl*</c> level, <c>-l</c>, <c>--upload-flags</c>,
     /// <c>--proxy-header</c>, <c>-p</c>, <c>--unix-socket</c>, <c>--happy-eyeballs-timeout-ms</c> and the
-    /// <c>-G</c> / <c>--url-query</c> query (BL-2357). For an <c>xmpp</c> or <c>xmpps</c> URL, whose body is UTF-8
-    /// text, the <c>-d</c> body is <see cref="CommandLineOptions.PostDataWithTypedTextAsUtf8"/> (ADR-1360). For an <c>ftp</c>
+    /// <c>-G</c> / <c>--url-query</c> query (BL-2357).
+    /// For an <c>ftp</c>
     /// URL <c>-L</c> and <c>--follow</c> are left out, as curl sets <c>CURLOPT_FOLLOWLOCATION</c> by the URL's scheme, so a
     /// redirect an HTTP proxy answers it with is not followed (ADR-1500). <c>--compressed</c> and <c>--tr-encoding</c> are
     /// left out for it the same way, so the proxy is asked for no encoding and none is decoded for them (ADR-1502).
@@ -112,7 +112,7 @@ internal static class EasyOptionsFromCommandLine
             options.Passphrase,
             options.Engine,
             options.EchModeIsMalformed,
-            options.DataInQuery ? null : PostDataFor(options, url),
+            options.DataInQuery ? null : options.PostData,
             options.ProxyCredentials,
             options.AllowedProtocols,
             options.AllowedRedirectProtocols,
@@ -129,11 +129,6 @@ internal static class EasyOptionsFromCommandLine
             IgnoresFollowLocation: url?.Scheme == "ftp",
             IgnoresEncodingRequests: url?.Scheme == "ftp",
             IgnoresHttpOnlyOptions: url?.Scheme == "ftp");
-
-    // XMPP puts the body into an XML stream, which is UTF-8, so typed text must not go out in the ANSI code page;
-    // every other scheme gets the bytes curl sends.
-    private static ReadOnlyMemory<byte>? PostDataFor(CommandLineOptions options, CurlUrl? url) =>
-        url?.Scheme.ToUpperInvariant() is "XMPP" or "XMPPS" ? options.PostDataWithTypedTextAsUtf8 : options.PostData;
 
     // The receive buffer curl's tool asks for, 100 KiB, as --libcurl writes CURLOPT_BUFFERSIZE.
     private const long ToolBufferSize = 102400;

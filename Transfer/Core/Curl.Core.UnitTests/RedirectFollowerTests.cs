@@ -133,6 +133,26 @@ public sealed class RedirectFollowerTests
     }
 
     [TestMethod]
+    [DataRow("http://127.0.0.1:18203/echo?q=a b", "http://127.0.0.1:18203/echo?q=a+b", DisplayName = "space in the query is +")]
+    [DataRow("http://127.0.0.1:18203/echo#frag ment", "http://127.0.0.1:18203/echo#frag%20ment", DisplayName = "space in the fragment is %20")]
+    [DataRow("http://127.0.0.1:18203/b c?q=a b#f g", "http://127.0.0.1:18203/b%20c?q=a+b#f%20g", DisplayName = "path, query and fragment")]
+    public async Task FollowAsync_AbsoluteLocationWithSpace_ReportsTheEncodedEffectiveUrl(string location, string expectedEffectiveUrl)
+    {
+        // curl 8.23.0: curl -sS -L -o NUL -w "[%{url_effective}]" against a 302 whose Location holds the space (STD-294, BL-6400).
+        ScriptedHandler handler = new(Redirect(302, location), Ok(200, 5));
+
+        TransferResult result = await Follow(handler, Context(Location()));
+
+        Assert.AreEqual(expectedEffectiveUrl, result.Report!.EffectiveUrl);
+    }
+
+    [TestMethod]
+    public void SpacesEncodedForEffectiveUrl_HeaderBytesAndSpaces_EncodesOnlyTheSpaces()
+    {
+        Assert.AreEqual("http://h/Ø¢%20x?n=d+a#f%20g", RedirectFollower.SpacesEncodedForEffectiveUrl("http://h/Ø¢ x?n=d a#f g"));
+    }
+
+    [TestMethod]
     public async Task FollowAsync_TwoRedirectsThenOk_ReachesEachTargetAndReportsCountAndEffectiveUrl()
     {
         ScriptedHandler handler = new(

@@ -241,10 +241,13 @@ public sealed class MqttProtocolHandler : IProtocolHandler
             $"Operation timed out after {(long)context.TimeProvider.GetElapsedTime(context.OperationStarted ?? started).TotalMilliseconds} milliseconds with {bytesReceived}{(expectedTotal is { } total ? $" out of {total}" : string.Empty)} bytes received");
 
     // Adds the timings behind %{time_*} and %{speed_download} to the report; the engine then leaves %{size_upload} at the report's 0, as curl prints for MQTT (BL-5475).
+    // A subscribe the -m limit ended stamps pretransfer and posttransfer at the end, and starttransfer there too when no message arrived, as curl 8.23.0 does (measured, BL-6406).
     private static TransferResult StampTimings(TransferResult result, TimeProvider timeProvider, long started, ConnectTimings? connect, long requestStarted, long? firstByteReceived)
     {
         long completed = timeProvider.GetTimestamp();
-        var timings = new TransferTimings(started, connect, requestStarted, requestStarted, firstByteReceived, completed);
+        bool timedOut = result.ExitCode == CurlExitCode.OperationTimedOut;
+        long pretransfer = timedOut ? completed : requestStarted;
+        var timings = new TransferTimings(started, connect, pretransfer, pretransfer, timedOut ? firstByteReceived ?? completed : firstByteReceived, completed);
         return result with { Report = result.Report! with { Timings = timings } };
     }
 

@@ -16,7 +16,7 @@ namespace Curl.Authentication;
 /// </summary>
 /// <param name="credentialEncoding">
 /// The encoding the user name and password are hashed and sent in; see
-/// <see cref="CredentialEncoding.ForPlatform" />.
+/// <see cref="CredentialEncoding.CommandLineText" />.
 /// </param>
 /// <param name="createClientNonce">
 /// Creates the <c>cnonce</c> for each answer; <see cref="DigestClientNonce.ForBuild(bool)" />

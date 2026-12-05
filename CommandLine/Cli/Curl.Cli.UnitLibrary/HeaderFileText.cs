@@ -1,4 +1,3 @@
-using System.Text;
 using Curl.Protocol.Abstractions;
 
 namespace Curl.Cli;
@@ -11,22 +10,17 @@ namespace Curl.Cli;
 public static class HeaderFileText
 {
     /// <summary>
-    /// Gives <paramref name="contents"/> as text: read in <paramref name="wireEncoding"/> when that
-    /// encodes the text back into <paramref name="contents"/> (the Windows ANSI code page the request
-    /// side encodes in); otherwise read as UTF-8 with each byte UTF-8 cannot read as the lone surrogate
-    /// U+DC00 plus the byte, which the request side writes back as that byte.
+    /// Gives <paramref name="contents"/> as text: read as UTF-8 with each byte UTF-8 cannot read as the lone
+    /// surrogate U+DC00 plus the byte, which the request side writes back as that byte, on every platform
+    /// (Windows' curl is a Unicode build, ADR-1542).
     /// </summary>
     /// <param name="contents">The file's bytes.</param>
-    /// <param name="wireEncoding">The encoding the request side sends header text in, or <see langword="null"/> for UTF-8.</param>
     /// <returns>The text.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="contents"/> is <see langword="null"/>.</exception>
-    public static string Read(byte[] contents, Encoding? wireEncoding)
+    public static string Read(byte[] contents)
     {
         ArgumentNullException.ThrowIfNull(contents);
 
-        string? respelled = wireEncoding?.GetString(contents);
-        return respelled is not null && wireEncoding!.GetBytes(respelled).AsSpan().SequenceEqual(contents)
-            ? respelled
-            : SurrogateEscapeUtf8.Decode(contents);
+        return SurrogateEscapeUtf8.Decode(contents);
     }
 }

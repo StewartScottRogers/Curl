@@ -25,8 +25,9 @@ namespace Curl.Console;
 /// </param>
 /// <param name="directoryPathLengthLimit">
 /// The length a directory's full path must stay under: a longer one fails as <c>ENOENT</c> without
-/// being made, as curl's <c>mkdir</c> does on Windows (CGR-188, BL-3717). <see langword="null" />
-/// leaves the length to the platform, as off Windows.
+/// being made, as curl 8.22.0's <c>mkdir</c> did on Windows (CGR-188, BL-3717). <see langword="null" />
+/// leaves the length to the platform; the production constructor passes none, since curl 8.23.0 makes long
+/// paths on Windows (BL-6388, ADR-1543).
 /// </param>
 /// <param name="findsDosDevices">
 /// Whether <see cref="Exists(string)" /> finds a DOS device name such as <c>NUL</c> or <c>COM1</c>
@@ -48,13 +49,6 @@ internal sealed class PhysicalOutputPaths(
     Func<byte[], FileWriteMode, UnixFileMode, FileOpenResult>? openUnderRawBytes = null) : IOutputPaths
 {
     /// <summary>
-    /// Windows' <c>CreateDirectory</c> limit: a directory's full path must be shorter than 248
-    /// characters (MAX_PATH less room for an 8.3 file name), and curl's <c>mkdir</c> has no long-path
-    /// support (CGR-188, BL-3717).
-    /// </summary>
-    internal const int WindowsDirectoryPathLengthLimit = 248;
-
-    /// <summary>
     /// Initializes an instance with the running platform's regular-file test,
     /// <see cref="NativeRegularFileTest.ForCurrentPlatform" />, C runtime numbers and, off Windows,
     /// <see cref="RawByteFileName.MakeDirectoryUnderRawBytes" />, <see cref="RawByteFileName.FileOperations.Native" /> and
@@ -66,7 +60,7 @@ internal sealed class PhysicalOutputPaths(
             CRuntimeErrorNumbers.For(OperatingSystem.IsWindows(), OperatingSystem.IsMacOS()),
             OffWindows<Func<byte[], int>>(RawByteFileName.MakeDirectoryUnderRawBytes),
             OffWindows(RawByteFileName.FileOperations.Native),
-            OnWindows(WindowsDirectoryPathLengthLimit),
+            null,
             OperatingSystem.IsWindows(),
             OffWindows<Func<byte[], FileWriteMode, UnixFileMode, FileOpenResult>>(RawByteFileName.OpenUnderRawBytes))
     {
@@ -94,13 +88,6 @@ internal sealed class PhysicalOutputPaths(
     private static T? OffWindows<T>(T rawByteOperation)
         where T : class =>
         OperatingSystem.IsWindows() ? null : rawByteOperation;
-
-    /// <summary>Gives <paramref name="windowsValue" /> on Windows and none elsewhere.</summary>
-    /// <param name="windowsValue">The value for Windows.</param>
-    /// <returns>The value, or <see langword="null" />.</returns>
-    [ExcludeFromCodeCoverage(Justification = "ADR-0083: the platform picks the branch.")]
-    private static int? OnWindows(int windowsValue) =>
-        OperatingSystem.IsWindows() ? windowsValue : null;
 
     /// <summary>
     /// The mode every directory <c>--create-dirs</c> makes off Windows is asked for, 0750, as curl's

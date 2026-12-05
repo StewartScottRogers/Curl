@@ -90,7 +90,7 @@ public sealed partial class TcpConnector
             [tunnel.ProxyEndPoint.Address],
             started,
             tunnel.NameResolved,
-            connectTimeout > TimeSpan.Zero ? connectTimeout : null,
+            QuicConnectTimeout,
             TakeConnectionNumber());
         return await dialer.DialThroughTunnelAsync(request, tunnel.Channel, tunnel.ProxyEndPoint, cancellationToken).ConfigureAwait(false);
     }

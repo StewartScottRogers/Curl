@@ -48,6 +48,12 @@ internal static class SmbMessages
     /// <summary>Exit 78, a tree connect or open refused with any other status, or a short open response.</summary>
     public const string RemoteFileNotFound = "Remote file not found";
 
+    /// <summary>Exit 36, a <c>-C</c> offset past the end of the file (BL-6381).</summary>
+    public const string BadDownloadResume = "Couldn't resume download";
+
+    /// <summary>Exit 33, a <c>-r</c> range whose first byte is past the end of the file (BL-6381).</summary>
+    public const string RangeNotDelivered = "Requested range was not delivered by the server";
+
     /// <summary>Exit 23, the output refusing the bytes of a read response.</summary>
     /// <param name="passed">The bytes handed to the output.</param>
     /// <param name="returned">The bytes of them the output accepted.</param>
@@ -80,7 +86,9 @@ internal static class SmbMessages
         LoginDenied,
         WeirdServerReply,
         RemoteAccessDenied,
-        RemoteFileNotFound);
+        RemoteFileNotFound,
+        BadDownloadResume,
+        RangeNotDelivered);
 
     /// <summary>
     /// Whether curl 8.21.0 reports <paramref name="message" /> through <c>failf</c>, which

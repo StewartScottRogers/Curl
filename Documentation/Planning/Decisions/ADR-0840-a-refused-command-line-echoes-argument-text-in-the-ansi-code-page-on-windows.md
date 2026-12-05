@@ -1,6 +1,6 @@
 # ADR-0840: On Windows a refused command line echoes argument text in the ANSI code page
 
-- Status: Accepted
+- Status: Accepted; superseded in part by [ADR-1542](ADR-1542-windows-reads-the-command-line-as-unicode-as-windows-own-curl-does.md): command-line text is UTF-8 on Windows too
 - Date: 2026-10-26
 - Decision: Decided by Claude under Stewart's delegation (BL-3544, BL-3843, BL-3893)
 - Relates to: [ADR-0838](ADR-0838-windows-reads-the-command-line-through-the-ansi-code-page.md), [ADR-0830](ADR-0830-write-out-writes-command-line-text-in-the-ansi-code-page-on-windows.md), CGR-015 of the 2026-10-25 curl gap report in `Documentation/Reviews`

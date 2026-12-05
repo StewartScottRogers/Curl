@@ -84,7 +84,7 @@ public sealed class CurlCommandRunnerTerminalBinaryOutputTests
     private async Task<int> RunAsync(bool standardOutputIsTerminal, params string[] arguments)
     {
         ScriptedConnector server = new([Encoding.Latin1.GetBytes(Binary)]);
-        HttpProtocolHandler http = new(server, new BasicAndBearerAuthenticator(CredentialEncoding.ForPlatform(isWindows: false)));
+        HttpProtocolHandler http = new(server, new BasicAndBearerAuthenticator(CredentialEncoding.CommandLineText));
         Diagnostics.Arrange("arguments", string.Join(' ', arguments));
         Diagnostics.Arrange("standard output is terminal", standardOutputIsTerminal);
         int exitCode = await new CurlCommandRunner(

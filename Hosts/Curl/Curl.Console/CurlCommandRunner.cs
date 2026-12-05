@@ -73,7 +73,7 @@ namespace Curl.Console;
 /// <param name="formBodyBuilder">
 /// Builds each transfer's <c>-F</c> / <c>--form-string</c> body; when not given, one reading the
 /// real disk, encoding text in the platform's encoding (ADR-0027: the one
-/// <see cref="CredentialEncoding.ForPlatform" /> gives) and drawing random boundaries with
+/// <see cref="CredentialEncoding.CommandLineText" /> gives) and drawing random boundaries with
 /// <see cref="MultipartBoundary.CreateRandom" />.
 /// </param>
 /// <param name="writeOutFileOpener">
@@ -396,14 +396,14 @@ internal sealed partial class CurlCommandRunner(
     /// </summary>
     private string? standardErrorFileFullPath;
 
-    /// <summary>The encoding of standard error lines that echo command-line text (a refused command line, a <c>-T</c> or <c>-o</c> file that cannot be opened): the system ANSI code page on Windows, in which that text was read (ADR-0840, BL-3893, BL-3544), and UTF-8 elsewhere.</summary>
-    private readonly Encoding commandLineEchoEncoding = CredentialEncoding.ForPlatform(runsOnWindows);
+    /// <summary>The encoding of standard error lines that echo command-line text (a refused command line, a <c>-T</c> or <c>-o</c> file that cannot be opened): UTF-8 that keeps each escaped byte, on every platform, since Windows' curl is a Unicode build (ADR-1542; ADR-0840 and BL-3893 had the ANSI code page).</summary>
+    private readonly Encoding commandLineEchoEncoding = CredentialEncoding.CommandLineText;
 
     /// <summary>The encoding of the runner's own standard error lines: UTF-8 on Windows, and off Windows UTF-8 that writes each <see cref="InvalidUtf8ByteEscape" /> surrogate as its raw byte, so a warning naming an output file such as <c>-o $'\xff.txt'</c> prints the byte FF as curl 8.18.0 does on Linux (BL-4032, ADR-0981).</summary>
     private readonly Encoding standardErrorTextEncoding = runsOnWindows ? Encoding.UTF8 : InvalidUtf8ByteEscape.Encoding;
 
-    /// <summary>Builds each transfer's context on the runner's clock; gives a <c>telnet</c> transfer standard input and sends command-line header text in the platform's encoding (ADR-0067).</summary>
-    private readonly TransferContextFactory transferContextFactory = new(standardInput, timeProvider, CredentialEncoding.ForPlatform(runsOnWindows));
+    /// <summary>Builds each transfer's context on the runner's clock; gives a <c>telnet</c> transfer standard input and sends command-line header text as UTF-8 (ADR-0067, ADR-1542).</summary>
+    private readonly TransferContextFactory transferContextFactory = new(standardInput, timeProvider, CredentialEncoding.CommandLineText);
 
     /// <summary>Builds each transfer's <c>-F</c> body; reads <c>@-</c> and <c>&lt;-</c> parts from standard input.</summary>
     private IReadOnlyDictionary<string, long>? formFileSizesBeforeTrace;
@@ -418,13 +418,13 @@ internal sealed partial class CurlCommandRunner(
     private readonly DebugWriteOutStandIn debugWriteOut = DebugWriteOutStandIn.OrNone(debugWriteOut);
 
     private static WriteOutTemplateRenderer CreateWriteOutRenderer(
-        IWriteOutFileOpener? fileOpener, WriteOutTimeDialect timeDialect, DebugWriteOutStandIn debugWriteOut, TimeProvider? clock, bool runsOnWindows) =>
+        IWriteOutFileOpener? fileOpener, WriteOutTimeDialect timeDialect, DebugWriteOutStandIn debugWriteOut, TimeProvider? clock) =>
         new(
             new WriteFailureIgnoringWriteOutFileOpener(fileOpener ?? new RefusingWriteOutFileOpener()),
             writesLineFeedAsCrLf: false,
             timeDialect,
             debugWriteOut.ClockOr(clock ?? TimeProvider.System),
-            runsOnWindows ? ConfigFileWireText.WindowsAnsiCodePage(() => CodePagesEncodingProvider.Instance.GetEncoding(0)) : InvalidUtf8ByteEscape.Encoding);
+            InvalidUtf8ByteEscape.Encoding);
 
     /// <summary>
     /// The exit code and message of a transfer whose write to standard output failed, laid over the handler's

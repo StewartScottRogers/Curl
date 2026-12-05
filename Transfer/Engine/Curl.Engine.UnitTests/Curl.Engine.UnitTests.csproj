@@ -30,9 +30,9 @@
 
   <!--
     The thread pool adds a thread for a pool thread blocked in a wait it can see (cooperative blocking) only while the
-    machine's memory load is below the GC's high-memory threshold. MultiCallbackQueueTests checks that a multi
-    callback's wait is such a wait by the reason the pool gives for the threads it adds (BL-6298), so this test process
-    always lets the pool add them: on a machine at 95% memory, as with six lanes at once, it never did.
+    machine's memory load is below the GC's high-memory threshold. MultiCallbackQueueTests starts more callers than
+    the pool has threads and waits for every one to return, so this test process always lets the pool add them: on a
+    machine at 95% memory, as with six lanes at once, it never did.
   -->
   <ItemGroup>
     <RuntimeHostConfigurationOption Include="System.Threading.ThreadPool.Blocking.IgnoreMemoryUsage" Value="true" />

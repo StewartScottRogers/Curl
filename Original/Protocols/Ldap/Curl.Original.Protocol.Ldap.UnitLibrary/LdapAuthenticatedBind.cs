@@ -8,7 +8,7 @@ namespace Curl.Original.Protocol.Ldap;
 
 /// <summary>
 /// Binds with <c>-u</c>'s credentials for <c>--ntlm</c>, <c>--negotiate</c> and <c>--digest</c> as
-/// curl's WinLDAP build does (ADR-1246): the Sicily NTLM bind (tag <c>0x8a</c>) for <c>--ntlm</c>, or the SASL bind (tag <c>0xa3</c>): DIGEST-MD5, or for <c>--negotiate</c> GSS-SPNEGO after a rootDSE read (BL-5314), never a simple bind, so the password never crosses
+/// curl's WinLDAP build does (ADR-1246): the Sicily NTLM bind (tag <c>0x8a</c>) for <c>--ntlm</c>, or the SASL bind (tag <c>0xa3</c>): DIGEST-MD5, or for <c>--negotiate</c> GSS-SPNEGO, DIGEST-MD5, GSSAPI or the Sicily bind, whichever the rootDSE read offers first (BL-5314, BL-6392), never a simple bind, so the password never crosses
 /// the wire in clear.
 /// </summary>
 /// <remarks>
@@ -61,33 +61,64 @@ internal static class LdapAuthenticatedBind
         kind switch
         {
             LdapBindKind.Digest => DigestAsync(exchange, credentials, host, cancellationToken, overTls: overTls),
-            LdapBindKind.Negotiate => NegotiateAsync(exchange, credentials, host, overTls, tokenSource, cancellationToken),
+            LdapBindKind.Negotiate => NegotiateWithRetryAsync(exchange, credentials, host, overTls, tokenSource, cancellationToken),
             _ => NtlmAsync(exchange, credentials, cancellationToken),
         };
 
     /// <summary>
-    /// Reads the rootDSE as WinLDAP's <c>LDAP_AUTH_NEGOTIATE</c> does, then binds with SASL <c>GSS-SPNEGO</c>
-    /// (tokens from <paramref name="tokenSource" /> with <c>-u</c>'s credentials) when the server offers it, otherwise with
-    /// SASL <c>DIGEST-MD5</c>; never the Sicily bind (BL-5314). A server that closes during the reads is a <c>Timeout</c>.
+    /// Makes the negotiated bind once more when the server answered it with a failure, as curl's LDAPv2 retry does (BL-6392,
+    /// measured: two binds on the wire, each after its own rootDSE reads).
+    /// </summary>
+    private static async ValueTask<LdapBindReply> NegotiateWithRetryAsync(LdapExchange exchange, NetworkCredential credentials, string host, bool overTls, ILdapLogonTokenSource tokenSource, CancellationToken cancellationToken)
+    {
+        LdapBindReply reply = await NegotiateAsync(exchange, credentials, host, overTls, tokenSource, cancellationToken).ConfigureAwait(false);
+        return reply.Status == LdapBindReplyStatus.Answered && !reply.IsSuccess
+            ? await NegotiateAsync(exchange, credentials, host, overTls, tokenSource, cancellationToken).ConfigureAwait(false)
+            : reply;
+    }
+
+    /// <summary>
+    /// Reads the rootDSE as WinLDAP's <c>LDAP_AUTH_NEGOTIATE</c> does, then binds with the first mechanism the server offers of
+    /// SASL <c>GSS-SPNEGO</c> (tokens from <paramref name="tokenSource" /> with <c>-u</c>'s credentials), <c>DIGEST-MD5</c> and
+    /// <c>GSSAPI</c>, otherwise with the Sicily NTLM bind (BL-5314, BL-6392, measured against curl 8.23.0 on a mock). A server that closes during the reads is a <c>Timeout</c>.
     /// </summary>
     private static async ValueTask<LdapBindReply> NegotiateAsync(LdapExchange exchange, NetworkCredential credentials, string host, bool overTls, ILdapLogonTokenSource tokenSource, CancellationToken cancellationToken)
     {
-        if (await WinLdapLogonBind.ReadOffersSpnegoAsync(exchange, false, cancellationToken).ConfigureAwait(false) is not { } offersSpnego)
+        if (await WinLdapLogonBind.ReadOfferAsync(exchange, false, cancellationToken).ConfigureAwait(false) is not { } offer)
         {
             return new LdapBindReply(LdapBindReplyStatus.Closed, 0);
         }
 
-        if (!offersSpnego)
+        return await BindOfferedAsync(exchange, credentials, host, overTls, tokenSource, offer, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>Binds with the first mechanism <paramref name="offer" /> holds, in WinLDAP's order: <c>GSS-SPNEGO</c>, <c>DIGEST-MD5</c>, <c>GSSAPI</c>, then Sicily NTLM.</summary>
+    private static ValueTask<LdapBindReply> BindOfferedAsync(LdapExchange exchange, NetworkCredential credentials, string host, bool overTls, ILdapLogonTokenSource tokenSource, WinLdapLogonBind.LogonOffer offer, CancellationToken cancellationToken)
+    {
+        if (offer.Spnego)
         {
-            return await DigestAsync(exchange, credentials, host, cancellationToken, overTls: overTls).ConfigureAwait(false);
+            return SaslNegotiateAsync(exchange, credentials, host, overTls, tokenSource, "GSS-SPNEGO", cancellationToken);
         }
 
+        if (offer.Digest)
+        {
+            return DigestAsync(exchange, credentials, host, cancellationToken, overTls: overTls);
+        }
+
+        return offer.Gssapi
+            ? SaslNegotiateAsync(exchange, credentials, host, overTls, tokenSource, "GSSAPI", cancellationToken)
+            : NtlmAsync(exchange, credentials, cancellationToken);
+    }
+
+    /// <summary>Binds with SASL <paramref name="mechanism" />, its tokens coming from <paramref name="tokenSource" /> with <c>-u</c>'s credentials.</summary>
+    private static async ValueTask<LdapBindReply> SaslNegotiateAsync(LdapExchange exchange, NetworkCredential credentials, string host, bool overTls, ILdapLogonTokenSource tokenSource, string mechanism, CancellationToken cancellationToken)
+    {
         ProtectionLevel protection = overTls ? ProtectionLevel.None : ProtectionLevel.EncryptAndSign;
         ILdapLogonAuthentication authentication = tokenSource.ForCredential(credentials).Start(LdapLogonPackage.Negotiate, "ldap/" + host, protection);
         LdapBindReply reply = new(LdapBindReplyStatus.Answered, WinLdapResultText.LocalError);
         try
         {
-            reply = await WinLdapLogonBind.SaslBindAsync(exchange, authentication, cancellationToken).ConfigureAwait(false);
+            reply = await WinLdapLogonBind.SaslBindAsync(exchange, authentication, cancellationToken, mechanism).ConfigureAwait(false);
         }
         finally
         {

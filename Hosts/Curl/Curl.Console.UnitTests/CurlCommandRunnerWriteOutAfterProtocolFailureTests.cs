@@ -75,7 +75,7 @@ public sealed class CurlCommandRunnerWriteOutAfterProtocolFailureTests
         {
             exitCode = await new CurlCommandRunner(
                 _ => new TransferDispatch(new ProtocolDispatcher([
-                    new HttpProtocolHandler(server, new BasicAndBearerAuthenticator(CredentialEncoding.ForPlatform(isWindows: false)))])),
+                    new HttpProtocolHandler(server, new BasicAndBearerAuthenticator(CredentialEncoding.CommandLineText))])),
                 files,
                 files,
                 standardOutput,

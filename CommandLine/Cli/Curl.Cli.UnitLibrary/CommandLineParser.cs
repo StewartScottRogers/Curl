@@ -118,9 +118,7 @@ public static class CommandLineParser
     /// <summary>
     /// Parses <paramref name="arguments"/> as the four-argument overload does, but as curl's build for
     /// the platform <paramref name="isWindows"/> names reads them rather than as this process's
-    /// platform: off Windows an option value starting with a character in U+2000-U+203F is warned
-    /// about (<see cref="CommandLineOptions.ReadsArgumentsAsUtf8"/>), on Windows it is not, and on Windows the
-    /// options its libcurl was built without are refused (<see cref="CommandLineOptions.ActsAsWindowsSchannelBuild"/>).
+    /// platform: on Windows the options its libcurl was built without are refused (<see cref="CommandLineOptions.ActsAsWindowsSchannelBuild"/>).
     /// </summary>
     /// <param name="arguments">The arguments; a <see langword="null"/> element reads as an empty argument.</param>
     /// <param name="pathExists">Reports whether a file or directory exists at a path.</param>
@@ -208,7 +206,7 @@ public static class CommandLineParser
     {
         ArgumentNullException.ThrowIfNull(defaultConfigFileSearch);
 
-        return Parse(arguments, pathExists, passwordPrompt, dataFileReader, defaultConfigFileSearch.CandidatePaths(), isWindows, readEnvironmentVariable, actsAsQuicBuild, actsAsEchBuild, actsAsCAresBuild, [], knowsPortOnlyOptions: true);
+        return Parse(arguments, pathExists, passwordPrompt, dataFileReader, defaultConfigFileSearch.CandidatePaths(), isWindows, readEnvironmentVariable, actsAsQuicBuild, actsAsEchBuild, actsAsCAresBuild, [], knowsPortOnlyOptions: true, extensionSchemes: []);
     }
 
     /// <summary>
@@ -229,20 +227,21 @@ public static class CommandLineParser
     /// <param name="actsAsCAresBuild">Whether to read the arguments as a curl built with c-ares does.</param>
     /// <param name="extensionOptions">The extensions' long options; no two share a name.</param>
     /// <param name="knowsPortOnlyOptions"><see langword="false"/> when the host's extensions are off: the options only Curl has, such as <c>--ai-help</c>, are then no options (BL-4937).</param>
+    /// <param name="extensionSchemes">The URL schemes the extensions serve, which <c>--proto</c> and <c>--proto-redir</c> may then name beside curl's own (BL-6411); <see langword="null"/> or empty when extensions are off, so those options refuse them as curl does.</param>
     /// <returns>As the overload without <paramref name="extensionOptions"/> returns.</returns>
     /// <exception cref="ArgumentNullException">An argument is <see langword="null"/>.</exception>
-    public static CommandLineParseResult Parse(IReadOnlyList<string> arguments, Func<string, bool> pathExists, IPasswordPrompt passwordPrompt, IDataFileReader dataFileReader, DefaultConfigFileSearch defaultConfigFileSearch, bool isWindows, Func<string, string?> readEnvironmentVariable, bool actsAsQuicBuild, bool actsAsEchBuild, bool actsAsCAresBuild, IReadOnlyList<CommandLineExtensionOption> extensionOptions, bool knowsPortOnlyOptions = true)
+    public static CommandLineParseResult Parse(IReadOnlyList<string> arguments, Func<string, bool> pathExists, IPasswordPrompt passwordPrompt, IDataFileReader dataFileReader, DefaultConfigFileSearch defaultConfigFileSearch, bool isWindows, Func<string, string?> readEnvironmentVariable, bool actsAsQuicBuild, bool actsAsEchBuild, bool actsAsCAresBuild, IReadOnlyList<CommandLineExtensionOption> extensionOptions, bool knowsPortOnlyOptions = true, IReadOnlyList<string>? extensionSchemes = null)
     {
         ArgumentNullException.ThrowIfNull(defaultConfigFileSearch);
         ArgumentNullException.ThrowIfNull(extensionOptions);
 
-        return Parse(arguments, pathExists, passwordPrompt, dataFileReader, defaultConfigFileSearch.CandidatePaths(), isWindows, readEnvironmentVariable, actsAsQuicBuild, actsAsEchBuild, actsAsCAresBuild, extensionOptions, knowsPortOnlyOptions);
+        return Parse(arguments, pathExists, passwordPrompt, dataFileReader, defaultConfigFileSearch.CandidatePaths(), isWindows, readEnvironmentVariable, actsAsQuicBuild, actsAsEchBuild, actsAsCAresBuild, extensionOptions, knowsPortOnlyOptions, extensionSchemes ?? []);
     }
 
     private static CommandLineParseResult Parse(IReadOnlyList<string> arguments, Func<string, bool> pathExists, IPasswordPrompt passwordPrompt, IDataFileReader dataFileReader, IReadOnlyList<string> defaultConfigFileCandidates, bool isWindows) =>
-        Parse(arguments, pathExists, passwordPrompt, dataFileReader, defaultConfigFileCandidates, isWindows, ProcessEnvironmentVariable, actsAsQuicBuild: false, actsAsEchBuild: false, actsAsCAresBuild: false, extensionOptions: [], knowsPortOnlyOptions: true);
+        Parse(arguments, pathExists, passwordPrompt, dataFileReader, defaultConfigFileCandidates, isWindows, ProcessEnvironmentVariable, actsAsQuicBuild: false, actsAsEchBuild: false, actsAsCAresBuild: false, extensionOptions: [], knowsPortOnlyOptions: true, extensionSchemes: []);
 
-    private static CommandLineParseResult Parse(IReadOnlyList<string> arguments, Func<string, bool> pathExists, IPasswordPrompt passwordPrompt, IDataFileReader dataFileReader, IReadOnlyList<string> defaultConfigFileCandidates, bool isWindows, Func<string, string?> readEnvironmentVariable, bool actsAsQuicBuild, bool actsAsEchBuild, bool actsAsCAresBuild, IReadOnlyList<CommandLineExtensionOption> extensionOptions, bool knowsPortOnlyOptions)
+    private static CommandLineParseResult Parse(IReadOnlyList<string> arguments, Func<string, bool> pathExists, IPasswordPrompt passwordPrompt, IDataFileReader dataFileReader, IReadOnlyList<string> defaultConfigFileCandidates, bool isWindows, Func<string, string?> readEnvironmentVariable, bool actsAsQuicBuild, bool actsAsEchBuild, bool actsAsCAresBuild, IReadOnlyList<CommandLineExtensionOption> extensionOptions, bool knowsPortOnlyOptions, IReadOnlyList<string> extensionSchemes)
     {
         ArgumentNullException.ThrowIfNull(arguments);
         ArgumentNullException.ThrowIfNull(pathExists);
@@ -252,6 +251,7 @@ public static class CommandLineParser
 
         CommandLineOptions options = CreateOptions(isWindows, readEnvironmentVariable, actsAsQuicBuild, actsAsEchBuild, actsAsCAresBuild, extensionOptions);
         options.KnowsPortOnlyOptions = knowsPortOnlyOptions;
+        options.ExtensionSchemes = extensionSchemes;
         if (!SkipsDefaultConfigFile(arguments))
         {
             ConfigFileApplier.ApplyDefaultFile(options, defaultConfigFileCandidates, pathExists, dataFileReader);
@@ -263,16 +263,8 @@ public static class CommandLineParser
     }
 
     /// <summary>Creates the options a parse starts from: the build it acts as, the run's environment and the extensions' options by name.</summary>
-    private static CommandLineOptions CreateOptions(bool isWindows, Func<string, string?> readEnvironmentVariable, bool actsAsQuicBuild, bool actsAsEchBuild, bool actsAsCAresBuild, IReadOnlyList<CommandLineExtensionOption> extensionOptions)
-    {
-        CommandLineOptions options = new() { ReadsArgumentsAsUtf8 = !isWindows, ActsAsWindowsSchannelBuild = isWindows, ActsAsQuicBuild = actsAsQuicBuild, ActsAsEchBuild = actsAsEchBuild, ActsAsCAresBuild = actsAsCAresBuild, ReadEnvironmentVariable = readEnvironmentVariable, ExtensionOptions = extensionOptions.ToDictionary(option => option.LongName, StringComparer.Ordinal) };
-        if (isWindows)
-        {
-            options.ConfigFileWireTextEncoding = ConfigFileWireText.WindowsAnsiCodePage(() => System.Text.CodePagesEncodingProvider.Instance.GetEncoding(0));
-        }
-
-        return options;
-    }
+    private static CommandLineOptions CreateOptions(bool isWindows, Func<string, string?> readEnvironmentVariable, bool actsAsQuicBuild, bool actsAsEchBuild, bool actsAsCAresBuild, IReadOnlyList<CommandLineExtensionOption> extensionOptions) =>
+        new() { ActsAsWindowsSchannelBuild = isWindows, ActsAsQuicBuild = actsAsQuicBuild, ActsAsEchBuild = actsAsEchBuild, ActsAsCAresBuild = actsAsCAresBuild, ReadEnvironmentVariable = readEnvironmentVariable, ExtensionOptions = extensionOptions.ToDictionary(option => option.LongName, StringComparer.Ordinal) };
 
     /// <summary>
     /// Reads <paramref name="arguments"/> into <paramref name="options"/>, which may already hold the
@@ -634,10 +626,7 @@ public static class CommandLineParser
 
     /// <summary>
     /// Expands <paramref name="template"/> and applies the result, first taking the next argument when
-    /// <paramref name="valueIsNextArgument"/> and the expansion was not refused. A value in which a reference was
-    /// replaced (<see cref="VariableExpansion.Expand"/> then returns a new string) is applied with
-    /// <see cref="CommandLineOptions.ApplyingExpandedValue"/> set, and, when its template opens with a reference,
-    /// with <see cref="CommandLineOptions.ApplyingValueLedByVariableBytes"/> set too.
+    /// <paramref name="valueIsNextArgument"/> and the expansion was not refused.
     /// </summary>
     private static CommandLineRefusal? ApplyExpandedValue(CommandLineOptions options, CommandLineOption option, string argument, string template, bool valueIsNextArgument, ArgumentReader reader)
     {
@@ -652,12 +641,7 @@ public static class CommandLineParser
             reader.TryTakeNext(out _);
         }
 
-        options.ApplyingExpandedValue = !ReferenceEquals(value, template);
-        options.ApplyingValueLedByVariableBytes = options.ApplyingExpandedValue && template.StartsWith("{{", StringComparison.Ordinal);
-        refusal = option.Apply(options, value, argument, reader.PathExists, reader.DataFileReader);
-        options.ApplyingExpandedValue = false;
-        options.ApplyingValueLedByVariableBytes = false;
-        return refusal;
+        return option.Apply(options, value, argument, reader.PathExists, reader.DataFileReader);
     }
 
     private static CommandLineRefusal? ParseShortBundle(CommandLineOptions options, string argument, ArgumentReader reader)

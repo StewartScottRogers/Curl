@@ -60,7 +60,7 @@ namespace Curl.Engine;
 /// <param name="diagnosticLog">Where a matching netrc entry is logged, by host and login only (BL-1151); <see langword="null" /> logs nothing.</param>
 /// <param name="credentialEncoding">
 /// The encoding the authenticators turn credentials into bytes with; <see langword="null" /> for
-/// <see cref="CredentialEncoding.ForPlatform" /> on this host, as the engine composes them. The
+/// <see cref="CredentialEncoding.CommandLineText" /> on this host, as the engine composes them. The
 /// URL's percent-decoded bytes and the netrc file's bytes are read back through it, so they reach
 /// the wire unchanged, as curl sends them: <c>http://%C3%A9:%E2%82%AC@host/</c> sends
 /// <c>Basic w6k64oKs</c> on Windows too (measured with curl 8.22.0 Schannel, CGR-052, ADR-0910).
@@ -73,7 +73,7 @@ internal sealed class TransferCredentialLookup(
     Encoding? credentialEncoding = null)
 {
     /// <summary>The encoding credentials are sent in, which the URL's and netrc file's bytes are read back through.</summary>
-    private readonly Encoding sentCredentialEncoding = credentialEncoding ?? CredentialEncoding.ForPlatform(OperatingSystem.IsWindows());
+    private readonly Encoding sentCredentialEncoding = credentialEncoding ?? CredentialEncoding.CommandLineText;
 
     /// <summary>The message curl 8.21.0 prints after <c>curl: (26) </c> when a required netrc file is missing.</summary>
     internal const string NoSuchFileMessage = ".netrc error: no such file";

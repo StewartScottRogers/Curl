@@ -186,7 +186,7 @@ public sealed class CurlCommandRunnerSkipExistingTests
     private async Task<int> RunAsync(string[] responses, params string[] arguments)
     {
         server = new ScriptedConnector(responses.Select(Encoding.Latin1.GetBytes));
-        HttpProtocolHandler http = new(server, new BasicAndBearerAuthenticator(CredentialEncoding.ForPlatform(isWindows: false)));
+        HttpProtocolHandler http = new(server, new BasicAndBearerAuthenticator(CredentialEncoding.CommandLineText));
         Diagnostics.Arrange("arguments", string.Join(' ', arguments));
         Diagnostics.Arrange("existing output paths", string.Join(", ", outputFiles.ExistingPaths.Order(StringComparer.Ordinal)));
         Diagnostics.Arrange("connector script", Lf(string.Join("\n--next response--\n", responses)));

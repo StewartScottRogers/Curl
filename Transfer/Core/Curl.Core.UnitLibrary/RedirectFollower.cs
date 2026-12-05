@@ -533,7 +533,16 @@ public sealed class RedirectFollower(
     /// <c>Location</c> keeps, such as the IDN host <c>åäö.se</c> - is kept as it is, so its host
     /// stays that name (upstream tests 2046 and 2047, BL-2961).
     /// </summary>
-    internal static string EncodedForFollow(string target)
+    internal static string EncodedForFollow(string target) => Encoded(target, spacesOnly: false);
+
+    /// <summary>
+    /// The target with only its spaces encoded, as <see cref="EncodedForFollow" /> does: curl 8.23.0's
+    /// <c>%{url_effective}</c> after an absolute <c>Location</c> shows <c>?q=a+b</c> and <c>#frag%20ment</c>,
+    /// while the header bytes stay as the header held them (CGR-062, STD-294).
+    /// </summary>
+    internal static string SpacesEncodedForEffectiveUrl(string target) => Encoded(target, spacesOnly: true);
+
+    private static string Encoded(string target, bool spacesOnly)
     {
         System.Text.StringBuilder encoded = new(target.Length);
         int hash = target.IndexOf('#', StringComparison.Ordinal);
@@ -545,7 +554,7 @@ public sealed class RedirectFollower(
         {
             encoded.Append(IsWithin(index, textStart, textEnd)
                 ? target[index].ToString()
-                : EncodedCharacter(target[index], IsWithin(index, queryStart, queryEnd)));
+                : EncodedCharacter(target[index], IsWithin(index, queryStart, queryEnd), spacesOnly));
         }
 
         return encoded.ToString();
@@ -575,10 +584,10 @@ public sealed class RedirectFollower(
     private static bool IsHeaderBytes(ReadOnlySpan<char> authority) =>
         !authority.ContainsAnyExceptInRange('\0', 'ÿ') && System.Text.Unicode.Utf8.IsValid(System.Text.Encoding.Latin1.GetBytes(authority.ToArray()));
 
-    private static string EncodedCharacter(char character, bool inQuery) => character switch
+    private static string EncodedCharacter(char character, bool inQuery, bool spacesOnly) => character switch
     {
         ' ' => inQuery ? "+" : "%20",
-        > '~' and <= 'ÿ' => "%" + ((int)character).ToString("X2", CultureInfo.InvariantCulture),
+        > '~' and <= 'ÿ' when !spacesOnly => "%" + ((int)character).ToString("X2", CultureInfo.InvariantCulture),
         _ => character.ToString(),
     };
 
@@ -1035,7 +1044,7 @@ public sealed class RedirectFollower(
             RedirectCount++;
         }
 
-        private string AsEffectiveUrl(string url) => targetHoldsHeaderBytes ? HeaderByteText.Mark(url) : url;
+        private string AsEffectiveUrl(string url) => targetHoldsHeaderBytes ? HeaderByteText.Mark(SpacesEncodedForEffectiveUrl(url)) : SpacesEncodedForEffectiveUrl(url);
 
         /// <summary>
         /// Records that the last hop's redirect target was refused, clearing its

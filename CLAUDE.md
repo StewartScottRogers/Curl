@@ -91,7 +91,7 @@ the Surly book pins Curl to a numbered release, because `preview` changes under 
 the Surly book reported reach `master` and CI passed there, an interactive session tags the next
 pre-release, `v<major>.<minor>.<patch>-preview.<n>` (n one past the last), at that `master` commit.
 It pushes the tag, and `release.yml` builds the numbered release with the same assets as `preview`.
-It also pushes the tag's nine packages to nuget.org through Trusted Publishing, as Surl does
+It also pushes the tag's 16 packages (seven Surly.Curl, seven Surly.Curl.Mcp, Surly.Curl.Api and Surly.Libcurl) to nuget.org through Trusted Publishing, as Surl does
 (Stewart, 2026-11-26: "do it the same way", every tag included; ADR-1443). The session then
 messages the `surly-*` session with the tag and commit, and reports it afterwards. Every other
 numbered tag or release, and any version without `-preview`, still needs Stewart first.

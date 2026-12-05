@@ -18,17 +18,25 @@ public sealed class ObliviousDohHttpClient(IConnector connector)
     internal const int MaximumResponseLength = 1 << 20;
 
     /// <summary>Sends a request and reads its response.</summary>
-    /// <param name="uri">The request's URL.</param>
+    /// <param name="uri">The request URL.</param>
     /// <param name="body">The POST body, an <c>ObliviousDoHMessage</c>; <see langword="null" /> for a GET.</param>
     /// <param name="cancellationToken">Cancels the exchange.</param>
     /// <returns>The response, or <see langword="null" /> when the connection fails or the response is malformed or too large.</returns>
-    public async ValueTask<ObliviousDohHttpResponse?> SendAsync(Uri uri, byte[]? body, CancellationToken cancellationToken)
+    public async ValueTask<ObliviousDohHttpResponse?> SendAsync(Uri uri, byte[]? body, CancellationToken cancellationToken) =>
+        (await ExchangeAsync(uri, body, cancellationToken).ConfigureAwait(false)).Response;
+
+    /// <summary>Sends a request and reads its response, saying why the connection was not made when it was not.</summary>
+    /// <param name="uri">The request URL.</param>
+    /// <param name="body">The POST body, an <c>ObliviousDoHMessage</c>; <see langword="null" /> for a GET.</param>
+    /// <param name="cancellationToken">Cancels the exchange.</param>
+    /// <returns>The response, or none and the reason the connection failed.</returns>
+    public async ValueTask<ObliviousDohExchange> ExchangeAsync(Uri uri, byte[]? body, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(uri);
         ConnectResult connected = await connector.ConnectAsync(new ConnectTarget(uri.IdnHost, uri.Port, uri.Scheme == Uri.UriSchemeHttps), cancellationToken).ConfigureAwait(false);
         if (connected.Connection is not { } connection)
         {
-            return null;
+            return new ObliviousDohExchange(null, IsCertificateProblem(connected.ExitCode) ? ObliviousDohConnectFailure.CertificateNotTrusted : ObliviousDohConnectFailure.Unreachable);
         }
 
         await using (connection.ConfigureAwait(false))
@@ -38,15 +46,17 @@ public sealed class ObliviousDohHttpClient(IConnector connector)
                 await connection.WriteAsync((byte[])[.. RequestHead(uri, body), .. body ?? []], cancellationToken).ConfigureAwait(false);
                 await connection.FlushAsync(cancellationToken).ConfigureAwait(false);
                 byte[]? response = await ReadToCloseAsync(connection, cancellationToken).ConfigureAwait(false);
-                return response is null ? null : ObliviousDohHttpResponseParser.Parse(response);
+                return new ObliviousDohExchange(response is null ? null : ObliviousDohHttpResponseParser.Parse(response), ObliviousDohConnectFailure.None);
             }
             catch (IOException)
             {
-                return null;
+                return new ObliviousDohExchange(null, ObliviousDohConnectFailure.None);
             }
         }
     }
 
+    private static bool IsCertificateProblem(CurlExitCode exitCode) =>
+        exitCode is CurlExitCode.PeerFailedVerification or CurlExitCode.SslCertProblem or CurlExitCode.SslIssuerError;
     /// <summary>Writes the request line and header fields.</summary>
     /// <param name="uri">The request's URL.</param>
     /// <param name="body">The POST body; <see langword="null" /> for a GET.</param>

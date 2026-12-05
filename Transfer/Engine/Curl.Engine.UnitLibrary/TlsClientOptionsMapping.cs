@@ -168,6 +168,12 @@ internal static class TlsClientOptionsMapping
     /// <returns><see langword="true" /> when <paramref name="verifyStatus" /> is set outside the Schannel build.</returns>
     internal static bool RequiresCertificateStatus(bool verifyStatus, bool matchesSchannelBuild) => verifyStatus && !matchesSchannelBuild;
 
+    /// <summary>Says whether <paramref name="options" /> name a CA file, a CA directory or a CA blob to trust (<c>--cacert</c>, <c>--capath</c>), in place of the system store alone (BL-6393).</summary>
+    /// <param name="options">The origin's TLS options.</param>
+    /// <returns><see langword="true" /> when any of the three is set.</returns>
+    internal static bool NamesCertificateAuthority(TlsClientOptions options) =>
+        options.CaCertificateFile is not null || options.CaCertificateDirectory is not null || options.CaCertificateBlob is not null;
+
     /// <summary>
     /// Maps the TLS options that reach the DNS-over-HTTPS server onto the <see cref="TlsClientOptions" />
     /// its handshakes apply (ADR-0152, BL-642): the ones curl 8.21.0's <c>lib/doh.c</c> copies onto each
