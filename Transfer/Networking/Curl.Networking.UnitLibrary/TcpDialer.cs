@@ -305,6 +305,16 @@ public sealed class TcpDialer(TcpSocketOptions socketOptions) : ITcpDialer
         address.Equals(IPAddress.Loopback) || address.Equals(IPAddress.IPv6Loopback);
 
     /// <summary>
+    /// Gets whether a connect to <paramref name="address" /> gets its SYN retransmissions stopped: only on Windows,
+    /// and only for <c>127.0.0.1</c> and <c>::1</c> (see <see cref="RefusesAtOnceOnWindows" />).
+    /// </summary>
+    /// <param name="isWindows">Whether the process runs on Windows.</param>
+    /// <param name="address">The address connected to.</param>
+    /// <returns><see langword="true" /> only on Windows for <c>127.0.0.1</c> and <c>::1</c>.</returns>
+    internal static bool StopsSynRetransmissions(bool isWindows, IPAddress address) =>
+        isWindows && RefusesAtOnceOnWindows(address);
+
+    /// <summary>
     /// On Windows, stops the SYN retransmissions of a connect to <c>127.0.0.1</c> or <c>::1</c> (SIO_TCP_INITIAL_RTO with
     /// no retransmissions), so a refused port fails at once with exit 7 as in curl 8.22.0 rather than after
     /// about two seconds, which a short <c>--connect-timeout</c> reports as exit 28 (BL-3182).
@@ -312,7 +322,7 @@ public sealed class TcpDialer(TcpSocketOptions socketOptions) : ITcpDialer
     [ExcludeFromCodeCoverage(Justification = "ADR-0083: a thin socket adapter, measured by the Integration run.")]
     private static void FailRefusedLoopbackAtOnce(Socket socket, IPEndPoint endPoint)
     {
-        if (!OperatingSystem.IsWindows() || !RefusesAtOnceOnWindows(endPoint.Address))
+        if (!StopsSynRetransmissions(OperatingSystem.IsWindows(), endPoint.Address))
         {
             return;
         }
