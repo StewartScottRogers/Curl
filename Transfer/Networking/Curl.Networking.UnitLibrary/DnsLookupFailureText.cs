@@ -22,6 +22,14 @@ public static class DnsLookupFailureText
         "Could not contact DNS servers",
         "Timeout while contacting DNS servers",
         "Misformatted string",
+        string.Empty,
+        string.Empty,
+        string.Empty,
+        string.Empty,
+        "Oblivious DoH proxy unreachable",
+        "Oblivious DoH proxy certificate not trusted",
+        "Oblivious DoH target unreachable",
+        "Oblivious DoH target certificate not trusted",
     ];
 
     /// <summary>

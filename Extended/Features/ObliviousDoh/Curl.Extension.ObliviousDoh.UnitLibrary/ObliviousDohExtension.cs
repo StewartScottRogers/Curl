@@ -1,6 +1,7 @@
 using Curl.Extension.Abstractions;
 using Curl.Extension.Abstractions.Description;
 using Curl.Extension.Abstractions.Resolution;
+using Curl.Networking;
 
 namespace Curl.Extension.ObliviousDoh;
 
@@ -20,7 +21,7 @@ public static class ObliviousDohExtension
     /// <summary>Gets what <c>curl --extended-help</c> says about the extension.</summary>
     public static ExtensionDescription Description { get; } = new(
         "oblivious-doh",
-        "Looks every transfer's host names up over Oblivious DoH (RFC 9230): encrypted to a target, relayed by a proxy.",
+        "Looks every transfer's host names up over Oblivious DoH (RFC 9230): encrypted to a target, relayed by a proxy; connections to both honour --resolve, --connect-to, --cacert, --capath, -k and --ssl-no-revoke, and a failure to reach or verify one names it.",
         [],
         [ProxyOption, TargetOption],
         new Uri("https://www.rfc-editor.org/rfc/rfc9230"));
@@ -37,9 +38,12 @@ public static class ObliviousDohExtension
         return (proxy, target) switch
         {
             (null, null) => null,
-            ({ } proxyUrl, { } targetUrl) => new ObliviousDohResolverHook(ObliviousDohEndpoints.Parse(proxyUrl, targetUrl)),
+            ({ } proxyUrl, { } targetUrl) => new ObliviousDohResolverHook(ObliviousDohEndpoints.Parse(proxyUrl, targetUrl), TlsOptionsOf(values.TlsTrust), values.ConnectionOverrides),
             (null, _) => throw new ArgumentException("--odoh-target needs --odoh-proxy", nameof(values)),
             _ => throw new ArgumentException("--odoh-proxy needs --odoh-target", nameof(values)),
         };
     }
+
+    private static TlsClientOptions TlsOptionsOf(ExtensionTlsTrust trust) =>
+        new(trust.Insecure, CaCertificateFile: trust.CaCertificateFile, CaCertificateDirectory: trust.CaCertificateDirectory, SkipRevocationCheck: trust.SkipRevocationCheck);
 }

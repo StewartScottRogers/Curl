@@ -73,4 +73,19 @@ public enum DnsLookupFailure
     /// the failure as a negative DNS cache entry at once (ADR-1512, BL-6160).
     /// </summary>
     DohNoAddress,
+
+    /// <summary>
+    /// The Oblivious DoH resolver could not connect to the proxy that relays its queries (<c>--odoh-proxy</c>), so the
+    /// transfer says <c>Could not resolve host: &lt;host&gt; (Oblivious DoH proxy unreachable)</c> (BL-6389).
+    /// </summary>
+    ObliviousDohProxyUnreachable,
+
+    /// <summary>The Oblivious DoH resolver did not trust the proxy's certificate (BL-6389).</summary>
+    ObliviousDohProxyCertificateNotTrusted,
+
+    /// <summary>The Oblivious DoH resolver could not connect to the target it fetches its configs from (<c>--odoh-target</c>) (BL-6389).</summary>
+    ObliviousDohTargetUnreachable,
+
+    /// <summary>The Oblivious DoH resolver did not trust the target's certificate (BL-6389).</summary>
+    ObliviousDohTargetCertificateNotTrusted,
 }

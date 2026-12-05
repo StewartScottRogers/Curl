@@ -51,6 +51,16 @@ public sealed class ExtensionCommandLineOptionTests
     }
 
     [TestMethod]
+    public async Task RunAsync_ResolveAndConnectTo_ReachTheExtensionsAsTheTransfersConnectionOverrides()
+    {
+        int exitCode = await RunAsync(["--resolve", "a.test:443:127.0.0.1", "--resolve", "b.test:80:127.0.0.2", "--connect-to", "c.test:443:d.test:8443", "file:///x"], _ => null);
+
+        Assert.AreEqual(0, exitCode);
+        CollectionAssert.AreEqual(new[] { "a.test:443:127.0.0.1", "b.test:80:127.0.0.2" }, transferValues!.ConnectionOverrides.ResolveEntries.ToArray());
+        CollectionAssert.AreEqual(new[] { "c.test:443:d.test:8443" }, transferValues.ConnectionOverrides.ConnectToMappings.ToArray());
+    }
+
+    [TestMethod]
     public async Task RunAsync_ExtensionOptionWithExtensionsOff_IsRefusedAsAnUnknownOption()
     {
         int exitCode = await RunAsync(["--test-flag", "file:///x"], name => name == "CURL_EXTENSIONS" ? "0" : null);

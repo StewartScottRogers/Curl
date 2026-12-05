@@ -27,6 +27,11 @@ public sealed class DnsLookupFailureTextTests
     [DataRow(DnsLookupFailure.Timeout, "Timeout while contacting DNS servers")]
     [DataRow(DnsLookupFailure.BadConfiguration, "Misformatted string")]
     [DataRow(DnsLookupFailure.AbortedByCallback, "")]
+    [DataRow(DnsLookupFailure.DohNoAddress, "")]
+    [DataRow(DnsLookupFailure.ObliviousDohProxyUnreachable, "Oblivious DoH proxy unreachable")]
+    [DataRow(DnsLookupFailure.ObliviousDohProxyCertificateNotTrusted, "Oblivious DoH proxy certificate not trusted")]
+    [DataRow(DnsLookupFailure.ObliviousDohTargetUnreachable, "Oblivious DoH target unreachable")]
+    [DataRow(DnsLookupFailure.ObliviousDohTargetCertificateNotTrusted, "Oblivious DoH target certificate not trusted")]
     [DataRow((DnsLookupFailure)99, "")]
     [DataRow((DnsLookupFailure)(-1), "")]
     public void Describe_EachFailure_IsCaresText(DnsLookupFailure failure, string expected)
