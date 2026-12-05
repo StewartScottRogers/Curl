@@ -50,3 +50,4 @@ Measured 2026-10-16 during BL-2491 on Windows' curl 8.21.0 (Schannel): `-s -S --
 - 2026-11-24: Backlog -> Doing. Criteria at claim: 9cafc694 46d4e715 a0b0533f.
 - 2026-11-24: Doing -> Deferred. Still closed under Stewart's 2026-11-18 decision: curl 8.23.0 refuses --proto =ipfs,http with exit 2 exactly as Curl does; reopen only if the target curl accepts it
 - 2026-12-05: Deferred -> Backlog. Re-measure against curl 8.23.0: last measured on 8.22.0 (interactive, Stewart's request)
+- 2026-12-05: Backlog -> Deferred. Not needed: re-measured 2026-12-05 on Windows curl 8.23.0 (Schannel): --proto =ipfs,http and --proto =ipfs both refuse with 'unrecognized protocol' and exit 2, and Curl already does the same
