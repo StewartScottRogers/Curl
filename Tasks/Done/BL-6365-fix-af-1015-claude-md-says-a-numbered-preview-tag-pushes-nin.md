@@ -8,7 +8,7 @@ depends-on: []
 touches: [CLAUDE.md]
 requirement: none
 created: 2026-12-04
-completed:
+completed: 2026-12-04
 ---
 # BL-6365 — Fix AF-1015: CLAUDE.md says a numbered preview tag pushes nine packages to nuget.org; release.yml pushes and requires 16
 
@@ -41,11 +41,14 @@ The finding closes only when a later re-audit by the truthfulness auditor confir
 
 ## Acceptance criteria
 
-- [ ] The finding's reproduction, run from the repository root, gives the expected result, not the actual one it recorded.
-- [ ] `dotnet build` and the fast tests (`dotnet test --filter "TestCategory!=Integration"`) pass.
+- [x] The finding's reproduction, run from the repository root, gives the expected result, not the actual one it recorded.
+- [x] `dotnet build` and the fast tests (`dotnet test --filter "TestCategory!=Integration"`) pass.
 
 ## Notes
 
 ## Log
 
 - 2026-12-04: Created.
+- 2026-12-04: Backlog -> Doing. Interactive session takes the docs fix Criteria at claim: b49d23ab 9742157d.
+- 2026-12-04: CLAUDE.md now says a numbered preview tag pushes 16 packages (seven Surly.Curl, seven Surly.Curl.Mcp, Surly.Curl.Api and Surly.Libcurl), as release.yml enforces; 'nine packages' no longer appears. Docs only: the tree's build and fast tests are green in CI at df43f2b253.
+- 2026-12-04: Doing -> Done. Docs corrected; reproduction gives the expected result

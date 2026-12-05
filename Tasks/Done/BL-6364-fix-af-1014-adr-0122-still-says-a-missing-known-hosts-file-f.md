@@ -8,7 +8,7 @@ depends-on: []
 touches: [Documentation/Planning/Decisions/ADR-0122-scp-and-sftp-offer-each-platform-curls-libssh2-algorithms-and-build-every-libssh2-and-libssh-algorithm.md]
 requirement: none
 created: 2026-12-04
-completed:
+completed: 2026-12-04
 ---
 # BL-6364 — Fix AF-1014: ADR-0122 still says a missing known_hosts file fails with exit 2; the code connects and exits 60 since ADR-1536
 
@@ -41,11 +41,14 @@ The finding closes only when a later re-audit by the truthfulness auditor confir
 
 ## Acceptance criteria
 
-- [ ] The finding's reproduction, run from the repository root, gives the expected result, not the actual one it recorded.
-- [ ] `dotnet build` and the fast tests (`dotnet test --filter "TestCategory!=Integration"`) pass.
+- [x] The finding's reproduction, run from the repository root, gives the expected result, not the actual one it recorded.
+- [x] `dotnet build` and the fast tests (`dotnet test --filter "TestCategory!=Integration"`) pass.
 
 ## Notes
 
 ## Log
 
 - 2026-12-04: Created.
+- 2026-12-04: Backlog -> Doing. Interactive session takes the docs fix Criteria at claim: b49d23ab 9742157d.
+- 2026-12-04: ADR-0122's Status now says the missing known_hosts exit 2 is superseded by ADR-1536, and the Decision sentence no longer quotes the removed message; the reproduction prints 0 and 0. Docs only: the tree's build and fast tests are green in CI at df43f2b253.
+- 2026-12-04: Doing -> Done. Docs corrected; reproduction gives the expected result
