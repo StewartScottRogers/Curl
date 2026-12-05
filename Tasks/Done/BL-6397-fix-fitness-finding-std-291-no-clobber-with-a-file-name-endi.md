@@ -8,7 +8,7 @@ depends-on: []
 touches: [Hosts/Curl/Curl.Console/NoClobberFileName.cs, Hosts/Curl/Curl.Console.UnitTests/NoClobberTrailingDotTests.cs]
 requirement: none
 created: 2026-12-04
-completed:
+completed: 2026-12-05
 ---
 # BL-6397 — Fix fitness finding STD-291: `--no-clobber` with a file name ending in "." numbers it as if it had an extension
 
@@ -36,13 +36,18 @@ The finding, verbatim:
 The `touches` above are the review's "Likely location" files (checked to exist) plus a new test file; widen them as the lane rules allow when the real cause sits elsewhere.
 ## Acceptance criteria
 
-- [ ] the Linux repro lists `a..1`; Windows creates `x..1`.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Hosts/Curl/Curl.Console.UnitTests/NoClobberTrailingDotTests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] the Linux repro lists `a..1`; Windows creates `x..1`.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Hosts/Curl/Curl.Console.UnitTests/NoClobberTrailingDotTests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+Measured 2026-12-05 with System32 curl 8.23.0 on Windows: running `--no-clobber -o x.` twice leaves `x` and `x..1`. Curl now gives the same (a trailing dot is no extension, so `.N` is appended).
+
 
 ## Log
 
 - 2026-12-04: Created.
+- 2026-12-05: Backlog -> Doing. Criteria at claim: 2e48fb16 0939d236 06ae493a efc6e1b7.
+- 2026-12-05: Doing -> Done. a name ending in a dot is numbered name..N as curl 8.23.0
