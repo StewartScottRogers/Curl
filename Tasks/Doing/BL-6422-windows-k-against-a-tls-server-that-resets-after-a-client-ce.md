@@ -31,3 +31,4 @@ Found on 2026-12-05 while doing BL-6390 (700f8e3149). Case: a TLS 1.3 server tha
 ## Log
 
 - 2026-12-05: Created.
+- 2026-12-05: Backlog -> Doing. Criteria at claim: 9959e527 19237229 4fb8d122.
