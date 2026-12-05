@@ -23,9 +23,8 @@ namespace Curl.Console;
 /// </param>
 /// <param name="fileNameEncoding">
 /// The encoding the <c>Content-Disposition</c> name's bytes are read in; <see langword="null" />
-/// for the platform's, as <see cref="ContentDispositionFileName.EncodingFor" /> gives it (the ANSI
-/// code page on Windows; elsewhere UTF-8 that keeps each byte outside a valid sequence as that raw
-/// byte; ADR-0912, ADR-0977).
+/// for the platform's, as <see cref="ContentDispositionFileName.FileNameEncoding" /> gives it (UTF-8
+/// that keeps each byte outside a valid sequence as that raw byte, on every platform; ADR-0977, ADR-1542).
 /// </param>
 /// <remarks>
 /// <para>
@@ -237,7 +236,7 @@ internal sealed class RemoteHeaderNameStream(
     private string? ContentDispositionNameOf(byte[] line) =>
         output.NamedByContentDisposition || statusClass is not (2 or 3)
             ? null
-            : ContentDispositionFileName.Find(line, fileNameEncoding ?? ContentDispositionFileName.EncodingFor(OperatingSystem.IsWindows()));
+            : ContentDispositionFileName.Find(line, fileNameEncoding ?? ContentDispositionFileName.FileNameEncoding);
 
     /// <summary>
     /// Under <c>-L</c>, renames the not yet opened output file after a 3xx response's

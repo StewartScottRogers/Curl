@@ -562,7 +562,7 @@ public sealed class CurlCommandRunnerRemoteNameTests
     public async Task RunAsync_CreateDirectoriesWithoutGivenOutputPaths_UsesTheDiskAndCreatesNothingForABareName()
     {
         server = new ScriptedConnector([Encoding.Latin1.GetBytes(Ok)]);
-        HttpProtocolHandler http = new(server, new BasicAndBearerAuthenticator(CredentialEncoding.ForPlatform(isWindows: false)));
+        HttpProtocolHandler http = new(server, new BasicAndBearerAuthenticator(CredentialEncoding.CommandLineText));
         string[] arguments = ["-sS", "--create-dirs", "-o", "c.txt", Host + "/f.txt"];
         Diagnostics.Arrange("arguments", string.Join(' ', arguments));
         Diagnostics.Arrange("output paths", "none given to the runner");
@@ -601,7 +601,7 @@ public sealed class CurlCommandRunnerRemoteNameTests
     private async Task<int> RunAsync(string[] responses, bool runsOnWindows, params string[] arguments)
     {
         server = new ScriptedConnector(responses.Select(Encoding.Latin1.GetBytes));
-        HttpProtocolHandler http = new(server, new BasicAndBearerAuthenticator(CredentialEncoding.ForPlatform(isWindows: false)));
+        HttpProtocolHandler http = new(server, new BasicAndBearerAuthenticator(CredentialEncoding.CommandLineText));
         Diagnostics.Arrange("arguments", string.Join(' ', arguments));
         Diagnostics.Arrange("scripted responses", Lf(string.Join(" | ", responses)));
         Diagnostics.Arrange("runs on Windows", runsOnWindows);

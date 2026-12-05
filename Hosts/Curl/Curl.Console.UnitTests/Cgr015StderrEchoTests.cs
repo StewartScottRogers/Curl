@@ -1,5 +1,4 @@
 using System.Text;
-using Curl.Authentication;
 using Curl.Core;
 using Curl.Engine;
 using Curl.Protocol.Abstractions;
@@ -7,10 +6,9 @@ using Curl.Protocol.Abstractions;
 namespace Curl.Console;
 
 /// <summary>
-/// CGR-015 part 1b (BL-3893, ADR-0840): on Windows the reference curl echoes a refused argument to standard
-/// error in the system ANSI code page it read it in (<c>--sélent</c> as E9), while a refused config file line
-/// keeps the file's UTF-8 bytes. The tests compare against <see cref="CredentialEncoding.ForPlatform" />,
-/// Windows-1252 on a host that names no ANSI code page, so they pass on every host.
+/// CGR-015 part 1b (BL-3893) as ADR-1542 settles it: Windows' own curl 8.23.0, a Unicode build, echoes a refused
+/// argument to standard error in UTF-8 (<c>curl --日本</c> prints <c>e6 97 a5 e6 9c ac</c>, measured 2026-12-04), as
+/// the Linux build does, and a refused config file line keeps the file's UTF-8 bytes.
 /// </summary>
 [TestClass]
 public sealed class Cgr015StderrEchoTests
@@ -18,14 +16,11 @@ public sealed class Cgr015StderrEchoTests
     private const string UnknownOptionLine = "curl: option --sélent: is unknown";
 
     [TestMethod]
-    public async Task RunAsync_UnknownOptionOnWindows_EchoesItInTheAnsiCodePage()
+    public async Task RunAsync_UnknownOptionOnWindows_EchoesItAsUtf8()
     {
         byte[] standardError = await RunUnknownOptionAsync(runsOnWindows: true);
 
-        Assert.IsTrue(
-            Contains(standardError, CredentialEncoding.ForPlatform(isWindows: true).GetBytes(UnknownOptionLine)),
-            Convert.ToHexString(standardError));
-        Assert.IsFalse(Contains(standardError, Encoding.UTF8.GetBytes("é")), Convert.ToHexString(standardError));
+        Assert.IsTrue(Contains(standardError, Encoding.UTF8.GetBytes(UnknownOptionLine)), Convert.ToHexString(standardError));
     }
 
     [TestMethod]

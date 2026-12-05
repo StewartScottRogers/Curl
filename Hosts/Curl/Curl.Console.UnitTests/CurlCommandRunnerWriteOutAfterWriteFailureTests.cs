@@ -119,7 +119,7 @@ public sealed class CurlCommandRunnerWriteOutAfterWriteFailureTests
         Diagnostics.Arrange("scripted HTTP response (CRLF shown as LF)", Lf(Ok));
         return RunAsync(
             standardOutput,
-            new HttpProtocolHandler(server, new BasicAndBearerAuthenticator(CredentialEncoding.ForPlatform(isWindows: false))),
+            new HttpProtocolHandler(server, new BasicAndBearerAuthenticator(CredentialEncoding.CommandLineText)),
             arguments);
     }
 

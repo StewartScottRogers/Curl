@@ -904,7 +904,7 @@ public sealed class CurlCommandRunnerRetryTests
     /// <paramref name="server" />, on <see cref="clock" />.
     /// </summary>
     private Task<int> RunAsync(ScriptedConnector server, bool writesProgressMeter, params string[] arguments) =>
-        RunAsync(new HttpProtocolHandler(server, new BasicAndBearerAuthenticator(CredentialEncoding.ForPlatform(isWindows: false))), writesProgressMeter, arguments);
+        RunAsync(new HttpProtocolHandler(server, new BasicAndBearerAuthenticator(CredentialEncoding.CommandLineText)), writesProgressMeter, arguments);
 
     /// <summary>
     /// Runs <paramref name="arguments" /> with <paramref name="handler" />, on <see cref="clock" />.

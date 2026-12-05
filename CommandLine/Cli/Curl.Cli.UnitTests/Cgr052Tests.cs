@@ -3,41 +3,21 @@ using System.Text;
 namespace Curl.Cli;
 
 /// <summary>
-/// Pins CGR-052 (BL-3581): curl 8.22.0's Windows build sends the user name and password a UTF-8
-/// <c>-K</c> file writes raw in a <c>url</c> as the file's own bytes (<c>Basic w6k64oKs</c> for
-/// <c>url = "http://é:€@127.0.0.1:20581/a"</c>, measured), so the parsed URL's user information must
-/// encode back into those bytes in the ANSI code page; the rest of the URL is left as read.
+/// Pins CGR-052 (BL-3581) as ADR-1542 settles it: a UTF-8 <c>-K</c> file's <c>url</c> with user information
+/// written raw keeps its text on every platform, since Windows' own curl is a Unicode build whose config file
+/// bytes are UTF-8 text; the request side sends that text as UTF-8, the file's own bytes.
 /// </summary>
 [TestClass]
 public sealed class Cgr052Tests
 {
     [TestMethod]
-    public void Parse_ConfigFileUrlWithUtf8UserInformationOnWindows_UserInformationEncodesToTheFileBytes()
+    [DataRow(true)]
+    [DataRow(false)]
+    public void Parse_ConfigFileUrlWithUtf8UserInformation_KeepsTheUrl(bool isWindows)
     {
-        CommandLineOptions options = ParseConfigFile("url = \"http://é:€@127.0.0.1/a\"\n", isWindows: true);
+        CommandLineOptions options = ParseConfigFile("url = \"http://é:€@127.0.0.1/a\"\n", isWindows);
 
-        string url = options.Urls.Single();
-        Assert.EndsWith("@127.0.0.1/a", url);
-        CollectionAssert.AreEqual(new byte[] { 0xC3, 0xA9, 0x3A, 0xE2, 0x82, 0xAC }, options.ConfigFileWireTextEncoding!.GetBytes(url["http://".Length..url.IndexOf('@')]));
-    }
-
-    [TestMethod]
-    public void Parse_ConfigFileUrlWithoutSchemeOnWindows_RespellsTheUserInformation()
-    {
-        CommandLineOptions options = ParseConfigFile("url = \"é@h/a\"\n", isWindows: true);
-
-        Assert.AreEqual("Ã©@h/a", options.Urls.Single());
-    }
-
-    [TestMethod]
-    [DataRow("http://h/é@b")]
-    [DataRow("http://h?é@b")]
-    [DataRow("http://h#é@b")]
-    public void Parse_ConfigFileUrlWithNoUserInformationOnWindows_KeepsTheUrl(string url)
-    {
-        CommandLineOptions options = ParseConfigFile("url = \"" + url + "\"\n", isWindows: true);
-
-        Assert.AreEqual(url, options.Urls.Single());
+        Assert.AreEqual("http://é:€@127.0.0.1/a", options.Urls.Single());
     }
 
     [TestMethod]

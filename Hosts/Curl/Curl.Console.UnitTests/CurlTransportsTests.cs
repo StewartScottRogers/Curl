@@ -122,14 +122,14 @@ public sealed class CurlTransportsTests
     }
 
     [TestMethod]
-    public void CreateTransports_TunnelOptionsCredentialEncoding_IsForPlatform()
+    public void CreateTransports_TunnelOptionsCredentialEncoding_IsCommandLineText()
     {
         CurlTransports transports = EngineComposition.CreateTransports(EasyOptionsFromCommandLine.ToolOptionsOf(NoOptions()), EasyOptionsFromCommandLine.NetworkOf(NoOptions()), EasyOptionsFromCommandLine.TlsOf(NoOptions()), EasyOptionsFromCommandLine.HttpOf(NoOptions()), EasyOptionsFromCommandLine.ProxyOf(NoOptions()), EasyOptionsFromCommandLine.AuthenticationOf(NoOptions()));
-        bool isForPlatform = Equals(CredentialEncoding.ForPlatform(OperatingSystem.IsWindows()), transports.ProxyTunnelOptions.CredentialEncoding);
-        Diagnostics.Act("credential encoding is the platform's", isForPlatform);
+        bool isCommandLineText = Equals(CredentialEncoding.CommandLineText, transports.ProxyTunnelOptions.CredentialEncoding);
+        Diagnostics.Act("credential encoding is the command-line text encoding", isCommandLineText);
 
-        Diagnostics.Assert("credential encoding is the platform's", true, isForPlatform);
-        Assert.AreEqual(CredentialEncoding.ForPlatform(OperatingSystem.IsWindows()), transports.ProxyTunnelOptions.CredentialEncoding);
+        Diagnostics.Assert("credential encoding is the command-line text encoding", true, isCommandLineText);
+        Assert.AreEqual(CredentialEncoding.CommandLineText, transports.ProxyTunnelOptions.CredentialEncoding);
     }
 
     [TestMethod]

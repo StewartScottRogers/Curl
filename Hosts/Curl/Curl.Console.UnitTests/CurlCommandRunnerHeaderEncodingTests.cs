@@ -9,7 +9,7 @@ namespace Curl.Console;
 
 /// <summary>
 /// Pins that the runner sends <c>-H</c> text in the encoding
-/// <see cref="CredentialEncoding.ForPlatform" /> gives for the platform it runs on (ADR-0067),
+/// <see cref="CredentialEncoding.CommandLineText" /> gives for the platform it runs on (ADR-0067),
 /// through the production HTTP handler over a <see cref="ScriptedConnector" />.
 /// </summary>
 [TestClass]
@@ -27,7 +27,7 @@ public sealed class CurlCommandRunnerHeaderEncodingTests
     public async Task RunAsync_NonAsciiHeader_SendsItInThePlatformEncoding(bool runsOnWindows)
     {
         ScriptedConnector server = new([Encoding.Latin1.GetBytes("HTTP/1.1 200 OK\r\nContent-Length: 0\r\n\r\n")]);
-        byte[] expected = [.. "X-A: "u8, .. CredentialEncoding.ForPlatform(runsOnWindows).GetBytes("é€"), .. "\r\n"u8];
+        byte[] expected = [.. "X-A: "u8, .. CredentialEncoding.CommandLineText.GetBytes("é€"), .. "\r\n"u8];
 
         Diagnostics.Arrange("command line", "curl -sS -H \"X-A: é€\" " + Url);
         Diagnostics.Arrange("runs on Windows", runsOnWindows);

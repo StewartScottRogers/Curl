@@ -106,7 +106,7 @@ public sealed class CurlCommandRunnerStandardOutputDashTests
     private Task<int> RunHttpAsync(params string[] arguments)
     {
         ScriptedConnector server = new([Encoding.Latin1.GetBytes(Ok)]);
-        HttpProtocolHandler http = new(server, new BasicAndBearerAuthenticator(CredentialEncoding.ForPlatform(isWindows: false)));
+        HttpProtocolHandler http = new(server, new BasicAndBearerAuthenticator(CredentialEncoding.CommandLineText));
         Diagnostics.Bytes("scripted response", Encoding.Latin1.GetBytes(Ok));
 
         return RunAsync(new ProtocolDispatcher([http]), arguments);

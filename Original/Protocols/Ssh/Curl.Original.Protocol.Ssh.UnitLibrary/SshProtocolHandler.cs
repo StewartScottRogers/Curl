@@ -76,7 +76,7 @@ public sealed class SshProtocolHandler : IProtocolHandler
     /// </param>
     /// <param name="credentialEncoding">
     /// How the user name, password and <c>--pass</c> become bytes: ADR-0022's
-    /// <c>CredentialEncoding.ForPlatform</c>.
+    /// <c>CredentialEncoding.CommandLineText</c>.
     /// </param>
     /// <exception cref="ArgumentNullException">An argument is <see langword="null" />.</exception>
     public SshProtocolHandler(IConnector connector, IFileSystem fileSystem, SshAlgorithmPreferences preferences, Encoding credentialEncoding)

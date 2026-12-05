@@ -294,9 +294,9 @@ public static partial class CommandLineOptionTable
         CommandLineOption.Text("request", 'X', (options, method) => options.RequestMethod = AsRawWireText(options, method)),
         CommandLineOption.Value("header", 'H', AddHeaders),
         CommandLineOption.Value("proxy-header", null, AddProxyHeaders),
-        CommandLineOption.Value("user-agent", 'A', AcceptingEmpty((options, userAgent) => options.UserAgent = options.AsWireText(userAgent))),
-        CommandLineOption.Value("referer", 'e', AcceptingEmpty((options, referer) => SetReferer(options, options.AsWireText(referer)))),
-        CommandLineOption.Value("cookie", 'b', AcceptingEmpty((options, cookie) => options.AddCookie(cookie.Contains('=') && options.ReadingConfigFile && !(options.ReadsArgumentsAsUtf8 && options.ReadingUtf8ConfigFile) ? AsRawWireText(options, cookie) : cookie))),
+        CommandLineOption.Value("user-agent", 'A', AcceptingEmpty((options, userAgent) => options.UserAgent = userAgent)),
+        CommandLineOption.Value("referer", 'e', AcceptingEmpty((options, referer) => SetReferer(options, referer))),
+        CommandLineOption.Value("cookie", 'b', AcceptingEmpty((options, cookie) => options.AddCookie(cookie))),
         CommandLineOption.Text("cookie-jar", 'c', (options, file) => options.CookieJar = file),
         CommandLineOption.NegatableFlag("junk-session-cookies", 'j', (options, on) => options.JunkSessionCookies = on),
         CommandLineOption.NegatableFlag("follow", null, SetFollow),
@@ -833,23 +833,23 @@ public static partial class CommandLineOptionTable
 
     /// <summary>
     /// Hands <paramref name="append"/> the bytes of <paramref name="value"/> (<see cref="CommandLineOptions.CommandLineTextBytes"/>)
-    /// and its <see cref="CommandLineOptions.TypedTextAsUtf8Bytes"/>, or, when it starts with <c>@</c>, the unchanged
-    /// bytes of the file it names as both, standard input for <c>@-</c> read in Windows text mode when
+    /// or, when it starts with <c>@</c>, the unchanged
+    /// bytes of the file it names, standard input for <c>@-</c> read in Windows text mode when
     /// <paramref name="readsStandardInputAsText"/> (<see cref="WindowsTextModeInput"/>). A file that cannot be read is
     /// refused with <see cref="CommandLineRefusal.DataFileUnreadable"/> and nothing is appended.
     /// </summary>
-    private static CommandLineRefusal? AppendTextOrFileBytes(CommandLineOptions options, string value, string spelledOption, IDataFileReader dataFileReader, bool readsStandardInputAsText, Action<byte[], byte[]> append)
+    private static CommandLineRefusal? AppendTextOrFileBytes(CommandLineOptions options, string value, string spelledOption, IDataFileReader dataFileReader, bool readsStandardInputAsText, Action<byte[]> append)
     {
         if (!value.StartsWith('@'))
         {
-            append(options.CommandLineTextBytes(value), options.TypedTextAsUtf8Bytes(value));
+            append(options.CommandLineTextBytes(value));
             return null;
         }
 
         CommandLineRefusal? refusal = ReadAtFile(options, value[1..], spelledOption, dataFileReader, readsStandardInputAsText, false, out byte[] contents);
         if (refusal is null)
         {
-            append(contents, contents);
+            append(contents);
         }
 
         return refusal;
@@ -879,26 +879,7 @@ public static partial class CommandLineOptionTable
             ? CommandLineRefusal.BlankArgument(spelledOption)
             : value[0] == '@'
                 ? AddUrlsFromFile(options, value[1..], spelledOption, dataFileReader)
-                : options.AddUrl(WithAuthorityAsWireText(options, value), spelledOption);
-
-    /// <summary>
-    /// <paramref name="url"/> with its authority (user information, host and port) re-spelled by
-    /// <see cref="CommandLineOptions.AsWireText"/>, so a user name, password or host written raw in a
-    /// UTF-8 <c>-K</c> file goes out as the file's own bytes, as curl 8.22.0's Windows build sends them:
-    /// <c>Basic w6k64oKs</c> for <c>é:€@</c> (CGR-052, ADR-0910) and <c>xn--14-ria7423a</c> for the
-    /// host <c>ü</c>, its UTF-8 bytes read as Windows-1252 (CGR-059, BL-3956); the path and the rest are
-    /// left as they are.
-    /// </summary>
-    /// <param name="options">The options, which say whether a UTF-8 config file is being read.</param>
-    /// <param name="url">The <c>--url</c> value.</param>
-    /// <returns>The URL to add.</returns>
-    private static string WithAuthorityAsWireText(CommandLineOptions options, string url)
-    {
-        int schemeEnd = url.IndexOf("://", StringComparison.Ordinal);
-        int authorityStart = schemeEnd < 0 ? 0 : schemeEnd + 3;
-        int authorityLength = url.AsSpan(authorityStart).IndexOfAny('/', '?', '#') is var end and >= 0 ? end : url.Length - authorityStart;
-        return url[..authorityStart] + options.AsWireText(url.Substring(authorityStart, authorityLength)) + url[(authorityStart + authorityLength)..];
-    }
+                : options.AddUrl(value, spelledOption);
 
     /// <summary>
     /// Adds every URL in the file a <c>--url @file</c> value names, or standard input for <c>@-</c>, one
@@ -1034,39 +1015,16 @@ public static partial class CommandLineOptionTable
     /// instead, as curl 8.21.0 does.
     /// </summary>
     /// <summary>
-    /// <paramref name="value"/> as the request side must hold a <c>-b</c> cookie string or <c>-X</c> method
+    /// <paramref name="value"/> as the request side must hold a <c>-X</c> method
     /// to send it as curl 8.22.0 does: while a config file is read, re-spelled one character per byte of
     /// the file's own bytes, since the request side writes those values one character per byte
-    /// (Latin-1) and curl sends a config file's bytes unchanged (CGR-020, BL-3549); otherwise, on Windows, with each
-    /// escaped byte given as that byte's one character, and elsewhere unchanged: the escape
+    /// (Latin-1) and curl sends a config file's bytes unchanged (CGR-020, BL-3549); otherwise unchanged, on every platform (ADR-1542): the escape
     /// (<see cref="InvalidUtf8ByteEscape"/>) is kept for the request head's encoding of command-line text, which
     /// gives it back as its byte, so <c>-X $'G\xffT'</c> sends the byte FF as curl 8.18.0 does on Linux
-    /// (CGR-016, BL-3902). A command-line <c>-b</c> string is not passed here and keeps the escape likewise (BL-3545).
+    /// (CGR-016, BL-3902). A <c>-b</c> string keeps its text likewise (BL-3545).
     /// </summary>
     private static string AsRawWireText(CommandLineOptions options, string value) =>
-        options.ReadingConfigFile
-            ? Encoding.Latin1.GetString((options.ReadingConfigFileAsWireText ? options.ConfigFileWireTextEncoding! : Encoding.UTF8).GetBytes(value))
-            : options.ReadsArgumentsAsUtf8
-                ? value
-                : WithEscapedBytesAsCharacters(value);
-
-    /// <summary>
-    /// <paramref name="value"/> with each lone surrogate U+DC80 to U+DCFF, an argument byte that was not
-    /// valid UTF-8 (<see cref="InvalidUtf8ByteEscape"/>), replaced by the character U+0080 to U+00FF
-    /// whose Latin-1 byte it stands for; a surrogate that ends a valid pair is kept.
-    /// </summary>
-    private static string WithEscapedBytesAsCharacters(string value) =>
-        string.Create(value.Length, value, static (characters, text) =>
-        {
-            for (int index = 0; index < text.Length; index++)
-            {
-                characters[index] = IsEscapedByte(text, index) ? (char)(text[index] - 0xDC00) : text[index];
-            }
-        });
-
-    /// <summary>Whether the character at <paramref name="index"/> is a lone surrogate U+DC80 to U+DCFF.</summary>
-    private static bool IsEscapedByte(string text, int index) =>
-        text[index] is >= '\uDC80' and <= '\uDCFF' && (index == 0 || !char.IsHighSurrogate(text[index - 1]));
+        options.ReadingConfigFile ? Encoding.Latin1.GetString(InvalidUtf8ByteEscape.Encoding.GetBytes(value)) : value;
 
     private static CommandLineRefusal? AddProxyHeaders(CommandLineOptions options, string value, string spelledOption, Func<string, bool> pathExists, IDataFileReader dataFileReader) =>
         AddHeaderValue(options, value, spelledOption, dataFileReader, CommandLineWarning.ProxyHeaderDoesNotLookLikeAHeader, options.AddProxyHeader);
@@ -1091,14 +1049,14 @@ public static partial class CommandLineOptionTable
                 options.AddWarningLinesUnlessSilent([notAHeaderWarning(value)]);
             }
 
-            addHeader(options.AsWireText(value));
+            addHeader(value);
             return null;
         }
 
         CommandLineRefusal? refusal = ReadAtFile(options, value[1..], spelledOption, dataFileReader, true, true, out byte[] contents);
         if (refusal is null)
         {
-            AddHeaderFileLines(HeaderFileText.Read(contents, options.ConfigFileWireTextEncoding), addHeader);
+            AddHeaderFileLines(HeaderFileText.Read(contents), addHeader);
         }
 
         return refusal;
@@ -1186,7 +1144,7 @@ public static partial class CommandLineOptionTable
     {
         if (!value.StartsWith('@'))
         {
-            options.WriteOut = options.AsWireText(value);
+            options.WriteOut = value;
             return null;
         }
 
@@ -1204,29 +1162,23 @@ public static partial class CommandLineOptionTable
             return null;
         }
 
-        options.WriteOut = WriteOutFileTemplate(RemoveLineBreaksAndNuls(contents), options.ConfigFileWireTextEncoding);
+        options.WriteOut = WriteOutFileTemplate(RemoveLineBreaksAndNuls(contents));
         return null;
     }
 
     /// <summary>
     /// The text of a <c>-w @file</c> template whose bytes the write-out renderer gives back unchanged,
-    /// as curl writes the file's bytes raw (BL-3862): with a <paramref name="wireEncoding"/>, the bytes
-    /// spelled in it, one character per byte sequence, as <see cref="ConfigFileWireText.Respell"/> spells
-    /// UTF-8 text; otherwise, or when that encoding cannot carry them unaltered, the bytes read as UTF-8
+    /// as curl writes the file's bytes raw (BL-3862): the bytes read as UTF-8
     /// with each byte that is not valid UTF-8 kept as its <see cref="InvalidUtf8ByteEscape"/> surrogate.
     /// </summary>
     /// <param name="templateBytes">The file's bytes, line breaks and NULs removed.</param>
-    /// <param name="wireEncoding">The encoding the renderer writes text in on Windows; <see langword="null"/> elsewhere.</param>
     /// <returns>The template text.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="templateBytes"/> is <see langword="null"/>.</exception>
-    public static string WriteOutFileTemplate(byte[] templateBytes, Encoding? wireEncoding)
+    public static string WriteOutFileTemplate(byte[] templateBytes)
     {
         ArgumentNullException.ThrowIfNull(templateBytes);
 
-        string? respelled = wireEncoding?.GetString(templateBytes);
-        return respelled is not null && wireEncoding!.GetBytes(respelled).AsSpan().SequenceEqual(templateBytes)
-            ? respelled
-            : InvalidUtf8ByteEscape.Decode(templateBytes);
+        return InvalidUtf8ByteEscape.Decode(templateBytes);
     }
 
     private static byte[] RemoveLineBreaksAndNuls(byte[] contents) =>

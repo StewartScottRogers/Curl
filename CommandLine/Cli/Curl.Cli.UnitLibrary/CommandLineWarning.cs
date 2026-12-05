@@ -317,8 +317,8 @@ public static class CommandLineWarning
     /// U+2000-U+203F, such as a dash or a smart quote pasted from a document, before it uses the value
     /// as given: <c>Warning: The argument '&lt;value&gt;' starts with a Unicode character. Maybe ASCII was
     /// intended?</c>, wrapped at 79 columns as curl wraps its warnings. From <c>has_leading_unicode</c>
-    /// and <c>getparameter</c> in curl 8.21.0's <c>src/tool_getparam.c</c>; the Windows Schannel build
-    /// reads its arguments in the ANSI code page and never prints it (measured 2026-10-02, BL-1224).
+    /// and <c>getparameter</c> in curl 8.21.0's <c>src/tool_getparam.c</c>; Windows' own curl 8.23.0, a Unicode
+    /// build, prints it too (measured 2026-12-04, ADR-1542).
     /// </summary>
     /// <param name="value">The value exactly as given.</param>
     /// <returns>The warning's lines.</returns>

@@ -31,7 +31,7 @@ public sealed class Smb823Tests
     public async Task RunAsync_SmbUrl_ExitsOneNamingTheProtocolAsNotSupported(string scheme)
     {
         ScriptedConnector server = new([]);
-        HttpProtocolHandler http = new(server, new BasicAndBearerAuthenticator(CredentialEncoding.ForPlatform(isWindows: false)));
+        HttpProtocolHandler http = new(server, new BasicAndBearerAuthenticator(CredentialEncoding.CommandLineText));
         Diagnostics.Arrange("scheme", scheme);
 
         int exitCode = await new CurlCommandRunner(

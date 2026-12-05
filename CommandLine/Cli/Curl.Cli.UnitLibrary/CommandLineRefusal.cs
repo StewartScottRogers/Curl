@@ -98,7 +98,7 @@ public sealed class CommandLineRefusal
     /// <see langword="true"/> when <see cref="StandardErrorLines"/> echo a config file's text, which curl
     /// writes as the file's bytes (UTF-8): a refused config file line
     /// (<see cref="ConfigFileOptionRefused"/>). <see langword="false"/> when they echo only command-line
-    /// text, which curl on Windows writes in the system ANSI code page it read that text in (ADR-0840, BL-3893).
+    /// text, which curl writes as UTF-8 on every platform (ADR-1542).
     /// </summary>
     public bool EchoesConfigFileText { get; }
 

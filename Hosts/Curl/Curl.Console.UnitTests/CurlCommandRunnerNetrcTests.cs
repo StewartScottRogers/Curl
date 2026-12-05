@@ -759,7 +759,7 @@ public sealed class CurlCommandRunnerNetrcTests
     }
 
     private static HttpProtocolHandler HttpOver(ScriptedConnector server) =>
-        new(server, new BasicAndBearerAuthenticator(CredentialEncoding.ForPlatform(isWindows: false)));
+        new(server, new BasicAndBearerAuthenticator(CredentialEncoding.CommandLineText));
 
     private void SetHome(string? home)
     {

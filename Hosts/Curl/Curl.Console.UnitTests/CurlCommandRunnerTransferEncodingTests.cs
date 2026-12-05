@@ -160,7 +160,7 @@ public sealed class CurlCommandRunnerTransferEncodingTests
     private async Task<int> RunAsync(byte[] response, params string[] arguments)
     {
         server = new ScriptedConnector([response]);
-        HttpProtocolHandler http = new(server, new BasicAndBearerAuthenticator(CredentialEncoding.ForPlatform(isWindows: false)));
+        HttpProtocolHandler http = new(server, new BasicAndBearerAuthenticator(CredentialEncoding.CommandLineText));
         Diagnostics.Arrange("arguments", string.Join(' ', arguments));
         Diagnostics.Bytes("scripted response", response);
 

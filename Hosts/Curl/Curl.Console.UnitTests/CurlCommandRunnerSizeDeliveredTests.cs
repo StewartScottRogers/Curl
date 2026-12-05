@@ -131,7 +131,7 @@ public sealed class CurlCommandRunnerSizeDeliveredTests
     private async Task<int> RunAsync(byte[] response, params string[] arguments)
     {
         ScriptedConnector server = new([response]);
-        HttpProtocolHandler http = new(server, new BasicAndBearerAuthenticator(CredentialEncoding.ForPlatform(isWindows: false)));
+        HttpProtocolHandler http = new(server, new BasicAndBearerAuthenticator(CredentialEncoding.CommandLineText));
         Diagnostics.Arrange("arguments", string.Join(' ', arguments));
         Diagnostics.Arrange("connector script", "one canned response, then close");
         Diagnostics.Bytes("scripted response", response);

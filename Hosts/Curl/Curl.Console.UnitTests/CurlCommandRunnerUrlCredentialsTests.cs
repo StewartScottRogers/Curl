@@ -155,7 +155,7 @@ public sealed class CurlCommandRunnerUrlCredentialsTests
     }
 
     private static HttpProtocolHandler HttpOver(ScriptedConnector server) =>
-        new(server, new BasicAndBearerAuthenticator(CredentialEncoding.ForPlatform(isWindows: false)));
+        new(server, new BasicAndBearerAuthenticator(CredentialEncoding.CommandLineText));
 
     private static string Normalized(string text) => text.Replace("\r\n", "\n", StringComparison.Ordinal);
 

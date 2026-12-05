@@ -29,9 +29,9 @@ public sealed class EngineCompositionProxyTests
         Diagnostics.Assert(
             "command-line text is in the platform's credential encoding",
             true,
-            CredentialEncoding.ForPlatform(OperatingSystem.IsWindows()).CodePage == options.CommandLineTextEncoding.CodePage);
+            CredentialEncoding.CommandLineText.CodePage == options.CommandLineTextEncoding.CodePage);
         Assert.AreEqual(
-            CredentialEncoding.ForPlatform(OperatingSystem.IsWindows()).CodePage,
+            CredentialEncoding.CommandLineText.CodePage,
             options.CommandLineTextEncoding.CodePage);
     }
 

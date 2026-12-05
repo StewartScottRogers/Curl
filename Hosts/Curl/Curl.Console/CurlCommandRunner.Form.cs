@@ -15,7 +15,7 @@ internal sealed partial class CurlCommandRunner
     private readonly MultipartFormBodyBuilder formBodyBuilder = formBodyBuilder
         ?? new MultipartFormBodyBuilder(
             new PhysicalFileSystem(),
-            CredentialEncoding.ForPlatform(runsOnWindows),
+            CredentialEncoding.CommandLineText,
             MultipartBoundary.CreateRandom,
             standardInput)
         {

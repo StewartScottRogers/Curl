@@ -158,7 +158,7 @@ internal sealed partial class CurlCommandRunner
         byte[] etag = [.. read.ToArray().Where(value => value is not ((byte)'\r' or (byte)'\n'))];
         return etag.Length == 0
             ? EmptyIfNoneMatchHeader
-            : "If-None-Match: " + CredentialEncoding.ForPlatform(runsOnWindows).GetString(etag);
+            : "If-None-Match: " + CredentialEncoding.CommandLineText.GetString(etag);
     }
 
     /// <summary>

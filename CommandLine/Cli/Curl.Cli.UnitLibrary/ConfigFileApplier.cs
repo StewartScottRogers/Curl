@@ -52,7 +52,7 @@ internal static class ConfigFileApplier
         contents = ConfigFileSyntax.TextModeContents(contents, options.ActsAsWindowsSchannelBuild);
         int readableLength = ConfigFileSyntax.ReadableLength(contents);
         options.OpenConfigFileCount++;
-        CommandLineRefusal? refusal = ApplyLines(options, shownName, contents[..readableLength], spelledOption, pathExists, dataFileReader);
+        CommandLineRefusal? refusal = ApplyEachLine(options, shownName, contents[..readableLength], spelledOption, pathExists, dataFileReader);
         options.OpenConfigFileCount--;
         return refusal ?? RefusalForUnreadableLine(options, path, spelledOption, readableLength < contents.Length);
     }
@@ -109,7 +109,6 @@ internal static class ConfigFileApplier
 
     private static void ApplyDefaultFileLines(CommandLineOptions options, string path, byte[] contents, Func<string, bool> pathExists, IDataFileReader dataFileReader)
     {
-        options.ReadingConfigFileAsWireText = ReadsAsWireText(options, contents);
         int readableLength = ConfigFileSyntax.ReadableLength(contents);
         foreach (ConfigFileLine line in ReadLines(options, path, contents[..readableLength]))
         {
@@ -118,12 +117,10 @@ internal static class ConfigFileApplier
             if (lineRefusal is not null)
             {
                 options.AddErrorLines(CommandLineRefusal.ConfigFileLineErrorLines(path, line.Number, line.Option, lineRefusal, options.ErrorsHidden));
-                options.ReadingConfigFileAsWireText = false;
                 return;
             }
         }
 
-        options.ReadingConfigFileAsWireText = false;
         if (readableLength < contents.Length)
         {
             options.AddErrorLines(CommandLineRefusal.ConfigFileUnreadableLines(path, options.ErrorsHidden, WrappedMessage.TerminalColumns(options.ReadEnvironmentVariable("COLUMNS"))));
@@ -133,31 +130,12 @@ internal static class ConfigFileApplier
         options.DefaultConfigFile = path;
     }
 
-    /// <summary>
-    /// Whether a file's bytes are read in <see cref="CommandLineOptions.ConfigFileWireTextEncoding"/>
-    /// rather than UTF-8: on Windows, when they are not valid UTF-8. curl 8.21.0's Windows build uses a
-    /// config file's bytes raw, so a file written in the ANSI code page (<c>93 host:fake 94</c>) sends
-    /// those bytes, with no leading-Unicode warning; reading the file in the code page the request side
-    /// encodes in gives them back unchanged (BL-1973, upstream test470).
-    /// </summary>
-    private static bool ReadsAsWireText(CommandLineOptions options, byte[] contents) =>
-        options.ConfigFileWireTextEncoding is not null && !System.Text.Unicode.Utf8.IsValid(contents);
-
     private static IReadOnlyList<ConfigFileLine> ReadLines(CommandLineOptions options, string shownName, byte[] contents) =>
         ConfigFileSyntax.ReadLines(
             shownName,
             contents,
-            options.ReadingConfigFileAsWireText ? options.ConfigFileWireTextEncoding! : System.Text.Encoding.UTF8,
+            InvalidUtf8ByteEscape.Encoding,
             WrappedMessage.TerminalColumns(options.ReadEnvironmentVariable("COLUMNS")));
-
-    private static CommandLineRefusal? ApplyLines(CommandLineOptions options, string shownName, byte[] contents, string spelledOption, Func<string, bool> pathExists, IDataFileReader dataFileReader)
-    {
-        bool enclosingFileAsWireText = options.ReadingConfigFileAsWireText;
-        options.ReadingConfigFileAsWireText = ReadsAsWireText(options, contents);
-        CommandLineRefusal? refusal = ApplyEachLine(options, shownName, contents, spelledOption, pathExists, dataFileReader);
-        options.ReadingConfigFileAsWireText = enclosingFileAsWireText;
-        return refusal;
-    }
 
     private static CommandLineRefusal? ApplyEachLine(CommandLineOptions options, string shownName, byte[] contents, string spelledOption, Func<string, bool> pathExists, IDataFileReader dataFileReader)
     {

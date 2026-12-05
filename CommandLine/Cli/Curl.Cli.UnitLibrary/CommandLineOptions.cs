@@ -77,55 +77,6 @@ public sealed class CommandLineOptions
     internal bool ReadingConfigFile { get => globals.ReadingConfigFile; set => globals.ReadingConfigFile = value; }
 
     /// <summary>
-    /// <see langword="true"/> while the config file being read is read in <see cref="ConfigFileWireTextEncoding"/>
-    /// rather than UTF-8, because on Windows its bytes are not valid UTF-8: its values already hold the
-    /// file's bytes as the request side encodes them, and are not read as UTF-8 (BL-1973).
-    /// </summary>
-    internal bool ReadingConfigFileAsWireText { get => globals.ReadingConfigFileAsWireText; set => globals.ReadingConfigFileAsWireText = value; }
-
-    /// <summary><see langword="true"/> while a line of a config file read as UTF-8 is applied.</summary>
-    internal bool ReadingUtf8ConfigFile => ReadingConfigFile && !ReadingConfigFileAsWireText;
-
-    /// <summary>
-    /// <see langword="true"/> while <see cref="CommandLineParser"/> applies an <c>--expand-</c> value whose
-    /// first byte came from a variable's content rather than from the argument as typed: those bytes are
-    /// read as UTF-8 on every platform, so curl 8.21.0's leading-Unicode check sees them as UTF-8 even on
-    /// the Windows build, whose typed arguments are in the ANSI code page (BL-1814, upstream test268).
-    /// </summary>
-    internal bool ApplyingValueLedByVariableBytes { get => globals.ApplyingValueLedByVariableBytes; set => globals.ApplyingValueLedByVariableBytes = value; }
-
-    /// <summary>
-    /// <see langword="true"/> while <see cref="CommandLineParser"/> applies an <c>--expand-</c> value in which a
-    /// variable reference was replaced: its text stands for bytes, some from a variable, not only typed characters.
-    /// </summary>
-    internal bool ApplyingExpandedValue { get => globals.ApplyingExpandedValue; set => globals.ApplyingExpandedValue = value; }
-
-    /// <summary>
-    /// <paramref name="value"/> as curl 8.21.0's leading-Unicode check reads it: while <see cref="ApplyingValueLedByVariableBytes"/>,
-    /// the value's bytes (<see cref="CommandLineTextBytes"/>) read as UTF-8 (BL-1814, BL-3848); otherwise unchanged.
-    /// </summary>
-    /// <param name="value">An option value as parsed.</param>
-    /// <returns>The text the check reads.</returns>
-    internal string ValueReadForLeadingUnicodeCheck(string value) =>
-        ApplyingValueLedByVariableBytes ? InvalidUtf8ByteEscape.Decode(CommandLineTextBytes(value)) : value;
-
-    /// <summary>
-    /// The encoding the request side sends header text in, when it is not the UTF-8 a config file is
-    /// written in: the ANSI code page on Windows (<see cref="ConfigFileWireText"/>); otherwise <see langword="null"/>.
-    /// </summary>
-    public System.Text.Encoding? ConfigFileWireTextEncoding { get => globals.ConfigFileWireTextEncoding; internal set => globals.ConfigFileWireTextEncoding = value; }
-
-    /// <summary>
-    /// <paramref name="value"/> as the request side must hold it to send it as curl 8.21.0 does: while a
-    /// config file read as UTF-8 is read and <see cref="ConfigFileWireTextEncoding"/> is set, re-spelled so it goes out as
-    /// the file's own bytes (<see cref="ConfigFileWireText.Respell"/>); otherwise unchanged.
-    /// </summary>
-    /// <param name="value">A header, user-agent, referer or <c>-o</c> value.</param>
-    /// <returns>The value to store.</returns>
-    internal string AsWireText(string value) =>
-        ReadingUtf8ConfigFile && ConfigFileWireTextEncoding is { } wireEncoding ? ConfigFileWireText.Respell(value, wireEncoding) : value;
-
-    /// <summary>
     /// Applies <c>-:</c> / <c>--next</c> read into this group, as curl 8.21.0 does: when this group has a
     /// URL, starts a new group after it, whose per-group options start again from nothing while the
     /// global ones stay shared, and which becomes the <see cref="CurrentGroup"/>. Without a URL it is
@@ -307,16 +258,6 @@ public sealed class CommandLineOptions
         EngineListRequested = false;
         CaEmbedDumpRequested = false;
     }
-
-    /// <summary>
-    /// <see langword="true"/> when the command line is read as curl's Linux and macOS builds read it, as
-    /// UTF-8, so an option value starting with a character in U+2000-U+203F is warned about
-    /// (<see cref="CommandLineWarning.ArgumentStartsWithUnicode(string)"/>); <see langword="false"/> as
-    /// curl's Windows Schannel build reads it, in the ANSI code page, where it never is (a <c>-K</c> file's
-    /// values are warned about on every platform, BL-1438). Set by
-    /// <see cref="CommandLineParser"/> for the platform it is asked to behave as.
-    /// </summary>
-    public bool ReadsArgumentsAsUtf8 { get => globals.ReadsArgumentsAsUtf8; internal set => globals.ReadsArgumentsAsUtf8 = value; }
 
     /// <summary>
     /// <see langword="true"/> when the command line is read as curl's Windows Schannel build reads it: that
@@ -724,17 +665,6 @@ public sealed class CommandLineOptions
     /// (see <see cref="QueryUrl"/>).
     /// </summary>
     public ReadOnlyMemory<byte>? PostData { get; private set; }
-
-    /// <summary>
-    /// <see cref="PostData"/> with each piece typed on the command line spelled in UTF-8 rather than in
-    /// <see cref="ConfigFileWireTextEncoding"/> (<see cref="TypedTextAsUtf8Bytes"/>), for a protocol whose body is
-    /// text. A file's bytes, a config file's line and an expanded <c>--expand-</c> value are as in
-    /// <see cref="PostData"/>. The same bytes as <see cref="PostData"/> wherever typed text already goes out in UTF-8.
-    /// </summary>
-    public ReadOnlyMemory<byte>? PostDataWithTypedTextAsUtf8 => postDataSpelledInUtf8 ?? PostData;
-
-    // Set from the first piece whose UTF-8 spelling differs from its bytes in PostData, so a body is held twice only then.
-    private ReadOnlyMemory<byte>? postDataSpelledInUtf8;
 
     /// <summary>
     /// <see langword="true"/> when <c>--json</c> was given at least once: curl 8.21.0 then sends
@@ -2418,9 +2348,8 @@ public sealed class CommandLineOptions
 
     /// <summary>
     /// Pairs <paramref name="outputFile"/> with the next URL in <see cref="UrlOutputs"/>; nothing is
-    /// opened or created. A value from a UTF-8 config file on Windows is re-spelled by
-    /// <see cref="AsWireText"/>, so the name is the file's bytes read in the ANSI code page, as the
-    /// curl 8.22.0 mingw build opens it (<c>output = "café.bin"</c> creates <c>cafÃ©.bin</c>, BL-3900).
+    /// opened or created. A value from a UTF-8 config file names the file in Unicode on every platform
+    /// (<c>output = "café.bin"</c> creates <c>café.bin</c>, ADR-1542).
     /// The <c>-o</c> replaces the remote name <see cref="RemoteNameAll"/> would give that URL, so
     /// <c>--remote-name-all -o - u</c> writes the body to standard output, as curl 8.22.0 does (BL-4908).
     /// </summary>
@@ -2428,7 +2357,7 @@ public sealed class CommandLineOptions
     internal void AddOutputFile(string outputFile)
     {
         UrlOutput output = urlOutputs.Find(output => !output.HasOutputOption) ?? AddUrlOutput();
-        output.FileName = AsWireText(outputFile);
+        output.FileName = outputFile;
         output.UsesRemoteName = false;
         output.HasOutputOption = true;
     }
@@ -2488,9 +2417,7 @@ public sealed class CommandLineOptions
     /// <summary>
     /// The bytes <paramref name="text"/>, a <c>-d</c>-family, <c>--json</c>, <c>--data-urlencode</c> or
     /// <c>--url-query</c> value, goes out as, as curl 8.22.0 sends it (CGR-015, BL-3844): a command-line
-    /// argument, or a line of a config file read in <see cref="ConfigFileWireTextEncoding"/>, in that
-    /// encoding when it is set, since curl's Windows build gets its arguments in the ANSI code page and
-    /// sends their bytes unchanged; a line of a config file read as UTF-8 and every value off Windows in UTF-8,
+    /// argument or a line of a config file, in UTF-8 on every platform (Windows' curl is a Unicode build, ADR-1542),
     /// with each byte of an argument that was not valid UTF-8 sent back unchanged (<see cref="InvalidUtf8ByteEscape"/>,
     /// CGR-016, BL-3849), so <c>-d $'\xff'</c> posts FF as curl 8.18.0 does on Linux. An <c>--expand-</c>
     /// value is held as <see cref="CommandLineText"/> of its expanded bytes, so it gets those bytes back (BL-3848).
@@ -2498,9 +2425,7 @@ public sealed class CommandLineOptions
     /// <param name="text">The value as parsed.</param>
     /// <returns>The value's bytes.</returns>
     internal byte[] CommandLineTextBytes(string text) =>
-        ReadingUtf8ConfigFile || ConfigFileWireTextEncoding is null
-            ? InvalidUtf8ByteEscape.Encoding.GetBytes(text)
-            : ConfigFileWireTextEncoding.GetBytes(text);
+        InvalidUtf8ByteEscape.Encoding.GetBytes(text);
 
     /// <summary>
     /// The inverse of <see cref="CommandLineTextBytes"/>: <paramref name="bytes"/> read as the text of a
@@ -2510,62 +2435,36 @@ public sealed class CommandLineOptions
     /// <param name="bytes">An expanded value's bytes.</param>
     /// <returns>The text to apply.</returns>
     internal string CommandLineText(byte[] bytes) =>
-        ReadingUtf8ConfigFile || ConfigFileWireTextEncoding is null
-            ? InvalidUtf8ByteEscape.Decode(bytes)
-            : ConfigFileWireTextEncoding.GetString(bytes);
+        InvalidUtf8ByteEscape.Decode(bytes);
 
     /// <summary>
     /// Appends the bytes of <paramref name="data"/> (<see cref="CommandLineTextBytes"/>) to <see cref="PostData"/>,
     /// after a single <c>&amp;</c> when <see cref="PostData"/> already holds at least one byte, as curl 8.22.0 does.
     /// </summary>
     /// <param name="data">A <c>-d</c> / <c>--data</c> value, possibly empty.</param>
-    internal void AppendPostData(string data) => AppendPostData(CommandLineTextBytes(data), TypedTextAsUtf8Bytes(data));
-
-    /// <summary>
-    /// The bytes <paramref name="text"/>, a body value as parsed, has in
-    /// <see cref="PostDataWithTypedTextAsUtf8"/>: UTF-8 for a value typed on the command line. A config file's
-    /// line and an expanded <c>--expand-</c> value stand for bytes already, so they keep
-    /// <see cref="CommandLineTextBytes"/>.
-    /// </summary>
-    /// <param name="text">The value as parsed.</param>
-    /// <returns>The value's bytes.</returns>
-    internal byte[] TypedTextAsUtf8Bytes(string text) =>
-        ReadingConfigFile || ApplyingExpandedValue ? CommandLineTextBytes(text) : InvalidUtf8ByteEscape.Encoding.GetBytes(text);
+    internal void AppendPostData(string data) => AppendPostData(CommandLineTextBytes(data));
 
     /// <summary>
     /// Appends <paramref name="data"/> to <see cref="PostData"/>, after a single <c>&amp;</c> when
     /// <see cref="PostData"/> already holds at least one byte, as curl 8.21.0 does.
     /// </summary>
     /// <param name="data">The bytes of one <c>-d</c> / <c>--data</c> piece, possibly empty.</param>
-    internal void AppendPostData(byte[] data) => AppendPostData(data, data);
-
-    /// <summary>As <see cref="AppendPostData(byte[])"/>, with the piece's own bytes for <see cref="PostDataWithTypedTextAsUtf8"/>.</summary>
-    /// <param name="data">The piece's bytes in <see cref="PostData"/>.</param>
-    /// <param name="utf8Data">The piece's bytes in <see cref="PostDataWithTypedTextAsUtf8"/>.</param>
-    internal void AppendPostData(byte[] data, byte[] utf8Data) =>
-        AppendToBody(PostData is { Length: > 0 } ? "&"u8 : [], data, utf8Data);
+    internal void AppendPostData(byte[] data) =>
+        AppendToBody(PostData is { Length: > 0 } ? "&"u8 : [], data);
 
     /// <summary>
     /// Appends <paramref name="data"/> to <see cref="PostData"/> with no separator and sets
     /// <see cref="SendsJson"/>, as curl 8.21.0 does for <c>--json</c>.
     /// </summary>
     /// <param name="data">The bytes of one <c>--json</c> value, possibly empty.</param>
-    /// <param name="utf8Data">The value's bytes in <see cref="PostDataWithTypedTextAsUtf8"/>.</param>
-    internal void AppendJsonData(byte[] data, byte[] utf8Data)
+    internal void AppendJsonData(byte[] data)
     {
-        AppendToBody([], data, utf8Data);
+        AppendToBody([], data);
         SendsJson = true;
     }
 
-    private void AppendToBody(ReadOnlySpan<byte> separator, byte[] data, byte[] utf8Data)
-    {
-        if (postDataSpelledInUtf8 is not null || !data.AsSpan().SequenceEqual(utf8Data))
-        {
-            postDataSpelledInUtf8 = Joined(PostDataWithTypedTextAsUtf8, separator, utf8Data);
-        }
-
+    private void AppendToBody(ReadOnlySpan<byte> separator, byte[] data) =>
         PostData = Joined(PostData, separator, data);
-    }
 
     private static byte[] Joined(ReadOnlyMemory<byte>? body, ReadOnlySpan<byte> separator, byte[] data) =>
         [.. body.GetValueOrDefault().Span, .. separator, .. data];

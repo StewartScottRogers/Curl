@@ -1,6 +1,6 @@
 # ADR-0846: On Windows, -o, -T and config-file output names take the mingw curl's ANSI bytes
 
-- Status: Accepted
+- Status: Accepted; superseded in part by [ADR-1542](ADR-1542-windows-reads-the-command-line-as-unicode-as-windows-own-curl-does.md): command-line text is UTF-8 on Windows too
 - Date: 2026-10-26
 - Decision: Decided by Claude under Stewart's delegation (BL-3900)
 - Relates to: [ADR-0838](ADR-0838-windows-reads-the-command-line-through-the-ansi-code-page.md), [ADR-0840](ADR-0840-a-refused-command-line-echoes-argument-text-in-the-ansi-code-page-on-windows.md), ADR-0446, CGR-114 of the 2026-10-25 curl gap report in `Documentation/Reviews`

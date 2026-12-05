@@ -3,10 +3,9 @@ using System.Text;
 namespace Curl.Cli;
 
 /// <summary>
-/// Pins how <c>-w</c> keeps file bytes apart from command-line text (CGR-015 part 4, BL-3841,
-/// ADR-0830): on Windows the renderer writes <c>-w</c> in the ANSI code page, so a <c>-w @file</c>
-/// template, and a <c>-w</c> in a UTF-8 config file, are re-spelled in that code page so their UTF-8
-/// bytes come out unchanged, as real curl writes file bytes raw; an argument stays as typed.
+/// Pins how <c>-w</c> reads its template (CGR-015 part 4, BL-3841): the renderer writes <c>-w</c> as UTF-8 on
+/// every platform, since Windows' curl is a Unicode build (ADR-1542), so a <c>-w @file</c> template, a <c>-w</c>
+/// in a UTF-8 config file and a typed <c>-w</c> are all read as UTF-8 and their bytes come out unchanged.
 /// </summary>
 [TestClass]
 public sealed class WriteOutFileWireTextTests
@@ -15,45 +14,39 @@ public sealed class WriteOutFileWireTextTests
     private static readonly byte[] Utf8Template = Encoding.UTF8.GetBytes("[é]");
 
     [TestMethod]
-    public void Parse_WriteOutFileOnWindows_EncodesBackToTheFileBytes()
+    [DataRow(true)]
+    [DataRow(false)]
+    public void Parse_WriteOutFile_ReadsTheFileAsUtf8(bool isWindows)
     {
         RecordingDataFileReader reader = new();
         reader.Files["wo.txt"] = Utf8Template;
 
-        CommandLineParseResult result = CommandLineParser.Parse(["-w", "@wo.txt", Url], _ => true, new UnexpectedPasswordPrompt(), reader, isWindows: true);
-
-        CollectionAssert.AreEqual(Utf8Template, result.Options!.ConfigFileWireTextEncoding!.GetBytes(result.Options.WriteOut!));
-    }
-
-    [TestMethod]
-    public void Parse_WriteOutArgumentOnWindows_KeepsTheTextAsTyped()
-    {
-        CommandLineParseResult result = CommandLineParser.Parse(["-w", "[é]", Url], _ => true, new UnexpectedPasswordPrompt(), new RecordingDataFileReader(), isWindows: true);
+        CommandLineParseResult result = CommandLineParser.Parse(["-w", "@wo.txt", Url], _ => true, new UnexpectedPasswordPrompt(), reader, isWindows);
 
         Assert.AreEqual("[é]", result.Options!.WriteOut);
     }
 
     [TestMethod]
-    public void Parse_WriteOutInUtf8ConfigFileOnWindows_EncodesBackToTheFileBytes()
+    [DataRow(true)]
+    [DataRow(false)]
+    public void Parse_WriteOutArgument_KeepsTheTextAsTyped(bool isWindows)
+    {
+        CommandLineParseResult result = CommandLineParser.Parse(["-w", "[é]", Url], _ => true, new UnexpectedPasswordPrompt(), new RecordingDataFileReader(), isWindows);
+
+        Assert.AreEqual("[é]", result.Options!.WriteOut);
+    }
+
+    [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public void Parse_WriteOutInUtf8ConfigFile_ReadsItAsUtf8(bool isWindows)
     {
         RecordingDataFileReader reader = new();
         reader.Files["config.txt"] = [.. "-w \""u8, .. Utf8Template, (byte)'"', (byte)'\n'];
 
-        CommandLineParseResult result = CommandLineParser.Parse(["-K", "config.txt", Url], _ => true, new UnexpectedPasswordPrompt(), reader, isWindows: true);
+        CommandLineParseResult result = CommandLineParser.Parse(["-K", "config.txt", Url], _ => true, new UnexpectedPasswordPrompt(), reader, isWindows);
 
-        CollectionAssert.AreEqual(Utf8Template, result.Options!.ConfigFileWireTextEncoding!.GetBytes(result.Options.WriteOut!));
-    }
-
-    [TestMethod]
-    public void Parse_WriteOutFileOffWindows_ReadsTheFileAsUtf8()
-    {
-        RecordingDataFileReader reader = new();
-        reader.Files["wo.txt"] = Utf8Template;
-
-        CommandLineParseResult result = CommandLineParser.Parse(["-w", "@wo.txt", Url], _ => true, new UnexpectedPasswordPrompt(), reader, isWindows: false);
-
-        Assert.IsNull(result.Options!.ConfigFileWireTextEncoding);
-        Assert.AreEqual("[é]", result.Options.WriteOut);
+        Assert.AreEqual("[é]", result.Options!.WriteOut);
     }
 
     private sealed class UnexpectedPasswordPrompt : IPasswordPrompt

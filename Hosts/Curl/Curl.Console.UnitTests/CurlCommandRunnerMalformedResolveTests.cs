@@ -133,7 +133,7 @@ public sealed class CurlCommandRunnerMalformedResolveTests
 
     private static Task<(int ExitCode, string Error)> RunAsync(ScriptedConnector server, MemoryStream standardOutput, string[] arguments) =>
         RunAsync(
-            new HttpProtocolHandler(server, new BasicAndBearerAuthenticator(CredentialEncoding.ForPlatform(isWindows: false))),
+            new HttpProtocolHandler(server, new BasicAndBearerAuthenticator(CredentialEncoding.CommandLineText)),
             standardOutput,
             arguments);
 

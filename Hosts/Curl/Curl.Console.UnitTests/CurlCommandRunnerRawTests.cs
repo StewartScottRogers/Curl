@@ -27,7 +27,7 @@ public sealed class CurlCommandRunnerRawTests
     public async Task RunAsync_RawOverChunkedOnAConnectionLeftOpen_WritesTheChunkFramingAndEnds()
     {
         StallingConnector server = new(Encoding.ASCII.GetBytes("HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n" + ChunkedBody));
-        HttpProtocolHandler http = new(server, new BasicAndBearerAuthenticator(CredentialEncoding.ForPlatform(isWindows: false)));
+        HttpProtocolHandler http = new(server, new BasicAndBearerAuthenticator(CredentialEncoding.CommandLineText));
         MemoryStream standardOutput = new();
         MemoryStream standardError = new();
         InMemoryFileSystem files = new();

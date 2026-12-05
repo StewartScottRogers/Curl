@@ -8,9 +8,9 @@ namespace Curl.Cli;
 /// (BL-1224): its OpenSSL build on Linux and macOS, reading arguments as UTF-8, prints
 /// <c>Warning: The argument '&lt;value&gt;' starts with a Unicode character. Maybe ASCII was intended?</c>
 /// (wrapped at 79 columns) before using the value as given (<c>has_leading_unicode</c> and
-/// <c>getparameter</c> in <c>src/tool_getparam.c</c>); its Windows Schannel build reads arguments in the
-/// ANSI code page and prints nothing (measured 2026-10-02 with <c>-o "–x"</c> and <c>-H "“X: y"</c>).
-/// Both platforms are tested on every platform through the parser's <c>isWindows</c> switch.
+/// <c>getparameter</c> in <c>src/tool_getparam.c</c>), and so does Windows' own curl 8.23.0, a Unicode build
+/// (measured 2026-12-04 with <c>-H "“x: y"</c>, ADR-1542). Both platforms are tested on every platform through
+/// the parser's <c>isWindows</c> switch.
 /// </summary>
 [TestClass]
 public sealed class CommandLineLeadingUnicodeWarningTests
@@ -150,13 +150,16 @@ public sealed class CommandLineLeadingUnicodeWarningTests
     [DataRow("-o", EnDashX)]
     [DataRow("-H", LeftQuoteHeader)]
     [DataRow("--data", LeftSingleQuoteData)]
-    public void ValueStartingInTheRangeIsNotWarnedAboutOnWindows(string option, string value)
+    public void ValueStartingInTheRangeIsWarnedAboutOnWindows(string option, string value)
     {
         CommandLineParseResult result = Parse([option, value, Url], isWindows: true);
 
-        AssertAcceptedWithWarnings(result, []);
+        IReadOnlyList<string> offWindows = Parse([option, value, Url], isWindows: false).WarningLines;
+
+        AssertAcceptedWithWarnings(result, offWindows);
         Assert.IsTrue(result.IsAccepted);
-        Assert.IsEmpty(result.WarningLines);
+        Assert.IsNotEmpty(offWindows);
+        CollectionAssert.AreEqual(offWindows.ToList(), result.WarningLines.ToList());
     }
 
     [TestMethod]
@@ -206,22 +209,14 @@ public sealed class CommandLineLeadingUnicodeWarningTests
     [TestMethod]
     public void ConfigFileHeaderUserAgentAndRefererGoOutAsTheFileUtf8BytesOnWindows()
     {
-        // Measured with real curl 8.21.0 (Windows, Schannel, 2026-10-08): a -K file's “quoted” values are
-        // sent as their UTF-8 bytes E2 80 9C ... E2 80 9D, not the ANSI code page's 93 ... 94 (upstream
-        // test 470), so each is held re-spelled for the ANSI encoder the request side uses (BL-1848).
+        // A -K file's “quoted” values are sent as their UTF-8 bytes E2 80 9C ... E2 80 9D (upstream test 470),
+        // which the request side's UTF-8 gives back on every platform (ADR-1542).
         CommandLineParseResult result = ParseConfigFile("-H \"X-A: “quoted”\"\nuser-agent = “agent”\nreferer = “ref”\n", silentFirst: false);
-        Encoding wireEncoding = result.Options!.ConfigFileWireTextEncoding!;
-        string[] sent = [.. result.Options.Headers.Select(wireEncoding.GetBytes).Select(Convert.ToHexString)];
-        string userAgent = Convert.ToHexString(wireEncoding.GetBytes(result.Options.UserAgent!));
-        string referer = Convert.ToHexString(wireEncoding.GetBytes(result.Options.Referer!));
 
-        string[] expected = [Convert.ToHexString(Encoding.UTF8.GetBytes("X-A: “quoted”"))];
-        Diagnostics.Assert("header bytes", string.Join(",", expected), string.Join(",", sent));
-        Diagnostics.Assert("user-agent bytes", Convert.ToHexString(Encoding.UTF8.GetBytes("“agent”")), userAgent);
-        Diagnostics.Assert("referer bytes", Convert.ToHexString(Encoding.UTF8.GetBytes("“ref”")), referer);
-        CollectionAssert.AreEqual(expected, sent);
-        Assert.AreEqual(Convert.ToHexString(Encoding.UTF8.GetBytes("“agent”")), userAgent);
-        Assert.AreEqual(Convert.ToHexString(Encoding.UTF8.GetBytes("“ref”")), referer);
+        Diagnostics.Assert("headers", CommandLineParseDiagnostics.QuoteEach(["X-A: “quoted”"]), CommandLineParseDiagnostics.QuoteEach(result.Options?.Headers ?? []));
+        CollectionAssert.AreEqual(new[] { "X-A: “quoted”" }, result.Options!.Headers.ToList());
+        Assert.AreEqual("“agent”", result.Options.UserAgent);
+        Assert.AreEqual("“ref”", result.Options.Referer);
         CollectionAssert.AreEqual(
             new[]
             {
@@ -234,51 +229,21 @@ public sealed class CommandLineLeadingUnicodeWarningTests
     }
 
     [TestMethod]
-    public void ConfigFileInTheAnsiCodePageGoesOutAsItsOwnBytesWithNoWarningOnWindows()
+    public void ConfigFileNotInUtf8GoesOutAsItsOwnBytesWithNoWarningOnWindows()
     {
-        // Measured with real curl 8.21.0 (Windows, Schannel, 2026-10-10): a -K file holding
-        // "-H <93>host:fake<94>", not valid UTF-8, sends the header as 93 ... 94 and warns about
-        // nothing; read as UTF-8 it went out as EF BF BD ... EF BF BD (BL-1973, upstream test470).
+        // A -K file holding "-H <93>host:fake<94>", not valid UTF-8, sends the header as 93 ... 94 and warns
+        // about nothing (BL-1973, upstream test470): each byte UTF-8 cannot read is kept as its escape.
         byte[] header = [0x93, .. "host:fake"u8, 0x94];
         byte[] userAgent = [0x93, .. "agent"u8, 0x94];
         CommandLineParseResult result = ParseConfigFileBytes([.. "-H "u8, .. header, .. "\nuser-agent = "u8, .. userAgent, (byte)'\n']);
-        Encoding wireEncoding = result.Options!.ConfigFileWireTextEncoding!;
-        string[] sent = [.. result.Options.Headers.Select(wireEncoding.GetBytes).Select(Convert.ToHexString)];
-        string sentUserAgent = Convert.ToHexString(wireEncoding.GetBytes(result.Options.UserAgent!));
+        string[] sent = [.. result.Options!.Headers.Select(InvalidUtf8ByteEscape.Encoding.GetBytes).Select(Convert.ToHexString)];
+        string sentUserAgent = Convert.ToHexString(InvalidUtf8ByteEscape.Encoding.GetBytes(result.Options.UserAgent!));
 
         Diagnostics.Assert("header bytes", Convert.ToHexString(header), string.Join(",", sent));
         Diagnostics.Assert("user-agent bytes", Convert.ToHexString(userAgent), sentUserAgent);
         CollectionAssert.AreEqual(new[] { Convert.ToHexString(header) }, sent);
         Assert.AreEqual(Convert.ToHexString(userAgent), sentUserAgent);
         Assert.IsEmpty(result.WarningLines);
-    }
-
-    [TestMethod]
-    public void Utf8ConfigFileNestedInAnAnsiOneIsReadAsUtf8AndTheAnsiOneResumesAfterItOnWindows()
-    {
-        RecordingDataFileReader reader = new();
-        reader.Files["outer.txt"] = [.. "-K inner.txt\n-A "u8, 0x93, .. "outer"u8, 0x94, (byte)'\n'];
-        reader.Files["inner.txt"] = Encoding.UTF8.GetBytes("-H “host:fake”\n");
-        Diagnostics.Bytes("config file outer.txt", reader.Files["outer.txt"]);
-        Diagnostics.Bytes("config file inner.txt", reader.Files["inner.txt"]);
-
-        CommandLineParseResult result = CommandLineParser.Parse(["-K", "outer.txt", Url], _ => true, new UnexpectedPasswordPrompt(), reader, isWindows: true);
-        Diagnostics.ActParse(result);
-        Encoding wireEncoding = result.Options!.ConfigFileWireTextEncoding!;
-        string header = Convert.ToHexString(wireEncoding.GetBytes(result.Options.Headers.Single()));
-        string userAgent = Convert.ToHexString(wireEncoding.GetBytes(result.Options.UserAgent!));
-
-        Diagnostics.Assert("header bytes", Convert.ToHexString(Encoding.UTF8.GetBytes("“host:fake”")), header);
-        Diagnostics.Assert("user-agent bytes", "936F7574657294", userAgent);
-        Assert.AreEqual(Convert.ToHexString(Encoding.UTF8.GetBytes("“host:fake”")), header);
-        Assert.AreEqual("936F7574657294", userAgent);
-        CollectionAssert.AreEqual(
-            new[]
-            {
-                "Warning: The argument '“host:fake”' starts with a Unicode character. Maybe ",
-                "Warning: ASCII was intended?",
-            },
-            result.WarningLines.ToList());
     }
 
     [TestMethod]
@@ -303,17 +268,21 @@ public sealed class CommandLineLeadingUnicodeWarningTests
 
         Diagnostics.Assert("headers", CommandLineParseDiagnostics.QuoteEach(["X-A: “quoted”"]), CommandLineParseDiagnostics.QuoteEach(result.Options?.Headers ?? []));
         CollectionAssert.AreEqual(new[] { "X-A: “quoted”" }, result.Options!.Headers.ToList());
-        Assert.IsNull(result.Options.ConfigFileWireTextEncoding);
     }
 
     [TestMethod]
-    public void CommandLineHeaderValueStartingWithLeftDoubleQuoteIsNotWarnedAboutOnWindows()
+    public void CommandLineHeaderValueStartingWithLeftDoubleQuoteIsWarnedAboutOnWindows()
     {
         CommandLineParseResult result = Parse(["-H", "“host:fake”", Url], isWindows: true);
+        string[] expected =
+        [
+            "Warning: The argument '“host:fake”' starts with a Unicode character. Maybe ",
+            "Warning: ASCII was intended?",
+        ];
 
-        AssertAcceptedWithWarnings(result, []);
+        AssertAcceptedWithWarnings(result, expected);
         Assert.IsTrue(result.IsAccepted);
-        Assert.IsEmpty(result.WarningLines);
+        CollectionAssert.AreEqual(expected, result.WarningLines.ToList());
     }
 
     [TestMethod]
@@ -324,30 +293,6 @@ public sealed class CommandLineLeadingUnicodeWarningTests
         AssertAcceptedWithWarnings(result, []);
         Assert.IsTrue(result.IsAccepted);
         Assert.IsEmpty(result.WarningLines);
-    }
-
-    [TestMethod]
-    public void ReadsArgumentsAsUtf8FollowsThePlatformSwitch()
-    {
-        bool offWindows = Parse([Url], isWindows: false).Options!.ReadsArgumentsAsUtf8;
-        bool onWindows = Parse([Url], isWindows: true).Options!.ReadsArgumentsAsUtf8;
-
-        Diagnostics.Assert("reads arguments as UTF-8 off Windows", true, offWindows);
-        Diagnostics.Assert("reads arguments as UTF-8 on Windows", false, onWindows);
-        Assert.IsTrue(offWindows);
-        Assert.IsFalse(onWindows);
-    }
-
-    [TestMethod]
-    public void ProcessPlatformParseReadsArgumentsAsUtf8OnlyOffWindows()
-    {
-        Diagnostics.ArrangeArguments([Url]);
-        CommandLineParseResult result = CommandLineParser.Parse([Url]);
-        Diagnostics.ActParse(result);
-
-        // Printed as a match, not the platform's own value, so the line reads the same on every platform.
-        Diagnostics.Assert("reads arguments as UTF-8 exactly when off Windows", true, result.Options?.ReadsArgumentsAsUtf8 == !OperatingSystem.IsWindows());
-        Assert.AreEqual(!OperatingSystem.IsWindows(), result.Options!.ReadsArgumentsAsUtf8);
     }
 
     [TestMethod]
@@ -365,12 +310,9 @@ public sealed class CommandLineLeadingUnicodeWarningTests
     }
 
     [TestMethod]
-    [DataRow("“{{hello}}", DisplayName = "typed text leads the reference")]
-    [DataRow("x{{hello}}", DisplayName = "ASCII leads the reference")]
-    [DataRow("“x", DisplayName = "no reference at all")]
-    public void ExpandedDataLedByTypedTextIsNotWarnedAboutOnWindows(string template)
+    public void ExpandedDataLedByAsciiIsNotWarnedAboutOnWindows()
     {
-        CommandLineParseResult result = ParseWithVariableFile(["--variable", "hello@junk", "--expand-data", template, Url]);
+        CommandLineParseResult result = ParseWithVariableFile(["--variable", "hello@junk", "--expand-data", "x{{hello}}", Url]);
 
         AssertAcceptedWithWarnings(result, []);
         Assert.IsTrue(result.IsAccepted);
@@ -378,13 +320,14 @@ public sealed class CommandLineLeadingUnicodeWarningTests
     }
 
     [TestMethod]
-    public void ValueAfterAnExpandedValueLedByVariableBytesIsNotWarnedAboutOnWindows()
+    public void ValueAfterAnExpandedValueLedByVariableBytesIsWarnedAboutTooOnWindows()
     {
         CommandLineParseResult result = ParseWithVariableFile(["--variable", "hello@junk", "--expand-data", "{{hello}}", "-H", LeftQuoteHeader, Url]);
+        string[] expected = [.. WarningFor("“"), .. Parse(["-H", LeftQuoteHeader, Url], isWindows: false).WarningLines];
 
-        AssertAcceptedWithWarnings(result, WarningFor("“"));
+        AssertAcceptedWithWarnings(result, expected);
         Assert.IsTrue(result.IsAccepted);
-        CollectionAssert.AreEqual(WarningFor("“").ToList(), result.WarningLines.ToList());
+        CollectionAssert.AreEqual(expected, result.WarningLines.ToList());
     }
 
     private void AssertAcceptedWithWarnings(CommandLineParseResult result, IReadOnlyList<string> warningLines)

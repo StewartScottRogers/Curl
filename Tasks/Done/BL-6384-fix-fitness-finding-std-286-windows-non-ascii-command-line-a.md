@@ -8,7 +8,7 @@ depends-on: []
 touches: [Hosts/Curl/Curl.Console/AnsiCodePageArguments.cs, CommandLine/Cli/Curl.Cli.UnitLibrary/CurlVersionText.cs, Hosts/Curl/Curl.Console.UnitTests/UnicodeArgumentsTests.cs]
 requirement: none
 created: 2026-12-04
-completed:
+completed: 2026-12-04
 ---
 # BL-6384 — Fix fitness finding STD-286: Windows: non-ASCII command-line arguments are converted to the ANSI code page, so they become `?` (URLs, headers, bodies and file names corrupted), and `-V` lacks `Unicode`
 
@@ -43,13 +43,16 @@ The finding, verbatim:
 The `touches` above are the review's "Likely location" files (checked to exist) plus a new test file; widen them as the lane rules allow when the real cause sits elsewhere.
 ## Acceptance criteria
 
-- [ ] the echo shows UTF-8 bytes `e6 97 a5 e6 9c ac`, `日本.txt` is created, and `curl -V` lists `Unicode` between `threadsafe` and `UnixSockets` — or an ADR records that the reference Git for Windows 8.23.0 build is non-Unicode and does the same. Either a fix or an ADR recording the difference ("Decided by Claude under Stewart's delegation") satisfies this finding, as its acceptance check says.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Hosts/Curl/Curl.Console.UnitTests/UnicodeArgumentsTests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] the echo shows UTF-8 bytes `e6 97 a5 e6 9c ac`, `日本.txt` is created, and `curl -V` lists `Unicode` between `threadsafe` and `UnixSockets` — or an ADR records that the reference Git for Windows 8.23.0 build is non-Unicode and does the same. Either a fix or an ADR recording the difference ("Decided by Claude under Stewart's delegation") satisfies this finding, as its acceptance check says.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Hosts/Curl/Curl.Console.UnitTests/UnicodeArgumentsTests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
 
 ## Log
 
 - 2026-12-04: Created.
+- 2026-12-04: Backlog -> Doing. Criteria at claim: 79d64529 965f71bb 06ae493a efc6e1b7.
+- 2026-12-04: Done. Matched System32 curl 8.23.0 (a Unicode build), ADR-1542 supersedes ADR-0838 and in part ADR-0741, ADR-0830, ADR-0840, ADR-0846, ADR-1360 and ADR-0021. Repro on Windows: System32 curl and Curl both send `POST /echo?q=` e6 97 a5 e6 9c ac with the same header and body bytes, both create `日本.txt` and `日本\語\f.txt`, and both `-V` Features lines list `threadsafe Unicode UnixSockets`. Follow-ups: BL-6416 (protocol libraries' ANSI text), BL-6417 (--create-dirs on a malformed URL).
+- 2026-12-04: Doing -> Done. Matched System32 curl 8.23.0 (Unicode build); ADR-1542

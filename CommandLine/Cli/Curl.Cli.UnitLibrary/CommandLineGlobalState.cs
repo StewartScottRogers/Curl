@@ -51,8 +51,6 @@ internal sealed class CommandLineGlobalState
 
     public string? LibcurlFile { get; set; }
 
-    public bool ReadsArgumentsAsUtf8 { get; set; }
-
     public bool ActsAsWindowsSchannelBuild { get; set; }
 
     public bool ActsAsQuicBuild { get; set; }
@@ -124,12 +122,4 @@ internal sealed class CommandLineGlobalState
     public bool FirstOptionOfArgument { get; set; }
 
     public bool ReadingConfigFile { get; set; }
-
-    public bool ReadingConfigFileAsWireText { get; set; }
-
-    public bool ApplyingValueLedByVariableBytes { get; set; }
-
-    public bool ApplyingExpandedValue { get; set; }
-
-    public System.Text.Encoding? ConfigFileWireTextEncoding { get; set; }
 }

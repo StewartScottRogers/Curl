@@ -9,7 +9,7 @@ namespace Curl.Authentication;
 /// </summary>
 /// <param name="credentialEncoding">
 /// The encoding the user name, password and token are sent in; see
-/// <see cref="CredentialEncoding.ForPlatform" />.
+/// <see cref="CredentialEncoding.CommandLineText" />.
 /// </param>
 /// <remarks>
 /// Before the first response it answers only when exactly one scheme is allowed, Basic or

@@ -60,7 +60,7 @@ public sealed class FilenameEffectiveOnUnsupportedSchemeTests
     private async Task<int> RunAsync(params string[] arguments)
     {
         ScriptedConnector server = new([]);
-        HttpProtocolHandler http = new(server, new BasicAndBearerAuthenticator(CredentialEncoding.ForPlatform(isWindows: false)));
+        HttpProtocolHandler http = new(server, new BasicAndBearerAuthenticator(CredentialEncoding.CommandLineText));
         return await new CurlCommandRunner(
                 _ => new TransferDispatch(new ProtocolDispatcher([http])),
                 files,

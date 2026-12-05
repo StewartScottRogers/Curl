@@ -100,7 +100,7 @@ internal static class ConfigFileSyntax
     /// <summary>Splits <paramref name="contents"/> into its option lines.</summary>
     /// <param name="file">The file name as curl shows it in warnings.</param>
     /// <param name="contents">The file's bytes.</param>
-    /// <param name="encoding">The encoding the bytes are read in: UTF-8, or on Windows the ANSI code page for a file that is not valid UTF-8 (<see cref="ConfigFileApplier"/>).</param>
+    /// <param name="encoding">The encoding the bytes are read in: UTF-8 that keeps each byte it cannot read as its escape (<see cref="ConfigFileApplier"/>, ADR-1542).</param>
     /// <param name="terminalColumns">The width the warnings wrap at: <see cref="WrappedMessage.TerminalColumns"/> of the parse's <c>COLUMNS</c> (BL-2172).</param>
     /// <returns>The option lines in file order.</returns>
     internal static IReadOnlyList<ConfigFileLine> ReadLines(string file, byte[] contents, Encoding encoding, int terminalColumns)

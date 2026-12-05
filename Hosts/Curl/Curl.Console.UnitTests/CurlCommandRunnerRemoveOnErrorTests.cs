@@ -275,7 +275,7 @@ public sealed class CurlCommandRunnerRemoveOnErrorTests
     private async Task<int> RunAsync(string[] responses, params string[] arguments)
     {
         server = new ScriptedConnector(responses.Select(Encoding.Latin1.GetBytes));
-        HttpProtocolHandler http = new(server, new BasicAndBearerAuthenticator(CredentialEncoding.ForPlatform(isWindows: false)));
+        HttpProtocolHandler http = new(server, new BasicAndBearerAuthenticator(CredentialEncoding.CommandLineText));
         Diagnostics.Arrange("arguments", string.Join(' ', arguments));
         Diagnostics.Arrange("scripted responses", Lf(string.Join("\n--\n", responses)));
         int exitCode;

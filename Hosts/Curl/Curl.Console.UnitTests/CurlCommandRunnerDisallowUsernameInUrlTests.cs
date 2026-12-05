@@ -197,7 +197,7 @@ public sealed class CurlCommandRunnerDisallowUsernameInUrlTests
     private async Task<int> RunAsync(string[] responses, params string[] arguments)
     {
         server = new ScriptedConnector(responses.Select(Encoding.Latin1.GetBytes));
-        HttpProtocolHandler http = new(server, new BasicAndBearerAuthenticator(CredentialEncoding.ForPlatform(isWindows: false)));
+        HttpProtocolHandler http = new(server, new BasicAndBearerAuthenticator(CredentialEncoding.CommandLineText));
 
         Diagnostics.Arrange("command line", string.Join(" ", arguments));
         Diagnostics.Arrange("scripted responses", responses.Length);

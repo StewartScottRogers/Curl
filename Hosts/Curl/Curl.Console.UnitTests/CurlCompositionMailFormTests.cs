@@ -90,7 +90,7 @@ public sealed class CurlCompositionMailFormTests
         const string Before =
             "Content-Type: multipart/mixed; boundary=B\r\nMime-Version: 1.0\r\n\r\n--B\r\nContent-Transfer-Encoding: 7bit\r\n\r\nA";
         // Measured on Windows: curl sent SIZE=251 for this message, its é one byte in the ANSI code page.
-        int size = 250 + CredentialEncoding.ForPlatform(OperatingSystem.IsWindows()).GetByteCount("é");
+        int size = 250 + CredentialEncoding.CommandLineText.GetByteCount("é");
 
         (int exitCode, string written, string standardError) = await RunAsync(
             connector, ["--mail-from", "a@b", "--mail-rcpt", "c@d", "-F", "=AéB;encoder=7bit", "smtp://127.0.0.1:18025/example.com"]);

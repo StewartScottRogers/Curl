@@ -26,10 +26,7 @@ namespace Curl.Console;
 /// </para>
 /// <para>
 /// curl uses the value's bytes as the name. They are read here in the encoding the caller
-/// gives: the ANSI code page on Windows, where curl 8.22.0's Windows build opens the name
-/// with the ANSI file API (byte E9 writes <c>café.txt</c>, bytes C3 A9 write <c>cafÃ©.txt</c>
-/// under code page 1252; BL-3580 Notes, CGR-051), and UTF-8 elsewhere (ADR-0912). Off Windows
-/// each byte outside a valid UTF-8 sequence is kept as its <see cref="InvalidUtf8ByteEscape" />
+/// gives: UTF-8 on every platform, as Windows' own curl, a Unicode build, names its files (ADR-1542). Each byte outside a valid UTF-8 sequence is kept as its <see cref="InvalidUtf8ByteEscape" />
 /// surrogate, so the output file opens under the raw bytes (<see cref="RawByteFileName" />), as
 /// curl 8.18.0 OpenSSL on Linux does: <c>filename="caf\xE9.txt"</c> creates the file named
 /// 63 61 66 E9 2E 74 78 74 (BL-3858 Notes, ADR-0977).
@@ -48,13 +45,10 @@ internal static class ContentDispositionFileName
     private static ReadOnlySpan<byte> FileNameParameter => "filename="u8;
 
     /// <summary>
-    /// The encoding the platform's curl gives the name's bytes in: the ANSI code page on Windows,
-    /// and elsewhere UTF-8 that keeps each byte outside a valid sequence as its raw byte.
+    /// Gets the encoding curl gives the name's bytes in, on every platform: UTF-8 that keeps each byte
+    /// outside a valid sequence as its raw byte (Windows' curl is a Unicode build, ADR-1542).
     /// </summary>
-    /// <param name="isWindows">Whether the process runs on Windows.</param>
-    /// <returns>The encoding for <see cref="Find" />.</returns>
-    internal static Encoding EncodingFor(bool isWindows) =>
-        isWindows ? CredentialEncoding.ForPlatform(isWindows: true) : InvalidUtf8ByteEscape.Encoding;
+    internal static Encoding FileNameEncoding => InvalidUtf8ByteEscape.Encoding;
 
     /// <summary>
     /// Finds the file name in one header line.

@@ -308,7 +308,7 @@ public sealed class CurlCommandRunnerNoClobberTests
         Diagnostics.Arrange("command line", string.Join(' ', arguments));
         Diagnostics.Arrange("scripted response", Lf(response));
         ScriptedConnector server = new([Encoding.Latin1.GetBytes(response)]);
-        HttpProtocolHandler http = new(server, new BasicAndBearerAuthenticator(CredentialEncoding.ForPlatform(isWindows: false)));
+        HttpProtocolHandler http = new(server, new BasicAndBearerAuthenticator(CredentialEncoding.CommandLineText));
 
         int exitCode;
         using (Diagnostics.Phase("run"))

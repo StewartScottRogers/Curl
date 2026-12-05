@@ -1,5 +1,3 @@
-using System.Text;
-using Curl.Authentication;
 using Curl.Cli;
 using Curl.Testing;
 
@@ -20,12 +18,12 @@ public sealed class Cgr051RawByteNameTests
     private TestDiagnostics Diagnostics => TestDiagnostics.For(TestContext);
 
     [TestMethod]
-    public void Find_InvalidUtf8ByteOffWindows_KeepsTheRawByte()
+    public void Find_InvalidUtf8Byte_KeepsTheRawByte()
     {
         byte[] line = HeaderLine([0x63, 0x61, 0x66, 0xE9]);
         Diagnostics.Bytes("header line", line);
 
-        string? name = ContentDispositionFileName.Find(line, ContentDispositionFileName.EncodingFor(isWindows: false));
+        string? name = ContentDispositionFileName.Find(line, ContentDispositionFileName.FileNameEncoding);
         byte[] nameBytes = InvalidUtf8ByteEscape.Encoding.GetBytes(name!);
 
         Diagnostics.Bytes("file name bytes", nameBytes);
@@ -33,24 +31,15 @@ public sealed class Cgr051RawByteNameTests
     }
 
     [TestMethod]
-    public void Find_ValidUtf8OffWindows_GivesTheUtf8Name()
+    public void Find_ValidUtf8_GivesTheUtf8Name()
     {
         byte[] line = HeaderLine([0x63, 0x61, 0x66, 0xC3, 0xA9]);
         Diagnostics.Bytes("header line", line);
 
-        string? name = ContentDispositionFileName.Find(line, ContentDispositionFileName.EncodingFor(isWindows: false));
+        string? name = ContentDispositionFileName.Find(line, ContentDispositionFileName.FileNameEncoding);
 
         Diagnostics.Assert("file name", "café.txt", name);
         Assert.AreEqual("café.txt", name);
-    }
-
-    [TestMethod]
-    public void EncodingFor_Windows_IsTheAnsiCodePage()
-    {
-        Encoding encoding = ContentDispositionFileName.EncodingFor(isWindows: true);
-
-        Diagnostics.Assert("code page", CredentialEncoding.ForPlatform(isWindows: true).CodePage, encoding.CodePage);
-        Assert.AreEqual(CredentialEncoding.ForPlatform(isWindows: true).CodePage, encoding.CodePage);
     }
 
     private static byte[] HeaderLine(byte[] stem) =>

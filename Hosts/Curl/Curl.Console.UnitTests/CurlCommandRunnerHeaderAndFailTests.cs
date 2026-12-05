@@ -260,7 +260,7 @@ public sealed class CurlCommandRunnerHeaderAndFailTests
         Diagnostics.Arrange("command line", "curl " + string.Join(" ", arguments));
         Diagnostics.Arrange("scripted responses", string.Join(" | ", responses.Select(Lf)));
         server = new ScriptedConnector(responses.Select(Encoding.Latin1.GetBytes));
-        HttpProtocolHandler http = new(server, new BasicAndBearerAuthenticator(CredentialEncoding.ForPlatform(isWindows: false)));
+        HttpProtocolHandler http = new(server, new BasicAndBearerAuthenticator(CredentialEncoding.CommandLineText));
 
         int exitCode;
         using (Diagnostics.Phase("run"))

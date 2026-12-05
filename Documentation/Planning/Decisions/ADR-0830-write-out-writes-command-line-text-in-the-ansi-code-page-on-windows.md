@@ -1,6 +1,6 @@
 # ADR-0830: -w writes command-line text in the ANSI code page on Windows
 
-- Status: Accepted
+- Status: Accepted; superseded in part by [ADR-1542](ADR-1542-windows-reads-the-command-line-as-unicode-as-windows-own-curl-does.md): command-line text is UTF-8 on Windows too
 - Date: 2026-10-26
 - Decision: Decided by Claude under Stewart's delegation (BL-3841, CGR-015 part 4)
 - Relates to: [ADR-0907](ADR-0907-gopher-dict-pop3-mqtt-send-command-line-text-in-the-ansi-code-page-on-windows.md), [ADR-0893](ADR-0893-write-out-header-values-keep-their-raw-bytes.md), [ADR-0822](ADR-0822-write-out-writes-escaped-invalid-utf-8-bytes-as-their-bytes.md)

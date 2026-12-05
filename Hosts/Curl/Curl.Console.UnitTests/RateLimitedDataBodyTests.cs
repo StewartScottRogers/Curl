@@ -52,7 +52,7 @@ public sealed class RateLimitedDataBodyTests
 
     private async Task<int> RunAsync(ScriptedConnector server, params string[] arguments)
     {
-        HttpProtocolHandler handler = new(server, new BasicAndBearerAuthenticator(CredentialEncoding.ForPlatform(isWindows: false)));
+        HttpProtocolHandler handler = new(server, new BasicAndBearerAuthenticator(CredentialEncoding.CommandLineText));
         InMemoryFileSystem outputFiles = new();
         Diagnostics.Arrange("arguments", string.Join(' ', arguments));
         int exitCode = await new CurlCommandRunner(

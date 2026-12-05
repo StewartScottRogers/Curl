@@ -43,7 +43,7 @@ public sealed class Std202Tests
     public void TrySelect_ProxyUserWithEncodedBytesOutsideAscii_KeepsThoseBytes()
     {
         EasyProxyOptions options = new() { Proxy = "socks5://127.0.0.1:32090" };
-        Encoding sent = CredentialEncoding.ForPlatform(OperatingSystem.IsWindows());
+        Encoding sent = CredentialEncoding.CommandLineText;
 
         TransferProxySelection.TrySelect(new ProxySelector(_ => null), options, false, new NetworkCredential("%ff%C3%A9", "%e9"), Url, out ProxyEndpoint? proxy, out _);
         Diagnostics.Act("user bytes", Convert.ToHexString(sent.GetBytes(proxy!.Credential!.UserName)));

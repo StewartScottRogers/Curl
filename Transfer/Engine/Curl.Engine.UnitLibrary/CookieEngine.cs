@@ -120,7 +120,7 @@ internal sealed class CookieEngine
     /// <param name="runCookies">The cookies stored and loaded by the run so far.</param>
     /// <param name="cookieStringEncoding">
     /// The encoding the <c>-b name=value</c> strings reach curl's <c>argv</c> in, whose bytes are sent as they
-    /// are, one character per byte (the platform's, <c>CredentialEncoding.ForPlatform</c>: UTF-8 on Linux, so
+    /// are, one character per byte (the platform's, <c>CredentialEncoding.CommandLineText</c>: UTF-8 on Linux, so
     /// <c>-b c=中</c> sends <c>c=\xe4\xb8\xad</c>, CGR-065); <see langword="null" /> to send the strings'
     /// characters as they are.
     /// </param>

@@ -1,6 +1,6 @@
 # ADR-0021 — `-V`/`--version` keeps curl's format and version number and lists only what Curl implements, on each platform
 
-- **Status:** Accepted
+- **Status:** Accepted; amended by [ADR-1542](ADR-1542-windows-reads-the-command-line-as-unicode-as-windows-own-curl-does.md): the Windows `Features:` line lists `Unicode`
 - **Date:** 2026-09-26
 
 Decided by Claude under Stewart's delegation (root `CLAUDE.md`, "Decisions").
@@ -244,7 +244,7 @@ against the code. `FeaturesLine` lists exactly the "Yes" rows, in curl's order
 | `threadsafe` | No | As in Context: describes libcurl's global initialisation; Curl exposes no libcurl API. |
 | `TLS-SRP` | Yes | As before (ADR-0328). |
 | `TrackMemory` | No | A libcurl memory-debug build. |
-| `Unicode` | No | Names the Windows build's wide-character file and argument handling as a build option; the measured mingw 8.21.0 build does not print it, so neither does Curl. |
+| `Unicode` | No (Windows: Yes since ADR-1542) | Names the Windows build's wide-character file and argument handling as a build option; the measured mingw 8.21.0 build does not print it. Superseded on Windows by ADR-1542: Windows' own curl 8.23.0 lists it and Curl reads its arguments as Unicode there. |
 | `UnixSockets` | Yes | `--unix-socket` and `--abstract-unix-socket` dial through `UnixSocketAddress` (`Curl.Networking.UnitLibrary`). |
 | `zstd` | Yes | `HttpContentDecoder` decodes `zstd`. |
 

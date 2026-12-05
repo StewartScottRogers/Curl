@@ -76,7 +76,7 @@ public sealed class WriteOutUrlCredentialsTests
         InMemoryFileSystem files = new();
         MemoryStream standardOutput = new();
         ScriptedConnector server = new([.. responses.Select(Encoding.Latin1.GetBytes)]);
-        IProtocolHandler handler = new HttpProtocolHandler(server, new BasicAndBearerAuthenticator(CredentialEncoding.ForPlatform(isWindows: false)));
+        IProtocolHandler handler = new HttpProtocolHandler(server, new BasicAndBearerAuthenticator(CredentialEncoding.CommandLineText));
 
         await new CurlCommandRunner(
             _ => new TransferDispatch(new ProtocolDispatcher([handler])),

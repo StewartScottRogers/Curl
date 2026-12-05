@@ -18,11 +18,11 @@ internal static class ManagedCurlVersion
         "mqtt", "mqtts", "pop3", "pop3s", "rtsp", "scp", "sftp", "smtp", "smtps", "telnet", "tftp", "ws", "wss",
     ];
 
-    // The Schannel reference build's Features: line.
+    // The Schannel reference build's Features: line, with Unicode as Windows' own curl 8.23.0 lists it (ADR-1542).
     private static readonly string[] WindowsFeatures =
     [
         "alt-svc", "AsynchDNS", "brotli", "HSTS", "HTTP2", "HTTP3", "HTTPS-proxy", "IDN", "IPv6", "Kerberos", "Largefile",
-        "libz", "NTLM", "PSL", "SPNEGO", "SSL", "SSPI", "threadsafe", "UnixSockets", "zstd",
+        "libz", "NTLM", "PSL", "SPNEGO", "SSL", "SSPI", "threadsafe", "Unicode", "UnixSockets", "zstd",
     ];
 
     // The OpenSSL reference build's Features: line, which Curl's -V shows on Linux and macOS alike; no HTTPSRR (ADR-0957).

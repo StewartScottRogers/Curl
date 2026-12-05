@@ -196,7 +196,7 @@ public sealed class CurlCommandRunnerHttp2MultiplexingTests
             options =>
             {
                 PoolingConnector pool = new(server, TimeProvider.System) { WaitsForMultiplexing = EngineComposition.WaitsForMultiplexing(EasyOptionsFromCommandLine.ToolOptionsOf(options)) };
-                HttpProtocolHandler http = new(pool, new BasicAndBearerAuthenticator(CredentialEncoding.ForPlatform(isWindows: false)));
+                HttpProtocolHandler http = new(pool, new BasicAndBearerAuthenticator(CredentialEncoding.CommandLineText));
                 return new TransferDispatch(new ProtocolDispatcher([http]), [], connectionPool: pool);
             },
             fileSystem,

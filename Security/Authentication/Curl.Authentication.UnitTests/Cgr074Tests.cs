@@ -18,7 +18,7 @@ public sealed class Cgr074Tests
     private static readonly byte[] Utf8File =
         [.. "machine 127.0.0.1 login us"u8, 0xC3, 0xA9, .. "r password p"u8, 0xC3, 0xA4, .. "ss\n"u8];
 
-    public static IEnumerable<object[]> FilesAndPlatforms =>
+    public static IEnumerable<object[]> FilesAndReadModes =>
     [
         [Latin1File, true, "dXPpcjpw5HNz"],
         [Utf8File, true, "dXPDqXI6cMOkc3M="],
@@ -27,12 +27,12 @@ public sealed class Cgr074Tests
     ];
 
     [TestMethod]
-    [DynamicData(nameof(FilesAndPlatforms))]
-    public void NetrcCredentials_DecodedAndEncodedWithTheCredentialEncoding_AreTheFilesBytes(byte[] file, bool isWindows, string expectedBasic)
+    [DynamicData(nameof(FilesAndReadModes))]
+    public void NetrcCredentials_DecodedAndEncodedWithTheCredentialEncoding_AreTheFilesBytes(byte[] file, bool readsInTextMode, string expectedBasic)
     {
-        Encoding encoding = CredentialEncoding.ForPlatformGivenSystemAnsiCodePage(isWindows, systemAnsiCodePage: null);
+        Encoding encoding = CredentialEncoding.CommandLineText;
 
-        NetrcLookupResult result = NetrcFile.FindWithReadMode(encoding.GetString(file), "127.0.0.1", userName: null, readsInTextMode: isWindows);
+        NetrcLookupResult result = NetrcFile.FindWithReadMode(encoding.GetString(file), "127.0.0.1", userName: null, readsInTextMode);
 
         Assert.AreEqual(NetrcLookupOutcome.Found, result.Outcome);
         Assert.AreEqual(expectedBasic, Convert.ToBase64String(encoding.GetBytes($"{result.Login}:{result.Password}")));

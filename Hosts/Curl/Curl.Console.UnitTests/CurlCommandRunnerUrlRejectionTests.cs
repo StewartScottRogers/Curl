@@ -84,7 +84,7 @@ public sealed class CurlCommandRunnerUrlRejectionTests
 
     private async Task<int> RunAsync(IConnector connector, params string[] arguments)
     {
-        HttpProtocolHandler http = new(connector, new BasicAndBearerAuthenticator(CredentialEncoding.ForPlatform(isWindows: false)));
+        HttpProtocolHandler http = new(connector, new BasicAndBearerAuthenticator(CredentialEncoding.CommandLineText));
         InMemoryFileSystem outputFiles = new();
 
         Diagnostics.Arrange("command line", string.Join(" ", arguments));
