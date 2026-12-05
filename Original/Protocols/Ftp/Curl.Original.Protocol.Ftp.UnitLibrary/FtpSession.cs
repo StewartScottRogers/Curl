@@ -1750,13 +1750,35 @@ internal sealed class FtpSession(
                 return await AnnouncedActivelyAsync("EPRT").ConfigureAwait(false);
             }
 
-            await ReleasePendingConnectionAsync().ConfigureAwait(false);
             WarnEprtRefused(ipv6);
+            if (ipv6)
+            {
+                await ReleasePendingConnectionAsync().ConfigureAwait(false);
+            }
         }
 
         return ipv6
             ? await QuitAndFailAsync(CurlExitCode.FtpPortFailed, FtpTransferMessages.FailedToDoPort).ConfigureAwait(false)
-            : await ListenAsync(address, argument).ConfigureAwait(false) ?? await SendPortAsync().ConfigureAwait(false);
+            : await ListenForPortAsync(address, argument).ConfigureAwait(false) ?? await SendPortAsync().ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Binds the listener for <c>PORT</c> while the one <c>EPRT</c> announced is still open, as curl
+    /// 8.23.0's <c>ftp_state_use_port</c> closes it only once the new one is bound: with a fixed
+    /// <c>--ftp-port</c> the second bind meets the first's port in use and ends
+    /// <c>bind() failed, ran out of ports</c> (exit 30) with no <c>PORT</c>, and with a range it
+    /// takes the next port (STD-299). The <c>EPRT</c> listener is closed afterwards either way.
+    /// </summary>
+    private async ValueTask<TransferResult?> ListenForPortAsync(IPAddress address, FtpPortArgument argument)
+    {
+        IPendingConnection? eprtListener = pendingConnection;
+        TransferResult? failed = await ListenAsync(address, argument).ConfigureAwait(false);
+        if (eprtListener is not null)
+        {
+            await eprtListener.DisposeAsync().ConfigureAwait(false);
+        }
+
+        return failed;
     }
 
     private async ValueTask<TransferResult?> SendPortAsync()

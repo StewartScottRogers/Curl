@@ -8,7 +8,7 @@ depends-on: []
 touches: [Original/Protocols/Ftp/Curl.Original.Protocol.Ftp.UnitLibrary/FtpSession.cs, Original/Protocols/Ftp/Curl.Original.Protocol.Ftp.UnitTests/FtpActivePortRebindAfterEprtRefusedTests.cs]
 requirement: none
 created: 2026-12-04
-completed:
+completed: 2026-12-05
 ---
 # BL-6405 — Fix fitness finding STD-299: FTP `--ftp-port` with a fixed port: after EPRT is refused the port reuses the same local port for PORT; curl re-binds and fails with "bind() failed, ran out of ports"
 
@@ -37,13 +37,17 @@ The finding, verbatim:
 The `touches` above are the review's "Likely location" files (checked to exist) plus a new test file; widen them as the lane rules allow when the real cause sits elsewhere.
 ## Acceptance criteria
 
-- [ ] the fixed-port repro prints `curl: (30) bind() failed, ran out of ports` and sends no PORT; the range repro sends `PORT 127,0,0,1,154,199`.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Original/Protocols/Ftp/Curl.Original.Protocol.Ftp.UnitTests/FtpActivePortRebindAfterEprtRefusedTests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] the fixed-port repro prints `curl: (30) bind() failed, ran out of ports` and sends no PORT; the range repro sends `PORT 127,0,0,1,154,199`.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Original/Protocols/Ftp/Curl.Original.Protocol.Ftp.UnitTests/FtpActivePortRebindAfterEprtRefusedTests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+Measured 2026-12-05 with curl 8.23.0 (Schannel) against a PowerShell FTP control-channel mock answering EPRT and PORT with 500: fixed 127.0.0.1:39621 sends EPRT, then '* disabling EPRT usage', '* bind() failed, ran out of ports', exit 30 'bind() failed, ran out of ports', no PORT; range 39622-39625 sends EPRT 39622 then PORT 127,0,0,1,154,199 (39623), then 'Failed to do PORT'. Curl now closes the EPRT listener only after the PORT bind (unit-tested with a port-in-use fake listener).
 
 ## Log
 
 - 2026-12-04: Created.
+- 2026-12-05: Backlog -> Doing. Criteria at claim: e22eb8d2 862ac8a8 06ae493a efc6e1b7.
+- 2026-12-05: Doing -> Done. FTP --ftp-port keeps the EPRT listener open while binding for PORT: fixed port fails exit 30, range takes the next port
