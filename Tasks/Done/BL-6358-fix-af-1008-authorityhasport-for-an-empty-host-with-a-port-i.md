@@ -8,7 +8,7 @@ depends-on: []
 touches: [Curl.Engine.UnitLibrary]
 requirement: none
 created: 2026-12-04
-completed:
+completed: 2026-12-04
 ---
 # BL-6358 — Fix AF-1008: AuthorityHasPort for an empty host with a port is untested
 
@@ -32,11 +32,17 @@ The finding closes only when a later re-audit by the quality auditor confirms th
 
 ## Acceptance criteria
 
-- [ ] With the mutant the evidence describes applied by hand at `Curl.Engine.UnitLibrary/UrlHandleParts.cs line 154`, at least one fast test fails, and with it reverted they all pass; Notes name the test that kills it.
-- [ ] `dotnet build` and the fast tests (`dotnet test --filter "TestCategory!=Integration"`) pass.
+- [x] With the mutant the evidence describes applied by hand at `Curl.Engine.UnitLibrary/UrlHandleParts.cs line 154`, at least one fast test fails, and with it reverted they all pass; Notes name the test that kills it.
+- [x] `dotnet build` and the fast tests (`dotnet test --filter "TestCategory!=Integration"`) pass.
 
 ## Notes
+
+Killed by `ManagedCurlUrlHandleTests.SetUrl_EmptyHostBeforeAPathOfColonAndDefaultPortUnderNoAuthority_ReadsBackNoPort` (`http:///:80` under NoAuthority).
+
 
 ## Log
 
 - 2026-12-04: Created.
+- 2026-12-04: Backlog -> Doing. lane work Criteria at claim: a0eb82eb 9742157d.
+- 2026-12-04: Added the test; mutant colon >= 0 fails it, reverted.
+- 2026-12-04: Doing -> Done. test added

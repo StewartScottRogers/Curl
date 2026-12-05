@@ -685,6 +685,17 @@ public sealed partial class ManagedCurlUrlHandleTests
     }
 
     [TestMethod]
+    public void SetUrl_EmptyHostBeforeAPathOfColonAndDefaultPortUnderNoAuthority_ReadsBackNoPort()
+    {
+        using ManagedCurlUrlHandle url = new();
+
+        Assert.AreEqual(CurlUrlCode.Ok, url.Set(CurlUrlPart.Url, "http:///:80", CurlUrlFlags.NoAuthority));
+
+        Assert.AreEqual(CurlUrlCode.NoPort, url.Get(CurlUrlPart.Port, CurlUrlFlags.None, out string? port));
+        Assert.IsNull(port);
+    }
+
+    [TestMethod]
     public void SetUrl_ColonsWhereTheHostShouldBe_IsNoHost()
     {
         using ManagedCurlUrlHandle url = new();
