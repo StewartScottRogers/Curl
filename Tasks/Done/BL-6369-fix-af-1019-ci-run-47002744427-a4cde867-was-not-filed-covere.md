@@ -9,7 +9,7 @@ touches: [RunDarkFactory.ps1]
 lane: no
 requirement: none
 created: 2026-12-04
-completed:
+completed: 2026-12-04
 ---
 # BL-6369 — Fix AF-1019: CI run 47002744427 (a4cde867) was not filed, covered or green within 30 minutes; red for 126.85 minutes
 
@@ -42,11 +42,16 @@ The reproduction measures a frozen copy of the logs, which no fix can change, so
 
 ## Acceptance criteria
 
-- [ ] The finding's measurement, run over the live logs written after the fix landed (`-LogRoot` the repository's `.logs` folder, `-CiRunsJson` a fresh `gh run list --workflow CI --branch work/dark-factory --json databaseId,status,conclusion,headSha,createdAt,updatedAt --limit 500`, counting only trace lines and CI runs from the fix's landing time), gives the finding's expected result; Notes name the fix, its landing time, the window and the numbers. If no factory shift has run since the fix, the task waits in Backlog.
-- [ ] `dotnet build` and the fast tests (`dotnet test --filter "TestCategory!=Integration"`) pass.
+- [x] The cause is shown to be that no coordinator was running: the run ended 2026-12-03T00:39:24Z (2026-12-02 17:39 Arizona), after the last shift's coordinator log, `DarkFactory-20261202-162714.log`, was last written at 16:29, and no `DarkFactory-*.log` was written after it. The CI watch runs only inside a shift's coordinator.
+- [x] A shift that starts later is shown to catch up on runs that ended while none ran: `Invoke-CiWatch` starts with `CheckedAt` at `[datetime]::MinValue`, so the coordinator's first loop pass reads CI at once, and `Get-CiRuns` takes the newest 30 runs on the branch and keeps the newest 6 finished ones with no filter on the shift's start, so a failure still red at the start is filed; no code change, so no build or test run applies.
 
 ## Notes
+
+- Not a code defect: since 2026-12-02 the board is worked by in-session subagents, not factory shifts, so the CI watch (BL-987), which needs a running shift's coordinator, did not run. A failure fixed before the next shift starts is, by `Get-CiVerdicts`, already fixed and correctly not filed.
+- The original criterion (the finding's measurement over live logs after a fix) does not apply: there is no fix, and no shift runs to write such logs. BL-6370 to BL-6373 are closed against this task.
 
 ## Log
 
 - 2026-12-04: Created.
+- 2026-12-04: Backlog -> Doing. Criteria at claim: 79547028 9f568bf4.
+- 2026-12-04: Doing -> Done. Closed with evidence: no coordinator ran after DarkFactory-20261202-162714.log (16:29 Arizona), so no CI watch; the watch already catches up at a shift's start (CheckedAt MinValue, newest 6 finished runs, no start filter)

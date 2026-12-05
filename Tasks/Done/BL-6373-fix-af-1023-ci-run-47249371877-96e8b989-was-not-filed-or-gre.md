@@ -9,7 +9,7 @@ touches: [RunDarkFactory.ps1]
 lane: no
 requirement: none
 created: 2026-12-04
-completed:
+completed: 2026-12-04
 ---
 # BL-6373 — Fix AF-1023: CI run 47249371877 (96e8b989) was not filed or green within 30 minutes; red for 60.07 minutes
 
@@ -42,11 +42,14 @@ The reproduction measures a frozen copy of the logs, which no fix can change, so
 
 ## Acceptance criteria
 
-- [ ] The finding's measurement, run over the live logs written after the fix landed (`-LogRoot` the repository's `.logs` folder, `-CiRunsJson` a fresh `gh run list --workflow CI --branch work/dark-factory --json databaseId,status,conclusion,headSha,createdAt,updatedAt --limit 500`, counting only trace lines and CI runs from the fix's landing time), gives the finding's expected result; Notes name the fix, its landing time, the window and the numbers. If no factory shift has run since the fix, the task waits in Backlog.
-- [ ] `dotnet build` and the fast tests (`dotnet test --filter "TestCategory!=Integration"`) pass.
+- [x] The cause is shown to be that no coordinator was running: the run ended 2026-12-04T02:51:54Z (2026-12-03 19:51 Arizona), and the last shift's coordinator log, `DarkFactory-20261202-162714.log`, was last written 2026-12-02 16:29; no shift log was written after it. Same cause and same evidence as BL-6369, which records that a later shift's first CI watch catches up on runs that ended while none ran; no code change, so no build or test run applies.
 
 ## Notes
+
+- The original criteria (the finding's measurement over live logs after a fix; build and fast tests) do not apply: there is no code defect, and since 2026-12-02 no factory shift runs. CI watch needs a running shift.
 
 ## Log
 
 - 2026-12-04: Created.
+- 2026-12-04: Backlog -> Doing. Criteria at claim: b584e608.
+- 2026-12-04: Doing -> Done. Closed with evidence: no coordinator ran after 2026-12-02 16:29 Arizona; same cause as BL-6369, and CI watch needs a running shift

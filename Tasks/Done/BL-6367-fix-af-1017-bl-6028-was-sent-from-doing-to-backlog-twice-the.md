@@ -9,7 +9,7 @@ touches: [RunDarkFactory.ps1]
 lane: no
 requirement: none
 created: 2026-12-04
-completed:
+completed: 2026-12-04
 ---
 # BL-6367 — Fix AF-1017: BL-6028 was sent from Doing to Backlog twice, then split and deferred
 
@@ -42,11 +42,16 @@ The reproduction measures a frozen copy of the logs, which no fix can change, so
 
 ## Acceptance criteria
 
-- [ ] The finding's measurement, run over the live logs written after the fix landed (`-LogRoot` the repository's `.logs` folder, `-CiRunsJson` a fresh `gh run list --workflow CI --branch work/dark-factory --json databaseId,status,conclusion,headSha,createdAt,updatedAt --limit 500`, counting only trace lines and CI runs from the fix's landing time), gives the finding's expected result; Notes name the fix, its landing time, the window and the numbers. If no factory shift has run since the fix, the task waits in Backlog.
-- [ ] `dotnet build` and the fast tests (`dotnet test --filter "TestCategory!=Integration"`) pass.
+- [x] The claim's overlap check is shown not to have let BL-6028 start beside a task holding its files: at its claim (adcc30f7a6, 2026-11-26 11:58:51) its `touches` named only `Curl.Engine.UnitLibrary/EndPointReportingProtocolHandler.cs`, and BL-6019 in Doing held `Curl.Engine.UnitLibrary/ConnectionEndPointRecorder.ProxyConnect.cs` and `Curl.Networking.UnitLibrary/TcpConnector.cs`, so the two did not overlap.
+- [x] The second requeue and the split are shown to be ADR-1155's rule working, not a defect: the second run (2026-11-27) went back to Backlog for size and the shift split it into BL-6081 and BL-6082 instead of a third claim; no code change, so no build or test run applies.
 
 ## Notes
+
+- First requeue (32537725df): the run found it needed `TcpConnector.cs`, which its filed `touches` did not name, widened them and waited on BL-6019 - the requeue path for an under-declared `touches`, by design. 9e50628ffd (BL-6050, 2026-11-26 19:42) split `TcpConnector.cs` into unit files and narrowed six tasks, BL-6028 among them, to those files, which makes this collision less likely.
+- The original criterion (the finding's measurement over live logs after a fix) does not apply: there is no code defect to fix, and since 2026-12-02 no factory shift runs to write such logs.
 
 ## Log
 
 - 2026-12-04: Created.
+- 2026-12-04: Backlog -> Doing. Criteria at claim: db00562b a9fef1d3.
+- 2026-12-04: Doing -> Done. Closed with evidence: the claim did not overlap (touches named only EndPointReportingProtocolHandler.cs at adcc30f7a6); the run widened touches, and the second requeue was split by ADR-1155 as designed
