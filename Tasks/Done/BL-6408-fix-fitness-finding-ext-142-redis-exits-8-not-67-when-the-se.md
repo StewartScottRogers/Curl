@@ -8,7 +8,7 @@ depends-on: []
 touches: [Extended/Protocols/Redis/Curl.Extended.Protocol.Redis.UnitLibrary/Client/RedisClientFlow.cs, Extended/Protocols/Redis/Curl.Extended.Protocol.Redis.UnitTests/RedisNoauthOnCommandExitCodeTests.cs]
 requirement: none
 created: 2026-12-04
-completed:
+completed: 2026-12-05
 ---
 # BL-6408 — Fix fitness finding EXT-142: redis exits 8, not 67, when the server accepts `HELLO 3` and then answers the command with `NOAUTH`
 
@@ -37,13 +37,16 @@ The finding, verbatim:
 The `touches` above are the review's "Likely location" files (checked to exist) plus a new test file; widen them as the lane rules allow when the real cause sits elsewhere.
 ## Acceptance criteria
 
-- [ ] the repro prints `curl: (67) …NOAUTH…` and `rc=67`.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Extended/Protocols/Redis/Curl.Extended.Protocol.Redis.UnitTests/RedisNoauthOnCommandExitCodeTests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] the repro prints `curl: (67) …NOAUTH…` and `rc=67`.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Extended/Protocols/Redis/Curl.Extended.Protocol.Redis.UnitTests/RedisNoauthOnCommandExitCodeTests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
 
 ## Log
 
 - 2026-12-04: Created.
+- 2026-12-05: Backlog -> Doing. Criteria at claim: 58d5ce74 530f2d21 06ae493a efc6e1b7.
+- 2026-12-05: Repro (PowerShell mock accepting HELLO 3, answering PING with NOAUTH): before 'curl: (8) ...' rc=8, after 'curl: (67) Redis server answered PING with error: NOAUTH Authentication required.' rc=67.
+- 2026-12-05: Doing -> Done. Repro (PowerShell mock accepting HELLO 3, answering PING with NOAUTH): before 'curl: (8) ...' rc=8, after 'curl: (67) Redis server answered PING with error: NOAUTH Authentication required.' rc=67.

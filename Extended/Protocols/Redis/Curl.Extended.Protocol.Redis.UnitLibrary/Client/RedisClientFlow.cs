@@ -9,7 +9,8 @@ namespace Curl.Extended.Protocol.Redis.Client;
 /// credentials) to speak RESP3, <c>SELECT</c> when the URL names a database, then the command, its reply written to
 /// the output by <see cref="RespReplyRendering"/>. An error reply to <c>HELLO</c> other than <c>NOAUTH</c> or
 /// <c>WRONGPASS</c> falls back to RESP2 (ADR-1208); those two, or an error reply to <c>AUTH</c>, end with exit 67; any
-/// other error reply, or a malformed reply, with exit 8.
+/// other error reply, or a malformed reply, with exit 8. A <c>NOAUTH</c> or <c>WRONGPASS</c> error reply to <c>SELECT</c>
+/// or the command itself (a server that accepted <c>HELLO</c> unauthenticated) also ends with exit 67.
 /// </summary>
 internal sealed class RedisClientFlow(IConnection transport, Stream output, ITransferProgress progress, CancellationToken cancellationToken)
 {
@@ -64,7 +65,7 @@ internal sealed class RedisClientFlow(IConnection transport, Stream output, ITra
     /// </summary>
     private async ValueTask FallBackToResp2Async(RespReply hello, NetworkCredential? credentials)
     {
-        if (hello.Text.StartsWith("NOAUTH", StringComparison.Ordinal) || hello.Text.StartsWith("WRONGPASS", StringComparison.Ordinal))
+        if (IsLoginRefusal(hello.Text))
         {
             throw new RedisClientException(CurlExitCode.LoginDenied, RedisClientMessages.ServerError("HELLO", hello.Text));
         }
@@ -79,11 +80,16 @@ internal sealed class RedisClientFlow(IConnection transport, Stream output, ITra
         }
     }
 
+    private static bool IsLoginRefusal(string errorText) =>
+        errorText.StartsWith("NOAUTH", StringComparison.Ordinal) || errorText.StartsWith("WRONGPASS", StringComparison.Ordinal);
+
     private static void ThrowIfError(RespReply reply, string command)
     {
         if (reply.IsError)
         {
-            throw new RedisClientException(CurlExitCode.WeirdServerReply, RedisClientMessages.ServerError(command, reply.Text));
+            throw new RedisClientException(
+                IsLoginRefusal(reply.Text) ? CurlExitCode.LoginDenied : CurlExitCode.WeirdServerReply,
+                RedisClientMessages.ServerError(command, reply.Text));
         }
     }
 
