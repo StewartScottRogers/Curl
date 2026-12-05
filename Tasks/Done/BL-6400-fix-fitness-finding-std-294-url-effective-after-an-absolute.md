@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Core/Curl.Core.UnitLibrary/RedirectFollower.cs, Transfer/Core/Curl.Core.UnitTests/RedirectFollowerEffectiveUrlNormalisationTests.cs]
 requirement: none
 created: 2026-12-04
-completed:
+completed: 2026-12-05
 ---
 # BL-6400 — Fix fitness finding STD-294: `%{url_effective}` after an absolute `Location` containing spaces keeps the raw spaces
 
@@ -36,13 +36,17 @@ The finding, verbatim:
 The `touches` above are the review's "Likely location" files (checked to exist) plus a new test file; widen them as the lane rules allow when the real cause sits elsewhere.
 ## Acceptance criteria
 
-- [ ] the repro prints `?q=a+b` and `#frag%20ment`.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Transfer/Core/Curl.Core.UnitTests/RedirectFollowerEffectiveUrlNormalisationTests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] the repro prints `?q=a+b` and `#frag%20ment`.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Transfer/Core/Curl.Core.UnitTests/RedirectFollowerEffectiveUrlNormalisationTests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+Measured 2026-12-05 with curl 8.23.0 (Schannel) against a PowerShell 302 mock: Location http://127.0.0.1:P/echo?q=a b gives [http://127.0.0.1:P/echo?q=a+b]; .../echo#frag ment gives [.../echo#frag%20ment]. Curl now: same (unit tests pin both and the mixed path/query/fragment case).
 
 ## Log
 
 - 2026-12-04: Created.
+- 2026-12-05: Backlog -> Doing. Criteria at claim: b35744b4 4ab65f5e 06ae493a efc6e1b7.
+- 2026-12-05: Doing -> Done. url_effective after an absolute Location with spaces shows ?q=a+b and #frag%20ment as curl 8.23.0
