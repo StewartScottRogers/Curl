@@ -12,8 +12,8 @@ namespace Curl.Console;
 /// </summary>
 internal static class NoClobberFileName
 {
-    /// <summary>The highest number tried: curl 8.23.0 tries <c>1</c> to <c>9999</c>.</summary>
-    internal const int LastNumber = 9999;
+    /// <summary>The highest number tried: curl 8.23.0's <c>next_num &lt; MAX_CLOBBER_ATTEMPTS</c> (9999) loop tries <c>1</c> to <c>9998</c>.</summary>
+    internal const int LastNumber = 9998;
 
     /// <summary>Puts <paramref name="number" /> into <paramref name="path" /> the way <c>--no-clobber</c> does.</summary>
     /// <param name="path">The name that is already taken.</param>

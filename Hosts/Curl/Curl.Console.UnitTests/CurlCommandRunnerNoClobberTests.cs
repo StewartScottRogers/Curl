@@ -14,8 +14,8 @@ namespace Curl.Console;
 /// files in an <see cref="InMemoryFileSystem" />. Every expectation was measured on 2026-09-28
 /// with curl 8.21.0 (mingw, Schannel) against a loopback server answering with a 5-byte
 /// <c>hello</c> body (BL-492 Notes): a taken name is kept and the body goes to the first free
-/// <c>-1</c> ... <c>-9999</c> before the extension (8.23.0), and when none is free the transfer fails with exit 23 while
-/// <c>%{filename_effective}</c> names <c>-9999</c>.
+/// <c>-1</c> ... <c>-9998</c> before the extension (8.23.0), and when none is free the transfer fails with exit 23 while
+/// <c>%{filename_effective}</c> names <c>-9998</c>.
 /// </summary>
 [TestClass]
 public sealed class CurlCommandRunnerNoClobberTests
@@ -94,24 +94,24 @@ public sealed class CurlCommandRunnerNoClobberTests
     }
 
     [TestMethod]
-    public async Task RunAsync_NoClobberOnlyNineThousandFree_WritesNineThousand()
+    public async Task RunAsync_NoClobberOnly9997Taken_Writes9998()
     {
-        TakeTargetAndNumbers(9998);
+        TakeTargetAndNumbers(9997);
 
         int exitCode = await RunAsync(Ok, "-sS", "-o", "out.txt", "--no-clobber", "-w", "%{filename_effective}", Url);
 
         Diagnostics.Assert("exit code", 0, exitCode);
-        Diagnostics.Diff("stdout", "out-9999.txt", StandardOutputText);
-        Diagnostics.Diff("file out-9999.txt", "hello", WrittenText("out-9999.txt"));
+        Diagnostics.Diff("stdout", "out-9998.txt", StandardOutputText);
+        Diagnostics.Diff("file out-9998.txt", "hello", WrittenText("out-9998.txt"));
         Assert.AreEqual(0, exitCode);
-        Assert.AreEqual("out-9999.txt", StandardOutputText);
-        Assert.AreEqual("hello", WrittenText("out-9999.txt"));
+        Assert.AreEqual("out-9998.txt", StandardOutputText);
+        Assert.AreEqual("hello", WrittenText("out-9998.txt"));
     }
 
     [TestMethod]
+    [DataRow(9998)]
     [DataRow(9999)]
-    [DataRow(10000)]
-    public async Task RunAsync_NoClobberNoNameUpToNineThousandFree_Exits23NamingNineThousand(int lastTaken)
+    public async Task RunAsync_NoClobberNoNameUpTo9998Free_Exits23Naming9998(int lastTaken)
     {
         TakeTargetAndNumbers(lastTaken);
 
@@ -120,15 +120,15 @@ public sealed class CurlCommandRunnerNoClobberTests
         int createNewAttempts = outputFiles.WriteModes.Count(mode => mode == FileWriteMode.CreateNew);
         Diagnostics.Act("create-new attempts", createNewAttempts);
         Diagnostics.Assert("exit code", (int)CurlExitCode.WriteError, exitCode);
-        Diagnostics.Diff("stdout", "out-9999.txt", StandardOutputText);
+        Diagnostics.Diff("stdout", "out-9998.txt", StandardOutputText);
         Diagnostics.Diff("stderr", "curl: (23) client returned ERROR on write of 5 bytes\n", Lf(StandardErrorText));
         Diagnostics.Assert("files written count", 0, outputFiles.Written.Count);
-        Diagnostics.Assert("create-new attempts", 10000, createNewAttempts);
+        Diagnostics.Assert("create-new attempts", 9999, createNewAttempts);
         Assert.AreEqual((int)CurlExitCode.WriteError, exitCode);
-        Assert.AreEqual("out-9999.txt", StandardOutputText);
+        Assert.AreEqual("out-9998.txt", StandardOutputText);
         Assert.AreEqual("curl: (23) client returned ERROR on write of 5 bytes" + NewLine, StandardErrorText);
         Assert.AreEqual(0, outputFiles.Written.Count);
-        Assert.AreEqual(10000, outputFiles.WriteModes.Count(mode => mode == FileWriteMode.CreateNew));
+        Assert.AreEqual(9999, outputFiles.WriteModes.Count(mode => mode == FileWriteMode.CreateNew));
     }
 
     [TestMethod]
@@ -148,7 +148,7 @@ public sealed class CurlCommandRunnerNoClobberTests
     [TestMethod]
     public async Task RunAsync_NoClobberNoNameFreeWithoutSilent_WarnsNamingTheTarget()
     {
-        TakeTargetAndNumbers(10000);
+        TakeTargetAndNumbers(9998);
 
         int exitCode = await RunAsync(Ok, "--no-progress-meter", "-o", "out.txt", "--no-clobber", Url);
 

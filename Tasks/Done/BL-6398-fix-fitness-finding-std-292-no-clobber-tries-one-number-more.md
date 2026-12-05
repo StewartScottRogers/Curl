@@ -8,7 +8,7 @@ depends-on: []
 touches: [Hosts/Curl/Curl.Console/NoClobberFileName.cs, Hosts/Curl/Curl.Console.UnitTests/NoClobberLastNumberTests.cs]
 requirement: none
 created: 2026-12-04
-completed:
+completed: 2026-12-05
 ---
 # BL-6398 — Fix fitness finding STD-292: `--no-clobber` tries one number more than curl 8.23.0
 
@@ -36,13 +36,18 @@ The finding, verbatim:
 The `touches` above are the review's "Likely location" files (checked to exist) plus a new test file; widen them as the lane rules allow when the real cause sits elsewhere.
 ## Acceptance criteria
 
-- [ ] with `a-1.txt` … `a-9998.txt` present, the repro exits 23 and creates no `a-9999.txt`.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Hosts/Curl/Curl.Console.UnitTests/NoClobberLastNumberTests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] with `a-1.txt` … `a-9998.txt` present, the repro exits 23 and creates no `a-9999.txt`.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Hosts/Curl/Curl.Console.UnitTests/NoClobberLastNumberTests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+Measured 2026-12-05 with System32 curl 8.23.0: with a.txt and a-1..a-9998.txt present, `--no-clobber -o a.txt` prints `curl: (23) client returned ERROR on write of 5 bytes`, filename_effective `a-9998.txt`, exit 23, no a-9999.txt. Curl now tries 1..9998 (CURL_MAX_CLOBBER=N now tries 1..N-1, as upstream max_num).
+
 
 ## Log
 
 - 2026-12-04: Created.
+- 2026-12-05: Backlog -> Doing. Criteria at claim: ef54fd60 bc70a8d7 06ae493a efc6e1b7.
+- 2026-12-05: Doing -> Done. --no-clobber stops at a-9998 and exits 23, as curl 8.23.0
