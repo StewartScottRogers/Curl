@@ -8,7 +8,7 @@ depends-on: []
 touches: [Curl.Protocol.Abstractions.UnitTests]
 requirement: none
 created: 2026-12-04
-completed:
+completed: 2026-12-04
 ---
 # BL-6361 — Fix AF-1011: TransferChainFinishedAsync_HandlerWithoutTheMember_CompletesAtOnce asserts nothing
 
@@ -41,11 +41,14 @@ The finding closes only when a later re-audit by the quality auditor confirms th
 
 ## Acceptance criteria
 
-- [ ] The finding's reproduction, run from the repository root, gives the expected result, not the actual one it recorded.
-- [ ] `dotnet build` and the fast tests (`dotnet test --filter "TestCategory!=Integration"`) pass.
+- [x] The finding's reproduction, run from the repository root, gives the expected result, not the actual one it recorded.
+- [x] `dotnet build` and the fast tests (`dotnet test --filter "TestCategory!=Integration"`) pass.
 
 ## Notes
 
 ## Log
 
 - 2026-12-04: Created.
+- 2026-12-05: Test now asserts the returned ValueTask IsCompletedSuccessfully; proven to fail with a delaying default.
+- 2026-12-04: Backlog -> Doing. lane work Criteria at claim: b49d23ab 9742157d.
+- 2026-12-04: Doing -> Done. done
