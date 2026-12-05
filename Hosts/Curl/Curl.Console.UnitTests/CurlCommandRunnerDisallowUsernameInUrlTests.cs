@@ -140,13 +140,13 @@ public sealed class CurlCommandRunnerDisallowUsernameInUrlTests
     [TestMethod]
     public async Task RunAsync_UrlWithUserInformationAndWriteOut_WritesNothingTransferred()
     {
-        // curl -sS --disallow-username-in-url -w ... http://u@127.0.0.1:18626/ -> [0|http://u@127.0.0.1:18626/||000|0].
+        // curl 8.23.0 (re-measured 2026-12-04, BL-6378: url_effective carries no credentials): curl -sS --disallow-username-in-url -w ... http://u@127.0.0.1:18626/ -> [0|http://127.0.0.1:18626/||000|0].
         int exitCode = await RunAsync([Ok], "-sS", "--disallow-username-in-url", "-w", WriteOut, "http://u@127.0.0.1:18626/");
 
         Diagnostics.Assert("exit code", 67, exitCode);
-        Diagnostics.Assert("stdout", "[0|http://u@127.0.0.1:18626/||000|0]", StandardOutputText);
+        Diagnostics.Assert("stdout", "[0|http://127.0.0.1:18626/||000|0]", StandardOutputText);
         Assert.AreEqual(67, exitCode);
-        Assert.AreEqual("[0|http://u@127.0.0.1:18626/||000|0]", StandardOutputText);
+        Assert.AreEqual("[0|http://127.0.0.1:18626/||000|0]", StandardOutputText);
     }
 
     [TestMethod]
@@ -172,21 +172,21 @@ public sealed class CurlCommandRunnerDisallowUsernameInUrlTests
     public async Task RunAsync_LocationWithUserInformation_Exits67AfterTheFirstHop()
     {
         // curl -sS -L --disallow-username-in-url -w ..., Location: http://u:p@127.0.0.1:18626/x
-        // -> exit 67, the refusal, [1|http://u:p@127.0.0.1:18626/x||302|1], one request sent.
+        // -> exit 67, the refusal, [1|http://127.0.0.1:18626/x||302|1], one request sent.
         const string Found = "HTTP/1.1 302 Found\r\nLocation: http://u:p@127.0.0.1:18626/x\r\nContent-Length: 0\r\n\r\n";
 
         int exitCode = await RunAsync([Found, Ok], "-sS", "-L", "--disallow-username-in-url", "-w", WriteOut, Url);
 
         Diagnostics.Assert("exit code", 67, exitCode);
         Diagnostics.Assert("stderr", Refused + "\n", Lf(StandardErrorText));
-        Diagnostics.Assert("stdout", "[1|http://u:p@127.0.0.1:18626/x||302|1]", StandardOutputText);
+        Diagnostics.Assert("stdout", "[1|http://127.0.0.1:18626/x||302|1]", StandardOutputText);
         Diagnostics.Diff(
             "request bytes",
             "GET / HTTP/1.1\r\nHost: 127.0.0.1:18626\r\nUser-Agent: curl/8.23.0\r\nAccept: */*\r\n\r\n",
             Encoding.Latin1.GetString(server.Written));
         Assert.AreEqual(67, exitCode);
         Assert.AreEqual(Refused + NewLine, StandardErrorText);
-        Assert.AreEqual("[1|http://u:p@127.0.0.1:18626/x||302|1]", StandardOutputText);
+        Assert.AreEqual("[1|http://127.0.0.1:18626/x||302|1]", StandardOutputText);
         Assert.AreEqual(
             "GET / HTTP/1.1\r\nHost: 127.0.0.1:18626\r\nUser-Agent: curl/8.23.0\r\nAccept: */*\r\n\r\n",
             Encoding.Latin1.GetString(server.Written));

@@ -106,7 +106,7 @@ internal sealed partial class CurlCommandRunner
             ? easyInfo.Info
             : ReportWriteOutInfo(options, transfer, heldTransferUrl, result, connectionId);
         string urlAsCurlHoldsIt = UrlWithUploadFileName(heldGivenUrl, transfer.UploadFile, heldTransferUrl);
-        return new(debugWriteOut.Apply(info), result, WriteOutGivenUrl(options, urlAsCurlHoldsIt, heldTransferUrl), transfer.UrlNumber)
+        return new(WriteOutUrlCredentials.Strip(debugWriteOut.Apply(info)), result, WriteOutGivenUrl(options, urlAsCurlHoldsIt, heldTransferUrl), transfer.UrlNumber)
         {
             GivenUrlWasNeverSet = Running.HeaderFileCouldNotBeOpened,
             OutputFileName = Running.OutputFileName,
