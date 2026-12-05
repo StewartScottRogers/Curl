@@ -8,7 +8,7 @@ depends-on: []
 touches: [Documentation/Protocols.md, Documentation/Conformance/Extended]
 requirement: none
 created: 2026-12-04
-completed:
+completed: 2026-12-05
 ---
 # BL-6410 — Fix fitness finding EXT-144: `Documentation/Protocols.md` is stale after the folder move and the 8.23.0 retarget: all 74 library links are broken and it still names curl 8.22.0 as the target
 
@@ -41,11 +41,14 @@ The finding, verbatim:
 The `touches` above are the review's "Likely location" files (checked to exist) plus a new test file; widen them as the lane rules allow when the real cause sits elsewhere.
 ## Acceptance criteria
 
-- [ ] the loop prints 0, and `grep -c "8.22.0" Documentation/Protocols.md` is 0 (or 8.22.0 appears only as history).
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] the loop prints 0, and `grep -c "8.22.0" Documentation/Protocols.md` is 0 (or 8.22.0 appears only as history).
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
 
 ## Log
 
 - 2026-12-04: Created.
+- 2026-12-05: Backlog -> Doing. Criteria at claim: 3677c4f2 efc6e1b7.
+- 2026-12-05: Fixed all 74 Protocols.md library links to the ADR-1540 nested paths (loop prints 0) and 9 root README.md links; 8.22.0 is now 8.23.0 (ADR-1528) with 0 left; added Documentation/Conformance/Extended/Smb.md (n/a rows naming the Smb unit tests, as CurlSurface-Transfer-Smb.md does, since the harness has no SMB server) and linked it from the SMB row. Other Documentation Markdown links: only the Decisions README ADR-name drift and the review's own quoted loop remain, neither caused by the move. Build clean; Conformance.Extended and Smb fast tests green.
+- 2026-12-05: Doing -> Done. Protocols.md links and target fixed, SMB matrix added
