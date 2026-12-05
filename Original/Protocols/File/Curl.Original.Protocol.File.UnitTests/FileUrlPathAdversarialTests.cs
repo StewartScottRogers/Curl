@@ -319,9 +319,9 @@ public sealed class FileUrlPathAdversarialTests
         return path;
     }
 
-    // The escape reading of Linux and macOS (CGR-114, ADR-0864), so each byte that is not
+    // The escape reading of Linux and macOS (CGR-114, ADR-1542), so each byte that is not
     // UTF-8 is pinned as its raw-byte surrogate on every platform.
-    private static readonly Func<byte[], string> RawBytes = FileUrlPath.EscapedBytesReaderFor(false, null);
+    private static readonly Func<byte[], string> RawBytes = bytes => RawBytePath.FromBytes(bytes);
 
     private static string NativePath(string slashedPath) =>
         slashedPath.Replace('/', Path.DirectorySeparatorChar);

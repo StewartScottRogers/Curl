@@ -18,7 +18,7 @@ public sealed record SmtpRun(
 
     /// <summary>The argv of an English Windows system, which every recording was made on.</summary>
     internal static SmtpCommandLineText Windows1252 { get; } =
-        SmtpCommandLineText.ForPlatform(isWindows: true, CodePagesEncodingProvider.Instance.GetEncoding(1252));
+        new(CodePagesEncodingProvider.Instance.GetEncoding(1252)!);
 
     /// <summary>
     /// The reply the scripted server gives <c>HELP</c>, which a session with no message to

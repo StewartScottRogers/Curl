@@ -446,19 +446,9 @@ public sealed class FtpProtocolHandlerTests
     }
 
     [TestMethod]
-    [OSCondition(OperatingSystems.Windows)]
-    public async Task ExecuteAsync_LatinOneCredentials_AreSentOneBytePerCharacter()
+    public async Task ExecuteAsync_LatinOneCredentials_AreSentAsUtf8()
     {
-        // The Windows (Schannel) build sends the system ANSI code page's bytes (BL-3855).
-        byte[] expectedBytes = [0x55, 0x53, 0x45, 0x52, 0x20, 0x6A, 0xF6, 0x72, 0x67, 0x0D, 0x0A];
-        await AssertUserJorgIsSentAsAsync(expectedBytes);
-    }
-
-    [TestMethod]
-    [OSCondition(ConditionMode.Exclude, OperatingSystems.Windows)]
-    public async Task ExecuteAsync_LatinOneCredentialsOffWindows_AreSentAsUtf8()
-    {
-        // The Linux and macOS (OpenSSL) builds send the UTF-8 bytes of the argument (BL-3855).
+        // Every platform's curl sends the UTF-8 bytes of the argument (BL-3855, BL-6416: Windows' Unicode curl 8.23.0 too).
         byte[] expectedBytes = [0x55, 0x53, 0x45, 0x52, 0x20, 0x6A, 0xC3, 0xB6, 0x72, 0x67, 0x0D, 0x0A];
         await AssertUserJorgIsSentAsAsync(expectedBytes);
     }

@@ -20,27 +20,25 @@ public sealed class Cgr025Tests
 
     private const string BadThenLogout = "A003 BAD no\r\n* BYE bye\r\nA004 OK LOGOUT completed\r\n";
 
+    // curl 8.23.0 on Windows (Unicode) sends UTF-8, as on Linux and macOS (BL-6416).
     [TestMethod]
-    [OSCondition(OperatingSystems.Windows)]
-    public async Task ExecuteAsync_EuroInUserOnWindows_SendsTheAnsiCodePageByte()
+    public async Task ExecuteAsync_EuroInUser_SendsItsUtf8Bytes()
     {
         string sent = await RunAsync("imap://127.0.0.1:18543/INBOX;UID=1", "u€", "p", null);
 
-        StringAssert.StartsWith(sent, "A001 CAPABILITY\r\nA002 LOGIN u\u0080 p\r\n");
+        StringAssert.StartsWith(sent, "A001 CAPABILITY\r\nA002 LOGIN uâ\u0082¬ p\r\n");
     }
 
     [TestMethod]
-    [OSCondition(OperatingSystems.Windows)]
-    public async Task ExecuteAsync_EuroInCustomCommandOnWindows_SendsTheAnsiCodePageByte()
+    public async Task ExecuteAsync_EuroInCustomCommand_SendsItsUtf8Bytes()
     {
         string sent = await RunAsync("imap://127.0.0.1:18543/", "u", "p", "XFOO €");
 
-        Assert.AreEqual("A001 CAPABILITY\r\nA002 LOGIN u p\r\nA003 XFOO \u0080\r\nA004 LOGOUT\r\n", sent);
+        Assert.AreEqual("A001 CAPABILITY\r\nA002 LOGIN u p\r\nA003 XFOO â\u0082¬\r\nA004 LOGOUT\r\n", sent);
     }
 
     [TestMethod]
-    [OSCondition(ConditionMode.Exclude, OperatingSystems.Windows)]
-    public async Task ExecuteAsync_AccentedCredentialsOffWindows_SendsUtf8()
+    public async Task ExecuteAsync_AccentedCredentials_SendsUtf8()
     {
         string sent = await RunAsync("imap://127.0.0.1:18543/INBOX;UID=1", "usér", "päss", null);
 
@@ -56,39 +54,11 @@ public sealed class Cgr025Tests
         Assert.AreEqual("A001 CAPABILITY\r\nA002 LOGIN u p\r\nA003 XFOO Ã©\r\nA004 LOGOUT\r\n", sent);
     }
 
+    // curl 8.23.0 on Windows (Unicode) sends UTF-8: -u é日:ü本 sent LOGIN c3 a9 e6 97 a5 c3 bc e6 9c ac (BL-6416).
     [TestMethod]
-    public void ToWire_Windows1252_GivesTheBestFittedAnsiBytes()
+    public void ToWire_EveryPlatform_GivesUtf8Bytes()
     {
-        ImapCommandLineText text = ImapCommandLineText.ForPlatform(true, null);
-
-        Assert.AreEqual("\u0080 é l", text.ToWire("€ é ł"));
-    }
-
-    [TestMethod]
-    public void ToWire_GivenSystemAnsiCodePage_UsesIt()
-    {
-        ImapCommandLineText text = ImapCommandLineText.ForPlatform(true, Encoding.UTF8);
-
-        Assert.AreEqual("Ã©", text.ToWire("é"));
-    }
-
-    [TestMethod]
-    public void ToWire_OffWindows_GivesUtf8Bytes()
-    {
-        ImapCommandLineText text = ImapCommandLineText.ForPlatform(false, null);
-
-        Assert.AreEqual("â\u0082¬", text.ToWire("€"));
-    }
-
-    [TestMethod]
-    public void ReadSystemAnsiCodePage_FirstAnswerNull_AsksAgain()
-    {
-        int calls = 0;
-
-        Encoding? read = ImapCommandLineText.ReadSystemAnsiCodePage(() => calls++ == 0 ? null : Encoding.UTF8);
-
-        Assert.AreSame(Encoding.UTF8, read);
-        Assert.AreEqual(2, calls);
+        Assert.AreEqual("â\u0082¬ Ã© æ\u0097¥", ImapCommandLineText.Platform.ToWire("€ é 日"));
     }
 
     private static async Task<string> RunAsync(string url, string user, string password, string? customCommand)

@@ -125,9 +125,7 @@ public sealed record FileUrlPath
     /// character encoded as its UTF-8 bytes and the hexadecimal digits of each well-formed
     /// escape uppercased, a malformed one left as written. <strong>Decode:</strong>
     /// <c>OsPath</c> is that text with each <c>%XX</c> escape decoded to the byte it names
-    /// and runs of escapes read as the host's curl reads them (CGR-114, ADR-0864): in the
-    /// system ANSI code page on Windows, so <c>caf%E9.txt</c> opens <c>café.txt</c> on a
-    /// Windows-1252 host, and as raw bytes elsewhere, so a byte that is not UTF-8 reaches
+    /// and runs of escapes read as the host's curl reads them (CGR-114, ADR-0864): as UTF-8 on every platform (ADR-1542), so a byte that is not UTF-8 reaches
     /// <c>open()</c> unchanged (<see cref="RawBytePath" />). <c>%2F</c> is included, a
     /// malformed escape left as
     /// written, and <c>/</c> turned into the platform's directory separator; no trailing
@@ -141,48 +139,11 @@ public sealed record FileUrlPath
         TryParse(url, OperatingSystem.IsWindows(), out path);
 
     /// <summary>
-    /// The code page of Windows-1252, the ANSI code page of an English Windows system.
+    /// Reads the bytes of a run of escapes as every platform's curl does (CGR-114, ADR-1542): as UTF-8 text, a byte
+    /// that is not UTF-8 kept as its <see cref="RawBytePath" /> form, so Windows' Unicode curl opens
+    /// <c>%E6%97%A5.txt</c> as <c>日.txt</c> and fails <c>%E9.txt</c> with exit 37, and Linux hands the bytes to <c>open()</c>.
     /// </summary>
-    private const int Windows1252CodePage = 1252;
-
-    /// <summary>
-    /// Reads the bytes of a run of escapes as the host's curl does (CGR-114, ADR-0864): in
-    /// the system ANSI code page on Windows, and as the raw bytes handed to <c>open()</c>
-    /// elsewhere.
-    /// </summary>
-    private static readonly Func<byte[], string> PlatformEscapedBytesReader = EscapedBytesReaderFor(
-        OperatingSystem.IsWindows(),
-        ReadSystemAnsiCodePage(() => CodePagesEncodingProvider.Instance.GetEncoding(0)));
-
-    /// <summary>
-    /// Reads the host's system ANSI code page, asking a second time when the first answer is
-    /// <see langword="null" />, because Windows can fail one of several first calls made at
-    /// once (BL-1200, BL-1203). On Linux and macOS both answers are <see langword="null" />.
-    /// </summary>
-    /// <param name="readCodePageZero">Asks the code page provider for code page 0.</param>
-    /// <returns>The system ANSI code page, or <see langword="null" /> when the host has none.</returns>
-    internal static Encoding? ReadSystemAnsiCodePage(Func<Encoding?> readCodePageZero) =>
-        readCodePageZero() ?? readCodePageZero();
-
-    /// <summary>
-    /// Chooses how a platform's curl reads the bytes of a run of <c>%XX</c> escapes in a
-    /// <c>file://</c> path (CGR-114, ADR-0864).
-    /// </summary>
-    /// <param name="isWindows"><see langword="true" /> for Windows behaviour.</param>
-    /// <param name="systemAnsiCodePage">
-    /// The host's system ANSI code page, or <see langword="null" /> on a host that has none.
-    /// </param>
-    /// <returns>
-    /// On Windows, the bytes read in <paramref name="systemAnsiCodePage" />, Windows-1252 when
-    /// that is <see langword="null" />, as the non-Unicode curl 8.22.0 hands them to the ANSI
-    /// file API: <c>caf%E9.txt</c> opens <c>café.txt</c>. Elsewhere, the bytes in
-    /// <see cref="RawBytePath" /> form, so a byte that is not UTF-8 reaches <c>open()</c>
-    /// unchanged, as curl 8.18.0 on Linux passes it.
-    /// </returns>
-    internal static Func<byte[], string> EscapedBytesReaderFor(bool isWindows, Encoding? systemAnsiCodePage) =>
-        isWindows
-            ? (systemAnsiCodePage ?? CodePagesEncodingProvider.Instance.GetEncoding(Windows1252CodePage)!).GetString
-            : bytes => RawBytePath.FromBytes(bytes);
+    private static readonly Func<byte[], string> PlatformEscapedBytesReader = bytes => RawBytePath.FromBytes(bytes);
 
     /// <summary>
     /// Extracts the URL path and the operating-system path from a <c>file://</c> URL with
@@ -219,8 +180,7 @@ public sealed record FileUrlPath
     /// <see cref="TryParse(CurlUrl, bool, out FileUrlPath)" />.
     /// </param>
     /// <param name="readEscapedBytes">
-    /// Turns the bytes of each run of consecutive escapes into text; see
-    /// <see cref="EscapedBytesReaderFor" />.
+    /// Turns the bytes of each run of consecutive escapes into text (<see cref="RawBytePath" />: UTF-8, a byte that is not UTF-8 kept raw).
     /// </param>
     /// <param name="path">
     /// On success, the parsed pair; otherwise undefined and not to be read.
