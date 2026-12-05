@@ -102,6 +102,14 @@ public sealed class UdpDatagramConnector : IDatagramConnector
     /// </summary>
     public bool FiltersAddressLiterals { get; init; } = !OperatingSystem.IsWindows();
 
+    /// <summary>
+    /// Gets a value indicating whether a port that refuses the first datagram with an ICMP port unreachable
+    /// moves the transfer to the next resolved address (EXT-100). The default is the platform build's: on
+    /// Windows curl 8.23.0 ends the transfer there with <c>Received too short packet</c>, exit 7, though a
+    /// <c>localhost</c> server listens only on IPv4 (BL-6404); on Linux and macOS it moves on.
+    /// </summary>
+    public bool MovesToNextAddressAfterRefusal { get; init; } = !OperatingSystem.IsWindows();
+
     /// <inheritdoc />
     /// <remarks>
     /// <para>
@@ -159,7 +167,7 @@ public sealed class UdpDatagramConnector : IDatagramConnector
         }
 
         var remaining = addresses.Skip(openedIndex + 1).Select(address => new IPEndPoint(address, destination.Port)).ToList();
-        return Opened(new PortUnreachableReportingDatagramChannel(channel, () => FailedToConnectMessage(host, port, destination, openStarted), remaining, _openChannel)).WithResolution(resolution);
+        return Opened(new PortUnreachableReportingDatagramChannel(channel, () => FailedToConnectMessage(host, port, destination, openStarted), remaining, _openChannel, MovesToNextAddressAfterRefusal)).WithResolution(resolution);
     }
 
     /// <summary>

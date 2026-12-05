@@ -658,16 +658,65 @@ public sealed class UdpDatagramConnectorTests
         Assert.IsFalse(third.IsNegativeDnsCacheEntry);
     }
 
+    [TestMethod]
+    public async Task OpenAsync_MovingOnAfterRefusalDisabled_ARefusedReceiveDoesNotOpenTheNextAddress()
+    {
+        Diagnostics.Arrange("resolver answers", "::1, 127.0.0.1");
+        Diagnostics.Arrange("MovesToNextAddressAfterRefusal", "false (curl on Windows)");
+        var opened = new List<IPEndPoint>();
+        var connector = CreateConnector(
+            new FakeDnsResolver(IPAddress.IPv6Loopback, IPAddress.Loopback),
+            endPoint =>
+            {
+                opened.Add(endPoint);
+                return new RefusalScriptChannel(endPoint, refuses: true);
+            },
+            movesToNextAddressAfterRefusal: false);
+        var result = await connector.OpenAsync("localhost", 69, CancellationToken.None);
+        ActResult(result, opened);
+        Assert.IsNotNull(result.Channel);
+        await result.Channel.SendAsync(new byte[] { 1 }, result.Channel.ServerEndPoint, CancellationToken.None);
+
+        await Assert.ThrowsExactlyAsync<DatagramPortUnreachableException>(
+            async () => await result.Channel.ReceiveAsync(new byte[16], CancellationToken.None));
+
+        CollectionAssert.AreEqual(new[] { new IPEndPoint(IPAddress.IPv6Loopback, 69) }, opened);
+    }
+
+    [TestMethod]
+    public async Task OpenAsync_MovingOnAfterRefusalEnabled_ARefusedReceiveOpensTheNextAddress()
+    {
+        Diagnostics.Arrange("resolver answers", "::1, 127.0.0.1");
+        var opened = new List<IPEndPoint>();
+        var connector = CreateConnector(
+            new FakeDnsResolver(IPAddress.IPv6Loopback, IPAddress.Loopback),
+            endPoint =>
+            {
+                opened.Add(endPoint);
+                return opened.Count == 1 ? new RefusalScriptChannel(endPoint, refuses: true) : new RefusalScriptChannel(endPoint, refuses: false);
+            });
+        var result = await connector.OpenAsync("localhost", 69, CancellationToken.None);
+        ActResult(result, opened);
+        Assert.IsNotNull(result.Channel);
+        await result.Channel.SendAsync(new byte[] { 1 }, result.Channel.ServerEndPoint, CancellationToken.None);
+
+        await result.Channel.ReceiveAsync(new byte[16], CancellationToken.None);
+
+        Assert.AreEqual(2, opened.Count);
+    }
+
     private static UdpDatagramConnector CreateConnector(
         IDnsResolver resolver,
         Func<IPEndPoint, IDatagramChannel> openChannel,
         ResolveOverrides? resolveOverrides = null,
         ConnectToMappings? connectToMappings = null,
         AddressFamily addressFamily = AddressFamily.Unspecified,
-        bool filtersAddressLiterals = false) =>
+        bool filtersAddressLiterals = false,
+        bool movesToNextAddressAfterRefusal = true) =>
         new(resolver, new ManualTimeProvider(), openChannel, resolveOverrides, connectToMappings, addressFamily)
         {
             FiltersAddressLiterals = filtersAddressLiterals,
+            MovesToNextAddressAfterRefusal = movesToNextAddressAfterRefusal,
         };
 
     private static Func<IPEndPoint, IDatagramChannel> OpenFake(List<IPEndPoint> opened) =>
@@ -686,5 +735,17 @@ public sealed class UdpDatagramConnectorTests
         {
             Diagnostics.Act("opened", opened.Count == 0 ? "nothing" : string.Join(", ", opened));
         }
+    }
+
+    private sealed class RefusalScriptChannel(IPEndPoint serverEndPoint, bool refuses) : IDatagramChannel
+    {
+        public EndPoint ServerEndPoint { get; } = serverEndPoint;
+
+        public ValueTask SendAsync(ReadOnlyMemory<byte> datagram, EndPoint destination, CancellationToken cancellationToken) => ValueTask.CompletedTask;
+
+        public ValueTask<DatagramReceived> ReceiveAsync(Memory<byte> buffer, CancellationToken cancellationToken) =>
+            refuses ? throw new SocketException((int)SocketError.ConnectionReset) : ValueTask.FromResult(new DatagramReceived(1, ServerEndPoint));
+
+        public ValueTask DisposeAsync() => ValueTask.CompletedTask;
     }
 }

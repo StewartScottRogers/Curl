@@ -17,11 +17,13 @@ namespace Curl.Networking;
 /// <param name="describeRefusal">Gives curl's exit 7 text at the moment the refusal is seen.</param>
 /// <param name="alternatives">The resolved endpoints after the one <paramref name="inner" /> is open to, tried in turn when it refuses before any reply.</param>
 /// <param name="openChannel">Opens a channel to one of <paramref name="alternatives" />, or throws <see cref="SocketException" />.</param>
+/// <param name="movesOnAfterRefusal">Whether a refusal before any reply moves to the next address (curl on Linux and macOS); <see langword="false" /> ends the transfer there, as curl does on Windows (BL-6404).</param>
 internal sealed class PortUnreachableReportingDatagramChannel(
     IDatagramChannel inner,
     Func<string> describeRefusal,
     IReadOnlyList<IPEndPoint> alternatives,
-    Func<IPEndPoint, IDatagramChannel> openChannel) : IDatagramChannel
+    Func<IPEndPoint, IDatagramChannel> openChannel,
+    bool movesOnAfterRefusal = true) : IDatagramChannel
 {
     private readonly List<ReadOnlyMemory<byte>> _sent = [];
     private IDatagramChannel _inner = inner;
@@ -153,7 +155,7 @@ internal sealed class PortUnreachableReportingDatagramChannel(
     /// </summary>
     private async ValueTask<bool> SwitchToNextAddressAsync(SocketException failure, CancellationToken cancellationToken)
     {
-        if (_hasReceived || !IsRefusal(failure.SocketErrorCode))
+        if (!movesOnAfterRefusal || _hasReceived || !IsRefusal(failure.SocketErrorCode))
         {
             return false;
         }

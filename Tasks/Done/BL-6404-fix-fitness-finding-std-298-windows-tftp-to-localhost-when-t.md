@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Networking/Curl.Networking.UnitLibrary/UdpDatagramConnector.cs, Original/Protocols/Tftp/Curl.Original.Protocol.Tftp.UnitLibrary/TftpDownload.cs, Original/Protocols/Tftp/Curl.Original.Protocol.Tftp.UnitTests/TftpIcmpUnreachableAddressFallbackTests.cs]
 requirement: none
 created: 2026-12-04
-completed:
+completed: 2026-12-05
 ---
 # BL-6404 — Fix fitness finding STD-298: Windows TFTP to `localhost` when the server listens only on IPv4: the port falls back to 127.0.0.1 and succeeds while `-v` reports a connection to ::1; curl fails with exit 7
 
@@ -38,14 +38,17 @@ The finding, verbatim:
 The `touches` above are the review's "Likely location" files (checked to exist) plus a new test file; widen them as the lane rules allow when the real cause sits elsewhere.
 ## Acceptance criteria
 
-- [ ] the repro prints `curl: (7) Received too short packet` and `[0|::1|7]`, and `-v` shows the repeated `Received too short packet` lines and nothing from 127.0.0.1 — or, if the fallback stays by design, `-v` names 127.0.0.1 as the address used and an ADR records the difference. Either a fix or an ADR recording the difference ("Decided by Claude under Stewart's delegation") satisfies this finding, as its acceptance check says.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Original/Protocols/Tftp/Curl.Original.Protocol.Tftp.UnitTests/TftpIcmpUnreachableAddressFallbackTests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] the repro prints `curl: (7) Received too short packet` and `[0|::1|7]`, and `-v` shows the repeated `Received too short packet` lines and nothing from 127.0.0.1 — or, if the fallback stays by design, `-v` names 127.0.0.1 as the address used and an ADR records the difference. Either a fix or an ADR recording the difference ("Decided by Claude under Stewart's delegation") satisfies this finding, as its acceptance check says.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Original/Protocols/Tftp/Curl.Original.Protocol.Tftp.UnitTests/TftpIcmpUnreachableAddressFallbackTests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+Measured Windows curl 8.23.0: a closed TFTP UDP port, `localhost` or `127.0.0.1`, ends `curl: (7) Received too short packet`, `[0|::1|7]`, no fallback. The EXT-100 fallback to the next address is kept for Linux and macOS and turned off on Windows: `UdpDatagramConnector.MovesToNextAddressAfterRefusal` (default `!OperatingSystem.IsWindows()`, like `FiltersAddressLiterals`) is passed to `PortUnreachableReportingDatagramChannel`. The TFTP handler already answers the refusal as `Received too short packet`. Tests: Networking channel and connector tests for both settings; `TftpIcmpUnreachableAddressFallbackTests` pins exit 7, the message and `-v` naming only ::1.
 
 ## Log
 
 - 2026-12-04: Created.
 - 2026-12-05: Backlog -> Doing. Criteria at claim: 2a135ec3 f41dddef 06ae493a efc6e1b7.
+- 2026-12-05: Doing -> Done. TFTP no longer falls back to the next address after an ICMP unreachable on Windows, as curl 8.23.0: exit 7 Received too short packet

@@ -187,6 +187,21 @@ public sealed class PortUnreachableFallbackToNextAddressTests
         Assert.ThrowsExactly<InvalidOperationException>(channel.ConnectToServer);
     }
 
+    [TestMethod]
+    public async Task ReceiveAsync_MovingOnDisabled_FirstAddressRefuses_ThrowsWithoutOpeningAnotherAddress()
+    {
+        var first = new ScriptedChannel(IPAddress.IPv6Loopback) { ReceiveFailure = Refused() };
+        await using var channel = new PortUnreachableReportingDatagramChannel(
+            first, () => "failed", [Second], _ => throw new InvalidOperationException("must not open"), movesOnAfterRefusal: false);
+        await channel.SendAsync(new byte[] { 1 }, channel.ServerEndPoint, CancellationToken.None);
+
+        var refused = await Assert.ThrowsExactlyAsync<DatagramPortUnreachableException>(
+            async () => await channel.ReceiveAsync(new byte[16], CancellationToken.None));
+
+        Assert.AreEqual("failed", refused.Message);
+        Assert.AreEqual(IPAddress.IPv6Loopback, ((IPEndPoint)channel.ServerEndPoint).Address);
+    }
+
     private static SocketException Refused() => new((int)SocketError.ConnectionRefused);
 
     private static PortUnreachableReportingDatagramChannel Channel(
