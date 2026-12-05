@@ -8,7 +8,7 @@ depends-on: []
 touches: [Extended/Protocols/Amqp0/Curl.Extended.Protocol.Amqp0.UnitLibrary/Client/Amqp0ClientFlow.cs, Extended/Protocols/Amqp0/Curl.Extended.Protocol.Amqp0.UnitTests/Amqp0ConnectionCloseDuringLoginExitCodeTests.cs]
 requirement: none
 created: 2026-12-04
-completed:
+completed: 2026-12-05
 ---
 # BL-6409 — Fix fitness finding EXT-143: amqp (0-9-1) exits 8, not 67, on a wrong password when the broker closes with reply code 530
 
@@ -37,13 +37,16 @@ The finding, verbatim:
 The `touches` above are the review's "Likely location" files (checked to exist) plus a new test file; widen them as the lane rules allow when the real cause sits elsewhere.
 ## Acceptance criteria
 
-- [ ] the repro exits 67; a missing vhost after a good login (404) still exits 8.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Extended/Protocols/Amqp0/Curl.Extended.Protocol.Amqp0.UnitTests/Amqp0ConnectionCloseDuringLoginExitCodeTests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] the repro exits 67; a missing vhost after a good login (404) still exits 8.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Extended/Protocols/Amqp0/Curl.Extended.Protocol.Amqp0.UnitTests/Amqp0ConnectionCloseDuringLoginExitCodeTests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
 
 ## Log
 
 - 2026-12-04: Created.
+- 2026-12-05: Backlog -> Doing. Criteria at claim: 0ab14e07 53ca07c3 06ae493a efc6e1b7.
+- 2026-12-05: Repro (PowerShell AMQP mock closing with 530 after start-ok): before rc=8, after 'curl: (67) AMQP server sent connection.close: reply code 530, NOT_ALLOWED - Authentication failed' rc=67; a 530 after tune-ok (bad vhost) still rc=8.
+- 2026-12-05: Doing -> Done. Repro (PowerShell AMQP mock closing with 530 after start-ok): before rc=8, after 'curl: (67) AMQP server sent connection.close: reply code 530, NOT_ALLOWED - Authentication failed' rc=67; a 530 after tune-ok (bad vhost) still rc=8.
