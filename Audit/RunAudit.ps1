@@ -515,7 +515,7 @@ if ($SelfTest) {
         $processOpen = (@(Get-OpenFindings $awaitDir 'process' $tasks) | ForEach-Object { ($_ -split ' ')[1] }) -join ','
         Check 'a past run''s cost with every task Done is not re-audited; with a task open, and any other process finding, it is' ($processOpen -eq 'AF-0012,AF-0017') $processOpen
         $avoid = @($awaited | ForEach-Object { $_.Files } | Sort-Object -Unique)
-        Check 'the files to avoid come from Location, without line numbers, every comma-separated path' (($avoid -join ',') -eq 'Hosts/Curl/Curl.Console/CurlCommandRunner.cs,Documentation/C.md,README.md') ($avoid -join ',')
+        Check 'the files to avoid come from Location, without line numbers, every comma-separated path' (($avoid -join ',') -eq 'Documentation/C.md,Hosts/Curl/Curl.Console/CurlCommandRunner.cs,README.md') ($avoid -join ',')
         $lines = @(Get-AvoidPromptLines $awaited)
         Check 'the seeder prompt lists each avoided file with the findings naming it' ($lines[0] -eq '- Hosts/Curl/Curl.Console/CurlCommandRunner.cs (AF-0010)' -and $lines.Count -eq 3) ($lines -join ' / ')
         Check 'a log-copy path matches a process finding''s logs/ path' ((Test-AvoidedFile 'ci-runs.json' 'logs/ci-runs.json') -and -not (Test-AvoidedFile 'a-ci-runs.json' 'logs/ci-runs.json')) 'log'
