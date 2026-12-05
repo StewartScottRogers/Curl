@@ -535,7 +535,7 @@ public sealed class SslStreamTlsProvider : IHandshakeReportingTlsProvider, ITlsP
                         verification, remote, chainPolicy, targetHost, anchorsBesideSystemStore, revocationLists, SentIntermediates(transport));
                 }
 
-                return (ToCertificateSelection(clientCertificate, _matchesSchannelBuild) ?? ((_, _, _, _, _) => null!))(sender, host, local, remote, issuers);
+                return (ToCertificateSelection(clientCertificate, _matchesSchannelBuild, ChoseClientCertificateAutomatically()) ?? ((_, _, _, _, _) => null!))(sender, host, local, remote, issuers);
             },
             CipherSuitesPolicy = cipherSuitesPolicy,
             ApplicationProtocols = ToSslApplicationProtocols(offeredApplicationProtocols),
@@ -1098,10 +1098,18 @@ public sealed class SslStreamTlsProvider : IHandshakeReportingTlsProvider, ITlsP
     // even without --cert: SslStream on Linux offers post_handshake_auth only when it has a
     // way to choose a certificate, and curl's OpenSSL build always offers it and answers a
     // TLS 1.3 post-handshake CertificateRequest with an empty Certificate (ADR-0956, CGR-169).
-    private static LocalCertificateSelectionCallback? ToCertificateSelection(X509Certificate2? clientCertificate, bool matchesSchannelBuild) =>
-        clientCertificate is not null ? (_, _, _, _, _) => clientCertificate
-        : matchesSchannelBuild ? null
-        : (_, _, _, _, _) => null!;
+    //
+    // A certificate chosen by --ssl-auto-client-cert is offered as Schannel's automatic credential
+    // offers one, only when it chains to an authority the server's request names: curl 8.23.0's
+    // Schannel build sent none against a server naming a CA that no certificate of the store
+    // chains to, and the server ended the handshake (exit 56, BL-6423).
+    internal static LocalCertificateSelectionCallback? ToCertificateSelection(X509Certificate2? clientCertificate, bool matchesSchannelBuild, bool chosenAutomatically) =>
+        clientCertificate is null ? matchesSchannelBuild ? null : (_, _, _, _, _) => null!
+        : matchesSchannelBuild && chosenAutomatically ? (_, _, _, _, issuers) => AutomaticClientCertificate.IsAcceptedBy(clientCertificate, issuers) ? clientCertificate : null!
+        : (_, _, _, _, _) => clientCertificate;
+
+    private bool ChoseClientCertificateAutomatically() =>
+        _options is { AutoClientCertificate: true, ClientCertificate: null, ClientCertificateBlob: null };
 
     private string SslConnectError(Exception failure) => _matchesSchannelBuild
         ? TlsFailureMessages.SchannelSslConnectError(failure, _offeredMaximumVersion)

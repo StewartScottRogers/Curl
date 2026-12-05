@@ -54,6 +54,29 @@ internal static class AutomaticClientCertificate
         && now.UtcDateTime <= certificate.NotAfter.ToUniversalTime()
         && AllowsClientAuthentication(certificate);
 
+    /// <summary>
+    /// Tells whether the server's client-certificate request would be answered by this certificate, as
+    /// Schannel's automatic credential answers it: the request names the certificate authorities the
+    /// server trusts, and a certificate is offered only when its issuer, or an issuer further up its
+    /// chain, is one of them. A request that names none accepts any certificate.
+    /// </summary>
+    /// <param name="certificate">The certificate chosen by <see cref="Choose" />.</param>
+    /// <param name="acceptableIssuers">The distinguished names of the authorities the server named.</param>
+    /// <returns><see langword="true" /> when the certificate may be offered for that request.</returns>
+    internal static bool IsAcceptedBy(X509Certificate2 certificate, string[] acceptableIssuers)
+    {
+        if (acceptableIssuers.Length == 0)
+        {
+            return true;
+        }
+
+        using var chain = new X509Chain();
+        chain.ChainPolicy.RevocationMode = X509RevocationMode.NoCheck;
+        _ = chain.Build(certificate);
+        var issuersInChain = chain.ChainElements.Select(element => element.Certificate.Subject).Append(certificate.Issuer);
+        return issuersInChain.Any(issuer => acceptableIssuers.Contains(issuer, StringComparer.OrdinalIgnoreCase));
+    }
+
     private static bool AllowsClientAuthentication(X509Certificate2 certificate) =>
         certificate.Extensions.OfType<X509EnhancedKeyUsageExtension>().FirstOrDefault() is not { } usages
         || usages.EnhancedKeyUsages.Cast<System.Security.Cryptography.Oid>()

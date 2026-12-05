@@ -154,6 +154,30 @@ public sealed class AutomaticClientCertificateTests
         Assert.IsTrue(qualifies);
     }
 
+    [TestMethod]
+    public void IsAcceptedBy_WhenTheServerNamesNoAuthority_ReturnsTrue()
+    {
+        using var certificate = Certificate(null);
+
+        Assert.IsTrue(AutomaticClientCertificate.IsAcceptedBy(certificate, []));
+    }
+
+    [TestMethod]
+    public void IsAcceptedBy_WhenTheServerNamesTheCertificatesIssuer_ReturnsTrueWhateverTheCase()
+    {
+        using var certificate = Certificate(null);
+
+        Assert.IsTrue(AutomaticClientCertificate.IsAcceptedBy(certificate, ["CN=Other", certificate.Issuer.ToUpperInvariant()]));
+    }
+
+    [TestMethod]
+    public void IsAcceptedBy_WhenTheServerNamesOnlyOtherAuthorities_ReturnsFalse()
+    {
+        using var certificate = Certificate(null);
+
+        Assert.IsFalse(AutomaticClientCertificate.IsAcceptedBy(certificate, ["CN=Some Other Authority"]));
+    }
+
     // Valid from a day ago to a day ahead, with the one extended key usage given, or none.
     private static X509Certificate2 Certificate(string? usage)
     {
