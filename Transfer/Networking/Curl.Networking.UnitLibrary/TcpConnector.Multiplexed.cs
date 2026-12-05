@@ -27,7 +27,7 @@ public sealed partial class TcpConnector
     /// When the <see cref="QuicDialer" />'s channels go through a proxy that resolves host names
     /// (<see cref="IProxyDatagramConnector" />, <c>--masque</c>'s CONNECT-UDP), a host name is not resolved here:
     /// the proxy is handed the name, so a name the local resolver cannot find still reaches it (EXT-150, BL-6380).
-    /// An IP literal is dialled as before.
+    /// An IP literal goes the same way, so the proxy's refusal reaches the caller as its own exit code (EXT-151, BL-6412).
     /// </para>
     /// </remarks>
     public async ValueTask<MultiplexedConnectResult> ConnectMultiplexedAsync(ConnectTarget target, CancellationToken cancellationToken)
@@ -88,7 +88,7 @@ public sealed partial class TcpConnector
             return ValueTask.FromResult<(QuicDialRequest?, MultiplexedConnectResult?)>((null, MultiplexedConnectResult.Failed(CurlExitCode.CouldntResolveHost, OnionAddress.RefusalMessage)));
         }
 
-        return quicDialer!.ProxyResolvesHostNames && !IPAddress.TryParse(destination.Host.Trim('[', ']'), out _)
+        return quicDialer!.ProxyResolvesHostNames
             ? ValueTask.FromResult<(QuicDialRequest?, MultiplexedConnectResult?)>((UnresolvedRequest(target, destination, started), null))
             : ResolveQuicDestinationAsync(target, destination, started, cancellationToken);
     }

@@ -8,7 +8,7 @@ depends-on: []
 touches: [Extended/Features/Masque/Curl.Extension.Masque.UnitLibrary/Tunnel/MasqueDatagramConnector.cs, Extended/Features/Masque/Curl.Extension.Masque.UnitLibrary/Tunnel/MasqueConnectionHook.cs, Extended/Features/Masque/Curl.Extension.Masque.UnitTests/MasqueProxyRefusalExitCodeTests.cs]
 requirement: none
 created: 2026-12-04
-completed:
+completed: 2026-12-05
 ---
 # BL-6412 — Fix fitness finding EXT-151: `--masque` with HTTP/3: a proxy that refuses or closes is reported as exit 56 "QUIC: recvfrom() … Connection refused", and `-v` shows a connection to the target
 
@@ -37,15 +37,18 @@ The finding, verbatim:
 The `touches` above are the review's "Likely location" files (checked to exist) plus a new test file; widen them as the lane rules allow when the real cause sits elsewhere.
 ## Acceptance criteria
 
-- [ ] the repro exits 7 with the same "MASQUE proxy closed…" message TFTP gives, and `-v` names the proxy.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Extended/Features/Masque/Curl.Extension.Masque.UnitTests/MasqueProxyRefusalExitCodeTests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] `curl --ai-help` stays right for the option whose behaviour changes (BL-911).
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] the repro exits 7 with the same "MASQUE proxy closed…" message TFTP gives, and `-v` names the proxy.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Extended/Features/Masque/Curl.Extension.Masque.UnitTests/MasqueProxyRefusalExitCodeTests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] `curl --ai-help` stays right for the option whose behaviour changes (BL-911).
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+Cause: QUIC dialled an IP-literal target through a lazily opening channel, so the MASQUE proxy refusal surfaced as a SocketException (exit 56, "Connection refused") and a "Trying" line for the target. `TcpConnector.ConnectMultiplexedAsync` now hands an IP literal to a name-resolving proxy connector by name like a host name, so the open failure keeps its exit 7 and message and no Trying line prints. Not changed: CONNECT-IP (needs an address) still opens lazily, so its refusal still reads exit 56; follow-up filed. `--ai-help` unchanged (no option changed).
 
 ## Log
 
 - 2026-12-04: Created.
 - 2026-12-05: Backlog -> Doing. Criteria at claim: f8a30672 2c84dc71 06ae493a 1e5edaba efc6e1b7.
+- 2026-12-05: Doing -> Done. IP-literal targets go to a name-resolving MASQUE proxy by name, so a refusal is exit 7 with its own message
