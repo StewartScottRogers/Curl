@@ -354,6 +354,11 @@ public sealed class QuicDialer
             return (tunnel, null);
         }
 
+        if (_channelOpener is DatagramConnectorUdpChannelOpener connectorOpener)
+        {
+            return await OpenThroughConnectorAsync(connectorOpener, request, endPoint, cancellationToken).ConfigureAwait(false);
+        }
+
         try
         {
             return (await OpenBoundChannelAsync(request.LocalBinding, endPoint, request.Target.Events, cancellationToken).ConfigureAwait(false), null);
@@ -367,6 +372,20 @@ public sealed class QuicDialer
             var failure = new QuicHandshakeFailure(CurlExitCode.CouldntConnect, ConnectFailureReason.Describe(exception, _matchesSchannelBuild));
             return (null, Failed(request, endPoint, failure));
         }
+    }
+
+    // A connector that needs the target's address (--masque's CONNECT-IP) opens now, not on the first send,
+    // so the proxy's refusal is the connector's own exit code and message (EXT-151, BL-6427).
+    private static async ValueTask<(IDatagramChannel? Channel, MultiplexedConnectResult? Failure)> OpenThroughConnectorAsync(
+        DatagramConnectorUdpChannelOpener connectorOpener,
+        QuicDialRequest request,
+        IPEndPoint endPoint,
+        CancellationToken cancellationToken)
+    {
+        var opened = await connectorOpener.OpenByNameAsync(endPoint.Address.ToString(), endPoint.Port, cancellationToken).ConfigureAwait(false);
+        return opened.Channel is null
+            ? (null, MultiplexedConnectResult.Failed(opened.ExitCode, opened.ErrorMessage!))
+            : (opened.Channel, null);
     }
 
     // Unbound without a LocalBinding; else on the address chosen for the family dialled and the
