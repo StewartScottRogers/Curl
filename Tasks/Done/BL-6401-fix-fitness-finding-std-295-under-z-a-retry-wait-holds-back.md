@@ -8,7 +8,7 @@ depends-on: []
 touches: [Hosts/Curl/Curl.Console/CurlCommandRunner.Retry.cs, Hosts/Curl/Curl.Console.UnitTests/ParallelRetryWaitDoesNotBlockOthersTests.cs]
 requirement: none
 created: 2026-12-04
-completed:
+completed: 2026-12-05
 ---
 # BL-6401 — Fix fitness finding STD-295: under `-Z`, a `--retry` wait holds back the other parallel transfers
 
@@ -36,13 +36,18 @@ The finding, verbatim:
 The `touches` above are the review's "Likely location" files (checked to exist) plus a new test file; widen them as the lane rules allow when the real cause sits elsewhere.
 ## Acceptance criteria
 
-- [ ] the repro prints `200-0 200-0 503-1`.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Hosts/Curl/Curl.Console.UnitTests/ParallelRetryWaitDoesNotBlockOthersTests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] the repro prints `200-0 200-0 503-1`.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Hosts/Curl/Curl.Console.UnitTests/ParallelRetryWaitDoesNotBlockOthersTests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+Cause: under `-Z` the host queue (`ParallelHostQueue`) counted a transfer at its host through its whole `--retry` loop, so the transfers waiting for the host's first to end waited out the retry delay. Measured 2026-12-05 against a loopback server (/status/503, /delay/1, /get): System32 curl 8.23.0 prints `200-0 200-0 503-1`; Curl before the fix printed `503-1 200-0 200-0`, after it prints `200-0 200-0 503-1`. A retrying transfer now gives its place at the host up for the wait (`ParallelHostSlot`) and waits for the host again before the next attempt.
+
 
 ## Log
 
 - 2026-12-04: Created.
+- 2026-12-05: Backlog -> Doing. Criteria at claim: f66ea858 317d584b 06ae493a efc6e1b7.
+- 2026-12-05: Doing -> Done. a -Z retry wait gives up its host place, so the other transfers run during it as curl 8.23.0
