@@ -8,7 +8,7 @@ depends-on: []
 touches: [Hosts/Curl/Curl.Console/DeferredOutputFileStream.cs, Hosts/Curl/Curl.Console.UnitTests/CreateDirsLongPathTests.cs]
 requirement: none
 created: 2026-12-04
-completed:
+completed: 2026-12-05
 ---
 # BL-6388 — Fix fitness finding STD-290: Windows: `--create-dirs` cannot create directories when the full path is longer than 260 characters
 
@@ -36,13 +36,16 @@ The finding, verbatim:
 The `touches` above are the review's "Likely location" files (checked to exist) plus a new test file; widen them as the lane rules allow when the real cause sits elsewhere.
 ## Acceptance criteria
 
-- [ ] the repro exits 0 and the file exists.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Hosts/Curl/Curl.Console.UnitTests/CreateDirsLongPathTests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] the repro exits 0 and the file exists.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Hosts/Curl/Curl.Console.UnitTests/CreateDirsLongPathTests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
 
 ## Log
 
 - 2026-12-04: Created.
+- 2026-12-05: Backlog -> Doing. Criteria at claim: b86b5922 1d0dc13a 06ae493a efc6e1b7.
+- 2026-12-05: Production PhysicalOutputPaths no longer passes the 248-character limit on Windows (ADR-1543 supersedes ADR-0964); Cgr188 production test replaced by CreateDirsLongPathTests (368-char tree, temp dir). Repro `curl -sS --create-dirs -o <100a>/<107b>/<68c>/f.txt` against a PowerShell loopback server: Curl.Console exit 0, 337-char file exists. Windows curl.exe 8.23.0 on this machine fails it (LongPathsEnabled=0, so only an OS setting lets it succeed); Curl succeeds either way. Curl.Console quality: 0 failing members.
+- 2026-12-05: Doing -> Done. --create-dirs makes directories past MAX_PATH on Windows
