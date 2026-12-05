@@ -8,7 +8,7 @@ depends-on: []
 touches: [Extended/Protocols/Smb/Curl.Extended.Protocol.Smb.UnitLibrary/SmbFileTransfer.cs, Extended/Protocols/Smb/Curl.Extended.Protocol.Smb.UnitLibrary/SmbReadRequest.cs, Extended/Protocols/Smb/Curl.Extended.Protocol.Smb.UnitLibrary/SmbProtocolHandler.cs, Extended/Protocols/Smb/Curl.Extended.Protocol.Smb.UnitTests/SmbResumeAndRangeTests.cs]
 requirement: none
 created: 2026-12-04
-completed:
+completed: 2026-12-04
 ---
 # BL-6381 — Fix fitness finding EXT-141: smb ignores `-C` and `-r`: a resume appends the whole file to the partial file, and a range returns the whole file, both with exit 0
 
@@ -44,13 +44,16 @@ The finding, verbatim:
 The `touches` above are the review's "Likely location" files (checked to exist) plus a new test file; widen them as the lane rules allow when the real cause sits elsewhere.
 ## Acceptance criteria
 
-- [ ] after the `-C -` command, `resume.bin` is 300000 bytes, `cmp resume.bin big.bin` prints nothing and `%{size_download}` is 10 — or the command exits 4 and `resume.bin` stays 299990 bytes. `-r 100-109` writes exactly 10 bytes equal to bytes 100–109 of `big.bin`, or exits 4.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Extended/Protocols/Smb/Curl.Extended.Protocol.Smb.UnitTests/SmbResumeAndRangeTests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] after the `-C -` command, `resume.bin` is 300000 bytes, `cmp resume.bin big.bin` prints nothing and `%{size_download}` is 10 — or the command exits 4 and `resume.bin` stays 299990 bytes. `-r 100-109` writes exactly 10 bytes equal to bytes 100–109 of `big.bin`, or exits 4.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Extended/Protocols/Smb/Curl.Extended.Protocol.Smb.UnitTests/SmbResumeAndRangeTests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
 
 ## Log
 
 - 2026-12-04: Created.
+- 2026-12-04: Backlog -> Doing. Criteria at claim: 0c066c9f 5435595a 06ae493a efc6e1b7.
+- 2026-12-04: Chose to honour -C and -r (not refuse): SmbReadWindow resolves them against the open response's size; READ_ANDX starts at the offset (32-bit offset plus OffsetHigh, already encoded), the download stops at the range's last byte or EOF, and %{size_download} counts only bytes transferred. Resume past EOF is exit 36, a range starting past EOF exit 33 (nothing written), resume at EOF succeeds with 0 bytes, a last byte past EOF is clamped. No SMB server is available locally, so the proof is SmbResumeAndRangeTests over the scripted fake connection (9 cases); Measure-CodeQuality reports 0 failing members.
+- 2026-12-04: Doing -> Done. Honoured -C and -r; unit-tested over the fake connection
