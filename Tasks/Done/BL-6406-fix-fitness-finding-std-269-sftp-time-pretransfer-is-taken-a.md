@@ -8,7 +8,7 @@ depends-on: []
 touches: [Original/Protocols/Ssh/Curl.Original.Protocol.Ssh.UnitLibrary/SshProtocolHandler.cs, Original/Protocols/Mqtt/Curl.Original.Protocol.Mqtt.UnitLibrary/MqttProtocolHandler.cs, Original/Protocols/Ssh/Curl.Original.Protocol.Ssh.UnitTests/SshPretransferAfterSftpInitTests.cs, Original/Protocols/Mqtt/Curl.Original.Protocol.Mqtt.UnitTests/MqttSubscribeTimeoutTimingsTests.cs]
 requirement: none
 created: 2026-12-04
-completed:
+completed: 2026-12-05
 ---
 # BL-6406 — Fix fitness finding STD-269: SFTP `%{time_pretransfer}` is taken at login, and an MQTT subscribe that ends by timeout has early pretransfer/starttransfer values
 
@@ -40,13 +40,16 @@ The finding, verbatim:
 The `touches` above are the review's "Likely location" files (checked to exist) plus a new test file; widen them as the lane rules allow when the real cause sits elsewhere.
 ## Acceptance criteria
 
-- [ ] (a) `pt` > `ac`; (b) `pt` = `st` ≈ `tt`; (c) `pt` ≈ `tt` and `st` ≈ 0.04.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Original/Protocols/Ssh/Curl.Original.Protocol.Ssh.UnitTests/SshPretransferAfterSftpInitTests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] (a) `pt` > `ac`; (b) `pt` = `st` ≈ `tt`; (c) `pt` ≈ `tt` and `st` ≈ 0.04.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Original/Protocols/Ssh/Curl.Original.Protocol.Ssh.UnitTests/SshPretransferAfterSftpInitTests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
 
 ## Log
 
 - 2026-12-04: Created.
+- 2026-12-05: Backlog -> Doing. Criteria at claim: 103dc2dc 34c97769 06ae493a efc6e1b7.
+- 2026-12-05: curl 8.23.0 (C:\Windows\System32\curl.exe) has no SFTP, so (a) rests on the finding's Git curl 8.22.0 / WSL curl 8.18 figures (pt after ac, after SFTP init) and libssh2 order in lib/vssh (pretransfer after SSH_SFTP_INIT). Measured MQTT with curl 8.23.0 against a PowerShell loopback broker (CONNACK, SUBACK, then silence), curl -m 2 mqtt://127.0.0.1:P/r/a -w pt/st/tt: no retained message: pt=2.008862 st=2.008862 tt=2.008867 [28]; a retained message sent at once: pt=2.005238 st=0.046937 tt=2.005243 [28]. Curl before: pt=requestStarted (just after connect), st=0 for (b), pt early for (c). After: MqttProtocolHandler.StampTimings stamps a timed-out subscribe's pretransfer and posttransfer at the end, starttransfer at the first message or the end; SshProtocolHandler stamps sftp pretransfer via SftpSessionSlot.SessionReady after the subsystem starts (scp unchanged). Tests: SshPretransferAfterSftpInitTests, MqttSubscribeTimeoutTimingsTests. Ssh UnitTests 970 and Mqtt UnitTests 194 pass; build -warnaserror clean; Measure-CodeQuality for Curl.Original.Protocol.Ssh.UnitLibrary and Curl.Original.Protocol.Mqtt.UnitLibrary 0 failing members.
+- 2026-12-05: Doing -> Done. SFTP pretransfer follows subsystem init; timed-out MQTT subscribe timings match curl

@@ -463,7 +463,16 @@ public sealed class SshProtocolHandler : IProtocolHandler
         SshDiagnosticLog log = new(transport.DiagnosticLog);
         log.TransferStarted(context.Url.Scheme, context.Url.AbsolutePath, context.Upload is not null);
         long started = context.TimeProvider.GetTimestamp();
-        clock.MarkTransferReady();
+        if (overScp)
+        {
+            clock.MarkTransferReady();
+        }
+        else
+        {
+            // Over SFTP curl takes pretransfer once the subsystem is initialized (measured with curl 8.22.0, BL-6406).
+            sftp.SessionReady = clock.MarkTransferReady;
+        }
+
         try
         {
             ReceivedDataReportingStream output = new(context.Output, context.Events) { Written = clock.MarkByteReceived };
@@ -558,7 +567,7 @@ public sealed class SshProtocolHandler : IProtocolHandler
 
         public void MarkAuthenticated() => authenticated = timeProvider.GetTimestamp();
 
-        public void MarkTransferReady() => transferReady = timeProvider.GetTimestamp();
+        public void MarkTransferReady() => transferReady ??= timeProvider.GetTimestamp();
 
         public void MarkByteReceived() => firstByteReceived ??= timeProvider.GetTimestamp();
 
