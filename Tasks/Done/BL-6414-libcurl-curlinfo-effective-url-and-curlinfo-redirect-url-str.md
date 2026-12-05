@@ -8,7 +8,7 @@ depends-on: []
 touches: [Hosts/Libcurl/Libcurl]
 requirement: none
 created: 2026-12-04
-completed:
+completed: 2026-12-05
 ---
 # BL-6414 — Libcurl CURLINFO_EFFECTIVE_URL and CURLINFO_REDIRECT_URL strip URL credentials as curl 8.23.0 does
 
@@ -27,12 +27,16 @@ Start from curl 8.23.0's source: `lib/getinfo.c` (`CURLINFO_EFFECTIVE_URL`, `CUR
 
 ## Acceptance criteria
 
-- [ ] The Log names the 8.23.0 source line that decides where the stripping lives.
-- [ ] `Libcurl`'s two getinfo readers match that, with a focused unit test or a doc comment that states it.
-- [ ] `dotnet build` is clean and `Libcurl.UnitTests` fast tests pass.
+- [x] The Log names the 8.23.0 source line that decides where the stripping lives.
+- [x] `Libcurl`'s two getinfo readers match that, with a focused unit test or a doc comment that states it.
+- [x] `dotnet build` is clean and `Libcurl.UnitTests` fast tests pass.
 
 ## Notes
 
 ## Log
 
+- 2026-12-05: Decided from curl 8.23.0 source: libcurl strips. lib/getinfo.c effective_url() (lines 80-111) clears CURLUPART_USER and PASSWORD for CURLINFO_EFFECTIVE_URL; lib/http.c follow_fake() (lines 1270-1295) does the same before data->info.wouldredirect is set, which CURLINFO_REDIRECT_URL returns. Libcurl readers now strip the same way (EasyInfoReaders.Strings.cs); 3 new tests; build clean, Libcurl.UnitTests 1587 pass, quality 0 failing.
+
 - 2026-12-04: Created.
+- 2026-12-05: Backlog -> Doing. Criteria at claim: 349ab82f 66ae76b6 c72f41ce.
+- 2026-12-05: Doing -> Done. Libcurl getinfo strips URL credentials from effective and redirect URLs as 8.23.0 libcurl does

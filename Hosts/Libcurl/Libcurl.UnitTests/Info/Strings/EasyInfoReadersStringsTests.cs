@@ -69,6 +69,39 @@ public sealed class EasyInfoReadersStringsTests
     }
 
     [TestMethod]
+    [DataRow(CurlInfo.EffectiveUrl)]
+    [DataRow(CurlInfo.RedirectUrl)]
+    public void GetInfo_AUrlInfoWithCredentials_HandsItOutWithoutThem(CurlInfo info)
+    {
+        using var easy = EasyReporting(new TransferInfo { EffectiveUrl = "http://u:p@host/get", RedirectUrl = "http://user:secret@host/get" });
+
+        var code = easy.GetInfo(info, out var value);
+
+        Assert.AreEqual(CurlCode.Ok, code);
+        Assert.AreEqual("http://host/get", value);
+    }
+
+    [TestMethod]
+    public void GetInfo_AUserNameOnlyInTheEffectiveUrl_HandsItOutWithoutIt()
+    {
+        using var easy = EasyReporting(new TransferInfo { EffectiveUrl = "http://user@host/get" });
+
+        easy.GetInfo(CurlInfo.EffectiveUrl, out var value);
+
+        Assert.AreEqual("http://host/get", value);
+    }
+
+    [TestMethod]
+    public void GetInfo_AUrlWithoutCredentials_IsHandedOutExactlyAsItWas()
+    {
+        using var easy = EasyReporting(new TransferInfo { EffectiveUrl = "HTTP://Host:80/a/../b" });
+
+        easy.GetInfo(CurlInfo.EffectiveUrl, out var value);
+
+        Assert.AreEqual("HTTP://Host:80/a/../b", value);
+    }
+
+    [TestMethod]
     public void GetInfo_Private_ReadsTheCurlOptPrivateValueBack()
     {
         var mine = new object();
