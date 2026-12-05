@@ -8,7 +8,7 @@ depends-on: []
 touches: [Gap/Tools/Measure-GapAreas.ps1]
 requirement: none
 created: 2026-12-04
-completed:
+completed: 2026-12-04
 ---
 # BL-6375 — Measure-GapAreas self-test expects the shipped platform exclusions as they are now
 
@@ -26,11 +26,14 @@ audit path: interactive only, and the change reaches master through the `gap` or
 
 ## Acceptance criteria
 
-- [ ] The case checks the exclusions `platform-exclusions.json` ships, each with the ADR that decided it, rather than a fixed count of 7.
-- [ ] `Gap/Tools/Measure-GapAreas.ps1 -SelfTest` exits 0 on Windows.
+- [x] The case checks the exclusions `platform-exclusions.json` ships, each with the ADR that decided it, rather than a fixed count of 7.
+- [x] `Gap/Tools/Measure-GapAreas.ps1 -SelfTest` exits 0 on Windows.
 
 ## Notes
 
 ## Log
 
 - 2026-12-04: Created.
+- 2026-12-04: Fixed on the `gap` branch in 45e5b98c9b: the case now checks that the HTTP/2 and HTTP/3 keys are present, that Linux and macOS carry only ADR-1282 items, and that each entry's `decided:ADR-####` names an existing ADR. Merged to master by PR #465 (30c4c2028f) with CI green on Windows, Linux and macOS.
+- 2026-12-04: Backlog -> Doing. Gap PR #465 carries the fix Criteria at claim: 376eea46 cc907247.
+- 2026-12-04: Doing -> Done. Gap PR #465 merged with CI green
