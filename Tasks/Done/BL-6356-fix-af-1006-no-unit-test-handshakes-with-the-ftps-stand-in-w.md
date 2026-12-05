@@ -8,7 +8,7 @@ depends-on: []
 touches: [Curl.Conformance.UnitLibrary]
 requirement: none
 created: 2026-12-04
-completed:
+completed: 2026-12-04
 ---
 # BL-6356 — Fix AF-1006: No unit test handshakes with the FTPS stand-in without a client certificate
 
@@ -32,11 +32,16 @@ The finding closes only when a later re-audit by the quality auditor confirms th
 
 ## Acceptance criteria
 
-- [ ] With the mutant the evidence describes applied by hand at `Curl.Conformance.UnitLibrary/FtpsServerConnector.cs line 28`, at least one fast test fails, and with it reverted they all pass; Notes name the test that kills it.
-- [ ] `dotnet build` and the fast tests (`dotnet test --filter "TestCategory!=Integration"`) pass.
+- [x] With the mutant the evidence describes applied by hand at `Curl.Conformance.UnitLibrary/FtpsServerConnector.cs line 28`, at least one fast test fails, and with it reverted they all pass; Notes name the test that kills it.
+- [x] `dotnet build` and the fast tests (`dotnet test --filter "TestCategory!=Integration"`) pass.
 
 ## Notes
+
+Killed by FtpsServerConnectorTests.ConnectAsync_FtpsPort_HandshakesLikeAServerThatDoesNotRequestAClientCertificate (compares the client certificate selection count with a reference TlsRelayConnection built with RequestClientCertificate false).
 
 ## Log
 
 - 2026-12-04: Created.
+- 2026-12-04: Added the test; mutant at FtpsServerConnector.cs:28 (true) fails it, reverted.
+- 2026-12-04: Backlog -> Doing. lane work Criteria at claim: 1b90b4d1 9742157d.
+- 2026-12-04: Doing -> Done. test added, mutant killed

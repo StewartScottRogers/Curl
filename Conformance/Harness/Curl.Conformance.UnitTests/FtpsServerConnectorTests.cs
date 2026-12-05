@@ -50,8 +50,34 @@ public sealed class FtpsServerConnectorTests
     }
 
     [TestMethod]
+    [Timeout(60_000, CooperativeCancellation = true)]
+    public async Task ConnectAsync_FtpsPort_HandshakesLikeAServerThatDoesNotRequestAClientCertificate()
+    {
+        using X509Certificate2 certificate = MailTlsServerConnectorTests.CreateCertificate();
+        FtpServerConnector ftp = new(
+            ParsedTestCase.From("<reply>\n<servercmd>\nREPLY welcome 220 hi\n</servercmd>\n</reply>\n"),
+            new NoListenPortConnector(new SwsHttpServerConnector(ParsedTestCase.From(string.Empty), TimeProvider.System)));
+        ConnectResult served = await new FtpsServerConnector(certificate, ftp).ConnectAsync(new ConnectTarget("127.0.0.1", FtpsServerConnector.FtpsPort, false), TestContext.CancellationToken);
+        ConnectResult reference = await ftp.ConnectAsync(new ConnectTarget("127.0.0.1", FtpServerConnector.FtpPort, false), TestContext.CancellationToken);
+        var referenceConnection = new TlsRelayConnection(reference.Connection!, new TlsServerOptions(certificate, [], false), new IPEndPoint(IPAddress.Loopback, FtpsServerConnector.FtpsPort));
+
+        int servedAsks = await CountCertificateSelectionsAsync(served.Connection!);
+        int referenceAsks = await CountCertificateSelectionsAsync(referenceConnection);
+
+        Assert.AreEqual(referenceAsks, servedAsks, "a server that requests no client certificate prompts the client's certificate selection exactly as often as one that is built not to");
+    }
+
+    [TestMethod]
     public void EmulatedServers_Always_NamesTheFtpsServer()
     {
         CollectionAssert.AreEqual(new[] { "ftps" }, FtpsServerConnector.EmulatedServers.ToArray());
+    }
+
+    private static async Task<int> CountCertificateSelectionsAsync(IConnection connection)
+    {
+        int selections = 0;
+        await using SslStream client = await MailTlsServerConnectorTests.HandshakeAsync(connection, certificateRequested: () => selections++);
+        _ = await MailTlsServerConnectorTests.ReadAsync(client, 8);
+        return selections;
     }
 }
