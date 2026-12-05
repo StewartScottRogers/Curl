@@ -42,6 +42,8 @@ powershell -NoProfile -File Audit/Tools/Invoke-MutationTest.ps1 -Site Curl.Origi
 
 ## Re-audits
 
+- 2026-12-04 | 2026-12-04_1412.md | not re-audited | -Site Curl.Original.Protocol.Ldap.UnitLibrary/NegotiateLogonTokenSource.cs:23:== -Member NegotiateLogonAuthentication gave outcome site-missing: no '==' site left in that member. Not re-audited.
+
 ## Log
 
 - 2026-11-25: filed proposed.

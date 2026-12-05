@@ -1,0 +1,47 @@
+---
+id: AF-1023
+title: CI run 47249371877 (96e8b989) was not filed or green within 30 minutes; red for 60.07 minutes
+auditor: process
+severity: Low
+status: proposed
+reason:
+key: process:logs:run-47249371877:ci-red
+reproduction: none
+task: none
+tasks:
+found: 2026-12-04
+found-at: f039550068ef06ade31c27347dd15b363f7bbddd
+scorecard: 2026-12-04_1412.md
+duplicate-of:
+closed:
+closed-how:
+closed-by:
+---
+# AF-1023 - CI run 47249371877 (96e8b989) was not filed or green within 30 minutes; red for 60.07 minutes
+
+## Summary
+
+Low finding from the process auditor at `logs/ci-runs.json`: CI run 47249371877 (96e8b989) was not filed or green within 30 minutes; red for 60.07 minutes. Reported by an auditor flagged unreliable in 2026-12-04_1412.md.
+
+## Evidence
+
+Location: `logs/ci-runs.json`
+
+The run failed on the merge commit 96e8b989b4, ending 2026-12-04T02:51:54Z. No coordinator log, task file or commit names it. The next green run ended 03:51:58Z, 60 minutes later. The failing test was not established.
+
+## Reproduction
+
+Run from the repository root:
+
+```powershell
+powershell -NoProfile -File Audit/Tools/Measure-FactoryProcess.ps1 -Since 2026-11-25 -LogRoot Z:\repos\Curl.audit\20261204-141225\logs -CiRunsJson Z:\repos\Curl.audit\20261204-141225\logs\ci-runs.json; Select-String -Path Z:\repos\Curl.audit\20261204-141225\logs\DarkFactory-*.log -Pattern 47249371877; git log f039550068 --grep=47249371877 --oneline
+```
+
+- Expected: Filed, covered or green within 30 minutes of the run ending.
+- Actual: Spell 60.07 min, runId 47249371877; no log line or commit names it.
+
+## Re-audits
+
+## Log
+
+- 2026-12-04: filed proposed.
