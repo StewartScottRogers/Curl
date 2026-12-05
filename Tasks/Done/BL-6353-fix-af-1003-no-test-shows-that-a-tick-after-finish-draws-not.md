@@ -8,7 +8,7 @@ depends-on: []
 touches: [Curl.Engine.UnitLibrary]
 requirement: none
 created: 2026-12-04
-completed:
+completed: 2026-12-04
 ---
 # BL-6353 — Fix AF-1003: No test shows that a tick after Finish draws nothing
 
@@ -32,11 +32,16 @@ The finding closes only when a later re-audit by the quality auditor confirms th
 
 ## Acceptance criteria
 
-- [ ] With the mutant the evidence describes applied by hand at `Curl.Engine.UnitLibrary/TransferProgressRecorder.cs line 379`, at least one fast test fails, and with it reverted they all pass; Notes name the test that kills it.
-- [ ] `dotnet build` and the fast tests (`dotnet test --filter "TestCategory!=Integration"`) pass.
+- [x] With the mutant the evidence describes applied by hand at `Curl.Engine.UnitLibrary/TransferProgressRecorder.cs line 379`, at least one fast test fails, and with it reverted they all pass; Notes name the test that kills it.
+- [x] `dotnet build` and the fast tests (`dotnet test --filter "TestCategory!=Integration"`) pass.
 
 ## Notes
+
+Killed by `TransferProgressRecorderTests.ReportTimePassed_AfterFinish_DrawsNothingMore`.
 
 ## Log
 
 - 2026-12-04: Created.
+- 2026-12-04: Backlog -> Doing. lane work Criteria at claim: 70ba45fb 9742157d.
+- 2026-12-04: Added the test; mutant finished = false fails it, reverted.
+- 2026-12-04: Doing -> Done. test added

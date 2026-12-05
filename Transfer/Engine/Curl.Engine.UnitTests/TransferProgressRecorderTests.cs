@@ -271,6 +271,25 @@ public sealed class TransferProgressRecorderTests
     }
 
     [TestMethod]
+    public void ReportTimePassed_AfterFinish_DrawsNothingMore()
+    {
+        TransferProgressRecorder recorder = new(clock);
+        recorder.ReportTransferStarted();
+        clock.Advance(40);
+        recorder.ReportDownloaded(10, 10);
+        recorder.Finish(succeeded: true);
+        string afterFinish = recorder.StatusLines;
+        Diagnostics.Arrange("reports", "started; 10 of 10 after 40 ms; finished; two seconds pass");
+
+        clock.Advance(2000);
+        recorder.ReportTimePassed();
+        Diagnostics.Act("status lines", Visible(recorder.StatusLines));
+
+        Diagnostics.Assert("status lines", Visible(afterFinish), Visible(recorder.StatusLines));
+        Assert.AreEqual(afterFinish, recorder.StatusLines);
+    }
+
+    [TestMethod]
     public void FinishRedirectHop_WithNoBytesReported_DrawsTheZeroLineTwiceMore()
     {
         TransferProgressRecorder recorder = new(clock);
