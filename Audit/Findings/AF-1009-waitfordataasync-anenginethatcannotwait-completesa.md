@@ -3,8 +3,8 @@ id: AF-1009
 title: WaitForDataAsync_AnEngineThatCannotWait_CompletesAtOnce asserts nothing, so 'at once' is unchecked
 auditor: quality
 severity: Low
-status: proposed
-reason:
+status: accepted
+reason: Accepted under Stewart's standing accept of 2026-11-02.
 key: quality:Curl.Api.UnitTests/WebSockets/IEasyWebSocketWaitForDataTests.cs:WaitForDataAsync_AnEngineThatCannotWait_CompletesAtOnce:no-assertion
 reproduction: none
 task: none

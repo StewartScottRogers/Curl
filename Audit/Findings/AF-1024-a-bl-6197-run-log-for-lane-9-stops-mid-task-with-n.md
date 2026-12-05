@@ -3,8 +3,8 @@ id: AF-1024
 title: A BL-6197 run log for lane 9 stops mid-task with no result, and the shift has no lane 9 trace
 auditor: process
 severity: Low
-status: proposed
-reason:
+status: accepted
+reason: Accepted under Stewart's standing accept of 2026-11-02.
 key: process:logs:BL-6197:unfinished-run
 reproduction: none
 task: none

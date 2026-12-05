@@ -3,8 +3,8 @@ id: AF-1023
 title: CI run 47249371877 (96e8b989) was not filed or green within 30 minutes; red for 60.07 minutes
 auditor: process
 severity: Low
-status: proposed
-reason:
+status: accepted
+reason: Accepted under Stewart's standing accept of 2026-11-02.
 key: process:logs:run-47249371877:ci-red
 reproduction: none
 task: none

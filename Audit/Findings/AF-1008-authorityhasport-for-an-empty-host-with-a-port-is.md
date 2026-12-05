@@ -3,8 +3,8 @@ id: AF-1008
 title: AuthorityHasPort for an empty host with a port is untested
 auditor: quality
 severity: Low
-status: proposed
-reason:
+status: accepted
+reason: Accepted under Stewart's standing accept of 2026-11-02.
 key: quality:Curl.Engine.UnitLibrary/UrlHandleParts.cs:AuthorityHasPort-gt:surviving-mutant
 reproduction: mutation Curl.Engine.UnitLibrary/UrlHandleParts.cs:154:>
 task: none

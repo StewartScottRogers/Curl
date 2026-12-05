@@ -3,8 +3,8 @@ id: AF-1011
 title: TransferChainFinishedAsync_HandlerWithoutTheMember_CompletesAtOnce asserts nothing
 auditor: quality
 severity: Low
-status: proposed
-reason:
+status: accepted
+reason: Accepted under Stewart's standing accept of 2026-11-02.
 key: quality:Curl.Protocol.Abstractions.UnitTests/ProtocolHandlerChainFinishedTests.cs:TransferChainFinishedAsync_HandlerWithoutTheMember_CompletesAtOnce:no-assertion
 reproduction: none
 task: none

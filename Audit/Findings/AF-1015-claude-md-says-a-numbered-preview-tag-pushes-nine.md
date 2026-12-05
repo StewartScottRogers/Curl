@@ -3,8 +3,8 @@ id: AF-1015
 title: CLAUDE.md says a numbered preview tag pushes nine packages to nuget.org; release.yml pushes and requires 16
 auditor: truthfulness
 severity: Medium
-status: proposed
-reason:
+status: accepted
+reason: Accepted under Stewart's standing accept of 2026-11-02.
 key: truthfulness:CLAUDE.md:nuget-package-count:false-statement
 reproduction: none
 task: none

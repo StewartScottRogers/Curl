@@ -3,8 +3,8 @@ id: AF-1013
 title: ConnectAsync_HandshakeEndedByTheConnectLimit_CarriesTheConnectTimings only checks that Connected is non-null
 auditor: quality
 severity: Low
-status: proposed
-reason:
+status: accepted
+reason: Accepted under Stewart's standing accept of 2026-11-02.
 key: quality:Curl.Networking.UnitTests/TcpConnectorStd231Tests.cs:ConnectAsync_HandshakeEndedByTheConnectLimit_CarriesTheConnectTimings:weak-assertion
 reproduction: none
 task: none

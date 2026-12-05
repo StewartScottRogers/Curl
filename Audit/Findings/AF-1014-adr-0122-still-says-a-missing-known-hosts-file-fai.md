@@ -3,8 +3,8 @@ id: AF-1014
 title: ADR-0122 still says a missing known_hosts file fails with exit 2; the code connects and exits 60 since ADR-1536
 auditor: truthfulness
 severity: High
-status: proposed
-reason:
+status: accepted
+reason: Accepted under Stewart's standing accept of 2026-11-02.
 key: truthfulness:Documentation/Planning/Decisions/ADR-0122-scp-and-sftp-offer-each-platform-curls-libssh2-algorithms-and-build-every-libssh2-and-libssh-algorithm.md:known-hosts-missing-exit:stale-adr
 reproduction: none
 task: none

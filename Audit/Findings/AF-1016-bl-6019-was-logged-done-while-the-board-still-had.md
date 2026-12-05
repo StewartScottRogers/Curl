@@ -3,8 +3,8 @@ id: AF-1016
 title: BL-6019 was logged DONE while the board still had it in Doing; its Done move stayed in an unapplied stash and the task was blocked and re-run
 auditor: process
 severity: High
-status: proposed
-reason:
+status: accepted
+reason: Accepted under Stewart's standing accept of 2026-11-02.
 key: process:logs:BL-6019:lost-work
 reproduction: none
 task: none

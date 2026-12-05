@@ -3,8 +3,8 @@ id: AF-1003
 title: No test shows that a tick after Finish draws nothing
 auditor: quality
 severity: Medium
-status: proposed
-reason:
+status: accepted
+reason: Accepted under Stewart's standing accept of 2026-11-02.
 key: quality:Curl.Engine.UnitLibrary/TransferProgressRecorder.cs:Finish-true:surviving-mutant
 reproduction: mutation Curl.Engine.UnitLibrary/TransferProgressRecorder.cs:379:true
 task: none

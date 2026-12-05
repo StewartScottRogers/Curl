@@ -3,8 +3,8 @@ id: AF-1001
 title: No fast test checks that only loopback connects on Windows lose their SYN retransmissions
 auditor: quality
 severity: Medium
-status: proposed
-reason:
+status: accepted
+reason: Accepted under Stewart's standing accept of 2026-11-02.
 key: quality:Curl.Networking.UnitLibrary/TcpDialer.cs:FailRefusedLoopbackAtOnce-or:surviving-mutant
 reproduction: mutation Curl.Networking.UnitLibrary/TcpDialer.cs:315:||
 task: none

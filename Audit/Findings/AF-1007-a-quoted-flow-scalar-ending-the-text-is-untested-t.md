@@ -3,8 +3,8 @@ id: AF-1007
 title: A quoted flow scalar ending the text is untested; the error for an unclosed flow collection can change
 auditor: quality
 severity: Low
-status: proposed
-reason:
+status: accepted
+reason: Accepted under Stewart's standing accept of 2026-11-02.
 key: quality:Curl.Extension.OpenApi.UnitLibrary/OpenApiYaml.cs:FlowScalar-le:surviving-mutant
 reproduction: mutation Curl.Extension.OpenApi.UnitLibrary/OpenApiYaml.cs:272:<=
 task: none

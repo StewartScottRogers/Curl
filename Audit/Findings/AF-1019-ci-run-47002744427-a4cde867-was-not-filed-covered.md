@@ -3,8 +3,8 @@ id: AF-1019
 title: CI run 47002744427 (a4cde867) was not filed, covered or green within 30 minutes; red for 126.85 minutes
 auditor: process
 severity: Low
-status: proposed
-reason:
+status: accepted
+reason: Accepted under Stewart's standing accept of 2026-11-02.
 key: process:logs:run-47002744427:ci-red
 reproduction: none
 task: none

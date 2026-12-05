@@ -3,8 +3,8 @@ id: AF-1005
 title: Folding a blank line followed by a more-indented line in a YAML folded scalar is untested
 auditor: quality
 severity: Medium
-status: proposed
-reason:
+status: accepted
+reason: Accepted under Stewart's standing accept of 2026-11-02.
 key: quality:Curl.Extension.OpenApi.UnitLibrary/OpenApiYaml.cs:FoldedBreak-and:surviving-mutant
 reproduction: mutation Curl.Extension.OpenApi.UnitLibrary/OpenApiYaml.cs:210:&&
 task: none

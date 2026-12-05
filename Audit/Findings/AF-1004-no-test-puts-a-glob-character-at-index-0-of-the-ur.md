@@ -3,8 +3,8 @@ id: AF-1004
 title: No test puts a glob character at index 0 of the URL, so --globoff can be lost there
 auditor: quality
 severity: Medium
-status: proposed
-reason:
+status: accepted
+reason: Accepted under Stewart's standing accept of 2026-11-02.
 key: quality:Curl.Extension.OpenApi.UnitLibrary/OpenApiRequest.cs:Assemble-ge:surviving-mutant
 reproduction: mutation Curl.Extension.OpenApi.UnitLibrary/OpenApiRequest.cs:57:>=
 task: none

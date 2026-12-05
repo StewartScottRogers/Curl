@@ -3,8 +3,8 @@ id: AF-1012
 title: Receive_ClientWithoutH3_ClosesWithTheTlsAlert only checks that the client failed somehow
 auditor: quality
 severity: Low
-status: proposed
-reason:
+status: accepted
+reason: Accepted under Stewart's standing accept of 2026-11-02.
 key: quality:Curl.Conformance.Http3Server.UnitTests/Http3ServerConnectionTests.cs:Receive_ClientWithoutH3_ClosesWithTheTlsAlert:weak-assertion
 reproduction: none
 task: none

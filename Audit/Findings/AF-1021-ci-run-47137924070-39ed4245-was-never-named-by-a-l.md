@@ -3,8 +3,8 @@ id: AF-1021
 title: CI run 47137924070 (39ed4245) was never named by a log or task; red for 225.65 minutes
 auditor: process
 severity: Low
-status: proposed
-reason:
+status: accepted
+reason: Accepted under Stewart's standing accept of 2026-11-02.
 key: process:logs:run-47137924070:ci-red
 reproduction: none
 task: none

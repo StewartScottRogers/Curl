@@ -3,8 +3,8 @@ id: AF-1000
 title: No test pins the -v line for a CONNECT refused with status 400 under -f; statusCode < 400 can become <= 400
 auditor: quality
 severity: High
-status: proposed
-reason:
+status: accepted
+reason: Accepted under Stewart's standing accept of 2026-11-02.
 key: quality:Curl.Networking.UnitLibrary/TcpConnector.ProxyTunnelFailure.cs:ReportRefusal-lt:surviving-mutant
 reproduction: mutation Curl.Networking.UnitLibrary/TcpConnector.ProxyTunnelFailure.cs:28:<
 task: none

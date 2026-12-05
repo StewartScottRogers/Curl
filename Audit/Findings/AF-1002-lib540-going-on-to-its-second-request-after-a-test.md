@@ -3,8 +3,8 @@ id: AF-1002
 title: Lib540 going on to its second request after a test timeout in the loop is not caught
 auditor: quality
 severity: Medium
-status: proposed
-reason:
+status: accepted
+reason: Accepted under Stewart's standing accept of 2026-11-02.
 key: quality:Curl.Conformance.LibTest.UnitLibrary/Lib540.cs:LoopAsync-false:surviving-mutant
 reproduction: mutation Curl.Conformance.LibTest.UnitLibrary/Lib540.cs:105:false
 task: none

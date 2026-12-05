@@ -3,8 +3,8 @@ id: AF-1017
 title: BL-6028 was sent from Doing to Backlog twice, then split and deferred
 auditor: process
 severity: Low
-status: proposed
-reason:
+status: accepted
+reason: Accepted under Stewart's standing accept of 2026-11-02.
 key: process:logs:BL-6028:redone-work
 reproduction: none
 task: none

@@ -3,8 +3,8 @@ id: AF-1006
 title: No unit test handshakes with the FTPS stand-in without a client certificate
 auditor: quality
 severity: Medium
-status: proposed
-reason:
+status: accepted
+reason: Accepted under Stewart's standing accept of 2026-11-02.
 key: quality:Curl.Conformance.UnitLibrary/FtpsServerConnector.cs:options-false:surviving-mutant
 reproduction: mutation Curl.Conformance.UnitLibrary/FtpsServerConnector.cs:28:false
 task: none
