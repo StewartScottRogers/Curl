@@ -29,3 +29,4 @@ BL-6423 filters the single first-qualifying certificate by the server named issu
 ## Log
 
 - 2026-12-05: Created.
+- 2026-12-05: Backlog -> Doing. Criteria at claim: 3a82b137.
