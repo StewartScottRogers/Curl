@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Networking/Curl.Networking.UnitLibrary/SslStreamTlsProvider.cs, Transfer/Networking/Curl.Networking.UnitLibrary/ServerCertificateVerification.cs, Transfer/Networking/Curl.Networking.UnitTests/ClientCertificateRefusalBeforeRevocationVerdictTests.cs]
 requirement: none
 created: 2026-12-04
-completed:
+completed: 2026-12-05
 ---
 # BL-6385 — Fix fitness finding STD-250: TLS 1.2 server that requires a client certificate, none sent, with revocation checking on: exit 60 "revocation status is unknown" instead of exit 35
 
@@ -40,13 +40,21 @@ The finding, verbatim:
 The `touches` above are the review's "Likely location" files (checked to exist) plus a new test file; widen them as the lane rules allow when the real cause sits elsewhere.
 ## Acceptance criteria
 
-- [ ] both repros exit 35 with the SEC_E_ILLEGAL_MESSAGE text above; with a client certificate the server accepts and an unreachable revocation source, the default check still exits 60 "the revocation status is unknown".
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Transfer/Networking/Curl.Networking.UnitTests/ClientCertificateRefusalBeforeRevocationVerdictTests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] both repros exit 35 with the SEC_E_ILLEGAL_MESSAGE text above; with a client certificate the server accepts and an unreachable revocation source, the default check still exits 60 "the revocation status is unknown".
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Transfer/Networking/Curl.Networking.UnitTests/ClientCertificateRefusalBeforeRevocationVerdictTests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+Cause: with --cacert (and revocation checking on, which routes the connection to the hand-built client, TlsClientRouting) curl's Schannel build validates the server certificate once the handshake is over; Curl judged it inside the handshake, so the verdict (here an unknown revocation status) beat the server's alert. Measured with curl 8.23.0 against openssl s_server -tls1_2 -Verify 1: with --cacert an untrusted root, an unknown revocation status and --ssl-no-revoke all give exit 35 SEC_E_ILLEGAL_MESSAGE; without --cacert Schannel judges inside the handshake and exit 60 stands (STD-174 unchanged).
+
+Fix: ServerCertificateVerification.JudgesCertificateAfterHandshake (Schannel build with --cacert or --proxy-cacert). HandBuiltCertificateVerifier.DefersRejectionUntilHandshakeEnds accepts the certificate inside the handshake and keeps the rejection; HandBuiltTlsProvider refuses it once the handshake completes (a handshake the server ends with an alert is exit 35). SslStreamTlsProvider (the --ssl-no-revoke route) does the same through its validation callback.
+
+Repro, reference curl 8.23.0 vs Curl.Console, all four identical: --cacert root.pem https://localhost:39062/ and -x https://localhost:39062 --proxy-cacert root.pem http://target.invalid/ and --cacert other.pem and --ssl-no-revoke --cacert root.pem: 'curl: (35) schannel: next InitializeSecurityContext failed: SEC_E_ILLEGAL_MESSAGE (0x80090326) - This error usually occurs when a fatal SSL/TLS alert is received (e.g. handshake failed). More detail may be available in the Windows System event log.' exit 35. Counter-case: a server that accepts the client certificate with an unreachable revocation source gives Curl 'curl: (60) schannel: the revocation status is unknown'; the reference could not complete that handshake here (SEC_E_ALGORITHM_MISMATCH with the openssl-made PFX), and a unit test pins the SslStream route on Windows.
 
 ## Log
 
 - 2026-12-04: Created.
+- 2026-12-05: Backlog -> Doing. Criteria at claim: 15e4ceb1 99245e1a 06ae493a efc6e1b7.
+- 2026-12-05: Doing -> Done. With --cacert the Schannel build judges the certificate after the handshake: a server alert is exit 35 again, direct and through an HTTPS proxy

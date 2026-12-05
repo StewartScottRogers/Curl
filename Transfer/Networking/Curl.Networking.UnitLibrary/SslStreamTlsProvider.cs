@@ -476,7 +476,6 @@ public sealed class SslStreamTlsProvider : IHandshakeReportingTlsProvider, ITlsP
         ArgumentNullException.ThrowIfNull(events);
         ArgumentNullException.ThrowIfNull(plaintext);
         ArgumentException.ThrowIfNullOrWhiteSpace(targetHost);
-
         var offeredApplicationProtocols = OfferedApplicationProtocols(applicationProtocols);
         var (cipherSuitesPolicy, cipherFailure) = CreateCipherSuitesPolicy();
         if (cipherFailure is not null)
@@ -547,7 +546,7 @@ public sealed class SslStreamTlsProvider : IHandshakeReportingTlsProvider, ITlsP
                 peerCertificates = ListPeerCertificates(certificate, chain);
                 (peerVerification, verificationFailure) = verification.Judge(
                     errors, chain, targetHost, anchorsBesideSystemStore, revocationLists, peerCertificates);
-                return verificationFailure is null;
+                return verificationFailure is null || verification.JudgesCertificateAfterHandshake;
             },
         };
 
@@ -557,6 +556,7 @@ public sealed class SslStreamTlsProvider : IHandshakeReportingTlsProvider, ITlsP
         {
             var handshakeStarted = _timeProvider.GetTimestamp();
             await AuthenticateSslStreamAsClientAsync(sslStream, authenticationOptions, cancellationToken).ConfigureAwait(false);
+            ThrowWhenRefusedAfterHandshake(verification, verificationFailure);
             await transport.ReleaseHeldWritesAsync(cancellationToken).ConfigureAwait(false);
             peerVerification.ReportVerifyResult(events, isProxy, _matchesSchannelBuild);
             var handshake = DescribeHandshake(sslStream, peerVerification, offeredApplicationProtocols, NamedHandshakeRecords(transport)) with
@@ -591,6 +591,7 @@ public sealed class SslStreamTlsProvider : IHandshakeReportingTlsProvider, ITlsP
         clientCertificate?.Dispose();
         await DisposeAfterFailedHandshakeAsync(sslStream, plaintext).ConfigureAwait(false);
         RethrowIfCancellation(failure);
+        verificationFailure = RefusalThatStands(verification, failure, verificationFailure);
         (peerVerification, verificationFailure) = JudgeFailedHandshake(
             failure, peerVerification, verificationFailure, clientCertificateRequested, peerValidated);
         peerVerification.ReportVerifyResult(events, isProxy, _matchesSchannelBuild);
@@ -599,6 +600,27 @@ public sealed class SslStreamTlsProvider : IHandshakeReportingTlsProvider, ITlsP
             : FailHandshake(events, failure, verificationFailure, judgedHandshake, peerVerification, peerCertificates, isProxy, targetHost);
     }
 
+    // With --cacert curl's Schannel build validates the server certificate after the handshake,
+    // so the validation callback lets the handshake run on and the verdict is taken once it is
+    // over (STD-250, BL-6385).
+    private static void ThrowWhenRefusedAfterHandshake(ServerCertificateVerification verification, (CurlExitCode ExitCode, string Message)? refusal)
+    {
+        if (verification.JudgesCertificateAfterHandshake && refusal is not null)
+        {
+            throw new CertificateRefusedAfterHandshakeException();
+        }
+    }
+
+    // A handshake the server ended before it was over is exit 35 whatever the verdict on its
+    // certificate, where curl validates after the handshake; only the refusal taken after a
+    // finished one stands.
+    private static (CurlExitCode ExitCode, string Message)? RefusalThatStands(
+        ServerCertificateVerification verification,
+        Exception failure,
+        (CurlExitCode ExitCode, string Message)? refusal) =>
+        verification.JudgesCertificateAfterHandshake && failure is not CertificateRefusedAfterHandshakeException ? null : refusal;
+
+    private sealed class CertificateRefusedAfterHandshakeException : AuthenticationException;
     // Reports a handshake that failed for good and gives its result: the certificate's refusal
     // when there is one, otherwise the connect error.
     private ConnectResult FailHandshake(

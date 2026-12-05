@@ -44,6 +44,16 @@ internal sealed class HandBuiltCertificateVerifier(
     /// </summary>
     internal Func<X509Chain, X509Certificate2, bool> ChainBuildStep { get; init; } = static (chain, certificate) => chain.Build(certificate);
 
+    /// <summary>
+    /// Gets the verifier's setting that holds a rejection back until the handshake is over, as curl's Schannel build with <c>--cacert</c> does:
+    /// the server certificate is accepted by the handshake and the rejection is left in <see cref="DeferredRejection" />, so a server that ends the
+    /// handshake with an alert is exit 35 whatever its certificate (STD-250, BL-6385).
+    /// </summary>
+    internal bool DefersRejectionUntilHandshakeEnds { get; init; }
+
+    /// <summary>Gets the rejection held back by <see cref="DefersRejectionUntilHandshakeEnds" />, or <see langword="null" />.</summary>
+    internal (CurlExitCode ExitCode, string Message)? DeferredRejection { get; private set; }
+
     /// <summary>Gets what the handshake event reports about the certificate once it has been judged.</summary>
     public PeerVerification Observed { get; private set; } = PeerVerification.Unobserved;
 
@@ -115,12 +125,23 @@ internal sealed class HandBuiltCertificateVerifier(
             errors, sent.Count == 0 ? null : chain, targetHost, anchorsBesideSystemStore, revocationLists, PeerCertificates, Presented!.OcspResponse);
         Observed = observed;
         return failure is { } rejected
-            ? ServerCertificateVerdict.Rejected(rejected)
+            ? RejectOrDefer(rejected)
             : RefusesUntrustedStaple()
             ? ServerCertificateVerdict.Rejected(
                 (CurlExitCode.SslInvalidCertStatus, CertificateStatusFailureMessages.For(new OcspStapleOutcome(OcspStapleStatus.SignatureInvalid))),
                 TlsAlertDescription.BadCertificateStatusResponse)
             : ServerCertificateVerdict.Accepted;
+    }
+
+    private ServerCertificateVerdict RejectOrDefer((CurlExitCode ExitCode, string Message) rejected)
+    {
+        if (!DefersRejectionUntilHandshakeEnds)
+        {
+            return ServerCertificateVerdict.Rejected(rejected);
+        }
+
+        DeferredRejection = rejected;
+        return ServerCertificateVerdict.Accepted;
     }
 
     // curl's verifystatus() refuses a missing, unreadable or unsuccessful response before

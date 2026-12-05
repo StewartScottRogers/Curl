@@ -802,7 +802,7 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
                     KeyLog = _options.KeyLogFile is { } keyLogFile ? new NssKeyLogFile(keyLogFile) : null,
                 },
                 clientCertificate,
-                new HandBuiltCertificateVerifier(verification, chainPolicy, anchorsBesideSystemStore, revocationLists, targetHost, UntrustedStapleClock)), null, null);
+                new HandBuiltCertificateVerifier(verification, chainPolicy, anchorsBesideSystemStore, revocationLists, targetHost, UntrustedStapleClock) { DefersRejectionUntilHandshakeEnds = verification.JudgesCertificateAfterHandshake }), null, null);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or CryptographicException)
         {
@@ -826,13 +826,21 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
     {
         try
         {
-            return (await HandshakeAsync(new ConnectionStream(plaintext), prepared.Settings, prepared.Verifier, earlyData, cancellationToken).ConfigureAwait(false), null);
+            var handshake = await HandshakeAsync(new ConnectionStream(plaintext), prepared.Settings, prepared.Verifier, earlyData, cancellationToken).ConfigureAwait(false);
+            return (WithDeferredRejection(prepared.Verifier, handshake), null);
         }
         catch (Exception exception)
         {
             return (null, exception);
         }
     }
+
+    // With --cacert curl's Schannel build validates the server certificate once the handshake is
+    // over, so the verifier held its rejection back; a handshake that completed is then refused with it (STD-250, BL-6385).
+    private static HandBuiltHandshake WithDeferredRejection(HandBuiltCertificateVerifier verifier, HandBuiltHandshake handshake) =>
+        handshake.Failure is null && verifier.DeferredRejection is { } rejected
+            ? HandBuiltHandshake.Failed(new TlsHandshakeFailure(TlsAlertDescription.BadCertificate, rejected))
+            : handshake;
 
     // A certificate the verifier rejected fails as the SslStream provider fails it, a stapled
     // OCSP response --cert-status rejected is exit 91 (ADR-0191), a server that did not accept
