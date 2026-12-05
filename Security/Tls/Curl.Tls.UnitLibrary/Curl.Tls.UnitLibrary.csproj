@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Curl.Tls.UnitTests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\Cryptography\Curl.Cryptography.UnitLibrary\Curl.Cryptography.UnitLibrary.csproj" />
+    <ProjectReference Include="..\..\..\Wire\Zstandard\Curl.Zstandard.UnitLibrary\Curl.Zstandard.UnitLibrary.csproj" />
+  </ItemGroup>
+
+</Project>

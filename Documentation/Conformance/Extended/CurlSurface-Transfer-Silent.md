@@ -1,7 +1,7 @@
 # CurlSurface: -s and -S for every extended scheme
 
 curl's `-s` and `-S` for every scheme an extension serves, run through the real curl command line in process with no
-reference server (`Curl.Conformance.Extended.UnitTests/CurlSurface/Transfer/Silent/`, one case file per extension, its
+reference server (`Conformance/Extended/Curl.Conformance.Extended.UnitTests/CurlSurface/Transfer/Silent/`, one case file per extension, its
 schemes as data rows, and the shared checks in `SilentChecks`). Expected values come from curl's manual page for curl
 8.22.0 (curl.se/docs/manpage.html): "-s, --silent": "Silent or quiet mode. Do not show progress meter or error
 messages", and "-S, --show-error": "When used with -s, --silent, it makes curl show an error message if it fails". The

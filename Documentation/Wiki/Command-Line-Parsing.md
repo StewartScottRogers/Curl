@@ -2,7 +2,7 @@
 
 How `Curl.Cli.UnitLibrary` turns the arguments curl was given into options, or refuses
 them with curl's own standard-error lines and exit code. The project's own view is in
-`Curl.Cli.UnitLibrary/README.md`; the terms used here are defined in the
+`CommandLine/Cli/Curl.Cli.UnitLibrary/README.md`; the terms used here are defined in the
 [glossary](Glossary.md). Every behaviour below was checked by the tests in
 `Curl.Cli.UnitTests` against the local curl 8.21.0 on 2026-09-26, with the option list
 per the [curl manpage](https://curl.se/docs/manpage.html).

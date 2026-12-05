@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Curl.Extension.EncryptedDns.UnitTests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\..\Protocols\Abstractions\Curl.Protocol.Abstractions.UnitLibrary\Curl.Protocol.Abstractions.UnitLibrary.csproj" />
+    <ProjectReference Include="..\..\..\Abstractions\Curl.Extension.Abstractions.UnitLibrary\Curl.Extension.Abstractions.UnitLibrary.csproj" />
+    <ProjectReference Include="..\..\..\..\Wire\Quic\Curl.Quic.UnitLibrary\Curl.Quic.UnitLibrary.csproj" />
+    <ProjectReference Include="..\..\..\..\Transfer\Networking\Curl.Networking.UnitLibrary\Curl.Networking.UnitLibrary.csproj" />
+  </ItemGroup>
+
+</Project>

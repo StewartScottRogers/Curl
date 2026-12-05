@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <PackageReference Include="MSTest" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Microsoft.VisualStudio.TestTools.UnitTesting" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\..\Security\Authentication\Curl.Authentication.UnitLibrary\Curl.Authentication.UnitLibrary.csproj" />
+    <ProjectReference Include="..\Curl.Original.Protocol.Ldap.UnitLibrary\Curl.Original.Protocol.Ldap.UnitLibrary.csproj" />
+  </ItemGroup>
+
+</Project>

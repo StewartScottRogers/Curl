@@ -4,13 +4,13 @@ Curl's `mcp+stdio://localhost/command?arg1&arg2` client (`Curl.Extended.Protocol
 against the Model Context Protocol, revision 2025-06-18 (modelcontextprotocol.io/specification/2025-06-18): "Base
 Protocol > Transports" (its introduction and "stdio") and "Lifecycle > Shutdown" (stdio) (BL-4483). Only
 requirements that bind a client are rows; the server's own (nothing but MCP messages on its stdout, embedded-newline
-free answers) are kept by the stand-in in `Curl.Conformance.Extended.UnitLibrary/McpClient/Stdio/`. The harness hands
+free answers) are kept by the stand-in in `Conformance/Extended/Curl.Conformance.Extended.UnitLibrary/McpClient/Stdio/`. The harness hands
 curl `McpStdioReferenceProcessStarter` (ADR-1184), so every case starts `McpStdioReferenceProcess`, which serves
 `McpReferenceToolServer` over in-memory stdin and stdout pipes, logs one line per message to its own stderr and
 records the program, the arguments and every line curl wrote to its stdin; no real process starts. Beyond the rows,
 `McpStdioCases` pins what the specification leaves to the client: curl ignores the server's stderr, and ends with
 exit 8 when the server exits before answering or writes a line that is not JSON. Cases listed in
-`Curl.Conformance.Extended.UnitTests/KnownFailures.txt` fail today and name the task that fixes them; none does.
+`Conformance/Extended/Curl.Conformance.Extended.UnitTests/KnownFailures.txt` fail today and name the task that fixes them; none does.
 
 | ID | Level | Requirement | Covered by |
 |----|:-----:|-------------|------------|

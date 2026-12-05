@@ -2,7 +2,7 @@
 
 Curl's `nats://` and `natss://` client (`Curl.Extended.Protocol.Nats.UnitLibrary`, ADR-1065) measured against the
 NATS client protocol (docs.nats.io/reference/reference-protocols/nats-protocol) through the real curl command line
-(BL-4487). The cases in `Curl.Conformance.Extended.UnitTests/Nats/` run curl against a `ScriptedReferenceServer`
+(BL-4487). The cases in `Conformance/Extended/Curl.Conformance.Extended.UnitTests/Nats/` run curl against a `ScriptedReferenceServer`
 whose bytes are written from the specification: the protocol is line text, so canned server lines are its
 reference server, and no NATS code is shared with the client. The document has few RFC keywords, so each "must",
 "should" and each field the client writes or relies on is a row; IDs are `Nats:NATS-<operation>-<n>`.

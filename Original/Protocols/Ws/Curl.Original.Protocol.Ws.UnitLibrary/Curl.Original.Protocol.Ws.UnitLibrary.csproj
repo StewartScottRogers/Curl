@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Curl.Original.Protocol.Ws.UnitTests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Curl.WebSocket" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\..\Protocols\Abstractions\Curl.Protocol.Abstractions.UnitLibrary\Curl.Protocol.Abstractions.UnitLibrary.csproj" />
+    <ProjectReference Include="..\..\..\..\Wire\WebSocket\Curl.WebSocket.UnitLibrary\Curl.WebSocket.UnitLibrary.csproj" />
+  </ItemGroup>
+
+</Project>

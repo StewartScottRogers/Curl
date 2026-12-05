@@ -4,7 +4,7 @@ curl's generic transfer options `-v`, `-o`, `-O`, `-w`, `--fail`, `--fail-with-b
 `abfss` (`AzureStorageExtension`), `gs`, `s3` and `oci`, checked through `Curl.Console` in process (`InProcessCurl`)
 against each scheme's reference server over TLS on port 443 (`ReferenceRoute.Tls`, `-k`), on a fake `TimeProvider`
 (`StorageTransferClock`) that moves only when a case advances it. The cases are in
-`Curl.Conformance.Extended.UnitTests/CurlSurface/Transfer/Storage/`, one file per scheme, every check in
+`Conformance/Extended/Curl.Conformance.Extended.UnitTests/CurlSurface/Transfer/Storage/`, one file per scheme, every check in
 `StorageTransferChecks`. Expected values come from curl's manual page for curl 8.22.0 ("-v", "-o", "-O", "-w",
 "--fail", "--fail-with-body", "-m", "EXIT CODES") and, for the exit code of a service's error status, from ADR-1090
 (s3), ADR-1093 (oci), ADR-1099 (gs) and ADR-1105 (az, abfs, abfss). The `-v` and `--fail-with-body` cases fail for every

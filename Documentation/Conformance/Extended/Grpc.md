@@ -2,7 +2,7 @@
 
 Curl's `grpc://` and `grpcs://` client measured against grpc/grpc's "gRPC over HTTP2"
 (<https://github.com/grpc/grpc/blob/master/doc/PROTOCOL-HTTP2.md>) and `doc/statuscodes.md`. IDs are
-`Grpc:Http2-<section>-<n>`. The cases run against `GrpcReferenceServer` (`Curl.Conformance.Extended.UnitLibrary/Grpc/`),
+`Grpc:Http2-<section>-<n>`. The cases run against `GrpcReferenceServer` (`Conformance/Extended/Curl.Conformance.Extended.UnitLibrary/Grpc/`),
 which records each call's decoded request headers and DATA frames and sends the reply the case scripts.
 
 This matrix holds the request and unary call rows (BL-4530, BL-4533) and the framing, `grpc-timeout` and `grpcs://` rows (BL-4532). The response rows are in [Grpc-Responses.md](Grpc-Responses.md), the transport (RST_STREAM, GOAWAY, PING) and response-value rows in [Grpc-Transport.md](Grpc-Transport.md), and server reflection and the proto3 JSON mapping in [Grpc-Reflection.md](Grpc-Reflection.md) (BL-4478). Together they give every MUST, MUST NOT, SHOULD and SHOULD NOT of PROTOCOL-HTTP2.md that binds a client a row; the requirements that bind only a server or an application are the `n/a` rows below.

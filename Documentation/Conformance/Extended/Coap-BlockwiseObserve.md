@@ -2,11 +2,11 @@
 
 Curl's `coap://` block-wise transfers (`Curl.Extended.Protocol.Coap.UnitLibrary`, `Blockwise/`) and `--coap-observe`
 (`Observe/`) measured against RFC 7959 and RFC 7641 by the cases in
-`Curl.Conformance.Extended.UnitTests/Coap/BlockwiseObserve/`, run against `CoapReferenceServer` with the block and
-Observe options of `Curl.Conformance.Extended.UnitLibrary/Coap/BlockwiseObserve/`. This part (BL-4471) holds the
+`Conformance/Extended/Curl.Conformance.Extended.UnitTests/Coap/BlockwiseObserve/`, run against `CoapReferenceServer` with the block and
+Observe options of `Conformance/Extended/Curl.Conformance.Extended.UnitLibrary/Coap/BlockwiseObserve/`. This part (BL-4471) holds the
 requirements of the two RFCs that bind a client; `Coap.md` holds RFC 7252's. Where the RFC states a rule a client
 follows without a keyword, the Level says "(unkeyworded)". A row whose case fails is listed in
-`Curl.Conformance.Extended.UnitTests/KnownFailures.txt` with its fix task.
+`Conformance/Extended/Curl.Conformance.Extended.UnitTests/KnownFailures.txt` with its fix task.
 
 | ID | Level | Requirement | Covered by |
 |----|-------|-------------|------------|

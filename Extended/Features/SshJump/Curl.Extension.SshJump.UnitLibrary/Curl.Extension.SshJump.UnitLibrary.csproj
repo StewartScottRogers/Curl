@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Curl.Extension.SshJump.UnitTests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\..\Protocols\Abstractions\Curl.Protocol.Abstractions.UnitLibrary\Curl.Protocol.Abstractions.UnitLibrary.csproj" />
+    <ProjectReference Include="..\..\..\Abstractions\Curl.Extension.Abstractions.UnitLibrary\Curl.Extension.Abstractions.UnitLibrary.csproj" />
+    <ProjectReference Include="..\..\..\..\Transfer\Core\Curl.Core.UnitLibrary\Curl.Core.UnitLibrary.csproj" />
+    <ProjectReference Include="..\..\..\..\Wire\Ssh\Curl.Ssh.UnitLibrary\Curl.Ssh.UnitLibrary.csproj" />
+  </ItemGroup>
+
+</Project>

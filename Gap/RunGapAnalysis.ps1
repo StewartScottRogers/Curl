@@ -670,10 +670,10 @@ function Invoke-GapSelfTest {
         & $report 'the gap worktree is created from origin/master without origin/gap' ($fromMaster.Create[-1] -eq 'origin/master')
 
         $reportFile = Join-Path $scratch 'gap-exitcodes.md'
-        $script:FakeStatus = @(' M Curl.Console/Program.cs')
+        $script:FakeStatus = @(' M Hosts/Curl/Curl.Console/Program.cs')
         $outcome = Invoke-GapAnalyst 'exitcodes' 'prompt' $scratch $reportFile
         & $report 'an analyst that changes the tree is logged, the tree reset and its report dropped' ($outcome -eq 'changed the tree' -and -not (Test-Path $reportFile) -and @($script:FakeCalls | Where-Object { $_ -like '*reset --hard*' }).Count -eq 1)
-        & $report 'a changed tree is reported with its files' ((Get-GapTreeChanges $scratch) -contains 'M Curl.Console/Program.cs')
+        & $report 'a changed tree is reported with its files' ((Get-GapTreeChanges $scratch) -contains 'M Hosts/Curl/Curl.Console/Program.cs')
         $script:FakeStatus = @()
         $outcome = Invoke-GapAnalyst 'exitcodes' 'prompt' $scratch $reportFile
         & $report 'an analyst that leaves the tree alone has its report saved' ($outcome -eq 'report written' -and (Test-Path $reportFile))

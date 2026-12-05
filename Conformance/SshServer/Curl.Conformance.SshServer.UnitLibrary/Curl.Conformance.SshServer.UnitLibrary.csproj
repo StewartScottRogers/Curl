@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Curl.Conformance.SshServer.UnitTests" />
+    <InternalsVisibleTo Include="Curl.Conformance.UnitTests" />
+    <InternalsVisibleTo Include="Curl.Extension.SshJump.UnitTests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\Harness\Curl.Conformance.UnitLibrary\Curl.Conformance.UnitLibrary.csproj" />
+    <ProjectReference Include="..\..\..\Security\Cryptography\Curl.Cryptography.UnitLibrary\Curl.Cryptography.UnitLibrary.csproj" />
+    <ProjectReference Include="..\..\..\Protocols\Abstractions\Curl.Protocol.Abstractions.UnitLibrary\Curl.Protocol.Abstractions.UnitLibrary.csproj" />
+    <ProjectReference Include="..\..\..\Original\Protocols\Ssh\Curl.Original.Protocol.Ssh.UnitLibrary\Curl.Original.Protocol.Ssh.UnitLibrary.csproj" />
+  </ItemGroup>
+
+</Project>

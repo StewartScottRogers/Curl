@@ -795,7 +795,7 @@ if ($TestTaskReadiness) {
     # repository that a claim passes over an unready task, traces it once a shift, and
     # waits rather than ends when only unready tasks are ready.
     $taskText = {
-        param([string]$Title, $Touches = '[Curl.Cli.UnitLibrary/Foo.cs]', [string]$Pipeline = 'feature', [string[]]$Log = @('- 2026-10-01: Created.'))
+        param([string]$Title, $Touches = '[CommandLine/Cli/Curl.Cli.UnitLibrary/Foo.cs]', [string]$Pipeline = 'feature', [string[]]$Log = @('- 2026-10-01: Created.'))
         $front = @('---', 'id: BL-001', "title: $Title", 'priority: Normal', 'assignee: Claude', "pipeline: $Pipeline", 'depends-on: []')
         if ($null -ne $Touches) { $front += "touches: $Touches" }
         return (@($front) + @('requirement: none', 'created: 2026-10-01', 'completed:', '---', "# BL-001 - $Title", '', '## Goal', '', '## Context', '',
@@ -842,8 +842,8 @@ if ($TestTaskReadiness) {
     Set-Content -Path (Join-Path $repo 'Tasks\Backlog\BL-002-narrow.md') -Encoding UTF8 -Value ((& $taskText 'Change one file') -replace 'BL-001', 'BL-002')
     # A third ready task, and one in Doing that the unready task overlaps, so next holds
     # back every task behind the unready one rather than offering it (BL-3028).
-    Set-Content -Path (Join-Path $repo 'Tasks\Backlog\BL-003-other.md') -Encoding UTF8 -Value ((& $taskText 'Change another file' '[Curl.Cli.UnitLibrary/Bar.cs]') -replace 'BL-001', 'BL-003')
-    Set-Content -Path (Join-Path $repo 'Tasks\Doing\BL-004-running.md') -Encoding UTF8 -Value ((& $taskText 'Change a running file' '[Curl.Cli.UnitLibrary/Baz.cs]') -replace 'BL-001', 'BL-004')
+    Set-Content -Path (Join-Path $repo 'Tasks\Backlog\BL-003-other.md') -Encoding UTF8 -Value ((& $taskText 'Change another file' '[CommandLine/Cli/Curl.Cli.UnitLibrary/Bar.cs]') -replace 'BL-001', 'BL-003')
+    Set-Content -Path (Join-Path $repo 'Tasks\Doing\BL-004-running.md') -Encoding UTF8 -Value ((& $taskText 'Change a running file' '[CommandLine/Cli/Curl.Cli.UnitLibrary/Baz.cs]') -replace 'BL-001', 'BL-004')
     git -C $repo add -A 2>&1 | Out-Null
     git -C $repo commit -q -m 'file four tasks' 2>&1 | Out-Null
     git -C $repo push -q origin work 2>&1 | Out-Null
@@ -880,7 +880,7 @@ if ($TestTaskReadiness) {
         # A lane-eligible task in Doing beside them that no task waits on makes nothing ready
         # when it ends, so the lane ends too (AF-0645, BL-4824); the interactive-only BL-005
         # depending on it changes nothing, since no lane could claim it.
-        Set-Content -Path (Join-Path $repo 'Tasks\Doing\BL-008-lane.md') -Encoding UTF8 -Value ((& $taskText 'Change a lane file' '[Curl.Cli.UnitLibrary/Qux.cs]') -replace 'BL-001', 'BL-008')
+        Set-Content -Path (Join-Path $repo 'Tasks\Doing\BL-008-lane.md') -Encoding UTF8 -Value ((& $taskText 'Change a lane file' '[CommandLine/Cli/Curl.Cli.UnitLibrary/Qux.cs]') -replace 'BL-001', 'BL-008')
         $interactiveOnDoing = Join-Path $repo 'Tasks\Backlog\BL-005-interactive.md'
         Set-Content -Path $interactiveOnDoing -Encoding UTF8 -Value ((Get-Content -Raw $interactiveOnDoing) -replace 'depends-on: \[\]', 'depends-on: [BL-008]')
         git -C $repo add -A 2>&1 | Out-Null
@@ -889,12 +889,12 @@ if ($TestTaskReadiness) {
         $laneNothingWaits = Invoke-Claim -Skip @()
         # A Blocked task whose last Log line names BL-008 is requeued once BL-008 is Done.
         $blockedOnDoing = Join-Path $repo 'Tasks\Blocked\BL-009-blocked.md'
-        Set-Content -Path $blockedOnDoing -Encoding UTF8 -Value ((& $taskText 'Wait for the lane file' '[Curl.Cli.UnitLibrary/Quux.cs]' -Log @('- 2026-10-01: Created.', '- 2026-10-02: Backlog -> Doing. Criteria at claim: 1.', '- 2026-10-02: Doing -> Blocked. Waits on BL-008.')) -replace 'BL-001', 'BL-009')
+        Set-Content -Path $blockedOnDoing -Encoding UTF8 -Value ((& $taskText 'Wait for the lane file' '[CommandLine/Cli/Curl.Cli.UnitLibrary/Quux.cs]' -Log @('- 2026-10-01: Created.', '- 2026-10-02: Backlog -> Doing. Criteria at claim: 1.', '- 2026-10-02: Doing -> Blocked. Waits on BL-008.')) -replace 'BL-001', 'BL-009')
         $blockedOnDoingWaits = Test-DoingMayMakeReady -DoingIds @('BL-008')
         $blockedOnOtherWaits = Test-DoingMayMakeReady -DoingIds @('BL-00')
         Remove-Item -LiteralPath $blockedOnDoing
         # A lane-eligible Backlog task depending on BL-008 may become ready: the lane waits.
-        Set-Content -Path (Join-Path $repo 'Tasks\Backlog\BL-014-after-lane.md') -Encoding UTF8 -Value (((& $taskText 'Follow the lane file' '[Curl.Cli.UnitLibrary/After.cs]') -replace 'BL-001', 'BL-014') -replace 'depends-on: \[\]', 'depends-on: [BL-002, BL-008]')
+        Set-Content -Path (Join-Path $repo 'Tasks\Backlog\BL-014-after-lane.md') -Encoding UTF8 -Value (((& $taskText 'Follow the lane file' '[CommandLine/Cli/Curl.Cli.UnitLibrary/After.cs]') -replace 'BL-001', 'BL-014') -replace 'depends-on: \[\]', 'depends-on: [BL-002, BL-008]')
         git -C $repo add -A 2>&1 | Out-Null
         git -C $repo commit -q -m 'BL-014 waits on BL-008' 2>&1 | Out-Null
         git -C $repo push -q origin HEAD:work 2>&1 | Out-Null
@@ -902,10 +902,10 @@ if ($TestTaskReadiness) {
         # ADR-1158: a High feature task BL-010 that next offers first; a CI fix BL-012 whose
         # touches overlap BL-008 in Doing; an older CI fix BL-011 that waits on BL-008; and
         # BL-013, a CI fix this lane already ran.
-        Set-Content -Path (Join-Path $repo 'Tasks\Backlog\BL-010-feature.md') -Encoding UTF8 -Value (((& $taskText 'Add a feature' '[Curl.Cli.UnitLibrary/New.cs]') -replace 'BL-001', 'BL-010') -replace 'priority: Normal', 'priority: High')
-        Set-Content -Path (Join-Path $repo 'Tasks\Backlog\BL-011-fix-ci-failure-waits.md') -Encoding UTF8 -Value ((((& $taskText 'Fix CI failure Waits_OnLinux on Linux' '[Curl.Cli.UnitTests/W.cs]' 'feature') -replace 'BL-001', 'BL-011') -replace 'depends-on: \[\]', 'depends-on: [BL-008]') -replace 'priority: Normal', 'priority: High')
-        Set-Content -Path (Join-Path $repo 'Tasks\Backlog\BL-012-fix-ci-failure-overlaps.md') -Encoding UTF8 -Value (((& $taskText 'Fix CI failure Overlaps_OnMac on macOS' '[Curl.Cli.UnitLibrary/Qux.cs]' 'feature') -replace 'BL-001', 'BL-012') -replace 'priority: Normal', 'priority: High')
-        Set-Content -Path (Join-Path $repo 'Tasks\Backlog\BL-013-fix-flaky-ci-test-ran.md') -Encoding UTF8 -Value (((& $taskText 'Fix flaky CI test Ran_Once that failed once on Linux' '[Curl.Cli.UnitTests/R.cs]' 'feature') -replace 'BL-001', 'BL-013') -replace 'priority: Normal', 'priority: High')
+        Set-Content -Path (Join-Path $repo 'Tasks\Backlog\BL-010-feature.md') -Encoding UTF8 -Value (((& $taskText 'Add a feature' '[CommandLine/Cli/Curl.Cli.UnitLibrary/New.cs]') -replace 'BL-001', 'BL-010') -replace 'priority: Normal', 'priority: High')
+        Set-Content -Path (Join-Path $repo 'Tasks\Backlog\BL-011-fix-ci-failure-waits.md') -Encoding UTF8 -Value ((((& $taskText 'Fix CI failure Waits_OnLinux on Linux' '[CommandLine/Cli/Curl.Cli.UnitTests/W.cs]' 'feature') -replace 'BL-001', 'BL-011') -replace 'depends-on: \[\]', 'depends-on: [BL-008]') -replace 'priority: Normal', 'priority: High')
+        Set-Content -Path (Join-Path $repo 'Tasks\Backlog\BL-012-fix-ci-failure-overlaps.md') -Encoding UTF8 -Value (((& $taskText 'Fix CI failure Overlaps_OnMac on macOS' '[CommandLine/Cli/Curl.Cli.UnitLibrary/Qux.cs]' 'feature') -replace 'BL-001', 'BL-012') -replace 'priority: Normal', 'priority: High')
+        Set-Content -Path (Join-Path $repo 'Tasks\Backlog\BL-013-fix-flaky-ci-test-ran.md') -Encoding UTF8 -Value (((& $taskText 'Fix flaky CI test Ran_Once that failed once on Linux' '[CommandLine/Cli/Curl.Cli.UnitTests/R.cs]' 'feature') -replace 'BL-001', 'BL-013') -replace 'priority: Normal', 'priority: High')
         git -C $repo add -A 2>&1 | Out-Null
         git -C $repo commit -q -m 'a feature and three CI fixes' 2>&1 | Out-Null
         git -C $repo push -q origin HEAD:work 2>&1 | Out-Null

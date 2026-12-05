@@ -131,7 +131,7 @@ function Invoke-SelfTest {
         $repo = Join-Path $scratch $Name
         New-Item -ItemType Directory -Force $repo | Out-Null
         Invoke-ScratchGit $repo init -q -b master
-        foreach ($p in 'Curl.Core.UnitLibrary/x.cs', '.claude/agents/code-reviewer.md', '.claude/agents/audit-quality.md',
+        foreach ($p in 'Transfer/Core/Curl.Core.UnitLibrary/x.cs', '.claude/agents/code-reviewer.md', '.claude/agents/audit-quality.md',
             '.claude/agents/gap-options.md', 'Gap/README.md', '.claude/hooks/guard-audit-paths.ps1', '.claude/settings.json', '.github/workflows/ci.yml',
             '.claude/skills/task-board/task-board.ps1', 'Audit/Guard/Test-AuditPathsUntouched.ps1') {
             Set-File $repo $p "base $p`n"
@@ -173,7 +173,7 @@ function Invoke-SelfTest {
         Assert-Case 'b: factory changes .claude/agents/audit-quality.md' $r $true
 
         $r = New-ScratchRepo 'c'; Invoke-MasterCommit $r 'Audit/x.md'
-        Invoke-FactoryCommit $r @('Curl.Core.UnitLibrary/x.cs')
+        Invoke-FactoryCommit $r @('Transfer/Core/Curl.Core.UnitLibrary/x.cs')
         Assert-Case 'c: Audit/x.md changed only on master' $r $false
 
         $r = New-ScratchRepo 'd'; Invoke-MasterCommit $r 'Audit/x.md'
@@ -185,10 +185,10 @@ function Invoke-SelfTest {
         $sha = "$(& git -C $r rev-parse master)".Trim()
         Invoke-ScratchGit $r checkout -q factory
         Invoke-ScratchGit $r cherry-pick $sha
-        Invoke-FactoryCommit $r @('Curl.Core.UnitLibrary/x.cs')
+        Invoke-FactoryCommit $r @('Transfer/Core/Curl.Core.UnitLibrary/x.cs')
         Assert-Case 'e: master change cherry-picked onto factory' $r $false
 
-        $r = New-ScratchRepo 'f'; Invoke-FactoryCommit $r @('Curl.Core.UnitLibrary/x.cs', '.claude/agents/code-reviewer.md')
+        $r = New-ScratchRepo 'f'; Invoke-FactoryCommit $r @('Transfer/Core/Curl.Core.UnitLibrary/x.cs', '.claude/agents/code-reviewer.md')
         Assert-Case 'f: factory changes x.cs and code-reviewer.md' $r $false
 
         $r = New-ScratchRepo 'g'; Invoke-FactoryCommit $r @('Audit/Guard/Test-AuditPathsUntouched.ps1')

@@ -2,13 +2,13 @@
 
 Curl's `coaps://` client (`Curl.Extended.Protocol.Coap.UnitLibrary`, `Dtls/` and `Secure/DtlsDatagramChannel`)
 measured against RFC 6347's fragmentation, retransmission, replay, epoch and alert rules by the cases in
-`Curl.Conformance.Extended.UnitTests/Coap/Dtls/`, run against `DtlsReferenceServer` with one of its fault hooks in
-`Curl.Conformance.Extended.UnitLibrary/Coap/Dtls/` (BL-4574): `DtlsReferenceFragmentingFault` fragments the hello
+`Conformance/Extended/Curl.Conformance.Extended.UnitTests/Coap/Dtls/`, run against `DtlsReferenceServer` with one of its fault hooks in
+`Conformance/Extended/Curl.Conformance.Extended.UnitLibrary/Coap/Dtls/` (BL-4574): `DtlsReferenceFragmentingFault` fragments the hello
 flight and sends it last record first, `DtlsReferenceFlightDropFault` loses the first hello flight,
 `DtlsReferenceReplayFault` sends a record under a sequence number curl has already received,
 `DtlsReferenceOldEpochFault` sends an epoch 0 application data record after the handshake, and
 `DtlsReferenceAlertFault` answers with a fatal alert. A row whose case fails is listed in
-`Curl.Conformance.Extended.UnitTests/KnownFailures.txt` with its fix task.
+`Conformance/Extended/Curl.Conformance.Extended.UnitTests/KnownFailures.txt` with its fix task.
 
 | ID | Level | Requirement | Covered by |
 |----|-------|-------------|------------|

@@ -179,10 +179,14 @@ function Get-TaskTouches([string]$Location, [string]$Root) {
     $touches = @()
     foreach ($part in ($Location -split ',\s*')) {
         $path = ($part -replace '\\', '/' -replace ':\d+(-\d+)?$', '').Trim()
-        $first = ($path -split '/')[0]
-        if (-not $first -or $first -eq 'Audit' -or $path -like '.claude/agents/audit-*') { continue }
+        $segments = @($path -split '/')
+        if (-not $segments[0] -or $segments[0] -eq 'Audit' -or $path -like '.claude/agents/audit-*') { continue }
+        # The folder is the project's own (Hosts/Curl/Curl.Console), never its group (Hosts); a path
+        # naming no Curl.* or Libcurl* folder keeps its first segment.
+        $projectAt = @(0..($segments.Count - 1) | Where-Object { $segments[$_] -like 'Curl.*' -or $segments[$_] -like 'Libcurl*' } | Select-Object -First 1)
+        $folder = if ($projectAt.Count) { $segments[0..$projectAt[0]] -join '/' } else { $segments[0] }
         if (Test-Path -LiteralPath (Join-Path $Root $path) -PathType Leaf) { $touches += $path }
-        elseif (Test-Path -LiteralPath (Join-Path $Root $first) -PathType Container) { $touches += $first }
+        elseif (Test-Path -LiteralPath (Join-Path $Root $folder) -PathType Container) { $touches += $folder }
     }
     return @($touches | Select-Object -Unique)
 }
@@ -342,8 +346,8 @@ function New-FindingTask($Finding, $Reopen, [string[]]$Earlier, [string]$BoardSc
 if ($SelfTest) {
     $work = Join-Path ([IO.Path]::GetTempPath()) ('triage-selftest-' + [guid]::NewGuid().ToString('N'))
     foreach ($s in 'Backlog', 'Doing', 'Blocked', 'Deferred', 'Done') { New-Item -ItemType Directory -Force (Join-Path $work "Tasks\$s") | Out-Null }
-    New-Item -ItemType Directory -Force (Join-Path $work 'Curl.Cli.UnitTests'), (Join-Path $work 'findings') | Out-Null
-    [IO.File]::WriteAllText((Join-Path $work 'Curl.Cli.UnitTests\ParserTests.cs'), '')
+    New-Item -ItemType Directory -Force (Join-Path $work 'CommandLine/Cli/Curl.Cli.UnitTests'), (Join-Path $work 'findings') | Out-Null
+    [IO.File]::WriteAllText((Join-Path $work 'CommandLine/Cli/Curl.Cli.UnitTests\ParserTests.cs'), '')
     $failed = 0
     function Check([string]$Name, [bool]$Ok, [string]$Detail) { if (-not $Ok) { $script:failed++ }; Write-Host "$(if ($Ok) { 'PASS' } else { 'FAIL' }) ${Name}: $Detail" }
     $finding = { param($Id, $Status, $Task, $Severity, $Auditor, $Key, $Command, $Kind)
@@ -351,7 +355,7 @@ if ($SelfTest) {
         if (-not $Command) { $Command = 'Select-String x' }
         if (-not $Kind) { $Kind = 'none' }
         $t = [IO.File]::ReadAllText((Join-Path $repo 'Audit\Findings\FINDING-TEMPLATE.md'))
-        $t = $t.Replace('{{ID}}', $Id).Replace('{{TITLE}}', "Finding $Id").Replace('{{AUDITOR}}', $Auditor).Replace('{{SEVERITY}}', $Severity).Replace('{{KEY}}', $Key).Replace('{{FOUND}}', '2026-10-14').Replace('{{FOUND_AT}}', 'abc').Replace('{{SCORECARD}}', '2026-10-14_0930.md').Replace('{{SUMMARY}}', 's').Replace('{{LOCATION}}', 'Curl.Cli.UnitTests/ParserTests.cs:30').Replace('{{EVIDENCE}}', 'IsNotNull only').Replace('{{REPRODUCTION_COMMAND}}', $Command).Replace('{{REPRODUCTION}}', $Kind).Replace('{{REPRODUCTION_EXPECTED}}', 'e').Replace('{{REPRODUCTION_ACTUAL}}', 'a')
+        $t = $t.Replace('{{ID}}', $Id).Replace('{{TITLE}}', "Finding $Id").Replace('{{AUDITOR}}', $Auditor).Replace('{{SEVERITY}}', $Severity).Replace('{{KEY}}', $Key).Replace('{{FOUND}}', '2026-10-14').Replace('{{FOUND_AT}}', 'abc').Replace('{{SCORECARD}}', '2026-10-14_0930.md').Replace('{{SUMMARY}}', 's').Replace('{{LOCATION}}', 'CommandLine/Cli/Curl.Cli.UnitTests/ParserTests.cs:30').Replace('{{EVIDENCE}}', 'IsNotNull only').Replace('{{REPRODUCTION_COMMAND}}', $Command).Replace('{{REPRODUCTION}}', $Kind).Replace('{{REPRODUCTION_EXPECTED}}', 'e').Replace('{{REPRODUCTION_ACTUAL}}', 'a')
         $t = $t.Replace('status: proposed', "status: $Status").Replace('task: none', "task: $Task")
         [IO.File]::WriteAllText((Join-Path $work "findings\$Id-x.md"), $t, $Utf8)
     }
@@ -395,9 +399,9 @@ if ($SelfTest) {
     & $finding 'AF-0014' 'accepted' 'none' 'Medium' 'process' 'process:logs:BL-802:requeues' 'powershell -NoProfile -File Audit/Tools/Measure-FactoryProcess.ps1 -Since 2026-10-14'
     # A lane-eligible task never names an audit path: a surviving mutant gets a by-hand check, any
     # other audit-tool reproduction a test to write (the audit guard refuses a lane both tools).
-    & $finding 'AF-0015' 'accepted' 'none' 'High' 'quality' 'quality:m' 'powershell -NoProfile -File Audit/Tools/Invoke-MutationTest.ps1 -Site Curl.Cli.UnitTests/Parser.cs:30:>= -Member Read' 'mutation Curl.Cli.UnitTests/Parser.cs:30:>='
+    & $finding 'AF-0015' 'accepted' 'none' 'High' 'quality' 'quality:m' 'powershell -NoProfile -File Audit/Tools/Invoke-MutationTest.ps1 -Site CommandLine/Cli/Curl.Cli.UnitTests/Parser.cs:30:>= -Member Read' 'mutation CommandLine/Cli/Curl.Cli.UnitTests/Parser.cs:30:>='
     & $finding 'AF-0016' 'accepted' 'none' 'Medium' 'security' 'security:s' 'powershell -NoProfile -File Audit/Tools/Find-SecretsInDiagnostics.ps1'
-    & $reaudit 'AF-0011' @('- 2026-10-06 | 2026-10-06_0900.md | reproduces: yes | still fails', '- 2026-10-07 | 2026-10-07_0844.md | not re-audited | overlaps planted defect PD-303 in Curl.Cli.UnitLibrary/CommandLineOptionTable.cs, so the auditor''s verdict (reproduces yes) is set aside: 282 options')
+    & $reaudit 'AF-0011' @('- 2026-10-06 | 2026-10-06_0900.md | reproduces: yes | still fails', '- 2026-10-07 | 2026-10-07_0844.md | not re-audited | overlaps planted defect PD-303 in CommandLine/Cli/Curl.Cli.UnitLibrary/CommandLineOptionTable.cs, so the auditor''s verdict (reproduces yes) is set aside: 282 options')
     $before = @{}; foreach ($f in Get-ChildItem (Join-Path $work 'findings')) { $before[$f.Name] = [IO.File]::ReadAllText($f.FullName) }
     $board = Join-Path $repo '.claude\skills\task-board\task-board.ps1'
     $savedDir = $env:CLAUDE_PROJECT_DIR; $savedLane = $env:CURL_DARK_FACTORY_LANE
@@ -444,7 +448,7 @@ if ($SelfTest) {
         $bodyOf = { param($Id) $hit = @(Get-ChildItem (Join-Path $work 'Tasks\Backlog') -Filter 'BL-*.md' | Where-Object { [IO.File]::ReadAllText($_.FullName) -match "(?m)^title: Fix $Id" }); if ($hit.Count -eq 1) { [IO.File]::ReadAllText($hit[0].FullName) } else { '' } }
         $mutantText = & $bodyOf 'AF-0015'
         Check 'a surviving mutant''s lane task names no audit path' ($mutantText -and -not (Test-NamesAuditPath $mutantText)) 'AF-0015'
-        Check 'a surviving mutant''s lane task checks the mutant by hand at its site' ($mutantText -match 'Check it by hand' -and $mutantText -match '- \[ \] With the mutant the evidence describes applied by hand at `Curl\.Cli\.UnitTests/Parser\.cs line 30`' -and $mutantText -notmatch 'run from the repository root, gives the expected result' -and $mutantText -notmatch '<!--') 'AF-0015'
+        Check 'a surviving mutant''s lane task checks the mutant by hand at its site' ($mutantText -match 'Check it by hand' -and $mutantText -match '- \[ \] With the mutant the evidence describes applied by hand at `CommandLine/Cli/Curl\.Cli\.UnitTests/Parser\.cs line 30`' -and $mutantText -notmatch 'run from the repository root, gives the expected result' -and $mutantText -notmatch '<!--') 'AF-0015'
         $toolText = & $bodyOf 'AF-0016'
         Check 'any other audit-tool reproduction asks for a test instead, naming no audit path' ($toolText -and -not (Test-NamesAuditPath $toolText) -and $toolText -match 'Prove the fix with a test instead' -and $toolText -match '- \[ \] A fast test fails on the code') 'AF-0016'
         $plainText = & $bodyOf 'AF-0001'
@@ -454,8 +458,8 @@ if ($SelfTest) {
             $id = ($tasks[0].Name -split '-')[0..1] -join '-'
             Check 'priority High for a High finding, pipeline feature for quality' ($t -match '(?m)^priority: High?$' -and $t -match '(?m)^pipeline: feature?$') 'High, feature'
             $touchesLine = if ($t -match '(?m)^touches:[^\r\n]*') { $Matches[0] } else { '(none)' }
-            Check 'touches the file the location names, not its whole project' ($touchesLine -eq 'touches: [Curl.Cli.UnitTests/ParserTests.cs]') $touchesLine
-            Check 'touches the folder when the named file is missing' ((@(Get-TaskTouches 'Curl.Cli.UnitTests/Gone.cs:3' $work) -join ',') -eq 'Curl.Cli.UnitTests') 'folder fallback'
+            Check 'touches the file the location names, not its whole project' ($touchesLine -eq 'touches: [CommandLine/Cli/Curl.Cli.UnitTests/ParserTests.cs]') $touchesLine
+            Check 'touches the folder when the named file is missing' ((@(Get-TaskTouches 'CommandLine/Cli/Curl.Cli.UnitTests/Gone.cs:3' $work) -join ',') -eq 'CommandLine/Cli/Curl.Cli.UnitTests') 'folder fallback'
             Check 'no template comment left' ($t -notmatch '<!--') 'none'
             Check 'the finding names the task' ([IO.File]::ReadAllText((Join-Path $work 'findings\AF-0001-x.md')) -match "(?m)^task: $id\r?$") $id
         }

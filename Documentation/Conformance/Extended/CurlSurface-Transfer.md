@@ -23,7 +23,7 @@ The checks, per scheme, and the ID part each check's rows carry (`CurlSurface:<c
 - `-S` (`show-error`): With `-s`, only the error message.
 
 The rows live in one part matrix per group of schemes, each with its cases in the matching folder under
-`Curl.Conformance.Extended.UnitTests/CurlSurface/Transfer/`:
+`Conformance/Extended/Curl.Conformance.Extended.UnitTests/CurlSurface/Transfer/`:
 
 - `CurlSurface-Transfer-UrlErrors.md`: every scheme; checks: connection refused, unresolvable host, bad port, bad percent-encoding, space.
 - `CurlSurface-Transfer-Brokers-Amqp0.md`: `amqp`, `amqps`; checks: `-v`, `-o`, `-O`, `-w`, `--fail`, `--fail-with-body`, `-m`.

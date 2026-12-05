@@ -118,308 +118,305 @@
   -->
   <Folder Name="/Conformance/" />
   <Folder Name="/Conformance/Differential/">
-    <Project Path="Curl.Conformance.Differential.IntegrationTests/Curl.Conformance.Differential.IntegrationTests.csproj" />
-    <Project Path="Curl.Conformance.Differential.UnitLibrary/Curl.Conformance.Differential.UnitLibrary.csproj" />
-    <Project Path="Curl.Conformance.Differential.UnitTests/Curl.Conformance.Differential.UnitTests.csproj" />
+    <Project Path="Conformance/Differential/Curl.Conformance.Differential.IntegrationTests/Curl.Conformance.Differential.IntegrationTests.csproj" />
+    <Project Path="Conformance/Differential/Curl.Conformance.Differential.UnitLibrary/Curl.Conformance.Differential.UnitLibrary.csproj" />
+    <Project Path="Conformance/Differential/Curl.Conformance.Differential.UnitTests/Curl.Conformance.Differential.UnitTests.csproj" />
   </Folder>
   <Folder Name="/Conformance/Extended/">
-    <Project Path="Curl.Conformance.Extended.UnitLibrary/Curl.Conformance.Extended.UnitLibrary.csproj" />
-    <Project Path="Curl.Conformance.Extended.UnitTests/Curl.Conformance.Extended.UnitTests.csproj" />
+    <Project Path="Conformance/Extended/Curl.Conformance.Extended.UnitLibrary/Curl.Conformance.Extended.UnitLibrary.csproj" />
+    <Project Path="Conformance/Extended/Curl.Conformance.Extended.UnitTests/Curl.Conformance.Extended.UnitTests.csproj" />
   </Folder>
   <Folder Name="/Conformance/Harness/">
-    <Project Path="Curl.Conformance.UnitLibrary/Curl.Conformance.UnitLibrary.csproj" />
-    <Project Path="Curl.Conformance.UnitTests/Curl.Conformance.UnitTests.csproj" />
+    <Project Path="Conformance/Harness/Curl.Conformance.UnitLibrary/Curl.Conformance.UnitLibrary.csproj" />
+    <Project Path="Conformance/Harness/Curl.Conformance.UnitTests/Curl.Conformance.UnitTests.csproj" />
   </Folder>
   <Folder Name="/Conformance/Http2Server/">
-    <Project Path="Curl.Conformance.Http2Server.UnitLibrary/Curl.Conformance.Http2Server.UnitLibrary.csproj" />
-    <Project Path="Curl.Conformance.Http2Server.UnitTests/Curl.Conformance.Http2Server.UnitTests.csproj" />
+    <Project Path="Conformance/Http2Server/Curl.Conformance.Http2Server.UnitLibrary/Curl.Conformance.Http2Server.UnitLibrary.csproj" />
+    <Project Path="Conformance/Http2Server/Curl.Conformance.Http2Server.UnitTests/Curl.Conformance.Http2Server.UnitTests.csproj" />
   </Folder>
   <Folder Name="/Conformance/Http3Server/">
-    <Project Path="Curl.Conformance.Http3Server.UnitLibrary/Curl.Conformance.Http3Server.UnitLibrary.csproj" />
-    <Project Path="Curl.Conformance.Http3Server.UnitTests/Curl.Conformance.Http3Server.UnitTests.csproj" />
+    <Project Path="Conformance/Http3Server/Curl.Conformance.Http3Server.UnitLibrary/Curl.Conformance.Http3Server.UnitLibrary.csproj" />
+    <Project Path="Conformance/Http3Server/Curl.Conformance.Http3Server.UnitTests/Curl.Conformance.Http3Server.UnitTests.csproj" />
   </Folder>
   <Folder Name="/Conformance/LibTest/">
-    <Project Path="Curl.Conformance.LibTest.UnitLibrary/Curl.Conformance.LibTest.UnitLibrary.csproj" />
-    <Project Path="Curl.Conformance.LibTest.UnitTests/Curl.Conformance.LibTest.UnitTests.csproj" />
+    <Project Path="Conformance/LibTest/Curl.Conformance.LibTest.UnitLibrary/Curl.Conformance.LibTest.UnitLibrary.csproj" />
+    <Project Path="Conformance/LibTest/Curl.Conformance.LibTest.UnitTests/Curl.Conformance.LibTest.UnitTests.csproj" />
   </Folder>
   <Folder Name="/Conformance/SshServer/">
-    <Project Path="Curl.Conformance.SshServer.UnitLibrary/Curl.Conformance.SshServer.UnitLibrary.csproj" />
-    <Project Path="Curl.Conformance.SshServer.UnitTests/Curl.Conformance.SshServer.UnitTests.csproj" />
+    <Project Path="Conformance/SshServer/Curl.Conformance.SshServer.UnitLibrary/Curl.Conformance.SshServer.UnitLibrary.csproj" />
+    <Project Path="Conformance/SshServer/Curl.Conformance.SshServer.UnitTests/Curl.Conformance.SshServer.UnitTests.csproj" />
   </Folder>
   <Folder Name="/Conformance/UnitProgram/">
-    <Project Path="Curl.Conformance.UnitProgram.UnitLibrary/Curl.Conformance.UnitProgram.UnitLibrary.csproj" />
-    <Project Path="Curl.Conformance.UnitProgram.UnitTests/Curl.Conformance.UnitProgram.UnitTests.csproj" />
+    <Project Path="Conformance/UnitProgram/Curl.Conformance.UnitProgram.UnitLibrary/Curl.Conformance.UnitProgram.UnitLibrary.csproj" />
+    <Project Path="Conformance/UnitProgram/Curl.Conformance.UnitProgram.UnitTests/Curl.Conformance.UnitProgram.UnitTests.csproj" />
   </Folder>
   <Folder Name="/Protocols/" />
   <Folder Name="/Protocols/Abstractions/">
-    <Project Path="Curl.Protocol.Abstractions.UnitLibrary/Curl.Protocol.Abstractions.UnitLibrary.csproj" />
-    <Project Path="Curl.Protocol.Abstractions.UnitTests/Curl.Protocol.Abstractions.UnitTests.csproj" />
+    <Project Path="Protocols/Abstractions/Curl.Protocol.Abstractions.UnitLibrary/Curl.Protocol.Abstractions.UnitLibrary.csproj" />
+    <Project Path="Protocols/Abstractions/Curl.Protocol.Abstractions.UnitTests/Curl.Protocol.Abstractions.UnitTests.csproj" />
   </Folder>
   <Folder Name="/Original/" />
   <Folder Name="/Original/Protocols/" />
   <Folder Name="/Original/Protocols/Dict/">
-    <Project Path="Curl.Original.Protocol.Dict.UnitLibrary/Curl.Original.Protocol.Dict.UnitLibrary.csproj" />
-    <Project Path="Curl.Original.Protocol.Dict.UnitTests/Curl.Original.Protocol.Dict.UnitTests.csproj" />
+    <Project Path="Original/Protocols/Dict/Curl.Original.Protocol.Dict.UnitLibrary/Curl.Original.Protocol.Dict.UnitLibrary.csproj" />
+    <Project Path="Original/Protocols/Dict/Curl.Original.Protocol.Dict.UnitTests/Curl.Original.Protocol.Dict.UnitTests.csproj" />
   </Folder>
   <Folder Name="/Original/Protocols/File/">
-    <Project Path="Curl.Original.Protocol.File.UnitLibrary/Curl.Original.Protocol.File.UnitLibrary.csproj" />
-    <Project Path="Curl.Original.Protocol.File.UnitTests/Curl.Original.Protocol.File.UnitTests.csproj" />
+    <Project Path="Original/Protocols/File/Curl.Original.Protocol.File.UnitLibrary/Curl.Original.Protocol.File.UnitLibrary.csproj" />
+    <Project Path="Original/Protocols/File/Curl.Original.Protocol.File.UnitTests/Curl.Original.Protocol.File.UnitTests.csproj" />
   </Folder>
   <Folder Name="/Original/Protocols/Ftp/">
-    <Project Path="Curl.Original.Protocol.Ftp.UnitLibrary/Curl.Original.Protocol.Ftp.UnitLibrary.csproj" />
-    <Project Path="Curl.Original.Protocol.Ftp.UnitTests/Curl.Original.Protocol.Ftp.UnitTests.csproj" />
+    <Project Path="Original/Protocols/Ftp/Curl.Original.Protocol.Ftp.UnitLibrary/Curl.Original.Protocol.Ftp.UnitLibrary.csproj" />
+    <Project Path="Original/Protocols/Ftp/Curl.Original.Protocol.Ftp.UnitTests/Curl.Original.Protocol.Ftp.UnitTests.csproj" />
   </Folder>
   <Folder Name="/Original/Protocols/Gopher/">
-    <Project Path="Curl.Original.Protocol.Gopher.UnitLibrary/Curl.Original.Protocol.Gopher.UnitLibrary.csproj" />
-    <Project Path="Curl.Original.Protocol.Gopher.UnitTests/Curl.Original.Protocol.Gopher.UnitTests.csproj" />
+    <Project Path="Original/Protocols/Gopher/Curl.Original.Protocol.Gopher.UnitLibrary/Curl.Original.Protocol.Gopher.UnitLibrary.csproj" />
+    <Project Path="Original/Protocols/Gopher/Curl.Original.Protocol.Gopher.UnitTests/Curl.Original.Protocol.Gopher.UnitTests.csproj" />
   </Folder>
   <Folder Name="/Original/Protocols/Http/">
-    <Project Path="Curl.Original.Protocol.Http.UnitLibrary/Curl.Original.Protocol.Http.UnitLibrary.csproj" />
-    <Project Path="Curl.Original.Protocol.Http.UnitTests/Curl.Original.Protocol.Http.UnitTests.csproj" />
+    <Project Path="Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary/Curl.Original.Protocol.Http.UnitLibrary.csproj" />
+    <Project Path="Original/Protocols/Http/Curl.Original.Protocol.Http.UnitTests/Curl.Original.Protocol.Http.UnitTests.csproj" />
   </Folder>
   <Folder Name="/Original/Protocols/Imap/">
-    <Project Path="Curl.Original.Protocol.Imap.UnitLibrary/Curl.Original.Protocol.Imap.UnitLibrary.csproj" />
-    <Project Path="Curl.Original.Protocol.Imap.UnitTests/Curl.Original.Protocol.Imap.UnitTests.csproj" />
+    <Project Path="Original/Protocols/Imap/Curl.Original.Protocol.Imap.UnitLibrary/Curl.Original.Protocol.Imap.UnitLibrary.csproj" />
+    <Project Path="Original/Protocols/Imap/Curl.Original.Protocol.Imap.UnitTests/Curl.Original.Protocol.Imap.UnitTests.csproj" />
   </Folder>
   <Folder Name="/Original/Protocols/Ldap/">
-    <Project Path="Curl.Original.Protocol.Ldap.UnitLibrary/Curl.Original.Protocol.Ldap.UnitLibrary.csproj" />
-    <Project Path="Curl.Original.Protocol.Ldap.UnitTests/Curl.Original.Protocol.Ldap.UnitTests.csproj" />
+    <Project Path="Original/Protocols/Ldap/Curl.Original.Protocol.Ldap.UnitLibrary/Curl.Original.Protocol.Ldap.UnitLibrary.csproj" />
+    <Project Path="Original/Protocols/Ldap/Curl.Original.Protocol.Ldap.UnitTests/Curl.Original.Protocol.Ldap.UnitTests.csproj" />
   </Folder>
   <Folder Name="/Original/Protocols/Mqtt/">
-    <Project Path="Curl.Original.Protocol.Mqtt.UnitLibrary/Curl.Original.Protocol.Mqtt.UnitLibrary.csproj" />
-    <Project Path="Curl.Original.Protocol.Mqtt.UnitTests/Curl.Original.Protocol.Mqtt.UnitTests.csproj" />
+    <Project Path="Original/Protocols/Mqtt/Curl.Original.Protocol.Mqtt.UnitLibrary/Curl.Original.Protocol.Mqtt.UnitLibrary.csproj" />
+    <Project Path="Original/Protocols/Mqtt/Curl.Original.Protocol.Mqtt.UnitTests/Curl.Original.Protocol.Mqtt.UnitTests.csproj" />
   </Folder>
   <Folder Name="/Original/Protocols/Pop3/">
-    <Project Path="Curl.Original.Protocol.Pop3.UnitLibrary/Curl.Original.Protocol.Pop3.UnitLibrary.csproj" />
-    <Project Path="Curl.Original.Protocol.Pop3.UnitTests/Curl.Original.Protocol.Pop3.UnitTests.csproj" />
+    <Project Path="Original/Protocols/Pop3/Curl.Original.Protocol.Pop3.UnitLibrary/Curl.Original.Protocol.Pop3.UnitLibrary.csproj" />
+    <Project Path="Original/Protocols/Pop3/Curl.Original.Protocol.Pop3.UnitTests/Curl.Original.Protocol.Pop3.UnitTests.csproj" />
   </Folder>
   <Folder Name="/Original/Protocols/Rtsp/">
-    <Project Path="Curl.Original.Protocol.Rtsp.UnitLibrary/Curl.Original.Protocol.Rtsp.UnitLibrary.csproj" />
-    <Project Path="Curl.Original.Protocol.Rtsp.UnitTests/Curl.Original.Protocol.Rtsp.UnitTests.csproj" />
-  </Folder>
-  <Folder Name="/Original/Protocols/Smb/">
-    <Project Path="Curl.Original.Protocol.Smb.UnitLibrary/Curl.Original.Protocol.Smb.UnitLibrary.csproj" />
-    <Project Path="Curl.Original.Protocol.Smb.UnitTests/Curl.Original.Protocol.Smb.UnitTests.csproj" />
+    <Project Path="Original/Protocols/Rtsp/Curl.Original.Protocol.Rtsp.UnitLibrary/Curl.Original.Protocol.Rtsp.UnitLibrary.csproj" />
+    <Project Path="Original/Protocols/Rtsp/Curl.Original.Protocol.Rtsp.UnitTests/Curl.Original.Protocol.Rtsp.UnitTests.csproj" />
   </Folder>
   <Folder Name="/Original/Protocols/Smtp/">
-    <Project Path="Curl.Original.Protocol.Smtp.UnitLibrary/Curl.Original.Protocol.Smtp.UnitLibrary.csproj" />
-    <Project Path="Curl.Original.Protocol.Smtp.UnitTests/Curl.Original.Protocol.Smtp.UnitTests.csproj" />
+    <Project Path="Original/Protocols/Smtp/Curl.Original.Protocol.Smtp.UnitLibrary/Curl.Original.Protocol.Smtp.UnitLibrary.csproj" />
+    <Project Path="Original/Protocols/Smtp/Curl.Original.Protocol.Smtp.UnitTests/Curl.Original.Protocol.Smtp.UnitTests.csproj" />
   </Folder>
   <Folder Name="/Original/Protocols/Ssh/">
-    <Project Path="Curl.Original.Protocol.Ssh.IntegrationTests/Curl.Original.Protocol.Ssh.IntegrationTests.csproj" />
-    <Project Path="Curl.Original.Protocol.Ssh.UnitLibrary/Curl.Original.Protocol.Ssh.UnitLibrary.csproj" />
-    <Project Path="Curl.Original.Protocol.Ssh.UnitTests/Curl.Original.Protocol.Ssh.UnitTests.csproj" />
+    <Project Path="Original/Protocols/Ssh/Curl.Original.Protocol.Ssh.IntegrationTests/Curl.Original.Protocol.Ssh.IntegrationTests.csproj" />
+    <Project Path="Original/Protocols/Ssh/Curl.Original.Protocol.Ssh.UnitLibrary/Curl.Original.Protocol.Ssh.UnitLibrary.csproj" />
+    <Project Path="Original/Protocols/Ssh/Curl.Original.Protocol.Ssh.UnitTests/Curl.Original.Protocol.Ssh.UnitTests.csproj" />
   </Folder>
   <Folder Name="/Original/Protocols/Telnet/">
-    <Project Path="Curl.Original.Protocol.Telnet.UnitLibrary/Curl.Original.Protocol.Telnet.UnitLibrary.csproj" />
-    <Project Path="Curl.Original.Protocol.Telnet.UnitTests/Curl.Original.Protocol.Telnet.UnitTests.csproj" />
+    <Project Path="Original/Protocols/Telnet/Curl.Original.Protocol.Telnet.UnitLibrary/Curl.Original.Protocol.Telnet.UnitLibrary.csproj" />
+    <Project Path="Original/Protocols/Telnet/Curl.Original.Protocol.Telnet.UnitTests/Curl.Original.Protocol.Telnet.UnitTests.csproj" />
   </Folder>
   <Folder Name="/Original/Protocols/Tftp/">
-    <Project Path="Curl.Original.Protocol.Tftp.UnitLibrary/Curl.Original.Protocol.Tftp.UnitLibrary.csproj" />
-    <Project Path="Curl.Original.Protocol.Tftp.UnitTests/Curl.Original.Protocol.Tftp.UnitTests.csproj" />
+    <Project Path="Original/Protocols/Tftp/Curl.Original.Protocol.Tftp.UnitLibrary/Curl.Original.Protocol.Tftp.UnitLibrary.csproj" />
+    <Project Path="Original/Protocols/Tftp/Curl.Original.Protocol.Tftp.UnitTests/Curl.Original.Protocol.Tftp.UnitTests.csproj" />
   </Folder>
   <Folder Name="/Original/Protocols/Ws/">
-    <Project Path="Curl.Original.Protocol.Ws.UnitLibrary/Curl.Original.Protocol.Ws.UnitLibrary.csproj" />
-    <Project Path="Curl.Original.Protocol.Ws.UnitTests/Curl.Original.Protocol.Ws.UnitTests.csproj" />
+    <Project Path="Original/Protocols/Ws/Curl.Original.Protocol.Ws.UnitLibrary/Curl.Original.Protocol.Ws.UnitLibrary.csproj" />
+    <Project Path="Original/Protocols/Ws/Curl.Original.Protocol.Ws.UnitTests/Curl.Original.Protocol.Ws.UnitTests.csproj" />
   </Folder>
 
   <Folder Name="/Hosts/" />
   <Folder Name="/Hosts/Api/">
-    <Project Path="Curl.Api/Curl.Api.csproj" />
-    <Project Path="Curl.Api.UnitLibrary/Curl.Api.UnitLibrary.csproj" />
-    <Project Path="Curl.Api.UnitTests/Curl.Api.UnitTests.csproj" />
+    <Project Path="Hosts/Api/Curl.Api/Curl.Api.csproj" />
+    <Project Path="Hosts/Api/Curl.Api.UnitLibrary/Curl.Api.UnitLibrary.csproj" />
+    <Project Path="Hosts/Api/Curl.Api.UnitTests/Curl.Api.UnitTests.csproj" />
   </Folder>
   <Folder Name="/Hosts/Curl/">
-    <Project Path="Curl.Console.IntegrationTests/Curl.Console.IntegrationTests.csproj" />
-    <Project Path="Curl.Console.UnitTests/Curl.Console.UnitTests.csproj" />
-    <Project Path="Curl.Console/Curl.Console.csproj" />
+    <Project Path="Hosts/Curl/Curl.Console.IntegrationTests/Curl.Console.IntegrationTests.csproj" />
+    <Project Path="Hosts/Curl/Curl.Console.UnitTests/Curl.Console.UnitTests.csproj" />
+    <Project Path="Hosts/Curl/Curl.Console/Curl.Console.csproj" />
   </Folder>
   <Folder Name="/Hosts/Libcurl/">
-    <Project Path="Libcurl/Libcurl.csproj" />
-    <Project Path="Libcurl.UnitTests/Libcurl.UnitTests.csproj" />
+    <Project Path="Hosts/Libcurl/Libcurl/Libcurl.csproj" />
+    <Project Path="Hosts/Libcurl/Libcurl.UnitTests/Libcurl.UnitTests.csproj" />
   </Folder>
   <Folder Name="/Hosts/Mcp/">
-    <Project Path="Curl.Mcp.IntegrationTests/Curl.Mcp.IntegrationTests.csproj" />
-    <Project Path="Curl.Mcp/Curl.Mcp.csproj" />
-    <Project Path="Curl.Mcp.Protocol.UnitLibrary/Curl.Mcp.Protocol.UnitLibrary.csproj" />
-    <Project Path="Curl.Mcp.Protocol.UnitTests/Curl.Mcp.Protocol.UnitTests.csproj" />
-    <Project Path="Curl.Mcp.UnitLibrary/Curl.Mcp.UnitLibrary.csproj" />
-    <Project Path="Curl.Mcp.UnitTests/Curl.Mcp.UnitTests.csproj" />
+    <Project Path="Hosts/Mcp/Curl.Mcp.IntegrationTests/Curl.Mcp.IntegrationTests.csproj" />
+    <Project Path="Hosts/Mcp/Curl.Mcp/Curl.Mcp.csproj" />
+    <Project Path="Hosts/Mcp/Curl.Mcp.Protocol.UnitLibrary/Curl.Mcp.Protocol.UnitLibrary.csproj" />
+    <Project Path="Hosts/Mcp/Curl.Mcp.Protocol.UnitTests/Curl.Mcp.Protocol.UnitTests.csproj" />
+    <Project Path="Hosts/Mcp/Curl.Mcp.UnitLibrary/Curl.Mcp.UnitLibrary.csproj" />
+    <Project Path="Hosts/Mcp/Curl.Mcp.UnitTests/Curl.Mcp.UnitTests.csproj" />
   </Folder>
 
   <Folder Name="/CommandLine/" />
   <Folder Name="/CommandLine/Cli/">
-    <Project Path="Curl.Cli.IntegrationTests/Curl.Cli.IntegrationTests.csproj" />
-    <Project Path="Curl.Cli.UnitLibrary/Curl.Cli.UnitLibrary.csproj" />
-    <Project Path="Curl.Cli.UnitTests/Curl.Cli.UnitTests.csproj" />
+    <Project Path="CommandLine/Cli/Curl.Cli.IntegrationTests/Curl.Cli.IntegrationTests.csproj" />
+    <Project Path="CommandLine/Cli/Curl.Cli.UnitLibrary/Curl.Cli.UnitLibrary.csproj" />
+    <Project Path="CommandLine/Cli/Curl.Cli.UnitTests/Curl.Cli.UnitTests.csproj" />
   </Folder>
   <Folder Name="/CommandLine/Config/">
-    <Project Path="Curl.Config/Curl.Config.csproj" />
-    <Project Path="Curl.Config.UnitLibrary/Curl.Config.UnitLibrary.csproj" />
-    <Project Path="Curl.Config.UnitTests/Curl.Config.UnitTests.csproj" />
+    <Project Path="CommandLine/Config/Curl.Config/Curl.Config.csproj" />
+    <Project Path="CommandLine/Config/Curl.Config.UnitLibrary/Curl.Config.UnitLibrary.csproj" />
+    <Project Path="CommandLine/Config/Curl.Config.UnitTests/Curl.Config.UnitTests.csproj" />
   </Folder>
   <Folder Name="/CommandLine/Output/">
-    <Project Path="Curl.Output.UnitLibrary/Curl.Output.UnitLibrary.csproj" />
-    <Project Path="Curl.Output.UnitTests/Curl.Output.UnitTests.csproj" />
+    <Project Path="CommandLine/Output/Curl.Output.UnitLibrary/Curl.Output.UnitLibrary.csproj" />
+    <Project Path="CommandLine/Output/Curl.Output.UnitTests/Curl.Output.UnitTests.csproj" />
   </Folder>
 
   <Folder Name="/Transfer/" />
   <Folder Name="/Transfer/Cookies/">
-    <Project Path="Curl.Cookies.UnitLibrary/Curl.Cookies.UnitLibrary.csproj" />
-    <Project Path="Curl.Cookies.UnitTests/Curl.Cookies.UnitTests.csproj" />
+    <Project Path="Transfer/Cookies/Curl.Cookies.UnitLibrary/Curl.Cookies.UnitLibrary.csproj" />
+    <Project Path="Transfer/Cookies/Curl.Cookies.UnitTests/Curl.Cookies.UnitTests.csproj" />
   </Folder>
   <Folder Name="/Transfer/Core/">
-    <Project Path="Curl.Core.IntegrationTests/Curl.Core.IntegrationTests.csproj" />
-    <Project Path="Curl.Core.UnitLibrary/Curl.Core.UnitLibrary.csproj" />
-    <Project Path="Curl.Core.UnitTests/Curl.Core.UnitTests.csproj" />
+    <Project Path="Transfer/Core/Curl.Core.IntegrationTests/Curl.Core.IntegrationTests.csproj" />
+    <Project Path="Transfer/Core/Curl.Core.UnitLibrary/Curl.Core.UnitLibrary.csproj" />
+    <Project Path="Transfer/Core/Curl.Core.UnitTests/Curl.Core.UnitTests.csproj" />
   </Folder>
   <Folder Name="/Transfer/Engine/">
-    <Project Path="Curl.Engine.IntegrationTests/Curl.Engine.IntegrationTests.csproj" />
-    <Project Path="Curl.Engine.UnitLibrary/Curl.Engine.UnitLibrary.csproj" />
-    <Project Path="Curl.Engine.UnitTests/Curl.Engine.UnitTests.csproj" />
+    <Project Path="Transfer/Engine/Curl.Engine.IntegrationTests/Curl.Engine.IntegrationTests.csproj" />
+    <Project Path="Transfer/Engine/Curl.Engine.UnitLibrary/Curl.Engine.UnitLibrary.csproj" />
+    <Project Path="Transfer/Engine/Curl.Engine.UnitTests/Curl.Engine.UnitTests.csproj" />
   </Folder>
   <Folder Name="/Transfer/Networking/">
-    <Project Path="Curl.Networking.IntegrationTests/Curl.Networking.IntegrationTests.csproj" />
-    <Project Path="Curl.Networking.UnitLibrary/Curl.Networking.UnitLibrary.csproj" />
-    <Project Path="Curl.Networking.UnitTests/Curl.Networking.UnitTests.csproj" />
+    <Project Path="Transfer/Networking/Curl.Networking.IntegrationTests/Curl.Networking.IntegrationTests.csproj" />
+    <Project Path="Transfer/Networking/Curl.Networking.UnitLibrary/Curl.Networking.UnitLibrary.csproj" />
+    <Project Path="Transfer/Networking/Curl.Networking.UnitTests/Curl.Networking.UnitTests.csproj" />
   </Folder>
 
   <Folder Name="/Wire/" />
   <Folder Name="/Wire/Http2/">
-    <Project Path="Curl.Http2.UnitLibrary/Curl.Http2.UnitLibrary.csproj" />
-    <Project Path="Curl.Http2.UnitTests/Curl.Http2.UnitTests.csproj" />
+    <Project Path="Wire/Http2/Curl.Http2.UnitLibrary/Curl.Http2.UnitLibrary.csproj" />
+    <Project Path="Wire/Http2/Curl.Http2.UnitTests/Curl.Http2.UnitTests.csproj" />
   </Folder>
   <Folder Name="/Wire/Http3/">
-    <Project Path="Curl.Http3.UnitLibrary/Curl.Http3.UnitLibrary.csproj" />
-    <Project Path="Curl.Http3.UnitTests/Curl.Http3.UnitTests.csproj" />
+    <Project Path="Wire/Http3/Curl.Http3.UnitLibrary/Curl.Http3.UnitLibrary.csproj" />
+    <Project Path="Wire/Http3/Curl.Http3.UnitTests/Curl.Http3.UnitTests.csproj" />
   </Folder>
   <Folder Name="/Wire/HttpDatagram/">
-    <Project Path="Curl.HttpDatagram.UnitLibrary/Curl.HttpDatagram.UnitLibrary.csproj" />
-    <Project Path="Curl.HttpDatagram.UnitTests/Curl.HttpDatagram.UnitTests.csproj" />
+    <Project Path="Wire/HttpDatagram/Curl.HttpDatagram.UnitLibrary/Curl.HttpDatagram.UnitLibrary.csproj" />
+    <Project Path="Wire/HttpDatagram/Curl.HttpDatagram.UnitTests/Curl.HttpDatagram.UnitTests.csproj" />
   </Folder>
   <Folder Name="/Wire/Protobuf/">
-    <Project Path="Curl.Protobuf.UnitLibrary/Curl.Protobuf.UnitLibrary.csproj" />
-    <Project Path="Curl.Protobuf.UnitTests/Curl.Protobuf.UnitTests.csproj" />
+    <Project Path="Wire/Protobuf/Curl.Protobuf.UnitLibrary/Curl.Protobuf.UnitLibrary.csproj" />
+    <Project Path="Wire/Protobuf/Curl.Protobuf.UnitTests/Curl.Protobuf.UnitTests.csproj" />
   </Folder>
   <Folder Name="/Wire/Quic/">
-    <Project Path="Curl.Quic.UnitLibrary/Curl.Quic.UnitLibrary.csproj" />
-    <Project Path="Curl.Quic.UnitTests/Curl.Quic.UnitTests.csproj" />
+    <Project Path="Wire/Quic/Curl.Quic.UnitLibrary/Curl.Quic.UnitLibrary.csproj" />
+    <Project Path="Wire/Quic/Curl.Quic.UnitTests/Curl.Quic.UnitTests.csproj" />
   </Folder>
   <Folder Name="/Wire/Ssh/">
-    <Project Path="Curl.Ssh.UnitLibrary/Curl.Ssh.UnitLibrary.csproj" />
-    <Project Path="Curl.Ssh.UnitTests/Curl.Ssh.UnitTests.csproj" />
+    <Project Path="Wire/Ssh/Curl.Ssh.UnitLibrary/Curl.Ssh.UnitLibrary.csproj" />
+    <Project Path="Wire/Ssh/Curl.Ssh.UnitTests/Curl.Ssh.UnitTests.csproj" />
   </Folder>
   <Folder Name="/Wire/WebSocket/">
-    <Project Path="Curl.WebSocket.UnitLibrary/Curl.WebSocket.UnitLibrary.csproj" />
-    <Project Path="Curl.WebSocket.UnitTests/Curl.WebSocket.UnitTests.csproj" />
+    <Project Path="Wire/WebSocket/Curl.WebSocket.UnitLibrary/Curl.WebSocket.UnitLibrary.csproj" />
+    <Project Path="Wire/WebSocket/Curl.WebSocket.UnitTests/Curl.WebSocket.UnitTests.csproj" />
   </Folder>
   <Folder Name="/Wire/Zstandard/">
-    <Project Path="Curl.Zstandard.UnitLibrary/Curl.Zstandard.UnitLibrary.csproj" />
-    <Project Path="Curl.Zstandard.UnitTests/Curl.Zstandard.UnitTests.csproj" />
+    <Project Path="Wire/Zstandard/Curl.Zstandard.UnitLibrary/Curl.Zstandard.UnitLibrary.csproj" />
+    <Project Path="Wire/Zstandard/Curl.Zstandard.UnitTests/Curl.Zstandard.UnitTests.csproj" />
   </Folder>
 
   <Folder Name="/Security/" />
   <Folder Name="/Security/Authentication/">
-    <Project Path="Curl.Authentication.UnitLibrary/Curl.Authentication.UnitLibrary.csproj" />
-    <Project Path="Curl.Authentication.UnitTests/Curl.Authentication.UnitTests.csproj" />
+    <Project Path="Security/Authentication/Curl.Authentication.UnitLibrary/Curl.Authentication.UnitLibrary.csproj" />
+    <Project Path="Security/Authentication/Curl.Authentication.UnitTests/Curl.Authentication.UnitTests.csproj" />
   </Folder>
   <Folder Name="/Security/Cryptography/">
-    <Project Path="Curl.Cryptography.UnitLibrary/Curl.Cryptography.UnitLibrary.csproj" />
-    <Project Path="Curl.Cryptography.UnitTests/Curl.Cryptography.UnitTests.csproj" />
+    <Project Path="Security/Cryptography/Curl.Cryptography.UnitLibrary/Curl.Cryptography.UnitLibrary.csproj" />
+    <Project Path="Security/Cryptography/Curl.Cryptography.UnitTests/Curl.Cryptography.UnitTests.csproj" />
   </Folder>
   <Folder Name="/Security/HttpMessageSignatures/">
-    <Project Path="Curl.HttpMessageSignatures.UnitLibrary/Curl.HttpMessageSignatures.UnitLibrary.csproj" />
-    <Project Path="Curl.HttpMessageSignatures.UnitTests/Curl.HttpMessageSignatures.UnitTests.csproj" />
+    <Project Path="Security/HttpMessageSignatures/Curl.HttpMessageSignatures.UnitLibrary/Curl.HttpMessageSignatures.UnitLibrary.csproj" />
+    <Project Path="Security/HttpMessageSignatures/Curl.HttpMessageSignatures.UnitTests/Curl.HttpMessageSignatures.UnitTests.csproj" />
   </Folder>
   <Folder Name="/Security/Kerberos/">
-    <Project Path="Curl.Kerberos.UnitLibrary/Curl.Kerberos.UnitLibrary.csproj" />
-    <Project Path="Curl.Kerberos.UnitTests/Curl.Kerberos.UnitTests.csproj" />
+    <Project Path="Security/Kerberos/Curl.Kerberos.UnitLibrary/Curl.Kerberos.UnitLibrary.csproj" />
+    <Project Path="Security/Kerberos/Curl.Kerberos.UnitTests/Curl.Kerberos.UnitTests.csproj" />
   </Folder>
   <Folder Name="/Security/Ntlm/">
-    <Project Path="Curl.Ntlm.UnitLibrary/Curl.Ntlm.UnitLibrary.csproj" />
-    <Project Path="Curl.Ntlm.UnitTests/Curl.Ntlm.UnitTests.csproj" />
+    <Project Path="Security/Ntlm/Curl.Ntlm.UnitLibrary/Curl.Ntlm.UnitLibrary.csproj" />
+    <Project Path="Security/Ntlm/Curl.Ntlm.UnitTests/Curl.Ntlm.UnitTests.csproj" />
   </Folder>
   <Folder Name="/Security/Tls/">
-    <Project Path="Curl.Tls.UnitLibrary/Curl.Tls.UnitLibrary.csproj" />
-    <Project Path="Curl.Tls.UnitTests/Curl.Tls.UnitTests.csproj" />
+    <Project Path="Security/Tls/Curl.Tls.UnitLibrary/Curl.Tls.UnitLibrary.csproj" />
+    <Project Path="Security/Tls/Curl.Tls.UnitTests/Curl.Tls.UnitTests.csproj" />
   </Folder>
 
   <!-- Extended: what Curl adds beyond upstream curl, kept apart from curl's own protocols in /Original/ (ADR-0999, ADR-1178):
        option extensions in /Extended/Features/, extensions that serve their own URL scheme in /Extended/Protocols/. -->
   <Folder Name="/Extended/" />
   <Folder Name="/Extended/Abstractions/">
-    <Project Path="Curl.Extension.Abstractions.UnitLibrary/Curl.Extension.Abstractions.UnitLibrary.csproj" />
-    <Project Path="Curl.Extension.Abstractions.UnitTests/Curl.Extension.Abstractions.UnitTests.csproj" />
+    <Project Path="Extended/Abstractions/Curl.Extension.Abstractions.UnitLibrary/Curl.Extension.Abstractions.UnitLibrary.csproj" />
+    <Project Path="Extended/Abstractions/Curl.Extension.Abstractions.UnitTests/Curl.Extension.Abstractions.UnitTests.csproj" />
   </Folder>
   <Folder Name="/Extended/Composition/">
-    <Project Path="Curl.Extension.Composition.UnitLibrary/Curl.Extension.Composition.UnitLibrary.csproj" />
-    <Project Path="Curl.Extension.Composition.UnitTests/Curl.Extension.Composition.UnitTests.csproj" />
+    <Project Path="Extended/Composition/Curl.Extension.Composition.UnitLibrary/Curl.Extension.Composition.UnitLibrary.csproj" />
+    <Project Path="Extended/Composition/Curl.Extension.Composition.UnitTests/Curl.Extension.Composition.UnitTests.csproj" />
   </Folder>
   <Folder Name="/Extended/Features/" />
   <Folder Name="/Extended/Protocols/" />
   <!-- A new extension adds ONE line directly below this comment: a single-line <Folder Name="/Extended/Features/<Name>/"> (/Extended/Protocols/<Name>/ for an extension that serves its own URL scheme, ADR-1177) holding its UnitLibrary and UnitTests <Project/> elements. One line, so merge=union keeps two branches' lines whole (ADR-1003). -->
-  <Folder Name="/Extended/Features/SshJump/"><Project Path="Curl.Extension.SshJump.UnitLibrary/Curl.Extension.SshJump.UnitLibrary.csproj" /><Project Path="Curl.Extension.SshJump.UnitTests/Curl.Extension.SshJump.UnitTests.csproj" /></Folder>
-  <Folder Name="/Extended/Features/StructuredFields/"><Project Path="Curl.Extension.StructuredFields.UnitLibrary/Curl.Extension.StructuredFields.UnitLibrary.csproj" /><Project Path="Curl.Extension.StructuredFields.UnitTests/Curl.Extension.StructuredFields.UnitTests.csproj" /></Folder>
-  <Folder Name="/Extended/Features/OsCredentialStore/"><Project Path="Curl.Extension.OsCredentialStore.UnitLibrary/Curl.Extension.OsCredentialStore.UnitLibrary.csproj" /><Project Path="Curl.Extension.OsCredentialStore.UnitTests/Curl.Extension.OsCredentialStore.UnitTests.csproj" /></Folder>
-  <Folder Name="/Extended/Features/Dpop/"><Project Path="Curl.Extension.Dpop.UnitLibrary/Curl.Extension.Dpop.UnitLibrary.csproj" /><Project Path="Curl.Extension.Dpop.UnitTests/Curl.Extension.Dpop.UnitTests.csproj" /></Folder>
-  <Folder Name="/Extended/Features/GrpcWeb/"><Project Path="Curl.Extension.GrpcWeb.UnitLibrary/Curl.Extension.GrpcWeb.UnitLibrary.csproj" /><Project Path="Curl.Extension.GrpcWeb.UnitTests/Curl.Extension.GrpcWeb.UnitTests.csproj" /></Folder>
-  <Folder Name="/Extended/Protocols/Grpc/"><Project Path="Curl.Extended.Protocol.Grpc.UnitLibrary/Curl.Extended.Protocol.Grpc.UnitLibrary.csproj" /><Project Path="Curl.Extended.Protocol.Grpc.UnitTests/Curl.Extended.Protocol.Grpc.UnitTests.csproj" /></Folder>
-  <Folder Name="/Extended/Features/CodeGeneration/"><Project Path="Curl.Extension.CodeGeneration.UnitLibrary/Curl.Extension.CodeGeneration.UnitLibrary.csproj" /><Project Path="Curl.Extension.CodeGeneration.UnitTests/Curl.Extension.CodeGeneration.UnitTests.csproj" /></Folder>
-  <Folder Name="/Extended/Features/ConnectRpc/"><Project Path="Curl.Extension.ConnectRpc.UnitLibrary/Curl.Extension.ConnectRpc.UnitLibrary.csproj" /><Project Path="Curl.Extension.ConnectRpc.UnitTests/Curl.Extension.ConnectRpc.UnitTests.csproj" /></Folder>
-  <Folder Name="/Extended/Protocols/Plugin/"><Project Path="Curl.Extended.Protocol.Plugin.UnitLibrary/Curl.Extended.Protocol.Plugin.UnitLibrary.csproj" /><Project Path="Curl.Extended.Protocol.Plugin.UnitTests/Curl.Extended.Protocol.Plugin.UnitTests.csproj" /></Folder>
-  <Folder Name="/Extended/Features/Dane/"><Project Path="Curl.Extension.Dane.UnitLibrary/Curl.Extension.Dane.UnitLibrary.csproj" /><Project Path="Curl.Extension.Dane.UnitTests/Curl.Extension.Dane.UnitTests.csproj" /></Folder>
-  <Folder Name="/Extended/Protocols/DnsQuery/"><Project Path="Curl.Extended.Protocol.DnsQuery.UnitLibrary/Curl.Extended.Protocol.DnsQuery.UnitLibrary.csproj" /><Project Path="Curl.Extended.Protocol.DnsQuery.UnitTests/Curl.Extended.Protocol.DnsQuery.UnitTests.csproj" /></Folder>
-  <Folder Name="/Extended/Features/MlDsaCertificates/"><Project Path="Curl.Extension.MlDsaCertificates.UnitLibrary/Curl.Extension.MlDsaCertificates.UnitLibrary.csproj" /><Project Path="Curl.Extension.MlDsaCertificates.UnitTests/Curl.Extension.MlDsaCertificates.UnitTests.csproj" /></Folder>
-  <Folder Name="/Extended/Features/ObliviousDoh/"><Project Path="Curl.Extension.ObliviousDoh.UnitLibrary/Curl.Extension.ObliviousDoh.UnitLibrary.csproj" /><Project Path="Curl.Extension.ObliviousDoh.UnitTests/Curl.Extension.ObliviousDoh.UnitTests.csproj" /></Folder>
-  <Folder Name="/Extended/Features/CertificateTransparency/"><Project Path="Curl.Extension.CertificateTransparency.UnitLibrary/Curl.Extension.CertificateTransparency.UnitLibrary.csproj" /><Project Path="Curl.Extension.CertificateTransparency.UnitTests/Curl.Extension.CertificateTransparency.UnitTests.csproj" /></Folder>
-  <Folder Name="/Extended/Features/OpenTelemetry/"><Project Path="Curl.Extension.OpenTelemetry.UnitLibrary/Curl.Extension.OpenTelemetry.UnitLibrary.csproj" /><Project Path="Curl.Extension.OpenTelemetry.UnitTests/Curl.Extension.OpenTelemetry.UnitTests.csproj" /></Folder>
-  <Folder Name="/Extended/Features/Har/"><Project Path="Curl.Extension.Har.UnitLibrary/Curl.Extension.Har.UnitLibrary.csproj" /><Project Path="Curl.Extension.Har.UnitTests/Curl.Extension.Har.UnitTests.csproj" /></Folder>
-  <Folder Name="/Extended/Features/Masque/"><Project Path="Curl.Extension.Masque.UnitLibrary/Curl.Extension.Masque.UnitLibrary.csproj" /><Project Path="Curl.Extension.Masque.UnitTests/Curl.Extension.Masque.UnitTests.csproj" /></Folder>
-  <Folder Name="/Extended/Features/WireGuard/"><Project Path="Curl.Extension.WireGuard.UnitLibrary/Curl.Extension.WireGuard.UnitLibrary.csproj" /><Project Path="Curl.Extension.WireGuard.UnitTests/Curl.Extension.WireGuard.UnitTests.csproj" /></Folder>
-  <Folder Name="/Extended/Features/RecordReplay/"><Project Path="Curl.Extension.RecordReplay.UnitLibrary/Curl.Extension.RecordReplay.UnitLibrary.csproj" /><Project Path="Curl.Extension.RecordReplay.UnitTests/Curl.Extension.RecordReplay.UnitTests.csproj" /></Folder>
-  <Folder Name="/Extended/Features/VirtualMachineSocket/"><Project Path="Curl.Extension.VirtualMachineSocket.UnitLibrary/Curl.Extension.VirtualMachineSocket.UnitLibrary.csproj" /><Project Path="Curl.Extension.VirtualMachineSocket.UnitTests/Curl.Extension.VirtualMachineSocket.UnitTests.csproj" /></Folder>
-  <Folder Name="/Extended/Features/QuicMigration/"><Project Path="Curl.Extension.QuicMigration.UnitLibrary/Curl.Extension.QuicMigration.UnitLibrary.csproj" /><Project Path="Curl.Extension.QuicMigration.UnitTests/Curl.Extension.QuicMigration.UnitTests.csproj" /></Folder>
-  <Folder Name="/Extended/Features/ClientHints/"><Project Path="Curl.Extension.ClientHints.UnitLibrary/Curl.Extension.ClientHints.UnitLibrary.csproj" /><Project Path="Curl.Extension.ClientHints.UnitTests/Curl.Extension.ClientHints.UnitTests.csproj" /></Folder>
-  <Folder Name="/Extended/Features/ObliviousHttp/"><Project Path="Curl.Extension.ObliviousHttp.UnitLibrary/Curl.Extension.ObliviousHttp.UnitLibrary.csproj" /><Project Path="Curl.Extension.ObliviousHttp.UnitTests/Curl.Extension.ObliviousHttp.UnitTests.csproj" /></Folder>
-  <Folder Name="/Extended/Features/RateLimit/"><Project Path="Curl.Extension.RateLimit.UnitLibrary/Curl.Extension.RateLimit.UnitLibrary.csproj" /><Project Path="Curl.Extension.RateLimit.UnitTests/Curl.Extension.RateLimit.UnitTests.csproj" /></Folder>
-  <Folder Name="/Extended/Features/PrivacyPass/"><Project Path="Curl.Extension.PrivacyPass.UnitLibrary/Curl.Extension.PrivacyPass.UnitLibrary.csproj" /><Project Path="Curl.Extension.PrivacyPass.UnitTests/Curl.Extension.PrivacyPass.UnitTests.csproj" /></Folder>
-  <Folder Name="/Extended/Features/WebDavTools/"><Project Path="Curl.Extension.WebDavTools.UnitLibrary/Curl.Extension.WebDavTools.UnitLibrary.csproj" /><Project Path="Curl.Extension.WebDavTools.UnitTests/Curl.Extension.WebDavTools.UnitTests.csproj" /></Folder>
-  <Folder Name="/Extended/Features/ContentDigest/"><Project Path="Curl.Extension.ContentDigest.UnitLibrary/Curl.Extension.ContentDigest.UnitLibrary.csproj" /><Project Path="Curl.Extension.ContentDigest.UnitTests/Curl.Extension.ContentDigest.UnitTests.csproj" /></Folder>
-  <Folder Name="/Extended/Features/ResumableUpload/"><Project Path="Curl.Extension.ResumableUpload.UnitLibrary/Curl.Extension.ResumableUpload.UnitLibrary.csproj" /><Project Path="Curl.Extension.ResumableUpload.UnitTests/Curl.Extension.ResumableUpload.UnitTests.csproj" /></Folder>
-  <Folder Name="/Extended/Features/Checksum/"><Project Path="Curl.Extension.Checksum.UnitLibrary/Curl.Extension.Checksum.UnitLibrary.csproj" /><Project Path="Curl.Extension.Checksum.UnitTests/Curl.Extension.Checksum.UnitTests.csproj" /></Folder>
-  <Folder Name="/Extended/Features/CompressionDictionary/"><Project Path="Curl.Extension.CompressionDictionary.UnitLibrary/Curl.Extension.CompressionDictionary.UnitLibrary.csproj" /><Project Path="Curl.Extension.CompressionDictionary.UnitTests/Curl.Extension.CompressionDictionary.UnitTests.csproj" /></Folder>
-  <Folder Name="/Extended/Features/Sigstore/"><Project Path="Curl.Extension.Sigstore.UnitLibrary/Curl.Extension.Sigstore.UnitLibrary.csproj" /><Project Path="Curl.Extension.Sigstore.UnitTests/Curl.Extension.Sigstore.UnitTests.csproj" /></Folder>
-  <Folder Name="/Extended/Protocols/GoogleCloudStorage/"><Project Path="Curl.Extended.Protocol.GoogleCloudStorage.UnitLibrary/Curl.Extended.Protocol.GoogleCloudStorage.UnitLibrary.csproj" /><Project Path="Curl.Extended.Protocol.GoogleCloudStorage.UnitTests/Curl.Extended.Protocol.GoogleCloudStorage.UnitTests.csproj" /></Folder>
-  <Folder Name="/Extended/Features/WebSocketSubprotocols/"><Project Path="Curl.Extension.WebSocketSubprotocols.UnitLibrary/Curl.Extension.WebSocketSubprotocols.UnitLibrary.csproj" /><Project Path="Curl.Extension.WebSocketSubprotocols.UnitTests/Curl.Extension.WebSocketSubprotocols.UnitTests.csproj" /></Folder>
-  <Folder Name="/Extended/Protocols/AzureStorage/"><Project Path="Curl.Extended.Protocol.AzureStorage.UnitLibrary/Curl.Extended.Protocol.AzureStorage.UnitLibrary.csproj" /><Project Path="Curl.Extended.Protocol.AzureStorage.UnitTests/Curl.Extended.Protocol.AzureStorage.UnitTests.csproj" /></Folder>
-  <Folder Name="/Extended/Features/DeltaDownload/"><Project Path="Curl.Extension.DeltaDownload.UnitLibrary/Curl.Extension.DeltaDownload.UnitLibrary.csproj" /><Project Path="Curl.Extension.DeltaDownload.UnitTests/Curl.Extension.DeltaDownload.UnitTests.csproj" /></Folder>
-  <Folder Name="/Extended/Features/SegmentedDownload/"><Project Path="Curl.Extension.SegmentedDownload.UnitLibrary/Curl.Extension.SegmentedDownload.UnitLibrary.csproj" /><Project Path="Curl.Extension.SegmentedDownload.UnitTests/Curl.Extension.SegmentedDownload.UnitTests.csproj" /></Folder>
-  <Folder Name="/Extended/Features/WebSocketExtendedConnect/"><Project Path="Curl.Extension.WebSocketExtendedConnect.UnitLibrary/Curl.Extension.WebSocketExtendedConnect.UnitLibrary.csproj" /><Project Path="Curl.Extension.WebSocketExtendedConnect.UnitTests/Curl.Extension.WebSocketExtendedConnect.UnitTests.csproj" /></Folder>
-  <Folder Name="/Extended/Protocols/OciRegistry/"><Project Path="Curl.Extended.Protocol.OciRegistry.UnitLibrary/Curl.Extended.Protocol.OciRegistry.UnitLibrary.csproj" /><Project Path="Curl.Extended.Protocol.OciRegistry.UnitTests/Curl.Extended.Protocol.OciRegistry.UnitTests.csproj" /></Folder>
-  <Folder Name="/Extended/Protocols/WebTransport/"><Project Path="Curl.Extended.Protocol.WebTransport.UnitLibrary/Curl.Extended.Protocol.WebTransport.UnitLibrary.csproj" /><Project Path="Curl.Extended.Protocol.WebTransport.UnitTests/Curl.Extended.Protocol.WebTransport.UnitTests.csproj" /></Folder>
-  <Folder Name="/Extended/Protocols/Xmpp/"><Project Path="Curl.Extended.Protocol.Xmpp.UnitLibrary/Curl.Extended.Protocol.Xmpp.UnitLibrary.csproj" /><Project Path="Curl.Extended.Protocol.Xmpp.UnitTests/Curl.Extended.Protocol.Xmpp.UnitTests.csproj" /></Folder>
-  <Folder Name="/Extended/Features/HttpFile/"><Project Path="Curl.Extension.HttpFile.UnitLibrary/Curl.Extension.HttpFile.UnitLibrary.csproj" /><Project Path="Curl.Extension.HttpFile.UnitTests/Curl.Extension.HttpFile.UnitTests.csproj" /></Folder>
-  <Folder Name="/Extended/Protocols/Redis/"><Project Path="Curl.Extended.Protocol.Redis.UnitLibrary/Curl.Extended.Protocol.Redis.UnitLibrary.csproj" /><Project Path="Curl.Extended.Protocol.Redis.UnitTests/Curl.Extended.Protocol.Redis.UnitTests.csproj" /></Folder>
-  <Folder Name="/Extended/Features/OpenApi/"><Project Path="Curl.Extension.OpenApi.UnitLibrary/Curl.Extension.OpenApi.UnitLibrary.csproj" /><Project Path="Curl.Extension.OpenApi.UnitTests/Curl.Extension.OpenApi.UnitTests.csproj" /></Folder>
-  <Folder Name="/Extended/Protocols/Stomp/"><Project Path="Curl.Extended.Protocol.Stomp.UnitLibrary/Curl.Extended.Protocol.Stomp.UnitLibrary.csproj" /><Project Path="Curl.Extended.Protocol.Stomp.UnitTests/Curl.Extended.Protocol.Stomp.UnitTests.csproj" /></Folder>
-  <Folder Name="/Extended/Protocols/Nats/"><Project Path="Curl.Extended.Protocol.Nats.UnitLibrary/Curl.Extended.Protocol.Nats.UnitLibrary.csproj" /><Project Path="Curl.Extended.Protocol.Nats.UnitTests/Curl.Extended.Protocol.Nats.UnitTests.csproj" /></Folder>
-  <Folder Name="/Extended/Protocols/Kafka/"><Project Path="Curl.Extended.Protocol.Kafka.UnitLibrary/Curl.Extended.Protocol.Kafka.UnitLibrary.csproj" /><Project Path="Curl.Extended.Protocol.Kafka.UnitTests/Curl.Extended.Protocol.Kafka.UnitTests.csproj" /></Folder>
-  <Folder Name="/Extended/Protocols/Amqp1/"><Project Path="Curl.Extended.Protocol.Amqp1.UnitLibrary/Curl.Extended.Protocol.Amqp1.UnitLibrary.csproj" /><Project Path="Curl.Extended.Protocol.Amqp1.UnitTests/Curl.Extended.Protocol.Amqp1.UnitTests.csproj" /></Folder>
-  <Folder Name="/Extended/Protocols/Amqp0/"><Project Path="Curl.Extended.Protocol.Amqp0.UnitLibrary/Curl.Extended.Protocol.Amqp0.UnitLibrary.csproj" /><Project Path="Curl.Extended.Protocol.Amqp0.UnitTests/Curl.Extended.Protocol.Amqp0.UnitTests.csproj" /></Folder>
-  <Folder Name="/Extended/Features/WebSocketRepl/"><Project Path="Curl.Extension.WebSocketRepl.UnitLibrary/Curl.Extension.WebSocketRepl.UnitLibrary.csproj" /><Project Path="Curl.Extension.WebSocketRepl.UnitTests/Curl.Extension.WebSocketRepl.UnitTests.csproj" /></Folder>
-  <Folder Name="/Extended/Protocols/Coap/"><Project Path="Curl.Extended.Protocol.Coap.UnitLibrary/Curl.Extended.Protocol.Coap.UnitLibrary.csproj" /><Project Path="Curl.Extended.Protocol.Coap.UnitTests/Curl.Extended.Protocol.Coap.UnitTests.csproj" /></Folder>
-  <Folder Name="/Extended/Protocols/Mqtt5/"><Project Path="Curl.Extended.Protocol.Mqtt5.UnitLibrary/Curl.Extended.Protocol.Mqtt5.UnitLibrary.csproj" /><Project Path="Curl.Extended.Protocol.Mqtt5.UnitTests/Curl.Extended.Protocol.Mqtt5.UnitTests.csproj" /></Folder>
-  <Folder Name="/Extended/Protocols/SignalR/"><Project Path="Curl.Extended.Protocol.SignalR.UnitLibrary/Curl.Extended.Protocol.SignalR.UnitLibrary.csproj" /><Project Path="Curl.Extended.Protocol.SignalR.UnitTests/Curl.Extended.Protocol.SignalR.UnitTests.csproj" /></Folder>
-  <Folder Name="/Extended/Protocols/SocketIo/"><Project Path="Curl.Extended.Protocol.SocketIo.UnitLibrary/Curl.Extended.Protocol.SocketIo.UnitLibrary.csproj" /><Project Path="Curl.Extended.Protocol.SocketIo.UnitTests/Curl.Extended.Protocol.SocketIo.UnitTests.csproj" /></Folder>
-  <Folder Name="/Extended/Features/OAuth2/"><Project Path="Curl.Extension.OAuth2.UnitLibrary/Curl.Extension.OAuth2.UnitLibrary.csproj" /><Project Path="Curl.Extension.OAuth2.UnitTests/Curl.Extension.OAuth2.UnitTests.csproj" /></Folder>
-  <Folder Name="/Extended/Features/GraphQl/"><Project Path="Curl.Extension.GraphQl.UnitLibrary/Curl.Extension.GraphQl.UnitLibrary.csproj" /><Project Path="Curl.Extension.GraphQl.UnitTests/Curl.Extension.GraphQl.UnitTests.csproj" /></Folder>
-  <Folder Name="/Extended/Features/JsonRpc/"><Project Path="Curl.Extension.JsonRpc.UnitLibrary/Curl.Extension.JsonRpc.UnitLibrary.csproj" /><Project Path="Curl.Extension.JsonRpc.UnitTests/Curl.Extension.JsonRpc.UnitTests.csproj" /></Folder>
-  <Folder Name="/Extended/Features/HttpCache/"><Project Path="Curl.Extension.HttpCache.UnitLibrary/Curl.Extension.HttpCache.UnitLibrary.csproj" /><Project Path="Curl.Extension.HttpCache.UnitTests/Curl.Extension.HttpCache.UnitTests.csproj" /></Folder>
-  <Folder Name="/Extended/Features/ServerSentEvents/"><Project Path="Curl.Extension.ServerSentEvents.UnitLibrary/Curl.Extension.ServerSentEvents.UnitLibrary.csproj" /><Project Path="Curl.Extension.ServerSentEvents.UnitTests/Curl.Extension.ServerSentEvents.UnitTests.csproj" /></Folder>
-  <Folder Name="/Extended/Protocols/S3/"><Project Path="Curl.Extended.Protocol.S3.UnitLibrary/Curl.Extended.Protocol.S3.UnitLibrary.csproj" /><Project Path="Curl.Extended.Protocol.S3.UnitTests/Curl.Extended.Protocol.S3.UnitTests.csproj" /></Folder>
-  <Folder Name="/Extended/Features/NamedPipe/"><Project Path="Curl.Extension.NamedPipe.UnitLibrary/Curl.Extension.NamedPipe.UnitLibrary.csproj" /><Project Path="Curl.Extension.NamedPipe.UnitTests/Curl.Extension.NamedPipe.UnitTests.csproj" /></Folder>
-  <Folder Name="/Extended/Features/EncryptedDns/"><Project Path="Curl.Extension.EncryptedDns.UnitLibrary/Curl.Extension.EncryptedDns.UnitLibrary.csproj" /><Project Path="Curl.Extension.EncryptedDns.UnitTests/Curl.Extension.EncryptedDns.UnitTests.csproj" /></Folder>
-  <Folder Name="/Extended/Protocols/McpClient/"><Project Path="Curl.Extended.Protocol.McpClient.IntegrationTests/Curl.Extended.Protocol.McpClient.IntegrationTests.csproj" /><Project Path="Curl.Extended.Protocol.McpClient.UnitLibrary/Curl.Extended.Protocol.McpClient.UnitLibrary.csproj" /><Project Path="Curl.Extended.Protocol.McpClient.UnitTests/Curl.Extended.Protocol.McpClient.UnitTests.csproj" /></Folder>
+  <Folder Name="/Extended/Protocols/Smb/"><Project Path="Extended/Protocols/Smb/Curl.Extended.Protocol.Smb.UnitLibrary/Curl.Extended.Protocol.Smb.UnitLibrary.csproj" /><Project Path="Extended/Protocols/Smb/Curl.Extended.Protocol.Smb.UnitTests/Curl.Extended.Protocol.Smb.UnitTests.csproj" /></Folder>
+  <Folder Name="/Extended/Features/SshJump/"><Project Path="Extended/Features/SshJump/Curl.Extension.SshJump.UnitLibrary/Curl.Extension.SshJump.UnitLibrary.csproj" /><Project Path="Extended/Features/SshJump/Curl.Extension.SshJump.UnitTests/Curl.Extension.SshJump.UnitTests.csproj" /></Folder>
+  <Folder Name="/Extended/Features/StructuredFields/"><Project Path="Extended/Features/StructuredFields/Curl.Extension.StructuredFields.UnitLibrary/Curl.Extension.StructuredFields.UnitLibrary.csproj" /><Project Path="Extended/Features/StructuredFields/Curl.Extension.StructuredFields.UnitTests/Curl.Extension.StructuredFields.UnitTests.csproj" /></Folder>
+  <Folder Name="/Extended/Features/OsCredentialStore/"><Project Path="Extended/Features/OsCredentialStore/Curl.Extension.OsCredentialStore.UnitLibrary/Curl.Extension.OsCredentialStore.UnitLibrary.csproj" /><Project Path="Extended/Features/OsCredentialStore/Curl.Extension.OsCredentialStore.UnitTests/Curl.Extension.OsCredentialStore.UnitTests.csproj" /></Folder>
+  <Folder Name="/Extended/Features/Dpop/"><Project Path="Extended/Features/Dpop/Curl.Extension.Dpop.UnitLibrary/Curl.Extension.Dpop.UnitLibrary.csproj" /><Project Path="Extended/Features/Dpop/Curl.Extension.Dpop.UnitTests/Curl.Extension.Dpop.UnitTests.csproj" /></Folder>
+  <Folder Name="/Extended/Features/GrpcWeb/"><Project Path="Extended/Features/GrpcWeb/Curl.Extension.GrpcWeb.UnitLibrary/Curl.Extension.GrpcWeb.UnitLibrary.csproj" /><Project Path="Extended/Features/GrpcWeb/Curl.Extension.GrpcWeb.UnitTests/Curl.Extension.GrpcWeb.UnitTests.csproj" /></Folder>
+  <Folder Name="/Extended/Protocols/Grpc/"><Project Path="Extended/Protocols/Grpc/Curl.Extended.Protocol.Grpc.UnitLibrary/Curl.Extended.Protocol.Grpc.UnitLibrary.csproj" /><Project Path="Extended/Protocols/Grpc/Curl.Extended.Protocol.Grpc.UnitTests/Curl.Extended.Protocol.Grpc.UnitTests.csproj" /></Folder>
+  <Folder Name="/Extended/Features/CodeGeneration/"><Project Path="Extended/Features/CodeGeneration/Curl.Extension.CodeGeneration.UnitLibrary/Curl.Extension.CodeGeneration.UnitLibrary.csproj" /><Project Path="Extended/Features/CodeGeneration/Curl.Extension.CodeGeneration.UnitTests/Curl.Extension.CodeGeneration.UnitTests.csproj" /></Folder>
+  <Folder Name="/Extended/Features/ConnectRpc/"><Project Path="Extended/Features/ConnectRpc/Curl.Extension.ConnectRpc.UnitLibrary/Curl.Extension.ConnectRpc.UnitLibrary.csproj" /><Project Path="Extended/Features/ConnectRpc/Curl.Extension.ConnectRpc.UnitTests/Curl.Extension.ConnectRpc.UnitTests.csproj" /></Folder>
+  <Folder Name="/Extended/Protocols/Plugin/"><Project Path="Extended/Protocols/Plugin/Curl.Extended.Protocol.Plugin.UnitLibrary/Curl.Extended.Protocol.Plugin.UnitLibrary.csproj" /><Project Path="Extended/Protocols/Plugin/Curl.Extended.Protocol.Plugin.UnitTests/Curl.Extended.Protocol.Plugin.UnitTests.csproj" /></Folder>
+  <Folder Name="/Extended/Features/Dane/"><Project Path="Extended/Features/Dane/Curl.Extension.Dane.UnitLibrary/Curl.Extension.Dane.UnitLibrary.csproj" /><Project Path="Extended/Features/Dane/Curl.Extension.Dane.UnitTests/Curl.Extension.Dane.UnitTests.csproj" /></Folder>
+  <Folder Name="/Extended/Protocols/DnsQuery/"><Project Path="Extended/Protocols/DnsQuery/Curl.Extended.Protocol.DnsQuery.UnitLibrary/Curl.Extended.Protocol.DnsQuery.UnitLibrary.csproj" /><Project Path="Extended/Protocols/DnsQuery/Curl.Extended.Protocol.DnsQuery.UnitTests/Curl.Extended.Protocol.DnsQuery.UnitTests.csproj" /></Folder>
+  <Folder Name="/Extended/Features/MlDsaCertificates/"><Project Path="Extended/Features/MlDsaCertificates/Curl.Extension.MlDsaCertificates.UnitLibrary/Curl.Extension.MlDsaCertificates.UnitLibrary.csproj" /><Project Path="Extended/Features/MlDsaCertificates/Curl.Extension.MlDsaCertificates.UnitTests/Curl.Extension.MlDsaCertificates.UnitTests.csproj" /></Folder>
+  <Folder Name="/Extended/Features/ObliviousDoh/"><Project Path="Extended/Features/ObliviousDoh/Curl.Extension.ObliviousDoh.UnitLibrary/Curl.Extension.ObliviousDoh.UnitLibrary.csproj" /><Project Path="Extended/Features/ObliviousDoh/Curl.Extension.ObliviousDoh.UnitTests/Curl.Extension.ObliviousDoh.UnitTests.csproj" /></Folder>
+  <Folder Name="/Extended/Features/CertificateTransparency/"><Project Path="Extended/Features/CertificateTransparency/Curl.Extension.CertificateTransparency.UnitLibrary/Curl.Extension.CertificateTransparency.UnitLibrary.csproj" /><Project Path="Extended/Features/CertificateTransparency/Curl.Extension.CertificateTransparency.UnitTests/Curl.Extension.CertificateTransparency.UnitTests.csproj" /></Folder>
+  <Folder Name="/Extended/Features/OpenTelemetry/"><Project Path="Extended/Features/OpenTelemetry/Curl.Extension.OpenTelemetry.UnitLibrary/Curl.Extension.OpenTelemetry.UnitLibrary.csproj" /><Project Path="Extended/Features/OpenTelemetry/Curl.Extension.OpenTelemetry.UnitTests/Curl.Extension.OpenTelemetry.UnitTests.csproj" /></Folder>
+  <Folder Name="/Extended/Features/Har/"><Project Path="Extended/Features/Har/Curl.Extension.Har.UnitLibrary/Curl.Extension.Har.UnitLibrary.csproj" /><Project Path="Extended/Features/Har/Curl.Extension.Har.UnitTests/Curl.Extension.Har.UnitTests.csproj" /></Folder>
+  <Folder Name="/Extended/Features/Masque/"><Project Path="Extended/Features/Masque/Curl.Extension.Masque.UnitLibrary/Curl.Extension.Masque.UnitLibrary.csproj" /><Project Path="Extended/Features/Masque/Curl.Extension.Masque.UnitTests/Curl.Extension.Masque.UnitTests.csproj" /></Folder>
+  <Folder Name="/Extended/Features/WireGuard/"><Project Path="Extended/Features/WireGuard/Curl.Extension.WireGuard.UnitLibrary/Curl.Extension.WireGuard.UnitLibrary.csproj" /><Project Path="Extended/Features/WireGuard/Curl.Extension.WireGuard.UnitTests/Curl.Extension.WireGuard.UnitTests.csproj" /></Folder>
+  <Folder Name="/Extended/Features/RecordReplay/"><Project Path="Extended/Features/RecordReplay/Curl.Extension.RecordReplay.UnitLibrary/Curl.Extension.RecordReplay.UnitLibrary.csproj" /><Project Path="Extended/Features/RecordReplay/Curl.Extension.RecordReplay.UnitTests/Curl.Extension.RecordReplay.UnitTests.csproj" /></Folder>
+  <Folder Name="/Extended/Features/VirtualMachineSocket/"><Project Path="Extended/Features/VirtualMachineSocket/Curl.Extension.VirtualMachineSocket.UnitLibrary/Curl.Extension.VirtualMachineSocket.UnitLibrary.csproj" /><Project Path="Extended/Features/VirtualMachineSocket/Curl.Extension.VirtualMachineSocket.UnitTests/Curl.Extension.VirtualMachineSocket.UnitTests.csproj" /></Folder>
+  <Folder Name="/Extended/Features/QuicMigration/"><Project Path="Extended/Features/QuicMigration/Curl.Extension.QuicMigration.UnitLibrary/Curl.Extension.QuicMigration.UnitLibrary.csproj" /><Project Path="Extended/Features/QuicMigration/Curl.Extension.QuicMigration.UnitTests/Curl.Extension.QuicMigration.UnitTests.csproj" /></Folder>
+  <Folder Name="/Extended/Features/ClientHints/"><Project Path="Extended/Features/ClientHints/Curl.Extension.ClientHints.UnitLibrary/Curl.Extension.ClientHints.UnitLibrary.csproj" /><Project Path="Extended/Features/ClientHints/Curl.Extension.ClientHints.UnitTests/Curl.Extension.ClientHints.UnitTests.csproj" /></Folder>
+  <Folder Name="/Extended/Features/ObliviousHttp/"><Project Path="Extended/Features/ObliviousHttp/Curl.Extension.ObliviousHttp.UnitLibrary/Curl.Extension.ObliviousHttp.UnitLibrary.csproj" /><Project Path="Extended/Features/ObliviousHttp/Curl.Extension.ObliviousHttp.UnitTests/Curl.Extension.ObliviousHttp.UnitTests.csproj" /></Folder>
+  <Folder Name="/Extended/Features/RateLimit/"><Project Path="Extended/Features/RateLimit/Curl.Extension.RateLimit.UnitLibrary/Curl.Extension.RateLimit.UnitLibrary.csproj" /><Project Path="Extended/Features/RateLimit/Curl.Extension.RateLimit.UnitTests/Curl.Extension.RateLimit.UnitTests.csproj" /></Folder>
+  <Folder Name="/Extended/Features/PrivacyPass/"><Project Path="Extended/Features/PrivacyPass/Curl.Extension.PrivacyPass.UnitLibrary/Curl.Extension.PrivacyPass.UnitLibrary.csproj" /><Project Path="Extended/Features/PrivacyPass/Curl.Extension.PrivacyPass.UnitTests/Curl.Extension.PrivacyPass.UnitTests.csproj" /></Folder>
+  <Folder Name="/Extended/Features/WebDavTools/"><Project Path="Extended/Features/WebDavTools/Curl.Extension.WebDavTools.UnitLibrary/Curl.Extension.WebDavTools.UnitLibrary.csproj" /><Project Path="Extended/Features/WebDavTools/Curl.Extension.WebDavTools.UnitTests/Curl.Extension.WebDavTools.UnitTests.csproj" /></Folder>
+  <Folder Name="/Extended/Features/ContentDigest/"><Project Path="Extended/Features/ContentDigest/Curl.Extension.ContentDigest.UnitLibrary/Curl.Extension.ContentDigest.UnitLibrary.csproj" /><Project Path="Extended/Features/ContentDigest/Curl.Extension.ContentDigest.UnitTests/Curl.Extension.ContentDigest.UnitTests.csproj" /></Folder>
+  <Folder Name="/Extended/Features/ResumableUpload/"><Project Path="Extended/Features/ResumableUpload/Curl.Extension.ResumableUpload.UnitLibrary/Curl.Extension.ResumableUpload.UnitLibrary.csproj" /><Project Path="Extended/Features/ResumableUpload/Curl.Extension.ResumableUpload.UnitTests/Curl.Extension.ResumableUpload.UnitTests.csproj" /></Folder>
+  <Folder Name="/Extended/Features/Checksum/"><Project Path="Extended/Features/Checksum/Curl.Extension.Checksum.UnitLibrary/Curl.Extension.Checksum.UnitLibrary.csproj" /><Project Path="Extended/Features/Checksum/Curl.Extension.Checksum.UnitTests/Curl.Extension.Checksum.UnitTests.csproj" /></Folder>
+  <Folder Name="/Extended/Features/CompressionDictionary/"><Project Path="Extended/Features/CompressionDictionary/Curl.Extension.CompressionDictionary.UnitLibrary/Curl.Extension.CompressionDictionary.UnitLibrary.csproj" /><Project Path="Extended/Features/CompressionDictionary/Curl.Extension.CompressionDictionary.UnitTests/Curl.Extension.CompressionDictionary.UnitTests.csproj" /></Folder>
+  <Folder Name="/Extended/Features/Sigstore/"><Project Path="Extended/Features/Sigstore/Curl.Extension.Sigstore.UnitLibrary/Curl.Extension.Sigstore.UnitLibrary.csproj" /><Project Path="Extended/Features/Sigstore/Curl.Extension.Sigstore.UnitTests/Curl.Extension.Sigstore.UnitTests.csproj" /></Folder>
+  <Folder Name="/Extended/Protocols/GoogleCloudStorage/"><Project Path="Extended/Protocols/GoogleCloudStorage/Curl.Extended.Protocol.GoogleCloudStorage.UnitLibrary/Curl.Extended.Protocol.GoogleCloudStorage.UnitLibrary.csproj" /><Project Path="Extended/Protocols/GoogleCloudStorage/Curl.Extended.Protocol.GoogleCloudStorage.UnitTests/Curl.Extended.Protocol.GoogleCloudStorage.UnitTests.csproj" /></Folder>
+  <Folder Name="/Extended/Features/WebSocketSubprotocols/"><Project Path="Extended/Features/WebSocketSubprotocols/Curl.Extension.WebSocketSubprotocols.UnitLibrary/Curl.Extension.WebSocketSubprotocols.UnitLibrary.csproj" /><Project Path="Extended/Features/WebSocketSubprotocols/Curl.Extension.WebSocketSubprotocols.UnitTests/Curl.Extension.WebSocketSubprotocols.UnitTests.csproj" /></Folder>
+  <Folder Name="/Extended/Protocols/AzureStorage/"><Project Path="Extended/Protocols/AzureStorage/Curl.Extended.Protocol.AzureStorage.UnitLibrary/Curl.Extended.Protocol.AzureStorage.UnitLibrary.csproj" /><Project Path="Extended/Protocols/AzureStorage/Curl.Extended.Protocol.AzureStorage.UnitTests/Curl.Extended.Protocol.AzureStorage.UnitTests.csproj" /></Folder>
+  <Folder Name="/Extended/Features/DeltaDownload/"><Project Path="Extended/Features/DeltaDownload/Curl.Extension.DeltaDownload.UnitLibrary/Curl.Extension.DeltaDownload.UnitLibrary.csproj" /><Project Path="Extended/Features/DeltaDownload/Curl.Extension.DeltaDownload.UnitTests/Curl.Extension.DeltaDownload.UnitTests.csproj" /></Folder>
+  <Folder Name="/Extended/Features/SegmentedDownload/"><Project Path="Extended/Features/SegmentedDownload/Curl.Extension.SegmentedDownload.UnitLibrary/Curl.Extension.SegmentedDownload.UnitLibrary.csproj" /><Project Path="Extended/Features/SegmentedDownload/Curl.Extension.SegmentedDownload.UnitTests/Curl.Extension.SegmentedDownload.UnitTests.csproj" /></Folder>
+  <Folder Name="/Extended/Features/WebSocketExtendedConnect/"><Project Path="Extended/Features/WebSocketExtendedConnect/Curl.Extension.WebSocketExtendedConnect.UnitLibrary/Curl.Extension.WebSocketExtendedConnect.UnitLibrary.csproj" /><Project Path="Extended/Features/WebSocketExtendedConnect/Curl.Extension.WebSocketExtendedConnect.UnitTests/Curl.Extension.WebSocketExtendedConnect.UnitTests.csproj" /></Folder>
+  <Folder Name="/Extended/Protocols/OciRegistry/"><Project Path="Extended/Protocols/OciRegistry/Curl.Extended.Protocol.OciRegistry.UnitLibrary/Curl.Extended.Protocol.OciRegistry.UnitLibrary.csproj" /><Project Path="Extended/Protocols/OciRegistry/Curl.Extended.Protocol.OciRegistry.UnitTests/Curl.Extended.Protocol.OciRegistry.UnitTests.csproj" /></Folder>
+  <Folder Name="/Extended/Protocols/WebTransport/"><Project Path="Extended/Protocols/WebTransport/Curl.Extended.Protocol.WebTransport.UnitLibrary/Curl.Extended.Protocol.WebTransport.UnitLibrary.csproj" /><Project Path="Extended/Protocols/WebTransport/Curl.Extended.Protocol.WebTransport.UnitTests/Curl.Extended.Protocol.WebTransport.UnitTests.csproj" /></Folder>
+  <Folder Name="/Extended/Protocols/Xmpp/"><Project Path="Extended/Protocols/Xmpp/Curl.Extended.Protocol.Xmpp.UnitLibrary/Curl.Extended.Protocol.Xmpp.UnitLibrary.csproj" /><Project Path="Extended/Protocols/Xmpp/Curl.Extended.Protocol.Xmpp.UnitTests/Curl.Extended.Protocol.Xmpp.UnitTests.csproj" /></Folder>
+  <Folder Name="/Extended/Features/HttpFile/"><Project Path="Extended/Features/HttpFile/Curl.Extension.HttpFile.UnitLibrary/Curl.Extension.HttpFile.UnitLibrary.csproj" /><Project Path="Extended/Features/HttpFile/Curl.Extension.HttpFile.UnitTests/Curl.Extension.HttpFile.UnitTests.csproj" /></Folder>
+  <Folder Name="/Extended/Protocols/Redis/"><Project Path="Extended/Protocols/Redis/Curl.Extended.Protocol.Redis.UnitLibrary/Curl.Extended.Protocol.Redis.UnitLibrary.csproj" /><Project Path="Extended/Protocols/Redis/Curl.Extended.Protocol.Redis.UnitTests/Curl.Extended.Protocol.Redis.UnitTests.csproj" /></Folder>
+  <Folder Name="/Extended/Features/OpenApi/"><Project Path="Extended/Features/OpenApi/Curl.Extension.OpenApi.UnitLibrary/Curl.Extension.OpenApi.UnitLibrary.csproj" /><Project Path="Extended/Features/OpenApi/Curl.Extension.OpenApi.UnitTests/Curl.Extension.OpenApi.UnitTests.csproj" /></Folder>
+  <Folder Name="/Extended/Protocols/Stomp/"><Project Path="Extended/Protocols/Stomp/Curl.Extended.Protocol.Stomp.UnitLibrary/Curl.Extended.Protocol.Stomp.UnitLibrary.csproj" /><Project Path="Extended/Protocols/Stomp/Curl.Extended.Protocol.Stomp.UnitTests/Curl.Extended.Protocol.Stomp.UnitTests.csproj" /></Folder>
+  <Folder Name="/Extended/Protocols/Nats/"><Project Path="Extended/Protocols/Nats/Curl.Extended.Protocol.Nats.UnitLibrary/Curl.Extended.Protocol.Nats.UnitLibrary.csproj" /><Project Path="Extended/Protocols/Nats/Curl.Extended.Protocol.Nats.UnitTests/Curl.Extended.Protocol.Nats.UnitTests.csproj" /></Folder>
+  <Folder Name="/Extended/Protocols/Kafka/"><Project Path="Extended/Protocols/Kafka/Curl.Extended.Protocol.Kafka.UnitLibrary/Curl.Extended.Protocol.Kafka.UnitLibrary.csproj" /><Project Path="Extended/Protocols/Kafka/Curl.Extended.Protocol.Kafka.UnitTests/Curl.Extended.Protocol.Kafka.UnitTests.csproj" /></Folder>
+  <Folder Name="/Extended/Protocols/Amqp1/"><Project Path="Extended/Protocols/Amqp1/Curl.Extended.Protocol.Amqp1.UnitLibrary/Curl.Extended.Protocol.Amqp1.UnitLibrary.csproj" /><Project Path="Extended/Protocols/Amqp1/Curl.Extended.Protocol.Amqp1.UnitTests/Curl.Extended.Protocol.Amqp1.UnitTests.csproj" /></Folder>
+  <Folder Name="/Extended/Protocols/Amqp0/"><Project Path="Extended/Protocols/Amqp0/Curl.Extended.Protocol.Amqp0.UnitLibrary/Curl.Extended.Protocol.Amqp0.UnitLibrary.csproj" /><Project Path="Extended/Protocols/Amqp0/Curl.Extended.Protocol.Amqp0.UnitTests/Curl.Extended.Protocol.Amqp0.UnitTests.csproj" /></Folder>
+  <Folder Name="/Extended/Features/WebSocketRepl/"><Project Path="Extended/Features/WebSocketRepl/Curl.Extension.WebSocketRepl.UnitLibrary/Curl.Extension.WebSocketRepl.UnitLibrary.csproj" /><Project Path="Extended/Features/WebSocketRepl/Curl.Extension.WebSocketRepl.UnitTests/Curl.Extension.WebSocketRepl.UnitTests.csproj" /></Folder>
+  <Folder Name="/Extended/Protocols/Coap/"><Project Path="Extended/Protocols/Coap/Curl.Extended.Protocol.Coap.UnitLibrary/Curl.Extended.Protocol.Coap.UnitLibrary.csproj" /><Project Path="Extended/Protocols/Coap/Curl.Extended.Protocol.Coap.UnitTests/Curl.Extended.Protocol.Coap.UnitTests.csproj" /></Folder>
+  <Folder Name="/Extended/Protocols/Mqtt5/"><Project Path="Extended/Protocols/Mqtt5/Curl.Extended.Protocol.Mqtt5.UnitLibrary/Curl.Extended.Protocol.Mqtt5.UnitLibrary.csproj" /><Project Path="Extended/Protocols/Mqtt5/Curl.Extended.Protocol.Mqtt5.UnitTests/Curl.Extended.Protocol.Mqtt5.UnitTests.csproj" /></Folder>
+  <Folder Name="/Extended/Protocols/SignalR/"><Project Path="Extended/Protocols/SignalR/Curl.Extended.Protocol.SignalR.UnitLibrary/Curl.Extended.Protocol.SignalR.UnitLibrary.csproj" /><Project Path="Extended/Protocols/SignalR/Curl.Extended.Protocol.SignalR.UnitTests/Curl.Extended.Protocol.SignalR.UnitTests.csproj" /></Folder>
+  <Folder Name="/Extended/Protocols/SocketIo/"><Project Path="Extended/Protocols/SocketIo/Curl.Extended.Protocol.SocketIo.UnitLibrary/Curl.Extended.Protocol.SocketIo.UnitLibrary.csproj" /><Project Path="Extended/Protocols/SocketIo/Curl.Extended.Protocol.SocketIo.UnitTests/Curl.Extended.Protocol.SocketIo.UnitTests.csproj" /></Folder>
+  <Folder Name="/Extended/Features/OAuth2/"><Project Path="Extended/Features/OAuth2/Curl.Extension.OAuth2.UnitLibrary/Curl.Extension.OAuth2.UnitLibrary.csproj" /><Project Path="Extended/Features/OAuth2/Curl.Extension.OAuth2.UnitTests/Curl.Extension.OAuth2.UnitTests.csproj" /></Folder>
+  <Folder Name="/Extended/Features/GraphQl/"><Project Path="Extended/Features/GraphQl/Curl.Extension.GraphQl.UnitLibrary/Curl.Extension.GraphQl.UnitLibrary.csproj" /><Project Path="Extended/Features/GraphQl/Curl.Extension.GraphQl.UnitTests/Curl.Extension.GraphQl.UnitTests.csproj" /></Folder>
+  <Folder Name="/Extended/Features/JsonRpc/"><Project Path="Extended/Features/JsonRpc/Curl.Extension.JsonRpc.UnitLibrary/Curl.Extension.JsonRpc.UnitLibrary.csproj" /><Project Path="Extended/Features/JsonRpc/Curl.Extension.JsonRpc.UnitTests/Curl.Extension.JsonRpc.UnitTests.csproj" /></Folder>
+  <Folder Name="/Extended/Features/HttpCache/"><Project Path="Extended/Features/HttpCache/Curl.Extension.HttpCache.UnitLibrary/Curl.Extension.HttpCache.UnitLibrary.csproj" /><Project Path="Extended/Features/HttpCache/Curl.Extension.HttpCache.UnitTests/Curl.Extension.HttpCache.UnitTests.csproj" /></Folder>
+  <Folder Name="/Extended/Features/ServerSentEvents/"><Project Path="Extended/Features/ServerSentEvents/Curl.Extension.ServerSentEvents.UnitLibrary/Curl.Extension.ServerSentEvents.UnitLibrary.csproj" /><Project Path="Extended/Features/ServerSentEvents/Curl.Extension.ServerSentEvents.UnitTests/Curl.Extension.ServerSentEvents.UnitTests.csproj" /></Folder>
+  <Folder Name="/Extended/Protocols/S3/"><Project Path="Extended/Protocols/S3/Curl.Extended.Protocol.S3.UnitLibrary/Curl.Extended.Protocol.S3.UnitLibrary.csproj" /><Project Path="Extended/Protocols/S3/Curl.Extended.Protocol.S3.UnitTests/Curl.Extended.Protocol.S3.UnitTests.csproj" /></Folder>
+  <Folder Name="/Extended/Features/NamedPipe/"><Project Path="Extended/Features/NamedPipe/Curl.Extension.NamedPipe.UnitLibrary/Curl.Extension.NamedPipe.UnitLibrary.csproj" /><Project Path="Extended/Features/NamedPipe/Curl.Extension.NamedPipe.UnitTests/Curl.Extension.NamedPipe.UnitTests.csproj" /></Folder>
+  <Folder Name="/Extended/Features/EncryptedDns/"><Project Path="Extended/Features/EncryptedDns/Curl.Extension.EncryptedDns.UnitLibrary/Curl.Extension.EncryptedDns.UnitLibrary.csproj" /><Project Path="Extended/Features/EncryptedDns/Curl.Extension.EncryptedDns.UnitTests/Curl.Extension.EncryptedDns.UnitTests.csproj" /></Folder>
+  <Folder Name="/Extended/Protocols/McpClient/"><Project Path="Extended/Protocols/McpClient/Curl.Extended.Protocol.McpClient.IntegrationTests/Curl.Extended.Protocol.McpClient.IntegrationTests.csproj" /><Project Path="Extended/Protocols/McpClient/Curl.Extended.Protocol.McpClient.UnitLibrary/Curl.Extended.Protocol.McpClient.UnitLibrary.csproj" /><Project Path="Extended/Protocols/McpClient/Curl.Extended.Protocol.McpClient.UnitTests/Curl.Extended.Protocol.McpClient.UnitTests.csproj" /></Folder>
 
   <!-- The shared projects sit together in /Shared/ (ADR-0731). -->
   <Folder Name="/Shared/">

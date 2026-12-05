@@ -20,14 +20,12 @@ Curl serves two groups of URL schemes, each protocol in its own class library.
 
 - **Original**, curl's own, behaving like upstream curl: `http`, `https`, `ftp`, `ftps`,
   `file`, `dict`, `gopher`, `gophers`, `imap`, `imaps`, `ldap`, `ldaps`, `mqtt`, `mqtts`,
-  `pop3`, `pop3s`, `rtsp`, `scp`, `sftp`, `smb`, `smbs`, `smtp`, `smtps`, `telnet`,
-  `tftp`, `ws` and `wss`. `smb` and `smbs` are served by the SMB client and listed by
-  `curl -V`, as in the OpenSSL reference build (ADR-1281, which supersedes ADR-0835 and
+  `pop3`, `pop3s`, `rtsp`, `scp`, `sftp`, `smtp`, `smtps`, `telnet`,
   ADR-1263).
 - **Extended**, schemes Curl adds that curl refuses: `amqp`, `amqps`, `amqp1`, `amqp1s`,
   `az`, `abfs`, `abfss`, `coap`, `coaps`, `dns`, `gs`, `grpc`, `grpcs`, `kafka`, `kafkas`,
   `mcp`, `mcps`, `mcp+stdio`, `mqtt5`, `mqtt5s`, `mqtt5+ws`, `nats`, `natss`, `oci`,
-  `redis`, `rediss`, `s3`, `signalr`, `signalrs`, `socketio`, `socketios`, `stomp`,
+  `redis`, `rediss`, `s3`, `signalr`, `signalrs`, `smb`, `smbs`, `socketio`, `socketios`, `stomp`,
   `stomps`, `webtransport`, `xmpp` and `xmpps`, plus any scheme served by a
   `curl-proto-<scheme>` helper program on `PATH`. `CURL_EXTENSIONS=0` switches every
   Extended protocol off.
@@ -136,7 +134,7 @@ as the command line ([ADR-0506](Documentation/Planning/Decisions/ADR-0506-libcur
 | [`Libcurl`](Libcurl) | For porting C or libcurl code to .NET: the libcurl API one call for one call. libcurl's API in C#, call for call: `CurlGlobal.Init()`, `CurlEasy` with `SetOption`, `Perform` and `GetInfo`, and the multi, share, URL, MIME, header and WebSocket interfaces. For code ported from C, and the future home of a native C ABI built with native AOT. Tested by `Libcurl.UnitTests`. |
 | [`Curl.Api.UnitLibrary`](Curl.Api.UnitLibrary) | The seam both stand on: the engine contracts (`ICurlEngine`, `IEasyTransfer`), result codes (`CurlCode` and the rest), the option groups (`EasyHttpOptions`, `EasyTlsOptions` and the rest), `TransferInfo` and the callback delegates. Either API can be rewritten another way without touching the engine. |
 | [`Curl.Engine.UnitLibrary`](Curl.Engine.UnitLibrary) | The transfer engine, moved out of `Curl.Console` so the executable and both APIs share it. |
-| [`Curl.Mcp`](Curl.Mcp) | A Model Context Protocol server over stdio, so AI agents (GitHub Copilot, Claude and others) use Curl as a tool: `curl`, `transfer`, `parse_url`, `build_url` and `version`, plus the `--ai-help` text as resources. File access is confined to `CURL_MCP_ROOT`. Run it with `dnx Surly.Curl.Mcp`; setup is in [its README](Curl.Mcp/README.md). Tested by `Curl.Mcp.UnitTests` and `Curl.Mcp.IntegrationTests`. |
+| [`Curl.Mcp`](Curl.Mcp) | A Model Context Protocol server over stdio, so AI agents (GitHub Copilot, Claude and others) use Curl as a tool: `curl`, `transfer`, `parse_url`, `build_url` and `version`, plus the `--ai-help` text as resources. File access is confined to `CURL_MCP_ROOT`. Run it with `dnx Surly.Curl.Mcp`; setup is in [its README](Hosts/Mcp/Curl.Mcp/README.md). Tested by `Curl.Mcp.UnitTests` and `Curl.Mcp.IntegrationTests`. |
 | [`Curl.Mcp.UnitLibrary`](Curl.Mcp.UnitLibrary) | All of `Curl.Mcp`'s tool logic, base class library only: the path confinement, the tool implementations, the result and error types. |
 
 Where it stands: the engine is extracted and `Curl.Api.UnitLibrary`'s seam is defined.

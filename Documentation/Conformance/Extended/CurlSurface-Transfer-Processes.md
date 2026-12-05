@@ -5,7 +5,7 @@ schemes that start a program instead of opening a connection: `mcp+stdio` (the M
 ADR-1031) and a `curl-proto-<scheme>` helper scheme (the Plugin extension, ADR-1142; the cases use `demo://`
 served by `curl-proto-demo`). Curl runs in process through `ExtendedConformanceHarness.RunAsync` with a stand-in
 `IExtensionProcessStarter` (ADR-1203), so no real process starts, and on an injected `TimeProvider` that moves only
-when a case advances it. The cases are in `Curl.Conformance.Extended.UnitTests/CurlSurface/Transfer/Processes/`, one
+when a case advances it. The cases are in `Conformance/Extended/Curl.Conformance.Extended.UnitTests/CurlSurface/Transfer/Processes/`, one
 file per scheme.
 
 Expected values come from curl 8.22.0's manual page (curl.se/docs/manpage.html: "-v", "-o", "-O", "-w", "--fail",

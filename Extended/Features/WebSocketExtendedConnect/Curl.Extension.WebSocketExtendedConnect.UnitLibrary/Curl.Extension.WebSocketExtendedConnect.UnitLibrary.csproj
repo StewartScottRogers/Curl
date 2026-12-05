@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\Abstractions\Curl.Extension.Abstractions.UnitLibrary\Curl.Extension.Abstractions.UnitLibrary.csproj" />
+    <ProjectReference Include="..\..\..\..\Wire\Http2\Curl.Http2.UnitLibrary\Curl.Http2.UnitLibrary.csproj" />
+    <ProjectReference Include="..\..\..\..\Wire\Http3\Curl.Http3.UnitLibrary\Curl.Http3.UnitLibrary.csproj" />
+    <ProjectReference Include="..\..\..\..\Wire\WebSocket\Curl.WebSocket.UnitLibrary\Curl.WebSocket.UnitLibrary.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Curl.Extension.WebSocketExtendedConnect.UnitTests" />
+  </ItemGroup>
+
+</Project>

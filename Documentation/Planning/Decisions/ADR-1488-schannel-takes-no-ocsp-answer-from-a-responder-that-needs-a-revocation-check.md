@@ -27,7 +27,8 @@ Git for Windows curl 8.21.0 Schannel: the same exit codes for all four rows and 
 ## Decision
 
 `OcspStapleVerifier.VerifyForSchannelRevocationCheck` reports `ResponderNotAuthorised` for a
-delegated responder that carries the CRL distribution points extension and lacks
+delegated responder that carries the CRL distribution points extension, or an authority
+information access `id-ad-ocsp` location (amended by BL-6208, fitness finding STD-248), and lacks
 `id-pkix-ocsp-nocheck`. The responder's CRL is not fetched: Schannel refuses a clean responder
 as it does a revoked one. The answer then counts for nothing, so the CRL of the certificate
 asked about decides, and without one the status is unknown.
@@ -38,5 +39,11 @@ asked about decides, and without one the status is unknown.
 
 - The same rule holds for a stapled response on the Windows build: such a staple neither
   answers for the server's certificate nor revokes it.
-- A responder that publishes its revocation only some other way (its own OCSP address, with no
-  distribution point) is still accepted; that case was not measured.
+- A responder whose only revocation pointer is its own AIA OCSP address is refused the same way
+  (STD-248, BL-6208): the fitness review of 2026-12-02 measured curl 8.22.0 Schannel below an
+  intermediate `--cacert` exit 60 "the revocation status is unknown" for a "good" from such a
+  responder, whether its OCSP address answered good, revoked, unknown or 404, directly and through
+  an HTTPS proxy; Schannel never fetched that address. A "revoked" from such a responder exits 0
+  with `--ssl-revoke-best-effort`, and one that also carries `id-pkix-ocsp-nocheck` is accepted.
+- A responder that publishes its revocation only through a freshest CRL (delta CRL distribution
+  point) is still accepted, as Schannel accepts it.

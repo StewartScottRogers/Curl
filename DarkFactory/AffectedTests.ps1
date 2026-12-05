@@ -70,11 +70,40 @@ function Get-FailedTestProjects {
     return $doubt
 }
 
+function Get-RepoProjectFolders {
+    # Every project of -Repo, name to repository-relative folder ('/' separated): a folder that
+    # holds <folder>.csproj, at the root or up to four folders down (ADR-1540: projects sit under
+    # their solution-folder path, such as Transfer/Core/Curl.Core.UnitLibrary). The offices' and
+    # the board's own folders hold no project.
+    param([string]$Repo)
+    $root = (Resolve-Path -LiteralPath $Repo).Path.TrimEnd('\', '/')
+    $folders = @{}
+    foreach ($file in Get-ChildItem -LiteralPath $root -Recurse -Depth 4 -Filter '*.csproj' -File -ErrorAction SilentlyContinue) {
+        if ($file.BaseName -ne $file.Directory.Name) { continue }
+        $relative = $file.Directory.FullName.Substring($root.Length + 1) -replace '\\', '/'
+        if ($relative -match '^(Audit|Gap|Tasks|Documentation|DarkFactory|\.claude|\.github|\.git|data)(/|$)' -or $relative -match '(^|/)(bin|obj)(/|$)') { continue }
+        $folders[$file.BaseName] = $relative
+    }
+    return $folders
+}
+
+function Get-PathProject {
+    # The project a repository-relative path is in: the one whose folder is the longest prefix of
+    # it, or nothing for a path in no project.
+    param([string]$Path, [hashtable]$Folders)
+    $best = $null; $bestLength = -1
+    foreach ($name in $Folders.Keys) {
+        $folder = $Folders[$name]
+        if ($Path.StartsWith("$folder/", [StringComparison]::OrdinalIgnoreCase) -and $folder.Length -gt $bestLength) { $best = $name; $bestLength = $folder.Length }
+    }
+    return $best
+}
+
 function Get-UnitTestProjectNames {
     # The *.UnitTests projects a fast-test run of -Repo reports on: each prints a Passed! or
     # Failed! summary. *.IntegrationTests print none under the fast filter, so they are left out.
     param([string]$Repo)
-    return @(Get-ChildItem -Path $Repo -Directory -Filter '*.UnitTests' | Where-Object { Test-Path (Join-Path $_.FullName "$($_.Name).csproj") } | ForEach-Object Name)
+    return @((Get-RepoProjectFolders $Repo).Keys | Where-Object { $_ -like '*.UnitTests' } | Sort-Object)
 }
 
 function Get-AffectedTestProjects {
@@ -82,9 +111,9 @@ function Get-AffectedTestProjects {
     # (BL-2967): those of the projects the commits change, and of every project that depends on
     # one of them, however indirectly. Returns All (every test project must run: a shared build
     # file or a .csproj changed, or git could not say what changed), Projects (the names, sorted)
-    # and Why, one line for the trace. The repository is flat, so a path's project is its first
-    # folder when that folder holds <folder>.csproj; Tasks, Documentation, .claude, .github and
-    # scripts at the root are in no project and select nothing.
+    # and Why, one line for the trace. A path's project is the project whose folder holds it
+    # (Get-PathProject); Tasks, Documentation, .claude, .github and scripts at the root are in no
+    # project and select nothing.
     param([string]$Repo, [string]$Base)
     $all = Get-UnitTestProjectNames $Repo
     # The three-dot form diffs HEAD against its merge base with -Base: after the rebase that is
@@ -92,28 +121,33 @@ function Get-AffectedTestProjects {
     # both ends of a move, so a file moved out of a project counts for it too.
     $changed = @(git -C $Repo diff --name-only --no-renames "$Base...HEAD" 2>$null | Where-Object { $_ })
     if ($LASTEXITCODE -ne 0) { return [pscustomobject]@{ All = $true; Projects = $all; Why = "all $($all.Count) test projects: git diff $Base...HEAD failed" } }
-    $projects = @(Get-ChildItem -Path $Repo -Directory | Where-Object { Test-Path (Join-Path $_.FullName "$($_.Name).csproj") } | ForEach-Object Name)
+    $folders = Get-RepoProjectFolders $Repo
+    $projects = @($folders.Keys)
     # Every project builds against these, and a .csproj can change any project's references
     # (and some tests read the .csproj files themselves), so any of them means every test.
     $shared = '(?i)^(Directory\.Build\.[^/]+|Directory\.Packages\.props|global\.json|NuGet\.config|[^/]+\.slnx?|[^/]+\.props|[^/]+\.targets|CodeMetricsConfig\.txt|\.editorconfig|MSTestSettings\.cs)$'
     $projectBuild = '(?i)(^|/)(Directory\.Build\.[^/]+|[^/]+\.props|[^/]+\.targets|[^/]+\.csproj|\.editorconfig)$'
-    $sharedHit = @($changed | Where-Object { $_ -match $shared -or ($_ -match $projectBuild -and ($_.Split('/')[0] -in $projects -or $_ -match '^([^/]+)/\1\.csproj$')) })
+    $sharedHit = @($changed | Where-Object { $_ -match $shared -or ($_ -match $projectBuild -and ((Get-PathProject $_ $folders) -or $_ -match '(^|/)([^/]+)/\2\.csproj$')) })
     if ($sharedHit.Count) { return [pscustomobject]@{ All = $true; Projects = $all; Why = "all $($all.Count) test projects: $(($sharedHit | Select-Object -First 3) -join ', ') changed" } }
-    $touched = @($changed | Where-Object { $_.Contains('/') } | ForEach-Object { $_.Split('/')[0] } | Where-Object { $_ -in $projects } | Sort-Object -Unique)
+    $touched = @($changed | ForEach-Object { Get-PathProject $_ $folders } | Where-Object { $_ } | Sort-Object -Unique)
     # The extended requirement matrices and the extended protocols are checked together by one test
     # (EveryMatrixAgreesWithTheTestsThatCarrySpecRequirement), and a matrix is no project (BL-5056).
     $conformance = 'Curl.Conformance.Extended.UnitTests'
     if ($conformance -in $projects -and (@($changed | Where-Object { $_ -match '^Documentation/Conformance/Extended/' }).Count -or @($touched | Where-Object { $_ -like 'Curl.Extended.Protocol.*' }).Count)) { $touched = @($touched) + @($conformance) | Sort-Object -Unique }
     # Who depends on whom. A ProjectReference passes a change on to every project above it. An
     # item that links a file in from another project's folder (Compile
-    # Include="..\Curl.Kerberos.UnitTests\FakeKdc.cs") passes on only a change to that folder
+    # Include="..\Security\Kerberos\Curl.Kerberos.UnitTests\FakeKdc.cs") passes on only a change to that folder
     # itself: what the linked file uses, its linker must reference on its own.
     $dependents = @{}
     $linkers = @{}
     foreach ($project in $projects) {
-        $text = Get-Content -Raw -LiteralPath (Join-Path $Repo "$project\$project.csproj")
-        foreach ($m in [regex]::Matches("$text", '<(\w+)\s[^>]*?Include="\.\.[\\/]([^\\/"]+)[\\/]')) {
-            $used = $m.Groups[2].Value
+        $text = Get-Content -Raw -LiteralPath (Join-Path $Repo "$($folders[$project])/$project.csproj")
+        foreach ($m in [regex]::Matches("$text", '<(\w+)\s[^>]*?Include="(\.\.[\\/][^"]+)"')) {
+            $parts = New-Object System.Collections.Generic.List[string]
+            foreach ($segment in "$($folders[$project])/$($m.Groups[2].Value -replace '\\', '/')".Split('/')) {
+                if ($segment -eq '..') { if ($parts.Count) { $parts.RemoveAt($parts.Count - 1) } } elseif ($segment -and $segment -ne '.') { $parts.Add($segment) }
+            }
+            $used = Get-PathProject ($parts -join '/') $folders
             if ($used -eq $project -or $used -notin $projects) { continue }
             $edges = if ($m.Groups[1].Value -eq 'ProjectReference') { $dependents } else { $linkers }
             if (-not $edges.ContainsKey($used)) { $edges[$used] = New-Object System.Collections.Generic.List[string] }

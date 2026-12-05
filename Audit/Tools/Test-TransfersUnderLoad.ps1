@@ -11,7 +11,7 @@
     same exit code and the same output bytes? A hang, a run past the time limit (quadratic
     blow-up on a large input shows as one) or a transfer that fails under load is a difference.
 
-    It publishes Curl.Console with `dotnet publish Curl.Console -c Release -o
+    It publishes Curl.Console with `dotnet publish Hosts/Curl/Curl.Console -c Release -o
     <repo>.audit\publish-<stamp>` (native AOT by default; on Windows the Visual Studio Installer
     folder is put on PATH for vswhere when it exists), since the native binary is what ships. A
     failed publish is itself a result: the script says so and exits 1, with no table. -Candidate
@@ -72,7 +72,7 @@
 .EXAMPLE
     powershell -NoProfile -File Audit/Tools/Test-TransfersUnderLoad.ps1 -OutDirectory $env:TEMP\load
 .EXAMPLE
-    powershell -NoProfile -File Audit/Tools/Test-TransfersUnderLoad.ps1 -Candidate Curl.Console\bin\Release\net10.0\curl.exe -Scenario many-chunks
+    powershell -NoProfile -File Audit/Tools/Test-TransfersUnderLoad.ps1 -Candidate Hosts/Curl/Curl.Console\bin\Release\net10.0\curl.exe -Scenario many-chunks
 #>
 param(
     [string]$Curl,
@@ -200,7 +200,7 @@ if ($Candidate) {
     $installer = 'C:\Program Files (x86)\Microsoft Visual Studio\Installer'
     if ((Test-Path -LiteralPath $installer) -and ($env:PATH -notlike "*$installer*")) { $env:PATH = "$installer;$env:PATH" }
     $publishDir = Join-Path "$repo.audit" "publish-$(Get-Date -Format 'yyyyMMdd-HHmmss')"
-    $publish = @('publish', (Join-Path $repo 'Curl.Console'), '-c', 'Release', '-o', $publishDir, '-nologo')
+    $publish = @('publish', (Join-Path $repo 'Hosts/Curl/Curl.Console'), '-c', 'Release', '-o', $publishDir, '-nologo')
     if ($Runtime) { $publish += @('-r', $Runtime) }
     if ($PublishArguments) { $publish += @($PublishArguments -split ' ' | Where-Object { $_ }) }
     Write-Host "publishing Curl.Console: dotnet $($publish -join ' ')"

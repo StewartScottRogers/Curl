@@ -3,7 +3,7 @@
 Curl's `abfs://` and `abfss://` client (`Curl.Extended.Protocol.AzureStorage.UnitLibrary`, ADR-1105) measured against
 the Azure Data Lake Storage Gen2 REST API at `x-ms-version: 2025-01-05` (Path - Read, Path - Create, Path - Update,
 Path - List, the error body and the ADLS Gen2 URI), by the cases in
-`Curl.Conformance.Extended.UnitTests/AzureStorage/DataLake/` against `AzureDataLakeReferenceEndpoint`. The Blob
+`Conformance/Extended/Curl.Conformance.Extended.UnitTests/AzureStorage/DataLake/` against `AzureDataLakeReferenceEndpoint`. The Blob
 service's requirements, among them the version, date and bearer header every request carries, are in
 [AzureStorage.md](AzureStorage.md).
 

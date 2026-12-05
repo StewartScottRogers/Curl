@@ -92,7 +92,9 @@ function Get-WriterCandidates([string]$Text) {
 
 function Invoke-Scan([string]$Tree) {
     $candidates = @(); $projects = 0; $writers = 0
-    foreach ($project in @(Get-ChildItem -LiteralPath $Tree -Directory | Where-Object { $_.Name -notlike '*Tests' -and $_.Name -notin 'Audit', 'Gap', 'Documentation', 'Tasks' -and ($_.Name -like '*.UnitLibrary' -or @(Get-ChildItem -LiteralPath $_.FullName -Filter '*.csproj' -File).Count) } | Sort-Object Name)) {
+    $nonProjectRoots = 'Audit', 'Gap', 'Tasks', 'Documentation', 'DarkFactory', '.claude', '.github', '.git', 'data'
+    $candidateDirs = @(Get-ChildItem -LiteralPath $Tree -Directory | Where-Object { $_.Name -notin $nonProjectRoots } | ForEach-Object { $_; Get-ChildItem -LiteralPath $_.FullName -Directory -Recurse -Depth 2 })
+    foreach ($project in @($candidateDirs | Where-Object { $_.Name -notlike '*Tests' -and ($_.Name -like '*.UnitLibrary' -or @(Get-ChildItem -LiteralPath $_.FullName -Filter '*.csproj' -File).Count) } | Sort-Object Name)) {
         $projects++
         foreach ($file in @(Get-ChildItem -LiteralPath $project.FullName -Recurse -Filter '*.cs' -File | Where-Object { $_.FullName -notmatch '[\\/](bin|obj)[\\/]' })) {
             $r = Get-WriterCandidates ([IO.File]::ReadAllText($file.FullName))

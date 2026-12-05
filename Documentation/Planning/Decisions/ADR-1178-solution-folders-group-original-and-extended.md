@@ -1,6 +1,6 @@
 # ADR-1178: Curl.slnx groups curl's own protocols under /Original/ and everything Curl adds under /Extended/
 
-- Status: Accepted
+- Status: Accepted; its flat-disk rule superseded by ADR-1540 (2026-12-04), which puts each project on disk under its solution-folder path
 - Date: 2026-10-31
 - Amends ADR-0731
 - Asked for by Stewart (2026-10-31: rework the solution folders for the renamed projects, option A); the

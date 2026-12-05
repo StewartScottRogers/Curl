@@ -3,12 +3,12 @@
 Curl's `coaps://` client (`Curl.Extended.Protocol.Coap.UnitLibrary`, `Dtls/` and `Secure/DtlsDatagramChannel`)
 measured against every client requirement of RFC 6347, the RFC 5246 handshake it inherits and RFC 7252 section 9.1
 that `Coap-Dtls-Handshake.md` (BL-4573) and `Coap-Dtls-Faults.md` (BL-4574) do not already hold (BL-4575). The cases
-are in `Curl.Conformance.Extended.UnitTests/Coap/Dtls/` and run against `DtlsReferenceServer` in
-`Curl.Conformance.Extended.UnitLibrary/Coap/Dtls/`, here with `DtlsReferenceCorruptRecordFault` (a record whose
+are in `Conformance/Extended/Curl.Conformance.Extended.UnitTests/Coap/Dtls/` and run against `DtlsReferenceServer` in
+`Conformance/Extended/Curl.Conformance.Extended.UnitLibrary/Coap/Dtls/`, here with `DtlsReferenceCorruptRecordFault` (a record whose
 authentication tag is wrong before the real answer) and `DtlsReferenceWrongFinishedFault` (a server Finished whose
 verify_data is wrong). A requirement that binds only a server, or a feature curl's `coaps://` client does not
 offer, is `n/a` with its reason. A row whose case fails is listed in
-`Curl.Conformance.Extended.UnitTests/KnownFailures.txt` with its fix task.
+`Conformance/Extended/Curl.Conformance.Extended.UnitTests/KnownFailures.txt` with its fix task.
 
 | ID | Level | Requirement | Covered by |
 |----|-------|-------------|------------|

@@ -275,7 +275,15 @@ function Get-CiTouches {
     if ($Project -match '^(.+)\.(?:UnitTests|IntegrationTests)$') { $pair += @("$($Matches[1]).UnitLibrary", $Matches[1]) }
     elseif ($Project -match '^(.+)\.UnitLibrary$') { $pair += "$($Matches[1]).UnitTests" }
     else { $pair += "$Project.UnitTests" }
-    return @($pair | Where-Object { Test-Path (Join-Path $Repo $_) -PathType Container })
+    # Each project sits under its solution-folder path (ADR-1540), so the touch is that path.
+    $folders = @{}
+    $root = (Resolve-Path -LiteralPath $Repo).Path.TrimEnd('\', '/')
+    foreach ($directory in Get-ChildItem -LiteralPath $root -Directory -Recurse -Depth 3 -ErrorAction SilentlyContinue) {
+        if ($directory.Name -notin $pair -or $folders.ContainsKey($directory.Name)) { continue }
+        $relative = $directory.FullName.Substring($root.Length + 1) -replace '\\', '/'
+        if ($relative -notmatch '^(Audit|Gap|Tasks|Documentation|DarkFactory|\.claude|\.github|\.git)(/|$)') { $folders[$directory.Name] = $relative }
+    }
+    return @($pair | Where-Object { $folders.ContainsKey($_) } | ForEach-Object { $folders[$_] })
 }
 
 function Set-CiTaskBody {
@@ -1399,9 +1407,9 @@ if ($TestCiWatch) {
     & $check 'flaky title' 'Fix flaky CI test A that failed once on Linux' (Get-CiTaskTitle ([pscustomobject]@{ Key = 'A'; Kind = 'test'; Verdict = 'flaky'; Platforms = @('Linux') }))
     & $check 'CI fix title is claimable past the usage stop' 'True True True False' ("$(Test-CiFixTitle 'Fix CI failure A on Linux') $(Test-CiFixTitle 'Fix flaky CI test A') $(Test-CiFixTitle 'Fix CI build CS1002 on macOS') $(Test-CiFixTitle 'Add --foo option')")
     & $check 'a CI fix task file is told by its name' 'True True True False' ("$(Test-CiFixFileName 'BL-4052-fix-ci-failure-a.md') $(Test-CiFixFileName 'BL-4083-fix-flaky-ci-test-b.md') $(Test-CiFixFileName 'BL-9-fix-ci-build-c.md') $(Test-CiFixFileName 'BL-4093-add-extensions.md')")
-    & $check 'touches' 'Curl.Original.Protocol.Ssh.UnitTests,Curl.Original.Protocol.Ssh.UnitLibrary' ((Get-CiTouches -Project 'Curl.Original.Protocol.Ssh.UnitTests' -Repo $Root) -join ',')
-    & $check 'integration touches' 'Curl.Networking.IntegrationTests,Curl.Networking.UnitLibrary' ((Get-CiTouches -Project 'Curl.Networking.IntegrationTests' -Repo $Root) -join ',')
-    & $check 'console integration touches' 'Curl.Console.IntegrationTests,Curl.Console' ((Get-CiTouches -Project 'Curl.Console.IntegrationTests' -Repo $Root) -join ',')
+    & $check 'touches' 'Original/Protocols/Ssh/Curl.Original.Protocol.Ssh.UnitTests,Original/Protocols/Ssh/Curl.Original.Protocol.Ssh.UnitLibrary' ((Get-CiTouches -Project 'Curl.Original.Protocol.Ssh.UnitTests' -Repo $Root) -join ',')
+    & $check 'integration touches' 'Transfer/Networking/Curl.Networking.IntegrationTests,Transfer/Networking/Curl.Networking.UnitLibrary' ((Get-CiTouches -Project 'Curl.Networking.IntegrationTests' -Repo $Root) -join ',')
+    & $check 'console integration touches' 'Hosts/Curl/Curl.Console.IntegrationTests,Hosts/Curl/Curl.Console' ((Get-CiTouches -Project 'Curl.Console.IntegrationTests' -Repo $Root) -join ',')
     $integrationLog = @(
         "Build and test (ubuntu-latest)${t}Fast tests${t}2026-10-07T10:00:00.0000000Z   Failed Connect_Loopback_Succeeds [12 ms]"
         "Build and test (ubuntu-latest)${t}Fast tests${t}2026-10-07T10:00:00.0000001Z   Error Message:"
@@ -1787,7 +1795,7 @@ if ($TestCiWatch) {
         "Quality gates (windows-latest)${t}Measure coverage, complexity and CRAP${t}2026-10-21T21:10:02.0000000Z ##[error]Process completed with exit code 1."))
     $qualityArgs = @(Get-CiTaskNewArgs -Verdict $quality[0] -Touches @(Get-CiJobTouches -Verdict $quality[0] -Repo $Root))
     & $check 'a quality-gate job failure names the file of the member outside a gate and the ::error file (BL-3028)' `
-        'Curl.slnx,Curl.Conformance.UnitProgram.UnitLibrary/Dns/Easy/Unit2413ConnectionPeer.cs' $qualityArgs[[array]::IndexOf($qualityArgs, '-Touches') + 1]
+        'Curl.slnx,Conformance/UnitProgram/Curl.Conformance.UnitProgram.UnitLibrary/Dns/Easy/Unit2413ConnectionPeer.cs' $qualityArgs[[array]::IndexOf($qualityArgs, '-Touches') + 1]
     $bare = [pscustomobject]@{ Key = 'job unknown job step unknown step'; Kind = 'job'; Platforms = @('unknown job'); Project = ''; Message = '' }
     $bareArgs = @(Get-CiTaskNewArgs -Verdict $bare -Touches @(Get-CiJobTouches -Verdict $bare -Repo $Root))
     & $check 'an unknown step with no file in its log is filed with Curl.slnx, never empty touches' 'Curl.slnx' $bareArgs[[array]::IndexOf($bareArgs, '-Touches') + 1]

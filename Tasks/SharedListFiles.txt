@@ -1,21 +1,21 @@
 # Files that tasks may change side by side: task-board.ps1 leaves them out of the touches
 # overlap check (Stewart, 2026-10-21: always run highly parallel). The ratchet,
-# Curl.Conformance.UnitTests/PassingUpstreamCases.txt, is built in.
+# Conformance/Harness/Curl.Conformance.UnitTests/PassingUpstreamCases.txt, is built in.
 # A file belongs here only when it is one entry per line, order-free, and .gitattributes
 # marks it merge=union, so concurrent additions merge cleanly. A line may use * for any
 # characters except /.
-Curl.Conformance.UnitLibrary/Upstream*Features.cs
-Curl.Conformance.UnitLibrary/UpstreamPlatformFeatureTable.cs
-Curl.Conformance.UnitProgram.UnitLibrary/UnitPrograms.*.cs
+Conformance/Harness/Curl.Conformance.UnitLibrary/Upstream*Features.cs
+Conformance/Harness/Curl.Conformance.UnitLibrary/UpstreamPlatformFeatureTable.cs
+Conformance/UnitProgram/Curl.Conformance.UnitProgram.UnitLibrary/UnitPrograms.*.cs
 Documentation/Planning/Decisions/README.md
-Curl.Extension.Composition.UnitLibrary/ExtensionCatalogue.cs
-Curl.Extension.Composition.UnitLibrary/ExtensionOptionCatalogue.cs
-Curl.Extension.Composition.UnitLibrary/ExtensionDescriptionCatalogue.cs
-Curl.Extension.Composition.UnitLibrary/ExtensionTransferHookCatalogue.cs
-Curl.Extension.Composition.UnitLibrary/ExtensionConnectionHookCatalogue.cs
-Curl.Extension.Composition.UnitLibrary/ExtensionResolverHookCatalogue.cs
-Curl.Extension.Composition.UnitLibrary/ExtensionCertificateCheckHookCatalogue.cs
-Curl.Extension.Composition.UnitLibrary/ExtensionArgumentExpanderCatalogue.cs
-Curl.Extension.Composition.UnitLibrary/ExtensionSchemeHookCatalogue.cs
+Extended/Composition/Curl.Extension.Composition.UnitLibrary/ExtensionCatalogue.cs
+Extended/Composition/Curl.Extension.Composition.UnitLibrary/ExtensionOptionCatalogue.cs
+Extended/Composition/Curl.Extension.Composition.UnitLibrary/ExtensionDescriptionCatalogue.cs
+Extended/Composition/Curl.Extension.Composition.UnitLibrary/ExtensionTransferHookCatalogue.cs
+Extended/Composition/Curl.Extension.Composition.UnitLibrary/ExtensionConnectionHookCatalogue.cs
+Extended/Composition/Curl.Extension.Composition.UnitLibrary/ExtensionResolverHookCatalogue.cs
+Extended/Composition/Curl.Extension.Composition.UnitLibrary/ExtensionCertificateCheckHookCatalogue.cs
+Extended/Composition/Curl.Extension.Composition.UnitLibrary/ExtensionArgumentExpanderCatalogue.cs
+Extended/Composition/Curl.Extension.Composition.UnitLibrary/ExtensionSchemeHookCatalogue.cs
 Curl.slnx
-Curl.Conformance.Extended.UnitTests/KnownFailures.txt
+Conformance/Extended/Curl.Conformance.Extended.UnitTests/KnownFailures.txt

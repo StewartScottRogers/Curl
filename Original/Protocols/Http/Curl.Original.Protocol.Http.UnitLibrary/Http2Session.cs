@@ -1,0 +1,752 @@
+using System.Runtime.ExceptionServices;
+using Curl.Http2;
+using Curl.Protocol.Abstractions;
+
+namespace Curl.Original.Protocol.Http;
+
+/// <summary>
+/// One connection speaking HTTP/2 for the HTTP handler: the frame layer over the
+/// <see cref="IConnection" /> and the two HPACK contexts every stream on it shares. The client
+/// preface goes out with the first request, as curl 8.21.0 sends it before the first HEADERS
+/// without waiting for the server's SETTINGS (measured, BL-658 Notes).
+/// </summary>
+/// <remarks>
+/// <para>
+/// The session outlives its transfer when the connection is pooled (BL-817, ADR-0159 point 5):
+/// the handler hands it to the connection (<see cref="IConnection.TryHoldSession" />) and the
+/// next transfer to the origin continues it - the next odd stream, the same HPACK tables, no
+/// second preface. It keeps reading and writing through the connection it was created on,
+/// whose later leases reach the same socket. Whoever closes the connection first calls
+/// <see cref="ShutDownAsync" />, which resets each unfinished stream and sends curl's closing GOAWAY.
+/// </para>
+/// <para>
+/// Several transfers may run on it at once, each on a stream of its own, as curl multiplexes
+/// <c>-Z</c> transfers (BL-717): every use of the frame layer holds one lock, a stream waits
+/// for the connection's next bytes without it (<see cref="ReadAheadConnectionStream" />), and
+/// whichever stream then reads a frame hands it to the stream it belongs to. A failure of the
+/// connection itself is kept and given to every stream that reads after it.
+/// </para>
+/// </remarks>
+internal sealed class Http2Session : IHttpStreamSession, IConnectionSession
+{
+    /// <summary>
+    /// The receive window curl grows each stream to right after its HEADERS: 10 MiB
+    /// (nghttp2's <c>H2_STREAM_WINDOW_SIZE_MAX</c> in curl; measured, BL-817 Notes).
+    /// </summary>
+    internal const int StreamReceiveWindowSize = 10 * 1024 * 1024;
+
+    /// <summary>
+    /// Gets the receive window a stream is grown to: <see cref="StreamReceiveWindowSize" />, or half
+    /// the <c>--limit-rate</c> when that is smaller (curl 8.18.0 sends 139265 = 204800 - 65535 for
+    /// <c>--limit-rate 400k</c>; CGR-281).
+    /// </summary>
+    /// <param name="receiveBytesPerSecond">The receive rate, or <see langword="null" /> for none.</param>
+    /// <returns>The window size in bytes.</returns>
+    internal static int StreamReceiveWindowSizeFor(long? receiveBytesPerSecond) =>
+        receiveBytesPerSecond is { } rate ? (int)Math.Min(StreamReceiveWindowSize, rate / 2) : StreamReceiveWindowSize;
+
+    /// <summary>
+    /// How many times curl 8.18.0 sends the stream's WINDOW_UPDATE after HEADERS, each with
+    /// the same increment: twice (measured, BL-817 Notes).
+    /// </summary>
+    private const int StreamWindowUpdateCount = 2;
+
+    /// <summary>The debug data of curl's closing GOAWAY: <c>shutdown</c> and its terminating NUL (measured, BL-817 Notes).</summary>
+    private static readonly byte[] ShutdownDebugData = "shutdown\0"u8.ToArray();
+
+    /// <summary>
+    /// The SETTINGS curl 8.18.0 sends once after an h2c upgrade, right before the first stream it
+    /// opens on the connection, <c>000006 04 00 00000000 0004 00010000</c>: INITIAL_WINDOW_SIZE
+    /// 65536 again (measured, BL-970 Notes).
+    /// </summary>
+    private static readonly Http2Frame UpgradedStreamSettings =
+        Http2FrameFactory.CreateSettings([new(Http2SettingIdentifier.InitialWindowSize, Http2Connection.ClientInitialWindowSize)]);
+
+    /// <summary>The bytes of <see cref="UpgradedStreamSettings" />, written as one.</summary>
+    private static readonly byte[] UpgradedStreamSettingsFrame = Http2FrameCodec.Serialize(UpgradedStreamSettings);
+
+    /// <summary>How long <see cref="ShutDownAsync" /> waits for the peer to take the closing frames, as long as ending a failed stream waits (ADR-1421).</summary>
+    private static readonly TimeSpan ClosingLimit = TimeSpan.FromSeconds(1);
+
+    private readonly TimeProvider timeProvider;
+
+    private readonly HpackEncoder encoder = new();
+
+    private readonly HpackDecoder decoder = new();
+
+    private readonly SemaphoreSlim frameLock = new(1, 1);
+
+    private readonly Dictionary<int, Http2StreamConnection> openStreams = [];
+
+    private readonly ReadAheadConnectionStream incoming;
+
+    private uint peerHeaderTableSize = HpackEncoder.DefaultMaximumTableSize;
+
+    private bool isPrefaceSent;
+    private bool isClosingGoAwaySkipped;
+    private bool isPeerGone;
+
+    private bool isUpgradeSettingsDue;
+    private bool isUpgradedStreamOpened;
+
+    private ExceptionDispatchInfo? connectionFailure;
+
+    /// <summary>How many times a frame has been read from the connection; used only holding the frame lock.</summary>
+    private long framesRead;
+
+    /// <summary>
+    /// Where the connection's own frames are logged: the log of the transfer that last opened a
+    /// stream on the session, which a pooled session hands on to each transfer it carries (ADR-0345).
+    /// </summary>
+    private HttpFrameLog connectionLog = HttpFrameLog.Silent;
+
+    /// <summary>Where the connection's <c>-v</c> lines go: the latest registered stream's, or <see langword="null" /> for none.</summary>
+    private HttpStreamOpenedLines? connectionInfoLines;
+
+    /// <summary>Completed once the server's first SETTINGS is read, or the session shuts down (<see cref="ConcurrentTransferLimitSettled" />).</summary>
+    private readonly TaskCompletionSource limitSettled = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+    /// <summary>Initializes a new instance of the <see cref="Http2Session" /> class.</summary>
+    /// <param name="connection">The connection; the handler keeps ownership.</param>
+    /// <param name="isPushEnabled">
+    /// Whether the connection takes server push (BL-2516): its preface sends SETTINGS_ENABLE_PUSH
+    /// 1 and each PUSH_PROMISE is offered to its stream's <see cref="Http2StreamConnection.PushSink" />;
+    /// without it the preface sends 0, as curl's does when no push callback is set.
+    /// </param>
+    /// <param name="timeProvider">The clock <see cref="ShutDownAsync" />'s limit runs on, or <see langword="null" /> for the system's.</param>
+    public Http2Session(IConnection connection, bool isPushEnabled = false, TimeProvider? timeProvider = null)
+    {
+        this.timeProvider = timeProvider ?? TimeProvider.System;
+        Connection = connection;
+        incoming = new ReadAheadConnectionStream(connection);
+        Frames = new Http2Connection(incoming) { IsPushEnabled = isPushEnabled };
+    }
+
+    /// <summary>
+    /// Gets the <c>HTTP2-Settings</c> value an h2c upgrade request carries: the payload of the
+    /// SETTINGS frame the preface sends (<see cref="Http2Connection.ClientSettings" />) in
+    /// base64url with no padding, <c>AAMAAABkAAQAAQAAAAIAAAAA</c> as curl sends it (measured,
+    /// BL-716 Notes).
+    /// </summary>
+    internal static string UpgradeSettings { get; } = Convert.ToBase64String(Http2FrameFactory.CreateSettings(Http2Connection.ClientSettings).Payload.Span)
+        .TrimEnd('=')
+        .Replace('+', '-')
+        .Replace('/', '_');
+
+    /// <summary>Gets the connection the session runs on.</summary>
+    internal IConnection Connection { get; }
+
+    /// <summary>Gets the frame layer; it is used only holding the session's frame lock.</summary>
+    internal Http2Connection Frames { get; }
+
+    /// <inheritdoc />
+    public string VersionName => "HTTP/2";
+
+    /// <inheritdoc />
+    public string UsingLine => HttpConnectionInfoLines.UsingHttp2;
+
+    /// <summary>
+    /// Gets a value indicating whether the connection can carry another request: neither side
+    /// has sent a GOAWAY, the peer has not closed it, no write found the peer gone
+    /// (<see cref="MarkPeerGone" />), and no write was cancelled part way.
+    /// </summary>
+    public bool AcceptsNewStreams => Frames.PeerGoAway is null && !Frames.IsGoAwaySent && !Frames.IsClosedByPeer && !isPeerGone && !incoming.IsWriteCancelled;
+
+    /// <summary>
+    /// Gets how many transfers the connection carries at once: the peer's
+    /// SETTINGS_MAX_CONCURRENT_STREAMS, unlimited until it sends one, or 0 once it takes no new
+    /// stream (<see cref="AcceptsNewStreams" />), so a pool shares the connection between
+    /// <c>-Z</c> transfers (BL-717).
+    /// </summary>
+    public int? ConcurrentTransferLimit => AcceptsNewStreams
+        ? (int)Math.Min(Frames.PeerSettings.MaxConcurrentStreams ?? int.MaxValue, int.MaxValue)
+        : 0;
+
+    /// <summary>
+    /// Gets a task that completes once the server's first SETTINGS has been read, so
+    /// <see cref="ConcurrentTransferLimit" /> is its own MAX_CONCURRENT_STREAMS, or once the session
+    /// shuts down. A pool shares the connection only after it, as curl 8.18.0 lets <c>-Z</c> transfers
+    /// waiting to multiplex join only after its <c>notify MAX_CONCURRENT_STREAMS</c>: before it, every
+    /// waiting transfer joined and opened a stream past the server's limit (measured, BL-6234 Notes).
+    /// </summary>
+    public Task ConcurrentTransferLimitSettled => limitSettled.Task;
+
+    /// <summary>
+    /// Creates the stream a request is sent and its response read on; nothing is sent until
+    /// its head is written.
+    /// </summary>
+    /// <param name="scheme">The URL's scheme, sent as <c>:scheme</c>.</param>
+    /// <param name="bodyLength">
+    /// The request body's length, 0 when there is none, or <see langword="null" /> when it is
+    /// unknown.
+    /// </param>
+    /// <param name="ignoresBody">Whether the request wants no body (<c>-I</c>): the response then ends at the first DATA frame after the final head without failing (BL-5391); DATA past the promised length also shuts the connection down (BL-5938).</param>
+    /// <param name="openedLines">Reports curl's <c>-v</c> lines for the stream once its HEADERS are sent, or <see langword="null" /> for none.</param>
+    /// <param name="diagnosticLog">The transfer's diagnostic log, which the stream's frames are written to, or <see langword="null" /> for none.</param>
+    /// <param name="traceEvents">Where the <c>--trace-config http/2</c> lines go while the stream is the latest opened, or <see langword="null" /> for none.</param>
+    /// <returns>The stream.</returns>
+    public IHttpStreamConnection CreateStream(string scheme, long? bodyLength, bool ignoresBody, HttpStreamOpenedLines? openedLines = null, IDiagnosticLog? diagnosticLog = null, ITransferEvents? traceEvents = null) =>
+        new Http2StreamConnection(this, scheme, bodyLength, openedLines, HttpFrameLog.For(diagnosticLog, VersionName), traceEvents is null ? null : new Http2FrameTrace(traceEvents)) { EndsAtFinalHead = ignoresBody };
+
+    /// <summary>
+    /// Makes <see cref="ShutDownAsync" /> send nothing, as curl closes a connection it gave up on after five refused streams without a GOAWAY (BL-3838).
+    /// </summary>
+    public void SkipClosingGoAway() => isClosingGoAwaySkipped = true;
+
+    /// <summary>
+    /// Records that the peer has gone: a GOAWAY that was due could not be written, so the
+    /// connection takes no new stream (<see cref="AcceptsNewStreams" />), as if it had been sent.
+    /// </summary>
+    internal void MarkPeerGone() => isPeerGone = true;
+
+    /// <summary>
+    /// Resets each unfinished stream (<see cref="ResetUnfinishedStreamsAsync" />), then sends
+    /// GOAWAY with NO_ERROR, last stream 0 and debug data <c>shutdown</c> and a NUL, as
+    /// curl 8.18.0 does when it closes an HTTP/2 connection (measured, BL-817 and BL-5906 Notes); nothing
+    /// when no preface went out, when a GOAWAY already has, after <see cref="SkipClosingGoAway" />, when the peer closed the
+    /// connection, or after a write was cancelled part way, since the peer was not taking it and
+    /// these writes could wait for ever (BL-6006). A connection that fails the write is closing anyway, so that is not an error.
+    /// A peer that stops reading only now is waited for <see cref="ClosingLimit" /> on the session's
+    /// <see cref="TimeProvider" />, the wait for the frame lock included; the frames are then given up (BL-6036, ADR-1433).
+    /// </summary>
+    /// <param name="cancellationToken">Cancels the writes.</param>
+    /// <returns>A task that completes when the frames are written or given up, or at once when none is due.</returns>
+    public async ValueTask ShutDownAsync(CancellationToken cancellationToken)
+    {
+        _ = limitSettled.TrySetResult();
+        using CancellationTokenSource limit = new(ClosingLimit, timeProvider);
+        using CancellationTokenSource bounded = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, limit.Token);
+        try
+        {
+            await SendClosingFramesAsync(bounded.Token).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (limit.IsCancellationRequested)
+        {
+            // The peer has stopped reading; the connection is closed without the rest.
+        }
+    }
+
+    private async ValueTask SendClosingFramesAsync(CancellationToken cancellationToken)
+    {
+        await frameLock.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            if (!isPrefaceSent || isClosingGoAwaySkipped || Frames.IsGoAwaySent || Frames.IsClosedByPeer || incoming.IsWriteCancelled)
+            {
+                return;
+            }
+
+            // curl writes no trace line for the GOAWAY it closes with: its transfer is over (BL-1167 Notes).
+            Frames.FrameObserver = null;
+            await ResetUnfinishedStreamsAsync(cancellationToken).ConfigureAwait(false);
+            await Frames.SendGoAwayAsync(Http2ErrorCode.NoError, ShutdownDebugData, cancellationToken).ConfigureAwait(false);
+            await Connection.FlushAsync(cancellationToken).ConfigureAwait(false);
+        }
+        catch (IOException)
+        {
+            // The transport is already gone; there is no one left to say goodbye to.
+        }
+        finally
+        {
+            frameLock.Release();
+        }
+    }
+
+    /// <summary>
+    /// Resets every stream whose response is unfinished with STREAM_CLOSED, lowest first, as curl
+    /// resets the stream of a transfer that ends before it does, such as one <c>-m</c> aborts
+    /// (measured, BL-5906 Notes). A response <c>-I</c> ended at a DATA frame is not reset, as curl
+    /// sends no RST_STREAM then (measured, BL-5922 Notes). The frame lock is held here.
+    /// </summary>
+    private async ValueTask ResetUnfinishedStreamsAsync(CancellationToken cancellationToken)
+    {
+        foreach ((int streamId, Http2StreamConnection owner) in openStreams.Where(stream => !stream.Value.IsResponseEnded).OrderBy(stream => stream.Key))
+        {
+            await Frames.ResetStreamAsync(streamId, Http2ErrorCode.StreamClosed, cancellationToken).ConfigureAwait(false);
+            owner.FrameLog.FrameSent("RST_STREAM", streamId, Http2StreamConnection.ResetPayloadLength);
+        }
+    }
+
+    /// <summary>
+    /// Sends the client preface if it has not gone yet, then opens a stream for
+    /// <paramref name="receiver" /> and sends <paramref name="fields" /> on it as one header
+    /// block. While as many streams are open as the peer's SETTINGS_MAX_CONCURRENT_STREAMS
+    /// allows, it reads frames for the other streams until one closes, as nghttp2 holds a new
+    /// stream back until it may open.
+    /// </summary>
+    /// <param name="receiver">The stream the response's frames are handed to.</param>
+    /// <param name="fields">The request's header list.</param>
+    /// <param name="isEndStream">Whether the request has no body.</param>
+    /// <param name="cancellationToken">Cancels the writes.</param>
+    /// <returns>The stream's identifier.</returns>
+    /// <exception cref="InvalidOperationException">The frame layer can open no stream.</exception>
+    internal async ValueTask<int> StartStreamAsync(Http2StreamConnection receiver, IReadOnlyList<HeaderField> fields, bool isEndStream, CancellationToken cancellationToken)
+    {
+        while (true)
+        {
+            Task read;
+            await frameLock.WaitAsync(cancellationToken).ConfigureAwait(false);
+            try
+            {
+                if (MayOpenStream())
+                {
+                    return await OpenStreamAsync(receiver, fields, isEndStream, cancellationToken).ConfigureAwait(false);
+                }
+
+                read = BeginReadTowardsNextFrame(cancellationToken);
+            }
+            finally
+            {
+                frameLock.Release();
+            }
+
+            await RouteNextFrameAsync(read, null, cancellationToken).ConfigureAwait(false);
+        }
+    }
+
+    /// <summary>
+    /// Sends the client preface and opens stream 1 for <paramref name="receiver" /> without
+    /// sending anything on it: the stream an HTTP/1.1 request upgraded to h2c becomes, half
+    /// closed by the client, whose response arrives on it (RFC 7540 section 3.2), as curl sends
+    /// the preface once the <c>101</c> has arrived (measured, BL-716 Notes). Once the response
+    /// ends the stream is closed, so later requests on the session open streams 3, 5, ... within
+    /// the peer's concurrency limit (BL-866); the first of them is preceded by curl's
+    /// post-upgrade SETTINGS (<see cref="UpgradedStreamSettingsFrame" />, BL-970).
+    /// </summary>
+    /// <param name="receiver">The stream the response's frames are handed to.</param>
+    /// <param name="cancellationToken">Cancels the write.</param>
+    /// <returns>The stream's identifier, 1.</returns>
+    internal async ValueTask<int> StartUpgradedStreamAsync(Http2StreamConnection receiver, CancellationToken cancellationToken)
+    {
+        await frameLock.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            TraceFramesFor(receiver);
+            await Frames.SendPrefaceAsync(cancellationToken).ConfigureAwait(false);
+            isPrefaceSent = true;
+            isUpgradeSettingsDue = true;
+            int streamId = Register(Frames.OpenUpgradedStream(), receiver);
+            await SendStreamWindowUpdatesAsync(streamId, receiver.ReceiveBytesPerSecond, cancellationToken).ConfigureAwait(false);
+            isUpgradedStreamOpened = true;
+            return streamId;
+        }
+        finally
+        {
+            frameLock.Release();
+        }
+    }
+
+    /// <summary>
+    /// Sends curl's WINDOW_UPDATEs for a new stream. The increment is what takes the stream's
+    /// window to <see cref="StreamReceiveWindowSize" /> from the initial size in force: the
+    /// default 65535 until the peer acknowledges this client's SETTINGS, 65536 after, as
+    /// nghttp2 counts it - 10420225 on the first stream of a prior-knowledge connection,
+    /// 10420224 on the next (measured, BL-817 Notes). After an h2c upgrade the settings count as acknowledged once stream 1 is open, so later streams get 10420224 (CGR-277).
+    /// </summary>
+    /// <param name="streamId">The stream whose window grows.</param>
+    /// <param name="receiveBytesPerSecond">The transfer's <c>--limit-rate</c>, or <see langword="null" /> for none.</param>
+    /// <param name="cancellationToken">Cancels the writes.</param>
+    /// <returns>A task that completes when both frames are written.</returns>
+    internal async ValueTask GrowStreamReceiveWindowAsync(int streamId, long? receiveBytesPerSecond, CancellationToken cancellationToken)
+    {
+        await frameLock.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            await SendStreamWindowUpdatesAsync(streamId, receiveBytesPerSecond, cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            frameLock.Release();
+        }
+    }
+
+    private async ValueTask SendStreamWindowUpdatesAsync(int streamId, long? receiveBytesPerSecond, CancellationToken cancellationToken)
+    {
+        int initialWindowSize = Frames.IsClientSettingsAcknowledged || isUpgradedStreamOpened ? Http2Connection.ClientInitialWindowSize : Http2Settings.DefaultInitialWindowSize;
+        int increment = StreamReceiveWindowSizeFor(receiveBytesPerSecond) - initialWindowSize;
+        for (int sent = 0; sent < StreamWindowUpdateCount && increment > 0; sent++)
+        {
+            await Frames.IncreaseStreamReceiveWindowAsync(streamId, increment, cancellationToken).ConfigureAwait(false);
+        }
+    }
+
+    /// <summary>Sends DATA on a stream within the flow-control windows (<see cref="Http2Connection.WriteDataAsync" />).</summary>
+    /// <param name="streamId">The stream.</param>
+    /// <param name="data">The bytes to send.</param>
+    /// <param name="isEndStream">Whether the last byte sent ends the stream.</param>
+    /// <param name="cancellationToken">Cancels the write.</param>
+    /// <returns>How many bytes went out, 0 when the windows are used up.</returns>
+    internal async ValueTask<int> WriteDataAsync(int streamId, ReadOnlyMemory<byte> data, bool isEndStream, CancellationToken cancellationToken)
+    {
+        await frameLock.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            return await Frames.WriteDataAsync(streamId, data, isEndStream, cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            frameLock.Release();
+        }
+    }
+
+    /// <summary>
+    /// Sends <paramref name="sender" />'s body DATA as <see cref="WriteDataAsync" /> does and, when
+    /// the windows cut it short, records in <see cref="Http2StreamConnection.DataRefusedAtFrame" />
+    /// how many frames had been read by then, so <see cref="ReceiveAsync" /> starts no read for the
+    /// stream once a later frame, which may have reopened the window, has been read (BL-6177).
+    /// </summary>
+    /// <param name="sender">The stream sending.</param>
+    /// <param name="data">The bytes to send.</param>
+    /// <param name="isEndStream">Whether the last byte sent ends the stream.</param>
+    /// <param name="cancellationToken">Cancels the write.</param>
+    /// <returns>How many bytes went out, 0 when the windows are used up.</returns>
+    internal async ValueTask<int> WriteBodyDataAsync(Http2StreamConnection sender, ReadOnlyMemory<byte> data, bool isEndStream, CancellationToken cancellationToken)
+    {
+        await frameLock.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            int sent = await Frames.WriteDataAsync(sender.StreamId, data, isEndStream, cancellationToken).ConfigureAwait(false);
+            sender.DataRefusedAtFrame = sent < data.Length ? framesRead : null;
+            return sent;
+        }
+        finally
+        {
+            frameLock.Release();
+        }
+    }
+
+    /// <summary>Resets a stream with <paramref name="errorCode" />.</summary>
+    /// <param name="streamId">The stream.</param>
+    /// <param name="errorCode">The RST_STREAM error code.</param>
+    /// <param name="cancellationToken">Cancels the write.</param>
+    /// <returns>A task that completes when the frame is written.</returns>
+    internal async ValueTask ResetStreamAsync(int streamId, Http2ErrorCode errorCode, CancellationToken cancellationToken)
+    {
+        await frameLock.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            _ = openStreams.Remove(streamId);
+            await Frames.ResetStreamAsync(streamId, errorCode, cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            frameLock.Release();
+        }
+    }
+
+    /// <summary>
+    /// Returns without waiting when <paramref name="receiver" /> has already been handed a frame, or
+    /// when a frame has been read since the windows cut its DATA short, so it can try that again.
+    /// Otherwise waits for more of the connection's next frame, then, once it is whole and unless
+    /// another stream has read it or handed <paramref name="receiver" /> a frame meanwhile, reads
+    /// it and hands it to the stream it belongs to: the header blocks of every stream are decoded
+    /// here, in the order they arrive, as HPACK requires, and frames for a stream no longer open
+    /// are dropped. A reset of another stream goes to that stream while it is open, and is
+    /// dropped after.
+    /// </summary>
+    /// <param name="receiver">The stream reading, or <see langword="null" /> for none.</param>
+    /// <param name="cancellationToken">Cancels the wait and the read; a frame not yet whole stays to be read.</param>
+    /// <returns>A task that completes when a frame was read, or when there was none to read yet.</returns>
+    /// <exception cref="Http2StreamResetException">The peer reset <paramref name="receiver" />'s stream.</exception>
+    /// <exception cref="HttpTransferException">A header block did not decode (exit 16).</exception>
+    internal async ValueTask ReceiveAsync(Http2StreamConnection? receiver, CancellationToken cancellationToken)
+    {
+        Task read;
+        await frameLock.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            read = receiver is not null && HasCauseToLookAgain(receiver) ? Task.CompletedTask : BeginReadTowardsNextFrame(cancellationToken);
+        }
+        finally
+        {
+            frameLock.Release();
+        }
+
+        await RouteNextFrameAsync(read, receiver, cancellationToken).ConfigureAwait(false);
+    }
+
+    // Called holding the lock. A WINDOW_UPDATE is handed to no stream, so a stream with refused DATA
+    // is told by the count of frames read instead (BL-6177).
+    private bool HasCauseToLookAgain(Http2StreamConnection receiver) =>
+        receiver.HasReceived || (receiver.DataRefusedAtFrame is { } refusedAt && refusedAt != framesRead);
+
+    // Called holding the lock. Frames are read only under it, so a read begun or joined under it
+    // cannot miss the frame its caller is waiting for: no other stream can take that frame between
+    // the caller's check and the wait (BL-6170).
+    private Task BeginReadTowardsNextFrame(CancellationToken cancellationToken)
+    {
+        connectionFailure?.Throw();
+        return incoming.ReadTowardsNextFrameAsync(cancellationToken);
+    }
+
+    // Waits for the read, then routes the next frame unless another stream has read it or has
+    // handed the receiver a frame meanwhile.
+    private async ValueTask RouteNextFrameAsync(Task read, Http2StreamConnection? receiver, CancellationToken cancellationToken)
+    {
+        await read.ConfigureAwait(false);
+        await frameLock.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            connectionFailure?.Throw();
+            if (incoming.HasFrameOrEnded && receiver?.HasReceived != true)
+            {
+                await ReadAndRouteFrameAsync(receiver, cancellationToken).ConfigureAwait(false);
+            }
+        }
+        finally
+        {
+            frameLock.Release();
+        }
+    }
+
+    private bool MayOpenStream() =>
+        Frames.OpenStreamCount < (Frames.PeerSettings.MaxConcurrentStreams ?? uint.MaxValue)
+            || !AcceptsNewStreams;
+
+    private async ValueTask<int> OpenStreamAsync(Http2StreamConnection receiver, IReadOnlyList<HeaderField> fields, bool isEndStream, CancellationToken cancellationToken)
+    {
+        TraceFramesFor(receiver);
+        if (!isPrefaceSent)
+        {
+            receiver.FrameTrace?.SessionCreated();
+            await Frames.SendPrefaceAsync(cancellationToken).ConfigureAwait(false);
+            isPrefaceSent = true;
+        }
+
+        if (isUpgradeSettingsDue)
+        {
+            await incoming.WriteAsync(UpgradedStreamSettingsFrame, cancellationToken).ConfigureAwait(false);
+            receiver.FrameTrace?.FrameSent(UpgradedStreamSettings);
+            isUpgradeSettingsDue = false;
+        }
+
+        int streamId = Register(Frames.OpenStream(), receiver);
+        receiver.ReportOpened(streamId, fields);
+        byte[] headerBlock = Encode(fields);
+        await Frames.WriteHeadersAsync(streamId, headerBlock, isEndStream, cancellationToken).ConfigureAwait(false);
+        receiver.FrameLog.FrameSent("HEADERS", streamId, headerBlock.Length);
+        return streamId;
+    }
+
+    /// <summary>
+    /// Makes <paramref name="receiver" />'s <c>--trace-config http/2</c> trace the one every frame of
+    /// the connection is reported to from now on, or none when its transfer traces nothing (BL-1167).
+    /// </summary>
+    private void TraceFramesFor(Http2StreamConnection receiver) => Frames.FrameObserver = receiver.FrameTrace;
+
+    /// <summary>
+    /// Registers <paramref name="receiver" /> as the owner of <paramref name="streamId" />, and
+    /// makes its transfer's log the one the connection's own frames - the server's SETTINGS and
+    /// GOAWAY - are written to from now on (ADR-0345).
+    /// </summary>
+    private int Register(int streamId, Http2StreamConnection receiver)
+    {
+        openStreams[streamId] = receiver;
+        connectionLog = receiver.FrameLog;
+        connectionInfoLines = receiver.OpenedLines;
+        return streamId;
+    }
+
+    private async ValueTask ReadAndRouteFrameAsync(Http2StreamConnection? receiver, CancellationToken cancellationToken)
+    {
+        bool wasSettingsReceived = Frames.IsPeerSettingsReceived;
+        bool wasGoAwayReceived = Frames.PeerGoAway is not null;
+        framesRead++;
+        Http2StreamFrame? frame;
+        try
+        {
+            frame = await Frames.ReadFrameAsync(cancellationToken).ConfigureAwait(false);
+        }
+        catch (Http2StreamResetException reset) when (reset.StreamId != receiver?.StreamId)
+        {
+            if (openStreams.Remove(reset.StreamId, out Http2StreamConnection? owner))
+            {
+                owner.FrameLog.ResetReceived(reset);
+                owner.TakeReset(reset);
+            }
+
+            return;
+        }
+        catch (Http2StreamResetException reset)
+        {
+            _ = openStreams.Remove(reset.StreamId);
+            receiver!.FrameLog.ResetReceived(reset);
+            throw;
+        }
+        catch (Http2ProtocolException error) when (!wasSettingsReceived && error.ErrorCode == Http2ErrorCode.FrameSizeError)
+        {
+            // An HTTP/1.1 reply's first bytes read as a huge frame length; nghttp2 checks the
+            // frame type first and curl gives exit 16 (upstream test1801, BL-3650). Only a
+            // server that closes straight after its reply makes curl's exit 16 or 55 by race.
+            HttpTransferException notHttp2 = new(CurlExitCode.Http2, HttpTransferMessages.Http2SettingsExpected);
+            connectionFailure = ExceptionDispatchInfo.Capture(notHttp2);
+            throw notHttp2;
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            connectionFailure = ExceptionDispatchInfo.Capture(exception);
+            throw;
+        }
+        finally
+        {
+            LogPeerConnectionFrames(wasSettingsReceived, wasGoAwayReceived);
+        }
+
+        await RejectUnlessSettingsCameFirstAsync(wasSettingsReceived, cancellationToken).ConfigureAwait(false);
+        if (frame is null)
+        {
+            return;
+        }
+
+        IReadOnlyList<HeaderField>? fields = await DecodeHeaderBlockAsync(frame, cancellationToken).ConfigureAwait(false);
+        if (frame.Type == Http2FrameType.PushPromise)
+        {
+            await OfferPushAsync(frame, fields!, cancellationToken).ConfigureAwait(false);
+            return;
+        }
+
+        Route(frame, fields);
+    }
+
+    /// <summary>
+    /// Decodes the header block of a HEADERS or PUSH_PROMISE frame, or gives <see langword="null" /> for any
+    /// other frame. A block that does not decode closes the connection with GOAWAY COMPRESSION_ERROR and no
+    /// debug data, as nghttp2 does after a failed inflate (CGR-280), and fails the transfer with exit 16.
+    /// </summary>
+    private async ValueTask<IReadOnlyList<HeaderField>?> DecodeHeaderBlockAsync(Http2StreamFrame frame, CancellationToken cancellationToken)
+    {
+        if (frame.Type is not (Http2FrameType.Headers or Http2FrameType.PushPromise))
+        {
+            return null;
+        }
+
+        try
+        {
+            return decoder.Decode(frame.Content.Span);
+        }
+        catch (HpackDecodingException)
+        {
+            HttpTransferException failure = new(CurlExitCode.Http2, HttpTransferMessages.Http2ShutsDownConnection(Http2ErrorCode.CompressionError));
+            connectionFailure = ExceptionDispatchInfo.Capture(failure);
+            try
+            {
+                await Frames.SendGoAwayAsync(Http2ErrorCode.CompressionError, cancellationToken).ConfigureAwait(false);
+            }
+            catch (IOException)
+            {
+                // The transport is already gone; the compression error is still what the transfer reports.
+            }
+
+            throw failure;
+        }
+    }
+
+    /// <summary>
+    /// Fails the connection when the server's first frame was not its SETTINGS - HEADERS, DATA,
+    /// PING or even a SETTINGS acknowledgement - as nghttp2's preface check does (RFC 9113 3.4,
+    /// CGR-139): curl 8.18.0 sends GOAWAY PROTOCOL_ERROR with the debug data <c>SETTINGS expected</c>
+    /// and exits 16. A peer that closed before any frame is left to the read that sees the close.
+    /// </summary>
+    private async ValueTask RejectUnlessSettingsCameFirstAsync(bool wasSettingsReceived, CancellationToken cancellationToken)
+    {
+        if (wasSettingsReceived || Frames.IsPeerSettingsReceived || Frames.IsClosedByPeer)
+        {
+            return;
+        }
+
+        HttpTransferException notHttp2 = new(CurlExitCode.Http2, HttpTransferMessages.Http2SettingsExpected);
+        connectionFailure = ExceptionDispatchInfo.Capture(notHttp2);
+        try
+        {
+            await Frames.SendGoAwayAsync(Http2ErrorCode.ProtocolError, "SETTINGS expected"u8.ToArray(), cancellationToken).ConfigureAwait(false);
+        }
+        catch (IOException)
+        {
+            // The transport is already gone; the missing SETTINGS is still what the transfer reports.
+        }
+
+        throw notHttp2;
+    }
+
+    /// <summary>
+    /// Offers a PUSH_PROMISE to the push sink of the stream it came on (BL-2516), as curl 8.22.0's
+    /// <c>push_promise</c> offers it to the push callback: a taken push's stream is routed like any
+    /// other, read through the <see cref="Http2PushedResponse" /> the sink was given; a push the sink
+    /// refuses, or one on a stream whose transfer has no sink, is reset with CANCEL. The header block
+    /// was decoded before this either way, so the HPACK context stays in step.
+    /// </summary>
+    private async ValueTask OfferPushAsync(Http2StreamFrame promise, IReadOnlyList<HeaderField> fields, CancellationToken cancellationToken)
+    {
+        if (openStreams.TryGetValue(promise.StreamId, out Http2StreamConnection? parent) && parent.PushSink is { } sink)
+        {
+            Http2StreamConnection pushed = new(this, string.Empty, bodyLength: 0, frameLog: parent.FrameLog);
+            pushed.AdoptPromised(promise.PromisedStreamId);
+            if (sink.TryAcceptPush(PushedHeaderLines(fields), new Http2PushedResponse(pushed)))
+            {
+                openStreams[promise.PromisedStreamId] = pushed;
+                return;
+            }
+        }
+
+        // The frame lock is held here, so the reset goes to the frame layer directly.
+        await Frames.ResetStreamAsync(promise.PromisedStreamId, Http2ErrorCode.Cancel, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Gives a promised request's fields as curl's <c>h2_pushed_hdr</c> list holds them: one
+    /// <c>name:value</c> string per field, in order, made by <c>curl_maprintf("%s:%s", name, value)</c>.
+    /// </summary>
+    private static string[] PushedHeaderLines(IReadOnlyList<HeaderField> fields) =>
+        [.. fields.Select(static field => $"{field.Name}:{field.Value}")];
+
+    /// <summary>
+    /// Logs the server's first SETTINGS and its GOAWAY when the frame just read brought them;
+    /// the frame layer applies both itself, so their arrival shows as a change of its state.
+    /// </summary>
+    private void LogPeerConnectionFrames(bool wasSettingsReceived, bool wasGoAwayReceived)
+    {
+        if (!wasSettingsReceived && Frames.IsPeerSettingsReceived)
+        {
+            connectionLog.SettingsReceived(Frames.PeerSettings);
+            _ = limitSettled.TrySetResult();
+        }
+
+        if (!wasGoAwayReceived && Frames.PeerGoAway is { } goAway)
+        {
+            connectionLog.GoAwayReceived(goAway);
+            connectionInfoLines?.GoAwayReceived(goAway);
+        }
+    }
+
+    private void Route(Http2StreamFrame frame, IReadOnlyList<HeaderField>? fields)
+    {
+        if (!openStreams.TryGetValue(frame.StreamId, out Http2StreamConnection? owner))
+        {
+            return;
+        }
+
+        owner.FrameLog.FrameReceived(frame.Type.ToString().ToUpperInvariant(), frame.StreamId, frame.Content.Length);
+        owner.Take(frame, fields);
+        if (frame.IsEndStream)
+        {
+            _ = openStreams.Remove(frame.StreamId);
+            owner.FrameTrace?.StreamClosed(frame.StreamId);
+        }
+    }
+
+    /// <summary>
+    /// Encodes a header list, first taking a SETTINGS_HEADER_TABLE_SIZE the peer changed since
+    /// the last block, so the block opens with the size update it calls for.
+    /// </summary>
+    private byte[] Encode(IReadOnlyList<HeaderField> fields)
+    {
+        uint headerTableSize = Frames.PeerSettings.HeaderTableSize;
+        if (headerTableSize != peerHeaderTableSize)
+        {
+            encoder.SetPeerMaximumTableSize((int)Math.Min(headerTableSize, int.MaxValue));
+            peerHeaderTableSize = headerTableSize;
+        }
+
+        return encoder.Encode(fields);
+    }
+}

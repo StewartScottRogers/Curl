@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Curl.Extended.Protocol.DnsQuery.UnitTests" />
+    <InternalsVisibleTo Include="Curl.Extension.EncryptedDns.UnitTests" />
+    <InternalsVisibleTo Include="Curl.Extended.Protocol.WebTransport.UnitTests" />
+    <InternalsVisibleTo Include="Curl.Networking.UnitTests" />
+    <InternalsVisibleTo Include="Curl.Quic.UnitTests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\Security\Cryptography\Curl.Cryptography.UnitLibrary\Curl.Cryptography.UnitLibrary.csproj" />
+    <ProjectReference Include="..\..\..\Protocols\Abstractions\Curl.Protocol.Abstractions.UnitLibrary\Curl.Protocol.Abstractions.UnitLibrary.csproj" />
+    <ProjectReference Include="..\..\..\Security\Tls\Curl.Tls.UnitLibrary\Curl.Tls.UnitLibrary.csproj" />
+  </ItemGroup>
+
+</Project>

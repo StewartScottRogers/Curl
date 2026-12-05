@@ -4,9 +4,9 @@ Curl's `signalr://` and `signalrs://` client (`Curl.Extended.Protocol.SignalR.Un
 Core SignalR's specifications at dotnet/aspnetcore `main` (the library cites no tag): `src/SignalR/docs/specs/HubProtocol.md`
 (the JSON encoding), `src/SignalR/docs/specs/TransportProtocols.md` (negotiate and the WebSockets transport) and the
 RFC 6455 client rules the transport relies on (BL-4491). Only requirements that bind a client are rows. The reference
-hub in `Curl.Conformance.Extended.UnitLibrary/SignalR/` answers negotiate and the WebSocket upgrade from the
+hub in `Conformance/Extended/Curl.Conformance.Extended.UnitLibrary/SignalR/` answers negotiate and the WebSocket upgrade from the
 specifications and plays each case's scripted frames; it references no `Curl.Extended.Protocol.*` project. Cases
-listed in `Curl.Conformance.Extended.UnitTests/KnownFailures.txt` fail today and name the task that fixes them.
+listed in `Conformance/Extended/Curl.Conformance.Extended.UnitTests/KnownFailures.txt` fail today and name the task that fixes them.
 
 | ID | Level | Requirement | Covered by |
 |----|:-----:|-------------|------------|

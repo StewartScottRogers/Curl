@@ -245,16 +245,16 @@ jobs:
       # without a global PublishAot, which recompiled every project Curl.Mcp references and
       # made the step 4 to 6 minutes (BL-3512, ADR-1179 amendment).
       - name: Curl.Mcp Integration tests
-        run: dotnet test Curl.Mcp.IntegrationTests -c Release --filter "TestCategory=Integration&FullyQualifiedName!~CurlMcpNativeAotIntegrationTests"
+        run: dotnet test Hosts/Mcp/Curl.Mcp.IntegrationTests -c Release --filter "TestCategory=Integration&FullyQualifiedName!~CurlMcpNativeAotIntegrationTests"
 
       - name: Pack the tool package
         if: matrix.tool
         shell: bash
-        run: dotnet pack Curl.Mcp -c Release -o "$PACKAGES/tool"
+        run: dotnet pack Hosts/Mcp/Curl.Mcp -c Release -o "$PACKAGES/tool"
 
       - name: Pack the runtime package
         shell: bash
-        run: dotnet pack Curl.Mcp -c Release -r "$RID" -o "$PACKAGES/runtime"
+        run: dotnet pack Hosts/Mcp/Curl.Mcp -c Release -r "$RID" -o "$PACKAGES/runtime"
 
       # The tool package carries .mcp/server.json; the runtime package carries its native binary,
       # never Curl.Mcp.dll, and that binary answers initialize and lists its five tools over
@@ -265,8 +265,8 @@ jobs:
           Add-Type -AssemblyName System.IO.Compression.FileSystem
           # The package ID comes from the project, so a rename (BL-5707: Curl.Mcp became
           # Surly.Curl.Mcp) needs no change here; the binary keeps the assembly name Curl.Mcp.
-          $packageId = ([xml](Get-Content -Raw 'Curl.Mcp/Curl.Mcp.csproj')).Project.PropertyGroup.PackageId | Where-Object { $_ } | Select-Object -First 1
-          if (-not $packageId) { throw 'Curl.Mcp/Curl.Mcp.csproj names no PackageId' }
+          $packageId = ([xml](Get-Content -Raw 'Hosts/Mcp/Curl.Mcp/Curl.Mcp.csproj')).Project.PropertyGroup.PackageId | Where-Object { $_ } | Select-Object -First 1
+          if (-not $packageId) { throw 'Hosts/Mcp/Curl.Mcp/Curl.Mcp.csproj names no PackageId' }
           Write-Host "package ID: $packageId"
           $tool = Join-Path $env:PACKAGES 'tool'
           if (Test-Path $tool) {

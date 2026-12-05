@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <!-- LibraryImport generates unsafe marshalling for DarwinFastOpenConnect's connectx (BL-1101). -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\Wire\Http2\Curl.Http2.UnitLibrary\Curl.Http2.UnitLibrary.csproj" />
+    <ProjectReference Include="..\..\..\Security\Kerberos\Curl.Kerberos.UnitLibrary\Curl.Kerberos.UnitLibrary.csproj" />
+    <ProjectReference Include="..\..\..\Protocols\Abstractions\Curl.Protocol.Abstractions.UnitLibrary\Curl.Protocol.Abstractions.UnitLibrary.csproj" />
+    <ProjectReference Include="..\..\..\Wire\Quic\Curl.Quic.UnitLibrary\Curl.Quic.UnitLibrary.csproj" />
+    <ProjectReference Include="..\..\..\Security\Tls\Curl.Tls.UnitLibrary\Curl.Tls.UnitLibrary.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Curl.Conformance.UnitProgram.UnitLibrary" />
+    <InternalsVisibleTo Include="Curl.Networking.UnitTests" />
+    <InternalsVisibleTo Include="Curl.Networking.IntegrationTests" />
+  </ItemGroup>
+
+</Project>

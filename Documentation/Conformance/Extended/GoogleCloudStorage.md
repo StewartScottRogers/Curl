@@ -6,8 +6,8 @@ the request headers, path-style requests to `storage.googleapis.com`, OAuth 2.0 
 `STORAGE_EMULATOR_HOST` endpoint override (BL-4475). V4 HMAC signing is part 2, in
 [GoogleCloudStorage-Signing.md](GoogleCloudStorage-Signing.md) (BL-4476).
 
-The reference endpoint is `Curl.Conformance.Extended.UnitLibrary/GoogleCloudStorage/GcsReferenceServer`; the cases
-are in `Curl.Conformance.Extended.UnitTests/GoogleCloudStorage/`. IDs are `GoogleCloudStorage:XMLAPI-<page>-<n>`, the
+The reference endpoint is `Conformance/Extended/Curl.Conformance.Extended.UnitLibrary/GoogleCloudStorage/GcsReferenceServer`; the cases
+are in `Conformance/Extended/Curl.Conformance.Extended.UnitTests/GoogleCloudStorage/`. IDs are `GoogleCloudStorage:XMLAPI-<page>-<n>`, the
 locator naming the XML API reference page.
 
 | ID | Level | Requirement | Covered by |
@@ -34,4 +34,4 @@ An object download sends `-C <offset>` above 0 as `Range: bytes=<offset>-` and o
 
 ## Request methods
 
-`gs://` sends only the methods its operations need: GET to download or list, and with `-T` PUT. `-X GET` without `-T` and `-X PUT` with it are accepted, since they name what is sent anyway. `-I`/`--head` and every other `-X` (`DELETE`, `HEAD`, `POST`, ...) fail with exit 4 and `gs:// does not support ...` before any connection, so a destructive method is never reported done while a GET was sent instead (ADR-1249, `GcsRequestMethodTests`).
+`gs://` sends only the methods its operations need: GET to download or list, and with `-T` PUT. `-X GET` without `-T` and `-X PUT` with it are accepted, since they name what is sent anyway. `-I`/`--head` and every other `-X` (`DELETE`, `HEAD`, `POST`, ...) fail with exit 4 and `gs:// does not support ...` before any connection, so a destructive method is never reported done while a GET was sent instead (ADR-1249, `GcsRequestMethodTests`). `-d`, `--data-binary`, `-F` and `--json` fail the same way with a message naming `-T`, since no request body is sent (ADR-1533, `GoogleCloudStorageRequestBodyOptionRefusalTests`).

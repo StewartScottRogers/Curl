@@ -57,7 +57,7 @@
 
 .PARAMETER Candidate
     The Curl.Console binary to measure. Default: Get-GapCandidateCurl, the newest
-    Curl.Console/bin/Release build.
+    Hosts/Curl/Curl.Console/bin/Release build.
 
 .PARAMETER Reference
     The reference curl to use instead of Get-GapReferenceCurl's lookup.

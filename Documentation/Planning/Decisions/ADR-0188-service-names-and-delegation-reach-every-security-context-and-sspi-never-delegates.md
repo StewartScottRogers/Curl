@@ -72,3 +72,24 @@ recorder, which has no KDC:
 - **Add the level to `SaslRequest` and `MailRequestOptions` (BL-874).** Rejected for the same
   reason: the SMTP, POP3 and IMAP handlers would each copy a value they never read into every
   request, when the SASL authenticator is already built per group.
+
+## Correction (BL-6273, 2026-12-03)
+
+Decided by Claude under Stewart's delegation. Decision 3, the "SSPI never delegates" title and the
+Context's claim that "the SSPI code never reads" `--delegation` are wrong for the HTTP Negotiate
+route. curl 8.23.0's `lib/vauth/spnego_sspi.c` (the Windows build's `--negotiate`) does read it:
+
+```c
+DWORD sspi_flags = ISC_REQ_CONFIDENTIALITY;
+if(data->set.gssapi_delegation & CURLGSSAPI_DELEGATION_FLAG)
+  sspi_flags |= ISC_REQ_DELEGATE | ISC_REQ_MUTUAL_AUTH;
+```
+
+`--delegation always` is `CURLGSSAPI_DELEGATION_FLAG`; `policy` is `CURLGSSAPI_DELEGATION_POLICY_FLAG`
+and `none` is 0, so those two add neither flag. `krb5_sspi.c` (SASL, SOCKS5) and the NTLM code
+never read the level. `RoutingSecurityContextFactory` now keeps `SecurityDelegation.Always` for SSPI
+Negotiate, asks mutual authentication with it, and clears the level for `none`, `policy` and every
+other mechanism. `SystemSecurityContextFactory` turns `Always` into `TokenImpersonationLevel.Delegation`
+(`ISC_REQ_DELEGATE`) and `MutualAuthentication` into `ISC_REQ_MUTUAL_AUTH`. ADR-1535 holds for every
+other route. Decisions 1, 2 and 4 to 6 stand, and decision 3 stands for `none`, `policy`, SSPI
+Kerberos and SSPI NTLM.

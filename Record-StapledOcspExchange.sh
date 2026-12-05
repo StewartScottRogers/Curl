@@ -37,7 +37,7 @@
 # OPTIONS
 #     --port <n>           The loopback TCP port the s_server listens on. Default 14433.
 #     --reference <path>   The real curl to run. Default curl from the PATH.
-#     --port-curl <path>   The Curl executable to run. Default: the newest Curl.Console/bin/*/*/curl (or curl.exe)
+#     --port-curl <path>   The Curl executable to run. Default: the newest Hosts/Curl/Curl.Console/bin/*/*/curl (or curl.exe)
 #                          beside this script.
 #     --openssl <path>     The openssl used to build the PKI and to serve. Default openssl from the PATH.
 #                          (-Port, -Reference, -PortCurl and -OpenSsl are accepted too, as in the PowerShell script.)
@@ -81,7 +81,7 @@ for tool in "$openssl" "$reference" date mktemp sleep; do
 done
 
 if [ -z "$port_curl" ]; then
-    # The newest curl or curl.exe anywhere under Curl.Console/bin.
+    # The newest curl or curl.exe anywhere under Hosts/Curl/Curl.Console/bin.
     while IFS= read -r candidate; do
         if [ -z "$port_curl" ] || [ "$candidate" -nt "$port_curl" ]; then port_curl="$candidate"; fi
     done <<EOF

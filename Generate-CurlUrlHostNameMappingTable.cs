@@ -1,9 +1,9 @@
-// Generates Curl.Protocol.Abstractions.UnitLibrary/CurlUrlHostNameMappingTable.cs from the Unicode 15.1 data (ADR-0980).
+// Generates Protocols/Abstractions/Curl.Protocol.Abstractions.UnitLibrary/CurlUrlHostNameMappingTable.cs from the Unicode 15.1 data (ADR-0980).
 // Usage: dotnet run Generate-CurlUrlHostNameMappingTable.cs -- <IdnaMappingTable.txt> <UnicodeData.txt> <CompositionExclusions.txt> [output]
 //   The three files are https://www.unicode.org/Public/idna/15.1.0/IdnaMappingTable.txt,
 //   https://www.unicode.org/Public/15.1.0/ucd/UnicodeData.txt and
 //   https://www.unicode.org/Public/15.1.0/ucd/CompositionExclusions.txt.
-// output defaults to Curl.Protocol.Abstractions.UnitLibrary/CurlUrlHostNameMappingTable.cs.
+// output defaults to Protocols/Abstractions/Curl.Protocol.Abstractions.UnitLibrary/CurlUrlHostNameMappingTable.cs.
 // Each table is Base64 of unsigned LEB128 numbers, read back by CurlUrlHostNameMapping.ReadMappings,
 // ReadCombiningClasses and ReadDecompositions.
 using System.Globalization;
@@ -15,7 +15,7 @@ if (args.Length < 3)
     return 2;
 }
 
-string outputPath = args.Length > 3 ? args[3] : Path.Combine("Curl.Protocol.Abstractions.UnitLibrary", "CurlUrlHostNameMappingTable.cs");
+string outputPath = args.Length > 3 ? args[3] : Path.Combine("Protocols", "Abstractions", "Curl.Protocol.Abstractions.UnitLibrary", "CurlUrlHostNameMappingTable.cs");
 var unicodeData = MappingTableGenerator.ReadUnicodeData(args[1]);
 var excluded = MappingTableGenerator.ReadCompositionExclusions(args[2]);
 

@@ -8,7 +8,7 @@ Uncompressed batches are in [Kafka-Records.md](Kafka-Records.md). The client pro
 (`KafkaRecordBatch.Encode` writes attributes 0), so every requirement here is the decoder's.
 
 The cases run against the reference broker's `KafkaFetchApi`, serving a batch written by `KafkaCompressedRecordBatch`
-(`Curl.Conformance.Extended.UnitLibrary/Kafka/Compression/`) with an encoder the test owns and shares nothing with the
+(`Conformance/Extended/Curl.Conformance.Extended.UnitLibrary/Kafka/Compression/`) with an encoder the test owns and shares nothing with the
 client library: gzip through the BCL's `GZipStream`; Snappy and LZ4 through `KafkaReferenceSnappyEncoder` and
 `KafkaReferenceLz4FrameWriter`, greedy encoders written from the format documents (Snappy with every copy written at
 the one offset width a case names); zstd through `KafkaReferenceZstdFrameWriter`, which lays a frame out block by

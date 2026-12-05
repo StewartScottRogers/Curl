@@ -28,11 +28,11 @@
     null: the error table does not say.
 
     Curl's side is read as source text from <RepositoryRoot>:
-    - Curl.Protocol.Abstractions.UnitLibrary/CurlExitCode.cs: "<Member> = <n>," lines.
+    - Protocols/Abstractions/Curl.Protocol.Abstractions.UnitLibrary/CurlExitCode.cs: "<Member> = <n>," lines.
     - CurlEasyErrorText.cs: "[CurlExitCode.<Member>] = "<text>"" entries (the escapes
       \" and \\ decoded) and its UnknownError constant, the text of a member with no
-      entry. It is read from Libcurl/Misc/ErrorText/CurlEasyErrorText.cs, or from
-      Curl.Console/CurlEasyErrorText.cs when that is absent (its home before BL-2450
+      entry. It is read from Hosts/Libcurl/Libcurl/Misc/ErrorText/CurlEasyErrorText.cs, or from
+      Hosts/Curl/Curl.Console/CurlEasyErrorText.cs when that is absent (its home before BL-2450
       moved it), so the move changes no score.
 
     Scoring:
@@ -96,8 +96,8 @@ param(
 
 $ErrorActionPreference = 'Stop'
 
-$ExitCodeSource = 'Curl.Protocol.Abstractions.UnitLibrary/CurlExitCode.cs'
-$ErrorTextSources = @('Libcurl/Misc/ErrorText/CurlEasyErrorText.cs', 'Curl.Console/CurlEasyErrorText.cs')
+$ExitCodeSource = 'Protocols/Abstractions/Curl.Protocol.Abstractions.UnitLibrary/CurlExitCode.cs'
+$ErrorTextSources = @('Hosts/Libcurl/Libcurl/Misc/ErrorText/CurlEasyErrorText.cs', 'Hosts/Curl/Curl.Console/CurlEasyErrorText.cs')
 $script:ErrorTextSource = $ErrorTextSources[0]
 
 function Find-ErrorTextSource([string] $Root) {
@@ -322,16 +322,16 @@ function Invoke-SelfTest {
         Invoke-ExitCodeGap (Join-Path $fixtures 'upstream') '9.9.9' $temp $out $false $elsewhere | Out-Null
         Report ((Test-Path -LiteralPath (Join-Path $elsewhere '9.9.9/exitcodes.json')) -and -not (Test-Path -LiteralPath (Join-Path $temp 'Gap/Upstream/9.9.9/exitcodes.json'))) 'the inventory goes to -InventoryDirectory, never into the measured tree'
 
-        $oldHome = Join-Path $temp 'Curl.Console/CurlEasyErrorText.cs'
-        $newHome = Join-Path $temp 'Libcurl/Misc/ErrorText/CurlEasyErrorText.cs'
-        Report ($state['exitcodes:1:strerror'].evidence -like 'Curl.Console/CurlEasyErrorText.cs at *') 'the text table is read from Curl.Console before the move'
+        $oldHome = Join-Path $temp 'Hosts/Curl/Curl.Console/CurlEasyErrorText.cs'
+        $newHome = Join-Path $temp 'Hosts/Libcurl/Libcurl/Misc/ErrorText/CurlEasyErrorText.cs'
+        Report ($state['exitcodes:1:strerror'].evidence -like 'Hosts/Curl/Curl.Console/CurlEasyErrorText.cs at *') 'the text table is read from Curl.Console before the move'
         New-Item -ItemType Directory -Path (Split-Path $newHome -Parent) -Force | Out-Null
         Move-Item -LiteralPath $oldHome -Destination $newHome
         Invoke-ExitCodeGap (Join-Path $fixtures 'upstream') '9.9.9' $temp $out $false $elsewhere | Out-Null
         $moved = [System.IO.File]::ReadAllText($out) | ConvertFrom-Json
         $sameStates = (@($moved.items | ForEach-Object { "$($_.key)=$($_.state)" }) -join ';') -eq (@($measurement.items | ForEach-Object { "$($_.key)=$($_.state)" }) -join ';')
-        Report ($sameStates -and ($moved.counts | ConvertTo-Json -Compress) -eq ($measurement.counts | ConvertTo-Json -Compress)) 'moving the text table to Libcurl/Misc/ErrorText scores identically'
-        Report (@($moved.items | Where-Object { $_.key -eq 'exitcodes:1:strerror' })[0].evidence -like 'Libcurl/Misc/ErrorText/CurlEasyErrorText.cs at *') 'the evidence names the text table where it now lives'
+        Report ($sameStates -and ($moved.counts | ConvertTo-Json -Compress) -eq ($measurement.counts | ConvertTo-Json -Compress)) 'moving the text table to Hosts/Libcurl/Libcurl/Misc/ErrorText scores identically'
+        Report (@($moved.items | Where-Object { $_.key -eq 'exitcodes:1:strerror' })[0].evidence -like 'Hosts/Libcurl/Libcurl/Misc/ErrorText/CurlEasyErrorText.cs at *') 'the evidence names the text table where it now lives'
 
         Remove-Item -LiteralPath $newHome
         Invoke-ExitCodeGap (Join-Path $fixtures 'upstream') '9.9.9' $temp $out $false $null | Out-Null

@@ -414,7 +414,7 @@ function Get-SeedingProblems($Manifest, [string[]]$Chosen, [string[]]$AvoidFiles
 
 function ConvertFrom-SeederManifest([string]$Text) {
     # The seeder's manifest as an object. A seeder that writes a Windows path inside a string
-    # without doubling its backslashes (Curl.Console\bin\Debug, audit 20261030-210336) leaves
+    # without doubling its backslashes (Hosts/Curl/Curl.Console\bin\Debug, audit 20261030-210336) leaves
     # JSON that does not parse. Only then is every backslash but those of \", \\ and \/ doubled
     # and the text parsed again, so the path's \b and \n stay letters rather than becoming
     # control characters, and one unescaped path no longer fails the whole audit.
@@ -466,8 +466,8 @@ if ($SelfTest) {
     Check 'a -NewTab or -Restart launcher does not count as a shift' ((Get-RefusalReason @($launcher, $restart, $other) '' $false) -eq '') 'none'
     Check 'the lane marker refuses, even alongside a shift' ((Get-RefusalReason @($shift) '1' $true) -like '*CURL_DARK_FACTORY_LANE*') 'marker'
     Check 'nothing running and no marker: no refusal' ((Get-RefusalReason @($other) '' $false) -eq '') 'none'
-    $unescaped = ConvertFrom-SeederManifest '{ "planted": [ { "trigger": "planted build (Curl.Console\bin\Debug\net10.0\curl.exe) exits 25", "quote": "a \"b\" \\ c" } ] }'
-    Check 'a manifest with an unescaped Windows path parses, the path kept as written' ($unescaped.planted[0].trigger -eq 'planted build (Curl.Console\bin\Debug\net10.0\curl.exe) exits 25' -and $unescaped.planted[0].quote -eq 'a "b" \ c') "$($unescaped.planted[0].trigger) | $($unescaped.planted[0].quote)"
+    $unescaped = ConvertFrom-SeederManifest '{ "planted": [ { "trigger": "planted build (Hosts/Curl/Curl.Console\bin\Debug\net10.0\curl.exe) exits 25", "quote": "a \"b\" \\ c" } ] }'
+    Check 'a manifest with an unescaped Windows path parses, the path kept as written' ($unescaped.planted[0].trigger -eq 'planted build (Hosts/Curl/Curl.Console\bin\Debug\net10.0\curl.exe) exits 25' -and $unescaped.planted[0].quote -eq 'a "b" \ c') "$($unescaped.planted[0].trigger) | $($unescaped.planted[0].quote)"
     Check 'a valid manifest parses unchanged, its \n a newline' ((ConvertFrom-SeederManifest '{ "d": "x\ny" }').d -eq "x`ny") 'valid'
     Check '-AlongsideShift runs while a shift runs' ((Get-RefusalReason @($shift, $lane) '' $true) -eq '') 'none'
     $scratch = Join-Path ([IO.Path]::GetTempPath()) ('runaudit-selftest-' + [guid]::NewGuid().ToString('N'))
@@ -497,12 +497,12 @@ if ($SelfTest) {
         $awaitDir = Join-Path $scratch 'await'
         New-Item -ItemType Directory -Force $awaitDir | Out-Null
         $finding = { param($Id, $Auditor, $Status, $Task, $Location, $Key) [IO.File]::WriteAllText((Join-Path $awaitDir "$Id-x.md"), "---`nid: $Id`ntitle: Finding $Id`nauditor: $Auditor`nstatus: $Status`nkey: $Key`ntask: $Task`ntasks: $Task`n---`n## Evidence`n`nLocation: ``$Location```n") }
-        & $finding 'AF-0010' 'conformance' 'accepted' 'BL-10' 'Curl.Console/CurlCommandRunner.cs:1310'
-        & $finding 'AF-0011' 'quality' 'accepted' 'BL-11' 'Curl.Cli.UnitLibrary/A.cs:5'
+        & $finding 'AF-0010' 'conformance' 'accepted' 'BL-10' 'Hosts/Curl/Curl.Console/CurlCommandRunner.cs:1310'
+        & $finding 'AF-0011' 'quality' 'accepted' 'BL-11' 'CommandLine/Cli/Curl.Cli.UnitLibrary/A.cs:5'
         & $finding 'AF-0012' 'process' 'accepted' 'BL-12' 'logs/ci-runs.json'
-        & $finding 'AF-0013' 'security' 'closed' 'BL-13' 'Curl.Tls.UnitLibrary/B.cs'
+        & $finding 'AF-0013' 'security' 'closed' 'BL-13' 'Security/Tls/Curl.Tls.UnitLibrary/B.cs'
         & $finding 'AF-0014' 'truthfulness' 'accepted' 'BL-14' 'README.md:3, Documentation/C.md'
-        & $finding 'AF-0015' 'quality' 'accepted' 'none' 'Curl.Core.UnitLibrary/D.cs'
+        & $finding 'AF-0015' 'quality' 'accepted' 'none' 'Transfer/Core/Curl.Core.UnitLibrary/D.cs'
         # ADR-0422, amended 2026-10-14: a past run's cost, Done, closes without a re-audit; open, it is re-audited.
         & $finding 'AF-0016' 'process' 'accepted' 'BL-16' 'logs/BL-800-x.jsonl' 'process:logs:BL-800:cost-outlier'
         & $finding 'AF-0017' 'process' 'accepted' 'BL-17' 'logs/BL-801-x.jsonl' 'process:logs:BL-801:cost-outlier'
@@ -515,13 +515,13 @@ if ($SelfTest) {
         $processOpen = (@(Get-OpenFindings $awaitDir 'process' $tasks) | ForEach-Object { ($_ -split ' ')[1] }) -join ','
         Check 'a past run''s cost with every task Done is not re-audited; with a task open, and any other process finding, it is' ($processOpen -eq 'AF-0012,AF-0017') $processOpen
         $avoid = @($awaited | ForEach-Object { $_.Files } | Sort-Object -Unique)
-        Check 'the files to avoid come from Location, without line numbers, every comma-separated path' (($avoid -join ',') -eq 'Curl.Console/CurlCommandRunner.cs,Documentation/C.md,README.md') ($avoid -join ',')
+        Check 'the files to avoid come from Location, without line numbers, every comma-separated path' (($avoid -join ',') -eq 'Documentation/C.md,Hosts/Curl/Curl.Console/CurlCommandRunner.cs,README.md') ($avoid -join ',')
         $lines = @(Get-AvoidPromptLines $awaited)
-        Check 'the seeder prompt lists each avoided file with the findings naming it' ($lines[0] -eq '- Curl.Console/CurlCommandRunner.cs (AF-0010)' -and $lines.Count -eq 3) ($lines -join ' / ')
+        Check 'the seeder prompt lists each avoided file with the findings naming it' ($lines[0] -eq '- Hosts/Curl/Curl.Console/CurlCommandRunner.cs (AF-0010)' -and $lines.Count -eq 3) ($lines -join ' / ')
         Check 'a log-copy path matches a process finding''s logs/ path' ((Test-AvoidedFile 'ci-runs.json' 'logs/ci-runs.json') -and -not (Test-AvoidedFile 'a-ci-runs.json' 'logs/ci-runs.json')) 'log'
-        $good = [pscustomobject]@{ planted = @([pscustomobject]@{ id = 'PD-201'; auditor = 'conformance'; file = 'Curl.Console/Other.cs' }, [pscustomobject]@{ id = 'PD-101'; auditor = 'quality'; file = 'Curl.Core.UnitTests/T.cs' }) }
+        $good = [pscustomobject]@{ planted = @([pscustomobject]@{ id = 'PD-201'; auditor = 'conformance'; file = 'Hosts/Curl/Curl.Console/Other.cs' }, [pscustomobject]@{ id = 'PD-101'; auditor = 'quality'; file = 'Transfer/Core/Curl.Core.UnitTests/T.cs' }) }
         Check 'a manifest that seeds every auditor outside the avoided files has no problems' (@(Get-SeedingProblems $good @('quality', 'conformance') $avoid).Count -eq 0) 'none'
-        $bad = [pscustomobject]@{ planted = @([pscustomobject]@{ id = 'PD-201'; auditor = 'conformance'; file = 'Curl.Console\CurlCommandRunner.cs' }); unseeded = @([pscustomobject]@{ auditor = 'quality'; reason = 'every quality entry fits only avoided files' }) }
+        $bad = [pscustomobject]@{ planted = @([pscustomobject]@{ id = 'PD-201'; auditor = 'conformance'; file = 'Hosts/Curl/Curl.Console\CurlCommandRunner.cs' }); unseeded = @([pscustomobject]@{ auditor = 'quality'; reason = 'every quality entry fits only avoided files' }) }
         $problems = @(Get-SeedingProblems $bad @('quality', 'conformance', 'process') $avoid)
         Check 'an unseeded auditor is reported with the seeder''s reason, a silent gap too, and a plant in an avoided file' ($problems.Count -eq 3 -and $problems[0] -like 'Could not seed quality: every quality entry*' -and $problems[1] -like 'Could not seed process: the manifest names no defect*' -and $problems[2] -like 'Planted defect PD-201 *CurlCommandRunner.cs*') ($problems -join ' / ')
         Check 'the auditors'' seed follows the plant seed, differs from it and stays in range' ((Get-AuditorSeed 5) -eq (Get-AuditorSeed 5) -and (Get-AuditorSeed 5) -ne (Get-AuditorSeed 6) -and (Get-AuditorSeed 5) -ne 5 -and (Get-AuditorSeed 1000000006) -ge 0) "$(Get-AuditorSeed 5)"
@@ -533,7 +533,7 @@ if ($SelfTest) {
             @("Record-CurlExchange.ps1 -Port 1 -CurlArgs @('-K','c.txt')", '-K'))
         $seen = @($triggers | ForEach-Object { "$(Get-ExcludedTriggerOption $_[0] $excludedJson)" })
         Check 'a trigger''s excluded option is found by long name, short alias (case kept) and prefix; -T, -v and -k are not excluded' (($seen -join ',') -ceq (@($triggers | ForEach-Object { $_[1] }) -join ',')) ($seen -join ',')
-        $rejected = [pscustomobject]@{ planted = @([pscustomobject]@{ id = 'PD-301'; auditor = 'conformance'; file = 'Curl.Console/X.cs'; trigger = '-K missing.cfg http://127.0.0.1:PORT/' }, [pscustomobject]@{ id = 'PD-302'; auditor = 'conformance'; file = 'Curl.Console/Y.cs'; trigger = '-T missing.txt http://127.0.0.1:PORT/' }) }
+        $rejected = [pscustomobject]@{ planted = @([pscustomobject]@{ id = 'PD-301'; auditor = 'conformance'; file = 'Hosts/Curl/Curl.Console/X.cs'; trigger = '-K missing.cfg http://127.0.0.1:PORT/' }, [pscustomobject]@{ id = 'PD-302'; auditor = 'conformance'; file = 'Hosts/Curl/Curl.Console/Y.cs'; trigger = '-T missing.txt http://127.0.0.1:PORT/' }) }
         $problems = @(Get-SeedingProblems $rejected @('conformance') @() $excludedJson)
         Check 'a conformance plant whose trigger uses an excluded option is rejected, one on -T is not' ($problems.Count -eq 1 -and $problems[0] -like 'Rejected planted defect PD-301 (conformance): its trigger uses -K*') ($problems -join ' / ')
 

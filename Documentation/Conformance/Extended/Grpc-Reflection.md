@@ -7,8 +7,8 @@ measured against protobuf's "ProtoJSON Format" (<https://protobuf.dev/programmin
 "is" emitted and "is accepted", not with RFC 2119 words; this matrix reads each such rule as a MUST and keeps SHOULD
 where the guide says "should". Part 1, the request and the unary call, is [Grpc.md](Grpc.md).
 
-The cases are `GrpcReflectionCases`, `GrpcProtoJsonCases` and `GrpcProtoJsonWellKnownCases` in `Curl.Conformance.Extended.UnitTests/Grpc/Reflection/`.
-They run against `GrpcReferenceServer` with `GrpcReflectionService` (`Curl.Conformance.Extended.UnitLibrary/Grpc/Reflection/`),
+The cases are `GrpcReflectionCases`, `GrpcProtoJsonCases` and `GrpcProtoJsonWellKnownCases` in `Conformance/Extended/Curl.Conformance.Extended.UnitTests/Grpc/Reflection/`.
+They run against `GrpcReferenceServer` with `GrpcReflectionService` (`Conformance/Extended/Curl.Conformance.Extended.UnitLibrary/Grpc/Reflection/`),
 which serves serialized `FileDescriptorProto`s the cases write by hand. The reference server sends one reply per call,
 so the reflection service answers the whole stream once the first request arrives: the requested file, then the
 `file_by_filename` answers a client asks for next; the cases assert the requests curl actually sent from the recorded

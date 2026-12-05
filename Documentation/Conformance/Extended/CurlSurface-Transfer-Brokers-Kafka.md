@@ -2,7 +2,7 @@
 
 curl's generic transfer options (`-v`, `-o`, `-O`, `-w`, `--fail`, `--fail-with-body`, `-m`) for `kafka` and `kafkas`,
 run through the real curl command line in process against `KafkaReferenceBroker`
-(`Curl.Conformance.Extended.UnitTests/CurlSurface/Transfer/Brokers/Kafka/`, one case file per scheme and the shared
+(`Conformance/Extended/Curl.Conformance.Extended.UnitTests/CurlSurface/Transfer/Brokers/Kafka/`, one case file per scheme and the shared
 checks in `KafkaTransferChecks`). Each answered transfer consumes partition 0 of topic `orders`, two records `a` and
 `b`, to its high watermark, writing each value and a line feed (ADR-1076); `kafkas` runs over the harness's TLS route
 with a self-signed certificate and `-k`. Expected values come from curl's manual page for curl 8.22.0

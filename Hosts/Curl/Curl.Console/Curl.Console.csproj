@@ -1,0 +1,162 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <!-- Drops onto PATH as curl.exe, so scripts cannot tell the difference. -->
+    <AssemblyName>curl</AssemblyName>
+    <RootNamespace>Curl.Console</RootNamespace>
+    <!--
+      Native ahead-of-time is the shipping configuration and the default, so
+      `dotnet publish` produces the binary that ships rather than one that only
+      resembles it. `dotnet build` and `dotnet test` are unaffected - PublishAot
+      only takes effect on publish.
+
+      It needs the MSVC linker from the "Desktop development with C++" workload,
+      and it needs vswhere.exe on PATH to find it. Without vswhere the link step
+      fails with MSB3073 and a confusing "'vswhere.exe' is not recognized", so add
+      it once per shell or machine:
+          C:\Program Files (x86)\Microsoft Visual Studio\Installer
+      A machine that genuinely cannot link native code opts out per publish:
+          dotnet publish Curl.Console -c Release -p:PublishAot=false
+      IsAotCompatible stays on for every production project and is checked by the
+      VerifyAotCompatibility target in Directory.Build.props, so incompatible code
+      is caught at build time rather than here.
+    -->
+    <PublishAot Condition=" '$(PublishAot)' == '' ">true</PublishAot>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <!--
+      A smaller native binary costs less to scan on each launch under Windows Defender's
+      on-access scanning (AF-0048). Together these take curl.exe from 17.0 MB to 13.7 MB;
+      the hand-built crypto and a loopback TLS GET stay within 5% of their speed, and
+      curl never prints a stack trace, so no output changes (BL-1749, ADR-0434).
+    -->
+    <OptimizationPreference>Size</OptimizationPreference>
+    <StackTraceSupport>false</StackTraceSupport>
+    <!-- The source-generated LibraryImport marshalling of NativeExtendedAttributeWriter (ADR-0320). -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+
+  <!--
+    A multi-driven transfer's thread-pool thread blocks on a task until a perform runs its callback, and the pool adds
+    a thread for such a wait (cooperative blocking) only while the GC's memory load is below its high-memory
+    threshold; above it, only the half-second starvation check adds threads, so a transfer could stall (BL-6299,
+    ADR-1539). This host lets the pool add them at any memory load. Native AOT bakes the option into the binary.
+  -->
+  <ItemGroup>
+    <RuntimeHostConfigurationOption Include="System.Threading.ThreadPool.Blocking.IgnoreMemoryUsage" Value="true" />
+  </ItemGroup>
+
+  <!--
+    Packed as a .NET tool, the shape of Curl.Mcp's package (BL-6078, ADR-1464): `dnx Surly.Curl`
+    runs it, and `dotnet tool install -g Surly.Curl` puts `curl` on PATH. One package per runtime
+    identifier holds the native-AOT curl, so the tool needs no .NET runtime of its own to run it.
+    AOT cannot cross-compile between operating systems, so a plain `dotnet pack` makes only the
+    tool package, and each runtime package needs `dotnet pack -r <rid>` on its own OS, as
+    release.yml's pack-tool job does.
+  -->
+  <PropertyGroup>
+    <PackAsTool>true</PackAsTool>
+    <ToolCommandName>curl</ToolCommandName>
+    <RuntimeIdentifiers>win-x64;win-arm64;linux-x64;linux-arm64;osx-arm64;osx-x64</RuntimeIdentifiers>
+    <PackageId>Surly.Curl</PackageId>
+    <Version>0.2.0</Version>
+    <Authors>Stewart Scott Rogers</Authors>
+    <Description>A complete managed C# reimplementation of curl and libcurl for .NET 10: no native libcurl, native-AOT ready, behaves like curl 8.23.0. The curl command-line tool as a .NET tool: the same options, exit codes and output bytes as curl, run with dnx or installed as the command curl.</Description>
+    <PackageTags>curl; cli; command-line; tool; http; managed; reimplementation; no-native; aot</PackageTags>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <Title>Surly Curl command-line tool</Title>
+    <!-- The curl licence text itself: nuget.org refuses the SPDX expression "curl" (not OSI or FSF approved). -->
+    <PackageLicenseFile>LICENSE.txt</PackageLicenseFile>
+    <PackageIcon>SurlyIcon.png</PackageIcon>
+    <Copyright>Copyright (c) 2026, Stewart Scott Rogers, and many contributors.</Copyright>
+    <PackageProjectUrl>https://github.com/StewartScottRogers/Curl</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/StewartScottRogers/Curl</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+    <!-- A runtime package carries the native binary alone: no symbols or XML documentation to download. -->
+    <CopyOutputSymbolsToPublishDirectory>false</CopyOutputSymbolsToPublishDirectory>
+    <PublishDocumentationFiles>false</PublishDocumentationFiles>
+    <PublishReferencesDocumentationFiles>false</PublishReferencesDocumentationFiles>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <None Include="README.md" Pack="true" PackagePath="/" />
+    <None Include="..\..\..\LICENSE.txt" Pack="true" PackagePath="/" Visible="false" />
+    <None Include="..\..\..\SurlyIcon.png" Pack="true" PackagePath="/" Visible="false" />
+  </ItemGroup>
+
+  <!--
+    ILC links the runtime's COM calls (CoCreateGuid, CoInitializeEx, CoWaitForMultipleHandles
+    and four more) against ole32.lib, and ole32.dll statically imports user32 and gdi32, which
+    load gdi32full, win32u and imm32 too: about 1.1 MB of working set real curl.exe never maps.
+    mincore.lib binds the same functions to the api-ms-win-core-com API sets, which combase.dll
+    serves without user32 (BL-1290, ADR-0402). The link step reads @(LinkerArg), which
+    SetupOSSpecificProps has already built from @(SdkNativeLibrary), so the swap is made there.
+  -->
+  <Target Name="LinkComThroughApiSetsNotOle32"
+          AfterTargets="SetupOSSpecificProps"
+          Condition=" $(RuntimeIdentifier.StartsWith('win')) ">
+    <ItemGroup>
+      <LinkerArg Remove="&quot;ole32.lib&quot;" />
+      <LinkerArg Include="&quot;mincore.lib&quot;" />
+    </ItemGroup>
+  </Target>
+
+  <!--
+    ILC imports ncrypt, Secur32, ADVAPI32, CRYPT32 and IPHLPAPI statically, so Windows maps them
+    (and NTASN1, msvcrt and more behind them) at startup even for a plain http:// GET, which calls
+    none of them: about 0.9 MB of peak working set. Delay-loading maps each one on its first call
+    instead - a TLS handshake, Negotiate, an interface lookup (BL-1682, AF-0063, ADR-0431).
+  -->
+  <Target Name="DelayLoadDllsPlainTransfersNeverCall"
+          AfterTargets="SetupOSSpecificProps"
+          Condition=" $(RuntimeIdentifier.StartsWith('win')) ">
+    <ItemGroup>
+      <LinkerArg Include="delayimp.lib" />
+      <LinkerArg Include="/DELAYLOAD:ncrypt.dll;/DELAYLOAD:Secur32.dll;/DELAYLOAD:ADVAPI32.dll;/DELAYLOAD:CRYPT32.dll;/DELAYLOAD:IPHLPAPI.DLL" />
+    </ItemGroup>
+  </Target>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Curl.Console.IntegrationTests" />
+    <InternalsVisibleTo Include="Curl.Console.UnitTests" />
+    <InternalsVisibleTo Include="Curl.Conformance.UnitTests" />
+    <InternalsVisibleTo Include="Curl.Conformance.Extended.UnitTests" />
+    <InternalsVisibleTo Include="Curl.Extension.WireGuard.UnitTests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\Api\Curl.Api.UnitLibrary\Curl.Api.UnitLibrary.csproj" />
+    <ProjectReference Include="..\..\..\Security\Authentication\Curl.Authentication.UnitLibrary\Curl.Authentication.UnitLibrary.csproj" />
+    <ProjectReference Include="..\..\..\CommandLine\Cli\Curl.Cli.UnitLibrary\Curl.Cli.UnitLibrary.csproj" />
+    <ProjectReference Include="..\..\..\Transfer\Cookies\Curl.Cookies.UnitLibrary\Curl.Cookies.UnitLibrary.csproj" />
+    <ProjectReference Include="..\..\..\Transfer\Core\Curl.Core.UnitLibrary\Curl.Core.UnitLibrary.csproj" />
+    <ProjectReference Include="..\..\..\Security\HttpMessageSignatures\Curl.HttpMessageSignatures.UnitLibrary\Curl.HttpMessageSignatures.UnitLibrary.csproj" />
+    <ProjectReference Include="..\..\..\Transfer\Networking\Curl.Networking.UnitLibrary\Curl.Networking.UnitLibrary.csproj" />
+    <ProjectReference Include="..\..\..\CommandLine\Output\Curl.Output.UnitLibrary\Curl.Output.UnitLibrary.csproj" />
+    <ProjectReference Include="..\..\..\Protocols\Abstractions\Curl.Protocol.Abstractions.UnitLibrary\Curl.Protocol.Abstractions.UnitLibrary.csproj" />
+    <ProjectReference Include="..\..\..\Original\Protocols\Dict\Curl.Original.Protocol.Dict.UnitLibrary\Curl.Original.Protocol.Dict.UnitLibrary.csproj" />
+    <ProjectReference Include="..\..\..\Original\Protocols\File\Curl.Original.Protocol.File.UnitLibrary\Curl.Original.Protocol.File.UnitLibrary.csproj" />
+    <ProjectReference Include="..\..\..\Original\Protocols\Ftp\Curl.Original.Protocol.Ftp.UnitLibrary\Curl.Original.Protocol.Ftp.UnitLibrary.csproj" />
+    <ProjectReference Include="..\..\..\Original\Protocols\Gopher\Curl.Original.Protocol.Gopher.UnitLibrary\Curl.Original.Protocol.Gopher.UnitLibrary.csproj" />
+    <ProjectReference Include="..\..\..\Original\Protocols\Http\Curl.Original.Protocol.Http.UnitLibrary\Curl.Original.Protocol.Http.UnitLibrary.csproj" />
+    <ProjectReference Include="..\..\..\Original\Protocols\Imap\Curl.Original.Protocol.Imap.UnitLibrary\Curl.Original.Protocol.Imap.UnitLibrary.csproj" />
+    <ProjectReference Include="..\..\..\Original\Protocols\Ldap\Curl.Original.Protocol.Ldap.UnitLibrary\Curl.Original.Protocol.Ldap.UnitLibrary.csproj" />
+    <ProjectReference Include="..\..\..\Original\Protocols\Mqtt\Curl.Original.Protocol.Mqtt.UnitLibrary\Curl.Original.Protocol.Mqtt.UnitLibrary.csproj" />
+    <ProjectReference Include="..\..\..\Original\Protocols\Pop3\Curl.Original.Protocol.Pop3.UnitLibrary\Curl.Original.Protocol.Pop3.UnitLibrary.csproj" />
+    <ProjectReference Include="..\..\..\Original\Protocols\Rtsp\Curl.Original.Protocol.Rtsp.UnitLibrary\Curl.Original.Protocol.Rtsp.UnitLibrary.csproj" />
+    <ProjectReference Include="..\..\..\Original\Protocols\Smtp\Curl.Original.Protocol.Smtp.UnitLibrary\Curl.Original.Protocol.Smtp.UnitLibrary.csproj" />
+    <ProjectReference Include="..\..\..\Original\Protocols\Ssh\Curl.Original.Protocol.Ssh.UnitLibrary\Curl.Original.Protocol.Ssh.UnitLibrary.csproj" />
+    <ProjectReference Include="..\..\..\Original\Protocols\Telnet\Curl.Original.Protocol.Telnet.UnitLibrary\Curl.Original.Protocol.Telnet.UnitLibrary.csproj" />
+    <ProjectReference Include="..\..\..\Original\Protocols\Tftp\Curl.Original.Protocol.Tftp.UnitLibrary\Curl.Original.Protocol.Tftp.UnitLibrary.csproj" />
+    <ProjectReference Include="..\..\..\Original\Protocols\Ws\Curl.Original.Protocol.Ws.UnitLibrary\Curl.Original.Protocol.Ws.UnitLibrary.csproj" />
+    <!-- Libcurl's CurlEasyErrorText is curl_easy_strerror's table, which the tool prints too (BL-2450). -->
+    <ProjectReference Include="..\..\Libcurl\Libcurl\Libcurl.csproj" />
+    <!-- The extensions' handlers, which the tool passes to the engine (ADR-0999). -->
+    <ProjectReference Include="..\..\..\Extended\Composition\Curl.Extension.Composition.UnitLibrary\Curl.Extension.Composition.UnitLibrary.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Curl.WebSocket" />
+  </ItemGroup>
+
+</Project>

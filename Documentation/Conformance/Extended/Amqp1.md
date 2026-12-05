@@ -5,7 +5,7 @@ negotiation and protocol headers of Part 2 section 2.2, the SASL layer of Part 5
 connection, session, link attach and detach, and error requirements of Part 2 sections 2.3 to 2.6 and 2.8 (BL-4528).
 Transfer, flow, disposition and the message format are measured in [Amqp1-Messaging.md](Amqp1-Messaging.md) (BL-4467). The encodings of Part 1 sections 1.3 to 1.6 that curl reads are measured by `Amqp1EncodingWidthCases` (BL-4529): the widest forms, the forms that skip the zero-width shortcuts, list32 around small values, symbolic descriptors and a single symbol where a field is multiple, written by the container's `BodyEncoding`.
 
-The cases run against `Amqp1ReferenceContainer` (`Curl.Conformance.Extended.UnitLibrary/Amqp1/`), which implements
+The cases run against `Amqp1ReferenceContainer` (`Conformance/Extended/Curl.Conformance.Extended.UnitLibrary/Amqp1/`), which implements
 the type system, framing, SASL and open, begin, attach, detach, end and close from the specification. Its default link
 behaviour, `Amqp1ReferenceLinkRefusal`, refuses each link with a detach carrying amqp:not-found, so a run that gets
 past attach ends with exit 78. The connection and link cases instead use their own link behaviours, written in the case files: one

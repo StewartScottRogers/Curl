@@ -5,10 +5,10 @@ Curl's `gs://` client (`Curl.Extended.Protocol.GoogleCloudStorage.UnitLibrary`) 
 (cloud.google.com/storage/docs/authentication/signatures, with its canonical-requests page) in the `Authorization`
 header form (BL-4476). Part 1, the XML API itself, is [GoogleCloudStorage.md](GoogleCloudStorage.md).
 
-The verifier is `Curl.Conformance.Extended.UnitLibrary/GoogleCloudStorage/Signing/GcsV4HmacReferenceAuthorizer`,
+The verifier is `Conformance/Extended/Curl.Conformance.Extended.UnitLibrary/GoogleCloudStorage/Signing/GcsV4HmacReferenceAuthorizer`,
 written from the documentation with BCL `HMACSHA256` and `SHA256`, never from the client's `Signing/` code, and pinned
 by a vector computed by hand from the documented steps (`GcsV4HmacReferenceAuthorizerTests`). The cases are in
-`Curl.Conformance.Extended.UnitTests/GoogleCloudStorage/Signing/` and run at a fixed clock, 2026-11-02 10:30:00 UTC.
+`Conformance/Extended/Curl.Conformance.Extended.UnitTests/GoogleCloudStorage/Signing/` and run at a fixed clock, 2026-11-02 10:30:00 UTC.
 IDs are `GoogleCloudStorage:V4Signing-<step>-<n>`.
 
 | ID | Level | Requirement | Covered by |

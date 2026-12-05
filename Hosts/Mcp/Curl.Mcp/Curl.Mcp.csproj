@@ -1,0 +1,78 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>Curl.Mcp</RootNamespace>
+    <InvariantGlobalization>true</InvariantGlobalization>
+  </PropertyGroup>
+
+  <!--
+    A multi-driven transfer's thread-pool thread blocks on a task until a perform runs its callback, and the pool adds
+    a thread for such a wait (cooperative blocking) only while the GC's memory load is below its high-memory
+    threshold; above it, only the half-second starvation check adds threads, so a transfer could stall (BL-6299,
+    ADR-1539). This host lets the pool add them at any memory load. Native AOT bakes the option into the binary.
+  -->
+  <ItemGroup>
+    <RuntimeHostConfigurationOption Include="System.Threading.ThreadPool.Blocking.IgnoreMemoryUsage" Value="true" />
+  </ItemGroup>
+
+  <!--
+    Packed as an MCP server the way Microsoft's mcpserver template does it (BL-2388): a .NET
+    tool package of PackageType McpServer that `dnx Surly.Curl.Mcp` runs, one self-contained package
+    per runtime identifier, with .mcp/server.json for the MCP registry. Its version is the
+    version in .mcp/server.json; Curl.Mcp.UnitTests holds the two equal.
+  -->
+  <PropertyGroup>
+    <PackAsTool>true</PackAsTool>
+    <PackageType>McpServer</PackageType>
+    <ToolCommandName>curl-mcp</ToolCommandName>
+    <RuntimeIdentifiers>win-x64;win-arm64;linux-x64;linux-arm64;osx-arm64;osx-x64</RuntimeIdentifiers>
+    <PublishSelfContained>true</PublishSelfContained>
+    <!--
+      Every Curl.Mcp package is native AOT (ADR-0621, BL-2517). AOT cannot cross-compile between operating
+      systems, so a plain `dotnet pack` makes only the tool package, and each runtime package needs
+      `dotnet pack -r <rid>` on its own OS, as ci.yml's mcp-pack and release.yml's pack-mcp jobs do.
+    -->
+    <PublishAot>true</PublishAot>
+    <!-- Curl.Console is referenced as a library for its InProcessCurl, never run as its own executable. -->
+    <ValidateExecutableReferencesMatchSelfContained>false</ValidateExecutableReferencesMatchSelfContained>
+    <PackageId>Surly.Curl.Mcp</PackageId>
+    <Version>0.1.0</Version>
+    <Authors>Stewart Scott Rogers</Authors>
+    <Description>A complete managed C# reimplementation of curl and libcurl for .NET 10: no native libcurl, native-AOT ready, behaves like curl 8.23.0. An MCP server that runs curl for AI agents: Curl, the drop-in C# replacement for the curl command-line tool, served over standard input and output.</Description>
+    <PackageTags>AI; MCP; server; stdio; curl; managed; reimplementation; no-native; aot</PackageTags>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <Title>Surly Curl MCP server</Title>
+    <!-- The curl licence text itself: nuget.org refuses the SPDX expression "curl" (not OSI or FSF approved). -->
+    <PackageLicenseFile>LICENSE.txt</PackageLicenseFile>
+    <PackageIcon>SurlyIcon.png</PackageIcon>
+    <Copyright>Copyright (c) 2026, Stewart Scott Rogers, and many contributors.</Copyright>
+    <PackageProjectUrl>https://github.com/StewartScottRogers/Curl</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/StewartScottRogers/Curl</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <None Include=".mcp\server.json" Pack="true" PackagePath="/.mcp/" />
+    <None Include="README.md" Pack="true" PackagePath="/" />
+    <None Include="..\..\..\LICENSE.txt" Pack="true" PackagePath="/" Visible="false" />
+    <None Include="..\..\..\SurlyIcon.png" Pack="true" PackagePath="/" Visible="false" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Curl.Conformance.Extended.UnitTests" />
+    <InternalsVisibleTo Include="Curl.Mcp.IntegrationTests" />
+    <InternalsVisibleTo Include="Curl.Mcp.UnitTests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- For its public InProcessCurl, which the curl tool's runner adapter calls (BL-2382). -->
+    <!-- Built runtime-agnostic, as a library, so each per-runtime pack needs no restore of it for that runtime. -->
+    <ProjectReference Include="..\..\Curl\Curl.Console\Curl.Console.csproj" GlobalPropertiesToRemove="RuntimeIdentifier;SelfContained" />
+    <!-- The extensions' handlers, which the host passes to its engine (ADR-0999, ADR-1071). -->
+    <ProjectReference Include="..\..\..\Extended\Composition\Curl.Extension.Composition.UnitLibrary\Curl.Extension.Composition.UnitLibrary.csproj" />
+    <ProjectReference Include="..\Curl.Mcp.Protocol.UnitLibrary\Curl.Mcp.Protocol.UnitLibrary.csproj" />
+    <ProjectReference Include="..\Curl.Mcp.UnitLibrary\Curl.Mcp.UnitLibrary.csproj" />
+  </ItemGroup>
+
+</Project>

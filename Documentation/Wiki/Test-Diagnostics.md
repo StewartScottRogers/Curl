@@ -66,4 +66,4 @@ shows whether a test wrote its diagnostics. `BYTES` and `PHASE` lines are not co
 - Per-test state lives in the test's own `TestContext.Properties`; tests run in parallel
   at method level, so nothing static is mutable.
 - Never wait for real time to test timing: the helper takes a `TimeProvider`, and its
-  own tests (`Curl.Core.UnitTests/TestDiagnosticsTests.cs`) use `FakeTimeProvider`.
+  own tests (`Transfer/Core/Curl.Core.UnitTests/TestDiagnosticsTests.cs`) use `FakeTimeProvider`.

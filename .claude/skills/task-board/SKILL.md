@@ -60,7 +60,7 @@ appends to it, so hand-written entries go there too, never above it.
   (`Curl.Protocol.Abstractions.UnitLibrary`) touches it and so runs apart from every
   protocol task, which is the intent: contracts land first, then the protocols fan out.
   Shared list files are the one exception: the upstream case ratchet,
-  `Curl.Conformance.UnitTests/PassingUpstreamCases.txt`, plus every path listed in
+  `Conformance/Harness/Curl.Conformance.UnitTests/PassingUpstreamCases.txt`, plus every path listed in
   `Tasks/SharedListFiles.txt` (repo-relative, forward slashes, one per line, `#` comments;
   a `*` matches any characters except `/`, e.g. `Project/Table.*.cs`). List such a file in
   `touches` when the task adds or removes lines, but it makes no overlap, so tasks that each

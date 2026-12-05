@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Curl.Conformance.Extended.UnitTests" />
+    <InternalsVisibleTo Include="Curl.Mcp.UnitTests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\Api\Curl.Api.UnitLibrary\Curl.Api.UnitLibrary.csproj" />
+    <ProjectReference Include="..\..\..\CommandLine\Cli\Curl.Cli.UnitLibrary\Curl.Cli.UnitLibrary.csproj" />
+  </ItemGroup>
+
+</Project>

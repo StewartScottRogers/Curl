@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <PackageReference Include="MSTest" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Microsoft.VisualStudio.TestTools.UnitTesting" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\Security\Authentication\Curl.Authentication.UnitLibrary\Curl.Authentication.UnitLibrary.csproj" />
+    <ProjectReference Include="..\Curl.Networking.UnitLibrary\Curl.Networking.UnitLibrary.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The NTLM and Negotiate contexts the proxy tunnel tests script (BL-604), shared, not copied. -->
+    <Compile Include="..\..\..\Original\Protocols\Http\Curl.Original.Protocol.Http.UnitTests\Fakes\ScriptedTokenSource.cs" Link="Fakes\ScriptedTokenSource.cs" />
+  </ItemGroup>
+
+</Project>

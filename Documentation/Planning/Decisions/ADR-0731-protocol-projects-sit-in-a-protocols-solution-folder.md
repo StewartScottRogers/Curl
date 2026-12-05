@@ -1,6 +1,6 @@
 # ADR-0731 — Protocol projects sit in a Protocols solution folder, one folder per protocol
 
-- Status: Accepted
+- Status: Accepted; its flat-disk rule superseded by ADR-1540 (2026-12-04), which puts each project on disk under its solution-folder path
 - Date: 2026-10-21
 - Task: BL-2963
 - Asked for by Stewart (2026-10-21); the details decided by Claude under Stewart's delegation.

@@ -4,32 +4,36 @@ description: Add a new C# project (and its matching test project) to the Curl so
 ---
 # Add a project to the Curl solution
 
-Layout is flat: every project is a directory immediately under the repository root.
-There is no `src/` and no `tests/` — do not create them.
+Every project sits on disk at the path of its `Curl.slnx` solution folder, its full name kept
+as its own folder (ADR-1540): `Transfer/Core/Curl.Core.UnitLibrary`,
+`Original/Protocols/Ftp/Curl.Original.Protocol.Ftp.UnitLibrary`. A project and its tests share
+one area folder. There is no `src/` and no `tests/` — do not create them.
 
 1. Confirm the name and template. Libraries are `Curl.<Area>.UnitLibrary` (curl's own protocols
    `Curl.Original.Protocol.<Name>.UnitLibrary`, ADR-1176); the template is `classlib` unless it is the
    `Curl.Console` executable. Ask if unclear.
-2. If no solution file exists at the repository root, create one:
-   `dotnet new sln --name Curl --format slnx`
-3. Create the production project at the root:
-   `dotnet new classlib --name Curl.<Area>.UnitLibrary --output Curl.<Area>.UnitLibrary --framework net10.0`
+2. Pick the folder: `<Group>/<Area>` for a new area, under the group it belongs to (Hosts,
+   CommandLine, Transfer, Wire or Security; see CLAUDE.md, ADR-0731);
+   `Original/Protocols/<Name>` for one of curl's protocols; `Conformance/<Part>` for a conformance
+   part; `Extended/Features/<Name>` or `Extended/Protocols/<Name>` for an extension (CLAUDE.md
+   "Extensions"). Call it `<Folder>` below.
+3. Create the production project in it:
+   `dotnet new classlib --name Curl.<Area>.UnitLibrary --output <Folder>/Curl.<Area>.UnitLibrary --framework net10.0`
 4. Create the matching test project beside it:
-   `dotnet new mstest --name Curl.<Area>.UnitTests --output Curl.<Area>.UnitTests --framework net10.0`
-5. Add both to the solution in a folder for the area, under the group it belongs to
-   (Hosts, CommandLine, Transfer, Wire or Security; see CLAUDE.md, ADR-0731):
-   `dotnet sln Curl.slnx add --solution-folder <Group>/<Area> Curl.<Area>.UnitLibrary Curl.<Area>.UnitTests`.
-   A protocol goes in its own folder under `Original/Protocols`:
-   `dotnet sln Curl.slnx add --solution-folder Original/Protocols/<Name> Curl.Original.Protocol.<Name>.UnitLibrary Curl.Original.Protocol.<Name>.UnitTests`.
-   A conformance part goes in its folder under `Conformance` the same way:
-   `dotnet sln Curl.slnx add --solution-folder Conformance/<Part> Curl.Conformance.<Part>.UnitLibrary Curl.Conformance.<Part>.UnitTests`
+   `dotnet new mstest --name Curl.<Area>.UnitTests --output <Folder>/Curl.<Area>.UnitTests --framework net10.0`
+5. Add both to the solution in the solution folder of the same path:
+   `dotnet sln Curl.slnx add --solution-folder <Folder> <Folder>/Curl.<Area>.UnitLibrary <Folder>/Curl.<Area>.UnitTests`.
+   An extension instead gets its one single-line `<Folder>` element under the marker comment
+   (CLAUDE.md "Extensions").
 6. Reference production from test:
-   `dotnet add Curl.<Area>.UnitTests reference Curl.<Area>.UnitLibrary`
+   `dotnet add <Folder>/Curl.<Area>.UnitTests reference <Folder>/Curl.<Area>.UnitLibrary`
 7. For a protocol library, also reference the contracts, and nothing else horizontal:
-   `dotnet add Curl.Original.Protocol.<Name>.UnitLibrary reference Curl.Protocol.Abstractions.UnitLibrary`
+   `dotnet add <Folder>/Curl.Original.Protocol.<Name>.UnitLibrary reference Protocols/Abstractions/Curl.Protocol.Abstractions.UnitLibrary`
+   Check the written `ProjectReference`: its relative path counts `..\` from the new project's
+   own folder.
 8. Strip any `Version` attributes and settings duplicated by `Directory.Build.props` /
-   `Directory.Packages.props` (create those at the root if missing).
-9. Add `Curl.<Area>.UnitLibrary/CLAUDE.md` with a short purpose statement and any
+   `Directory.Packages.props` at the root.
+9. Add `<Folder>/Curl.<Area>.UnitLibrary/CLAUDE.md` with a short purpose statement and any
    project-specific rules.
 10. Leave ahead-of-time compilation alone. `Directory.Build.props` sets
     `IsAotCompatible` for every project that is not `*.UnitTests` or `*.IntegrationTests`, and its
@@ -45,8 +49,8 @@ Integration tests - tests that touch a socket, the disk, the OS, a native API or
 agent - live only in `Curl.<Area>.IntegrationTests`, never in `Curl.<Area>.UnitTests`
 (ADR-0421). Every test in it carries `[TestCategory("Integration")]`.
 
-1. Create `Curl.<Area>.IntegrationTests/Curl.<Area>.IntegrationTests.csproj` by copying
-   `Curl.Networking.IntegrationTests/Curl.Networking.IntegrationTests.csproj`: the MSTest
+1. Create `<Folder>/Curl.<Area>.IntegrationTests/Curl.<Area>.IntegrationTests.csproj` by copying
+   `Transfer/Networking/Curl.Networking.IntegrationTests/Curl.Networking.IntegrationTests.csproj`: the MSTest
    `PackageReference` with no version, the `Using` for
    `Microsoft.VisualStudio.TestTools.UnitTesting`, and one `ProjectReference` to
    `Curl.<Area>.UnitLibrary`. Reference the area's `.UnitTests` project only to share its
@@ -56,8 +60,7 @@ agent - live only in `Curl.<Area>.IntegrationTests`, never in `Curl.<Area>.UnitT
 3. Add `<InternalsVisibleTo Include="Curl.<Area>.IntegrationTests" />` to the library's
    csproj only when the tests use its internals.
 4. Add it to `Curl.slnx` in the area's own solution folder, before the library there:
-   `dotnet sln Curl.slnx add --solution-folder <Group>/<Area> Curl.<Area>.IntegrationTests`.
+   `dotnet sln Curl.slnx add --solution-folder <Folder> <Folder>/Curl.<Area>.IntegrationTests`.
    It sorts immediately before `Curl.<Area>.UnitLibrary` (for `Curl.Console`, before
-   `Curl.Console.UnitTests`). A protocol's goes in its `Original/Protocols/<Name>` folder:
-   `dotnet sln Curl.slnx add --solution-folder Original/Protocols/<Name> Curl.Original.Protocol.<Name>.IntegrationTests`.
-5. Run `dotnet build` and `dotnet test Curl.<Area>.IntegrationTests --filter "TestCategory=Integration"`.
+   `Curl.Console.UnitTests`).
+5. Run `dotnet build` and `dotnet test <Folder>/Curl.<Area>.IntegrationTests --filter "TestCategory=Integration"`.

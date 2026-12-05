@@ -269,7 +269,7 @@ function Test-DarkFactoryLane {
 # nothing). Each is one entry per line, order-free and marked merge=union in
 # .gitattributes, so two tasks that both edit one never conflict, and naming one in
 # touches makes no overlap (ADR-0689).
-$script:RatchetFile = 'Curl.Conformance.UnitTests/PassingUpstreamCases.txt'
+$script:RatchetFile = 'Conformance/Harness/Curl.Conformance.UnitTests/PassingUpstreamCases.txt'
 $script:SharedListPatterns = $null
 
 function Get-SharedListPatterns {
@@ -296,19 +296,37 @@ function Test-SharedListFile([string] $Path) {
     return $false
 }
 
+# A touches path from its project folder on: projects sit under their solution-folder
+# paths (ADR-1540), so Transfer/Core/Curl.Core.UnitLibrary/A.cs becomes
+# Curl.Core.UnitLibrary/A.cs, and a task that names the project alone still meets it. A
+# path with no project folder in it is returned as it is.
+function Get-ProjectRelativeTouch([string] $Path) {
+    $segments = $Path -split '/'
+    for ($i = 0; $i -lt $segments.Count; $i++) {
+        if ($segments[$i] -match '^(Curl\.[^/]+|Libcurl(\.UnitTests)?)$') { return ($segments[$i..($segments.Count - 1)] -join '/') }
+    }
+    return $Path
+}
+
+# True when path -X is equal to or inside path -Y, or -Y inside -X.
+function Test-PathNesting([string] $X, [string] $Y) {
+    if ($X -ieq $Y) { return $true }
+    if ($X.StartsWith("$Y/", [StringComparison]::OrdinalIgnoreCase)) { return $true }
+    return $Y.StartsWith("$X/", [StringComparison]::OrdinalIgnoreCase)
+}
+
 # Two tasks overlap when either may touch anything, or one names a path equal to or
-# inside a path the other names. Curl.Core.UnitLibrary overlaps
-# Curl.Core.UnitLibrary/Transfer.cs; it does not overlap Curl.Core.UnitTests. A shared
-# list file overlaps nothing, not even the project folder it is in.
+# inside a path the other names, as written or from the project folder on. Curl.Core.UnitLibrary
+# overlaps Transfer/Core/Curl.Core.UnitLibrary/Transfer.cs; it does not overlap
+# Curl.Core.UnitTests. A shared list file overlaps nothing, not even the project folder it is in.
 function Test-Overlap([string[]] $A, [string[]] $B) {
     if ($A -contains '*' -or $B -contains '*') { return $true }
     foreach ($x in $A) {
         if (Test-SharedListFile $x) { continue }
         foreach ($y in $B) {
             if (Test-SharedListFile $y) { continue }
-            if ($x -ieq $y) { return $true }
-            if ($x.StartsWith("$y/", [StringComparison]::OrdinalIgnoreCase)) { return $true }
-            if ($y.StartsWith("$x/", [StringComparison]::OrdinalIgnoreCase)) { return $true }
+            if (Test-PathNesting $x $y) { return $true }
+            if (Test-PathNesting (Get-ProjectRelativeTouch $x) (Get-ProjectRelativeTouch $y)) { return $true }
         }
     }
     return $false

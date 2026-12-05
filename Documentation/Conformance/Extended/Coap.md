@@ -1,8 +1,8 @@
 # CoAP requirement matrix (RFC 7252)
 
 Curl's `coap://` client (`Curl.Extended.Protocol.Coap.UnitLibrary`) measured against RFC 7252 by the cases in
-`Curl.Conformance.Extended.UnitTests/Coap/`, run against `CoapReferenceServer`
-(`Curl.Conformance.Extended.UnitLibrary/Coap/`). BL-4524 holds sections 3 (message format) and 4 (messaging), the
+`Conformance/Extended/Curl.Conformance.Extended.UnitTests/Coap/`, run against `CoapReferenceServer`
+(`Conformance/Extended/Curl.Conformance.Extended.UnitLibrary/Coap/`). BL-4524 holds sections 3 (message format) and 4 (messaging), the
 requirements that bind a client; BL-4525 adds section 3.1's extended option encodings and section 5
 (request/response semantics, `Coap/RequestResponse/`); BL-4526 adds section 5.9 (response codes as curl reports them, with and without `-f` and `-i`), section 6 (`coap` URIs
 and the Uri-* options, `Coap/UriAndResponse/`) and section 12 (the registries a client uses), which completes the

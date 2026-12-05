@@ -35,7 +35,7 @@ Put every `gap` item in exactly one group. There are two groups at most:
    `strerror.c`'s text, quoting both.
 
 `CurlEasyErrorText.cs` is the file a `:strerror` item's `evidence` names:
-`Libcurl/Misc/ErrorText/CurlEasyErrorText.cs`, or `Curl.Console/CurlEasyErrorText.cs`
+`Hosts/Libcurl/Libcurl/Misc/ErrorText/CurlEasyErrorText.cs`, or `Hosts/Curl/Curl.Console/CurlEasyErrorText.cs`
 in a tree from before BL-2450 moved it there. The measurement reads whichever exists,
 the Libcurl one first, so the move changes no score. Name that path in the suggestion,
 and its project (`Libcurl` and `Libcurl.UnitTests`, or `Curl.Console` and
@@ -65,7 +65,7 @@ A group takes the highest severity of its items.
       "introducedIn": null,
       "items": ["exitcodes:101", "exitcodes:101:man", "exitcodes:101:strerror"],
       "evidence": "libcurl-errors.md lists CURLE_ECH_REQUIRED (101); no CurlExitCode member has 101. Reproduce: powershell -NoProfile -File Gap\\Tools\\Measure-ExitCodeGap.ps1 -OutFile $env:TEMP\\exitcodes.json",
-      "suggestion": "Add EchRequired = 101 to CurlExitCode in Curl.Protocol.Abstractions.UnitLibrary and its strerror.c text to Curl.Console/CurlEasyErrorText.cs.",
+      "suggestion": "Add EchRequired = 101 to CurlExitCode in Curl.Protocol.Abstractions.UnitLibrary and its strerror.c text to Hosts/Curl/Curl.Console/CurlEasyErrorText.cs.",
       "touches": ["Curl.Protocol.Abstractions.UnitLibrary", "Curl.Protocol.Abstractions.UnitTests", "Curl.Console", "Curl.Console.UnitTests"]
     }
   ],

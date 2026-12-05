@@ -3,8 +3,8 @@
 Curl's `amqp://` and `amqps://` client (`Curl.Extended.Protocol.Amqp0.UnitLibrary`) against the AMQP 0-9-1
 specification (2008-11-13) with RabbitMQ's errata, part 1 of 2 (BL-4464). Channels, `queue.declare`, the basic
 class and content frames are in [Amqp0-Messaging.md](Amqp0-Messaging.md) (BL-4465). The cases are in
-`Curl.Conformance.Extended.UnitTests/Amqp0/` and run against `Amqp0ReferenceBroker`
-(`Curl.Conformance.Extended.UnitLibrary/Amqp0/`), which a later part extends through `Amqp0MethodTable.With`.
+`Conformance/Extended/Curl.Conformance.Extended.UnitTests/Amqp0/` and run against `Amqp0ReferenceBroker`
+(`Conformance/Extended/Curl.Conformance.Extended.UnitLibrary/Amqp0/`), which a later part extends through `Amqp0MethodTable.With`.
 `AMQP091-<section>-<n>` locates a requirement in the specification's section; `1.4.2.x` is the connection
 class's method section of the XML specification's documentation.
 

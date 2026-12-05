@@ -1,6 +1,6 @@
 # ADR-0242 — The console finds the SSH known-hosts file as curl's tool does
 
-- **Status:** Accepted
+- **Status:** Accepted; the missing-file exit 2 is superseded by ADR-1536
 - **Date:** 2026-09-29
 
 Decided by Claude under Stewart's delegation (root `CLAUDE.md`, "Decisions"), in BL-576.

@@ -284,7 +284,9 @@ function Get-MemberBody([string[]]$Lines, [int]$Index) {
 
 function Invoke-Scan([string]$Tree) {
     $candidates = @(); $scanned = 0; $named = 0
-    $projects = @(Get-ChildItem -LiteralPath $Tree -Directory | Where-Object { $_.Name -like '*.UnitLibrary' -or $_.Name -eq 'Curl.Console' })
+    $nonProjectRoots = 'Audit', 'Gap', 'Tasks', 'Documentation', 'DarkFactory', '.claude', '.github', '.git', 'data'
+    $candidateDirs = @(Get-ChildItem -LiteralPath $Tree -Directory | Where-Object { $_.Name -notin $nonProjectRoots } | ForEach-Object { $_; Get-ChildItem -LiteralPath $_.FullName -Directory -Recurse -Depth 2 })
+    $projects = @($candidateDirs | Where-Object { $_.Name -like '*.UnitLibrary' -or $_.Name -eq 'Curl.Console' })
     foreach ($project in $projects) {
         $files = @(Get-ChildItem -LiteralPath $project.FullName -Recurse -Filter '*.cs' -File | Where-Object { $_.FullName -notmatch '[\\/](bin|obj)[\\/]' })
         $negatives = @()

@@ -21,7 +21,7 @@
 // "detail" is the first difference of a failed case, the harness's reason for a skipped one, and
 // empty for a passed one.
 //
-// Wiring, copied from Curl.Conformance.UnitTests/UpstreamConformanceTests.cs: curl runs in
+// Wiring, copied from Conformance/Harness/Curl.Conformance.UnitTests/UpstreamConformanceTests.cs: curl runs in
 // process through Curl.Console's public InProcessCurl (BL-1750) over TcpConnector with its dial
 // and name lookup replaced (copies of that project's InMemoryServerTcpDialer and
 // LoopbackOnlyDnsResolver, below), with the case's <client><setenv> as the whole environment
@@ -74,18 +74,18 @@
 //
 // Known limit: UpstreamCaseRunner.CurlVersion is a constant ("8.23.0" since BL-6188), so %VERSION in
 // a newer release's cases is substituted with it until the next retarget ADR moves it (ADR-1528).
-#:project ../../Curl.Conformance.UnitLibrary/Curl.Conformance.UnitLibrary.csproj
-#:project ../../Curl.Conformance.SshServer.UnitLibrary/Curl.Conformance.SshServer.UnitLibrary.csproj
-#:project ../../Curl.Conformance.Http2Server.UnitLibrary/Curl.Conformance.Http2Server.UnitLibrary.csproj
-#:project ../../Curl.Conformance.Http3Server.UnitLibrary/Curl.Conformance.Http3Server.UnitLibrary.csproj
-#:project ../../Curl.Console/Curl.Console.csproj
-#:project ../../Curl.Conformance.LibTest.UnitLibrary/Curl.Conformance.LibTest.UnitLibrary.csproj
-#:project ../../Curl.Conformance.UnitProgram.UnitLibrary/Curl.Conformance.UnitProgram.UnitLibrary.csproj
-#:project ../../Curl.Engine.UnitLibrary/Curl.Engine.UnitLibrary.csproj
-#:project ../../Libcurl/Libcurl.csproj
-#:project ../../Curl.Api.UnitLibrary/Curl.Api.UnitLibrary.csproj
-#:project ../../Curl.WebSocket.UnitLibrary/Curl.WebSocket.UnitLibrary.csproj
-#:project ../../Curl.Original.Protocol.Ws.UnitLibrary/Curl.Original.Protocol.Ws.UnitLibrary.csproj
+#:project ../../Conformance/Harness/Curl.Conformance.UnitLibrary/Curl.Conformance.UnitLibrary.csproj
+#:project ../../Conformance/SshServer/Curl.Conformance.SshServer.UnitLibrary/Curl.Conformance.SshServer.UnitLibrary.csproj
+#:project ../../Conformance/Http2Server/Curl.Conformance.Http2Server.UnitLibrary/Curl.Conformance.Http2Server.UnitLibrary.csproj
+#:project ../../Conformance/Http3Server/Curl.Conformance.Http3Server.UnitLibrary/Curl.Conformance.Http3Server.UnitLibrary.csproj
+#:project ../../Hosts/Curl/Curl.Console/Curl.Console.csproj
+#:project ../../Conformance/LibTest/Curl.Conformance.LibTest.UnitLibrary/Curl.Conformance.LibTest.UnitLibrary.csproj
+#:project ../../Conformance/UnitProgram/Curl.Conformance.UnitProgram.UnitLibrary/Curl.Conformance.UnitProgram.UnitLibrary.csproj
+#:project ../../Transfer/Engine/Curl.Engine.UnitLibrary/Curl.Engine.UnitLibrary.csproj
+#:project ../../Hosts/Libcurl/Libcurl/Libcurl.csproj
+#:project ../../Hosts/Api/Curl.Api.UnitLibrary/Curl.Api.UnitLibrary.csproj
+#:project ../../Wire/WebSocket/Curl.WebSocket.UnitLibrary/Curl.WebSocket.UnitLibrary.csproj
+#:project ../../Original/Protocols/Ws/Curl.Original.Protocol.Ws.UnitLibrary/Curl.Original.Protocol.Ws.UnitLibrary.csproj
 #:property AssemblyName=Curl.Conformance.UnitTests
 using System.Diagnostics;
 using System.Globalization;

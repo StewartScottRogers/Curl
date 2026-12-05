@@ -49,6 +49,7 @@
   <ItemGroup Condition="$(MSBuildProjectName.EndsWith('UnitTests')) Or $(MSBuildProjectName.EndsWith('IntegrationTests'))">
     <Compile Include="$(MSBuildThisFileDirectory)MSTestSettings.cs" Link="MSTestSettings.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)TestDiagnostics.cs" Link="TestDiagnostics.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)TestServerCertificateKeys.cs" Link="TestServerCertificateKeys.cs" />
   </ItemGroup>
 
   <!--

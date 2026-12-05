@@ -2,7 +2,7 @@
 
 Curl's `dns://` client (`Curl.Extended.Protocol.DnsQuery.UnitLibrary`) measured under `--dns-transport tls` against
 RFC 7858 (DNS over TLS) and RFC 8310 where its profiles bind a client, and under `--dns-transport https` against
-RFC 8484 (DNS over HTTPS), and under `--dns-transport quic` against RFC 9250 (DNS over QUIC), through the reference servers in `Curl.Conformance.Extended.UnitLibrary/DnsQuery/`
+RFC 8484 (DNS over HTTPS), and under `--dns-transport quic` against RFC 9250 (DNS over QUIC), through the reference servers in `Conformance/Extended/Curl.Conformance.Extended.UnitLibrary/DnsQuery/`
 (BL-4681): `DnsReferenceServer` behind a TLS route for DoT, `Encrypted/DohReferenceServer` (HTTP/1.1) behind a TLS
 route for DoH, and `Encrypted/DnsTlsRefusalServer` for a certificate curl must refuse. The cleartext transports have
 their own matrix, [DnsQuery.md](DnsQuery.md). A case listed in `KnownFailures.txt` names the task that fixes it.

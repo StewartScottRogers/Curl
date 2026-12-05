@@ -4,7 +4,7 @@
 
 .DESCRIPTION
     Downloads https://publicsuffix.org/list/public_suffix_list.dat and writes it to
-    Curl.Cookies.UnitLibrary\PublicSuffixList\public_suffix_list.dat as ADR-0049 says:
+    Transfer/Cookies/Curl.Cookies.UnitLibrary\PublicSuffixList\public_suffix_list.dat as ADR-0049 says:
     one dated comment line first,
 
       // Curl snapshot: yyyy-MM-dd, from https://publicsuffix.org/list/public_suffix_list.dat
@@ -30,7 +30,7 @@ Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
 $sourceUri = 'https://publicsuffix.org/list/public_suffix_list.dat'
-$snapshotPath = Join-Path $PSScriptRoot 'Curl.Cookies.UnitLibrary\PublicSuffixList\public_suffix_list.dat'
+$snapshotPath = Join-Path $PSScriptRoot 'Transfer/Cookies/Curl.Cookies.UnitLibrary\PublicSuffixList\public_suffix_list.dat'
 
 $parsedDate = [DateTime]::MinValue
 if (-not [DateTime]::TryParseExact($SnapshotDate, 'yyyy-MM-dd', [Globalization.CultureInfo]::InvariantCulture, [Globalization.DateTimeStyles]::None, [ref] $parsedDate)) {

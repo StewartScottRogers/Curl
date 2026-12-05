@@ -72,7 +72,7 @@
 
 .PARAMETER Candidate
     The executable under test. Default: Curl.Console of this repository, built first with
-    `dotnet build Curl.Console -c Release`.
+    `dotnet build Hosts/Curl/Curl.Console -c Release`.
 
 .PARAMETER Options
     Only generate cases from these long option names (without the leading dashes). Leaves out
@@ -411,10 +411,10 @@ if ($ListOnly) {
 if (-not $Candidate) {
     Write-Host 'building Curl.Console (Release) as the candidate ...'
     $ErrorActionPreference = 'Continue'
-    & dotnet build (Join-Path $repo 'Curl.Console') -c Release -nologo -v q 2>&1 | Out-Null
+    & dotnet build (Join-Path $repo 'Hosts/Curl/Curl.Console') -c Release -nologo -v q 2>&1 | Out-Null
     $ErrorActionPreference = 'Stop'
-    if ($LASTEXITCODE -ne 0) { throw 'dotnet build Curl.Console -c Release failed.' }
-    $Candidate = @(Get-ChildItem (Join-Path $repo 'Curl.Console/bin/Release') -Recurse -File -Filter $(if ($OnWindows) { 'curl.exe' } else { 'curl' }) | Sort-Object LastWriteTime -Descending)[0].FullName
+    if ($LASTEXITCODE -ne 0) { throw 'dotnet build Hosts/Curl/Curl.Console -c Release failed.' }
+    $Candidate = @(Get-ChildItem (Join-Path $repo 'Hosts/Curl/Curl.Console/bin/Release') -Recurse -File -Filter $(if ($OnWindows) { 'curl.exe' } else { 'curl' }) | Sort-Object LastWriteTime -Descending)[0].FullName
 }
 $Candidate = (Resolve-Path $Candidate).Path
 $candidateName = [IO.Path]::GetFileNameWithoutExtension($Candidate)

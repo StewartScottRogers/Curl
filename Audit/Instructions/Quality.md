@@ -140,7 +140,7 @@ For a surviving-mutant finding, the reproduction targets that one mutant, never 
 
 - `reproduction.mutation` is `<file>:<line>:<operator>`, copied from the tool's JSON for the
   mutant (`file`, `line`, `operator`), e.g.
-  `Curl.Networking.UnitLibrary/TcpPendingConnection.cs:77:true`. Always write it: it is what
+  `Transfer/Networking/Curl.Networking.UnitLibrary/TcpPendingConnection.cs:77:true`. Always write it: it is what
   lets the audit run rerun the mutant itself and close the finding on that evidence (ADR-0422).
 - `reproduction.command` is
   `powershell -NoProfile -File Audit/Tools/Invoke-MutationTest.ps1 -Site <file>:<line>:<operator> -Member <member> -ExcludeBaselineFailures -TimeoutSeconds <limit>`,

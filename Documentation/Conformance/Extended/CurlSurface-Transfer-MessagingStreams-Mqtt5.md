@@ -2,7 +2,7 @@
 
 curl's generic transfer options - `-v`, `-o`, `-O`, `-w`, `--fail`, `--fail-with-body` and `-m` - checked for each
 messaging and stream scheme through the real command line, in process, against the scheme's canned server
-(`TransferSurfaceCaseRun` in `Curl.Conformance.Extended.UnitTests/CurlSurface/Transfer/MessagingStreams/`, one case
+(`TransferSurfaceCaseRun` in `Conformance/Extended/Curl.Conformance.Extended.UnitTests/CurlSurface/Transfer/MessagingStreams/`, one case
 file per scheme family). Expected values come from curl 8.22.0's manual page (curl.se/docs/manpage.html: "-v", "-o",
 "-O", "-w", "--fail", "-m", "EXIT CODES") and, where an extension deliberately differs, from its ADR, named in the row.
 Every run is on a clock the check drives, so `%{time_total}` is `0.000000` and `-m` ends at the deadline with no real

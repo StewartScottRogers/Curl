@@ -1,0 +1,41 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <PackageReference Include="MSTest" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Microsoft.VisualStudio.TestTools.UnitTesting" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\CommandLine\Cli\Curl.Cli.UnitLibrary\Curl.Cli.UnitLibrary.csproj" />
+    <ProjectReference Include="..\Curl.Engine.UnitLibrary\Curl.Engine.UnitLibrary.csproj" />
+    <ProjectReference Include="..\..\..\Original\Protocols\Ssh\Curl.Original.Protocol.Ssh.UnitTests\Curl.Original.Protocol.Ssh.UnitTests.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="..\..\..\Hosts\Curl\Curl.Console\EasyOptionsFromCommandLine.cs" Link="ConsoleMappings\EasyOptionsFromCommandLine.cs" />
+    <Compile Include="..\..\..\CommandLine\Cli\Curl.Cli.UnitTests\OpenSslBuildParser.cs" Link="CliFakes\OpenSslBuildParser.cs" />
+    <Compile Include="..\..\..\Hosts\Curl\Curl.Console.UnitTests\InMemoryDataFileReader.cs" Link="ConsoleFakes\InMemoryDataFileReader.cs" />
+    <Compile Include="..\..\..\Hosts\Curl\Curl.Console.UnitTests\ManualTimeProvider.cs" Link="ConsoleFakes\ManualTimeProvider.cs" />
+    <Compile Include="..\..\..\Hosts\Curl\Curl.Console.UnitTests\ManualTimerTimeProvider.cs" Link="ConsoleFakes\ManualTimerTimeProvider.cs" />
+    <Compile Include="..\..\..\Hosts\Curl\Curl.Console.UnitTests\SteppingTimeProvider.cs" Link="ConsoleFakes\SteppingTimeProvider.cs" />
+    <Compile Include="..\..\..\Hosts\Curl\Curl.Console.UnitTests\WriteAndFlushRecordingStream.cs" Link="ConsoleFakes\WriteAndFlushRecordingStream.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Curl.WebSocket" />
+  </ItemGroup>
+
+  <!--
+    The thread pool adds a thread for a pool thread blocked in a wait it can see (cooperative blocking) only while the
+    machine's memory load is below the GC's high-memory threshold. MultiCallbackQueueTests checks that a multi
+    callback's wait is such a wait by the reason the pool gives for the threads it adds (BL-6298), so this test process
+    always lets the pool add them: on a machine at 95% memory, as with six lanes at once, it never did.
+  -->
+  <ItemGroup>
+    <RuntimeHostConfigurationOption Include="System.Threading.ThreadPool.Blocking.IgnoreMemoryUsage" Value="true" />
+  </ItemGroup>
+
+</Project>

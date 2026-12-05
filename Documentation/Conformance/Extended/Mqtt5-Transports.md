@@ -4,7 +4,7 @@ Curl's `mqtt5+ws://` and `mqtt5s://` transports (`Curl.Extended.Protocol.Mqtt5.U
 `Client/`) measured against OASIS MQTT Version 5.0 (7 March 2019) chapter 6 (WebSocket as a network transport), the
 RFC 6455 client rules the handler relies on (section 4.1, the opening handshake; sections 5.1 to 5.5, framing) and the
 chapter 5 client use of TLS, through the real curl command line (BL-4486). The cases in
-`Curl.Conformance.Extended.UnitTests/Mqtt5/Transports/` run curl against
+`Conformance/Extended/Curl.Conformance.Extended.UnitTests/Mqtt5/Transports/` run curl against
 `Mqtt5/Transports/Mqtt5WebSocketReferenceServer` (an RFC 6455 server written from the RFC, carrying the MQTT stream to
 scripted answers) and, for TLS, against the reference broker on a TLS route or `Mqtt5/Transports/Mqtt5TlsRefusalServer`.
 Chapter 6's statements carry the specification's IDs; an RFC 6455 rule has a `RFC6455-<section>-<n>` ID and a binding

@@ -58,15 +58,18 @@ hand, each in its own `Curl.<Area>.UnitLibrary` with its own `.UnitTests` projec
 to the same gates. Never a package, never an ADR that decides a feature stays out.
 
 ## Repository layout and naming
-Flat: every project is a directory immediately under the repository root. No `src/`,
-no `tests/`. `Documentation/` and `Tasks/` are shared projects; `data/` is never read or
+Every project sits on disk at the path of its `Curl.slnx` solution folder, its full name
+kept as its folder: `Transfer/Core/Curl.Core.UnitLibrary`,
+`Original/Protocols/Ftp/Curl.Original.Protocol.Ftp.UnitLibrary` (ADR-1540). A project and
+its tests share one area folder; a reference names its target by a relative path from the
+project's own folder. A task's `touches` give the full path. No `src/`, no `tests/`. `Documentation/` and `Tasks/` are shared projects; `data/` is never read or
 modified; never edit anything under `bin/`, `obj/` or `.vs/`.
 - Production library `Curl.<Area>.UnitLibrary`, curl's own protocols `Curl.Original.Protocol.<Name>.UnitLibrary` in `/Original/Protocols/<Name>/` (ADR-1176); their contracts stay `Curl.Protocol.Abstractions`. A task that adds a protocol library, original or extended, also adds its row to `Documentation/Protocols.md` and its scheme to the Protocols section of the root `README.md`.
 - Extensions (what Curl adds beyond upstream curl, ADR-0999): `Curl.Extension.<Name>.UnitLibrary`,
   in `/Extended/Features/<Name>/` in `Curl.slnx`, or for one that serves its own URL scheme
   `Curl.Extended.Protocol.<Name>.UnitLibrary` in `/Extended/Protocols/<Name>/` (ADR-1177, ADR-1178) (one single-line `<Folder>` holding both projects, added directly
   under the marker comment there; Composition references extensions by wildcard, ADR-1003), registered by one line in
-  `Curl.Extension.Composition.UnitLibrary/ExtensionCatalogue.cs`. It references only
+  `Extended/Composition/Curl.Extension.Composition.UnitLibrary/ExtensionCatalogue.cs`. It references only
   `Curl.Protocol.Abstractions`, the shared layers and `Curl.Extension.Abstractions`; nothing but the
   hosts and the extensions references it (the build enforces both). It never changes curl's
   behaviour, and is tested against its specification, not against curl. An extended protocol's task
@@ -76,8 +79,8 @@ modified; never edit anything under `bin/`, `obj/` or `.vs/`.
   interfaces), `Curl.Mcp` (MCP server host). `Curl.Api.UnitTests` tests `Curl.Api` and
   `Curl.Api.UnitLibrary`; `Curl.Mcp.UnitTests` tests `Curl.Mcp` and `Curl.Mcp.UnitLibrary`.
 - Names sort so each `.UnitTests` lands directly after its library and each
-  `.IntegrationTests` directly before it. `Curl.slnx` lists projects as one flat run with
-  no solution folders around them; `Curl.Api*` first, `Libcurl*` after every `Curl.*`.
+  `.IntegrationTests` directly before it. In `Curl.slnx` each project sits with its tests
+  in the solution folder for its area (ADR-0731), and its `Path` is that folder's path.
 - New project: use the `new-project` skill.
 
 ## Solution-wide conventions
