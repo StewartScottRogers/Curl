@@ -251,6 +251,12 @@ internal static class TlsFailureMessages
     // How SslStream names a received protocol_version alert in its AuthenticationException.
     private const string ProtocolVersionAlertNamed = "TLS alert: 'ProtocolVersion'";
 
+    // The status Schannel returns when the server answers with a version below the client's
+    // lowest (a TLS 1.0-only server against --tlsv1.1; curl 8.23.0 and openssl s_server -tls1,
+    // STD-283, BL-6394).
+    private const string SchannelServerVersionBelowMinimum =
+        "schannel: next InitializeSecurityContext failed: SEC_E_ALGORITHM_MISMATCH (0x80090331) - The client and server cannot communicate, because they do not possess a common algorithm.";
+
     // What curl 8.22.0's Schannel build reports for --tls-max 1.2 against a TLS 1.3-only
     // server (BL-3235's tls-max-1.2-vs-1.3 case, BL-3292).
     private const string SchannelUnsupportedFunction =
@@ -315,6 +321,11 @@ internal static class TlsFailureMessages
         if (failure.Origin == TlsHandshakeFailureOrigin.TransportClosed)
         {
             return SchannelHandshakeNotReceived;
+        }
+
+        if (failure.ServerChoseVersionBelowMinimum)
+        {
+            return SchannelServerVersionBelowMinimum;
         }
 
         return maximumVersion is TlsVersion.Tls10 or TlsVersion.Tls11

@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Networking/Curl.Networking.UnitLibrary/TlsFailureMessages.cs, Transfer/Networking/Curl.Networking.UnitTests/SchannelAlgorithmMismatchMappingTests.cs]
 requirement: none
 created: 2026-12-04
-completed:
+completed: 2026-12-05
 ---
 # BL-6394 — Fix fitness finding STD-283: legacy TLS: a server that only speaks a lower TLS version answers with a protocol_version alert, and the port prints a different exit-35 text
 
@@ -37,13 +37,16 @@ The finding, verbatim:
 The `touches` above are the review's "Likely location" files (checked to exist) plus a new test file; widen them as the lane rules allow when the real cause sits elsewhere.
 ## Acceptance criteria
 
-- [ ] both repros print the SEC_E_ALGORITHM_MISMATCH line above and exit 35.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Transfer/Networking/Curl.Networking.UnitTests/SchannelAlgorithmMismatchMappingTests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] both repros print the SEC_E_ALGORITHM_MISMATCH line above and exit 35.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Transfer/Networking/Curl.Networking.UnitTests/SchannelAlgorithmMismatchMappingTests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
 
 ## Log
 
 - 2026-12-04: Created.
+- 2026-12-05: Backlog -> Doing. Criteria at claim: a8c0d5fe 36cc4236 06ae493a efc6e1b7.
+- 2026-12-05: Measured on this machine against openssl s_server -tls1 (TLS 1.0 only) with curl 8.23.0: `--tlsv1.1 --tls-max 1.1` and `--tlsv1.1 --tls-max 1.2` both print `curl: (35) schannel: next InitializeSecurityContext failed: SEC_E_ALGORITHM_MISMATCH (0x80090331) - The client and server cannot communicate, because they do not possess a common algorithm.` Before the fix Curl printed `failed to receive handshake` and `SEC_E_ILLEGAL_MESSAGE`; after it, Curl prints the reference line for both, exit 35. Cause: the server answers a ServerHello below the client minimum (no alert), which Schannel reports locally as ALGORITHM_MISMATCH; Tls12ClientHandshake now flags it (TlsHandshakeFailure.ServerChoseVersionBelowMinimum) and TlsFailureMessages maps it. Against a TLS 1.2-only server the existing lines are unchanged (UNSUPPORTED_FUNCTION / ILLEGAL_MESSAGE, re-measured equal).
+- 2026-12-05: Doing -> Done. Fixed; tests pass

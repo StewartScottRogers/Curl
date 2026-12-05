@@ -175,6 +175,24 @@ public sealed class Tls12ClientHandshakeFailureTests
     }
 
     [TestMethod]
+    [DataRow(TlsProtocolVersion.Tls11, TlsProtocolVersion.Tls11, TlsProtocolVersion.Tls10, true)]
+    [DataRow(TlsProtocolVersion.Tls11, TlsProtocolVersion.Tls12, TlsProtocolVersion.Tls10, true)]
+    [DataRow(TlsProtocolVersion.Tls10, TlsProtocolVersion.Tls11, TlsProtocolVersion.Tls12, false)]
+    [DataRow(TlsProtocolVersion.Tls12, TlsProtocolVersion.Tls12, TlsProtocolVersion.Tls12, false)]
+    public void AServerVersionBelowTheMinimumIsFlaggedAsSuch(TlsProtocolVersion minimum, TlsProtocolVersion maximum, TlsProtocolVersion server, bool expectedBelowMinimum)
+    {
+        Tls12TestServer testServer = new(Rsa()) { Version = server, CipherSuite = 0xc013 };
+        Tls12ClientHandshake client = Client(DefaultSettings with { MinimumVersion = minimum, MaximumVersion = maximum });
+        Diagnostics.Arrange("client range", $"{minimum} to {maximum}");
+        Diagnostics.Arrange("server's version in its first flight", server);
+
+        Tls12HandshakeOutput output = Run(client, testServer);
+
+        Diagnostics.Assert("server chose a version below the minimum", expectedBelowMinimum, output.Failure?.ServerChoseVersionBelowMinimum);
+        Assert.AreEqual(expectedBelowMinimum, output.Failure?.ServerChoseVersionBelowMinimum ?? false);
+    }
+
+    [TestMethod]
     public void AVersionThatIsNoTlsVersionIsAProtocolVersionAlert()
     {
         Tls12ClientHandshake client = Client();
