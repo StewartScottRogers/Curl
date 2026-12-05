@@ -1,4 +1,4 @@
-# ADR-1543: Dict, gopher, IMAP, MQTT, POP3, SMTP and FTP credentials send command-line text as UTF-8 on Windows, and `file://` escapes are read as UTF-8 (BL-6416)
+# ADR-1544: Dict, gopher, IMAP, MQTT, POP3, SMTP and FTP credentials send command-line text as UTF-8 on Windows, and `file://` escapes are read as UTF-8 (BL-6416)
 
 - Status: Accepted
 - Date: 2026-12-05

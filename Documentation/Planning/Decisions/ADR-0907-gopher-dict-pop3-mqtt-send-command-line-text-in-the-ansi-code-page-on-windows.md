@@ -1,6 +1,6 @@
 # ADR-0907: Gopher, dict, POP3 and MQTT send command-line text in the ANSI code page on Windows
 
-- Status: Superseded by [ADR-1543](ADR-1543-protocol-command-line-text-and-file-url-escapes-are-utf-8-on-windows.md)
+- Status: Superseded by [ADR-1544](ADR-1544-protocol-command-line-text-and-file-url-escapes-are-utf-8-on-windows.md)
 - Date: 2026-10-26
 - Decision: Decided by Claude under Stewart's delegation (BL-3842, CGR-015 part 5)
 - Relates to: [ADR-0135](ADR-0135-smtp-without-a-message-sends-vrfy-expn-help-or-the-x-command-and-writes-each-reply-line.md)

@@ -1,6 +1,6 @@
 # ADR-0864 — A `file://` URL's escapes are read in the ANSI code page on Windows and as raw bytes elsewhere
 
-- **Status:** Superseded by [ADR-1543](ADR-1543-protocol-command-line-text-and-file-url-escapes-are-utf-8-on-windows.md)
+- **Status:** Superseded by [ADR-1544](ADR-1544-protocol-command-line-text-and-file-url-escapes-are-utf-8-on-windows.md)
 - **Date:** 2026-10-28
 
 Decided by Claude under Stewart's delegation (task BL-3643, CGR-114).

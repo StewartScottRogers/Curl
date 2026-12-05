@@ -30,7 +30,7 @@ ADR-1542 (BL-6384) made Windows read the command line as Unicode and send it as 
 
 ## Log
 
-- 2026-12-05: Measured System32 curl 8.23.0 with a PowerShell loopback listener: dict, gopher, imap, pop3, smtp, ftp, mqtt and file:// escapes all send UTF-8 (hex in ADR-1543). Built Curl.Console matches byte for byte after the change (dict, gopher, imap, smtp, ftp, mqtt, pop3, and file://%E6%97%A5%E6%9C%AC.txt opens, %E9.txt exits 37, both as System32). Found POP3 USER/PASS/APOP also sent Latin-1 `?` for non-Latin-1 credentials: fixed too through Pop3CommandLineText.ToWire. Decided in ADR-1543, which supersedes ADR-0907 and ADR-0864. Quality: 0 failing for Dict, Gopher, Imap, Mqtt, Pop3, Smtp, Ftp and File libraries.
+- 2026-12-05: Measured System32 curl 8.23.0 with a PowerShell loopback listener: dict, gopher, imap, pop3, smtp, ftp, mqtt and file:// escapes all send UTF-8 (hex in ADR-1544). Built Curl.Console matches byte for byte after the change (dict, gopher, imap, smtp, ftp, mqtt, pop3, and file://%E6%97%A5%E6%9C%AC.txt opens, %E9.txt exits 37, both as System32). Found POP3 USER/PASS/APOP also sent Latin-1 `?` for non-Latin-1 credentials: fixed too through Pop3CommandLineText.ToWire. Decided in ADR-1544, which supersedes ADR-0907 and ADR-0864. Quality: 0 failing for Dict, Gopher, Imap, Mqtt, Pop3, Smtp, Ftp and File libraries.
 
 - 2026-12-04: Created.
 - 2026-12-05: Backlog -> Doing. Criteria at claim: e7520999 2aacac01 e141652d.
