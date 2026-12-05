@@ -10,9 +10,9 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Curl.Extended.Protocol.Redis.UnitLibrary\Curl.Extended.Protocol.Redis.UnitLibrary.csproj" />
-    <ProjectReference Include="..\Curl.Extension.Composition.UnitLibrary\Curl.Extension.Composition.UnitLibrary.csproj" />
-    <ProjectReference Include="..\Curl.Core.UnitLibrary\Curl.Core.UnitLibrary.csproj" />
-    <ProjectReference Include="..\Curl.Engine.UnitLibrary\Curl.Engine.UnitLibrary.csproj" />
+    <ProjectReference Include="..\..\..\Composition\Curl.Extension.Composition.UnitLibrary\Curl.Extension.Composition.UnitLibrary.csproj" />
+    <ProjectReference Include="..\..\..\..\Transfer\Core\Curl.Core.UnitLibrary\Curl.Core.UnitLibrary.csproj" />
+    <ProjectReference Include="..\..\..\..\Transfer\Engine\Curl.Engine.UnitLibrary\Curl.Engine.UnitLibrary.csproj" />
   </ItemGroup>
 
 </Project>

@@ -41,9 +41,9 @@
 // The same --seed and --iterations give the same iterations, crashes and hangs; only the
 // inputs per second depend on the machine.
 
-#:project ../../../Curl.Tls.UnitLibrary/Curl.Tls.UnitLibrary.csproj
-#:project ../../../Curl.Cli.UnitLibrary/Curl.Cli.UnitLibrary.csproj
-#:project ../../../Curl.Original.Protocol.Ssh.UnitLibrary/Curl.Original.Protocol.Ssh.UnitLibrary.csproj
+#:project ../../../Security/Tls/Curl.Tls.UnitLibrary/Curl.Tls.UnitLibrary.csproj
+#:project ../../../CommandLine/Cli/Curl.Cli.UnitLibrary/Curl.Cli.UnitLibrary.csproj
+#:project ../../../Original/Protocols/Ssh/Curl.Original.Protocol.Ssh.UnitLibrary/Curl.Original.Protocol.Ssh.UnitLibrary.csproj
 
 using System.Buffers.Binary;
 using System.Diagnostics;

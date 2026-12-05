@@ -191,7 +191,7 @@ function Get-TestProjectsReaching {
     # them carries the Integration category the filter skips (ADR-0421, BL-1605).
     param([string] $Root, [string[]] $Library, [switch] $IncludeIntegration)
     $projects = @{}
-    foreach ($file in Get-ChildItem -Path $Root -Filter '*.csproj' -Recurse -Depth 1 -File) {
+    foreach ($file in Get-ChildItem -Path $Root -Filter '*.csproj' -Recurse -Depth 4 -File | Where-Object { $_.BaseName -eq $_.Directory.Name -and $_.FullName -notmatch '[\\/](Audit|Gap|bin|obj)[\\/]' }) {
         $projects[$file.BaseName] = $file.FullName
     }
     $references = @{}
@@ -224,7 +224,7 @@ function Get-TestProjects {
     # Every *.UnitTests project file and, with -IncludeIntegration, every
     # *.IntegrationTests one: the test projects a whole-solution run measures.
     param([string] $Root, [switch] $IncludeIntegration)
-    return @(Get-ChildItem -Path $Root -Filter '*.csproj' -Recurse -Depth 1 -File |
+    return @(Get-ChildItem -Path $Root -Filter '*.csproj' -Recurse -Depth 4 -File | Where-Object { $_.BaseName -eq $_.Directory.Name -and $_.FullName -notmatch '[\\/](Audit|Gap|bin|obj)[\\/]' } |
         Where-Object { ($_.BaseName -like '*.UnitTests') -or ($IncludeIntegration -and $_.BaseName -like '*.IntegrationTests') } |
         Sort-Object BaseName |
         ForEach-Object { $_.FullName })
@@ -315,7 +315,7 @@ function Test-IsProductionAssembly {
 function Get-GatedLibraries {
     # The gated libraries: every production project in the checkout, by project name.
     param([string] $Root)
-    return @(Get-ChildItem -Path $Root -Filter '*.csproj' -Recurse -Depth 1 -File |
+    return @(Get-ChildItem -Path $Root -Filter '*.csproj' -Recurse -Depth 4 -File | Where-Object { $_.BaseName -eq $_.Directory.Name -and $_.FullName -notmatch '[\\/](Audit|Gap|bin|obj)[\\/]' } |
         Where-Object { Test-IsProductionAssembly $_.BaseName } |
         ForEach-Object { $_.BaseName } | Sort-Object -Unique)
 }

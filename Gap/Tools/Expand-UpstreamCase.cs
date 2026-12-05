@@ -26,7 +26,7 @@
 // %LOGDIR/curl.out unless the command's option says no-output or the case verifies stdout
 // without force-output, then --include unless the option says no-include, then the split
 // command. The reply is <data> as the in-process server sends it: decoded, then nonewline.
-#:project ../../Curl.Conformance.UnitLibrary/Curl.Conformance.UnitLibrary.csproj
+#:project ../../Conformance/Harness/Curl.Conformance.UnitLibrary/Curl.Conformance.UnitLibrary.csproj
 using System.Globalization;
 using System.Text.Json;
 using Curl.Conformance;

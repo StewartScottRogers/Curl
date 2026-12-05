@@ -2,7 +2,7 @@
 
 curl's generic transfer options (`-v`, `-o`, `-O`, `-w`, `--fail`, `--fail-with-body`, `-m`) for `nats` and `natss`,
 run through the real curl command line in process against a scripted NATS server on port 4222
-(`Curl.Conformance.Extended.UnitTests/CurlSurface/Transfer/Brokers/Nats/`: `NatsTransferSurfaceCases` for `nats`,
+(`Conformance/Extended/Curl.Conformance.Extended.UnitTests/CurlSurface/Transfer/Brokers/Nats/`: `NatsTransferSurfaceCases` for `nats`,
 `NatssTransferSurfaceCases` for `natss` over the harness's TLS route with a self-signed certificate and `-k`, and the
 shared checks in `NatsTransferChecks`). The transfer is a subscription to `greet` (URL `<scheme>://localhost:4222/greet`)
 that receives one message, `hello`, and ends when the server closes; it writes `hello\n` (ADR-1065). Expected values

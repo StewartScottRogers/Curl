@@ -69,7 +69,7 @@ namespace Curl.Original.Protocol.File;
 /// Each step is written to <see cref="ITransferContext.DiagnosticLog" /> under the
 /// <c>file</c> component (<see cref="FileTransferLog" />). Both also ignore the options that belong to other
 /// protocols. The table "Transfer options, per direction" in
-/// <c>Curl.Original.Protocol.File.UnitLibrary\CLAUDE.md</c> gives every member, per direction,
+/// <c>Original/Protocols/File/Curl.Original.Protocol.File.UnitLibrary\CLAUDE.md</c> gives every member, per direction,
 /// with the method that reads it.
 /// </para>
 /// </remarks>

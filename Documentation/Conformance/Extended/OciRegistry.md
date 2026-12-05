@@ -7,9 +7,9 @@ Specification (BL-4488). Without `-T` curl pulls (`:tag` a manifest, `@digest` a
 as the manifest, or as the blob once its SHA-256 matches the URL's digest. Content discovery (tags, referrers) and
 content management (deletion) are workflows the client does not use.
 
-The reference registry is `Curl.Conformance.Extended.UnitLibrary/OciRegistry/OciReferenceRegistry`, one instance
+The reference registry is `Conformance/Extended/Curl.Conformance.Extended.UnitLibrary/OciRegistry/OciReferenceRegistry`, one instance
 serving the registry API, the token endpoint and blob storage; the cases are in
-`Curl.Conformance.Extended.UnitTests/OciRegistry/`. IDs are `OciRegistry:DIST-<section>-<n>` (Distribution
+`Conformance/Extended/Curl.Conformance.Extended.UnitTests/OciRegistry/`. IDs are `OciRegistry:DIST-<section>-<n>` (Distribution
 Specification), `OciRegistry:IMAGE-<section>-<n>` (Image Specification) and `OciRegistry:TOKEN-<section>-<n>` (Token
 Authentication Specification).
 

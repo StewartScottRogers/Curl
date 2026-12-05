@@ -10,7 +10,7 @@ using Curl.Api.Options.Http;
 namespace Curl.Api.Readme;
 
 /// <summary>
-/// The code blocks of <c>Curl.Api/README.md</c>, each between its <c>sample</c> markers; a test keeps the
+/// The code blocks of <c>Hosts/Api/Curl.Api/README.md</c>, each between its <c>sample</c> markers; a test keeps the
 /// README's block and the marked source identical, and runs each sample against a fake engine.
 /// </summary>
 internal static class ReadmeSamples

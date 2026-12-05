@@ -3,7 +3,7 @@
 Curl's `mqtt5://` client (`Curl.Extended.Protocol.Mqtt5.UnitLibrary`) measured against OASIS MQTT Version 5.0
 (7 March 2019), chapters 1.5 (data representation), 2 (control packet format), 3.1 (CONNECT), 3.2 (CONNACK), 3.14 (DISCONNECT),
 3.15 (AUTH), 4.1 (session state), 4.12 (enhanced authentication) and 4.13 (error handling), through the
-real curl command line against the reference broker `Curl.Conformance.Extended.UnitLibrary/Mqtt5/Mqtt5ReferenceBroker`
+real curl command line against the reference broker `Conformance/Extended/Curl.Conformance.Extended.UnitLibrary/Mqtt5/Mqtt5ReferenceBroker`
 (BL-4517). The broker checks every packet it reads against these chapters and fails the case naming the
 requirement a packet breaks. IDs are the specification's own; a binding sentence without a number has a
 `MQTT5-<section>-<n>` ID of its own. Server-only statements are listed as `n/a`.

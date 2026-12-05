@@ -6,7 +6,7 @@
 #
 # DESCRIPTION
 #     Downloads https://publicsuffix.org/list/public_suffix_list.dat (with curl, else wget) and writes it to
-#     Curl.Cookies.UnitLibrary/PublicSuffixList/public_suffix_list.dat as ADR-0049 says:
+#     Transfer/Cookies/Curl.Cookies.UnitLibrary/PublicSuffixList/public_suffix_list.dat as ADR-0049 says:
 #     one dated comment line first,
 #
 #       // Curl snapshot: yyyy-MM-dd, from https://publicsuffix.org/list/public_suffix_list.dat

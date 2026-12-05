@@ -327,7 +327,9 @@ function Get-Candidates($Method, [hashtable]$ExitCodes, [hashtable]$Helpers) {
 function Invoke-Scan([string]$Tree) {
     $exitCodes = Get-ExitCodeValues $Tree
     $candidates = @(); $tests = 0; $projects = 0
-    foreach ($project in @(Get-ChildItem -LiteralPath $Tree -Directory | Where-Object { $_.Name -like '*.UnitTests' -or $_.Name -like '*.IntegrationTests' } | Sort-Object Name)) {
+    $nonProjectRoots = 'Audit', 'Gap', 'Tasks', 'Documentation', 'DarkFactory', '.claude', '.github', '.git', 'data'
+    $candidateDirs = @(Get-ChildItem -LiteralPath $Tree -Directory | Where-Object { $_.Name -notin $nonProjectRoots } | ForEach-Object { $_; Get-ChildItem -LiteralPath $_.FullName -Directory -Recurse -Depth 2 })
+    foreach ($project in @($candidateDirs | Where-Object { $_.Name -like '*.UnitTests' -or $_.Name -like '*.IntegrationTests' } | Sort-Object Name)) {
         $projects++
         # Every file of the project first, so a helper in another file of a partial class is known.
         $helpers = @{}; $found = @()

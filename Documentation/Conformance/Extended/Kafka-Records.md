@@ -6,7 +6,7 @@ Curl's `kafka://` produce (`-d`) and consume measured against the Apache Kafka p
 [Kafka-Compression.md](Kafka-Compression.md) (BL-4481); framing, Metadata and SASL are in [Kafka.md](Kafka.md).
 
 The cases run against `KafkaReferenceBroker` given `KafkaProduceApi` and `KafkaFetchApi`
-(`Curl.Conformance.Extended.UnitLibrary/Kafka/Records/`), which store batches in a `KafkaReferenceLog` and write and
+(`Conformance/Extended/Curl.Conformance.Extended.UnitLibrary/Kafka/Records/`), which store batches in a `KafkaReferenceLog` and write and
 check them with their own codec and CRC-32C, sharing nothing with the client library.
 
 | ID | Level | Requirement | Covered by |

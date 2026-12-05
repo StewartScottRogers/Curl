@@ -33,7 +33,7 @@ The loopback TCP port the s_server listens on. Default 14433.
 The real curl to run. Default curl.exe from the PATH.
 
 .PARAMETER PortCurl
-The Curl executable to run. Default: the newest Curl.Console\bin\*\*\curl.exe beside this script.
+The Curl executable to run. Default: the newest Hosts/Curl/Curl.Console\bin\*\*\curl.exe beside this script.
 
 .PARAMETER OpenSsl
 The openssl.exe used to build the PKI and to serve. Default Git's ucrt64 openssl.
@@ -51,7 +51,7 @@ param(
 
 $ErrorActionPreference = 'Stop'
 if (-not $PortCurl) {
-    $PortCurl = Get-ChildItem -Path (Join-Path $PSScriptRoot 'Curl.Console\bin') -Recurse -Filter 'curl.exe' -ErrorAction SilentlyContinue |
+    $PortCurl = Get-ChildItem -Path (Join-Path $PSScriptRoot 'Hosts/Curl/Curl.Console\bin') -Recurse -Filter 'curl.exe' -ErrorAction SilentlyContinue |
         Sort-Object LastWriteTime -Descending | Select-Object -First 1 -ExpandProperty FullName
 }
 if (-not $PortCurl) { throw 'No Curl executable found: build Curl.Console or pass -PortCurl.' }

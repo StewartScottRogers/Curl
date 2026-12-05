@@ -3,7 +3,7 @@
 Curl's `redis://` and `rediss://` client measured against the Redis serialization protocol specification
 (<https://redis.io/docs/latest/develop/reference/protocol-spec/>: RESP2 and RESP3), the `HELLO`, `AUTH` and `SELECT`
 command references, and the IANA provisional `redis` and `rediss` URI schemes. IDs are `Redis:<source>-<locator>`. The
-cases run against `RedisReferenceServer` (`Curl.Conformance.Extended.UnitLibrary/Redis/`), which reads each command as
+cases run against `RedisReferenceServer` (`Conformance/Extended/Curl.Conformance.Extended.UnitLibrary/Redis/`), which reads each command as
 an array of bulk strings and sends the reply chunks the case scripts. Rendering follows `redis-cli --raw` (ADR-1079),
 the library's own output choice, so the printed text is pinned but not a protocol requirement.
 
@@ -54,5 +54,5 @@ the library's own output choice, so the printed text is pinned but not a protoco
 `-d` appends its bytes to the command as one more argument. `-T <file>` does the same with the whole file: `curl -T
 up.txt redis://host/SET/kk` with `up.txt` holding `filebody` sends `SET kk filebody`, so an upload is a publish and
 never turns the command into a fetch. The command line refuses `-d` with `-T` (exit 2) before anything is sent
-(ADR-1369). Pinned by `RedisUploadTests` (`Curl.Extended.Protocol.Redis.UnitTests/Client/`), a library choice rather
+(ADR-1369). Pinned by `RedisUploadTests` (`Extended/Protocols/Redis/Curl.Extended.Protocol.Redis.UnitTests/Client/`), a library choice rather
 than a RESP requirement.

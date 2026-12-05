@@ -15,7 +15,7 @@
     A Skipped case is classified from the case file's <client><tool>, <client><server>,
     <client><features>, <client><command type="perl">, <client><precheck> and
     <info><keywords> parts (upstream's docs/tests/FILEFORMAT.md;
-    Curl.Conformance.UnitLibrary/UpstreamTestCaseParser.cs reads them the same way). The
+    Conformance/Harness/Curl.Conformance.UnitLibrary/UpstreamTestCaseParser.cs reads them the same way). The
     first rule that fits wins, in this order:
       0. the harness's reason is "disabled
          upstream" (the release's

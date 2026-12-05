@@ -19,7 +19,7 @@ standard error and, per connection or datagram channel, the bytes each side sent
 - Requirements (BL-4502, ADR-1186): a test carries `[SpecRequirement("<Name>:<source>-<locator>")]`;
   `RequirementMatrix` checks `Documentation/Conformance/Extended/<Name>.md` (copied to the test output)
   against the carriers the test project collects, and `KnownFailures.RunCaseAsync` runs a case listed in
-  `Curl.Conformance.Extended.UnitTests/KnownFailures.txt` so it passes while failing and fails once it passes.
+  `Conformance/Extended/Curl.Conformance.Extended.UnitTests/KnownFailures.txt` so it passes while failing and fails once it passes.
 - Each protocol's reference server goes in `<Name>/`, one file per server, registered nowhere.
 - `Grpc/` (BL-4530) is a gRPC server written from PROTOCOL-HTTP2.md over HTTP/2 prior knowledge, on
   `Curl.Http2.UnitLibrary`'s `HpackEncoder`, `HpackDecoder` and frame codec (not

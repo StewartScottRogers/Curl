@@ -9,16 +9,16 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\Curl.Cli.UnitLibrary\Curl.Cli.UnitLibrary.csproj" />
+    <ProjectReference Include="..\..\..\CommandLine\Cli\Curl.Cli.UnitLibrary\Curl.Cli.UnitLibrary.csproj" />
     <ProjectReference Include="..\Libcurl\Libcurl.csproj" />
   </ItemGroup>
 
   <!-- The engine's scripted network fakes, so a handle's performs run through the real HTTP handler with no socket (BL-2745). -->
   <ItemGroup>
-    <Compile Include="..\Curl.Engine.UnitTests\ScriptedConnector.cs" Link="Fakes\ScriptedConnector.cs" />
-    <Compile Include="..\Curl.Engine.UnitTests\LoopbackDnsResolver.cs" Link="Fakes\LoopbackDnsResolver.cs" />
-    <Compile Include="..\Curl.Engine.UnitTests\PassThroughTlsProvider.cs" Link="Fakes\PassThroughTlsProvider.cs" />
-    <Compile Include="..\Curl.Engine.UnitTests\RecordingDatagramConnector.cs" Link="Fakes\RecordingDatagramConnector.cs" />
+    <Compile Include="..\..\..\Transfer\Engine\Curl.Engine.UnitTests\ScriptedConnector.cs" Link="Fakes\ScriptedConnector.cs" />
+    <Compile Include="..\..\..\Transfer\Engine\Curl.Engine.UnitTests\LoopbackDnsResolver.cs" Link="Fakes\LoopbackDnsResolver.cs" />
+    <Compile Include="..\..\..\Transfer\Engine\Curl.Engine.UnitTests\PassThroughTlsProvider.cs" Link="Fakes\PassThroughTlsProvider.cs" />
+    <Compile Include="..\..\..\Transfer\Engine\Curl.Engine.UnitTests\RecordingDatagramConnector.cs" Link="Fakes\RecordingDatagramConnector.cs" />
   </ItemGroup>
 
   <!-- The package's implicit usings, so a test compiles as a consumer does (BL-5551); the files are copied for the README test. -->

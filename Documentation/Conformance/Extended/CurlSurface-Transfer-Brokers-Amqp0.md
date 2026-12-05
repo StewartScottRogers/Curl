@@ -3,7 +3,7 @@
 curl's generic transfer options (`-v`, `-o`, `-O`, `-w`, `--fail`, `--fail-with-body`, `-m`) for `amqp` and `amqps`
 (ADR-1091), run through the real curl command line in process against `Amqp0ReferenceBroker` on ports 5672 and 5671
 (`amqps` over the harness's TLS route with a self-signed certificate and `-k`), on a fake clock that moves only when
-a check advances it (`Curl.Conformance.Extended.UnitTests/CurlSurface/Transfer/Brokers/Amqp0/`: `AmqpTransferSurfaceCases`,
+a check advances it (`Conformance/Extended/Curl.Conformance.Extended.UnitTests/CurlSurface/Transfer/Brokers/Amqp0/`: `AmqpTransferSurfaceCases`,
 `AmqpsTransferSurfaceCases` and the shared checks in `Amqp0TransferChecks`). The answered transfer is a basic.get of one
 message from `/vh/q`. Expected values come from curl's manual page for curl 8.22.0 (curl.se/docs/manpage.html) and the
 extension's ADRs. The extension maps no server error to exit 22: ADR-1060 ends a broker's channel.close with exit 8

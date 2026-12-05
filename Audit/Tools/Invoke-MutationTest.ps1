@@ -85,7 +85,7 @@
 
 .PARAMETER Site
     Targeted mode: <file>:<line>[:<operator>], e.g.
-    Curl.Networking.UnitLibrary/TcpPendingConnection.cs:77:true. -Library may be left out: it
+    Transfer/Networking/Curl.Networking.UnitLibrary/TcpPendingConnection.cs:77:true. -Library may be left out: it
     is the file's first folder.
 
 .PARAMETER Member
@@ -124,7 +124,7 @@
 .EXAMPLE
     powershell -NoProfile -File Audit/Tools/Invoke-MutationTest.ps1 -Library Curl.Original.Protocol.Dict.UnitLibrary -MaxMutants 5 -Seed 1 -OutFile $env:TEMP\dict.json
 .EXAMPLE
-    powershell -NoProfile -File Audit/Tools/Invoke-MutationTest.ps1 -Site Curl.Networking.UnitLibrary/TcpPendingConnection.cs:77:true -ExcludeBaselineFailures -TimeoutSeconds 300
+    powershell -NoProfile -File Audit/Tools/Invoke-MutationTest.ps1 -Site Transfer/Networking/Curl.Networking.UnitLibrary/TcpPendingConnection.cs:77:true -ExcludeBaselineFailures -TimeoutSeconds 300
 .EXAMPLE
     powershell -NoProfile -File Audit/Tools/Invoke-MutationTest.ps1 -DrawLibraries 3 -Seed 41 -Except Curl.Engine.UnitLibrary,Curl.Networking.UnitLibrary
 #>
@@ -448,14 +448,34 @@ function Invoke-Baseline([string]$TestProject, [string]$WorkDir, [int]$Seconds, 
     return [pscustomobject]@{ Ok = $true; Ms = $ms; Excluded = $failing; Error = '' }
 }
 
-function ConvertFrom-SiteArgument([string]$Text, [string]$DefaultLibrary) {
+function Get-ProjectDirectories([string]$Tree) {
+    # Every project folder under $Tree: at the top (a flat tree) or nested up to three folders down
+    # (group/area/project, group/sub/area/project); never under Audit, Gap, Tasks and the like.
+    $nonProjectRoots = 'Audit', 'Gap', 'Tasks', 'Documentation', 'DarkFactory', '.claude', '.github', '.git', 'data'
+    return @(Get-ChildItem -LiteralPath $Tree -Directory | Where-Object { $_.Name -notin $nonProjectRoots } | ForEach-Object { $_; Get-ChildItem -LiteralPath $_.FullName -Directory -Recurse -Depth 2 })
+}
+
+function Get-LibraryRelativePath([string]$Tree, [string]$Library) {
+    # The repository-relative, / separated folder of the library named $Library; its bare name when
+    # $Tree is empty or holds no such folder.
+    if (-not $Tree) { return $Library }
+    $dir = @(Get-ProjectDirectories $Tree | Where-Object { $_.Name -eq $Library })
+    if (-not $dir.Count) { return $Library }
+    return $dir[0].FullName.Substring((Resolve-Path -LiteralPath $Tree).ProviderPath.TrimEnd('\', '/').Length + 1).Replace('\', '/')
+}
+
+function ConvertFrom-SiteArgument([string]$Text, [string]$DefaultLibrary, [string]$Tree = '') {
     # -Site <file>:<line>[:<operator>] -> Library, File (repository-relative, / separators), Line, Operator.
+    # The library is the path segment ending .UnitLibrary, wherever it sits; a file named without one
+    # is taken as relative to -Library, and a path starting at the library folder gets its parents from $Tree.
     if ($Text -notmatch '^(?<file>.+?\.cs):(?<line>\d+)(?::(?<op>.+))?$') { throw "-Site $Text is not <file>:<line>[:<operator>]." }
     $file = $Matches['file'] -replace '\\', '/'
-    $first = ($file -split '/')[0]
-    $library = if ($first -like '*.UnitLibrary') { $first } else { $DefaultLibrary }
+    $segments = @($file -split '/')
+    $at = @(0..($segments.Count - 1) | Where-Object { $segments[$_] -like '*.UnitLibrary' })
+    $library = if ($at.Count) { $segments[$at[0]] } else { $DefaultLibrary }
     if (-not $library) { throw "-Site $Text names no Curl.<Area>.UnitLibrary folder; give -Library too." }
-    if ($first -ne $library) { $file = "$library/$file" }
+    if (-not $at.Count) { $file = "$(Get-LibraryRelativePath $Tree $library)/$file" }
+    elseif ($at[0] -eq 0) { $file = (Get-LibraryRelativePath $Tree $library) + $file.Substring($library.Length) }
     return [ordered]@{ Library = $library; File = $file; Line = [int]$Matches['line']; Operator = "$($Matches['op'])" }
 }
 
@@ -530,7 +550,8 @@ function Get-DrawnLibraries([string]$Tree, [int]$Count, [int]$DrawSeed, [string[
     # -DrawLibraries: $Count libraries drawn with System.Random($DrawSeed) from every
     # Curl.*.UnitLibrary under $Tree that has a .UnitTests twin, sorted by name first and less
     # $Leave, so every library can be drawn and the same tree and seed always draw the same ones.
-    $all = @(Get-ChildItem -LiteralPath $Tree -Directory | Where-Object { $_.Name -match '^Curl(\.[A-Za-z0-9]+)+\.UnitLibrary$' -and $Leave -notcontains $_.Name -and (Test-Path -LiteralPath (Join-Path $Tree ($_.Name -replace '\.UnitLibrary$', '.UnitTests'))) } | ForEach-Object { $_.Name } | Sort-Object)
+    $names = @(Get-ProjectDirectories $Tree | ForEach-Object { $_.Name })
+    $all = @($names | Where-Object { $_ -match '^Curl(\.[A-Za-z0-9]+)+\.UnitLibrary$' -and $Leave -notcontains $_ -and $names -contains ($_ -replace '\.UnitLibrary$', '.UnitTests') } | Sort-Object)
     $random = New-Object System.Random $DrawSeed
     $drawn = @()
     $left = [System.Collections.Generic.List[string]]::new()
@@ -616,8 +637,15 @@ if ($SelfTest) {
     [IO.File]::WriteAllText($trxPath, $trxText)
     try { Check 'the failed tests of a trx log, once each' 'Ns.EchTests.A' ((Get-FailedTests $trxPath) -join ',') }
     finally { Remove-Item -LiteralPath $trxPath -ErrorAction SilentlyContinue }
-    Check 'the site argument' 'Curl.Networking.UnitLibrary|Curl.Networking.UnitLibrary/TcpPendingConnection.cs|77|true' ((ConvertFrom-SiteArgument 'Curl.Networking.UnitLibrary\TcpPendingConnection.cs:77:true' '').Values -join '|')
-    Check 'a site relative to its library' 'Curl.Cli.UnitLibrary|Curl.Cli.UnitLibrary/Parser.cs|5|' ((ConvertFrom-SiteArgument 'Parser.cs:5' 'Curl.Cli.UnitLibrary').Values -join '|')
+    Check 'the site argument' 'Curl.Networking.UnitLibrary|Transfer/Networking/Curl.Networking.UnitLibrary/TcpPendingConnection.cs|77|true' ((ConvertFrom-SiteArgument 'Transfer/Networking/Curl.Networking.UnitLibrary\TcpPendingConnection.cs:77:true' '').Values -join '|')
+    $siteTree = Join-Path ([IO.Path]::GetTempPath()) ('mutation-selftest-' + [guid]::NewGuid().ToString('N'))
+    try {
+        New-Item -ItemType Directory -Force (Join-Path $siteTree 'CommandLine/Cli/Curl.Cli.UnitLibrary') | Out-Null
+        Check 'a site relative to its library' 'Curl.Cli.UnitLibrary|CommandLine/Cli/Curl.Cli.UnitLibrary/Parser.cs|5|' ((ConvertFrom-SiteArgument 'Parser.cs:5' 'Curl.Cli.UnitLibrary' $siteTree).Values -join '|')
+        Check 'a site starting at its library folder' 'Curl.Cli.UnitLibrary|CommandLine/Cli/Curl.Cli.UnitLibrary/Parser.cs|5|' ((ConvertFrom-SiteArgument 'Curl.Cli.UnitLibrary/Parser.cs:5' '' $siteTree).Values -join '|')
+        Check 'a site with its full nested path' 'Curl.Cli.UnitLibrary|CommandLine/Cli/Curl.Cli.UnitLibrary/Parser.cs|5|' ((ConvertFrom-SiteArgument 'CommandLine/Cli/Curl.Cli.UnitLibrary/Parser.cs:5' '' $siteTree).Values -join '|')
+    }
+    finally { Remove-Item -Recurse -Force -LiteralPath $siteTree -ErrorAction SilentlyContinue }
     # -DrawLibraries: a scratch tree of libraries, two without a twin and one left out by -Except.
     $tree = Join-Path ([IO.Path]::GetTempPath()) ('mutation-selftest-' + [guid]::NewGuid().ToString('N'))
     try {
@@ -688,14 +716,14 @@ if ($DrawLibraries -gt 0) {
     exit 0
 }
 
+$repo = "$(git -C $PSScriptRoot rev-parse --show-toplevel)".Trim()
 if ($Site) {
-    $target = ConvertFrom-SiteArgument $Site $Library
+    $target = ConvertFrom-SiteArgument $Site $Library $repo
     $Library = $target.Library
 }
 if (-not $Library) { throw 'Give the library to mutate with -Library, e.g. -Library Curl.Original.Protocol.Dict.UnitLibrary, or a -Site.' }
 if ($Library -notmatch '^Curl(\.[A-Za-z0-9]+)+\.UnitLibrary$') { throw "$Library is not a Curl.<Area>.UnitLibrary name." }
 $twin = $Library -replace '\.UnitLibrary$', '.UnitTests'
-$repo = "$(git -C $PSScriptRoot rev-parse --show-toplevel)".Trim()
 if (-not $repo) { throw "cannot find the repository that holds $PSScriptRoot" }
 $sha = "$(git -C $repo rev-parse --verify "$Commit^{commit}" 2>$null)".Trim()
 if (-not $sha) { throw "$Commit is not a commit in $repo." }
@@ -709,8 +737,8 @@ if ($Site) { $result.site = $Site; $result.resolvedLine = $null; $result.outcome
 $exitCode = 0
 try {
     if ((Invoke-Git @('-C', $repo, 'worktree', 'add', '--detach', $worktree, $sha)) -ne 0) { throw "git worktree add failed for $worktree" }
-    $libraryDir = Join-Path $worktree $Library
-    $testProject = Join-Path $worktree "$twin\$twin.csproj"
+    $libraryDir = Join-Path $worktree (Get-LibraryRelativePath $worktree $Library)
+    $testProject = Join-Path (Join-Path $worktree (Get-LibraryRelativePath $worktree $twin)) "$twin.csproj"
     if (-not (Test-Path $libraryDir)) { throw "$Library does not exist at $sha." }
     if (-not (Test-Path $testProject)) { throw "$twin\$twin.csproj does not exist at $sha." }
 

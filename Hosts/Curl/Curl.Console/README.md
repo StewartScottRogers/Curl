@@ -43,19 +43,19 @@ themselves are done by the libraries it composes.
 ## Build and run
 
 ```powershell
-dotnet build Curl.Console
-dotnet run --project Curl.Console -- -sS https://example.com/ -o page.html -w "%{http_code}\n"
+dotnet build Hosts/Curl/Curl.Console
+dotnet run --project Hosts/Curl/Curl.Console -- -sS https://example.com/ -o page.html -w "%{http_code}\n"
 ```
 
 Native ahead-of-time is the shipping configuration (`PublishAot` is on by default), so
-`dotnet publish Curl.Console -c Release -r win-x64` produces the single native file that drops onto
+`dotnet publish Hosts/Curl/Curl.Console -c Release -r win-x64` produces the single native file that drops onto
 `PATH` as `curl.exe`. It needs the MSVC linker from the "Desktop development with C++" workload and
 `vswhere.exe` on `PATH`; a machine that cannot link native code publishes with
 `-p:PublishAot=false`. `dotnet build` and `dotnet test` are unaffected by `PublishAot`.
 `curl --ai-help` prints help in Markdown for AI agents.
 
-`dotnet pack Curl.Console -c Release -o <folder>` makes the `Surly.Curl` tool package, and
-`dotnet pack Curl.Console -c Release -r <rid> -o <folder>`, run on that runtime's operating
+`dotnet pack Hosts/Curl/Curl.Console -c Release -o <folder>` makes the `Surly.Curl` tool package, and
+`dotnet pack Hosts/Curl/Curl.Console -c Release -r <rid> -o <folder>`, run on that runtime's operating
 system, makes its native package; the [Release workflow](../.github/workflows/release.yml) packs
 all seven (ADR-1464).
 
@@ -105,7 +105,7 @@ Like every executable and `*.UnitLibrary`, the project is held to 100% line and 
 cyclomatic complexity of at most 10 per method and a CRAP score of at most 30. Coverage comes from
 the fast tests alone: a line only an Integration test reaches counts as uncovered.
 
-- `Curl.Console.UnitTests` tests it (`dotnet test Curl.Console.UnitTests --filter "TestCategory!=Integration"`).
+- `Curl.Console.UnitTests` tests it (`dotnet test Hosts/Curl/Curl.Console.UnitTests --filter "TestCategory!=Integration"`).
 - `Curl.Console.IntegrationTests` holds the tests that touch something real outside the process.
 - It references `Libcurl` for the transfer engine and `curl_easy_strerror`'s text, and the
   protocol, output, CLI and core libraries for everything else.

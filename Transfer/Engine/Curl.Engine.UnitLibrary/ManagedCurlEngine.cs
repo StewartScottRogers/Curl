@@ -75,7 +75,7 @@ public sealed class ManagedCurlEngine : ICurlEngine
     /// for the production one.
     /// </param>
     /// <param name="easyErrorText">
-    /// Curl's easy error text for each exit code: <c>CurlEasyErrorText.Of</c> (in <c>Libcurl/Misc/ErrorText</c>), which
+    /// Curl's easy error text for each exit code: <c>CurlEasyErrorText.Of</c> (in <c>Hosts/Libcurl/Libcurl/Misc/ErrorText</c>), which
     /// <c>Curl.Console</c> passes in (BL-2291, BL-2450); <see langword="null" /> for an empty text.
     /// </param>
     /// <param name="readEnvironmentVariable">

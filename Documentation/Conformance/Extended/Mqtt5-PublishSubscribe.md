@@ -4,7 +4,7 @@ Curl's `mqtt5://` client (`Curl.Extended.Protocol.Mqtt5.UnitLibrary`) measured a
 (7 March 2019) sections 3.3 to 3.13 (PUBLISH, PUBACK, PUBREC, PUBREL, PUBCOMP, SUBSCRIBE, SUBACK, UNSUBSCRIBE,
 UNSUBACK, PINGREQ, PINGRESP), 3.1.2.10 (keep alive), 4.3 to 4.9 (QoS flows, redelivery, ordering, topics,
 subscriptions, flow control) through the real curl command line (BL-4485). The cases in
-`Curl.Conformance.Extended.UnitTests/Mqtt5/PublishSubscribe/` run curl against the reference broker
+`Conformance/Extended/Curl.Conformance.Extended.UnitTests/Mqtt5/PublishSubscribe/` run curl against the reference broker
 (`Mqtt5/Mqtt5ReferenceBroker`, BL-4517) answering with the packets `Mqtt5/PublishSubscribe/Mqtt5PublishSubscribeBytes`
 builds. IDs are the specification's own; a binding sentence without a number has a `MQTT5-<section>-<n>` ID of its own.
 

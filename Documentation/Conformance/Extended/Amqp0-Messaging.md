@@ -4,8 +4,8 @@ Curl's `amqp://` client (`Curl.Extended.Protocol.Amqp0.UnitLibrary`) against the
 (2008-11-13) with RabbitMQ's errata, part 2 of 2 (BL-4465): the channel class, `queue.declare`, `basic.publish`,
 `basic.get`, `get-ok` and `get-empty`, `basic.return`, the content header (4.2.6.1) and body frames (4.2.6.2), and
 channel exceptions. The protocol header, framing and the connection class are in [Amqp0.md](Amqp0.md) (BL-4464).
-The cases are in `Curl.Conformance.Extended.UnitTests/Amqp0/Messaging/` and run against `Amqp0ReferenceBroker`
-with the answers of `Amqp0MessagingMethods` (`Curl.Conformance.Extended.UnitLibrary/Amqp0/Messaging/`), added
+The cases are in `Conformance/Extended/Curl.Conformance.Extended.UnitTests/Amqp0/Messaging/` and run against `Amqp0ReferenceBroker`
+with the answers of `Amqp0MessagingMethods` (`Conformance/Extended/Curl.Conformance.Extended.UnitLibrary/Amqp0/Messaging/`), added
 through `Amqp0MethodTable.With`. `1.x.y.z` locates a method's rules in the XML specification's documentation
 (1.1 reply codes, 1.5 channel, 1.7 queue, 1.8 basic); `4.2.6` is the content framing of the protocol document.
 

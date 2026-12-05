@@ -11,7 +11,7 @@ public sealed class TransferMcpToolTests
 {
     private static readonly McpResponseCap Cap = new(McpResponseCap.DefaultMaxBytes);
 
-    /// <summary>The golden <c>transfer</c> input schema of <c>Curl.Mcp.IntegrationTests/Golden/tools-list.json</c> (BL-3374).</summary>
+    /// <summary>The golden <c>transfer</c> input schema of <c>Hosts/Mcp/Curl.Mcp.IntegrationTests/Golden/tools-list.json</c> (BL-3374).</summary>
     private const string GoldenInputSchema = """
         {"type":"object","properties":{
         "url":{"description":"The absolute URL to transfer, e.g. https://example.com/; file: URLs are refused.","type":"string"},

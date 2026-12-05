@@ -8,7 +8,7 @@ namespace Curl.Mcp.Protocol.Resources;
 [TestClass]
 public sealed class ResourcesReadHandlerTests
 {
-    // The error the SDK 2.2.0 server answered with in Curl.Mcp.IntegrationTests/Golden/resources-read-missing.json (BL-3374).
+    // The error the SDK 2.2.0 server answered with in Hosts/Mcp/Curl.Mcp.IntegrationTests/Golden/resources-read-missing.json (BL-3374).
     private const string GoldenMissingError = """{"code":-32002,"message":"Resource not found: 'curl://no-such-resource'."}""";
 
     private static JsonElement Json(string text) => JsonDocument.Parse(text).RootElement.Clone();

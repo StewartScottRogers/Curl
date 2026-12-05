@@ -1,10 +1,10 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <ItemGroup>
-    <ProjectReference Include="..\Curl.Http2.UnitLibrary\Curl.Http2.UnitLibrary.csproj" />
-    <ProjectReference Include="..\Curl.Http3.UnitLibrary\Curl.Http3.UnitLibrary.csproj" />
-    <ProjectReference Include="..\Curl.Protocol.Abstractions.UnitLibrary\Curl.Protocol.Abstractions.UnitLibrary.csproj" />
-    <ProjectReference Include="..\Curl.Zstandard.UnitLibrary\Curl.Zstandard.UnitLibrary.csproj" />
+    <ProjectReference Include="..\..\..\..\Wire\Http2\Curl.Http2.UnitLibrary\Curl.Http2.UnitLibrary.csproj" />
+    <ProjectReference Include="..\..\..\..\Wire\Http3\Curl.Http3.UnitLibrary\Curl.Http3.UnitLibrary.csproj" />
+    <ProjectReference Include="..\..\..\..\Protocols\Abstractions\Curl.Protocol.Abstractions.UnitLibrary\Curl.Protocol.Abstractions.UnitLibrary.csproj" />
+    <ProjectReference Include="..\..\..\..\Wire\Zstandard\Curl.Zstandard.UnitLibrary\Curl.Zstandard.UnitLibrary.csproj" />
   </ItemGroup>
 
   <ItemGroup>

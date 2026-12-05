@@ -48,5 +48,5 @@ dotnet test --filter "TestCategory!=Integration"
 The differential tests, after the script:
 
 ```powershell
-dotnet test Curl.Conformance.Differential.IntegrationTests --filter "TestCategory=Integration"
+dotnet test Conformance/Differential/Curl.Conformance.Differential.IntegrationTests --filter "TestCategory=Integration"
 ```

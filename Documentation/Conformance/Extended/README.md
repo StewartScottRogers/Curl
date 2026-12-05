@@ -7,12 +7,12 @@ to the specification's requirements through a requirement matrix in this folder.
 
 ## Layout
 
-- `Curl.Conformance.Extended.UnitLibrary/Harness/` holds the shared harness; its tests are in
-  `Curl.Conformance.Extended.UnitTests/Harness/`.
-- Each protocol's reference server goes in `Curl.Conformance.Extended.UnitLibrary/<Name>/`, one file
-  per server, and its cases in `Curl.Conformance.Extended.UnitTests/<Name>/`, one file per case group.
+- `Conformance/Extended/Curl.Conformance.Extended.UnitLibrary/Harness/` holds the shared harness; its tests are in
+  `Conformance/Extended/Curl.Conformance.Extended.UnitTests/Harness/`.
+- Each protocol's reference server goes in `Conformance/Extended/Curl.Conformance.Extended.UnitLibrary/<Name>/`, one file
+  per server, and its cases in `Conformance/Extended/Curl.Conformance.Extended.UnitTests/<Name>/`, one file per case group.
 - The curl-surface checks (options, `--help`, the MCP tools) go in
-  `Curl.Conformance.Extended.UnitTests/CurlSurface/`.
+  `Conformance/Extended/Curl.Conformance.Extended.UnitTests/CurlSurface/`.
 - This folder holds one requirement matrix per protocol, `<Name>.md` (or `<Name>-<Part>.md` for a
   protocol split into parts), and this README, which the test project does not copy as a matrix.
 - There is no registry or switch: a case names the reference server it runs against, MSTest finds the
@@ -85,7 +85,7 @@ into the test output, so the check reads no repository file at run time.
 
 ## Known failures
 
-`Curl.Conformance.Extended.UnitTests/KnownFailures.txt` lists cases known to fail, one
+`Conformance/Extended/Curl.Conformance.Extended.UnitTests/KnownFailures.txt` lists cases known to fail, one
 `<requirement id> BL-####` per line, `#` comments, in any order, naming the filed task that fixes
 the case. A case runs through `KnownFailures.RunCaseAsync`: listed, it passes while it still fails,
 and fails once it passes, saying "remove its KnownFailures.txt line". A listed ID that no test

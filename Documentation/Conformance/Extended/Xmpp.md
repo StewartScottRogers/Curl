@@ -4,7 +4,7 @@ Curl's `xmpp://` and `xmpps://` client (ADR-1068) measured against RFC 6120 (4 s
 binding, 8 stanzas, 11 XML usage), the SASL mechanisms PLAIN (RFC 4616), ANONYMOUS (RFC 4505), SCRAM-SHA-1 (RFC 5802)
 and SCRAM-SHA-256 (RFC 7677), RFC 6121's message stanza and XEP-0030's disco query, and XEP-0368's direct TLS for
 `xmpps://`. IDs are `Xmpp:<source>-<section>-<n>`. The cases run against `XmppReferenceServer`
-(`Curl.Conformance.Extended.UnitLibrary/Xmpp/`), which reads curl's stream with the BCL XML reader, upgrades to TLS
+(`Conformance/Extended/Curl.Conformance.Extended.UnitLibrary/Xmpp/`), which reads curl's stream with the BCL XML reader, upgrades to TLS
 after `<proceed/>`, checks SCRAM client proofs and computes server signatures itself, binds a server-assigned resource
 and sends the answer the case scripts. Server-only requirements are `n/a`.
 
@@ -12,7 +12,7 @@ and sends the answer the case scripts. Server-only requirements are `n/a`.
 when the server's first `<stream:features/>` offers no `<starttls/>`, the transfer ends with `curl: (64) Requested SSL
 level failed` before any `<auth/>`, so no credential crosses a plaintext connection. Without it, and under `--ssl`,
 the client logs in in plaintext when STARTTLS is not offered; `xmpps://` is secure from the start. The unit tests in
-`Curl.Extended.Protocol.Xmpp.UnitTests/Client/XmppSslRequiredTests.cs` pin both paths.
+`Extended/Protocols/Xmpp/Curl.Extended.Protocol.Xmpp.UnitTests/Client/XmppSslRequiredTests.cs` pin both paths.
 
 | ID | Level | Requirement | Covered by |
 |----|-------|-------------|------------|

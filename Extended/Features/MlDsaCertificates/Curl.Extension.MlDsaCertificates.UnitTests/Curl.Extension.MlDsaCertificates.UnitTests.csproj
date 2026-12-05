@@ -14,7 +14,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Curl.Extension.MlDsaCertificates.UnitLibrary\Curl.Extension.MlDsaCertificates.UnitLibrary.csproj" />
-    <ProjectReference Include="..\Curl.Extension.Composition.UnitLibrary\Curl.Extension.Composition.UnitLibrary.csproj" />
+    <ProjectReference Include="..\..\..\Composition\Curl.Extension.Composition.UnitLibrary\Curl.Extension.Composition.UnitLibrary.csproj" />
   </ItemGroup>
 
 </Project>

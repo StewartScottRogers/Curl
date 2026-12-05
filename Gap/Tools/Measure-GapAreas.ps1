@@ -252,8 +252,8 @@ function Invoke-GapMeasurement {
     $candidatePath = $Candidate
     if (-not $candidatePath) {
         $exeName = if ($script:OnWindows) { 'curl.exe' } else { 'curl' }
-        $candidatePath = Join-Path $Tree "Curl.Console/bin/Release/net10.0/$exeName"
-        if ((Invoke-GapMeasureStep 'build' 'dotnet' @('build', (Join-Path $Tree 'Curl.Console'), '-c', 'Release')) -ne 0) {
+        $candidatePath = Join-Path $Tree "Hosts/Curl/Curl.Console/bin/Release/net10.0/$exeName"
+        if ((Invoke-GapMeasureStep 'build' 'dotnet' @('build', (Join-Path $Tree 'Hosts/Curl/Curl.Console'), '-c', 'Release')) -ne 0) {
             Write-GapMeasureStatus $StatusFile $platform $commit $Version 'docs' $areaStatus 'the Release build of Curl.Console failed.'
             return 2
         }

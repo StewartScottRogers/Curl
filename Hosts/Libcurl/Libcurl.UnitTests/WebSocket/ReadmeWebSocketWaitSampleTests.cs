@@ -5,7 +5,7 @@ using Libcurl.WebSocket;
 
 namespace Libcurl.UnitTests.WebSocket;
 
-/// <summary>Compiles and runs the receive loop that <c>Libcurl/README.md</c> shows under "Waiting for a WebSocket frame".</summary>
+/// <summary>Compiles and runs the receive loop that <c>Hosts/Libcurl/Libcurl/README.md</c> shows under "Waiting for a WebSocket frame".</summary>
 [TestClass]
 public sealed class ReadmeWebSocketWaitSampleTests
 {

@@ -2,7 +2,7 @@
 
 curl's generic transfer options (`-v`, `-o`, `-O`, `-w`, `--fail`, `--fail-with-body`, `-m`) for `amqp1` and `amqp1s`
 (ADR-1062), run through the real curl command line in process against `Amqp1ReferenceContainer`
-(`Curl.Conformance.Extended.UnitTests/CurlSurface/Transfer/Brokers/Amqp1/`: `Amqp1TransferSurfaceCases` for `amqp1`
+(`Conformance/Extended/Curl.Conformance.Extended.UnitTests/CurlSurface/Transfer/Brokers/Amqp1/`: `Amqp1TransferSurfaceCases` for `amqp1`
 in clear on 5672, `Amqp1sTransferSurfaceCases` for `amqp1s` over TLS on 5671 with `-k`, and the shared checks in
 `Amqp1TransferChecks`). Each answered check receives one message from the address `queue`. Expected values come from
 curl's manual page for curl 8.22.0 (curl.se/docs/manpage.html) and the extension's ADRs. The extension maps no AMQP

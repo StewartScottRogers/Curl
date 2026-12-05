@@ -125,7 +125,9 @@ function Get-CodeIndex([string]$Tree) {
     # Type name -> the production source files named for it (AzureBlobOperations.cs, and the parts
     # of a partial type such as CurlCommandRunner.Retry.cs), from every *.UnitLibrary and host.
     $index = @{}
-    $projects = @(Get-ChildItem -LiteralPath $Tree -Directory | Where-Object { $_.Name -like '*.UnitLibrary' -or $_.Name -in 'Curl.Console', 'Curl.Api', 'Libcurl', 'Curl.Mcp', 'Curl.Config' })
+    $nonProjectRoots = 'Audit', 'Gap', 'Tasks', 'Documentation', 'DarkFactory', '.claude', '.github', '.git', 'data'
+    $candidates = @(Get-ChildItem -LiteralPath $Tree -Directory | Where-Object { $_.Name -notin $nonProjectRoots } | ForEach-Object { $_; Get-ChildItem -LiteralPath $_.FullName -Directory -Recurse -Depth 2 })
+    $projects = @($candidates | Where-Object { $_.Name -like '*.UnitLibrary' -or $_.Name -in 'Curl.Console', 'Curl.Api', 'Libcurl', 'Curl.Mcp', 'Curl.Config' })
     foreach ($project in $projects) {
         foreach ($file in @(Get-ChildItem -LiteralPath $project.FullName -Recurse -Filter '*.cs' -File | Where-Object { $_.FullName -notmatch '[\\/](bin|obj)[\\/]' })) {
             $type = $file.Name.Split('.')[0]

@@ -7,7 +7,7 @@ RFC-style keywords, so each "must", "should" and each schema field the client wr
 Produce, Fetch and record batches are in [Kafka-Records.md](Kafka-Records.md) (BL-4480); compression is in
 [Kafka-Compression.md](Kafka-Compression.md) (BL-4481).
 
-The cases run against `KafkaReferenceBroker` (`Curl.Conformance.Extended.UnitLibrary/Kafka/`), which serves the APIs
+The cases run against `KafkaReferenceBroker` (`Conformance/Extended/Curl.Conformance.Extended.UnitLibrary/Kafka/`), which serves the APIs
 it is given; this part gives it Metadata and the two SASL APIs, so a transfer that reaches its Fetch ends when the
 broker closes the connection on an API it does not serve (exit 56).
 

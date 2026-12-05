@@ -78,7 +78,7 @@ does what only a command line has.
 | `ProgressBarRecorder`, `ProgressMeterFields`, `ProgressMeterLines`, `TransferProgressRecorder`, `TerminalColumns`, `WarningLineWrapper`, `ToolNotes` | `HttpRequestOptionsMapping`, `HttpVersionMapping`, `MailRequestOptionsMapping`, `MultipartFormPartMapping`, `RedirectPolicyMapping`, `SshOptionsMapping`, `TlsClientOptionsMapping`, `OptionGroupConnectionSettings`, `TlsBuildInformation`, `TransferProxySelection`, `TransferTimers`, `UnusableDohUrlResolver`, `CurlTransports` |
 | `StandardOutput*`, `StandardError*`, `StandardInput*`, `ClosedStandardOutputStream`, `WriteGate`, `WriteGateStream`, `DumpHeaderOutputStream`, `EtagSaveStream`, and the runner's stream wrappers `LineFeedToCrLfStream`, `TextModeUntilBinaryStream`, `FlushEachWriteStream`, `HoldableStream` | `AwsSigV4HttpAuthenticator`, `HttpSignatureHttpAuthenticator`, `HttpSignatureSetup`, `HandBuiltKerberosSources`, `HandBuiltNtlmSecurityContextFactory`, `KerberosDisk*`, `LateBoundSecurityContextFactory`, `NegotiateOptionsMapping`, `Socks5AuthenticationMapping`, `TransferCredentialLookup`, `NoCryptoEngines` |
 | `InProcessCurl` (public; `Gap/Tools/Measure-UpstreamCases.cs` calls it), `RunDiagnosticLog`, `RecordingDataFileReader`, `TransferDiagnosticLines`, `TransferEventOutput`, `DiskWriteOutFileOpener`, `RefusingWriteOutFileOpener`, and until `RunningTransferState`, `TransferTimers` and `WriteGate` move: `ConnectionIdRecordingTransferEvents`, `TlsResultRecordingTransferEvents`, `MultiStateTraceEvents`, `GatedDiagnosticLog` (BL-2285) | the trace-event decorators (`ClientReaderResetTraceEvents`, `ClientWriterTraceEvents`, `ConnectReplyHeadWritingEvents`, `ResponseWaitTimerTraceEvents`), `ConnectionEndPointRecorder`, `EndPointRecording*Connector`, `EndPointReportingProtocolHandler`, `LazyProtocolHandler`, `RoutingFtpProtocolHandler`, `LateBoundDiagnosticLog` |
-| `CurlEasyErrorText` (moved to `Libcurl/Misc/ErrorText` by BL-2450; `Curl.Console` passes it in) | `CurlErrorBuffer` (it is `CURLOPT_ERRORBUFFER`'s 256-byte cut) |
+| `CurlEasyErrorText` (moved to `Hosts/Libcurl/Libcurl/Misc/ErrorText` by BL-2450; `Curl.Console` passes it in) | `CurlErrorBuffer` (it is `CURLOPT_ERRORBUFFER`'s 256-byte cut) |
 
 A move task that finds a file in its list referencing a tool-side type leaves it, says why in its
 Notes, and the classification here is corrected. `LineFeedToCrLfStream`, `TextModeUntilBinaryStream`,
@@ -194,7 +194,7 @@ retargets) waits on phase 2's option groups, so the two phases interleave.
    `TransferPerformer` (three tasks: the redirect-following attempt; the per-transfer setup; the
    output decoupling so the performer writes only through injected streams and events).
 3. Move the library-side files to the engine in clusters, each with its tests and its paragraphs
-   of `Curl.Console/CLAUDE.md`: trace-event decorators and end-point recorders; authentication
+   of `Hosts/Curl/Curl.Console/CLAUDE.md`: trace-event decorators and end-point recorders; authentication
    and security sources; per-transfer stores; option mappings; the composition factories;
    `TransferContextFactory` and `TransferDispatch`; `TransferPerformer` (seven tasks). The engine
    still reads `CommandLineOptions`.
@@ -204,7 +204,7 @@ retargets) waits on phase 2's option groups, so the two phases interleave.
 5. Align the documents with the split.
 
 Every phase 1 task keeps every test, the ratchet (`PassingUpstreamCases.txt`) and the gap office's
-scores unchanged, leaves `CurlEasyErrorText` where it is (it has since moved to `Libcurl/Misc/ErrorText`, BL-2450) and keeps
+scores unchanged, leaves `CurlEasyErrorText` where it is (it has since moved to `Hosts/Libcurl/Libcurl/Misc/ErrorText`, BL-2450) and keeps
 `InProcessCurl.RunAsync`'s public signature (ADR-0506, "What must not change").
 
 ### Phase 2 - scaffold the API projects and define the seam (21 tasks, filed)
@@ -339,7 +339,7 @@ Phase 2 - scaffolding and seam:
 | BL-2320 | Glossary and product overview |
 | BL-2321 | File phase 3 tasks for `Libcurl` |
 
-Phase 3 - `Libcurl`, area by area (61 tasks, filed 2026-10-15 by BL-2321; the table under "Phase 3" above is the estimate, corrected to the filed counts: global 4, options 9, easy 4, info 3, callbacks 8, connect-only 1, multi 9, share 3, URL 3, MIME 4, WebSocket 3, header API 1, misc 2, error-text move 2, console re-base 4, phase 4 filing 1). Libcurl-side tasks use fakes of the seam and touch `Libcurl/<Area>`; the engine-side tasks (multi, share, URL, MIME, WebSocket, callbacks) touch `Curl.Engine.UnitLibrary` and run one at a time. BL-2449 is interactive only (`lane: no`, `Gap/`).
+Phase 3 - `Libcurl`, area by area (61 tasks, filed 2026-10-15 by BL-2321; the table under "Phase 3" above is the estimate, corrected to the filed counts: global 4, options 9, easy 4, info 3, callbacks 8, connect-only 1, multi 9, share 3, URL 3, MIME 4, WebSocket 3, header API 1, misc 2, error-text move 2, console re-base 4, phase 4 filing 1). Libcurl-side tasks use fakes of the seam and touch `Hosts/Libcurl/Libcurl/<Area>`; the engine-side tasks (multi, share, URL, MIME, WebSocket, callbacks) touch `Curl.Engine.UnitLibrary` and run one at a time. BL-2449 is interactive only (`lane: no`, `Gap/`).
 
 | Task | Title |
 | --- | --- |
@@ -408,7 +408,7 @@ Phase 3 - `Libcurl`, area by area (61 tasks, filed 2026-10-15 by BL-2321; the ta
 Phase 4 - `Curl.Api` (19 tasks, filed 2026-10-16 by BL-2455). `Curl.Api` is built on the seam
 (`ICurlEngine` and the rest of `Curl.Api.UnitLibrary`), not on `Libcurl`, so its tasks wait on
 each other, not on phase 3: every engine-side dependency they have is already Done. Code lives in
-`Curl.Api/<Area>` with tests in `Curl.Api.UnitTests/<Area>`, so areas with disjoint `touches` can
+`Hosts/Api/Curl.Api/<Area>` with tests in `Hosts/Api/Curl.Api.UnitTests/<Area>`, so areas with disjoint `touches` can
 run in parallel lanes. The estimate's bullets map to tasks as: lifecycle and engine choice
 (BL-2496, BL-2497); records and `Stream` bodies (BL-2499, BL-2500, BL-2501); option records
 (BL-2502, BL-2503); `CurlException` (BL-2498); cancellation (BL-2504); progress (BL-2505); MIME

@@ -19,10 +19,10 @@ handlers, transports, DNS resolvers, TLS providers, security-context factories a
 authenticators are `Curl.Engine.UnitLibrary`'s `EngineComposition`, which it calls (BL-2289),
 handing it `Libcurl`'s `CurlEasyErrorText.Of` for the DoH resolver's error text. Where this file names an
 `EngineComposition` member, that member is engine code described here for the runner's sake;
-`Curl.Engine.UnitLibrary/CLAUDE.md` owns it. `Curl.Core.UnitLibrary` dispatches through the `IProtocolHandler` instances it is
+`Transfer/Engine/Curl.Engine.UnitLibrary/CLAUDE.md` owns it. `Curl.Core.UnitLibrary` dispatches through the `IProtocolHandler` instances it is
 given and must never reference a protocol library directly.
 
-`CurlComposition` calls `EngineComposition`'s factories for the transports, TLS providers and protocol handlers; what they build and how they wire it is described in `Curl.Engine.UnitLibrary/CLAUDE.md`.
+`CurlComposition` calls `EngineComposition`'s factories for the transports, TLS providers and protocol handlers; what they build and how they wire it is described in `Transfer/Engine/Curl.Engine.UnitLibrary/CLAUDE.md`.
 
 `EasyOptionsFromCommandLine` is the curl tool's `config2setopts.c`: it maps one option group's
 `CommandLineOptions` onto `Curl.Api.UnitLibrary`'s easy option groups, one method per group, as
@@ -189,7 +189,7 @@ the `-G` / `--url-query` query with `QueryUrl` before the URL is parsed. `http` 
 `RankedHttpAuthenticator` (Basic and Bearer, and Digest with a random client nonce, all in the
 platform's credential encoding, and Negotiate), which answers the scheme `-u`, `--basic`, `--digest`,
 `--negotiate`, `--anyauth` and `--oauth2-bearer` allow (`HttpRequestOptions.AuthSchemes` and `BearerToken`),
-wrapped for the HTTP handler alone in `Curl.Engine`'s `AwsSigV4HttpAuthenticator` (`--aws-sigv4`) and that in its `HttpSignatureHttpAuthenticator` (the `--httpsig-*` options); `Curl.Engine`'s `HttpSignatureSetup` runs their setup checks at each URL. Both are described in `Curl.Engine.UnitLibrary/CLAUDE.md`.
+wrapped for the HTTP handler alone in `Curl.Engine`'s `AwsSigV4HttpAuthenticator` (`--aws-sigv4`) and that in its `HttpSignatureHttpAuthenticator` (the `--httpsig-*` options); `Curl.Engine`'s `HttpSignatureSetup` runs their setup checks at each URL. Both are described in `Transfer/Engine/Curl.Engine.UnitLibrary/CLAUDE.md`.
 Negotiate's contexts come from `EngineComposition.CreateSecurityContextFactory`, ADR-0142's router:
 SSPI on Windows, elsewhere the system GSS-API with the hand-built SPNEGO and Kerberos behind it,
 reaching KDCs through `Curl.Networking`'s `KerberosKdcSocketTransport` over the run's connectors
@@ -378,7 +378,7 @@ proxy, reaches the connector, which opens the tunnel (`SocksProxyTunnel.OpenAsyn
 `TcpConnector`; ADR-0053, BL-328); `dict`, `gopher` and `https` URLs carry such a proxy there
 too (BL-330). Redirect hops keep the first URL's proxy (BL-329). Measured on curl 8.21.0 (BL-238 Notes).
 
-The runner asks `Curl.Engine`'s `TransferCredentialLookup` for the transfer's credentials, once per URL, and keeps them as the running transfer's `LookedUpCredentials`, which `TransferContextFactory` puts on every attempt's context in place of `-u`'s; `RedirectFollower` gets `TransferCredentialLookup.ForRedirectHops` for each hop. The lookup's rules (URL credentials, netrc) are in `Curl.Engine.UnitLibrary/CLAUDE.md`.
+The runner asks `Curl.Engine`'s `TransferCredentialLookup` for the transfer's credentials, once per URL, and keeps them as the running transfer's `LookedUpCredentials`, which `TransferContextFactory` puts on every attempt's context in place of `-u`'s; `RedirectFollower` gets `TransferCredentialLookup.ForRedirectHops` for each hop. The lookup's rules (URL credentials, netrc) are in `Transfer/Engine/Curl.Engine.UnitLibrary/CLAUDE.md`.
 An `ftp` or `ftps` URL is claimed by `Curl.Engine`'s `RoutingFtpProtocolHandler`, which hands an `ftp` one to
 the HTTP handler when its proxy is `Http`, `Http10` or `Https` and `-p` is not given, so it is forwarded
 to the proxy as `GET ftp://host/path` with `Host: host:21` (ADR-0056, rule 3; BL-344); any

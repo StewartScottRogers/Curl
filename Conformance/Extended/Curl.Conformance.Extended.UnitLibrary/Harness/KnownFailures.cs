@@ -1,7 +1,7 @@
 namespace Curl.Conformance.Extended.Harness;
 
 /// <summary>
-/// The extended conformance cases known to fail, <c>Curl.Conformance.Extended.UnitTests/KnownFailures.txt</c>:
+/// The extended conformance cases known to fail, <c>Conformance/Extended/Curl.Conformance.Extended.UnitTests/KnownFailures.txt</c>:
 /// one <c>&lt;requirement id&gt; BL-####</c> per line, in any order, with <c>#</c> comments and blank
 /// lines ignored. A listed case passes while it still fails, and fails once it passes so its line is
 /// removed; a listed ID no test carries fails <see cref="FindProblems"/>.

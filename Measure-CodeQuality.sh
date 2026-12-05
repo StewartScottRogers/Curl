@@ -383,11 +383,12 @@ function is_production_assembly(name,   lower) {
 AWK_EOF
 
 project_inventory() {
-    # Every project file at the root or one folder down, as name<TAB>path in
-    # projects.tsv, and every ProjectReference, as project<TAB>referenced project in
-    # references.tsv. Built once per run.
+    # Every project file <name>/<name>.csproj at the root or under its solution-folder path
+    # (ADR-1540), as name<TAB>path in projects.tsv, and every ProjectReference, as
+    # project<TAB>referenced project in references.tsv. Built once per run.
     [ -f "$work_directory/projects.tsv" ] && return 0
-    find "$repository_root" -maxdepth 2 -type f -name '*.csproj' | LC_ALL=C sort > "$work_directory/csproj.lst"
+    find "$repository_root" -maxdepth 5 \( -path "$repository_root/Audit" -o -path "$repository_root/Gap" -o -name bin -o -name obj -o -name .git \) -prune -o -type f -name '*.csproj' -print |
+        awk -F/ '{ name = $NF; sub(/\.csproj$/, "", name); if ($(NF-1) == name) print }' | LC_ALL=C sort > "$work_directory/csproj.lst"
     while IFS= read -r project_file; do
         printf '%s\t%s\n' "$(basename "$project_file" .csproj)" "$project_file"
     done < "$work_directory/csproj.lst" > "$work_directory/projects.tsv"

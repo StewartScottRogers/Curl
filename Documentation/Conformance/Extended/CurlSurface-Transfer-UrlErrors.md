@@ -1,7 +1,7 @@
 # CurlSurface: URL errors for every extended scheme
 
 curl's URL errors for every scheme an extension serves, run through the real curl command line in process with no
-reference server (`Curl.Conformance.Extended.UnitTests/CurlSurface/Transfer/UrlErrors/`, one case file per extension,
+reference server (`Conformance/Extended/Curl.Conformance.Extended.UnitTests/CurlSurface/Transfer/UrlErrors/`, one case file per extension,
 its schemes as data rows, and the shared checks in `UrlErrorChecks`). Expected exit codes come from curl's manual page
 for curl 8.22.0 (curl.se/docs/manpage.html, "EXIT CODES" 3, 6 and 7); the error text is what curl 8.22.0 writes for an
 `http://` URL of the same shape, measured with `Record-CurlExchange.ps1`. A malformed URL is a port past 65535, a `%`

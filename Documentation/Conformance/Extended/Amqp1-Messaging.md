@@ -5,8 +5,8 @@ link credit, transfer, multi-frame transfers, disposition and settlement (Part 2
 the message format (Part 3 section 3.2), the delivery states (section 3.4) and source and target (section 3.5)
 (BL-4467). Protocol headers, SASL, the connection, session and link are measured in [Amqp1.md](Amqp1.md).
 
-The cases in `Curl.Conformance.Extended.UnitTests/Amqp1/Messaging/` run against `Amqp1ReferenceContainer` with the
-link behaviours of `Curl.Conformance.Extended.UnitLibrary/Amqp1/Messaging/`: `Amqp1ReferenceReceivingLink`, for a
+The cases in `Conformance/Extended/Curl.Conformance.Extended.UnitTests/Amqp1/Messaging/` run against `Amqp1ReferenceContainer` with the
+link behaviours of `Conformance/Extended/Curl.Conformance.Extended.UnitLibrary/Amqp1/Messaging/`: `Amqp1ReferenceReceivingLink`, for a
 send, holds curl at no link credit for a while, counts any transfer that arrives before the grant, and settles the
 delivery with the outcome a case chooses; `Amqp1ReferenceSendingLink`, for a receive, answers curl's flow with the
 transfer frames a case writes with `Amqp1ReferenceMessage`, or with none for a source that holds no message.

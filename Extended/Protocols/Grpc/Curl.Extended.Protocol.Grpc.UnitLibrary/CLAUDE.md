@@ -56,5 +56,5 @@ stream or connection.
   message's fields by number.
 
 Held to the four quality gates in the root `CLAUDE.md`. Its tests are in
-`Curl.Extended.Protocol.Grpc.UnitTests/Wire`, `Curl.Extended.Protocol.Grpc.UnitTests/Client` and
-`Curl.Extended.Protocol.Grpc.UnitTests/Reflection`.
+`Extended/Protocols/Grpc/Curl.Extended.Protocol.Grpc.UnitTests/Wire`, `Extended/Protocols/Grpc/Curl.Extended.Protocol.Grpc.UnitTests/Client` and
+`Extended/Protocols/Grpc/Curl.Extended.Protocol.Grpc.UnitTests/Reflection`.

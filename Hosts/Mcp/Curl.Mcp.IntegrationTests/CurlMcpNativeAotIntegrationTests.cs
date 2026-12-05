@@ -120,7 +120,7 @@ public sealed class CurlMcpNativeAotIntegrationTests
             RedirectStandardError = true,
             UseShellExecute = false,
         };
-        string[] arguments = ["publish", Path.Combine(RepositoryRoot(), "Curl.Mcp", "Curl.Mcp.csproj"), "-c", "Release", "-r", RuntimeInformation.RuntimeIdentifier, "-p:PublishAot=true", "-o", output, "-nologo", "--disable-build-servers"];
+        string[] arguments = ["publish", Path.Combine(RepositoryRoot(), "Hosts", "Mcp", "Curl.Mcp", "Curl.Mcp.csproj"), "-c", "Release", "-r", RuntimeInformation.RuntimeIdentifier, "-p:PublishAot=true", "-o", output, "-nologo", "--disable-build-servers"];
         foreach (string argument in arguments)
         {
             startInfo.ArgumentList.Add(argument);

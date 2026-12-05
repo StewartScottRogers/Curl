@@ -5,11 +5,11 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\Curl.Conformance.Http2Server.UnitLibrary\Curl.Conformance.Http2Server.UnitLibrary.csproj" />
-    <ProjectReference Include="..\Curl.Http3.UnitLibrary\Curl.Http3.UnitLibrary.csproj" />
-    <ProjectReference Include="..\Curl.Protocol.Abstractions.UnitLibrary\Curl.Protocol.Abstractions.UnitLibrary.csproj" />
-    <ProjectReference Include="..\Curl.Quic.UnitLibrary\Curl.Quic.UnitLibrary.csproj" />
-    <ProjectReference Include="..\Curl.Tls.UnitLibrary\Curl.Tls.UnitLibrary.csproj" />
+    <ProjectReference Include="..\..\Http2Server\Curl.Conformance.Http2Server.UnitLibrary\Curl.Conformance.Http2Server.UnitLibrary.csproj" />
+    <ProjectReference Include="..\..\..\Wire\Http3\Curl.Http3.UnitLibrary\Curl.Http3.UnitLibrary.csproj" />
+    <ProjectReference Include="..\..\..\Protocols\Abstractions\Curl.Protocol.Abstractions.UnitLibrary\Curl.Protocol.Abstractions.UnitLibrary.csproj" />
+    <ProjectReference Include="..\..\..\Wire\Quic\Curl.Quic.UnitLibrary\Curl.Quic.UnitLibrary.csproj" />
+    <ProjectReference Include="..\..\..\Security\Tls\Curl.Tls.UnitLibrary\Curl.Tls.UnitLibrary.csproj" />
   </ItemGroup>
 
 </Project>

@@ -2,7 +2,7 @@
 
 curl's generic transfer options (`-v`, `-o`, `-O`, `-w`, `--fail`, `--fail-with-body`, `-m`) for `stomp` (port 61613,
 in clear) and `stomps` (port 61614, over TLS with `-k`), run through the real curl command line in process against a
-`ScriptedReferenceServer` (`Curl.Conformance.Extended.UnitTests/CurlSurface/Transfer/Brokers/Stomp/`, one case file per
+`ScriptedReferenceServer` (`Conformance/Extended/Curl.Conformance.Extended.UnitTests/CurlSurface/Transfer/Brokers/Stomp/`, one case file per
 scheme and the shared checks in `StompTransferChecks`). The answered transfer subscribes to `/q` and writes the one
 MESSAGE frame's body. Expected values come from curl's manual page for curl 8.22.0 (curl.se/docs/manpage.html) and
 ADR-1059. `--fail` and `--fail-with-body` concern HTTP response codes and STOMP has none: ADR-1059 deliberately ends an

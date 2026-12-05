@@ -9,12 +9,12 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\Curl.Cli.UnitLibrary\Curl.Cli.UnitLibrary.csproj" />
+    <ProjectReference Include="..\..\..\CommandLine\Cli\Curl.Cli.UnitLibrary\Curl.Cli.UnitLibrary.csproj" />
     <ProjectReference Include="..\Curl.Engine.UnitLibrary\Curl.Engine.UnitLibrary.csproj" />
   </ItemGroup>
 
   <ItemGroup>
-    <Compile Include="..\Curl.Console\EasyOptionsFromCommandLine.cs" Link="ConsoleMappings\EasyOptionsFromCommandLine.cs" />
+    <Compile Include="..\..\..\Hosts\Curl\Curl.Console\EasyOptionsFromCommandLine.cs" Link="ConsoleMappings\EasyOptionsFromCommandLine.cs" />
   </ItemGroup>
 
 </Project>

@@ -2,7 +2,7 @@
 
 Curl's `az://` client (`Curl.Extended.Protocol.AzureStorage.UnitLibrary`) measured against the Azure Storage Blob
 service REST API at `x-ms-version: 2025-01-05` and HTTP/1.1 (RFC 9112), by the cases in
-`Curl.Conformance.Extended.UnitTests/AzureStorage/` against `AzureBlobReferenceEndpoint`.
+`Conformance/Extended/Curl.Conformance.Extended.UnitTests/AzureStorage/` against `AzureBlobReferenceEndpoint`.
 
 | ID | Level | Requirement | Covered by |
 |----|-------|-------------|------------|

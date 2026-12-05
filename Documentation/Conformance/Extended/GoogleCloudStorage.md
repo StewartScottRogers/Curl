@@ -6,8 +6,8 @@ the request headers, path-style requests to `storage.googleapis.com`, OAuth 2.0 
 `STORAGE_EMULATOR_HOST` endpoint override (BL-4475). V4 HMAC signing is part 2, in
 [GoogleCloudStorage-Signing.md](GoogleCloudStorage-Signing.md) (BL-4476).
 
-The reference endpoint is `Curl.Conformance.Extended.UnitLibrary/GoogleCloudStorage/GcsReferenceServer`; the cases
-are in `Curl.Conformance.Extended.UnitTests/GoogleCloudStorage/`. IDs are `GoogleCloudStorage:XMLAPI-<page>-<n>`, the
+The reference endpoint is `Conformance/Extended/Curl.Conformance.Extended.UnitLibrary/GoogleCloudStorage/GcsReferenceServer`; the cases
+are in `Conformance/Extended/Curl.Conformance.Extended.UnitTests/GoogleCloudStorage/`. IDs are `GoogleCloudStorage:XMLAPI-<page>-<n>`, the
 locator naming the XML API reference page.
 
 | ID | Level | Requirement | Covered by |

@@ -104,10 +104,11 @@ function Repair-IntegrationBreak {
 function Get-GatedLibraries {
     # The projects held to the quality gates (CLAUDE.md "Quality gates": every *.UnitLibrary,
     # Curl.Console, Curl.Api, Libcurl and Curl.Mcp) whose C# files -Paths (repo-relative, as
-    # git diff --name-only names them) change, each once, sorted.
+    # git diff --name-only names them) change, each once, sorted. The project is the folder of
+    # that name wherever it sits: at the root or under its solution-folder path (ADR-1540).
     param([string[]]$Paths)
-    return @($Paths | Where-Object { "$_" -match '^(Curl\.[^/\\]+\.UnitLibrary|Curl\.Console|Curl\.Api|Libcurl|Curl\.Mcp)[/\\].*\.cs$' -and "$_" -notmatch '[/\\](bin|obj)[/\\]' } |
-        ForEach-Object { ("$_" -split '[/\\]')[0] } | Sort-Object -Unique)
+    return @($Paths | Where-Object { "$_" -match '(^|[/\\])(Curl\.[^/\\]+\.UnitLibrary|Curl\.Console|Curl\.Api|Libcurl|Curl\.Mcp)[/\\].*\.cs$' -and "$_" -notmatch '[/\\](bin|obj)[/\\]' } |
+        ForEach-Object { $Matches = $null; "$_" -match '(^|[/\\])(Curl\.[^/\\]+\.UnitLibrary|Curl\.Console|Curl\.Api|Libcurl|Curl\.Mcp)[/\\]' | Out-Null; $Matches[2] } | Sort-Object -Unique)
 }
 
 function Get-QualityGateMisses {
@@ -495,7 +496,7 @@ if ($TestIntegrateLock) {
             ,@('a requeued run''s code that goes red on the shared branch is not pushed, and gets no repair run', "'build failed after rebasing onto the other lanes' work' 1 verifies, lane work shared: False", {
                 & $laneRequeues 'Backlog' 'requeued-red-{0}.txt' 'build failed' })
             ,@('the gated libraries are the *.UnitLibrary, Console, Api, Libcurl and Mcp projects whose C# files change', 'Curl.Api Curl.Foo.UnitLibrary Libcurl', {
-                "$(Get-GatedLibraries @('Curl.Foo.UnitLibrary/A.cs', 'Curl.Foo.UnitTests/ATests.cs', 'Libcurl/x/B.cs', 'Curl.Api/C.cs', 'Curl.Foo.UnitLibrary/obj/D.cs', 'Curl.Foo.UnitLibrary/README.md', 'Tasks/Done/BL-1.md'))" })
+                "$(Get-GatedLibraries @('Curl.Foo.UnitLibrary/A.cs', 'Curl.Foo.UnitTests/ATests.cs', 'Hosts/Libcurl/Libcurl/x/B.cs', 'Hosts/Api/Curl.Api/C.cs', 'Curl.Foo.UnitLibrary/obj/D.cs', 'Curl.Foo.UnitLibrary/README.md', 'Tasks/Done/BL-1.md'))" })
             ,@('a member outside a gate in a file the lane changed fails the quality check; one in a file it left alone does not (AF-0543)', "Curl.Foo.UnitLibrary 'quality gates missed by 1 member(s) of files it changed: Container.Accepts (Curl.Foo.UnitLibrary/Container.cs: complexity 12 > 10)'", {
                 & $fresh
                 New-Item -ItemType Directory -Force -Path (Join-Path $repo 'Curl.Foo.UnitLibrary') | Out-Null

@@ -39,4 +39,4 @@ and `MasqueExtension` is the option (ADR-1153).
   open failure is exit 7, a CONNECT-IP host name exit 6. `MasqueTunnelStream` reads the reply
   head and capsules over the `IConnection`; a tunnel the proxy closes fails a receive as
   `SocketError.ConnectionReset`. Tests drive it through `ScriptedProxyConnection` and
-  `RecordingConnector` in `Curl.Extension.Masque.UnitTests/Tunnel`.
+  `RecordingConnector` in `Extended/Features/Masque/Curl.Extension.Masque.UnitTests/Tunnel`.

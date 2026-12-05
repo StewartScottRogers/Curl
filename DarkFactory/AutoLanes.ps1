@@ -388,7 +388,7 @@ if ($TestAutoLanes) {
         '  BL-9    Normal Claude  Ninth  [waiting on BL-5]'
         '  BL-10   Normal Claude  Tenth  [ready, interactive only]')
     $splitHotspots = @(
-        'Hotspot 7 Curl.Conformance.UnitTests/KnownDivergences.cs: BL-1, BL-2, BL-3, BL-4, BL-5, BL-6, BL-7'
+        'Hotspot 7 Conformance/Harness/Curl.Conformance.UnitTests/KnownDivergences.cs: BL-1, BL-2, BL-3, BL-4, BL-5, BL-6, BL-7'
         'Hotspot 5 Curl.Tests.Upstream/StandIns.cs: BL-8, BL-9, BL-10, BL-11, BL-12')
     $splitUnknown = @('Cannot validate argument on parameter ''Command''. The argument "hotspots" does not belong to the set')
     # A shift whose events never report the 5-hour window (it is not near its limit): the
@@ -458,12 +458,12 @@ if ($TestAutoLanes) {
         ,@('split not due nothing waiting', 'False', "$(Test-SplitHotspotDue -CapacityStreak 4 -Waiting 0)")
         ,@('split unknown command', 'unavailable: hotspots unavailable', "$((Select-SplitHotspot -Lines $splitUnknown -ExitCode 1) | ForEach-Object { "$($_.Action): $($_.Reason)" })")
         ,@('split no hotspots', 'none: no hotspots', "$((Select-SplitHotspot -Lines @('No hotspots.') -ExitCode 0) | ForEach-Object { "$($_.Action): $($_.Reason)" })")
-        ,@('split files the top hotspot', 'file: hotspot Curl.Conformance.UnitTests/KnownDivergences.cs holds 7 tasks (BL-1, BL-2, BL-3, BL-4, BL-5, BL-6, BL-7); filing a split task', "$((Select-SplitHotspot -Lines $splitHotspots -ExitCode 0) | ForEach-Object { "$($_.Action): $($_.Reason)" })")
-        ,@('split skips a live one', 'file: Curl.Tests.Upstream/StandIns.cs', "$((Select-SplitHotspot -Lines $splitHotspots -ExitCode 0 -LiveTitles @((Get-SplitTaskTitle 'Curl.Conformance.UnitTests/KnownDivergences.cs'))) | ForEach-Object { "$($_.Action): $($_.Path)" })")
+        ,@('split files the top hotspot', 'file: hotspot Conformance/Harness/Curl.Conformance.UnitTests/KnownDivergences.cs holds 7 tasks (BL-1, BL-2, BL-3, BL-4, BL-5, BL-6, BL-7); filing a split task', "$((Select-SplitHotspot -Lines $splitHotspots -ExitCode 0) | ForEach-Object { "$($_.Action): $($_.Reason)" })")
+        ,@('split skips a live one', 'file: Curl.Tests.Upstream/StandIns.cs', "$((Select-SplitHotspot -Lines $splitHotspots -ExitCode 0 -LiveTitles @((Get-SplitTaskTitle 'Conformance/Harness/Curl.Conformance.UnitTests/KnownDivergences.cs'))) | ForEach-Object { "$($_.Action): $($_.Path)" })")
         ,@('split skips one a title names by file name', 'file: Curl.Tests.Upstream/StandIns.cs', "$((Select-SplitHotspot -Lines $splitHotspots -ExitCode 0 -LiveTitles @('Split KnownDivergences.cs so each divergence lives in its own file')) | ForEach-Object { "$($_.Action): $($_.Path)" })")
-        ,@('split ignores a longer file name', 'file: Curl.Conformance.UnitTests/KnownDivergences.cs', "$((Select-SplitHotspot -Lines $splitHotspots -ExitCode 0 -LiveTitles @('Split OldKnownDivergences.cs.bak first')) | ForEach-Object { "$($_.Action): $($_.Path)" })")
-        ,@('split skips one filed this shift', 'file: Curl.Tests.Upstream/StandIns.cs', "$((Select-SplitHotspot -Lines $splitHotspots -ExitCode 0 -Filed @('Curl.Conformance.UnitTests/KnownDivergences.cs')) | ForEach-Object { "$($_.Action): $($_.Path)" })")
-        ,@('split all covered', 'covered', "$((Select-SplitHotspot -Lines $splitHotspots -ExitCode 0 -LiveTitles @((Get-SplitTaskTitle 'Curl.Conformance.UnitTests/KnownDivergences.cs'), (Get-SplitTaskTitle 'Curl.Tests.Upstream/StandIns.cs'))).Action)")
+        ,@('split ignores a longer file name', 'file: Conformance/Harness/Curl.Conformance.UnitTests/KnownDivergences.cs', "$((Select-SplitHotspot -Lines $splitHotspots -ExitCode 0 -LiveTitles @('Split OldKnownDivergences.cs.bak first')) | ForEach-Object { "$($_.Action): $($_.Path)" })")
+        ,@('split skips one filed this shift', 'file: Curl.Tests.Upstream/StandIns.cs', "$((Select-SplitHotspot -Lines $splitHotspots -ExitCode 0 -Filed @('Conformance/Harness/Curl.Conformance.UnitTests/KnownDivergences.cs')) | ForEach-Object { "$($_.Action): $($_.Path)" })")
+        ,@('split all covered', 'covered', "$((Select-SplitHotspot -Lines $splitHotspots -ExitCode 0 -LiveTitles @((Get-SplitTaskTitle 'Conformance/Harness/Curl.Conformance.UnitTests/KnownDivergences.cs'), (Get-SplitTaskTitle 'Curl.Tests.Upstream/StandIns.cs'))).Action)")
         ,@('split title', 'Split Curl.Tests.Upstream/StandIns.cs so tasks touching it can run in parallel', (Get-SplitTaskTitle 'Curl.Tests.Upstream/StandIns.cs'))
         ,@('unpaced up from 2 past a low pace', 'lanes 2 -> 3 (up to 3 lanes run unpaced)', (Get-NextLaneCount 2 (New-TestPace 0.5) 6 8 16).Reason)
         ,@('unpaced holds 3 with no rate', 'lanes 3 held (no burn rate yet)', (Get-NextLaneCount 3 $null 6 8 16).Reason)

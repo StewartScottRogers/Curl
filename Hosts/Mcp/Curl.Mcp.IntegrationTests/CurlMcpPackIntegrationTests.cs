@@ -59,7 +59,7 @@ public sealed class CurlMcpPackIntegrationTests
             RedirectStandardError = true,
             UseShellExecute = false,
         };
-        foreach (string argument in new[] { "pack", Path.Combine(RepositoryRoot(), "Curl.Mcp", "Curl.Mcp.csproj"), "-c", BuildConfiguration(), "-o", output, "-nologo", "--disable-build-servers" })
+        foreach (string argument in new[] { "pack", Path.Combine(RepositoryRoot(), "Hosts", "Mcp", "Curl.Mcp", "Curl.Mcp.csproj"), "-c", BuildConfiguration(), "-o", output, "-nologo", "--disable-build-servers" })
         {
             startInfo.ArgumentList.Add(argument);
         }

@@ -2,7 +2,7 @@
 
 curl's generic transfer options (`-v`, `-o`, `-O`, `-w`, `--fail`, `--fail-with-body`, `-m`) for `grpc`, `grpcs`,
 `signalr`, `signalrs`, `socketio`, `socketios`, `webtransport`, `mcp` and `mcps`, run through the real curl command line
-in process (`Curl.Conformance.Extended.UnitTests/CurlSurface/Transfer/Realtime/`, one case file per protocol, both its
+in process (`Conformance/Extended/Curl.Conformance.Extended.UnitTests/CurlSurface/Transfer/Realtime/`, one case file per protocol, both its
 schemes as data rows, and the shared checks in `RealtimeTransferChecks`). Expected values come from curl's manual page
 for curl 8.22.0 (curl.se/docs/manpage.html) and each extension's ADRs: gRPC fails a grpc-status other than 0 with
 exit 22 (ADR-1133), SignalR a completion with an error (ADR-1084), Socket.IO a refused namespace (ADR-1035) and MCP a

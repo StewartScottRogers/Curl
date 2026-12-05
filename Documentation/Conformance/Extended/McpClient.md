@@ -4,9 +4,9 @@ Curl's `mcp://` and `mcps://` client (`Curl.Extended.Protocol.McpClient.UnitLibr
 Context Protocol, revision 2025-06-18 (modelcontextprotocol.io/specification/2025-06-18): "Base Protocol > Overview",
 "Lifecycle", "Transports > Streamable HTTP", "Server Features > Tools" and "Utilities > Pagination" (BL-4482). The
 stdio transport is in [McpClient-Stdio.md](McpClient-Stdio.md) (BL-4483). Only requirements that bind a client are
-rows; the server's own are kept by the reference server in `Curl.Conformance.Extended.UnitLibrary/McpClient/`, whose
+rows; the server's own are kept by the reference server in `Conformance/Extended/Curl.Conformance.Extended.UnitLibrary/McpClient/`, whose
 JSON-RPC side (`McpReferenceToolServer`) is apart from its transport (`McpStreamableHttpReferenceServer`). Cases
-listed in `Curl.Conformance.Extended.UnitTests/KnownFailures.txt` fail today and name the task that fixes them.
+listed in `Conformance/Extended/Curl.Conformance.Extended.UnitTests/KnownFailures.txt` fail today and name the task that fixes them.
 ADR-1190 records what Curl does where the specification leaves the client's reaction open.
 
 | ID | Level | Requirement | Covered by |

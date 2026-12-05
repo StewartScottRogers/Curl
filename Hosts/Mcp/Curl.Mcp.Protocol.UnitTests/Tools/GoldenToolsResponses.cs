@@ -1,7 +1,7 @@
 namespace Curl.Mcp.Protocol.Tools;
 
 /// <summary>
-/// The SDK 2.2.0 server's answers recorded by BL-3374 in <c>Curl.Mcp.IntegrationTests/Golden/</c>, copied here so the
+/// The SDK 2.2.0 server's answers recorded by BL-3374 in <c>Hosts/Mcp/Curl.Mcp.IntegrationTests/Golden/</c>, copied here so the
 /// golden comparison runs without reading a file: the <c>tools/list</c> result of <c>tools-list.json</c> and the
 /// error of <c>tools-call-unknown-tool.json</c>.
 /// </summary>

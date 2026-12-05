@@ -4,7 +4,7 @@ Curl's `grpc://` client read against the "Errors", "Connection Management" (GOAW
 and the Request-Headers ASCII-Value rule of grpc/grpc's "gRPC over HTTP2"
 (<https://github.com/grpc/grpc/blob/master/doc/PROTOCOL-HTTP2.md>) (BL-4585). Part 1, the request and the unary call,
 is [Grpc.md](Grpc.md); part 2, the responses, is [Grpc-Responses.md](Grpc-Responses.md). The cases are
-`GrpcTransportCases` and `GrpcResponseValueCases` in `Curl.Conformance.Extended.UnitTests/Grpc/`, run against
+`GrpcTransportCases` and `GrpcResponseValueCases` in `Conformance/Extended/Curl.Conformance.Extended.UnitTests/Grpc/`, run against
 `GrpcReferenceServer` scripted to send an RST_STREAM, a GOAWAY or a PING of its own (`GrpcReferenceReply.Reset`,
 `GrpcReferenceReply.GoAway`, `GrpcReferenceReply.PingBeforeReply`). A call the transport ends is reported like a call
 that ends with a non-OK status: exit 22 and `curl: (22) grpc-status <code> (<name>): <message>` (ADR-1202).

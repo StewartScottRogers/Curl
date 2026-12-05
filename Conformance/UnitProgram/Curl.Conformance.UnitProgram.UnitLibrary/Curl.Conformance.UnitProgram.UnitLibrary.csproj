@@ -2,24 +2,24 @@
 
   <!-- Every library the unit-program ports (BL-2842 to BL-2848) run against, so no port task edits this file. -->
   <ItemGroup>
-    <ProjectReference Include="..\Curl.Api.UnitLibrary\Curl.Api.UnitLibrary.csproj" />
-    <ProjectReference Include="..\Curl.Authentication.UnitLibrary\Curl.Authentication.UnitLibrary.csproj" />
-    <ProjectReference Include="..\Curl.Cli.UnitLibrary\Curl.Cli.UnitLibrary.csproj" />
-    <ProjectReference Include="..\Curl.Cookies.UnitLibrary\Curl.Cookies.UnitLibrary.csproj" />
-    <ProjectReference Include="..\Curl.Core.UnitLibrary\Curl.Core.UnitLibrary.csproj" />
-    <ProjectReference Include="..\Curl.Cryptography.UnitLibrary\Curl.Cryptography.UnitLibrary.csproj" />
-    <ProjectReference Include="..\Curl.Engine.UnitLibrary\Curl.Engine.UnitLibrary.csproj" />
-    <ProjectReference Include="..\Curl.Http3.UnitLibrary\Curl.Http3.UnitLibrary.csproj" />
-    <ProjectReference Include="..\Curl.Networking.UnitLibrary\Curl.Networking.UnitLibrary.csproj" />
-    <ProjectReference Include="..\Curl.Ntlm.UnitLibrary\Curl.Ntlm.UnitLibrary.csproj" />
-    <ProjectReference Include="..\Curl.Output.UnitLibrary\Curl.Output.UnitLibrary.csproj" />
-    <ProjectReference Include="..\Curl.Original.Protocol.Ftp.UnitLibrary\Curl.Original.Protocol.Ftp.UnitLibrary.csproj" />
-    <ProjectReference Include="..\Curl.Original.Protocol.Http.UnitLibrary\Curl.Original.Protocol.Http.UnitLibrary.csproj" />
-    <ProjectReference Include="..\Curl.Original.Protocol.Mqtt.UnitLibrary\Curl.Original.Protocol.Mqtt.UnitLibrary.csproj" />
-    <ProjectReference Include="..\Curl.Original.Protocol.Smtp.UnitLibrary\Curl.Original.Protocol.Smtp.UnitLibrary.csproj" />
-    <ProjectReference Include="..\Curl.Original.Protocol.Ssh.UnitLibrary\Curl.Original.Protocol.Ssh.UnitLibrary.csproj" />
-    <ProjectReference Include="..\Curl.Tls.UnitLibrary\Curl.Tls.UnitLibrary.csproj" />
-    <ProjectReference Include="..\Libcurl\Libcurl.csproj" />
+    <ProjectReference Include="..\..\..\Hosts\Api\Curl.Api.UnitLibrary\Curl.Api.UnitLibrary.csproj" />
+    <ProjectReference Include="..\..\..\Security\Authentication\Curl.Authentication.UnitLibrary\Curl.Authentication.UnitLibrary.csproj" />
+    <ProjectReference Include="..\..\..\CommandLine\Cli\Curl.Cli.UnitLibrary\Curl.Cli.UnitLibrary.csproj" />
+    <ProjectReference Include="..\..\..\Transfer\Cookies\Curl.Cookies.UnitLibrary\Curl.Cookies.UnitLibrary.csproj" />
+    <ProjectReference Include="..\..\..\Transfer\Core\Curl.Core.UnitLibrary\Curl.Core.UnitLibrary.csproj" />
+    <ProjectReference Include="..\..\..\Security\Cryptography\Curl.Cryptography.UnitLibrary\Curl.Cryptography.UnitLibrary.csproj" />
+    <ProjectReference Include="..\..\..\Transfer\Engine\Curl.Engine.UnitLibrary\Curl.Engine.UnitLibrary.csproj" />
+    <ProjectReference Include="..\..\..\Wire\Http3\Curl.Http3.UnitLibrary\Curl.Http3.UnitLibrary.csproj" />
+    <ProjectReference Include="..\..\..\Transfer\Networking\Curl.Networking.UnitLibrary\Curl.Networking.UnitLibrary.csproj" />
+    <ProjectReference Include="..\..\..\Security\Ntlm\Curl.Ntlm.UnitLibrary\Curl.Ntlm.UnitLibrary.csproj" />
+    <ProjectReference Include="..\..\..\CommandLine\Output\Curl.Output.UnitLibrary\Curl.Output.UnitLibrary.csproj" />
+    <ProjectReference Include="..\..\..\Original\Protocols\Ftp\Curl.Original.Protocol.Ftp.UnitLibrary\Curl.Original.Protocol.Ftp.UnitLibrary.csproj" />
+    <ProjectReference Include="..\..\..\Original\Protocols\Http\Curl.Original.Protocol.Http.UnitLibrary\Curl.Original.Protocol.Http.UnitLibrary.csproj" />
+    <ProjectReference Include="..\..\..\Original\Protocols\Mqtt\Curl.Original.Protocol.Mqtt.UnitLibrary\Curl.Original.Protocol.Mqtt.UnitLibrary.csproj" />
+    <ProjectReference Include="..\..\..\Original\Protocols\Smtp\Curl.Original.Protocol.Smtp.UnitLibrary\Curl.Original.Protocol.Smtp.UnitLibrary.csproj" />
+    <ProjectReference Include="..\..\..\Original\Protocols\Ssh\Curl.Original.Protocol.Ssh.UnitLibrary\Curl.Original.Protocol.Ssh.UnitLibrary.csproj" />
+    <ProjectReference Include="..\..\..\Security\Tls\Curl.Tls.UnitLibrary\Curl.Tls.UnitLibrary.csproj" />
+    <ProjectReference Include="..\..\..\Hosts\Libcurl\Libcurl\Libcurl.csproj" />
   </ItemGroup>
 
 </Project>

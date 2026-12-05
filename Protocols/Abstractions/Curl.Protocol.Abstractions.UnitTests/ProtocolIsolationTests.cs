@@ -68,7 +68,6 @@ public sealed class ProtocolIsolationTests
     public void HandBuiltLibrary_References_OnlyItsAdrRow()
     {
         TestDiagnostics diagnostics = TestDiagnostics.For(TestContext);
-        var root = RepositoryRoot();
         var violations = new List<string>();
         diagnostics.Arrange("hand-built libraries in ADR-0120", HandBuiltLibraries.Count);
 
@@ -76,7 +75,7 @@ public sealed class ProtocolIsolationTests
         {
             foreach (var library in HandBuiltLibraries.Keys)
             {
-                var project = Path.Combine(root, library, library + ".csproj");
+                var project = ProjectFile(library);
 
                 if (!File.Exists(project))
                 {
@@ -197,7 +196,7 @@ public sealed class ProtocolIsolationTests
     {
         TestDiagnostics diagnostics = TestDiagnostics.For(TestContext);
         diagnostics.Arrange("project", Abstractions + ".csproj");
-        var project = Path.Combine(RepositoryRoot(), Abstractions, Abstractions + ".csproj");
+        var project = ProjectFile(Abstractions);
 
         var references = ProjectReferences(project);
 
@@ -232,7 +231,6 @@ public sealed class ProtocolIsolationTests
     public void EveryProtocolLibrary_HasAMatchingTestProject()
     {
         TestDiagnostics diagnostics = TestDiagnostics.For(TestContext);
-        var root = RepositoryRoot();
         var checkedTests = new List<string>();
         var missing = new List<string>();
 
@@ -241,7 +239,7 @@ public sealed class ProtocolIsolationTests
             var tests = ProjectName(project).Replace(".UnitLibrary", ".UnitTests");
             checkedTests.Add(tests);
 
-            if (!File.Exists(Path.Combine(root, tests, tests + ".csproj")))
+            if (!File.Exists(ProjectFile(tests)))
             {
                 missing.Add(tests);
             }
@@ -256,7 +254,7 @@ public sealed class ProtocolIsolationTests
             var tests = ProjectName(project).Replace(".UnitLibrary", ".UnitTests");
 
             Assert.IsTrue(
-                File.Exists(Path.Combine(root, tests, tests + ".csproj")),
+                File.Exists(ProjectFile(tests)),
                 $"{tests} is missing.");
         }
     }
@@ -282,16 +280,34 @@ public sealed class ProtocolIsolationTests
             .ToList();
 
     /// <summary>
-    /// Returns every protocol library project other than Abstractions. Projects sit
-    /// immediately under the repository root, so only that one level is read: walking
-    /// deeper would enter other test projects' <c>bin</c> folders while their tests
-    /// create and delete files there.
+    /// Returns every protocol library project other than Abstractions. Projects sit under
+    /// their solution-folder paths (ADR-1540), so they are read from <c>Curl.slnx</c> rather
+    /// than by walking the tree, which would enter other test projects' <c>bin</c> folders
+    /// while their tests create and delete files there.
     /// </summary>
     private static IEnumerable<string> ProtocolLibraries() =>
-        Directory.EnumerateDirectories(RepositoryRoot(), "Curl.Original.Protocol.*.UnitLibrary",
-                SearchOption.TopDirectoryOnly)
-            .Select(folder => Path.Combine(folder, Path.GetFileName(folder) + ".csproj"))
-            .Where(path => File.Exists(path) && ProjectName(path) != Abstractions);
+        SolutionProjectFiles()
+            .Where(path => ProjectName(path).StartsWith("Curl.Original.Protocol.", StringComparison.Ordinal)
+                && ProjectName(path).EndsWith(".UnitLibrary", StringComparison.Ordinal)
+                && File.Exists(path));
+
+    /// <summary>
+    /// Returns the full path of the named project's file as <c>Curl.slnx</c> lists it, or a
+    /// path at the repository root that does not exist when the solution does not list it.
+    /// </summary>
+    private static string ProjectFile(string name) =>
+        SolutionProjectFiles().FirstOrDefault(path => ProjectName(path) == name)
+            ?? Path.Combine(RepositoryRoot(), name, name + ".csproj");
+
+    private static IEnumerable<string> SolutionProjectFiles()
+    {
+        var root = RepositoryRoot();
+        return XDocument.Load(Path.Combine(root, "Curl.slnx"))
+            .Descendants("Project")
+            .Select(element => (string?)element.Attribute("Path"))
+            .Where(path => path is not null)
+            .Select(path => Path.GetFullPath(Path.Combine(root, path!.Replace('\\', '/'))));
+    }
 
     private static string ProjectName(string projectPath) =>
         Path.GetFileNameWithoutExtension(projectPath);

@@ -3,7 +3,7 @@
 Status: built and documented; not yet published. Done: the three projects and the integration
 tests (BL-2376 to BL-2390), the `curl`, `transfer`, `parse_url`, `build_url` and `version` tools,
 the `--ai-help` resources, path confinement, packing as a NuGet MCP server, the native AOT
-attempt (BL-2389) and the documentation (BL-2392: `Curl.Mcp/README.md`, the root README row, the
+attempt (BL-2389) and the documentation (BL-2392: `Hosts/Mcp/Curl.Mcp/README.md`, the root README row, the
 glossary, the root `CLAUDE.md`). Left: CI packing on three platforms (BL-2391, interactive only)
 and publishing to nuget.org (BL-2393, Stewart's release step). Tasks BL-2376 to BL-2393 were
 filed behind BL-2321 (the last Libcurl and Curl.Api phase 1 and 2 task). Design: [ADR-0548](Decisions/ADR-0548-curl-mcp-an-mcp-server-over-the-api-seam-on-microsofts-sdk.md);
@@ -15,7 +15,7 @@ A fourth front end over the one transfer engine, beside `Curl.Console`, `Libcurl
 `Curl.Api`: an MCP server over stdio that AI agents (GitHub Copilot in VS Code and Visual
 Studio, Claude, any MCP client) use as a tool. It is hand-written on the base class
 library: the protocol core is `Curl.Mcp.Protocol.UnitLibrary`, the tool adapters are in
-`Curl.Mcp/Tools/` and the stdio host is `McpStdioHost` (ADR-0799, ADR-0805; it began on
+`Hosts/Mcp/Curl.Mcp/Tools/` and the stdio host is `McpStdioHost` (ADR-0799, ADR-0805; it began on
 Microsoft's `ModelContextProtocol` and `Microsoft.Extensions.Hosting` packages, ADR-0548).
 It is packed the way Microsoft
 documents it (<https://learn.microsoft.com/dotnet/ai/quickstarts/build-mcp-server>): a NuGet
@@ -82,7 +82,7 @@ Every task also depends on BL-2321.
 
 ## Packing
 
-`dotnet pack Curl.Mcp`: `PackAsTool`, `PackageType` `McpServer`, `.mcp/server.json`
+`dotnet pack Hosts/Mcp/Curl.Mcp`: `PackAsTool`, `PackageType` `McpServer`, `.mcp/server.json`
 (`name` `io.github.StewartScottRogers/Curl`, `registryType` `nuget`, `CURL_MCP_ROOT`
 required), self-contained per runtime identifier, native AOT where the SDK allows it
 (BL-2389 tried it: [ADR-0598](Decisions/ADR-0598-curl-mcp-native-aot-fails-keeps-self-contained.md) records why it stays self-contained). Publishing is Stewart's release step (BL-2393).

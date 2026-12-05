@@ -61,7 +61,7 @@ PowerShell:
 
 ```powershell
 $env:CURL_UPSTREAM_CASE = '798'; $env:CURL_UPSTREAM_KEEP_LOGS = '1'
-dotnet test Curl.Conformance.UnitTests --filter "TestCategory=Manual" --logger "console;verbosity=detailed"
+dotnet test Conformance/Harness/Curl.Conformance.UnitTests --filter "TestCategory=Manual" --logger "console;verbosity=detailed"
 Remove-Item Env:CURL_UPSTREAM_CASE, Env:CURL_UPSTREAM_KEEP_LOGS
 ```
 
@@ -69,7 +69,7 @@ Remove-Item Env:CURL_UPSTREAM_CASE, Env:CURL_UPSTREAM_KEEP_LOGS
 
 ```cmd
 set CURL_UPSTREAM_CASE=798& set CURL_UPSTREAM_KEEP_LOGS=1
-dotnet test Curl.Conformance.UnitTests --filter "TestCategory=Manual" --logger "console;verbosity=detailed"
+dotnet test Conformance/Harness/Curl.Conformance.UnitTests --filter "TestCategory=Manual" --logger "console;verbosity=detailed"
 ```
 
 To keep the logs of the ratchet rows instead, set only `CURL_UPSTREAM_KEEP_LOGS=1` and filter by

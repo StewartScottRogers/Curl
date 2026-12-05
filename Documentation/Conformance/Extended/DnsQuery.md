@@ -2,7 +2,7 @@
 
 Curl's `dns://` client (`Curl.Extended.Protocol.DnsQuery.UnitLibrary`) measured over UDP and TCP against RFC 1035,
 RFC 3596, RFC 2782, RFC 8659, RFC 3597, RFC 5452, RFC 7766 and RFC 4501, through the reference DNS server in
-`Curl.Conformance.Extended.UnitLibrary/DnsQuery/Reference/` (BL-4514). The encrypted transports (DNS over TLS, QUIC and HTTPS) have their own matrix, [DnsQuery-Encrypted.md](DnsQuery-Encrypted.md) (BL-4474).
+`Conformance/Extended/Curl.Conformance.Extended.UnitLibrary/DnsQuery/Reference/` (BL-4514). The encrypted transports (DNS over TLS, QUIC and HTTPS) have their own matrix, [DnsQuery-Encrypted.md](DnsQuery-Encrypted.md) (BL-4474).
 
 | ID | Level | Requirement | Covered by |
 |----|-------|-------------|------------|

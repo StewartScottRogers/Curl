@@ -3,11 +3,11 @@
 Curl's `grpc://` client read against the "Responses" section of grpc/grpc's "gRPC over HTTP2"
 (<https://github.com/grpc/grpc/blob/master/doc/PROTOCOL-HTTP2.md>), its `doc/statuscodes.md` and
 `doc/http-grpc-status-mapping.md` (BL-4531). Part 1, the request and the unary call, is [Grpc.md](Grpc.md). The cases
-are `GrpcResponseCases` and `GrpcStatusCases` in `Curl.Conformance.Extended.UnitTests/Grpc/`, run against
+are `GrpcResponseCases` and `GrpcStatusCases` in `Conformance/Extended/Curl.Conformance.Extended.UnitTests/Grpc/`, run against
 `GrpcReferenceServer` scripted with the reply each case needs. A call that ends with a non-OK status exits 22 and
 writes `curl: (22) grpc-status <code> (<name>): <message>` to stderr.
 Each message is written to the output as it arrives, so a `-m` timeout keeps the messages already received;
-`GrpcStreamingOutputTests` (`Curl.Extended.Protocol.Grpc.UnitTests/Client/`) covers that for `Grpc:Http2-Response-2`, for
+`GrpcStreamingOutputTests` (`Extended/Protocols/Grpc/Curl.Extended.Protocol.Grpc.UnitTests/Client/`) covers that for `Grpc:Http2-Response-2`, for
 example `ExecuteAsync_MaxTimeAfterThreeOfFiveMessages_KeepsThemAndReportsOperationTimedOutWithTheBytesWritten`.
 
 | ID | Level | Requirement | Covered by |

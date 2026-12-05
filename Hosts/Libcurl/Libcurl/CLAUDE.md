@@ -2,7 +2,7 @@
 
 The libcurl-faithful programming interface to Curl (ADR-0506): named `Libcurl`, with no `Curl.`
 prefix, to match upstream's library name. A naming exception, with `Curl.Api`, `Curl.Config`, `Curl.Console` and `Curl.Mcp`.
-Root namespace `Libcurl`; each area is a folder and namespace (`Libcurl/Global` is `Libcurl.Global`),
+Root namespace `Libcurl`; each area is a folder and namespace (`Hosts/Libcurl/Libcurl/Global` is `Libcurl.Global`),
 with its tests in the same folder of `Libcurl.UnitTests`.
 
 `Global` holds `CurlGlobal` (`curl_global_init`, `_init_mem`, `_sslset`, `_trace`) and `CurlLibrary`,
@@ -41,7 +41,7 @@ engines. `KRBLEVEL` and `PROXYTYPE` 8 answer `NotBuiltIn` everywhere.
 
 `Options/Callbacks` implements `AddCallbackSetters` once, calling one partial method per callback area
 (`AddReadWriteCallbackSetters`, `AddProgressCallbackSetters` and the rest), which each area implements in
-an `EasyOptionSetters` part in `Libcurl/Callbacks/<Area>`, keeping the namespace `Libcurl.Options`
+an `EasyOptionSetters` part in `Hosts/Libcurl/Libcurl/Callbacks/<Area>`, keeping the namespace `Libcurl.Options`
 (ADR-0573). `Callbacks/ReadWrite` (not `Data`: the `data/` path rule refuses that folder name) sets
 `CURLOPT_WRITEFUNCTION`, `READFUNCTION` and `HEADERFUNCTION` (their own delegate type or `null`, any other
 delegate `BadFunctionArgument`) and the `*DATA` pointers: the delegate's closure is its user data, so a
@@ -139,7 +139,7 @@ transfer's `ITransferHeaders` (ADR-0603): `Header` is `curl_easy_header` and `Ne
 
 `Multi` holds `CurlMulti`, the multi handle `CurlLibrary.MultiInit` (`curl_multi_init`) returns over
 the engine's `IMultiTransfer` (ADR-0570). It is `partial`: each multi area adds its members in its own
-folder under `Libcurl/Multi`, keeping the namespace `Libcurl.Multi`. `Multi/Core` has `AddHandle`,
+folder under `Hosts/Libcurl/Libcurl/Multi`, keeping the namespace `Libcurl.Multi`. `Multi/Core` has `AddHandle`,
 `RemoveHandle`, `PerformAsync`, `InfoRead` and `DisposeAsync` (`curl_multi_cleanup`); it maps each
 added engine transfer back to its `CurlEasy`, so `InfoRead` answers a `CurlMessage` naming the handle
 the caller added. A `null` or cleaned-up `CurlEasy` answers `BadEasyHandle`, one this multi holds

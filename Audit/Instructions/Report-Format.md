@@ -66,7 +66,7 @@ joined by `:`:
 
 ```
 <auditor>:<where>:<what>:<kind>
-quality:Curl.Cli.UnitTests/ParserTests.cs:Parse_Empty_Throws:weak-assertion
+quality:CommandLine/Cli/Curl.Cli.UnitTests/ParserTests.cs:Parse_Empty_Throws:weak-assertion
 ```
 
 | Part | Holds |
@@ -163,13 +163,13 @@ IDs and numbers in it are not real findings.
   "fingerprint": "3f9a1c0e7b2d4f6a8c1e3b5d7f9a2c4e6b8d0f1a3c5e7b9d2f4a6c8e0b1d3f5a",
   "findings": [
     {
-      "key": "quality:Curl.Cli.UnitTests/ParserTests.cs:Parse_Empty_Throws:weak-assertion",
+      "key": "quality:CommandLine/Cli/Curl.Cli.UnitTests/ParserTests.cs:Parse_Empty_Throws:weak-assertion",
       "title": "Parse_Empty_Throws asserts only that a result exists, not the refusal it names",
       "severity": "Medium",
-      "location": "Curl.Cli.UnitTests/ParserTests.cs:41",
+      "location": "CommandLine/Cli/Curl.Cli.UnitTests/ParserTests.cs:41",
       "evidence": "Line 41 is the test's only assertion: Assert.IsNotNull(result);. The name promises a refusal, but a parse that accepted the empty argument would also pass.",
       "reproduction": {
-        "command": "Select-String -Path Curl.Cli.UnitTests/ParserTests.cs -Pattern \"Assert\\.IsNotNull\\(result\\)\"",
+        "command": "Select-String -Path CommandLine/Cli/Curl.Cli.UnitTests/ParserTests.cs -Pattern \"Assert\\.IsNotNull\\(result\\)\"",
         "expected": "No match: the test asserts the refusal and its exit code 2.",
         "actual": "ParserTests.cs:41:        Assert.IsNotNull(result);"
       }

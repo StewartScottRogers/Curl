@@ -25,7 +25,7 @@ $adminScript = Join-Path $PSScriptRoot 'task-admin.ps1'
 $root = Join-Path ([IO.Path]::GetTempPath()) ("task-board-overlap-" + [guid]::NewGuid().ToString('N'))
 $savedProjectDir = $env:CLAUDE_PROJECT_DIR
 $savedLane = $env:CURL_DARK_FACTORY_LANE
-$ratchet = 'Curl.Conformance.UnitTests/PassingUpstreamCases.txt'
+$ratchet = 'Conformance/Harness/Curl.Conformance.UnitTests/PassingUpstreamCases.txt'
 $shell = if ($PSVersionTable.PSEdition -eq 'Core') { 'pwsh' } else { 'powershell' }
 
 function Report([bool] $Passed, [string] $Check) {
@@ -80,22 +80,22 @@ try {
     Report ((Get-Capacity $ratchet, $ratchet) -eq 2) 'two tasks naming only the ratchet run at once'
     Report ((Get-Capacity $ratchet, 'Curl.Conformance.UnitTests') -eq 2) 'the ratchet does not overlap the project folder it is in'
     Report ((Get-Capacity "$ratchet;Curl.Engine.UnitLibrary", "$ratchet;Curl.Engine.UnitLibrary") -eq 1) 'two tasks sharing a project still run apart'
-    Report ((Get-Capacity 'Curl.Conformance.UnitTests/Other.txt', 'Curl.Conformance.UnitTests') -eq 1) 'another file still overlaps its project folder'
-    Report ((Get-Capacity 'Curl.Engine.UnitLibrary', 'Curl.Engine.UnitLibrary/A.cs', 'Curl.Engine.UnitLibrary/B.cs') -eq 2) 'two tasks naming files in a project run before an earlier task holding the whole project'
+    Report ((Get-Capacity 'Conformance/Harness/Curl.Conformance.UnitTests/Other.txt', 'Curl.Conformance.UnitTests') -eq 1) 'another file still overlaps its project folder'
+    Report ((Get-Capacity 'Curl.Engine.UnitLibrary', 'Transfer/Engine/Curl.Engine.UnitLibrary/A.cs', 'Transfer/Engine/Curl.Engine.UnitLibrary/B.cs') -eq 2) 'two tasks naming files in a project run before an earlier task holding the whole project'
 
     # Tasks/SharedListFiles.txt
-    $listed = 'Curl.Conformance.UnitProgram.UnitLibrary/UnitPrograms.Core.cs'
+    $listed = 'Conformance/UnitProgram/Curl.Conformance.UnitProgram.UnitLibrary/UnitPrograms.Core.cs'
     Report ((Get-Capacity $listed, $listed) -eq 1) 'a file in no list file still overlaps (missing SharedListFiles.txt leaves only the ratchet)'
     New-Board @($listed, $listed, 'Curl.Conformance.UnitProgram.UnitLibrary')
     [IO.File]::WriteAllText((Join-Path $root 'Tasks/SharedListFiles.txt'), "# registration tables`n`n$listed`n")
     $output = (Invoke-Board @('capacity')).Lines -join "`n"
     Report ($output -match 'Capacity 3:') 'a file listed in SharedListFiles.txt overlaps nothing, not even its project folder'
-    New-Board @('Curl.Conformance.UnitProgram.UnitLibrary/UnitPrograms.A.cs', 'Curl.Conformance.UnitProgram.UnitLibrary/UnitPrograms.B.cs')
-    [IO.File]::WriteAllText((Join-Path $root 'Tasks/SharedListFiles.txt'), "Curl.Conformance.UnitProgram.UnitLibrary/UnitPrograms.*.cs`n")
+    New-Board @('Conformance/UnitProgram/Curl.Conformance.UnitProgram.UnitLibrary/UnitPrograms.A.cs', 'Conformance/UnitProgram/Curl.Conformance.UnitProgram.UnitLibrary/UnitPrograms.B.cs')
+    [IO.File]::WriteAllText((Join-Path $root 'Tasks/SharedListFiles.txt'), "Conformance/UnitProgram/Curl.Conformance.UnitProgram.UnitLibrary/UnitPrograms.*.cs`n")
     $output = (Invoke-Board @('capacity')).Lines -join "`n"
     Report ($output -match 'Capacity 2:') 'a wildcard entry matches files that differ in the starred part'
-    New-Board @('Curl.Conformance.UnitProgram.UnitLibrary/sub/X.cs', 'Curl.Conformance.UnitProgram.UnitLibrary/sub/X.cs')
-    [IO.File]::WriteAllText((Join-Path $root 'Tasks/SharedListFiles.txt'), "Curl.Conformance.UnitProgram.UnitLibrary/*.cs`n")
+    New-Board @('Conformance/UnitProgram/Curl.Conformance.UnitProgram.UnitLibrary/sub/X.cs', 'Conformance/UnitProgram/Curl.Conformance.UnitProgram.UnitLibrary/sub/X.cs')
+    [IO.File]::WriteAllText((Join-Path $root 'Tasks/SharedListFiles.txt'), "Conformance/UnitProgram/Curl.Conformance.UnitProgram.UnitLibrary/*.cs`n")
     $output = (Invoke-Board @('capacity')).Lines -join "`n"
     Report ($output -match 'Capacity 1:') 'a wildcard does not cross a slash'
     New-Board @($listed, $listed, $listed)
@@ -119,8 +119,8 @@ try {
     Report (($lines -join '|') -eq 'No hotspots.') 'hotspots defaults to -Min 5 and prints No hotspots. when none reach it'
     $run = Invoke-Board @('hotspots')
     Report ($run.ExitCode -eq 0) 'hotspots exits 0 when there are none'
-    $lines = Get-HotspotLines @('Curl.Engine.UnitLibrary', 'Curl.Engine.UnitLibrary/A.cs', 'Curl.Engine.UnitLibrary/B.cs') @('-Min', '2')
-    Report (($lines -join '|') -eq 'Hotspot 2 Curl.Engine.UnitLibrary/A.cs: BL-001, BL-002|Hotspot 2 Curl.Engine.UnitLibrary/B.cs: BL-001, BL-003') 'hotspots counts a folder entry as covering every file under it, sorted by count then path'
+    $lines = Get-HotspotLines @('Transfer/Engine/Curl.Engine.UnitLibrary', 'Transfer/Engine/Curl.Engine.UnitLibrary/A.cs','Transfer/Engine/Curl.Engine.UnitLibrary/B.cs') @('-Min', '2')
+    Report (($lines -join '|') -eq 'Hotspot 2 Transfer/Engine/Curl.Engine.UnitLibrary/A.cs: BL-001, BL-002|Hotspot 2 Transfer/Engine/Curl.Engine.UnitLibrary/B.cs: BL-001, BL-003') 'hotspots counts a folder entry as covering every file under it, sorted by count then path'
     $lines = Get-HotspotLines @('P/A.cs', 'P/B.cs', 'P/C.cs', 'P/D.cs', 'P/E.cs', 'P/F.cs;Q') @('-Min', '2')
     Report (($lines -join '|') -eq 'No hotspots.') 'hotspots does not list a folder whose tasks touch distinct files beneath it'
     $lines = Get-HotspotLines @('P/A.cs', 'P/A.cs', 'P/A.cs', 'P', 'P')

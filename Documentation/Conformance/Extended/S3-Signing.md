@@ -4,11 +4,11 @@ Curl's `s3://` client (`Curl.Extended.Protocol.S3.UnitLibrary`) signing requests
 Reference's "Authenticating Requests (AWS Signature Version 4)" and its "Signature Calculations for the Authorization
 Header: Transferring Payload in a Single Chunk" page (BL-4499). Part 1, the REST operations, is [S3.md](S3.md).
 
-The verifier is `Curl.Conformance.Extended.UnitLibrary/S3/Signing/S3SigV4ReferenceAuthorizer` (with
+The verifier is `Conformance/Extended/Curl.Conformance.Extended.UnitLibrary/S3/Signing/S3SigV4ReferenceAuthorizer` (with
 `S3SigV4CanonicalRequest`), written from the documentation with BCL `HMACSHA256` and `SHA256`, never from the client's
 `Signing/` code, and plugged into `S3ReferenceEndpoint` through `IS3RequestAuthorizer`. `S3SigV4ReferenceAuthorizerTests`
 reproduces the page's published GET Object, PUT Object and ListObjects signatures byte for byte. The cases are in
-`Curl.Conformance.Extended.UnitTests/S3/Signing/` and run at the examples' time, 2013-05-24 00:00:00 UTC, with their
+`Conformance/Extended/Curl.Conformance.Extended.UnitTests/S3/Signing/` and run at the examples' time, 2013-05-24 00:00:00 UTC, with their
 access key `AKIAIOSFODNN7EXAMPLE`; each case asserts the `Authorization` header byte for byte against the verifier's
 own computation. The client cannot send the examples' exact requests (it sends `Host: bucket.s3.<region>.amazonaws.com`,
 no `Range`, `Date` or `x-amz-storage-class`, and lists with ListObjectsV2), so the cases send the nearest request the

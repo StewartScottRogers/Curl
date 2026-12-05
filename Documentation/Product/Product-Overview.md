@@ -75,7 +75,7 @@ Measured directly from curl 8.21.0 rather than estimated:
 | `--write-out` variables | **76** | `docs/cmdline-opts/write-out.md` |
 | Exit codes | **0–101**, with gaps | `libcurl-errors` (`CURLE_*`) |
 | Upstream test cases | **2,126** | `tests/data` on `master` |
-| Upstream test cases vendored here | **2,017** | `Curl.Conformance.UnitTests/CurlTestCases/Original` |
+| Upstream test cases vendored here | **2,017** | `Conformance/Harness/Curl.Conformance.UnitTests/CurlTestCases/Original` |
 
 ### The 29 schemes, and why they are 16 libraries
 
@@ -253,7 +253,7 @@ Checkable by someone outside the project, in priority order:
 1. **Upstream conformance.** curl's own test cases are the oracle. A stated pass rate
    against them, rising per release, is the headline number — far better evidence than
    any coverage percentage. **Today: 559 of the 2,017 vendored cases (28%) pass**, as
-   listed in `Curl.Conformance.UnitTests/PassingUpstreamCases.txt`; a listed case that
+   listed in `Conformance/Harness/Curl.Conformance.UnitTests/PassingUpstreamCases.txt`; a listed case that
    stops passing fails the build. The gap analysis office (ADR-0433, `Gap/README.md`)
    measures this continuously against the targeted curl release, in seven areas from
    options to the behaviour of every upstream case, and publishes its scores on its

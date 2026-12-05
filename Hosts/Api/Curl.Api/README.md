@@ -8,7 +8,7 @@ The .NET programming interface to Curl (ADR-0506): an async client over curl's e
 `HttpClient`-shaped ergonomics where they fit and curl's own options where they do not. It is
 BCL only and native-AOT safe, and every member that waits takes a `CancellationToken`.
 
-Every code block below is also a test in `Curl.Api.UnitTests/Readme` (run against a fake engine, so
+Every code block below is also a test in `Hosts/Api/Curl.Api.UnitTests/Readme` (run against a fake engine, so
 nothing touches the network), and a second test fails if a block here differs from the tested
 source or if a public type of `Curl.Api` is not named in this file. The samples assume these
 `using` directives, and the later ones assume the `client` made in the first, a `cancellationToken`,
@@ -397,7 +397,7 @@ Every folder of `Curl.Api` is one concern; the namespace is `Curl.Api` (`Curl.Ap
 `Curl.Api` is held to the solution's gates: 100% line and branch coverage from the fast tests,
 cyclomatic complexity at most 10 per method and a CRAP score at most 30. Its tests are
 `Curl.Api.UnitTests`, which also test `Curl.Api.UnitLibrary`: run
-`dotnet test Curl.Api.UnitTests --filter "TestCategory!=Integration"`. `Curl.Api` references [`Curl.Api.UnitLibrary`](../Curl.Api.UnitLibrary/README.md) (the engine contracts, callbacks, codes, info and option records that carry
+`dotnet test Hosts/Api/Curl.Api.UnitTests --filter "TestCategory!=Integration"`. `Curl.Api` references [`Curl.Api.UnitLibrary`](../Curl.Api.UnitLibrary/README.md) (the engine contracts, callbacks, codes, info and option records that carry
 no I/O) and `Curl.Engine.UnitLibrary` (the engine it sends through); `Curl.Api` is not itself a
 `Curl.<Area>.UnitLibrary`, but a naming exception like [`Curl.Console`](../Curl.Console/README.md) and [`Libcurl`](../Libcurl/README.md), the libcurl-faithful programming interface over the same engine. Terms are those of the [Glossary](../Documentation/Wiki/Glossary.md).
 

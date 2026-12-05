@@ -3,9 +3,9 @@
 Curl's helper-program extension (`Curl.Extended.Protocol.Plugin.UnitLibrary`) measured against its own contract,
 ADR-1142's "Decision" (git's gitremote-helpers "INVOCATION", "Capabilities" and "Commands", adapted), BL-4489. The
 cases run curl in process with helper files in a temporary directory on a `PATH` the stand-in process starter gives
-the search, and a stand-in helper (`Curl.Conformance.Extended.UnitLibrary/Plugin/PluginReferenceHelper`) that records
+the search, and a stand-in helper (`Conformance/Extended/Curl.Conformance.Extended.UnitLibrary/Plugin/PluginReferenceHelper`) that records
 what Curl writes and answers as the contract says; no real process starts. A helper's messages name its file, so on
-Windows they read `curl-proto-demo.cmd`. Cases listed in `Curl.Conformance.Extended.UnitTests/KnownFailures.txt` fail
+Windows they read `curl-proto-demo.cmd`. Cases listed in `Conformance/Extended/Curl.Conformance.Extended.UnitTests/KnownFailures.txt` fail
 today and name the task that fixes them.
 
 | ID | Level | Requirement | Covered by |

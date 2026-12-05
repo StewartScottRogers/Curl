@@ -133,7 +133,7 @@ function Get-GapCandidateCurl {
 
     .DESCRIPTION
         Returns -Path when given, else the newest curl.exe (curl off Windows) under
-        Curl.Console/bin/Release. Throws, naming the build command, when there is none.
+        Hosts/Curl/Curl.Console/bin/Release. Throws, naming the build command, when there is none.
 
     .PARAMETER Path
         The binary to use.
@@ -141,13 +141,13 @@ function Get-GapCandidateCurl {
     param([string] $Path)
     if ($Path) { return $Path }
     $name = if ($script:GapIsWindows) { 'curl.exe' } else { 'curl' }
-    $releaseDirectory = Join-Path $script:GapRepositoryRoot 'Curl.Console/bin/Release'
+    $releaseDirectory = Join-Path $script:GapRepositoryRoot 'Hosts/Curl/Curl.Console/bin/Release'
     $newest = $null
     if (Test-Path -LiteralPath $releaseDirectory) {
         $newest = Get-ChildItem -LiteralPath $releaseDirectory -Recurse -File -Filter $name |
             Where-Object { $_.Name -ceq $name } | Sort-Object LastWriteTimeUtc -Descending | Select-Object -First 1
     }
-    if ($null -eq $newest) { throw "No Curl.Console $name under $releaseDirectory; run: dotnet build Curl.Console -c Release" }
+    if ($null -eq $newest) { throw "No Curl.Console $name under $releaseDirectory; run: dotnet build Hosts/Curl/Curl.Console -c Release" }
     return $newest.FullName
 }
 

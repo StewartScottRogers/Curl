@@ -23,7 +23,7 @@ picks the platform's (ADR-0926, CGR-091).
 `-w %time{format}` has one dialect per C runtime (`WriteOutTimeDialect`):
 `WindowsCRuntimeTimeFormat` (ADR-0038) and `GlibcTimeFormat`, a port of curl's `outtime`
 rewrite and glibc's `strftime` in the C locale (ADR-0078). The glibc one is checked
-against every row of `Curl.Output.UnitTests/Fixtures/glibc-time-format.json`, measured
+against every row of `CommandLine/Output/Curl.Output.UnitTests/Fixtures/glibc-time-format.json`, measured
 from real curl 8.21.0; change it only against a new measurement, added to that fixture.
 
 A TLS handshake is worded for `-v` and the trace dumps as the `TlsBackend` the writer is

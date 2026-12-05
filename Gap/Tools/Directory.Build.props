@@ -26,10 +26,10 @@
   -->
   <ItemGroup Condition="'$(MSBuildProjectName)' == 'Measure-UpstreamCases.cs'">
     <Using Include="Curl.WebSocket" />
-    <Compile Include="$(MSBuildThisFileDirectory)../../Curl.Conformance.UnitTests/ForcedEntropyFormBoundary.cs" />
-    <Compile Include="$(MSBuildThisFileDirectory)../../Curl.Conformance.UnitTests/ForcedEntropyWebSocketRandomSource.cs" />
-    <Compile Include="$(MSBuildThisFileDirectory)../../Curl.Conformance.UnitTests/ZeroMaskWebSocketRandomSource.cs" />
-    <Compile Include="$(MSBuildThisFileDirectory)../../Curl.Conformance.UnitTests/StalledLookupDnsResolver.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)../../Conformance/Harness/Curl.Conformance.UnitTests/ForcedEntropyFormBoundary.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)../../Conformance/Harness/Curl.Conformance.UnitTests/ForcedEntropyWebSocketRandomSource.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)../../Conformance/Harness/Curl.Conformance.UnitTests/ZeroMaskWebSocketRandomSource.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)../../Conformance/Harness/Curl.Conformance.UnitTests/StalledLookupDnsResolver.cs" />
   </ItemGroup>
 
 </Project>

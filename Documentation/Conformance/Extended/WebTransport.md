@@ -2,13 +2,13 @@
 
 Curl's `webtransport://` client (`Curl.Extended.Protocol.WebTransport.UnitLibrary`, ADR-1089) measured against
 WebTransport over HTTP/3 (draft-ietf-webtrans-http3-16, cited as `WTH3`) and the parts of RFC 9220, RFC 9297 and
-RFC 9221 a session rests on, by the cases in `Curl.Conformance.Extended.UnitTests/WebTransport/Cases/`. Each case runs
-curl in process against `WebTransportReferenceServer` in `Curl.Conformance.Extended.UnitLibrary/WebTransport/Server/`:
+RFC 9221 a session rests on, by the cases in `Conformance/Extended/Curl.Conformance.Extended.UnitTests/WebTransport/Cases/`. Each case runs
+curl in process against `WebTransportReferenceServer` in `Conformance/Extended/Curl.Conformance.Extended.UnitLibrary/WebTransport/Server/`:
 an HTTP/3 server on `Curl.Conformance.Http3Server.UnitLibrary`, written from the draft, that sends the SETTINGS a case
 scripts (`SETTINGS_ENABLE_CONNECT_PROTOCOL`, `SETTINGS_H3_DATAGRAM`, `SETTINGS_WT_ENABLED`), answers the extended
 CONNECT with the scripted status, echoes streams and datagrams, sends `WT_CLOSE_SESSION` when scripted, and records
 what the client sent. Only requirements that bind a client are rows; a row whose case fails is listed in
-`Curl.Conformance.Extended.UnitTests/KnownFailures.txt` with its fix task.
+`Conformance/Extended/Curl.Conformance.Extended.UnitTests/KnownFailures.txt` with its fix task.
 
 | ID | Level | Requirement | Covered by |
 |----|-------|-------------|------------|

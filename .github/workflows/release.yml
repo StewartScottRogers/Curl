@@ -39,10 +39,10 @@ on:
   pull_request:
     paths:
       - .github/workflows/release.yml
-      - Curl.Console/**
-      - Curl.Mcp/**
-      - Curl.Api/**
-      - Libcurl/**
+      - Hosts/Curl/Curl.Console/**
+      - Hosts/Mcp/Curl.Mcp/**
+      - Hosts/Api/Curl.Api/**
+      - Hosts/Libcurl/Libcurl/**
       - Directory.Build.props
       - global.json
   workflow_dispatch:
@@ -102,7 +102,7 @@ jobs:
 
       - name: Publish
         shell: bash
-        run: dotnet publish Curl.Console -c Release -r ${{ matrix.rid }} -p:Version="$VERSION" -o publish
+        run: dotnet publish Hosts/Curl/Curl.Console -c Release -r ${{ matrix.rid }} -p:Version="$VERSION" -o publish
 
       - name: Smoke test
         if: matrix.rid != 'osx-x64'
@@ -175,7 +175,7 @@ jobs:
       - name: Stamp the version into server.json
         shell: pwsh
         run: |
-          $path = 'Curl.Mcp/.mcp/server.json'
+          $path = 'Hosts/Mcp/Curl.Mcp/.mcp/server.json'
           $json = Get-Content $path -Raw
           $json = $json -replace '("version":\s*)"[^"]*"', "`$1`"$env:VERSION`""
           Set-Content $path $json -NoNewline
@@ -193,12 +193,12 @@ jobs:
       - name: Pack the tool package
         if: matrix.rid == 'any'
         shell: bash
-        run: dotnet pack Curl.Mcp -c Release -p:PublishAot=true -p:Version="$VERSION" -o curl-mcp-packages
+        run: dotnet pack Hosts/Mcp/Curl.Mcp -c Release -p:PublishAot=true -p:Version="$VERSION" -o curl-mcp-packages
 
       - name: Pack the runtime package
         if: matrix.rid != 'any'
         shell: bash
-        run: dotnet pack Curl.Mcp -c Release -r "$RID" -p:PublishAot=true -p:Version="$VERSION" -o curl-mcp-packages
+        run: dotnet pack Hosts/Mcp/Curl.Mcp -c Release -r "$RID" -p:PublishAot=true -p:Version="$VERSION" -o curl-mcp-packages
 
       # The tool package carries .mcp/server.json at the release's version; a runtime package
       # carries its native binary, never Curl.Mcp.dll, and (where the runner can run it) that
@@ -303,12 +303,12 @@ jobs:
       - name: Pack the tool package
         if: matrix.rid == 'any'
         shell: bash
-        run: dotnet pack Curl.Console -c Release -p:PublishAot=true -p:Version="$VERSION" -o curl-tool-packages
+        run: dotnet pack Hosts/Curl/Curl.Console -c Release -p:PublishAot=true -p:Version="$VERSION" -o curl-tool-packages
 
       - name: Pack the runtime package
         if: matrix.rid != 'any'
         shell: bash
-        run: dotnet pack Curl.Console -c Release -r "$RID" -p:PublishAot=true -p:Version="$VERSION" -o curl-tool-packages
+        run: dotnet pack Hosts/Curl/Curl.Console -c Release -r "$RID" -p:PublishAot=true -p:Version="$VERSION" -o curl-tool-packages
 
       # Every package names its runtime's settings; the tool package names the command `curl`; a
       # runtime package carries its native binary, never curl.dll, and (where the runner can run
@@ -375,8 +375,8 @@ jobs:
 
       - name: Pack
         run: |
-          dotnet pack Curl.Api -c Release -p:Version="$VERSION" -p:BundledProjectReferencesPrivateAssets=all -o curl-library-packages
-          dotnet pack Libcurl -c Release -p:Version="$VERSION" -p:BundledProjectReferencesPrivateAssets=all -o curl-library-packages
+          dotnet pack Hosts/Api/Curl.Api -c Release -p:Version="$VERSION" -p:BundledProjectReferencesPrivateAssets=all -o curl-library-packages
+          dotnet pack Hosts/Libcurl/Libcurl -c Release -p:Version="$VERSION" -p:BundledProjectReferencesPrivateAssets=all -o curl-library-packages
           ls curl-library-packages
 
       - uses: actions/upload-artifact@v4

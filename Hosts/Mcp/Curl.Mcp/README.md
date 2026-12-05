@@ -104,10 +104,10 @@ Add to `.mcp.json` in the solution folder (or `%USERPROFILE%\.mcp.json` for ever
 
 ## Package
 
-`dotnet pack Curl.Mcp` produces a NuGet package of type `McpServer` (tool command `curl-mcp`), with `.mcp/server.json`
+`dotnet pack Hosts/Mcp/Curl.Mcp` produces a NuGet package of type `McpServer` (tool command `curl-mcp`), with `.mcp/server.json`
 naming it `io.github.StewartScottRogers/Curl`, which points at one package per runtime identifier.
-Every package is native AOT (ADR-0621): `Curl.Mcp.csproj` sets `PublishAot`, so `dotnet pack Curl.Mcp`
-makes the tool package, and `dotnet pack Curl.Mcp -r <rid>` makes one runtime's package with its
+Every package is native AOT (ADR-0621): `Curl.Mcp.csproj` sets `PublishAot`, so `dotnet pack Hosts/Mcp/Curl.Mcp`
+makes the tool package, and `dotnet pack Hosts/Mcp/Curl.Mcp -r <rid>` makes one runtime's package with its
 native binary. AOT cannot cross-compile between operating systems, so `release.yml` packs each
 runtime on a runner of its own OS, and `ci.yml`'s `mcp-pack` job packs and starts the native
 binary of each of its runners' own runtimes.

@@ -28,10 +28,10 @@ One executable per protocol, each a subset of Curl:
 
 | Fact | Where | Why it helps |
 |---|---|---|
-| Every protocol is registered in one place, as a `LazyProtocolHandler` per scheme set | `EngineComposition.CreateProtocolHandlers` in `Curl.Engine.UnitLibrary/EngineComposition.cs` | A sub-console is mostly this list made shorter |
+| Every protocol is registered in one place, as a `LazyProtocolHandler` per scheme set | `EngineComposition.CreateProtocolHandlers` in `Transfer/Engine/Curl.Engine.UnitLibrary/EngineComposition.cs` | A sub-console is mostly this list made shorter |
 | Protocol libraries never reference each other; the build fails if one does | CLAUDE.md, solution-wide conventions | Leaving a protocol out cannot break another |
-| Help categories copy curl 8.21.0's `CURLHELP_*` bits (`http`, `ftp`, `file`, `smtp`, ...) | `Curl.Cli.UnitLibrary/CurlHelpCategories.cs` | Help filtering has a starting point |
-| `--ai-help` is Markdown help for agents, by category | `Curl.Cli.UnitLibrary/CurlAiHelpText.cs` (BL-911) | Gives MCP tool descriptions for free |
+| Help categories copy curl 8.21.0's `CURLHELP_*` bits (`http`, `ftp`, `file`, `smtp`, ...) | `CommandLine/Cli/Curl.Cli.UnitLibrary/CurlHelpCategories.cs` | Help filtering has a starting point |
+| `--ai-help` is Markdown help for agents, by category | `CommandLine/Cli/Curl.Cli.UnitLibrary/CurlAiHelpText.cs` (BL-911) | Gives MCP tool descriptions for free |
 | A whole curl command line runs in process | `InProcessCurl.RunAsync` (used by `UpstreamConformanceTests`) | An MCP tool call can reuse the engine without starting a process |
 | Upstream curl builds without a protocol with `--disable-<protocol>` | curl's `configure` | A real reference binary to measure each sub-console against |
 

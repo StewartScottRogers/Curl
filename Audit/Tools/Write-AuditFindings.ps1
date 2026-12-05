@@ -196,11 +196,22 @@ function Get-ProjectClosure([string]$Project) {
         $p = $queue.Dequeue()
         if ($seen.ContainsKey($p)) { continue }
         $seen[$p] = $true
-        $csproj = if ($Tree) { Join-Path $Tree "$p\$p.csproj" } else { '' }
-        if (-not $csproj -or -not (Test-Path -LiteralPath $csproj)) { continue }
+        # The project file sits at the tree's top (a flat tree) or up to four folders down (the nested layout).
+        $found = if ($Tree) { @(Get-ChildItem -LiteralPath $Tree -Filter "$p.csproj" -File -Recurse -Depth 3 | Where-Object { $_.FullName.Substring((Resolve-Path -LiteralPath $Tree).ProviderPath.Length) -notmatch '^[\\/]*(Audit|Gap|Tasks|Documentation|DarkFactory|\.claude|\.github|\.git|data)[\\/]' }) } else { @() }
+        if (-not $found.Count) { continue }
+        $csproj = $found[0].FullName
         foreach ($m in [regex]::Matches([IO.File]::ReadAllText($csproj), 'ProjectReference\s+Include="[^"]*?([^"\\/]+)\.csproj"')) { $queue.Enqueue($m.Groups[1].Value) }
     }
     return @($seen.Keys)
+}
+
+function Get-ProjectSegment([string]$Path) {
+    # The project folder a repository-relative path sits in: its first Curl.* or Libcurl* segment
+    # (Hosts/Curl/Curl.Console/X.cs -> Curl.Console); else the first segment (a flat tree, a loose file).
+    $segments = @(($Path -replace '\\', '/').Trim() -split '/')
+    $project = @($segments | Where-Object { $_ -like 'Curl.*' -or $_ -like 'Libcurl*' } | Select-Object -First 1)
+    if ($project.Count) { return $project[0] }
+    return $segments[0]
 }
 
 function Get-OverlappingPlant($Target, [string]$Evidence, [object[]]$Planted, [bool]$ProjectClosure) {
@@ -216,11 +227,11 @@ function Get-OverlappingPlant($Target, [string]$Evidence, [object[]]$Planted, [b
         $name = $file.Substring($file.LastIndexOf('/') + 1)
         if ($name -and $Evidence.IndexOf($name, [StringComparison]::OrdinalIgnoreCase) -ge 0) { return $p }
         if ($file -notmatch '/') { continue }
-        $plantProject = ($file -split '/')[0]
+        $plantProject = Get-ProjectSegment $file
         foreach ($part in ("$($Target.Location)" -split ',\s*')) {
             if (Test-SamePath (ConvertTo-Normalised $part) $file) { return $p }
             if (-not $ProjectClosure) { continue }
-            $project = (($part -replace '\\', '/').Trim() -split '/')[0]
+            $project = Get-ProjectSegment $part
             if ($project -and (@(Get-ProjectClosure $project) -contains $plantProject)) { return $p }
         }
     }
@@ -840,7 +851,7 @@ if ($SelfTest) {
         $newFields = @([regex]::Matches(($af7 -split '\r?\n---')[0], '(?m)^([a-z-]+):') | ForEach-Object { $_.Groups[1].Value }) -join ','
         $sections = @([regex]::Matches($af7, '(?m)^## (.+)$') | ForEach-Object { $_.Groups[1].Value.Trim() }) -join ','
         Check 'front matter and sections match the template' ($newFields -eq $templateFields -and $sections -eq 'Summary,Evidence,Reproduction,Re-audits,Log' -and $af7 -match '(?m)^- 2026-10-14: filed proposed\.\r?$' -and $af7 -notmatch '\{\{') "$newFields | $sections"
-        Check 'a process defect cited under logs/ is the same file' ((Test-SamePath 'logs/ci-runs.json' 'ci-runs.json') -and -not (Test-SamePath 'logs/other-ci-runs.json' 'ci-runs.json') -and (Test-SamePath 'Curl.Tls.UnitLibrary/TlsMac.cs' 'Curl.Tls.UnitLibrary/TlsMac.cs'))
+        Check 'a process defect cited under logs/ is the same file' ((Test-SamePath 'logs/ci-runs.json' 'ci-runs.json') -and -not (Test-SamePath 'logs/other-ci-runs.json' 'ci-runs.json') -and (Test-SamePath 'Security/Tls/Curl.Tls.UnitLibrary/TlsMac.cs' 'Security/Tls/Curl.Tls.UnitLibrary/TlsMac.cs'))
         Check 'a file cited by its base name is the planted file' ((Test-SamePath 'ADR-0401-x.md' 'Documentation/Planning/Decisions/ADR-0401-x.md') -and -not (Test-SamePath 'ADR-0402-x.md' 'Documentation/Planning/Decisions/ADR-0401-x.md') -and -not (Test-SamePath 'TlsMac.cs' 'TlsMac.cs.bak')) 'ADR-0401-x.md' 'logs/ci-runs.json'
         Check 'a differently worded report at the planted line is a catch, not a finding' (-not ((Get-ChildItem -LiteralPath $FindingsDirectory -Filter 'AF-*.md' | ForEach-Object { [IO.File]::ReadAllText($_.FullName) }) -match 'returns at the first differing byte')) 'TlsMac.cs:41'
         $plantedAt40 = [pscustomobject]@{ line = 40 }
@@ -925,16 +936,16 @@ if ($SelfTest) {
         New-Item -ItemType Directory -Force $FindingsDirectory, $ReportDirectory | Out-Null
         Copy-Item -LiteralPath (Join-Path $repo 'Audit\Findings\FINDING-TEMPLATE.md') -Destination $FindingsDirectory
         $Manifest = Join-Path $testReaudit 'manifest.json'; $Tree = ''; $Unreliable = @(); $script:MechanicalOutcomes = @{}
-        [IO.File]::WriteAllText($Manifest, '{ "seed": 1, "commit": "abc1234", "planted": [ { "id": "PD-303", "auditor": "conformance", "file": "Curl.Cli.UnitLibrary/CommandLineOptionTable.cs", "line": 332, "description": "Removed the --path-as-is row", "catch": "path-as-is" } ] }', $Utf8)
+        [IO.File]::WriteAllText($Manifest, '{ "seed": 1, "commit": "abc1234", "planted": [ { "id": "PD-303", "auditor": "conformance", "file": "CommandLine/Cli/Curl.Cli.UnitLibrary/CommandLineOptionTable.cs", "line": 332, "description": "Removed the --path-as-is row", "catch": "path-as-is" } ] }', $Utf8)
         $newTestFinding = { param($Id, $Test)
             $t = [IO.File]::ReadAllText((Join-Path $repo 'Audit\Findings\FINDING-TEMPLATE.md'))
-            $t = $t.Replace('{{ID}}', $Id).Replace('{{TITLE}}', "$Test fails unmutated").Replace('{{AUDITOR}}', 'quality').Replace('{{SEVERITY}}', 'High').Replace('{{KEY}}', "quality:Curl.Engine.UnitTests/TransferContextFactoryTests.cs:${Test}:failing-test").Replace('{{REPRODUCTION}}', 'none').Replace('{{FOUND}}', '2026-11-04').Replace('{{FOUND_AT}}', 'abc').Replace('{{SCORECARD}}', '2026-11-04_1442.md').Replace('{{SUMMARY}}', 's').Replace('{{LOCATION}}', 'Curl.Engine.UnitTests/TransferContextFactoryTests.cs:186').Replace('{{EVIDENCE}}', 'e').Replace('{{REPRODUCTION_COMMAND}}', "dotnet test Curl.Engine.UnitTests --filter FullyQualifiedName~$Test").Replace('{{REPRODUCTION_EXPECTED}}', 'Passed: 1, Failed: 0').Replace('{{REPRODUCTION_ACTUAL}}', 'Failed: 1')
+            $t = $t.Replace('{{ID}}', $Id).Replace('{{TITLE}}', "$Test fails unmutated").Replace('{{AUDITOR}}', 'quality').Replace('{{SEVERITY}}', 'High').Replace('{{KEY}}', "quality:Transfer/Engine/Curl.Engine.UnitTests/TransferContextFactoryTests.cs:${Test}:failing-test").Replace('{{REPRODUCTION}}', 'none').Replace('{{FOUND}}', '2026-11-04').Replace('{{FOUND_AT}}', 'abc').Replace('{{SCORECARD}}', '2026-11-04_1442.md').Replace('{{SUMMARY}}', 's').Replace('{{LOCATION}}', 'Transfer/Engine/Curl.Engine.UnitTests/TransferContextFactoryTests.cs:186').Replace('{{EVIDENCE}}', 'e').Replace('{{REPRODUCTION_COMMAND}}', "dotnet test Curl.Engine.UnitTests --filter FullyQualifiedName~$Test").Replace('{{REPRODUCTION_EXPECTED}}', 'Passed: 1, Failed: 0').Replace('{{REPRODUCTION_ACTUAL}}', 'Failed: 1')
             [IO.File]::WriteAllText((Join-Path $FindingsDirectory "$Id-x.md"), $t.Replace('status: proposed', 'status: accepted'), $Utf8)
         }
         & $newTestFinding 'AF-0040' 'Create_CommandLineOptions_AreCopiedFromTheParsedCommandLine'
         & $newTestFinding 'AF-0041' 'Create_StillBroken'
         [IO.File]::WriteAllText((Join-Path $ReportDirectory 'quality.md'), "Fixture reply.`n`n" + '```json' + "`n" + '{ "auditor": "quality", "commit": "abc1234", "fingerprint": "f", "findings": [], "reaudits": [ { "finding": "AF-0040", "reproduces": true, "evidence": "still fails at TransferContextFactoryTests.cs:943: option --path-as-is: is unknown" }, { "finding": "AF-0041", "reproduces": true, "evidence": "still fails at TransferContextFactoryTests.cs:950" } ], "metrics": {} }' + "`n" + '```' + "`n", $Utf8)
-        $script:TestOutcomes = @{ 'quality:Curl.Engine.UnitTests/TransferContextFactoryTests.cs:Create_CommandLineOptions_AreCopiedFromTheParsedCommandLine:failing-test' = 'passed'; 'quality:Curl.Engine.UnitTests/TransferContextFactoryTests.cs:Create_StillBroken:failing-test' = 'failed' }
+        $script:TestOutcomes = @{ 'quality:Transfer/Engine/Curl.Engine.UnitTests/TransferContextFactoryTests.cs:Create_CommandLineOptions_AreCopiedFromTheParsedCommandLine:failing-test' = 'passed'; 'quality:Transfer/Engine/Curl.Engine.UnitTests/TransferContextFactoryTests.cs:Create_StillBroken:failing-test' = 'failed' }
         $null = Invoke-WriteFindings
         $t40 = Lf 'AF-0040'; $t41 = Lf 'AF-0041'
         Check 'a "yes" re-audit of a failing test that passes on the clean commit is set aside, no plant cited (BL-4878)' ($t40 -match '\| not re-audited \| its failing test \(dotnet test Curl\.Engine\.UnitTests --filter "FullyQualifiedName~Create_CommandLineOptions_AreCopiedFromTheParsedCommandLine"\) passes on the clean audited commit abc1234, so the auditor''s verdict \(reproduces yes\) is set aside: still fails at TransferContextFactoryTests\.cs:943' -and $t40 -match '(?m)^status: accepted$' -and @(Get-ReauditLines $t40).Count -eq 0) 'AF-0040'

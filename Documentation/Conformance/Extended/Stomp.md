@@ -2,7 +2,7 @@
 
 Curl's `stomp://` and `stomps://` client (`Curl.Extended.Protocol.Stomp.UnitLibrary`, ADR-1059) measured against the
 STOMP Protocol Specification, Version 1.2 (stomp.github.io/stomp-specification-1.2.html) through the real curl command
-line (BL-4493). The cases in `Curl.Conformance.Extended.UnitTests/Stomp/` run curl against a `ScriptedReferenceServer`
+line (BL-4493). The cases in `Conformance/Extended/Curl.Conformance.Extended.UnitTests/Stomp/` run curl against a `ScriptedReferenceServer`
 whose frames are written from the specification: STOMP is text frames, so canned server frames are its reference
 server, and no STOMP code is shared with the client. The specification has no numbered sections, so each ID is
 `Stomp:STOMP12-<section>-<n>` with the section's name. Every MUST, MUST NOT, SHOULD and SHOULD NOT (and each MAY the

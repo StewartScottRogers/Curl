@@ -7,7 +7,7 @@ Libcurl is for porting C or libcurl code to .NET: the libcurl API one call for o
 The libcurl-faithful programming interface to Curl (ADR-0506): the libcurl C API shaped for C#.
 It is named `Libcurl`, without the `Curl.` prefix, to match upstream's library name; with
 `Curl.Api`, `Curl.Config`, `Curl.Console` and `Curl.Mcp` it is a naming exception. The root namespace is `Libcurl`, and each
-area below is a folder and a namespace (`Libcurl/Global` is `Libcurl.Global`).
+area below is a folder and a namespace (`Hosts/Libcurl/Libcurl/Global` is `Libcurl.Global`).
 
 `Libcurl` does no transfers itself. Every handle wraps an engine interface from
 `Curl.Engine.UnitLibrary` (`ICurlEngine` and the handles it creates), so the library can be tested

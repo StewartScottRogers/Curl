@@ -50,13 +50,13 @@ dotnet tool install -g Surly.Curl --prerelease
 
 A global install can shadow the system curl on PATH, depending on the order of the directories in
 PATH; `dnx` installs nothing on PATH. The tool package picks the native package for your platform
-(the six in the table above). See [Curl.Console/README.md](Curl.Console/README.md).
+(the six in the table above). See [Hosts/Curl/Curl.Console/README.md](Hosts/Curl/Curl.Console/README.md).
 
 ## Curl.Api: .NET client for new code
 
 Libcurl is for porting C or libcurl code to .NET: the libcurl API one call for one call; Curl.Api is for new .NET work: an async, HttpClient-shaped client.
 
-Curl.Api is the async, `HttpClient`-shaped client ([Curl.Api/README.md](Curl.Api/README.md)). Its `Surly.Curl.Api.<version>.nupkg` is attached to each release, at the release's version; numbered releases also push it to nuget.org. To use the rolling `preview` build, which never reaches nuget.org, download it from the [release page](https://github.com/StewartScottRogers/Curl/releases/tag/preview) into a folder and use the folder as a package source. The package is platform-neutral, so there is one file for every platform.
+Curl.Api is the async, `HttpClient`-shaped client ([Hosts/Api/Curl.Api/README.md](Hosts/Api/Curl.Api/README.md)). Its `Surly.Curl.Api.<version>.nupkg` is attached to each release, at the release's version; numbered releases also push it to nuget.org. To use the rolling `preview` build, which never reaches nuget.org, download it from the [release page](https://github.com/StewartScottRogers/Curl/releases/tag/preview) into a folder and use the folder as a package source. The package is platform-neutral, so there is one file for every platform.
 
 ```sh
 dotnet add package Surly.Curl.Api --prerelease --source ./folder-with-the-nupkg
@@ -72,7 +72,7 @@ Verify the download first against the release's `SHA256SUMS` (the same file cove
 
 Libcurl is for porting C or libcurl code to .NET: the libcurl API one call for one call; Curl.Api is for new .NET work: an async, HttpClient-shaped client.
 
-Libcurl is the libcurl API shaped for C#: `CurlGlobal.Init()`, `CurlEasy` with `SetOption` and `Perform` ([Libcurl/README.md](Libcurl/README.md)). Its `Surly.Libcurl.<version>.nupkg` is attached to each release and is platform-neutral; numbered releases also push it to nuget.org. Use a rolling `preview` build from a folder the same way.
+Libcurl is the libcurl API shaped for C#: `CurlGlobal.Init()`, `CurlEasy` with `SetOption` and `Perform` ([Hosts/Libcurl/Libcurl/README.md](Hosts/Libcurl/Libcurl/README.md)). Its `Surly.Libcurl.<version>.nupkg` is attached to each release and is platform-neutral; numbered releases also push it to nuget.org. Use a rolling `preview` build from a folder the same way.
 
 ```sh
 dotnet add package Surly.Libcurl --prerelease --source ./folder-with-the-nupkg
@@ -85,7 +85,7 @@ Curl.Mcp runs Curl for AI agents over the Model Context Protocol (standard input
 output). Its seven NuGet packages are attached to each release, at the release's version.
 Numbered releases also push them to nuget.org, from where `dnx Surly.Curl.Mcp@<version>` runs
 the server; the rolling `preview` never reaches nuget.org. See
-[Curl.Mcp/README.md](Curl.Mcp/README.md) for the tools it offers.
+[Hosts/Mcp/Curl.Mcp/README.md](Hosts/Mcp/Curl.Mcp/README.md) for the tools it offers.
 
 | Package | What it is |
 | --- | --- |
@@ -183,7 +183,7 @@ With the .NET 10 SDK and the platform's native toolchain (Visual Studio's C++ wo
 on Windows, `clang` and `zlib1g-dev` on Linux, Xcode command-line tools on macOS):
 
 ```sh
-dotnet publish Curl.Console -c Release -r linux-x64 -o publish
+dotnet publish Hosts/Curl/Curl.Console -c Release -r linux-x64 -o publish
 ```
 
 Replace `linux-x64` with any identifier from the table. Native AOT only builds for the

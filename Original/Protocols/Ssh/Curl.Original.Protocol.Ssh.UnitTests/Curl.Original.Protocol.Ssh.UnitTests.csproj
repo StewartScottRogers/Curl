@@ -22,9 +22,9 @@
     Curl.Ssh.UnitTests would bring a second TestDiagnostics.
   -->
   <ItemGroup>
-    <Compile Include="..\Curl.Ssh.UnitTests\Fakes\*.cs" Link="Fakes\%(Filename)%(Extension)" />
-    <Compile Include="..\Curl.Ssh.UnitTests\SshAuthenticationDiagnostics.cs" Link="SshAuthenticationDiagnostics.cs" />
-    <Compile Include="..\Curl.Ssh.UnitTests\SshByteDiagnostics.cs" Link="SshByteDiagnostics.cs" />
+    <Compile Include="..\..\..\..\Wire\Ssh\Curl.Ssh.UnitTests\Fakes\*.cs" Link="Fakes\%(Filename)%(Extension)" />
+    <Compile Include="..\..\..\..\Wire\Ssh\Curl.Ssh.UnitTests\SshAuthenticationDiagnostics.cs" Link="SshAuthenticationDiagnostics.cs" />
+    <Compile Include="..\..\..\..\Wire\Ssh\Curl.Ssh.UnitTests\SshByteDiagnostics.cs" Link="SshByteDiagnostics.cs" />
   </ItemGroup>
 
 </Project>

@@ -15,7 +15,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Curl.Console\Curl.Console.csproj" />
-    <ProjectReference Include="..\Curl.Original.Protocol.Ssh.UnitTests\Curl.Original.Protocol.Ssh.UnitTests.csproj" />
+    <ProjectReference Include="..\..\..\Original\Protocols\Ssh\Curl.Original.Protocol.Ssh.UnitTests\Curl.Original.Protocol.Ssh.UnitTests.csproj" />
   </ItemGroup>
 
 </Project>

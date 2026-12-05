@@ -10,9 +10,9 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Curl.Extension.WireGuard.UnitLibrary\Curl.Extension.WireGuard.UnitLibrary.csproj" />
-    <ProjectReference Include="..\Curl.Extension.Composition.UnitLibrary\Curl.Extension.Composition.UnitLibrary.csproj" />
-    <ProjectReference Include="..\Curl.Console\Curl.Console.csproj" />
-    <ProjectReference Include="..\Curl.Conformance.Http3Server.UnitLibrary\Curl.Conformance.Http3Server.UnitLibrary.csproj" />
+    <ProjectReference Include="..\..\..\Composition\Curl.Extension.Composition.UnitLibrary\Curl.Extension.Composition.UnitLibrary.csproj" />
+    <ProjectReference Include="..\..\..\..\Hosts\Curl\Curl.Console\Curl.Console.csproj" />
+    <ProjectReference Include="..\..\..\..\Conformance\Http3Server\Curl.Conformance.Http3Server.UnitLibrary\Curl.Conformance.Http3Server.UnitLibrary.csproj" />
   </ItemGroup>
 
 </Project>

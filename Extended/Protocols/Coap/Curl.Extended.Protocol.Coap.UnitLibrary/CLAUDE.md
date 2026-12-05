@@ -108,7 +108,7 @@ resends them on a timer that starts at 1 second and doubles up to 60 seconds on 
   replays and records that fail their tag. `DtlsDatagramRecords` splits a datagram into records and a record into
   handshake fragments, dropping what does not parse.
 
-Held to the four quality gates in the root `CLAUDE.md`. Its tests are in `Curl.Extended.Protocol.Coap.UnitTests/Blockwise`, `Curl.Extended.Protocol.Coap.UnitTests/Observe`,
-`Curl.Extended.Protocol.Coap.UnitTests/Wire`, `Curl.Extended.Protocol.Coap.UnitTests/Client`, `Curl.Extended.Protocol.Coap.UnitTests/Secure`, `Curl.Extended.Protocol.Coap.UnitTests/Dtls/Wire`,
-`Curl.Extended.Protocol.Coap.UnitTests/Dtls/Record`, `Curl.Extended.Protocol.Coap.UnitTests/Dtls/Retransmission` and
-`Curl.Extended.Protocol.Coap.UnitTests/Dtls/Handshake` (which runs the client against `Dtls/TestServer`).
+Held to the four quality gates in the root `CLAUDE.md`. Its tests are in `Extended/Protocols/Coap/Curl.Extended.Protocol.Coap.UnitTests/Blockwise`, `Extended/Protocols/Coap/Curl.Extended.Protocol.Coap.UnitTests/Observe`,
+`Extended/Protocols/Coap/Curl.Extended.Protocol.Coap.UnitTests/Wire`, `Extended/Protocols/Coap/Curl.Extended.Protocol.Coap.UnitTests/Client`, `Extended/Protocols/Coap/Curl.Extended.Protocol.Coap.UnitTests/Secure`, `Extended/Protocols/Coap/Curl.Extended.Protocol.Coap.UnitTests/Dtls/Wire`,
+`Extended/Protocols/Coap/Curl.Extended.Protocol.Coap.UnitTests/Dtls/Record`, `Extended/Protocols/Coap/Curl.Extended.Protocol.Coap.UnitTests/Dtls/Retransmission` and
+`Extended/Protocols/Coap/Curl.Extended.Protocol.Coap.UnitTests/Dtls/Handshake` (which runs the client against `Dtls/TestServer`).

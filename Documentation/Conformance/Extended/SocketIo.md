@@ -4,9 +4,9 @@ Curl's `socketio://` and `socketios://` client (`Curl.Extended.Protocol.SocketIo
 against the Engine.IO protocol v4 (`EIO-`, github.com/socketio/engine.io-protocol, v4 branch), the Socket.IO protocol
 v5 (`SIO-`, github.com/socketio/socket.io-protocol, v5 branch) and the RFC 6455 client rules the WebSocket transport
 relies on (BL-4492). Only requirements that bind a client are rows. The reference server in
-`Curl.Conformance.Extended.UnitLibrary/SocketIo/` answers the WebSocket upgrade from RFC 6455 and plays each case's
+`Conformance/Extended/Curl.Conformance.Extended.UnitLibrary/SocketIo/` answers the WebSocket upgrade from RFC 6455 and plays each case's
 scripted Engine.IO packets; it references no `Curl.Extended.Protocol.*` project. Cases listed in
-`Curl.Conformance.Extended.UnitTests/KnownFailures.txt` fail today and name the task that fixes them.
+`Conformance/Extended/Curl.Conformance.Extended.UnitTests/KnownFailures.txt` fail today and name the task that fixes them.
 
 | ID | Level | Requirement | Covered by |
 |----|:-----:|-------------|------------|
