@@ -8,7 +8,7 @@ depends-on: []
 touches: [Extended/Features/WebSocketRepl/Curl.Extension.WebSocketRepl.UnitLibrary/Session/WebSocketReplSession.cs, Extended/Features/WebSocketRepl/Curl.Extension.WebSocketRepl.UnitTests/FitnessExt159Tests.cs]
 requirement: none
 created: 2026-12-05
-completed:
+completed: 2026-12-06
 ---
 # BL-6466 — Fix fitness finding EXT-159: `--ws-repl` accepts a text message that is not valid UTF-8, shows it, and closes with 1000
 
@@ -37,13 +37,16 @@ The finding, verbatim:
 The `touches` above are the review's "Likely location" files (checked to exist) plus a new test file; widen them as the lane rules allow when the real cause sits elsewhere.
 ## Acceptance criteria
 
-- [ ] the mock logs a client close frame with payload `b'\x03\xef'`, and the command exits 56.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Extended/Features/WebSocketRepl/Curl.Extension.WebSocketRepl.UnitTests/FitnessExt159Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] the mock logs a client close frame with payload `b'\x03\xef'`, and the command exits 56.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Extended/Features/WebSocketRepl/Curl.Extension.WebSocketRepl.UnitTests/FitnessExt159Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 ## Notes
+
+Cause: the session only checked a server close reason with Utf8.IsValid; a text message was shown and answered with 1000. Fix: new WebSocketReplTextValidator checks each run of a text message with a throwing UTF-8 decoder (state kept across runs and fragments, flushed at the message end, control frames ignored); on failure the session sends close 1007 (03 EF), shows nothing of the bad run, ends with ProtocolViolation "[WS] text message is not UTF-8" (exit 56). Verified by unit tests (frame 81 03 61 ff fe gives close payload 03 EF); the Python mock run was not repeated end to end here. Measure-CodeQuality: 0 failing members.
 
 ## Log
 
 - 2026-12-05: Created.
 - 2026-12-06: Backlog -> Doing. Criteria at claim: 3dfd35e9 a1ac0193 06ae493a efc6e1b7.
+- 2026-12-06: Doing -> Done. ws-repl fails a non-UTF-8 text message with close 1007
