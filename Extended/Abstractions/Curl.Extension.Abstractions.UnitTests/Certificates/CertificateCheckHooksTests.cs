@@ -172,6 +172,15 @@ public sealed class CertificateCheckHooksTests
     }
 
     [TestMethod]
+    public async Task ConnectorOver_ForAUdpTunnel_GivesCurlsConnectorsResultBack()
+    {
+        DatagramOpenResult result = await HooksOf(new ExampleHook(Dane, "refused")).ConnectorOver(new FixedConnector(ConnectResult.Connected(new TrackedConnection()))).OpenUdpTunnelAsync(Target, CancellationToken.None);
+
+        Assert.AreEqual(CurlExitCode.CouldntConnect, result.ExitCode);
+        Assert.AreEqual("CONNECT-UDP is not available on this connector", result.ErrorMessage);
+    }
+
+    [TestMethod]
     public void TlsProviderOver_VerifyServerCertificateChain_ReturnsTheInnerProvidersVerdict()
     {
         ITlsProvider checking = HooksOf(new ExampleHook(Dane, null)).TlsProviderOver(new FixedTlsProvider(ConnectResult.Connected(new TrackedConnection())));

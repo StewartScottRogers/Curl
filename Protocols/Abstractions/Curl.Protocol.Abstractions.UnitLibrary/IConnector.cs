@@ -91,6 +91,26 @@ public interface IConnector
         (await ConnectMultiplexedAsync(target, cancellationToken).ConfigureAwait(false)).ToConnectResult(openSession);
 
     /// <summary>
+    /// Opens a CONNECT-UDP tunnel (RFC 9298) to <paramref name="target" />'s host and port through its HTTP or HTTPS
+    /// proxy (<see cref="ConnectTarget.Proxy" />) and gives the datagram channel it carries, so a UDP-based protocol
+    /// reaches its server through <c>-x</c> as QUIC does (BL-6468, ADR-1546).
+    /// </summary>
+    /// <param name="target">The UDP server's host and port, with the HTTP or HTTPS proxy to tunnel through.</param>
+    /// <param name="cancellationToken">Cancels the proxy's resolve, connect, handshake and the tunnel's request.</param>
+    /// <returns>
+    /// <see cref="DatagramOpenResult.Opened(IDatagramChannel)" /> with the tunnel's channel, every datagram of which goes
+    /// to the target, or <see cref="DatagramOpenResult.Failed(CurlExitCode, string)" /> with curl's exit code and
+    /// message. The default, for a connector with no CONNECT-UDP, fails with <see cref="CurlExitCode.CouldntConnect" />
+    /// (7) and <c>CONNECT-UDP is not available on this connector</c>; <c>Curl.Networking</c>'s connector overrides it.
+    /// </returns>
+    /// <exception cref="OperationCanceledException">
+    /// <paramref name="cancellationToken" /> was cancelled. This is the only exception an
+    /// implementation may let escape.
+    /// </exception>
+    ValueTask<DatagramOpenResult> OpenUdpTunnelAsync(ConnectTarget target, CancellationToken cancellationToken) =>
+        ValueTask.FromResult(DatagramOpenResult.Failed(CurlExitCode.CouldntConnect, "CONNECT-UDP is not available on this connector"));
+
+    /// <summary>
     /// Gets what this connector's handshake for HTTP over TLS to an origin offers through ALPN when the target
     /// names no list of its own (<see cref="ConnectTarget.ApplicationProtocols" />): the list the option group's
     /// HTTP version options leave (ADR-0141), which an extension's connector layering curl's TLS over its own

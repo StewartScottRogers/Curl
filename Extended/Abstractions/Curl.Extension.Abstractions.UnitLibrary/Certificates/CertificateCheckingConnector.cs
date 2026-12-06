@@ -19,6 +19,10 @@ internal sealed class CertificateCheckingConnector(IConnector inner, Certificate
         inner.ConnectMultiplexedAsync(target, cancellationToken);
 
     /// <inheritdoc />
+    public ValueTask<DatagramOpenResult> OpenUdpTunnelAsync(ConnectTarget target, CancellationToken cancellationToken) =>
+        inner.OpenUdpTunnelAsync(target, cancellationToken);
+
+    /// <inheritdoc />
     public async ValueTask<ConnectResult> ConnectMultiplexedSessionAsync(ConnectTarget target, Func<IMultiplexedConnection, IConnection> openSession, CancellationToken cancellationToken) =>
         await hooks.CheckedConnectAsync(await inner.ConnectMultiplexedSessionAsync(target, openSession, cancellationToken).ConfigureAwait(false), target, cancellationToken).ConfigureAwait(false);
 }

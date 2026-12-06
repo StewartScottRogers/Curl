@@ -251,6 +251,11 @@ public sealed class PoolingConnector : IConnector, IAsyncDisposable
         _innerConnector.ConnectMultiplexedAsync(target, cancellationToken);
 
     /// <inheritdoc />
+    /// <remarks>Asks the inner connector for a new tunnel every time, unpooled, as a datagram channel is never shared.</remarks>
+    public ValueTask<DatagramOpenResult> OpenUdpTunnelAsync(ConnectTarget target, CancellationToken cancellationToken) =>
+        _innerConnector.OpenUdpTunnelAsync(target, cancellationToken);
+
+    /// <inheritdoc />
     /// <remarks>
     /// Pools the session as <see cref="ConnectAsync" /> pools a connection, under a key of its own
     /// that no TCP connection shares (BL-735): a session in use with a stream to spare
