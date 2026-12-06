@@ -8,7 +8,7 @@ depends-on: []
 touches: [Extended/Protocols/AzureStorage, Extended/Protocols/GoogleCloudStorage, Extended/Protocols/S3, Extended/Protocols/OciRegistry]
 requirement: none
 created: 2026-12-05
-completed:
+completed: 2026-12-06
 ---
 # BL-6463 — Fix fitness finding EXT-156: `-H` headers are silently dropped on s3, gs, az, abfs/abfss and oci
 
@@ -52,3 +52,4 @@ Cause: the four request builders never read `context.Http.Headers`, so `-H` was 
 
 - 2026-12-05: Created.
 - 2026-12-05: Backlog -> Doing. Criteria at claim: 72a697c7 16b9eb36 06ae493a efc6e1b7.
+- 2026-12-06: Doing -> Done. -H refused with exit 4 naming -H on s3, gs, az, abfs, oci
