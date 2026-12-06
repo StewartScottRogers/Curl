@@ -11,7 +11,7 @@ namespace Curl.Original.Protocol.Ldap;
 /// Both builds send the URL's bytes as they are: curl 8.23.0's Windows build is a Unicode build,
 /// so <c>%C3%A9</c> goes out as <c>c3 a9</c>. The ANSI build of curl 8.22 and earlier read the
 /// bytes in Windows-1252 and sent UTF-8, which doubled the encoding; the targeted curl no longer
-/// does (BL-6437). What WinLDAP's ANSI entry points hand back, a server's DN or an attribute
+/// does (BL-6437). What WinLDAP's ANSI entry points hand back, a server's attribute
 /// name, still goes through Windows-1252 (<see cref="ToWindowsAnsi" />).
 /// </remarks>
 internal static class LdapWireText
@@ -34,7 +34,7 @@ internal static class LdapWireText
 
     /// <summary>
     /// Gets the Windows-1252 bytes WinLDAP's ANSI entry points hand curl for UTF-8 text the
-    /// server sent, such as a DN or an attribute name (measured by BL-588).
+    /// server sent, such as an attribute name (measured by BL-588; a DN is no longer converted, BL-6438).
     /// </summary>
     /// <param name="utf8">The text as the server sent it.</param>
     /// <returns>
