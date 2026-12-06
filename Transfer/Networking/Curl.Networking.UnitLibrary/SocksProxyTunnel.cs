@@ -71,6 +71,45 @@ internal static class SocksProxyTunnel
     }
 
     /// <summary>
+    /// Runs the SOCKS5 or SOCKS5h handshake for a UDP relay (<see cref="Socks5Handshake.AssociateUdpAsync" />), with
+    /// curl's exit 97 for a request it could not send or a reply it could not read, as <see cref="OpenAsync" /> gives them.
+    /// </summary>
+    /// <param name="connection">The control connection to the proxy.</param>
+    /// <param name="proxy">The SOCKS5 or SOCKS5h proxy.</param>
+    /// <param name="host">The host the datagrams go to, without brackets around an IPv6 literal.</param>
+    /// <param name="port">The port the datagrams go to.</param>
+    /// <param name="resolve">Resolves <paramref name="host" /> for SOCKS5, and a relay named by host name.</param>
+    /// <param name="socks5Authentication">The methods the greeting offers, and how GSS-API runs.</param>
+    /// <param name="events">Receives the <c>-v</c> lines a failure prints.</param>
+    /// <param name="trace">Receives the <c>[SOCKS]</c> lines, or <see langword="null" /> for none.</param>
+    /// <param name="cancellationToken">Cancels the handshake.</param>
+    /// <returns>The association, or the failure.</returns>
+    public static async ValueTask<(Socks5UdpAssociation? Association, ConnectResult? Failure)> AssociateUdpAsync(
+        IConnection connection,
+        ProxyEndpoint proxy,
+        string host,
+        int port,
+        Func<string, int, CancellationToken, ValueTask<DnsResolution>> resolve,
+        Socks5AuthenticationOptions socks5Authentication,
+        ITransferEvents events,
+        ITransferEvents? trace,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await Socks5Handshake.AssociateUdpAsync(connection, proxy, host, port, resolve, socks5Authentication, events, trace, cancellationToken).ConfigureAwait(false);
+        }
+        catch (SocksSendFailedException failure)
+        {
+            return (null, Failed(failure.ProxyError, failure.Message));
+        }
+        catch (IOException failure) when (CurlSocketErrorText.ReceiveFailure(failure) is { } receiveFailure)
+        {
+            return (null, Failed(CurlProxyCode.ReceiveConnect, receiveFailure));
+        }
+    }
+
+    /// <summary>
     /// Writes <c>[SOCKS] </c> and <paramref name="line" /> to <paramref name="trace" />, when there is one.
     /// </summary>
     /// <param name="trace">Receives the line, or <see langword="null" /> when the lines are off.</param>

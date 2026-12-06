@@ -58,8 +58,8 @@ public sealed partial class TcpConnectorQuicTests
 
     [TestMethod]
     [DataRow(null)]
-    [DataRow(ProxyKind.Socks5)]
-    public async Task OpenUdpTunnelAsync_WithoutAnHttpProxy_FailsWithExit7AndDialsNothing(ProxyKind? kind)
+    [DataRow(ProxyKind.Socks4)]
+    public async Task OpenUdpTunnelAsync_WithoutAnHttpOrSocks5Proxy_FailsWithExit7AndDialsNothing(ProxyKind? kind)
     {
         var dials = 0;
         var target = new ConnectTarget("coap.test", 5683, UseTls: false) { Proxy = kind is { } socks ? TunnelHttpProxy with { Kind = socks } : null };
@@ -73,7 +73,7 @@ public sealed partial class TcpConnectorQuicTests
 
         Diagnostics.Assert("exit code", CurlExitCode.CouldntConnect, result.ExitCode);
         Assert.AreEqual(CurlExitCode.CouldntConnect, result.ExitCode);
-        Assert.AreEqual("CONNECT-UDP to coap.test:5683 needs an HTTP or HTTPS proxy", result.ErrorMessage);
+        Assert.AreEqual("A UDP tunnel to coap.test:5683 needs an HTTP, HTTPS or SOCKS5 proxy", result.ErrorMessage);
         Assert.AreEqual(0, dials);
     }
 

@@ -54,14 +54,21 @@ public sealed partial class TcpConnector
     /// the <c>--connect-to</c> mapping, the proxy resolved and dialled, its TLS handshake for an HTTPS proxy, the
     /// CONNECT-UDP request with its <c>-v</c> lines and the proxy's reply, bounded by <c>--connect-timeout</c>. The
     /// channel carries each datagram as a <c>DATAGRAM</c> capsule (<see cref="CapsuleDatagramChannel" />) and takes the
-    /// connection's number. A target with no HTTP or HTTPS proxy fails with exit 7 and opens nothing.
+    /// connection's number. Through a SOCKS5 or SOCKS5h proxy the datagrams go through its UDP relay instead
+    /// (<see cref="OpenSocks5UdpAssociationAsync" />, BL-6469). A target with no HTTP, HTTPS or SOCKS5 proxy fails with
+    /// exit 7 and opens nothing.
     /// </remarks>
     public async ValueTask<DatagramOpenResult> OpenUdpTunnelAsync(ConnectTarget target, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(target);
+        if (target.Proxy is { Kind: ProxyKind.Socks5 or ProxyKind.Socks5Hostname } socks)
+        {
+            return await OpenSocks5UdpAssociationAsync(target, socks, cancellationToken).ConfigureAwait(false);
+        }
+
         if (UdpTunnelProxyOf(target) is not { } proxy)
         {
-            return DatagramOpenResult.Failed(CurlExitCode.CouldntConnect, $"CONNECT-UDP to {target.Host}:{target.Port} needs an HTTP or HTTPS proxy");
+            return DatagramOpenResult.Failed(CurlExitCode.CouldntConnect, $"A UDP tunnel to {target.Host}:{target.Port} needs an HTTP, HTTPS or SOCKS5 proxy");
         }
 
         var route = new ProxyRoute(proxy, target.Events as IConnectReplyHeadWritingEvents, timeProvider.GetTimestamp());

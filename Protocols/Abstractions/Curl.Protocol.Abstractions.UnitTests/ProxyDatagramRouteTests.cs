@@ -3,9 +3,10 @@ using System.Net;
 namespace Curl.Protocol.Abstractions;
 
 /// <summary>
-/// Pins which datagram connector a UDP-based protocol's transfer opens its channel through (BL-6468, ADR-1546): a
-/// CONNECT-UDP tunnel through an HTTP or HTTPS proxy, and the given connector for no proxy, a SOCKS proxy, a connector
-/// that already proxies (<c>--masque</c>) or no tunnel connector; and what the tunnel connector asks curl's connector.
+/// Pins which datagram connector a UDP-based protocol's transfer opens its channel through (BL-6468, BL-6469, ADR-1546):
+/// a CONNECT-UDP tunnel through an HTTP or HTTPS proxy, the UDP relay of a SOCKS5 or SOCKS5h proxy, and the given
+/// connector for no proxy, a SOCKS4 proxy, a connector that already proxies (<c>--masque</c>) or no tunnel connector; and
+/// what each tunnel connector asks curl's connector.
 /// </summary>
 [TestClass]
 public sealed class ProxyDatagramRouteTests
@@ -28,14 +29,49 @@ public sealed class ProxyDatagramRouteTests
 
     [TestMethod]
     [DataRow(ProxyKind.Socks4)]
-    [DataRow(ProxyKind.Socks5)]
-    [DataRow(ProxyKind.Socks5Hostname)]
-    public void ConnectorFor_SocksProxy_GivesTheDatagramConnector(ProxyKind kind)
+    [DataRow(ProxyKind.Socks4a)]
+    public void ConnectorFor_Socks4Proxy_GivesTheDatagramConnector(ProxyKind kind)
     {
         var direct = new DirectDatagramConnector();
 
         Assert.AreSame(direct, ProxyDatagramRoute.ConnectorFor(ContextOf(HttpProxy with { Kind = kind }), direct, new TunnelRecordingConnector()));
     }
+
+    [TestMethod]
+    [DataRow(ProxyKind.Socks5, false)]
+    [DataRow(ProxyKind.Socks5Hostname, true)]
+    public void ConnectorFor_Socks5Proxy_GivesItsUdpRelay(ProxyKind kind, bool proxyResolvesHostNames)
+    {
+        var proxy = HttpProxy with { Kind = kind };
+
+        IDatagramConnector routed = ProxyDatagramRoute.ConnectorFor(ContextOf(proxy), new DirectDatagramConnector(), new TunnelRecordingConnector());
+
+        Assert.AreSame(proxy, ((Socks5ProxyUdpAssociateConnector)routed).Proxy);
+        Assert.AreEqual(proxyResolvesHostNames, ((IProxyDatagramConnector)routed).ProxyResolvesHostNames);
+    }
+
+    [TestMethod]
+    public async Task OpenAsync_Socks5_AsksTheConnectorForAUdpTunnelToTheUnbracketedTargetThroughTheProxy()
+    {
+        var connector = new TunnelRecordingConnector();
+        var socks = HttpProxy with { Kind = ProxyKind.Socks5Hostname };
+        var events = new ConnectionOpenedCapturingTransferEvents(NoTransferEvents.Instance);
+
+        DatagramOpenResult result = await new Socks5ProxyUdpAssociateConnector(connector, socks, events).OpenAsync("[::1]", 53, CancellationToken.None);
+
+        Assert.AreEqual(CurlExitCode.CouldntConnect, result.ExitCode);
+        ConnectTarget target = connector.Targets.Single();
+        Assert.AreEqual("::1", target.Host);
+        Assert.AreEqual(53, target.Port);
+        Assert.IsFalse(target.UseTls);
+        Assert.AreSame(socks, target.Proxy);
+        Assert.AreSame(events, target.Events);
+    }
+
+    [TestMethod]
+    public async Task OpenAsync_Socks5NullHost_Throws() =>
+        await Assert.ThrowsExactlyAsync<ArgumentNullException>(async () =>
+            await new Socks5ProxyUdpAssociateConnector(new TunnelRecordingConnector(), HttpProxy, NoTransferEvents.Instance).OpenAsync(null!, 1, CancellationToken.None));
 
     [TestMethod]
     public void ConnectorFor_NoProxy_GivesTheDatagramConnector()

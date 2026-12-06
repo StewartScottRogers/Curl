@@ -91,11 +91,12 @@ public interface IConnector
         (await ConnectMultiplexedAsync(target, cancellationToken).ConfigureAwait(false)).ToConnectResult(openSession);
 
     /// <summary>
-    /// Opens a CONNECT-UDP tunnel (RFC 9298) to <paramref name="target" />'s host and port through its HTTP or HTTPS
-    /// proxy (<see cref="ConnectTarget.Proxy" />) and gives the datagram channel it carries, so a UDP-based protocol
-    /// reaches its server through <c>-x</c> as QUIC does (BL-6468, ADR-1546).
+    /// Opens a UDP tunnel to <paramref name="target" />'s host and port through its proxy (<see cref="ConnectTarget.Proxy" />)
+    /// and gives the datagram channel it carries, so a UDP-based protocol reaches its server through <c>-x</c>: a
+    /// CONNECT-UDP tunnel (RFC 9298) through an HTTP or HTTPS proxy, as QUIC runs through one (BL-6468), or a UDP
+    /// ASSOCIATE relay (RFC 1928 section 7) through a SOCKS5 or SOCKS5h proxy (BL-6469, ADR-1546).
     /// </summary>
-    /// <param name="target">The UDP server's host and port, with the HTTP or HTTPS proxy to tunnel through.</param>
+    /// <param name="target">The UDP server's host and port, with the HTTP, HTTPS or SOCKS5 proxy to tunnel through.</param>
     /// <param name="cancellationToken">Cancels the proxy's resolve, connect, handshake and the tunnel's request.</param>
     /// <returns>
     /// <see cref="DatagramOpenResult.Opened(IDatagramChannel)" /> with the tunnel's channel, every datagram of which goes

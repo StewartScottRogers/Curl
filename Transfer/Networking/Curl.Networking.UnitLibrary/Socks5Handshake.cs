@@ -60,21 +60,104 @@ internal static class Socks5Handshake
     {
         // curl 8.21.0 names the destination as given before anything else (BL-1191 Notes).
         SocksProxyTunnel.Trace(trace, string.Create(CultureInfo.InvariantCulture, $"SOCKS5: connecting to {host}:{port}"));
-        var literal = SocksProxyTunnel.ParseAddressLiteral(host);
-        var hostName = proxy.Kind == ProxyKind.Socks5Hostname && literal is null ? Encoding.UTF8.GetBytes(host) : null;
-        if (hostName?.Length > MaximumHostBytes)
+        if (DestinationOf(proxy, host, port) is not { } destination)
         {
-            return EchoFailure(
-                SocksProxyTunnel.Failed(CurlProxyCode.LongHostname, "SOCKS5: the destination hostname is too long to be resolved remotely by the proxy."),
-                events);
+            return EchoFailure(HostNameTooLong(), events);
         }
 
-        var destination = new Socks5Destination(host, port, hostName, literal, proxy.Kind == ProxyKind.Socks5Hostname);
+        return await AuthenticateThenRequestAsync(
+            connection,
+            proxy,
+            authentication,
+            events,
+            trace,
+            () => RequestConnectAsync(connection, destination, resolve, trace, cancellationToken),
+            cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Runs the handshake for a UDP relay (RFC 1928 sections 4, 6 and 7): the same greeting and authentication as
+    /// <see cref="RunAsync" />, then a <c>UDP ASSOCIATE</c> request from address and port all zeros, as a client that
+    /// does not yet know them sends it, and its reply, whose bound address is the relay every datagram goes to.
+    /// </summary>
+    /// <remarks>
+    /// The destination's address goes in each datagram's header (<see cref="Socks5UdpAssociation.DatagramHeader" />):
+    /// SOCKS5 resolves the host locally and sends its first address, SOCKS5h sends the host name (address type 3) for the
+    /// proxy to resolve; both send an address literal as an address. A relay the proxy names by host name is resolved
+    /// with <paramref name="resolve" />.
+    /// </remarks>
+    /// <param name="connection">The control connection to the proxy, which the association lives as long as.</param>
+    /// <param name="proxy">The SOCKS5 or SOCKS5h proxy.</param>
+    /// <param name="host">The host the datagrams go to.</param>
+    /// <param name="port">The port the datagrams go to.</param>
+    /// <param name="resolve">Resolves the host for SOCKS5, and a relay named by host name.</param>
+    /// <param name="authentication">The methods allowed, and how GSS-API runs.</param>
+    /// <param name="events">Receives the <c>-v</c> lines a failure prints.</param>
+    /// <param name="trace">Receives the <c>[SOCKS]</c> lines, or <see langword="null" /> for none.</param>
+    /// <param name="cancellationToken">Cancels the handshake.</param>
+    /// <returns>The association once the proxy granted it, else the failure.</returns>
+    public static async ValueTask<(Socks5UdpAssociation? Association, ConnectResult? Failure)> AssociateUdpAsync(
+        IConnection connection,
+        ProxyEndpoint proxy,
+        string host,
+        int port,
+        Func<string, int, CancellationToken, ValueTask<DnsResolution>> resolve,
+        Socks5AuthenticationOptions authentication,
+        ITransferEvents events,
+        ITransferEvents? trace,
+        CancellationToken cancellationToken)
+    {
+        SocksProxyTunnel.Trace(trace, string.Create(CultureInfo.InvariantCulture, $"SOCKS5: UDP ASSOCIATE for {host}:{port}"));
+        if (DestinationOf(proxy, host, port) is not { } destination)
+        {
+            return (null, EchoFailure(HostNameTooLong(), events));
+        }
+
+        Socks5UdpAssociation? association = null;
+        var failure = await AuthenticateThenRequestAsync(
+            connection,
+            proxy,
+            authentication,
+            events,
+            trace,
+            async () =>
+            {
+                (association, var requestFailure) = await RequestUdpAssociateAsync(connection, destination, resolve, trace, cancellationToken).ConfigureAwait(false);
+                return requestFailure;
+            },
+            cancellationToken).ConfigureAwait(false);
+        return (association, failure);
+    }
+
+    // The greeting and authentication, then the request once they succeed; a failure is echoed as a -v line unless
+    // a failed GSS-API exchange already wrote its own.
+    private static async ValueTask<ConnectResult?> AuthenticateThenRequestAsync(
+        IConnection connection,
+        ProxyEndpoint proxy,
+        Socks5AuthenticationOptions authentication,
+        ITransferEvents events,
+        ITransferEvents? trace,
+        Func<ValueTask<ConnectResult?>> request,
+        CancellationToken cancellationToken)
+    {
         var gssapiEchoed = new StrongBox<bool>();
         var failure = await NegotiateAuthenticationAsync(connection, proxy, authentication, events, trace, gssapiEchoed, cancellationToken).ConfigureAwait(false)
-            ?? await RequestConnectAsync(connection, destination, resolve, trace, cancellationToken).ConfigureAwait(false);
+            ?? await request().ConfigureAwait(false);
         return gssapiEchoed.Value ? failure : EchoFailure(failure, events);
     }
+
+    // The destination as the proxy's kind sends it, or null when SOCKS5h would send a host name longer than 255 bytes.
+    private static Socks5Destination? DestinationOf(ProxyEndpoint proxy, string host, int port)
+    {
+        var literal = SocksProxyTunnel.ParseAddressLiteral(host);
+        var hostName = proxy.Kind == ProxyKind.Socks5Hostname && literal is null ? Encoding.UTF8.GetBytes(host) : null;
+        return hostName?.Length > MaximumHostBytes
+            ? null
+            : new Socks5Destination(host, port, hostName, literal, proxy.Kind == ProxyKind.Socks5Hostname);
+    }
+
+    private static ConnectResult? HostNameTooLong() =>
+        SocksProxyTunnel.Failed(CurlProxyCode.LongHostname, "SOCKS5: the destination hostname is too long to be resolved remotely by the proxy.");
 
     // curl 8.22.0's failf also writes the message as a -v line (measured, BL-3950); a failed
     // GSS-API exchange has already written its own lines. A destination that did not resolve (exit 6)
@@ -199,9 +282,7 @@ internal static class Socks5Handshake
         CancellationToken cancellationToken)
     {
         var (host, port) = (destination.Host, destination.Port);
-        var (address, failure) = destination.HostName is { } hostName
-            ? ([3, (byte)hostName.Length, .. hostName], null)
-            : await ResolveAddressAsync(host, port, destination.Literal, resolve, cancellationToken).ConfigureAwait(false);
+        var (address, failure) = await AddressFieldOfAsync(destination, resolve, cancellationToken).ConfigureAwait(false);
         if (failure is not null)
         {
             return failure;
@@ -222,6 +303,85 @@ internal static class Socks5Handshake
         }
 
         return result;
+    }
+
+    // The address type and address of the destination: its host name for SOCKS5h (type 3), else its address.
+    private static async ValueTask<(byte[] Address, ConnectResult? Failure)> AddressFieldOfAsync(
+        Socks5Destination destination,
+        Func<string, int, CancellationToken, ValueTask<DnsResolution>> resolve,
+        CancellationToken cancellationToken) =>
+        destination.HostName is { } hostName
+            ? ([3, (byte)hostName.Length, .. hostName], null)
+            : await ResolveAddressAsync(destination.Host, destination.Port, destination.Literal, resolve, cancellationToken).ConfigureAwait(false);
+
+    private static async ValueTask<(Socks5UdpAssociation? Association, ConnectResult? Failure)> RequestUdpAssociateAsync(
+        IConnection connection,
+        Socks5Destination destination,
+        Func<string, int, CancellationToken, ValueTask<DnsResolution>> resolve,
+        ITransferEvents? trace,
+        CancellationToken cancellationToken)
+    {
+        var (address, failure) = await AddressFieldOfAsync(destination, resolve, cancellationToken).ConfigureAwait(false);
+        if (failure is not null)
+        {
+            return (null, failure);
+        }
+
+        // RFC 1928 section 6: the address and port the client sends from, all zeros when it does not know them yet.
+        byte[] request = [5, 3, 0, 1, 0, 0, 0, 0, 0, 0];
+        await SocksProxyTunnel.SendAsync(connection, request, CurlProxyCode.SendConnect, "Failed to send SOCKS5 UDP ASSOCIATE request.", cancellationToken).ConfigureAwait(false);
+        var (relay, replyFailure) = await ReadUdpAssociateReplyAsync(connection, destination.Host, resolve, cancellationToken).ConfigureAwait(false);
+        if (relay is null)
+        {
+            return (null, replyFailure);
+        }
+
+        SocksProxyTunnel.Trace(trace, string.Create(CultureInfo.InvariantCulture, $"SOCKS5 UDP ASSOCIATE granted, relay {relay}"));
+        var port = destination.Port;
+        return (new Socks5UdpAssociation([0, 0, 0, .. address, (byte)(port >> 8), (byte)port], relay), null);
+    }
+
+    // The reply to UDP ASSOCIATE, checked as a CONNECT reply is: the relay its bound address and port name, or the failure.
+    private static async ValueTask<(IPEndPoint? Relay, ConnectResult? Failure)> ReadUdpAssociateReplyAsync(
+        IConnection connection,
+        string host,
+        Func<string, int, CancellationToken, ValueTask<DnsResolution>> resolve,
+        CancellationToken cancellationToken)
+    {
+        if (await SocksProxyTunnel.ReadReplyAsync(connection, 5, cancellationToken).ConfigureAwait(false) is not { } header)
+        {
+            return (null, SocksProxyTunnel.Failed(CurlProxyCode.Closed, SocksProxyTunnel.ProxyClosedMessage));
+        }
+
+        var (remainingBytes, failure) = CheckConnectReplyHeader(header, host);
+        if (failure is not null)
+        {
+            return (null, failure);
+        }
+
+        return await SocksProxyTunnel.ReadReplyAsync(connection, remainingBytes, cancellationToken).ConfigureAwait(false) is { } rest
+            ? await RelayOfAsync(header, rest, resolve, cancellationToken).ConfigureAwait(false)
+            : (null, SocksProxyTunnel.Failed(CurlProxyCode.Closed, SocksProxyTunnel.ProxyClosedMessage));
+    }
+
+    // The relay a UDP ASSOCIATE reply names: its IPv4 or IPv6 address, or its host name resolved; then the two-byte port.
+    private static async ValueTask<(IPEndPoint? Relay, ConnectResult? Failure)> RelayOfAsync(
+        byte[] header,
+        byte[] rest,
+        Func<string, int, CancellationToken, ValueTask<DnsResolution>> resolve,
+        CancellationToken cancellationToken)
+    {
+        var port = (rest[^2] << 8) | rest[^1];
+        if (header[3] != 3)
+        {
+            return (new IPEndPoint(new IPAddress([header[4], .. rest.AsSpan(0, rest.Length - 2)]), port), null);
+        }
+
+        var name = Encoding.ASCII.GetString(rest, 0, rest.Length - 2);
+        var (addresses, failure) = await resolve(name, port, cancellationToken).ConfigureAwait(false);
+        return addresses.Count == 0
+            ? (null, SocksProxyTunnel.CouldNotResolve(name, port, failure))
+            : (new IPEndPoint(addresses[0], port), null);
     }
 
     // The address field of a request whose address type is IPv4 (1) or IPv6 (4), as curl prints it.
