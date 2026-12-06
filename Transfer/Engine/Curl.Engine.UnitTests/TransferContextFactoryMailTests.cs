@@ -27,6 +27,17 @@ public sealed class TransferContextFactoryMailTests
     private TestDiagnostics Diagnostics => TestDiagnostics.For(TestContext);
 
     [TestMethod]
+    [DataRow("-F", "=hi", true)]
+    [DataRow("-X", "NOOP", false)]
+    public void Create_SmtpTransfer_MarksTheUploadAsAFormOnlyForFormParts(string option, string value, bool isForm)
+    {
+        MailRequestOptions mail = MailOf("smtp://example.com/", "--mail-from", "a@b", "--mail-rcpt", "c@d", option, value);
+
+        Diagnostics.Assert("upload is a form", isForm, mail.UploadIsForm);
+        Assert.AreEqual(isForm, mail.UploadIsForm);
+    }
+
+    [TestMethod]
     public void Create_MailScheme_CarriesEveryMailOptionUnchanged()
     {
         MailRequestOptions mail = MailOf(

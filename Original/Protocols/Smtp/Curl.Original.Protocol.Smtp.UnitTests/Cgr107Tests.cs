@@ -60,6 +60,21 @@ public sealed class Cgr107Tests
         Assert.AreEqual(0L, run.Result.Report?.RequestSize ?? 0);
     }
 
+    [TestMethod]
+    [DataRow(false, null, "PUT", DisplayName = "A -T upload is a PUT")]
+    [DataRow(true, null, "POST", DisplayName = "A -F form is a POST")]
+    [DataRow(false, "NOOP", "NOOP", DisplayName = "-X names the method")]
+    public async Task ExecuteAsync_Upload_ReportsTheMethodCurlNames(bool isForm, string? customCommand, string method)
+    {
+        SmtpRun run = await RunAsync(
+            Greeting + EhloReply + Ok + Ok + StartData + Ok + Bye,
+            new MemoryStream(Encoding.Latin1.GetBytes("Subject: x\r\n\r\nhello\r\n")),
+            new MailRequestOptions { From = "a@b", Recipients = ["c@d"], UploadIsForm = isForm, CustomCommand = customCommand });
+
+        Diagnostics.AssertValues("method", method, run.Result.Report?.Method);
+        Assert.AreEqual(method, run.Result.Report?.Method);
+    }
+
     private Task<SmtpRun> RunAsync(string replies, Stream? upload, MailRequestOptions mail)
     {
         var context = new TransferContext

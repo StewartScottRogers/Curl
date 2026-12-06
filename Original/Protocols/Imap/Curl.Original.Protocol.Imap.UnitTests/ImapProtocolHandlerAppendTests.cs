@@ -223,14 +223,28 @@ public sealed class ImapProtocolHandlerAppendTests
         Assert.AreEqual(TransferResult.Failure(CurlExitCode.WeirdServerReply, "Unexpected continuation response"), run.Result);
     }
 
+    [TestMethod]
+    [DataRow(true, false, "PUT", DisplayName = "A -T upload is a PUT")]
+    [DataRow(false, false, "PUT", DisplayName = "No mail options is a PUT")]
+    [DataRow(true, true, "POST", DisplayName = "A -F form is a POST")]
+    public async Task ExecuteAsync_Upload_ReportsTheMethodAndTheMessageBytesAsTheRequestSize(bool withMail, bool isForm, string method)
+    {
+        TransferContext context = Context(Host + "INBOX", withMail: withMail, isForm: isForm);
+        AppendRun run = await RunAsync(context, Opening + Continuation + Appended + LogoutReply);
+
+        Diagnostics.Assert("method", method, run.Result.Report?.Method);
+        Assert.AreEqual(method, run.Result.Report?.Method);
+        Assert.AreEqual(21L, run.Result.Report?.RequestSize);
+    }
+
     private static TransferContext Context(
-        string url, string[]? flags = null, Stream? upload = null, bool withMail = true, string? customCommand = null) =>
+        string url, string[]? flags = null, Stream? upload = null, bool withMail = true, string? customCommand = null, bool isForm = false) =>
         new()
         {
             Url = CurlUrl.Parse(url),
             Output = new MemoryStream(),
             Upload = upload ?? new MemoryStream(Encoding.Latin1.GetBytes(Message)),
-            Mail = withMail ? new MailRequestOptions { UploadFlags = flags ?? ["seen"], CustomCommand = customCommand } : null,
+            Mail = withMail ? new MailRequestOptions { UploadFlags = flags ?? ["seen"], CustomCommand = customCommand, UploadIsForm = isForm } : null,
             Progress = new RecordingTransferProgress(),
         };
 

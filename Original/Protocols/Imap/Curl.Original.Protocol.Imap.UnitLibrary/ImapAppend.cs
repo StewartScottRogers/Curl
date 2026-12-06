@@ -80,7 +80,7 @@ internal sealed class ImapAppend(ImapControlChannel channel, ITransferContext co
         TransferResult result = completion.Status == ImapResponseStatus.Ok
             ? TransferResult.Success(uploaded)
             : TransferResult.Failure(CurlExitCode.UploadFailed, ImapSessionMessages.UploadFailed, uploaded);
-        return result with { Report = new TransferReport { UploadSize = uploaded } };
+        return result with { Report = new TransferReport { UploadSize = uploaded, RequestSize = uploaded, Method = (context.Mail ?? new MailRequestOptions()).UploadMethod } };
     }
 
     /// <summary>

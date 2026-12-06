@@ -57,6 +57,7 @@ internal static class MailRequestOptionsMapping
     /// The features the run behaves as built without (ADR-0746): hiding <see cref="EngineFeatureMask.Idn" /> sets
     /// <see cref="MailRequestOptions.SendsMailboxHostAsWritten" />, as curl built without IDN sends an address's host (BL-2983).
     /// </param>
+    /// <param name="uploadIsForm">Whether the transfer has <c>-F</c> parts, which an <c>smtp</c> or <c>imap</c> transfer uploads as its message (<see cref="MailRequestOptions.UploadIsForm" />).</param>
     /// <returns>
     /// <see langword="null" /> for every scheme but <c>smtp</c>, <c>smtps</c>, <c>pop3</c>,
     /// <c>pop3s</c>, <c>imap</c>, <c>imaps</c>, <c>ldap</c>, <c>ldaps</c>, <c>http</c> and <c>https</c>; for those, every mail option verbatim, the
@@ -68,7 +69,7 @@ internal static class MailRequestOptionsMapping
     /// <see cref="EasyAuthenticationOptions.XOAuth2Bearer" />, and <see cref="MailRequestOptions.ServiceName" />
     /// is <see cref="EasyAuthenticationOptions.ServiceName" />, <see langword="null" /> for the scheme's default (ADR-0188).
     /// </returns>
-    internal static MailRequestOptions? FromCommandLine(EngineTransferSettings settings, EasyTransferOptions transfer, EasySmtpOptions smtp, EasyAuthenticationOptions authentication, string scheme, EngineFeatureMask featureMask = EngineFeatureMask.None) =>
+    internal static MailRequestOptions? FromCommandLine(EngineTransferSettings settings, EasyTransferOptions transfer, EasySmtpOptions smtp, EasyAuthenticationOptions authentication, string scheme, EngineFeatureMask featureMask = EngineFeatureMask.None, bool uploadIsForm = false) =>
         !SchemesCarryingMailOptions.Contains(scheme)
             ? null
             : new MailRequestOptions
@@ -85,5 +86,6 @@ internal static class MailRequestOptionsMapping
                 BearerToken = authentication.XOAuth2Bearer,
                 ServiceName = authentication.ServiceName,
                 SendsMailboxHostAsWritten = featureMask.HasFlag(EngineFeatureMask.Idn),
+                UploadIsForm = uploadIsForm && SendsFormAsMimeMessage(scheme),
             };
 }
