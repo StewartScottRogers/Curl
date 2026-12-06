@@ -8,7 +8,7 @@ depends-on: []
 touches: [Extended/Protocols/Grpc/Curl.Extended.Protocol.Grpc.UnitLibrary/Client/GrpcProtocolHandler.cs, Extended/Protocols/Grpc/Curl.Extended.Protocol.Grpc.UnitTests/FitnessExt158Tests.cs]
 requirement: none
 created: 2026-12-05
-completed:
+completed: 2026-12-06
 ---
 # BL-6465 — Fix fitness finding EXT-158: grpc: when `-m` expires, the exit code is 22 "grpc-status 1 (CANCELLED)" or 28 at random
 
@@ -38,7 +38,7 @@ The finding, verbatim:
 The `touches` above are the review's "Likely location" files (checked to exist) plus a new test file; widen them as the lane rules allow when the real cause sits elsewhere.
 ## Acceptance criteria
 
-- [ ] the loop prints `28 28 28 28 28 28`.
+- [x] the loop prints `28 28 28 28 28 28`.
 - [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Extended/Protocols/Grpc/Curl.Extended.Protocol.Grpc.UnitTests/FitnessExt158Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
 - [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
 - [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
@@ -46,7 +46,7 @@ The `touches` above are the review's "Likely location" files (checked to exist) 
 
 Cause: the call sends `grpc-timeout` equal to `-m`, so the server cancels at the same moment the local watchdog fires; a RST_STREAM CANCEL (exit 22) or trailers CANCELLED/DEADLINE_EXCEEDED beat the watchdog's OperationCanceledException (exit 28). Fix: `GrpcProtocolHandler.CallOverStreamAsync` treats CANCELLED or DEADLINE_EXCEEDED (reset or trailers) as the user's own deadline when `-m` has elapsed on `context.TimeProvider` (from `OperationStarted` or the call start), and ends with exit 28 "Operation timed out after N milliseconds with M bytes received"; before `-m` has passed it stays 22. Tests: `FitnessExt158Tests` (SteppingClock, no sleeps). Grpc library 100% line and branch.
 
-Not verified: the first criterion (the podinfo loop printing `28 28 28 28 28 28`) was not run, as there is no podinfo server or Docker here; the scripted-connection tests pin the mapping instead. The message counts bytes only from the call's own writes.
+Measured against `ghcr.io/stefanprodan/podinfo:6.17.0` (`./podinfo --grpc-port=9999`, published on 127.0.0.1:27900) with the built `Hosts/Curl/Curl.Console` curl.exe: the finding's loop printed `28 28 28 28 28 28`; `-d {"seconds":"1"} -m 10` still exits 0, and `-m 1` on the 3 second delay exits 28 at 1.0055 s. The container was removed afterwards. The message counts bytes only from the call's own writes.
 
 ## Log
 
@@ -54,3 +54,4 @@ Not verified: the first criterion (the podinfo loop printing `28 28 28 28 28 28`
 - 2026-12-06: Backlog -> Doing. Criteria at claim: 5a470a68 5d1556ac 06ae493a efc6e1b7.
 - 2026-12-06: Doing -> Blocked. fix and tests pushed; the podinfo loop (criterion 1) could not be run here, needs a real gRPC server to confirm 28 x6
 - 2026-12-06: Blocked -> Doing. Criteria at claim: 5a470a68 5d1556ac 06ae493a efc6e1b7.
+- 2026-12-06: Doing -> Done. grpc: CANCELLED/DEADLINE_EXCEEDED after -m ends with exit 28; podinfo loop prints 28 x6
