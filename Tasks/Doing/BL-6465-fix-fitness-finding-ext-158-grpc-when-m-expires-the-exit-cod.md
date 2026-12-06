@@ -39,10 +39,14 @@ The `touches` above are the review's "Likely location" files (checked to exist) 
 ## Acceptance criteria
 
 - [ ] the loop prints `28 28 28 28 28 28`.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Extended/Protocols/Grpc/Curl.Extended.Protocol.Grpc.UnitTests/FitnessExt158Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Extended/Protocols/Grpc/Curl.Extended.Protocol.Grpc.UnitTests/FitnessExt158Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 ## Notes
+
+Cause: the call sends `grpc-timeout` equal to `-m`, so the server cancels at the same moment the local watchdog fires; a RST_STREAM CANCEL (exit 22) or trailers CANCELLED/DEADLINE_EXCEEDED beat the watchdog's OperationCanceledException (exit 28). Fix: `GrpcProtocolHandler.CallOverStreamAsync` treats CANCELLED or DEADLINE_EXCEEDED (reset or trailers) as the user's own deadline when `-m` has elapsed on `context.TimeProvider` (from `OperationStarted` or the call start), and ends with exit 28 "Operation timed out after N milliseconds with M bytes received"; before `-m` has passed it stays 22. Tests: `FitnessExt158Tests` (SteppingClock, no sleeps). Grpc library 100% line and branch.
+
+Not verified: the first criterion (the podinfo loop printing `28 28 28 28 28 28`) was not run, as there is no podinfo server or Docker here; the scripted-connection tests pin the mapping instead. The message counts bytes only from the call's own writes.
 
 ## Log
 
