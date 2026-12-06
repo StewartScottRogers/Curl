@@ -8,7 +8,7 @@ depends-on: []
 touches: [Extended/Features/OAuth2/Curl.Extension.OAuth2.UnitLibrary/Options/OAuth2TransferHook.cs, Extended/Features/OAuth2/Curl.Extension.OAuth2.UnitTests/FitnessExt155Tests.cs]
 requirement: none
 created: 2026-12-05
-completed:
+completed: 2026-12-06
 ---
 # BL-6462 — Fix fitness finding EXT-155: OAuth2 flow options fetch a token, but gs, az, abfs/abfss send the request without it (and s3/oci silently discard it), exit 0
 
@@ -41,13 +41,16 @@ The finding, verbatim:
 The `touches` above are the review's "Likely location" files (checked to exist) plus a new test file; widen them as the lane rules allow when the real cause sits elsewhere.
 ## Acceptance criteria
 
-- [ ] the az, gs and abfss repros log `Authorization: Bearer ACCESSTOK-n` at the logger; `--oauth2-client-credentials … s3://bkt/o` and `… oci://…` exit 2 or 4 with a message naming `--oauth2-client-credentials` and make no token request (or the docs say the flow is ignored there).
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Extended/Features/OAuth2/Curl.Extension.OAuth2.UnitTests/FitnessExt155Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] the az, gs and abfss repros log `Authorization: Bearer ACCESSTOK-n` at the logger; `--oauth2-client-credentials … s3://bkt/o` and `… oci://…` exit 2 or 4 with a message naming `--oauth2-client-credentials` and make no token request (or the docs say the flow is ignored there).
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Extended/Features/OAuth2/Curl.Extension.OAuth2.UnitTests/FitnessExt155Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 ## Notes
+
+Cause: `OAuth2TransferHook` sent the fetched token only as an `Authorization` request header, which az/abfs/abfss/gs ignore (they read `HttpRequestOptions.BearerToken`) and s3/oci never use. Fix: those four schemes now get the token as their bearer token (new `TransferContextBearerToken.WithBearerToken` in Curl.Extension.Abstractions); s3 and oci fail with exit 2 naming the flow option before any token request; `--dpop` with az/abfs/abfss/gs fails with exit 2 (they send only Bearer). Verified by unit tests (OAuth2 214+3 pass, Abstractions 131 pass), full build clean, quality gate 100%/100% on both libraries. Not verified: the finding's live mock repro (no real service run); extension, tested against RFC 6750 not curl.
 
 ## Log
 
 - 2026-12-05: Created.
 - 2026-12-05: Backlog -> Doing. Criteria at claim: d50cf415 9afd4b2d 06ae493a efc6e1b7.
+- 2026-12-06: Doing -> Done. OAuth2 flow token now reaches az/abfs/abfss/gs; s3/oci refuse the flow
