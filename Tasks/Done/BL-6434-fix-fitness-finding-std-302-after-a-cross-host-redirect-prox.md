@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Core/Curl.Core.UnitLibrary/RedirectFollower.cs, Transfer/Engine/Curl.Engine.UnitLibrary/EngineComposition.Proxy.cs, Transfer/Networking/Curl.Networking.UnitLibrary/HttpProxyTunnel.cs, Transfer/Core/Curl.Core.UnitTests/FitnessStd302Tests.cs]
 requirement: none
 created: 2026-12-05
-completed:
+completed: 2026-12-05
 ---
 # BL-6434 — Fix fitness finding STD-302: after a cross-host redirect, `--proxy-header` `Authorization` and `Cookie` are still sent in the new CONNECT (with `-p`, or on a redirect to https)
 
@@ -57,3 +57,4 @@ Tests: `FitnessStd302Tests` (Core, 4), `ConnectCredentialHeaderTests` (Networkin
 
 - 2026-12-05: Created.
 - 2026-12-05: Backlog -> Doing. Criteria at claim: 0654687f 3fc81b5b 06ae493a efc6e1b7.
+- 2026-12-05: Doing -> Done. Second CONNECT after a cross-host redirect no longer carries Authorization or Cookie proxy headers; --location-trusted keeps them
