@@ -5,10 +5,10 @@ priority: Low
 assignee: Claude
 pipeline: feature
 depends-on: []
-touches: [Transfer/Networking/Curl.Networking.UnitLibrary/TlsFailureMessages.cs, Transfer/Networking/Curl.Networking.UnitTests/FitnessStd253Tests.cs]
+touches: [Transfer/Networking/Curl.Networking.UnitLibrary/TlsFailureMessages.cs, Transfer/Networking/Curl.Networking.UnitLibrary/ConnectionStream.cs, Transfer/Networking/Curl.Networking.UnitLibrary/SslStreamTlsProvider.cs, Transfer/Networking/Curl.Networking.UnitTests/FitnessStd253Tests.cs, Transfer/Networking/Curl.Networking.UnitTests/Std192ClientCertificateRefusalTests.cs, Transfer/Networking/Curl.Networking.UnitTests/TlsAutoClientCertificateInsecureRefusalTextTests.cs, Transfer/Networking/Curl.Networking.UnitTests/TlsClientCertificateRequiredReceiveTextTests.cs]
 requirement: none
 created: 2026-12-05
-completed:
+completed: 2026-12-06
 ---
 # BL-6440 — Fix fitness finding STD-253 (PARTLY FIXED): Windows TLS 1.3 server that refuses the client certificate: the exit-56 text differs from curl
 
@@ -64,13 +64,23 @@ The finding, verbatim:
 The `touches` above are the review's "Likely location" files (checked to exist) plus a new test file; widen them as the lane rules allow when the real cause sits elsewhere.
 ## Acceptance criteria
 
-- [ ] repro 1 prints `curl: (56) Recv failure: Connection was aborted`; repro 2 prints the SEC_E_ILLEGAL_MESSAGE text above; both exit 56; the ghostunnel cases of report 2026-12-04 still print the SEC_E_ILLEGAL_MESSAGE text.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Transfer/Networking/Curl.Networking.UnitTests/FitnessStd253Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] repro 1 prints `curl: (56) Recv failure: Connection was aborted`; repro 2 prints the SEC_E_ILLEGAL_MESSAGE text above; both exit 56; the ghostunnel cases of report 2026-12-04 still print the SEC_E_ILLEGAL_MESSAGE text.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Transfer/Networking/Curl.Networking.UnitTests/FitnessStd253Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 ## Notes
 
+- Earlier fixes: BL-6390 (700f8e3149, the read text follows a decrypted alert's status) and BL-6422 (under `-k`, a socket that ended after a client-certificate refusal printed a hard-coded SEC_E_UNTRUSTED_ROOT / SEC_E_CERT_UNKNOWN text, chosen by whether a client certificate was presented).
+- Cause of what was left: when the server resets the socket right after its alert (Python `ssl` closes with the request unread), Windows discards the received alert if no read is waiting, and Curl had none waiting: the Schannel build holds the client's final flight until .NET's chain build is over, then reports, returns, writes the request and only then reads. curl 8.23.0 under `-k` is already reading, so it reads the alert and prints its status; verifying the server it is late too and prints the aborted receive. BL-6422's guessed status was right only for a Schannel server (bad_certificate / unknown_ca), wrong for an OpenSSL one (its alerts give SEC_E_ILLEGAL_MESSAGE).
+- Fix: `ConnectionStream.StartReadAhead` reads the connection one read after another (to 64 KiB) and serves later reads from it; `SslStreamTlsProvider.ReadAheadForRefusalAlert` starts it right after the held flight is sent, only for the Schannel build, `-k`, TLS 1.3, a client-certificate request and a plain (non-tunnel) transport. The alert is then read and decrypted, and its real status is printed. The BL-6422 hard-coded texts are gone: a read that saw only the socket end after the refusal is `Recv failure: Connection was aborted`, verified or not. The STD-192 / BL-6213 / BL-6422 tests that pinned the guessed texts for a socket-only failure now pin the aborted text; decrypted-status tests pin the status texts.
+- Measured on this machine (2026-12-06, System32 curl 8.23.0 Schannel vs the built Curl.Console, 3 runs each, 36 cases, 0 differences), Git's OpenSSL 3.5.9 PKI (self-signed root, leaf SAN localhost/127.0.0.1/::1, no CDP/AIA); four command lines: R1 `--cacert root.pem --ssl-auto-client-cert` (repro 1), R2 `-k` (repro 2), R3 `--cacert root.pem`, R4 `-k --ssl-auto-client-cert`, all with `-sS --ssl-no-revoke`:
+  - OpenSSL server that resets after its alert (`openssl s_server -tls1_3 -Verify 1` behind a C# file-based relay that closes the client side with linger 0 when the server closes; stands in for the Python server): R1, R3 `curl: (56) Recv failure: Connection was aborted`; R2, R4 the SEC_E_ILLEGAL_MESSAGE text. Curl before the fix: R2 SEC_E_CERT_UNKNOWN, R4 SEC_E_UNTRUSTED_ROOT.
+  - SslStream (Schannel) server that refuses and resets (BL-6422's case, C# file-based app): R1, R3 aborted; R2 SEC_E_CERT_UNKNOWN; R4 SEC_E_UNTRUSTED_ROOT; now from the decrypted alert, not a guess.
+  - Graceful OpenSSL server (`openssl s_server -tls1_3 -Verify 1`, alert then FIN; stands in for ghostunnel's Go TLS 1.3 refusal): all four the SEC_E_ILLEGAL_MESSAGE text, unchanged.
+  - Success path: `s_server -tls1_3 -verify 1 -WWW` serving 200,000 bytes, `-k` with and without `--ssl-auto-client-cert`: both curls exit 0 with the whole file.
+- Not measured: the Python server itself and ghostunnel (no Python by rule, no Go here; stand-ins above); the HTTPS-proxy ghostunnel case (the read-ahead never runs inside a tunnel, and that case reads a graceful alert, unchanged); Linux and macOS (OpenSSL build; the read-ahead only runs for the Schannel build).
 ## Log
 
 - 2026-12-05: Created.
 - 2026-12-06: Backlog -> Doing. Criteria at claim: e4e667c8 56ffd088 06ae493a efc6e1b7.
+- 2026-12-06: Doing -> Done. Under -k the refusal alert is read ahead of the reset; repro 1 aborted, repro 2 SEC_E_ILLEGAL_MESSAGE, 36/36 cases match curl 8.23.0
