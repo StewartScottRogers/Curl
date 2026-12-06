@@ -50,3 +50,4 @@ Failed once in CI run 47583966391 (commit `ff9a0fd240`, job `Quality gates shard
 - 2026-12-05: Created.
 - 2026-12-05: Backlog -> Doing. Criteria at claim: 78c4e56e 79919027 303b6a9c 397163ad.
 - 2026-12-05: Doing -> Blocked. Not reproduced locally (50 single runs, 12 full coverage runs, 30,000 parallel handshakes) and the CI log lacks the server's exception; the test now records it, so the next CI failure names the cause
+- 2026-12-05: Blocked -> Deferred. Closed as not reproducible (Stewart, 2026-12-05): 1 failure in 60 failed CI runs, none in 50+12 local runs or 50,000 stress handshakes; the test now logs the server-side exception (9f3bdeec13), so a recurrence files a new task with its cause
