@@ -83,6 +83,15 @@ internal sealed class Pop3ControlChannel(
     /// </summary>
     public CancellationToken CancellationToken { get; set; } = cancellationToken;
 
+    private bool recordsColonLines = true;
+
+    /// <summary>
+    /// The response lines read before <see cref="StopReporting" /> that contain a colon, split at
+    /// the first one: the status lines and the <c>CAPA</c> lines, never a multi-line body. curl
+    /// counts each as a header in <c>%{num_headers}</c> (STD-324).
+    /// </summary>
+    public List<KeyValuePair<string, string>> ColonResponseLines { get; } = [];
+
     /// <summary>
     /// Reports nothing more: curl sends <c>QUIT</c> once the transfer is over, where <c>-v</c>
     /// does not see it or its answer, and its answer is not written to <c>-D</c> either.
@@ -90,6 +99,7 @@ internal sealed class Pop3ControlChannel(
     public void StopReporting()
     {
         reporting = NoTransferEvents.Instance;
+        recordsColonLines = false;
         dumping = null;
     }
 
@@ -235,12 +245,23 @@ internal sealed class Pop3ControlChannel(
         int length = line.Count > 1 && line[^2] == (byte)'\r' ? line.Count - 2 : line.Count - 1;
         byte[] bytes = [.. line];
         reporting.ReportResponseHeader(bytes);
+        RecordColonLine(bytes);
         if (dumping is not null)
         {
             await dumping.WriteAsync(bytes, CancellationToken).ConfigureAwait(false);
         }
 
         return Encoding.Latin1.GetString(bytes, 0, length);
+    }
+
+    private void RecordColonLine(byte[] line)
+    {
+        int colon = Array.IndexOf(line, (byte)':');
+        if (recordsColonLines && colon >= 0)
+        {
+            string text = Encoding.Latin1.GetString(line);
+            ColonResponseLines.Add(new(text[..colon], text[(colon + 1)..].Trim()));
+        }
     }
 
     private async ValueTask<bool> TryFillAsync()

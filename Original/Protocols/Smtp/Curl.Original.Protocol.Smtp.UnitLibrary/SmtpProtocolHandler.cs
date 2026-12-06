@@ -220,7 +220,7 @@ public sealed class SmtpProtocolHandler : IProtocolHandler
                 ? await RunSessionAsync(channel, context, connectPhase, domain, implicitTls, connectEvents.Opened, KeptConnectionOf(connected, loginKey, context)).ConfigureAwait(false)
                 : (TransferResult.Failure(CurlExitCode.UrlMalformat, SmtpSessionMessages.MalformedUrl), null, null);
             ReportConnectionEnd(context.Events, result, channel, target, connected.ConnectionNumber);
-            return StampTimings(result, context, started, connected, connectEnded, connectPhaseEnded, upgradeHandshakeEnded);
+            return StampTimings(WithColonReplyLines(result, channel), context, started, connected, connectEnded, connectPhaseEnded, upgradeHandshakeEnded);
         }
     }
 
@@ -344,6 +344,15 @@ public sealed class SmtpProtocolHandler : IProtocolHandler
             return (session.UpgradePeerCertificates.Count > 0 && result.Report is { } report ? result with { Report = report with { PeerCertificates = session.UpgradePeerCertificates } } : result, session.ConnectPhaseEnded, session.UpgradeHandshakeEnded);
         }
     }
+
+    /// <summary>
+    /// Gives every result, failed or not, the reply lines holding a colon that <c>%{num_headers}</c>
+    /// counts (STD-324).
+    /// </summary>
+    private static TransferResult WithColonReplyLines(TransferResult result, SmtpControlChannel channel)
+        => channel.ColonReplyLines.Count == 0
+            ? result
+            : result with { Report = (result.Report ?? new TransferReport()) with { PseudoHeaders = channel.ColonReplyLines } };
 
     /// <summary>
     /// Gives a successful transfer the timings behind <c>%{time_connect}</c>, <c>%{time_pretransfer}</c>,

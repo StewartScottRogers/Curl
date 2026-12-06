@@ -90,6 +90,9 @@ internal sealed class Pop3Session(
     /// </summary>
     public bool IsOpen { get; private set; }
 
+    /// <summary>Gets the response lines holding a colon that curl counts in <c>%{num_headers}</c> (STD-324).</summary>
+    public IReadOnlyList<KeyValuePair<string, string>> ColonResponseLines => channel.ColonResponseLines;
+
     /// <summary>Gets when the connect phase (greeting, capabilities, upgrade and login) ended, or <see langword="null" /> when this session ran none (STD-271).</summary>
     public long? ConnectPhaseEnded { get; private set; }
 

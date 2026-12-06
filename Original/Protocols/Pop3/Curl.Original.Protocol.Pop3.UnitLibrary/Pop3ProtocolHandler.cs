@@ -142,7 +142,7 @@ public sealed class Pop3ProtocolHandler : IProtocolHandler
             }
 
             ReportConnectionEnd(context.Events, result, session.IsOpen, target, connected.ConnectionNumber);
-            return StampTimings(result, context, started, connected, connectEnded, session);
+            return StampTimings(WithColonResponseLines(result, session), context, started, connected, connectEnded, session);
         }
     }
 
@@ -216,6 +216,15 @@ public sealed class Pop3ProtocolHandler : IProtocolHandler
 
         events.ReportInfo(sessionOpen ? Pop3ConnectionInfoLines.ShuttingDown(connectionNumber) : Pop3ConnectionInfoLines.Closing(connectionNumber));
     }
+
+    /// <summary>
+    /// Gives every result, failed or not, the response lines holding a colon that
+    /// <c>%{num_headers}</c> counts (STD-324).
+    /// </summary>
+    private static TransferResult WithColonResponseLines(TransferResult result, Pop3Session session)
+        => session.ColonResponseLines.Count == 0
+            ? result
+            : result with { Report = (result.Report ?? new TransferReport { DownloadSize = result.BytesTransferred }) with { PseudoHeaders = session.ColonResponseLines } };
 
     /// <summary>
     /// Gives a successful transfer the timings behind <c>%{time_connect}</c>, <c>%{time_pretransfer}</c>,
