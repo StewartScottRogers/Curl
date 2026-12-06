@@ -56,6 +56,14 @@ public sealed record ProxyEndpoint(
     /// </remarks>
     public bool SendsNoCustomConnectHeaders { get; init; }
 
+    /// <summary>
+    /// Gets a value indicating whether a CONNECT or CONNECT-UDP request through this proxy leaves out
+    /// every custom header line that names <c>Authorization</c> or <c>Cookie</c> (<c>--proxy-header</c>),
+    /// as curl withholds them from the tunnel a redirect to another host opens unless
+    /// <c>--location-trusted</c> is set (STD-302, BL-6434); <see langword="false" />, the default, to send them.
+    /// </summary>
+    public bool WithholdsCredentialConnectHeaders { get; init; }
+
     private static string RequireHost(string host)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(host, nameof(Host));

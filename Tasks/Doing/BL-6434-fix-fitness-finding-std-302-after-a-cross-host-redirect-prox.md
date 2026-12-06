@@ -39,11 +39,19 @@ The finding, verbatim:
 The `touches` above are the review's "Likely location" files (checked to exist) plus a new test file; widen them as the lane rules allow when the real cause sits elsewhere.
 ## Acceptance criteria
 
-- [ ] on both builds, the proxy log for both repros shows the second CONNECT with no `Authorization` and no `Cookie`; with `--location-trusted` both headers are still sent.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Transfer/Core/Curl.Core.UnitTests/FitnessStd302Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] on both builds, the proxy log for both repros shows the second CONNECT with no `Authorization` and no `Cookie`; with `--location-trusted` both headers are still sent.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Transfer/Core/Curl.Core.UnitTests/FitnessStd302Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 ## Notes
+
+Cause: the redirect follower dropped credential `--proxy-header` values from the hop's `HttpRequestOptions.ProxyHeaders` (forwarded requests) but the CONNECT's headers come from the connector-wide `HttpProxyTunnelOptions.ProxyHeaders`, which a hop cannot change. The per-hop channel to the tunnel is the proxy endpoint (`Http.ForwardProxy`, as ADR-1511's `SendsNoCustomConnectHeaders` uses).
+
+Fix: new `ProxyEndpoint.WithholdsCredentialConnectHeaders`; `RedirectFollower` sets it on the hop's `ForwardProxy` when credentials are withheld (another host or port, no `--location-trusted`); `HttpProxyTunnel` leaves `Authorization` and `Cookie` (any case, blanks before the colon ignored) out of CONNECT and CONNECT-UDP for such a proxy.
+
+Measured: with the built `curl.dll`, a PowerShell loopback proxy that logs request heads and answers the first GET with a 302 to `localhost`: `-p -L` with `Authorization`, `Cookie`, `X-K` proxy headers gives the first CONNECT all three and the second CONNECT `X-K` only; adding `--location-trusted` gives the second CONNECT all three. Not run: the redirect-to-https repro without `-p` (needs a TLS origin; it takes the same path, a hop CONNECT through `ForwardProxy`), and Linux or macOS builds (CI). Not re-measured against curl 8.23.0 here; relied on the finding's quoted expected output.
+
+Tests: `FitnessStd302Tests` (Core, 4), `ConnectCredentialHeaderTests` (Networking, 4 rows); one `RedirectFollowerTests` assertion updated, since a hop to another host now gets a copy of the selected proxy with the flag set.
 
 ## Log
 

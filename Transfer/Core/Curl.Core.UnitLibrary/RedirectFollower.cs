@@ -814,7 +814,7 @@ public sealed class RedirectFollower(
         HttpRequestOptions hopHttp = http with
         {
             Body = bodyDropped ? null : http.Body,
-            ForwardProxy = forwardProxy,
+            ForwardProxy = sendCredentials ? forwardProxy : WithoutCredentialConnectHeaders(forwardProxy),
             Referer = http.AutoReferer ? AutoReferer(previousUrl) : http.Referer,
         };
         return sendCredentials ? hopHttp : WithoutCredentials(hopHttp);
@@ -836,6 +836,12 @@ public sealed class RedirectFollower(
             SendsCookieStrings = false,
         };
 
+    /// <summary>
+    /// The hop's proxy told to leave <c>Authorization</c> and <c>Cookie</c> <c>--proxy-header</c> values out of
+    /// the <c>CONNECT</c> that opens its tunnel, as curl does after a redirect to another host (STD-302, BL-6434).
+    /// </summary>
+    private static ProxyEndpoint? WithoutCredentialConnectHeaders(ProxyEndpoint? proxy) =>
+        proxy is null ? null : proxy with { WithholdsCredentialConnectHeaders = true };
     /// <summary>
     /// The <c>Referer</c> <c>-e "...;auto"</c> sends on a followed hop: the URL the redirect came
     /// from without user information or fragment, its query kept, as curl 8.21.0 sends

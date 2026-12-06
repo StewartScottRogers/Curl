@@ -81,7 +81,9 @@ internal static class HttpProxyTunnel
     private static HttpProxyTunnelHeader[] ProxyHeadersOf(ProxyEndpoint proxy, HttpProxyTunnelOptions options) =>
         proxy.SendsNoCustomConnectHeaders
             ? []
-            : [.. options.ProxyHeaders.Select(value => HttpProxyTunnelHeader.Parse(RequestText(value, options)))];
+            : [.. options.ProxyHeaders
+                .Select(value => HttpProxyTunnelHeader.Parse(RequestText(value, options)))
+                .Where(header => !(proxy.WithholdsCredentialConnectHeaders && header.NamesCredential))];
 
     // The headers both tunnel requests send after Host: Proxy-Authorization, User-Agent and
     // Proxy-Connection.
