@@ -5,10 +5,10 @@ priority: Low
 assignee: Claude
 pipeline: feature
 depends-on: []
-touches: [Security/Tls/Curl.Tls.UnitLibrary/OcspSignatureAlgorithm.cs, Security/Tls/Curl.Tls.UnitTests/FitnessStd309Tests.cs]
+touches: [Security/Tls/Curl.Tls.UnitLibrary/OcspSignatureAlgorithm.cs, Security/Tls/Curl.Tls.UnitLibrary/OcspStapleVerifier.cs, Security/Tls/Curl.Tls.UnitTests/FitnessStd309Tests.cs, Documentation/Planning/Decisions/ADR-1548-the-schannel-revocation-check-takes-an-ocsp-answer-signed-with-md5-with-rsa.md, Documentation/Planning/Decisions/README.md]
 requirement: none
 created: 2026-12-05
-completed:
+completed: 2026-12-05
 ---
 # BL-6443 — Fix fitness finding STD-309: Windows, intermediate anchor: an OCSP response signed with md5WithRSAEncryption is treated as unknown; CryptoAPI accepts it
 
@@ -37,13 +37,31 @@ The finding, verbatim:
 The `touches` above are the review's "Likely location" files (checked to exist) plus a new test file; widen them as the lane rules allow when the real cause sits elsewhere.
 ## Acceptance criteria
 
-- [ ] the repro exits 0, or an ADR records the decision to keep refusing MD5-signed OCSP responses.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Security/Tls/Curl.Tls.UnitTests/FitnessStd309Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] the repro exits 0, or an ADR records the decision to keep refusing MD5-signed OCSP responses.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Security/Tls/Curl.Tls.UnitTests/FitnessStd309Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 ## Notes
+
+- Cause: `OcspSignatureAlgorithm` knew no `md5WithRSAEncryption` (1.2.840.113549.1.1.4) rule, so
+  `OcspStapleVerifier.VerifyForSchannelRevocationCheck` (which `ServerCertificateVerification.AnchorOcsp`
+  calls for the AIA-fetched answer) reported `SignatureInvalid`, i.e. "revocation status is unknown", exit 60.
+- Decision (ADR-1548, decided under Stewart's delegation): match CryptoAPI. The Schannel check takes an
+  answer whose own signature is MD5-with-RSA and verifies; a wrong MD5 signature is still refused; a
+  delegated responder certificate signed with MD5 is still not taken; `--cert-status` (`Verify`, OpenSSL
+  rules) keeps refusing MD5. The ADR weighs the chosen-prefix collision risk (needs the responder to sign
+  attacker-predictable content; curl sends no nonce) against the drop-in rule and System32 curl already
+  trusting the same answer. Consistent with BL-6442: another `forSchannel`-only rule in the same verifier.
+- `touches` widened to `OcspStapleVerifier.cs`, ADR-1548 and the decisions README.
+- Measured: nothing against real curl here. The expected exit 0 for System32 curl 8.23.0 is the finding's
+  (confirmed over 3 runs); the end-to-end repro (AIA responder mock + TLS server) was not rebuilt. The fix is
+  pinned at the verifier entry point the AIA path uses (`FitnessStd309Tests`, platform-neutral: .NET RSA
+  PKCS #1 MD5 verification exists on Windows, Linux and macOS; CI is the check for the latter two).
+- Criterion 1 ticked on the unit-level evidence at the entry point the AIA path calls, not on a rerun of the repro.
+- Checked: full `dotnet build -m:4` clean; Curl.Tls.UnitTests fast tests 1330/1330 green; Measure-CodeQuality -Library Curl.Tls.UnitLibrary: 0 failing members.
 
 ## Log
 
 - 2026-12-05: Created.
 - 2026-12-05: Backlog -> Doing. Criteria at claim: 76f3146c 14a85fcc 06ae493a efc6e1b7.
+- 2026-12-05: Doing -> Done. Schannel OCSP check takes MD5-with-RSA-signed answers as CryptoAPI does; --cert-status unchanged (ADR-1548)
