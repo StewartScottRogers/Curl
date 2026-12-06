@@ -52,7 +52,7 @@ public sealed class Pop3ProtocolHandlerSessionTests
 
     private const string Quit = "QUIT\r\n";
 
-    private const string ResponseReadingFailed = "response reading failed (errno: 0)";
+    private static readonly string ResponseReadingFailed = Pop3SessionMessages.ResponseReadingFailed;
 
     private const TransportSecurityLevel Try = TransportSecurityLevel.Try;
 
