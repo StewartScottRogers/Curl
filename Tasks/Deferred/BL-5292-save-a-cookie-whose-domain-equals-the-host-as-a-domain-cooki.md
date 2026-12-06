@@ -57,3 +57,6 @@ Filed from Surl's Phase 7 measurement of the port (Stewart approved filing on th
 - 2026-11-24: Doing -> Deferred. Still not a defect: target curl is still 8.22.0 (vendored test798 <file> and installed curl write #HttpOnly_localhost FALSE); Stewart 2026-11-18 said do not reopen unless the target version moves (ADR-1275)
 - 2026-12-06: Deferred -> Backlog. Undeferred 2026-12-06 after the deferred-task review: target moved to curl 8.23.0 and Docker Linux references now run here
 - 2026-12-06: Backlog -> Doing. Criteria at claim: ad4d9a77 82a66894 4701464d.
+
+- 2026-12-06 re-measure against the moved target, curl 8.23.0 (ADR-1528): upstream `tests/data/test798` (tag `curl-8_23_0`) is byte-identical to the vendored copy; its `<file>` still expects `#HttpOnly_localhost	FALSE	/p4	TRUE	0	flavor	tasty`. System32 curl 8.23.0 (Schannel) run through Record-CurlExchange.ps1 on case 798's command line and response wrote exactly that jar line, exit 0. 8.23.0 behaves as Curl does, so ADR-1275 stands and no code changed. The OpenSSL Docker reference was not run; the upstream case data is the same on every platform.
+- 2026-12-06: Doing -> Deferred. Re-measured on curl 8.23.0: test798 unchanged and curl writes Domain=host as FALSE host cookie, as Curl does (ADR-1275)
