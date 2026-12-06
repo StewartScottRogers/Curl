@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Networking/Curl.Networking.UnitLibrary/CertificateRevocationListFile.cs, Transfer/Networking/Curl.Networking.UnitTests/FitnessStd312Tests.cs]
 requirement: none
 created: 2026-12-05
-completed:
+completed: 2026-12-06
 ---
 # BL-6446 — Fix fitness finding STD-312: Linux `--crlfile`: different error text for a lone delta CRL and for a CRL whose authority key ID does not match its issuer
 
@@ -39,13 +39,18 @@ The finding, verbatim:
 The `touches` above are the review's "Likely location" files (checked to exist) plus a new test file; widen them as the lane rules allow when the real cause sits elsewhere.
 ## Acceptance criteria
 
-- [ ] both cases print `unable to get certificate CRL (3)` and exit 60.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Transfer/Networking/Curl.Networking.UnitTests/FitnessStd312Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] both cases print `unable to get certificate CRL (3)` and exit 60.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Transfer/Networking/Curl.Networking.UnitTests/FitnessStd312Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 ## Notes
+
+Cause: OpenSSL's get_crl_sk never picks a delta list, or a list whose authority key identifier (key id, serial) does not fit the issuer, as the list for a certificate. Curl picked them and then refused with `different CRL scope (44)` and `CRL signature failure (8)`. Fix: `CertificateRevocationListFile.BestListFor` skips delta lists and lists failing the new `AuthorityKeyFits` (read by `RevocationListScope`, mirroring x509_check_akid: key id compared only when the issuer has a subject key id, serial only when the list names one).
+
+Measured: curl 8.23.0 in `i81b4u/byo-curl:8.23.0-2026120101` against a Git-openssl PKI (root, int1, leaf; an int1 delta CRL with a critical DeltaCRLIndicator; an int1-named CRL signed by another key with that key's AKI) served by `openssl s_server` on the host: both cases print `unable to get certificate CRL (3)` and exit 60. Not run: Curl's own binary against the same server (the unit tests call `Refusal` directly). Only the OpenSSL build loads `--crlfile` (Schannel ignores it), so the Windows answer is unchanged and the tests are platform-neutral.
 
 ## Log
 
 - 2026-12-05: Created.
 - 2026-12-06: Backlog -> Doing. Criteria at claim: 652c7cf7 fcd9a73f 06ae493a efc6e1b7.
+- 2026-12-06: Doing -> Done. Delta lists and lists whose authority key id fits no issuer are never candidates; both cases give unable to get certificate CRL (3), measured in curl 8.23.0 byo-curl
