@@ -209,9 +209,9 @@ public sealed class ImapProtocolHandlerAppendTests
         AppendRun run = await RunAsync(Context(Host + "INBOX"), Opening + replies);
 
         Diagnostics.Assert("sent contains LOGOUT", false, run.Sent.Contains("LOGOUT", StringComparison.Ordinal));
-        Diagnostics.Assert("result", TransferResult.Failure(CurlExitCode.RecvError, "response reading failed (errno: 0)"), run.Result);
+        Diagnostics.Assert("result", TransferResult.Failure(CurlExitCode.RecvError, ImapSessionMessages.ResponseReadingFailed), run.Result);
         Assert.IsFalse(run.Sent.Contains("LOGOUT", StringComparison.Ordinal));
-        Assert.AreEqual(TransferResult.Failure(CurlExitCode.RecvError, "response reading failed (errno: 0)"), run.Result);
+        Assert.AreEqual(TransferResult.Failure(CurlExitCode.RecvError, ImapSessionMessages.ResponseReadingFailed), run.Result);
     }
 
     [TestMethod]

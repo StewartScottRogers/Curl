@@ -1144,7 +1144,7 @@ public sealed class FtpProtocolHandlerTests
         diagnostics.ActRun(run);
         diagnostics.DiffSent(LoginSent, run.Sent);
         Assert.AreEqual(LoginSent, run.Sent);
-        var expectedResult = TransferResult.Failure(CurlExitCode.RecvError, "response reading failed (errno: 0)");
+        var expectedResult = TransferResult.Failure(CurlExitCode.RecvError, FtpTransferMessages.ResponseReadingFailed);
         diagnostics.Assert("result", expectedResult, run.Result);
         Assert.AreEqual(expectedResult, run.Result);
     }
@@ -1160,7 +1160,7 @@ public sealed class FtpProtocolHandlerTests
         FtpRun run = await FtpRun.ExecuteAsync(Url, control, new ScriptedConnection());
 
         diagnostics.ActRun(run);
-        var expectedResult = TransferResult.Failure(CurlExitCode.RecvError, "response reading failed (errno: 0)");
+        var expectedResult = TransferResult.Failure(CurlExitCode.RecvError, FtpTransferMessages.ResponseReadingFailed);
         diagnostics.Assert("result", expectedResult, run.Result);
         Assert.AreEqual(expectedResult, run.Result);
     }

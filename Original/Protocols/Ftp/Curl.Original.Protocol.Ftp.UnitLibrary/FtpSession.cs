@@ -2055,7 +2055,7 @@ internal sealed class FtpSession(
     /// Accepts the server's data connection while watching the control connection, as curl
     /// 8.22.0's <c>ReceivedServerConnect</c> polls both: a 4xx or 5xx reply arriving first stops
     /// the accept (CGR-099). Bytes already read, or any other reply, leave the accept to finish. A control
-    /// connection that ends first fails the transfer at once with exit 8 and <c>response reading failed (errno: 0)</c>
+    /// connection that ends first fails the transfer at once with exit 8 and <c>response reading failed (errno: N)</c>
     /// and no <c>QUIT</c>, as curl 8.23.0 measured against a server that closes after <c>150</c> (STD-265, BL-6225).
     /// </summary>
     /// <returns>The accept's result, or <see langword="null" /> when a 4xx or 5xx reply came first.</returns>

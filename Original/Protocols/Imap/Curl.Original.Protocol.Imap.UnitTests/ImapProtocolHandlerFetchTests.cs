@@ -259,10 +259,10 @@ public sealed class ImapProtocolHandlerFetchTests
 
         DiffSent(run, SentThroughFetch);
         DiffOutput(run, "abc");
-        AssertResult(run, TransferResult.Failure(CurlExitCode.RecvError, "response reading failed (errno: 0)"));
+        AssertResult(run, TransferResult.Failure(CurlExitCode.RecvError, ImapSessionMessages.ResponseReadingFailed));
         Assert.AreEqual(SentThroughFetch, run.Sent);
         Assert.AreEqual("abc", run.Output);
-        Assert.AreEqual(TransferResult.Failure(CurlExitCode.RecvError, "response reading failed (errno: 0)"), run.Result);
+        Assert.AreEqual(TransferResult.Failure(CurlExitCode.RecvError, ImapSessionMessages.ResponseReadingFailed), run.Result);
     }
 
     [TestMethod]
@@ -274,9 +274,9 @@ public sealed class ImapProtocolHandlerFetchTests
         FetchRun run = await RunAsync(Host + "INBOX;UID=1", Opening + replies);
 
         Diagnostics.Assert("sent contains LOGOUT", false, run.Sent.Contains("LOGOUT", StringComparison.Ordinal));
-        AssertResult(run, TransferResult.Failure(CurlExitCode.RecvError, "response reading failed (errno: 0)"));
+        AssertResult(run, TransferResult.Failure(CurlExitCode.RecvError, ImapSessionMessages.ResponseReadingFailed));
         Assert.DoesNotContain("LOGOUT", run.Sent);
-        Assert.AreEqual(TransferResult.Failure(CurlExitCode.RecvError, "response reading failed (errno: 0)"), run.Result);
+        Assert.AreEqual(TransferResult.Failure(CurlExitCode.RecvError, ImapSessionMessages.ResponseReadingFailed), run.Result);
     }
 
     [TestMethod]

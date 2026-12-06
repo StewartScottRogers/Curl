@@ -8,7 +8,7 @@ namespace Curl.Original.Protocol.Ftp;
 /// <summary>
 /// STD-265 (BL-6225): in active mode a server that closes the control connection after <c>150</c>
 /// without connecting to the data port fails the transfer at once with exit 8 and
-/// <c>response reading failed (errno: 0)</c>, no <c>QUIT</c> sent, <c>%{response_code}</c> 000,
+/// <c>response reading failed (errno: N)</c>, no <c>QUIT</c> sent, <c>%{response_code}</c> 000,
 /// as curl 8.23.0 was measured against a loopback mock with <c>-P 127.0.0.1 -m 20</c>
 /// (exit 8 in 0.9 s, <c>[000|1|8]</c>); the port had waited out its accept timeout.
 /// </summary>
@@ -28,7 +28,7 @@ public sealed class FtpActiveControlClosedAfter150Tests
         (TransferResult result, string sent) = await RunAsync(pending);
 
         Assert.AreEqual(CurlExitCode.WeirdServerReply, result.ExitCode);
-        Assert.AreEqual("response reading failed (errno: 0)", result.ErrorMessage);
+        Assert.AreEqual(FtpTransferMessages.ResponseReadingFailed, result.ErrorMessage);
         Assert.IsFalse(sent.Contains("QUIT", StringComparison.Ordinal));
         Assert.IsTrue(sent.EndsWith("RETR file.txt\r\n", StringComparison.Ordinal));
         Assert.AreEqual(0, result.Report?.ResponseCode);
@@ -43,7 +43,7 @@ public sealed class FtpActiveControlClosedAfter150Tests
         await RunAsync(new NeverConnectingPendingConnection(), events);
 
         CollectionAssert.IsSubsetOf(
-            new[] { "Ctrl conn has data while waiting for data conn", "response reading failed (errno: 0)" },
+            new[] { "Ctrl conn has data while waiting for data conn", FtpTransferMessages.ResponseReadingFailed },
             events.Info);
     }
 
