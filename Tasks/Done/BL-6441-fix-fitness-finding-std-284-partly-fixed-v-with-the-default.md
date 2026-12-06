@@ -8,7 +8,7 @@ depends-on: []
 touches: [CommandLine/Output/Curl.Output.UnitLibrary/SchannelVerificationText.cs, Transfer/Networking/Curl.Networking.UnitLibrary/SslStreamTlsProvider.cs, CommandLine/Output/Curl.Output.UnitTests/FitnessStd284Tests.cs]
 requirement: none
 created: 2026-12-05
-completed:
+completed: 2026-12-06
 ---
 # BL-6441 — Fix fitness finding STD-284 (PARTLY FIXED): `-v` with the default revocation check omits "added N certificate(s) from CA file" when the revocation check fails
 
@@ -44,13 +44,16 @@ The finding, verbatim:
 The `touches` above are the review's "Likely location" files (checked to exist) plus a new test file; widen them as the lane rules allow when the real cause sits elsewhere.
 ## Acceptance criteria
 
-- [ ] both repros show `* schannel: added 1 certificate(s) from CA file 'ca/root_ca.crt'` between `disabled automatic use of client certificate` and the failure text.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `CommandLine/Output/Curl.Output.UnitTests/FitnessStd284Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] both repros show `* schannel: added 1 certificate(s) from CA file 'ca/root_ca.crt'` between `disabled automatic use of client certificate` and the failure text.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `CommandLine/Output/Curl.Output.UnitTests/FitnessStd284Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 ## Notes
+
+Cause: see commit; measured with System32 curl 8.23.0 and an openssl s_server (root, intermediate without CDP, leaf): the added line precedes revocation-unknown and untrusted-root failures; Curl now matches. Revoked case (Docker step-ca) not run.
 
 ## Log
 
 - 2026-12-05: Created.
 - 2026-12-06: Backlog -> Doing. Criteria at claim: f9f96cbf 9d0adcaf 06ae493a efc6e1b7.
+- 2026-12-06: Doing -> Done. Fixed; tests pass
