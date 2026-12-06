@@ -3,7 +3,7 @@ using Curl.Protocol.Abstractions;
 namespace Curl.Extended.Protocol.GoogleCloudStorage.Client;
 
 /// <summary>
-/// Refuses the request methods a <c>gs://</c> transfer cannot send, and any request body from <c>-d</c>, <c>-F</c> or <c>--json</c> (ADR-1249, ADR-1533): <c>-I</c>/<c>--head</c>, and a
+/// Refuses the request methods a <c>gs://</c> transfer cannot send, and any request body from <c>-d</c>, <c>-F</c> or <c>--json</c> (ADR-1249, ADR-1533) and any <c>-H</c> header (EXT-156): <c>-I</c>/<c>--head</c>, and a
 /// <c>-X</c> other than <c>GET</c> without <c>-T</c> or <c>PUT</c> with it, so a <c>-X DELETE</c> never downloads instead.
 /// </summary>
 internal static class GcsRequestMethod
@@ -21,7 +21,7 @@ internal static class GcsRequestMethod
             return $"{context.Url.Scheme}:// does not support -I/--head; it sends only GET, or PUT with -T";
         }
 
-        return CustomMethodRefusalOf(context) ?? RequestBodyOptionRefusal.RefusalOf(context);
+        return CustomMethodRefusalOf(context) ?? RequestBodyOptionRefusal.RefusalOf(context) ?? RequestHeaderOptionRefusal.RefusalOf(context);
     }
 
     private static string? CustomMethodRefusalOf(ITransferContext context)

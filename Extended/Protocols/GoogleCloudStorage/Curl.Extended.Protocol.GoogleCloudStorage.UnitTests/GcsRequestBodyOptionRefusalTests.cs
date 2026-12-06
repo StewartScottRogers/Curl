@@ -11,6 +11,7 @@ namespace Curl.Extended.Protocol.GoogleCloudStorage;
 public sealed class GcsRequestBodyOptionRefusalTests
 {
     private const string Url = "gs://bkt/obj";
+    private const string ExpectedHeaderRefusal = "gs:// does not support -H; it signs its own request headers and sends no custom ones";
     private const string Expected = "gs:// does not support -d, --data-binary, -F or --json; it sends no request body, use -T to upload";
 
     [TestMethod]
@@ -38,6 +39,23 @@ public sealed class GcsRequestBodyOptionRefusalTests
         TransferResult result = await new GcsProtocolHandler(connector, _ => null).ExecuteAsync(context);
 
         Assert.AreEqual((CurlExitCode.NotBuiltIn, Expected), (result.ExitCode, result.ErrorMessage));
+        Assert.IsEmpty(connector.Targets);
+    }
+
+    [TestMethod]
+    public async Task ExecuteAsync_CustomHeader_FailsWithExit4NamingHeaderOptionBeforeConnecting()
+    {
+        QueuedGcsConnector connector = new();
+        TransferContext context = new()
+        {
+            Url = CurlUrl.Parse(Url),
+            Output = new MemoryStream(),
+            Http = new Curl.Protocol.Abstractions.HttpRequestOptions { Headers = ["X-Custom: 1"] },
+        };
+
+        TransferResult result = await new GcsProtocolHandler(connector, _ => null).ExecuteAsync(context);
+
+        Assert.AreEqual((CurlExitCode.NotBuiltIn, ExpectedHeaderRefusal), (result.ExitCode, result.ErrorMessage));
         Assert.IsEmpty(connector.Targets);
     }
 }

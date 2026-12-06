@@ -40,11 +40,13 @@ The finding, verbatim:
 The `touches` above are the review's "Likely location" files (checked to exist) plus a new test file; widen them as the lane rules allow when the real cause sits elsewhere.
 ## Acceptance criteria
 
-- [ ] for each scheme, `-H "X-Custom: 1"` either appears at the logger or the command exits 4 with a message naming `-H`.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): the fixed library's own `.UnitTests` project (it must not need `TestCategory=Integration`).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] for each scheme, `-H "X-Custom: 1"` either appears at the logger or the command exits 4 with a message naming `-H`.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): the fixed library's own `.UnitTests` project (it must not need `TestCategory=Integration`).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 ## Notes
+
+Cause: the four request builders never read `context.Http.Headers`, so `-H` was dropped. Chose the finding's second option: new `RequestHeaderOptionRefusal` (Curl.Protocol.Abstractions) refuses `-H` with exit 4 naming `-H`, called from the S3, GCS, Azure and OCI `*RequestMethod.RefusalOf` beside the existing body-option refusal, before any connect. Sending was not chosen because signed requests would need every header signed. Verified by unit tests only (no mock logger run, not real curl: extensions).
 
 ## Log
 
