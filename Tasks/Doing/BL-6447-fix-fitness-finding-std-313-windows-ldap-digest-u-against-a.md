@@ -53,3 +53,4 @@ The `touches` above are the review's "Likely location" files (checked to exist) 
 - 2026-12-05: Created.
 - 2026-12-05: Backlog -> Doing. Criteria at claim: 4580ea1a cea39455 06ae493a efc6e1b7.
 - 2026-12-05: Doing -> Blocked. Mock half fixed and pushed; the OpenDJ Server Down half needs an OpenDJ server this machine lacks
+- 2026-12-05: Blocked -> Doing. Criteria at claim: 4580ea1a cea39455 06ae493a efc6e1b7.
