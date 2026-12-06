@@ -35,3 +35,4 @@ Where to start: the `--masque` extension (`Extended/Features/Masque/Curl.Extensi
 ## Log
 
 - 2026-12-05: Created.
+- 2026-12-05: Backlog -> Doing. Criteria at claim: 8c0ffb6f 8467a799 a90c6646 ff8eb9ba efc6e1b7.
