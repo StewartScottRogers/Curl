@@ -409,6 +409,8 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
         {
             IsProxy = run.IsProxy,
             VerifiedHostName = SslStreamTlsProvider.VerifiedHostName(run.TargetHost, _options.Insecure),
+            CaCertificateFile = verifier.Presented is null ? null : _options.CaCertificateFile,
+            CaCertificateCount = verifier.Presented is null ? 0 : verifier.CaCertificateCount,
             Failed = true,
         });
     }

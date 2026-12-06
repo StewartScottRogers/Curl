@@ -602,7 +602,7 @@ public sealed class SslStreamTlsProvider : IHandshakeReportingTlsProvider, ITlsP
         peerVerification.ReportVerifyResult(events, isProxy, _matchesSchannelBuild);
         return IsRunAgainByHand(failure)
             ? AskForRedial(targetHost, failure)
-            : FailHandshake(events, failure, verificationFailure, judgedHandshake, peerVerification, peerCertificates, isProxy, targetHost);
+            : FailHandshake(events, failure, verificationFailure, judgedHandshake, peerVerification, peerCertificates, isProxy, targetHost, CustomTrustCertificateCount(chainPolicy));
     }
 
     /// <summary>
@@ -659,10 +659,11 @@ public sealed class SslStreamTlsProvider : IHandshakeReportingTlsProvider, ITlsP
         PeerVerification peerVerification,
         ReadOnlyMemory<byte>[] peerCertificates,
         bool isProxy,
-        string targetHost)
+        string targetHost,
+        int caCertificateCount)
     {
         ReportFailedHandshake(
-            events, judgedHandshake, verificationFailure.HasValue, peerVerification, peerCertificates, isProxy, targetHost);
+            events, judgedHandshake, verificationFailure.HasValue, peerVerification, peerCertificates, isProxy, targetHost, caCertificateCount);
         peerVerification.ReportPinnedPublicKeyRefusal(events, _matchesSchannelBuild);
 
         return SchannelFailureEcho.Report(events, _matchesSchannelBuild, verificationFailure is { } rejected
@@ -924,6 +925,10 @@ public sealed class SslStreamTlsProvider : IHandshakeReportingTlsProvider, ITlsP
     /// <param name="peerCertificates">The DER of what the server sent, its own first.</param>
     /// <param name="isProxy">Whether the handshake was with an HTTPS proxy.</param>
     /// <param name="targetHost">The host the certificate was checked against.</param>
+    /// <param name="caCertificateCount">
+    /// How many certificates the <c>--cacert</c> file added; reported only when the certificate was
+    /// refused, because the Schannel build loads the file just before it judges the chain (STD-284, BL-6441).
+    /// </param>
     internal void ReportFailedHandshake(
         ITransferEvents events,
         TlsHandshakeEvent judgedHandshake,
@@ -931,7 +936,8 @@ public sealed class SslStreamTlsProvider : IHandshakeReportingTlsProvider, ITlsP
         PeerVerification peerVerification,
         ReadOnlyMemory<byte>[] peerCertificates,
         bool isProxy,
-        string targetHost)
+        string targetHost,
+        int caCertificateCount)
     {
         var negotiated = certificateRefused ? judgedHandshake : Unnegotiated(judgedHandshake.OfferedApplicationProtocols);
         events.ReportTlsHandshake(negotiated with
@@ -943,6 +949,8 @@ public sealed class SslStreamTlsProvider : IHandshakeReportingTlsProvider, ITlsP
             PinnedPublicKeyHash = peerVerification.PinnedPublicKeyHash,
             IsProxy = isProxy,
             VerifiedHostName = VerifiedHostName(targetHost, _options.Insecure),
+            CaCertificateFile = certificateRefused ? _options.CaCertificateFile : null,
+            CaCertificateCount = certificateRefused ? caCertificateCount : 0,
             Failed = true,
         });
     }
