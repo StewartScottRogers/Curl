@@ -31,3 +31,4 @@ Failed once in CI run 47583966391 (commit `ff9a0fd240`, job `Quality gates shard
 ## Log
 
 - 2026-12-05: Created.
+- 2026-12-05: Backlog -> Doing. Criteria at claim: 78c4e56e 79919027 303b6a9c 397163ad.
