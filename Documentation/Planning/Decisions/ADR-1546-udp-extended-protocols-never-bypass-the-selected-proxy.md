@@ -37,3 +37,32 @@ an `IProxyDatagramConnector`.
   nothing; dns over UDP (through `ALL_PROXY`) and over TCP each send `CONNECT 127.0.0.1:27553 HTTP/1.1` to the listener.
 - The refusals are an interim answer, not a decision to leave the feature out: BL-6468 routes these schemes through an HTTP proxy
   with CONNECT-UDP (RFC 9298), and BL-6469 through a SOCKS5 proxy with UDP ASSOCIATE (RFC 1928 section 7).
+
+## Amendment, 2026-12-05: an HTTP or HTTPS proxy carries the datagrams in a CONNECT-UDP tunnel (BL-6468)
+
+Decided by Claude under Stewart's delegation. The exit 97 refusal above now holds only for a SOCKS proxy (until BL-6469
+adds UDP ASSOCIATE). Through an HTTP or HTTPS proxy (`-x http://...`, `--proxy1.0`, `-x https://...`, `ALL_PROXY`),
+`coap://`, `coaps://`, `webtransport://`, `dns://` over UDP (the default) and `--dns-transport quic` send their
+datagrams in a CONNECT-UDP tunnel (RFC 9298): `GET http://proxy:port/.well-known/masque/udp/<host>/<port>/` with
+`Upgrade: connect-udp` and `Capsule-Protocol: ?1`, each datagram a `DATAGRAM` capsule with context ID 0 (RFC 9297).
+A UDP `dns://` query through an HTTP proxy no longer falls back to TCP; through a SOCKS proxy it still does.
+
+- The tunnel is curl's own: `IConnector.OpenUdpTunnelAsync` (default exit 7, `CONNECT-UDP is not available on this
+  connector`) is implemented by `Curl.Networking`'s `TcpConnector` with the code that already carries `--http3` through
+  an HTTP proxy (BL-942): the `--connect-to` mapping, the proxy's resolve, dial and TLS handshake under the proxy's TLS
+  options, the request with pre-emptive `Proxy-Authorization`, curl's `-v` lines, `--connect-timeout`, and exit 7
+  `CONNECT-UDP tunnel failed, response <n>` for a refusal. The engine's connector wrappers and the extension
+  certificate-check connector forward it. The `--masque` extension's own CONNECT-UDP client is not reused: an extended
+  protocol may not reference another extension, and `--masque` takes a URI template rather than `-x`.
+- `ProxyDatagramRoute.ConnectorFor` in `Curl.Protocol.Abstractions` picks the connector for a transfer: the
+  `--masque` connector when it is in place, else `HttpProxyUdpTunnelConnector` (an `IProxyDatagramConnector` whose proxy
+  resolves the target's host name) for an HTTP or HTTPS proxy, else curl's datagram connector, which the handlers still
+  refuse to use through a proxy. The three handlers take curl's connector (`ProtocolHandlerServices.Connector`) for it.
+- Refusal messages now name both routes: `... which reaches a proxy only through an HTTP proxy's CONNECT-UDP or
+  --masque; give an HTTP proxy, --masque, or --noproxy to connect directly`.
+
+Measured with the built `curl.exe` and `ALL_PROXY` naming a loopback listener that answers `403`: coap, coaps, dns over
+UDP and over QUIC, and webtransport each sent `GET http://127.0.0.1:<proxy>/.well-known/masque/udp/127.0.0.1/<port>/
+HTTP/1.1`, exited 7 with `CONNECT-UDP tunnel failed, response 403`, and no datagram reached the UDP socket on the target
+port; with `-x socks5://` each still exits 97. `CurlUdpProxyTunnelIntegrationTests` pins the same through `-x`, and a
+`coap://` GET and a UDP `dns://` query through a stand-in proxy that grants the tunnel complete with exit 0.

@@ -55,6 +55,23 @@ internal sealed class ScriptedDnsServer(Func<int, byte[], IEnumerable<byte[]>> u
         return ValueTask.FromResult(ConnectFailure ?? ConnectResult.Connected(new Connection(this)));
     }
 
+    /// <summary>Gets or sets what every CONNECT-UDP tunnel open gives in place of a channel, when not <see langword="null" />.</summary>
+    public DatagramOpenResult? TunnelFailure { get; set; }
+
+    /// <summary>Gets the proxy each CONNECT-UDP tunnel was asked to go through, in order.</summary>
+    public List<ProxyEndpoint?> TunnelProxies { get; } = [];
+
+    /// <summary>Opens a CONNECT-UDP tunnel to the scripted server, whose datagrams it answers as a UDP channel's.</summary>
+    /// <param name="target">The server's host and port, with the proxy.</param>
+    /// <param name="cancellationToken">Not used.</param>
+    /// <returns>The channel, or <see cref="TunnelFailure" />.</returns>
+    public ValueTask<DatagramOpenResult> OpenUdpTunnelAsync(ConnectTarget target, CancellationToken cancellationToken)
+    {
+        Opened.Add(("connect-udp", target.Host, target.Port));
+        TunnelProxies.Add(target.Proxy);
+        return ValueTask.FromResult(TunnelFailure ?? DatagramOpenResult.Opened(new Channel(this)));
+    }
+
     private sealed class Channel(ScriptedDnsServer server) : IDatagramChannel
     {
         private readonly Queue<byte[]> replies = new();

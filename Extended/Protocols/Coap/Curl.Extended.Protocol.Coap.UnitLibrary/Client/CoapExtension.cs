@@ -22,6 +22,6 @@ public static class CoapExtension
     public static IProtocolHandler CreateHandler(ProtocolHandlerServices services)
     {
         ArgumentNullException.ThrowIfNull(services);
-        return new CoapProtocolHandler(services.DatagramConnector, RandomNumberGenerator.GetBytes, services.TlsProvider);
+        return new CoapProtocolHandler(services.DatagramConnector, RandomNumberGenerator.GetBytes, services.TlsProvider, services.Connector);
     }
 }

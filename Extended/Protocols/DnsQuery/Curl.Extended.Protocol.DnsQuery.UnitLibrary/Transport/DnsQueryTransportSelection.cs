@@ -50,8 +50,9 @@ internal static class DnsQueryTransportSelection
 
     /// <summary>
     /// Gives the transport a name names for a transfer, so that a query never bypasses the transfer's proxy (EXT-153,
-    /// ADR-1546): with no proxy, or with a datagram connector that itself reaches every target through a proxy
-    /// (<c>--masque</c>), the named transport; otherwise the TCP-based transports tunnel through the proxy, UDP queries
+    /// ADR-1546): the TCP-based transports tunnel through the proxy; UDP and QUIC datagrams go in a CONNECT-UDP tunnel
+    /// through an HTTP or HTTPS proxy (RFC 9298, BL-6468, <see cref="ProxyDatagramRoute" />) or through a datagram
+    /// connector that itself reaches every target through a proxy (<c>--masque</c>); through a SOCKS proxy UDP queries go
     /// over TCP through it (RFC 7766 section 5), and DNS over QUIC, which has no TCP form, is refused.
     /// </summary>
     /// <param name="name">The name, in either case.</param>
@@ -59,12 +60,13 @@ internal static class DnsQueryTransportSelection
     /// <param name="context">The transfer, whose proxy decides the route.</param>
     /// <returns>The transport.</returns>
     /// <exception cref="DnsQueryException">
-    /// No transport has that name (exit 2), or <c>--dns-transport quic</c> was asked for through a proxy (exit 97).
+    /// No transport has that name (exit 2), or <c>--dns-transport quic</c> was asked for through a SOCKS proxy (exit 97).
     /// </exception>
     public static IDnsQueryTransport TransportFor(string name, ProtocolHandlerServices services, ITransferContext context)
     {
-        IDnsQueryTransport transport = TransportOf(name, services);
-        if (context.Proxy is not { } proxy || services.DatagramConnector is IProxyDatagramConnector)
+        IDatagramConnector routed = ProxyDatagramRoute.ConnectorFor(context, services.DatagramConnector, services.Connector);
+        IDnsQueryTransport transport = TransportOf(name, services with { DatagramConnector = routed });
+        if (context.Proxy is not { } proxy || routed is IProxyDatagramConnector)
         {
             return transport;
         }
@@ -72,7 +74,7 @@ internal static class DnsQueryTransportSelection
         return transport switch
         {
             DnsUdpTransport => QueriesOverTcpThroughProxy(services, context, proxy),
-            DnsQuicTransport => throw new DnsQueryException(CurlExitCode.Proxy, $"dns:// over QUIC cannot go through the proxy {proxy.Host}:{proxy.Port}: QUIC runs over UDP, which reaches a proxy only through --masque; give --masque, another --dns-transport, or --noproxy to connect directly"),
+            DnsQuicTransport => throw new DnsQueryException(CurlExitCode.Proxy, $"dns:// over QUIC cannot go through the proxy {proxy.Host}:{proxy.Port}: QUIC runs over UDP, which reaches a proxy only through an HTTP proxy's CONNECT-UDP or --masque; give an HTTP proxy, --masque, another --dns-transport, or --noproxy to connect directly"),
             _ => transport,
         };
     }
