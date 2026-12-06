@@ -12,7 +12,8 @@ namespace Curl.Extended.Protocol.DnsQuery.Client;
 /// Serves <c>dns://[server[:port]]/name[?type=T;class=C]</c> (RFC 4501, ADR-1140): encodes one recursive query
 /// (RFC 1035 section 4.1), sends it over the transport <c>--dns-transport</c> names (UDP by default), decodes the answer
 /// and writes it as dig-like text, or as one line of JSON under <c>--dns-json</c>. A URL naming no server queries the
-/// system's first DNS server. Any response code, NXDOMAIN included, is written and ends with exit 0, as dig does.
+/// system's first DNS server. Through a proxy (<c>-x</c>, <c>ALL_PROXY</c>) the query never goes straight to the server:
+/// the TCP-based transports tunnel through it and a UDP query goes over TCP through it (ADR-1546). Any response code, NXDOMAIN included, is written and ends with exit 0, as dig does.
 /// </summary>
 /// <param name="services">Curl's connection services, which the transports open their connections through.</param>
 /// <param name="systemDnsServers">Lists the system's DNS servers.</param>
@@ -39,7 +40,7 @@ internal sealed class DnsQueryProtocolHandler(ProtocolHandlerServices services, 
     private async ValueTask<TransferResult> TransferAsync(ITransferContext context)
     {
         DnsQueryContext? options = context as DnsQueryContext;
-        IDnsQueryTransport transport = DnsQueryTransportSelection.TransportOf(options?.Transport ?? DnsQueryTransportSelection.Udp, services);
+        IDnsQueryTransport transport = DnsQueryTransportSelection.TransportFor(options?.Transport ?? DnsQueryTransportSelection.Udp, services, context);
         DnsQueryRequest request = DnsQueryRequest.Of(context.Url, transport.DefaultPort);
         ushort id = MessageIdFor(transport);
         byte[] query = Required(DnsQueryEncoder.Encode(id, request.Name, request.Type, request.Class, recursionDesired: true), CurlExitCode.UrlMalformat);

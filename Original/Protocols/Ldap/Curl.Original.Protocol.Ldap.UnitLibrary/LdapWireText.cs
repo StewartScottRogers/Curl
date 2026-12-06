@@ -5,14 +5,14 @@ namespace Curl.Original.Protocol.Ldap;
 /// <summary>
 /// Turns the text an LDAP URL names - its DN, attributes and filter, held as byte strings,
 /// one <see cref="char" /> per byte - into the bytes each reference build puts on the wire
-/// (ADR-0166, measured by BL-587).
+/// (ADR-0166, measured by BL-587; ADR-1547 changed the Windows build).
 /// </summary>
 /// <remarks>
-/// The OpenLDAP build sends the URL's bytes as they are. The Windows build hands them to
-/// WinLDAP's ANSI entry points, which read them in the system's ANSI code page and send
-/// UTF-8, so <c>%C3%A9</c> goes out as <c>c3 83 c2 a9</c> and <c>%80</c> as <c>e2 82 ac</c>.
-/// The code page here is Windows-1252, the ANSI code page of the Windows the reference
-/// build was measured on.
+/// Both builds send the URL's bytes as they are: curl 8.23.0's Windows build is a Unicode build,
+/// so <c>%C3%A9</c> goes out as <c>c3 a9</c>. The ANSI build of curl 8.22 and earlier read the
+/// bytes in Windows-1252 and sent UTF-8, which doubled the encoding; the targeted curl no longer
+/// does (BL-6437). What WinLDAP's ANSI entry points hand back, a server's attribute
+/// name, still goes through Windows-1252 (<see cref="ToWindowsAnsi" />).
 /// </remarks>
 internal static class LdapWireText
 {
@@ -25,10 +25,7 @@ internal static class LdapWireText
     /// <param name="dialect">The build to answer as.</param>
     /// <param name="byteString">The text, one <see cref="char" /> (0 to 255) per byte.</param>
     /// <returns>The bytes on the wire.</returns>
-    public static byte[] Encode(LdapDialect dialect, string byteString) =>
-        dialect == LdapDialect.WinLdap
-            ? Encoding.UTF8.GetBytes(string.Concat(byteString.Select(FromWindows1252)))
-            : Encoding.Latin1.GetBytes(byteString);
+    public static byte[] Encode(LdapDialect dialect, string byteString) => Encoding.Latin1.GetBytes(byteString);
 
     /// <summary>Gets the byte string of <paramref name="text" />'s UTF-8 bytes.</summary>
     /// <param name="text">Text as a URL holds it.</param>
@@ -37,7 +34,7 @@ internal static class LdapWireText
 
     /// <summary>
     /// Gets the Windows-1252 bytes WinLDAP's ANSI entry points hand curl for UTF-8 text the
-    /// server sent, such as a DN or an attribute name (measured by BL-588).
+    /// server sent, such as an attribute name (measured by BL-588; a DN is no longer converted, BL-6438).
     /// </summary>
     /// <param name="utf8">The text as the server sent it.</param>
     /// <returns>

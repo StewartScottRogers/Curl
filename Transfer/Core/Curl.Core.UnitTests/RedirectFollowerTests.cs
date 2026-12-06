@@ -1950,8 +1950,9 @@ public sealed class RedirectFollowerTests
         Assert.IsNull(handler.Contexts[1].Http!.ForwardProxy);
         Diagnostics.Assert("handler.Contexts[2].Proxy is the same instance", true, ReferenceEquals(third, handler.Contexts[2].Proxy));
         Assert.AreSame(third, handler.Contexts[2].Proxy);
-        Diagnostics.Assert("handler.Contexts[2].Http!.ForwardProxy is the same instance", true, ReferenceEquals(third, handler.Contexts[2].Http!.ForwardProxy));
-        Assert.AreSame(third, handler.Contexts[2].Http!.ForwardProxy);
+        // Another host: the tunnel proxy is the selected one, told to withhold credential CONNECT headers (STD-302).
+        Diagnostics.Assert("handler.Contexts[2].Http!.ForwardProxy", third with { WithholdsCredentialConnectHeaders = true }, handler.Contexts[2].Http!.ForwardProxy);
+        Assert.AreEqual(third with { WithholdsCredentialConnectHeaders = true }, handler.Contexts[2].Http!.ForwardProxy);
     }
 
     [TestMethod]

@@ -3,6 +3,7 @@ using System.Runtime.CompilerServices;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 using Curl.Protocol.Abstractions;
+using Curl.Tls;
 
 namespace Curl.Networking;
 
@@ -81,6 +82,27 @@ internal sealed partial class ServerCertificateVerification
 
     private sealed record BelowAnchorRevocationAnswer(BelowAnchorRevocation Value);
 
+    private readonly ConditionalWeakTable<X509Chain, object> _chainsWithAGoodStaple = new();
+
+    // The Schannel build's check reads the staple Schannel attached to the server's certificate
+    // before any online check, so a good one answers for the server's own certificate below a
+    // non-self-signed anchor too; an intermediate is still asked online (measured with curl 8.23.0,
+    // STD-303, BL-6435). Remembered per chain, before the chain's answer is first worked out.
+    private void RememberStapleOf(X509Chain? chain, OcspStapleStatus? stapled)
+    {
+        if (chain is null)
+        {
+            return;
+        }
+
+        _belowAnchorAnswers.Remove(chain);
+        _chainsWithAGoodStaple.Remove(chain);
+        if (stapled == OcspStapleStatus.Good)
+        {
+            _chainsWithAGoodStaple.Add(chain, chain);
+        }
+    }
+
     /// <summary>What OCSP and the CRLs say of the certificates below an anchor.</summary>
     private enum BelowAnchorRevocation
     {
@@ -111,7 +133,10 @@ internal sealed partial class ServerCertificateVerification
         var elements = chain.ChainElements.Cast<X509ChainElement>().Select(element => element.Certificate).Take(AnchorIndexOf(chain) + 1).ToArray();
         using var budget = new CancellationTokenSource(RevocationFetchBudget, timeProvider);
         using var limited = CancellationTokenSource.CreateLinkedTokenSource(budget.Token, RevocationLimit);
-        var outcomes = elements.Take(elements.Length - 1).Select((certificate, index) => RevocationOf(certificate, elements[index + 1], limited.Token)).ToArray();
+        var leafStapledGood = _chainsWithAGoodStaple.TryGetValue(chain, out _);
+        var outcomes = elements.Take(elements.Length - 1)
+            .Select((certificate, index) => index == 0 && leafStapledGood ? BelowAnchorRevocation.Clean : RevocationOf(certificate, elements[index + 1], limited.Token))
+            .ToArray();
         return outcomes.Contains(BelowAnchorRevocation.Revoked)
             ? BelowAnchorRevocation.Revoked
             : outcomes.Contains(BelowAnchorRevocation.Unresolved) ? BelowAnchorRevocation.Unresolved : BelowAnchorRevocation.Clean;

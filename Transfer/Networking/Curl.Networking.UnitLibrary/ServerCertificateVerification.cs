@@ -63,6 +63,14 @@ internal sealed partial class ServerCertificateVerification(TlsClientOptions opt
         chain.ChainElements.Cast<X509ChainElement>().Take(AnchorIndexOf(chain)).SelectMany(element => element.ChainElementStatus).ToArray();
 
     /// <summary>
+    /// Reads the statuses of the intermediates: every chain element between the server's own
+    /// certificate and the trust anchor, the certificates a stapled OCSP response does not
+    /// answer for. A test seam, like <see cref="ReadChainStatus" />.
+    /// </summary>
+    internal Func<X509Chain, X509ChainStatus[]> ReadIntermediatesBelowAnchorStatus { get; init; } = chain =>
+        chain.ChainElements.Cast<X509ChainElement>().Take(AnchorIndexOf(chain)).Skip(1).SelectMany(element => element.ChainElementStatus).ToArray();
+
+    /// <summary>
     /// The CA bundles curl's <c>configure</c> looks for, in its order, the first that exists
     /// being the OpenSSL build's built-in bundle (ADR-1168).
     /// </summary>
@@ -325,6 +333,7 @@ internal sealed partial class ServerCertificateVerification(TlsClientOptions opt
                 (CurlExitCode.PeerFailedVerification, UnableToGetLocalIssuerRefusal));
         }
         var stapled = StapledRevocationStatus(stapledResponse, chain, peerCertificates);
+        RememberStapleOf(chain, stapled);
         errors = WithoutUnavailableRevocationAGoodStapleAnswers(errors, chain, stapled);
         var anchoredErrors = WithTheNameCheckCurlRuns(
             WithoutChainErrorsCurlTolerates(errors, chain, anchorsBesideSystemStore), chain, targetHost);
@@ -401,7 +410,7 @@ internal sealed partial class ServerCertificateVerification(TlsClientOptions opt
 
     // --ssl-revoke-best-effort let a revocation status no staple answered go unchecked.
     private bool RevocationCheckIncomplete(X509Chain? chain, OcspStapleStatus? stapled) =>
-        !options.Insecure && stapled != OcspStapleStatus.Good && RevocationBestEffortTolerates(chain);
+        !options.Insecure && !AGoodStapleAnswersTheChain(chain, stapled) && RevocationBestEffortTolerates(chain);
 
     private const long UnsuitablePurposeVerifyResult = 26;
 
@@ -473,9 +482,17 @@ internal sealed partial class ServerCertificateVerification(TlsClientOptions opt
 
     // A good staple answers the revocation status the online check could not fetch.
     private SslPolicyErrors WithoutUnavailableRevocationAGoodStapleAnswers(SslPolicyErrors errors, X509Chain? chain, OcspStapleStatus? stapled) =>
-        stapled == OcspStapleStatus.Good && HasOnlyUnavailableRevocationStatus(ReadChainStatus(chain))
+        AGoodStapleAnswersTheChain(chain, stapled) && HasOnlyUnavailableRevocationStatus(ReadChainStatus(chain))
             ? errors & ~SslPolicyErrors.RemoteCertificateChainErrors
             : errors;
+
+    // A staple answers for the server's own certificate alone, so a good one settles the chain's
+    // revocation only while no intermediate below the anchor has a status the online check could
+    // not fetch: curl 8.23.0's Schannel build still fails such a chain "the revocation status is
+    // unknown", exit 60, staple or not (measured, STD-300, BL-6432).
+    private bool AGoodStapleAnswersTheChain(X509Chain? chain, OcspStapleStatus? stapled) =>
+        stapled == OcspStapleStatus.Good
+        && (chain is null || ReadIntermediatesBelowAnchorStatus(chain).All(status => (status.Status & UnavailableRevocationFlags) == 0));
 
     // A revoked staple fails as a revoked chain does, --ssl-revoke-best-effort or not (measured
     // with curl 8.21.0, BL-3826): exit 60 with --cacert, which curl's Schannel build checks

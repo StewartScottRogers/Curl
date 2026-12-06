@@ -11,7 +11,8 @@ namespace Curl.Extension.HttpCache;
 /// A cache that cannot be written leaves the transfer as it was.
 /// </summary>
 /// <param name="directory">Where the responses are stored.</param>
-internal sealed class HttpCacheTransferHook(CacheDirectory directory) : ITransferHook
+/// <param name="optionCredentialMaterial">The other extensions' credential-supplying options the option group gave (<see cref="CredentialSupplyingOptions"/>), keyed with each request's own credentials; <see langword="null" /> for none.</param>
+internal sealed class HttpCacheTransferHook(CacheDirectory directory, string? optionCredentialMaterial) : ITransferHook
 {
     private const int NotModified = 304;
 
@@ -24,7 +25,7 @@ internal sealed class HttpCacheTransferHook(CacheDirectory directory) : ITransfe
             return await RunInvalidatingAsync(context, next);
         }
 
-        var key = CacheKey.For("GET", target, CacheableRequest.CredentialMaterialOf(context, context.Http!));
+        var key = CacheKey.For("GET", target, CacheableRequest.CredentialMaterialOf(context, context.Http!, optionCredentialMaterial));
         var requestHeaders = CacheableRequest.HeaderFieldsOf(context.Http!);
         var stored = await directory.ReadAsync(key, context.CancellationToken);
         if (stored is not null && IsFreshFor(stored, requestHeaders, context.TimeProvider))

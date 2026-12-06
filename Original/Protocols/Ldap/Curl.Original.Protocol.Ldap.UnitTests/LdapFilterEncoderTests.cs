@@ -182,7 +182,7 @@ public sealed class LdapFilterEncoderTests
     }
 
     [TestMethod]
-    public void Encode_WinLdapNonAsciiByte_IsSentAsWindows1252ThenUtf8()
+    public void Encode_WinLdapNonAsciiByte_IsSentAsTheRawBytes()
     {
         Diagnostics.Arrange("filter", "(cn=Ã©)");
         Diagnostics.Arrange("dialect", LdapDialect.WinLdap);
@@ -191,8 +191,8 @@ public sealed class LdapFilterEncoderTests
 
         Diagnostics.Act("encoded length", actual?.Length);
         Diagnostics.Bytes("encoded filter", actual ?? []);
-        Diagnostics.Diff("encoded filter", Hex.Bytes("a3 84 00 00 00 0a 04 02 63 6e 04 04 c3 83 c2 a9"), actual ?? []);
-        CollectionAssert.AreEqual(Hex.Bytes("a3 84 00 00 00 0a 04 02 63 6e 04 04 c3 83 c2 a9"), actual);
+        Diagnostics.Diff("encoded filter", Hex.Bytes("a3 84 00 00 00 08 04 02 63 6e 04 02 c3 a9"), actual ?? []);
+        CollectionAssert.AreEqual(Hex.Bytes("a3 84 00 00 00 08 04 02 63 6e 04 02 c3 a9"), actual);
     }
 
     [TestMethod]

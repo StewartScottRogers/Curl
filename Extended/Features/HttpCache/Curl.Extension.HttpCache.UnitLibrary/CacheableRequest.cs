@@ -38,10 +38,14 @@ internal static class CacheableRequest
     /// <summary>
     /// What the request authenticates with, as one string for <see cref="CacheKey"/> to hash (RFC 9111 §3.5): the
     /// <c>-u</c> credentials, the user information of the URL, an <c>Authorization</c> field, the <c>--oauth2-bearer</c> token
-    /// and the <c>--aws-sigv4</c> value, each labelled so one cannot stand for another; <see langword="null" /> when
+    /// and the <c>--aws-sigv4</c> value, and the other extensions' credential-supplying options
+    /// (<see cref="CredentialSupplyingOptions"/>), each labelled so one cannot stand for another; <see langword="null" /> when
     /// the request carries none of them.
     /// </summary>
-    public static string? CredentialMaterialOf(ITransferContext context, HttpRequestOptions http)
+    /// <param name="context">The transfer.</param>
+    /// <param name="http">The transfer's HTTP request options.</param>
+    /// <param name="optionMaterial">What <see cref="CredentialSupplyingOptions.MaterialOf"/> gave for the option group, or <see langword="null" />.</param>
+    public static string? CredentialMaterialOf(ITransferContext context, HttpRequestOptions http, string? optionMaterial = null)
     {
         string?[] material =
         [
@@ -50,6 +54,7 @@ internal static class CacheableRequest
             Labelled("authorization", HttpHeaderValues.FindFirst(HeaderFieldsOf(http), "Authorization")),
             Labelled("bearer", http.BearerToken),
             Labelled("awssigv4", http.AwsSigV4),
+            Labelled("options", optionMaterial),
         ];
         var present = material.OfType<string>().ToArray();
         return present.Length == 0 ? null : string.Join('\n', present);

@@ -9,7 +9,7 @@ namespace Curl.Original.Protocol.Ldap;
 /// </summary>
 /// <remarks>
 /// <para>
-/// Both builds write a <c>DN:</c> line, then for each attribute one tab-indented line per
+/// Both builds write a <c>DN:</c> line (<c>DN::</c> and base64 when the DN needs it by the same rule as a value, BL-6438), then for each attribute one tab-indented line per
 /// value and a blank line after the attribute. A value is written in base64 after <c>::</c>
 /// when the attribute name is longer than <c>;binary</c> and ends with it in any case, or when
 /// the value needs it as curl 8.22.0's <c>ldap_value_needs_base64</c> decides (ADR-1242,
@@ -20,7 +20,7 @@ namespace Curl.Original.Protocol.Ldap;
 /// <para>
 /// WinLDAP: <c>DN: &lt;dn&gt;</c>, each value <c>\t&lt;name&gt;: &lt;value&gt;</c> or
 /// <c>\t&lt;name&gt;:: &lt;base64&gt;</c> even when empty, an attribute with no values as the
-/// blank line alone, and the DN and names in the ANSI code page
+/// blank line alone, and the names in the ANSI code page
 /// (<see cref="LdapWireText.ToWindowsAnsi" />); an attribute whose name does not survive that
 /// is written with no values, and an entry whose attributes cannot be read as its DN line alone.
 /// </para>
@@ -67,8 +67,7 @@ internal static class LdapEntryFormatter
 
     private static void AddWinLdap(List<byte[]> pieces, byte[] dn, IReadOnlyList<LdapEntryAttribute> attributes)
     {
-        Add(pieces, "DN: ");
-        pieces.Add(LdapWireText.ToWindowsAnsi(dn));
+        AddDn(pieces, LdapDialect.WinLdap, dn);
         Add(pieces, "\n");
         foreach (LdapEntryAttribute attribute in attributes)
         {
@@ -89,7 +88,7 @@ internal static class LdapEntryFormatter
 
     private static void AddOpenLdap(List<byte[]> pieces, byte[] dn, IReadOnlyList<LdapEntryAttribute> attributes)
     {
-        AddSpaced(pieces, "DN: ", dn);
+        AddDn(pieces, LdapDialect.OpenLdap, dn);
         Add(pieces, "\n");
         foreach (LdapEntryAttribute attribute in attributes)
         {
@@ -113,6 +112,26 @@ internal static class LdapEntryFormatter
         }
 
         Add(pieces, "\n");
+    }
+
+    /// <summary>
+    /// Adds the DN line's pieces: <c>DN: </c> and the DN as the server sent it when it is plain
+    /// printable ASCII, else <c>DN:: </c> and the base64 of its bytes, as curl 8.23.0 writes it on
+    /// both builds (BL-6438); the DN never goes through the ANSI code page.
+    /// </summary>
+    private static void AddDn(List<byte[]> pieces, LdapDialect dialect, byte[] dn)
+    {
+        bool binary = !IsPrintable(dialect, dn);
+        string prefix = binary ? "DN:: " : "DN: ";
+        byte[] text = binary ? Base64(dn) : dn;
+        if (dialect == LdapDialect.WinLdap)
+        {
+            Add(pieces, prefix);
+            pieces.Add(text);
+            return;
+        }
+
+        AddSpaced(pieces, prefix, text);
     }
 
     /// <summary>

@@ -58,5 +58,12 @@ internal readonly struct HttpProxyTunnelHeader
     /// <returns><see langword="true" /> when the value's name is <paramref name="name" />.</returns>
     internal bool Names(string name) => string.Equals(Name, name, StringComparison.OrdinalIgnoreCase);
 
+    /// <summary>
+    /// Gets a value indicating whether this value names <c>Authorization</c> or <c>Cookie</c>, in any case
+    /// and with blanks before its colon ignored, as the redirect follower reads an <c>-H</c> value.
+    /// </summary>
+    internal bool NamesCredential =>
+        Name?.Trim(' ', '\t') is { } trimmed
+        && (trimmed.Equals("Authorization", StringComparison.OrdinalIgnoreCase) || trimmed.Equals("Cookie", StringComparison.OrdinalIgnoreCase));
     private static string? NonEmptyOrNull(string value) => value.Length == 0 ? null : value;
 }
