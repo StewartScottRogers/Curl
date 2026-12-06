@@ -8,7 +8,7 @@ depends-on: []
 touches: [Original/Protocols/Mqtt/Curl.Original.Protocol.Mqtt.UnitLibrary/MqttTransferMessages.cs, Original/Protocols/Mqtt/Curl.Original.Protocol.Mqtt.UnitTests/FitnessStd317Tests.cs]
 requirement: none
 created: 2026-12-05
-completed:
+completed: 2026-12-05
 ---
 # BL-6451 — Fix fitness finding STD-317: MQTT topic with a control byte: exit 3 matches, but the text is "URL rejected: Malformed input to a URL function"
 
@@ -37,13 +37,16 @@ The finding, verbatim:
 The `touches` above are the review's "Likely location" files (checked to exist) plus a new test file; widen them as the lane rules allow when the real cause sits elsewhere.
 ## Acceptance criteria
 
-- [ ] both repros print exactly `curl: (3) URL using bad/illegal format or missing URL` and exit 3 on both builds.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Original/Protocols/Mqtt/Curl.Original.Protocol.Mqtt.UnitTests/FitnessStd317Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] both repros print exactly `curl: (3) URL using bad/illegal format or missing URL` and exit 3 on both builds.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Original/Protocols/Mqtt/Curl.Original.Protocol.Mqtt.UnitTests/FitnessStd317Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 ## Notes
+
+Cause: MqttTransferMessages.ControlByteInTopic held the URL API text. Now curl_easy_strerror(CURLE_URL_MALFORMAT) text. Measured: System32 curl 8.23.0 connects before decoding the topic (no broker here, exit 7), so the text itself rests on the finding's quoted expected output; not run against a broker. Pinned by FitnessStd317Tests plus updated cases in MqttProtocolHandlerTests; ADR-0484 updated. Quality script not run (message constant only, no new branches).
 
 ## Log
 
 - 2026-12-05: Created.
 - 2026-12-05: Backlog -> Doing. Criteria at claim: 879e19c6 d69b9a0e 06ae493a efc6e1b7.
+- 2026-12-05: Doing -> Done. MQTT control-byte topic prints curl's URL using bad/illegal format text

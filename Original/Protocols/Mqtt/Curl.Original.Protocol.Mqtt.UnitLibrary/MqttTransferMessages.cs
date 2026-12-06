@@ -32,7 +32,7 @@ internal static class MqttTransferMessages
     /// <c>curl_easy_strerror(CURLE_URL_MALFORMAT)</c>, since <c>Curl_urldecode</c> fails
     /// without calling <c>failf</c>.
     /// </summary>
-    internal const string ControlByteInTopic = "URL rejected: Malformed input to a URL function";
+    internal const string ControlByteInTopic = "URL using bad/illegal format or missing URL";
 
     /// <summary>
     /// The exit 56 message curl falls back to for a failed or closed receive.

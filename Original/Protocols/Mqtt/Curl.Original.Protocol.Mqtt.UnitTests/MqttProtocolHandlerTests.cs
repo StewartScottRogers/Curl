@@ -693,8 +693,8 @@ public sealed class MqttProtocolHandlerTests
 
         TransferResult result = await RunAsync(FakeConnector.For(connection), url, new RecordingStream());
 
-        Diagnostics.AssertResult(new TransferResult(CurlExitCode.UrlMalformat, 0, "URL rejected: Malformed input to a URL function"), result with { Report = null });
-        Assert.AreEqual(new TransferResult(CurlExitCode.UrlMalformat, 0, "URL rejected: Malformed input to a URL function"), result with { Report = null });
+        Diagnostics.AssertResult(new TransferResult(CurlExitCode.UrlMalformat, 0, "URL using bad/illegal format or missing URL"), result with { Report = null });
+        Assert.AreEqual(new TransferResult(CurlExitCode.UrlMalformat, 0, "URL using bad/illegal format or missing URL"), result with { Report = null });
         CollectionAssert.AreEqual(MeasuredConnect, connection.Written);
     }
 
@@ -705,7 +705,7 @@ public sealed class MqttProtocolHandlerTests
 
         TransferResult result = await PublishAsync(connection, "mqtt://h/a%00", "x");
 
-        Assert.AreEqual(new TransferResult(CurlExitCode.UrlMalformat, 0, "URL rejected: Malformed input to a URL function"), result with { Report = null });
+        Assert.AreEqual(new TransferResult(CurlExitCode.UrlMalformat, 0, "URL using bad/illegal format or missing URL"), result with { Report = null });
         CollectionAssert.AreEqual(MeasuredConnect, connection.Written);
     }
 
