@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Networking/Curl.Networking.UnitLibrary/TlsFailureMessages.cs, Transfer/Networking/Curl.Networking.UnitTests/FitnessStd311Tests.cs]
 requirement: none
 created: 2026-12-05
-completed:
+completed: 2026-12-06
 ---
 # BL-6445 — Fix fitness finding STD-311: Windows `--cacert`: when the chain is both untrusted and expired, the port names the time error; curl names the trust error
 
@@ -37,13 +37,26 @@ The finding, verbatim:
 The `touches` above are the review's "Likely location" files (checked to exist) plus a new test file; widen them as the lane rules allow when the real cause sits elsewhere.
 ## Acceptance criteria
 
-- [ ] the two repros print the "untrusted root" and "incomplete" texts.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Transfer/Networking/Curl.Networking.UnitTests/FitnessStd311Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] the two repros print the "untrusted root" and "incomplete" texts.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Transfer/Networking/Curl.Networking.UnitTests/FitnessStd311Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 ## Notes
+
+- Cause: `TlsFailureMessages.SchannelCaCertificateFileChainError(X509ChainStatusFlags)` tested `NotTimeValid`
+  first, so an expired certificate hid an untrusted root or an incomplete chain. Fix: order is now revoked,
+  partial chain, untrusted root, then not time valid (then unknown revocation and the raw mask, as before).
+- Measured (2026-12-06, Windows): Git's OpenSSL 3.5.9 built root -> int1 -> expired leaf (SAN localhost) and
+  an unrelated other-root; `openssl s_server -www` on 21018 (leaf + int1 + root) and 21011 (leaf + int1).
+  System32 curl 8.23.0 `--cacert other-root.pem`: 21018 exit 60 "...based on an untrusted root", 21011 exit 60
+  "the certificate chain is incomplete"; `--cacert root.pem` (and int1.pem) on either: "...is not time valid".
+  The built Curl.Console now prints the same first stderr line in all four cases (before the fix: "not time
+  valid" for the two other-root cases).
+- Not measured: ldaps:// (same message function), Linux and macOS (OpenSSL build, unchanged).
+- Unit tests: `FitnessStd311Tests` pins the order on the status flags (platform-neutral).
 
 ## Log
 
 - 2026-12-05: Created.
 - 2026-12-06: Backlog -> Doing. Criteria at claim: 3d951902 eb742e68 06ae493a efc6e1b7.
+- 2026-12-06: Doing -> Done. Schannel --cacert chain error names untrusted root / incomplete chain before not time valid
