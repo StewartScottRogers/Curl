@@ -31,3 +31,4 @@ BL-6472 measured curl 8.23.0 saying `errno: 115` on Linux for FTP and IMAP, `err
 ## Log
 
 - 2026-12-06: Created.
+- 2026-12-06: Backlog -> Doing. Criteria at claim: f6cd6d37 f3c11bf8 efc6e1b7.
