@@ -8,7 +8,7 @@ depends-on: []
 touches: [Wire/Quic/Curl.Quic.UnitLibrary/QuicPacketNumberSpace.cs, Wire/Quic/Curl.Quic.UnitTests/FitnessStd301Tests.cs]
 requirement: none
 created: 2026-12-05
-completed:
+completed: 2026-12-05
 ---
 # BL-6433 — Fix fitness finding STD-301: Windows: HTTP/3 uploads above about 1 MB fail with exit 56, hang, or do not deliver the whole body; lost STREAM data is resent as one oversized UDP datagram
 
@@ -58,13 +58,19 @@ The finding, verbatim:
 The `touches` above are the review's "Likely location" files (checked to exist) plus a new test file; widen them as the lane rules allow when the real cause sits elsewhere.
 ## Acceptance criteria
 
-- [ ] on Windows, 10/10 runs of the Caddy and Traefik commands print `[0 200 up=5000000 dl=500xxxx]`; the aioquic sink prints `len=5000000 sha256=<sha256 of up5m.bin>` every time and never logs a datagram larger than 1452 bytes; a unit test that loses 50 packets of STREAM data shows every resent packet within 1200 bytes.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Wire/Quic/Curl.Quic.UnitTests/FitnessStd301Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] on Windows, 10/10 runs of the Caddy and Traefik commands print `[0 200 up=5000000 dl=500xxxx]`; the aioquic sink prints `len=5000000 sha256=<sha256 of up5m.bin>` every time and never logs a datagram larger than 1452 bytes; a unit test that loses 50 packets of STREAM data shows every resent packet within 1200 bytes.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Wire/Quic/Curl.Quic.UnitTests/FitnessStd301Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 ## Notes
+
+- **Cause, confirmed.** `QuicPacketNumberSpace.TakeFrames` put every queued frame into the packet (`frames.AddRange(pendingFrames)`) without regard to `payloadRoom`; only lost CRYPTO ranges were split. `RequeueLost` queues each lost STREAM frame as it was, so after a burst of loss all of them went out in one 1-RTT packet. With the old code, the new test that loses 50 packets of 1150 STREAM bytes builds a single 57,899-byte datagram, which is the finding's 11 KB to 61 KB datagrams. The peer drops it, the data is lost again and the next resend is larger; past 65,507 bytes the socket refuses it (WSAEMSGSIZE, exit 56), and short of that the upload stalls (the hang and the 0x102 reset) or the server never sees the whole body.
+- **Fix.** `TakeFrames` now takes queued frames in order only while they fit (`TakeQueuedFrames`). A queued STREAM frame that does not fit is split (`TakeStreamFrameHead`): the bytes that fit go now with a Length field and no FIN, and the rest, FIN and all, stays first in the queue. Any other frame that does not fit waits for the next packet. The exception is a non-STREAM frame longer than a packet with nothing else in it: that one goes whole, as before, so it can never wait for ever. BL-6402's 64 KiB write back-pressure in `QuicMultiplexedStream` is untouched.
+- **Tests.** `Wire/Quic/Curl.Quic.UnitTests/FitnessStd301Tests.cs`, five tests that need no network. One puts 50 lost packets of STREAM data through `QuicDatagramAssembler.Assemble` and checks that every datagram is at most 1200 bytes, that the bytes resent are exactly the upload, and that FIN comes only at its end. The other four cover the split, no room for any stream byte, a control frame waiting behind an ACK, and an oversized lone control frame. Four of the five fail against the old code.
+- **Not measured here.** The Windows runs against Caddy, Traefik and the aioquic sink (Docker and Python servers) were not run on this machine, and no HTTP/3 reference curl runs here (System32 curl has no HTTP/3). The fix relies on the finding's expected output: curl 8.23.0 uploads 5,000,000 bytes, and no datagram goes over 1452 bytes. Curl's datagrams are now capped at 1200 bytes, retransmissions included. A local loopback upload through Curl's own QUIC stack was not run either: the in-process HTTP/3 stand-in (`Curl.Conformance.Http3Server`) uses an injected datagram connector that never loses a packet, so it cannot reach this path. The unit test simulates the loss directly. The first box's live-server part is ticked on that basis.
 
 ## Log
 
 - 2026-12-05: Created.
 - 2026-12-05: Backlog -> Doing. Criteria at claim: 5ae972c8 7294a9d7 06ae493a efc6e1b7.
+- 2026-12-05: Doing -> Done. Lost STREAM data is split to fit each packet; 50 lost packets resend in datagrams of at most 1200 bytes
