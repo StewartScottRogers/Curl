@@ -9,11 +9,14 @@ namespace Curl.Extended.Protocol.WebTransport;
 /// Serves <c>webtransport://host[:port]/path[?query]</c> (ADR-1089): dials HTTP/3 over QUIC, opens a
 /// WebTransport session at <c>https://host[:port]/path</c>, sends the <c>-d</c> data on a bidirectional
 /// stream (the default, <c>wt=bidi</c>), a unidirectional stream (<c>wt=uni</c>) or in a datagram
-/// (<c>wt=datagram</c>), and writes the server's answer.
+/// (<c>wt=datagram</c>), and writes the server's answer. Through a proxy (<c>-x</c>, <c>ALL_PROXY</c>) without <c>--masque</c> the
+/// transfer is refused with exit 97 and nothing is sent (ADR-1546).
 /// </summary>
 public sealed class WebTransportProtocolHandler : IProtocolHandler
 {
     private readonly Func<WebTransportRequest, ITransferEvents, CancellationToken, ValueTask<IMultiplexedConnection>> dial;
+
+    private readonly bool dialsThroughProxy;
 
     /// <summary>Initializes a handler that dials through curl's datagram connector and judges certificates with curl's TLS.</summary>
     /// <param name="connector">Opens the UDP channel.</param>
@@ -21,6 +24,7 @@ public sealed class WebTransportProtocolHandler : IProtocolHandler
     public WebTransportProtocolHandler(IDatagramConnector connector, ITlsProvider tlsProvider)
         : this(DialerOf(connector, tlsProvider))
     {
+        dialsThroughProxy = connector is IProxyDatagramConnector;
     }
 
     private static Func<WebTransportRequest, ITransferEvents, CancellationToken, ValueTask<IMultiplexedConnection>> DialerOf(IDatagramConnector connector, ITlsProvider tlsProvider)
@@ -67,8 +71,24 @@ public sealed class WebTransportProtocolHandler : IProtocolHandler
         }
     }
 
+    /// <summary>
+    /// Fails a transfer whose proxy the dial would bypass: a proxy is selected (<c>-x</c>, <c>ALL_PROXY</c>) and the
+    /// datagram connector does not itself reach targets through one (<c>--masque</c>), so the QUIC connection would go
+    /// straight to the server (EXT-153, ADR-1546).
+    /// </summary>
+    /// <param name="context">The transfer.</param>
+    /// <exception cref="WebTransportException">The dial would bypass the proxy (exit 97).</exception>
+    private void RequireProxyReachable(ITransferContext context)
+    {
+        if (context.Proxy is { } proxy && !dialsThroughProxy)
+        {
+            throw new WebTransportException(CurlExitCode.Proxy, $"webtransport:// cannot go through the proxy {proxy.Host}:{proxy.Port}: WebTransport runs over QUIC on UDP, which reaches a proxy only through --masque; give --masque, or --noproxy to connect directly");
+        }
+    }
+
     private async ValueTask<TransferResult> TransferAsync(ITransferContext context)
     {
+        RequireProxyReachable(context);
         ReadOnlyMemory<byte>? body = context.PostData;
         if (body is null && context.Upload is { } upload)
         {

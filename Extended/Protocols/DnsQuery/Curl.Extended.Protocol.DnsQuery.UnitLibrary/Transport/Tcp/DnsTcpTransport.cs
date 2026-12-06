@@ -19,7 +19,7 @@ internal sealed class DnsTcpTransport(IConnector connector) : IDnsQueryTransport
     /// <inheritdoc />
     public async ValueTask<byte[]> ExchangeAsync(string host, int port, byte[] query, ITransferContext context)
     {
-        ConnectResult connect = await connector.ConnectAsync(new ConnectTarget(host, port, UseTls: false), context.CancellationToken).ConfigureAwait(false);
+        ConnectResult connect = await connector.ConnectAsync(new ConnectTarget(host, port, UseTls: false) { Proxy = context.Proxy }, context.CancellationToken).ConfigureAwait(false);
         if (connect.Connection is not { } connection)
         {
             throw new DnsQueryException(connect.ExitCode, connect.ErrorMessage!);

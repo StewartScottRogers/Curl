@@ -47,4 +47,40 @@ internal static class DnsQueryTransportSelection
             Https => new DnsHttpsTransport(services.Connector, services.TlsProvider),
             _ => throw new DnsQueryException(CurlExitCode.FailedInit, $"--dns-transport {name} names no transport; give one of {string.Join(", ", Names)}"),
         };
+
+    /// <summary>
+    /// Gives the transport a name names for a transfer, so that a query never bypasses the transfer's proxy (EXT-153,
+    /// ADR-1546): with no proxy, or with a datagram connector that itself reaches every target through a proxy
+    /// (<c>--masque</c>), the named transport; otherwise the TCP-based transports tunnel through the proxy, UDP queries
+    /// over TCP through it (RFC 7766 section 5), and DNS over QUIC, which has no TCP form, is refused.
+    /// </summary>
+    /// <param name="name">The name, in either case.</param>
+    /// <param name="services">Curl's connection services.</param>
+    /// <param name="context">The transfer, whose proxy decides the route.</param>
+    /// <returns>The transport.</returns>
+    /// <exception cref="DnsQueryException">
+    /// No transport has that name (exit 2), or <c>--dns-transport quic</c> was asked for through a proxy (exit 97).
+    /// </exception>
+    public static IDnsQueryTransport TransportFor(string name, ProtocolHandlerServices services, ITransferContext context)
+    {
+        IDnsQueryTransport transport = TransportOf(name, services);
+        if (context.Proxy is not { } proxy || services.DatagramConnector is IProxyDatagramConnector)
+        {
+            return transport;
+        }
+
+        return transport switch
+        {
+            DnsUdpTransport => QueriesOverTcpThroughProxy(services, context, proxy),
+            DnsQuicTransport => throw new DnsQueryException(CurlExitCode.Proxy, $"dns:// over QUIC cannot go through the proxy {proxy.Host}:{proxy.Port}: QUIC runs over UDP, which reaches a proxy only through --masque; give --masque, another --dns-transport, or --noproxy to connect directly"),
+            _ => transport,
+        };
+    }
+
+    /// <summary>Gives the TCP transport for a UDP query through <paramref name="proxy" />, saying so under <c>-v</c>.</summary>
+    private static DnsTcpTransport QueriesOverTcpThroughProxy(ProtocolHandlerServices services, ITransferContext context, ProxyEndpoint proxy)
+    {
+        context.Events.ReportInfo($"dns:// over UDP cannot go through the proxy {proxy.Host}:{proxy.Port}; querying over TCP through it");
+        return new DnsTcpTransport(services.Connector);
+    }
 }

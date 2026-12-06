@@ -31,7 +31,7 @@ internal sealed class DnsHttpsTransport(IConnector connector, ITlsProvider tlsPr
     public async ValueTask<byte[]> ExchangeAsync(string host, int port, byte[] query, ITransferContext context)
     {
         byte[] padded = DnsEdnsPadding.Pad(query);
-        ConnectResult tcp = await connector.ConnectAsync(new ConnectTarget(host, port, UseTls: false), context.CancellationToken).ConfigureAwait(false);
+        ConnectResult tcp = await connector.ConnectAsync(new ConnectTarget(host, port, UseTls: false) { Proxy = context.Proxy }, context.CancellationToken).ConfigureAwait(false);
         if (tcp.Connection is not { } plaintext)
         {
             throw new DnsQueryException(tcp.ExitCode, tcp.ErrorMessage!);

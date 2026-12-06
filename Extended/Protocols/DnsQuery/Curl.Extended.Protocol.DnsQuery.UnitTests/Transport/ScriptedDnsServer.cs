@@ -34,6 +34,9 @@ internal sealed class ScriptedDnsServer(Func<int, byte[], IEnumerable<byte[]>> u
     /// <summary>Gets the host and port of each UDP open and TCP connect, in order, with the transport's name.</summary>
     public List<(string Transport, string Host, int Port)> Opened { get; } = [];
 
+    /// <summary>Gets the proxy each TCP connect was asked to tunnel through, in order, or <see langword="null" /> for a direct one.</summary>
+    public List<ProxyEndpoint?> ConnectProxies { get; } = [];
+
     /// <summary>Gets how many of the UDP channels and TCP connections opened were disposed.</summary>
     public int Disposed { get; private set; }
 
@@ -48,6 +51,7 @@ internal sealed class ScriptedDnsServer(Func<int, byte[], IEnumerable<byte[]>> u
     public ValueTask<ConnectResult> ConnectAsync(ConnectTarget target, CancellationToken cancellationToken)
     {
         Opened.Add(("tcp", target.Host, target.Port));
+        ConnectProxies.Add(target.Proxy);
         return ValueTask.FromResult(ConnectFailure ?? ConnectResult.Connected(new Connection(this)));
     }
 
