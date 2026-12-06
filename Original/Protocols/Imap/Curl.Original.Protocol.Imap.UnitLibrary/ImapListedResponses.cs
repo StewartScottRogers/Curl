@@ -33,13 +33,7 @@ internal static class ImapListedResponses
     /// <returns>Whether an untagged line is written.</returns>
     public static Func<string, bool> CustomWanted(string customCommand)
     {
-        string[] parts = customCommand.Split(' ', 2);
-        string name = parts[0];
-        if (IsFetchListing(name, parts.Length > 1 ? " " + parts[1] : null))
-        {
-            return static _ => false;
-        }
-
+        string name = customCommand.Split(' ', 2)[0];
         if (CommandsWritingEveryResponse.Contains(name))
         {
             return static _ => true;
@@ -48,38 +42,6 @@ internal static class ImapListedResponses
         bool isStore = name.Equals("STORE", StringComparison.OrdinalIgnoreCase);
         return line => ImapSession.IsUntaggedResponse(line, name)
             || (isStore && ImapSession.IsUntaggedResponse(line, "FETCH"));
-    }
-
-    /// <summary>
-    /// Whether the <c>-X</c> command is curl 8.23.0's <c>is_custom_fetch_listing</c>: a
-    /// <c>FETCH</c>, or a <c>UID FETCH</c>, whose sequence set is digits (possibly none) then
-    /// <c>:</c> or <c>,</c>. Its untagged responses are then written nowhere.
-    /// </summary>
-    /// <param name="name">The command's first word.</param>
-    /// <param name="parameters">The rest of the command with its leading space, or <see langword="null" />.</param>
-    private static bool IsFetchListing(string name, string? parameters)
-    {
-        if (parameters is null)
-        {
-            return false;
-        }
-
-        if (name.Equals("FETCH", StringComparison.OrdinalIgnoreCase))
-        {
-            return IsSequenceSetListing(parameters);
-        }
-
-        return name.Equals("UID", StringComparison.OrdinalIgnoreCase)
-            && parameters.StartsWith(" FETCH ", StringComparison.OrdinalIgnoreCase)
-            && IsSequenceSetListing(parameters[6..]);
-    }
-
-    /// <summary>After its leading space: digits that are not the end of the text, then <c>:</c> or <c>,</c>.</summary>
-    private static bool IsSequenceSetListing(string parameters)
-    {
-        ReadOnlySpan<char> afterSpace = parameters.AsSpan(1);
-        int digits = afterSpace.IndexOfAnyExceptInRange('0', '9');
-        return digits >= 0 && afterSpace[digits] is ':' or ',';
     }
 
     /// <summary>
