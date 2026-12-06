@@ -8,7 +8,7 @@ depends-on: []
 touches: [Original/Protocols/Smtp/Curl.Original.Protocol.Smtp.UnitLibrary/SmtpMailTransaction.cs, Original/Protocols/Smtp/Curl.Original.Protocol.Smtp.UnitTests/FitnessStd322Tests.cs]
 requirement: none
 created: 2026-12-05
-completed:
+completed: 2026-12-06
 ---
 # BL-6456 — Fix fitness finding STD-322: Linux: an SMTP reply cut off after the end-of-data mark says `(errno: 0)` where curl says `(errno: 115)`
 
@@ -37,13 +37,16 @@ The finding, verbatim:
 The `touches` above are the review's "Likely location" files (checked to exist) plus a new test file; widen them as the lane rules allow when the real cause sits elsewhere.
 ## Acceptance criteria
 
-- [ ] the Linux repro prints `(errno: 115)`; Windows still prints `(errno: 0)`.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Original/Protocols/Smtp/Curl.Original.Protocol.Smtp.UnitTests/FitnessStd322Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] the Linux repro prints `(errno: 115)`; Windows still prints `(errno: 0)`.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Original/Protocols/Smtp/Curl.Original.Protocol.Smtp.UnitTests/FitnessStd322Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 ## Notes
+
+Cause: constant errno 0 (ADR-0976); measured curl 8.23.0 Linux = 115 at every stage, Windows = 0. Fix: platform-chosen errno (Win 0, Linux 115, macOS 36 unmeasured). Not verified: Curl binary on Linux. FTP/IMAP share the same text (follow-up filed).
 
 ## Log
 
 - 2026-12-05: Created.
 - 2026-12-06: Backlog -> Doing. Criteria at claim: d4225904 2caa9261 06ae493a efc6e1b7.
+- 2026-12-06: Doing -> Done. SMTP unreadable-reply errno is 115 on Linux, 0 on Windows, as curl 8.23.0

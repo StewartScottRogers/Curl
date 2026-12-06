@@ -206,7 +206,7 @@ public sealed class SmtpProtocolHandlerUploadTests
 
         Diagnostics.Diff("sent", "EHLO dom\r\nMAIL FROM:<a@b>\r\n", run.Sent);
         Assert.AreEqual("EHLO dom\r\nMAIL FROM:<a@b>\r\n", run.Sent);
-        AssertResult(run.Result, CurlExitCode.RecvError, "response reading failed (errno: 0)", 250, 0);
+        AssertResult(run.Result, CurlExitCode.RecvError, SmtpSessionMessages.ResponseReadingFailed, 250, 0);
     }
 
     [TestMethod]

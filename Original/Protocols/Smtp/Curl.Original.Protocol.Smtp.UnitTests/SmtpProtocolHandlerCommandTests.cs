@@ -352,7 +352,7 @@ public sealed class SmtpProtocolHandlerCommandTests
         Assert.AreEqual(Ehlo + "NOOP\r\n", run.Sent);
         Diagnostics.Diff("output", "250-a\r\n", run.Output);
         Assert.AreEqual("250-a\r\n", run.Output);
-        AssertResult(run.Result, CurlExitCode.RecvError, "response reading failed (errno: 0)", 250, 7);
+        AssertResult(run.Result, CurlExitCode.RecvError, SmtpSessionMessages.ResponseReadingFailed, 250, 7);
     }
 
     [TestMethod]
