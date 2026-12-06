@@ -13,7 +13,7 @@ namespace Curl.Extended.Protocol.DnsQuery.Client;
 /// (RFC 1035 section 4.1), sends it over the transport <c>--dns-transport</c> names (UDP by default), decodes the answer
 /// and writes it as dig-like text, or as one line of JSON under <c>--dns-json</c>. A URL naming no server queries the
 /// system's first DNS server. Through a proxy (<c>-x</c>, <c>ALL_PROXY</c>) the query never goes straight to the server:
-/// the TCP-based transports tunnel through it, UDP and QUIC go in a CONNECT-UDP tunnel through an HTTP proxy (RFC 9298, BL-6468), and through a SOCKS proxy a UDP query goes over TCP (ADR-1546). Any response code, NXDOMAIN included, is written and ends with exit 0, as dig does.
+/// the TCP-based transports tunnel through it, UDP and QUIC go in a CONNECT-UDP tunnel through an HTTP proxy (RFC 9298, BL-6468), through a SOCKS5 proxy's UDP relay (RFC 1928 section 7, BL-6469), and through a SOCKS4 proxy a UDP query goes over TCP (ADR-1546). Any response code, NXDOMAIN included, is written and ends with exit 0, as dig does.
 /// </summary>
 /// <param name="services">Curl's connection services, which the transports open their connections through.</param>
 /// <param name="systemDnsServers">Lists the system's DNS servers.</param>

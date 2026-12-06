@@ -17,14 +17,15 @@ namespace Curl.Extended.Protocol.Coap.Client;
 /// as a header line before the payload, and <c>-v</c> reports it. Under <c>--coap-observe</c> the request
 /// registers an observation and the handler writes each notification (RFC 7641, ADR-1064).
 /// <c>coaps://</c> runs the same requests over DTLS 1.2 to port 5684 (RFC 7252 section 9.1, ADR-1042). Through an HTTP
-/// or HTTPS proxy (<c>-x</c>, <c>ALL_PROXY</c>) the datagrams go in a CONNECT-UDP tunnel (RFC 9298, BL-6468); through a
-/// SOCKS proxy without <c>--masque</c> the transfer is refused with exit 97 and sends nothing (ADR-1546).
+/// or HTTPS proxy (<c>-x</c>, <c>ALL_PROXY</c>) the datagrams go in a CONNECT-UDP tunnel (RFC 9298, BL-6468), through a
+/// SOCKS5 proxy through its UDP relay (RFC 1928 section 7, BL-6469); through a SOCKS4 proxy without <c>--masque</c> the
+/// transfer is refused with exit 97 and sends nothing (ADR-1546).
 /// </summary>
 /// <param name="connector">Opens the datagram channel to the server.</param>
 /// <param name="randomBytes">Gives the given number of random bytes, for the Message ID, the token and the timeout's random factor.</param>
 /// <param name="tlsProvider">Verifies a <c>coaps://</c> server's certificate chain under curl's trust settings.</param>
 /// <param name="tunnelConnector">
-/// curl's connector, which opens the CONNECT-UDP tunnel through an HTTP or HTTPS proxy; <see langword="null" /> for none,
+/// curl's connector, which opens the CONNECT-UDP tunnel through an HTTP or HTTPS proxy and the UDP relay through a SOCKS5 one; <see langword="null" /> for none,
 /// and every proxied transfer is then refused.
 /// </param>
 internal sealed class CoapProtocolHandler(IDatagramConnector connector, Func<int, byte[]> randomBytes, ITlsProvider tlsProvider, IConnector? tunnelConnector = null) : IProtocolHandler
@@ -62,7 +63,7 @@ internal sealed class CoapProtocolHandler(IDatagramConnector connector, Func<int
 
     /// <summary>
     /// Gives the failure for a transfer whose proxy the datagram connector would bypass: a proxy is selected
-    /// (<c>-x</c>, <c>ALL_PROXY</c>) and the routed connector does not reach targets through one (a SOCKS proxy without
+    /// (<c>-x</c>, <c>ALL_PROXY</c>) and the routed connector does not reach targets through one (a SOCKS4 proxy without
     /// <c>--masque</c>), so the request would go straight to the server (EXT-153, ADR-1546). Otherwise <see langword="null" />.
     /// </summary>
     /// <param name="context">The transfer.</param>
@@ -70,7 +71,7 @@ internal sealed class CoapProtocolHandler(IDatagramConnector connector, Func<int
     /// <returns>Exit 97 naming the scheme and the proxy, or <see langword="null" />.</returns>
     private static TransferResult? ProxyRefusal(ITransferContext context, IDatagramConnector routed) =>
         context.Proxy is { } proxy && routed is not IProxyDatagramConnector
-            ? TransferResult.Failure(CurlExitCode.Proxy, $"{context.Url.Scheme}:// cannot go through the proxy {proxy.Host}:{proxy.Port}: CoAP runs over UDP, which reaches a proxy only through an HTTP proxy's CONNECT-UDP or --masque; give an HTTP proxy, --masque, or --noproxy to connect directly")
+            ? TransferResult.Failure(CurlExitCode.Proxy, $"{context.Url.Scheme}:// cannot go through the proxy {proxy.Host}:{proxy.Port}: CoAP runs over UDP, which reaches a proxy only through an HTTP proxy's CONNECT-UDP, a SOCKS5 proxy's UDP ASSOCIATE or --masque; give an HTTP or SOCKS5 proxy, --masque, or --noproxy to connect directly")
             : null;
 
     private async ValueTask<TransferResult> TransferAsync(ITransferContext context)

@@ -6,7 +6,8 @@ namespace Curl.Extended.Protocol.Coap.Client;
 
 /// <summary>
 /// Checks that a CoAP transfer never bypasses the proxy it was given (EXT-153, ADR-1546): through an HTTP or HTTPS
-/// proxy its datagrams go in a CONNECT-UDP tunnel curl's connector opens (RFC 9298, BL-6468); through a SOCKS proxy, or
+/// proxy its datagrams go in a CONNECT-UDP tunnel curl's connector opens (RFC 9298, BL-6468), through a SOCKS5 proxy in
+/// its UDP relay (RFC 1928 section 7, BL-6469); through a SOCKS4 proxy, or
 /// with no connector to open the tunnel, it fails with exit 97 before opening any channel; and through a datagram
 /// connector that itself reaches targets through a proxy (<c>--masque</c>) it goes on.
 /// </summary>
@@ -15,24 +16,42 @@ public sealed class CoapProxyRefusalTests
 {
     private static readonly ProxyEndpoint Proxy = new(ProxyKind.Http, "127.0.0.1", 27605, null);
 
-    private static readonly ProxyEndpoint SocksProxy = new(ProxyKind.Socks5, "127.0.0.1", 27605, null);
+    private static readonly ProxyEndpoint Socks4Proxy = new(ProxyKind.Socks4, "127.0.0.1", 27605, null);
 
     [TestMethod]
     [DataRow("coap://127.0.0.1:27683/", "coap")]
     [DataRow("coaps://127.0.0.1/", "coaps")]
-    public async Task ExecuteAsync_ThroughASocksProxyWithoutMasque_FailsWithExit97AndOpensNothing(string url, string scheme)
+    public async Task ExecuteAsync_ThroughASocks4ProxyWithoutMasque_FailsWithExit97AndOpensNothing(string url, string scheme)
     {
         var connector = new ScriptedDatagramConnector(DatagramOpenResult.Failed(CurlExitCode.CouldntConnect, "unused"));
         var tunnels = new TunnelOpeningConnector(DatagramOpenResult.Failed(CurlExitCode.CouldntConnect, "unused"));
 
-        TransferResult result = await new CoapProtocolHandler(connector, length => new byte[length], null!, tunnels).ExecuteAsync(Context(url, SocksProxy));
+        TransferResult result = await new CoapProtocolHandler(connector, length => new byte[length], null!, tunnels).ExecuteAsync(Context(url, Socks4Proxy));
 
         Assert.AreEqual(CurlExitCode.Proxy, result.ExitCode);
-        Assert.AreEqual($"{scheme}:// cannot go through the proxy 127.0.0.1:27605: CoAP runs over UDP, which reaches a proxy only through an HTTP proxy's CONNECT-UDP or --masque; give an HTTP proxy, --masque, or --noproxy to connect directly", result.ErrorMessage);
+        Assert.AreEqual($"{scheme}:// cannot go through the proxy 127.0.0.1:27605: CoAP runs over UDP, which reaches a proxy only through an HTTP proxy's CONNECT-UDP, a SOCKS5 proxy's UDP ASSOCIATE or --masque; give an HTTP or SOCKS5 proxy, --masque, or --noproxy to connect directly", result.ErrorMessage);
         Assert.IsEmpty(connector.Opened);
         Assert.IsEmpty(tunnels.Targets);
     }
 
+    [TestMethod]
+    [DataRow(ProxyKind.Socks5)]
+    [DataRow(ProxyKind.Socks5Hostname)]
+    public async Task ExecuteAsync_ThroughASocks5Proxy_OpensItsUdpRelayToTheServerAndNoDirectChannel(ProxyKind kind)
+    {
+        var socks5 = Proxy with { Kind = kind };
+        var connector = new ScriptedDatagramConnector(DatagramOpenResult.Failed(CurlExitCode.CouldntConnect, "unused"));
+        var tunnels = new TunnelOpeningConnector(DatagramOpenResult.Failed(CurlExitCode.Proxy, "cannot complete SOCKS5 connection to 127.0.0.1. (2)"));
+
+        TransferResult result = await new CoapProtocolHandler(connector, length => new byte[length], null!, tunnels).ExecuteAsync(Context("coap://127.0.0.1:27683/", socks5));
+
+        Assert.AreEqual(CurlExitCode.Proxy, result.ExitCode);
+        Assert.AreEqual("cannot complete SOCKS5 connection to 127.0.0.1. (2)", result.ErrorMessage);
+        Assert.IsEmpty(connector.Opened);
+        ConnectTarget target = tunnels.Targets.Single();
+        Assert.AreEqual(("127.0.0.1", 27683), (target.Host, target.Port));
+        Assert.AreSame(socks5, target.Proxy);
+    }
     [TestMethod]
     public async Task ExecuteAsync_ThroughAnHttpProxyWithNoTunnelConnector_FailsWithExit97AndOpensNothing()
     {

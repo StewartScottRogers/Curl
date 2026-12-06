@@ -10,7 +10,8 @@ namespace Curl.Extended.Protocol.WebTransport;
 /// WebTransport session at <c>https://host[:port]/path</c>, sends the <c>-d</c> data on a bidirectional
 /// stream (the default, <c>wt=bidi</c>), a unidirectional stream (<c>wt=uni</c>) or in a datagram
 /// (<c>wt=datagram</c>), and writes the server's answer. Through an HTTP or HTTPS proxy (<c>-x</c>, <c>ALL_PROXY</c>) QUIC
-/// runs in a CONNECT-UDP tunnel (RFC 9298, BL-6468); through a SOCKS proxy without <c>--masque</c> the transfer is refused
+/// runs in a CONNECT-UDP tunnel (RFC 9298, BL-6468), through a SOCKS5 proxy through its UDP relay (RFC 1928 section 7,
+/// BL-6469); through a SOCKS4 proxy without <c>--masque</c> the transfer is refused
 /// with exit 97 and nothing is sent (ADR-1546).
 /// </summary>
 public sealed class WebTransportProtocolHandler : IProtocolHandler
@@ -22,7 +23,7 @@ public sealed class WebTransportProtocolHandler : IProtocolHandler
     /// <param name="connector">Opens the UDP channel.</param>
     /// <param name="tlsProvider">Judges the server's certificate chain.</param>
     /// <param name="tunnelConnector">
-    /// curl's connector, which opens the CONNECT-UDP tunnel through an HTTP or HTTPS proxy; <see langword="null" />, the
+    /// curl's connector, which opens the CONNECT-UDP tunnel through an HTTP or HTTPS proxy and the UDP relay through a SOCKS5 one; <see langword="null" />, the
     /// default, for none, and every proxied transfer is then refused.
     /// </param>
     public WebTransportProtocolHandler(IDatagramConnector connector, ITlsProvider tlsProvider, IConnector? tunnelConnector = null) =>
@@ -82,14 +83,14 @@ public sealed class WebTransportProtocolHandler : IProtocolHandler
 
     /// <summary>
     /// Gives the dial for a transfer, or fails one whose proxy the dial would bypass: a proxy is selected (<c>-x</c>,
-    /// <c>ALL_PROXY</c>) and the routed datagram connector does not reach targets through one (a SOCKS proxy without
+    /// <c>ALL_PROXY</c>) and the routed datagram connector does not reach targets through one (a SOCKS4 proxy without
     /// <c>--masque</c>), so the QUIC connection would go straight to the server (EXT-153, ADR-1546).
     /// </summary>
     /// <param name="context">The transfer.</param>
     /// <returns>The dial.</returns>
     /// <exception cref="WebTransportException">The dial would bypass the proxy (exit 97).</exception>
     private Func<WebTransportRequest, ITransferEvents, CancellationToken, ValueTask<IMultiplexedConnection>> DialReachingProxyOf(ITransferContext context) =>
-        dialFor(context) ?? throw new WebTransportException(CurlExitCode.Proxy, $"webtransport:// cannot go through the proxy {context.Proxy!.Host}:{context.Proxy.Port}: WebTransport runs over QUIC on UDP, which reaches a proxy only through an HTTP proxy's CONNECT-UDP or --masque; give an HTTP proxy, --masque, or --noproxy to connect directly");
+        dialFor(context) ?? throw new WebTransportException(CurlExitCode.Proxy, $"webtransport:// cannot go through the proxy {context.Proxy!.Host}:{context.Proxy.Port}: WebTransport runs over QUIC on UDP, which reaches a proxy only through an HTTP proxy's CONNECT-UDP, a SOCKS5 proxy's UDP ASSOCIATE or --masque; give an HTTP or SOCKS5 proxy, --masque, or --noproxy to connect directly");
 
     private async ValueTask<TransferResult> TransferAsync(ITransferContext context)
     {
