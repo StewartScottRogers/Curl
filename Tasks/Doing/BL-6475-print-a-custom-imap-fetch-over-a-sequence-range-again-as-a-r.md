@@ -35,3 +35,4 @@ Decision (Decided by Claude under Stewart's delegation, at the request of Surly'
 ## Log
 
 - 2026-12-06: Created.
+- 2026-12-06: Backlog -> Doing. Criteria at claim: 9cb18209 51e143f0 09af1d3c 94e0e6d6 58c5af44.
