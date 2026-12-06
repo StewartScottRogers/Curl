@@ -152,9 +152,12 @@ internal sealed class QuicPacketNumberSpace(QuicPacketType packetType) : IDispos
     }
 
     /// <summary>
-    /// Takes the frames for the next packet: the ACK when one is due, the queued frames, then
-    /// lost CRYPTO ranges, new CRYPTO bytes and the <see cref="Streams" />' frames as far as
-    /// what is left of <paramref name="payloadRoom" /> allows, and reserves its packet number.
+    /// Takes the frames for the next packet: the ACK when one is due, then the queued frames
+    /// (a queued STREAM frame split where the room runs out), lost CRYPTO ranges, new CRYPTO
+    /// bytes and the <see cref="Streams" />' frames as far as what is left of
+    /// <paramref name="payloadRoom" /> allows, and reserves its packet number. Only a queued
+    /// frame other than STREAM that is longer than a packet with nothing else in it goes past
+    /// <paramref name="payloadRoom" />.
     /// </summary>
     /// <param name="payloadRoom">The most bytes the packet's frames may take.</param>
     /// <param name="now">The time now, which sets the ACK Delay.</param>
@@ -168,9 +171,7 @@ internal sealed class QuicPacketNumberSpace(QuicPacketType packetType) : IDispos
             acknowledgementDue = false;
         }
 
-        frames.AddRange(pendingFrames);
-        pendingFrames.Clear();
-        var room = payloadRoom - QuicFrameCodec.Encode(frames).Length;
+        var room = TakeQueuedFrames(frames, payloadRoom - QuicFrameCodec.Encode(frames).Length);
         room = TakeLostCrypto(frames, room);
         var cryptoLength = Math.Min(room - CryptoFrameOverhead, cryptoSent.WrittenCount - cryptoQueuedFrom);
         if (cryptoLength > 0)
@@ -212,6 +213,48 @@ internal sealed class QuicPacketNumberSpace(QuicPacketType packetType) : IDispos
     }
 
     private QuicCryptoFrame CryptoFrame(int offset, int length) => new((ulong)offset, cryptoSent.WrittenMemory.Slice(offset, length).ToArray());
+
+    // Queued frames go in order while they fit. The first that does not waits for the next
+    // packet, and so does everything after it, except that a STREAM frame is split: the
+    // bytes that fit go now and the rest waits (RFC 9000 section 13.3 resends data, not
+    // frames). A frame other than STREAM that does not fit even in a packet with nothing
+    // else in it goes whole, so it never waits for ever. Returns the room left.
+    private int TakeQueuedFrames(List<QuicFrame> frames, int room)
+    {
+        var taken = 0;
+        while (taken < pendingFrames.Count)
+        {
+            var frame = pendingFrames[taken];
+            var length = QuicFrameCodec.Encode([frame]).Length;
+            if (length > room && (frames.Count > 0 || frame is QuicStreamFrame))
+            {
+                break;
+            }
+
+            frames.Add(frame);
+            room -= length;
+            taken++;
+        }
+
+        pendingFrames.RemoveRange(0, taken);
+        return TakeStreamFrameHead(frames, room);
+    }
+
+    // A queued STREAM frame too long for the room left sends the bytes that fit, with a
+    // Length field and no FIN, and leaves the rest, FIN and all, first in the queue.
+    private int TakeStreamFrameHead(List<QuicFrame> frames, int room)
+    {
+        if (pendingFrames.Count == 0 || pendingFrames[0] is not QuicStreamFrame stream || room <= QuicStreamSet.StreamFrameOverhead)
+        {
+            return room;
+        }
+
+        var length = room - QuicStreamSet.StreamFrameOverhead;
+        QuicStreamFrame head = stream with { Data = stream.Data[..length], IsFin = false, HasLength = true };
+        frames.Add(head);
+        pendingFrames[0] = stream with { Offset = stream.Offset + (ulong)length, Data = stream.Data[length..] };
+        return room - QuicFrameCodec.Encode([head]).Length;
+    }
 
     // Lost CRYPTO ranges go first, split where the packet runs out of room; returns the room left.
     private int TakeLostCrypto(List<QuicFrame> frames, int room)
