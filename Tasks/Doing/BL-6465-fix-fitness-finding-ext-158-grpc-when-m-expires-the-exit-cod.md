@@ -53,3 +53,4 @@ Not verified: the first criterion (the podinfo loop printing `28 28 28 28 28 28`
 - 2026-12-05: Created.
 - 2026-12-06: Backlog -> Doing. Criteria at claim: 5a470a68 5d1556ac 06ae493a efc6e1b7.
 - 2026-12-06: Doing -> Blocked. fix and tests pushed; the podinfo loop (criterion 1) could not be run here, needs a real gRPC server to confirm 28 x6
+- 2026-12-06: Blocked -> Doing. Criteria at claim: 5a470a68 5d1556ac 06ae493a efc6e1b7.
