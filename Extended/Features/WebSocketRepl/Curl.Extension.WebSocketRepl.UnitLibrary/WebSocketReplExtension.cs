@@ -3,6 +3,7 @@ using Curl.Extension.Abstractions.Description;
 using Curl.Extension.Abstractions.Transfer;
 using Curl.Extension.WebSocketRepl.Session;
 using Curl.Extension.WebSocketRepl.Transfer;
+using System.Text;
 using Curl.WebSocket;
 
 namespace Curl.Extension.WebSocketRepl;
@@ -16,7 +17,19 @@ namespace Curl.Extension.WebSocketRepl;
 public static class WebSocketReplExtension
 {
     // The process has one standard input, so every hook shares its pending line, across --next groups too.
-    private static readonly Lazy<WebSocketReplLineReader> StandardInputLines = new(() => new(Console.In));
+    private static readonly Lazy<WebSocketReplLineReader> StandardInputLines = new(() => new(Utf8ReaderOver(Console.OpenStandardInput())));
+
+    /// <summary>
+    /// Reads <paramref name="input" /> as UTF-8 whatever the console code page is, because a text frame carries UTF-8 (RFC 6455 section 5.6)
+    /// and <c>Console.In</c> would decode redirected input in <c>Console.InputEncoding</c>.
+    /// </summary>
+    /// <param name="input">The raw standard input bytes.</param>
+    /// <returns>A reader that decodes the bytes as UTF-8, with no byte order mark expected.</returns>
+    public static TextReader Utf8ReaderOver(Stream input)
+    {
+        ArgumentNullException.ThrowIfNull(input);
+        return new StreamReader(input, new UTF8Encoding(false), false);
+    }
 
     /// <summary>Gets the <c>--ws-repl</c> flag.</summary>
     public static ExtensionOption Option { get; } = new(
