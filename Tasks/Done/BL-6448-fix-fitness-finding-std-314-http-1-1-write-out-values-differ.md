@@ -8,7 +8,7 @@ depends-on: []
 touches: [Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary]
 requirement: none
 created: 2026-12-05
-completed:
+completed: 2026-12-05
 ---
 # BL-6448 — Fix fitness finding STD-314: HTTP/1.1 write-out values differ for chunked trailers and for two malformed status responses
 
@@ -40,13 +40,20 @@ The finding, verbatim:
 The `touches` above are the review's "Likely location" files (checked to exist) plus a new test file; widen them as the lane rules allow when the real cause sits elsewhere.
 ## Acceptance criteria
 
-- [ ] the three repros print `[200 0 4 57 1]`, `[200 8 0 0 0]` and `[000 1 0 2 0]`.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): the fixed library's own `.UnitTests` project (it must not need `TestCategory=Integration`).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] the three repros print `[200 0 4 57 1]`, `[200 8 0 0 0]` and `[000 1 0 2 0]`.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): the fixed library's own `.UnitTests` project (it must not need `TestCategory=Integration`).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 ## Notes
 
+Cause, three parts in the HTTP/1.1 reader and report (measured with System32 curl 8.23.0 through Record-CurlExchange.ps1; the default curl there is Git's 8.22, which gives 47 for (a)):
+- (a) `Report()` added only the head's bytes to `HeaderSize`; it now adds the chunked trailer lines (`body.TrailerBytes`) as well, which curl counts. `--raw` keeps none (its decoder keeps no trailers). This also corrected an existing test that pinned 72 for a 100 + chunked + trailer reply; curl 8.23.0 gives 86.
+- (b) `HttpLine.RefuseCarriageReturn` threw before the parsed status line was attached; `RefuseCarriageReturnAfter` in `HttpResponseHeadReader` now carries it, so `%{http_code}` is 200 with exit 8.
+- (c) the empty lines read before bytes refused as HTTP/0.9 were put in `HeadBytesBeforeFailure` but dropped from the report when no status line existed; `WithEmptyLinesBeforeHttp09Refusal` counts them (2).
+Rebuilt `Curl.Console` and ran the three repros: `[200 0 4 57 1]`, `[200 8 0 0 0]` (stderr `curl: (8) Carriage return found in header`), `[000 1 0 2 0]`.
+Not verified: Linux and byo-curl 8.23.0 (not run here); a one-byte-at-a-time arrival of (c) gives 0, since the CR alone already cannot begin `HTTP/`, how curl counts that was not measured. HTTP/2 and HTTP/3 trailers are not added to the header size.
 ## Log
 
 - 2026-12-05: Created.
 - 2026-12-05: Backlog -> Doing. Criteria at claim: 709c9e4e 16b9eb36 06ae493a efc6e1b7.
+- 2026-12-05: Doing -> Done. All three STD-314 repros match curl 8.23.0: trailers counted in size_header, code kept on bare-CR status, leading empty line counted.
