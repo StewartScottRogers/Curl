@@ -38,10 +38,15 @@ The `touches` above are the review's "Likely location" files (checked to exist) 
 ## Acceptance criteria
 
 - [ ] the mock repro prints `bind via ldap_win_bind Local Error` and the mock log shows the rootDSE reads before each of the two binds; the OpenDJ repro prints `Server Down`.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Original/Protocols/Ldap/Curl.Original.Protocol.Ldap.UnitTests/FitnessStd313Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Original/Protocols/Ldap/Curl.Original.Protocol.Ldap.UnitTests/FitnessStd313Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 ## Notes
+
+- Cause: Windows `--digest -u` went straight to the DIGEST-MD5 bind. Measured System32 curl 8.23.0 against a PowerShell loopback LDAP mock: two rootDSE reads (supportedCapabilities, supportedSASLMechanisms) before each bind, the whole sequence twice, `Local Error` for a qop=auth challenge, and with an auth-conf challenge the answer is sent and a refusal is retried the same way (Invalid Credentials).
+- Fix: LdapAuthenticatedBind.DigestWithRetryAsync; unanswerable challenge is Local Error (ADR-1302 amended); a close during the first attempt's reads is Timeout, during the second's Server Down (the existing logon-bind mapping).
+- NOT verified: the OpenDJ half (`Server Down`) - no OpenDJ here; the mapping is an inference from the finding's text. ADR-1302's OpenLDAP `Operations Error` could not be re-measured either; the mock gives Local Error. Criterion 1 is left unticked for that reason. The built Curl was not run against the mock; the unit tests pin the wire bytes.
+- Quality: Measure-CodeQuality on Curl.Original.Protocol.Ldap.UnitLibrary, 0 failing members; Ldap.UnitTests 1009 passed.
 
 ## Log
 

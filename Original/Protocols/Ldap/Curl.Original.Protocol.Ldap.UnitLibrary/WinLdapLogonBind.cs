@@ -35,7 +35,7 @@ namespace Curl.Original.Protocol.Ldap;
 /// </remarks>
 internal static class WinLdapLogonBind
 {
-    private const string SupportedCapabilities = "supportedCapabilities";
+    internal const string SupportedCapabilities = "supportedCapabilities";
 
     internal const string SupportedSaslMechanisms = "supportedSASLMechanisms";
 

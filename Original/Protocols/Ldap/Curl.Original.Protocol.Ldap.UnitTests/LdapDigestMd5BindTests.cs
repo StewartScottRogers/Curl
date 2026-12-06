@@ -93,51 +93,51 @@ public sealed class LdapDigestMd5BindTests
 
     private const string PlainBindSuccess = "30 0c 02 01 01 61 07 0a 01 00 04 00 04 00";
 
-    private const string BindSuccess2 = "30 0c 02 01 02 61 07 0a 01 00 04 00 04 00";
-
-    private const string BindInvalidCredentials = "30 0c 02 01 01 61 07 0a 01 31 04 00 04 00";
-
     private const string SearchEntry = "30 0d 02 01 02 64 08 04 04 63 6e 3d 61 30 00";
 
     private const string SearchDone3 = "30 0c 02 01 02 65 07 0a 01 00 04 00 04 00";
 
-    private const string DigestSearchEntry = "30 0d 02 01 03 64 08 04 04 63 6e 3d 61 30 00";
+    private const string DigestSearchEntry = "30 0d 02 01 05 64 08 04 04 63 6e 3d 61 30 00";
 
-    private const string DigestSearchDone = "30 0c 02 01 03 65 07 0a 01 00 04 00 04 00";
+    private const string DigestSearchDone = "30 0c 02 01 05 65 07 0a 01 00 04 00 04 00";
+
+    private const string RootDseDone1 = "30 0c 02 01 01 65 07 0a 01 00 04 00 04 00";
+
+    private const string RootDseDone2 = "30 0c 02 01 02 65 07 0a 01 00 04 00 04 00";
 
     [TestMethod]
     public async Task ExecuteAsync_DigestAnsweredWithPlainSuccess_FailsWith38ProtocolErrorAndSendsNoSearch()
     {
-        (TransferResult result, byte[] sent, string output) = await RunAsync(HttpAuthSchemes.Digest, PlainBindSuccess, SearchEntry, SearchDone3);
+        (TransferResult result, byte[] sent, string output) = await RunAsync(HttpAuthSchemes.Digest, RootDseDone1, RootDseDone2, "30 0c 02 01 03 61 07 0a 01 00 04 00 04 00", SearchEntry, SearchDone3);
 
         Assert.AreEqual(TransferResult.Failure(CurlExitCode.LdapCannotBind, "LDAP local: bind via ldap_win_bind Protocol Error"), result);
-        Assert.IsFalse(sent.Contains((byte)0x63), "No SearchRequest (tag 0x63) may be sent.");
+        Assert.IsFalse(Encoding.ASCII.GetString(sent).Contains("dc=example", StringComparison.Ordinal), "No SearchRequest for the URL's base may be sent.");
         Assert.AreEqual(string.Empty, output);
     }
 
     [TestMethod]
     public async Task ExecuteAsync_DigestRefusedByTheServer_FailsWith38WithTheServersResult()
     {
-        (TransferResult result, _, _) = await RunAsync(HttpAuthSchemes.Digest, BindInvalidCredentials);
+        (TransferResult result, _, _) = await RunAsync(HttpAuthSchemes.Digest, RootDseDone1, RootDseDone2, "30 0c 02 01 03 61 07 0a 01 31 04 00 04 00", "30 0c 02 01 04 65 07 0a 01 00 04 00 04 00", "30 0c 02 01 05 65 07 0a 01 00 04 00 04 00", "30 0c 02 01 06 61 07 0a 01 31 04 00 04 00");
 
         Assert.AreEqual(TransferResult.Failure(CurlExitCode.LdapCannotBind, "LDAP local: bind via ldap_win_bind Invalid Credentials"), result);
     }
 
     [TestMethod]
-    public async Task ExecuteAsync_DigestChallengeOffersOnlyAuth_FailsWith38OperationsErrorAndSendsNoAnswerOrSearch()
+    public async Task ExecuteAsync_DigestChallengeOffersOnlyAuth_FailsWith38LocalErrorAndSendsNoAnswerOrSearch()
     {
-        (TransferResult result, byte[] sent, string output) = await RunAsync(HttpAuthSchemes.Digest, ChallengeReply(), BindSuccess2, DigestSearchEntry, DigestSearchDone);
+        (TransferResult result, byte[] sent, string output) = await RunAsync(HttpAuthSchemes.Digest, RootDseDone1, RootDseDone2, ChallengeReply(3), "30 0c 02 01 04 65 07 0a 01 00 04 00 04 00", "30 0c 02 01 05 65 07 0a 01 00 04 00 04 00", ChallengeReply(6));
 
-        Assert.AreEqual(TransferResult.Failure(CurlExitCode.LdapCannotBind, "LDAP local: bind via ldap_win_bind Operations Error"), result);
+        Assert.AreEqual(TransferResult.Failure(CurlExitCode.LdapCannotBind, "LDAP local: bind via ldap_win_bind Local Error"), result);
         Assert.IsFalse(Encoding.ASCII.GetString(sent).Contains("digest-uri", StringComparison.Ordinal), "No digest-response may be sent.");
-        Assert.IsFalse(sent.Contains((byte)0x63), "No SearchRequest (tag 0x63) may be sent.");
+        Assert.IsFalse(Encoding.ASCII.GetString(sent).Contains("dc=example", StringComparison.Ordinal), "No SearchRequest for the URL's base may be sent.");
         Assert.AreEqual(string.Empty, output);
     }
 
     [TestMethod]
     public async Task ExecuteAsync_DigestOverLdapsChallengeOffersOnlyAuth_AnswersQopAuthAndReturnsTheEntry()
     {
-        (TransferResult result, byte[] sent, string output) = await RunAsync("ldaps", HttpAuthSchemes.Digest, ChallengeReply(), BindSuccess2, DigestSearchEntry, DigestSearchDone);
+        (TransferResult result, byte[] sent, string output) = await RunAsync("ldaps", HttpAuthSchemes.Digest, RootDseDone1, RootDseDone2, ChallengeReply(3), "30 0c 02 01 04 61 07 0a 01 00 04 00 04 00", DigestSearchEntry, DigestSearchDone);
 
         Assert.AreEqual(CurlExitCode.Ok, result.ExitCode);
         StringAssert.Contains(Encoding.ASCII.GetString(sent), "qop=auth,");
@@ -153,10 +153,10 @@ public sealed class LdapDigestMd5BindTests
         StringAssert.Contains(output, "cn=a");
     }
 
-    private static string ChallengeReply()
+    private static string ChallengeReply(int id)
     {
         byte[] creds = Encoding.ASCII.GetBytes("realm=\"r\",nonce=\"abc\",qop=\"auth\",charset=utf-8,algorithm=md5-sess");
-        return $"30 {(creds.Length + 14):x2} 02 01 01 61 {(creds.Length + 9):x2} 0a 01 0e 04 00 04 00 87 {creds.Length:x2} {Convert.ToHexString(creds)}";
+        return $"30 {(creds.Length + 14):x2} 02 01 {id:x2} 61 {(creds.Length + 9):x2} 0a 01 0e 04 00 04 00 87 {creds.Length:x2} {Convert.ToHexString(creds)}";
     }
 
     private static Task<(TransferResult Result, byte[] Sent, string Output)> RunAsync(HttpAuthSchemes schemes, params string[] replies) =>

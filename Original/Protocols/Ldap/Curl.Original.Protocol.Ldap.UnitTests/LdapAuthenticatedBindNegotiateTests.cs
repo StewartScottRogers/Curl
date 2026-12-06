@@ -68,7 +68,7 @@ public sealed partial class LdapAuthenticatedBindNegotiateTests
             Done(9),
             Challenge(10, "nonce=\"abc\",qop=\"auth\""));
 
-        Assert.AreEqual(TransferResult.Failure(CurlExitCode.LdapCannotBind, "LDAP local: bind via ldap_win_bind Operations Error"), result);
+        Assert.AreEqual(TransferResult.Failure(CurlExitCode.LdapCannotBind, "LDAP local: bind via ldap_win_bind Local Error"), result);
         Assert.AreEqual(2, CountOf(sent, "DIGEST-MD5"u8.ToArray()));
         Assert.AreEqual(0, CountOf(sent, "GSS-SPNEGO"u8.ToArray()));
         Assert.AreEqual(0, CountOf(sent, SicilyNegotiateTag));
