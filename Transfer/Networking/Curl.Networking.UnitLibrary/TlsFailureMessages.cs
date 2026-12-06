@@ -1063,11 +1063,6 @@ internal static class TlsFailureMessages
 
     internal static string SchannelCaCertificateFileChainError(X509ChainStatusFlags status)
     {
-        if (status.HasFlag(X509ChainStatusFlags.NotTimeValid))
-        {
-            return SchannelChainNotTimeValid;
-        }
-
         if (status.HasFlag(X509ChainStatusFlags.Revoked))
         {
             return SchannelChainRevoked;
@@ -1089,6 +1084,12 @@ internal static class TlsFailureMessages
         if (status.HasFlag(X509ChainStatusFlags.UntrustedRoot))
         {
             return SchannelCaCertificateFileAnchorsNothing;
+        }
+
+        // Out of date is named only once the chain is complete and its anchor trusted (STD-311).
+        if (status.HasFlag(X509ChainStatusFlags.NotTimeValid))
+        {
+            return SchannelChainNotTimeValid;
         }
 
         // curl checks the unknown or offline revocation status before the raw mask (BL-5103).
