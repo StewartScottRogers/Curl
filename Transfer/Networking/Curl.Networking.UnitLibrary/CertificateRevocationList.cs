@@ -133,6 +133,14 @@ internal sealed class CertificateRevocationList
     public bool CoversScopeOf(X509Certificate2 certificate, Uri distributionPoint) =>
         _scope.Covers(certificate, distributionPoint);
 
+    /// <summary>Returns whether the lists authority key identifier fits <paramref name="issuer" /> (see <see cref="RevocationListScope.AuthorityKeyFits" />).</summary>
+    /// <param name="issuer">The certificate the list is checked against.</param>
+    /// <returns><see langword="false" /> when the list names another key or certificate.</returns>
+    public bool AuthorityKeyFits(X509Certificate2 issuer) => _scope.AuthorityKeyFits(issuer);
+
+    /// <summary>Gets whether the list is a delta list, which OpenSSL leaves out of the lists it picks from.</summary>
+    public bool IsDelta => _scope.IsDelta;
+
     /// <summary>Gets whether the list is an indirect list, which OpenSSL never takes for its certificates' own issuer's.</summary>
     public bool IsIndirect => _scope.IsIndirect;
 

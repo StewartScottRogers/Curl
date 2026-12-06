@@ -117,7 +117,7 @@ internal sealed class CertificateRevocationListFile
     internal long? Refusal(X509Certificate2 certificate, X509Certificate2 issuer, DateTimeOffset now)
     {
         var distributionPoints = ServerCertificateVerification.CrlDistributionPointUris(certificate);
-        var list = BestListFor(certificate, distributionPoints, now);
+        var list = BestListFor(certificate, issuer, distributionPoints, now);
         if (list is null)
         {
             return OpenSslVerifyResult.UnableToGetCertificateRevocationList;
@@ -131,11 +131,12 @@ internal sealed class CertificateRevocationListFile
         return DateRefusal(list, now) ?? SignatureOrRevocationRefusal(list, certificate, issuer, distributionPoints);
     }
 
-    // OpenSSL's get_crl_sk: an indirect list is never a candidate; then no unhandled critical
+    // OpenSSL's get_crl_sk: an indirect list, a delta list and a list whose authority key identifier
+    // names another key than the issuer's are never candidates (STD-312); then no unhandled critical
     // extension, in scope, valid now and the newest thisUpdate win, in that order.
-    private CertificateRevocationList? BestListFor(X509Certificate2 certificate, IReadOnlyList<Uri> distributionPoints, DateTimeOffset now) =>
+    private CertificateRevocationList? BestListFor(X509Certificate2 certificate, X509Certificate2 issuer, IReadOnlyList<Uri> distributionPoints, DateTimeOffset now) =>
         ListsFromTheIssuerOf(certificate)
-            .Where(candidate => !candidate.IsIndirect)
+            .Where(candidate => !candidate.IsIndirect && !candidate.IsDelta && candidate.AuthorityKeyFits(issuer))
             .OrderByDescending(candidate => !candidate.HasUnhandledCriticalExtension)
             .ThenByDescending(candidate => candidate.CoversScopeOf(certificate, distributionPoints))
             .ThenByDescending(candidate => DateRefusal(candidate, now) is null)
