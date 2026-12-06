@@ -333,6 +333,7 @@ internal sealed partial class ServerCertificateVerification(TlsClientOptions opt
                 (CurlExitCode.PeerFailedVerification, UnableToGetLocalIssuerRefusal));
         }
         var stapled = StapledRevocationStatus(stapledResponse, chain, peerCertificates);
+        RememberStapleOf(chain, stapled);
         errors = WithoutUnavailableRevocationAGoodStapleAnswers(errors, chain, stapled);
         var anchoredErrors = WithTheNameCheckCurlRuns(
             WithoutChainErrorsCurlTolerates(errors, chain, anchorsBesideSystemStore), chain, targetHost);
