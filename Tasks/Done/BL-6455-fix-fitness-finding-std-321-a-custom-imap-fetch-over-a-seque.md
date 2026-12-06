@@ -43,7 +43,7 @@ The `touches` above are the review's "Likely location" files (checked to exist) 
 - [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 ## Notes
 
-Cause: curl 8.23.0 `imap_state_listsearch_resp` skips every untagged response, writing none, when `is_custom_fetch_listing` holds: `-X` is `FETCH`, or `UID FETCH`, whose first parameter is digits (possibly none, not ending the command) then `:` or `,`. Curl wrote them. Fixed in `ImapListedResponses.CustomWanted`. Read from curl-8_23_0 lib/imap.c. Measured on System32 curl 8.23.0 against `Record-CurlExchange.ps1 -Imap`: `FETCH 1:2`, `1,2`, `UID FETCH 1:*`, `fetch :1`, `FETCH 1:` print nothing; `FETCH 1`, `FETCH *`, `UID FETCH 1` print the lines. Not verified: Dovecot, Linux. No ADR: matches 8.23.0, no deviation.
+Cause: curl 8.23.0 `imap_state_listsearch_resp` skips every untagged response, writing none, when `is_custom_fetch_listing` holds: `-X` is `FETCH`, or `UID FETCH`, whose first parameter is digits (possibly none, not ending the command) then `:` or `,`. Curl wrote them. Fixed in `ImapListedResponses.CustomWanted`. Read from curl-8_23_0 lib/imap.c. Measured on System32 curl 8.23.0 against `Record-CurlExchange.ps1 -Imap`: `FETCH 1:2`, `1,2`, `UID FETCH 1:*`, `fetch :1`, `FETCH 1:` print nothing; `FETCH 1`, `FETCH *`, `UID FETCH 1` print the lines. Not verified: Dovecot, Linux. Superseded by BL-6475 / ADR-1549: Curl deliberately deviates from 8.23.0 and prints these lines again.
 
 ## Log
 

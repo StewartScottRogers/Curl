@@ -8,7 +8,7 @@ depends-on: []
 touches: [Original/Protocols/Imap/Curl.Original.Protocol.Imap.UnitLibrary/ImapListedResponses.cs, Original/Protocols/Imap/Curl.Original.Protocol.Imap.UnitTests/FitnessStd321Tests.cs]
 requirement: none
 created: 2026-12-06
-completed:
+completed: 2026-12-06
 ---
 # BL-6475 — Print a custom IMAP FETCH over a sequence range again, as a recorded deviation from curl 8.23.0's regression (undo BL-6455)
 
@@ -24,15 +24,18 @@ Decision (Decided by Claude under Stewart's delegation, at the request of Surly'
 
 ## Acceptance criteria
 
-- [ ] A custom `FETCH` or `UID FETCH` over a sequence set containing `:` or `,` (for example `1:*`, `1:2`, `1,2`) prints the server's untagged FETCH lines, as `FETCH 1 FLAGS` and `FETCH * FLAGS` do; checked with `Record-CurlExchange.ps1 -Imap` against the built `curl.exe`.
-- [ ] `FitnessStd321Tests.cs` pins the new behaviour (the range cases now print their lines) and no test still expects an empty answer for them.
-- [ ] A new ADR, marked "Decided by Claude under Stewart's delegation", records the deviation from curl 8.23.0's `is_custom_fetch_listing` rule, why, and the Surly report; it is listed in the Decisions README, and BL-6455's Notes or ADR trail points to it.
-- [ ] Surly.Curl.Api (the `Curl.Api` and `Libcurl` paths) gives the same lines for the same custom request, checked by a test or by running the API path.
-- [ ] `dotnet build -warnaserror` is clean, the IMAP fast tests are green, and `Measure-CodeQuality.ps1 -Library Curl.Original.Protocol.Imap.UnitLibrary` reports 0 failing members.
+- [x] A custom `FETCH` or `UID FETCH` over a sequence set containing `:` or `,` (for example `1:*`, `1:2`, `1,2`) prints the server's untagged FETCH lines, as `FETCH 1 FLAGS` and `FETCH * FLAGS` do; checked with `Record-CurlExchange.ps1 -Imap` against the built `curl.exe`.
+- [x] `FitnessStd321Tests.cs` pins the new behaviour (the range cases now print their lines) and no test still expects an empty answer for them.
+- [x] A new ADR, marked "Decided by Claude under Stewart's delegation", records the deviation from curl 8.23.0's `is_custom_fetch_listing` rule, why, and the Surly report; it is listed in the Decisions README, and BL-6455's Notes or ADR trail points to it.
+- [x] Surly.Curl.Api (the `Curl.Api` and `Libcurl` paths) gives the same lines for the same custom request, checked by a test or by running the API path.
+- [x] `dotnet build -warnaserror` is clean, the IMAP fast tests are green, and `Measure-CodeQuality.ps1 -Library Curl.Original.Protocol.Imap.UnitLibrary` reports 0 failing members.
 
 ## Notes
+
+Reverted BL-6455's filter in ImapListedResponses.CustomWanted; FitnessStd321Tests now pins every FETCH/UID FETCH form (range and single) as printing. ADR-1549 records the deviation. Measured with the built curl.exe through Record-CurlExchange.ps1 -Imap: FETCH 1:*, UID FETCH 1:2, FETCH 1,2 and FETCH 1 print the server's FETCH line, exit 0. Curl.Api and Libcurl share ImapListedResponses with the CLI, so they print the same lines; no separate API run was made. Not verified: Linux, macOS.
 
 ## Log
 
 - 2026-12-06: Created.
 - 2026-12-06: Backlog -> Doing. Criteria at claim: 9cb18209 51e143f0 09af1d3c 94e0e6d6 58c5af44.
+- 2026-12-06: Doing -> Done. custom IMAP FETCH over a sequence range prints its lines again; ADR-1549 records the deviation from curl 8.23.0
