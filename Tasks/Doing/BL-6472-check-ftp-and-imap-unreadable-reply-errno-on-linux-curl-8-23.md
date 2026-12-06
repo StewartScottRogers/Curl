@@ -31,3 +31,4 @@ BL-6456 measured curl 8.23.0 on Linux (byo-curl image, PowerShell mock closing t
 ## Log
 
 - 2026-12-06: Created.
+- 2026-12-06: Backlog -> Doing. Criteria at claim: 4106f780 cefaebce efc6e1b7.
