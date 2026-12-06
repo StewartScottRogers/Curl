@@ -13,7 +13,7 @@ namespace Curl.Extension.WebSocketRepl.Transfer;
 /// transfer. Any other scheme's transfer goes on unchanged.
 /// </summary>
 /// <remarks>
-/// A failed connect fails with the connector's exit code, a refused handshake with
+/// A failed connect fails with the connector's exit code and its message unchanged (curl's own text, EXT-160), a refused handshake with
 /// <see cref="CurlExitCode.WeirdServerReply" />, and a server that breaks RFC 6455's framing rules with
 /// <see cref="CurlExitCode.RecvError" />. A session that closes or whose connection ends succeeds.
 /// </remarks>
@@ -47,7 +47,7 @@ internal sealed class WebSocketReplTransferHook(WebSocketReplLineReader lines, I
             .ConfigureAwait(false);
         if (connect.Connection is not { } connection)
         {
-            return TransferResult.Failure(connect.ExitCode, $"Could not connect to {url.Host}: {connect.ErrorMessage}");
+            return TransferResult.Failure(connect.ExitCode, connect.ErrorMessage!); // a failed connect always carries its message (ConnectResult.Failed, Refused)
         }
 
         await using (connection.ConfigureAwait(false))
