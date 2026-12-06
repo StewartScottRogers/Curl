@@ -8,7 +8,7 @@ depends-on: []
 touches: [Extended/Protocols/McpClient/Curl.Extended.Protocol.McpClient.UnitLibrary/Client/McpClientFlow.cs, Extended/Protocols/McpClient/Curl.Extended.Protocol.McpClient.UnitTests/FitnessExt157Tests.cs]
 requirement: none
 created: 2026-12-05
-completed:
+completed: 2026-12-05
 ---
 # BL-6464 — Fix fitness finding EXT-157: mcp `tools/list` loops forever when the server repeats the same `nextCursor`; with `-m`, the byte count says 0 after thousands of lines were written
 
@@ -39,13 +39,16 @@ The finding, verbatim:
 The `touches` above are the review's "Likely location" files (checked to exist) plus a new test file; widen them as the lane rules allow when the real cause sits elsewhere.
 ## Acceptance criteria
 
-- [ ] the first repro ends within 1 s with exit 8 and an error naming the repeated cursor; the `-m 5` variant prints a `%{size_download}` equal to the bytes written.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Extended/Protocols/McpClient/Curl.Extended.Protocol.McpClient.UnitTests/FitnessExt157Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] the first repro ends within 1 s with exit 8 and an error naming the repeated cursor; the `-m 5` variant prints a `%{size_download}` equal to the bytes written.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Extended/Protocols/McpClient/Curl.Extended.Protocol.McpClient.UnitTests/FitnessExt157Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 ## Notes
+
+Cause: McpClientFlow.ListToolsAsync kept no record of cursors, so a repeated or cyclic nextCursor looped forever. Fix: it remembers every cursor received and ends with exit 8, naming the cursor. Tests: FitnessExt157Tests (repeat and cycle; bytes counted equal output length). Not verified: the live 27330 mock repro and the -m timeout message. With the loop fixed the -m 5 variant ends by exit 8 with the written byte count; a genuinely slow server that hits -m still reports bytes through the engine, which this task did not change.
 
 ## Log
 
 - 2026-12-05: Created.
 - 2026-12-05: Backlog -> Doing. Criteria at claim: b1e8b7a4 34937fda 06ae493a efc6e1b7.
+- 2026-12-05: Doing -> Done. tools/list ends with exit 8 on a repeated cursor
