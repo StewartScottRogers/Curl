@@ -66,3 +66,4 @@ Open for a Unix-capable session: confirm 1689 on Linux/macOS and list it; port l
 - 2026-12-03: Backlog -> Doing. Criteria at claim: e910d217 7a88ae01 ab66c9dd d0b68372 c40926ca cc9c7472 7ea2cb06 ffb730d0 264523fe 3e765149.
 - 2026-12-03: Claimed on a dark factory lane; every case is correctly platform-gated on Windows, nothing to change; deferred with per-case reasons.
 - 2026-12-03: Doing -> Deferred. every case is correctly platform-gated on Windows; per-case reasons in Notes; Unix-side follow-ups listed there
+- 2026-12-06: Deferred -> Backlog. Undeferred 2026-12-06 after the deferred-task review: target moved to curl 8.23.0 and Docker Linux references now run here
