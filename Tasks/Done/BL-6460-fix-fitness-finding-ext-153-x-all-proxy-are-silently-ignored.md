@@ -8,7 +8,7 @@ depends-on: []
 touches: [Extended/Protocols/Coap, Extended/Protocols/DnsQuery, Extended/Protocols/WebTransport]
 requirement: none
 created: 2026-12-05
-completed:
+completed: 2026-12-05
 ---
 # BL-6460 — Fix fitness finding EXT-153: `-x` / `ALL_PROXY` are silently ignored for coap/coaps, dns (UDP and `--dns-transport tcp`) and webtransport; traffic goes straight to the target
 
@@ -41,13 +41,20 @@ The finding, verbatim:
 The `touches` above are the review's "Likely location" files (checked to exist) plus a new test file; widen them as the lane rules allow when the real cause sits elsewhere.
 ## Acceptance criteria
 
-- [ ] with the capture listener as `-x` (and as `ALL_PROXY`), each repro either logs a `CONNECT` or a `GET …/.well-known/masque/udp/…` request at the listener, or fails with a non-zero exit and a message that the proxy is not supported for the scheme. None connects directly.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): the fixed library's own `.UnitTests` project (it must not need `TestCategory=Integration`).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] with the capture listener as `-x` (and as `ALL_PROXY`), each repro either logs a `CONNECT` or a `GET …/.well-known/masque/udp/…` request at the listener, or fails with a non-zero exit and a message that the proxy is not supported for the scheme. None connects directly.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): the fixed library's own `.UnitTests` project (it must not need `TestCategory=Integration`).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 ## Notes
 
+- Reproduced first by reading the code: no handler of the three looked at `ITransferContext.Proxy`. The DNS TCP, TLS and HTTPS transports built their `ConnectTarget` without `Proxy`, and CoAP, DNS over UDP/QUIC and WebTransport dial through the datagram connector, which knows nothing of `-x`.
+- Fix (ADR-1546, decided by Claude under Stewart's delegation): the DNS TCP, TLS and HTTPS transports set `ConnectTarget.Proxy`, so the connector tunnels (CONNECT / SOCKS); a default UDP `dns://` query through a proxy goes over TCP through the tunnel (RFC 7766), with a `-v` line saying so (`DnsQueryTransportSelection.TransportFor`); `coap://`, `coaps://`, `webtransport://` and `--dns-transport quic` fail with exit 97 before sending anything, naming the scheme and proxy and pointing at `--masque` / `--noproxy`. A datagram connector that is an `IProxyDatagramConnector` (`--masque`) keeps every transport as named.
+- Measured end to end with the built `curl.exe` (worktree Debug build), a PowerShell TCP capture listener on 127.0.0.1:27605 as the proxy and UDP sockets bound on the target ports: coap/coaps with `-x http://` and `-x socks5://` -> exit 97; `ALL_PROXY=http://...` dns (UDP) -> listener logs `CONNECT 127.0.0.1:27553 HTTP/1.1`, exit 56 (the listener closes); `-x ... --dns-transport tcp` -> same CONNECT; `--dns-transport quic` -> exit 97; webtransport -> exit 97. No datagram reached any target port; with `--noproxy 127.0.0.1` coap goes direct, as asked.
+- Not measured: the review's Docker targets (`curlreview/coap:1`, `webtransport-go-interop`) and a real UDP DNS server; not needed, since every case now stops at the proxy or before sending. Tested against the extensions' own ADRs, not real curl (extended protocols, ADR-0999).
+- Tests: `CoapProxyRefusalTests` (3), `WebTransportProxyRefusalTests` (2), `DnsQueryProxyRouteTests` (8); DnsQuery 288 passed / 8 skipped (off-Windows), Coap 318, WebTransport 94. `Measure-CodeQuality.ps1` on the three libraries: 0 failing members.
+- Follow-ups filed (proxying properly, not refusing): BL-6468 (CONNECT-UDP through an HTTP proxy) and BL-6469 (SOCKS5 UDP ASSOCIATE).
 ## Log
 
 - 2026-12-05: Created.
 - 2026-12-05: Backlog -> Doing. Criteria at claim: cae8a826 16b9eb36 06ae493a efc6e1b7.
+- 2026-12-05: Doing -> Done. dns:// tunnels through -x/ALL_PROXY (UDP over TCP), coap/coaps/webtransport/DoQ refuse with exit 97 unless --masque (ADR-1546); follow-ups BL-6468, BL-6469
