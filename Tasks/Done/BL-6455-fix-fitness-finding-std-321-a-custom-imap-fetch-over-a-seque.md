@@ -8,7 +8,7 @@ depends-on: []
 touches: [Original/Protocols/Imap/Curl.Original.Protocol.Imap.UnitLibrary/ImapListedResponses.cs, Original/Protocols/Imap/Curl.Original.Protocol.Imap.UnitTests/FitnessStd321Tests.cs]
 requirement: none
 created: 2026-12-05
-completed:
+completed: 2026-12-05
 ---
 # BL-6455 — Fix fitness finding STD-321: a custom IMAP `FETCH` over a sequence range prints the FETCH lines; curl 8.23.0 prints nothing
 
@@ -37,13 +37,16 @@ The finding, verbatim:
 The `touches` above are the review's "Likely location" files (checked to exist) plus a new test file; widen them as the lane rules allow when the real cause sits elsewhere.
 ## Acceptance criteria
 
-- [ ] the repro prints nothing and exits 0 while `-X "FETCH 1 FLAGS"` still prints `* 1 FETCH (FLAGS (\Seen))`; or a documented deviation entry exists.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Original/Protocols/Imap/Curl.Original.Protocol.Imap.UnitTests/FitnessStd321Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] the repro prints nothing and exits 0 while `-X "FETCH 1 FLAGS"` still prints `* 1 FETCH (FLAGS (\Seen))`; or a documented deviation entry exists.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Original/Protocols/Imap/Curl.Original.Protocol.Imap.UnitTests/FitnessStd321Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 ## Notes
+
+Cause: curl 8.23.0 `imap_state_listsearch_resp` skips every untagged response, writing none, when `is_custom_fetch_listing` holds: `-X` is `FETCH`, or `UID FETCH`, whose first parameter is digits (possibly none, not ending the command) then `:` or `,`. Curl wrote them. Fixed in `ImapListedResponses.CustomWanted`. Read from curl-8_23_0 lib/imap.c. Measured on System32 curl 8.23.0 against `Record-CurlExchange.ps1 -Imap`: `FETCH 1:2`, `1,2`, `UID FETCH 1:*`, `fetch :1`, `FETCH 1:` print nothing; `FETCH 1`, `FETCH *`, `UID FETCH 1` print the lines. Not verified: Dovecot, Linux. No ADR: matches 8.23.0, no deviation.
 
 ## Log
 
 - 2026-12-05: Created.
 - 2026-12-05: Backlog -> Doing. Criteria at claim: 2ddca671 3b8f4c1e 06ae493a efc6e1b7.
+- 2026-12-05: Doing -> Done. A custom FETCH or UID FETCH over a sequence set with : or , writes nothing, as curl 8.23.0
