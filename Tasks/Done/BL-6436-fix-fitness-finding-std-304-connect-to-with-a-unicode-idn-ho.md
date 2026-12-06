@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Networking/Curl.Networking.UnitLibrary/ConnectToMappings.cs, Transfer/Networking/Curl.Networking.UnitTests/FitnessStd304Tests.cs]
 requirement: none
 created: 2026-12-05
-completed:
+completed: 2026-12-05
 ---
 # BL-6436 — Fix fitness finding STD-304: `--connect-to` with a Unicode (IDN) host name never matches, so the transfer goes to the real host
 
@@ -37,13 +37,20 @@ The finding, verbatim:
 The `touches` above are the review's "Likely location" files (checked to exist) plus a new test file; widen them as the lane rules allow when the real cause sits elsewhere.
 ## Acceptance criteria
 
-- [ ] the repro prints the server's page and exits 0.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Transfer/Networking/Curl.Networking.UnitTests/FitnessStd304Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] the repro prints the server's page and exits 0.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Transfer/Networking/Curl.Networking.UnitTests/FitnessStd304Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 ## Notes
+
+Cause: `ConnectToMappings.HostMatches` compared the entry host as written with the URL host, which arrives IDN-encoded (`xn--bcher-kva.example`), so a Unicode entry never matched. Fix: both sides are compared in their punycode form (`IdnForm`, via `CurlUrl.TryParse(...).IdnHost`; a name IDNA cannot convert is compared as written).
+
+Measured: System32 curl 8.23.0 and the rebuilt Curl against a local `openssl s_server -www` (leaf SAN `xn--bcher-kva.example`): the finding's repro prints the page, exit 0, and the punycode entry still works. `--resolve` is NOT affected: curl 8.23.0 itself fails `--resolve "bücher.example:20014:127.0.0.1"` with exit 6 (only the xn-- entry works), and Curl matches that, so no follow-up was filed.
+
+Not verified: Linux or macOS (OpenSSL build). Tests: Networking.UnitTests 5367 passed, Engine.UnitTests 3432 passed.
 
 ## Log
 
 - 2026-12-05: Created.
 - 2026-12-05: Backlog -> Doing. Criteria at claim: 5f21b327 e0f1482e 06ae493a efc6e1b7.
+- 2026-12-05: Doing -> Done. --connect-to matches Unicode and punycode host names alike
