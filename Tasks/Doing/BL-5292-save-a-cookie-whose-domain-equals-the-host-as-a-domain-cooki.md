@@ -56,3 +56,4 @@ Filed from Surl's Phase 7 measurement of the port (Stewart approved filing on th
 - 2026-11-24: Backlog -> Doing. Criteria at claim: ad4d9a77 82a66894 4701464d.
 - 2026-11-24: Doing -> Deferred. Still not a defect: target curl is still 8.22.0 (vendored test798 <file> and installed curl write #HttpOnly_localhost FALSE); Stewart 2026-11-18 said do not reopen unless the target version moves (ADR-1275)
 - 2026-12-06: Deferred -> Backlog. Undeferred 2026-12-06 after the deferred-task review: target moved to curl 8.23.0 and Docker Linux references now run here
+- 2026-12-06: Backlog -> Doing. Criteria at claim: ad4d9a77 82a66894 4701464d.
