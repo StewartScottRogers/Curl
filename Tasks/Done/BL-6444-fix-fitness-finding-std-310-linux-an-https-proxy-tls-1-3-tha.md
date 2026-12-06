@@ -5,10 +5,10 @@ priority: Low
 assignee: Claude
 pipeline: feature
 depends-on: []
-touches: [Transfer/Networking/Curl.Networking.UnitLibrary/DeferredConnectSocketStream.cs, Transfer/Networking/Curl.Networking.UnitTests/FitnessStd310Tests.cs]
+touches: [Transfer/Networking/Curl.Networking.UnitLibrary/DeferredConnectSocketStream.cs, Transfer/Networking/Curl.Networking.UnitTests/FitnessStd310Tests.cs, Transfer/Networking/Curl.Networking.UnitLibrary/TcpConnector.HttpProxyTunnel.cs, Transfer/Networking/Curl.Networking.UnitLibrary/HttpProxyTunnelRequestSender.cs]
 requirement: none
 created: 2026-12-05
-completed:
+completed: 2026-12-06
 ---
 # BL-6444 — Fix fitness finding STD-310: Linux: an HTTPS proxy (TLS 1.3) that requires a client certificate, when none is sent: the CONNECT path exits 2
 
@@ -37,13 +37,38 @@ The finding, verbatim:
 The `touches` above are the review's "Likely location" files (checked to exist) plus a new test file; widen them as the lane rules allow when the real cause sits elsewhere.
 ## Acceptance criteria
 
-- [ ] the repro exits 56 (55 at worst), never 2, and stderr names the `certificate required` alert.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Transfer/Networking/Curl.Networking.UnitTests/FitnessStd310Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] the repro exits 56 (55 at worst), never 2, and stderr names the `certificate required` alert.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Transfer/Networking/Curl.Networking.UnitTests/FitnessStd310Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 ## Notes
+
+- Cause: `TcpConnector.RequestTunnelAsync` captured any exception from the CONNECT's write and
+  `CloseUnopenedTunnelAsync` rethrew it, so a write the socket refused (the proxy's reset after its
+  `certificate_required` alert) escaped to `UnhandledExceptionGuard` as exit 2. It was not
+  `DeferredConnectSocketStream` (only the Darwin fast-open path uses it); the Linux text came from
+  `NetworkStream` under `SslStream`.
+- Fix: new `HttpProxyTunnelRequestSender.SendAsync` writes the CONNECT; a write failing with a socket
+  error reads once for a pending TLS alert (`MissingCloseNotifyException`, which `SslStreamConnection`
+  already words as `OpenSSL SSL_read: ... tlsv13 alert certificate required, errno 0`) and fails the
+  tunnel with it, exit 56; with no alert it fails as `Send failure: <errno text>`, exit 55.
+- Measured (2026-12-06, Docker, Linux): proxy = `openssl s_server -accept 21102 -tls1_3 -Verify 1`
+  (alpine/openssl:3.5.9) behind a C# relay (`dotnet run relay.cs` in mcr.microsoft.com/dotnet/sdk:11.0,
+  scratchpad only) that forwards both ways and, once s_server closes after its alert, closes the client
+  with SO_LINGER 0 (the Python mock's abrupt reset). Repro
+  `curl -sS -o /dev/null --proxy-cacert root.pem --cacert root.pem -x https://proxy:21101 https://origin:21001/`:
+  curl 8.23.0 (`i81b4u/byo-curl:8.23.0-2026120101`) 5/5 `curl: (56) OpenSSL SSL_read: OpenSSL/4.1.1:
+  error:0A00045C:SSL routines::tlsv13 alert certificate required, errno 0`. Curl before the fix
+  (self-contained linux-musl-x64 publish of this branch, non-AOT, run in the same image) 5/5
+  `curl: (2) Unable to write data to the transport connection: Broken pipe.`; after the fix 5/5
+  `curl: (56) OpenSSL SSL_read: OpenSSL/3.5.5: error:0A00045C:SSL routines::tlsv13 alert certificate
+  required, errno 0`. Direct to s_server (no relay) both curl and Curl gave the same 56 before the fix.
+- Not verified: the exit 55 fallback against real curl (curl's race wording for SSL_write may differ);
+  macOS; the Windows build through such a proxy (the change only replaces an exit 2 crash there).
+  The forwarded/direct `Send failure` (55) the finding mentions in passing is not this task's criterion.
 
 ## Log
 
 - 2026-12-05: Created.
 - 2026-12-06: Backlog -> Doing. Criteria at claim: 1d3c3ebf b6f843d5 06ae493a efc6e1b7.
+- 2026-12-06: Doing -> Done. CONNECT write reset now reads the pending TLS alert: exit 56 with certificate required, as curl 8.23.0 on Linux
