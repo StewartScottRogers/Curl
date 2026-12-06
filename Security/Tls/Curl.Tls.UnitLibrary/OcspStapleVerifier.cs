@@ -11,11 +11,11 @@ namespace Curl.Tls;
 /// signed with <c>id-kp-OCSPSigning</c>; a <c>SingleResponse</c> names the leaf by a SHA-1
 /// <c>CertID</c>; its status is good; and <c>thisUpdate</c> and <c>nextUpdate</c> hold at the
 /// given time with OpenSSL's five minutes' leeway (<c>OCSP_check_validity</c>, no maximum
-/// age). <see cref="VerifyForSchannelRevocationCheck" /> differs in four rules, as curl's
+/// age). <see cref="VerifyForSchannelRevocationCheck" /> differs in five rules, as curl's
 /// Schannel build does: it accepts a delegated responder that is not yet valid, it
 /// refuses one that names CRL distribution points without <c>id-pkix-ocsp-nocheck</c>, and
 /// it takes neither an RSASSA-PSS signature whose MGF1 hash differs from its hash nor an
-/// Ed25519 signature as verified.
+/// Ed25519 signature as verified, and it does not refuse a <c>thisUpdate</c> in the future.
 /// </summary>
 public static class OcspStapleVerifier
 {
@@ -91,11 +91,11 @@ public static class OcspStapleVerifier
             return new OcspStapleOutcome(responderProblem);
         }
 
-        return Judge(FindSingleResponse(basic, leaf, issuer), now);
+        return Judge(FindSingleResponse(basic, leaf, issuer), now, forSchannel);
     }
 
     /// <summary>The status of the response that names the leaf, then whether it is current (curl reports a revoked certificate before an expired response).</summary>
-    private static OcspStapleOutcome Judge(OcspSingleResponse? single, DateTimeOffset now)
+    private static OcspStapleOutcome Judge(OcspSingleResponse? single, DateTimeOffset now, bool forSchannel)
     {
         if (single is null)
         {
@@ -107,7 +107,7 @@ public static class OcspStapleVerifier
             return new OcspStapleOutcome(single.Status, single.RevocationReason);
         }
 
-        return new OcspStapleOutcome(IsCurrent(single, now) ? OcspStapleStatus.Good : OcspStapleStatus.Expired);
+        return new OcspStapleOutcome(IsCurrent(single, now, forSchannel) ? OcspStapleStatus.Good : OcspStapleStatus.Expired);
     }
 
     /// <summary>The certificate in the chain whose subject is the leaf's issuer; a self-signed leaf is its own.</summary>
@@ -220,7 +220,8 @@ public static class OcspStapleVerifier
         && response.IssuerNameHash.AsSpan().SequenceEqual(SHA1.HashData(issuer.Subject))
         && response.IssuerKeyHash.AsSpan().SequenceEqual(SHA1.HashData(issuer.PublicKey.KeyBits));
 
-    private static bool IsCurrent(OcspSingleResponse response, DateTimeOffset now) =>
-        response.ThisUpdate <= now + Leeway
+    /// <summary>Whether the response is current; Schannel (CryptoAPI) does not refuse a <c>thisUpdate</c> in the future, only a <c>nextUpdate</c> in the past.</summary>
+    private static bool IsCurrent(OcspSingleResponse response, DateTimeOffset now, bool forSchannel) =>
+        (forSchannel || response.ThisUpdate <= now + Leeway)
         && (response.NextUpdate is not { } nextUpdate || (nextUpdate >= now - Leeway && nextUpdate >= response.ThisUpdate));
 }
