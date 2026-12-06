@@ -8,9 +8,9 @@ using Curl.Protocol.Abstractions;
 namespace Curl.Networking;
 
 /// <summary>
-/// STD-192, BL-6422: with a server that requires a client certificate none is sent for, the Schannel build
-/// prints <c>failed to read data from server: SEC_E_CERT_UNKNOWN</c>, even where
-/// <c>SslStream</c> reports the read as the socket abort that follows the server's alert.
+/// STD-192, BL-6440: with a server that requires a client certificate none is sent for, a read that ends in
+/// the socket abort that follows the server's alert, the alert unread, is the Schannel build's aborted receive,
+/// verified or not (an alert the read-ahead read under <c>-k</c> is its status instead, STD-253).
 /// </summary>
 [TestClass]
 public sealed class Std192ClientCertificateRefusalTests
@@ -21,13 +21,12 @@ public sealed class Std192ClientCertificateRefusalTests
     [TestMethod]
     [DataRow(SocketError.ConnectionAborted)]
     [DataRow(SocketError.ConnectionReset)]
-    public void AlertReadFailure_SchannelCertificateRequestedNonePresentedSocketEnded_ReportsCertUnknown(SocketError error)
+    public void AlertReadFailure_SchannelCertificateRequestedNonePresentedSocketEnded_ReportsRecvFailureAborted(SocketError error)
     {
         var message = TlsFailureMessages.AlertReadFailure(
             Abort(error), matchesSchannelBuild: true, presentedClientCertificate: false, serverRequestedClientCertificate: true);
 
-        Assert.IsNotNull(message);
-        StringAssert.Contains(message, "schannel: failed to read data from server: SEC_E_CERT_UNKNOWN (0x80090327)", StringComparison.Ordinal);
+        Assert.AreEqual("Recv failure: Connection was aborted", message);
     }
 
     [TestMethod]
@@ -51,7 +50,7 @@ public sealed class Std192ClientCertificateRefusalTests
             Abort(SocketError.TimedOut), matchesSchannelBuild: true, presentedClientCertificate: false, serverRequestedClientCertificate: true));
 
     [TestMethod]
-    public async Task ReadAsync_SchannelServerAskedForCertificateAndFirstReadIsReset_ReportsCertUnknown()
+    public async Task ReadAsync_SchannelUnverifiedServerAskedForCertificateAndFirstReadIsReset_ReportsRecvFailureAborted()
     {
         await using var scenario = await ConnectAsync(serverRequested: true);
         scenario.Stream.FailReads = true;
@@ -59,7 +58,7 @@ public sealed class Std192ClientCertificateRefusalTests
         var failure = await Assert.ThrowsAsync<MissingCloseNotifyException>(
             () => scenario.Connection.ReadAsync(new byte[16], CancellationToken.None).AsTask());
 
-        StringAssert.Contains(failure.Message, "SEC_E_CERT_UNKNOWN", StringComparison.Ordinal);
+        Assert.AreEqual("Recv failure: Connection was aborted", failure.Message);
     }
 
     [TestMethod]
