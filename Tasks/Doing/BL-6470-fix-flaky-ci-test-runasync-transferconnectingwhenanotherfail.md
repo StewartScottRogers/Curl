@@ -31,3 +31,4 @@ Failed once in CI run 47582733671 (commit `ab64010cf6`, job `Build and test (ubu
 ## Log
 
 - 2026-12-05: Created.
+- 2026-12-05: Backlog -> Doing. Criteria at claim: 78c4e56e 79919027 d90fb754 397163ad.
