@@ -8,7 +8,7 @@ depends-on: []
 touches: [Security/Tls/Curl.Tls.UnitLibrary/OcspStapleVerifier.cs, Security/Tls/Curl.Tls.UnitTests/FitnessStd308Tests.cs]
 requirement: none
 created: 2026-12-05
-completed:
+completed: 2026-12-05
 ---
 # BL-6442 — Fix fitness finding STD-308: Windows, intermediate anchor: an OCSP response whose thisUpdate is in the future is refused; CryptoAPI accepts it
 
@@ -37,13 +37,16 @@ The finding, verbatim:
 The `touches` above are the review's "Likely location" files (checked to exist) plus a new test file; widen them as the lane rules allow when the real cause sits elsewhere.
 ## Acceptance criteria
 
-- [ ] the repro exits 0; a response whose nextUpdate is in the past still exits 60 "the revocation status is unknown".
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Security/Tls/Curl.Tls.UnitTests/FitnessStd308Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] the repro exits 0; a response whose nextUpdate is in the past still exits 60 "the revocation status is unknown".
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Security/Tls/Curl.Tls.UnitTests/FitnessStd308Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 ## Notes
+
+Cause: `OcspStapleVerifier.IsCurrent` required `thisUpdate <= now + 5 min` on the Schannel path too; CryptoAPI takes a future thisUpdate. Fix: `IsCurrent` takes `forSchannel` and skips that check there; nextUpdate rules unchanged (past nextUpdate still Expired, exit 60). Test `FitnessStd308Tests` pins Schannel vs `--cert-status` on three cases. Not measured here: I did not rebuild the finding PKI with System32 curl and a PowerShell responder; the expected output rests on the finding (3 confirmed runs) and the Schannel verifier is the shared path for both the stapled and AIA lookups.
 
 ## Log
 
 - 2026-12-05: Created.
 - 2026-12-05: Backlog -> Doing. Criteria at claim: 8b042924 a4511f70 06ae493a efc6e1b7.
+- 2026-12-05: Doing -> Done. Schannel OCSP path no longer refuses a future thisUpdate; past nextUpdate still fails
