@@ -256,7 +256,7 @@ public sealed class FtpProtocolHandlerAdversarialTests
     {
         FtpRun run = await RunAsync(greeting);
 
-        AssertFailure(run, CurlExitCode.RecvError, "response reading failed (errno: 0)");
+        AssertFailure(run, CurlExitCode.RecvError, FtpTransferMessages.ResponseReadingFailed);
         Assert.AreEqual(string.Empty, run.Sent);
     }
 
@@ -269,7 +269,7 @@ public sealed class FtpProtocolHandlerAdversarialTests
     {
         FtpRun run = await RunAsync(greeting);
 
-        AssertFailure(run, CurlExitCode.RecvError, "response reading failed (errno: 0)");
+        AssertFailure(run, CurlExitCode.RecvError, FtpTransferMessages.ResponseReadingFailed);
         Assert.AreEqual(string.Empty, run.Sent);
     }
 

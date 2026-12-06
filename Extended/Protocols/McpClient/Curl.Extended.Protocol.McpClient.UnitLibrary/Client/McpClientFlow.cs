@@ -55,9 +55,11 @@ internal sealed class McpClientFlow(IMcpSession session, Stream output, Cancella
     /// <summary>
     /// Lists every tool, following <c>nextCursor</c> ("Utilities &gt; Pagination"), one line each: its name, then a tab and its
     /// description with line breaks turned into spaces when it has one.
+    /// A <c>nextCursor</c> the server already gave means the listing cannot end, so it ends with exit 8 naming the cursor.
     /// </summary>
     public async Task ListToolsAsync()
     {
+        HashSet<string> cursorsSent = [];
         string? cursor = null;
         do
         {
@@ -69,6 +71,10 @@ internal sealed class McpClientFlow(IMcpSession session, Stream output, Cancella
             }
 
             cursor = page.NextCursor;
+            if (cursor is not null && !cursorsSent.Add(cursor))
+            {
+                throw new McpClientException(CurlExitCode.WeirdServerReply, $"MCP server repeated the pagination cursor \"{cursor}\", so the tool listing cannot end");
+            }
         }
         while (cursor is not null);
     }

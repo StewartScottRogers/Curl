@@ -39,13 +39,12 @@ public sealed class TlsClientCertificateRequiredReceiveTextTests
                 peerVerified: true));
 
     [TestMethod]
-    public void AlertReadFailure_SchannelPeerNotVerifiedCertificateRequestedNonePresented_IsTheCertUnknownReadText()
+    public void AlertReadFailure_SchannelPeerNotVerifiedCertificateRequestedNonePresentedAlertUnread_IsTheAbortedReceiveText()
     {
         var message = TlsFailureMessages.AlertReadFailure(
             SocketAbort(SocketError.ConnectionAborted), matchesSchannelBuild: true, presentedClientCertificate: false, serverRequestedClientCertificate: true, peerVerified: false);
 
-        Assert.IsNotNull(message);
-        StringAssert.StartsWith(message, "schannel: failed to read data from server: SEC_E_CERT_UNKNOWN (0x80090327)", StringComparison.Ordinal);
+        Assert.AreEqual(AbortedText, message);
     }
 
     [TestMethod]

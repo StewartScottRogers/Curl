@@ -27,6 +27,8 @@ internal sealed class RevocationListScope
     private static readonly Asn1Tag ContextTag5 = new(TagClass.ContextSpecific, 5);
     private static readonly Asn1Tag ContextTag6 = new(TagClass.ContextSpecific, 6);
 
+    private byte[]? _authorityKeyIdentifier;
+    private BigInteger? _authorityCertificateSerial;
     private List<string>? _distributionPointAddresses;
     private bool _onlyContainsUserCerts;
     private bool _onlyContainsCaCerts;
@@ -174,6 +176,22 @@ internal sealed class RevocationListScope
     public bool CoversAsDelta(X509Certificate2 certificate, BigInteger? baseListNumber) =>
         !Unusable && IsDelta && baseListNumber >= BaseNumber && AdmitsKindOf(certificate);
 
+    /// <summary>
+    /// Returns whether the lists authority key identifier fits <paramref name="issuer" /> as OpenSSLs <c>x509_check_akid</c> does: a key identifier is compared only when the issuer has a subject key identifier, and a serial number only when the list names one. A list with no identifier fits any issuer.
+    /// </summary>
+    /// <param name="issuer">The certificate the list is checked against.</param>
+    /// <returns><see langword="false" /> when the list names another key or certificate.</returns>
+    public bool AuthorityKeyFits(X509Certificate2 issuer)
+    {
+        var subjectKey = issuer.Extensions.OfType<X509SubjectKeyIdentifierExtension>().FirstOrDefault();
+        if (_authorityKeyIdentifier is not null && subjectKey is not null && !subjectKey.SubjectKeyIdentifierBytes.Span.SequenceEqual(_authorityKeyIdentifier))
+        {
+            return false;
+        }
+
+        return _authorityCertificateSerial is not { } serial || serial == new BigInteger(issuer.SerialNumberBytes.Span, isUnsigned: false, isBigEndian: true);
+    }
+
     private bool AdmitsKindOf(X509Certificate2 certificate)
     {
         var isCa = certificate.Extensions.OfType<X509BasicConstraintsExtension>().Any(constraints => constraints.CertificateAuthority);
@@ -204,12 +222,37 @@ internal sealed class RevocationListScope
             case FreshestCrl:
                 FreshestCrlValue = value;
                 break;
-            case AuthorityKeyIdentifier or IssuerAlternativeName or AuthorityInformationAccess:
+            case AuthorityKeyIdentifier:
+                ReadAuthorityKeyIdentifier(value);
+                break;
+            case IssuerAlternativeName or AuthorityInformationAccess:
                 break;
             default:
                 HasUnhandledCriticalExtension |= critical;
                 Unusable |= critical;
                 break;
+        }
+    }
+
+    // AuthorityKeyIdentifier: keyIdentifier [0], authorityCertIssuer [1] (not compared) and authorityCertSerialNumber [2].
+    private void ReadAuthorityKeyIdentifier(byte[] value)
+    {
+        var reader = new AsnReader(value, AsnEncodingRules.DER).ReadSequence();
+        while (reader.HasData)
+        {
+            var tag = reader.PeekTag();
+            if (tag.HasSameClassAndValue(ContextTag0))
+            {
+                _authorityKeyIdentifier = reader.ReadOctetString(ContextTag0);
+            }
+            else if (tag.HasSameClassAndValue(ContextTag2))
+            {
+                _authorityCertificateSerial = reader.ReadInteger(ContextTag2);
+            }
+            else
+            {
+                reader.ReadEncodedValue();
+            }
         }
     }
 

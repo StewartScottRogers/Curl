@@ -65,7 +65,7 @@ public sealed class FtpProtocolHandlerConnectOnlyTests
 
         Assert.IsNull(outcome.Connection);
         Assert.IsTrue(control.IsDisposed);
-        Assert.AreEqual(TransferResult.Failure(CurlExitCode.RecvError, "response reading failed (errno: 0)"), outcome.Result with { Report = null });
+        Assert.AreEqual(TransferResult.Failure(CurlExitCode.RecvError, FtpTransferMessages.ResponseReadingFailed), outcome.Result with { Report = null });
     }
 
     [TestMethod]

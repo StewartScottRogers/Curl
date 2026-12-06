@@ -21,6 +21,9 @@ namespace Curl.Extension.OAuth2.Options;
 /// before any endpoint is asked: curl cannot give that proof the token's <c>ath</c> (RFC 9449 §4.2). A transfer whose
 /// <c>-H</c> gives an <c>Authorization</c> header (even an empty one, which removes it) is sent as it is, asking no
 /// endpoint: a header of the same name wins over a generated one, so one <c>Authorization</c> field is sent (RFC 9110 §11.6.2).
+/// <c>az</c>, <c>abfs</c>, <c>abfss</c> and <c>gs</c> read their bearer token from <c>--oauth2-bearer</c> rather than a header, so the
+/// token is given to them there (and <c>--dpop</c> with them fails with <see cref="CurlExitCode.FailedInit"/>); <c>s3</c> and <c>oci</c>
+/// send no bearer token, so the flow fails with <see cref="CurlExitCode.FailedInit"/> before any endpoint is asked.
 /// </remarks>
 /// <param name="configuration">What the options ask for, or <see langword="null"/> when they are wrong.</param>
 /// <param name="optionError">What is wrong with the options, when <paramref name="configuration"/> is <see langword="null"/>.</param>
@@ -56,9 +59,9 @@ internal sealed class OAuth2TransferHook(OAuth2Configuration? configuration, str
             return TransferResult.Failure(CurlExitCode.FailedInit, optionError!);
         }
 
-        if (SendsDpopProof(context))
+        if (RefusalFor(context) is { } refusal)
         {
-            return TransferResult.Failure(CurlExitCode.FailedInit, DpopProofMessage);
+            return refusal;
         }
 
         if (SendsAuthorizationHeader(context))
@@ -80,6 +83,28 @@ internal sealed class OAuth2TransferHook(OAuth2Configuration? configuration, str
             ? await AuthorizeAsync(context, services, key, next)
             : await next(context);
     }
+
+    /// <summary>Gives the failure for a transfer the flow cannot serve before any endpoint is asked, or <see langword="null"/> for one it can.</summary>
+    private TransferResult? RefusalFor(ITransferContext context)
+    {
+        if (IgnoresTokens(context))
+        {
+            return TransferResult.Failure(CurlExitCode.FailedInit, IgnoredTokenMessage(context));
+        }
+
+        return SendsDpopProof(context) ? TransferResult.Failure(CurlExitCode.FailedInit, DpopProofMessage) : null;
+    }
+
+    /// <summary>Tells whether the transfer's scheme sends no bearer token at all (<c>s3</c> signs with AWS keys, <c>oci</c> asks its own registry), so a token fetched for it would be thrown away.</summary>
+    private static bool IgnoresTokens(ITransferContext context) =>
+        context.Url.Scheme.Equals("s3", StringComparison.OrdinalIgnoreCase) || context.Url.Scheme.Equals("oci", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>Tells whether the transfer's scheme takes its bearer token from <c>--oauth2-bearer</c>, not from a request header (<c>az</c>, <c>abfs</c>, <c>abfss</c>, <c>gs</c>).</summary>
+    private static bool TakesBearerFromOptions(ITransferContext context) =>
+        context.Url.Scheme.ToLowerInvariant() is "az" or "abfs" or "abfss" or "gs";
+
+    private string IgnoredTokenMessage(ITransferContext context) =>
+        $"--{OAuth2Options.Flows.First(flow => flow.Kind == configuration!.Flow).Option.Name} cannot be used with {context.Url.Scheme}://: that scheme sends no OAuth 2.0 bearer token.";
 
     private static bool SendsDpopProof(ITransferContext context) => context.Http is { } http && http.Headers.Any(IsDpopProof);
 
@@ -123,6 +148,11 @@ internal sealed class OAuth2TransferHook(OAuth2Configuration? configuration, str
     private async ValueTask<TransferResult> AuthorizeAsync(
         ITransferContext context, TransferHookServices services, IDpopKey? key, Func<ITransferContext, ValueTask<TransferResult>> next)
     {
+        if (key is not null && TakesBearerFromOptions(context))
+        {
+            return TransferResult.Failure(CurlExitCode.FailedInit, $"--dpop cannot be used with {context.Url.Scheme}://: that scheme sends only a Bearer token.");
+        }
+
         var result = await GetTokenAsync(context, services, key);
         if (result.Token is not { } token)
         {
@@ -135,10 +165,22 @@ internal sealed class OAuth2TransferHook(OAuth2Configuration? configuration, str
             return TransferResult.Failure(CurlExitCode.WeirdServerReply, WrongTokenTypeMessage(token.TokenType, key));
         }
 
-        var authorization = $"Authorization: {scheme} {token.AccessToken}";
-        Volatile.Write(ref firstHopAuthorization, authorization);
-        return await next(context.WithRequestHeaders([authorization]));
+        return await next(WithToken(context, scheme, token.AccessToken));
     }
+
+    /// <summary>Gives the transfer carrying the token: as <c>--oauth2-bearer</c> for the schemes that read it there, else as an <c>Authorization</c> header.</summary>
+    private ITransferContext WithToken(ITransferContext context, string scheme, string accessToken)
+    {
+        if (TakesBearerFromOptions(context))
+        {
+            return context.WithBearerToken(accessToken);
+        }
+
+        var authorization = $"Authorization: {scheme} {accessToken}";
+        Volatile.Write(ref firstHopAuthorization, authorization);
+        return context.WithRequestHeaders([authorization]);
+    }
+
     private async Task<OAuth2FlowResult> GetTokenAsync(ITransferContext context, TransferHookServices services, IDpopKey? key)
     {
         var request = configuration!.Request with { DpopKeyThumbprint = key?.Thumbprint };

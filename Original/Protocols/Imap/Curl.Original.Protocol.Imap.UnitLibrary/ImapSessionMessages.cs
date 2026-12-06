@@ -12,8 +12,27 @@ internal static class ImapSessionMessages
     /// <summary>The user name or password held a byte below 0x20 (exit 43), curl 8.22.0's text (BL-2177).</summary>
     internal const string CredentialsHaveControlCode = "control code detected in credentials";
 
-    /// <summary>The server closed the connection before a response was complete (exit 56).</summary>
-    internal const string ResponseReadingFailed = "response reading failed (errno: 0)";
+    /// <summary>
+    /// The server closed the connection before a reply was complete (exit 56), with the errno of this
+    /// platform's curl: <see cref="ResponseReadingFailedWithErrno" /> for the running operating system.
+    /// </summary>
+    internal static readonly string ResponseReadingFailed =
+        ResponseReadingFailedWithErrno(OperatingSystem.IsWindows(), OperatingSystem.IsMacOS());
+
+    /// <summary>
+    /// The text curl prints when a reply cannot be read: curl formats whatever <c>errno</c> holds, which
+    /// is 0 on Windows (Schannel build) and the <c>EINPROGRESS</c> left by the non-blocking connect on
+    /// the OpenSSL builds: 115 on Linux, measured with curl 8.23.0 for IMAP (BL-6472, as SMTP in BL-6456), and 36 on
+    /// macOS, its value there, not measured.
+    /// </summary>
+    /// <param name="isWindows">Whether the operating system is Windows.</param>
+    /// <param name="isMacOs">Whether the operating system is macOS.</param>
+    /// <returns>The message.</returns>
+    internal static string ResponseReadingFailedWithErrno(bool isWindows, bool isMacOs)
+    {
+        int errno = isWindows ? 0 : isMacOs ? 36 : 115;
+        return string.Create(CultureInfo.InvariantCulture, $"response reading failed (errno: {errno})");
+    }
 
     /// <summary>A response line reached 65536 bytes (exit 100).</summary>
     internal const string ResponseLineTooLarge = "A value or data field grew larger than allowed";

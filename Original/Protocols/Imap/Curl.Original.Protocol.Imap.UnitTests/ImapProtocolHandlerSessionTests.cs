@@ -119,8 +119,8 @@ public sealed class ImapProtocolHandlerSessionTests
 
         Diagnostics.Diff("sent", string.Empty, run.Sent);
         Assert.AreEqual(string.Empty, run.Sent);
-        Diagnostics.Assert("result", TransferResult.Failure(CurlExitCode.RecvError, "response reading failed (errno: 0)"), run.Result);
-        Assert.AreEqual(TransferResult.Failure(CurlExitCode.RecvError, "response reading failed (errno: 0)"), run.Result);
+        Diagnostics.Assert("result", TransferResult.Failure(CurlExitCode.RecvError, ImapSessionMessages.ResponseReadingFailed), run.Result);
+        Assert.AreEqual(TransferResult.Failure(CurlExitCode.RecvError, ImapSessionMessages.ResponseReadingFailed), run.Result);
     }
 
     [TestMethod]

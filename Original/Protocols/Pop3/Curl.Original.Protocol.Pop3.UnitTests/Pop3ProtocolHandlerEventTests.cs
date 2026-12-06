@@ -117,7 +117,7 @@ public sealed class Pop3ProtocolHandlerEventTests
         Diagnostics.AssertValues("result.ExitCode", CurlExitCode.RecvError, result.ExitCode);
         Assert.AreEqual(CurlExitCode.RecvError, result.ExitCode);
         CollectionAssert.AreEqual(
-            (string[])["> RETR 1\r\n", "* response reading failed (errno: 0)", "* shutting down connection #0"],
+            (string[])["> RETR 1\r\n", "* " + Pop3SessionMessages.ResponseReadingFailed, "* shutting down connection #0"],
             events.Transcript.TakeLast(3).ToArray());
     }
 

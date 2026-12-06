@@ -182,8 +182,11 @@ public sealed partial class TcpConnector
             trace.ReportSending(events);
             var request = HttpProxyTunnel.BuildConnectRequest(destination.Host, destination.Port, tunnel.Proxy, _proxyTunnelOptions, proxyAuthorization);
             events.ReportRequestHeader(request);
-            await connection.WriteAsync(request, cancellationToken).ConfigureAwait(false);
-            await connection.FlushAsync(cancellationToken).ConfigureAwait(false);
+            if (await HttpProxyTunnelRequestSender.SendAsync(connection, request, cancellationToken).ConfigureAwait(false) is { } sendFailure)
+            {
+                return (sendFailure, null);
+            }
+
             trace.ReportReceiving(events);
             var reply = await HttpProxyTunnel.ReadReplyAsync(connection, forConnectUdp: false, ignoresHeaderLinesWithoutColon: IgnoresHeaderLinesWithoutColon(tunnel.Target), cancellationToken).ConfigureAwait(false);
             tunnel.ReplyHeadBytes.Value += reply.Head.Length;

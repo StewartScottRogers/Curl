@@ -179,7 +179,7 @@ public sealed class Pop3ProtocolHandlerAdversarialTests
         Diagnostics.Diff("sent", Capa + Retr1, run.Sent);
         Assert.AreEqual(Capa + Retr1, run.Sent);
         Assert.IsEmpty(run.Output);
-        Assert.AreEqual(TransferResult.Failure(CurlExitCode.RecvError, "response reading failed (errno: 0)"), run.Result);
+        Assert.AreEqual(TransferResult.Failure(CurlExitCode.RecvError, Pop3SessionMessages.ResponseReadingFailed), run.Result);
     }
 
     [TestMethod]

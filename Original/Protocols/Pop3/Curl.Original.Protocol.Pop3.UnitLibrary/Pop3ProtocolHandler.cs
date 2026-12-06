@@ -142,7 +142,7 @@ public sealed class Pop3ProtocolHandler : IProtocolHandler
             }
 
             ReportConnectionEnd(context.Events, result, session.IsOpen, target, connected.ConnectionNumber);
-            return StampTimings(result, context, started, connected, connectEnded, session);
+            return StampTimings(WithColonResponseLines(result, session), context, started, connected, connectEnded, session);
         }
     }
 
@@ -218,6 +218,15 @@ public sealed class Pop3ProtocolHandler : IProtocolHandler
     }
 
     /// <summary>
+    /// Gives every result, failed or not, the response lines holding a colon that
+    /// <c>%{num_headers}</c> counts (STD-324).
+    /// </summary>
+    private static TransferResult WithColonResponseLines(TransferResult result, Pop3Session session)
+        => session.ColonResponseLines.Count == 0
+            ? result
+            : result with { Report = (result.Report ?? new TransferReport { DownloadSize = result.BytesTransferred }) with { PseudoHeaders = session.ColonResponseLines } };
+
+    /// <summary>
     /// Gives a successful transfer the timings behind <c>%{time_connect}</c>, <c>%{time_pretransfer}</c>,
     /// <c>%{time_posttransfer}</c>, <c>%{time_starttransfer}</c> and <c>%{time_total}</c> (BL-5473):
     /// the pre- and post-transfer stamps are taken when the session's login ended (STD-271), <c>%{time_appconnect}</c> when its <c>STLS</c> handshake ended, and the first byte
@@ -233,6 +242,6 @@ public sealed class Pop3ProtocolHandler : IProtocolHandler
 
         long completed = context.TimeProvider.GetTimestamp();
         var timings = MailTransferTimings.Of(started, connected.Timings, connectEnded, session.ConnectPhaseEnded, session.UpgradeHandshakeEnded, completed);
-        return result with { Report = (result.Report ?? new TransferReport { DownloadSize = result.BytesTransferred }) with { Timings = timings } };
+        return result with { Report = (result.Report ?? new TransferReport { DownloadSize = result.BytesTransferred }) with { Timings = timings, PeerCertificates = session.UpgradePeerCertificates.Count > 0 ? session.UpgradePeerCertificates : connected.PeerCertificates } };
     }
 }

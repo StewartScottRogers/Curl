@@ -474,8 +474,8 @@ public sealed class Pop3ProtocolHandlerLoginTests
 
         Diagnostics.Diff("sent", Capa + "USER u\r\n", run.Sent);
         Assert.AreEqual(Capa + "USER u\r\n", run.Sent);
-        Diagnostics.AssertResult(TransferResult.Failure(CurlExitCode.RecvError, "response reading failed (errno: 0)"), run.Result);
-        Assert.AreEqual(TransferResult.Failure(CurlExitCode.RecvError, "response reading failed (errno: 0)"), run.Result);
+        Diagnostics.AssertResult(TransferResult.Failure(CurlExitCode.RecvError, Pop3SessionMessages.ResponseReadingFailed), run.Result);
+        Assert.AreEqual(TransferResult.Failure(CurlExitCode.RecvError, Pop3SessionMessages.ResponseReadingFailed), run.Result);
     }
 
     [TestMethod]

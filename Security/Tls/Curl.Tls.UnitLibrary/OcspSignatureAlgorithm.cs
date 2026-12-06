@@ -8,11 +8,17 @@ namespace Curl.Tls;
 /// certificate are signed with into the <see cref="TlsSignatureRule" /> that checks them:
 /// RSA PKCS #1 v1.5 and ECDSA with SHA-1, SHA-256, SHA-384 and SHA-512 (RFC 4055, RFC
 /// 5758), RSASSA-PSS with its hash, MGF1 hash and salt length from the parameters (RFC 4055
-/// section 3.1), and Ed25519 (RFC 8410); and names the hashes an OCSP <c>CertID</c> may use.
+/// section 3.1), and Ed25519 (RFC 8410); RSA PKCS #1 v1.5 with MD5 (RFC 3279) only when
+/// the caller asks for it, as the Schannel build's revocation check does (ADR-1548); and
+/// names the hashes an OCSP <c>CertID</c> may use.
 /// </summary>
 internal static class OcspSignatureAlgorithm
 {
     private const string Mgf1Oid = "1.2.840.113549.1.1.8";
+
+    private const string Md5WithRsaOid = "1.2.840.113549.1.1.4";
+
+    private static readonly TlsSignatureRule Md5WithRsaRule = new(TlsSignatureKind.RsaPkcs1, TlsSignatureScheme.RsaEncryptionOid, null, HashAlgorithmName.MD5);
 
     private static readonly Dictionary<string, HashAlgorithmName> Hashes = new()
     {
@@ -45,13 +51,28 @@ internal static class OcspSignatureAlgorithm
     /// <param name="signer">The signer's public key; an RSASSA-PSS signature binds to its key OID.</param>
     /// <returns>The rule, or <see langword="null" /> for an algorithm the client does not know.</returns>
     /// <exception cref="AsnContentException">The bytes are not an <c>AlgorithmIdentifier</c>.</exception>
-    public static TlsSignatureRule? FindRule(byte[] algorithmIdentifier, TlsCertificatePublicKey signer)
+    public static TlsSignatureRule? FindRule(byte[] algorithmIdentifier, TlsCertificatePublicKey signer) =>
+        FindRule(algorithmIdentifier, signer, takesMd5WithRsa: false);
+
+    /// <summary>
+    /// Returns the rule that checks a signature made with <paramref name="algorithmIdentifier" /> by
+    /// <paramref name="signer" />, knowing <c>md5WithRSAEncryption</c> only when <paramref name="takesMd5WithRsa" /> is set.
+    /// </summary>
+    /// <param name="algorithmIdentifier">The DER <c>AlgorithmIdentifier</c>.</param>
+    /// <param name="signer">The signer's public key; an RSASSA-PSS signature binds to its key OID.</param>
+    /// <param name="takesMd5WithRsa">Whether an RSA PKCS #1 v1.5 signature over MD5 is known, as CryptoAPI knows it for an OCSP response (ADR-1548).</param>
+    /// <returns>The rule, or <see langword="null" /> for an algorithm the client does not know.</returns>
+    /// <exception cref="AsnContentException">The bytes are not an <c>AlgorithmIdentifier</c>.</exception>
+    public static TlsSignatureRule? FindRule(byte[] algorithmIdentifier, TlsCertificatePublicKey signer, bool takesMd5WithRsa)
     {
         AsnReader algorithm = new AsnReader(algorithmIdentifier, AsnEncodingRules.DER).ReadSequence();
         string oid = algorithm.ReadObjectIdentifier();
-        return oid == TlsSignatureScheme.RsaSsaPssOid
-            ? FindRsaPssRule(algorithm.ReadSequence(), signer.AlgorithmOid)
-            : Rules.GetValueOrDefault(oid);
+        return oid switch
+        {
+            TlsSignatureScheme.RsaSsaPssOid => FindRsaPssRule(algorithm.ReadSequence(), signer.AlgorithmOid),
+            Md5WithRsaOid when takesMd5WithRsa => Md5WithRsaRule,
+            _ => Rules.GetValueOrDefault(oid),
+        };
     }
 
     /// <summary>

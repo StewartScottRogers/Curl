@@ -14,7 +14,7 @@ public sealed class Pop3SessionMessagesTests
     private TestDiagnostics Diagnostics => TestDiagnostics.For(TestContext);
 
     [TestMethod]
-    [DataRow(Pop3SessionMessages.ResponseReadingFailed, true)]
+    [DataRow("response reading failed (errno: 0)", true)]
     [DataRow(Pop3SessionMessages.UnexpectedResponse, true)]
     [DataRow(Pop3SessionMessages.StlsNotSupported, true)]
     [DataRow(Pop3SessionMessages.StartTlsDenied, true)]

@@ -561,6 +561,7 @@ public sealed class SslStreamTlsProvider : IHandshakeReportingTlsProvider, ITlsP
             await AuthenticateSslStreamAsClientAsync(sslStream, authenticationOptions, cancellationToken).ConfigureAwait(false);
             ThrowWhenRefusedAfterHandshake(verification, verificationFailure);
             await transport.ReleaseHeldWritesAsync(cancellationToken).ConfigureAwait(false);
+            ReadAheadForRefusalAlert(transport, clientCertificateRequested, plaintext.IsSecure, sslStream.SslProtocol);
             peerVerification.ReportVerifyResult(events, isProxy, _matchesSchannelBuild);
             var handshake = DescribeHandshake(sslStream, peerVerification, offeredApplicationProtocols, NamedHandshakeRecords(transport)) with
             {
@@ -601,7 +602,30 @@ public sealed class SslStreamTlsProvider : IHandshakeReportingTlsProvider, ITlsP
         peerVerification.ReportVerifyResult(events, isProxy, _matchesSchannelBuild);
         return IsRunAgainByHand(failure)
             ? AskForRedial(targetHost, failure)
-            : FailHandshake(events, failure, verificationFailure, judgedHandshake, peerVerification, peerCertificates, isProxy, targetHost);
+            : FailHandshake(events, failure, verificationFailure, judgedHandshake, peerVerification, peerCertificates, isProxy, targetHost, CustomTrustCertificateCount(chainPolicy));
+    }
+
+    /// <summary>
+    /// Starts <paramref name="transport" />'s read-ahead for the Schannel build under <c>-k</c> when a TLS 1.3
+    /// server asked for a client certificate outside a TLS tunnel: curl is reading by the time such a server
+    /// sends the alert that refuses the certificate, so it reads that alert's status even when the server
+    /// resets the socket at once (STD-253, BL-6440; measured, curl 8.23.0). Verifying the server, curl reads
+    /// later and the reset has discarded the alert, so no read is posted early then.
+    /// </summary>
+    /// <param name="transport">The stream the TLS runs over.</param>
+    /// <param name="clientCertificateRequested">Whether the handshake carried a client-certificate request.</param>
+    /// <param name="insideTlsTunnel">Whether the transport is itself TLS, an HTTPS proxy's tunnel.</param>
+    /// <param name="protocol">The negotiated protocol.</param>
+    /// <returns><see langword="true" /> when the read-ahead was started.</returns>
+    internal bool ReadAheadForRefusalAlert(ConnectionStream transport, bool clientCertificateRequested, bool insideTlsTunnel, SslProtocols protocol)
+    {
+        var readsAhead = _matchesSchannelBuild && _options.Insecure && clientCertificateRequested && !insideTlsTunnel && protocol == SslProtocols.Tls13;
+        if (readsAhead)
+        {
+            transport.StartReadAhead();
+        }
+
+        return readsAhead;
     }
 
     // With --cacert curl's Schannel build validates the server certificate after the handshake,
@@ -635,10 +659,11 @@ public sealed class SslStreamTlsProvider : IHandshakeReportingTlsProvider, ITlsP
         PeerVerification peerVerification,
         ReadOnlyMemory<byte>[] peerCertificates,
         bool isProxy,
-        string targetHost)
+        string targetHost,
+        int caCertificateCount)
     {
         ReportFailedHandshake(
-            events, judgedHandshake, verificationFailure.HasValue, peerVerification, peerCertificates, isProxy, targetHost);
+            events, judgedHandshake, verificationFailure.HasValue, peerVerification, peerCertificates, isProxy, targetHost, caCertificateCount);
         peerVerification.ReportPinnedPublicKeyRefusal(events, _matchesSchannelBuild);
 
         return SchannelFailureEcho.Report(events, _matchesSchannelBuild, verificationFailure is { } rejected
@@ -900,6 +925,10 @@ public sealed class SslStreamTlsProvider : IHandshakeReportingTlsProvider, ITlsP
     /// <param name="peerCertificates">The DER of what the server sent, its own first.</param>
     /// <param name="isProxy">Whether the handshake was with an HTTPS proxy.</param>
     /// <param name="targetHost">The host the certificate was checked against.</param>
+    /// <param name="caCertificateCount">
+    /// How many certificates the <c>--cacert</c> file added; reported only when the certificate was
+    /// refused, because the Schannel build loads the file just before it judges the chain (STD-284, BL-6441).
+    /// </param>
     internal void ReportFailedHandshake(
         ITransferEvents events,
         TlsHandshakeEvent judgedHandshake,
@@ -907,7 +936,8 @@ public sealed class SslStreamTlsProvider : IHandshakeReportingTlsProvider, ITlsP
         PeerVerification peerVerification,
         ReadOnlyMemory<byte>[] peerCertificates,
         bool isProxy,
-        string targetHost)
+        string targetHost,
+        int caCertificateCount)
     {
         var negotiated = certificateRefused ? judgedHandshake : Unnegotiated(judgedHandshake.OfferedApplicationProtocols);
         events.ReportTlsHandshake(negotiated with
@@ -919,6 +949,8 @@ public sealed class SslStreamTlsProvider : IHandshakeReportingTlsProvider, ITlsP
             PinnedPublicKeyHash = peerVerification.PinnedPublicKeyHash,
             IsProxy = isProxy,
             VerifiedHostName = VerifiedHostName(targetHost, _options.Insecure),
+            CaCertificateFile = certificateRefused ? _options.CaCertificateFile : null,
+            CaCertificateCount = certificateRefused ? caCertificateCount : 0,
             Failed = true,
         });
     }

@@ -109,7 +109,7 @@ public sealed class WebSocketReplTransferHookTests
             .ExecuteAsync(Context("ws://server.example.com/chat"), Services(connector), NeverSent);
 
         Assert.AreEqual(CurlExitCode.CouldntConnect, result.ExitCode);
-        Assert.AreEqual("Could not connect to server.example.com: refused", result.ErrorMessage);
+        Assert.AreEqual("refused", result.ErrorMessage);
     }
 
     [TestMethod]

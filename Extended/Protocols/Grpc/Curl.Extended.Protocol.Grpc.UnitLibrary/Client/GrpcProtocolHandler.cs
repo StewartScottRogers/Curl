@@ -10,7 +10,7 @@ namespace Curl.Extended.Protocol.Grpc.Client;
 /// Serves <c>grpc://host[:port]/package.Service/Method</c> and <c>grpcs://</c> (ADR-1147): encodes the <c>-d</c> JSON as the
 /// <c>--grpc-proto</c> file's request message (or, without one, the type server reflection gives, ADR-1149), calls the method over HTTP/2 (prior knowledge for <c>grpc://</c>, TLS with ALPN
 /// <c>h2</c> for <c>grpcs://</c>) and writes each response message as proto3 JSON. A <c>grpc-status</c> other than 0 ends the
-/// transfer with exit 22 and the status and its <c>grpc-message</c>.
+/// transfer with exit 22 and the status and its <c>grpc-message</c>, unless the server cut the call off with CANCELLED or DEADLINE_EXCEEDED after <c>-m</c> had passed, which ends it with exit 28 (BL-6465).
 /// </summary>
 /// <param name="connector">Connects TCP, and TLS for <c>grpcs://</c>.</param>
 internal sealed class GrpcProtocolHandler(IConnector connector) : IProtocolHandler
@@ -158,6 +158,7 @@ internal sealed class GrpcProtocolHandler(IConnector connector) : IProtocolHandl
 
     private static async Task<TransferResult> CallOverStreamAsync(ITransferContext context, ConnectionStream stream, GrpcRequestTarget target, GrpcProtoMethod? method, byte[]? request, ReadOnlyMemory<byte>? body)
     {
+        long started = context.OperationStarted ?? context.TimeProvider.GetTimestamp();
         GrpcHttp2Session session = await GrpcHttp2Session.OpenAsync(stream, context.CancellationToken).ConfigureAwait(false);
         context.Progress.ReportTransferStarted();
         GrpcRequestHeaderValues headerValues = HeaderValuesOf(context);
@@ -165,9 +166,32 @@ internal sealed class GrpcProtocolHandler(IConnector connector) : IProtocolHandl
         request ??= GrpcMessageJson.Encode(method.Input, body);
         var headers = GrpcRequestHeaders.Build(target, headerValues);
         long written = 0;
-        GrpcCallResult result = await GrpcHttp2Call.RunAsync(session, headers, request, async message => written += await WriteMessageAsync(context, method.Output, message, written).ConfigureAwait(false), context.CancellationToken).ConfigureAwait(false);
-        return Finish(result, written);
+        try
+        {
+            GrpcCallResult result = await GrpcHttp2Call.RunAsync(session, headers, request, async message => written += await WriteMessageAsync(context, method.Output, message, written).ConfigureAwait(false), context.CancellationToken).ConfigureAwait(false);
+            return IsCutOffByOwnDeadline(context, started, result.Status.Code) ? TimedOut(context, started, written) : Finish(result, written);
+        }
+        catch (Http2StreamResetException reset) when (IsCutOffByOwnDeadline(context, started, StatusOfReset(reset.ErrorCode)))
+        {
+            return TimedOut(context, started, written);
+        }
     }
+
+    /// <summary>
+    /// Tells whether the server ended the call with CANCELLED or DEADLINE_EXCEEDED (a reset or the trailers) after the client's
+    /// own <c>-m</c> had passed: the <c>grpc-timeout</c> the client sent made the server cancel at that moment, so the
+    /// deadline is the user's <c>-m</c> and the transfer ends as on every scheme, exit 28 (BL-6465).
+    /// </summary>
+    private static bool IsCutOffByOwnDeadline(ITransferContext context, long started, GrpcStatusCode code) =>
+        code is GrpcStatusCode.Cancelled or GrpcStatusCode.DeadlineExceeded
+        && context.MaxTime is { } maxTime
+        && context.TimeProvider.GetElapsedTime(started) >= maxTime;
+
+    private static TransferResult TimedOut(ITransferContext context, long started, long written) =>
+        TransferResult.Failure(
+            CurlExitCode.OperationTimedOut,
+            string.Create(System.Globalization.CultureInfo.InvariantCulture, $"Operation timed out after {(long)context.TimeProvider.GetElapsedTime(started).TotalMilliseconds} milliseconds with {written} bytes received"),
+            written);
 
     /// <summary>
     /// Gives what the Request-Headers carry from the command line: <c>-m</c> as <c>grpc-timeout</c>, <c>-A</c> (or curl's

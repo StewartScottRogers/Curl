@@ -21,6 +21,9 @@ public sealed class LdapAuthSchemeBindTests
 
     private const string SearchDone3 = "30 0c 02 01 03 65 07 0a 01 00 04 00 04 00";
 
+    /// <summary>The two rootDSE reads (ids 1 and 2) one <c>--digest</c> attempt makes before its bind, answered with no entry.</summary>
+    private static readonly string[] RootDseReads = [RootDseDone(1), RootDseDone(2)]; 
+
     private static NetworkCredential User => new("cn=u,dc=x", "secret");
 
     [TestMethod]
@@ -54,29 +57,29 @@ public sealed class LdapAuthSchemeBindTests
     }
 
     [TestMethod]
-    public async Task ExecuteAsync_DigestChallengeOffersOnlyAuth_SendsOnlyTheInitialBindAndFailsWith38OperationsError()
+    public async Task ExecuteAsync_DigestChallengeOffersOnlyAuth_SendsNoAnswerAndFailsWith38LocalErrorAfterTheRetry()
     {
-        (TransferResult result, byte[] sent) = await RunAsync(HttpAuthSchemes.Digest, Challenge(1, "nonce=\"abc\",qop=\"auth\""), BindSuccess(2), SearchDone3);
+        (TransferResult result, byte[] sent) = await RunAsync(HttpAuthSchemes.Digest, [.. RootDseReads, Challenge(3, "nonce=\"abc\",qop=\"auth\""), RootDseDone(4), RootDseDone(5), Challenge(6, "nonce=\"abc\",qop=\"auth\"")]);
 
-        Assert.AreEqual(TransferResult.Failure(CurlExitCode.LdapCannotBind, "LDAP local: bind via ldap_win_bind Operations Error"), result);
-        Assert.AreEqual(1, CountOf(sent, Encoding.ASCII.GetBytes("DIGEST-MD5")));
+        Assert.AreEqual(TransferResult.Failure(CurlExitCode.LdapCannotBind, "LDAP local: bind via ldap_win_bind Local Error"), result);
+        Assert.AreEqual(2, CountOf(sent, Encoding.ASCII.GetBytes("DIGEST-MD5")));
         Assert.IsFalse(Contains(sent, "response="u8.ToArray()));
         Assert.IsFalse(Contains(sent, "secret"u8.ToArray()));
         Assert.IsFalse(Contains(sent, [0x80, 0x06]));
     }
 
     [TestMethod]
-    public async Task ExecuteAsync_DigestChallengeWithoutANonce_FailsWith38OperationsError()
+    public async Task ExecuteAsync_DigestChallengeWithoutANonce_FailsWith38LocalError()
     {
-        (TransferResult result, _) = await RunAsync(HttpAuthSchemes.Digest, Challenge(1, "realm=\"x\""));
+        (TransferResult result, _) = await RunAsync(HttpAuthSchemes.Digest, [.. RootDseReads, Challenge(3, "realm=\"x\""), RootDseDone(4), RootDseDone(5), Challenge(6, "realm=\"x\"")]);
 
-        Assert.AreEqual(TransferResult.Failure(CurlExitCode.LdapCannotBind, "LDAP local: bind via ldap_win_bind Operations Error"), result);
+        Assert.AreEqual(TransferResult.Failure(CurlExitCode.LdapCannotBind, "LDAP local: bind via ldap_win_bind Local Error"), result);
     }
 
     [TestMethod]
     public async Task ExecuteAsync_DigestInitialBindRefused_FailsWith38()
     {
-        (TransferResult result, _) = await RunAsync(HttpAuthSchemes.Digest, BindInvalidCredentials1);
+        (TransferResult result, _) = await RunAsync(HttpAuthSchemes.Digest, [.. RootDseReads, BindInvalidCredentials(3), RootDseDone(4), RootDseDone(5), BindInvalidCredentials(6)]);
 
         Assert.AreEqual(TransferResult.Failure(CurlExitCode.LdapCannotBind, "LDAP local: bind via ldap_win_bind Invalid Credentials"), result);
     }
@@ -101,7 +104,9 @@ public sealed class LdapAuthSchemeBindTests
         Assert.IsTrue(Contains(sent, [0x80, 0x06, .. "secret"u8.ToArray()]));
     }
 
-    private static string BindSuccess(int id) => $"30 0c 02 01 {id:x2} 61 07 0a 01 00 04 00 04 00";
+    private static string RootDseDone(int id) => $"30 0c 02 01 {id:x2} 65 07 0a 01 00 04 00 04 00";
+
+    private static string BindInvalidCredentials(int id) => $"30 0c 02 01 {id:x2} 61 07 0a 01 31 04 00 04 00";
 
     /// <summary>A BindResponse <c>saslBindInProgress</c> whose server credentials are <paramref name="challenge" />.</summary>
     private static string Challenge(int id, string challenge)

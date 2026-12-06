@@ -96,4 +96,17 @@ public sealed record MailRequestOptions
     /// (ADR-0746, BL-2983), never the shipped curl tool or <c>Libcurl</c>.
     /// </summary>
     public bool SendsMailboxHostAsWritten { get; init; }
+
+    /// <summary>
+    /// Gets a value indicating whether the uploaded message is the <c>-F</c> form built as a MIME mail
+    /// message, which curl reports as a <c>POST</c> where a <c>-T</c> upload is a <c>PUT</c>.
+    /// </summary>
+    public bool UploadIsForm { get; init; }
+
+    /// <summary>
+    /// Gets the method <c>%{method}</c> prints for a message upload: <see cref="CustomCommand" /> when
+    /// <c>-X</c> was given, else <c>POST</c> for a form and <c>PUT</c> for a <c>-T</c> upload, as curl 8.23.0
+    /// answers <c>CURLINFO_EFFECTIVE_METHOD</c>.
+    /// </summary>
+    public string UploadMethod => CustomCommand ?? (UploadIsForm ? "POST" : "PUT");
 }

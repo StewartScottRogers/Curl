@@ -16,3 +16,7 @@ the earlier non-blocking connect: curl formats whatever `errno` holds, it is not
 Curl keeps printing `errno: 0` on every platform. The Linux value depends on the C library's stale `errno`,
 the report marks it only Probable and only seen on 8.18, and the 8.22.0 reference prints 0. No code changes.
 Existing tests in `Curl.Original.Protocol.Smtp.UnitTests` pin the text; `Cgr235Tests` pins the shared constant.
+
+## Superseded in part (BL-6456, STD-322)
+
+Measured with curl 8.23.0 in `i81b4u/byo-curl:8.23.0-2026120101` on Linux, the message says `errno: 115` after the greeting, `EHLO`, `MAIL`, `RCPT`, `DATA` and the end-of-data mark, so it is not only an 8.18 effect; System32 curl 8.23.0 on Windows says `errno: 0`. Curl now says 0 on Windows, 115 on Linux and 36 (`EINPROGRESS` there, not measured) on macOS (`SmtpSessionMessages.ResponseReadingFailedWithErrno`). Decided by Claude under Stewart's delegation.

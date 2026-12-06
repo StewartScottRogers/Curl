@@ -30,7 +30,7 @@ public sealed class ImapProtocolHandlerResponseTests
 
     private const string Capability = "A001 CAPABILITY\r\n";
 
-    private const string ResponseReadingFailed = "response reading failed (errno: 0)";
+    private static readonly string ResponseReadingFailed = ImapSessionMessages.ResponseReadingFailed;
 
     [TestMethod]
     public async Task ExecuteAsync_ResponsesSplitAcrossReads_AreReadWhole()

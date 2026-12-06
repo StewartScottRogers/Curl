@@ -354,8 +354,8 @@ public sealed class SmtpProtocolHandlerSessionTests
     {
         SmtpRun run = await RunAsync(Url, replies);
 
-        Diagnostics.AssertResult(TransferResult.Failure(CurlExitCode.RecvError, "response reading failed (errno: 0)"), run.Result);
-        Assert.AreEqual(TransferResult.Failure(CurlExitCode.RecvError, "response reading failed (errno: 0)"), run.Result);
+        Diagnostics.AssertResult(TransferResult.Failure(CurlExitCode.RecvError, SmtpSessionMessages.ResponseReadingFailed), run.Result);
+        Assert.AreEqual(TransferResult.Failure(CurlExitCode.RecvError, SmtpSessionMessages.ResponseReadingFailed), run.Result);
     }
 
     [TestMethod]
@@ -367,8 +367,8 @@ public sealed class SmtpProtocolHandlerSessionTests
 
         SmtpRun run = await RunAsync(Url, connection);
 
-        Diagnostics.AssertResult(TransferResult.Failure(CurlExitCode.RecvError, "response reading failed (errno: 0)"), run.Result);
-        Assert.AreEqual(TransferResult.Failure(CurlExitCode.RecvError, "response reading failed (errno: 0)"), run.Result);
+        Diagnostics.AssertResult(TransferResult.Failure(CurlExitCode.RecvError, SmtpSessionMessages.ResponseReadingFailed), run.Result);
+        Assert.AreEqual(TransferResult.Failure(CurlExitCode.RecvError, SmtpSessionMessages.ResponseReadingFailed), run.Result);
     }
 
     [TestMethod]

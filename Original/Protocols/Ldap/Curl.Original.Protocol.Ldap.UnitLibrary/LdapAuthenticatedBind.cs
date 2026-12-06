@@ -43,24 +43,25 @@ internal static class LdapAuthenticatedBind
     public static async ValueTask<TransferResult?> BindAsync(LdapBindKind kind, LdapExchange exchange, NetworkCredential credentials, string host, bool overTls, ILdapLogonTokenSource tokenSource, CancellationToken cancellationToken)
     {
         LdapBindReply reply = await ChosenBindAsync(kind, exchange, credentials, host, overTls, tokenSource, cancellationToken).ConfigureAwait(false);
-        return reply.Status != LdapBindReplyStatus.Answered ? LdapBind.WinLdapBindFailed(LostBindResultCode(kind, reply.Status))
+        return reply.Status != LdapBindReplyStatus.Answered ? LdapBind.WinLdapBindFailed(LostBindResultCode(kind, reply))
             : reply.IsSuccess ? null
             : await LdapBind.UnbindAndFailAsync(exchange, LdapBind.WinLdapBindFailed(reply.ResultCode), cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>
-    /// WinLDAP's result code for a bind the server did not answer: <c>Unavailable</c> when a server closed on the Sicily NTLM
+    /// WinLDAP's result code for a bind the server did not answer: the one the reply carries when it has one; otherwise <c>Unavailable</c> when a server closed on the Sicily NTLM
     /// bind, which Samba AD does because it knows no such authentication choice (STD-256, measured against
     /// <c>nowsci/samba-domain</c>); <c>Timeout</c> for any other lost bind.
     /// </summary>
-    private static int LostBindResultCode(LdapBindKind kind, LdapBindReplyStatus status) =>
-        kind == LdapBindKind.Ntlm && status == LdapBindReplyStatus.Closed ? WinLdapResultText.Unavailable : WinLdapResultText.Timeout;
+    private static int LostBindResultCode(LdapBindKind kind, LdapBindReply reply) =>
+        reply.ResultCode != 0 ? reply.ResultCode
+        : kind == LdapBindKind.Ntlm && reply.Status == LdapBindReplyStatus.Closed ? WinLdapResultText.Unavailable : WinLdapResultText.Timeout;
 
     /// <summary>Makes the bind <paramref name="kind" /> names: DIGEST-MD5, negotiated or Sicily NTLM.</summary>
     private static ValueTask<LdapBindReply> ChosenBindAsync(LdapBindKind kind, LdapExchange exchange, NetworkCredential credentials, string host, bool overTls, ILdapLogonTokenSource tokenSource, CancellationToken cancellationToken) =>
         kind switch
         {
-            LdapBindKind.Digest => DigestAsync(exchange, credentials, host, cancellationToken, overTls: overTls),
+            LdapBindKind.Digest => DigestWithRetryAsync(exchange, credentials, host, overTls, cancellationToken),
             LdapBindKind.Negotiate => NegotiateWithRetryAsync(exchange, credentials, host, overTls, tokenSource, cancellationToken),
             _ => NtlmAsync(exchange, credentials, cancellationToken),
         };
@@ -75,6 +76,32 @@ internal static class LdapAuthenticatedBind
         return reply.Status == LdapBindReplyStatus.Answered && !reply.IsSuccess
             ? await NegotiateAsync(exchange, credentials, host, overTls, tokenSource, cancellationToken).ConfigureAwait(false)
             : reply;
+    }
+
+    /// <summary>
+    /// Makes the <c>--digest</c> bind as WinLDAP's <c>LDAP_AUTH_DIGEST</c> does (STD-313, measured against curl 8.23.0 on a loopback mock):
+    /// two rootDSE reads (<c>supportedCapabilities</c>, <c>supportedSASLMechanisms</c>) whatever they answer, then the DIGEST-MD5 bind,
+    /// the whole sequence made once more when the server answered the bind with a failure. A server that closes during the reads is a
+    /// <c>Timeout</c>, or <c>Server Down</c> when it closes during the second attempt's (the finding's OpenDJ output, taken from it).
+    /// </summary>
+    private static async ValueTask<LdapBindReply> DigestWithRetryAsync(LdapExchange exchange, NetworkCredential credentials, string host, bool overTls, CancellationToken cancellationToken)
+    {
+        LdapBindReply reply = await ReadRootDseThenDigestAsync(exchange, credentials, host, overTls, WinLdapResultText.Timeout, cancellationToken).ConfigureAwait(false);
+        return reply.Status == LdapBindReplyStatus.Answered && !reply.IsSuccess && reply.ResultCode != WinLdapResultText.ProtocolError
+            ? await ReadRootDseThenDigestAsync(exchange, credentials, host, overTls, WinLdapResultText.ServerDown, cancellationToken).ConfigureAwait(false)
+            : reply;
+    }
+
+    /// <summary>Makes the two rootDSE reads of one <c>--digest</c> attempt, then its DIGEST-MD5 bind; a server that closes first is a lost bind with <paramref name="closedResultCode" />.</summary>
+    private static async ValueTask<LdapBindReply> ReadRootDseThenDigestAsync(LdapExchange exchange, NetworkCredential credentials, string host, bool overTls, int closedResultCode, CancellationToken cancellationToken)
+    {
+        if (await WinLdapLogonBind.ReadRootDseAsync(exchange, WinLdapLogonBind.SupportedCapabilities, cancellationToken).ConfigureAwait(false) is null
+            || await WinLdapLogonBind.ReadRootDseAsync(exchange, WinLdapLogonBind.SupportedSaslMechanisms, cancellationToken).ConfigureAwait(false) is null)
+        {
+            return new LdapBindReply(LdapBindReplyStatus.Closed, closedResultCode);
+        }
+
+        return await DigestAsync(exchange, credentials, host, cancellationToken, overTls: overTls).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -188,7 +215,7 @@ internal static class LdapAuthenticatedBind
     /// <summary>
     /// Names DIGEST-MD5, then answers the challenge of the <c>saslBindInProgress</c> reply; a challenge it cannot answer
     /// (no nonce, or no <c>auth-conf</c> with a supported cipher unless <paramref name="acceptsQopAuth" /> or <paramref name="overTls" />, where TLS already protects the session and <c>qop=auth</c> answers, BL-5854) sends nothing more
-    /// and fails as WinLDAP's <c>Operations Error</c>, or the OpenLDAP dialect's <c>Local Error</c> (ADR-1302).
+    /// and fails as <c>Local Error</c> in both dialects (ADR-1302, STD-313).
     /// </summary>
     internal static async ValueTask<LdapBindReply> DigestAsync(LdapExchange exchange, NetworkCredential credentials, string host, CancellationToken cancellationToken, bool acceptsQopAuth = false, bool overTls = false)
     {
@@ -203,7 +230,7 @@ internal static class LdapAuthenticatedBind
         byte[]? probe = LdapDigestMd5Bind.AnswerRequest(exchange.Writer, 0, initial.ServerSaslCredentials, credentials.UserName, credentials.Password, "ldap/" + host, clientNonce, answersQopAuth);
         if (probe is null)
         {
-            return UnanswerableChallenge(acceptsQopAuth);
+            return UnanswerableChallenge();
         }
 
         LdapBindReply bound = await exchange.BindWithRequestAsync(
@@ -233,9 +260,9 @@ internal static class LdapAuthenticatedBind
             ? LdapRequests.SaslBindWithoutCredentials(writer, messageId, LdapDigestMd5Bind.Mechanism)
             : LdapDigestMd5Bind.InitialRequest(writer, messageId);
 
-    // A challenge with no answer: WinLDAP's Operations Error, the OpenLDAP dialect's Local Error (ADR-1302).
-    private static LdapBindReply UnanswerableChallenge(bool acceptsQopAuth) =>
-        new(LdapBindReplyStatus.Answered, acceptsQopAuth ? WinLdapResultText.LocalError : WinLdapResultText.OperationsError);
+    // A challenge with no answer is a Local Error, as WinLDAP and the OpenLDAP dialect both report it (ADR-1302, STD-313).
+    private static LdapBindReply UnanswerableChallenge() =>
+        new(LdapBindReplyStatus.Answered, WinLdapResultText.LocalError);
 
     // Seals the rest of the session when the answer to the challenge chose qop=auth-conf.
     private static void StartConfidentialityLayer(LdapExchange exchange, byte[] challenge, NetworkCredential credentials, string clientNonce)

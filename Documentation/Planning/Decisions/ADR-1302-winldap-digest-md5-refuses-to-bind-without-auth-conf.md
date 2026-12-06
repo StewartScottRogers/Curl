@@ -13,3 +13,7 @@ In the WinLDAP dialect (the only user of `LdapDigestMd5Bind.AnswerRequest`), the
 ## Consequences
 
 A downgraded or `auth`-only challenge fails closed as Windows curl does; a server offering `auth-conf` with 3des still binds and seals. A challenge without a nonce now also reports `Operations Error` instead of `Local Error`, the same refusal path. The OpenLDAP dialect (`LdapOpenLdapSaslBind`, after cyrus-sasl, whose default minimum SSF is 0) passes `acceptsQopAuth` and still answers `qop=auth`; an unanswerable challenge there keeps its exit 38 `LDAP: cannot bind`.
+
+## Amendment (STD-313, BL-6447, 2026-12-05)
+
+Decided by Claude under Stewart's delegation. Measured against System32 curl 8.23.0 and a loopback LDAPv3 mock that answers DIGEST-MD5 with a qop="auth" challenge: --digest -u reads the rootDSE (supportedCapabilities, supportedSASLMechanisms) and then binds, sends no answer, and repeats the whole sequence once before failing with Local Error, not Operations Error; with an uth-conf challenge it answers, and a refused answer is likewise retried after its own rootDSE reads. The refusal text for an unanswerable challenge is therefore Local Error in both dialects, and --digest makes the two attempts. The reviewer's Operations Error was measured against OpenLDAP, which this lane cannot run, so that server's text is unverified; a server that closes while the second attempt reads the rootDSE is Server Down (the finding's OpenDJ output, taken from it).

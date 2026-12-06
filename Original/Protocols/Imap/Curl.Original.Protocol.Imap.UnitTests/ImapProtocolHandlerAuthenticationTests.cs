@@ -661,8 +661,8 @@ public sealed class ImapProtocolHandlerAuthenticationTests
 
         ImapRun run = await RunAsync(Greeting + Caps("AUTH=LOGIN") + replies, sasl);
 
-        AssertResult(run, TransferResult.Failure(CurlExitCode.RecvError, "response reading failed (errno: 0)"));
-        Assert.AreEqual(TransferResult.Failure(CurlExitCode.RecvError, "response reading failed (errno: 0)"), run.Result);
+        AssertResult(run, TransferResult.Failure(CurlExitCode.RecvError, ImapSessionMessages.ResponseReadingFailed));
+        Assert.AreEqual(TransferResult.Failure(CurlExitCode.RecvError, ImapSessionMessages.ResponseReadingFailed), run.Result);
     }
 
     [TestMethod]
@@ -672,8 +672,8 @@ public sealed class ImapProtocolHandlerAuthenticationTests
 
         DiffSent(run, Capability + "A002 LOGIN u p\r\n");
         Assert.AreEqual(Capability + "A002 LOGIN u p\r\n", run.Sent);
-        AssertResult(run, TransferResult.Failure(CurlExitCode.RecvError, "response reading failed (errno: 0)"));
-        Assert.AreEqual(TransferResult.Failure(CurlExitCode.RecvError, "response reading failed (errno: 0)"), run.Result);
+        AssertResult(run, TransferResult.Failure(CurlExitCode.RecvError, ImapSessionMessages.ResponseReadingFailed));
+        Assert.AreEqual(TransferResult.Failure(CurlExitCode.RecvError, ImapSessionMessages.ResponseReadingFailed), run.Result);
     }
 
     [TestMethod]

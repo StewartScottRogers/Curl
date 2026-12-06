@@ -2163,7 +2163,7 @@ public sealed class CommandLineOptions
 
     /// <summary>
     /// Turns <c>--ssl</c> / <c>--ftp-ssl</c> on or off. Turning it on warns, unless silent, as curl 8.21.0
-    /// warns that trying TLS and going on in plaintext is insecure.
+    /// warns that trying TLS and going on in plaintext is insecure. It also overrides an earlier <c>--ftp-ssl-control</c>, clearing it.
     /// </summary>
     /// <param name="on"><see langword="true"/> for the option, <see langword="false"/> for its <c>--no-</c> spelling.</param>
     /// <param name="longName">The option's long name with its <c>--</c>, named in the warning.</param>
@@ -2176,13 +2176,14 @@ public sealed class CommandLineOptions
             if (FtpSslControlOnly)
             {
                 AddWarningLinesUnlessSilent(CommandLineWarning.OverridesFtpSslControl(longName));
+                FtpSslControlOnly = false;
             }
         }
     }
 
     /// <summary>
     /// Turns <c>--ftp-ssl-control</c> on or off. Turning it on while <c>--ssl</c> / <c>--ftp-ssl</c> is in
-    /// effect warns, unless silent, as curl does that the earlier option is overridden; neither is cleared.
+    /// effect warns, unless silent, as curl does that the earlier option is overridden, and clears it: the last of the two wins, while <c>--ssl-reqd</c> stays sticky.
     /// </summary>
     /// <param name="on"><see langword="true"/> for the option, <see langword="false"/> for its <c>--no-</c> spelling.</param>
     internal void SetFtpSslControl(bool on)
@@ -2191,6 +2192,7 @@ public sealed class CommandLineOptions
         if (on && SslTry)
         {
             AddWarningLinesUnlessSilent(CommandLineWarning.FtpSslControlOverridesSsl);
+            SslTry = false;
         }
     }
 

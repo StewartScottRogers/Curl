@@ -98,7 +98,7 @@ internal sealed class SmtpMailTransaction(
         return result with
         {
             BytesTransferred = uploaded,
-            Report = new TransferReport { ResponseCode = responseCode, UploadSize = uploaded, RequestSize = uploaded },
+            Report = new TransferReport { ResponseCode = responseCode, UploadSize = uploaded, RequestSize = uploaded, Method = mail.UploadMethod },
         };
     }
 

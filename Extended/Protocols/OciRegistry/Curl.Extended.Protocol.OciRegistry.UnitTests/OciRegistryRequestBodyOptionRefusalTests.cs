@@ -11,6 +11,7 @@ namespace Curl.Extended.Protocol.OciRegistry;
 public sealed class OciRegistryRequestBodyOptionRefusalTests
 {
     private const string Url = "oci://registry.example/repo:tag";
+    private const string ExpectedHeaderRefusal = "oci:// does not support -H; it signs its own request headers and sends no custom ones";
     private const string Expected = "oci:// does not support -d, --data-binary, -F or --json; it sends no request body, use -T to upload";
 
     [TestMethod]
@@ -38,6 +39,23 @@ public sealed class OciRegistryRequestBodyOptionRefusalTests
         TransferResult result = await new OciRegistryProtocolHandler(connector).ExecuteAsync(context);
 
         Assert.AreEqual((CurlExitCode.NotBuiltIn, Expected), (result.ExitCode, result.ErrorMessage));
+        Assert.IsEmpty(connector.Targets);
+    }
+
+    [TestMethod]
+    public async Task ExecuteAsync_CustomHeader_FailsWithExit4NamingHeaderOptionBeforeConnecting()
+    {
+        SequenceConnector connector = new();
+        TransferContext context = new()
+        {
+            Url = CurlUrl.Parse(Url),
+            Output = new MemoryStream(),
+            Http = new Curl.Protocol.Abstractions.HttpRequestOptions { Headers = ["X-Custom: 1"] },
+        };
+
+        TransferResult result = await new OciRegistryProtocolHandler(connector).ExecuteAsync(context);
+
+        Assert.AreEqual((CurlExitCode.NotBuiltIn, ExpectedHeaderRefusal), (result.ExitCode, result.ErrorMessage));
         Assert.IsEmpty(connector.Targets);
     }
 }

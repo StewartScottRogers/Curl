@@ -22,8 +22,14 @@ public sealed class SchannelVerificationTextTests
     };
 
     [TestMethod]
-    public void Lines_FailedHandshake_IsEmpty() =>
-        Assert.IsEmpty(SchannelVerificationText.Lines(Handshake() with { Failed = true, VerifiedHostName = "localhost", CaCertificateFile = "a.pem", CaCertificateCount = 1 }));
+    public void Lines_FailedHandshakeWithCaFile_NamesOnlyTheAddedCertificates() =>
+        CollectionAssert.AreEqual(
+            new[] { "schannel: added 1 certificate(s) from CA file 'a.pem'" },
+            SchannelVerificationText.Lines(Handshake() with { Failed = true, VerifiedHostName = "localhost", CaCertificateFile = "a.pem", CaCertificateCount = 1 }).ToArray());
+
+    [TestMethod]
+    public void Lines_FailedHandshakeWithoutCaFile_IsEmpty() =>
+        Assert.IsEmpty(SchannelVerificationText.Lines(Handshake() with { Failed = true, VerifiedHostName = "localhost" }));
 
     [TestMethod]
     public void Lines_NothingChecked_IsEmpty() =>

@@ -100,16 +100,72 @@ internal sealed class ConnectionStream(IConnection connection, bool ownsConnecti
         await connection.WriteAsync(held.ToArray(), cancellationToken).ConfigureAwait(false);
     }
 
+    // The next read-ahead chunk no read has taken, and what the last one taken read that no read has taken yet.
+    private Task<ReadAheadChunk>? _readAhead;
+
+    private ReadOnlyMemory<byte> _readAheadBytes;
+
+    // One read of the read-ahead: the bytes it read (none at the end) and the read posted after it, if any.
+    private sealed record ReadAheadChunk(ReadOnlyMemory<byte> Bytes, Task<ReadAheadChunk>? Next);
+
+    /// <summary>
+    /// Starts reading the connection now, one read after another until the connection ends or fails or
+    /// <see cref="ReadAheadLimit" /> bytes wait, and serves the next reads from what was read. curl's
+    /// Schannel build under <c>-k</c> is reading by the time a TLS 1.3 server that refuses its client
+    /// certificate sends its alert, so it reads the alert even when the server resets the socket at once;
+    /// without a read waiting, the reset discards the alert and only the socket error is left (STD-253, BL-6440).
+    /// </summary>
+    public void StartReadAhead() => _readAhead = ReadAheadAsync(ReadAheadLimit);
+
+    /// <summary>Gets the most bytes the read-ahead holds before it stops reading.</summary>
+    internal const int ReadAheadLimit = 64 * 1024;
+
+    // Room for a TLS record of the largest size, header included.
+    private const int ReadAheadSize = 16 * 1024 + 2048 + 5;
+
+    private async Task<ReadAheadChunk> ReadAheadAsync(int room)
+    {
+        var buffer = new byte[ReadAheadSize];
+        var count = await connection.ReadAsync(buffer, CancellationToken.None).ConfigureAwait(false);
+        var next = count > 0 && room > count ? ReadAheadAsync(room - count) : null;
+        return new ReadAheadChunk(buffer.AsMemory(0, count), next);
+    }
+
     /// <inheritdoc />
     public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
     {
         await SendHeldWritesAsync(cancellationToken).ConfigureAwait(false);
         _hasRead = true;
-        var read = await connection.ReadAsync(buffer, cancellationToken).ConfigureAwait(false);
+        var read = await ReadConnectionAsync(buffer, cancellationToken).ConfigureAwait(false);
         TransportEnded |= read == 0 && !buffer.IsEmpty;
         TicketRecords?.ObserveReceived(buffer.Span[..read]);
         HandshakeRecords?.Append(buffer.Span[..read]);
         return read;
+    }
+
+    // Serves the read from what the read-ahead read first, the connection once that is all taken.
+    private async ValueTask<int> ReadConnectionAsync(Memory<byte> buffer, CancellationToken cancellationToken)
+    {
+        if (_readAheadBytes.IsEmpty && _readAhead is { } pending)
+        {
+            var chunk = await pending.WaitAsync(cancellationToken).ConfigureAwait(false);
+            _readAhead = chunk.Next;
+            _readAheadBytes = chunk.Bytes;
+            if (chunk.Bytes.IsEmpty)
+            {
+                return 0;
+            }
+        }
+
+        if (_readAheadBytes.IsEmpty)
+        {
+            return await connection.ReadAsync(buffer, cancellationToken).ConfigureAwait(false);
+        }
+
+        var taken = Math.Min(buffer.Length, _readAheadBytes.Length);
+        _readAheadBytes[..taken].CopyTo(buffer);
+        _readAheadBytes = _readAheadBytes[taken..];
+        return taken;
     }
 
     /// <inheritdoc />

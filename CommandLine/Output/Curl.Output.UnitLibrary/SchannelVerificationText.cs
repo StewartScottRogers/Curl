@@ -14,14 +14,15 @@ internal static class SchannelVerificationText
     /// <param name="handshake">The facts the handshake negotiated.</param>
     /// <returns>
     /// The <c>added N certificate(s) from CA file</c> line when a <c>--cacert</c> file added any,
-    /// then the <c>connection hostname ... validated</c> line when the host name was checked; none
-    /// for a failed handshake.
+    /// then the <c>connection hostname ... validated</c> line when the host name was checked. A
+    /// failed handshake gets only the first, for curl loads the file before it judges the chain
+    /// and prints the host line only after the chain passed (STD-284, BL-6441).
     /// </returns>
     internal static IReadOnlyList<string> Lines(TlsHandshakeEvent handshake)
     {
         if (handshake.Failed)
         {
-            return [];
+            return CaCertificateLines(handshake);
         }
 
         return [.. CaCertificateLines(handshake), .. HostNameLines(handshake)];

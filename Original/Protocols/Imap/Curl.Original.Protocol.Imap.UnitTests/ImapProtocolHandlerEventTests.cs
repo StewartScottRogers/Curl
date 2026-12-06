@@ -115,7 +115,7 @@ public sealed class ImapProtocolHandlerEventTests
     {
         RecordingTransferEvents events = await RunFetchAsync();
 
-        string[] expected = [.. Selected, "* response reading failed (errno: 0)", "* shutting down connection #0"];
+        string[] expected = [.. Selected, "* " + ImapSessionMessages.ResponseReadingFailed, "* shutting down connection #0"];
         Report(expected, events.Transcript);
         CollectionAssert.AreEqual(expected, events.Transcript);
     }

@@ -1,13 +1,14 @@
 namespace Curl.Original.Protocol.Smtp;
 
 /// <summary>
-/// Pins CGR-235 (ADR-0976): a failed SMTP response read reports <c>errno: 0</c> on every platform,
-/// as curl 8.22.0 does, not the stale <c>errno: 115</c> curl 8.18.0 prints on Linux.
+/// Pins CGR-235 (ADR-0976): a failed SMTP response read reports <c>errno: 0</c> as curl 8.22.0 does on
+/// Windows. BL-6456 (STD-322) found curl 8.23.0 on Linux prints <c>errno: 115</c>, so only Windows keeps 0.
 /// </summary>
 [TestClass]
 public sealed class Cgr235Tests
 {
     [TestMethod]
-    public void ResponseReadingFailed_ReportsErrnoZero() =>
-        StringAssert.EndsWith(string.Concat(SmtpSessionMessages.ResponseReadingFailed, ""), "(errno: 0)");
+    [OSCondition(OperatingSystems.Windows)]
+    public void ResponseReadingFailed_OnWindows_ReportsErrnoZero() =>
+        StringAssert.EndsWith(SmtpSessionMessages.ResponseReadingFailed, "(errno: 0)");
 }

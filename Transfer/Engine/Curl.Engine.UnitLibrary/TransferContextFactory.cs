@@ -301,7 +301,7 @@ internal sealed class TransferContextFactory(Stream standardInput, TimeProvider?
                     ProxyTransferType = ProxyTransferModeType.Of(proxy, TunnelsThroughProxy(proxyOptions, network, url, proxy), transfer.ProxyTransferMode, transfer.TransferText),
                 },
                 altSvc),
-            Mail = MailRequestOptionsMapping.FromCommandLine(settings, transfer, protocol.Smtp, authentication, url.Scheme, featureMask),
+            Mail = MailRequestOptionsMapping.FromCommandLine(settings, transfer, protocol.Smtp, authentication, url.Scheme, featureMask, http.MimePost is not null || http.HttpPost is not null),
             Ssh = ssh,
             Progress = WatchedProgress(progress, lowSpeedWatchdog, maxTimeWatchdog),
             Events = EventsWritingConnectReplyHeads(proxyOptions, proxy, EventsOrNone(events), ConnectReplyHeadOutputOf(behaviour, transfer, url, transferHeaderOutput, headerOutput)),

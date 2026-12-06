@@ -35,7 +35,8 @@ internal static class NtlmHandshakeLines
     /// Gets the line curl's SSPI build writes when SSPI makes no Type 3 message, just before the
     /// request it would have sent: the SSPI status in hexadecimal, and a line ending of its own,
     /// so an empty line follows (measured <c>SEC_E_INVALID_TOKEN</c>, BL-848 Notes). The other
-    /// statuses are the SSPI codes <see cref="NegotiateFailureLines" /> names for each failure.
+    /// statuses are the SSPI codes <see cref="NegotiateFailureLines" /> names for each failure, except
+    /// <c>NoMechanism</c>: SSPI answers a Type 2 with no target information with <c>SEC_E_UNSUPPORTED_FUNCTION</c>\n    /// (0x80090302), which is what Git for Windows curl 8.22 writes (STD-323).
     /// </summary>
     /// <param name="status">What the step came to: a failure.</param>
     /// <returns>The line, without the <c>* </c> prefix.</returns>
@@ -46,7 +47,7 @@ internal static class NtlmHandshakeLines
     private static uint SspiCodeOf(SecurityContextStatus status) => status switch
     {
         SecurityContextStatus.NoCredentials => 0x8009030e,
-        SecurityContextStatus.NoMechanism => 0x80090305,
+        SecurityContextStatus.NoMechanism => 0x80090302,
         SecurityContextStatus.Refused => 0x8009030c,
         _ => 0x80090308,
     };

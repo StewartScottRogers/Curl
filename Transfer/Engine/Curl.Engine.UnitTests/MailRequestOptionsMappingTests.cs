@@ -43,4 +43,25 @@ public sealed class MailRequestOptionsMappingTests
         Assert.AreEqual("AUTH=PLAIN", mail.LoginOptions);
         Assert.AreEqual("tok", mail.BearerToken);
     }
+
+    [TestMethod]
+    [DataRow("smtp", true, true)]
+    [DataRow("IMAPS", true, true)]
+    [DataRow("imap", false, false)]
+    [DataRow("http", true, false)]
+    public void FromCommandLine_FormParts_MarkTheUploadAsAFormOnlyForAMailScheme(string scheme, bool hasFormParts, bool isForm)
+    {
+        Diagnostics.Arrange("scheme / form parts", $"{scheme} / {hasFormParts}");
+
+        MailRequestOptions? mail = MailRequestOptionsMapping.FromCommandLine(
+            EasyOptionsFromCommandLine.TransferSettingsOf(NoOptions),
+            new EasyTransferOptions(),
+            new EasySmtpOptions(),
+            new EasyAuthenticationOptions(),
+            scheme,
+            uploadIsForm: hasFormParts);
+
+        Diagnostics.Assert("upload is a form", isForm, mail?.UploadIsForm);
+        Assert.AreEqual(isForm, mail!.UploadIsForm);
+    }
 }

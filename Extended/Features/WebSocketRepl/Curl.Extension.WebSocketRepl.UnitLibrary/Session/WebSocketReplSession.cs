@@ -18,7 +18,7 @@ namespace Curl.Extension.WebSocketRepl.Session;
 /// for the next session. Frames that came with the handshake are handled before the first line is read. The
 /// end of input sends a close with code 1000, as <c>/close</c> does, and the session then reads on until the
 /// server answers it or the connection ends. A close from the server is answered with its own status code (1007
-/// when its reason is not UTF-8, section 8.1, and 1002 when its code may not be sent or it is one byte, sections 5.5.1 and 7.4.1) and ends the session at once. After its close the client sends
+/// when its reason is not UTF-8, or a text message is not UTF-8, section 8.1, and 1002 when its code may not be sent or it is one byte, sections 5.5.1 and 7.4.1) and ends the session at once. After its close the client sends
 /// only pongs.
 /// </remarks>
 /// <param name="connection">The connection, its opening handshake done.</param>
@@ -29,6 +29,8 @@ public sealed class WebSocketReplSession(IConnection connection, IWebSocketRando
 
     private const string InvalidCloseCodeMessage = "[WS] close status code is not allowed on the wire";
 
+    private const string InvalidTextMessage = "[WS] text message is not UTF-8";
+
     private static readonly byte[] ProtocolError = [0x03, 0xEA];
 
     private static readonly (int First, int Last)[] AllowedStatusCodeRanges = [(1000, 1003), (1007, 1014), (3000, 4999)];
@@ -38,6 +40,8 @@ public sealed class WebSocketReplSession(IConnection connection, IWebSocketRando
     private readonly SemaphoreSlim sending = new(1, 1);
 
     private readonly WsFrameMetadataDecoder decoder = new();
+
+    private readonly WebSocketReplTextValidator textValidator = new();
 
     private readonly ArrayBufferWriter<byte> closePayload = new();
 
@@ -154,6 +158,11 @@ public sealed class WebSocketReplSession(IConnection connection, IWebSocketRando
     {
         foreach (WsFrameRun run in decoded.Runs)
         {
+            if (!textValidator.IsValid(run))
+            {
+                return await FailAsync(InvalidPayloadData, InvalidTextMessage, cancellationToken).ConfigureAwait(false);
+            }
+
             if (await HandleRunIsCloseEndAsync(run, output, cancellationToken).ConfigureAwait(false))
             {
                 return await EndOnServerCloseAsync(cancellationToken).ConfigureAwait(false);

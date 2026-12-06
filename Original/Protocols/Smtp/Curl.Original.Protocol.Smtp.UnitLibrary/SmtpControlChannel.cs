@@ -58,6 +58,15 @@ internal sealed class SmtpControlChannel(
     /// <summary>Where lines are dumped: the <c>-D</c> stream until <see cref="QuitAsync" />, nowhere after.</summary>
     private Stream? dumping = dumpHeaderOutput;
 
+    private bool recordsColonLines = true;
+
+    /// <summary>
+    /// The reply lines read before <see cref="QuitAsync" /> that contain a colon, split at the
+    /// first one, continuation lines included: curl counts each as a header in
+    /// <c>%{num_headers}</c> (STD-324).
+    /// </summary>
+    public List<KeyValuePair<string, string>> ColonReplyLines { get; } = [];
+
     /// <summary>
     /// Gets the <c>--trace-config smtp</c> lines the session writes as it steps (BL-1163);
     /// <see cref="SmtpStateTrace.Off" /> unless the handler traces its state machine.
@@ -221,6 +230,7 @@ internal sealed class SmtpControlChannel(
     {
         reporting = NoTransferEvents.Instance;
         dumping = null;
+        recordsColonLines = false;
         QuitSent = true;
         try
         {
@@ -281,6 +291,7 @@ internal sealed class SmtpControlChannel(
                 }
 
                 reporting.ReportResponseHeader(bytes);
+                RecordColonLine(bytes);
                 if (dumping is { } dump)
                 {
                     await dump.WriteAsync(bytes, CancellationToken).ConfigureAwait(false);
@@ -291,6 +302,16 @@ internal sealed class SmtpControlChannel(
         }
 
         return null;
+    }
+
+    private void RecordColonLine(byte[] line)
+    {
+        int colon = Array.IndexOf(line, (byte)':');
+        if (recordsColonLines && colon >= 0)
+        {
+            string text = Encoding.Latin1.GetString(line);
+            ColonReplyLines.Add(new(text[..colon], text[(colon + 1)..].Trim()));
+        }
     }
 
     private async ValueTask<bool> TryFillAsync()

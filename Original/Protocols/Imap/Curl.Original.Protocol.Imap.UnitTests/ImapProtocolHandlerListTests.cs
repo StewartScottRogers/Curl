@@ -308,8 +308,8 @@ public sealed class ImapProtocolHandlerListTests
 
         Diagnostics.Diff("sent", "A001 CAPABILITY\r\nA002 LIST \"\" *\r\n", run.Sent);
         Assert.AreEqual("A001 CAPABILITY\r\nA002 LIST \"\" *\r\n", run.Sent);
-        Diagnostics.Assert("run.Result", TransferResult.Failure(CurlExitCode.RecvError, "response reading failed (errno: 0)"), run.Result);
-        Assert.AreEqual(TransferResult.Failure(CurlExitCode.RecvError, "response reading failed (errno: 0)"), run.Result);
+        Diagnostics.Assert("run.Result", TransferResult.Failure(CurlExitCode.RecvError, ImapSessionMessages.ResponseReadingFailed), run.Result);
+        Assert.AreEqual(TransferResult.Failure(CurlExitCode.RecvError, ImapSessionMessages.ResponseReadingFailed), run.Result);
     }
 
     [TestMethod]

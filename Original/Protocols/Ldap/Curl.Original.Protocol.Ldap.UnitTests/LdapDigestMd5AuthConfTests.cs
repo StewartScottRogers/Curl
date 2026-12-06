@@ -191,8 +191,14 @@ public sealed class LdapDigestMd5AuthConfTests
     {
         byte[] body = "nonce=\"n1\",qop=\"auth-conf\",cipher=\"3des\""u8.ToArray();
         var connection = new ScriptedConnection(
-            Hex.Bytes($"30 {5 + 9 + body.Length:x2} 02 01 01 61 {9 + body.Length:x2} 0a 01 0e 04 00 04 00 87 {body.Length:x2} {Convert.ToHexString(body)}"),
-            Hex.Bytes("30 0c 02 01 02 61 07 0a 01 31 04 00 04 00"));
+            Hex.Bytes("30 0c 02 01 01 65 07 0a 01 00 04 00 04 00"),
+            Hex.Bytes("30 0c 02 01 02 65 07 0a 01 00 04 00 04 00"),
+            Hex.Bytes($"30 {5 + 9 + body.Length:x2} 02 01 03 61 {9 + body.Length:x2} 0a 01 0e 04 00 04 00 87 {body.Length:x2} {Convert.ToHexString(body)}"),
+            Hex.Bytes("30 0c 02 01 04 61 07 0a 01 31 04 00 04 00"),
+            Hex.Bytes("30 0c 02 01 05 65 07 0a 01 00 04 00 04 00"),
+            Hex.Bytes("30 0c 02 01 06 65 07 0a 01 00 04 00 04 00"),
+            Hex.Bytes($"30 {5 + 9 + body.Length:x2} 02 01 07 61 {9 + body.Length:x2} 0a 01 0e 04 00 04 00 87 {body.Length:x2} {Convert.ToHexString(body)}"),
+            Hex.Bytes("30 0c 02 01 08 61 07 0a 01 31 04 00 04 00"));
         var handler = new LdapProtocolHandler(new RecordingConnector(ConnectResult.Connected(connection)), LdapDialect.WinLdap, new FakeLogonTokenSource(2));
         var context = new TransferContext
         {
@@ -273,11 +279,15 @@ public sealed class LdapDigestMd5AuthConfTests
         public ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken)
         {
             writes++;
-            if (writes == 1)
+            if (writes <= 2)
+            {
+                replies.AddRange(Hex.Bytes($"30 0c 02 01 {writes:x2} 65 07 0a 01 00 04 00 04 00"));
+            }
+            else if (writes == 3)
             {
                 replies.AddRange(ChallengeReply(challenge));
             }
-            else if (writes == 2)
+            else if (writes == 4)
             {
                 AnswerText = Encoding.ASCII.GetString(buffer.Span);
                 string cnonce = AnswerText.Split("cnonce=\"")[1].Split('"')[0];
@@ -285,7 +295,7 @@ public sealed class LdapDigestMd5AuthConfTests
                 byte[] secret = MD5.HashData(Encoding.Latin1.GetBytes("u::secret"));
                 string cipher = AnswerText.Split("cipher=")[1].Split(',')[0];
                 layer = LdapDigestMd5SecurityLayer.Create(MD5.HashData([.. secret, .. Encoding.Latin1.GetBytes($":{nonce}:{cnonce}")]), isServer: true, cipher: cipher);
-                replies.AddRange(Hex.Bytes("30 0c 02 01 02 61 07 0a 01 00 04 00 04 00"));
+                replies.AddRange(Hex.Bytes("30 0c 02 01 04 61 07 0a 01 00 04 00 04 00"));
             }
             else
             {
@@ -294,7 +304,7 @@ public sealed class LdapDigestMd5AuthConfTests
                 unsealed.Add(message);
                 if (message.Contains((byte)0x63))
                 {
-                    byte[] sealedDone = layer.Wrap(Hex.Bytes("30 0c 02 01 03 65 07 0a 01 00 04 00 04 00"));
+                    byte[] sealedDone = layer.Wrap(Hex.Bytes("30 0c 02 01 05 65 07 0a 01 00 04 00 04 00"));
                     byte[] framed = new byte[4 + sealedDone.Length];
                     BinaryPrimitives.WriteInt32BigEndian(framed, sealedDone.Length);
                     sealedDone.CopyTo(framed, 4);
@@ -312,7 +322,7 @@ public sealed class LdapDigestMd5AuthConfTests
         private static byte[] ChallengeReply(string text)
         {
             byte[] body = Encoding.ASCII.GetBytes(text);
-            return Hex.Bytes($"30 {5 + 9 + body.Length:x2} 02 01 01 61 {9 + body.Length:x2} 0a 01 0e 04 00 04 00 87 {body.Length:x2} {Convert.ToHexString(body)}");
+            return Hex.Bytes($"30 {5 + 9 + body.Length:x2} 02 01 03 61 {9 + body.Length:x2} 0a 01 0e 04 00 04 00 87 {body.Length:x2} {Convert.ToHexString(body)}");
         }
     }
 }

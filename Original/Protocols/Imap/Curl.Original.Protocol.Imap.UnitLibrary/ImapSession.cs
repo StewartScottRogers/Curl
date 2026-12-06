@@ -118,6 +118,9 @@ internal sealed class ImapSession(
     /// <summary>Gets when the <c>STARTTLS</c> handshake ended, or <see langword="null" /> when the session made none (STD-271).</summary>
     public long? UpgradeHandshakeEnded { get; private set; }
 
+    /// <summary>Gets the certificates the upgrade handshake's server presented, leaf first, or none when the session made no upgrade (STD-320).</summary>
+    public IReadOnlyList<ReadOnlyMemory<byte>> UpgradePeerCertificates { get; private set; } = [];
+
     /// <summary>
     /// Opens the session, logs in, fetches, lists, searches or sends the <c>-X</c> command as
     /// the URL asks, and closes the session again with <c>LOGOUT</c>. Login options curl rejects are exit 3
@@ -493,6 +496,7 @@ internal sealed class ImapSession(
         }
 
         UpgradeHandshakeEnded = context.TimeProvider.GetTimestamp();
+        UpgradePeerCertificates = secured.PeerCertificates;
         securedConnection = connection;
         channel.SwitchTo(connection);
         secure = true;
