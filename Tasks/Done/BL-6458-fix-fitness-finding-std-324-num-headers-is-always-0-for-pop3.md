@@ -8,7 +8,7 @@ depends-on: []
 touches: [Original/Protocols/Pop3/Curl.Original.Protocol.Pop3.UnitLibrary, Original/Protocols/Smtp/Curl.Original.Protocol.Smtp.UnitLibrary]
 requirement: none
 created: 2026-12-05
-completed:
+completed: 2026-12-06
 ---
 # BL-6458 — Fix fitness finding STD-324: `%{num_headers}` is always 0 for POP3 and SMTP
 
@@ -37,13 +37,16 @@ The finding, verbatim:
 The `touches` above are the review's "Likely location" files (checked to exist) plus a new test file; widen them as the lane rules allow when the real cause sits elsewhere.
 ## Acceptance criteria
 
-- [ ] the repro prints `1`, and a Cyrus POP3 LIST still prints `0`.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): the fixed library's own `.UnitTests` project (it must not need `TestCategory=Integration`).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] the repro prints `1`, and a Cyrus POP3 LIST still prints `0`.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): the fixed library's own `.UnitTests` project (it must not need `TestCategory=Integration`).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 ## Notes
+
+Cause: neither the POP3 nor the SMTP handler fed any reply line to the report, so `%{num_headers}` was always 0. Measured with System32 curl 8.23.0 against `Record-CurlExchange.ps1 -Pop3` and `-Smtp` (rebuilt in PowerShell, no Python): curl counts every server status line holding a colon (a POP3 greeting, `LIST`, a failed reply; SMTP greeting, every `EHLO` continuation, `MAIL`, `RCPT`, `VRFY`, a refusal), plus `CAPA` lines holding a colon; it does not count a multi-line body (`LIST` body, `RETR`), the reply to `QUIT`, or lines with no colon. Greeting plus `LIST` colons printed 2; SMTP greeting, `MAIL` and `DATA` done colons printed 3. Fix: `Pop3ControlChannel` and `SmtpControlChannel` record such lines until `QUIT`, the handlers put them on the report as `PseudoHeaders` (as FTP does, BL-5470), failures included. Tests: `FitnessStd324Tests` in both `.UnitTests` projects. Not verified: Dovecot, Exim and Cyrus servers themselves (no Docker here), only the mock replies the finding describes.
 
 ## Log
 
 - 2026-12-05: Created.
 - 2026-12-06: Backlog -> Doing. Criteria at claim: 6a033509 16b9eb36 06ae493a efc6e1b7.
+- 2026-12-06: Doing -> Done. POP3 and SMTP reports count colon-bearing reply lines for num_headers, as curl 8.23.0 does
