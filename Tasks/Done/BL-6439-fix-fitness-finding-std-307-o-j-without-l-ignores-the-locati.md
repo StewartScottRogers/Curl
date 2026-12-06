@@ -8,7 +8,7 @@ depends-on: []
 touches: [Hosts/Curl/Curl.Console/RemoteHeaderNameStream.cs, Hosts/Curl/Curl.Console.UnitTests/FitnessStd307Tests.cs]
 requirement: none
 created: 2026-12-05
-completed:
+completed: 2026-12-05
 ---
 # BL-6439 — Fix fitness finding STD-307: `-O -J` without `-L` ignores the `Location` header when naming the file; curl 8.23.0 names the file after the Location
 
@@ -40,13 +40,16 @@ The finding, verbatim:
 The `touches` above are the review's "Likely location" files (checked to exist) plus a new test file; widen them as the lane rules allow when the real cause sits elsewhere.
 ## Acceptance criteria
 
-- [ ] the mock repro prints `loc.txt` and creates `loc.txt` containing `hi`; the bare `/` repro exits 23 and writes no file.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Hosts/Curl/Curl.Console.UnitTests/FitnessStd307Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] the mock repro prints `loc.txt` and creates `loc.txt` containing `hi`; the bare `/` repro exits 23 and writes no file.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Hosts/Curl/Curl.Console.UnitTests/FitnessStd307Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 ## Notes
+
+Cause: `RemoteHeaderNameStream.RenamesAfterLocation` required `-L` (curl 8.21.0 tests 1642/1643); curl 8.23.0 renames from a 3xx `Location` with or without `-L`. Measured 2026-12-05 with System32 curl 8.23.0 against a loopback mock (Record-CurlExchange.ps1): `Location: /x/loc.txt` gives `loc.txt` (exit 0); a `Location` ending in `/`, holding only a query, or empty gives an empty name, no file, exit 23 `client returned ERROR on write of 2 bytes` (also with `-L`); `http://h.example` gives `h.example`; a 200 with Location and a Content-Disposition name are unchanged. Name rule: text after the last `/` of the value minus query and fragment. Fix: dropped the `-L` requirement and the `followsRedirects` parameter, `RedirectLocationFileName.Find` returns empty for an empty segment and the authority for a pathless URL, and `DeferredOutputFileStream.RenameBeforeOpenToNothing` makes the first write fail. Not verified: a nameless Location with an empty body (no write), and Linux curl.
 
 ## Log
 
 - 2026-12-05: Created.
 - 2026-12-05: Backlog -> Doing. Criteria at claim: 5293924e 97689566 06ae493a efc6e1b7.
+- 2026-12-05: Doing -> Done. -O -J names the file after a 3xx Location without -L as curl 8.23.0 does; empty name exits 23

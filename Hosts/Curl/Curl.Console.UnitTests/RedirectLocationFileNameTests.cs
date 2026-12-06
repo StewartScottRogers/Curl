@@ -18,6 +18,11 @@ public sealed class RedirectLocationFileNameTests
     [DataRow("Location: /16420002\r\n", "16420002")]
     [DataRow("LOCATION:  dir/a%20b.txt?q=/x#f/y\r\n", "a%20b.txt")]
     [DataRow("location: http://host:8080/d/e.bin#frag", "e.bin")]
+    [DataRow("Location: http://host\r\n", "host")]
+    [DataRow("Location: http://host:8080?x=/y\r\n", "host:8080")]
+    [DataRow("Location: /dir/\r\n", "")]
+    [DataRow("Location: ?q=1\r\n", "")]
+    [DataRow("Location:\r\n", "")]
     [DataRow("Location: e.txt", "e.txt")]
     public void Find_LocationLine_GivesTheLastPathSegment(string line, string expected)
     {
@@ -31,10 +36,7 @@ public sealed class RedirectLocationFileNameTests
 
     [TestMethod]
     [DataRow("Content-Location: /x.txt\r\n")]
-    [DataRow("Location: /dir/\r\n")]
-    [DataRow("Location: http://host\r\n")]
-    [DataRow("Location: http://host?x=/y\r\n")]
-    public void Find_NoFileName_GivesNone(string line)
+    public void Find_NotALocationLine_GivesNone(string line)
     {
         Diagnostics.Arrange("line", line.ReplaceLineEndings("\\n"));
 

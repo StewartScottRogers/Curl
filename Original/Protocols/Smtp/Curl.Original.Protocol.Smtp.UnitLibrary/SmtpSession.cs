@@ -281,7 +281,9 @@ internal sealed class SmtpSession(
         SmtpReply startTls = await ExchangeAsync(StartTlsKeyword, StartTlsKeyword).ConfigureAwait(false);
         if (channel.HasBufferedBytes)
         {
-            return TransferResult.Failure(CurlExitCode.WeirdServerReply, SmtpSessionMessages.WeirdServerReply);
+            return TransferResult.Failure(CurlExitCode.WeirdServerReply, SmtpSessionMessages.WeirdServerReply)
+                with
+                { Report = new TransferReport { ResponseCode = startTls.Code } };
         }
 
         if (startTls.Code == StartTlsAccepted)
@@ -291,7 +293,9 @@ internal sealed class SmtpSession(
 
         return context.SslLevel == TransportSecurityLevel.Try
             ? null
-            : TransferResult.Failure(CurlExitCode.UseSslFailed, SmtpSessionMessages.StartTlsDenied(startTls.Code));
+            : TransferResult.Failure(CurlExitCode.UseSslFailed, SmtpSessionMessages.StartTlsDenied(startTls.Code))
+                with
+                { Report = new TransferReport { ResponseCode = startTls.Code } };
     }
 
     /// <summary>

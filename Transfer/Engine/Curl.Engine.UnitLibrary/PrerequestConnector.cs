@@ -46,6 +46,13 @@ internal sealed class PrerequestConnector(IConnector inner, PrerequestCallback p
     public ValueTask<MultiplexedConnectResult> ConnectMultiplexedAsync(ConnectTarget target, CancellationToken cancellationToken) =>
         inner.ConnectMultiplexedAsync(target, cancellationToken);
 
+    /// <summary>Opens a CONNECT-UDP tunnel as the inner connector does, without asking the callback.</summary>
+    /// <param name="target">The UDP server's host and port, with the proxy to tunnel through.</param>
+    /// <param name="cancellationToken">Cancels the tunnel's opening.</param>
+    /// <returns>The inner connector's result.</returns>
+    public ValueTask<DatagramOpenResult> OpenUdpTunnelAsync(ConnectTarget target, CancellationToken cancellationToken) =>
+        inner.OpenUdpTunnelAsync(target, cancellationToken);
+
     /// <summary>Gives a QUIC session as the inner connector does, then asks the callback whether to go on.</summary>
     /// <param name="target">The host and port to connect to.</param>
     /// <param name="openSession">Builds the session over a new QUIC connection.</param>

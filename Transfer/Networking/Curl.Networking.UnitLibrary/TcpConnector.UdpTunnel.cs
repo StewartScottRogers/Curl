@@ -48,39 +48,46 @@ public sealed partial class TcpConnector
         return result;
     }
 
+    /// <inheritdoc />
+    /// <remarks>
+    /// The tunnel opens as <see cref="ConnectMultiplexedAsync" /> opens one for QUIC through an HTTP or HTTPS proxy:
+    /// the <c>--connect-to</c> mapping, the proxy resolved and dialled, its TLS handshake for an HTTPS proxy, the
+    /// CONNECT-UDP request with its <c>-v</c> lines and the proxy's reply, bounded by <c>--connect-timeout</c>. The
+    /// channel carries each datagram as a <c>DATAGRAM</c> capsule (<see cref="CapsuleDatagramChannel" />) and takes the
+    /// connection's number. Through a SOCKS5 or SOCKS5h proxy the datagrams go through its UDP relay instead
+    /// (<see cref="OpenSocks5UdpAssociationAsync" />, BL-6469). A target with no HTTP, HTTPS or SOCKS5 proxy fails with
+    /// exit 7 and opens nothing.
+    /// </remarks>
+    public async ValueTask<DatagramOpenResult> OpenUdpTunnelAsync(ConnectTarget target, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(target);
+        if (target.Proxy is { Kind: ProxyKind.Socks5 or ProxyKind.Socks5Hostname } socks)
+        {
+            return await OpenSocks5UdpAssociationAsync(target, socks, cancellationToken).ConfigureAwait(false);
+        }
+
+        if (UdpTunnelProxyOf(target) is not { } proxy)
+        {
+            return DatagramOpenResult.Failed(CurlExitCode.CouldntConnect, $"A UDP tunnel to {target.Host}:{target.Port} needs an HTTP, HTTPS or SOCKS5 proxy");
+        }
+
+        var route = new ProxyRoute(proxy, target.Events as IConnectReplyHeadWritingEvents, timeProvider.GetTimestamp());
+        var (tunnel, _, failure) = await OpenUdpTunnelWithinConnectLimitAsync(target, route, cancellationToken).ConfigureAwait(false);
+        return tunnel is null
+            ? DatagramOpenResult.Failed(failure!.ExitCode, failure.ErrorMessage!)
+            : DatagramOpenResult.Opened(tunnel.Channel).WithConnectionNumber(TakeConnectionNumber());
+    }
+
     private async ValueTask<MultiplexedConnectResult> ConnectMultiplexedThroughProxyTracedAsync(
         ConnectTarget target,
         ProxyRoute route,
         QuicDialer dialer,
         CancellationToken cancellationToken)
     {
-        var started = route.Started;
-        LoadResolveEntriesUnlessLoaded(target.Events);
-        var destination = DestinationOf(target);
-        if ((_resolveOverrides.ParseError ?? destination.ParseError) is { } parseError)
+        var (tunnel, destination, failure) = await OpenUdpTunnelWithinConnectLimitAsync(target, route, cancellationToken).ConfigureAwait(false);
+        if (tunnel is null)
         {
-            return MultiplexedConnectResult.Failed(_resolveOverrides.ParseFailureCodeWith(destination), parseError);
-        }
-
-        var connectLimit = ConnectTimeoutOrDefault(connectTimeout);
-        using var timeout = new CancellationTokenSource(connectLimit, timeProvider);
-        using var limited = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, timeout.Token);
-        UdpTunnel tunnel;
-        try
-        {
-            var (opened, failure) = await OpenUdpTunnelAsync(target, destination, route, limited.Token).ConfigureAwait(false);
-            if (opened is null)
-            {
-                return failure!;
-            }
-
-            tunnel = opened;
-        }
-        catch (OperationCanceledException) when (IsEndedByConnectLimit(timeout, started, connectLimit))
-        {
-            var message = $"Connection timed out after {TimedOutMilliseconds(started, connectLimit)} milliseconds";
-            target.Events.ReportInfo(message);
-            return MultiplexedConnectResult.Failed(CurlExitCode.OperationTimedOut, message);
+            return failure!;
         }
 
         var request = new QuicDialRequest(
@@ -88,11 +95,45 @@ public sealed partial class TcpConnector
             destination.Host,
             destination.Port,
             [tunnel.ProxyEndPoint.Address],
-            started,
+            route.Started,
             tunnel.NameResolved,
             QuicConnectTimeout,
             TakeConnectionNumber());
         return await dialer.DialThroughTunnelAsync(request, tunnel.Channel, tunnel.ProxyEndPoint, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Everything a connect through a CONNECT-UDP tunnel does before its first datagram: the <c>--resolve</c> entries,
+    /// the <c>--connect-to</c> mapping and the tunnel opened within <c>--connect-timeout</c>, with the destination the
+    /// tunnel goes to, or the failure with curl's exit code and message.
+    /// </summary>
+    private async ValueTask<(UdpTunnel? Tunnel, ConnectDestination Destination, MultiplexedConnectResult? Failure)> OpenUdpTunnelWithinConnectLimitAsync(
+        ConnectTarget target,
+        ProxyRoute route,
+        CancellationToken cancellationToken)
+    {
+        var started = route.Started;
+        LoadResolveEntriesUnlessLoaded(target.Events);
+        var destination = DestinationOf(target);
+        if ((_resolveOverrides.ParseError ?? destination.ParseError) is { } parseError)
+        {
+            return (null, destination, MultiplexedConnectResult.Failed(_resolveOverrides.ParseFailureCodeWith(destination), parseError));
+        }
+
+        var connectLimit = ConnectTimeoutOrDefault(connectTimeout);
+        using var timeout = new CancellationTokenSource(connectLimit, timeProvider);
+        using var limited = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, timeout.Token);
+        try
+        {
+            var (opened, failure) = await OpenUdpTunnelAsync(target, destination, route, limited.Token).ConfigureAwait(false);
+            return (opened, destination, failure);
+        }
+        catch (OperationCanceledException) when (IsEndedByConnectLimit(timeout, started, connectLimit))
+        {
+            var message = $"Connection timed out after {TimedOutMilliseconds(started, connectLimit)} milliseconds";
+            target.Events.ReportInfo(message);
+            return (null, destination, MultiplexedConnectResult.Failed(CurlExitCode.OperationTimedOut, message));
+        }
     }
 
     /// <summary>

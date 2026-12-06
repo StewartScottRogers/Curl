@@ -596,6 +596,14 @@ curl's `Establishing HTTP proxy UDP tunnel to`, request head and reply lines, an
 `[SETUP]` (to proxy) and `[HTTPS-CONNECT]` filters as a direct QUIC connect does, the CONNECT
 tunnel `--http3` tries next going on from its state. Tests run the handshake through
 `Fakes/CapsuleQuicProxyConnection`, which feeds the capsules to a `QuicTestServer`.
+`TcpConnector.OpenUdpTunnelAsync` (`IConnector`'s, ADR-1546's BL-6468 amendment) opens the same tunnel
+for an extension's UDP protocol (coap, coaps, dns, webtransport) and hands back the `CapsuleDatagramChannel`
+itself, numbered as a connection; `PoolingConnector` forwards it unpooled. Tests echo the tunnel through
+`Fakes/EchoingUdpTunnelProxyConnection`. Through a SOCKS5 or SOCKS5h proxy the same method opens a UDP ASSOCIATE
+association instead (`TcpConnector.Socks5UdpAssociation.cs`, BL-6469, RFC 1928 section 7): `Socks5Handshake.AssociateUdpAsync`
+runs the greeting, authentication and request on the control connection, and `Socks5UdpRelayChannel` sends each datagram to
+the relay behind the section 7 header and keeps the control connection open until it is disposed. Tests put
+`Fakes/ScriptedRelayDatagramChannel` in place of the relay's socket through `TcpConnector.OpenSocks5RelayChannel`.
 
 Per ADR-0222 (BL-920) `TcpConnector` and `PoolingConnector` write the connect steps to
 `ConnectTarget.DiagnosticLog` (`--log-level`) through `NetworkDiagnosticLog`, the one place that

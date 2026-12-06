@@ -20,6 +20,6 @@ public static class WebTransportExtension
     public static IProtocolHandler CreateHandler(ProtocolHandlerServices services)
     {
         ArgumentNullException.ThrowIfNull(services);
-        return new WebTransportProtocolHandler(services.DatagramConnector, services.TlsProvider);
+        return new WebTransportProtocolHandler(services.DatagramConnector, services.TlsProvider, services.Connector);
     }
 }

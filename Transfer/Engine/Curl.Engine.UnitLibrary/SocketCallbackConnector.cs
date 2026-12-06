@@ -168,6 +168,13 @@ internal sealed class SocketCallbackConnector(IConnector inner, EasyCallbackOpti
     public async ValueTask<ConnectResult> ConnectMultiplexedSessionAsync(ConnectTarget target, Func<IMultiplexedConnection, IConnection> openSession, CancellationToken cancellationToken) =>
         (await ConnectMultiplexedAsync(target, cancellationToken).ConfigureAwait(false)).ToConnectResult(openSession);
 
+    /// <summary>Opens a CONNECT-UDP tunnel as the inner connector does; the socket callbacks are not run for it.</summary>
+    /// <param name="target">The UDP server's host and port, with the proxy to tunnel through.</param>
+    /// <param name="cancellationToken">Cancels the tunnel's opening.</param>
+    /// <returns>The inner connector's result.</returns>
+    public ValueTask<DatagramOpenResult> OpenUdpTunnelAsync(ConnectTarget target, CancellationToken cancellationToken) =>
+        inner.OpenUdpTunnelAsync(target, cancellationToken);
+
     /// <summary>
     /// The <c>struct curl_sockaddr</c> the open-socket callback is given for <paramref name="endPoint" />:
     /// <c>SOCK_STREAM</c> and <c>IPPROTO_TCP</c> (0 for a Unix socket), the family as the running platform numbers it

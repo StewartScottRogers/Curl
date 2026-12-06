@@ -105,6 +105,11 @@ internal sealed class DeferredOutputFileStream(IFileSystem fileSystem, string pa
     private long? failedWriteLength;
 
     /// <summary>
+    /// Whether a <c>Location</c> header left the file with no name (see <see cref="RenameBeforeOpenToNothing" />), so the first write fails.
+    /// </summary>
+    private bool locationNamedNothing;
+
+    /// <summary>
     /// The file's length when it was opened, or the end of the bytes <see cref="KeepForRetry" />
     /// last kept: where <see cref="TruncateForRetry" /> cuts back to.
     /// </summary>
@@ -320,7 +325,7 @@ internal sealed class DeferredOutputFileStream(IFileSystem fileSystem, string pa
     /// <exception cref="IOException">The file could not be created.</exception>
     private async ValueTask OpenAndWriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken)
     {
-        Stream? target = await TryOpenAsync(cancellationToken).ConfigureAwait(false);
+        Stream? target = locationNamedNothing ? null : await TryOpenAsync(cancellationToken).ConfigureAwait(false);
 
         if (target is null)
         {
@@ -487,6 +492,7 @@ internal sealed class DeferredOutputFileStream(IFileSystem fileSystem, string pa
     internal async ValueTask<bool> TryOpenUnderNameAsync(string newPath, int headerLineLength, CancellationToken cancellationToken)
     {
         Path = newPath;
+        locationNamedNothing = false;
         NamedByContentDisposition = true;
         openMode = clobber == true ? FileWriteMode.Truncate : FileWriteMode.CreateNew;
         if (newPath.Length == 0)
@@ -516,6 +522,22 @@ internal sealed class DeferredOutputFileStream(IFileSystem fileSystem, string pa
         if (file is null)
         {
             Path = newPath;
+            locationNamedNothing = false;
+        }
+    }
+
+    /// <summary>
+    /// Leaves the not yet opened file with no name, as curl 8.23.0 does when a <c>-J</c> transfer's
+    /// <c>Location</c> ends in <c>/</c> or holds only a query (STD-307): the first write fails with
+    /// <c>client returned ERROR on write of N bytes</c>, N being its size, and no file is created.
+    /// A later name replaces this.
+    /// </summary>
+    internal void RenameBeforeOpenToNothing()
+    {
+        if (file is null)
+        {
+            Path = string.Empty;
+            locationNamedNothing = true;
         }
     }
 

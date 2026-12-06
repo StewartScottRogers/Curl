@@ -229,10 +229,10 @@ public sealed class SmtpProtocolHandlerSessionTests
         SmtpRun run = await RunAsync(Url, Greeting + EhloReply + startTlsReply + "\r\n" + HelpReplyAndBye, sslLevel);
 
         Diagnostics.Diff("sent", Ehlo + "STARTTLS\r\n", run.Sent);
-        Diagnostics.AssertResult(TransferResult.Failure(CurlExitCode.WeirdServerReply, "Weird server reply"), run.Result);
+        Diagnostics.AssertResult(TransferResult.Failure(CurlExitCode.WeirdServerReply, "Weird server reply") with { Report = new TransferReport { ResponseCode = int.Parse(startTlsReply[..3]) } }, run.Result);
         Assert.AreEqual(Ehlo + "STARTTLS\r\n", run.Sent);
         Assert.IsEmpty(run.Tls.Handshakes);
-        Assert.AreEqual(TransferResult.Failure(CurlExitCode.WeirdServerReply, "Weird server reply"), run.Result);
+        Assert.AreEqual(TransferResult.Failure(CurlExitCode.WeirdServerReply, "Weird server reply") with { Report = new TransferReport { ResponseCode = int.Parse(startTlsReply[..3]) } }, run.Result);
     }
 
     [TestMethod]
@@ -242,9 +242,9 @@ public sealed class SmtpProtocolHandlerSessionTests
         SmtpRun run = await RunAsync(Url, Greeting + EhloReply + "454 not now\r\n", Required);
 
         Diagnostics.Diff("sent", Ehlo + "STARTTLS\r\n", run.Sent);
-        Diagnostics.AssertResult(TransferResult.Failure(CurlExitCode.UseSslFailed, "STARTTLS denied, code 454"), run.Result);
+        Diagnostics.AssertResult(TransferResult.Failure(CurlExitCode.UseSslFailed, "STARTTLS denied, code 454") with { Report = new TransferReport { ResponseCode = 454 } }, run.Result);
         Assert.AreEqual(Ehlo + "STARTTLS\r\n", run.Sent);
-        Assert.AreEqual(TransferResult.Failure(CurlExitCode.UseSslFailed, "STARTTLS denied, code 454"), run.Result);
+        Assert.AreEqual(TransferResult.Failure(CurlExitCode.UseSslFailed, "STARTTLS denied, code 454") with { Report = new TransferReport { ResponseCode = 454 } }, run.Result);
     }
 
     [TestMethod]

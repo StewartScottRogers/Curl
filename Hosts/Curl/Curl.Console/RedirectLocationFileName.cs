@@ -1,9 +1,10 @@
 namespace Curl.Console;
 
 /// <summary>
-/// Reads the file name a <c>Location</c> header line points at: the last segment of its path,
-/// still percent-encoded, which curl 8.21.0 names a <c>-J -L</c> file after when no
-/// <c>Content-Disposition</c> names it (upstream tests 1642 and 1643, BL-1809).
+/// Reads the file name a <c>Location</c> header line points at: the text after the last
+/// <c>/</c> of the value once its query and fragment are dropped, still percent-encoded, which
+/// curl 8.23.0 names a <c>-J</c> file after when no <c>Content-Disposition</c> names it, with
+/// or without <c>-L</c> (upstream tests 1642 and 1643, BL-1809; STD-307, BL-6439).
 /// </summary>
 internal static class RedirectLocationFileName
 {
@@ -15,10 +16,12 @@ internal static class RedirectLocationFileName
     /// </summary>
     /// <param name="line">One header line, its line ending included or not.</param>
     /// <returns>
-    /// The last path segment of the <c>Location</c> URL, its query and fragment dropped; or
-    /// <see langword="null" /> when the line is not a <c>Location</c> line or its path ends
-    /// without a segment.
+    /// The text after the last <c>/</c> of the <c>Location</c> value, its query and fragment dropped
+    /// (for an absolute URL with no path, its host and port); empty when the value ends in a
+    /// <c>/</c> or holds only a query, which curl 8.23.0 fails to open with exit 23; or
+    /// <see langword="null" /> when the line is not a <c>Location</c> line.
     /// </returns>
+    /// <remarks>Measured with System32 curl 8.23.0 on 2026-12-05: <c>Location: http://h.example</c> names <c>h.example</c>.</remarks>
     internal static string? Find(ReadOnlySpan<byte> line)
     {
         string text = System.Text.Encoding.Latin1.GetString(line).Trim();
@@ -27,30 +30,10 @@ internal static class RedirectLocationFileName
             return null;
         }
 
-        string path = PathOf(text[LocationPrefix.Length..].Trim());
-        string segment = path[(path.LastIndexOf('/') + 1)..];
-
-        return segment.Length == 0 ? null : segment;
-    }
-
-    /// <summary>
-    /// Gives a URL's path: the text before its query or fragment, past the authority when the
-    /// URL is absolute (an absolute URL with no path gives an empty one).
-    /// </summary>
-    /// <param name="url">The <c>Location</c> value.</param>
-    /// <returns>The path, relative or absolute.</returns>
-    private static string PathOf(string url)
-    {
+        string url = text[LocationPrefix.Length..].Trim();
         int end = url.IndexOfAny(['?', '#']);
         string beforeQuery = end < 0 ? url : url[..end];
-        int scheme = beforeQuery.IndexOf("://", StringComparison.Ordinal);
-        if (scheme < 0)
-        {
-            return beforeQuery;
-        }
 
-        int pathStart = beforeQuery.IndexOf('/', scheme + 3);
-
-        return pathStart < 0 ? string.Empty : beforeQuery[pathStart..];
+        return beforeQuery[(beforeQuery.LastIndexOf('/') + 1)..];
     }
 }

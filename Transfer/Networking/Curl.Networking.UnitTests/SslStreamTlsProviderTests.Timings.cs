@@ -42,6 +42,13 @@ public sealed partial class SslStreamTlsProviderTests
         }
 
         ActResult(result);
+        if (result.ExitCode != CurlExitCode.Ok)
+        {
+            // Failed once on a CI Windows runner with no cause in the log (BL-6471): the echo
+            // server's own exception names what ended the handshake next time.
+            Diagnostics.Act("refused handshake, server side", await ServerFailureAsync(serverTask));
+        }
+
         Diagnostics.Act("timings", result.Timings);
         Diagnostics.Assert("timings", new ConnectTimings(500, null, 500, 510), result.Timings);
         Assert.AreEqual(CurlExitCode.Ok, result.ExitCode);

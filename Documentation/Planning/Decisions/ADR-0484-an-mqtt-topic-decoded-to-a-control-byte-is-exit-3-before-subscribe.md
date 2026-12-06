@@ -23,7 +23,7 @@ intended behaviour. `MqttTopic.Decode` rejects a decoded topic holding any byte 
 0x00 to 0x1F - what curl's `Curl_urldecode` rejects under `REJECT_CTRL` - with exit 3
 (`CurlExitCode.UrlMalformat`), after CONNACK and before SUBSCRIBE or PUBLISH. Because
 `Curl_urldecode` fails without `failf`, the message is `curl_easy_strerror`'s
-`URL rejected: Malformed input to a URL function`, and `-v` shows no line for it.
+`URL using bad/illegal format or missing URL` (corrected by BL-6451; the earlier text was the URL API's), and `-v` shows no line for it.
 
 ## Consequences
 

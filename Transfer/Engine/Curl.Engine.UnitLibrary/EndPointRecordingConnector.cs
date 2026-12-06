@@ -87,6 +87,15 @@ internal sealed class EndPointRecordingConnector(IConnector connector, Connectio
     }
 
     /// <summary>
+    /// Opens a CONNECT-UDP tunnel as the wrapped connector does; the protocol that reads the channel reports its end points.
+    /// </summary>
+    /// <param name="target">The UDP server's host and port, with the proxy to tunnel through.</param>
+    /// <param name="cancellationToken">Cancels the tunnel's opening.</param>
+    /// <returns>The wrapped connector's result, unchanged.</returns>
+    public ValueTask<DatagramOpenResult> OpenUdpTunnelAsync(ConnectTarget target, CancellationToken cancellationToken) =>
+        connector.OpenUdpTunnelAsync(target, cancellationToken);
+
+    /// <summary>
     /// Opens the QUIC session through the wrapped connector, so its pool shares it, recording
     /// the endpoints of a new or reused one, or a failure's last socket error, as <see cref="ConnectAsync" /> does (BL-735).
     /// </summary>
