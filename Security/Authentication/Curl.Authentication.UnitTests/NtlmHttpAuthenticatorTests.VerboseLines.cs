@@ -159,7 +159,7 @@ public sealed partial class NtlmHttpAuthenticatorTests
     [TestMethod]
     [DataRow(SecurityContextStatus.MalformedToken, "0x80090308", DisplayName = "SEC_E_INVALID_TOKEN, measured")]
     [DataRow(SecurityContextStatus.NoCredentials, "0x8009030e", DisplayName = "SEC_E_NO_CREDENTIALS")]
-    [DataRow(SecurityContextStatus.NoMechanism, "0x80090305", DisplayName = "SEC_E_SECPKG_NOT_FOUND")]
+    [DataRow(SecurityContextStatus.NoMechanism, "0x80090302", DisplayName = "SEC_E_UNSUPPORTED_FUNCTION")]
     [DataRow(SecurityContextStatus.Refused, "0x8009030c", DisplayName = "SEC_E_LOGON_DENIED")]
     public async Task CreateAuthorizationAsync_SspiRefusesType2_ReportsType3FailureBeforeExit94(SecurityContextStatus status, string code)
     {
