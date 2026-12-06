@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text;
 using Curl.Protocol.Abstractions;
 
 namespace Curl.Networking;
@@ -122,7 +123,12 @@ public sealed class ConnectToMappings
     }
 
     private static bool HostMatches(string mappedHost, string host) =>
-        mappedHost.Length == 0 || string.Equals(Unbracket(mappedHost), Unbracket(host), StringComparison.OrdinalIgnoreCase);
+        mappedHost.Length == 0 || string.Equals(IdnForm(Unbracket(mappedHost)), IdnForm(Unbracket(host)), StringComparison.OrdinalIgnoreCase);
+
+    // A host in Unicode is matched as its punycode form, the entry's and the URL's alike (measured with
+    // curl 8.23.0: an entry for the Unicode name and one for its xn-- form both match the URL's host).
+    private static string IdnForm(string host) =>
+        !Ascii.IsValid(host) && CurlUrl.TryParse("http://" + host + "/", pathAsIs: false, out var url) ? url.IdnHost : host;
 
     private static bool PortMatches(string mappedPort, int port) =>
         mappedPort.Length == 0 || ParseLeadingPort(mappedPort) == port;
