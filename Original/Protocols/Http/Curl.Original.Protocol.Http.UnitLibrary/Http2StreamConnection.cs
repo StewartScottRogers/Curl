@@ -20,7 +20,8 @@ namespace Curl.Original.Protocol.Http;
 /// Failures are the ones curl reports (measured, BL-658 Notes): a stream the peer resets,
 /// or a response with no valid <c>:status</c> or with DATA before its head, which this client
 /// resets with PROTOCOL_ERROR, is exit 92; a protocol error or an undecodable header block is
-/// exit 16 and a GOAWAY with an error exit 56; a connection the peer closes before the final
+/// exit 16 and a GOAWAY with an error before the final head exit 56 (part way through the body it is exit 18,
+/// like a closed connection, STD-315); a connection the peer closes before the final
 /// head is exit 16, and part way through the body exit 18. A response whose length does not add
 /// up (RFC 9113 section 8.1.1: DATA past or short of its <c>content-length</c>, a body on HEAD, 204
 /// or 304, a 1xx head ending the stream, an invalid or second <c>content-length</c>) makes this
@@ -689,7 +690,7 @@ internal sealed class Http2StreamConnection(Http2Session session, string scheme,
             LeavesConnectionIntact = true,
         },
         Http2ProtocolException error => ConnectionErrorOf(error),
-        Http2GoAwayException => new(CurlExitCode.RecvError, HttpTransferMessages.Http2GoAwayReceiveFailure),
+        Http2GoAwayException => GoAwayFailure(),
         EndOfStreamException => Closed(),
         _ => null,
     };
@@ -745,6 +746,11 @@ internal sealed class Http2StreamConnection(Http2Session session, string scheme,
             throw Closed();
         }
     }
+
+    /// <summary>Gives the failure for a GOAWAY with an error: exit 18 once the final head is in (STD-315), else exit 56 (CGR-272).</summary>
+    private HttpTransferException GoAwayFailure() => isFinalHeadReceived
+        ? Closed()
+        : new(CurlExitCode.RecvError, HttpTransferMessages.Http2GoAwayReceiveFailure);
 
     private HttpTransferException Closed() => isFinalHeadReceived
         ? new(CurlExitCode.PartialFile, HttpTransferMessages.PartialFile)

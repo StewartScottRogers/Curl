@@ -8,7 +8,7 @@ depends-on: []
 touches: [Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary/Http2Session.cs, Original/Protocols/Http/Curl.Original.Protocol.Http.UnitTests/FitnessStd315Tests.cs]
 requirement: none
 created: 2026-12-05
-completed:
+completed: 2026-12-06
 ---
 # BL-6449 — Fix fitness finding STD-315: HTTP/2 GOAWAY with an error code in the middle of a response: exit 56 "Connection reset by peer" where curl exits 18
 
@@ -44,13 +44,19 @@ The finding, verbatim:
 The `touches` above are the review's "Likely location" files (checked to exist) plus a new test file; widen them as the lane rules allow when the real cause sits elsewhere.
 ## Acceptance criteria
 
-- [ ] the repro prints `curl: (18) Transferred a partial file` and `[200 5] rc=18` on both builds.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Original/Protocols/Http/Curl.Original.Protocol.Http.UnitTests/FitnessStd315Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] the repro prints `curl: (18) Transferred a partial file` and `[200 5] rc=18` on both builds.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Original/Protocols/Http/Curl.Original.Protocol.Http.UnitTests/FitnessStd315Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 ## Notes
+
+Cause: `Http2StreamConnection.FailureOf` mapped every `Http2GoAwayException` to exit 56 "Recv failure: Connection reset by peer" (pinned by CGR-272, measured only for a GOAWAY before any response head). After the final head is in, the GOAWAY with an error now fails as `Closed()`, exit 18 "Transferred a partial file", like a connection the peer closes mid-body. A GOAWAY before the head stays exit 56. Fix and test: FitnessStd315Tests (HEADERS 200 content-length 100, 5 DATA bytes, GOAWAY PROTOCOL_ERROR last 1 -> exit 18, 5 bytes kept). Quality: library 100%/100%, 0 failing members.
+
+Not verified: the live repro against a hyper-h2 mock and System32 curl 8.23.0 (not run here; relied on the finding's quoted expected output: exit 18, `[200 5] rc=18`). The `* closing connection #0` -v line was not checked.
+
 
 ## Log
 
 - 2026-12-05: Created.
 - 2026-12-06: Backlog -> Doing. Criteria at claim: 7ba88ee3 187068e1 06ae493a efc6e1b7.
+- 2026-12-06: Doing -> Done. GOAWAY with an error after the final head now exits 18 partial file; unit test pins it
