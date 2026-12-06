@@ -80,8 +80,15 @@ internal sealed class ImapAppend(ImapControlChannel channel, ITransferContext co
         TransferResult result = completion.Status == ImapResponseStatus.Ok
             ? TransferResult.Success(uploaded)
             : TransferResult.Failure(CurlExitCode.UploadFailed, ImapSessionMessages.UploadFailed, uploaded);
-        return result with { Report = new TransferReport { UploadSize = uploaded, RequestSize = uploaded, Method = (context.Mail ?? new MailRequestOptions()).UploadMethod } };
+        return result with { Report = ReportOfUpload() };
     }
+
+    /// <summary>
+    /// The report of the upload: the bytes sent as both the upload size and the request size, and the method
+    /// <see cref="MailRequestOptions.UploadMethod" /> names, as curl 8.23.0 reports an <c>APPEND</c>.
+    /// </summary>
+    private TransferReport ReportOfUpload() =>
+        new() { UploadSize = uploaded, RequestSize = uploaded, Method = (context.Mail ?? new MailRequestOptions()).UploadMethod };
 
     /// <summary>
     /// The <c>APPEND</c> command for <paramref name="size" /> bytes to <paramref name="mailbox" />,
