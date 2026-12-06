@@ -35,3 +35,4 @@ Where to start: the SOCKS5 handshake lives in `Transfer/Networking/Curl.Networki
 ## Log
 
 - 2026-12-05: Created.
+- 2026-12-05: Backlog -> Doing. Criteria at claim: c9d32ae4 5aa0c1c4 a70ea3fc ff8eb9ba efc6e1b7.
