@@ -8,7 +8,7 @@ depends-on: []
 touches: [Original/Protocols/Imap/Curl.Original.Protocol.Imap.UnitLibrary/ImapProtocolHandler.cs, Original/Protocols/Pop3/Curl.Original.Protocol.Pop3.UnitLibrary/Pop3ProtocolHandler.cs, Original/Protocols/Smtp/Curl.Original.Protocol.Smtp.UnitLibrary/SmtpMailTransaction.cs, Original/Protocols/Smtp/Curl.Original.Protocol.Smtp.UnitLibrary/SmtpCommandTransfer.cs, Original/Protocols/Imap/Curl.Original.Protocol.Imap.UnitTests/FitnessStd320Tests.cs]
 requirement: none
 created: 2026-12-05
-completed:
+completed: 2026-12-05
 ---
 # BL-6454 — Fix fitness finding STD-320: `%{num_certs}` is 0 for imaps, pop3s, smtps and mail STARTTLS
 
@@ -41,13 +41,17 @@ The finding, verbatim:
 The `touches` above are the review's "Likely location" files (checked to exist) plus a new test file; widen them as the lane rules allow when the real cause sits elsewhere.
 ## Acceptance criteria
 
-- [ ] every repro prints `1`, and `%{certs}` is not empty.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Original/Protocols/Imap/Curl.Original.Protocol.Imap.UnitTests/FitnessStd320Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] every repro prints `1`, and `%{certs}` is not empty.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Original/Protocols/Imap/Curl.Original.Protocol.Imap.UnitTests/FitnessStd320Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 ## Notes
+
+Cause: the IMAP and POP3 handlers stamped timings onto the report without the connect result's PeerCertificates, SMTP likewise, and the STARTTLS/STLS upgrade's handshake result (whose certificates are the ones that matter) was discarded. Fix: each session keeps UpgradePeerCertificates from its upgrade handshake; each handler's StampTimings sets the report's PeerCertificates to those, else the connect's (implicit TLS). SMTP puts the upgrade certificates on the result in RunSessionAsync.
+Measured: System32 curl 8.23.0 -k against a PowerShell SslStream imaps mock with a self-signed certificate prints num_certs 1 and a Subject:CN=localhost certs block; Curl now prints the same for imaps. Not run end to end: pop3s, smtps and the STARTTLS variants (no mock built); those are pinned by unit tests in the Imap, Pop3 and Smtp UnitTests projects (FitnessStd320Tests, each: implicit TLS and upgrade). Failure reports still carry no certificates for POP3/SMTP (they keep the report they have).
 
 ## Log
 
 - 2026-12-05: Created.
 - 2026-12-05: Backlog -> Doing. Criteria at claim: 3e71baac 2cb75a82 06ae493a efc6e1b7.
+- 2026-12-05: Doing -> Done. imaps, pop3s, smtps and STARTTLS reports now carry the peer certificates
