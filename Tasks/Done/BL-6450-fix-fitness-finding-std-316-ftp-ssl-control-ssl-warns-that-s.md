@@ -8,7 +8,7 @@ depends-on: []
 touches: [CommandLine/Cli/Curl.Cli.UnitLibrary/CommandLineOptions.cs, CommandLine/Cli/Curl.Cli.UnitTests/FitnessStd316Tests.cs]
 requirement: none
 created: 2026-12-05
-completed:
+completed: 2026-12-05
 ---
 # BL-6450 — Fix fitness finding STD-316: `--ftp-ssl-control --ssl` warns that `--ssl` overrides `--ftp-ssl-control`, then still requires TLS and fails with exit 64
 
@@ -56,13 +56,19 @@ The finding, verbatim:
 The `touches` above are the review's "Likely location" files (checked to exist) plus a new test file; widen them as the lane rules allow when the real cause sits elsewhere.
 ## Acceptance criteria
 
-- [ ] the repro gives rc=0 and `out.txt` = `hello from mock`; `--ssl --ftp-ssl-control`, `--ssl-reqd --ssl` and `--ssl --ssl-reqd` against the same mock each still give `curl: (64) Requested SSL level failed` and send no `PASS`.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `CommandLine/Cli/Curl.Cli.UnitTests/FitnessStd316Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] the repro gives rc=0 and `out.txt` = `hello from mock`; `--ssl --ftp-ssl-control`, `--ssl-reqd --ssl` and `--ssl --ssl-reqd` against the same mock each still give `curl: (64) Requested SSL level failed` and send no `PASS`.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `CommandLine/Cli/Curl.Cli.UnitTests/FitnessStd316Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 ## Notes
 
+Cause: `SetSslTry` and `SetFtpSslControl` warned that one option overrides the other but cleared neither, and the effective level ranks control above try. Fix: `--ssl`/`--ftp-ssl` now clears `FtpSslControlOnly` and `--ftp-ssl-control` clears `SslTry`; `--ssl-reqd` is untouched and stays sticky. The `--libcurl` generator (`LibcurlSourceCode.ProtocolOptions.cs`) needed no change: it reads the same two flags, so it now agrees.
+
+Measured: System32 curl 8.23.0 against a PowerShell loopback FTP mock (AUTH refused with 530, file over EPSV). `--ftp-ssl-control --ssl` and `--ftp-ssl-control --no-ssl --ssl` exit 0 with the file, `--libcurl` CURLUSESSL_TRY; `--ssl --ftp-ssl-control` exits 64 (CONTROL); `--ssl-reqd --ssl`, `--ssl --ssl-reqd`, `--ssl-reqd --ftp-ssl-control`, `--ftp-ssl-control --ssl-reqd` exit 64 (ALL); `--ssl --no-ftp-ssl-control` still tries. Curl built from this change gives the same rc and the same mock log for the four commands in the acceptance criterion. `--ai-help` unchanged: it states nothing about the interplay.
+
+Not verified: Linux and macOS (no reference curl here); the finding says WSL curl 8.18 agrees.
 ## Log
 
 - 2026-12-05: Created.
 - 2026-12-05: Backlog -> Doing. Criteria at claim: 33bd7397 6ae12d29 06ae493a efc6e1b7.
+- 2026-12-05: Doing -> Done. Last of --ssl/--ftp-ssl and --ftp-ssl-control wins as in curl 8.23.0; --ssl-reqd sticky
