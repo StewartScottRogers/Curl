@@ -651,7 +651,7 @@ internal sealed class HttpResponseHeadReader
         byte[] bytes = await lines.ReadLineAsync(true, cancellationToken).ConfigureAwait(false) ?? throw EmptyReply();
         HttpLine line = HttpLine.SplitKeepingCarriageReturns(bytes);
         HttpStatusLine statusLine = ParseStatusLineOrDeferCodeRefusal(bytes, line.Content);
-        line.RefuseCarriageReturn();
+        RefuseCarriageReturnAfter(statusLine, line);
         SwitchedProtocols |= statusLine.StatusCode == 101;
         builder.StartHead(line);
         if (line.Content.StartsWith("HTTP/1.0", StringComparison.Ordinal) || HttpStatusLine.MatchesAlias(line.Content, Http200Aliases))
@@ -662,6 +662,26 @@ internal sealed class HttpResponseHeadReader
         ReportLine(bytes);
         StatusLineReported?.Invoke(statusLine);
         return statusLine;
+    }
+
+    /// <summary>
+    /// Fails a status line with a carriage return in it, which parsed as <paramref name="statusLine" />, carrying
+    /// that status line, so <c>%{http_code}</c> reports its code as curl 8.23.0 does (STD-314, measured, BL-6448 Notes).
+    /// </summary>
+    /// <param name="statusLine">The status line the line parsed as.</param>
+    /// <param name="line">The line, its carriage returns kept.</param>
+    /// <exception cref="HttpTransferException">The line holds a carriage return (exit 8).</exception>
+    private static void RefuseCarriageReturnAfter(HttpStatusLine statusLine, HttpLine line)
+    {
+        try
+        {
+            line.RefuseCarriageReturn();
+        }
+        catch (HttpTransferException refusal)
+        {
+            refusal.StatusLineBeforeFailure = statusLine;
+            throw;
+        }
     }
 
     /// <summary>

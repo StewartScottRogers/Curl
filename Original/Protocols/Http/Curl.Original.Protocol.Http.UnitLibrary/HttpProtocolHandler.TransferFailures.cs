@@ -120,9 +120,20 @@ public sealed partial class HttpProtocolHandler
     private static TransferReport WithAnsweredHeaders(TransferReport report, HttpTransferException failure) =>
         failure.AnsweredHeadersBeforeFailure is { } headers ? report with { ResponseHeaders = headers } : report;
 
+    /// <summary>
+    /// Counts the empty lines a reply sent before bytes refused as HTTP/0.9 in the header size, as curl 8.23.0 does
+    /// (<c>\r\n\r\nHTTP/1.1 200 OK</c> reports 2, STD-314, measured, BL-6448 Notes); the report itself otherwise.
+    /// </summary>
+    private static TransferReport WithEmptyLinesBeforeHttp09Refusal(TransferReport report, HttpTransferException failure) =>
+        failure.Message == HttpTransferMessages.Http09NotAllowed
+            ? report with { HeaderSize = report.HeaderSize + failure.HeadBytesBeforeFailure.Length }
+            : report;
+
     private static TransferReport WithStatusLineBeforeFailure(TransferReport report, HttpTransferException failure) =>
-        report.ResponseCode != 0 || failure.StatusLineBeforeFailure is not { } statusLine
+        report.ResponseCode != 0
             ? WithReceiveErrno(report, failure)
+            : failure.StatusLineBeforeFailure is not { } statusLine
+            ? WithEmptyLinesBeforeHttp09Refusal(WithReceiveErrno(report, failure), failure)
             : WithHeadersBeforeFailure(report, failure, statusLine, WithReceiveErrno(report, failure) with
             {
                 ResponseCode = statusLine.StatusCode,

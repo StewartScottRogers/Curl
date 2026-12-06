@@ -227,11 +227,11 @@ public sealed partial class HttpProtocolHandlerTests
             Diagnostics.Assert("exit code", CurlExitCode.Ok, result.ExitCode);
             Diagnostics.Assert("header output", OneLine(informational + final + "X-Trailer: t\r\n"), OneLine(Latin1(headerOutput.ToArray())));
             Diagnostics.Assert("body", "hello", Latin1(output.ToArray()));
-            Diagnostics.Assert("header size", (long)(informational + final).Length, result.Report!.HeaderSize);
+            Diagnostics.Assert("header size", (long)(informational + final + "X-Trailer: t\r\n").Length, result.Report!.HeaderSize);
             Assert.AreEqual(CurlExitCode.Ok, result.ExitCode, $"Chunk size {chunkSize}");
             Assert.AreEqual(informational + final + "X-Trailer: t\r\n", Latin1(headerOutput.ToArray()), $"Chunk size {chunkSize}");
             Assert.AreEqual("hello", Latin1(output.ToArray()), $"Chunk size {chunkSize}");
-            Assert.AreEqual((long)(informational + final).Length, result.Report!.HeaderSize, $"Chunk size {chunkSize}");
+            Assert.AreEqual((long)(informational + final + "X-Trailer: t\r\n").Length, result.Report!.HeaderSize, $"Chunk size {chunkSize}");
         }
     }
 
