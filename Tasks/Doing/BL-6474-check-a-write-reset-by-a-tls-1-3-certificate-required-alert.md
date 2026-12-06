@@ -36,3 +36,4 @@ Where to start: the HTTP handler's request write and `SslStreamConnection.WriteA
 ## Log
 
 - 2026-12-06: Created.
+- 2026-12-06: Backlog -> Doing. Criteria at claim: 51c2157f a1ae0553 722cb6df efc6e1b7.
