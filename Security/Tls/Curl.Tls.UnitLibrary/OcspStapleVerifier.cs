@@ -11,11 +11,12 @@ namespace Curl.Tls;
 /// signed with <c>id-kp-OCSPSigning</c>; a <c>SingleResponse</c> names the leaf by a SHA-1
 /// <c>CertID</c>; its status is good; and <c>thisUpdate</c> and <c>nextUpdate</c> hold at the
 /// given time with OpenSSL's five minutes' leeway (<c>OCSP_check_validity</c>, no maximum
-/// age). <see cref="VerifyForSchannelRevocationCheck" /> differs in five rules, as curl's
+/// age). <see cref="VerifyForSchannelRevocationCheck" /> differs in six rules, as curl's
 /// Schannel build does: it accepts a delegated responder that is not yet valid, it
 /// refuses one that names CRL distribution points without <c>id-pkix-ocsp-nocheck</c>, and
 /// it takes neither an RSASSA-PSS signature whose MGF1 hash differs from its hash nor an
-/// Ed25519 signature as verified, and it does not refuse a <c>thisUpdate</c> in the future.
+/// Ed25519 signature as verified, it does not refuse a <c>thisUpdate</c> in the future, and
+/// it takes a response signed with <c>md5WithRSAEncryption</c> (ADR-1548).
 /// </summary>
 public static class OcspStapleVerifier
 {
@@ -167,7 +168,7 @@ public static class OcspStapleVerifier
             return OcspStapleStatus.ResponderNotAuthorised;
         }
 
-        if (!Verifies(responder.PublicKey, basic.SignatureAlgorithm, basic.ResponseData, basic.Signature, forSchannel))
+        if (!Verifies(responder.PublicKey, basic.SignatureAlgorithm, basic.ResponseData, basic.Signature, forSchannel, takesMd5WithRsa: forSchannel))
         {
             return OcspStapleStatus.SignatureInvalid;
         }
@@ -197,14 +198,16 @@ public static class OcspStapleVerifier
     private static bool IsDelegatedBy(OcspCertificateFields responder, OcspCertificateFields issuer, bool forSchannel) =>
         responder.CanSignOcspResponses
         && responder.Issuer.AsSpan().SequenceEqual(issuer.Subject)
-        && Verifies(issuer.PublicKey, responder.SignatureAlgorithm, responder.TbsCertificate, responder.Signature, forSchannel);
+        && Verifies(issuer.PublicKey, responder.SignatureAlgorithm, responder.TbsCertificate, responder.Signature, forSchannel, takesMd5WithRsa: false);
 
     /// <summary>
     /// Whether <paramref name="signature" /> verifies; for Schannel an RSASSA-PSS signature whose MGF1 hash is
     /// not its hash (ADR-1501) and an Ed25519 signature (ADR-1534) never do, as CryptoAPI cannot check either.
+    /// An <c>md5WithRSAEncryption</c> signature verifies only when <paramref name="takesMd5WithRsa" /> is set:
+    /// for Schannel's check of the response itself, as CryptoAPI takes one there (ADR-1548).
     /// </summary>
-    private static bool Verifies(TlsCertificatePublicKey signer, byte[] algorithm, byte[] content, byte[] signature, bool forSchannel) =>
-        OcspSignatureAlgorithm.FindRule(algorithm, signer) is { } rule
+    private static bool Verifies(TlsCertificatePublicKey signer, byte[] algorithm, byte[] content, byte[] signature, bool forSchannel, bool takesMd5WithRsa) =>
+        OcspSignatureAlgorithm.FindRule(algorithm, signer, takesMd5WithRsa) is { } rule
         && !(forSchannel && IsBeyondCryptoApi(rule))
         && signer.VerifySignature(rule, content, signature) is null;
 
