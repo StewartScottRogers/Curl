@@ -95,6 +95,9 @@ internal sealed class Pop3Session(
 
     /// <summary>Gets when the <c>STLS</c> handshake ended, or <see langword="null" /> when the session made none (STD-271).</summary>
     public long? UpgradeHandshakeEnded { get; private set; }
+
+    /// <summary>Gets the certificates the upgrade handshake's server presented, leaf first, or none when the session made no upgrade (STD-320).</summary>
+    public IReadOnlyList<ReadOnlyMemory<byte>> UpgradePeerCertificates { get; private set; } = [];
     /// <summary>
     /// Opens or resumes the session, lists or retrieves, and closes the session again with
     /// <c>QUIT</c> or, after a success, keeps the connection logged in for the next URL.
@@ -259,6 +262,7 @@ internal sealed class Pop3Session(
         }
 
         UpgradeHandshakeEnded = context.TimeProvider.GetTimestamp();
+        UpgradePeerCertificates = secured.PeerCertificates;
         securedConnection = connection;
         channel.SwitchTo(connection);
         secure = true;

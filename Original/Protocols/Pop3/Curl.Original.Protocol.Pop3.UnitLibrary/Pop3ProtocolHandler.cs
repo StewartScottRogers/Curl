@@ -233,6 +233,6 @@ public sealed class Pop3ProtocolHandler : IProtocolHandler
 
         long completed = context.TimeProvider.GetTimestamp();
         var timings = MailTransferTimings.Of(started, connected.Timings, connectEnded, session.ConnectPhaseEnded, session.UpgradeHandshakeEnded, completed);
-        return result with { Report = (result.Report ?? new TransferReport { DownloadSize = result.BytesTransferred }) with { Timings = timings } };
+        return result with { Report = (result.Report ?? new TransferReport { DownloadSize = result.BytesTransferred }) with { Timings = timings, PeerCertificates = session.UpgradePeerCertificates.Count > 0 ? session.UpgradePeerCertificates : connected.PeerCertificates } };
     }
 }

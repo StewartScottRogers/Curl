@@ -76,6 +76,9 @@ internal sealed class SmtpSession(
 
     /// <summary>Gets when the <c>STARTTLS</c> handshake ended, or <see langword="null" /> when the session made none (STD-271).</summary>
     public long? UpgradeHandshakeEnded { get; private set; }
+
+    /// <summary>Gets the certificates the upgrade handshake's server presented, leaf first, or none when the session made no upgrade (STD-320).</summary>
+    public IReadOnlyList<ReadOnlyMemory<byte>> UpgradePeerCertificates { get; private set; } = [];
     /// <summary>
     /// Opens the session, authenticates, sends the message when there is one or the commands
     /// when there is not, and closes it with <c>QUIT</c>.
@@ -322,6 +325,7 @@ internal sealed class SmtpSession(
         }
 
         UpgradeHandshakeEnded = context.TimeProvider.GetTimestamp();
+        UpgradePeerCertificates = secured.PeerCertificates;
         securedConnection = connection;
         channel.SwitchTo(connection);
         secure = true;

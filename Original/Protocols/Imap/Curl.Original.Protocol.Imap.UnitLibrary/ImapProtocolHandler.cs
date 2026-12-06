@@ -352,6 +352,6 @@ public sealed class ImapProtocolHandler : IProtocolHandler
             timings = timings with { FirstByteReceived = timings.RequestReady };
         }
 
-        return result with { Report = (result.Report ?? new TransferReport { DownloadSize = result.BytesTransferred }) with { Timings = timings } };
+        return result with { Report = (result.Report ?? new TransferReport { DownloadSize = result.BytesTransferred }) with { Timings = timings, PeerCertificates = session.UpgradePeerCertificates.Count > 0 ? session.UpgradePeerCertificates : connected.PeerCertificates } };
     }
 }

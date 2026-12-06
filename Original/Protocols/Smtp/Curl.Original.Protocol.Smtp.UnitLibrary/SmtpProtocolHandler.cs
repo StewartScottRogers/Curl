@@ -341,7 +341,7 @@ public sealed class SmtpProtocolHandler : IProtocolHandler
         await using (session.ConfigureAwait(false))
         {
             TransferResult result = await session.RunAsync().ConfigureAwait(false);
-            return (result, session.ConnectPhaseEnded, session.UpgradeHandshakeEnded);
+            return (session.UpgradePeerCertificates.Count > 0 && result.Report is { } report ? result with { Report = report with { PeerCertificates = session.UpgradePeerCertificates } } : result, session.ConnectPhaseEnded, session.UpgradeHandshakeEnded);
         }
     }
 
@@ -361,6 +361,6 @@ public sealed class SmtpProtocolHandler : IProtocolHandler
 
         long completed = context.TimeProvider.GetTimestamp();
         var timings = MailTransferTimings.Of(started, connected.Timings, connectEnded, connectPhaseEnded, upgradeHandshakeEnded, completed);
-        return result with { Report = result.Report! with { Timings = timings } };
+        return result with { Report = result.Report! with { Timings = timings, PeerCertificates = result.Report.PeerCertificates.Count > 0 ? result.Report.PeerCertificates : connected.PeerCertificates } };
     }
 }
