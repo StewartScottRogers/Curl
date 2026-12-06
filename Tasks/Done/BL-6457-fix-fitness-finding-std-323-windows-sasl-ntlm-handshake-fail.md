@@ -8,7 +8,7 @@ depends-on: []
 touches: [Security/Authentication/Curl.Authentication.UnitLibrary/NtlmHandshakeLines.cs, Security/Authentication/Curl.Authentication.UnitTests/FitnessStd323Tests.cs]
 requirement: none
 created: 2026-12-05
-completed:
+completed: 2026-12-05
 ---
 # BL-6457 — Fix fitness finding STD-323: Windows SASL NTLM handshake-failure line shows `Status=0x80090305` where curl shows `0x80090302`
 
@@ -37,13 +37,14 @@ The finding, verbatim:
 The `touches` above are the review's "Likely location" files (checked to exist) plus a new test file; widen them as the lane rules allow when the real cause sits elsewhere.
 ## Acceptance criteria
 
-- [ ] both repros print `Status=0x80090302`.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Security/Authentication/Curl.Authentication.UnitTests/FitnessStd323Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] both repros print `Status=0x80090302`.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Security/Authentication/Curl.Authentication.UnitTests/FitnessStd323Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 ## Notes
 
 ## Log
 
 - 2026-12-05: Created.
 - 2026-12-05: Backlog -> Doing. Criteria at claim: d60f81e5 59ce62fb 06ae493a efc6e1b7.
+- 2026-12-05: Doing -> Done. NoMechanism now maps to SEC_E_UNSUPPORTED_FUNCTION 0x80090302 in the NTLM handshake-failure line
