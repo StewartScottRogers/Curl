@@ -272,7 +272,7 @@ public sealed class RemoteHeaderNameStreamTests
     public async Task WriteAsync_FollowedLocationsWithoutName_NameTheFileAfterTheLastLocation()
     {
         DeferredOutputFileStream output = new(files, "1643", FileWriteMode.Truncate);
-        RemoteHeaderNameStream stream = new(output, null, name => "od/" + name, followsRedirects: true);
+        RemoteHeaderNameStream stream = new(output, null, name => "od/" + name);
         Diagnostics.Arrange("responses", "301 to /16430002, 302 to /16430003?x=1, 200 with no Content-Disposition");
 
         await stream.WriteAsync(Encoding.ASCII.GetBytes("HTTP/1.1 301 Moved\r\nLocation: /16430002\r\n\r\n"));
@@ -289,7 +289,7 @@ public sealed class RemoteHeaderNameStreamTests
     public async Task WriteAsync_LocationAfterName_KeepsTheName()
     {
         DeferredOutputFileStream output = new(files, "u.txt", FileWriteMode.Truncate);
-        RemoteHeaderNameStream stream = new(output, null, name => name, followsRedirects: true);
+        RemoteHeaderNameStream stream = new(output, null, name => name);
         Diagnostics.Arrange("response", "302 naming x.txt, then Location: /other");
 
         await stream.WriteAsync(Encoding.ASCII.GetBytes("HTTP/1.1 302 Found\r\n" + Disposition + "Location: /other\r\n"));
@@ -300,7 +300,7 @@ public sealed class RemoteHeaderNameStreamTests
     }
 
     [TestMethod]
-    public async Task WriteAsync_LocationNotFollowed_KeepsTheUrlName()
+    public async Task WriteAsync_LocationWithoutFollowingIt_NamesTheFileAfterTheLocation()
     {
         DeferredOutputFileStream output = new(files, "u.txt", FileWriteMode.Truncate);
         RemoteHeaderNameStream stream = new(output, null, name => name);
@@ -309,22 +309,22 @@ public sealed class RemoteHeaderNameStreamTests
         await stream.WriteAsync(Encoding.ASCII.GetBytes("HTTP/1.1 302 Found\r\nLocation: /other\r\n"));
         ActOutput(output);
 
-        Diagnostics.Assert("output path", "u.txt", output.Path);
-        Assert.AreEqual("u.txt", output.Path);
+        Diagnostics.Assert("output path", "other", output.Path);
+        Assert.AreEqual("other", output.Path);
     }
 
     [TestMethod]
-    public async Task WriteAsync_LocationWithoutFileName_KeepsTheUrlName()
+    public async Task WriteAsync_LocationWithoutFileName_NamesTheFileAfterTheHost()
     {
         DeferredOutputFileStream output = new(files, "u.txt", FileWriteMode.Truncate);
-        RemoteHeaderNameStream stream = new(output, null, name => name, followsRedirects: true);
+        RemoteHeaderNameStream stream = new(output, null, name => name);
         Diagnostics.Arrange("response", "302 to http://host and a 302 header that is not Location");
 
         await stream.WriteAsync(Encoding.ASCII.GetBytes("HTTP/1.1 302 Found\r\nServer: x\r\nLocation: http://host\r\n"));
         ActOutput(output);
 
-        Diagnostics.Assert("output path", "u.txt", output.Path);
-        Assert.AreEqual("u.txt", output.Path);
+        Diagnostics.Assert("output path", "host", output.Path);
+        Assert.AreEqual("host", output.Path);
     }
 
     [TestMethod]

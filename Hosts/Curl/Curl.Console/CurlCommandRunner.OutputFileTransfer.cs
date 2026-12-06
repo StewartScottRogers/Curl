@@ -121,7 +121,7 @@ internal sealed partial class CurlCommandRunner
         OutputFileTarget target,
         DeferredOutputFileStream output) =>
         target.TakesContentDispositionName
-            ? chosen => new RemoteHeaderNameStream(output, chosen, name => RemoteHeaderNamePath(options, Running, name), options.FollowRedirects)
+            ? chosen => new RemoteHeaderNameStream(output, chosen, name => RemoteHeaderNamePath(options, Running, name))
             : null;
 
     /// <summary>

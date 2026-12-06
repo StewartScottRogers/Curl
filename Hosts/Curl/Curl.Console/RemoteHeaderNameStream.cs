@@ -16,11 +16,6 @@ namespace Curl.Console;
 /// <c>-I</c>, both, or <see langword="null" /> for nowhere.
 /// </param>
 /// <param name="pathOf">Turns the header's file name into the path to open: sanitized and put under <c>--output-dir</c>.</param>
-/// <param name="followsRedirects">
-/// <c>-L</c> was given: until a <c>Content-Disposition</c> names the file, each <c>Location</c>
-/// of a 3xx response renames it after the last segment of the URL it points at
-/// (<see cref="RedirectLocationFileName" />), as curl 8.21.0 does (upstream tests 1642, 1643).
-/// </param>
 /// <param name="fileNameEncoding">
 /// The encoding the <c>Content-Disposition</c> name's bytes are read in; <see langword="null" />
 /// for the platform's, as <see cref="ContentDispositionFileName.FileNameEncoding" /> gives it (UTF-8
@@ -45,7 +40,6 @@ internal sealed class RemoteHeaderNameStream(
     DeferredOutputFileStream output,
     Stream? headerOutput,
     Func<string, string> pathOf,
-    bool followsRedirects = false,
     System.Text.Encoding? fileNameEncoding = null) : Stream, IConnectReplyHeadMarking
 {
     /// <summary>The start of a status line.</summary>
@@ -239,19 +233,26 @@ internal sealed class RemoteHeaderNameStream(
             : ContentDispositionFileName.Find(line, fileNameEncoding ?? ContentDispositionFileName.FileNameEncoding);
 
     /// <summary>
-    /// Under <c>-L</c>, renames the not yet opened output file after a 3xx response's
+    /// Renames the not yet opened output file, with or without <c>-L</c> (curl 8.23.0, STD-307), after a 3xx response's
     /// <c>Location</c> line, unless a <c>Content-Disposition</c> already named it.
     /// </summary>
     /// <param name="line">One header line, its line feed included.</param>
     /// <returns><see langword="true" /> when the line was a <c>Location</c> that renamed the file.</returns>
     private bool RenamesAfterLocation(byte[] line)
     {
-        if (!followsRedirects || output.NamedByContentDisposition || statusClass != 3 || RedirectLocationFileName.Find(line) is not { } redirected)
+        if (output.NamedByContentDisposition || statusClass != 3 || RedirectLocationFileName.Find(line) is not { } redirected)
         {
             return false;
         }
 
-        output.RenameBeforeOpen(pathOf(redirected));
+        if (redirected.Length == 0)
+        {
+            output.RenameBeforeOpenToNothing();
+        }
+        else
+        {
+            output.RenameBeforeOpen(pathOf(redirected));
+        }
 
         return true;
     }
