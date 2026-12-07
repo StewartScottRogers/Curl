@@ -138,7 +138,9 @@ public sealed partial class HttpProtocolHandler
 
     /// <summary>
     /// Settles an unsent body once the final status's head is read. A held body, as curl 8.22.0
-    /// does (measured, BL-5960 Notes): a response answered with a resend gives it up; a status of
+    /// does (measured, BL-5960 Notes): a response answered with a resend gives it up, an
+    /// authentication retry after a 401 or 407 stopping the upload, which shuts the connection
+    /// down (<see cref="AbandonsHeldUploadForAuthRetry" />, BL-6481); a status of
     /// 300 or above on a connection that stays open stops the upload, which shuts the connection
     /// down (<see cref="ReportUploadStopped" />); any other response leaves it held while it is
     /// read. A body left unsent on an HTTP/2 or HTTP/3 stream
@@ -175,13 +177,18 @@ public sealed partial class HttpProtocolHandler
         }
     }
 
-    /// <summary>Gives up a held body that a resend or the response's status stops, and else leaves it held.</summary>
+    /// <summary>
+    /// Gives up a held body that a resend or the response's status stops, and else leaves it held.
+    /// An authentication retry after a 401 or 407 also stops it, which shuts the connection down
+    /// so the retry goes on a new one (<see cref="ReportHeldUploadAbandonedForAuthRetry" />).
+    /// </summary>
     private static void StopOrKeepHolding(HttpRequestPlan plan, HttpResponseHead head, HttpRequestPlan? retry, HttpRequestBodyWriter upload, HttpContinueWaitConnection waiting)
     {
-        bool stops = retry is null && StopsHeldUpload(plan, head);
+        bool stops = retry is null ? StopsHeldUpload(plan, head) : AbandonsHeldUploadForAuthRetry(plan, head);
         if (stops)
         {
             upload.StopBeforeSending();
+            ReportHeldUploadAbandonedForAuthRetry(plan, retry, upload);
         }
 
         if (stops || retry is not null)
@@ -266,6 +273,18 @@ public sealed partial class HttpProtocolHandler
         plan.Context.Events.ReportInfo(HttpConnectionInfoLines.AbortUpload(0));
         waiting.Dispose();
     }
+
+    /// <summary>
+    /// Tells whether the resend that answers <paramref name="head" /> gives up a body held for
+    /// <c>100 Continue</c> and closes the connection: an authentication retry after a 401 or 407,
+    /// as curl 8.23.0's <c>http_perhapsrewind</c> does (measured with
+    /// <c>Record-CurlExchange.ps1 -RespondAfterBodyBytes 0</c>, BL-6481 Notes), so the retry goes
+    /// on a new connection. Kept open, the server reads the unsent body's bytes as the next
+    /// request (fitness finding STD-328). A 401 or 407 that closes its connection itself, such as
+    /// an HTTP/1.0 one, leaves curl nothing to close, and a resend after a 417 keeps the connection.
+    /// </summary>
+    private static bool AbandonsHeldUploadForAuthRetry(HttpRequestPlan plan, HttpResponseHead head) =>
+        head.StatusLine.StatusCode is 401 or 407 && KeepsConnectionOpen(plan, head);
 
     /// <summary>Tells whether <paramref name="head" /> stops a held upload: a status of 300 or above that leaves the connection open.</summary>
     private static bool StopsHeldUpload(HttpRequestPlan plan, HttpResponseHead head) =>

@@ -556,12 +556,14 @@ public sealed partial class HttpProtocolHandlerTests
     /// <summary>
     /// A 401 that arrives while a rewinder body of unknown length still waits for
     /// <c>100 Continue</c>: none of it was read, so it is not rewound, as curl 8.22.0's
-    /// <c>cr_in_rewind</c> rewinds nothing its read callback never gave (BL-2463).
+    /// <c>cr_in_rewind</c> rewinds nothing its read callback never gave (BL-2463). The retry goes on
+    /// a new connection, as curl 8.23.0 closes the one whose held body it gave up (BL-6481).
     /// </summary>
     [TestMethod]
     public async Task ExecuteAsync_ChallengeBeforeARewinderBodyIsRead_AsksForNoRewind()
     {
-        TurnTakingConnection first = new(65536, ChallengeHead + "nope", OkHead + "ok");
+        TurnTakingConnection first = new(65536, ChallengeHead + "nope");
+        TurnTakingConnection second = new(65536, OkHead + "ok");
         RewinderStream body = new("hello"u8.ToArray(), "seek callback returned error 1");
         TransferContext context = new()
         {
@@ -571,7 +573,7 @@ public sealed partial class HttpProtocolHandlerTests
         };
         Diagnostics.Arrange("url, body, response", $"{AuthUrl}, a rewinder stream body of unknown length, {OneLine(ChallengeHead)}");
 
-        TransferResult result = await new HttpProtocolHandler(QueueConnector.For(first), new ScriptedAuthenticator(null, DigestValue)).ExecuteAsync(context);
+        TransferResult result = await new HttpProtocolHandler(QueueConnector.For(first, second), new ScriptedAuthenticator(null, DigestValue)).ExecuteAsync(context);
 
         WriteResult(result);
         Diagnostics.Assert("exit code", CurlExitCode.Ok, result.ExitCode);

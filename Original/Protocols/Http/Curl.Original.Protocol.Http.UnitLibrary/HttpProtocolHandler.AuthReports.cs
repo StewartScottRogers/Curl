@@ -81,15 +81,24 @@ public sealed partial class HttpProtocolHandler
     /// <paramref name="retry" /> and the request sent a body that is not empty, as curl 8.21.0
     /// writes it after the head's last header, before <c>Ignoring the response-body</c>, for a
     /// <c>-T</c> file, a <c>-F</c> form or <c>-d</c> data, and not for an empty one (measured,
-    /// BL-2001 Notes).
+    /// BL-2001 Notes). Nothing for a body still held for <c>100 Continue</c> on a connection the
+    /// response leaves open: curl 8.23.0 then gives it up and closes the connection instead
+    /// (<see cref="ReportHeldUploadAbandonedForAuthRetry" />, measured, BL-6481 Notes).
     /// </summary>
-    private static void ReportAuthRetryRewind(HttpRequestPlan plan, HttpResponseHead head, HttpRequestPlan? retry)
+    private static void ReportAuthRetryRewind(HttpRequestPlan plan, HttpResponseHead head, HttpRequestPlan? retry, IConnection responseConnection)
     {
-        if (retry is not null && head.StatusLine.StatusCode is 401 or 407 && SentNonEmptyBody(plan))
+        if (retry is not null && head.StatusLine.StatusCode is 401 or 407 && SentNonEmptyBody(plan) && !AbandonsHeldUpload(plan, head, responseConnection))
         {
             plan.Context.Events.ReportInfo(HttpConnectionInfoLines.NeedToRewindUpload);
         }
     }
+
+    /// <summary>
+    /// Tells whether an authentication retry gives up a body <paramref name="responseConnection" />
+    /// still holds for <c>100 Continue</c> (<see cref="AbandonsHeldUploadForAuthRetry" />).
+    /// </summary>
+    private static bool AbandonsHeldUpload(HttpRequestPlan plan, HttpResponseHead head, IConnection responseConnection) =>
+        responseConnection is HttpContinueWaitConnection { HoldsBody: true } && AbandonsHeldUploadForAuthRetry(plan, head);
 
     /// <summary>
     /// Tells whether the request carries a body that is not known to be empty.
