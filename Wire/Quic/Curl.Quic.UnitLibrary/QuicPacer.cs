@@ -3,8 +3,9 @@ namespace Curl.Quic;
 /// <summary>
 /// Paces sending (RFC 9002 section 7.7) as a token bucket: it fills at
 /// <c>N * congestion_window / smoothed_rtt</c> with <c>N</c> = 1.25, holds at most a burst
-/// of <see cref="BurstDatagrams" /> datagrams, starts full, and each packet sent takes its
-/// size out of it. A packet may go once the bucket holds its size.
+/// of <see cref="BurstDatagrams" /> datagrams or what the rate fills in one
+/// <see cref="TimerResolution" />, whichever is more, starts full, and each packet sent takes
+/// its size out of it. A packet may go once the bucket holds its size.
 /// </summary>
 /// <param name="maxDatagramSize">The largest datagram the path carries.</param>
 public sealed class QuicPacer(int maxDatagramSize)
@@ -15,7 +16,16 @@ public sealed class QuicPacer(int maxDatagramSize)
     /// <summary>How many datagrams may go back to back, as RFC 9002 section 7.7 allows for the initial window.</summary>
     public const int BurstDatagrams = 10;
 
-    private readonly double capacity = (double)BurstDatagrams * maxDatagramSize;
+    /// <summary>
+    /// The coarsest a timer wait is woken: Windows' default system timer period of 15.625 ms,
+    /// rounded up. A pacing wait shorter than this lasts this long, so the bucket holds at
+    /// least what the rate fills in it; with a cap of only <see cref="BurstDatagrams" />
+    /// datagrams, every wait would send at most ten datagrams and the rate would fall to ten
+    /// datagrams per timer tick, whatever the window (as quic-go sizes its burst to its timer, BL-6535).
+    /// </summary>
+    public static readonly TimeSpan TimerResolution = TimeSpan.FromMilliseconds(16);
+
+    private readonly double burstBytes = (double)BurstDatagrams * maxDatagramSize;
 
     private double tokens = (double)BurstDatagrams * maxDatagramSize;
 
@@ -44,11 +54,13 @@ public sealed class QuicPacer(int maxDatagramSize)
         tokens -= bytes;
     }
 
-    // Fills the bucket for the time since the last fill and returns the rate, in bytes per
-    // second; an RTT below the timer granularity counts as the granularity.
+    // Fills the bucket for the time since the last fill, up to the larger of the burst and
+    // one timer resolution's worth, and returns the rate, in bytes per second; an RTT below
+    // the timer granularity counts as the granularity.
     private double Refill(TimeSpan now, long congestionWindow, TimeSpan smoothedRtt)
     {
         var rate = Gain * congestionWindow / Math.Max(smoothedRtt.TotalSeconds, QuicRttEstimator.Granularity.TotalSeconds);
+        var capacity = Math.Max(burstBytes, rate * TimerResolution.TotalSeconds);
         tokens = Math.Min(capacity, tokens + (rate * (now - lastRefill).TotalSeconds));
         lastRefill = now;
         return rate;

@@ -70,5 +70,29 @@ public sealed class QuicPacerTests
         Assert.AreEqual(0.08, wait.TotalMilliseconds, 1e-3);
     }
 
+    [TestMethod]
+    public void TimeUntilSend_WaitOfOneTimerResolution_SendsAllTheRateFilledInIt()
+    {
+        Diagnostics.Arrange("congestion window", 13000);
+        Diagnostics.Arrange("smoothed rtt ms", 10);
+        Diagnostics.Arrange("timer resolution ms", Text(QuicPacer.TimerResolution));
+        QuicPacer pacer = new(1200);
+        pacer.OnPacketSent(TimeSpan.Zero, 12000, 13000, Ms(10));
+
+        // 1.25 x 13000 bytes per 10 ms is 1625000 bytes a second: 26000 bytes, 21 whole datagrams, in 16 ms.
+        // A Windows timer wakes a shorter pacing wait only after about 16 ms; a bucket capped at the
+        // 10-datagram burst sent 10 datagrams per wake, under half the rate (BL-6535).
+        var sent = 0;
+        while (pacer.TimeUntilSend(QuicPacer.TimerResolution, 1200, 13000, Ms(10)) == TimeSpan.Zero)
+        {
+            pacer.OnPacketSent(QuicPacer.TimerResolution, 1200, 13000, Ms(10));
+            sent++;
+        }
+
+        Diagnostics.Act("datagrams sent at 16 ms", sent);
+        Diagnostics.Assert("datagrams sent at 16 ms", 21, sent);
+        Assert.AreEqual(21, sent);
+    }
+
     private static string Text(TimeSpan value) => value.TotalMilliseconds.ToString(CultureInfo.InvariantCulture);
 }
