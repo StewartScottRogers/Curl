@@ -89,12 +89,12 @@ public sealed class Tls12ClientConnection
         }
         catch (TlsAlertException alert) when (alert.IsFromServer)
         {
-            return new TlsHandshakeFailure(alert.Alert, null) { Origin = TlsHandshakeFailureOrigin.AlertReceived };
+            return new TlsHandshakeFailure(alert.Alert, null) { Origin = TlsHandshakeFailureOrigin.AlertReceived, ServerAlertWasWarning = alert.IsWarning };
         }
         catch (TlsAlertException alert)
         {
             await layer.SendAlertAsync(alert.Alert, cancellationToken).ConfigureAwait(false);
-            return new TlsHandshakeFailure(alert.Alert, null);
+            return new TlsHandshakeFailure(alert.Alert, null) { ReceivedMalformedRecord = alert.IsMalformedRecord };
         }
     }
 
@@ -142,7 +142,7 @@ public sealed class Tls12ClientConnection
                 Observe(TlsTrafficDirection.Read, TlsContentType.ChangeCipherSpec, receivedRecordVersion, record.Content);
                 return ReceiveChangeCipherSpec(record.Content);
             case TlsContentType.Alert:
-                throw new TlsAlertException(TlsAlertRecord.Decode(record.Content), true);
+                throw TlsAlertRecord.FromServer(record.Content);
             default:
                 throw new TlsAlertException(TlsAlertDescription.UnexpectedMessage, false);
         }

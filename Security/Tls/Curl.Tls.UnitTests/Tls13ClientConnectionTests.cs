@@ -143,6 +143,60 @@ public sealed class Tls13ClientConnectionTests
     }
 
     [TestMethod]
+    public async Task WarningAlertDuringTheHandshakeIsReceivedAsAWarning()
+    {
+        Diagnostics.Arrange("server reply", "plaintext alert 1, 0 (warning close_notify)");
+        (Task<Tls13ConnectResult> pending, Tls13RecordTestServer server, _) = Start();
+        await server.ReceiveClientHelloAsync();
+        await server.SendAsync(TlsContentType.Alert, [1, 0]);
+
+        Tls13ConnectResult result = await AwaitTimedAsync(pending);
+
+        WriteResult(result);
+        Diagnostics.Assert("origin", TlsHandshakeFailureOrigin.AlertReceived, result.Failure?.Origin);
+        Diagnostics.Assert("warning", true, result.Failure?.ServerAlertWasWarning);
+        Assert.AreEqual(TlsHandshakeFailureOrigin.AlertReceived, result.Failure!.Origin);
+        Assert.IsTrue(result.Failure.ServerAlertWasWarning);
+    }
+
+    [TestMethod]
+    public async Task FatalAlertDuringTheHandshakeIsNotAWarning()
+    {
+        Diagnostics.Arrange("server reply", "plaintext alert 2, 0 (fatal close_notify)");
+        (Task<Tls13ConnectResult> pending, Tls13RecordTestServer server, _) = Start();
+        await server.ReceiveClientHelloAsync();
+        await server.SendAsync(TlsContentType.Alert, [2, 0]);
+
+        Tls13ConnectResult result = await AwaitTimedAsync(pending);
+
+        WriteResult(result);
+        Diagnostics.Assert("warning", false, result.Failure?.ServerAlertWasWarning);
+        Assert.IsFalse(result.Failure!.ServerAlertWasWarning);
+        Assert.IsFalse(result.Failure.ReceivedMalformedRecord);
+    }
+
+    [TestMethod]
+    [DataRow("48-54-54-50-2F-31-2E-31-20-34-30-30", TlsAlertDescription.UnexpectedMessage)]
+    [DataRow("00-00-00-00-00-00-00-00-00-00-00-00", TlsAlertDescription.UnexpectedMessage)]
+    [DataRow("80-0B-01-00-02-00-00-00-00-00-00-00", TlsAlertDescription.UnexpectedMessage)]
+    [DataRow("16-80-0B-00-02-00-00-00-00-00-00-00", TlsAlertDescription.ProtocolVersion)]
+    public async Task ReplyThatIsNoTlsRecordIsReportedAsAMalformedRecord(string replyHex, TlsAlertDescription expectedAlert)
+    {
+        Diagnostics.Arrange("server reply", replyHex);
+        (Task<Tls13ConnectResult> pending, Tls13RecordTestServer server, _) = Start();
+        await server.ReceiveClientHelloAsync();
+        await server.SendRawAsync(Convert.FromHexString(replyHex.Replace("-", string.Empty, StringComparison.Ordinal)));
+
+        Tls13ConnectResult result = await AwaitTimedAsync(pending);
+
+        WriteResult(result);
+        Diagnostics.Assert("alert", expectedAlert, result.Failure?.Alert);
+        Diagnostics.Assert("malformed", true, result.Failure?.ReceivedMalformedRecord);
+        Assert.AreEqual(expectedAlert, result.Failure!.Alert);
+        Assert.IsTrue(result.Failure.ReceivedMalformedRecord);
+    }
+
+    [TestMethod]
     public async Task ProtectedAlertDuringTheHandshakeIsReceived()
     {
         Diagnostics.Arrange("server reply", "ServerHello, then protected alert 2, 80 (fatal internal_error)");

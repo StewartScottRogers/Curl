@@ -46,4 +46,16 @@ public sealed record TlsHandshakeFailure(TlsAlertDescription Alert, object? Cert
     /// is another status.
     /// </summary>
     public bool ServerChoseVersionBelowMinimum { get; init; }
+
+    /// <summary>
+    /// Gets a value indicating whether the alert the server sent (<see cref="TlsHandshakeFailureOrigin.AlertReceived" />)
+    /// was a warning, such as <c>close_notify</c>, rather than fatal. Schannel names a warning's status apart from a fatal one.
+    /// </summary>
+    public bool ServerAlertWasWarning { get; init; }
+
+    /// <summary>
+    /// Gets a value indicating whether the client ended the handshake because what the server sent was no TLS record
+    /// (an HTTP reply, zeros, an SSLv2 hello). Schannel reports that as <c>SEC_E_INVALID_TOKEN</c>.
+    /// </summary>
+    public bool ReceivedMalformedRecord { get; init; }
 }

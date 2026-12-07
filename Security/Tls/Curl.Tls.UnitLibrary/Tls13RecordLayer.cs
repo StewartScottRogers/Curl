@@ -57,6 +57,7 @@ internal sealed class Tls13RecordLayer(Stream transport, Tls13ClientHandshake ha
             return null;
         }
 
+        TlsRecordHeader.ThrowIfMalformed(header);
         int length = BinaryPrimitives.ReadUInt16BigEndian(header.AsSpan(3));
         if (length > Tls13RecordProtection.MaximumCiphertextLength)
         {

@@ -862,7 +862,7 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
             ? ConnectResult.Failed(rejected.Item1, rejected.Item2)
             : failure.CertificateStatusRejection is { } statusRejection
             ? ConnectResult.Failed(CurlExitCode.SslInvalidCertStatus, CertificateStatusFailureMessages.For(statusRejection))
-            : ConnectResult.Failed(CurlExitCode.SslConnectError, HandshakeFailureMessage(failure));
+            : ConnectResult.Failed(HandshakeFailureExitCode(failure), HandshakeFailureMessage(failure));
 
     private async Task<HandBuiltHandshake> HandshakeAsync(
         Stream transport,
@@ -958,6 +958,11 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
     private string HandshakeFailureMessage(TlsHandshakeFailure failure) =>
         _matchesSchannelBuild ? TlsFailureMessages.SchannelHandBuiltHandshakeFailure(failure, _options.MinimumVersion, _options.MaximumVersion)
         : TlsFailureMessages.OpenSslHandBuiltHandshakeFailure(failure);
+
+    // Exit 35, except that the Schannel build reads a server's unknown_ca alert as SEC_E_UNTRUSTED_ROOT, exit 60 (STD-331).
+    private CurlExitCode HandshakeFailureExitCode(TlsHandshakeFailure failure) =>
+        _matchesSchannelBuild ? TlsFailureMessages.SchannelHandBuiltHandshakeExitCode(failure, _options.MinimumVersion, _options.MaximumVersion)
+        : CurlExitCode.SslConnectError;
 
     // What a handshake was prepared with: the ClientHello's settings, the --cert certificate
     // the connection disposes, and the verifier that judges the server's chain.

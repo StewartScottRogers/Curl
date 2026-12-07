@@ -64,6 +64,7 @@ internal sealed class Tls12RecordLayer(Stream transport, TlsProtocolVersion firs
             return null;
         }
 
+        TlsRecordHeader.ThrowIfMalformed(header);
         ushort recordVersion = BinaryPrimitives.ReadUInt16BigEndian(header.AsSpan(1));
         CheckVersion(recordVersion);
         int length = BinaryPrimitives.ReadUInt16BigEndian(header.AsSpan(3));
