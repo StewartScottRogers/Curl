@@ -384,7 +384,7 @@ internal static class EasyOptionsFromCommandLine
     }
 
     // -E's certificate[:passphrase], split as curl's tool splits it; only its Windows build keeps a drive letter's colon.
-    private static (string? Certificate, string? Passphrase) CertificateOf(string? value) =>
+    internal static (string? Certificate, string? Passphrase) CertificateOf(string? value) =>
         value is null ? (null, null) : ClientCertificateArgument.Split(value, OperatingSystem.IsWindows());
 
     // The --cert-type or --key-type given; without one, ENG for a pkcs11: certificate or key, as curl's tool sets it (BL-2349).

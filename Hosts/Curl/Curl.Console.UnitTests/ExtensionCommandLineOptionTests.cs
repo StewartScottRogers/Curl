@@ -51,6 +51,15 @@ public sealed class ExtensionCommandLineOptionTests
     }
 
     [TestMethod]
+    public async Task RunAsync_CertAndProxyCert_ReachTheExtensionsAsTheTransfersClientCertificatesWithoutPassPhrases()
+    {
+        int exitCode = await RunAsync(["--cert", "c.pem:secret", "--cert-type", "PEM", "--key", "k.key", "--proxy-cert", "p.p12:other", "--proxy-cert-type", "P12", "--proxy-key", "pk.key", "file:///x"], _ => null);
+
+        Assert.AreEqual(0, exitCode);
+        Assert.AreEqual(new ExtensionClientCertificates("c.pem", "PEM", "k.key", "p.p12", "P12", "pk.key"), transferValues!.ClientCertificates);
+    }
+
+    [TestMethod]
     public async Task RunAsync_ResolveAndConnectTo_ReachTheExtensionsAsTheTransfersConnectionOverrides()
     {
         int exitCode = await RunAsync(["--resolve", "a.test:443:127.0.0.1", "--resolve", "b.test:80:127.0.0.2", "--connect-to", "c.test:443:d.test:8443", "file:///x"], _ => null);

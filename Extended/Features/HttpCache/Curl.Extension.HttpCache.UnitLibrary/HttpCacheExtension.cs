@@ -35,7 +35,17 @@ public static class HttpCacheExtension
         {
             null => null,
             { Length: 0 } => new EmptyPathTransferHook(Option.Name),
-            var path => new HttpCacheTransferHook(new CacheDirectory(path), CredentialSupplyingOptions.MaterialOf(values)),
+            var path => new HttpCacheTransferHook(new CacheDirectory(path), CredentialMaterialOf(values)),
         };
     }
+
+    // What the option group authenticates with beyond the request itself: the options that make other hooks add
+    // credentials, and the TLS client certificates (ADR-1541).
+    private static string? CredentialMaterialOf(ExtensionOptionValues values) =>
+        (CredentialSupplyingOptions.MaterialOf(values), ClientCertificateIdentity.MaterialOf(values.ClientCertificates)) switch
+        {
+            (null, var certificates) => certificates,
+            (var options, null) => options,
+            (var options, var certificates) => options + "\n" + certificates,
+        };
 }

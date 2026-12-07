@@ -20,6 +20,7 @@ It references only `Curl.Extension.Abstractions.UnitLibrary` and the shared laye
 - `CacheKey` derives an entry's file name from the method, the target URI (§2) and a SHA-256 of the request's credentials, if any (§3.5, ADR-1541);
   `CacheDirectory` writes and reads one `StoredResponse` per `<key>.entry` file, encoded by
   `StoredResponseEncoding`; a corrupt or truncated file reads as no entry.
+- `ClientCertificateIdentity` makes the TLS client certificates (`--cert`, `--key`, `--proxy-cert`) part of the credential material (EXT-163, ADR-1541).
 - `CacheControlDirectives`, `DeltaSeconds`, `HttpDate` and `HttpHeaderValues` parse the fields
   those rules read.
 

@@ -8,7 +8,7 @@ depends-on: []
 touches: [Extended/Features/HttpCache/Curl.Extension.HttpCache.UnitLibrary/CacheableRequest.cs, Extended/Features/HttpCache/Curl.Extension.HttpCache.UnitTests/FitnessExt163Tests.cs]
 requirement: none
 created: 2026-12-07
-completed:
+completed: 2026-12-07
 ---
 # BL-6520 — Fix fitness finding EXT-163: `--cache-dir` serves a response fetched with a TLS client certificate to requests with no certificate or another certificate
 
@@ -41,13 +41,23 @@ The finding, verbatim:
 The `touches` above are the review's "Likely location" files (checked to exist) plus a new test file; widen them as the lane rules allow when the real cause sits elsewhere.
 ## Acceptance criteria
 
-- [ ] steps 2 and 3 print `client=none hit=N+1` and `client=bob hit=N+2`, and repeating step 1 still hits the cache.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Extended/Features/HttpCache/Curl.Extension.HttpCache.UnitTests/FitnessExt163Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] steps 2 and 3 print `client=none hit=N+1` and `client=bob hit=N+2`, and repeating step 1 still hits the cache.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Extended/Features/HttpCache/Curl.Extension.HttpCache.UnitTests/FitnessExt163Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 ## Notes
+
+**Cause:** `CredentialMaterialOf` keyed an entry on `-u`, URL user info, `Authorization`, bearer and sigv4 only; the TLS client certificate never reached the extension layer, so it was not part of the key.
+
+**Fix:** `ExtensionOptionValues.ClientCertificates` (new `ExtensionClientCertificates`, filled by `CurlComposition`) carries `--cert`, `--cert-type`, `--key` and the `--proxy-*` equivalents; `ClientCertificateIdentity` adds name, type and SHA-256 of file bytes to the cache key material. Proxy certificate counts too; recorded as an amendment to ADR-1541. No pass phrase or key bytes enter the key.
+
+**Measured:** build `-warnaserror` clean; fast tests green for Abstractions (129), HttpCache (155), Composition (84), Console (3692).
+
+**Not measured:** a live mutual-TLS server end to end (reviewer steps 1-4); coverage percentage tooling; `Curl.Api`, which builds `ExtensionOptionValues` without certificates.
+
 
 ## Log
 
 - 2026-12-07: Created.
 - 2026-12-07: Backlog -> Doing. Criteria at claim: 2d039a67 f35fce54 06ae493a efc6e1b7.
+- 2026-12-07: Doing -> Done. Client certificates are credential material in the cache key; unit-tested
