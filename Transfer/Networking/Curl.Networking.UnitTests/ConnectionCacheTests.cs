@@ -116,6 +116,28 @@ public sealed class ConnectionCacheTests
     }
 
     [TestMethod]
+    public async Task CloseIdleBeyondAsync_MinimumIdleAgeAndOneOldAndOneYoungIdleConnectionKeepingNone_ClosesOnlyTheOldOne()
+    {
+        var clock = new ManualTimeProvider();
+        var cache = new ConnectionCache(clock);
+        var inner = new FakeConnector();
+        var connector = new PoolingConnector(inner, cache, configuration: null);
+        var old = await connector.ConnectAsync(Target("old.example"), CancellationToken.None);
+        old.Connection!.MarkReusable();
+        await old.Connection.DisposeAsync();
+        clock.Advance(1000);
+        var young = await connector.ConnectAsync(Target("young.example"), CancellationToken.None);
+        young.Connection!.MarkReusable();
+        await young.Connection.DisposeAsync();
+        clock.Advance(999);
+
+        await cache.CloseIdleBeyondAsync(0, TimeSpan.FromSeconds(1));
+
+        Assert.IsTrue(inner.Opened[0].IsDisposed);
+        Assert.IsFalse(inner.Opened[1].IsDisposed);
+    }
+
+    [TestMethod]
     [DataRow(1L, 3)]
     [DataRow(2L, 3)]
     [DataRow(3L, 2)]

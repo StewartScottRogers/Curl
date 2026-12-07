@@ -197,14 +197,17 @@ internal sealed partial class ManagedMultiTransfer
     }
 
     /// <summary>
-    /// Closes the engine's oldest idle connections beyond <see cref="MultiOptions.MaxConnects" />, or 4 for
-    /// each transfer in the handle when it is 0 or less, as libcurl's pool does when a transfer hands its
-    /// connection back.
+    /// Closes the engine's oldest idle connections beyond <see cref="MultiOptions.MaxConnects" />, or 2 for
+    /// each transfer in the handle when it is 0 or less, as libcurl 8.23.0's pool does when a transfer hands its
+    /// connection back (<c>cpool_conn_now_idle</c>); a count worked out from the transfers closes only connections
+    /// idle for <see cref="MinimumIdleAgeBeforeClosingForGuessedSize" /> or more.
     /// </summary>
     private void CloseIdleConnectionsBeyondMaxConnects()
     {
-        long keep = Options.MaxConnects > 0 ? Options.MaxConnects : DefaultConnectsPerTransfer * entries.Count;
-        idleConnectionsClosing = Task.WhenAll(idleConnectionsClosing, closeIdleConnectionsBeyond(keep).AsTask());
+        ValueTask closing = Options.MaxConnects > 0
+            ? closeIdleConnectionsBeyond(Options.MaxConnects)
+            : CloseIdleConnectionsBeyondOnceIdleFor(DefaultConnectsPerTransfer * entries.Count, MinimumIdleAgeBeforeClosingForGuessedSize);
+        idleConnectionsClosing = Task.WhenAll(idleConnectionsClosing, closing.AsTask());
     }
 
 }

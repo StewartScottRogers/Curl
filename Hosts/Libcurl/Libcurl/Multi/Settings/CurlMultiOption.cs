@@ -23,7 +23,7 @@ public enum CurlMultiOption
     /// <summary><c>CURLMOPT_TIMERDATA</c> (10005): the timer callback's user data; its closure carries it.</summary>
     TimerData = 10005,
 
-    /// <summary><c>CURLMOPT_MAXCONNECTS</c> (6): the connection cache's size.</summary>
+    /// <summary><c>CURLMOPT_MAXCONNECTS</c> (6): the connection cache's size; 0, the default, is twice the attached transfers, closing only connections idle for a second or more.</summary>
     MaxConnects = 6,
 
     /// <summary><c>CURLMOPT_MAX_HOST_CONNECTIONS</c> (7): connections to one host at a time.</summary>
