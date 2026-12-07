@@ -561,6 +561,21 @@ public sealed class PoolingConnectorTests
     }
 
     [TestMethod]
+    public async Task DisposeAsync_OfTheSixthIdleConnectionOverACacheWithAHigherIdleLimit_KeepsEveryOneAndReportsNothing()
+    {
+        // A multi handle's cache is sized by the multi handle, not by the easy handle's 5 (BL-6543).
+        await using var pool = new PoolingConnector(_inner, new ConnectionCache(_time) { IdleConnectionLimit = int.MaxValue }, configuration: null);
+        var events = new RecordingTransferEvents();
+        for (var port = 1; port <= 6; port++)
+        {
+            await ReturnToPoolAsync(pool, Target(port: port) with { Events = events });
+        }
+
+        Assert.IsEmpty(events.Info);
+        Assert.IsFalse(_inner.Opened.Exists(connection => connection.IsDisposed));
+    }
+
+    [TestMethod]
     public async Task ConnectAsync_AfterAReadFoundTheServersClose_ReportsTheConnectionDeadAndOpensANewOne()
     {
         // curl 8.21.0 -s -v http://127.0.0.1:P/a http://127.0.0.1:P/b, each answered

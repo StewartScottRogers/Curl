@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net;
 using Curl.Http2;
 using Curl.Http3;
@@ -84,6 +85,10 @@ internal sealed class Http3StreamConnection(Http3Session session, string scheme,
     private bool isFinalHeadReceived;
 
     private bool isErrorStatusReceived;
+
+    private bool isHeadRequest;
+
+    private long? promisedBodyLength;
 
     /// <summary>
     /// Gets or sets whether a final status of 300 or above stops the request's body being sent, as
@@ -350,6 +355,7 @@ internal sealed class Http3StreamConnection(Http3Session session, string scheme,
         }
 
         List<HeaderField> fields = Http2RequestHeaders.Of(head.Span, scheme);
+        isHeadRequest = fields.Contains(new HeaderField(":method", "HEAD"));
         openedLines?.Report(session.VersionName, request.StreamId, fields);
         int sectionLength = 0;
         await WriteOnStreamAsync(async () => sectionLength = await request.SendHeadersAsync(fields, isRequestEnded, cancellationToken).ConfigureAwait(false)).ConfigureAwait(false);
@@ -502,6 +508,11 @@ internal sealed class Http3StreamConnection(Http3Session session, string scheme,
             throw new HttpTransferException(CurlExitCode.Http3, HttpTransferMessages.Http3StreamClosedBeforeHead(request!.StreamId));
         }
 
+        if (!ignoresBody && bodyBytesReceived < promisedBodyLength)
+        {
+            throw BrokenMessageFraming();
+        }
+
         isResponseEnded = true;
         trace.StreamClosed(request!.StreamId);
     }
@@ -529,6 +540,39 @@ internal sealed class Http3StreamConnection(Http3Session session, string scheme,
         trace.HeadReceived(request!.StreamId, statusCode);
         isFinalHeadReceived = statusCode >= 200;
         isErrorStatusReceived = statusCode >= 300;
+        promisedBodyLength = isFinalHeadReceived ? PromisedBodyLengthOf(statusCode, fields) : null;
+    }
+
+    /// <summary>
+    /// Gives the body length a final head promises as nghttp3 counts it (RFC 9114 section 4.1.2):
+    /// none for a response to HEAD, a 204 or a 304, else its first <c>content-length</c> that is a
+    /// decimal number, or <see langword="null" /> when it has none.
+    /// </summary>
+    private long? PromisedBodyLengthOf(int statusCode, IReadOnlyList<HeaderField> fields) =>
+        HasNoBodyByRule(statusCode) ? 0 : ParsedContentLength(FirstContentLengthValue(fields));
+
+    /// <summary>Tells whether the response has no body whatever its fields say: it answers HEAD, or is a 204 or a 304.</summary>
+    private bool HasNoBodyByRule(int statusCode) => isHeadRequest || statusCode is 204 or 304;
+
+    /// <summary>Gives the value of the first <c>content-length</c> field that is not ignored, or <see langword="null" /> when there is none.</summary>
+    private static string? FirstContentLengthValue(IReadOnlyList<HeaderField> fields) =>
+        fields.FirstOrDefault(field => field.Name == "content-length" && !Http2ResponseHead.IsIgnored(field)).Value;
+
+    /// <summary>Gives <paramref name="value" /> as a length when it is a decimal number, else <see langword="null" />.</summary>
+    private static long? ParsedContentLength(string? value) =>
+        long.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out long length) ? length : null;
+
+    /// <summary>
+    /// Gives the failure for a response whose body breaks the framing its head promised: more DATA
+    /// than <c>content-length</c> (or any for HEAD, 204 and 304), or a stream that ends short of it.
+    /// nghttp3 fails the read with <c>NGHTTP3_ERR_MALFORMED_HTTP_MESSAGE</c>, curl closes the QUIC
+    /// connection and prints the error its closing connection then reports, as for an oversized field
+    /// (BL-6517, BL-6491).
+    /// </summary>
+    private HttpTransferException BrokenMessageFraming()
+    {
+        request!.Stream.Abort((long)Http3ErrorCode.MessageError);
+        return new HttpTransferException(CurlExitCode.RecvError, HttpTransferMessages.Http3MessageFramingBroken);
     }
 
     /// <summary>
@@ -541,6 +585,11 @@ internal sealed class Http3StreamConnection(Http3Session session, string scheme,
         if (!isFinalHeadReceived)
         {
             throw ReadStreamFailed(Nghttp3ErrorName(Http3ErrorCode.FrameUnexpected));
+        }
+
+        if (bodyBytesReceived + count > promisedBodyLength)
+        {
+            throw BrokenMessageFraming();
         }
 
         received.Enqueue(dataBuffer.AsMemory(0, count));
@@ -557,6 +606,10 @@ internal sealed class Http3StreamConnection(Http3Session session, string scheme,
         try
         {
             return request!.DecodeFieldSection(frame);
+        }
+        catch (QpackException error) when (error.IsFieldTooLarge)
+        {
+            throw new HttpTransferException(CurlExitCode.RecvError, HttpTransferMessages.Http3HeaderTooLarge);
         }
         catch (QpackException)
         {

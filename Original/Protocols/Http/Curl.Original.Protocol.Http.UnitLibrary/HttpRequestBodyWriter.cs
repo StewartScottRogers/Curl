@@ -207,6 +207,13 @@ internal sealed class HttpRequestBodyWriter(IConnection connection)
     /// <summary>The stream body being sent, kept for <see cref="WriteRestAfterResponseAsync" />.</summary>
     private StreamBody? sendingStream;
 
+    /// <summary>
+    /// Gets a value indicating whether this writer has begun sending a stream body, and so may have
+    /// read some of it; <see langword="false" /> for a body of bytes and for a stream still held for
+    /// <c>100 Continue</c>, of which nothing has been read (BL-6487).
+    /// </summary>
+    internal bool StreamReadBegun => sendingStream is not null;
+
     /// <summary>Whether the stream body being sent is chunked, kept for <see cref="WriteRestAfterResponseAsync" />.</summary>
     private bool sendingChunked;
 

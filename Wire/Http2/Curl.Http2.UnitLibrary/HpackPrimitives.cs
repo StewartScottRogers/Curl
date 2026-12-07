@@ -108,6 +108,7 @@ internal static class HpackPrimitives
         var isHuffmanCoded = (block[position] & 0x80) != 0;
         var length = ReadInteger(block, ref position, 7);
         ThrowIf(length > block.Length - position, HpackDecodingError.TruncatedBlock);
+        ThrowIf(length > HpackDecoder.MaximumStringLength, HpackDecodingError.StringTooLong);
         var bytes = block.Slice(position, length);
         position += length;
         return isHuffmanCoded

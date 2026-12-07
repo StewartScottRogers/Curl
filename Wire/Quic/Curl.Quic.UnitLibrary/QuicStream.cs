@@ -62,6 +62,9 @@ public sealed class QuicStream
     /// <summary>Gets a value indicating whether every byte up to the peer's FIN has been read, or the peer reset the stream.</summary>
     public bool IsReadComplete => finalSize is { } size && receiveCredit!.Consumed == size;
 
+    /// <summary>Gets a value indicating whether the application has read any byte of the stream.</summary>
+    internal bool HasBeenRead => receiveCredit is { Consumed: > 0 };
+
     /// <summary>Gets the application error code of the peer's RESET_STREAM, or <see langword="null" /> while the peer has not reset the stream.</summary>
     public ulong? PeerResetErrorCode { get; private set; }
 

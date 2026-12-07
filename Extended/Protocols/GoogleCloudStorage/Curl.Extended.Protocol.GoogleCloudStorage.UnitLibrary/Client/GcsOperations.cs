@@ -40,19 +40,23 @@ internal sealed class GcsOperations(GcsClient client, string bucket, Cancellatio
     /// <summary>Writes, one per line, the common prefixes and then the object names of each page of the listing under <paramref name="prefix"/> (List objects).</summary>
     /// <param name="prefix">The prefix the names start with, empty for the whole bucket.</param>
     /// <param name="output">Where the lines go.</param>
+    /// <param name="progress">Told the bytes written after each page, so a timeout counts them.</param>
     /// <returns>The number of bytes written.</returns>
     /// <param name="urlQuery">The URL's query parameters: a <c>prefix</c> narrows the list further, a <c>delimiter</c> replaces <c>/</c>, any other parameter is passed on.</param>
-    internal async Task<long> ListAsync(string prefix, IReadOnlyList<KeyValuePair<string, string>> urlQuery, Stream output)
+    /// <exception cref="GcsTransferException">Exit 8 when a page repeats a continuation token already sent, since the listing could then never end.</exception>
+    internal async Task<long> ListAsync(string prefix, IReadOnlyList<KeyValuePair<string, string>> urlQuery, Stream output, ITransferProgress progress)
     {
         long written = 0;
         string? continuationToken = null;
+        HashSet<string> tokensSent = [];
         do
         {
             GcsObjectListing listing = await client.ExchangeAsync("GET", GcsEndpoint.PathOf(bucket, string.Empty), ListQuery(prefix, urlQuery, continuationToken), null, ReadListingAsync);
             byte[] lines = Encoding.UTF8.GetBytes(string.Concat(listing.CommonPrefixes.Concat(listing.Objects.Select(listed => listed.Key)).Select(name => name + "\n")));
             await output.WriteAsync(lines, cancellationToken);
             written += lines.Length;
-            continuationToken = listing.IsTruncated ? listing.ContinuationValue : null;
+            progress.ReportDownloaded(written, null);
+            continuationToken = NewTokenOf(listing.IsTruncated ? listing.ContinuationValue : null, tokensSent);
         }
         while (continuationToken is not null);
         return written;
@@ -70,6 +74,11 @@ internal sealed class GcsOperations(GcsClient client, string bucket, Cancellatio
         byte[] body = buffered.ToArray();
         return await client.ExchangeAsync("PUT", GcsEndpoint.PathOf(bucket, objectName), urlQuery, body, _ => Task.FromResult((long)body.Length));
     }
+
+    private static string? NewTokenOf(string? token, HashSet<string> tokensSent) =>
+        token is not null && !tokensSent.Add(token)
+            ? throw new GcsTransferException(CurlExitCode.WeirdServerReply, $"Cloud Storage server repeated the continuation token \"{token}\", so the listing cannot end")
+            : token;
 
     private static List<KeyValuePair<string, string>> ListQuery(string prefix, IReadOnlyList<KeyValuePair<string, string>> urlQuery, string? continuationToken)
     {

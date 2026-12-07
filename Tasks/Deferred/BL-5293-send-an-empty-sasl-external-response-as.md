@@ -57,3 +57,8 @@ Shares `SaslAuthenticator.cs` with BL-5281, so the two run one after the other.
 - 2026-11-24: Deferred -> Backlog. Undeferred by Stewart 2026-11-24 to give the idle lanes work.
 - 2026-11-24: Backlog -> Doing. Criteria at claim: e7bd11d6 5df6465a 668b5e4d.
 - 2026-11-24: Doing -> Deferred. Target version unchanged: platform curl and vendored CurlTestCases are still 8.22.0, which sends an empty line (ADR-1279); Stewart 2026-11-18 said do not reopen unless the target version moves
+- 2026-12-06: Deferred -> Backlog. Undeferred 2026-12-06 after the deferred-task review: target moved to curl 8.23.0 and Docker Linux references now run here
+- 2026-12-06: Backlog -> Doing. Criteria at claim: e7bd11d6 5df6465a 668b5e4d.
+
+- 2026-12-06 re-measure against the moved target, curl 8.23.0 (ADR-1528): upstream `tests/data/test838`, `test884` and `test943` (tag `curl-8_23_0`) are byte-identical to the vendored copies; test838's `<protocol>` still has the empty line after `A002 AUTHENTICATE EXTERNAL`. System32 curl 8.23.0 against a PowerShell IMAP mock (`imap://;AUTH=EXTERNAL@127.0.0.1:<port>/838/;MAILINDEX=1`, server answering `+ `) sent `A001 CAPABILITY`, `A002 AUTHENTICATE EXTERNAL`, then an empty line (not `=`). 8.23.0 behaves as Curl does, so ADR-1279 stands and no code changed. POP3 and SMTP were not run live; their upstream cases are unchanged.
+- 2026-12-06: Doing -> Deferred. Re-measured on curl 8.23.0: test838/884/943 unchanged and curl sends an empty line, as Curl does (ADR-1279)

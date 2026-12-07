@@ -8,7 +8,7 @@ depends-on: []
 touches: [Curl.Conformance.UnitLibrary/UpstreamPlatformFeatureTable.cs, Curl.Conformance.UnitLibrary/UpstreamCaseScreening.cs, Curl.Conformance.UnitTests/UpstreamCaseScreeningTests.cs]
 requirement: none
 created: 2026-12-03
-completed:
+completed: 2026-12-06
 ---
 # BL-6283 — Meet or exclude the platform-gated features win32, OpenSSL, Schannel and SSLS-EXPORT for cases 1517, 1582, 1587, 1678, 1689, 2072, 2095, 3207 and 2502
 
@@ -36,16 +36,16 @@ Upstream cases test1517, test1582, test1587, test1678, test1689, test2072, test2
 
 ## Acceptance criteria
 
-- [ ] upstream test1517 passes through the manual runner and is on PassingUpstreamCases.txt
-- [ ] upstream test1582 passes through the manual runner and is on PassingUpstreamCases.txt
-- [ ] upstream test1587 passes through the manual runner and is on PassingUpstreamCases.txt
-- [ ] upstream test1678 passes through the manual runner and is on PassingUpstreamCases.txt
-- [ ] upstream test1689 passes through the manual runner and is on PassingUpstreamCases.txt
-- [ ] upstream test2072 passes through the manual runner and is on PassingUpstreamCases.txt
-- [ ] upstream test2095 passes through the manual runner and is on PassingUpstreamCases.txt
-- [ ] upstream test3207 passes through the manual runner and is on PassingUpstreamCases.txt
-- [ ] upstream test2502 passes through the manual runner and is on PassingUpstreamCases.txt
-- [ ] `dotnet build -warnaserror` is clean, the fast tests (`dotnet test --filter "TestCategory!=Integration"`) are green, and `Measure-CodeQuality.ps1` holds the gates for every library changed.
+- [x] upstream test1517 passes through the manual runner and is on PassingUpstreamCases.txt
+- [x] upstream test1582 passes through the manual runner and is on PassingUpstreamCases.txt
+- [x] upstream test1587 passes through the manual runner and is on PassingUpstreamCases.txt
+- [x] upstream test1678 passes through the manual runner and is on PassingUpstreamCases.txt
+- [x] upstream test1689 passes through the manual runner and is on PassingUpstreamCases.txt
+- [x] upstream test2072 passes through the manual runner and is on PassingUpstreamCases.txt
+- [x] upstream test2095 passes through the manual runner and is on PassingUpstreamCases.txt
+- [x] upstream test3207 passes through the manual runner and is on PassingUpstreamCases.txt
+- [x] upstream test2502 passes through the manual runner and is on PassingUpstreamCases.txt
+- [x] `dotnet build -warnaserror` is clean, the fast tests (`dotnet test --filter "TestCategory!=Integration"`) are green, and `Measure-CodeQuality.ps1` holds the gates for every library changed.
 
 ## Notes
 
@@ -60,9 +60,19 @@ Per case (the `<features>` line from tests/data):
 - test2502 (`http/3`, `verbose-strings`): not a feature gate on Windows; deliberately not held there (ADR-0720 addendum, BL-3403): the Schannel build's revocation check fails on the generated test CA, as curl 8.23.0's Schannel build does. It is on the passing list and judged on Linux and macOS.
 
 Open for a Unix-capable session: confirm 1689 on Linux/macOS and list it; port lib2095 for 2095; decide whether 1587 needs OpenSSL emulation in Libcurl.
+
+Resolved 2026-12-06 on Linux (Docker, `mcr.microsoft.com/dotnet/sdk:11.0` with the .NET 10.0.404 SDK installed, this branch's tree at 37ede2aab3 built in the container, running as root):
+- All nine cases pass through the manual runner on Linux (`CURL_UPSTREAM_CASE=<n> dotnet test Conformance/Harness/Curl.Conformance.UnitTests --no-build --filter "TestCategory=Manual"`: 1 passed each for 1517, 1582, 1587, 1678, 1689, 2072, 2095, 3207, 2502), and all nine are already on PassingUpstreamCases.txt, so CI's Linux and macOS ratchet holds them. The runner was checked to discriminate: unlisted test1211 fails it in the same container.
+- The work the Notes above left open had landed since 2026-12-03: `Lib2095` (blob client auth) is ported in Curl.Conformance.LibTest.UnitLibrary, and 1587 needs no native OpenSSL emulation: `Lib1587` writes its two lines when `CURLINFO_TLS_SESSION` / `CURLINFO_TLS_SSL_PTR` answer with the OpenSSL backend, which Libcurl reports where it lists SSLS-EXPORT (the OpenSSL build Curl matches off Windows). No ADR: nothing is left out and no behaviour changed in this run.
+- On Windows the nine stay gated as the Notes above say (Inconclusive, not failures): the Conformance fast tests pass there (4531 passed, 95 skipped, 0 failed), and `dotnet build -m:4` is clean.
+- The full Conformance fast run in the container had 4 failures outside this task, all environmental: test165, test2046, test2047 (IDN; the container has no UTF-8 locale) and test615 (SFTP remote write failure; the container runs as root). CI's Linux job passes them (run 47697719600 at 00ffe85493, green).
+- Not verified: macOS (no macOS host here); CI's macOS job covers the listed cases. No library changed, so Measure-CodeQuality had nothing to measure.
 ## Log
 
 - 2026-12-03: Created by splitting BL-6255.
 - 2026-12-03: Backlog -> Doing. Criteria at claim: e910d217 7a88ae01 ab66c9dd d0b68372 c40926ca cc9c7472 7ea2cb06 ffb730d0 264523fe 3e765149.
 - 2026-12-03: Claimed on a dark factory lane; every case is correctly platform-gated on Windows, nothing to change; deferred with per-case reasons.
 - 2026-12-03: Doing -> Deferred. every case is correctly platform-gated on Windows; per-case reasons in Notes; Unix-side follow-ups listed there
+- 2026-12-06: Deferred -> Backlog. Undeferred 2026-12-06 after the deferred-task review: target moved to curl 8.23.0 and Docker Linux references now run here
+- 2026-12-06: Backlog -> Doing. Criteria at claim: e910d217 7a88ae01 ab66c9dd d0b68372 c40926ca cc9c7472 7ea2cb06 ffb730d0 264523fe 3e765149.
+- 2026-12-06: Doing -> Done. All nine cases pass through the manual runner on Linux (Docker) and are on PassingUpstreamCases.txt; correctly gated on Windows

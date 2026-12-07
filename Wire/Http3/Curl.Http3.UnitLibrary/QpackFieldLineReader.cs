@@ -11,6 +11,10 @@ internal ref struct QpackFieldLineReader
 {
     private const QpackErrorCode Error = QpackErrorCode.DecompressionFailed;
 
+    // nghttp3's NGHTTP3_QPACK_MAX_NAMELEN and NGHTTP3_QPACK_MAX_VALUELEN.
+    private const int MaximumNameLength = 256;
+    private const int MaximumValueLength = 65536;
+
     private readonly ReadOnlySpan<byte> section;
     private readonly QpackDynamicTable table;
     private readonly long requiredInsertCount;
@@ -82,19 +86,19 @@ internal ref struct QpackFieldLineReader
     {
         var index = ReadInteger(4);
         var name = isStatic ? QpackStaticTable.Get(index, Error).Name : ReadDynamic(baseIndex - 1 - index).Name;
-        return new HeaderField(name, ReadString(7), isNeverIndexed);
+        return new HeaderField(name, ReadValue(), isNeverIndexed);
     }
 
     private HeaderField ReadLiteralWithPostBaseNameReference(bool isNeverIndexed)
     {
         var name = ReadDynamic(baseIndex + ReadInteger(3)).Name;
-        return new HeaderField(name, ReadString(7), isNeverIndexed);
+        return new HeaderField(name, ReadValue(), isNeverIndexed);
     }
 
     private HeaderField ReadLiteralWithLiteralName(bool isNeverIndexed)
     {
-        var name = ReadString(3);
-        return new HeaderField(name, ReadString(7), isNeverIndexed);
+        var name = QpackPrimitives.ReadFieldString(section, ref position, 3, Error, MaximumNameLength);
+        return new HeaderField(name, ReadValue(), isNeverIndexed);
     }
 
     private HeaderField ReadDynamic(long absoluteIndex)
@@ -109,5 +113,5 @@ internal ref struct QpackFieldLineReader
 
     private long ReadInteger(int prefixBits) => QpackPrimitives.ReadInteger(section, ref position, prefixBits, Error);
 
-    private string ReadString(int prefixBits) => QpackPrimitives.ReadString(section, ref position, prefixBits, Error);
+    private string ReadValue() => QpackPrimitives.ReadFieldString(section, ref position, 7, Error, MaximumValueLength);
 }

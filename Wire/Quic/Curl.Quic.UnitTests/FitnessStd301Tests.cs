@@ -147,6 +147,33 @@ public sealed class FitnessStd301Tests
         Assert.IsFalse(space.HasFramesToSend);
     }
 
+    [TestMethod]
+    public void Assemble_FiveHundredGapsInTheReceivedPacketNumbers_TrimsTheAckFrameToFitTheDatagram()
+    {
+        Diagnostics.Arrange("received", "every even packet number from 0 to 1000: 500 gaps");
+        using QuicPacketNumberSpace space = OneRttSpace();
+        for (ulong packetNumber = 0; packetNumber <= 1000; packetNumber += 2)
+        {
+            space.RecordReceived(packetNumber, TimeSpan.Zero);
+        }
+
+        space.RequireAcknowledgement();
+        space.QueueFrame(new QuicStreamFrame(0, 0, new byte[5000], IsFin: false));
+
+        QuicAssembly assembly = QuicDatagramAssembler.Assemble([space], Address, TimeSpan.Zero, long.MaxValue);
+
+        var largest = assembly.Datagrams.Max(datagram => datagram.Length);
+        QuicAckFrame ack = assembly.Packets.SelectMany(packet => packet.Packet.Frames).OfType<QuicAckFrame>().Single();
+        Diagnostics.Act("largest datagram bytes", largest);
+        Diagnostics.Act("ranges in the ACK frame", ack.AckRanges.Count + 1);
+        Diagnostics.Assert("largest datagram bytes at most", QuicDatagramAssembler.DatagramSize, largest);
+        Assert.IsLessThanOrEqualTo(QuicDatagramAssembler.DatagramSize, largest);
+        Diagnostics.Assert("ranges in the ACK frame at most", QuicPacketNumberSpace.MaximumReceivedRanges, ack.AckRanges.Count + 1);
+        Assert.IsLessThanOrEqualTo(QuicPacketNumberSpace.MaximumReceivedRanges, ack.AckRanges.Count + 1);
+        Diagnostics.Assert("largest acknowledged", 1000UL, ack.LargestAcknowledged);
+        Assert.AreEqual(1000UL, ack.LargestAcknowledged);
+    }
+
     private static QuicPacketNumberSpace OneRttSpace() =>
         new(QuicPacketType.OneRtt) { SendProtection = QuicPacketProtection.Create(Tls13CipherSuite.ChaCha20Poly1305Sha256, new byte[32]) };
 }

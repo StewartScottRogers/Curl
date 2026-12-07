@@ -89,9 +89,9 @@ public sealed class WsProtocolHandlerAdversarialTests
     }
 
     [TestMethod]
-    public async Task ExecuteAsync_LongestLegal64BitLengthThenTheServerCloses_SucceedsWithWhatArrived()
+    public async Task ExecuteAsync_LongestLegal64BitLengthThenTheServerCloses_WritesWhatArrivedThenFailsWith56()
     {
-        // 2^63 - 1 announced, two bytes sent, then the connection closes: curl writes what came.
+        // 2^63 - 1 announced, two bytes sent, then the connection closes: curl 8.23.0 writes what came, then exits 56 (BL-6490).
         var diagnostics = TestDiagnostics.For(TestContext);
         const string Frame = "\x82\x7f\x7f\xff\xff\xff\xff\xff\xff\xffok";
         var output = new MemoryStream();
@@ -100,8 +100,9 @@ public sealed class WsProtocolHandlerAdversarialTests
         TransferResult result = await Handler(new ScriptedConnection(Bytes(Head101 + Frame))).ExecuteAsync(Context(output));
 
         diagnostics.Act("result", Describe(result));
-        diagnostics.Assert("exit code", CurlExitCode.Ok, result.ExitCode);
-        Assert.AreEqual(CurlExitCode.Ok, result.ExitCode);
+        diagnostics.Assert("exit code", CurlExitCode.RecvError, result.ExitCode);
+        Assert.AreEqual(CurlExitCode.RecvError, result.ExitCode);
+        Assert.AreEqual("[WS] decode ended with incomplete frame", result.ErrorMessage);
         Assert.AreEqual("ok", Encoding.Latin1.GetString(output.ToArray()));
     }
 
@@ -390,7 +391,7 @@ public sealed class WsProtocolHandlerAdversarialTests
     }
 
     [TestMethod]
-    public async Task ExecuteAsync_ServerClosesInsideAFrameHead_SucceedsWithWhatCameBefore()
+    public async Task ExecuteAsync_ServerClosesInsideAFrameHead_WritesWhatCameBeforeThenFailsWith56()
     {
         var diagnostics = TestDiagnostics.For(TestContext);
         var output = new MemoryStream();
@@ -398,7 +399,8 @@ public sealed class WsProtocolHandlerAdversarialTests
         TransferResult result = await Handler(new ScriptedConnection(Bytes(Head101 + "\x81\x02ok\x82\x7f\x00\x00"))).ExecuteAsync(Context(output));
 
         diagnostics.Act("result", Describe(result));
-        Assert.AreEqual(CurlExitCode.Ok, result.ExitCode);
+        Assert.AreEqual(CurlExitCode.RecvError, result.ExitCode);
+        Assert.AreEqual("[WS] decode ended with incomplete frame", result.ErrorMessage);
         Assert.AreEqual("ok", Encoding.Latin1.GetString(output.ToArray()));
     }
 

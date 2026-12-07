@@ -71,6 +71,40 @@ public sealed partial class HttpProtocolHandler
         ReportStopBeforeEndOfSend(events, upload);
     }
 
+    /// <summary>
+    /// The fewest unsent body bytes for which curl 8.23.0 writes <c>close instead of sending N more
+    /// bytes</c> when an authentication retry gives up a held body; below it, curl's
+    /// <c>little_upload_remains</c>, it writes the stop lines instead (measured, BL-6481 Notes).
+    /// </summary>
+    private const long LeastUnsentBytesClosedFor = 2000;
+
+    /// <summary>
+    /// Reports what curl 8.23.0 writes after the head's last header when an authentication retry
+    /// after a 401 or 407 gives up a body held for <c>100 Continue</c> (measured with
+    /// <c>Record-CurlExchange.ps1 -RespondAfterBodyBytes 0</c>, BL-6481 Notes): <c>close instead of
+    /// sending N more bytes</c> for 2000 bytes or more, or <c>unknown amount of</c> for a chunked
+    /// body, and else
+    /// <c>HTTP error before end of send, stop sending</c> and <c>abort upload</c>; nothing when no
+    /// retry gave it up (<paramref name="retry" /> is <see langword="null" />).
+    /// </summary>
+    private static void ReportHeldUploadAbandonedForAuthRetry(HttpRequestPlan plan, HttpRequestPlan? retry, HttpRequestBodyWriter upload)
+    {
+        if (retry is null)
+        {
+            return;
+        }
+
+        // A chunked body's length is unknown to curl, even when Curl knows it (measured, BL-6481 Notes).
+        long? unsent = plan.Framing.IsChunked ? null : plan.Framing.KnownLength;
+        if (unsent is null or >= LeastUnsentBytesClosedFor)
+        {
+            plan.Context.Events.ReportInfo(HttpConnectionInfoLines.CloseInsteadOfSending(unsent, upload.BytesSent));
+            return;
+        }
+
+        ReportStopBeforeEndOfSend(plan.Context.Events, upload);
+    }
+
     /// <summary>Reports <c>HTTP error before end of send, stop sending</c> and the <c>abort upload</c> line.</summary>
     private static void ReportStopBeforeEndOfSend(ITransferEvents events, HttpRequestBodyWriter upload)
     {

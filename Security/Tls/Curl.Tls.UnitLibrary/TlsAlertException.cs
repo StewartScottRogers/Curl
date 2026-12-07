@@ -23,4 +23,13 @@ public sealed class TlsAlertException : IOException
 
     /// <summary>Gets a value indicating whether the server sent the alert; otherwise the client sent it.</summary>
     public bool IsFromServer { get; }
+
+    /// <summary>Gets a value indicating whether the alert the server sent was a warning (level 1) rather than fatal.</summary>
+    public bool IsWarning { get; init; }
+
+    /// <summary>
+    /// Gets a value indicating whether the client sent the alert because the record's header is no TLS
+    /// record's (an HTTP reply, zeros, an SSLv2 hello): a content type other than 20 to 23, or a major version other than 3.
+    /// </summary>
+    public bool IsMalformedRecord { get; init; }
 }

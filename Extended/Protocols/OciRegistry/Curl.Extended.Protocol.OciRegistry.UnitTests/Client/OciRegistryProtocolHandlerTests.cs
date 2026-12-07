@@ -157,7 +157,7 @@ public sealed class OciRegistryProtocolHandlerTests
     [TestMethod]
     public async Task ExecuteAsync_EndlessRedirects_StopsAtCurlsMaximum()
     {
-        var connections = Enumerable.Range(0, OciPullFlow.MaxRedirects + 1)
+        var connections = Enumerable.Range(0, 51)
             .Select(_ => SequenceConnector.Respond("308 Permanent Redirect\r\nLocation: /again"))
             .ToArray();
 

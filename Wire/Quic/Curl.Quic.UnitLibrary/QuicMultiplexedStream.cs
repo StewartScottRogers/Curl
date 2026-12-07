@@ -18,7 +18,7 @@ internal sealed class QuicMultiplexedStream(QuicConnection connection, QuicStrea
 
     /// <inheritdoc />
     public ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken) =>
-        connection.WaitForAsync(() => TryRead(buffer.Span), cancellationToken);
+        connection.WaitForReadAsync(stream, () => TryRead(buffer.Span), cancellationToken);
 
     /// <inheritdoc />
     /// <exception cref="MultiplexedStreamResetException">The peer asked the client to stop sending on this stream.</exception>

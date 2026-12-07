@@ -35,4 +35,10 @@ public enum HpackDecodingError
 
     /// <summary>A Huffman-coded string contains the EOS symbol (RFC 7541 section 5.2).</summary>
     HuffmanEndOfStringInData,
+
+    /// <summary>
+    /// A string literal's encoded length exceeds <see cref="HpackDecoder.MaximumStringLength" />, the
+    /// limit nghttp2's inflater puts on a header name or value.
+    /// </summary>
+    StringTooLong,
 }

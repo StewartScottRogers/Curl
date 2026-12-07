@@ -13,6 +13,9 @@ internal static class QuicHandshakeFailures
     /// <summary>curl's message for exit 56, which it prints when <c>ngtcp2_conn_read_pkt</c> fails after the handshake without a message of its own.</summary>
     public const string ReceiveFailureMessage = "Failure when receiving data from the peer";
 
+    /// <summary>curl's message for exit 56 when the server closed the connection after response bytes had been delivered: its egress then fails with <c>ERR_DRAINING</c> (curl 8.23.0, <c>cf-ngtcp2-cmn.c</c>).</summary>
+    public const string DrainingMessage = "ngtcp2_conn_writev_stream returned error: ERR_DRAINING";
+
     private const ulong CryptoErrorLast = 0x01ff;
 
     /// <summary>The failure of a connection whose idle timeout passed: <c>ngtcp2_conn_handle_expiry</c> returns <c>ERR_IDLE_CLOSE</c>, which curl reports as exit 55.</summary>

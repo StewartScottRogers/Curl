@@ -46,18 +46,18 @@ public sealed partial class HttpProtocolHandler
     /// no Type 1, so curl 8.18.0 never makes the Type 3 message and the handshake starts over
     /// (measured, BL-6155 Notes). Gives <see langword="null" /> for any other exchange.
     /// </summary>
-    private HttpRequestPlan? NtlmType1SentAgain(HttpRequestPlan plan, HttpResponseHead head) =>
-        IgnoresPriorKnowledge(plan) ? ProxyNtlmType1SentAgain(plan, head) ?? OriginNtlmType1SentAgain(plan, head) : null;
+    private HttpRequestPlan? NtlmType1SentAgain(HttpRequestPlan plan, HttpResponseHead head, bool bodyUnread) =>
+        IgnoresPriorKnowledge(plan) ? ProxyNtlmType1SentAgain(plan, head, bodyUnread) ?? OriginNtlmType1SentAgain(plan, head, bodyUnread) : null;
 
     /// <summary>Gives <see cref="NtlmType1SentAgain" />'s retry for the proxy's side, or <see langword="null" />.</summary>
-    private HttpRequestPlan? ProxyNtlmType1SentAgain(HttpRequestPlan plan, HttpResponseHead head) =>
-        DrawsNtlmType2(plan.ProxyAuthorization, head, "Proxy-Authenticate") && MayRetry(plan, head, 407)
+    private HttpRequestPlan? ProxyNtlmType1SentAgain(HttpRequestPlan plan, HttpResponseHead head, bool bodyUnread) =>
+        DrawsNtlmType2(plan.ProxyAuthorization, head, "Proxy-Authenticate") && MayRetry(plan, head, 407, bodyUnread)
             ? plan.WithProxyAuthorization(plan.ProxyAuthorization!, KeptAuthorizationForProxyRetry(plan))
             : null;
 
     /// <summary>Gives <see cref="NtlmType1SentAgain" />'s retry for the origin's side, or <see langword="null" />.</summary>
-    private HttpRequestPlan? OriginNtlmType1SentAgain(HttpRequestPlan plan, HttpResponseHead head) =>
-        DrawsNtlmType2(plan.Authorization, head, "WWW-Authenticate") && MayRetry(plan, head, 401) && !ClosesWhileNegotiatingNtlm(plan, head)
+    private HttpRequestPlan? OriginNtlmType1SentAgain(HttpRequestPlan plan, HttpResponseHead head, bool bodyUnread) =>
+        DrawsNtlmType2(plan.Authorization, head, "WWW-Authenticate") && MayRetry(plan, head, 401, bodyUnread) && !ClosesWhileNegotiatingNtlm(plan, head)
             ? plan.WithAuthorization(plan.Authorization!, [], RepeatProxyAuthorization(plan))
             : null;
 

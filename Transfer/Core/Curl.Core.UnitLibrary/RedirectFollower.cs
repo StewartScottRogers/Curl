@@ -43,7 +43,11 @@ namespace Curl.Core;
 /// <para>
 /// A hop whose host, port or scheme differs from the first URL's gets no
 /// <see cref="ITransferContext.Credentials" />, no bearer token and no <c>-H</c>
-/// <c>Authorization:</c> or <c>Cookie:</c> header, unless <c>--location-trusted</c>.
+/// <c>Authorization:</c> or <c>Cookie:</c> header, unless <c>--location-trusted</c>. When its own
+/// URL brings no credentials either, it is also allowed no server authentication scheme and has
+/// none picked, so no <c>Authorization</c> made from the user's ambient credentials - a
+/// Negotiate token from the Kerberos ticket cache or SSPI, an NTLM message from the default
+/// Windows credentials - reaches it (STD-327, BL-6480).
 /// </para>
 /// <para>
 /// Credentials written in a URL belong to that URL, as curl 8.21.0's do (measured, BL-814
@@ -83,7 +87,8 @@ namespace Curl.Core;
 /// Every hop after the first is sent the previous hop's
 /// <see cref="TransferReport.AuthSchemePicked" /> as
 /// <see cref="HttpRequestOptions.AuthSchemePicked" />, so a scheme <c>--anyauth</c> settled on
-/// is sent to the next hop before any challenge, as libcurl 8.21.0 does (upstream test1088, BL-1819).
+/// is sent to the next hop before any challenge, as libcurl 8.21.0 does (upstream test1088, BL-1819),
+/// except a hop that is allowed no server authentication scheme (above).
 /// </para>
 /// <para>
 /// Every hop to the previous hop's scheme, host and port that may be sent credentials is sent the
@@ -317,7 +322,7 @@ public sealed class RedirectFollower(
         out HopProxy hopProxy)
     {
         hopProxy = default;
-        if (Refusal(ref target, methodSwitchMessage, first, chain.RedirectCount, policy, out next) is { } refusal)
+        if (Refusal(ref target, chain.TargetHoldsHeaderBytes, methodSwitchMessage, first, chain.RedirectCount, policy, out next) is { } refusal)
         {
             if (!refusal.KeepsRedirectUrl)
             {
@@ -432,6 +437,7 @@ public sealed class RedirectFollower(
     /// </summary>
     private (CurlExitCode ExitCode, string Message, bool KeepsRedirectUrl, bool ReachesTarget)? Refusal(
         ref string target,
+        bool targetHoldsHeaderBytes,
         string? methodSwitchMessage,
         ITransferContext first,
         int followed,
@@ -446,7 +452,7 @@ public sealed class RedirectFollower(
             return (CurlExitCode.TooManyRedirects, limitMessage, true, false);
         }
 
-        if (ParseRefusal(target, first.PathAsIs, out next) is { } parseRefusal)
+        if (ParseRefusal(target, targetHoldsHeaderBytes, first.PathAsIs, out next) is { } parseRefusal)
         {
             return parseRefusal;
         }
@@ -469,6 +475,7 @@ public sealed class RedirectFollower(
     /// </summary>
     private (CurlExitCode ExitCode, string Message, bool KeepsRedirectUrl, bool ReachesTarget)? ParseRefusal(
         string target,
+        bool targetHoldsHeaderBytes,
         bool pathAsIs,
         out CurlUrl? next)
     {
@@ -483,9 +490,44 @@ public sealed class RedirectFollower(
             return (CurlExitCode.UrlMalformat, $"The redirect target URL could not be parsed: {ProxyUrlParser.MalformedReason}", false, false);
         }
 
-        return CurlUrl.TryParse(EncodedForFollow(target), pathAsIs, out next)
+        if (targetHoldsHeaderBytes && HostHoldsInvalidUtf8(target))
+        {
+            return (CurlExitCode.UrlMalformat, CurlUrlRejection.IdnConversionFailed.ToCurlMessage(), false, false);
+        }
+
+        return CurlUrl.TryParse(EncodedForFollow(target), pathAsIs, out next, out CurlUrlRejection rejection)
             ? null
-            : (CurlExitCode.UrlMalformat, $"The redirect target URL could not be parsed: {UnparsableUrlReason(target)}", false, false);
+            : (CurlExitCode.UrlMalformat, RejectionText(target, rejection), false, false);
+    }
+
+    /// <summary>
+    /// curl's text for a target it cannot parse: a host IDNA cannot convert fails with the exit code's own
+    /// <c>URL using bad/illegal format or missing URL</c>, since curl converts the name after the URL parsed
+    /// (measured, STD-348); any other target with <c>The redirect target URL could not be parsed:</c> and its reason.
+    /// </summary>
+    private static string RejectionText(string target, CurlUrlRejection rejection) =>
+        rejection == CurlUrlRejection.IdnConversionFailed
+            ? rejection.ToCurlMessage()
+            : $"The redirect target URL could not be parsed: {UnparsableUrlReason(target)}";
+
+    /// <summary>
+    /// Whether the host of a target taken whole from an absolute <c>Location</c> holds a byte from 0x80 that is
+    /// not part of valid UTF-8. The target's characters are the header's bytes one by one, and curl 8.23.0 reads
+    /// a host's bytes as UTF-8 and refuses the URL when it cannot (<c>caf\xE9.localhost</c>, STD-348); a host typed
+    /// on the command line as <c>b&#252;cher</c> is text, not bytes, and is not asked this.
+    /// </summary>
+    private static bool HostHoldsInvalidUtf8(string target)
+    {
+        int separator = target.IndexOf("://", StringComparison.Ordinal);
+        if (separator < 0)
+        {
+            return false;
+        }
+
+        ReadOnlySpan<char> rest = target.AsSpan(separator + 3);
+        ReadOnlySpan<char> authority = rest[..IndexOrLength(rest, rest.IndexOfAny('/', '?', '#'))];
+        ReadOnlySpan<char> host = authority[(authority.LastIndexOf('@') + 1)..];
+        return !host.ContainsAnyExceptInRange('\0', 'ÿ') && !System.Text.Unicode.Utf8.IsValid(System.Text.Encoding.Latin1.GetBytes(host.ToArray()));
     }
 
     /// <summary>
@@ -520,7 +562,7 @@ public sealed class RedirectFollower(
             return null;
         }
 
-        string message = $"Protocol \"{scheme}\" is disabled (in redirect)";
+        string message = HttpRequestOptions.RedirectProtocolDisabledMessage(scheme);
         first.Events.ReportInfo(message);
         return (CurlExitCode.UnsupportedProtocol, message, false, true);
     }
@@ -809,7 +851,7 @@ public sealed class RedirectFollower(
             ? http with { AltSvcRoute = IsSameOrigin(first, url) ? http.AltSvcRoute : null }
             : selectHopAltSvc(url, http);
 
-    private static HttpRequestOptions HopHttp(CurlUrl previousUrl, HttpRequestOptions http, ProxyEndpoint? forwardProxy, bool bodyDropped, bool sendCredentials)
+    private static HttpRequestOptions HopHttp(CurlUrl previousUrl, HttpRequestOptions http, ProxyEndpoint? forwardProxy, bool bodyDropped, bool sendCredentials, bool hasOwnCredentials)
     {
         HttpRequestOptions hopHttp = http with
         {
@@ -817,7 +859,12 @@ public sealed class RedirectFollower(
             ForwardProxy = sendCredentials ? forwardProxy : WithoutCredentialConnectHeaders(forwardProxy),
             Referer = http.AutoReferer ? AutoReferer(previousUrl) : http.Referer,
         };
-        return sendCredentials ? hopHttp : WithoutCredentials(hopHttp);
+        if (sendCredentials)
+        {
+            return hopHttp;
+        }
+
+        return hasOwnCredentials ? WithoutCredentials(hopHttp) : WithoutServerAuthentication(WithoutCredentials(hopHttp));
     }
 
     /// <summary>
@@ -835,6 +882,19 @@ public sealed class RedirectFollower(
             AuthorizationHeaderWithheld = hopHttp.Headers.Any(header => HeaderNameIs(header, "Authorization")),
             SendsCookieStrings = false,
         };
+
+    /// <summary>
+    /// The HTTP options of a hop that may not be sent the transfer's credentials and whose own URL
+    /// brings none: no server authentication scheme allowed and none picked, so no
+    /// <c>Authorization</c> is sent to it, not even one made from the logged-on user's ambient
+    /// credentials - a Negotiate token from the Kerberos ticket cache or SSPI (which with
+    /// <c>--delegation always</c> carries the forwarded TGT), or an NTLM message from the default
+    /// Windows credentials - as curl's <c>Curl_auth_allowed_to_host</c> sends no server
+    /// authentication after a redirect to another scheme, host or port without
+    /// <c>--location-trusted</c> (STD-327, BL-6480).
+    /// </summary>
+    private static HttpRequestOptions WithoutServerAuthentication(HttpRequestOptions hopHttp) =>
+        hopHttp with { AuthSchemes = HttpAuthSchemes.None, AuthSchemePicked = HttpAuthSchemes.None };
 
     /// <summary>
     /// The hop's proxy told to leave <c>Authorization</c> and <c>Cookie</c> <c>--proxy-header</c> values out of
@@ -908,8 +968,10 @@ public sealed class RedirectFollower(
         bool sendCredentials,
         long operationStarted,
         HopAltSvcSelector? selectHopAltSvc,
-        HopCredentialSelector? selectHopCredentials) =>
-        new()
+        HopCredentialSelector? selectHopCredentials)
+    {
+        NetworkCredential? credentials = selectHopCredentials is null ? HopCredentials(first, url, sendCredentials) : selectHopCredentials(url);
+        return new()
         {
             Url = url,
             Output = first.Output,
@@ -923,7 +985,7 @@ public sealed class RedirectFollower(
             TimeCondition = first.TimeCondition,
             HeaderOutput = first.HeaderOutput,
             PostData = bodyDropped ? null : first.PostData,
-            Credentials = selectHopCredentials is null ? HopCredentials(first, url, sendCredentials) : selectHopCredentials(url),
+            Credentials = credentials,
             Mail = HopMail(first, sendCredentials),
             TelnetOptions = first.TelnetOptions,
             TftpBlockSize = first.TftpBlockSize,
@@ -935,7 +997,7 @@ public sealed class RedirectFollower(
             MaxTime = first.MaxTime,
             OperationStarted = operationStarted,
             Proxy = hopProxy.Proxy,
-            Http = HopAltSvc(first.Url, url, HopHttp(previousUrl, http, hopProxy.ForwardProxy, bodyDropped, sendCredentials), selectHopAltSvc) with
+            Http = HopAltSvc(first.Url, url, HopHttp(previousUrl, http, hopProxy.ForwardProxy, bodyDropped, sendCredentials, credentials is not null), selectHopAltSvc) with
             {
                 FollowedToAnotherHost = !string.Equals(first.Url.Host, url.Host, StringComparison.OrdinalIgnoreCase),
             },
@@ -945,6 +1007,7 @@ public sealed class RedirectFollower(
             Events = first.Events,
             DiagnosticLog = first.DiagnosticLog,
         };
+    }
 
     /// <summary>
     /// The credentials a hop sends: the first hop's command-line (<c>-u</c> or netrc)
@@ -1038,6 +1101,9 @@ public sealed class RedirectFollower(
         /// so the effective URL it becomes is marked again, and <c>%{url_effective}</c> writes
         /// those bytes back as curl 8.22.0 does (CGR-062, ADR-0923).
         /// </summary>
+        /// <summary>Whether the target last taken came whole from an absolute <c>Location</c>, so its characters are the header's bytes.</summary>
+        public bool TargetHoldsHeaderBytes => targetHoldsHeaderBytes;
+
         public string Targeted(string redirectUrl)
         {
             targetHoldsHeaderBytes = HeaderByteText.HasMarks(redirectUrl);

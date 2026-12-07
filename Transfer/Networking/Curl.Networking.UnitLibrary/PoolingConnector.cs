@@ -295,7 +295,7 @@ public sealed class PoolingConnector : IConnector, IAsyncDisposable
 
     /// <summary>
     /// Puts <paramref name="entry" /> back in the pool, closing the oldest idle connection
-    /// when that makes one more than <see cref="MaximumIdleConnections" /> and reporting it on
+    /// when that makes one more than <see cref="ConnectionCache.IdleConnectionLimit" /> and reporting it on
     /// <paramref name="events" /> as curl does.
     /// </summary>
     /// <param name="entry">The connection a <see cref="PooledConnection" /> is handing back.</param>
@@ -319,13 +319,13 @@ public sealed class PoolingConnector : IConnector, IAsyncDisposable
                 entry.IdleSince = _cache.TimeProvider.GetTimestamp();
                 _cache.Idle.Add(entry);
                 heldCount = _cache.Idle.Count;
-                evicted = heldCount > MaximumIdleConnections ? RemoveOldest() : null;
+                evicted = heldCount > _cache.IdleConnectionLimit ? RemoveOldest() : null;
             }
         }
 
         if (evicted is not null)
         {
-            events.ReportInfo($"Connection pool is full, closing the oldest of {heldCount}/{MaximumIdleConnections}");
+            events.ReportInfo($"Connection pool is full, closing the oldest of {heldCount}/{_cache.IdleConnectionLimit}");
             events.ReportInfo($"shutting down connection #{evicted.ConnectionNumber}");
             closing.Add(evicted);
         }

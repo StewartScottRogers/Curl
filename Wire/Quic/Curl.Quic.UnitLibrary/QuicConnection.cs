@@ -38,6 +38,9 @@ public sealed class QuicConnection : IMultiplexedConnection, IDatagramCarryingCo
 
     private MultiplexedConnectionFailedException? failure;
 
+    // Whether the server's CONNECTION_CLOSE ended the connection: curl's draining period then reports ERR_DRAINING.
+    private bool isServerClose;
+
     private bool closed;
 
     /// <summary>Initializes a new instance of the <see cref="QuicConnection" /> class and starts the loop that carries it.</summary>
@@ -200,6 +203,54 @@ public sealed class QuicConnection : IMultiplexedConnection, IDatagramCarryingCo
         }
     }
 
+    /// <summary>
+    /// Reads <paramref name="stream" /> through <paramref name="attempt" /> like <see cref="WaitForAsync{T}" />, except that
+    /// what the stream received before the connection failed is still delivered, as curl delivers it before it reports the loss;
+    /// only a read with nothing left to give fails. When the server's CONNECTION_CLOSE ended the connection after the application
+    /// had read from the stream, curl's failure is the ERR_DRAINING of its egress (<see cref="QuicHandshakeFailures.DrainingMessage" />).
+    /// </summary>
+    internal async ValueTask<T> WaitForReadAsync<T>(QuicStream stream, Func<T?> attempt, CancellationToken cancellationToken)
+        where T : struct
+    {
+        while (true)
+        {
+            T? result;
+            Task next;
+            lock (gate)
+            {
+                (result, next) = AttemptReadLocked(stream, attempt);
+            }
+
+            Wake();
+            if (result is { } value)
+            {
+                return value;
+            }
+
+            await next.WaitAsync(cancellationToken).ConfigureAwait(false);
+        }
+    }
+
+    // One read attempt, called under the lock: its result and the signal to wait on, or the failure when it gave nothing.
+    private (T? Result, Task Next) AttemptReadLocked<T>(QuicStream stream, Func<T?> attempt)
+        where T : struct
+    {
+        ObjectDisposedException.ThrowIf(closed, this);
+        var result = attempt();
+        if (result is null && failure is not null)
+        {
+            throw ReadFailure(stream, failure);
+        }
+
+        return (result, changed.Task);
+    }
+
+    // curl's ERR_DRAINING when the server's CONNECTION_CLOSE ended the connection after the stream was read from, else the failure itself.
+    private MultiplexedConnectionFailedException ReadFailure(QuicStream stream, MultiplexedConnectionFailedException connectionFailure) =>
+        isServerClose && stream.HasBeenRead
+            ? new MultiplexedConnectionFailedException(connectionFailure.ExitCode, QuicHandshakeFailures.DrainingMessage)
+            : connectionFailure;
+
     /// <summary>Runs <paramref name="change" /> under the lock, then wakes the loop so what it queued goes out.</summary>
     internal void Change(Action change)
     {
@@ -351,18 +402,19 @@ public sealed class QuicConnection : IMultiplexedConnection, IDatagramCarryingCo
         await SendAsync(datagrams).ConfigureAwait(false);
         if (connectionFailure is not null)
         {
-            Fail(new MultiplexedConnectionFailedException(connectionFailure.ExitCode, connectionFailure.Message));
+            Fail(new MultiplexedConnectionFailedException(connectionFailure.ExitCode, connectionFailure.Message), connectionFailure.ServerClose is not null);
             return;
         }
 
         Signal();
     }
 
-    private void Fail(MultiplexedConnectionFailedException error)
+    private void Fail(MultiplexedConnectionFailedException error, bool isServerClose = false)
     {
         lock (gate)
         {
             failure = error;
+            this.isServerClose = isServerClose;
         }
 
         stop.Cancel();

@@ -61,7 +61,7 @@ internal sealed class TransferHookingProtocolHandler(IProtocolHandler handler, I
     {
         HttpRequestOptions? http = context.Http is null
             ? null
-            : context.Http with { Headers = [.. context.Http.Headers, .. hooks.SelectMany(hook => hook.RequestHeadersFor(context))] };
+            : context.Http.WithExtensionHeaders(hooks.SelectMany(hook => hook.RequestHeadersFor(context)));
         ITransferContext hooked = new HookedTransferContext(context, output, context.HeaderOutput, context.DumpHeaderOutput, http);
         TransferResult result = await ExecuteThroughHooksAsync(0, hooked).ConfigureAwait(false);
         await output.FlushAsync(context.CancellationToken).ConfigureAwait(false);

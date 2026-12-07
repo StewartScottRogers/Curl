@@ -83,8 +83,11 @@ internal static class TlsFailureMessages
     // What OpenSSL 3 reports when the server answers the ClientHello with bytes that are no TLS record.
     private const string OpenSslWrongVersionNumber = "error:0A00010B:SSL routines::wrong version number";
 
-    // What curl 8.22.0 Schannel reports for the same bytes (CGR-224).
-    private const string SchannelInvalidToken =
+    /// <summary>
+    /// What curl 8.22.0 Schannel reports for the same bytes (CGR-224), and what curl 8.23.0's
+    /// reports when a certificate the server sent is signed over MD5, MD4 or MD2 (STD-326, BL-6479).
+    /// </summary>
+    internal const string SchannelInvalidToken =
         "schannel: next InitializeSecurityContext failed: SEC_E_INVALID_TOKEN (0x80090308) - The token supplied to the function is invalid";
 
     // How SslStream words a first record that is no TLS record, in the message of the exception chain.
@@ -330,8 +333,9 @@ internal static class TlsFailureMessages
     /// <c>failed to receive handshake</c>; an alert received under that ceiling is
     /// <c>SEC_E_ILLEGAL_MESSAGE</c>'s line when the range offered both TLS 1.0 and TLS 1.1
     /// and <c>SEC_E_UNSUPPORTED_FUNCTION</c>'s when it offered one of them (measured against
-    /// curl 8.22.0 and <c>openssl s_server</c>); any other alert is the line Schannel's curl
-    /// prints for a fatal alert.
+    /// curl 8.22.0 and <c>openssl s_server</c>); a record that is no TLS record is <c>SEC_E_INVALID_TOKEN</c>; any other
+    /// alert the server sent is the status Schannel returns for it (<see cref="SchannelReceivedAlertStatuses" />,
+    /// STD-331), and any other is the line Schannel's curl prints for a fatal alert.
     /// </summary>
     /// <param name="failure">Why the hand-built handshake failed.</param>
     /// <param name="minimumVersion">The lowest version the range offered (<c>--tlsv1.x</c>).</param>
@@ -339,6 +343,11 @@ internal static class TlsFailureMessages
     /// <returns>The message curl prints.</returns>
     public static string SchannelHandBuiltHandshakeFailure(TlsHandshakeFailure failure, TlsVersion minimumVersion, TlsVersion maximumVersion)
     {
+        if (failure.ReceivedMalformedRecord)
+        {
+            return SchannelInvalidToken;
+        }
+
         if (failure.Origin == TlsHandshakeFailureOrigin.TransportClosed)
         {
             return SchannelHandshakeNotReceived;
@@ -353,8 +362,29 @@ internal static class TlsFailureMessages
     private static string SchannelHandBuiltAlertFailure(TlsHandshakeFailure failure, TlsVersion minimumVersion, TlsVersion maximumVersion) =>
         maximumVersion is TlsVersion.Tls10 or TlsVersion.Tls11
             ? SchannelAlertBelowTls12(failure.Origin, minimumVersion, maximumVersion)
-            : failure.Origin == TlsHandshakeFailureOrigin.AlertReceived && failure.Alert == TlsAlertDescription.ProtocolVersion ? SchannelUnsupportedFunction
+            : failure.Origin == TlsHandshakeFailureOrigin.AlertReceived ? SchannelReceivedAlertFailure(failure)
             : SchannelFatalAlertReceived;
+
+    // What Schannel returns for an alert the server sent: a warning is named apart from a fatal alert, and
+    // a fatal alert with no status of its own is SEC_E_ILLEGAL_MESSAGE (STD-331).
+    private static string SchannelReceivedAlertFailure(TlsHandshakeFailure failure) =>
+        failure.ServerAlertWasWarning
+            ? SchannelReceivedAlertStatuses.WarningAlertLine(failure.Alert) ?? SchannelHandshakeNotReceived
+            : SchannelReceivedAlertStatuses.FatalAlertLine(failure.Alert) ?? SchannelFatalAlertReceived;
+
+    /// <summary>
+    /// The exit code of the Schannel build's failed hand-built handshake: a certificate the server's alert
+    /// 48 (<c>unknown_ca</c>) names untrusted is <see cref="CurlExitCode.PeerFailedVerification" />, as for
+    /// <c>SEC_E_UNTRUSTED_ROOT</c> (STD-331); every other failure is <see cref="CurlExitCode.SslConnectError" />.
+    /// </summary>
+    /// <param name="failure">Why the hand-built handshake failed.</param>
+    /// <param name="minimumVersion">The lowest version the range offered.</param>
+    /// <param name="maximumVersion">The highest version the range offered.</param>
+    /// <returns>The exit code that goes with <see cref="SchannelHandBuiltHandshakeFailure" />'s message.</returns>
+    public static CurlExitCode SchannelHandBuiltHandshakeExitCode(TlsHandshakeFailure failure, TlsVersion minimumVersion, TlsVersion maximumVersion) =>
+        SchannelHandBuiltHandshakeFailure(failure, minimumVersion, maximumVersion) == SchannelUntrustedRoot
+            ? CurlExitCode.PeerFailedVerification
+            : CurlExitCode.SslConnectError;
 
     // An alert under a TLS 1.0 or 1.1 ceiling (ADR-0987): the client's own keeps BL-502's line,
     // a received one is SEC_E_ILLEGAL_MESSAGE for TLS 1.0 to 1.1 and SEC_E_UNSUPPORTED_FUNCTION

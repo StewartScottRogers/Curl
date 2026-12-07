@@ -28,30 +28,40 @@ internal static class TlsVersionRange
     /// The versions to offer, from <paramref name="minimum" /> up to <paramref name="maximum" />.
     /// </summary>
     /// <param name="minimum">
-    /// The lowest version; <see cref="TlsVersion.SystemDefault" /> starts the range at TLS 1.2,
-    /// as curl 8.22.0's Schannel build does, when no ceiling or a TLS 1.3 ceiling is set
-    /// (CGR-004), and at TLS 1.0, as that build does, when a ceiling below TLS 1.3 is set.
+    /// The lowest version; <see cref="TlsVersion.SystemDefault" /> starts the range at
+    /// <see cref="DefaultMinimumUnder" /> the ceiling: TLS 1.2, or the ceiling itself when it is
+    /// below TLS 1.2 (CGR-004, STD-330).
     /// </param>
     /// <param name="maximum">The highest version; <see cref="TlsVersion.SystemDefault" /> is TLS 1.3.</param>
     /// <returns>
-    /// TLS 1.2 and TLS 1.3 when neither end is set or only a TLS 1.3 ceiling is, never
-    /// <see cref="SslProtocols.None" />, which would let the operating system offer TLS 1.0 and
-    /// TLS 1.1 too; otherwise every version in the range.
+    /// Every version in the range, never <see cref="SslProtocols.None" />, which would let the
+    /// operating system offer TLS 1.0 and TLS 1.1 too.
     /// </returns>
     /// <exception cref="ArgumentException">Both ends are set and the minimum is above the ceiling.</exception>
     internal static SslProtocols ToSslProtocols(TlsVersion minimum, TlsVersion maximum)
     {
-        var lowest = minimum == TlsVersion.SystemDefault ? TlsVersion.Tls10 : minimum;
         var highest = maximum == TlsVersion.SystemDefault ? TlsVersion.Tls13 : maximum;
+        var lowest = minimum == TlsVersion.SystemDefault ? DefaultMinimumUnder(highest) : minimum;
         if (lowest > highest)
         {
             throw new ArgumentException($"The minimum TLS version {minimum} is above the ceiling {maximum}.", nameof(minimum));
         }
 
-        return minimum == TlsVersion.SystemDefault && highest == TlsVersion.Tls13
-            ? SslProtocols.Tls12 | SslProtocols.Tls13
-            : EveryVersionBetween(lowest, highest);
+        return EveryVersionBetween(lowest, highest);
     }
+
+    /// <summary>
+    /// The minimum curl uses when no <c>--tlsv1.x</c> option sets one: TLS 1.2, or
+    /// <paramref name="ceiling" /> when it is below TLS 1.2. Measured 2026-12-07 (BL-6484,
+    /// STD-330): curl 8.23.0's Schannel build with <c>--tls-max 1.2</c> refuses a TLS 1.0 or
+    /// TLS 1.1-only server with SEC_E_ALGORITHM_MISMATCH, and with <c>--tls-max 1.1</c> connects
+    /// to a TLS 1.1 server but not a TLS 1.0 one; curl 8.18.0's OpenSSL build with
+    /// <c>--ciphers DEFAULT@SECLEVEL=0</c> does the same.
+    /// </summary>
+    /// <param name="ceiling">The highest version offered, never <see cref="TlsVersion.SystemDefault" />.</param>
+    /// <returns>The lowest version to offer.</returns>
+    internal static TlsVersion DefaultMinimumUnder(TlsVersion ceiling) =>
+        ceiling < TlsVersion.Tls12 ? ceiling : TlsVersion.Tls12;
 
     private static SslProtocols EveryVersionBetween(TlsVersion lowest, TlsVersion highest)
     {

@@ -132,6 +132,7 @@ internal static class HttpRequestOptionsMapping
             KeepSendingOnError = behaviour.KeepSendingOnError,
             FollowRedirects = !settings.IgnoresFollowLocation && http.FollowLocation != FollowLocation.None,
             MaxRedirects = (int)http.MaxRedirects,
+            AllowedRedirectSchemes = settings.AllowedRedirectProtocols,
             AuthSchemes = HttpSignatureSetup.Of(authentication).Settings is null ? AuthSchemesOf(authentication) : HttpAuthSchemes.None,
             BearerToken = authentication.XOAuth2Bearer,
             SendsCredentialsToOtherOrigins = authentication.UnrestrictedAuthentication,

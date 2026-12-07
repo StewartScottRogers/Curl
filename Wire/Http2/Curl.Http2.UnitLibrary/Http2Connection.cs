@@ -41,6 +41,15 @@ public sealed class Http2Connection
     /// </summary>
     public const int MaximumSettingsEntries = 32;
 
+    /// <summary>
+    /// The most acknowledgements (PING and SETTINGS) the peer may make this endpoint owe, one after another
+    /// with no other frame between, against acknowledgement floods: nghttp2's default
+    /// (<c>NGHTTP2_DEFAULT_MAX_OBQ_FLOOD_ITEM</c>, 1000), which curl's library uses. nghttp2 counts the
+    /// acknowledgements it has queued and not yet written; this endpoint writes each at once, so it counts the
+    /// frames that would have queued them.
+    /// </summary>
+    public const int MaximumAcknowledgementsOwed = 1000;
+
     private static readonly byte[] ClientPrefaceBytes = "PRI * HTTP/2.0\r\n\r\nSM\r\n\r\n"u8.ToArray();
 
     /// <summary>The debug data of nghttp2's GOAWAY for a PUSH_PROMISE with push disabled, with no NUL (BL-3912 Notes).</summary>
@@ -54,6 +63,7 @@ public sealed class Http2Connection
     private PendingHeaderBlock? pendingHeaderBlock;
     private int highestStartedStreamId;
     private int highestPromisedStreamId;
+    private int acknowledgementsOwed;
     private Http2ProtocolException? connectionError;
 
     /// <summary>
@@ -542,7 +552,25 @@ public sealed class Http2Connection
         }
 
         FrameObserver?.FrameReceived(frame);
+        CountAcknowledgementsOwed(frame);
         return await ReceiveFrameAsync(frame, cancellationToken).ConfigureAwait(false);
+    }
+
+    private void CountAcknowledgementsOwed(Http2Frame frame)
+    {
+        if (frame.Type is not (Http2FrameType.Ping or Http2FrameType.Settings) || frame.HasFlag(Http2FrameFlags.Acknowledgement))
+        {
+            acknowledgementsOwed = 0;
+            return;
+        }
+
+        if (++acknowledgementsOwed > MaximumAcknowledgementsOwed)
+        {
+            throw new Http2ProtocolException(Http2ErrorCode.EnhanceYourCalm, $"the peer sent more than {MaximumAcknowledgementsOwed} PING or SETTINGS frames in a row")
+            {
+                ReceiveError = Http2ReceiveError.Flooded,
+            };
+        }
     }
 
     private Task<Http2StreamFrame?> ReceiveFrameAsync(Http2Frame frame, CancellationToken cancellationToken)
@@ -728,7 +756,12 @@ public sealed class Http2Connection
 
         if (++pending.ContinuationFrameCount > MaximumContinuationFrames)
         {
-            throw new Http2ProtocolException(Http2ErrorCode.EnhanceYourCalm, $"stream {pending.StreamId}'s header block takes more than {MaximumContinuationFrames} CONTINUATION frames");
+            throw new Http2ProtocolException(Http2ErrorCode.EnhanceYourCalm, $"stream {pending.StreamId}'s header block takes more than {MaximumContinuationFrames} CONTINUATION frames")
+            {
+                ReceiveError = Http2ReceiveError.TooManyContinuations,
+                UnfinishedHeaderBlock = pending.Fragments.WrittenMemory.ToArray(),
+                UnfinishedHeaderBlockStreamId = pending.StreamId,
+            };
         }
 
         pending.Fragments.Write(frame.Payload.Span);

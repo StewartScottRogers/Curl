@@ -117,10 +117,23 @@ internal sealed class WsFrameReceiver(IConnection connection, IWebSocketRandomSo
             if (read == 0)
             {
                 events.ReportDataReceived([]);
+                FailWhenEndedInsideFrame();
                 return;
             }
 
             await DeliverReceivedAsync(buffer.AsMemory(0, read), writePayload, cancellationToken).ConfigureAwait(false);
+        }
+    }
+
+    /// <summary>
+    /// Fails with exit 56 when the connection ended inside a frame, head or payload, as curl 8.23.0 does
+    /// (measured, BL-6490); raw mode decodes nothing, so it never ends inside one.
+    /// </summary>
+    private void FailWhenEndedInsideFrame()
+    {
+        if (!rawMode && decoder.EndsInsideFrame)
+        {
+            throw new WsTransferException(CurlExitCode.RecvError, WsFrameDecoder.IncompleteFrameMessage) { IsFrameViolation = true };
         }
     }
 

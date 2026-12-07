@@ -46,10 +46,12 @@ internal static class CurlUrlHost
 
     /// <summary>
     /// Whether a host name that is not ASCII is converted from its bytes read as Windows-1252, every
-    /// byte and not only those that are not UTF-8, as the Windows curl 8.22.0 build's
-    /// <c>idn2_lookup_ul</c> reads the name in the ANSI code page (CGR-059, ADR-0939).
+    /// byte and not only those that are not UTF-8, as the Windows curl 8.22.0 build's ANSI
+    /// <c>idn2_lookup_ul</c> did (CGR-059). Never the default: curl 8.23.0's WinIDN build reads host
+    /// bytes as UTF-8 on Windows as elsewhere, so a <c>%C3%BC</c> escape or a UTF-8 <c>Location</c>
+    /// host is <c>ü</c> on every platform (BL-6488). Only <see cref="ReadingHostAs" /> turns it on, for a test.
     /// </summary>
-    private static bool HostAsWindows1252 => HostRuleChoice.Value ?? OperatingSystem.IsWindows();
+    private static bool HostAsWindows1252 => HostRuleChoice.Value ?? false;
 
     private static readonly AsyncLocal<bool?> HostRuleChoice = new();
 

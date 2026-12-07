@@ -366,8 +366,8 @@ public sealed partial class HttpProtocolHandlerTests
         WriteResult(result);
         Diagnostics.Assert("exit code", CurlExitCode.Http2Stream, result.ExitCode);
         Assert.AreEqual(CurlExitCode.Http2Stream, result.ExitCode);
-        Diagnostics.Assert("error message", "HTTP/2 stream 1 was not closed cleanly: PROTOCOL_ERROR (err 1)", result.ErrorMessage);
-        Assert.AreEqual("HTTP/2 stream 1 was not closed cleanly: PROTOCOL_ERROR (err 1)", result.ErrorMessage);
+        Diagnostics.Assert("error message", "[HTTP2] [1] received invalid frame: FRAME[DATA, len=1, eos=1, padlen=0], error -505: Protocol error", result.ErrorMessage);
+        Assert.AreEqual("[HTTP2] [1] received invalid frame: FRAME[DATA, len=1, eos=1, padlen=0], error -505: Protocol error", result.ErrorMessage);
     }
 
     [TestMethod]

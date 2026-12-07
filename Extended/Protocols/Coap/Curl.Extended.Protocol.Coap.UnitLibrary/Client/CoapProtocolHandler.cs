@@ -83,7 +83,36 @@ internal sealed class CoapProtocolHandler(IDatagramConnector connector, Func<int
         }
 
         CoapMessage request = await RequestOfAsync(context).ConfigureAwait(false);
-        DatagramOpenResult open = await routed.OpenAsync(context.Url.IdnHost, CoapRequest.PortOf(context.Url), context.CancellationToken).ConfigureAwait(false);
+        int port = CoapRequest.PortOf(context.Url);
+        DatagramOpenResult open = await routed.OpenAsync(context.Url.IdnHost, port, context.CancellationToken).ConfigureAwait(false);
+        var walk = new CoapAddressWalk(open.Resolution);
+        SocketException? firstRefusal = null;
+        while (true)
+        {
+            try
+            {
+                return await ExchangeOverOpenedAsync(context, open, walk, request).ConfigureAwait(false);
+            }
+            catch (SocketException refused) when (CoapAddressWalk.IsPortUnreachable(refused))
+            {
+                firstRefusal ??= refused;
+                open = await OpenNextAddressAsync(routed, walk, port, context.CancellationToken).ConfigureAwait(false) is { Channel: not null } reopened
+                    ? reopened
+                    : throw firstRefusal;
+            }
+        }
+    }
+
+    /// <summary>
+    /// Opens the channel to the next resolved address that has not refused the request, by its address literal (the
+    /// connector's resolution already applied <c>-4</c>, <c>-6</c> and <c>--resolve</c>), or gives <see langword="null" /> when none is left.
+    /// </summary>
+    private static async ValueTask<DatagramOpenResult?> OpenNextAddressAsync(IDatagramConnector routed, CoapAddressWalk walk, int port, CancellationToken cancellationToken) =>
+        walk.Next() is { } next ? await routed.OpenAsync(next.ToString(), port, cancellationToken).ConfigureAwait(false) : null;
+
+    /// <summary>Runs the transfer over the channel <paramref name="open" /> gives, or fails with its exit code; a refused channel is recorded in <paramref name="walk" /> and the refusal rethrown.</summary>
+    private async ValueTask<TransferResult> ExchangeOverOpenedAsync(ITransferContext context, DatagramOpenResult open, CoapAddressWalk walk, CoapMessage request)
+    {
         if (open.Channel is not { } transport)
         {
             return new TransferResult(open.ExitCode, 0, open.ErrorMessage);
@@ -98,9 +127,17 @@ internal sealed class CoapProtocolHandler(IDatagramConnector connector, Func<int
 
             ReportConnectionOpened(context, transport, open.ConnectionNumber);
 
-            return CoapRequest.IsSecure(context.Url)
-                ? await SecureExchangeAsync(context, transport, request).ConfigureAwait(false)
-                : await ExchangeAsync(context, transport, request).ConfigureAwait(false);
+            try
+            {
+                return CoapRequest.IsSecure(context.Url)
+                    ? await SecureExchangeAsync(context, transport, request).ConfigureAwait(false)
+                    : await ExchangeAsync(context, transport, request).ConfigureAwait(false);
+            }
+            catch (SocketException)
+            {
+                walk.Refused(transport.ServerEndPoint);
+                throw;
+            }
         }
     }
 

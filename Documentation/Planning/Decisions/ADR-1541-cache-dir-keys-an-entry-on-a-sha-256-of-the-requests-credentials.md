@@ -24,3 +24,9 @@ Consequences:
 - `--httpsig-*` settings and cookies are not credential material: a signature is made per request, and cookies are not part of an `Authorization` check. Another extension that signs by hook changes the request after this hook sees it.
 
 Not chosen: refusing to store a response to a request with `Authorization` (`ResponseStorability` with `isSharedCache: true`). It would stop a script that runs as one account from using the cache at all.
+
+## Amendment: a TLS client certificate is credential material (BL-6520, fitness finding EXT-163)
+
+Decided by Claude under Stewart's delegation.
+
+A response fetched with `-E alice.p12` was served to a request with no certificate and to one with `-E bob.p12`, so a server that checks the certificate (mutual TLS, or `CERT_OPTIONAL` with a per-user answer) was bypassed for every later request. A client certificate authenticates the request as `-u` does, so it joins the credential material. `ExtensionOptionValues.ClientCertificates` (`ExtensionClientCertificates`) carries the origin's `--cert` (its file or name without a trailing pass phrase), `--cert-type` and `--key`, and the HTTPS proxy's `--proxy-cert`, `--proxy-cert-type` and `--proxy-key`, set by the host as `TlsTrust` is. `ClientCertificateIdentity` makes a labelled line (`clientcert=`, `proxycert=`) of each file's name, the type lower-cased and a SHA-256 of the file's bytes, so a file replaced at the same path also misses; a name that is no readable file (a `pkcs11:` URI, a missing file) counts by its name alone. The proxy certificate counts for the same reason: a proxy that authenticates the client by certificate can make the answer depend on who connects. Neither the pass phrase nor the key's bytes enter the key, which stays a SHA-256 of the whole material. A request with no certificate has the key it always had.

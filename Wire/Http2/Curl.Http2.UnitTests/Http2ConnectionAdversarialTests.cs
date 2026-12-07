@@ -126,6 +126,53 @@ public sealed class Http2ConnectionAdversarialTests
     }
 
     [TestMethod]
+    public async Task ReadStreamFrameAsync_HeaderBlockOfOneContinuationFrameTooMany_NamesNghttp2sReceiveErrorAndKeepsTheBlockSoFar()
+    {
+        var (connection, _) = Connect(HeaderBlockWithContinuations(Http2Connection.MaximumContinuationFrames + 1));
+        _ = connection.OpenStream();
+
+        var error = await Assert.ThrowsExactlyAsync<Http2ProtocolException>(() => connection.ReadStreamFrameAsync(None));
+
+        TestDiagnostics.For(TestContext).Act("receive error and block so far", $"{error.ReceiveError}, stream {error.UnfinishedHeaderBlockStreamId}, {error.UnfinishedHeaderBlock.Length} bytes");
+        Assert.AreEqual(Http2ReceiveError.TooManyContinuations, error.ReceiveError);
+        Assert.AreEqual(1, error.UnfinishedHeaderBlockStreamId);
+        Assert.AreEqual(1 + Http2Connection.MaximumContinuationFrames, error.UnfinishedHeaderBlock.Length);
+    }
+
+    [TestMethod]
+    public async Task ReadStreamFrameAsync_MoreThanTheMostPingsInARow_FailsWithEnhanceYourCalmAndFlooded()
+    {
+        var pings = Enumerable.Repeat(CreatePing(1, isAcknowledgement: false), Http2Connection.MaximumAcknowledgementsOwed + 1).ToArray();
+        var (connection, _) = Connect(pings);
+
+        var error = await Assert.ThrowsExactlyAsync<Http2ProtocolException>(async () =>
+        {
+            while (!connection.IsClosedByPeer)
+            {
+                _ = await connection.ReadFrameAsync(None);
+            }
+        });
+
+        TestDiagnostics.For(TestContext).Act("error", $"{error.ErrorCode}, {error.ReceiveError}");
+        Assert.AreEqual(Http2ErrorCode.EnhanceYourCalm, error.ErrorCode);
+        Assert.AreEqual(Http2ReceiveError.Flooded, error.ReceiveError);
+    }
+
+    [TestMethod]
+    public async Task ReadStreamFrameAsync_AnAcknowledgementBetweenPings_StartsTheCountAgain()
+    {
+        var firstRun = Enumerable.Repeat(CreatePing(1, isAcknowledgement: false), Http2Connection.MaximumAcknowledgementsOwed);
+        var (connection, _) = Connect([.. firstRun, CreatePing(1, isAcknowledgement: true), .. firstRun]);
+
+        while (!connection.IsClosedByPeer)
+        {
+            _ = await connection.ReadFrameAsync(None);
+        }
+
+        Assert.IsTrue(connection.IsClosedByPeer);
+    }
+
+    [TestMethod]
     public async Task ReadStreamFrameAsync_EmptyContinuationFloodWithoutEndHeaders_FailsWithEnhanceYourCalm()
     {
         Http2Frame[] flood =

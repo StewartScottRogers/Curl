@@ -30,6 +30,12 @@ public sealed record HttpRequestOptions
     public IReadOnlyList<string> Headers { get; init; } = [];
 
     /// <summary>
+    /// Gets how many of the last <see cref="Headers" /> an extension's transfer hook added (ADR-1556), so the headers
+    /// <c>-H</c> gave are told from the hooks'; zero for every command line without an extension option.
+    /// </summary>
+    public int ExtensionHeaderCount { get; init; }
+
+    /// <summary>
     /// Gets the header values a <c>--digest</c> or NTLM probe, the request sent first with an
     /// empty body in place of its own, carries instead of <see cref="Headers" />, in that form;
     /// <see langword="null" />, as for every command line, when the probe carries
@@ -144,6 +150,26 @@ public sealed record HttpRequestOptions
     /// <see cref="MaxRedirects" /> (BL-396 Notes).
     /// </summary>
     public int RedirectsFollowed { get; init; }
+
+    /// <summary>
+    /// Gets the lowercase schemes <c>--proto-redir</c> allows a redirect to lead to, or <see langword="null" />
+    /// for curl's default (<c>http</c>, <c>https</c>, <c>ftp</c> and <c>ftps</c>). A handler that follows a
+    /// redirect itself, as the <c>oci</c> extension does, reads it through <see cref="AllowsRedirectTo" />.
+    /// </summary>
+    public IReadOnlySet<string>? AllowedRedirectSchemes { get; init; }
+
+    /// <summary>Gets a value indicating whether <c>--proto-redir</c> (or its default) allows a redirect to <paramref name="scheme" />.</summary>
+    /// <param name="scheme">The redirect target's scheme, any case.</param>
+    /// <returns><see langword="true" /> when the redirect may be followed.</returns>
+    public bool AllowsRedirectTo(string scheme) =>
+        AllowedRedirectSchemes is { } allowed
+            ? allowed.Contains(scheme.ToLowerInvariant())
+            : scheme.ToLowerInvariant() is "http" or "https" or "ftp" or "ftps";
+
+    /// <summary>The message of the refusal of a redirect to a scheme <c>--proto-redir</c> excludes (exit 1).</summary>
+    /// <param name="scheme">The refused scheme.</param>
+    /// <returns><c>Protocol "scheme" is disabled (in redirect)</c>.</returns>
+    public static string RedirectProtocolDisabledMessage(string scheme) => $"Protocol \"{scheme}\" is disabled (in redirect)";
 
     /// <summary>
     /// Gets how many response headers the transfer stored before this request: 0 for the

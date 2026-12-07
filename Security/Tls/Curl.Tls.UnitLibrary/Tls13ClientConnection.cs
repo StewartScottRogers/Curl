@@ -173,12 +173,12 @@ public sealed class Tls13ClientConnection
         }
         catch (TlsAlertException alert) when (alert.IsFromServer)
         {
-            return new TlsHandshakeFailure(alert.Alert, null) { Origin = TlsHandshakeFailureOrigin.AlertReceived };
+            return new TlsHandshakeFailure(alert.Alert, null) { Origin = TlsHandshakeFailureOrigin.AlertReceived, ServerAlertWasWarning = alert.IsWarning };
         }
         catch (TlsAlertException alert)
         {
             await layer.SendAlertAsync(alert.Alert, cancellationToken).ConfigureAwait(false);
-            return new TlsHandshakeFailure(alert.Alert, null);
+            return new TlsHandshakeFailure(alert.Alert, null) { ReceivedMalformedRecord = alert.IsMalformedRecord };
         }
     }
 
@@ -246,7 +246,7 @@ public sealed class Tls13ClientConnection
                 CheckHandshakeFragment(content.Content);
                 return handshake.Receive(layer.ReadLevel, content.Content);
             case TlsContentType.Alert:
-                throw new TlsAlertException(TlsAlertRecord.Decode(content.Content), true);
+                throw TlsAlertRecord.FromServer(content.Content);
             default:
                 throw new TlsAlertException(TlsAlertDescription.UnexpectedMessage, false);
         }

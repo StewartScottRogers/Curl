@@ -58,6 +58,11 @@ The handshake (BL-724, RFC 9000 sections 5 to 8, 17 and 18, RFC 9001 section 4, 
   RFC 9368, encoded in curl's order, only the values that differ from the defaults.
 - `QuicCryptoReassembler`, `QuicPeerConnectionIds`, `QuicLocalConnectionIds`, and the
   internal `QuicPacketNumberSpace`, `QuicDatagramAssembler` and `QuicPacketAddress`.
+  `QuicPacketNumberSpace` keeps the packet numbers received as at most 32 runs
+  (`MaximumReceivedRanges`; the lowest run is dropped and everything up to its top counts
+  as a duplicate after), and its ACK frame names the largest run and then the newest runs
+  that fit the packet (BL-6482: rebuilding it from every number ever received stalled
+  downloads under loss).
 
 Loss detection and congestion control (BL-725, RFC 9002, RFC 9438):
 
@@ -73,7 +78,9 @@ Loss detection and congestion control (BL-725, RFC 9002, RFC 9438):
 - `QuicCongestionController` (bytes in flight, recovery period, persistent congestion) with
   `QuicCubicCongestionController`, the default as in curl's build, and
   `QuicNewRenoCongestionController` (Appendix B); `QuicClientSettings.CongestionControl`
-  chooses. `QuicPacer` is RFC 9002 section 7.7's token bucket.
+  chooses. `QuicPacer` is RFC 9002 section 7.7's token bucket; it holds the larger of a
+  10-datagram burst and what the rate fills in one 16 ms `TimerResolution`, since a shorter
+  pacing wait lasts that long on Windows (BL-6535).
 - HyStart++ and application-limited sending (BL-833, ADR-0198): CUBIC's first slow start
   runs HyStart++ (RFC 9406) with ngtcp2's constants, rounds by send time, one RTT sample
   per acknowledgement, Conservative Slow Start at a quarter growth for five rounds.

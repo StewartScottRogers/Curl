@@ -36,6 +36,14 @@ library only and never changing what curl does without its option. Upstream curl
   logged as a warning (`otel` component) and never changes the transfer's result or exit code.
 - **Not HTTP.** A transfer that is not HTTP is left alone: no header can carry the context.
 
+## Amendment (2026-12-07, EXT-165, BL-6522)
+
+Decided by Claude under Stewart's delegation. `url.full` also replaces, in the query, the value of `AWSAccessKeyId`,
+`Signature`, `sig` and `X-Goog-Signature` (the keys semantic conventions "url.full" lists, 1.26.0 text as recalled and
+not re-fetched; later versions keep them) and, because they are bearer credentials of the same kind, of `X-Amz-Signature`,
+`X-Amz-Credential` and `X-Amz-Security-Token`, with `REDACTED`. Keys match whole and ignoring case, the key stays, and
+every other byte of the URL (the fragment included) is left as given.
+
 ## Left out, and why
 
 - **`tracestate`**, and propagating a `-H` `tracestate`: Curl takes part in no vendor's tracing system, so it has

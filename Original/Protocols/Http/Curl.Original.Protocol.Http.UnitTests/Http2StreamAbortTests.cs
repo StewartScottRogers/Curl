@@ -124,7 +124,7 @@ public sealed class Http2StreamAbortTests
 
         string written = connection.WrittenHex;
         Diagnostics.Act("exit code, bytes written (hex)", $"{result.ExitCode}, {written}");
-        Diagnostics.Assert("holds a RST_STREAM on stream 1", false, written.Contains(StreamOneResetHeader, StringComparison.Ordinal));
+        Diagnostics.Assert("holds a RST_STREAM on stream 1", true, written.Contains(StreamOneResetHeader, StringComparison.Ordinal));
         Assert.AreEqual(CurlExitCode.Ok, result.ExitCode);
         Assert.DoesNotContain(StreamOneResetHeader, written);
         StringAssert.EndsWith(written, ShutdownGoAway, StringComparison.Ordinal);
@@ -141,17 +141,17 @@ public sealed class Http2StreamAbortTests
 
         string written = connection.WrittenHex;
         Diagnostics.Act("exit code, bytes written (hex)", $"{result.ExitCode}, {written}");
-        Diagnostics.Assert("holds a RST_STREAM on stream 1", false, written.Contains(StreamOneResetHeader, StringComparison.Ordinal));
+        Diagnostics.Assert("holds a RST_STREAM on stream 1", true, written.Contains(StreamOneResetHeader, StringComparison.Ordinal));
         Assert.AreEqual(CurlExitCode.Http2Stream, result.ExitCode);
         Assert.DoesNotContain(StreamOneResetHeader, written);
         StringAssert.EndsWith(written, ShutdownGoAway, StringComparison.Ordinal);
     }
 
     [TestMethod]
-    public async Task ExecuteAsync_HeadRequestEndedAtADataFrame_WritesNoReset()
+    public async Task ExecuteAsync_HeadRequestEndedAtADataFrame_ResetsTheStreamWithoutGoAway()
     {
-        // curl -I sends no RST_STREAM when DATA that does not end the stream follows the head (BL-5922 Notes),
-        // and closes with GOAWAY PROTOCOL_ERROR, not shutdown (BL-5938 Notes).
+        // curl 8.23.0 with nghttp2 1.71 resets the stream for DATA past the head of a -I response and keeps the
+        // connection up; curl 8.18.0 sent no RST_STREAM and closed with GOAWAY PROTOCOL_ERROR (BL-5922, BL-5938 Notes; BL-6493).
         Http2Frame data = new(Http2FrameType.Data, Http2FrameFlags.None, 1, "no\n"u8.ToArray());
         byte[] response = [.. ServerFrames(Head(isEndStream: false)), .. Http2FrameCodec.Serialize(data)];
         RecordingConnection connection = new(new ScriptedConnection(response, 65536));
@@ -162,10 +162,10 @@ public sealed class Http2StreamAbortTests
 
         string written = connection.WrittenHex;
         Diagnostics.Act("exit code, bytes written (hex)", $"{result.ExitCode}, {written}");
-        Diagnostics.Assert("holds a RST_STREAM on stream 1", false, written.Contains(StreamOneResetHeader, StringComparison.Ordinal));
+        Diagnostics.Assert("holds a RST_STREAM on stream 1", true, written.Contains(StreamOneResetHeader, StringComparison.Ordinal));
         Assert.AreEqual(CurlExitCode.Ok, result.ExitCode);
-        Assert.DoesNotContain(StreamOneResetHeader, written);
-        StringAssert.EndsWith(written, ProtocolErrorGoAway, StringComparison.Ordinal);
+        StringAssert.Contains(written, StreamOneResetHeader);
+        Assert.DoesNotContain(ProtocolErrorGoAway, written);
     }
 
     [TestMethod]

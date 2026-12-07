@@ -17,7 +17,7 @@ namespace Curl.Networking;
 /// <remarks>
 /// The tunnel has one peer, so every datagram is sent to it whatever destination is given and
 /// arrives from <see cref="ServerEndPoint" />. Sends are serialised, so two capsules never
-/// interleave on the stream. A tunnel the proxy closes fails the receive with a
+/// interleave on the stream. A tunnel the proxy closes or resets fails the receive with a
 /// <see cref="SocketException" /> for <see cref="SocketError.ConnectionReset" />, as a UDP
 /// socket whose peer is gone fails it. Disposing the channel disposes the connection.
 /// </remarks>
@@ -29,6 +29,10 @@ internal sealed class CapsuleDatagramChannel(IConnection connection, EndPoint se
     internal const ulong DatagramCapsuleType = 0;
 
     private const int FirstReceiveBufferLength = 4096;
+
+    // RFC 9298 section 5: a UDP payload is at most 65,527 bytes (65,535 less the 8-byte UDP header);
+    // a capsule declaring more is refused when its header arrives, so a proxy cannot make the receive buffer grow without bound (EXT-167, BL-6524).
+    private const int MaxDatagramPayloadLength = 65527;
 
     private readonly SemaphoreSlim _sending = new(1, 1);
     private byte[] _received = new byte[FirstReceiveBufferLength];
@@ -84,8 +88,8 @@ internal sealed class CapsuleDatagramChannel(IConnection connection, EndPoint se
     /// <paramref name="destination" /> by curl's rules: <c>Curl_capsule_process_udp_raw</c>.
     /// </summary>
     /// <remarks>
-    /// Another capsule type, a context ID other than 0, a capsule length of 0 or one past
-    /// <see cref="int.MaxValue" /> is <see cref="DecodeStatus.Malformed" />, and so is a payload
+    /// Another capsule type, a context ID other than 0, a capsule length of 0 or one declaring
+    /// more than 65,527 payload bytes (RFC 9298's most, refused when the header arrives, EXT-167) is <see cref="DecodeStatus.Malformed" />, and so is a payload
     /// longer than <paramref name="destination" />, which is consumed whole and discarded. The
     /// context ID is one byte, as curl reads it.
     /// </remarks>
@@ -208,7 +212,7 @@ internal sealed class CapsuleDatagramChannel(IConnection connection, EndPoint se
         return DecodeContextIdAndLength(received[1 + lengthBytes], length, payloadStart, out consumed, out payloadLength);
     }
 
-    // The context ID must be 0 and the length neither 0 nor past int.MaxValue; curl skips past the context ID for the first two.
+    // The context ID must be 0 and the length neither 0 nor past a UDP payload plus the context ID; curl skips past the context ID for the first two.
     private static DecodeStatus DecodeContextIdAndLength(byte contextId, ulong length, int payloadStart, out int consumed, out int payloadLength)
     {
         consumed = 0;
@@ -219,7 +223,7 @@ internal sealed class CapsuleDatagramChannel(IConnection connection, EndPoint se
             return DecodeStatus.Malformed;
         }
 
-        if (length - 1 > int.MaxValue)
+        if (length - 1 > MaxDatagramPayloadLength)
         {
             return DecodeStatus.Malformed;
         }
@@ -245,12 +249,25 @@ internal sealed class CapsuleDatagramChannel(IConnection connection, EndPoint se
             Array.Resize(ref _received, _received.Length * 2);
         }
 
-        var read = await connection.ReadAsync(_received.AsMemory(_receivedCount), cancellationToken).ConfigureAwait(false);
+        var read = await ReadFromTunnelAsync(cancellationToken).ConfigureAwait(false);
         if (read == 0)
         {
             throw new SocketException((int)SocketError.ConnectionReset);
         }
 
         _receivedCount += read;
+    }
+
+    // A TCP reset or abort of the tunnel surfaces as an IOException; report it as the SocketException a FIN gives (EXT-166, BL-6523).
+    private async ValueTask<int> ReadFromTunnelAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await connection.ReadAsync(_received.AsMemory(_receivedCount), cancellationToken).ConfigureAwait(false);
+        }
+        catch (IOException exception)
+        {
+            throw new SocketException((int)SocketError.ConnectionReset, exception.Message);
+        }
     }
 }

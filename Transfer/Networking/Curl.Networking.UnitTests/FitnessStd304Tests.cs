@@ -48,6 +48,7 @@ public sealed class FitnessStd304Tests
     }
 
     [TestMethod]
+    [OSCondition(ConditionMode.Exclude, OperatingSystems.Windows)] // Windows keeps non-ASCII case apart (STD-353).
     public void Map_WithUnicodeEntryHostInOtherCase_MatchesThePunycodeRequestHost()
     {
         Diagnostics.Arrange("entry", "BÜCHER.example:443:localhost:20014");

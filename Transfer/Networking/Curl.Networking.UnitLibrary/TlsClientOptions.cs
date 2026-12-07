@@ -9,9 +9,9 @@ namespace Curl.Networking;
 /// and host name are not verified.
 /// </param>
 /// <param name="MinimumVersion">
-/// The lowest TLS version offered; <see cref="TlsVersion.SystemDefault" /> leaves the
-/// choice to the operating system unless <paramref name="MaximumVersion" /> is below
-/// TLS 1.3, when the range starts at TLS 1.0 (<see cref="TlsVersionRange" />).
+/// The lowest TLS version offered; <see cref="TlsVersion.SystemDefault" /> starts the range
+/// at TLS 1.2, or at <paramref name="MaximumVersion" /> when it is below TLS 1.2, as curl
+/// does (<see cref="TlsVersionRange.DefaultMinimumUnder" />, ADR-1550).
 /// </param>
 /// <param name="CaCertificateFile">
 /// curl's <c>--cacert</c>: the path of a PEM file whose certificates are the only roots

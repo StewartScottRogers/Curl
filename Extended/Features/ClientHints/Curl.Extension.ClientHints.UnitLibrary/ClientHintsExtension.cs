@@ -22,7 +22,7 @@ public static class ClientHintsExtension
     /// <summary>Gets what <c>curl --extended-help</c> says about the extension.</summary>
     public static ExtensionDescription Description { get; } = new(
         "client-hints",
-        "Sends the browser low-entropy User-Agent Client Hints (Sec-CH-UA, Sec-CH-UA-Mobile, Sec-CH-UA-Platform) to https and loopback URLs (RFC 8942, WICG UA-CH).",
+        "Sends the browser low-entropy User-Agent Client Hints (Sec-CH-UA, Sec-CH-UA-Mobile, Sec-CH-UA-Platform) to https and loopback URLs (RFC 8942, WICG UA-CH). The cloud-storage schemes (s3, gs, az, abfs, abfss, oci) sign their own requests and send none of them.",
         [],
         [Option],
         new Uri("https://wicg.github.io/ua-client-hints/"));

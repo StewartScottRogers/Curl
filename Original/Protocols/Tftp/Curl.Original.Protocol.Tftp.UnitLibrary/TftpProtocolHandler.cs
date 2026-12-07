@@ -257,7 +257,7 @@ public sealed class TftpProtocolHandler(
         await using (channel.ConfigureAwait(false))
         {
             result = context.Upload is { } upload
-                ? await new TftpUpload(context, channel, upload, startTimestamp).RunAsync(file).ConfigureAwait(false)
+                ? await new TftpUpload(context, channel, context.ConvertLineEndings ? new CrlfUploadStream(upload) : upload, startTimestamp).RunAsync(file).ConfigureAwait(false)
                 : await new TftpDownload(context, channel, startTimestamp).RunAsync(file).ConfigureAwait(false);
         }
 

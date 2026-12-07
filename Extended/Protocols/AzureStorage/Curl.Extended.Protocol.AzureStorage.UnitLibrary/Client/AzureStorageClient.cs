@@ -132,6 +132,21 @@ internal sealed class AzureStorageClient(IConnector connector, ITransferContext 
         return lines.Length;
     }
 
+    /// <summary>Tells the transfer's progress the listed bytes written so far, so a timeout counts them.</summary>
+    /// <param name="written">The running total of bytes written.</param>
+    internal void ReportDownloaded(long written) => context.Progress.ReportDownloaded(written, null);
+
+    /// <summary>Records a listing's next token as sent, and gives it back.</summary>
+    /// <param name="token">The token the page named, or <see langword="null"/> on the last page.</param>
+    /// <param name="tokensSent">The tokens the listing has already sent.</param>
+    /// <param name="kind">What the token is called in the message.</param>
+    /// <returns>The token, or <see langword="null"/> when there is none.</returns>
+    /// <exception cref="AzureStorageTransferException">Exit 8 when the token was already sent, since the listing could then never end.</exception>
+    internal static string? NewTokenOf(string? token, HashSet<string> tokensSent, string kind) =>
+        token is not null && !tokensSent.Add(token)
+            ? throw new AzureStorageTransferException(CurlExitCode.WeirdServerReply, $"Azure Storage server repeated the {kind} \"{token}\", so the listing cannot end")
+            : token;
+
     /// <summary>Gives the value of a body that was read, or throws exit 8 saying why it could not be.</summary>
     /// <typeparam name="T">The value the body holds.</typeparam>
     /// <param name="result">The parse result.</param>

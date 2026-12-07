@@ -23,6 +23,16 @@ public sealed class HttpRequestOptionsMappingTests
     private TestDiagnostics Diagnostics => TestDiagnostics.For(TestContext);
 
     [TestMethod]
+    public void Of_ProtoRedir_IsCopiedAsTheAllowedRedirectSchemes()
+    {
+        CommandLineOptions given = CommandLineParser.Parse(["--proto-redir", "=https", "http://example.com/"], _ => true).Options!;
+
+        HttpRequestOptions mapped = HttpRequestOptionsMapping.Of(EasyOptionsFromCommandLine.TransferSettingsOf(given), new EasyHttpOptions(), new EasyBehaviourOptions(), new EasyTransferOptions(), new EasyAuthenticationOptions());
+
+        CollectionAssert.AreEquivalent(new[] { "https" }, mapped.AllowedRedirectSchemes!.ToArray());
+    }
+
+    [TestMethod]
     public void Of_RecordSettings_AreCopiedOntoTheRequestOptions()
     {
         EasyHttpOptions http = new()
@@ -65,6 +75,7 @@ public sealed class HttpRequestOptionsMappingTests
         CollectionAssert.AreEqual(new[] { "ICY 200 OK" }, mapped.Http200Aliases.ToArray());
         Assert.IsTrue(mapped.FollowRedirects);
         Assert.AreEqual(4, mapped.MaxRedirects);
+        Assert.IsNull(mapped.AllowedRedirectSchemes);
         Assert.AreEqual(HttpVersionPreference.Http10, mapped.Version);
         Assert.AreEqual(TimeSpan.FromMilliseconds(250), mapped.ContinueWait);
         BytesBody body = (BytesBody)mapped.Body!;

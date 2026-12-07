@@ -12,14 +12,18 @@ namespace Curl.Original.Protocol.Http;
 /// and on <see cref="Http2ResponseHead.IndexOfInvalidField" />: an upper-case field name, a
 /// connection-specific field, an unknown, repeated or misplaced pseudo-header, <c>:status 101</c>,
 /// a pseudo-header or upper-case name in trailers, and trailers that do not end the stream are
-/// malformed (RFC 9113 sections 8.1 to 8.3), and curl 8.18.0 with nghttp2 1.68 shuts the
-/// connection down for them with GOAWAY PROTOCOL_ERROR, having written only the head lines
-/// before the bad field (measured, BL-3664 Notes).
+/// malformed (RFC 9113 sections 8.1 to 8.3), and curl 8.23.0 with nghttp2 1.71 resets the
+/// stream for them with RST_STREAM PROTOCOL_ERROR and exits 92, having written only the head lines
+/// before the bad field (curl 8.18.0 with nghttp2 1.68 sent GOAWAY and exited 16, BL-3664 Notes; BL-6493).
 /// </summary>
 [TestClass]
 public sealed class Cgr135Tests
 {
-    private const string ShutsDown = "nghttp2 shuts down connection with error 1: PROTOCOL_ERROR";
+    private const string TrailersNotEndingTheStream = "[HTTP2] [1] received invalid frame: FRAME[HEADERS, len=7, hend=1, eos=0], error -532: Violation in HTTP messaging rule";
+
+    private const string ResetProtocolError = "00000403000000000100000001";
+
+    private const string GoAwayProtocolError = "000008070000000000" + "00000000" + "00000001";
 
     public TestContext TestContext { get; set; } = null!;
 
@@ -27,27 +31,27 @@ public sealed class Cgr135Tests
 
     public static IEnumerable<object[]> MalformedResponses =>
     [
-        ["upper", new[] { "H! :status: 200|X-Upper: v" }, CurlExitCode.Http2, "HTTP/2 200 \r\n", "", Invalid("X-Upper", "v")],
-        ["connhdr", new[] { "H! :status: 200|connection: close" }, CurlExitCode.Http2, "HTTP/2 200 \r\n", "", Invalid("connection", "close")],
-        ["keepalivehdr", new[] { "H! :status: 200|keep-alive: timeout=5" }, CurlExitCode.Http2, "HTTP/2 200 \r\n", "", Invalid("keep-alive", "timeout=5")],
-        ["upgradehdr", new[] { "H! :status: 200|upgrade: h2c" }, CurlExitCode.Http2, "HTTP/2 200 \r\n", "", Invalid("upgrade", "h2c")],
-        ["proxyconn", new[] { "H! :status: 200|proxy-connection: keep-alive" }, CurlExitCode.Http2, "HTTP/2 200 \r\n", "", Invalid("proxy-connection", "keep-alive")],
-        ["transfer-encoding", new[] { "H! :status: 200|x-a: 1|transfer-encoding: chunked" }, CurlExitCode.Http2, "HTTP/2 200 \r\nx-a: 1\r\n", "", Invalid("transfer-encoding", "chunked")],
-        ["resptegzip", new[] { "H! :status: 200|te: gzip" }, CurlExitCode.Http2, "HTTP/2 200 \r\n", "", Invalid("te", "gzip")],
-        ["unkpseudo", new[] { "H! :status: 200|:foo: bar" }, CurlExitCode.Http2, "HTTP/2 200 \r\n", "", Invalid(":foo", "bar")],
-        ["unkpseudofirst", new[] { "H! :foo: bar|:status: 200" }, CurlExitCode.Http2, "", "", Invalid(":foo", "bar")],
-        ["dupstatus", new[] { "H! :status: 200|:status: 200" }, CurlExitCode.Http2, "HTTP/2 200 \r\n", "", Invalid(":status", "200")],
+        ["upper", new[] { "H! :status: 200|X-Upper: v" }, CurlExitCode.Http2Stream, "HTTP/2 200 \r\n", "", Invalid("X-Upper", "v")],
+        ["connhdr", new[] { "H! :status: 200|connection: close" }, CurlExitCode.Http2Stream, "HTTP/2 200 \r\n", "", Invalid("connection", "close")],
+        ["keepalivehdr", new[] { "H! :status: 200|keep-alive: timeout=5" }, CurlExitCode.Http2Stream, "HTTP/2 200 \r\n", "", Invalid("keep-alive", "timeout=5")],
+        ["upgradehdr", new[] { "H! :status: 200|upgrade: h2c" }, CurlExitCode.Http2Stream, "HTTP/2 200 \r\n", "", Invalid("upgrade", "h2c")],
+        ["proxyconn", new[] { "H! :status: 200|proxy-connection: keep-alive" }, CurlExitCode.Http2Stream, "HTTP/2 200 \r\n", "", Invalid("proxy-connection", "keep-alive")],
+        ["transfer-encoding", new[] { "H! :status: 200|x-a: 1|transfer-encoding: chunked" }, CurlExitCode.Http2Stream, "HTTP/2 200 \r\nx-a: 1\r\n", "", Invalid("transfer-encoding", "chunked")],
+        ["resptegzip", new[] { "H! :status: 200|te: gzip" }, CurlExitCode.Http2Stream, "HTTP/2 200 \r\n", "", Invalid("te", "gzip")],
+        ["unkpseudo", new[] { "H! :status: 200|:foo: bar" }, CurlExitCode.Http2Stream, "HTTP/2 200 \r\n", "", Invalid(":foo", "bar")],
+        ["unkpseudofirst", new[] { "H! :foo: bar|:status: 200" }, CurlExitCode.Http2Stream, "", "", Invalid(":foo", "bar")],
+        ["dupstatus", new[] { "H! :status: 200|:status: 200" }, CurlExitCode.Http2Stream, "HTTP/2 200 \r\n", "", Invalid(":status", "200")],
         ["pseudoafter", new[] { "H! x-a: 1|:status: 200" }, CurlExitCode.WeirdServerReply, "", "", Invalid(":status", "200")],
-        ["status101", new[] { "H :status: 101", "H! :status: 200" }, CurlExitCode.Http2, "", "", Invalid(":status", "101")],
-        ["trpseudo", new[] { "H :status: 200", "D hello h2\n", "H! :status: 200" }, CurlExitCode.Http2, "HTTP/2 200 \r\n\r\n", "hello h2\n", Invalid(":status", "200")],
-        ["uppertrailer", new[] { "H :status: 200", "D hello h2\n", "H! X-T: 1" }, CurlExitCode.Http2, "HTTP/2 200 \r\n\r\n", "hello h2\n", Invalid("X-T", "1")],
-        ["twoheaders", new[] { "H :status: 200", "H :status: 200", "D! hello h2\n" }, CurlExitCode.Http2, "HTTP/2 200 \r\n\r\n", "", Invalid(":status", "200")],
-        ["trnoes", new[] { "H :status: 200", "D hello h2", "H x-t: 1", "D! more" }, CurlExitCode.Http2, "HTTP/2 200 \r\n\r\n", "hello h2", ShutsDown],
+        ["status101", new[] { "H :status: 101", "H! :status: 200" }, CurlExitCode.Http2Stream, "", "", Invalid(":status", "101")],
+        ["trpseudo", new[] { "H :status: 200", "D hello h2\n", "H! :status: 200" }, CurlExitCode.Http2Stream, "HTTP/2 200 \r\n\r\n", "hello h2\n", Invalid(":status", "200")],
+        ["uppertrailer", new[] { "H :status: 200", "D hello h2\n", "H! X-T: 1" }, CurlExitCode.Http2Stream, "HTTP/2 200 \r\n\r\n", "hello h2\n", Invalid("X-T", "1")],
+        ["twoheaders", new[] { "H :status: 200", "H :status: 200", "D! hello h2\n" }, CurlExitCode.Http2Stream, "HTTP/2 200 \r\n\r\n", "", Invalid(":status", "200")],
+        ["trnoes", new[] { "H :status: 200", "D hello h2", "H x-t: 1", "D! more" }, CurlExitCode.Http2Stream, "HTTP/2 200 \r\n\r\n", "hello h2", TrailersNotEndingTheStream],
     ];
 
     [TestMethod]
     [DynamicData(nameof(MalformedResponses))]
-    public async Task ExecuteAsync_Http2ResponseWithAnInvalidField_ShutsTheConnectionDownAfterTheLinesBeforeIt(
+    public async Task ExecuteAsync_Http2ResponseWithAnInvalidField_ResetsTheStreamAfterTheLinesBeforeIt(
         string scenario, string[] frames, CurlExitCode expectedExitCode, string expectedHead, string expectedBody, string expectedMessage)
     {
         ScriptedConnection connection = new(Response(frames), 65536);
@@ -64,8 +68,8 @@ public sealed class Cgr135Tests
         Assert.AreEqual(expectedMessage, result.ErrorMessage);
         Assert.AreEqual(expectedHead, Encoding.Latin1.GetString(headers.ToArray()));
         Assert.AreEqual(expectedBody, Encoding.Latin1.GetString(output.ToArray()));
-        byte[] goAway = Http2FrameCodec.Serialize(Http2FrameFactory.CreateGoAway(0, Http2ErrorCode.ProtocolError, ReadOnlyMemory<byte>.Empty));
-        Assert.IsTrue(connection.Written.AsSpan().EndsWith(goAway), "the last frame sent is GOAWAY last 0 PROTOCOL_ERROR with no debug data");
+        StringAssert.Contains(Convert.ToHexString(connection.Written), ResetProtocolError, "RST_STREAM PROTOCOL_ERROR on stream 1");
+        Assert.DoesNotContain(GoAwayProtocolError, Convert.ToHexString(connection.Written), "no GOAWAY PROTOCOL_ERROR: the connection stays up");
     }
 
     [TestMethod]
@@ -79,7 +83,7 @@ public sealed class Cgr135Tests
 
         Diagnostics.Act("exit code, response headers", $"{result.ExitCode}, {string.Join("; ", result.Report!.ResponseHeaders)}");
         Diagnostics.Assert("response headers, the source of num_headers", "[content-length, 9]", string.Join("; ", result.Report.ResponseHeaders));
-        Assert.AreEqual(CurlExitCode.Http2, result.ExitCode);
+        Assert.AreEqual(CurlExitCode.Http2Stream, result.ExitCode);
         CollectionAssert.AreEqual(new[] { KeyValuePair.Create("content-length", "9") }, result.Report.ResponseHeaders.ToArray());
     }
 

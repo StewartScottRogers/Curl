@@ -424,6 +424,23 @@ internal sealed class Http2StreamConnection(Http2Session session, string scheme,
     /// <param name="reset">The reset.</param>
     internal void TakeReset(Http2StreamResetException reset) => inbox.Enqueue(new ReceivedFrame(null, null, reset));
 
+    /// <summary>
+    /// Hands the stream the fields of a response head the connection failed in the middle of: curl has
+    /// written the status line and the fields before the failure, not the empty line, and then reports
+    /// <paramref name="error" /> (BL-6517, nghttp2's <c>-905</c>).
+    /// </summary>
+    /// <param name="error">The connection's failure.</param>
+    /// <param name="fieldsBeforeFailure">The whole fields decoded from the unfinished head.</param>
+    internal void TakeUnfinishedHead(Http2ProtocolException error, IReadOnlyList<HeaderField> fieldsBeforeFailure)
+    {
+        if (!isFinalHeadReceived && Http2ResponseHead.StatusOf(fieldsBeforeFailure) is { } statusCode)
+        {
+            received.Enqueue(HeadWithoutEmptyLine(statusCode, fieldsBeforeFailure));
+        }
+
+        malformedResponseFailure = ConnectionErrorOf(error);
+    }
+
     private async ValueTask StartAsync(ReadOnlyMemory<byte> head, CancellationToken cancellationToken)
     {
         try
@@ -700,11 +717,14 @@ internal sealed class Http2StreamConnection(Http2Session session, string scheme,
     /// invalid (a PUSH_PROMISE with push disabled, CGR-142, measured with curl 8.22.0, BL-3912
     /// Notes), else exit 16 saying nghttp2 shut the connection down.
     /// </summary>
-    private static HttpTransferException ConnectionErrorOf(Http2ProtocolException error) => error.InvalidFrame is { } frame
-        ? new(CurlExitCode.Http2Stream, HttpTransferMessages.Http2PushPromiseReceivedWithPushDisabled(frame.StreamId, frame.Payload.Length, frame.HasFlag(Http2FrameFlags.EndHeaders)))
-        : new(CurlExitCode.Http2, IsCallbackFailure(error)
+    private static HttpTransferException ConnectionErrorOf(Http2ProtocolException error) => error switch
+    {
+        { InvalidFrame: { } frame } => new(CurlExitCode.Http2Stream, HttpTransferMessages.Http2PushPromiseReceivedWithPushDisabled(frame.StreamId, frame.Payload.Length, frame.HasFlag(Http2FrameFlags.EndHeaders))),
+        { ReceiveError: not Http2ReceiveError.None } => new(CurlExitCode.RecvError, HttpTransferMessages.Http2ReceiveFailed(error.ReceiveError)),
+        _ => new(CurlExitCode.Http2, IsCallbackFailure(error)
             ? HttpTransferMessages.Http2RecvCallbackFailed
-            : HttpTransferMessages.Http2ShutsDownConnection(error.ErrorCode));
+            : HttpTransferMessages.Http2ShutsDownConnection(error.ErrorCode)),
+    };
 
     /// <summary>
     /// Tells whether nghttp2 fails its receive callback for the error: a flow control violation or an invalid
@@ -765,44 +785,44 @@ internal sealed class Http2StreamConnection(Http2Session session, string scheme,
         int invalidIndex = Http2ResponseHead.IndexOfInvalidField(fields, isFinalHeadReceived);
         if (invalidIndex >= 0)
         {
-            await RejectInvalidFieldAsync(fields, invalidIndex, cancellationToken).ConfigureAwait(false);
+            await RejectInvalidFieldAsync(frame, fields, invalidIndex, cancellationToken).ConfigureAwait(false);
             return;
         }
 
         if (isFinalHeadReceived && !frame.IsEndStream)
         {
-            // Trailers must end the stream (RFC 9113 section 8.1); nghttp2 shuts the connection down (measured, BL-3664 Notes).
-            await ShutDownMalformedAsync(cancellationToken).ConfigureAwait(false);
+            // Trailers must end the stream (RFC 9113 section 8.1); nghttp2 resets the stream (BL-6493).
+            await ResetMalformedStreamAsync(HttpTransferMessages.Http2MessagingViolationReceived(streamId, FrameText(frame)), cancellationToken).ConfigureAwait(false);
             return;
         }
 
         if (isFinalHeadReceived)
         {
-            await ReceiveTrailersAsync(fields, cancellationToken).ConfigureAwait(false);
+            await ReceiveTrailersAsync(frame, fields, cancellationToken).ConfigureAwait(false);
         }
         else
         {
             int statusCode = Http2ResponseHead.StatusOf(fields) ?? throw await RejectHeadWithoutValidStatusAsync(frame, fields, cancellationToken).ConfigureAwait(false);
-            if (!await IsHeadTakenAsync(statusCode, fields, frame.IsEndStream, cancellationToken).ConfigureAwait(false))
+            if (!await IsHeadTakenAsync(statusCode, frame, fields, cancellationToken).ConfigureAwait(false))
             {
                 return;
             }
         }
 
         EndedWithEmptyData = frame.IsEndStream;
-        await EndResponseAsync(IsEndedBy(frame), cancellationToken).ConfigureAwait(false);
+        await EndResponseAsync(frame, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>
     /// Keeps the trailers, which end the stream. When the body is not wanted (-I) and they end it
-    /// short of the length the head promises, nghttp2 shuts the connection down instead: the
-    /// trailers are dropped and curl still exits 0 (measured, curl 8.18.0, BL-5959 Notes).
+    /// short of the length the head promises, nghttp2 resets the stream instead: the
+    /// trailers are dropped and curl still exits 0 (BL-5959 Notes; the reset and its line, BL-6493).
     /// </summary>
-    private async ValueTask ReceiveTrailersAsync(IReadOnlyList<HeaderField> fields, CancellationToken cancellationToken)
+    private async ValueTask ReceiveTrailersAsync(Http2StreamFrame frame, IReadOnlyList<HeaderField> fields, CancellationToken cancellationToken)
     {
         if (EndsAtFinalHead && IsShortOfPromisedLength)
         {
-            await ShutDownUnwantedBodyAsync(cancellationToken).ConfigureAwait(false);
+            await ResetUnwantedBodyAsync(HttpTransferMessages.Http2MessagingViolationReceived(streamId, FrameText(frame)), cancellationToken).ConfigureAwait(false);
             return;
         }
 
@@ -812,11 +832,12 @@ internal sealed class Http2StreamConnection(Http2Session session, string scheme,
     /// <summary>
     /// Fails the response at a field nghttp2 rejects (<see cref="Http2ResponseHead.IndexOfInvalidField" />,
     /// measured, BL-3664 Notes): in a head, curl has written the status line and the lines before
-    /// the field but not the empty line; nghttp2 shuts the connection down, and curl exits 16, or
+    /// the field but not the empty line; nghttp2 1.71.0 resets the stream, and curl exits 92, or
     /// 8 when a regular field came before any <c>:status</c>, which leaves its HTTP/1 parser a
-    /// header line with no status line.
+    /// header line with no status line (BL-6493: curl 8.23.0 exits 92 where 8.18.0 shut the
+    /// connection down and exited 16).
     /// </summary>
-    private async ValueTask RejectInvalidFieldAsync(IReadOnlyList<HeaderField> fields, int invalidIndex, CancellationToken cancellationToken)
+    private async ValueTask RejectInvalidFieldAsync(Http2StreamFrame frame, IReadOnlyList<HeaderField> fields, int invalidIndex, CancellationToken cancellationToken)
     {
         List<HeaderField> fieldsBefore = isFinalHeadReceived ? [] : fields.Take(invalidIndex).ToList();
         int? statusCode = Http2ResponseHead.StatusOf(fieldsBefore);
@@ -825,23 +846,24 @@ internal sealed class Http2StreamConnection(Http2Session session, string scheme,
             received.Enqueue(HeadWithoutEmptyLine(writtenStatusCode, fieldsBefore));
         }
 
-        CurlExitCode exitCode = statusCode is null && fieldsBefore.Count > 0 ? CurlExitCode.WeirdServerReply : CurlExitCode.Http2;
-        await ShutDownMalformedAsync(exitCode, InvalidHeaderFieldReceived(streamId, fields[invalidIndex]), cancellationToken).ConfigureAwait(false);
+        CurlExitCode exitCode = statusCode is null && fieldsBefore.Count > 0 ? CurlExitCode.WeirdServerReply : CurlExitCode.Http2Stream;
+        string[] infoLines = [InvalidHeaderFieldReceived(streamId, fields[invalidIndex]), HttpTransferMessages.Http2InvalidHeaderFrameReceived(streamId, FrameText(frame))];
+        await ResetMalformedStreamAsync(exitCode, infoLines, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>
-    /// Takes a response head as nghttp2 checks it (measured, BL-3667 and BL-5947 Notes): a 1xx
+    /// Takes a response head as nghttp2 checks it (BL-3667 and BL-5947 Notes): a 1xx
     /// head that ends the stream, or a final head that ends it although its
-    /// <c>content-length</c> promises a body, <c>-I -X GET</c> included, is a protocol error;
-    /// curl has written the lines but not the empty line, and nghttp2 shuts the connection down.
+    /// <c>content-length</c> promises a body, <c>-I -X GET</c> included, breaks HTTP's messaging
+    /// rules; curl has written the lines but not the empty line, and nghttp2 1.71.0 resets the stream (BL-6493).
     /// </summary>
-    /// <returns><see langword="true" /> for a head taken, <see langword="false" /> for one the connection was shut down for.</returns>
-    private async ValueTask<bool> IsHeadTakenAsync(int statusCode, IReadOnlyList<HeaderField> fields, bool isEndStream, CancellationToken cancellationToken)
+    /// <returns><see langword="true" /> for a head taken, <see langword="false" /> for one the stream was reset for.</returns>
+    private async ValueTask<bool> IsHeadTakenAsync(int statusCode, Http2StreamFrame frame, IReadOnlyList<HeaderField> fields, CancellationToken cancellationToken)
     {
-        if (IsHeadMalformed(statusCode, fields, isEndStream))
+        if (IsHeadMalformed(statusCode, fields, frame.IsEndStream))
         {
             received.Enqueue(HeadWithoutEmptyLine(statusCode, fields));
-            await ShutDownMalformedAsync(cancellationToken).ConfigureAwait(false);
+            await ResetMalformedStreamAsync(HttpTransferMessages.Http2MessagingViolationReceived(streamId, FrameText(frame)), cancellationToken).ConfigureAwait(false);
             return false;
         }
 
@@ -863,14 +885,11 @@ internal sealed class Http2StreamConnection(Http2Session session, string scheme,
     private bool IsHeadMalformed(int statusCode, IReadOnlyList<HeaderField> fields, bool isEndStream) =>
         isEndStream && (statusCode < 200 || PromisedBodyLengthOf(statusCode, fields) > 0);
 
-    /// <summary>Tells whether a head or trailer frame ends the response: it carries END_STREAM. The <c>-I</c> ending (<see cref="EndsAtFinalHead" />) is not decided here: it comes at the first DATA frame or when the peer closes (BL-5468).</summary>
-    private bool IsEndedBy(Http2StreamFrame frame) => frame.IsEndStream;
-
     private async ValueTask ReceiveDataAsync(Http2StreamFrame frame, CancellationToken cancellationToken)
     {
         if (!isFinalHeadReceived)
         {
-            throw await ResetMalformedAsync(cancellationToken).ConfigureAwait(false);
+            throw await ResetMalformedAsync(frame, cancellationToken).ConfigureAwait(false);
         }
 
         bodyBytesReceived += frame.Content.Length;
@@ -882,24 +901,24 @@ internal sealed class Http2StreamConnection(Http2Session session, string scheme,
 
         if (bodyBytesReceived > promisedBodyLength)
         {
-            await ShutDownMalformedAsync(cancellationToken).ConfigureAwait(false);
+            await ResetMalformedStreamAsync(HttpTransferMessages.Http2ProtocolErrorFrameReceived(streamId, FrameText(frame)), cancellationToken).ConfigureAwait(false);
             return;
         }
 
         received.Enqueue(frame.Content);
         EndedWithEmptyData = frame.IsEndStream && bodyBytesReceived == 0;
-        await EndResponseAsync(frame.IsEndStream, cancellationToken).ConfigureAwait(false);
+        await EndResponseAsync(frame, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>
     /// Ends the response at the first DATA frame of a body that is not wanted (-I), without failing
     /// it; a trailer HEADERS right after the head is still read (BL-5468). DATA past the length the
     /// head promises, which for HEAD is none, or DATA that ends the stream short of it, still breaks
-    /// RFC 9113 section 8.1.1: nghttp2 reports it as a <c>-v</c> line and shuts the connection down
-    /// with GOAWAY PROTOCOL_ERROR, and curl exits 0 (measured, curl 8.18.0, BL-5938 and BL-5959
-    /// Notes). curl reports the frame's data as <c>-v</c>'s <c>{ [N bytes data]</c> line, unless the
-    /// response is abandoned (measured, BL-5941 Notes): past the length, empty data after the
-    /// shutdown line; short of it, the data before that line and empty data after it.
+    /// RFC 9113 section 8.1.1: nghttp2 1.71.0 reports it as a <c>-v</c> invalid-frame line and resets
+    /// the stream with RST_STREAM PROTOCOL_ERROR, and curl exits 0 (BL-5938 and BL-5959 Notes measured
+    /// the older GOAWAY; the reset, BL-6493). curl reports the frame's data as <c>-v</c>'s
+    /// <c>{ [N bytes data]</c> line, unless the response is abandoned (measured, BL-5941 Notes): past
+    /// the length, empty data after the line; short of it, the data before that line and empty data after it.
     /// </summary>
     private async ValueTask EndAtUnwantedBodyAsync(Http2StreamFrame frame, CancellationToken cancellationToken)
     {
@@ -907,7 +926,10 @@ internal sealed class Http2StreamConnection(Http2Session session, string scheme,
         bool endsShort = frame.IsEndStream && IsShortOfPromisedLength;
         if (endsShort || bodyBytesReceived > promisedBodyLength)
         {
-            await ShutDownAtUnwantedDataAsync(endsShort ? frame.Content : ReadOnlyMemory<byte>.Empty, cancellationToken).ConfigureAwait(false);
+            string invalidFrame = endsShort
+                ? HttpTransferMessages.Http2MessagingViolationReceived(streamId, FrameText(frame))
+                : HttpTransferMessages.Http2ProtocolErrorFrameReceived(streamId, FrameText(frame));
+            await ResetAtUnwantedDataAsync(invalidFrame, endsShort ? frame.Content : ReadOnlyMemory<byte>.Empty, cancellationToken).ConfigureAwait(false);
             return;
         }
 
@@ -915,18 +937,17 @@ internal sealed class Http2StreamConnection(Http2Session session, string scheme,
     }
 
     /// <summary>
-    /// Shuts the connection down at a malformed DATA frame of a body that is not wanted (-I):
-    /// reports <paramref name="dataBeforeShutdown" />, when there is any, then the shutdown, then
-    /// empty data.
+    /// Resets the stream at a malformed DATA frame of a body that is not wanted (-I): reports
+    /// <paramref name="dataBeforeReset" />, when there is any, then the invalid-frame line, then empty data.
     /// </summary>
-    private async ValueTask ShutDownAtUnwantedDataAsync(ReadOnlyMemory<byte> dataBeforeShutdown, CancellationToken cancellationToken)
+    private async ValueTask ResetAtUnwantedDataAsync(string invalidFrame, ReadOnlyMemory<byte> dataBeforeReset, CancellationToken cancellationToken)
     {
-        if (!dataBeforeShutdown.IsEmpty)
+        if (!dataBeforeReset.IsEmpty)
         {
-            ReportUnwantedData(dataBeforeShutdown);
+            ReportUnwantedData(dataBeforeReset);
         }
 
-        await ShutDownUnwantedBodyAsync(cancellationToken).ConfigureAwait(false);
+        await ResetUnwantedBodyAsync(invalidFrame, cancellationToken).ConfigureAwait(false);
         ReportUnwantedData(ReadOnlyMemory<byte>.Empty);
     }
 
@@ -940,61 +961,63 @@ internal sealed class Http2StreamConnection(Http2Session session, string scheme,
     }
 
     /// <summary>
-    /// Shuts the connection down for a malformed body that is not wanted (-I), which does not fail
-    /// the transfer: the <c>-v</c> line, then GOAWAY PROTOCOL_ERROR.
+    /// Resets the stream for a malformed body that is not wanted (-I), which does not fail the
+    /// transfer: the <c>-v</c> line <paramref name="invalidFrame" />, then RST_STREAM PROTOCOL_ERROR.
     /// </summary>
-    private async ValueTask ShutDownUnwantedBodyAsync(CancellationToken cancellationToken)
+    private async ValueTask ResetUnwantedBodyAsync(string invalidFrame, CancellationToken cancellationToken)
     {
-        openedLines?.ShutsDownConnection(Http2ErrorCode.ProtocolError);
-        await SendProtocolErrorGoAwayAsync(cancellationToken).ConfigureAwait(false);
+        openedLines?.InvalidFrameReceived(invalidFrame);
+        await ResetProtocolErrorQuietlyAsync(cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>
     /// Ends the response when its last frame came, unless its body is wanted and shorter than its
-    /// <c>content-length</c>, which nghttp2 shuts the connection down for (RFC 9113 section 8.1.1).
+    /// <c>content-length</c>, which nghttp2 resets the stream for (RFC 9113 section 8.1.1).
     /// A head that itself ends the stream short is refused before this (<see cref="IsHeadTakenAsync" />).
     /// </summary>
-    private async ValueTask EndResponseAsync(bool isEndStream, CancellationToken cancellationToken)
+    private async ValueTask EndResponseAsync(Http2StreamFrame frame, CancellationToken cancellationToken)
     {
-        if (isEndStream && isFinalHeadReceived && !EndsAtFinalHead && bodyBytesReceived != (promisedBodyLength ?? bodyBytesReceived))
+        if (frame.IsEndStream && isFinalHeadReceived && !EndsAtFinalHead && bodyBytesReceived != (promisedBodyLength ?? bodyBytesReceived))
         {
-            await ShutDownMalformedAsync(cancellationToken).ConfigureAwait(false);
+            await ResetMalformedStreamAsync(HttpTransferMessages.Http2MessagingViolationReceived(streamId, FrameText(frame)), cancellationToken).ConfigureAwait(false);
             return;
         }
 
-        isResponseEnded = isEndStream;
+        isResponseEnded = frame.IsEndStream;
     }
 
-    /// <summary>Shuts the connection down for a malformed response that rejects no header field: exit 16, saying nghttp2 shut it down.</summary>
-    private ValueTask ShutDownMalformedAsync(CancellationToken cancellationToken) =>
-        ShutDownMalformedAsync(CurlExitCode.Http2, rejectedFieldMessage: null, cancellationToken);
+    /// <summary>Gives how curl 8.23.0 prints <paramref name="frame" /> in its invalid-frame line.</summary>
+    private static string FrameText(Http2StreamFrame frame) => frame.Type == Http2FrameType.Headers
+        ? HttpTransferMessages.Http2HeadersFrame(frame.Content.Length, frame.IsEndStream)
+        : HttpTransferMessages.Http2DataFrame(frame.Content.Length, frame.IsEndStream);
+
+    /// <summary>Resets the stream for a malformed response with one <c>-v</c> line, exit 92: the line is its message.</summary>
+    private ValueTask ResetMalformedStreamAsync(string invalidFrame, CancellationToken cancellationToken) =>
+        ResetMalformedStreamAsync(CurlExitCode.Http2Stream, [invalidFrame], cancellationToken);
 
     /// <summary>
-    /// Shuts the connection down for a malformed response as nghttp2 does: GOAWAY with
-    /// PROTOCOL_ERROR, last stream 0 and no debug data (measured, BL-3667 Notes). The failure is
-    /// thrown by the stream's next read, after the bytes curl wrote before it. Its <c>-v</c>
-    /// lines are <paramref name="rejectedFieldMessage" />, when a field was rejected, then
-    /// nghttp2's shutdown line; its message is the first of them (measured, BL-5947 and BL-5958
-    /// Notes).
+    /// Resets the stream for a malformed response as nghttp2 1.71.0 does: RST_STREAM with
+    /// PROTOCOL_ERROR, the connection staying up (BL-6493; curl 8.18.0 with nghttp2 1.68.0 shut the
+    /// connection down with GOAWAY and exited 16). The failure is thrown by the stream's next read,
+    /// after the bytes curl wrote before it. Its <c>-v</c> lines are <paramref name="infoLines" />;
+    /// its message is the first of them, as curl keeps the first message of a transfer.
     /// </summary>
-    private async ValueTask ShutDownMalformedAsync(CurlExitCode exitCode, string? rejectedFieldMessage, CancellationToken cancellationToken)
+    private async ValueTask ResetMalformedStreamAsync(CurlExitCode exitCode, string[] infoLines, CancellationToken cancellationToken)
     {
-        string shutsDown = HttpTransferMessages.Http2ShutsDownConnection(Http2ErrorCode.ProtocolError);
-        string[] infoLines = rejectedFieldMessage is null ? [shutsDown] : [rejectedFieldMessage, shutsDown];
-        malformedResponseFailure = new HttpTransferException(exitCode, infoLines[0]) { InfoLines = infoLines };
-        await SendProtocolErrorGoAwayAsync(cancellationToken).ConfigureAwait(false);
+        malformedResponseFailure = new HttpTransferException(exitCode, infoLines[0]) { InfoLines = infoLines, LeavesConnectionIntact = true };
+        await ResetProtocolErrorQuietlyAsync(cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>
-    /// Sends GOAWAY PROTOCOL_ERROR for a response that broke the protocol. A peer that has
+    /// Sends RST_STREAM PROTOCOL_ERROR for a response that broke the protocol. A peer that has
     /// already gone cannot be sent it, which changes nothing about how the transfer ends: the
-    /// session is told the peer has gone, so the connection is shut down all the same.
+    /// session is told the peer has gone.
     /// </summary>
-    private async ValueTask SendProtocolErrorGoAwayAsync(CancellationToken cancellationToken)
+    private async ValueTask ResetProtocolErrorQuietlyAsync(CancellationToken cancellationToken)
     {
         try
         {
-            await session.Frames.SendGoAwayAsync(Http2ErrorCode.ProtocolError, cancellationToken).ConfigureAwait(false);
+            await ResetAsync(Http2ErrorCode.ProtocolError, cancellationToken).ConfigureAwait(false);
         }
         catch (IOException)
         {
@@ -1022,12 +1045,13 @@ internal sealed class Http2StreamConnection(Http2Session session, string scheme,
 
     /// <summary>
     /// Resets the stream with PROTOCOL_ERROR for a malformed response - DATA before the head -
-    /// as nghttp2 does, and gives the exit 92 failure to throw.
+    /// as nghttp2 does, and gives the exit 92 failure to throw: curl 8.23.0 prints the invalid-frame
+    /// line (<c>error -505: Protocol error</c>, BL-6493) where 8.18.0 printed that the stream was not closed cleanly.
     /// </summary>
-    private async ValueTask<HttpTransferException> ResetMalformedAsync(CancellationToken cancellationToken)
+    private async ValueTask<HttpTransferException> ResetMalformedAsync(Http2StreamFrame frame, CancellationToken cancellationToken)
     {
         await ResetAsync(Http2ErrorCode.ProtocolError, cancellationToken).ConfigureAwait(false);
-        return new HttpTransferException(CurlExitCode.Http2Stream, HttpTransferMessages.Http2StreamNotClosedCleanly(streamId, Http2ErrorCode.ProtocolError));
+        return new HttpTransferException(CurlExitCode.Http2Stream, HttpTransferMessages.Http2ProtocolErrorFrameReceived(streamId, FrameText(frame))) { LeavesConnectionIntact = true };
     }
 
     /// <summary>

@@ -132,6 +132,36 @@ internal static class HttpTransferMessages
     internal const string Http2RecvCallbackFailed = "nghttp2 recv error -902: The user callback function failed";
 
     /// <summary>
+    /// Gives the exit 56 message for a peer that floods the HTTP/2 session, as curl 8.23.0 words
+    /// nghttp2's receive error: <c>nghttp2 recv error -904: Flooding was detected in this HTTP/2
+    /// session, and it must be closed</c>, or <c>-905: Too many CONTINUATION frames following a
+    /// HEADER frame</c>. The numbers are nghttp2's <c>NGHTTP2_ERR_FLOODED</c> and
+    /// <c>NGHTTP2_ERR_TOO_MANY_CONTINUATIONS</c> and the texts its <c>nghttp2_strerror</c>
+    /// (nghttp2 1.71 <c>nghttp2_helper.c</c>; curl 8.23.0 <c>http2.c</c> h2_process_pending_input, BL-6517).
+    /// </summary>
+    /// <param name="error">The receive error, not <see cref="Curl.Http2.Http2ReceiveError.None" />.</param>
+    /// <returns>The message.</returns>
+    internal static string Http2ReceiveFailed(Curl.Http2.Http2ReceiveError error) => error == Curl.Http2.Http2ReceiveError.Flooded
+        ? "nghttp2 recv error -904: Flooding was detected in this HTTP/2 session, and it must be closed"
+        : "nghttp2 recv error -905: Too many CONTINUATION frames following a HEADER frame";
+
+    /// <summary>
+    /// The exit 56 message for an HTTP/3 field section whose header name or value is longer than
+    /// nghttp3 allows: nghttp3 fails the read, curl closes the QUIC connection, and the error its
+    /// closing connection then reports is the one curl 8.23.0 prints (BL-6517; inferred from
+    /// <c>cf-ngtcp2-cmn.c</c>, the review quotes only its ending <c>ERR_CLOSING</c>).
+    /// </summary>
+    internal const string Http3HeaderTooLarge = "ngtcp2_conn_writev_stream returned error: ERR_CLOSING";
+
+    /// <summary>
+    /// The exit 56 message for an HTTP/3 response body that breaks its head's framing (DATA past
+    /// <c>content-length</c>, a body on a 204, a 304 or a response to HEAD, or a stream that ends
+    /// short of it): the same closing-connection error as <see cref="Http3HeaderTooLarge" />, since
+    /// nghttp3 fails the read the same way (BL-6491, the review quotes only its ending <c>ERR_CLOSING</c>).
+    /// </summary>
+    internal const string Http3MessageFramingBroken = Http3HeaderTooLarge;
+
+    /// <summary>
     /// The exit 16 message for an HTTP/2 connection the peer closed before a response head
     /// arrived (measured, BL-658 Notes).
     /// </summary>
@@ -202,7 +232,63 @@ internal static class HttpTransferMessages
     /// <param name="isEndStream">Whether the head ended the stream.</param>
     /// <returns>The message.</returns>
     internal static string Http2HeadWithoutStatusReceived(int streamId, int headerBlockLength, bool isEndStream) =>
-        string.Create(CultureInfo.InvariantCulture, $"[HTTP2] [{streamId}] received invalid frame: FRAME[HEADERS, len={headerBlockLength}, hend=1, eos={(isEndStream ? 1 : 0)}], error -532: Violation in HTTP messaging rule");
+        Http2MessagingViolationReceived(streamId, Http2HeadersFrame(headerBlockLength, isEndStream));
+
+    /// <summary>
+    /// Formats how curl 8.23.0 prints a HEADERS frame in its invalid-frame line:
+    /// <c>FRAME[HEADERS, len=4, hend=1, eos=1]</c> (<c>Curl_nghttp2_fr_print</c> in <c>lib/http2.c</c>).
+    /// </summary>
+    /// <param name="headerBlockLength">The length of the frame's header block.</param>
+    /// <param name="isEndStream">Whether the frame ended the stream.</param>
+    /// <returns>The frame as curl prints it.</returns>
+    internal static string Http2HeadersFrame(int headerBlockLength, bool isEndStream) =>
+        string.Create(CultureInfo.InvariantCulture, $"FRAME[HEADERS, len={headerBlockLength}, hend=1, eos={(isEndStream ? 1 : 0)}]");
+
+    /// <summary>
+    /// Formats how curl 8.23.0 prints a DATA frame in its invalid-frame line:
+    /// <c>FRAME[DATA, len=10, eos=1, padlen=0]</c> (<c>Curl_nghttp2_fr_print</c> in <c>lib/http2.c</c>).
+    /// </summary>
+    /// <param name="dataLength">The length of the frame's payload.</param>
+    /// <param name="isEndStream">Whether the frame ended the stream.</param>
+    /// <returns>The frame as curl prints it.</returns>
+    internal static string Http2DataFrame(int dataLength, bool isEndStream) =>
+        string.Create(CultureInfo.InvariantCulture, $"FRAME[DATA, len={dataLength}, eos={(isEndStream ? 1 : 0)}, padlen=0]");
+
+    /// <summary>
+    /// Formats the line curl 8.23.0 prints, and fails the transfer with, when nghttp2 1.71.0 finds
+    /// a frame breaks HTTP's messaging rules (a body shorter than its <c>content-length</c>, a head or
+    /// trailers in the wrong place): <c>[HTTP2] [1] received invalid frame: FRAME[DATA, len=10, eos=1,
+    /// padlen=0], error -532: Violation in HTTP messaging rule</c> (<c>cf_h2_on_invalid_frame_recv</c>;
+    /// <c>NGHTTP2_ERR_HTTP_MESSAGING</c> in <c>nghttp2_strerror</c>; BL-6493).
+    /// </summary>
+    /// <param name="streamId">The stream.</param>
+    /// <param name="frame">The frame as <see cref="Http2HeadersFrame" /> or <see cref="Http2DataFrame" /> prints it.</param>
+    /// <returns>The message.</returns>
+    internal static string Http2MessagingViolationReceived(int streamId, string frame) =>
+        Http2InvalidFrameReceived(streamId, frame, -532, "Violation in HTTP messaging rule");
+
+    /// <summary>
+    /// Formats the same line for DATA that breaks the head's promise or comes before the head:
+    /// nghttp2 1.71.0 fails those with <c>NGHTTP2_ERR_PROTO</c>, <c>error -505: Protocol error</c> (BL-6493).
+    /// </summary>
+    /// <param name="streamId">The stream.</param>
+    /// <param name="frame">The frame as <see cref="Http2DataFrame" /> prints it.</param>
+    /// <returns>The message.</returns>
+    internal static string Http2ProtocolErrorFrameReceived(int streamId, string frame) =>
+        Http2InvalidFrameReceived(streamId, frame, -505, "Protocol error");
+
+    /// <summary>
+    /// Formats the same line for a header field nghttp2 rejects, which curl prints after the
+    /// field's own <c>Invalid HTTP header field was received</c> line: <c>error -531</c> (BL-6493).
+    /// </summary>
+    /// <param name="streamId">The stream.</param>
+    /// <param name="frame">The frame as <see cref="Http2HeadersFrame" /> prints it.</param>
+    /// <returns>The message.</returns>
+    internal static string Http2InvalidHeaderFrameReceived(int streamId, string frame) =>
+        Http2InvalidFrameReceived(streamId, frame, -531, "Invalid HTTP header field was received");
+
+    private static string Http2InvalidFrameReceived(int streamId, string frame, int nghttp2Error, string nghttp2Text) =>
+        string.Create(CultureInfo.InvariantCulture, $"[HTTP2] [{streamId}] received invalid frame: {frame}, error {nghttp2Error}: {nghttp2Text}");
 
     /// <summary>
     /// The exit 3 message for <c>--http3-only</c> with a URL that is not <c>https://</c>

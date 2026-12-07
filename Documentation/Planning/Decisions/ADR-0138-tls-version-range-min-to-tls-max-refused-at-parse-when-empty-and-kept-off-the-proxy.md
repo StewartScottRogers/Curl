@@ -44,7 +44,8 @@ alert (`SEC_E_ILLEGAL_MESSAGE`); on Linux OpenSSL refuses with exactly curl's
    `SslProtocols.None`, the operating system's choice, as before. `TlsVersionRange` is the one
    place in `Curl.Networking.UnitLibrary` that names the obsolete `SslProtocols.Tls` and
    `Tls11` (`SYSLIB0039` suppressed there only), as `ObsoleteTlsProtocols` is in
-   `Curl.Cli.UnitLibrary`.
+   `Curl.Cli.UnitLibrary`. (Amended by ADR-0886 and ADR-1550: with no minimum the range now
+   starts at the lower of TLS 1.2 and the ceiling.)
 3. **An empty range is refused while parsing**, with curl's two messages, by the option that
    empties it (`CommandLineOption.FlagThatCanRefuse` for the minimums). The provider throws
    `ArgumentException` for one, since no command line can reach it.

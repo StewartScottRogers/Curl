@@ -781,24 +781,11 @@ public sealed class CurlUrlTests
     }
 
     // A Location header's bytes reach CurlUrl one Latin-1 character per byte, so the UTF-8 host
-    // åäö (C3 A5 C3 A4 C3 B6, upstream test1448) arrives as Ã¥Ã¤Ã¶. Windows curl 8.22.0 reads
-    // those bytes as Windows-1252 and follows to xn--bbab6cyjbb.se (exit 6 when it does not
-    // resolve); curl off Windows reads them as UTF-8 and follows to xn--4cab6c.se (BL-3964).
+    // åäö (C3 A5 C3 A4 C3 B6, upstream test1448) arrives as Ã¥Ã¤Ã¶. curl 8.23.0 reads those bytes
+    // as UTF-8 on Windows (its WinIDN build) as off Windows, and follows to xn--4cab6c.se (BL-3964,
+    // BL-6488); the 8.22.0 ANSI build read them as Windows-1252.
     [TestMethod]
-    [OSCondition(OperatingSystems.Windows)]
-    public void Parse_LocationHostOfUtf8Bytes_ReadsTheBytesAsWindows1252OnWindows()
-    {
-        TestDiagnostics diagnostics = TestDiagnostics.For(TestContext);
-
-        CurlUrl url = ParseLocationHostOfUtf8Bytes(diagnostics);
-
-        diagnostics.Assert("idn host", "xn--bbab6cyjbb.se", url.IdnHost);
-        Assert.AreEqual("xn--bbab6cyjbb.se", url.IdnHost);
-    }
-
-    [TestMethod]
-    [OSCondition(ConditionMode.Exclude, OperatingSystems.Windows)]
-    public void Parse_LocationHostOfUtf8Bytes_ReadsTheBytesAsUtf8OffWindows()
+    public void Parse_LocationHostOfUtf8Bytes_ReadsTheBytesAsUtf8OnEveryPlatform()
     {
         TestDiagnostics diagnostics = TestDiagnostics.For(TestContext);
 

@@ -17,24 +17,27 @@ public sealed partial class HttpProtocolHandler
     /// when the response is the result. A resend after a 417 that arrived while the body was
     /// being sent keeps an <c>-H</c> <c>Expect: 100-continue</c> wait, so it can draw another
     /// (measured, BL-396 Notes). A resend past <c>--max-redirs</c> is given too, and refused
-    /// once the response is done (<see cref="RefusingResendPastRedirectLimit" />).
+    /// once the response is done (<see cref="RefusingResendPastRedirectLimit" />). A stream body
+    /// <paramref name="upload" /> has not begun reading, as one still held for <c>100 Continue</c>
+    /// is, needs no rewind, so even stdin may be sent again (<see cref="MayRetry" />).
     /// </summary>
     private async ValueTask<HttpRequestPlan?> RetryOfAsync(HttpRequestPlan plan, HttpResponseHead head, bool bodyLeftUnsent, HttpRequestBodyWriter upload, CancellationToken cancellationToken)
     {
         EndUnchallengedAuthorizations(plan, head.StatusLine.StatusCode);
-        if (NtlmType1SentAgain(plan, head) is { } restarted)
+        bool bodyUnread = !upload.StreamReadBegun;
+        if (NtlmType1SentAgain(plan, head, bodyUnread) is { } restarted)
         {
             RewindForResend(plan, upload);
             return restarted.DowngradedAfter(head).FailingUploadRewind(upload.RewindFailure);
         }
 
-        if (await RetryProxyAuthorizationAsync(plan, head, cancellationToken).ConfigureAwait(false) is { } proxyAuthorization)
+        if (await RetryProxyAuthorizationAsync(plan, head, bodyUnread, cancellationToken).ConfigureAwait(false) is { } proxyAuthorization)
         {
             RewindForResend(plan, upload);
             return plan.WithProxyAuthorization(proxyAuthorization, KeptAuthorizationForProxyRetry(plan)).DowngradedAfter(head).FailingUploadRewind(upload.RewindFailure);
         }
 
-        if (await RetryWithAuthorizationAsync(plan, head, cancellationToken).ConfigureAwait(false) is { } authorized)
+        if (await RetryWithAuthorizationAsync(plan, head, bodyUnread, cancellationToken).ConfigureAwait(false) is { } authorized)
         {
             RewindForResend(plan, upload);
             return authorized.DowngradedAfter(head).FailingUploadRewind(upload.RewindFailure);
@@ -131,12 +134,15 @@ public sealed partial class HttpProtocolHandler
     /// none, a stream that implements <see cref="IUploadRewinder" />, or a stream that can seek back
     /// to its start, as a <c>-T</c> file or a <c>-F</c> form
     /// of files can, which curl 8.21.0 rewinds and resends whole (upstream test1030, test259); not
-    /// a stream that cannot, such as stdin (ADR-0034), unless the response came from an HTTP/1.0
-    /// server, when the retry fails on its new connection (<see cref="ThrowIfChunkedResendToHttp10" />).
+    /// a stream that cannot, such as stdin (ADR-0034), unless none of it has been read
+    /// (<paramref name="bodyUnread" />), as a body held for <c>100 Continue</c> is when the 401
+    /// comes, so the resend sends it from its start with nothing to rewind (curl 8.23.0, measured,
+    /// fitness finding STD-333, BL-6487), or the response came from an HTTP/1.0 server, when the
+    /// retry fails on its new connection (<see cref="ThrowIfChunkedResendToHttp10" />).
     /// </summary>
-    private static bool MayRetry(HttpRequestPlan plan, HttpResponseHead head, int statusCode) =>
+    private static bool MayRetry(HttpRequestPlan plan, HttpResponseHead head, int statusCode, bool bodyUnread) =>
         head.StatusLine.StatusCode == statusCode
-            && (plan.Framing.Body is not StreamBody stream || CanResend(stream.Content) || ResendsChunkedToHttp10(plan, head));
+            && (bodyUnread || plan.Framing.Body is not StreamBody stream || CanResend(stream.Content) || ResendsChunkedToHttp10(plan, head));
 
     /// <summary>
     /// Tells whether answering <paramref name="head" /> would resend a body curl chunks for its

@@ -213,6 +213,41 @@ public sealed class Tls12ClientConnectionTests
     }
 
     [TestMethod]
+    public async Task WarningAlertDuringTheHandshakeIsReceivedAsAWarning()
+    {
+        (Task<Tls12ConnectResult> pending, Tls12RecordTestServer server, _) = Start();
+        await server.AnswerClientHelloAsync();
+        Diagnostics.Arrange("server sends", "warning close_notify alert");
+        await server.SendAsync(TlsContentType.Alert, [1, 0]);
+
+        Tls12ConnectResult result = await pending;
+        WriteFailure(result);
+
+        Diagnostics.Assert("warning", true, result.Failure?.ServerAlertWasWarning);
+        Assert.IsTrue(result.Failure!.ServerAlertWasWarning);
+        Assert.IsFalse(result.Failure.ReceivedMalformedRecord);
+    }
+
+    [TestMethod]
+    [DataRow("48-54-54-50-2F-31-2E-31-20-34-30-30", TlsAlertDescription.UnexpectedMessage)]
+    [DataRow("16-80-0B-00-02-00-00-00-00-00-00-00", TlsAlertDescription.ProtocolVersion)]
+    public async Task ReplyThatIsNoTlsRecordAfterTheServerHelloIsReportedAsAMalformedRecord(string replyHex, TlsAlertDescription expectedAlert)
+    {
+        (Task<Tls12ConnectResult> pending, Tls12RecordTestServer server, _) = Start();
+        await server.AnswerClientHelloAsync();
+        Diagnostics.Arrange("server sends", replyHex);
+        await server.SendRawAsync(Convert.FromHexString(replyHex.Replace("-", string.Empty, StringComparison.Ordinal)));
+
+        Tls12ConnectResult result = await pending;
+        WriteFailure(result);
+
+        Diagnostics.Assert("alert", expectedAlert, result.Failure?.Alert);
+        Diagnostics.Assert("malformed", true, result.Failure?.ReceivedMalformedRecord);
+        Assert.AreEqual(expectedAlert, result.Failure!.Alert);
+        Assert.IsTrue(result.Failure.ReceivedMalformedRecord);
+    }
+
+    [TestMethod]
     public async Task TransportClosingAfterTheServerFlightFailsTheHandshake()
     {
         (Task<Tls12ConnectResult> pending, Tls12RecordTestServer server, Stream serverEnd) = Start();

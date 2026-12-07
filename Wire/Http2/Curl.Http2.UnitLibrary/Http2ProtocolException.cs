@@ -29,4 +29,20 @@ public sealed class Http2ProtocolException : Exception
     /// connection with push disabled - or <see langword="null" /> for any other violation.
     /// </summary>
     public Http2Frame? InvalidFrame { get; init; }
+
+    /// <summary>
+    /// Gets the error nghttp2's receive function returns for the violation - flooding or too many
+    /// CONTINUATION frames - which curl reports as <c>nghttp2 recv error</c>, or
+    /// <see cref="Http2ReceiveError.None" /> for a violation nghttp2 answers with a GOAWAY alone.
+    /// </summary>
+    public Http2ReceiveError ReceiveError { get; init; }
+
+    /// <summary>
+    /// Gets the header block bytes received so far when the connection gave up on a header block, or
+    /// empty for any other violation.
+    /// </summary>
+    public ReadOnlyMemory<byte> UnfinishedHeaderBlock { get; init; }
+
+    /// <summary>Gets the stream the <see cref="UnfinishedHeaderBlock" /> belongs to.</summary>
+    public int UnfinishedHeaderBlockStreamId { get; init; }
 }

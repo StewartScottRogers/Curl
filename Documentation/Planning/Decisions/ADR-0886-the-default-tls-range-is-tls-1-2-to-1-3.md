@@ -20,7 +20,8 @@ and complete a handshake with a TLS 1.0 or 1.1-only server. curl's Schannel buil
 With no minimum and no ceiling, or only a TLS 1.3 ceiling, `ToSslProtocols` returns
 `Tls12 | Tls13`, on every platform: curl's default minimum is TLS 1.2 in every backend, so the
 OpenSSL build gains nothing from the system default either. A ceiling below TLS 1.3 with no
-minimum still starts the range at TLS 1.0, as ADR-0138 measured.
+minimum still starts the range at TLS 1.0, as ADR-0138 measured. (Amended by ADR-1550: that
+range now starts at the lower of TLS 1.2 and the ceiling, as curl 8.23.0 measured.)
 
 ## Consequences
 

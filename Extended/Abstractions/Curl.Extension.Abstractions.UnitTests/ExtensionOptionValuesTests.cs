@@ -38,4 +38,12 @@ public sealed class ExtensionOptionValuesTests
     [TestMethod]
     public void ValueOf_WithNoOption_Throws() =>
         Assert.ThrowsExactly<ArgumentNullException>(() => ExtensionOptionValues.None.ValueOf(null!));
+
+    [TestMethod]
+    public void ClientCertificates_DefaultToNoneAndKeepWhatWasGiven()
+    {
+        Assert.AreEqual(new ExtensionClientCertificates(), ExtensionOptionValues.None.ClientCertificates);
+        var given = new ExtensionClientCertificates(Certificate: "c.pem");
+        Assert.AreSame(given, new ExtensionOptionValues(new Dictionary<string, string>(), clientCertificates: given).ClientCertificates);
+    }
 }
