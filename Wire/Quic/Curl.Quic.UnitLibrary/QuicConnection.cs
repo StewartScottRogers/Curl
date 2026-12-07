@@ -342,14 +342,14 @@ public sealed class QuicConnection : IMultiplexedConnection, IDatagramCarryingCo
         await SendAsync(datagrams).ConfigureAwait(false);
     }
 
-    // Waits for a datagram until the loss detection or idle timer is due or a stream change wakes the loop.
+    // Waits for a datagram until the loss detection or idle timer is due, the pacer lets held data go, or a stream change wakes the loop.
     private async Task ReceiveOrTimeOutAsync(byte[] buffer)
     {
         TimeSpan untilTimeout;
         CancellationToken wakeToken;
         lock (gate)
         {
-            untilTimeout = Earlier(state.TimeUntilLossDetectionTimeout, state.TimeUntilIdleTimer);
+            untilTimeout = Earlier(Earlier(state.TimeUntilLossDetectionTimeout, state.TimeUntilIdleTimer), state.TimeUntilPacedSend);
             wakeToken = wake.Token;
         }
 
@@ -378,7 +378,8 @@ public sealed class QuicConnection : IMultiplexedConnection, IDatagramCarryingCo
     private static bool IsAbortedRead(Exception error) => error is OperationCanceledException or SocketException { SocketErrorCode: SocketError.OperationAborted };
 
     // Runs the loss detection timer and the idle timer, whichever is due: probes and
-    // keep-alives go out, and an idle timeout fails the connection.
+    // keep-alives go out, and an idle timeout fails the connection. When only the pacer was due,
+    // neither does anything and the loop's next turn sends what the pacer now lets go.
     private Task RunDueTimersAsync() => RunStepAsync(() =>
     {
         IReadOnlyList<byte[]> probes = state.TimeUntilLossDetectionTimeout == TimeSpan.Zero ? state.OnLossDetectionTimeout() : [];
@@ -421,7 +422,8 @@ public sealed class QuicConnection : IMultiplexedConnection, IDatagramCarryingCo
         Signal();
     }
 
-    // A datagram leaves the queue once the channel has taken it, so one the stop cancels stays for CloseAsync.
+    // Sends at once: the state built only what the pacer lets go now (BL-6536). A datagram leaves
+    // the queue once the channel has taken it, so one the stop cancels stays for CloseAsync.
     private async Task SendAsync(IReadOnlyList<byte[]> datagrams)
     {
         foreach (var taken in datagrams)
@@ -431,18 +433,6 @@ public sealed class QuicConnection : IMultiplexedConnection, IDatagramCarryingCo
 
         while (unsent.TryPeek(out var datagram))
         {
-            TimeSpan wait;
-            lock (gate)
-            {
-                wait = state.TimeUntilSend(datagram.Length);
-            }
-
-            await Task.Delay(wait, timeProvider, stop.Token).ConfigureAwait(false);
-            lock (gate)
-            {
-                state.OnDatagramSent(datagram.Length);
-            }
-
             await channel.SendAsync(datagram, channel.ServerEndPoint, stop.Token).ConfigureAwait(false);
             unsent.Dequeue();
         }

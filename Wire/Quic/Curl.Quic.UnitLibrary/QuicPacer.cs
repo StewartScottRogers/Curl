@@ -43,6 +43,21 @@ public sealed class QuicPacer(int maxDatagramSize)
         return tokens >= bytes ? TimeSpan.Zero : TimeSpan.FromSeconds((bytes - tokens) / rate);
     }
 
+    /// <summary>
+    /// Returns how many bytes may go now: what the bucket holds, rounded down, and zero or less
+    /// while it is spent. A sender builds packets up to it, so each packet is numbered and timed
+    /// when it may leave (BL-6536).
+    /// </summary>
+    /// <param name="now">The time now.</param>
+    /// <param name="congestionWindow">The congestion window.</param>
+    /// <param name="smoothedRtt">The smoothed RTT.</param>
+    /// <returns>The bytes the bucket holds.</returns>
+    public long AvailableBytes(TimeSpan now, long congestionWindow, TimeSpan smoothedRtt)
+    {
+        Refill(now, congestionWindow, smoothedRtt);
+        return (long)Math.Floor(tokens);
+    }
+
     /// <summary>Takes a sent packet's size out of the bucket.</summary>
     /// <param name="now">The time now.</param>
     /// <param name="bytes">The packet's size.</param>

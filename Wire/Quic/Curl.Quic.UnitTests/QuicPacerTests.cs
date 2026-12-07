@@ -94,5 +94,21 @@ public sealed class QuicPacerTests
         Assert.AreEqual(21, sent);
     }
 
+    [TestMethod]
+    public void AvailableBytes_PartlySpentThenRefilled_IsWhatTheBucketHolds()
+    {
+        Diagnostics.Arrange("congestion window / smoothed rtt ms", "12000 / 100");
+        QuicPacer pacer = new(1200);
+        var full = pacer.AvailableBytes(TimeSpan.Zero, 12000, Ms(100));
+        pacer.OnPacketSent(TimeSpan.Zero, 13000, 12000, Ms(100));
+        var overspent = pacer.AvailableBytes(TimeSpan.Zero, 12000, Ms(100));
+
+        // 150000 bytes a second refill 1500 bytes in 10 ms.
+        var refilled = pacer.AvailableBytes(Ms(10), 12000, Ms(100));
+        Diagnostics.Act("full / overspent / 10 ms later", FormattableString.Invariant($"{full} / {overspent} / {refilled}"));
+        Diagnostics.Assert("full / overspent / 10 ms later", "12000 / -1000 / 500", FormattableString.Invariant($"{full} / {overspent} / {refilled}"));
+        Assert.AreEqual((12000L, -1000L, 500L), (full, overspent, refilled));
+    }
+
     private static string Text(TimeSpan value) => value.TotalMilliseconds.ToString(CultureInfo.InvariantCulture);
 }
