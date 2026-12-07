@@ -37,3 +37,7 @@ HTTP/3 through a proxy on every platform (ADR-0250), so ADR-0723's platform spli
   wins over the RFC's leniency, as everywhere else.
 - QUIC's receive buffers are larger than any datagram a proxy sends, so the oversized-datagram
   error is not reached in normal transfers.
+
+## Amendment (BL-6524, EXT-167)
+
+Decided by Claude under Stewart's delegation. The `int.MaxValue` length check never stopped a proxy declaring a capsule of 2 GB: Curl buffered without limit, doubling the receive buffer until it overflowed (exit 2). A capsule declaring more than 65,527 payload bytes, the most RFC 9298 lets a UDP datagram carry, is now `Malformed` as soon as its header arrives, consuming nothing, so the receive fails with exit 56 at once. curl's own `SIZE_MAX` check is looser; this limit is an extension safeguard (CONNECT-UDP datagrams carry QUIC, CoAP and DNS, none larger).

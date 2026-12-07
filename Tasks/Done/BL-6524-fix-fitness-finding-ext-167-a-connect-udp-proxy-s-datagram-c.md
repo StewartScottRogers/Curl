@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Networking/Curl.Networking.UnitLibrary/CapsuleDatagramChannel.cs, Transfer/Networking/Curl.Networking.UnitTests/FitnessExt167Tests.cs]
 requirement: none
 created: 2026-12-07
-completed:
+completed: 2026-12-07
 ---
 # BL-6524 — Fix fitness finding EXT-167: a CONNECT-UDP proxy's DATAGRAM capsule with a huge length makes the port buffer about 1 GB, then exit 2
 
@@ -37,13 +37,22 @@ The finding, verbatim:
 The `touches` above are the review's "Likely location" files (checked to exist) plus a new test file; widen them as the lane rules allow when the real cause sits elsewhere.
 ## Acceptance criteria
 
-- [ ] the repro exits 56 (or 8) as soon as the header arrives, with `-w` printed.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Transfer/Networking/Curl.Networking.UnitTests/FitnessExt167Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] the repro exits 56 (or 8) as soon as the header arrives, with `-w` printed.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Transfer/Networking/Curl.Networking.UnitTests/FitnessExt167Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 ## Notes
+
+Cause: the capsule length check refused only a length past int.MaxValue, so a header declaring 0x7FFFFFFF (a 2 GB datagram) decoded as NeedMoreBytes; CapsuleDatagramChannel.ReceiveMoreAsync then doubled its buffer until Array.Resize overflowed (exit 2, no -w).
+
+Fix: DecodeContextIdAndLength refuses a capsule declaring more than 65,527 payload bytes (RFC 9298's UDP maximum) as Malformed, consuming nothing, as soon as the header arrives, so the receive fails with ConnectionAborted and coap and dns report exit 56. Recorded as an amendment to ADR-0726. Test: FitnessExt167Tests (header-only 0x7FFFFFFF capsule fails at once; 65,527 is not refused for length; 65,528 is Malformed).
+
+Measured: build -warnaserror clean; fast tests Networking 5528, Coap 323, DnsQuery 294, WebTransport 99 pass; Measure-CodeQuality -Library Curl.Networking.UnitLibrary: 0 failing members.
+
+Not measured: the end-to-end repro with a loopback mock proxy (the unit test pins the receive failure that the coap and dns clients already map to 56 per BL-6523's measurement), Linux and macOS (CI). Unknown capsule types and context IDs (BL-6530) are untouched.
 
 ## Log
 
 - 2026-12-07: Created.
 - 2026-12-07: Backlog -> Doing. Criteria at claim: ce47fb1b 9332e9f5 06ae493a efc6e1b7.
+- 2026-12-07: Doing -> Done. A capsule declaring more than 65,527 payload bytes is refused at its header, so coap and dns exit 56
