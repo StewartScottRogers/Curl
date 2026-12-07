@@ -99,8 +99,9 @@ internal sealed class SftpFileUpload(SshTransport transport, ITransferEvents eve
                 // Measured: -a appends the whole source from offset 0 whatever -C says.
                 long writeOffset = options.Append ? 0 : offset;
                 SkipResumedPart(upload, writeOffset);
-                long? expected = upload.CanSeek ? upload.Length - upload.Position : null;
-                Copy copy = new(session, handle, upload, progress, expected, events);
+                Stream source = options.ConvertLineEndings ? new CrlfUploadStream(upload) : upload;
+                long? expected = source.CanSeek ? source.Length - source.Position : null;
+                Copy copy = new(session, handle, source, progress, expected, events);
                 TransferResult result = await copy.RunAsync(writeOffset, cancellationToken).ConfigureAwait(false);
                 if (result.IsSuccess)
                 {
