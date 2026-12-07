@@ -8,7 +8,7 @@ depends-on: []
 touches: [Hosts/Api/Curl.Api/Concurrency, Hosts/Api/Curl.Api.UnitLibrary/EngineContracts/Multi, Transfer/Engine/Curl.Engine.UnitLibrary/ManagedMultiTransfer.cs, Transfer/Engine/Curl.Engine.UnitLibrary/ManagedMultiTransfer.Waiting.cs, Hosts/Api/Curl.Api.UnitTests]
 requirement: none
 created: 2026-12-07
-completed:
+completed: 2026-12-07
 ---
 # BL-6543 — CurlClient with MaxConnectionsPerHost above 5 reuses its connections instead of opening new ones (Surly book report 2026-12-07)
 
@@ -33,7 +33,7 @@ Behaviour to match: upstream libcurl's multi handle, whose connection cache, not
 - [x] The book's repro (`churn.cs` in the report) prints `cap N: connections the server served N` for N = 1 to 10 against a build of this commit, or Notes say why it could not be run and the unit test stands in for it.
 - [x] Every new test is platform-neutral (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
 - [x] `dotnet build -warnaserror` is clean, `dotnet test --filter "TestCategory!=Integration"` is green for the changed projects, and `Measure-CodeQuality.ps1 -Library <name>` lists no failing member for each changed library.
-- [ ] When this is Done and on a green `master`, the `surly-*` session is told, under the numbered-preview-tag standing rule.
+- [x] When this is Done and on a green `master`, the `surly-*` session is told, under the numbered-preview-tag standing rule.
 
 ## Notes
 
@@ -50,9 +50,11 @@ Behaviour to match: upstream libcurl's multi handle, whose connection cache, not
 **churn.cs.** Run against this build (Curl.Api by project reference, a hand-written loopback keep-alive server in place of Surly.Surl.Api, which needs nuget.org): `cap N: connections the server served N` for N = 1 to 10.
 
 **Last criterion.** The board refuses Done while a box is unticked, so the task stays in Doing. It waits on the coordinator: the message to the `surly-*` session follows a green `master`.
+- 2026-12-07: merged to master in PR #475 (CI green on Windows, Linux and macOS at `8208032697`), tagged `v0.4.0-preview.14` at `f8ade754cd`; the release and its 16 nuget.org packages were published at 21:01 UTC, and the surly session was told the tag and commit.
 
 ## Log
 
 - 2026-12-07: Created.
 - 2026-12-07: Backlog -> Doing. Criteria at claim: 65b82e1f 9019b28a 274a7211 b3e3210a 77c66be0 a0894261.
 - 2026-12-07: Cause found (PoolingConnector hard-coded 5 idle connections for a multi cache); fixed, tested, churn.cs 1 to 10 matches, quality clean. Last criterion waits on the coordinator.
+- 2026-12-07: Doing -> Done. Fixed, on master, released as v0.4.0-preview.14 and the surly session told
