@@ -122,8 +122,29 @@ public sealed class ConnectToMappings
         return closingBracket < 0 ? -1 : closingBracket + 1;
     }
 
+    private static readonly bool WindowsIdnKeepsNonAsciiCase = OperatingSystem.IsWindows();
+
     private static bool HostMatches(string mappedHost, string host) =>
-        mappedHost.Length == 0 || string.Equals(IdnForm(Unbracket(mappedHost)), IdnForm(Unbracket(host)), StringComparison.OrdinalIgnoreCase);
+        HostMatchesOn(mappedHost, host, WindowsIdnKeepsNonAsciiCase);
+
+    // curl 8.23.0 on Windows compares host names case-insensitively for ASCII only (STD-353): an entry
+    // "BÜCHER.example" does not match "bücher.example", though IDNA would fold both to one punycode name.
+    // The text as written still matches itself in any case ("BÜCHER" for a URL typed "BÜCHER").
+    internal static bool HostMatchesOn(string mappedHost, string host, bool windowsIdnKeepsNonAsciiCase)
+    {
+        var entry = Unbracket(mappedHost);
+        var requested = Unbracket(host);
+        return mappedHost.Length == 0
+            || string.Equals(AsciiLower(entry), AsciiLower(requested), StringComparison.Ordinal)
+            || (!(windowsIdnKeepsNonAsciiCase && (HasNonAsciiUpperCase(entry) || HasNonAsciiUpperCase(requested)))
+                && string.Equals(IdnForm(entry), IdnForm(requested), StringComparison.OrdinalIgnoreCase));
+    }
+
+    private static string AsciiLower(string host) =>
+        new([.. host.Select(letter => char.IsAsciiLetterUpper(letter) ? char.ToLowerInvariant(letter) : letter)]);
+
+    private static bool HasNonAsciiUpperCase(string host) =>
+        host.Any(letter => !char.IsAscii(letter) && char.ToLowerInvariant(letter) != letter);
 
     // A host in Unicode is matched as its punycode form, the entry's and the URL's alike (measured with
     // curl 8.23.0: an entry for the Unicode name and one for its xn-- form both match the URL's host).

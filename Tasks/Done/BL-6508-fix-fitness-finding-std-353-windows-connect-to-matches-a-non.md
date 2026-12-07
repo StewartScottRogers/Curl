@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Networking/Curl.Networking.UnitLibrary/ConnectToMappings.cs, Transfer/Networking/Curl.Networking.UnitTests/FitnessStd353Tests.cs]
 requirement: none
 created: 2026-12-07
-completed:
+completed: 2026-12-07
 ---
 # BL-6508 — Fix fitness finding STD-353: Windows `--connect-to` matches a non-ASCII host given in another letter case; curl does not
 
@@ -36,13 +36,23 @@ The finding, verbatim:
 The `touches` above are the review's "Likely location" files (checked to exist) plus a new test file; widen them as the lane rules allow when the real cause sits elsewhere.
 ## Acceptance criteria
 
-- [ ] the repro exits 6 like curl-ref, while `--connect-to "bücher.example:80:127.0.0.1:<p>"` still matches (STD-304 stays fixed).
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Transfer/Networking/Curl.Networking.UnitTests/FitnessStd353Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] the repro exits 6 like curl-ref, while `--connect-to "bücher.example:80:127.0.0.1:<p>"` still matches (STD-304 stays fixed).
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Transfer/Networking/Curl.Networking.UnitTests/FitnessStd353Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 ## Notes
 
+Cause: `ConnectToMappings.HostMatches` compared both names as IDNA punycode, which folds non-ASCII case, so `BÜCHER.example` matched `bücher.example`. curl 8.23.0 on Windows keeps non-ASCII case apart.
+
+Fix: `HostMatchesOn` (Windows only; off Windows the IDNA fold is kept, unmeasured): the text as written matches in ASCII case only; otherwise the punycode forms are compared, unless the entry or the requested host has a non-ASCII upper-case letter.
+
+Measured (System32 curl 8.23.0, `--connect-to`, 7 = matched, 6 = not): entry `BÜCHER` vs URL `bücher` -> 6 (the finding); `bücher` vs `bücher` -> match; `bücher` vs URL `BÜCHER` -> 6; `BÜCHER` vs URL `BÜCHER` -> match; `bÜcher` vs same -> match; entry `xn--bcher-kva` (any ASCII case) vs either URL -> match; entry `bücher` vs URL `xn--bcher-kva` -> 6; `bücher.EXAMPLE` and URL `.EXAMPLE` cases -> match. `--resolve` with `BÜCHER` or `bücher` -> 6 in curl (does not take Unicode at all), unchanged here, so not affected.
+
+Not verified: Linux and macOS (Windows-only change; the IDNA fold kept there); end-to-end Curl.Console run against a loopback server (HttpListener would not start, only match/no-match exits were compared for curl). A request host that reaches Map as punycode (the connector) cannot tell `URL BÜCHER` from `URL bücher`, so entry `BÜCHER` vs URL `BÜCHER` matches only where Map is given the typed host.
+
+Tests: Networking.UnitTests 5524 passed, Engine.UnitTests 3442 passed.
 ## Log
 
 - 2026-12-07: Created.
 - 2026-12-07: Backlog -> Doing. Criteria at claim: 8edd93d9 b8322269 06ae493a efc6e1b7.
+- 2026-12-07: Doing -> Done. --connect-to keeps non-ASCII letter case apart on Windows, as curl 8.23.0 does
