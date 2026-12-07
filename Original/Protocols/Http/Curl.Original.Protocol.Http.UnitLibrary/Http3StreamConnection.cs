@@ -548,16 +548,19 @@ internal sealed class Http3StreamConnection(Http3Session session, string scheme,
     /// none for a response to HEAD, a 204 or a 304, else its first <c>content-length</c> that is a
     /// decimal number, or <see langword="null" /> when it has none.
     /// </summary>
-    private long? PromisedBodyLengthOf(int statusCode, IReadOnlyList<HeaderField> fields)
-    {
-        if (isHeadRequest || statusCode is 204 or 304)
-        {
-            return 0;
-        }
+    private long? PromisedBodyLengthOf(int statusCode, IReadOnlyList<HeaderField> fields) =>
+        HasNoBodyByRule(statusCode) ? 0 : ParsedContentLength(FirstContentLengthValue(fields));
 
-        string? value = fields.FirstOrDefault(field => field.Name == "content-length" && !Http2ResponseHead.IsIgnored(field)).Value;
-        return long.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out long length) ? length : null;
-    }
+    /// <summary>Tells whether the response has no body whatever its fields say: it answers HEAD, or is a 204 or a 304.</summary>
+    private bool HasNoBodyByRule(int statusCode) => isHeadRequest || statusCode is 204 or 304;
+
+    /// <summary>Gives the value of the first <c>content-length</c> field that is not ignored, or <see langword="null" /> when there is none.</summary>
+    private static string? FirstContentLengthValue(IReadOnlyList<HeaderField> fields) =>
+        fields.FirstOrDefault(field => field.Name == "content-length" && !Http2ResponseHead.IsIgnored(field)).Value;
+
+    /// <summary>Gives <paramref name="value" /> as a length when it is a decimal number, else <see langword="null" />.</summary>
+    private static long? ParsedContentLength(string? value) =>
+        long.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out long length) ? length : null;
 
     /// <summary>
     /// Gives the failure for a response whose body breaks the framing its head promised: more DATA

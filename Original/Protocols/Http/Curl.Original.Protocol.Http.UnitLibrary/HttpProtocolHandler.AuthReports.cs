@@ -87,11 +87,15 @@ public sealed partial class HttpProtocolHandler
     /// </summary>
     private static void ReportAuthRetryRewind(HttpRequestPlan plan, HttpResponseHead head, HttpRequestPlan? retry, IConnection responseConnection)
     {
-        if (retry is not null && head.StatusLine.StatusCode is 401 or 407 && SentNonEmptyBody(plan) && !AbandonsHeldUpload(plan, head, responseConnection))
+        if (IsAuthChallengeRetried(head, retry) && SentNonEmptyBody(plan) && !AbandonsHeldUpload(plan, head, responseConnection))
         {
             plan.Context.Events.ReportInfo(HttpConnectionInfoLines.NeedToRewindUpload);
         }
     }
+
+    /// <summary>Tells whether <paramref name="head" /> is a 401 or 407 that is answered with <paramref name="retry" />.</summary>
+    private static bool IsAuthChallengeRetried(HttpResponseHead head, HttpRequestPlan? retry) =>
+        retry is not null && head.StatusLine.StatusCode is 401 or 407;
 
     /// <summary>
     /// Tells whether an authentication retry gives up a body <paramref name="responseConnection" />

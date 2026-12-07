@@ -184,6 +184,42 @@ public sealed class FitnessStd362Tests
         output.Add((byte)remainder);
     }
 
+    [TestMethod]
+    public async Task TakeUnfinishedHead_FieldsWithoutAStatus_GivesNoHeadAndFailsTheNextReadWithExit56()
+    {
+        Http2Session session = new(new ScriptedConnection([.. Frame(Http2FrameFactory.CreateSettings([]))], 65536));
+        Http2StreamConnection stream = (Http2StreamConnection)session.CreateStream("http", 0, ignoresBody: false);
+        await stream.WriteAsync(Encoding.Latin1.GetBytes(Request), CancellationToken.None);
+        Diagnostics.Arrange("unfinished head", "one field, no :status");
+
+        stream.TakeUnfinishedHead(new Http2ProtocolException(Http2ErrorCode.ProtocolError, "too many CONTINUATION frames") { ReceiveError = Http2ReceiveError.TooManyContinuations }, [new HeaderField("x-a", "b")]);
+        HttpTransferException failure = await Assert.ThrowsExactlyAsync<HttpTransferException>(() => ReadAllAsync(stream));
+
+        Diagnostics.Act("failure", $"{(int)failure.ExitCode}: {failure.Message}");
+        Diagnostics.Assert("exit code", "RecvError", failure.ExitCode.ToString());
+        Assert.AreEqual(CurlExitCode.RecvError, failure.ExitCode);
+    }
+
+    [TestMethod]
+    public async Task TakeUnfinishedHead_AfterTheFinalHeadWasReceived_AddsNoSecondHeadAndFailsTheNextRead()
+    {
+        List<byte> scripted = [.. Frame(Http2FrameFactory.CreateSettings([]))];
+        scripted.AddRange(Frame(Http2FrameFactory.CreateHeaders(1, new byte[] { 0x88 }, isEndStream: false, isEndHeaders: true)));
+        Http2Session session = new(new ScriptedConnection([.. scripted], 65536));
+        Http2StreamConnection stream = (Http2StreamConnection)session.CreateStream("http", 0, ignoresBody: false);
+        await stream.WriteAsync(Encoding.Latin1.GetBytes(Request), CancellationToken.None);
+        byte[] buffer = new byte[256];
+        int headLength = await stream.ReadAsync(buffer, CancellationToken.None);
+        Diagnostics.Arrange("received head", Encoding.Latin1.GetString(buffer, 0, headLength));
+
+        stream.TakeUnfinishedHead(new Http2ProtocolException(Http2ErrorCode.ProtocolError, "too many CONTINUATION frames") { ReceiveError = Http2ReceiveError.TooManyContinuations }, [new HeaderField(":status", "404")]);
+        HttpTransferException failure = await Assert.ThrowsExactlyAsync<HttpTransferException>(() => stream.ReadAsync(buffer, CancellationToken.None).AsTask());
+
+        Diagnostics.Act("failure", $"{(int)failure.ExitCode}: {failure.Message}");
+        Diagnostics.Assert("exit code", "RecvError", failure.ExitCode.ToString());
+        Assert.AreEqual(CurlExitCode.RecvError, failure.ExitCode);
+    }
+
     private static byte[] Frame(Http2Frame frame) => Http2FrameCodec.Serialize(frame);
 
     private static async Task<string> ReadAllAsync(Http2StreamConnection stream)

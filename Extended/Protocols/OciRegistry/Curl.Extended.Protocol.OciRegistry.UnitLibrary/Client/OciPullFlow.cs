@@ -89,23 +89,33 @@ internal sealed class OciPullFlow(OciRegistrySession session, HttpRequestOptions
 
     private async Task<OciHttpResponse> FollowRedirectsAsync(OciHttpResponse response, Uri url, string accept, CancellationToken cancellationToken)
     {
-        for (var redirects = 0; response.StatusCode is 301 or 302 or 303 or 307 or 308; redirects++)
+        for (var redirects = 0; IsRedirect(response); redirects++)
         {
-            if (redirectOptions.MaxRedirects >= 0 && redirects >= redirectOptions.MaxRedirects)
-            {
-                throw new OciTransferException(CurlExitCode.TooManyRedirects, $"Maximum ({redirectOptions.MaxRedirects}) redirects followed");
-            }
-
+            ThrowWhenRedirectLimitReached(redirects);
             url = RedirectTarget(url, response);
-            if (!redirectOptions.AllowsRedirectTo(url.Scheme))
-            {
-                throw new OciTransferException(CurlExitCode.UnsupportedProtocol, HttpRequestOptions.RedirectProtocolDisabledMessage(url.Scheme));
-            }
-
+            ThrowWhenRedirectProtocolDisabled(url);
             response = await SendAsync(url, accept, null, cancellationToken);
         }
 
         return response;
+    }
+
+    private static bool IsRedirect(OciHttpResponse response) => response.StatusCode is 301 or 302 or 303 or 307 or 308;
+
+    private void ThrowWhenRedirectLimitReached(int redirectsFollowed)
+    {
+        if (redirectOptions.MaxRedirects >= 0 && redirectsFollowed >= redirectOptions.MaxRedirects)
+        {
+            throw new OciTransferException(CurlExitCode.TooManyRedirects, $"Maximum ({redirectOptions.MaxRedirects}) redirects followed");
+        }
+    }
+
+    private void ThrowWhenRedirectProtocolDisabled(Uri target)
+    {
+        if (!redirectOptions.AllowsRedirectTo(target.Scheme))
+        {
+            throw new OciTransferException(CurlExitCode.UnsupportedProtocol, HttpRequestOptions.RedirectProtocolDisabledMessage(target.Scheme));
+        }
     }
 
     private static Uri RedirectTarget(Uri url, OciHttpResponse response) =>
