@@ -9,7 +9,7 @@ touches: [Security/Tls/Curl.Tls.UnitLibrary/OcspStapleVerifier.cs, Transfer/Netw
 model: opus
 requirement: none
 created: 2026-12-07
-completed:
+completed: 2026-12-07
 ---
 # BL-6478 — Fix fitness finding STD-325: Windows `--cacert`: a forged OCSP staple, signed by a look-alike issuer certificate the server sends, clears an unknown revocation status
 
@@ -50,13 +50,21 @@ The finding, verbatim:
 The `touches` above are the review's "Likely location" files (checked to exist) plus a new test file; widen them as the lane rules allow when the real cause sits elsewhere.
 ## Acceptance criteria
 
-- [ ] all three repros exit 60 with `curl: (60) schannel: the revocation status is unknown`; the same leaf with a staple signed by the real intOK still exits 0.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Security/Tls/Curl.Tls.UnitTests/FitnessStd325Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] all three repros exit 60 with `curl: (60) schannel: the revocation status is unknown`; the same leaf with a staple signed by the real intOK still exits 0.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Security/Tls/Curl.Tls.UnitTests/FitnessStd325Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 ## Notes
+
+- Cause: `OcspStapleVerifier.FindIssuer` took the first certificate whose subject equalled the leaf's issuer name. `ServerCertificateVerification.IssuerCandidates` puts the server-sent certificates first, so a self-signed look-alike carrying intOK's subject (sent before intOK, or instead of it) became "the issuer"; a staple whose CertID and responder key hash named the look-alike, signed by its key, then passed as the issuer's own answer and cleared the unknown revocation status.
+- Fix: `FindIssuer` now takes a candidate only when its subject is the leaf's issuer name and its public key verifies the leaf's signature (`IssuedLeaf`), so a look-alike is passed over and the real issuer (from the server's chain or the built chain that `IssuerCandidates` appends) is the one the staple is judged against. The fix sits in the shared verifier, so the Schannel revocation path (`VerifyForSchannelRevocationCheck`, used by every TLS scheme through `ServerCertificateVerification`, including ftps, imaps, pop3s, smtps and ldaps, the HTTPS proxy and the anchor OCSP check) and `--cert-status` (`Verify`, from the hand-built TLS 1.2/1.3 handshakes and `HandBuiltCertificateVerifier`) are all covered. `ServerCertificateVerification.cs` needed no change.
+- Unit test: `Security/Tls/Curl.Tls.UnitTests/FitnessStd325Tests.cs` (6 cases, platform-neutral, BCL `CertificateRequest` PKI). Against the unfixed verifier all four forged-staple cases returned Good and the genuine-staple-with-look-alike-first control was not Good; with the fix the forged ones are refused and the genuine one is Good.
+- End-to-end, measured on Windows 2026-12-07 with an openssl-built PKI (root, intOK with CDP to a served empty root CRL, leaf with a dead CDP, self-signed look-alike, forged and genuine staples made with `openssl ocsp`), `openssl s_server -status_file` servers and a PowerShell TcpListener serving the CRL: `C:\Windows\System32\curl.exe` and the fixed Curl both exit 60 with `curl: (60) schannel: the revocation status is unknown` for the direct, `--cacert intOK` no-CDP leaf and `--proxy-cacert ... -x https://` repros; both exit 0 with the genuine intOK staple and 60 with no staple. The unfixed Curl exited 0 on the direct and no-CDP repros, so the harness reproduced the finding.
+- Tests run (fast, one project at a time): Curl.Tls.UnitTests 1336 passed; Curl.Networking.UnitTests 5452 passed (33 skipped); Curl.Engine.UnitTests 3441 passed; Curl.Output.UnitTests 922 passed; Curl.Console.UnitTests 3691 passed. `dotnet build Curl.slnx -warnaserror` clean. CI runs the full fast suite on all three platforms.
+- Not measured: the plain CONNECT proxy, HSTS upgrade and `--cert-status` variants end to end, and ftps/imaps/pop3s/smtps/ldaps end to end; they share the changed verifier. Coverage was not measured with Measure-CodeQuality.ps1; the new `IssuedLeaf` branches (name matches and key verifies, name matches and key does not) are both hit by the new tests.
 
 ## Log
 
 - 2026-12-07: Created.
 - 2026-12-07: Backlog -> Doing. Criteria at claim: fdee708d b2a92c75 06ae493a efc6e1b7.
+- 2026-12-07: Doing -> Done. A forged OCSP staple from a look-alike issuer no longer clears an unknown revocation status; exit 60 as Windows curl, genuine staple still passes
