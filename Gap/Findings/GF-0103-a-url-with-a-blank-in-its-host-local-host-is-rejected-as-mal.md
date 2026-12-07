@@ -13,8 +13,8 @@ closed:
 regression: true
 items: [behaviour:test423]
 touches: [Curl.Protocol.Abstractions.UnitLibrary, Curl.Protocol.Abstractions.UnitTests]
-task: BL-6256
-tasks: [BL-6256]
+task: BL-6477
+tasks: [BL-6256, BL-6477]
 ---
 # GF-0103 - A URL with a blank in its host ('local host') is rejected as 'Malformed input to a URL function' where curl 8.23.0 says 'Bad hostname'
 
@@ -45,3 +45,4 @@ In Curl.Protocol.Abstractions.UnitLibrary/CurlUrlParser.cs, stop IsMalformedInpu
 - 2026-12-02_1821: Filed BL-6256.
 - 2026-12-03_1618: Closed: run 2026-12-03_1618 measured every item as match or excluded on windows.
 - 2026-12-06_1618: Reopened as a regression: run 2026-12-06_1618 measured behaviour:test423 as gap again on windows.
+- 2026-12-06_1742: Filed BL-6477.
