@@ -47,3 +47,4 @@ In Curl.Protocol.Abstractions.UnitLibrary/CurlUrlParser.cs, stop IsMalformedInpu
 ## Log
 
 - 2026-12-06: Created.
+- 2026-12-06: Backlog -> Deferred. Not needed: filed by gap run 2026-12-06_1618, whose Windows reference fell back to Git's curl 8.22.0; the rerun 2026-12-06_1744 against curl 8.23.0 measured every item as match and closed the finding
