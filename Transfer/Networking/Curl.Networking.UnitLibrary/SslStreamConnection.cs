@@ -147,14 +147,15 @@ internal sealed class SslStreamConnection(
         _plaintextReceived |= read > 0;
         TicketRecords?.ReportTicketRecords(read, TicketEvents);
         ReportShutdownAfterCloseNotify(read, buffer.IsEmpty, TicketRecords, TicketEvents);
+        TicketRecords?.ReportCloseNotifyAlert(TicketEvents);
         return read;
     }
 
     /// <summary>
-    /// Reports, for a read that returned 0 at <c>close_notify</c> after
-    /// <paramref name="ticketRecords" /> found it already received, curl's Schannel build's
+    /// Reports, for a read that returned 0 at <c>close_notify</c> while <paramref name="ticketRecords" /> is
+    /// watching, curl's Schannel build's close notification line unless it came before, then its
     /// <c>server indicated shutdown in a prior call</c> line and the 0 bytes it passes on
-    /// (measured with curl 8.22.0 against <c>openssl s_server -WWW</c>, BL-4067).
+    /// (measured with curl 8.22.0 against <c>openssl s_server -WWW</c>, BL-4067; with curl 8.23.0 on TLS 1.2, STD-343).
     /// </summary>
     /// <param name="read">The bytes the read returned.</param>
     /// <param name="bufferIsEmpty">Whether the read asked for no bytes.</param>
@@ -162,8 +163,9 @@ internal sealed class SslStreamConnection(
     /// <param name="events">Where the line and the 0 bytes are reported.</param>
     internal static void ReportShutdownAfterCloseNotify(int read, bool bufferIsEmpty, SessionTicketRecordDetector? ticketRecords, ITransferEvents events)
     {
-        if (read == 0 && !bufferIsEmpty && ticketRecords is { CloseNotifyFollows: true })
+        if (read == 0 && !bufferIsEmpty && ticketRecords is not null)
         {
+            ticketRecords.ReportCloseNotifyOnce(events);
             events.ReportInfo("schannel: server indicated shutdown in a prior call");
             events.ReportDataReceived([]);
         }

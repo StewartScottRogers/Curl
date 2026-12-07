@@ -113,7 +113,6 @@ public sealed class Cgr225RemainderTests
     [TestMethod]
     [DataRow(5, false, true)]
     [DataRow(0, true, true)]
-    [DataRow(0, false, false)]
     public void ReportShutdownAfterCloseNotify_NotAZeroReadAfterCloseNotify_ReportsNothing(int read, bool bufferIsEmpty, bool closeNotifyFollows)
     {
         TestDiagnostics diagnostics = TestDiagnostics.For(TestContext);

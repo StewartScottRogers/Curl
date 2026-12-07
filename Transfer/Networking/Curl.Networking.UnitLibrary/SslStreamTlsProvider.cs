@@ -855,7 +855,12 @@ public sealed class SslStreamTlsProvider : IHandshakeReportingTlsProvider, ITlsP
     /// <returns>The detector still watching, or <see langword="null" /> when none is.</returns>
     internal static SessionTicketRecordDetector? FollowTicketRecordsAfterHandshake(ConnectionStream transport, SslProtocols negotiated)
     {
-        if (negotiated != SslProtocols.Tls13)
+        if (negotiated == SslProtocols.Tls12)
+        {
+            // TLS 1.2 has no tickets to report, but its alert records stay in the clear: the server's close_notify is told by its type (STD-343).
+            transport.TicketRecords?.WatchAlertRecordsOnly();
+        }
+        else if (negotiated != SslProtocols.Tls13)
         {
             transport.TicketRecords = null;
         }

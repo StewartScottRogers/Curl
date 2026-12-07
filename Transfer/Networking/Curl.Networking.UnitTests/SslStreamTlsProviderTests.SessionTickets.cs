@@ -74,13 +74,13 @@ public sealed partial class SslStreamTlsProviderTests
     }
 
     [TestMethod]
-    public void FollowTicketRecordsAfterHandshake_Tls12_DropsTheDetector()
+    public void FollowTicketRecordsAfterHandshake_NeitherTls12NorTls13_DropsTheDetector()
     {
         var transport = new ConnectionStream(new StreamConnection(new MemoryStream(), ServerEndPoint)) { TicketRecords = new SessionTicketRecordDetector() };
-        Diagnostics.Arrange("negotiated protocol", SslProtocols.Tls12);
+        Diagnostics.Arrange("negotiated protocol", SslProtocols.None);
         Diagnostics.Arrange("ticket detector", "set");
 
-        var followed = SslStreamTlsProvider.FollowTicketRecordsAfterHandshake(transport, SslProtocols.Tls12);
+        var followed = SslStreamTlsProvider.FollowTicketRecordsAfterHandshake(transport, SslProtocols.None);
 
         Diagnostics.Act("detector returned", followed is not null);
         Diagnostics.Act("detector kept on transport", transport.TicketRecords is not null);
