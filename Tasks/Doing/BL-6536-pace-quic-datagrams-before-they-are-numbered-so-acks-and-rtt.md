@@ -31,3 +31,4 @@ Found by BL-6535. `QuicConnection.SendQueuedAsync` takes every datagram the cong
 ## Log
 
 - 2026-12-07: Created.
+- 2026-12-07: Backlog -> Doing. Criteria at claim: f8dd9168 311e3f0e efc6e1b7.
