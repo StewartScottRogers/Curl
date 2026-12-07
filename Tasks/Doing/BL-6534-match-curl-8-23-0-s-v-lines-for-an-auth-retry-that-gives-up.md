@@ -34,3 +34,4 @@ Found while fixing BL-6481 (fitness finding STD-328). Measured with `Record-Curl
 ## Log
 
 - 2026-12-07: Created.
+- 2026-12-07: Backlog -> Doing. Criteria at claim: 5684693e a8ed4aeb efc6e1b7.
