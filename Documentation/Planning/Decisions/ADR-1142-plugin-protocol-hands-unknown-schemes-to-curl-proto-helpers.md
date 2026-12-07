@@ -64,6 +64,6 @@ Every start-up with extensions on lists the `PATH` directories once; `CURL_EXTEN
 whose handler serves a scheme its description does not list could clash with a helper; every extension's
 description lists its schemes today.
 
-## Amendment, 2026-12-07: a proxy or -u is refused (ADR-1550)
+## Amendment, 2026-12-07: a proxy or -u is refused (ADR-1552)
 
 Decided by Claude under Stewart's delegation. Since the helper protocol cannot carry a proxy or -u credentials, a transfer with either is refused before the helper runs: exit 97 for a selected proxy, exit 4 for -u (EXT-169, BL-6526).

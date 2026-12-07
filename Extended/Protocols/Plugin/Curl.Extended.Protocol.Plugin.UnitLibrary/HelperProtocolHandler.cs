@@ -43,7 +43,7 @@ public sealed class HelperProtocolHandler(IReadOnlyDictionary<string, string> pr
     /// <summary>
     /// Gives the failure for a transfer whose proxy or <c>-u</c> credentials the helper would never see: the helper protocol
     /// has no channel for either, so running it would connect directly although a proxy is selected, or drop the credentials
-    /// without a word (EXT-169, ADR-1550). Otherwise <see langword="null" />.
+    /// without a word (EXT-169, ADR-1552). Otherwise <see langword="null" />.
     /// </summary>
     /// <param name="context">The transfer.</param>
     /// <returns>Exit 97 naming the proxy, exit 4 naming <c>-u</c>, or <see langword="null" />.</returns>

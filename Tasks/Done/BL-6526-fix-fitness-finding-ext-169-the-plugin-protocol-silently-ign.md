@@ -47,7 +47,7 @@ The `touches` above are the review's "Likely location" files (checked to exist) 
 ## Notes
 
 - Cause: `HelperProtocolHandler` never looked at `ITransferContext.Proxy` or `Credentials`; the helper protocol (ADR-1142) carries only the URL, so both were dropped silently and the helper connected directly.
-- Decision (ADR-1550, amends ADR-1142): refuse, since no helper is obliged to honour a proxy in the environment. A selected proxy fails with exit 97 naming the proxy and `--noproxy`; `-u` credentials (no user in the URL) fail with exit 4 naming `-u`. Credentials are never put on a command line. `--extended-help` description, the library CLAUDE.md and ADR-1142 updated.
+- Decision (ADR-1552, amends ADR-1142): refuse, since no helper is obliged to honour a proxy in the environment. A selected proxy fails with exit 97 naming the proxy and `--noproxy`; `-u` credentials (no user in the URL) fail with exit 4 naming `-u`. Credentials are never put on a command line. `--extended-help` description, the library CLAUDE.md and ADR-1142 updated.
 - Measured: `FitnessExt169Tests` (proxy, `-u`, credentials in the URL still run); build with `-warnaserror` clean; Plugin tests 77/77, Conformance.Extended 1737 passed, Composition 84 passed.
 - Not measured: the built `curl.exe` against the reviewer's live repro; Linux/macOS CI; the coverage report (both branches of the new method are exercised by the tests).
 ## Log

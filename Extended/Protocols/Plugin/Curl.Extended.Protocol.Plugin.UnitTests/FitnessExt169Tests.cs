@@ -2,7 +2,7 @@ using Curl.Protocol.Abstractions;
 
 namespace Curl.Extended.Protocol.Plugin;
 
-/// <summary>EXT-169: a helper cannot be handed a proxy or -u credentials, so the transfer is refused before it runs (ADR-1550).</summary>
+/// <summary>EXT-169: a helper cannot be handed a proxy or -u credentials, so the transfer is refused before it runs (ADR-1552).</summary>
 [TestClass]
 public sealed class FitnessExt169Tests
 {

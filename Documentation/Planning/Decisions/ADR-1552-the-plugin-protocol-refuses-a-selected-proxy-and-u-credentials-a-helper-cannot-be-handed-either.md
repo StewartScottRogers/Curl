@@ -1,4 +1,4 @@
-# ADR-1550: The plugin protocol refuses a selected proxy (exit 97) and `-u` credentials (exit 4) because a helper cannot be handed either
+# ADR-1552: The plugin protocol refuses a selected proxy (exit 97) and `-u` credentials (exit 4) because a helper cannot be handed either
 
 - Status: Accepted
 - Date: 2026-12-07
