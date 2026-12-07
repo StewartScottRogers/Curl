@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Networking/Curl.Networking.UnitLibrary/TlsClientRouting.cs, Transfer/Networking/Curl.Networking.UnitLibrary/TlsFailureMessages.cs, Transfer/Networking/Curl.Networking.UnitTests/FitnessStd331Tests.cs]
 requirement: none
 created: 2026-12-07
-completed:
+completed: 2026-12-07
 ---
 # BL-6485 — Fix fitness finding STD-331: Windows `--cacert`/`--proxy-cacert`: every handshake failure is reported as SEC_E_ILLEGAL_MESSAGE, and an unknown_ca alert exits 35 where curl exits 60
 
@@ -37,13 +37,24 @@ The finding, verbatim:
 The `touches` above are the review's "Likely location" files (checked to exist) plus a new test file; widen them as the lane rules allow when the real cause sits elsewhere.
 ## Acceptance criteria
 
-- [ ] the alert-48 repro exits 60 with the SEC_E_UNTRUSTED_ROOT line; alert 80 prints SEC_E_INTERNAL_ERROR; the HTTP-reply mode prints SEC_E_INVALID_TOKEN.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Transfer/Networking/Curl.Networking.UnitTests/FitnessStd331Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] the alert-48 repro exits 60 with the SEC_E_UNTRUSTED_ROOT line; alert 80 prints SEC_E_INTERNAL_ERROR; the HTTP-reply mode prints SEC_E_INVALID_TOKEN.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Transfer/Networking/Curl.Networking.UnitTests/FitnessStd331Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 ## Notes
+
+Cause: the hand-built TLS client (used on the Schannel build for `--cacert`/`--proxy-cacert`) kept only an alert's description, never its level, and `TlsFailureMessages.SchannelHandBuiltHandshakeFailure` printed `SEC_E_ILLEGAL_MESSAGE` for every received alert, always exit 35; a reply that was no TLS record ended as a client-sent alert or as a closed transport.
+
+Fix (ADR-1554): `Curl.Tls` now carries `TlsHandshakeFailure.ServerAlertWasWarning` and `ReceivedMalformedRecord` (new `TlsRecordHeader` check in both record layers before the length is read, `TlsAlertRecord.FromServer` keeps the level). `SchannelReceivedAlertStatuses` is the alert-to-line table (lower-case hex), `SchannelHandBuiltHandshakeFailure` consults it, and `SchannelHandBuiltHandshakeExitCode` gives 60 for the UNTRUSTED_ROOT line; `HandBuiltTlsProvider` uses it. TLS 1.0/1.1-ceiling lines keep ADR-0987's.
+
+Measured (C:\Windows\System32\curl.exe 8.23.0, direct and `-x https://` with `--proxy-cacert`, C# loopback mock sending one record and closing; Curl.Console built from this tree matched the reference on every row, first line, both routes): fatal alert 48 exit 60 UNTRUSTED_ROOT; 42/43/46 CERT_UNKNOWN; 49 LOGON_DENIED; 71 ALGORITHM_MISMATCH; 80 INTERNAL_ERROR; 120 Unknown error (0x80090367); 20/30 MESSAGE_ALTERED; 21/51 DECRYPT_FAILURE; 44 CRYPT_E_REVOKED; 45 CERT_EXPIRED; 70 UNSUPPORTED_FUNCTION; the rest ILLEGAL_MESSAGE; warning close_notify SEC_I_CONTEXT_EXPIRED; other warnings "failed to receive handshake"; HTTP reply, zeros, SSLv2 record SEC_E_INVALID_TOKEN.
+
+Tests: `FitnessStd331Tests` (table, exit codes, provider end to end for both builds), `Tls12/Tls13ClientConnectionTests` (the two flags). Measure-CodeQuality for Curl.Tls.UnitLibrary and Curl.Networking.UnitLibrary: 0 failing members.
+
+Not measured: alerts under a TLS 1.0/1.1 ceiling; fatal alert 112; the auto-client-certificate real-server repro of the finding (needs a CERT_REQUIRED TLS server; the alert-48 path it ends in is the one fixed). Found and filed as BL-6536: an `ech_required` alert with no `--ech` ends in a null reference (pre-existing). BL-6495 (STD-340) is partly fixed: the hand-built path prints lower-case hex and names SEC_I_CONTEXT_EXPIRED; the SslStream path (`-k`, system store: `{code:X8}` in `SchannelStatusReadFailure`/`SchannelSecurityStatusFailure`, and the missing 0x00090317 name) is untouched.
 
 ## Log
 
 - 2026-12-07: Created.
 - 2026-12-07: Backlog -> Doing. Criteria at claim: ac0a91f4 f023e440 06ae493a efc6e1b7.
+- 2026-12-07: Doing -> Done. Hand-built Schannel TLS path now names each received alert and malformed record as curl 8.23.0 does; unknown_ca exits 60
