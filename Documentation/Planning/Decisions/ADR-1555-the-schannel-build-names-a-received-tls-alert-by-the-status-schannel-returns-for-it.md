@@ -1,4 +1,4 @@
-# ADR-1554: The Schannel build names a received TLS alert by the status Schannel returns for it
+# ADR-1555: The Schannel build names a received TLS alert by the status Schannel returns for it
 
 - Status: Accepted
 - Date: 2026-12-07
@@ -36,4 +36,4 @@ line is `SEC_E_UNTRUSTED_ROOT`. A range with a TLS 1.0 or 1.1 ceiling keeps ADR-
 Every row above prints as curl 8.23.0 does, on both routes. `FitnessStd331Tests` pins the table, the exit codes and the
 provider's answers; `Tls12ClientConnectionTests` and `Tls13ClientConnectionTests` pin the two flags. Not measured: the alerts
 under a TLS 1.0 or 1.1 ceiling, and alert 112 as a fatal. A server's `ech_required` alert with no ECH configured still ends
-in a null reference in `HandBuiltTlsProvider.ReportEchRejection` (not part of STD-331; BL-6537).
+in a null reference in `HandBuiltTlsProvider.ReportEchRejection` (not part of STD-331; BL-6538).

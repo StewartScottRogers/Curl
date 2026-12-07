@@ -1,5 +1,5 @@
 ---
-id: BL-6537
+id: BL-6538
 title: Fix a server's ech_required alert with no ECH configured ending in a null reference in HandBuiltTlsProvider.ReportEchRejection
 priority: Low
 assignee: Claude
@@ -10,7 +10,7 @@ requirement: none
 created: 2026-12-07
 completed:
 ---
-# BL-6537 — Fix a server's ech_required alert with no ECH configured ending in a null reference in HandBuiltTlsProvider.ReportEchRejection
+# BL-6538 — Fix a server's ech_required alert with no ECH configured ending in a null reference in HandBuiltTlsProvider.ReportEchRejection
 
 ## Goal
 
