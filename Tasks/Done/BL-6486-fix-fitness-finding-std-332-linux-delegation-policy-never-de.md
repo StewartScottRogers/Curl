@@ -5,10 +5,10 @@ priority: Normal
 assignee: Claude
 pipeline: feature
 depends-on: []
-touches: [Security/Authentication/Curl.Authentication.UnitLibrary/HandBuiltKerberosSecurityContext.cs, Security/Authentication/Curl.Authentication.UnitTests/FitnessStd332Tests.cs]
+touches: [Security/Authentication/Curl.Authentication.UnitLibrary/HandBuiltKerberosSecurityContext.cs, Security/Authentication/Curl.Authentication.UnitLibrary/RoutingSecurityContextFactory.cs, Security/Authentication/Curl.Authentication.UnitTests/FitnessStd332Tests.cs, Security/Authentication/Curl.Authentication.UnitTests/HandBuiltSecurityContextFactoryTests.Delegation.cs, Security/Kerberos/Curl.Kerberos.UnitTests/FakeKdc.cs]
 requirement: none
 created: 2026-12-07
-completed:
+completed: 2026-12-07
 ---
 # BL-6486 — Fix fitness finding STD-332: Linux `--delegation policy` never delegates, even when the service ticket is ok-as-delegate
 
@@ -37,13 +37,22 @@ The finding, verbatim:
 The `touches` above are the review's "Likely location" files (checked to exist) plus a new test file; widen them as the lane rules allow when the real cause sits elsewhere.
 ## Acceptance criteria
 
-- [ ] with `+ok_as_delegate`, the repro's token is as large as the `--delegation always` token; without it, it stays small.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Security/Authentication/Curl.Authentication.UnitTests/FitnessStd332Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] with `+ok_as_delegate`, the repro's token is as large as the `--delegation always` token; without it, it stays small.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Security/Authentication/Curl.Authentication.UnitTests/FitnessStd332Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 ## Notes
+
+**Cause.** The ok-as-delegate flag handling was correct (RFC 4120 bit 13, `0x00040000`, read the same from a TGS-REP `EncKDCRepPart` and from MIT's ccache). The flag was never consulted off Windows: `RoutingSecurityContextFactory` offers the system GSS-API route first, `NegotiateAuthentication` has no `GSS_C_DELEG_POLICY_FLAG` so `SystemSecurityContextFactory` asks no delegation for `policy` (ADR-0188), and a working system route never answers `NoMechanism`, so the hand-built route that honours `policy` was never reached.
+
+**Fix.** Off Windows, a Negotiate or Kerberos request with `--delegation policy` goes straight to the hand-built route (ADR-1554). `always` and `none` still use the system route first; Windows unchanged.
+
+**Measured (unit tests, no KDC).** `HandBuiltSecurityContextFactoryTests.Delegation`: with a fake KDC whose TGS-REP carries ok-as-delegate, `policy` sends a second KDC exchange (forwarded TGT) and an authenticator checksum longer than 24 bytes with the delegation flag, i.e. a KRB-CRED; without the flag, one exchange and a 24-byte checksum. The same through `RoutingSecurityContextFactory(isWindows: false)` with a system factory that must not be called. `FitnessStd332Tests`: routing (policy to hand-built without -u credentials, always/none still to system) and `EncKDCRepPart` flags from DER bytes (`A4 07 03 05 00 00 04 00 00`, and a trimmed named-bit string). The existing ccache test (`Cache(ServiceTicket(OkAsDelegate))`) covers the ccache path. The acceptance check's token size is the KRB-CRED presence in the checksum; `FakeKdc` (with a new `ReplyOkAsDelegate` switch) stood in for the KDC.
+
+**Not measured.** A live MIT KDC with `+ok_as_delegate` and the 780 B vs 1.5 KB token sizes; a non-FILE ccache (KCM, keyring) under `policy`, which the hand-built route cannot read.
 
 ## Log
 
 - 2026-12-07: Created.
 - 2026-12-07: Backlog -> Doing. Criteria at claim: 5ca52dc9 a566c21a 06ae493a efc6e1b7.
+- 2026-12-07: Doing -> Done. Off-Windows delegation policy now takes the hand-built route (ADR-1554); proven by unit tests.
