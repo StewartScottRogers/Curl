@@ -12,12 +12,14 @@ namespace Curl.Tls;
 /// signed with <c>id-kp-OCSPSigning</c>; a <c>SingleResponse</c> names the leaf by a SHA-1
 /// <c>CertID</c>; its status is good; and <c>thisUpdate</c> and <c>nextUpdate</c> hold at the
 /// given time with OpenSSL's five minutes' leeway (<c>OCSP_check_validity</c>, no maximum
-/// age). <see cref="VerifyForSchannelRevocationCheck" /> differs in six rules, as curl's
+/// age). <see cref="VerifyForSchannelRevocationCheck" /> differs in seven rules, as curl's
 /// Schannel build does: it accepts a delegated responder that is not yet valid, it
 /// refuses one that names CRL distribution points without <c>id-pkix-ocsp-nocheck</c>, and
 /// it takes neither an RSASSA-PSS signature whose MGF1 hash differs from its hash nor an
-/// Ed25519 signature as verified, it does not refuse a <c>thisUpdate</c> in the future, and
-/// it takes a response signed with <c>md5WithRSAEncryption</c> (ADR-1548).
+/// Ed25519 signature as verified, it does not refuse a <c>thisUpdate</c> in the future,
+/// it takes a response signed with <c>md5WithRSAEncryption</c> (ADR-1548), and it accepts an
+/// <c>id-kp-OCSPSigning</c> responder the issuer did not sign when the caller's chain builder
+/// takes it to a trust anchor (ADR-1559).
 /// </summary>
 public static class OcspStapleVerifier
 {
@@ -33,24 +35,41 @@ public static class OcspStapleVerifier
     /// <returns>The outcome; only <see cref="OcspStapleStatus.Good" /> passes.</returns>
     /// <exception cref="ArgumentException"><paramref name="serverCertificates" /> is empty.</exception>
     public static OcspStapleOutcome Verify(byte[]? ocspResponse, IReadOnlyList<byte[]> serverCertificates, DateTimeOffset now) =>
-        VerifyResponse(ocspResponse, serverCertificates, now, forSchannel: false);
+        VerifyResponse(ocspResponse, serverCertificates, now, forSchannel: false, chainsResponderToTrustAnchor: null);
 
     /// <summary>
     /// Checks <paramref name="ocspResponse" /> as <see cref="Verify" /> does, but for the Schannel build's
     /// revocation check: a delegated responder not yet valid at <paramref name="now" /> is accepted; an
     /// expired one is still refused. A delegated responder that names CRL distribution points and lacks
     /// <c>id-pkix-ocsp-nocheck</c> is refused too, listed on its CRL or not: its own revocation would need
-    /// checking, and the Schannel build takes no answer from it (ADR-1488).
+    /// checking, and the Schannel build takes no answer from it (ADR-1488). A responder whose issuer is not
+    /// the issuer of the certificate asked about is accepted when it names <c>id-kp-OCSPSigning</c> and
+    /// <paramref name="chainsResponderToTrustAnchor" /> chains it to a trust anchor, as CryptoAPI accepts a
+    /// responder delegated by the <c>--cacert</c> root rather than by the intermediate (ADR-1559, STD-341).
     /// </summary>
     /// <param name="ocspResponse">The DER <c>OCSPResponse</c>, stapled or fetched, or <see langword="null" /> when there is none.</param>
     /// <param name="serverCertificates">DER certificates: the one asked about first, among them its issuer.</param>
     /// <param name="now">The time to judge a delegated responder's expiry, <c>thisUpdate</c> and <c>nextUpdate</c> against.</param>
+    /// <param name="chainsResponderToTrustAnchor">
+    /// Given a responder's DER certificate and the DER certificates the response carries, whether it chains
+    /// for OCSP signing to a certificate the connection trusts; <see langword="null" /> to accept only a
+    /// responder the issuer signed.
+    /// </param>
     /// <returns>The outcome; only <see cref="OcspStapleStatus.Good" /> passes.</returns>
     /// <exception cref="ArgumentException"><paramref name="serverCertificates" /> is empty.</exception>
-    public static OcspStapleOutcome VerifyForSchannelRevocationCheck(byte[]? ocspResponse, IReadOnlyList<byte[]> serverCertificates, DateTimeOffset now) =>
-        VerifyResponse(ocspResponse, serverCertificates, now, forSchannel: true);
+    public static OcspStapleOutcome VerifyForSchannelRevocationCheck(
+        byte[]? ocspResponse,
+        IReadOnlyList<byte[]> serverCertificates,
+        DateTimeOffset now,
+        Func<byte[], IReadOnlyList<byte[]>, bool>? chainsResponderToTrustAnchor = null) =>
+        VerifyResponse(ocspResponse, serverCertificates, now, forSchannel: true, chainsResponderToTrustAnchor);
 
-    private static OcspStapleOutcome VerifyResponse(byte[]? ocspResponse, IReadOnlyList<byte[]> serverCertificates, DateTimeOffset now, bool forSchannel)
+    private static OcspStapleOutcome VerifyResponse(
+        byte[]? ocspResponse,
+        IReadOnlyList<byte[]> serverCertificates,
+        DateTimeOffset now,
+        bool forSchannel,
+        Func<byte[], IReadOnlyList<byte[]>, bool>? chainsResponderToTrustAnchor)
     {
         ArgumentNullException.ThrowIfNull(serverCertificates);
         if (serverCertificates.Count == 0)
@@ -65,7 +84,7 @@ public static class OcspStapleVerifier
 
         try
         {
-            return Check(ocspResponse, serverCertificates, now, forSchannel);
+            return Check(ocspResponse, serverCertificates, now, forSchannel, chainsResponderToTrustAnchor);
         }
         catch (AsnContentException)
         {
@@ -73,7 +92,12 @@ public static class OcspStapleVerifier
         }
     }
 
-    private static OcspStapleOutcome Check(byte[] ocspResponse, IReadOnlyList<byte[]> serverCertificates, DateTimeOffset now, bool forSchannel)
+    private static OcspStapleOutcome Check(
+        byte[] ocspResponse,
+        IReadOnlyList<byte[]> serverCertificates,
+        DateTimeOffset now,
+        bool forSchannel,
+        Func<byte[], IReadOnlyList<byte[]>, bool>? chainsResponderToTrustAnchor)
     {
         OcspBasicResponse? basic = OcspBasicResponse.Read(ocspResponse, out int responseStatus);
         if (basic is null)
@@ -88,7 +112,7 @@ public static class OcspStapleVerifier
             return new OcspStapleOutcome(OcspStapleStatus.IssuerNotFound);
         }
 
-        if (CheckResponder(basic, issuer, now, forSchannel) is { } responderProblem)
+        if (CheckResponder(basic, issuer, now, forSchannel, chainsResponderToTrustAnchor) is { } responderProblem)
         {
             return new OcspStapleOutcome(responderProblem);
         }
@@ -170,7 +194,12 @@ public static class OcspStapleVerifier
     }
 
     /// <summary>Finds the responder, checks its signature over the response, then its authority to sign for the issuer.</summary>
-    private static OcspStapleStatus? CheckResponder(OcspBasicResponse basic, OcspCertificateFields issuer, DateTimeOffset now, bool forSchannel)
+    private static OcspStapleStatus? CheckResponder(
+        OcspBasicResponse basic,
+        OcspCertificateFields issuer,
+        DateTimeOffset now,
+        bool forSchannel,
+        Func<byte[], IReadOnlyList<byte[]>, bool>? chainsResponderToTrustAnchor)
     {
         OcspCertificateFields? responder = FindResponder(basic, issuer);
         if (responder is null)
@@ -183,7 +212,10 @@ public static class OcspStapleVerifier
             return OcspStapleStatus.SignatureInvalid;
         }
 
-        return IsAuthorised(responder, issuer, now, forSchannel) ? null : OcspStapleStatus.ResponderNotAuthorised;
+        return IsAuthorised(responder, issuer, now, forSchannel)
+            || IsTrustedOutsideTheIssuer(responder, issuer, basic, now, chainsResponderToTrustAnchor)
+            ? null
+            : OcspStapleStatus.ResponderNotAuthorised;
     }
 
     private static bool IsResponder(OcspBasicResponse basic, OcspCertificateFields candidate) => basic.ResponderName is { } name
@@ -196,6 +228,25 @@ public static class OcspStapleVerifier
         || (IsWithinValidity(responder, now, forSchannel)
             && !(forSchannel && NeedsRevocationCheck(responder))
             && IsDelegatedBy(responder, issuer, forSchannel));
+
+    /// <summary>
+    /// The Schannel build's other way to trust a responder (ADR-1559, STD-341): one not named as issued by the
+    /// certificate's issuer, such as a responder the <c>--cacert</c> root made for an intermediate's leaves, counts
+    /// when it names <c>id-kp-OCSPSigning</c>, has not expired and the caller chains it to a trust anchor. CryptoAPI
+    /// takes it then whatever its CRL distribution points; a responder the issuer named stays under
+    /// <see cref="IsAuthorised" /> and its <c>id-pkix-ocsp-nocheck</c> rule (ADR-1488).
+    /// </summary>
+    private static bool IsTrustedOutsideTheIssuer(
+        OcspCertificateFields responder,
+        OcspCertificateFields issuer,
+        OcspBasicResponse basic,
+        DateTimeOffset now,
+        Func<byte[], IReadOnlyList<byte[]>, bool>? chainsResponderToTrustAnchor) =>
+        chainsResponderToTrustAnchor is not null
+        && responder.CanSignOcspResponses
+        && !responder.Issuer.AsSpan().SequenceEqual(issuer.Subject)
+        && IsWithinValidity(responder, now, forSchannel: true)
+        && chainsResponderToTrustAnchor(responder.Encoded, basic.Certificates);
 
     /// <summary>Not past <c>notAfter</c>, and not before <c>notBefore</c> except for Schannel; no leeway, as OpenSSL's chain check has none.</summary>
     private static bool IsWithinValidity(OcspCertificateFields responder, DateTimeOffset now, bool forSchannel) =>

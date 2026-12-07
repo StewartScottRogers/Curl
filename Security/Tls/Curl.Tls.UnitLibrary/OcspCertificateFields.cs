@@ -8,7 +8,8 @@ namespace Curl.Tls;
 /// subject names as DER, the public key, its validity period, whether the extended key
 /// usage allows OCSP signing (RFC 6960 section 4.2.2.2), and what says whether the
 /// certificate's own revocation is checked: <c>id-pkix-ocsp-nocheck</c> and CRL
-/// distribution points.
+/// distribution points; and the DER certificate itself, which the Schannel build's check of a
+/// responder the issuer did not sign hands to a chain builder.
 /// </summary>
 /// <param name="TbsCertificate">The DER <c>tbsCertificate</c>, the bytes the issuer signed.</param>
 /// <param name="SignatureAlgorithm">The DER <c>AlgorithmIdentifier</c> of the issuer's signature.</param>
@@ -23,6 +24,7 @@ namespace Curl.Tls;
 /// <param name="HasOcspNoCheck">Whether it carries <c>id-pkix-ocsp-nocheck</c> (RFC 6960 section 4.2.2.2.1).</param>
 /// <param name="HasCrlDistributionPoints">Whether it carries the CRL distribution points extension (RFC 5280 section 4.2.1.13).</param>
 /// <param name="HasAiaOcspLocation">Whether its authority information access extension names an <c>id-ad-ocsp</c> location (RFC 5280 section 4.2.2.1).</param>
+/// <param name="Encoded">The DER certificate the fields were read from.</param>
 internal sealed record OcspCertificateFields(
     byte[] TbsCertificate,
     byte[] SignatureAlgorithm,
@@ -36,7 +38,8 @@ internal sealed record OcspCertificateFields(
     bool CanSignOcspResponses,
     bool HasOcspNoCheck,
     bool HasCrlDistributionPoints,
-    bool HasAiaOcspLocation)
+    bool HasAiaOcspLocation,
+    byte[] Encoded)
 {
     private const string AuthorityInfoAccessOid = "1.3.6.1.5.5.7.1.1";
     private const string OcspAccessMethodOid = "1.3.6.1.5.5.7.48.1";
@@ -91,7 +94,8 @@ internal sealed record OcspCertificateFields(
             extensions.TryGetValue(ExtendedKeyUsageOid, out byte[]? usages) && KeyUsagesIncludeOcspSigning(usages),
             extensions.ContainsKey(OcspNoCheckOid),
             extensions.ContainsKey(CrlDistributionPointsOid),
-            extensions.TryGetValue(AuthorityInfoAccessOid, out byte[]? access) && AccessIncludesOcsp(access));
+            extensions.TryGetValue(AuthorityInfoAccessOid, out byte[]? access) && AccessIncludesOcsp(access),
+            certificate);
     }
 
     /// <summary>Whether an <c>AuthorityInfoAccessSyntax</c> holds an <c>id-ad-ocsp</c> access description (RFC 5280 section 4.2.2.1).</summary>
