@@ -66,6 +66,16 @@ public sealed class WsFrameDecoder(IWsFrameDecodeObserver? observer = null, bool
 
     private byte[]? lastPing;
 
+    /// <summary>
+    /// Gets whether the bytes decoded so far end inside a frame: some of its head, or of its payload, is
+    /// still to come. When the connection ends then, curl 8.23.0 fails with
+    /// <see cref="IncompleteFrameMessage" /> (BL-6490).
+    /// </summary>
+    public bool EndsInsideFrame => headCount > 0 || isFrameOpen;
+
+    /// <summary>The message curl 8.23.0 fails with when the connection ends inside a frame.</summary>
+    public const string IncompleteFrameMessage = "[WS] decode ended with incomplete frame";
+
     /// <summary>Decodes the next run of received bytes.</summary>
     /// <param name="received">The bytes, continuing from where the previous call ended.</param>
     /// <returns>The payload to write, the last completed ping, and any violation.</returns>

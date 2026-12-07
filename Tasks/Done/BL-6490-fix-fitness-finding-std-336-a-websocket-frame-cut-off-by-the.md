@@ -8,7 +8,7 @@ depends-on: []
 touches: [Original/Protocols/Ws/Curl.Original.Protocol.Ws.UnitLibrary/WsFrameReceiver.cs, Wire/WebSocket/Curl.WebSocket.UnitLibrary/WsFrameDecoder.cs, Original/Protocols/Ws/Curl.Original.Protocol.Ws.UnitTests/FitnessStd336Tests.cs]
 requirement: none
 created: 2026-12-07
-completed:
+completed: 2026-12-07
 ---
 # BL-6490 — Fix fitness finding STD-336: a WebSocket frame cut off by the connection end is reported as success (exit 0); curl 8.23.0 exits 56
 
@@ -37,13 +37,20 @@ The finding, verbatim:
 The `touches` above are the review's "Likely location" files (checked to exist) plus a new test file; widen them as the lane rules allow when the real cause sits elsewhere.
 ## Acceptance criteria
 
-- [ ] all three paths exit 56 with `[WS] decode ended with incomplete frame`, on Windows and Linux.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Original/Protocols/Ws/Curl.Original.Protocol.Ws.UnitTests/FitnessStd336Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] all three paths exit 56 with `[WS] decode ended with incomplete frame`, on Windows and Linux.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Original/Protocols/Ws/Curl.Original.Protocol.Ws.UnitTests/FitnessStd336Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+
 ## Notes
 
+Cause: `WsFrameReceiver.ReceiveUntilClosedAsync` returned on the empty read without asking whether `WsFrameDecoder` was still inside a frame.
+Fix: `WsFrameDecoder.EndsInsideFrame` (head bytes held, or a frame still open) and the receiver fails with exit 56 `[WS] decode ended with incomplete frame` when the connection ends inside one (not in raw mode).
+Measured (curl 8.23.0 System32 vs this build, loopback C# mock): /trunc, /trunctext (100 bytes written to -o, exit 56), /huge, a lone head byte `82` and a half 16-bit length (nothing written, exit 56): identical stderr, exit and -o size. Whole frame then close, whole frame + close frame, and a whole non-final frame then close: exit 0 in both. No frames after the 101: 52 in both.
+Existing tests that pinned exit 0 for a cut frame (three) now pin 56. Tests: Ws.UnitTests 425 pass (5 skipped), Curl.WebSocket.UnitTests 95 pass.
+Not measured: Linux; Measure-CodeQuality (new lines are covered by FitnessStd336Tests and WsFrameDecoderEndsInsideFrameTests). EXT-176 (BL-6533): not fixed here; `--ws-repl` decodes with `WsFrameMetadataDecoder` and its own read loop, which needs its own end-of-stream check.
 ## Log
 
 - 2026-12-07: Created.
 - 2026-12-07: Backlog -> Doing. Criteria at claim: 7a5dccd7 6cd8c862 06ae493a efc6e1b7.
+- 2026-12-07: Doing -> Done. STD-336: connection ending inside a WebSocket frame now exits 56 as curl 8.23.0

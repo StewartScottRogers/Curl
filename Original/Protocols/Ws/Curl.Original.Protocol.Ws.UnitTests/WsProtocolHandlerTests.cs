@@ -268,7 +268,6 @@ public sealed class WsProtocolHandlerTests
 
     [TestMethod]
     [DataRow("\x81\x05hello", "hello", 7L, 5L)]
-    [DataRow("\x81\x05hel", "hel", 5L, 3L)]
     public async Task ExecuteAsync_ServerDropsTheConnectionWithoutAClose_SucceedsWithWhatArrived(string frames, string written, long downloadSize, long deliveredSize)
     {
         var diagnostics = TestDiagnostics.For(TestContext);
@@ -290,6 +289,25 @@ public sealed class WsProtocolHandlerTests
         Assert.AreEqual(written, actualWritten);
         Assert.AreEqual(downloadSize, result.Report!.DownloadSize);
         Assert.AreEqual(deliveredSize, result.Report.DeliveredSize);
+    }
+
+    [TestMethod]
+    public async Task ExecuteAsync_ServerDropsTheConnectionInsideAFrame_WritesWhatArrivedThenFailsWith56()
+    {
+        // curl 8.23.0 exits 56 '[WS] decode ended with incomplete frame', its output the 3 bytes that came (BL-6490).
+        var diagnostics = TestDiagnostics.For(TestContext);
+        var output = new MemoryStream();
+        diagnostics.Bytes("scripted 101 and a cut frame, then the drop", Bytes(Head101 + "\x81\x05hel"));
+
+        TransferResult result = await Handler(new ScriptedConnection(Bytes(Head101 + "\x81\x05hel"))).ExecuteAsync(Context("ws://h/", output));
+
+        diagnostics.Act("result", Describe(result));
+        diagnostics.Assert("exit code", CurlExitCode.RecvError, result.ExitCode);
+        Assert.AreEqual(CurlExitCode.RecvError, result.ExitCode);
+        Assert.AreEqual("[WS] decode ended with incomplete frame", result.ErrorMessage);
+        Assert.AreEqual("hel", Encoding.Latin1.GetString(output.ToArray()));
+        Assert.AreEqual(5L, result.Report!.DownloadSize);
+        Assert.AreEqual(3L, result.Report.DeliveredSize);
     }
 
     [TestMethod]
