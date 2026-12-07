@@ -36,3 +36,4 @@ Both arrived with BL-6492 (STD-338, commit `c7824f6d81`). Every other library me
 ## Log
 
 - 2026-12-07: Created.
+- 2026-12-07: Backlog -> Doing. Criteria at claim: 2f82f953 0844b296 bbabf887 9a1f59c9.
