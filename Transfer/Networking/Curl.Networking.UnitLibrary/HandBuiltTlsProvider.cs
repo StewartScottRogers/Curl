@@ -1085,15 +1085,17 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
 
         private static bool ReachesTls13(TlsClientOptions options) => options.MaximumVersion is TlsVersion.SystemDefault or TlsVersion.Tls13;
 
+        // An unset minimum is TLS 1.2, or the ceiling when it is below TLS 1.2, as
+        // TlsVersionRange.DefaultMinimumUnder gives it (STD-330); Tls12Maximum is that already.
         private static TlsProtocolVersion Tls12Minimum(TlsClientOptions options) =>
-            ReachesTls13(options) && options.MinimumVersion == TlsVersion.SystemDefault
-                ? TlsProtocolVersion.Tls12
+            options.MinimumVersion == TlsVersion.SystemDefault
+                ? Tls12Maximum(options)
                 : ToTlsProtocolVersion(options.MinimumVersion);
 
         internal static TlsProtocolVersion Tls12Maximum(TlsClientOptions options) =>
             ReachesTls13(options) ? TlsProtocolVersion.Tls12 : ToTlsProtocolVersion(options.MaximumVersion);
 
-        // Below a TLS 1.2 ceiling an unset minimum is TLS 1.0, as TlsVersionRange offers it.
+        // TLS 1.0 for Tls10, and for a TLS 1.3 minimum, whose range offers no TLS 1.2 hello.
         private static TlsProtocolVersion ToTlsProtocolVersion(TlsVersion version) => version switch
         {
             TlsVersion.Tls11 => TlsProtocolVersion.Tls11,
