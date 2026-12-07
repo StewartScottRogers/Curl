@@ -694,10 +694,11 @@ internal sealed class ImapSession(
                 return await LogoutIfBodyRefusedAsync(failure).ConfigureAwait(false);
             }
 
+            long writtenBeforeLine = written;
             written += line.Length;
             if (literalSize is { } size)
             {
-                return await CopyListedLiteralAsync(size, written).ConfigureAwait(false);
+                return await CopyListedLiteralAsync(size, written, writtenBeforeLine).ConfigureAwait(false);
             }
         }
     }
@@ -719,13 +720,21 @@ internal sealed class ImapSession(
 
     /// <summary>
     /// Copies the literal a listed response announced, <paramref name="written" /> bytes
-    /// already written, then sends <c>LOGOUT</c> with the rest of the response unread.
+    /// already written, then sends <c>LOGOUT</c> with the rest of the response unread. When
+    /// <paramref name="writtenByEarlierLines" /> is above zero, curl counts those bytes of earlier
+    /// listed lines against the literal's size and ends the transfer with exit 18 and no
+    /// <c>LOGOUT</c> (measured with curl 8.23.0, 2026-12-07; STD-357).
     /// </summary>
-    private async ValueTask<TransferResult> CopyListedLiteralAsync(long size, long written)
+    private async ValueTask<TransferResult> CopyListedLiteralAsync(long size, long written, long writtenByEarlierLines)
     {
         Phase = ImapSessionPhase.Transferring;
-        return await CopyLiteralAsync(size, written, reportsProgress: false).ConfigureAwait(false) is { } failure
-            ? await LogoutIfBodyRefusedAsync(failure).ConfigureAwait(false)
+        if (await CopyLiteralAsync(size, written, reportsProgress: false).ConfigureAwait(false) is { } failure)
+        {
+            return await LogoutIfBodyRefusedAsync(failure).ConfigureAwait(false);
+        }
+
+        return writtenByEarlierLines > 0
+            ? TransferResult.Failure(CurlExitCode.PartialFile, ImapSessionMessages.TransferClosedPastTheLiteral(writtenByEarlierLines), written + size)
             : await LogoutAndSucceedAsync(written + size).ConfigureAwait(false);
     }
 

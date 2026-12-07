@@ -130,6 +130,15 @@ internal static class ImapSessionMessages
     internal static string LiteralCutShort(long missing) =>
         string.Create(CultureInfo.InvariantCulture, $"end of response with {missing} bytes missing");
 
+    /// <summary>
+    /// The literal of a listed line that follows written lines was copied whole, yet curl counts
+    /// those earlier lines against its size and ends the transfer (exit 18).
+    /// </summary>
+    /// <param name="earlierLineBytes">The bytes of the earlier listed lines written.</param>
+    /// <returns>The message, such as <c>transfer closed with -35 bytes remaining to read</c>.</returns>
+    internal static string TransferClosedPastTheLiteral(long earlierLineBytes) =>
+        string.Create(CultureInfo.InvariantCulture, $"transfer closed with -{earlierLineBytes} bytes remaining to read");
+
     /// <summary>The output stopped accepting the message's bytes (exit 23).</summary>
     /// <param name="passed">The bytes offered to the output: one read's worth.</param>
     /// <param name="returned">The bytes of those the output accepted before it failed.</param>
