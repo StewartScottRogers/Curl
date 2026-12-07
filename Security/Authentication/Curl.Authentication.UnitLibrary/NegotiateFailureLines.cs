@@ -11,7 +11,7 @@ namespace Curl.Authentication;
 internal static class NegotiateFailureLines
 {
     /// <summary>What curl's SSPI build writes before the SSPI status's name.</summary>
-    internal const string SspiPrefix = "InitializeSecurityContext failed: ";
+    internal const string SspiPrefix = NegotiateErrorBufferLine.SspiFailurePrefix;
 
     /// <summary>What curl's GSS-API build writes before the GSS-API status's messages.</summary>
     internal const string GssApiPrefix = "gss_init_sec_context() failed: ";

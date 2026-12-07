@@ -38,3 +38,16 @@ wording is the authenticator's per platform (SSPI on Windows, GSS-API elsewhere)
   handler already applies it to every failure.
 - Throw the context failure as the error at once: curl sends the request anyway, as
   the `-v` lines measured in BL-843 show, so the transfer must go on.
+
+## Amendment (BL-6499, STD-344)
+
+Decided by Claude under Stewart's delegation (root `CLAUDE.md`, "Decisions").
+
+The decision above assumed the GSS-API build words its line as `failf` does, "per platform".
+It does not: curl's GSS-API build (`lib/vauth/spnego_gssapi.c`, `Curl_gss_log_error`) writes
+`gss_init_sec_context() failed: ...` with `infof`, a `-v` line only, and curl 8.18.0 on Linux
+(MIT Kerberos, `KRB5CCNAME=FILE:/nonexistent`, a loopback `401 Negotiate`) prints
+`curl: (22) The requested URL returned error: 401` for `-sS -f --negotiate -u :` while `-v` still
+shows the line twice. Only the SSPI build's `InitializeSecurityContext failed: ...` is a `failf`.
+The HTTP and WebSocket handlers now take the first line `NegotiateErrorBufferLine.FirstOf` finds
+(the SSPI prefix) as the error message; a GSS-API line stays a `-v` line.
