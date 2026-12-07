@@ -5,11 +5,11 @@ area: behaviour
 platform: windows
 key: behaviour:dump-header-to-stderr
 severity: High
-status: open
+status: closed
 scope: target
 introduced-in:
 opened: 2026-10-08_1640
-closed:
+closed: 2026-12-06_1744
 regression: true
 items: [behaviour:test1489]
 touches: [Curl.Cli.UnitLibrary, Curl.Cli.UnitTests, Curl.Console, Curl.Console.UnitTests]
@@ -63,6 +63,7 @@ In Curl.Cli.UnitLibrary and Curl.Console's -D target opening, accept '%' as stde
 - 2026-12-03_1909: 0 of 1 items are gaps.
 - 2026-12-03_2150: 0 of 1 items are gaps.
 - 2026-12-06_1618: 1 of 1 items are gaps.
+- 2026-12-06_1744: 0 of 1 items are gaps.
 
 ## Log
 
@@ -73,3 +74,4 @@ In Curl.Cli.UnitLibrary and Curl.Console's -D target opening, accept '%' as stde
 - 2026-12-03_1554: Filed BL-6316.
 - 2026-12-03_1618: Closed: run 2026-12-03_1618 measured every item as match or excluded on windows.
 - 2026-12-06_1618: Reopened as a regression: run 2026-12-06_1618 measured behaviour:test1489 as gap again on windows.
+- 2026-12-06_1744: Closed: run 2026-12-06_1744 measured every item as match or excluded on windows.

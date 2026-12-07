@@ -5,11 +5,11 @@ area: features
 platform: windows
 key: features:ntlm-wb-missing
 severity: High
-status: open
+status: closed
 scope: target
 introduced-in:
 opened: 2026-12-03_1440
-closed:
+closed: 2026-12-06_1744
 regression: true
 items: [features:NTLM_WB]
 touches: [Curl.Ntlm.UnitLibrary, Curl.Ntlm.UnitTests, Curl.Cli.UnitLibrary, Curl.Cli.UnitTests]
@@ -37,6 +37,7 @@ Hand-build the winbind NTLM helper protocol (the ntlm_auth helper that curl's nt
 - 2026-12-03_1909: 0 of 1 items are gaps.
 - 2026-12-03_2150: 0 of 1 items are gaps.
 - 2026-12-06_1618: 1 of 1 items are gaps.
+- 2026-12-06_1744: 0 of 1 items are gaps.
 
 ## Log
 
@@ -44,3 +45,4 @@ Hand-build the winbind NTLM helper protocol (the ntlm_auth helper that curl's nt
 - 2026-12-03_1554: Filed BL-6337.
 - 2026-12-03_1618: Closed: run 2026-12-03_1618 measured every item as match or excluded on windows.
 - 2026-12-06_1618: Reopened as a regression: run 2026-12-06_1618 measured features:NTLM_WB as gap again on windows.
+- 2026-12-06_1744: Closed: run 2026-12-06_1744 measured every item as match or excluded on windows.

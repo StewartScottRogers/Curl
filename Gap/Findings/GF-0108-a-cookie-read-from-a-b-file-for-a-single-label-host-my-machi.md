@@ -5,11 +5,11 @@ area: behaviour
 platform: windows
 key: behaviour:cookie-file-single-label-domain-dropped
 severity: High
-status: open
+status: closed
 scope: target
 introduced-in:
 opened: 2026-12-02_1655
-closed:
+closed: 2026-12-06_1744
 regression: true
 items: [behaviour:test2582]
 touches: [Curl.Cookies.UnitLibrary, Curl.Cookies.UnitTests]
@@ -38,6 +38,7 @@ In Curl.Cookies.UnitLibrary, change CookieStore.IsSetOnPublicSuffix and PublicSu
 - 2026-12-03_1909: 0 of 1 items are gaps.
 - 2026-12-03_2150: 0 of 1 items are gaps.
 - 2026-12-06_1618: 1 of 1 items are gaps.
+- 2026-12-06_1744: 0 of 1 items are gaps.
 
 ## Log
 
@@ -46,3 +47,4 @@ In Curl.Cookies.UnitLibrary, change CookieStore.IsSetOnPublicSuffix and PublicSu
 - 2026-12-03_1554: Filed BL-6330.
 - 2026-12-03_1618: Closed: run 2026-12-03_1618 measured every item as match or excluded on windows.
 - 2026-12-06_1618: Reopened as a regression: run 2026-12-06_1618 measured behaviour:test2582 as gap again on windows.
+- 2026-12-06_1744: Closed: run 2026-12-06_1744 measured every item as match or excluded on windows.
