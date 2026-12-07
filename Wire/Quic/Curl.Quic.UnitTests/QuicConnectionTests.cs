@@ -629,6 +629,72 @@ public sealed class QuicConnectionTests
         }
     }
 
+    [TestMethod]
+    [Timeout(QuicTest.HangTimeoutMilliseconds, CooperativeCancellation = true)]
+    public async Task ReadAsync_ServerClosesTheConnectionAfterSendingData_DeliversTheDataThenFailsWithDraining()
+    {
+        Diagnostics.Arrange("server sends", "'abc' on stream 0 and a CONNECTION_CLOSE after it, before any read");
+        (QuicConnection connection, QuicTestLiveChannel channel, _) = await ConnectAsync();
+        await using (connection)
+        {
+            IMultiplexedStream stream = await connection.OpenBidirectionalStreamAsync(TestContext.CancellationToken);
+            Task<IMultiplexedStream> accept = connection.AcceptUnidirectionalStreamAsync(TestContext.CancellationToken).AsTask();
+            channel.FromServer(new QuicStreamFrame(0, 0, "abc"u8.ToArray(), false));
+            channel.FromServer(new QuicConnectionCloseFrame((ulong)QuicTransportErrorCode.InternalError, 0, ReadOnlyMemory<byte>.Empty));
+            await Assert.ThrowsExactlyAsync<MultiplexedConnectionFailedException>(() => accept);
+
+            byte[] buffer = new byte[10];
+            int read = await stream.ReadAsync(buffer, TestContext.CancellationToken);
+            Diagnostics.Act("bytes read after the connection failed", Encoding.ASCII.GetString(buffer, 0, read));
+            Diagnostics.Assert("bytes read", "abc", Encoding.ASCII.GetString(buffer, 0, read));
+            Assert.AreEqual("abc", Encoding.ASCII.GetString(buffer, 0, read));
+
+            MultiplexedConnectionFailedException error = await Assert.ThrowsExactlyAsync<MultiplexedConnectionFailedException>(async () => await stream.ReadAsync(buffer, TestContext.CancellationToken));
+            Diagnostics.Assert("exit code", CurlExitCode.RecvError, error.ExitCode);
+            Assert.AreEqual(CurlExitCode.RecvError, error.ExitCode);
+            Diagnostics.Assert("message", "ngtcp2_conn_writev_stream returned error: ERR_DRAINING", error.Message);
+            Assert.AreEqual("ngtcp2_conn_writev_stream returned error: ERR_DRAINING", error.Message);
+        }
+    }
+
+    [TestMethod]
+    [Timeout(QuicTest.HangTimeoutMilliseconds, CooperativeCancellation = true)]
+    public async Task ReadAsync_ServerClosesTheConnectionBeforeAnyDataArrived_FailsWithTheReceiveFailure()
+    {
+        (QuicConnection connection, QuicTestLiveChannel channel, _) = await ConnectAsync();
+        await using (connection)
+        {
+            IMultiplexedStream stream = await connection.OpenBidirectionalStreamAsync(TestContext.CancellationToken);
+            Task<IMultiplexedStream> accept = connection.AcceptUnidirectionalStreamAsync(TestContext.CancellationToken).AsTask();
+            channel.FromServer(new QuicConnectionCloseFrame((ulong)QuicTransportErrorCode.InternalError, 0, ReadOnlyMemory<byte>.Empty));
+            await Assert.ThrowsExactlyAsync<MultiplexedConnectionFailedException>(() => accept);
+
+            MultiplexedConnectionFailedException error = await Assert.ThrowsExactlyAsync<MultiplexedConnectionFailedException>(async () => await stream.ReadAsync(new byte[10], TestContext.CancellationToken));
+            Diagnostics.Assert("message", "Failure when receiving data from the peer", error.Message);
+            Assert.AreEqual("Failure when receiving data from the peer", error.Message);
+        }
+    }
+
+    [TestMethod]
+    [Timeout(QuicTest.HangTimeoutMilliseconds, CooperativeCancellation = true)]
+    public async Task ReadAsync_DatagramChannelFailsAfterDataWasRead_FailsWithTheChannelFailureNotDraining()
+    {
+        (QuicConnection connection, QuicTestLiveChannel channel, _) = await ConnectAsync();
+        await using (connection)
+        {
+            IMultiplexedStream stream = await connection.OpenBidirectionalStreamAsync(TestContext.CancellationToken);
+            channel.FromServer(new QuicStreamFrame(0, 0, "abc"u8.ToArray(), false));
+            byte[] buffer = new byte[10];
+            Assert.AreEqual(3, await stream.ReadAsync(buffer, TestContext.CancellationToken));
+            Task<IMultiplexedStream> accept = connection.AcceptUnidirectionalStreamAsync(TestContext.CancellationToken).AsTask();
+            channel.FailNextReceive(new SocketException(10054));
+            await Assert.ThrowsExactlyAsync<MultiplexedConnectionFailedException>(() => accept);
+
+            MultiplexedConnectionFailedException error = await Assert.ThrowsExactlyAsync<MultiplexedConnectionFailedException>(async () => await stream.ReadAsync(buffer, TestContext.CancellationToken));
+            StringAssert.StartsWith(error.Message, "QUIC: the datagram channel failed: ");
+        }
+    }
+
     private async Task<string> ReadToEndAsync(IMultiplexedStream stream)
     {
         StringBuilder text = new();
