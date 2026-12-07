@@ -58,6 +58,11 @@ The handshake (BL-724, RFC 9000 sections 5 to 8, 17 and 18, RFC 9001 section 4, 
   RFC 9368, encoded in curl's order, only the values that differ from the defaults.
 - `QuicCryptoReassembler`, `QuicPeerConnectionIds`, `QuicLocalConnectionIds`, and the
   internal `QuicPacketNumberSpace`, `QuicDatagramAssembler` and `QuicPacketAddress`.
+  `QuicPacketNumberSpace` keeps the packet numbers received as at most 32 runs
+  (`MaximumReceivedRanges`; the lowest run is dropped and everything up to its top counts
+  as a duplicate after), and its ACK frame names the largest run and then the newest runs
+  that fit the packet (BL-6482: rebuilding it from every number ever received stalled
+  downloads under loss).
 
 Loss detection and congestion control (BL-725, RFC 9002, RFC 9438):
 

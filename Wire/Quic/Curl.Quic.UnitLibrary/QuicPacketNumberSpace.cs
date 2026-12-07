@@ -27,7 +27,19 @@ internal sealed class QuicPacketNumberSpace(QuicPacketType packetType) : IDispos
         QuicFrameType.ConnectionCloseApplication,
     ];
 
-    private readonly SortedSet<ulong> received = [];
+    /// <summary>
+    /// The most ranges of received packet numbers kept, and so the most an ACK frame names,
+    /// as quic-go keeps (RFC 9000 section 13.2.3 lets a receiver limit them). Kept below 64
+    /// so the ACK Range Count always takes one byte.
+    /// </summary>
+    public const int MaximumReceivedRanges = 32;
+
+    // The packet numbers received, as disjoint runs, largest first; two runs are never adjacent.
+    private readonly List<(ulong Smallest, ulong Largest)> received = [];
+
+    // Packet numbers below this are taken as duplicates: the run that held them was dropped
+    // to keep at most MaximumReceivedRanges (RFC 9000 section 13.2.3).
+    private ulong duplicateFloor;
 
     private readonly List<QuicFrame> pendingFrames = [];
 
@@ -68,7 +80,7 @@ internal sealed class QuicPacketNumberSpace(QuicPacketType packetType) : IDispos
     public QuicCryptoReassembler CryptoReceived { get; } = new();
 
     /// <summary>Gets the largest packet number received, or <see langword="null" /> before any.</summary>
-    public ulong? LargestReceived => received.Count == 0 ? null : received.Max;
+    public ulong? LargestReceived => received.Count == 0 ? null : received[0].Largest;
 
     /// <summary>Gets the largest packet number the peer has acknowledged, or <see langword="null" /> before any.</summary>
     public ulong? LargestAcknowledged { get; private set; }
@@ -89,18 +101,35 @@ internal sealed class QuicPacketNumberSpace(QuicPacketType packetType) : IDispos
     private bool HasMoreThanAcknowledgementToSend =>
         pendingFrames.Count > 0 || cryptoLost.Count > 0 || cryptoQueuedFrom < cryptoSent.WrittenCount || Streams is { HasFramesToSend: true };
 
-    /// <summary>Records a received packet number and when it arrived; returns <see langword="false" /> for a duplicate, which is dropped unread.</summary>
+    /// <summary>
+    /// Records a received packet number and when it arrived; returns <see langword="false" />
+    /// for a duplicate, which is dropped unread. The numbers are kept as at most
+    /// <see cref="MaximumReceivedRanges" /> runs, so recording one and acknowledging them cost
+    /// the same however long the connection runs; when a new gap makes one run too many, the
+    /// lowest run is dropped and every number up to its top counts as a duplicate from then on.
+    /// </summary>
     /// <param name="packetNumber">The packet number.</param>
     /// <param name="receivedAt">When it arrived, for the ACK Delay of the acknowledgement that names it as the largest.</param>
     /// <returns>Whether it was new.</returns>
     public bool RecordReceived(ulong packetNumber, TimeSpan receivedAt)
     {
-        if (LargestReceived is not { } largest || packetNumber > largest)
+        if (packetNumber < duplicateFloor || !AddToReceivedRuns(packetNumber))
+        {
+            return false;
+        }
+
+        if (packetNumber == received[0].Largest)
         {
             largestReceivedTime = receivedAt;
         }
 
-        return received.Add(packetNumber);
+        if (received.Count > MaximumReceivedRanges)
+        {
+            duplicateFloor = received[^1].Largest + 1;
+            received.RemoveAt(received.Count - 1);
+        }
+
+        return true;
     }
 
     /// <summary>Marks that an ack-eliciting packet has arrived, so an ACK frame goes out with the next packet.</summary>
@@ -152,7 +181,8 @@ internal sealed class QuicPacketNumberSpace(QuicPacketType packetType) : IDispos
     }
 
     /// <summary>
-    /// Takes the frames for the next packet: the ACK when one is due, then the queued frames
+    /// Takes the frames for the next packet: the ACK when one is due (its largest range always,
+    /// the older ranges as far as <paramref name="payloadRoom" /> allows), then the queued frames
     /// (a queued STREAM frame split where the room runs out), lost CRYPTO ranges, new CRYPTO
     /// bytes and the <see cref="Streams" />' frames as far as what is left of
     /// <paramref name="payloadRoom" /> allows, and reserves its packet number. Only a queued
@@ -167,7 +197,7 @@ internal sealed class QuicPacketNumberSpace(QuicPacketType packetType) : IDispos
         List<QuicFrame> frames = [];
         if (acknowledgementDue)
         {
-            frames.Add(BuildAcknowledgement(now));
+            frames.Add(BuildAcknowledgement(now, payloadRoom));
             acknowledgementDue = false;
         }
 
@@ -278,26 +308,80 @@ internal sealed class QuicPacketNumberSpace(QuicPacketType packetType) : IDispos
         return room;
     }
 
-    private QuicAckFrame BuildAcknowledgement(TimeSpan now)
+    // Adds a packet number to the runs, which most often means growing the top run by one;
+    // returns false when a run already holds it.
+    private bool AddToReceivedRuns(ulong packetNumber)
     {
-        List<(ulong Largest, ulong Smallest)> runs = [];
-        foreach (var packetNumber in received.Reverse())
+        // The first run that reaches down to the number, or to the one above it.
+        var index = received.FindIndex(run => run.Smallest <= packetNumber + 1);
+        if (index < 0)
         {
-            if (runs.Count > 0 && packetNumber + 1 == runs[^1].Smallest)
-            {
-                runs[^1] = (runs[^1].Largest, packetNumber);
-            }
-            else
-            {
-                runs.Add((packetNumber, packetNumber));
-            }
+            received.Add((packetNumber, packetNumber));
+            return true;
         }
 
-        // Each later range is the gap below the range before it, less two, and its own length less one (section 19.3.1).
-        List<QuicAckRange> ranges = [.. runs.Skip(1).Select((run, index) => new QuicAckRange(runs[index].Smallest - run.Largest - 2, run.Largest - run.Smallest))];
+        var (smallest, largest) = received[index];
+        if (smallest <= packetNumber && packetNumber <= largest)
+        {
+            return false;
+        }
+
+        if (smallest == packetNumber + 1)
+        {
+            ExtendRunDown(index, packetNumber);
+        }
+        else if (largest + 1 == packetNumber)
+        {
+            received[index] = (smallest, packetNumber);
+        }
+        else
+        {
+            received.Insert(index, (packetNumber, packetNumber));
+        }
+
+        return true;
+    }
+
+    // The run now starts at the number; when the run below ends just under it, the two join.
+    private void ExtendRunDown(int index, ulong packetNumber)
+    {
+        if (index + 1 < received.Count && received[index + 1].Largest + 1 == packetNumber)
+        {
+            received[index] = (received[index + 1].Smallest, received[index].Largest);
+            received.RemoveAt(index + 1);
+        }
+        else
+        {
+            received[index] = (packetNumber, received[index].Largest);
+        }
+    }
+
+    // The ACK frame always names the largest run; the runs below follow, largest first, while
+    // the frame still fits in payloadRoom, so it never pushes its packet past the datagram
+    // (RFC 9000 section 13.2.4 lets an ACK frame leave out the oldest ranges).
+    private QuicAckFrame BuildAcknowledgement(TimeSpan now, int payloadRoom)
+    {
+        var (smallest, largest) = received[0];
 
         // The delay since the largest arrived, in microseconds scaled down by the exponent (section 19.3).
         var ackDelay = (ulong)Math.Max(0, (long)(now - largestReceivedTime).TotalMicroseconds) >> AckDelayExponent;
-        return new QuicAckFrame(runs[0].Largest, ackDelay, runs[0].Largest - runs[0].Smallest, ranges, null);
+
+        // The type and the ACK Range Count take one byte each, since there are fewer than 64 ranges.
+        var length = 2 + QuicVariableLengthInteger.GetEncodedLength(largest) + QuicVariableLengthInteger.GetEncodedLength(ackDelay) + QuicVariableLengthInteger.GetEncodedLength(largest - smallest);
+        List<QuicAckRange> ranges = [];
+        for (var index = 1; index < received.Count; index++)
+        {
+            // Each later range is the gap below the range before it, less two, and its own length less one (section 19.3.1).
+            QuicAckRange range = new(received[index - 1].Smallest - received[index].Largest - 2, received[index].Largest - received[index].Smallest);
+            length += QuicVariableLengthInteger.GetEncodedLength(range.Gap) + QuicVariableLengthInteger.GetEncodedLength(range.Length);
+            if (length > payloadRoom)
+            {
+                break;
+            }
+
+            ranges.Add(range);
+        }
+
+        return new QuicAckFrame(largest, ackDelay, largest - smallest, ranges, null);
     }
 }

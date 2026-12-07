@@ -21,7 +21,7 @@ public sealed class QuicPacketNumberSpaceTests
         }
 
         space.RequireAcknowledgement();
-        QuicAckFrame ack = (QuicAckFrame)space.TakeFrames(0, TimeSpan.Zero).Frames.Single();
+        QuicAckFrame ack = (QuicAckFrame)space.TakeFrames(100, TimeSpan.Zero).Frames.Single();
 
         Diagnostics.Act("largest acknowledged", ack.LargestAcknowledged);
         Diagnostics.Act("first ack range", ack.FirstAckRange);
