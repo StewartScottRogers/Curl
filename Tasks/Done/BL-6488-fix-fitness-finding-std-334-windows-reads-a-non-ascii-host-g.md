@@ -8,7 +8,7 @@ depends-on: []
 touches: [Protocols/Abstractions/Curl.Protocol.Abstractions.UnitLibrary/CurlUrlHost.cs, Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary/HttpRedirectLocation.cs, Protocols/Abstractions/Curl.Protocol.Abstractions.UnitTests/FitnessStd334Tests.cs]
 requirement: none
 created: 2026-12-07
-completed:
+completed: 2026-12-07
 ---
 # BL-6488 — Fix fitness finding STD-334: Windows reads a non-ASCII host given as UTF-8 bytes (an absolute `Location`, or percent-encoded in any URL) as Windows-1252 and connects to a different host
 
@@ -40,13 +40,21 @@ The finding, verbatim:
 The `touches` above are the review's "Likely location" files (checked to exist) plus a new test file; widen them as the lane rules allow when the real cause sits elsewhere.
 ## Acceptance criteria
 
-- [ ] on Windows all three repros log `Host: xn--bcher-kva.localhost:P2`, and the `€` variant logs `xn--lzg.localhost`.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Protocols/Abstractions/Curl.Protocol.Abstractions.UnitTests/FitnessStd334Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] on Windows all three repros log `Host: xn--bcher-kva.localhost:P2`, and the `€` variant logs `xn--lzg.localhost`.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Protocols/Abstractions/Curl.Protocol.Abstractions.UnitTests/FitnessStd334Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 ## Notes
+
+- Cause: CGR-059/ADR-0939 made Windows read host bytes as Windows-1252 (Git for Windows curl 8.22.0's ANSI idn2_lookup_ul), but the target curl 8.23.0 (WinIDN) reads them as UTF-8, so a UTF-8 escape or Location host became mojibake.
+- Fix: CurlUrlHost.HostAsWindows1252 defaults to off on every platform (ADR-1553); the 8.22.0 rule stays only as the ReadingHostAs(true) test opt-in. HttpRedirectLocation and HeaderByteText needed no change (Latin-1 characters per byte already reach ReadLatin1BytesAsUtf8).
+- Measured: System32 curl 8.23.0 and built Curl.Console on Windows, loopback mocks: typed, %C3%BC, euro, full-width, raw UTF-8 Location, Location with %C3%BC all give xn--bcher-kva.localhost / xn--lzg.localhost / localhost; b%FC exits 3 in both.
+- Also fixes STD-349 (BL-6504): full-width host and its Location variant now map to localhost (unit tested).
+- Not measured: Linux/macOS (unchanged path). Known difference left: a Location with a lone Latin-1 byte (b<FC>cher) is followed here but exits 3 in curl 8.23.0.
+- Tests: Abstractions, Http, Smtp, Console, Api, Libcurl and Conformance harness unit tests green on Windows; solution builds with -warnaserror.
 
 ## Log
 
 - 2026-12-07: Created.
 - 2026-12-07: Backlog -> Doing. Criteria at claim: 1efcc348 b1581cfc 06ae493a efc6e1b7.
+- 2026-12-07: Doing -> Done. Host bytes read as UTF-8 on Windows as curl 8.23.0 does (ADR-1553)
