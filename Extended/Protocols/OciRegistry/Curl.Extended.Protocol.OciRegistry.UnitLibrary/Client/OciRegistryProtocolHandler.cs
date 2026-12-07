@@ -64,6 +64,7 @@ internal sealed class OciRegistryProtocolHandler(IConnector connector) : IProtoc
                 ? await PushAsync(context, session, reference, upload)
                 : await PullAsync(context, session, reference);
             await context.Output.WriteAsync(body, context.CancellationToken);
+            context.Progress.ReportDownloaded(body.Length, body.Length);
             return TransferResult.Success(body.Length) with { Report = headReporter.ReportWith(body.Length) };
         }
         catch (OciTransferException failure)
@@ -97,9 +98,11 @@ internal sealed class OciRegistryProtocolHandler(IConnector connector) : IProtoc
         await upload.CopyToAsync(buffer, context.CancellationToken);
         var content = buffer.ToArray();
         var flow = new OciPushFlow(session, RegistryUrl(context, "/"), reference.Repository);
-        return reference.IsBlob
+        byte[] response = reference.IsBlob
             ? await flow.PushBlobAsync(OciPushContent.VerifyDigest(reference.Reference, content), content, context.CancellationToken)
             : await flow.PushManifestAsync(reference.Reference, content, context.CancellationToken);
+        context.Progress.ReportUploaded(content.Length, content.Length);
+        return response;
     }
 
     // A port of -1 is UriBuilder's "the scheme's default", 443 for https.
