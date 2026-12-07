@@ -55,13 +55,44 @@ internal static class OtlpHttpClientSpan
     /// <summary>Puts <see cref="RedactedUserInfo" /> in place of any user information in <paramref name="url" />.</summary>
     /// <param name="url">The URL as given.</param>
     /// <returns>The URL with no credentials.</returns>
-    internal static string Redacted(string url)
+    internal static string Redacted(string url) => RedactedQuery(RedactedAuthority(url));
+
+    /// <summary>What <c>url.full</c> puts in place of a signature's value in the query ("url.full").</summary>
+    internal const string RedactedQueryValue = "REDACTED";
+
+    private static readonly HashSet<string> SignatureQueryKeys = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "AWSAccessKeyId", "Signature", "sig", "X-Goog-Signature", "X-Amz-Signature", "X-Amz-Credential", "X-Amz-Security-Token",
+    };
+
+    private static string RedactedAuthority(string url)
     {
         var authorityStart = url.IndexOf("://", StringComparison.Ordinal) + 3;
         var authorityEnd = url.IndexOfAny(['/', '?', '#'], authorityStart);
         var authority = authorityEnd < 0 ? url[authorityStart..] : url[authorityStart..authorityEnd];
         var at = authority.LastIndexOf('@');
         return authorityStart < 3 || at < 0 ? url : url[..authorityStart] + RedactedUserInfo + url[(authorityStart + at)..];
+    }
+
+    /// <summary>Puts <see cref="RedactedQueryValue" /> in place of the value of each presigned-URL and SAS signature parameter, keeping every key and every other byte.</summary>
+    private static string RedactedQuery(string url)
+    {
+        var queryStart = url.IndexOf('?');
+        if (queryStart < 0)
+        {
+            return url;
+        }
+
+        var queryEnd = url.IndexOf('#', queryStart);
+        var end = queryEnd < 0 ? url.Length : queryEnd;
+        var parameters = url[(queryStart + 1)..end].Split('&').Select(RedactedParameter);
+        return url[..(queryStart + 1)] + string.Join('&', parameters) + url[end..];
+    }
+
+    private static string RedactedParameter(string parameter)
+    {
+        var equals = parameter.IndexOf('=');
+        return equals >= 0 && SignatureQueryKeys.Contains(parameter[..equals]) ? parameter[..(equals + 1)] + RedactedQueryValue : parameter;
     }
 
     private static string? ErrorTypeOf(CurlExitCode exitCode, int statusCode) =>

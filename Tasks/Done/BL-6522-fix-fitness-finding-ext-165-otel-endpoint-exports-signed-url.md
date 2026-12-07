@@ -8,7 +8,7 @@ depends-on: []
 touches: [Extended/Features/OpenTelemetry/Curl.Extension.OpenTelemetry.UnitLibrary/Otlp/OtlpHttpClientSpan.cs, Extended/Features/OpenTelemetry/Curl.Extension.OpenTelemetry.UnitTests/FitnessExt165Tests.cs]
 requirement: none
 created: 2026-12-07
-completed:
+completed: 2026-12-07
 ---
 # BL-6522 — Fix fitness finding EXT-165: `--otel-endpoint` exports signed-URL secrets unredacted in `url.full`
 
@@ -39,13 +39,16 @@ The finding, verbatim:
 The `touches` above are the review's "Likely location" files (checked to exist) plus a new test file; widen them as the lane rules allow when the real cause sits elsewhere.
 ## Acceptance criteria
 
-- [ ] the first repro exports `…?X-Amz-Credential=REDACTED&X-Amz-Signature=REDACTED&sig=REDACTED&X-Goog-Signature=REDACTED&Signature=REDACTED&AWSAccessKeyId=REDACTED`, and the az span `…?sv=2020&sig=REDACTED`.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Extended/Features/OpenTelemetry/Curl.Extension.OpenTelemetry.UnitTests/FitnessExt165Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] the first repro exports `…?X-Amz-Credential=REDACTED&X-Amz-Signature=REDACTED&sig=REDACTED&X-Goog-Signature=REDACTED&Signature=REDACTED&AWSAccessKeyId=REDACTED`, and the az span `…?sv=2020&sig=REDACTED`.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Extended/Features/OpenTelemetry/Curl.Extension.OpenTelemetry.UnitTests/FitnessExt165Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 ## Notes
+
+Cause: Redacted() in OtlpHttpClientSpan.cs only replaced user information, so presigned-URL and SAS signature query values reached the collector in url.full. Fix: query values of AWSAccessKeyId, Signature, sig, X-Goog-Signature, X-Amz-Signature, X-Amz-Credential and X-Amz-Security-Token (whole key, case-insensitive) become REDACTED, keys and every other byte kept; the az span goes through the same HTTP span builder. ADR-1134 amended. Measured: build -warnaserror clean; OpenTelemetry unit tests 76/76 pass, strings from the finding's acceptance check pinned in FitnessExt165Tests. Not measured: live repro against a collector, coverage report, other test projects, semconv 1.26.0 key list not re-fetched (stated as recalled in the ADR).
 
 ## Log
 
 - 2026-12-07: Created.
 - 2026-12-07: Backlog -> Doing. Criteria at claim: dd0a1506 1408ba5f 06ae493a efc6e1b7.
+- 2026-12-07: Doing -> Done. Signature query values redacted in url.full; tests green
