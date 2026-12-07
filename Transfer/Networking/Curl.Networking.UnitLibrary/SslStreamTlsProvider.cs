@@ -941,6 +941,8 @@ public sealed class SslStreamTlsProvider : IHandshakeReportingTlsProvider, ITlsP
         int caCertificateCount)
     {
         var negotiated = certificateRefused ? judgedHandshake : Unnegotiated(judgedHandshake.OfferedApplicationProtocols);
+        // A refused pin ends the handshake before the Schannel build loads the CA file (BL-6497).
+        var loadedCaCertificates = certificateRefused && !peerVerification.PinnedPublicKeyRefused;
         events.ReportTlsHandshake(negotiated with
         {
             ServerCertificate = HandBuiltTlsProvider.ServerCertificateOf(peerCertificates),
@@ -950,8 +952,8 @@ public sealed class SslStreamTlsProvider : IHandshakeReportingTlsProvider, ITlsP
             PinnedPublicKeyHash = peerVerification.PinnedPublicKeyHash,
             IsProxy = isProxy,
             VerifiedHostName = VerifiedHostName(targetHost, _options.Insecure),
-            CaCertificateFile = certificateRefused ? _options.CaCertificateFile : null,
-            CaCertificateCount = certificateRefused ? caCertificateCount : 0,
+            CaCertificateFile = loadedCaCertificates ? _options.CaCertificateFile : null,
+            CaCertificateCount = loadedCaCertificates ? caCertificateCount : 0,
             Failed = true,
         });
     }

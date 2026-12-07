@@ -49,6 +49,7 @@ internal static class SchannelRenegotiationText
     {
         IReadOnlyList<string> verificationLines = handshake is null ? [] :
         [
+            .. TransferEventInfoText.PinnedPublicKeyHashLines(handshake),
             .. handshake.CaCertificateFile is null ? [] : new[] { "schannel: reusing certificate store from cache" },
             .. SchannelVerificationText.HostNameLines(handshake),
         ];

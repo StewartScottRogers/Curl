@@ -405,12 +405,14 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
     private void ReportFailedHandshake(HandshakeRun run)
     {
         var verifier = run.Prepared.Verifier;
+        // A refused pin ends the handshake before the Schannel build loads the CA file (BL-6497).
+        var loadedCaCertificates = verifier.Presented is not null && !verifier.Observed.PinnedPublicKeyRefused;
         run.Events.ReportTlsHandshake(DescribeHandshake(HandBuiltHandshake.NegotiatedBy(verifier.Presented), verifier, run.OfferedApplicationProtocols) with
         {
             IsProxy = run.IsProxy,
             VerifiedHostName = SslStreamTlsProvider.VerifiedHostName(run.TargetHost, _options.Insecure),
-            CaCertificateFile = verifier.Presented is null ? null : _options.CaCertificateFile,
-            CaCertificateCount = verifier.Presented is null ? 0 : verifier.CaCertificateCount,
+            CaCertificateFile = loadedCaCertificates ? _options.CaCertificateFile : null,
+            CaCertificateCount = loadedCaCertificates ? verifier.CaCertificateCount : 0,
             Failed = true,
         });
     }
