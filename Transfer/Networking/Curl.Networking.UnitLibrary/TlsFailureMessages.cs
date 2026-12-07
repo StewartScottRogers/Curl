@@ -198,7 +198,7 @@ internal static class TlsFailureMessages
         var code = status.NativeErrorCode;
         return code is SecEIllegalMessage or SecEDecryptFailure
             ? SchannelFatalAlertReceived.Replace("next InitializeSecurityContext failed", "failed to read data from server", StringComparison.Ordinal)
-            : $"schannel: failed to read data from server: {SecurityStatusNames.GetValueOrDefault(code, "Unknown error")} (0x{code:X8}) - {status.Message}";
+            : $"schannel: failed to read data from server: {SecurityStatusNames.GetValueOrDefault(code, "Unknown error")} (0x{code:x8}) - {status.Message}";
     }
 
     // A server that requested a certificate and refused the one sent, or the want of one, ends the read with its alert, which
@@ -217,10 +217,12 @@ internal static class TlsFailureMessages
         var alert = presentedClientCertificate ? OpenSslUnknownCaAlert : OpenSslCertificateRequiredAlert;
         return $"OpenSSL SSL_read: OpenSSL/3.5.5: {alert}, errno 0";
     }
-    // The SEC_E_* names curl's Schannel build prints for a security status; any other is
-    // "Unknown error", as curl's own table falls back to.
+    // The SEC_E_* and SEC_I_* names curl's Schannel build prints for a security status; any other is
+    // "Unknown error", as curl's own table falls back to. A warning close_notify during the handshake
+    // is SEC_I_CONTEXT_EXPIRED (STD-340, measured with curl 8.23.0).
     private static readonly FrozenDictionary<int, string> SecurityStatusNames = new Dictionary<int, string>
     {
+        [0x00090317] = "SEC_I_CONTEXT_EXPIRED",
         [unchecked((int)0x80090300)] = "SEC_E_INSUFFICIENT_MEMORY",
         [unchecked((int)0x80090301)] = "SEC_E_INVALID_HANDLE",
         [unchecked((int)0x80090302)] = "SEC_E_UNSUPPORTED_FUNCTION",
@@ -615,8 +617,8 @@ internal static class TlsFailureMessages
         {
             SecEIllegalMessage => SchannelFatalAlertReceived,
             SecEUntrustedRoot => SchannelUntrustedRoot,
-            SecEWrongPrincipal => $"schannel: SNI or certificate check failed: {name} (0x{code:X8}) - {securityStatus.Message}",
-            _ => $"schannel: next InitializeSecurityContext failed: {name} (0x{code:X8}) - {securityStatus.Message}",
+            SecEWrongPrincipal => $"schannel: SNI or certificate check failed: {name} (0x{code:x8}) - {securityStatus.Message}",
+            _ => $"schannel: next InitializeSecurityContext failed: {name} (0x{code:x8}) - {securityStatus.Message}",
         };
     }
 

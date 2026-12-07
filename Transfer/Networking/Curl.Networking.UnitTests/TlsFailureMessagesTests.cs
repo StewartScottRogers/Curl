@@ -191,9 +191,9 @@ public sealed partial class TlsFailureMessagesTests
 
         Diagnostics.Act("message", message);
         Diagnostics.Assert(
-            "message", "schannel: next InitializeSecurityContext failed: Unknown error (0x8009035D) - Some status.", message);
+            "message", "schannel: next InitializeSecurityContext failed: Unknown error (0x8009035d) - Some status.", message);
 
-        Assert.AreEqual("schannel: next InitializeSecurityContext failed: Unknown error (0x8009035D) - Some status.", message);
+        Assert.AreEqual("schannel: next InitializeSecurityContext failed: Unknown error (0x8009035d) - Some status.", message);
     }
 
     [TestMethod]
