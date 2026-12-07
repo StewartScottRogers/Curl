@@ -37,3 +37,4 @@ Where to start: `Security/Authentication/Curl.Authentication.UnitLibrary/Routing
 ## Log
 
 - 2026-12-07: Created.
+- 2026-12-07: Backlog -> Doing. Criteria at claim: 74675c98 12ddcfcd 8004b919 1109f991 b3e3210a efc6e1b7.
