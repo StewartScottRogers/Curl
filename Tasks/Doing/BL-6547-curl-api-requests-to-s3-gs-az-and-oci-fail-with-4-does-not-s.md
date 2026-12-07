@@ -38,3 +38,4 @@ Decide (ADR-1557 amendment, "Decided by Claude under Stewart's delegation") how 
 ## Log
 
 - 2026-12-07: Created.
+- 2026-12-07: Backlog -> Doing. Criteria at claim: 22cb038b 7df5cf6f 57e1ff07 ec42a88f b3e3210a b8c00cc2 f95d8a62.
