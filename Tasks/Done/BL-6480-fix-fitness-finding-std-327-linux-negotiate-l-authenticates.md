@@ -5,11 +5,11 @@ priority: High
 assignee: Claude
 pipeline: feature
 depends-on: []
-touches: [Transfer/Core/Curl.Core.UnitLibrary/RedirectFollower.cs, Security/Authentication/Curl.Authentication.UnitLibrary/NegotiateHttpAuthenticator.cs, Security/Authentication/Curl.Authentication.UnitLibrary/HandBuiltKerberosSecurityContext.cs, Transfer/Core/Curl.Core.UnitTests/FitnessStd327Tests.cs]
+touches: [Transfer/Core/Curl.Core.UnitLibrary/RedirectFollower.cs, Security/Authentication/Curl.Authentication.UnitLibrary/NegotiateHttpAuthenticator.cs, Security/Authentication/Curl.Authentication.UnitLibrary/HandBuiltKerberosSecurityContext.cs, Transfer/Core/Curl.Core.UnitTests/FitnessStd327Tests.cs, Original/Protocols/Http/Curl.Original.Protocol.Http.UnitTests/HttpProtocolHandlerTests.NegotiateWithheldHop.cs]
 model: opus
 requirement: none
 created: 2026-12-07
-completed:
+completed: 2026-12-07
 ---
 # BL-6480 — Fix fitness finding STD-327: Linux `--negotiate -L` authenticates to a redirect target on another host or port, and with `--delegation always` forwards the user's TGT there
 
@@ -46,13 +46,54 @@ The finding, verbatim:
 The `touches` above are the review's "Likely location" files (checked to exist) plus a new test file; widen them as the lane rules allow when the real cause sits elsewhere.
 ## Acceptance criteria
 
-- [ ] repros (1)–(4) print `need auth 401` (or the `/plain` body for (4)) and mock B logs only requests without `Authorization`; with `--location-trusted`, (1) still prints `got-auth 200`.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Transfer/Core/Curl.Core.UnitTests/FitnessStd327Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] repros (1)–(4) print `need auth 401` (or the `/plain` body for (4)) and mock B logs only requests without `Authorization`; with `--location-trusted`, (1) still prints `got-auth 200`.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Transfer/Core/Curl.Core.UnitTests/FitnessStd327Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 ## Notes
+
+- **Cause.** `RedirectFollower` withheld only the transfer's *credentials* from a hop to another
+  scheme, host or port (no `-u`, bearer, signature, kept Digest, `-H Authorization/Cookie`), but
+  left the hop's `AuthSchemes` (`--negotiate`) in place. Negotiate needs no credential: when it is
+  the one scheme allowed, `RankedHttpAuthenticator` makes a token before any challenge from the
+  ambient Kerberos ccache (GSS) or SSPI, credential or not, so the hop to `evil.test.local` got a
+  fresh AP-REQ (with `--delegation always`, the forwarded TGT). The picked scheme itself was not the
+  carrier: `AllowedSchemesOf` already ignores a picked Negotiate/NTLM.
+- **Fix.** `RedirectFollower.HopHttp`: a hop that may not be sent credentials and whose own URL (or
+  per-hop netrc lookup) brings none now also gets `AuthSchemes = None` and `AuthSchemePicked = None`
+  (`WithoutServerAuthentication`), as curl's `Curl_auth_allowed_to_host` sends no server
+  authentication at all after such a redirect. That also covers the Windows ambient paths: SSPI
+  Negotiate, and NTLM from the default Windows credentials (`StartsWithAnEmptyUser` needs NTLM the
+  one scheme allowed). `--location-trusted`, a hop back to the first origin, and a hop whose URL
+  carries its own `user:password` keep the schemes.
+- **Measured / what stood in for what.** No KDC and no domain here, so the live repro was replaced
+  by two layers of unit tests, joined at `HttpRequestOptions`:
+  `Transfer/Core/Curl.Core.UnitTests/FitnessStd327Tests.cs` drives the real `RedirectFollower` with a
+  recording handler over the review's URLs - (1) other host and port, (3) same host other port,
+  (4) `/plain` on another host, plus another scheme - and pins that hop 2 is handed no scheme, no
+  picked scheme and no credential; with `--location-trusted` (the control) it keeps Negotiate and
+  the `-u :` credential; same origin, URL-borne credentials and a hop back to the first origin keep
+  them too; NTLM without credentials is stripped. `HttpProtocolHandlerTests.NegotiateWithheldHop.cs`
+  drives the real `HttpProtocolHandler` + `RankedHttpAuthenticator` + `NegotiateHttpAuthenticator`
+  over a scripted connection with a `ScriptedTokenSource` standing in for the KDC/ccache: a hop
+  carrying what `RedirectFollower` now hands it, with and without `--delegation always` (2), asks
+  for **no** security context, writes a request with no `Authorization` (mock B's log), and ends on
+  the Negotiate 401 with body `need auth`, exit 0; the `--location-trusted` hop sends the token,
+  made with delegation Always, and gets the 200 (`got-auth`); and a hop that still allowed
+  Negotiate without a credential (the old behaviour) sends an ambient token, which is the leak.
+- A loopback C# mock pair (A 29090, B 29091) was run against the built Windows `curl.exe` for all
+  four repros and the control: every run prints `need auth 401`, but only because this non-domain
+  PC's SSPI makes no Negotiate token for A either, so A never redirects. The live chain was **not**
+  measured on Linux with MIT Kerberos, nor with a real Windows domain; the `-v` lines of a stripped
+  hop that gets a Negotiate 401 (curl's GSS build would step a context there and print a failure
+  only when no ticket exists) were not compared with real curl.
+- Fast tests green: Curl.Core.UnitTests (2102), Curl.Original.Protocol.Http.UnitTests (3034),
+  Curl.Engine.UnitTests, Curl.Console.UnitTests, Curl.Conformance.UnitTests,
+  Curl.Conformance.LibTest.UnitTests, Curl.Api.UnitTests, Libcurl.UnitTests; `dotnet build Curl.slnx
+  -warnaserror` clean.
 
 ## Log
 
 - 2026-12-07: Created.
 - 2026-12-07: Backlog -> Doing. Criteria at claim: 5949a97c ebc0e1d1 06ae493a efc6e1b7.
+- 2026-12-07: Doing -> Done. An untrusted redirect hop gets no server authentication scheme, so --negotiate -L sends no ambient Kerberos/SSPI token (or forwarded TGT) to another origin.
