@@ -87,7 +87,7 @@ public sealed partial class HttpProtocolHandler
     /// <c>HTTP error before end of send, stop sending</c> and <c>abort upload</c>; nothing when no
     /// retry gave it up (<paramref name="retry" /> is <see langword="null" />).
     /// </summary>
-    private static void ReportHeldUploadAbandonedForAuthRetry(HttpRequestPlan plan, HttpRequestPlan? retry, HttpRequestBodyWriter upload)
+    private static void ReportHeldUploadAbandonedForAuthRetry(HttpRequestPlan plan, HttpResponseHead head, HttpRequestPlan? retry, HttpRequestBodyWriter upload)
     {
         if (retry is null)
         {
@@ -98,12 +98,24 @@ public sealed partial class HttpProtocolHandler
         long? unsent = plan.Framing.IsChunked ? null : plan.Framing.KnownLength;
         if (unsent is null or >= LeastUnsentBytesClosedFor)
         {
-            plan.Context.Events.ReportInfo(HttpConnectionInfoLines.CloseInsteadOfSending(unsent, upload.BytesSent));
+            plan.Context.Events.ReportInfo(OngoingAuthPrefixOf(plan, head) + HttpConnectionInfoLines.CloseInsteadOfSending(unsent, upload.BytesSent));
             return;
         }
 
         ReportStopBeforeEndOfSend(plan.Context.Events, upload);
     }
+
+    /// <summary>
+    /// Gives what curl 8.23.0 writes before <c>close instead of sending</c> while an authentication
+    /// is ongoing (<c>http_perhapsrewind</c>, measured, BL-6534 Notes): <c>NEGOTIATE send, </c> for a
+    /// 401 when Negotiate is allowed and offered, since curl picks it over Digest, NTLM and Basic;
+    /// nothing for any other scheme.
+    /// </summary>
+    private static string OngoingAuthPrefixOf(HttpRequestPlan plan, HttpResponseHead head) =>
+        head.StatusLine.StatusCode == 401
+            && (plan.AuthRequest.AllowedSchemes & plan.AuthSchemesOffered & HttpAuthSchemes.Negotiate) != 0
+            ? "NEGOTIATE send, "
+            : string.Empty;
 
     /// <summary>Reports <c>HTTP error before end of send, stop sending</c> and the <c>abort upload</c> line.</summary>
     private static void ReportStopBeforeEndOfSend(ITransferEvents events, HttpRequestBodyWriter upload)
