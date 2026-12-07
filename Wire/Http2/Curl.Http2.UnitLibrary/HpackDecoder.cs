@@ -12,6 +12,13 @@ public sealed class HpackDecoder
     /// <summary>The dynamic table size HTTP/2 starts with (RFC 9113 section 6.5.2).</summary>
     public const int DefaultMaximumTableSize = 4096;
 
+    /// <summary>
+    /// The longest encoded header name or value a block may carry, as nghttp2's inflater limits it
+    /// (<c>NGHTTP2_HD_MAX_NV</c>, 65536): a longer one is a compression error, which curl reports as
+    /// COMPRESSION_ERROR (BL-6517).
+    /// </summary>
+    public const int MaximumStringLength = 65536;
+
     private readonly HpackDynamicTable dynamicTable;
 
     /// <summary>The largest size a dynamic table size update may set: the local SETTINGS_HEADER_TABLE_SIZE.</summary>
@@ -68,6 +75,34 @@ public sealed class HpackDecoder
         while (position < block.Length)
         {
             fields.Add(ReadField(block, ref position));
+        }
+
+        return fields;
+    }
+
+    /// <summary>
+    /// Decodes the header fields at the start of a header block that may be cut short, as nghttp2's
+    /// inflater hands each field to its callback as soon as it is whole: reading stops at the first
+    /// field that is incomplete or invalid, and the fields before it are returned. Used for a block
+    /// the connection gave up on.
+    /// </summary>
+    /// <param name="block">The start of a header block.</param>
+    /// <returns>The whole fields the block opens with, in order.</returns>
+    public IReadOnlyList<HeaderField> DecodeWholeFields(ReadOnlySpan<byte> block)
+    {
+        var fields = new List<HeaderField>();
+        try
+        {
+            var position = 0;
+            ReadTableSizeUpdates(block, ref position);
+            while (position < block.Length)
+            {
+                fields.Add(ReadField(block, ref position));
+            }
+        }
+        catch (HpackDecodingException)
+        {
+            // The block is cut short or invalid from here on; the fields before this point stand.
         }
 
         return fields;

@@ -424,6 +424,23 @@ internal sealed class Http2StreamConnection(Http2Session session, string scheme,
     /// <param name="reset">The reset.</param>
     internal void TakeReset(Http2StreamResetException reset) => inbox.Enqueue(new ReceivedFrame(null, null, reset));
 
+    /// <summary>
+    /// Hands the stream the fields of a response head the connection failed in the middle of: curl has
+    /// written the status line and the fields before the failure, not the empty line, and then reports
+    /// <paramref name="error" /> (BL-6517, nghttp2's <c>-905</c>).
+    /// </summary>
+    /// <param name="error">The connection's failure.</param>
+    /// <param name="fieldsBeforeFailure">The whole fields decoded from the unfinished head.</param>
+    internal void TakeUnfinishedHead(Http2ProtocolException error, IReadOnlyList<HeaderField> fieldsBeforeFailure)
+    {
+        if (!isFinalHeadReceived && Http2ResponseHead.StatusOf(fieldsBeforeFailure) is { } statusCode)
+        {
+            received.Enqueue(HeadWithoutEmptyLine(statusCode, fieldsBeforeFailure));
+        }
+
+        malformedResponseFailure = ConnectionErrorOf(error);
+    }
+
     private async ValueTask StartAsync(ReadOnlyMemory<byte> head, CancellationToken cancellationToken)
     {
         try
@@ -700,11 +717,14 @@ internal sealed class Http2StreamConnection(Http2Session session, string scheme,
     /// invalid (a PUSH_PROMISE with push disabled, CGR-142, measured with curl 8.22.0, BL-3912
     /// Notes), else exit 16 saying nghttp2 shut the connection down.
     /// </summary>
-    private static HttpTransferException ConnectionErrorOf(Http2ProtocolException error) => error.InvalidFrame is { } frame
-        ? new(CurlExitCode.Http2Stream, HttpTransferMessages.Http2PushPromiseReceivedWithPushDisabled(frame.StreamId, frame.Payload.Length, frame.HasFlag(Http2FrameFlags.EndHeaders)))
-        : new(CurlExitCode.Http2, IsCallbackFailure(error)
+    private static HttpTransferException ConnectionErrorOf(Http2ProtocolException error) => error switch
+    {
+        { InvalidFrame: { } frame } => new(CurlExitCode.Http2Stream, HttpTransferMessages.Http2PushPromiseReceivedWithPushDisabled(frame.StreamId, frame.Payload.Length, frame.HasFlag(Http2FrameFlags.EndHeaders))),
+        { ReceiveError: not Http2ReceiveError.None } => new(CurlExitCode.RecvError, HttpTransferMessages.Http2ReceiveFailed(error.ReceiveError)),
+        _ => new(CurlExitCode.Http2, IsCallbackFailure(error)
             ? HttpTransferMessages.Http2RecvCallbackFailed
-            : HttpTransferMessages.Http2ShutsDownConnection(error.ErrorCode));
+            : HttpTransferMessages.Http2ShutsDownConnection(error.ErrorCode)),
+    };
 
     /// <summary>
     /// Tells whether nghttp2 fails its receive callback for the error: a flow control violation or an invalid

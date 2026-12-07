@@ -161,4 +161,33 @@ public sealed class QpackPrimitivesTests
         Diagnostics.Act("exception", failure.GetType().Name);
         Diagnostics.Assert("exception", nameof(QpackIncompleteInstructionException), failure.GetType().Name);
     }
+
+    [TestMethod]
+    [DataRow("03 616263", "abc", DisplayName = "a 3-byte literal within 8 characters")]
+    [DataRow("83 18c63f", "aaaa", DisplayName = "a 3-byte Huffman literal estimated at 4 characters within 8")]
+    public void ReadFieldString_WithinTheLimit_ReadsTheLiteral(string hex, string expected)
+    {
+        var position = 0;
+        Diagnostics.Arrange("input", hex);
+
+        var read = QpackPrimitives.ReadFieldString(FromHex(hex), ref position, 7, QpackErrorCode.DecompressionFailed, 8);
+
+        Diagnostics.Assert("read", expected, read);
+        Assert.AreEqual(expected, read);
+    }
+
+    [TestMethod]
+    [DataRow("09", DisplayName = "a 9-byte literal over 8 characters")]
+    [DataRow("86", DisplayName = "a 6-byte Huffman literal estimated at 9 characters over 8")]
+    public void ReadFieldString_OverTheLimit_FailsAsFieldTooLargeBeforeReadingTheBytes(string hex)
+    {
+        var position = 0;
+        Diagnostics.Arrange("input", hex);
+
+        var failure = Assert.ThrowsExactly<QpackException>(
+            () => QpackPrimitives.ReadFieldString(FromHex(hex), ref position, 7, QpackErrorCode.DecompressionFailed, 8));
+
+        Diagnostics.Act("field too large", failure.IsFieldTooLarge);
+        Assert.IsTrue(failure.IsFieldTooLarge);
+    }
 }

@@ -558,6 +558,10 @@ internal sealed class Http3StreamConnection(Http3Session session, string scheme,
         {
             return request!.DecodeFieldSection(frame);
         }
+        catch (QpackException error) when (error.IsFieldTooLarge)
+        {
+            throw new HttpTransferException(CurlExitCode.RecvError, HttpTransferMessages.Http3HeaderTooLarge);
+        }
         catch (QpackException)
         {
             throw ReadStreamFailed("ERR_QPACK_DECOMPRESSION_FAILED");

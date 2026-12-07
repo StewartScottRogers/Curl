@@ -19,6 +19,12 @@ public sealed class QpackException : Exception
     }
 
     /// <summary>
+    /// Gets a value indicating whether the input broke no rule of RFC 9204 but held a field name or value
+    /// longer than nghttp3 reads (<c>NGHTTP3_ERR_QPACK_HEADER_TOO_LARGE</c>).
+    /// </summary>
+    public bool IsFieldTooLarge { get; init; }
+
+    /// <summary>
     /// Gets the connection error the input calls for.
     /// </summary>
     public QpackErrorCode ErrorCode { get; }

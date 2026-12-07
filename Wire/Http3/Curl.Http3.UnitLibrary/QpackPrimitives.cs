@@ -135,6 +135,33 @@ internal static class QpackPrimitives
     }
 
     /// <summary>
+    /// Reads a field line's string literal as <see cref="ReadString" /> does, after checking its length
+    /// against nghttp3's limit for a field name or value: a literal longer than <paramref name="maximumLength" />
+    /// characters, or a Huffman-coded one whose length times 8 over 5 - nghttp3's estimate of its decoded
+    /// length - is, fails with <see cref="QpackException.IsFieldTooLarge" />, before its bytes arrive.
+    /// </summary>
+    /// <param name="input">The field lines.</param>
+    /// <param name="position">Where the literal starts; on return, where it ended.</param>
+    /// <param name="prefixBits">The length's prefix size N, 3 to 7.</param>
+    /// <param name="error">The connection error an invalid literal calls for.</param>
+    /// <param name="maximumLength">The longest name or value, in characters.</param>
+    /// <returns>The string; each character is one byte.</returns>
+    /// <exception cref="QpackIncompleteInstructionException">The input ends inside the literal.</exception>
+    /// <exception cref="QpackException">The literal is too large, or its Huffman coding is invalid.</exception>
+    public static string ReadFieldString(ReadOnlySpan<byte> input, ref int position, int prefixBits, QpackErrorCode error, int maximumLength)
+    {
+        var lengthPosition = position;
+        var isHuffmanCoded = (PeekByte(input, lengthPosition) & (1 << prefixBits)) != 0;
+        var length = ReadInteger(input, ref lengthPosition, prefixBits, error);
+        if (length > maximumLength || (isHuffmanCoded && length * 8 / 5 > maximumLength))
+        {
+            throw new QpackException(error, $"a field string of {length} bytes is longer than {maximumLength} characters") { IsFieldTooLarge = true };
+        }
+
+        return ReadString(input, ref position, prefixBits, error);
+    }
+
+    /// <summary>
     /// Gets the byte at <paramref name="position" /> without moving past it.
     /// </summary>
     /// <param name="input">The instructions or field lines.</param>

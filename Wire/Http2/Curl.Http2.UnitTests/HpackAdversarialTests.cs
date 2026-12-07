@@ -427,6 +427,31 @@ public sealed class HpackAdversarialTests
         }
     }
 
+    [TestMethod]
+    public void Decode_StringOf65537EncodedBytes_RefusesAsStringTooLong()
+    {
+        // A literal field with the new name "a" and a value length of 65537 (7-bit prefix 127 + 65410 as 82 FF 03).
+        AssertDecodeRefused("00 01 61 7F 82 FF 03" + string.Concat(Enumerable.Repeat(" 61", 65537)), HpackDecodingError.StringTooLong);
+    }
+
+    [TestMethod]
+    public void DecodeWholeFields_BlockCutShortInTheSecondField_GivesTheFirstField()
+    {
+        var fields = new HpackDecoder().DecodeWholeFields(FromHex("88 00 7F"));
+
+        TestDiagnostics.For(TestContext).Act("fields", string.Join(", ", fields.Select(field => $"{field.Name}={field.Value}")));
+        Assert.HasCount(1, fields);
+        Assert.AreEqual(":status", fields[0].Name);
+    }
+
+    [TestMethod]
+    public void DecodeWholeFields_CompleteBlock_GivesEveryField()
+    {
+        var fields = new HpackDecoder().DecodeWholeFields(FromHex("88 82"));
+
+        Assert.HasCount(2, fields);
+    }
+
     private void AssertDecodeRefused(string hex, HpackDecodingError expected)
     {
         var diagnostics = TestDiagnostics.For(TestContext);

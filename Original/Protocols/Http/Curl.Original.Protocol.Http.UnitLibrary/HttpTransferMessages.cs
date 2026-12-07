@@ -132,6 +132,28 @@ internal static class HttpTransferMessages
     internal const string Http2RecvCallbackFailed = "nghttp2 recv error -902: The user callback function failed";
 
     /// <summary>
+    /// Gives the exit 56 message for a peer that floods the HTTP/2 session, as curl 8.23.0 words
+    /// nghttp2's receive error: <c>nghttp2 recv error -904: Flooding was detected in this HTTP/2
+    /// session, and it must be closed</c>, or <c>-905: Too many CONTINUATION frames following a
+    /// HEADER frame</c>. The numbers are nghttp2's <c>NGHTTP2_ERR_FLOODED</c> and
+    /// <c>NGHTTP2_ERR_TOO_MANY_CONTINUATIONS</c> and the texts its <c>nghttp2_strerror</c>
+    /// (nghttp2 1.71 <c>nghttp2_helper.c</c>; curl 8.23.0 <c>http2.c</c> h2_process_pending_input, BL-6517).
+    /// </summary>
+    /// <param name="error">The receive error, not <see cref="Curl.Http2.Http2ReceiveError.None" />.</param>
+    /// <returns>The message.</returns>
+    internal static string Http2ReceiveFailed(Curl.Http2.Http2ReceiveError error) => error == Curl.Http2.Http2ReceiveError.Flooded
+        ? "nghttp2 recv error -904: Flooding was detected in this HTTP/2 session, and it must be closed"
+        : "nghttp2 recv error -905: Too many CONTINUATION frames following a HEADER frame";
+
+    /// <summary>
+    /// The exit 56 message for an HTTP/3 field section whose header name or value is longer than
+    /// nghttp3 allows: nghttp3 fails the read, curl closes the QUIC connection, and the error its
+    /// closing connection then reports is the one curl 8.23.0 prints (BL-6517; inferred from
+    /// <c>cf-ngtcp2-cmn.c</c>, the review quotes only its ending <c>ERR_CLOSING</c>).
+    /// </summary>
+    internal const string Http3HeaderTooLarge = "ngtcp2_conn_writev_stream returned error: ERR_CLOSING";
+
+    /// <summary>
     /// The exit 16 message for an HTTP/2 connection the peer closed before a response head
     /// arrived (measured, BL-658 Notes).
     /// </summary>

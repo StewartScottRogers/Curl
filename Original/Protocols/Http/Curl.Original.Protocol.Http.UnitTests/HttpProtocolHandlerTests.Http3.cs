@@ -606,6 +606,55 @@ public sealed partial class HttpProtocolHandlerTests
         Assert.AreEqual($"nghttp3_conn_read_stream returned error: {errorName}", result.ErrorMessage);
     }
 
+    /// <summary>
+    /// BL-6517 (fitness finding STD-362): nghttp3 refuses a field name over 256 characters or a value over
+    /// 65536, or a Huffman-coded one whose length times 8 over 5 is over that, and curl 8.23.0 then ends
+    /// with exit 56 and the closing connection's error.
+    /// </summary>
+    [TestMethod]
+    [DataRow(300, 0x00, 1, DisplayName = "a 300-byte name")]
+    [DataRow(1, 0x00, 70000, DisplayName = "a 70000-byte value")]
+    [DataRow(1, 0x80, 50000, DisplayName = "a 50000-byte Huffman-coded value, estimated at 80000")]
+    public async Task ExecuteAsync_Http3FieldNameOrValueTooLarge_FailsWithExit56AndTheClosingConnectionsError(int nameLength, int valueFlag, int valueLength)
+    {
+        List<byte> section = [0x00, 0x00, .. QpackLiteralLength(0x20, 3, nameLength), .. Enumerable.Repeat((byte)'n', nameLength)];
+        section.AddRange(QpackLiteralLength(valueFlag, 7, valueLength));
+        section.AddRange(Enumerable.Repeat((byte)'v', valueLength));
+        FakeMultiplexedStream stream = new(0, new Http3HeadersFrame(section.ToArray()).ToBytes());
+
+        Diagnostics.Arrange("url", "https://example.com/");
+        Diagnostics.Arrange("name and value lengths", $"{nameLength}, {valueLength}");
+        TransferResult result = await Handler(QuicConnector(new FakeMultiplexedConnection(stream)))
+            .ExecuteAsync(Http3Context("https://example.com/", new MemoryStream()));
+
+        WriteResult(result);
+        Diagnostics.Assert("exit code", CurlExitCode.RecvError, result.ExitCode);
+        Assert.AreEqual(CurlExitCode.RecvError, result.ExitCode);
+        Diagnostics.Assert("error text", "ngtcp2_conn_writev_stream returned error: ERR_CLOSING", result.ErrorMessage);
+        Assert.AreEqual("ngtcp2_conn_writev_stream returned error: ERR_CLOSING", result.ErrorMessage);
+    }
+
+    /// <summary>Writes a QPACK string length of <paramref name="value" /> with an N-bit prefix, <paramref name="flags" /> above it.</summary>
+    private static byte[] QpackLiteralLength(int flags, int prefixBits, int value)
+    {
+        int prefixLimit = (1 << prefixBits) - 1;
+        if (value < prefixLimit)
+        {
+            return [(byte)(flags | value)];
+        }
+
+        List<byte> bytes = [(byte)(flags | prefixLimit)];
+        int remainder = value - prefixLimit;
+        while (remainder >= 0x80)
+        {
+            bytes.Add((byte)((remainder & 0x7F) | 0x80));
+            remainder >>= 7;
+        }
+
+        bytes.Add((byte)remainder);
+        return [.. bytes];
+    }
+
     [TestMethod]
     public async Task ExecuteAsync_Http3ConnectionLostWhileReading_FailsWithTheConnectionsExitAndMessage()
     {

@@ -585,6 +585,11 @@ internal sealed class Http2Session : IHttpStreamSession, IConnectionSession
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
             connectionFailure = ExceptionDispatchInfo.Capture(exception);
+            if (HandsUnfinishedHeadToReceiver(exception, receiver))
+            {
+                return;
+            }
+
             throw;
         }
         finally
@@ -606,6 +611,24 @@ internal sealed class Http2Session : IHttpStreamSession, IConnectionSession
         }
 
         Route(frame, fields);
+    }
+
+    /// <summary>
+    /// For a header block the connection gave up on - too many CONTINUATION frames - gives the stream it
+    /// belongs to the fields decoded before the failure, as nghttp2 has handed them to curl's callbacks
+    /// by then (BL-6517), and tells whether that stream is <paramref name="receiver" />: its read then
+    /// returns, and its next read reports the failure after the head.
+    /// </summary>
+    private bool HandsUnfinishedHeadToReceiver(Exception exception, Http2StreamConnection? receiver)
+    {
+        if (exception is not Http2ProtocolException { UnfinishedHeaderBlock.IsEmpty: false } error
+            || !openStreams.TryGetValue(error.UnfinishedHeaderBlockStreamId, out Http2StreamConnection? owner))
+        {
+            return false;
+        }
+
+        owner.TakeUnfinishedHead(error, decoder.DecodeWholeFields(error.UnfinishedHeaderBlock.Span));
+        return owner == receiver;
     }
 
     /// <summary>
