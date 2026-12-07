@@ -51,7 +51,7 @@ Measured (C:\Windows\System32\curl.exe 8.23.0, direct and `-x https://` with `--
 
 Tests: `FitnessStd331Tests` (table, exit codes, provider end to end for both builds), `Tls12/Tls13ClientConnectionTests` (the two flags). Measure-CodeQuality for Curl.Tls.UnitLibrary and Curl.Networking.UnitLibrary: 0 failing members.
 
-Not measured: alerts under a TLS 1.0/1.1 ceiling; fatal alert 112; the auto-client-certificate real-server repro of the finding (needs a CERT_REQUIRED TLS server; the alert-48 path it ends in is the one fixed). Found and filed as BL-6536: an `ech_required` alert with no `--ech` ends in a null reference (pre-existing). BL-6495 (STD-340) is partly fixed: the hand-built path prints lower-case hex and names SEC_I_CONTEXT_EXPIRED; the SslStream path (`-k`, system store: `{code:X8}` in `SchannelStatusReadFailure`/`SchannelSecurityStatusFailure`, and the missing 0x00090317 name) is untouched.
+Not measured: alerts under a TLS 1.0/1.1 ceiling; fatal alert 112; the auto-client-certificate real-server repro of the finding (needs a CERT_REQUIRED TLS server; the alert-48 path it ends in is the one fixed). Found and filed as BL-6537: an `ech_required` alert with no `--ech` ends in a null reference (pre-existing). BL-6495 (STD-340) is partly fixed: the hand-built path prints lower-case hex and names SEC_I_CONTEXT_EXPIRED; the SslStream path (`-k`, system store: `{code:X8}` in `SchannelStatusReadFailure`/`SchannelSecurityStatusFailure`, and the missing 0x00090317 name) is untouched.
 
 ## Log
 
