@@ -16,14 +16,14 @@ public sealed partial class HttpProtocolHandler
     /// curl 8.21.0 (ADR-0181, ADR-0227).
     /// </summary>
     /// <exception cref="HttpTransferException">The authenticator fails the transfer (<see cref="HttpAuthenticationFailedException" />).</exception>
-    private ValueTask<string?> RetryAuthorizationAsync(HttpRequestPlan plan, HttpAuthRequest request, HttpResponseHead head, CancellationToken cancellationToken) =>
-        RepeatsKeptDigestAnswer(plan, head)
+    private ValueTask<string?> RetryAuthorizationAsync(HttpRequestPlan plan, HttpAuthRequest request, HttpResponseHead head, bool bodyUnread, CancellationToken cancellationToken) =>
+        RepeatsKeptDigestAnswer(plan, head, bodyUnread)
             ? ValueTask.FromResult<string?>(Authenticator.RepeatAuthorization(request, plan.Authorization!))
             : AnswerChallengesAsync(
                 request,
                 plan.Authorization,
                 plan.AuthorizationAnswersChallenge,
-                MayRetry(plan, head, 401) ? ValuesOf(head, "WWW-Authenticate") : [],
+                MayRetry(plan, head, 401, bodyUnread) ? ValuesOf(head, "WWW-Authenticate") : [],
                 cancellationToken);
 
     /// <summary>
@@ -37,10 +37,10 @@ public sealed partial class HttpProtocolHandler
     /// ends the transfer (upstream test2027 and test2030, BL-2745, BL-2823, ADR-0700, ADR-0709). Otherwise
     /// <c>pickoneauth</c> cleared <c>avail</c>, so the 401 ends the transfer (upstream test2024).
     /// </summary>
-    private static bool RepeatsKeptDigestAnswer(HttpRequestPlan plan, HttpResponseHead head) =>
+    private static bool RepeatsKeptDigestAnswer(HttpRequestPlan plan, HttpResponseHead head, bool bodyUnread) =>
         plan.AuthorizationAnswersKeptDigestChallenges
             && plan.Options.DigestStaysAvailable
-            && MayRetry(plan, head, 401)
+            && MayRetry(plan, head, 401, bodyUnread)
             && ValuesOf(head, "WWW-Authenticate").Any(challenge => SchemeOfAuthorization(challenge) == HttpAuthSchemes.Digest);
 
     /// <summary>
@@ -54,7 +54,7 @@ public sealed partial class HttpProtocolHandler
     /// the way out (measured, BL-848 Notes).
     /// </summary>
     /// <exception cref="HttpTransferException">The authenticator fails the transfer (<see cref="HttpAuthenticationFailedException" />) while Negotiate is picked.</exception>
-    private async ValueTask<HttpRequestPlan?> RetryWithAuthorizationAsync(HttpRequestPlan plan, HttpResponseHead head, CancellationToken cancellationToken)
+    private async ValueTask<HttpRequestPlan?> RetryWithAuthorizationAsync(HttpRequestPlan plan, HttpResponseHead head, bool bodyUnread, CancellationToken cancellationToken)
     {
         if (ClosesWhileNegotiatingNtlm(plan, head))
         {
@@ -72,7 +72,7 @@ public sealed partial class HttpProtocolHandler
         string? authorization;
         try
         {
-            authorization = await RetryAuthorizationAsync(plan, request, head, cancellationToken).ConfigureAwait(false);
+            authorization = await RetryAuthorizationAsync(plan, request, head, bodyUnread, cancellationToken).ConfigureAwait(false);
         }
         catch (HttpTransferException failure) when (!picksNegotiate)
         {
@@ -167,8 +167,8 @@ public sealed partial class HttpProtocolHandler
     /// <c>Proxy-Authenticate</c> challenges and the proxy's request (ADR-0239).
     /// </summary>
     /// <exception cref="HttpTransferException">The authenticator fails the transfer (<see cref="HttpAuthenticationFailedException" />).</exception>
-    private ValueTask<string?> RetryProxyAuthorizationAsync(HttpRequestPlan plan, HttpResponseHead head, CancellationToken cancellationToken) =>
-        plan.ProxyAuthRequest is { } proxyRequest && MayRetry(plan, head, 407)
+    private ValueTask<string?> RetryProxyAuthorizationAsync(HttpRequestPlan plan, HttpResponseHead head, bool bodyUnread, CancellationToken cancellationToken) =>
+        plan.ProxyAuthRequest is { } proxyRequest && MayRetry(plan, head, 407, bodyUnread)
             ? AnswerChallengesAsync(proxyRequest, plan.ProxyAuthorization, plan.ProxyAuthorizationAnswersChallenge, ValuesOf(head, "Proxy-Authenticate"), cancellationToken)
             : ValueTask.FromResult<string?>(null);
 
