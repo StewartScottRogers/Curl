@@ -17,7 +17,7 @@ namespace Curl.Networking;
 /// <remarks>
 /// The tunnel has one peer, so every datagram is sent to it whatever destination is given and
 /// arrives from <see cref="ServerEndPoint" />. Sends are serialised, so two capsules never
-/// interleave on the stream. A tunnel the proxy closes fails the receive with a
+/// interleave on the stream. A tunnel the proxy closes or resets fails the receive with a
 /// <see cref="SocketException" /> for <see cref="SocketError.ConnectionReset" />, as a UDP
 /// socket whose peer is gone fails it. Disposing the channel disposes the connection.
 /// </remarks>
@@ -245,12 +245,25 @@ internal sealed class CapsuleDatagramChannel(IConnection connection, EndPoint se
             Array.Resize(ref _received, _received.Length * 2);
         }
 
-        var read = await connection.ReadAsync(_received.AsMemory(_receivedCount), cancellationToken).ConfigureAwait(false);
+        var read = await ReadFromTunnelAsync(cancellationToken).ConfigureAwait(false);
         if (read == 0)
         {
             throw new SocketException((int)SocketError.ConnectionReset);
         }
 
         _receivedCount += read;
+    }
+
+    // A TCP reset or abort of the tunnel surfaces as an IOException; report it as the SocketException a FIN gives (EXT-166, BL-6523).
+    private async ValueTask<int> ReadFromTunnelAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await connection.ReadAsync(_received.AsMemory(_receivedCount), cancellationToken).ConfigureAwait(false);
+        }
+        catch (IOException exception)
+        {
+            throw new SocketException((int)SocketError.ConnectionReset, exception.Message);
+        }
     }
 }

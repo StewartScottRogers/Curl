@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Networking/Curl.Networking.UnitLibrary/CapsuleDatagramChannel.cs, Extended/Protocols/Coap/Curl.Extended.Protocol.Coap.UnitLibrary/Client/CoapExchange.cs, Transfer/Networking/Curl.Networking.UnitTests/FitnessExt166Tests.cs]
 requirement: none
 created: 2026-12-07
-completed:
+completed: 2026-12-07
 ---
 # BL-6523 — Fix fitness finding EXT-166: when a CONNECT-UDP proxy resets the tunnel, coap and dns exit 2 and print no `-w` output
 
@@ -39,13 +39,22 @@ The finding, verbatim:
 The `touches` above are the review's "Likely location" files (checked to exist) plus a new test file; widen them as the lane rules allow when the real cause sits elsewhere.
 ## Acceptance criteria
 
-- [ ] both repros print `curl: (56) …` and `[56]`.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Transfer/Networking/Curl.Networking.UnitTests/FitnessExt166Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] both repros print `curl: (56) …` and `[56]`.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Transfer/Networking/Curl.Networking.UnitTests/FitnessExt166Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 ## Notes
+
+Cause: a TCP reset after the 101 makes the tunnel read throw IOException (inner SocketException ConnectionReset); CapsuleDatagramChannel.ReceiveMoreAsync mapped only a FIN (read of 0), so the IOException escaped the coap and dns clients (which catch SocketException only) as an unhandled error: exit 2, no -w.
+
+Fix: CapsuleDatagramChannel.ReadFromTunnelAsync turns an IOException from the tunnel read into SocketException(ConnectionReset), the same failure a FIN gives, once in the channel for every caller. Test: FitnessExt166Tests.
+
+Measured: with a PowerShell loopback proxy (101 then LingerState 0 reset) the Debug curl.exe prints `curl: (56) CoAP receive failed: ...` and `[56]` for coap, and `curl: (56) Recv failure: Connection was reset` and `[56]` for dns. Networking (5525), Coap (323), DnsQuery (294), WebTransport (99) fast tests pass; build -warnaserror clean; Measure-CodeQuality -Library Curl.Networking.UnitLibrary: 0 failing members.
+
+Not measured: Linux and macOS (CI). Capsule-length (BL-6524) and unknown capsule type (BL-6530) cases are untouched; only ReceiveMoreAsync's read changed.
 
 ## Log
 
 - 2026-12-07: Created.
 - 2026-12-07: Backlog -> Doing. Criteria at claim: fd09ee74 34b5aef1 06ae493a efc6e1b7.
+- 2026-12-07: Doing -> Done. Tunnel reset now maps to receive failure exit 56 with -w printed
