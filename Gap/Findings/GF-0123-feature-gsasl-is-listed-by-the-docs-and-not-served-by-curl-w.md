@@ -5,12 +5,12 @@ area: features
 platform: windows
 key: features:gsasl-missing
 severity: High
-status: closed
+status: open
 scope: target
 introduced-in:
 opened: 2026-12-03_1440
-closed: 2026-12-03_1618
-regression: false
+closed:
+regression: true
 items: [features:gsasl]
 touches: [Curl.Authentication.UnitLibrary, Curl.Authentication.UnitTests, Curl.Original.Protocol.Imap.UnitLibrary, Curl.Original.Protocol.Imap.UnitTests, Curl.Original.Protocol.Pop3.UnitLibrary, Curl.Original.Protocol.Pop3.UnitTests, Curl.Cli.UnitLibrary, Curl.Cli.UnitTests]
 task: BL-6340
@@ -36,9 +36,11 @@ Explained by ADR-0021 (SCRAM through libgsasl; Curl answers SCRAM with not built
 - 2026-12-03_1618: 0 of 1 items are gaps.
 - 2026-12-03_1909: 0 of 1 items are gaps.
 - 2026-12-03_2150: 0 of 1 items are gaps.
+- 2026-12-06_1618: 1 of 1 items are gaps.
 
 ## Log
 
 - 2026-12-03_1440: Opened by gap-features.
 - 2026-12-03_1554: Filed BL-6340.
 - 2026-12-03_1618: Closed: run 2026-12-03_1618 measured every item as match or excluded on windows.
+- 2026-12-06_1618: Reopened as a regression: run 2026-12-06_1618 measured features:gsasl as gap again on windows.

@@ -45,6 +45,7 @@ The Windows reference curl (Git for Windows, Schannel) was built without HTTP/2,
 - 2026-12-03_1618: 0 of 4 items are gaps.
 - 2026-12-03_1909: 0 of 4 items are gaps.
 - 2026-12-03_2150: 0 of 4 items are gaps.
+- 2026-12-06_1618: 0 of 4 items are gaps.
 
 ## Log
 

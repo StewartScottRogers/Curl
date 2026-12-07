@@ -5,11 +5,11 @@ area: behaviour
 platform: windows
 key: behaviour:auth-retry-not-sent-for-upload-or-form-body
 severity: High
-status: closed
+status: open
 scope: target
 introduced-in:
 opened: 2026-10-08_1640
-closed: 2026-12-03_1618
+closed:
 regression: true
 items: [behaviour:test154, behaviour:test155, behaviour:test258, behaviour:test259, behaviour:test1030, behaviour:test1071, behaviour:test1075]
 touches: [Curl.Protocol.Http.UnitLibrary, Curl.Protocol.Http.UnitTests]
@@ -62,6 +62,7 @@ In Curl.Protocol.Http.UnitLibrary, make HttpProtocolHandler.MayRetry and the upl
 - 2026-12-03_1618: 0 of 7 items are gaps.
 - 2026-12-03_1909: 0 of 7 items are gaps.
 - 2026-12-03_2150: 0 of 7 items are gaps.
+- 2026-12-06_1618: 1 of 7 items are gaps.
 
 ## Log
 
@@ -73,3 +74,4 @@ In Curl.Protocol.Http.UnitLibrary, make HttpProtocolHandler.MayRetry and the upl
 - 2026-12-03_1440: Reopened as a regression: run 2026-12-03_1440 measured behaviour:test1075 as gap again on windows.
 - 2026-12-03_1554: Filed BL-6303.
 - 2026-12-03_1618: Closed: run 2026-12-03_1618 measured every item as match or excluded on windows.
+- 2026-12-06_1618: Reopened as a regression: run 2026-12-06_1618 measured behaviour:test1075 as gap again on windows.

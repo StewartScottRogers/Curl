@@ -5,12 +5,12 @@ area: behaviour
 platform: windows
 key: behaviour:url-blank-in-host-message
 severity: Medium
-status: closed
+status: open
 scope: target
 introduced-in:
 opened: 2026-12-02_1655
-closed: 2026-12-03_1618
-regression: false
+closed:
+regression: true
 items: [behaviour:test423]
 touches: [Curl.Protocol.Abstractions.UnitLibrary, Curl.Protocol.Abstractions.UnitTests]
 task: BL-6256
@@ -37,9 +37,11 @@ In Curl.Protocol.Abstractions.UnitLibrary/CurlUrlParser.cs, stop IsMalformedInpu
 - 2026-12-03_1618: 0 of 1 items are gaps.
 - 2026-12-03_1909: 0 of 1 items are gaps.
 - 2026-12-03_2150: 0 of 1 items are gaps.
+- 2026-12-06_1618: 1 of 1 items are gaps.
 
 ## Log
 
 - 2026-12-02_1655: Opened by gap-behaviour.
 - 2026-12-02_1821: Filed BL-6256.
 - 2026-12-03_1618: Closed: run 2026-12-03_1618 measured every item as match or excluded on windows.
+- 2026-12-06_1618: Reopened as a regression: run 2026-12-06_1618 measured behaviour:test423 as gap again on windows.

@@ -5,11 +5,11 @@ area: behaviour
 platform: windows
 key: behaviour:in-process-runner-has-no-connection-pool
 severity: Critical
-status: closed
+status: open
 scope: target
 introduced-in:
 opened: 2026-10-08_1640
-closed: 2026-12-03_1618
+closed:
 regression: true
 items: [behaviour:test338, behaviour:test1421, behaviour:test1134, behaviour:test48, behaviour:test1418, behaviour:test1419, behaviour:test435, behaviour:test1074, behaviour:test1479, behaviour:test471]
 touches: [Curl.Console, Curl.Console.UnitTests, Curl.Conformance.UnitLibrary, Curl.Conformance.UnitTests]
@@ -62,6 +62,7 @@ In Curl.Console, make InProcessCurl.RunAsync create a run ConnectionCache and pa
 - 2026-12-03_1618: 0 of 10 items are gaps.
 - 2026-12-03_1909: 0 of 10 items are gaps.
 - 2026-12-03_2150: 0 of 10 items are gaps.
+- 2026-12-06_1618: 1 of 10 items are gaps.
 
 ## Log
 
@@ -73,3 +74,4 @@ In Curl.Console, make InProcessCurl.RunAsync create a run ConnectionCache and pa
 - 2026-12-03_1440: Reopened as a regression: run 2026-12-03_1440 measured behaviour:test435 as gap again on windows.
 - 2026-12-03_1554: Filed BL-6302.
 - 2026-12-03_1618: Closed: run 2026-12-03_1618 measured every item as match or excluded on windows.
+- 2026-12-06_1618: Reopened as a regression: run 2026-12-06_1618 measured behaviour:test435 as gap again on windows.

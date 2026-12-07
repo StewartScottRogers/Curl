@@ -5,11 +5,11 @@ area: behaviour
 platform: windows
 key: behaviour:progress-meter-lines-differ-from-reference
 severity: Medium
-status: closed
+status: open
 scope: target
 introduced-in:
 opened: 2026-10-13_1406
-closed: 2026-12-03_1618
+closed:
 regression: true
 items: [behaviour:test675, behaviour:test1498]
 touches: [Curl.Console, Curl.Console.UnitTests]
@@ -55,6 +55,7 @@ In Curl.Console (ProgressMeterLines and the meter's line endings), match the ref
 - 2026-12-03_1618: 0 of 2 items are gaps.
 - 2026-12-03_1909: 0 of 2 items are gaps.
 - 2026-12-03_2150: 0 of 2 items are gaps.
+- 2026-12-06_1618: 2 of 2 items are gaps.
 
 ## Log
 
@@ -64,3 +65,4 @@ In Curl.Console (ProgressMeterLines and the meter's line endings), match the ref
 - 2026-12-03_1440: Reopened as a regression: run 2026-12-03_1440 measured behaviour:test675, behaviour:test1498 as gap again on windows.
 - 2026-12-03_1554: Filed BL-6328.
 - 2026-12-03_1618: Closed: run 2026-12-03_1618 measured every item as match or excluded on windows.
+- 2026-12-06_1618: Reopened as a regression: run 2026-12-06_1618 measured behaviour:test675, behaviour:test1498 as gap again on windows.
