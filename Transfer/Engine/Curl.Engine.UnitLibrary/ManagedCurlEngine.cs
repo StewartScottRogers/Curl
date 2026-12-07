@@ -199,6 +199,7 @@ public sealed class ManagedCurlEngine : ICurlEngine
     public IMultiTransfer CreateMulti()
     {
         ManagedEngineSharedState caches = shared.WithOwnCaches();
+        caches.Connections.IdleConnectionLimit = int.MaxValue;
         ManagedMultiTransfer multi = new(shared.MultiOwners, shared.TimeProvider, SocketWaitPoller.Instance, caches.CloseIdleConnectionsAsync, caches.Connections.CloseIdleBeyondAsync, caches.DnsCache.Clear)
         {
             CloseIdleConnectionsToMakeRoom = caches.Connections.CloseIdleToMakeRoomAsync,

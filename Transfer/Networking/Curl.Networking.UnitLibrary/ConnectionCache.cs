@@ -33,6 +33,15 @@ public sealed class ConnectionCache(TimeProvider timeProvider) : IAsyncDisposabl
     /// </summary>
     internal HashSet<ConnectionPoolKey> KeysKnownNotToMultiplex { get; } = [];
 
+    /// <summary>
+    /// Gets or sets the most idle connections <see cref="PoolingConnector" /> keeps when a transfer hands one back,
+    /// across all keys: <see cref="PoolingConnector.MaximumIdleConnections" /> for a handle that pools alone, as
+    /// <c>CURLOPT_MAXCONNECTS</c>'s default does, and <see cref="int.MaxValue" /> for a multi handle's cache, whose
+    /// own size (<c>CURLMOPT_MAXCONNECTS</c>, <see cref="CloseIdleBeyondAsync" />) is the only bound, as libcurl 8.23.0's
+    /// <c>cpool_conn_now_idle</c> takes it from the multi handle and never from the easy handle (BL-6543). Read and written
+    /// under <see cref="Gate" />, or before the cache is shared.
+    /// </summary>
+    public int IdleConnectionLimit { get; set; } = PoolingConnector.MaximumIdleConnections;
     /// <summary>Gets the clock idle times are measured on.</summary>
     internal TimeProvider TimeProvider { get; } = timeProvider;
 
