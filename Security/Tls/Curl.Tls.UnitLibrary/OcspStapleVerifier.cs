@@ -6,7 +6,8 @@ namespace Curl.Tls;
 /// <summary>
 /// Checks an OCSP response (RFC 6960) for a server certificate the way curl's OpenSSL build
 /// checks a stapled one for <c>--cert-status</c>, in its order: the response parses and is
-/// <c>successful</c>; the leaf's issuer is in the server's chain; the responder's signature
+/// <c>successful</c>; the leaf's issuer, a certificate of that name whose key signed the leaf, is in the
+/// server's chain; the responder's signature
 /// verifies, and the responder is the issuer or a currently valid certificate the issuer
 /// signed with <c>id-kp-OCSPSigning</c>; a <c>SingleResponse</c> names the leaf by a SHA-1
 /// <c>CertID</c>; its status is good; and <c>thisUpdate</c> and <c>nextUpdate</c> hold at the
@@ -111,13 +112,17 @@ public static class OcspStapleVerifier
         return new OcspStapleOutcome(IsCurrent(single, now, forSchannel) ? OcspStapleStatus.Good : OcspStapleStatus.Expired);
     }
 
-    /// <summary>The certificate in the chain whose subject is the leaf's issuer; a self-signed leaf is its own.</summary>
+    /// <summary>
+    /// The certificate in the chain that issued the leaf: its subject is the leaf's issuer and its key verifies
+    /// the leaf's signature; a self-signed leaf is its own. A look-alike with the issuer's name but another key,
+    /// which a server can send beside its real chain, is passed over, so it cannot vouch for a staple it signed (STD-325).
+    /// </summary>
     private static OcspCertificateFields? FindIssuer(OcspCertificateFields leaf, IReadOnlyList<byte[]> serverCertificates)
     {
         foreach (byte[] certificate in serverCertificates)
         {
             OcspCertificateFields candidate = OcspCertificateFields.Read(certificate);
-            if (candidate.Subject.AsSpan().SequenceEqual(leaf.Issuer))
+            if (IssuedLeaf(candidate, leaf))
             {
                 return candidate;
             }
@@ -125,6 +130,11 @@ public static class OcspStapleVerifier
 
         return null;
     }
+
+    /// <summary>Whether <paramref name="candidate" /> is named as the leaf's issuer and its key signed the leaf; the check proves issuance only, so it knows every algorithm the response check might.</summary>
+    private static bool IssuedLeaf(OcspCertificateFields candidate, OcspCertificateFields leaf) =>
+        candidate.Subject.AsSpan().SequenceEqual(leaf.Issuer)
+        && Verifies(candidate.PublicKey, leaf.SignatureAlgorithm, leaf.TbsCertificate, leaf.Signature, forSchannel: false, takesMd5WithRsa: true);
 
     private static OcspSingleResponse? FindSingleResponse(OcspBasicResponse basic, OcspCertificateFields leaf, OcspCertificateFields issuer)
     {
