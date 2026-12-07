@@ -9,6 +9,7 @@
     { "key": "options:--http3-only", "platform": "windows", "reason": "decided:ADR-1282" },
     { "key": "features:HTTP3", "platform": "windows", "reason": "decided:ADR-1282" },
     { "key": "features:HTTP2", "platform": "windows", "reason": "decided:ADR-1274" },
+    { "key": "features:Unicode", "platform": "windows", "reason": "decided:ADR-1542" },
     { "key": "options:--http3", "platform": "linux", "reason": "decided:ADR-1282" },
     { "key": "options:--http3-only", "platform": "linux", "reason": "decided:ADR-1282" },
     { "key": "features:HTTP3", "platform": "linux", "reason": "decided:ADR-1282" },

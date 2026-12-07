@@ -9,9 +9,9 @@ status: closed
 scope: target
 introduced-in:
 opened: 2026-12-03_1440
-closed: 2026-12-03_1618
-regression: false
-items: [behaviour:test1041, behaviour:test1877, behaviour:test2429, behaviour:test2918, behaviour:test319, behaviour:test33]
+closed: 2026-12-06_1744
+regression: true
+items: [behaviour:test1041, behaviour:test1877, behaviour:test2429, behaviour:test2918, behaviour:test319, behaviour:test33, behaviour:test1691, behaviour:test1692, behaviour:test2582]
 touches: [Curl.Conformance.UnitLibrary, Curl.Conformance.UnitTests]
 task: BL-6333
 tasks: [BL-6333]
@@ -36,9 +36,14 @@ No change to Curl's product code: Curl already does what upstream 8.23.0's case 
 - 2026-12-03_1618: 0 of 6 items are gaps.
 - 2026-12-03_1909: 0 of 6 items are gaps.
 - 2026-12-03_2150: 0 of 6 items are gaps.
+- 2026-12-06_1618: 9 of 9 items are gaps.
+- 2026-12-06_1744: 0 of 9 items are gaps.
 
 ## Log
 
 - 2026-12-03_1440: Opened by gap-behaviour.
 - 2026-12-03_1554: Filed BL-6333.
 - 2026-12-03_1618: Closed: run 2026-12-03_1618 measured every item as match or excluded on windows.
+- 2026-12-06_1618: Added behaviour:test1691, behaviour:test1692, behaviour:test2582 from gap-behaviour.
+- 2026-12-06_1618: Reopened as a regression: run 2026-12-06_1618 measured behaviour:test1041, behaviour:test1877, behaviour:test2429, behaviour:test2918, behaviour:test319, behaviour:test33, behaviour:test1691, behaviour:test1692, behaviour:test2582 as gap again on windows.
+- 2026-12-06_1744: Closed: run 2026-12-06_1744 measured every item as match or excluded on windows.

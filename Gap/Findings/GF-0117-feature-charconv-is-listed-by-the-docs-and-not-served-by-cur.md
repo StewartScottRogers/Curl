@@ -9,8 +9,8 @@ status: closed
 scope: target
 introduced-in:
 opened: 2026-12-03_1440
-closed: 2026-12-03_1618
-regression: false
+closed: 2026-12-06_1744
+regression: true
 items: [features:CharConv]
 touches: [Curl.CharConv.UnitLibrary, Curl.CharConv.UnitTests, Curl.Cli.UnitLibrary, Curl.Cli.UnitTests]
 task: BL-6334
@@ -36,9 +36,13 @@ Explained by ADR-0021: CharConv is EBCDIC host conversion and Curl runs only on 
 - 2026-12-03_1618: 0 of 1 items are gaps.
 - 2026-12-03_1909: 0 of 1 items are gaps.
 - 2026-12-03_2150: 0 of 1 items are gaps.
+- 2026-12-06_1618: 1 of 1 items are gaps.
+- 2026-12-06_1744: 0 of 1 items are gaps.
 
 ## Log
 
 - 2026-12-03_1440: Opened by gap-features.
 - 2026-12-03_1554: Filed BL-6334.
 - 2026-12-03_1618: Closed: run 2026-12-03_1618 measured every item as match or excluded on windows.
+- 2026-12-06_1618: Reopened as a regression: run 2026-12-06_1618 measured features:CharConv as gap again on windows.
+- 2026-12-06_1744: Closed: run 2026-12-06_1744 measured every item as match or excluded on windows.

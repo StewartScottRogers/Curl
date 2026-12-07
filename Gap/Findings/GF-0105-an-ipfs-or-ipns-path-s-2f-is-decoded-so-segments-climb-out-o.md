@@ -9,8 +9,8 @@ status: closed
 scope: target
 introduced-in:
 opened: 2026-12-02_1655
-closed: 2026-12-03_1618
-regression: false
+closed: 2026-12-06_1744
+regression: true
 items: [behaviour:test1691, behaviour:test1692]
 touches: [Curl.Core.UnitLibrary, Curl.Core.UnitTests]
 task: BL-6329
@@ -37,6 +37,8 @@ In Curl.Core.UnitLibrary/IpfsGatewayRewriter.cs (TryBuildPath, PercentDecode, Tr
 - 2026-12-03_1618: 0 of 2 items are gaps.
 - 2026-12-03_1909: 0 of 2 items are gaps.
 - 2026-12-03_2150: 0 of 2 items are gaps.
+- 2026-12-06_1618: 2 of 2 items are gaps.
+- 2026-12-06_1744: 0 of 2 items are gaps.
 
 ## Log
 
@@ -44,3 +46,5 @@ In Curl.Core.UnitLibrary/IpfsGatewayRewriter.cs (TryBuildPath, PercentDecode, Tr
 - 2026-12-02_1821: Filed BL-6258.
 - 2026-12-03_1554: Filed BL-6329.
 - 2026-12-03_1618: Closed: run 2026-12-03_1618 measured every item as match or excluded on windows.
+- 2026-12-06_1618: Reopened as a regression: run 2026-12-06_1618 measured behaviour:test1691, behaviour:test1692 as gap again on windows.
+- 2026-12-06_1744: Closed: run 2026-12-06_1744 measured every item as match or excluded on windows.

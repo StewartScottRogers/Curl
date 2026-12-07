@@ -9,7 +9,7 @@ status: closed
 scope: target
 introduced-in:
 opened: 2026-10-08_1640
-closed: 2026-12-03_1618
+closed: 2026-12-06_1744
 regression: true
 items: [behaviour:test1629, behaviour:test2015]
 touches: [Curl.Cookies.UnitLibrary, Curl.Cookies.UnitTests]
@@ -62,6 +62,8 @@ In Curl.Cookies.UnitLibrary: strip a trailing dot from both the Domain attribute
 - 2026-12-03_1618: 0 of 2 items are gaps.
 - 2026-12-03_1909: 0 of 2 items are gaps.
 - 2026-12-03_2150: 0 of 2 items are gaps.
+- 2026-12-06_1618: 1 of 2 items are gaps.
+- 2026-12-06_1744: 0 of 2 items are gaps.
 
 ## Log
 
@@ -71,3 +73,5 @@ In Curl.Cookies.UnitLibrary: strip a trailing dot from both the Domain attribute
 - 2026-12-03_1440: Reopened as a regression: run 2026-12-03_1440 measured behaviour:test1629 as gap again on windows.
 - 2026-12-03_1554: Filed BL-6307.
 - 2026-12-03_1618: Closed: run 2026-12-03_1618 measured every item as match or excluded on windows.
+- 2026-12-06_1618: Reopened as a regression: run 2026-12-06_1618 measured behaviour:test1629 as gap again on windows.
+- 2026-12-06_1744: Closed: run 2026-12-06_1744 measured every item as match or excluded on windows.
