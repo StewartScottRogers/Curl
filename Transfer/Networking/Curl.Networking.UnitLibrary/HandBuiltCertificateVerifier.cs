@@ -51,6 +51,13 @@ internal sealed class HandBuiltCertificateVerifier(
     /// </summary>
     internal bool DefersRejectionUntilHandshakeEnds { get; init; }
 
+    /// <summary>
+    /// Gets the verifier's setting that refuses, in the handshake and before any chain is judged, a server that sent a certificate
+    /// signed over MD5, MD4 or MD2, as curl's Schannel build does with exit 35 whatever <c>-k</c>, <c>--cacert</c> or the revocation
+    /// options say (<see cref="SchannelBrokenDigestSignature" />; STD-326, BL-6479).
+    /// </summary>
+    internal bool RefusesBrokenDigestSignatures { get; init; }
+
     /// <summary>Gets the rejection held back by <see cref="DefersRejectionUntilHandshakeEnds" />, or <see langword="null" />.</summary>
     internal (CurlExitCode ExitCode, string Message)? DeferredRejection { get; private set; }
 
@@ -83,7 +90,9 @@ internal sealed class HandBuiltCertificateVerifier(
         var sent = LoadAll(presented.Certificates);
         try
         {
-            return Judge(sent);
+            return RefusesBrokenDigestSignatures && SchannelBrokenDigestSignature.RefusesAny(sent)
+                ? ServerCertificateVerdict.Rejected(SchannelBrokenDigestSignature.Rejection)
+                : Judge(sent);
         }
         finally
         {

@@ -83,8 +83,11 @@ internal static class TlsFailureMessages
     // What OpenSSL 3 reports when the server answers the ClientHello with bytes that are no TLS record.
     private const string OpenSslWrongVersionNumber = "error:0A00010B:SSL routines::wrong version number";
 
-    // What curl 8.22.0 Schannel reports for the same bytes (CGR-224).
-    private const string SchannelInvalidToken =
+    /// <summary>
+    /// What curl 8.22.0 Schannel reports for the same bytes (CGR-224), and what curl 8.23.0's
+    /// reports when a certificate the server sent is signed over MD5, MD4 or MD2 (STD-326, BL-6479).
+    /// </summary>
+    internal const string SchannelInvalidToken =
         "schannel: next InitializeSecurityContext failed: SEC_E_INVALID_TOKEN (0x80090308) - The token supplied to the function is invalid";
 
     // How SslStream words a first record that is no TLS record, in the message of the exception chain.
