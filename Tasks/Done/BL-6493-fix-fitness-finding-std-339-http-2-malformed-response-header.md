@@ -8,7 +8,7 @@ depends-on: []
 touches: [Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary/HttpTransferMessages.cs, Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary/Http2Session.cs, Original/Protocols/Http/Curl.Original.Protocol.Http.UnitTests/FitnessStd339Tests.cs]
 requirement: none
 created: 2026-12-07
-completed:
+completed: 2026-12-07
 ---
 # BL-6493 — Fix fitness finding STD-339: HTTP/2 malformed response headers, a Content-Length mismatch and WINDOW_UPDATE 0 exit 16 where curl 8.23.0 exits 92
 
@@ -54,3 +54,4 @@ Not verified: no live run against real curl 8.23.0 with nghttp2 (Windows curl.ex
 ## Log
 - 2026-12-07: Created.
 - 2026-12-07: Backlog -> Doing. Criteria at claim: 41787279 6474e4fe 06ae493a efc6e1b7.
+- 2026-12-07: Doing -> Done. HTTP/2 messaging violations reset the stream and exit 92 as curl 8.23.0 does; unit-tested
