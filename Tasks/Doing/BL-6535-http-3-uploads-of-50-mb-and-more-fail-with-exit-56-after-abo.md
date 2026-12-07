@@ -31,3 +31,4 @@ Found by BL-6483. Against a Kestrel HTTP/3 server on Windows (msquic), loopback,
 ## Log
 
 - 2026-12-07: Created.
+- 2026-12-07: Backlog -> Doing. Criteria at claim: 42149c36 96b8381b efc6e1b7.
