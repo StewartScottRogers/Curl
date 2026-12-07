@@ -218,16 +218,7 @@ public sealed class QuicConnection : IMultiplexedConnection, IDatagramCarryingCo
             Task next;
             lock (gate)
             {
-                ObjectDisposedException.ThrowIf(closed, this);
-                result = attempt();
-                if (result is null && failure is not null)
-                {
-                    throw isServerClose && stream.HasBeenRead
-                        ? new MultiplexedConnectionFailedException(failure.ExitCode, QuicHandshakeFailures.DrainingMessage)
-                        : failure;
-                }
-
-                next = changed.Task;
+                (result, next) = AttemptReadLocked(stream, attempt);
             }
 
             Wake();
@@ -239,6 +230,26 @@ public sealed class QuicConnection : IMultiplexedConnection, IDatagramCarryingCo
             await next.WaitAsync(cancellationToken).ConfigureAwait(false);
         }
     }
+
+    // One read attempt, called under the lock: its result and the signal to wait on, or the failure when it gave nothing.
+    private (T? Result, Task Next) AttemptReadLocked<T>(QuicStream stream, Func<T?> attempt)
+        where T : struct
+    {
+        ObjectDisposedException.ThrowIf(closed, this);
+        var result = attempt();
+        if (result is null && failure is not null)
+        {
+            throw ReadFailure(stream, failure);
+        }
+
+        return (result, changed.Task);
+    }
+
+    // curl's ERR_DRAINING when the server's CONNECTION_CLOSE ended the connection after the stream was read from, else the failure itself.
+    private MultiplexedConnectionFailedException ReadFailure(QuicStream stream, MultiplexedConnectionFailedException connectionFailure) =>
+        isServerClose && stream.HasBeenRead
+            ? new MultiplexedConnectionFailedException(connectionFailure.ExitCode, QuicHandshakeFailures.DrainingMessage)
+            : connectionFailure;
 
     /// <summary>Runs <paramref name="change" /> under the lock, then wakes the loop so what it queued goes out.</summary>
     internal void Change(Action change)

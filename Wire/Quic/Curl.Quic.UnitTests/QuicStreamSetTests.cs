@@ -52,6 +52,20 @@ public sealed class QuicStreamSetTests
     }
 
     [TestMethod]
+    public void HasBeenRead_AStreamWithNoReceivingPart_IsFalse()
+    {
+        Diagnostics.Arrange("stream", "client-opened unidirectional, so it has no receiving part");
+        QuicStreamSet set = Set();
+        QuicStream unidirectional = set.OpenUnidirectional()!;
+
+        bool hasBeenRead = unidirectional.HasBeenRead;
+
+        Diagnostics.Act("has been read", hasBeenRead);
+        Diagnostics.Assert("has been read", false, hasBeenRead);
+        Assert.IsFalse(hasBeenRead);
+    }
+
+    [TestMethod]
     public void Open_TakesTheServersLimitsForEachKindOfStream()
     {
         Diagnostics.Arrange("server stream-data limits (bidi remote, uni)", "10, 30");

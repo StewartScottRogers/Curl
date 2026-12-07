@@ -8,7 +8,7 @@ depends-on: []
 touches: [Wire/Quic/Curl.Quic.UnitLibrary/QuicConnection.cs, Wire/Quic/Curl.Quic.UnitLibrary/QuicStream.cs, Wire/Quic/Curl.Quic.UnitTests]
 requirement: none
 created: 2026-12-07
-completed:
+completed: 2026-12-07
 ---
 # BL-6542 — Fix CI quality gates QuicConnection.WaitForReadAsync complexity and QuicStream.HasBeenRead branch coverage
 
@@ -27,13 +27,16 @@ Both arrived with BL-6492 (STD-338, commit `c7824f6d81`). Every other library me
 
 ## Acceptance criteria
 
-- [ ] `WaitForReadAsync` is split (for example the failure choice into a small synchronous helper) so `Measure-CodeQuality.ps1 -Library Curl.Quic.UnitLibrary` no longer lists it.
-- [ ] A fast unit test in `Wire/Quic/Curl.Quic.UnitTests` covers every branch of `QuicStream.HasBeenRead`, and the measure no longer lists it.
-- [ ] `Measure-CodeQuality.ps1 -Library Curl.Quic.UnitLibrary` lists no failing member, and CodeMetricsConfig.txt is unchanged.
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green for `Curl.Quic.UnitTests` and `Curl.Http3.UnitTests`.
+- [x] `WaitForReadAsync` is split (for example the failure choice into a small synchronous helper) so `Measure-CodeQuality.ps1 -Library Curl.Quic.UnitLibrary` no longer lists it.
+- [x] A fast unit test in `Wire/Quic/Curl.Quic.UnitTests` covers every branch of `QuicStream.HasBeenRead`, and the measure no longer lists it.
+- [x] `Measure-CodeQuality.ps1 -Library Curl.Quic.UnitLibrary` lists no failing member, and CodeMetricsConfig.txt is unchanged.
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green for `Curl.Quic.UnitTests` and `Curl.Http3.UnitTests`.
 
 ## Notes
+
+Split WaitForReadAsync: the locked attempt moved to AttemptReadLocked and the failure choice to ReadFailure (both private, synchronous, same behaviour). Added QuicStreamSetTests.HasBeenRead_AStreamWithNoReceivingPart_IsFalse for the untaken null-receiveCredit branch. Measure-CodeQuality -Library Curl.Quic.UnitLibrary: 0 failing members. CodeMetricsConfig.txt untouched.
 ## Log
 
 - 2026-12-07: Created.
 - 2026-12-07: Backlog -> Doing. Criteria at claim: 2f82f953 0844b296 bbabf887 9a1f59c9.
+- 2026-12-07: Doing -> Done. WaitForReadAsync split into two helpers; HasBeenRead branch tested; quality measure clean
