@@ -30,6 +30,12 @@ public sealed record HttpRequestOptions
     public IReadOnlyList<string> Headers { get; init; } = [];
 
     /// <summary>
+    /// Gets how many of the last <see cref="Headers" /> an extension's transfer hook added (ADR-1556), so the headers
+    /// <c>-H</c> gave are told from the hooks'; zero for every command line without an extension option.
+    /// </summary>
+    public int ExtensionHeaderCount { get; init; }
+
+    /// <summary>
     /// Gets the header values a <c>--digest</c> or NTLM probe, the request sent first with an
     /// empty body in place of its own, carries instead of <see cref="Headers" />, in that form;
     /// <see langword="null" />, as for every command line, when the probe carries

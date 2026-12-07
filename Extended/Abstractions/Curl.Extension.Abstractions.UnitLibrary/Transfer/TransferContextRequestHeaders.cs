@@ -16,6 +16,6 @@ public static class TransferContextRequestHeaders
         ArgumentNullException.ThrowIfNull(headers);
         return context.Http is null
             ? context
-            : new HookedTransferContext(context, context.Output, context.HeaderOutput, context.DumpHeaderOutput, context.Http with { Headers = [.. context.Http.Headers, .. headers] });
+            : new HookedTransferContext(context, context.Output, context.HeaderOutput, context.DumpHeaderOutput, context.Http.WithExtensionHeaders(headers));
     }
 }

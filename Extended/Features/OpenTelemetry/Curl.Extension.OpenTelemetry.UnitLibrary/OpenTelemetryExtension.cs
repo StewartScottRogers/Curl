@@ -21,7 +21,7 @@ public static class OpenTelemetryExtension
     /// <summary>Gets what <c>curl --extended-help</c> says about the extension.</summary>
     public static ExtensionDescription Description { get; } = new(
         "otel",
-        "Traces HTTP transfers with OpenTelemetry: sends a W3C Trace Context traceparent and exports each transfer's client span over OTLP/HTTP JSON.",
+        "Traces HTTP transfers with OpenTelemetry: sends a W3C Trace Context traceparent and exports each transfer's client span over OTLP/HTTP JSON. A cloud-storage transfer (s3, gs, az, abfs, abfss, oci) is traced too, but its signed request carries no traceparent.",
         [],
         [Option],
         new Uri("https://www.w3.org/TR/trace-context/"));

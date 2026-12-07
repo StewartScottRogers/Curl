@@ -16,12 +16,14 @@ namespace Curl.Extension.Dpop;
 /// request's method or URL (ADR-1426, ADR-1439), so each request is signed on its own; a <c>grpc</c> or <c>grpcs</c>
 /// call's proof names the HTTP <c>POST</c> that carries it. A handler that makes further requests of its own, as the gRPC
 /// one does for server reflection, signs each through the signer the hook puts on the transfer (ADR-1454): a proof naming
-/// that request replaces the transfer's. A transfer that is not HTTP runs as it would without the hook.
+/// that request replaces the transfer's. A transfer that is not HTTP runs as it would without the hook, except that the cloud-storage schemes (<c>s3</c>, <c>gs</c>, <c>az</c>, <c>abfs</c>, <c>abfss</c>, <c>oci</c>), which sign their own requests and send no custom header, fail with exit 2 naming <c>--dpop</c> (ADR-1556).
 /// </summary>
 /// <param name="keyFile">The PEM file of the private key.</param>
 internal sealed class DpopTransferHook(string keyFile) : IDpopKeySource
 {
     private const string AuthorizationPrefix = "Authorization: DPoP ";
+
+    private static readonly HashSet<string> StorageSchemes = ["s3", "gs", "az", "abfs", "abfss", "oci"];
 
     private readonly ConcurrentDictionary<string, string> _noncesByOrigin = new(StringComparer.Ordinal);
     private DpopKey? _key;
@@ -36,12 +38,19 @@ internal sealed class DpopTransferHook(string keyFile) : IDpopKeySource
             return await next(context);
         }
 
-        if (await ReadKeyAsync(context.CancellationToken) is not { } key)
+        var (key, failure) = await KeyOrFailureAsync(context);
+        if (failure is not null)
         {
-            return TransferResult.Failure(CurlExitCode.ReadError, $"Failed to read a DPoP private key from {keyFile}");
+            return failure;
         }
 
-        var body = (context.Http.Body as StreamBody)?.Content;
+        return await SendSignedAsync(key!, context, next);
+    }
+
+    /// <summary>Sends the transfer with a proof, once more with the server's new nonce when it asks and the bodies can be rewound.</summary>
+    private async ValueTask<TransferResult> SendSignedAsync(DpopKey key, ITransferContext context, Func<ITransferContext, ValueTask<TransferResult>> next)
+    {
+        var body = (context.Http!.Body as StreamBody)?.Content;
         var uploadStart = PositionOf(context.Upload);
         var bodyStart = PositionOf(body);
         var attempt = await AttemptAsync(key, context, next);
@@ -75,6 +84,23 @@ internal sealed class DpopTransferHook(string keyFile) : IDpopKeySource
         : SendsBody(context) ? "POST"
         : context.Upload is not null ? "PUT"
         : "GET");
+
+    /// <summary>Tells whether the URL's scheme builds and signs its requests from the URL alone (the cloud-storage schemes), so a proof header could not be sent (ADR-1556).</summary>
+    private static bool SignsItsOwnRequests(CurlUrl url) =>
+        StorageSchemes.Contains(url.Scheme.ToLowerInvariant());
+
+    /// <summary>Gives the key the proofs are signed with, or why the transfer cannot be signed: a scheme that signs its own requests, or a key file that cannot be read.</summary>
+    private async ValueTask<(DpopKey? Key, TransferResult? Failure)> KeyOrFailureAsync(ITransferContext context)
+    {
+        if (SignsItsOwnRequests(context.Url))
+        {
+            return (null, TransferResult.Failure(CurlExitCode.FailedInit, $"--dpop cannot be used with {context.Url.Scheme}://: that scheme signs its own requests and sends no DPoP proof."));
+        }
+
+        return await ReadKeyAsync(context.CancellationToken) is { } key
+            ? (key, null)
+            : (null, TransferResult.Failure(CurlExitCode.ReadError, $"Failed to read a DPoP private key from {keyFile}"));
+    }
 
     private static bool IsGrpc(CurlUrl url) => url.Scheme.ToLowerInvariant() is "grpc" or "grpcs";
 

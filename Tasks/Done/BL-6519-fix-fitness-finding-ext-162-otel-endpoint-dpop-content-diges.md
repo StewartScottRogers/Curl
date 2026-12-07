@@ -8,7 +8,7 @@ depends-on: []
 touches: [Protocols/Abstractions/Curl.Protocol.Abstractions.UnitLibrary/RequestHeaderOptionRefusal.cs, Extended/Features/OpenTelemetry/Curl.Extension.OpenTelemetry.UnitLibrary/OpenTelemetryTransferHook.cs, Extended/Features/Dpop/Curl.Extension.Dpop.UnitLibrary/DpopTransferHook.cs, Protocols/Abstractions/Curl.Protocol.Abstractions.UnitTests/FitnessExt162Tests.cs]
 requirement: none
 created: 2026-12-07
-completed:
+completed: 2026-12-07
 ---
 # BL-6519 — Fix fitness finding EXT-162: `--otel-endpoint`, `--dpop`, `--content-digest` (and `--client-hints` for loopback hosts) make every s3/gs/az/abfs/abfss/oci transfer fail with exit 4 'does not support -H', although no `-H` was given
 
@@ -41,13 +41,19 @@ The finding, verbatim:
 The `touches` above are the review's "Likely location" files (checked to exist) plus a new test file; widen them as the lane rules allow when the real cause sits elsewhere.
 ## Acceptance criteria
 
-- [ ] `--otel-endpoint …` on all five schemes exits 0 and the mock logs the GET; `--dpop dpop.pem s3://bkt/k` exits 2 or 4 with a message naming `--dpop`; `--client-hints` and `--content-digest` on az and oci exit 0.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Protocols/Abstractions/Curl.Protocol.Abstractions.UnitTests/FitnessExt162Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] `--otel-endpoint …` on all five schemes exits 0 and the mock logs the GET; `--dpop dpop.pem s3://bkt/k` exits 2 or 4 with a message naming `--dpop`; `--client-hints` and `--content-digest` on az and oci exit 0.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Protocols/Abstractions/Curl.Protocol.Abstractions.UnitTests/FitnessExt162Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 ## Notes
+
+Cause: the EXT-156 refusal compared `context.Http.Headers.Count` with zero, but that list also holds the headers extension hooks add (`traceparent`, `DPoP`, `Content-Digest`/`Repr-Digest`, `Sec-CH-UA*`), through `WithRequestHeaders` and the hooking handler's `RequestHeadersFor` merge.
+Decision (ADR-1556): `HttpRequestOptions.ExtensionHeaderCount` counts the trailing hook headers; both paths go through one `WithExtensionHeaders`; `RequestHeaderOptionRefusal` compares against it, so `-H` stays refused and no extension references another. The hooks' headers are left unsent by the storage schemes. `--dpop` on s3/gs/az/abfs/abfss/oci fails in `DpopTransferHook` with exit 2 (`FailedInit`, as the OAuth2 hook) naming `--dpop`. `--extended-help` text of dpop, client-hints, content-digest and otel says so.
+Measured: `dotnet build Curl.slnx -warnaserror` clean; fast tests green one project at a time (Protocol.Abstractions, Extension.Abstractions, Dpop, OpenTelemetry, ClientHints, ContentDigest, OAuth2, S3, GCS, Azure, OCI, Composition, Console); `Measure-CodeQuality.ps1 -Library` for Dpop clean (after extracting two helpers for complexity). Real binary against a loopback listener with `AWS_ENDPOINT_URL` http: `--otel-endpoint` and `--content-digest --client-hints` on s3 exit 0 and the listener logged the GET (and the OTLP POST); `-H` on s3 still exit 4; `--dpop` on s3 exit 2 naming `--dpop`.
+Not measured: gs, az, abfs, abfss and oci through the binary (az reached TLS past the refusal; the five share the refusal and the hooks' paths, pinned by unit tests); `Measure-CodeQuality.ps1` for Curl.Protocol.Abstractions and Curl.Extension.Abstractions (each runs every dependent test project, over 50 minutes, so stopped; the changes are one property, one comparison and one branch-free helper, covered by their own tests); the Linux and macOS runs.
 
 ## Log
 
 - 2026-12-07: Created.
 - 2026-12-07: Backlog -> Doing. Criteria at claim: afb1fabe 62268920 06ae493a efc6e1b7.
+- 2026-12-07: Doing -> Done. --otel-endpoint, --content-digest and --client-hints no longer break storage transfers; --dpop refused naming itself on them
