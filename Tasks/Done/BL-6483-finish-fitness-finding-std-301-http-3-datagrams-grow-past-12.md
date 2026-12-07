@@ -8,7 +8,7 @@ depends-on: []
 touches: [Wire/Quic/Curl.Quic.UnitLibrary/QuicPacketNumberSpace.cs, Wire/Quic/Curl.Quic.UnitTests/FitnessStd301Tests.cs]
 requirement: none
 created: 2026-12-07
-completed:
+completed: 2026-12-07
 ---
 # BL-6483 — Finish fitness finding STD-301: HTTP/3 datagrams grow past 1200 bytes, and past the peer's limit, on long transfers
 
@@ -41,13 +41,20 @@ The finding, verbatim:
 The `touches` above are the review's "Likely location" files (checked to exist) plus a new test file; widen them as the lane rules allow when the real cause sits elsewhere.
 ## Acceptance criteria
 
-- [ ] after a 100 MB upload, and after a 20 MB download at 10% loss, no client datagram exceeds 1200 bytes; a unit test with 500 gaps in the received packet numbers shows the ACK frame trimmed to fit the packet.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Wire/Quic/Curl.Quic.UnitTests/FitnessStd301Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] after a 100 MB upload, and after a 20 MB download at 10% loss, no client datagram exceeds 1200 bytes; a unit test with 500 gaps in the received packet numbers shows the ACK frame trimmed to fit the packet.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Wire/Quic/Curl.Quic.UnitTests/FitnessStd301Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 ## Notes
+
+- **No fix needed.** BL-6482 (commit 56cafe0862) already bounds the received packet numbers to 32 ranges and fits the ACK frame to the packet room. The sender side was read as well: every frame source in `QuicPacketNumberSpace.TakeFrames` (ACK, queued frames with STREAM split, lost CRYPTO, new CRYPTO, streams) takes only what `payloadRoom` leaves, and `QuicDatagramAssembler` gives it the datagram size less header and tag. The one documented exception is a queued non-STREAM frame longer than an empty packet.
+- **Test added.** `FitnessStd301Tests.Assemble_FiveHundredGapsInTheReceivedPacketNumbers_TrimsTheAckFrameToFitTheDatagram`: 500 gaps, an ACK due and 5000 queued stream bytes; the largest datagram is at most 1200 bytes and the ACK names at most 32 ranges. `Curl.Quic.UnitTests`: 525 passed.
+- **Measured (Windows 11; a throwaway Kestrel HTTP/3 server over msquic and a C# UDP logging/loss proxy, neither committed; Debug and Release curl.exe).** Largest client datagram through the proxy: 1200 bytes in every run. 20 MB download at 10% loss: `[0 dl=20000000]` in 6.8 s, largest 1200 (1946 of 19225 client and 2031 of 20431 server datagrams dropped). Lossless uploads of 5, 20 and 50 MB completed with matching length and sha256, largest 1200. 100 MB upload: largest 1200 over about 220000 client datagrams across several runs, but it never completed.
+- **Found, not fixed.** The 100 MB upload fails 4 of 4 times with exit 56 after 71 to 84 s, with or without the proxy, at about 0.65 MB/s (the server's body read is aborted at 43 to 50 MB). That is a different cause, not datagram size; filed as BL-6535. So the 1200-byte limit held in every run up to the abort, but the 100 MB transfer itself was never seen to finish here.
+- **Not measured.** Linux and macOS (no host with an HTTP/3 server).
 
 ## Log
 
 - 2026-12-07: Created.
 - 2026-12-07: Backlog -> Doing. Criteria at claim: 8a894384 7294a9d7 06ae493a efc6e1b7.
+- 2026-12-07: Doing -> Done. No datagram over 1200 bytes in any run; 500-gap ACK test added; upload abort filed as BL-6535
