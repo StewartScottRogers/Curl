@@ -8,9 +8,9 @@ namespace Curl.Original.Protocol.Http;
 
 /// <summary>
 /// Pins BL-5391: an HTTP/2 HEAD response that carries DATA ends at its final head with -I, and still fails without it;
-/// BL-5938: with -I, non-empty DATA also closes the connection with GOAWAY PROTOCOL_ERROR;
+/// BL-5938: with -I, non-empty DATA also resets the stream with RST_STREAM PROTOCOL_ERROR (BL-6493; curl 8.18.0 sent GOAWAY);
 /// BL-5941: with -I, the DATA frame that ends the response is reported as data received;
-/// and BL-5966: a GOAWAY PROTOCOL_ERROR the peer is no longer there to take changes neither the
+/// and BL-5966: a RST_STREAM PROTOCOL_ERROR the peer is no longer there to take changes neither the
 /// exit code nor the <c>-v</c> lines.
 /// </summary>
 [TestClass]
@@ -28,11 +28,11 @@ public sealed class Http2HeadResponseWithDataTests
     }
 
     [TestMethod]
-    public async Task ReadToEndAsync_HeadResponseWithDataWithoutIgnoresBody_FailsWithExit16()
+    public async Task ReadToEndAsync_HeadResponseWithDataWithoutIgnoresBody_FailsWithExit92()
     {
         HttpTransferException failure = await Assert.ThrowsAsync<HttpTransferException>(async () => await ExchangeAsync(ignoresBody: false, endsOnHeaders: false));
 
-        Assert.AreEqual(CurlExitCode.Http2, failure.ExitCode);
+        Assert.AreEqual(CurlExitCode.Http2Stream, failure.ExitCode);
     }
 
     [TestMethod]
@@ -82,38 +82,38 @@ public sealed class Http2HeadResponseWithDataTests
     }
 
     [TestMethod]
-    public async Task ExecuteAsync_HeadRequestWithDataAfterTheHead_ExitsZeroClosingWithGoAwayProtocolError()
+    public async Task ExecuteAsync_HeadRequestWithDataAfterTheHead_ExitsZeroResettingTheStream()
     {
         (TransferResult result, List<Http2Frame> sent, RecordingTransferEvents events) = await TransferHeadAsync("no\n"u8.ToArray());
 
         Assert.AreEqual(CurlExitCode.Ok, result.ExitCode);
-        Http2Frame goAway = sent.Single(frame => frame.Type == Http2FrameType.GoAway);
-        CollectionAssert.AreEqual(new byte[] { 0, 0, 0, 0, 0, 0, 0, 1 }, goAway.Payload.ToArray(), "Last stream 0, PROTOCOL_ERROR and no debug data.");
-        Assert.IsFalse(sent.Any(frame => frame.Type == Http2FrameType.RstStream));
-        CollectionAssert.Contains(events.Info, "nghttp2 shuts down connection with error 1: PROTOCOL_ERROR");
-        CollectionAssert.Contains(events.Info, "shutting down connection #0");
+        Http2Frame reset = sent.Single(frame => frame.Type == Http2FrameType.RstStream);
+        CollectionAssert.AreEqual(new byte[] { 0, 0, 0, 1 }, reset.Payload.ToArray(), "PROTOCOL_ERROR.");
+        Assert.AreEqual(1, reset.StreamId);
+        Assert.IsFalse(sent.Any(frame => frame.Type == Http2FrameType.GoAway && frame.Payload.Span[7] == 1), "no GOAWAY PROTOCOL_ERROR: the connection stays up");
+        CollectionAssert.Contains(events.Info, "[HTTP2] [1] received invalid frame: FRAME[DATA, len=3, eos=1, padlen=0], error -505: Protocol error");
     }
 
     [TestMethod]
-    public async Task ExecuteAsync_HeadRequestWithDataAfterTheHeadAndAGoAwayThatCannotBeSent_ExitsZeroWithTheSameLines()
+    public async Task ExecuteAsync_HeadRequestWithDataAfterTheHeadAndAResetThatCannotBeSent_ExitsZeroWithTheSameLines()
     {
-        GoAwayRefusingConnection connection = new(new ScriptedConnection(HeadThenData("no\n"u8.ToArray()), 65536));
+        FrameRefusingConnection connection = new(new ScriptedConnection(HeadThenData("no\n"u8.ToArray()), 65536), Http2FrameType.RstStream);
         RecordingTransferEvents events = new();
 
         TransferResult result = await TransferAsync(connection, events);
 
         Assert.AreEqual(CurlExitCode.Ok, result.ExitCode);
-        Assert.IsGreaterThan(0, connection.RefusedGoAwayCount);
-        int shutsDown = events.Events.IndexOf("* nghttp2 shuts down connection with error 1: PROTOCOL_ERROR");
+        Assert.IsGreaterThan(0, connection.RefusedFrameCount);
+        int invalidFrame = events.Events.IndexOf("* [HTTP2] [1] received invalid frame: FRAME[DATA, len=3, eos=1, padlen=0], error -505: Protocol error");
         CollectionAssert.AreEqual(
-            new[] { "* nghttp2 shuts down connection with error 1: PROTOCOL_ERROR", "{ ", "* shutting down connection #0" },
-            events.Events.Skip(shutsDown).ToArray());
+            new[] { "* [HTTP2] [1] received invalid frame: FRAME[DATA, len=3, eos=1, padlen=0], error -505: Protocol error", "{ " },
+            events.Events.Skip(invalidFrame).Take(2).ToArray());
     }
 
     [TestMethod]
-    public async Task ReadToEndAsync_DataPastTheLengthAndAGoAwayThatCannotBeSent_FailsWithExit16()
+    public async Task ReadToEndAsync_DataPastTheLengthAndAResetThatCannotBeSent_FailsWithExit92()
     {
-        GoAwayRefusingConnection connection = new(new ScriptedConnection(HeadThenData("hello"u8.ToArray()), 65536));
+        FrameRefusingConnection connection = new(new ScriptedConnection(HeadThenData("hello"u8.ToArray()), 65536), Http2FrameType.RstStream);
         Http2Session session = new(connection);
         Http2StreamConnection stream = (Http2StreamConnection)session.CreateStream("http", 0, false);
         await stream.WriteAsync(Encoding.Latin1.GetBytes(HeadRequest), CancellationToken.None);
@@ -125,8 +125,8 @@ public sealed class Http2HeadResponseWithDataTests
             _ = await stream.ReadAsync(new byte[256], CancellationToken.None);
         });
 
-        Assert.AreEqual(CurlExitCode.Http2, failure.ExitCode);
-        Assert.AreEqual(1, connection.RefusedGoAwayCount);
+        Assert.AreEqual(CurlExitCode.Http2Stream, failure.ExitCode);
+        Assert.AreEqual(1, connection.RefusedFrameCount);
         Assert.IsFalse(session.AcceptsNewStreams);
     }
 
@@ -148,10 +148,10 @@ public sealed class Http2HeadResponseWithDataTests
     {
         (_, _, RecordingTransferEvents events) = await TransferHeadAsync("no\n"u8.ToArray());
 
-        int shutsDown = events.Events.IndexOf("* nghttp2 shuts down connection with error 1: PROTOCOL_ERROR");
+        int invalidFrame = events.Events.IndexOf("* [HTTP2] [1] received invalid frame: FRAME[DATA, len=3, eos=1, padlen=0], error -505: Protocol error");
         CollectionAssert.AreEqual(
-            new[] { "* nghttp2 shuts down connection with error 1: PROTOCOL_ERROR", "{ ", "* shutting down connection #0" },
-            events.Events.Skip(shutsDown).ToArray());
+            new[] { "* [HTTP2] [1] received invalid frame: FRAME[DATA, len=3, eos=1, padlen=0], error -505: Protocol error", "{ " },
+            events.Events.Skip(invalidFrame).Take(2).ToArray());
     }
 
     [TestMethod]

@@ -7,29 +7,36 @@ namespace Curl.Original.Protocol.Http;
 
 /// <summary>
 /// Pins BL-5947: an HTTP/2 final head that ends the stream although its <c>content-length</c>
-/// promises a body fails with exit 16 for <c>-I -X GET</c>, as without <c>-I</c>, and succeeds
+/// promises a body fails with exit 92 for <c>-I -X GET</c>, as without <c>-I</c>, and succeeds
 /// for <c>-I</c> alone, whose HEAD request is promised no body; and BL-5959: with <c>-I -X GET</c>,
-/// a trailer or DATA that ends the stream short of <c>content-length</c> shuts the connection down
-/// with GOAWAY PROTOCOL_ERROR and succeeds.
+/// a trailer or DATA that ends the stream short of <c>content-length</c> resets the stream
+/// with RST_STREAM PROTOCOL_ERROR and succeeds (curl 8.23.0 with nghttp2 1.71 resets the stream where
+/// 8.18.0 sent GOAWAY, BL-6493).
 /// </summary>
 [TestClass]
 public sealed class Http2IgnoredBodyLengthTests
 {
-    private const string ShutsDown = "nghttp2 shuts down connection with error 1: PROTOCOL_ERROR";
+    private const string HeadEndingShortOfLength = "[HTTP2] [1] received invalid frame: FRAME[HEADERS, len=5, hend=1, eos=1], error -532: Violation in HTTP messaging rule";
+
+    private const string TrailerEndingShortOfLength = "[HTTP2] [1] received invalid frame: FRAME[HEADERS, len=7, hend=1, eos=1], error -532: Violation in HTTP messaging rule";
+
+    private const string EmptyDataEndingShortOfLength = "[HTTP2] [1] received invalid frame: FRAME[DATA, len=0, eos=1, padlen=0], error -532: Violation in HTTP messaging rule";
+
+    private const string DataEndingShortOfLength = "[HTTP2] [1] received invalid frame: FRAME[DATA, len=1, eos=1, padlen=0], error -532: Violation in HTTP messaging rule";
 
     [TestMethod]
     [DataRow(true, "GET", DisplayName = "-I -X GET")]
     [DataRow(false, null, DisplayName = "GET")]
-    public async Task ExecuteAsync_GetWhoseHeadEndsTheStreamShortOfContentLength_ExitsSixteenWithoutTheEmptyHeadLine(bool noBody, string? customMethod)
+    public async Task ExecuteAsync_GetWhoseHeadEndsTheStreamShortOfContentLength_ExitsNinetyTwoWithoutTheEmptyHeadLine(bool noBody, string? customMethod)
     {
         (TransferResult result, string output, RecordingTransferEvents events) = await TransferAsync(noBody, customMethod, "200", "3");
 
-        Assert.AreEqual(CurlExitCode.Http2, result.ExitCode);
-        Assert.AreEqual(ShutsDown, result.ErrorMessage);
+        Assert.AreEqual(CurlExitCode.Http2Stream, result.ExitCode);
+        Assert.AreEqual(HeadEndingShortOfLength, result.ErrorMessage);
         Assert.AreEqual("HTTP/2 200 \r\ncontent-length: 3\r\n", output);
         CollectionAssert.AreEqual(
-            new[] { "< HTTP/2 200 \r\n", "< content-length: 3\r\n", "* " + ShutsDown, "* closing connection #0" },
-            events.Events.TakeLast(4).ToArray());
+            new[] { "< HTTP/2 200 \r\n", "< content-length: 3\r\n", "* " + HeadEndingShortOfLength },
+            events.Events.TakeLast(4).Take(3).ToArray());
     }
 
     [TestMethod]
@@ -43,7 +50,7 @@ public sealed class Http2IgnoredBodyLengthTests
 
         Assert.AreEqual(CurlExitCode.Ok, result.ExitCode);
         Assert.AreEqual($"HTTP/2 {status} \r\ncontent-length: {contentLength}\r\n\r\n", output);
-        CollectionAssert.DoesNotContain(events.Info, ShutsDown);
+        CollectionAssert.DoesNotContain(events.Info, HeadEndingShortOfLength);
     }
 
     [TestMethod]
@@ -53,21 +60,21 @@ public sealed class Http2IgnoredBodyLengthTests
         byte[] head = Headers(server, isEndStream: false, new(":status", "200"), new("content-length", "3"));
         byte[] trailer = Headers(server, isEndStream: true, new HeaderField("x-t", "v"));
 
-        await AssertShutsDownAsync([.. head, .. trailer], "* " + ShutsDown, "{ ", "* shutting down connection #0");
+        await AssertResetAsync([.. head, .. trailer], "* " + TrailerEndingShortOfLength, "{ ");
     }
 
     [TestMethod]
-    [DataRow("a", new[] { "{ a", "* " + ShutsDown, "{ ", "* shutting down connection #0" }, DisplayName = "one byte")]
-    [DataRow("", new[] { "* " + ShutsDown, "{ ", "* shutting down connection #0" }, DisplayName = "empty")]
-    public async Task ExecuteAsync_IgnoredBodyWhoseDataEndsTheStreamShortOfContentLength_ExitsZeroShuttingDown(string data, string[] lines)
+    [DataRow("a", new[] { "{ a", "* " + DataEndingShortOfLength, "{ " }, DisplayName = "one byte")]
+    [DataRow("", new[] { "* " + EmptyDataEndingShortOfLength, "{ " }, DisplayName = "empty")]
+    public async Task ExecuteAsync_IgnoredBodyWhoseDataEndsTheStreamShortOfContentLength_ExitsZeroResettingTheStream(string data, string[] lines)
     {
         byte[] head = Headers(new HpackEncoder(), isEndStream: false, new(":status", "200"), new("content-length", "3"));
         byte[] body = Http2FrameCodec.Serialize(Http2FrameFactory.CreateData(1, System.Text.Encoding.Latin1.GetBytes(data), isEndStream: true));
 
-        await AssertShutsDownAsync([.. head, .. body], lines);
+        await AssertResetAsync([.. head, .. body], lines);
     }
 
-    private static async Task AssertShutsDownAsync(byte[] response, params string[] linesAfterTheHead)
+    private static async Task AssertResetAsync(byte[] response, params string[] linesAfterTheHead)
     {
         ScriptedConnection connection = new([.. Http2FrameCodec.Serialize(Http2FrameFactory.CreateSettings([])), .. response], 65536);
 
@@ -75,10 +82,12 @@ public sealed class Http2IgnoredBodyLengthTests
 
         Assert.AreEqual(CurlExitCode.Ok, result.ExitCode);
         Assert.AreEqual("HTTP/2 200 \r\ncontent-length: 3\r\n\r\n", output);
-        CollectionAssert.AreEqual(linesAfterTheHead, events.Events.SkipWhile(line => line != "< \r\n").Skip(1).ToArray());
-        // GOAWAY: length 8, type 7, no flags, stream 0; last stream 0, error 1 (PROTOCOL_ERROR).
+        CollectionAssert.AreEqual(linesAfterTheHead, events.Events.SkipWhile(line => line != "< \r\n").Skip(1).Take(linesAfterTheHead.Length).ToArray());
+        // RST_STREAM: length 4, type 3, no flags, stream 1; error 1 (PROTOCOL_ERROR), and no GOAWAY PROTOCOL_ERROR.
+        byte[] reset = [0, 0, 4, 3, 0, 0, 0, 0, 1, 0, 0, 0, 1];
+        Assert.IsTrue(connection.Written.AsSpan().IndexOf(reset) >= 0, "RST_STREAM PROTOCOL_ERROR on stream 1");
         byte[] goAway = [0, 0, 8, 7, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1];
-        CollectionAssert.AreEqual(goAway, connection.Written[^goAway.Length..]);
+        Assert.AreEqual(-1, connection.Written.AsSpan().IndexOf(goAway), "no GOAWAY PROTOCOL_ERROR: the connection stays up");
     }
 
     private static byte[] Headers(HpackEncoder server, bool isEndStream, params HeaderField[] fields) =>

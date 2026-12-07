@@ -559,12 +559,7 @@ internal sealed class Http2Session : IHttpStreamSession, IConnectionSession
         }
         catch (Http2StreamResetException reset) when (reset.StreamId != receiver?.StreamId)
         {
-            if (openStreams.Remove(reset.StreamId, out Http2StreamConnection? owner))
-            {
-                owner.FrameLog.ResetReceived(reset);
-                owner.TakeReset(reset);
-            }
-
+            HandOtherStreamsResetToItsOwner(reset);
             return;
         }
         catch (Http2StreamResetException reset)
@@ -597,6 +592,25 @@ internal sealed class Http2Session : IHttpStreamSession, IConnectionSession
             LogPeerConnectionFrames(wasSettingsReceived, wasGoAwayReceived);
         }
 
+        await RouteFrameReadAsync(frame, wasSettingsReceived, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>Gives the stream that owns a reset the reader of another stream came across the reset itself.</summary>
+    private void HandOtherStreamsResetToItsOwner(Http2StreamResetException reset)
+    {
+        if (openStreams.Remove(reset.StreamId, out Http2StreamConnection? owner))
+        {
+            owner.FrameLog.ResetReceived(reset);
+            owner.TakeReset(reset);
+        }
+    }
+
+    /// <summary>
+    /// Routes a frame <see cref="ReadAndRouteFrameAsync" /> read: after checking the server's SETTINGS came first,
+    /// a PUSH_PROMISE is offered to the push handler and any other frame goes to the stream it belongs to.
+    /// </summary>
+    private async ValueTask RouteFrameReadAsync(Http2StreamFrame? frame, bool wasSettingsReceived, CancellationToken cancellationToken)
+    {
         await RejectUnlessSettingsCameFirstAsync(wasSettingsReceived, cancellationToken).ConfigureAwait(false);
         if (frame is null)
         {

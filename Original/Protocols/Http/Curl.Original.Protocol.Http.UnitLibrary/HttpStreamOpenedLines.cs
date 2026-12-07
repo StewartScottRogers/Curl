@@ -39,12 +39,12 @@ internal sealed class HttpStreamOpenedLines(ITransferEvents events, string url)
         events.ReportInfo(HttpConnectionInfoLines.GoAwayReceived(goAway));
 
     /// <summary>
-    /// Reports curl's <c>nghttp2 shuts down connection with error N: NAME</c> line for a
-    /// connection shut down without failing the transfer (BL-5938).
+    /// Reports curl's <c>[HTTP2] [N] received invalid frame: ...</c> line for a stream nghttp2 reset
+    /// without failing the transfer (BL-5938, BL-6493).
     /// </summary>
-    /// <param name="errorCode">The error code of the GOAWAY sent.</param>
-    internal void ShutsDownConnection(Http2ErrorCode errorCode) =>
-        events.ReportInfo(HttpTransferMessages.Http2ShutsDownConnection(errorCode));
+    /// <param name="invalidFrame">The line, as <see cref="HttpTransferMessages" /> formats it.</param>
+    internal void InvalidFrameReceived(string invalidFrame) =>
+        events.ReportInfo(invalidFrame);
 
     /// <summary>
     /// Reports the data of the DATA frame that ended an HTTP/2 response whose body is not wanted

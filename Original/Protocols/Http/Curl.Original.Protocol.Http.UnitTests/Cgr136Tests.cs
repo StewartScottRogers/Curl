@@ -12,8 +12,8 @@ namespace Curl.Original.Protocol.Http;
 /// a connection-specific field in an HTTP/2 response head (<c>transfer-encoding</c>,
 /// <c>connection</c>, <c>keep-alive</c>, <c>proxy-connection</c>, <c>upgrade</c>, or <c>te</c>
 /// other than <c>trailers</c>) is an invalid header field to nghttp2 (RFC 9113 section 8.2.2):
-/// curl 8.18.0 writes the head up to that field, sends GOAWAY PROTOCOL_ERROR and exits 16
-/// (measured, BL-3665 Notes), rather than chunk-decoding the DATA.
+/// curl 8.23.0 writes the head up to that field, resets the stream with RST_STREAM PROTOCOL_ERROR and
+/// exits 92 (curl 8.18.0 sent GOAWAY and exited 16, BL-3665 Notes; BL-6493), rather than chunk-decoding the DATA.
 /// </summary>
 [TestClass]
 public sealed class Cgr136Tests
@@ -30,7 +30,7 @@ public sealed class Cgr136Tests
     [DataRow("proxy-connection", "close", "HTTP/2 200 \r\n", DisplayName = "proxy-connection")]
     [DataRow("upgrade", "h2c", "HTTP/2 200 \r\n", DisplayName = "upgrade")]
     [DataRow("te", "gzip", "HTTP/2 200 \r\n", DisplayName = "te other than trailers")]
-    public async Task ExecuteAsync_Http2HeadWithAConnectionSpecificField_ShutsTheConnectionDownWithExit16(string name, string value, string expectedHead, string? fieldBefore = null)
+    public async Task ExecuteAsync_Http2HeadWithAConnectionSpecificField_ResetsTheStreamWithExit92(string name, string value, string expectedHead, string? fieldBefore = null)
     {
         HeaderField[] fields = fieldBefore is null
             ? [new(":status", "200"), new(name, value), new("content-type", "text/plain")]
@@ -43,12 +43,12 @@ public sealed class Cgr136Tests
         TransferResult result = await new HttpProtocolHandler(QueueConnector.For(connection), new SilentAuthenticator()).ExecuteAsync(Context(output, headers));
 
         Diagnostics.Act("exit code, message, head", string.Join(", ", result.ExitCode, result.ErrorMessage, Encoding.Latin1.GetString(headers.ToArray())));
-        Assert.AreEqual(CurlExitCode.Http2, result.ExitCode);
+        Assert.AreEqual(CurlExitCode.Http2Stream, result.ExitCode);
         Assert.AreEqual($"Invalid HTTP header field was received: frame type: 1, stream: 1, name: [{name}], value: [{value}]", result.ErrorMessage);
         Assert.AreEqual(expectedHead, Encoding.Latin1.GetString(headers.ToArray()));
         Assert.AreEqual(0, output.Length);
-        byte[] goAway = Http2FrameCodec.Serialize(Http2FrameFactory.CreateGoAway(0, Http2ErrorCode.ProtocolError, ReadOnlyMemory<byte>.Empty));
-        Assert.IsTrue(connection.Written.AsSpan().EndsWith(goAway), "the last frame sent is GOAWAY last 0 PROTOCOL_ERROR with no debug data");
+        StringAssert.Contains(Convert.ToHexString(connection.Written), "00000403000000000100000001", "RST_STREAM PROTOCOL_ERROR on stream 1");
+        Assert.DoesNotContain("000008070000000000" + "00000000" + "00000001", Convert.ToHexString(connection.Written), "no GOAWAY PROTOCOL_ERROR: the connection stays up");
     }
 
     [TestMethod]
