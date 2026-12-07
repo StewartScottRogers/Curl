@@ -154,6 +154,14 @@ internal static class HttpTransferMessages
     internal const string Http3HeaderTooLarge = "ngtcp2_conn_writev_stream returned error: ERR_CLOSING";
 
     /// <summary>
+    /// The exit 56 message for an HTTP/3 response body that breaks its head's framing (DATA past
+    /// <c>content-length</c>, a body on a 204, a 304 or a response to HEAD, or a stream that ends
+    /// short of it): the same closing-connection error as <see cref="Http3HeaderTooLarge" />, since
+    /// nghttp3 fails the read the same way (BL-6491, the review quotes only its ending <c>ERR_CLOSING</c>).
+    /// </summary>
+    internal const string Http3MessageFramingBroken = Http3HeaderTooLarge;
+
+    /// <summary>
     /// The exit 16 message for an HTTP/2 connection the peer closed before a response head
     /// arrived (measured, BL-658 Notes).
     /// </summary>
