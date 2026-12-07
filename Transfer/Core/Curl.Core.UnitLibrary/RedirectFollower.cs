@@ -525,7 +525,7 @@ public sealed class RedirectFollower(
             return null;
         }
 
-        string message = $"Protocol \"{scheme}\" is disabled (in redirect)";
+        string message = HttpRequestOptions.RedirectProtocolDisabledMessage(scheme);
         first.Events.ReportInfo(message);
         return (CurlExitCode.UnsupportedProtocol, message, false, true);
     }

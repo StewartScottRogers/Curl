@@ -8,7 +8,7 @@ depends-on: []
 touches: [Extended/Protocols/OciRegistry/Curl.Extended.Protocol.OciRegistry.UnitLibrary/Client/OciPullFlow.cs, Extended/Protocols/OciRegistry/Curl.Extended.Protocol.OciRegistry.UnitTests/FitnessExt164Tests.cs]
 requirement: none
 created: 2026-12-07
-completed:
+completed: 2026-12-07
 ---
 # BL-6521 — Fix fitness finding EXT-164: oci ignores `--proto-redir` and `--max-redirs`, and follows a registry redirect from https to plain http
 
@@ -41,13 +41,19 @@ The finding, verbatim:
 The `touches` above are the review's "Likely location" files (checked to exist) plus a new test file; widen them as the lane rules allow when the real cause sits elsewhere.
 ## Acceptance criteria
 
-- [ ] the first two repros exit 1 with `Protocol "http" is disabled (in redirect)`, the third exits 47, and the same commands without those options still exit 0.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Extended/Protocols/OciRegistry/Curl.Extended.Protocol.OciRegistry.UnitTests/FitnessExt164Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] the first two repros exit 1 with `Protocol "http" is disabled (in redirect)`, the third exits 47, and the same commands without those options still exit 0.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Extended/Protocols/OciRegistry/Curl.Extended.Protocol.OciRegistry.UnitTests/FitnessExt164Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 ## Notes
+
+- Cause: `OciPullFlow.FollowRedirectsAsync` used a fixed 50-redirect limit and accepted any http or https `Location`; the context carried no `--proto-redir` value for an extension to read.
+- Fix: `HttpRequestOptions.AllowedRedirectSchemes` (mapped from `--proto-redir`), `AllowsRedirectTo` and the shared `RedirectProtocolDisabledMessage` (now also used by `RedirectFollower`); the pull flow checks `--max-redirs` (exit 47) then the scheme (exit 1). Default stays curl's http,https,ftp,ftps, so an https to http redirect is still followed unless `--proto-redir` says otherwise (ADR-1551); manifests and blobs both follow redirects. `--proto` is not applied. Oci help text updated; `--ai-help` has no oci text.
+- Measured: build -warnaserror clean; fast tests green in OciRegistry (247), Engine (3442), Protocol.Abstractions (1788), Core (2102). The repros are pinned at handler level (SequenceConnector) plus a mapping test from a parsed `--proto-redir =https`.
+- Not measured: the three repros against the preview binary with a live HTTPS mock; coverage and CRAP measurement; Console tests.
 
 ## Log
 
 - 2026-12-07: Created.
 - 2026-12-07: Backlog -> Doing. Criteria at claim: 23455ae5 1c08d166 06ae493a efc6e1b7.
+- 2026-12-07: Doing -> Done. oci honours --max-redirs and --proto-redir (ADR-1551)

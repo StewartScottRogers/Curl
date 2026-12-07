@@ -1,3 +1,4 @@
+using HttpRequestOptions = Curl.Protocol.Abstractions.HttpRequestOptions;
 using Curl.Extended.Protocol.OciRegistry.Http;
 using Curl.Extended.Protocol.OciRegistry.Push;
 using Curl.Protocol.Abstractions;
@@ -76,7 +77,7 @@ internal sealed class OciRegistryProtocolHandler(IConnector connector) : IProtoc
     // blob (ADR-1207), and either is checked against the digest (ADR-1206); a manifest pulled by tag has no digest to check.
     private static async Task<byte[]> PullAsync(ITransferContext context, OciRegistrySession session, OciPullReference reference)
     {
-        var flow = new OciPullFlow(session);
+        var flow = new OciPullFlow(session, context.Http ?? new HttpRequestOptions());
         return reference.IsBlob
             ? OciPullFlow.VerifyDigest(
                 reference.Reference,

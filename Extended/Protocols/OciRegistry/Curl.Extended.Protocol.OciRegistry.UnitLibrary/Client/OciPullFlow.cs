@@ -1,3 +1,4 @@
+using HttpRequestOptions = Curl.Protocol.Abstractions.HttpRequestOptions;
 using System.Security.Cryptography;
 using Curl.Extended.Protocol.OciRegistry.Http;
 using Curl.Protocol.Abstractions;
@@ -11,11 +12,9 @@ namespace Curl.Extended.Protocol.OciRegistry.Client;
 /// is followed without the token, since it leads to storage that did not issue it.
 /// </summary>
 /// <param name="session">Sends each request and fetches the token for the challenge's own scope.</param>
-internal sealed class OciPullFlow(OciRegistrySession session)
+/// <param name="redirectOptions">Its <c>--max-redirs</c> and <c>--proto-redir</c> bound the redirects followed.</param>
+internal sealed class OciPullFlow(OciRegistrySession session, HttpRequestOptions redirectOptions)
 {
-    /// <summary>The most redirects followed, curl's own default for <c>--max-redirs</c>.</summary>
-    internal const int MaxRedirects = 50;
-
     /// <summary>Pulls <paramref name="url"/>.</summary>
     /// <param name="url">The registry API URL.</param>
     /// <param name="accept">The <c>Accept</c> value: the manifest media types, or <c>*/*</c> for a blob.</param>
@@ -92,12 +91,17 @@ internal sealed class OciPullFlow(OciRegistrySession session)
     {
         for (var redirects = 0; response.StatusCode is 301 or 302 or 303 or 307 or 308; redirects++)
         {
-            if (redirects == MaxRedirects)
+            if (redirectOptions.MaxRedirects >= 0 && redirects >= redirectOptions.MaxRedirects)
             {
-                throw new OciTransferException(CurlExitCode.TooManyRedirects, $"Maximum ({MaxRedirects}) redirects followed");
+                throw new OciTransferException(CurlExitCode.TooManyRedirects, $"Maximum ({redirectOptions.MaxRedirects}) redirects followed");
             }
 
             url = RedirectTarget(url, response);
+            if (!redirectOptions.AllowsRedirectTo(url.Scheme))
+            {
+                throw new OciTransferException(CurlExitCode.UnsupportedProtocol, HttpRequestOptions.RedirectProtocolDisabledMessage(url.Scheme));
+            }
+
             response = await SendAsync(url, accept, null, cancellationToken);
         }
 

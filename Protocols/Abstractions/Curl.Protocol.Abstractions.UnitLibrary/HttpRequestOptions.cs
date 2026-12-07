@@ -146,6 +146,26 @@ public sealed record HttpRequestOptions
     public int RedirectsFollowed { get; init; }
 
     /// <summary>
+    /// Gets the lowercase schemes <c>--proto-redir</c> allows a redirect to lead to, or <see langword="null" />
+    /// for curl's default (<c>http</c>, <c>https</c>, <c>ftp</c> and <c>ftps</c>). A handler that follows a
+    /// redirect itself, as the <c>oci</c> extension does, reads it through <see cref="AllowsRedirectTo" />.
+    /// </summary>
+    public IReadOnlySet<string>? AllowedRedirectSchemes { get; init; }
+
+    /// <summary>Gets a value indicating whether <c>--proto-redir</c> (or its default) allows a redirect to <paramref name="scheme" />.</summary>
+    /// <param name="scheme">The redirect target's scheme, any case.</param>
+    /// <returns><see langword="true" /> when the redirect may be followed.</returns>
+    public bool AllowsRedirectTo(string scheme) =>
+        AllowedRedirectSchemes is { } allowed
+            ? allowed.Contains(scheme.ToLowerInvariant())
+            : scheme.ToLowerInvariant() is "http" or "https" or "ftp" or "ftps";
+
+    /// <summary>The message of the refusal of a redirect to a scheme <c>--proto-redir</c> excludes (exit 1).</summary>
+    /// <param name="scheme">The refused scheme.</param>
+    /// <returns><c>Protocol "scheme" is disabled (in redirect)</c>.</returns>
+    public static string RedirectProtocolDisabledMessage(string scheme) => $"Protocol \"{scheme}\" is disabled (in redirect)";
+
+    /// <summary>
     /// Gets how many response headers the transfer stored before this request: 0 for the
     /// first, and the earlier hops' <see cref="TransferReport.ResponseHeadersStored" /> for a
     /// hop <c>-L</c> follows, since curl 8.21.0 counts every header of a transfer - its hops'
