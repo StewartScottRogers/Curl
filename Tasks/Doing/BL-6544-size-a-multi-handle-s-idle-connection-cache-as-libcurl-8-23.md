@@ -32,3 +32,4 @@ Found by BL-6543 (2026-12-07). The engine sizes `CURLMOPT_MAXCONNECTS` 0 as 4 ti
 ## Log
 
 - 2026-12-07: Created.
+- 2026-12-07: Backlog -> Doing. Criteria at claim: 18ff7ef4 a2d1e160 b078a860 b3e3210a 77c66be0.
