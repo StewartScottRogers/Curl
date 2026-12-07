@@ -3,13 +3,17 @@ using Curl.Protocol.Abstractions;
 namespace Curl.Authentication;
 
 /// <summary>
-/// ADR-0142's "G, else S+K": runs the first step on the system context, and only when that
-/// answers <see cref="SecurityContextStatus.NoMechanism" /> disposes it and runs the whole
-/// exchange on the fallback instead. Every later step stays on whichever answered the first.
+/// Runs the first step on the primary context, and only when that answers
+/// <paramref name="fallBackOn" /> disposes it and runs the whole exchange on the fallback
+/// instead. Every later step stays on whichever answered the first. ADR-0142's "G, else S+K"
+/// is the system GSS-API context falling back to the hand-built one on
+/// <see cref="SecurityContextStatus.NoMechanism" />; ADR-1554's <c>--delegation policy</c> is the
+/// hand-built context falling back to the system one on <see cref="SecurityContextStatus.NoCredentials" />.
 /// </summary>
-/// <param name="primary">The system GSS-API context.</param>
-/// <param name="createFallback">Makes the hand-built context.</param>
-internal sealed class FallbackSecurityContext(ISecurityContext primary, Func<ISecurityContext> createFallback) : ISecurityContext
+/// <param name="primary">The context that answers the first step.</param>
+/// <param name="createFallback">Makes the context that takes over when the first step answers <paramref name="fallBackOn" />.</param>
+/// <param name="fallBackOn">The first step's status that hands the exchange to the fallback.</param>
+internal sealed class FallbackSecurityContext(ISecurityContext primary, Func<ISecurityContext> createFallback, SecurityContextStatus fallBackOn) : ISecurityContext
 {
     private ISecurityContext current = primary;
     private bool firstStepTaken;
@@ -23,7 +27,7 @@ internal sealed class FallbackSecurityContext(ISecurityContext primary, Func<ISe
         bool mayFallBack = !firstStepTaken;
         firstStepTaken = true;
         SecurityContextStep step = await current.NextTokenAsync(incomingToken, cancellationToken).ConfigureAwait(false);
-        if (!mayFallBack || step.Status != SecurityContextStatus.NoMechanism)
+        if (!mayFallBack || step.Status != fallBackOn)
         {
             return step;
         }
