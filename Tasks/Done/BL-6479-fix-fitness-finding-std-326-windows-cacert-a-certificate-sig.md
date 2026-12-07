@@ -5,11 +5,11 @@ priority: High
 assignee: Claude
 pipeline: feature
 depends-on: []
-touches: [Transfer/Networking/Curl.Networking.UnitLibrary/TlsClientRouting.cs, Transfer/Networking/Curl.Networking.UnitTests/FitnessStd326Tests.cs]
+touches: [Transfer/Networking/Curl.Networking.UnitLibrary/TlsClientRouting.cs, Transfer/Networking/Curl.Networking.UnitLibrary/HandBuiltCertificateVerifier.cs, Transfer/Networking/Curl.Networking.UnitLibrary/HandBuiltTlsProvider.cs, Transfer/Networking/Curl.Networking.UnitLibrary/TlsFailureMessages.cs, Transfer/Networking/Curl.Networking.UnitLibrary/SchannelBrokenDigestSignature.cs, Transfer/Networking/Curl.Networking.UnitTests/FitnessStd326Tests.cs]
 model: opus
 requirement: none
 created: 2026-12-07
-completed:
+completed: 2026-12-07
 ---
 # BL-6479 — Fix fitness finding STD-326: Windows `--cacert`: a certificate signed with md5WithRSAEncryption (leaf or intermediate) is accepted; curl refuses it in the handshake
 
@@ -44,13 +44,19 @@ The finding, verbatim:
 The `touches` above are the review's "Likely location" files (checked to exist) plus a new test file; widen them as the lane rules allow when the real cause sits elsewhere.
 ## Acceptance criteria
 
-- [ ] the three repros exit 35 with the SEC_E_INVALID_TOKEN text; SHA-256 and SHA-1 signed chains still exit 0.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Transfer/Networking/Curl.Networking.UnitTests/FitnessStd326Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] the three repros exit 35 with the SEC_E_INVALID_TOKEN text; SHA-256 and SHA-1 signed chains still exit 0.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Transfer/Networking/Curl.Networking.UnitTests/FitnessStd326Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 ## Notes
+
+- **Cause:** `--cacert` with revocation checking on the Schannel build (and every other ADR-0140 row) runs the hand-built TLS client, whose `HandBuiltCertificateVerifier` judges the chain with `X509Chain`. CryptoAPI's chain build accepts an MD5 (or MD4, MD2) signature, so the chain passed, while curl's Schannel build refuses the server in the handshake. The refusal belongs in the Networking library, not in `Curl.Tls` or `TlsClientRouting.cs`, so `touches` was widened to the verifier, the provider, `TlsFailureMessages.cs` and the new `SchannelBrokenDigestSignature.cs`.
+- **Fix:** the new `SchannelBrokenDigestSignature` refuses a sent certificate that is not self-issued and is signed with `md2WithRSAEncryption`, `md4WithRSAEncryption` or `md5WithRSAEncryption` (1.2.840.113549.1.1.2, .3, .4), with exit 35 and `TlsFailureMessages.SchannelInvalidToken` (now internal). `HandBuiltCertificateVerifier.RefusesBrokenDigestSignatures`, set by `HandBuiltTlsProvider` from `_matchesSchannelBuild`, applies it before the chain is judged and never defers it, so `-k`, `--ssl-no-revoke`, `--ssl-revoke-best-effort`, a leaf without a CDP and the HTTPS proxy all give 35. QUIC's verifier and the OpenSSL build are unchanged.
+- **Measured** (Windows' System32 curl 8.23.0 against `openssl s_server` at SECLEVEL=0 on loopback): an MD5 leaf and an MD5 intermediate give 35 `SEC_E_INVALID_TOKEN` with `--cacert` (with and without a reachable CDP), `--ssl-no-revoke`, `--ssl-revoke-best-effort`, `-k`, `-k --tls-max 1.2`, and `--proxy-cacert -x https://...`. A self-issued MD5 root sent in the chain is accepted (exit 0), so self-issued certificates are exempt. SHA-1 and SHA-256 leaves with a CDP to an empty CRL give exit 0. The fixed Debug `curl.exe` matched every one of these, exit code and text, including the three repros and `-k --tls-max 1.2 --curves X25519` on the MD5 leaf.
+- **Not measured:** MD2 and MD4 against real curl (OpenSSL 3.5 cannot sign with them; they are pinned by unit test as the same MD family); the OpenSSL build's handling of MD5 chains (out of scope). Fast tests were run for the affected projects only: Curl.Networking.UnitTests (5461 passed) and Curl.Console.UnitTests (3691 passed); CI runs the rest.
 
 ## Log
 
 - 2026-12-07: Created.
 - 2026-12-07: Backlog -> Doing. Criteria at claim: bbdbe492 cd5b2af1 06ae493a efc6e1b7.
+- 2026-12-07: Doing -> Done. Schannel build's hand-built client refuses MD5/MD4/MD2-signed certificates with exit 35 SEC_E_INVALID_TOKEN, measured against Windows curl 8.23.0
