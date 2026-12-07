@@ -18,13 +18,11 @@ public sealed class ClientCertificateRefusalReadTextTests
         ReadPrefix + "SEC_E_ILLEGAL_MESSAGE (0x80090326) - This error usually occurs when a fatal SSL/TLS alert is received (e.g. handshake failed). More detail may be available in the Windows System event log.";
 
     [TestMethod]
-    [DataRow(true)]
-    [DataRow(false)]
-    public void AlertReadFailure_SchannelIllegalMessageStatus_IsTheStatusTextWhetherOrNotThePeerWasVerified(bool peerVerified)
+    public void AlertReadFailure_SchannelIllegalMessageStatus_IsTheStatusText()
     {
         var failure = new IOException("read failed", new Win32Exception(unchecked((int)0x80090326)));
 
-        var message = TlsFailureMessages.AlertReadFailure(failure, matchesSchannelBuild: true, presentedClientCertificate: false, serverRequestedClientCertificate: true, peerVerified: peerVerified);
+        var message = TlsFailureMessages.AlertReadFailure(failure, matchesSchannelBuild: true, presentedClientCertificate: false, serverRequestedClientCertificate: true);
 
         Assert.AreEqual(IllegalMessage, message);
     }
@@ -34,7 +32,7 @@ public sealed class ClientCertificateRefusalReadTextTests
     {
         var failure = new IOException("read failed", new Win32Exception(unchecked((int)0x80090330)));
 
-        var message = TlsFailureMessages.AlertReadFailure(failure, matchesSchannelBuild: true, presentedClientCertificate: false, peerVerified: true);
+        var message = TlsFailureMessages.AlertReadFailure(failure, matchesSchannelBuild: true, presentedClientCertificate: false);
 
         Assert.AreEqual(IllegalMessage, message);
     }
@@ -46,7 +44,7 @@ public sealed class ClientCertificateRefusalReadTextTests
     {
         var failure = new IOException("read failed", new Win32Exception(status, expectedTail[(expectedTail.IndexOf(" - ", StringComparison.Ordinal) + 3)..]));
 
-        var message = TlsFailureMessages.AlertReadFailure(failure, matchesSchannelBuild: true, presentedClientCertificate: true, peerVerified: true);
+        var message = TlsFailureMessages.AlertReadFailure(failure, matchesSchannelBuild: true, presentedClientCertificate: true);
 
         Assert.AreEqual(ReadPrefix + expectedTail, message);
     }
@@ -68,7 +66,7 @@ public sealed class ClientCertificateRefusalReadTextTests
     {
         var failure = new IOException("read failed", new SocketException((int)error));
 
-        var message = TlsFailureMessages.AlertReadFailure(failure, matchesSchannelBuild: true, presentedClientCertificate: false, serverRequestedClientCertificate: true, peerVerified: true);
+        var message = TlsFailureMessages.AlertReadFailure(failure, matchesSchannelBuild: true, presentedClientCertificate: false, serverRequestedClientCertificate: true);
 
         StringAssert.StartsWith(message, "Recv failure: Connection was ", StringComparison.Ordinal);
     }

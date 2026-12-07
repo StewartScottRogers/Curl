@@ -1,3 +1,5 @@
+using System.Net.Sockets;
+
 using Curl.Protocol.Abstractions;
 
 namespace Curl.Networking;
@@ -129,6 +131,35 @@ internal sealed class ConnectionStream(IConnection connection, bool ownsConnecti
         var count = await connection.ReadAsync(buffer, CancellationToken.None).ConfigureAwait(false);
         var next = count > 0 && room > count ? ReadAheadAsync(room - count) : null;
         return new ReadAheadChunk(buffer.AsMemory(0, count), next);
+    }
+
+    /// <summary>
+    /// Reads the connection once more, after TLS has failed on it, to tell how it ends: a read the server's
+    /// reset aborts, where a graceful close, more bytes or <paramref name="wait" /> passing with neither tells
+    /// otherwise. A Schannel-build read that decrypted a refusal alert asks it, since curl, reading later, has
+    /// lost such an alert to the reset (STD-253, BL-6494).
+    /// </summary>
+    /// <param name="wait">How long to wait for the connection to end.</param>
+    /// <param name="timeProvider">The clock <paramref name="wait" /> is measured on.</param>
+    /// <param name="cancellationToken">Cancels the read.</param>
+    /// <returns><see langword="true" /> when the read ended in a reset or an abort.</returns>
+    public async ValueTask<bool> EndsInResetAsync(TimeSpan wait, TimeProvider timeProvider, CancellationToken cancellationToken)
+    {
+        using var waited = new CancellationTokenSource(wait, timeProvider);
+        using var readCancellation = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, waited.Token);
+        try
+        {
+            await ReadConnectionAsync(new byte[ReadAheadSize], readCancellation.Token).ConfigureAwait(false);
+            return false;
+        }
+        catch (IOException failure) when (failure.InnerException is SocketException { SocketErrorCode: SocketError.ConnectionReset or SocketError.ConnectionAborted })
+        {
+            return true;
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            return false;
+        }
     }
 
     /// <inheritdoc />

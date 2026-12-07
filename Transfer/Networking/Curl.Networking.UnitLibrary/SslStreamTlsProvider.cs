@@ -579,6 +579,7 @@ public sealed class SslStreamTlsProvider : IHandshakeReportingTlsProvider, ITlsP
                 {
                     MatchesSchannelBuild = _matchesSchannelBuild,
                     PeerVerified = !_options.Insecure,
+                    Clock = _timeProvider,
                     ServerRequestedClientCertificate = () => clientCertificateRequested,
                     TicketRecords = FollowTicketRecordsAfterHandshake(transport, sslStream.SslProtocol),
                     TicketEvents = events,

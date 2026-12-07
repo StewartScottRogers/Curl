@@ -24,7 +24,7 @@ public sealed class TlsAutoClientCertificateInsecureRefusalTextTests
     public void AlertReadFailure_SchannelInsecureRefusedAlertUnread_IsTheAbortedReceive(bool presentedClientCertificate, SocketError error)
     {
         var message = TlsFailureMessages.AlertReadFailure(
-            SocketAbort(error), matchesSchannelBuild: true, presentedClientCertificate, serverRequestedClientCertificate: true, peerVerified: false);
+            SocketAbort(error), matchesSchannelBuild: true, presentedClientCertificate, serverRequestedClientCertificate: true);
 
         Assert.AreEqual("Recv failure: Connection was aborted", message);
     }
@@ -37,7 +37,7 @@ public sealed class TlsAutoClientCertificateInsecureRefusalTextTests
         var failure = new IOException("read", new Win32Exception(status, StatusMessage(status)));
 
         var message = TlsFailureMessages.AlertReadFailure(
-            failure, matchesSchannelBuild: true, presentedClientCertificate: true, serverRequestedClientCertificate: true, peerVerified: false);
+            failure, matchesSchannelBuild: true, presentedClientCertificate: true, serverRequestedClientCertificate: true);
 
         Assert.AreEqual(expected, message);
     }
@@ -52,15 +52,10 @@ public sealed class TlsAutoClientCertificateInsecureRefusalTextTests
         Assert.AreEqual(
             "Recv failure: Connection was aborted",
             TlsFailureMessages.AlertReadFailure(
-                SocketAbort(SocketError.ConnectionAborted), matchesSchannelBuild: true, presentedClientCertificate: false, insideTlsTunnel: true, serverRequestedClientCertificate: true, peerVerified: false));
-
-    [TestMethod]
-    public void AlertReadFailure_SchannelVerifiedCertificatePresentedAndRefused_IsNotTheIllegalMessageReadText() =>
-        Assert.IsNull(TlsFailureMessages.AlertReadFailure(
-            SocketAbort(SocketError.ConnectionAborted), matchesSchannelBuild: true, presentedClientCertificate: true, serverRequestedClientCertificate: true, peerVerified: true));
+                SocketAbort(SocketError.ConnectionAborted), matchesSchannelBuild: true, presentedClientCertificate: false, insideTlsTunnel: true, serverRequestedClientCertificate: true));
 
     [TestMethod]
     public void AlertReadFailure_SchannelInsecureCertificatePresentedNoneRequested_IsNull() =>
         Assert.IsNull(TlsFailureMessages.AlertReadFailure(
-            SocketAbort(SocketError.ConnectionAborted), matchesSchannelBuild: true, presentedClientCertificate: true, serverRequestedClientCertificate: false, peerVerified: false));
+            SocketAbort(SocketError.ConnectionAborted), matchesSchannelBuild: true, presentedClientCertificate: true, serverRequestedClientCertificate: false));
 }

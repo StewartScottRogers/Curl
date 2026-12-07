@@ -1,6 +1,10 @@
+using System.ComponentModel;
 using System.Net;
+using System.Net.Security;
 using System.Net.Sockets;
 using System.Security.Authentication;
+using System.Security.Cryptography;
+using System.Security.Cryptography.X509Certificates;
 
 using Curl.Networking.Fakes;
 using Curl.Protocol.Abstractions;
@@ -8,7 +12,7 @@ using Curl.Protocol.Abstractions;
 namespace Curl.Networking;
 
 /// <summary>
-/// STD-253 (BL-6440): a TLS 1.3 server that refuses the client certificate sends its alert and resets the
+/// STD-253 (BL-6440, BL-6494): a TLS 1.3 server that refuses the client certificate sends its alert and resets the
 /// socket at once, as a Python <c>ssl</c> server does. curl 8.23.0 (Schannel) under <c>-k</c> is already
 /// reading, so it reads the alert and prints its status (<c>SEC_E_ILLEGAL_MESSAGE</c> from an OpenSSL server);
 /// verifying the server it reads later, the reset has discarded the alert, and it prints
@@ -135,6 +139,219 @@ public sealed class FitnessStd253Tests
 
         Assert.IsFalse(started);
         Assert.IsFalse(connection.ReadPending);
+    }
+
+    private const string UntrustedRootReadText =
+        "schannel: failed to read data from server: SEC_E_UNTRUSTED_ROOT (0x80090325) - The certificate chain was issued by an authority that is not trusted.";
+
+    private const string AbortedReadText = "Recv failure: Connection was aborted";
+
+    // BL-6494: verifying the server, curl 8.23.0 reads after a reset that follows the refusal alert has
+    // discarded it; Curl, reading sooner, decrypts the alert and then asks how the connection ends.
+    [TestMethod]
+    public async Task ReadAsync_SchannelVerifiedRefusalAlertDecryptedThenTheServerReset_IsTheAbortedReceive()
+    {
+        var transport = new DiscardingOnResetConnection();
+        transport.Reset();
+        await using var scenario = await AlertScenario.ConnectAsync(transport, peerVerified: true);
+
+        var failure = await Assert.ThrowsAsync<MissingCloseNotifyException>(() => scenario.ReadAsync());
+
+        Assert.AreEqual(AbortedReadText, failure.Message);
+    }
+
+    [TestMethod]
+    public async Task ReadAsync_SchannelVerifiedRefusalAlertDecryptedThenTheServerClosedGracefully_IsTheAlertsStatus()
+    {
+        var (client, server) = InMemoryDuplexStream.CreatePair();
+        await server.DisposeAsync();
+        await using var scenario = await AlertScenario.ConnectAsync(new StreamConnection(client, null), peerVerified: true);
+
+        var failure = await Assert.ThrowsAsync<MissingCloseNotifyException>(() => scenario.ReadAsync());
+
+        Assert.AreEqual(UntrustedRootReadText, failure.Message);
+    }
+
+    [TestMethod]
+    public async Task ReadAsync_SchannelInsecureRefusalAlertDecrypted_IsTheAlertsStatusWithoutWaitingForTheEnd()
+    {
+        var transport = new DiscardingOnResetConnection();
+        transport.Reset();
+        await using var scenario = await AlertScenario.ConnectAsync(transport, peerVerified: false);
+
+        var failure = await Assert.ThrowsAsync<MissingCloseNotifyException>(() => scenario.ReadAsync());
+
+        Assert.AreEqual(UntrustedRootReadText, failure.Message);
+    }
+
+    [TestMethod]
+    public void AlertIsLostToAFollowingReset_SchannelVerifiedCertificateRequestedOutsideATunnelAlertDecrypted_IsTrue() =>
+        Assert.IsTrue(TlsFailureMessages.AlertIsLostToAFollowingReset(
+            DecryptedUntrustedRootAlert(), matchesSchannelBuild: true, insideTlsTunnel: false, serverRequestedClientCertificate: true, peerVerified: true));
+
+    [TestMethod]
+    [DataRow(false, false, true, true)]
+    [DataRow(true, true, true, true)]
+    [DataRow(true, false, false, true)]
+    [DataRow(true, false, true, false)]
+    public void AlertIsLostToAFollowingReset_AnyConditionMissing_IsFalse(
+        bool matchesSchannelBuild, bool insideTlsTunnel, bool serverRequestedClientCertificate, bool peerVerified) =>
+        Assert.IsFalse(TlsFailureMessages.AlertIsLostToAFollowingReset(
+            DecryptedUntrustedRootAlert(), matchesSchannelBuild, insideTlsTunnel, serverRequestedClientCertificate, peerVerified));
+
+    [TestMethod]
+    public void AlertIsLostToAFollowingReset_ReadEndedBySocketNotAnAlert_IsFalse() =>
+        Assert.IsFalse(TlsFailureMessages.AlertIsLostToAFollowingReset(
+            new IOException("read", new SocketException((int)SocketError.ConnectionReset)),
+            matchesSchannelBuild: true, insideTlsTunnel: false, serverRequestedClientCertificate: true, peerVerified: true));
+
+    [TestMethod]
+    [DataRow(SocketError.ConnectionAborted)]
+    [DataRow(SocketError.ConnectionReset)]
+    public async Task EndsInResetAsync_TheReadIsAbortedOrReset_IsTrue(SocketError error)
+    {
+        await using var stream = new ConnectionStream(new FailingConnection(new IOException("read", new SocketException((int)error))));
+
+        Assert.IsTrue(await stream.EndsInResetAsync(TimeSpan.FromSeconds(1), new ManualTimeProvider(), CancellationToken.None));
+    }
+
+    [TestMethod]
+    public async Task EndsInResetAsync_TheConnectionClosedGracefully_IsFalse()
+    {
+        var (client, server) = InMemoryDuplexStream.CreatePair();
+        await server.DisposeAsync();
+        await using var stream = new ConnectionStream(new StreamConnection(client, null));
+
+        Assert.IsFalse(await stream.EndsInResetAsync(TimeSpan.FromSeconds(1), new ManualTimeProvider(), CancellationToken.None));
+    }
+
+    [TestMethod]
+    public async Task EndsInResetAsync_TheWaitPassesWithTheConnectionOpen_IsFalse()
+    {
+        var clock = new ManualTimeProvider();
+        await using var stream = new ConnectionStream(new StallingConnection());
+
+        var ends = stream.EndsInResetAsync(TimeSpan.FromMilliseconds(250), clock, CancellationToken.None).AsTask();
+        clock.Advance(250);
+
+        Assert.IsFalse(await ends);
+    }
+
+    [TestMethod]
+    public async Task EndsInResetAsync_TheCallerCancels_ThrowsTheCancellation()
+    {
+        using var cancellation = new CancellationTokenSource();
+        await using var stream = new ConnectionStream(new StallingConnection());
+
+        var ends = stream.EndsInResetAsync(TimeSpan.FromSeconds(1), new ManualTimeProvider(), cancellation.Token).AsTask();
+        await cancellation.CancelAsync();
+
+        await Assert.ThrowsAsync<OperationCanceledException>(() => ends);
+    }
+
+    [TestMethod]
+    public async Task EndsInResetAsync_TheReadFailsAnotherWay_ThrowsTheFailure()
+    {
+        await using var stream = new ConnectionStream(new FailingConnection(new IOException("read", new SocketException((int)SocketError.TimedOut))));
+
+        await Assert.ThrowsAsync<IOException>(() => stream.EndsInResetAsync(TimeSpan.FromSeconds(1), new ManualTimeProvider(), CancellationToken.None).AsTask());
+    }
+
+    private static IOException DecryptedUntrustedRootAlert() =>
+        new("read", new Win32Exception(unchecked((int)0x80090325), "The certificate chain was issued by an authority that is not trusted."));
+
+    /// <summary>
+    /// A finished TLS session whose next read fails as SslStream fails a read that decrypted the server's
+    /// <c>unknown_ca</c> alert, over a transport that ends as the test chooses.
+    /// </summary>
+    private sealed class AlertScenario(SslStreamConnection connection, SslStream serverStream, X509Certificate2 certificate) : IAsyncDisposable
+    {
+        public static async Task<AlertScenario> ConnectAsync(IConnection transport, bool peerVerified)
+        {
+            using var key = RSA.Create(2048);
+            var request = new CertificateRequest("CN=localhost", key, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
+            using var ephemeral = request.CreateSelfSigned(DateTimeOffset.UtcNow.AddDays(-1), DateTimeOffset.UtcNow.AddDays(1));
+            var certificate = Curl.Testing.TestServerCertificateKeys.Persist(ephemeral);
+            var (client, server) = InMemoryDuplexStream.CreatePair();
+            var alertStream = new AlertAfterHandshakeStream(client);
+            var sslStream = new SslStream(alertStream, false, (_, _, _, _) => true);
+            var serverStream = new SslStream(server);
+            var serverTask = serverStream.AuthenticateAsServerAsync(new SslServerAuthenticationOptions { ServerCertificate = certificate });
+            await sslStream.AuthenticateAsClientAsync(new SslClientAuthenticationOptions { TargetHost = "localhost" });
+            await serverTask;
+            alertStream.FailReads = true;
+            var connection = new SslStreamConnection(sslStream, new ConnectionStream(transport), transport, null, string.Empty, matchesOpenSslBuild: false)
+            {
+                MatchesSchannelBuild = true,
+                ServerRequestedClientCertificate = static () => true,
+                PeerVerified = peerVerified,
+                Clock = new ManualTimeProvider(),
+            };
+            return new AlertScenario(connection, serverStream, certificate);
+        }
+
+        public Task<int> ReadAsync() => connection.ReadAsync(new byte[16], CancellationToken.None).AsTask();
+
+        public async ValueTask DisposeAsync()
+        {
+            await serverStream.DisposeAsync();
+            certificate.Dispose();
+        }
+    }
+
+    // Passes everything through until FailReads, then a read fails as a decrypted unknown_ca alert does.
+    private sealed class AlertAfterHandshakeStream(Stream inner) : Stream
+    {
+        public bool FailReads { get; set; }
+
+        public override bool CanRead => true;
+
+        public override bool CanWrite => true;
+
+        public override bool CanSeek => false;
+
+        public override long Length => throw new NotSupportedException();
+
+        public override long Position
+        {
+            get => throw new NotSupportedException();
+            set => throw new NotSupportedException();
+        }
+
+        public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default) =>
+            FailReads ? throw DecryptedUntrustedRootAlert() : inner.ReadAsync(buffer, cancellationToken);
+
+        public override ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken = default) =>
+            inner.WriteAsync(buffer, cancellationToken);
+
+        public override Task FlushAsync(CancellationToken cancellationToken) => inner.FlushAsync(cancellationToken);
+
+        public override int Read(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+
+        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+
+        public override void Flush()
+        {
+        }
+
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+
+        public override void SetLength(long value) => throw new NotSupportedException();
+    }
+
+    private sealed class FailingConnection(IOException failure) : IConnection
+    {
+        public bool IsSecure => false;
+
+        public EndPoint? RemoteEndPoint => null;
+
+        public ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken) => ValueTask.FromException<int>(failure);
+
+        public ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken) => ValueTask.CompletedTask;
+
+        public ValueTask FlushAsync(CancellationToken cancellationToken) => ValueTask.CompletedTask;
+
+        public ValueTask DisposeAsync() => ValueTask.CompletedTask;
     }
 
     /// <summary>
