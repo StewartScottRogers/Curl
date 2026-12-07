@@ -63,18 +63,22 @@ internal sealed class S3Operations(S3Client client, S3Endpoint endpoint, string 
     /// <param name="prefix">The prefix the keys start with, empty for the whole bucket.</param>
     /// <param name="query">The URL's own query parameters; each replaces curl's default of the same name (<c>delimiter</c>), except <c>prefix</c>, which is appended to <paramref name="prefix"/>, and <c>list-type</c> and <c>continuation-token</c>, which curl owns (ADR-1315).</param>
     /// <param name="output">Where the lines go.</param>
+    /// <param name="progress">Told the bytes written after each page, so a timeout counts them.</param>
     /// <returns>The number of bytes written.</returns>
-    internal async Task<long> ListAsync(string prefix, IReadOnlyList<KeyValuePair<string, string>> query, Stream output)
+    /// <exception cref="S3TransferException">Exit 8 when a page repeats a continuation token already sent, since the listing could then never end.</exception>
+    internal async Task<long> ListAsync(string prefix, IReadOnlyList<KeyValuePair<string, string>> query, Stream output, ITransferProgress progress)
     {
         long written = 0;
         string? continuationToken = null;
+        HashSet<string> tokensSent = [];
         do
         {
             S3ObjectListing listing = await client.ExchangeAsync("GET", endpoint.PathOf(bucket, string.Empty), ListQuery(prefix, query, continuationToken), null, ReadListingAsync);
             byte[] lines = Encoding.UTF8.GetBytes(string.Concat(listing.CommonPrefixes.Concat(listing.Objects.Select(listed => listed.Key)).Select(name => name + "\n")));
             await output.WriteAsync(lines, cancellationToken);
             written += lines.Length;
-            continuationToken = listing.IsTruncated ? listing.NextContinuationToken : null;
+            progress.ReportDownloaded(written, null);
+            continuationToken = NewTokenOf(listing.IsTruncated ? listing.NextContinuationToken : null, tokensSent);
         }
         while (continuationToken is not null);
         return written;
@@ -110,6 +114,11 @@ internal sealed class S3Operations(S3Client client, S3Endpoint endpoint, string 
         byte[] completion = Encoding.UTF8.GetBytes(S3CompleteMultipartUploadWriter.Write(parts));
         return await client.ExchangeAsync("POST", path, [new("uploadId", started.UploadId)], completion, response => ReadCompletedAsync(response, sent));
     }
+
+    private static string? NewTokenOf(string? token, HashSet<string> tokensSent) =>
+        token is not null && !tokensSent.Add(token)
+            ? throw new S3TransferException(CurlExitCode.WeirdServerReply, $"S3 server repeated the continuation token \"{token}\", so the listing cannot end")
+            : token;
 
     private static List<KeyValuePair<string, string>> ListQuery(string prefix, IReadOnlyList<KeyValuePair<string, string>> urlQuery, string? continuationToken)
     {

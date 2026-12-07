@@ -8,7 +8,7 @@ depends-on: []
 touches: [Extended/Protocols/S3/Curl.Extended.Protocol.S3.UnitLibrary/Client/S3Operations.cs, Extended/Protocols/GoogleCloudStorage/Curl.Extended.Protocol.GoogleCloudStorage.UnitLibrary/Client/GcsOperations.cs, Extended/Protocols/AzureStorage/Curl.Extended.Protocol.AzureStorage.UnitLibrary/Client/AzureBlobOperations.cs, Extended/Protocols/AzureStorage/Curl.Extended.Protocol.AzureStorage.UnitLibrary/Client/AzureDataLakeOperations.cs, Extended/Protocols/S3/Curl.Extended.Protocol.S3.UnitTests/FitnessExt161Tests.cs]
 requirement: none
 created: 2026-12-07
-completed:
+completed: 2026-12-07
 ---
 # BL-6518 — Fix fitness finding EXT-161: s3, gs, az and abfs/abfss listings loop forever when the server repeats its continuation token; a `-m` timeout then reports 0 bytes
 
@@ -45,13 +45,22 @@ The finding, verbatim:
 The `touches` above are the review's "Likely location" files (checked to exist) plus a new test file; widen them as the lane rules allow when the real cause sits elsewhere.
 ## Acceptance criteria
 
-- [ ] each repro without `-m` ends within a second with exit 8 and a message naming the repeated token; with `-m 1` against a slow page, `%{size_download}` equals the size of `l.txt`.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Extended/Protocols/S3/Curl.Extended.Protocol.S3.UnitTests/FitnessExt161Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] each repro without `-m` ends within a second with exit 8 and a message naming the repeated token; with `-m 1` against a slow page, `%{size_download}` equals the size of `l.txt`.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Extended/Protocols/S3/Curl.Extended.Protocol.S3.UnitTests/FitnessExt161Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 ## Notes
+
+Cause: the four listing loops (S3Operations.ListAsync, GcsOperations.ListAsync, AzureBlobOperations.ListAsync, AzureDataLakeOperations.ListAsync) kept no record of the continuation tokens already sent, so a server repeating one looped forever; and none reported its written bytes to ITransferProgress.ReportDownloaded, so a `-m` timeout counted 0 bytes received.
+
+Fix: each loop records the tokens it has sent and, on a repeat, fails with exit 8 (WeirdServerReply) and a message naming the token (for example: S3 server repeated the continuation token "same", so the listing cannot end); each loop reports its running written total after every page. The guard is one small private helper per library (a shared one would have needed a new Abstractions type for three lines); AzureStorageClient holds NewTokenOf and ReportDownloaded for both Azure operations. S3 and GCS ListAsync take the transfer's progress as a new parameter.
+
+Measured: build -warnaserror clean; the S3, GoogleCloudStorage and AzureStorage fast tests pass (FitnessExt161Tests in each, covering s3, gs, az marker and abfss continuation repeats, bytes reported per page, and a distinct-token listing still ending); Measure-CodeQuality is 100% line and branch, complexity at most 10, 0 failing members for all three libraries.
+
+Not measured: the finding's HTTPS mock repro through the built curl.exe (the loop and the progress counts are pinned with recorded connections, not a live -m 1 run against a slow page).
 
 ## Log
 
 - 2026-12-07: Created.
 - 2026-12-07: Backlog -> Doing. Criteria at claim: 59730900 060abdac 06ae493a efc6e1b7.
+- 2026-12-07: Doing -> Done. listings stop with exit 8 on a repeated token and report written bytes

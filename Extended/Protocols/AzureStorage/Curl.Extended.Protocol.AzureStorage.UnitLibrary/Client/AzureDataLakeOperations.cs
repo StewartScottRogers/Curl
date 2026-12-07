@@ -37,12 +37,15 @@ internal sealed class AzureDataLakeOperations(AzureStorageClient client, int blo
     {
         long written = 0;
         string? continuation = null;
+        HashSet<string> continuationsSent = [];
         string baseQuery = "resource=filesystem&recursive=false" + (directory.Length == 0 ? string.Empty : "&directory=" + Uri.EscapeDataString(directory));
         do
         {
             string query = baseQuery + (continuation is null ? string.Empty : "&continuation=" + Uri.EscapeDataString(continuation));
-            (AzureStoragePathList list, continuation) = await client.ExchangeAsync("GET", AzureStorageClient.Operation(endpoint, "/" + Uri.EscapeDataString(fileSystem), query), [], null, ReadPathListAsync);
+            (AzureStoragePathList list, string? received) = await client.ExchangeAsync("GET", AzureStorageClient.Operation(endpoint, "/" + Uri.EscapeDataString(fileSystem), query), [], null, ReadPathListAsync);
             written += await client.WriteLinesAsync(list.Paths.Select(path => path.IsDirectory ? path.Name + "/" : path.Name), output);
+            client.ReportDownloaded(written);
+            continuation = AzureStorageClient.NewTokenOf(received, continuationsSent, "continuation token");
         }
         while (continuation is not null);
         return written;

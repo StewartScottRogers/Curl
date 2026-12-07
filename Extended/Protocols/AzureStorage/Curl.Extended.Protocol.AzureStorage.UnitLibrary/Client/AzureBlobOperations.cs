@@ -90,6 +90,7 @@ internal sealed class AzureBlobOperations(AzureStorageClient client, int blockSi
     {
         long written = 0;
         string? marker = null;
+        HashSet<string> markersSent = [];
         (string urlPrefix, string delimiter, string rest) = SplitListQuery(endpoint.Query);
         AzureStorageEndpoint listEndpoint = endpoint with { Query = rest };
         do
@@ -97,7 +98,8 @@ internal sealed class AzureBlobOperations(AzureStorageClient client, int blockSi
             string query = $"restype=container&comp=list&delimiter={delimiter}&prefix={Uri.EscapeDataString(prefix + urlPrefix)}" + (marker is null ? string.Empty : $"&marker={Uri.EscapeDataString(marker)}");
             AzureBlobListing listing = await client.ExchangeAsync("GET", AzureStorageClient.Operation(listEndpoint, accountPath + "/" + Uri.EscapeDataString(container), query), [], null, ReadListingAsync);
             written += await client.WriteLinesAsync(listing.BlobPrefixes.Concat(listing.Blobs.Select(blob => blob.Name)), output);
-            marker = listing.NextMarker;
+            client.ReportDownloaded(written);
+            marker = AzureStorageClient.NewTokenOf(listing.NextMarker, markersSent, "marker");
         }
         while (marker is not null);
         return written;
