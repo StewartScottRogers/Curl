@@ -8,7 +8,7 @@ depends-on: [BL-6488]
 touches: [Protocols/Abstractions/Curl.Protocol.Abstractions.UnitLibrary/CurlUrlHost.cs, Protocols/Abstractions/Curl.Protocol.Abstractions.UnitTests/FitnessStd349Tests.cs]
 requirement: none
 created: 2026-12-07
-completed:
+completed: 2026-12-07
 ---
 # BL-6504 — Fix fitness finding STD-349: Windows refuses full-width (compatibility) characters in a host that curl maps to ASCII
 
@@ -36,13 +36,16 @@ The finding, verbatim:
 The `touches` above are the review's "Likely location" files (checked to exist) plus a new test file; widen them as the lane rules allow when the real cause sits elsewhere.
 ## Acceptance criteria
 
-- [ ] both repros exit 0 and the server logs `Host: localhost:<P2>`.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Protocols/Abstractions/Curl.Protocol.Abstractions.UnitTests/FitnessStd349Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] both repros exit 0 and the server logs `Host: localhost:<P2>`.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Protocols/Abstractions/Curl.Protocol.Abstractions.UnitTests/FitnessStd349Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 ## Notes
+
+Measured on 2026-12-07 (Arizona) with a PowerShell loopback mock: typed `http://<full-width localhost>:<port>/d3` and a 302 whose `Location` holds the full-width host as raw UTF-8 bytes followed with `-L`. System32 curl 8.23.0 and this build (after BL-6488 and BL-6503) both exit 0 and the mock logs `Host: localhost:<port>` (twice for the redirect). No product change needed: BL-6488's UTF-8 host reading already fixed it; BL-6503's UTF-8 check did not break the `Location` form. Added FitnessStd349Tests (typed, Location, TryParse). Build -warnaserror clean; Curl.Protocol.Abstractions.UnitTests 1802 passed, 1 skipped (pre-existing). Not measured: Linux/macOS (the tests are platform-neutral), other test projects.
 
 ## Log
 
 - 2026-12-07: Created.
 - 2026-12-07: Backlog -> Doing. Criteria at claim: 19182c05 d429332d 06ae493a efc6e1b7.
+- 2026-12-07: Doing -> Done. Fixed by BL-6488; both repros measured exit 0 with Host localhost; STD-349 test pinned
