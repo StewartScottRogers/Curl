@@ -28,9 +28,9 @@ internal sealed class S3ProtocolHandler(IConnector connector, Func<string, strin
             return TransferResult.Failure(CurlExitCode.UrlMalformat, "The S3 object key in the URL is not valid UTF-8");
         }
 
-        if ((S3RequestMethod.RefusalOf(context) ?? S3ByteRangeRefusal.RefusalOf(context, IsPrefix(key))) is { } refusal)
+        if (RefusalOf(context, key) is { } refusal)
         {
-            return TransferResult.Failure(CurlExitCode.NotBuiltIn, refusal);
+            return refusal;
         }
 
         string bucket = S3Endpoint.BucketOf(context.Url.OriginalString, context.Url.Host);
@@ -56,6 +56,11 @@ internal sealed class S3ProtocolHandler(IConnector connector, Func<string, strin
             return TransferResult.Failure(ExitCodeOf(failure.Failure), failure.Message) with { Report = headReporter.Report };
         }
     }
+
+    private static TransferResult? RefusalOf(ITransferContext context, string key) =>
+        (S3RequestMethod.RefusalOf(context) ?? S3ByteRangeRefusal.RefusalOf(context, IsPrefix(key))) is { } unsendable ? TransferResult.Failure(CurlExitCode.NotBuiltIn, unsendable)
+        : BearerTokenOptionRefusal.RefusalOf(context) is { } bearer ? TransferResult.Failure(CurlExitCode.FailedInit, bearer)
+        : null;
 
     private static CurlExitCode ExitCodeOf(S3HttpFailure failure) => failure switch
     {

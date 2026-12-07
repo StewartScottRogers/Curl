@@ -43,6 +43,11 @@ internal sealed class OciRegistryProtocolHandler(IConnector connector) : IProtoc
             return TransferResult.Failure(CurlExitCode.NotBuiltIn, refusal);
         }
 
+        if (BearerTokenOptionRefusal.RefusalOf(context) is { } bearerRefusal)
+        {
+            return TransferResult.Failure(CurlExitCode.FailedInit, bearerRefusal);
+        }
+
         return OciPullReference.Parse(context.Url.AbsolutePath) is { } reference
             ? await TransferAsync(context, reference)
             : TransferResult.Failure(CurlExitCode.UrlMalformat, NoReferenceMessage);
