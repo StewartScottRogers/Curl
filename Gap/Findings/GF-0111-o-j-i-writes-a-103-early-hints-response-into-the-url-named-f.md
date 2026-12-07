@@ -9,8 +9,8 @@ status: closed
 scope: target
 introduced-in:
 opened: 2026-12-02_1655
-closed: 2026-12-03_1618
-regression: false
+closed: 2026-12-06_1744
+regression: true
 items: [behaviour:test3037]
 touches: [Curl.Console, Curl.Console.UnitTests]
 task: BL-6331
@@ -37,6 +37,8 @@ In Curl.Console/RemoteHeaderNameStream.cs, do not open the output file for a 1xx
 - 2026-12-03_1618: 0 of 1 items are gaps.
 - 2026-12-03_1909: 0 of 1 items are gaps.
 - 2026-12-03_2150: 0 of 1 items are gaps.
+- 2026-12-06_1618: 1 of 1 items are gaps.
+- 2026-12-06_1744: 0 of 1 items are gaps.
 
 ## Log
 
@@ -44,3 +46,5 @@ In Curl.Console/RemoteHeaderNameStream.cs, do not open the output file for a 1xx
 - 2026-12-02_1821: Filed BL-6264.
 - 2026-12-03_1554: Filed BL-6331.
 - 2026-12-03_1618: Closed: run 2026-12-03_1618 measured every item as match or excluded on windows.
+- 2026-12-06_1618: Reopened as a regression: run 2026-12-06_1618 measured behaviour:test3037 as gap again on windows.
+- 2026-12-06_1744: Closed: run 2026-12-06_1744 measured every item as match or excluded on windows.

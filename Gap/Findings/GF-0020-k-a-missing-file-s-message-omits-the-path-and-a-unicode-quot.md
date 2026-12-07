@@ -9,7 +9,7 @@ status: closed
 scope: target
 introduced-in:
 opened: 2026-10-08_1640
-closed: 2026-12-03_1618
+closed: 2026-12-06_1744
 regression: true
 items: [behaviour:test411, behaviour:test470]
 touches: [Curl.Cli.UnitLibrary, Curl.Cli.UnitTests]
@@ -62,6 +62,8 @@ In Curl.Cli.UnitLibrary's config-file reader: put the quoted path in 'cannot rea
 - 2026-12-03_1618: 0 of 2 items are gaps.
 - 2026-12-03_1909: 0 of 2 items are gaps.
 - 2026-12-03_2150: 0 of 2 items are gaps.
+- 2026-12-06_1618: 1 of 2 items are gaps.
+- 2026-12-06_1744: 0 of 2 items are gaps.
 
 ## Log
 
@@ -73,3 +75,5 @@ In Curl.Cli.UnitLibrary's config-file reader: put the quoted path in 'cannot rea
 - 2026-12-03_1440: Reopened as a regression: run 2026-12-03_1440 measured behaviour:test470 as gap again on windows.
 - 2026-12-03_1554: Filed BL-6314.
 - 2026-12-03_1618: Closed: run 2026-12-03_1618 measured every item as match or excluded on windows.
+- 2026-12-06_1618: Reopened as a regression: run 2026-12-06_1618 measured behaviour:test470 as gap again on windows.
+- 2026-12-06_1744: Closed: run 2026-12-06_1744 measured every item as match or excluded on windows.
