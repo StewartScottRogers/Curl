@@ -31,3 +31,4 @@ BL-6518 (EXT-161) found that the storage listing loops never called `ITransferPr
 ## Log
 
 - 2026-12-07: Created.
+- 2026-12-07: Backlog -> Doing. Criteria at claim: 3baf47e5 cf4a332f b3e3210a ecaac91c.
