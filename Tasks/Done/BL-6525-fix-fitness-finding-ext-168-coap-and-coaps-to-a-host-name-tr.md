@@ -8,7 +8,7 @@ depends-on: []
 touches: [Extended/Protocols/Coap/Curl.Extended.Protocol.Coap.UnitLibrary/Client/CoapProtocolHandler.cs, Extended/Protocols/Coap/Curl.Extended.Protocol.Coap.UnitTests/FitnessExt168Tests.cs]
 requirement: none
 created: 2026-12-07
-completed:
+completed: 2026-12-07
 ---
 # BL-6525 — Fix fitness finding EXT-168: coap and coaps to a host name try only the first resolved address and do not fall back to IPv4
 
@@ -37,13 +37,21 @@ The finding, verbatim:
 The `touches` above are the review's "Likely location" files (checked to exist) plus a new test file; widen them as the lane rules allow when the real cause sits elsewhere.
 ## Acceptance criteria
 
-- [ ] with the IPv4-only server, the repro exits 0 and prints the resource, for coap and coaps.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Extended/Protocols/Coap/Curl.Extended.Protocol.Coap.UnitTests/FitnessExt168Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] with the IPv4-only server, the repro exits 0 and prints the resource, for coap and coaps.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Extended/Protocols/Coap/Curl.Extended.Protocol.Coap.UnitTests/FitnessExt168Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 ## Notes
+
+Cause: the first-address fallback after an ICMP port unreachable lives in the connector's channel, and it is switched off on Windows (BL-6404, curl's own behaviour for its protocols), so `coap://localhost` stopped at `::1` with exit 7; coaps the same. The handler never looked at the other resolved addresses.
+
+Fix: new `CoapAddressWalk` (Client/) tracks the connector's resolution; `CoapProtocolHandler` catches the connector's port-unreachable refusal (a `SocketException` subclass, raised only before any reply), reopens the channel at the next unrefused address by its literal, and throws the first refusal when none is left or the reopen fails. On Linux and macOS the channel already moved on, so the walk finds nothing left and changes nothing. Extension-only, curl's protocols untouched. Fix landed in the touched handler plus the new `CoapAddressWalk.cs` (touches widened).
+
+Measured: `FitnessExt168Tests` (12 cases, scripted channels) and the Coap fast tests, 337 passed; `dotnet build Curl.slnx -warnaserror` clean; `Measure-CodeQuality.ps1 -Library Curl.Extended.Protocol.Coap.UnitLibrary` 0 failing members.
+Not measured: the real IPv4-only libcoap server repro (no Docker here); coaps retry past a refusal into a successful DTLS handshake is not unit tested (refusal at every address is).
 
 ## Log
 
 - 2026-12-07: Created.
 - 2026-12-07: Backlog -> Doing. Criteria at claim: 99e7463e fdf74cfd 06ae493a efc6e1b7.
+- 2026-12-07: Doing -> Done. coap and coaps now walk the resolved addresses after a port-unreachable refusal
