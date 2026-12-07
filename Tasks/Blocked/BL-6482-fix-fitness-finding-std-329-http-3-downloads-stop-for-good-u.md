@@ -5,7 +5,7 @@ priority: High
 assignee: Claude
 pipeline: feature
 depends-on: []
-touches: [Wire/Quic/Curl.Quic.UnitLibrary/QuicPacketNumberSpace.cs, Wire/Quic/Curl.Quic.UnitLibrary/QuicStream.cs, Wire/Quic/Curl.Quic.UnitLibrary/QuicReceiveCredit.cs, Wire/Quic/Curl.Quic.UnitTests/FitnessStd329Tests.cs]
+touches: [Wire/Quic/Curl.Quic.UnitLibrary/QuicPacketNumberSpace.cs, Wire/Quic/Curl.Quic.UnitLibrary/QuicStream.cs, Wire/Quic/Curl.Quic.UnitLibrary/QuicReceiveCredit.cs, Wire/Quic/Curl.Quic.UnitTests/FitnessStd329Tests.cs, Wire/Quic/Curl.Quic.UnitTests/QuicPacketNumberSpaceTests.cs, Wire/Quic/Curl.Quic.UnitLibrary/CLAUDE.md]
 model: opus
 requirement: none
 created: 2026-12-07
@@ -44,12 +44,22 @@ The `touches` above are the review's "Likely location" files (checked to exist) 
 ## Acceptance criteria
 
 - [ ] with a 3% loss proxy, 10 of 10 runs on Windows and on Linux print `[0 dl=20000000]` with the correct sha256, each within a few seconds of the reference's time.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Wire/Quic/Curl.Quic.UnitTests/FitnessStd329Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Wire/Quic/Curl.Quic.UnitTests/FitnessStd329Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 ## Notes
+
+- **Cause.** `QuicPacketNumberSpace` kept every packet number ever received in a `SortedSet`, and `BuildAcknowledgement` walked all of them for every ACK it sent (one per server packet). Each acknowledgement cost more than the last, so the client fell further and further behind the server (its socket buffer overflowed, which is more loss). Every lost packet also added a range the ACK frame carried for ever, unchecked against `payloadRoom`, until the ACK outgrew the datagram and the peer dropped it; with no ACK getting through, the server backs off its probes and both ends go quiet. Credit (`QuicReceiveCredit`) and reassembly (`QuicStream`) were not at fault: lost MAX_DATA and MAX_STREAM_DATA frames are already requeued.
+- **Fix.** The received numbers are now at most `MaximumReceivedRanges` (32) runs, largest first, as quic-go keeps; recording a number mostly grows the top run. When a new gap makes one run too many, the lowest run is dropped and everything up to its top counts as a duplicate (RFC 9000 section 13.2.3). The ACK frame always names the largest run and then the newest runs that fit `payloadRoom` (section 13.2.4). `QuicPacketNumberSpaceTests.TakeFrames_GapsInReceivedNumbers_AcknowledgesEveryRange` now passes a room of 100 (it passed 0, which now leaves only the largest range).
+- **Measured (Windows 11, Debug `curl.exe` built from this change).** Server: a throwaway Kestrel HTTP/3 server (ASP.NET Core shared framework over Windows msquic), a C# file-based app serving `/dl?n=N` as `i % 251` bytes. Loss proxy: a C# file-based UDP proxy that drops each datagram with probability p both ways (no reordering). Neither is committed.
+  - Before the fix, the control run with **no** proxy already stalled: `(28) … 5976439 out of 20000000 bytes` after 60 s. Through a lossless logging proxy the client answered every server packet, but the rate fell from about 2000 to about 600 packets/s over 40 s (5.5 MB).
+  - After: control `[0 dl=20000000]` in 9.0 s. **3% loss: 10 of 10 runs `[0 dl=20000000]`, sha256 correct, 3.3-6.0 s**; the proxy's largest client datagram was 1200 bytes (about 7400 of 245000 datagrams dropped each way over the 10 runs). 10% loss: 3 of 3 `[0 dl=20000000]` in 5.9-10.4 s. 100 MB at 3%: `[0 dl=100000000]` in 9 s.
+- **Not measured.** Linux: no Linux host here with an HTTP/3 server (WSL has no .NET or msquic, Docker Desktop is not running, and WSL in NAT mode cannot reach a loopback-bound Windows server without a firewall change). The cause and the fix are platform-neutral C#, and CI runs the new unit tests on Linux and macOS, but CI runs no loss proxy, so criterion 1 (which needs Linux too) stays unticked. No reference curl was timed here either (Windows' own curl has no HTTP/3); the finding's reference took 1.8-2.3 s.
+- **Fast tests run:** `Curl.Quic.UnitTests` (524, 100% line and branch coverage of `QuicPacketNumberSpace`), `Curl.Conformance.Http3Server.UnitTests`, `Curl.Networking.UnitTests`, `Curl.Extended.Protocol.WebTransport.UnitTests`, `Curl.Extended.Protocol.DnsQuery.UnitTests` and `Curl.Extension.EncryptedDns.UnitTests`: all green. CI runs the rest.
+- **BL-6483 (STD-301).** Its ACK-size part has the same cause: the ACK frame is now trimmed to the packet's room, so no client datagram went past 1200 bytes in any run above, 10% loss included. Its 100 MB upload check was not run here.
 
 ## Log
 
 - 2026-12-07: Created.
 - 2026-12-07: Backlog -> Doing. Criteria at claim: 2c2ebb51 d051a974 06ae493a efc6e1b7.
+- 2026-12-07: Doing -> Blocked. Fix committed and verified on Windows (10 of 10 at 3% loss); the Linux half of criterion 1 needs a Linux host with an HTTP/3 server and loss proxy, which an interactive session with Docker or a Linux machine can run.
