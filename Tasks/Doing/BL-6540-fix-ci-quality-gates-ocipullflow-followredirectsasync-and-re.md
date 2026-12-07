@@ -38,3 +38,4 @@ Thresholds in `CodeMetricsConfig.txt` are Stewart's; never raise one. Split meth
 ## Log
 
 - 2026-12-07: Created.
+- 2026-12-07: Backlog -> Doing. Criteria at claim: 7236f4a0 0b7318aa 6241be25.
