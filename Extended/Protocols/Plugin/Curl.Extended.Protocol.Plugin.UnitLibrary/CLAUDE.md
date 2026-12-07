@@ -16,3 +16,5 @@ runs through a program named `curl-proto-<scheme>` on `PATH`, git's remote-helpe
   through `ExtensionHelperProcessStarter` (ADR-1184).
 
 Held to the four quality gates in the root `CLAUDE.md`. Its tests are in `Curl.Extended.Protocol.Plugin.UnitTests`.
+
+A transfer with a selected proxy (exit 97) or -u credentials (exit 4) is refused before a helper runs, because the helper protocol cannot carry either (ADR-1550, EXT-169).

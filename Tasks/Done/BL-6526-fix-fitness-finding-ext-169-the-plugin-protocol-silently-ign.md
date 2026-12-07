@@ -8,7 +8,7 @@ depends-on: []
 touches: [Extended/Protocols/Plugin/Curl.Extended.Protocol.Plugin.UnitLibrary/SystemHelperProcessStarter.cs, Extended/Protocols/Plugin/Curl.Extended.Protocol.Plugin.UnitTests/FitnessExt169Tests.cs]
 requirement: none
 created: 2026-12-07
-completed:
+completed: 2026-12-07
 ---
 # BL-6526 — Fix fitness finding EXT-169: the plugin protocol silently ignores `-x`, `ALL_PROXY` and `-u`
 
@@ -40,13 +40,18 @@ The finding, verbatim:
 The `touches` above are the review's "Likely location" files (checked to exist) plus a new test file; widen them as the lane rules allow when the real cause sits elsewhere.
 ## Acceptance criteria
 
-- [ ] each repro either refuses with a message naming the ignored option, or the helper's environment shows the proxy URL and credentials as documented.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Extended/Protocols/Plugin/Curl.Extended.Protocol.Plugin.UnitTests/FitnessExt169Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] each repro either refuses with a message naming the ignored option, or the helper's environment shows the proxy URL and credentials as documented.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Extended/Protocols/Plugin/Curl.Extended.Protocol.Plugin.UnitTests/FitnessExt169Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 ## Notes
 
+- Cause: `HelperProtocolHandler` never looked at `ITransferContext.Proxy` or `Credentials`; the helper protocol (ADR-1142) carries only the URL, so both were dropped silently and the helper connected directly.
+- Decision (ADR-1550, amends ADR-1142): refuse, since no helper is obliged to honour a proxy in the environment. A selected proxy fails with exit 97 naming the proxy and `--noproxy`; `-u` credentials (no user in the URL) fail with exit 4 naming `-u`. Credentials are never put on a command line. `--extended-help` description, the library CLAUDE.md and ADR-1142 updated.
+- Measured: `FitnessExt169Tests` (proxy, `-u`, credentials in the URL still run); build with `-warnaserror` clean; Plugin tests 77/77, Conformance.Extended 1737 passed, Composition 84 passed.
+- Not measured: the built `curl.exe` against the reviewer's live repro; Linux/macOS CI; the coverage report (both branches of the new method are exercised by the tests).
 ## Log
 
 - 2026-12-07: Created.
 - 2026-12-07: Backlog -> Doing. Criteria at claim: 01891624 4aad74e3 06ae493a efc6e1b7.
+- 2026-12-07: Doing -> Done. plugin protocol refuses a selected proxy (97) and -u (4), ADR-1550
