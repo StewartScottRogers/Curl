@@ -188,6 +188,50 @@ public sealed partial class HandBuiltSecurityContextFactoryTests
         AssertNoDelegation(acceptor);
     }
 
+    [TestMethod]
+    [DataRow(true, true)]
+    [DataRow(false, false)]
+    public async Task Delegation_PolicyWithServiceTicketFromTheKdc_DelegatesOnlyWhenTheReplyCarriesOkAsDelegate(bool replyCarriesOkAsDelegate, bool expectedDelegation)
+    {
+        var diagnostics = TestDiagnostics.For(TestContext);
+        FakeKdc kdc = new() { ReplyOkAsDelegate = replyCarriesOkAsDelegate };
+        diagnostics.Arrange("delegation", SecurityDelegation.Policy);
+        diagnostics.Arrange("TGS-REP carries ok-as-delegate", replyCarriesOkAsDelegate);
+
+        FakeGssAcceptor acceptor = await EstablishAsync(SecurityDelegation.Policy, Tickets(kdc, () => Cache(TicketGrantingTicket())));
+
+        diagnostics.Act("KDC request count", kdc.Requests.Count);
+        diagnostics.Act("checksum length", acceptor.Authenticator!.Checksum!.Value.Length);
+        diagnostics.Assert("delegation flag", expectedDelegation, (ChecksumFlags(acceptor) & DelegationFlag) != 0);
+        Assert.AreEqual(expectedDelegation ? 2 : 1, kdc.Requests.Count);
+        Assert.AreEqual(expectedDelegation, (ChecksumFlags(acceptor) & DelegationFlag) != 0);
+        Assert.AreEqual(expectedDelegation, acceptor.Authenticator!.Checksum!.Value.Length > 24, "A KRB-CRED follows the 24 byte checksum only when delegating.");
+    }
+
+    [TestMethod]
+    [DataRow(true, true)]
+    [DataRow(false, false)]
+    public async Task Delegation_PolicyThroughTheRouterOffWindows_ReachesTheHandBuiltRouteAndDelegatesOnlyForOkAsDelegate(bool replyCarriesOkAsDelegate, bool expectedDelegation)
+    {
+        var diagnostics = TestDiagnostics.For(TestContext);
+        FakeKdc kdc = new() { ReplyOkAsDelegate = replyCarriesOkAsDelegate };
+        ScriptedSecurityContextFactory system = new();
+        RoutingSecurityContextFactory router = new(isWindows: false, system, Factory(Tickets(kdc, () => Cache(TicketGrantingTicket()))));
+        FakeGssAcceptor acceptor = new(KerberosEncryptionType.Aes256CtsHmacSha196);
+        diagnostics.Arrange("TGS-REP carries ok-as-delegate", replyCarriesOkAsDelegate);
+        using ISecurityContext context = router.Create(Request(SecurityMechanism.Negotiate) with { Delegation = SecurityDelegation.Policy });
+
+        SecurityContextStep first = await context.NextTokenAsync(ReadOnlyMemory<byte>.Empty, CancellationToken.None);
+        acceptor.Accept(ReadNegTokenInit(first.Token).KerberosToken);
+
+        diagnostics.Act("system requests", system.Requests.Count);
+        diagnostics.Act("token length", first.Token.Length);
+        diagnostics.Assert("delegation flag", expectedDelegation, (ChecksumFlags(acceptor) & DelegationFlag) != 0);
+        Assert.IsEmpty(system.Requests, "The system GSS-API route cannot ask delegation by policy.");
+        Assert.AreEqual(expectedDelegation, (ChecksumFlags(acceptor) & DelegationFlag) != 0);
+        Assert.AreEqual(expectedDelegation, acceptor.Authenticator!.Checksum!.Value.Length > 24);
+    }
+
     /// <summary>A cached ticket for the service, in the session key the acceptor holds.</summary>
     private static CachedCredential ServiceTicket(KerberosTicketFlags flags) =>
         Cached(new KerberosPrincipal(KerberosServiceTicketSource.HostBasedServiceNameType, FakeKdc.Realm, ["HTTP", Host]), new KerberosKey(18, [.. FakeKdc.ServiceSessionKey]), flags);

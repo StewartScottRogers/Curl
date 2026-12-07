@@ -7,7 +7,7 @@ namespace Curl.Authentication;
 /// (SSPI) context for every mechanism and credential, Negotiate never falling back to NTLM
 /// (<see cref="SspiNegotiateSecurityContext" />, ADR-0176); elsewhere the hand-built route for
 /// NTLM, and for Negotiate and Kerberos the system GSS-API context with the default
-/// credentials, falling back to the hand-built route only when it answers
+/// credentials (except <c>--delegation policy</c>, which only the hand-built route can ask, ADR-1554), falling back to the hand-built route only when it answers
 /// <see cref="SecurityContextStatus.NoMechanism" />.
 /// </summary>
 /// <param name="isWindows">Whether the running system is Windows (<see cref="OperatingSystem.IsWindows" />).</param>
@@ -31,6 +31,14 @@ public sealed class RoutingSecurityContextFactory(bool isWindows, ISecurityConte
         {
             log.SecurityContextChosen(request, "hand-built", "curl's own NTLM off Windows");
             return handBuilt.Create(request);
+        }
+
+        // NegotiateAuthentication cannot ask GSS_C_DELEG_POLICY_FLAG, so the system route would send
+        // no delegation for policy; only the hand-built route reads the ticket's ok-as-delegate (ADR-1554).
+        if (request.Delegation == SecurityDelegation.Policy)
+        {
+            log.SecurityContextChosen(request, "hand-built", "off Windows the system GSS-API cannot ask delegation by policy");
+            return handBuilt.Create(request with { UserName = null, Password = null, Domain = null });
         }
 
         // curl's GSS-API Negotiate ignores -u's user and password and uses the credential cache.

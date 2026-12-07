@@ -72,6 +72,9 @@ internal sealed class FakeKdc : IKerberosKdcTransport, IKerberosKdcProxyTranspor
     /// <summary>Gets or sets the client addresses the reply's encrypted part gives.</summary>
     public IReadOnlyList<KerberosAddress> ReplyAddresses { get; set; } = [];
 
+    /// <summary>Gets or sets whether a ticket-granting service reply that is not a forwarded ticket-granting ticket carries <c>ok-as-delegate</c>, as the KDC sets it for a service marked <c>+ok_as_delegate</c>.</summary>
+    public bool ReplyOkAsDelegate { get; set; }
+
     /// <summary>Gets or sets an answer given instead of the KDC's own when it returns bytes.</summary>
     public Func<KerberosKdcRequest, byte[]?> Override { get; set; } = _ => null;
 
@@ -267,7 +270,7 @@ internal sealed class FakeKdc : IKerberosKdcTransport, IKerberosKdcProxyTranspor
         Nonce = ReplyNonce(body.Nonce),
         Flags = body.Options.HasFlag(KerberosKdcOptions.Forwarded)
             ? KerberosTicketFlags.Forwarded | KerberosTicketFlags.Forwardable | KerberosTicketFlags.PreAuthenticated
-            : KerberosTicketFlags.Initial | KerberosTicketFlags.PreAuthenticated,
+            : KerberosTicketFlags.Initial | KerberosTicketFlags.PreAuthenticated | (ReplyOkAsDelegate ? KerberosTicketFlags.OkAsDelegate : KerberosTicketFlags.None),
         AuthenticationTime = new DateTimeOffset(2026, 9, 28, 12, 0, 0, TimeSpan.Zero),
         StartTime = ReplyStartTime,
         EndTime = new DateTimeOffset(2026, 9, 28, 22, 0, 0, TimeSpan.Zero),
