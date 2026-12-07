@@ -19,9 +19,14 @@ public static class UnsentRequestOptionRefusal
             : null;
 
     private static string? HttpOptionOf(HttpRequestOptions? http) =>
-        http is null ? null
-        : !string.IsNullOrEmpty(http.CookieStrings) || http.HasCookieFiles ? "-b/--cookie"
-        : http.UserAgent is not null ? "-A/--user-agent"
-        : http.Referer is not null || http.AutoReferer ? "-e/--referer"
-        : null;
+        http is null ? null : CookieOptionOf(http) ?? UserAgentOptionOf(http) ?? RefererOptionOf(http);
+
+    private static string? CookieOptionOf(HttpRequestOptions http) =>
+        !string.IsNullOrEmpty(http.CookieStrings) || http.HasCookieFiles ? "-b/--cookie" : null;
+
+    private static string? UserAgentOptionOf(HttpRequestOptions http) =>
+        http.UserAgent is not null ? "-A/--user-agent" : null;
+
+    private static string? RefererOptionOf(HttpRequestOptions http) =>
+        http.Referer is not null || http.AutoReferer ? "-e/--referer" : null;
 }
