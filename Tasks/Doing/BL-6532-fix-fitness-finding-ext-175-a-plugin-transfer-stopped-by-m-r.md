@@ -38,10 +38,14 @@ The `touches` above are the review's "Likely location" files (checked to exist) 
 ## Acceptance criteria
 
 - [ ] the byte count in the message and `%{size_download}` equal the size of `out.bin`.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Extended/Protocols/Plugin/Curl.Extended.Protocol.Plugin.UnitTests/FitnessExt175Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Extended/Protocols/Plugin/Curl.Extended.Protocol.Plugin.UnitTests/FitnessExt175Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
 - [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 ## Notes
+
+Cause: HelperExchange.CopyBodyAsync wrote each chunk to the output but never called context.Progress.ReportDownloaded, and the -m watchdog (MaxTimeWatchdog) and %{size_download} read the byte count from progress reports, so a cancelled plugin transfer showed 0 bytes.
+Fix: one ReportDownloaded(total, null) per chunk after the write. Tests: FitnessExt175Tests (cancel mid-body: output length equals reported bytes; running total on success). Measured: plugin UnitTests 79 pass, solution builds with -warnaserror, Measure-CodeQuality -Library Curl.Extended.Protocol.Plugin.UnitLibrary lists 0 failing members.
+Not verified: the end-to-end run with a real never-ending helper and -m (criterion 1 is shown only through the unit test and the watchdog code), and the whole solution fast test run (criterion 4), left to CI.
 
 ## Log
 
