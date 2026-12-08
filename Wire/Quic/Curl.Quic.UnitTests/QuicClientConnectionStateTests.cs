@@ -243,7 +243,7 @@ public sealed class QuicClientConnectionStateTests
     }
 
     [TestMethod]
-    public void Receive_VersionNegotiationWithoutVersion1_FailsWithExit7()
+    public void Receive_VersionNegotiationWithoutVersion1_FailsWithExit56()
     {
         Diagnostics.Arrange("server versions offered", "0xff00001d, 0x6b3343cf");
         using QuicTestServer server = new() { VersionNegotiation = [0xff00001d, 0x6b3343cf] };
@@ -256,8 +256,8 @@ public sealed class QuicClientConnectionStateTests
         }
 
         Diagnostics.Act("failure", FormattableString.Invariant($"{client.Failure?.ExitCode}: {client.Failure?.Message}"));
-        Diagnostics.Assert("exit code", CurlExitCode.CouldntConnect, client.Failure!.ExitCode);
-        Assert.AreEqual(CurlExitCode.CouldntConnect, client.Failure!.ExitCode);
+        Diagnostics.Assert("exit code", CurlExitCode.RecvError, client.Failure!.ExitCode);
+        Assert.AreEqual(CurlExitCode.RecvError, client.Failure!.ExitCode);
         Diagnostics.Assert("message lists the offered versions", true, client.Failure.Message.Contains("0xff00001d, 0x6b3343cf", StringComparison.Ordinal));
         StringAssert.Contains(client.Failure.Message, "0xff00001d, 0x6b3343cf");
         Diagnostics.Assert("datagrams sent", 1, sent.Count);

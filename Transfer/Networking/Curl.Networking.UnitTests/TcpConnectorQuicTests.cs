@@ -298,7 +298,7 @@ public sealed partial class TcpConnectorQuicTests
             new[]
             {
                 "ngtcp2_conn_handle_expiry returned error: ERR_HANDSHAKE_TIMEOUT",
-                "Failed to connect to quic.test port 443 after 10000 ms: Failed sending data to the peer",
+                "Failed to connect to quic.test:443 after 10000 ms: Failed sending data to the peer",
             },
             events.Info.Skip(4).ToArray());
     }
@@ -342,7 +342,7 @@ public sealed partial class TcpConnectorQuicTests
             {
                 result.ErrorMessage,
                 "QUIC connect to 127.0.0.1 port 443 failed: Weird server reply",
-                "Failed to connect to quic.test port 443 after 0 ms: Weird server reply",
+                "Failed to connect to quic.test:443 after 0 ms: Weird server reply",
             },
             events.Info.Skip(4).ToArray());
         Assert.IsTrue(opener.Opened.Single().IsDisposed);
@@ -387,7 +387,7 @@ public sealed partial class TcpConnectorQuicTests
             {
                 result.ErrorMessage,
                 "QUIC connect to 127.0.0.1 port 443 failed: SSL peer certificate or SSH remote key was not OK",
-                "Failed to connect to quic.test port 443 after 0 ms: SSL peer certificate or SSH remote key was not OK",
+                "Failed to connect to quic.test:443 after 0 ms: SSL peer certificate or SSH remote key was not OK",
             },
             events.Info.Skip(4).ToArray());
     }
@@ -450,24 +450,39 @@ public sealed partial class TcpConnectorQuicTests
             {
                 result.ErrorMessage,
                 "QUIC connect to 127.0.0.1 port 443 failed: Failure when receiving data from the peer",
-                "Failed to connect to quic.test port 443 after 0 ms: Failure when receiving data from the peer",
+                "Failed to connect to quic.test:443 after 0 ms: Failure when receiving data from the peer",
             },
             events.Info.Skip(4).ToArray());
     }
 
     [TestMethod]
-    public async Task ConnectMultiplexedAsync_WhenAReceiveFailsWithAnotherErrorInTheSchannelBuild_UsesCurlsWordsForIt()
+    [DataRow(true, DisplayName = "Schannel build")]
+    [DataRow(false, DisplayName = "OpenSSL build")]
+    public async Task ConnectMultiplexedAsync_WhenAReceiveIsRefused_FailsWithExit7AndEndsWithFailedToConnect(bool matchesSchannelBuild)
     {
+        // curl 8.23.0, lib/vquic/vquic.c: ECONNREFUSED before the connection is up is CURLE_COULDNT_CONNECT, and
+        // the failure curl prints is the connection filter's closing "Failed to connect to" line (BL-6516, STD-361).
         var failure = new SocketException((int)SocketError.ConnectionRefused);
         var opener = new QuicServerChannelOpener { ReceiveFailure = failure };
+        var events = new RecordingTransferEvents();
         Diagnostics.Arrange("receive failure", SocketError.ConnectionRefused);
+        Diagnostics.Arrange("Schannel build", matchesSchannelBuild);
 
-        var result = await ConnectMultiplexedAsync(Connector(opener, new ManualTimeProvider()), Target(), writesErrorMessage: false);
+        var result = await ConnectMultiplexedAsync(Connector(opener, new ManualTimeProvider(), matchesSchannelBuild: matchesSchannelBuild), Target(events), writesErrorMessage: false);
 
-        Diagnostics.Assert("error message ends with", "; Connection refused)", result.ErrorMessage?[result.ErrorMessage.LastIndexOf(';')..]);
-        Assert.AreEqual($"QUIC: recvfrom() unexpectedly returned -1 (errno={failure.ErrorCode}; Connection refused)", result.ErrorMessage);
+        Diagnostics.Assert("exit code", CurlExitCode.CouldntConnect, result.ExitCode);
+        Assert.AreEqual(CurlExitCode.CouldntConnect, result.ExitCode);
+        Diagnostics.Assert("error message", "Failed to connect to quic.test:443 after 0 ms: Could not connect to server", result.ErrorMessage);
+        Assert.AreEqual("Failed to connect to quic.test:443 after 0 ms: Could not connect to server", result.ErrorMessage);
+        CollectionAssert.AreEqual(
+            new[]
+            {
+                "QUIC: connection to 127.0.0.1 port 443 refused",
+                "QUIC connect to 127.0.0.1 port 443 failed: Could not connect to server",
+                "Failed to connect to quic.test:443 after 0 ms: Could not connect to server",
+            },
+            events.Info.Skip(4).ToArray());
     }
-
     [TestMethod]
     public async Task ConnectMultiplexedAsync_WhenAReceiveFailsInTheOpenSslBuild_UsesTheSystemsMessage()
     {

@@ -143,7 +143,7 @@ public sealed class QuicClientConnectorTests
 
     [TestMethod]
     [Timeout(QuicTest.HangTimeoutMilliseconds, CooperativeCancellation = true)]
-    public async Task RunHandshakeAsync_VersionNegotiationWithoutVersion1_FailsWithExit7()
+    public async Task RunHandshakeAsync_VersionNegotiationWithoutVersion1_FailsWithExit56()
     {
         Diagnostics.Arrange("server", "answers with Version Negotiation listing only 0xff00001d");
         using QuicTestServer server = new() { VersionNegotiation = [0xff00001d] };
@@ -157,8 +157,8 @@ public sealed class QuicClientConnectorTests
         }
 
         Diagnostics.Act("failure", FormattableString.Invariant($"{failure?.ExitCode}: {failure?.Message}"));
-        Diagnostics.Assert("exit code", CurlExitCode.CouldntConnect, failure!.ExitCode);
-        Assert.AreEqual(CurlExitCode.CouldntConnect, failure!.ExitCode);
+        Diagnostics.Assert("exit code", CurlExitCode.RecvError, failure!.ExitCode);
+        Assert.AreEqual(CurlExitCode.RecvError, failure!.ExitCode);
         Diagnostics.Assert("datagrams sent", 1, channel.Sent.Count);
         Assert.HasCount(1, channel.Sent);
     }

@@ -595,7 +595,8 @@ public sealed class QuicClientConnectionState : IDisposable
         }
 
         var versions = string.Join(", ", packet.SupportedVersions.Select(version => $"0x{version:x8}"));
-        Fail(new QuicHandshakeFailure(CurlExitCode.CouldntConnect, $"The server supports QUIC versions {versions}, not version 1."), null);
+        // curl 8.23.0's ngtcp2_conn_read_pkt fails with ERR_RECV_VERSION_NEGOTIATION, which curl reports as exit 56.
+        Fail(new QuicHandshakeFailure(CurlExitCode.RecvError, $"The server supports QUIC versions {versions}, not version 1.") { EndsWithFailedToConnect = true }, null);
     }
 
     private void ReceiveRetry(QuicRetryPacket packet)

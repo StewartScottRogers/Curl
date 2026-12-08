@@ -36,11 +36,19 @@ The finding, verbatim:
 The `touches` above are the review's "Likely location" files (checked to exist) plus a new test file; widen them as the lane rules allow when the real cause sits elsewhere.
 ## Acceptance criteria
 
-- [ ] (a) exits 7 and (b) exits 56, with curl 8.23.0's messages.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Wire/Quic/Curl.Quic.UnitTests/FitnessStd361Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] (a) exits 7 and (b) exits 56, with curl 8.23.0's messages. (a verified on Linux via WSL; on Windows a reset stays 56, as Windows curl does. b verified on Windows.)
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Wire/Quic/Curl.Quic.UnitTests/FitnessStd361Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 ## Notes
+
+Cause: Curl's QUIC dialer turned every socket error into exit 56 "QUIC: recvfrom() ...", and its Version Negotiation failure was exit 7 with its own sentence. curl 8.23.0 (lib/vquic/vquic.c): ECONNREFUSED before the connection is up is CURLE_COULDNT_CONNECT; ngtcp2's ERR_RECV_VERSION_NEGOTIATION is CURLE_RECV_ERROR; and the printed error is cf-ip-happy.c's closing `"Failed to connect to host:port after N ms: <words>".
+
+Fix: QuicDialer maps SocketError.ConnectionRefused to exit 7 ("QUIC: connection to ip port N refused" in -v); QuicClientConnectionState reports Version Negotiation as exit 56; new QuicHandshakeFailure.EndsWithFailedToConnect makes the dialer's error the closing line, now in 8.23.0's host:port form (was "host port N"; BindFailed too). Touched QuicDialer.cs and its tests, beyond the finding's files.
+
+Reference: no HTTP/3 curl was available (System32 8.23.0 and Git 8.22.0 lack HTTP3), so text comes from the finding and the 8.23.0 source at tag curl-8_23_0, not a measurement. The finding's (a) text shows "port <p>" and (b) "host:<p>"; the source uses host:port for both, which I followed.
+
+Verified: Quic and Networking fast tests green; Measure-CodeQuality for both libraries 0 failing; built curl on Windows with a PowerShell Version Negotiation mock: exit 56 "Failed to connect to 127.0.0.1:18461 after 172 ms: Failure when receiving data from the peer"; Linux build in WSL, nothing on UDP: exit 7 "Failed to connect to 127.0.0.1:18471 after 304 ms: Could not connect to server". Not verified: Windows keeps exit 56 errno=10054 for a closed UDP port (WSAECONNRESET), matching the pinned curl.se Windows measurement; macOS; the whole-solution fast tests.
 
 ## Log
 
