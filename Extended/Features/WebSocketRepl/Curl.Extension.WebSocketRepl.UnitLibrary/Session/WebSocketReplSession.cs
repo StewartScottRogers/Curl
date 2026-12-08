@@ -147,7 +147,10 @@ public sealed class WebSocketReplSession(IConnection connection, IWebSocketRando
             int read = await connection.ReadAsync(buffer, cancellationToken).ConfigureAwait(false);
             if (read == 0)
             {
-                return new WebSocketReplOutcome(WebSocketReplEnding.ConnectionEnded, null);
+                // A connection that ends inside a frame has failed, not ended (RFC 6455 section 5.2; ADR-1037).
+                return decoder.EndsInsideFrame
+                    ? new WebSocketReplOutcome(WebSocketReplEnding.ProtocolViolation, WsFrameDecoder.IncompleteFrameMessage)
+                    : new WebSocketReplOutcome(WebSocketReplEnding.ConnectionEnded, null);
             }
 
             received = buffer.AsMemory(0, read);
