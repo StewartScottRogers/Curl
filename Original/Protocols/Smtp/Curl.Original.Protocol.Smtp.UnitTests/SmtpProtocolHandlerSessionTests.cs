@@ -115,10 +115,10 @@ public sealed class SmtpProtocolHandlerSessionTests
         SmtpRun run = await RunAsync(Url, "554 go away\r\n");
 
         Diagnostics.Diff("sent", string.Empty, run.Sent);
-        Diagnostics.AssertResult(TransferResult.Failure(CurlExitCode.WeirdServerReply, "Got unexpected smtp-server response: 554"), run.Result);
+        Diagnostics.AssertResult(TransferResult.Failure(CurlExitCode.WeirdServerReply, "Got unexpected smtp-server response: 554") with { Report = new TransferReport { ResponseCode = 554 } }, run.Result);
         Assert.AreEqual(string.Empty, run.Sent);
         Assert.AreEqual(
-            TransferResult.Failure(CurlExitCode.WeirdServerReply, "Got unexpected smtp-server response: 554"),
+            TransferResult.Failure(CurlExitCode.WeirdServerReply, "Got unexpected smtp-server response: 554") with { Report = new TransferReport { ResponseCode = 554 } },
             run.Result);
     }
 
@@ -341,9 +341,9 @@ public sealed class SmtpProtocolHandlerSessionTests
             ConnectResult.Failed(CurlExitCode.PeerFailedVerification, "schannel: untrusted"));
 
         Diagnostics.Diff("sent", Ehlo + "STARTTLS\r\n", run.Sent);
-        Diagnostics.AssertResult(TransferResult.Failure(CurlExitCode.PeerFailedVerification, "schannel: untrusted"), run.Result);
+        Diagnostics.AssertResult(TransferResult.Failure(CurlExitCode.PeerFailedVerification, "schannel: untrusted") with { Report = new TransferReport { ResponseCode = 220 } }, run.Result);
         Assert.AreEqual(Ehlo + "STARTTLS\r\n", run.Sent);
-        Assert.AreEqual(TransferResult.Failure(CurlExitCode.PeerFailedVerification, "schannel: untrusted"), run.Result);
+        Assert.AreEqual(TransferResult.Failure(CurlExitCode.PeerFailedVerification, "schannel: untrusted") with { Report = new TransferReport { ResponseCode = 220 } }, run.Result);
     }
 
     [TestMethod]

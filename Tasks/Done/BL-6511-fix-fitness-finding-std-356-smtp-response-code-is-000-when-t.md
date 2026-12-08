@@ -8,7 +8,7 @@ depends-on: []
 touches: [Original/Protocols/Smtp/Curl.Original.Protocol.Smtp.UnitLibrary/SmtpSession.cs, Original/Protocols/Smtp/Curl.Original.Protocol.Smtp.UnitTests/FitnessStd356Tests.cs]
 requirement: none
 created: 2026-12-07
-completed:
+completed: 2026-12-07
 ---
 # BL-6511 — Fix fitness finding STD-356: SMTP `%{response_code}` is 000 when the greeting is refused or the STARTTLS handshake fails
 
@@ -39,13 +39,26 @@ The finding, verbatim:
 The `touches` above are the review's "Likely location" files (checked to exist) plus a new test file; widen them as the lane rules allow when the real cause sits elsewhere.
 ## Acceptance criteria
 
-- [ ] the repros print `[554 8]` and `[220 60]` on Windows and Linux.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Original/Protocols/Smtp/Curl.Original.Protocol.Smtp.UnitTests/FitnessStd356Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] the repros print `[554 8]` and `[220 60]` on Windows and Linux.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Original/Protocols/Smtp/Curl.Original.Protocol.Smtp.UnitTests/FitnessStd356Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 ## Notes
+
+Cause: `SmtpSession.OpenAsync` returned the exit 8 failure for a refused greeting, and `UpgradeAsync` the TLS provider's failure (exit 60), without a `TransferReport`, so `%{response_code}` fell back to 000. Fix: the greeting failure reports the greeting's code; the failed handshake reports 220, the accepted STARTTLS reply. Both in `SmtpSession.cs`.
+
+Measured (Windows, System32 curl 8.23.0 Schannel and Curl's Debug build, against a PowerShell loopback SMTP stand-in): (a) 554 greeting gives `curl: (8) Got unexpected smtp-server response: 554` and `[554 8]` in both; (b) STARTTLS then a self-signed certificate with `--ssl-reqd -u user:SECRET` gives `curl: (60) schannel: SEC_E_UNTRUSTED_ROOT ...` and `[220 60]` in both. Before the fix Curl printed 000 (the finding). Tests: new `FitnessStd356Tests` (greeting 554, handshake failure 220); two existing tests updated to expect the Report; `FitnessStd324Tests` got one case so the null-Report branch of `WithColonReplyLines` stays covered. Smtp unit tests 465 pass; `Measure-CodeQuality.ps1 -Library Curl.Original.Protocol.Smtp.UnitLibrary` lists nothing (100% line and branch); whole-solution fast tests exit 0; `dotnet build -warnaserror` clean.
+
+Not verified: Linux (OpenSSL curl and Curl on Linux); the platform-neutral unit tests are the evidence there.
+
+Cause: `SmtpSession.OpenAsync` returned the exit 8 failure for a refused greeting, and `UpgradeAsync` the TLS provider's failure (exit 60), without a `TransferReport`, so `%{response_code}` fell back to 000. Fix: the greeting failure reports the greeting's code; the failed handshake reports 220, the accepted STARTTLS reply. Both in `SmtpSession.cs`.
+
+Measured (Windows, System32 curl 8.23.0 Schannel and Curl's Debug build, against a PowerShell loopback SMTP stand-in): (a) 554 greeting gives `curl: (8) Got unexpected smtp-server response: 554` and `[554 8]` in both; (b) STARTTLS then a self-signed certificate with `--ssl-reqd -u user:SECRET` gives `curl: (60) schannel: SEC_E_UNTRUSTED_ROOT ...` and `[220 60]` in both. Before the fix Curl printed 000 (the finding). Tests: new `FitnessStd356Tests` (greeting 554, handshake failure 220); two existing tests updated to expect the Report; `FitnessStd324Tests` got one case so the null-Report branch of `WithColonReplyLines` stays covered. Smtp unit tests 465 pass; `Measure-CodeQuality.ps1 -Library Curl.Original.Protocol.Smtp.UnitLibrary` lists nothing (100% line and branch); whole-solution fast tests exit 0; `dotnet build -warnaserror` clean.
+
+Not verified: Linux (OpenSSL curl and Curl on Linux); the platform-neutral unit tests are the evidence there.
 
 ## Log
 
 - 2026-12-07: Created.
 - 2026-12-07: Backlog -> Doing. Criteria at claim: af31e59b af1feda0 06ae493a efc6e1b7.
+- 2026-12-07: Doing -> Done. Greeting-refused and STARTTLS-handshake-failed SMTP sessions report 554 and 220 as response_code

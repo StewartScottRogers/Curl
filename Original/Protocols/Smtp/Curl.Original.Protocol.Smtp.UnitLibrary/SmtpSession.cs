@@ -219,7 +219,9 @@ internal sealed class SmtpSession(
         SmtpReply greeting = await ReadReplyAsync().ConfigureAwait(false);
         if (!greeting.IsCompletion)
         {
-            return TransferResult.Failure(CurlExitCode.WeirdServerReply, SmtpSessionMessages.UnexpectedResponse(greeting.Code));
+            return TransferResult.Failure(CurlExitCode.WeirdServerReply, SmtpSessionMessages.UnexpectedResponse(greeting.Code))
+                with
+            { Report = new TransferReport { ResponseCode = greeting.Code } };
         }
 
         SmtpDiagnosticLogLines.GreetingReceived(context.DiagnosticLog, greeting.Code);
@@ -286,7 +288,7 @@ internal sealed class SmtpSession(
         {
             return TransferResult.Failure(CurlExitCode.WeirdServerReply, SmtpSessionMessages.WeirdServerReply)
                 with
-                { Report = new TransferReport { ResponseCode = startTls.Code } };
+            { Report = new TransferReport { ResponseCode = startTls.Code } };
         }
 
         if (startTls.Code == StartTlsAccepted)
@@ -298,7 +300,7 @@ internal sealed class SmtpSession(
             ? null
             : TransferResult.Failure(CurlExitCode.UseSslFailed, SmtpSessionMessages.StartTlsDenied(startTls.Code))
                 with
-                { Report = new TransferReport { ResponseCode = startTls.Code } };
+            { Report = new TransferReport { ResponseCode = startTls.Code } };
     }
 
     /// <summary>
@@ -316,7 +318,9 @@ internal sealed class SmtpSession(
             .ConfigureAwait(false);
         if (secured.Connection is not { } connection)
         {
-            return TransferResult.Failure(secured.ExitCode, secured.ErrorMessage!);
+            return TransferResult.Failure(secured.ExitCode, secured.ErrorMessage!)
+                with
+            { Report = new TransferReport { ResponseCode = StartTlsAccepted } };
         }
 
         if (opened is not null)

@@ -42,6 +42,15 @@ public sealed class FitnessStd324Tests
         Assert.AreEqual(1, result.Report!.HeaderCount);
     }
 
+    [TestMethod]
+    public async Task ExecuteAsync_ServerClosesAfterAGreetingHoldingAColon_StillCountsIt()
+    {
+        TransferResult result = await RunAsync("220 no: ehlo reply\r\n");
+
+        Assert.AreEqual(CurlExitCode.RecvError, result.ExitCode);
+        Assert.AreEqual(1, result.Report!.HeaderCount);
+    }
+
     private static async Task<TransferResult> RunAsync(params string[] reads)
     {
         var connection = new ScriptedConnection([.. reads.Select(Encoding.Latin1.GetBytes)]);
