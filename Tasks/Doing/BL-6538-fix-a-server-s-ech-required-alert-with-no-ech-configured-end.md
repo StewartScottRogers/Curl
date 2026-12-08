@@ -31,3 +31,4 @@ Found while measuring BL-6485 (STD-331): `curl -sS --cacert root.pem https://loc
 ## Log
 
 - 2026-12-07: Created.
+- 2026-12-07: Backlog -> Doing. Criteria at claim: b883ef1c e1717168 efc6e1b7.
