@@ -653,7 +653,7 @@ internal sealed class HttpResponseHeadReader
         HttpStatusLine statusLine = ParseStatusLineOrDeferCodeRefusal(bytes, line.Content);
         RefuseCarriageReturnAfter(statusLine, line);
         SwitchedProtocols |= statusLine.StatusCode == 101;
-        builder.StartHead(line);
+        StartHeadKeepingStatusLine(statusLine, line);
         if (line.Content.StartsWith("HTTP/1.0", StringComparison.Ordinal) || HttpStatusLine.MatchesAlias(line.Content, Http200Aliases))
         {
             Events.ReportInfo(HttpConnectionInfoLines.AssumeCloseAfterBody);
@@ -662,6 +662,26 @@ internal sealed class HttpResponseHeadReader
         ReportLine(bytes);
         StatusLineReported?.Invoke(statusLine);
         return statusLine;
+    }
+
+    /// <summary>
+    /// Starts the head with a status line that parsed as <paramref name="statusLine" />; a NUL byte in it fails the transfer carrying
+    /// that status line, so <c>%{http_code}</c> reports its code as curl 8.23.0 does (STD-351).
+    /// </summary>
+    /// <param name="statusLine">The status line the line parsed as.</param>
+    /// <param name="line">The line.</param>
+    /// <exception cref="HttpTransferException">The line holds a NUL byte (exit 8).</exception>
+    private void StartHeadKeepingStatusLine(HttpStatusLine statusLine, HttpLine line)
+    {
+        try
+        {
+            builder.StartHead(line);
+        }
+        catch (HttpTransferException refusal)
+        {
+            refusal.StatusLineBeforeFailure ??= statusLine;
+            throw;
+        }
     }
 
     /// <summary>

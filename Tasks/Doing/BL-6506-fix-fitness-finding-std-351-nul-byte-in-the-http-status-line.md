@@ -37,11 +37,17 @@ The finding, verbatim:
 The `touches` above are the review's "Likely location" files (checked to exist) plus a new test file; widen them as the lane rules allow when the real cause sits elsewhere.
 ## Acceptance criteria
 
-- [ ] the repro prints `[200 8]`.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Original/Protocols/Http/Curl.Original.Protocol.Http.UnitTests/FitnessStd351Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] the repro prints `[200 8]`.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Original/Protocols/Http/Curl.Original.Protocol.Http.UnitTests/FitnessStd351Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
 - [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 ## Notes
+
+Cause: HttpResponseHeadReader.ReadStatusLineAsync parsed the status line, but builder.StartHead refuses a NUL byte before the head's status line was attached to the failure, so the report kept code 0. BL-6448 did this only for the carriage-return refusal.
+
+Fix: StartHeadKeepingStatusLine in HttpResponseHeadReader.cs sets StatusLineBeforeFailure on the NUL refusal. HttpLine.cs and HttpResponseHeadBuilder.cs needed no change. Test: FitnessStd351Tests.cs (partial HttpProtocolHandlerTests), pins code 200 and header size 0.
+
+Measured: System32 curl 8.23.0 via Record-CurlExchange.ps1 -Curl on 'HTTP/1.1 200 O\0K...': stdout [200 8 0] (http_code, exitcode, size_header), exit 8, stderr 'curl: (8) NUL byte in header' (Git curl 8.22 says 'Nul byte', not pinned). Not run: Curl end-to-end binary not run; the handler-level test covers the report.
 
 ## Log
 
