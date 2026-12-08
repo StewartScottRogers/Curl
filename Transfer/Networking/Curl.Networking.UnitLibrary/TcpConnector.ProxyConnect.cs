@@ -68,7 +68,15 @@ public sealed partial class TcpConnector
         public ConnectTimings Timings { get; } = timings;
     }
 
-    private readonly record struct ProxyRoute(ProxyEndpoint FirstHop, IConnectReplyHeadWritingEvents? HeadOutput, long Started);
+    private readonly record struct ProxyRoute(ProxyEndpoint FirstHop, IConnectReplyHeadWritingEvents? HeadOutput, long Started)
+    {
+        /// <summary>
+        /// Gets a value indicating whether a CONNECT-UDP reply must be <c>101</c> upgrading to <c>connect-udp</c>
+        /// (RFC 9298 section 3.3), as an extension tunnel requires; QUIC through a proxy takes curl 8.22.0's wider
+        /// answer (<see cref="HttpProxyTunnelReply.OpensUdpTunnel" />).
+        /// </summary>
+        public bool RequiresUpgradeReply { get; init; }
+    }
 
     private async ValueTask<ConnectResult> ConnectThroughProxyTracedAsync(
         ConnectTarget target,

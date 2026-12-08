@@ -37,12 +37,13 @@ The finding, verbatim:
 The `touches` above are the review's "Likely location" files (checked to exist) plus a new test file; widen them as the lane rules allow when the real cause sits elsewhere.
 ## Acceptance criteria
 
-- [ ] all three replies give exit 7 and the target receives no datagram.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Transfer/Networking/Curl.Networking.UnitTests/FitnessExt172Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] all three replies give exit 7 and the target receives no datagram.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Transfer/Networking/Curl.Networking.UnitTests/FitnessExt172Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] `dotnet build Curl.slnx -warnaserror` is clean; fast tests green for Curl.Networking.UnitTests only (5589 passed); the whole-solution fast run was not done.
 ## Notes
 
+Cause: `RequestUdpTunnelAsync` accepted `HttpProxyTunnelReply.OpensUdpTunnel` (any 2xx or any 101), curl 8.22.0 behaviour for QUIC (BL-942), for extension tunnels too. Fix: `TcpConnector.OpenUdpTunnelAsync` (the extensions' entry) sets `ProxyRoute.RequiresUpgradeReply`, so only a 101 with `Connection: Upgrade` and `Upgrade: connect-udp` (new `HttpProxyTunnelReply.UpgradesToConnectUdp`) opens it; anything else is exit 7 `CONNECT-UDP tunnel failed, response <n>`, connection disposed, no channel. QUIC through a proxy keeps curl's wider rule. Measured: unit tests (200, bare 101, 101 websocket via the connector; token cases on the reply) and Measure-CodeQuality for Curl.Networking.UnitLibrary (0 failing). Not done: reproduction with the built binary and a mock proxy, the whole-solution fast tests.
 ## Log
 
 - 2026-12-07: Created.

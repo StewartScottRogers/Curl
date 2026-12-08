@@ -92,6 +92,19 @@ internal readonly record struct HttpProxyTunnelReply(int StatusCode, string? Fai
     public bool OpensUdpTunnel => OpensTunnel || (FailureMessage is null && StatusCode == 101);
 
     /// <summary>
+    /// Gets a value indicating whether the reply upgrades the connection to <c>connect-udp</c> as RFC 9298
+    /// section 3.3 requires of an extension's tunnel: a complete <c>101</c> whose <c>Connection</c> field names
+    /// <c>Upgrade</c> and whose <c>Upgrade</c> field names <c>connect-udp</c>.
+    /// </summary>
+    public bool UpgradesToConnectUdp =>
+        FailureMessage is null && StatusCode == 101 && NamesToken("Connection", "Upgrade") && NamesToken("Upgrade", "connect-udp");
+
+    private bool NamesToken(string fieldName, string token) =>
+        System.Text.Encoding.Latin1.GetString(Head.Span).Split('\n').Any(line =>
+            line.StartsWith(fieldName + ":", StringComparison.OrdinalIgnoreCase)
+            && line[(fieldName.Length + 1)..].Split(',').Any(listed => listed.Trim().Equals(token, StringComparison.OrdinalIgnoreCase)));
+
+    /// <summary>
     /// Creates the reply curl gives up on with exit 56, with its message.
     /// </summary>
     /// <param name="failureMessage">The message curl prints.</param>

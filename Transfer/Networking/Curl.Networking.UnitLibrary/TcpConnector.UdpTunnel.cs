@@ -71,7 +71,7 @@ public sealed partial class TcpConnector
             return DatagramOpenResult.Failed(CurlExitCode.CouldntConnect, $"A UDP tunnel to {target.Host}:{target.Port} needs an HTTP, HTTPS or SOCKS5 proxy");
         }
 
-        var route = new ProxyRoute(proxy, target.Events as IConnectReplyHeadWritingEvents, timeProvider.GetTimestamp());
+        var route = new ProxyRoute(proxy, target.Events as IConnectReplyHeadWritingEvents, timeProvider.GetTimestamp()) { RequiresUpgradeReply = true };
         var (tunnel, _, failure) = await OpenUdpTunnelWithinConnectLimitAsync(target, route, cancellationToken).ConfigureAwait(false);
         return tunnel is null
             ? DatagramOpenResult.Failed(failure!.ExitCode, failure.ErrorMessage!)
@@ -240,7 +240,7 @@ public sealed partial class TcpConnector
         CancellationToken cancellationToken)
     {
         var (reply, exception) = await ExchangeUdpTunnelRequestAsync(connection, target, destination, route, cancellationToken).ConfigureAwait(false);
-        if (exception is null && reply.OpensUdpTunnel)
+        if (exception is null && (route.RequiresUpgradeReply ? reply.UpgradesToConnectUdp : reply.OpensUdpTunnel))
         {
             target.Events.ReportInfo("CONNECT-UDP phase completed for HTTP proxy");
             target.Events.ReportInfo($"CONNECT-UDP tunnel established, response {reply.StatusCode}");
