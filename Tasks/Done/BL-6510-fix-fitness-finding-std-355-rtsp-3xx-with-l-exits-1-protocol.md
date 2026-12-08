@@ -8,7 +8,7 @@ depends-on: []
 touches: [Original/Protocols/Rtsp/Curl.Original.Protocol.Rtsp.UnitLibrary/RtspProtocolHandler.cs, Original/Protocols/Rtsp/Curl.Original.Protocol.Rtsp.UnitTests/FitnessStd355Tests.cs]
 requirement: none
 created: 2026-12-07
-completed:
+completed: 2026-12-07
 ---
 # BL-6510 — Fix fitness finding STD-355: RTSP 3xx with `-L` exits 1 'Protocol 'rtsp' is disabled (in redirect)'; curl exits 0
 
@@ -37,13 +37,20 @@ The finding, verbatim:
 The `touches` above are the review's "Likely location" files (checked to exist) plus a new test file; widen them as the lane rules allow when the real cause sits elsewhere.
 ## Acceptance criteria
 
-- [ ] exit 0, the same 63 bytes, empty stderr, one OPTIONS in the server log.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Original/Protocols/Rtsp/Curl.Original.Protocol.Rtsp.UnitTests/FitnessStd355Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] exit 0, the same 63 bytes, empty stderr, one OPTIONS in the server log.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Original/Protocols/Rtsp/Curl.Original.Protocol.Rtsp.UnitTests/FitnessStd355Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 ## Notes
+
+Cause: `RtspProtocolHandler.ReadReplyAsync` set the report's `RedirectUrl` from every reply's `Location` (BL-6279, for upstream test3233, a libcurl `CURLOPT_RTSP_REQUEST` perform). The curl tool's `OPTIONS *` transfer therefore also followed under `-L`, and the redirect to `rtsp://` was refused by the tool's default `--proto-redir`, exit 1.
+
+Fix: the tool's transfer (`plan.IsToolTransfer`) reports no `RedirectUrl`; a libcurl RTSP request still does, so test3233 is unaffected. Pinned by `FitnessStd355Tests` (tool: exit 0, 301, no redirect URL; libcurl request: redirect URL kept).
+
+Measured (Windows). System32 curl 8.23.0 has RTSP disabled, so the reference was Git for Windows `ucrt64` curl 8.22.0 via `Record-CurlExchange.ps1 -Curl`: `-sS -m 8 -L -i rtsp://127.0.0.1:<p>/x` against a 301 with `Location: rtsp://127.0.0.1:1/z` gives exit 0, 63 stdout bytes, empty stderr, one `OPTIONS * RTSP/1.0`. Adding `--proto-redir =rtsp` (and a second 200 reply ready) still gives exit 0, one request, so curl does not follow for the tool at all. Built Curl after the fix: exit 0, 63 bytes, empty stderr, one OPTIONS. Build `-warnaserror` of `Curl.slnx` clean; Rtsp unit tests 402 passed, 6 skipped. Not run: the whole-solution test suite (only the Rtsp test project, as lanes do), curl 8.23.0 itself for RTSP (unavailable on this host; the finding says 8.23.0 agrees with 8.22.0).
 
 ## Log
 
 - 2026-12-07: Created.
 - 2026-12-07: Backlog -> Doing. Criteria at claim: e7794e1d 11730589 06ae493a efc6e1b7.
+- 2026-12-07: Doing -> Done. RTSP tool transfer reports no redirect URL; -L exits 0 like curl

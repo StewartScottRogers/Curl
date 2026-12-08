@@ -411,7 +411,7 @@ public sealed class RtspProtocolHandler(
         RtspReplyHead head = await RtspReplyReader.ReadHeadAsync(connection, session, context.HeaderOutput, events, context.CancellationToken, log, context.MaxFileSize, Frames(session)).ConfigureAwait(false);
         log.ReplyRead(head, session.SessionId);
         session.LastReceivedSequenceNumber = head.SequenceNumber;
-        TransferReport report = ReportOf(head, session, requestSize) with { RedirectUrl = RtspRedirectLocation.Find(context.Url, head) };
+        TransferReport report = ReportOf(head, session, requestSize) with { RedirectUrl = plan.IsToolTransfer ? null : RtspRedirectLocation.Find(context.Url, head) };
         (string? answerToChallenge, HttpRequestOptions statusOptions) = ChallengeAnswer(context, options, head, authorization);
         if (StatusFailure(head, statusOptions, context.MaxFileSize, events) is { } statusFailure)
         {
