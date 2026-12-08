@@ -104,15 +104,15 @@ public sealed class ImapProtocolHandlerBodyLimitTests
     }
 
     [TestMethod]
-    public async Task ExecuteAsync_UidFetchPastMaxFileSize_WritesTheAllowedBytesAndFailsWithExit63WithoutLogout()
+    public async Task ExecuteAsync_UidFetchPastMaxFileSize_WritesTheAllowedBytesAndFailsWithExit63AfterLogout()
     {
         // Measured: -sv --max-filesize 3 .../INBOX;UID=1: exit 63, stdout Fro, stderr ending
-        // { [100 bytes data], the message, shutting down connection #0; no LOGOUT sent.
+        // { [100 bytes data], the message, shutting down connection #0; curl 8.21.0 sent no LOGOUT, 8.23.0 does (STD-358, BL-6513).
         const string Exceeded = "Exceeded the maximum allowed file size (3) with 3 bytes";
         BodyRun run = await RunAsync(Context(Host + "INBOX;UID=1", maxFileSize: 3), Opening + SelectReply + FetchReply + LogoutReply);
 
-        Diagnostics.Diff("sent", SentThroughSelect + "A003 UID FETCH 1 BODY[]\r\n", run.Sent);
-        Assert.AreEqual(SentThroughSelect + "A003 UID FETCH 1 BODY[]\r\n", run.Sent);
+        Diagnostics.Diff("sent", SentThroughSelect + "A003 UID FETCH 1 BODY[]\r\nA004 LOGOUT\r\n", run.Sent);
+        Assert.AreEqual(SentThroughSelect + "A003 UID FETCH 1 BODY[]\r\nA004 LOGOUT\r\n", run.Sent);
         Diagnostics.Assert("result", TransferResult.Failure(CurlExitCode.FilesizeExceeded, Exceeded, 3), run.Result);
         Assert.AreEqual(TransferResult.Failure(CurlExitCode.FilesizeExceeded, Exceeded, 3), run.Result);
         Diagnostics.Diff("output", "Fro", run.Output);

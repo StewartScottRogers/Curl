@@ -787,8 +787,9 @@ internal sealed class ImapSession(
         Phase = ImapSessionPhase.Transferring;
         if (await CopyLiteralAsync(size, 0, reportsProgress: true).ConfigureAwait(false) is { } failure)
         {
-            // -I refusing the literal sends LOGOUT unless the server has already hung up (CGR-233, BL-4935).
-            return failure.ExitCode == CurlExitCode.WeirdServerReply && !channel.Connection.HasPeerClosed
+            // -I refusing the literal sends LOGOUT unless the server has already hung up (CGR-233, BL-4935); --max-filesize cutting it
+            // sends LOGOUT even when the whole response arrived in one segment (curl 8.23.0 measured 2026-12-07, STD-358, BL-6513).
+            return failure.ExitCode == CurlExitCode.FilesizeExceeded || (failure.ExitCode == CurlExitCode.WeirdServerReply && !channel.Connection.HasPeerClosed)
                 ? await LogoutIfBodyRefusedAsync(failure).ConfigureAwait(false)
                 : failure;
         }

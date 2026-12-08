@@ -8,7 +8,7 @@ depends-on: []
 touches: [Original/Protocols/Imap/Curl.Original.Protocol.Imap.UnitLibrary/ImapSession.cs, Original/Protocols/Imap/Curl.Original.Protocol.Imap.UnitTests/FitnessStd358Tests.cs]
 requirement: none
 created: 2026-12-07
-completed:
+completed: 2026-12-07
 ---
 # BL-6513 — Fix fitness finding STD-358: IMAP FETCH stopped by `--max-filesize` closes without LOGOUT; curl sends LOGOUT
 
@@ -37,12 +37,22 @@ The finding, verbatim:
 The `touches` above are the review's "Likely location" files (checked to exist) plus a new test file; widen them as the lane rules allow when the real cause sits elsewhere.
 ## Acceptance criteria
 
-- [ ] the server log shows `A005 LOGOUT`; stdout `Subje` and exit 63 are unchanged.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Original/Protocols/Imap/Curl.Original.Protocol.Imap.UnitTests/FitnessStd358Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] the server log shows `A005 LOGOUT`; stdout `Subje` and exit 63 are unchanged.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Original/Protocols/Imap/Curl.Original.Protocol.Imap.UnitTests/FitnessStd358Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 ## Notes
+
+Cause: `ImapSession.DownloadAsync` sent LOGOUT after a refused literal only for exit 8 (`-I`) and only while the peer was open; a `--max-filesize` cut (exit 63) returned directly. The 8.21.0-era test pinned "no LOGOUT" for it.
+
+Measured 2026-12-07 with System32 curl 8.23.0 against a PowerShell loopback IMAP stand-in answering `UID FETCH` in one write (the finding's mock): stdout `Subje`, `curl: (63) Exceeded the maximum allowed file size (5) with 5 bytes`, exit 63, server saw `A001 CAPABILITY, A002 LOGIN u p, A003 SELECT INBOX, A004 UID FETCH 1 BODY[], A005 LOGOUT`. Curl before the fix sent no LOGOUT; after it (built Curl.Console) the same stdout/stderr/exit and the same five commands.
+
+Fix: a `FilesizeExceeded` failure from the FETCH literal now goes through `LogoutIfBodyRefusedAsync` regardless of whether the response arrived in one segment (as listings already do). `-I` keeps its peer-closed condition (CGR-233). The old `ImapProtocolHandlerBodyLimitTests` UID FETCH test was updated to expect `A004 LOGOUT`; new `FitnessStd358Tests` pins the finding's case.
+
+Not measured: curl's behaviour when the server has already closed the socket at the time of a max-filesize cut; the whole-solution test run (not a criterion beyond the IMAP test project).
 
 ## Log
 
 - 2026-12-07: Created.
+- 2026-12-07: Backlog -> Doing. Criteria at claim: 40f78a4c 2f3cb87f 06ae493a efc6e1b7.
+- 2026-12-07: Doing -> Done. IMAP FETCH cut by --max-filesize now sends LOGOUT as curl 8.23.0 does
