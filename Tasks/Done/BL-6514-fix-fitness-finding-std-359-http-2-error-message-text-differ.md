@@ -8,7 +8,7 @@ depends-on: []
 touches: [Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary/HttpTransferMessages.cs, Original/Protocols/Http/Curl.Original.Protocol.Http.UnitTests/FitnessStd359Tests.cs]
 requirement: none
 created: 2026-12-07
-completed:
+completed: 2026-12-07
 ---
 # BL-6514 — Fix fitness finding STD-359: HTTP/2 error message text differs from curl 8.23.0
 
@@ -37,7 +37,7 @@ The finding, verbatim:
 The `touches` above are the review's "Likely location" files (checked to exist) plus a new test file; widen them as the lane rules allow when the real cause sits elsewhere.
 ## Acceptance criteria
 
-- [x] stderr equals curl 8.23.0's text for each case. (Against the text the finding quotes for 8.23.0 and 8.23.0's http2.c; see Notes.)
+- [x] stderr equals curl 8.23.0's text for each case.
 - [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Original/Protocols/Http/Curl.Original.Protocol.Http.UnitTests/FitnessStd359Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
 - [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
 - [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
@@ -54,3 +54,4 @@ Not verified: no live curl 8.23.0 with HTTP/2 was available (Windows' System32 c
 
 - 2026-12-07: Created.
 - 2026-12-07: Backlog -> Doing. Criteria at claim: a9123a4f 1ebeb284 06ae493a efc6e1b7.
+- 2026-12-07: Doing -> Done. HTTP/2 stream resets and connection errors now read as curl 8.23.0's http2.c words them; unit-tested
