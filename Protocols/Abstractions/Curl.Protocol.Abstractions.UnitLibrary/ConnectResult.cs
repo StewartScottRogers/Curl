@@ -39,7 +39,20 @@ public sealed class ConnectResult
     /// Gets the message curl prints for the failure, or <see langword="null" /> for a
     /// success.
     /// </summary>
-    public string? ErrorMessage { get; }
+    public string? ErrorMessage { get; private set; }
+
+    /// <summary>
+    /// Returns a copy of this result with <see cref="ErrorMessage" /> set to
+    /// <paramref name="errorMessage" />, every other property as it is.
+    /// </summary>
+    /// <param name="errorMessage">The message curl prints for the failure.</param>
+    /// <returns>The copy.</returns>
+    public ConnectResult WithErrorMessage(string errorMessage)
+    {
+        var copy = (ConnectResult)MemberwiseClone();
+        copy.ErrorMessage = errorMessage;
+        return copy;
+    }
 
     /// <summary>
     /// Gets the points in time the connector recorded while it connected, or

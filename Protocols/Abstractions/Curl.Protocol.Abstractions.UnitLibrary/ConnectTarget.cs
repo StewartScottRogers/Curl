@@ -214,6 +214,18 @@ public sealed record ConnectTarget(string Host, int Port, bool UseTls)
     public string? TlsServerName { get; init; }
 
     /// <summary>
+    /// Gets the host as the URL spelled it (percent-decoded, in the case typed, Unicode names not
+    /// converted to their <c>xn--</c> form), which curl's OpenSSL build names in its certificate
+    /// host name mismatch message in place of <see cref="Host" />; <see langword="null" />, the
+    /// default, to name <see cref="Host" /> (STD-346).
+    /// </summary>
+    /// <remarks>
+    /// The handshake still checks the certificate against <see cref="Host" />; only the message's
+    /// wording changes.
+    /// </remarks>
+    public string? TlsDisplayHost { get; init; }
+
+    /// <summary>
     /// Gets whether the TLS handshake trusts only the system certificate store, ignoring
     /// <c>--cacert</c>, <c>--capath</c>, a CA blob and <c>-k</c>; <see langword="false" />, the
     /// default, to trust as the transfer's options say.

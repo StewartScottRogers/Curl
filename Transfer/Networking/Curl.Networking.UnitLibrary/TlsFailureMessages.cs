@@ -560,6 +560,20 @@ internal static class TlsFailureMessages
     }
 
     /// <summary>
+    /// Names the host as the URL spelled it in an OpenSSL host name mismatch message
+    /// (<c>... target hostname 'x'</c>), where the handshake checked the certificate against its
+    /// <c>xn--</c> form: curl's OpenSSL build prints the name as typed, so
+    /// <c>https://café.test/</c> fails with <c>'café.test'</c> (measured with curl 8.18.0, OpenSSL
+    /// 3.5.5, STD-346). Any other message is returned as it is.
+    /// </summary>
+    /// <param name="message">The failure message the handshake gave.</param>
+    /// <param name="verifiedHost">The host the certificate was checked against.</param>
+    /// <param name="typedHost">The host as the URL spelled it.</param>
+    /// <returns>The message naming <paramref name="typedHost" />.</returns>
+    public static string OpenSslMismatchNamingTypedHost(string message, string verifiedHost, string typedHost) =>
+        message.Replace($"target hostname '{verifiedHost}'", $"target hostname '{typedHost}'", StringComparison.Ordinal);
+
+    /// <summary>
     /// The Schannel build's message for exit 35: the handshake failed for a reason other
     /// than verification, named by the security status Schannel returned, or by the socket
     /// error when the connection failed under it.

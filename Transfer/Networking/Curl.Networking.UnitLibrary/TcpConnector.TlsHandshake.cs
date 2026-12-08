@@ -72,7 +72,15 @@ public sealed partial class TcpConnector
             recordTrace?.Lines = TcpIoTraceConnection.HttpsApplicationDataLines;
         }
 
-        return secured;
+        return NamingHostAsTyped(secured, target);
+    }
+
+    // curl's OpenSSL build names the host as the URL spelled it in a certificate mismatch (STD-346).
+    internal static ConnectResult NamingHostAsTyped(ConnectResult secured, ConnectTarget target)
+    {
+        return secured.ErrorMessage is { } message && target.TlsDisplayHost is { } typedHost
+            ? secured.WithErrorMessage(TlsFailureMessages.OpenSslMismatchNamingTypedHost(message, target.TlsServerName ?? target.Host, typedHost))
+            : secured;
     }
 
     // A forward proxy is the target itself, so its handshake runs through the proxy's

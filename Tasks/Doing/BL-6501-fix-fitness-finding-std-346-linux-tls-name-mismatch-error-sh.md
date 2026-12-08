@@ -37,10 +37,18 @@ The `touches` above are the review's "Likely location" files (checked to exist) 
 ## Acceptance criteria
 
 - [ ] the repro prints `'café.test'`.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Transfer/Networking/Curl.Networking.UnitTests/FitnessStd346Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Transfer/Networking/Curl.Networking.UnitTests/FitnessStd346Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
 - [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 ## Notes
+
+Cause: curl's OpenSSL build names the host as the URL spelled it in the host name mismatch message; Curl passed the `xn--` form (`CurlUrl.IdnHost`) to the TLS provider and printed that. Measured with WSL curl 8.18.0 (OpenSSL 3.5.5) against `openssl s_server` (certificate for `localhost`, `--resolve xn--caf-dma.test`): `café.test`, `CAFÉ.test` (case kept), `caf%C3%A9.test` (decoded to `café.test`), `café.test.`, `LOCAL.test` and a typed `xn--caf-dma.test` all print as typed, for both the SAN message and the CN message.
+
+Fix: `ConnectTarget.TlsDisplayHost` (new, null by default), set by `HttpProtocolHandler` only for a name converted to its `xn--` form (not for IPv6 literals or already-ASCII hosts); `ConnectResult.WithErrorMessage`; `TcpConnector.NamingHostAsTyped` rewrites `target hostname '<ace>'` to the typed host through `TlsFailureMessages.OpenSslMismatchNamingTypedHost`. The Schannel text never contains that phrase, so Windows output is unchanged.
+
+Verified on Windows: `dotnet build Curl.slnx -warnaserror` clean; fast tests of Curl.Protocol.Abstractions.UnitTests, Curl.Original.Protocol.Http.UnitTests and Curl.Networking.UnitTests green; `Measure-CodeQuality.ps1 -Library` for the three changed libraries lists 0 failing members.
+
+Not verified: the end-to-end repro through a Linux build of Curl (not built in WSL), so the first and last criteria stay unticked; only HTTP(S) targets carry the typed host (other protocols' TLS mismatch messages still show the `xn--` form); the fast tests of the whole solution were not run, only the three changed projects.
 
 ## Log
 
