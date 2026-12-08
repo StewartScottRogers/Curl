@@ -415,7 +415,7 @@ Per ADR-0292 (BL-1025) QUIC's UDP sockets bind the same way: `TcpConnector` puts
 `QuicDialRequest.LocalBinding`, and `QuicDialer` binds each socket through
 `IUdpChannelOpener.OpenFrom` (`TcpDialer.BindLocalEnd` walks the range) before it reports the trust
 anchors; a failed bind moves on to the next address and ends with exit 45, 43 or 7 and the one line
-`Failed to connect to <host> port <port> after N ms: <words>`, with no `QUIC connect to` line.
+`Failed to connect to <host>:<port> after N ms: <words>`, with no `QUIC connect to` line.
 Per BL-1077 an `--interface` name is first bound as a device there too, through
 `IUdpChannelOpener.OpenFromDeviceAsync`, whose `UdpChannelOpener` runs the same
 `TcpDialer.BindDeviceOrLocalEndAsync` with `TcpDialer.TryBindToDevice` (internal constructor seam for
@@ -576,8 +576,8 @@ the OpenSSL profile's TLS 1.3 parts (`CreateOpenSslTlsSettings`) for the OpenSSL
 read `--ciphers`/`--tls13-ciphers` through `OpenSslCipherSuites`, cut to the suites QUIC can protect
 (none left is exit 59 with `HandBuiltTlsProvider`'s text), and load `--cert` through
 `ClientCertificateLoader.LoadAsOpenSslBuild`, the Windows build keeping a drive letter's colon; failures print curl's `QUIC connect
-to` and `Failed to connect to <host> port <port>` lines, and a socket error is exit 56 `QUIC:
-recvfrom() ...`. This project therefore references `Curl.Quic.UnitLibrary`, which lets
+to` and `Failed to connect to <host>:<port>` lines, and a socket error is exit 56 `QUIC:
+recvfrom() ...`, except a refusal (`ECONNREFUSED`, the ICMP port unreachable on Linux and macOS), exit 7 ending with `Failed to connect to <host>:<port> after N ms: Could not connect to server` (BL-6516). This project therefore references `Curl.Quic.UnitLibrary`, which lets
 `Curl.Networking.UnitTests` see its internals: `Fakes/QuicTestServer` and `QuicTestTlsServer` are
 copies of `Curl.Quic.UnitTests`' in-memory server, reached through `Fakes/QuicServerChannelOpener`.
 `PoolingConnector.ConnectMultiplexedAsync` passes straight through to its inner connector.

@@ -76,7 +76,7 @@ public sealed partial class TcpConnectorQuicTests
 
         Diagnostics.Assert("exit code", CurlExitCode.InterfaceFailed, result.ExitCode);
         Assert.AreEqual(CurlExitCode.InterfaceFailed, result.ExitCode);
-        Assert.AreEqual("Failed to connect to quic.test port 443 after 0 ms: Failed binding local connection end", result.ErrorMessage);
+        Assert.AreEqual("Failed to connect to quic.test:443 after 0 ms: Failed binding local connection end", result.ErrorMessage);
         CollectionAssert.AreEqual(
             new[]
             {
@@ -129,7 +129,7 @@ public sealed partial class TcpConnectorQuicTests
 
         Diagnostics.Assert("exit code", CurlExitCode.InterfaceFailed, result.ExitCode);
         Assert.AreEqual(CurlExitCode.InterfaceFailed, result.ExitCode);
-        Assert.AreEqual("Failed to connect to quic.test port 443 after 0 ms: Failed binding local connection end", result.ErrorMessage);
+        Assert.AreEqual("Failed to connect to quic.test:443 after 0 ms: Failed binding local connection end", result.ErrorMessage);
     }
 
     [TestMethod]
@@ -143,7 +143,7 @@ public sealed partial class TcpConnectorQuicTests
 
         Diagnostics.Assert("exit code", CurlExitCode.BadFunctionArgument, result.ExitCode);
         Assert.AreEqual(CurlExitCode.BadFunctionArgument, result.ExitCode);
-        Assert.AreEqual("Failed to connect to quic.test port 443 after 0 ms: A libcurl function was given a bad argument", result.ErrorMessage);
+        Assert.AreEqual("Failed to connect to quic.test:443 after 0 ms: A libcurl function was given a bad argument", result.ErrorMessage);
     }
 
     [TestMethod]
@@ -160,7 +160,7 @@ public sealed partial class TcpConnectorQuicTests
 
         Diagnostics.Assert("exit code", CurlExitCode.CouldntConnect, result.ExitCode);
         Assert.AreEqual(CurlExitCode.CouldntConnect, result.ExitCode);
-        Assert.AreEqual("Failed to connect to quic.test port 443 after 0 ms: Could not connect to server", result.ErrorMessage);
+        Assert.AreEqual("Failed to connect to quic.test:443 after 0 ms: Could not connect to server", result.ErrorMessage);
         Assert.IsFalse(events.Info.Any(line => line.StartsWith("QUIC connect to", StringComparison.Ordinal)));
 
         // "Name '::1' family 2 resolved to '::1' family 23", then the failure (BL-1078).

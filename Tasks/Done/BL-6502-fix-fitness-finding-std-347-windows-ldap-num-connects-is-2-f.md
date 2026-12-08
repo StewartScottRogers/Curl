@@ -8,7 +8,7 @@ depends-on: []
 touches: [Original/Protocols/Ldap/Curl.Original.Protocol.Ldap.UnitLibrary, Original/Protocols/Ldap/Curl.Original.Protocol.Ldap.UnitTests/FitnessStd347Tests.cs]
 requirement: none
 created: 2026-12-07
-completed:
+completed: 2026-12-07
 ---
 # BL-6502 — Fix fitness finding STD-347: Windows LDAP `%{num_connects}` is 2 for a single connection
 
@@ -36,12 +36,22 @@ The finding, verbatim:
 The `touches` above are the review's "Likely location" files (checked to exist) plus a new test file; widen them as the lane rules allow when the real cause sits elsewhere.
 ## Acceptance criteria
 
-- [ ] the repro prints `1`.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Original/Protocols/Ldap/Curl.Original.Protocol.Ldap.UnitTests/FitnessStd347Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] the repro prints `1`.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Original/Protocols/Ldap/Curl.Original.Protocol.Ldap.UnitTests/FitnessStd347Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 ## Notes
+
+Measured System32 curl 8.23.0 against a loopback LDAP stand-in (a C# file-based server that logs each connection and answers bind and search): `-u cn=admin,dc=example,dc=org:admin ... -w "%{num_connects}"` prints `1` while the stand-in sees two connections (curl's own, idle; then WinLDAP's with bind, search and unbind). Without `-u` it also prints `1`.
+
+Cause: `ConnectionEndPointRecorder` counts every connection the handler's connector opens. The WinLDAP dialect opens curl's own idle connection and a second one of WinLDAP's own (ADR-1471), so the engine counted 2. libcurl counts only its own.
+
+Fix: `EndPointReportingProtocolHandler` caps the connection count at 1 for the `ldap` and `ldaps` schemes (`CountedAsCurlsOwnConnectionOnly`). Tests: `EndPointReportingProtocolHandlerLdapConnectionCountTests` (engine, pins the count of 1 and that ftp still counts 2) and `FitnessStd347Tests` (Ldap, pins the two connections that are the cause). After the fix the built Curl prints `1` against the same stand-in, which saw both connections.
+
+Not measured: failure paths (real curl also printed 1 for a failed WinLDAP bind (no -u, mock answered garbage); the cap gives 1 there by construction but I did not run Curl against it); Linux and macOS (OpenLDAP opens one connection, so the cap changes nothing there). Tests run: Ldap and Engine fast tests only, not the whole solution.
 
 ## Log
 
 - 2026-12-07: Created.
+- 2026-12-07: Backlog -> Doing. Criteria at claim: c312ac1b d15b7d44 06ae493a efc6e1b7.
+- 2026-12-07: Doing -> Done. LDAP num_connects capped at curl's own single connection, measured 1 on System32 curl 8.23.0

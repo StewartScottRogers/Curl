@@ -8,10 +8,15 @@ public sealed partial class HttpProtocolHandler
 {
     /// <summary>
     /// Builds the connect target for <paramref name="url" />: its host without IPv6
-    /// brackets, its port, and TLS for <c>https</c>.
+    /// brackets, its port, and TLS for <c>https</c>, and the host as typed for a certificate mismatch message (STD-346).
     /// </summary>
     private static ConnectTarget TargetOf(CurlUrl url) =>
-        new(url.IdnHost, url.Port, url.Scheme == "https");
+        new(url.IdnHost, url.Port, url.Scheme == "https") { TlsDisplayHost = TypedHostWhenConverted(url) };
+
+    // The host as typed, only for a name that was converted to its xn-- form: an address literal
+    // (IPv6 in brackets) and a name the conversion left alone are named as they are.
+    private static string? TypedHostWhenConverted(CurlUrl url) =>
+        url.Host == url.IdnHost || url.Host.StartsWith('[') ? null : url.Host;
 
     /// <summary>
     /// Builds the connect target for <paramref name="plan" />: the forward proxy itself, marked

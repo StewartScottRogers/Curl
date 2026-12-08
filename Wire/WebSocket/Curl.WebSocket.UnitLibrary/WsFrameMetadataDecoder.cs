@@ -14,6 +14,12 @@ public sealed class WsFrameMetadataDecoder
 {
     private readonly WsFrameDecoder decoder = new(recordsRuns: true);
 
+    /// <summary>
+    /// Gets whether the bytes decoded so far end inside a frame, so a connection that ends now has cut one off
+    /// (<see cref="WsFrameDecoder.IncompleteFrameMessage" />).
+    /// </summary>
+    public bool EndsInsideFrame => decoder.EndsInsideFrame;
+
     /// <summary>Decodes the next run of received bytes.</summary>
     /// <param name="received">The bytes, continuing from where the previous call ended.</param>
     /// <returns>The runs of payload with their metadata, the last completed ping, and any violation.</returns>

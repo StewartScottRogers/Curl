@@ -16,7 +16,7 @@ public static class OpenTelemetryExtension
     public static ExtensionOption Option { get; } = new(
         "otel-endpoint",
         ExtensionOptionArgument.Value,
-        "Send a W3C traceparent and export each HTTP transfer's span as OTLP/HTTP JSON to <url> (such as http://localhost:4318/v1/traces)");
+        "Send a W3C traceparent and export each HTTP transfer's span as OTLP/HTTP JSON to <url>, an http or https URL (such as http://localhost:4318/v1/traces)");
 
     /// <summary>Gets what <c>curl --extended-help</c> says about the extension.</summary>
     public static ExtensionDescription Description { get; } = new(
@@ -29,9 +29,15 @@ public static class OpenTelemetryExtension
     /// <summary>Gives the extension's transfer hook when the option group gave <c>--otel-endpoint</c>.</summary>
     /// <param name="values">The option group's extension options.</param>
     /// <returns>The hook, or <see langword="null" /> when <c>--otel-endpoint</c> was not given.</returns>
+    /// <exception cref="ArgumentException">The <c>--otel-endpoint</c> value is not an absolute http or https URL.</exception>
     public static ITransferHook? HookFor(ExtensionOptionValues values)
     {
         ArgumentNullException.ThrowIfNull(values);
-        return values.ValueOf(Option) is { } endpoint ? new OpenTelemetryTransferHook(endpoint, RandomNumberGenerator.Fill) : null;
+        return values.ValueOf(Option) is { } endpoint ? new OpenTelemetryTransferHook(HttpEndpointOf(endpoint), RandomNumberGenerator.Fill) : null;
     }
+
+    private static string HttpEndpointOf(string endpoint) =>
+        Uri.TryCreate(endpoint, UriKind.Absolute, out var url) && (url.Scheme == Uri.UriSchemeHttp || url.Scheme == Uri.UriSchemeHttps)
+            ? endpoint
+            : throw new ArgumentException($"--{Option.Name} needs an http or https URL, not \"{endpoint}\"", nameof(endpoint));
 }

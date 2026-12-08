@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Networking/Curl.Networking.UnitLibrary/CapsuleDatagramChannel.cs, Transfer/Networking/Curl.Networking.UnitTests/FitnessExt173Tests.cs]
 requirement: none
 created: 2026-12-07
-completed:
+completed: 2026-12-07
 ---
 # BL-6530 — Fix fitness finding EXT-173: an unknown capsule type or an unknown Context ID aborts a CONNECT-UDP transfer instead of being dropped
 
@@ -37,12 +37,22 @@ The finding, verbatim:
 The `touches` above are the review's "Likely location" files (checked to exist) plus a new test file; widen them as the lane rules allow when the real cause sits elsewhere.
 ## Acceptance criteria
 
-- [ ] both cases print the real answer and exit 0.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Transfer/Networking/Curl.Networking.UnitTests/FitnessExt173Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] both cases print the real answer and exit 0.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Transfer/Networking/Curl.Networking.UnitTests/FitnessExt173Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 ## Notes
+
+Cause: `CapsuleDatagramChannel` decoded every tunnel by curl 8.22.0 rules (ADR-0726), so a capsule of another type or a DATAGRAM capsule with Context ID other than 0 failed the receive (exit 56), also for the coap and dns extensions, which RFC 9297 section 3.2 and RFC 9298 section 4 say must be dropped.
+
+Fix: the channel takes `dropsUnknownCapsules`; `TcpConnector.OpenUdpTunnelAsync`'s extension path (`RequiresUpgradeReply`) sets it, so unknown capsules (type, length, body streamed past with a skip counter) and unknown-context datagrams are dropped whole. QUIC through an HTTP proxy keeps curl's strict decode (unit3400 port unchanged). Length-0 DATAGRAM, over-65527 (EXT-167) and oversize datagrams still fail. ADR-0726 amended.
+
+Measured: build -warnaserror clean; Networking.UnitTests 5596 passed; whole-solution fast tests 115 projects passed, none failed; Measure-CodeQuality -Library Curl.Networking.UnitLibrary 100%/100%, 0 failing (the first run caught complexity 12, fixed by splitting the method).
+
+End to end: a PowerShell-free C# mock proxy (101 upgrade, then a type 0x2a capsule, a DATAGRAM with context 1, then the real answer) with the lane-built curl.exe: coap:// printed ok, dns:// printed the answer section, both exit 0.
 
 ## Log
 
 - 2026-12-07: Created.
+- 2026-12-07: Backlog -> Doing. Criteria at claim: 60057298 d8341126 06ae493a efc6e1b7.
+- 2026-12-07: Doing -> Done. Extension CONNECT-UDP tunnels drop unknown capsules and contexts; coap and dns exit 0 end to end

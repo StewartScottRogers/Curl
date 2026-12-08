@@ -121,6 +121,7 @@ internal sealed class HelperExchange(IHelperProcess helper, ITransferContext con
         {
             await context.Output.WriteAsync(buffer.AsMemory(0, read), context.CancellationToken).ConfigureAwait(false);
             total += read;
+            context.Progress.ReportDownloaded(total, null);
         }
 
         return total;

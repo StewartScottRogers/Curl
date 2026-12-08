@@ -39,7 +39,6 @@ internal sealed class OpenTelemetryTransferHook(string endpoint, Action<Span<byt
             return await next(context);
         }
 
-        WarnWhenEndpointIsNotAnHttpUrl(context);
         var chain = ChainOf(context);
         var sent = WithTraceParent(context, chain, out var traceParent);
         var start = chain?.Start ?? context.TimeProvider.GetUtcNow();
@@ -84,14 +83,6 @@ internal sealed class OpenTelemetryTransferHook(string endpoint, Action<Span<byt
         if (failure is not null)
         {
             context.DiagnosticLog.Write(DiagnosticLogLevel.Warning, LogComponent, $"OTLP export to {endpoint} failed: {failure}");
-        }
-    }
-
-    private void WarnWhenEndpointIsNotAnHttpUrl(ITransferContext context)
-    {
-        if (!Uri.TryCreate(endpoint, UriKind.Absolute, out var parsed) || parsed.Scheme is not ("http" or "https"))
-        {
-            context.DiagnosticLog.Write(DiagnosticLogLevel.Warning, LogComponent, $"--otel-endpoint {endpoint} is not an http or https URL");
         }
     }
 

@@ -733,17 +733,19 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
         await run.Plaintext.DisposeAsync().ConfigureAwait(false);
         RethrowIfCancellation(thrown);
         CertificateStatusText.Report(run.Events, failure?.CertificateStatusRejection);
-        ReportEchRejection(run, failure);
+        var echWasOffered = run.Prepared.Settings.EchConfigs is not null;
+        ReportEchRejection(run, failure, echWasOffered);
         return SchannelFailureEcho.Report(run.Events, _matchesSchannelBuild, thrown is null
-            ? FailedHandshake(failure!)
+            ? FailedHandshake(failure!, echWasOffered)
             : ConnectResult.Failed(CurlExitCode.SslConnectError, SslConnectError(thrown)));
     }
 
     // A rejected ECH offer: curl traces the server's retry_configs before its failf, or
-    // says there were none (measured with OpenSSL 4.0.0, ADR-0359, BL-1171).
-    private static void ReportEchRejection(HandshakeRun run, TlsHandshakeFailure? failure)
+    // says there were none (measured with OpenSSL 4.0.0, ADR-0359, BL-1171). With no ECH
+    // offer there is nothing rejected to trace: the alert is any other fatal alert (BL-6538).
+    private static void ReportEchRejection(HandshakeRun run, TlsHandshakeFailure? failure, bool echWasOffered)
     {
-        if (failure?.Alert != TlsAlertDescription.EchRequired)
+        if (failure?.Alert != TlsAlertDescription.EchRequired || !echWasOffered)
         {
             return;
         }
@@ -856,9 +858,10 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
 
     // A certificate the verifier rejected fails as the SslStream provider fails it, a stapled
     // OCSP response --cert-status rejected is exit 91 (ADR-0191), a server that did not accept
-    // the ECH offer is exit 101 (ADR-0327), and any other handshake failure is exit 35.
-    private ConnectResult FailedHandshake(TlsHandshakeFailure failure) =>
-        failure.Alert == TlsAlertDescription.EchRequired
+    // the ECH offer is exit 101 (ADR-0327; an ech_required alert with no offer is any other
+    // alert, BL-6538), and any other handshake failure is exit 35.
+    private ConnectResult FailedHandshake(TlsHandshakeFailure failure, bool echWasOffered) =>
+        failure.Alert == TlsAlertDescription.EchRequired && echWasOffered
             ? ConnectResult.Failed(CurlExitCode.EchRequired, TlsFailureMessages.EchRequired)
             : failure.CertificateRejection is ValueTuple<CurlExitCode, string> rejected
             ? ConnectResult.Failed(rejected.Item1, rejected.Item2)

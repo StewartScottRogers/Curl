@@ -15,4 +15,11 @@ public sealed record QuicHandshakeFailure(CurlExitCode ExitCode, string Message,
 {
     /// <summary>Gets the CONNECTION_CLOSE frame the server closed the connection with, or <see langword="null" /> when the server did not close it.</summary>
     public QuicConnectionCloseFrame? ServerClose { get; init; }
+
+    /// <summary>
+    /// Gets a value indicating whether curl prints its closing "Failed to connect to" line as the error
+    /// instead of <see cref="Message" />: the failure happened below the QUIC handshake, where curl's
+    /// connection filter reports it, and <see cref="Message" /> only reaches the verbose lines.
+    /// </summary>
+    public bool EndsWithFailedToConnect { get; init; }
 }

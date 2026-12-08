@@ -125,13 +125,6 @@ internal static class HttpTransferMessages
     internal const string Http2GoAwayReceiveFailure = ReceiveFailurePrefix + "Connection reset by peer";
 
     /// <summary>
-    /// The exit 16 message for a frame nghttp2 rejects with a connection error its callback
-    /// then fails on, such as a WINDOW_UPDATE that overflows the window, a stream the server
-    /// opened with an even ID or an invalid SETTINGS value (CGR-272, measured on curl 8.18.0).
-    /// </summary>
-    internal const string Http2RecvCallbackFailed = "nghttp2 recv error -902: The user callback function failed";
-
-    /// <summary>
     /// Gives the exit 56 message for a peer that floods the HTTP/2 session, as curl 8.23.0 words
     /// nghttp2's receive error: <c>nghttp2 recv error -904: Flooding was detected in this HTTP/2
     /// session, and it must be closed</c>, or <c>-905: Too many CONTINUATION frames following a
@@ -181,25 +174,26 @@ internal static class HttpTransferMessages
     internal const string PartialFile = "Transferred a partial file";
 
     /// <summary>
-    /// Formats the exit 92 message for an HTTP/2 stream the peer reset, or that this client
-    /// reset for a malformed response: <c>HTTP/2 stream 1 was not closed cleanly:
-    /// INTERNAL_ERROR (err 2)</c> (measured, BL-658 Notes).
+    /// Formats the exit 92 message for an HTTP/2 stream the peer reset with an error code:
+    /// <c>HTTP/2 stream 1 reset by server (error 0x2 INTERNAL_ERROR)</c>, the code in lower-case
+    /// hexadecimal as curl 8.23.0's <c>http2_handle_stream_close</c> prints it (BL-6514; curl 8.18.0
+    /// printed <c>was not closed cleanly: INTERNAL_ERROR (err 2)</c>, BL-658 Notes).
     /// </summary>
     /// <param name="streamId">The stream.</param>
-    /// <param name="errorCode">The RST_STREAM's error code.</param>
+    /// <param name="errorCode">The RST_STREAM's error code, not NO_ERROR.</param>
     /// <returns>The message.</returns>
-    internal static string Http2StreamNotClosedCleanly(int streamId, Curl.Http2.Http2ErrorCode errorCode) =>
-        string.Create(CultureInfo.InvariantCulture, $"HTTP/2 stream {streamId} was not closed cleanly: {Http2ErrorName(errorCode)} (err {(uint)errorCode})");
+    internal static string Http2StreamResetByServer(int streamId, Curl.Http2.Http2ErrorCode errorCode) =>
+        string.Create(CultureInfo.InvariantCulture, $"HTTP/2 stream {streamId} reset by server (error 0x{(uint)errorCode:x} {Http2ErrorName(errorCode)})");
 
     /// <summary>
     /// Formats the exit 92 message for an HTTP/2 stream the peer reset with NO_ERROR before the
-    /// final response head, with the two spaces curl 8.18.0 prints after <c>getting</c>
+    /// final response head, with the single space curl 8.23.0 prints after <c>getting</c> (8.18.0 printed two)
     /// (measured, BL-3670 Notes).
     /// </summary>
     /// <param name="streamId">The stream.</param>
     /// <returns>The message.</returns>
     internal static string Http2StreamClosedBeforeHead(int streamId) =>
-        string.Create(CultureInfo.InvariantCulture, $"HTTP/2 stream {streamId} was closed cleanly, but before getting  all response header fields, treated as error");
+        string.Create(CultureInfo.InvariantCulture, $"HTTP/2 stream {streamId} was closed cleanly, but before getting all response header fields, treated as error");
 
     /// <summary>
     /// Formats the exit 16 message for an HTTP/2 connection ended by a protocol error:

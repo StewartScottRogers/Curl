@@ -195,8 +195,8 @@ public sealed partial class HttpProtocolHandlerTests
     }
 
     [TestMethod]
-    [DataRow(Http2ErrorCode.InternalError, "HTTP/2 stream 1 was not closed cleanly: INTERNAL_ERROR (err 2)", DisplayName = "INTERNAL_ERROR")]
-    [DataRow(Http2ErrorCode.Cancel, "HTTP/2 stream 1 was not closed cleanly: CANCEL (err 8)", DisplayName = "CANCEL")]
+    [DataRow(Http2ErrorCode.InternalError, "HTTP/2 stream 1 reset by server (error 0x2 INTERNAL_ERROR)", DisplayName = "INTERNAL_ERROR")]
+    [DataRow(Http2ErrorCode.Cancel, "HTTP/2 stream 1 reset by server (error 0x8 CANCEL)", DisplayName = "CANCEL")]
     public async Task ExecuteAsync_Http2StreamResetMidBody_FailsWithExit92AfterTheBodySoFar(Http2ErrorCode errorCode, string message)
     {
         HpackEncoder server = new();

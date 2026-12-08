@@ -256,7 +256,7 @@ public sealed class QuicDialer
 
         var handshakeStarted = _timeProvider.GetTimestamp();
         var handshake = new QuicClientConnectionState(new QuicClientSettings { Tls = tls }, _random, verifier, _timeProvider);
-        var (failure, cancellation) = await RunHandshakeAsync(request, handshake, channel, handshakeTimeout, cancellationToken).ConfigureAwait(false);
+        var (failure, cancellation) = await RunHandshakeAsync(request, endPoint, handshake, channel, handshakeTimeout, cancellationToken).ConfigureAwait(false);
         if (failure is null && cancellation is null)
         {
             return (Connected(request, endPoint, handshake, channel, verifier, handshakeStarted), false);
@@ -434,7 +434,7 @@ public sealed class QuicDialer
             _ => CurlExitCode.CouldntConnect,
         };
         var elapsedMilliseconds = (long)_timeProvider.GetElapsedTime(request.NameResolved).TotalMilliseconds;
-        var message = $"Failed to connect to {request.Target.Host} port {request.Target.Port} after {elapsedMilliseconds} ms: {WordsOf(exitCode)}";
+        var message = $"Failed to connect to {request.Target.Host}:{request.Target.Port} after {elapsedMilliseconds} ms: {WordsOf(exitCode)}";
         request.Target.Events.ReportInfo(message);
         return MultiplexedConnectResult.Failed(exitCode, message);
     }
@@ -444,6 +444,7 @@ public sealed class QuicDialer
     // back for the caller to rethrow once it has disposed the handshake and channel.
     private async ValueTask<(QuicHandshakeFailure? Failure, ExceptionDispatchInfo? Cancellation)> RunHandshakeAsync(
         QuicDialRequest request,
+        IPEndPoint endPoint,
         QuicClientConnectionState handshake,
         IDatagramChannel channel,
         TimeSpan? handshakeTimeout,
@@ -455,7 +456,7 @@ public sealed class QuicDialer
         }
         catch (SocketException exception)
         {
-            return (new QuicHandshakeFailure(CurlExitCode.RecvError, $"QUIC: recvfrom() unexpectedly returned -1 (errno={exception.ErrorCode}; {SocketFailureReason(exception)})"), null);
+            return (ReceiveFailure(exception, endPoint), null);
         }
         catch (OperationCanceledException) when (IsAtConnectLimit(request))
         {
@@ -467,6 +468,15 @@ public sealed class QuicDialer
             return (null, ExceptionDispatchInfo.Capture(exception));
         }
     }
+
+    // curl's vquic ingress: a refusal (ECONNREFUSED, the ICMP port unreachable on Linux and macOS) before the
+    // connection is up is exit 7 "QUIC: connection to <ip> port <port> refused"; any other receive error is
+    // the recvfrom() failure, exit 56 (curl 8.23.0, lib/vquic/vquic.c). Windows reports the ICMP as
+    // WSAECONNRESET, which stays the recvfrom() failure. Either way curl's closing line is "Failed to connect to".
+    private QuicHandshakeFailure ReceiveFailure(SocketException exception, IPEndPoint server) =>
+        exception.SocketErrorCode == SocketError.ConnectionRefused
+            ? new QuicHandshakeFailure(CurlExitCode.CouldntConnect, $"QUIC: connection to {server.Address} port {server.Port} refused") { EndsWithFailedToConnect = true }
+            : new QuicHandshakeFailure(CurlExitCode.RecvError, $"QUIC: recvfrom() unexpectedly returned -1 (errno={exception.ErrorCode}; {SocketFailureReason(exception)})");
 
     private bool IsAtConnectLimit(QuicDialRequest request) =>
         request.ConnectTimeout is { } limit && TcpConnector.IsAtConnectLimit(_timeProvider.GetElapsedTime(request.Started), limit);
@@ -569,8 +579,9 @@ public sealed class QuicDialer
         }
 
         var elapsedMilliseconds = (long)_timeProvider.GetElapsedTime(request.NameResolved).TotalMilliseconds;
-        events.ReportInfo($"Failed to connect to {request.Target.Host} port {request.Target.Port} after {elapsedMilliseconds} ms: {words}");
-        return MultiplexedConnectResult.Failed(exitCode, message);
+        var failedToConnect = $"Failed to connect to {request.Target.Host}:{request.Target.Port} after {elapsedMilliseconds} ms: {words}";
+        events.ReportInfo(failedToConnect);
+        return MultiplexedConnectResult.Failed(exitCode, failure.EndsWithFailedToConnect ? failedToConnect : message);
     }
 
     // --connect-timeout counts from the connect's start, across every address (ADR-0117), and the

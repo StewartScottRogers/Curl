@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Core/Curl.Core.UnitLibrary/RedirectFollower.cs, Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary/HttpRedirectLocation.cs, Transfer/Core/Curl.Core.UnitTests/FitnessStd350Tests.cs]
 requirement: none
 created: 2026-12-07
-completed:
+completed: 2026-12-07
 ---
 # BL-6505 — Fix fitness finding STD-350: `%{url_effective}` after a redirect keeps percent-encoding in the host
 
@@ -36,12 +36,24 @@ The finding, verbatim:
 The `touches` above are the review's "Likely location" files (checked to exist) plus a new test file; widen them as the lane rules allow when the real cause sits elsewhere.
 ## Acceptance criteria
 
-- [ ] the repro prints `http://localhost:<P2>/pct`.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Transfer/Core/Curl.Core.UnitTests/FitnessStd350Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] the repro prints `http://localhost:<P2>/pct`.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Transfer/Core/Curl.Core.UnitTests/FitnessStd350Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 ## Notes
+
+Cause: `RedirectFollower.AsEffectiveUrl` (the effective URL after a followed hop) kept the target's host as the `Location` wrote it, so `local%68ost` stayed escaped. The request itself already went to the decoded host.
+
+Measured (System32 curl 8.23.0, PowerShell loopback 302 server): `Location: http://local%68ost:P/pct` prints `http://localhost:P/pct`; `b%C3%BCcher.localhost` prints `http://bücher.localhost:P/x`; `LOCAL%68ost` prints `LOCALhost` (case kept) and escapes in the path and query (`/a%20b?q=%41`) stay as written.
+
+Fix: new `RedirectFollower.HostPercentDecoded` decodes the `%XX` escapes of the host only (not user info, port, path or query) when the effective URL is built; bytes are UTF-8 text, or one byte per character when the target held header bytes. A bracketed IPv6 host (zone id `%25`) and malformed escapes are left alone. The built Curl.Console now prints the expected text for both cases against the same server.
+
+Tests: `FitnessStd350Tests` (three follow-through cases and a data-driven `HostPercentDecoded` table). Curl.Core fast tests 2125 passed, 0 failed; `dotnet build Curl.slnx -warnaserror` clean.
+
+Not measured: Linux curl (WSL) and the header-byte (raw high byte plus escape) combination against real curl; the latter is only unit tested. `HttpRedirectLocation.NormalizeAbsolute` needed no change.
 
 ## Log
 
 - 2026-12-07: Created.
+- 2026-12-07: Backlog -> Doing. Criteria at claim: ac485f33 0c3b35da 06ae493a efc6e1b7.
+- 2026-12-07: Doing -> Done. url_effective after a redirect now decodes the percent escapes of the host, as curl 8.23.0 does

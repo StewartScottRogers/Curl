@@ -18,7 +18,7 @@ namespace Curl.Cli;
 /// function (<c>bogus</c>, <c>trimx</c>, an empty one) exits 2 with <c>curl: unknown variable function in
 /// '&lt;functions&gt;'</c> and <c>curl: option --expand-data: variable expansion failure</c>, the error line hidden
 /// by <c>-s</c> unless <c>-S</c> follows; a NUL byte left after the functions exits 2 with
-/// <c>curl: variable contains null byte</c>. <c>[{{}}]</c> and <c>[{{:trim}}]</c> are kept with
+/// <c>curl: variable contains NUL byte</c>. <c>[{{}}]</c> and <c>[{{:trim}}]</c> are kept with
 /// <c>Warning: bad variable name length '&lt;value&gt;'</c>, <c>[{{a-b}}]</c> with <c>Warning: bad variable name:
 /// a-b</c>, a 128-letter name with the length warning wrapped over three lines; <c>[{{a</c> is kept with
 /// <c>Warning: missing close '}}' in '[{{a'</c>; <c>\{{a}} {{a}}</c> gives <c>{{a}} x</c> while <c>\{{a}}</c>
@@ -163,11 +163,11 @@ public sealed class CommandLineExpandOptionTests
         CommandLineParseResult unused = Parse(["--variable", "a@nul.bin", "--expand-data", "x", Url], reader);
 
         AssertStandardErrorLines(
-            ["curl: variable contains null byte", "curl: option --expand-data: variable expansion failure", CommandLineRefusal.TryHelpLine],
+            ["curl: variable contains NUL byte", "curl: option --expand-data: variable expansion failure", CommandLineRefusal.TryHelpLine],
             refused);
         Diagnostics.Assert("unused accepted", true, unused.IsAccepted);
         CollectionAssert.AreEqual(
-            new[] { "curl: variable contains null byte", "curl: option --expand-data: variable expansion failure", CommandLineRefusal.TryHelpLine },
+            new[] { "curl: variable contains NUL byte", "curl: option --expand-data: variable expansion failure", CommandLineRefusal.TryHelpLine },
             refused.Refusal!.StandardErrorLines.ToArray());
         Assert.IsTrue(unused.IsAccepted);
     }

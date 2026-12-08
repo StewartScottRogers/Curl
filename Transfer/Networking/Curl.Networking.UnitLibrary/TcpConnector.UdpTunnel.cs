@@ -71,7 +71,7 @@ public sealed partial class TcpConnector
             return DatagramOpenResult.Failed(CurlExitCode.CouldntConnect, $"A UDP tunnel to {target.Host}:{target.Port} needs an HTTP, HTTPS or SOCKS5 proxy");
         }
 
-        var route = new ProxyRoute(proxy, target.Events as IConnectReplyHeadWritingEvents, timeProvider.GetTimestamp());
+        var route = new ProxyRoute(proxy, target.Events as IConnectReplyHeadWritingEvents, timeProvider.GetTimestamp()) { RequiresUpgradeReply = true };
         var (tunnel, _, failure) = await OpenUdpTunnelWithinConnectLimitAsync(target, route, cancellationToken).ConfigureAwait(false);
         return tunnel is null
             ? DatagramOpenResult.Failed(failure!.ExitCode, failure.ErrorMessage!)
@@ -155,6 +155,41 @@ public sealed partial class TcpConnector
         }
 
         var nameResolved = timeProvider.GetTimestamp();
+        var request = new TunnelRequest(target, destination, proxy, started, nameResolved, false, new SspiFailureRecordingTransferEvents(target.Events));
+        var proxyAuthorization = await CreateProxyAuthorizationAsync(destination, proxy, [], request.AuthenticatorEvents, cancellationToken).ConfigureAwait(false);
+        for (var reconnects = 0; ; reconnects++)
+        {
+            var (tunnel, failure, redialAuthorization) = await DialAndRequestUdpTunnelAsync(addresses, request, route, proxyAuthorization, cancellationToken).ConfigureAwait(false);
+            if (redialAuthorization is null)
+            {
+                return (tunnel, failure);
+            }
+
+            // A 407 answered on a connection the proxy closes is sent again on a new one, as a CONNECT's is.
+            target.Events.ReportInfo(ConnectTunnelVerboseLines.ConnectAgain);
+            if (reconnects >= MaxProxyReconnects)
+            {
+                return (null, MultiplexedConnectResult.Failed(CurlExitCode.CouldntConnect, "Could not connect to server"));
+            }
+
+            proxyAuthorization = redialAuthorization;
+            request = request with { AuthorizationAnswersChallenge = true };
+        }
+    }
+
+    /// <summary>
+    /// Dials the proxy once, secures it and sends the CONNECT-UDP request with
+    /// <paramref name="proxyAuthorization" />: the tunnel or the failure, or the
+    /// <c>Proxy-Authorization</c> the same request is to be sent with on a new connection.
+    /// </summary>
+    private async ValueTask<(UdpTunnel? Tunnel, MultiplexedConnectResult? Failure, string? RedialAuthorization)> DialAndRequestUdpTunnelAsync(
+        IReadOnlyList<IPAddress> addresses,
+        TunnelRequest request,
+        ProxyRoute route,
+        string? proxyAuthorization,
+        CancellationToken cancellationToken)
+    {
+        var (target, destination, proxy, started, nameResolved) = (request.Target, request.Destination, request.Proxy, request.Started, request.NameResolved);
         var (dialed, lastDialError, lastBindFailure) = await DialFirstReachableAsync(addresses, proxy.Port, proxy.Host, target, cancellationToken).ConfigureAwait(false);
         if (dialed is null)
         {
@@ -165,19 +200,19 @@ public sealed partial class TcpConnector
                 lastBindFailure,
                 new ConnectTimings(started, nameResolved, null, null),
                 $"Failed to connect to {target.Host}:{target.Port} over proxy {proxy.Host} after {elapsedMilliseconds} ms: {DialFailureText(lastBindFailure)}");
-            return (null, MultiplexedConnectResult.Failed(failed.ExitCode, failed.ErrorMessage!));
+            return (null, MultiplexedConnectResult.Failed(failed.ExitCode, failed.ErrorMessage!), null);
         }
 
         var (connection, tlsFailure) = await SecureUdpTunnelProxyAsync(dialed, target, proxy, cancellationToken).ConfigureAwait(false);
         if (connection is null)
         {
-            return (null, tlsFailure);
+            return (null, tlsFailure, null);
         }
 
-        var replyFailure = await RequestUdpTunnelAsync(connection, target, destination, route, cancellationToken).ConfigureAwait(false);
-        return replyFailure is null
-            ? (new UdpTunnel(new CapsuleDatagramChannel(connection, dialed.RemoteEndPoint!), dialed.RemoteEndPoint!, nameResolved), null)
-            : (null, replyFailure);
+        var (replyFailure, redialAuthorization) = await RequestUdpTunnelAsync(connection, request, route, proxyAuthorization, cancellationToken).ConfigureAwait(false);
+        return replyFailure is null && redialAuthorization is null
+            ? (new UdpTunnel(new CapsuleDatagramChannel(connection, dialed.RemoteEndPoint!, dropsUnknownCapsules: route.RequiresUpgradeReply), dialed.RemoteEndPoint!, nameResolved), null, null)
+            : (null, replyFailure, redialAuthorization);
     }
 
     /// <summary>
@@ -232,23 +267,78 @@ public sealed partial class TcpConnector
     /// for a reply curl gives up on, exit 7 <c>CONNECT-UDP tunnel failed, response &lt;n&gt;</c>
     /// for any other status, also reported as <c>-v</c> repeats it (measured, BL-942).
     /// </summary>
-    private async ValueTask<MultiplexedConnectResult?> RequestUdpTunnelAsync(
+    private async ValueTask<(MultiplexedConnectResult? Failure, string? RedialAuthorization)> RequestUdpTunnelAsync(
         IConnection connection,
-        ConnectTarget target,
-        ConnectDestination destination,
+        TunnelRequest request,
         ProxyRoute route,
+        string? proxyAuthorization,
         CancellationToken cancellationToken)
     {
-        var (reply, exception) = await ExchangeUdpTunnelRequestAsync(connection, target, destination, route, cancellationToken).ConfigureAwait(false);
-        if (exception is null && reply.OpensUdpTunnel)
+        var target = request.Target;
+        var answersChallenge = request.AuthorizationAnswersChallenge;
+        var triedSchemes = ProxyAuthSchemeRetry.SchemeSent(proxyAuthorization);
+        while (true)
         {
-            target.Events.ReportInfo("CONNECT-UDP phase completed for HTTP proxy");
-            target.Events.ReportInfo($"CONNECT-UDP tunnel established, response {reply.StatusCode}");
+            var (reply, exception) = await ExchangeUdpTunnelRequestAsync(connection, request, route, proxyAuthorization, cancellationToken).ConfigureAwait(false);
+            if (OpenedUdpTunnel(reply, exception, route))
+            {
+                EndProxyAuthorization(proxyAuthorization);
+                target.Events.ReportInfo("CONNECT-UDP phase completed for HTTP proxy");
+                target.Events.ReportInfo($"CONNECT-UDP tunnel established, response {reply.StatusCode}");
+                return (null, null);
+            }
+
+            // A 407 is answered as a CONNECT's is (--proxy-digest, --proxy-anyauth, NTLM): on this connection
+            // when the reply leaves it reusable, else on a new one.
+            var (answer, onThisConnection, answerFailure) = await AnswerUdpTunnelRefusalAsync(connection, (reply, exception), request, (proxyAuthorization, answersChallenge, triedSchemes), cancellationToken).ConfigureAwait(false);
+            if (answer is null || !onThisConnection)
+            {
+                await connection.DisposeAsync().ConfigureAwait(false);
+                exception?.Throw();
+                return (UdpTunnelFailureUnlessRedialed(target, reply, answer, answerFailure), answer);
+            }
+
+            proxyAuthorization = answer;
+            answersChallenge = true;
+            triedSchemes |= ProxyAuthSchemeRetry.SchemeSent(answer);
+        }
+    }
+
+    private static bool OpenedUdpTunnel(HttpProxyTunnelReply reply, ExceptionDispatchInfo? exception, ProxyRoute route) =>
+        exception is null && (route.RequiresUpgradeReply ? reply.UpgradesToConnectUdp : reply.OpensUdpTunnel);
+
+    /// <summary>
+    /// Answers the refusal of a CONNECT-UDP as <see cref="AnswerProxyChallengeAsync" /> answers a CONNECT's: nothing
+    /// when the exchange threw.
+    /// </summary>
+    private ValueTask<(string? Answer, bool OnThisConnection, ConnectResult? Failure)> AnswerUdpTunnelRefusalAsync(
+        IConnection connection,
+        (HttpProxyTunnelReply Reply, ExceptionDispatchInfo? Exception) exchange,
+        TunnelRequest request,
+        (string? Sent, bool AnswersChallenge, HttpAuthSchemes TriedSchemes) authorization,
+        CancellationToken cancellationToken) =>
+        exchange.Exception is null
+            ? AnswerProxyChallengeAsync(connection, exchange.Reply, request, authorization.Sent, authorization.AnswersChallenge, authorization.TriedSchemes, cancellationToken)
+            : ValueTask.FromResult<(string?, bool, ConnectResult?)>((null, false, null));
+
+    /// <summary>
+    /// The failure of a CONNECT-UDP that did not open a tunnel and has no answer to try: the
+    /// authenticator's own <paramref name="answerFailure" /> when it gave one, else exit 56 for a reply
+    /// curl gives up on, exit 7 <c>CONNECT-UDP tunnel failed, response &lt;n&gt;</c> for any other
+    /// status, also reported as <c>-v</c> repeats it (measured, BL-942).
+    /// </summary>
+    private static MultiplexedConnectResult? UdpTunnelFailureUnlessRedialed(ConnectTarget target, HttpProxyTunnelReply reply, string? redialAuthorization, ConnectResult? answerFailure)
+    {
+        if (redialAuthorization is not null)
+        {
             return null;
         }
 
-        await connection.DisposeAsync().ConfigureAwait(false);
-        exception?.Throw();
+        if (answerFailure is not null)
+        {
+            return MultiplexedConnectResult.Failed(answerFailure.ExitCode, answerFailure.ErrorMessage!);
+        }
+
         var (exitCode, message) = reply.FailureMessage is { } failureMessage
             ? (reply.FailureExitCode, failureMessage)
             : (CurlExitCode.CouldntConnect, $"CONNECT-UDP tunnel failed, response {reply.StatusCode}");
@@ -264,24 +354,22 @@ public sealed partial class TcpConnector
     /// </summary>
     private async ValueTask<(HttpProxyTunnelReply Reply, ExceptionDispatchInfo? Exception)> ExchangeUdpTunnelRequestAsync(
         IConnection connection,
-        ConnectTarget target,
-        ConnectDestination destination,
+        TunnelRequest tunnel,
         ProxyRoute route,
+        string? proxyAuthorization,
         CancellationToken cancellationToken)
     {
         try
         {
             var (proxy, headOutput, _) = route;
-            var events = target.Events;
-            var proxyAuthorization = await CreateProxyAuthorizationAsync(destination, proxy, [], NoTransferEvents.Instance, cancellationToken).ConfigureAwait(false);
+            var (events, destination) = (tunnel.Target.Events, tunnel.Destination);
             events.ReportInfo($"Establishing HTTP proxy UDP tunnel to {HttpProxyTunnel.FormatAuthority(destination.Host, destination.Port)}");
             var request = HttpProxyTunnel.BuildConnectUdpRequest(destination.Host, destination.Port, proxy, _proxyTunnelOptions, proxyAuthorization);
             events.ReportRequestHeader(request);
             await connection.WriteAsync(request, cancellationToken).ConfigureAwait(false);
             await connection.FlushAsync(cancellationToken).ConfigureAwait(false);
             var reply = await HttpProxyTunnel.ReadReplyAsync(connection, forConnectUdp: true, ignoresHeaderLinesWithoutColon: true, cancellationToken).ConfigureAwait(false);
-            EndProxyAuthorization(proxyAuthorization);
-            ConnectTunnelVerboseLines.ReportReplyHead(events, reply.Head.Span, reply.StatusCode, proxyAuthorization, digestNonceIsStale: false, forConnectUdp: true);
+            ConnectTunnelVerboseLines.ReportReplyHead(events, reply.Head.Span, reply.StatusCode, proxyAuthorization, DigestStaleChallenge.IsOfferedIn(reply.ProxyAuthenticate), forConnectUdp: true);
             if (headOutput is not null && !reply.Head.IsEmpty)
             {
                 await headOutput.WriteConnectReplyHeadAsync(reply.Head, cancellationToken).ConfigureAwait(false);

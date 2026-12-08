@@ -101,4 +101,18 @@ public sealed class WsFrameMetadataDecoderTests
         [.. decoded.Runs.Select(run => $"{run.Opcode} {(run.IsFinal ? "FIN" : "more")} offset {run.Offset} left {run.BytesLeft} '{Encoding.Latin1.GetString(run.Payload.Span)}'")];
 
     private static byte[] Hex(string spaced) => Convert.FromHexString(spaced.Replace(" ", string.Empty, StringComparison.Ordinal));
+
+    [TestMethod]
+    [DataRow("", false)]
+    [DataRow("81 00", false)]
+    [DataRow("81 05 68", true)]
+    [DataRow("81", true)]
+    public void EndsInsideFrame_AfterTheBytes_SaysWhetherAFrameIsUnfinished(string hex, bool expected)
+    {
+        WsFrameMetadataDecoder decoder = new();
+
+        decoder.Decode(Hex(hex));
+
+        Assert.AreEqual(expected, decoder.EndsInsideFrame);
+    }
 }

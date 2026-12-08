@@ -23,7 +23,10 @@ namespace Curl.Networking;
 /// </remarks>
 /// <param name="connection">The proxy connection the tunnel was opened on.</param>
 /// <param name="serverEndPoint">The end point datagrams are reported to come from: the proxy's.</param>
-internal sealed class CapsuleDatagramChannel(IConnection connection, EndPoint serverEndPoint) : IDatagramChannel
+/// <param name="dropsUnknownCapsules">
+/// <see langword="true" /> for an extension's tunnel (EXT-173, BL-6530): a capsule of a type other than <c>DATAGRAM</c> and a <c>DATAGRAM</c> capsule with a Context ID other than 0 are dropped whole, as RFC 9297 section 3.2 and RFC 9298 section 4 say, instead of failing the receive as curl does (<see cref="DecodeDatagram" />).
+/// </param>
+internal sealed class CapsuleDatagramChannel(IConnection connection, EndPoint serverEndPoint, bool dropsUnknownCapsules = false) : IDatagramChannel
 {
     /// <summary>The capsule type of an HTTP Datagram (RFC 9297 section 3.5).</summary>
     internal const ulong DatagramCapsuleType = 0;
@@ -37,6 +40,7 @@ internal sealed class CapsuleDatagramChannel(IConnection connection, EndPoint se
     private readonly SemaphoreSlim _sending = new(1, 1);
     private byte[] _received = new byte[FirstReceiveBufferLength];
     private int _receivedCount;
+    private ulong _skipRemaining;
     private int _disposed;
 
     /// <summary>What <see cref="DecodeDatagram" /> found: curl's <c>CURLcode</c> for the decode.</summary>
@@ -53,6 +57,13 @@ internal sealed class CapsuleDatagramChannel(IConnection connection, EndPoint se
 
         /// <summary>The capsule is one curl rejects (<c>CURLE_RECV_ERROR</c>).</summary>
         Malformed,
+    }
+
+    private enum CapsuleFront
+    {
+        Incomplete,
+        Datagram,
+        Unknown,
     }
 
     /// <inheritdoc />
@@ -235,10 +246,85 @@ internal sealed class CapsuleDatagramChannel(IConnection connection, EndPoint se
     // Decodes from the bytes received so far and drops what the decode consumed.
     private DecodeStatus TakeDatagram(Span<byte> destination, out int payloadLength)
     {
+        if (dropsUnknownCapsules && DropsUnknownCapsulesThenNeedsMoreBytes())
+        {
+            payloadLength = 0;
+            return DecodeStatus.NeedMoreBytes;
+        }
+
         var status = DecodeDatagram(_received.AsSpan(0, _receivedCount), destination, out var consumed, out payloadLength);
-        _received.AsSpan(consumed, _receivedCount - consumed).CopyTo(_received);
-        _receivedCount -= consumed;
+        ConsumeReceived(consumed);
         return status;
+    }
+
+    // Drops every unknown capsule at the front of the bytes received, its body too as it arrives (RFC 9297 section 3.2, RFC 9298 section 4):
+    // true when the bytes end inside one and more are needed, false when a DATAGRAM capsule with Context ID 0 (or a malformed one) is at the front.
+    private bool DropsUnknownCapsulesThenNeedsMoreBytes()
+    {
+        while (true)
+        {
+            if (_skipRemaining > 0)
+            {
+                var skipped = (int)Math.Min((ulong)_receivedCount, _skipRemaining);
+                ConsumeReceived(skipped);
+                _skipRemaining -= (ulong)skipped;
+                if (_skipRemaining > 0)
+                {
+                    return true;
+                }
+            }
+
+            var front = ReadFrontCapsuleHeader(_received.AsSpan(0, _receivedCount), out var headerLength, out var length);
+            if (front != CapsuleFront.Unknown)
+            {
+                return front == CapsuleFront.Incomplete;
+            }
+
+            ConsumeReceived(headerLength);
+            _skipRemaining = length;
+        }
+    }
+
+    private void ConsumeReceived(int count)
+    {
+        _received.AsSpan(count, _receivedCount - count).CopyTo(_received);
+        _receivedCount -= count;
+    }
+
+    // What the capsule at the front of the bytes received is: a DATAGRAM with Context ID 0 (or one curl's decode rejects) is Datagram, any other is Unknown.
+    private static CapsuleFront ReadFrontCapsuleHeader(ReadOnlySpan<byte> received, out int headerLength, out ulong length)
+    {
+        headerLength = 0;
+        length = 0;
+        if (!QuicVariableLengthInteger.TryRead(received, out var type, out var typeBytes)
+            || !QuicVariableLengthInteger.TryRead(received[typeBytes..], out length, out var lengthBytes))
+        {
+            return CapsuleFront.Incomplete;
+        }
+
+        headerLength = typeBytes + lengthBytes;
+        if (type != DatagramCapsuleType)
+        {
+            return CapsuleFront.Unknown;
+        }
+
+        return ClassifyDatagramCapsule(received, headerLength, length);
+    }
+
+    // A DATAGRAM capsule of length 0 is left to the decode, which rejects it; else its Context ID byte says whether it is a datagram or one to drop.
+    private static CapsuleFront ClassifyDatagramCapsule(ReadOnlySpan<byte> received, int headerLength, ulong length)
+    {
+        if (length == 0)
+        {
+            return CapsuleFront.Datagram;
+        }
+
+        if (received.Length <= headerLength)
+        {
+            return CapsuleFront.Incomplete;
+        }
+
+        return received[headerLength] == 0 ? CapsuleFront.Datagram : CapsuleFront.Unknown;
     }
 
     // Reads more of the stream after the bytes received so far, doubling the buffer when it is full.

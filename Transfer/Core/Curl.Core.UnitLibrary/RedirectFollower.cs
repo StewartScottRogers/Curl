@@ -584,6 +584,53 @@ public sealed class RedirectFollower(
     /// </summary>
     internal static string SpacesEncodedForEffectiveUrl(string target) => Encoded(target, spacesOnly: true);
 
+    /// <summary>
+    /// The target with the percent escapes of its host decoded, as curl 8.23.0's <c>%{url_effective}</c>
+    /// shows it: <c>http://local%68ost:80/</c> is <c>http://localhost:80/</c> and <c>b%C3%BCcher.localhost</c>
+    /// is <c>bücher.localhost</c> (STD-350). The decoded bytes are the header's own bytes (one per character)
+    /// when <paramref name="headerBytes" />, else UTF-8 text. A bracketed IPv6 host, whose zone id
+    /// <c>%25</c> is part of the address, a malformed escape and a target with no authority are kept.
+    /// </summary>
+    internal static string HostPercentDecoded(string target, bool headerBytes)
+    {
+        int separator = target.IndexOf("://", StringComparison.Ordinal);
+        if (separator < 0)
+        {
+            return target;
+        }
+
+        int start = separator + 3;
+        ReadOnlySpan<char> rest = target.AsSpan(start);
+        int authorityLength = IndexOrLength(rest, rest.IndexOfAny('/', '?', '#'));
+        int hostStart = start + rest[..authorityLength].LastIndexOf('@') + 1;
+        ReadOnlySpan<char> afterUserInfo = target.AsSpan(hostStart, start + authorityLength - hostStart);
+        int hostLength = afterUserInfo.StartsWith("[") ? 0 : IndexOrLength(afterUserInfo, afterUserInfo.IndexOf(':'));
+        string host = target.Substring(hostStart, hostLength);
+        return string.Concat(target.AsSpan(0, hostStart), DecodedEscapes(host, headerBytes), target.AsSpan(hostStart + hostLength));
+    }
+
+    /// <summary>The host with each <c>%XX</c> escape turned into its byte, the bytes read as Latin-1 or UTF-8.</summary>
+    private static string DecodedEscapes(string host, bool headerBytes)
+    {
+        System.Text.Encoding encoding = headerBytes ? System.Text.Encoding.Latin1 : System.Text.Encoding.UTF8;
+        System.Text.StringBuilder decoded = new(host.Length);
+        List<byte> run = [];
+        for (int index = 0; index < host.Length; index++)
+        {
+            if (host[index] == '%' && index + 2 < host.Length && byte.TryParse(host.AsSpan(index + 1, 2), NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out byte value))
+            {
+                run.Add(value);
+                index += 2;
+                continue;
+            }
+
+            decoded.Append(encoding.GetString([.. run])).Append(host[index]);
+            run.Clear();
+        }
+
+        return decoded.Append(encoding.GetString([.. run])).ToString();
+    }
+
     private static string Encoded(string target, bool spacesOnly)
     {
         System.Text.StringBuilder encoded = new(target.Length);
@@ -1116,7 +1163,11 @@ public sealed class RedirectFollower(
             RedirectCount++;
         }
 
-        private string AsEffectiveUrl(string url) => targetHoldsHeaderBytes ? HeaderByteText.Mark(SpacesEncodedForEffectiveUrl(url)) : SpacesEncodedForEffectiveUrl(url);
+        private string AsEffectiveUrl(string url)
+        {
+            string shown = SpacesEncodedForEffectiveUrl(HostPercentDecoded(url, targetHoldsHeaderBytes));
+            return targetHoldsHeaderBytes ? HeaderByteText.Mark(shown) : shown;
+        }
 
         /// <summary>
         /// Records that the last hop's redirect target was refused, clearing its

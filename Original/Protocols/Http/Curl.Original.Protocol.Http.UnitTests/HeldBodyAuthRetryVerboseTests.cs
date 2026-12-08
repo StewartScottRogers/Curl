@@ -68,12 +68,63 @@ public sealed class HeldBodyAuthRetryVerboseTests
         CollectionAssert.AreEqual(new[] { "< Content-Length: 0", "< ", "* shutting down connection #0" }, lines);
     }
 
-    private async Task<string[]> VerboseLinesAfterChallengeAsync(string challenge, int count)
+    [TestMethod]
+    public async Task ExecuteAsync_Ntlm401DuringTheContinueWaitOfA2MBUpload_PrefixesTheCloseLineWithNtlm()
+    {
+        string challenge = "HTTP/1.1 401 Unauthorized\r\nWWW-Authenticate: NTLM\r\nContent-Length: 0\r\n\r\n";
+
+        string[] lines = await VerboseLinesAfterChallengeAsync(challenge, 4);
+
+        Assert.AreEqual("* NTLM send, close instead of sending 2000000 more bytes", lines[1]);
+    }
+
+    [TestMethod]
+    public async Task ExecuteAsync_NtlmAndNegotiate401DuringTheContinueWait_PrefixesTheCloseLineWithNegotiate()
+    {
+        string challenge = "HTTP/1.1 401 Unauthorized\r\nWWW-Authenticate: NTLM\r\nWWW-Authenticate: Negotiate\r\nContent-Length: 0\r\n\r\n";
+
+        string[] lines = await VerboseLinesAfterChallengeAsync(challenge, 4);
+
+        Assert.AreEqual("* NEGOTIATE send, close instead of sending 2000000 more bytes", lines[1]);
+    }
+
+    [TestMethod]
+    public async Task ExecuteAsync_ProxyNegotiateAndNtlm407DuringTheContinueWait_PrefixesTheCloseLineWithNegotiate()
+    {
+        string challenge = "HTTP/1.1 407 Proxy Authentication Required\r\nProxy-Authenticate: Negotiate\r\nProxy-Authenticate: NTLM\r\nContent-Length: 0\r\n\r\n";
+
+        string[] lines = await VerboseLinesAfterChallengeAsync(challenge, 4, proxyChallenged: true);
+
+        Assert.AreEqual("* NEGOTIATE send, close instead of sending 2000000 more bytes", lines[1]);
+    }
+
+    [TestMethod]
+    public async Task ExecuteAsync_ProxyNtlm407DuringTheContinueWait_PrefixesTheCloseLineWithNtlm()
+    {
+        string challenge = "HTTP/1.1 407 Proxy Authentication Required\r\nProxy-Authenticate: NTLM\r\nContent-Length: 0\r\n\r\n";
+
+        string[] lines = await VerboseLinesAfterChallengeAsync(challenge, 4, proxyChallenged: true);
+
+        Assert.AreEqual("* NTLM send, close instead of sending 2000000 more bytes", lines[1]);
+    }
+
+    [TestMethod]
+    public async Task ExecuteAsync_ProxyBasic407DuringTheContinueWait_WritesTheCloseLineWithoutAPrefix()
+    {
+        string challenge = "HTTP/1.1 407 Proxy Authentication Required\r\nProxy-Authenticate: Basic realm=\"x\"\r\nContent-Length: 0\r\n\r\n";
+
+        string[] lines = await VerboseLinesAfterChallengeAsync(challenge, 4, proxyChallenged: true);
+
+        Assert.AreEqual("* close instead of sending 2000000 more bytes", lines[1]);
+    }
+
+    private async Task<string[]> VerboseLinesAfterChallengeAsync(string challenge, int count, bool proxyChallenged = false)
     {
         HttpRequestOptions options = new()
         {
             AuthSchemes = HttpAuthSchemes.Any,
             Body = new BytesBody(new byte[2_000_000], "application/x-www-form-urlencoded"),
+            ForwardProxy = proxyChallenged ? new ProxyEndpoint(ProxyKind.Http, "127.0.0.1", 29083, new NetworkCredential("pu", "pp")) : null,
         };
         TurnTakingConnection challenged = new(65536, challenge);
         QueueConnector connector = QueueConnector.For(challenged, new TurnTakingConnection(65536, ContinueThenOk));
@@ -82,7 +133,7 @@ public sealed class HeldBodyAuthRetryVerboseTests
         {
             Url = CurlUrl.Parse(Url),
             Output = new MemoryStream(),
-            Credentials = new NetworkCredential("u", "p"),
+            Credentials = proxyChallenged ? null : new NetworkCredential("u", "p"),
             Http = options,
             Events = events,
         };
@@ -93,7 +144,7 @@ public sealed class HeldBodyAuthRetryVerboseTests
         Assert.AreEqual(CurlExitCode.Ok, result.ExitCode, result.ErrorMessage);
         Assert.HasCount(2, connector.Targets);
         string[] lines = [.. events.Events.Select(line => line.TrimEnd('\r', '\n'))];
-        int status = Array.FindIndex(lines, line => line.StartsWith("< HTTP/1.1 401", StringComparison.Ordinal));
+        int status = Array.FindIndex(lines, line => line.StartsWith("< HTTP/1.1 40", StringComparison.Ordinal));
         string[] afterStatus = [.. lines.Skip(status + 1).Where(line => line.StartsWith("* ", StringComparison.Ordinal) || line.StartsWith("< ", StringComparison.Ordinal))];
         string[] actual = [.. afterStatus.Skip(Array.IndexOf(afterStatus, "< Content-Length: 0")).Take(count)];
         Diagnostics.Assert("-v lines after the status line", "see assertion", string.Join('\n', actual));
