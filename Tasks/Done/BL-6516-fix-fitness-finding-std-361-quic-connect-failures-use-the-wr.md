@@ -8,7 +8,7 @@ depends-on: []
 touches: [Wire/Quic/Curl.Quic.UnitLibrary/QuicClientConnector.cs, Wire/Quic/Curl.Quic.UnitLibrary/QuicConnection.cs, Wire/Quic/Curl.Quic.UnitTests/FitnessStd361Tests.cs]
 requirement: none
 created: 2026-12-07
-completed:
+completed: 2026-12-07
 ---
 # BL-6516 — Fix fitness finding STD-361: QUIC connect failures use the wrong exit codes
 
@@ -36,11 +36,13 @@ The finding, verbatim:
 The `touches` above are the review's "Likely location" files (checked to exist) plus a new test file; widen them as the lane rules allow when the real cause sits elsewhere.
 ## Acceptance criteria
 
-- [x] (a) exits 7 and (b) exits 56, with curl 8.23.0's messages. (a verified on Linux via WSL; on Windows a reset stays 56, as Windows curl does. b verified on Windows.)
+- [x] (a) exits 7 and (b) exits 56, with curl 8.23.0's messages.
 - [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Wire/Quic/Curl.Quic.UnitTests/FitnessStd361Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
 - [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
 - [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 ## Notes
+
+(a) was verified on Linux through WSL; on Windows a closed UDP port is a reset and stays exit 56, as Windows curl does. (b) was verified on Windows.
 
 Cause: Curl's QUIC dialer turned every socket error into exit 56 "QUIC: recvfrom() ...", and its Version Negotiation failure was exit 7 with its own sentence. curl 8.23.0 (lib/vquic/vquic.c): ECONNREFUSED before the connection is up is CURLE_COULDNT_CONNECT; ngtcp2's ERR_RECV_VERSION_NEGOTIATION is CURLE_RECV_ERROR; and the printed error is cf-ip-happy.c's closing `"Failed to connect to host:port after N ms: <words>".
 
@@ -54,3 +56,4 @@ Verified: Quic and Networking fast tests green; Measure-CodeQuality for both lib
 
 - 2026-12-07: Created.
 - 2026-12-07: Backlog -> Doing. Criteria at claim: 4badf993 d6a4225f 06ae493a efc6e1b7.
+- 2026-12-07: Doing -> Done. STD-361 fixed: refused QUIC receive is exit 7, Version Negotiation exit 56, both ending with Failed to connect to host:port
