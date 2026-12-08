@@ -49,13 +49,14 @@ Cause: `SmtpSession.OpenAsync` returned the exit 8 failure for a refused greetin
 
 Measured (Windows, System32 curl 8.23.0 Schannel and Curl's Debug build, against a PowerShell loopback SMTP stand-in): (a) 554 greeting gives `curl: (8) Got unexpected smtp-server response: 554` and `[554 8]` in both; (b) STARTTLS then a self-signed certificate with `--ssl-reqd -u user:SECRET` gives `curl: (60) schannel: SEC_E_UNTRUSTED_ROOT ...` and `[220 60]` in both. Before the fix Curl printed 000 (the finding). Tests: new `FitnessStd356Tests` (greeting 554, handshake failure 220); two existing tests updated to expect the Report; `FitnessStd324Tests` got one case so the null-Report branch of `WithColonReplyLines` stays covered. Smtp unit tests 465 pass; `Measure-CodeQuality.ps1 -Library Curl.Original.Protocol.Smtp.UnitLibrary` lists nothing (100% line and branch); whole-solution fast tests exit 0; `dotnet build -warnaserror` clean.
 
-Not verified: Linux (OpenSSL curl and Curl on Linux); the platform-neutral unit tests are the evidence there.
+Linux was verified afterwards, see the 2026-12-07 line below.
 
 Cause: `SmtpSession.OpenAsync` returned the exit 8 failure for a refused greeting, and `UpgradeAsync` the TLS provider's failure (exit 60), without a `TransferReport`, so `%{response_code}` fell back to 000. Fix: the greeting failure reports the greeting's code; the failed handshake reports 220, the accepted STARTTLS reply. Both in `SmtpSession.cs`.
 
 Measured (Windows, System32 curl 8.23.0 Schannel and Curl's Debug build, against a PowerShell loopback SMTP stand-in): (a) 554 greeting gives `curl: (8) Got unexpected smtp-server response: 554` and `[554 8]` in both; (b) STARTTLS then a self-signed certificate with `--ssl-reqd -u user:SECRET` gives `curl: (60) schannel: SEC_E_UNTRUSTED_ROOT ...` and `[220 60]` in both. Before the fix Curl printed 000 (the finding). Tests: new `FitnessStd356Tests` (greeting 554, handshake failure 220); two existing tests updated to expect the Report; `FitnessStd324Tests` got one case so the null-Report branch of `WithColonReplyLines` stays covered. Smtp unit tests 465 pass; `Measure-CodeQuality.ps1 -Library Curl.Original.Protocol.Smtp.UnitLibrary` lists nothing (100% line and branch); whole-solution fast tests exit 0; `dotnet build -warnaserror` clean.
 
-Not verified: Linux (OpenSSL curl and Curl on Linux); the platform-neutral unit tests are the evidence there.
+Linux was verified afterwards, see the 2026-12-07 line below.
+2026-12-07 Linux check (WSL 2 Ubuntu, curl 8.18.0 OpenSSL 3.5.5 against Curl's Release build of this tree, a C# file-based SMTP stand-in on loopback): (a) 554 greeting, both print `curl: (8) Got unexpected smtp-server response: 554`, stdout `[554 8]`, exit 8; (b) STARTTLS accepted then a self-signed certificate, `--ssl-reqd -u user:SECRET`, both print `curl: (60) SSL: certificate subject name 'localhost' does not match target hostname '127.0.0.1'` plus the same help text, stdout `[220 60]`, exit 60. Stdout, stderr and exit code are identical between curl and Curl in both cases.
 
 ## Log
 
