@@ -107,15 +107,26 @@ public sealed partial class HttpProtocolHandler
 
     /// <summary>
     /// Gives what curl 8.23.0 writes before <c>close instead of sending</c> while an authentication
-    /// is ongoing (<c>http_perhapsrewind</c>, measured, BL-6534 Notes): <c>NEGOTIATE send, </c> for a
-    /// 401 when Negotiate is allowed and offered, since curl picks it over Digest, NTLM and Basic;
+    /// is ongoing (<c>http_perhapsrewind</c>, measured, BL-6534 and BL-6546 Notes): <c>NEGOTIATE send, </c>
+    /// when the 401 or 407 offers Negotiate and it is allowed, since curl picks it over NTLM, Digest
+    /// and Basic; <c>NTLM send, </c> when NTLM is the best of them (curl 8.23.0 <c>lib/http.c</c>
+    /// lines 432 to 456, never measured: the Windows reference curl is built without NTLM);
     /// nothing for any other scheme.
     /// </summary>
-    private static string OngoingAuthPrefixOf(HttpRequestPlan plan, HttpResponseHead head) =>
-        head.StatusLine.StatusCode == 401
-            && (plan.AuthRequest.AllowedSchemes & plan.AuthSchemesOffered & HttpAuthSchemes.Negotiate) != 0
-            ? "NEGOTIATE send, "
-            : string.Empty;
+    private static string OngoingAuthPrefixOf(HttpRequestPlan plan, HttpResponseHead head)
+    {
+        // Only a 401 or a 407 gives a body up for an authentication retry, and a 407 means a proxy was asked.
+        HttpAuthSchemes picked = head.StatusLine.StatusCode == 407
+            ? plan.ProxyAuthRequest!.AllowedSchemes & plan.ProxyAuthSchemesOffered
+            : plan.AuthRequest.AllowedSchemes & plan.AuthSchemesOffered;
+
+        if ((picked & HttpAuthSchemes.Negotiate) != 0)
+        {
+            return "NEGOTIATE send, ";
+        }
+
+        return (picked & HttpAuthSchemes.Ntlm) != 0 ? "NTLM send, " : string.Empty;
+    }
 
     /// <summary>Reports <c>HTTP error before end of send, stop sending</c> and the <c>abort upload</c> line.</summary>
     private static void ReportStopBeforeEndOfSend(ITransferEvents events, HttpRequestBodyWriter upload)
