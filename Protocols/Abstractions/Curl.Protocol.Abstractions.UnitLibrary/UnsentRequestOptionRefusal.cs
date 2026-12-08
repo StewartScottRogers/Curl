@@ -4,6 +4,7 @@ namespace Curl.Protocol.Abstractions;
 /// Refuses <c>-z</c>/<c>--time-cond</c>, <c>-b</c>/<c>--cookie</c>, <c>-A</c>/<c>--user-agent</c> and
 /// <c>-e</c>/<c>--referer</c> for a cloud-storage scheme whose requests are built and signed from the URL alone, so an
 /// option a script asks for is never silently dropped (EXT-170), as <see cref="RequestHeaderOptionRefusal"/> does for <c>-H</c>.
+/// An empty user agent, which asks for no <c>User-Agent</c> line, is not refused (BL-6547).
 /// </summary>
 public static class UnsentRequestOptionRefusal
 {
@@ -24,8 +25,10 @@ public static class UnsentRequestOptionRefusal
     private static string? CookieOptionOf(HttpRequestOptions http) =>
         !string.IsNullOrEmpty(http.CookieStrings) || http.HasCookieFiles ? "-b/--cookie" : null;
 
+    // An empty user agent asks for no User-Agent line, which these schemes never send anyway; the engine gives one to
+    // every API, libcurl and MCP transfer that sets none, so only a non-empty one is refused (BL-6547, ADR-1557).
     private static string? UserAgentOptionOf(HttpRequestOptions http) =>
-        http.UserAgent is not null ? "-A/--user-agent" : null;
+        !string.IsNullOrEmpty(http.UserAgent) ? "-A/--user-agent" : null;
 
     private static string? RefererOptionOf(HttpRequestOptions http) =>
         http.Referer is not null || http.AutoReferer ? "-e/--referer" : null;

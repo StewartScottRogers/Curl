@@ -24,6 +24,10 @@ public sealed class UnsentRequestOptionRefusalTests
         StringAssert.Contains(UnsentRequestOptionRefusal.RefusalOf(Context(new HttpRequestOptions { UserAgent = "ua/1" })), "does not support -A/--user-agent;");
 
     [TestMethod]
+    public void RefusalOf_EmptyUserAgent_IsNull() =>
+        Assert.IsNull(UnsentRequestOptionRefusal.RefusalOf(Context(new HttpRequestOptions { UserAgent = string.Empty })));
+
+    [TestMethod]
     public void RefusalOf_Referer_NamesRefererOption() =>
         StringAssert.Contains(UnsentRequestOptionRefusal.RefusalOf(Context(new HttpRequestOptions { Referer = "http://ref/" })), "does not support -e/--referer;");
 

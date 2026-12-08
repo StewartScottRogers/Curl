@@ -3,6 +3,7 @@ using Curl.Api.EngineContracts;
 using Curl.Api.EngineContracts.Share;
 using Curl.Api.Errors;
 using Curl.Api.Options;
+using Curl.Api.Options.Http;
 
 namespace Curl.Api;
 
@@ -73,8 +74,18 @@ public sealed class CurlStores : IDisposable
         return options with
         {
             Behaviour = options.Behaviour with { Share = _share },
-            Http = AltSvc.ApplyTo(CurlHstsStore.ApplyTo(Cookies.ApplyTo(options.Http))),
+            Http = AltSvc.ApplyTo(CurlHstsStore.ApplyTo(CookiesAppliedTo(options))),
             Callbacks = Hsts.ApplyTo(options.Callbacks),
         };
     }
+
+    /// <summary>
+    /// The handle's HTTP options with the store's cookies applied; for a signed storage scheme the handle's own cookie
+    /// files are kept, so the store's empty one, which only turns the cookie engine on, is not refused as <c>-b</c>
+    /// there (BL-6547, ADR-1557), while the store's cookie list still keeps its cookies across the transfer.
+    /// </summary>
+    private EasyHttpOptions CookiesAppliedTo(EasyOptions options) =>
+        SignedStorageSchemes.SignsRequestsOf(options.Network.Url)
+            ? Cookies.ApplyTo(options.Http) with { CookieFiles = options.Http.CookieFiles }
+            : Cookies.ApplyTo(options.Http);
 }
