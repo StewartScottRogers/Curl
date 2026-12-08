@@ -69,7 +69,7 @@ internal sealed class EndPointReportingProtocolHandler(IProtocolHandler handler,
             throw;
         }
 
-        result = recorder.ReportOn(result, handlerCountsConnections: result.Report is not null && CountsItsConnections(context));
+        result = CountedAsCurlsOwnConnectionOnly(recorder.ReportOn(result, handlerCountsConnections: result.Report is not null && CountsItsConnections(context)), context);
         return StampTimingsAndUploadSize(result, context, started, UploadedBy(context, UploadPosition(context) - uploadStart, result.IsSuccess));
     }
 
@@ -82,6 +82,12 @@ internal sealed class EndPointReportingProtocolHandler(IProtocolHandler handler,
     /// <returns><see langword="true" /> for an extension's scheme.</returns>
     internal static bool IsExtendedScheme(CurlUrl url) =>
         !ManagedCurlVersion.Protocols.Contains(url.Scheme, StringComparer.OrdinalIgnoreCase);
+
+    // The WinLDAP build opens a second connection of its own beside curl's, which libcurl never counts: curl 8.23.0 prints 1 for %{num_connects} of an ldap or ldaps transfer whichever connections WinLDAP opens (STD-347).
+    private static TransferResult CountedAsCurlsOwnConnectionOnly(TransferResult result, ITransferContext context) =>
+        context.Url.Scheme is "ldap" or "ldaps" && result.Report is { ConnectionCount: > 1 } report
+            ? result with { Report = report with { ConnectionCount = 1 } }
+            : result;
 
     // Only the HTTP handler counts its connections on its report; every other scheme's are counted by the recorder.
     private static bool CountsItsConnections(ITransferContext context) => context.Url.Scheme is "http" or "https";
