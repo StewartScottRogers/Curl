@@ -7,7 +7,7 @@ namespace Curl.Api.EngineContracts.Multi;
 /// </summary>
 public sealed record MultiOptions
 {
-    /// <summary><c>CURLMOPT_MAXCONNECTS</c>: the connection cache's size. Default 0 (libcurl sizes it to 4 times the added transfers).</summary>
+    /// <summary><c>CURLMOPT_MAXCONNECTS</c>: the connection cache's size. Default 0 (libcurl 8.23.0 sizes it to twice the attached transfers and closes only a connection idle for a second or more for that size).</summary>
     public long MaxConnects { get; init; }
 
     /// <summary><c>CURLMOPT_MAX_HOST_CONNECTIONS</c>: connections to one host at a time. Default 0 (no limit).</summary>

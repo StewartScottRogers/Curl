@@ -40,9 +40,9 @@ public sealed class Std192ClientCertificateRefusalTests
             new IOException("read"), matchesSchannelBuild: true, presentedClientCertificate: false, serverRequestedClientCertificate: true));
 
     [TestMethod]
-    public void AlertReadFailure_SchannelPeerVerifiedCertificateWasPresented_IsNull() =>
-        Assert.IsNull(TlsFailureMessages.AlertReadFailure(
-            Abort(SocketError.ConnectionReset), matchesSchannelBuild: true, presentedClientCertificate: true, serverRequestedClientCertificate: true, peerVerified: true));
+    public void AlertReadFailure_SchannelCertificateRequestedOnePresentedSocketReset_ReportsRecvFailureAborted() =>
+        Assert.AreEqual("Recv failure: Connection was aborted", TlsFailureMessages.AlertReadFailure(
+            Abort(SocketError.ConnectionReset), matchesSchannelBuild: true, presentedClientCertificate: true, serverRequestedClientCertificate: true));
 
     [TestMethod]
     public void AlertReadFailure_SchannelCertificateRequestedOtherSocketError_IsNull() =>

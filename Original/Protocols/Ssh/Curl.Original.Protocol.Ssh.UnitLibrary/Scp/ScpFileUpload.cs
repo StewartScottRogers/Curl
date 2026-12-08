@@ -28,6 +28,15 @@ internal sealed class ScpFileUpload(SshTransport transport, ITransferEvents even
     /// </summary>
     internal SshStateTrace Trace { get; init; } = SshStateTrace.Off;
 
+    /// <summary>
+    /// Gets whether <c>--crlf</c> asked to send every line feed not already after a carriage
+    /// return as a carriage-return line-feed pair. As curl 8.18.0 does (measured 2026-12-07,
+    /// libssh2 1.11.1, and <c>lib/sendf.c</c> <c>cr_lc</c> reader in 8.23.0), the bytes sent
+    /// are converted but the <c>C</c> line still announces the unconverted size, which is
+    /// also the size progress reports.
+    /// </summary>
+    internal bool ConvertLineEndings { get; init; }
+
     /// <summary>How many bytes of the source curl reads at a time: its 64 KiB upload buffer.</summary>
     internal const int ReadBufferSize = 65536;
 
@@ -89,7 +98,7 @@ internal sealed class ScpFileUpload(SshTransport transport, ITransferEvents even
 
         Trace.Rest();
         Trace.Write("DO phase is complete");
-        TransferResult result = await new Copy(channel, upload, progress, size, events).RunAsync(cancellationToken).ConfigureAwait(false);
+        TransferResult result = await new Copy(channel, ConvertLineEndings ? new CrlfUploadStream(upload) : upload, progress, size, events).RunAsync(cancellationToken).ConfigureAwait(false);
         if (result.IsSuccess)
         {
             events.ReportInfo(SshInfoLines.UploadSent(result.BytesTransferred));

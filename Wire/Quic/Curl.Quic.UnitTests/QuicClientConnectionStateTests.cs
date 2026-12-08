@@ -801,35 +801,6 @@ public sealed class QuicClientConnectionStateTests
     }
 
     [TestMethod]
-    public void TimeUntilSend_BurstSent_PacesAtTheWindowOverTheSmoothedRtt()
-    {
-        Diagnostics.Arrange("burst", FormattableString.Invariant($"{QuicPacer.BurstDatagrams} datagrams of 1200 bytes, initial window 12000"));
-        ManualTimerTimeProvider clock = new();
-        using QuicClientConnectionState client = QuicClientConnectionStateTest.Client(clock: clock);
-        for (var datagram = 0; datagram < QuicPacer.BurstDatagrams; datagram++)
-        {
-            TimeSpan wait = client.TimeUntilSend(1200);
-            if (wait != TimeSpan.Zero)
-            {
-                Diagnostics.Assert("wait before burst datagram " + datagram.ToString(System.Globalization.CultureInfo.InvariantCulture), TimeSpan.Zero, wait);
-            }
-
-            Assert.AreEqual(TimeSpan.Zero, wait);
-            client.OnDatagramSent(1200);
-        }
-
-        // 1.25 x 12000 bytes per 333 ms: 1200 bytes take 26.64 ms.
-        double paced = client.TimeUntilSend(1200).TotalMilliseconds;
-        Diagnostics.Act("wait after the burst (ms)", paced.ToString("F2", System.Globalization.CultureInfo.InvariantCulture));
-        Diagnostics.Assert("wait after the burst (ms), within 0.01", 26.64, paced);
-        Assert.AreEqual(26.64, paced, 0.01);
-        clock.Advance(27);
-        TimeSpan afterAdvance = client.TimeUntilSend(1200);
-        Diagnostics.Assert("wait after advancing 27 ms", TimeSpan.Zero, afterAdvance);
-        Assert.AreEqual(TimeSpan.Zero, afterAdvance);
-    }
-
-    [TestMethod]
     public void OnLossDetectionTimeout_AfterFailure_SendsNothingAndTheTimerIsOff()
     {
         Diagnostics.Arrange("abandon", "NoError with failure OperationTimedOut \"timed out\"");

@@ -401,7 +401,56 @@ internal sealed partial class ServerCertificateVerification(TlsClientOptions opt
     private OcspStapleStatus? StapledRevocationStatus(byte[]? stapledResponse, X509Chain? chain, ReadOnlyMemory<byte>[] peerCertificates) =>
         !matchesSchannelBuild || options.Insecure || options.SkipRevocationCheck || stapledResponse is null || peerCertificates.Length == 0
             ? null
-            : OcspStapleVerifier.VerifyForSchannelRevocationCheck(stapledResponse, IssuerCandidates(chain, peerCertificates), timeProvider.GetUtcNow()).Status;
+            : OcspStapleVerifier.VerifyForSchannelRevocationCheck(
+                stapledResponse,
+                IssuerCandidates(chain, peerCertificates),
+                timeProvider.GetUtcNow(),
+                (responder, responseCertificates) => ChainsOcspResponderToTrustAnchor(chain, responder, responseCertificates)).Status;
+
+    private static readonly Oid OcspSigning = new("1.3.6.1.5.5.7.3.9");
+
+    // CryptoAPI takes a staple signed by an id-kp-OCSPSigning responder the leaf's issuer did not sign, such as
+    // one the --cacert root made, when the responder chains, through the certificates the response carries,
+    // to what the connection trusts: the server chain's own trust mode and anchors (measured with curl 8.23.0,
+    // STD-341, ADR-1559). The responder's own revocation is not asked about, as CryptoAPI did not ask.
+    private bool ChainsOcspResponderToTrustAnchor(X509Chain? chain, byte[] responder, IReadOnlyList<byte[]> responseCertificates)
+    {
+        if (chain is null)
+        {
+            return false;
+        }
+
+        using var responderChain = new X509Chain();
+        var policy = responderChain.ChainPolicy;
+        policy.RevocationMode = X509RevocationMode.NoCheck;
+        policy.VerificationTime = timeProvider.GetUtcNow().UtcDateTime;
+        policy.ApplicationPolicy.Add(OcspSigning);
+        policy.TrustMode = chain.ChainPolicy.TrustMode;
+        policy.CustomTrustStore.AddRange(chain.ChainPolicy.CustomTrustStore);
+        var carried = new X509Certificate2Collection();
+        try
+        {
+            foreach (var der in responseCertificates)
+            {
+                carried.Add(X509CertificateLoader.LoadCertificate(der));
+            }
+
+            policy.ExtraStore.AddRange(carried);
+            using var certificate = X509CertificateLoader.LoadCertificate(responder);
+            return responderChain.Build(certificate);
+        }
+        catch (CryptographicException)
+        {
+            return false;
+        }
+        finally
+        {
+            foreach (var loaded in carried)
+            {
+                loaded.Dispose();
+            }
+        }
+    }
 
     // What the server sent, its own certificate first, then the chain built, which holds the
     // --cacert root a server that sends only its own certificate leaves out: the staple's issuer.
@@ -480,19 +529,28 @@ internal sealed partial class ServerCertificateVerification(TlsClientOptions opt
             : (observed, null);
     }
 
-    // A good staple answers the revocation status the online check could not fetch.
+    // A good staple answers the revocation status the online check could not fetch, and overrules a
+    // CRL that lists the server's own certificate: CryptoAPI reads the staple Schannel attached before
+    // any list, so curl 8.23.0's Schannel build accepts such a certificate, --ssl-revoke-best-effort or
+    // not and through an HTTPS proxy too (measured, STD-341, ADR-1559).
     private SslPolicyErrors WithoutUnavailableRevocationAGoodStapleAnswers(SslPolicyErrors errors, X509Chain? chain, OcspStapleStatus? stapled) =>
-        AGoodStapleAnswersTheChain(chain, stapled) && HasOnlyUnavailableRevocationStatus(ReadChainStatus(chain))
+        AGoodStapleAnswersTheChain(chain, stapled) && HasOnlyRevocationStatusAGoodStapleAnswers(ReadChainStatus(chain))
             ? errors & ~SslPolicyErrors.RemoteCertificateChainErrors
             : errors;
 
+    // Every fault is a revocation status: unknown, offline or revoked. AGoodStapleAnswersTheChain has
+    // already found that no intermediate below the anchor carries one, so they are the server's own.
+    private static bool HasOnlyRevocationStatusAGoodStapleAnswers(X509ChainStatus[] chainStatus) =>
+        chainStatus.Length > 0
+        && chainStatus.All(status => (status.Status & ~(UnavailableRevocationFlags | X509ChainStatusFlags.Revoked)) == 0);
+
     // A staple answers for the server's own certificate alone, so a good one settles the chain's
     // revocation only while no intermediate below the anchor has a status the online check could
-    // not fetch: curl 8.23.0's Schannel build still fails such a chain "the revocation status is
+    // not fetch, or is revoked: curl 8.23.0's Schannel build still fails such a chain "the revocation status is
     // unknown", exit 60, staple or not (measured, STD-300, BL-6432).
     private bool AGoodStapleAnswersTheChain(X509Chain? chain, OcspStapleStatus? stapled) =>
         stapled == OcspStapleStatus.Good
-        && (chain is null || ReadIntermediatesBelowAnchorStatus(chain).All(status => (status.Status & UnavailableRevocationFlags) == 0));
+        && (chain is null || ReadIntermediatesBelowAnchorStatus(chain).All(status => (status.Status & (UnavailableRevocationFlags | X509ChainStatusFlags.Revoked)) == 0));
 
     // A revoked staple fails as a revoked chain does, --ssl-revoke-best-effort or not (measured
     // with curl 8.21.0, BL-3826): exit 60 with --cacert, which curl's Schannel build checks

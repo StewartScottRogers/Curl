@@ -91,11 +91,16 @@ Loss detection and congestion control (BL-725, RFC 9002, RFC 9438):
   packets in new packets (`QuicPacketNumberSpace.RequeueLost`: CRYPTO by range, other
   frames as they were, never ACK, PADDING, PING, CONNECTION_CLOSE or path frames), sends
   one probe per probe timeout (the oldest unacknowledged data, else a PING) and exposes
-  `TimeUntilLossDetectionTimeout`, `OnLossDetectionTimeout`, `TimeUntilSend` and
-  `OnDatagramSent`, which `QuicClientConnector` runs. It takes the `TimeProvider`.
-- `QuicDatagramAssembler` stops at the congestion window (acknowledgements, probes and
-  CONNECTION_CLOSE go regardless) and starts a new datagram when the destination
-  connection ID changes (RFC 9000 section 12.2).
+  `TimeUntilLossDetectionTimeout` and `OnLossDetectionTimeout`, which `QuicClientConnector`
+  runs. It takes the `TimeProvider`. Once the handshake is complete a flush builds only what
+  both the congestion window and `QuicPacer.AvailableBytes` allow, so a packet is numbered,
+  timed and counted in flight when it leaves; `TimeUntilPacedSend` says when the pacer lets
+  held data go, and `QuicConnection`'s loop waits for it beside its other timers while it
+  receives (BL-6536). The connector does not pace the handshake's few packets.
+- `QuicDatagramAssembler` stops at the allowance it is given (acknowledgements, probes and
+  CONNECTION_CLOSE go regardless: a due ACK the allowance holds back goes alone in a packet
+  of its own, `QuicPacketNumberSpace.TakeAcknowledgement`) and starts a new datagram when
+  the destination connection ID changes (RFC 9000 section 12.2).
 
 Streams and flow control (BL-726, RFC 9000 sections 2 to 4, ADR-0174):
 

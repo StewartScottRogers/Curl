@@ -95,6 +95,9 @@ internal sealed class QuicPacketNumberSpace(QuicPacketType packetType) : IDispos
     /// <summary>Gets a value indicating whether what waits to be sent is only an acknowledgement, which the congestion window does not hold back (RFC 9002 section 7).</summary>
     public bool HasOnlyAcknowledgementToSend => acknowledgementDue && !HasMoreThanAcknowledgementToSend;
 
+    /// <summary>Gets a value indicating whether an acknowledgement is due and can be sent: it goes in a packet of its own when the congestion window or the pacer holds back everything else (RFC 9002 section 7, BL-6536).</summary>
+    public bool HasAcknowledgementToSend => SendProtection is not null && acknowledgementDue;
+
     /// <summary>Gets or sets the streams whose frames go out in this space's packets: the application data space's, <see langword="null" /> elsewhere.</summary>
     public QuicStreamSet? Streams { get; set; }
 
@@ -214,6 +217,16 @@ internal sealed class QuicPacketNumberSpace(QuicPacketType packetType) : IDispos
         Streams?.TakeFrames(frames, room);
 
         return (frames, NextPacketNumber++);
+    }
+
+    /// <summary>Takes the due ACK alone for the next packet, its older ranges as far as <paramref name="payloadRoom" /> allows, and reserves its packet number; everything else waits.</summary>
+    /// <param name="payloadRoom">The most bytes the ACK frame may take.</param>
+    /// <param name="now">The time now, which sets the ACK Delay.</param>
+    /// <returns>The ACK frame and the packet number.</returns>
+    public (List<QuicFrame> Frames, ulong PacketNumber) TakeAcknowledgement(int payloadRoom, TimeSpan now)
+    {
+        acknowledgementDue = false;
+        return ([BuildAcknowledgement(now, payloadRoom)], NextPacketNumber++);
     }
 
     /// <summary>Discards the keys and everything waiting to be sent (RFC 9001 section 4.9).</summary>

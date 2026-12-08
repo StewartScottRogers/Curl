@@ -522,7 +522,7 @@ public sealed class SshProtocolHandler : IProtocolHandler
     // An upload is sent (ADR-0258); otherwise the file is downloaded (ADR-0225).
     private static async ValueTask<TransferResult> TransferOverScpAsync(ITransferContext context, SshTransport transport, Stream output, SshStateTrace trace) =>
         context.Upload is { } upload
-            ? await new ScpFileUpload(transport, context.Events) { Trace = trace }.UploadAsync(context.Url.AbsolutePath, context.CreateFileMode, upload, context.Progress, context.CancellationToken).ConfigureAwait(false)
+            ? await new ScpFileUpload(transport, context.Events) { Trace = trace, ConvertLineEndings = context.ConvertLineEndings }.UploadAsync(context.Url.AbsolutePath, context.CreateFileMode, upload, context.Progress, context.CancellationToken).ConfigureAwait(false)
             : await new ScpFileDownload(transport) { Trace = trace, NoBody = context.NoBody }.DownloadAsync(context.Url.AbsolutePath, output, context.Progress, context.CancellationToken, context.MaxFileSize).ConfigureAwait(false);
 
     // An upload is sent (ADR-0244); otherwise a path ending with a slash is listed and any

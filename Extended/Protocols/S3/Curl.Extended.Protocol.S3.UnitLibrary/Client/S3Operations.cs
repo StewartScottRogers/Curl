@@ -22,17 +22,18 @@ internal sealed class S3Operations(S3Client client, S3Endpoint endpoint, string 
     /// <param name="key">The object key.</param>
     /// <param name="query">The URL's own query parameters, sent as they are (for example <c>versionId</c>).</param>
     /// <param name="output">Where the object's bytes go.</param>
+    /// <param name="progress">Told the bytes written so far after each read, so a timeout counts them.</param>
     /// <returns>The number of bytes written.</returns>
     /// <param name="resumeFrom">The <c>-C</c> offset: above zero sends <c>Range: bytes=N-</c> and appends what follows; as curl does over https, a 416 means nothing is left, and a 200 that is not exactly the bytes already held fails with exit 33.</param>
     /// <param name="rangeText">The <c>-r</c> text as typed, sent as <c>Range: bytes=</c> and the text; whatever status S3 answers is delivered as over https.</param>
-    internal Task<long> DownloadAsync(string key, IReadOnlyList<KeyValuePair<string, string>> query, Stream output, long? resumeFrom = null, string? rangeText = null)
+    internal Task<long> DownloadAsync(string key, IReadOnlyList<KeyValuePair<string, string>> query, Stream output, ITransferProgress progress, long? resumeFrom = null, string? rangeText = null)
     {
         bool resuming = resumeFrom is > 0;
         string? range = resuming ? string.Create(CultureInfo.InvariantCulture, $"bytes={resumeFrom}-") : rangeText is null ? null : "bytes=" + rangeText;
-        return client.ExchangeAsync("GET", endpoint.PathOf(bucket, key), query, null, response => ReadObjectAsync(response, output, resuming ? resumeFrom : null), range);
+        return client.ExchangeAsync("GET", endpoint.PathOf(bucket, key), query, null, response => ReadObjectAsync(response, output, progress, resuming ? resumeFrom : null), range);
     }
 
-    private async Task<long> ReadObjectAsync(S3HttpResponse response, Stream output, long? resumeFrom)
+    private async Task<long> ReadObjectAsync(S3HttpResponse response, Stream output, ITransferProgress progress, long? resumeFrom)
     {
         if (response.StatusCode == S3Client.RangeNotSatisfiable)
         {
@@ -43,7 +44,7 @@ internal sealed class S3Operations(S3Client client, S3Endpoint endpoint, string 
 
         return resumeFrom is { } offset && response.StatusCode != 206
             ? NothingLeftOf(response, offset)
-            : await CopyAsync(response.Body, output);
+            : await CopyAsync(response.Body, output, progress);
     }
 
     // A resume answered with the whole object: only one exactly the size already held has nothing to add, as over https.
@@ -90,14 +91,17 @@ internal sealed class S3Operations(S3Client client, S3Endpoint endpoint, string 
     /// </summary>
     /// <param name="key">The object key.</param>
     /// <param name="upload">The bytes to upload.</param>
+    /// <param name="progress">Told the bytes sent so far after each request, so a timeout counts them.</param>
     /// <returns>The number of bytes uploaded.</returns>
-    internal async Task<long> UploadAsync(string key, Stream upload)
+    internal async Task<long> UploadAsync(string key, Stream upload, ITransferProgress progress)
     {
         string path = endpoint.PathOf(bucket, key);
         byte[] first = await ReadPartAsync(upload);
         if (first.Length < partSize)
         {
-            return await client.ExchangeAsync("PUT", path, [], first, _ => Task.FromResult((long)first.Length));
+            long sentWhole = await client.ExchangeAsync("PUT", path, [], first, _ => Task.FromResult((long)first.Length));
+            progress.ReportUploaded(sentWhole, null);
+            return sentWhole;
         }
 
         S3MultipartUpload started = await client.ExchangeAsync("POST", path, [new("uploads", string.Empty)], [], ReadInitiatedAsync);
@@ -109,6 +113,7 @@ internal sealed class S3Operations(S3Client client, S3Endpoint endpoint, string 
             KeyValuePair<string, string>[] query = [new("partNumber", number.ToString(CultureInfo.InvariantCulture)), new("uploadId", started.UploadId)];
             parts.Add(new S3UploadedPart(number, await client.ExchangeAsync("PUT", path, query, part, ETagOf)));
             sent += part.Length;
+            progress.ReportUploaded(sent, null);
         }
 
         byte[] completion = Encoding.UTF8.GetBytes(S3CompleteMultipartUploadWriter.Write(parts));
@@ -142,7 +147,7 @@ internal sealed class S3Operations(S3Client client, S3Endpoint endpoint, string 
         where T : class =>
         result.Value ?? throw new S3TransferException(CurlExitCode.WeirdServerReply, $"S3 sent a body curl cannot read: {result.Failure}");
 
-    private async Task<long> CopyAsync(Stream source, Stream output)
+    private async Task<long> CopyAsync(Stream source, Stream output, ITransferProgress progress)
     {
         byte[] buffer = new byte[81920];
         long copied = 0;
@@ -151,6 +156,7 @@ internal sealed class S3Operations(S3Client client, S3Endpoint endpoint, string 
         {
             await output.WriteAsync(buffer.AsMemory(0, read), cancellationToken);
             copied += read;
+            progress.ReportDownloaded(copied, null);
         }
 
         return copied;

@@ -66,7 +66,27 @@ internal sealed class SslStreamConnection(
 
     private bool _plaintextReceived;
 
-    private bool RefusedForWantOfCertificate => ServerRequestedClientCertificate() && !_plaintextReceived;
+    private bool CertificateRequestedBeforeAnyPlaintext => ServerRequestedClientCertificate() && !_plaintextReceived;
+
+    /// <summary>Gets the clock <see cref="AlertResetWait" /> is measured on.</summary>
+    internal TimeProvider Clock { get; init; } = TimeProvider.System;
+
+    /// <summary>
+    /// How long a read that decrypted a refusal alert waits to see the connection reset (STD-253, BL-6494): a
+    /// server that resets after its alert, as a Python <c>ssl</c> server does, sends the reset with the alert,
+    /// so it comes within a round trip; a server that keeps the connection open is read no further.
+    /// </summary>
+    internal static readonly TimeSpan AlertResetWait = TimeSpan.FromMilliseconds(250);
+
+    // The read text of an alert: verifying the server, curl 8.23.0's Schannel build reads after a reset that
+    // follows the alert has discarded it, and prints the aborted receive (STD-253, BL-6494; measured).
+    private async ValueTask<string> AlertReadFailureTextAsync(IOException failure, CancellationToken cancellationToken)
+    {
+        var text = TlsFailureMessages.AlertReadFailure(failure, MatchesSchannelBuild, clientCertificate is not null, plaintext.IsSecure, CertificateRequestedBeforeAnyPlaintext)!;
+        var lostToReset = TlsFailureMessages.AlertIsLostToAFollowingReset(failure, MatchesSchannelBuild, plaintext.IsSecure, CertificateRequestedBeforeAnyPlaintext, PeerVerified)
+            && await transport.EndsInResetAsync(AlertResetWait, Clock, cancellationToken).ConfigureAwait(false);
+        return lostToReset ? TlsFailureMessages.SchannelAbortedReadFailure : text;
+    }
 
     /// <summary>
     /// Gets the detector that tells, at the first read returning plaintext, how many session
@@ -113,11 +133,10 @@ internal sealed class SslStreamConnection(
             throw new MissingCloseNotifyException(missingCloseNotifyMessage);
         }
         catch (IOException failure) when (
-            TlsFailureMessages.AlertReadFailure(failure, MatchesSchannelBuild, clientCertificate is not null, plaintext.IsSecure, RefusedForWantOfCertificate, PeerVerified) is not null)
+            TlsFailureMessages.AlertReadFailure(failure, MatchesSchannelBuild, clientCertificate is not null, plaintext.IsSecure, CertificateRequestedBeforeAnyPlaintext) is not null)
         {
             // MissingCloseNotifyException is the exception whose message the HTTP handler prints as it stands.
-            throw new MissingCloseNotifyException(
-                TlsFailureMessages.AlertReadFailure(failure, MatchesSchannelBuild, clientCertificate is not null, plaintext.IsSecure, RefusedForWantOfCertificate, PeerVerified)!);
+            throw new MissingCloseNotifyException(await AlertReadFailureTextAsync(failure, cancellationToken).ConfigureAwait(false));
         }
 
         if (read == 0 && !buffer.IsEmpty && transport.TransportEnded)
@@ -128,14 +147,15 @@ internal sealed class SslStreamConnection(
         _plaintextReceived |= read > 0;
         TicketRecords?.ReportTicketRecords(read, TicketEvents);
         ReportShutdownAfterCloseNotify(read, buffer.IsEmpty, TicketRecords, TicketEvents);
+        TicketRecords?.ReportCloseNotifyAlert(TicketEvents);
         return read;
     }
 
     /// <summary>
-    /// Reports, for a read that returned 0 at <c>close_notify</c> after
-    /// <paramref name="ticketRecords" /> found it already received, curl's Schannel build's
+    /// Reports, for a read that returned 0 at <c>close_notify</c> while <paramref name="ticketRecords" /> is
+    /// watching, curl's Schannel build's close notification line unless it came before, then its
     /// <c>server indicated shutdown in a prior call</c> line and the 0 bytes it passes on
-    /// (measured with curl 8.22.0 against <c>openssl s_server -WWW</c>, BL-4067).
+    /// (measured with curl 8.22.0 against <c>openssl s_server -WWW</c>, BL-4067; with curl 8.23.0 on TLS 1.2, STD-343).
     /// </summary>
     /// <param name="read">The bytes the read returned.</param>
     /// <param name="bufferIsEmpty">Whether the read asked for no bytes.</param>
@@ -143,8 +163,9 @@ internal sealed class SslStreamConnection(
     /// <param name="events">Where the line and the 0 bytes are reported.</param>
     internal static void ReportShutdownAfterCloseNotify(int read, bool bufferIsEmpty, SessionTicketRecordDetector? ticketRecords, ITransferEvents events)
     {
-        if (read == 0 && !bufferIsEmpty && ticketRecords is { CloseNotifyFollows: true })
+        if (read == 0 && !bufferIsEmpty && ticketRecords is not null)
         {
+            ticketRecords.ReportCloseNotifyOnce(events);
             events.ReportInfo("schannel: server indicated shutdown in a prior call");
             events.ReportDataReceived([]);
         }

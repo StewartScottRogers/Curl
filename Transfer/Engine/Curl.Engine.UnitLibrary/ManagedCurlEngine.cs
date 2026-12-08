@@ -203,6 +203,7 @@ public sealed class ManagedCurlEngine : ICurlEngine
         ManagedMultiTransfer multi = new(shared.MultiOwners, shared.TimeProvider, SocketWaitPoller.Instance, caches.CloseIdleConnectionsAsync, caches.Connections.CloseIdleBeyondAsync, caches.DnsCache.Clear)
         {
             CloseIdleConnectionsToMakeRoom = caches.Connections.CloseIdleToMakeRoomAsync,
+            CloseIdleConnectionsBeyondOnceIdleFor = caches.Connections.CloseIdleBeyondAsync,
         };
         shared.MultiCaches.Add(multi, caches);
         return multi;

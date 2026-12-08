@@ -37,7 +37,7 @@ public sealed class ConnectionCache(TimeProvider timeProvider) : IAsyncDisposabl
     /// Gets or sets the most idle connections <see cref="PoolingConnector" /> keeps when a transfer hands one back,
     /// across all keys: <see cref="PoolingConnector.MaximumIdleConnections" /> for a handle that pools alone, as
     /// <c>CURLOPT_MAXCONNECTS</c>'s default does, and <see cref="int.MaxValue" /> for a multi handle's cache, whose
-    /// own size (<c>CURLMOPT_MAXCONNECTS</c>, <see cref="CloseIdleBeyondAsync" />) is the only bound, as libcurl 8.23.0's
+    /// own size (<c>CURLMOPT_MAXCONNECTS</c>, <see cref="CloseIdleBeyondAsync(long)" />) is the only bound, as libcurl 8.23.0's
     /// <c>cpool_conn_now_idle</c> takes it from the multi handle and never from the easy handle (BL-6543). Read and written
     /// under <see cref="Gate" />, or before the cache is shared.
     /// </summary>
@@ -97,15 +97,33 @@ public sealed class ConnectionCache(TimeProvider timeProvider) : IAsyncDisposabl
     /// </summary>
     /// <param name="keep">The most connections to keep; 0 or less closes every idle one.</param>
     /// <returns>A task that completes when every connection beyond the cap is closed.</returns>
-    public async ValueTask CloseIdleBeyondAsync(long keep)
+    public ValueTask CloseIdleBeyondAsync(long keep) => CloseIdleBeyondAsync(keep, TimeSpan.Zero);
+
+    /// <summary>
+    /// Closes the oldest idle connections until no more than <paramref name="keep" /> connections, idle and in use,
+    /// remain or none is idle, but never one that has been idle for less than <paramref name="minimumIdleAge" />, as
+    /// libcurl 8.23.0's <c>cpool_conn_now_idle</c> closes only a connection idle for its <c>min_age_ms</c> (one second)
+    /// when it sizes the pool from the attached transfers. A connection in use is never closed; the ones closed leave
+    /// the cache before this returns its task.
+    /// </summary>
+    /// <param name="keep">The most connections to keep; 0 or less closes every idle one old enough.</param>
+    /// <param name="minimumIdleAge">The least time a connection has been idle to be closed; zero for any.</param>
+    /// <returns>A task that completes when every connection beyond the cap that may be closed is closed.</returns>
+    public async ValueTask CloseIdleBeyondAsync(long keep, TimeSpan minimumIdleAge)
     {
         List<PoolEntry> closing;
 
         lock (Gate)
         {
             long excess = Idle.Count + Leased.Count - Math.Max(keep, 0);
-            closing = Idle.GetRange(0, (int)Math.Clamp(excess, 0, Idle.Count));
-            Idle.RemoveRange(0, closing.Count);
+            int closable = 0;
+            while (closable < excess && closable < Idle.Count && TimeProvider.GetElapsedTime(Idle[closable].IdleSince) >= minimumIdleAge)
+            {
+                closable++;
+            }
+
+            closing = Idle.GetRange(0, closable);
+            Idle.RemoveRange(0, closable);
         }
 
         await CloseAllAsync(closing);

@@ -480,6 +480,7 @@ public sealed class SslStreamTlsProvider : IHandshakeReportingTlsProvider, ITlsP
         var (cipherSuitesPolicy, cipherFailure) = CreateCipherSuitesPolicy();
         if (cipherFailure is not null)
         {
+            ReportTlsSetupFailure(events, cipherFailure.ExitCode, isProxy, _matchesSchannelBuild);
             await plaintext.DisposeAsync().ConfigureAwait(false);
             return cipherFailure;
         }
@@ -488,6 +489,7 @@ public sealed class SslStreamTlsProvider : IHandshakeReportingTlsProvider, ITlsP
         if (clientCertificateFailure is not null)
         {
             ReportTrustBeforeClientCertificateFailure(events, _options, targetHost, _matchesSchannelBuild);
+            ReportTlsSetupFailure(events, clientCertificateFailure.ExitCode, isProxy, _matchesSchannelBuild);
             await plaintext.DisposeAsync().ConfigureAwait(false);
             return clientCertificateFailure;
         }
@@ -506,7 +508,7 @@ public sealed class SslStreamTlsProvider : IHandshakeReportingTlsProvider, ITlsP
             DisposeAll(clientCertificates);
             await plaintext.DisposeAsync().ConfigureAwait(false);
             var (exitCode, message) = verification.TrustAnchorsUnusable(exception);
-            ReportUnusableCrlFile(events, exitCode, isProxy, _matchesSchannelBuild);
+            ReportTlsSetupFailure(events, exitCode, isProxy, _matchesSchannelBuild);
             return ConnectResult.Failed(exitCode, message);
         }
 
@@ -579,6 +581,7 @@ public sealed class SslStreamTlsProvider : IHandshakeReportingTlsProvider, ITlsP
                 {
                     MatchesSchannelBuild = _matchesSchannelBuild,
                     PeerVerified = !_options.Insecure,
+                    Clock = _timeProvider,
                     ServerRequestedClientCertificate = () => clientCertificateRequested,
                     TicketRecords = FollowTicketRecordsAfterHandshake(transport, sslStream.SslProtocol),
                     TicketEvents = events,
@@ -854,7 +857,12 @@ public sealed class SslStreamTlsProvider : IHandshakeReportingTlsProvider, ITlsP
     /// <returns>The detector still watching, or <see langword="null" /> when none is.</returns>
     internal static SessionTicketRecordDetector? FollowTicketRecordsAfterHandshake(ConnectionStream transport, SslProtocols negotiated)
     {
-        if (negotiated != SslProtocols.Tls13)
+        if (negotiated == SslProtocols.Tls12)
+        {
+            // TLS 1.2 has no tickets to report, but its alert records stay in the clear: the server's close_notify is told by its type (STD-343).
+            transport.TicketRecords?.WatchAlertRecordsOnly();
+        }
+        else if (negotiated != SslProtocols.Tls13)
         {
             transport.TicketRecords = null;
         }
@@ -940,6 +948,8 @@ public sealed class SslStreamTlsProvider : IHandshakeReportingTlsProvider, ITlsP
         int caCertificateCount)
     {
         var negotiated = certificateRefused ? judgedHandshake : Unnegotiated(judgedHandshake.OfferedApplicationProtocols);
+        // A refused pin ends the handshake before the Schannel build loads the CA file (BL-6497).
+        var loadedCaCertificates = certificateRefused && !peerVerification.PinnedPublicKeyRefused;
         events.ReportTlsHandshake(negotiated with
         {
             ServerCertificate = HandBuiltTlsProvider.ServerCertificateOf(peerCertificates),
@@ -949,8 +959,8 @@ public sealed class SslStreamTlsProvider : IHandshakeReportingTlsProvider, ITlsP
             PinnedPublicKeyHash = peerVerification.PinnedPublicKeyHash,
             IsProxy = isProxy,
             VerifiedHostName = VerifiedHostName(targetHost, _options.Insecure),
-            CaCertificateFile = certificateRefused ? _options.CaCertificateFile : null,
-            CaCertificateCount = certificateRefused ? caCertificateCount : 0,
+            CaCertificateFile = loadedCaCertificates ? _options.CaCertificateFile : null,
+            CaCertificateCount = loadedCaCertificates ? caCertificateCount : 0,
             Failed = true,
         });
     }
@@ -1020,16 +1030,18 @@ public sealed class SslStreamTlsProvider : IHandshakeReportingTlsProvider, ITlsP
     }
 
     /// <summary>
-    /// The OpenSSL build's verify result is 1 (unspecified) when the <c>--crlfile</c> cannot be
-    /// loaded, exit 82 (STD-180, BL-5830).
+    /// The OpenSSL build's verify result is 1 (unspecified) when its TLS setup fails before the handshake
+    /// starts: a <c>--ciphers</c> or <c>--curves</c> it refuses (exit 59), a <c>--cert</c> or <c>--key</c>
+    /// it cannot load (exit 58 or 43), or a <c>--crlfile</c> it cannot load (exit 82). curl sets the result
+    /// to 1 when it creates the TLS context, before any of these steps (STD-180, BL-5830; STD-345, BL-6500).
     /// </summary>
     /// <param name="events">Where the verify result is reported.</param>
-    /// <param name="exitCode">The exit code of the unusable trust anchors.</param>
+    /// <param name="exitCode">The exit code of the failed setup.</param>
     /// <param name="isProxy">Whether the handshake is with an HTTPS proxy.</param>
     /// <param name="matchesSchannelBuild">Whether the Schannel build is reproduced.</param>
-    internal static void ReportUnusableCrlFile(ITransferEvents events, CurlExitCode exitCode, bool isProxy, bool matchesSchannelBuild)
+    internal static void ReportTlsSetupFailure(ITransferEvents events, CurlExitCode exitCode, bool isProxy, bool matchesSchannelBuild)
     {
-        if (!matchesSchannelBuild && exitCode == CurlExitCode.SslCrlBadfile)
+        if (!matchesSchannelBuild && exitCode is CurlExitCode.SslCrlBadfile or CurlExitCode.SslCipher or CurlExitCode.SslCertProblem or CurlExitCode.BadFunctionArgument)
         {
             events.ReportCertificateVerifyResult(OpenSslVerifyResult.Unspecified, isProxy);
         }

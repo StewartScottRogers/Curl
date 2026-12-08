@@ -175,9 +175,12 @@ public sealed class QuicClientStreamsTests
         Diagnostics.Arrange("payload length", 30000);
         Diagnostics.Arrange("initial congestion window", 12000);
         using QuicTestServer server = new() { ConfigureTransportParameters = GenerousServerLimits };
-        using QuicClientConnectionState client = ConnectClient(server);
+        ManualTimerTimeProvider clock = new();
+        using QuicClientConnectionState client = ConnectClient(server, clock);
         client.Streams.OpenBidirectional()!.Write(Bytes(30000), endStream: true);
 
+        // A second on, the pacer's bucket is full again after the handshake's last packets, so the window, not the pacer, limits the flush.
+        clock.Advance(1000);
         IReadOnlyList<byte[]> datagrams = client.TakeDatagramsToSend();
 
         List<QuicSentPacket> sent = SentStreamPackets(client);
@@ -423,11 +426,11 @@ public sealed class QuicClientStreamsTests
         return sent;
     }
 
-    private QuicClientConnectionState ConnectClient(QuicTestServer server)
+    private QuicClientConnectionState ConnectClient(QuicTestServer server, ManualTimerTimeProvider? clock = null)
     {
         using (Diagnostics.Phase("handshake"))
         {
-            return Connect(server);
+            return Connect(server, clock: clock);
         }
     }
 }

@@ -79,10 +79,10 @@ public sealed class WsProtocolHandlerNegotiateTests
         diagnostics.Act("result", Describe(result));
         diagnostics.Assert("events", Show(expected), Show(events.Transcript));
         diagnostics.Assert("exit code", CurlExitCode.HttpReturnedError, result.ExitCode);
-        diagnostics.Assert("error message", GssApiNoCredentials, result.ErrorMessage);
+        diagnostics.Assert("error message", "Refused WebSocket upgrade: 401", result.ErrorMessage);
         CollectionAssert.AreEqual(expected, events.Transcript);
         Assert.AreEqual(CurlExitCode.HttpReturnedError, result.ExitCode);
-        Assert.AreEqual(GssApiNoCredentials, result.ErrorMessage);
+        Assert.AreEqual("Refused WebSocket upgrade: 401", result.ErrorMessage);
     }
 
     [TestMethod]
@@ -157,6 +157,37 @@ public sealed class WsProtocolHandlerNegotiateTests
         diagnostics.Assert("error message", SspiNoCredentials, result.ErrorMessage);
         Assert.AreEqual(CurlExitCode.GotNothing, result.ExitCode);
         Assert.AreEqual(SspiNoCredentials, result.ErrorMessage);
+    }
+
+    [TestMethod]
+    public async Task ExecuteAsync_GssApiFailureThenEmptyUpgrade_KeepsTheEmptyReplyMessageNotTheInfoLine()
+    {
+        var diagnostics = TestDiagnostics.For(TestContext);
+
+        // curl's GSS-API build writes the context's failure with infof, so it is never the error message (BL-6499).
+        diagnostics.Arrange("credential", "none");
+        (TransferResult result, _) = await RunAsync(Head101, new FailingNegotiateAuthenticator(GssApiNoCredentials), credential: null);
+
+        diagnostics.Act("result", Describe(result));
+        diagnostics.Assert("exit code", CurlExitCode.GotNothing, result.ExitCode);
+        diagnostics.Assert("error message is the info line", false, result.ErrorMessage == GssApiNoCredentials);
+        Assert.AreEqual(CurlExitCode.GotNothing, result.ExitCode);
+        Assert.AreNotEqual(GssApiNoCredentials, result.ErrorMessage);
+    }
+
+    [TestMethod]
+    public async Task ExecuteAsync_GssApiFailureThenRefused401_FailsWithRefusedUpgradeNotTheInfoLine()
+    {
+        var diagnostics = TestDiagnostics.For(TestContext);
+        diagnostics.Arrange("credential", "none");
+        diagnostics.Bytes("scripted 401 reply", Encoding.Latin1.GetBytes(NegotiateDenied));
+
+        (TransferResult result, _) = await RunAsync(NegotiateDenied, new FailingNegotiateAuthenticator(GssApiNoCredentials), new NetworkCredential(string.Empty, string.Empty));
+
+        diagnostics.Act("result", Describe(result));
+        diagnostics.Assert("error message", "Refused WebSocket upgrade: 401", result.ErrorMessage);
+        Assert.AreEqual(CurlExitCode.HttpReturnedError, result.ExitCode);
+        Assert.AreEqual("Refused WebSocket upgrade: 401", result.ErrorMessage);
     }
 
     [TestMethod]

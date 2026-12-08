@@ -41,7 +41,7 @@ starts. No upstream source or real curl was reachable from the lane, so the rule
    failed nghttp2 callback fails the parent stream; every other answer refuses it.
 5. **`MAXCONNECTS` is applied when a transfer ends (BL-2468 amendment).** Each time a perform or
    socket action queues a transfer's `CURLMSG_DONE`, the handle calls the engine's
-   `ConnectionCache.CloseIdleBeyondAsync` with `MaxConnects`, or 4 for each transfer in the handle when it
+   `ConnectionCache.CloseIdleBeyondAsync` with `MaxConnects`, or 2 for each transfer in the handle (libcurl 8.23.0; BL-6544) when it
    is 0 or less. The cache closes its oldest idle connections until no more than that many connections,
    idle and in use, remain, never one in use, as libcurl's connection pool closes its oldest idle
    connection while it holds more than the cap when a transfer hands a connection back. libcurl closes

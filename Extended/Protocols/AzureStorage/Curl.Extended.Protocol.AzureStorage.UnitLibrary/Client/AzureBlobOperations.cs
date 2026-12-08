@@ -143,7 +143,9 @@ internal sealed class AzureBlobOperations(AzureStorageClient client, int blockSi
         byte[] first = await client.ReadBlockAsync(upload, size);
         if (first.Length < size)
         {
-            return await client.ExchangeAsync("PUT", endpoint, [new("x-ms-blob-type", "BlockBlob")], first, _ => Task.FromResult((long)first.Length));
+            long sentWhole = await client.ExchangeAsync("PUT", endpoint, [new("x-ms-blob-type", "BlockBlob")], first, _ => Task.FromResult((long)first.Length));
+            client.ReportUploaded(sentWhole);
+            return sentWhole;
         }
 
         List<AzureBlockListEntry> blocks = [];
@@ -161,6 +163,7 @@ internal sealed class AzureBlobOperations(AzureStorageClient client, int blockSi
             await client.ExchangeAsync("PUT", AzureStorageClient.Operation(endpoint, endpoint.Path, "comp=block&blockid=" + Uri.EscapeDataString(blockId)), [], block, _ => Task.FromResult(0));
             blocks.Add(new AzureBlockListEntry(blockId, AzureBlockListSource.Latest));
             sent += block.Length;
+            client.ReportUploaded(sent);
         }
 
         byte[] blockList = Encoding.UTF8.GetBytes(AzureBlockListWriter.Write(blocks));

@@ -15,7 +15,7 @@ namespace Curl.Engine;
 internal sealed class NegotiateFailureRecordingTransferEvents(ITransferEvents inner) : ITransferEvents
 {
     /// <summary>What curl's SSPI build writes before the SSPI status of a failed context step.</summary>
-    internal const string SspiFailurePrefix = "InitializeSecurityContext failed: ";
+    internal const string SspiFailurePrefix = NegotiateErrorBufferLine.SspiFailurePrefix;
 
     /// <summary>Gets the first SSPI failure line reported, or <see langword="null" /> when none was.</summary>
     internal string? FirstSspiFailure { get; private set; }

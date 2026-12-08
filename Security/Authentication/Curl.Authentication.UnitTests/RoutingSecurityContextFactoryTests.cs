@@ -7,7 +7,9 @@ namespace Curl.Authentication;
 /// Pins <see cref="RoutingSecurityContextFactory" /> to ADR-0142's tables: SSPI for everything
 /// on Windows; elsewhere hand-built NTLM, and the system GSS-API for Negotiate and Kerberos
 /// with the default credentials, falling back to the hand-built route only on
-/// <see cref="SecurityContextStatus.NoMechanism" />.
+/// <see cref="SecurityContextStatus.NoMechanism" />; and off Windows <c>--delegation policy</c> on
+/// the hand-built route first, falling back to the system GSS-API only on
+/// <see cref="SecurityContextStatus.NoCredentials" /> (ADR-1554).
 /// </summary>
 [TestClass]
 public sealed class RoutingSecurityContextFactoryTests
@@ -315,6 +317,95 @@ public sealed class RoutingSecurityContextFactoryTests
         diagnostics.Assert("unwrapped", null, unwrapped);
         CollectionAssert.AreEqual(new byte[] { (byte)'S', 0x01 }, wrapped);
         Assert.IsNull(unwrapped);
+    }
+
+    [TestMethod]
+    [DataRow(SecurityMechanism.Negotiate)]
+    [DataRow(SecurityMechanism.Kerberos)]
+    public async Task Create_PolicyOffWindowsHandBuiltFindsNoCredentials_AuthenticatesOnTheSystemRoute(SecurityMechanism mechanism)
+    {
+        // A KEYRING: or other cache only the system GSS-API library reads (BL-6537, ADR-1554).
+        var diagnostics = TestDiagnostics.For(TestContext);
+        diagnostics.Arrange("mechanism", mechanism);
+        diagnostics.Arrange("hand-built first step", SecurityContextStatus.NoCredentials);
+        ScriptedSecurityContext handBuiltContext = new(new SecurityContextStep(SecurityContextStatus.NoCredentials, []));
+        ScriptedSecurityContext systemContext = new(Token, new SecurityContextStep(SecurityContextStatus.Completed, [])) { IsCompleted = true };
+        ScriptedSecurityContextFactory system = new(systemContext);
+        ScriptedSecurityContextFactory handBuilt = new(handBuiltContext);
+        SecurityContextRequest request = Explicit with { Mechanism = mechanism, Delegation = SecurityDelegation.Policy };
+        SecurityContextRequest cached = request with { UserName = null, Password = null, Domain = null };
+        using ISecurityContext context = new RoutingSecurityContextFactory(isWindows: false, system, handBuilt).Create(request);
+
+        SecurityContextStep first = await context.NextTokenAsync(ReadOnlyMemory<byte>.Empty, CancellationToken.None);
+        SecurityContextStep second = await context.NextTokenAsync(new byte[] { 0x02 }, CancellationToken.None);
+
+        diagnostics.Act("first status", first.Status);
+        diagnostics.Act("second status", second.Status);
+        diagnostics.Assert("first step", Token, first);
+        Assert.AreEqual(Token, first);
+        Assert.AreEqual(SecurityContextStatus.Completed, second.Status);
+        Assert.IsTrue(context.IsCompleted);
+        Assert.IsTrue(handBuiltContext.IsDisposed);
+        Assert.AreEqual(cached, handBuilt.Requests.Single());
+        Assert.AreEqual(cached, system.Requests.Single());
+        CollectionAssert.AreEqual(new byte[] { 0x02 }, systemContext.IncomingTokens[1]);
+    }
+
+    [TestMethod]
+    public async Task Create_PolicyOffWindowsHandBuiltReadsTheCache_NeverAsksTheSystemRoute()
+    {
+        var diagnostics = TestDiagnostics.For(TestContext);
+        diagnostics.Arrange("hand-built first step", SecurityContextStatus.ContinueNeeded);
+        ScriptedSecurityContextFactory system = new();
+        ScriptedSecurityContextFactory handBuilt = new(new ScriptedSecurityContext(Token, new SecurityContextStep(SecurityContextStatus.NoCredentials, [])));
+        using ISecurityContext context = new RoutingSecurityContextFactory(isWindows: false, system, handBuilt).Create(Explicit with { Delegation = SecurityDelegation.Policy });
+
+        SecurityContextStep first = await context.NextTokenAsync(ReadOnlyMemory<byte>.Empty, CancellationToken.None);
+        SecurityContextStep second = await context.NextTokenAsync(new byte[] { 0x02 }, CancellationToken.None);
+
+        diagnostics.Act("first status", first.Status);
+        diagnostics.Act("second status", second.Status);
+        diagnostics.Assert("system requests", 0, system.Requests.Count);
+        Assert.AreEqual(Token, first);
+        Assert.AreEqual(SecurityContextStatus.NoCredentials, second.Status, "Only the first step may fall back.");
+        Assert.IsEmpty(system.Requests);
+    }
+
+    [TestMethod]
+    [DataRow(SecurityContextStatus.Refused)]
+    [DataRow(SecurityContextStatus.MalformedToken)]
+    [DataRow(SecurityContextStatus.NoMechanism)]
+    public async Task Create_PolicyOffWindowsHandBuiltFailsOtherwise_AnswersThatFailureWithoutTheSystemRoute(SecurityContextStatus status)
+    {
+        var diagnostics = TestDiagnostics.For(TestContext);
+        diagnostics.Arrange("hand-built first step", status);
+        ScriptedSecurityContextFactory system = new();
+        ScriptedSecurityContextFactory handBuilt = new(new ScriptedSecurityContext(new SecurityContextStep(status, [])));
+        using ISecurityContext context = new RoutingSecurityContextFactory(isWindows: false, system, handBuilt).Create(Explicit with { Delegation = SecurityDelegation.Policy });
+
+        SecurityContextStep step = await context.NextTokenAsync(ReadOnlyMemory<byte>.Empty, CancellationToken.None);
+
+        diagnostics.Act("status", step.Status);
+        diagnostics.Assert("status", status, step.Status);
+        Assert.AreEqual(status, step.Status);
+        Assert.IsEmpty(system.Requests);
+    }
+
+    [TestMethod]
+    public async Task Create_NoneOffWindowsSystemFindsNoCredentials_DoesNotFallBackToTheHandBuiltRoute()
+    {
+        var diagnostics = TestDiagnostics.For(TestContext);
+        diagnostics.Arrange("system first step", SecurityContextStatus.NoCredentials);
+        ScriptedSecurityContextFactory system = new(new ScriptedSecurityContext(new SecurityContextStep(SecurityContextStatus.NoCredentials, [])));
+        ScriptedSecurityContextFactory handBuilt = new();
+        using ISecurityContext context = new RoutingSecurityContextFactory(isWindows: false, system, handBuilt).Create(Explicit);
+
+        SecurityContextStep step = await context.NextTokenAsync(ReadOnlyMemory<byte>.Empty, CancellationToken.None);
+
+        diagnostics.Act("status", step.Status);
+        diagnostics.Assert("status", SecurityContextStatus.NoCredentials, step.Status);
+        Assert.AreEqual(SecurityContextStatus.NoCredentials, step.Status);
+        Assert.IsEmpty(handBuilt.Requests);
     }
 
     /// <summary>The router as composed in production, with a hand-built route that finds no credential cache.</summary>

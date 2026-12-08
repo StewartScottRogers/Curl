@@ -92,7 +92,7 @@ internal sealed class AzureStorageClient(IConnector connector, ITransferContext 
         }
     }
 
-    /// <summary>Copies a response body to <paramref name="output"/>.</summary>
+    /// <summary>Copies a response body to <paramref name="output"/>, telling the transfer's progress the bytes written so far after each read.</summary>
     /// <param name="source">The response body.</param>
     /// <param name="output">Where its bytes go.</param>
     /// <returns>The number of bytes copied.</returns>
@@ -105,6 +105,7 @@ internal sealed class AzureStorageClient(IConnector connector, ITransferContext 
         {
             await output.WriteAsync(buffer.AsMemory(0, read), context.CancellationToken);
             copied += read;
+            ReportDownloaded(copied);
         }
 
         return copied;
@@ -132,7 +133,11 @@ internal sealed class AzureStorageClient(IConnector connector, ITransferContext 
         return lines.Length;
     }
 
-    /// <summary>Tells the transfer's progress the listed bytes written so far, so a timeout counts them.</summary>
+    /// <summary>Tells the transfer's progress the bytes sent so far, so a timeout counts them.</summary>
+    /// <param name="sent">The running total of bytes sent.</param>
+    internal void ReportUploaded(long sent) => context.Progress.ReportUploaded(sent, null);
+
+    /// <summary>Tells the transfer's progress the bytes written so far, so a timeout counts them.</summary>
     /// <param name="written">The running total of bytes written.</param>
     internal void ReportDownloaded(long written) => context.Progress.ReportDownloaded(written, null);
 

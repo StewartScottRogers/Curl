@@ -80,6 +80,9 @@ public sealed class QuicClientConnectionState : IDisposable
 
     private bool packetOpened;
 
+    // Whether the last flush stopped at the pacer's budget with data still waiting to be sent.
+    private bool pacerHoldsData;
+
     /// <summary>Initializes a new instance of the <see cref="QuicClientConnectionState" /> class: chooses the connection IDs and derives the Initial keys.</summary>
     /// <param name="settings">What the handshake offers.</param>
     /// <param name="random">Where connection IDs, reset tokens, the TLS client random and key shares come from.</param>
@@ -158,16 +161,16 @@ public sealed class QuicClientConnectionState : IDisposable
         ? TimeSpan.FromTicks(Math.Max(0, (timer - Now()).Ticks))
         : Timeout.InfiniteTimeSpan;
 
-    /// <summary>Returns how long the pacer holds a datagram of <paramref name="length" /> bytes before it may go; zero when it may go now (RFC 9002 section 7.7).</summary>
-    /// <param name="length">The datagram's length.</param>
-    /// <returns>The wait.</returns>
-    public TimeSpan TimeUntilSend(int length) =>
-        Recovery.Pacer.TimeUntilSend(Now(), length, Recovery.Congestion.CongestionWindow, Recovery.Rtt.SmoothedRtt);
-
-    /// <summary>Takes a datagram that has just gone out of the pacer's budget.</summary>
-    /// <param name="length">The datagram's length.</param>
-    public void OnDatagramSent(int length) =>
-        Recovery.Pacer.OnPacketSent(Now(), length, Recovery.Congestion.CongestionWindow, Recovery.Rtt.SmoothedRtt);
+    /// <summary>
+    /// Gets how long until the pacer lets the data it held back at the last send go, when
+    /// <see cref="TakeDatagramsToSend" /> builds it (RFC 9002 section 7.7):
+    /// <see cref="Timeout.InfiniteTimeSpan" /> when the pacer holds nothing back or the connection has failed.
+    /// Once the handshake is complete, a send builds only the packets the pacer lets go now, so a
+    /// packet is numbered, timed and counted in flight when it leaves, never while it waits (BL-6536).
+    /// </summary>
+    public TimeSpan TimeUntilPacedSend => Failure is null && pacerHoldsData
+        ? Recovery.Pacer.TimeUntilSend(Now(), QuicDatagramAssembler.DatagramSize, Recovery.Congestion.CongestionWindow, Recovery.Rtt.SmoothedRtt)
+        : Timeout.InfiniteTimeSpan;
 
     /// <summary>Gets why the handshake failed, or <see langword="null" /> while it has not.</summary>
     public QuicHandshakeFailure? Failure { get; private set; }
@@ -468,18 +471,47 @@ public sealed class QuicClientConnectionState : IDisposable
     // Probes and CONNECTION_CLOSE go whatever the congestion window says (RFC 9002 section 7.5).
     // A flush that stops with window to spare ran out of what the application or flow control
     // let it send, so its packets are application-limited and do not grow the window (section 7.8).
-    private List<byte[]> Flush(bool ignoreCongestionWindow = false)
+    // Once the handshake is complete the pacer's budget limits a flush too (section 7.7): what it
+    // holds back stays unbuilt, so each packet is numbered and timed when it leaves (BL-6536).
+    private List<byte[]> Flush(bool ignoreCongestionWindow = false) => ignoreCongestionWindow
+        ? Send(long.MaxValue, canBeApplicationLimited: false)
+        : FlushWithinWindowAndPacer();
+
+    private List<byte[]> FlushWithinWindowAndPacer()
     {
-        var allowance = ignoreCongestionWindow ? long.MaxValue : Recovery.Congestion.AvailableWindow;
+        var windowAllowance = Recovery.Congestion.AvailableWindow;
+        var pacingAllowance = PacingAllowance();
+        var datagrams = Send(Math.Min(windowAllowance, pacingAllowance), canBeApplicationLimited: true);
+        pacerHoldsData = pacingAllowance < windowAllowance && spacesById.Any(space => space.HasFramesToSend);
+        return datagrams;
+    }
+
+    // Builds and records every packet the allowance lets go, and takes what went in flight out of the pacer.
+    private List<byte[]> Send(long allowance, bool canBeApplicationLimited)
+    {
         var assembly = QuicDatagramAssembler.Assemble(spacesById, SendAddress(), Now(), allowance);
         var sentInFlight = assembly.Packets.Where(sent => sent.Packet.IsInFlight).Sum(sent => (long)sent.Packet.SentBytes);
-        var applicationLimited = !ignoreCongestionWindow && sentInFlight < allowance;
+        var applicationLimited = canBeApplicationLimited && sentInFlight < allowance;
         foreach (var sent in assembly.Packets)
         {
             RecordSent(sent.Space, sent.Packet with { IsApplicationLimited = applicationLimited });
         }
 
+        TakeFromPacer(sentInFlight);
         return assembly.Datagrams;
+    }
+
+    // The handshake's few packets go as the window allows; QuicClientConnector, which sends them, has no pacing timer.
+    private long PacingAllowance() => IsComplete
+        ? Recovery.Pacer.AvailableBytes(Now(), Recovery.Congestion.CongestionWindow, Recovery.Rtt.SmoothedRtt)
+        : long.MaxValue;
+
+    private void TakeFromPacer(long sentInFlight)
+    {
+        if (IsComplete)
+        {
+            Recovery.Pacer.OnPacketSent(Now(), (int)sentInFlight, Recovery.Congestion.CongestionWindow, Recovery.Rtt.SmoothedRtt);
+        }
     }
 
     private QuicPacketAddress SendAddress() =>

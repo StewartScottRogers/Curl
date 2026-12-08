@@ -231,11 +231,11 @@ public sealed partial class HttpProtocolHandler
             : await Authenticator.CreateAuthorizationAsync(proxyAuthRequest with { Events = lines }, [], cancellationToken).ConfigureAwait(false);
 
     /// <summary>
-    /// Gives a failed transfer the message of the first line the authenticator reported while
+    /// Gives a failed transfer the message of the first <c>failf</c> line the authenticator reported while
     /// it made the first request's <c>Authorization</c> value, a Negotiate context's failure, as
     /// curl 8.21.0 does: its <c>failf</c> for the context fills the error buffer before any later
     /// one, so <c>curl: (22)</c> after <c>-f</c> meets the 401 carries it rather than
-    /// <c>The requested URL returned error: 401</c> (measured, BL-955 Notes; ADR-0344).
+    /// <c>The requested URL returned error: 401</c> (measured, BL-955 Notes; ADR-0344). Only curl's SSPI build writes the line with <c>failf</c>; its GSS-API build writes it with <c>infof</c>, so off Windows the transfer keeps its own message (<see cref="NegotiateErrorBufferLine" />, BL-6499).
     /// </summary>
     /// <remarks>
     /// An <c>--aws-sigv4</c> transfer keeps its own message: every line its signer reports is a
@@ -245,8 +245,8 @@ public sealed partial class HttpProtocolHandler
     /// <c>--interface</c> bind never meets it (measured, BL-1684).
     /// </remarks>
     private static TransferResult WithFirstAuthorizationFailure(TransferResult result, HttpAuthRequest request, IReadOnlyList<string> authorizationLines) =>
-        result.ExitCode != CurlExitCode.Ok && request.AwsSigV4 is null && request.HttpSignature is null && authorizationLines.Count > 0
-            ? result with { ErrorMessage = authorizationLines[0] }
+        result.ExitCode != CurlExitCode.Ok && request.AwsSigV4 is null && request.HttpSignature is null && NegotiateErrorBufferLine.FirstOf(authorizationLines) is { } failfLine
+            ? result with { ErrorMessage = failfLine }
             : result;
 
     /// <summary>

@@ -7,7 +7,8 @@ namespace Curl.Authentication;
 /// (SSPI) context for every mechanism and credential, Negotiate never falling back to NTLM
 /// (<see cref="SspiNegotiateSecurityContext" />, ADR-0176); elsewhere the hand-built route for
 /// NTLM, and for Negotiate and Kerberos the system GSS-API context with the default
-/// credentials (except <c>--delegation policy</c>, which only the hand-built route can ask, ADR-1554), falling back to the hand-built route only when it answers
+/// credentials (except <c>--delegation policy</c>, which only the hand-built route can ask, so it goes there first and
+/// to the system GSS-API context only when the hand-built route answers <see cref="SecurityContextStatus.NoCredentials" />, ADR-1554), falling back to the hand-built route only when it answers
 /// <see cref="SecurityContextStatus.NoMechanism" />.
 /// </summary>
 /// <param name="isWindows">Whether the running system is Windows (<see cref="OperatingSystem.IsWindows" />).</param>
@@ -33,18 +34,21 @@ public sealed class RoutingSecurityContextFactory(bool isWindows, ISecurityConte
             return handBuilt.Create(request);
         }
 
-        // NegotiateAuthentication cannot ask GSS_C_DELEG_POLICY_FLAG, so the system route would send
-        // no delegation for policy; only the hand-built route reads the ticket's ok-as-delegate (ADR-1554).
-        if (request.Delegation == SecurityDelegation.Policy)
-        {
-            log.SecurityContextChosen(request, "hand-built", "off Windows the system GSS-API cannot ask delegation by policy");
-            return handBuilt.Create(request with { UserName = null, Password = null, Domain = null });
-        }
-
         // curl's GSS-API Negotiate ignores -u's user and password and uses the credential cache.
         SecurityContextRequest cached = request with { UserName = null, Password = null, Domain = null };
+
+        // NegotiateAuthentication cannot ask GSS_C_DELEG_POLICY_FLAG, so the system route would send
+        // no delegation for policy; only the hand-built route reads the ticket's ok-as-delegate (ADR-1554).
+        // When it finds no credentials (a cache only the system library reads), the system route
+        // authenticates without delegation, as curl does when its GSS-API cannot delegate by policy.
+        if (request.Delegation == SecurityDelegation.Policy)
+        {
+            log.SecurityContextChosen(request, "hand-built, else system GSS-API", "off Windows the system GSS-API cannot ask delegation by policy, falling back when the hand-built route finds no credentials");
+            return new FallbackSecurityContext(handBuilt.Create(cached), () => system.Create(cached), SecurityContextStatus.NoCredentials);
+        }
+
         log.SecurityContextChosen(request, "system GSS-API, else hand-built", "off Windows the default credentials, falling back when GSS-API is unsupported");
-        return new FallbackSecurityContext(system.Create(cached), () => handBuilt.Create(cached));
+        return new FallbackSecurityContext(system.Create(cached), () => handBuilt.Create(cached), SecurityContextStatus.NoMechanism);
     }
 
     private ISecurityContext CreateSspiContext(SecurityContextRequest request)

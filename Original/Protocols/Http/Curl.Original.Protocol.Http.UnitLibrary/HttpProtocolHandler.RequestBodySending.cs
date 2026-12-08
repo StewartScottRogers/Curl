@@ -188,7 +188,7 @@ public sealed partial class HttpProtocolHandler
         if (stops)
         {
             upload.StopBeforeSending();
-            ReportHeldUploadAbandonedForAuthRetry(plan, retry, upload);
+            ReportHeldUploadAbandonedForAuthRetry(plan, head, retry, upload);
         }
 
         if (stops || retry is not null)

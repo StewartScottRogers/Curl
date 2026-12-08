@@ -86,9 +86,9 @@ internal sealed class GcsProtocolHandler(IConnector connector, Func<string, stri
         return context.Upload switch
         {
             null when namesPrefix => operations.ListAsync(objectName, GcsEndpoint.QueryOf(context.Url.Query), context.Output, context.Progress),
-            null => operations.DownloadAsync(objectName, GcsEndpoint.QueryOf(context.Url.Query), context.Output, context.ResumeFrom, context.RangeText),
+            null => operations.DownloadAsync(objectName, GcsEndpoint.QueryOf(context.Url.Query), context.Output, context.Progress, context.ResumeFrom, context.RangeText),
             _ when namesPrefix => throw new GcsTransferException(CurlExitCode.UrlMalformat, "A Cloud Storage upload needs an object name in the URL"),
-            { } upload => operations.UploadAsync(objectName, GcsEndpoint.QueryOf(context.Url.Query), upload),
+            { } upload => operations.UploadAsync(objectName, GcsEndpoint.QueryOf(context.Url.Query), upload, context.Progress),
         };
     }
 }

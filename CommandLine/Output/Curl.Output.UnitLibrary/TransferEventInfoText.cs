@@ -97,8 +97,8 @@ internal static class TransferEventInfoText
     /// <summary>
     /// Returns curl's <c> public key hash: sha256//...</c> line, leading space and all, when a
     /// <c>sha256//</c> <c>--pinnedpubkey</c> was checked, and none otherwise (ADR-0336, BL-877).
-    /// The Schannel build prints it between the two ALPN lines, the OpenSSL build after the
-    /// verify result.
+    /// The Schannel build prints it between the two ALPN lines, before the CA file and host name
+    /// lines, and again at each renegotiation (BL-6497); the OpenSSL build after the verify result.
     /// </summary>
     /// <param name="handshake">The facts the handshake negotiated.</param>
     /// <returns>The line, or none.</returns>
@@ -111,7 +111,7 @@ internal static class TransferEventInfoText
     {
         // A failed handshake never reached the server's ALPN answer (BL-1149).
         var hashLines = PinnedPublicKeyHashLines(handshake);
-        return [.. alpnLines.Take(1), .. SchannelVerificationText.Lines(handshake), .. hashLines, .. alpnLines.Skip(handshake.Failed ? 2 : 1)];
+        return [.. alpnLines.Take(1), .. hashLines, .. SchannelVerificationText.Lines(handshake), .. alpnLines.Skip(handshake.Failed ? 2 : 1)];
     }
 
     private static IReadOnlyList<string> AlpnLines(TlsHandshakeEvent handshake)

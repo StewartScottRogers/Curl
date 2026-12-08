@@ -64,6 +64,49 @@ internal sealed class SessionTicketRecordDetector
 
     private bool _finished;
 
+    private const byte AlertRecordType = 21;
+
+    private bool _watchesAlertRecordsOnly;
+
+    private bool _inAlertRecord;
+
+    private bool _alertRecordComplete;
+
+    /// <summary>
+    /// Makes the detector watch a TLS 1.2 connection, whose alerts keep their record type in the clear
+    /// and which carries no session tickets: only a complete alert record after the handshake is noted,
+    /// and <see cref="ReportCloseNotifyAlert" /> reports it (STD-343).
+    /// </summary>
+    public void WatchAlertRecordsOnly() => _watchesAlertRecordsOnly = true;
+
+    /// <summary>
+    /// Reports the server's <c>close_notify</c> once, as a received alert, when a watch of alert records only
+    /// has seen a whole alert record after the handshake: the read that took it in carries the line before its
+    /// data, as curl's Schannel build prints it (STD-343). Nothing is reported by a detector that watches tickets.
+    /// </summary>
+    /// <param name="events">Where the alert is reported.</param>
+    public void ReportCloseNotifyAlert(ITransferEvents events)
+    {
+        if (_alertRecordComplete)
+        {
+            ReportCloseNotifyOnce(events);
+        }
+    }
+
+    /// <summary>
+    /// Reports the server's <c>close_notify</c> as a received alert unless it has been reported already: for a read that
+    /// returned 0 at it, which has had it received by then whether or not the records showed it (STD-343).
+    /// </summary>
+    /// <param name="events">Where the alert is reported.</param>
+    public void ReportCloseNotifyOnce(ITransferEvents events)
+    {
+        if (!CloseNotifyFollows)
+        {
+            CloseNotifyFollows = true;
+            events.ReportTlsMessage(CloseNotifyReceived);
+        }
+    }
+
     /// <summary>
     /// Follows the record boundaries in <paramref name="received" />, the next bytes read from
     /// the transport, queuing each record that completes after <see cref="MarkHandshakeComplete" />.
@@ -135,6 +178,11 @@ internal sealed class SessionTicketRecordDetector
     /// <param name="events">Where the tickets are reported.</param>
     public void ReportTicketRecords(int plaintextRead, ITransferEvents events)
     {
+        if (_watchesAlertRecordsOnly)
+        {
+            return;
+        }
+
         bool counted = !_finished && plaintextRead != 0;
         for (int ticketRecords = CountTicketRecords(plaintextRead); ticketRecords > 0; ticketRecords--)
         {
@@ -170,6 +218,7 @@ internal sealed class SessionTicketRecordDetector
     {
         int skipped = Math.Min(_bodyBytesLeft, received.Length);
         _bodyBytesLeft -= skipped;
+        _alertRecordComplete |= _inAlertRecord && _bodyBytesLeft == 0;
         return received[skipped..];
     }
 
@@ -182,6 +231,7 @@ internal sealed class SessionTicketRecordDetector
         {
             _headerBytesRead = 0;
             _bodyBytesLeft = (_header[3] << 8) | _header[4];
+            _inAlertRecord = _watchesAlertRecordsOnly && _handshakeComplete && _header[0] == AlertRecordType;
             QueueRecordIfAfterHandshake(_bodyBytesLeft);
         }
 
@@ -192,7 +242,7 @@ internal sealed class SessionTicketRecordDetector
     // which time the queue is read no earlier than the plaintext it yields.
     private void QueueRecordIfAfterHandshake(int recordLength)
     {
-        if (_handshakeComplete)
+        if (_handshakeComplete && !_watchesAlertRecordsOnly)
         {
             _plaintextLengths.Add(Math.Max(0, recordLength - Tls13RecordOverhead));
         }

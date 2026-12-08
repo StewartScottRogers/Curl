@@ -39,7 +39,7 @@ public sealed class QuicClientConnector(TimeProvider timeProvider)
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, timeout.Token);
         try
         {
-            await SendAsync(handshake, channel, handshake.Start(), linked.Token).ConfigureAwait(false);
+            await SendAsync(channel, handshake.Start(), linked.Token).ConfigureAwait(false);
             await ExchangeAsync(handshake, channel, linked.Token).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
@@ -48,7 +48,7 @@ public sealed class QuicClientConnector(TimeProvider timeProvider)
             var close = connectTimeout is null
                 ? handshake.Abandon(QuicTransportErrorCode.InternalError, new QuicHandshakeFailure(CurlExitCode.SendError, "ngtcp2_conn_handle_expiry returned error: ERR_HANDSHAKE_TIMEOUT"))
                 : handshake.Abandon(QuicTransportErrorCode.NoError, new QuicHandshakeFailure(CurlExitCode.OperationTimedOut, $"Connection timed out after {milliseconds} milliseconds"));
-            await SendAsync(handshake, channel, close, cancellationToken).ConfigureAwait(false);
+            await SendAsync(channel, close, cancellationToken).ConfigureAwait(false);
         }
 
         return handshake.Failure;
@@ -68,22 +68,21 @@ public sealed class QuicClientConnector(TimeProvider timeProvider)
                 var received = await channel.ReceiveAsync(buffer, receiveCancellation.Token).ConfigureAwait(false);
                 if (received.RemoteEndPoint.Equals(channel.ServerEndPoint))
                 {
-                    await SendAsync(handshake, channel, handshake.Receive(buffer.AsMemory(0, received.Length)), cancellationToken).ConfigureAwait(false);
+                    await SendAsync(channel, handshake.Receive(buffer.AsMemory(0, received.Length)), cancellationToken).ConfigureAwait(false);
                 }
             }
             catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
             {
-                await SendAsync(handshake, channel, handshake.OnLossDetectionTimeout(), cancellationToken).ConfigureAwait(false);
+                await SendAsync(channel, handshake.OnLossDetectionTimeout(), cancellationToken).ConfigureAwait(false);
             }
         }
     }
 
-    private async Task SendAsync(QuicClientConnectionState handshake, IDatagramChannel channel, IReadOnlyList<byte[]> datagrams, CancellationToken cancellationToken)
+    private static async Task SendAsync(IDatagramChannel channel, IReadOnlyList<byte[]> datagrams, CancellationToken cancellationToken)
     {
+        // The handshake's few packets are not paced; the pacer limits sending once it completes (BL-6536).
         foreach (var datagram in datagrams)
         {
-            await Task.Delay(handshake.TimeUntilSend(datagram.Length), timeProvider, cancellationToken).ConfigureAwait(false);
-            handshake.OnDatagramSent(datagram.Length);
             await channel.SendAsync(datagram, channel.ServerEndPoint, cancellationToken).ConfigureAwait(false);
         }
     }

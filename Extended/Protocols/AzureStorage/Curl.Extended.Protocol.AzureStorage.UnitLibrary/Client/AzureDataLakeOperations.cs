@@ -59,6 +59,7 @@ internal sealed class AzureDataLakeOperations(AzureStorageClient client, int blo
         {
             await client.ExchangeAsync("PATCH", AzureStorageClient.Operation(endpoint, endpoint.Path, "action=append&position=" + Position(position)), [], block, _ => Task.FromResult(0));
             position += block.Length;
+            client.ReportUploaded(position);
         }
 
         return await client.ExchangeAsync("PATCH", AzureStorageClient.Operation(endpoint, endpoint.Path, "action=flush&position=" + Position(position)), [], [], _ => Task.FromResult(position));

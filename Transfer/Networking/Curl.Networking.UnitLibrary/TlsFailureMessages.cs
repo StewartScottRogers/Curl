@@ -138,13 +138,29 @@ internal static class TlsFailureMessages
     /// <param name="matchesSchannelBuild"><see langword="true" /> for curl's Schannel build.</param>
     /// <param name="presentedClientCertificate"><see langword="true" /> when <c>--cert</c> was presented.</param>
     /// <param name="insideTlsTunnel"><see langword="true" /> for TLS inside an HTTPS proxy's tunnel, where the Schannel build reports the read aborted (BL-5388).</param>
-    /// <param name="serverRequestedClientCertificate"><see langword="true" /> when the handshake carried a client-certificate request (STD-192).</param>
-    /// <param name="peerVerified"><see langword="true" /> unless <c>--insecure</c>: the Schannel build then reports the read as aborted (STD-253).</param>
+    /// <param name="serverRequestedClientCertificate"><see langword="true" /> when the handshake carried a client-certificate request and no plaintext has been read since (STD-192): a socket end is then the Schannel build's aborted receive, a certificate presented or not, verified or not (STD-253, BL-6494).</param>
     /// <returns>The message curl prints, or <see langword="null" />.</returns>
-    internal static string? AlertReadFailure(IOException failure, bool matchesSchannelBuild, bool presentedClientCertificate, bool insideTlsTunnel = false, bool serverRequestedClientCertificate = false, bool peerVerified = false) =>
+    internal static string? AlertReadFailure(IOException failure, bool matchesSchannelBuild, bool presentedClientCertificate, bool insideTlsTunnel = false, bool serverRequestedClientCertificate = false) =>
         matchesSchannelBuild
-            ? SchannelAlertReadFailure(failure, insideTlsTunnel, serverRequestedClientCertificate && (!presentedClientCertificate || !peerVerified))
+            ? SchannelAlertReadFailure(failure, insideTlsTunnel, serverRequestedClientCertificate)
             : OpenSslAlertReadFailure(failure, presentedClientCertificate);
+
+    /// <summary>
+    /// Tells whether curl 8.23.0's Schannel build would have lost the alert this read decrypted to a reset
+    /// that follows it: verifying the server, curl reads only after the chain was judged and the request
+    /// sent, so a TLS 1.3 server that refuses the client certificate and resets the socket at once (a Python
+    /// <c>ssl</c> server) has had the alert discarded by then, and curl prints the aborted receive, where a
+    /// server that closes gracefully leaves the alert to be read (STD-253, BL-6494; measured). Curl reads
+    /// sooner, so the caller, when this is <see langword="true" />, waits for how the connection ends.
+    /// </summary>
+    /// <param name="failure">What the read threw.</param>
+    /// <param name="matchesSchannelBuild"><see langword="true" /> for curl's Schannel build.</param>
+    /// <param name="insideTlsTunnel"><see langword="true" /> inside an HTTPS proxy's TLS tunnel, already the aborted receive (BL-5388).</param>
+    /// <param name="serverRequestedClientCertificate"><see langword="true" /> when the handshake carried a client-certificate request and no plaintext has been read since.</param>
+    /// <param name="peerVerified"><see langword="true" /> unless <c>--insecure</c>, under which curl is already reading when the alert comes (BL-6440).</param>
+    /// <returns><see langword="true" /> when a reset after the alert makes the read text <see cref="SchannelAbortedReadFailure" />.</returns>
+    internal static bool AlertIsLostToAFollowingReset(IOException failure, bool matchesSchannelBuild, bool insideTlsTunnel, bool serverRequestedClientCertificate, bool peerVerified) =>
+        matchesSchannelBuild && peerVerified && serverRequestedClientCertificate && !insideTlsTunnel && FindSecurityStatus(failure) is not null;
 
     /// <summary>The Schannel build's exit 56 text for a read the hand-built client saw a server alert end (BL-5330).</summary>
     /// <param name="peerVerified"><see langword="true" /> unless <c>--insecure</c>: with the server certificate verified, curl 8.23.0 Schannel reports the read as aborted instead (STD-253, measured against <c>openssl s_server -tls1_3 -Verify 1</c>).</param>
@@ -157,11 +173,11 @@ internal static class TlsFailureMessages
 
     // The text follows what the read delivered (STD-253, BL-6390): an alert record Schannel decrypted
     // is its security status, as curl's schannel_recv prints any DecryptMessage failure; a socket the
-    // server aborted after refusing for want of a certificate is the aborted receive, before the alert
-    // could be read, verified or not: under -k a read is already waiting when the alert comes, so the
+    // server aborted after refusing the certificate (none presented, or one it did not trust) is the
+    // aborted receive, before the alert could be read, verified or not: under -k a read is already waiting when the alert comes, so the
     // reset discards it only once it was read, as curl's does (BL-6440, ConnectionStream.StartReadAhead).
     // Inside a proxy's TLS tunnel curl's read is aborted either way (BL-5388).
-    private static string? SchannelAlertReadFailure(IOException failure, bool insideTlsTunnel, bool refusedForWantOfCertificate)
+    private static string? SchannelAlertReadFailure(IOException failure, bool insideTlsTunnel, bool certificateRequestedBeforeAnyPlaintext)
     {
         var status = FindSecurityStatus(failure);
         if (status is not null)
@@ -169,10 +185,11 @@ internal static class TlsFailureMessages
             return insideTlsTunnel ? SchannelAbortedReadFailure : SchannelStatusReadFailure(status);
         }
 
-        return EndedBySocketAfterRefusal(failure, refusedForWantOfCertificate) ? SchannelAbortedReadFailure : null;
+        return EndedBySocketAfterRefusal(failure, certificateRequestedBeforeAnyPlaintext) ? SchannelAbortedReadFailure : null;
     }
 
-    private static string SchannelAbortedReadFailure => "Recv failure: " + SchannelSocketErrorTexts[SocketError.ConnectionAborted];
+    /// <summary>Gets the Schannel build's exit 56 text for a receive the server's reset aborted.</summary>
+    internal static string SchannelAbortedReadFailure => "Recv failure: " + SchannelSocketErrorTexts[SocketError.ConnectionAborted];
 
     // DecryptMessage's status as curl prints a failed read; SslStream reports the alert it decrypted as
     // either of two statuses, both ILLEGAL_MESSAGE to curl, whose own text replaces the system's.
@@ -181,13 +198,13 @@ internal static class TlsFailureMessages
         var code = status.NativeErrorCode;
         return code is SecEIllegalMessage or SecEDecryptFailure
             ? SchannelFatalAlertReceived.Replace("next InitializeSecurityContext failed", "failed to read data from server", StringComparison.Ordinal)
-            : $"schannel: failed to read data from server: {SecurityStatusNames.GetValueOrDefault(code, "Unknown error")} (0x{code:X8}) - {status.Message}";
+            : $"schannel: failed to read data from server: {SecurityStatusNames.GetValueOrDefault(code, "Unknown error")} (0x{code:x8}) - {status.Message}";
     }
 
-    // A server that required a certificate none was sent for ends the read with its alert, which
+    // A server that requested a certificate and refused the one sent, or the want of one, ends the read with its alert, which
     // SslStream may surface as the socket abort or reset that follows it (STD-192, BL-5860).
-    private static bool EndedBySocketAfterRefusal(IOException failure, bool refusedForWantOfCertificate) =>
-        refusedForWantOfCertificate
+    private static bool EndedBySocketAfterRefusal(IOException failure, bool certificateRequestedBeforeAnyPlaintext) =>
+        certificateRequestedBeforeAnyPlaintext
         && FindInnerException<SocketException>(failure)?.SocketErrorCode is SocketError.ConnectionAborted or SocketError.ConnectionReset;
 
     private static string? OpenSslAlertReadFailure(IOException failure, bool presentedClientCertificate)
@@ -200,10 +217,12 @@ internal static class TlsFailureMessages
         var alert = presentedClientCertificate ? OpenSslUnknownCaAlert : OpenSslCertificateRequiredAlert;
         return $"OpenSSL SSL_read: OpenSSL/3.5.5: {alert}, errno 0";
     }
-    // The SEC_E_* names curl's Schannel build prints for a security status; any other is
-    // "Unknown error", as curl's own table falls back to.
+    // The SEC_E_* and SEC_I_* names curl's Schannel build prints for a security status; any other is
+    // "Unknown error", as curl's own table falls back to. A warning close_notify during the handshake
+    // is SEC_I_CONTEXT_EXPIRED (STD-340, measured with curl 8.23.0).
     private static readonly FrozenDictionary<int, string> SecurityStatusNames = new Dictionary<int, string>
     {
+        [0x00090317] = "SEC_I_CONTEXT_EXPIRED",
         [unchecked((int)0x80090300)] = "SEC_E_INSUFFICIENT_MEMORY",
         [unchecked((int)0x80090301)] = "SEC_E_INVALID_HANDLE",
         [unchecked((int)0x80090302)] = "SEC_E_UNSUPPORTED_FUNCTION",
@@ -598,8 +617,8 @@ internal static class TlsFailureMessages
         {
             SecEIllegalMessage => SchannelFatalAlertReceived,
             SecEUntrustedRoot => SchannelUntrustedRoot,
-            SecEWrongPrincipal => $"schannel: SNI or certificate check failed: {name} (0x{code:X8}) - {securityStatus.Message}",
-            _ => $"schannel: next InitializeSecurityContext failed: {name} (0x{code:X8}) - {securityStatus.Message}",
+            SecEWrongPrincipal => $"schannel: SNI or certificate check failed: {name} (0x{code:x8}) - {securityStatus.Message}",
+            _ => $"schannel: next InitializeSecurityContext failed: {name} (0x{code:x8}) - {securityStatus.Message}",
         };
     }
 

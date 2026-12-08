@@ -232,11 +232,11 @@ public sealed class WsProtocolHandler(
     /// Gives a failed transfer the message of the first line the authenticator reported for the
     /// upgrade request, a Negotiate context's failure, as curl 8.21.0 does: its <c>failf</c> for
     /// the context fills the error buffer first, so <c>curl: (22)</c> after a refused upgrade and
-    /// <c>curl: (52)</c> after an empty one both carry it (measured, BL-955 Notes).
+    /// <c>curl: (52)</c> after an empty one both carry it (measured, BL-955 Notes); only its SSPI build writes the line with <c>failf</c>, so off Windows the transfer keeps its own message (<see cref="NegotiateErrorBufferLine" />, BL-6499).
     /// </summary>
     private static TransferResult WithFirstAuthFailure(TransferResult result, IReadOnlyList<string> authLines) =>
-        result.ExitCode != CurlExitCode.Ok && authLines.Count > 0
-            ? result with { ErrorMessage = authLines[0] }
+        result.ExitCode != CurlExitCode.Ok && NegotiateErrorBufferLine.FirstOf(authLines) is { } failfLine
+            ? result with { ErrorMessage = failfLine }
             : result;
 
     /// <summary>
@@ -535,7 +535,7 @@ public sealed class WsProtocolHandler(
         string message = string.Create(CultureInfo.InvariantCulture, $"Refused WebSocket upgrade: {response.StatusCode}");
         ReportHead(context.Events, response.Head, message, challengeLines, problemScheme, lengths.OverflowLineStarts);
         context.Events.ReportInfo(WsInfoLines.Closing(connectionNumber));
-        return TransferResult.Failure(CurlExitCode.HttpReturnedError, challengeLines.FirstOrDefault() ?? message);
+        return TransferResult.Failure(CurlExitCode.HttpReturnedError, NegotiateErrorBufferLine.FirstOf(challengeLines) ?? message);
     }
 
     /// <summary>

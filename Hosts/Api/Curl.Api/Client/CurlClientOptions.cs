@@ -7,7 +7,11 @@ namespace Curl.Api;
 /// </summary>
 public sealed partial record CurlClientOptions
 {
-    /// <summary><c>CURLOPT_USERAGENT</c> for every handle; <see langword="null"/> (the default) sends no <c>User-Agent</c> header.</summary>
+    /// <summary>
+    /// <c>CURLOPT_USERAGENT</c> for every handle; <see langword="null"/> (the default) sends no <c>User-Agent</c> header.
+    /// A request to <c>s3</c>, <c>gs</c>, <c>az</c>, <c>abfs</c>, <c>abfss</c> or <c>oci</c>, which sends none, leaves it out
+    /// rather than being refused for it (BL-6547, ADR-1557).
+    /// </summary>
     public string? UserAgent { get; init; }
 
     /// <summary><c>CURLOPT_TIMEOUT_MS</c> for every handle: the whole transfer's limit. <see cref="TimeSpan.Zero"/> (the default) means none.</summary>

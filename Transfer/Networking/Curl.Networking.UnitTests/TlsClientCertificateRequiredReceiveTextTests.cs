@@ -26,23 +26,22 @@ public sealed class TlsClientCertificateRequiredReceiveTextTests
         Assert.AreEqual(
             AbortedText,
             TlsFailureMessages.AlertReadFailure(
-                SocketAbort(error), matchesSchannelBuild: true, presentedClientCertificate: false, serverRequestedClientCertificate: true, peerVerified: true));
+                SocketAbort(error), matchesSchannelBuild: true, presentedClientCertificate: false, serverRequestedClientCertificate: true));
 
     [TestMethod]
-    public void AlertReadFailure_SchannelPeerVerifiedIllegalMessageStatus_IsTheStatusReadTextBecauseTheAlertWasDecrypted() =>
+    public void AlertReadFailure_SchannelIllegalMessageStatus_IsTheStatusReadTextBecauseTheAlertWasDecrypted() =>
         Assert.StartsWith(
             "schannel: failed to read data from server: SEC_E_ILLEGAL_MESSAGE (0x80090326)",
             TlsFailureMessages.AlertReadFailure(
                 new IOException("read", new System.ComponentModel.Win32Exception(unchecked((int)0x80090326))),
                 matchesSchannelBuild: true,
-                presentedClientCertificate: false,
-                peerVerified: true));
+                presentedClientCertificate: false));
 
     [TestMethod]
-    public void AlertReadFailure_SchannelPeerNotVerifiedCertificateRequestedNonePresentedAlertUnread_IsTheAbortedReceiveText()
+    public void AlertReadFailure_SchannelCertificateRequestedNonePresentedAlertUnread_IsTheAbortedReceiveText()
     {
         var message = TlsFailureMessages.AlertReadFailure(
-            SocketAbort(SocketError.ConnectionAborted), matchesSchannelBuild: true, presentedClientCertificate: false, serverRequestedClientCertificate: true, peerVerified: false);
+            SocketAbort(SocketError.ConnectionAborted), matchesSchannelBuild: true, presentedClientCertificate: false, serverRequestedClientCertificate: true);
 
         Assert.AreEqual(AbortedText, message);
     }
@@ -50,7 +49,7 @@ public sealed class TlsClientCertificateRequiredReceiveTextTests
     [TestMethod]
     public void AlertReadFailure_SchannelPeerVerifiedNoCertificateRequested_IsNull() =>
         Assert.IsNull(TlsFailureMessages.AlertReadFailure(
-            SocketAbort(SocketError.ConnectionAborted), matchesSchannelBuild: true, presentedClientCertificate: false, peerVerified: true));
+            SocketAbort(SocketError.ConnectionAborted), matchesSchannelBuild: true, presentedClientCertificate: false));
 
     [TestMethod]
     public void AlertReadFailure_OpenSslBuildIgnoresPeerVerification()
@@ -59,7 +58,7 @@ public sealed class TlsClientCertificateRequiredReceiveTextTests
 
         Assert.AreEqual(
             TlsFailureMessages.AlertReadFailure(failure, matchesSchannelBuild: false, presentedClientCertificate: false),
-            TlsFailureMessages.AlertReadFailure(failure, matchesSchannelBuild: false, presentedClientCertificate: false, peerVerified: true));
+            TlsFailureMessages.AlertReadFailure(failure, matchesSchannelBuild: false, presentedClientCertificate: false));
     }
 
     [TestMethod]

@@ -51,9 +51,15 @@ internal static class QuicDatagramAssembler
         {
             while (space.HasFramesToSend && (congestionAllowance > 0 || space.HasOnlyAcknowledgementToSend))
             {
-                var planned = Plan(space, address, now);
+                var planned = Plan(space, address, now, space.TakeFrames);
                 congestionAllowance -= planned.Size;
                 packets.Add(planned);
+            }
+
+            if (space.HasAcknowledgementToSend)
+            {
+                // The allowance holds back the rest, but an acknowledgement never waits for it (RFC 9002 section 7, BL-6536).
+                packets.Add(Plan(space, address, now, space.TakeAcknowledgement));
             }
         }
 
@@ -69,11 +75,11 @@ internal static class QuicDatagramAssembler
             || datagram.Sum(packet => packet.Size) + next.Size > DatagramSize
             || !datagram[0].Destination.Span.SequenceEqual(next.Destination.Span));
 
-    private static PlannedPacket Plan(QuicPacketNumberSpace space, QuicPacketAddress address, TimeSpan now)
+    private static PlannedPacket Plan(QuicPacketNumberSpace space, QuicPacketAddress address, TimeSpan now, Func<int, TimeSpan, (List<QuicFrame> Frames, ulong PacketNumber)> takeFrames)
     {
         // The frames get what a datagram has left after the longest header this packet can have and the tag.
         var longestHeader = QuicPacketCodec.Encode(Build(space.PacketType, address, 4, 0, [])).Length;
-        var (frames, packetNumber) = space.TakeFrames(DatagramSize - longestHeader - QuicPacketProtection.TagLength, now);
+        var (frames, packetNumber) = takeFrames(DatagramSize - longestHeader - QuicPacketProtection.TagLength, now);
         var packetNumberLength = QuicPacketNumber.GetEncodedLength(packetNumber, space.LargestAcknowledged);
         var payload = QuicFrameCodec.Encode(frames);
 

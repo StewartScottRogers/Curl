@@ -37,6 +37,8 @@ internal sealed class HandBuiltTlsConnection(
 
     private bool _tlsEnded;
 
+    private bool _closeNotifyReported;
+
     /// <summary>
     /// Gets where each TLS 1.3 <c>NewSessionTicket</c> a read takes in is reported, as a received
     /// <c>NewSessionTicket</c> <see cref="TlsMessageEvent" />, or <see langword="null" /> to report
@@ -85,7 +87,24 @@ internal sealed class HandBuiltTlsConnection(
         }
 
         ReportNewTickets();
+        ReportShutdownAtCloseNotify(read, buffer.IsEmpty);
         return read;
+    }
+
+    // The Schannel build's three lines for the server's close_notify, once, at the read that ends at it
+    // (measured with curl 8.23.0 against openssl s_server -www, STD-343). The hand-built client takes the
+    // alert in a read of its own, after the data, so the close line comes just before the shutdown line.
+    private void ReportShutdownAtCloseNotify(int read, bool bufferIsEmpty)
+    {
+        if (TicketEvents is null || read != 0 || bufferIsEmpty || _closeNotifyReported || !CloseNotifyReceived(tlsStream))
+        {
+            return;
+        }
+
+        _closeNotifyReported = true;
+        TicketEvents.ReportTlsMessage(SessionTicketRecordDetector.CloseNotifyReceived);
+        TicketEvents.ReportInfo("schannel: server indicated shutdown in a prior call");
+        TicketEvents.ReportDataReceived([]);
     }
 
     // The client stream takes each ticket in the clear, one per record from the servers curl

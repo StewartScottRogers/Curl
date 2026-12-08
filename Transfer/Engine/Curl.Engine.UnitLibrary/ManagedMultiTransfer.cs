@@ -46,7 +46,7 @@ namespace Curl.Engine;
 /// </param>
 /// <param name="closeIdleConnectionsBeyond">
 /// Closes the engine's oldest idle connections beyond a count, after each transfer ends, for
-/// <see cref="MultiOptions.MaxConnects" /> (<see cref="ConnectionCache.CloseIdleBeyondAsync" />).
+/// <see cref="MultiOptions.MaxConnects" /> (<see cref="ConnectionCache.CloseIdleBeyondAsync(long)" />).
 /// </param>
 /// <param name="clearDnsCache">Empties the engine's DNS cache, for <see cref="CurlNetworkChange.ClearDns" /> (<see cref="DnsCache.Clear" />).</param>
 internal sealed partial class ManagedMultiTransfer(
@@ -107,9 +107,24 @@ internal sealed partial class ManagedMultiTransfer(
 
     /// <summary>
     /// Gets the connections the engine keeps for each transfer in the handle when <see cref="MultiOptions.MaxConnects" />
-    /// is 0 or less, as libcurl's <c>CURLMOPT_MAXCONNECTS</c> default does.
+    /// is 0 or less: 2, as libcurl 8.23.0's <c>cpool_conn_now_idle</c> sizes <c>CURLMOPT_MAXCONNECTS</c> 0 to twice the
+    /// attached transfers (older libcurl used 4 times the easy handles).
     /// </summary>
-    internal static long DefaultConnectsPerTransfer { get; } = 4;
+    internal static long DefaultConnectsPerTransfer { get; } = 2;
+
+    /// <summary>
+    /// Gets how long a connection must have been idle before it may be closed for a size worked out from the transfers in the
+    /// handle (<see cref="MultiOptions.MaxConnects" /> 0): one second, the <c>min_age_ms</c> libcurl 8.23.0's
+    /// <c>cpool_conn_now_idle</c> sets because that size is only a guess. A size the application set closes at any age.
+    /// </summary>
+    internal static TimeSpan MinimumIdleAgeBeforeClosingForGuessedSize { get; } = TimeSpan.FromSeconds(1);
+
+    /// <summary>
+    /// Gets the step that, when <see cref="MultiOptions.MaxConnects" /> is 0 or less, closes the engine's oldest idle
+    /// connections beyond a count that have been idle at least a given time (<see cref="ConnectionCache.CloseIdleBeyondAsync(long, TimeSpan)" />);
+    /// it takes the count and the time. By default it closes nothing.
+    /// </summary>
+    internal Func<long, TimeSpan, ValueTask> CloseIdleConnectionsBeyondOnceIdleFor { get; init; } = static (_, _) => ValueTask.CompletedTask;
 
     /// <summary>
     /// Gets the step that, before a transfer starts under <see cref="MultiOptions.MaxTotalConnections" />, closes the
