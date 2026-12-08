@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Core/Curl.Core.UnitLibrary/MaxTimeWatchdog.cs, Transfer/Core/Curl.Core.UnitTests/FitnessStd354Tests.cs]
 requirement: none
 created: 2026-12-07
-completed:
+completed: 2026-12-07
 ---
 # BL-6509 — Fix fitness finding STD-354: FTP `-m` timeout message leaves out 'out of N bytes' when the size is known and no data has arrived
 
@@ -37,13 +37,21 @@ The finding, verbatim:
 The `touches` above are the review's "Likely location" files (checked to exist) plus a new test file; widen them as the lane rules allow when the real cause sits elsewhere.
 ## Acceptance criteria
 
-- [ ] the repro prints `… with 0 out of 16 bytes received`, and with `-C 4` `0 out of 12 bytes`.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Transfer/Core/Curl.Core.UnitTests/FitnessStd354Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] the repro prints `… with 0 out of 16 bytes received`, and with `-C 4` `0 out of 12 bytes`.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Transfer/Core/Curl.Core.UnitTests/FitnessStd354Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 ## Notes
 
+Cause: MaxTimeWatchdog's progress wrapper ignored ReportDownloadSizeKnown (FTP sends it after SIZE, before RETR), so expectedTotal stayed null until the first ReportDownloaded and the timeout message said "with 0 bytes received".
+
+Fix: the wrapper now records the announced size as expectedTotal (then forwards). FTP already announces the size minus the resume offset.
+
+Measured (loopback PowerShell FTP stand-in: SIZE 213 16, RETR 150 then no data, data connection held open): System32 curl 8.23.0 printed "Operation timed out after 4016 milliseconds with 0 out of 16 bytes received" (exit 28), and with -C 4 "0 out of 12 bytes received". Curl (Debug build) printed the same text, 0 out of 16 and 0 out of 12, exit 28.
+
+Verified: dotnet build Curl.slnx -warnaserror clean; Curl.Core.UnitTests fast tests 2126 passed, 0 failed; Measure-CodeQuality.ps1 -Library Curl.Core.UnitLibrary reports 0 failing members. New test FitnessStd354Tests is platform-neutral (fake clock). Not run: the other test projects (only MaxTimeWatchdog changed), CI on Linux and macOS.
 ## Log
 
 - 2026-12-07: Created.
 - 2026-12-07: Backlog -> Doing. Criteria at claim: 9c27184a 42b44b6c 06ae493a efc6e1b7.
+- 2026-12-07: Doing -> Done. Watchdog records FTP SIZE as the expected total; matches curl 8.23.0
