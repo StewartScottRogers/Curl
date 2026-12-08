@@ -138,7 +138,7 @@ internal static class VariableExpansion
 
         if (Array.IndexOf(content, (byte)0) >= 0)
         {
-            return CommandLineRefusal.VariableExpansionFailure(spelledOption, "variable contains null byte", options.ErrorsHidden);
+            return CommandLineRefusal.VariableExpansionFailure(spelledOption, "variable contains NUL byte", options.ErrorsHidden);
         }
 
         output.AddRange(content);

@@ -8,7 +8,7 @@ depends-on: []
 touches: [CommandLine/Cli/Curl.Cli.UnitLibrary/VariableExpansion.cs, CommandLine/Cli/Curl.Cli.UnitTests/FitnessStd352Tests.cs]
 requirement: none
 created: 2026-12-07
-completed:
+completed: 2026-12-07
 ---
 # BL-6507 — Fix fitness finding STD-352: `--expand-*` with a variable holding a NUL byte says 'null byte'; curl 8.23.0 says 'NUL byte'
 
@@ -36,13 +36,18 @@ The finding, verbatim:
 The `touches` above are the review's "Likely location" files (checked to exist) plus a new test file; widen them as the lane rules allow when the real cause sits elsewhere.
 ## Acceptance criteria
 
-- [ ] the first stderr line is `curl: variable contains NUL byte`.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `CommandLine/Cli/Curl.Cli.UnitTests/FitnessStd352Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] the first stderr line is `curl: variable contains NUL byte`.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `CommandLine/Cli/Curl.Cli.UnitTests/FitnessStd352Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 ## Notes
+
+Quality: Measure-CodeQuality -Library Curl.Cli.UnitLibrary reports 0 failing members.
+
+Cause: VariableExpansion.ExpandVariable worded the refusal "variable contains null byte"; curl 8.23.0 (System32, Schannel) prints "curl: variable contains NUL byte", then "curl: option --expand-header: variable expansion failure", exit 2 (measured with nul.bin = a## Notesb). Fix: one word in the message; the existing CommandLineExpandOptionTests pins and a doc comment updated, new FitnessStd352Tests pins the finding. Verified: build -warnaserror clean, Curl.Cli.UnitTests fast tests 4615 passed, 0 failed. Curl exit code and stderr lines checked by unit test only, not run through the built binary.
 
 ## Log
 
 - 2026-12-07: Created.
 - 2026-12-07: Backlog -> Doing. Criteria at claim: 25e1755f e7123ebf 06ae493a efc6e1b7.
+- 2026-12-07: Doing -> Done. NUL byte wording fixed to match curl 8.23.0
