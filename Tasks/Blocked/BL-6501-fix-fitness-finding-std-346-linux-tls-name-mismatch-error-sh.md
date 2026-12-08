@@ -54,3 +54,4 @@ Not verified: the end-to-end repro through a Linux build of Curl (not built in W
 
 - 2026-12-07: Created.
 - 2026-12-07: Backlog -> Doing. Criteria at claim: a051cc4b 9e847e6e 06ae493a efc6e1b7.
+- 2026-12-07: Doing -> Blocked. Code and unit tests done; the Linux end-to-end repro and the full-solution fast test run were not run, so two criteria stay unticked
