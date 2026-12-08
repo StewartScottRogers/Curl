@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Networking/Curl.Networking.UnitLibrary/TlsFailureMessages.cs, Transfer/Networking/Curl.Networking.UnitTests/FitnessStd346Tests.cs]
 requirement: none
 created: 2026-12-07
-completed:
+completed: 2026-12-07
 ---
 # BL-6501 — Fix fitness finding STD-346: Linux TLS name-mismatch error shows the punycode host where curl shows the Unicode name
 
@@ -36,10 +36,10 @@ The finding, verbatim:
 The `touches` above are the review's "Likely location" files (checked to exist) plus a new test file; widen them as the lane rules allow when the real cause sits elsewhere.
 ## Acceptance criteria
 
-- [ ] the repro prints `'café.test'`.
+- [x] the repro prints `'café.test'`.
 - [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Transfer/Networking/Curl.Networking.UnitTests/FitnessStd346Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
 - [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 ## Notes
 
 Cause: curl's OpenSSL build names the host as the URL spelled it in the host name mismatch message; Curl passed the `xn--` form (`CurlUrl.IdnHost`) to the TLS provider and printed that. Measured with WSL curl 8.18.0 (OpenSSL 3.5.5) against `openssl s_server` (certificate for `localhost`, `--resolve xn--caf-dma.test`): `café.test`, `CAFÉ.test` (case kept), `caf%C3%A9.test` (decoded to `café.test`), `café.test.`, `LOCAL.test` and a typed `xn--caf-dma.test` all print as typed, for both the SAN message and the CN message.
@@ -48,10 +48,14 @@ Fix: `ConnectTarget.TlsDisplayHost` (new, null by default), set by `HttpProtocol
 
 Verified on Windows: `dotnet build Curl.slnx -warnaserror` clean; fast tests of Curl.Protocol.Abstractions.UnitTests, Curl.Original.Protocol.Http.UnitTests and Curl.Networking.UnitTests green; `Measure-CodeQuality.ps1 -Library` for the three changed libraries lists 0 failing members.
 
-Not verified: the end-to-end repro through a Linux build of Curl (not built in WSL), so the first and last criteria stay unticked; only HTTP(S) targets carry the typed host (other protocols' TLS mismatch messages still show the `xn--` form); the fast tests of the whole solution were not run, only the three changed projects.
+End-to-end on Linux (2026-12-07, WSL Ubuntu, Release build of Curl.Console from origin/work/dark-factory 397c303e64, against `openssl s_server -www` with a `localhost` certificate, once with a SAN and once CN-only, `--resolve <ace-host>:8443:127.0.0.1`): all 12 cases give a line identical to WSL curl 8.18.0 (OpenSSL 3.5.5), exit 60. SAN message `SSL: no alternative certificate subject name matches target hostname '<host>'`, CN message `SSL: certificate subject name 'localhost' does not match target hostname '<host>'`, with `<host>` = `café.test`, `CAFÉ.test`, `café.test` (typed `caf%C3%A9.test`), `café.test.`, `LOCAL.test`, `xn--caf-dma.test`. No case differs.
+
+Full solution fast tests on Windows (`dotnet test Curl.slnx --filter "TestCategory!=Integration"`, 2026-12-07, 397c303e64 plus this note): 115 test projects, Passed 61802, Failed 0, Skipped 370, Total 62172; build clean. Only HTTP(S) targets carry the typed host (other protocols still show the xn-- form).
 
 ## Log
 
 - 2026-12-07: Created.
 - 2026-12-07: Backlog -> Doing. Criteria at claim: a051cc4b 9e847e6e 06ae493a efc6e1b7.
 - 2026-12-07: Doing -> Blocked. Code and unit tests done; the Linux end-to-end repro and the full-solution fast test run were not run, so two criteria stay unticked
+- 2026-12-07: Blocked -> Doing. Criteria at claim: a051cc4b 9e847e6e 06ae493a efc6e1b7.
+- 2026-12-07: Doing -> Done. Linux build of Curl matches curl 8.18.0 on all 12 name-mismatch cases; full fast tests green (61802 passed, 0 failed)
