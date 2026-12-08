@@ -15,18 +15,19 @@ public sealed class HttpTransferMessagesTests
     private TestDiagnostics Diagnostics => TestDiagnostics.For(TestContext);
 
     [TestMethod]
-    [DataRow(Http2ErrorCode.NoError, "NO_ERROR (err 0)", DisplayName = "NO_ERROR")]
-    [DataRow(Http2ErrorCode.Http11Required, "HTTP_1_1_REQUIRED (err 13)", DisplayName = "HTTP_1_1_REQUIRED")]
-    [DataRow((Http2ErrorCode)0xe, "unknown (err 14)", DisplayName = "unlisted code")]
-    public void Http2StreamNotClosedCleanly_ErrorCode_NamesItAsNghttp2Does(Http2ErrorCode errorCode, string ending)
+    [DataRow(Http2ErrorCode.NoError, "0x0 NO_ERROR", DisplayName = "NO_ERROR")]
+    [DataRow(Http2ErrorCode.EnhanceYourCalm, "0xb ENHANCE_YOUR_CALM", DisplayName = "hexadecimal in lower case")]
+    [DataRow(Http2ErrorCode.Http11Required, "0xd HTTP_1_1_REQUIRED", DisplayName = "HTTP_1_1_REQUIRED")]
+    [DataRow((Http2ErrorCode)0xe, "0xe unknown", DisplayName = "unlisted code")]
+    public void Http2StreamResetByServer_ErrorCode_NamesItAsNghttp2Does(Http2ErrorCode errorCode, string ending)
     {
         Diagnostics.Arrange("error code", (int)errorCode);
 
-        string message = HttpTransferMessages.Http2StreamNotClosedCleanly(3, errorCode);
+        string message = HttpTransferMessages.Http2StreamResetByServer(3, errorCode);
 
         Diagnostics.Act("message", message);
-        Diagnostics.Assert("message", $"HTTP/2 stream 3 was not closed cleanly: {ending}", message);
-        Assert.AreEqual($"HTTP/2 stream 3 was not closed cleanly: {ending}", message);
+        Diagnostics.Assert("message", $"HTTP/2 stream 3 reset by server (error {ending})", message);
+        Assert.AreEqual($"HTTP/2 stream 3 reset by server (error {ending})", message);
     }
 
     [TestMethod]

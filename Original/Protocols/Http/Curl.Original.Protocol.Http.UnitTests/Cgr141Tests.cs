@@ -72,7 +72,7 @@ public sealed class Cgr141Tests
         Diagnostics.Act("exit code, message", string.Join(", ", result.ExitCode, result.ErrorMessage));
         Diagnostics.Assert("exit code", CurlExitCode.Http2Stream, result.ExitCode);
         Assert.AreEqual(CurlExitCode.Http2Stream, result.ExitCode);
-        Assert.AreEqual("HTTP/2 stream 1 was closed cleanly, but before getting  all response header fields, treated as error", result.ErrorMessage);
+        Assert.AreEqual("HTTP/2 stream 1 was closed cleanly, but before getting all response header fields, treated as error", result.ErrorMessage);
         Assert.AreEqual(0, output.Length);
     }
 

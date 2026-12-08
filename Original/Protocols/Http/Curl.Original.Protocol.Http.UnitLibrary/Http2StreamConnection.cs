@@ -689,7 +689,7 @@ internal sealed class Http2StreamConnection(Http2Session session, string scheme,
     /// </summary>
     private static string ResetMessageOf(Http2StreamResetException reset) => reset.ErrorCode == Http2ErrorCode.NoError
         ? HttpTransferMessages.Http2StreamClosedBeforeHead(reset.StreamId)
-        : HttpTransferMessages.Http2StreamNotClosedCleanly(reset.StreamId, reset.ErrorCode);
+        : HttpTransferMessages.Http2StreamResetByServer(reset.StreamId, reset.ErrorCode);
 
     /// <summary>
     /// Gives the transfer failure curl reports for a failure of the stream or its connection,
@@ -715,24 +715,22 @@ internal sealed class Http2StreamConnection(Http2Session session, string scheme,
     /// <summary>
     /// Gives the transfer failure for a connection error: exit 92 for a frame nghttp2 calls
     /// invalid (a PUSH_PROMISE with push disabled, CGR-142, measured with curl 8.22.0, BL-3912
-    /// Notes), else exit 16 saying nghttp2 shut the connection down.
+    /// Notes), else exit 16 saying nghttp2 shut the connection down, as curl 8.23.0 does for every connection error (BL-6514; 8.18.0 worded a flow control or SETTINGS error as a failed receive callback, CGR-272).
     /// </summary>
     private static HttpTransferException ConnectionErrorOf(Http2ProtocolException error) => error switch
     {
         { InvalidFrame: { } frame } => new(CurlExitCode.Http2Stream, HttpTransferMessages.Http2PushPromiseReceivedWithPushDisabled(frame.StreamId, frame.Payload.Length, frame.HasFlag(Http2FrameFlags.EndHeaders))),
         { ReceiveError: not Http2ReceiveError.None } => new(CurlExitCode.RecvError, HttpTransferMessages.Http2ReceiveFailed(error.ReceiveError)),
-        _ => new(CurlExitCode.Http2, IsCallbackFailure(error)
-            ? HttpTransferMessages.Http2RecvCallbackFailed
-            : HttpTransferMessages.Http2ShutsDownConnection(error.ErrorCode)),
+        _ => new(CurlExitCode.Http2, HttpTransferMessages.Http2ShutsDownConnection(ShutdownErrorCodeOf(error))),
     };
 
     /// <summary>
-    /// Tells whether nghttp2 fails its receive callback for the error: a flow control violation or an invalid
-    /// SETTINGS value (CGR-272); other protocol errors keep the connection-shutdown wording (BL-658).
+    /// Gives the error code nghttp2 shuts the connection down with: PROTOCOL_ERROR for a SETTINGS
+    /// INITIAL_WINDOW_SIZE above 2^31 - 1, which nghttp2 rejects as a library error that maps to it
+    /// (measured by the STD-359 review, BL-6514), else the error's own code.
     /// </summary>
-    private static bool IsCallbackFailure(Http2ProtocolException error) =>
-        error.ErrorCode == Http2ErrorCode.FlowControlError
-        || (error.ErrorCode == Http2ErrorCode.ProtocolError && error.Message.Contains(": SETTINGS_", StringComparison.Ordinal));
+    private static Http2ErrorCode ShutdownErrorCodeOf(Http2ProtocolException error) =>
+        error.Message.Contains("SETTINGS_INITIAL_WINDOW_SIZE of ", StringComparison.Ordinal) ? Http2ErrorCode.ProtocolError : error.ErrorCode;
 
     /// <summary>
     /// Tells whether the server refused this stream: reset it with REFUSED_STREAM, or sent a
