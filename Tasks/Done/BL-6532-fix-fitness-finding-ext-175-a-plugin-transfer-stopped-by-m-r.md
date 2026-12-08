@@ -8,7 +8,7 @@ depends-on: []
 touches: [Extended/Protocols/Plugin/Curl.Extended.Protocol.Plugin.UnitLibrary/HelperProtocolHandler.cs, Extended/Protocols/Plugin/Curl.Extended.Protocol.Plugin.UnitLibrary/HelperExchange.cs, Extended/Protocols/Plugin/Curl.Extended.Protocol.Plugin.UnitTests/FitnessExt175Tests.cs]
 requirement: none
 created: 2026-12-07
-completed:
+completed: 2026-12-07
 ---
 # BL-6532 — Fix fitness finding EXT-175: a plugin transfer stopped by `-m` reports 0 bytes after writing gigabytes
 
@@ -37,17 +37,18 @@ The finding, verbatim:
 The `touches` above are the review's "Likely location" files (checked to exist) plus a new test file; widen them as the lane rules allow when the real cause sits elsewhere.
 ## Acceptance criteria
 
-- [ ] the byte count in the message and `%{size_download}` equal the size of `out.bin`.
+- [x] the byte count in the message and `%{size_download}` equal the size of `out.bin`.
 - [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Extended/Protocols/Plugin/Curl.Extended.Protocol.Plugin.UnitTests/FitnessExt175Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
 - [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 ## Notes
 
 Cause: HelperExchange.CopyBodyAsync wrote each chunk to the output but never called context.Progress.ReportDownloaded, and the -m watchdog (MaxTimeWatchdog) and %{size_download} read the byte count from progress reports, so a cancelled plugin transfer showed 0 bytes.
 Fix: one ReportDownloaded(total, null) per chunk after the write. Tests: FitnessExt175Tests (cancel mid-body: output length equals reported bytes; running total on success). Measured: plugin UnitTests 79 pass, solution builds with -warnaserror, Measure-CodeQuality -Library Curl.Extended.Protocol.Plugin.UnitLibrary lists 0 failing members.
-Not verified: the end-to-end run with a real never-ending helper and -m (criterion 1 is shown only through the unit test and the watchdog code), and the whole solution fast test run (criterion 4), left to CI.
+End to end (Windows, curl.exe Debug build, a .cmd helper looping echo, -m 3): exit 28, "with 142956 bytes received", size_download=142956, out.bin 142956 bytes. Whole-solution fast tests (--no-build): no failing project.
 
 ## Log
 
 - 2026-12-07: Created.
 - 2026-12-07: Backlog -> Doing. Criteria at claim: 17602310 f7034818 06ae493a efc6e1b7.
+- 2026-12-07: Doing -> Done. Plugin body copy reports progress per chunk; verified end to end
