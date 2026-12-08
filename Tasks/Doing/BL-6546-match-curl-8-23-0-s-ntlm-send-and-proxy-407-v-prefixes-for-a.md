@@ -31,3 +31,4 @@ BL-6534 (2026-12-07) measured and matched the `NEGOTIATE send, ` prefix (`Ongoin
 ## Log
 
 - 2026-12-07: Created.
+- 2026-12-07: Backlog -> Doing. Criteria at claim: 02850de8 86cbabc2 b3e3210a d790a8d1.
