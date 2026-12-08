@@ -8,7 +8,7 @@ depends-on: [BL-6534]
 touches: [Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary/HttpProtocolHandler.UploadReports.cs, Original/Protocols/Http/Curl.Original.Protocol.Http.UnitTests/HeldBodyAuthRetryVerboseTests.cs]
 requirement: none
 created: 2026-12-07
-completed:
+completed: 2026-12-07
 ---
 # BL-6546 — Match curl 8.23.0's NTLM send and proxy 407 -v prefixes for a held upload abandoned for an auth retry
 
@@ -47,3 +47,4 @@ BL-6534 (2026-12-07) measured and matched the `NEGOTIATE send, ` prefix (`Ongoin
 
 - 2026-12-07: Created.
 - 2026-12-07: Backlog -> Doing. Criteria at claim: 02850de8 86cbabc2 b3e3210a d790a8d1.
+- 2026-12-07: Doing -> Done. NTLM and proxy 407 send prefixes match curl 8.23.0 source and measured Negotiate/Basic
