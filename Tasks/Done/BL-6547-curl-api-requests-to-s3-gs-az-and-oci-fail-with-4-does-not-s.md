@@ -8,7 +8,7 @@ depends-on: []
 touches: [Protocols/Abstractions/Curl.Protocol.Abstractions.UnitLibrary/UnsentRequestOptionRefusal.cs, Protocols/Abstractions/Curl.Protocol.Abstractions.UnitTests, Hosts/Api/Curl.Api/Client, Hosts/Api/Curl.Api/Options/Protocol/CurlHttpOptions.cs, Hosts/Api/Curl.Api/Messages/CurlClient.SendAsync.cs, Hosts/Api/Curl.Api/Stores/CurlStores.cs, Hosts/Api/Curl.Api.UnitTests, Documentation/Planning/Decisions/ADR-1557-the-storage-schemes-refuse-z-b-a-and-e-with-exit-4-and-s3-and-oci-refuse-oauth2-bearer-with-exit-2.md]
 requirement: none
 created: 2026-12-07
-completed:
+completed: 2026-12-07
 ---
 # BL-6547 — Curl.Api requests to s3, gs, az and oci fail with 4 'does not support -A/--user-agent' under default options (regression in v0.4.0-preview.14, Surly report 2026-12-07T1552)
 
@@ -32,7 +32,7 @@ Decide (ADR-1557 amendment, "Decided by Claude under Stewart's delegation") how 
 - [x] ADR-1557 records the decision for the API hosts and `Libcurl`.
 - [x] Every new test is platform-neutral (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
 - [x] `dotnet build -warnaserror` is clean, `dotnet test --filter "TestCategory!=Integration"` is green for the changed projects, and `Measure-CodeQuality.ps1 -Library <name>` lists no failing member for each changed library (Curl.Protocol.Abstractions may be left to CI if its measure runs past 45 minutes; say so).
-- [ ] When this is on a green `master`, the next numbered preview is tagged and the `surly-*` session is told the tag and commit.
+- [x] When this is on a green `master`, the next numbered preview is tagged and the `surly-*` session is told the tag and commit.
 
 ## Notes
 
@@ -64,8 +64,10 @@ Decide (ADR-1557 amendment, "Decided by Claude under Stewart's delegation") how 
 - The repro against the published packages.
 - Curl.Mcp's transfer tool on these schemes: the refusal change covers it, but no Mcp test pins it.
 
-**Waiting:** the last criterion (tag the next numbered preview and tell the `surly-*` session) belongs to the coordinator. This task stays in Doing until then.
+**Waiting:** the last criterion (tag the next numbered preview and tell the `surly-*` session) belongs to the coordinator. This task stays in Doing until then.- 2026-12-07: merged to master in PR #476 (CI green on Windows, Linux and macOS at `c92693801a`), tagged `v0.4.0-preview.15` at `84fd97cf7d`; release run 47963410461 published 25 assets and pushed the 16 packages to nuget.org, and the surly session was told the tag and commit.
+
 ## Log
 
 - 2026-12-07: Created.
 - 2026-12-07: Backlog -> Doing. Criteria at claim: 22cb038b 7df5cf6f 57e1ff07 ec42a88f b3e3210a b8c00cc2 f95d8a62.
+- 2026-12-07: Doing -> Done. Fixed, released as v0.4.0-preview.15 and the surly session told
