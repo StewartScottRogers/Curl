@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Networking/Curl.Networking.UnitLibrary/TcpConnector.UdpTunnel.cs, Transfer/Networking/Curl.Networking.UnitTests/FitnessExt174Tests.cs]
 requirement: none
 created: 2026-12-07
-completed:
+completed: 2026-12-07
 ---
 # BL-6531 — Fix fitness finding EXT-174: `--proxy-digest` and `--proxy-anyauth` are ignored for CONNECT-UDP
 
@@ -37,13 +37,22 @@ The finding, verbatim:
 The `touches` above are the review's "Likely location" files (checked to exist) plus a new test file; widen them as the lane rules allow when the real cause sits elsewhere.
 ## Acceptance criteria
 
-- [ ] against a Digest proxy the second request carries `Proxy-Authorization: Digest` and the transfer exits 0.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Transfer/Networking/Curl.Networking.UnitTests/FitnessExt174Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] against a Digest proxy the second request carries `Proxy-Authorization: Digest` and the transfer exits 0.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Transfer/Networking/Curl.Networking.UnitTests/FitnessExt174Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 ## Notes
+
+Cause: `TcpConnector.ExchangeUdpTunnelRequestAsync` built the CONNECT-UDP `Proxy-Authorization` once (pre-emptive, no challenges) and `RequestUdpTunnelAsync` turned any non-opening reply, a 407 included, into exit 7. Nothing answered the proxy's challenge, so `--proxy-digest`/`--proxy-anyauth` never produced a second request.
+
+Fix: `TcpConnector.UdpTunnel.cs` now runs the same 407 handling a CONNECT does (`AnswerProxyChallengeAsync`): the answer goes on the same connection when the 407 leaves it reusable, else on a new one (up to `MaxProxyReconnects`, then exit 7 'Could not connect to server'); a refused second answer, an unanswerable scheme and an authenticator failure end in exit 7 / the authenticator's exit code. The Digest stale-nonce flag now reaches the -v reply lines. Applies to the extension tunnel and to QUIC through a proxy, which share the code.
+
+Verified: new `FitnessExt174Tests.cs` (7 tests, mock proxy via ScriptedConnection: Digest and Any on a closed connection, Digest on a kept connection, refused answer, Basic-only vs Digest challenge, reconnect limit, authenticator failure). Build -warnaserror clean; Curl.Networking.UnitTests 5597 passed; whole solution fast tests green; Measure-CodeQuality -Library Curl.Networking.UnitLibrary: 0 failing (100/100).
+
+Not verified: no real curl measurement (the finding is Part B, judged against spec; behaviour mirrors curl's CONNECT path in this repo). No TLS (HTTPS proxy) 407 test for UDP. ADR-1546 not edited.
 
 ## Log
 
 - 2026-12-07: Created.
 - 2026-12-07: Backlog -> Doing. Criteria at claim: f4fc370d 45729038 06ae493a efc6e1b7.
+- 2026-12-07: Doing -> Done. Fixed: CONNECT-UDP answers 407 Digest/anyauth like CONNECT
