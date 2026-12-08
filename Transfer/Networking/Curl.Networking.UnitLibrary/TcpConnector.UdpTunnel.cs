@@ -176,7 +176,7 @@ public sealed partial class TcpConnector
 
         var replyFailure = await RequestUdpTunnelAsync(connection, target, destination, route, cancellationToken).ConfigureAwait(false);
         return replyFailure is null
-            ? (new UdpTunnel(new CapsuleDatagramChannel(connection, dialed.RemoteEndPoint!), dialed.RemoteEndPoint!, nameResolved), null)
+            ? (new UdpTunnel(new CapsuleDatagramChannel(connection, dialed.RemoteEndPoint!, dropsUnknownCapsules: route.RequiresUpgradeReply), dialed.RemoteEndPoint!, nameResolved), null)
             : (null, replyFailure);
     }
 
