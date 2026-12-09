@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Networking/Curl.Networking.UnitLibrary/TlsFailureMessages.cs, Transfer/Networking/Curl.Networking.UnitTests/FitnessStd371Tests.cs]
 requirement: none
 created: 2026-12-09
-completed:
+completed: 2026-12-09
 ---
 # BL-6558 — Fix fitness finding STD-371: Windows --tlsv1.0 with a ceiling of TLS 1.2 or above: a protocol_version alert prints SEC_E_UNSUPPORTED_FUNCTION; curl prints SEC_E_ILLEGAL_MESSAGE
 
@@ -52,3 +52,5 @@ Cause: `SchannelReceivedAlertFailure` ignored the offered range. Measured with S
 ## Log
 
 - 2026-12-09: Created.
+- 2026-12-09: Backlog -> Doing. Criteria at claim: 5724766b 8789fef2 06ae493a efc6e1b7.
+- 2026-12-09: Doing -> Done. fixed: TLS 1.0 minimum received alert prints SEC_E_ILLEGAL_MESSAGE
