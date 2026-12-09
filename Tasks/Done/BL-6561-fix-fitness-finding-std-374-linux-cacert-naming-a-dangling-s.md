@@ -8,7 +8,7 @@ depends-on: []
 touches: [CommandLine/Cli/Curl.Cli.UnitLibrary/CommandLineParser.cs, CommandLine/Cli/Curl.Cli.UnitTests/FitnessStd374Tests.cs]
 requirement: none
 created: 2026-12-09
-completed:
+completed: 2026-12-09
 ---
 # BL-6561 — Fix fitness finding STD-374: Linux --cacert naming a dangling symlink exits 77; curl gives the does-not-exist usage error, exit 2
 
@@ -50,3 +50,4 @@ Cause: `PathExistsOnDisk` was `Path.Exists`, true for a dangling symlink on Unix
 
 - 2026-12-09: Created.
 - 2026-12-09: Backlog -> Doing. Criteria at claim: beb27db9 ad28268c 06ae493a efc6e1b7.
+- 2026-12-09: Doing -> Done. Fixed: link-following existence check for --cacert; tests green
