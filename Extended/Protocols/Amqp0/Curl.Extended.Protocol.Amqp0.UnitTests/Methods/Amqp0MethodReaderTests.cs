@@ -35,6 +35,9 @@ public sealed class Amqp0MethodReaderTests
         (new Amqp0BasicGetOk(1, false, "", "q1", 0), "003C0047" + "0000000000000001" + "00" + "00" + Q1 + "00000000"),
         (new Amqp0BasicGetEmpty(), "003C0048" + "00"),
         (new Amqp0BasicAck(5, Multiple: false), "003C0050" + "0000000000000005" + "00"),
+        (new Amqp0BasicNack(5, Multiple: false, Requeue: true), "003C0078" + "0000000000000005" + "02"),
+        (new Amqp0ConfirmSelect(), "0055000A" + "00"),
+        (new Amqp0ConfirmSelectOk(), "0055000B"),
     ];
 
     [TestMethod]

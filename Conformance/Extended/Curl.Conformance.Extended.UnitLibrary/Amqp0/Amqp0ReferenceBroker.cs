@@ -18,6 +18,8 @@ public sealed class Amqp0ReferenceBroker(Amqp0BrokerSettings settings, Amqp0Meth
 
     private ReferenceConnection? connection;
 
+    private ulong publishTag;
+
     /// <summary>A broker with the default settings and <see cref="Amqp0MethodTable.Standard"/>.</summary>
     public Amqp0ReferenceBroker()
         : this(new Amqp0BrokerSettings(), Amqp0MethodTable.Standard)
@@ -70,6 +72,10 @@ public sealed class Amqp0ReferenceBroker(Amqp0BrokerSettings settings, Amqp0Meth
         await SendAsync(Amqp0BrokerFrame.EncodeMethod(channel, classId, methodId, arguments), cancellationToken).ConfigureAwait(false);
         return true;
     }
+
+    /// <summary>Sends basic.ack for the next published message, numbering the publishes from 1 as a channel in confirm mode does (RabbitMQ publisher confirms).</summary>
+    public ValueTask<bool> AckPublishAsync(ushort channel, CancellationToken cancellationToken) =>
+        ReplyAsync(channel, 60, 80, new Amqp0ArgumentWriter().LongLong(++publishTag).Octet(0), cancellationToken);
 
     /// <summary>Sends bytes as they are, such as a malformed frame.</summary>
     public async ValueTask<bool> SendAsync(byte[] bytes, CancellationToken cancellationToken)

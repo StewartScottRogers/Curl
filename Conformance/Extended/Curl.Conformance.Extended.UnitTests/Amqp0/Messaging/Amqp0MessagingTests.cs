@@ -176,6 +176,17 @@ public sealed class Amqp0MessagingTests
     }
 
     [TestMethod]
+    public async Task Publish_NackedByTheBroker_EndsWithSendError()
+    {
+        Amqp0ReferenceBroker broker = Broker(Amqp0MethodTable.Standard.WithNackOnPublish());
+
+        CurlRunResult result = await RunAsync(broker, "amqp://localhost/vh/q", "-d", "hi");
+
+        AssertExit(result, 55, "curl: (55) AMQP broker refused the message (basic.nack): it was not published\n");
+        Assert.IsNotNull(broker.ClientMethod(85, 10));
+    }
+
+    [TestMethod]
     [SpecRequirement("Amqp0:AMQP091-1.5.2.3-1")]
     public async Task Flow_FromTheBroker_IsAnsweredWithFlowOk()
     {

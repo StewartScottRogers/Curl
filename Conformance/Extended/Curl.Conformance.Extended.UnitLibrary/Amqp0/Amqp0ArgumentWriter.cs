@@ -36,6 +36,15 @@ public sealed class Amqp0ArgumentWriter
         return this;
     }
 
+    /// <summary>Writes a 64-bit long-long integer (4.2.5.1).</summary>
+    public Amqp0ArgumentWriter LongLong(ulong value)
+    {
+        Span<byte> buffer = stackalloc byte[8];
+        BinaryPrimitives.WriteUInt64BigEndian(buffer, value);
+        bytes.AddRange(buffer);
+        return this;
+    }
+
     /// <summary>Writes a short string (4.2.5.3): one length octet, then the UTF-8 bytes.</summary>
     public Amqp0ArgumentWriter ShortString(string value)
     {
