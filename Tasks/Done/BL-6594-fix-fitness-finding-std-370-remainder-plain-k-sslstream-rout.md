@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Networking/Curl.Networking.UnitLibrary/TlsFailureMessages.cs, Transfer/Networking/Curl.Networking.UnitLibrary/SslStreamTlsProvider.cs, Transfer/Networking/Curl.Networking.UnitTests/FitnessStd370SslStreamTests.cs]
 requirement: none
 created: 2026-12-09
-completed:
+completed: 2026-12-09
 ---
 # BL-6594 — Fix fitness finding STD-370 remainder: plain -k (SslStream route) reports record version 0x0909 as SEC_E_INVALID_TOKEN; curl 8.23.0 reports SEC_E_INVALID_PARAMETER
 
@@ -24,12 +24,16 @@ Mock: a PowerShell loopback server that reads the ClientHello, sends the hex byt
 
 ## Acceptance criteria
 
-- [ ] `-k` against the 0x0909 mock prints the SEC_E_INVALID_PARAMETER line above and exits 35 on Windows; a record with major version 0 to 2 still prints SEC_E_INVALID_TOKEN.
-- [ ] A focused unit test in `Transfer/Networking/Curl.Networking.UnitTests/FitnessStd370SslStreamTests.cs` pins it (Windows-only behaviour under `[OSCondition]`).
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] `-k` against the 0x0909 mock prints the SEC_E_INVALID_PARAMETER line above and exits 35 on Windows; a record with major version 0 to 2 still prints SEC_E_INVALID_TOKEN.
+- [x] A focused unit test in `Transfer/Networking/Curl.Networking.UnitTests/FitnessStd370SslStreamTests.cs` pins it (Windows-only behaviour under `[OSCondition]`).
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+Cause: SslStream's exception for a malformed first record never carries the record version, so the SslStream route could only say SEC_E_INVALID_TOKEN. Fix: ConnectionStream remembers the first two bytes read (FirstRecordVersionAboveTls: content type 20 to 23, major version above 3); after a failed handshake SslStreamTlsProvider.NameRecordVersion wraps a malformed-frame failure in ServerRecordVersionAboveTlsException, which TlsFailureMessages.SchannelSslConnectError prints as SEC_E_INVALID_PARAMETER. Same rule as the hand-built route (BL-6557). Tests: FitnessStd370SslStreamTests (end-to-end rows Windows-only; header, wrapper and message tests everywhere). Not verified: no live run against the real curl.exe binary or a PowerShell mock server; the end-to-end rows use an in-memory server. No ADR needed (reserved ADR-1584 unused).
 
 ## Log
 
 - 2026-12-09: Created.
+- 2026-12-09: Backlog -> Doing. Criteria at claim: ff7b26e6 87f9dc0e efc6e1b7.
+- 2026-12-09: Doing -> Done. SslStream route reports a TLS record version above 3 as SEC_E_INVALID_PARAMETER

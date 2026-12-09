@@ -599,6 +599,7 @@ public sealed class SslStreamTlsProvider : IHandshakeReportingTlsProvider, ITlsP
         DisposeAll(clientCertificates);
         await DisposeAfterFailedHandshakeAsync(sslStream, plaintext).ConfigureAwait(false);
         RethrowIfCancellation(failure);
+        failure = NameRecordVersion(failure, transport);
         verificationFailure = RefusalThatStands(verification, failure, verificationFailure);
         (peerVerification, verificationFailure) = JudgeFailedHandshake(
             failure, peerVerification, verificationFailure, clientCertificateRequested, peerValidated);
@@ -1192,6 +1193,13 @@ public sealed class SslStreamTlsProvider : IHandshakeReportingTlsProvider, ITlsP
     private string SslConnectError(Exception failure) => _matchesSchannelBuild
         ? TlsFailureMessages.SchannelSslConnectError(failure, _offeredMaximumVersion)
         : TlsFailureMessages.OpenSslSslConnectError(failure);
+
+    // A malformed first record whose header had a TLS content type and a major version above 3 is marked, since
+    // SslStream's exception does not say which kind of malformed it was (STD-370, BL-6594).
+    internal static Exception NameRecordVersion(Exception failure, ConnectionStream transport) =>
+        transport.FirstRecordVersionAboveTls && TlsFailureMessages.IsMalformedFrame(failure)
+            ? new ServerRecordVersionAboveTlsException(failure)
+            : failure;
 
     // Cancellation is the one exception ITlsProvider lets escape; its stack trace is kept.
     private static void RethrowIfCancellation(Exception failure)

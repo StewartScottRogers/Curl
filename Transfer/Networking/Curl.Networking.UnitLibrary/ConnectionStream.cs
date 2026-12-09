@@ -169,10 +169,32 @@ internal sealed class ConnectionStream(IConnection connection, bool ownsConnecti
         _hasRead = true;
         var read = await ReadConnectionAsync(buffer, cancellationToken).ConfigureAwait(false);
         TransportEnded |= read == 0 && !buffer.IsEmpty;
+        ObserveRecordStart(buffer.Span[..read]);
         TicketRecords?.ObserveReceived(buffer.Span[..read]);
         HandshakeRecords?.Append(buffer.Span[..read]);
         return read;
     }
+
+    // The first two bytes the connection delivered: the first record's content type and major version.
+    private readonly byte[] _recordStart = new byte[2];
+
+    private int _recordStartCount;
+
+    private void ObserveRecordStart(ReadOnlySpan<byte> received)
+    {
+        var taken = Math.Min(_recordStart.Length - _recordStartCount, received.Length);
+        received[..taken].CopyTo(_recordStart.AsSpan(_recordStartCount));
+        _recordStartCount += taken;
+    }
+
+    /// <summary>
+    /// Gets a value indicating whether the first record the server sent had a TLS content type (20 to 23) and a
+    /// major version above 3. <see cref="System.Net.Security.SslStream" />'s exception does not say so, and the Schannel
+    /// build reports such a record as <c>SEC_E_INVALID_PARAMETER</c> where any other malformed first record is
+    /// <c>SEC_E_INVALID_TOKEN</c> (STD-370, BL-6594).
+    /// </summary>
+    public bool FirstRecordVersionAboveTls =>
+        _recordStartCount == _recordStart.Length && _recordStart[0] is >= 20 and <= 23 && _recordStart[1] > 3;
 
     // Serves the read from what the read-ahead read first, the connection once that is all taken.
     private async ValueTask<int> ReadConnectionAsync(Memory<byte> buffer, CancellationToken cancellationToken)

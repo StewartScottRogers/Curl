@@ -617,7 +617,7 @@ internal static class TlsFailureMessages
 
         if (IsMalformedFrame(exception))
         {
-            return SchannelInvalidToken;
+            return exception is ServerRecordVersionAboveTlsException ? SchannelInvalidParameter : SchannelInvalidToken;
         }
 
         var securityStatus = FindInnerException<Win32Exception>(exception);
@@ -1224,7 +1224,7 @@ internal static class TlsFailureMessages
             : $"Recv failure: {socketErrorTexts.GetValueOrDefault(socketError.SocketErrorCode, socketError.Message)}";
     }
 
-    private static bool IsMalformedFrame(Exception exception) =>
+    internal static bool IsMalformedFrame(Exception exception) =>
         exception.Message.Contains(MalformedFrameNamed, StringComparison.Ordinal)
         || (exception.InnerException is { } inner && IsMalformedFrame(inner));
 
