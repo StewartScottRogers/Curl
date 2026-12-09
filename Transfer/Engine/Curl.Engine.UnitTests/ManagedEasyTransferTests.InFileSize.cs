@@ -136,6 +136,9 @@ public sealed partial class ManagedEasyTransferTests
     [DataRow("IMAPS://h/INBOX", 0L, 0L)]
     [DataRow("imap://h/INBOX", -1L, null)]
     [DataRow("smb://h/share/x", -1L, null)]
+    [DataRow("scp://h/x", 10L, 10L)]
+    [DataRow("SCP://h/x", 0L, 0L)]
+    [DataRow("scp://h/x", -1L, null)]
     [DataRow("ftp://h/x", 13L, null)]
     [DataRow("ws://h/x", 13L, null)]
     public void DeclaredUploadLengthOf_SchemeAndInFileSize_HoldsOnlyAnHttpUploadOfKnownSize(string url, long inFileSize, long? expected) =>

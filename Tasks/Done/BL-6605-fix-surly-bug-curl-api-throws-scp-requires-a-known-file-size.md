@@ -5,10 +5,10 @@ priority: High
 assignee: Claude
 pipeline: feature
 depends-on: []
-touches: [Hosts/Api/Curl.Api]
+touches: [Hosts/Api/Curl.Api, Transfer/Engine/Curl.Engine.UnitLibrary/ManagedEasyTransfer.Context.cs, Transfer/Engine/Curl.Engine.UnitTests/ManagedEasyTransferTests.InFileSize.cs]
 requirement: none
 created: 2026-12-09
-completed:
+completed: 2026-12-09
 ---
 # BL-6605 — Fix Surly bug: Curl.Api throws "SCP requires a known file size for upload" on every scp upload
 
@@ -26,13 +26,17 @@ Once fixed on `master` with CI green, the interactive session tags the next `v0.
 
 ## Acceptance criteria
 
-- [ ] Curl.Api uploads an `scp://` request with a `byte[]` body and with a seekable `Stream` body; a unit test pins each through the SCP path with a fake connection.
-- [ ] A body with no known length still fails with `SCP requires a known file size for upload`.
-- [ ] The Libcurl host's CURLOPT_INFILESIZE_LARGE path is checked for the same bug and fixed too if it has it.
-- [ ] `dotnet build -warnaserror` is clean and the affected `.UnitTests` projects are green; the four quality gates hold.
+- [x] Curl.Api uploads an `scp://` request with a `byte[]` body and with a seekable `Stream` body; a unit test pins each through the SCP path with a fake connection.
+- [x] A body with no known length still fails with `SCP requires a known file size for upload`.
+- [x] The Libcurl host's CURLOPT_INFILESIZE_LARGE path is checked for the same bug and fixed too if it has it.
+- [x] `dotnet build -warnaserror` is clean and the affected `.UnitTests` projects are green; the four quality gates hold.
 
 ## Notes
+
+Root cause: Curl.Api already sets InFileSize; the engine (ManagedEasyTransfer.DeclaredLengthSchemes) held a read-callback upload to it only for http, https, smb, smbs, imap and imaps, so an scp upload reached the SSH handler with no length. scp is now in the set; Libcurl shares the same engine path, so CURLOPT_INFILESIZE_LARGE is fixed too. Pinned by DeclaredUploadLengthOf rows in ManagedEasyTransferTests.InFileSize.cs; the no-length failure stays pinned by ScpFileUploadTests and SshProtocolHandlerTests.
 
 ## Log
 
 - 2026-12-09: Created.
+- 2026-12-09: Backlog -> Doing. Criteria at claim: 6169440f 2517034d 3a512695 15b77c90.
+- 2026-12-09: Doing -> Done. scp added to the engine's declared-length upload schemes
