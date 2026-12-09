@@ -8,7 +8,7 @@ depends-on: []
 touches: [Extended/Features/OpenTelemetry/Curl.Extension.OpenTelemetry.UnitLibrary/Otlp/OtlpHttpClientSpan.cs, Extended/Features/OpenTelemetry/Curl.Extension.OpenTelemetry.UnitTests/FitnessExt186Tests.cs]
 requirement: none
 created: 2026-12-09
-completed:
+completed: 2026-12-09
 ---
 # BL-6591 — Fix fitness finding EXT-186: OTel spans for storage schemes report the wrong server.address, server.port=-1, and an abfss url.full that drops the filesystem name
 
@@ -52,3 +52,5 @@ Cause: span used url.Host/url.Port (bucket or account, port -1) and redacted abf
 ## Log
 
 - 2026-12-09: Created.
+- 2026-12-09: Backlog -> Doing. Criteria at claim: cc7983c6 f45088ff 06ae493a efc6e1b7.
+- 2026-12-09: Doing -> Done. EXT-186 fixed: server.address/port from the contacted endpoint, abfss filesystem kept in url.full
