@@ -63,31 +63,6 @@ public sealed class ConnectTunnelVerboseLinesTests
     }
 
     [TestMethod]
-    [DataRow(407, "transfer-encoding: gzip, Chunked\r\n", true, DisplayName = "a 407, chunked last in any case")]
-    [DataRow(403, "Transfer-Encoding: chunked", true, DisplayName = "a 403, no line feed")]
-    [DataRow(101, "Transfer-Encoding: chunked\r\n", true, DisplayName = "a 101 to CONNECT")]
-    [DataRow(407, "Transfer-Encoding: gzip\r\n", false, DisplayName = "not chunked")]
-    [DataRow(407, "X-Transfer-Encoding: chunked\r\n", false, DisplayName = "another field")]
-    public void ReportReplyHead_ReportsRespondedChunkedAfterANon2xxChunkedTransferEncodingLine(int statusCode, string field, bool expected)
-    {
-        // Measured (BL-1144): curl 8.21.0 writes "* CONNECT responded chunked" right after the line.
-        var events = new RecordingTransferEvents();
-        Diagnostics.Arrange("status code", statusCode);
-        Diagnostics.Arrange("field", field.TrimEnd('\r', '\n'));
-        Diagnostics.Arrange("chunked line expected", expected);
-
-        ConnectTunnelVerboseLines.ReportReplyHead(events, System.Text.Encoding.Latin1.GetBytes($"HTTP/1.1 {statusCode} X\r\n{field}"), statusCode, null);
-
-        Diagnostics.Act("transcript", string.Join(" | ", events.Transcript));
-        Diagnostics.Assert("responded chunked line present", expected, events.Transcript.Contains("* CONNECT responded chunked"));
-        CollectionAssert.AreEqual(
-            expected
-                ? new[] { $"< HTTP/1.1 {statusCode} X", "< " + field.TrimEnd('\r', '\n'), "* CONNECT responded chunked" }
-                : new[] { $"< HTTP/1.1 {statusCode} X", "< " + field.TrimEnd('\r', '\n') },
-            events.Transcript);
-    }
-
-    [TestMethod]
     [DataRow("HTTP/1.1 200 Connection established\r\nContent-Length: 5\r\n\r\n", 200, false, "* Ignoring Content-Length in CONNECT 200 response", DisplayName = "a 200, measured")]
     [DataRow("HTTP/1.1 200 Connection established\r\nTransfer-Encoding: chunked\r\n\r\n", 200, false, "* Ignoring Transfer-Encoding in CONNECT 200 response", DisplayName = "a chunked 200, measured")]
     [DataRow("HTTP/1.1 299 Fine\r\ncontent-length: 5\r\n\r\n", 299, false, "* Ignoring Content-Length in CONNECT 299 response", DisplayName = "a 299, measured")]

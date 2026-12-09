@@ -38,12 +38,14 @@ The `touches` above are the review's "Likely location" files (checked to exist) 
 
 ## Acceptance criteria
 
-- [ ] the repro's `-v` has no `CONNECT responded chunked` line.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Transfer/Networking/Curl.Networking.UnitTests/FitnessStd378Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] the repro's `-v` has no `CONNECT responded chunked` line.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Transfer/Networking/Curl.Networking.UnitTests/FitnessStd378Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+Cause: ConnectTunnelVerboseLines wrote `* CONNECT responded chunked` (BL-1144, measured on curl 8.21.0) after a non-2xx chunked Transfer-Encoding line; 8.23.0 does not. Fix: removed the line, its constant and helper. Tests: replaced the old pinning test in ConnectTunnelVerboseLinesTests with FitnessStd378Tests (no line for 407/403/101); updated the chunked-407 transcript in TcpConnectorTests.ProxyAuthVerbose. Networking fast tests green (5608). Not verified against live 8.23.0 (finding supplies its output). No ADR (ADR-1577 unused).
 
 ## Log
 
