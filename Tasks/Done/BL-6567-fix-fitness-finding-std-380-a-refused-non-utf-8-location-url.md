@@ -8,7 +8,7 @@ depends-on: []
 touches: [Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary/HttpRedirectLocation.cs, Transfer/Core/Curl.Core.UnitLibrary/RedirectFollower.cs, Transfer/Core/Curl.Core.UnitTests/FitnessStd380Tests.cs]
 requirement: none
 created: 2026-12-09
-completed:
+completed: 2026-12-09
 ---
 # BL-6567 — Fix fitness finding STD-380: a refused non-UTF-8 Location: %{url_effective} keeps the original URL and -v lacks the Issue another request line
 
@@ -38,13 +38,17 @@ The `touches` above are the review's "Likely location" files (checked to exist) 
 
 ## Acceptance criteria
 
-- [ ] the repro prints `http://caf\xe9.localhost:P2/ 3`, and `-v` has the Issue line.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Transfer/Core/Curl.Core.UnitTests/FitnessStd380Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] the repro prints `http://caf\xe9.localhost:P2/ 3`, and `-v` has the Issue line.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Transfer/Core/Curl.Core.UnitTests/FitnessStd380Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+Cause: the non-UTF-8 host refusal (and an IDN conversion failure) in `RedirectFollower.ParseRefusal` returned before the Issue line was reported and with ReachesTarget false, so `%{url_effective}` kept the original URL. Fix: both IDN-failure refusals now set ReachesTarget, and `Refusal` reports the Issue line for a ParseRefusal that reaches the target. Tests: `FitnessStd380Tests` (Core.UnitTests, 2131 pass). Not verified against a live real curl; the finding states the expected output and no existing test pinned the old behaviour. `HttpRedirectLocation.Resolve` needed no change.
 
 ## Log
 
 - 2026-12-09: Created.
+- 2026-12-09: Backlog -> Doing. Criteria at claim: 3d26bb26 8356cbfa 06ae493a efc6e1b7.
+- 2026-12-09: Doing -> Done. refused non-UTF-8 Location now moves url_effective and logs the Issue line

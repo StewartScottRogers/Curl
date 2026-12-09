@@ -454,6 +454,11 @@ public sealed class RedirectFollower(
 
         if (ParseRefusal(target, targetHoldsHeaderBytes, first.PathAsIs, out next) is { } parseRefusal)
         {
+            if (parseRefusal.ReachesTarget)
+            {
+                first.Events.ReportInfo(IssueAnotherRequestMessagePrefix + target + "'");
+            }
+
             return parseRefusal;
         }
 
@@ -492,12 +497,12 @@ public sealed class RedirectFollower(
 
         if (targetHoldsHeaderBytes && HostHoldsInvalidUtf8(target))
         {
-            return (CurlExitCode.UrlMalformat, CurlUrlRejection.IdnConversionFailed.ToCurlMessage(), false, false);
+            return (CurlExitCode.UrlMalformat, CurlUrlRejection.IdnConversionFailed.ToCurlMessage(), false, true);
         }
 
         return CurlUrl.TryParse(EncodedForFollow(target), pathAsIs, out next, out CurlUrlRejection rejection)
             ? null
-            : (CurlExitCode.UrlMalformat, RejectionText(target, rejection), false, false);
+            : (CurlExitCode.UrlMalformat, RejectionText(target, rejection), false, rejection == CurlUrlRejection.IdnConversionFailed);
     }
 
     /// <summary>
