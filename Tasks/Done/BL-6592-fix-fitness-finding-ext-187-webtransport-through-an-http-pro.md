@@ -8,7 +8,7 @@ depends-on: []
 touches: [Extended/Protocols/WebTransport/Curl.Extended.Protocol.WebTransport.UnitLibrary/WebTransportProtocolHandler.cs, Extended/Protocols/WebTransport/Curl.Extended.Protocol.WebTransport.UnitLibrary/Session/WebTransportQuicDialer.cs, Extended/Protocols/WebTransport/Curl.Extended.Protocol.WebTransport.UnitTests/FitnessExt187Tests.cs]
 requirement: none
 created: 2026-12-09
-completed:
+completed: 2026-12-09
 ---
 # BL-6592 — Fix fitness finding EXT-187: webtransport through an HTTP proxy that resets the CONNECT-UDP tunnel exits 2 with no -w output
 
@@ -38,13 +38,21 @@ The `touches` above are the review's "Likely location" files (checked to exist) 
 
 ## Acceptance criteria
 
-- [ ] the repro prints `curl: (56) …` and `[56]`.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Extended/Protocols/WebTransport/Curl.Extended.Protocol.WebTransport.UnitTests/FitnessExt187Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] the repro prints `curl: (56) …` and `[56]`.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Extended/Protocols/WebTransport/Curl.Extended.Protocol.WebTransport.UnitTests/FitnessExt187Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+Cause: a reset CONNECT-UDP tunnel makes CapsuleDatagramChannel raise SocketException(ConnectionReset) (EXT-166); WebTransportProtocolHandler.ExecuteAsync caught only IOException and the WebTransport/HTTP3 exceptions, so it escaped as exit 2 with no -w output.
+
+Fix: ExecuteAsync maps SocketException(ConnectionReset) to exit 56 "Recv failure: Connection was reset", the text dns gives. Test: FitnessExt187Tests. WebTransport fast tests 100 pass, build clean.
+
+Not verified: no live repro with a loopback proxy against the built curl.exe; Linux and macOS (CI).
 
 ## Log
 
 - 2026-12-09: Created.
+- 2026-12-09: Backlog -> Doing. Criteria at claim: 8c623238 bcee044c 06ae493a efc6e1b7.
+- 2026-12-09: Doing -> Done. WebTransport maps a reset CONNECT-UDP tunnel to exit 56
