@@ -51,6 +51,16 @@ public sealed class ExtensionCommandLineOptionTests
     }
 
     [TestMethod]
+    public async Task RunAsync_PinnedPublicKeysAndProxyTrust_ReachTheExtensionsAsTheTransfersTlsTrust()
+    {
+        string caFile = typeof(ExtensionCommandLineOptionTests).Assembly.Location;
+        int exitCode = await RunAsync(["--pinnedpubkey", "sha256//AAAA", "--proxy-insecure", "--proxy-cacert", caFile, "--proxy-capath", "pdir", "--proxy-pinnedpubkey", "sha256//BBBB", "file:///x"], _ => null);
+
+        Assert.AreEqual(0, exitCode);
+        Assert.AreEqual(new ExtensionTlsTrust(PinnedPublicKey: "sha256//AAAA", ProxyInsecure: true, ProxyCaCertificateFile: caFile, ProxyCaCertificateDirectory: "pdir", ProxyPinnedPublicKey: "sha256//BBBB"), transferValues!.TlsTrust);
+    }
+
+    [TestMethod]
     public async Task RunAsync_CertAndProxyCert_ReachTheExtensionsAsTheTransfersClientCertificatesWithoutPassPhrases()
     {
         int exitCode = await RunAsync(["--cert", "c.pem:secret", "--cert-type", "PEM", "--key", "k.key", "--proxy-cert", "p.p12:other", "--proxy-cert-type", "P12", "--proxy-key", "pk.key", "file:///x"], _ => null);
