@@ -8,7 +8,7 @@ depends-on: []
 touches: [Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary/HttpContinueWaitConnection.cs, Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary/HttpProtocolHandler.AuthorizationRetry.cs, Original/Protocols/Http/Curl.Original.Protocol.Http.UnitTests/FitnessStd382Tests.cs]
 requirement: none
 created: 2026-12-09
-completed:
+completed: 2026-12-09
 ---
 # BL-6569 — Fix fitness finding STD-382: --anyauth -T - when the server reads the whole body before its 401: the port stops at the 401 with exit 0
 
@@ -40,13 +40,23 @@ The `touches` above are the review's "Likely location" files (checked to exist) 
 
 ## Acceptance criteria
 
-- [ ] on Linux the repro exits 65 with `seek callback returned error 2`; on Windows it matches System32 curl, unless an ADR records one behaviour for both.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Original/Protocols/Http/Curl.Original.Protocol.Http.UnitTests/FitnessStd382Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] on Linux the repro exits 65 with `seek callback returned error 2`; on Windows it matches System32 curl, unless an ADR records one behaviour for both.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Original/Protocols/Http/Curl.Original.Protocol.Http.UnitTests/FitnessStd382Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+**Cause.** `MayRetry` refused any 401 retry of a read stdin body (ADR-0034), so Curl stopped at the 401 with exit 0.
+
+**Fix (ADR-1579).** A stdin stream that implements `IRewindableUpload` may be retried. `RewindForResend` now returns the failure: `seek callback returned error 2` (exit 65, before connecting) when the stream was read and `CanRewind` is false (a pipe off Windows), as curl 8.23.0 on Linux; when `CanRewind` is true (Windows) the retry goes on from where stdin is, an empty chunked body, as System32 curl. Streams without `IRewindableUpload` keep the 401 result.
+
+**Tests.** `FitnessStd382Tests` (2 tests, platform-neutral). The old second test of `FitnessStd333Tests` pinned the 401-without-retry result and was replaced by them. Http.UnitTests: 3093 passed, 0 failed; build clean.
+
+**Not verified.** No live run against real curl or a mock server; expected output is the finding's. Stdin redirected from a file off Windows is not truly rewound (curl would resend the whole file). Coverage and Curl.Console/Conformance tests not run.
 
 ## Log
 
 - 2026-12-09: Created.
+- 2026-12-09: Backlog -> Doing. Criteria at claim: 1afca8b9 87f45b56 06ae493a efc6e1b7.
+- 2026-12-09: Doing -> Done. An --anyauth stdin upload read before the 401 now fails exit 65 (pipe off Windows) or retries from where stdin is (Windows), as curl 8.23.0 (STD-382)

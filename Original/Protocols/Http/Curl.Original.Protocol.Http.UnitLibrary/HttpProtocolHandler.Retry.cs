@@ -27,20 +27,20 @@ public sealed partial class HttpProtocolHandler
         bool bodyUnread = !upload.StreamReadBegun;
         if (NtlmType1SentAgain(plan, head, bodyUnread) is { } restarted)
         {
-            RewindForResend(plan, upload);
-            return restarted.DowngradedAfter(head).FailingUploadRewind(upload.RewindFailure);
+            string? rewindFailure = RewindForResend(plan, upload);
+            return restarted.DowngradedAfter(head).FailingUploadRewind(rewindFailure);
         }
 
         if (await RetryProxyAuthorizationAsync(plan, head, bodyUnread, cancellationToken).ConfigureAwait(false) is { } proxyAuthorization)
         {
-            RewindForResend(plan, upload);
-            return plan.WithProxyAuthorization(proxyAuthorization, KeptAuthorizationForProxyRetry(plan)).DowngradedAfter(head).FailingUploadRewind(upload.RewindFailure);
+            string? rewindFailure = RewindForResend(plan, upload);
+            return plan.WithProxyAuthorization(proxyAuthorization, KeptAuthorizationForProxyRetry(plan)).DowngradedAfter(head).FailingUploadRewind(rewindFailure);
         }
 
         if (await RetryWithAuthorizationAsync(plan, head, bodyUnread, cancellationToken).ConfigureAwait(false) is { } authorized)
         {
-            RewindForResend(plan, upload);
-            return authorized.DowngradedAfter(head).FailingUploadRewind(upload.RewindFailure);
+            string? rewindFailure = RewindForResend(plan, upload);
+            return authorized.DowngradedAfter(head).FailingUploadRewind(rewindFailure);
         }
 
         if (plan.ProbedFraming is not null && head.StatusLine.StatusCode / 100 == 2)
@@ -76,14 +76,20 @@ public sealed partial class HttpProtocolHandler
     /// failed rewind in <see cref="HttpRequestBodyWriter.RewindFailure" />. Any other stream that
     /// cannot seek reaches here only on its way to an HTTP/1.0 server
     /// (<see cref="MayRetry" />), and is left as it is, as that retry fails before sending it
-    /// (<see cref="ThrowIfChunkedResendToHttp10" />); a body of bytes needs nothing.
+    /// (<see cref="ThrowIfChunkedResendToHttp10" />); a body of bytes needs nothing. Gives the
+    /// message the rewind failed with: the rewinder's own, or <see cref="HttpTransferMessages.UploadSeekFailed" />
+    /// for a stream that was read and says curl could not rewind it (<see cref="IRewindableUpload" />,
+    /// stdin through a pipe off Windows), so the retry fails with exit 65 before it connects
+    /// (ADR-1579); <see langword="null" /> otherwise.
     /// </summary>
-    private static void RewindForResend(HttpRequestPlan plan, HttpRequestBodyWriter upload)
+    private static string? RewindForResend(HttpRequestPlan plan, HttpRequestBodyWriter upload)
     {
         if (plan.Framing.Body is StreamBody stream)
         {
             upload.Rewound(stream);
         }
+
+        return upload.RewindFailure ?? (upload.StreamReadBegun && CannotRewind(plan.Framing.Body) ? HttpTransferMessages.UploadSeekFailed : null);
     }
 
     /// <summary>
@@ -138,11 +144,13 @@ public sealed partial class HttpProtocolHandler
     /// (<paramref name="bodyUnread" />), as a body held for <c>100 Continue</c> is when the 401
     /// comes, so the resend sends it from its start with nothing to rewind (curl 8.23.0, measured,
     /// fitness finding STD-333, BL-6487), or the response came from an HTTP/1.0 server, when the
-    /// retry fails on its new connection (<see cref="ThrowIfChunkedResendToHttp10" />).
+    /// retry fails on its new connection (<see cref="ThrowIfChunkedResendToHttp10" />), or it is an
+    /// <see cref="IRewindableUpload" />, which curl rewinds when it can (Windows: the retry goes on
+    /// from where stdin is) and otherwise fails with exit 65 (ADR-1579).
     /// </summary>
     private static bool MayRetry(HttpRequestPlan plan, HttpResponseHead head, int statusCode, bool bodyUnread) =>
         head.StatusLine.StatusCode == statusCode
-            && (bodyUnread || plan.Framing.Body is not StreamBody stream || CanResend(stream.Content) || ResendsChunkedToHttp10(plan, head));
+            && (bodyUnread || plan.Framing.Body is not StreamBody stream || CanResend(stream.Content) || stream.Content is IRewindableUpload || ResendsChunkedToHttp10(plan, head));
 
     /// <summary>
     /// Tells whether answering <paramref name="head" /> would resend a body curl chunks for its

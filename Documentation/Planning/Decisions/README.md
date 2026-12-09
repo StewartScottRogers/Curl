@@ -1616,3 +1616,4 @@ Each option and the specific reason it lost.
 | [1574](ADR-1574-windows-fails-a-j-name-holding-a-non-utf-8-byte-as-curl-8-23-0-does.md) | Windows fails a -J name holding a non-UTF-8 byte as curl 8.23.0 does (STD-381, BL-6568) | Accepted | 2026-12-09 |
 | [1587](ADR-1587-a-storage-scheme-span-names-the-server-contacted-and-keeps-an-abfss-filesystem-name.md) | A storage scheme's OTel span names the server contacted and keeps an abfss filesystem name (EXT-186, BL-6591) | Accepted | 2026-12-09 |
 | [1588](ADR-1588-an-imap-upload-with-a-custom-request-stores-the-message-where-curl-times-out.md) | An IMAP upload with a custom request stores the message, where curl times out (STD-388, BL-6580) | Accepted | 2026-12-09 |
+| [1579](ADR-1579-an-anyauth-stdin-upload-already-read-at-the-401-follows-the-platforms-seek-of-stdin.md) | An --anyauth stdin upload already read at the 401 follows the platform's seek of stdin (STD-382, BL-6569) | Accepted | 2026-12-09 |
