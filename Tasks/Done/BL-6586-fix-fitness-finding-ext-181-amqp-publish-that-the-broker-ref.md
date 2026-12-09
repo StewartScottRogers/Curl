@@ -8,7 +8,7 @@ depends-on: []
 touches: [Extended/Protocols/Amqp0/Curl.Extended.Protocol.Amqp0.UnitLibrary/Client/Amqp0ClientFlow.cs, Extended/Protocols/Amqp0/Curl.Extended.Protocol.Amqp0.UnitTests/FitnessExt181Tests.cs]
 requirement: none
 created: 2026-12-09
-completed:
+completed: 2026-12-09
 ---
 # BL-6586 — Fix fitness finding EXT-181: amqp:// publish that the broker refuses exits 0 and the message is lost
 
@@ -56,3 +56,4 @@ Not verified: against a real RabbitMQ (no broker here); coverage and quality scr
 
 - 2026-12-09: Created.
 - 2026-12-09: Backlog -> Doing. Criteria at claim: 244b1276 a8bfe47c 06ae493a efc6e1b7.
+- 2026-12-09: Doing -> Done. amqp0 publish now runs in confirm mode; basic.nack ends with exit 55 (ADR-1561); unit and conformance tests green
