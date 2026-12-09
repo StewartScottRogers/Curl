@@ -26,6 +26,9 @@ internal static class StompRun
     /// <summary>The DISCONNECT frame curl sends after a SEND.</summary>
     public const string Disconnect = "DISCONNECT\nreceipt:disconnect\n\n\0";
 
+    /// <summary>The RECEIPT frame answering curl's SEND (ADR-1561).</summary>
+    public const string SendReceipt = "RECEIPT\nreceipt-id:send\n\n\0";
+
     /// <summary>The RECEIPT frame answering curl's DISCONNECT.</summary>
     public const string Receipt = "RECEIPT\nreceipt-id:disconnect\n\n\0";
 
@@ -50,7 +53,7 @@ internal static class StompRun
     /// <param name="receipt">The server's answer to DISCONNECT, or none to close without one.</param>
     /// <returns>The script.</returns>
     public static ScriptStep[] PublishAnswered(string? receipt = Receipt) =>
-        [ScriptStep.ReceiveUntil("\0"), ScriptStep.Send(Connected), ScriptStep.ReceiveUntil(Disconnect), .. receipt is null ? Array.Empty<ScriptStep>() : [ScriptStep.Send(receipt)]];
+        [ScriptStep.ReceiveUntil("\0"), ScriptStep.Send(Connected), ScriptStep.ReceiveUntil("\0"), ScriptStep.Send(SendReceipt), ScriptStep.ReceiveUntil(Disconnect), .. receipt is null ? Array.Empty<ScriptStep>() : [ScriptStep.Send(receipt)]];
 
     /// <summary>Runs curl with <paramref name="arguments" /> against <paramref name="steps" /> over plain TCP.</summary>
     /// <param name="steps">The server's script.</param>

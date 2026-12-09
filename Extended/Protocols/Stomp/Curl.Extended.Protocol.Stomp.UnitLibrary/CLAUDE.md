@@ -10,7 +10,7 @@ is registered by one line in `ExtensionCatalogue.cs` and described in `Extension
   `ProtocolHandlerServices.Connector`.
 - `StompProtocolHandler` serves `stomp://` (port 61613) and `stomps://` (port 61614, TLS); the URL path is the
   destination, and `--user` gives `CONNECT`'s `login` and `passcode`.
-- `StompClientFlow` runs `CONNECT`/`CONNECTED`, then `SEND` and a receipted `DISCONNECT` with a body, or `SUBSCRIBE`
+- `StompClientFlow` runs `CONNECT`/`CONNECTED`, then a receipted `SEND` (ADR-1561) and a receipted `DISCONNECT` with a body, or `SUBSCRIBE`
   and each `MESSAGE` body to the output until the server closes. `StompClientMessages` holds the error texts and
   `StompClientException` carries the exit code.
 

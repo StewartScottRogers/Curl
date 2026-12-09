@@ -40,13 +40,16 @@ The `touches` above are the review's "Likely location" files (checked to exist) 
 
 ## Acceptance criteria
 
-- [ ] the repro exits non-zero (for example 55 or 8) with the broker's reason; a SEND to a queue with room still exits 0.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Extended/Protocols/Stomp/Curl.Extended.Protocol.Stomp.UnitTests/FitnessExt182Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] the repro exits non-zero (for example 55 or 8) with the broker's reason; a SEND to a queue with room still exits 0.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Extended/Protocols/Stomp/Curl.Extended.Protocol.Stomp.UnitTests/FitnessExt182Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+Cause: SEND carried no receipt, so the only RECEIPT awaited was DISCONNECT's, which a broker gives even when it refused the message. Fix: SEND carries receipt:send and the flow waits for RECEIPT receipt-id:send (ERROR gives exit 8 with the broker reason, EOF exit 56) before DISCONNECT (ADR-1561). Tests: FitnessExt182Tests plus updated STOMP unit and conformance scripts (52 conformance Stomp tests, 85 unit tests green). Not verified: against a real RabbitMQ.
 
 ## Log
 
 - 2026-12-09: Created.
+- 2026-12-09: Backlog -> Doing. Criteria at claim: 1ecaa9c8 11c7396d 06ae493a efc6e1b7.

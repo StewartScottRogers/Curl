@@ -5,7 +5,7 @@ namespace Curl.Extended.Protocol.Stomp.Client;
 
 /// <summary>
 /// The STOMP 1.2 exchange over any byte transport (ADR-1059): <c>CONNECT</c> and <c>CONNECTED</c>, then with a body
-/// <c>SEND</c> and a <c>DISCONNECT</c> whose <c>RECEIPT</c> confirms the server processed it, otherwise
+/// <c>SEND</c> (asking for a <c>RECEIPT</c>, so a message the broker refuses ends the transfer with exit 8) and a <c>DISCONNECT</c> whose <c>RECEIPT</c> confirms the server processed it, otherwise
 /// <c>SUBSCRIBE</c> and each <c>MESSAGE</c> body written to the output until the server closes the connection.
 /// An <c>ERROR</c> frame answering CONNECT ends the transfer with exit 67 (ADR-1251); any other <c>ERROR</c> frame, or any frame the exchange does not expect, with exit 8.
 /// </summary>
@@ -13,6 +13,9 @@ internal sealed class StompClientFlow(IConnection transport, Stream output, ITra
 {
     /// <summary>The <c>id</c> of the one subscription the flow makes.</summary>
     internal const string SubscriptionIdentifier = "0";
+
+    /// <summary>The <c>receipt</c> the flow asks for on <c>SEND</c>, so the broker confirms or refuses the message before the flow goes on (ADR-1561).</summary>
+    internal const string SendReceipt = "send";
 
     /// <summary>The <c>receipt</c> the flow asks for on <c>DISCONNECT</c>.</summary>
     internal const string DisconnectReceipt = "disconnect";
@@ -35,8 +38,9 @@ internal sealed class StompClientFlow(IConnection transport, Stream output, ITra
         if (body is { } data)
         {
             await SendAsync(SendFrame(destination, data, contentType)).ConfigureAwait(false);
+            await ReceiveReceiptAsync(SendReceipt).ConfigureAwait(false);
             await SendAsync(new StompFrame("DISCONNECT", [new("receipt", DisconnectReceipt)], [])).ConfigureAwait(false);
-            await ReceiveReceiptAsync().ConfigureAwait(false);
+            await ReceiveReceiptAsync(DisconnectReceipt).ConfigureAwait(false);
             return;
         }
 
@@ -49,7 +53,7 @@ internal sealed class StompClientFlow(IConnection transport, Stream output, ITra
 
     /// <summary>Gives the <c>SEND</c> frame for <paramref name="body"/>, with its <c>content-length</c> so the body may hold NUL, and its <c>content-type</c>.</summary>
     internal static StompFrame SendFrame(string destination, ReadOnlyMemory<byte> body, string contentType = SendContentType) =>
-        new("SEND", [new("destination", destination), new("content-length", body.Length.ToString(System.Globalization.CultureInfo.InvariantCulture)), new("content-type", contentType)], body.ToArray());
+        new("SEND", [new("destination", destination), new("content-length", body.Length.ToString(System.Globalization.CultureInfo.InvariantCulture)), new("content-type", contentType), new("receipt", SendReceipt)], body.ToArray());
 
     private async ValueTask SendAsync(StompFrame frame)
     {
@@ -87,10 +91,10 @@ internal sealed class StompClientFlow(IConnection transport, Stream output, ITra
         return frame.Command == expectedCommand ? frame : throw Unexpected(frame, errorFrameExitCode);
     }
 
-    private async ValueTask ReceiveReceiptAsync()
+    private async ValueTask ReceiveReceiptAsync(string receiptIdentifier)
     {
         StompFrame receipt = await ReceiveAsync("RECEIPT").ConfigureAwait(false);
-        if (receipt.HeaderValue("receipt-id") != DisconnectReceipt)
+        if (receipt.HeaderValue("receipt-id") != receiptIdentifier)
         {
             throw Unexpected(receipt, CurlExitCode.WeirdServerReply);
         }

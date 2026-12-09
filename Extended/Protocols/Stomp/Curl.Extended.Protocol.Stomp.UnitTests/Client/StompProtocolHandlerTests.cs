@@ -11,18 +11,20 @@ public sealed class StompProtocolHandlerTests
 {
     private const string Connected = "CONNECTED\nversion:1.2\n\n\0";
 
+    private const string SendReceipt = "RECEIPT\nreceipt-id:send\n\n\0";
+
     private const string ConnectFrame = "CONNECT\naccept-version:1.2\nhost:/\nheart-beat:0,0\n\n\0";
 
     [TestMethod]
     public async Task ExecuteAsync_Body_SendsConnectSendAndDisconnectAndWaitsForTheReceipt()
     {
-        ScriptedStompConnection connection = ScriptedStompConnection.Replaying(Connected, "RECEIPT\nreceipt-id:disconnect\n\n\0");
+        ScriptedStompConnection connection = ScriptedStompConnection.Replaying(Connected, SendReceipt, "RECEIPT\nreceipt-id:disconnect\n\n\0");
 
         TransferResult result = await ExecuteAsync(connection, "stomp://broker/queue/a", new MemoryStream(), "hi");
 
         Assert.AreEqual(CurlExitCode.Ok, result.ExitCode);
         CollectionAssert.AreEqual(
-            new[] { ConnectFrame, "SEND\ndestination:/queue/a\ncontent-length:2\ncontent-type:application/octet-stream\n\nhi\0", "DISCONNECT\nreceipt:disconnect\n\n\0" },
+            new[] { ConnectFrame, "SEND\ndestination:/queue/a\ncontent-length:2\ncontent-type:application/octet-stream\nreceipt:send\n\nhi\0", "DISCONNECT\nreceipt:disconnect\n\n\0" },
             connection.WrittenText.ToArray());
         Assert.IsTrue(connection.IsDisposed);
     }
@@ -30,7 +32,7 @@ public sealed class StompProtocolHandlerTests
     [TestMethod]
     public async Task ExecuteAsync_ContentTypeHeader_ReplacesTheDefaultAndAppearsOnce()
     {
-        ScriptedStompConnection connection = ScriptedStompConnection.Replaying(Connected, "RECEIPT\nreceipt-id:disconnect\n\n\0");
+        ScriptedStompConnection connection = ScriptedStompConnection.Replaying(Connected, SendReceipt, "RECEIPT\nreceipt-id:disconnect\n\n\0");
         TransferContext context = new()
         {
             Url = CurlUrl.Parse("stomp://broker/queue/a"),
@@ -43,7 +45,7 @@ public sealed class StompProtocolHandlerTests
 
         Assert.AreEqual(CurlExitCode.Ok, result.ExitCode);
         string send = connection.WrittenText.Single(frame => frame.StartsWith("SEND", StringComparison.Ordinal));
-        Assert.AreEqual("SEND\ndestination:/queue/a\ncontent-length:2\ncontent-type:text/plain\n\nhi\0", send);
+        Assert.AreEqual("SEND\ndestination:/queue/a\ncontent-length:2\ncontent-type:text/plain\nreceipt:send\n\nhi\0", send);
     }
 
     [TestMethod]
@@ -230,7 +232,7 @@ public sealed class StompProtocolHandlerTests
     [DataRow("ERROR\n\n\0", "STOMP server sent ERROR: ")]
     public async Task ExecuteAsync_DisconnectNotReceipted_EndsWithWeirdServerReply(string reply, string message)
     {
-        TransferResult result = await ExecuteAsync(ScriptedStompConnection.Replaying(Connected, reply), "stomp://broker/q", new MemoryStream(), "hi");
+        TransferResult result = await ExecuteAsync(ScriptedStompConnection.Replaying(Connected, SendReceipt, reply), "stomp://broker/q", new MemoryStream(), "hi");
 
         Assert.AreEqual(CurlExitCode.WeirdServerReply, result.ExitCode);
         Assert.AreEqual(message, result.ErrorMessage);
