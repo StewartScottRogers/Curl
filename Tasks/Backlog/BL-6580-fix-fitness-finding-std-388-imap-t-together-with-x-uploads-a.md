@@ -39,12 +39,14 @@ The `touches` above are the review's "Likely location" files (checked to exist) 
 
 ## Acceptance criteria
 
-- [ ] an ADR records the deviation; or, if the port is made to match, the repro exits 28 with `up=0` and the count does not change.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Original/Protocols/Imap/Curl.Original.Protocol.Imap.UnitTests/FitnessStd388Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] an ADR records the deviation; or, if the port is made to match, the repro exits 28 with `up=0` and the count does not change.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Original/Protocols/Imap/Curl.Original.Protocol.Imap.UnitTests/FitnessStd388Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+Decided to keep the existing behaviour (the upload ignores -X and stores the message) and recorded the deviation in ADR-1588. No product code changed; FitnessStd388Tests pins -X FOO and -X APPEND. The old Gap report is a dated review and was left as written. Not verified against live curl or Dovecot (the finding's measurements were taken as given).
 
 ## Log
 
