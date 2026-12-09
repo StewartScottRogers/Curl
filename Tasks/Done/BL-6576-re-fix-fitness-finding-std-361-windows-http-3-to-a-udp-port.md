@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Networking/Curl.Networking.UnitLibrary/QuicDialer.cs, Transfer/Networking/Curl.Networking.UnitTests/FitnessStd361Tests.cs]
 requirement: none
 created: 2026-12-09
-completed:
+completed: 2026-12-09
 ---
 # BL-6576 — Re-fix fitness finding STD-361: Windows HTTP/3 to a UDP port with nothing listening exits 56; curl exits 7
 
@@ -57,3 +57,6 @@ Does not reproduce as a defect; no code change. Re-measured on Windows with the 
 - 2026-12-09: Backlog -> Doing. Criteria at claim: e27b4027 4df68d3e 06ae493a efc6e1b7.
 - 2026-12-09: Doing -> Blocked. Finding does not reproduce: ngtcp2 curl on Windows also exits 56 (errno=10054); criterion contradicts measured curl, needs Stewart to reject STD-361's Windows part
 - 2026-12-09: Blocked -> Doing. Criteria at claim: e27b4027 4df68d3e 06ae493a efc6e1b7.
+- 2026-12-09: Doing -> Backlog. Criteria rewritten by the coordinator's decision to keep exit 56 on Windows
+- 2026-12-09: Backlog -> Doing. Criteria at claim: 9d35e400 4df68d3e 06ae493a efc6e1b7.
+- 2026-12-09: Doing -> Done. Kept exit 56 on Windows: measured Windows HTTP/3 curl prints the same; exit 7 is the Linux answer, already matched (ADR-0144)
