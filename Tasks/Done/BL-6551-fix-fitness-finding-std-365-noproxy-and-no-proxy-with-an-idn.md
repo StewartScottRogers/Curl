@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Core/Curl.Core.UnitLibrary/NoProxyMatcher.cs, Transfer/Core/Curl.Core.UnitLibrary/ProxySelector.cs, Transfer/Core/Curl.Core.UnitTests/FitnessStd365Tests.cs]
 requirement: none
 created: 2026-12-09
-completed:
+completed: 2026-12-09
 ---
 # BL-6551 — Fix fitness finding STD-365: --noproxy and NO_PROXY with an IDN host match the Unicode name; curl matches the punycode name
 
@@ -54,3 +54,4 @@ Cause: ProxySelector.HostName matched the Unicode host (CurlUrl.Host); curl matc
 
 - 2026-12-09: Created.
 - 2026-12-09: Backlog -> Doing. Criteria at claim: 7f698d98 2c71a34a 06ae493a efc6e1b7.
+- 2026-12-09: Doing -> Done. Matched against punycode host; unit tests added
