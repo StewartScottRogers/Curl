@@ -43,9 +43,19 @@ public sealed partial class TcpConnector
             return (null, false, unreadable);
         }
 
-        return reply.LeavesConnectionReusable
-            ? await DiscardRejectedBodyAsync(connection, reply, answer, tunnel.Target.Events, cancellationToken).ConfigureAwait(false)
-            : (answer, false, null);
+        if (reply.LeavesConnectionReusable)
+        {
+            return await DiscardRejectedBodyAsync(connection, reply, answer, tunnel.Target.Events, cancellationToken).ConfigureAwait(false);
+        }
+
+        // The closing proxy's body is ignored too: curl 8.23.0 says so before "Connect me again
+        // please" (measured, STD-377).
+        if (!reply.IsChunked)
+        {
+            ConnectTunnelVerboseLines.ReportIgnoredBody(tunnel.Target.Events, reply.ContentLength);
+        }
+
+        return (answer, false, null);
     }
 
     /// <summary>

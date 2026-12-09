@@ -116,7 +116,7 @@ public sealed partial class TcpConnector
                 new ConnectTimings(started, nameResolved, null, null)).ConfigureAwait(false);
             if (result is not null)
             {
-                return WithTimingsWhenFailedWithout(result, new ConnectTimings(started, nameResolved, timeProvider.GetTimestamp(), null));
+                return WithTimingsWhenFailedWithout(result, new ConnectTimings(started, nameResolved, timeProvider.GetTimestamp(), null)).WithReconnectCount(reconnects);
             }
 
             target.Events.ReportInfo(ConnectTunnelVerboseLines.ConnectAgain);

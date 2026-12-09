@@ -713,7 +713,8 @@ public sealed class PoolingConnector : IConnector, IAsyncDisposable
             mappedPort: entry.MappedPort,
             connectReplyHeadersStored: connect.ConnectReplyHeadersStored,
             proxyConnectHeaderBytes: connect.ProxyConnectHeaderBytes,
-            lastSocketError: connect.LastSocketError);
+            lastSocketError: connect.LastSocketError)
+            .WithReconnectCount(connect.ReconnectCount);
     }
 
     // Prior knowledge says HTTP/2 only of a cleartext connection straight to the origin: curl ignores it for a
