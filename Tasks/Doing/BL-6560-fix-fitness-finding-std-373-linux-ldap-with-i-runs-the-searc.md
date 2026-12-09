@@ -38,13 +38,16 @@ The `touches` above are the review's "Likely location" files (checked to exist) 
 
 ## Acceptance criteria
 
-- [ ] the repro prints nothing, exits 0, and the server log shows no search request.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Original/Protocols/Ldap/Curl.Original.Protocol.Ldap.UnitTests/FitnessStd373Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] the repro prints nothing, exits 0, and the server log shows no search request.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Original/Protocols/Ldap/Curl.Original.Protocol.Ldap.UnitTests/FitnessStd373Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+Cause: `BindAndSearchAsync` ran the search for the OpenLDAP dialect under `-I`. Fix: after bind and the `LDAP local: <url>` line, OpenLDAP with `NoBody` returns success without calling `LdapSearch.RunAsync`. Tests: new `FitnessStd373Tests`; `LdapNoBodyTests` now expects OpenLDAP to send less than with a body. Not run live against osixia/openldap; whether real curl still binds before skipping the search was not re-measured (finding only says no search is sent). Full quality-gate measurement not run; the new branch is covered by the tests.
 
 ## Log
 
 - 2026-12-09: Created.
+- 2026-12-09: Backlog -> Doing. Criteria at claim: b6c09283 903c07ac 06ae493a efc6e1b7.

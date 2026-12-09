@@ -22,7 +22,7 @@ public sealed class LdapNoBodyTests
     [TestMethod]
     [DataRow(LdapDialect.WinLdap)]
     [DataRow(LdapDialect.OpenLdap)]
-    public async Task ExecuteAsync_NoBodyWithTwoEntries_WritesNothingButStillSearches(LdapDialect dialect)
+    public async Task ExecuteAsync_NoBodyWithTwoEntries_WritesNothingAndSearchesOnlyOnWinLdap(LdapDialect dialect)
     {
         (TransferResult result, byte[] output, int sentLength) = await RunAsync(dialect, noBody: true);
         (_, _, int sentWithBody) = await RunAsync(dialect, noBody: false);
@@ -30,7 +30,14 @@ public sealed class LdapNoBodyTests
         Assert.AreEqual(0, output.Length);
         Assert.AreEqual(dialect == LdapDialect.WinLdap ? CurlExitCode.WeirdServerReply : CurlExitCode.Ok, result.ExitCode);
         Assert.IsTrue(sentLength > 0);
-        Assert.AreEqual(sentWithBody, sentLength, "The bind and SearchRequest are sent as without -I.");
+        if (dialect == LdapDialect.WinLdap)
+        {
+            Assert.AreEqual(sentWithBody, sentLength, "The bind and SearchRequest are sent as without -I.");
+        }
+        else
+        {
+            Assert.IsLessThan(sentWithBody, sentLength, "OpenLDAP -I binds but sends no SearchRequest (STD-373).");
+        }
     }
 
     [TestMethod]

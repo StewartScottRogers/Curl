@@ -413,6 +413,11 @@ public sealed class LdapProtocolHandler(IConnector connector, LdapDialect dialec
                 context.Events.ReportInfo(LdapVerboseLines.Url(context.Url));
             }
 
+            if (dialect == LdapDialect.OpenLdap && context.NoBody)
+            {
+                return TransferResult.Success(0);
+            }
+
             TransferResult searched = await LdapSearch.RunAsync(dialect, exchange, search, context).ConfigureAwait(false);
             return dialect == LdapDialect.WinLdap && context.NoBody && searched.ExitCode == CurlExitCode.Ok
                 ? TransferResult.Failure(CurlExitCode.WeirdServerReply, WeirdServerReply)
