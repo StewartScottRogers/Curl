@@ -48,8 +48,9 @@ public static class StorageDownloadVerification
     /// <param name="declared">The hashes the service declared; disposed here.</param>
     /// <param name="reportDownloaded">Told the bytes received so far after each read.</param>
     /// <param name="cancellationToken">Cancels the copy.</param>
+    /// <param name="spoolDirectory">The folder that holds the temporary file; the system temporary folder when <see langword="null"/>.</param>
     /// <returns>The bytes written to <paramref name="output"/>, and the source of the first hash the body contradicts, or <see langword="null"/> when none.</returns>
-    public static async Task<(long Copied, string? Contradicted)> CopyAsync(Stream source, Stream output, List<DeclaredContentDigest> declared, Action<long> reportDownloaded, CancellationToken cancellationToken)
+    public static async Task<(long Copied, string? Contradicted)> CopyAsync(Stream source, Stream output, List<DeclaredContentDigest> declared, Action<long> reportDownloaded, CancellationToken cancellationToken, string? spoolDirectory = null)
     {
         try
         {
@@ -58,7 +59,7 @@ public static class StorageDownloadVerification
                 return (await CopyThroughAsync(source, output, null, reportDownloaded, cancellationToken), null);
             }
 
-            await using FileStream spool = new(Path.Combine(Path.GetTempPath(), "curl-download-" + Guid.NewGuid().ToString("N") + ".tmp"), FileMode.CreateNew, FileAccess.ReadWrite, FileShare.None, BlockSize, FileOptions.DeleteOnClose | FileOptions.Asynchronous);
+            await using FileStream spool = new(Path.Combine(spoolDirectory ?? Path.GetTempPath(), "curl-download-" + Guid.NewGuid().ToString("N") + ".tmp"), FileMode.CreateNew, FileAccess.ReadWrite, FileShare.None, BlockSize, FileOptions.DeleteOnClose | FileOptions.Asynchronous);
             long received = await CopyThroughAsync(source, spool, declared, reportDownloaded, cancellationToken);
             string? contradicted = declared.FirstOrDefault(digest => !digest.Matches())?.Source;
             if (contradicted is not null)

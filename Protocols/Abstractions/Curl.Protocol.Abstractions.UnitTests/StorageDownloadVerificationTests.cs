@@ -74,8 +74,7 @@ public sealed class StorageDownloadVerificationTests
     [TestMethod]
     public async Task CopyAsync_EveryDeclaredHashMatches_WritesTheBytesAndLeavesNoTemporaryFile()
     {
-        string spoolName = "curl-download-*.tmp";
-        int before = Directory.GetFiles(Path.GetTempPath(), spoolName).Length;
+        string spoolDirectory = Directory.CreateTempSubdirectory("curl-spool-").FullName;
         MemoryStream output = new();
         List<DeclaredContentDigest> declared = StorageDownloadVerification.DeclaredBy(name => name == "Content-MD5" ? Convert.ToBase64String(MD5.HashData(CheckString)) : null, etagIsMd5: false);
 
@@ -84,7 +83,8 @@ public sealed class StorageDownloadVerificationTests
         Assert.AreEqual(9, copied);
         Assert.IsNull(contradicted);
         CollectionAssert.AreEqual(CheckString, output.ToArray());
-        Assert.AreEqual(before, Directory.GetFiles(Path.GetTempPath(), spoolName).Length);
+        Assert.AreEqual(0, Directory.GetFiles(spoolDirectory).Length);
+        Directory.Delete(spoolDirectory);
     }
 
     [TestMethod]

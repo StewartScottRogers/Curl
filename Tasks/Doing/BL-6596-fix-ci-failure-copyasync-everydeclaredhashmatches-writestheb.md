@@ -30,3 +30,7 @@ CI run 48314584338 (commit `9a6558bfcf`, job `Build and test (macos-latest)`) fa
 ## Log
 
 - 2026-12-09: Created.
+
+## Notes
+Cause: the test counted curl-download-*.tmp files in the shared system temp folder, which parallel tests also write to. Fix: StorageDownloadVerification.CopyAsync takes an optional spoolDirectory (default: system temp); the test uses its own directory. Callers (S3, GCS, Azure) unchanged. Not verified on macOS.
+- 2026-12-09: Backlog -> Doing. Criteria at claim: 93ecffe9 6439ee4f.
