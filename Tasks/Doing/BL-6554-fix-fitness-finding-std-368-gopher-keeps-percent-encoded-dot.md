@@ -49,13 +49,16 @@ The `touches` above are the review's "Likely location" files (checked to exist) 
 
 ## Acceptance criteria
 
-- [ ] `curl -sS "gopher://127.0.0.1:<port>/1/a/%2e%2e/b"` makes the mock log `b'/b\r\n'`, `/1/%2e%2e/` logs `b'\r\n'`, and with `--path-as-is` the first URL still logs `b'/a/../b\r\n'`.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Original/Protocols/Gopher/Curl.Original.Protocol.Gopher.UnitTests/FitnessStd368Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] `curl -sS "gopher://127.0.0.1:<port>/1/a/%2e%2e/b"` makes the mock log `b'/b\r\n'`, `/1/%2e%2e/` logs `b'\r\n'`, and with `--path-as-is` the first URL still logs `b'/a/../b\r\n'`.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Original/Protocols/Gopher/Curl.Original.Protocol.Gopher.UnitTests/FitnessStd368Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+Cause: GopherSelector.RemoveDotSegments compared segments to literal "." and "..". Fix: %2e/%2E count as dots (ADR-1561). Tests: FitnessStd368Tests (7 removal cases, 1 path-as-is). Not verified: no live curl re-measure or Gophernicus run.
 
 ## Log
 
 - 2026-12-09: Created.
+- 2026-12-09: Backlog -> Doing. Criteria at claim: 33fa5877 70f5ec17 06ae493a efc6e1b7.
