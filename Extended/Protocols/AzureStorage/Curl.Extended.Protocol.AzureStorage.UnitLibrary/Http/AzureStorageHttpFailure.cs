@@ -26,4 +26,7 @@ public enum AzureStorageHttpFailure
 
     /// <summary>A read found the TLS connection ended without the server's <c>close_notify</c>; the message is the platform curl build's text for it (ADR-0221, ADR-1194).</summary>
     ReceiveFailed,
+
+    /// <summary>The connection closed before a <c>Content-Length</c> body arrived in full: curl's exit 18.</summary>
+    BodyShort,
 }

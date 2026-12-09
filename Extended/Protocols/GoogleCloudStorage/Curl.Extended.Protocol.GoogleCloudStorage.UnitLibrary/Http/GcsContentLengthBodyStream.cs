@@ -18,7 +18,7 @@ internal sealed class GcsContentLengthBodyStream(GcsHttpConnectionReader reader,
         var read = await reader.ReadAsync(buffer[..(int)Math.Min(buffer.Length, remaining)], cancellationToken);
         if (read == 0)
         {
-            throw ClosedEarly();
+            throw new GcsHttpException(GcsHttpFailure.BodyShort, $"transfer closed with {remaining} bytes remaining to read");
         }
 
         remaining -= read;

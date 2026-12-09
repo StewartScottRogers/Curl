@@ -8,7 +8,7 @@ depends-on: []
 touches: [Extended/Protocols/S3/Curl.Extended.Protocol.S3.UnitLibrary/Client/S3ProtocolHandler.cs, Extended/Protocols/GoogleCloudStorage/Curl.Extended.Protocol.GoogleCloudStorage.UnitLibrary/Client/GcsProtocolHandler.cs, Extended/Protocols/GoogleCloudStorage/Curl.Extended.Protocol.GoogleCloudStorage.UnitLibrary/Http/GcsHttpBodyStream.cs, Extended/Protocols/AzureStorage/Curl.Extended.Protocol.AzureStorage.UnitLibrary/Client/AzureStorageProtocolHandler.cs, Extended/Protocols/AzureStorage/Curl.Extended.Protocol.AzureStorage.UnitLibrary/Http/AzureStorageHttpBodyStream.cs, Extended/Protocols/S3/Curl.Extended.Protocol.S3.UnitTests/FitnessExt184Tests.cs, Extended/Protocols/GoogleCloudStorage/Curl.Extended.Protocol.GoogleCloudStorage.UnitTests/FitnessExt184Tests.cs, Extended/Protocols/AzureStorage/Curl.Extended.Protocol.AzureStorage.UnitTests/FitnessExt184Tests.cs]
 requirement: none
 created: 2026-12-09
-completed:
+completed: 2026-12-09
 ---
 # BL-6589 — Fix fitness finding EXT-184: storage transfers that fail after writing data report size_download=0, and gs, az and abfss use exit 8 for a short body where s3 and https use 18
 
@@ -42,13 +42,17 @@ The `touches` above are the review's "Likely location" files (checked to exist) 
 
 ## Acceptance criteria
 
-- [ ] every download repro gives `rc=18 sd=100`, and the listing repro gives `rc=8` with `sd` equal to the size of `l.txt`.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Extended/Protocols/S3/Curl.Extended.Protocol.S3.UnitTests/FitnessExt184Tests.cs`, `Extended/Protocols/GoogleCloudStorage/Curl.Extended.Protocol.GoogleCloudStorage.UnitTests/FitnessExt184Tests.cs`, `Extended/Protocols/AzureStorage/Curl.Extended.Protocol.AzureStorage.UnitTests/FitnessExt184Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] every download repro gives `rc=18 sd=100`, and the listing repro gives `rc=8` with `sd` equal to the size of `l.txt`.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Extended/Protocols/S3/Curl.Extended.Protocol.S3.UnitTests/FitnessExt184Tests.cs`, `Extended/Protocols/GoogleCloudStorage/Curl.Extended.Protocol.GoogleCloudStorage.UnitTests/FitnessExt184Tests.cs`, `Extended/Protocols/AzureStorage/Curl.Extended.Protocol.AzureStorage.UnitTests/FitnessExt184Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+Cause: gs and az/abfss threw ClosedEarly (exit 8) for a Content-Length body that ended short where S3 throws BodyShort (exit 18); and no handler passed the bytes written to TransferResult.Failure, so sd was 0. Fix: GcsHttpFailure and AzureStorageHttpFailure gain BodyShort (exit 18, "transfer closed with N bytes remaining to read"); each handler wraps the output in the new Curl.Protocol.Abstractions WriteCountingStream and reports its count on every failure, so sd equals the bytes that reached the output: a download spooled for a declared hash (ADR-1566) writes nothing and reports 0, one that streams reports what arrived, and a repeated-token listing reports its written lines. Chunked bodies cut short stay exit 8 (as in S3). Tests: FitnessExt184Tests in S3, GCS and Azure, WriteCountingStreamTests; two existing connection tests that pinned ClosedEarly for a short Content-Length now pin BodyShort. Not verified against a live TLS mock; no ADR needed.
 
 ## Log
 
 - 2026-12-09: Created.
+- 2026-12-09: Backlog -> Doing. Criteria at claim: aa2c2b0b 7aae320d 06ae493a efc6e1b7.
+- 2026-12-09: Doing -> Done. storage failures report bytes written; short body is exit 18

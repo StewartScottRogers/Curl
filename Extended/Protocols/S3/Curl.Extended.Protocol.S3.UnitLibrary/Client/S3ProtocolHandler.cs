@@ -41,20 +41,21 @@ internal sealed class S3ProtocolHandler(IConnector connector, Func<string, strin
         }
 
         S3HttpHeadReporter headReporter = new(context.Events, context.HeaderOutput);
+        WriteCountingStream output = new(context.Output);
         headReporter.ReportServer(endpoint.Host, endpoint.Port);
         S3Operations operations = new(new S3Client(connector, context, configuration, endpoint, headReporter), endpoint, bucket, partSize, context.CancellationToken);
         try
         {
-            long downloaded = await TransferAsync(operations, context, key);
+            long downloaded = await TransferAsync(operations, context, key, output);
             return TransferResult.Success(downloaded) with { Report = headReporter.ReportWith(context.Upload is null ? downloaded : 0) };
         }
         catch (S3TransferException failure)
         {
-            return TransferResult.Failure(failure.ExitCode, failure.Message) with { Report = headReporter.Report };
+            return TransferResult.Failure(failure.ExitCode, failure.Message, output.BytesWritten) with { Report = headReporter.Report };
         }
         catch (S3HttpException failure)
         {
-            return TransferResult.Failure(ExitCodeOf(failure.Failure), failure.Message) with { Report = headReporter.Report };
+            return TransferResult.Failure(ExitCodeOf(failure.Failure), failure.Message, output.BytesWritten) with { Report = headReporter.Report };
         }
     }
 
@@ -79,18 +80,18 @@ internal sealed class S3ProtocolHandler(IConnector connector, Func<string, strin
             ? throw new S3TransferException(CurlExitCode.UrlMalformat, "An S3 delete needs an object key in the URL")
             : operations.DeleteAsync(key, S3Endpoint.QueryOf(context.Url.Query));
 
-    private static Task<long> TransferAsync(S3Operations operations, ITransferContext context, string key)
+    private static Task<long> TransferAsync(S3Operations operations, ITransferContext context, string key, Stream output)
     {
         context.Progress.ReportTransferStarted();
         return context.Upload is { } upload
             ? UploadObjectAsync(operations, upload, key, context.Progress)
-            : context.Http?.CustomMethod == "DELETE" ? DeleteObjectAsync(operations, context, key) : ReadAsync(operations, context, key);
+            : context.Http?.CustomMethod == "DELETE" ? DeleteObjectAsync(operations, context, key) : ReadAsync(operations, context, key, output);
     }
 
-    private static Task<long> ReadAsync(S3Operations operations, ITransferContext context, string key) =>
+    private static Task<long> ReadAsync(S3Operations operations, ITransferContext context, string key, Stream output) =>
         IsPrefix(key)
-            ? operations.ListAsync(key, S3Endpoint.QueryOf(context.Url.Query), context.Output, context.Progress)
-            : operations.DownloadAsync(key, S3Endpoint.QueryOf(context.Url.Query), context.Output, context.Progress, context.ResumeFrom, context.RangeText);
+            ? operations.ListAsync(key, S3Endpoint.QueryOf(context.Url.Query), output, context.Progress)
+            : operations.DownloadAsync(key, S3Endpoint.QueryOf(context.Url.Query), output, context.Progress, context.ResumeFrom, context.RangeText);
 
     private static Task<long> UploadObjectAsync(S3Operations operations, Stream upload, string key, ITransferProgress progress) =>
         IsPrefix(key)
