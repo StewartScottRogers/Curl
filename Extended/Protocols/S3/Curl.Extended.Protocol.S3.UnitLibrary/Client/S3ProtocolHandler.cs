@@ -41,6 +41,7 @@ internal sealed class S3ProtocolHandler(IConnector connector, Func<string, strin
         }
 
         S3HttpHeadReporter headReporter = new(context.Events, context.HeaderOutput);
+        headReporter.ReportServer(endpoint.Host, endpoint.Port);
         S3Operations operations = new(new S3Client(connector, context, configuration, endpoint, headReporter), endpoint, bucket, partSize, context.CancellationToken);
         try
         {

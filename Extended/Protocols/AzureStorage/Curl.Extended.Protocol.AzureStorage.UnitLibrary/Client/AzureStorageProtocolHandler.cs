@@ -34,6 +34,7 @@ internal sealed class AzureStorageProtocolHandler(IConnector connector, Func<str
         {
             AzureStorageEndpoint endpoint = AzureStorageUrlMapping.Map(new Uri(context.Url.OriginalString));
             AzureStorageClient.RefuseNonUtf8(endpoint);
+            headReporter.ReportServer(endpoint.Host, endpoint.Port);
             AzureStorageCredential credential = AzureStorageCredential.Choose(context.Http?.BearerToken, environment, context.Credentials);
             AzureStorageClient client = new(connector, context, new AzureStorageRequestAuthorizer(context.TimeProvider), credential, headReporter);
             context.Progress.ReportTransferStarted();

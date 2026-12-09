@@ -20,6 +20,8 @@ public sealed class S3HttpHeadReporter(ITransferEvents events, Stream? headerOut
     private Version? httpVersion;
     private string? contentType;
     private long headerSize;
+    private string? serverHost;
+    private int serverPort;
 
     /// <summary>Gets a reporter that shows nothing.</summary>
     public static S3HttpHeadReporter None => new(NoTransferEvents.Instance, null);
@@ -35,7 +37,16 @@ public sealed class S3HttpHeadReporter(ITransferEvents events, Stream? headerOut
     /// <returns>The report, or <see langword="null"/>.</returns>
     public TransferReport? ReportWith(long downloadSize) => httpVersion is null
         ? null
-        : new TransferReport { ResponseCode = responseCode, HttpVersion = httpVersion, ContentType = contentType, HeaderSize = headerSize, DownloadSize = downloadSize };
+        : new TransferReport { ResponseCode = responseCode, HttpVersion = httpVersion, ContentType = contentType, HeaderSize = headerSize, DownloadSize = downloadSize, ServerHost = serverHost, ServerPort = serverPort };
+
+    /// <summary>Remembers the server the requests go to, which <see cref="ReportWith"/> puts in the report as <see cref="TransferReport.ServerHost"/> and <see cref="TransferReport.ServerPort"/>.</summary>
+    /// <param name="host">The endpoint's host.</param>
+    /// <param name="port">The endpoint's port.</param>
+    public void ReportServer(string host, int port)
+    {
+        serverHost = host;
+        serverPort = port;
+    }
 
     /// <summary>Reports a request head exactly as written, its CRLFs and final empty line included.</summary>
     /// <param name="head">The head's bytes.</param>

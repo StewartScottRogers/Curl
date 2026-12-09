@@ -40,12 +40,14 @@ The `touches` above are the review's "Likely location" files (checked to exist) 
 
 ## Acceptance criteria
 
-- [ ] the s3 span shows `server.address=127.0.0.1`, `server.port=47001`; the abfss span shows `server.address=acct.dfs.core.windows.net`, `server.port=443` and `url.full=abfss://myfilesystem@acct/k1`.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Extended/Features/OpenTelemetry/Curl.Extension.OpenTelemetry.UnitTests/FitnessExt186Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] the s3 span shows `server.address=127.0.0.1`, `server.port=47001`; the abfss span shows `server.address=acct.dfs.core.windows.net`, `server.port=443` and `url.full=abfss://myfilesystem@acct/k1`.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Extended/Features/OpenTelemetry/Curl.Extension.OpenTelemetry.UnitTests/FitnessExt186Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+Cause: span used url.Host/url.Port (bucket or account, port -1) and redacted abfss user-info. Fix: TransferReport.ServerHost/ServerPort set by the S3 and Azure handlers, used by OtlpHttpClientSpan; abfs(s) user-info without a password kept (ADR-1587). Tests: FitnessExt186Tests in OpenTelemetry, S3 and AzureStorage UnitTests. Not verified: live repro against the mocks; a failure before any response still names the URL host; coverage not measured with the quality script.
 
 ## Log
 

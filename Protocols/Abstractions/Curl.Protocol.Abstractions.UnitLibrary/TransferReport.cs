@@ -197,6 +197,16 @@ public sealed record TransferReport
     public IPEndPoint? RemoteEndPoint { get; init; }
 
     /// <summary>
+    /// Gets the host name or address of the server the handler contacted, as the handler chose it (an S3 endpoint, an Azure
+    /// Storage service host) when that is not the URL's host; <see langword="null" /> when the URL's host is the server. The source
+    /// of an extension's <c>server.address</c>.
+    /// </summary>
+    public string? ServerHost { get; init; }
+
+    /// <summary>Gets the TCP port of <see cref="ServerHost" />; <c>0</c> when unknown.</summary>
+    public int ServerPort { get; init; }
+
+    /// <summary>
     /// Gets the text curl 8.21.0 prints as <c>%{remote_ip}</c> for a connection made through a
     /// Unix domain socket, in place of <see cref="RemoteEndPoint" />, which such a connection
     /// leaves <see langword="null" />: the socket's path cut to 45 characters, or empty for an

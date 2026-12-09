@@ -26,18 +26,18 @@ internal static class OtlpHttpClientSpan
         var method = result.Report?.Method ?? context.Http!.CustomMethod ?? "GET";
         var statusCode = result.Report?.ResponseCode ?? 0;
         var errorType = ErrorTypeOf(result.ExitCode, statusCode);
-        var attributes = AttributesOf(method, context.Url, statusCode, errorType);
+        var attributes = AttributesOf(method, context.Url, result.Report, statusCode, errorType);
         return new OtlpSpan(sent.TraceId, sent.ParentId, method, UnixNanoOf(start), UnixNanoOf(end), attributes, errorType is not null, result.ErrorMessage);
     }
 
-    private static List<OtlpAttribute> AttributesOf(string method, CurlUrl url, int statusCode, string? errorType)
+    private static List<OtlpAttribute> AttributesOf(string method, CurlUrl url, TransferReport? report, int statusCode, string? errorType)
     {
         List<OtlpAttribute> attributes =
         [
             OtlpAttribute.String("http.request.method", method),
             OtlpAttribute.String("url.full", Redacted(url.OriginalString)),
-            OtlpAttribute.String("server.address", url.Host),
-            OtlpAttribute.Int("server.port", url.Port),
+            OtlpAttribute.String("server.address", report?.ServerHost ?? url.Host),
+            OtlpAttribute.Int("server.port", report?.ServerHost is null ? url.Port : report.ServerPort),
         ];
         if (statusCode > 0)
         {
@@ -71,8 +71,12 @@ internal static class OtlpHttpClientSpan
         var authorityEnd = url.IndexOfAny(['/', '?', '#'], authorityStart);
         var authority = authorityEnd < 0 ? url[authorityStart..] : url[authorityStart..authorityEnd];
         var at = authority.LastIndexOf('@');
-        return authorityStart < 3 || at < 0 ? url : url[..authorityStart] + RedactedUserInfo + url[(authorityStart + at)..];
+        return authorityStart < 3 || at < 0 || IsFileSystemName(url, authority[..at]) ? url : url[..authorityStart] + RedactedUserInfo + url[(authorityStart + at)..];
     }
+
+    // An abfs or abfss URL's user-info position names the filesystem, which is not a credential, unless it carries a password (ADR-1587).
+    private static bool IsFileSystemName(string url, string userInfo) =>
+        url.StartsWith("abfs", StringComparison.OrdinalIgnoreCase) && !userInfo.Contains(':');
 
     /// <summary>Puts <see cref="RedactedQueryValue" /> in place of the value of each presigned-URL and SAS signature parameter, keeping every key and every other byte.</summary>
     private static string RedactedQuery(string url)
