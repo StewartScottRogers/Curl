@@ -17,7 +17,7 @@ It references only `Curl.Extension.Abstractions.UnitLibrary` and the shared laye
   and `CacheEntryUsability` against an injected `TimeProvider`.
 - `CacheValidation` builds the conditional request header fields (§4.3.1), decides whether a 304
   selects the stored response and applies its header fields (§3.2, §4.3.4).
-- `CacheKey` derives an entry's file name from the method, the target URI (§2) and a SHA-256 of the request's credentials, if any (§3.5, ADR-1541);
+- `CacheKey` derives an entry's file name from the method, the target URI (§2) and a SHA-256 of the request's credentials, if any (§3.5, ADR-1541), which include every request header field `CacheableRequest` does not know to carry no credential, such as `X-Api-Key` (EXT-179, ADR-1571);
   `CacheDirectory` writes and reads one `StoredResponse` per `<key>.entry` file, encoded by
   `StoredResponseEncoding`; a corrupt or truncated file reads as no entry.
 - `ClientCertificateIdentity` makes the TLS client certificates (`--cert`, `--key`, `--proxy-cert`) part of the credential material (EXT-163, ADR-1541).

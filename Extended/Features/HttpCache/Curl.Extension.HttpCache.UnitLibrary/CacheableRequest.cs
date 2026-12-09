@@ -52,6 +52,7 @@ internal static class CacheableRequest
             Labelled("credentials", context.Credentials is null ? null : context.Credentials.UserName + ":" + context.Credentials.Password),
             Labelled("url", context.Url.User is null && context.Url.Password is null ? null : context.Url.User + ":" + context.Url.Password),
             Labelled("authorization", HttpHeaderValues.FindFirst(HeaderFieldsOf(http), "Authorization")),
+            KeyedHeaderFieldsOf(http),
             Labelled("bearer", http.BearerToken),
             Labelled("awssigv4", http.AwsSigV4),
             Labelled("options", optionMaterial),
@@ -61,6 +62,32 @@ internal static class CacheableRequest
     }
 
     private static string? Labelled(string label, string? value) => value is null ? null : label + "=" + value;
+
+    /// <summary>
+    /// Request header fields known to carry no credential: content negotiation, the cache's own directives, connection
+    /// management and the client's description of itself. Every other field may be one (<c>X-Api-Key</c>,
+    /// <c>Ocp-Apim-Subscription-Key</c>, <c>X-Auth-Token</c>, <c>Cookie</c> and the like), so it is keyed (ADR-1571).
+    /// <c>Authorization</c> is keyed under its own label.
+    /// </summary>
+    private static readonly HashSet<string> UnkeyedHeaderFields = new(
+        ["Authorization", "Accept", "Accept-Charset", "Accept-Encoding", "Accept-Language", "Cache-Control", "Pragma",
+         "Connection", "Keep-Alive", "TE", "User-Agent", "Referer"],
+        StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// A labelled line (<c>header.&lt;name&gt;=&lt;value&gt;</c>, the name lower-cased) for each request header field not in
+    /// <see cref="UnkeyedHeaderFields"/>, ordered by name so the order of <c>-H</c> options does not matter (ADR-1571);
+    /// <see langword="null" /> when there is none.
+    /// </summary>
+    private static string? KeyedHeaderFieldsOf(HttpRequestOptions http)
+    {
+        var lines = HeaderFieldsOf(http)
+            .Where(field => !UnkeyedHeaderFields.Contains(field.Key))
+            .Select(field => "header." + field.Key.ToLowerInvariant() + "=" + field.Value)
+            .Order(StringComparer.Ordinal)
+            .ToArray();
+        return lines.Length == 0 ? null : string.Join('\n', lines);
+    }
 
     private static bool IsPlainGet(HttpRequestOptions http) => http.CustomMethod is null && http.Body is null;
 

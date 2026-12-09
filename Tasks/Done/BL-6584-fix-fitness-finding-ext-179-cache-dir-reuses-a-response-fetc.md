@@ -5,11 +5,11 @@ priority: High
 assignee: Claude
 pipeline: feature
 depends-on: []
-touches: [Extended/Features/HttpCache/Curl.Extension.HttpCache.UnitLibrary/CacheableRequest.cs, Extended/Features/HttpCache/Curl.Extension.HttpCache.UnitTests/FitnessExt179Tests.cs]
+touches: [Extended/Features/HttpCache/Curl.Extension.HttpCache.UnitLibrary/CacheableRequest.cs, Extended/Features/HttpCache/Curl.Extension.HttpCache.UnitLibrary/CLAUDE.md, Extended/Features/HttpCache/Curl.Extension.HttpCache.UnitTests/FitnessExt179Tests.cs, Documentation/Planning/Decisions/ADR-1571-cache-dir-keys-an-entry-on-every-request-header-field-not-known-to-carry-no-credential.md, Documentation/Planning/Decisions/README.md]
 model: opus
 requirement: none
 created: 2026-12-09
-completed:
+completed: 2026-12-09
 ---
 # BL-6584 — Fix fitness finding EXT-179: --cache-dir reuses a response fetched with an API-key header for a request with a different key
 
@@ -44,14 +44,22 @@ The `touches` above are the review's "Likely location" files (checked to exist) 
 
 ## Acceptance criteria
 
-- [ ] step 2 reaches the origin (its hit counter increases); repeating step 1 hits the cache.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Extended/Features/HttpCache/Curl.Extension.HttpCache.UnitTests/FitnessExt179Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] `curl --ai-help` (and `--extended-help` where it describes the option) stays right for the behaviour that changes (BL-911).
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] step 2 reaches the origin (its hit counter increases); repeating step 1 hits the cache.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Extended/Features/HttpCache/Curl.Extension.HttpCache.UnitTests/FitnessExt179Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] `curl --ai-help` (and `--extended-help` where it describes the option) stays right for the behaviour that changes (BL-911).
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+- Cause: ADR-1541's credential material listed only `-u`, URL user info, `Authorization`, `--oauth2-bearer` and `--aws-sigv4`, so an API-key header (`X-Api-Key`, `Ocp-Apim-Subscription-Key`, ...) did not change the cache key.
+- Fix (ADR-1571, a deny list): `CacheableRequest.CredentialMaterialOf` now adds a `header.<lower-cased name>=<value>` line, sorted, for every request header field except a short list known to carry no credential (Accept, Accept-Charset, Accept-Encoding, Accept-Language, Cache-Control, Pragma, Connection, Keep-Alive, TE, User-Agent, Referer; `Authorization` keeps its own line). A credential field the list does not know costs a miss, never another key's response. `-H "Cookie: ..."` is now keyed; the cookie engine (`-b`, `CookieStrings`) still is not. Requests with no keyed field keep their old key. Hashed together with ADR-1567's TLS trust material.
+- Tests: `FitnessExt179Tests` (a wrong key and no key reach the origin, the same key hits, for X-Api-Key, Ocp-Apim-Subscription-Key, Api-Key, X-Auth-Token, Cookie; unkeyed fields keep the key; `-H` order does not matter; no key in clear in the directory; the material's format). HttpCache.UnitTests 170/170 green. No existing test pinned the old behaviour.
+- `--ai-help` / `--extended-help`: the option's text does not describe the key, so nothing there changes.
+- Not verified: no live repro against a real HTTPS origin with the published binary; the hook is exercised in-process as the finding's steps.
 
 ## Log
 
 - 2026-12-09: Created.
+- 2026-12-09: Backlog -> Doing. Criteria at claim: 92afeb17 fb15b3ab 06ae493a ee85c91d efc6e1b7.
+- 2026-12-09: Doing -> Done. API-key and other non-negotiation request headers now key --cache-dir entries (ADR-1571)
