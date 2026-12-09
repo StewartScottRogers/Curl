@@ -9,7 +9,7 @@ internal static class CacheableRequest
 {
     /// <summary>The target URI of a cacheable transfer; <see langword="null" /> when the transfer is not one.</summary>
     public static Uri? TargetUriOf(ITransferContext context) =>
-        context.Http is { } http && IsPlainGet(http) && SendsNoBody(context) && AsksForTheWholeResource(context)
+        IsHttpScheme(context.Url) && context.Http is { } http && IsPlainGet(http) && SendsNoBody(context) && AsksForTheWholeResource(context)
             ? TargetUri(context.Url)
             : null;
 
@@ -88,6 +88,10 @@ internal static class CacheableRequest
             .ToArray();
         return lines.Length == 0 ? null : string.Join('\n', lines);
     }
+
+    /// <summary>ADR-1069 scopes the cache to <c>http</c> and <c>https</c>: the storage schemes (<c>s3</c>, <c>gs</c>, <c>az</c>, <c>abfs</c>, <c>abfss</c>, <c>oci</c>) sign their own requests with credentials the key does not hold, so they store nothing (EXT-185).</summary>
+    private static bool IsHttpScheme(CurlUrl url) =>
+        url.Scheme.Equals("http", StringComparison.OrdinalIgnoreCase) || url.Scheme.Equals("https", StringComparison.OrdinalIgnoreCase);
 
     private static bool IsPlainGet(HttpRequestOptions http) => http.CustomMethod is null && http.Body is null;
 

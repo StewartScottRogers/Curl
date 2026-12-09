@@ -8,7 +8,7 @@ depends-on: []
 touches: [Extended/Features/HttpCache/Curl.Extension.HttpCache.UnitLibrary/CacheableRequest.cs, Extended/Features/HttpCache/Curl.Extension.HttpCache.UnitLibrary/HttpCacheTransferHook.cs, Extended/Features/HttpCache/Curl.Extension.HttpCache.UnitTests/FitnessExt185Tests.cs]
 requirement: none
 created: 2026-12-09
-completed:
+completed: 2026-12-09
 ---
 # BL-6590 — Fix fitness finding EXT-185: --cache-dir writes s3, gs, az and oci downloads into the cache directory but never serves them
 
@@ -40,13 +40,17 @@ The `touches` above are the review's "Likely location" files (checked to exist) 
 
 ## Acceptance criteria
 
-- [ ] after the repro, `cds` holds no entry for a storage URL; https caching is unchanged.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Extended/Features/HttpCache/Curl.Extension.HttpCache.UnitTests/FitnessExt185Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] after the repro, `cds` holds no entry for a storage URL; https caching is unchanged.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Extended/Features/HttpCache/Curl.Extension.HttpCache.UnitTests/FitnessExt185Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+Cause: `CacheableRequest.TargetUriOf` accepted any scheme with an HTTP context, so s3, gs, az, abfs, abfss and oci downloads were stored under a key without their storage credentials. Fix: `TargetUriOf` returns null unless the scheme is http or https (ADR-1069), so those transfers run uncached. Tests: `FitnessExt185Tests` (6 storage schemes store nothing and reach the origin; http and https still store and serve); HttpCache.UnitTests 178 green. No ADR written (ADR-1583 unused). Not verified against a live S3 mock.
 
 ## Log
 
 - 2026-12-09: Created.
+- 2026-12-09: Backlog -> Doing. Criteria at claim: eb80b528 b18140a8 06ae493a efc6e1b7.
+- 2026-12-09: Doing -> Done. storage schemes no longer cached; http(s) only
