@@ -30,10 +30,10 @@ internal sealed class S3Operations(S3Client client, S3Endpoint endpoint, string 
     {
         bool resuming = resumeFrom is > 0;
         string? range = resuming ? string.Create(CultureInfo.InvariantCulture, $"bytes={resumeFrom}-") : rangeText is null ? null : "bytes=" + rangeText;
-        return client.ExchangeAsync("GET", endpoint.PathOf(bucket, key), query, null, response => ReadObjectAsync(response, output, progress, resuming ? resumeFrom : null), range);
+        return client.ExchangeAsync("GET", endpoint.PathOf(bucket, key), query, null, response => ReadObjectAsync(response, output, progress, resuming ? resumeFrom : null, range is null), range);
     }
 
-    private async Task<long> ReadObjectAsync(S3HttpResponse response, Stream output, ITransferProgress progress, long? resumeFrom)
+    private async Task<long> ReadObjectAsync(S3HttpResponse response, Stream output, ITransferProgress progress, long? resumeFrom, bool wholeObject)
     {
         if (response.StatusCode == S3Client.RangeNotSatisfiable)
         {
@@ -44,7 +44,7 @@ internal sealed class S3Operations(S3Client client, S3Endpoint endpoint, string 
 
         return resumeFrom is { } offset && response.StatusCode != 206
             ? NothingLeftOf(response, offset)
-            : await CopyAsync(response.Body, output, progress);
+            : await CopyAsync(response, output, progress, wholeObject);
     }
 
     // A resume answered with the whole object: only one exactly the size already held has nothing to add, as over https.
@@ -147,20 +147,16 @@ internal sealed class S3Operations(S3Client client, S3Endpoint endpoint, string 
         where T : class =>
         result.Value ?? throw new S3TransferException(CurlExitCode.WeirdServerReply, $"S3 sent a body curl cannot read: {result.Failure}");
 
-    private async Task<long> CopyAsync(Stream source, Stream output, ITransferProgress progress)
+    // A whole object is held until it matches every hash S3 declared for it, so tampered bytes never reach the output (ADR-1561).
+    private async Task<long> CopyAsync(S3HttpResponse response, Stream output, ITransferProgress progress, bool wholeObject)
     {
-        byte[] buffer = new byte[81920];
-        long copied = 0;
-        int read;
-        while ((read = await source.ReadAsync(buffer, cancellationToken)) > 0)
-        {
-            await output.WriteAsync(buffer.AsMemory(0, read), cancellationToken);
-            copied += read;
-            progress.ReportDownloaded(copied, null);
-        }
-
-        return copied;
+        List<DeclaredContentDigest> declared = wholeObject ? StorageDownloadVerification.DeclaredBy(response.FindHeader, EtagIsMd5(response)) : [];
+        (long copied, string? contradicted) = await StorageDownloadVerification.CopyAsync(response.Body, output, declared, downloaded => progress.ReportDownloaded(downloaded, null), cancellationToken);
+        return contradicted is null ? copied : throw new S3TransferException(CurlExitCode.WeirdServerReply, $"The downloaded content does not match the hash S3 declared in {contradicted}.");
     }
+
+    // The ETag of an object stored under a KMS key is not its MD5; any other 32-digit ETag is.
+    private static bool EtagIsMd5(S3HttpResponse response) => !(response.FindHeader("x-amz-server-side-encryption") ?? string.Empty).StartsWith("aws:kms", StringComparison.OrdinalIgnoreCase);
 
     private async Task<byte[]> ReadPartAsync(Stream upload)
     {

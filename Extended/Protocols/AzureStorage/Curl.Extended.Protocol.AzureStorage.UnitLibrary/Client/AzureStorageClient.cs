@@ -92,23 +92,19 @@ internal sealed class AzureStorageClient(IConnector connector, ITransferContext 
         }
     }
 
-    /// <summary>Copies a response body to <paramref name="output"/>, telling the transfer's progress the bytes written so far after each read.</summary>
-    /// <param name="source">The response body.</param>
+    /// <summary>
+    /// Copies a blob's body to <paramref name="output"/>, telling the transfer's progress the bytes received so far after each
+    /// read, once it is known to match every hash the service declared in <c>Content-MD5</c> or <c>x-ms-blob-content-md5</c>
+    /// (ADR-1561); a body that contradicts one writes nothing.
+    /// </summary>
+    /// <param name="response">The Get Blob or Path Read response.</param>
     /// <param name="output">Where its bytes go.</param>
     /// <returns>The number of bytes copied.</returns>
-    internal async Task<long> CopyAsync(Stream source, Stream output)
+    /// <exception cref="AzureStorageTransferException">Exit 8 when the body contradicts a declared hash.</exception>
+    internal async Task<long> CopyAsync(AzureStorageHttpResponse response, Stream output)
     {
-        byte[] buffer = new byte[81920];
-        long copied = 0;
-        int read;
-        while ((read = await source.ReadAsync(buffer, context.CancellationToken)) > 0)
-        {
-            await output.WriteAsync(buffer.AsMemory(0, read), context.CancellationToken);
-            copied += read;
-            ReportDownloaded(copied);
-        }
-
-        return copied;
+        (long copied, string? contradicted) = await StorageDownloadVerification.CopyAsync(response.Body, output, StorageDownloadVerification.DeclaredBy(response.FindHeader, false), ReportDownloaded, context.CancellationToken);
+        return contradicted is null ? copied : throw new AzureStorageTransferException(CurlExitCode.WeirdServerReply, $"The downloaded content does not match the hash Azure Storage declared in {contradicted}.");
     }
 
     /// <summary>Reads up to <paramref name="size"/> bytes of an upload, fewer only at its end.</summary>

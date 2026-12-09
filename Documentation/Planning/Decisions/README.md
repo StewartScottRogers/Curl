@@ -1604,3 +1604,4 @@ Each option and the specific reason it lost.
 | [1561](ADR-1561-a-request-whose-reused-connection-died-is-sent-again-up-to-five-times.md) | A request whose reused connection died is sent again up to five times (STD-366, BL-6552) | Accepted | 2026-12-09 |
 | [1561](ADR-1561-stomp-send-asks-for-a-receipt-so-a-refused-message-ends-with-exit-8.md) | STOMP SEND asks for a receipt, so a message the broker refuses ends with exit 8 (EXT-182, BL-6587) | Accepted | 2026-12-09 |
 | [1564](ADR-1564-a-request-whose-reused-connection-died-is-sent-again-up-to-five-times.md) | A request whose reused connection died is sent again up to five times (STD-366, BL-6552) | Accepted | 2026-12-09 |
+| [1561](ADR-1561-a-storage-download-whose-body-contradicts-the-hash-the-service-declares-fails-with-exit-8.md) | A storage download whose body contradicts the hash the service declares fails with exit 8 and writes nothing (EXT-180, BL-6585) | Accepted | 2026-12-09 |
