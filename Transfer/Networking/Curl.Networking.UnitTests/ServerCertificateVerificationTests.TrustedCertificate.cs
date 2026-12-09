@@ -71,7 +71,7 @@ public sealed class ServerCertificateVerificationTrustedCertificateTests
 
     [TestMethod]
     [DataRow("other.test", "hostname")]
-    [DataRow("127.0.0.1", "ipv4 address")]
+    [DataRow("127.0.0.1", "IPv4 address")]
     public void VerifyChain_RejectedRootAndANameTheLeafLacks_ReportsTheNameMismatch(string host, string kind)
     {
         using var chain = IssuedChain.Create();

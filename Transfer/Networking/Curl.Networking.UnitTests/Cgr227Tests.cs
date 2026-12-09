@@ -13,8 +13,8 @@ namespace Curl.Networking;
 public sealed class Cgr227Tests
 {
     [TestMethod]
-    [DataRow("::ffff:127.0.0.1", "ipv6 address '::ffff:127.0.0.1'")]
-    [DataRow("fd00::1", "ipv6 address '[fd00::1]'")]
+    [DataRow("::ffff:127.0.0.1", "IPv6 address '::ffff:127.0.0.1'")]
+    [DataRow("fd00::1", "IPv6 address '[fd00::1]'")]
     public void OpenSslPeerFailedVerification_WithAnIpv6TargetAndIpAlternativeNames_BracketsOnlyAnUnmappedAddress(
         string targetHost,
         string target)

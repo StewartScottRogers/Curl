@@ -44,8 +44,8 @@ public sealed class OpenSslHostNameTextTests
 
     [TestMethod]
     [DataRow("::1", "  subjectAltName: \"::1\" matches cert's IP address!", true)]
-    [DataRow("::2", " subjectAltName does not match ipv6 address ::2", false)]
-    [DataRow("127.0.0.1", " subjectAltName does not match ipv4 address 127.0.0.1", false)]
+    [DataRow("::2", " subjectAltName does not match IPv6 address ::2", false)]
+    [DataRow("127.0.0.1", " subjectAltName does not match IPv4 address 127.0.0.1", false)]
     [DataRow("localhost", " subjectAltName does not match hostname localhost", false)]
     public void Matches_IpAlternativeName_ComparesAddressesOnly(string hostName, string expectedLine, bool expected)
     {
@@ -71,9 +71,9 @@ public sealed class OpenSslHostNameTextTests
 
         bool actual = OpenSslHostNameText.Matches(certificate, "127.0.0.1", out var line);
 
-        Report(diagnostics, false, actual, " subjectAltName does not match ipv4 address 127.0.0.1", line);
+        Report(diagnostics, false, actual, " subjectAltName does not match IPv4 address 127.0.0.1", line);
         Assert.IsFalse(actual);
-        Assert.AreEqual(" subjectAltName does not match ipv4 address 127.0.0.1", line);
+        Assert.AreEqual(" subjectAltName does not match IPv4 address 127.0.0.1", line);
     }
 
     [TestMethod]

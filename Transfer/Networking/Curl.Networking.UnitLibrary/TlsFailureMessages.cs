@@ -1200,8 +1200,8 @@ internal static class TlsFailureMessages
     private static string DescribeTarget(string host) => ToIpAddressFamily(host) switch
     {
         null => "hostname",
-        AddressFamily.InterNetworkV6 => "ipv6 address",
-        _ => "ipv4 address",
+        AddressFamily.InterNetworkV6 => "IPv6 address",
+        _ => "IPv4 address",
     };
 
     private static X509SubjectAlternativeNameExtension? FindAlternativeNames(X509Certificate2 certificate) =>

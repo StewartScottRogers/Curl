@@ -33,7 +33,7 @@ public sealed class FitnessStd346Tests
     [TestMethod]
     public void OpenSslMismatchNamingTypedHost_AMessageThatNamesNoHostName_IsKept()
     {
-        const string ipAddress = "SSL: no alternative certificate subject name matches target ipv4 address '127.0.0.1'";
+        const string ipAddress = "SSL: no alternative certificate subject name matches target IPv4 address '127.0.0.1'";
 
         Assert.AreEqual(ipAddress, TlsFailureMessages.OpenSslMismatchNamingTypedHost(ipAddress, "127.0.0.1", "127.0.0.1"));
     }

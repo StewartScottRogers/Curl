@@ -195,8 +195,8 @@ public sealed class TransferEventInfoTextPinnedPublicKeyTests
 
         diagnostics.Assert("line", "SSL connection using TLSv1.3 / TLS_AES_256_GCM_SHA384 / [blank] / UNDEF", lines[1]);
         Assert.AreEqual("SSL connection using TLSv1.3 / TLS_AES_256_GCM_SHA384 / [blank] / UNDEF", lines[1]);
-        diagnostics.Assert("line", " subjectAltName does not match ipv4 address 172.26.96.1", lines[^1]);
-        Assert.AreEqual(" subjectAltName does not match ipv4 address 172.26.96.1", lines[^1]);
+        diagnostics.Assert("line", " subjectAltName does not match IPv4 address 172.26.96.1", lines[^1]);
+        Assert.AreEqual(" subjectAltName does not match IPv4 address 172.26.96.1", lines[^1]);
     }
 
     [TestMethod]

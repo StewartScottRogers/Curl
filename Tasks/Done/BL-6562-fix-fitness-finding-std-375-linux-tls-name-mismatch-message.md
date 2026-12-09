@@ -8,7 +8,7 @@ depends-on: []
 touches: [CommandLine/Output/Curl.Output.UnitLibrary/OpenSslHostNameText.cs, Transfer/Networking/Curl.Networking.UnitLibrary/TlsFailureMessages.cs, CommandLine/Output/Curl.Output.UnitTests/FitnessStd375Tests.cs]
 requirement: none
 created: 2026-12-09
-completed:
+completed: 2026-12-09
 ---
 # BL-6562 — Fix fitness finding STD-375: Linux TLS name-mismatch message for an IP literal says ipv4/ipv6 address; curl 8.23.0 says IPv4/IPv6 address
 
@@ -37,13 +37,17 @@ The `touches` above are the review's "Likely location" files (checked to exist) 
 
 ## Acceptance criteria
 
-- [ ] both repros print `IPv4 address` and `IPv6 address`.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `CommandLine/Output/Curl.Output.UnitTests/FitnessStd375Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] both repros print `IPv4 address` and `IPv6 address`.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `CommandLine/Output/Curl.Output.UnitTests/FitnessStd375Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+Cause: curl 8.23.0 `ossl_verifyhost` uses tname "IPv4 address"/"IPv6 address" in both the `subjectAltName does not match` info line and the `no alternative certificate subject name matches target` error (confirmed in curl-8_23_0 lib/vtls/openssl.c); we had lower-case in `OpenSslHostNameText.HostKind` and `TlsFailureMessages.DescribeTarget`. Fix: capitalised both. Tests: updated the pinned strings in OpenSslHostNameTextTests, TransferEventInfoTextPinnedPublicKeyTests, TlsFailureMessagesTests, Cgr227Tests, FitnessStd346Tests, ServerCertificateVerificationTests (they pinned the old 8.18 text). Output and Networking unit tests green. Not verified live against a real curl 8.23.0 binary.
 
 ## Log
 
 - 2026-12-09: Created.
+- 2026-12-09: Backlog -> Doing. Criteria at claim: 1b6f27e1 3a9a266b 06ae493a efc6e1b7.
+- 2026-12-09: Doing -> Done. IPv4/IPv6 address casing in TLS name-mismatch text

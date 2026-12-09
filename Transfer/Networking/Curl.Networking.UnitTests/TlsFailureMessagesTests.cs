@@ -432,8 +432,8 @@ public sealed partial class TlsFailureMessagesTests
 
     [TestMethod]
     [DataRow("localhost", "hostname 'localhost'")]
-    [DataRow("10.1.2.3", "ipv4 address '10.1.2.3'")]
-    [DataRow("fd00::1", "ipv6 address '[fd00::1]'")]
+    [DataRow("10.1.2.3", "IPv4 address '10.1.2.3'")]
+    [DataRow("fd00::1", "IPv6 address '[fd00::1]'")]
     public void OpenSslPeerFailedVerification_WithANameMismatchAgainstDnsAlternativeNames_IsTheMeasuredNoAlternativeNameLine(
         string targetHost,
         string target)
@@ -458,8 +458,8 @@ public sealed partial class TlsFailureMessagesTests
 
     [TestMethod]
     [DataRow("localhost", "hostname 'localhost'")]
-    [DataRow("10.1.2.3", "ipv4 address '10.1.2.3'")]
-    [DataRow("fd00::1", "ipv6 address '[fd00::1]'")]
+    [DataRow("10.1.2.3", "IPv4 address '10.1.2.3'")]
+    [DataRow("fd00::1", "IPv6 address '[fd00::1]'")]
     public void OpenSslPeerFailedVerification_WithANameMismatchAgainstIpAlternativeNames_IsTheMeasuredNoAlternativeNameLine(
         string targetHost,
         string target)
