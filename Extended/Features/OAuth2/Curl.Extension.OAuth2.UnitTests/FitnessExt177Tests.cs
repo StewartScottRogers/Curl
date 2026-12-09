@@ -7,7 +7,7 @@ using Curl.Protocol.Abstractions;
 namespace Curl.Extension.OAuth2;
 
 /// <summary>
-/// Pins EXT-177 (ADR-1562): with <c>--oauth2-client-secret</c>, a plain <c>http</c> token or device authorization endpoint
+/// Pins EXT-177 (ADR-1563): with <c>--oauth2-client-secret</c>, a plain <c>http</c> token or device authorization endpoint
 /// is refused before any request, since RFC 6749 §2.3.1 and §3.2 require TLS wherever the client password goes; a loopback
 /// IP literal is the one exception, and https endpoints still get their request.
 /// </summary>

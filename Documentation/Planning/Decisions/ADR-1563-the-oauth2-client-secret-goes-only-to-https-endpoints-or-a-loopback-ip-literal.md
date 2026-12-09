@@ -1,4 +1,4 @@
-# ADR-1562: The OAuth2 client secret goes only to https endpoints or a loopback IP literal
+# ADR-1563: The OAuth2 client secret goes only to https endpoints or a loopback IP literal
 
 - Status: Accepted
 - Date: 2026-12-09

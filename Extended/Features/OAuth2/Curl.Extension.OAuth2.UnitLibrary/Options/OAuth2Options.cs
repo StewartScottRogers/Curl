@@ -36,7 +36,7 @@ public static class OAuth2Options
 
     /// <summary>
     /// Gets <c>--oauth2-client-secret &lt;secret&gt;</c>: the client password, sent by HTTP Basic (RFC 6749 §2.3.1), and only to
-    /// https endpoints or a loopback IP literal (§3.2, ADR-1562).
+    /// https endpoints or a loopback IP literal (§3.2, ADR-1563).
     /// </summary>
     public static ExtensionOption ClientSecret { get; } = new(
         "oauth2-client-secret",

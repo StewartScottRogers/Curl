@@ -5,7 +5,7 @@ priority: High
 assignee: Claude
 pipeline: feature
 depends-on: []
-touches: [Extended/Features/OAuth2/Curl.Extension.OAuth2.UnitLibrary/Options/OAuth2Configuration.cs, Extended/Features/OAuth2/Curl.Extension.OAuth2.UnitLibrary/Flows/OAuth2ClientCredentialsFlow.cs, Extended/Features/OAuth2/Curl.Extension.OAuth2.UnitLibrary/Flows/OAuth2DeviceAuthorizationFlow.cs, Extended/Features/OAuth2/Curl.Extension.OAuth2.UnitTests/FitnessExt177Tests.cs, Extended/Features/OAuth2/Curl.Extension.OAuth2.UnitLibrary/Options/OAuth2Options.cs, Extended/Features/OAuth2/Curl.Extension.OAuth2.UnitLibrary/CLAUDE.md, Documentation/Planning/Decisions/ADR-1562-the-oauth2-client-secret-goes-only-to-https-endpoints-or-a-loopback-ip-literal.md, Documentation/Planning/Decisions/README.md]
+touches: [Extended/Features/OAuth2/Curl.Extension.OAuth2.UnitLibrary/Options/OAuth2Configuration.cs, Extended/Features/OAuth2/Curl.Extension.OAuth2.UnitLibrary/Flows/OAuth2ClientCredentialsFlow.cs, Extended/Features/OAuth2/Curl.Extension.OAuth2.UnitLibrary/Flows/OAuth2DeviceAuthorizationFlow.cs, Extended/Features/OAuth2/Curl.Extension.OAuth2.UnitTests/FitnessExt177Tests.cs, Extended/Features/OAuth2/Curl.Extension.OAuth2.UnitLibrary/Options/OAuth2Options.cs, Extended/Features/OAuth2/Curl.Extension.OAuth2.UnitLibrary/CLAUDE.md, Documentation/Planning/Decisions/ADR-1563-the-oauth2-client-secret-goes-only-to-https-endpoints-or-a-loopback-ip-literal.md, Documentation/Planning/Decisions/README.md]
 model: opus
 requirement: none
 created: 2026-12-09
@@ -52,7 +52,7 @@ The `touches` above are the review's "Likely location" files (checked to exist) 
 ## Notes
 
 - Cause: `OAuth2Configuration.Read` accepted any `http` or `https` endpoint, and the flows send `--oauth2-client-secret` by HTTP Basic to the token endpoint and (device flow) the device authorization endpoint, so a plain-HTTP endpoint got `id:secret` in cleartext.
-- Fix: `OAuth2Configuration.RefuseSecretOverPlainHttp` refuses, when a client secret is given, an `http` token endpoint (all three flows; the cache refresh uses the same endpoint) or `http` `--oauth2-device-url` unless its host is a loopback IP literal (127.0.0.0/8, `[::1]`; `localhost` is not excepted since `--resolve` can move it). It is an `OAuth2OptionException`, so activation fails with exit 2 before any connection: `--<option> needs an https URL when a client secret is sent, not "<URL>".` Without a secret, and for `--oauth2-authorize-url` (which never gets the secret), `http` is still accepted. Decided in ADR-1562 (exit 2 over 67: nothing was sent; the command line is wrong).
+- Fix: `OAuth2Configuration.RefuseSecretOverPlainHttp` refuses, when a client secret is given, an `http` token endpoint (all three flows; the cache refresh uses the same endpoint) or `http` `--oauth2-device-url` unless its host is a loopback IP literal (127.0.0.0/8, `[::1]`; `localhost` is not excepted since `--resolve` can move it). It is an `OAuth2OptionException`, so activation fails with exit 2 before any connection: `--<option> needs an https URL when a client secret is sent, not "<URL>".` Without a secret, and for `--oauth2-authorize-url` (which never gets the secret), `http` is still accepted. Decided in ADR-1563 (exit 2 over 67: nothing was sent; the command line is wrong).
 - `--extended-help` / `--ai-help extensions`: `--oauth2-client-secret`'s description now says its endpoints must be https or a loopback IP. Library `CLAUDE.md` updated.
 - Tests: `FitnessExt177Tests` (12 cases) pins both repros' refusals (token URL and device URL each named), the loopback/https acceptances, the no-secret and authorize-URL acceptances, and that an https endpoint still gets its Basic-authenticated token request. OAuth2 unit tests 226 passed, 1 skipped (off-Windows only); `Measure-CodeQuality.ps1 -Library Curl.Extension.OAuth2.UnitLibrary`: 0 failing members.
 - Not verified: the repro command lines against a built `curl.exe` with a logging server; the refusal is pinned at `OAuth2Options.ActivatedBy`, whose `ArgumentException` the host already turns into exit 2 (ADR-1075).
@@ -61,4 +61,4 @@ The `touches` above are the review's "Likely location" files (checked to exist) 
 
 - 2026-12-09: Created.
 - 2026-12-09: Backlog -> Doing. Criteria at claim: 4b8b46b6 a2ad69ce 06ae493a ee85c91d efc6e1b7.
-- 2026-12-09: Doing -> Done. Client secret refused over plain http (exit 2), ADR-1562
+- 2026-12-09: Doing -> Done. Client secret refused over plain http (exit 2), ADR-1563

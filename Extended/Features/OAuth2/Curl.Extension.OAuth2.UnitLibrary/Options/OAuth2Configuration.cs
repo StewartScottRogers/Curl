@@ -83,7 +83,7 @@ internal sealed record OAuth2Configuration(OAuth2FlowKind Flow, OAuth2FlowReques
     }
 
     /// <summary>
-    /// Refuses an endpoint the client secret would reach in cleartext (EXT-177, ADR-1562): RFC 6749 §2.3.1 and §3.2 require
+    /// Refuses an endpoint the client secret would reach in cleartext (EXT-177, ADR-1563): RFC 6749 §2.3.1 and §3.2 require
     /// TLS wherever the client password is sent, so with <c>--oauth2-client-secret</c> an <c>http</c> endpoint is accepted only
     /// at a loopback IP literal, which never leaves the machine.
     /// </summary>
