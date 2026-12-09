@@ -217,6 +217,7 @@ internal sealed partial class CurlCommandRunner
         Api.Info.TransferInfo info = WriteOutTransferInfo.FromReport(result, requestUrl, timeProvider);
         Api.Info.TransferInfo reported = info with
         {
+            EffectiveMethod = result.Report?.Method ?? RequestMethodOf(options, transfer.UploadFile is not null),
             Scheme = TransferInfoFromReport.RequestSchemeOf(requestUrl, result),
             Referer = info.Referer ?? options.Referer,
             ConnectionId = connectionId,
@@ -231,7 +232,22 @@ internal sealed partial class CurlCommandRunner
     }
 
     /// <summary>
-    /// The running transfer's <c>%{xfer_id}</c>: <see cref="NoTransferId" /> when it never became a transfer,
+    /// The <c>%{method}</c> of a transfer whose report names none, because it failed before a request was sent:
+    /// <c>-X</c>'s text, else <c>HEAD</c> for <c>-I</c>, <c>PUT</c> for an upload, <c>POST</c> for <c>-d</c> or
+    /// <c>-F</c> and <c>GET</c> otherwise, as libcurl's <c>CURLINFO_EFFECTIVE_METHOD</c> answers (STD-387).
+    /// </summary>
+    /// <param name="options">The transfer's option group.</param>
+    /// <param name="uploads">Whether the transfer has a <c>-T</c> file.</param>
+    /// <returns>The method.</returns>
+    internal static string RequestMethodOf(CommandLineOptions options, bool uploads) =>
+        options.RequestMethod
+        ?? (options.NoBody ? "HEAD"
+            : uploads ? "PUT"
+            : (options.PostData is not null && !options.DataInQuery) || options.FormParts.Count > 0 ? "POST"
+            : "GET");
+
+    /// <summary>
+    /// The running transfer's <c>%{xfer_id}</c>:<see cref="NoTransferId" /> when it never became a transfer,
     /// <see cref="LostItsTransferNumberToUnopenedFile" /> or
     /// <see cref="RunningTransferState.NeverAddedAfterEarlyFailure" />, else the number of its latest <c>--retry</c>
     /// attempt or its own.

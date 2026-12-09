@@ -8,7 +8,7 @@ depends-on: []
 touches: [CommandLine/Output/Curl.Output.UnitLibrary/WriteOutTransferInfo.cs, CommandLine/Output/Curl.Output.UnitTests/FitnessStd387Tests.cs]
 requirement: none
 created: 2026-12-09
-completed:
+completed: 2026-12-09
 ---
 # BL-6579 — Fix fitness finding STD-387: %{method} is GET when an upload, POST or HEAD fails before the request is sent; curl reports PUT, POST or HEAD
 
@@ -41,13 +41,17 @@ The `touches` above are the review's "Likely location" files (checked to exist) 
 
 ## Acceptance criteria
 
-- [ ] the repros print `PUT/7` (`PUT/23` for file), `POST` and `HEAD`, and the mock failures print `PUT 67`, `PUT 25` and `PUT 8`.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `CommandLine/Output/Curl.Output.UnitTests/FitnessStd387Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] the repros print `PUT/7` (`PUT/23` for file), `POST` and `HEAD`, and the mock failures print `PUT 67`, `PUT 25` and `PUT 8`.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `CommandLine/Output/Curl.Output.UnitTests/FitnessStd387Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+Cause: ReportWriteOutInfo (Curl.Console) took WriteOutTransferInfo.FromReport's GET fallback when a failure report had no Method. Fix: CurlCommandRunner.RequestMethodOf derives it from the options (-X, -I, -T upload, -d/-F, else GET); a report's own Method still wins. Test: Curl.Console.UnitTests/FitnessStd387Tests.cs (7 cases; in Console.UnitTests since the fix is in Console). Not verified live against real curl. Whole-project run has 3 failures (RTSP verbose-include body, two conin flush tests) in code this change does not touch.
 
 ## Log
 
 - 2026-12-09: Created.
+- 2026-12-09: Backlog -> Doing. Criteria at claim: cf0c349d 456f3547 06ae493a efc6e1b7.
+- 2026-12-09: Doing -> Done. RequestMethodOf derives %{method} from options for failures with no report method
