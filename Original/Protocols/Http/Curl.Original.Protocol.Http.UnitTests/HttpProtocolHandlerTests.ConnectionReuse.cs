@@ -381,30 +381,6 @@ public sealed partial class HttpProtocolHandlerTests
     }
 
     [TestMethod]
-    public async Task ExecuteAsync_ResentRequestFindsItsConnectionDeadToo_FailsWithoutAThirdTry()
-    {
-        RecordingTransferEvents events = new();
-        QueueConnector connector = new(
-            ConnectResult.Connected(Connection(string.Empty, 65536), null, isReused: true, connectionNumber: 0),
-            ConnectResult.Connected(Connection(string.Empty, 65536), null, isReused: true, connectionNumber: 1));
-        Diagnostics.Arrange("url, response of both connections", $"{ReuseUrl}, (empty)");
-
-        TransferResult result = await Handler(connector).ExecuteAsync(ReuseContext(events));
-
-        WriteResult(result);
-        WriteEvents("info lines", events.Info);
-        Diagnostics.Assert("exit code", CurlExitCode.GotNothing, result.ExitCode);
-        Assert.AreEqual(CurlExitCode.GotNothing, result.ExitCode);
-        Diagnostics.Assert("connect targets", 2, connector.Targets.Count);
-        Assert.AreEqual(2, connector.Targets.Count);
-        string[] expectedInfo = [RequestSent, DiedRetrying, "shutting down connection #0", IssueAnother, RequestSent, "Empty reply from server", "shutting down connection #1"];
-        WriteExpectedLines("info lines", expectedInfo, events.Info);
-        CollectionAssert.AreEqual(
-            expectedInfo,
-            events.Info);
-    }
-
-    [TestMethod]
     public async Task ExecuteAsync_OpenedConnectionGetsNoReply_FailsWithoutSendingAgain()
     {
         RecordingTransferEvents events = new();

@@ -141,7 +141,7 @@ public sealed partial class HttpProtocolHandler
         }
 
         return DiedBeforeResponse(plan, reusedConnection, headReader, failure)
-            ? new HttpAttemptOutcome(failed, plan.OnFreshConnection().FailingUploadRewind(RewindStreamUploadFailure(plan.Framing.Body, upload)), KeepsAlive: false) { DiedBeforeResponse = true }
+            ? new HttpAttemptOutcome(failed, plan.OnFreshConnection().FailingUploadRewind(RewindStreamUploadFailure(plan.Framing.Body, upload)), KeepsAlive: false) { DiedBeforeResponse = true, RetryCount = plan.ConnectionDeathResends + 1 }
             : new HttpAttemptOutcome(failed, null, KeepsAlive: failure.LeavesConnectionIntact);
     }
 }

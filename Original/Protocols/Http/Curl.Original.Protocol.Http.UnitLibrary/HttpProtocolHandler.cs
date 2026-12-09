@@ -221,6 +221,9 @@ public sealed partial class HttpProtocolHandler(
     /// </summary>
     internal const int MaximumStreamRefusedRetries = 5;
 
+    /// <summary>How many times a request is sent again after the reused connection it went out on died before its response, as libcurl's <c>CONN_MAX_RETRIES</c> allows (STD-366).</summary>
+    internal const int MaximumConnectionDeathResends = 5;
+
     /// <summary>
     /// The protocols a request downgraded to HTTP/1.1 offers through ALPN (CGR-032).
     /// </summary>
