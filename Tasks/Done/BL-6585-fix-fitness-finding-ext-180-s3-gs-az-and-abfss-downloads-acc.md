@@ -8,7 +8,7 @@ depends-on: []
 touches: [Extended/Protocols/S3/Curl.Extended.Protocol.S3.UnitLibrary/Client/S3Operations.cs, Extended/Protocols/GoogleCloudStorage/Curl.Extended.Protocol.GoogleCloudStorage.UnitLibrary/Client/GcsOperations.cs, Extended/Protocols/AzureStorage/Curl.Extended.Protocol.AzureStorage.UnitLibrary/Client/AzureBlobOperations.cs, Extended/Protocols/AzureStorage/Curl.Extended.Protocol.AzureStorage.UnitLibrary/Client/AzureDataLakeOperations.cs, Extended/Protocols/S3/Curl.Extended.Protocol.S3.UnitTests/FitnessExt180Tests.cs, Extended/Protocols/GoogleCloudStorage/Curl.Extended.Protocol.GoogleCloudStorage.UnitTests/FitnessExt180Tests.cs, Extended/Protocols/AzureStorage/Curl.Extended.Protocol.AzureStorage.UnitTests/FitnessExt180Tests.cs]
 requirement: none
 created: 2026-12-09
-completed:
+completed: 2026-12-09
 ---
 # BL-6585 — Fix fitness finding EXT-180: s3, gs, az and abfss downloads accept content that contradicts the hash the service declares
 
@@ -61,3 +61,4 @@ The `touches` above are the review's "Likely location" files (checked to exist) 
 
 - 2026-12-09: Created.
 - 2026-12-09: Backlog -> Doing. Criteria at claim: 74d2e7d1 74167c93 06ae493a ee85c91d efc6e1b7.
+- 2026-12-09: Doing -> Done. Storage downloads verify declared hashes (ADR-1561); fast tests green.
