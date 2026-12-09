@@ -223,6 +223,12 @@ public sealed class QuicDialer
             request.Target.Events.ReportInfo($"  Trying {endPoint}...");
         }
 
+        if (CeilingExcludesTls13)
+        {
+            var noVersion = new QuicHandshakeFailure(CurlExitCode.SslConnectError, "QUIC needs TLS 1.3, which the TLS version ceiling excludes.") { EndsWithFailedToConnect = true };
+            return (Failed(request, endPoint, noVersion), LeavesTimeForTheNextAddress(noVersion));
+        }
+
         var (tls, loadedCertificate, preparationFailure) = PrepareTls(request.Target.Host);
         using var clientCertificate = loadedCertificate;
         return tls is null
@@ -292,21 +298,55 @@ public sealed class QuicDialer
             return (null, null, MultiplexedConnectResult.Failed(CurlExitCode.SslCipher, cipherFailure));
         }
 
+        var serverName = HandBuiltTlsProvider.ServerNameFor(targetHost);
+        var profile = _matchesSchannelBuild ? QuicClientSettings.CreateLibreSslTlsSettings(serverName) : QuicClientSettings.CreateOpenSslTlsSettings(serverName);
+        var (groups, curvesFailure) = ApplyCurves(profile);
+        if (curvesFailure is not null)
+        {
+            return (null, null, MultiplexedConnectResult.Failed(curvesFailure.ExitCode, curvesFailure.ErrorMessage!));
+        }
+
         var (certificate, certificateFailure) = ClientCertificateLoader.LoadAsOpenSslBuild(_options);
         if (certificateFailure is not null)
         {
             return (null, null, MultiplexedConnectResult.Failed(certificateFailure.ExitCode, certificateFailure.ErrorMessage!));
         }
 
-        var serverName = HandBuiltTlsProvider.ServerNameFor(targetHost);
-        var profile = _matchesSchannelBuild ? QuicClientSettings.CreateLibreSslTlsSettings(serverName) : QuicClientSettings.CreateOpenSslTlsSettings(serverName);
         var tls = profile with
         {
             CipherSuites = suites ?? profile.CipherSuites,
+            SupportedGroups = groups!.SupportedGroups,
+            KeyShareGroups = groups.KeyShareGroups,
             ClientCertificate = HandBuiltTlsProvider.ToTlsClientCertificate(certificate),
         };
         return (tls, certificate, null);
     }
+
+    // --curves as the OpenSSL API both QUIC builds run on reads it (BL-6572, STD-385): the same
+    // reading the TCP path gives it, over the groups and key shares the QUIC hello offers; without
+    // --curves the hello's own stay. QUIC always offers TLS 1.3, so the TLS 1.3 failures apply.
+    private (Tls13ClientSettings? Groups, ConnectResult? Failure) ApplyCurves(Tls13ClientSettings profile)
+    {
+        if (_options.Curves is null)
+        {
+            return (profile, null);
+        }
+
+        var offered = ClientHelloProfile.OpenSsl with
+        {
+            SupportedGroups = profile.SupportedGroups,
+            KeyShareGroups = profile.KeyShareGroups,
+            SignatureAlgorithms = profile.SignatureAlgorithms,
+        };
+        var (applied, failure) = CurvesAndSignatureAlgorithms.Apply(offered, _options with { SignatureAlgorithms = null, MaximumVersion = TlsVersion.Tls13 }, matchesSchannelBuild: false);
+        return applied is null
+            ? (null, failure)
+            : (profile with { SupportedGroups = applied.SupportedGroups, KeyShareGroups = applied.KeyShareGroups }, null);
+    }
+
+    // QUIC carries TLS 1.3 only, so a --tls-max (or --tlsv1.0/1.1/1.2 ceiling) below it leaves no
+    // version to offer: curl 8.23.0's --http3-only ends in exit 35 "SSL connect error" (BL-6572, STD-385).
+    private bool CeilingExcludesTls13 => _options.MaximumVersion is TlsVersion.Tls10 or TlsVersion.Tls11 or TlsVersion.Tls12;
 
     // --ciphers and --tls13-ciphers as the OpenSSL build reads them (ADR-0011), cut to the
     // TLS 1.3 suites QUIC protects packets with; a list leaving none is exit 59 with

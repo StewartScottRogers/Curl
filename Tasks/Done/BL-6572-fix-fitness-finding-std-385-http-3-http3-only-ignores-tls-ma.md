@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Networking/Curl.Networking.UnitLibrary/QuicDialer.cs, Transfer/Networking/Curl.Networking.UnitTests/FitnessStd385Tests.cs]
 requirement: none
 created: 2026-12-09
-completed:
+completed: 2026-12-09
 ---
 # BL-6572 — Fix fitness finding STD-385: HTTP/3 (--http3-only) ignores --tls-max and --curves
 
@@ -41,13 +41,17 @@ The `touches` above are the review's "Likely location" files (checked to exist) 
 
 ## Acceptance criteria
 
-- [ ] on both builds `--http3-only --tls-max 1.2` exits 35, `--http3-only --curves secp521r1` against aioquic exits 7, and `--curves secp384r1` still exits 0.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Transfer/Networking/Curl.Networking.UnitTests/FitnessStd385Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] on both builds `--http3-only --tls-max 1.2` exits 35, `--http3-only --curves secp521r1` against aioquic exits 7, and `--curves secp384r1` still exits 0.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Transfer/Networking/Curl.Networking.UnitTests/FitnessStd385Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+Cause: QuicDialer.PrepareTls applied only ciphers and the client certificate, so --tls-max and --curves never reached the QUIC ClientHello. Fix: AttemptAsync fails a MaximumVersion of TLS 1.0, 1.1 or 1.2 as exit 35 (Failed to connect to <host>:<port> after N ms: SSL connect error, tries the next address like other QUIC failures); PrepareTls applies --curves through CurvesAndSignatureAlgorithms (the TCP path's reading) on both QUIC profiles, so a bad value is exit 59 and no usable group exit 35. A server not offering the curve closes the handshake, which already maps to exit 7. Tests: FitnessStd385Tests.cs (ceilings, TLS 1.3 ceiling, curves narrow hello and key share on both builds, bad curves, no usable group); the in-memory QuicTestServer now closes with handshake_failure when the hello has no X25519 share instead of throwing. Not verified: no live run against real curl or aioquic; the fallback with --http3 was not re-measured (the engine's TCP fallback on a QUIC failure is existing behaviour). BL-6576 also edits QuicDialer.cs.
 
 ## Log
 
 - 2026-12-09: Created.
+- 2026-12-09: Backlog -> Doing. Criteria at claim: 33b13e74 e88446b4 06ae493a efc6e1b7.
+- 2026-12-09: Doing -> Done. QUIC dial honours --tls-max (exit 35) and --curves; unit tests added

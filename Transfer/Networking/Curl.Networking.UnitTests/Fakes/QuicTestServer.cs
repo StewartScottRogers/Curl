@@ -217,7 +217,20 @@ internal sealed class QuicTestServer : IDisposable
             ActiveConnectionIdLimit = 4,
             InitialMaxData = 1 << 20,
         };
-        (byte[] serverHello, byte[] flight) = tls.Answer([.. clientHello], ApplicationProtocol, EncodeTransportParameters(ConfigureTransportParameters(parameters)));
+        byte[] serverHello;
+        byte[] flight;
+        try
+        {
+            (serverHello, flight) = tls.Answer([.. clientHello], ApplicationProtocol, EncodeTransportParameters(ConfigureTransportParameters(parameters)));
+        }
+        catch (InvalidOperationException)
+        {
+            // No X25519 key share, the one group this server knows (a client sent --curves): CRYPTO_ERROR
+            // with the handshake_failure alert, as a server that cannot use the groups offered closes.
+            initial.QueueFrame(new QuicConnectionCloseFrame(0x0128, 0x06, Array.Empty<byte>()));
+            return;
+        }
+
         initial.QueueCrypto(serverHello);
         handshake.SendProtection = QuicPacketProtection.Create(tls.Suite, tls.ServerHandshakeSecret);
         handshake.ReceiveProtection = QuicPacketProtection.Create(tls.Suite, tls.ClientHandshakeSecret);
