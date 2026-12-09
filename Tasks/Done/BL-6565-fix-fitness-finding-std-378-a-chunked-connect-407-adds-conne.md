@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Networking/Curl.Networking.UnitLibrary/ConnectTunnelVerboseLines.cs, Transfer/Networking/Curl.Networking.UnitTests/FitnessStd378Tests.cs]
 requirement: none
 created: 2026-12-09
-completed:
+completed: 2026-12-09
 ---
 # BL-6565 — Fix fitness finding STD-378: a chunked CONNECT 407 adds * CONNECT responded chunked to -v; curl 8.23.0 prints no such line
 
@@ -50,3 +50,5 @@ Cause: ConnectTunnelVerboseLines wrote `* CONNECT responded chunked` (BL-1144, m
 ## Log
 
 - 2026-12-09: Created.
+- 2026-12-09: Backlog -> Doing. Criteria at claim: bd8b63b4 e38ccbec 06ae493a efc6e1b7.
+- 2026-12-09: Doing -> Done. Removed CONNECT responded chunked -v line (STD-378)
