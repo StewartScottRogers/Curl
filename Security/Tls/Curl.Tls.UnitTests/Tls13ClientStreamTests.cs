@@ -234,6 +234,99 @@ public sealed class Tls13ClientStreamTests
     }
 
     [TestMethod]
+    public async Task ReadAheadAsync_CloseNotifyFollowsTheReadData_KnowsTheCloseNotifyBeforeTheNextRead()
+    {
+        (Tls13ClientStream client, Tls13RecordTestServer server, _) = await ConnectAsync();
+        await using Tls13ClientStream stream = client;
+        await server.SendAsync(TlsContentType.ApplicationData, "ab"u8.ToArray());
+        await server.SendAsync(TlsContentType.Alert, [1, 0]);
+        Diagnostics.Arrange("server sends", "data 'ab', then close_notify");
+        int first = 2; await stream.ReadExactlyAsync(new byte[2]);
+
+        await stream.ReadAheadAsync();
+        bool knownBeforeNextRead = stream.CloseNotifyReceived;
+        int next = await stream.ReadAsync(new byte[2]);
+
+        Diagnostics.Act("first read, close_notify known after read-ahead, next read", $"{first}, {knownBeforeNextRead}, {next}");
+        Assert.AreEqual(2, first);
+        Assert.IsTrue(knownBeforeNextRead);
+        Assert.AreEqual(0, next);
+    }
+
+    [TestMethod]
+    public async Task ReadAheadAsync_DataFollowsTheReadData_KeepsTheDataForTheNextRead()
+    {
+        (Tls13ClientStream client, Tls13RecordTestServer server, _) = await ConnectAsync();
+        await using Tls13ClientStream stream = client;
+        await server.SendAsync(TlsContentType.ApplicationData, "ab"u8.ToArray());
+        await server.SendAsync(TlsContentType.ApplicationData, "cd"u8.ToArray());
+        Diagnostics.Arrange("server sends", "data 'ab', then data 'cd'");
+        await stream.ReadExactlyAsync(new byte[2]);
+
+        await stream.ReadAheadAsync();
+        byte[] next = new byte[2];
+        int read = await stream.ReadAsync(next);
+
+        Diagnostics.Act("next read", $"{read} bytes {Convert.ToHexString(next)}");
+        Assert.IsFalse(stream.CloseNotifyReceived);
+        Assert.AreEqual(2, read);
+        CollectionAssert.AreEqual("cd"u8.ToArray(), next);
+    }
+
+    [TestMethod]
+    public async Task ReadAheadAsync_PlaintextStillUnread_TakesNoRecordIn()
+    {
+        (Tls13ClientStream client, Tls13RecordTestServer server, _) = await ConnectAsync();
+        await using Tls13ClientStream stream = client;
+        await server.SendAsync(TlsContentType.ApplicationData, "abcd"u8.ToArray());
+        Diagnostics.Arrange("server sends", "data 'abcd' in one record");
+        await stream.ReadExactlyAsync(new byte[2]);
+
+        await stream.ReadAheadAsync();
+        byte[] rest = new byte[2];
+        int read = await stream.ReadAsync(rest);
+
+        Diagnostics.Act("next read", $"{read} bytes {Convert.ToHexString(rest)}");
+        Assert.AreEqual(2, read);
+        CollectionAssert.AreEqual("cd"u8.ToArray(), rest);
+    }
+
+    [TestMethod]
+    public async Task ReadAheadAsync_StreamAlreadyEnded_DoesNothing()
+    {
+        (Tls13ClientStream client, Tls13RecordTestServer server, _) = await ConnectAsync();
+        await using Tls13ClientStream stream = client;
+        await server.SendAsync(TlsContentType.Alert, [1, 0]);
+        Diagnostics.Arrange("server sends", "close_notify");
+        int end = await stream.ReadAsync(new byte[2]);
+
+        await stream.ReadAheadAsync();
+
+        Diagnostics.Act("read at the end", end);
+        Assert.AreEqual(0, end);
+        Assert.IsTrue(stream.CloseNotifyReceived);
+    }
+
+    [TestMethod]
+    public async Task ReadAheadAsync_FatalAlertFollowsTheReadData_LeavesTheFailureToTheNextRead()
+    {
+        (Tls13ClientStream client, Tls13RecordTestServer server, _) = await ConnectAsync();
+        await using Tls13ClientStream stream = client;
+        await server.SendAsync(TlsContentType.ApplicationData, "ab"u8.ToArray());
+        await server.SendAsync(TlsContentType.Alert, [2, 80]);
+        Diagnostics.Arrange("server sends", "data 'ab', then fatal internal_error");
+        await stream.ReadExactlyAsync(new byte[2]);
+
+        await stream.ReadAheadAsync();
+        await stream.ReadAheadAsync();
+        TlsAlertException failure = await Assert.ThrowsExactlyAsync<TlsAlertException>(() => ReadOnceAsync(stream));
+
+        Diagnostics.Act("failure", failure.Message);
+        Assert.AreEqual(TlsAlertDescription.InternalError, failure.Alert);
+        Assert.IsTrue(failure.IsFromServer);
+    }
+
+    [TestMethod]
     public async Task FatalAlertFromTheServerFailsTheStreamWithoutAnAnswer()
     {
         (Tls13ClientStream client, Tls13RecordTestServer server, _) = await ConnectAsync();

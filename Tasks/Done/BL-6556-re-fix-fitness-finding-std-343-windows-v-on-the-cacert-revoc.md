@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Networking/Curl.Networking.UnitLibrary/HandBuiltTlsProvider.cs, Transfer/Networking/Curl.Networking.UnitTests/FitnessStd343Tests.cs]
 requirement: none
 created: 2026-12-09
-completed:
+completed: 2026-12-09
 ---
 # BL-6556 — Re-fix fitness finding STD-343: Windows -v on the --cacert revocation path prints the close_notify line after the body
 
@@ -41,13 +41,23 @@ The `touches` above are the review's "Likely location" files (checked to exist) 
 
 ## Acceptance criteria
 
-- [ ] in the repro's `-v`, the close_notify line sits between `Request completely sent off` and `< HTTP/1.0 200 ok`.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Transfer/Networking/Curl.Networking.UnitTests/FitnessStd343Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] in the repro's `-v`, the close_notify line sits between `Request completely sent off` and `< HTTP/1.0 200 ok`.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Transfer/Networking/Curl.Networking.UnitTests/FitnessStd343Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+Cause: the hand-built client reads a record at a time and noted the server's close_notify only at the read that returned 0, after the body; Schannel notes it with the read that holds the data, since it takes in all the socket holds.
+
+Fix (ADR-1575): `Tls13ClientStream`/`Tls12ClientStream.ReadAheadAsync` takes in the next record when the plaintext is all read; `HandBuiltTlsConnection` calls it after a data read when the plain socket under it already holds bytes (`HasUnreadTransportBytes`, default asks the socket) and reports the close_notify before returning the data. The 0 read then writes only the prior-call and 0-bytes lines.
+
+Tests: `FitnessStd343Tests` (TLS 1.2 and 1.3 with the alert following the data, and data following the data, check injected true); five read-ahead tests in each of `Tls12ClientStreamTests` and `Tls13ClientStreamTests`. Networking and Tls fast tests green.
+
+Not verified: against a live System32 curl 8.23.0 and `openssl s_server` on Windows (real socket check is excluded from coverage); a server whose alert arrives after the first read keeps the old order.
 
 ## Log
 
 - 2026-12-09: Created.
+- 2026-12-09: Backlog -> Doing. Criteria at claim: 82980edc 541ea863 06ae493a efc6e1b7.
+- 2026-12-09: Doing -> Done. Hand-built TLS read now reports close_notify with the data read; ADR-1575

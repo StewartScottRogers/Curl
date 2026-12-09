@@ -227,6 +227,54 @@ public sealed class FitnessStd343Tests
     }
 
     [TestMethod]
+    [DataRow(false, SslProtocols.Tls12, DisplayName = "TLS 1.2, the close_notify follows the data")]
+    [DataRow(true, SslProtocols.Tls12, DisplayName = "TLS 1.2, more data follows the first data")]
+    [DataRow(false, SslProtocols.Tls13, DisplayName = "TLS 1.3, the close_notify follows the data")]
+    public async Task ReadAsync_HandBuiltTransportHoldsMoreAfterTheData_ReportsTheCloseNotifyWithTheDataRead(bool dataFollows, SslProtocols protocol)
+    {
+        var events = new RecordingTransferEvents();
+        var (client, server) = InMemoryDuplexStream.CreatePair();
+        var serverTask = Task.Run(async () =>
+        {
+            var sslStream = new SslStream(server, leaveInnerStreamOpen: true);
+            await sslStream.AuthenticateAsServerAsync(new SslServerAuthenticationOptions
+            {
+                ServerCertificate = s_serverCertificate,
+                EnabledSslProtocols = protocol,
+            });
+            await sslStream.WriteAsync(Encoding.ASCII.GetBytes("he"));
+            if (dataFollows)
+            {
+                await sslStream.WriteAsync(Encoding.ASCII.GetBytes("llo"));
+            }
+            await sslStream.ShutdownAsync();
+        });
+        var provider = new HandBuiltTlsProvider(
+            new TlsClientOptions(Insecure: true, MaximumVersion: protocol == SslProtocols.Tls13 ? TlsVersion.Tls13 : TlsVersion.Tls12), true, TimeProvider.System, new FakeClientCertificateStore(), SystemTlsRandomSource.Instance)
+        {
+            HasUnreadTransportBytes = _ => true,
+        };
+        Diagnostics.Arrange("server", $"{protocol} writes 'he', {(dataFollows ? "'llo'," : "nothing more,")} then close_notify; the transport holds bytes after each read");
+        var result = await provider.AuthenticateAsClientAsync(new StreamConnection(client, ServerEndPoint), CertificateHost, events, CancellationToken.None);
+        Assert.AreEqual(CurlExitCode.Ok, result.ExitCode, result.ErrorMessage);
+        await serverTask;
+
+        var buffer = new byte[16];
+        int first = await result.Connection!.ReadAsync(buffer, CancellationToken.None);
+        var messagesAfterFirstRead = AlertsReceived(events);
+        int second = await result.Connection.ReadAsync(buffer, CancellationToken.None);
+        int last = dataFollows ? await result.Connection.ReadAsync(buffer, CancellationToken.None) : second;
+        await result.Connection.DisposeAsync();
+
+        Diagnostics.Act("reads", $"{first}, {second}, {last}; alerts after the first read {messagesAfterFirstRead}");
+        Assert.AreEqual(2, first);
+        Assert.AreEqual(dataFollows ? 0 : 1, messagesAfterFirstRead, "close_notify must be reported with the first read only when the alert follows the data.");
+        Assert.AreEqual(0, last);
+        Assert.AreEqual(1, AlertsReceived(events), "The close_notify was not reported once.");
+        Assert.AreEqual(1, events.Info.Count(line => line == ShutdownLine), "The shutdown line was not written once.");
+    }
+
+    [TestMethod]
     public async Task ReadAsync_HandBuiltTls12OpenSslBuild_ReportsNoSchannelLines()
     {
         var events = new RecordingTransferEvents();
@@ -256,6 +304,9 @@ public sealed class FitnessStd343Tests
         Assert.IsFalse(events.TlsMessages.Any(message => message.ContentType == Curl.Protocol.Abstractions.TlsContentType.Alert && !message.Sent));
         Assert.DoesNotContain(ShutdownLine, events.Info);
     }
+
+    private static int AlertsReceived(RecordingTransferEvents events) =>
+        events.TlsMessages.Count(message => message.ContentType == Curl.Protocol.Abstractions.TlsContentType.Alert && !message.Sent);
 
     private static SessionTicketRecordDetector Tls12DetectorAfterHandshake(params byte[][] records)
     {
