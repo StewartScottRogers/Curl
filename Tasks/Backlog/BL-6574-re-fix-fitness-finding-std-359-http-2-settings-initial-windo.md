@@ -41,12 +41,17 @@ The `touches` above are the review's "Likely location" files (checked to exist) 
 
 ## Acceptance criteria
 
-- [ ] the repro prints `error 3: FLOW_CONTROL_ERROR` and exits 16.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Original/Protocols/Http/Curl.Original.Protocol.Http.UnitTests/FitnessStd359Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] the repro prints `error 3: FLOW_CONTROL_ERROR` and exits 16.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Original/Protocols/Http/Curl.Original.Protocol.Http.UnitTests/FitnessStd359Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+Cause: BL-6514 (ADR-1560) added `ShutdownErrorCodeOf` in `Http2StreamConnection`, which rewrote the FLOW_CONTROL_ERROR of a SETTINGS INITIAL_WINDOW_SIZE above 2^31 - 1 to PROTOCOL_ERROR, following the review's wrong expectation. Fix: removed it; the shutdown text uses the error's own code (FLOW_CONTROL_ERROR, `Http2Settings` already throws it). `FitnessStd359Tests` case renamed and now pins `error 3: FLOW_CONTROL_ERROR`; ADR-1560 amended in place (no new ADR). Http unit tests 3093 pass, build clean.
+
+Not verified: no live curl 8.23.0 with nghttp2 or Linux run; text is the finding's and RFC 9113 6.5.2.
+
 
 ## Log
 

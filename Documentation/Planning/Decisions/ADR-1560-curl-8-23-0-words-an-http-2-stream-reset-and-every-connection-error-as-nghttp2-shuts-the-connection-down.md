@@ -12,7 +12,7 @@ STD-359 (BL-6514): the outside fitness review measured curl 8.23.0 against Curl.
 
 ## Decision
 
-`HttpTransferMessages.Http2StreamResetByServer` words a server reset as in 8.23.0, and `Http2StreamConnection` words every connection error as `Http2ShutsDownConnection`; the `-902` text is gone. A SETTINGS INITIAL_WINDOW_SIZE above 2^31 - 1 reports error 1: PROTOCOL_ERROR, the code the review measured (nghttp2 reaches it through a library error, not a FLOW_CONTROL_ERROR GOAWAY); a WINDOW_UPDATE overflow reports error 3: FLOW_CONTROL_ERROR.
+`HttpTransferMessages.Http2StreamResetByServer` words a server reset as in 8.23.0, and `Http2StreamConnection` words every connection error as `Http2ShutsDownConnection`; the `-902` text is gone. A SETTINGS INITIAL_WINDOW_SIZE above 2^31 - 1 and a WINDOW_UPDATE overflow both report error 3: FLOW_CONTROL_ERROR (RFC 9113 section 6.5.2). Amended by BL-6574 (STD-359 re-fix): the first text here, PROTOCOL_ERROR for the SETTINGS case, followed a wrong expectation in the review and is withdrawn.
 
 ## Consequences
 

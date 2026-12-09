@@ -722,16 +722,8 @@ internal sealed class Http2StreamConnection(Http2Session session, string scheme,
         { InvalidFrame: { Type: Http2FrameType.WindowUpdate } frame } => new(CurlExitCode.Http2Stream, HttpTransferMessages.Http2ProtocolErrorFrameReceived(frame.StreamId, Http2FrameTrace.Describe(frame))),
         { InvalidFrame: { } frame } => new(CurlExitCode.Http2Stream, HttpTransferMessages.Http2PushPromiseReceivedWithPushDisabled(frame.StreamId, frame.Payload.Length, frame.HasFlag(Http2FrameFlags.EndHeaders))),
         { ReceiveError: not Http2ReceiveError.None } => new(CurlExitCode.RecvError, HttpTransferMessages.Http2ReceiveFailed(error.ReceiveError)),
-        _ => new(CurlExitCode.Http2, HttpTransferMessages.Http2ShutsDownConnection(ShutdownErrorCodeOf(error))),
+        _ => new(CurlExitCode.Http2, HttpTransferMessages.Http2ShutsDownConnection(error.ErrorCode)),
     };
-
-    /// <summary>
-    /// Gives the error code nghttp2 shuts the connection down with: PROTOCOL_ERROR for a SETTINGS
-    /// INITIAL_WINDOW_SIZE above 2^31 - 1, which nghttp2 rejects as a library error that maps to it
-    /// (measured by the STD-359 review, BL-6514), else the error's own code.
-    /// </summary>
-    private static Http2ErrorCode ShutdownErrorCodeOf(Http2ProtocolException error) =>
-        error.Message.Contains("SETTINGS_INITIAL_WINDOW_SIZE of ", StringComparison.Ordinal) ? Http2ErrorCode.ProtocolError : error.ErrorCode;
 
     /// <summary>
     /// Tells whether the server refused this stream: reset it with REFUSED_STREAM, or sent a
