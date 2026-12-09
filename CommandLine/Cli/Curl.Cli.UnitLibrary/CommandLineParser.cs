@@ -786,7 +786,7 @@ public static class CommandLineParser
     private static bool PathExistsOnDisk(string path) => PathExistsFollowingLinks(path, FinalLinkTargetOnDisk);
 
     /// <summary>The final target of the symbolic link at <paramref name="path"/>, or <see langword="null"/> when it is not a link.</summary>
-    private static FileSystemInfo? FinalLinkTargetOnDisk(string path) => new FileInfo(path).ResolveLinkTarget(returnFinalTarget: true);
+    public static FileSystemInfo? FinalLinkTargetOnDisk(string path) => new FileInfo(path).ResolveLinkTarget(returnFinalTarget: true);
 
     /// <summary>
     /// Reports whether <paramref name="path"/> exists as <c>stat()</c> sees it: a symbolic link counts only when the

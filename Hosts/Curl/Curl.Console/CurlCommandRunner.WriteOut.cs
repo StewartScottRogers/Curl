@@ -240,11 +240,27 @@ internal sealed partial class CurlCommandRunner
     /// <param name="uploads">Whether the transfer has a <c>-T</c> file.</param>
     /// <returns>The method.</returns>
     internal static string RequestMethodOf(CommandLineOptions options, bool uploads) =>
-        options.RequestMethod
-        ?? (options.NoBody ? "HEAD"
-            : uploads ? "PUT"
-            : (options.PostData is not null && !options.DataInQuery) || options.FormParts.Count > 0 ? "POST"
-            : "GET");
+        options.RequestMethod ?? DefaultRequestMethodOf(options, uploads);
+
+    /// <summary>The method libcurl picks when <c>-X</c> names none: <c>HEAD</c>, <c>PUT</c>, <c>POST</c> or <c>GET</c>.</summary>
+    private static string DefaultRequestMethodOf(CommandLineOptions options, bool uploads)
+    {
+        if (options.NoBody)
+        {
+            return "HEAD";
+        }
+
+        if (uploads)
+        {
+            return "PUT";
+        }
+
+        return SendsBody(options) ? "POST" : "GET";
+    }
+
+    /// <summary>Whether <c>-d</c> (not turned into a query by <c>-G</c>) or <c>-F</c> gives the request a body.</summary>
+    private static bool SendsBody(CommandLineOptions options) =>
+        (options.PostData is not null && !options.DataInQuery) || options.FormParts.Count > 0;
 
     /// <summary>
     /// The running transfer's <c>%{xfer_id}</c>:<see cref="NoTransferId" /> when it never became a transfer,

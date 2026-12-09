@@ -17,6 +17,20 @@ public sealed class FitnessStd374Tests
     }
 
     [TestMethod]
+    public void FinalLinkTargetOnDisk_PlainFile_IsNull()
+    {
+        string path = NewTemporaryFile();
+        try
+        {
+            Assert.IsNull(CommandLineParser.FinalLinkTargetOnDisk(path));
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [TestMethod]
     public void PathExistsFollowingLinks_MissingPath_IsFalse()
     {
         bool exists = CommandLineParser.PathExistsFollowingLinks(Path.Combine(Path.GetTempPath(), "std374-" + Guid.NewGuid().ToString("N")), _ => null);
