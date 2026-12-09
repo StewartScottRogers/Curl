@@ -48,7 +48,7 @@ public sealed class Pop3ProtocolHandlerKeptConnectionTests
     }
 
     [TestMethod]
-    public async Task ExecuteAsync_SecondUrlForAnotherUser_QuitsTheKeptConnectionAndLogsInOnANewOne()
+    public async Task ExecuteAsync_SecondUrlForAnotherUser_LeavesTheKeptConnectionOpenAndLogsInOnANewOne()
     {
         var first = new PoolingConnection(Read(Greeting), Read(CapaReply), Read(Login), Read(Message), Read("+OK Bye\r\n"));
         var second = new PoolingConnection(Read(Greeting), Read(CapaReply), Read(Login), Read(Message));
@@ -59,8 +59,8 @@ public sealed class Pop3ProtocolHandlerKeptConnectionTests
         await handler.ExecuteAsync(Context("1", "u"));
         TransferResult result = StampedTimings.Without(await handler.ExecuteAsync(Context("2", "v")));
         Assert.AreEqual(CurlExitCode.Ok, result.ExitCode);
-        Assert.IsTrue(first.IsClosed);
-        Assert.AreEqual("CAPA\r\nAUTH PLAIN\r\nAHUAcA==\r\nRETR 1\r\nQUIT\r\n", first.SentText);
+        Assert.IsFalse(first.IsClosed);
+        Assert.AreEqual("CAPA\r\nAUTH PLAIN\r\nAHUAcA==\r\nRETR 1\r\n", first.SentText);
         Assert.AreEqual("CAPA\r\nAUTH PLAIN\r\nAHUAcA==\r\nRETR 2\r\n", second.SentText);
     }
 
@@ -172,7 +172,7 @@ public sealed class Pop3ProtocolHandlerKeptConnectionTests
     /// A scripted connection the run's connection cache would pool: it holds a session, and
     /// disposing it after <see cref="MarkReusable" /> keeps it open, as the cache does.
     /// </summary>
-    private sealed class PoolingConnection(params byte[][] reads) : IConnection
+    internal sealed class PoolingConnection(params byte[][] reads) : IConnection
     {
         private readonly ScriptedConnection inner = new(reads);
 

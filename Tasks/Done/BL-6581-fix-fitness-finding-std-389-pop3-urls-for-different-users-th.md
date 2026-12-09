@@ -8,7 +8,7 @@ depends-on: []
 touches: [Original/Protocols/Pop3/Curl.Original.Protocol.Pop3.UnitLibrary/Pop3ProtocolHandler.cs, Original/Protocols/Pop3/Curl.Original.Protocol.Pop3.UnitTests/FitnessStd389Tests.cs]
 requirement: none
 created: 2026-12-09
-completed:
+completed: 2026-12-09
 ---
 # BL-6581 — Fix fitness finding STD-389: POP3 URLs for different users: the port QUITs the earlier user's connection; curl keeps it and reuses it
 
@@ -38,13 +38,17 @@ The `touches` above are the review's "Likely location" files (checked to exist) 
 
 ## Acceptance criteria
 
-- [ ] the repro prints `1 1 0`, the mock sees two connections, and both QUITs come at the end.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Original/Protocols/Pop3/Curl.Original.Protocol.Pop3.UnitTests/FitnessStd389Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] the repro prints `1 1 0`, the mock sees two connections, and both QUITs come at the end.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Original/Protocols/Pop3/Curl.Original.Protocol.Pop3.UnitTests/FitnessStd389Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+Cause: POP3 `ConnectAsync` disposed (QUIT) a pooled connection kept for another login. Fix: like IMAP and SMTP, it now marks it reusable and hands it back to the cache after the connect loop, so it stays pooled and QUITs at exit. Tests: new FitnessStd389Tests (u, v, u: 2 connections, u reused, both QUIT at end); Pop3ProtocolHandlerKeptConnectionTests another-user test updated (it pinned the old QUIT-early behaviour). Not verified against live curl 8.23.0 (the finding's measurement trusted).
 
 ## Log
 
 - 2026-12-09: Created.
+- 2026-12-09: Backlog -> Doing. Criteria at claim: 571dd984 0eef1dc1 06ae493a efc6e1b7.
+- 2026-12-09: Doing -> Done. POP3 keeps the other login's connection pooled, as curl does
