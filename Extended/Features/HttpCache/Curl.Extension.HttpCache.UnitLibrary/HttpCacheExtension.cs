@@ -40,7 +40,7 @@ public static class HttpCacheExtension
     }
 
     // What the option group authenticates with beyond the request itself: the options that make other hooks add
-    // credentials, the TLS client certificates (ADR-1541) and how far it trusts the server and the proxy (ADR-1565).
+    // credentials, the TLS client certificates (ADR-1541) and how far it trusts the server and the proxy (ADR-1567).
     private static string? CredentialMaterialOf(ExtensionOptionValues values)
     {
         string?[] material =

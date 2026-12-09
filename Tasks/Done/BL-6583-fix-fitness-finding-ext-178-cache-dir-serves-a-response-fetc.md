@@ -5,7 +5,7 @@ priority: High
 assignee: Claude
 pipeline: feature
 depends-on: []
-touches: [Extended/Features/HttpCache/Curl.Extension.HttpCache.UnitLibrary/HttpCacheExtension.cs, Extended/Features/HttpCache/Curl.Extension.HttpCache.UnitLibrary/TlsTrustIdentity.cs, Extended/Features/HttpCache/Curl.Extension.HttpCache.UnitLibrary/CLAUDE.md, Extended/Features/HttpCache/Curl.Extension.HttpCache.UnitTests/FitnessExt178Tests.cs, Extended/Abstractions/Curl.Extension.Abstractions.UnitLibrary/ExtensionTlsTrust.cs, Hosts/Curl/Curl.Console/CurlComposition.cs, Hosts/Curl/Curl.Console.UnitTests/ExtensionCommandLineOptionTests.cs, Documentation/Planning/Decisions/ADR-1565-cache-dir-keys-an-entry-on-the-transfers-tls-trust-settings.md, Documentation/Planning/Decisions/README.md]
+touches: [Extended/Features/HttpCache/Curl.Extension.HttpCache.UnitLibrary/HttpCacheExtension.cs, Extended/Features/HttpCache/Curl.Extension.HttpCache.UnitLibrary/TlsTrustIdentity.cs, Extended/Features/HttpCache/Curl.Extension.HttpCache.UnitLibrary/CLAUDE.md, Extended/Features/HttpCache/Curl.Extension.HttpCache.UnitTests/FitnessExt178Tests.cs, Extended/Abstractions/Curl.Extension.Abstractions.UnitLibrary/ExtensionTlsTrust.cs, Hosts/Curl/Curl.Console/CurlComposition.cs, Hosts/Curl/Curl.Console.UnitTests/ExtensionCommandLineOptionTests.cs, Documentation/Planning/Decisions/ADR-1567-cache-dir-keys-an-entry-on-the-transfers-tls-trust-settings.md, Documentation/Planning/Decisions/README.md]
 model: opus
 requirement: none
 created: 2026-12-09
@@ -53,7 +53,7 @@ The `touches` above are the review's "Likely location" files (checked to exist) 
 ## Notes
 
 - Cause: the cache key (ADR-1541) held the request's credentials but nothing about how far the transfer trusted the server, so an entry stored by a `-k` fetch answered a later verified request without contacting the server.
-- Fix (ADR-1565, decided by Claude under Stewart's delegation): `ExtensionTlsTrust` also carries `--pinnedpubkey`, `--proxy-insecure`, `--proxy-cacert`, `--proxy-capath` and `--proxy-pinnedpubkey` (set by `CurlComposition.TlsTrustOf`); the new `TlsTrustIdentity` turns every non-default trust setting (`-k`, `--cacert`, `--capath`, `--ssl-no-revoke` and those five) into labelled key material, which `HttpCacheExtension` adds to the option group's credential material. A `-k` repeat still hits its own entry; a verified request misses, reaches the server and fails with the server's own outcome (60). Requests with default trust keep their old keys. `CacheableRequest.cs` and `HttpCacheTransferHook.cs` were not changed (BL-6584 owns the former); `touches` widened to the files actually changed.
+- Fix (ADR-1567, decided by Claude under Stewart's delegation): `ExtensionTlsTrust` also carries `--pinnedpubkey`, `--proxy-insecure`, `--proxy-cacert`, `--proxy-capath` and `--proxy-pinnedpubkey` (set by `CurlComposition.TlsTrustOf`); the new `TlsTrustIdentity` turns every non-default trust setting (`-k`, `--cacert`, `--capath`, `--ssl-no-revoke` and those five) into labelled key material, which `HttpCacheExtension` adds to the option group's credential material. A `-k` repeat still hits its own entry; a verified request misses, reaches the server and fails with the server's own outcome (60). Requests with default trust keep their old keys. `CacheableRequest.cs` and `HttpCacheTransferHook.cs` were not changed (BL-6584 owns the former); `touches` widened to the files actually changed.
 - Tests: `FitnessExt178Tests` (5 tests: a `-k` entry is not served to a verified request, which returns 60 and writes no stored body, while a `-k` repeat hits; a verified entry is not served to `-k`; each other trust setting misses; trust setting and client certificate are both keyed; material format and null default). `ExtensionCommandLineOptionTests` gains one test for the new host mapping. Fast tests green: HttpCache 160, Console 3693 (+43 skipped), Extension.Abstractions 131, EncryptedDns 107, ObliviousDoh 114.
 - `--ai-help` and `--extended-help` do not describe the cache key, so no help text changed.
 - Not verified: the finding's live repro with the built binary against a real untrusted HTTPS server; the behaviour is pinned at the hook through `HttpCacheExtension.HookFor` and the host mapping by the Console test. `Measure-CodeQuality.ps1` was not run; every new branch is exercised by the tests above.
@@ -62,4 +62,4 @@ The `touches` above are the review's "Likely location" files (checked to exist) 
 
 - 2026-12-09: Created.
 - 2026-12-09: Backlog -> Doing. Criteria at claim: cbe29952 318e7c80 06ae493a ee85c91d efc6e1b7.
-- 2026-12-09: Doing -> Done. Cache key includes TLS trust settings (ADR-1565); fast tests green
+- 2026-12-09: Doing -> Done. Cache key includes TLS trust settings (ADR-1567); fast tests green

@@ -3,7 +3,7 @@ using Curl.Extension.Abstractions;
 namespace Curl.Extension.HttpCache;
 
 /// <summary>
-/// How far the transfer trusted the server and the HTTPS proxy it fetched through (EXT-178, ADR-1565): <c>-k</c>,
+/// How far the transfer trusted the server and the HTTPS proxy it fetched through (EXT-178, ADR-1567): <c>-k</c>,
 /// <c>--cacert</c>, <c>--capath</c>, <c>--ssl-no-revoke</c>, <c>--pinnedpubkey</c> and the proxy's <c>--proxy-insecure</c>,
 /// <c>--proxy-cacert</c>, <c>--proxy-capath</c> and <c>--proxy-pinnedpubkey</c>. A response fetched under one set of trust
 /// settings is not served to a request under another, so a response fetched with certificate checking off never answers a

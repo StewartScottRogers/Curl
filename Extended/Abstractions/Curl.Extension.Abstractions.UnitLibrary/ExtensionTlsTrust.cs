@@ -5,7 +5,7 @@ namespace Curl.Extension.Abstractions;
 /// <c>--dns-over-tls</c>) and verifies the server's certificate as <c>--doh-url</c> does: against
 /// <c>--cacert</c>/<c>--capath</c> in place of the system store, or not at all under <c>-k</c>, and without the revocation check under <c>--ssl-no-revoke</c>;
 /// and for an extension whose stored results depend on how far the transfer trusted its peers (the <c>--cache-dir</c> cache
-/// keys an entry on every setting here, EXT-178, ADR-1565), the public key pins and the HTTPS proxy's own trust settings.
+/// keys an entry on every setting here, EXT-178, ADR-1567), the public key pins and the HTTPS proxy's own trust settings.
 /// </summary>
 /// <param name="Insecure"><see langword="true" /> under <c>-k</c>/<c>--insecure</c>: the certificate is not verified.</param>
 /// <param name="CaCertificateFile">The <c>--cacert</c> file, or <see langword="null" />.</param>
