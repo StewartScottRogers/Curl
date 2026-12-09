@@ -355,7 +355,7 @@ internal static class TlsFailureMessages
     /// for a reason other than verification (ADR-0140, "Failures and text"; ADR-0987): the
     /// server closing, or an alert the client sent under a ceiling of TLS 1.0 or 1.1, is
     /// <c>failed to receive handshake</c>; an alert received under that ceiling is
-    /// <c>SEC_E_ILLEGAL_MESSAGE</c>'s line when the range offered both TLS 1.0 and TLS 1.1
+    /// <c>SEC_E_ILLEGAL_MESSAGE</c>'s line when the range offered both TLS 1.0 and TLS 1.1 (and any fatal alert received when the range starts at TLS 1.0 and reaches 1.2 or above, STD-371)
     /// and <c>SEC_E_UNSUPPORTED_FUNCTION</c>'s when it offered one of them (measured against
     /// curl 8.22.0 and <c>openssl s_server</c>); a record that is no TLS record is <c>SEC_E_INVALID_TOKEN</c>; any other
     /// alert the server sent is the status Schannel returns for it (<see cref="SchannelReceivedAlertStatuses" />,
@@ -386,15 +386,19 @@ internal static class TlsFailureMessages
     private static string SchannelHandBuiltAlertFailure(TlsHandshakeFailure failure, TlsVersion minimumVersion, TlsVersion maximumVersion) =>
         maximumVersion is TlsVersion.Tls10 or TlsVersion.Tls11
             ? SchannelAlertBelowTls12(failure.Origin, minimumVersion, maximumVersion)
-            : failure.Origin == TlsHandshakeFailureOrigin.AlertReceived ? SchannelReceivedAlertFailure(failure)
+            : failure.Origin == TlsHandshakeFailureOrigin.AlertReceived ? SchannelReceivedAlertFailure(failure, minimumVersion)
             : SchannelFatalAlertReceived;
 
     // What Schannel returns for an alert the server sent: a warning is named apart from a fatal alert, and
-    // a fatal alert with no status of its own is SEC_E_ILLEGAL_MESSAGE (STD-331).
-    private static string SchannelReceivedAlertFailure(TlsHandshakeFailure failure) =>
+    // a fatal alert with no status of its own is SEC_E_ILLEGAL_MESSAGE (STD-331). A range that starts at
+    // TLS 1.0 (with a ceiling of 1.2 or above, which the caller has checked) makes every fatal alert
+    // SEC_E_ILLEGAL_MESSAGE (STD-371, measured with curl 8.23.0 for alerts 70 and 48).
+    private static string SchannelReceivedAlertFailure(TlsHandshakeFailure failure, TlsVersion minimumVersion) =>
         failure.ServerAlertWasWarning
             ? SchannelReceivedAlertStatuses.WarningAlertLine(failure.Alert) ?? SchannelHandshakeNotReceived
-            : SchannelReceivedAlertStatuses.FatalAlertLine(failure.Alert) ?? SchannelFatalAlertReceived;
+            : minimumVersion == TlsVersion.Tls10
+                ? SchannelFatalAlertReceived
+                : SchannelReceivedAlertStatuses.FatalAlertLine(failure.Alert) ?? SchannelFatalAlertReceived;
 
     /// <summary>
     /// The exit code of the Schannel build's failed hand-built handshake: a certificate the server's alert

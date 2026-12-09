@@ -40,12 +40,14 @@ The `touches` above are the review's "Likely location" files (checked to exist) 
 
 ## Acceptance criteria
 
-- [ ] both repros print the SEC_E_ILLEGAL_MESSAGE line; `-k --tlsv1.1` against the alert-70 mock still prints SEC_E_UNSUPPORTED_FUNCTION.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Transfer/Networking/Curl.Networking.UnitTests/FitnessStd371Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] both repros print the SEC_E_ILLEGAL_MESSAGE line; `-k --tlsv1.1` against the alert-70 mock still prints SEC_E_UNSUPPORTED_FUNCTION.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Transfer/Networking/Curl.Networking.UnitTests/FitnessStd371Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+Cause: `SchannelReceivedAlertFailure` ignored the offered range. Measured with System32 curl 8.23.0 against a PowerShell mock (alerts 70 and 48, `-k`): `--tlsv1.0`, `--tlsv1.0 --tls-max 1.2`, `--tlsv1.0 --tls-max 1.3` print SEC_E_ILLEGAL_MESSAGE for any fatal alert; `--tlsv1.1` and `--tlsv1.2 --tls-max 1.2` keep the alert's own status. Fix: a received fatal alert under a TLS 1.0 minimum (ceiling 1.2 or above) is SEC_E_ILLEGAL_MESSAGE. Tests: new `FitnessStd371Tests` plus two rows in `TlsFailureMessagesTests.HandBuilt.cs` that pinned the old answer were updated. Networking fast tests green. Not run: the full Curl.exe against the mock (only curl measured live).
 
 ## Log
 

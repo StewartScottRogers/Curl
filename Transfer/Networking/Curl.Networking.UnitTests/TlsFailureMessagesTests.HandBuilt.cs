@@ -18,6 +18,7 @@ public sealed partial class TlsFailureMessagesTests
         "schannel: next InitializeSecurityContext failed: SEC_E_UNSUPPORTED_FUNCTION (0x80090302) - The function requested is not supported";
 
     // Measured with curl 8.22.0 Schannel against openssl s_server's protocol_version alert (ADR-0987).
+    // The TLS 1.0 minimum with a ceiling of 1.2 or above is SEC_E_ILLEGAL_MESSAGE (STD-371, curl 8.23.0).
     [TestMethod]
     [DataRow(TlsHandshakeFailureOrigin.TransportClosed, TlsVersion.SystemDefault, TlsVersion.SystemDefault, SchannelHandshakeNotReceived)]
     [DataRow(TlsHandshakeFailureOrigin.TransportClosed, TlsVersion.SystemDefault, TlsVersion.Tls10, SchannelHandshakeNotReceived)]
@@ -29,7 +30,7 @@ public sealed partial class TlsFailureMessagesTests
     [DataRow(TlsHandshakeFailureOrigin.AlertReceived, TlsVersion.Tls10, TlsVersion.Tls11, SchannelFatalAlertReceived)]
     [DataRow(TlsHandshakeFailureOrigin.AlertSent, TlsVersion.SystemDefault, TlsVersion.Tls10, SchannelHandshakeNotReceived)]
     [DataRow(TlsHandshakeFailureOrigin.AlertReceived, TlsVersion.SystemDefault, TlsVersion.SystemDefault, SchannelUnsupportedFunction)]
-    [DataRow(TlsHandshakeFailureOrigin.AlertReceived, TlsVersion.Tls10, TlsVersion.Tls12, SchannelUnsupportedFunction)]
+    [DataRow(TlsHandshakeFailureOrigin.AlertReceived, TlsVersion.Tls10, TlsVersion.Tls12, SchannelFatalAlertReceived)]
     [DataRow(TlsHandshakeFailureOrigin.AlertSent, TlsVersion.SystemDefault, TlsVersion.Tls13, SchannelFatalAlertReceived)]
     public void SchannelHandBuiltHandshakeFailure_IsTheLineSchannelsCurlPrints(
         TlsHandshakeFailureOrigin origin,
