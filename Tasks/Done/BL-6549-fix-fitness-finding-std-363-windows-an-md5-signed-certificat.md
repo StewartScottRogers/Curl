@@ -59,7 +59,7 @@ The `touches` above are the review's "Likely location" files (checked to exist) 
 ## Notes
 
 - Cause: `SchannelBrokenDigestSignature.IsRefused` exempted any certificate whose subject name bytes equalled its issuer name bytes, so an MD5 leaf named as its issuing intermediate passed.
-- Fix: exempt only a truly self-signed certificate - self-issued and its own RSA key verifies its MD5 signature over the tbsCertificate. MD2 or MD4, or a non-RSA key, is never exempt (ADR-1561).
+- Fix: exempt only a truly self-signed certificate - self-issued and its own RSA key verifies its MD5 signature over the tbsCertificate. MD2 or MD4, or a non-RSA key, is never exempt (ADR-1562).
 - Tests: `FitnessStd363Tests` (MD5 leaf named as its intermediate refused; genuinely self-signed MD5 root in the chain accepted; self-issued MD4 and self-issued md5WithRSA over an ECDSA key refused). `FitnessStd326Tests` generator now really signs MD5-labelled certificates over MD5. Curl.Networking.UnitTests fast tests: 5610 passed.
 - Not verified: the review openssl s_server repro against a live build on Windows; touches widened to FitnessStd326Tests.cs and the ADR.
 
@@ -67,4 +67,4 @@ The `touches` above are the review's "Likely location" files (checked to exist) 
 
 - 2026-12-09: Created.
 - 2026-12-09: Backlog -> Doing. Criteria at claim: dd2226d7 ff47252d 06ae493a efc6e1b7.
-- 2026-12-09: Doing -> Done. Only a truly self-signed certificate (own RSA key verifies its MD5 signature) is exempt from the Schannel broken-digest refusal; FitnessStd363Tests pin it (ADR-1561).
+- 2026-12-09: Doing -> Done. Only a truly self-signed certificate (own RSA key verifies its MD5 signature) is exempt from the Schannel broken-digest refusal; FitnessStd363Tests pin it (ADR-1562).

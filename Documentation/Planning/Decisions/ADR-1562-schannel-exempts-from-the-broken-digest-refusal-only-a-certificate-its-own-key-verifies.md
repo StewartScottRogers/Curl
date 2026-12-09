@@ -1,4 +1,4 @@
-# ADR-1561: Schannel exempts from the broken-digest refusal only a certificate its own key verifies
+# ADR-1562: Schannel exempts from the broken-digest refusal only a certificate its own key verifies
 
 Status: Accepted. Decided by Claude under Stewart's delegation. Refines BL-6479's fix of STD-326.
 

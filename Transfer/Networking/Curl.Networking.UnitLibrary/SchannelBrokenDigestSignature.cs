@@ -14,7 +14,7 @@ namespace Curl.Networking;
 /// certificate - one that names itself as its issuer and whose own key verifies its signature, a
 /// root whose signature over itself proves nothing - is not refused for it; one that only carries
 /// its issuer's name is (measured with Windows' curl 8.23.0: exit 35 <c>SEC_E_INVALID_TOKEN</c>;
-/// STD-326, BL-6479; STD-363, BL-6549, ADR-1561).
+/// STD-326, BL-6479; STD-363, BL-6549, ADR-1562).
 /// </summary>
 internal static class SchannelBrokenDigestSignature
 {
