@@ -45,10 +45,10 @@ The `touches` above are the review's "Likely location" files (checked to exist) 
 
 ## Notes
 
-Cause: `CanSendAgainOnFreshConnection` allowed one resend (`SentOnFreshConnection`), but the resend takes the next pooled connection, which under -Z may be another dead idle one, so it failed with 52/56. Fix: count resends (`ConnectionDeathResends`, max 5 as libcurl CONN_MAX_RETRIES), ADR-1561; `-v` retry count now increments. Tests: FitnessStd366Tests.cs (success after 3 dead reused, give-up after 5); replaced the old "no third try" test. Not verified: the live 10-run repro on Windows and Linux (no mock server run; unit level only); coverage/CRAP not measured (small, both branches tested).
+Cause: `CanSendAgainOnFreshConnection` allowed one resend (`SentOnFreshConnection`), but the resend takes the next pooled connection, which under -Z may be another dead idle one, so it failed with 52/56. Fix: count resends (`ConnectionDeathResends`, max 5 as libcurl CONN_MAX_RETRIES), ADR-1564; `-v` retry count now increments. Tests: FitnessStd366Tests.cs (success after 3 dead reused, give-up after 5); replaced the old "no third try" test. Not verified: the live 10-run repro on Windows and Linux (no mock server run; unit level only); coverage/CRAP not measured (small, both branches tested).
 
 ## Log
 
 - 2026-12-09: Created.
 - 2026-12-09: Backlog -> Doing. Criteria at claim: 0a837077 0657d5c4 06ae493a efc6e1b7.
-- 2026-12-09: Doing -> Done. Resends up to 5 times when reused connections die (ADR-1561); unit tests green; live repro not run.
+- 2026-12-09: Doing -> Done. Resends up to 5 times when reused connections die (ADR-1564); unit tests green; live repro not run.

@@ -1603,3 +1603,4 @@ Each option and the specific reason it lost.
 | [1563](ADR-1563-the-oauth2-client-secret-goes-only-to-https-endpoints-or-a-loopback-ip-literal.md) | The OAuth2 client secret goes only to https endpoints or a loopback IP literal (EXT-177, BL-6582) | Accepted | 2026-12-09 |
 | [1561](ADR-1561-a-request-whose-reused-connection-died-is-sent-again-up-to-five-times.md) | A request whose reused connection died is sent again up to five times (STD-366, BL-6552) | Accepted | 2026-12-09 |
 | [1561](ADR-1561-stomp-send-asks-for-a-receipt-so-a-refused-message-ends-with-exit-8.md) | STOMP SEND asks for a receipt, so a message the broker refuses ends with exit 8 (EXT-182, BL-6587) | Accepted | 2026-12-09 |
+| [1564](ADR-1564-a-request-whose-reused-connection-died-is-sent-again-up-to-five-times.md) | A request whose reused connection died is sent again up to five times (STD-366, BL-6552) | Accepted | 2026-12-09 |

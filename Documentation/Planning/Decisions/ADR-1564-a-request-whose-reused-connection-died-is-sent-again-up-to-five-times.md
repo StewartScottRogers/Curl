@@ -1,4 +1,4 @@
-# ADR-1561: A request whose reused connection died is sent again up to five times
+# ADR-1564: A request whose reused connection died is sent again up to five times
 
 Status: Accepted. Decided by Claude under Stewart's delegation. Refines the single resend of BL-336 for the targeted curl 8.23.0.
 
