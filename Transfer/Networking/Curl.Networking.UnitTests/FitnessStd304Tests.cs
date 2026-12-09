@@ -18,19 +18,17 @@ public sealed class FitnessStd304Tests
     private TestDiagnostics Diagnostics => TestDiagnostics.For(TestContext);
 
     [TestMethod]
-    public void Map_WithUnicodeEntryHostAndPunycodeRequestHost_SendsTheConnectionToTheDestination()
+    public void Map_WithUnicodeEntryHostAndPunycodeRequestHost_LeavesTheConnectionAlone()
     {
         Diagnostics.Arrange("entry", UnicodeHost + ":443:localhost:20014");
         Diagnostics.Arrange("request host", PunycodeHost);
 
         var destination = new ConnectToMappings([UnicodeHost + ":443:localhost:20014"]).Map(PunycodeHost, 443);
 
-        Diagnostics.Act("host", destination.Host);
-        Diagnostics.Act("port", destination.Port);
-        Diagnostics.Assert("mapped", true, destination.IsMapped);
-        Assert.IsTrue(destination.IsMapped);
-        Assert.AreEqual("localhost", destination.Host);
-        Assert.AreEqual(20014, destination.Port);
+        // STD-379: curl compares the entry as written, so a Unicode entry never matches a punycode URL.
+        Diagnostics.Assert("mapped", false, destination.IsMapped);
+        Assert.IsFalse(destination.IsMapped);
+        Assert.AreEqual(PunycodeHost, destination.Host);
     }
 
     [TestMethod]
@@ -49,11 +47,11 @@ public sealed class FitnessStd304Tests
 
     [TestMethod]
     [OSCondition(ConditionMode.Exclude, OperatingSystems.Windows)] // Windows keeps non-ASCII case apart (STD-353).
-    public void Map_WithUnicodeEntryHostInOtherCase_MatchesThePunycodeRequestHost()
+    public void Map_WithUnicodeEntryHostInOtherCase_MatchesTheUnicodeRequestHost()
     {
         Diagnostics.Arrange("entry", "BÜCHER.example:443:localhost:20014");
 
-        var destination = new ConnectToMappings(["BÜCHER.example:443:localhost:20014"]).Map(PunycodeHost, 443);
+        var destination = new ConnectToMappings(["BÜCHER.example:443:localhost:20014"]).Map(UnicodeHost, 443);
 
         Diagnostics.Assert("mapped", true, destination.IsMapped);
         Assert.IsTrue(destination.IsMapped);
