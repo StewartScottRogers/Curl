@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Networking/Curl.Networking.UnitLibrary/HttpProxyTunnel.cs, Transfer/Networking/Curl.Networking.UnitTests/FitnessStd376Tests.cs]
 requirement: none
 created: 2026-12-09
-completed:
+completed: 2026-12-09
 ---
 # BL-6563 — Fix fitness finding STD-376: a CONNECT reply whose first line is not a valid HTTP status line exits 7 or 56; curl 8.23.0 exits 8 Invalid response header
 
@@ -57,3 +57,4 @@ Not verified: no curl 8.23.0 run here, relied on the finding; the -v line `< SSH
 
 - 2026-12-09: Created.
 - 2026-12-09: Backlog -> Doing. Criteria at claim: cfd3a350 27359f12 06ae493a efc6e1b7.
+- 2026-12-09: Doing -> Done. Fixed: first line that is no HTTP/1.x status line is exit 8 Invalid response header; Curl.Networking.UnitTests green.
