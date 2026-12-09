@@ -363,27 +363,81 @@ internal sealed class HttpContinueWaitConnection(IConnection connection) : IConn
     public ValueTask DisposeAsync() => ValueTask.CompletedTask;
 
     /// <summary>
-    /// Reads until a line feed, the end of the connection, or a full buffer, and tells
-    /// whether the first line is an informational status line.
+    /// Reads status lines until one that is not an ignored interim reply (<see cref="IgnoresInterim" />),
+    /// the end of the connection, or a full buffer, and tells whether that status line is an
+    /// informational <c>100</c> one.
     /// </summary>
     private async Task<bool> ReadStatusLineAsync(CancellationToken cancellationToken)
     {
+        int statusStart = 0;
+        while (true)
+        {
+            int lineFeed = await ReadLineEndAsync(statusStart, cancellationToken).ConfigureAwait(false);
+            firstStatusCode = lineFeed >= 0 ? FirstStatusCodeOf(received.AsSpan(statusStart, lineFeed + 1 - statusStart)) : null;
+            if (!IgnoresInterim(firstStatusCode))
+            {
+                return firstStatusCode < 200;
+            }
+
+            statusStart = await SkipInterimHeadAsync(lineFeed + 1, cancellationToken).ConfigureAwait(false);
+            if (statusStart < 0)
+            {
+                firstStatusCode = null;
+                return false;
+            }
+        }
+    }
+
+    /// <summary>
+    /// Tells whether <paramref name="statusCode" /> is an interim reply other than <c>100</c> over
+    /// HTTP/1.x (such as <c>102 Processing</c>), which curl 8.23.0 ignores: the wait goes on and
+    /// the reply stays in the replayed bytes (STD-383).
+    /// </summary>
+    private bool IgnoresInterim(int? statusCode) => !IsMultiplexedStream && statusCode is >= 102 and < 200;
+
+    /// <summary>
+    /// Reads on until the head of an interim reply ends with an empty line, and gives the
+    /// offset after it, or -1 when the connection ended or the buffer filled first.
+    /// </summary>
+    private async Task<int> SkipInterimHeadAsync(int from, CancellationToken cancellationToken)
+    {
+        while (true)
+        {
+            int lineFeed = await ReadLineEndAsync(from, cancellationToken).ConfigureAwait(false);
+            if (lineFeed < 0)
+            {
+                return -1;
+            }
+
+            bool emptyLine = lineFeed == from || (lineFeed == from + 1 && received[from] == (byte)'\r');
+            from = lineFeed + 1;
+            if (emptyLine)
+            {
+                return from;
+            }
+        }
+    }
+
+    /// <summary>
+    /// Reads until a line feed at or after <paramref name="from" /> is received, and gives its
+    /// offset, or -1 when the connection ended or the buffer filled first.
+    /// </summary>
+    private async Task<int> ReadLineEndAsync(int from, CancellationToken cancellationToken)
+    {
         int lineFeed;
-        while ((lineFeed = Array.IndexOf(received, (byte)'\n', 0, receivedLength)) < 0 && receivedLength < received.Length)
+        while ((lineFeed = Array.IndexOf(received, (byte)'\n', from, receivedLength - from)) < 0 && receivedLength < received.Length)
         {
             int read = await connection.ReadAsync(received.AsMemory(receivedLength), cancellationToken).ConfigureAwait(false);
             if (read == 0)
             {
-                return false;
+                return -1;
             }
 
             receivedLength += read;
         }
 
-        firstStatusCode = lineFeed >= 0 ? FirstStatusCodeOf(received.AsSpan(0, lineFeed + 1)) : null;
-        return firstStatusCode < 200;
+        return lineFeed;
     }
-
     /// <summary>
     /// Gives the status code of the first line received: on a stream
     /// (<see cref="IsMultiplexedStream" />) the line is the <c>HTTP/2 NNN </c> or

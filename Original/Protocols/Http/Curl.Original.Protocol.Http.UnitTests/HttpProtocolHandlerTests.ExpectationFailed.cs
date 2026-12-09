@@ -194,11 +194,12 @@ public sealed partial class HttpProtocolHandlerTests
 
     /// <summary>
     /// Measured: <c>curl -d hi -H "Expect: 100-continue"</c> answered 417 then 200 resends
-    /// the same 171-byte head, <c>Expect</c> line included, with <c>hi</c> straight after it
-    /// and no wait; <c>200 344 2 92 1</c>.
+    /// the same 171-byte head, <c>Expect</c> line included, with <c>hi</c> after it,
+    /// sent after the wait for <c>100 Continue</c> runs out again (curl 8.23.0 logs <c>Done waiting for 100-continue</c>
+    /// on the resend, STD-383, BL-6570; 8.21.0 sent it at once); <c>200 344 2 92 1</c>.
     /// </summary>
     [TestMethod]
-    public async Task ExecuteAsync_417ToACustomExpect_ResendsTheCustomLineWithoutWaiting()
+    public async Task ExecuteAsync_417ToACustomExpect_ResendsTheCustomLineAndWaitsAgain()
     {
         const string head = "POST /p HTTP/1.1\r\nHost: 127.0.0.1:18260\r\nUser-Agent: curl/8.23.0\r\nAccept: */*\r\n"
             + "Expect: 100-continue\r\nContent-Length: 2\r\nContent-Type: application/x-www-form-urlencoded\r\n\r\n";
@@ -214,7 +215,7 @@ public sealed partial class HttpProtocolHandlerTests
             Diagnostics.Arrange("url, header, chunk size", $"{ExpectUrl}, Expect: 100-continue, {chunkSize}");
             Diagnostics.Arrange("scripted responses", "417, then 200 ok");
 
-            TransferResult result = await Handler(QueueConnector.For(connection)).ExecuteAsync(ExpectContext(options, output, null));
+            TransferResult result = await RunPastEveryWaitAsync(QueueConnector.For(connection), ExpectContext(options, output, null));
 
             WriteResult(result);
             Diagnostics.Assert("exit code", CurlExitCode.Ok, result.ExitCode);

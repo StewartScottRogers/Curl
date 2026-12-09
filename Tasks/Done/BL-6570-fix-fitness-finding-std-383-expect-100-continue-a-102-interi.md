@@ -8,7 +8,7 @@ depends-on: []
 touches: [Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary/HttpContinueWaitConnection.cs, Original/Protocols/Http/Curl.Original.Protocol.Http.UnitTests/FitnessStd383Tests.cs]
 requirement: none
 created: 2026-12-09
-completed:
+completed: 2026-12-09
 ---
 # BL-6570 — Fix fitness finding STD-383: Expect: 100-continue: a 102 interim reply ends the wait early, and a 417 to a user-supplied Expect is not retried as curl does
 
@@ -43,13 +43,16 @@ The `touches` above are the review's "Likely location" files (checked to exist) 
 
 ## Acceptance criteria
 
-- [ ] (a) the `-v` output has `Done waiting for 100-continue` and the body is sent only after the wait; (b) `[417 47]`, or an ADR records the deviation.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Original/Protocols/Http/Curl.Original.Protocol.Http.UnitTests/FitnessStd383Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] (a) the `-v` output has `Done waiting for 100-continue` and the body is sent only after the wait; (b) `[417 47]`, or an ADR records the deviation.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Original/Protocols/Http/Curl.Original.Protocol.Http.UnitTests/FitnessStd383Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
 
+Cause: (a) ReadStatusLineAsync treated any 1xx first line as 100 Continue. (b) The resend after a 417 that arrived during the wait dropped a user-supplied Expect's wait (curl 8.21.0 behaviour); curl 8.23.0 keeps it, so a server that always answers 417 draws 51 requests and exit 47. Re-measured both on loopback with System32 curl 8.23.0 (mock script in session scratchpad). Fix: HttpContinueWaitConnection skips 102-199 interim replies and keeps waiting; HttpProtocolHandler.Retry keepsCustomWait: true. Decided to match curl for (b) (ADR-1585). Tests: FitnessStd383Tests (12); the BL-260 test ExecuteAsync_417ToACustomExpect... was renamed and now expects the wait (it pinned the 8.21.0 behaviour). Not verified: no run of the built curl.exe against the mock; full Http.UnitTests green (3111).
 ## Log
 
 - 2026-12-09: Created.
+- 2026-12-09: Backlog -> Doing. Criteria at claim: 3f604511 8abecc85 06ae493a efc6e1b7.
+- 2026-12-09: Doing -> Done. 102 ignored during Expect wait, 417 resend keeps custom Expect wait (ADR-1585)

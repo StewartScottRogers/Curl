@@ -113,7 +113,7 @@ namespace Curl.Original.Protocol.Http;
 /// <c>-f</c> is set or the 417 closes the connection, by resending the request once on the
 /// same connection without curl's own <c>Expect</c> line and without the wait: the 417's head
 /// and trailers are written, its body is read and discarded, and the resend's response is the
-/// result; an <c>-H</c> <c>Expect</c> line is sent again. Measured on curl 8.21.0 (BL-260 Notes).
+/// result; an <c>-H</c> <c>Expect: 100-continue</c> line is sent again and its wait kept, as curl 8.23.0 does (STD-383, ADR-1585). Measured on curl 8.21.0 (BL-260 Notes).
 /// A 417 that arrives once the wait ran out, while the body is being sent, stops the sending
 /// at the piece under way, and is answered the same way but on a new connection, with the body
 /// sent from its start; a stream that cannot seek goes on from the first byte not sent. Under

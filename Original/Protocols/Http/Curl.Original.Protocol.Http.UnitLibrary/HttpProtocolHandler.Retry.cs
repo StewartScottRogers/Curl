@@ -65,7 +65,7 @@ public sealed partial class HttpProtocolHandler
 
         plan.Context.Events.ReportInfo(bodyLeftUnsent ? HttpConnectionInfoLines.Got417WhileWaiting : HttpConnectionInfoLines.Got417WhileSending);
         ReportUploadAbandoned(plan.Context.Events, upload, bodyLeftUnsent);
-        return plan.WithoutExpect(upload.Rewound(plan.Framing.Body!), keepsCustomWait: !bodyLeftUnsent).FailingUploadRewind(upload.RewindFailure);
+        return plan.WithoutExpect(upload.Rewound(plan.Framing.Body!), keepsCustomWait: true).FailingUploadRewind(upload.RewindFailure);
     }
 
     /// <summary>
