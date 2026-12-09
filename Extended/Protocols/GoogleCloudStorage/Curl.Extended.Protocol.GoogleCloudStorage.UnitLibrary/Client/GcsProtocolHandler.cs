@@ -55,9 +55,12 @@ internal sealed class GcsProtocolHandler(IConnector connector, Func<string, stri
         }
         catch (GcsHttpException failure)
         {
-            return TransferResult.Failure(CurlExitCode.WeirdServerReply, failure.Message) with { Report = headReporter.Report };
+            return TransferResult.Failure(ExitCodeOf(failure.Failure), failure.Message) with { Report = headReporter.Report };
         }
     }
+
+    private static CurlExitCode ExitCodeOf(GcsHttpFailure failure) =>
+        failure == GcsHttpFailure.ReceiveFailed ? CurlExitCode.RecvError : CurlExitCode.WeirdServerReply;
 
     /// <summary>The third field of <c>--aws-sigv4</c> (<c>goog4:goog:us-east1:storage</c> gives <c>us-east1</c>), or <c>auto</c> when it names none.</summary>
     private static string RegionOf(ITransferContext context)
