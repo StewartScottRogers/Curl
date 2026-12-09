@@ -1,4 +1,4 @@
-# ADR-1564: --cache-dir keys an entry on the transfer's TLS trust settings (BL-6583)
+# ADR-1565: --cache-dir keys an entry on the transfer's TLS trust settings (BL-6583)
 
 Decided by Claude under Stewart's delegation.
 

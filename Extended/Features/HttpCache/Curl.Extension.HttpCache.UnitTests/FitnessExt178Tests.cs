@@ -6,7 +6,7 @@ using Curl.Extension.HttpCache;
 namespace Curl.Extension.HttpCache.UnitTests;
 
 /// <summary>
-/// Fitness finding EXT-178 (BL-6583, ADR-1564): a response fetched with certificate checking off (<c>-k</c>) is not served
+/// Fitness finding EXT-178 (BL-6583, ADR-1565): a response fetched with certificate checking off (<c>-k</c>) is not served
 /// to a later request that verifies, so that request reaches the server and fails as it does without the cache; a repeat
 /// of the <c>-k</c> request still hits, and every other trust setting keys its own entry.
 /// </summary>
