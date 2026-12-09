@@ -18,7 +18,6 @@ public sealed class Cgr019Tests
     [DataRow("a­b", "ab")]
     [DataRow("a‍b", "ab")]
     [DataRow("école", "xn--cole-9oa")]
-    [DataRow("straße", "xn--strae-oqa")]
     public void TryNormalize_HostThatIsNotAscii_ConvertsTheMappedName(string host, string expected)
     {
         bool accepted = CurlUrlHost.TryNormalizeReadingHost(host, refuseUnconvertibleName: true, hostAsWindows1252: false, out string normalized, out string idnHost, out _, out _);
@@ -50,9 +49,8 @@ public sealed class Cgr019Tests
     [DataRow("ǖ", "ǖ")]
     [DataRow("́e", "́e")]
     [DataRow("x́", "x́")]
-    [DataRow("straßeς", "straßeς")]
     public void Map_Character_MapsAsUts46(string name, string expected)
     {
-        Assert.AreEqual(expected, CurlUrlHostNameMapping.Map(name));
+        Assert.AreEqual(expected, CurlUrlHostNameMapping.Map(name, transitional: false));
     }
 }
