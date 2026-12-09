@@ -8,7 +8,7 @@ depends-on: []
 touches: [Extended/Protocols/Stomp/Curl.Extended.Protocol.Stomp.UnitLibrary/Client/StompClientFlow.cs, Extended/Protocols/Stomp/Curl.Extended.Protocol.Stomp.UnitTests/FitnessExt182Tests.cs]
 requirement: none
 created: 2026-12-09
-completed:
+completed: 2026-12-09
 ---
 # BL-6587 — Fix fitness finding EXT-182: stomp:// SEND that the broker refuses exits 0 and the message is lost
 
@@ -53,3 +53,4 @@ Cause: SEND carried no receipt, so the only RECEIPT awaited was DISCONNECT's, wh
 
 - 2026-12-09: Created.
 - 2026-12-09: Backlog -> Doing. Criteria at claim: 1ecaa9c8 11c7396d 06ae493a efc6e1b7.
+- 2026-12-09: Doing -> Done. SEND now asks for receipt:send; ERROR gives exit 8 (ADR-1561)
