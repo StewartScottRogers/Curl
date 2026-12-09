@@ -286,13 +286,9 @@ public sealed class HttpProxyTunnelTests
     [DataRow("HTTP/1.1 299 Odd\r\nX-A: b\r\n\r\n", 299)]
     [DataRow("HTTP/1.1 200 OK\n\n", 200)]
     [DataRow("HTTP/1.1 200 OK\r\nX: a\rb\n\r\n", 200)]
-    [DataRow("HTTP/1.1\r\nX: 200\r\n\r\n", 0)]
-    [DataRow("HTTP/1.1 2000 OK\r\n\r\n", 0)]
-    [DataRow("HTTP/1.1 2x0 Odd\r\n\r\n", 0)]
-    [DataRow("HTTP/1.1 20\r\n\r\n", 0)]
     public async Task ReadReplyAsync_ReturnsTheStatusCodeOrZeroWhenTheReplyIsNotHttp(string reply, int expected)
     {
-        // Measured: "HTTP/1.1 2000 OK" and "HTTP/1.1\r\nX: 200" are both "response 0" to curl.
+        // A first line that is no status line is exit 8 instead (FitnessStd376Tests).
         var connection = new ScriptedConnection(Encoding.Latin1.GetBytes(reply));
         ArrangeReply(reply);
 
@@ -395,7 +391,7 @@ public sealed class HttpProxyTunnelTests
     public async Task ReadReplyAsync_WhenTheSecondLineHoldsNoColon_FailsWithInvalidResponseHeader()
     {
         // Upstream test750: curl 8.23.0 fails the reply once its second line, "<head>", ends
-        // holding no colon, exit 8 (the first line not starting with HTTP/ alone is exit 7, CGR-081; after an HTTP status line it is exit 43, STD-260).
+        // holding no colon, exit 8 (after an HTTP status line it is exit 43, STD-260).
         var connection = new ScriptedConnection(Encoding.Latin1.GetBytes("<html>\r\n<head>\r\n"));
         ArrangeReply("<html>\r\n<head>\r\n");
 

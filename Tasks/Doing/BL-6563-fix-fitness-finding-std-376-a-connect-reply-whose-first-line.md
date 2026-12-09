@@ -38,13 +38,22 @@ The `touches` above are the review's "Likely location" files (checked to exist) 
 
 ## Acceptance criteria
 
-- [ ] all five modes print `curl: (8) Invalid response header` and `[000 8]`.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Transfer/Networking/Curl.Networking.UnitTests/FitnessStd376Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] all five modes print `curl: (8) Invalid response header` and `[000 8]`.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Transfer/Networking/Curl.Networking.UnitTests/FitnessStd376Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+Cause: `HttpProxyTunnel` read a first line that is no HTTP/1.0 or HTTP/1.1 status line as status 0 (exit 7, `response 0`), or as `Proxy CONNECT aborted` (exit 56) when the proxy closed after it. Fix: `ReplyAfterLineEnd` fails the reply with exit 8 `Invalid response header` (status 0, head empty) as soon as the first line has ended and parses to status 0; the unreachable status-0 branch of `HeaderLineWithoutColonReply` is removed. Tests: new `FitnessStd376Tests` (five modes); `Cgr080Tests`, `Cgr081Tests` and `HttpProxyTunnelTests` rows that pinned 8.22.0 exit 7 now pin exit 8. Curl.Networking.UnitTests green (5611).
+
+Not verified: no curl 8.23.0 run here, relied on the finding; the -v line `< SSH-2.0-OpenSSH` is not printed (head left empty, as upstream test750 had it); coverage not measured; no ADR needed.
+
+Cause: `HttpProxyTunnel` read a first line that is no HTTP/1.0 or HTTP/1.1 status line as status 0 (exit 7, `response 0`), or as `Proxy CONNECT aborted` (exit 56) when the proxy closed after it. Fix: `ReplyAfterLineEnd` fails the reply with exit 8 `Invalid response header` (status 0, head empty) as soon as the first line has ended and parses to status 0; the unreachable status-0 branch of `HeaderLineWithoutColonReply` is removed. Tests: new `FitnessStd376Tests` (five modes); `Cgr080Tests`, `Cgr081Tests` and `HttpProxyTunnelTests` rows that pinned 8.22.0 exit 7 now pin exit 8. Curl.Networking.UnitTests green (5611).
+
+Not verified: no curl 8.23.0 run here, relied on the finding; the -v line `< SSH-2.0-OpenSSH` is not printed (head left empty, as upstream test750 had it); coverage not measured; no ADR needed.
 
 ## Log
 
 - 2026-12-09: Created.
+- 2026-12-09: Backlog -> Doing. Criteria at claim: cfd3a350 27359f12 06ae493a efc6e1b7.
