@@ -669,7 +669,7 @@ public sealed class SslStreamTlsProvider : IHandshakeReportingTlsProvider, ITlsP
             events, judgedHandshake, verificationFailure.HasValue, peerVerification, peerCertificates, isProxy, targetHost, caCertificateCount);
         peerVerification.ReportPinnedPublicKeyRefusal(events, _matchesSchannelBuild);
 
-        return SchannelFailureEcho.Report(events, _matchesSchannelBuild, verificationFailure is { } rejected
+        return TlsFailureEcho.Report(events, _matchesSchannelBuild, verificationFailure is { } rejected
             ? ConnectResult.Failed(rejected.ExitCode, rejected.Message)
             : ConnectResult.Failed(SslConnectExitCode(failure), SslConnectError(failure)));
     }
@@ -1009,6 +1009,8 @@ public sealed class SslStreamTlsProvider : IHandshakeReportingTlsProvider, ITlsP
     {
         UsesAutomaticClientCertificate = options.AutoClientCertificate,
         HasCipherList = options.Ciphers is not null,
+        CipherSelection = options.MinimumVersion == TlsVersion.Tls13 ? null : options.Ciphers,
+        Tls13CipherSelection = options.MaximumVersion is TlsVersion.SystemDefault or TlsVersion.Tls13 ? options.Tls13Ciphers : null,
         TargetsIpAddress = IPAddress.TryParse(targetHost.Trim('[', ']'), out _),
         VerifiesPeer = !options.Insecure,
         CaCertificateFile = options.CaCertificateFile ?? OpenSslDefaultCaCertificateFile,

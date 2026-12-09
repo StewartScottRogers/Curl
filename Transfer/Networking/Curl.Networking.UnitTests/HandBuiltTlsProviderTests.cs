@@ -1038,11 +1038,12 @@ public sealed partial class HandBuiltTlsProviderTests
         Assert.AreEqual(1, events.Info.Count(line => line == result.ErrorMessage));
     }
 
-    // The OpenSSL build's exit 35 lines are BL-1178's; this echo adds none of them.
+    // curl's failf writes the text of every exit 35 under -v, the OpenSSL build's included (STD-372, BL-6559), and
+    // an alert the server sent is traced first, as OpenSSL's message callback does.
     [TestMethod]
     [DataRow(null)]
     [DataRow(new byte[] { 0x15, 0x03, 0x03, 0x00, 0x02, 0x02, 0x28 })]
-    public async Task AuthenticateAsClientAsync_WhenTheHandshakeFailsInTheOpenSslBuild_ReportsNoFailureLine(byte[]? answer)
+    public async Task AuthenticateAsClientAsync_WhenTheHandshakeFailsInTheOpenSslBuild_ReportsTheFailureLineOnceAsTheLastLine(byte[]? answer)
     {
         var events = new RecordingTransferEvents();
         Diagnostics.Arrange("build", "OpenSSL");
@@ -1059,11 +1060,19 @@ public sealed partial class HandBuiltTlsProviderTests
         }
 
         ActConnectResult(result);
-        Diagnostics.Act("info lines", events.Info.Count);
+        Diagnostics.Act("info lines", string.Join(" | ", events.Info));
         Diagnostics.Assert("exit code", CurlExitCode.SslConnectError, result.ExitCode);
         Assert.AreEqual(CurlExitCode.SslConnectError, result.ExitCode);
-        Diagnostics.Assert("info lines contain the error message", false, events.Info.Contains(result.ErrorMessage!));
-        CollectionAssert.DoesNotContain(events.Info, result.ErrorMessage);
+        Diagnostics.Assert("last info line", result.ErrorMessage, events.Info[^1]);
+        Assert.AreEqual(result.ErrorMessage, events.Info[^1]);
+        Assert.AreEqual(1, events.Info.Count(line => line == result.ErrorMessage));
+        var receivedAlerts = events.TlsMessages.Where(message => message is { ContentType: Curl.Protocol.Abstractions.TlsContentType.Alert, Sent: false }).ToArray();
+        Diagnostics.Assert("alerts traced", answer is null ? 0 : 1, receivedAlerts.Length);
+        Assert.HasCount(answer is null ? 0 : 1, receivedAlerts);
+        if (answer is not null)
+        {
+            CollectionAssert.AreEqual(new byte[] { 2, 40 }, receivedAlerts[0].Bytes.ToArray());
+        }
     }
 
     [TestMethod]

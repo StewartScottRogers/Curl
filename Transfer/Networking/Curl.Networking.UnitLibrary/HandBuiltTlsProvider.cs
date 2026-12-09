@@ -742,7 +742,7 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
         CertificateStatusText.Report(run.Events, failure?.CertificateStatusRejection);
         var echWasOffered = run.Prepared.Settings.EchConfigs is not null;
         ReportEchRejection(run, failure, echWasOffered);
-        return SchannelFailureEcho.Report(run.Events, _matchesSchannelBuild, thrown is null
+        return TlsFailureEcho.Report(run.Events, _matchesSchannelBuild, thrown is null
             ? FailedHandshake(failure!, echWasOffered)
             : ConnectResult.Failed(CurlExitCode.SslConnectError, SslConnectError(thrown)));
     }

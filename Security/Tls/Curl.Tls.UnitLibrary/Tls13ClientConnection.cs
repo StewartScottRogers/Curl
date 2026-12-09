@@ -246,6 +246,7 @@ public sealed class Tls13ClientConnection
                 CheckHandshakeFragment(content.Content);
                 return handshake.Receive(layer.ReadLevel, content.Content);
             case TlsContentType.Alert:
+                Observe(TlsTrafficDirection.Read, TlsContentType.Alert, receivedRecordVersion, content.Content);
                 throw TlsAlertRecord.FromServer(content.Content);
             default:
                 throw new TlsAlertException(TlsAlertDescription.UnexpectedMessage, false) { IsUnacceptableRecord = true };

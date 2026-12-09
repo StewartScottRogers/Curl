@@ -35,7 +35,7 @@ internal sealed class HandBuiltHandshakeMessageTrace(ITransferEvents events, int
 
     /// <summary>Takes one message as <see cref="TlsHandshakeMessageObserver" /> is told it.</summary>
     /// <param name="direction">Whether the client sent or received it.</param>
-    /// <param name="contentType">Handshake or change_cipher_spec.</param>
+    /// <param name="contentType">Handshake, change_cipher_spec or, for one the server sent, alert.</param>
     /// <param name="message">The message's bytes.</param>
     internal void Observe(TlsTrafficDirection direction, Tls.TlsContentType contentType, ReadOnlySpan<byte> message)
     {

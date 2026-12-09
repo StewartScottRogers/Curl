@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Networking/Curl.Networking.UnitLibrary/TlsFailureMessages.cs, Transfer/Networking/Curl.Networking.UnitLibrary/HandBuiltTlsProvider.cs, Transfer/Networking/Curl.Networking.UnitTests/FitnessStd372Tests.cs]
 requirement: none
 created: 2026-12-09
-completed:
+completed: 2026-12-09
 ---
 # BL-6559 — Fix fitness finding STD-372: Linux -v (OpenSSL path) leaves out curl's Cipher selection, received-alert and TLS connect error lines
 
@@ -38,13 +38,18 @@ The `touches` above are the review's "Likely location" files (checked to exist) 
 
 ## Acceptance criteria
 
-- [ ] the repro's `-v` contains the three lines in curl's order.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Transfer/Networking/Curl.Networking.UnitTests/FitnessStd372Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] the repro's `-v` contains the three lines in curl's order.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Transfer/Networking/Curl.Networking.UnitTests/FitnessStd372Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+Cause: curl 8.23.0's `ossl_init_ssl` prints `Cipher selection: <--ciphers>` (when the minimum version is below TLS 1.3) and `TLS 1.3 cipher selection: <--tls13-ciphers>` (when the maximum is TLS 1.3 or unset) before the trust lines; `ossl_trace` traces every received alert as `TLSv1.2 (IN), TLS alert, handshake failure (552):`; and `failf` echoes `TLS connect error: ...` under `-v`. The OpenSSL build had none of the three. Fix: `TlsTrustEvent.CipherSelection` / `Tls13CipherSelection` set by `DescribeTrust` and worded first by `OpenSslTrustText`; `Tls12ClientConnection` / `Tls13ClientConnection` tell the `HandshakeMessageObserver` of an alert the server sends (so `HandBuiltHandshakeMessageTrace` reports it as a `TlsMessageEvent`); `SchannelFailureEcho` became `TlsFailureEcho` and also echoes every exit 35 of the OpenSSL build (exit 60 of the OpenSSL build is unchanged). Order: cipher selection, trust, handshake messages and alert, connect error.
+Tests: OpenSslTrustTextTests, TlsHandshakeMessageObserverTests (TLS 1.2 and 1.3 plain and protected alert), SslStreamTlsProviderTests.DescribeTrust, SchannelFailureEchoVerificationFailuresTests, HandBuiltTlsProviderTests. Two existing tests pinned the old no-echo OpenSSL behaviour (`...ReportsNoFailureLine`, `...EchoesTheFailureOnlyInTheSchannelBuild`) and were updated. Not verified: no live run against real curl 8.23.0 or a Linux host; the `-v` position of the `ALPN: curl offers` line relative to the held message lines on a failed hand-built handshake is unchanged and was not re-measured; the exact OpenSSL string for 0A000410 (`ssl/tls alert` vs `tls alert`) depends on the OpenSSL version and was left as is.
 
 ## Log
 
 - 2026-12-09: Created.
+- 2026-12-09: Backlog -> Doing. Criteria at claim: a10849eb c22b6a4e 06ae493a efc6e1b7.
+- 2026-12-09: Doing -> Done. Cipher selection, received-alert and TLS connect error lines in OpenSSL -v

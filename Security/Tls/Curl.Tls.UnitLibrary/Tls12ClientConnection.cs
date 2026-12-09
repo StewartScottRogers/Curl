@@ -142,6 +142,7 @@ public sealed class Tls12ClientConnection
                 Observe(TlsTrafficDirection.Read, TlsContentType.ChangeCipherSpec, receivedRecordVersion, record.Content);
                 return ReceiveChangeCipherSpec(record.Content);
             case TlsContentType.Alert:
+                Observe(TlsTrafficDirection.Read, TlsContentType.Alert, receivedRecordVersion, record.Content);
                 throw TlsAlertRecord.FromServer(record.Content);
             default:
                 throw new TlsAlertException(TlsAlertDescription.UnexpectedMessage, false) { IsUnacceptableRecord = true };

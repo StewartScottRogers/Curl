@@ -57,6 +57,38 @@ public sealed class OpenSslTrustTextTests
         CollectionAssert.AreEqual(expected, actual);
     }
 
+    // STD-372: curl's ossl_init_ssl words --ciphers and --tls13-ciphers before the trust lines.
+    [TestMethod]
+    public void Lines_CipherSelections_PrecedeTheTrustLines()
+    {
+        var diagnostics = TestDiagnostics.For(TestContext);
+        string[] expected = ["Cipher selection: ECDHE-ECDSA-AES128-GCM-SHA256", "TLS 1.3 cipher selection: TLS_AES_128_GCM_SHA256", "SSL Trust: peer verification disabled"];
+        diagnostics.Arrange("trust", "peer not verified, both cipher lists");
+
+        var actual = OpenSslTrustText.Lines(new TlsTrustEvent
+        {
+            VerifiesPeer = false,
+            CipherSelection = "ECDHE-ECDSA-AES128-GCM-SHA256",
+            Tls13CipherSelection = "TLS_AES_128_GCM_SHA256",
+        }).ToArray();
+
+        Report(diagnostics, expected, actual);
+        CollectionAssert.AreEqual(expected, actual);
+    }
+
+    [TestMethod]
+    public void Lines_CipherSelectionWithVerifiedPeer_PrecedesTheTrustAnchors()
+    {
+        var diagnostics = TestDiagnostics.For(TestContext);
+        string[] expected = ["Cipher selection: AES128-SHA", "SSL Trust Anchors:", "  CAfile: /ca.pem"];
+        diagnostics.Arrange("trust", "VerifiesPeer, file /ca.pem, --ciphers AES128-SHA");
+
+        var actual = OpenSslTrustText.Lines(new TlsTrustEvent { VerifiesPeer = true, CaCertificateFile = "/ca.pem", CipherSelection = "AES128-SHA" }).ToArray();
+
+        Report(diagnostics, expected, actual);
+        CollectionAssert.AreEqual(expected, actual);
+    }
+
     private static void Report(TestDiagnostics diagnostics, string[] expected, string[] actual)
     {
         var expectedText = string.Join("\n", expected);
