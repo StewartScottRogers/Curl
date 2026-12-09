@@ -8,7 +8,7 @@ depends-on: []
 touches: [Original/Protocols/Gopher/Curl.Original.Protocol.Gopher.UnitLibrary/GopherSelector.cs, Original/Protocols/Gopher/Curl.Original.Protocol.Gopher.UnitTests/FitnessStd368Tests.cs]
 requirement: none
 created: 2026-12-09
-completed:
+completed: 2026-12-09
 ---
 # BL-6554 — Fix fitness finding STD-368: Gopher keeps percent-encoded dot segments (%2e%2e) that curl removes, so the server receives a different selector
 
@@ -62,3 +62,4 @@ Cause: GopherSelector.RemoveDotSegments compared segments to literal "." and "..
 
 - 2026-12-09: Created.
 - 2026-12-09: Backlog -> Doing. Criteria at claim: 33fa5877 70f5ec17 06ae493a efc6e1b7.
+- 2026-12-09: Doing -> Done. Gopher removes %2e dot segments; FitnessStd368Tests green (ADR-1561)
