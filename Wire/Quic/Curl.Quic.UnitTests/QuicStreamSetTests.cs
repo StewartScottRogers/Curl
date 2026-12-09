@@ -260,13 +260,15 @@ public sealed class QuicStreamSetTests
         set.Receive(new QuicStreamFrame(3, 0, Bytes(5), true));
         QuicStream stream = set.AcceptUnidirectional()!;
 
-        int read = stream.Read(new byte[5]);
+        // The 5 bytes were delivered in order before the reset, so they stay readable (STD-384, BL-6571); nothing more follows.
+        int read = stream.Read(new byte[10]);
+        int readAfter = stream.Read(new byte[10]);
         Diagnostics.Act("peer reset error code", stream.PeerResetErrorCode);
-        Diagnostics.Act("bytes read", read);
+        Diagnostics.Act("bytes read, then", (read, readAfter));
         Diagnostics.Assert("peer reset error code", 7UL, stream.PeerResetErrorCode);
-        Diagnostics.Assert("bytes read", 0, read);
+        Diagnostics.Assert("bytes read, then", (5, 0), (read, readAfter));
         Assert.AreEqual(7UL, stream.PeerResetErrorCode);
-        Assert.AreEqual(0, read);
+        Assert.AreEqual((5, 0), (read, readAfter));
     }
 
     [TestMethod]

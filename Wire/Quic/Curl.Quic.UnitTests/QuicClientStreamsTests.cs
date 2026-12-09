@@ -231,8 +231,9 @@ public sealed class QuicClientStreamsTests
     }
 
     [TestMethod]
-    public void Receive_ResetStream_DropsUnreadBytesAndReportsTheCode()
+    public void Receive_ResetStream_KeepsTheBytesDeliveredBeforeItAndReportsTheCode()
     {
+        // Pinned "unread bytes dropped" until STD-384 (BL-6571): ngtcp2 hands curl what arrived before the reset.
         Diagnostics.Arrange("stream bytes before reset", 3);
         Diagnostics.Arrange("reset error code", 0x10c);
         using QuicTestServer server = new();
@@ -245,8 +246,11 @@ public sealed class QuicClientStreamsTests
         Diagnostics.Act("readable length", stream.ReadableLength);
         Diagnostics.Assert("peer reset error code", 0x10cUL, stream.PeerResetErrorCode);
         Assert.AreEqual(0x10cUL, stream.PeerResetErrorCode);
-        Diagnostics.Assert("readable length", 0, stream.ReadableLength);
-        Assert.AreEqual(0, stream.ReadableLength);
+        Diagnostics.Assert("readable length", 3, stream.ReadableLength);
+        Assert.AreEqual(3, stream.ReadableLength);
+        Diagnostics.Assert("read complete before reading", false, stream.IsReadComplete);
+        Assert.IsFalse(stream.IsReadComplete);
+        CollectionAssert.AreEqual(Bytes(3), ReadAll(stream));
         Diagnostics.Assert("read complete", true, stream.IsReadComplete);
         Assert.IsTrue(stream.IsReadComplete);
         Diagnostics.Assert("client failure", "none", client.Failure?.ToString() ?? "none");

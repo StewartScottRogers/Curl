@@ -100,7 +100,7 @@ public sealed class QuicStream
 
     /// <summary>Copies bytes the peer sent, in order, into <paramref name="destination" />, and credits them back to flow control.</summary>
     /// <param name="destination">Where the bytes go.</param>
-    /// <returns>How many bytes were copied; zero when none are ready, at the end, or after the peer's RESET_STREAM.</returns>
+    /// <returns>How many bytes were copied; zero when none are ready, at the end, or once the bytes delivered before the peer's RESET_STREAM are all read.</returns>
     /// <exception cref="InvalidOperationException">The stream has no receiving part.</exception>
     public int Read(Span<byte> destination)
     {
@@ -161,7 +161,12 @@ public sealed class QuicStream
         if (CanRead && !IsReadComplete && !IsReadAbandoned)
         {
             IsReadAbandoned = true;
-            owner.QueueControlFrame(new QuicStopSendingFrame(Id, applicationErrorCode));
+            if (PeerResetErrorCode is null)
+            {
+                // A stream the peer has reset sends nothing more: only its unread bytes are left to drop.
+                owner.QueueControlFrame(new QuicStopSendingFrame(Id, applicationErrorCode));
+            }
+
             DiscardReadable();
         }
 
@@ -187,7 +192,11 @@ public sealed class QuicStream
         return increase;
     }
 
-    /// <summary>Takes the peer's RESET_STREAM: the bytes not yet read are dropped and count as consumed; returns by how much the final size moves the highest offset received.</summary>
+    /// <summary>
+    /// Takes the peer's RESET_STREAM: the bytes already delivered in order stay readable, as ngtcp2 has handed them to the
+    /// application before it processes the reset (STD-384, BL-6571); the bytes still waiting on a gap are dropped and, with
+    /// the rest up to the final size, count as consumed. Returns by how much the final size moves the highest offset received.
+    /// </summary>
     internal ulong ReceiveReset(QuicResetStreamFrame frame)
     {
         CheckFinalSize(frame.FinalSize, isFinal: true);
@@ -197,10 +206,7 @@ public sealed class QuicStream
         {
             PeerResetErrorCode = frame.ApplicationErrorCode;
             outOfOrder.Clear();
-            readable.Clear();
-            readableHeadOffset = 0;
-            ReadableLength = 0;
-            owner.OnConsumed(this, frame.FinalSize - receiveCredit.Consumed);
+            owner.OnConsumed(this, frame.FinalSize - receiveCredit.Consumed - (ulong)ReadableLength);
         }
 
         return increase;
