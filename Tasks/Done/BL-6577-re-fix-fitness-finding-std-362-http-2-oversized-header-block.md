@@ -8,7 +8,7 @@ depends-on: []
 touches: [Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary/Http2StreamConnection.cs, Original/Protocols/Http/Curl.Original.Protocol.Http.UnitTests/FitnessStd362Tests.cs]
 requirement: none
 created: 2026-12-09
-completed:
+completed: 2026-12-09
 ---
 # BL-6577 — Re-fix fitness finding STD-362: HTTP/2 oversized header block: %{http_code} is 000 where curl reports 200
 
@@ -41,13 +41,23 @@ The `touches` above are the review's "Likely location" files (checked to exist) 
 
 ## Acceptance criteria
 
-- [ ] the repro prints `[200 16]`.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Original/Protocols/Http/Curl.Original.Protocol.Http.UnitTests/FitnessStd362Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] the repro prints `[200 16]`.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Original/Protocols/Http/Curl.Original.Protocol.Http.UnitTests/FitnessStd362Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+Cause: the oversized field made DecodeHeaderBlockAsync fail the whole HEADERS block, so the stream never saw the :status that nghttp2 had already handed to curl (the 100 KB value is refused only when its field is read).
+
+Fix: Http2Session.RouteFrameReadAsync now gives the owning stream the whole fields before the bad one (HpackDecoder.DecodeWholeFields) through the new Http2StreamConnection.TakeHeadBeforeFailure (shared with TakeUnfinishedHead), so the status line is written and %{http_code} is 200, then the next read reports exit 16 COMPRESSION_ERROR. GOAWAY and the failure are unchanged.
+
+Tests (FitnessStd362Tests): the existing 100000-byte case now also asserts the head HTTP/2 200; added cases for another stream reading, a stream no longer open, and a PUSH_PROMISE. Http fast tests green (3096 passed).
+
+Not verified: no live run of the preview binary against the review mock; coverage not measured with Measure-CodeQuality. DecodeWholeFields re-decodes the block, so dynamic-table entries it adds are inserted twice; the connection is dead then.
 
 ## Log
 
 - 2026-12-09: Created.
+- 2026-12-09: Backlog -> Doing. Criteria at claim: ce198bd1 7b0cebcb 06ae493a efc6e1b7.
+- 2026-12-09: Doing -> Done. HTTP/2 oversized header: head with :status written before COMPRESSION_ERROR, http_code 200

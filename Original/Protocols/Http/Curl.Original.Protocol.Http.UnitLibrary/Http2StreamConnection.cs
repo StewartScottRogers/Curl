@@ -433,12 +433,23 @@ internal sealed class Http2StreamConnection(Http2Session session, string scheme,
     /// <param name="fieldsBeforeFailure">The whole fields decoded from the unfinished head.</param>
     internal void TakeUnfinishedHead(Http2ProtocolException error, IReadOnlyList<HeaderField> fieldsBeforeFailure)
     {
+        TakeHeadBeforeFailure(ConnectionErrorOf(error), fieldsBeforeFailure);
+    }
+
+    /// <summary>
+    /// Hands the stream the whole fields of a response head that failed to decode and the failure to report
+    /// after them: curl has written the status line and those fields, not the empty line (BL-6577).
+    /// </summary>
+    /// <param name="failure">The failure the next read reports.</param>
+    /// <param name="fieldsBeforeFailure">The whole fields decoded before the failure.</param>
+    internal void TakeHeadBeforeFailure(HttpTransferException failure, IReadOnlyList<HeaderField> fieldsBeforeFailure)
+    {
         if (!isFinalHeadReceived && Http2ResponseHead.StatusOf(fieldsBeforeFailure) is { } statusCode)
         {
             received.Enqueue(HeadWithoutEmptyLine(statusCode, fieldsBeforeFailure));
         }
 
-        malformedResponseFailure = ConnectionErrorOf(error);
+        malformedResponseFailure = failure;
     }
 
     private async ValueTask StartAsync(ReadOnlyMemory<byte> head, CancellationToken cancellationToken)
