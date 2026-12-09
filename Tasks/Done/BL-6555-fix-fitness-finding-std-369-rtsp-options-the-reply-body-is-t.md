@@ -8,7 +8,7 @@ depends-on: []
 touches: [Original/Protocols/Rtsp/Curl.Original.Protocol.Rtsp.UnitLibrary/RtspRequestPlan.cs, Original/Protocols/Rtsp/Curl.Original.Protocol.Rtsp.UnitLibrary/RtspReplyReader.cs, Original/Protocols/Rtsp/Curl.Original.Protocol.Rtsp.UnitLibrary/RtspProtocolHandler.cs, Original/Protocols/Rtsp/Curl.Original.Protocol.Rtsp.UnitTests/FitnessStd369Tests.cs]
 requirement: none
 created: 2026-12-09
-completed:
+completed: 2026-12-09
 ---
 # BL-6555 — Fix fitness finding STD-369: RTSP OPTIONS *: the reply body is thrown away, and a reply cut short by a closed connection exits 0 where curl 8.23.0 exits 18
 
@@ -62,3 +62,4 @@ Cause: `WritesReplyBody` excluded the tool's `OPTIONS *` (8.22 behaviour), a sho
 
 - 2026-12-09: Created.
 - 2026-12-09: Backlog -> Doing. Criteria at claim: 1c206c60 68fdd1d7 06ae493a efc6e1b7.
+- 2026-12-09: Doing -> Done. RTSP OPTIONS writes its body, short body fails 18, timeout keeps the response code (ADR-1563)
