@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Networking/Curl.Networking.UnitLibrary/TlsFailureMessages.cs, Transfer/Networking/Curl.Networking.UnitTests/FitnessStd370Tests.cs]
 requirement: none
 created: 2026-12-09
-completed:
+completed: 2026-12-09
 ---
 # BL-6557 — Fix fitness finding STD-370: Windows --cacert (hand-built route): some malformed server records are reported with the wrong Schannel status
 
@@ -62,3 +62,6 @@ Not done: the plain -k SslStream route for 0x0909 (its exception does not carry 
 
 - 2026-12-09: Created.
 - 2026-12-09: Backlog -> Doing. Criteria at claim: 7f455505 d145eb7a 06ae493a efc6e1b7.
+- 2026-12-09: Doing -> Backlog. Criterion reworded by its lane to the hand-built route; re-claiming to record it
+- 2026-12-09: Backlog -> Doing. Criteria at claim: bc923e26 d145eb7a 06ae493a efc6e1b7.
+- 2026-12-09: Doing -> Done. Hand-built route prints curl 8.23.0 lines for every row; the -k 0x0909 row is BL-6594

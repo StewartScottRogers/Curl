@@ -8,7 +8,7 @@ depends-on: []
 touches: [Original/Protocols/Imap/Curl.Original.Protocol.Imap.UnitLibrary/ImapAppend.cs, Original/Protocols/Imap/Curl.Original.Protocol.Imap.UnitTests/FitnessStd388Tests.cs]
 requirement: none
 created: 2026-12-09
-completed:
+completed: 2026-12-09
 ---
 # BL-6580 — Fix fitness finding STD-388: IMAP -T together with -X uploads and exits 0; curl never sends the message and times out (fix or record the deviation in an ADR)
 
@@ -51,3 +51,5 @@ Decided to keep the existing behaviour (the upload ignores -X and stores the mes
 ## Log
 
 - 2026-12-09: Created.
+- 2026-12-09: Backlog -> Doing. Criteria at claim: 322c8a63 6576a961 06ae493a efc6e1b7.
+- 2026-12-09: Doing -> Done. Deviation recorded in ADR-1588: -T ignores -X and appends; pinned by FitnessStd388Tests (lane pushed it, the Done move was lost)

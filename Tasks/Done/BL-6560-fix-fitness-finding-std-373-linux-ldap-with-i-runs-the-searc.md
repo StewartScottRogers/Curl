@@ -8,7 +8,7 @@ depends-on: []
 touches: [Original/Protocols/Ldap/Curl.Original.Protocol.Ldap.UnitLibrary/LdapProtocolHandler.cs, Original/Protocols/Ldap/Curl.Original.Protocol.Ldap.UnitTests/FitnessStd373Tests.cs]
 requirement: none
 created: 2026-12-09
-completed:
+completed: 2026-12-09
 ---
 # BL-6560 — Fix fitness finding STD-373: Linux ldap:// with -I runs the search; curl sends no search and exits 0
 
@@ -51,3 +51,4 @@ Cause: `BindAndSearchAsync` ran the search for the OpenLDAP dialect under `-I`. 
 
 - 2026-12-09: Created.
 - 2026-12-09: Backlog -> Doing. Criteria at claim: b6c09283 903c07ac 06ae493a efc6e1b7.
+- 2026-12-09: Doing -> Done. OpenLDAP -I binds, reports LDAP local and sends no search (lane pushed the fix, the Done move was lost)
