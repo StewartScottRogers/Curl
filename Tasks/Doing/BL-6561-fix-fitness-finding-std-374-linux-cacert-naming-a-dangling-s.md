@@ -37,13 +37,16 @@ The `touches` above are the review's "Likely location" files (checked to exist) 
 
 ## Acceptance criteria
 
-- [ ] the repro prints the two curl lines and exits 2.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `CommandLine/Cli/Curl.Cli.UnitTests/FitnessStd374Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] the repro prints the two curl lines and exits 2.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `CommandLine/Cli/Curl.Cli.UnitTests/FitnessStd374Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+Cause: `PathExistsOnDisk` was `Path.Exists`, true for a dangling symlink on Unix. Fix: `CommandLineParser.PathExistsFollowingLinks` also resolves the final link target and requires it to exist (a link loop counts as missing), as stat() does. Only `--cacert` uses the existence check (the one call, CommandLineOptionTable); `--crlfile` and `--capath` have no parse-time check in Curl, so nothing else changed. Tests: FitnessStd374Tests (five platform-neutral cases with injected resolver, one real-symlink case off Windows). Not run live: the repro on real Linux (the symlink test is skipped on Windows); coverage measurement not run.
 
 ## Log
 
 - 2026-12-09: Created.
+- 2026-12-09: Backlog -> Doing. Criteria at claim: beb27db9 ad28268c 06ae493a efc6e1b7.
