@@ -8,7 +8,7 @@ depends-on: []
 touches: [Original/Protocols/Smtp/Curl.Original.Protocol.Smtp.UnitLibrary/SmtpSessionMessages.cs, Original/Protocols/Imap/Curl.Original.Protocol.Imap.UnitLibrary/ImapSessionMessages.cs, Original/Protocols/Pop3/Curl.Original.Protocol.Pop3.UnitLibrary/Pop3SessionMessages.cs, Original/Protocols/Ftp/Curl.Original.Protocol.Ftp.UnitLibrary/FtpTransferMessages.cs, Original/Protocols/Smtp/Curl.Original.Protocol.Smtp.UnitTests/FitnessStd386Tests.cs, Original/Protocols/Imap/Curl.Original.Protocol.Imap.UnitTests/FitnessStd386Tests.cs, Original/Protocols/Pop3/Curl.Original.Protocol.Pop3.UnitTests/FitnessStd386Tests.cs, Original/Protocols/Ftp/Curl.Original.Protocol.Ftp.UnitTests/FitnessStd386Tests.cs]
 requirement: none
 created: 2026-12-09
-completed:
+completed: 2026-12-09
 ---
 # BL-6578 — Fix fitness finding STD-386: a NUL byte in a mail or FTP server's response line prints Nul byte; curl 8.23.0 prints NUL byte
 
@@ -38,13 +38,15 @@ The `touches` above are the review's "Likely location" files (checked to exist) 
 
 ## Acceptance criteria
 
-- [ ] each repro prints `curl: (8) NUL byte in server response line` and exits 8.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Original/Protocols/Smtp/Curl.Original.Protocol.Smtp.UnitTests/FitnessStd386Tests.cs`, `Original/Protocols/Imap/Curl.Original.Protocol.Imap.UnitTests/FitnessStd386Tests.cs`, `Original/Protocols/Pop3/Curl.Original.Protocol.Pop3.UnitTests/FitnessStd386Tests.cs`, `Original/Protocols/Ftp/Curl.Original.Protocol.Ftp.UnitTests/FitnessStd386Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] each repro prints `curl: (8) NUL byte in server response line` and exits 8.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Original/Protocols/Smtp/Curl.Original.Protocol.Smtp.UnitTests/FitnessStd386Tests.cs`, `Original/Protocols/Imap/Curl.Original.Protocol.Imap.UnitTests/FitnessStd386Tests.cs`, `Original/Protocols/Pop3/Curl.Original.Protocol.Pop3.UnitTests/FitnessStd386Tests.cs`, `Original/Protocols/Ftp/Curl.Original.Protocol.Ftp.UnitTests/FitnessStd386Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
 
 ## Log
 
 - 2026-12-09: Created.
+- 2026-12-09: Backlog -> Doing. Criteria at claim: e4ec78c2 e76cfbfd 06ae493a efc6e1b7.
+- 2026-12-09: Doing -> Done. NUL byte text fixed in SMTP, IMAP, POP3, FTP messages and tests

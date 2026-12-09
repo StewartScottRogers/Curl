@@ -36,7 +36,7 @@ namespace Curl.Original.Protocol.Pop3;
 /// TLS handshake through the injected <see cref="ITlsProvider" />, whose failure is returned
 /// as it reported it, then <c>CAPA</c> again.</item>
 /// <item>The server closing before a response is complete is exit 56; a line of 65536 bytes
-/// is exit 100; a line holding a NUL byte is exit 8 <c>Nul byte in server response line</c>,
+/// is exit 100; a line holding a NUL byte is exit 8 <c>NUL byte in server response line</c>,
 /// the line itself not reported (BL-1120); a command that cannot be written is exit 55
 /// (<see cref="Pop3SendFailedException" />, BL-1252).</item>
 /// <item>No failure above sends <c>QUIT</c>. Once the session is open, the response to

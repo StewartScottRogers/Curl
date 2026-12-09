@@ -281,7 +281,7 @@ public sealed class ImapProtocolHandlerFetchTests
 
     [TestMethod]
     [DataRow("+ more\r\n", "Unexpected continuation response", DisplayName = "a continuation")]
-    [DataRow("* 1 EXI\0STS\r\n", "Nul byte in server response line", DisplayName = "a NUL byte")]
+    [DataRow("* 1 EXI\0STS\r\n", "NUL byte in server response line", DisplayName = "a NUL byte")]
     public async Task ExecuteAsync_WeirdLineWhileWaitingForFetch_FailsWithExit8(string line, string message)
     {
         FetchRun run = await RunAsync(Host + "INBOX;UID=1", Opening + SelectReply + line + FetchReply + LogoutReply);

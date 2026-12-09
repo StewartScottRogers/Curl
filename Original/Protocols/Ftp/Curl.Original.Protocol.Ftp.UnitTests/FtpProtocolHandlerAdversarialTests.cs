@@ -278,7 +278,7 @@ public sealed class FtpProtocolHandlerAdversarialTests
     {
         FtpRun run = await RunAsync("220-Wel\0come\r\n220 Ready\r\n");
 
-        AssertFailure(run, CurlExitCode.WeirdServerReply, "Nul byte in server response line");
+        AssertFailure(run, CurlExitCode.WeirdServerReply, "NUL byte in server response line");
         Assert.AreEqual(string.Empty, run.Sent);
     }
 
