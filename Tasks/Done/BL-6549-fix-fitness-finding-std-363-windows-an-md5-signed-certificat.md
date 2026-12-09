@@ -9,7 +9,7 @@ touches: [Transfer/Networking/Curl.Networking.UnitLibrary/SchannelBrokenDigestSi
 model: opus
 requirement: none
 created: 2026-12-09
-completed:
+completed: 2026-12-09
 ---
 # BL-6549 — Fix fitness finding STD-363: Windows: an MD5-signed certificate whose subject equals its issuer's name is accepted (gap in the STD-326 fix)
 
@@ -67,3 +67,4 @@ The `touches` above are the review's "Likely location" files (checked to exist) 
 
 - 2026-12-09: Created.
 - 2026-12-09: Backlog -> Doing. Criteria at claim: dd2226d7 ff47252d 06ae493a efc6e1b7.
+- 2026-12-09: Doing -> Done. Only a truly self-signed certificate (own RSA key verifies its MD5 signature) is exempt from the Schannel broken-digest refusal; FitnessStd363Tests pin it (ADR-1561).
