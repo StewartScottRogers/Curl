@@ -1,4 +1,4 @@
-# ADR-1563: RTSP writes the OPTIONS body and fails a reply closed short, as curl 8.23.0 does
+# ADR-1569: RTSP writes the OPTIONS body and fails a reply closed short, as curl 8.23.0 does
 
 - Status: Accepted
 - Date: 2026-12-09

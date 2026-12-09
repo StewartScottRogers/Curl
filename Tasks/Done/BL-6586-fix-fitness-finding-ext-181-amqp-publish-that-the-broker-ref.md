@@ -48,7 +48,7 @@ The `touches` above are the review's "Likely location" files (checked to exist) 
 ## Notes
 
 Cause: `Amqp0ClientFlow.PublishAsync` sent basic.publish and moved straight on to channel.close; the channel was not in confirm mode, so a broker that refused the message (RabbitMQ reject-publish) was never heard from and the transfer exited 0.
-Fix (ADR-1561): the publish now sends confirm.select and reads select-ok first, then waits for the broker's basic.ack (tag 1, or a multiple ack) after the content; basic.nack ends the transfer with exit 55 "AMQP broker refused the message (basic.nack): it was not published". New method records `Amqp0BasicNack`, `Amqp0ConfirmSelect`, `Amqp0ConfirmSelectOk`, registered in `Amqp0MethodReader`. The conformance reference broker answers confirm.select and acks each publish (`AckPublishAsync`), with `WithNackOnPublish` for the refusal case. `--extended-help` text for amqp updated.
+Fix (ADR-1568): the publish now sends confirm.select and reads select-ok first, then waits for the broker's basic.ack (tag 1, or a multiple ack) after the content; basic.nack ends the transfer with exit 55 "AMQP broker refused the message (basic.nack): it was not published". New method records `Amqp0BasicNack`, `Amqp0ConfirmSelect`, `Amqp0ConfirmSelectOk`, registered in `Amqp0MethodReader`. The conformance reference broker answers confirm.select and acks each publish (`AckPublishAsync`), with `WithNackOnPublish` for the refusal case. `--extended-help` text for amqp updated.
 Tests: `FitnessExt181Tests` (nack, confirm.select first, skipped other-tag verdicts, multiple ack/nack, channel.close and unexpected method while waiting), reader round trips for the three methods, conformance `Publish_NackedByTheBroker_EndsWithSendError`; existing publish tests updated for the extra confirm exchange. Amqp0 unit tests 145 green, Conformance.Extended 1738 green, Composition 84 green.
 Not verified: against a real RabbitMQ (no broker here); coverage and quality script not run, only reasoned (every new branch has a test); the whole solution was not built.
 
@@ -56,4 +56,4 @@ Not verified: against a real RabbitMQ (no broker here); coverage and quality scr
 
 - 2026-12-09: Created.
 - 2026-12-09: Backlog -> Doing. Criteria at claim: 244b1276 a8bfe47c 06ae493a efc6e1b7.
-- 2026-12-09: Doing -> Done. amqp0 publish now runs in confirm mode; basic.nack ends with exit 55 (ADR-1561); unit and conformance tests green
+- 2026-12-09: Doing -> Done. amqp0 publish now runs in confirm mode; basic.nack ends with exit 55 (ADR-1568); unit and conformance tests green

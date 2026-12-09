@@ -429,7 +429,7 @@ public sealed class RtspProtocolHandler(
     /// <summary>
     /// The outcome of a reply whose head was accepted: a <c>CSeq</c> mismatch (85) first, as curl checks it when the head ends;
     /// then a body the server closed short of its <c>Content-Length</c> (18, <c>transfer closed with N bytes remaining to
-    /// read</c>), as curl 8.23.0 fails it (STD-369, ADR-1563); else success.
+    /// read</c>), as curl 8.23.0 fails it (STD-369, ADR-1569); else success.
     /// </summary>
     private TransferResult ReplyOutcome(ITransferEvents events, RtspReplyHead head, long sequenceNumber, long bodyRead)
     {

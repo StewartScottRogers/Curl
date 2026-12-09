@@ -14,7 +14,7 @@ Tested against the AMQP 0-9-1 specification (2008-11-13) with RabbitMQ's errata 
 - Every fault in the wire format, read or about to be written, raises `Amqp0WireFormatException` carrying the
   `Amqp0ReplyCode` (ADR-1056).
 - `Client/`: `Amqp0ProtocolHandler` for `amqp://` and `amqps://` over the `IConnector` it is given, the URL's
-  `/virtual-host/queue` (`Amqp0UrlQueue`), the publish or basic.get flow (`Amqp0ClientFlow`, a publish in confirm mode, ADR-1561) over whole frames
+  `/virtual-host/queue` (`Amqp0UrlQueue`), the publish or basic.get flow (`Amqp0ClientFlow`, a publish in confirm mode, ADR-1568) over whole frames
   (`Amqp0FrameChannel`), and its exit codes and messages (ADR-1060), and `Amqp0Extension`, the description and handler factory
   `Curl.Extension.Composition` registers (ADR-1091).
 

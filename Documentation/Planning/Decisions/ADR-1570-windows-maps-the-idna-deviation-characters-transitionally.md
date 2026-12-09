@@ -1,4 +1,4 @@
-# ADR-1565: Windows maps the IDNA deviation characters transitionally
+# ADR-1570: Windows maps the IDNA deviation characters transitionally
 
 Status: Accepted. Decided by Claude under Stewart's delegation.
 

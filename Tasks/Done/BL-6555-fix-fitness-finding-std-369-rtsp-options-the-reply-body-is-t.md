@@ -56,10 +56,10 @@ The `touches` above are the review's "Likely location" files (checked to exist) 
 
 ## Notes
 
-Cause: `WritesReplyBody` excluded the tool's `OPTIONS *` (8.22 behaviour), a short body counted as success, and a `-m` cancel left no report. Fix: tool OPTIONS writes the body; a body closed short fails 18 `transfer closed with N bytes remaining to read` (CSeq mismatch 85 first); the reply report rides the cancellation so the response code survives a timeout. ADR-1563 supersedes ADR-0169, BL-2789 and BL-6293 for this. Tests: `FitnessStd369Tests` plus eight 8.22-pinning RTSP tests updated. Not verified: no real curl 8.23.0 run, upstream-case ratchet and Differential integration cases not rerun.
+Cause: `WritesReplyBody` excluded the tool's `OPTIONS *` (8.22 behaviour), a short body counted as success, and a `-m` cancel left no report. Fix: tool OPTIONS writes the body; a body closed short fails 18 `transfer closed with N bytes remaining to read` (CSeq mismatch 85 first); the reply report rides the cancellation so the response code survives a timeout. ADR-1569 supersedes ADR-0169, BL-2789 and BL-6293 for this. Tests: `FitnessStd369Tests` plus eight 8.22-pinning RTSP tests updated. Not verified: no real curl 8.23.0 run, upstream-case ratchet and Differential integration cases not rerun.
 
 ## Log
 
 - 2026-12-09: Created.
 - 2026-12-09: Backlog -> Doing. Criteria at claim: 1c206c60 68fdd1d7 06ae493a efc6e1b7.
-- 2026-12-09: Doing -> Done. RTSP OPTIONS writes its body, short body fails 18, timeout keeps the response code (ADR-1563)
+- 2026-12-09: Doing -> Done. RTSP OPTIONS writes its body, short body fails 18, timeout keeps the response code (ADR-1569)

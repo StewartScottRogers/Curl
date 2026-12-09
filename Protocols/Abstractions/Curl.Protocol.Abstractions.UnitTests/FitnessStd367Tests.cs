@@ -3,7 +3,7 @@ namespace Curl.Protocol.Abstractions.UnitTests;
 /// <summary>
 /// STD-367: WinIDN maps the IDNA deviation characters <c>ß</c> and final sigma transitionally, so
 /// curl 8.23.0 on Windows contacts <c>strasse.example</c> for <c>straße.example</c>; libidn2 (Linux
-/// and macOS) maps them non-transitionally and contacts the punycode of the name as written (ADR-1565).
+/// and macOS) maps them non-transitionally and contacts the punycode of the name as written (ADR-1570).
 /// </summary>
 [TestClass]
 public sealed class FitnessStd367Tests

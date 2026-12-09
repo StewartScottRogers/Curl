@@ -61,7 +61,7 @@ internal sealed record RtspRequestPlan(RtspRequestKind Kind, string Target, stri
     /// <c>GET_PARAMETER</c>, the kinds <c>lib/rtsp.c</c>'s <c>rtsp_do</c> clears <c>no_body</c> for, and for
     /// a libcurl <c>OPTIONS</c> unless <c>CURLOPT_NOBODY</c> is set, as curl 8.23.0 returns an
     /// <c>OPTIONS</c> reply's body (upstream cases 657 and 1688), the curl tool's <c>OPTIONS *</c> included, as
-    /// 8.23.0 writes it where 8.22.0 discarded it (STD-369, ADR-1563); every other kind reads and discards it.
+    /// 8.23.0 writes it where 8.22.0 discarded it (STD-369, ADR-1569); every other kind reads and discards it.
     /// </summary>
     /// <param name="noBody">Whether <c>CURLOPT_NOBODY</c> is set.</param>
     /// <returns><see langword="true"/> when the body goes to the body output.</returns>

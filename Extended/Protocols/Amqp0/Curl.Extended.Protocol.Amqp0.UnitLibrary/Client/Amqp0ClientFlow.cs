@@ -11,7 +11,7 @@ namespace Curl.Extended.Protocol.Amqp0.Client;
 /// default exchange and otherwise one basic.get with no-ack, and channel.close and connection.close at the end. A
 /// connection.close or channel.close from the server ends the transfer naming its reply code and text; a connection.close that answers connection.start-ok, whatever its reply code, is a refused login (exit 67). A basic.return
 /// the server sends is read with its returned message and skipped: nothing is written and the transfer goes on (ADR-1198).
-/// A publish is made in confirm mode (confirm.select first) and waits for the broker's basic.ack; a basic.nack ends the transfer with exit 55 (ADR-1561).
+/// A publish is made in confirm mode (confirm.select first) and waits for the broker's basic.ack; a basic.nack ends the transfer with exit 55 (ADR-1568).
 /// A channel.flow is answered with channel.flow-ok carrying the same active bit, and after an active 0 the publish waits
 /// for a channel.flow with active 1 before it sends content (ADR-1200).
 /// </summary>
@@ -133,7 +133,7 @@ internal sealed class Amqp0ClientFlow(IConnection transport, Stream output, ITra
     }
 
     /// <summary>Waits for the broker's verdict on the one message published in confirm mode, whose delivery tag is 1: basic.ack
-    /// ends the wait, basic.nack is a refused publish (exit 55, ADR-1561). A verdict for another tag is skipped unless it is
+    /// ends the wait, basic.nack is a refused publish (exit 55, ADR-1568). A verdict for another tag is skipped unless it is
     /// <c>multiple</c>, which covers tag 1.</summary>
     private async ValueTask WaitForConfirmAsync()
     {

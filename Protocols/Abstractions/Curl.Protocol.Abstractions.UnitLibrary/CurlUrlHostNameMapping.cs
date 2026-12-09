@@ -10,7 +10,7 @@ namespace Curl.Protocol.Abstractions;
 /// Normalization Form C (canonical decomposition, canonical reordering and composition, Hangul
 /// included). Disallowed characters stay as they are, and so do <c>ß</c> and final sigma (the deviations)
 /// with libidn2 (non-transitional); on Windows WinIDN maps them transitionally, to <c>ss</c> and <c>σ</c>, so a
-/// different host is contacted (STD-367, ADR-1565).
+/// different host is contacted (STD-367, ADR-1570).
 /// Curl runs with invariant globalization, where <see cref="System.Globalization.IdnMapping" /> and
 /// <see cref="string.Normalize()" /> map nothing, so the mapping is done here from
 /// <see cref="CurlUrlHostNameMappingTable" /> (ADR-0816, ADR-0980).

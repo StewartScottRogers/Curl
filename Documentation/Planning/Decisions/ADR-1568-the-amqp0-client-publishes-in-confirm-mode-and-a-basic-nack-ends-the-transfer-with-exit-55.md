@@ -1,4 +1,4 @@
-# ADR-1561: The AMQP 0-9-1 client publishes in confirm mode, and a basic.nack ends the transfer with exit 55
+# ADR-1568: The AMQP 0-9-1 client publishes in confirm mode, and a basic.nack ends the transfer with exit 55
 
 - Status: Accepted
 - Date: 2026-12-09

@@ -45,7 +45,7 @@ The `touches` above are the review's "Likely location" files (checked to exist) 
 ## Notes
 
 Cause: CurlUrlHostNameMapping kept ß and final sigma as libidn2 does; WinIDN (curl 8.23.0 on Windows) maps them transitionally.
-Fix: Map(name, transitional), true on Windows, maps ß to ss and ς to σ; Linux and macOS unchanged (ADR-1565).
+Fix: Map(name, transitional), true on Windows, maps ß to ss and ς to σ; Linux and macOS unchanged (ADR-1570).
 Tests: FitnessStd367Tests (both flag values, per-platform host with [OSCondition]); Cgr019Tests ß rows moved there.
 Not verified: curl 8.23.0 not re-run; Windows expected hosts are the review's. Whole solution not built.
 
@@ -53,4 +53,4 @@ Not verified: curl 8.23.0 not re-run; Windows expected hosts are the review's. W
 
 - 2026-12-09: Created.
 - 2026-12-09: Backlog -> Doing. Criteria at claim: 155609b0 a2f3023a 06ae493a efc6e1b7.
-- 2026-12-09: Doing -> Done. Windows maps ß and final sigma transitionally (ADR-1565); Linux unchanged; FitnessStd367Tests green.
+- 2026-12-09: Doing -> Done. Windows maps ß and final sigma transitionally (ADR-1570); Linux unchanged; FitnessStd367Tests green.

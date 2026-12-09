@@ -5,7 +5,7 @@ using Curl.Protocol.Abstractions;
 
 namespace Curl.Extended.Protocol.Amqp0;
 
-/// <summary>EXT-181 (fitness review 2026-12-08T2149, ADR-1561): an amqp:// publish the broker refuses is no longer reported as a success.</summary>
+/// <summary>EXT-181 (fitness review 2026-12-08T2149, ADR-1568): an amqp:// publish the broker refuses is no longer reported as a success.</summary>
 [TestClass]
 public sealed class FitnessExt181Tests
 {

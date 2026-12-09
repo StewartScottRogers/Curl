@@ -5,7 +5,7 @@ using Curl.Protocol.Abstractions;
 namespace Curl.Original.Protocol.Rtsp;
 
 /// <summary>
-/// Pins STD-369 (ADR-1563): the curl tool's <c>OPTIONS *</c> writes its reply body, a body the server closes short of its
+/// Pins STD-369 (ADR-1569): the curl tool's <c>OPTIONS *</c> writes its reply body, a body the server closes short of its
 /// <c>Content-Length</c> fails with 18, and a body read <c>-m</c> cancels carries the reply's report, as curl 8.23.0 does.
 /// </summary>
 [TestClass]
