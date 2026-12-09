@@ -8,7 +8,7 @@ depends-on: []
 touches: [Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary/Http2Session.cs, Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary/HttpProtocolHandler.cs, RedirectFollower.cs]
 requirement: none
 created: 2026-12-09
-completed:
+completed: 2026-12-09
 ---
 # BL-6601 — Fix quality gate failures in the HTTP protocol and redirect code (CI run 48353423460)
 
@@ -28,12 +28,14 @@ The gate measures complexity from the coverage report (stricter than CA1502 for 
 
 ## Acceptance criteria
 
-- [ ] Each listed member is within all four gates as `Measure-CodeQuality.ps1` measures them.
-- [ ] No behaviour change: the affected projects' existing fast tests still pass unchanged.
-- [ ] `dotnet build -warnaserror` is clean and the affected `.UnitTests` projects are green.
+- [x] Each listed member is within all four gates as `Measure-CodeQuality.ps1` measures them.
+- [x] No behaviour change: the affected projects' existing fast tests still pass unchanged.
+- [x] `dotnet build -warnaserror` is clean and the affected `.UnitTests` projects are green.
 
 ## Notes
 
 ## Log
 
 - 2026-12-09: Created.
+- 2026-12-09: Backlog -> Doing. Criteria at claim: a7be97e7 159c475d d8402f8f.
+- 2026-12-09: Doing -> Done. RedirectFollower.Refusal split (LimitRefusal, ReportIssuingAnotherRequestWhenTargetIsReached); HandsHeadBeforeFailureToReceiver and ResendsChunkedToHttp10 covered by new/fixed tests; Measure-CodeQuality shows 0 failing members for Http and Core.

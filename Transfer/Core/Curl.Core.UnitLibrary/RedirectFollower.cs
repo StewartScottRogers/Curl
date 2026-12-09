@@ -445,24 +445,18 @@ public sealed class RedirectFollower(
         out CurlUrl? next)
     {
         next = null;
-        if (policy.MaxRedirects >= 0 && followed >= policy.MaxRedirects)
+        if (LimitRefusal(followed, policy, first) is { } limitRefusal)
         {
-            var limitMessage = $"Maximum ({policy.MaxRedirects}) redirects followed";
-            first.Events.ReportInfo(limitMessage);
-            return (CurlExitCode.TooManyRedirects, limitMessage, true, false);
+            return limitRefusal;
         }
 
         if (ParseRefusal(target, targetHoldsHeaderBytes, first.PathAsIs, out next) is { } parseRefusal)
         {
-            if (parseRefusal.ReachesTarget)
-            {
-                first.Events.ReportInfo(IssueAnotherRequestMessagePrefix + target + "'");
-            }
-
+            ReportIssuingAnotherRequestWhenTargetIsReached(parseRefusal.ReachesTarget, target, first);
             return parseRefusal;
         }
 
-        first.Events.ReportInfo(IssueAnotherRequestMessagePrefix + target + "'");
+        ReportIssuingAnotherRequestWhenTargetIsReached(true, target, first);
         if (methodSwitchMessage is not null)
         {
             first.Events.ReportInfo(methodSwitchMessage);
@@ -470,6 +464,38 @@ public sealed class RedirectFollower(
 
         next = SwitchedToHttps(ref target, next!, first);
         return ProtocolDisabledRefusal(next.Scheme, policy, first);
+    }
+
+    /// <summary>
+    /// The refusal of a redirect past <see cref="RedirectPolicy.MaxRedirects" />, reported as an info
+    /// line, or <see langword="null" /> when <paramref name="followed" /> is within the limit.
+    /// </summary>
+    private static (CurlExitCode ExitCode, string Message, bool KeepsRedirectUrl, bool ReachesTarget)? LimitRefusal(
+        int followed,
+        RedirectPolicy policy,
+        ITransferContext first)
+    {
+        if (policy.MaxRedirects < 0 || followed < policy.MaxRedirects)
+        {
+            return null;
+        }
+
+        var limitMessage = $"Maximum ({policy.MaxRedirects}) redirects followed";
+        first.Events.ReportInfo(limitMessage);
+        return (CurlExitCode.TooManyRedirects, limitMessage, true, false);
+    }
+
+    /// <summary>
+    /// Reports curl's "Issue another request to this URL" info line for <paramref name="target" />
+    /// when <paramref name="reachesTarget" />, that is, when the redirect is followed or refused only
+    /// after it reached the target.
+    /// </summary>
+    private static void ReportIssuingAnotherRequestWhenTargetIsReached(bool reachesTarget, string target, ITransferContext first)
+    {
+        if (reachesTarget)
+        {
+            first.Events.ReportInfo(IssueAnotherRequestMessagePrefix + target + "'");
+        }
     }
 
     /// <summary>

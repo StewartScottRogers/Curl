@@ -111,8 +111,16 @@ public sealed class FitnessStd362Tests
     {
         List<byte> scripted = [.. Frame(Http2FrameFactory.CreateSettings([]))];
         scripted.AddRange(Frame(Http2FrameFactory.CreateHeaders(1, new byte[] { 0x88 }, isEndStream: true, isEndHeaders: true)));
-        scripted.AddRange(Frame(Http2FrameFactory.CreateHeaders(1, OversizedStatusBlock(), isEndStream: true, isEndHeaders: true)));
-        Diagnostics.Arrange("server frames", "SETTINGS, HEADERS 1 ending stream 1, HEADERS 1 again with a 100000-byte value");
+        byte[] oversized = OversizedStatusBlock();
+        const int FrameSize = 16384;
+        scripted.AddRange(Frame(Http2FrameFactory.CreateHeaders(1, oversized.AsMemory(0, FrameSize), isEndStream: true, isEndHeaders: false)));
+        for (int offset = FrameSize; offset < oversized.Length; offset += FrameSize)
+        {
+            ReadOnlyMemory<byte> fragment = oversized.AsMemory(offset, Math.Min(FrameSize, oversized.Length - offset));
+            scripted.AddRange(Frame(Http2FrameFactory.CreateContinuation(1, fragment, offset + FrameSize >= oversized.Length)));
+        }
+
+        Diagnostics.Arrange("server frames", "SETTINGS, HEADERS 1 ending stream 1, HEADERS 1 again with a 100000-byte value in HEADERS and CONTINUATION frames");
         Http2Session session = new(new ScriptedConnection([.. scripted], 65536));
         Http2StreamConnection first = (Http2StreamConnection)session.CreateStream("http", 0, ignoresBody: false);
         Http2StreamConnection second = (Http2StreamConnection)session.CreateStream("http", 0, ignoresBody: false);
@@ -129,8 +137,14 @@ public sealed class FitnessStd362Tests
     public async Task ReadAsync_OversizedHeaderValueInAPushPromise_FailsWithExit16AndGivesTheParentNoHead()
     {
         List<byte> scripted = [.. Frame(Http2FrameFactory.CreateSettings([]))];
-        scripted.AddRange(Frame(Http2FrameFactory.CreatePushPromise(1, 2, OversizedStatusBlock()[..16000], isEndHeaders: false)));
-        scripted.AddRange(Frame(Http2FrameFactory.CreateContinuation(1, OversizedStatusBlock()[16000..], isEndHeaders: true)));
+        scripted.AddRange(Frame(Http2FrameFactory.CreatePushPromise(1, 2, OversizedStatusBlock().AsMemory(0, 16000), isEndHeaders: false)));
+        byte[] oversized = OversizedStatusBlock();
+        for (int offset = 16000; offset < oversized.Length; offset += 16000)
+        {
+            ReadOnlyMemory<byte> fragment = oversized.AsMemory(offset, Math.Min(16000, oversized.Length - offset));
+            scripted.AddRange(Frame(Http2FrameFactory.CreateContinuation(1, fragment, offset + 16000 >= oversized.Length)));
+        }
+
         Diagnostics.Arrange("server frames", "SETTINGS, PUSH_PROMISE 1 -> 2 with a 100000-byte value, push enabled");
         Http2Session session = new(new ScriptedConnection([.. scripted], 65536), isPushEnabled: true);
         Http2StreamConnection stream = (Http2StreamConnection)session.CreateStream("http", 0, ignoresBody: false);
