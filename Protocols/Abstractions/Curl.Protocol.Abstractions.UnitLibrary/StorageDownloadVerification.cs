@@ -59,23 +59,34 @@ public static class StorageDownloadVerification
                 return (await CopyThroughAsync(source, output, null, reportDownloaded, cancellationToken), null);
             }
 
-            await using FileStream spool = new(Path.Combine(spoolDirectory ?? Path.GetTempPath(), "curl-download-" + Guid.NewGuid().ToString("N") + ".tmp"), FileMode.CreateNew, FileAccess.ReadWrite, FileShare.None, BlockSize, FileOptions.DeleteOnClose | FileOptions.Asynchronous);
-            long received = await CopyThroughAsync(source, spool, declared, reportDownloaded, cancellationToken);
-            string? contradicted = declared.FirstOrDefault(digest => !digest.Matches())?.Source;
-            if (contradicted is not null)
-            {
-                return (0, contradicted);
-            }
-
-            spool.Position = 0;
-            await spool.CopyToAsync(output, BlockSize, cancellationToken);
-            return (received, null);
+            return await CopyOnceVerifiedAsync(source, output, declared, reportDownloaded, cancellationToken, spoolDirectory);
         }
         finally
         {
             declared.ForEach(digest => digest.Dispose());
         }
     }
+
+    private static async Task<(long Copied, string? Contradicted)> CopyOnceVerifiedAsync(Stream source, Stream output, List<DeclaredContentDigest> declared, Action<long> reportDownloaded, CancellationToken cancellationToken, string? spoolDirectory)
+    {
+        await using FileStream spool = OpenSpoolFile(spoolDirectory);
+        long received = await CopyThroughAsync(source, spool, declared, reportDownloaded, cancellationToken);
+        string? contradicted = FirstContradictedSource(declared);
+        if (contradicted is not null)
+        {
+            return (0, contradicted);
+        }
+
+        spool.Position = 0;
+        await spool.CopyToAsync(output, BlockSize, cancellationToken);
+        return (received, null);
+    }
+
+    private static FileStream OpenSpoolFile(string? spoolDirectory) =>
+        new(Path.Combine(spoolDirectory ?? Path.GetTempPath(), "curl-download-" + Guid.NewGuid().ToString("N") + ".tmp"), FileMode.CreateNew, FileAccess.ReadWrite, FileShare.None, BlockSize, FileOptions.DeleteOnClose | FileOptions.Asynchronous);
+
+    private static string? FirstContradictedSource(List<DeclaredContentDigest> declared) =>
+        declared.FirstOrDefault(digest => !digest.Matches())?.Source;
 
     private static async Task<long> CopyThroughAsync(Stream source, Stream destination, List<DeclaredContentDigest>? declared, Action<long> reportDownloaded, CancellationToken cancellationToken)
     {

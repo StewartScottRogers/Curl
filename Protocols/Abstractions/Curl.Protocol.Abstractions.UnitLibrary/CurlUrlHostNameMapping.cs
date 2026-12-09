@@ -70,32 +70,37 @@ internal static class CurlUrlHostNameMapping
         var mappingsOutsideStd3Rules = new List<int>();
         foreach (Rune character in name.EnumerateRunes())
         {
-            if (transitional && TransitionalDeviationMappings.TryGetValue(character.Value, out string? deviation))
-            {
-                mapped.Append(deviation);
-                continue;
-            }
-
-            if (character.IsBmp && CharactersMappedToNothing.Contains((char)character.Value))
-            {
-                continue;
-            }
-
-            if (Mappings.TryGetValue(character.Value, out string? mapping))
-            {
-                AddIfOutsideStd3Rules(mappingsOutsideStd3Rules, mapping, mapped.Length);
-                mapped.Append(mapping);
-            }
-            else
-            {
-                mapped.Append(character.ToString());
-            }
+            AppendMapped(mapped, mappingsOutsideStd3Rules, character, transitional);
         }
 
         RefuseMappingsOutsideStd3RulesInLabelsNotAscii(mapped, mappingsOutsideStd3Rules);
 
         return Compose(Decompose(mapped.ToString()));
     }
+
+    private static void AppendMapped(StringBuilder mapped, List<int> mappingsOutsideStd3Rules, Rune character, bool transitional)
+    {
+        if (transitional && TransitionalDeviationMappings.TryGetValue(character.Value, out string? deviation))
+        {
+            mapped.Append(deviation);
+        }
+        else if (IsMappedToNothing(character))
+        {
+            return;
+        }
+        else if (Mappings.TryGetValue(character.Value, out string? mapping))
+        {
+            AddIfOutsideStd3Rules(mappingsOutsideStd3Rules, mapping, mapped.Length);
+            mapped.Append(mapping);
+        }
+        else
+        {
+            mapped.Append(character.ToString());
+        }
+    }
+
+    private static bool IsMappedToNothing(Rune character) =>
+        character.IsBmp && CharactersMappedToNothing.Contains((char)character.Value);
 
     /// <summary>
     /// Records that the mapping appended at <paramref name="index" /> holds an ASCII character other
