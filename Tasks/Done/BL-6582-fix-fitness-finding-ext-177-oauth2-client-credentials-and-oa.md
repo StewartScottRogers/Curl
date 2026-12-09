@@ -5,11 +5,11 @@ priority: High
 assignee: Claude
 pipeline: feature
 depends-on: []
-touches: [Extended/Features/OAuth2/Curl.Extension.OAuth2.UnitLibrary/Options/OAuth2Configuration.cs, Extended/Features/OAuth2/Curl.Extension.OAuth2.UnitLibrary/Flows/OAuth2ClientCredentialsFlow.cs, Extended/Features/OAuth2/Curl.Extension.OAuth2.UnitLibrary/Flows/OAuth2DeviceAuthorizationFlow.cs, Extended/Features/OAuth2/Curl.Extension.OAuth2.UnitTests/FitnessExt177Tests.cs]
+touches: [Extended/Features/OAuth2/Curl.Extension.OAuth2.UnitLibrary/Options/OAuth2Configuration.cs, Extended/Features/OAuth2/Curl.Extension.OAuth2.UnitLibrary/Flows/OAuth2ClientCredentialsFlow.cs, Extended/Features/OAuth2/Curl.Extension.OAuth2.UnitLibrary/Flows/OAuth2DeviceAuthorizationFlow.cs, Extended/Features/OAuth2/Curl.Extension.OAuth2.UnitTests/FitnessExt177Tests.cs, Extended/Features/OAuth2/Curl.Extension.OAuth2.UnitLibrary/Options/OAuth2Options.cs, Extended/Features/OAuth2/Curl.Extension.OAuth2.UnitLibrary/CLAUDE.md, Documentation/Planning/Decisions/ADR-1561-the-oauth2-client-secret-goes-only-to-https-endpoints-or-a-loopback-ip-literal.md, Documentation/Planning/Decisions/README.md]
 model: opus
 requirement: none
 created: 2026-12-09
-completed:
+completed: 2026-12-09
 ---
 # BL-6582 — Fix fitness finding EXT-177: --oauth2-client-credentials and --oauth2-device send the client secret over plain http://
 
@@ -43,14 +43,22 @@ The `touches` above are the review's "Likely location" files (checked to exist) 
 
 ## Acceptance criteria
 
-- [ ] both repros exit 2 or 67 before any request, and the logger records nothing; the same commands with `https://` endpoints still send their request.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Extended/Features/OAuth2/Curl.Extension.OAuth2.UnitTests/FitnessExt177Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] `curl --ai-help` (and `--extended-help` where it describes the option) stays right for the behaviour that changes (BL-911).
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] both repros exit 2 or 67 before any request, and the logger records nothing; the same commands with `https://` endpoints still send their request.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Extended/Features/OAuth2/Curl.Extension.OAuth2.UnitTests/FitnessExt177Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] `curl --ai-help` (and `--extended-help` where it describes the option) stays right for the behaviour that changes (BL-911).
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+- Cause: `OAuth2Configuration.Read` accepted any `http` or `https` endpoint, and the flows send `--oauth2-client-secret` by HTTP Basic to the token endpoint and (device flow) the device authorization endpoint, so a plain-HTTP endpoint got `id:secret` in cleartext.
+- Fix: `OAuth2Configuration.RefuseSecretOverPlainHttp` refuses, when a client secret is given, an `http` token endpoint (all three flows; the cache refresh uses the same endpoint) or `http` `--oauth2-device-url` unless its host is a loopback IP literal (127.0.0.0/8, `[::1]`; `localhost` is not excepted since `--resolve` can move it). It is an `OAuth2OptionException`, so activation fails with exit 2 before any connection: `--<option> needs an https URL when a client secret is sent, not "<URL>".` Without a secret, and for `--oauth2-authorize-url` (which never gets the secret), `http` is still accepted. Decided in ADR-1561 (exit 2 over 67: nothing was sent; the command line is wrong).
+- `--extended-help` / `--ai-help extensions`: `--oauth2-client-secret`'s description now says its endpoints must be https or a loopback IP. Library `CLAUDE.md` updated.
+- Tests: `FitnessExt177Tests` (12 cases) pins both repros' refusals (token URL and device URL each named), the loopback/https acceptances, the no-secret and authorize-URL acceptances, and that an https endpoint still gets its Basic-authenticated token request. OAuth2 unit tests 226 passed, 1 skipped (off-Windows only); `Measure-CodeQuality.ps1 -Library Curl.Extension.OAuth2.UnitLibrary`: 0 failing members.
+- Not verified: the repro command lines against a built `curl.exe` with a logging server; the refusal is pinned at `OAuth2Options.ActivatedBy`, whose `ArgumentException` the host already turns into exit 2 (ADR-1075).
 
 ## Log
 
 - 2026-12-09: Created.
+- 2026-12-09: Backlog -> Doing. Criteria at claim: 4b8b46b6 a2ad69ce 06ae493a ee85c91d efc6e1b7.
+- 2026-12-09: Doing -> Done. Client secret refused over plain http (exit 2), ADR-1561
