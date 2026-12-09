@@ -418,15 +418,51 @@ public sealed class RtspProtocolHandler(
             return new(statusFailure with { Report = report }, null);
         }
 
-        long bodyRead = await ReadBodyAsync(connection, context, head).ConfigureAwait(false);
+        long bodyRead = await ReadBodyCarryingReportOnCancelAsync(connection, context, head, report).ConfigureAwait(false);
         await TakeBytesAfterReplyAsync(head, session, context.CancellationToken).ConfigureAwait(false);
         context.Progress.ReportTransferDone();
-        TransferResult result = head.SequenceNumber == sequenceNumber
-            ? TransferResult.Success(bodyRead)
-            : Fail(events, CurlExitCode.RtspCseqError, SequenceMismatch(sequenceNumber, head.SequenceNumber), bodyRead);
+        TransferResult result = ReplyOutcome(events, head, sequenceNumber, bodyRead);
         result = result with { Report = report with { DownloadSize = plan.WritesReplyBody(context.NoBody) ? bodyRead : 0, ContentType = ContentTypeOf(head) } };
         return new(result, result.IsSuccess ? answerToChallenge : null);
     }
+
+    /// <summary>
+    /// The outcome of a reply whose head was accepted: a <c>CSeq</c> mismatch (85) first, as curl checks it when the head ends;
+    /// then a body the server closed short of its <c>Content-Length</c> (18, <c>transfer closed with N bytes remaining to
+    /// read</c>), as curl 8.23.0 fails it (STD-369, ADR-1563); else success.
+    /// </summary>
+    private TransferResult ReplyOutcome(ITransferEvents events, RtspReplyHead head, long sequenceNumber, long bodyRead)
+    {
+        if (head.SequenceNumber != sequenceNumber)
+        {
+            return Fail(events, CurlExitCode.RtspCseqError, SequenceMismatch(sequenceNumber, head.SequenceNumber), bodyRead);
+        }
+
+        long remaining = plan.SkipsReplyBody ? 0 : head.ContentLength - bodyRead;
+        return remaining > 0
+            ? Fail(events, CurlExitCode.PartialFile, string.Create(CultureInfo.InvariantCulture, $"transfer closed with {remaining} bytes remaining to read"), bodyRead)
+            : TransferResult.Success(bodyRead);
+    }
+
+    /// <summary>
+    /// Reads the body; when <c>-m</c> cancels the read, puts the reply's report (its status and headers) on the cancellation
+    /// so the timed-out transfer still reports the response code, as curl 8.23.0 does (STD-369).
+    /// </summary>
+    private async ValueTask<long> ReadBodyCarryingReportOnCancelAsync(IConnection connection, ITransferContext context, RtspReplyHead head, TransferReport report)
+    {
+        try
+        {
+            return await ReadBodyAsync(connection, context, head).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException cancelled)
+        {
+            cancelled.Data[CancelledReportDataKey] = report;
+            throw;
+        }
+    }
+
+    /// <summary>The key the engine reads a cancelled transfer's report from, spelled as <c>EndPointReportingProtocolHandler.ReportDataKey</c> spells it.</summary>
+    private const string CancelledReportDataKey = "Curl.Engine.TransferReport";
 
     /// <summary>
     /// The answer to a <c>401</c> that the request is sent again with, and the options its status is checked

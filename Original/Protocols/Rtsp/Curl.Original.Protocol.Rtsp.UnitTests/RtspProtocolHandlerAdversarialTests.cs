@@ -116,14 +116,14 @@ public sealed class RtspProtocolHandlerAdversarialTests
     }
 
     [TestMethod]
-    public async Task ExecuteAsync_ContentLengthAtLongMaxValueThenClose_SucceedsWithTheBytesReceived()
+    public async Task ExecuteAsync_ContentLengthAtLongMaxValueThenClose_FailsWith18KeepingTheBytesReceived()
     {
         TransferResult result = await Handler(Server("RTSP/1.0 200 OK\r\nCSeq: 1\r\nContent-Length: 9223372036854775807\r\n\r\nabcde")).ExecuteAsync(Context());
 
         Diagnostics.ActResult(result);
-        Diagnostics.AssertExitCode(CurlExitCode.Ok, result);
-        Assert.AreEqual(CurlExitCode.Ok, result.ExitCode);
-        Assert.AreEqual(0L, result.Report!.DownloadSize);
+        Diagnostics.AssertExitCode(CurlExitCode.PartialFile, result);
+        Assert.AreEqual(CurlExitCode.PartialFile, result.ExitCode);
+        Assert.AreEqual(5L, result.Report!.DownloadSize);
     }
 
     [TestMethod]
@@ -280,7 +280,7 @@ public sealed class RtspProtocolHandlerAdversarialTests
 
             Diagnostics.Act("split offset", offset);
             Assert.AreEqual(CurlExitCode.Ok, result.ExitCode, $"split at {offset}");
-            Assert.AreEqual(0L, result.Report!.DownloadSize, $"split at {offset}");
+            Assert.AreEqual(4L, result.Report!.DownloadSize, $"split at {offset}");
             Assert.AreEqual(reply[..^4], Encoding.Latin1.GetString(headers.ToArray()), $"split at {offset}");
         }
     }
@@ -297,7 +297,7 @@ public sealed class RtspProtocolHandlerAdversarialTests
 
             Diagnostics.Act("cut after", $"{length} bytes: exit {result.ExitCode}");
             Assert.IsTrue(
-                result.ExitCode is CurlExitCode.Ok or CurlExitCode.GotNothing or CurlExitCode.WeirdServerReply or CurlExitCode.RtspCseqError,
+                result.ExitCode is CurlExitCode.Ok or CurlExitCode.PartialFile or CurlExitCode.GotNothing or CurlExitCode.WeirdServerReply or CurlExitCode.RtspCseqError,
                 $"cut after {length} bytes ended with {result.ExitCode}");
         }
     }

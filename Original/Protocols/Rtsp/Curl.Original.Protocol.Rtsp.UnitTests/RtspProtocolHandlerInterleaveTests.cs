@@ -192,7 +192,7 @@ public sealed class RtspProtocolHandlerInterleaveTests
     }
 
     [TestMethod]
-    public async Task ExecuteAsync_FramesBeforeTheReplyWithNoSink_SkipsThemAsCurlDoes()
+    public async Task ExecuteAsync_FramesBeforeTheReplyWithNoSink_SkipsThemAndWritesTheBody()
     {
         // Measured on curl 8.22.0 with Record-CurlExchange.ps1 (BL-2477): `curl -s -i` against this
         // reply wrote only the head to stdout and exited 0.
@@ -205,7 +205,7 @@ public sealed class RtspProtocolHandlerInterleaveTests
         Diagnostics.ActResult(result);
         Assert.AreEqual(CurlExitCode.Ok, result.ExitCode);
         Assert.AreEqual("RTSP/1.0 200 OK\r\nCSeq: 1\r\nContent-Length: 2\r\n\r\n", Encoding.Latin1.GetString(output.ToArray()));
-        Assert.AreEqual(0L, context.Output.Length);
+        Assert.AreEqual("hi", Encoding.Latin1.GetString(((MemoryStream)context.Output).ToArray()));
     }
 
     private static byte[] Bytes(string text) => Encoding.Latin1.GetBytes(text);

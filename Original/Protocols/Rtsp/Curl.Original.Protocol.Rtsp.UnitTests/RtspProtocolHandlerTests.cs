@@ -203,7 +203,7 @@ public sealed class RtspProtocolHandlerTests
     }
 
     [TestMethod]
-    public async Task ExecuteAsync_ReplyWithBody_ReadsTheBodyAndWritesNeitherHeadNorBody()
+    public async Task ExecuteAsync_ReplyWithBody_ReadsTheBodyAndWritesTheBodyOnly()
     {
         const string reply = "RTSP/1.0 200 OK\r\nCSeq: 1\r\nContent-Type: application/sdp\r\nContent-Length: 5\r\n\r\nv=0\r\n";
         var output = new MemoryStream();
@@ -214,12 +214,12 @@ public sealed class RtspProtocolHandlerTests
         Diagnostics.AssertExitCode(CurlExitCode.Ok, result);
         Assert.AreEqual(CurlExitCode.Ok, result.ExitCode);
         Assert.AreEqual(5L, result.BytesTransferred);
-        Assert.AreEqual(0L, result.Report!.DownloadSize);
-        Assert.AreEqual(0L, output.Length);
+        Assert.AreEqual(5L, result.Report!.DownloadSize);
+        Assert.AreEqual(5L, output.Length);
     }
 
     [TestMethod]
-    public async Task ExecuteAsync_IncludeWithBody_WritesTheHeadOnly()
+    public async Task ExecuteAsync_IncludeWithBody_WritesTheHeadThenTheBody()
     {
         const string reply = "RTSP/1.0 200 OK\r\nCSeq: 1\r\nContent-Length: 2\r\n\r\nok";
         var output = new MemoryStream();
@@ -229,7 +229,7 @@ public sealed class RtspProtocolHandlerTests
         Diagnostics.ActResult(result);
         Diagnostics.AssertExitCode(CurlExitCode.Ok, result);
         Assert.AreEqual(CurlExitCode.Ok, result.ExitCode);
-        Assert.AreEqual("RTSP/1.0 200 OK\r\nCSeq: 1\r\nContent-Length: 2\r\n\r\n", Encoding.Latin1.GetString(output.ToArray()));
+        Assert.AreEqual("RTSP/1.0 200 OK\r\nCSeq: 1\r\nContent-Length: 2\r\n\r\nok", Encoding.Latin1.GetString(output.ToArray()));
     }
 
     [TestMethod]
@@ -247,15 +247,16 @@ public sealed class RtspProtocolHandlerTests
     }
 
     [TestMethod]
-    public async Task ExecuteAsync_BodyShorterThanContentLength_Succeeds()
+    public async Task ExecuteAsync_BodyShorterThanContentLength_FailsWith18()
     {
         var headers = new MemoryStream();
 
         TransferResult result = await Handler(Server("RTSP/1.0 200 OK\r\nCSeq: 1\r\nContent-Length: 10\r\n\r\nab")).ExecuteAsync(Context(headerOutput: headers));
 
         Diagnostics.ActResult(result);
-        Diagnostics.AssertExitCode(CurlExitCode.Ok, result);
-        Assert.AreEqual(CurlExitCode.Ok, result.ExitCode);
+        Diagnostics.AssertExitCode(CurlExitCode.PartialFile, result);
+        Assert.AreEqual(CurlExitCode.PartialFile, result.ExitCode);
+        Assert.AreEqual("transfer closed with 8 bytes remaining to read", result.ErrorMessage);
         Assert.AreEqual(2L, result.BytesTransferred);
         Assert.AreEqual("RTSP/1.0 200 OK\r\nCSeq: 1\r\nContent-Length: 10\r\n\r\n", Encoding.Latin1.GetString(headers.ToArray()));
     }

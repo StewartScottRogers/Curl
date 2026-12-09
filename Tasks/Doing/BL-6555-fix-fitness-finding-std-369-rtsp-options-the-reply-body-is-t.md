@@ -49,13 +49,16 @@ The `touches` above are the review's "Likely location" files (checked to exist) 
 
 ## Acceptance criteria
 
-- [ ] (a) `[0 5 200]` and `o.bin` = `hello`; (b) exit 18 with `transfer closed with 45 bytes remaining to read` and `o.bin` = `short`; (c) `[28 5 200]` and `o.bin` = `short`. Alternatively, an ADR records keeping 8.22's behaviour as a deviation.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Original/Protocols/Rtsp/Curl.Original.Protocol.Rtsp.UnitTests/FitnessStd369Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] (a) `[0 5 200]` and `o.bin` = `hello`; (b) exit 18 with `transfer closed with 45 bytes remaining to read` and `o.bin` = `short`; (c) `[28 5 200]` and `o.bin` = `short`. Alternatively, an ADR records keeping 8.22's behaviour as a deviation.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Original/Protocols/Rtsp/Curl.Original.Protocol.Rtsp.UnitTests/FitnessStd369Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+Cause: `WritesReplyBody` excluded the tool's `OPTIONS *` (8.22 behaviour), a short body counted as success, and a `-m` cancel left no report. Fix: tool OPTIONS writes the body; a body closed short fails 18 `transfer closed with N bytes remaining to read` (CSeq mismatch 85 first); the reply report rides the cancellation so the response code survives a timeout. ADR-1563 supersedes ADR-0169, BL-2789 and BL-6293 for this. Tests: `FitnessStd369Tests` plus eight 8.22-pinning RTSP tests updated. Not verified: no real curl 8.23.0 run, upstream-case ratchet and Differential integration cases not rerun.
 
 ## Log
 
 - 2026-12-09: Created.
+- 2026-12-09: Backlog -> Doing. Criteria at claim: 1c206c60 68fdd1d7 06ae493a efc6e1b7.
