@@ -8,7 +8,7 @@ depends-on: []
 touches: [Wire/Http2/Curl.Http2.UnitLibrary/Http2Settings.cs, Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary/Http2Session.cs, Original/Protocols/Http/Curl.Original.Protocol.Http.UnitTests/FitnessStd359Tests.cs]
 requirement: none
 created: 2026-12-09
-completed:
+completed: 2026-12-09
 ---
 # BL-6574 — Re-fix fitness finding STD-359: HTTP/2 SETTINGS_INITIAL_WINDOW_SIZE = 2^31 is reported as PROTOCOL_ERROR; curl 8.23.0 reports FLOW_CONTROL_ERROR
 
@@ -56,3 +56,5 @@ Not verified: no live curl 8.23.0 with nghttp2 or Linux run; text is the finding
 ## Log
 
 - 2026-12-09: Created.
+- 2026-12-09: Backlog -> Doing. Criteria at claim: 895f1663 1ebeb284 06ae493a efc6e1b7.
+- 2026-12-09: Doing -> Done. SETTINGS INITIAL_WINDOW_SIZE 2^31 now reports FLOW_CONTROL_ERROR
