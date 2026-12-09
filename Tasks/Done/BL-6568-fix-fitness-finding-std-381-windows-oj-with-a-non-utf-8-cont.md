@@ -8,7 +8,7 @@ depends-on: []
 touches: [Hosts/Curl/Curl.Console/ContentDispositionFileName.cs, Hosts/Curl/Curl.Console.UnitTests/FitnessStd381Tests.cs]
 requirement: none
 created: 2026-12-09
-completed:
+completed: 2026-12-09
 ---
 # BL-6568 — Fix fitness finding STD-381: Windows -OJ with a non-UTF-8 Content-Disposition filename writes a file named with a lone surrogate; curl exits 23
 
@@ -38,13 +38,16 @@ The `touches` above are the review's "Likely location" files (checked to exist) 
 
 ## Acceptance criteria
 
-- [ ] the repro exits 23 and creates no file.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Hosts/Curl/Curl.Console.UnitTests/FitnessStd381Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] the repro exits 23 and creates no file.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Hosts/Curl/Curl.Console.UnitTests/FitnessStd381Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+Cause: on Windows the -J name kept the lone surrogate U+DCE9 and .NET opened it. Fix: `DeferredOutputFileStream.TryOpenUnderNameAsync` fails the open (exit 23, no file, no warning) on Windows for a name holding an escaped byte; Linux unchanged (ADR-1574). Tests: `FitnessStd381Tests` (Windows and non-Windows `[OSCondition]` tests); RemoteHeaderName/ContentDisposition/Cgr051 tests green. Not verified: no live run against real curl 8.23.0; the non-Windows test was skipped here; no warning line is printed (unmeasured).
 
 ## Log
 
 - 2026-12-09: Created.
+- 2026-12-09: Backlog -> Doing. Criteria at claim: 47e37d4f 72d3506b 06ae493a efc6e1b7.
+- 2026-12-09: Doing -> Done. Windows -J non-UTF-8 name fails exit 23, no file (ADR-1574)

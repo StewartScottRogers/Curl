@@ -488,6 +488,11 @@ internal sealed class DeferredOutputFileStream(IFileSystem fileSystem, string pa
     /// An empty name fails as curl's <c>fopen("")</c> does, with <c>No such file or directory</c>,
     /// without asking the file system.
     /// </para>
+    /// <para>
+    /// On Windows a name holding a byte that is not valid UTF-8 cannot become a wide-character name, so
+    /// it fails the same way, with no warning and no file, as curl 8.23.0's does (STD-381, ADR-1574).
+    /// Linux and macOS open the raw bytes.
+    /// </para>
     /// </remarks>
     internal async ValueTask<bool> TryOpenUnderNameAsync(string newPath, int headerLineLength, CancellationToken cancellationToken)
     {
@@ -498,6 +503,13 @@ internal sealed class DeferredOutputFileStream(IFileSystem fileSystem, string pa
         if (newPath.Length == 0)
         {
             FailOpen(OutputFileOpenWarning.For(newPath, FileAccessStatus.NotFound), headerLineLength);
+
+            return false;
+        }
+
+        if (OperatingSystem.IsWindows() && RawByteFileName.HoldsEscapedByte(newPath))
+        {
+            FailOpen(null, headerLineLength);
 
             return false;
         }
