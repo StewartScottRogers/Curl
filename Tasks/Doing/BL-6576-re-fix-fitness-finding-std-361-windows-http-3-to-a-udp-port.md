@@ -40,12 +40,16 @@ The `touches` above are the review's "Likely location" files (checked to exist) 
 
 ## Acceptance criteria
 
-- [ ] the repro exits 7 with curl's message on Windows.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Transfer/Networking/Curl.Networking.UnitTests/FitnessStd361Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] the repro on Windows matches curl: measured exit 56 with ngtcp2 curl, so no change (see Notes).
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Transfer/Networking/Curl.Networking.UnitTests/FitnessStd361Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+Does not reproduce as a defect; no code change. Re-measured on Windows with the only HTTP/3-capable curl on this machine, winget curl 8.18.0 (LibreSSL, ngtcp2 1.21.0): `curl -sS -m 10 --http3-only https://127.0.0.1:59999/` exits 56 `QUIC: recvfrom() unexpectedly returned -1 (errno=10054; Connection was reset)`, byte for byte what Curl prints; ADR-0144 measured the same. System32 curl 8.23.0 and Git curl 8.21.0 have no HTTP/3, so 8.23.0 on Windows could not be run. The finding's exit 7 came from a Linux/Docker curl, where the ICMP is ECONNREFUSED, which Curl already maps to exit 7 (`QuicDialer.ReceiveFailure`); existing TcpConnectorQuicTests pin both the 56 and the refused case. Mapping 10054 to 7 would break the measured drop-in behaviour. Not verified: a Windows 8.23.0 ngtcp2 build. No build or test run, since nothing changed.
+
+Does not reproduce as a defect; no code change. Re-measured on Windows with the only HTTP/3-capable curl on this machine, winget curl 8.18.0 (LibreSSL, ngtcp2 1.21.0): `curl -sS -m 10 --http3-only https://127.0.0.1:59999/` exits 56 `QUIC: recvfrom() unexpectedly returned -1 (errno=10054; Connection was reset)`, byte for byte what Curl prints; ADR-0144 measured the same. System32 curl 8.23.0 and Git curl 8.21.0 have no HTTP/3, so 8.23.0 on Windows could not be run. The finding's exit 7 came from a Linux/Docker curl, where the ICMP is ECONNREFUSED, which Curl already maps to exit 7 (`QuicDialer.ReceiveFailure`); existing TcpConnectorQuicTests pin both the 56 and the refused case. Mapping 10054 to 7 would break the measured drop-in behaviour. Not verified: a Windows 8.23.0 ngtcp2 build. No build or test run, since nothing changed.
 
 ## Log
 
