@@ -9,7 +9,7 @@ or another extension. It is registered in `ExtensionCatalogue.cs` and `Extension
   `AzureStorageProtocolHandler`, which maps the URL, chooses the credential and hands `az` to
   `AzureBlobOperations` (Get Blob, Put Blob, Put Block and Put Block List from 8 MiB, Delete Blob with `-X DELETE`, List Blobs) and
   `abfs`/`abfss` to `AzureDataLakeOperations` (Path Read, Path Create, Path Update append and flush,
-  Path List). `AzureStorageClient` sends one request per connection over HTTPS on 443 and turns a status
+  Path List). `AzureStorageClient` sends one request per connection over HTTPS on 443 (`abfs://` is plain HTTP on 80, `abfss://` HTTPS, ADR-1591) and turns a status
   of 300 or above into exit 22 naming the `Error` code (the XML `Error` body, else the DFS JSON
   `error` body); every other failure is an
   `AzureStorageTransferException` carrying its exit code. Before any connection the handler refuses with

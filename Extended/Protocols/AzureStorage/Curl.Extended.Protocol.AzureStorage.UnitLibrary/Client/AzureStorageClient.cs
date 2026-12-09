@@ -8,7 +8,7 @@ using Curl.Protocol.Abstractions;
 namespace Curl.Extended.Protocol.AzureStorage.Client;
 
 /// <summary>
-/// Sends one Azure Storage REST request per connection, over HTTPS on port 443 (ADR-1105): each request is addressed,
+/// Sends one Azure Storage REST request per connection, over HTTPS on port 443, or in plain HTTP on port 80 for an <c>abfs://</c> URL (ADR-1105, ADR-1591): each request is addressed,
 /// versioned and authorized by <see cref="AzureStorageRequestAuthorizer"/>, and a response of 300 or above becomes a failure
 /// naming the <c>Error</c> body's code ("Status and error codes").
 /// </summary>
@@ -47,7 +47,7 @@ internal sealed class AzureStorageClient(IConnector connector, ITransferContext 
         AzureStorageHttpRequest request = body is null
             ? new(method, authorized.Target, fields)
             : new(method, authorized.Target, fields, new MemoryStream(body), body.Length);
-        ConnectTarget target = new(endpoint.Host, endpoint.Port, true) { Proxy = context.Proxy, Events = context.Events, DiagnosticLog = context.DiagnosticLog };
+        ConnectTarget target = new(endpoint.Host, endpoint.Port, endpoint.UseTls) { Proxy = context.Proxy, Events = context.Events, DiagnosticLog = context.DiagnosticLog };
         ConnectResult connect = await connector.ConnectAsync(target, context.CancellationToken);
         if (connect.Connection is not { } connection)
         {

@@ -8,7 +8,7 @@ depends-on: []
 touches: [Extended/Protocols/AzureStorage]
 requirement: none
 created: 2026-12-09
-completed:
+completed: 2026-12-09
 ---
 # BL-6606 — Fix Surly bug: abfs always speaks TLS; it should be plain HTTP like Hadoop ABFS, with abfss for TLS
 
@@ -26,13 +26,15 @@ Once fixed on `master` with CI green, the interactive session tags the next `v0.
 
 ## Acceptance criteria
 
-- [ ] `abfs://` uses plain HTTP and `abfss://` uses TLS; a unit test pins each scheme's transport choice.
-- [ ] The azure-storage `--extended-help` text (and `--ai-help` if it covers the scheme) says abfs is plain and abfss is TLS.
-- [ ] An ADR records the decision.
-- [ ] `dotnet build -warnaserror` is clean and the affected `.UnitTests` projects are green; the four quality gates hold.
+- [x] `abfs://` uses plain HTTP and `abfss://` uses TLS; a unit test pins each scheme's transport choice.
+- [x] The azure-storage `--extended-help` text (and `--ai-help` if it covers the scheme) says abfs is plain and abfss is TLS.
+- [x] An ADR records the decision.
+- [x] `dotnet build -warnaserror` is clean and the affected `.UnitTests` projects are green; the four quality gates hold.
 
 ## Notes
 
 ## Log
 
 - 2026-12-09: Created.
+- 2026-12-09: Backlog -> Doing. Criteria at claim: 0c8c0c82 8c66269f a4f7477c 15b77c90.
+- 2026-12-09: Doing -> Done. abfs:// is plain HTTP on port 80 and abfss:// TLS on 443 as in Hadoop's ABFS driver; help text, ADR-1591 and unit tests say so

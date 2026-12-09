@@ -10,7 +10,7 @@ service's requirements, among them the version, date and bearer header every req
 | ID | Level | Requirement | Covered by |
 |----|-------|-------------|------------|
 | AzureStorage:PathRead-1 | REQUIRED | Path - Read is `GET` on `/<filesystem>/<path>` at the account's DFS host; the response body is the file's committed bytes. | AzureDataLakeTransferCases.Read_AbfssBareAccount_GetsThePathFromTheAccountsDfsHost |
-| AzureStorage:DfsUri-1 | REQUIRED | `abfs[s]://<filesystem>@<account>.dfs.core.windows.net/<path>` names `<path>` in `<filesystem>` on that host. | AzureDataLakeTransferCases.Read_AbfsFullDfsHost_GetsThePathFromThatHost |
+| AzureStorage:DfsUri-1 | REQUIRED | `abfs[s]://<filesystem>@<account>.dfs.core.windows.net/<path>` names `<path>` in `<filesystem>` on that host. | AzureDataLakeTransferCases.Read_AbfssFullDfsHost_GetsThePathFromThatHost |
 | AzureStorage:DfsUri-2 | MAY | A bare account name in the authority stands for `<account>.dfs.core.windows.net` (ADR-1105). | AzureDataLakeTransferCases.Read_AbfssBareAccount_GetsThePathFromTheAccountsDfsHost |
 | AzureStorage:DfsErrors-1 | MUST | A failed DFS operation answers a 4xx or 5xx status with a JSON body `{"error":{"code":...,"message":...}}`; curl exits 22 naming the code and message. | AzureDataLakeTransferCases.Read_MissingPath_ReadsTheJsonErrorBodyAndExits22 |
 | AzureStorage:PathCreate-1 | REQUIRED | Path - Create of a file is `PUT` on `/<filesystem>/<path>?resource=file`. | AzureDataLakeUploadAndListingCases.Upload_EightMiBAndMore_CreatesAppendsAtEachPositionThenFlushesTheLength |

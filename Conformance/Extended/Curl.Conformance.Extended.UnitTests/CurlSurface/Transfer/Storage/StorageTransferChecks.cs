@@ -32,8 +32,11 @@ internal static class StorageTransferChecks
             string standardError = Text(result.StandardError);
             Assert.AreEqual(0, result.ExitCode, standardError);
             CollectionAssert.AreEqual(target.Body, result.StandardOutput);
-            StringAssert.Contains(standardError, $"* Established connection to {target.Host} (127.0.0.1 port {StorageTransferTarget.Port}) from ", standardError);
-            StringAssert.Contains(standardError, TlsVerbosePrefix, standardError);
+            StringAssert.Contains(standardError, $"* Established connection to {target.Host} (127.0.0.1 port {target.ServicePort}) from ", standardError);
+            if (!target.PlainHttp)
+            {
+                StringAssert.Contains(standardError, TlsVerbosePrefix, standardError);
+            }
         });
 
     // curl 8.22.0 tells a connection as "* Established connection to <host> (<address> port <port>) from <local address>
@@ -74,7 +77,7 @@ internal static class StorageTransferChecks
             Assert.AreEqual(string.Empty, Text(result.StandardError));
             Assert.AreEqual(0, result.ExitCode);
             Assert.AreEqual(
-                string.Create(CultureInfo.InvariantCulture, $"0||{target.ObjectUrl}|{target.ObjectUrl}|{scheme}|127.0.0.1|443|{target.Body.Length}|0.000001"),
+                string.Create(CultureInfo.InvariantCulture, $"0||{target.ObjectUrl}|{target.ObjectUrl}|{scheme}|127.0.0.1|{target.ServicePort}|{target.Body.Length}|0.000001"),
                 Text(result.StandardOutput));
         }));
 
@@ -122,7 +125,7 @@ internal static class StorageTransferChecks
     private static Task<CurlRunResult> RunAsync(StorageTransferTarget target, IReferenceServer server, IReadOnlyList<string> arguments, StorageTransferClock? clock = null) =>
         ExtendedConformanceHarness.RunAsync(
             Curl,
-            [ReferenceRoute.Tls(StorageTransferTarget.Port, server, target.Certificate)],
+            [target.PlainHttp ? ReferenceRoute.Tcp(StorageTransferTarget.PlainPort, server) : ReferenceRoute.Tls(StorageTransferTarget.Port, server, target.Certificate)],
             ["-sS", "-k", .. target.Credentials, .. arguments],
             timeProvider: clock ?? new StorageTransferClock());
 

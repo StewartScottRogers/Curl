@@ -11,6 +11,7 @@ namespace Curl.Conformance.Extended.UnitTests.CurlSurface.Transfer.Storage;
 /// <param name="Body">The object's bytes.</param>
 /// <param name="Credentials">The options that authorize the transfer, if the scheme needs any.</param>
 /// <param name="CreateServer">Makes a reference server that holds the object.</param>
+/// <param name="PlainHttp">Whether the scheme reaches its service in plain HTTP on port 80 (<c>abfs</c>, ADR-1591) rather than over TLS on 443.</param>
 internal sealed record StorageTransferTarget(
     string Host,
     string ObjectUrl,
@@ -18,10 +19,17 @@ internal sealed record StorageTransferTarget(
     string RemoteName,
     byte[] Body,
     IReadOnlyList<string> Credentials,
-    Func<IReferenceServer> CreateServer)
+    Func<IReferenceServer> CreateServer,
+    bool PlainHttp = false)
 {
-    /// <summary>The port every storage scheme reaches its service on: HTTPS.</summary>
+    /// <summary>The port a TLS storage scheme reaches its service on: HTTPS.</summary>
     public const int Port = 443;
+
+    /// <summary>The port a plain-HTTP storage scheme reaches its service on.</summary>
+    public const int PlainPort = 80;
+
+    /// <summary>Gets the port curl connects to: <see cref="PlainPort" /> for a plain-HTTP scheme, else <see cref="Port" />.</summary>
+    public int ServicePort => PlainHttp ? PlainPort : Port;
 
     /// <summary>
     /// The self-signed certificate every check's server presents for <paramref name="Host" />. One per

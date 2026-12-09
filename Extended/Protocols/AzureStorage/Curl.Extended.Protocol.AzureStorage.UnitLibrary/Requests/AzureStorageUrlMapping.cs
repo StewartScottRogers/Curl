@@ -29,7 +29,8 @@ public static class AzureStorageUrlMapping
         return url.Scheme switch
         {
             "az" => MapBlob(url),
-            "abfs" or "abfss" => MapDfs(url),
+            "abfs" => MapDfs(url, useTls: false),
+            "abfss" => MapDfs(url, useTls: true),
             _ => throw new AzureStorageRequestException(AzureStorageRequestFailure.UnsupportedScheme, $"Azure Storage does not handle the {url.Scheme} scheme."),
         };
     }
@@ -134,7 +135,7 @@ public static class AzureStorageUrlMapping
     // A hexadecimal digit's value; any other character is 16, above every digit of every base.
     private static ulong DigitValue(char character) => char.IsAsciiHexDigit(character) ? (ulong)Convert.ToInt32(character.ToString(), 16) : 16UL;
 
-    private static AzureStorageEndpoint MapDfs(Uri url)
+    private static AzureStorageEndpoint MapDfs(Uri url, bool useTls)
     {
         // An emulator host (IP address or localhost) is never given the public suffix (EXT-085).
         var host = EmulatorHost(url) ?? AccountHost(url, DfsHostSuffix);
@@ -145,7 +146,7 @@ public static class AzureStorageUrlMapping
         }
 
         var path = url.AbsolutePath == "/" ? string.Empty : url.AbsolutePath;
-        return new AzureStorageEndpoint(host, "/" + fileSystem + path, Query(url), PortOf(url));
+        return new AzureStorageEndpoint(host, "/" + fileSystem + path, Query(url), PortOf(url, useTls ? AzureStorageEndpoint.DefaultPort : AzureStorageEndpoint.PlainDefaultPort), UseTls: useTls);
     }
 
     private static string AccountHost(Uri url, string suffix)
@@ -159,7 +160,7 @@ public static class AzureStorageUrlMapping
         return host.Contains('.', StringComparison.Ordinal) ? host : host + suffix;
     }
 
-    private static int PortOf(Uri url) => url.Port < 0 ? AzureStorageEndpoint.DefaultPort : url.Port;
+    private static int PortOf(Uri url, int defaultPort = AzureStorageEndpoint.DefaultPort) => url.Port < 0 ? defaultPort : url.Port;
 
     private static string Query(Uri url) => url.Query.TrimStart('?');
 }

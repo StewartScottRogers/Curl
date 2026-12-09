@@ -45,14 +45,14 @@ public sealed class AzureDataLakeTransferCases
 
     [TestMethod]
     [SpecRequirement("AzureStorage:DfsUri-1")]
-    public Task Read_AbfsFullDfsHost_GetsThePathFromThatHost() =>
+    public Task Read_AbfssFullDfsHost_GetsThePathFromThatHost() =>
         Known.RunCaseAsync(["AzureStorage:DfsUri-1"], async () =>
         {
             AzureDataLakeReferenceEndpoint endpoint = new(AzureStorageResponseFraming.ContentLength);
             endpoint.CreateFileSystem("fs");
             endpoint.StoreFile("fs", "a.txt", "abc"u8.ToArray());
 
-            CurlRunResult result = await RunAsync(endpoint, "--oauth2-bearer", "tok", $"abfs://fs@{Host}/a.txt");
+            CurlRunResult result = await RunAsync(endpoint, "--oauth2-bearer", "tok", $"abfss://fs@{Host}/a.txt");
 
             Assert.AreEqual(0, result.ExitCode, Encoding.UTF8.GetString(result.StandardError));
             Assert.AreEqual("abc", Encoding.Latin1.GetString(result.StandardOutput));

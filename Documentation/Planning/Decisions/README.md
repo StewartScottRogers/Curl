@@ -1619,3 +1619,4 @@ Each option and the specific reason it lost.
 | [1579](ADR-1579-an-anyauth-stdin-upload-already-read-at-the-401-follows-the-platforms-seek-of-stdin.md) | An --anyauth stdin upload already read at the 401 follows the platform's seek of stdin (STD-382, BL-6569) | Accepted | 2026-12-09 |
 | [1585](ADR-1585-expect-100-continue-ignores-a-102-reply-and-a-417-resend-keeps-a-custom-expects-wait.md) | Expect: 100-continue ignores a 102 reply, and a 417 resend keeps a user-supplied Expect's wait (STD-383, BL-6570) | Accepted | 2026-12-09 |
 | [1589](ADR-1589-windows-offers-ssh-ed25519-after-the-rsa-host-keys.md) | Windows offers ssh-ed25519 after the RSA host keys, so an Ed25519-only SSH server is reached (BL-6604) | Accepted | 2026-12-09 |
+| [1591](ADR-1591-abfs-is-plain-http-and-abfss-is-tls-as-in-hadoops-abfs-driver.md) | abfs:// is plain HTTP and abfss:// is TLS, as in Hadoop's ABFS driver (BL-6606) | Accepted | 2026-12-09 |
