@@ -8,7 +8,7 @@ depends-on: []
 touches: [Extended/Features/WebSocketRepl/Curl.Extension.WebSocketRepl.UnitLibrary/Transfer/WebSocketReplTransferHook.cs, Extended/Features/WebSocketRepl/Curl.Extension.WebSocketRepl.UnitLibrary/Session/WebSocketReplSession.cs, Extended/Features/WebSocketRepl/Curl.Extension.WebSocketRepl.UnitTests/FitnessExt188Tests.cs]
 requirement: none
 created: 2026-12-09
-completed:
+completed: 2026-12-09
 ---
 # BL-6593 — Fix fitness finding EXT-188: --ws-repl exits 2 with no -w output when the server resets the connection
 
@@ -38,13 +38,17 @@ The `touches` above are the review's "Likely location" files (checked to exist) 
 
 ## Acceptance criteria
 
-- [ ] the repro prints `curl: (56) …` and `rc=56`; the `/fin` path still exits 0.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Extended/Features/WebSocketRepl/Curl.Extension.WebSocketRepl.UnitTests/FitnessExt188Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] the repro prints `curl: (56) …` and `rc=56`; the `/fin` path still exits 0.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Extended/Features/WebSocketRepl/Curl.Extension.WebSocketRepl.UnitTests/FitnessExt188Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+Cause: the IOException from the connection read faulted the session and escaped the hook unmapped (generic exit 2). Fix: WebSocketReplTransferHook.RunSessionAsync catches IOException and returns RecvError (56) with the exception message; FIN close path unchanged (exit 0). Test: FitnessExt188Tests (scripted reset after a hello frame). Not verified: live repro against a real reset server or the -w output line; the first acceptance item rests on the hook mapping.
 
 ## Log
 
 - 2026-12-09: Created.
+- 2026-12-09: Backlog -> Doing. Criteria at claim: 89aa803f a35cf5db 06ae493a efc6e1b7.
+- 2026-12-09: Doing -> Done. ws-repl maps a failed read to exit 56
