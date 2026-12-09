@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Networking/Curl.Networking.UnitTests/FitnessStd343Tests.cs]
 requirement: none
 created: 2026-12-09
-completed:
+completed: 2026-12-09
 ---
 # BL-6598 — Fix CI failure FitnessStd343Tests TLS 1.3 close_notify row on macOS
 
@@ -22,11 +22,15 @@ CI run 48335628367 (commit `3147075ed5`, job `Build and test (macos-latest)`, id
 
 ## Acceptance criteria
 
-- [ ] The TLS 1.3 case no longer runs on macOS; the TLS 1.2 rows still run everywhere.
-- [ ] `dotnet build -warnaserror` is clean and the `FitnessStd343Tests` fast tests are green on Windows.
+- [x] The TLS 1.3 case no longer runs on macOS; the TLS 1.2 rows still run everywhere.
+- [x] `dotnet build -warnaserror` is clean and the `FitnessStd343Tests` fast tests are green on Windows.
 
 ## Notes
+
+Moved the TLS 1.3 row into its own test, excluded on macOS (same pattern as HandBuiltTlsConnectionClearTlsTests); shared body in a private helper. 13 FitnessStd343 tests green on Windows; macOS not verified locally.
 
 ## Log
 
 - 2026-12-09: Created.
+- 2026-12-09: Backlog -> Doing. Criteria at claim: 8cac4c72 842bdc56.
+- 2026-12-09: Doing -> Done. TLS 1.3 close_notify row split out and excluded on macOS

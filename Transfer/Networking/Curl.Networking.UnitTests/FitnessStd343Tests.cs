@@ -229,8 +229,16 @@ public sealed class FitnessStd343Tests
     [TestMethod]
     [DataRow(false, SslProtocols.Tls12, DisplayName = "TLS 1.2, the close_notify follows the data")]
     [DataRow(true, SslProtocols.Tls12, DisplayName = "TLS 1.2, more data follows the first data")]
-    [DataRow(false, SslProtocols.Tls13, DisplayName = "TLS 1.3, the close_notify follows the data")]
-    public async Task ReadAsync_HandBuiltTransportHoldsMoreAfterTheData_ReportsTheCloseNotifyWithTheDataRead(bool dataFollows, SslProtocols protocol)
+    public Task ReadAsync_HandBuiltTransportHoldsMoreAfterTheData_ReportsTheCloseNotifyWithTheDataRead(bool dataFollows, SslProtocols protocol) =>
+        AssertCloseNotifyReportedWithTheDataReadAsync(dataFollows, protocol);
+
+    // The in-process SslStream server cannot negotiate TLS 1.3 on macOS (BL-6598), as in HandBuiltTlsConnectionClearTlsTests.
+    [TestMethod]
+    [OSCondition(ConditionMode.Exclude, OperatingSystems.OSX)]
+    public Task ReadAsync_HandBuiltTls13TransportHoldsMoreAfterTheData_ReportsTheCloseNotifyWithTheDataRead() =>
+        AssertCloseNotifyReportedWithTheDataReadAsync(false, SslProtocols.Tls13);
+
+    private async Task AssertCloseNotifyReportedWithTheDataReadAsync(bool dataFollows, SslProtocols protocol)
     {
         var events = new RecordingTransferEvents();
         var (client, server) = InMemoryDuplexStream.CreatePair();
