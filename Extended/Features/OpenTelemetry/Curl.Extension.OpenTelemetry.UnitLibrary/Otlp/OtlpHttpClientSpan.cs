@@ -36,8 +36,8 @@ internal static class OtlpHttpClientSpan
         [
             OtlpAttribute.String("http.request.method", method),
             OtlpAttribute.String("url.full", Redacted(url.OriginalString)),
-            OtlpAttribute.String("server.address", report?.ServerHost ?? url.Host),
-            OtlpAttribute.Int("server.port", report?.ServerHost is null ? url.Port : report.ServerPort),
+            OtlpAttribute.String("server.address", ServerHostOf(url, report)),
+            OtlpAttribute.Int("server.port", ServerPortOf(url, report)),
         ];
         if (statusCode > 0)
         {
@@ -51,6 +51,10 @@ internal static class OtlpHttpClientSpan
 
         return attributes;
     }
+
+    private static string ServerHostOf(CurlUrl url, TransferReport? report) => report?.ServerHost ?? url.Host;
+
+    private static int ServerPortOf(CurlUrl url, TransferReport? report) => report?.ServerHost is null ? url.Port : report.ServerPort;
 
     /// <summary>Puts <see cref="RedactedUserInfo" /> in place of any user information in <paramref name="url" />.</summary>
     /// <param name="url">The URL as given.</param>

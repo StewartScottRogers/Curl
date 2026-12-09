@@ -61,11 +61,19 @@ internal sealed class QuicMultiplexedStream(QuicConnection connection, QuicStrea
     private int? TryRead(Span<byte> destination)
     {
         var read = stream.Read(destination);
-        if (read == 0 && stream.PeerResetErrorCode is { } errorCode)
+        if (read == 0)
         {
-            throw new MultiplexedStreamResetException((long)errorCode, $"The server reset QUIC stream {stream.Id} with application error {errorCode}.");
+            ThrowIfPeerReset();
         }
 
         return read > 0 || stream.IsReadComplete || destination.IsEmpty ? read : null;
+    }
+
+    private void ThrowIfPeerReset()
+    {
+        if (stream.PeerResetErrorCode is { } errorCode)
+        {
+            throw new MultiplexedStreamResetException((long)errorCode, $"The server reset QUIC stream {stream.Id} with application error {errorCode}.");
+        }
     }
 }
