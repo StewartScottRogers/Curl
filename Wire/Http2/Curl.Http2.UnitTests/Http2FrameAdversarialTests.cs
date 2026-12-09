@@ -149,6 +149,18 @@ public sealed class Http2FrameAdversarialTests
     }
 
     [TestMethod]
+    [DataRow(0, false, DisplayName = "connection: no invalid frame")]
+    [DataRow(1, true, DisplayName = "stream: invalid frame kept")]
+    public void ParseWindowUpdate_IncrementOfZero_KeepsTheInvalidFrameOnlyForAStream(int streamId, bool isFrameKept)
+    {
+        var frame = WindowUpdate(streamId, 0);
+
+        var error = Assert.ThrowsExactly<Http2ProtocolException>(() => Http2FramePayloadParser.ParseWindowUpdate(frame));
+
+        Assert.AreEqual(isFrameKept, error.InvalidFrame is not null);
+    }
+
+    [TestMethod]
     [DataRow(0x7FFFFFFFu, DisplayName = "2^31 - 1")]
     [DataRow(0xFFFFFFFFu, DisplayName = "2^31 - 1 with the reserved bit")]
     public void ParseWindowUpdate_LargestIncrement_ReturnsTwoToTheThirtyFirstMinusOne(uint increment)

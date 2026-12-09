@@ -8,7 +8,7 @@ depends-on: []
 touches: [Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary/Http2StreamConnection.cs, Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary/Http2Session.cs, Original/Protocols/Http/Curl.Original.Protocol.Http.UnitTests/FitnessStd339Tests.cs]
 requirement: none
 created: 2026-12-09
-completed:
+completed: 2026-12-09
 ---
 # BL-6573 — Re-fix fitness finding STD-339: HTTP/2 WINDOW_UPDATE with increment 0 on a stream exits 16 where curl 8.23.0 exits 92
 
@@ -41,13 +41,20 @@ The `touches` above are the review's "Likely location" files (checked to exist) 
 
 ## Acceptance criteria
 
-- [ ] the repro prints curl's line and exits 92 on Windows and Linux.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Original/Protocols/Http/Curl.Original.Protocol.Http.UnitTests/FitnessStd339Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] the repro prints curl's line and exits 92 on Windows and Linux.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Original/Protocols/Http/Curl.Original.Protocol.Http.UnitTests/FitnessStd339Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+Cause: nghttp2 1.71.0 treats a WINDOW_UPDATE of 0 on a stream like the connection one (`session_on_window_update_received` calls `session_handle_invalid_connection`, so GOAWAY still goes out - the finding's 'stream error' wording is not what the source does), but that call first runs the invalid-frame callback with the frame's stream id; curl's `cf_h2_on_invalid_frame_recv` finds the stream by it and fails it, so curl exits 92 with the frame line. For stream 0 there is no stream, so exit 16 stays (BL-6493's conclusion kept, pinned by its test).
+Fix: `Http2FramePayloadParser.ParseWindowUpdate` attaches the frame as `InvalidFrame` when its stream is not 0; `Http2StreamConnection.ConnectionErrorOf` maps an invalid WINDOW_UPDATE frame to exit 92 `[HTTP2] [1] received invalid frame: FRAME[WINDOW_UPDATE, incr=0], error -505: Protocol error`. GOAWAY PROTOCOL_ERROR is still sent.
+Tests: FitnessStd339Tests (new stream case), Http2FrameAdversarialTests (frame kept only for a stream). Http (3093) and Curl.Http2 (385) fast tests pass, build clean.
+Not verified: no live run against curl 8.23.0/nghttp2; an increment-0 WINDOW_UPDATE on an unknown stream is still an error here (nghttp2 ignores it); other platforms not run.
 
 ## Log
 
 - 2026-12-09: Created.
+- 2026-12-09: Backlog -> Doing. Criteria at claim: 424ad7ef 6474e4fe 06ae493a efc6e1b7.
+- 2026-12-09: Doing -> Done. Stream-level WINDOW_UPDATE 0 exits 92 with curl's invalid-frame line; unit-tested

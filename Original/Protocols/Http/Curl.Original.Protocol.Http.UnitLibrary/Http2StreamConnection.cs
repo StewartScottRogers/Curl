@@ -714,11 +714,12 @@ internal sealed class Http2StreamConnection(Http2Session session, string scheme,
 
     /// <summary>
     /// Gives the transfer failure for a connection error: exit 92 for a frame nghttp2 calls
-    /// invalid (a PUSH_PROMISE with push disabled, CGR-142, measured with curl 8.22.0, BL-3912
+    /// invalid (a WINDOW_UPDATE of 0 on a stream, which nghttp2 1.71.0 answers with GOAWAY but curl reports against the stream, BL-6573; a PUSH_PROMISE with push disabled, CGR-142, measured with curl 8.22.0, BL-3912
     /// Notes), else exit 16 saying nghttp2 shut the connection down, as curl 8.23.0 does for every connection error (BL-6514; 8.18.0 worded a flow control or SETTINGS error as a failed receive callback, CGR-272).
     /// </summary>
     private static HttpTransferException ConnectionErrorOf(Http2ProtocolException error) => error switch
     {
+        { InvalidFrame: { Type: Http2FrameType.WindowUpdate } frame } => new(CurlExitCode.Http2Stream, HttpTransferMessages.Http2ProtocolErrorFrameReceived(frame.StreamId, Http2FrameTrace.Describe(frame))),
         { InvalidFrame: { } frame } => new(CurlExitCode.Http2Stream, HttpTransferMessages.Http2PushPromiseReceivedWithPushDisabled(frame.StreamId, frame.Payload.Length, frame.HasFlag(Http2FrameFlags.EndHeaders))),
         { ReceiveError: not Http2ReceiveError.None } => new(CurlExitCode.RecvError, HttpTransferMessages.Http2ReceiveFailed(error.ReceiveError)),
         _ => new(CurlExitCode.Http2, HttpTransferMessages.Http2ShutsDownConnection(ShutdownErrorCodeOf(error))),

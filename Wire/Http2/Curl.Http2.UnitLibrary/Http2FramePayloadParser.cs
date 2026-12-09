@@ -142,7 +142,10 @@ public static class Http2FramePayloadParser
         var increment = ReadStreamId(frame.Payload.Span);
         if (increment == 0)
         {
-            throw new Http2ProtocolException(Http2ErrorCode.ProtocolError, $"WINDOW_UPDATE on stream {frame.StreamId} has an increment of 0");
+            throw new Http2ProtocolException(Http2ErrorCode.ProtocolError, $"WINDOW_UPDATE on stream {frame.StreamId} has an increment of 0")
+            {
+                InvalidFrame = frame.StreamId == 0 ? null : frame,
+            };
         }
 
         return increment;
