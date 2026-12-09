@@ -250,6 +250,18 @@ internal static class HttpProxyTunnel
     // The reply once the LF just added ends a line, or null while more is to be read.
     private static HttpProxyTunnelReply? ReplyAfterLineEnd(List<byte> header, ref int lineStart, bool forConnectUdp, bool ignoresHeaderLinesWithoutColon)
     {
+        if (ReplyEndingTheHead(header, lineStart, forConnectUdp) is { } endingReply)
+        {
+            return endingReply;
+        }
+
+        return ReplyAfterHeaderLine(header, ref lineStart, ignoresHeaderLinesWithoutColon);
+    }
+
+    // The reply when the line that just ended makes the head too large, holds a NUL byte or is the
+    // empty line that ends the head, else null.
+    private static HttpProxyTunnelReply? ReplyEndingTheHead(List<byte> header, int lineStart, bool forConnectUdp)
+    {
         if (header.Count > MaximumHeaderBytes)
         {
             return HttpProxyTunnelReply.Failed(
@@ -261,11 +273,13 @@ internal static class HttpProxyTunnel
             return NulByteReply(header, lineStart);
         }
 
-        if (IsEmptyLine(header, lineStart))
-        {
-            return ParseReply(header, forConnectUdp);
-        }
+        return IsEmptyLine(header, lineStart) ? ParseReply(header, forConnectUdp) : null;
+    }
 
+    // The failure for a line that ended inside the head and is refused, or null after moving
+    // lineStart past it while more is to be read.
+    private static HttpProxyTunnelReply? ReplyAfterHeaderLine(List<byte> header, ref int lineStart, bool ignoresHeaderLinesWithoutColon)
+    {
         if (lineStart == 0 && ParseStatusCode(header) == 0)
         {
             return NotAStatusLineReply();

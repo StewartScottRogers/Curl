@@ -35,14 +35,37 @@ public sealed partial class TcpConnector
             return (null, false, authenticationFailure);
         }
 
-        if (string.IsNullOrEmpty(answer))
-        {
-            // curl 8.21.0 reads an unanswered 407's chunked body before it gives up, so a
-            // malformed one is exit 56, not exit 7 (measured, upstream test1715, BL-1857).
-            var unreadable = reply.IsChunked ? await DiscardChunkedBodyAsync(connection, tunnel.Target.Events, cancellationToken).ConfigureAwait(false) : null;
-            return (null, false, unreadable);
-        }
+        return string.IsNullOrEmpty(answer)
+            ? await GiveUpOnUnanswered407Async(connection, reply, tunnel, cancellationToken).ConfigureAwait(false)
+            : await SendAnswerAfterRejectedBodyAsync(connection, reply, tunnel, answer, cancellationToken).ConfigureAwait(false);
+    }
 
+    /// <summary>
+    /// Ends the exchange for a <c>407</c> nothing answers, after reading its chunked body: curl 8.21.0
+    /// reads an unanswered 407's chunked body before it gives up, so a malformed one is exit 56, not
+    /// exit 7 (measured, upstream test1715, BL-1857).
+    /// </summary>
+    private static async ValueTask<(string? Answer, bool OnThisConnection, ConnectResult? Failure)> GiveUpOnUnanswered407Async(
+        IConnection connection,
+        HttpProxyTunnelReply reply,
+        TunnelRequest tunnel,
+        CancellationToken cancellationToken)
+    {
+        var unreadable = reply.IsChunked ? await DiscardChunkedBodyAsync(connection, tunnel.Target.Events, cancellationToken).ConfigureAwait(false) : null;
+        return (null, false, unreadable);
+    }
+
+    /// <summary>
+    /// Deals with the body of the <c>407</c> that <paramref name="answer" /> answers: discarded on the
+    /// same connection when the reply leaves it reusable, else ignored with the connection closing.
+    /// </summary>
+    private static async ValueTask<(string? Answer, bool OnThisConnection, ConnectResult? Failure)> SendAnswerAfterRejectedBodyAsync(
+        IConnection connection,
+        HttpProxyTunnelReply reply,
+        TunnelRequest tunnel,
+        string answer,
+        CancellationToken cancellationToken)
+    {
         if (reply.LeavesConnectionReusable)
         {
             return await DiscardRejectedBodyAsync(connection, reply, answer, tunnel.Target.Events, cancellationToken).ConfigureAwait(false);
