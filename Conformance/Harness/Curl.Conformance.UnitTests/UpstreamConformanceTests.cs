@@ -74,6 +74,12 @@ public sealed partial class UpstreamConformanceTests
     // Linux and macOS judge them.
     private static readonly IReadOnlySet<int> NeedsUtf8ArgumentsCases = new HashSet<int> { 2046, 2047 };
 
+    // Listed cases whose expected bytes hold a punycode host built from an IDNA deviation character:
+    // test165 expects xn--groe-xna.de for the ss of grosse. On Windows Curl maps the deviation characters
+    // transitionally, as the WinIDN-backed curl 8.23.0 does, and sends grosse.de (STD-367, ADR-1570), so
+    // there this case is run and reported but not held to the list; Linux and macOS judge it.
+    private static readonly IReadOnlySet<int> NeedsIdna2008PunycodeCases = new HashSet<int> { 165 };
+
     /// <summary>
     /// One row per vendored <c>test*.curltest</c> file, in test-number order, named by
     /// <see cref="UpstreamCaseDisplayName"/> and carrying one test category per server the case
@@ -103,7 +109,7 @@ public sealed partial class UpstreamConformanceTests
     {
         var diagnostics = TestDiagnostics.For(TestContext);
         byte[] testFile = await File.ReadAllBytesAsync(Path.Combine(UpstreamTestDataFolder, $"test{testNumber}{UpstreamTestFileExtension}"));
-        bool isListed = PassingCases.Contains(testNumber) && !(OperatingSystem.IsMacOS() && NeedsTls13ServerCases.Contains(testNumber)) && !(OperatingSystem.IsWindows() && NeedsUtf8ArgumentsCases.Contains(testNumber)) && IsHeldOnThisPlatform(testFile);
+        bool isListed = PassingCases.Contains(testNumber) && !(OperatingSystem.IsMacOS() && NeedsTls13ServerCases.Contains(testNumber)) && !(OperatingSystem.IsWindows() && NeedsUtf8ArgumentsCases.Contains(testNumber)) && !(OperatingSystem.IsWindows() && NeedsIdna2008PunycodeCases.Contains(testNumber)) && IsHeldOnThisPlatform(testFile);
         diagnostics.Arrange("upstream case number", testNumber);
         diagnostics.Arrange("case is on the passing list", isListed);
         UpstreamCaseOutcome outcome;

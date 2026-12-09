@@ -330,10 +330,9 @@ public sealed class DeferredOutputFileStreamTests
     public async Task CompleteAsync_JNamedFileClosedByAFailedFlush_ReportsTheCloseFailure()
     {
         using DeferredOutputFileStream stream = OverFileClosedByItsFirstFlush();
-        Diagnostics.Arrange("file", "-J name whose first flush fails and closes it, as conin$ does on Windows (STD-209)");
+        Diagnostics.Arrange("file", "a raw-byte name whose first flush fails and closes it, as conin$ does on Windows (STD-209)");
         Diagnostics.Arrange("writes", "5 bytes, then 5 bytes, then Flush and FlushAsync");
 
-        Assert.IsTrue(await stream.TryOpenUnderNameAsync("conin\uDC80", 40, CancellationToken.None));
         await stream.WriteAsync(new byte[5].AsMemory());
         await stream.WriteAsync(new byte[5].AsMemory());
         stream.Flush();
@@ -352,10 +351,9 @@ public sealed class DeferredOutputFileStreamTests
     public async Task WriteAsync_FileClosedByAFailedFlush_FailsAWriteTheStdioBufferCannotHold()
     {
         using DeferredOutputFileStream stream = OverFileClosedByItsFirstFlush();
-        Diagnostics.Arrange("file", "-J name whose first flush fails and closes it");
+        Diagnostics.Arrange("file", "a raw-byte name whose first flush fails and closes it");
         Diagnostics.Arrange("writes", $"5 bytes, then {DeferredOutputFileStream.StdioBufferSize} bytes");
 
-        Assert.IsTrue(await stream.TryOpenUnderNameAsync("conin\uDC80", 40, CancellationToken.None));
         await stream.WriteAsync(new byte[5].AsMemory());
         ValueTask write = stream.WriteAsync(new byte[DeferredOutputFileStream.StdioBufferSize].AsMemory());
         Diagnostics.Act("task faulted", write.IsFaulted);
@@ -369,7 +367,7 @@ public sealed class DeferredOutputFileStreamTests
     /// Builds a stream whose raw-byte name opens a <see cref="ClosedByFailedFlushStream" />.
     /// </summary>
     private DeferredOutputFileStream OverFileClosedByItsFirstFlush() =>
-        new(fileSystem, "x", FileWriteMode.Truncate, openUnderRawBytes: (_, _, _) => FileOpenResult.Opened(new ClosedByFailedFlushStream(), 0, null));
+        new(fileSystem, "conin\uDC80", FileWriteMode.Truncate, openUnderRawBytes: (_, _, _) => FileOpenResult.Opened(new ClosedByFailedFlushStream(), 0, null));
 
     /// <summary>
     /// A file whose first flush fails with an <see cref="IOException" /> and closes it, as .NET's
