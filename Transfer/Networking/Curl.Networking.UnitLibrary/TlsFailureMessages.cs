@@ -90,6 +90,11 @@ internal static class TlsFailureMessages
     internal const string SchannelInvalidToken =
         "schannel: next InitializeSecurityContext failed: SEC_E_INVALID_TOKEN (0x80090308) - The token supplied to the function is invalid";
 
+    // What curl 8.23.0 Schannel reports for a record with a TLS content type and a major version above 3
+    // (measured against a mock server, STD-370).
+    private const string SchannelInvalidParameter =
+        "schannel: next InitializeSecurityContext failed: SEC_E_INVALID_PARAMETER (0x8009035d) - One or more of the parameters passed to the function was invalid.";
+
     // How SslStream words a first record that is no TLS record, in the message of the exception chain.
     private const string MalformedFrameNamed = "Cannot determine the frame size or a corrupted frame was received.";
 
@@ -364,10 +369,10 @@ internal static class TlsFailureMessages
     {
         if (failure.ReceivedMalformedRecord)
         {
-            return SchannelInvalidToken;
+            return failure.ReceivedRecordVersionAboveTls ? SchannelInvalidParameter : SchannelInvalidToken;
         }
 
-        if (failure.Origin == TlsHandshakeFailureOrigin.TransportClosed)
+        if (failure.ReceivedUnacceptableRecord || failure.Origin == TlsHandshakeFailureOrigin.TransportClosed)
         {
             return SchannelHandshakeNotReceived;
         }

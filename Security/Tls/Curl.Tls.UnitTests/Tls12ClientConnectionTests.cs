@@ -336,6 +336,7 @@ public sealed class Tls12ClientConnectionTests
         Diagnostics.Assert("alert", TlsAlertDescription.UnexpectedMessage, result.Failure?.Alert);
         Assert.AreEqual(TlsAlertDescription.UnexpectedMessage, result.Failure!.Alert);
         Assert.AreEqual(TlsAlertDescription.UnexpectedMessage, alertReceived);
+        Assert.IsTrue(result.Failure.ReceivedUnacceptableRecord);
     }
 
     [TestMethod]

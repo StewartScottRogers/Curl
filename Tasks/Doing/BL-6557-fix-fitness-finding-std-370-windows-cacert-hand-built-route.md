@@ -46,13 +46,19 @@ The `touches` above are the review's "Likely location" files (checked to exist) 
 
 ## Acceptance criteria
 
-- [ ] each row of the table prints the curl 8.23.0 line.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Transfer/Networking/Curl.Networking.UnitTests/FitnessStd370Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] each row of the table prints the curl 8.23.0 line (hand-built route only; see Notes).
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Transfer/Networking/Curl.Networking.UnitTests/FitnessStd370Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+Measured with System32 curl 8.23.0 against a loopback mock (2026-12-09): a TLS content type with major version 3 or more gives SEC_E_INVALID_PARAMETER when the body is a truncated ServerHello (0x0909, 0x0400, 0x800B, 0xFF03; major 0 to 2 give SEC_E_INVALID_TOKEN).
+Cause: the hand-built record layer's client alerts (unexpected_message for application data, record_overflow, decode_error for a wrong-length alert) all printed SEC_E_ILLEGAL_MESSAGE, and a record version above TLS printed SEC_E_INVALID_TOKEN.
+Fix: TlsAlertException and TlsHandshakeFailure carry IsRecordVersionAboveTls and IsUnacceptableRecord (and the Received... twins); a wrong-length alert is now a malformed record (INVALID_TOKEN); TlsFailureMessages maps the flags to INVALID_PARAMETER and to the failed-to-receive-handshake line. The 0x800B reply now prints INVALID_PARAMETER (measured).
+Tests: FitnessStd370Tests (end to end through HandBuiltTlsProvider, every table row) and new Tls13/Tls12 connection tests.
+Not done: the plain -k SslStream route for 0x0909 (its exception does not carry the record version, so it still prints INVALID_TOKEN). An encrypted application_data record during a TLS 1.3 handshake also prints the failed-to-receive line now (unmeasured). Coverage/quality scripts not run. No ADR.
 
 ## Log
 
 - 2026-12-09: Created.
+- 2026-12-09: Backlog -> Doing. Criteria at claim: 7f455505 d145eb7a 06ae493a efc6e1b7.

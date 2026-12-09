@@ -32,4 +32,17 @@ public sealed class TlsAlertException : IOException
     /// record's (an HTTP reply, zeros, an SSLv2 hello): a content type other than 20 to 23, or a major version other than 3.
     /// </summary>
     public bool IsMalformedRecord { get; init; }
+
+    /// <summary>
+    /// Gets a value indicating whether the client sent the alert because a record's header had a TLS content type but a major version above 3.
+    /// Schannel reports that as <c>SEC_E_INVALID_PARAMETER</c>, not as a record that is no TLS record.
+    /// </summary>
+    public bool IsRecordVersionAboveTls { get; init; }
+
+    /// <summary>
+    /// Gets a value indicating whether the client sent the alert because the record, though its header is well formed,
+    /// is one the handshake cannot accept: application data before the handshake finished, or a record longer than a record may be.
+    /// Schannel never receives such a handshake.
+    /// </summary>
+    public bool IsUnacceptableRecord { get; init; }
 }
