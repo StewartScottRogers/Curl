@@ -147,7 +147,7 @@ internal sealed class S3Operations(S3Client client, S3Endpoint endpoint, string 
         where T : class =>
         result.Value ?? throw new S3TransferException(CurlExitCode.WeirdServerReply, $"S3 sent a body curl cannot read: {result.Failure}");
 
-    // A whole object is held until it matches every hash S3 declared for it, so tampered bytes never reach the output (ADR-1561).
+    // A whole object is held until it matches every hash S3 declared for it, so tampered bytes never reach the output (ADR-1566).
     private async Task<long> CopyAsync(S3HttpResponse response, Stream output, ITransferProgress progress, bool wholeObject)
     {
         List<DeclaredContentDigest> declared = wholeObject ? StorageDownloadVerification.DeclaredBy(response.FindHeader, EtagIsMd5(response)) : [];

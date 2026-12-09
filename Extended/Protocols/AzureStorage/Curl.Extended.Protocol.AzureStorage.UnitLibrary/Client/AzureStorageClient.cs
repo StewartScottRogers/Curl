@@ -95,7 +95,7 @@ internal sealed class AzureStorageClient(IConnector connector, ITransferContext 
     /// <summary>
     /// Copies a blob's body to <paramref name="output"/>, telling the transfer's progress the bytes received so far after each
     /// read, once it is known to match every hash the service declared in <c>Content-MD5</c> or <c>x-ms-blob-content-md5</c>
-    /// (ADR-1561); a body that contradicts one writes nothing.
+    /// (ADR-1566); a body that contradicts one writes nothing.
     /// </summary>
     /// <param name="response">The Get Blob or Path Read response.</param>
     /// <param name="output">Where its bytes go.</param>

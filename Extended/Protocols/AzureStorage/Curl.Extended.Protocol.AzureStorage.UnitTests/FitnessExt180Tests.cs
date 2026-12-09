@@ -4,7 +4,7 @@ using Curl.Protocol.Abstractions;
 
 namespace Curl.Extended.Protocol.AzureStorage.Client;
 
-/// <summary>Pins that an <c>az://</c> blob and an <c>abfss://</c> file download whose body contradicts a hash Azure Storage declares fails with exit 8 and writes nothing (EXT-180, BL-6585, ADR-1561).</summary>
+/// <summary>Pins that an <c>az://</c> blob and an <c>abfss://</c> file download whose body contradicts a hash Azure Storage declares fails with exit 8 and writes nothing (EXT-180, BL-6585, ADR-1566).</summary>
 [TestClass]
 public sealed class FitnessExt180Tests
 {

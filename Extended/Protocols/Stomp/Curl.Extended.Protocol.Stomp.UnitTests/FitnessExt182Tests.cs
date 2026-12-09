@@ -5,7 +5,7 @@ using Curl.Protocol.Abstractions;
 
 namespace Curl.Extended.Protocol.Stomp;
 
-/// <summary>Pins EXT-182 (BL-6587, ADR-1561): a <c>SEND</c> the broker refuses ends the transfer instead of exiting 0.</summary>
+/// <summary>Pins EXT-182 (BL-6587, ADR-1565): a <c>SEND</c> the broker refuses ends the transfer instead of exiting 0.</summary>
 [TestClass]
 public sealed class FitnessExt182Tests
 {

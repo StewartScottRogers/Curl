@@ -1,4 +1,4 @@
-# ADR-1561: A storage download whose body contradicts the hash the service declares fails with exit 8 and writes nothing
+# ADR-1566: A storage download whose body contradicts the hash the service declares fails with exit 8 and writes nothing
 
 - Status: Accepted
 - Date: 2026-12-09

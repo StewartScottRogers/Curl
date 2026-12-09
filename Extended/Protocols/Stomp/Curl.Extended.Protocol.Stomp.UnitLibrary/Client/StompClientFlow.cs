@@ -14,7 +14,7 @@ internal sealed class StompClientFlow(IConnection transport, Stream output, ITra
     /// <summary>The <c>id</c> of the one subscription the flow makes.</summary>
     internal const string SubscriptionIdentifier = "0";
 
-    /// <summary>The <c>receipt</c> the flow asks for on <c>SEND</c>, so the broker confirms or refuses the message before the flow goes on (ADR-1561).</summary>
+    /// <summary>The <c>receipt</c> the flow asks for on <c>SEND</c>, so the broker confirms or refuses the message before the flow goes on (ADR-1565).</summary>
     internal const string SendReceipt = "send";
 
     /// <summary>The <c>receipt</c> the flow asks for on <c>DISCONNECT</c>.</summary>

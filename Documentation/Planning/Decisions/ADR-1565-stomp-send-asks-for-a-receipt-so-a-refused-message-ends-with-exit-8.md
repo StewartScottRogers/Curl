@@ -1,4 +1,4 @@
-# ADR-1561 — STOMP SEND asks for a receipt, so a message the broker refuses ends with exit 8
+# ADR-1565 — STOMP SEND asks for a receipt, so a message the broker refuses ends with exit 8
 
 - Status: Accepted
 - Date: 2026-12-09

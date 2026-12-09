@@ -118,7 +118,7 @@ internal sealed class GcsOperations(GcsClient client, string bucket, Cancellatio
             ? 0
             : throw new GcsTransferException(CurlExitCode.RangeError, "HTTP server does not seem to support byte ranges. Cannot resume.");
 
-    // A whole object is held until it matches every hash Cloud Storage declared for it, so tampered bytes never reach the output (ADR-1561).
+    // A whole object is held until it matches every hash Cloud Storage declared for it, so tampered bytes never reach the output (ADR-1566).
     private async Task<long> CopyAsync(GcsHttpResponse response, Stream output, ITransferProgress progress, bool wholeObject)
     {
         List<DeclaredContentDigest> declared = wholeObject && !IsDecompressed(response) ? StorageDownloadVerification.DeclaredBy(response.FindHeader, false) : [];

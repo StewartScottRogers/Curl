@@ -4,7 +4,7 @@ using Curl.Protocol.Abstractions;
 
 namespace Curl.Extended.Protocol.S3.Client;
 
-/// <summary>Pins that an <c>s3://</c> download whose body contradicts a hash S3 declares for the object fails with exit 8 and writes nothing (EXT-180, BL-6585, ADR-1561).</summary>
+/// <summary>Pins that an <c>s3://</c> download whose body contradicts a hash S3 declares for the object fails with exit 8 and writes nothing (EXT-180, BL-6585, ADR-1566).</summary>
 [TestClass]
 public sealed class FitnessExt180Tests
 {

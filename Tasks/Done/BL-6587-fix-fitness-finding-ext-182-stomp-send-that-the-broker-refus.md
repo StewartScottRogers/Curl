@@ -47,10 +47,10 @@ The `touches` above are the review's "Likely location" files (checked to exist) 
 
 ## Notes
 
-Cause: SEND carried no receipt, so the only RECEIPT awaited was DISCONNECT's, which a broker gives even when it refused the message. Fix: SEND carries receipt:send and the flow waits for RECEIPT receipt-id:send (ERROR gives exit 8 with the broker reason, EOF exit 56) before DISCONNECT (ADR-1561). Tests: FitnessExt182Tests plus updated STOMP unit and conformance scripts (52 conformance Stomp tests, 85 unit tests green). Not verified: against a real RabbitMQ.
+Cause: SEND carried no receipt, so the only RECEIPT awaited was DISCONNECT's, which a broker gives even when it refused the message. Fix: SEND carries receipt:send and the flow waits for RECEIPT receipt-id:send (ERROR gives exit 8 with the broker reason, EOF exit 56) before DISCONNECT (ADR-1565). Tests: FitnessExt182Tests plus updated STOMP unit and conformance scripts (52 conformance Stomp tests, 85 unit tests green). Not verified: against a real RabbitMQ.
 
 ## Log
 
 - 2026-12-09: Created.
 - 2026-12-09: Backlog -> Doing. Criteria at claim: 1ecaa9c8 11c7396d 06ae493a efc6e1b7.
-- 2026-12-09: Doing -> Done. SEND now asks for receipt:send; ERROR gives exit 8 (ADR-1561)
+- 2026-12-09: Doing -> Done. SEND now asks for receipt:send; ERROR gives exit 8 (ADR-1565)

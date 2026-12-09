@@ -2,7 +2,7 @@ using System.Security.Cryptography;
 
 namespace Curl.Protocol.Abstractions;
 
-/// <summary>Pins <see cref="StorageDownloadVerification"/>, <see cref="DeclaredContentDigest"/> and <see cref="Crc32Checksum"/> (EXT-180, BL-6585, ADR-1561).</summary>
+/// <summary>Pins <see cref="StorageDownloadVerification"/>, <see cref="DeclaredContentDigest"/> and <see cref="Crc32Checksum"/> (EXT-180, BL-6585, ADR-1566).</summary>
 [TestClass]
 public sealed class StorageDownloadVerificationTests
 {

@@ -26,7 +26,7 @@ internal static class StompRun
     /// <summary>The DISCONNECT frame curl sends after a SEND.</summary>
     public const string Disconnect = "DISCONNECT\nreceipt:disconnect\n\n\0";
 
-    /// <summary>The RECEIPT frame answering curl's SEND (ADR-1561).</summary>
+    /// <summary>The RECEIPT frame answering curl's SEND (ADR-1565).</summary>
     public const string SendReceipt = "RECEIPT\nreceipt-id:send\n\n\0";
 
     /// <summary>The RECEIPT frame answering curl's DISCONNECT.</summary>

@@ -3,7 +3,7 @@ using System.Buffers;
 namespace Curl.Protocol.Abstractions;
 
 /// <summary>
-/// Checks that the bytes of a storage download are the bytes the service declared (ADR-1561): the hashes a response
+/// Checks that the bytes of a storage download are the bytes the service declared (ADR-1566): the hashes a response
 /// names in <c>Content-MD5</c>, <c>x-ms-blob-content-md5</c>, <c>x-goog-hash</c>, <c>x-amz-checksum-*</c> and, where it is an
 /// MD5, <c>ETag</c>, which are how gsutil, azcopy and the AWS SDKs notice corruption.
 /// </summary>
