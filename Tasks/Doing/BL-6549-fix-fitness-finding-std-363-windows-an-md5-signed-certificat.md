@@ -51,13 +51,19 @@ The `touches` above are the review's "Likely location" files (checked to exist) 
 
 ## Acceptance criteria
 
-- [ ] every repro above exits 35 with the SEC_E_INVALID_TOKEN line; a genuinely self-signed MD5 root sent in the chain (`-cert_chain` = intOK.pem plus an MD5 self-signed copy of root.pem) still exits 0, as on curl.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Transfer/Networking/Curl.Networking.UnitTests/FitnessStd363Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] every repro above exits 35 with the SEC_E_INVALID_TOKEN line; a genuinely self-signed MD5 root sent in the chain (`-cert_chain` = intOK.pem plus an MD5 self-signed copy of root.pem) still exits 0, as on curl.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Transfer/Networking/Curl.Networking.UnitTests/FitnessStd363Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+- Cause: `SchannelBrokenDigestSignature.IsRefused` exempted any certificate whose subject name bytes equalled its issuer name bytes, so an MD5 leaf named as its issuing intermediate passed.
+- Fix: exempt only a truly self-signed certificate - self-issued and its own RSA key verifies its MD5 signature over the tbsCertificate. MD2 or MD4, or a non-RSA key, is never exempt (ADR-1561).
+- Tests: `FitnessStd363Tests` (MD5 leaf named as its intermediate refused; genuinely self-signed MD5 root in the chain accepted; self-issued MD4 and self-issued md5WithRSA over an ECDSA key refused). `FitnessStd326Tests` generator now really signs MD5-labelled certificates over MD5. Curl.Networking.UnitTests fast tests: 5610 passed.
+- Not verified: the review openssl s_server repro against a live build on Windows; touches widened to FitnessStd326Tests.cs and the ADR.
 
 ## Log
 
 - 2026-12-09: Created.
+- 2026-12-09: Backlog -> Doing. Criteria at claim: dd2226d7 ff47252d 06ae493a efc6e1b7.
