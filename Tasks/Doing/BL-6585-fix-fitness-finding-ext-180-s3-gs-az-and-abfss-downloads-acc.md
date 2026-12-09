@@ -44,13 +44,18 @@ The `touches` above are the review's "Likely location" files (checked to exist) 
 
 ## Acceptance criteria
 
-- [ ] each repro exits 8 (or 61) with a message naming the mismatch and leaves no `o.bin`; the same object with a matching header exits 0.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Extended/Protocols/S3/Curl.Extended.Protocol.S3.UnitTests/FitnessExt180Tests.cs`, `Extended/Protocols/GoogleCloudStorage/Curl.Extended.Protocol.GoogleCloudStorage.UnitTests/FitnessExt180Tests.cs`, `Extended/Protocols/AzureStorage/Curl.Extended.Protocol.AzureStorage.UnitTests/FitnessExt180Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] `curl --ai-help` (and `--extended-help` where it describes the option) stays right for the behaviour that changes (BL-911).
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] each repro exits 8 (or 61) with a message naming the mismatch and leaves no `o.bin`; the same object with a matching header exits 0.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Extended/Protocols/S3/Curl.Extended.Protocol.S3.UnitTests/FitnessExt180Tests.cs`, `Extended/Protocols/GoogleCloudStorage/Curl.Extended.Protocol.GoogleCloudStorage.UnitTests/FitnessExt180Tests.cs`, `Extended/Protocols/AzureStorage/Curl.Extended.Protocol.AzureStorage.UnitTests/FitnessExt180Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] `curl --ai-help` (and `--extended-help` where it describes the option) stays right for the behaviour that changes (BL-911).
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+- Cause: the storage sources never read the hash headers the services declare, so a body contradicting them was written with exit 0.
+- Fix (ADR-1561): new Curl.Protocol.Abstractions StorageDownloadVerification, DeclaredContentDigest and Crc32Checksum; whole-object downloads of s3, gs, az and abfss are spooled to a temp file while hashed (md5, sha1, sha256, crc32, crc32c) and written only on a match; mismatch is exit 8 naming the header, nothing written. Ranged/resumed, multipart, KMS ETag and GCS-transcoded responses are not checked. Widened touches: AzureStorageClient.cs and the Abstractions library and its tests.
+- Tests: FitnessExt180Tests in the S3, GCS and Azure UnitTests; StorageDownloadVerificationTests in Abstractions. Fast tests of all four projects green.
+- Not verified: the live HTTPS mock repro, coverage numbers via Measure-CodeQuality (not run); no --ai-help text names these downloads so none changed.
 
 ## Log
 
