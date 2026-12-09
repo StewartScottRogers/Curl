@@ -95,8 +95,12 @@ public sealed class FitnessStd374Tests
 
             Assert.IsFalse(result.IsAccepted);
             Assert.AreEqual(CurlExitCode.FailedInit, result.Refusal!.ExitCode);
-            Assert.AreEqual($"curl: The file '{link}' provided to --cacert does not exist", result.Refusal.StandardErrorLines[0]);
-            Assert.AreEqual("curl: option --cacert: is badly used here", result.Refusal.StandardErrorLines[1]);
+            // curl wraps the first line at 79 columns, and a Linux temporary path is long enough to wrap it,
+            // so the message is read back from its wrapped lines.
+            string[] lines = [.. result.Refusal.StandardErrorLines];
+            string message = string.Concat(lines[..^2].Select(line => line["curl: ".Length..]));
+            Assert.AreEqual($"The file '{link}' provided to --cacert does not exist", message);
+            Assert.AreEqual("curl: option --cacert: is badly used here", lines[^2]);
         }
         finally
         {
