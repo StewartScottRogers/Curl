@@ -1,5 +1,10 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
+  <PropertyGroup>
+    <!-- LibraryImport generates unsafe marshalling for LinuxKerberosKeyring's keyctl calls (BL-6550). -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+
   <ItemGroup>
     <InternalsVisibleTo Include="curl" />
     <InternalsVisibleTo Include="Curl.Console.UnitTests" />

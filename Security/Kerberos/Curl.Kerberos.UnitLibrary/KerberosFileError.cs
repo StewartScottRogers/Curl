@@ -17,8 +17,9 @@ public enum KerberosFileError
 
     /// <summary>
     /// The name's type prefix is one this library does not support: anything but
-    /// <c>FILE:</c>, <c>DIR:</c> or <c>KCM:</c> for reading a credential cache, the same
-    /// <c>FILE:</c>, <c>DIR:</c> or <c>KCM:</c> for storing a credential in one, and anything
+    /// <c>FILE:</c>, <c>DIR:</c>, <c>KCM:</c> or, with an <see cref="IKerberosKeyring" /> given,
+    /// <c>KEYRING:</c> for reading a credential cache, <c>FILE:</c>, <c>DIR:</c> or <c>KCM:</c>
+    /// for storing a credential in one, and anything
     /// but <c>FILE:</c> or <c>WRFILE:</c> for a keytab.
     /// </summary>
     UnsupportedType,
@@ -60,4 +61,19 @@ public enum KerberosFileError
     /// given no <see cref="IKerberosFileWriter" />.
     /// </summary>
     NotWritable,
+
+    /// <summary>
+    /// A <c>KEYRING:</c> cache name names an anchor MIT's <c>cc_keyring.c</c> does not know (not
+    /// <c>process</c>, <c>thread</c>, <c>session</c>, <c>user</c>, <c>persistent</c> or <c>legacy</c>;
+    /// MIT's <c>KRB5_KCC_INVALID_ANCHOR</c>), or a <c>persistent</c> anchor's collection is not a
+    /// user id or names a user with no persistent keyring (<c>KRB5_KCC_INVALID_UID</c>).
+    /// </summary>
+    KeyringNameInvalid,
+
+    /// <summary>
+    /// A <c>KEYRING:</c> collection's <c>krb_ccache:primary</c> key is shorter than its eight-byte
+    /// header, its name runs past its end, or its version is not 1, which MIT's
+    /// <c>cc_keyring.c</c> refuses (<c>KRB5_CC_END</c>, <c>KRB5_KCC_UNKNOWN_VERSION</c>).
+    /// </summary>
+    KeyringPrimaryMalformed,
 }

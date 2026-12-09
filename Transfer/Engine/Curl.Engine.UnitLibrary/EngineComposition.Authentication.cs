@@ -112,7 +112,9 @@ internal static partial class EngineComposition
             new KerberosDnsSrvLookup(srvResolver.ResolveServiceAsync),
             kdcTransport,
             new KerberosKdcProxyHttpsTransport(connector, KdcProxyExchangeTimeout, timeProvider),
-            timeProvider);
+            timeProvider,
+            new UnixSocketKerberosKcmConnector(),
+            new LinuxKerberosKeyring());
         return new HandBuiltSecurityContextFactory(sources.CreateTicketSource(), timeProvider, new SystemKerberosRandomSource(), new SystemNtlmRandomSource(), diagnosticLog);
     }
 

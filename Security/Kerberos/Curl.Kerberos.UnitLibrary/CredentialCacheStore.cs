@@ -7,7 +7,8 @@ namespace Curl.Kerberos;
 /// <summary>
 /// Finds the default credential cache as MIT Kerberos does and reads a <c>FILE:</c> cache
 /// or a <c>DIR:</c> collection's cache through the injected file reader, and a <c>KCM:</c>
-/// cache through the injected KCM connector (ADR-0142, ADR-0158, ADR-0194), and stores a
+/// cache through the injected KCM connector (ADR-0142, ADR-0158, ADR-0194) and a <c>KEYRING:</c>
+/// cache through the injected kernel keyring (BL-6550, ADR-1578), and stores a
 /// credential in a <c>FILE:</c> or <c>DIR:</c> cache through the injected file writer
 /// (ADR-0208) and in a <c>KCM:</c> cache through the KCM connector (BL-891).
 /// </summary>
@@ -28,6 +29,10 @@ namespace Curl.Kerberos;
 /// <see langword="null" /> when caches are only read, so <see cref="Store" /> fails as
 /// <see cref="KerberosFileError.NotWritable" /> for such a cache.
 /// </param>
+/// <param name="keyring">
+/// The Linux kernel keyring; <see langword="null" /> where there is none, so a <c>KEYRING:</c>
+/// cache fails as <see cref="KerberosFileError.UnsupportedType" />.
+/// </param>
 public sealed class CredentialCacheStore(
     IKerberosFileReader files,
     Func<string, string?> readEnvironmentVariable,
@@ -35,7 +40,8 @@ public sealed class CredentialCacheStore(
     IKerberosKcmConnector? kcm = null,
     KerberosConfiguration? configuration = null,
     Func<string>? readUserName = null,
-    IKerberosFileWriter? fileWriter = null)
+    IKerberosFileWriter? fileWriter = null,
+    IKerberosKeyring? keyring = null)
 {
     /// <summary>The environment variable that names the credential cache.</summary>
     public const string CacheNameVariable = "KRB5CCNAME";
@@ -48,6 +54,9 @@ public sealed class CredentialCacheStore(
 
     /// <summary>The type of a name that names a cache held by the KCM daemon.</summary>
     public const string KcmType = "KCM";
+
+    /// <summary>The type of a name that names a cache held in the Linux kernel keyring.</summary>
+    public const string KeyringType = "KEYRING";
 
     private const string PrimaryFileName = "primary";
 
@@ -90,12 +99,13 @@ public sealed class CredentialCacheStore(
     /// A cache name: <c>FILE:/tmp/krb5cc_1000</c> or a bare path; <c>DIR:/dir</c> for the
     /// cache the collection's <c>primary</c> file names (<c>tkt</c> when it has none), or
     /// <c>DIR::/dir/tkt2</c> for one cache in it; <c>KCM:</c> for the KCM daemon's default
-    /// cache, or <c>KCM:name</c> for a named one.
+    /// cache, or <c>KCM:name</c> for a named one; <c>KEYRING:session:name</c> or MIT's other
+    /// keyring names for a cache in the kernel keyring.
     /// </param>
     /// <returns>The cache's default principal and credentials.</returns>
     /// <exception cref="KerberosFileException">
-    /// The name's type is not <c>FILE</c>, <c>DIR</c> or <c>KCM</c>
-    /// (<see cref="KerberosFileError.UnsupportedType" />), the file does not exist
+    /// The name's type is not <c>FILE</c>, <c>DIR</c>, <c>KCM</c> or, with a keyring given,
+    /// <c>KEYRING</c> (<see cref="KerberosFileError.UnsupportedType" />), the file or keyring cache does not exist
     /// (<see cref="KerberosFileError.NotFound" />), a <c>DIR:</c> collection's <c>primary</c>
     /// file is malformed (<see cref="KerberosFileError.DirectoryPrimaryMalformed" />), the KCM
     /// daemon cannot be reached or refuses, or the cache is not a readable version 4 cache.
@@ -107,6 +117,7 @@ public sealed class CredentialCacheStore(
         {
             DirectoryType => ReadFileCache(ReadExistingFile(DirectoryCachePath(parsed.Residual))),
             KcmType => ReadKcmCache(parsed.Residual),
+            KeyringType => ReadKeyringCache(parsed.Residual),
             _ => ReadFileCache(KerberosFileName.ReadFile(files, cacheName, KerberosFileName.FileType)),
         };
     }
@@ -220,6 +231,11 @@ public sealed class CredentialCacheStore(
         using Stream connection = ConnectToKcm();
         return KcmCredentialCacheReader.Read(new KerberosKcmClient(connection), residual);
     }
+
+    private CredentialCache ReadKeyringCache(string residual) =>
+        keyring is null
+            ? throw new KerberosFileException(KerberosFileError.UnsupportedType)
+            : KeyringCredentialCacheReader.Read(keyring, residual, readUserId);
 
     private void StoreKcmCredential(string residual, byte[] credential)
     {

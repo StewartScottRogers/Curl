@@ -20,7 +20,7 @@ credentials, as curl's SSPI gets `SEC_E_NO_CREDENTIALS`; elsewhere the system GS
 the same factory with the default credentials, falling back (`FallbackSecurityContext`) to
 `HandBuiltSecurityContextFactory` when it answers `Unsupported`; a `--delegation policy` request
 goes the other way, hand-built first and the system GSS-API only when the hand-built route answers
-`NoCredentials` (ADR-1554). The hand-built route is SPNEGO
+`NoCredentials` (ADR-1554); the hand-built route reads `FILE:`, `DIR:`, `KCM:` and `KEYRING:` caches, so only another cache type falls back (ADR-1578). The hand-built route is SPNEGO
 (`SpnegoInitialToken`, `SpnegoNegotiationResponse`) over `Curl.Kerberos.UnitLibrary`'s
 `KerberosGssContext`, with the service ticket from `KerberosServiceTicketSource` (the default
 credential cache, else a TGS exchange). This library references `Curl.Kerberos.UnitLibrary`
