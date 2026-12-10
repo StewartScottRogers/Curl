@@ -5,7 +5,7 @@ priority: Normal
 assignee: Claude
 pipeline: feature
 depends-on: []
-touches: []
+touches: [Original/Protocols/Ws/Curl.Original.Protocol.Ws.UnitLibrary/WsProtocolHandler.cs, Original/Protocols/Ws/Curl.Original.Protocol.Ws.UnitLibrary/WsReadAheadConnection.cs, Original/Protocols/Ws/Curl.Original.Protocol.Ws.UnitLibrary/WsFrameReceiver.cs]
 requirement: none
 created: 2026-12-10
 completed:
@@ -48,3 +48,4 @@ The review named no file that exists, so `touches` is empty; set it once the cau
 ## Log
 
 - 2026-12-10: Created.
+- 2026-12-10: Backlog -> Doing. Criteria at claim: 8e28c61f 7a2e9792 06ae493a efc6e1b7.
