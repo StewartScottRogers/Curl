@@ -132,6 +132,26 @@ internal sealed class ConnectionStream(IConnection connection, bool ownsConnecti
     public ValueTask<int> ReadPlaintextAsync(Memory<byte> buffer, CancellationToken cancellationToken) =>
         ReadConnectionAsync(buffer, cancellationToken);
 
+    /// <summary>
+    /// Returns, without taking them, the bytes the read-ahead has already read that no read has taken, in the order
+    /// read, at most <paramref name="limit" />; reads still posted are not waited for (STD-343).
+    /// </summary>
+    /// <param name="limit">The most bytes returned.</param>
+    /// <returns>The bytes; none when no read-ahead was started or it holds none yet.</returns>
+    public async ValueTask<ReadOnlyMemory<byte>> PeekReadAheadBytesAsync(int limit)
+    {
+        var waiting = new MemoryStream();
+        waiting.Write(_readAheadBytes.Span[..Math.Min(limit, _readAheadBytes.Length)]);
+        for (var pending = _readAhead; waiting.Length < limit && pending is { IsCompletedSuccessfully: true };)
+        {
+            var chunk = await pending.ConfigureAwait(false);
+            waiting.Write(chunk.Bytes.Span[..Math.Min(limit - (int)waiting.Length, chunk.Bytes.Length)]);
+            pending = chunk.Next;
+        }
+
+        return waiting.ToArray();
+    }
+
     /// <summary>Gets the most bytes the read-ahead holds before it stops reading.</summary>
     internal const int ReadAheadLimit = 64 * 1024;
 

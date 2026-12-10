@@ -5,7 +5,7 @@ priority: Normal
 assignee: Claude
 pipeline: feature
 depends-on: []
-touches: [Transfer/Networking/Curl.Networking.UnitLibrary/HandBuiltTlsConnection.cs]
+touches: [Transfer/Networking/Curl.Networking.UnitLibrary/SslStreamConnection.cs, Transfer/Networking/Curl.Networking.UnitLibrary/ConnectionStream.cs, Transfer/Networking/Curl.Networking.UnitLibrary/SessionTicketRecordDetector.cs, Transfer/Networking/Curl.Networking.UnitTests/FitnessStd343Tests.cs]
 requirement: none
 created: 2026-12-10
 completed:
@@ -22,10 +22,10 @@ Fitness finding STD-343 (review 2026-12-10T1200), second re-fix. BL-6655 fixed t
 
 ## Acceptance criteria
 
-- [ ] System32 curl 8.23.0's placement of the close_notify line for the `-k` repro is measured (at least 5 runs) and written in Notes, with whether it varies.
-- [ ] If curl's placement is stable, Windows Curl's `-k -v` puts the line in the same place; a test in `FitnessStd343Tests` pins it with a scripted connection whose alert arrives after the first read.
-- [ ] Linux and macOS output is unchanged; the existing `FitnessStd343Tests` rows pass.
-- [ ] `dotnet build -warnaserror` is clean and the changed code keeps 100% line and branch coverage and complexity <= 10.
+- [x] System32 curl 8.23.0's placement of the close_notify line for the `-k` repro is measured (at least 5 runs) and written in Notes, with whether it varies.
+- [x] If curl's placement is stable, Windows Curl's `-k -v` puts the line in the same place; a test in `FitnessStd343Tests` pins it with a scripted connection whose alert arrives after the first read.
+- [x] Linux and macOS output is unchanged; the existing `FitnessStd343Tests` rows pass.
+- [x] `dotnet build -warnaserror` is clean and the changed code keeps 100% line and branch coverage and complexity <= 10.
 
 ## Notes
 

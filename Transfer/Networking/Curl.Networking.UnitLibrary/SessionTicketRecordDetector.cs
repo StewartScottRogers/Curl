@@ -80,6 +80,12 @@ internal sealed class SessionTicketRecordDetector
     public void WatchAlertRecordsOnly() => _watchesAlertRecordsOnly = true;
 
     /// <summary>
+    /// Gets whether the detector watches TLS 1.3 tickets and has not yet counted them at the first read returning
+    /// plaintext: bytes shown to it now are taken as following every record already shown.
+    /// </summary>
+    public bool CountsTicketsAtFirstPlaintext => !_finished && !_watchesAlertRecordsOnly;
+
+    /// <summary>
     /// Reports the server's <c>close_notify</c> once, as a received alert, when a watch of alert records only
     /// has seen a whole alert record after the handshake: the read that took it in carries the line before its
     /// data, as curl's Schannel build prints it (STD-343). Nothing is reported by a detector that watches tickets.
