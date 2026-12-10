@@ -1,5 +1,7 @@
 using System.Buffers;
 using System.Globalization;
+using System.Net;
+using System.Net.Sockets;
 using System.Text;
 using Curl.Protocol.Abstractions;
 
@@ -182,7 +184,7 @@ internal static class HttpRedirectLocation
     private static string NormalizeAbsolute(string url, bool driveLetters)
     {
         // curl follows with CURLU_ALLOW_SPACE, so a space does not make the target invalid.
-        if (!CurlUrl.TryParse(url.Replace(" ", "%20", StringComparison.Ordinal), pathAsIs: false, out _))
+        if (!CurlUrl.TryParse(url.Replace(" ", "%20", StringComparison.Ordinal), pathAsIs: false, out CurlUrl? parsed))
         {
             return url;
         }
@@ -199,7 +201,27 @@ internal static class HttpRedirectLocation
         int pathStart = authorityEnd < 0 ? rest.Length : authorityEnd;
         (string path, string query, string fragment) = Split(rest[pathStart..]);
         string normalizedPath = path.Length == 0 ? "/" : RemoveDotSegments(path);
-        return scheme + ":" + (StartsWithDrive(scheme, normalizedPath, driveLetters) ? "//" + normalizedPath[1..] : rest[..pathStart] + normalizedPath) + query + fragment;
+        return scheme + ":" + (StartsWithDrive(scheme, normalizedPath, driveLetters) ? "//" + normalizedPath[1..] : WithCanonicalIPv4Host(rest[..pathStart], parsed.Host) + normalizedPath) + query + fragment;
+    }
+
+    /// <summary>
+    /// The authority (with its leading <c>//</c>) with an IPv4 host written in decimal, octal,
+    /// hexadecimal, short or percent-encoded form replaced by the dotted quad curl's
+    /// <c>ipv4_normalize</c> makes of it, as curl 8.23.0 reports <c>http://2130706433/</c> as
+    /// <c>http://127.0.0.1/</c> (STD-397); any other authority is kept as sent.
+    /// </summary>
+    private static string WithCanonicalIPv4Host(string authority, string parsedHost)
+    {
+        if (!IPAddress.TryParse(parsedHost, out IPAddress? address) || address.AddressFamily != AddressFamily.InterNetwork)
+        {
+            return authority;
+        }
+
+        int hostStart = authority.LastIndexOf('@') + 1;
+        int colon = authority.IndexOf(':', hostStart);
+        int hostEnd = colon < 0 ? authority.Length : colon;
+        hostStart = Math.Max(hostStart, 2);
+        return authority[..hostStart] + parsedHost + authority[hostEnd..];
     }
 
     /// <summary>
