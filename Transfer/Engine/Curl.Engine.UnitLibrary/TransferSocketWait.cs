@@ -25,6 +25,7 @@ internal sealed class TransferSocketWait(TimeProvider timeProvider)
     private TaskCompletionSource? readableWait;
     private TaskCompletionSource? writableWait;
     private CurlSocketSelect keptSignals;
+    private int readsAwaitingData;
     private bool connecting;
     private bool resolving;
     private bool socketIsResolveWakeup;
@@ -54,7 +55,8 @@ internal sealed class TransferSocketWait(TimeProvider timeProvider)
 
     /// <summary>
     /// Gets what the transfer waits for on its socket: <see cref="CurlPoll.Out" /> while it connects or a write
-    /// waits, <see cref="CurlPoll.In" /> while a read waits or a look-up runs (<see cref="BeginResolve" />), both when both do, and <see cref="CurlPoll.None" />
+    /// waits for a signal, a read that passed it waits for the connection's data (<see cref="BeginAwaitingData" />)
+    /// or a look-up runs (<see cref="BeginResolve" />), both when both do, and <see cref="CurlPoll.None" />
     /// while it waits on neither.
     /// </summary>
     internal CurlPoll Waiting
@@ -63,10 +65,45 @@ internal sealed class TransferSocketWait(TimeProvider timeProvider)
         {
             lock (sync)
             {
-                CurlPoll output = (connecting && !connectSignalled) || writableWait is not null ? CurlPoll.Out : CurlPoll.None;
-                return readableWait is null && !resolving ? output : output | CurlPoll.In;
+                return SignalWaitedFor() | (readsAwaitingData > 0 ? CurlPoll.In : CurlPoll.None);
             }
         }
+    }
+
+    /// <summary>
+    /// Gets whether a read that passed its signal waits for the connection's data (<see cref="BeginAwaitingData" />
+    /// until <see cref="EndAwaitingData" />): the transfer waits on the network, not on the application, so nothing
+    /// but the data or its own timer moves it on.
+    /// </summary>
+    internal bool IsAwaitingData
+    {
+        get
+        {
+            lock (sync)
+            {
+                return readsAwaitingData > 0;
+            }
+        }
+    }
+
+    // Whether the transfer waits for a signal: a connect, a write or a read held for the application, or a look-up.
+    private bool IsWaitingForASignal
+    {
+        get
+        {
+            lock (sync)
+            {
+                return SignalWaitedFor() != CurlPoll.None;
+            }
+        }
+    }
+
+    // Called under the lock: Out while a connect or a write waits for its signal, In while a read waits for its
+    // signal or a look-up runs, both when both do.
+    private CurlPoll SignalWaitedFor()
+    {
+        CurlPoll output = (connecting && !connectSignalled) || writableWait is not null ? CurlPoll.Out : CurlPoll.None;
+        return readableWait is null && !resolving ? output : output | CurlPoll.In;
     }
 
     /// <summary>
@@ -128,10 +165,11 @@ internal sealed class TransferSocketWait(TimeProvider timeProvider)
     internal bool IsWaitingWithoutSocket => Socket is null && !IsConnecting && Waiting != CurlPoll.None;
 
     /// <summary>
-    /// Gets whether the transfer waits in some direction on an engine socket number <see cref="TakeSocket" /> gave
-    /// a connection with no operating system socket (above <see cref="FirstEngineSocket" />, ADR-0955).
+    /// Gets whether the transfer waits for a signal in some direction on an engine socket number <see cref="TakeSocket" />
+    /// gave a connection with no operating system socket (above <see cref="FirstEngineSocket" />, ADR-0955); a read
+    /// that waits for the connection's data (<see cref="IsAwaitingData" />) waits for no signal, so it does not count.
     /// </summary>
-    internal bool IsWaitingOnAnEngineSocket => Socket > FirstEngineSocket && Waiting != CurlPoll.None;
+    internal bool IsWaitingOnAnEngineSocket => Socket > FirstEngineSocket && IsWaitingForASignal;
 
     /// <summary>
     /// Starts the transfer's clock: the connect deadline when <c>CURLOPT_CONNECTTIMEOUT_MS</c> is set, the
@@ -215,6 +253,17 @@ internal sealed class TransferSocketWait(TimeProvider timeProvider)
 
     /// <summary>Marks the look-up as over, so the transfer no longer waits readable on its wakeup socket.</summary>
     internal void EndResolve() => Update(() => resolving = false);
+
+    /// <summary>
+    /// Marks a read that passed its signal as waiting for the connection's data, until <see cref="EndAwaitingData" />:
+    /// the transfer then waits <see cref="CurlPoll.In" /> on its socket, as libcurl's transfer polls its socket for the
+    /// reply it waits for, rather than on nothing, so a socket action finds it settled at once and does not hold the
+    /// calling thread for <see cref="ManagedMultiTransfer.SocketWaitSettleLimit" /> (BL-6548).
+    /// </summary>
+    internal void BeginAwaitingData() => Update(() => readsAwaitingData++);
+
+    /// <summary>Marks the read <see cref="BeginAwaitingData" /> marked as over.</summary>
+    internal void EndAwaitingData() => Update(() => readsAwaitingData--);
 
     /// <summary>Marks the connect as over, so it no longer waits writable for it and the connect deadline ends.</summary>
     internal void EndConnect() => Update(() =>
