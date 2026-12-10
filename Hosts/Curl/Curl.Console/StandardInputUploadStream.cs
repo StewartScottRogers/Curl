@@ -1,4 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
+using System.Runtime.InteropServices;
 using Curl.Original.Protocol.Http;
 using Microsoft.Win32.SafeHandles;
 
@@ -14,11 +15,57 @@ namespace Curl.Console;
 /// (<see cref="CanRewind" />).
 /// </summary>
 /// <param name="inner">Standard input.</param>
-internal sealed class StandardInputUploadStream(Stream inner) : Stream, IRewindableUpload
+internal class StandardInputUploadStream(Stream inner) : Stream, IRewindableUpload
 {
-    /// <summary>Whether <see cref="Read(byte[], int, int)" /> or <see cref="ReadAsync(Memory{byte}, CancellationToken)" /> has been called.</summary>
-    private bool hasBeenRead;
+    /// <summary>
+    /// Gets a value indicating whether <see cref="Read(byte[], int, int)" /> or
+    /// <see cref="ReadAsync(Memory{byte}, CancellationToken)" /> has been called.
+    /// </summary>
+    public bool HasBeenRead { get; private set; }
 
+    /// <summary>Gets or sets the stream the reads go to: standard input, or its seekable form once rewound.</summary>
+    protected Stream Source { get; set; } = inner;
+
+    /// <summary>
+    /// Gives the stream for standard input: a <see cref="RewindableStandardInputUploadStream" /> when
+    /// standard input is a seekable file (<paramref name="standardInput" /> itself, or what
+    /// <paramref name="openSeekableStandardInput" /> gives), so an authentication retry resends the
+    /// whole file as curl, whose <c>lseek</c> of stdin succeeds, does (STD-392, BL-6613); otherwise a
+    /// plain one, which is never rewound.
+    /// </summary>
+    /// <param name="standardInput">Standard input.</param>
+    /// <param name="openSeekableStandardInput">Opens standard input as a seekable stream, or gives <see langword="null" /> when it is not a file.</param>
+    /// <returns>The upload stream.</returns>
+    internal static StandardInputUploadStream Over(Stream standardInput, Func<Stream?> openSeekableStandardInput)
+    {
+        Stream? seekable = standardInput.CanSeek ? standardInput : openSeekableStandardInput();
+        return seekable is null ? new StandardInputUploadStream(standardInput) : new RewindableStandardInputUploadStream(standardInput, seekable);
+    }
+
+    /// <summary>
+    /// Opens this process's standard input as a stream that seeks, which it does when a file is
+    /// redirected into it and does not on a pipe, a terminal or a closed descriptor.
+    /// </summary>
+    /// <returns>The seekable stream, or <see langword="null" /> when standard input does not seek.</returns>
+    [ExcludeFromCodeCoverage(Justification = "ADR-0083, ADR-1579: the process's standard input picks the branch.")]
+    internal static Stream? OpenSeekableProcessStandardInput()
+    {
+        try
+        {
+            FileStream descriptor = new(new SafeFileHandle(StandardInputDescriptor(), ownsHandle: false), FileAccess.Read, 1);
+            if (descriptor.CanSeek)
+            {
+                return descriptor;
+            }
+
+            descriptor.Dispose();
+            return null;
+        }
+        catch (Exception exception) when (exception is IOException or ArgumentException or UnauthorizedAccessException or NotSupportedException)
+        {
+            return null;
+        }
+    }
     /// <summary>
     /// Gets a value indicating whether the C runtime's <c>lseek</c> of descriptor 0, the one curl's
     /// seek callback makes, succeeds: on Windows it does even on a pipe (measured, BL-2337 Notes);
@@ -34,7 +81,7 @@ internal sealed class StandardInputUploadStream(Stream inner) : Stream, IRewinda
     /// stdin read through a pipe cannot be rewound once read, so curl fails a chunked resend of it
     /// to an HTTP/1.0 server with exit 65 rather than 25 (ADR-0524, ADR-1373, BL-2337, BL-5910).
     /// </summary>
-    public bool CanRewind => !hasBeenRead || inner.CanSeek || SeekOfStandardInputSucceeds;
+    public bool CanRewind => !HasBeenRead || Source.CanSeek || SeekOfStandardInputSucceeds;
 
     /// <inheritdoc />
     public override bool CanRead => true;
@@ -63,15 +110,15 @@ internal sealed class StandardInputUploadStream(Stream inner) : Stream, IRewinda
     /// <inheritdoc />
     public override int Read(byte[] buffer, int offset, int count)
     {
-        hasBeenRead = true;
-        return inner.Read(buffer, offset, count);
+        HasBeenRead = true;
+        return Source.Read(buffer, offset, count);
     }
 
     /// <inheritdoc />
     public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
     {
-        hasBeenRead = true;
-        return inner.ReadAsync(buffer, cancellationToken);
+        HasBeenRead = true;
+        return Source.ReadAsync(buffer, cancellationToken);
     }
 
     /// <inheritdoc />
@@ -82,6 +129,16 @@ internal sealed class StandardInputUploadStream(Stream inner) : Stream, IRewinda
 
     /// <inheritdoc />
     public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+
+    /// <summary>
+    /// Gives the operating system's handle of standard input: <c>GetStdHandle(STD_INPUT_HANDLE)</c> on Windows, descriptor 0 elsewhere.
+    /// </summary>
+    [ExcludeFromCodeCoverage(Justification = "ADR-0083, ADR-1579: the platform picks the branch.")]
+    private static nint StandardInputDescriptor() => OperatingSystem.IsWindows() ? GetStdHandle(-10) : 0;
+
+    [DllImport("kernel32.dll")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    private static extern nint GetStdHandle(int standardHandleId);
 
     /// <summary>
     /// Tells whether <c>lseek</c> of this process's descriptor 0 succeeds: always on Windows, whose

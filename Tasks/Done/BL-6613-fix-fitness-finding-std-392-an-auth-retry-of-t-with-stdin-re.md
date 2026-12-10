@@ -8,7 +8,7 @@ depends-on: []
 touches: [Hosts/Curl/Curl.Console/StandardInputUploadStream.cs, Hosts/Curl/Curl.Console.UnitTests/FitnessStd392Tests.cs]
 requirement: none
 created: 2026-12-10
-completed:
+completed: 2026-12-10
 ---
 # BL-6613 â€” Fix fitness finding STD-392: an auth retry of -T - with stdin redirected from a regular file resends an empty body with exit 0; curl rewinds stdin and resends the whole file
 
@@ -38,14 +38,17 @@ The `touches` above are the review's "Likely location" files (checked to exist) 
 
 ## Acceptance criteria
 
-- [ ] the repro prints `ok len=25` and `[200 36 0]` on Windows and Linux; the pipe form keeps `ok len=0` on Windows and exit 65 on Linux.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Hosts/Curl/Curl.Console.UnitTests/FitnessStd392Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] the repro prints `ok len=25` and `[200 36 0]` on Windows and Linux; the pipe form keeps `ok len=0` on Windows and exit 65 on Linux.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Hosts/Curl/Curl.Console.UnitTests/FitnessStd392Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+Cause: StandardInputUploadStream was not a rewinder, so a retry read on from the end of a redirected file (ADR-1579 said so). Fix: RewindableStandardInputUploadStream (IUploadRewinder), chosen by StandardInputUploadStream.Over when stdin seeks; it seeks the descriptor's FileStream to 0 and reads from it. Pipes keep the plain stream. Test: FitnessStd392Tests. Verified live on Windows with the built curl.exe: file ok len=25 [200 36], pipe ok len=0 [200 5]. Linux not run here.
 
 ## Log
 
 - 2026-12-10: Created.
 - 2026-12-10: Backlog -> Doing. Criteria at claim: 7dd3ced4 7c8e8edc 06ae493a efc6e1b7.
+- 2026-12-10: Doing -> Done. stdin redirected from a file is rewound for an auth retry

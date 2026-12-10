@@ -50,7 +50,7 @@ internal sealed partial class CurlCommandRunner
         Running.UploadsFromStandardInputWithoutBlocking = uploadFile == ".";
         if (uploadFile is null || UploadUrl.IsStandardInput(uploadFile))
         {
-            Stream? standardInputUpload = uploadFile is null ? null : new StandardInputUploadStream(standardInput);
+            Stream? standardInputUpload = uploadFile is null ? null : StandardInputUploadStream.Over(standardInput, StandardInputUploadStream.OpenSeekableProcessStandardInput);
             return await TransferUploadingAsync(dispatch, options, url, standardInputUpload, transfer, headerOutput)
                 .ConfigureAwait(false);
         }
