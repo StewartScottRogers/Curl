@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Text;
 
 namespace Curl.Protocol.Abstractions;
@@ -111,21 +110,15 @@ internal static class CurlUrlHostNameMapping
     /// mapping produced (U+1E9E maps to <c>ß</c>, which WinIDN then maps to <c>ss</c>, STD-404).
     /// </summary>
     private static string MapTransitionalDeviations(string text) => text.Replace("ß", "ss").Replace("ς", "σ");
+
     /// <summary>
     /// Whether WinIDN (<c>IdnToAscii</c>, curl 8.23.0 on Windows) refuses <paramref name="character" />, which
-    /// refuses the whole host with exit 3 (STD-405): the two Mongolian selectors libidn2 drops, the dot leaders
-    /// and enclosed digit-dots that UTS #46 maps to text with a dot, the ideographic description characters,
-    /// and any character the IDNA table neither maps nor ignores that is a control, format, private use,
-    /// unassigned or separator character (ASCII is checked before the host gets here).
+    /// refuses the whole host with exit 3 (STD-405, BL-6678): any code point UTS #46 marks disallowed
+    /// (<see cref="CurlUrlHostNameDisallowedRanges" />) and U+180F, a Mongolian selector UTS #46 ignores and WinIDN refuses
+    /// (ASCII is checked before the host gets here).
     /// </summary>
     private static bool IsRefusedByWindowsIdn(Rune character) =>
-        character.Value is 0x180E or 0x180F or (>= 0x2024 and <= 0x2026) or (>= 0x2488 and <= 0x249B) or (>= 0x2FF0 and <= 0x2FFF) or 0x31EF
-        || (!character.IsAscii && !IsMappedToNothing(character) && !Mappings.ContainsKey(character.Value) && IsDisallowedCategory(Rune.GetUnicodeCategory(character)));
-
-    private static bool IsDisallowedCategory(UnicodeCategory category) =>
-        category is UnicodeCategory.Control or UnicodeCategory.Format or UnicodeCategory.PrivateUse or UnicodeCategory.OtherNotAssigned
-            or UnicodeCategory.Surrogate or UnicodeCategory.LineSeparator or UnicodeCategory.ParagraphSeparator or UnicodeCategory.SpaceSeparator;
-
+        character.Value == 0x180F || (!character.IsAscii && CurlUrlHostNameDisallowedRanges.Contains(character.Value));
     /// <summary>
     /// Puts U+FFFD in each empty label but a trailing one, so the host is refused as WinIDN refuses it
     /// (<c>münchen..example</c>, <c>.münchen.example</c>, and <c>a。.example</c> once the ideographic full stop is a dot); a

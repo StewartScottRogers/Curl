@@ -8,8 +8,8 @@ STD-405 (BL-6635): on Windows, curl 8.23.0 (WinIDN, `IdnToAscii`) ends with exit
 
 ## Decision
 
-With the `transitional` flag of `CurlUrlHostNameMapping.Map` (true on Windows) a character WinIDN refuses becomes U+FFFD, which `CurlUrlHost` already refuses with exit 3, and an empty label but a trailing one is given U+FFFD too. The refused set is the characters listed above plus every character the IDNA table neither maps nor ignores whose Unicode category is control, format, private use, unassigned or a separator. The repository holds no UTS #46 disallowed table (only the mapped, combining and decomposition tables), so the category test approximates it; managed rules, not a P/Invoke. Linux and macOS are unchanged.
+With the `transitional` flag of `CurlUrlHostNameMapping.Map` (true on Windows) a character WinIDN refuses becomes U+FFFD, which `CurlUrlHost` already refuses with exit 3, and an empty label but a trailing one is given U+FFFD too. The refused set is every code point UTS #46 marks disallowed (BL-6678: the 732 ranges of the Unicode 15.1.0 IdnaMappingTable.txt`disallowed` lines, CurlUrlHostNameDisallowedRanges), plus U+180F, which UTS #46 ignores and WinIDN refuses. Measured with System32 curl.exe 8.23.0: every sampled disallowed code point exits 3, including ones Unicode assigned after 15.1 (U+105C0, U+10D40), so the 15.1 table is the refused set. Managed rules, not a P/Invoke. Linux and macOS are unchanged.
 
 ## Consequences
 
-`FitnessStd405Tests` pins both flag values and the host per platform with `[OSCondition]`; Linux-answer tests for `ü..example` are pinned to non-Windows. A disallowed character outside the approximation is still converted on Windows until a UTS #46 disallowed table is added.
+`FitnessStd405Tests` pins both flag values and the host per platform with `[OSCondition]`; Linux-answer tests for `ü..example` are pinned to non-Windows. The earlier Unicode-category approximation is gone.
