@@ -34,3 +34,4 @@ Start from the existing SSH stand-in used by `Curl.Original.Protocol.Ssh.UnitTes
 ## Log
 
 - 2026-12-09: Created.
+- 2026-12-09: Backlog -> Doing. Criteria at claim: 87f64e7d a36c3c4a b4b0da28 cee039cf.
