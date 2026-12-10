@@ -770,7 +770,8 @@ internal sealed class Http2StreamConnection(Http2Session session, string scheme,
     }
 
     /// <summary>
-    /// Gives the failure for a GOAWAY with an error: exit 18 once the final head is in (STD-315); before it, exit 92
+    /// Gives the failure for a GOAWAY with an error: exit 18 once the final head is in (STD-315; a GOAWAY that still
+    /// covers a stream already receiving its body never reaches here, the stream finishes, STD-420); before it, exit 92
     /// when the GOAWAY leaves this stream unprocessed (curl 8.23.0 closes it with the GOAWAY's error code, STD-419), else exit 56 (CGR-272).
     /// </summary>
     private HttpTransferException GoAwayFailure(Http2GoAwayException goAway) => isFinalHeadReceived

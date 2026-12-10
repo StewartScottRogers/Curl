@@ -8,7 +8,7 @@ depends-on: []
 touches: [Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary/Http2StreamConnection.cs, Original/Protocols/Http/Curl.Original.Protocol.Http.UnitTests/FitnessStd420Tests.cs]
 requirement: none
 created: 2026-12-10
-completed:
+completed: 2026-12-10
 ---
 # BL-6619 â€” Fix fitness finding STD-420: HTTP/2 GOAWAY with an error code that still covers the stream cuts its body short (exit 18); curl finishes the stream
 
@@ -38,14 +38,17 @@ The `touches` above are the review's "Likely location" files (checked to exist) 
 
 ## Acceptance criteria
 
-- [ ] the repro prints all 20 bytes and `[200 20 0]` for codes 1, 2, 11.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Original/Protocols/Http/Curl.Original.Protocol.Http.UnitTests/FitnessStd420Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] the repro prints all 20 bytes and `[200 20 0]` for codes 1, 2, 11.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Original/Protocols/Http/Curl.Original.Protocol.Http.UnitTests/FitnessStd420Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+Cause: `Http2Connection.ReceiveGoAway` threw `Http2GoAwayException` for every GOAWAY with an error code, so the stream died even when its last stream ID still covered it. Fix: `IsGoAwayFatal` throws only for a stream above the last stream ID, or for an error GOAWAY when no stream is open or one has no body yet (STD-315, STD-419, CGR-272 unchanged); `Http2Stream.IsDataReceived` marks a stream whose body began. Tests: `FitnessStd420Tests` (Http, codes 1, 2, 11 give 20 bytes, exit 0) and `Std420GoAwayTests` (Http2). Touched Wire/Http2 beyond the listed files because the throw is there.
 
 ## Log
 
 - 2026-12-10: Created.
 - 2026-12-10: Backlog -> Doing. Criteria at claim: e634908a 61dc84e9 06ae493a efc6e1b7.
+- 2026-12-10: Doing -> Done. GOAWAY with an error that covers a stream with body no longer cuts it short

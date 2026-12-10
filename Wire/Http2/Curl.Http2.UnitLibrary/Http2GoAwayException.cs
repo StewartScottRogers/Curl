@@ -1,7 +1,7 @@
 namespace Curl.Http2;
 
 /// <summary>
-/// Thrown when the peer sends GOAWAY with an error code, or while a stream it will not
+/// Thrown when the peer sends GOAWAY with an error code before a stream has its body, or while a stream it will not
 /// process is still open (RFC 9113 section 6.8).
 /// </summary>
 public sealed class Http2GoAwayException : Exception

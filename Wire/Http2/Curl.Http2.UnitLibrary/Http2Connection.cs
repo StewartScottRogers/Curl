@@ -413,7 +413,7 @@ public sealed class Http2Connection
     /// <returns>The stream frame, or <see langword="null" /> when the peer closed the connection between frames.</returns>
     /// <exception cref="Http2ProtocolException">The peer broke RFC 9113; GOAWAY has been sent with the error code.</exception>
     /// <exception cref="Http2StreamResetException">The peer reset a stream this endpoint has open.</exception>
-    /// <exception cref="Http2GoAwayException">The peer sent GOAWAY with an error, or one leaving an open stream unprocessed.</exception>
+    /// <exception cref="Http2GoAwayException">The peer sent GOAWAY leaving an open stream unprocessed (its last stream ID below the stream), whatever its error code; a stream it still covers goes on to its end (STD-420).</exception>
     /// <exception cref="EndOfStreamException">The peer closed the connection part way through a frame or header block.</exception>
     /// <exception cref="InvalidOperationException">The connection already failed with a protocol error.</exception>
     public async Task<Http2StreamFrame?> ReadStreamFrameAsync(CancellationToken cancellationToken)
@@ -441,7 +441,7 @@ public sealed class Http2Connection
     /// </returns>
     /// <exception cref="Http2ProtocolException">The peer broke RFC 9113; GOAWAY has been sent with the error code.</exception>
     /// <exception cref="Http2StreamResetException">The peer reset a stream this endpoint has open.</exception>
-    /// <exception cref="Http2GoAwayException">The peer sent GOAWAY with an error, or one leaving an open stream unprocessed.</exception>
+    /// <exception cref="Http2GoAwayException">The peer sent GOAWAY leaving an open stream unprocessed (its last stream ID below the stream), whatever its error code; a stream it still covers goes on to its end (STD-420).</exception>
     /// <exception cref="EndOfStreamException">The peer closed the connection part way through a frame or header block.</exception>
     /// <exception cref="InvalidOperationException">The connection already failed with a protocol error.</exception>
     public async Task<Http2StreamFrame?> ReadFrameAsync(CancellationToken cancellationToken)
@@ -711,6 +711,7 @@ public sealed class Http2Connection
         }
 
         var isEndStream = frame.HasFlag(Http2FrameFlags.EndStream);
+        receivingStream.IsDataReceived = true;
         if (!isEndStream)
         {
             await TopUpReceiveWindowAsync(frame.StreamId, receivingStream.ReceiveWindow, receivingStream.ReceiveWindowTarget, cancellationToken).ConfigureAwait(false);
@@ -870,11 +871,19 @@ public sealed class Http2Connection
     {
         var goAway = Http2FramePayloadParser.ParseGoAway(frame);
         PeerGoAway = goAway;
-        if (goAway.ErrorCode != Http2ErrorCode.NoError || streams.Keys.Any(streamId => streamId % 2 == 1 && streamId > goAway.LastStreamId))
+        if (IsGoAwayFatal(goAway))
         {
             throw new Http2GoAwayException(goAway);
         }
     }
+
+    /// <summary>
+    /// A GOAWAY is fatal when it leaves an open stream unprocessed, or carries an error while a stream is still without
+    /// its body (or none is open); an error GOAWAY that covers streams already receiving their body lets them run to their end (STD-420).
+    /// </summary>
+    private bool IsGoAwayFatal(Http2GoAwayPayload goAway) =>
+        streams.Keys.Any(streamId => streamId % 2 == 1 && streamId > goAway.LastStreamId)
+        || (goAway.ErrorCode != Http2ErrorCode.NoError && !(streams.Count > 0 && streams.Values.All(openStream => openStream.IsDataReceived)));
 
     private void ReceiveWindowUpdate(Http2Frame frame)
     {

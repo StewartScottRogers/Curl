@@ -31,6 +31,9 @@ internal sealed class Http2Stream
     /// <summary>Gets or sets whether the peer has sent END_STREAM.</summary>
     public bool IsRemoteEnded { get; set; }
 
+    /// <summary>Gets or sets whether a DATA frame has arrived: the response head is in and its body has begun.</summary>
+    public bool IsDataReceived { get; set; }
+
     /// <summary>Gets whether both ends have finished: the stream is closed.</summary>
     public bool IsClosed => IsLocalEnded && IsRemoteEnded;
 }
