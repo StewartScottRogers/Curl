@@ -11,6 +11,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\..\CommandLine\Cli\Curl.Cli.UnitLibrary\Curl.Cli.UnitLibrary.csproj" />
     <ProjectReference Include="..\Curl.Engine.UnitLibrary\Curl.Engine.UnitLibrary.csproj" />
+    <ProjectReference Include="..\..\..\Hosts\Api\Curl.Api\Curl.Api.csproj" />
     <ProjectReference Include="..\..\..\Original\Protocols\Ssh\Curl.Original.Protocol.Ssh.UnitTests\Curl.Original.Protocol.Ssh.UnitTests.csproj" />
   </ItemGroup>
 
