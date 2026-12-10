@@ -598,7 +598,7 @@ internal sealed class ImapSession(
 
     /// <summary>Sends <paramref name="customCommand" /> and writes the responses curl writes for it.</summary>
     private ValueTask<TransferResult> SendCustomCommandAsync(string customCommand) =>
-        ListAsync(customCommand, ImapListedResponses.CustomWanted(customCommand));
+        ListAsync(customCommand, ImapListedResponses.CustomWanted(customCommand), ignoresContinuation: true);
 
     /// <summary>
     /// What follows a successful <c>SELECT</c>: <paramref name="customCommand" /> when there
@@ -681,15 +681,15 @@ internal sealed class ImapSession(
     /// output, line end included, until the command completes: <c>OK</c> is a success and
     /// anything else exit 21, each after <c>LOGOUT</c>. A written response announcing a literal
     /// ends the listing: the literal's bytes follow it to the output, then <c>LOGOUT</c> with
-    /// the rest of the response unread, as curl does.
+    /// the rest of the response unread, as curl does. A continuation line is skipped when <paramref name="ignoresContinuation" /> (the <c>-X</c> command), exit 8 otherwise.
     /// </summary>
-    private async ValueTask<TransferResult> ListAsync(string command, Func<string, bool> isWanted)
+    private async ValueTask<TransferResult> ListAsync(string command, Func<string, bool> isWanted, bool ignoresContinuation = false)
     {
         await channel.SendCommandAsync(command).ConfigureAwait(false);
         long written = 0;
         while (true)
         {
-            ImapResponse read = await channel.ReadUntaggedAsync(isWanted).ConfigureAwait(false);
+            ImapResponse read = await channel.ReadUntaggedAsync(isWanted, ignoresContinuation).ConfigureAwait(false);
             if (read.Status != ImapResponseStatus.Untagged)
             {
                 return read.Status == ImapResponseStatus.Ok

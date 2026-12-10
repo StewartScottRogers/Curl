@@ -8,7 +8,7 @@ depends-on: []
 touches: [Original/Protocols/Imap/Curl.Original.Protocol.Imap.UnitLibrary/ImapSession.cs, Original/Protocols/Imap/Curl.Original.Protocol.Imap.UnitLibrary/ImapResponse.cs, Original/Protocols/Imap/Curl.Original.Protocol.Imap.UnitTests/FitnessStd416Tests.cs]
 requirement: none
 created: 2026-12-10
-completed:
+completed: 2026-12-10
 ---
 # BL-6644 â€” Fix fitness finding STD-416: IMAP -X custom command answered with a + continuation fails with exit 8; curl ignores the continuation
 
@@ -40,14 +40,17 @@ The `touches` above are the review's "Likely location" files (checked to exist) 
 
 ## Acceptance criteria
 
-- [ ] the mock repro exits 0 and sends LOGOUT and the Dovecot `-X IDLE` repro exits 28; or an ADR records the deviation.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Original/Protocols/Imap/Curl.Original.Protocol.Imap.UnitTests/FitnessStd416Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] the mock repro exits 0 and sends LOGOUT and the Dovecot `-X IDLE` repro exits 28; or an ADR records the deviation.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Original/Protocols/Imap/Curl.Original.Protocol.Imap.UnitTests/FitnessStd416Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+Cause: ImapControlChannel.ReadUntaggedAsync threw UnexpectedContinuation (exit 8) for any + line, including while a custom -X request waits; curl ignores it there (imap_endofresp checks !imap->custom). Fix: ReadUntaggedAsync/ListAsync take ignoresContinuation, true only for the -X path; LIST and SEARCH still exit 8. Test: FitnessStd416Tests (2 tests).
 
 ## Log
 
 - 2026-12-10: Created.
 - 2026-12-10: Backlog -> Doing. Criteria at claim: e164b713 d619c6a7 06ae493a efc6e1b7.
+- 2026-12-10: Doing -> Done. IMAP -X ignores + continuation like curl

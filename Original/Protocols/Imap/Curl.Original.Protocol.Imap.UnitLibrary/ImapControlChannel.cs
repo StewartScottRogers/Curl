@@ -306,6 +306,10 @@ internal sealed class ImapControlChannel(
     /// as curl leaves a <c>FETCH</c> body.
     /// </summary>
     /// <param name="isWanted">Whether an untagged line, starting <c>* </c>, is the one waited for.</param>
+    /// <param name="ignoresContinuation">
+    /// Whether a continuation line is skipped, as curl does while a custom <c>-X</c> request is
+    /// set, in place of being exit 8.
+    /// </param>
     /// <returns>
     /// An <see cref="ImapResponseStatus.Untagged" /> response whose one entry is the untagged
     /// line without its LF, or, when the response completed first, its completion with no
@@ -316,7 +320,7 @@ internal sealed class ImapControlChannel(
     /// <exception cref="ImapWeirdResponseException">
     /// A line held a NUL byte, or was a continuation (exit 8).
     /// </exception>
-    public async ValueTask<ImapResponse> ReadUntaggedAsync(Func<string, bool> isWanted)
+    public async ValueTask<ImapResponse> ReadUntaggedAsync(Func<string, bool> isWanted, bool ignoresContinuation = false)
     {
         while (await ReadLineAsync(0).ConfigureAwait(false) is { } line)
         {
@@ -330,7 +334,7 @@ internal sealed class ImapControlChannel(
                 return new ImapResponse(ImapResponseStatus.Untagged, [line]);
             }
 
-            if (IsContinuation(line))
+            if (!ignoresContinuation && IsContinuation(line))
             {
                 throw new ImapWeirdResponseException(ImapSessionMessages.UnexpectedContinuation);
             }
