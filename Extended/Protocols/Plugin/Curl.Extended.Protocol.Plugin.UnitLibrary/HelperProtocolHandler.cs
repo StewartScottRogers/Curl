@@ -43,7 +43,7 @@ public sealed class HelperProtocolHandler(IReadOnlyDictionary<string, string> pr
     /// <summary>
     /// Gives the failure for a transfer whose proxy or <c>-u</c> credentials the helper would never see: the helper protocol
     /// has no channel for either, so running it would connect directly although a proxy is selected, or drop the credentials
-    /// without a word (EXT-169, ADR-1552). Otherwise <see langword="null" />.
+    /// without a word (EXT-169, ADR-1552, EXT-199). Otherwise <see langword="null" />.
     /// </summary>
     /// <param name="context">The transfer.</param>
     /// <returns>Exit 97 naming the proxy, exit 4 naming <c>-u</c>, or <see langword="null" />.</returns>
@@ -54,9 +54,32 @@ public sealed class HelperProtocolHandler(IReadOnlyDictionary<string, string> pr
             return TransferResult.Failure(CurlExitCode.Proxy, $"{context.Url.Scheme}:// cannot go through the proxy {proxy.Host}:{proxy.Port} (-x, ALL_PROXY): a curl-proto helper cannot be handed a proxy, so it would connect directly; give --noproxy to connect directly");
         }
 
-        return context.Credentials is not null && context.Url.User is null
-            ? TransferResult.Failure(CurlExitCode.NotBuiltIn, $"{context.Url.Scheme}:// cannot take -u credentials: a curl-proto helper cannot be handed them; put them in the URL if the helper reads them there")
-            : null;
+        if (context.Credentials is not null && context.Url.User is null)
+        {
+            return TransferResult.Failure(CurlExitCode.NotBuiltIn, $"{context.Url.Scheme}:// cannot take -u credentials: a curl-proto helper cannot be handed them; put them in the URL if the helper reads them there");
+        }
+
+        return BearerRefusal(context);
+    }
+
+    /// <summary>
+    /// Gives the exit 4 failure for a <c>--oauth2-bearer</c> token or an <c>-H "Authorization: ..."</c> header, which the
+    /// helper protocol cannot carry either (EXT-199). Otherwise <see langword="null" />.
+    /// </summary>
+    /// <param name="context">The transfer.</param>
+    /// <returns>Exit 4 naming the option, or <see langword="null" />.</returns>
+    private static TransferResult? BearerRefusal(ITransferContext context)
+    {
+        string? option = context.Http switch
+        {
+            { BearerToken: not null } => "--oauth2-bearer",
+            { } http when http.Headers.Any(static header => header.StartsWith("Authorization:", StringComparison.OrdinalIgnoreCase)) => "-H \"Authorization: ...\"",
+            _ => null,
+        };
+
+        return option is null
+            ? null
+            : TransferResult.Failure(CurlExitCode.NotBuiltIn, $"{context.Url.Scheme}:// cannot take {option}: a curl-proto helper cannot be handed an authorization");
     }
 
     private static async ValueTask<TransferResult> ExchangeAsync(HelperExchange exchange)
