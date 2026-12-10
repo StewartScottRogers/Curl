@@ -9,7 +9,7 @@ touches: [Extended/Protocols/Plugin/Curl.Extended.Protocol.Plugin.UnitLibrary/He
 model: opus
 requirement: none
 created: 2026-12-10
-completed:
+completed: 2026-12-10
 ---
 # BL-6671 â€” Fix fitness finding EXT-200: the plugin -u refusal tells users to put credentials in the URL, and the URL with its password becomes the helper's command-line argument
 
@@ -40,14 +40,19 @@ The `touches` above are the review's "Likely location" files (checked to exist) 
 
 ## Acceptance criteria
 
-- [ ] the refusal no longer suggests the URL route; with `r8ok://bob:URLPASS@host/p` the helper's argv does not contain `URLPASS`.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Extended/Protocols/Plugin/Curl.Extended.Protocol.Plugin.UnitTests/FitnessExt200Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] the refusal no longer suggests the URL route; with `r8ok://bob:URLPASS@host/p` the helper's argv does not contain `URLPASS`.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Extended/Protocols/Plugin/Curl.Extended.Protocol.Plugin.UnitTests/FitnessExt200Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+- Cause: `HelperProtocolHandler` started the helper with `context.Url.OriginalString`, password included, and the -u refusal told users to put credentials in the URL.
+- Fix: the helper's argument is now the URL with its password taken out (`HelperProtocolHandler.WithoutPassword`); the `get`/`put` line on stdin still carries the whole URL. The -u refusal now reads `<scheme>:// cannot take -u credentials: the curl-proto helper protocol has no channel for them`. ADR-1594 records it; ADR-1552, Plugin.md, the extension description, IHelperProcessStarter and the project CLAUDE.md updated.
+- Test: `FitnessExt200Tests` (argv without URLPASS, stdin with it, refusal text, password-stripping cases); `FitnessExt169Tests` now expects the argv without the password. Plugin unit tests 85/85 green.
 
 ## Log
 
 - 2026-12-10: Created.
 - 2026-12-10: Backlog -> Doing. Criteria at claim: cf5956ce 060fab4d 06ae493a efc6e1b7.
+- 2026-12-10: Doing -> Done. helper argv drops the URL password; -u refusal no longer suggests the URL (ADR-1594)
