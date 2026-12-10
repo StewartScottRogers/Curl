@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Networking/Curl.Networking.UnitLibrary/HttpProxyTunnel.cs, Transfer/Networking/Curl.Networking.UnitTests/FitnessStd395Tests.cs]
 requirement: none
 created: 2026-12-10
-completed:
+completed: 2026-12-10
 ---
 # BL-6627 â€” Fix fitness finding STD-395: -v lacks * Ignore 3 bytes of response-body for a CONNECT 407 that is not retried
 
@@ -38,14 +38,17 @@ The `touches` above are the review's "Likely location" files (checked to exist) 
 
 ## Acceptance criteria
 
-- [ ] `-v` of the repro has the Ignore line for both variants.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Transfer/Networking/Curl.Networking.UnitTests/FitnessStd395Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] `-v` of the repro has the Ignore line for both variants.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Transfer/Networking/Curl.Networking.UnitTests/FitnessStd395Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+Cause: GiveUpOnUnanswered407Async (TcpConnector.ProxyChallenge.cs) discarded a chunked body but never reported a Content-Length body, so only the retry paths said "Ignore n bytes of response-body". Fix: it reports it (via ConnectTunnelVerboseLines.ReportIgnoredBody) before the tunnel fails. Test: FitnessStd395Tests (keep-alive and closing variants). Expected text taken from the finding (curl 8.23.0), already pinned by STD-377 on the retry path.
 
 ## Log
 
 - 2026-12-10: Created.
 - 2026-12-10: Backlog -> Doing. Criteria at claim: f2aa4328 3d210cc5 06ae493a efc6e1b7.
+- 2026-12-10: Doing -> Done. unanswered 407 now reports Ignore n bytes of response-body

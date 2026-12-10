@@ -51,8 +51,14 @@ public sealed partial class TcpConnector
         TunnelRequest tunnel,
         CancellationToken cancellationToken)
     {
-        var unreadable = reply.IsChunked ? await DiscardChunkedBodyAsync(connection, tunnel.Target.Events, cancellationToken).ConfigureAwait(false) : null;
-        return (null, false, unreadable);
+        if (!reply.IsChunked)
+        {
+            // curl 8.23.0 says it ignores the unanswered 407's Content-Length body too (measured, STD-395).
+            ConnectTunnelVerboseLines.ReportIgnoredBody(tunnel.Target.Events, reply.ContentLength);
+            return (null, false, null);
+        }
+
+        return (null, false, await DiscardChunkedBodyAsync(connection, tunnel.Target.Events, cancellationToken).ConfigureAwait(false));
     }
 
     /// <summary>
