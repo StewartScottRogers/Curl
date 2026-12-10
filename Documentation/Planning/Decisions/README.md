@@ -1626,3 +1626,4 @@ Each option and the specific reason it lost.
 | [1594](ADR-1594-the-cache-dir-directory-and-entries-are-owner-only-on-unix.md) | The --cache-dir directory and its entries are owner-only on Unix (EXT-193, BL-6665) | Accepted | 2026-12-10 |
 | [1595](ADR-1595-the-log-hides-every-request-header-value-not-known-safe-and-url-full-redacts-oauth-and-api-key-query-values.md) | The log hides every request header value not known to be safe, and url.full redacts OAuth and API-key query values (BL-6664) | Accepted | 2026-12-10 |
 | [1593](ADR-1593-oauth2-endpoints-check-the-server-certificate-whatever-k-says.md) | OAuth2 endpoints check the server certificate whatever -k says (EXT-189, BL-6660) | Accepted | 2026-12-10 |
+| [1594](ADR-1594-a-plugin-helper-gets-the-url-without-its-password-on-its-command-line.md) | A plugin helper gets the URL without its password on its command line; the whole URL goes on its standard input (EXT-200, BL-6671) | Accepted | 2026-12-10 |

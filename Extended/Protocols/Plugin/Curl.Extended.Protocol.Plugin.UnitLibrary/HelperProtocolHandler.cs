@@ -27,7 +27,7 @@ public sealed class HelperProtocolHandler(IReadOnlyDictionary<string, string> pr
         IHelperProcess helper;
         try
         {
-            helper = starter.Start(program, context.Url.OriginalString);
+            helper = starter.Start(program, WithoutPassword(context.Url));
         }
         catch (IOException failure)
         {
@@ -56,7 +56,7 @@ public sealed class HelperProtocolHandler(IReadOnlyDictionary<string, string> pr
 
         if (context.Credentials is not null && context.Url.User is null)
         {
-            return TransferResult.Failure(CurlExitCode.NotBuiltIn, $"{context.Url.Scheme}:// cannot take -u credentials: a curl-proto helper cannot be handed them; put them in the URL if the helper reads them there");
+            return TransferResult.Failure(CurlExitCode.NotBuiltIn, $"{context.Url.Scheme}:// cannot take -u credentials: the curl-proto helper protocol has no channel for them");
         }
 
         return BearerRefusal(context);
@@ -80,6 +80,28 @@ public sealed class HelperProtocolHandler(IReadOnlyDictionary<string, string> pr
         return option is null
             ? null
             : TransferResult.Failure(CurlExitCode.NotBuiltIn, $"{context.Url.Scheme}:// cannot take {option}: a curl-proto helper cannot be handed an authorization");
+    }
+
+    /// <summary>
+    /// Gives the URL as typed with its password taken out, for the helper's command line, where a process list shows it to
+    /// other users (EXT-200, ADR-1594); the helper still reads the whole URL, password included, on its standard input.
+    /// </summary>
+    /// <param name="url">The transfer's URL.</param>
+    /// <returns><c>scheme://user@host/...</c> for <c>scheme://user:password@host/...</c>; otherwise the URL as typed.</returns>
+    internal static string WithoutPassword(CurlUrl url)
+    {
+        string typed = url.OriginalString;
+        if (url.Password is null)
+        {
+            return typed;
+        }
+
+        // The scheme's colon is the first; curl splits the user information at its first '@' and the password at the
+        // next colon, which sits in that user information because the URL has a password.
+        int userStart = typed.IndexOf(':') + 1;
+        int userInformationEnd = typed.IndexOf('@', userStart);
+        int passwordColon = typed.IndexOf(':', userStart, userInformationEnd - userStart);
+        return string.Concat(typed.AsSpan(0, passwordColon), typed.AsSpan(userInformationEnd));
     }
 
     private static async ValueTask<TransferResult> ExchangeAsync(HelperExchange exchange)
