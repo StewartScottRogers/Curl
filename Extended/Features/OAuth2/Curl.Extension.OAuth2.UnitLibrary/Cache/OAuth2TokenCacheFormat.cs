@@ -4,7 +4,7 @@ namespace Curl.Extension.OAuth2.Cache;
 
 /// <summary>
 /// Writes and reads the token cache file's JSON (ADR-1034): <c>{"version":1,"entries":[...]}</c>, each entry holding its
-/// key and token with every member present, <c>null</c> where it has no value, and <c>expires_at</c> in Unix seconds.
+/// key and token with every member present (the key's <c>grant</c> and <c>dpop_jkt</c> only where it has one), <c>null</c> where it has no value, and <c>expires_at</c> in Unix seconds.
 /// </summary>
 internal static class OAuth2TokenCacheFormat
 {
@@ -72,6 +72,11 @@ internal static class OAuth2TokenCacheFormat
         writer.WriteString("token_endpoint", key.TokenEndpoint.AbsoluteUri);
         writer.WriteString("client_id", key.ClientId);
         writer.WriteString("scope", key.Scope);
+        if (key.Grant is { } grant)
+        {
+            writer.WriteString("grant", grant);
+        }
+
         if (key.DpopKeyThumbprint is { } thumbprint)
         {
             writer.WriteString("dpop_jkt", thumbprint);
@@ -104,6 +109,7 @@ internal static class OAuth2TokenCacheFormat
         ReadRequiredString(entry, "client_id"),
         entry.GetProperty("scope").GetString())
     {
+        Grant = entry.TryGetProperty("grant", out var grant) ? grant.GetString() : null,
         DpopKeyThumbprint = entry.TryGetProperty("dpop_jkt", out var thumbprint) ? thumbprint.GetString() : null,
     };
 

@@ -19,7 +19,7 @@ public sealed class OAuth2ConfigurationTests
             ("oauth2-client-credentials", TokenUrl), ("oauth2-client-id", "s6BhdRkqt3"), ("oauth2-client-secret", "7Fjfp0ZBr1KtDRbnfVdmIw"), ("oauth2-scope", "read"));
 
         Assert.AreEqual(OAuth2FlowKind.ClientCredentials, configuration?.Flow);
-        Assert.AreEqual(new OAuth2FlowRequest(new Uri(TokenUrl), new OAuth2Client("s6BhdRkqt3", "7Fjfp0ZBr1KtDRbnfVdmIw", OAuth2ClientAuthentication.Basic), "read"), configuration?.Request);
+        Assert.AreEqual(new OAuth2FlowRequest(new Uri(TokenUrl), new OAuth2Client("s6BhdRkqt3", "7Fjfp0ZBr1KtDRbnfVdmIw", OAuth2ClientAuthentication.Basic), "read") { Grant = "client_credentials" }, configuration?.Request);
         Assert.IsNull(configuration?.FlowEndpoint);
         Assert.AreEqual(0, configuration?.RedirectPort);
         Assert.AreEqual("/default", configuration?.CacheDirectory);

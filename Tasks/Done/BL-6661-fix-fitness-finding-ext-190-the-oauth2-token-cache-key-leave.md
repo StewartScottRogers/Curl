@@ -8,7 +8,7 @@ depends-on: []
 touches: [Extended/Features/OAuth2/Curl.Extension.OAuth2.UnitLibrary/Cache/OAuth2TokenCacheKey.cs, Extended/Features/OAuth2/Curl.Extension.OAuth2.UnitLibrary/Flows/OAuth2CachedTokenSource.cs, Extended/Features/OAuth2/Curl.Extension.OAuth2.UnitTests/FitnessExt190Tests.cs]
 requirement: none
 created: 2026-12-10
-completed:
+completed: 2026-12-10
 ---
 # BL-6661 â€” Fix fitness finding EXT-190: the OAuth2 token cache key leaves out the grant type, so a device-flow run silently uses a client-credentials token and the reverse
 
@@ -42,10 +42,10 @@ The `touches` above are the review's "Likely location" files (checked to exist) 
 
 ## Acceptance criteria
 
-- [ ] step 2 posts to `/device`, then `/token` with the device-code grant, and sends `Bearer AT-DEVICE-777`; the reverse order sends `AT-SECRET-123`; repeating step 1 still hits the cache.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Extended/Features/OAuth2/Curl.Extension.OAuth2.UnitTests/FitnessExt190Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] step 2 posts to `/device`, then `/token` with the device-code grant, and sends `Bearer AT-DEVICE-777`; the reverse order sends `AT-SECRET-123`; repeating step 1 still hits the cache.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Extended/Features/OAuth2/Curl.Extension.OAuth2.UnitTests/FitnessExt190Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
 
@@ -53,3 +53,4 @@ The `touches` above are the review's "Likely location" files (checked to exist) 
 
 - 2026-12-10: Created.
 - 2026-12-10: Backlog -> Doing. Criteria at claim: 32dccf56 fe39c5e2 06ae493a efc6e1b7.
+- 2026-12-10: Doing -> Done. token cache key holds the grant
