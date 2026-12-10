@@ -103,7 +103,7 @@ internal sealed partial class CurlCommandRunner
             ? (string.Empty, string.Empty)
             : (givenUrl, transferUrl);
         Api.Info.TransferInfo info = Running.EasyWriteOutInfo is { } easyInfo && easyInfo.Describes(result)
-            ? easyInfo.Info
+            ? easyInfo.Info with { EffectiveMethod = EasyEffectiveMethodOf(easyInfo.Info, options, transfer, result) }
             : ReportWriteOutInfo(options, transfer, heldTransferUrl, result, connectionId);
         string urlAsCurlHoldsIt = UrlWithUploadFileName(heldGivenUrl, transfer.UploadFile, heldTransferUrl);
         return new(WriteOutUrlCredentials.Strip(debugWriteOut.Apply(info)), result, WriteOutGivenUrl(options, urlAsCurlHoldsIt, heldTransferUrl), transfer.UrlNumber)
@@ -230,6 +230,21 @@ internal sealed partial class CurlCommandRunner
         // curl sets the scheme and the Referer only as it performs a transfer.
         return Running.HasNoConnectionSchemeOrReferer ? reported with { Scheme = null, Referer = null } : reported;
     }
+
+    /// <summary>
+    /// The <c>%{method}</c> of a transfer the easy handle performed: the handle's own answer, except that a failed
+    /// transfer whose report names no method (a connect or resolve that failed before the HTTP handler built its
+    /// request) holds the method its options give, as <see cref="FailedRequestMethodOf" /> says (STD-387).
+    /// </summary>
+    /// <param name="handleInfo">The handle's answers.</param>
+    /// <param name="options">The transfer's option group.</param>
+    /// <param name="transfer">The transfer.</param>
+    /// <param name="result">The transfer's result.</param>
+    /// <returns>The method.</returns>
+    private string EasyEffectiveMethodOf(Api.Info.TransferInfo handleInfo, CommandLineOptions options, UrlTransfer transfer, TransferResult result) =>
+        result.IsSuccess || result.Report?.Method is not null
+            ? handleInfo.EffectiveMethod
+            : FailedRequestMethodOf(options, transfer.UploadFile is not null, result);
 
     /// <summary>
     /// The <c>%{method}</c> of a transfer whose report names none, because it failed before a request was sent:

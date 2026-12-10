@@ -8,7 +8,7 @@ depends-on: []
 touches: [Hosts/Curl/Curl.Console/CurlCommandRunner.WriteOut.cs, Hosts/Curl/Curl.Console.UnitTests/FitnessStd387Tests.cs]
 requirement: none
 created: 2026-12-10
-completed:
+completed: 2026-12-10
 ---
 # BL-6659 â€” Re-fix fitness finding STD-387: %{method} is GET when an upload, POST or HEAD fails to connect; curl reports PUT, POST or HEAD
 
@@ -39,14 +39,16 @@ The `touches` above are the review's "Likely location" files (checked to exist) 
 
 ## Acceptance criteria
 
-- [ ] `curl -s -T f http://127.0.0.1:1/x -w "%{method}/%{exitcode}\n"` prints `PUT/7`; `-d x` prints `POST/7`; `-I` prints `HEAD/7`.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Hosts/Curl/Curl.Console.UnitTests/FitnessStd387Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] `curl -s -T f http://127.0.0.1:1/x -w "%{method}/%{exitcode}\n"` prints `PUT/7`; `-d x` prints `POST/7`; `-I` prints `HEAD/7`.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Hosts/Curl/Curl.Console.UnitTests/FitnessStd387Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+Cause: the console prints -w from the easy handle's answers when the transfer's report is the handle's own, and a connect or resolve failure's report (FailedConnectReport) names no Method, so the engine's TransferInfoFromReport gave GET and BL-6624's FailedRequestMethodOf fallback never ran. Fix: CurlCommandRunner.WriteOutVariables lays EasyEffectiveMethodOf over the handle's info: a failed transfer whose report has no Method takes FailedRequestMethodOf (same rule as BL-6624). Verified with the built curl.exe against 127.0.0.1:1: -T PUT/7, -d POST/7, -F POST/7, -I HEAD/7; -T to a nonexistent host PUT/6. Test: FitnessStd387Tests.RunAsync_ConnectFailureWhoseReportNamesNoMethod_PrintsTheMethodTheOptionsGive (5 cases); FitnessStd391Tests still green; Curl.Console.UnitTests 3731 passed.
 
 ## Log
 
 - 2026-12-10: Created.
 - 2026-12-10: Backlog -> Doing. Criteria at claim: 343596c8 888b834e 06ae493a efc6e1b7.
+- 2026-12-10: Doing -> Done. Easy-handle write-out info now takes the options' method when a failed report names none
