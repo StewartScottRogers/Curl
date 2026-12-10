@@ -433,12 +433,23 @@ internal sealed class Http2StreamConnection(Http2Session session, string scheme,
     /// <param name="fieldsBeforeFailure">The whole fields decoded from the unfinished head.</param>
     internal void TakeUnfinishedHead(Http2ProtocolException error, IReadOnlyList<HeaderField> fieldsBeforeFailure)
     {
+        TakeHeadBeforeFailure(ConnectionErrorOf(error), fieldsBeforeFailure);
+    }
+
+    /// <summary>
+    /// Hands the stream the whole fields of a response head that failed to decode and the failure to report
+    /// after them: curl has written the status line and those fields, not the empty line (BL-6577).
+    /// </summary>
+    /// <param name="failure">The failure the next read reports.</param>
+    /// <param name="fieldsBeforeFailure">The whole fields decoded before the failure.</param>
+    internal void TakeHeadBeforeFailure(HttpTransferException failure, IReadOnlyList<HeaderField> fieldsBeforeFailure)
+    {
         if (!isFinalHeadReceived && Http2ResponseHead.StatusOf(fieldsBeforeFailure) is { } statusCode)
         {
             received.Enqueue(HeadWithoutEmptyLine(statusCode, fieldsBeforeFailure));
         }
 
-        malformedResponseFailure = ConnectionErrorOf(error);
+        malformedResponseFailure = failure;
     }
 
     private async ValueTask StartAsync(ReadOnlyMemory<byte> head, CancellationToken cancellationToken)
@@ -714,23 +725,16 @@ internal sealed class Http2StreamConnection(Http2Session session, string scheme,
 
     /// <summary>
     /// Gives the transfer failure for a connection error: exit 92 for a frame nghttp2 calls
-    /// invalid (a PUSH_PROMISE with push disabled, CGR-142, measured with curl 8.22.0, BL-3912
+    /// invalid (a WINDOW_UPDATE of 0 on a stream, which nghttp2 1.71.0 answers with GOAWAY but curl reports against the stream, BL-6573; a PUSH_PROMISE with push disabled, CGR-142, measured with curl 8.22.0, BL-3912
     /// Notes), else exit 16 saying nghttp2 shut the connection down, as curl 8.23.0 does for every connection error (BL-6514; 8.18.0 worded a flow control or SETTINGS error as a failed receive callback, CGR-272).
     /// </summary>
     private static HttpTransferException ConnectionErrorOf(Http2ProtocolException error) => error switch
     {
+        { InvalidFrame: { Type: Http2FrameType.WindowUpdate } frame } => new(CurlExitCode.Http2Stream, HttpTransferMessages.Http2ProtocolErrorFrameReceived(frame.StreamId, Http2FrameTrace.Describe(frame))),
         { InvalidFrame: { } frame } => new(CurlExitCode.Http2Stream, HttpTransferMessages.Http2PushPromiseReceivedWithPushDisabled(frame.StreamId, frame.Payload.Length, frame.HasFlag(Http2FrameFlags.EndHeaders))),
         { ReceiveError: not Http2ReceiveError.None } => new(CurlExitCode.RecvError, HttpTransferMessages.Http2ReceiveFailed(error.ReceiveError)),
-        _ => new(CurlExitCode.Http2, HttpTransferMessages.Http2ShutsDownConnection(ShutdownErrorCodeOf(error))),
+        _ => new(CurlExitCode.Http2, HttpTransferMessages.Http2ShutsDownConnection(error.ErrorCode)),
     };
-
-    /// <summary>
-    /// Gives the error code nghttp2 shuts the connection down with: PROTOCOL_ERROR for a SETTINGS
-    /// INITIAL_WINDOW_SIZE above 2^31 - 1, which nghttp2 rejects as a library error that maps to it
-    /// (measured by the STD-359 review, BL-6514), else the error's own code.
-    /// </summary>
-    private static Http2ErrorCode ShutdownErrorCodeOf(Http2ProtocolException error) =>
-        error.Message.Contains("SETTINGS_INITIAL_WINDOW_SIZE of ", StringComparison.Ordinal) ? Http2ErrorCode.ProtocolError : error.ErrorCode;
 
     /// <summary>
     /// Tells whether the server refused this stream: reset it with REFUSED_STREAM, or sent a

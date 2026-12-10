@@ -360,7 +360,7 @@ public sealed class RtspProtocolHandlerLibcurlRequestTests
         Assert.AreEqual(0, context.Output.Length);
     }
     [TestMethod]
-    public async Task ExecuteAsync_ToolOptionsReplyBody_IsNotWrittenToTheOutput()
+    public async Task ExecuteAsync_ToolOptionsReplyBody_IsWrittenToTheOutput()
     {
         var server = new ScriptedConnection(Bytes("RTSP/1.0 200 OK\r\nCSeq: 1\r\nContent-Length: 5\r\n\r\nv=0\r\n"));
         TransferContext context = Context();
@@ -371,7 +371,7 @@ public sealed class RtspProtocolHandlerLibcurlRequestTests
         Diagnostics.ActResult(result);
         Assert.AreEqual(CurlExitCode.Ok, result.ExitCode);
         Assert.AreEqual(5, result.BytesTransferred);
-        Assert.AreEqual(0, context.Output.Length);
+        Assert.AreEqual(5, context.Output.Length);
     }
 
     [TestMethod]

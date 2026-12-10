@@ -164,7 +164,7 @@ public sealed partial class SshTransportTests
     [DataRow("kex", DisplayName = "KexAlgorithms curve25519-sha256 against the Windows preset, measured")]
     [DataRow("cipher", DisplayName = "Ciphers aes256-gcm@openssh.com against the Windows preset, measured")]
     [DataRow("mac", DisplayName = "MACs umac-64@openssh.com, measured")]
-    [DataRow("hostkey", DisplayName = "HostKeyAlgorithms ssh-ed25519 against the Windows preset, measured")]
+    [DataRow("hostkey", DisplayName = "HostKeyAlgorithms ecdsa-sha2-nistp256 against the Windows preset, which WinCNG lacks")]
     public async Task NegotiateAlgorithmsAsync_NoSharedAlgorithm_FailsWithExit2AndMinus5AsMeasured(string list)
     {
         SshKexInit server = SshServerScript.OpenSshKexInit(kexInit => list switch
@@ -172,7 +172,7 @@ public sealed partial class SshTransportTests
             "kex" => kexInit with { KeyExchange = ["curve25519-sha256", "ext-info-s", "kex-strict-s-v00@openssh.com"] },
             "cipher" => kexInit with { CipherClientToServer = ["aes256-gcm@openssh.com"], CipherServerToClient = ["aes256-gcm@openssh.com"] },
             "mac" => kexInit with { MacClientToServer = ["umac-64@openssh.com"], MacServerToClient = ["umac-64@openssh.com"], CipherClientToServer = ["aes128-ctr"], CipherServerToClient = ["aes128-ctr"] },
-            _ => kexInit with { ServerHostKey = ["ssh-ed25519"] },
+            _ => kexInit with { ServerHostKey = ["ecdsa-sha2-nistp256"] },
         });
         byte[] serverBytes = new SshServerScript().Line("SSH-2.0-OpenSSH_9.7").KexInit(server).Bytes;
 

@@ -180,7 +180,7 @@ public sealed class FitnessStd326Tests
         }
 
         public override byte[] SignData(byte[] data, HashAlgorithmName hashAlgorithm) =>
-            key.SignData(data, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
+            key.SignData(data, signatureAlgorithm == Md5WithRsa ? HashAlgorithmName.MD5 : HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
 
         protected override PublicKey BuildPublicKey() => PublicKey.CreateFromSubjectPublicKeyInfo(key.ExportSubjectPublicKeyInfo(), out _);
     }

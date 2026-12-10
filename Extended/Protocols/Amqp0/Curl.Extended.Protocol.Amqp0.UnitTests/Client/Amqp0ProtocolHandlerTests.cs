@@ -52,7 +52,7 @@ public sealed class Amqp0ProtocolHandlerTests
     public async Task ExecuteAsync_Body_PublishesToDefaultExchangeSplitAtFrameMax()
     {
         byte[] body = [.. Enumerable.Repeat((byte)'x', 5000)];
-        ScriptedAmqp0Connection connection = new([.. Handshake(channelMax: 0, frameMax: 4096), .. Closes()]);
+        ScriptedAmqp0Connection connection = new([.. Handshake(channelMax: 0, frameMax: 4096), .. Confirmed(), .. Closes()]);
         TransferContext context = new()
         {
             Url = CurlUrl.Parse("amqp://broker/%2Fprod/jobs"),
@@ -67,7 +67,7 @@ public sealed class Amqp0ProtocolHandlerTests
         CollectionAssert.AreEqual("\0user\0pw"u8.ToArray(), ((Amqp0ConnectionStartOk)Method(connection.Writes[1])).Response);
         Assert.AreEqual(new Amqp0ConnectionTuneOk(2047, 4096, 0), Method(connection.Writes[2]));
         Assert.AreEqual(new Amqp0ConnectionOpen("/prod"), Method(connection.Writes[3]));
-        List<Amqp0Frame> published = Frames(connection.Writes[6]);
+        List<Amqp0Frame> published = Frames(connection.Writes[7]);
         Assert.HasCount(4, published);
         Assert.AreEqual(new Amqp0BasicPublish(string.Empty, "jobs"), Amqp0MethodReader.Read(published[0]));
         Assert.AreEqual(5000UL, Amqp0ContentHeader.Read(published[1].Payload).BodySize);
@@ -84,7 +84,7 @@ public sealed class Amqp0ProtocolHandlerTests
             .. Frame(new Amqp0BasicReturn(312, "NO_ROUTE", string.Empty, "q"), 1),
             .. Amqp0Content.ToFrames(1, 60, Amqp0BasicProperties.None, "hi"u8.ToArray(), 4096).SelectMany(frame => frame.ToBytes()),
         ];
-        ScriptedAmqp0Connection connection = new([.. Handshake(0, 0), .. returned, .. Closes()]);
+        ScriptedAmqp0Connection connection = new([.. Handshake(0, 0), .. Frame(new Amqp0ConfirmSelectOk(), 1), .. returned, .. Frame(new Amqp0BasicAck(1, false), 1), .. Closes()]);
         MemoryStream output = new();
         TransferContext context = new() { Url = CurlUrl.Parse("amqp://broker/v/q"), Output = output, PostData = "hi"u8.ToArray() };
 
@@ -92,20 +92,20 @@ public sealed class Amqp0ProtocolHandlerTests
 
         Assert.AreEqual(CurlExitCode.Ok, result.ExitCode);
         Assert.AreEqual(0L, output.Length);
-        Assert.AreEqual(new Amqp0ChannelClose(200, "Goodbye", 0, 0), Method(connection.Writes[7], 1));
-        Assert.AreEqual(new Amqp0ConnectionClose(200, "Goodbye", 0, 0), Method(connection.Writes[8]));
+        Assert.AreEqual(new Amqp0ChannelClose(200, "Goodbye", 0, 0), Method(connection.Writes[8], 1));
+        Assert.AreEqual(new Amqp0ConnectionClose(200, "Goodbye", 0, 0), Method(connection.Writes[9]));
     }
 
     [TestMethod]
     public async Task ExecuteAsync_ChannelFlowBeforeDeclareOk_IsAnsweredWithFlowOkAndPublishes()
     {
-        ScriptedAmqp0Connection connection = new([.. Opened(), .. Frame(new Amqp0ChannelFlow(true), 1), .. Frame(new Amqp0QueueDeclareOk("q", 0, 0), 1), .. Closes()]);
+        ScriptedAmqp0Connection connection = new([.. Opened(), .. Frame(new Amqp0ChannelFlow(true), 1), .. Frame(new Amqp0QueueDeclareOk("q", 0, 0), 1), .. Confirmed(), .. Closes()]);
 
         TransferResult result = await PublishAsync(connection);
 
         Assert.AreEqual(CurlExitCode.Ok, result.ExitCode);
         Assert.AreEqual(new Amqp0ChannelFlowOk(true), Method(connection.Writes[6], 1));
-        Assert.AreEqual(new Amqp0BasicPublish(string.Empty, "q"), Amqp0MethodReader.Read(Frames(connection.Writes[7])[0]));
+        Assert.AreEqual(new Amqp0BasicPublish(string.Empty, "q"), Amqp0MethodReader.Read(Frames(connection.Writes[8])[0]));
     }
 
     [TestMethod]
@@ -114,7 +114,7 @@ public sealed class Amqp0ProtocolHandlerTests
         ScriptedAmqp0Connection connection = new(
         [
             .. Opened(), .. Frame(new Amqp0ChannelFlow(false), 1), .. Frame(new Amqp0QueueDeclareOk("q", 0, 0), 1),
-            .. Frame(new Amqp0ChannelFlow(true), 1), .. Closes(),
+            .. Frame(new Amqp0ChannelFlow(true), 1), .. Confirmed(), .. Closes(),
         ]);
 
         TransferResult result = await PublishAsync(connection);
@@ -122,7 +122,7 @@ public sealed class Amqp0ProtocolHandlerTests
         Assert.AreEqual(CurlExitCode.Ok, result.ExitCode);
         Assert.AreEqual(new Amqp0ChannelFlowOk(false), Method(connection.Writes[6], 1));
         Assert.AreEqual(new Amqp0ChannelFlowOk(true), Method(connection.Writes[7], 1));
-        Assert.AreEqual(new Amqp0BasicPublish(string.Empty, "q"), Amqp0MethodReader.Read(Frames(connection.Writes[8])[0]));
+        Assert.AreEqual(new Amqp0BasicPublish(string.Empty, "q"), Amqp0MethodReader.Read(Frames(connection.Writes[9])[0]));
     }
 
     [TestMethod]
@@ -383,14 +383,14 @@ public sealed class Amqp0ProtocolHandlerTests
     [TestMethod]
     public async Task ExecuteAsync_ExistingQueue_DeclaresPassivelyOnceAndPublishes()
     {
-        ScriptedAmqp0Connection connection = new([.. Handshake(0, 0), .. Closes()]);
+        ScriptedAmqp0Connection connection = new([.. Handshake(0, 0), .. Confirmed(), .. Closes()]);
 
         TransferResult result = await PublishAsync(connection);
 
         Assert.AreEqual(CurlExitCode.Ok, result.ExitCode);
         Assert.IsTrue(((Amqp0QueueDeclare)Method(connection.Writes[5], 1)).Passive);
         Assert.AreEqual(1, connection.Writes.Skip(1).Count(write => Frames(write).Any(frame => frame.Type == Amqp0FrameType.Method && Amqp0MethodReader.Read(frame) is Amqp0QueueDeclare)));
-        Assert.AreEqual(new Amqp0BasicPublish(string.Empty, "q"), Amqp0MethodReader.Read(Frames(connection.Writes[6])[0]));
+        Assert.AreEqual(new Amqp0BasicPublish(string.Empty, "q"), Amqp0MethodReader.Read(Frames(connection.Writes[7])[0]));
     }
 
     [TestMethod]
@@ -399,7 +399,7 @@ public sealed class Amqp0ProtocolHandlerTests
         ScriptedAmqp0Connection connection = new(
         [
             .. Opened(), .. Frame(new Amqp0ChannelClose(404, "NOT_FOUND", 0, 0), 1), .. Frame(new Amqp0ChannelOpenOk(), 1),
-            .. Frame(new Amqp0QueueDeclareOk("q", 0, 0), 1), .. Closes(),
+            .. Frame(new Amqp0QueueDeclareOk("q", 0, 0), 1), .. Confirmed(), .. Closes(),
         ]);
 
         TransferResult result = await PublishAsync(connection);
@@ -411,7 +411,7 @@ public sealed class Amqp0ProtocolHandlerTests
         var durable = (Amqp0QueueDeclare)Method(connection.Writes[8], 1);
         Assert.IsFalse(durable.Passive);
         Assert.IsTrue(durable.Durable);
-        Assert.AreEqual(new Amqp0BasicPublish(string.Empty, "q"), Amqp0MethodReader.Read(Frames(connection.Writes[9])[0]));
+        Assert.AreEqual(new Amqp0BasicPublish(string.Empty, "q"), Amqp0MethodReader.Read(Frames(connection.Writes[10])[0]));
     }
 
     [TestMethod]
@@ -475,6 +475,9 @@ public sealed class Amqp0ProtocolHandlerTests
     private static ValueTask<TransferResult> PublishAsync(ScriptedAmqp0Connection connection) =>
         new Amqp0ProtocolHandler(new ScriptedAmqp0Connector(ConnectResult.Connected(connection)))
             .ExecuteAsync(new TransferContext { Url = CurlUrl.Parse("amqp://broker/v/q"), Output = new MemoryStream(), PostData = "hi"u8.ToArray() });
+
+    /// <summary>The broker putting the channel in confirm mode and acknowledging the one message published.</summary>
+    private static byte[] Confirmed() => [.. Frame(new Amqp0ConfirmSelectOk(), 1), .. Frame(new Amqp0BasicAck(1, false), 1)];
 
     private static byte[] Closes() => [.. Frame(new Amqp0ChannelCloseOk(), 1), .. Frame(new Amqp0ConnectionCloseOk())];
 

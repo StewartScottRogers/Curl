@@ -94,10 +94,10 @@ public sealed class ImapProtocolHandlerResponseTests
         ImapRun run = await RunAsync(Greeting + "* CAPABILITY IMAP4rev1\0\r\nA001 OK done\r\n");
 
         Diagnostics.Diff("sent", Capability, run.Sent);
-        Diagnostics.Assert("result", TransferResult.Failure(CurlExitCode.WeirdServerReply, "Nul byte in server response line"), run.Result);
+        Diagnostics.Assert("result", TransferResult.Failure(CurlExitCode.WeirdServerReply, "NUL byte in server response line"), run.Result);
         Assert.AreEqual(Capability, run.Sent);
         Assert.AreEqual(
-            TransferResult.Failure(CurlExitCode.WeirdServerReply, "Nul byte in server response line"),
+            TransferResult.Failure(CurlExitCode.WeirdServerReply, "NUL byte in server response line"),
             run.Result);
     }
 

@@ -40,12 +40,16 @@ public static class HttpCacheExtension
     }
 
     // What the option group authenticates with beyond the request itself: the options that make other hooks add
-    // credentials, and the TLS client certificates (ADR-1541).
-    private static string? CredentialMaterialOf(ExtensionOptionValues values) =>
-        (CredentialSupplyingOptions.MaterialOf(values), ClientCertificateIdentity.MaterialOf(values.ClientCertificates)) switch
-        {
-            (null, var certificates) => certificates,
-            (var options, null) => options,
-            (var options, var certificates) => options + "\n" + certificates,
-        };
+    // credentials, the TLS client certificates (ADR-1541) and how far it trusts the server and the proxy (ADR-1567).
+    private static string? CredentialMaterialOf(ExtensionOptionValues values)
+    {
+        string?[] material =
+        [
+            CredentialSupplyingOptions.MaterialOf(values),
+            ClientCertificateIdentity.MaterialOf(values.ClientCertificates),
+            TlsTrustIdentity.MaterialOf(values.TlsTrust),
+        ];
+        var present = material.OfType<string>().ToArray();
+        return present.Length == 0 ? null : string.Join('\n', present);
+    }
 }

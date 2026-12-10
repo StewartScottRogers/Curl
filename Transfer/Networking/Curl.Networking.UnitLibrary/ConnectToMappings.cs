@@ -137,7 +137,7 @@ public sealed class ConnectToMappings
         return mappedHost.Length == 0
             || string.Equals(AsciiLower(entry), AsciiLower(requested), StringComparison.Ordinal)
             || (!(windowsIdnKeepsNonAsciiCase && (HasNonAsciiUpperCase(entry) || HasNonAsciiUpperCase(requested)))
-                && string.Equals(IdnForm(entry), IdnForm(requested), StringComparison.OrdinalIgnoreCase));
+                && string.Equals(IdnFormWhenAlsoUnicode(entry, requested), IdnForm(requested), StringComparison.OrdinalIgnoreCase));
     }
 
     private static string AsciiLower(string host) =>
@@ -150,6 +150,11 @@ public sealed class ConnectToMappings
     // curl 8.23.0: an entry for the Unicode name and one for its xn-- form both match the URL's host).
     private static string IdnForm(string host) =>
         !Ascii.IsValid(host) && CurlUrl.TryParse("http://" + host + "/", pathAsIs: false, out var url) ? url.IdnHost : host;
+
+    // curl compares the entry as written (STD-379): a Unicode entry never matches a URL typed in punycode,
+    // while a punycode entry matches the Unicode URL through the URL's own punycode form.
+    private static string IdnFormWhenAlsoUnicode(string entry, string requested) =>
+        Ascii.IsValid(requested) ? entry : IdnForm(entry);
 
     private static bool PortMatches(string mappedPort, int port) =>
         mappedPort.Length == 0 || ParseLeadingPort(mappedPort) == port;

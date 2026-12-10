@@ -18,7 +18,7 @@ namespace Curl.Original.Protocol.Gopher;
 /// <para>
 /// The path is read from <see cref="CurlUrl.OriginalString" />, as its command-line bytes
 /// (<see cref="GopherCommandLineText" />: UTF-8 on every platform), and its
-/// dot segments are removed here, counting only literal dots, so the two characters
+/// dot segments are removed here, counting a dot written literally or as <c>%2e</c> (either case), so the two characters
 /// removed are the two written after the authority. Under <c>--path-as-is</c> the dot
 /// segments are kept, as curl keeps them (CGR-105).
 /// </para>
@@ -96,7 +96,7 @@ internal static class GopherSelector
 
     /// <summary>
     /// Removes the <c>.</c> and <c>..</c> segments from a path as RFC 3986 section 5.2.4
-    /// does. Only literal dots count; <c>%2e</c> is left for the decoder.
+    /// does. A dot written as <c>%2e</c> (either case) counts as a literal one, as in curl 8.23.0 (STD-368).
     /// </summary>
     /// <param name="path">The path, empty or starting with <c>/</c>.</param>
     /// <returns>The path without dot segments, starting with <c>/</c>.</returns>
@@ -121,20 +121,29 @@ internal static class GopherSelector
     /// <param name="segment">The next segment.</param>
     private static void ApplySegment(List<string> kept, string segment)
     {
-        if (segment == "..")
+        if (IsDoubleDot(segment))
         {
             if (kept.Count > 0)
             {
                 kept.RemoveAt(kept.Count - 1);
             }
         }
-        else if (segment != ".")
+        else if (!IsSingleDot(segment))
         {
             kept.Add(segment);
         }
     }
 
-    private static bool IsDotSegment(string segment) => segment is "." or "..";
+    private static bool IsDotSegment(string segment) => IsSingleDot(segment) || IsDoubleDot(segment);
+
+    private static bool IsSingleDot(string segment) =>
+        segment.Equals(".", StringComparison.Ordinal) || segment.Equals("%2e", StringComparison.OrdinalIgnoreCase);
+
+    private static bool IsDoubleDot(string segment) =>
+        segment.Equals("..", StringComparison.Ordinal)
+        || segment.Equals(".%2e", StringComparison.OrdinalIgnoreCase)
+        || segment.Equals("%2e.", StringComparison.OrdinalIgnoreCase)
+        || segment.Equals("%2e%2e", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
     /// Decodes each <c>%</c> followed by two hexadecimal digits into its byte and copies

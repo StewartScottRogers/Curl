@@ -406,6 +406,28 @@ public sealed partial class HttpProtocolHandlerTests
     }
 
     /// <summary>
+    /// A body chunked for its unknown length, sent at once because <c>Expect:</c> is off, that cannot be sent again, drawing a 401
+    /// from an HTTP/1.1 server: only an HTTP/1.0 answer lets the chunked resend fail with exit 25, so
+    /// here the 401 is the result and nothing is retried.
+    /// </summary>
+    [TestMethod]
+    public async Task ExecuteAsync_Http11ChallengeToAnUnseekableBodyOfUnknownLength_ReturnsThe401()
+    {
+        TurnTakingConnection connection = new(65536, ChallengeHead + "nope", OkHead + "ok");
+        ScriptedAuthenticator authenticator = new(null, DigestValue);
+        MemoryStream output = new();
+        TransferContext context = AuthContext(output, null, new HttpRequestOptions { Body = new StreamBody(new UnseekableStream("hello"u8.ToArray()), null, "application/octet-stream"), Headers = ["Expect:"] });
+        Diagnostics.Arrange("url, body", $"{AuthUrl}, an unseekable stream body of unknown length, an HTTP/1.1 challenge");
+
+        TransferResult result = await new HttpProtocolHandler(QueueConnector.For(connection), authenticator).ExecuteAsync(context);
+
+        WriteResult(result);
+        Diagnostics.Assert("exit code", CurlExitCode.Ok, result.ExitCode);
+        Assert.AreEqual(CurlExitCode.Ok, result.ExitCode);
+        Assert.AreEqual("nope", Latin1(output.ToArray()));
+    }
+
+    /// <summary>
     /// A body chunked for its unknown length, as stdin's is, drawing a 401 from an HTTP/1.0
     /// server: curl 8.21.0 says it needs to rewind the upload, closes the HTTP/1.0 connection,
     /// connects again for the answer, which goes out as HTTP/1.0 and cannot carry the body, and

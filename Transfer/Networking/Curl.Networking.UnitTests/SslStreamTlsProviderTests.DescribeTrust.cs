@@ -38,6 +38,24 @@ public sealed partial class SslStreamTlsProviderTests
         Assert.AreEqual(expected, trust.HasCipherList);
     }
 
+    // curl's ossl_init_ssl applies --ciphers below a TLS 1.3 minimum and --tls13-ciphers up to a TLS 1.3 maximum (STD-372).
+    [TestMethod]
+    [DataRow(TlsVersion.SystemDefault, TlsVersion.SystemDefault, "A", "B", "A", "B")]
+    [DataRow(TlsVersion.Tls12, TlsVersion.Tls12, "A", "B", "A", null)]
+    [DataRow(TlsVersion.Tls13, TlsVersion.SystemDefault, "A", "B", null, "B")]
+    [DataRow(TlsVersion.Tls12, TlsVersion.Tls13, null, null, null, null)]
+    public void DescribeTrust_CipherLists_AreAppliedAsCurlAppliesThem(TlsVersion minimum, TlsVersion maximum, string? ciphers, string? tls13Ciphers, string? expectedCipherSelection, string? expectedTls13Selection)
+    {
+        Diagnostics.Arrange("range", $"{minimum}..{maximum}");
+
+        var trust = SslStreamTlsProvider.DescribeTrust(new TlsClientOptions(MinimumVersion: minimum, MaximumVersion: maximum, Ciphers: ciphers, Tls13Ciphers: tls13Ciphers), "localhost");
+
+        Diagnostics.Act("cipher selection", trust.CipherSelection);
+        Diagnostics.Act("TLS 1.3 cipher selection", trust.Tls13CipherSelection);
+        Assert.AreEqual(expectedCipherSelection, trust.CipherSelection);
+        Assert.AreEqual(expectedTls13Selection, trust.Tls13CipherSelection);
+    }
+
     [TestMethod]
     [DataRow(true)]
     [DataRow(false)]

@@ -165,6 +165,27 @@ public sealed class ConnectResult
     }
 
     /// <summary>
+    /// Gets how many times a proxy that closed its connection after a <c>407</c> had the connector
+    /// dial again ("Connect me again please"), each of which curl 8.23.0 counts in
+    /// <c>%{num_connects}</c> besides the connection that opened the tunnel (measured, STD-377);
+    /// <c>0</c> when no dial was repeated and for a failed connect.
+    /// </summary>
+    public int ReconnectCount { get; private set; }
+
+    /// <summary>
+    /// Returns a copy of this result with <see cref="ReconnectCount" /> set to
+    /// <paramref name="reconnectCount" />, every other property as it is.
+    /// </summary>
+    /// <param name="reconnectCount">How many dials the connector repeated after a closed <c>407</c>.</param>
+    /// <returns>The copy.</returns>
+    public ConnectResult WithReconnectCount(int reconnectCount)
+    {
+        var copy = (ConnectResult)MemberwiseClone();
+        copy.ReconnectCount = reconnectCount;
+        return copy;
+    }
+
+    /// <summary>
     /// Gets the DER encoding of every certificate the server sent in the TLS handshake,
     /// its own certificate first and the rest in the order sent, the source of
     /// <c>%{certs}</c> and <c>%{num_certs}</c> (ADR-0054); empty for a connection without

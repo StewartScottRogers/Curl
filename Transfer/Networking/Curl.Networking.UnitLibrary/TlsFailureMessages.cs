@@ -33,7 +33,7 @@ internal static class TlsFailureMessages
 
     /// <summary>
     /// The Schannel build's exit 60 message for a chain that ends in an untrusted root, which
-    /// <see cref="SchannelFailureEcho" /> also reports under <c>-v</c> (BL-1323).
+    /// <see cref="TlsFailureEcho" /> also reports under <c>-v</c> (BL-1323).
     /// </summary>
     internal const string SchannelUntrustedRoot =
         "schannel: SEC_E_UNTRUSTED_ROOT (0x80090325) - The certificate chain was issued by an authority that is not trusted.";
@@ -89,6 +89,11 @@ internal static class TlsFailureMessages
     /// </summary>
     internal const string SchannelInvalidToken =
         "schannel: next InitializeSecurityContext failed: SEC_E_INVALID_TOKEN (0x80090308) - The token supplied to the function is invalid";
+
+    // What curl 8.23.0 Schannel reports for a record with a TLS content type and a major version above 3
+    // (measured against a mock server, STD-370).
+    private const string SchannelInvalidParameter =
+        "schannel: next InitializeSecurityContext failed: SEC_E_INVALID_PARAMETER (0x8009035d) - One or more of the parameters passed to the function was invalid.";
 
     // How SslStream words a first record that is no TLS record, in the message of the exception chain.
     private const string MalformedFrameNamed = "Cannot determine the frame size or a corrupted frame was received.";
@@ -350,7 +355,7 @@ internal static class TlsFailureMessages
     /// for a reason other than verification (ADR-0140, "Failures and text"; ADR-0987): the
     /// server closing, or an alert the client sent under a ceiling of TLS 1.0 or 1.1, is
     /// <c>failed to receive handshake</c>; an alert received under that ceiling is
-    /// <c>SEC_E_ILLEGAL_MESSAGE</c>'s line when the range offered both TLS 1.0 and TLS 1.1
+    /// <c>SEC_E_ILLEGAL_MESSAGE</c>'s line when the range offered both TLS 1.0 and TLS 1.1 (and any fatal alert received when the range starts at TLS 1.0 and reaches 1.2 or above, STD-371)
     /// and <c>SEC_E_UNSUPPORTED_FUNCTION</c>'s when it offered one of them (measured against
     /// curl 8.22.0 and <c>openssl s_server</c>); a record that is no TLS record is <c>SEC_E_INVALID_TOKEN</c>; any other
     /// alert the server sent is the status Schannel returns for it (<see cref="SchannelReceivedAlertStatuses" />,
@@ -364,10 +369,10 @@ internal static class TlsFailureMessages
     {
         if (failure.ReceivedMalformedRecord)
         {
-            return SchannelInvalidToken;
+            return failure.ReceivedRecordVersionAboveTls ? SchannelInvalidParameter : SchannelInvalidToken;
         }
 
-        if (failure.Origin == TlsHandshakeFailureOrigin.TransportClosed)
+        if (failure.ReceivedUnacceptableRecord || failure.Origin == TlsHandshakeFailureOrigin.TransportClosed)
         {
             return SchannelHandshakeNotReceived;
         }
@@ -381,15 +386,19 @@ internal static class TlsFailureMessages
     private static string SchannelHandBuiltAlertFailure(TlsHandshakeFailure failure, TlsVersion minimumVersion, TlsVersion maximumVersion) =>
         maximumVersion is TlsVersion.Tls10 or TlsVersion.Tls11
             ? SchannelAlertBelowTls12(failure.Origin, minimumVersion, maximumVersion)
-            : failure.Origin == TlsHandshakeFailureOrigin.AlertReceived ? SchannelReceivedAlertFailure(failure)
+            : failure.Origin == TlsHandshakeFailureOrigin.AlertReceived ? SchannelReceivedAlertFailure(failure, minimumVersion)
             : SchannelFatalAlertReceived;
 
     // What Schannel returns for an alert the server sent: a warning is named apart from a fatal alert, and
-    // a fatal alert with no status of its own is SEC_E_ILLEGAL_MESSAGE (STD-331).
-    private static string SchannelReceivedAlertFailure(TlsHandshakeFailure failure) =>
+    // a fatal alert with no status of its own is SEC_E_ILLEGAL_MESSAGE (STD-331). A range that starts at
+    // TLS 1.0 (with a ceiling of 1.2 or above, which the caller has checked) makes every fatal alert
+    // SEC_E_ILLEGAL_MESSAGE (STD-371, measured with curl 8.23.0 for alerts 70 and 48).
+    private static string SchannelReceivedAlertFailure(TlsHandshakeFailure failure, TlsVersion minimumVersion) =>
         failure.ServerAlertWasWarning
             ? SchannelReceivedAlertStatuses.WarningAlertLine(failure.Alert) ?? SchannelHandshakeNotReceived
-            : SchannelReceivedAlertStatuses.FatalAlertLine(failure.Alert) ?? SchannelFatalAlertReceived;
+            : minimumVersion == TlsVersion.Tls10
+                ? SchannelFatalAlertReceived
+                : SchannelReceivedAlertStatuses.FatalAlertLine(failure.Alert) ?? SchannelFatalAlertReceived;
 
     /// <summary>
     /// The exit code of the Schannel build's failed hand-built handshake: a certificate the server's alert
@@ -608,7 +617,7 @@ internal static class TlsFailureMessages
 
         if (IsMalformedFrame(exception))
         {
-            return SchannelInvalidToken;
+            return exception is ServerRecordVersionAboveTlsException ? SchannelInvalidParameter : SchannelInvalidToken;
         }
 
         var securityStatus = FindInnerException<Win32Exception>(exception);
@@ -1191,8 +1200,8 @@ internal static class TlsFailureMessages
     private static string DescribeTarget(string host) => ToIpAddressFamily(host) switch
     {
         null => "hostname",
-        AddressFamily.InterNetworkV6 => "ipv6 address",
-        _ => "ipv4 address",
+        AddressFamily.InterNetworkV6 => "IPv6 address",
+        _ => "IPv4 address",
     };
 
     private static X509SubjectAlternativeNameExtension? FindAlternativeNames(X509Certificate2 certificate) =>
@@ -1215,7 +1224,7 @@ internal static class TlsFailureMessages
             : $"Recv failure: {socketErrorTexts.GetValueOrDefault(socketError.SocketErrorCode, socketError.Message)}";
     }
 
-    private static bool IsMalformedFrame(Exception exception) =>
+    internal static bool IsMalformedFrame(Exception exception) =>
         exception.Message.Contains(MalformedFrameNamed, StringComparison.Ordinal)
         || (exception.InnerException is { } inner && IsMalformedFrame(inner));
 

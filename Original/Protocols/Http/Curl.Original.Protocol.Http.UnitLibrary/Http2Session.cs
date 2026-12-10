@@ -592,7 +592,7 @@ internal sealed class Http2Session : IHttpStreamSession, IConnectionSession
             LogPeerConnectionFrames(wasSettingsReceived, wasGoAwayReceived);
         }
 
-        await RouteFrameReadAsync(frame, wasSettingsReceived, cancellationToken).ConfigureAwait(false);
+        await RouteFrameReadAsync(frame, wasSettingsReceived, receiver, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>Gives the stream that owns a reset the reader of another stream came across the reset itself.</summary>
@@ -609,7 +609,7 @@ internal sealed class Http2Session : IHttpStreamSession, IConnectionSession
     /// Routes a frame <see cref="ReadAndRouteFrameAsync" /> read: after checking the server's SETTINGS came first,
     /// a PUSH_PROMISE is offered to the push handler and any other frame goes to the stream it belongs to.
     /// </summary>
-    private async ValueTask RouteFrameReadAsync(Http2StreamFrame? frame, bool wasSettingsReceived, CancellationToken cancellationToken)
+    private async ValueTask RouteFrameReadAsync(Http2StreamFrame? frame, bool wasSettingsReceived, Http2StreamConnection? receiver, CancellationToken cancellationToken)
     {
         await RejectUnlessSettingsCameFirstAsync(wasSettingsReceived, cancellationToken).ConfigureAwait(false);
         if (frame is null)
@@ -617,7 +617,16 @@ internal sealed class Http2Session : IHttpStreamSession, IConnectionSession
             return;
         }
 
-        IReadOnlyList<HeaderField>? fields = await DecodeHeaderBlockAsync(frame, cancellationToken).ConfigureAwait(false);
+        IReadOnlyList<HeaderField>? fields;
+        try
+        {
+            fields = await DecodeHeaderBlockAsync(frame, cancellationToken).ConfigureAwait(false);
+        }
+        catch (HttpTransferException failure) when (HandsHeadBeforeFailureToReceiver(frame, failure, receiver))
+        {
+            return;
+        }
+
         if (frame.Type == Http2FrameType.PushPromise)
         {
             await OfferPushAsync(frame, fields!, cancellationToken).ConfigureAwait(false);
@@ -642,6 +651,23 @@ internal sealed class Http2Session : IHttpStreamSession, IConnectionSession
         }
 
         owner.TakeUnfinishedHead(error, decoder.DecodeWholeFields(error.UnfinishedHeaderBlock.Span));
+        return owner == receiver;
+    }
+
+    /// <summary>
+    /// For a HEADERS block that did not decode - a field over nghttp2's 65536-byte limit - gives its
+    /// stream the whole fields before the bad one, as nghttp2 has handed them to curl's callbacks by
+    /// then, so <c>%{http_code}</c> reports the <c>:status</c> (BL-6577), and tells whether that stream is
+    /// <paramref name="receiver" />: its read then returns, and its next read reports the failure after the head.
+    /// </summary>
+    private bool HandsHeadBeforeFailureToReceiver(Http2StreamFrame frame, HttpTransferException failure, Http2StreamConnection? receiver)
+    {
+        if (frame.Type != Http2FrameType.Headers || !openStreams.TryGetValue(frame.StreamId, out Http2StreamConnection? owner))
+        {
+            return false;
+        }
+
+        owner.TakeHeadBeforeFailure(failure, decoder.DecodeWholeFields(frame.Content.Span));
         return owner == receiver;
     }
 

@@ -23,6 +23,9 @@ internal static class Amqp0ClientMessages
     /// <summary>curl's text for a failed send.</summary>
     internal const string SendFailed = "Failed sending data to the peer";
 
+    /// <summary>The text for a publish the broker refused with basic.nack (publisher confirms): the message was not queued.</summary>
+    internal const string PublishRefused = "AMQP broker refused the message (basic.nack): it was not published";
+
     /// <summary>The text for a server that offers no mechanism the client can use, naming the ones it offers.</summary>
     internal static string NoUsableMechanism(string offered) => $"AMQP server offers no mechanism this client can use (it offers \"{offered}\")";
 

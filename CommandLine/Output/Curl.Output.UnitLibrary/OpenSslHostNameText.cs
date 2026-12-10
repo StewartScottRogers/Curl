@@ -83,8 +83,8 @@ internal static class OpenSslHostNameText
     private static string HostKind(IPAddress? address)
     {
         return address is null ? "hostname"
-            : address.AddressFamily == AddressFamily.InterNetwork ? "ipv4 address"
-            : "ipv6 address";
+            : address.AddressFamily == AddressFamily.InterNetwork ? "IPv4 address"
+            : "IPv6 address";
     }
 
     private static string? LastCommonName(X500DistinguishedName subject)

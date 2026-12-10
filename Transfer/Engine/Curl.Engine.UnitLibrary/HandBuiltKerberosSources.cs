@@ -6,8 +6,10 @@ namespace Curl.Engine;
 /// <summary>
 /// Where the hand-built Kerberos route of ADR-0142 finds its inputs: <c>krb5.conf</c> as MIT
 /// finds it (<c>KRB5_CONFIG</c>, else <c>/etc/krb5.conf</c>), the default credential cache
-/// (<c>KRB5CCNAME</c>, else <c>FILE:/tmp/krb5cc_&lt;uid&gt;</c>), written back through the given file
-/// writer when a TGS exchange gets a new service ticket (BL-892), and a KDC client over the
+/// (<c>KRB5CCNAME</c>, else <c>krb5.conf</c>'s <c>default_ccache_name</c>, else
+/// <c>FILE:/tmp/krb5cc_&lt;uid&gt;</c>) - a file, a <c>DIR:</c> collection, a <c>KCM:</c> cache through the
+/// given KCM connector or a <c>KEYRING:</c> cache through the given keyring (BL-6550) - written back through
+/// the given file writer when a TGS exchange gets a new service ticket (BL-892), and a KDC client over the
 /// given SRV lookup, KDC transport and HTTPS KDC proxy transport. Each is read when a Negotiate context first asks,
 /// never at start-up.
 /// </summary>
@@ -19,6 +21,8 @@ namespace Curl.Engine;
 /// <param name="transport">Reaches the KDCs over UDP and TCP.</param>
 /// <param name="proxyTransport">Reaches <c>https://</c> KDCs through their MS-KKDCP proxy (BL-882).</param>
 /// <param name="timeProvider">Gives the time for tickets and authenticators.</param>
+/// <param name="kcm">Reaches the KCM daemon for a <c>KCM:</c> cache; <see langword="null" /> when there is none (BL-6550).</param>
+/// <param name="keyring">Reaches the Linux kernel keyring for a <c>KEYRING:</c> cache; <see langword="null" /> when there is none (BL-6550).</param>
 internal sealed class HandBuiltKerberosSources(
     IKerberosFileReader files,
     IKerberosFileWriter fileWriter,
@@ -27,7 +31,9 @@ internal sealed class HandBuiltKerberosSources(
     IKerberosSrvLookup srvLookup,
     IKerberosKdcTransport transport,
     IKerberosKdcProxyTransport proxyTransport,
-    TimeProvider timeProvider)
+    TimeProvider timeProvider,
+    IKerberosKcmConnector? kcm = null,
+    IKerberosKeyring? keyring = null)
 {
     /// <summary>Reads one of the process's environment variables, as MIT reads <c>KRB5_CONFIG</c> and <c>KRB5CCNAME</c>.</summary>
     /// <param name="name">The variable's name.</param>
@@ -40,7 +46,8 @@ internal sealed class HandBuiltKerberosSources(
 
     /// <summary>Makes the store that finds, reads and writes the default credential cache.</summary>
     /// <returns>The store.</returns>
-    public CredentialCacheStore CreateCredentialCacheStore() => new(files, readEnvironmentVariable, readUserId, fileWriter: fileWriter);
+    public CredentialCacheStore CreateCredentialCacheStore() =>
+        new(files, readEnvironmentVariable, readUserId, kcm, ReadConfiguration(), fileWriter: fileWriter, keyring: keyring);
 
     /// <summary>Makes a KDC client for <paramref name="configuration" />.</summary>
     /// <param name="configuration">The configuration read.</param>

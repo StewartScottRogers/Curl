@@ -151,7 +151,7 @@ public sealed partial class HttpProtocolHandler
                 DownloadSize = body.BytesWritten,
                 DeliveredSize = body.BytesDelivered,
                 HeaderSize = earlier?.HeaderSize ?? connect.ProxyConnectHeaderBytes,
-                ConnectionCount = ConnectionCountSoFar() + (newConnection ? 1 : 0),
+                ConnectionCount = ConnectionCountSoFar() + (newConnection ? 1 + connect.ReconnectCount : 0),
                 OsErrno = earlier?.OsErrno ?? 0,
                 RedirectCount = RedirectCount,
                 ResponseHeadersStored = body.HeadersStored,

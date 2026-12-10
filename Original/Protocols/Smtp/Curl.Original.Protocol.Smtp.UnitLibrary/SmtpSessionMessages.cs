@@ -49,7 +49,7 @@ internal static class SmtpSessionMessages
     internal const string AddressHasLineBreak = "Refusing to send email address with a CR or LF";
 
     /// <summary>A reply line held a NUL byte (exit 8, BL-1121).</summary>
-    internal const string NulByteInResponseLine = "Nul byte in server response line";
+    internal const string NulByteInResponseLine = "NUL byte in server response line";
 
     /// <summary>The URL's path decoded to a control character (exit 3).</summary>
     internal const string MalformedUrl = "URL using bad/illegal format or missing URL";

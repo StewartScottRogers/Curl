@@ -137,7 +137,7 @@ internal sealed partial class ManagedEasyTransfer
     /// upload is a <see cref="SeekingCallbackReadStream" />, which a resend rewinds through it (BL-2417).
     /// </summary>
     /// <param name="options">The handle's options.</param>
-    /// <param name="url">The URL to transfer: an <c>http</c> or <c>https</c> one sends <c>CURLOPT_INFILESIZE</c> bytes (<see cref="DeclaredUploadLengthOf" />).</param>
+    /// <param name="url">The URL to transfer: an <c>http</c>, <c>https</c> or <c>scp</c> one sends <c>CURLOPT_INFILESIZE</c> bytes (<see cref="DeclaredUploadLengthOf" />).</param>
     /// <param name="pauseGate">The pause state a read callback's pause waits on, or <see langword="null" /> when the transfer cannot pause.</param>
     /// <returns>The upload stream, or <see langword="null" /> when the transfer uploads nothing.</returns>
     private Stream? UploadOf(EasyOptions options, CurlUrl url, EasyPauseGate? pauseGate) =>
@@ -163,14 +163,14 @@ internal sealed partial class ManagedEasyTransfer
     /// <returns><see langword="true" /> when it is.</returns>
     private static bool IsScheme(CurlUrl url, string scheme) => string.Equals(url.Scheme, scheme, StringComparison.OrdinalIgnoreCase);
 
-    /// <summary>Whether a read-callback upload to <paramref name="url" /> is held to its declared length: <c>http</c>, <c>https</c>, <c>smb</c>, <c>smbs</c>, <c>imap</c> and <c>imaps</c> ones.</summary>
+    /// <summary>Whether a read-callback upload to <paramref name="url" /> is held to its declared length: <c>http</c>, <c>https</c>, <c>smb</c>, <c>smbs</c>, <c>imap</c>, <c>imaps</c> and <c>scp</c> ones (SCP sends the size in its file header, so it needs it up front).</summary>
     /// <param name="url">The URL.</param>
     /// <returns><see langword="true" /> when it is.</returns>
     private static bool HoldsUploadToDeclaredLength(CurlUrl url) =>
         DeclaredLengthSchemes.Contains(url.Scheme);
 
     /// <summary>The schemes whose read-callback upload is held to <c>CURLOPT_INFILESIZE</c>.</summary>
-    private static readonly HashSet<string> DeclaredLengthSchemes = new(["http", "https", "smb", "smbs", "imap", "imaps"], StringComparer.OrdinalIgnoreCase);
+    private static readonly HashSet<string> DeclaredLengthSchemes = new(["http", "https", "smb", "smbs", "imap", "imaps", "scp"], StringComparer.OrdinalIgnoreCase);
 
     /// <summary>
     /// The read callback's upload stream: one the seek callback rewinds when one is set, else one the ioctl callback rewinds (BL-2607), carrying the trailer

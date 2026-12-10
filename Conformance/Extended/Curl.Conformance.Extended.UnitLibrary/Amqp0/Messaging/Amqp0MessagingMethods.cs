@@ -36,8 +36,16 @@ public static class Amqp0MessagingMethods
         return table.With(BasicClassId, 40, async (broker, method, token) =>
         {
             await broker.ReplyAsync(method.Channel, BasicClassId, 50, new Amqp0ArgumentWriter().Short(replyCode).ShortString(replyText).ShortString(string.Empty).ShortString("q"), token).ConfigureAwait(false);
-            return await broker.SendAsync(Amqp0BrokerContent.Encode(method.Channel, "hi"u8.ToArray(), 4088, method.Channel), token).ConfigureAwait(false);
+            await broker.SendAsync(Amqp0BrokerContent.Encode(method.Channel, "hi"u8.ToArray(), 4088, method.Channel), token).ConfigureAwait(false);
+            return await broker.AckPublishAsync(method.Channel, token).ConfigureAwait(false);
         });
+    }
+
+    /// <summary>Answers basic.publish with basic.nack for delivery tag 1: the broker refuses the message, as RabbitMQ does for a queue with overflow reject-publish.</summary>
+    public static Amqp0MethodTable WithNackOnPublish(this Amqp0MethodTable table)
+    {
+        ArgumentNullException.ThrowIfNull(table);
+        return table.With(BasicClassId, 40, (broker, method, token) => broker.ReplyAsync(method.Channel, BasicClassId, 120, new Amqp0ArgumentWriter().LongLong(1).Octet(0), token));
     }
 
     /// <summary>Answers queue.declare with channel.close (<paramref name="replyCode"/>, <paramref name="replyText"/>, naming queue.declare) and takes the client's close-ok.</summary>

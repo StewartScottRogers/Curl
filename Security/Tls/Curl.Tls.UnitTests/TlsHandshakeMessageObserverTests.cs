@@ -68,6 +68,60 @@ public sealed class TlsHandshakeMessageObserverTests
         AssertObserved(expected, observed);
     }
 
+    // STD-372: OpenSSL's message callback also traces an alert the server sends, as its two bytes.
+    [TestMethod]
+    public async Task Tls12ConnectAsync_ServerSendsFatalAlert_ReportsTheAlertAfterTheClientHello()
+    {
+        List<ObservedMessage> observed = [];
+        Diagnostics.Arrange("server", "fatal handshake_failure alert (2, 40) after the ClientHello");
+        (Task<Tls12ConnectResult> pending, Tls12RecordTestServer server, _) = Tls12PipeDriver.Start(settings: Tls12PipeDriver.DefaultSettings with { HandshakeMessageObserver = Record(observed) });
+        await server.AnswerClientHelloAsync();
+        await server.SendAsync(TlsContentType.Alert, [2, 40]);
+
+        Tls12ConnectResult result = await pending;
+
+        Assert.AreEqual(TlsAlertDescription.HandshakeFailure, result.Failure!.Alert);
+        AssertAlertObservedLast(observed, "Write Handshake 1");
+    }
+
+    [TestMethod]
+    public async Task Tls13ConnectAsync_ServerSendsFatalAlert_ReportsTheAlertAfterTheClientHello()
+    {
+        List<ObservedMessage> observed = [];
+        Diagnostics.Arrange("server", "plaintext fatal handshake_failure alert (2, 40) after the ClientHello");
+        (Task<Tls13ConnectResult> pending, Tls13RecordTestServer server, _) = Tls13PipeDriver.Start(settings: Tls13PipeDriver.DefaultSettings with { HandshakeMessageObserver = Record(observed) });
+        await server.ReceiveClientHelloAsync();
+        await server.SendAsync(TlsContentType.Alert, [2, 40]);
+
+        Tls13ConnectResult result = await pending;
+
+        Assert.AreEqual(TlsAlertDescription.HandshakeFailure, result.Failure!.Alert);
+        AssertAlertObservedLast(observed, "Write Handshake 1");
+    }
+
+    [TestMethod]
+    public async Task Tls13ConnectAsync_ServerSendsProtectedAlert_ReportsTheAlertAfterTheServerHello()
+    {
+        List<ObservedMessage> observed = [];
+        Diagnostics.Arrange("server", "ServerHello, then protected fatal internal_error alert (2, 80)");
+        (Task<Tls13ConnectResult> pending, Tls13RecordTestServer server, _) = Tls13PipeDriver.Start(settings: Tls13PipeDriver.DefaultSettings with { HandshakeMessageObserver = Record(observed) });
+        await server.SendServerHelloAsync();
+        await server.SendAsync(TlsContentType.Alert, [2, 80]);
+
+        Tls13ConnectResult result = await pending;
+
+        Assert.AreEqual(TlsAlertDescription.InternalError, result.Failure!.Alert);
+        AssertAlertObservedLast(observed, "Write Handshake 1", "Read Handshake 2");
+        CollectionAssert.AreEqual(new byte[] { 2, 80 }, observed[^1].Bytes);
+    }
+
+    private void AssertAlertObservedLast(List<ObservedMessage> observed, params string[] expectedBefore)
+    {
+        string[] actual = [.. observed.Select(message => message.Describe().Split(" 0x")[0])];
+        Diagnostics.Act("observed", string.Join("; ", actual));
+        CollectionAssert.AreEqual((string[])[.. expectedBefore, "Read Alert 2"], actual);
+    }
+
     private static TlsHandshakeMessageObserver Record(List<ObservedMessage> observed) =>
         (direction, contentType, recordVersion, message) => observed.Add(new ObservedMessage(direction, contentType, recordVersion, message.ToArray()));
 

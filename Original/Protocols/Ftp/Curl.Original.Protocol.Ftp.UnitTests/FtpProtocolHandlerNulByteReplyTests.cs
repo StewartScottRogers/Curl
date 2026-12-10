@@ -7,7 +7,7 @@ namespace Curl.Original.Protocol.Ftp;
 /// <summary>
 /// Pins a control-connection reply line holding a NUL byte against curl 8.21.0 (the Schannel
 /// build), measured with <c>Record-CurlExchange.ps1 -Ftp</c> (BL-1117): exit 8
-/// <c>Nul byte in server response line</c>, the line never reported to <c>-v</c>, and no
+/// <c>NUL byte in server response line</c>, the line never reported to <c>-v</c>, and no
 /// <c>QUIT</c>. Bytes on the data connection are not reply lines, so a NUL there is data.
 /// </summary>
 [TestClass]
@@ -18,7 +18,7 @@ public sealed class FtpProtocolHandlerNulByteReplyTests
     private const string Url = "ftp://127.0.0.1:18321/file.txt";
 
     private static readonly TransferResult NulByteFailure =
-        TransferResult.Failure(CurlExitCode.WeirdServerReply, "Nul byte in server response line");
+        TransferResult.Failure(CurlExitCode.WeirdServerReply, "NUL byte in server response line");
 
     [TestMethod]
     public async Task ExecuteAsync_NulByteInTheGreeting_FailsWithExit8AndReportsNothing()

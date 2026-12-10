@@ -16,6 +16,9 @@ internal sealed class QueuedGcsConnector(params string[] responses) : IConnector
 
     public List<ConnectTarget> Targets { get; } = [];
 
+    /// <summary>Gets or sets what each connection throws once its response is read, such as a missing <c>close_notify</c>.</summary>
+    public IOException? FailureAtEnd { get; set; }
+
     /// <summary>Gives a <c>200 OK</c> response with <paramref name="body"/> and its <c>Content-Length</c>.</summary>
     public static string Ok(string body) =>
         $"HTTP/1.1 200 OK\r\nContent-Length: {Encoding.UTF8.GetByteCount(body)}\r\n\r\n{body}";
@@ -29,7 +32,7 @@ internal sealed class QueuedGcsConnector(params string[] responses) : IConnector
             return ValueTask.FromResult(ConnectResult.Refused("Failed to connect to emulator port 4443"));
         }
 
-        RecordedConnection connection = new(response);
+        RecordedConnection connection = new(response, failureAtEnd: FailureAtEnd);
         Connections.Add(connection);
         return ValueTask.FromResult(ConnectResult.Connected(connection));
     }

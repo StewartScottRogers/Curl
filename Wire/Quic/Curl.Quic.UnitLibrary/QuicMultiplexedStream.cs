@@ -57,15 +57,23 @@ internal sealed class QuicMultiplexedStream(QuicConnection connection, QuicStrea
         }
     }
 
-    // Bytes, or zero at the end; a reset throws; null while nothing has arrived.
+    // Bytes, or zero at the end; a reset throws once the bytes delivered before it are read (STD-384); null while nothing has arrived.
     private int? TryRead(Span<byte> destination)
+    {
+        var read = stream.Read(destination);
+        if (read == 0)
+        {
+            ThrowIfPeerReset();
+        }
+
+        return read > 0 || stream.IsReadComplete || destination.IsEmpty ? read : null;
+    }
+
+    private void ThrowIfPeerReset()
     {
         if (stream.PeerResetErrorCode is { } errorCode)
         {
             throw new MultiplexedStreamResetException((long)errorCode, $"The server reset QUIC stream {stream.Id} with application error {errorCode}.");
         }
-
-        var read = stream.Read(destination);
-        return read > 0 || stream.IsReadComplete || destination.IsEmpty ? read : null;
     }
 }

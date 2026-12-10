@@ -97,9 +97,16 @@ public sealed partial class HttpProtocolHandler
 
         /// <summary>
         /// Gets a value indicating whether the request is being sent again on a fresh connection
-        /// because a pooled one died before its response, which happens at most once.
+        /// because a pooled one died before its response.
         /// </summary>
         public bool SentOnFreshConnection { get; init; }
+
+        /// <summary>
+        /// Gets how many times the request has been sent again on a fresh connection because a
+        /// reused one died before its response; libcurl gives up after
+        /// <see cref="MaximumConnectionDeathResends" /> (STD-366).
+        /// </summary>
+        public int ConnectionDeathResends { get; private set; }
 
         /// <summary>
         /// Gets how many times the request has been sent again on a new connection because the
@@ -328,7 +335,12 @@ public sealed partial class HttpProtocolHandler
         /// Makes the same request, marked as sent again on a fresh connection.
         /// </summary>
         /// <returns>The resent request's plan.</returns>
-        public HttpRequestPlan OnFreshConnection() => With(Framing, Authorization, sentOnFreshConnection: true, RedirectsFollowed, AuthorizationAnswersChallenge);
+        public HttpRequestPlan OnFreshConnection()
+        {
+            HttpRequestPlan resend = With(Framing, Authorization, sentOnFreshConnection: true, RedirectsFollowed, AuthorizationAnswersChallenge);
+            resend.ConnectionDeathResends = ConnectionDeathResends + 1;
+            return resend;
+        }
 
         /// <summary>
         /// Makes the same request with <paramref name="authorization" /> as its <c>Authorization</c>
@@ -497,6 +509,7 @@ public sealed partial class HttpProtocolHandler
                 ProxyNtlmType3WentOut = SendsNothingAfterNtlmType3(ProxyNtlmType3WentOut, ProxyAuthorization, proxyAuthorization),
                 AuthorizationFailure = authorizationFailure ?? AuthorizationFailure,
                 StreamRefusedRetries = StreamRefusedRetries,
+                ConnectionDeathResends = ConnectionDeathResends,
                 DowngradedToHttp11 = DowngradedToHttp11,
                 HoldsDigestNonce = HoldsDigestNonce,
                 RereadsUrl = RereadsUrl,

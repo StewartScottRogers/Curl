@@ -4,11 +4,13 @@ namespace Curl.Protocol.Abstractions;
 
 /// <summary>
 /// Maps a host name that is not ASCII as IDNA (UTS #46, non-transitional, Unicode 15.1) does before
-/// it is converted to punycode, as libidn2 2.3.8 does for curl 8.22.0: every character the IDNA
+/// it is converted to punycode, as libidn2 2.3.8 does for curl 8.22.0 on Linux and macOS, and as WinIDN does for curl 8.23.0 on Windows: every character the IDNA
 /// mapping table maps (including <c>disallowed_STD3_mapped</c>, refused only in a label that stays
 /// outside ASCII, ADR-1000) is replaced by its mapping, ignored characters are dropped, and the result is put in
 /// Normalization Form C (canonical decomposition, canonical reordering and composition, Hangul
-/// included). <c>ß</c> and final sigma (deviations) and disallowed characters stay as they are.
+/// included). Disallowed characters stay as they are, and so do <c>ß</c> and final sigma (the deviations)
+/// with libidn2 (non-transitional); on Windows WinIDN maps them transitionally, to <c>ss</c> and <c>σ</c>, so a
+/// different host is contacted (STD-367, ADR-1570).
 /// Curl runs with invariant globalization, where <see cref="System.Globalization.IdnMapping" /> and
 /// <see cref="string.Normalize()" /> map nothing, so the mapping is done here from
 /// <see cref="CurlUrlHostNameMappingTable" /> (ADR-0816, ADR-0980).
@@ -45,6 +47,8 @@ internal static class CurlUrlHostNameMapping
 
     private const int HangulSyllableCount = HangulLeadingCount * HangulVowelSyllables;
 
+    private static readonly Dictionary<int, string> TransitionalDeviationMappings = new() { [0xDF] = "ss", [0x3C2] = "σ" };
+
     private static readonly Dictionary<int, string> Mappings = ReadMappings();
 
     private static readonly Dictionary<int, int> CombiningClasses = ReadCombiningClasses();
@@ -53,33 +57,50 @@ internal static class CurlUrlHostNameMapping
 
     private static readonly Dictionary<long, int> Compositions = ReadDecompositions();
 
-    /// <summary>Maps <paramref name="name" /> as UTS #46 does; see the class summary.</summary>
-    public static string Map(string name)
+    /// <summary>Maps <paramref name="name" /> as UTS #46 does on this platform; see the class summary.</summary>
+    public static string Map(string name) => Map(name, OperatingSystem.IsWindows());
+
+    /// <summary>
+    /// Maps <paramref name="name" /> as UTS #46 does; with <paramref name="transitional" /> the deviation
+    /// characters <c>ß</c> and final sigma become <c>ss</c> and <c>σ</c>, as WinIDN maps them.
+    /// </summary>
+    public static string Map(string name, bool transitional)
     {
         var mapped = new StringBuilder(name.Length);
         var mappingsOutsideStd3Rules = new List<int>();
         foreach (Rune character in name.EnumerateRunes())
         {
-            if (character.IsBmp && CharactersMappedToNothing.Contains((char)character.Value))
-            {
-                continue;
-            }
-
-            if (Mappings.TryGetValue(character.Value, out string? mapping))
-            {
-                AddIfOutsideStd3Rules(mappingsOutsideStd3Rules, mapping, mapped.Length);
-                mapped.Append(mapping);
-            }
-            else
-            {
-                mapped.Append(character.ToString());
-            }
+            AppendMapped(mapped, mappingsOutsideStd3Rules, character, transitional);
         }
 
         RefuseMappingsOutsideStd3RulesInLabelsNotAscii(mapped, mappingsOutsideStd3Rules);
 
         return Compose(Decompose(mapped.ToString()));
     }
+
+    private static void AppendMapped(StringBuilder mapped, List<int> mappingsOutsideStd3Rules, Rune character, bool transitional)
+    {
+        if (transitional && TransitionalDeviationMappings.TryGetValue(character.Value, out string? deviation))
+        {
+            mapped.Append(deviation);
+        }
+        else if (IsMappedToNothing(character))
+        {
+            return;
+        }
+        else if (Mappings.TryGetValue(character.Value, out string? mapping))
+        {
+            AddIfOutsideStd3Rules(mappingsOutsideStd3Rules, mapping, mapped.Length);
+            mapped.Append(mapping);
+        }
+        else
+        {
+            mapped.Append(character.ToString());
+        }
+    }
+
+    private static bool IsMappedToNothing(Rune character) =>
+        character.IsBmp && CharactersMappedToNothing.Contains((char)character.Value);
 
     /// <summary>
     /// Records that the mapping appended at <paramref name="index" /> holds an ASCII character other

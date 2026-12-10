@@ -109,9 +109,10 @@ public sealed class ProxySelector(Func<string, string?> readEnvironmentVariable)
 
     /// <summary>
     /// Returns the URL's host as curl compares it with an exemption list: an IPv6 address
-    /// loses its brackets (<see cref="CurlUrl.Host" /> never carries the zone).
+    /// loses its brackets (<see cref="CurlUrl.Host" /> never carries the zone), and a name that is not ASCII is
+    /// its punycode form (<see cref="CurlUrl.IdnHost" />), the form curl matches (BL-6551, STD-365).
     /// </summary>
-    private static string HostName(CurlUrl url) => url.Host.StartsWith('[') ? url.Host[1..^1] : url.Host;
+    private static string HostName(CurlUrl url) => url.Host.StartsWith('[') ? url.Host[1..^1] : url.IdnHost;
 
     /// <summary>
     /// The host an exemption list is matched against: the URL's host, except for the cloud-storage schemes, whose

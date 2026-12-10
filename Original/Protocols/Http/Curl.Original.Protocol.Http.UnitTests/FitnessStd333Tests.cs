@@ -14,7 +14,7 @@ namespace Curl.Original.Protocol.Http;
 /// <c>close instead of sending unknown amount of more bytes</c> and the whole body goes out on the
 /// second, measured with <c>Record-CurlExchange.ps1 -RespondAfterBodyBytes 0 -Connections 2</c>
 /// (BL-6487 Notes): <c>[200 2 2000253 0]</c>. A stdin body that has been read before the 401 is
-/// still not resent (ADR-0034).
+/// the case of <see cref="FitnessStd382Tests" /> (ADR-1579).
 /// </summary>
 [TestClass]
 public sealed class FitnessStd333Tests
@@ -59,23 +59,6 @@ public sealed class FitnessStd333Tests
         Assert.AreEqual(ChunkedUploadSize, result.Report.UploadSize);
         Assert.Contains("* close instead of sending unknown amount of more bytes", events.Events.Select(line => line.TrimEnd('\r', '\n')));
         Assert.DoesNotContain("* Need to rewind upload for next request", events.Events.Select(line => line.TrimEnd('\r', '\n')));
-    }
-
-    [TestMethod]
-    public async Task ExecuteAsync_AnyAuth401AfterAStdinUploadWasRead_IsTheResultWithoutARetry()
-    {
-        UnrewindableStream stdin = new("hello"u8.ToArray());
-        TurnTakingConnection challenged = new(65536, Challenge);
-        QueueConnector connector = QueueConnector.For(challenged);
-        RecordingTransferEvents events = new();
-
-        TransferResult result = await RunAsync(stdin, connector, events, "Expect:");
-
-        Diagnostics.Assert("exit, code, connects, stdin read", "Ok, 401, 1, True", $"{result.ExitCode}, {result.Report?.ResponseCode}, {connector.Targets.Count}, {stdin.HasBeenRead}");
-        Assert.AreEqual(CurlExitCode.Ok, result.ExitCode, result.ErrorMessage);
-        Assert.AreEqual(401, result.Report!.ResponseCode);
-        Assert.HasCount(1, connector.Targets);
-        Assert.IsTrue(stdin.HasBeenRead);
     }
 
     private async Task<TransferResult> RunAsync(UnrewindableStream stdin, QueueConnector connector, RecordingTransferEvents events, params string[] headers)

@@ -783,7 +783,35 @@ public static class CommandLineParser
     }
 
     /// <summary>Reports whether a file or a directory exists at <paramref name="path"/>, as curl's check does.</summary>
-    private static bool PathExistsOnDisk(string path) => Path.Exists(path);
+    private static bool PathExistsOnDisk(string path) => PathExistsFollowingLinks(path, FinalLinkTargetOnDisk);
+
+    /// <summary>The final target of the symbolic link at <paramref name="path"/>, or <see langword="null"/> when it is not a link.</summary>
+    public static FileSystemInfo? FinalLinkTargetOnDisk(string path) => new FileInfo(path).ResolveLinkTarget(returnFinalTarget: true);
+
+    /// <summary>
+    /// Reports whether <paramref name="path"/> exists as <c>stat()</c> sees it: a symbolic link counts only when the
+    /// path it finally leads to exists, so a dangling link or a link loop does not (<c>--cacert</c> naming one is
+    /// "does not exist", as in curl).
+    /// </summary>
+    /// <param name="path">The path to look for.</param>
+    /// <param name="resolveFinalLinkTarget">Gives the final target of a link, or <see langword="null"/> for a path that is not one.</param>
+    public static bool PathExistsFollowingLinks(string path, Func<string, FileSystemInfo?> resolveFinalLinkTarget)
+    {
+        if (!Path.Exists(path))
+        {
+            return false;
+        }
+
+        try
+        {
+            FileSystemInfo? finalTarget = resolveFinalLinkTarget(path);
+            return finalTarget is null || Path.Exists(finalTarget.FullName);
+        }
+        catch (IOException)
+        {
+            return false;
+        }
+    }
 
     /// <summary>
     /// Walks the arguments in order, remembers whether <c>--</c> has ended option parsing, and

@@ -4,7 +4,7 @@ using Curl.Conformance.Extended.Harness;
 
 namespace Curl.Conformance.Extended.UnitTests.CurlSurface.Transfer.Storage;
 
-/// <summary>curl's generic transfer options (BL-4615) for <c>abfs://</c> against the reference DFS endpoint, with a bearer token and the full host; each check is <see cref="StorageTransferChecks" />'s.</summary>
+/// <summary>curl's generic transfer options (BL-4615) for plain-HTTP <c>abfs://</c> (ADR-1591) against the reference DFS endpoint, with a bearer token and the full host; each check is <see cref="StorageTransferChecks" />'s.</summary>
 [TestClass]
 [DoNotParallelize]
 public sealed class AbfsTransferCases
@@ -22,7 +22,8 @@ public sealed class AbfsTransferCases
             endpoint.CreateFileSystem("fs");
             endpoint.StoreFile("fs", "hello.txt", "hello, storage\n"u8.ToArray());
             return endpoint;
-        });
+        },
+        PlainHttp: true);
 
     [TestMethod]
     [SpecRequirement("CurlSurface:Verbose-Abfs-1")]

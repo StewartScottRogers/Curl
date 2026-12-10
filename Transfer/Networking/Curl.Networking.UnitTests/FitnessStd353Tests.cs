@@ -31,7 +31,7 @@ public sealed class FitnessStd353Tests
     [OSCondition(OperatingSystems.Windows)]
     public void Map_OnWindowsWithLowerCaseUnicodeEntry_StillMatches()
     {
-        var destination = new ConnectToMappings(["bücher.example:80:127.0.0.1:9"]).Map(PunycodeHost, 80);
+        var destination = new ConnectToMappings(["bücher.example:80:127.0.0.1:9"]).Map("bücher.example", 80);
 
         Assert.IsTrue(destination.IsMapped);
         Assert.AreEqual("127.0.0.1", destination.Host);
@@ -49,7 +49,7 @@ public sealed class FitnessStd353Tests
     public void HostMatchesOn_OnWindowsWithTheTextAsTyped_MatchesInAsciiCase()
     {
         Assert.IsTrue(ConnectToMappings.HostMatchesOn("BÜCHER.EXAMPLE", "BÜCHER.example", windowsIdnKeepsNonAsciiCase: true));
-        Assert.IsTrue(ConnectToMappings.HostMatchesOn("bücher.example", PunycodeHost, windowsIdnKeepsNonAsciiCase: true));
+        Assert.IsTrue(ConnectToMappings.HostMatchesOn("bücher.example", "bücher.example", windowsIdnKeepsNonAsciiCase: true));
         Assert.IsTrue(ConnectToMappings.HostMatchesOn("XN--BCHER-KVA.example", "bücher.example", windowsIdnKeepsNonAsciiCase: true));
         Assert.IsTrue(ConnectToMappings.HostMatchesOn(string.Empty, "anything", windowsIdnKeepsNonAsciiCase: true));
     }
@@ -57,6 +57,6 @@ public sealed class FitnessStd353Tests
     [TestMethod]
     public void HostMatchesOn_OffWindows_FoldsNonAsciiCaseThroughIdna()
     {
-        Assert.IsTrue(ConnectToMappings.HostMatchesOn("BÜCHER.example", PunycodeHost, windowsIdnKeepsNonAsciiCase: false));
+        Assert.IsTrue(ConnectToMappings.HostMatchesOn("BÜCHER.example", "bücher.example", windowsIdnKeepsNonAsciiCase: false));
     }
 }

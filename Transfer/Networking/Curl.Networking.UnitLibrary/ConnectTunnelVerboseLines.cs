@@ -36,12 +36,6 @@ internal static class ConnectTunnelVerboseLines
     /// </summary>
     internal const string AllocateConnectBuffer = "allocate connect buffer";
 
-    /// <summary>
-    /// The line curl writes after a non-<c>2xx</c> reply's <c>Transfer-Encoding</c> line that
-    /// names <c>chunked</c> (measured, BL-1144 Notes).
-    /// </summary>
-    internal const string RespondedChunked = "CONNECT responded chunked";
-
     /// <summary>The line curl writes after a <c>407</c>'s head, before it discards the chunked body (BL-1144 Notes).</summary>
     internal const string IgnoreChunkedBody = "Ignore chunked response-body";
 
@@ -197,10 +191,6 @@ internal static class ConnectTunnelVerboseLines
         {
             ReportIgnoredField(events, line, ignoredFieldLine);
         }
-        else if (IsChunkedTransferEncoding(line))
-        {
-            events.ReportInfo(RespondedChunked);
-        }
 
         if (refusedScheme is not null)
         {
@@ -220,15 +210,6 @@ internal static class ConnectTunnelVerboseLines
                 events.ReportInfo($"Ignoring {field}{ignoredFieldLine}");
             }
         }
-    }
-
-    // A "Transfer-Encoding:" line, the name compared without regard to case, whose value names chunked.
-    private static bool IsChunkedTransferEncoding(ReadOnlySpan<byte> line)
-    {
-        var text = Encoding.Latin1.GetString(line);
-        const string name = "Transfer-Encoding:";
-        return text.StartsWith(name, StringComparison.OrdinalIgnoreCase)
-            && HttpProxyTunnel.HasToken(text[name.Length..].TrimEnd('\r', '\n'), "chunked");
     }
 
     /// <summary>

@@ -13,7 +13,7 @@ Namespace `Curl.Kerberos`. It reads MIT's credential cache (version 4) and keyta
 BL-688, ADR-0158). `CredentialCacheStore` also reads a `DIR:` collection's cache (the
 one its `primary` file names, or `DIR::/dir/tktN` directly) and a `KCM:` cache from the
 KCM daemon through the injected `IKerberosKcmConnector`, speaking MIT `cc_kcm.c`'s
-protocol (`KerberosKcmClient`, `KcmCredentialCacheReader`; BL-789), and takes the
+protocol (`KerberosKcmClient`, `KcmCredentialCacheReader`; BL-789) and a `KEYRING:` cache from the Linux kernel keyring through the injected `IKerberosKeyring`, laid out as MIT `cc_keyring.c` lays it out (`KeyringCredentialCacheReader`; BL-6550, ADR-1578), and takes the
 default cache name from `krb5.conf`'s `default_ccache_name` when `KRB5CCNAME` is unset;
 `KeytabStore` likewise takes `default_keytab_name` when `KRB5_KTNAME` is unset, and both
 expand MIT's Unix `%{token}` parameters (`%{uid}`, `%{euid}`, `%{USERID}`, `%{username}`,

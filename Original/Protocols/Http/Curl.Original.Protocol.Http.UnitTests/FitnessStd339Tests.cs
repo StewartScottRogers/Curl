@@ -10,8 +10,9 @@ namespace Curl.Original.Protocol.Http;
 /// <summary>
 /// Pins fitness finding STD-339 (BL-6493): with nghttp2 1.71.0, curl 8.23.0 resets the stream for a response
 /// header it rejects or a body that does not add up to its <c>content-length</c> and exits 92 with
-/// the text of the first message nghttp2 or curl logs; a WINDOW_UPDATE of 0 stays a connection error, which
-/// ends in GOAWAY and exit 16 (nghttp2 <c>session_on_connection_window_update_received</c>).
+/// the text of the first message nghttp2 or curl logs; a WINDOW_UPDATE of 0 on the connection ends in GOAWAY and exit 16
+/// (nghttp2 <c>session_on_connection_window_update_received</c>); on a stream (BL-6573) nghttp2 1.71.0 also sends GOAWAY
+/// (<c>session_on_window_update_received</c>), but curl reports the invalid frame against the stream: exit 92.
 /// </summary>
 [TestClass]
 public sealed class FitnessStd339Tests
@@ -87,6 +88,20 @@ public sealed class FitnessStd339Tests
         Assert.AreEqual(CurlExitCode.Http2, result.ExitCode);
         Assert.AreEqual("nghttp2 shuts down connection with error 1: PROTOCOL_ERROR", result.ErrorMessage);
         StringAssert.Contains(written, "000008070000000000" + "00000000" + "00000001", "GOAWAY PROTOCOL_ERROR");
+    }
+
+    [TestMethod]
+    public async Task ExecuteAsync_StreamWindowUpdateOfZero_ExitsNinetyTwoWithTheInvalidFrameText()
+    {
+        Http2Frame windowUpdate = Http2FrameFactory.CreateWindowUpdate(1, 0);
+        Diagnostics.Arrange("server", "WINDOW_UPDATE on stream 1 with increment 0");
+
+        (TransferResult result, string written) = await RunAsync(windowUpdate);
+
+        Diagnostics.Act("exit code, message", $"{result.ExitCode}, {result.ErrorMessage}");
+        Assert.AreEqual(CurlExitCode.Http2Stream, result.ExitCode);
+        Assert.AreEqual("[HTTP2] [1] received invalid frame: FRAME[WINDOW_UPDATE, incr=0], error -505: Protocol error", result.ErrorMessage);
+        StringAssert.Contains(written, "000008070000000000" + "00000000" + "00000001", "nghttp2 still shuts the connection down with GOAWAY PROTOCOL_ERROR");
     }
 
     private static Http2Frame Headers(HeaderField[] fields) =>

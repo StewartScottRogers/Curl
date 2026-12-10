@@ -23,6 +23,7 @@ namespace Curl.Console;
 /// and not a <c>-J</c> one.
 /// </param>
 /// <param name="lastNumberedName">The highest number <c>--no-clobber</c> tries (<see cref="NoClobberLimit" />); <see cref="NoClobberFileName.LastNumber" />, the default.</param>
+/// <param name="refusesEscapedByteNames">Whether a name holding an escaped byte is refused without a warning, as on Windows, where argument bytes are never escaped; <see langword="false" />, the default.</param>
 /// <param name="openUnderRawBytes">
 /// Opens a name holding an argument byte that is not valid UTF-8 under its raw bytes
 /// (<see cref="IOutputPaths.OpenUnderRawBytes" />); <see langword="null" />, the default, opens every
@@ -57,7 +58,7 @@ namespace Curl.Console;
 /// curl's <c>fwrite</c> does (BL-1675).
 /// </para>
 /// </remarks>
-internal sealed class DeferredOutputFileStream(IFileSystem fileSystem, string path, FileWriteMode writeMode, bool? clobber = null, Func<byte[], FileWriteMode, UnixFileMode, FileOpenResult>? openUnderRawBytes = null, int lastNumberedName = NoClobberFileName.LastNumber) : Stream
+internal sealed class DeferredOutputFileStream(IFileSystem fileSystem, string path, FileWriteMode writeMode, bool? clobber = null, Func<byte[], FileWriteMode, UnixFileMode, FileOpenResult>? openUnderRawBytes = null, int lastNumberedName = NoClobberFileName.LastNumber, bool refusesEscapedByteNames = false) : Stream
 {
     /// <summary>
     /// The mode a newly created <c>-o</c> file receives on a POSIX system, before the umask:
@@ -488,6 +489,11 @@ internal sealed class DeferredOutputFileStream(IFileSystem fileSystem, string pa
     /// An empty name fails as curl's <c>fopen("")</c> does, with <c>No such file or directory</c>,
     /// without asking the file system.
     /// </para>
+    /// <para>
+    /// On Windows a name holding a byte that is not valid UTF-8 cannot become a wide-character name, so
+    /// it fails the same way, with no warning and no file, as curl 8.23.0's does (STD-381, ADR-1574).
+    /// Linux and macOS open the raw bytes.
+    /// </para>
     /// </remarks>
     internal async ValueTask<bool> TryOpenUnderNameAsync(string newPath, int headerLineLength, CancellationToken cancellationToken)
     {
@@ -498,6 +504,13 @@ internal sealed class DeferredOutputFileStream(IFileSystem fileSystem, string pa
         if (newPath.Length == 0)
         {
             FailOpen(OutputFileOpenWarning.For(newPath, FileAccessStatus.NotFound), headerLineLength);
+
+            return false;
+        }
+
+        if (refusesEscapedByteNames && RawByteFileName.HoldsEscapedByte(newPath))
+        {
+            FailOpen(null, headerLineLength);
 
             return false;
         }

@@ -74,4 +74,19 @@ public sealed record TlsTrustEvent
     /// version negotiated is less secure than TLS 1.3 (BL-4993).
     /// </summary>
     public bool HasCipherList { get; init; }
+
+    /// <summary>
+    /// Gets the <c>--ciphers</c> list curl's OpenSSL build applies, verbatim, which it words as
+    /// <c>Cipher selection: &lt;list&gt;</c> before the trust lines; <see langword="null" /> when
+    /// none was given or when TLS 1.3 is the lowest version offered, where curl applies none
+    /// (<c>ossl_init_ssl</c>, STD-372).
+    /// </summary>
+    public string? CipherSelection { get; init; }
+
+    /// <summary>
+    /// Gets the <c>--tls13-ciphers</c> list curl's OpenSSL build applies, verbatim, which it words
+    /// as <c>TLS 1.3 cipher selection: &lt;list&gt;</c> after <see cref="CipherSelection" />;
+    /// <see langword="null" /> when none was given or when the highest version offered is below TLS 1.3.
+    /// </summary>
+    public string? Tls13CipherSelection { get; init; }
 }

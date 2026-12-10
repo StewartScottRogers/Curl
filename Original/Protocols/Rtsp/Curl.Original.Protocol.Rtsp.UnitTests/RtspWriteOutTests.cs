@@ -12,7 +12,7 @@ namespace Curl.Original.Protocol.Rtsp;
 public sealed class RtspWriteOutTests
 {
     [TestMethod]
-    public async Task ExecuteAsync_DiscardedBody_ReportsZeroSizeDownloadAndContentType()
+    public async Task ExecuteAsync_ReadBody_ReportsItsSizeDownloadAndContentType()
     {
         var connection = new ScriptedConnection(Encoding.Latin1.GetBytes("RTSP/1.0 200 OK\r\nCSeq: 1\r\nContent-Length: 10\r\nContent-Type: text/plain\r\n\r\n0123456789"));
         var handler = new RtspProtocolHandler(new RecordingConnector(ConnectResult.Connected(connection)), new RecordingAuthenticator());
@@ -20,7 +20,7 @@ public sealed class RtspWriteOutTests
         TransferResult result = await handler.ExecuteAsync(new TransferContext { Url = CurlUrl.Parse("rtsp://127.0.0.1:47951/media"), Output = new MemoryStream() });
 
         Assert.AreEqual(CurlExitCode.Ok, result.ExitCode);
-        Assert.AreEqual(0L, result.Report!.DownloadSize);
+        Assert.AreEqual(10L, result.Report!.DownloadSize);
         Assert.AreEqual("text/plain", result.Report.ContentType);
     }
 

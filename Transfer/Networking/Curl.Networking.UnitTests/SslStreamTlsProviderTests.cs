@@ -468,11 +468,11 @@ public sealed partial class SslStreamTlsProviderTests
 
     // curl 8.21.0 Schannel -v, --tlsv1.3 against a TLS 1.2-only server, exit 35: failf writes
     // the text as an info line after the ALPN offer, before "closing connection #0" (measured
-    // 2026-10-03, BL-1324); the OpenSSL build's lines are BL-1178's and gain nothing here.
+    // 2026-10-03, BL-1324); the OpenSSL build echoes its exit 35 text too (STD-372, BL-6559).
     [TestMethod]
     [DataRow(SchannelBuild, 1)]
-    [DataRow(OpenSslBuild, 0)]
-    public async Task AuthenticateAsClientAsync_WhenTheServerClosesMidHandshake_EchoesTheFailureOnlyInTheSchannelBuild(
+    [DataRow(OpenSslBuild, 1)]
+    public async Task AuthenticateAsClientAsync_WhenTheServerClosesMidHandshake_EchoesTheFailureOnceInBothBuilds(
         bool matchesSchannelBuild,
         int expectedEchoes)
     {

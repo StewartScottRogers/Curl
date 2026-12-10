@@ -50,7 +50,7 @@ public sealed class SshKexInitTests
     }
 
     [TestMethod]
-    public void ToPayload_WindowsPreset_IsAsLongAsTheMeasuredKexInit()
+    public void ToPayload_WindowsPreset_IsAsLongAsTheMeasuredKexInitPlusTheEd25519HostKeys()
     {
         SshKexInit kexInit = SshKexInit.ForClient(SshAlgorithmPreferences.WindowsReference, EverythingImplemented, new RepeatingRandomSource(0));
 
@@ -61,10 +61,10 @@ public sealed class SshKexInitTests
 
         diagnostics.Act("message", SshAuthenticationDiagnostics.MessageName(payload));
         diagnostics.Bytes("payload", payload);
-        diagnostics.Assert("payload length", 1072, payload.Length);
+        diagnostics.Assert("payload length", 1117, payload.Length);
         diagnostics.Assert("message number", 20, payload[0]);
         diagnostics.Diff("last five bytes", new byte[] { 0, 0, 0, 0, 0 }, payload[^5..]);
-        Assert.AreEqual(1072, payload.Length, "the reference build's KEXINIT payload measured 1072 bytes");
+        Assert.AreEqual(1117, payload.Length, "the reference build's KEXINIT payload measured 1072 bytes, plus the 45 of ',ssh-ed25519,ssh-ed25519-cert-v01@openssh.com' (ADR-1589)");
         Assert.AreEqual((byte)20, payload[0]);
         CollectionAssert.AreEqual(new byte[] { 0, 0, 0, 0, 0 }, payload[^5..], "first_kex_packet_follows false, reserved 0");
     }

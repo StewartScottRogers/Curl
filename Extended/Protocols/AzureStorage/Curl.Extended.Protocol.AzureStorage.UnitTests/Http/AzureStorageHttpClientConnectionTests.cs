@@ -81,12 +81,12 @@ public sealed class AzureStorageHttpClientConnectionTests
     }
 
     [TestMethod]
-    public async Task SendAsync_ContentLengthBodyCutShort_FailsClosedEarly()
+    public async Task SendAsync_ContentLengthBodyCutShort_FailsBodyShort()
     {
         // RFC 9112 §8: a message whose Content-Length is not received in full is incomplete.
         var response = await SendAsync("HTTP/1.1 200 OK\r\nContent-Length: 10\r\n\r\nhello");
 
-        await AssertFailureAsync(AzureStorageHttpFailure.ClosedEarly, () => ReadToEndAsync(response.Body));
+        await AssertFailureAsync(AzureStorageHttpFailure.BodyShort, () => ReadToEndAsync(response.Body));
     }
 
     [TestMethod]

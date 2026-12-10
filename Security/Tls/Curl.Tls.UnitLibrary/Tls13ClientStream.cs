@@ -80,6 +80,29 @@ public sealed class Tls13ClientStream : Stream
         return count;
     }
 
+    /// <summary>
+    /// Takes in the next record when the plaintext of the last one is all read, so a <c>close_notify</c>
+    /// already received from the transport is known before the next read (STD-343). The next read returns
+    /// what the record carried; a failure it raised is thrown by that read, not here.
+    /// </summary>
+    /// <param name="cancellationToken">Cancels the read.</param>
+    /// <returns>A task that completes when the record is taken in or there was nothing to take.</returns>
+    public async Task ReadAheadAsync(CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            ThrowIfUnusable();
+            if (pendingOffset == pending.Length && !endOfStream)
+            {
+                await ReceiveRecordAsync(cancellationToken).ConfigureAwait(false);
+            }
+        }
+        catch (TlsAlertException)
+        {
+            // failure is kept, and the next read throws it.
+        }
+    }
+
     /// <inheritdoc />
     public override Task<int> ReadAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken) =>
         ReadAsync(buffer.AsMemory(offset, count), cancellationToken).AsTask();

@@ -27,7 +27,7 @@ internal sealed class AzureDataLakeOperations(AzureStorageClient client, int blo
         return upload switch
         {
             null when namesDirectory => ListAsync(endpoint, fileSystem, path.TrimEnd('/'), output),
-            null => client.ExchangeAsync("GET", endpoint, [], null, response => client.CopyAsync(response.Body, output)),
+            null => client.ExchangeAsync("GET", endpoint, [], null, response => client.CopyAsync(response, output)),
             _ when namesDirectory => throw new AzureStorageTransferException(CurlExitCode.UrlMalformat, "An Azure Storage upload needs a file name in the URL"),
             { } bytes => UploadAsync(endpoint, bytes),
         };

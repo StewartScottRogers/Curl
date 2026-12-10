@@ -1,6 +1,6 @@
 # ADR-1105: az:// and abfs:// URLs download, upload in blocks and list, with a SAS or an Entra ID token
 
-- Status: Accepted
+- Status: Accepted; its "abfs is TLS" decision is superseded by ADR-1591
 - Date: 2026-10-29
 - Task: BL-4126
 - Decided by Claude under Stewart's delegation.
@@ -19,8 +19,8 @@ the Azure Blob Storage REST API and the Azure Data Lake Storage Gen2 REST API at
   `curl --ai-help extensions`. No new option: `--oauth2-bearer` or `AZURE_STORAGE_BEARER_TOKEN` sends an
   Entra ID token as `Authorization: Bearer`, else `AZURE_STORAGE_SAS_TOKEN` is appended to the query,
   else the request is anonymous.
-- Every request goes over HTTPS to port 443 of the mapped host, one request per connection, as the S3
-  extension does (ADR-1090). `abfs` is TLS as well as `abfss`: the services refuse plain HTTP by default.
+- Every request goes over HTTPS to port 443 of the mapped host (`abfs` is plain HTTP on port 80 from ADR-1591), one request per connection, as the S3
+  extension does (ADR-1090). ~~`abfs` is TLS as well as `abfss`~~: superseded by ADR-1591, which makes `abfs` plain HTTP as Hadoop's ABFS driver does.
 - `az://account/container/blob`: Get Blob downloads; `-T` sends Put Blob (`x-ms-blob-type: BlockBlob`)
   below 8 MiB, else Put Block per 8 MiB block (IDs the Base64 of a six-digit index, so all have one length)
   then Put Block List of `Latest` entries; an empty blob name or one ending in `/` sends List Blobs with

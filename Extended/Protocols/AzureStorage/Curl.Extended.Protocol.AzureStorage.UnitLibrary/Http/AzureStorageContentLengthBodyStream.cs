@@ -18,7 +18,7 @@ internal sealed class AzureStorageContentLengthBodyStream(AzureStorageHttpConnec
         var read = await reader.ReadAsync(buffer[..(int)Math.Min(buffer.Length, remaining)], cancellationToken);
         if (read == 0)
         {
-            throw ClosedEarly();
+            throw new AzureStorageHttpException(AzureStorageHttpFailure.BodyShort, $"transfer closed with {remaining} bytes remaining to read");
         }
 
         remaining -= read;

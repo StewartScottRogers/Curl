@@ -44,7 +44,7 @@ internal static class ImapSessionMessages
     internal const string UnexpectedContinuation = "Unexpected continuation response";
 
     /// <summary>A response line held a NUL byte (exit 8).</summary>
-    internal const string NulByteInLine = "Nul byte in server response line";
+    internal const string NulByteInLine = "NUL byte in server response line";
 
     /// <summary>More bytes followed the tagged answer to <c>STARTTLS</c> in the same read (exit 8).</summary>
     internal const string WeirdServerReply = "Weird server reply";

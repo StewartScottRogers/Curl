@@ -37,11 +37,11 @@ public sealed class FitnessStd359Tests
     }
 
     [TestMethod]
-    public async Task ExecuteAsync_Http2SettingsInitialWindowSizeOfTwoToThe31_ShutsDownWithProtocolError()
+    public async Task ExecuteAsync_Http2SettingsInitialWindowSizeOfTwoToThe31_ShutsDownWithFlowControlError()
     {
         TransferResult result = await RunAsync(Http2FrameFactory.CreateSettings([new(Http2SettingIdentifier.InitialWindowSize, 0x80000000u)]));
 
-        AssertFailure(result, CurlExitCode.Http2, "nghttp2 shuts down connection with error 1: PROTOCOL_ERROR");
+        AssertFailure(result, CurlExitCode.Http2, "nghttp2 shuts down connection with error 3: FLOW_CONTROL_ERROR");
     }
 
     [TestMethod]

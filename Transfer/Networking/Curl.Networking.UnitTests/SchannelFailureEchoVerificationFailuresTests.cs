@@ -9,7 +9,7 @@ namespace Curl.Networking;
 /// BL-6396), and that nothing else a handshake can end with is echoed by mistake.
 /// </summary>
 [TestClass]
-public sealed class SchannelFailureEchoVerificationFailuresTests
+public sealed class TlsFailureEchoVerificationFailuresTests
 {
     [TestMethod]
     [DataRow("schannel: trust for this certificate or one of the certificates in the certificate chain has been revoked")]
@@ -22,7 +22,7 @@ public sealed class SchannelFailureEchoVerificationFailuresTests
         var events = new RecordingTransferEvents();
         var failure = ConnectResult.Failed(CurlExitCode.PeerFailedVerification, message);
 
-        var reported = SchannelFailureEcho.Report(events, matchesSchannelBuild: true, failure);
+        var reported = TlsFailureEcho.Report(events, matchesSchannelBuild: true, failure);
 
         Assert.AreSame(failure, reported);
         CollectionAssert.AreEqual(new[] { message }, events.Info);
@@ -34,9 +34,22 @@ public sealed class SchannelFailureEchoVerificationFailuresTests
         var events = new RecordingTransferEvents();
         var failure = ConnectResult.Failed(CurlExitCode.PeerFailedVerification, "SSL certificate problem: self-signed certificate");
 
-        SchannelFailureEcho.Report(events, matchesSchannelBuild: false, failure);
+        TlsFailureEcho.Report(events, matchesSchannelBuild: false, failure);
 
         Assert.AreEqual(0, events.Info.Count);
+    }
+
+    // STD-372: curl's OpenSSL build writes its exit 35 failf text under -v as well.
+    [TestMethod]
+    public void Report_AConnectErrorOfExit35InTheOpenSslBuild_IsEchoedAsAnInfoLine()
+    {
+        var events = new RecordingTransferEvents();
+        var failure = ConnectResult.Failed(CurlExitCode.SslConnectError, "TLS connect error: error:0A000410:SSL routines::ssl/tls alert handshake failure");
+
+        var reported = TlsFailureEcho.Report(events, matchesSchannelBuild: false, failure);
+
+        Assert.AreSame(failure, reported);
+        CollectionAssert.AreEqual(new[] { failure.ErrorMessage }, events.Info);
     }
 
     [TestMethod]
@@ -47,7 +60,7 @@ public sealed class SchannelFailureEchoVerificationFailuresTests
         var events = new RecordingTransferEvents();
         var failure = ConnectResult.Failed(exitCode, "schannel: some other failure");
 
-        SchannelFailureEcho.Report(events, matchesSchannelBuild: true, failure);
+        TlsFailureEcho.Report(events, matchesSchannelBuild: true, failure);
 
         Assert.AreEqual(0, events.Info.Count);
     }

@@ -65,7 +65,7 @@ internal sealed class AzureBlobOperations(AzureStorageClient client, int blockSi
         return upload switch
         {
             null when namesPrefix => ListAsync(endpoint, accountPath, container, blob, output),
-            null => client.ExchangeAsync("GET", endpoint, [], null, response => client.CopyAsync(response.Body, output)),
+            null => client.ExchangeAsync("GET", endpoint, [], null, response => client.CopyAsync(response, output)),
             _ when namesPrefix => throw new AzureStorageTransferException(CurlExitCode.UrlMalformat, "An Azure Storage upload needs a blob name in the URL"),
             { } bytes => UploadAsync(endpoint, bytes),
         };

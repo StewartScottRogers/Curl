@@ -408,16 +408,26 @@ public sealed class LdapProtocolHandler(IConnector connector, LdapDialect dialec
                 return bindFailure;
             }
 
-            if (dialect == LdapDialect.OpenLdap)
-            {
-                context.Events.ReportInfo(LdapVerboseLines.Url(context.Url));
-            }
-
-            TransferResult searched = await LdapSearch.RunAsync(dialect, exchange, search, context).ConfigureAwait(false);
-            return dialect == LdapDialect.WinLdap && context.NoBody && searched.ExitCode == CurlExitCode.Ok
-                ? TransferResult.Failure(CurlExitCode.WeirdServerReply, WeirdServerReply)
-                : searched;
+            return await SearchAfterBindAsync(exchange, context, search).ConfigureAwait(false);
         }
+    }
+
+    /// <summary>Reports the URL on OpenLDAP, then runs the search; <c>--head</c> skips it on OpenLDAP and fails it as a weird reply on WinLDAP.</summary>
+    private async ValueTask<TransferResult> SearchAfterBindAsync(LdapExchange exchange, ITransferContext context, LdapSearchParameters search)
+    {
+        if (dialect == LdapDialect.OpenLdap)
+        {
+            context.Events.ReportInfo(LdapVerboseLines.Url(context.Url));
+            if (context.NoBody)
+            {
+                return TransferResult.Success(0);
+            }
+        }
+
+        TransferResult searched = await LdapSearch.RunAsync(dialect, exchange, search, context).ConfigureAwait(false);
+        return dialect == LdapDialect.WinLdap && context.NoBody && searched.ExitCode == CurlExitCode.Ok
+            ? TransferResult.Failure(CurlExitCode.WeirdServerReply, WeirdServerReply)
+            : searched;
     }
 
     /// <summary>

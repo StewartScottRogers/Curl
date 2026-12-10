@@ -15,7 +15,7 @@ namespace Curl.Extension.WebSocketRepl.Transfer;
 /// <remarks>
 /// A failed connect fails with the connector's exit code and its message unchanged (curl's own text, EXT-160), a refused handshake with
 /// <see cref="CurlExitCode.WeirdServerReply" />, and a server that breaks RFC 6455's framing rules with
-/// <see cref="CurlExitCode.RecvError" />. A session that closes or whose connection ends succeeds.
+/// <see cref="CurlExitCode.RecvError" />, as does a connection whose read fails (a reset). A session that closes or whose connection ends succeeds.
 /// </remarks>
 /// <param name="lines">The typed lines, standard input in the console, handed to each session in turn.</param>
 /// <param name="randomSource">Supplies the handshake key and each frame's mask.</param>
@@ -79,9 +79,19 @@ internal sealed class WebSocketReplTransferHook(WebSocketReplLineReader lines, I
         }
 
         using WebSocketReplSession session = new(connection, randomSource);
-        WebSocketReplOutcome outcome = await session
-            .RunAsync(lines, context.Output, handshake.AlreadyReceived, context.CancellationToken)
-            .ConfigureAwait(false);
+        WebSocketReplOutcome outcome;
+        try
+        {
+            outcome = await session
+                .RunAsync(lines, context.Output, handshake.AlreadyReceived, context.CancellationToken)
+                .ConfigureAwait(false);
+        }
+        catch (IOException exception)
+        {
+            // A reset or any other failed read of the connection is a receive failure (ADR-1081).
+            return TransferResult.Failure(CurlExitCode.RecvError, exception.Message);
+        }
+
         return outcome.Ending == WebSocketReplEnding.ProtocolViolation
             ? TransferResult.Failure(CurlExitCode.RecvError, $"WebSocket protocol violation: {outcome.ViolationMessage}")
             : TransferResult.Success(0);

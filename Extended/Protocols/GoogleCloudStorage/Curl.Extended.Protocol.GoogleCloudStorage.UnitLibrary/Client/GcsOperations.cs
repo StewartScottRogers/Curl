@@ -35,7 +35,7 @@ internal sealed class GcsOperations(GcsClient client, string bucket, Cancellatio
         string? range = offset is null
             ? rangeText is null ? null : "bytes=" + rangeText
             : string.Create(CultureInfo.InvariantCulture, $"bytes={offset}-");
-        return client.ExchangeAsync("GET", GcsEndpoint.PathOf(bucket, objectName), urlQuery, null, response => ReadObjectAsync(response, output, progress, offset), range, offset is not null);
+        return client.ExchangeAsync("GET", GcsEndpoint.PathOf(bucket, objectName), urlQuery, null, response => ReadObjectAsync(response, output, progress, offset, range is null), range, offset is not null);
     }
 
     /// <summary>Writes, one per line, the common prefixes and then the object names of each page of the listing under <paramref name="prefix"/> (List objects).</summary>
@@ -100,7 +100,7 @@ internal sealed class GcsOperations(GcsClient client, string bucket, Cancellatio
     }
 
     // A 416 reaches here only for a resume, which then has nothing to add.
-    private async Task<long> ReadObjectAsync(GcsHttpResponse response, Stream output, ITransferProgress progress, long? resumeFrom)
+    private async Task<long> ReadObjectAsync(GcsHttpResponse response, Stream output, ITransferProgress progress, long? resumeFrom, bool wholeObject)
     {
         if (response.StatusCode == GcsClient.RangeNotSatisfiable)
         {
@@ -109,7 +109,7 @@ internal sealed class GcsOperations(GcsClient client, string bucket, Cancellatio
 
         return resumeFrom is { } offset && response.StatusCode != GcsClient.PartialContent
             ? NothingLeftOf(response, offset)
-            : await CopyAsync(response.Body, output, progress);
+            : await CopyAsync(response, output, progress, wholeObject);
     }
 
     // A resume answered with the whole object: only one exactly the size already held has nothing to add, as over https.
@@ -118,20 +118,17 @@ internal sealed class GcsOperations(GcsClient client, string bucket, Cancellatio
             ? 0
             : throw new GcsTransferException(CurlExitCode.RangeError, "HTTP server does not seem to support byte ranges. Cannot resume.");
 
-    private async Task<long> CopyAsync(Stream source, Stream output, ITransferProgress progress)
+    // A whole object is held until it matches every hash Cloud Storage declared for it, so tampered bytes never reach the output (ADR-1566).
+    private async Task<long> CopyAsync(GcsHttpResponse response, Stream output, ITransferProgress progress, bool wholeObject)
     {
-        byte[] buffer = new byte[81920];
-        long copied = 0;
-        int read;
-        while ((read = await source.ReadAsync(buffer, cancellationToken)) > 0)
-        {
-            await output.WriteAsync(buffer.AsMemory(0, read), cancellationToken);
-            copied += read;
-            progress.ReportDownloaded(copied, null);
-        }
-
-        return copied;
+        List<DeclaredContentDigest> declared = wholeObject && !IsDecompressed(response) ? StorageDownloadVerification.DeclaredBy(response.FindHeader, false) : [];
+        (long copied, string? contradicted) = await StorageDownloadVerification.CopyAsync(response.Body, output, declared, downloaded => progress.ReportDownloaded(downloaded, null), cancellationToken);
+        return contradicted is null ? copied : throw new GcsTransferException(CurlExitCode.WeirdServerReply, $"The downloaded content does not match the hash Cloud Storage declared in {contradicted}.");
     }
+
+    // Decompressive transcoding sends the stored gzip object's hashes with the decompressed bytes (Cloud Storage, "Transcoding").
+    private static bool IsDecompressed(GcsHttpResponse response) =>
+        response.FindHeader("x-goog-stored-content-encoding") is { } stored && !string.Equals(stored, response.FindHeader("Content-Encoding") ?? "identity", StringComparison.OrdinalIgnoreCase);
 
     private async Task<GcsObjectListing> ReadListingAsync(GcsHttpResponse response)
     {

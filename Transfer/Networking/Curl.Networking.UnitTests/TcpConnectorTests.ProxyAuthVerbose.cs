@@ -40,7 +40,6 @@ public sealed partial class TcpConnectorTests
         "< HTTP/1.1 407 Proxy Authentication Required",
         "< Proxy-Authenticate: Digest realm=\"r\", nonce=\"abc\", qop=\"auth\"",
         "< Transfer-Encoding: chunked",
-        "* CONNECT responded chunked",
         "< ",
     ];
 
@@ -134,7 +133,7 @@ public sealed partial class TcpConnectorTests
     }
 
     [TestMethod]
-    public async Task ConnectAsync_WithProxyDigestAfterAChunked407_ReportsRespondedChunkedIgnoreAndChunkReadingDone()
+    public async Task ConnectAsync_WithProxyDigestAfterAChunked407_ReportsIgnoreAndChunkReadingDoneWithoutRespondedChunked()
     {
         // Measured (BL-1144): curl 8.21.0 -v -p -x ... -U u:p --proxy-digest against a chunked 407 then a 200.
         var events = new RecordingTransferEvents();

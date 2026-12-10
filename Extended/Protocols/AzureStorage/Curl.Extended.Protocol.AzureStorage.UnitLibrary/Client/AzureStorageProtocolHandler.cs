@@ -30,14 +30,16 @@ internal sealed class AzureStorageProtocolHandler(IConnector connector, Func<str
         }
 
         AzureStorageHttpHeadReporter headReporter = new(context.Events, context.HeaderOutput);
+        WriteCountingStream output = new(context.Output);
         try
         {
             AzureStorageEndpoint endpoint = AzureStorageUrlMapping.Map(new Uri(context.Url.OriginalString));
             AzureStorageClient.RefuseNonUtf8(endpoint);
+            headReporter.ReportServer(endpoint.Host, endpoint.Port);
             AzureStorageCredential credential = AzureStorageCredential.Choose(context.Http?.BearerToken, environment, context.Credentials);
             AzureStorageClient client = new(connector, context, new AzureStorageRequestAuthorizer(context.TimeProvider), credential, headReporter);
             context.Progress.ReportTransferStarted();
-            long downloaded = await TransferAsync(context, client, endpoint);
+            long downloaded = await TransferAsync(context, client, endpoint, output);
             return TransferResult.Success(downloaded) with { Report = headReporter.ReportWith(context.Upload is null ? downloaded : 0) };
         }
         catch (AzureStorageRequestException failure)
@@ -46,27 +48,32 @@ internal sealed class AzureStorageProtocolHandler(IConnector connector, Func<str
         }
         catch (AzureStorageTransferException failure)
         {
-            return TransferResult.Failure(failure.ExitCode, failure.Message) with { Report = headReporter.Report };
+            return TransferResult.Failure(failure.ExitCode, failure.Message, output.BytesWritten) with { Report = headReporter.Report };
         }
         catch (AzureStorageHttpException failure)
         {
-            return TransferResult.Failure(ExitCodeOf(failure.Failure), failure.Message) with { Report = headReporter.Report };
+            return TransferResult.Failure(ExitCodeOf(failure.Failure), failure.Message, output.BytesWritten) with { Report = headReporter.Report };
         }
     }
 
-    private Task<long> TransferAsync(ITransferContext context, AzureStorageClient client, AzureStorageEndpoint endpoint)
+    private Task<long> TransferAsync(ITransferContext context, AzureStorageClient client, AzureStorageEndpoint endpoint, Stream output)
     {
         if (context.Url.Scheme != "az")
         {
-            return new AzureDataLakeOperations(client, blockSize).TransferAsync(endpoint, context.Upload, context.Output);
+            return new AzureDataLakeOperations(client, blockSize).TransferAsync(endpoint, context.Upload, output);
         }
 
         AzureBlobOperations operations = new(client, blockSize, maxBlockCount);
-        return context.Http?.CustomMethod == "DELETE" ? operations.DeleteAsync(endpoint) : operations.TransferAsync(endpoint, context.Upload, context.Output);
+        return context.Http?.CustomMethod == "DELETE" ? operations.DeleteAsync(endpoint) : operations.TransferAsync(endpoint, context.Upload, output);
     }
 
     private static CurlExitCode ExitCodeOf(AzureStorageHttpFailure failure) =>
-        failure == AzureStorageHttpFailure.ReceiveFailed ? CurlExitCode.RecvError : CurlExitCode.WeirdServerReply;
+        failure switch
+        {
+            AzureStorageHttpFailure.ReceiveFailed => CurlExitCode.RecvError,
+            AzureStorageHttpFailure.BodyShort => CurlExitCode.PartialFile,
+            _ => CurlExitCode.WeirdServerReply,
+        };
 
     private static CurlExitCode ExitCodeOf(AzureStorageRequestFailure failure) =>
         failure is AzureStorageRequestFailure.InvalidSasToken or AzureStorageRequestFailure.InvalidBearerToken or AzureStorageRequestFailure.InvalidSharedKey

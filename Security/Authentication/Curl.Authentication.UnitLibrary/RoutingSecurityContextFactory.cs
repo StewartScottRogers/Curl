@@ -8,7 +8,7 @@ namespace Curl.Authentication;
 /// (<see cref="SspiNegotiateSecurityContext" />, ADR-0176); elsewhere the hand-built route for
 /// NTLM, and for Negotiate and Kerberos the system GSS-API context with the default
 /// credentials (except <c>--delegation policy</c>, which only the hand-built route can ask, so it goes there first and
-/// to the system GSS-API context only when the hand-built route answers <see cref="SecurityContextStatus.NoCredentials" />, ADR-1554), falling back to the hand-built route only when it answers
+/// to the system GSS-API context only when the hand-built route answers <see cref="SecurityContextStatus.NoCredentials" />, ADR-1554, ADR-1578), falling back to the hand-built route only when it answers
 /// <see cref="SecurityContextStatus.NoMechanism" />.
 /// </summary>
 /// <param name="isWindows">Whether the running system is Windows (<see cref="OperatingSystem.IsWindows" />).</param>
@@ -39,8 +39,9 @@ public sealed class RoutingSecurityContextFactory(bool isWindows, ISecurityConte
 
         // NegotiateAuthentication cannot ask GSS_C_DELEG_POLICY_FLAG, so the system route would send
         // no delegation for policy; only the hand-built route reads the ticket's ok-as-delegate (ADR-1554).
-        // When it finds no credentials (a cache only the system library reads), the system route
-        // authenticates without delegation, as curl does when its GSS-API cannot delegate by policy.
+        // It reads FILE, DIR, KCM and KEYRING caches (ADR-1578); only when it finds no credentials (a cache
+        // type only the system library reads, e.g. API or MEMORY) does the system route authenticate,
+        // without delegation, as curl does when its GSS-API cannot delegate by policy.
         if (request.Delegation == SecurityDelegation.Policy)
         {
             log.SecurityContextChosen(request, "hand-built, else system GSS-API", "off Windows the system GSS-API cannot ask delegation by policy, falling back when the hand-built route finds no credentials");

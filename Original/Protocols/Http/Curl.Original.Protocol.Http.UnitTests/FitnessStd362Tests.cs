@@ -72,12 +72,88 @@ public sealed class FitnessStd362Tests
         block.AddRange(Enumerable.Repeat((byte)'a', 100000));
         Diagnostics.Arrange("header block", $"{block.Count} bytes: :status 200 and one 100000-byte value, in HEADERS and CONTINUATION frames");
 
-        (HttpTransferException failure, _) = await ReadFailureAsync(SettingsThenHeaderBlock(block.ToArray()));
+        (HttpTransferException failure, string head) = await ReadFailureAsync(SettingsThenHeaderBlock(block.ToArray()));
 
         Diagnostics.Act("failure", $"{(int)failure.ExitCode}: {failure.Message}");
+        Diagnostics.Act("head before the failure", head);
         Diagnostics.Assert("failure", "16: nghttp2 shuts down connection with error 9: COMPRESSION_ERROR", $"{(int)failure.ExitCode}: {failure.Message}");
         Assert.AreEqual(CurlExitCode.Http2, failure.ExitCode);
         Assert.AreEqual("nghttp2 shuts down connection with error 9: COMPRESSION_ERROR", failure.Message);
+        Diagnostics.Assert("head before the failure", "HTTP/2 200 \r\n", head);
+        Assert.AreEqual("HTTP/2 200 \r\n", head);
+    }
+
+    [TestMethod]
+    public async Task ReadAsync_OversizedHeaderValueOnAnotherStream_FailsTheReadingStreamAndLeavesTheOtherItsHead()
+    {
+        byte[] scripted = SettingsThenHeaderBlock(OversizedStatusBlock());
+        Diagnostics.Arrange("server frames", "SETTINGS, HEADERS 1 :status 200 and a 100000-byte value; stream 3 reads");
+        Http2Session session = new(new ScriptedConnection(scripted, 65536));
+        Http2StreamConnection first = (Http2StreamConnection)session.CreateStream("http", 0, ignoresBody: false);
+        Http2StreamConnection second = (Http2StreamConnection)session.CreateStream("http", 0, ignoresBody: false);
+        await first.WriteAsync(Encoding.Latin1.GetBytes(Request), CancellationToken.None);
+        await second.WriteAsync(Encoding.Latin1.GetBytes(Request), CancellationToken.None);
+
+        HttpTransferException secondFailure = await Assert.ThrowsExactlyAsync<HttpTransferException>(() => ReadAllAsync(second));
+        byte[] buffer = new byte[256];
+        int firstRead = await first.ReadAsync(buffer, CancellationToken.None);
+
+        Diagnostics.Act("stream 3 failure", secondFailure.Message);
+        Diagnostics.Act("stream 1 first read", Encoding.Latin1.GetString(buffer, 0, firstRead));
+        Assert.AreEqual(CurlExitCode.Http2, secondFailure.ExitCode);
+        Assert.AreEqual("HTTP/2 200 \r\n", Encoding.Latin1.GetString(buffer, 0, firstRead));
+        HttpTransferException firstFailure = await Assert.ThrowsExactlyAsync<HttpTransferException>(() => ReadAllAsync(first));
+        Assert.AreEqual(CurlExitCode.Http2, firstFailure.ExitCode);
+    }
+
+    [TestMethod]
+    public async Task ReadAsync_OversizedHeaderValueOnAStreamNoLongerOpen_FailsWithExit16()
+    {
+        List<byte> scripted = [.. Frame(Http2FrameFactory.CreateSettings([]))];
+        scripted.AddRange(Frame(Http2FrameFactory.CreateHeaders(1, new byte[] { 0x88 }, isEndStream: true, isEndHeaders: true)));
+        byte[] oversized = OversizedStatusBlock();
+        const int FrameSize = 16384;
+        scripted.AddRange(Frame(Http2FrameFactory.CreateHeaders(1, oversized.AsMemory(0, FrameSize), isEndStream: true, isEndHeaders: false)));
+        for (int offset = FrameSize; offset < oversized.Length; offset += FrameSize)
+        {
+            ReadOnlyMemory<byte> fragment = oversized.AsMemory(offset, Math.Min(FrameSize, oversized.Length - offset));
+            scripted.AddRange(Frame(Http2FrameFactory.CreateContinuation(1, fragment, offset + FrameSize >= oversized.Length)));
+        }
+
+        Diagnostics.Arrange("server frames", "SETTINGS, HEADERS 1 ending stream 1, HEADERS 1 again with a 100000-byte value in HEADERS and CONTINUATION frames");
+        Http2Session session = new(new ScriptedConnection([.. scripted], 65536));
+        Http2StreamConnection first = (Http2StreamConnection)session.CreateStream("http", 0, ignoresBody: false);
+        Http2StreamConnection second = (Http2StreamConnection)session.CreateStream("http", 0, ignoresBody: false);
+        await first.WriteAsync(Encoding.Latin1.GetBytes(Request), CancellationToken.None);
+        await second.WriteAsync(Encoding.Latin1.GetBytes(Request), CancellationToken.None);
+
+        HttpTransferException failure = await Assert.ThrowsExactlyAsync<HttpTransferException>(() => ReadAllAsync(second));
+
+        Diagnostics.Act("failure", $"{(int)failure.ExitCode}: {failure.Message}");
+        Assert.AreEqual(CurlExitCode.Http2, failure.ExitCode);
+    }
+
+    [TestMethod]
+    public async Task ReadAsync_OversizedHeaderValueInAPushPromise_FailsWithExit16AndGivesTheParentNoHead()
+    {
+        List<byte> scripted = [.. Frame(Http2FrameFactory.CreateSettings([]))];
+        scripted.AddRange(Frame(Http2FrameFactory.CreatePushPromise(1, 2, OversizedStatusBlock().AsMemory(0, 16000), isEndHeaders: false)));
+        byte[] oversized = OversizedStatusBlock();
+        for (int offset = 16000; offset < oversized.Length; offset += 16000)
+        {
+            ReadOnlyMemory<byte> fragment = oversized.AsMemory(offset, Math.Min(16000, oversized.Length - offset));
+            scripted.AddRange(Frame(Http2FrameFactory.CreateContinuation(1, fragment, offset + 16000 >= oversized.Length)));
+        }
+
+        Diagnostics.Arrange("server frames", "SETTINGS, PUSH_PROMISE 1 -> 2 with a 100000-byte value, push enabled");
+        Http2Session session = new(new ScriptedConnection([.. scripted], 65536), isPushEnabled: true);
+        Http2StreamConnection stream = (Http2StreamConnection)session.CreateStream("http", 0, ignoresBody: false);
+        await stream.WriteAsync(Encoding.Latin1.GetBytes(Request), CancellationToken.None);
+
+        HttpTransferException failure = await Assert.ThrowsExactlyAsync<HttpTransferException>(() => ReadAllAsync(stream));
+
+        Diagnostics.Act("failure", $"{(int)failure.ExitCode}: {failure.Message}");
+        Assert.AreEqual(CurlExitCode.Http2, failure.ExitCode);
     }
 
     [TestMethod]
@@ -155,6 +231,14 @@ public sealed class FitnessStd362Tests
         Assert.AreEqual("HTTP/2 200 \r\n", Encoding.Latin1.GetString(buffer, 0, firstRead));
         HttpTransferException firstFailure = await Assert.ThrowsExactlyAsync<HttpTransferException>(() => ReadAllAsync(first));
         Assert.AreEqual(CurlExitCode.RecvError, firstFailure.ExitCode);
+    }
+
+    private static byte[] OversizedStatusBlock()
+    {
+        List<byte> block = [0x88, 0x00, 0x01, (byte)'x', 0x7F];
+        AppendHpackInteger(block, 100000 - 127);
+        block.AddRange(Enumerable.Repeat((byte)'a', 100000));
+        return block.ToArray();
     }
 
     private static byte[] SettingsThenHeaderBlock(byte[] block)

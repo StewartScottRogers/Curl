@@ -53,6 +53,12 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
     /// <inheritdoc />
     string? IHandshakeReportingTlsProvider.RouteReason => TlsClientRouting.Reason(_options);
 
+    /// <summary>
+    /// Gets the check a read of the Schannel build's hand-built route makes after data: whether the transport already holds bytes,
+    /// which are taken in before the read returns so a <c>close_notify</c> among them is reported where Schannel reports it (STD-343).
+    /// The default asks the socket under a plain connection; tests set it.</summary>
+    internal Func<IConnection, bool> HasUnreadTransportBytes { get; init; } = HandBuiltTlsConnection.SocketHasUnreadBytes;
+
     private readonly TlsClientOptions _options;
 
     // The stream of the last completed handshake with each host and port, whose session an FTP
@@ -421,6 +427,7 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
         new(handshake.Stream!, run.Plaintext, run.Prepared.ClientCertificate, TlsFailureMessages.MissingCloseNotify(_matchesSchannelBuild), !_matchesSchannelBuild)
         {
             TicketEvents = _matchesSchannelBuild ? run.Events : null,
+            HasUnreadTransportBytes = HasUnreadTransportBytes,
             TicketMessage = SessionTicketRecordDetector.NewSessionTicketReceived with { RenegotiatedHandshake = run.ReportedHandshake },
             AlertReadFailureMessage = _matchesSchannelBuild ? TlsFailureMessages.SchannelHandBuiltAlertReadFailure(!_options.Insecure, run.Plaintext.IsSecure) : null,
         };
@@ -735,7 +742,7 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
         CertificateStatusText.Report(run.Events, failure?.CertificateStatusRejection);
         var echWasOffered = run.Prepared.Settings.EchConfigs is not null;
         ReportEchRejection(run, failure, echWasOffered);
-        return SchannelFailureEcho.Report(run.Events, _matchesSchannelBuild, thrown is null
+        return TlsFailureEcho.Report(run.Events, _matchesSchannelBuild, thrown is null
             ? FailedHandshake(failure!, echWasOffered)
             : ConnectResult.Failed(CurlExitCode.SslConnectError, SslConnectError(thrown)));
     }

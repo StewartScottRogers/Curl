@@ -1,6 +1,6 @@
 # ADR-1273: ssh-ed25519 is offered by the OpenSSL preset and not the WinCNG preset
 
-- Status: Accepted
+- Status: Superseded by ADR-1589 for the Windows preset
 - Date: 2026-11-16
 - Decided by Claude under Stewart's delegation (BL-5279)
 

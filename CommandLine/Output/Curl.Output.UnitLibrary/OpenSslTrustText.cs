@@ -15,13 +15,28 @@ internal static class OpenSslTrustText
     /// <returns>The lines, without the <c>* </c> prefix.</returns>
     internal static IReadOnlyList<string> Lines(TlsTrustEvent trust)
     {
+        // ossl_init_ssl applies the cipher lists before it loads the trust anchors.
+        string[] cipherLines = [.. CipherSelectionLines(trust)];
         if (!trust.VerifiesPeer)
         {
-            return ["SSL Trust: peer verification disabled"];
+            return [.. cipherLines, "SSL Trust: peer verification disabled"];
         }
 
         var sources = TrustAnchorSources(trust);
-        return ["SSL Trust Anchors:", .. sources.Count == 0 ? ["  no trust anchors configured"] : sources];
+        return [.. cipherLines, "SSL Trust Anchors:", .. sources.Count == 0 ? ["  no trust anchors configured"] : sources];
+    }
+
+    private static IEnumerable<string> CipherSelectionLines(TlsTrustEvent trust)
+    {
+        if (trust.CipherSelection is { } ciphers)
+        {
+            yield return "Cipher selection: " + ciphers;
+        }
+
+        if (trust.Tls13CipherSelection is { } tls13Ciphers)
+        {
+            yield return "TLS 1.3 cipher selection: " + tls13Ciphers;
+        }
     }
 
     // A blob overrides the file, as ossl_load_trust_anchors reads CURLOPT_CAINFO_BLOB first.

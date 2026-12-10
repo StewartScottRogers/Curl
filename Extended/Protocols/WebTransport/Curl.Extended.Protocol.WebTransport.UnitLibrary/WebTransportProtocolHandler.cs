@@ -1,3 +1,4 @@
+using System.Net.Sockets;
 using Curl.Extended.Protocol.WebTransport.Session;
 using Curl.Http3;
 using Curl.HttpDatagram;
@@ -74,6 +75,11 @@ public sealed class WebTransportProtocolHandler : IProtocolHandler
         catch (WebTransportException failure)
         {
             return TransferResult.Failure(failure.ExitCode, failure.Message);
+        }
+        catch (SocketException failure) when (failure.SocketErrorCode == SocketError.ConnectionReset)
+        {
+            // A CONNECT-UDP tunnel the proxy reset or closed fails the QUIC receive this way (EXT-187, BL-6592), as for coap and dns.
+            return TransferResult.Failure(CurlExitCode.RecvError, "Recv failure: Connection was reset");
         }
         catch (Exception failure) when (failure is IOException or Http3Exception or QpackException or HttpDatagramException)
         {

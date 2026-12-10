@@ -1,6 +1,6 @@
 # ADR-0122 — scp and sftp offer each platform curl's libssh2 algorithms, in its order, and build every algorithm libssh2 and libssh offer
 
-- **Status:** Accepted; the missing known_hosts refusal with exit 2 is superseded by ADR-1536 (since curl 8.23.0 the transfer connects and the host-key check refuses it with exit 60)
+- **Status:** Accepted; the missing known_hosts refusal with exit 2 is superseded by ADR-1536 (since curl 8.23.0 the transfer connects and the host-key check refuses it with exit 60); the Windows preset also offers `ssh-ed25519,ssh-ed25519-cert-v01@openssh.com` after its RSA host keys, so an `ssh-ed25519` known_hosts entry narrows to it rather than failing with exit 79 (ADR-1589)
 - **Date:** 2026-09-28
 
 Decided by Claude under Stewart's delegation (root `CLAUDE.md`, "Decisions"), in BL-560.

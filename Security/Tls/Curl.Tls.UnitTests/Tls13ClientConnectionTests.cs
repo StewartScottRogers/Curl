@@ -262,6 +262,7 @@ public sealed class Tls13ClientConnectionTests
         WriteResult(result);
         Diagnostics.Assert("alert", TlsAlertDescription.UnexpectedMessage, result.Failure?.Alert);
         Assert.AreEqual(TlsAlertDescription.UnexpectedMessage, result.Failure!.Alert);
+        Assert.IsTrue(result.Failure.ReceivedUnacceptableRecord);
     }
 
     [TestMethod]
@@ -292,6 +293,62 @@ public sealed class Tls13ClientConnectionTests
         WriteResult(result);
         Diagnostics.Assert("alert", TlsAlertDescription.RecordOverflow, result.Failure?.Alert);
         Assert.AreEqual(TlsAlertDescription.RecordOverflow, result.Failure!.Alert);
+        Assert.IsTrue(result.Failure.ReceivedUnacceptableRecord);
+    }
+
+    [TestMethod]
+    public async Task RecordHeaderAnnouncingMoreThanARecordMayHoldIsARecordOverflow()
+    {
+        Diagnostics.Arrange("server reply", "header 16 03 03 48 00 (record length 0x4800)");
+        (Task<Tls13ConnectResult> pending, Tls13RecordTestServer server, _) = Start();
+        await server.ReceiveClientHelloAsync();
+        await server.SendRawAsync(Convert.FromHexString("1603034800"));
+
+        Tls13ConnectResult result = await AwaitTimedAsync(pending);
+
+        WriteResult(result);
+        Diagnostics.Assert("unacceptable", true, result.Failure?.ReceivedUnacceptableRecord);
+        Assert.AreEqual(TlsAlertDescription.RecordOverflow, result.Failure!.Alert);
+        Assert.IsTrue(result.Failure.ReceivedUnacceptableRecord);
+        Assert.IsFalse(result.Failure.ReceivedMalformedRecord);
+    }
+
+    [TestMethod]
+    [DataRow("1503030003020a00")]
+    [DataRow("150303000102")]
+    public async Task AlertRecordOfTheWrongLengthIsAMalformedRecord(string replyHex)
+    {
+        Diagnostics.Arrange("server reply", replyHex);
+        (Task<Tls13ConnectResult> pending, Tls13RecordTestServer server, _) = Start();
+        await server.ReceiveClientHelloAsync();
+        await server.SendRawAsync(Convert.FromHexString(replyHex));
+
+        Tls13ConnectResult result = await AwaitTimedAsync(pending);
+
+        WriteResult(result);
+        Diagnostics.Assert("malformed", true, result.Failure?.ReceivedMalformedRecord);
+        Assert.AreEqual(TlsAlertDescription.DecodeError, result.Failure!.Alert);
+        Assert.IsTrue(result.Failure.ReceivedMalformedRecord);
+        Assert.IsFalse(result.Failure.ReceivedRecordVersionAboveTls);
+    }
+
+    [TestMethod]
+    [DataRow("16090900040200000000", true)]
+    [DataRow("16800B00040200000000", true)]
+    [DataRow("16020000040200000000", false)]
+    public async Task RecordVersionAboveTlsIsToldApartFromOneThatIsNoTlsRecord(string replyHex, bool expectedAboveTls)
+    {
+        Diagnostics.Arrange("server reply", replyHex);
+        (Task<Tls13ConnectResult> pending, Tls13RecordTestServer server, _) = Start();
+        await server.ReceiveClientHelloAsync();
+        await server.SendRawAsync(Convert.FromHexString(replyHex));
+
+        Tls13ConnectResult result = await AwaitTimedAsync(pending);
+
+        WriteResult(result);
+        Diagnostics.Assert("above TLS", expectedAboveTls, result.Failure?.ReceivedRecordVersionAboveTls);
+        Assert.IsTrue(result.Failure!.ReceivedMalformedRecord);
+        Assert.AreEqual(expectedAboveTls, result.Failure.ReceivedRecordVersionAboveTls);
     }
 
     [TestMethod]
@@ -325,6 +382,7 @@ public sealed class Tls13ClientConnectionTests
         WriteResult(result);
         Diagnostics.Assert("alert", TlsAlertDescription.UnexpectedMessage, result.Failure?.Alert);
         Assert.AreEqual(TlsAlertDescription.UnexpectedMessage, result.Failure!.Alert);
+        Assert.IsTrue(result.Failure.ReceivedUnacceptableRecord);
     }
 
     [TestMethod]

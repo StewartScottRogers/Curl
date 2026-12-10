@@ -8,7 +8,7 @@ namespace Curl.Original.Protocol.Smtp;
 /// <summary>
 /// Pins how an SMTP transfer refuses a reply line holding a NUL byte against curl 8.21.0
 /// (Schannel), recorded on 2026-10-01 with <c>Record-CurlExchange.ps1</c> (BL-1121 Context):
-/// exit 8 <c>Nul byte in server response line</c>, the line itself never reported under
+/// exit 8 <c>NUL byte in server response line</c>, the line itself never reported under
 /// <c>-v</c>, then <c>closing connection #0</c>, and no <c>QUIT</c> sent. curl's
 /// <c>Curl_pp_readresp</c> checks every complete line, continuation and skipped lines
 /// included, before it shows it.
@@ -27,7 +27,7 @@ public sealed class SmtpProtocolHandlerNulByteTests
 
     private const string EhloReply = "250-localhost\r\n250 SMTPUTF8\r\n";
 
-    private const string NulByteFailure = "* Nul byte in server response line";
+    private const string NulByteFailure = "* NUL byte in server response line";
 
     private const string Closing = "* closing connection #0";
 
@@ -137,9 +137,9 @@ public sealed class SmtpProtocolHandlerNulByteTests
     private void AssertNulByteFailure(SmtpRun run)
     {
         Diagnostics.AssertValues("exit code", CurlExitCode.WeirdServerReply, run.Result.ExitCode);
-        Diagnostics.AssertValues("error message", "Nul byte in server response line", run.Result.ErrorMessage);
+        Diagnostics.AssertValues("error message", "NUL byte in server response line", run.Result.ErrorMessage);
         Assert.AreEqual(CurlExitCode.WeirdServerReply, run.Result.ExitCode);
-        Assert.AreEqual("Nul byte in server response line", run.Result.ErrorMessage);
+        Assert.AreEqual("NUL byte in server response line", run.Result.ErrorMessage);
     }
 
     private Task<SmtpRun> RunAsync(string replies, RecordingTransferEvents events, string? upload)

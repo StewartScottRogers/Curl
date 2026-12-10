@@ -35,11 +35,20 @@ internal sealed record OAuth2Configuration(OAuth2FlowKind Flow, OAuth2FlowReques
 
         var (kind, option) = given[0];
         var clientId = values.ValueOf(OAuth2Options.ClientId) ?? throw new OAuth2OptionException($"--{option.Name} needs --oauth2-client-id.");
+        var clientSecret = values.ValueOf(OAuth2Options.ClientSecret);
+        var tokenEndpoint = ReadUrl(values, option, option);
+        RefuseSecretOverPlainHttp(clientSecret, option, tokenEndpoint);
         OAuth2FlowRequest request = new(
-            ReadUrl(values, option, option),
-            new OAuth2Client(clientId, values.ValueOf(OAuth2Options.ClientSecret), OAuth2ClientAuthentication.Basic),
+            tokenEndpoint,
+            new OAuth2Client(clientId, clientSecret, OAuth2ClientAuthentication.Basic),
             values.ValueOf(OAuth2Options.Scope));
-        return new(kind, request, ReadFlowEndpoint(values, kind, option), ReadRedirectPort(values), ReadCacheDirectory(values, defaultCacheDirectory));
+        var flowEndpoint = ReadFlowEndpoint(values, kind, option);
+        if (kind == OAuth2FlowKind.Device)
+        {
+            RefuseSecretOverPlainHttp(clientSecret, OAuth2Options.DeviceUrl, flowEndpoint!);
+        }
+
+        return new(kind, request, flowEndpoint, ReadRedirectPort(values), ReadCacheDirectory(values, defaultCacheDirectory));
     }
 
     /// <summary>Makes the flow the options ask for.</summary>
@@ -72,6 +81,22 @@ internal sealed record OAuth2Configuration(OAuth2FlowKind Flow, OAuth2FlowReques
             ? url
             : throw new OAuth2OptionException($"--{option.Name} needs an http or https URL, not \"{text}\".");
     }
+
+    /// <summary>
+    /// Refuses an endpoint the client secret would reach in cleartext (EXT-177, ADR-1563): RFC 6749 §2.3.1 and §3.2 require
+    /// TLS wherever the client password is sent, so with <c>--oauth2-client-secret</c> an <c>http</c> endpoint is accepted only
+    /// at a loopback IP literal, which never leaves the machine.
+    /// </summary>
+    private static void RefuseSecretOverPlainHttp(string? clientSecret, ExtensionOption option, Uri endpoint)
+    {
+        if (clientSecret is not null && endpoint.Scheme == Uri.UriSchemeHttp && !IsLoopbackAddressLiteral(endpoint))
+        {
+            throw new OAuth2OptionException($"--{option.Name} needs an https URL when a client secret is sent, not \"{endpoint.OriginalString}\".");
+        }
+    }
+
+    private static bool IsLoopbackAddressLiteral(Uri endpoint) =>
+        endpoint.HostNameType is UriHostNameType.IPv4 or UriHostNameType.IPv6 && endpoint.IsLoopback;
 
     private static int ReadRedirectPort(ExtensionOptionValues values)
     {

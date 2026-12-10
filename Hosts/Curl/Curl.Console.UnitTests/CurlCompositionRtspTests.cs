@@ -104,7 +104,7 @@ public sealed class CurlCompositionRtspTests
     }
 
     [TestMethod]
-    public async Task CreateRunner_VerboseIncludeWithBody_WritesTheHeadOnlyAndShutsTheConnectionDown()
+    public async Task CreateRunner_VerboseIncludeWithBody_WritesTheHeadAndTheBodyAndShutsTheConnectionDown()
     {
         ScriptedConnector connector = new([Latin1.GetBytes("RTSP/1.0 200 OK\r\nCSeq: 1\r\nContent-Length: 2\r\n\r\nok")]);
 
@@ -116,9 +116,9 @@ public sealed class CurlCompositionRtspTests
         Diagnostics.Act("exit code", exitCode);
         Diagnostics.Act("standard output", standardOutput);
         Diagnostics.Act("standard error", standardError.Replace("\r", string.Empty, StringComparison.Ordinal));
-        Diagnostics.Assert("standard output", "RTSP/1.0 200 OK\r\nCSeq: 1\r\nContent-Length: 2\r\n\r\n", standardOutput);
+        Diagnostics.Assert("standard output", "RTSP/1.0 200 OK\r\nCSeq: 1\r\nContent-Length: 2\r\n\r\nok", standardOutput);
         Diagnostics.Assert("exit code", 0, exitCode);
-        Assert.AreEqual("RTSP/1.0 200 OK\r\nCSeq: 1\r\nContent-Length: 2\r\n\r\n", standardOutput);
+        Assert.AreEqual("RTSP/1.0 200 OK\r\nCSeq: 1\r\nContent-Length: 2\r\n\r\nok", standardOutput);
         Assert.AreEqual(
             Lines(
                 [.. RequestLines,

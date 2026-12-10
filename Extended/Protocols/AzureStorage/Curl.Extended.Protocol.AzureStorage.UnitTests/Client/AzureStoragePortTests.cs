@@ -23,4 +23,21 @@ public sealed class AzureStoragePortTests
         Assert.AreEqual((host, port), (connector.Targets[0].Host, connector.Targets[0].Port));
         StringAssert.Contains(connector.Connections[0].Written, $"\r\nHost: {hostHeader}\r\n");
     }
+
+    [TestMethod]
+    [DataRow("az://acct.blob.core.windows.net/c/x", 443, true, "acct.blob.core.windows.net")]
+    [DataRow("abfs://fs@acct.dfs.core.windows.net/x", 80, false, "acct.dfs.core.windows.net")]
+    [DataRow("abfss://fs@acct.dfs.core.windows.net/x", 443, true, "acct.dfs.core.windows.net")]
+    [DataRow("abfs://fs@127.0.0.1:47811/x", 47811, false, "127.0.0.1:47811")]
+    public async Task ExecuteAsync_Scheme_ConnectsInPlainHttpOnlyForAbfs(string url, int port, bool useTls, string hostHeader)
+    {
+        QueuedAzureStorageConnector connector = new(QueuedAzureStorageConnector.Reply("data"));
+        TransferContext context = new() { Url = CurlUrl.Parse(url), Output = new MemoryStream() };
+
+        TransferResult result = await new AzureStorageProtocolHandler(connector, _ => null, 8, 8).ExecuteAsync(context);
+
+        Assert.AreEqual(CurlExitCode.Ok, result.ExitCode);
+        Assert.AreEqual((port, useTls), (connector.Targets[0].Port, connector.Targets[0].UseTls));
+        StringAssert.Contains(connector.Connections[0].Written, $"\r\nHost: {hostHeader}\r\n");
+    }
 }

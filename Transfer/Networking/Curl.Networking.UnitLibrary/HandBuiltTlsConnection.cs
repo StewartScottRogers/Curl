@@ -1,4 +1,6 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Net;
+using System.Net.Sockets;
 using System.Security.Cryptography.X509Certificates;
 
 using Curl.Protocol.Abstractions;
@@ -39,12 +41,43 @@ internal sealed class HandBuiltTlsConnection(
 
     private bool _closeNotifyReported;
 
+    private bool _shutdownReported;
+
     /// <summary>
     /// Gets where each TLS 1.3 <c>NewSessionTicket</c> a read takes in is reported, as a received
     /// <c>NewSessionTicket</c> <see cref="TlsMessageEvent" />, or <see langword="null" /> to report
     /// none: the Schannel build reports them, as <see cref="SslStreamConnection" /> does (BL-1096).
     /// </summary>
     internal ITransferEvents? TicketEvents { get; init; }
+
+    /// <summary>
+    /// Gets the check run after a read that returned data: whether the transport already holds bytes. When it does,
+    /// the next record is taken in before the read returns, so the server's <c>close_notify</c> sent right after the
+    /// data is reported with the read that holds the data, as the Schannel build reports it (STD-343).
+    /// </summary>
+    internal Func<IConnection, bool> HasUnreadTransportBytes { get; init; } = SocketHasUnreadBytes;
+
+    /// <summary>Asks the socket under a plain connection whether it holds bytes nobody has read.</summary>
+    /// <param name="connection">The connection the TLS handshake ran over.</param>
+    /// <returns><see langword="true" /> when the connection is plain, has a socket and holds unread bytes.</returns>
+    [ExcludeFromCodeCoverage(Justification = "ADR-0083: a thin socket adapter, measured by the Integration run.")]
+    internal static bool SocketHasUnreadBytes(IConnection connection)
+    {
+        if (connection.IsSecure || connection.SocketHandle is not { } handle)
+        {
+            return false;
+        }
+
+        try
+        {
+            using Socket socket = new(new System.Net.Sockets.SafeSocketHandle(handle, ownsHandle: false));
+            return socket.Available > 0;
+        }
+        catch (Exception exception) when (exception is SocketException or ObjectDisposedException)
+        {
+            return false;
+        }
+    }
 
     /// <summary>
     /// Gets the message each ticket is reported as, which names the handshake the Schannel build checks the
@@ -86,9 +119,29 @@ internal sealed class HandBuiltTlsConnection(
             throw new MissingCloseNotifyException(missingCloseNotifyMessage);
         }
 
+        await ReportCloseNotifyAlreadyReceivedAsync(read, cancellationToken).ConfigureAwait(false);
         ReportNewTickets();
         ReportShutdownAtCloseNotify(read, buffer.IsEmpty);
         return read;
+    }
+
+    // The Schannel build takes in the whole of what the socket holds, so the server's close_notify, sent right
+    // after the data, is noted by the read that returns the data and written before it (STD-343). The hand-built
+    // client reads a record at a time, so when the transport already holds more it takes the next record in now.
+    private async ValueTask ReportCloseNotifyAlreadyReceivedAsync(int read, CancellationToken cancellationToken)
+    {
+        if (TicketEvents is null || read == 0 || !HasUnreadTransportBytes(plaintext))
+        {
+            return;
+        }
+
+        await (tlsStream is Tls13ClientStream tls13 ? tls13.ReadAheadAsync(cancellationToken) : ((Tls12ClientStream)tlsStream).ReadAheadAsync(cancellationToken)).ConfigureAwait(false);
+
+        if (CloseNotifyReceived(tlsStream))
+        {
+            _closeNotifyReported = true;
+            TicketEvents.ReportTlsMessage(SessionTicketRecordDetector.CloseNotifyReceived);
+        }
     }
 
     // The Schannel build's three lines for the server's close_notify, once, at the read that ends at it
@@ -96,13 +149,18 @@ internal sealed class HandBuiltTlsConnection(
     // alert in a read of its own, after the data, so the close line comes just before the shutdown line.
     private void ReportShutdownAtCloseNotify(int read, bool bufferIsEmpty)
     {
-        if (TicketEvents is null || read != 0 || bufferIsEmpty || _closeNotifyReported || !CloseNotifyReceived(tlsStream))
+        if (TicketEvents is null || read != 0 || bufferIsEmpty || _shutdownReported || !CloseNotifyReceived(tlsStream))
         {
             return;
         }
 
-        _closeNotifyReported = true;
-        TicketEvents.ReportTlsMessage(SessionTicketRecordDetector.CloseNotifyReceived);
+        _shutdownReported = true;
+        if (!_closeNotifyReported)
+        {
+            _closeNotifyReported = true;
+            TicketEvents.ReportTlsMessage(SessionTicketRecordDetector.CloseNotifyReceived);
+        }
+
         TicketEvents.ReportInfo("schannel: server indicated shutdown in a prior call");
         TicketEvents.ReportDataReceived([]);
     }

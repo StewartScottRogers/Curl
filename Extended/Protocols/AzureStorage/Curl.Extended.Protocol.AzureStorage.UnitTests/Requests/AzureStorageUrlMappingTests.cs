@@ -45,7 +45,7 @@ public sealed class AzureStorageUrlMappingTests
         // ADLS Gen2 URI: abfs://<file_system>@<account_name>.dfs.core.windows.net/<path>.
         var endpoint = AzureStorageUrlMapping.Map(new Uri("abfs://myfs@myaccount.dfs.core.windows.net/dir/file.txt"));
 
-        Assert.AreEqual(new AzureStorageEndpoint("myaccount.dfs.core.windows.net", "/myfs/dir/file.txt", string.Empty), endpoint);
+        Assert.AreEqual(new AzureStorageEndpoint("myaccount.dfs.core.windows.net", "/myfs/dir/file.txt", string.Empty, AzureStorageEndpoint.PlainDefaultPort, UseTls: false), endpoint);
     }
 
     [TestMethod]

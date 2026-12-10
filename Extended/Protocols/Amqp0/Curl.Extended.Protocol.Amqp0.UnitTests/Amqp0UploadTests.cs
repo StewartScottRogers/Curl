@@ -11,7 +11,7 @@ public sealed class Amqp0UploadTests
     [TestMethod]
     public async Task ExecuteAsync_Upload_PublishesTheFileAndNeverGets()
     {
-        ScriptedAmqp0Connection connection = new([.. Opened(), .. Closes()]);
+        ScriptedAmqp0Connection connection = new([.. Opened(), .. Confirmed(), .. Closes()]);
         MemoryStream output = new();
         TransferContext context = new() { Url = CurlUrl.Parse("amqp://broker/v/q"), Output = output, Upload = new MemoryStream("filebody"u8.ToArray()) };
 
@@ -20,7 +20,7 @@ public sealed class Amqp0UploadTests
         Assert.AreEqual(CurlExitCode.Ok, result.ExitCode);
         Assert.AreEqual(0L, output.Length);
         List<Amqp0Frame> written = [.. connection.Writes.Skip(1).SelectMany(Frames)];
-        List<Amqp0Frame> published = Frames(connection.Writes[6]);
+        List<Amqp0Frame> published = Frames(connection.Writes[7]);
         Assert.AreEqual(new Amqp0BasicPublish(string.Empty, "q"), Amqp0MethodReader.Read(published[0]));
         Assert.AreEqual(8UL, Amqp0ContentHeader.Read(published[1].Payload).BodySize);
         CollectionAssert.AreEqual("filebody"u8.ToArray(), published[2].Payload.ToArray());
@@ -30,7 +30,7 @@ public sealed class Amqp0UploadTests
     [TestMethod]
     public async Task ExecuteAsync_DataAndUpload_PublishesTheData()
     {
-        ScriptedAmqp0Connection connection = new([.. Opened(), .. Closes()]);
+        ScriptedAmqp0Connection connection = new([.. Opened(), .. Confirmed(), .. Closes()]);
         TransferContext context = new()
         {
             Url = CurlUrl.Parse("amqp://broker/v/q"),
@@ -42,7 +42,7 @@ public sealed class Amqp0UploadTests
         TransferResult result = await new Amqp0ProtocolHandler(new ScriptedAmqp0Connector(ConnectResult.Connected(connection))).ExecuteAsync(context);
 
         Assert.AreEqual(CurlExitCode.Ok, result.ExitCode);
-        CollectionAssert.AreEqual("data"u8.ToArray(), Frames(connection.Writes[6])[2].Payload.ToArray());
+        CollectionAssert.AreEqual("data"u8.ToArray(), Frames(connection.Writes[7])[2].Payload.ToArray());
     }
 
     private static byte[] Opened() =>
@@ -53,6 +53,8 @@ public sealed class Amqp0UploadTests
         .. Frame(new Amqp0ChannelOpenOk(), 1),
         .. Frame(new Amqp0QueueDeclareOk("q", 0, 0), 1),
     ];
+
+    private static byte[] Confirmed() => [.. Frame(new Amqp0ConfirmSelectOk(), 1), .. Frame(new Amqp0BasicAck(1, false), 1)];
 
     private static byte[] Closes() => [.. Frame(new Amqp0ChannelCloseOk(), 1), .. Frame(new Amqp0ConnectionCloseOk())];
 

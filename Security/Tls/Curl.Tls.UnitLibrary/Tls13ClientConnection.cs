@@ -178,7 +178,7 @@ public sealed class Tls13ClientConnection
         catch (TlsAlertException alert)
         {
             await layer.SendAlertAsync(alert.Alert, cancellationToken).ConfigureAwait(false);
-            return new TlsHandshakeFailure(alert.Alert, null) { ReceivedMalformedRecord = alert.IsMalformedRecord };
+            return new TlsHandshakeFailure(alert.Alert, null) { ReceivedMalformedRecord = alert.IsMalformedRecord, ReceivedRecordVersionAboveTls = alert.IsRecordVersionAboveTls, ReceivedUnacceptableRecord = alert.IsUnacceptableRecord };
         }
     }
 
@@ -234,7 +234,7 @@ public sealed class Tls13ClientConnection
         }
 
         return fragment.Length > Tls13RecordProtection.MaximumPlaintextLength
-            ? throw new TlsAlertException(TlsAlertDescription.RecordOverflow, false)
+            ? throw new TlsAlertException(TlsAlertDescription.RecordOverflow, false) { IsUnacceptableRecord = true }
             : ReceiveContent(new Tls13RecordContent(type, fragment.ToArray()));
     }
 
@@ -246,9 +246,10 @@ public sealed class Tls13ClientConnection
                 CheckHandshakeFragment(content.Content);
                 return handshake.Receive(layer.ReadLevel, content.Content);
             case TlsContentType.Alert:
+                Observe(TlsTrafficDirection.Read, TlsContentType.Alert, receivedRecordVersion, content.Content);
                 throw TlsAlertRecord.FromServer(content.Content);
             default:
-                throw new TlsAlertException(TlsAlertDescription.UnexpectedMessage, false);
+                throw new TlsAlertException(TlsAlertDescription.UnexpectedMessage, false) { IsUnacceptableRecord = true };
         }
     }
 

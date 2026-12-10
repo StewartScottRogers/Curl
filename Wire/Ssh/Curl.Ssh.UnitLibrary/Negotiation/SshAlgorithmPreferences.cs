@@ -41,6 +41,8 @@ public sealed record SshAlgorithmPreferences(
         "rsa-sha2-512,rsa-sha2-256,rsa-sha2-512-cert-v01@openssh.com,rsa-sha2-256-cert-v01@openssh.com,"
         + "ssh-rsa,ssh-rsa-cert-v01@openssh.com";
 
+    private const string Ed25519HostKeys = ",ssh-ed25519,ssh-ed25519-cert-v01@openssh.com";
+
     private const string RsaCertificateHostKeys =
         "rsa-sha2-512-cert-v01@openssh.com,rsa-sha2-256-cert-v01@openssh.com,ssh-rsa-cert-v01@openssh.com";
 
@@ -95,11 +97,16 @@ public sealed record SshAlgorithmPreferences(
 
     /// <summary>
     /// Gets what curl 8.21.0's Windows build (libssh2 1.11.1 on WinCNG) offers, byte for byte
-    /// and in its order.
+    /// and in its order, with one addition: the host-key list ends with
+    /// <c>ssh-ed25519,ssh-ed25519-cert-v01@openssh.com</c>, after every RSA name, so a server
+    /// whose only host key is Ed25519 (the default of <c>ssh-keygen</c> and of new OpenSSH
+    /// servers) is reached on Windows as the OpenSSL build reaches it, while a server that also
+    /// has an RSA key still agrees RSA, as the WinCNG build does (ADR-1589, superseding
+    /// ADR-1273).
     /// </summary>
     public static SshAlgorithmPreferences WindowsReference { get; } = new(
         Split(FiniteFieldKeyExchanges + SignalNames),
-        Split(RsaHostKeys),
+        Split(RsaHostKeys + Ed25519HostKeys),
         Split(
             "chacha20-poly1305@openssh.com,aes256-ctr,aes192-ctr,aes128-ctr,aes256-cbc,rijndael-cbc@lysator.liu.se,"
             + "aes192-cbc,aes128-cbc,arcfour128,arcfour,3des-cbc"),
@@ -165,7 +172,7 @@ public sealed record SshAlgorithmPreferences(
     /// <exception cref="SshTransferException">
     /// None of the narrowed names is in this preset: exit 79, <c>libssh2 method '&lt;names&gt;'
     /// failed: The requested method(s) are not currently supported</c>, as the WinCNG build
-    /// fails for an <c>ssh-ed25519</c> entry.
+    /// fails for an entry of a type it lacks, such as <c>ecdsa-sha2-nistp256</c>.
     /// </exception>
     internal SshAlgorithmPreferences NarrowHostKeysTo(string knownHostKeyType)
     {

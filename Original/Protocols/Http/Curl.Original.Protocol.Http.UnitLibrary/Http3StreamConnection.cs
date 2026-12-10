@@ -28,7 +28,8 @@ namespace Curl.Original.Protocol.Http;
 /// <c>H3_REQUEST_REJECTED</c> stops the session taking new streams and is exit 56 marked
 /// <see cref="HttpTransferException.IsStreamRefused" />, for the handler to send the request
 /// again; a reset with <c>H3_NO_ERROR</c>, or with any other code after the final head when
-/// no body is wanted, ends the stream as its end would. A stream that ends before the final
+/// no body is wanted, ends the stream as its end would, but without the content-length check a
+/// FIN gets, so a body cut short is the body reader's exit 18 (STD-384). A stream that ends before the final
 /// head is exit 95; frames or field sections that break RFC 9114 or RFC 9204 are exit 56 with
 /// nghttp3's error name, as is a connection error on the server's control or QPACK streams
 /// (<see cref="Http3Session.ConnectionError" />), which fails the next read and any read it
@@ -81,6 +82,8 @@ internal sealed class Http3StreamConnection(Http3Session session, string scheme,
     private bool isRequestEnded;
 
     private bool isResponseEnded;
+
+    private bool isEndedByReset;
 
     private bool isFinalHeadReceived;
 
@@ -456,6 +459,7 @@ internal sealed class Http3StreamConnection(Http3Session session, string scheme,
         }
         catch (MultiplexedStreamResetException reset) when (reset.ApplicationErrorCode == (long)Http3ErrorCode.NoError || (isFinalHeadReceived && ignoresBody))
         {
+            isEndedByReset = true;
             return Http3FrameOrData.EndOfStream;
         }
         catch (MultiplexedStreamResetException reset)
@@ -508,7 +512,9 @@ internal sealed class Http3StreamConnection(Http3Session session, string scheme,
             throw new HttpTransferException(CurlExitCode.Http3, HttpTransferMessages.Http3StreamClosedBeforeHead(request!.StreamId));
         }
 
-        if (!ignoresBody && bodyBytesReceived < promisedBodyLength)
+        // Only a FIN short of content-length breaks the framing nghttp3 checks; a stream the server reset
+        // with H3_NO_ERROR just ends, and the body reader then reports the bytes missing, exit 18 (STD-384).
+        if (!ignoresBody && !isEndedByReset && bodyBytesReceived < promisedBodyLength)
         {
             throw BrokenMessageFraming();
         }

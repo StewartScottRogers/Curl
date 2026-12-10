@@ -45,7 +45,7 @@ public sealed class Amqp0ConnectionTests
         AssertExit(result, 0, string.Empty);
         CollectionAssert.AreEqual("AMQP\0\0\u0009\u0001"u8.ToArray(), broker.ClientProtocolHeader);
         Assert.IsTrue(broker.ClientFrames.All(frame => frame.FrameEnd == Amqp0BrokerFrame.FrameEndOctet));
-        CollectionAssert.AreEqual(new[] { "10.11", "10.31", "10.40", "20.10", "50.10", "60.40", "20.40", "10.50" }, broker.ClientMethods.ToArray());
+        CollectionAssert.AreEqual(new[] { "10.11", "10.31", "10.40", "20.10", "50.10", "85.10", "60.40", "20.40", "10.50" }, broker.ClientMethods.ToArray());
         Amqp0ArgumentReader close = broker.ClientMethod(10, 50).Arguments();
         Assert.AreEqual(200, close.Short());
         Assert.AreEqual(0, broker.ClientMethod(10, 50).Channel);

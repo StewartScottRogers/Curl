@@ -43,21 +43,30 @@ internal sealed class GcsProtocolHandler(IConnector connector, Func<string, stri
 
         GcsHmacKey? hmacKey = context.Credentials is { } user ? new GcsHmacKey(user.UserName, user.Password, RegionOf(context)) : null;
         GcsHttpHeadReporter headReporter = new(context.Events, context.HeaderOutput);
+        WriteCountingStream output = new(context.Output);
         GcsOperations operations = new(new GcsClient(connector, context, endpoint, BearerTokenOf(context), hmacKey, headReporter), GcsEndpoint.BucketOf(context.Url.OriginalString, context.Url.Host), context.CancellationToken);
         try
         {
-            long downloaded = await TransferAsync(operations, context, objectName);
+            long downloaded = await TransferAsync(operations, context, objectName, output);
             return TransferResult.Success(downloaded) with { Report = headReporter.ReportWith(context.Upload is null ? downloaded : 0) };
         }
         catch (GcsTransferException failure)
         {
-            return TransferResult.Failure(failure.ExitCode, failure.Message) with { Report = headReporter.Report };
+            return TransferResult.Failure(failure.ExitCode, failure.Message, output.BytesWritten) with { Report = headReporter.Report };
         }
         catch (GcsHttpException failure)
         {
-            return TransferResult.Failure(CurlExitCode.WeirdServerReply, failure.Message) with { Report = headReporter.Report };
+            return TransferResult.Failure(ExitCodeOf(failure.Failure), failure.Message, output.BytesWritten) with { Report = headReporter.Report };
         }
     }
+
+    private static CurlExitCode ExitCodeOf(GcsHttpFailure failure) =>
+        failure switch
+        {
+            GcsHttpFailure.ReceiveFailed => CurlExitCode.RecvError,
+            GcsHttpFailure.BodyShort => CurlExitCode.PartialFile,
+            _ => CurlExitCode.WeirdServerReply,
+        };
 
     /// <summary>The third field of <c>--aws-sigv4</c> (<c>goog4:goog:us-east1:storage</c> gives <c>us-east1</c>), or <c>auto</c> when it names none.</summary>
     private static string RegionOf(ITransferContext context)
@@ -79,14 +88,14 @@ internal sealed class GcsProtocolHandler(IConnector connector, Func<string, stri
 
     private static bool NamesPrefix(string objectName) => objectName.Length == 0 || objectName.EndsWith('/');
 
-    private static Task<long> TransferAsync(GcsOperations operations, ITransferContext context, string objectName)
+    private static Task<long> TransferAsync(GcsOperations operations, ITransferContext context, string objectName, Stream output)
     {
         bool namesPrefix = NamesPrefix(objectName);
         context.Progress.ReportTransferStarted();
         return context.Upload switch
         {
-            null when namesPrefix => operations.ListAsync(objectName, GcsEndpoint.QueryOf(context.Url.Query), context.Output, context.Progress),
-            null => operations.DownloadAsync(objectName, GcsEndpoint.QueryOf(context.Url.Query), context.Output, context.Progress, context.ResumeFrom, context.RangeText),
+            null when namesPrefix => operations.ListAsync(objectName, GcsEndpoint.QueryOf(context.Url.Query), output, context.Progress),
+            null => operations.DownloadAsync(objectName, GcsEndpoint.QueryOf(context.Url.Query), output, context.Progress, context.ResumeFrom, context.RangeText),
             _ when namesPrefix => throw new GcsTransferException(CurlExitCode.UrlMalformat, "A Cloud Storage upload needs an object name in the URL"),
             { } upload => operations.UploadAsync(objectName, GcsEndpoint.QueryOf(context.Url.Query), upload, context.Progress),
         };

@@ -98,6 +98,6 @@ public sealed partial class HttpProtocolHandler
     /// </summary>
     private static bool CanSendAgainOnFreshConnection(HttpRequestPlan plan, bool reusedConnection) =>
         reusedConnection
-            && !plan.SentOnFreshConnection
+            && plan.ConnectionDeathResends < MaximumConnectionDeathResends
             && BodyCanBeSentAgain(plan.Framing.Body);
 }

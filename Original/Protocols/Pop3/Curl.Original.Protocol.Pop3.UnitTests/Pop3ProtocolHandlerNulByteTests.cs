@@ -8,7 +8,7 @@ namespace Curl.Original.Protocol.Pop3;
 /// <summary>
 /// Pins what a POP3 response line holding a NUL byte does against curl 8.21.0 (Schannel),
 /// measured on 2026-10-01 with <c>Record-CurlExchange.ps1 -CurlArgs "-v,pop3://127.0.0.1:&lt;port&gt;/"</c>
-/// (BL-1120): exit 8 <c>Nul byte in server response line</c>, the line itself not reported for
+/// (BL-1120): exit 8 <c>NUL byte in server response line</c>, the line itself not reported for
 /// <c>-v</c>, and no <c>QUIT</c>, as <c>Curl_pp_readresp</c> checks every response line. A
 /// message body is not a response line and is written as it came.
 /// </summary>
@@ -30,7 +30,7 @@ public sealed class Pop3ProtocolHandlerNulByteTests
 
     private const string Capa = "CAPA\r\n";
 
-    private const string NulByteInLine = "Nul byte in server response line";
+    private const string NulByteInLine = "NUL byte in server response line";
 
     private static readonly TransferResult NulByteFailure = TransferResult.Failure(CurlExitCode.WeirdServerReply, NulByteInLine);
 

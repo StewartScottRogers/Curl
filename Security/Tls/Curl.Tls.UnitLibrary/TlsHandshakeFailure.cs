@@ -58,4 +58,16 @@ public sealed record TlsHandshakeFailure(TlsAlertDescription Alert, object? Cert
     /// (an HTTP reply, zeros, an SSLv2 hello). Schannel reports that as <c>SEC_E_INVALID_TOKEN</c>.
     /// </summary>
     public bool ReceivedMalformedRecord { get; init; }
+
+    /// <summary>
+    /// Gets a value indicating whether the malformed record (<see cref="ReceivedMalformedRecord" />) had a TLS content type but a
+    /// major version above 3. Schannel reports that as <c>SEC_E_INVALID_PARAMETER</c>.
+    /// </summary>
+    public bool ReceivedRecordVersionAboveTls { get; init; }
+
+    /// <summary>
+    /// Gets a value indicating whether the client ended the handshake because the server sent a well-formed record the handshake cannot
+    /// accept (application data before it finished, or a record longer than allowed). Schannel never receives such a handshake.
+    /// </summary>
+    public bool ReceivedUnacceptableRecord { get; init; }
 }

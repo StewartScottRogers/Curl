@@ -43,8 +43,8 @@ public sealed class HandBuiltKerberosSourcesTests
 
         Diagnostics.Assert("failure error", KerberosFileError.NotFound, failure.Error);
         Assert.AreEqual(KerberosFileError.NotFound, failure.Error);
-        Diagnostics.Assert("paths read", "/tmp/krb5cc_1000", string.Join("|", files.PathsRead));
-        CollectionAssert.AreEqual(new[] { "/tmp/krb5cc_1000" }, files.PathsRead);
+        Diagnostics.Assert("paths read", "/etc/krb5.conf|/tmp/krb5cc_1000", string.Join("|", files.PathsRead));
+        CollectionAssert.AreEqual(new[] { "/etc/krb5.conf", "/tmp/krb5cc_1000" }, files.PathsRead);
     }
 
     [TestMethod]
@@ -58,8 +58,43 @@ public sealed class HandBuiltKerberosSourcesTests
         Diagnostics.Act("failure error", failure.Error);
         Diagnostics.Act("paths read", string.Join("|", files.PathsRead));
 
-        Diagnostics.Assert("paths read", "/etc/krb5.conf|/tmp/krb5cc_1000", string.Join("|", files.PathsRead));
-        CollectionAssert.AreEqual(new[] { "/etc/krb5.conf", "/tmp/krb5cc_1000" }, files.PathsRead);
+        Diagnostics.Assert("paths read", "/etc/krb5.conf|/etc/krb5.conf|/tmp/krb5cc_1000", string.Join("|", files.PathsRead));
+        CollectionAssert.AreEqual(new[] { "/etc/krb5.conf", "/etc/krb5.conf", "/tmp/krb5cc_1000" }, files.PathsRead);
+    }
+
+    [TestMethod]
+    public void CreateCredentialCacheStore_DefaultCcacheNameNamesAKeyringCache_SearchesTheGivenKeyring()
+    {
+        MemoryFiles files = new() { ["/etc/krb5.conf"] = "[libdefaults]\n default_ccache_name = KEYRING:session:r2k\n" };
+        RecordingKeyring keyring = new();
+        HandBuiltKerberosSources sources = new(files, new NoFileWriter(), _ => null, () => 1000, new NoSrvRecords(), new UnreachableKdc(), new RecordingProxy(), TimeProvider.System, keyring: keyring);
+        Diagnostics.Arrange("default_ccache_name", "KEYRING:session:r2k");
+
+        KerberosFileException failure = Assert.ThrowsExactly<KerberosFileException>(() => sources.CreateCredentialCacheStore().ReadDefault());
+        Diagnostics.Act("failure error", failure.Error);
+        Diagnostics.Act("searched", string.Join("|", keyring.Searched));
+
+        Diagnostics.Assert("failure error", KerberosFileError.NotFound, failure.Error);
+        Assert.AreEqual(KerberosFileError.NotFound, failure.Error);
+        Diagnostics.Assert("first search", "-3/keyring/_krb_r2k", keyring.Searched[0]);
+        Assert.AreEqual("-3/keyring/_krb_r2k", keyring.Searched[0]);
+    }
+
+    [TestMethod]
+    public void CreateCredentialCacheStore_Krb5ccnameNamesAKcmCache_ConnectsThroughTheGivenConnector()
+    {
+        RecordingKcm kcm = new();
+        HandBuiltKerberosSources sources = new(new MemoryFiles(), new NoFileWriter(), name => name == "KRB5CCNAME" ? "KCM:" : null, () => 1000, new NoSrvRecords(), new UnreachableKdc(), new RecordingProxy(), TimeProvider.System, kcm);
+        Diagnostics.Arrange("KRB5CCNAME", "KCM:");
+
+        KerberosFileException failure = Assert.ThrowsExactly<KerberosFileException>(() => sources.CreateCredentialCacheStore().ReadDefault());
+        Diagnostics.Act("failure error", failure.Error);
+        Diagnostics.Act("socket paths", string.Join("|", kcm.SocketPaths));
+
+        Diagnostics.Assert("failure error", KerberosFileError.KcmNotRunning, failure.Error);
+        Assert.AreEqual(KerberosFileError.KcmNotRunning, failure.Error);
+        Diagnostics.Assert("socket paths", CredentialCacheStore.DefaultKcmSocketPath, string.Join("|", kcm.SocketPaths));
+        CollectionAssert.AreEqual(new[] { CredentialCacheStore.DefaultKcmSocketPath }, kcm.SocketPaths);
     }
 
     [TestMethod]
@@ -130,6 +165,34 @@ public sealed class HandBuiltKerberosSourcesTests
         }
 
         public IReadOnlyList<string>? ListFileNames(string path) => null;
+    }
+
+    private sealed class RecordingKeyring : IKerberosKeyring
+    {
+        public List<string> Searched { get; } = [];
+
+        public int? Search(int keyringId, string keyType, string description)
+        {
+            Searched.Add($"{keyringId}/{keyType}/{description}");
+            return null;
+        }
+
+        public byte[]? ReadPayload(int keyId) => null;
+
+        public IReadOnlyList<int>? ReadMembers(int keyringId) => null;
+
+        public int? FindPersistentKeyring(uint userId) => null;
+    }
+
+    private sealed class RecordingKcm : IKerberosKcmConnector
+    {
+        public List<string> SocketPaths { get; } = [];
+
+        public Stream? Connect(string socketPath)
+        {
+            SocketPaths.Add(socketPath);
+            return null;
+        }
     }
 
     private sealed class NoFileWriter : IKerberosFileWriter

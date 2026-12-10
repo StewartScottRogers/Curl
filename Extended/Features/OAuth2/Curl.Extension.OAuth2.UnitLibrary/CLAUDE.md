@@ -58,7 +58,7 @@ cache and its refresh first, runs the flow only when they give nothing, and cach
 `--oauth2-client-id`, `--oauth2-client-secret`, `--oauth2-scope`, `--oauth2-device-url`,
 `--oauth2-authorize-url`, `--oauth2-redirect-port` and `--oauth2-token-cache` complete it.
 `OAuth2Configuration` reads them (a missing or wrong one is an `OAuth2OptionException`, which fails
-the transfer with exit 2) and makes the flow. `OAuth2TransferHook` gets the token through
+the transfer with exit 2) and makes the flow. With `--oauth2-client-secret`, a token or device authorization endpoint must be `https` or an `http` loopback IP literal, else exit 2 before any request (EXT-177, ADR-1563). `OAuth2TransferHook` gets the token through
 `TransferHookServices`' connector and listener, from the cache by default, and sends the transfer
 with `Authorization: Bearer <token>` added after curl's own headers; a failed flow fails the
 transfer with its exit code, and the request is never sent. With a `--dpop` key lent through
