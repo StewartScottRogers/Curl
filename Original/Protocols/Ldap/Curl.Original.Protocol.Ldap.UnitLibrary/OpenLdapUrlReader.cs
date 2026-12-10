@@ -15,6 +15,9 @@ namespace Curl.Original.Protocol.Ldap;
 /// <c>subtree</c>, or <c>subord</c>, <c>subordinate</c> or <c>children</c> for RFC 4512's
 /// subordinate subtree, in any case. Extensions are ignored, even critical ones, but an empty
 /// extensions part or a fifth <c>?</c> refuses the URL, and so does user information in it.
+/// A <c>#fragment</c> is not cut off: libldap gets the whole URL, so the fragment stays on the
+/// last part the URL has (the DN with no query, else the last query part), where it spoils a
+/// scope or a filter or names a DN that does not exist (BL-6634, STD-402).
 /// </remarks>
 internal static class OpenLdapUrlReader
 {
@@ -52,10 +55,16 @@ internal static class OpenLdapUrlReader
             return LdapUrlReading.Refused(BadUrl);
         }
 
-        string baseObject = Decode(LdapWireText.ToByteString(url.AbsolutePath[1..]));
-        return url.Query is null
-            ? new LdapUrlReading(new LdapSearchParameters(baseObject, [], 0, null), null)
-            : ReadQuery(baseObject, LdapWireText.ToByteString(url.Query).Split('?'));
+        string fragment = url.Fragment is null ? string.Empty : "#" + url.Fragment;
+        if (url.Query is null)
+        {
+            string baseObject = Decode(LdapWireText.ToByteString(url.AbsolutePath[1..] + fragment));
+            return new LdapUrlReading(new LdapSearchParameters(baseObject, [], 0, null), null);
+        }
+
+        return ReadQuery(
+            Decode(LdapWireText.ToByteString(url.AbsolutePath[1..])),
+            LdapWireText.ToByteString(url.Query + fragment).Split('?'));
     }
 
     private static LdapUrlReading ReadQuery(string baseObject, string[] parts)

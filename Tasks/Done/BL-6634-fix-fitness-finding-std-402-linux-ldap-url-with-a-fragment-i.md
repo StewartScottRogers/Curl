@@ -8,7 +8,7 @@ depends-on: []
 touches: [Original/Protocols/Ldap/Curl.Original.Protocol.Ldap.UnitLibrary/LdapProtocolHandler.cs, Original/Protocols/Ldap/Curl.Original.Protocol.Ldap.UnitTests/FitnessStd402Tests.cs]
 requirement: none
 created: 2026-12-10
-completed:
+completed: 2026-12-10
 ---
 # BL-6634 â€” Fix fitness finding STD-402: Linux ldap:// URL with a #fragment ignores the fragment and succeeds; curl's OpenLDAP backend keeps it in the URL and fails
 
@@ -39,14 +39,17 @@ The `touches` above are the review's "Likely location" files (checked to exist) 
 
 ## Acceptance criteria
 
-- [ ] on Linux the three URLs exit 3, 39, 39 with the messages above; on Windows they still return the entries.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Original/Protocols/Ldap/Curl.Original.Protocol.Ldap.UnitTests/FitnessStd402Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] on Linux the three URLs exit 3, 39, 39 with the messages above; on Windows they still return the entries.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Original/Protocols/Ldap/Curl.Original.Protocol.Ldap.UnitTests/FitnessStd402Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+Cause: OpenLdapUrlReader read only the path and query of the parsed URL, dropping the fragment; curl's openldap.c hands libldap the whole URL, so the fragment stays on the last part present. Fix: the OpenLDAP reader appends #fragment to the DN (no query) or to the query before splitting, so it spoils the scope (exit 3) or filter (exit 39) or names a missing DN (39). WinLdapUrlReader unchanged, still ignores it. Test: FitnessStd402Tests (platform-neutral, reader level, both dialects).
 
 ## Log
 
 - 2026-12-10: Created.
 - 2026-12-10: Backlog -> Doing. Criteria at claim: e62ef1d3 294ad500 06ae493a efc6e1b7.
+- 2026-12-10: Doing -> Done. OpenLDAP reader keeps the URL fragment on the last part; WinLDAP still ignores it
