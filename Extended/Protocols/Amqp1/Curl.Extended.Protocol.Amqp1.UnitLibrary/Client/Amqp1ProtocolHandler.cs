@@ -91,7 +91,7 @@ public sealed class Amqp1ProtocolHandler : IProtocolHandler
             }
             catch (Amqp1ClientException failure)
             {
-                return new TransferResult(failure.ExitCode, flow.BytesWritten, failure.Message);
+                return new TransferResult(failure.ExitCode, flow.BytesWritten, failure.Message) { Report = new TransferReport { DownloadSize = flow.BytesWritten, UploadSize = flow.BodyBytesSent, UploadSizeIsFinal = true } };
             }
         }
     }

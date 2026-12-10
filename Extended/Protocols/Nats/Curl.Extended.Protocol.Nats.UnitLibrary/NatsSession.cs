@@ -26,6 +26,9 @@ internal sealed class NatsSession(IConnection connection, ITransferContext conte
 
     private long written;
 
+    /// <summary>Gets the payload bytes the session wrote to the connection: <c>0</c> until the PUB line is sent, so a payload refused for the server's <c>max_payload</c> sent none (BL-6669).</summary>
+    public long PayloadBytesSent { get; private set; }
+
     private int received;
 
     /// <summary>Gets the connection the transfer runs over now: the TLS one once the session upgraded it, so the caller disposes the right one.</summary>
@@ -47,6 +50,7 @@ internal sealed class NatsSession(IConnection connection, ITransferContext conte
 
         maxPayload = info.MaxPayload;
         await SendAsync([.. NatsConnect.LineFor(isSecure, context.Credentials, request.Kind == NatsRequestKind.Request), .. OpeningLinesOf(request), .. NatsConnect.Line(NatsOperations.Ping)]).ConfigureAwait(false);
+        PayloadBytesSent = request.Payload?.Length ?? 0;
         while (await reader.ReadLineAsync(context.CancellationToken).ConfigureAwait(false) is { } line)
         {
             if (await IsDoneAfterAsync(line, request).ConfigureAwait(false))

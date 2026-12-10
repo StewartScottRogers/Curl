@@ -49,6 +49,9 @@ internal sealed class Amqp1ClientFlow(IConnection transport, Stream output, ITra
     /// <summary>The body bytes written to the output so far.</summary>
     internal long BytesWritten { get; private set; }
 
+    /// <summary>The body bytes sent to the broker so far: the whole body once every transfer frame of its message is sent, even when the broker then refuses it (BL-6669).</summary>
+    internal long BodyBytesSent { get; private set; }
+
     /// <summary>
     /// Runs the flow against <paramref name="address"/>: sends <paramref name="body"/> to it, or receives one message
     /// from it when there is none.
@@ -170,6 +173,7 @@ internal sealed class Amqp1ClientFlow(IConnection transport, Stream output, ITra
             progress.ReportUploaded(offset + length, message.Length);
         }
 
+        BodyBytesSent = body.Length;
         await WaitForAcceptedAsync().ConfigureAwait(false);
     }
 

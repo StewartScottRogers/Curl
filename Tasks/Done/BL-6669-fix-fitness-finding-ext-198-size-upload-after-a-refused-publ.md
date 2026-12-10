@@ -8,7 +8,7 @@ depends-on: []
 touches: [Extended/Protocols/Nats/Curl.Extended.Protocol.Nats.UnitLibrary/NatsSession.cs, Extended/Protocols/Nats/Curl.Extended.Protocol.Nats.UnitLibrary/NatsProtocolHandler.cs, Extended/Protocols/Nats/Curl.Extended.Protocol.Nats.UnitTests/NatsRefusedPublishUploadSizeTests.cs, Extended/Protocols/Amqp0/Curl.Extended.Protocol.Amqp0.UnitLibrary/Client, Extended/Protocols/Amqp0/Curl.Extended.Protocol.Amqp0.UnitTests/Client/Amqp0RefusedPublishUploadSizeTests.cs, Extended/Protocols/Amqp1/Curl.Extended.Protocol.Amqp1.UnitLibrary/Client, Extended/Protocols/Amqp1/Curl.Extended.Protocol.Amqp1.UnitTests/Client/Amqp1RefusedPublishUploadSizeTests.cs]
 requirement: none
 created: 2026-12-10
-completed:
+completed: 2026-12-10
 ---
 # BL-6669 â€” Fix fitness finding EXT-198: %{size_upload} after a refused publish depends on whether the body came from -d or -T
 
@@ -38,14 +38,17 @@ The review named no file that exists, so `touches` is empty; set it once the cau
 
 ## Acceptance criteria
 
-- [ ] both NATS commands print `up=0`; a nacked amqp publish reports the same `up` for `-d @file` and `-T file`.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482); it must not need `TestCategory=Integration`.
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] both NATS commands print `up=0`; a nacked amqp publish reports the same `up` for `-d @file` and `-T file`.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482); it must not need `TestCategory=Integration`.
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+Cause: the nats, amqp and amqp1 handlers returned failures with no upload size, so the engine substituted the upload stream position for -T (all of it read) and 0 for -d (post data counts on failure only for http/https). Fix (ADR-1607): on failure each handler reports the body bytes it actually sent, UploadSizeIsFinal (NatsSession.PayloadBytesSent, Amqp0/Amqp1ClientFlow.BodyBytesSent). NATS over max_payload reports 0 for both; a nacked or rejected amqp publish reports the body size for both. Tests: NatsRefusedPublishUploadSizeTests, Amqp0RefusedPublishUploadSizeTests, Amqp1RefusedPublishUploadSizeTests.
 
 ## Log
 
 - 2026-12-10: Created.
 - 2026-12-10: Backlog -> Doing. Criteria at claim: c54e873d 7a2e9792 06ae493a efc6e1b7.
+- 2026-12-10: Doing -> Done. Refused nats/amqp/amqp1 publish reports bytes sent as size_upload for -d and -T (ADR-1607)
