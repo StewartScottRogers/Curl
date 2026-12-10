@@ -11,7 +11,7 @@ namespace Curl.Original.Protocol.Http;
 /// as curl 8.22.0 with nghttp2 answers <c>curl -sS --http2-prior-knowledge -i</c> (measured,
 /// BL-3912 Notes): a PUSH_PROMISE with push disabled fails with exit 92 naming the frame and
 /// sends GOAWAY <c>PUSH_PROMISE: push disabled</c>; a <c>:status</c> that is not three digits
-/// fails with exit 92 naming the field, and a head with no <c>:status</c> with exit 8 naming
+/// fails with exit 92 naming the field, and a head with no <c>:status</c> with exit 92 naming
 /// the HEADERS frame, each after RST_STREAM PROTOCOL_ERROR. Nothing reaches the output.
 /// </summary>
 [TestClass]
@@ -87,7 +87,7 @@ public sealed class Cgr142Tests
     [TestMethod]
     [DataRow(true, 1)]
     [DataRow(false, 0)]
-    public async Task ExecuteAsync_Http2HeadWithoutStatus_ResetsTheStreamAndFailsWithExit8NamingTheFrame(bool isEndStream, int eos)
+    public async Task ExecuteAsync_Http2HeadWithoutStatus_ResetsTheStreamAndFailsWithExit92NamingTheFrame(bool isEndStream, int eos)
     {
         byte[] contentLengthZero = [0x0f, 0x0d, 0x01, 0x30];
         byte[] response = Response(Http2FrameFactory.CreateHeaders(1, contentLengthZero, isEndStream, isEndHeaders: true));
@@ -98,8 +98,8 @@ public sealed class Cgr142Tests
         TransferResult result = await Execute(connection, output);
 
         Diagnostics.Act("exit code, message", string.Join(", ", result.ExitCode, result.ErrorMessage));
-        Diagnostics.Assert("exit code", CurlExitCode.WeirdServerReply, result.ExitCode);
-        Assert.AreEqual(CurlExitCode.WeirdServerReply, result.ExitCode);
+        Diagnostics.Assert("exit code", CurlExitCode.Http2Stream, result.ExitCode);
+        Assert.AreEqual(CurlExitCode.Http2Stream, result.ExitCode);
         Assert.AreEqual($"[HTTP2] [1] received invalid frame: FRAME[HEADERS, len=4, hend=1, eos={eos}], error -532: Violation in HTTP messaging rule", result.ErrorMessage);
         StringAssert.EndsWith(Convert.ToHexString(connection.Written), ResetProtocolError + ClosingGoAway, "RST_STREAM PROTOCOL_ERROR, then the closing GOAWAY");
         Assert.AreEqual(0, output.Length);

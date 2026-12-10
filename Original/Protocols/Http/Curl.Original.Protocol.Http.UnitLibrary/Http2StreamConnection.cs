@@ -1089,14 +1089,14 @@ internal sealed class Http2StreamConnection(Http2Session session, string scheme,
     /// Resets the stream with PROTOCOL_ERROR for a response head whose <c>:status</c> is not
     /// three digits, as nghttp2 does, and gives the failure curl 8.22.0 reports (CGR-142,
     /// measured, BL-3912 Notes): exit 92 naming the invalid field when the head has a
-    /// <c>:status</c>, exit 8 naming the invalid HEADERS frame when it has none.
+    /// <c>:status</c>, and exit 92 naming the invalid HEADERS frame when it has none (curl 8.23.0, STD-424; 8.22.0 exited 8).
     /// </summary>
     private async ValueTask<HttpTransferException> RejectHeadWithoutValidStatusAsync(Http2StreamFrame frame, IReadOnlyList<HeaderField> fields, CancellationToken cancellationToken)
     {
         await ResetAsync(Http2ErrorCode.ProtocolError, cancellationToken).ConfigureAwait(false);
         HeaderField status = fields.FirstOrDefault(field => field.Name == ":status");
         return status.Name is null
-            ? new HttpTransferException(CurlExitCode.WeirdServerReply, HttpTransferMessages.Http2HeadWithoutStatusReceived(streamId, frame.Content.Length, frame.IsEndStream))
+            ? new HttpTransferException(CurlExitCode.Http2Stream, HttpTransferMessages.Http2HeadWithoutStatusReceived(streamId, frame.Content.Length, frame.IsEndStream))
             : new HttpTransferException(CurlExitCode.Http2Stream, InvalidHeaderFieldReceived(streamId, status));
     }
 
