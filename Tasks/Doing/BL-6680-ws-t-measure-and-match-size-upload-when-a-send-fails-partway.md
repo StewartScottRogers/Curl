@@ -32,3 +32,4 @@ Follow-up from BL-6621 (fitness finding STD-422, review 2026-12-10T1200). BL-662
 ## Log
 
 - 2026-12-10: Created.
+- 2026-12-10: Backlog -> Doing. Criteria at claim: f615da41 56516c52 831b368d ac2f57ed.
