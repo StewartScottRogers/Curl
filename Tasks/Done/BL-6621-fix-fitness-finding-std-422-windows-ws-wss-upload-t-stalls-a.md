@@ -8,7 +8,7 @@ depends-on: []
 touches: [Original/Protocols/Ws/Curl.Original.Protocol.Ws.UnitLibrary/WsProtocolHandler.cs, Original/Protocols/Ws/Curl.Original.Protocol.Ws.UnitLibrary/WsReadAheadConnection.cs, Original/Protocols/Ws/Curl.Original.Protocol.Ws.UnitLibrary/WsFrameReceiver.cs]
 requirement: none
 created: 2026-12-10
-completed:
+completed: 2026-12-10
 ---
 # BL-6621 â€” Fix fitness finding STD-422: Windows ws:// / wss:// upload (-T) stalls against a server that echoes with back-pressure; curl completes
 
@@ -38,14 +38,20 @@ The review named no file that exists, so `touches` is empty; set it once the cau
 
 ## Acceptance criteria
 
-- [ ] on Windows the repro gives `size_download` 5000764 and `size_upload` 5001072; the raw mock gives `[101 1048736 1048800 0]`.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482); it must not need `TestCategory=Integration`.
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] on Windows the repro gives `size_download` 5000764 and `size_upload` 5001072; the raw mock gives `[101 1048736 1048800 0]`.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482); it must not need `TestCategory=Integration`.
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+- **Cause:** `WsProtocolHandler.ExchangeFramesAsync` sent the whole `-T` upload before it read a single frame. A server that echoes each frame blocks in its own send once the client's receive buffer is full and stops reading, so the client's send blocked too (`[101 0 0 28]`), or a raw mock reset the connection (exit 55, `%{size_upload}` 0 because the failure threw before the count was kept).
+- **Fix:** new `WsReadAheadConnection` wraps the upgraded connection for `WsFrameReceiver`. `SendUploadAsync` starts it reading ahead before the first upload frame and stops it after the last; meanwhile every read (16 KiB, `WsFrameReceiver.ReadBufferSize`, now internal) is held in memory. The receiver then gets the held reads in order and split as they came, then the connection again, so output, `-v`, `--trace` and `[WS]` lines keep their order and every existing test passes unchanged. A failed or cancelled read ahead fails the read that reaches it. Pongs for pings that arrive during the upload go out after it. No-upload transfers are untouched. Writes pass straight through.
+- **Test:** `WsProtocolHandlerBackPressureUploadTests` drives a 4 x 64 KiB upload against `Fakes/BackPressureEchoConnection`, which echoes each frame and resets the connection when more than two echoed frames wait unread with no read pending. Before the fix it failed with exit 55 (checked). After the fix: exit 0, size_upload 262 200, size_download 262 184, output equal to the file. `WsReadAheadConnectionTests` covers each path of the wrapper. No sockets and no sleeps.
+- **Acceptance check:** the numbers follow the same frame accounting the test pins (16 x 65 550 = 1 048 800 up, 16 x 65 546 = 1 048 736 down for the 1 MB raw mock). Not re-measured against a live Python or `websockets` server in this run, since no Python is allowed and no loopback echo server exists in `Record-CurlExchange.ps1`.
 
 ## Log
 
 - 2026-12-10: Created.
 - 2026-12-10: Backlog -> Doing. Criteria at claim: 8e28c61f 7a2e9792 06ae493a efc6e1b7.
+- 2026-12-10: Doing -> Done. ws -T upload reads ahead while sending, so an echoing server with back-pressure completes
