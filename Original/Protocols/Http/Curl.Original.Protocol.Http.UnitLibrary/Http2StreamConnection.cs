@@ -750,10 +750,14 @@ internal sealed class Http2StreamConnection(Http2Session session, string scheme,
     /// Gives the failure for a stream the server refused (<see cref="IsRefusal" />): exit 56 marked
     /// <see cref="HttpTransferException.IsStreamRefused" />, which the handler sends again on a
     /// new connection as curl 8.18.0 with nghttp2 does, with no <c>-v</c> line of its own
-    /// (measured, BL-3560 Notes).
+    /// (measured, BL-3560 Notes). A GOAWAY refuses with the reset text of an error code, except a GOAWAY with NO_ERROR
+    /// after the final head, which curl 8.23.0 reports as the plain failed receive (STD-426).
     /// </summary>
-    private static HttpTransferException Refused(Exception exception) =>
-        new(CurlExitCode.RecvError, exception is Http2GoAwayException ? HttpTransferMessages.Http2GoAwayReceiveFailure : HttpTransferMessages.ReceiveFailed) { IsStreamRefused = true };
+    private HttpTransferException Refused(Exception exception) =>
+        new(CurlExitCode.RecvError, GoAwayResetsTheStream(exception) ? HttpTransferMessages.Http2GoAwayReceiveFailure : HttpTransferMessages.ReceiveFailed) { IsStreamRefused = true };
+
+    private bool GoAwayResetsTheStream(Exception exception) =>
+        exception is Http2GoAwayException goAway && !(isFinalHeadReceived && goAway.GoAway.ErrorCode == Http2ErrorCode.NoError);
 
     private void ThrowIfClosed()
     {
