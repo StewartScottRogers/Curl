@@ -278,6 +278,8 @@ public sealed class FitnessStd343Tests
         Assert.AreEqual(2, first);
         Assert.AreEqual(dataFollows ? 0 : 1, messagesAfterFirstRead, "close_notify must be reported with the first read only when the alert follows the data.");
         Assert.AreEqual(0, last);
+        var alertIndex = events.TlsMessages.ToList().FindIndex(message => message.ContentType == Curl.Protocol.Abstractions.TlsContentType.Alert && !message.Sent);
+        Assert.AreEqual(events.TlsMessages.Count - 1, alertIndex, "The close_notify must follow every session ticket the same read took in (STD-343).");
         Assert.AreEqual(1, AlertsReceived(events), "The close_notify was not reported once.");
         Assert.AreEqual(1, events.Info.Count(line => line == ShutdownLine), "The shutdown line was not written once.");
     }

@@ -131,8 +131,9 @@ internal sealed class HandBuiltTlsConnection(
             throw new MissingCloseNotifyException(missingCloseNotifyMessage);
         }
 
-        await ReportCloseNotifyAlreadyReceivedAsync(read, cancellationToken).ConfigureAwait(false);
+        var tookInNextRecord = await TakeInNextRecordWhenTransportHoldsMoreAsync(read, cancellationToken).ConfigureAwait(false);
         ReportNewTickets();
+        ReportCloseNotifyTakenInAhead(tookInNextRecord);
         ReportShutdownAtCloseNotify(read, buffer.IsEmpty);
         return read;
     }
@@ -140,19 +141,25 @@ internal sealed class HandBuiltTlsConnection(
     // The Schannel build takes in the whole of what the socket holds, so the server's close_notify, sent right
     // after the data, is noted by the read that returns the data and written before it (STD-343). The hand-built
     // client reads a record at a time, so when the transport already holds more it takes the next record in now.
-    private async ValueTask ReportCloseNotifyAlreadyReceivedAsync(int read, CancellationToken cancellationToken)
+    private async ValueTask<bool> TakeInNextRecordWhenTransportHoldsMoreAsync(int read, CancellationToken cancellationToken)
     {
         if (TicketEvents is null || read == 0 || !HasUnreadTransportBytes(plaintext))
         {
-            return;
+            return false;
         }
 
         await (tlsStream is Tls13ClientStream tls13 ? tls13.ReadAheadAsync(cancellationToken) : ((Tls12ClientStream)tlsStream).ReadAheadAsync(cancellationToken)).ConfigureAwait(false);
+        return true;
+    }
 
-        if (CloseNotifyReceived(tlsStream))
+    // Written after the tickets the same read took in, so the close line follows the renegotiation blocks and
+    // sits just before the response head, as the Schannel build writes it (STD-343).
+    private void ReportCloseNotifyTakenInAhead(bool tookInNextRecord)
+    {
+        if (tookInNextRecord && CloseNotifyReceived(tlsStream))
         {
             _closeNotifyReported = true;
-            TicketEvents.ReportTlsMessage(SessionTicketRecordDetector.CloseNotifyReceived);
+            TicketEvents!.ReportTlsMessage(SessionTicketRecordDetector.CloseNotifyReceived);
         }
     }
 
