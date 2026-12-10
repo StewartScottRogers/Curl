@@ -134,6 +134,12 @@ internal sealed class ImapControlChannel(
     public bool HasUnreadBytes => bufferStart < bufferEnd;
 
     /// <summary>
+    /// Gets what the latest read of the connection threw, as a TCP reset does; <see langword="null" />
+    /// when that read returned or ended cleanly, so an empty literal piece is a clean close or this failure (STD-413).
+    /// </summary>
+    public IOException? LastReadFailure { get; private set; }
+
+    /// <summary>
     /// Carries on over <paramref name="secured" />, the connection after <c>STARTTLS</c>
     /// upgraded it to TLS.
     /// </summary>
@@ -503,12 +509,14 @@ internal sealed class ImapControlChannel(
     /// <summary>Reads once into <paramref name="destination" />; 0 when the read failed with an <see cref="IOException" />.</summary>
     private async ValueTask<int> TryReadAsync(Memory<byte> destination)
     {
+        LastReadFailure = null;
         try
         {
             return await connection.ReadAsync(destination, CancellationToken).ConfigureAwait(false);
         }
-        catch (IOException)
+        catch (IOException failure)
         {
+            LastReadFailure = failure;
             return 0;
         }
     }

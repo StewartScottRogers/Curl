@@ -809,7 +809,7 @@ internal sealed class ImapSession(
     /// <summary>
     /// Copies the literal's <paramref name="size" /> bytes from the connection to the output,
     /// <paramref name="writtenBefore" /> bytes already written. The server closing inside the
-    /// literal is exit 18 and the output failing exit 23.
+    /// literal is exit 18, a read failing inside it (a TCP reset) exit 56 and the output failing exit 23.
     /// </summary>
     /// <param name="size">The literal's size.</param>
     /// <param name="writtenBefore">The bytes written before the literal.</param>
@@ -831,6 +831,11 @@ internal sealed class ImapSession(
             context.Events.ReportDataReceived(piece.Span);
             if (piece.IsEmpty)
             {
+                if (channel.LastReadFailure is { } readFailure)
+                {
+                    return TransferResult.Failure(CurlExitCode.RecvError, ImapSessionMessages.ReceiveFailed(readFailure), writtenBefore + copied);
+                }
+
                 return TransferResult.Failure(CurlExitCode.PartialFile, ImapSessionMessages.LiteralCutShort(size - copied), writtenBefore + copied);
             }
 

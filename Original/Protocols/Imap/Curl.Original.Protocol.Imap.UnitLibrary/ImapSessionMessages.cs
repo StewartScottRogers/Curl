@@ -1,5 +1,6 @@
 using System.Collections.Frozen;
 using System.Globalization;
+using Curl.Protocol.Abstractions;
 
 namespace Curl.Original.Protocol.Imap;
 
@@ -124,6 +125,15 @@ internal static class ImapSessionMessages
     internal static string AccessDenied(ImapResponseStatus status) =>
         "Access denied. " + (status == ImapResponseStatus.Preauth ? '\u0003' : '\u0002');
 
+    /// <summary>A read inside a literal failed (exit 56, STD-413): curl's <c>Recv failure: ...</c> line, else its own text for the exit code.</summary>
+    /// <param name="failure">What the connection threw.</param>
+    /// <returns>The message, such as <c>Recv failure: Connection was reset</c>.</returns>
+    internal static string ReceiveFailed(IOException failure) =>
+        CurlSocketErrorText.ReceiveFailure(failure) ?? ReceiveFailureText;
+
+    /// <summary>Curl's text for exit 56 when the failed read carries no socket error.</summary>
+    internal const string ReceiveFailureText = "Failure when receiving data from the peer";
+
     /// <summary>The server closed the connection <paramref name="missing" /> bytes short of the literal (exit 18).</summary>
     /// <param name="missing">The literal's bytes that never arrived.</param>
     /// <returns>The message, such as <c>end of response with 90 bytes missing</c>.</returns>
@@ -177,7 +187,7 @@ internal static class ImapSessionMessages
 
     /// <summary>The failure messages <see cref="IsWrittenByVerbose" /> says <c>-v</c> does not write.</summary>
     private static readonly FrozenSet<string> ExitCodeTextOnly = FrozenSet.ToFrozenSet(
-        [MalformedUrl, LoginDenied, RemoteFileNotFound, QuoteCommandFailed, WeirdServerReply, ResponseLineTooLarge, UploadFailed],
+        [MalformedUrl, LoginDenied, RemoteFileNotFound, QuoteCommandFailed, WeirdServerReply, ResponseLineTooLarge, UploadFailed, ReceiveFailureText],
         StringComparer.Ordinal);
 
     /// <summary>

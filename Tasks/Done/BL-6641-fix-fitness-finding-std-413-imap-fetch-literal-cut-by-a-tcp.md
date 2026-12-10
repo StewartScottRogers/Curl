@@ -8,7 +8,7 @@ depends-on: []
 touches: [Original/Protocols/Imap/Curl.Original.Protocol.Imap.UnitLibrary/ImapSession.cs, Original/Protocols/Imap/Curl.Original.Protocol.Imap.UnitLibrary/ImapControlChannel.cs, Original/Protocols/Imap/Curl.Original.Protocol.Imap.UnitTests/FitnessStd413Tests.cs]
 requirement: none
 created: 2026-12-10
-completed:
+completed: 2026-12-10
 ---
 # BL-6641 â€” Fix fitness finding STD-413: IMAP FETCH literal cut by a TCP reset exits 18; curl exits 56
 
@@ -38,14 +38,19 @@ The `touches` above are the review's "Likely location" files (checked to exist) 
 
 ## Acceptance criteria
 
-- [ ] the repro exits 56 with `Recv failure: Connection was reset`; the FIN variant still exits 18.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Original/Protocols/Imap/Curl.Original.Protocol.Imap.UnitTests/FitnessStd413Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] the repro exits 56 with `Recv failure: Connection was reset`; the FIN variant still exits 18.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Original/Protocols/Imap/Curl.Original.Protocol.Imap.UnitTests/FitnessStd413Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+Cause: ImapControlChannel.TryReadAsync swallowed every IOException as 0 bytes, so a reset inside a FETCH literal read like a clean close (exit 18).
+Fix: the channel keeps the failure (LastReadFailure); ImapSession.CopyLiteralAsync ends an empty piece with a failure with exit 56 and Recv failure text (CurlSocketErrorText, else "Failure when receiving data from the peer"), bytes already written kept. A clean close still exits 18.
+Test: FitnessStd413Tests (reset per OS, no-errno text, clean close exit 18); ScriptedConnection fake gained ReadFailure.
 
 ## Log
 
 - 2026-12-10: Created.
 - 2026-12-10: Backlog -> Doing. Criteria at claim: c5353026 97cdf5bf 06ae493a efc6e1b7.
+- 2026-12-10: Doing -> Done. FETCH literal cut by a reset exits 56 with Recv failure; clean close still 18
