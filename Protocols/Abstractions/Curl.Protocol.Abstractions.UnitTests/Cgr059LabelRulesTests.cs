@@ -22,6 +22,7 @@ public sealed class Cgr059LabelRulesTests
     }
 
     [TestMethod]
+    [OSCondition(ConditionMode.Exclude, OperatingSystems.Windows)]
     [DataRow("ü..example", "xn--tda..example")]
     [DataRow("a..ü", "a..xn--tda")]
     public void TryNormalize_NameWithAnEmptyLabel_KeepsTheEmptyLabel(string host, string expected)

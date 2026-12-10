@@ -1,4 +1,4 @@
-﻿namespace Curl.Protocol.Abstractions.UnitTests;
+namespace Curl.Protocol.Abstractions.UnitTests;
 
 /// <summary>
 /// <see cref="CurlUrlHostNameMapping" /> maps with the whole UTS #46 table and normalizes to NFC as
@@ -92,7 +92,7 @@ public sealed class CurlUrlHostNameMappingTests
     [DataRow("𑠎᠎", "𑠎", DisplayName = "supplementary character beside a dropped one")]
     [DataRow("｟", "⦅", DisplayName = "full-width parenthesis")]
     public void Map_Name_MapsAndComposes(string name, string expected) =>
-        Assert.AreEqual(expected, CurlUrlHostNameMapping.Map(name));
+        Assert.AreEqual(expected, CurlUrlHostNameMapping.Map(name, transitional: false));
 
     // Measured BL-4033: each host was sent by curl 8.18.0 with libidn2 2.3.8 (Ubuntu 26.04, LC_ALL=C.utf8)
     // as `curl -x http://127.0.0.1:PORT http://HOST/` and the request line's host recorded.

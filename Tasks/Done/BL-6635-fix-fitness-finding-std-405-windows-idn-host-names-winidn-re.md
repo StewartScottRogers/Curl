@@ -8,7 +8,7 @@ depends-on: []
 touches: [Protocols/Abstractions/Curl.Protocol.Abstractions.UnitLibrary/CurlUrlHostNameMapping.cs, Protocols/Abstractions/Curl.Protocol.Abstractions.UnitTests/FitnessStd405Tests.cs]
 requirement: none
 created: 2026-12-10
-completed:
+completed: 2026-12-10
 ---
 # BL-6635 â€” Fix fitness finding STD-405: Windows IDN: host names WinIDN refuses are accepted and contacted (exit 0 instead of 3)
 
@@ -37,14 +37,16 @@ The `touches` above are the review's "Likely location" files (checked to exist) 
 
 ## Acceptance criteria
 
-- [ ] each repro exits 3 with that message and the server sees no request.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Protocols/Abstractions/Curl.Protocol.Abstractions.UnitTests/FitnessStd405Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] each repro exits 3 with that message and the server sees no request.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Protocols/Abstractions/Curl.Protocol.Abstractions.UnitTests/FitnessStd405Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
 
+Cause: CurlUrlHostNameMapping kept disallowed characters and empty labels; WinIDN refuses them (exit 3). Fix: with the transitional (Windows) flag, refused characters and empty labels but a trailing one become U+FFFD, which CurlUrlHost refuses (ADR-1607). Disallowed set is measured plus a Unicode-category approximation. Test: FitnessStd405Tests (per platform with OSCondition); Linux-answer rows in Cgr059 tests pinned to non-Windows. Linux/macOS unchanged. System32 curl.exe 8.23.0 measured for each listed host.
 ## Log
 
 - 2026-12-10: Created.
 - 2026-12-10: Backlog -> Doing. Criteria at claim: 0a890690 c61431a6 06ae493a efc6e1b7.
+- 2026-12-10: Doing -> Done. Windows refuses WinIDN-refused characters and empty labels (ADR-1607); Linux unchanged

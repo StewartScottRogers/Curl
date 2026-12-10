@@ -1633,3 +1633,4 @@ Each option and the specific reason it lost.
 | [1600](ADR-1600-an-mqtt5-publish-goes-at-qos-1-and-fails-on-a-puback-failure-reason-code.md) | An mqtt5 publish goes at QoS 1 and fails on a PUBACK failure reason code (BL-6662) | Accepted | 2026-12-10 |
 | [1605](ADR-1605-the-hand-built-client-chooses-the-automatic-client-certificate-at-the-certificate-request.md) | The hand-built client chooses the automatic client certificate at the CertificateRequest (STD-403, BL-6614) | Accepted | 2026-12-10 |
 | [1606](ADR-1606-a-stomp-send-waits-five-seconds-for-its-receipt-then-ends-with-exit-28.md) | A STOMP SEND waits five seconds for its receipt, then ends with exit 28 naming the missing receipt (EXT-182, BL-6672) | Accepted | 2026-12-10 |
+| [1607](ADR-1607-windows-refuses-the-host-names-winidn-refuses.md) | Windows refuses the host names WinIDN refuses (STD-405, BL-6635) | Accepted | 2026-12-10 |
