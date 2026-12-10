@@ -232,9 +232,9 @@ internal sealed partial class CurlCommandRunner
     }
 
     /// <summary>
-    /// The <c>%{method}</c> of a transfer the easy handle performed: the handle's own answer, except that a failed
-    /// transfer whose report names no method (a connect or resolve that failed before the HTTP handler built its
-    /// request) holds the method its options give, as <see cref="FailedRequestMethodOf" /> says (STD-387).
+    /// The <c>%{method}</c> of a transfer the easy handle performed: the handle's own answer, except that a transfer
+    /// whose report names no method (a connect or resolve that failed before the HTTP handler built its request, or a
+    /// mail transfer that downloads or sends a <c>-d</c> or <c>-I</c> request, STD-417) holds the method its options give, as <see cref="FailedRequestMethodOf" /> says (STD-387).
     /// </summary>
     /// <param name="handleInfo">The handle's answers.</param>
     /// <param name="options">The transfer's option group.</param>
@@ -242,7 +242,7 @@ internal sealed partial class CurlCommandRunner
     /// <param name="result">The transfer's result.</param>
     /// <returns>The method.</returns>
     private string EasyEffectiveMethodOf(Api.Info.TransferInfo handleInfo, CommandLineOptions options, UrlTransfer transfer, TransferResult result) =>
-        result.IsSuccess || result.Report?.Method is not null
+        result.Report?.Method is not null
             ? handleInfo.EffectiveMethod
             : FailedRequestMethodOf(options, transfer.UploadFile is not null, result);
 

@@ -8,7 +8,7 @@ depends-on: []
 touches: [Hosts/Curl/Curl.Console/CurlCommandRunner.WriteOut.cs, Hosts/Curl/Curl.Console.UnitTests/FitnessStd417Tests.cs]
 requirement: none
 created: 2026-12-10
-completed:
+completed: 2026-12-10
 ---
 # BL-6645 â€” Fix fitness finding STD-417: %{method} for mail transfers is GET with -d or -I, and wrong for failures before the transfer starts
 
@@ -42,14 +42,17 @@ The `touches` above are the review's "Likely location" files (checked to exist) 
 
 ## Acceptance criteria
 
-- [ ] the commands print `POST`, `POST`, `HEAD`, `HEAD`, `GET/26`, `GET/26`, `POST/7`.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Hosts/Curl/Curl.Console.UnitTests/FitnessStd417Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] the commands print `POST`, `POST`, `HEAD`, `HEAD`, `GET/26`, `GET/26`, `POST/7`.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Hosts/Curl/Curl.Console.UnitTests/FitnessStd417Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+Cause: a mail transfer's report names no Method for -d or -I (only uploads carry one), so on success the easy handle's own answer (GET) was printed; EasyEffectiveMethodOf only consulted the options for a failed transfer. Fix: CurlCommandRunner.EasyEffectiveMethodOf takes FailedRequestMethodOf (the options' method, STD-387/391 rules) whenever the report names no method, success included. Failures (exit 7, 26) already followed that rule. Test: FitnessStd417Tests (12 cases over smtp, imap, pop3, success and failure); STD-387 and STD-391 tests green; Curl.Console.UnitTests 3751 passed.
 
 ## Log
 
 - 2026-12-10: Created.
 - 2026-12-10: Backlog -> Doing. Criteria at claim: 0976007f 36e1322f 06ae493a efc6e1b7.
+- 2026-12-10: Doing -> Done. mail %{method} takes the options' method when the report names none
