@@ -8,7 +8,7 @@ depends-on: []
 touches: [Hosts/Curl/Curl.Console/CurlCommandRunner.WriteOut.cs, Hosts/Curl/Curl.Console.UnitTests/FitnessStd418Tests.cs]
 requirement: none
 created: 2026-12-10
-completed:
+completed: 2026-12-10
 ---
 # BL-6646 â€” Fix fitness finding STD-418: %{scheme} is set when --disallow-username-in-url rejects the URL; curl leaves it empty
 
@@ -36,14 +36,17 @@ The `touches` above are the review's "Likely location" files (checked to exist) 
 
 ## Acceptance criteria
 
-- [ ] the repro prints `[67 s=]` for each scheme.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Hosts/Curl/Curl.Console.UnitTests/FitnessStd418Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] the repro prints `[67 s=]` for each scheme.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Hosts/Curl/Curl.Console.UnitTests/FitnessStd418Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+Cause: the early exit-67 rejection (no report) fell through to the URL's scheme in TransferInfoFromReport.RequestSchemeOf. Fix: that rejection (exit 67, no report, credentials-in-URL message) yields no scheme. Measured System32 curl 8.23.0: pop3/imap/http print [67 s=]; unsupported scheme (exit 1) and bad port (exit 3) also print empty, which Curl already did. Tests: FitnessStd418Tests (runner) and Curl.Engine Std418Tests.
 
 ## Log
 
 - 2026-12-10: Created.
 - 2026-12-10: Backlog -> Doing. Criteria at claim: 14277c2b e640f0d0 06ae493a efc6e1b7.
+- 2026-12-10: Doing -> Done. scheme empty for the early --disallow-username-in-url rejection
