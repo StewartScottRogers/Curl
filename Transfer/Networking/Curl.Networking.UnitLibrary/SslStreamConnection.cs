@@ -213,7 +213,7 @@ internal sealed class SslStreamConnection(
                 TicketEvents.ReportInfo(SchannelCloseNotifyReceivedLine);
             }
 
-            return plaintext;
+            return transport.HasReadAheadBytes ? new ReadAheadServedConnection(plaintext, transport) : plaintext;
         }
         catch (IOException)
         {

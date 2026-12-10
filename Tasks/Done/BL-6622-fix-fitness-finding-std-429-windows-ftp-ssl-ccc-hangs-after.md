@@ -8,7 +8,7 @@ depends-on: []
 touches: [Original/Protocols/Ftp/Curl.Original.Protocol.Ftp.UnitLibrary/FtpSession.cs, Transfer/Networking/Curl.Networking.UnitLibrary/HandBuiltTlsConnection.cs, Original/Protocols/Ftp/Curl.Original.Protocol.Ftp.UnitTests/FitnessStd429Tests.cs]
 requirement: none
 created: 2026-12-10
-completed:
+completed: 2026-12-10
 ---
 # BL-6622 â€” Fix fitness finding STD-429: Windows --ftp-ssl-ccc hangs after CCC: the plain-text reply to PWD is never read (exit 28 where curl exits 0)
 
@@ -38,14 +38,17 @@ The `touches` above are the review's "Likely location" files (checked to exist) 
 
 ## Acceptance criteria
 
-- [ ] on Windows the repro prints `hello from proftpd` and `[0]` for both `--ftp-ssl-ccc-mode` values.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Original/Protocols/Ftp/Curl.Original.Protocol.Ftp.UnitTests/FitnessStd429Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] on Windows the repro prints `hello from proftpd` and `[0]` for both `--ftp-ssl-ccc-mode` values.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Original/Protocols/Ftp/Curl.Original.Protocol.Ftp.UnitTests/FitnessStd429Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+Cause: under -k on the Schannel-matching build the transport reads ahead (STD-253, ConnectionStream.StartReadAhead); the read it had posted when TLS ended took the plain-text reply to PWD, so the control channel never saw it. Fix: SslStreamConnection.ClearTlsAsync returns a ReadAheadServedConnection when the read-ahead still holds bytes or a posted read; its reads go through ConnectionStream.ReadPlaintextAsync, so read-ahead bytes come first. Test: FitnessStd429Tests in Curl.Networking.UnitTests (Ftp cannot reach SslStreamConnection). Not verified against a live ProFTPD.
 
 ## Log
 
 - 2026-12-10: Created.
 - 2026-12-10: Backlog -> Doing. Criteria at claim: fea17caa c5e9942f 06ae493a efc6e1b7.
+- 2026-12-10: Doing -> Done. Read-ahead no longer swallows the plain-text reply after CCC

@@ -119,6 +119,19 @@ internal sealed class ConnectionStream(IConnection connection, bool ownsConnecti
     /// </summary>
     public void StartReadAhead() => _readAhead = ReadAheadAsync(ReadAheadLimit);
 
+    /// <summary>Gets whether a read-ahead was started and still holds, or is still reading, bytes no read has taken.</summary>
+    public bool HasReadAheadBytes => _readAhead is not null || !_readAheadBytes.IsEmpty;
+
+    /// <summary>
+    /// Reads what the read-ahead read first, then the connection, once TLS has ended: the bytes that follow
+    /// <c>close_notify</c> are plain text, and the read-ahead's posted read may already have taken them (STD-429).
+    /// </summary>
+    /// <param name="buffer">Where the bytes go.</param>
+    /// <param name="cancellationToken">Cancels the read.</param>
+    /// <returns>The number of bytes read; 0 at the end of the connection.</returns>
+    public ValueTask<int> ReadPlaintextAsync(Memory<byte> buffer, CancellationToken cancellationToken) =>
+        ReadConnectionAsync(buffer, cancellationToken);
+
     /// <summary>Gets the most bytes the read-ahead holds before it stops reading.</summary>
     internal const int ReadAheadLimit = 64 * 1024;
 
