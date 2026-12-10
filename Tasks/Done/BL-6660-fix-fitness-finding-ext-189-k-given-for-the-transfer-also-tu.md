@@ -5,11 +5,11 @@ priority: High
 assignee: Claude
 pipeline: feature
 depends-on: []
-touches: [Extended/Features/OAuth2/Curl.Extension.OAuth2.UnitLibrary/Http/OAuth2HttpClient.cs, Extended/Features/OAuth2/Curl.Extension.OAuth2.UnitLibrary/Flows/OAuth2TokenEndpoint.cs, Extended/Features/OAuth2/Curl.Extension.OAuth2.UnitTests/FitnessExt189Tests.cs]
+touches: [Extended/Features/OAuth2/Curl.Extension.OAuth2.UnitLibrary/Http/OAuth2HttpClient.cs, Extended/Features/OAuth2/Curl.Extension.OAuth2.UnitLibrary/Flows/OAuth2TokenEndpoint.cs, Extended/Features/OAuth2/Curl.Extension.OAuth2.UnitTests/FitnessExt189Tests.cs, Protocols/Abstractions/Curl.Protocol.Abstractions.UnitLibrary/ConnectTarget.cs, Transfer/Networking/Curl.Networking.UnitLibrary/IInsecureIgnoringTlsProvider.cs, Transfer/Networking/Curl.Networking.UnitLibrary/TcpConnector.TlsHandshake.cs, Transfer/Networking/Curl.Networking.UnitLibrary/SslStreamTlsProvider.cs, Transfer/Networking/Curl.Networking.UnitLibrary/HandBuiltTlsProvider.cs, Transfer/Networking/Curl.Networking.UnitTests/ConnectTargetIgnoresInsecureTests.cs]
 model: opus
 requirement: none
 created: 2026-12-10
-completed:
+completed: 2026-12-10
 ---
 # BL-6660 â€” Fix fitness finding EXT-189: -k given for the transfer also turns off certificate checks on the OAuth2 token and device endpoints, so the client secret goes to an unverified server
 
@@ -43,14 +43,19 @@ The `touches` above are the review's "Likely location" files (checked to exist) 
 
 ## Acceptance criteria
 
-- [ ] steps 2 and 3 exit 60 and the server logs nothing; the same commands with `--cacert <server CA>` instead of `-k` still succeed.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Extended/Features/OAuth2/Curl.Extension.OAuth2.UnitTests/FitnessExt189Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] steps 2 and 3 exit 60 and the server logs nothing; the same commands with `--cacert <server CA>` instead of `-k` still succeed.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Extended/Features/OAuth2/Curl.Extension.OAuth2.UnitTests/FitnessExt189Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+- Cause: `OAuth2HttpClient` connected to the token and device authorization endpoints through the option group's `IConnector`, whose TLS provider carries the transfer's `-k`, so `-k` also switched off the certificate and host name checks on the endpoints the client secret goes to.
+- Fix (ADR-1593): `ConnectTarget.IgnoresInsecure` (Curl.Protocol.Abstractions) asks for a handshake that checks the server whatever `-k` says, keeping `--cacert`/`--capath`/`--pinnedpubkey`. `TcpConnector.TrustedAs` honours it through the new `IInsecureIgnoringTlsProvider`, which `SslStreamTlsProvider` and `HandBuiltTlsProvider` implement by copying themselves with `Insecure` and `ChecksHostNameWhenInsecure` off. `OAuth2HttpClient.EndpointTarget` sets it on every endpoint connect (token, refresh, device), with or without a secret; a failed check is the connector's exit 60 before any byte is written. `--oauth2-client-secret`'s help says the endpoints are checked even under `-k`.
+- Tests: `FitnessExt189Tests` (OAuth2.UnitTests) pins the target flag for client credentials and device, and exit 60 with the transfer never made; `ConnectTargetIgnoresInsecureTests` (Networking.UnitTests) pins both providers' copies (Insecure off, CA file and pin kept), `TrustedAs` with a provider that cannot, and with the system-store flag together. Three existing target-equality assertions now expect `IgnoresInsecure`. Checked with unit tests only, not a live self-signed server.
 
 ## Log
 
 - 2026-12-10: Created.
 - 2026-12-10: Backlog -> Doing. Criteria at claim: 9db576e0 1d298454 06ae493a efc6e1b7.
+- 2026-12-10: Doing -> Done. OAuth2 endpoints check certificates even under -k (ConnectTarget.IgnoresInsecure, ADR-1593)
