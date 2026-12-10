@@ -8,7 +8,7 @@ depends-on: []
 touches: [Original/Protocols/Telnet/Curl.Original.Protocol.Telnet.UnitTests/TelnetWriteOutTimingsTests.cs]
 requirement: none
 created: 2026-12-10
-completed:
+completed: 2026-12-10
 ---
 # BL-6683 — Fix CI failure: dict and gopher ExecuteAsync_Transfer_KeepsTheDownloadSizeItAlreadyReported report twice the download size on Linux and macOS
 
@@ -22,10 +22,10 @@ CI run 48658998497 (work/dark-factory, commit fbe16dd63a, 2026-12-10) failed thi
 
 ## Acceptance criteria
 
-- [ ] The cause is named in Notes (commit and file).
-- [ ] dict:// and gopher:// report the bytes received as `%{size_download}` on every platform; the two failing tests pass, and a test exercising the non-Windows branch runs on Windows too.
-- [ ] Telnet's `FitnessStd432Tests` still pass.
-- [ ] The Dict, Gopher, Telnet and Engine `.UnitTests` projects pass with `--filter "TestCategory!=Integration"`.
+- [x] The cause is named in Notes (commit and file).
+- [x] dict:// and gopher:// report the bytes received as `%{size_download}` on every platform; the two failing tests pass, and a test exercising the non-Windows branch runs on Windows too.
+- [x] Telnet's `FitnessStd432Tests` still pass.
+- [x] The Dict, Gopher, Telnet and Engine `.UnitTests` projects pass with `--filter "TestCategory!=Integration"`.
 
 ## Notes
 
@@ -33,3 +33,4 @@ CI run 48658998497 (work/dark-factory, commit fbe16dd63a, 2026-12-10) failed thi
 
 - 2026-12-10: Created.
 - 2026-12-10: Backlog -> Doing. Criteria at claim: 04ddc0ae ac6e4f98 dd5a250b 9654ecd0.
+- 2026-12-10: Doing -> Done. Telnet timings test pins each platform's size via injected RunsOnWindows
