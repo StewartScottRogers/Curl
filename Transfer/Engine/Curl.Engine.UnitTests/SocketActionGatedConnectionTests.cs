@@ -45,6 +45,59 @@ public sealed class SocketActionGatedConnectionTests
     }
 
     [TestMethod]
+    public async Task ReadAsync_DataNotYetArrivedAfterTheSignal_WaitsInForTheDataButForNoSignalUntilItComes()
+    {
+        // BL-6548: a read past its signal that waits for the connection's data waits on the socket, so a socket
+        // action finds the transfer settled; it waits for no signal, so an engine socket is not counted ready.
+        ControlledConnection inner = new();
+        TransferSocketWait wait = new(new SettableClock());
+        wait.TakeSocket(null);
+        SocketActionGatedConnection connection = new(inner, wait);
+        TaskCompletionSource awaitingData = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        wait.Changed += () =>
+        {
+            if (wait.IsAwaitingData)
+            {
+                awaitingData.TrySetResult();
+            }
+        };
+        byte[] buffer = new byte[4];
+
+        ValueTask<int> read = connection.ReadAsync(buffer, CancellationToken.None);
+        wait.Signal(CurlSocketSelect.In);
+        await awaitingData.Task.WaitAsync(TimeSpan.FromSeconds(30));
+
+        Assert.IsTrue(wait.IsAwaitingData);
+        Assert.AreEqual(CurlPoll.In, wait.Waiting);
+        Assert.IsTrue(wait.IsWaitingOnItsSocket);
+        Assert.IsFalse(wait.IsWaitingOnAnEngineSocket);
+
+        inner.Deliver([7, 8]);
+
+        Assert.AreEqual(2, await read);
+        Assert.IsFalse(wait.IsAwaitingData);
+        Assert.AreEqual(CurlPoll.None, wait.Waiting);
+        Assert.IsFalse(wait.IsWaitingOnAnEngineSocket);
+    }
+
+    [TestMethod]
+    public async Task ReadAsync_DataAlreadyThere_NeverMarksTheReadAsAwaitingData()
+    {
+        RecordingConnection inner = new();
+        TransferSocketWait wait = new(new SettableClock());
+        SocketActionGatedConnection connection = new(inner, wait);
+        int changes = 0;
+        wait.Signal(CurlSocketSelect.In);
+        wait.Changed += () => changes++;
+
+        int read = await connection.ReadAsync(new byte[4], CancellationToken.None);
+
+        Assert.AreEqual(3, read);
+        Assert.AreEqual(0, changes);
+        Assert.IsFalse(wait.IsAwaitingData);
+    }
+
+    [TestMethod]
     public async Task WriteAsync_BeforeWritableSignal_DoesNotWriteAndWaitsOut()
     {
         RecordingConnection inner = new();

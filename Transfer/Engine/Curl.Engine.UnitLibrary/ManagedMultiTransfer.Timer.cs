@@ -55,7 +55,7 @@ internal sealed partial class ManagedMultiTransfer
     /// <summary>
     /// The timer callback's value: the handle's timeout with no transfer running or no socket callback set, the
     /// earliest deadline of the transfers when every running one waits on its real socket (-1 when none has one,
-    /// as libcurl's, ADR-0973), else 0, as libcurl's <c>Curl_expire(data, 0)</c> for a transfer that can run on: one
+    /// as libcurl's, ADR-0973; at most <see cref="SocketWaitSettleLimit" /> while one awaits its data), else 0, as libcurl's <c>Curl_expire(data, 0)</c> for a transfer that can run on: one
     /// on a socket wait still computing, waiting on nothing after <see cref="SocketWaitSettleLimit" /> (ADR-0986), or
     /// one with no socket the application can poll (ADR-0998).
     /// </summary>
@@ -68,10 +68,22 @@ internal sealed partial class ManagedMultiTransfer
 
     // A handle timeout other than 0 means no transfer waits to start or to be reported (TimeoutMilliseconds), so
     // every running one has a perform in progress.
-    private static long RunningTimerMilliseconds(long handleTimeout, List<MultiEntry> running, DateTimeOffset now) =>
-        handleTimeout != 0 && running.TrueForAll(IsWaitingOnItsSocket) ? MillisecondsUntil(running.Min(EarliestDeadlineOf), now) : 0;
+    private long RunningTimerMilliseconds(long handleTimeout, List<MultiEntry> running, DateTimeOffset now) =>
+        handleTimeout != 0 && running.TrueForAll(IsWaitingOnItsSocket) ? MillisecondsUntil(running.Min(entry => EarliestDeadlineOf(entry, now)), now) : 0;
 
-    private static DateTimeOffset? EarliestDeadlineOf(MultiEntry entry) => entry.SocketWait!.EarliestDeadline;
+    /// <summary>
+    /// The transfer's earliest deadline; for a read waiting for its connection's data, no later than
+    /// <see cref="SocketWaitSettleLimit" /> from now, since a protocol's own reply timer (the FTP server response
+    /// timeout) can end it with no deadline the engine knows, and the application must come back to collect that end
+    /// (BL-6548).
+    /// </summary>
+    private DateTimeOffset? EarliestDeadlineOf(MultiEntry entry, DateTimeOffset now)
+    {
+        TransferSocketWait wait = entry.SocketWait!;
+        DateTimeOffset? deadline = wait.EarliestDeadline;
+        DateTimeOffset recheck = now + SocketWaitSettleLimit;
+        return wait.IsAwaitingData && !(deadline < recheck) ? recheck : deadline;
+    }
 
     private static long MillisecondsUntil(DateTimeOffset? deadline, DateTimeOffset now) =>
         deadline is { } due ? Math.Max(0, (long)Math.Ceiling((due - now).TotalMilliseconds)) : -1;

@@ -39,11 +39,31 @@ internal sealed class SocketActionGatedConnection(IConnection inner, TransferSoc
     /// <inheritdoc />
     public bool HasPeerClosed => inner.HasPeerClosed;
 
-    /// <inheritdoc />
+    /// <summary>
+    /// Waits for the readable signal, then reads; a read the connection cannot answer at once is marked as waiting for
+    /// its data (<see cref="TransferSocketWait.BeginAwaitingData" />) until it does.
+    /// </summary>
+    /// <param name="buffer">Where the bytes go.</param>
+    /// <param name="cancellationToken">Cancels the wait and the read.</param>
+    /// <returns>The bytes read, 0 at the end of the stream.</returns>
     public async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken)
     {
         await wait.WaitUntilReadableAsync(cancellationToken).ConfigureAwait(false);
-        return await inner.ReadAsync(buffer, cancellationToken).ConfigureAwait(false);
+        ValueTask<int> read = inner.ReadAsync(buffer, cancellationToken);
+        return read.IsCompleted ? await read.ConfigureAwait(false) : await AwaitDataAsync(read).ConfigureAwait(false);
+    }
+
+    private async ValueTask<int> AwaitDataAsync(ValueTask<int> read)
+    {
+        wait.BeginAwaitingData();
+        try
+        {
+            return await read.ConfigureAwait(false);
+        }
+        finally
+        {
+            wait.EndAwaitingData();
+        }
     }
 
     /// <inheritdoc />
