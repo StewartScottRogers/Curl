@@ -1,3 +1,4 @@
+using System.Text;
 using Curl.Protocol.Abstractions;
 
 namespace Curl.Original.Protocol.Http;
@@ -990,10 +991,58 @@ internal sealed class HttpResponseHeadReader
             Events.ReportInfo(infoLine);
         }
 
+        for (int first = 0; first < headerLines.Count;)
+        {
+            int next = first + 1;
+            while (next < headerLines.Count && StartsWithBlank(headerLines[next]))
+            {
+                next++;
+            }
+
+            ReportFoldedHeaderLines([.. headerLines.Skip(first).Take(next - first)]);
+            first = next;
+        }
+    }
+
+    private static bool StartsWithBlank(byte[] line) => HttpLine.IsBlank((char)line[0]);
+
+    /// <summary>
+    /// Reports a header written over several lines. <see cref="LineReporting" /> and
+    /// <see cref="LineReported" /> see each line as received, but <see cref="Events" /> gets the
+    /// header as one line, each continuation's leading blanks cut to a single space, as curl
+    /// 8.22.0 prints it with <c>-v</c> (<c>&lt; X-A: 1 folded</c>, BL-6626, STD-394).
+    /// </summary>
+    private void ReportFoldedHeaderLines(IReadOnlyList<byte[]> headerLines)
+    {
+        if (headerLines.Count == 1)
+        {
+            ReportLine(headerLines[0]);
+            return;
+        }
+
         foreach (byte[] held in headerLines)
         {
-            ReportLine(held);
+            LineReporting(held);
         }
+
+        Events.ReportResponseHeader(Encoding.Latin1.GetBytes(UnfoldedHeaderLine(headerLines)));
+        foreach (byte[] held in headerLines)
+        {
+            LineReported(held);
+        }
+    }
+
+    private static string UnfoldedHeaderLine(IReadOnlyList<byte[]> headerLines)
+    {
+        StringBuilder unfolded = new();
+        HttpLine last = default;
+        foreach (byte[] held in headerLines)
+        {
+            last = HttpLine.SplitKeepingCarriageReturns(held);
+            unfolded.Append(unfolded.Length == 0 ? last.Content : " " + last.Content.TrimStart(' ', '\t'));
+        }
+
+        return unfolded.Append(last.Terminator).ToString();
     }
 
     /// <summary>

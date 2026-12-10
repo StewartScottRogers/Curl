@@ -157,9 +157,29 @@ internal static class ConnectTunnelVerboseLines
         {
             var lineFeed = head.IndexOf((byte)'\n');
             var end = lineFeed < 0 ? head.Length : lineFeed + 1;
-            ReportReplyLine(events, head[..end], refusedScheme, ignoredFieldLine);
+            var unfolded = new List<byte>(head[..end].ToArray());
+            while (end < head.Length && head[end] is (byte)' ' or (byte)'\t')
+            {
+                var lineFeedAt = head[end..].IndexOf((byte)'\n');
+                var continuationEnd = lineFeedAt < 0 ? head.Length : end + lineFeedAt + 1;
+                AppendContinuation(unfolded, head[end..continuationEnd]);
+                end = continuationEnd;
+            }
+
+            ReportReplyLine(events, System.Runtime.InteropServices.CollectionsMarshal.AsSpan(unfolded), refusedScheme, ignoredFieldLine);
             head = head[end..];
         }
+    }
+
+    // Joins an obsolete-folded continuation line to the header line before it as curl 8.22.0
+    // prints it with -v (BL-6626, STD-394): the line end of the line before is dropped and the
+    // continuation's leading blanks become a single space.
+    private static void AppendContinuation(List<byte> unfolded, ReadOnlySpan<byte> continuation)
+    {
+        var lineEnd = unfolded.Count >= 2 && unfolded[^2] == '\r' ? 2 : 1;
+        unfolded.RemoveRange(unfolded.Count - lineEnd, lineEnd);
+        unfolded.Add((byte)' ');
+        unfolded.AddRange(continuation.TrimStart(" \t"u8));
     }
 
     /// <summary>

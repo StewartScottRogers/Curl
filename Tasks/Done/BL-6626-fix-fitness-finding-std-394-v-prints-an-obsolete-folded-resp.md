@@ -8,7 +8,7 @@ depends-on: []
 touches: [Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary/HttpResponseHeadReader.cs, Transfer/Networking/Curl.Networking.UnitLibrary/HttpProxyTunnel.cs, Original/Protocols/Http/Curl.Original.Protocol.Http.UnitTests/FitnessStd394Tests.cs]
 requirement: none
 created: 2026-12-10
-completed:
+completed: 2026-12-10
 ---
 # BL-6626 â€” Fix fitness finding STD-394: -v prints an obsolete-folded response header as two lines; curl prints it joined
 
@@ -38,14 +38,17 @@ The `touches` above are the review's "Likely location" files (checked to exist) 
 
 ## Acceptance criteria
 
-- [ ] both repros show a single `< X-A: 1 folded` / `< X: a b` line.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Original/Protocols/Http/Curl.Original.Protocol.Http.UnitTests/FitnessStd394Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] both repros show a single `< X-A: 1 folded` / `< X: a b` line.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Original/Protocols/Http/Curl.Original.Protocol.Http.UnitTests/FitnessStd394Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+Cause: HttpResponseHeadReader reported each line of a folded header to the events on its own, and ConnectTunnelVerboseLines did the same for a CONNECT reply, so -v printed '< X-A: 1' and '<  folded'. Fix: both now report one joined line (continuation blanks cut to one space), measured with curl 8.22.0 ('< X-A: 1 folded', '< X-B: p q r'). Per-line trace hooks (LineReporting/LineReported) still see raw lines. Tests: FitnessStd394Tests and ConnectTunnelVerboseLinesTests; the old folded Set-Cookie test expectation was updated.
 
 ## Log
 
 - 2026-12-10: Created.
 - 2026-12-10: Backlog -> Doing. Criteria at claim: 109c1ecb ba163710 06ae493a efc6e1b7.
+- 2026-12-10: Doing -> Done. Folded response headers print as one -v line

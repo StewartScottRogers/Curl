@@ -228,8 +228,7 @@ public sealed partial class HttpProtocolHandlerTests
         [
             "< HTTP/1.1 200 OK\r\n",
             "* Added a=1; Path=/x",
-            "< Set-Cookie: a=1;\r\n",
-            "<  Path=/x\r\n",
+            "< Set-Cookie: a=1; Path=/x\r\n",
             "< Content-Length: 0\r\n",
             "< \r\n",
         ];
