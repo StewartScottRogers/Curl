@@ -30,3 +30,4 @@ Remaining from fitness finding STD-401 (see BL-6633 and BL-6677): parts (a) to (
 ## Log
 
 - 2026-12-10: Created.
+- 2026-12-10: Backlog -> Doing. Criteria at claim: f26c054f 1a4cf0ca.
