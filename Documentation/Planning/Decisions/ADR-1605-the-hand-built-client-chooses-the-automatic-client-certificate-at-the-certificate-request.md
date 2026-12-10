@@ -1,4 +1,4 @@
-# ADR-1600 — The hand-built client chooses the automatic client certificate at the CertificateRequest
+# ADR-1605 — The hand-built client chooses the automatic client certificate at the CertificateRequest
 
 - Status: Accepted
 - Date: 2026-12-10

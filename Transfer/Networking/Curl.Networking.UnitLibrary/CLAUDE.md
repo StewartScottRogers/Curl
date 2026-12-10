@@ -39,7 +39,7 @@ OpenSSL build; the Schannel build keeps every qualifying certificate (`ChooseAll
 server's CertificateRequest the first that chains to an authority it names, or the first when it names
 none, in both providers (`SslStreamTlsProvider.ToCertificateSelection`, and the hand-built
 `AutomaticClientCertificateChoice` as `Curl.Tls`'s `TlsClientCertificateChooser`, BL-6423, BL-6614,
-ADR-1600); `HandBuiltTlsProviderTests.CertificateStatus` drives it against `Fakes/Tls13Server`,
+ADR-1605); `HandBuiltTlsProviderTests.CertificateStatus` drives it against `Fakes/Tls13Server`,
 a copy of `Curl.Tls.UnitTests`' in-memory TLS 1.3 server and OCSP response builder. Both
 implement `ITlsProviderWithWarnings`. `HandBuiltTlsProvider` runs `TlsClientConnection` (one
 ClientHello offering TLS 1.3 and TLS 1.2, TLS 1.2 the default minimum, ADR-0205) for a range
