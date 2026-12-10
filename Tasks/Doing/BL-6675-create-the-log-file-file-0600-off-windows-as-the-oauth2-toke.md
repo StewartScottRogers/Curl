@@ -32,3 +32,4 @@ Follow-up to BL-6664 (fitness finding EXT-192, review 2026-12-10T1200). The find
 ## Log
 
 - 2026-12-10: Created.
+- 2026-12-10: Backlog -> Doing. Criteria at claim: 3d7a80f4 f7a6dbbd 610ddb6c efc6e1b7.
