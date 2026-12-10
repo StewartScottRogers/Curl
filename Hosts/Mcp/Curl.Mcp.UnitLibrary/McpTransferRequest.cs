@@ -8,7 +8,7 @@ namespace Curl.Mcp;
 /// <param name="Url">The URL to transfer: absolute, with a scheme other than <c>file</c>.</param>
 public sealed record McpTransferRequest(string Url)
 {
-    /// <summary>The request method, an HTTP token sent as given. Default <c>GET</c>.</summary>
+    /// <summary>The request method, an HTTP token sent as given; for an <c>rtsp://</c> URL the RTSP request it names (ADR-1592). Default <c>GET</c>.</summary>
     public string Method { get; init; } = "GET";
 
     /// <summary>Extra request headers, in the order sent. Default none.</summary>
