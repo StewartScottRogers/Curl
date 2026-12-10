@@ -58,6 +58,12 @@ internal sealed class HandBuiltCertificateVerifier(
     /// </summary>
     internal bool RefusesBrokenDigestSignatures { get; init; }
 
+    /// <summary>
+    /// Gets whether <see cref="Verify" /> refused the chain for a broken-digest signature, which the Schannel build does in
+    /// <c>InitializeSecurityContext</c> before it loads the <c>--cacert</c> file (STD-410, BL-6640).
+    /// </summary>
+    internal bool BrokenDigestSignatureRefused { get; private set; }
+
     /// <summary>Gets the rejection held back by <see cref="DefersRejectionUntilHandshakeEnds" />, or <see langword="null" />.</summary>
     internal (CurlExitCode ExitCode, string Message)? DeferredRejection { get; private set; }
 
@@ -90,7 +96,8 @@ internal sealed class HandBuiltCertificateVerifier(
         var sent = LoadAll(presented.Certificates);
         try
         {
-            return RefusesBrokenDigestSignatures && SchannelBrokenDigestSignature.RefusesAny(sent)
+            BrokenDigestSignatureRefused = RefusesBrokenDigestSignatures && SchannelBrokenDigestSignature.RefusesAny(sent);
+            return BrokenDigestSignatureRefused
                 ? ServerCertificateVerdict.Rejected(SchannelBrokenDigestSignature.Rejection)
                 : Judge(sent);
         }

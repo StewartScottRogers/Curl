@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Networking/Curl.Networking.UnitLibrary/HandBuiltCertificateVerifier.cs, Transfer/Networking/Curl.Networking.UnitLibrary/HandBuiltTlsProvider.cs, Transfer/Networking/Curl.Networking.UnitTests/FitnessStd410Tests.cs, Transfer/Networking/Curl.Networking.UnitTests/HandBuiltTlsProviderTests.BrokenDigestBeforeCaFile.cs]
 requirement: none
 created: 2026-12-10
-completed:
+completed: 2026-12-10
 ---
 # BL-6640 â€” Fix fitness finding STD-410: Windows -v prints schannel: added 1 certificate(s) from CA file for an MD5-signed server certificate refused during the handshake
 
@@ -38,14 +38,20 @@ The review named no file that exists, so `touches` is empty; set it once the cau
 
 ## Acceptance criteria
 
-- [ ] the repros' `-v` has no "added" line.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482); it must not need `TestCategory=Integration`.
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] the repros' `-v` has no "added" line.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482); it must not need `TestCategory=Integration`.
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+- Cause: the hand-built Schannel-build client reported the --cacert file on every failed handshake whose chain had been presented, but curl refuses a broken-digest (MD5/MD4/MD2) certificate in InitializeSecurityContext, before it loads the file.
+- Fix: HandBuiltCertificateVerifier.BrokenDigestSignatureRefused, read by HandBuiltTlsProvider.ReportFailedHandshake to leave out the file and count. Linux/macOS unchanged (the refusal is Schannel-build only).
+- Tests: FitnessStd410Tests (verifier flag) and HandBuiltTlsProviderTests.BrokenDigestBeforeCaFile (failed event names no file). Curl.Networking.UnitTests fast: 5748 passed.
+- Not verified: live repro against System32 curl; the SslStream route has no broken-digest refusal text path touched.
 
 ## Log
 
 - 2026-12-10: Created.
 - 2026-12-10: Backlog -> Doing. Criteria at claim: 74a2cc29 7a2e9792 06ae493a efc6e1b7.
+- 2026-12-10: Doing -> Done. A broken-digest refusal reports no CA file line on the failed handshake

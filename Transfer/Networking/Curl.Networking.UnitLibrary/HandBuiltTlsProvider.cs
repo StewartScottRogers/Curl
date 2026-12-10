@@ -417,8 +417,8 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
     private void ReportFailedHandshake(HandshakeRun run)
     {
         var verifier = run.Prepared.Verifier;
-        // A refused pin ends the handshake before the Schannel build loads the CA file (BL-6497).
-        var loadedCaCertificates = verifier.Presented is not null && !verifier.Observed.PinnedPublicKeyRefused;
+        // A refused pin or a broken-digest signature ends the handshake before the Schannel build loads the CA file (BL-6497, BL-6640).
+        var loadedCaCertificates = verifier.Presented is not null && !verifier.Observed.PinnedPublicKeyRefused && !verifier.BrokenDigestSignatureRefused;
         run.Events.ReportTlsHandshake(DescribeHandshake(HandBuiltHandshake.NegotiatedBy(verifier.Presented), verifier, run.OfferedApplicationProtocols) with
         {
             IsProxy = run.IsProxy,
