@@ -41,7 +41,7 @@ public static class OAuth2Options
     public static ExtensionOption ClientSecret { get; } = new(
         "oauth2-client-secret",
         ExtensionOptionArgument.Value,
-        "The OAuth 2.0 client secret, sent by HTTP Basic; its token and device endpoints must be https (or a loopback IP)");
+        "The OAuth 2.0 client secret, sent by HTTP Basic; its token and device endpoints must be https (or a loopback IP), checked even under -k");
 
     /// <summary>Gets <c>--oauth2-scope &lt;scope&gt;</c>: the scope asked for (RFC 6749 §3.3).</summary>
     public static ExtensionOption Scope { get; } = new("oauth2-scope", ExtensionOptionArgument.Value, "The OAuth 2.0 scope to ask for");

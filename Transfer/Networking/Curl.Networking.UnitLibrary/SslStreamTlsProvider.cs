@@ -28,7 +28,7 @@ namespace Curl.Networking;
 /// <see cref="TlsClientOptions.CaCertificateDirectory" />, which the OpenSSL build honours
 /// and the Schannel build ignores with <see cref="Warnings" />.
 /// </remarks>
-public sealed class SslStreamTlsProvider : IHandshakeReportingTlsProvider, ITlsProviderWithWarnings, ISystemStoreTrustTlsProvider, ITlsProviderWithHandBuiltRedial
+public sealed class SslStreamTlsProvider : IHandshakeReportingTlsProvider, ITlsProviderWithWarnings, ISystemStoreTrustTlsProvider, IInsecureIgnoringTlsProvider, ITlsProviderWithHandBuiltRedial
 {
     /// <inheritdoc />
     TlsClientRoute IHandshakeReportingTlsProvider.Route => TlsClientRoute.SslStream;
@@ -245,7 +245,7 @@ public sealed class SslStreamTlsProvider : IHandshakeReportingTlsProvider, ITlsP
     internal ITlsProvider? HandBuiltRedialProvider { get; init; }
 
     // The hosts whose handshakes ask TcpConnector for the hand-built client from now on, shared
-    // with every copy WithSystemStoreOnlyTrust makes.
+    // with every copy WithSystemStoreOnlyTrust and WithInsecureIgnored make.
     private ConcurrentDictionary<string, bool> HostsRunByHand { get; init; } = new(StringComparer.OrdinalIgnoreCase);
 
     // The failed results that asked for a redial; an entry lives no longer than its result.
@@ -256,8 +256,14 @@ public sealed class SslStreamTlsProvider : IHandshakeReportingTlsProvider, ITlsP
         _verification.VerifyChain(certificates, targetHost);
 
     /// <inheritdoc />
-    public ITlsProvider WithSystemStoreOnlyTrust() =>
-        new SslStreamTlsProvider(ISystemStoreTrustTlsProvider.SystemStoreOnly(_options), _matchesSchannelBuild, _timeProvider, _certificateStore)
+    public ITlsProvider WithSystemStoreOnlyTrust() => WithOptions(ISystemStoreTrustTlsProvider.SystemStoreOnly(_options));
+
+    /// <inheritdoc />
+    public ITlsProvider WithInsecureIgnored() => WithOptions(IInsecureIgnoringTlsProvider.InsecureIgnored(_options));
+
+    // A copy of this provider with other settings, sharing everything else it holds.
+    private SslStreamTlsProvider WithOptions(TlsClientOptions options) =>
+        new(options, _matchesSchannelBuild, _timeProvider, _certificateStore)
         {
             SessionPartitions = SessionPartitions,
             CipherSuitesPolicyFactory = CipherSuitesPolicyFactory,

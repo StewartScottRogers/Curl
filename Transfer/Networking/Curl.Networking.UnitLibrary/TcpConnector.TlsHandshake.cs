@@ -124,15 +124,22 @@ public sealed partial class TcpConnector
     /// <summary>
     /// Returns the provider whose trust <paramref name="target" /> asks for: one trusting only the
     /// system store when <see cref="ConnectTarget.TrustsSystemStoreOnly" /> is set and the provider
-    /// can make one, otherwise <paramref name="provider" /> itself (CGR-289, ADR-0979).
+    /// can make one (CGR-289, ADR-0979), and then one that ignores <c>-k</c> when
+    /// <see cref="ConnectTarget.IgnoresInsecure" /> is set and the provider can make one (EXT-189,
+    /// ADR-1593); otherwise <paramref name="provider" /> itself.
     /// </summary>
     /// <param name="target">The target whose handshake is about to run.</param>
     /// <param name="provider">The provider the target's handshake would otherwise run through.</param>
     /// <returns>The provider to run the handshake through.</returns>
-    internal static ITlsProvider TrustedAs(ConnectTarget target, ITlsProvider provider) =>
-        target.TrustsSystemStoreOnly && provider is ISystemStoreTrustTlsProvider systemStoreTrust
+    internal static ITlsProvider TrustedAs(ConnectTarget target, ITlsProvider provider)
+    {
+        var trusted = target.TrustsSystemStoreOnly && provider is ISystemStoreTrustTlsProvider systemStoreTrust
             ? systemStoreTrust.WithSystemStoreOnlyTrust()
             : provider;
+        return target.IgnoresInsecure && trusted is IInsecureIgnoringTlsProvider insecureIgnoring
+            ? insecureIgnoring.WithInsecureIgnored()
+            : trusted;
+    }
 
     /// <summary>
     /// Returns the protocols the handshake with <paramref name="target" /> offers through ALPN:

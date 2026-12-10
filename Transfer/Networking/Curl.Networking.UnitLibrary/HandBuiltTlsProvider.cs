@@ -45,7 +45,7 @@ namespace Curl.Networking;
 /// <see cref="CertificateStatusFailureMessages" /> gives (ADR-0191).
 /// </para>
 /// </remarks>
-public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsProviderWithWarnings, ISystemStoreTrustTlsProvider
+public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsProviderWithWarnings, ISystemStoreTrustTlsProvider, IInsecureIgnoringTlsProvider
 {
     /// <inheritdoc />
     TlsClientRoute IHandshakeReportingTlsProvider.Route => TlsClientRoute.HandBuilt;
@@ -164,9 +164,15 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
         _verification.VerifyChain(certificates, targetHost);
 
     /// <inheritdoc />
-    public ITlsProvider WithSystemStoreOnlyTrust() =>
-        new HandBuiltTlsProvider(
-            ISystemStoreTrustTlsProvider.SystemStoreOnly(_options),
+    public ITlsProvider WithSystemStoreOnlyTrust() => WithOptions(ISystemStoreTrustTlsProvider.SystemStoreOnly(_options));
+
+    /// <inheritdoc />
+    public ITlsProvider WithInsecureIgnored() => WithOptions(IInsecureIgnoringTlsProvider.InsecureIgnored(_options));
+
+    // A copy of this provider with other settings, sharing everything else it holds.
+    private HandBuiltTlsProvider WithOptions(TlsClientOptions options) =>
+        new(
+            options,
             _matchesSchannelBuild,
             _timeProvider,
             _certificateStore,
