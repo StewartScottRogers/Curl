@@ -5,11 +5,11 @@ priority: High
 assignee: Claude
 pipeline: feature
 depends-on: []
-touches: [Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary/HttpExchangeLog.cs, Original/Protocols/Http/Curl.Original.Protocol.Http.UnitTests/FitnessExt192Tests.cs]
+touches: [Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary/HttpExchangeLog.cs, Original/Protocols/Http/Curl.Original.Protocol.Http.UnitTests/FitnessExt192Tests.cs, Extended/Features/OpenTelemetry/Curl.Extension.OpenTelemetry.UnitLibrary/Otlp/OtlpHttpClientSpan.cs, Extended/Features/OpenTelemetry/Curl.Extension.OpenTelemetry.UnitTests/FitnessExt192Tests.cs]
 model: opus
 requirement: none
 created: 2026-12-10
-completed:
+completed: 2026-12-10
 ---
 # BL-6664 â€” Fix fitness finding EXT-192: --log-file writes API-key header values, and --otel-endpoint exports access_token / client_secret query values
 
@@ -41,14 +41,20 @@ The `touches` above are the review's "Likely location" files (checked to exist) 
 
 ## Acceptance criteria
 
-- [ ] the grep shows `(value not logged)` for the three API-key headers while `Host`, `User-Agent`, `Accept` are still shown; the span's `url.full` shows `access_token=REDACTED&client_secret=REDACTED`.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Original/Protocols/Http/Curl.Original.Protocol.Http.UnitTests/FitnessExt192Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] the grep shows `(value not logged)` for the three API-key headers while `Host`, `User-Agent`, `Accept` are still shown; the span's `url.full` shows `access_token=REDACTED&client_secret=REDACTED`.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Original/Protocols/Http/Curl.Original.Protocol.Http.UnitTests/FitnessExt192Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+- Cause: `HttpExchangeLog` hid only `Authorization`, `Proxy-Authorization`, `Cookie` and `Set-Cookie`, so any other credential header (`X-Api-Key`, `Ocp-Apim-Subscription-Key`, `X-Auth-Token`) was logged verbatim; `OtlpHttpClientSpan` redacted only signature query keys.
+- Fix (ADR-1593): request headers are logged with their value only when on a known-safe list (Host, User-Agent, Accept family, framing, conditional, connection and URL headers); every other request header is `Name: (value not logged)`. Response headers additionally hide any name holding a credential word (key, token, secret, password, credential, session, signature, authorization, cookie). `SignatureQueryKeys` renamed `CredentialQueryKeys` and given `access_token`, `refresh_token`, `id_token`, `client_secret`, `api_key`, `apikey`, `password`. ADR-1134 points to ADR-1593.
+- Tests: `FitnessExt192Tests` in `Curl.Original.Protocol.Http.UnitTests` (the finding's headers, safe vs unknown request headers, credential-named response headers) and in `Curl.Extension.OpenTelemetry.UnitTests` (the finding's URL, each new key, a non-credential key). Both projects green (3121 and 93 passed).
+- The 0644 mode of the log file on Linux is not in the acceptance check and is left as is.
 
 ## Log
 
 - 2026-12-10: Created.
 - 2026-12-10: Backlog -> Doing. Criteria at claim: 1466b295 5c135956 06ae493a efc6e1b7.
+- 2026-12-10: Doing -> Done. Request headers off the known-safe list and credential-named reply headers log (value not logged); url.full redacts OAuth and API-key query values (ADR-1593)
