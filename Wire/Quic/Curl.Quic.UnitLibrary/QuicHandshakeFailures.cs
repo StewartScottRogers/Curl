@@ -42,7 +42,7 @@ internal static class QuicHandshakeFailures
         var exitCode = close.FrameType is not null && close.ErrorCode == (ulong)QuicTransportErrorCode.ConnectionRefused
             ? CurlExitCode.WeirdServerReply
             : CurlExitCode.CouldntConnect;
-        return new QuicHandshakeFailure(exitCode, $"The server closed the QUIC connection with {Describe(close)}.") { ServerClose = close };
+        return new QuicHandshakeFailure(exitCode, $"The server closed the QUIC connection with {Describe(close)}.") { ServerClose = close, EndsWithFailedToConnect = true };
     }
 
     /// <summary>Maps a transport error the client detected in what the server sent: exit 7 with its reason during the handshake, exit 56 once it is complete.</summary>

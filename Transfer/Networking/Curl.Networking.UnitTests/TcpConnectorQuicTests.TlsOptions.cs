@@ -153,7 +153,8 @@ public sealed partial class TcpConnectorQuicTests
 
         Diagnostics.Assert("exit code", CurlExitCode.SslCipher, result.ExitCode);
         Assert.AreEqual(CurlExitCode.SslCipher, result.ExitCode);
-        Assert.AreEqual(TlsFailureMessages.OpenSslTls13CipherSuiteUnusable(tls13Ciphers), result.ErrorMessage);
+        // curl 8.23.0 (STD-428): the QUIC connection filter reports it, so only the verbose lines carry the OpenSSL wording.
+        Assert.AreEqual("Failed to connect to quic.test:443 after 0 ms: Could not use specified SSL cipher", result.ErrorMessage);
         Assert.IsEmpty(opener.Opened);
         Assert.IsEmpty(events.TlsEvents);
     }

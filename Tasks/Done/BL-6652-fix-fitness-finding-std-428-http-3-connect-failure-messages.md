@@ -8,7 +8,7 @@ depends-on: []
 touches: [Wire/Quic/Curl.Quic.UnitLibrary/QuicHandshakeFailures.cs, Transfer/Networking/Curl.Networking.UnitLibrary/TlsFailureMessages.cs, Wire/Quic/Curl.Quic.UnitTests/FitnessStd428Tests.cs]
 requirement: none
 created: 2026-12-10
-completed:
+completed: 2026-12-10
 ---
 # BL-6652 â€” Fix fitness finding STD-428: HTTP/3 connect-failure messages differ from curl 8.23.0
 
@@ -40,14 +40,17 @@ The `touches` above are the review's "Likely location" files (checked to exist) 
 
 ## Acceptance criteria
 
-- [ ] (a)–(e) print curl 8.23.0's text with the same exit codes.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Wire/Quic/Curl.Quic.UnitTests/FitnessStd428Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] (a)–(e) print curl 8.23.0's text with the same exit codes.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Wire/Quic/Curl.Quic.UnitTests/FitnessStd428Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+Cause: a QUIC connect failed in the handshake printed the server's own wording (or OpenSSL's cipher/curves text, or "SSL connect error") as the final error, where curl 8.23.0's QUIC filter ends with "Failed to connect to H:P after N ms: <words>". Fix: QuicHandshakeFailures.FromServerClose sets EndsWithFailedToConnect for handshake closes ((a), (d): exit 7, Could not connect to server); QuicDialer routes refused --ciphers/--tls13-ciphers/--curves through the same line (exit 59, "Could not use specified SSL cipher", (b), (c)), and --tls-max below 1.3 keeps exit 35 with new QuicHandshakeFailure.ClosingWords = "Could not connect to server" (e). TlsFailureMessages.cs untouched. Tests: Wire/Quic/Curl.Quic.UnitTests/FitnessStd428Tests.cs, plus updated TcpConnectorQuic/FitnessStd385 tests in Networking.UnitTests. Not re-measured against real 8.23.0 here; text pinned as the finding quotes it.
 
 ## Log
 
 - 2026-12-10: Created.
 - 2026-12-10: Backlog -> Doing. Criteria at claim: 1799a601 1660c53b 06ae493a efc6e1b7.
+- 2026-12-10: Doing -> Done. HTTP/3 connect failures end with curl 8.23.0's Failed to connect line

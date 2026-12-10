@@ -340,11 +340,12 @@ public sealed partial class TcpConnectorQuicTests
         CollectionAssert.AreEqual(
             new[]
             {
-                result.ErrorMessage,
+                "The server closed the QUIC connection with transport error ConnectionRefused (refused).",
                 "QUIC connect to 127.0.0.1 port 443 failed: Weird server reply",
                 "Failed to connect to quic.test:443 after 0 ms: Weird server reply",
             },
             events.Info.Skip(4).ToArray());
+        Assert.AreEqual("Failed to connect to quic.test:443 after 0 ms: Weird server reply", result.ErrorMessage);
         Assert.IsTrue(opener.Opened.Single().IsDisposed);
     }
 
