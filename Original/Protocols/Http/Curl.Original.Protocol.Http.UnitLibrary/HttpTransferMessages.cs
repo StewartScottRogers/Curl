@@ -431,6 +431,13 @@ internal static class HttpTransferMessages
     internal const string LineTooLarge = "A value or data field grew larger than allowed";
 
     /// <summary>
+    /// The exit 56 message for an HTTP/2 response head field whose written line reaches
+    /// <see cref="HttpLineReader.MaximumLineLength" /> bytes: curl 8.23.0 refuses it as nghttp2 hands it on,
+    /// with the exit 100 text inside (STD-427, BL-6651).
+    /// </summary>
+    internal const string Http2HeaderLineTooLarge = "Error receiving HTTP2 header: 100(" + LineTooLarge + ")";
+
+    /// <summary>
     /// The exit 100 message, also written as an info line, for a request head of
     /// <see cref="HttpRequestHeadFormatter.MaximumRequestHeadLength" /> bytes or more, which
     /// curl 8.22.0 refuses before sending a byte (measured, BL-2167).

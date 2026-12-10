@@ -810,6 +810,11 @@ internal sealed class Http2StreamConnection(Http2Session session, string scheme,
         }
         else
         {
+            if (IsHeadFailedForOversizedLine(fields))
+            {
+                return;
+            }
+
             int statusCode = Http2ResponseHead.StatusOf(fields) ?? throw await RejectHeadWithoutValidStatusAsync(frame, fields, cancellationToken).ConfigureAwait(false);
             if (!await IsHeadTakenAsync(statusCode, frame, fields, cancellationToken).ConfigureAwait(false))
             {
@@ -819,6 +824,23 @@ internal sealed class Http2StreamConnection(Http2Session session, string scheme,
 
         EndedWithEmptyData = frame.IsEndStream;
         await EndResponseAsync(frame, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Fails the response at a head field curl refuses as too large (STD-427, BL-6651): the status line and the
+    /// fields before it are written, and the next read reports exit 56 with curl's header text.
+    /// </summary>
+    /// <returns><see langword="true" /> when a field was too large and the head was handed on as a failure.</returns>
+    private bool IsHeadFailedForOversizedLine(IReadOnlyList<HeaderField> fields)
+    {
+        int oversizedIndex = Http2ResponseHead.IndexOfOversizedLine(fields);
+        if (oversizedIndex < 0)
+        {
+            return false;
+        }
+
+        TakeHeadBeforeFailure(new HttpTransferException(CurlExitCode.RecvError, HttpTransferMessages.Http2HeaderLineTooLarge), fields.Take(oversizedIndex).ToList());
+        return true;
     }
 
     /// <summary>
