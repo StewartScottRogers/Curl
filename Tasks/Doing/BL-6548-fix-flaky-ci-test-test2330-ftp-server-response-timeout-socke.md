@@ -42,3 +42,4 @@ Start with upstream `tests/data/test2330` at curl 8.23.0 and the multi socket-ac
 ## Log
 
 - 2026-12-08: Created.
+- 2026-12-10: Backlog -> Doing. Criteria at claim: c1ee23f0 d6de1404 7b6f6d43 2beeba44.
