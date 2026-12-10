@@ -33,7 +33,7 @@ internal static class StompRun
     public const string Receipt = "RECEIPT\nreceipt-id:disconnect\n\n\0";
 
     /// <summary>The SUBSCRIBE frame curl sends for the destination <c>/q</c>.</summary>
-    public const string SubscribeQ = "SUBSCRIBE\nid:0\ndestination:/q\nack:auto\n\n\0";
+    public const string SubscribeQ = "SUBSCRIBE\nid:0\ndestination:q\nack:auto\n\n\0";
 
     private static readonly InProcessCurlRunner Curl = InProcessCurl.RunAsync;
 
