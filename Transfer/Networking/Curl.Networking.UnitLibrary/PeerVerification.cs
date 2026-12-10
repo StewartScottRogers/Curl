@@ -49,6 +49,9 @@ internal sealed record PeerVerification(bool Verified, long? VerifyResult, ReadO
     /// </summary>
     internal bool RevocationCheckIncomplete { get; init; }
 
+    /// <summary>Gets a value indicating whether the name alone was refused, the chain being fine (STD-409, BL-6639).</summary>
+    internal bool HostNameMismatched { get; init; }
+
     /// <summary>Gets a value indicating whether <c>--pinnedpubkey</c> refused the server's key, exit 90.</summary>
     internal bool PinnedPublicKeyRefused { get; init; }
 

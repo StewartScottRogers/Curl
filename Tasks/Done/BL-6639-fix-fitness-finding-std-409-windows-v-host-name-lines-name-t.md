@@ -8,7 +8,7 @@ depends-on: []
 touches: [CommandLine/Output/Curl.Output.UnitLibrary/SchannelVerificationText.cs, CommandLine/Output/Curl.Output.UnitTests/FitnessStd409Tests.cs]
 requirement: none
 created: 2026-12-10
-completed:
+completed: 2026-12-10
 ---
 # BL-6639 â€” Fix fitness finding STD-409: Windows -v host-name lines name the first SAN instead of the matched one, and omit curl's "did not match" and IP lines
 
@@ -38,14 +38,20 @@ The `touches` above are the review's "Likely location" files (checked to exist) 
 
 ## Acceptance criteria
 
-- [ ] the four repros print curl's lines exactly.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `CommandLine/Output/Curl.Output.UnitTests/FitnessStd409Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] the four repros print curl's lines exactly.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `CommandLine/Output/Curl.Output.UnitTests/FitnessStd409Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+- Cause: `SchannelVerificationText.HostNameLines` named only `GetNameInfo(DnsName)` (the first DNS name) for every host and printed nothing for an IP host or a name-only refusal.
+- Measured, System32 curl 8.23.0 (own PowerShell SslStream server, SAN a.example, *.b.example, localhost, IP 127.0.0.1, `--cacert`): one `did not match against certificate name (N)` line per name before the matched one, then `validated against certificate name (matched)`; IP host: `matched cert's IP address!`; failed name match: a `did not match` line for every DNS name, then the existing `CertGetNameString() failed to match` line.
+- Fix: `HostNameLines` lists the DNS SAN names (CN when none), matches as `Curl_cert_hostcheck` does, prints the lines above. New `TlsHandshakeEvent.HostNameMismatched` (set from `PeerVerification.HostNameMismatched`, a name-only refusal) lets a failed handshake with a CA file print the `did not match` lines. Linux/macOS output is unchanged (OpenSSL path never reads it).
+- Tests: `FitnessStd409Tests` (Output) and `SslStreamTlsProviderTests.HostNameMismatchOnRefusal` (Networking).
 
 ## Log
 
 - 2026-12-10: Created.
 - 2026-12-10: Backlog -> Doing. Criteria at claim: 079a8dfd 575fdf9b 06ae493a efc6e1b7.
+- 2026-12-10: Doing -> Done. Schannel -v host-name lines now match curl 8.23.0: did-not-match lines, matched name, IP line

@@ -133,4 +133,11 @@ public sealed record TlsHandshakeEvent
 
     /// <summary>Gets how many certificates the <see cref="CaCertificateFile" /> added to the trust store.</summary>
     public int CaCertificateCount { get; init; }
+
+    /// <summary>
+    /// Gets a value indicating whether a failed handshake's certificate chain was accepted but no
+    /// name in it matched the host, so the Schannel build prints one <c>did not match</c> line per
+    /// certificate name before its failure text (STD-409, BL-6639).
+    /// </summary>
+    public bool HostNameMismatched { get; init; }
 }

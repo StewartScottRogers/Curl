@@ -973,6 +973,7 @@ public sealed class SslStreamTlsProvider : IHandshakeReportingTlsProvider, ITlsP
             VerifiedHostName = VerifiedHostName(targetHost, _options.Insecure),
             CaCertificateFile = loadedCaCertificates ? _options.CaCertificateFile : null,
             CaCertificateCount = loadedCaCertificates ? caCertificateCount : 0,
+            HostNameMismatched = peerVerification.HostNameMismatched,
             Failed = true,
         });
     }

@@ -341,6 +341,7 @@ internal sealed partial class ServerCertificateVerification(TlsClientOptions opt
         var observed = ObservePeerVerification(anchoredErrors, reasonChain ?? chain, chain, peerCertificates) with
         {
             RevocationCheckIncomplete = RevocationCheckIncomplete(chain, stapled),
+            HostNameMismatched = RefusesTheName(anchoredErrors) && anchoredErrors == SslPolicyErrors.RemoteCertificateNameMismatch,
         };
         (observed, var refusal) = Refusal(observed, anchoredErrors, chain, targetHost, revocationLists, stapled, anchorsBesideSystemStore, reasonChain);
         if (JudgesPinnedPublicKeyBeforeVerification)

@@ -425,6 +425,7 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
             VerifiedHostName = SslStreamTlsProvider.VerifiedHostName(run.TargetHost, _options.Insecure),
             CaCertificateFile = loadedCaCertificates ? _options.CaCertificateFile : null,
             CaCertificateCount = loadedCaCertificates ? verifier.CaCertificateCount : 0,
+            HostNameMismatched = verifier.Observed.HostNameMismatched,
             Failed = true,
         });
     }
