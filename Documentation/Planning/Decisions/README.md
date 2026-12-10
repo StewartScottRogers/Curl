@@ -1621,3 +1621,4 @@ Each option and the specific reason it lost.
 | [1589](ADR-1589-windows-offers-ssh-ed25519-after-the-rsa-host-keys.md) | Windows offers ssh-ed25519 after the RSA host keys, so an Ed25519-only SSH server is reached (BL-6604) | Accepted | 2026-12-09 |
 | [1591](ADR-1591-abfs-is-plain-http-and-abfss-is-tls-as-in-hadoops-abfs-driver.md) | abfs:// is plain HTTP and abfss:// is TLS, as in Hadoop's ABFS driver (BL-6606) | Accepted | 2026-12-09 |
 | [1592](ADR-1592-curl-mcp-transfer-maps-the-method-of-an-rtsp-url-to-the-rtsp-request.md) | curl-mcp's transfer tool maps the method of an rtsp:// URL to the RTSP request (BL-6611) | Accepted | 2026-12-10 |
+| [1593](ADR-1593-a-one-segment-stomp-url-path-names-a-slashless-destination.md) | A one-segment STOMP URL path names a slashless destination (EXT-195, BL-6666) | Accepted | 2026-12-10 |

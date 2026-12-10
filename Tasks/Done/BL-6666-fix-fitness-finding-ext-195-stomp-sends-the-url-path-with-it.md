@@ -8,7 +8,7 @@ depends-on: []
 touches: [Extended/Protocols/Stomp/Curl.Extended.Protocol.Stomp.UnitLibrary/Client/StompClientFlow.cs, Extended/Protocols/Stomp/Curl.Extended.Protocol.Stomp.UnitTests/FitnessExt195Tests.cs]
 requirement: none
 created: 2026-12-10
-completed:
+completed: 2026-12-10
 ---
 # BL-6666 â€” Fix fitness finding EXT-195: stomp sends the URL path with its leading slash as the destination, so a plain-named destination cannot be reached and the message goes elsewhere with exit 0
 
@@ -39,14 +39,17 @@ The `touches` above are the review's "Likely location" files (checked to exist) 
 
 ## Acceptance criteria
 
-- [ ] a documented URL form puts a message on Artemis queue `sq` (`queue stat` shows 1), and `stomp://…/queue/sq` still reaches RabbitMQ's `/queue/sq`.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Extended/Protocols/Stomp/Curl.Extended.Protocol.Stomp.UnitTests/FitnessExt195Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] a documented URL form puts a message on Artemis queue `sq` (`queue stat` shows 1), and `stomp://…/queue/sq` still reaches RabbitMQ's `/queue/sq`.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Extended/Protocols/Stomp/Curl.Extended.Protocol.Stomp.UnitTests/FitnessExt195Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+Cause: the destination was the whole URL path, so /sq was sent as '/sq'. Fix: StompProtocolHandler.DestinationPath (ADR-1593): one-segment path -> slashless name; '//x' -> '/x'; other paths unchanged (/queue/sq still reaches RabbitMQ). --extended-help text updated. Test: FitnessExt195Tests.
 
 ## Log
 
 - 2026-12-10: Created.
 - 2026-12-10: Backlog -> Doing. Criteria at claim: b6d59819 b9359254 06ae493a efc6e1b7.
+- 2026-12-10: Doing -> Done. stomp one-segment path names slashless destination (ADR-1593)

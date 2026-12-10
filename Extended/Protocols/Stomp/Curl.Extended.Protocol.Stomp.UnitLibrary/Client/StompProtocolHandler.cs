@@ -43,9 +43,20 @@ internal sealed class StompProtocolHandler(IConnector connector) : IProtocolHand
             return TransferResult.Failure(CurlExitCode.UrlMalformat, $"STOMP {field} holds a line break");
         }
 
-        return UrlPercentDecoding.Utf8TextOf(path) is { } destination
+        return UrlPercentDecoding.Utf8TextOf(DestinationPath(path)) is { } destination
             ? await TransferAsync(context, destination).ConfigureAwait(false)
             : TransferResult.Failure(CurlExitCode.UrlMalformat, StompClientMessages.DestinationNotUtf8);
+    }
+
+    /// <summary>
+    /// Gives the part of the URL path that names the destination (ADR-1593). A path of one segment (<c>/sq</c>) names the
+    /// slashless destination <c>sq</c>, as Artemis and ActiveMQ name their queues; a path that starts <c>//</c> names the
+    /// destination that keeps one leading slash (<c>//sq</c> is <c>/sq</c>); any other path (<c>/queue/sq</c>) is the destination as written.
+    /// </summary>
+    internal static string DestinationPath(string path)
+    {
+        string afterSlash = path[1..];
+        return afterSlash.StartsWith('/') || !afterSlash.Contains('/') ? afterSlash : path;
     }
 
     /// <summary>
