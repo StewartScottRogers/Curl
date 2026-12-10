@@ -8,7 +8,7 @@ depends-on: []
 touches: [Hosts/Curl/Curl.Console/RunDiagnosticLog.cs, Hosts/Curl/Curl.Console.UnitTests/FitnessExt192LogFileModeTests.cs]
 requirement: none
 created: 2026-12-10
-completed:
+completed: 2026-12-10
 ---
 # BL-6675 — Create the --log-file file 0600 off Windows, as the OAuth2 token cache is (EXT-192 follow-up)
 
@@ -22,14 +22,17 @@ Follow-up to BL-6664 (fitness finding EXT-192, review 2026-12-10T1200). The find
 
 ## Acceptance criteria
 
-- [ ] With umask 022 on Linux, `curl --log-level verbose --log-file d.log http://127.0.0.1:<p>/` leaves `d.log` at mode 600 (`stat -c %a d.log`); Windows behaviour is unchanged.
-- [ ] A focused unit test in `Hosts/Curl/Curl.Console.UnitTests/FitnessExt192LogFileModeTests.cs` pins the mode, the Unix check excluded on Windows with `[OSCondition]`, and the seam keeps 100% coverage on Windows.
-- [ ] The ADR that governs `--log-file` (or ADR-1595) records the mode.
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] With umask 022 on Linux, `curl --log-level verbose --log-file d.log http://127.0.0.1:<p>/` leaves `d.log` at mode 600 (`stat -c %a d.log`); Windows behaviour is unchanged.
+- [x] A focused unit test in `Hosts/Curl/Curl.Console.UnitTests/FitnessExt192LogFileModeTests.cs` pins the mode, the Unix check excluded on Windows with `[OSCondition]`, and the seam keeps 100% coverage on Windows.
+- [x] The ADR that governs `--log-file` (or ADR-1595) records the mode.
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+Cause: RunDiagnosticLog opened --log-file with the -o create mode (0666 before umask, so 0644). Fix: RunDiagnosticLog.LogFileCreateMode = 0600, passed to OpenForWriteAsync; Windows ignores it. Test: FitnessExt192LogFileModeTests (seam mode on all platforms, on-disk 0600 off Windows). ADR-1595 decision 4 records it.
 
 ## Log
 
 - 2026-12-10: Created.
 - 2026-12-10: Backlog -> Doing. Criteria at claim: 3d7a80f4 f7a6dbbd 610ddb6c efc6e1b7.
+- 2026-12-10: Doing -> Done. log file created 0600 off Windows
