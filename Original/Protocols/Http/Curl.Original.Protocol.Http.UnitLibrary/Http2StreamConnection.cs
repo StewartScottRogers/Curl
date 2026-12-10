@@ -718,7 +718,7 @@ internal sealed class Http2StreamConnection(Http2Session session, string scheme,
             LeavesConnectionIntact = true,
         },
         Http2ProtocolException error => ConnectionErrorOf(error),
-        Http2GoAwayException => GoAwayFailure(),
+        Http2GoAwayException goAway => GoAwayFailure(goAway),
         EndOfStreamException => Closed(),
         _ => null,
     };
@@ -738,12 +738,12 @@ internal sealed class Http2StreamConnection(Http2Session session, string scheme,
 
     /// <summary>
     /// Tells whether the server refused this stream: reset it with REFUSED_STREAM, or sent a
-    /// GOAWAY whose last stream ID is below it, which nghttp2 closes the stream for with
-    /// REFUSED_STREAM too.
+    /// GOAWAY with NO_ERROR whose last stream ID is below it, which nghttp2 closes the stream for with
+    /// REFUSED_STREAM too. A GOAWAY with an error code before the final head is no refusal and is never sent again (STD-419).
     /// </summary>
     private bool IsRefusal(Exception exception) =>
         exception is Http2StreamResetException { ErrorCode: Http2ErrorCode.RefusedStream }
-        || (exception is Http2GoAwayException goAway && goAway.GoAway.LastStreamId < streamId);
+        || (exception is Http2GoAwayException goAway && goAway.GoAway.LastStreamId < streamId && (goAway.GoAway.ErrorCode == Http2ErrorCode.NoError || isFinalHeadReceived));
 
     /// <summary>
     /// Gives the failure for a stream the server refused (<see cref="IsRefusal" />): exit 56 marked
@@ -769,10 +769,15 @@ internal sealed class Http2StreamConnection(Http2Session session, string scheme,
         }
     }
 
-    /// <summary>Gives the failure for a GOAWAY with an error: exit 18 once the final head is in (STD-315), else exit 56 (CGR-272).</summary>
-    private HttpTransferException GoAwayFailure() => isFinalHeadReceived
+    /// <summary>
+    /// Gives the failure for a GOAWAY with an error: exit 18 once the final head is in (STD-315); before it, exit 92
+    /// when the GOAWAY leaves this stream unprocessed (curl 8.23.0 closes it with the GOAWAY's error code, STD-419), else exit 56 (CGR-272).
+    /// </summary>
+    private HttpTransferException GoAwayFailure(Http2GoAwayException goAway) => isFinalHeadReceived
         ? Closed()
-        : new(CurlExitCode.RecvError, HttpTransferMessages.Http2GoAwayReceiveFailure);
+        : goAway.GoAway.LastStreamId < streamId
+            ? new(CurlExitCode.Http2Stream, HttpTransferMessages.Http2StreamResetByCurl(streamId, goAway.GoAway.ErrorCode))
+            : new(CurlExitCode.RecvError, HttpTransferMessages.Http2GoAwayReceiveFailure);
 
     private HttpTransferException Closed() => isFinalHeadReceived
         ? new(CurlExitCode.PartialFile, HttpTransferMessages.PartialFile)

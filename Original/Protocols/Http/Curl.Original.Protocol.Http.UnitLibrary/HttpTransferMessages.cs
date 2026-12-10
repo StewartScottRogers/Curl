@@ -186,6 +186,16 @@ internal static class HttpTransferMessages
         string.Create(CultureInfo.InvariantCulture, $"HTTP/2 stream {streamId} reset by server (error 0x{(uint)errorCode:x} {Http2ErrorName(errorCode)})");
 
     /// <summary>
+    /// Formats the exit 92 message for an HTTP/2 stream a GOAWAY with an error left unprocessed, which curl 8.23.0
+    /// closes itself with the GOAWAY's error code (STD-419).
+    /// </summary>
+    /// <param name="streamId">The stream.</param>
+    /// <param name="errorCode">The GOAWAY's error code, not NO_ERROR.</param>
+    /// <returns>The message.</returns>
+    internal static string Http2StreamResetByCurl(int streamId, Curl.Http2.Http2ErrorCode errorCode) =>
+        string.Create(CultureInfo.InvariantCulture, $"HTTP/2 stream {streamId} reset by curl (error 0x{(uint)errorCode:x} {Http2ErrorName(errorCode)})");
+
+    /// <summary>
     /// Formats the exit 92 message for an HTTP/2 stream the peer reset with NO_ERROR before the
     /// final response head, with the single space curl 8.23.0 prints after <c>getting</c> (8.18.0 printed two)
     /// (measured, BL-3670 Notes).

@@ -25,7 +25,6 @@ public sealed class Cgr031Tests
     [
         ["RST_STREAM REFUSED_STREAM", Http2FrameFactory.CreateRstStream(1, Http2ErrorCode.RefusedStream)],
         ["GOAWAY last 0 NO_ERROR", Http2FrameFactory.CreateGoAway(0, Http2ErrorCode.NoError, ReadOnlyMemory<byte>.Empty)],
-        ["GOAWAY last 0 INTERNAL_ERROR", Http2FrameFactory.CreateGoAway(0, Http2ErrorCode.InternalError, ReadOnlyMemory<byte>.Empty)],
     ];
 
     [TestMethod]

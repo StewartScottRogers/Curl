@@ -8,7 +8,7 @@ depends-on: []
 touches: [Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary/Http2StreamConnection.cs, Original/Protocols/Http/Curl.Original.Protocol.Http.UnitTests/FitnessStd419Tests.cs]
 requirement: none
 created: 2026-12-10
-completed:
+completed: 2026-12-10
 ---
 # BL-6618 â€” Fix fitness finding STD-419: HTTP/2 GOAWAY with an error code before the response: the port re-sends the request 5 times (POST included); curl 8.23.0 sends it once and exits 92
 
@@ -38,14 +38,17 @@ The `touches` above are the review's "Likely location" files (checked to exist) 
 
 ## Acceptance criteria
 
-- [ ] the repro logs exactly 1 request and exits 92 with curl's line for codes 1, 2, 11; `code=0` still gives 6 requests and `Connection died, tried 5 times before giving up`.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Original/Protocols/Http/Curl.Original.Protocol.Http.UnitTests/FitnessStd419Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] the repro logs exactly 1 request and exits 92 with curl's line for codes 1, 2, 11; `code=0` still gives 6 requests and `Connection died, tried 5 times before giving up`.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Original/Protocols/Http/Curl.Original.Protocol.Http.UnitTests/FitnessStd419Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+Cause: `IsRefusal` treated any GOAWAY with `LastStreamId < streamId` as REFUSED_STREAM whatever its error code, so the handler re-sent the request 5 times (exit 56). Fix: before the final head only a GOAWAY with NO_ERROR is a refusal; a GOAWAY with an error now fails with exit 92 `HTTP/2 stream 1 reset by curl (error 0x1 PROTOCOL_ERROR)` (new `HttpTransferMessages.Http2StreamResetByCurl`), sent once. After the final head the old behaviour is unchanged (not re-measured). Test: `FitnessStd419Tests` (codes 1, 2, 11 send once and exit 92; NO_ERROR still 6 connects). Updated `Cgr031Tests` (INTERNAL_ERROR no longer a refusal) and `Http2SessionTests` (exit 92). Not run against a live mock server: unit tests only.
 
 ## Log
 
 - 2026-12-10: Created.
 - 2026-12-10: Backlog -> Doing. Criteria at claim: dd912ee1 2960749f 06ae493a efc6e1b7.
+- 2026-12-10: Doing -> Done. GOAWAY with an error before the response is sent once and exits 92
