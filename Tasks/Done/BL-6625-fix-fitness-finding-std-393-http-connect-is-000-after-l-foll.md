@@ -8,7 +8,7 @@ depends-on: []
 touches: [CommandLine/Output/Curl.Output.UnitLibrary/WriteOutTransferInfo.cs, CommandLine/Output/Curl.Output.UnitTests/FitnessStd393Tests.cs]
 requirement: none
 created: 2026-12-10
-completed:
+completed: 2026-12-10
 ---
 # BL-6625 â€” Fix fitness finding STD-393: %{http_connect} is 000 after -L follows a redirect inside a reused CONNECT tunnel; curl keeps 200
 
@@ -37,10 +37,10 @@ The `touches` above are the review's "Likely location" files (checked to exist) 
 
 ## Acceptance criteria
 
-- [ ] the repro prints `[200 200 1]`.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `CommandLine/Output/Curl.Output.UnitTests/FitnessStd393Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] the repro prints `[200 200 1]`.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `CommandLine/Output/Curl.Output.UnitTests/FitnessStd393Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
 
@@ -48,3 +48,4 @@ The `touches` above are the review's "Likely location" files (checked to exist) 
 
 - 2026-12-10: Created.
 - 2026-12-10: Backlog -> Doing. Criteria at claim: 81094127 70174f91 06ae493a efc6e1b7.
+- 2026-12-10: Doing -> Done. http_connect kept across a redirect hop reusing the tunnel
