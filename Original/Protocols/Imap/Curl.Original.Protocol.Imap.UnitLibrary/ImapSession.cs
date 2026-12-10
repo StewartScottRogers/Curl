@@ -27,7 +27,7 @@ namespace Curl.Original.Protocol.Imap;
 /// TLS handshake through the injected <see cref="ITlsProvider" />, whose failure is returned
 /// as it reported it, then <c>CAPABILITY</c> again.</item>
 /// <item>A continuation, or a NUL byte in a line, is exit 8; the server closing before a
-/// response is complete is exit 56; a response line of 65536 bytes is exit 100.</item>
+/// response is complete is exit 56; a response line of 65536 bytes is exit 100. A NUL byte\r\n/// once the connect phase is over still sends <c>LOGOUT</c>, as curl 8.23.0 does (STD-415).</item>
 /// <item>Then, unless the greeting was <c>PREAUTH</c>, the login
 /// <see cref="ImapAuthentication" /> describes, reading the capabilities <c>SASL-IR</c>,
 /// <c>LOGINDISABLED</c> and <c>AUTH=&lt;mech&gt;</c> in any case; login options curl rejects
@@ -174,6 +174,12 @@ internal sealed class ImapSession(
         {
             return TransferResult.Failure(CurlExitCode.TooLarge, ImapSessionMessages.ResponseLineTooLarge);
         }
+        catch (ImapWeirdResponseException weird) when (weird.HoldsNulByte && connectPhaseDone)
+        {
+            // A NUL byte once the connect phase is over still ends with LOGOUT, as curl 8.23.0 does (STD-415).
+            await LogoutAsync().ConfigureAwait(false);
+            return TransferResult.Failure(CurlExitCode.WeirdServerReply, weird.Message);
+        }
         catch (ImapWeirdResponseException weird)
         {
             return TransferResult.Failure(CurlExitCode.WeirdServerReply, weird.Message);
@@ -203,6 +209,9 @@ internal sealed class ImapSession(
             await securedConnection.DisposeAsync().ConfigureAwait(false);
         }
     }
+
+    /// <summary>Whether the connect phase is over, or the session carries on one a previous URL left, so a NUL byte later still ends with <c>LOGOUT</c>.</summary>
+    private bool connectPhaseDone;
 
     /// <summary>Keeps no untagged response: the greeting, <c>STARTTLS</c> and <c>LOGOUT</c> want none.</summary>
     private static readonly Func<string, bool> NoUntagged = static _ => false;
@@ -356,6 +365,7 @@ internal sealed class ImapSession(
     {
         if (resumesKept)
         {
+            connectPhaseDone = true;
             kept.LogsOutOnShutDown = false;
             return null;
         }
@@ -375,6 +385,7 @@ internal sealed class ImapSession(
         {
             TransferResult? failed = await OpenAsync().ConfigureAwait(false) ?? await LoginAsync(loginOptions).ConfigureAwait(false);
             ConnectPhaseEnded = context.TimeProvider.GetTimestamp();
+            connectPhaseDone = failed is null;
             return failed;
         }
         catch (OperationCanceledException) when (connectPhase.HasPassed)

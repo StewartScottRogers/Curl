@@ -32,7 +32,7 @@ namespace Curl.Original.Protocol.Smtp;
 /// file size (N) with N bytes</c>; no further recipient is tried and <c>QUIT</c> is still
 /// sent (BL-1386).</item>
 /// <item>The server closing before a reply is complete is exit 56, a reply line of 65536
-/// bytes exit 100 and a reply line holding a NUL byte exit 8, none with <c>QUIT</c>.</item>
+/// bytes exit 100, neither with <c>QUIT</c>; a reply line holding a NUL byte is exit 8 with <c>QUIT</c> once the connect phase is over (curl 8.23.0, STD-415).</item>
 /// <item>Every result carries the bytes written as <see cref="TransferResult.BytesTransferred" />
 /// and the last command reply's code as <see cref="TransferReport.ResponseCode" />;
 /// <c>QUIT</c>'s reply changes neither.</item>
@@ -74,6 +74,7 @@ internal sealed class SmtpCommandTransfer(
         }
         catch (SmtpNulByteInReplyException)
         {
+            await channel.QuitAfterNulByteAsync().ConfigureAwait(false);
             result = TransferResult.Failure(CurlExitCode.WeirdServerReply, SmtpSessionMessages.NulByteInResponseLine);
         }
         catch (InvalidDataException)

@@ -234,6 +234,13 @@ internal sealed class SmtpControlChannel(
         await QuitAsync().ConfigureAwait(false);
     }
 
+    /// <summary>
+    /// Sends <c>QUIT</c> and reads its reply after a reply line held a NUL byte once the connect phase was over, as
+    /// curl 8.23.0 does (STD-415); a NUL byte in the greeting, <c>EHLO</c> or login sends nothing.
+    /// </summary>
+    /// <returns>A task that completes once <c>QUIT</c>'s reply is read.</returns>
+    public ValueTask QuitAfterNulByteAsync() => QuitAsync();
+
     /// <summary>Sends <c>QUIT</c> and reads its reply as <see cref="QuitOrKeepAsync" /> describes.</summary>
     private async ValueTask QuitAsync()
     {

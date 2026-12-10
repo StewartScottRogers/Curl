@@ -280,15 +280,16 @@ public sealed class ImapProtocolHandlerFetchTests
     }
 
     [TestMethod]
-    [DataRow("+ more\r\n", "Unexpected continuation response", DisplayName = "a continuation")]
-    [DataRow("* 1 EXI\0STS\r\n", "NUL byte in server response line", DisplayName = "a NUL byte")]
-    public async Task ExecuteAsync_WeirdLineWhileWaitingForFetch_FailsWithExit8(string line, string message)
+    [DataRow("+ more\r\n", "Unexpected continuation response", false, DisplayName = "a continuation")]
+    [DataRow("* 1 EXI\0STS\r\n", "NUL byte in server response line", true, DisplayName = "a NUL byte, after which LOGOUT is still sent (STD-415)")]
+    public async Task ExecuteAsync_WeirdLineWhileWaitingForFetch_FailsWithExit8(string line, string message, bool sendsLogout)
     {
         FetchRun run = await RunAsync(Host + "INBOX;UID=1", Opening + SelectReply + line + FetchReply + LogoutReply);
 
-        DiffSent(run, SentThroughFetch);
+        string expectedSent = sendsLogout ? SentThroughFetch + "A004 LOGOUT\r\n" : SentThroughFetch;
+        DiffSent(run, expectedSent);
         AssertResult(run, TransferResult.Failure(CurlExitCode.WeirdServerReply, message));
-        Assert.AreEqual(SentThroughFetch, run.Sent);
+        Assert.AreEqual(expectedSent, run.Sent);
         Assert.AreEqual(TransferResult.Failure(CurlExitCode.WeirdServerReply, message), run.Result);
     }
 

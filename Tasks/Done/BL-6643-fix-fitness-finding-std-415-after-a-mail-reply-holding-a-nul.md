@@ -8,7 +8,7 @@ depends-on: []
 touches: [Original/Protocols/Smtp/Curl.Original.Protocol.Smtp.UnitLibrary/SmtpControlChannel.cs, Original/Protocols/Smtp/Curl.Original.Protocol.Smtp.UnitLibrary/SmtpCommandTransfer.cs, Original/Protocols/Imap/Curl.Original.Protocol.Imap.UnitLibrary/ImapSession.cs, Original/Protocols/Pop3/Curl.Original.Protocol.Pop3.UnitLibrary/Pop3Session.cs, Original/Protocols/Smtp/Curl.Original.Protocol.Smtp.UnitTests/FitnessStd415Tests.cs]
 requirement: none
 created: 2026-12-10
-completed:
+completed: 2026-12-10
 ---
 # BL-6643 â€” Fix fitness finding STD-415: after a mail reply holding a NUL byte (after the greeting), curl 8.23.0 sends QUIT or LOGOUT; the port closes without it
 
@@ -38,14 +38,19 @@ The `touches` above are the review's "Likely location" files (checked to exist) 
 
 ## Acceptance criteria
 
-- [ ] each mock's log ends with `QUIT` or `LOGOUT`, still with exit 8.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Original/Protocols/Smtp/Curl.Original.Protocol.Smtp.UnitTests/FitnessStd415Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] each mock's log ends with `QUIT` or `LOGOUT`, still with exit 8.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Original/Protocols/Smtp/Curl.Original.Protocol.Smtp.UnitTests/FitnessStd415Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+Cause: the SMTP, IMAP and POP3 sessions turned a NUL byte in a reply into exit 8 and closed with no QUIT or LOGOUT; curl 8.23.0 sends it once the connect phase is over (a NUL in the greeting, EHLO/CAPA or login still sends nothing, as before).
+Fix: SmtpControlChannel.QuitAfterNulByteAsync, called from SmtpCommandTransfer and SmtpMailTransaction; ImapSession logs out for a NUL ImapWeirdResponseException once connectPhaseDone; Pop3Session sends QUIT when IsOpen. The exit code and text are unchanged.
+Test: FitnessStd415Tests in the Smtp, Imap and Pop3 UnitTests projects; the existing NUL tests that pinned no QUIT/LOGOUT after the connect phase now pin it.
 
 ## Log
 
 - 2026-12-10: Created.
 - 2026-12-10: Backlog -> Doing. Criteria at claim: c6f07a2a 48f9895e 06ae493a efc6e1b7.
+- 2026-12-10: Doing -> Done. QUIT/LOGOUT now sent after a NUL byte in a mail reply past the connect phase

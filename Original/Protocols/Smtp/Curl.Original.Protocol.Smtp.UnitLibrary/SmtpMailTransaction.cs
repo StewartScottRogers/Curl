@@ -78,6 +78,7 @@ internal sealed class SmtpMailTransaction(
         }
         catch (SmtpNulByteInReplyException)
         {
+            await channel.QuitAfterNulByteAsync().ConfigureAwait(false);
             result = TransferResult.Failure(CurlExitCode.WeirdServerReply, SmtpSessionMessages.NulByteInResponseLine);
         }
         catch (InvalidDataException)

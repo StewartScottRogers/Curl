@@ -136,6 +136,12 @@ internal sealed class Pop3Session(
         }
         catch (Pop3NulByteInLineException)
         {
+            if (IsOpen)
+            {
+                // A NUL byte once the session is open still ends with QUIT, as curl 8.23.0 does (STD-415).
+                await QuitAsync().ConfigureAwait(false);
+            }
+
             return TransferResult.Failure(CurlExitCode.WeirdServerReply, Pop3SessionMessages.NulByteInLine);
         }
         catch (Pop3SendFailedException failure)
