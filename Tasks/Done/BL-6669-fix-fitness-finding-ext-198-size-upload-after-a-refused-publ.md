@@ -45,10 +45,10 @@ The review named no file that exists, so `touches` is empty; set it once the cau
 
 ## Notes
 
-Cause: the nats, amqp and amqp1 handlers returned failures with no upload size, so the engine substituted the upload stream position for -T (all of it read) and 0 for -d (post data counts on failure only for http/https). Fix (ADR-1607): on failure each handler reports the body bytes it actually sent, UploadSizeIsFinal (NatsSession.PayloadBytesSent, Amqp0/Amqp1ClientFlow.BodyBytesSent). NATS over max_payload reports 0 for both; a nacked or rejected amqp publish reports the body size for both. Tests: NatsRefusedPublishUploadSizeTests, Amqp0RefusedPublishUploadSizeTests, Amqp1RefusedPublishUploadSizeTests.
+Cause: the nats, amqp and amqp1 handlers returned failures with no upload size, so the engine substituted the upload stream position for -T (all of it read) and 0 for -d (post data counts on failure only for http/https). Fix (ADR-1610): on failure each handler reports the body bytes it actually sent, UploadSizeIsFinal (NatsSession.PayloadBytesSent, Amqp0/Amqp1ClientFlow.BodyBytesSent). NATS over max_payload reports 0 for both; a nacked or rejected amqp publish reports the body size for both. Tests: NatsRefusedPublishUploadSizeTests, Amqp0RefusedPublishUploadSizeTests, Amqp1RefusedPublishUploadSizeTests.
 
 ## Log
 
 - 2026-12-10: Created.
 - 2026-12-10: Backlog -> Doing. Criteria at claim: c54e873d 7a2e9792 06ae493a efc6e1b7.
-- 2026-12-10: Doing -> Done. Refused nats/amqp/amqp1 publish reports bytes sent as size_upload for -d and -T (ADR-1607)
+- 2026-12-10: Doing -> Done. Refused nats/amqp/amqp1 publish reports bytes sent as size_upload for -d and -T (ADR-1610)

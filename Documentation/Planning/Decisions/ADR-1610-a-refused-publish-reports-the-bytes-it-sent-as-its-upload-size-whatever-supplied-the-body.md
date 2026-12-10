@@ -1,4 +1,4 @@
-# ADR-1607 — A refused publish reports the body bytes it sent as its upload size, whether `-d` or `-T` supplied the body
+# ADR-1610 — A refused publish reports the body bytes it sent as its upload size, whether `-d` or `-T` supplied the body
 
 - Status: Accepted
 - Date: 2026-12-10
