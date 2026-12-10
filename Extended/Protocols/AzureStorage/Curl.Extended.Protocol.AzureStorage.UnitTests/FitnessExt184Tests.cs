@@ -19,6 +19,7 @@ public sealed class FitnessExt184Tests
         Assert.AreEqual(CurlExitCode.PartialFile, result.ExitCode);
         Assert.AreEqual("transfer closed with 993 bytes remaining to read", result.ErrorMessage);
         Assert.AreEqual(7, result.BytesTransferred);
+        Assert.AreEqual(7, result.Report?.DownloadSize);
         Assert.AreEqual(7, output.Length);
     }
 
@@ -46,6 +47,7 @@ public sealed class FitnessExt184Tests
         Assert.AreEqual(CurlExitCode.WeirdServerReply, result.ExitCode);
         Assert.AreEqual(6, output.Length);
         Assert.AreEqual(6, result.BytesTransferred);
+        Assert.AreEqual(6, result.Report?.DownloadSize);
     }
 
     private static string Blobs(string name) =>

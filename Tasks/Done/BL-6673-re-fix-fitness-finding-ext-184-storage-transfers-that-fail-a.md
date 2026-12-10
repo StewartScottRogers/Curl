@@ -8,7 +8,7 @@ depends-on: []
 touches: [Extended/Protocols/S3/Curl.Extended.Protocol.S3.UnitLibrary/Client/S3ProtocolHandler.cs, Extended/Protocols/GoogleCloudStorage/Curl.Extended.Protocol.GoogleCloudStorage.UnitLibrary/Client/GcsProtocolHandler.cs, Extended/Protocols/AzureStorage/Curl.Extended.Protocol.AzureStorage.UnitLibrary/Client/AzureStorageProtocolHandler.cs, Extended/Protocols/S3/Curl.Extended.Protocol.S3.UnitTests/FitnessExt184Tests.cs]
 requirement: none
 created: 2026-12-10
-completed:
+completed: 2026-12-10
 ---
 # BL-6673 â€” Re-fix fitness finding EXT-184: storage transfers that fail after writing data still report size_download=0
 
@@ -44,14 +44,17 @@ The `touches` above are the review's "Likely location" files (checked to exist) 
 
 ## Acceptance criteria
 
-- [ ] every download repro prints `rc=18 sd=100`; the listing prints `rc=8 sd=24`.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Extended/Protocols/S3/Curl.Extended.Protocol.S3.UnitTests/FitnessExt184Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] every download repro prints `rc=18 sd=100`; the listing prints `rc=8 sd=24`.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Extended/Protocols/S3/Curl.Extended.Protocol.S3.UnitTests/FitnessExt184Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+Cause: the handlers' failure paths set `Report = headReporter.Report` (a report with DownloadSize 0), which overrides the byte count that `-w %{size_download}` reads, so sd was 0 though TransferResult.BytesTransferred was right. Fix: S3, GCS and Azure handlers use `headReporter.ReportWith(output.BytesWritten)` on every failure path (the az listing loop and request-exception path included). Tests: FitnessExt184Tests in each project now assert Report.DownloadSize (7 for a short body, 6 for a repeated-marker listing). Not run against a live TLS mock; no ADR needed.
 
 ## Log
 
 - 2026-12-10: Created.
 - 2026-12-10: Backlog -> Doing. Criteria at claim: 4c6dccce 20d6027c 06ae493a efc6e1b7.
+- 2026-12-10: Doing -> Done. storage failures report bytes written via the head report

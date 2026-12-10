@@ -1,4 +1,4 @@
-using Curl.Extended.Protocol.GoogleCloudStorage.Http;
+﻿using Curl.Extended.Protocol.GoogleCloudStorage.Http;
 using Curl.Extended.Protocol.GoogleCloudStorage.Signing;
 using Curl.Extension.Abstractions;
 using Curl.Protocol.Abstractions;
@@ -52,11 +52,11 @@ internal sealed class GcsProtocolHandler(IConnector connector, Func<string, stri
         }
         catch (GcsTransferException failure)
         {
-            return TransferResult.Failure(failure.ExitCode, failure.Message, output.BytesWritten) with { Report = headReporter.Report };
+            return TransferResult.Failure(failure.ExitCode, failure.Message, output.BytesWritten) with { Report = headReporter.ReportWith(output.BytesWritten) };
         }
         catch (GcsHttpException failure)
         {
-            return TransferResult.Failure(ExitCodeOf(failure.Failure), failure.Message, output.BytesWritten) with { Report = headReporter.Report };
+            return TransferResult.Failure(ExitCodeOf(failure.Failure), failure.Message, output.BytesWritten) with { Report = headReporter.ReportWith(output.BytesWritten) };
         }
     }
 
