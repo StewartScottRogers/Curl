@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Networking/Curl.Networking.UnitLibrary/SslStreamConnection.cs, Transfer/Networking/Curl.Networking.UnitLibrary/ConnectionStream.cs, Transfer/Networking/Curl.Networking.UnitLibrary/SessionTicketRecordDetector.cs, Transfer/Networking/Curl.Networking.UnitTests/FitnessStd343Tests.cs]
 requirement: none
 created: 2026-12-10
-completed:
+completed: 2026-12-10
 ---
 # BL-6679 — Re-fix fitness finding STD-343: Windows -k -v prints close_notify where curl does when the alert arrives after the first read
 
@@ -33,3 +33,4 @@ Fitness finding STD-343 (review 2026-12-10T1200), second re-fix. BL-6655 fixed t
 
 - 2026-12-10: Created.
 - 2026-12-10: Backlog -> Doing. Criteria at claim: 1f400379 13c83a68 90141c21 ac2f57ed.
+- 2026-12-10: Doing -> Done. -k -v prints close_notify before the response head, as System32 curl does
