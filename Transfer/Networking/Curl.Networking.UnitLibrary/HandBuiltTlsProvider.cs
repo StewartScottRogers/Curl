@@ -791,7 +791,7 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
             return (null, listFailure, InternalErrorAlertFor(listFailure));
         }
 
-        var (clientCertificate, clientCertificateFailure) = ClientCertificateLoader.Load(_options, _matchesSchannelBuild, _certificateStore, _timeProvider.GetUtcNow());
+        var (clientCertificate, clientCertificateFailure) = LoadClientCertificate();
         if (clientCertificateFailure is not null)
         {
             SslStreamTlsProvider.ReportTrustBeforeClientCertificateFailure(events, _options, targetHost, _matchesSchannelBuild);
@@ -799,22 +799,37 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
         }
 
         events.ReportTlsTrust(SslStreamTlsProvider.DescribeTrust(_options, targetHost));
-        return PrepareTrust(verification, targetHost, offeredApplicationProtocols, suites, profile!, clientCertificate);
+        return PrepareTrust(verification, targetHost, offeredApplicationProtocols, suites, profile!, clientCertificate!);
+    }
+
+    // The Schannel build's --ssl-auto-client-cert keeps every qualifying certificate of the store and
+    // chooses at the server's CertificateRequest, by the authorities it names, as Schannel does
+    // (BL-6614); every other build and option loads the one certificate --cert names, or none.
+    private (LoadedClientCertificate? Loaded, ConnectResult? Failure) LoadClientCertificate()
+    {
+        if (_matchesSchannelBuild && _options is { AutoClientCertificate: true, ClientCertificate: null, ClientCertificateBlob: null })
+        {
+            var choice = new AutomaticClientCertificateChoice(AutomaticClientCertificate.ChooseAll(_certificateStore, _timeProvider.GetUtcNow()));
+            return (new LoadedClientCertificate(choice, null, choice.ChooseFor), null);
+        }
+
+        var (certificate, failure) = ClientCertificateLoader.Load(_options, _matchesSchannelBuild, _certificateStore, _timeProvider.GetUtcNow());
+        return (new LoadedClientCertificate(certificate, ToTlsClientCertificate(certificate), null), failure);
     }
 
     // The OpenSSL build's refusal of a legacy ceiling (BL-1152), then the trust anchors; a
-    // failure disposes the --cert certificate.
+    // failure disposes the client certificates.
     private (PreparedHandshake? Prepared, ConnectResult? Failure, byte[]? AlertRecord) PrepareTrust(
         ServerCertificateVerification verification,
         string targetHost,
         IReadOnlyList<string> offeredApplicationProtocols,
         IReadOnlyList<ushort>? suites,
         ClientHelloProfile profile,
-        X509Certificate2? clientCertificate)
+        LoadedClientCertificate clientCertificate)
     {
         if (RefusesItsVersionRange)
         {
-            clientCertificate?.Dispose();
+            clientCertificate.Owned?.Dispose();
             return (null, ConnectResult.Failed(CurlExitCode.SslConnectError, TlsFailureMessages.OpenSslNoProtocolsAvailable), ProtocolVersionAlertRecord.ToArray());
         }
 
@@ -822,18 +837,19 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
         {
             var (chainPolicy, anchorsBesideSystemStore, revocationLists) = verification.ReadTrustAnchors();
             return (new PreparedHandshake(
-                ClientSettings.Of(targetHost, offeredApplicationProtocols, suites, ToTlsClientCertificate(clientCertificate), profile) with
+                ClientSettings.Of(targetHost, offeredApplicationProtocols, suites, clientCertificate.Presented, profile) with
                 {
+                    ClientCertificateChooser = clientCertificate.Chooser,
                     RequestOcspStatus = _options.RequireCertificateStatus,
                     TimeProvider = _timeProvider,
                     KeyLog = _options.KeyLogFile is { } keyLogFile ? new NssKeyLogFile(keyLogFile) : null,
                 },
-                clientCertificate,
+                clientCertificate.Owned,
                 new HandBuiltCertificateVerifier(verification, chainPolicy, anchorsBesideSystemStore, revocationLists, targetHost, UntrustedStapleClock) { DefersRejectionUntilHandshakeEnds = verification.JudgesCertificateAfterHandshake, RefusesBrokenDigestSignatures = _matchesSchannelBuild }), null, null);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or CryptographicException)
         {
-            clientCertificate?.Dispose();
+            clientCertificate.Owned?.Dispose();
             var (exitCode, message) = verification.TrustAnchorsUnusable(exception);
             return (null, ConnectResult.Failed(exitCode, message), null);
         }
@@ -982,12 +998,20 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
         _matchesSchannelBuild ? TlsFailureMessages.SchannelHandBuiltHandshakeExitCode(failure, _options.MinimumVersion, _options.MaximumVersion)
         : CurlExitCode.SslConnectError;
 
-    // What a handshake was prepared with: the ClientHello's settings, the --cert certificate
+    // What a handshake was prepared with: the ClientHello's settings, the client certificates
     // the connection disposes, and the verifier that judges the server's chain.
     private sealed record PreparedHandshake(
         ClientSettings Settings,
-        X509Certificate2? ClientCertificate,
+        IDisposable? ClientCertificate,
         HandBuiltCertificateVerifier Verifier);
+
+    // The client certificate as loaded: what is disposed with the connection, the certificate
+    // presented, and, for --ssl-auto-client-cert in the Schannel build, what chooses one at the
+    // server's request in its place.
+    private sealed record LoadedClientCertificate(
+        IDisposable? Owned,
+        TlsClientCertificate? Presented,
+        TlsClientCertificateChooser? Chooser);
 
     // What the ClientHello offers, before the TLS 1.3 or TLS 1.2 client is chosen: the
     // platform curl's profile (BL-820), its suites replaced by the cipher options' when given.
@@ -1000,6 +1024,9 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
     {
         // --cert-status: ask for a stapled OCSP response and judge it on this clock.
         internal bool RequestOcspStatus { get; init; }
+
+        // --ssl-auto-client-cert in the Schannel build: chooses the certificate at the server's request (BL-6614).
+        internal TlsClientCertificateChooser? ClientCertificateChooser { get; init; }
 
         // --ssl-sessions: the session the TLS 1.3 ClientHello offers to resume, if any.
         internal TlsSessionRecord? ResumptionSession { get; init; }
@@ -1041,6 +1068,7 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
             ServerName = ServerName,
             ApplicationProtocols = ApplicationProtocols,
             ClientCertificate = ClientCertificate,
+            ClientCertificateChooser = ClientCertificateChooser,
             RequestOcspStatus = RequestOcspStatus,
             TimeProvider = TimeProvider,
             ResumptionSession = ResumptionSession,
@@ -1085,6 +1113,7 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
             ClientHelloRecordVersion = Tls12RecordVersion(options),
             ApplicationProtocols = ApplicationProtocols,
             ClientCertificate = ClientCertificate,
+            ClientCertificateChooser = ClientCertificateChooser,
             RequestOcspStatus = RequestOcspStatus,
             TimeProvider = TimeProvider,
             CipherSuites = [.. OfferedSuites.Where(IsTls12Suite)],

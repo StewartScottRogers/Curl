@@ -1,7 +1,6 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Net;
 using System.Net.Sockets;
-using System.Security.Cryptography.X509Certificates;
 
 using Curl.Protocol.Abstractions;
 using Curl.Tls;
@@ -21,7 +20,10 @@ namespace Curl.Networking;
 /// <see cref="Tls12ClientStream" />.
 /// </param>
 /// <param name="plaintext">The connection the handshake ran over.</param>
-/// <param name="clientCertificate">The <c>--cert</c> certificate, disposed with the connection.</param>
+/// <param name="clientCertificate">
+/// The <c>--cert</c> certificate, or the certificates <c>--ssl-auto-client-cert</c> chose among
+/// (<see cref="AutomaticClientCertificateChoice" />), disposed with the connection.
+/// </param>
 /// <param name="missingCloseNotifyMessage">The message a read fails with when <c>close_notify</c> never came.</param>
 /// <param name="matchesOpenSslBuild">
 /// Whether <see cref="ClearTlsAsync" /> sends <c>close_notify</c> first only when asked, as curl's
@@ -31,7 +33,7 @@ namespace Curl.Networking;
 internal sealed class HandBuiltTlsConnection(
     Stream tlsStream,
     IConnection plaintext,
-    X509Certificate2? clientCertificate,
+    IDisposable? clientCertificate,
     string missingCloseNotifyMessage,
     bool matchesOpenSslBuild) : IConnection
 {

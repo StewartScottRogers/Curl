@@ -50,6 +50,9 @@ internal sealed class Tls12TestServer(TestServerCredential? credential)
 
     public bool RequestClientCertificate { get; init; }
 
+    /// <summary>Gets the DER distinguished names the CertificateRequest lists as acceptable authorities.</summary>
+    public IReadOnlyList<byte[]> CertificateAuthorities { get; init; } = [];
+
     public IReadOnlyList<ushort> ClientCertificateSchemes { get; init; } =
         [TlsSignatureScheme.Ed25519, TlsSignatureScheme.EcdsaSecp256r1Sha256, TlsSignatureScheme.RsaPkcs1Sha256];
 
@@ -250,7 +253,7 @@ internal sealed class Tls12TestServer(TestServerCredential? credential)
         if (RequestClientCertificate)
         {
             IReadOnlyList<ushort>? schemes = Version == TlsProtocolVersion.Tls12 ? ClientCertificateSchemes : null;
-            Add(flight, new Tls12CertificateRequest([1, 64], schemes, []).Encode());
+            Add(flight, new Tls12CertificateRequest([1, 64], schemes, CertificateAuthorities).Encode());
         }
 
         Add(flight, new HandshakeMessage(HandshakeType.ServerHelloDone, []).Encode());

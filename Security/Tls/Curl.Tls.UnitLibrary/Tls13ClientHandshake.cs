@@ -71,6 +71,7 @@ public sealed class Tls13ClientHandshake : IDisposable
     private byte[] clientApplicationTrafficSecret = [];
     private TlsCertificatePublicKey? serverKey;
     private IReadOnlyList<ushort>? requestedSchemes;
+    private IReadOnlyList<byte[]> requestedAuthorities = [];
     private object? certificateRejection;
     private OcspStapleOutcome? certificateStatusRejection;
 
@@ -777,7 +778,14 @@ public sealed class Tls13ClientHandshake : IDisposable
             return schemes.Alert;
         }
 
+        TlsDecodeResult<IReadOnlyList<byte[]>> authorities = ReadRequestedAuthorities(decoded.Value.Extensions);
+        if (!authorities.Succeeded)
+        {
+            return authorities.Alert;
+        }
+
         requestedSchemes = schemes.Value;
+        requestedAuthorities = authorities.Value;
         if (afterHandshake)
         {
             AnswerPostHandshakeRequest(context, schemes.Value, encoded, output);
@@ -788,6 +796,15 @@ public sealed class Tls13ClientHandshake : IDisposable
         state = State.WaitCertificate;
         return null;
     }
+
+    /// <summary>
+    /// RFC 8446 section 4.2.4: the DER distinguished names of the authorities a CertificateRequest's
+    /// <c>certificate_authorities</c> names; none when it carries no such extension.
+    /// </summary>
+    private static TlsDecodeResult<IReadOnlyList<byte[]>> ReadRequestedAuthorities(IReadOnlyList<TlsExtension> extensions) =>
+        FindExtension(extensions, TlsExtensionType.CertificateAuthorities) is { } data
+            ? CertificateAuthoritiesExtension.Decode(data)
+            : TlsDecodeResult<IReadOnlyList<byte[]>>.Success([]);
 
     /// <summary>
     /// Answers a post-handshake CertificateRequest (RFC 8446 section 4.6.2) at the
@@ -1010,7 +1027,9 @@ public sealed class Tls13ClientHandshake : IDisposable
         TlsEncryptionLevel level,
         Tls13HandshakeOutputBuilder output)
     {
-        TlsClientCertificate? certificate = settings.ClientCertificate;
+        TlsClientCertificate? certificate = settings.ClientCertificateChooser is { } choose
+            ? choose(requestedAuthorities)
+            : settings.ClientCertificate;
         ushort scheme = certificate is null ? (ushort)0 : schemes.FirstOrDefault(certificate.SigningKey.CanSign);
         if (scheme == 0)
         {

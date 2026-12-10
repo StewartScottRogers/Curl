@@ -565,6 +565,54 @@ public sealed class Tls12ClientHandshakeTests
     }
 
     [TestMethod]
+    public void TheChooserIsGivenTheRequestedAuthoritiesAndItsCertificateIsSentAndSigned()
+    {
+        TestServerCredential clientCredential = Credential("ecdsa");
+        byte[][] authorities = [[0x30, 0x00], [0x30, 0x01, 0x05]];
+        Tls12TestServer server = new(TestServerCredential.Ecdsa(ECCurve.NamedCurves.nistP256, TlsSignatureScheme.EcdsaSecp256r1Sha256))
+        {
+            RequestClientCertificate = true,
+            CertificateAuthorities = authorities,
+        };
+        IReadOnlyList<byte[]>? given = null;
+        Tls12ClientHandshake client = Client(DefaultSettings with
+        {
+            ClientCertificateChooser = requested =>
+            {
+                given = requested;
+                return new TlsClientCertificate([clientCredential.Certificate], clientCredential.SigningKey);
+            },
+        });
+
+        Tls12HandshakeOutput output = Run(client, server);
+
+        // The server has already checked the CertificateVerify against the chosen certificate's key.
+        AssertCompletesWithServerKeys(client, server, output);
+        Assert.IsTrue(client.ClientCertificateSent);
+        CollectionAssert.AreEqual(clientCredential.Certificate, server.ClientCertificates[0]);
+        Assert.IsNotNull(given);
+        Assert.HasCount(2, given);
+        CollectionAssert.AreEqual(authorities[1], given[1]);
+    }
+
+    [TestMethod]
+    public void AChooserThatChoosesNothingSendsAnEmptyCertificateInPlaceOfTheFixedOne()
+    {
+        TestServerCredential clientCredential = Credential("ecdsa");
+        Tls12TestServer server = new(TestServerCredential.Ecdsa(ECCurve.NamedCurves.nistP256, TlsSignatureScheme.EcdsaSecp256r1Sha256)) { RequestClientCertificate = true };
+        Tls12ClientHandshake client = Client(DefaultSettings with
+        {
+            ClientCertificate = new TlsClientCertificate([clientCredential.Certificate], clientCredential.SigningKey),
+            ClientCertificateChooser = _ => null,
+        });
+
+        AssertCompletesWithServerKeys(client, server, Run(client, server));
+        Assert.IsTrue(client.ClientCertificateRequested);
+        Assert.IsFalse(client.ClientCertificateSent);
+        Assert.IsEmpty(server.ClientCertificates);
+    }
+
+    [TestMethod]
     public void AnEd448ClientCertificateSignsTheCertificateVerifyWithEd448()
     {
         TestServerCredential clientCredential = Credential("ed448");

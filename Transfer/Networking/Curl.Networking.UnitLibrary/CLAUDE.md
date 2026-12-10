@@ -34,8 +34,12 @@ client asks for the stapled OCSP response and a rejected one is exit 91 with
 also reported as `-v`'s `SSL certificate status: ...` info line by `CertificateStatusText`
 (ADR-0335), after the handshake event or before the exit 91 failure. Per ADR-0191 `--ssl-auto-client-cert`
 (`TlsClientOptions.AutoClientCertificate`) without `--cert` makes `ClientCertificateLoader.Load`
-present the certificate `AutomaticClientCertificate.Choose` takes from `CurrentUser\MY`, in both
-providers; `HandBuiltTlsProviderTests.CertificateStatus` drives it against `Fakes/Tls13Server`,
+present the certificate `AutomaticClientCertificate.Choose` takes from `CurrentUser\MY` in the
+OpenSSL build; the Schannel build keeps every qualifying certificate (`ChooseAll`) and chooses at the
+server's CertificateRequest the first that chains to an authority it names, or the first when it names
+none, in both providers (`SslStreamTlsProvider.ToCertificateSelection`, and the hand-built
+`AutomaticClientCertificateChoice` as `Curl.Tls`'s `TlsClientCertificateChooser`, BL-6423, BL-6614,
+ADR-1600); `HandBuiltTlsProviderTests.CertificateStatus` drives it against `Fakes/Tls13Server`,
 a copy of `Curl.Tls.UnitTests`' in-memory TLS 1.3 server and OCSP response builder. Both
 implement `ITlsProviderWithWarnings`. `HandBuiltTlsProvider` runs `TlsClientConnection` (one
 ClientHello offering TLS 1.3 and TLS 1.2, TLS 1.2 the default minimum, ADR-0205) for a range
