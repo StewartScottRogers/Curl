@@ -613,7 +613,8 @@ public sealed class WsProtocolHandler(
         TransferReport report,
         WsFrameTrace trace)
     {
-        var receiver = new WsFrameReceiver(connection, randomSource, context.Progress, context.Events, context.DiagnosticLog, trace, context.MaxFileSize, RawMode, PerformConnection);
+        var receiving = new WsReadAheadConnection(connection);
+        var receiver = new WsFrameReceiver(receiving, randomSource, context.Progress, context.Events, context.DiagnosticLog, trace, context.MaxFileSize, RawMode, PerformConnection);
         Func<ReadOnlyMemory<byte>, CancellationToken, ValueTask> writePayload =
             (payload, token) => WriteAsync(context.Output, payload, token);
         long uploaded = 0;
@@ -624,7 +625,7 @@ public sealed class WsProtocolHandler(
         {
             await receiver.DeliverAlreadyReceivedAsync(alreadyReceived, writePayload, context.CancellationToken).ConfigureAwait(false);
             trace.Established();
-            uploaded = await SendUploadAsync(connection, context, trace).ConfigureAwait(false);
+            uploaded = await SendUploadAsync(connection, receiving, context, trace).ConfigureAwait(false);
             await receiver.ReceiveUntilClosedAsync(writePayload, context.CancellationToken).ConfigureAwait(false);
             result = receiver.BytesReceived == 0
                 ? TransferResult.Failure(CurlExitCode.GotNothing, WsUpgradeResponseReader.EmptyReply)
@@ -678,19 +679,23 @@ public sealed class WsProtocolHandler(
     /// <remarks>
     /// An upload a read callback feeds (<see cref="IWsUploadFrameSource" />) has each callback read framed as it came,
     /// in the <see cref="WsUploadFrames" /> the callback may start frames through; any other upload fills each read, as
-    /// the tool's <c>fread</c> does.
+    /// the tool's <c>fread</c> does. While the upload goes out, <paramref name="receiving" /> reads what the server
+    /// sends and holds it for the frames that follow, as curl reads while it sends, so a server that echoes the upload
+    /// with back-pressure never leaves both sides blocked on full socket buffers (BL-6621, STD-422).
     /// </remarks>
     /// <returns>The bytes sent, or 0 when there is no upload.</returns>
-    private async ValueTask<long> SendUploadAsync(IConnection connection, ITransferContext context, WsFrameTrace trace)
+    private async ValueTask<long> SendUploadAsync(IConnection connection, WsReadAheadConnection receiving, ITransferContext context, WsFrameTrace trace)
     {
         if (context.Upload is not { } upload)
         {
             return 0;
         }
 
+        receiving.StartReadingAhead(context.CancellationToken);
         long sent = RawMode
             ? await SendRawUploadAsync(connection, context, upload).ConfigureAwait(false)
             : await SendFramedOrMessageUploadAsync(connection, context, upload, trace).ConfigureAwait(false);
+        receiving.StopReadingAhead();
         context.Events.ReportInfo(sent == 0 ? WsInfoLines.UploadedNothing : WsInfoLines.UploadSent(sent));
         context.Progress.ReportUploaded(sent, sent);
         return sent;
