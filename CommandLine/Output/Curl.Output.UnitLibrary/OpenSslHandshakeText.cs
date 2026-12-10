@@ -89,14 +89,16 @@ internal static class OpenSslHandshakeText
     private static List<string> Lines(TlsHandshakeEvent handshake, IReadOnlyList<string> alpnLines, bool isLibreSsl)
     {
         // A handshake that failed before it negotiated anything printed only the ALPN offer
-        // before its ClientHello (exit 35, measured with curl 8.18.0, BL-1178).
+        // before its ClientHello (exit 35, measured with curl 8.18.0, BL-1178); a traced one has
+        // printed it already, ahead of its ClientHello (STD-401).
+        List<string> offerLines = handshake.AlpnOfferReported ? [] : [.. alpnLines.Take(1)];
         if (handshake.Failed && handshake.ProtocolVersion == SslProtocols.None)
         {
-            return [.. alpnLines.Take(1)];
+            return offerLines;
         }
 
         var lines = new List<string>();
-        lines.AddRange(alpnLines.Take(1));
+        lines.AddRange(offerLines);
         lines.Add(ConnectionLine(handshake, isLibreSsl));
         if (handshake.EchResult is { } echResult)
         {

@@ -62,7 +62,11 @@ public sealed class RecordingTransferEvents : ITransferEvents
     }
 
     /// <inheritdoc />
-    public void ReportTlsTrust(TlsTrustEvent trust) => TlsEvents.Add(trust);
+    public void ReportTlsTrust(TlsTrustEvent trust)
+    {
+        TlsEvents.Add(trust);
+        TlsOrder.Add("trust");
+    }
 
     /// <summary>Gets every <see cref="ReportCertificateVerifyResult" /> code with whether it was the proxy's, in order.</summary>
     public List<(long VerifyResult, bool IsProxy)> VerifyResults { get; } = [];
@@ -80,7 +84,14 @@ public sealed class RecordingTransferEvents : ITransferEvents
     public List<TlsMessageEvent> TlsMessages { get; } = [];
 
     /// <inheritdoc />
-    public void ReportTlsMessage(TlsMessageEvent message) => TlsMessages.Add(message);
+    public void ReportTlsMessage(TlsMessageEvent message)
+    {
+        TlsMessages.Add(message);
+        TlsOrder.Add("message");
+    }
+
+    /// <summary>Gets <c>trust</c> for each <see cref="ReportTlsTrust" /> and <c>message</c> for each <see cref="ReportTlsMessage" />, in the order reported.</summary>
+    public List<string> TlsOrder { get; } = [];
 
     /// <inheritdoc />
     public void ReportTlsData(ReadOnlySpan<byte> bytes, bool sent)

@@ -110,6 +110,12 @@ public sealed record TlsHandshakeEvent
     public bool Failed { get; init; }
 
     /// <summary>
+    /// Gets a value indicating whether the OpenSSL build's <c>ALPN: curl offers</c> line was already
+    /// reported, ahead of the traced ClientHello, so the handshake's own lines leave it out (STD-401).
+    /// </summary>
+    public bool AlpnOfferReported { get; init; }
+
+    /// <summary>
     /// Gets the text curl's OpenSSL ECH build writes after <c>ECH: result: </c>, straight after
     /// <c>SSL connection using</c>, for a handshake under <c>--ech</c>, such as
     /// <c>status is sent GREASE, inner is NULL, outer is NULL</c>; or <see langword="null" />

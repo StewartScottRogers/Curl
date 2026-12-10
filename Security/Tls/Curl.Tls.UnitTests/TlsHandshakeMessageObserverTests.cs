@@ -68,6 +68,28 @@ public sealed class TlsHandshakeMessageObserverTests
         AssertObserved(expected, observed);
     }
 
+    // STD-401 (d): the client's Certificate, CertificateVerify and Finished leave as one flight, and OpenSSL's callback names each.
+    [TestMethod]
+    public async Task Tls13ConnectAsync_ClientCertificateSent_ReportsCertificateCertificateVerifyAndFinishedApart()
+    {
+        List<ObservedMessage> observed = [];
+        TestServerCredential clientCredential = TestServerCredential.Ecdsa(System.Security.Cryptography.ECCurve.NamedCurves.nistP256, TlsSignatureScheme.EcdsaSecp256r1Sha256);
+        Tls13ClientSettings settings = Tls13PipeDriver.DefaultSettings with
+        {
+            ClientCertificate = new TlsClientCertificate([clientCredential.Certificate], clientCredential.SigningKey),
+            HandshakeMessageObserver = Record(observed),
+        };
+        Diagnostics.Arrange("server", "requests a client certificate");
+
+        (Tls13ClientStream client, _, _) = await Tls13PipeDriver.ConnectAsync(new Tls13TestServer(TestServerCredential.Ed25519()) { RequestClientCertificate = true }, settings);
+        await using Tls13ClientStream stream = client;
+
+        string[] actual = [.. observed.Select(message => message.Describe())];
+        Diagnostics.Act("observed", string.Join("; ", actual));
+        CollectionAssert.AreEqual(new[] { "Write Handshake 11 0x0303", "Write Handshake 15 0x0303", "Write Handshake 20 0x0303" }, actual[^3..]);
+        AssertWhole(observed);
+    }
+
     // STD-372: OpenSSL's message callback also traces an alert the server sends, as its two bytes.
     [TestMethod]
     public async Task Tls12ConnectAsync_ServerSendsFatalAlert_ReportsTheAlertAfterTheClientHello()
@@ -133,6 +155,11 @@ public sealed class TlsHandshakeMessageObserverTests
         Diagnostics.Act("observed", string.Join("; ", actual));
         Diagnostics.Assert("observed", string.Join("; ", expected), string.Join("; ", actual));
         CollectionAssert.AreEqual(expected, actual);
+        AssertWhole(observed);
+    }
+
+    private static void AssertWhole(List<ObservedMessage> observed)
+    {
         foreach (ObservedMessage message in observed)
         {
             int expectedLength = message.ContentType == TlsContentType.Handshake ? 4 + (int)(BinaryPrimitives.ReadUInt32BigEndian(message.Bytes) & 0xFFFFFF) : 1;

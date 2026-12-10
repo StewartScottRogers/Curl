@@ -286,9 +286,27 @@ public sealed class Tls13ClientConnection
         }
 
         ushort recordVersion = isFirstClientHello ? settings.ClientHelloRecordVersion : Tls13RecordProtection.LegacyRecordVersion;
-        Observe(TlsTrafficDirection.Write, TlsContentType.Handshake, recordVersion, bytes.Bytes);
+        foreach (ReadOnlyMemory<byte> message in HandshakeMessagesOf(bytes.Bytes))
+        {
+            Observe(TlsTrafficDirection.Write, TlsContentType.Handshake, recordVersion, message.Span);
+        }
+
         await layer.SendAsync(bytes.Level, TlsContentType.Handshake, bytes.Bytes, recordVersion, cancellationToken).ConfigureAwait(false);
         clientHelloSent = true;
+    }
+
+    // A flight the handshake builds can hold several messages (Certificate, CertificateVerify and Finished), which
+    // the observer is told one at a time, as the server's are; each starts with its 4-byte header (RFC 8446 section 4).
+    private static IEnumerable<ReadOnlyMemory<byte>> HandshakeMessagesOf(byte[] flight)
+    {
+        const int HeaderLength = 4;
+        int start = 0;
+        while (start < flight.Length)
+        {
+            int length = HeaderLength + ((flight[start + 1] << 16) | (flight[start + 2] << 8) | flight[start + 3]);
+            yield return flight.AsMemory(start, length);
+            start += length;
+        }
     }
 
     private void Observe(TlsTrafficDirection direction, TlsContentType contentType, ushort recordVersion, ReadOnlySpan<byte> message) =>
