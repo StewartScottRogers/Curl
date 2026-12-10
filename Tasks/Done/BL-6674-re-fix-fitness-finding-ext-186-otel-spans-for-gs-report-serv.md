@@ -8,7 +8,7 @@ depends-on: []
 touches: [Extended/Protocols/GoogleCloudStorage/Curl.Extended.Protocol.GoogleCloudStorage.UnitLibrary/Client/GcsProtocolHandler.cs, Extended/Protocols/S3/Curl.Extended.Protocol.S3.UnitLibrary/Client/S3ProtocolHandler.cs, Extended/Protocols/GoogleCloudStorage/Curl.Extended.Protocol.GoogleCloudStorage.UnitTests/FitnessExt186Tests.cs]
 requirement: none
 created: 2026-12-10
-completed:
+completed: 2026-12-10
 ---
 # BL-6674 â€” Re-fix fitness finding EXT-186: OTel spans for gs report server.address=bkt and server.port=-1
 
@@ -40,14 +40,17 @@ The `touches` above are the review's "Likely location" files (checked to exist) 
 
 ## Acceptance criteria
 
-- [ ] the gs span shows `server.address=127.0.0.1` and `server.port=27011`.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Extended/Protocols/GoogleCloudStorage/Curl.Extended.Protocol.GoogleCloudStorage.UnitTests/FitnessExt186Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] the gs span shows `server.address=127.0.0.1` and `server.port=27011`.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Extended/Protocols/GoogleCloudStorage/Curl.Extended.Protocol.GoogleCloudStorage.UnitTests/FitnessExt186Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+Cause: GcsHttpHeadReporter had no ReportServer and GcsProtocolHandler never reported the endpoint, so the OTel span fell back to the URL host (bkt) and port -1. Fix: added ReportServer(host, port) to GcsHttpHeadReporter, put ServerHost/ServerPort in its report, and GcsProtocolHandler calls it with the resolved endpoint (emulator or storage.googleapis.com:443), as S3 does. Test: FitnessExt186Tests (emulator and no-emulator).
 
 ## Log
 
 - 2026-12-10: Created.
 - 2026-12-10: Backlog -> Doing. Criteria at claim: 1cb54925 d8174987 06ae493a efc6e1b7.
+- 2026-12-10: Doing -> Done. gs reports the endpoint host and port to OTel spans

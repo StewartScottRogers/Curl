@@ -1,4 +1,4 @@
-﻿using Curl.Extended.Protocol.GoogleCloudStorage.Http;
+using Curl.Extended.Protocol.GoogleCloudStorage.Http;
 using Curl.Extended.Protocol.GoogleCloudStorage.Signing;
 using Curl.Extension.Abstractions;
 using Curl.Protocol.Abstractions;
@@ -44,6 +44,7 @@ internal sealed class GcsProtocolHandler(IConnector connector, Func<string, stri
         GcsHmacKey? hmacKey = context.Credentials is { } user ? new GcsHmacKey(user.UserName, user.Password, RegionOf(context)) : null;
         GcsHttpHeadReporter headReporter = new(context.Events, context.HeaderOutput);
         WriteCountingStream output = new(context.Output);
+        headReporter.ReportServer(endpoint.Host, endpoint.Port);
         GcsOperations operations = new(new GcsClient(connector, context, endpoint, BearerTokenOf(context), hmacKey, headReporter), GcsEndpoint.BucketOf(context.Url.OriginalString, context.Url.Host), context.CancellationToken);
         try
         {
