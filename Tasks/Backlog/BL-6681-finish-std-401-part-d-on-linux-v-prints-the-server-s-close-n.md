@@ -1,5 +1,5 @@
 ---
-id: BL-6678
+id: BL-6681
 title: Finish STD-401 part (d) on Linux: -v prints the server's close notify alert and a TLS 1.3 post-handshake certificate_required alert with OpenSSL SSL_read
 priority: Low
 assignee: Claude
@@ -10,7 +10,7 @@ requirement: none
 created: 2026-12-10
 completed:
 ---
-# BL-6678 — Finish STD-401 part (d) on Linux: -v prints the server's close notify alert and a TLS 1.3 post-handshake certificate_required alert with OpenSSL SSL_read
+# BL-6681 — Finish STD-401 part (d) on Linux: -v prints the server's close notify alert and a TLS 1.3 post-handshake certificate_required alert with OpenSSL SSL_read
 
 ## Goal
 
