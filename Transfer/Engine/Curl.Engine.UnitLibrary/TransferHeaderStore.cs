@@ -61,13 +61,21 @@ internal sealed class TransferHeaderStore : ITransferHeaders
     /// </summary>
     internal long HttpVersion { get; private set; }
 
+    /// <summary>
+    /// Gets or sets whether the headers of the lines are kept for the header API; when not, the lines only set
+    /// <see cref="ResponseCode" />, <see cref="ContentLength" /> and <see cref="HttpVersion" />, as for an RTSP transfer, whose
+    /// head libcurl parses as it arrives but whose headers its header API does not collect (BL-6610). Kept by default.
+    /// </summary>
+    internal bool KeepsHeaders { get; set; } = true;
+
     /// <summary>Gets or sets what is called each time <see cref="ResponseCode" /> or <see cref="ContentLength" /> is set by a line.</summary>
     internal Action? ResponseHeadRead { get; set; }
 
-    /// <summary>Forgets every header, as libcurl does when a transfer starts.</summary>
+    /// <summary>Forgets every header, as libcurl does when a transfer starts, and keeps the next ones (<see cref="KeepsHeaders" />).</summary>
     internal void Clear()
     {
         headers.Clear();
+        KeepsHeaders = true;
         anchors.Clear();
         request = 0;
         finalHeadEnded = false;
@@ -81,11 +89,15 @@ internal sealed class TransferHeaderStore : ITransferHeaders
     /// <summary>Marks the next status line as a CONNECT reply's, whose headers are <see cref="CurlHeaderOrigin.Connect" />.</summary>
     internal void MarkConnectReplyHead() => nextHeadIsConnectReply = true;
 
+    /// <summary>Whether <paramref name="line" /> is a status line: an HTTP one, or an RTSP one (<c>RTSP/1.0 200 OK</c>).</summary>
+    private static bool IsStatusLine(string line) =>
+        line.StartsWith("HTTP/", StringComparison.Ordinal) || line.StartsWith("RTSP/", StringComparison.Ordinal);
+
     /// <summary>Records one header line as <see cref="TransferHeaderStore" /> describes.</summary>
     /// <param name="line">The line, without its line ending.</param>
     internal void RecordLine(string line)
     {
-        if (line.StartsWith("HTTP/", StringComparison.Ordinal))
+        if (IsStatusLine(line))
         {
             StartHead(line);
         }
@@ -193,7 +205,7 @@ internal sealed class TransferHeaderStore : ITransferHeaders
         nextHeadIsConnectReply = false;
         if (words[0] is "HTTP/2" or "HTTP/3")
         {
-            headers.Add(new StoredHeader(":status", status, CurlHeaderOrigin.Pseudo, request));
+            Keep(new StoredHeader(":status", status, CurlHeaderOrigin.Pseudo, request));
         }
 
         ReadResponseCode(status);
@@ -277,8 +289,17 @@ internal sealed class TransferHeaderStore : ITransferHeaders
         if (colon >= 0)
         {
             var header = new StoredHeader(line[..colon], line[(colon + 1)..].Trim(' ', '\t'), lineOrigin, request);
-            headers.Add(header);
+            Keep(header);
             ReadContentLength(header);
+        }
+    }
+
+    /// <summary>Adds <paramref name="header" /> to the headers the header API answers from, when <see cref="KeepsHeaders" />.</summary>
+    private void Keep(StoredHeader header)
+    {
+        if (KeepsHeaders)
+        {
+            headers.Add(header);
         }
     }
 

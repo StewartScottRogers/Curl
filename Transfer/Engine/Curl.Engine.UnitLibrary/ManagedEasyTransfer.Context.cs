@@ -62,7 +62,7 @@ internal sealed partial class ManagedEasyTransfer
         EngineTransferState state,
         CancellationToken cancellationToken)
     {
-        EngineToolTransferOutputs outputs = ToolOutputs ?? OwnOutputsOf(options.Callbacks, PauseGateFor(url), RecordsHeaders(url) ? headers : null);
+        EngineToolTransferOutputs outputs = ToolOutputs ?? OwnOutputsOf(options.Callbacks, PauseGateFor(url), HeaderStoreFor(url));
         lastWriteCallbackOutput = outputs.Output as CallbackWriteStream;
         lastHeaderCallbackOutput = HeaderCallbackOf(outputs.HeaderOutput);
         TransferContextFactory factory = toolDispatch?.ContextFactory ?? new TransferContextFactory(Stream.Null, shared.TimeProvider) { ReadsTelnetStandardInputInTextMode = false, HstsStore = PerformShared.Hsts, DiagnosticLog = Host.DiagnosticLog, KeptDigestChallenges = OriginOf(url) == keptDigestOrigin ? keptDigestChallenges : [], KeptDigestStaysAvailable = KeptDigestStaysAvailableFor(url), KeptAuthSchemePicked = keptAuthSchemePicked };
@@ -129,6 +129,25 @@ internal sealed partial class ManagedEasyTransfer
     /// <param name="url">The URL transferred.</param>
     /// <returns>Whether its headers are recorded.</returns>
     private static bool RecordsHeaders(CurlUrl url) => url.Scheme.ToLowerInvariant() is "http" or "https" or "ws" or "wss";
+
+    /// <summary>
+    /// Where a transfer of <paramref name="url" /> records its header lines: the handle's headers for an HTTP or WebSocket
+    /// transfer (<see cref="RecordsHeaders" />), and for an RTSP one too, without keeping its headers for the header API, so
+    /// its status and <c>Content-Length</c> reach <see cref="Info" /> as its head is read, as libcurl's RTSP parses its head
+    /// with HTTP's code (BL-6610); <see langword="null" /> for every other scheme, whose header lines are not a head.
+    /// </summary>
+    /// <param name="url">The URL transferred.</param>
+    /// <returns>The handle's headers, or <see langword="null" />.</returns>
+    private TransferHeaderStore? HeaderStoreFor(CurlUrl url)
+    {
+        headers.KeepsHeaders = RecordsHeaders(url);
+        return headers.KeepsHeaders || IsRtsp(url) ? headers : null;
+    }
+
+    /// <summary>Whether <paramref name="url" /> is an <c>rtsp</c> URL.</summary>
+    /// <param name="url">The URL transferred.</param>
+    /// <returns><see langword="true" /> for RTSP.</returns>
+    private static bool IsRtsp(CurlUrl url) => url.Scheme.Equals("rtsp", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
     /// The upload source of a <see cref="Api.Options.Behaviour.EasyTransferOptions.Upload" /> transfer: the read callback, or

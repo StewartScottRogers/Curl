@@ -44,7 +44,7 @@ internal sealed class ResponseHeaderCollector
     public long Take(ReadOnlySpan<byte> line)
     {
         string text = Encoding.Latin1.GetString(line).TrimEnd('\r', '\n');
-        if (text.StartsWith("HTTP/", StringComparison.Ordinal))
+        if (text.StartsWith("HTTP/", StringComparison.Ordinal) || text.StartsWith("RTSP/", StringComparison.Ordinal))
         {
             StartResponse(text);
         }

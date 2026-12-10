@@ -101,6 +101,58 @@ public sealed class TransferHeaderStoreTests
     }
 
     [TestMethod]
+    public void RecordLine_RtspStatusLine_SetsTheResponseCodeAndIsNotAStoredHeader()
+    {
+        TransferHeaderStore store = StoreOf("RTSP/1.0 454 Session Not Found", "CSeq: 3", string.Empty);
+
+        Assert.AreEqual(454L, store.ResponseCode);
+        Assert.AreEqual(0L, store.HttpVersion);
+        Assert.AreEqual(1, Walk(store, CurlHeaderOrigin.Header, Last).Count);
+    }
+
+    [TestMethod]
+    public void RecordLine_NotKeepingHeaders_SetsResponseCodeAndContentLengthButKeepsNoHeader()
+    {
+        TransferHeaderStore store = new() { KeepsHeaders = false };
+        int headReads = 0;
+        store.ResponseHeadRead = () => headReads++;
+
+        foreach (string line in new[] { "RTSP/1.0 200 OK", "CSeq: 1", "Content-Length: 13", string.Empty })
+        {
+            store.RecordLine(line);
+        }
+
+        Assert.AreEqual(200L, store.ResponseCode);
+        Assert.AreEqual(13L, store.ContentLength);
+        Assert.AreEqual(2, headReads);
+        Assert.AreEqual(CurlHeaderCode.NoHeaders, store.Find("CSeq", 0, CurlHeaderOrigin.Header, Last, out _));
+    }
+
+    [TestMethod]
+    public void RecordLine_Http2StatusLineNotKeepingHeaders_KeepsNoPseudoHeader()
+    {
+        TransferHeaderStore store = new() { KeepsHeaders = false };
+
+        store.RecordLine("HTTP/2 200");
+
+        Assert.AreEqual(200L, store.ResponseCode);
+        Assert.IsEmpty(Walk(store, CurlHeaderOrigin.Pseudo, Last));
+    }
+
+    [TestMethod]
+    public void Clear_AfterNotKeepingHeaders_KeepsTheNextHeaders()
+    {
+        TransferHeaderStore store = new() { KeepsHeaders = false };
+
+        store.Clear();
+        store.RecordLine("HTTP/1.1 200 OK");
+        store.RecordLine("Server: s");
+
+        Assert.IsTrue(store.KeepsHeaders);
+        Assert.AreEqual(CurlHeaderCode.Ok, store.Find("Server", 0, CurlHeaderOrigin.Header, Last, out _));
+    }
+
+    [TestMethod]
     public void RecordLine_TwoResponses_NumbersEachRequestAndLastRequestIsTheSecond()
     {
         TransferHeaderStore store = StoreOf(

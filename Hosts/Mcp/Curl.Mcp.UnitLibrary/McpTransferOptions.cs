@@ -3,6 +3,7 @@ using Curl.Api.Options.Behaviour;
 using Curl.Api.Options.Http;
 using Curl.Api.Options.Network;
 using Curl.Api.Options.Proxy;
+using Curl.Api.Options.Protocols;
 using Curl.Api.Options.Tls;
 
 namespace Curl.Mcp;
@@ -13,7 +14,8 @@ namespace Curl.Mcp;
 /// default. The method is set as <c>curl -X</c>, <c>-d</c> and <c>-I</c> set it: <c>GET</c> with no
 /// body sets nothing, <c>HEAD</c> sets <c>CURLOPT_NOBODY</c>, a body or <c>POST</c> sets
 /// <c>CURLOPT_POST</c> and <c>CURLOPT_POSTFIELDS</c>, and any other method, or <c>GET</c> with a
-/// body, is <c>CURLOPT_CUSTOMREQUEST</c>.
+/// body, is <c>CURLOPT_CUSTOMREQUEST</c>. For an <c>rtsp://</c> URL the method is instead the
+/// <c>CURLOPT_RTSP_REQUEST</c> (ADR-1592).
 /// </summary>
 public static class McpTransferOptions
 {
@@ -38,13 +40,33 @@ public static class McpTransferOptions
             },
             Authentication = defaults.Authentication with { ProxyUserPassword = request.ProxyUser },
             Proxy = defaults.Proxy with { Proxy = request.Proxy },
+            Protocols = Protocols(defaults.Protocols, request),
+        };
+    }
+
+    /// <summary>For an <c>rtsp://</c> URL, <c>CURLOPT_RTSP_REQUEST</c> from the method and, but for <c>OPTIONS</c>, <c>CURLOPT_RTSP_STREAM_URI</c> as the URL (ADR-1592); otherwise the defaults.</summary>
+    private static EasyProtocolOptions Protocols(EasyProtocolOptions defaults, McpTransferRequest request)
+    {
+        if (!McpRtspMethod.IsRtspUrl(request.Url))
+        {
+            return defaults;
+        }
+
+        RtspRequest rtspRequest = McpRtspMethod.RequestOf(request.Method) ?? RtspRequest.Options;
+        return defaults with
+        {
+            Rtsp = defaults.Rtsp with
+            {
+                Request = rtspRequest,
+                StreamUri = rtspRequest == RtspRequest.Options ? defaults.Rtsp.StreamUri : request.Url,
+            },
         };
     }
 
     private static EasyTransferOptions Transfer(EasyTransferOptions defaults, McpTransferRequest request, byte[]? body) =>
         defaults with
         {
-            CustomRequest = CustomRequest(request.Method, body),
+            CustomRequest = McpRtspMethod.IsRtspUrl(request.Url) ? null : CustomRequest(request.Method, body),
             NoBody = request.Method == "HEAD",
             Timeout = TimeSpan.FromSeconds(request.TimeoutSeconds ?? 0),
         };

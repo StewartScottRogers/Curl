@@ -7,7 +7,7 @@ namespace Curl.Mcp;
 /// <summary>
 /// Checks an <see cref="McpTransferRequest" /> before any transfer starts (ADR-0593): the URL is
 /// absolute, has a scheme and is not <c>file:</c>; the method and every header name are HTTP tokens;
-/// no header value breaks the line; the timeout is a number of seconds from zero up; a <c>HEAD</c>
+/// no header value breaks the line; an <c>rtsp://</c> URL has an RTSP method (ADR-1592); the timeout is a number of seconds from zero up; a <c>HEAD</c>
 /// has no body; and a base64 body decodes. The first field that fails is the one named.
 /// </summary>
 /// <param name="Failure">The tool error naming the first invalid field; <see langword="null" /> when the request is valid.</param>
@@ -29,7 +29,7 @@ public sealed record McpTransferRequestCheck(McpToolFailure? Failure, byte[]? Bo
     {
         ArgumentNullException.ThrowIfNull(request);
         McpToolFailure? failure = CheckUrl(request.Url)
-            ?? CheckMethod(request.Method)
+            ?? CheckMethod(request)
             ?? CheckHeaders(request.Headers)
             ?? CheckTimeout(request.TimeoutSeconds)
             ?? CheckBodyAndTls(request);
@@ -136,8 +136,11 @@ public sealed record McpTransferRequestCheck(McpToolFailure? Failure, byte[]? Bo
             : null;
     }
 
-    private static McpToolFailure? CheckMethod(string? method) =>
-        IsToken(method) ? null : McpToolFailure.InvalidRequest("method", $"'{method}' is not an HTTP method token.");
+    /// <summary>The method is an HTTP token, and for an <c>rtsp://</c> URL one of the RTSP requests <see cref="McpRtspMethod" /> maps (ADR-1592), so nothing else is sent.</summary>
+    private static McpToolFailure? CheckMethod(McpTransferRequest request) =>
+        IsToken(request.Method)
+            ? (McpRtspMethod.IsRtspUrl(request.Url) ? McpRtspMethod.Check(request.Method) : null)
+            : McpToolFailure.InvalidRequest("method", $"'{request.Method}' is not an HTTP method token.");
 
     private static McpToolFailure? CheckHeaders(IReadOnlyList<McpTransferHeader> headers)
     {

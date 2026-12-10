@@ -29,7 +29,7 @@ public sealed class TransferMcpTool(McpTransferTool tool) : IMcpTool
           "type": "object",
           "properties": {
             "url": { "description": "The absolute URL to transfer, e.g. https://example.com/; file: URLs are refused.", "type": "string" },
-            "method": { "description": "The request method, sent as given; GET when omitted.", "type": "string", "default": "GET" },
+            "method": { "description": "The request method, sent as given; GET when omitted. For an rtsp:// URL it names the RTSP request instead, set as CURLOPT_RTSP_REQUEST with the URL as the stream URI: OPTIONS (also GET, the default), DESCRIBE, ANNOUNCE, SETUP (with a Transport header), GET_PARAMETER or SET_PARAMETER; PLAY, PAUSE, TEARDOWN and RECORD need a session ID a single call cannot carry, and any other method is refused with a tool error, nothing sent.", "type": "string", "default": "GET" },
             "headers": {
               "description": "Extra request headers, in the order sent. An empty value removes the header, including a default one such as Accept, as curl -H 'Accept:' does; an empty value with sendEmpty true sends the header empty, as curl -H 'Accept;' does.",
               "type": ["array", "null"],

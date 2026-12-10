@@ -53,7 +53,7 @@
                     "type": "string"
                   },
                   "method": {
-                    "description": "The request method, sent as given; GET when omitted.",
+                    "description": "The request method, sent as given; GET when omitted. For an rtsp:// URL it names the RTSP request instead, set as CURLOPT_RTSP_REQUEST with the URL as the stream URI: OPTIONS (also GET, the default), DESCRIBE, ANNOUNCE, SETUP (with a Transport header), GET_PARAMETER or SET_PARAMETER; PLAY, PAUSE, TEARDOWN and RECORD need a session ID a single call cannot carry, and any other method is refused with a tool error, nothing sent.",
                     "type": "string",
                     "default": "GET"
                   },
