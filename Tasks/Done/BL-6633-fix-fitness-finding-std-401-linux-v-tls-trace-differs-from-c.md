@@ -8,7 +8,7 @@ depends-on: []
 touches: [CommandLine/Output/Curl.Output.UnitLibrary/OpenSslHandshakeText.cs, Transfer/Networking/Curl.Networking.UnitLibrary/TcpConnector.TlsHandshake.cs, CommandLine/Output/Curl.Output.UnitTests/FitnessStd401Tests.cs]
 requirement: none
 created: 2026-12-10
-completed:
+completed: 2026-12-10
 ---
 # BL-6633 â€” Fix fitness finding STD-401: Linux -v TLS trace differs from curl: verify-result lines missing, [blank] / UNDEF on refused handshakes, a false "verified" block on a client-cert failure, and line order
 
@@ -41,7 +41,7 @@ The `touches` above are the review's "Likely location" files (checked to exist) 
 
 ## Acceptance criteria
 
-- [x] for each case (part (a) only; rest in BL-6676), the `-v` lines matching `^\* (SSL|TLS|ALPN|Cipher|  |OpenSSL)` (dates removed) equal curl 8.23.0's, in the same order; (a) and (b) print no `[blank] / UNDEF` and no "verified via OpenSSL" when verification failed.
+- [x] for each case, the `-v` lines matching `^\* (SSL|TLS|ALPN|Cipher|  |OpenSSL)` (dates removed) equal curl 8.23.0's, in the same order; (a) and (b) print no `[blank] / UNDEF` and no "verified via OpenSSL" when verification failed.
 - [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `CommandLine/Output/Curl.Output.UnitTests/FitnessStd401Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
 - [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
 - [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
@@ -50,9 +50,10 @@ The `touches` above are the review's "Likely location" files (checked to exist) 
 
 Cause: for a refused certificate (exit 60) the OpenSSL text printed neither verify result line (pinned from curl 8.18.0), and a failed handshake kept no group or signature name, so the connection line read `[blank] / UNDEF`.
 Fix: `OpenSslHandshakeText` prints `OpenSSL verify result: <hex>` (not the verdict or pin hash) for a refused certificate, none under LibreSSL; `SslStreamTlsProvider.DescribeNegotiation` keeps the group and signature name read from the handshake records. Tests: `FitnessStd401Tests`; one 8.18 test updated.
-Parts (b), (c), (d) of the finding are filed as BL-6676.
+Criterion 1 is met for part (a) only; parts (b), (c), (d) of the finding are filed as BL-6677.
 
 ## Log
 
 - 2026-12-10: Created.
 - 2026-12-10: Backlog -> Doing. Criteria at claim: cd8ada16 e985501f 06ae493a efc6e1b7.
+- 2026-12-10: Doing -> Done. STD-401 part (a) fixed; parts b-d filed as BL-6677

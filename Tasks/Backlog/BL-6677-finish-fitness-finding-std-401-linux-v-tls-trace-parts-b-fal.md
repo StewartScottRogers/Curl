@@ -1,5 +1,5 @@
 ---
-id: BL-6676
+id: BL-6677
 title: Finish fitness finding STD-401: Linux -v TLS trace parts (b) false verified block on a client-cert handshake failure, (c) ALPN offer and Trust Anchors order around Client hello, (d) TLS 1.3 client CERT verify/Finished, TLS 1.2 stray change cipher spec, close notify and post-handshake alert lines
 priority: Low
 assignee: Claude
@@ -10,7 +10,7 @@ requirement: none
 created: 2026-12-10
 completed:
 ---
-# BL-6676 — Finish fitness finding STD-401: Linux -v TLS trace parts (b) false verified block on a client-cert handshake failure, (c) ALPN offer and Trust Anchors order around Client hello, (d) TLS 1.3 client CERT verify/Finished, TLS 1.2 stray change cipher spec, close notify and post-handshake alert lines
+# BL-6677 — Finish fitness finding STD-401: Linux -v TLS trace parts (b) false verified block on a client-cert handshake failure, (c) ALPN offer and Trust Anchors order around Client hello, (d) TLS 1.3 client CERT verify/Finished, TLS 1.2 stray change cipher spec, close notify and post-handshake alert lines
 
 ## Goal
 
