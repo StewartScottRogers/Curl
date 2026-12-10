@@ -126,9 +126,9 @@ internal sealed class Pop3Session(
             IsOpen = true;
             result = await TransferAsync().ConfigureAwait(false);
         }
-        catch (Pop3ReplyMissingException)
+        catch (Pop3ReplyMissingException missing)
         {
-            return TransferResult.Failure(CurlExitCode.RecvError, Pop3SessionMessages.ResponseReadingFailed);
+            return TransferResult.Failure(CurlExitCode.RecvError, missing.Message);
         }
         catch (InvalidDataException)
         {

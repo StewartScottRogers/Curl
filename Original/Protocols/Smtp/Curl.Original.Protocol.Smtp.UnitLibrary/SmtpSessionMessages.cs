@@ -1,4 +1,5 @@
 using System.Globalization;
+using Curl.Protocol.Abstractions;
 
 namespace Curl.Original.Protocol.Smtp;
 
@@ -17,6 +18,12 @@ internal static class SmtpSessionMessages
     /// </summary>
     internal static readonly string ResponseReadingFailed =
         ResponseReadingFailedWithErrno(OperatingSystem.IsWindows(), OperatingSystem.IsMacOS());
+
+    /// <summary>The message of a reply or response cut short: curl's <c>Recv failure: &lt;words&gt;</c> for a read that failed with a socket error, else <see cref="ResponseReadingFailed" /> (STD-414).</summary>
+    /// <param name="failure">What the read threw, or <see langword="null" /> for a clean close.</param>
+    /// <returns>The message.</returns>
+    internal static string ResponseMissing(IOException? failure) =>
+        (failure is null ? null : CurlSocketErrorText.ReceiveFailure(failure)) ?? ResponseReadingFailed;
 
     /// <summary>
     /// The text curl prints when a reply cannot be read: curl formats whatever <c>errno</c> holds, which

@@ -37,6 +37,13 @@ public sealed record SmtpRun(
     internal static TransferResult LoginDeniedAfter(int lastReplyCode, string message = "Login denied") =>
         TransferResult.Failure(CurlExitCode.LoginDenied, message) with { Report = new TransferReport { ResponseCode = lastReplyCode } };
 
+    /// <summary>
+    /// The failure of a reply cut short by a clean close: exit 56 with <c>response reading failed</c>, reporting the code of
+    /// the last complete reply as the response code, as curl does (STD-414).
+    /// </summary>
+    internal static TransferResult ResponseReadingFailedAfter(int lastReplyCode) =>
+        TransferResult.Failure(CurlExitCode.RecvError, SmtpSessionMessages.ResponseReadingFailed) with { Report = new TransferReport { ResponseCode = lastReplyCode } };
+
     /// <summary>Gets every byte written to the plaintext connection, as Latin-1 text.</summary>
     public string Sent => Encoding.Latin1.GetString(Connection.Sent);
 

@@ -129,8 +129,8 @@ public sealed class SmtpProtocolHandlerSaslCancelTests
 
         Diagnostics.Diff("sent", Ehlo + "AUTH CRAM-MD5\r\n*\r\n", run.Sent);
         Assert.AreEqual(Ehlo + "AUTH CRAM-MD5\r\n*\r\n", run.Sent);
-        Diagnostics.AssertResult(TransferResult.Failure(CurlExitCode.RecvError, SmtpSessionMessages.ResponseReadingFailed), run.Result);
-        Assert.AreEqual(TransferResult.Failure(CurlExitCode.RecvError, SmtpSessionMessages.ResponseReadingFailed), run.Result);
+        Diagnostics.AssertResult(SmtpRun.ResponseReadingFailedAfter(334), run.Result);
+        Assert.AreEqual(SmtpRun.ResponseReadingFailedAfter(334), run.Result);
     }
 
     [TestMethod]

@@ -68,9 +68,9 @@ internal sealed class SmtpCommandTransfer(
 
             await channel.QuitOrKeepAsync(result.ExitCode == CurlExitCode.Ok).ConfigureAwait(false);
         }
-        catch (SmtpReplyMissingException)
+        catch (SmtpReplyMissingException missing)
         {
-            result = TransferResult.Failure(CurlExitCode.RecvError, SmtpSessionMessages.ResponseReadingFailed);
+            result = TransferResult.Failure(CurlExitCode.RecvError, missing.Message);
         }
         catch (SmtpNulByteInReplyException)
         {
@@ -205,7 +205,7 @@ internal sealed class SmtpCommandTransfer(
     {
         await channel.SendAsync(command).ConfigureAwait(false);
         channel.Trace.CommandSent("COMMAND");
-        SmtpReply reply = await channel.ReadReplyAsync(WriteAsync).ConfigureAwait(false) ?? throw new SmtpReplyMissingException();
+        SmtpReply reply = await channel.ReadReplyAsync(WriteAsync).ConfigureAwait(false) ?? throw new SmtpReplyMissingException(channel.LastReadFailure);
         responseCode = reply.Code;
         if (!reply.IsCompletion && !(recipientCommand && reply.Code == AmbiguousRecipient))
         {

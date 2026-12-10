@@ -336,7 +336,7 @@ internal sealed class ImapControlChannel(
             }
         }
 
-        throw new ImapResponseMissingException();
+        throw new ImapResponseMissingException(LastReadFailure);
     }
 
     /// <summary>

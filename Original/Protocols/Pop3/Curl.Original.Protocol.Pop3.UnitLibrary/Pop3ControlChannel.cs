@@ -263,7 +263,7 @@ internal sealed class Pop3ControlChannel(
             }
         }
 
-        throw new Pop3ReplyMissingException();
+        throw new Pop3ReplyMissingException(lastReadFailure);
     }
 
     /// <summary>

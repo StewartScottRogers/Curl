@@ -93,6 +93,9 @@ internal sealed class SmtpControlChannel(
     /// </summary>
     public int LastReplyCode { get; private set; }
 
+    /// <summary>Gets what the last read from the connection threw, or <see langword="null" /> when it did not throw (STD-414).</summary>
+    public IOException? LastReadFailure { get; private set; }
+
     /// <summary>
     /// Gets whether bytes past the last reply have already been read: a reply the server
     /// pipelined behind it, which curl 8.21.0 refuses after <c>STARTTLS</c> (BL-1985).
@@ -335,12 +338,14 @@ internal sealed class SmtpControlChannel(
     private async ValueTask<bool> TryFillAsync()
     {
         bufferStart = 0;
+        LastReadFailure = null;
         try
         {
             bufferEnd = await connection.ReadAsync(buffer, CancellationToken).ConfigureAwait(false);
         }
-        catch (IOException)
+        catch (IOException failure)
         {
+            LastReadFailure = failure;
             bufferEnd = 0;
         }
 

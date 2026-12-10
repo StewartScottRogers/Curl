@@ -166,9 +166,9 @@ internal sealed class ImapSession(
         {
             return await run(loginOptions).ConfigureAwait(false);
         }
-        catch (ImapResponseMissingException)
+        catch (ImapResponseMissingException missing)
         {
-            return TransferResult.Failure(CurlExitCode.RecvError, ImapSessionMessages.ResponseReadingFailed);
+            return TransferResult.Failure(CurlExitCode.RecvError, missing.Message);
         }
         catch (InvalidDataException)
         {
@@ -390,7 +390,7 @@ internal sealed class ImapSession(
     private async ValueTask<TransferResult?> OpenAsync()
     {
         ImapResponse greeting = await channel.ReadResponseAsync(NoUntagged).ConfigureAwait(false)
-            ?? throw new ImapResponseMissingException();
+            ?? throw new ImapResponseMissingException(channel.LastReadFailure);
         if (greeting.Status == ImapResponseStatus.NotOk)
         {
             return TransferResult.Failure(CurlExitCode.WeirdServerReply, ImapSessionMessages.UnexpectedGreeting);
@@ -796,7 +796,7 @@ internal sealed class ImapSession(
 
         Phase = ImapSessionPhase.Completing;
         ImapResponse completion = await channel.ReadResponseAsync(NoUntagged).ConfigureAwait(false)
-            ?? throw new ImapResponseMissingException();
+            ?? throw new ImapResponseMissingException(channel.LastReadFailure);
         if (completion.Status != ImapResponseStatus.Ok)
         {
             return await LogoutAndFailAsync(CurlExitCode.WeirdServerReply, ImapSessionMessages.WeirdServerReply, size).ConfigureAwait(false);
@@ -971,6 +971,6 @@ internal sealed class ImapSession(
     private async ValueTask<ImapResponse> ExchangeAsync(string command, Func<string, bool> isWanted)
     {
         await channel.SendCommandAsync(command).ConfigureAwait(false);
-        return await channel.ReadResponseAsync(isWanted).ConfigureAwait(false) ?? throw new ImapResponseMissingException();
+        return await channel.ReadResponseAsync(isWanted).ConfigureAwait(false) ?? throw new ImapResponseMissingException(channel.LastReadFailure);
     }
 }

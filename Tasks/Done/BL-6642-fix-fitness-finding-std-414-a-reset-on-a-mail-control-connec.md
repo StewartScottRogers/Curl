@@ -8,7 +8,7 @@ depends-on: []
 touches: [Original/Protocols/Smtp/Curl.Original.Protocol.Smtp.UnitLibrary/SmtpSessionMessages.cs, Original/Protocols/Imap/Curl.Original.Protocol.Imap.UnitLibrary/ImapSessionMessages.cs, Original/Protocols/Pop3/Curl.Original.Protocol.Pop3.UnitLibrary/Pop3SessionMessages.cs, Original/Protocols/Smtp/Curl.Original.Protocol.Smtp.UnitTests/FitnessStd414Tests.cs]
 requirement: none
 created: 2026-12-10
-completed:
+completed: 2026-12-10
 ---
 # BL-6642 â€” Fix fitness finding STD-414: a reset on a mail control connection prints "response reading failed (errno: 0)" and loses %{response_code}; curl prints "Recv failure: Connection was reset"
 
@@ -38,14 +38,19 @@ The `touches` above are the review's "Likely location" files (checked to exist) 
 
 ## Acceptance criteria
 
-- [ ] each repro prints `curl: (56) Recv failure: Connection was reset` (Linux: `Connection reset by peer`); the SMTP EHLO case prints `[56 220]`.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Original/Protocols/Smtp/Curl.Original.Protocol.Smtp.UnitTests/FitnessStd414Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] each repro prints `curl: (56) Recv failure: Connection was reset` (Linux: `Connection reset by peer`); the SMTP EHLO case prints `[56 220]`.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Original/Protocols/Smtp/Curl.Original.Protocol.Smtp.UnitTests/FitnessStd414Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+Cause: the SMTP, IMAP and POP3 control channels swallowed the IOException of a failed read as end of stream, so the missing-reply exceptions always printed 'response reading failed (errno: N)'; and the SMTP session's catch dropped the report, so %{response_code} was 000.
+Fix: SmtpControlChannel gained LastReadFailure (IMAP and POP3 already kept it); SmtpReplyMissingException, ImapResponseMissingException and Pop3ReplyMissingException take the failure and word it through <Protocol>SessionMessages.ResponseMissing (CurlSocketErrorText.ReceiveFailure, else the old errno text for a clean close or a failure with no socket error); the SMTP session's catch reports channel.LastReplyCode (220 after the greeting).
+Test: FitnessStd414Tests in the Smtp, Imap and Pop3 UnitTests projects (reset per OS, response code kept, no-socket-error and clean-close texts); SMTP fake ScriptedConnection gained ReadFailure; existing clean-close SMTP tests now expect the last reply's code.
 
 ## Log
 
 - 2026-12-10: Created.
 - 2026-12-10: Backlog -> Doing. Criteria at claim: 84d037d8 bbdbcd19 06ae493a efc6e1b7.
+- 2026-12-10: Doing -> Done. mail control-connection reset exits 56 with Recv failure and keeps the response code
