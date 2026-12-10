@@ -36,3 +36,4 @@ For each, decide from the ADRs whether the test pins behaviour an ADR deliberate
 ## Log
 
 - 2026-12-10: Created.
+- 2026-12-10: Backlog -> Doing. Criteria at claim: b49a8903 dadb01f6 8a8751a3.
