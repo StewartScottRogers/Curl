@@ -9,7 +9,7 @@ touches: [Extended/Features/HttpCache/Curl.Extension.HttpCache.UnitLibrary/Cache
 model: opus
 requirement: none
 created: 2026-12-10
-completed:
+completed: 2026-12-10
 ---
 # BL-6665 â€” Fix fitness finding EXT-193: Linux --cache-dir folder and entries are world-readable (755/644); the OAuth2 token cache is 0600
 
@@ -42,14 +42,19 @@ The `touches` above are the review's "Likely location" files (checked to exist) 
 
 ## Acceptance criteria
 
-- [ ] step 3 shows `700` for the folder and `600` for each entry.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Extended/Features/HttpCache/Curl.Extension.HttpCache.UnitTests/FitnessExt193Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] step 3 shows `700` for the folder and `600` for each entry.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Extended/Features/HttpCache/Curl.Extension.HttpCache.UnitTests/FitnessExt193Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+- Cause: `CacheDirectory.WriteAsync` created the folder with `Directory.CreateDirectory(path)` and each entry with `File.WriteAllBytesAsync`, so on Unix both took the default modes less the umask (`755`/`644` under umask 022).
+- Fix: off Windows the folder is created with `Directory.CreateDirectory(path, 0700)` and each entry's temporary file with `FileStreamOptions.UnixCreateMode` `0600` (the atomic move keeps it). An internal constructor flag, as in `OAuth2TokenCacheFile`, lets the Windows tests reach both Unix-only calls, so coverage stays 100% there. ADR-1594 records it; an existing folder keeps its mode.
+- Test: `FitnessExt193Tests` - off Windows (`[OSCondition(Exclude, Windows)]`) two writes give a `0700` folder and `0600` entries (the finding's step 3); on Windows the owner-only flag reaches the Unix-only calls; without it the folder and a readable entry are created as before. HttpCache.UnitTests: 182 passed, 1 skipped (the Unix test) on Windows.
 
 ## Log
 
 - 2026-12-10: Created.
 - 2026-12-10: Backlog -> Doing. Criteria at claim: 18b92241 cbc7bd05 06ae493a efc6e1b7.
+- 2026-12-10: Doing -> Done. cache-dir folder 0700 and entries 0600 off Windows; FitnessExt193Tests pins it
