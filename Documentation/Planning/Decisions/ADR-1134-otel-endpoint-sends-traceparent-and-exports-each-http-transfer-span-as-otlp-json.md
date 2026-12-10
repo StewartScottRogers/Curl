@@ -42,7 +42,8 @@ Decided by Claude under Stewart's delegation. `url.full` also replaces, in the q
 `Signature`, `sig` and `X-Goog-Signature` (the keys semantic conventions "url.full" lists, 1.26.0 text as recalled and
 not re-fetched; later versions keep them) and, because they are bearer credentials of the same kind, of `X-Amz-Signature`,
 `X-Amz-Credential` and `X-Amz-Security-Token`, with `REDACTED`. Keys match whole and ignoring case, the key stays, and
-every other byte of the URL (the fragment included) is left as given.
+every other byte of the URL (the fragment included) is left as given. ADR-1593 adds the OAuth and API-key parameters
+`access_token`, `refresh_token`, `id_token`, `client_secret`, `api_key`, `apikey` and `password` to that list.
 
 ## Left out, and why
 
