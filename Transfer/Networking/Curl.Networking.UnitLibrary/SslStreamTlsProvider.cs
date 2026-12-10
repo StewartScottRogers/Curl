@@ -553,7 +553,7 @@ public sealed class SslStreamTlsProvider : IHandshakeReportingTlsProvider, ITlsP
             RemoteCertificateValidationCallback = (sender, certificate, chain, errors) =>
             {
                 peerValidated = true;
-                judgedHandshake = DescribeNegotiation((SslStream)sender, offeredApplicationProtocols);
+                judgedHandshake = DescribeNegotiation((SslStream)sender, offeredApplicationProtocols, NamedHandshakeRecords(transport), certificate);
                 peerCertificates = ListPeerCertificates(certificate, chain);
                 (peerVerification, verificationFailure) = verification.Judge(
                     errors, chain, targetHost, anchorsBesideSystemStore, revocationLists, peerCertificates);
@@ -921,12 +921,14 @@ public sealed class SslStreamTlsProvider : IHandshakeReportingTlsProvider, ITlsP
 
     // What was negotiated by the time the certificate is judged, kept for a handshake the
     // judgement then fails; the certificate's own facts are added after (BL-1149).
-    private static TlsHandshakeEvent DescribeNegotiation(SslStream sslStream, IReadOnlyList<string> offeredApplicationProtocols) =>
+    private static TlsHandshakeEvent DescribeNegotiation(SslStream sslStream, IReadOnlyList<string> offeredApplicationProtocols, ServerHandshakeRecordReader? handshakeRecords, X509Certificate? remoteCertificate) =>
         Unnegotiated(offeredApplicationProtocols) with
         {
             ProtocolVersion = sslStream.SslProtocol,
             CipherSuite = sslStream.NegotiatedCipherSuite,
             NegotiatedApplicationProtocol = NegotiatedApplicationProtocol(sslStream.NegotiatedApplicationProtocol),
+            NegotiatedGroupName = handshakeRecords?.GroupName,
+            PeerSignatureTypeName = handshakeRecords?.PeerSignatureTypeName(KeyAlgorithmOf(remoteCertificate)),
         };
 
     /// <summary>

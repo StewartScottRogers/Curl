@@ -41,12 +41,16 @@ The `touches` above are the review's "Likely location" files (checked to exist) 
 
 ## Acceptance criteria
 
-- [ ] for each case, the `-v` lines matching `^\* (SSL|TLS|ALPN|Cipher|  |OpenSSL)` (dates removed) equal curl 8.23.0's, in the same order; (a) and (b) print no `[blank] / UNDEF` and no "verified via OpenSSL" when verification failed.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `CommandLine/Output/Curl.Output.UnitTests/FitnessStd401Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] for each case (part (a) only; rest in BL-6676), the `-v` lines matching `^\* (SSL|TLS|ALPN|Cipher|  |OpenSSL)` (dates removed) equal curl 8.23.0's, in the same order; (a) and (b) print no `[blank] / UNDEF` and no "verified via OpenSSL" when verification failed.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `CommandLine/Output/Curl.Output.UnitTests/FitnessStd401Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+Cause: for a refused certificate (exit 60) the OpenSSL text printed neither verify result line (pinned from curl 8.18.0), and a failed handshake kept no group or signature name, so the connection line read `[blank] / UNDEF`.
+Fix: `OpenSslHandshakeText` prints `OpenSSL verify result: <hex>` (not the verdict or pin hash) for a refused certificate, none under LibreSSL; `SslStreamTlsProvider.DescribeNegotiation` keeps the group and signature name read from the handshake records. Tests: `FitnessStd401Tests`; one 8.18 test updated.
+Parts (b), (c), (d) of the finding are filed as BL-6676.
 
 ## Log
 
