@@ -66,6 +66,13 @@ public sealed record TlsHandshakeFailure(TlsAlertDescription Alert, object? Cert
     public bool ReceivedRecordVersionAboveTls { get; init; }
 
     /// <summary>
+    /// Gets the content type (20 to 23) of the malformed record (<see cref="ReceivedMalformedRecord" />) when its header named a TLS
+    /// content type, or <see langword="null" /> when it did not (an HTTP reply, zeros, an SSLv2 hello). Schannel names an alert
+    /// record, and any record of a TLS content type under a TLS 1.0 minimum, apart from other malformed records (STD-407).
+    /// </summary>
+    public TlsContentType? MalformedRecordContentType { get; init; }
+
+    /// <summary>
     /// Gets a value indicating whether the client ended the handshake because the server sent a well-formed record the handshake cannot
     /// accept (application data before it finished, or a record longer than allowed). Schannel never receives such a handshake.
     /// </summary>

@@ -33,6 +33,8 @@ while the signature keys of ADR-1134 were redacted.
    (RFC 6750 section 2.3), `refresh_token`, `id_token`, `client_secret` (RFC 6749), `api_key`, `apikey` and `password`,
    matched whole and ignoring case, the key kept.
 
+4. **The log file is owner-only (BL-6675, EXT-192).** `--log-file` is created with mode 0600 before the umask (`RunDiagnosticLog.LogFileCreateMode`), as the OAuth2 token cache (ADR-1034) and `--cache-dir` entries (ADR-1594) are, so the request lines it holds are unreadable to other local users. Windows ignores the mode.
+
 ## Consequences
 
 A `-H` header that carries no credential but is not on the list (`X-Request-Id: 7`) is logged without its value; the name

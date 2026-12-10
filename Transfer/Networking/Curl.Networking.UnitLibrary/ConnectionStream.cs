@@ -209,6 +209,19 @@ internal sealed class ConnectionStream(IConnection connection, bool ownsConnecti
     public bool FirstRecordVersionAboveTls =>
         _recordStartCount == _recordStart.Length && _recordStart[0] is >= 20 and <= 23 && _recordStart[1] > 3;
 
+    /// <summary>Gets a value indicating whether the first byte the server sent was a record's content type of <c>alert</c> (21) (STD-407).</summary>
+    public bool FirstRecordIsAlert => _recordStartCount >= 1 && _recordStart[0] == AlertContentType;
+
+    /// <summary>
+    /// Gets a value indicating whether the first byte the server sent was <c>0x80</c>, the start of an SSLv2-format record header,
+    /// which <see cref="System.Net.Security.SslStream" /> waits on rather than rejects (STD-407).
+    /// </summary>
+    public bool FirstRecordIsSslv2Header => _recordStartCount >= 1 && _recordStart[0] == Sslv2HeaderFirstByte;
+
+    private const byte AlertContentType = 21;
+
+    private const byte Sslv2HeaderFirstByte = 0x80;
+
     // Serves the read from what the read-ahead read first, the connection once that is all taken.
     private async ValueTask<int> ReadConnectionAsync(Memory<byte> buffer, CancellationToken cancellationToken)
     {

@@ -161,7 +161,7 @@ public sealed class Tls13ClientConnection
     {
         if (fragment.IsEmpty)
         {
-            throw new TlsAlertException(TlsAlertDescription.UnexpectedMessage, false);
+            throw new TlsAlertException(TlsAlertDescription.UnexpectedMessage, false) { IsUnacceptableRecord = true };
         }
     }
 
@@ -173,12 +173,12 @@ public sealed class Tls13ClientConnection
         }
         catch (TlsAlertException alert) when (alert.IsFromServer)
         {
-            return new TlsHandshakeFailure(alert.Alert, null) { Origin = TlsHandshakeFailureOrigin.AlertReceived, ServerAlertWasWarning = alert.IsWarning };
+            return new TlsHandshakeFailure(alert.Alert, null) { Origin = TlsHandshakeFailureOrigin.AlertReceived, ServerAlertWasWarning = alert.IsWarning, ReceivedMalformedRecord = alert.IsMalformedRecord, MalformedRecordContentType = alert.MalformedRecordContentType };
         }
         catch (TlsAlertException alert)
         {
             await layer.SendAlertAsync(alert.Alert, cancellationToken).ConfigureAwait(false);
-            return new TlsHandshakeFailure(alert.Alert, null) { ReceivedMalformedRecord = alert.IsMalformedRecord, ReceivedRecordVersionAboveTls = alert.IsRecordVersionAboveTls, ReceivedUnacceptableRecord = alert.IsUnacceptableRecord };
+            return new TlsHandshakeFailure(alert.Alert, null) { ReceivedMalformedRecord = alert.IsMalformedRecord, ReceivedRecordVersionAboveTls = alert.IsRecordVersionAboveTls, MalformedRecordContentType = alert.MalformedRecordContentType, ReceivedUnacceptableRecord = alert.IsUnacceptableRecord };
         }
     }
 

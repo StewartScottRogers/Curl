@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Networking/Curl.Networking.UnitLibrary/TlsFailureMessages.cs, Transfer/Networking/Curl.Networking.UnitTests/FitnessStd407Tests.cs]
 requirement: none
 created: 2026-12-10
-completed:
+completed: 2026-12-10
 ---
 # BL-6637 â€” Fix fitness finding STD-407: Windows: more malformed server records and alerts get a different Schannel status than curl (same family as STD-370)
 
@@ -44,14 +44,17 @@ The `touches` above are the review's "Likely location" files (checked to exist) 
 
 ## Acceptance criteria
 
-- [ ] each row prints curl 8.23.0's text.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Transfer/Networking/Curl.Networking.UnitTests/FitnessStd407Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] each row prints curl 8.23.0's text.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Transfer/Networking/Curl.Networking.UnitTests/FitnessStd407Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+Cause: the hand-built client and the SslStream route mapped malformed records by one rule (a version above 3 is SEC_E_INVALID_PARAMETER, anything else malformed is SEC_E_INVALID_TOKEN) and read alerts and empty records more simply than Schannel. Fix: TlsHandshakeFailure.MalformedRecordContentType (set from the record header, a wrong-length alert and an alert whose level is not 1 or 2) feeds TlsFailureMessages.SchannelMalformedRecordFailure: an alert record with version above 3, or any such record under a TLS 1.2 ceiling, is SEC_E_ILLEGAL_MESSAGE; a malformed record of a TLS content type under a TLS 1.0 minimum is SEC_E_ILLEGAL_MESSAGE; an invalid alert level is SEC_E_INVALID_TOKEN; a zero-length handshake record is an unacceptable record (failed to receive handshake); under a TLS 1.0 minimum close_notify is SEC_E_ILLEGAL_MESSAGE and no_application_protocol keeps its status. SslStream route: ConnectionStream names an alert first record and an SSLv2 0x80 header (ServerSslv2RecordException, SEC_E_INVALID_TOKEN); TlsFailureMessages.SchannelSslConnectError(exception, maximumVersion) applies the alert and TLS 1.2 ceiling rule. Tests: Networking FitnessStd407Tests (a row per case; SslStream end-to-end rows Windows-only) and Tls13ClientConnectionTests. Not verified: no live run against System32 curl.exe; the rows are the finding's measured answers. Rows not listed in the finding keep their earlier answers. No ADR needed.
 
 ## Log
 
 - 2026-12-10: Created.
 - 2026-12-10: Backlog -> Doing. Criteria at claim: 44fe40cd a61ac72f 06ae493a efc6e1b7.
+- 2026-12-10: Doing -> Done. STD-407 rows print curl 8.23.0's Schannel statuses on the hand-built and SslStream routes

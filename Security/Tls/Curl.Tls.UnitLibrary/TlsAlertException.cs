@@ -40,6 +40,12 @@ public sealed class TlsAlertException : IOException
     public bool IsRecordVersionAboveTls { get; init; }
 
     /// <summary>
+    /// Gets the content type of the malformed record (<see cref="IsMalformedRecord" />) when its header named a TLS content type,
+    /// otherwise <see langword="null" />. A server alert whose level is neither 1 nor 2 is a malformed alert record.
+    /// </summary>
+    public TlsContentType? MalformedRecordContentType { get; init; }
+
+    /// <summary>
     /// Gets a value indicating whether the client sent the alert because the record, though its header is well formed,
     /// is one the handshake cannot accept: application data before the handshake finished, or a record longer than a record may be.
     /// Schannel never receives such a handshake.

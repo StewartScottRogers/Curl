@@ -369,7 +369,7 @@ internal static class TlsFailureMessages
     {
         if (failure.ReceivedMalformedRecord)
         {
-            return failure.ReceivedRecordVersionAboveTls ? SchannelInvalidParameter : SchannelInvalidToken;
+            return SchannelMalformedRecordFailure(failure, minimumVersion, maximumVersion);
         }
 
         if (failure.ReceivedUnacceptableRecord || failure.Origin == TlsHandshakeFailureOrigin.TransportClosed)
@@ -380,6 +380,24 @@ internal static class TlsFailureMessages
         return failure.ServerChoseVersionBelowMinimum
             ? SchannelServerVersionBelowMinimum
             : SchannelHandBuiltAlertFailure(failure, minimumVersion, maximumVersion);
+    }
+
+    // A record that is no TLS record is SEC_E_INVALID_TOKEN. One with a TLS content type and a major version above 3 is
+    // SEC_E_INVALID_PARAMETER for a handshake record, and SEC_E_ILLEGAL_MESSAGE for an alert record or under a TLS 1.2
+    // ceiling; any other malformed record of a TLS content type is SEC_E_ILLEGAL_MESSAGE under a TLS 1.0 minimum
+    // (STD-370, STD-407, measured with curl 8.23.0).
+    private static string SchannelMalformedRecordFailure(TlsHandshakeFailure failure, TlsVersion minimumVersion, TlsVersion maximumVersion)
+    {
+        if (failure.ReceivedRecordVersionAboveTls)
+        {
+            return failure.MalformedRecordContentType == Curl.Tls.TlsContentType.Alert || maximumVersion == TlsVersion.Tls12
+                ? SchannelFatalAlertReceived
+                : SchannelInvalidParameter;
+        }
+
+        return failure.MalformedRecordContentType is not null && minimumVersion == TlsVersion.Tls10
+            ? SchannelFatalAlertReceived
+            : SchannelInvalidToken;
     }
 
     // Any other alert, sent or received: its text follows the range the client offered.
@@ -395,10 +413,20 @@ internal static class TlsFailureMessages
     // SEC_E_ILLEGAL_MESSAGE (STD-371, measured with curl 8.23.0 for alerts 70 and 48).
     private static string SchannelReceivedAlertFailure(TlsHandshakeFailure failure, TlsVersion minimumVersion) =>
         failure.ServerAlertWasWarning
-            ? SchannelReceivedAlertStatuses.WarningAlertLine(failure.Alert) ?? SchannelHandshakeNotReceived
-            : minimumVersion == TlsVersion.Tls10
-                ? SchannelFatalAlertReceived
-                : SchannelReceivedAlertStatuses.FatalAlertLine(failure.Alert) ?? SchannelFatalAlertReceived;
+            ? SchannelReceivedWarningFailure(failure.Alert, minimumVersion)
+            : SchannelReceivedFatalAlertFailure(failure.Alert, minimumVersion);
+
+    // Under a TLS 1.0 minimum Schannel returns SEC_E_ILLEGAL_MESSAGE for close_notify too, and keeps the
+    // status of no_application_protocol alone (STD-407, measured with curl 8.23.0).
+    private static string SchannelReceivedWarningFailure(TlsAlertDescription alert, TlsVersion minimumVersion) =>
+        minimumVersion == TlsVersion.Tls10 && alert == TlsAlertDescription.CloseNotify
+            ? SchannelFatalAlertReceived
+            : SchannelReceivedAlertStatuses.WarningAlertLine(alert) ?? SchannelHandshakeNotReceived;
+
+    private static string SchannelReceivedFatalAlertFailure(TlsAlertDescription alert, TlsVersion minimumVersion) =>
+        minimumVersion == TlsVersion.Tls10 && alert != TlsAlertDescription.NoApplicationProtocol
+            ? SchannelFatalAlertReceived
+            : SchannelReceivedAlertStatuses.FatalAlertLine(alert) ?? SchannelFatalAlertReceived;
 
     /// <summary>
     /// The exit code of the Schannel build's failed hand-built handshake: a certificate the server's alert
@@ -615,6 +643,11 @@ internal static class TlsFailureMessages
             return recvFailure;
         }
 
+        if (exception is ServerSslv2RecordException)
+        {
+            return SchannelInvalidToken;
+        }
+
         if (IsMalformedFrame(exception))
         {
             return exception is ServerRecordVersionAboveTlsException ? SchannelInvalidParameter : SchannelInvalidToken;
@@ -658,9 +691,15 @@ internal static class TlsFailureMessages
     /// <param name="maximumVersion">The highest version offered, <c>--tls-max</c>.</param>
     /// <returns>The message curl prints.</returns>
     public static string SchannelSslConnectError(Exception exception, TlsVersion maximumVersion) =>
-        maximumVersion is not (TlsVersion.Tls10 or TlsVersion.Tls11) && IsProtocolVersionRefusal(exception)
+        IsRecordVersionAboveTlsSchannelCallsIllegal(exception, maximumVersion) ? SchannelFatalAlertReceived
+        : maximumVersion is not (TlsVersion.Tls10 or TlsVersion.Tls11) && IsProtocolVersionRefusal(exception)
             ? SchannelUnsupportedFunction
             : SchannelSslConnectError(exception, maximumVersion is TlsVersion.Tls10 or TlsVersion.Tls11);
+
+    // A first record with a major version above 3 is SEC_E_INVALID_PARAMETER only when it is a handshake record
+    // and the ceiling is not TLS 1.2; an alert record, or any record under that ceiling, is SEC_E_ILLEGAL_MESSAGE (STD-407).
+    private static bool IsRecordVersionAboveTlsSchannelCallsIllegal(Exception exception, TlsVersion maximumVersion) =>
+        exception is ServerRecordVersionAboveTlsException above && (above.IsAlertRecord || maximumVersion == TlsVersion.Tls12);
 
     /// <summary>
     /// The exit code of a failed Schannel-build handshake, as curl 8.23.0's <c>schannel_error</c>

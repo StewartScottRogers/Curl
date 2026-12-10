@@ -19,7 +19,7 @@ internal static class TlsRecordHeader
 
         if (header[1] != 3)
         {
-            throw new TlsAlertException(TlsAlertDescription.ProtocolVersion, false) { IsMalformedRecord = true, IsRecordVersionAboveTls = header[1] > 3 };
+            throw new TlsAlertException(TlsAlertDescription.ProtocolVersion, false) { IsMalformedRecord = true, IsRecordVersionAboveTls = header[1] > 3, MalformedRecordContentType = (TlsContentType)header[0] };
         }
     }
 }
