@@ -77,6 +77,7 @@ public sealed partial class HttpProtocolHandler
         if (responseConnection is HttpContinueWaitConnection waiting)
         {
             await upload.WriteHeadBeforeContinueAsync(requestBody, cancellationToken).ConfigureAwait(false);
+            waiting.InterimHeadArrived = headReader.ReadInterimHeadAsync;
             waiting.SendBody = token => SendHeldBodyAsync(context.Events, framing, upload, requestBody, waiting, token);
             if (!await waiting.WaitForContinueAsync(context.TimeProvider, cancellationToken).ConfigureAwait(false))
             {

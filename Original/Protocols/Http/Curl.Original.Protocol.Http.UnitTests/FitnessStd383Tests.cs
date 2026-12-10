@@ -135,6 +135,34 @@ public sealed class FitnessStd383Tests
         Assert.AreEqual("ok", Encoding.Latin1.GetString(output.ToArray()));
         CollectionAssert.IsSubsetOf(
             new[] { "Done waiting for 100-continue", "upload completely sent off: 3 bytes" }, events.Info.ToArray());
+        int processing = events.Events.FindIndex(line => line.StartsWith("< HTTP/1.1 102", StringComparison.Ordinal));
+        int doneWaiting = events.Events.IndexOf("* Done waiting for 100-continue");
+        int ok = events.Events.FindIndex(line => line.StartsWith("< HTTP/1.1 200", StringComparison.Ordinal));
+        Assert.IsTrue(processing >= 0 && processing < doneWaiting && doneWaiting < ok, string.Join("|", events.Events));
+    }
+
+    [TestMethod]
+    public async Task WaitForContinueAsync_102Arrives_TellsInterimHeadArrivedBeforeTheWaitRunsOutAndServesItsBytes()
+    {
+        Diagnostics.Arrange("interim reply", Processing);
+        FakeTimeProvider time = new(DateTimeOffset.UnixEpoch);
+        string? seen = null;
+        HttpContinueWaitConnection connection = new(new SilentAfterConnection(Encoding.Latin1.GetBytes(Processing), 1));
+        connection.InterimHeadArrived = async token =>
+        {
+            byte[] buffer = new byte[64];
+            int read = await connection.ReadAsync(buffer, token);
+            seen = Encoding.Latin1.GetString(buffer, 0, read);
+        };
+
+        Task<bool> wait = connection.WaitForContinueAsync(time, CancellationToken.None).AsTask();
+        await time.FirstTimerCreated;
+        await Task.Delay(50, TestContext.CancellationToken);
+        Assert.IsFalse(wait.IsCompleted);
+        Assert.AreEqual(Processing, seen);
+        time.Advance(TimeSpan.FromSeconds(1));
+
+        Assert.IsTrue(await wait);
     }
 
     [TestMethod]

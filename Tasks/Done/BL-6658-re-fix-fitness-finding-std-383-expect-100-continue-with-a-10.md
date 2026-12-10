@@ -8,7 +8,7 @@ depends-on: []
 touches: [Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary/HttpContinueWaitConnection.cs, Original/Protocols/Http/Curl.Original.Protocol.Http.UnitTests/FitnessStd383Tests.cs]
 requirement: none
 created: 2026-12-10
-completed:
+completed: 2026-12-10
 ---
 # BL-6658 â€” Re-fix fitness finding STD-383: Expect: 100-continue with a 102 reply: -v prints the 102 after the wait and upload lines; curl prints it when it arrives
 
@@ -41,14 +41,17 @@ The `touches` above are the review's "Likely location" files (checked to exist) 
 
 ## Acceptance criteria
 
-- [ ] the `-v` order of the repro matches curl's.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Original/Protocols/Http/Curl.Original.Protocol.Http.UnitTests/FitnessStd383Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] the `-v` order of the repro matches curl's.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Original/Protocols/Http/Curl.Original.Protocol.Http.UnitTests/FitnessStd383Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+Cause: the wait skipped a 102 but left it in the replay buffer, so the head reader printed it only after the wait and upload lines. Fix: HttpContinueWaitConnection.InterimHeadArrived (set by SendBodyAsync to HttpResponseHeadReader.ReadInterimHeadAsync) reads and reports each skipped interim head as soon as it arrives, served from the buffered bytes only. Test: FitnessStd383Tests (-v order end to end, and the hook). Not measured against real curl in this run (order taken from the finding's expected output); Http.UnitTests green (3155).
 
 ## Log
 
 - 2026-12-10: Created.
 - 2026-12-10: Backlog -> Doing. Criteria at claim: 09420fcd 8abecc85 06ae493a efc6e1b7.
+- 2026-12-10: Doing -> Done. 102 reported as it arrives during the Expect wait
