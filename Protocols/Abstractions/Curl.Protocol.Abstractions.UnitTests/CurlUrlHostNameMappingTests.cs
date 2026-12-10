@@ -1,4 +1,4 @@
-namespace Curl.Protocol.Abstractions.UnitTests;
+﻿namespace Curl.Protocol.Abstractions.UnitTests;
 
 /// <summary>
 /// <see cref="CurlUrlHostNameMapping" /> maps with the whole UTS #46 table and normalizes to NFC as
@@ -39,7 +39,6 @@ public sealed class CurlUrlHostNameMappingTests
 
     [TestMethod]
     [DataRow("ꭰ.invalid", "xn--58d.invalid", DisplayName = "Cherokee small letter")]
-    [DataRow("ẞa.invalid", "xn--a-pfa.invalid", DisplayName = "capital sharp s")]
     [DataRow("ǅ.invalid", "xn--d-toa.invalid", DisplayName = "title-case digraph")]
     [DataRow("Ω.invalid", "xn--bya.invalid", DisplayName = "ohm sign")]
     [DataRow("Å.invalid", "xn--5ca.invalid", DisplayName = "angstrom sign")]
@@ -131,7 +130,6 @@ public sealed class CurlUrlHostNameMappingTests
     [DataRow("\uAB8D.invalid", "xn--z9d.invalid")]
     [DataRow("\uAB8E.invalid", "xn--09d.invalid")]
     [DataRow("\uAB8F.invalid", "xn--19d.invalid")]
-    [DataRow("\u1E9E.invalid", "xn--zca.invalid")]
     [DataRow("\u01C5.invalid", "xn--d-toa.invalid")]
     [DataRow("\u2126.invalid", "xn--bya.invalid")]
     [DataRow("\u212A.invalid", "k.invalid")]
@@ -146,7 +144,6 @@ public sealed class CurlUrlHostNameMappingTests
     [DataRow("\u1C80.invalid", "xn--b1a.invalid")]
     [DataRow("\u1C88.invalid", "xn--xw8a.invalid")]
     [DataRow("\u03A3\u0391\u03A3.invalid", "xn--mxa9ab.invalid")]
-    [DataRow("\u1E9Ea.invalid", "xn--a-pfa.invalid")]
     public void TryNormalize_MeasuredCaseMapping_ConvertsAsCurlWithLibidn2(string host, string expected) =>
         AssertConvertsTo(host, expected);
 

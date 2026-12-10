@@ -1,4 +1,4 @@
-using System.Text;
+﻿using System.Text;
 
 namespace Curl.Protocol.Abstractions;
 
@@ -80,25 +80,27 @@ internal static class CurlUrlHostNameMapping
 
     private static void AppendMapped(StringBuilder mapped, List<int> mappingsOutsideStd3Rules, Rune character, bool transitional)
     {
-        if (transitional && TransitionalDeviationMappings.TryGetValue(character.Value, out string? deviation))
-        {
-            mapped.Append(deviation);
-        }
-        else if (IsMappedToNothing(character))
+        if (IsMappedToNothing(character))
         {
             return;
         }
-        else if (Mappings.TryGetValue(character.Value, out string? mapping))
+
+        if (Mappings.TryGetValue(character.Value, out string? mapping))
         {
             AddIfOutsideStd3Rules(mappingsOutsideStd3Rules, mapping, mapped.Length);
-            mapped.Append(mapping);
+            mapped.Append(transitional ? MapTransitionalDeviations(mapping) : mapping);
         }
         else
         {
-            mapped.Append(character.ToString());
+            mapped.Append(transitional ? MapTransitionalDeviations(character.ToString()) : character.ToString());
         }
     }
 
+    /// <summary>
+    /// Replaces each deviation character in <paramref name="text" /> as WinIDN does, including one a table
+    /// mapping produced (U+1E9E maps to <c>ß</c>, which WinIDN then maps to <c>ss</c>, STD-404).
+    /// </summary>
+    private static string MapTransitionalDeviations(string text) => text.Replace("ß", "ss").Replace("ς", "σ");
     private static bool IsMappedToNothing(Rune character) =>
         character.IsBmp && CharactersMappedToNothing.Contains((char)character.Value);
 

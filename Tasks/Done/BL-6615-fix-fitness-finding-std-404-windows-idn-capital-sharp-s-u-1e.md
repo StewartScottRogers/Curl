@@ -8,7 +8,7 @@ depends-on: []
 touches: [Protocols/Abstractions/Curl.Protocol.Abstractions.UnitLibrary/CurlUrlHostNameMapping.cs, Protocols/Abstractions/Curl.Protocol.Abstractions.UnitTests/FitnessStd404Tests.cs]
 requirement: none
 created: 2026-12-10
-completed:
+completed: 2026-12-10
 ---
 # BL-6615 â€” Fix fitness finding STD-404: Windows IDN: capital sharp s ẞ (U+1E9E) is mapped to ß and punycoded; curl 8.23.0 (WinIDN) maps it to ss (gap in the STD-367 fix)
 
@@ -37,14 +37,17 @@ The `touches` above are the review's "Likely location" files (checked to exist) 
 
 ## Acceptance criteria
 
-- [ ] the three repros log `ss.example`, `ssss.example`, `xssy.example` on Windows; Linux unchanged.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Protocols/Abstractions/Curl.Protocol.Abstractions.UnitTests/FitnessStd404Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] the three repros log `ss.example`, `ssss.example`, `xssy.example` on Windows; Linux unchanged.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Protocols/Abstractions/Curl.Protocol.Abstractions.UnitTests/FitnessStd404Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+Cause: AppendMapped checked the transitional deviation only against the input character; U+1E9E is table-mapped to ß and the result was never mapped. Fix: the deviations (ß to ss, final sigma to σ) are applied to the mapped text as well (CurlUrlHostNameMapping.MapTransitionalDeviations). Test: FitnessStd404Tests (Windows and non-Windows pinned with OSCondition); two Linux-answer rows for U+1E9E in CurlUrlHostNameMappingTests moved there. Linux/macOS unchanged.
 
 ## Log
 
 - 2026-12-10: Created.
 - 2026-12-10: Backlog -> Doing. Criteria at claim: 5d904d7a fef81192 06ae493a efc6e1b7.
+- 2026-12-10: Doing -> Done. Deviations now apply to table-mapped text; U+1E9E maps to ss on Windows
