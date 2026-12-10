@@ -1,4 +1,5 @@
 using System.Net;
+using System.Net.Sockets;
 using System.Security.Authentication;
 using Curl.Protocol.Abstractions;
 using Curl.Quic;
@@ -48,20 +49,7 @@ internal sealed class WebTransportQuicDialer(IDatagramConnector connector, Func<
     /// <exception cref="WebTransportException">The channel did not open or the handshake failed, with curl's exit code for it.</exception>
     public async ValueTask<IMultiplexedConnection> DialAsync(WebTransportRequest request, ITransferEvents events, CancellationToken cancellationToken)
     {
-        DatagramOpenResult opened = await connector.OpenAsync(request.Host, request.Port, cancellationToken).ConfigureAwait(false);
-        if (opened.Channel is not { } channel)
-        {
-            throw new WebTransportException(opened.ExitCode, opened.ErrorMessage!);
-        }
-
-        QuicClientConnectionState state = new(CreateQuicSettings(request.Host), SystemTlsRandomSource.Instance, verifierFor(request.Host), timeProvider);
-        if (await new QuicClientConnector(timeProvider).RunHandshakeAsync(state, channel, null, cancellationToken).ConfigureAwait(false) is { } failure)
-        {
-            state.Dispose();
-            await channel.DisposeAsync().ConfigureAwait(false);
-            throw new WebTransportException(failure.ExitCode, failure.Message);
-        }
-
+        (QuicClientConnectionState state, IDatagramChannel channel) = await HandshakeAtAnAddressAsync(request, cancellationToken).ConfigureAwait(false);
         events.ReportTlsHandshake(new TlsHandshakeEvent
         {
             ProtocolVersion = SslProtocols.Tls13,
@@ -80,5 +68,81 @@ internal sealed class WebTransportQuicDialer(IDatagramConnector connector, Func<
             ConnectionNumber = 1,
         });
         return new QuicConnection(state, channel, timeProvider);
+    }
+
+    /// <summary>
+    /// Opens the channel and runs the QUIC handshake at the host's first address and, when its port answers with an
+    /// ICMP port unreachable, at the next resolved address, as every curl connection does and as <c>coap://</c> does
+    /// (EXT-197): <c>localhost</c> resolves to <c>::1</c> first, and a server that listens on IPv4 only is at
+    /// <c>127.0.0.1</c>. With no address left the first refusal ends the dial.
+    /// </summary>
+    private async ValueTask<(QuicClientConnectionState State, IDatagramChannel Channel)> HandshakeAtAnAddressAsync(WebTransportRequest request, CancellationToken cancellationToken)
+    {
+        DatagramOpenResult open = await connector.OpenAsync(request.Host, request.Port, cancellationToken).ConfigureAwait(false);
+        var walk = new DatagramAddressWalk(open.Resolution);
+        SocketException? firstRefusal = null;
+        while (true)
+        {
+            try
+            {
+                return await HandshakeOverOpenedAsync(request, open, walk, cancellationToken).ConfigureAwait(false);
+            }
+            catch (SocketException refused) when (DatagramAddressWalk.IsPortUnreachable(refused))
+            {
+                firstRefusal ??= refused;
+                open = await OpenNextAddressAsync(request.Port, walk, cancellationToken).ConfigureAwait(false) is { Channel: not null } reopened
+                    ? reopened
+                    : throw firstRefusal;
+            }
+        }
+    }
+
+    /// <summary>
+    /// Opens the channel to the next resolved address that has not refused the handshake, by its address literal (the
+    /// connector's resolution already applied <c>-4</c>, <c>-6</c> and <c>--resolve</c>), or gives <see langword="null" />
+    /// when none is left.
+    /// </summary>
+    private async ValueTask<DatagramOpenResult?> OpenNextAddressAsync(int port, DatagramAddressWalk walk, CancellationToken cancellationToken) =>
+        walk.Next() is { } next ? await connector.OpenAsync(next.ToString(), port, cancellationToken).ConfigureAwait(false) : null;
+
+    /// <summary>
+    /// Runs the handshake over the channel <paramref name="open" /> gives; a refused channel is disposed and recorded in
+    /// <paramref name="walk" />, and the refusal rethrown.
+    /// </summary>
+    private async ValueTask<(QuicClientConnectionState State, IDatagramChannel Channel)> HandshakeOverOpenedAsync(WebTransportRequest request, DatagramOpenResult open, DatagramAddressWalk walk, CancellationToken cancellationToken)
+    {
+        if (open.Channel is not { } channel)
+        {
+            throw new WebTransportException(open.ExitCode, open.ErrorMessage!);
+        }
+
+        channel.ConnectToServer();
+        QuicClientConnectionState state = new(CreateQuicSettings(request.Host), SystemTlsRandomSource.Instance, verifierFor(request.Host), timeProvider);
+        try
+        {
+            if (await new QuicClientConnector(timeProvider).RunHandshakeAsync(state, channel, null, cancellationToken).ConfigureAwait(false) is { } failure)
+            {
+                throw new WebTransportException(failure.ExitCode, failure.Message);
+            }
+
+            return (state, channel);
+        }
+        catch (SocketException)
+        {
+            walk.Refused(channel.ServerEndPoint);
+            await DisposeAsync(state, channel).ConfigureAwait(false);
+            throw;
+        }
+        catch (WebTransportException)
+        {
+            await DisposeAsync(state, channel).ConfigureAwait(false);
+            throw;
+        }
+    }
+
+    private static async ValueTask DisposeAsync(QuicClientConnectionState state, IDatagramChannel channel)
+    {
+        state.Dispose();
+        await channel.DisposeAsync().ConfigureAwait(false);
     }
 }

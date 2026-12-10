@@ -33,20 +33,83 @@ internal sealed class DnsUdpTransport(IDatagramConnector connector, IDnsQueryTra
     /// <inheritdoc />
     public async ValueTask<byte[]> ExchangeAsync(string host, int port, byte[] query, ITransferContext context)
     {
+        byte[] answer = await ExchangeOverAddressesAsync(host, port, query, context).ConfigureAwait(false);
+        return IsTruncated(answer) ? await fallback.ExchangeAsync(host, port, query, context).ConfigureAwait(false) : answer;
+    }
+
+    /// <summary>
+    /// Asks the server at the host's first address and, when its port answers with an ICMP port unreachable, at the
+    /// next resolved address, as every curl connection does and as <c>coap://</c> does (EXT-197): <c>localhost</c>
+    /// resolves to <c>::1</c> first, and a server that listens on IPv4 only is at <c>127.0.0.1</c>. With no address
+    /// left the first refusal ends the transfer.
+    /// </summary>
+    private async ValueTask<byte[]> ExchangeOverAddressesAsync(string host, int port, byte[] query, ITransferContext context)
+    {
         DatagramOpenResult open = await connector.OpenAsync(host, port, context.CancellationToken).ConfigureAwait(false);
+        var walk = new DatagramAddressWalk(open.Resolution);
+        SocketException? firstRefusal = null;
+        while (true)
+        {
+            try
+            {
+                return await ExchangeOverOpenedAsync(host, query, context, open, walk).ConfigureAwait(false);
+            }
+            catch (SocketException refused) when (DatagramAddressWalk.IsPortUnreachable(refused))
+            {
+                firstRefusal ??= refused;
+                open = await OpenNextAddressAsync(port, walk, context.CancellationToken).ConfigureAwait(false) is { Channel: not null } reopened
+                    ? reopened
+                    : throw firstRefusal;
+            }
+        }
+    }
+
+    /// <summary>
+    /// Opens the channel to the next resolved address that has not refused the query, by its address literal (the
+    /// connector's resolution already applied <c>-4</c>, <c>-6</c> and <c>--resolve</c>), or gives <see langword="null" />
+    /// when none is left.
+    /// </summary>
+    private async ValueTask<DatagramOpenResult?> OpenNextAddressAsync(int port, DatagramAddressWalk walk, CancellationToken cancellationToken) =>
+        walk.Next() is { } next ? await connector.OpenAsync(next.ToString(), port, cancellationToken).ConfigureAwait(false) : null;
+
+    /// <summary>Runs the exchange over the channel <paramref name="open" /> gives, or fails with its exit code; a refused channel is recorded in <paramref name="walk" /> and the refusal rethrown.</summary>
+    private static async ValueTask<byte[]> ExchangeOverOpenedAsync(string host, byte[] query, ITransferContext context, DatagramOpenResult open, DatagramAddressWalk walk)
+    {
         if (open.Channel is not { } channel)
         {
             throw new DnsQueryException(open.ExitCode, open.ErrorMessage!);
         }
 
-        byte[] answer;
         await using (channel.ConfigureAwait(false))
         {
+            ConnectToServer(channel);
             ReportConnectionOpened(context, host, channel, open.ConnectionNumber);
-            answer = await ExchangeOverAsync(channel, query, context).ConfigureAwait(false);
+            try
+            {
+                return await ExchangeOverAsync(channel, query, context).ConfigureAwait(false);
+            }
+            catch (SocketException)
+            {
+                walk.Refused(channel.ServerEndPoint);
+                throw;
+            }
         }
+    }
 
-        return IsTruncated(answer) ? await fallback.ExchangeAsync(host, port, query, context).ConfigureAwait(false) : answer;
+    /// <summary>
+    /// Connects the channel's socket to the server, so Linux and macOS report a closed port as Windows does rather than
+    /// let the query time out; a socket error ends with exit 55, as the send path does.
+    /// </summary>
+    private static void ConnectToServer(IDatagramChannel channel)
+    {
+        try
+        {
+            channel.ConnectToServer();
+        }
+        catch (SocketException exception) when (exception.GetType() == typeof(SocketException))
+        {
+            throw new DnsQueryException(CurlExitCode.SendError, $"Send failure: {CurlSocketErrorText.Words(exception, OperatingSystem.IsWindows())}");
+        }
     }
 
     /// <summary>

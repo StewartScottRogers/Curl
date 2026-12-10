@@ -8,7 +8,7 @@ depends-on: []
 touches: [Extended/Protocols/WebTransport/Curl.Extended.Protocol.WebTransport.UnitLibrary/Session/WebTransportQuicDialer.cs, Extended/Protocols/WebTransport/Curl.Extended.Protocol.WebTransport.UnitTests/FitnessExt197Tests.cs]
 requirement: none
 created: 2026-12-10
-completed:
+completed: 2026-12-10
 ---
 # BL-6668 â€” Fix fitness finding EXT-197: dns:// and webtransport:// do not try a host name's next address; coap:// does
 
@@ -38,14 +38,19 @@ The `touches` above are the review's "Likely location" files (checked to exist) 
 
 ## Acceptance criteria
 
-- [ ] `dns://localhost:28053/a.example.test` prints `1.2.3.4` and exits 0 on both platforms; a closed UDP port exits 7 for dns and webtransport.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Extended/Protocols/WebTransport/Curl.Extended.Protocol.WebTransport.UnitTests/FitnessExt197Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] `dns://localhost:28053/a.example.test` prints `1.2.3.4` and exits 0 on both platforms; a closed UDP port exits 7 for dns and webtransport.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Extended/Protocols/WebTransport/Curl.Extended.Protocol.WebTransport.UnitTests/FitnessExt197Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+Cause: coap:// walks the resolved addresses (EXT-168) and connects its UDP socket so a closed port is reported on Linux and macOS; dns:// (DnsUdpTransport) and webtransport:// (WebTransportQuicDialer) opened one channel at the first address and never connected it, so Windows ended at ::1 (exit 7 / 56) and Linux waited for the timeout (28).
+Fix: CoapAddressWalk moved to Curl.Protocol.Abstractions as DatagramAddressWalk (shared; Coap uses it). DnsUdpTransport and WebTransportQuicDialer now call ConnectToServer and, when a channel's port is unreachable, reopen the next resolved address by literal; with none left the first refusal ends the transfer (exit 7 through the engine).
+Tests: DatagramAddressWalkTests (Abstractions), FitnessExt197Tests in DnsQuery.UnitTests and WebTransport.UnitTests (fake connector and channels, no network).
 
 ## Log
 
 - 2026-12-10: Created.
 - 2026-12-10: Backlog -> Doing. Criteria at claim: d1cc1304 42aca9be 06ae493a efc6e1b7.
+- 2026-12-10: Doing -> Done. dns and webtransport walk the resolved addresses on a refused UDP port, as coap does
