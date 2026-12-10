@@ -8,7 +8,7 @@ depends-on: []
 touches: [Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary/Http3StreamConnection.cs, Original/Protocols/Http/Curl.Original.Protocol.Http.UnitTests/FitnessStd421Tests.cs]
 requirement: none
 created: 2026-12-10
-completed:
+completed: 2026-12-10
 ---
 # BL-6620 â€” Fix fitness finding STD-421: HTTP/3 accepts malformed response fields and applies chunked decoding to an HTTP/3 body
 
@@ -41,14 +41,19 @@ The `touches` above are the review's "Likely location" files (checked to exist) 
 
 ## Acceptance criteria
 
-- [ ] all cases exit 56 with `[200 0 56]` (case 3: `[000 0 56]`) and no body, on both platforms.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Original/Protocols/Http/Curl.Original.Protocol.Http.UnitTests/FitnessStd421Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] all cases exit 56 with `[200 0 56]` (case 3: `[000 0 56]`) and no body, on both platforms.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Original/Protocols/Http/Curl.Original.Protocol.Http.UnitTests/FitnessStd421Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+Cause: Http3StreamConnection.ReceiveHeaders checked only :status, so connection-specific and uppercase fields passed and transfer-encoding: chunked was applied to the body.
+Fix: ReceiveHeaders runs Http2ResponseHead.IndexOfInvalidField (heads and trailers) and a missing or non-numeric :status through RejectMalformedFields: writes the status line and fields before the bad one, then fails as BrokenMessageFraming (exit 56, ngtcp2_conn_writev_stream returned error: ERR_CLOSING). Replaces the old client reset, exit 95.
+Test: FitnessStd421Tests.cs; updated the no-status test (HttpProtocolHandlerTests.Http3.cs) and the non-numeric content-length test (FitnessStd337Tests.cs), which nghttp3 also rejects as malformed.
 
 ## Log
 
 - 2026-12-10: Created.
 - 2026-12-10: Backlog -> Doing. Criteria at claim: 1df524f2 cd050d6f 06ae493a efc6e1b7.
+- 2026-12-10: Doing -> Done. HTTP/3 malformed fields now fail exit 56

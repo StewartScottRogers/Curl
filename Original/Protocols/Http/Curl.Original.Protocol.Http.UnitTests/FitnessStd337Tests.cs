@@ -1,4 +1,4 @@
-using Curl.Http3;
+﻿using Curl.Http3;
 using Curl.Original.Protocol.Http.Fakes;
 using System.Text;
 using Curl.Protocol.Abstractions;
@@ -79,7 +79,7 @@ public sealed partial class HttpProtocolHandlerTests
     }
 
     [TestMethod]
-    public async Task ExecuteAsync_Http3NonNumericContentLength_IsNotMistakenForBrokenFraming()
+    public async Task ExecuteAsync_Http3NonNumericContentLength_IsAMalformedFieldNotBrokenFramingOfTheBody()
     {
         FakeMultiplexedStream stream = new(0, Http3Response(Http3Head("200", ("content-length", "abc")), Http3Data("0123456")));
         using MemoryStream output = new();
@@ -87,7 +87,8 @@ public sealed partial class HttpProtocolHandlerTests
         TransferResult result = await Handler(QuicConnector(new FakeMultiplexedConnection(stream)))
             .ExecuteAsync(Http3Context("https://example.com/", output));
 
-        Assert.AreNotEqual(CurlExitCode.RecvError, result.ExitCode);
+        // nghttp3 parses content-length as it reads the field and fails the head (BL-6620); the body is never read.
+        Assert.AreEqual(CurlExitCode.RecvError, result.ExitCode);
     }
 
     [TestMethod]

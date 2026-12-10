@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using System.Net;
 using Curl.Http2;
 using Curl.Http3;
@@ -530,23 +530,43 @@ internal sealed class Http3StreamConnection(Http3Session session, string scheme,
     {
         frameLog.FrameReceived("HEADERS", request!.StreamId, frame.EncodedFieldSection.Length);
         IReadOnlyList<HeaderField> fields = Decode(frame);
+        int invalidIndex = Http2ResponseHead.IndexOfInvalidField(fields, isFinalHeadReceived);
+        if (invalidIndex >= 0 || (!isFinalHeadReceived && Http2ResponseHead.StatusOf(fields) is null))
+        {
+            throw RejectMalformedFields(fields, invalidIndex);
+        }
+
         if (isFinalHeadReceived)
         {
             trailers.Write(Http2ResponseHead.FormatTrailers(fields));
             return;
         }
 
-        if (Http2ResponseHead.StatusOf(fields) is not { } statusCode)
-        {
-            request!.Stream.Abort((long)Http3ErrorCode.MessageError);
-            throw Reset((long)Http3ErrorCode.MessageError, isByServer: false);
-        }
+        int statusCode = Http2ResponseHead.StatusOf(fields)!.Value;
 
         received.Enqueue(Http2ResponseHead.Format(session.VersionName, statusCode, fields));
         trace.HeadReceived(request!.StreamId, statusCode);
         isFinalHeadReceived = statusCode >= 200;
         isErrorStatusReceived = statusCode >= 300;
         promisedBodyLength = isFinalHeadReceived ? PromisedBodyLengthOf(statusCode, fields) : null;
+    }
+
+    /// <summary>
+    /// Fails a field section nghttp3 finds malformed (RFC 9114 section 4.2: an uppercase name, a
+    /// connection-specific field, a head with no valid <c>:status</c>): the status line and the
+    /// lines before the bad field are written, then the stream is reset as for broken framing,
+    /// so curl 8.23.0 exits 56 with the closing connection's error (BL-6620, STD-421).
+    /// </summary>
+    private HttpTransferException RejectMalformedFields(IReadOnlyList<HeaderField> fields, int invalidIndex)
+    {
+        List<HeaderField> fieldsBefore = isFinalHeadReceived ? [] : fields.Take(invalidIndex >= 0 ? invalidIndex : fields.Count).ToList();
+        if (Http2ResponseHead.StatusOf(fieldsBefore) is { } writtenStatusCode)
+        {
+            byte[] head = Http2ResponseHead.Format(session.VersionName, writtenStatusCode, fieldsBefore);
+            received.Enqueue(head[..^2]);
+        }
+
+        return BrokenMessageFraming();
     }
 
     /// <summary>
