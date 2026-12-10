@@ -20,6 +20,11 @@ internal static class HttpTransferMessages
     internal const string Http09NotAllowed = "Received HTTP/0.9 when not allowed";
 
     /// <summary>
+    /// The <c>-v</c> line curl 8.23.0 writes after the whole first line of a reply it refuses as HTTP/0.9 (STD-396).
+    /// </summary>
+    internal const string InvalidResponseHeader = "Invalid response header";
+
+    /// <summary>
     /// The <c>-v</c> line curl 8.22.0's <c>add_last_chunk</c> writes for a trailer line from
     /// <c>CURLOPT_TRAILERFUNCTION</c> whose first colon is not followed by a space, which it skips
     /// (read from upstream's <c>lib/http_chunks.c</c>, BL-2475).

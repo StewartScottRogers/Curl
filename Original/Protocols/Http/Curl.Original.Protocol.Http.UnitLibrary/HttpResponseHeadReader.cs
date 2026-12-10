@@ -543,7 +543,7 @@ internal sealed class HttpResponseHeadReader
     {
         try
         {
-            return await ReadStatusLineAsync(cancellationToken).ConfigureAwait(false);
+            return await ReadStatusLineAsync(!afterInterimHead, cancellationToken).ConfigureAwait(false);
         }
         catch (HttpTransferException failure) when (afterInterimHead && failure.Message == HttpTransferMessages.Http09NotAllowed)
         {
@@ -646,11 +646,11 @@ internal sealed class HttpResponseHeadReader
     private bool IsInterim(HttpStatusLine statusLine) =>
         statusLine.IsInformational && (statusLine.StatusCode != 101 || AsksH2cUpgrade || IsHttp2OrHttp3);
 
-    private async ValueTask<HttpStatusLine> ReadStatusLineAsync(CancellationToken cancellationToken)
+    private async ValueTask<HttpStatusLine> ReadStatusLineAsync(bool reportsHttp09Refusal, CancellationToken cancellationToken)
     {
         byte[] bytes = await lines.ReadLineAsync(true, cancellationToken).ConfigureAwait(false) ?? throw EmptyReply();
         HttpLine line = HttpLine.SplitKeepingCarriageReturns(bytes);
-        HttpStatusLine statusLine = ParseStatusLineOrDeferCodeRefusal(bytes, line.Content);
+        HttpStatusLine statusLine = ParseStatusLineReportingHttp09Refusal(bytes, line.Content, reportsHttp09Refusal);
         RefuseCarriageReturnAfter(statusLine, line);
         SwitchedProtocols |= statusLine.StatusCode == 101;
         StartHeadKeepingStatusLine(statusLine, line);
@@ -662,6 +662,26 @@ internal sealed class HttpResponseHeadReader
         ReportLine(bytes);
         StatusLineReported?.Invoke(statusLine);
         return statusLine;
+    }
+
+    /// <summary>
+    /// Parses a whole first line as <see cref="ParseStatusLineOrDeferCodeRefusal" /> does; when it is refused as HTTP/0.9 and
+    /// <paramref name="reportsRefusal" /> is set, first writes the <c>-v</c> lines curl 8.23.0 writes: the refusal, the line as a
+    /// received header, and <c>Invalid response header</c> (STD-396).
+    /// </summary>
+    private HttpStatusLine ParseStatusLineReportingHttp09Refusal(byte[] bytes, string line, bool reportsRefusal)
+    {
+        try
+        {
+            return ParseStatusLineOrDeferCodeRefusal(bytes, line);
+        }
+        catch (HttpTransferException refusal) when (reportsRefusal && refusal.Message == HttpTransferMessages.Http09NotAllowed)
+        {
+            Events.ReportInfo(refusal.Message);
+            Events.ReportResponseHeader(bytes);
+            Events.ReportInfo(HttpTransferMessages.InvalidResponseHeader);
+            throw;
+        }
     }
 
     /// <summary>

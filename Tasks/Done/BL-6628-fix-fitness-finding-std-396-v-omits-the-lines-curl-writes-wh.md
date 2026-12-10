@@ -8,7 +8,7 @@ depends-on: []
 touches: [Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary/HttpStatusLine.cs, Original/Protocols/Http/Curl.Original.Protocol.Http.UnitTests/FitnessStd396Tests.cs]
 requirement: none
 created: 2026-12-10
-completed:
+completed: 2026-12-10
 ---
 # BL-6628 â€” Fix fitness finding STD-396: -v omits the lines curl writes when it refuses an HTTP/0.9 reply
 
@@ -38,14 +38,19 @@ The `touches` above are the review's "Likely location" files (checked to exist) 
 
 ## Acceptance criteria
 
-- [ ] `-v` of the repro shows the three lines before the error.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Original/Protocols/Http/Curl.Original.Protocol.Http.UnitTests/FitnessStd396Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] `-v` of the repro shows the three lines before the error.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Original/Protocols/Http/Curl.Original.Protocol.Http.UnitTests/FitnessStd396Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+Cause: a first line refused as HTTP/0.9 threw from the status-line parse before anything was reported; only the final error line appeared.
+Fix: HttpResponseHeadReader.ParseStatusLineReportingHttp09Refusal reports `* Received HTTP/0.9 when not allowed`, the `< ` line and `* Invalid response header` (new HttpTransferMessages.InvalidResponseHeader) before the throw, for a whole first line not after a 1xx head. Measured with Record-CurlExchange.ps1 (curl 8.22.0 debug build): same order; a first line cut before its newline prints no Invalid response header and is not covered here.
+Test: FitnessStd396Tests.cs.
 
 ## Log
 
 - 2026-12-10: Created.
 - 2026-12-10: Backlog -> Doing. Criteria at claim: 53913bca c0c096b8 06ae493a efc6e1b7.
+- 2026-12-10: Doing -> Done. Report the HTTP/0.9 refusal lines under -v
