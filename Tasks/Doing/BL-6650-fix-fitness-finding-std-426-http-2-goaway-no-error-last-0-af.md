@@ -48,3 +48,4 @@ The review named no file that exists, so `touches` is empty; set it once the cau
 ## Log
 
 - 2026-12-10: Created.
+- 2026-12-10: Backlog -> Doing. Criteria at claim: ce2839f6 7a2e9792 06ae493a efc6e1b7.
