@@ -8,7 +8,7 @@ depends-on: []
 touches: [Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary/HttpProtocolHandler.AttemptFailures.cs, Original/Protocols/Http/Curl.Original.Protocol.Http.UnitTests/FitnessStd399Tests.cs]
 requirement: none
 created: 2026-12-10
-completed:
+completed: 2026-12-10
 ---
 # BL-6631 â€” Fix fitness finding STD-399: Linux: after the failed rewind of an --anyauth -T - pipe upload, %{num_redirects} is 0; curl reports 1
 
@@ -37,10 +37,10 @@ The review named no file that exists, so `touches` is empty; set it once the cau
 
 ## Acceptance criteria
 
-- [ ] the repro prints `[401 1 65]`.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482); it must not need `TestCategory=Integration`.
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] the repro prints `[401 1 65]`.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482); it must not need `TestCategory=Integration`.
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
 
@@ -48,3 +48,4 @@ The review named no file that exists, so `touches` is empty; set it once the cau
 
 - 2026-12-10: Created.
 - 2026-12-10: Backlog -> Doing. Criteria at claim: d5a502ea 7a2e9792 06ae493a efc6e1b7.
+- 2026-12-10: Doing -> Done. A failed rewind of an --anyauth -T - pipe upload still counts one follow, so num_redirects is 1 as curl (STD-399)

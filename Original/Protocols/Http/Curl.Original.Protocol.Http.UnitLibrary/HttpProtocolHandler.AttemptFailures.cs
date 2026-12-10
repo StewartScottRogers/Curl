@@ -104,7 +104,8 @@ public sealed partial class HttpProtocolHandler
     {
         plan.Context.Events.ReportInfo(message);
         plan.Context.Events.ReportInfo(HttpTransferMessages.UploadReaderRewindFailed);
-        return TransferResult.Failure(CurlExitCode.SendFailRewind, message) with { Report = earlier };
+        TransferReport? counted = earlier is null ? null : earlier with { RedirectCount = plan.RedirectsFollowed - plan.Options.RedirectsFollowed };
+        return TransferResult.Failure(CurlExitCode.SendFailRewind, message) with { Report = counted };
     }
 
     /// <summary>
