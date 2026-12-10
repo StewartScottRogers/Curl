@@ -59,7 +59,7 @@ public sealed class Amqp1ProtocolHandlerTests
         var written = Written(connection);
         Assert.AreEqual(Amqp1SaslInitialResponse.Plain, written[1].Performative!["mechanism"]);
         var transfer = written.Single(entry => entry.Performative?.Type == Amqp1CompositeType.Transfer);
-        CollectionAssert.AreEqual("up"u8.ToArray(), (byte[])Amqp1MessageCodec.Read([transfer.Payload]).Single().Value!);
+        CollectionAssert.AreEqual("up"u8.ToArray(), (byte[])Amqp1MessageCodec.Read([transfer.Payload]).Last().Value!);
     }
 
     [TestMethod]
@@ -78,7 +78,7 @@ public sealed class Amqp1ProtocolHandlerTests
 
         Assert.AreEqual(CurlExitCode.Ok, result.ExitCode);
         var transfer = Written(connection).Single(entry => entry.Performative?.Type == Amqp1CompositeType.Transfer);
-        CollectionAssert.AreEqual("d"u8.ToArray(), (byte[])Amqp1MessageCodec.Read([transfer.Payload]).Single().Value!);
+        CollectionAssert.AreEqual("d"u8.ToArray(), (byte[])Amqp1MessageCodec.Read([transfer.Payload]).Last().Value!);
     }
 
     [TestMethod]
