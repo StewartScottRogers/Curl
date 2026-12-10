@@ -12,4 +12,7 @@ internal sealed class RtspTransferException(CurlExitCode exitCode, string messag
 {
     /// <summary>Gets the exit code the transfer fails with.</summary>
     internal CurlExitCode ExitCode { get; } = exitCode;
+
+    /// <summary>Gets or sets the status code of the reply head that was refused, or 0 when its status line was not accepted (STD-431).</summary>
+    internal int StatusCode { get; set; }
 }
