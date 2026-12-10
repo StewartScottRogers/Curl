@@ -169,7 +169,7 @@ public static class WindowsOutputFileNameSanitizer
             return 0;
         }
 
-        return name.Length > 3 && char.IsBetween(name[3], '1', '9') ? 4 : 3;
+        return name.Length > 3 && (char.IsBetween(name[3], '1', '9') || name[3] is '¹' or '²' or '³') ? 4 : 3;
     }
 
     private static bool StartsWithAny(ReadOnlySpan<char> name, params ReadOnlySpan<string> prefixes)

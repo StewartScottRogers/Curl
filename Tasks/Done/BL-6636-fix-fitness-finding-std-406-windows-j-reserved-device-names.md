@@ -8,7 +8,7 @@ depends-on: []
 touches: [Hosts/Curl/Curl.Console/WindowsOutputFileNameSanitizer.cs, Transfer/Core/Curl.Core.UnitLibrary/Globbing/WindowsOutputFileNameSanitizer.cs, Hosts/Curl/Curl.Console.UnitTests/FitnessStd406Tests.cs]
 requirement: none
 created: 2026-12-10
-completed:
+completed: 2026-12-10
 ---
 # BL-6636 â€” Fix fitness finding STD-406: Windows -J: reserved device names with superscript digits (COM¹, LPT³, …) are not renamed
 
@@ -38,14 +38,17 @@ The `touches` above are the review's "Likely location" files (checked to exist) 
 
 ## Acceptance criteria
 
-- [ ] the repro prints `_COM¹|0` and writes `_COM¹`; `lpt³.txt` is saved as `lpt³_txt`.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Hosts/Curl/Curl.Console.UnitTests/FitnessStd406Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] the repro prints `_COM¹|0` and writes `_COM¹`; `lpt³.txt` is saved as `lpt³_txt`.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Hosts/Curl/Curl.Console.UnitTests/FitnessStd406Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+Cause: the reserved-name lists accepted only COM/LPT 1-9. Fix: Console WindowsOutputFileNameSanitizer lists COM/LPT with U+00B9/B2/B3 and skips spaces before the first dot; Core ReservedDeviceNameLength accepts the same digits. Tests: FitnessStd406Tests (Console) and two rows in Core WindowsOutputFileNameSanitizerTests, platform-neutral.
 
 ## Log
 
 - 2026-12-10: Created.
 - 2026-12-10: Backlog -> Doing. Criteria at claim: 80c29620 7366fb2b 06ae493a efc6e1b7.
+- 2026-12-10: Doing -> Done. superscript-digit device names renamed
