@@ -46,6 +46,11 @@ internal sealed class HandBuiltHandshakeMessageTrace(ITransferEvents events, int
     /// <summary>Gets a value indicating whether <see cref="ReportAlpnOffer" /> reported the ALPN offer ahead of the ClientHello.</summary>
     internal bool ReportedAlpnOffer { get; private set; }
 
+    /// <summary>Gets the wire code point of a negotiated version.</summary>
+    /// <param name="negotiated">The version negotiated.</param>
+    /// <returns>The code point; 0 when none was negotiated.</returns>
+    internal static int WireVersionOf(SslProtocols negotiated) => WireVersions.GetValueOrDefault(negotiated);
+
     /// <summary>Holds the trust event, which curl's OpenSSL build writes after the ClientHello rather than before it.</summary>
     /// <param name="trust">The trust the connection is set up with.</param>
     internal void HoldTrust(TlsTrustEvent trust) => _heldTrust = trust;

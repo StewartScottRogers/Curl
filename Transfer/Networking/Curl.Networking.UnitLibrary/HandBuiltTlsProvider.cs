@@ -448,6 +448,8 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
         new(handshake.Stream!, run.Plaintext, run.Prepared.ClientCertificate, TlsFailureMessages.MissingCloseNotify(_matchesSchannelBuild), !_matchesSchannelBuild)
         {
             TicketEvents = _matchesSchannelBuild ? run.Events : null,
+            TraceEvents = _matchesSchannelBuild ? null : run.Events,
+            TraceWireVersion = HandBuiltHandshakeMessageTrace.WireVersionOf(handshake.ProtocolVersion),
             HasUnreadTransportBytes = HasUnreadTransportBytes,
             TicketMessage = SessionTicketRecordDetector.NewSessionTicketReceived with { RenegotiatedHandshake = run.ReportedHandshake },
             AlertReadFailureMessage = _matchesSchannelBuild ? TlsFailureMessages.SchannelHandBuiltAlertReadFailure(peerVerified: false, run.Plaintext.IsSecure) : null,

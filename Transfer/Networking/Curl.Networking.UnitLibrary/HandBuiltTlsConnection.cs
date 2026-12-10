@@ -45,6 +45,17 @@ internal sealed class HandBuiltTlsConnection(
 
     private bool _shutdownReported;
 
+    private bool _closeNotifyTraced;
+
+    /// <summary>
+    /// Gets where the OpenSSL build's <c>-v</c> trace of the alerts a read takes in is reported, or <see langword="null" />
+    /// to report none: the Schannel build words them through <see cref="TicketEvents" /> (STD-401).
+    /// </summary>
+    internal ITransferEvents? TraceEvents { get; init; }
+
+    /// <summary>Gets the negotiated version, by its wire code point, the OpenSSL trace's alert lines carry.</summary>
+    internal int TraceWireVersion { get; init; }
+
     /// <summary>
     /// Gets where each TLS 1.3 <c>NewSessionTicket</c> a read takes in is reported, as a received
     /// <c>NewSessionTicket</c> <see cref="TlsMessageEvent" />, or <see langword="null" /> to report
@@ -120,8 +131,14 @@ internal sealed class HandBuiltTlsConnection(
         {
             read = await tlsStream.ReadAsync(buffer, cancellationToken).ConfigureAwait(false);
         }
-        catch (TlsAlertException alert) when (alert.IsFromServer && AlertReadFailureMessage is not null)
+        catch (TlsAlertException alert) when (alert.IsFromServer)
         {
+            ReportAlertReceivedInOpenSslTrace(alert);
+            if (AlertReadFailureMessage is null)
+            {
+                throw;
+            }
+
             var lostToReset = ResetAfterAlertTransport is not null && await ResetAfterAlertTransport.EndsInResetAsync(SslStreamConnection.AlertResetWait, Clock, cancellationToken).ConfigureAwait(false);
             throw new MissingCloseNotifyException(lostToReset ? TlsFailureMessages.SchannelAbortedReadFailure : AlertReadFailureMessage);
         }
@@ -131,11 +148,34 @@ internal sealed class HandBuiltTlsConnection(
             throw new MissingCloseNotifyException(missingCloseNotifyMessage);
         }
 
+        ReportCloseNotifyInOpenSslTrace(read, buffer.IsEmpty);
         var tookInNextRecord = await TakeInNextRecordWhenTransportHoldsMoreAsync(read, cancellationToken).ConfigureAwait(false);
         ReportNewTickets();
         ReportCloseNotifyTakenInAhead(tookInNextRecord);
         ReportShutdownAtCloseNotify(read, buffer.IsEmpty);
         return read;
+    }
+
+    // curl's OpenSSL build prints each alert its message callback sees, with the connection's version, on the read that
+    // takes it in: the server's close_notify as the read ends at it, a fatal alert as the read fails (STD-401).
+    private void ReportAlertReceivedInOpenSslTrace(TlsAlertException alert) =>
+        TraceEvents?.ReportTlsMessage(new TlsMessageEvent
+        {
+            ProtocolVersion = TraceWireVersion,
+            ContentType = Protocol.Abstractions.TlsContentType.Alert,
+            Sent = false,
+            Bytes = new byte[] { alert.IsWarning ? (byte)1 : (byte)2, (byte)alert.Alert },
+        });
+
+    private void ReportCloseNotifyInOpenSslTrace(int read, bool bufferIsEmpty)
+    {
+        if (TraceEvents is null || read != 0 || bufferIsEmpty || _closeNotifyTraced)
+        {
+            return;
+        }
+
+        _closeNotifyTraced = true;
+        TraceEvents.ReportTlsMessage(SessionTicketRecordDetector.CloseNotifyReceived with { ProtocolVersion = TraceWireVersion });
     }
 
     // The Schannel build takes in the whole of what the socket holds, so the server's close_notify, sent right

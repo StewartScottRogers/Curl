@@ -285,7 +285,7 @@ public sealed class FitnessStd343Tests
     }
 
     [TestMethod]
-    public async Task ReadAsync_HandBuiltTls12OpenSslBuild_ReportsNoSchannelLines()
+    public async Task ReadAsync_HandBuiltTls12OpenSslBuild_ReportsTheOpenSslCloseNotifyAndNoSchannelLines()
     {
         var events = new RecordingTransferEvents();
         var (client, server) = InMemoryDuplexStream.CreatePair();
@@ -311,7 +311,10 @@ public sealed class FitnessStd343Tests
 
         Diagnostics.Act("bytes read", read);
         Assert.AreEqual(0, read);
-        Assert.IsFalse(events.TlsMessages.Any(message => message.ContentType == Curl.Protocol.Abstractions.TlsContentType.Alert && !message.Sent));
+        var alerts = events.TlsMessages.Where(message => message.ContentType == Curl.Protocol.Abstractions.TlsContentType.Alert && !message.Sent).ToList();
+        Assert.HasCount(1, alerts, "The OpenSSL build prints its close notify line (STD-401) once, as TLSv1.2.");
+        Assert.AreEqual(0x0303, alerts[0].ProtocolVersion);
+        CollectionAssert.AreEqual(new byte[] { 1, 0 }, alerts[0].Bytes.ToArray());
         Assert.DoesNotContain(ShutdownLine, events.Info);
     }
 
