@@ -14,4 +14,4 @@ The outside fitness review (EXT-182) sent to a RabbitMQ queue that refuses the m
 
 - `SEND` carries `receipt:send`. The flow reads one frame before it sends `DISCONNECT`: `RECEIPT` with `receipt-id:send` continues; `ERROR` ends the transfer with exit 8 and the broker's message (as any non-CONNECT `ERROR`); a `RECEIPT` for another id or any other frame is exit 8 "Unexpected STOMP ... frame"; a closed connection is exit 56.
 - `DISCONNECT` keeps `receipt:disconnect` and its wait, unchanged.
-- A broker that never sends the receipt for `SEND` therefore stalls until `-m`; STOMP 1.2 requires a server to answer a `receipt` header, so this is the specification's behaviour.
+- A broker that never sends the receipt for `SEND` no longer stalls until `-m`: the wait is bounded by its own five-second timeout, exit 28 (ADR-1606, BL-6672, which amends this bullet; it first accepted the stall as the specification's behaviour).

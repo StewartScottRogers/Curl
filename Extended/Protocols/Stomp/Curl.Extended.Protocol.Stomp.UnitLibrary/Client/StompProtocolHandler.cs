@@ -168,7 +168,7 @@ internal sealed class StompProtocolHandler(IConnector connector) : IProtocolHand
         context.Progress.ReportTransferStarted();
         await using (connection.ConfigureAwait(false))
         {
-            var flow = new StompClientFlow(connection, context.Output, context.Progress, context.CancellationToken);
+            var flow = new StompClientFlow(connection, context.Output, context.Progress, context.TimeProvider, context.CancellationToken);
             try
             {
                 await flow.RunAsync(ConnectFor(VirtualHostOf(context.Http?.Headers), context.Credentials), destination, await RequestBodyAsync(context).ConfigureAwait(false), ContentTypeOf(context.Http?.Headers)).ConfigureAwait(false);

@@ -8,7 +8,7 @@ depends-on: []
 touches: [Extended/Protocols/Stomp/Curl.Extended.Protocol.Stomp.UnitLibrary/Client/StompClientFlow.cs, Extended/Protocols/Stomp/Curl.Extended.Protocol.Stomp.UnitTests/FitnessExt182Tests.cs]
 requirement: none
 created: 2026-12-10
-completed:
+completed: 2026-12-10
 ---
 # BL-6672 â€” Re-fix fitness finding EXT-182: a stomp SEND the broker refuses without a receipt or ERROR hangs forever without -m, and never says why
 
@@ -41,14 +41,17 @@ The `touches` above are the review's "Likely location" files (checked to exist) 
 
 ## Acceptance criteria
 
-- [ ] the repro without `-m` ends within a bounded time with a non-zero exit and a message naming the missing receipt; a good SEND still exits 0.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Extended/Protocols/Stomp/Curl.Extended.Protocol.Stomp.UnitTests/FitnessExt182Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] the repro without `-m` ends within a bounded time with a non-zero exit and a message naming the missing receipt; a good SEND still exits 0.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Extended/Protocols/Stomp/Curl.Extended.Protocol.Stomp.UnitTests/FitnessExt182Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+Cause: ADR-1565 accepted a stall when the broker never answers a SEND. Fix: the SEND receipt wait has its own 5 s timeout on the injected TimeProvider (StompClientFlow.SendReceiptTimeout); expiry ends with exit 28 and 'STOMP broker sent no receipt for the SEND: the message may not have been stored' (ADR-1606; ADR-1565 and the --extended-help text updated). Test: FitnessExt182Tests.
 
 ## Log
 
 - 2026-12-10: Created.
 - 2026-12-10: Backlog -> Doing. Criteria at claim: e99b1710 11c7396d 06ae493a efc6e1b7.
+- 2026-12-10: Doing -> Done. stomp SEND receipt wait bounded at 5 s, exit 28 naming the missing receipt (ADR-1606)
