@@ -51,6 +51,7 @@ internal sealed class Pop3ControlChannel(
     private int bufferStart;
 
     private int bufferEnd;
+    private IOException? lastReadFailure;
 
     /// <summary>Where lines are reported: <c>events</c> until <see cref="StopReporting" />, nowhere after.</summary>
     private ITransferEvents reporting = events;
@@ -218,12 +219,18 @@ internal sealed class Pop3ControlChannel(
     /// </summary>
     /// <returns>
     /// The chunk, valid until the next read on this channel; empty once the server has closed
-    /// the connection or a read has failed.
+    /// the connection.
     /// </returns>
+    /// <exception cref="Pop3ReceiveFailedException">The read failed, as a TCP reset does (exit 56).</exception>
     public async ValueTask<ReadOnlyMemory<byte>> ReadChunkAsync()
     {
         if (bufferStart == bufferEnd && !await TryFillAsync().ConfigureAwait(false))
         {
+            if (lastReadFailure is { } failure)
+            {
+                throw new Pop3ReceiveFailedException(failure);
+            }
+
             return ReadOnlyMemory<byte>.Empty;
         }
 
@@ -296,12 +303,14 @@ internal sealed class Pop3ControlChannel(
     private async ValueTask<bool> TryFillAsync()
     {
         bufferStart = 0;
+        lastReadFailure = null;
         try
         {
             bufferEnd = await connection.ReadAsync(buffer, CancellationToken).ConfigureAwait(false);
         }
-        catch (IOException)
+        catch (IOException failure)
         {
+            lastReadFailure = failure;
             bufferEnd = 0;
         }
 

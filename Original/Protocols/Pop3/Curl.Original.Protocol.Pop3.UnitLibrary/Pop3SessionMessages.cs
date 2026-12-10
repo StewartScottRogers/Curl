@@ -39,6 +39,9 @@ internal static class Pop3SessionMessages
     /// </summary>
     internal const string SendFailed = "Failed sending data to the peer";
 
+    /// <summary>A read of the message body failed with no socket error in it (exit 56, STD-412), curl's own text for the exit code.</summary>
+    internal const string ReceiveFailed = "Failure when receiving data from the peer";
+
     /// <summary>A response line reached 65536 bytes (exit 100).</summary>
     internal const string ResponseLineTooLarge = "A value or data field grew larger than allowed";
 
@@ -142,13 +145,13 @@ internal static class Pop3SessionMessages
     /// Tells whether curl 8.21.0's <c>-v</c> writes <paramref name="message" /> as a <c>*</c>
     /// line when the transfer fails with it (BL-552). It does for every message it formats
     /// itself, a TLS failure's included, and not for <see cref="WeirdServerReply" />,
-    /// <see cref="UrlMalformed" />, <see cref="LoginDenied" />, <see cref="ResponseLineTooLarge" />
-    /// and <see cref="SendFailed" />, which are only the exit code's own text.
+    /// <see cref="UrlMalformed" />, <see cref="LoginDenied" />, <see cref="ResponseLineTooLarge" />,
+    /// <see cref="SendFailed" /> and <see cref="ReceiveFailed" />, which are only the exit code's own text.
     /// </summary>
     /// <param name="message">The failure's message.</param>
     /// <returns><see langword="true" /> when the message is written.</returns>
     internal static bool IsWrittenByVerbose(string message) =>
-        message is not (WeirdServerReply or UrlMalformed or LoginDenied or ResponseLineTooLarge or SendFailed);
+        message is not (WeirdServerReply or UrlMalformed or LoginDenied or ResponseLineTooLarge or SendFailed or ReceiveFailed);
 
     /// <summary>
     /// <c>--connect-timeout</c> passed before the session was open (exit 28), curl 8.22.0's text,

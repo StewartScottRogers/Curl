@@ -297,7 +297,8 @@ internal sealed class Pop3Session(
     /// <summary>
     /// Writes the body chunk by chunk through a <see cref="Pop3BodyDecoder" /> until a chunk
     /// ends with the terminator, or the server closes the connection, which curl also counts
-    /// as success, writing what it had and sending no <c>QUIT</c>. Each piece the decoder lets
+    /// as success, writing what it had and sending no <c>QUIT</c>; a read that fails, as a TCP
+    /// reset does, ends it with exit 56 and no <c>QUIT</c> (STD-412). Each piece the decoder lets
     /// go of is reported as data received just before it is written, as curl's
     /// <c>--trace</c> shows it (BL-552). A piece that runs past <c>--max-filesize</c> ends the
     /// body with exit 63 (<see cref="WritePiecesAsync" />).
@@ -311,7 +312,18 @@ internal sealed class Pop3Session(
         bool ended = false;
         while (!ended)
         {
-            ReadOnlyMemory<byte> chunk = await channel.ReadChunkAsync().ConfigureAwait(false);
+            ReadOnlyMemory<byte> chunk;
+            try
+            {
+                chunk = await channel.ReadChunkAsync().ConfigureAwait(false);
+            }
+            catch (Pop3ReceiveFailedException failure)
+            {
+                // The connection is broken, as a TCP reset leaves it: nothing more is sent, not even QUIT (STD-412).
+                bodyCutOff = true;
+                return TransferResult.Failure(CurlExitCode.RecvError, failure.Message, written);
+            }
+
             if (chunk.IsEmpty)
             {
                 bodyCutOff = true;

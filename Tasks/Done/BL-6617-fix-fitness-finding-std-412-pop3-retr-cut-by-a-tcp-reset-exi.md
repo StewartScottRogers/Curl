@@ -8,7 +8,7 @@ depends-on: []
 touches: [Original/Protocols/Pop3/Curl.Original.Protocol.Pop3.UnitLibrary/Pop3ControlChannel.cs, Original/Protocols/Pop3/Curl.Original.Protocol.Pop3.UnitTests/FitnessStd412Tests.cs]
 requirement: none
 created: 2026-12-10
-completed:
+completed: 2026-12-10
 ---
 # BL-6617 â€” Fix fitness finding STD-412: POP3 RETR cut by a TCP reset exits 0 with a truncated message; curl exits 56
 
@@ -38,14 +38,19 @@ The `touches` above are the review's "Likely location" files (checked to exist) 
 
 ## Acceptance criteria
 
-- [ ] the repro exits 56 with `curl: (56) Recv failure: Connection was reset`; the same mock closing with a FIN still exits 0.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Original/Protocols/Pop3/Curl.Original.Protocol.Pop3.UnitTests/FitnessStd412Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] the repro exits 56 with `curl: (56) Recv failure: Connection was reset`; the same mock closing with a FIN still exits 0.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Original/Protocols/Pop3/Curl.Original.Protocol.Pop3.UnitTests/FitnessStd412Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+Cause: Pop3ControlChannel.TryFillAsync swallowed every IOException as end of stream, so a reset mid-RETR read like a clean close and exited 0.
+Fix: TryFillAsync remembers the failure; ReadChunkAsync throws Pop3ReceiveFailedException (Recv failure text from CurlSocketErrorText, else "Failure when receiving data from the peer"); ReceiveBodyAsync ends with exit 56, keeps what was written and sends no QUIT. A clean close still ends the body with exit 0. Line reads (status lines) are unchanged.
+Test: FitnessStd412Tests (reset per OS, bytes written and no QUIT, clean close exits 0); the old mid-body read-failure test now expects exit 56.
 
 ## Log
 
 - 2026-12-10: Created.
 - 2026-12-10: Backlog -> Doing. Criteria at claim: 7188fdcb 391bfcb6 06ae493a efc6e1b7.
+- 2026-12-10: Doing -> Done. RETR body cut by a reset exits 56 with Recv failure; clean close still 0
