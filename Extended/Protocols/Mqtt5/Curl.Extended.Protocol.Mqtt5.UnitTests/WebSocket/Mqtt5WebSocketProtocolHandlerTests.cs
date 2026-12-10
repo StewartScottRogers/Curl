@@ -14,7 +14,7 @@ public sealed class Mqtt5WebSocketProtocolHandlerTests
     [TestMethod]
     public async Task ExecuteAsync_Body_UpgradesThenSendsConnectPublishAndDisconnectInBinaryFrames()
     {
-        ScriptedMqtt5Connection connection = new([.. Accepted, .. Binary(ConnAck())]);
+        ScriptedMqtt5Connection connection = new([.. Accepted, .. Binary([.. ConnAck(), .. Client.Mqtt5ProtocolHandlerTests.PubAck()])]);
 
         TransferResult result = await ExecuteAsync(connection, "mqtt5+ws://broker/t", new MemoryStream(), "hi");
 
@@ -22,7 +22,7 @@ public sealed class Mqtt5WebSocketProtocolHandlerTests
         Assert.HasCount(4, connection.Writes);
         StringAssert.StartsWith(System.Text.Encoding.ASCII.GetString(connection.Writes[0]), "GET /mqtt HTTP/1.1\r\nHost: broker\r\n");
         Assert.AreEqual(Mqtt5PacketType.Connect, Mqtt5PacketReader.Read(Unframe(connection.Writes[1])).PacketType);
-        CollectionAssert.AreEqual(new byte[] { 0x30, 0x06, 0x00, 0x01, (byte)'t', 0x00, (byte)'h', (byte)'i' }, Unframe(connection.Writes[2]));
+        CollectionAssert.AreEqual(new byte[] { 0x32, 0x08, 0x00, 0x01, (byte)'t', 0x00, 0x01, 0x00, (byte)'h', (byte)'i' }, Unframe(connection.Writes[2]));
         CollectionAssert.AreEqual(new byte[] { 0x82, 0x82, 0, 0, 0, 0, 0xE0, 0x00 }, connection.Writes[3]);
         Assert.IsTrue(connection.IsDisposed);
     }

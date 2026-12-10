@@ -1630,3 +1630,4 @@ Each option and the specific reason it lost.
 | [1593](ADR-1593-oauth2-endpoints-check-the-server-certificate-whatever-k-says.md) | OAuth2 endpoints check the server certificate whatever -k says (EXT-189, BL-6660) | Accepted | 2026-12-10 |
 | [1594](ADR-1594-a-plugin-helper-gets-the-url-without-its-password-on-its-command-line.md) | A plugin helper gets the URL without its password on its command line; the whole URL goes on its standard input (EXT-200, BL-6671) | Accepted | 2026-12-10 |
 | [1601](ADR-1601-the-otel-endpoint-export-checks-the-collector-whatever-k-says.md) | The --otel-endpoint export checks the collector's certificate whatever -k says (BL-6663) | Accepted | 2026-12-10 |
+| [1600](ADR-1600-an-mqtt5-publish-goes-at-qos-1-and-fails-on-a-puback-failure-reason-code.md) | An mqtt5 publish goes at QoS 1 and fails on a PUBACK failure reason code (BL-6662) | Accepted | 2026-12-10 |

@@ -14,6 +14,10 @@ QoS 0, a PUBLISH of `hello` (5 bytes, written as received) and a DISCONNECT, or 
 reason code 0x80. Mqtt5 maps no server error to exit 22: ADR-1049 makes a refusing reason code exit 8, except CONNACK 0x86 and 0x87, a refused login, which exit 67 (ADR-1251), whatever `--fail`
 says. curl 8.22.0 has no `mqtt5` scheme, so the `-v` connection line is the one every transfer writes, as for `xmpp`.
 
+A publish (`-d`) is sent at QoS 1, not QoS 0, so the broker's PUBACK says whether it took the message: a failure reason code
+(for example 0x87 Not authorized on a topic the user may not write) ends the transfer with exit 8 and `MQTT 5 PUBACK reason code 0x87
+NotAuthorized` instead of exit 0 with the message lost (EXT-194, ADR-1600). The cases are in `Mqtt5-PublishSubscribe.md`.
+
 | ID | Level | Requirement | Covered by |
 |----|-------|-------------|------------|
 | CurlSurface:Verbose-Mqtt5-1 | MUST | `-v` on a `mqtt5` transfer writes `* Established connection to localhost (127.0.0.1 port 1883) from ...` to standard error and only the message to standard output; exit 0. | Mqtt5TransferSurfaceCases.Verbose_SuccessfulSubscribe_WritesConnectionLinesToStandardErrorAndOnlyTheMessageToStandardOutput |

@@ -5,8 +5,8 @@ using Curl.Protocol.Abstractions;
 namespace Curl.Extended.Protocol.Mqtt5.Client;
 
 /// <summary>
-/// curl's <c>mqtt://</c> flow in MQTT 5 over any byte transport: CONNECT and CONNACK, then with a body PUBLISH and
-/// DISCONNECT, otherwise SUBSCRIBE, SUBACK and each PUBLISH payload written to the output, a QoS 1 PUBLISH answered with
+/// curl's <c>mqtt://</c> flow in MQTT 5 over any byte transport: CONNECT and CONNACK, then with a body a QoS 1 PUBLISH, its PUBACK
+/// (a failure reason code ends the transfer, EXT-194) and DISCONNECT, otherwise SUBSCRIBE, SUBACK and each PUBLISH payload written to the output, a QoS 1 PUBLISH answered with
 /// PUBACK and a QoS 2 one with PUBREC and its PUBREL with PUBCOMP (ADR-1199), until the server sends
 /// DISCONNECT. A failure reason code ends the transfer as ADR-1049 maps it. While it waits for messages it sends a
 /// PINGREQ every half of the Server Keep Alive a CONNACK returns, on <paramref name="timeProvider"/>, and closes with
@@ -16,6 +16,9 @@ internal sealed class Mqtt5ClientFlow(IConnection transport, Stream output, ITra
 {
     /// <summary>The packet identifier of the one SUBSCRIBE the flow sends.</summary>
     internal const ushort SubscribePacketIdentifier = 1;
+
+    /// <summary>The packet identifier of the one QoS 1 PUBLISH the flow sends (EXT-194).</summary>
+    internal const ushort PublishPacketIdentifier = 1;
 
     private readonly Mqtt5PacketChannel channel = new(transport, cancellationToken);
 
@@ -69,11 +72,12 @@ internal sealed class Mqtt5ClientFlow(IConnection transport, Stream output, ITra
         ThrowIfLoginRefused(connAck.ReasonCode);
         ThrowIfFailure("CONNACK", connAck.ReasonCode);
         ThrowIfSessionPresent(connAck);
+        publishOrSubscribe = WithinMaximumQualityOfService(publishOrSubscribe, connAck);
         ThrowIfOverMaximumPacketSize(publishOrSubscribe, connAck);
         await channel.SendAsync(publishOrSubscribe).ConfigureAwait(false);
-        if (publishOrSubscribe is Mqtt5Publish)
+        if (publishOrSubscribe is Mqtt5Publish publish)
         {
-            await channel.SendAsync(new Mqtt5Disconnect { ReasonCode = Mqtt5ReasonCode.NormalDisconnection }).ConfigureAwait(false);
+            await FinishPublishAsync(publish).ConfigureAwait(false);
             return;
         }
 
@@ -86,6 +90,31 @@ internal sealed class Mqtt5ClientFlow(IConnection transport, Stream output, ITra
         await WritePublishedUntilDisconnectAsync(PingIntervalOf(connAck)).ConfigureAwait(false);
     }
 
+    /// <summary>
+    /// Waits for the PUBACK of a QoS 1 <paramref name="publish"/> and ends the transfer on a failure reason code, so a
+    /// refused publish is not lost silently (EXT-194), then sends DISCONNECT. A QoS 0 publish has no PUBACK to wait for.
+    /// </summary>
+    private async ValueTask FinishPublishAsync(Mqtt5Publish publish)
+    {
+        if (publish.QualityOfService == Mqtt5QualityOfService.AtLeastOnce)
+        {
+            var pubAck = (Mqtt5PublishResponse)await ReceiveAsync(Mqtt5PacketType.PubAck).ConfigureAwait(false);
+            ThrowIfFailure("PUBACK", pubAck.ReasonCode);
+        }
+
+        await channel.SendAsync(new Mqtt5Disconnect { ReasonCode = Mqtt5ReasonCode.NormalDisconnection }).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Gives a PUBLISH at QoS 0 when <paramref name="connAck"/> returns Maximum QoS 0, since the client sends no QoS above
+    /// it (MQTT-3.2.2-11); any other packet, and a PUBLISH under a higher maximum, goes as it is.
+    /// </summary>
+    private static Mqtt5Packet WithinMaximumQualityOfService(Mqtt5Packet packet, Mqtt5ConnAck connAck) =>
+        packet is Mqtt5Publish publish
+        && connAck.Properties.FirstOrDefault(property => property.Identifier == Mqtt5PropertyIdentifier.MaximumQos) is { IntegerValue: 0 }
+            ? new Mqtt5Publish { TopicName = publish.TopicName, Payload = publish.Payload }
+            : packet;
+
     /// <summary>Half the Server Keep Alive <paramref name="connAck"/> returns, or none when it returns none or 0.</summary>
     internal static TimeSpan? PingIntervalOf(Mqtt5ConnAck connAck) =>
         connAck.Properties.FirstOrDefault(property => property.Identifier == Mqtt5PropertyIdentifier.ServerKeepAlive) is { IntegerValue: > 0 } serverKeepAlive
@@ -97,7 +126,7 @@ internal sealed class Mqtt5ClientFlow(IConnection transport, Stream output, ITra
         try
         {
             Mqtt5Packet packet = payload is { } data
-                ? new Mqtt5Publish { TopicName = topic, Payload = data.ToArray() }
+                ? new Mqtt5Publish { TopicName = topic, QualityOfService = Mqtt5QualityOfService.AtLeastOnce, PacketIdentifier = PublishPacketIdentifier, Payload = data.ToArray() }
                 : new Mqtt5Subscribe { PacketIdentifier = SubscribePacketIdentifier, Subscriptions = [new Mqtt5Subscription { TopicFilter = topic }] };
             Mqtt5Topics.ValidateTopicFilter(topic);
             packet.ToBytes();

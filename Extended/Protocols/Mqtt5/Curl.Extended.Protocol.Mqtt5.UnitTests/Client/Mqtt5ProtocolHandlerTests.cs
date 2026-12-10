@@ -13,14 +13,14 @@ public sealed class Mqtt5ProtocolHandlerTests
     [TestMethod]
     public async Task ExecuteAsync_Body_SendsConnectPublishAndDisconnect()
     {
-        ScriptedMqtt5Connection connection = new(ConnAck());
+        ScriptedMqtt5Connection connection = new([.. ConnAck(), .. PubAck()]);
 
         TransferResult result = await ExecuteAsync(connection, "mqtt5://broker/t", new MemoryStream(), "hi");
 
         Assert.AreEqual(CurlExitCode.Ok, result.ExitCode);
         Assert.HasCount(3, connection.Writes);
         CollectionAssert.AreEqual(ConnectBytes, connection.Writes[0]);
-        CollectionAssert.AreEqual(new byte[] { 0x30, 0x06, 0x00, 0x01, (byte)'t', 0x00, (byte)'h', (byte)'i' }, connection.Writes[1]);
+        CollectionAssert.AreEqual(new byte[] { 0x32, 0x08, 0x00, 0x01, (byte)'t', 0x00, 0x01, 0x00, (byte)'h', (byte)'i' }, connection.Writes[1]);
         CollectionAssert.AreEqual(new byte[] { 0xE0, 0x00 }, connection.Writes[2]);
         Assert.IsTrue(connection.IsDisposed);
     }
@@ -104,7 +104,7 @@ public sealed class Mqtt5ProtocolHandlerTests
     [TestMethod]
     public async Task ExecuteAsync_Mqtt5s_RunsTheSameFlowOverTheConnectorsTlsConnection()
     {
-        ScriptedMqtt5Connection connection = new(ConnAck());
+        ScriptedMqtt5Connection connection = new([.. ConnAck(), .. PubAck()]);
         ScriptedMqtt5Connector connector = new(ConnectResult.Connected(connection));
 
         TransferResult result = await new Mqtt5ProtocolHandler(connector, () => "ABCDEFGH").ExecuteAsync(Context("mqtt5s://broker/t", new MemoryStream(), "hi"));
@@ -165,6 +165,9 @@ public sealed class Mqtt5ProtocolHandlerTests
     }
 
     internal static byte[] ConnAck(Mqtt5ReasonCode reasonCode = Mqtt5ReasonCode.Success) => new Mqtt5ConnAck { ReasonCode = reasonCode }.ToBytes();
+
+    internal static byte[] PubAck(Mqtt5ReasonCode reasonCode = Mqtt5ReasonCode.Success) =>
+        new Mqtt5PublishResponse(Mqtt5PacketType.PubAck) { PacketIdentifier = Mqtt5ClientFlow.PublishPacketIdentifier, ReasonCode = reasonCode }.ToBytes();
 
     internal static byte[] SubAck(Mqtt5ReasonCode reasonCode) =>
         new Mqtt5SubscriptionAcknowledgement(Mqtt5PacketType.SubAck) { PacketIdentifier = 1, ReasonCodes = [reasonCode] }.ToBytes();

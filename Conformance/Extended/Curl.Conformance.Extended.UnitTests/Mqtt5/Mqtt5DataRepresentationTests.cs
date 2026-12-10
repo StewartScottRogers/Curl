@@ -15,8 +15,7 @@ public sealed class Mqtt5DataRepresentationTests
 
     [TestMethod]
     [SpecRequirement("Mqtt5:MQTT-1.5.5-1")]
-    [SpecRequirement("Mqtt5:MQTT-2.2.1-2")]
-    public async Task Publish_LongPayloadAtQos0_FramesItWithAMinimalLengthAndNoPacketIdentifier()
+    public async Task Publish_LongPayloadAtQos1_FramesItWithAMinimalLengthAndANonZeroPacketIdentifier()
     {
         string payload = new('x', 200);
 
@@ -24,9 +23,9 @@ public sealed class Mqtt5DataRepresentationTests
 
         Mqtt5ConnectTests.AssertSucceededSilently(result);
         Mqtt5WirePacket publish = broker.ReceivedPackets[1];
-        Assert.AreEqual(0x30, publish.FirstByte);
-        CollectionAssert.AreEqual(Mqtt5WirePacket.Frame(0x30, [0, 1, (byte)'t', 0, .. System.Text.Encoding.ASCII.GetBytes(payload)]), Mqtt5WirePacket.Frame(publish.FirstByte, publish.Body));
-        Assert.AreEqual(204, publish.Body.Length);
+        Assert.AreEqual(0x32, publish.FirstByte);
+        CollectionAssert.AreEqual(Mqtt5WirePacket.Frame(0x32, [0, 1, (byte)'t', 0, 1, 0, .. System.Text.Encoding.ASCII.GetBytes(payload)]), Mqtt5WirePacket.Frame(publish.FirstByte, publish.Body));
+        Assert.AreEqual(206, publish.Body.Length);
     }
 
     [TestMethod]

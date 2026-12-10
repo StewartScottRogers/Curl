@@ -32,7 +32,7 @@ public sealed class Mqtt5ClientFlowTests
     }
 
     [TestMethod]
-    [DataRow("hi", 7u, "MQTT 5 PUBLISH of 8 bytes exceeds the server's Maximum Packet Size of 7")]
+    [DataRow("hi", 9u, "MQTT 5 PUBLISH of 10 bytes exceeds the server's Maximum Packet Size of 9")]
     [DataRow(null, 8u, "MQTT 5 SUBSCRIBE of 9 bytes exceeds the server's Maximum Packet Size of 8")]
     public async Task RunAsync_ConnAckMaximumPacketSizeBelowThePacket_EndsWithSendErrorSendingNothingAfterConnect(string? body, uint maximum, string expectedMessage)
     {
@@ -48,12 +48,12 @@ public sealed class Mqtt5ClientFlowTests
     [TestMethod]
     public async Task RunAsync_ConnAckMaximumPacketSizeEqualToThePublish_SendsThePublish()
     {
-        ScriptedMqtt5Connection connection = new(ConnAckWithMaximumPacketSize(8));
+        ScriptedMqtt5Connection connection = new([.. ConnAckWithMaximumPacketSize(10), .. PubAck()]);
 
         await new Mqtt5ClientFlow(connection, new MemoryStream(), NoTransferProgress.Instance, TimeProvider.System, CancellationToken.None)
             .RunAsync(new Mqtt5Connect { ClientIdentifier = "c" }, "t", System.Text.Encoding.UTF8.GetBytes("hi"));
 
-        Assert.AreEqual((byte)Mqtt5PacketType.Publish << 4, connection.Writes[1][0]);
+        Assert.AreEqual((byte)Mqtt5PacketType.Publish << 4, connection.Writes[1][0] & 0xF0);
     }
 
     private static byte[] ConnAckWithMaximumPacketSize(uint maximum) =>

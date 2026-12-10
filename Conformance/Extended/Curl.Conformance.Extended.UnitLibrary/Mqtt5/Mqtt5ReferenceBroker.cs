@@ -6,11 +6,11 @@ namespace Curl.Conformance.Extended.Mqtt5;
 /// The MQTT 5 reference broker for <c>mqtt5://</c> conformance (BL-4517), written from OASIS MQTT Version 5.0
 /// alone. It requires CONNECT first and once (MQTT-3.1.0-1), checks it (<see cref="Mqtt5ReceivedConnect"/>),
 /// answers it with the CONNACK it was given, then answers each later packet through the responder for its
-/// type and records every packet. Other case groups add behaviour by passing their own CONNACK and responders,
+/// type (a PUBLISH with none gets a success PUBACK) and records every packet. Other case groups add behaviour by passing their own CONNACK and responders,
 /// never by changing this file.
 /// </summary>
 /// <param name="connAck">The CONNACK packet's bytes; a success with no properties when null.</param>
-/// <param name="responders">By packet type, the bytes to answer a packet with; a type without one gets no answer.</param>
+/// <param name="responders">By packet type, the bytes to answer a packet with; a type without one gets no answer, except a PUBLISH, which gets a success PUBACK.</param>
 public sealed class Mqtt5ReferenceBroker(byte[]? connAck = null, IReadOnlyDictionary<int, Func<Mqtt5WirePacket, byte[]>>? responders = null)
     : IReferenceServer
 {
@@ -62,5 +62,15 @@ public sealed class Mqtt5ReferenceBroker(byte[]? connAck = null, IReadOnlyDictio
     private byte[] Respond(Mqtt5WirePacket packet) =>
         responders is not null && responders.TryGetValue(packet.PacketType, out Func<Mqtt5WirePacket, byte[]>? respond)
             ? respond(packet)
-            : [];
+            : packet.PacketType == Mqtt5WirePacket.Publish ? PubAckSuccess(packet) : [];
+
+    /// <summary>
+    /// Gets the PUBACK with Reason Code 0x00 that answers a QoS 1 PUBLISH (MQTT-4.3.2-2), as a broker does when a case
+    /// names no responder. The client publishes only at QoS 1 (EXT-194), so every PUBLISH it sends carries a Packet Identifier.
+    /// </summary>
+    internal static byte[] PubAckSuccess(Mqtt5WirePacket publish)
+    {
+        int topicLength = (publish.Body[0] << 8) | publish.Body[1];
+        return Mqtt5WirePacket.Frame(0x40, publish.Body[2 + topicLength], publish.Body[3 + topicLength], 0x00);
+    }
 }

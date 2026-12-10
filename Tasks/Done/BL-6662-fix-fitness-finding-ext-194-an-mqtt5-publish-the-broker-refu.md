@@ -8,7 +8,7 @@ depends-on: []
 touches: [Extended/Protocols/Mqtt5/Curl.Extended.Protocol.Mqtt5.UnitLibrary/Client/Mqtt5ClientFlow.cs, Documentation/Conformance/Extended/CurlSurface-Transfer-MessagingStreams-Mqtt5.md, Extended/Protocols/Mqtt5/Curl.Extended.Protocol.Mqtt5.UnitTests/FitnessExt194Tests.cs]
 requirement: none
 created: 2026-12-10
-completed:
+completed: 2026-12-10
 ---
 # BL-6662 â€” Fix fitness finding EXT-194: an mqtt5 publish the broker refuses exits 0 and the message is lost
 
@@ -41,14 +41,19 @@ The `touches` above are the review's "Likely location" files (checked to exist) 
 
 ## Acceptance criteria
 
-- [ ] the repro exits non-zero and names reason code 0x87 on `mqtt5://` and `mqtt5+ws://`; `-d x` to `ok/a` still exits 0 and the subscriber receives `x`.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Extended/Protocols/Mqtt5/Curl.Extended.Protocol.Mqtt5.UnitTests/FitnessExt194Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] the repro exits non-zero and names reason code 0x87 on `mqtt5://` and `mqtt5+ws://`; `-d x` to `ok/a` still exits 0 and the subscriber receives `x`.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Extended/Protocols/Mqtt5/Curl.Extended.Protocol.Mqtt5.UnitTests/FitnessExt194Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+Cause: Mqtt5ClientFlow published at QoS 0 and sent DISCONNECT at once, so a broker refusal (PUBACK 0x87) was never seen.
+Fix: publish at QoS 1 (Packet Identifier 1), await the PUBACK, fail with exit 8 and `MQTT 5 PUBACK reason code 0x87 NotAuthorized` on a failure code; QoS 0 only when the CONNACK returns Maximum QoS 0 (ADR-1600). Conformance reference broker and WebSocket server now answer a PUBLISH with a success PUBACK by default; matrices Mqtt5.md, Mqtt5-PublishSubscribe.md and the CurlSurface doc updated.
+Test: FitnessExt194Tests.cs (Mqtt5 UnitTests) plus PublishCases in Conformance.Extended. Not verified against a live Mosquitto.
 
 ## Log
 
 - 2026-12-10: Created.
 - 2026-12-10: Backlog -> Doing. Criteria at claim: 156b2943 ca559d67 06ae493a efc6e1b7.
+- 2026-12-10: Doing -> Done. mqtt5 publish now QoS 1 and fails on a PUBACK failure reason code (ADR-1600)

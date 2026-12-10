@@ -20,13 +20,13 @@ and WebSocket and TLS in [Mqtt5-Transports.md](Mqtt5-Transports.md) (BL-4486).
 | Mqtt5:MQTT-1.5.4-1 | MUST | The character data in a UTF-8 Encoded String is well-formed UTF-8, with no surrogate code points. | Mqtt5ConnectTests.Connect_NonAsciiUserName_IsWellFormedUtf8 |
 | Mqtt5:MQTT-1.5.4-2 | MUST NOT | A UTF-8 Encoded String does not include U+0000. | Mqtt5DataRepresentationTests.Publish_TopicWithNullCharacter_IsRefusedBeforeAnyPacket |
 | Mqtt5:MQTT-1.5.4-3 | MUST NOT | A receiver does not skip or strip 0xEF 0xBB 0xBF (U+FEFF). | n/a: curl shows no UTF-8 string it receives; a subscriber prints only PUBLISH payloads |
-| Mqtt5:MQTT-1.5.5-1 | MUST | A Variable Byte Integer uses the fewest bytes needed for its value. | Mqtt5DataRepresentationTests.Publish_LongPayloadAtQos0_FramesItWithAMinimalLengthAndNoPacketIdentifier |
+| Mqtt5:MQTT-1.5.5-1 | MUST | A Variable Byte Integer uses the fewest bytes needed for its value. | Mqtt5DataRepresentationTests.Publish_LongPayloadAtQos1_FramesItWithAMinimalLengthAndANonZeroPacketIdentifier |
 | Mqtt5:MQTT-1.5.7-1 | MUST | Both strings of a UTF-8 String Pair follow the UTF-8 Encoded String rules. | n/a: curl sends no User Property, the only String Pair a client sends |
 | Mqtt5:MQTT-2.1.3-1 | MUST | A fixed header flag marked Reserved carries the value table 2-2 lists. | Mqtt5DataRepresentationTests.Subscribe_WithoutData_SendsReservedFlagsAndANonZeroPacketIdentifier |
-| Mqtt5:MQTT-2.2.1-2 | MUST NOT | A PUBLISH at QoS 0 carries no Packet Identifier. | Mqtt5DataRepresentationTests.Publish_LongPayloadAtQos0_FramesItWithAMinimalLengthAndNoPacketIdentifier |
+| Mqtt5:MQTT-2.2.1-2 | MUST NOT | A PUBLISH at QoS 0 carries no Packet Identifier. | PublishCases.Publish_ConnAckMaximumQos0_SendsQos0WithNoPacketIdentifierAndWaitsForNoPuback |
 | Mqtt5:MQTT-2.2.1-3 | MUST | A client gives each new SUBSCRIBE, UNSUBSCRIBE or QoS > 0 PUBLISH a non-zero unused Packet Identifier. | Mqtt5DataRepresentationTests.Subscribe_WithoutData_SendsReservedFlagsAndANonZeroPacketIdentifier |
 | Mqtt5:MQTT-2.2.1-4 | MUST | A server gives each new QoS > 0 PUBLISH a non-zero unused Packet Identifier. | n/a: binds the server |
-| Mqtt5:MQTT-2.2.1-5 | MUST | A PUBACK, PUBREC, PUBREL or PUBCOMP carries its PUBLISH's Packet Identifier. | n/a: curl subscribes at QoS 0 and publishes at QoS 0, so it sends none of them |
+| Mqtt5:MQTT-2.2.1-5 | MUST | A PUBACK, PUBREC, PUBREL or PUBCOMP carries its PUBLISH's Packet Identifier. | n/a: curl sends PUBACK only for a received QoS 1 PUBLISH, so it sends no PUBREC, PUBREL or PUBCOMP |
 | Mqtt5:MQTT-2.2.1-6 | MUST | A SUBACK or UNSUBACK carries its request's Packet Identifier. | n/a: binds the server |
 | Mqtt5:MQTT-2.2.2-1 | MUST | A packet with no properties carries a Property Length of zero. | Mqtt5ConnectTests.Connect_WithoutCredentials_SendsCleanStartAndAClientIdentifierFirst |
 | Mqtt5:MQTT5-2.2.2-1 | MUST | A packet carries only the properties table 2-4 lists for it, each at most once except User Property (section 2.2.2.2 and the "Protocol Error to include ... more than once" sentences of 3.1.2.11). | n/a: curl sends no CONNECT property; the broker checks it on every CONNECT (Mqtt5ReceivedConnect) |
