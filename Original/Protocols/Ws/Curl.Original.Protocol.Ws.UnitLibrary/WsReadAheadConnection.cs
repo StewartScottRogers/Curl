@@ -46,6 +46,17 @@ internal sealed class WsReadAheadConnection(IConnection connection) : IConnectio
     /// <summary>Stops reading ahead once the read in progress completes; that read is held like the others.</summary>
     public void StopReadingAhead() => readsAhead = false;
 
+    /// <summary>
+    /// Waits for the read ahead in progress to end, which it does at once when the connection has failed, and gives the
+    /// failure it ended with.
+    /// </summary>
+    /// <returns>The read failure, or <see langword="null" /> when the read ahead did not end in an <see cref="IOException" />.</returns>
+    public async ValueTask<IOException?> ReadAheadFailedAsync()
+    {
+        await readingAhead.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+        return readingAhead.Exception?.InnerException as IOException;
+    }
+
     /// <inheritdoc />
     public async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken)
     {
