@@ -22,11 +22,10 @@ public sealed class DeferredOutputFileStreamOpenUnderNameTests
     }
 
     [TestMethod]
-    [OSCondition(OperatingSystems.Windows)]
-    public async Task TryOpenUnderNameAsync_NameHoldingAnEscapedByteOnWindows_FailsWithNoWarning()
+    public async Task TryOpenUnderNameAsync_NameHoldingAnEscapedByteWhereThoseNamesAreRefused_FailsWithNoWarning()
     {
         InMemoryFileSystem files = new();
-        DeferredOutputFileStream output = new(files, "u.txt", FileWriteMode.Truncate);
+        DeferredOutputFileStream output = new(files, "u.txt", FileWriteMode.Truncate, refusesEscapedByteNames: true);
 
         bool opened = await output.TryOpenUnderNameAsync("a\uDC80", 5, CancellationToken.None);
 
@@ -34,6 +33,18 @@ public sealed class DeferredOutputFileStreamOpenUnderNameTests
         Assert.AreEqual(5, output.FailedWriteLength);
         Assert.IsNull(output.OpenFailureWarning);
         Assert.AreEqual(0, files.Written.Count);
+    }
+
+    [TestMethod]
+    public async Task TryOpenUnderNameAsync_NameHoldingAnEscapedByteWhereThoseNamesAreAllowed_OpensTheFileUnderThatName()
+    {
+        InMemoryFileSystem files = new();
+        DeferredOutputFileStream output = new(files, "u.txt", FileWriteMode.Truncate, refusesEscapedByteNames: false);
+
+        bool opened = await output.TryOpenUnderNameAsync("aDC80", 5, CancellationToken.None);
+
+        Assert.IsTrue(opened);
+        Assert.IsTrue(files.Written.ContainsKey("aDC80"));
     }
 
     [TestMethod]

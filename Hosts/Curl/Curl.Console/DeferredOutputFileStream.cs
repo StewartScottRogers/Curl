@@ -23,6 +23,7 @@ namespace Curl.Console;
 /// and not a <c>-J</c> one.
 /// </param>
 /// <param name="lastNumberedName">The highest number <c>--no-clobber</c> tries (<see cref="NoClobberLimit" />); <see cref="NoClobberFileName.LastNumber" />, the default.</param>
+/// <param name="refusesEscapedByteNames">Whether a name holding an escaped byte is refused without a warning, as on Windows, where argument bytes are never escaped; <see langword="false" />, the default.</param>
 /// <param name="openUnderRawBytes">
 /// Opens a name holding an argument byte that is not valid UTF-8 under its raw bytes
 /// (<see cref="IOutputPaths.OpenUnderRawBytes" />); <see langword="null" />, the default, opens every
@@ -57,7 +58,7 @@ namespace Curl.Console;
 /// curl's <c>fwrite</c> does (BL-1675).
 /// </para>
 /// </remarks>
-internal sealed class DeferredOutputFileStream(IFileSystem fileSystem, string path, FileWriteMode writeMode, bool? clobber = null, Func<byte[], FileWriteMode, UnixFileMode, FileOpenResult>? openUnderRawBytes = null, int lastNumberedName = NoClobberFileName.LastNumber) : Stream
+internal sealed class DeferredOutputFileStream(IFileSystem fileSystem, string path, FileWriteMode writeMode, bool? clobber = null, Func<byte[], FileWriteMode, UnixFileMode, FileOpenResult>? openUnderRawBytes = null, int lastNumberedName = NoClobberFileName.LastNumber, bool refusesEscapedByteNames = false) : Stream
 {
     /// <summary>
     /// The mode a newly created <c>-o</c> file receives on a POSIX system, before the umask:
@@ -507,7 +508,7 @@ internal sealed class DeferredOutputFileStream(IFileSystem fileSystem, string pa
             return false;
         }
 
-        if (OperatingSystem.IsWindows() && RawByteFileName.HoldsEscapedByte(newPath))
+        if (refusesEscapedByteNames && RawByteFileName.HoldsEscapedByte(newPath))
         {
             FailOpen(null, headerLineLength);
 

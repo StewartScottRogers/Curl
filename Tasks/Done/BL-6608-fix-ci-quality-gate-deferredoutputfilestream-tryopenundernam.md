@@ -8,7 +8,7 @@ depends-on: []
 touches: [Hosts/Curl/Curl.Console/DeferredOutputFileStream.cs, Hosts/Curl/Curl.Console.UnitTests/DeferredOutputFileStreamOpenUnderNameTests.cs]
 requirement: none
 created: 2026-12-09
-completed:
+completed: 2026-12-09
 ---
 # BL-6608 — Fix CI quality gate: DeferredOutputFileStream.TryOpenUnderNameAsync branch coverage on Windows
 
@@ -22,14 +22,17 @@ CI runs 48421548575, 48425430410, 48438149714 and 48447396376 on `work/dark-fact
 
 ## Acceptance criteria
 
-- [ ] `TryOpenUnderNameAsync` no longer calls `OperatingSystem.IsWindows()` directly; whether names holding an escaped byte are refused is decided by a value given to `DeferredOutputFileStream`, and every production construction passes `OperatingSystem.IsWindows()`.
-- [ ] `DeferredOutputFileStreamOpenUnderNameTests` has tests for both values on every platform: refused (no warning, no file, failed write length recorded) and not refused (the file is opened under that name).
-- [ ] `Measure-CodeQuality.ps1 -Library Curl.Console` reports 0 failing members.
-- [ ] `dotnet build` is clean and the `Curl.Console.UnitTests` fast tests pass.
+- [x] `TryOpenUnderNameAsync` no longer calls `OperatingSystem.IsWindows()` directly; whether names holding an escaped byte are refused is decided by a value given to `DeferredOutputFileStream`, and every production construction passes `OperatingSystem.IsWindows()`.
+- [x] `DeferredOutputFileStreamOpenUnderNameTests` has tests for both values on every platform: refused (no warning, no file, failed write length recorded) and not refused (the file is opened under that name).
+- [x] `Measure-CodeQuality.ps1 -Library Curl.Console` reports 0 failing members.
+- [x] `dotnet build` is clean and the `Curl.Console.UnitTests` fast tests pass.
 
 ## Notes
+
+New constructor parameter `refusesEscapedByteNames` (default false, no branch); `CreateOutputFileStream` passes `OperatingSystem.IsWindows()`. FitnessStd381Tests used the old Windows-only default, so both its tests now pass the value explicitly and lost their OSCondition.
 
 ## Log
 
 - 2026-12-09: Created.
 - 2026-12-09: Backlog -> Doing. Criteria at claim: 8559a24d 5fd04205 55505c5d 3499aedf.
+- 2026-12-09: Doing -> Done. Escaped-byte refusal is injected; Measure-CodeQuality Curl.Console reports 0 failing members

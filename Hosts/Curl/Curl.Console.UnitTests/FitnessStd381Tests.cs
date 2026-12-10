@@ -21,10 +21,9 @@ public sealed class FitnessStd381Tests
     }
 
     [TestMethod]
-    [OSCondition(OperatingSystems.Windows)]
-    public async Task WriteAsync_NonUtf8NameOnWindows_FailsTheOpenAndCreatesNoFile()
+    public async Task WriteAsync_NonUtf8NameWhereEscapedByteNamesAreRefused_FailsTheOpenAndCreatesNoFile()
     {
-        DeferredOutputFileStream output = new(files, "u.txt", FileWriteMode.Truncate);
+        DeferredOutputFileStream output = new(files, "u.txt", FileWriteMode.Truncate, refusesEscapedByteNames: true);
         RemoteHeaderNameStream stream = new(output, null, name => name);
 
         await Assert.ThrowsExactlyAsync<IOException>(async () => await stream.WriteAsync(HeadWithRawByte()));
@@ -35,8 +34,7 @@ public sealed class FitnessStd381Tests
     }
 
     [TestMethod]
-    [OSCondition(ConditionMode.Exclude, OperatingSystems.Windows)]
-    public async Task WriteAsync_NonUtf8NameOffWindows_OpensTheNamedFile()
+    public async Task WriteAsync_NonUtf8NameWhereEscapedByteNamesAreAllowed_OpensTheNamedFile()
     {
         DeferredOutputFileStream output = new(files, "u.txt", FileWriteMode.Truncate);
         RemoteHeaderNameStream stream = new(output, null, name => name);
