@@ -5,7 +5,7 @@ priority: High
 assignee: Claude
 pipeline: feature
 depends-on: []
-touches: [Original/Protocols/Dict/Curl.Original.Protocol.Dict.UnitTests/DictWriteOutTimingsTests.cs, Original/Protocols/Gopher/Curl.Original.Protocol.Gopher.UnitTests/GopherWriteOutTimingsTests.cs]
+touches: [Original/Protocols/Telnet/Curl.Original.Protocol.Telnet.UnitTests/TelnetWriteOutTimingsTests.cs]
 requirement: none
 created: 2026-12-10
 completed:
@@ -32,3 +32,4 @@ CI run 48658998497 (work/dark-factory, commit fbe16dd63a, 2026-12-10) failed thi
 ## Log
 
 - 2026-12-10: Created.
+- 2026-12-10: Backlog -> Doing. Criteria at claim: 04ddc0ae ac6e4f98 dd5a250b 9654ecd0.
