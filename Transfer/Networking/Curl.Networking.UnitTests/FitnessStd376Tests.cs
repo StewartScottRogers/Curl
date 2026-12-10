@@ -36,4 +36,26 @@ public sealed class FitnessStd376Tests
         Assert.AreEqual("Invalid response header", result.FailureMessage);
         Assert.AreEqual(0, result.StatusCode);
     }
+
+    [TestMethod]
+    [DataRow("SSH-2.0-OpenSSH\r\n", "< SSH-2.0-OpenSSH")]
+    [DataRow("garbage line\r\n\r\n", "< garbage line")]
+    [DataRow("HTTP/2 200\r\n\r\n", "< HTTP/2 200")]
+    [DataRow("HTTP/0.9 200 OK\r\n\r\n", "< HTTP/0.9 200 OK")]
+    [DataRow("HTTP/1.1 2000 OK\r\n\r\n", "< HTTP/1.1 2000 OK")]
+    public async Task ReportReplyFailure_FirstLineIsNoStatusLine_WritesTheLineThenInvalidResponseHeader(string reply, string expectedHeaderLine)
+    {
+        var events = new RecordingTransferEvents();
+        var connection = new ScriptedConnection(Encoding.Latin1.GetBytes(reply));
+        Diagnostics.Arrange("reply", reply.Replace("\r\n", "|", StringComparison.Ordinal));
+        var read = await HttpProxyTunnel.ReadReplyAsync(connection, CancellationToken.None);
+
+        ConnectTunnelVerboseLines.ReportReplyHead(events, read.Head.Span, read.StatusCode, null);
+        ConnectTunnelVerboseLines.ReportReplyFailure(events, read);
+
+        Diagnostics.Act("transcript", string.Join(" | ", events.Transcript));
+        Assert.AreEqual(2, events.Transcript.Count);
+        Assert.AreEqual(expectedHeaderLine, events.Transcript[0].TrimEnd('\r', '\n'));
+        Assert.AreEqual("* Invalid response header", events.Transcript[1]);
+    }
 }

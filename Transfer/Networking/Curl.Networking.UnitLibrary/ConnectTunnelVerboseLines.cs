@@ -195,6 +195,11 @@ internal static class ConnectTunnelVerboseLines
     /// <param name="reply">The reply read.</param>
     internal static void ReportReplyFailure(ITransferEvents events, HttpProxyTunnelReply reply)
     {
+        if (!reply.RefusedFirstLine.IsEmpty)
+        {
+            events.ReportResponseHeader(reply.RefusedFirstLine.Span);
+        }
+
         if (reply.FailureMessage is { } failureMessage)
         {
             events.ReportInfo(failureMessage);

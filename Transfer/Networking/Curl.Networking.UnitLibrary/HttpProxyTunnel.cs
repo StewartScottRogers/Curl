@@ -282,7 +282,7 @@ internal static class HttpProxyTunnel
     {
         if (lineStart == 0 && ParseStatusCode(header) == 0)
         {
-            return NotAStatusLineReply();
+            return NotAStatusLineReply(header);
         }
 
         if (RefusalOfLineWithoutColon(header, lineStart, ignoresHeaderLinesWithoutColon) is { } refusal)
@@ -326,11 +326,12 @@ internal static class HttpProxyTunnel
         };
     // The exit 8 reply for a first line that is no HTTP/1.0 or HTTP/1.1 status line (SSH-2.0-OpenSSH,
     // HTTP/2 200, HTTP/1.1 2000 OK): curl 8.23.0 refuses it as an invalid response header, so
-    // %{http_connect} stays 000 (STD-376). Its head stays empty, as for upstream test750.
-    private static HttpProxyTunnelReply NotAStatusLineReply() =>
+    // %{http_connect} stays 000 (STD-376). Its head stays empty, as for upstream test750, and the line itself is kept in RefusedFirstLine for -v (BL-6657).
+    private static HttpProxyTunnelReply NotAStatusLineReply(List<byte> header) =>
         HttpProxyTunnelReply.Failed(InvalidResponseHeader) with
         {
             FailureExitCode = CurlExitCode.WeirdServerReply,
+            RefusedFirstLine = header.ToArray(),
         };
 
     // The exit 8 reply for a line holding a NUL byte, its head the lines before it, as curl
