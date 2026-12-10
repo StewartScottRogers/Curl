@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Networking/Curl.Networking.UnitLibrary/ConnectToMappings.cs, Transfer/Networking/Curl.Networking.UnitTests/FitnessStd390Tests.cs]
 requirement: none
 created: 2026-12-10
-completed:
+completed: 2026-12-10
 ---
 # BL-6612 â€” Fix fitness finding STD-390: --connect-to written with a Unicode host no longer matches a URL with the same Unicode host (regression from the STD-379 fix)
 
@@ -39,14 +39,17 @@ The `touches` above are the review's "Likely location" files (checked to exist) 
 
 ## Acceptance criteria
 
-- [ ] the repro prints `200 0` on Windows and Linux, and `--connect-to "bücher.example::127.0.0.1:P" http://xn--bcher-kva.example/` still exits 6.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Transfer/Networking/Curl.Networking.UnitTests/FitnessStd390Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] the repro prints `200 0` on Windows and Linux, and `--connect-to "bücher.example::127.0.0.1:P" http://xn--bcher-kva.example/` still exits 6.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Transfer/Networking/Curl.Networking.UnitTests/FitnessStd390Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+Cause: since STD-379 the entry was compared as written against the connection host, which is always punycode, so a Unicode entry never matched a Unicode URL. Fix: `ConnectToMappings.Map(host, port, typedHost)` matches against the URL host as typed (`ConnectTarget.TlsDisplayHost`, set only when the name was converted); `ConnectionPoolKey` and `TcpConnector` pass it. A punycode URL has no typed host, so a Unicode entry still does not match it (exit 6). Tests: `FitnessStd390Tests`. UdpDatagramConnector has no typed host and is unchanged. No ADR: restores measured behaviour.
 
 ## Log
 
 - 2026-12-10: Created.
 - 2026-12-10: Backlog -> Doing. Criteria at claim: e6d8e80d 5c3420e8 06ae493a efc6e1b7.
+- 2026-12-10: Doing -> Done. Unicode --connect-to entry matches Unicode URL again via typed host

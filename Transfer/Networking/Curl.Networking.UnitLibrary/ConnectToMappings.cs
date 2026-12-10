@@ -79,13 +79,23 @@ public sealed class ConnectToMappings
     /// <returns>
     /// The host and port to resolve and dial: the original ones when no mapping matches.
     /// </returns>
-    public ConnectDestination Map(string host, int port)
+    public ConnectDestination Map(string host, int port) => Map(host, port, typedHost: null);
+
+    /// <summary>
+    /// Finds where a connection to <paramref name="host" /> on <paramref name="port" /> goes, matching an entry against the
+    /// host as the URL was typed when that was a Unicode name (STD-390).
+    /// </summary>
+    /// <param name="host">The host the connection dials: the URL's name in its punycode form.</param>
+    /// <param name="port">The port the URL names.</param>
+    /// <param name="typedHost">The URL's host as typed when it was converted to punycode; null when it was not.</param>
+    /// <returns>The host and port to resolve and dial: the original ones when no mapping matches.</returns>
+    public ConnectDestination Map(string host, int port, string? typedHost)
     {
         ArgumentNullException.ThrowIfNull(host);
 
         foreach (var mapping in _mappings)
         {
-            if (DestinationWhenMatching(mapping, host, port) is { } destination)
+            if (DestinationWhenMatching(mapping, typedHost ?? host, port) is { } destination)
             {
                 return ParseMatchedDestination(destination, host, port);
             }

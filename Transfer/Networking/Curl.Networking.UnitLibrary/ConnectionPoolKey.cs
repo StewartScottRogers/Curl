@@ -82,7 +82,7 @@ internal sealed record ConnectionPoolKey(
             return null;
         }
 
-        var destination = connectTo.Map(target.Host, target.Port);
+        var destination = connectTo.Map(target.Host, target.Port, target.TlsDisplayHost);
         bool movesTheTarget = destination.Port != target.Port
             || !string.Equals(destination.Host, target.Host, StringComparison.OrdinalIgnoreCase);
         return destination.IsMapped && movesTheTarget
