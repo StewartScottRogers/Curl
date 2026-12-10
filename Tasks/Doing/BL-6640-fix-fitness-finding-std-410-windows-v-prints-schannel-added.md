@@ -5,7 +5,7 @@ priority: Low
 assignee: Claude
 pipeline: feature
 depends-on: []
-touches: []
+touches: [Transfer/Networking/Curl.Networking.UnitLibrary/HandBuiltCertificateVerifier.cs, Transfer/Networking/Curl.Networking.UnitLibrary/HandBuiltTlsProvider.cs, Transfer/Networking/Curl.Networking.UnitTests/FitnessStd410Tests.cs, Transfer/Networking/Curl.Networking.UnitTests/HandBuiltTlsProviderTests.BrokenDigestBeforeCaFile.cs]
 requirement: none
 created: 2026-12-10
 completed:
@@ -48,3 +48,4 @@ The review named no file that exists, so `touches` is empty; set it once the cau
 ## Log
 
 - 2026-12-10: Created.
+- 2026-12-10: Backlog -> Doing. Criteria at claim: 74a2cc29 7a2e9792 06ae493a efc6e1b7.
