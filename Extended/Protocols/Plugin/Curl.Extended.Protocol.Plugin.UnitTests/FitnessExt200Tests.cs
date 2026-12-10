@@ -4,7 +4,7 @@ namespace Curl.Extended.Protocol.Plugin;
 
 /// <summary>
 /// EXT-200: a URL's password never reaches the helper's command line, where a process list shows it, and the -u refusal no
-/// longer sends users to put credentials in the URL (ADR-1594).
+/// longer sends users to put credentials in the URL (ADR-1597).
 /// </summary>
 [TestClass]
 public sealed class FitnessExt200Tests

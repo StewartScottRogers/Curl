@@ -7,7 +7,7 @@ using Curl.Protocol.Abstractions;
 namespace Curl.Extension.OAuth2;
 
 /// <summary>
-/// Pins EXT-189 (ADR-1593): the token and device authorization endpoints are asked over TLS that checks the server
+/// Pins EXT-189 (ADR-1596): the token and device authorization endpoints are asked over TLS that checks the server
 /// whatever the transfer's <c>-k</c> says (<see cref="ConnectTarget.IgnoresInsecure" />), so an endpoint whose certificate
 /// does not verify fails the transfer with exit 60 before the client secret is sent, and the transfer is never made.
 /// </summary>

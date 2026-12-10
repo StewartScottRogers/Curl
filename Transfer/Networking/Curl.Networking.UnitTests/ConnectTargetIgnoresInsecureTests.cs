@@ -5,7 +5,7 @@ using Curl.Protocol.Abstractions;
 namespace Curl.Networking;
 
 /// <summary>
-/// Pins EXT-189 (ADR-1593): a <see cref="ConnectTarget" /> can ask for a handshake that checks the server certificate and
+/// Pins EXT-189 (ADR-1596): a <see cref="ConnectTarget" /> can ask for a handshake that checks the server certificate and
 /// host name whatever <c>-k</c> says (<see cref="ConnectTarget.IgnoresInsecure" />), keeping every other trust setting, as
 /// the OAuth 2.0 extension's token and device authorization endpoints need.
 /// </summary>

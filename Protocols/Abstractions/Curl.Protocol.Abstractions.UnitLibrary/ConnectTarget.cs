@@ -245,7 +245,7 @@ public sealed record ConnectTarget(string Host, int Port, bool UseTls)
     /// <remarks>
     /// <c>-k</c> names trust for the transfer's own server only. The OAuth 2.0 extension sets it for
     /// its token and device authorization endpoints, which it sends the client secret to (EXT-189,
-    /// ADR-1593). <c>--cacert</c>, <c>--capath</c> and the pinned public key still apply. A TLS
+    /// ADR-1596). <c>--cacert</c>, <c>--capath</c> and the pinned public key still apply. A TLS
     /// provider that cannot check otherwise than its options say ignores it.
     /// </remarks>
     public bool IgnoresInsecure { get; init; }

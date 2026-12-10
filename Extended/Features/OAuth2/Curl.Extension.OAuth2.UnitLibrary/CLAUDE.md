@@ -26,7 +26,7 @@ device authorization flows:
 
 `Http/` sends those requests (ADR-1030): `OAuth2HttpClient.PostFormAsync` opens a connection through
 the injected `IConnector` (TLS for `https`, checking the server certificate even under the
-transfer's `-k`: `ConnectTarget.IgnoresInsecure`, EXT-189, ADR-1593), `OAuth2HttpRequestWriter` writes one HTTP/1.1 form POST
+transfer's `-k`: `ConnectTarget.IgnoresInsecure`, EXT-189, ADR-1596), `OAuth2HttpRequestWriter` writes one HTTP/1.1 form POST
 with `Accept: application/json` and `Connection: close`, and `OAuth2HttpExchange` skips interim 1xx
 responses and reads the final one whole through `OAuth2HttpConnectionReader`,
 `OAuth2HttpResponseHead` and `OAuth2HttpBodyReader` (`Content-Length`, chunked or the close, at most

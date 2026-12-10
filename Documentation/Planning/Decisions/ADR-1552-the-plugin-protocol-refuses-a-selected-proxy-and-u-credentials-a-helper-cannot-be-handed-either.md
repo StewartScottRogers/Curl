@@ -25,7 +25,7 @@ leave a helper that ignores it connecting directly all the same.
 ## Consequences
 
 `--noproxy` or `NO_PROXY` still lets a helper run. A helper reads the URL's user information from the `get` or `put` line on
-its standard input; its command-line argument carries the URL without its password (ADR-1594).
+its standard input; its command-line argument carries the URL without its password (ADR-1597).
 
 ## Addendum (EXT-199, BL-6670)
 

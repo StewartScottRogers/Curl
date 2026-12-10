@@ -19,7 +19,7 @@ today and name the task that fixes them.
 | Plugin:ADR1142-Reserved-2 | MUST NOT | A helper is never taken for a scheme another extension serves. | PluginDiscoveryCases.HelperForCurlsOrAnotherExtensionsScheme_IsIgnored |
 | Plugin:ADR1142-Reserved-3 | MUST | With no helper for a scheme it is refused as an unknown scheme: exit 1, `curl: (1) Protocol "demo" not supported`. | PluginDiscoveryCases.NoHelperForTheScheme_Exit1ProtocolNotSupported |
 | Plugin:ADR1142-Reserved-4 | MUST | Under `CURL_EXTENSIONS=0` no helper runs and the scheme is refused with exit 1. | PluginDiscoveryCases.CurlExtensionsZero_Exit1ProtocolNotSupported |
-| Plugin:ADR1142-Invocation-1 | MUST | The program runs with the URL as typed, its password taken out (ADR-1594), as its one argument. | PluginDiscoveryCases.FirstPathDirectoryWins_EmptyAndMissingEntriesSkipped |
+| Plugin:ADR1142-Invocation-1 | MUST | The program runs with the URL as typed, its password taken out (ADR-1597), as its one argument. | PluginDiscoveryCases.FirstPathDirectoryWins_EmptyAndMissingEntriesSkipped |
 | Plugin:ADR1142-Invocation-2 | MUST | The helper's standard error is Curl's. | n/a: the helper inherits the stream from the operating system's process start (`SystemHelperProcessStarter`, excluded from coverage by ADR-0083); Curl never reads or writes it, so no in-process case can observe it |
 | Plugin:ADR1142-Capabilities-1 | MUST | Curl writes `capabilities` and a newline, and reads one capability per line up to an empty line. | PluginExchangeCases.Get_WritesCapabilitiesThenGetAndWritesTheBody |
 | Plugin:ADR1142-Capabilities-2 | MUST | Curl knows `get` and `put`; an unknown capability without `*` is ignored. | PluginExchangeCases.UnknownOptionalCapability_IsIgnored |

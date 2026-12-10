@@ -5,7 +5,7 @@ namespace Curl.Networking;
 /// <summary>
 /// An <see cref="ITlsProvider" /> that can hand out a copy of itself that checks the server
 /// certificate and host name whatever <c>-k</c> says, for a <see cref="ConnectTarget" /> whose
-/// <see cref="ConnectTarget.IgnoresInsecure" /> is set (EXT-189, ADR-1593).
+/// <see cref="ConnectTarget.IgnoresInsecure" /> is set (EXT-189, ADR-1596).
 /// </summary>
 internal interface IInsecureIgnoringTlsProvider : ITlsProvider
 {

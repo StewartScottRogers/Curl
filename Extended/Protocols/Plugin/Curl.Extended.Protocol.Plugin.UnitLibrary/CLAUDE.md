@@ -17,6 +17,6 @@ runs through a program named `curl-proto-<scheme>` on `PATH`, git's remote-helpe
 
 Held to the four quality gates in the root `CLAUDE.md`. Its tests are in `Curl.Extended.Protocol.Plugin.UnitTests`.
 
-A transfer with a selected proxy (exit 97) or -u credentials (exit 4) is refused before a helper runs, because the helper protocol cannot carry either (ADR-1552, EXT-169). A helper's command-line argument is the URL without its password; the whole URL goes only on its standard input (ADR-1594, EXT-200).
+A transfer with a selected proxy (exit 97) or -u credentials (exit 4) is refused before a helper runs, because the helper protocol cannot carry either (ADR-1552, EXT-169). A helper's command-line argument is the URL without its password; the whole URL goes only on its standard input (ADR-1597, EXT-200).
 
 A `--oauth2-bearer` token or an `-H "Authorization: ..."` header is refused the same way, with exit 4 (ADR-1552, EXT-199).

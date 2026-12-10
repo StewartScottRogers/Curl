@@ -1,4 +1,4 @@
-# ADR-1594: A plugin helper gets the URL without its password on its command line
+# ADR-1597: A plugin helper gets the URL without its password on its command line
 
 - Status: Accepted
 - Date: 2026-12-10

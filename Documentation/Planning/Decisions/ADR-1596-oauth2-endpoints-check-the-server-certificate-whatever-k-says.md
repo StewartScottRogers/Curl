@@ -1,4 +1,4 @@
-# ADR-1593: OAuth2 endpoints check the server certificate whatever -k says
+# ADR-1596: OAuth2 endpoints check the server certificate whatever -k says
 
 - Status: Accepted
 - Date: 2026-12-10

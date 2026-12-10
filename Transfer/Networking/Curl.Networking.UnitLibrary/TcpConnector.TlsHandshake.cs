@@ -126,7 +126,7 @@ public sealed partial class TcpConnector
     /// system store when <see cref="ConnectTarget.TrustsSystemStoreOnly" /> is set and the provider
     /// can make one (CGR-289, ADR-0979), and then one that ignores <c>-k</c> when
     /// <see cref="ConnectTarget.IgnoresInsecure" /> is set and the provider can make one (EXT-189,
-    /// ADR-1593); otherwise <paramref name="provider" /> itself.
+    /// ADR-1596); otherwise <paramref name="provider" /> itself.
     /// </summary>
     /// <param name="target">The target whose handshake is about to run.</param>
     /// <param name="provider">The provider the target's handshake would otherwise run through.</param>

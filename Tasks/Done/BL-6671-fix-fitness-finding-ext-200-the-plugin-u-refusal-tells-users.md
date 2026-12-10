@@ -48,11 +48,11 @@ The `touches` above are the review's "Likely location" files (checked to exist) 
 ## Notes
 
 - Cause: `HelperProtocolHandler` started the helper with `context.Url.OriginalString`, password included, and the -u refusal told users to put credentials in the URL.
-- Fix: the helper's argument is now the URL with its password taken out (`HelperProtocolHandler.WithoutPassword`); the `get`/`put` line on stdin still carries the whole URL. The -u refusal now reads `<scheme>:// cannot take -u credentials: the curl-proto helper protocol has no channel for them`. ADR-1594 records it; ADR-1552, Plugin.md, the extension description, IHelperProcessStarter and the project CLAUDE.md updated.
+- Fix: the helper's argument is now the URL with its password taken out (`HelperProtocolHandler.WithoutPassword`); the `get`/`put` line on stdin still carries the whole URL. The -u refusal now reads `<scheme>:// cannot take -u credentials: the curl-proto helper protocol has no channel for them`. ADR-1597 records it; ADR-1552, Plugin.md, the extension description, IHelperProcessStarter and the project CLAUDE.md updated.
 - Test: `FitnessExt200Tests` (argv without URLPASS, stdin with it, refusal text, password-stripping cases); `FitnessExt169Tests` now expects the argv without the password. Plugin unit tests 85/85 green.
 
 ## Log
 
 - 2026-12-10: Created.
 - 2026-12-10: Backlog -> Doing. Criteria at claim: cf5956ce 060fab4d 06ae493a efc6e1b7.
-- 2026-12-10: Doing -> Done. helper argv drops the URL password; -u refusal no longer suggests the URL (ADR-1594)
+- 2026-12-10: Doing -> Done. helper argv drops the URL password; -u refusal no longer suggests the URL (ADR-1597)

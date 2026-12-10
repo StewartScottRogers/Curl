@@ -84,7 +84,7 @@ public sealed class HelperProtocolHandler(IReadOnlyDictionary<string, string> pr
 
     /// <summary>
     /// Gives the URL as typed with its password taken out, for the helper's command line, where a process list shows it to
-    /// other users (EXT-200, ADR-1594); the helper still reads the whole URL, password included, on its standard input.
+    /// other users (EXT-200, ADR-1597); the helper still reads the whole URL, password included, on its standard input.
     /// </summary>
     /// <param name="url">The transfer's URL.</param>
     /// <returns><c>scheme://user@host/...</c> for <c>scheme://user:password@host/...</c>; otherwise the URL as typed.</returns>
