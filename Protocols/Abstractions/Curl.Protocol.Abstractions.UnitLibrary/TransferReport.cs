@@ -175,6 +175,13 @@ public sealed record TransferReport
     public long UploadSize { get; init; }
 
     /// <summary>
+    /// Gets a value indicating whether <see cref="UploadSize" /> is the handler's final answer, zero
+    /// included, so the engine does not replace a zero with the bytes the upload stream gave
+    /// (STD-432: curl on Windows reports <c>%{size_upload}</c> 0 for a telnet upload it sent).
+    /// </summary>
+    public bool UploadSizeIsFinal { get; init; }
+
+    /// <summary>
     /// Gets the number of connections the transfer opened, <c>0</c> when it reused one,
     /// the source of <c>%{num_connects}</c>.
     /// </summary>

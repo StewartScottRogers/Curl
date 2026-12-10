@@ -184,7 +184,7 @@ public sealed class TelnetProtocolHandler(IConnector connector) : IProtocolHandl
                 context.Credentials?.UserName,
                 context.TelnetOptions,
                 optionValues)
-                ?? await RunSessionAsync(connection, context, new TelnetReceiver(optionValues, log, trace), outbox, startedAt).ConfigureAwait(false);
+                ?? await RunSessionAsync(connection, context, new TelnetReceiver(optionValues, log, trace), outbox, startedAt, RunsOnWindows).ConfigureAwait(false);
             log.SessionEnded(result, context.TimeProvider.GetElapsedTime(sessionStarted));
             trace.ConnectionEnded(result, connect.ConnectionNumber);
             outbox.ReportPending();
@@ -244,20 +244,47 @@ public sealed class TelnetProtocolHandler(IConnector connector) : IProtocolHandl
         ITransferContext context,
         TelnetReceiver receiver,
         TelnetOutbox outbox,
-        long startedAt)
+        long startedAt,
+        bool onWindows)
     {
         using var uploadCancellation = CancellationTokenSource.CreateLinkedTokenSource(context.CancellationToken);
         TelnetUploadReader? upload = context.Upload is { } source ? new TelnetUploadReader(source, uploadCancellation.Token) : null;
         try
         {
-            return await ReceiveUntilClosedAsync(connection, context, receiver, outbox, upload, startedAt)
+            TransferResult ended = await ReceiveUntilClosedAsync(connection, context, receiver, outbox, upload, startedAt)
                 .ConfigureAwait(false);
+            return WithCurlsSizes(ended, upload?.BytesTaken ?? 0, onWindows);
         }
         finally
         {
             uploadCancellation.Cancel();
             upload?.Abandon();
         }
+    }
+
+    /// <summary>
+    /// Gives a session that ended with exit 0 or by <c>-m</c> the sizes curl reports for it
+    /// (measured against curl 8.23.0 and 8.18.0, STD-432): on Linux and macOS
+    /// <c>%{size_download}</c> counts each received byte twice and <c>%{size_upload}</c> is the
+    /// upload bytes read; on Windows <c>%{size_upload}</c> is 0 whatever was sent and
+    /// <c>%{size_download}</c> the bytes received. Any other result is left as it is.
+    /// </summary>
+    internal static TransferResult WithCurlsSizes(TransferResult ended, long uploadBytes, bool onWindows)
+    {
+        if (ended.ExitCode is not (CurlExitCode.Ok or CurlExitCode.OperationTimedOut))
+        {
+            return ended;
+        }
+
+        return ended with
+        {
+            Report = new TransferReport
+            {
+                DownloadSize = onWindows ? ended.BytesTransferred : ended.BytesTransferred * 2,
+                UploadSize = onWindows ? 0 : uploadBytes,
+                UploadSizeIsFinal = true,
+            },
+        };
     }
 
     /// <summary>
@@ -667,6 +694,9 @@ public sealed class TelnetProtocolHandler(IConnector connector) : IProtocolHandl
 
         private Task<int>? read;
 
+        /// <summary>Gets the bytes of the upload read so far.</summary>
+        public long BytesTaken { get; private set; }
+
         /// <summary>Gets a value indicating whether the upload has ended or failed.</summary>
         public bool Finished { get; private set; }
 
@@ -694,6 +724,7 @@ public sealed class TelnetProtocolHandler(IConnector connector) : IProtocolHandl
             int count = completed.IsCompletedSuccessfully ? completed.GetAwaiter().GetResult() : 0;
             ObserveFault(completed);
             Finished = count == 0;
+            BytesTaken += count;
             return Finished ? null : buffer.AsSpan(0, count).ToArray();
         }
 

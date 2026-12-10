@@ -8,7 +8,7 @@ depends-on: []
 touches: [Original/Protocols/Telnet/Curl.Original.Protocol.Telnet.UnitLibrary/TelnetProtocolHandler.cs, Original/Protocols/Telnet/Curl.Original.Protocol.Telnet.UnitTests/FitnessStd432Tests.cs]
 requirement: none
 created: 2026-12-10
-completed:
+completed: 2026-12-10
 ---
 # BL-6654 â€” Fix fitness finding STD-432: TELNET %{size_upload} and %{size_download} differ from curl on each platform
 
@@ -37,14 +37,18 @@ The `touches` above are the review's "Likely location" files (checked to exist) 
 
 ## Acceptance criteria
 
-- [ ] each case prints curl's values on that platform, or an ADR records reporting the true byte counts as a deliberate deviation.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Original/Protocols/Telnet/Curl.Original.Protocol.Telnet.UnitTests/FitnessStd432Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] each case prints curl's values on that platform, or an ADR records reporting the true byte counts as a deliberate deviation.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Original/Protocols/Telnet/Curl.Original.Protocol.Telnet.UnitTests/FitnessStd432Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+Cause: the telnet handler left %{size_download} and %{size_upload} to the engine, which printed the bytes received once and the upload stream position (0 on success, the file size on failure). curl counts each received byte twice on Linux and macOS (upload bytes read) and reports upload 0 on Windows.
+Fix: TelnetProtocolHandler.WithCurlsSizes stamps the report of an exit 0 or -m timed-out session per platform; TransferReport.UploadSizeIsFinal makes the engine keep a handler's zero. Test: FitnessStd432Tests (platform injected via RunsOnWindows, so both answers are pinned everywhere) plus an engine test for the flag.
 
 ## Log
 
 - 2026-12-10: Created.
 - 2026-12-10: Backlog -> Doing. Criteria at claim: ee6979a9 ce913478 06ae493a efc6e1b7.
+- 2026-12-10: Doing -> Done. Telnet size_download/size_upload follow curl per platform

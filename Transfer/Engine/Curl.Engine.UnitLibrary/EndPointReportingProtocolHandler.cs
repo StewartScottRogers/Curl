@@ -198,7 +198,7 @@ internal sealed class EndPointReportingProtocolHandler(IProtocolHandler handler,
     // The report's own upload size, else the bytes sent: none when a failure never connected.
     private long UploadSizeOf(TransferReport report, bool succeeded, long uploaded)
     {
-        if (report.UploadSize > 0)
+        if (report.UploadSizeIsFinal || report.UploadSize > 0)
         {
             return report.UploadSize;
         }
