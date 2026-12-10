@@ -5,7 +5,8 @@ namespace Curl.Extension.OpenTelemetry.Otlp;
 
 /// <summary>
 /// Sends an OTLP/HTTP export request (OTLP specification 1.5.0, "OTLP/HTTP"): one <c>POST</c> of the JSON body to the
-/// traces endpoint, used as given, over a connection curl's <see cref="IConnector" /> opens, with TLS for <c>https</c>.
+/// traces endpoint, used as given, over a connection curl's <see cref="IConnector" /> opens, with TLS for <c>https</c>
+/// that verifies the collector's certificate even when the transfer was given <c>-k</c> (EXT-191).
 /// A 2xx status is success ("Full Success"); any other answer, or none, is a failure, reported and never retried.
 /// </summary>
 /// <param name="connector">Opens the connection to the collector.</param>
@@ -25,7 +26,7 @@ internal sealed class OtlpHttpExporter(IConnector connector)
             return $"the endpoint \"{endpoint}\" is not an http or https URL";
         }
 
-        var connect = await connector.ConnectAsync(new ConnectTarget(uri.IdnHost, uri.Port, uri.Scheme == Uri.UriSchemeHttps), cancellationToken);
+        var connect = await connector.ConnectAsync(ExportTarget(uri), cancellationToken);
         if (connect.Connection is not { } connection)
         {
             return $"could not connect to {uri.IdnHost}: {connect.ErrorMessage}";
@@ -45,6 +46,11 @@ internal sealed class OtlpHttpExporter(IConnector connector)
             }
         }
     }
+
+    // The collector's trust never follows the transfer's -k, as curl keeps --doh-insecure and --proxy-insecure apart
+    // from it (EXT-191, ADR-1601).
+    private static ConnectTarget ExportTarget(Uri endpoint) =>
+        new(endpoint.IdnHost, endpoint.Port, endpoint.Scheme == Uri.UriSchemeHttps) { IgnoresInsecure = true };
 
     private static byte[] RequestBytes(Uri endpoint, byte[] body)
     {

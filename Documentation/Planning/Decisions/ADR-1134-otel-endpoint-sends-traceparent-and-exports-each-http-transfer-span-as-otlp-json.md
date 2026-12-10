@@ -31,7 +31,7 @@ library only and never changing what curl does without its option. Upstream curl
   message) or the status is 400 or more (the status code); otherwise it is unset. The resource's `service.name` and the
   scope's name are `curl`.
 - **The export.** After the transfer, one `POST` with `Content-Type: application/json` and `Connection: close`, over
-  curl's own connector (TLS for `https`, through the proxy curl's options give). In the JSON, trace-id and span-id are
+  curl's own connector (TLS for `https`, verifying the collector whatever `-k` says per ADR-1601, through the proxy curl's options give). In the JSON, trace-id and span-id are
   hex, enums integers and 64-bit integers decimal strings. A 2xx answer is success; any other answer, or none, is
   logged as a warning (`otel` component) and never changes the transfer's result or exit code.
 - **Not HTTP.** A transfer that is not HTTP is left alone: no header can carry the context.
@@ -42,8 +42,7 @@ Decided by Claude under Stewart's delegation. `url.full` also replaces, in the q
 `Signature`, `sig` and `X-Goog-Signature` (the keys semantic conventions "url.full" lists, 1.26.0 text as recalled and
 not re-fetched; later versions keep them) and, because they are bearer credentials of the same kind, of `X-Amz-Signature`,
 `X-Amz-Credential` and `X-Amz-Security-Token`, with `REDACTED`. Keys match whole and ignoring case, the key stays, and
-every other byte of the URL (the fragment included) is left as given. ADR-1595 adds the OAuth and API-key parameters
-`access_token`, `refresh_token`, `id_token`, `client_secret`, `api_key`, `apikey` and `password` to that list.
+every other byte of the URL (the fragment included) is left as given.
 
 ## Left out, and why
 
