@@ -32,3 +32,4 @@ Fitness finding STD-343 (review 2026-12-10T1200), second re-fix. BL-6655 fixed t
 ## Log
 
 - 2026-12-10: Created.
+- 2026-12-10: Backlog -> Doing. Criteria at claim: 1f400379 13c83a68 90141c21 ac2f57ed.
