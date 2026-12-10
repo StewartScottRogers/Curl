@@ -36,3 +36,4 @@ Start in `Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary/HttpRe
 ## Log
 
 - 2026-12-10: Created.
+- 2026-12-10: Backlog -> Doing. Criteria at claim: 6233f7c8 90f60ccd efc6e1b7.
