@@ -93,6 +93,15 @@ internal sealed class HandBuiltTlsConnection(
     /// </summary>
     internal string? AlertReadFailureMessage { get; init; }
 
+    /// <summary>
+    /// Gets the stream asked, after the server's alert, whether a reset follows it, in which case the Schannel build, reading later,
+    /// prints the aborted receive instead of <see cref="AlertReadFailureMessage" />; <see langword="null" /> to print the latter (STD-408).
+    /// </summary>
+    internal ConnectionStream? ResetAfterAlertTransport { get; init; }
+
+    /// <summary>Gets the clock <see cref="SslStreamConnection.AlertResetWait" /> is measured on.</summary>
+    internal TimeProvider Clock { get; init; } = TimeProvider.System;
+
     public bool IsSecure => true;
 
     public EndPoint? RemoteEndPoint => plaintext.RemoteEndPoint;
@@ -113,7 +122,8 @@ internal sealed class HandBuiltTlsConnection(
         }
         catch (TlsAlertException alert) when (alert.IsFromServer && AlertReadFailureMessage is not null)
         {
-            throw new MissingCloseNotifyException(AlertReadFailureMessage);
+            var lostToReset = ResetAfterAlertTransport is not null && await ResetAfterAlertTransport.EndsInResetAsync(SslStreamConnection.AlertResetWait, Clock, cancellationToken).ConfigureAwait(false);
+            throw new MissingCloseNotifyException(lostToReset ? TlsFailureMessages.SchannelAbortedReadFailure : AlertReadFailureMessage);
         }
 
         if (read == 0 && !buffer.IsEmpty && !CloseNotifyReceived(tlsStream))

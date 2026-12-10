@@ -436,7 +436,10 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
             TicketEvents = _matchesSchannelBuild ? run.Events : null,
             HasUnreadTransportBytes = HasUnreadTransportBytes,
             TicketMessage = SessionTicketRecordDetector.NewSessionTicketReceived with { RenegotiatedHandshake = run.ReportedHandshake },
-            AlertReadFailureMessage = _matchesSchannelBuild ? TlsFailureMessages.SchannelHandBuiltAlertReadFailure(!_options.Insecure, run.Plaintext.IsSecure) : null,
+            AlertReadFailureMessage = _matchesSchannelBuild ? TlsFailureMessages.SchannelHandBuiltAlertReadFailure(peerVerified: false, run.Plaintext.IsSecure) : null,
+            // Verifying the server, curl's Schannel build reads only after a reset that follows the alert has discarded it (STD-253, STD-408).
+            ResetAfterAlertTransport = _matchesSchannelBuild && !_options.Insecure && !run.Plaintext.IsSecure ? handshake.Transport : null,
+            Clock = _timeProvider,
         };
 
     // The OpenSSL build's line for a session it offers (openssl.c, after SSL_set_session; BL-1142),
@@ -870,8 +873,9 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
     {
         try
         {
-            var handshake = await HandshakeAsync(new ConnectionStream(plaintext), prepared.Settings, prepared.Verifier, earlyData, cancellationToken).ConfigureAwait(false);
-            return (WithDeferredRejection(prepared.Verifier, handshake), null);
+            var transport = new ConnectionStream(plaintext);
+            var handshake = await HandshakeAsync(transport, prepared.Settings, prepared.Verifier, earlyData, cancellationToken).ConfigureAwait(false);
+            return (WithDeferredRejection(prepared.Verifier, handshake) with { Transport = transport }, null);
         }
         catch (Exception exception)
         {

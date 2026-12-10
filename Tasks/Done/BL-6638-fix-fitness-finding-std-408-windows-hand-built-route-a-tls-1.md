@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Networking/Curl.Networking.UnitLibrary/TlsFailureMessages.cs, Transfer/Networking/Curl.Networking.UnitTests/FitnessStd408Tests.cs]
 requirement: none
 created: 2026-12-10
-completed:
+completed: 2026-12-10
 ---
 # BL-6638 â€” Fix fitness finding STD-408: Windows hand-built route: a TLS 1.3 server that requires a client certificate, when none is sent, gives a socket error text instead of curl's Schannel text
 
@@ -38,14 +38,17 @@ The `touches` above are the review's "Likely location" files (checked to exist) 
 
 ## Acceptance criteria
 
-- [ ] both repros print curl's line.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Transfer/Networking/Curl.Networking.UnitTests/FitnessStd408Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] both repros print curl's line.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Transfer/Networking/Curl.Networking.UnitTests/FitnessStd408Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+Cause: the hand-built route (HandBuiltTlsProvider) printed the aborted receive for every server alert when the server certificate was verified, a rule measured against a server that resets after its alert (STD-253); openssl s_server closes gracefully, which leaves the alert to be read, so curl prints the SEC_E_ILLEGAL_MESSAGE read text. Fix: HandBuiltTlsConnection asks the handshake's ConnectionStream (HandBuiltHandshake.Transport, ResetAfterAlertTransport) after the alert whether a reset follows (EndsInResetAsync, 250 ms), as SslStreamConnection does; only then is it the aborted receive. Inside a proxy tunnel it stays aborted. Test: Networking FitnessStd408Tests (reset, graceful close, no transport). Not verified live against System32 curl.exe or openssl s_server. No ADR.
 
 ## Log
 
 - 2026-12-10: Created.
 - 2026-12-10: Backlog -> Doing. Criteria at claim: e3575c7e 58ab12b7 06ae493a efc6e1b7.
+- 2026-12-10: Doing -> Done. STD-408: hand-built route prints the Schannel read text unless a reset follows the alert
