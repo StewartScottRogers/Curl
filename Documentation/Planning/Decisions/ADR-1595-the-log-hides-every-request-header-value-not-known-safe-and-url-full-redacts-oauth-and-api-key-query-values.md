@@ -1,4 +1,4 @@
-# ADR-1593 — The log hides every request header value not known to be safe, and url.full redacts OAuth and API-key query values
+# ADR-1595 — The log hides every request header value not known to be safe, and url.full redacts OAuth and API-key query values
 
 - **Status:** Accepted
 - **Date:** 2026-12-10

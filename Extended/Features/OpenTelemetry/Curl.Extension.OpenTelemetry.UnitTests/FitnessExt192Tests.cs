@@ -2,7 +2,7 @@ using Curl.Extension.OpenTelemetry.Otlp;
 
 namespace Curl.Extension.OpenTelemetry.UnitTests;
 
-/// <summary>EXT-192: <c>url.full</c> must not carry OAuth or API-key query values (RFC 6750 section 2.3, ADR-1593).</summary>
+/// <summary>EXT-192: <c>url.full</c> must not carry OAuth or API-key query values (RFC 6750 section 2.3, ADR-1595).</summary>
 [TestClass]
 public sealed class FitnessExt192Tests
 {

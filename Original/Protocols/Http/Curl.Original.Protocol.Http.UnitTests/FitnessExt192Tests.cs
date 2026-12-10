@@ -4,7 +4,7 @@ using Curl.Protocol.Abstractions;
 
 namespace Curl.Original.Protocol.Http;
 
-/// <summary>EXT-192: the log never writes a credential header's value (ADR-0222 decision 7, ADR-1593).</summary>
+/// <summary>EXT-192: the log never writes a credential header's value (ADR-0222 decision 7, ADR-1595).</summary>
 [TestClass]
 public sealed class FitnessExt192Tests
 {

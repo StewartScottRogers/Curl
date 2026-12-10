@@ -20,7 +20,7 @@ namespace Curl.Original.Protocol.Http;
 /// (decision 7): a request header's value is logged only when the header is on a known-safe list,
 /// and a response header's value is hidden when it is <c>Authorization</c>, <c>Proxy-Authorization</c>,
 /// <c>Cookie</c> or <c>Set-Cookie</c> or its name holds a credential word such as <c>token</c> or
-/// <c>key</c> (ADR-1593). The request is named by its URL's path alone, never its query.
+/// <c>key</c> (ADR-1595). The request is named by its URL's path alone, never its query.
 /// </remarks>
 internal sealed class HttpExchangeLog(IDiagnosticLog log, string component)
 {
@@ -30,7 +30,7 @@ internal sealed class HttpExchangeLog(IDiagnosticLog log, string component)
     /// <summary>
     /// The request headers known to carry no credential, whose values are logged; every other request
     /// header's value is written as <see cref="ValueNotLogged" />, since a <c>-H</c> header such as
-    /// <c>X-Api-Key</c>, <c>Ocp-Apim-Subscription-Key</c> or <c>X-Auth-Token</c> may carry one (ADR-1593,
+    /// <c>X-Api-Key</c>, <c>Ocp-Apim-Subscription-Key</c> or <c>X-Auth-Token</c> may carry one (ADR-1595,
     /// mirroring ADR-1571's unkeyed header fields).
     /// </summary>
     private static readonly HashSet<string> LoggedRequestHeaders = new(
@@ -43,7 +43,7 @@ internal sealed class HttpExchangeLog(IDiagnosticLog log, string component)
 
     /// <summary>
     /// The words that mark a response header's name as one carrying a credential, such as
-    /// <c>X-Auth-Token</c> or <c>X-Subject-Token</c>; its value is written as <see cref="ValueNotLogged" /> (ADR-1593).
+    /// <c>X-Auth-Token</c> or <c>X-Subject-Token</c>; its value is written as <see cref="ValueNotLogged" /> (ADR-1595).
     /// </summary>
     private static readonly string[] CredentialNameWords = ["authorization", "cookie", "key", "token", "secret", "password", "credential", "session", "signature"];
 

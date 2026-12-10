@@ -66,7 +66,7 @@ internal static class OtlpHttpClientSpan
 
     /// <summary>
     /// The query keys whose values are credentials: presigned-URL and SAS signatures, and the OAuth
-    /// (RFC 6750 section 2.3, RFC 6749) and API-key parameters (ADR-1593).
+    /// (RFC 6750 section 2.3, RFC 6749) and API-key parameters (ADR-1595).
     /// </summary>
     private static readonly HashSet<string> CredentialQueryKeys = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -87,7 +87,7 @@ internal static class OtlpHttpClientSpan
     private static bool IsFileSystemName(string url, string userInfo) =>
         url.StartsWith("abfs", StringComparison.OrdinalIgnoreCase) && !userInfo.Contains(':');
 
-    /// <summary>Puts <see cref="RedactedQueryValue" /> in place of the value of each presigned-URL and SAS signature parameter and each OAuth or API-key credential parameter (ADR-1593), keeping every key and every other byte.</summary>
+    /// <summary>Puts <see cref="RedactedQueryValue" /> in place of the value of each presigned-URL and SAS signature parameter and each OAuth or API-key credential parameter (ADR-1595), keeping every key and every other byte.</summary>
     private static string RedactedQuery(string url)
     {
         var queryStart = url.IndexOf('?');

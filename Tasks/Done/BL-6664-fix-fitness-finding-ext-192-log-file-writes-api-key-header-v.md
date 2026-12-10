@@ -49,7 +49,7 @@ The `touches` above are the review's "Likely location" files (checked to exist) 
 ## Notes
 
 - Cause: `HttpExchangeLog` hid only `Authorization`, `Proxy-Authorization`, `Cookie` and `Set-Cookie`, so any other credential header (`X-Api-Key`, `Ocp-Apim-Subscription-Key`, `X-Auth-Token`) was logged verbatim; `OtlpHttpClientSpan` redacted only signature query keys.
-- Fix (ADR-1593): request headers are logged with their value only when on a known-safe list (Host, User-Agent, Accept family, framing, conditional, connection and URL headers); every other request header is `Name: (value not logged)`. Response headers additionally hide any name holding a credential word (key, token, secret, password, credential, session, signature, authorization, cookie). `SignatureQueryKeys` renamed `CredentialQueryKeys` and given `access_token`, `refresh_token`, `id_token`, `client_secret`, `api_key`, `apikey`, `password`. ADR-1134 points to ADR-1593.
+- Fix (ADR-1595): request headers are logged with their value only when on a known-safe list (Host, User-Agent, Accept family, framing, conditional, connection and URL headers); every other request header is `Name: (value not logged)`. Response headers additionally hide any name holding a credential word (key, token, secret, password, credential, session, signature, authorization, cookie). `SignatureQueryKeys` renamed `CredentialQueryKeys` and given `access_token`, `refresh_token`, `id_token`, `client_secret`, `api_key`, `apikey`, `password`. ADR-1134 points to ADR-1595.
 - Tests: `FitnessExt192Tests` in `Curl.Original.Protocol.Http.UnitTests` (the finding's headers, safe vs unknown request headers, credential-named response headers) and in `Curl.Extension.OpenTelemetry.UnitTests` (the finding's URL, each new key, a non-credential key). Both projects green (3121 and 93 passed).
 - The 0644 mode of the log file on Linux is not in the acceptance check and is left as is.
 
@@ -57,4 +57,4 @@ The `touches` above are the review's "Likely location" files (checked to exist) 
 
 - 2026-12-10: Created.
 - 2026-12-10: Backlog -> Doing. Criteria at claim: 1466b295 5c135956 06ae493a efc6e1b7.
-- 2026-12-10: Doing -> Done. Request headers off the known-safe list and credential-named reply headers log (value not logged); url.full redacts OAuth and API-key query values (ADR-1593)
+- 2026-12-10: Doing -> Done. Request headers off the known-safe list and credential-named reply headers log (value not logged); url.full redacts OAuth and API-key query values (ADR-1595)
