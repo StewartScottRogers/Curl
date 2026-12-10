@@ -13,6 +13,7 @@ public sealed class SslStreamTlsProviderSetupFailureVerifyResultTests
 {
     [TestMethod]
     [DataRow(CurlExitCode.SslCrlBadfile)]
+    [DataRow(CurlExitCode.SslCacertBadfile)]
     [DataRow(CurlExitCode.SslCipher)]
     [DataRow(CurlExitCode.SslCertProblem)]
     [DataRow(CurlExitCode.BadFunctionArgument)]
@@ -51,7 +52,7 @@ public sealed class SslStreamTlsProviderSetupFailureVerifyResultTests
     {
         var events = new RecordingTransferEvents();
 
-        SslStreamTlsProvider.ReportTlsSetupFailure(events, CurlExitCode.SslCacertBadfile, isProxy: false, matchesSchannelBuild: false);
+        SslStreamTlsProvider.ReportTlsSetupFailure(events, CurlExitCode.PeerFailedVerification, isProxy: false, matchesSchannelBuild: false);
 
         Assert.IsEmpty(events.VerifyResults);
     }

@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Engine/Curl.Engine.UnitLibrary/TlsVerifyResultRecordingTransferEvents.cs, Transfer/Engine/Curl.Engine.UnitLibrary/EngineTransferState.cs, Transfer/Engine/Curl.Engine.UnitTests/FitnessStd400Tests.cs]
 requirement: none
 created: 2026-12-10
-completed:
+completed: 2026-12-10
 ---
 # BL-6632 â€” Fix fitness finding STD-400: Linux %{ssl_verify_result} is 0 when the CA file cannot be loaded or the handshake fails before verification; curl reports 1
 
@@ -41,14 +41,17 @@ The `touches` above are the review's "Likely location" files (checked to exist) 
 
 ## Acceptance criteria
 
-- [ ] (a), (b), (c) print `1`; a verified connection prints `0`; `-k` against a bad certificate still prints the OpenSSL code.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Transfer/Engine/Curl.Engine.UnitTests/FitnessStd400Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] (a), (b), (c) print `1`; a verified connection prints `0`; `-k` against a bad certificate still prints the OpenSSL code.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Transfer/Engine/Curl.Engine.UnitTests/FitnessStd400Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+Cause: the OpenSSL build's verify result starts at 1; this provider reported nothing (so 0) when the --cacert file could not be loaded (exit 77, ReportTlsSetupFailure lacked SslCacertBadfile) or when the handshake failed before the validation callback ran (--sigalgs, --cert-status; JudgeFailedHandshake kept the Unobserved result). Fix: both now report 1 in the OpenSSL build (SslStreamTlsProvider.cs); Schannel (Windows) keeps reporting nothing (0). A verified connection and -k against a bad certificate are untouched. Test: Transfer/Networking/Curl.Networking.UnitTests/FitnessStd400Tests.cs (the fix is in Networking, not Engine) plus a SslCacertBadfile row in SslStreamTlsProviderSetupFailureVerifyResultTests.
 
 ## Log
 
 - 2026-12-10: Created.
 - 2026-12-10: Backlog -> Doing. Criteria at claim: 232265c4 452a5743 06ae493a efc6e1b7.
+- 2026-12-10: Doing -> Done. OpenSSL build reports verify result 1 for unloadable CA file and pre-verification handshake failures

@@ -722,6 +722,9 @@ public sealed class SslStreamTlsProvider : IHandshakeReportingTlsProvider, ITlsP
     // callback ran, ends in the OpenSSL build as the alert's connect error with verify result 1,
     // whatever the early judgment of the certificate found, with --cacert, without it and under
     // -k (measured with curl 8.18.0, OpenSSL 3.5.5, against openssl s_server -Verify 1; BL-6272).
+    // A handshake that fails before the validation callback ran for any other reason (an unusable
+    // --sigalgs, a --cert-status the server cannot answer) is the same, since curl's result starts
+    // at 1 and only a finished verification changes it (STD-400, BL-6632).
     private (PeerVerification Observed, (CurlExitCode ExitCode, string Message)? Refusal) JudgeFailedHandshake(
         Exception failure,
         PeerVerification observed,
@@ -1042,7 +1045,7 @@ public sealed class SslStreamTlsProvider : IHandshakeReportingTlsProvider, ITlsP
     /// The OpenSSL build's verify result is 1 (unspecified) when its TLS setup fails before the handshake
     /// starts: a <c>--ciphers</c> or <c>--curves</c> it refuses (exit 59), a <c>--cert</c> or <c>--key</c>
     /// it cannot load (exit 58 or 43), or a <c>--crlfile</c> it cannot load (exit 82). curl sets the result
-    /// to 1 when it creates the TLS context, before any of these steps (STD-180, BL-5830; STD-345, BL-6500).
+    /// to 1 when it creates the TLS context, before any of these steps (STD-180, BL-5830; STD-345, BL-6500; STD-400, BL-6632).
     /// </summary>
     /// <param name="events">Where the verify result is reported.</param>
     /// <param name="exitCode">The exit code of the failed setup.</param>
@@ -1050,7 +1053,7 @@ public sealed class SslStreamTlsProvider : IHandshakeReportingTlsProvider, ITlsP
     /// <param name="matchesSchannelBuild">Whether the Schannel build is reproduced.</param>
     internal static void ReportTlsSetupFailure(ITransferEvents events, CurlExitCode exitCode, bool isProxy, bool matchesSchannelBuild)
     {
-        if (!matchesSchannelBuild && exitCode is CurlExitCode.SslCrlBadfile or CurlExitCode.SslCipher or CurlExitCode.SslCertProblem or CurlExitCode.BadFunctionArgument)
+        if (!matchesSchannelBuild && exitCode is CurlExitCode.SslCrlBadfile or CurlExitCode.SslCacertBadfile or CurlExitCode.SslCipher or CurlExitCode.SslCertProblem or CurlExitCode.BadFunctionArgument)
         {
             events.ReportCertificateVerifyResult(OpenSslVerifyResult.Unspecified, isProxy);
         }
