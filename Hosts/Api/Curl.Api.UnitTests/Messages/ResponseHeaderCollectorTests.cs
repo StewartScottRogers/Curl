@@ -46,6 +46,17 @@ public sealed class ResponseHeaderCollectorTests
     }
 
     [TestMethod]
+    public void Take_RtspStatusLine_GivesStatusCodeAndReasonAndKeepsItOutOfTheHeaders()
+    {
+        ResponseHeaderCollector collector = Collect("RTSP/1.0 200 OK\r\n", "CSeq: 1\r\n", "\r\n");
+
+        Assert.AreEqual(200, collector.StatusCode);
+        Assert.AreEqual("OK", collector.ReasonPhrase);
+        Assert.AreEqual(0L, collector.HttpVersion);
+        CollectionAssert.AreEqual(new KeyValuePair<string, string>[] { new("CSeq", "1") }, collector.Headers.ToArray());
+    }
+
+    [TestMethod]
     public void Take_NoStatusLine_LeavesStatusCodeAndVersionZero()
     {
         ResponseHeaderCollector collector = Collect("X-A: 1\r\n");

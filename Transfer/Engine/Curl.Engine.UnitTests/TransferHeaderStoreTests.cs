@@ -101,6 +101,16 @@ public sealed class TransferHeaderStoreTests
     }
 
     [TestMethod]
+    public void RecordLine_RtspStatusLine_SetsTheResponseCodeAndIsNotAStoredHeader()
+    {
+        TransferHeaderStore store = StoreOf("RTSP/1.0 454 Session Not Found", "CSeq: 3", string.Empty);
+
+        Assert.AreEqual(454L, store.ResponseCode);
+        Assert.AreEqual(0L, store.HttpVersion);
+        Assert.AreEqual(1, Walk(store, CurlHeaderOrigin.Header, Last).Count);
+    }
+
+    [TestMethod]
     public void RecordLine_TwoResponses_NumbersEachRequestAndLastRequestIsTheSecond()
     {
         TransferHeaderStore store = StoreOf(

@@ -81,11 +81,15 @@ internal sealed class TransferHeaderStore : ITransferHeaders
     /// <summary>Marks the next status line as a CONNECT reply's, whose headers are <see cref="CurlHeaderOrigin.Connect" />.</summary>
     internal void MarkConnectReplyHead() => nextHeadIsConnectReply = true;
 
+    /// <summary>Whether <paramref name="line" /> is a status line: an HTTP one, or an RTSP one (<c>RTSP/1.0 200 OK</c>).</summary>
+    private static bool IsStatusLine(string line) =>
+        line.StartsWith("HTTP/", StringComparison.Ordinal) || line.StartsWith("RTSP/", StringComparison.Ordinal);
+
     /// <summary>Records one header line as <see cref="TransferHeaderStore" /> describes.</summary>
     /// <param name="line">The line, without its line ending.</param>
     internal void RecordLine(string line)
     {
-        if (line.StartsWith("HTTP/", StringComparison.Ordinal))
+        if (IsStatusLine(line))
         {
             StartHead(line);
         }
