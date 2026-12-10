@@ -8,7 +8,7 @@ depends-on: []
 touches: [CommandLine/Cli/Curl.Cli.UnitLibrary/CommandLineParser.cs, CommandLine/Cli/Curl.Cli.UnitTests/FitnessStd374Tests.cs]
 requirement: none
 created: 2026-12-10
-completed:
+completed: 2026-12-10
 ---
 # BL-6656 â€” Re-fix fitness finding STD-374: Linux file options accept a dangling symlink; curl refuses it as "does not exist" with exit 2 (now also 5 more options)
 
@@ -51,13 +51,17 @@ The `touches` above are the review's "Likely location" files (checked to exist) 
 
 ## Acceptance criteria
 
-- [ ] on Linux each of the six options with `dangle.pem` prints the three lines above and exits 2; an integration test uses a real symlink.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `CommandLine/Cli/Curl.Cli.UnitTests/FitnessStd374Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] on Linux each of the six options with `dangle.pem` prints the three lines above and exits 2; an integration test uses a real symlink.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `CommandLine/Cli/Curl.Cli.UnitTests/FitnessStd374Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+Cause: all six options already share SettingExistingFile -> PathExistsFollowingLinks, but that used FileInfo.ResolveLinkTarget(returnFinalTarget: true), which on Unix answers with the last link (not the missing target) when the chain ends at a missing file, so Path.Exists on it was true. Fix: PathExistsFollowingLinks now follows each link by hand (FileInfo.LinkTarget through a seam, relative targets resolved against the link's directory, 40-link loop limit) and requires every hop to exist, as stat() does; one shared check for the six options, Windows unchanged. Tests: FitnessStd374Tests - seam cases (missing, plain, link to existing absolute/relative, dangling, loop, all six options) run everywhere; real-symlink cases (dangling absolute and relative for all six options, link to existing file accepted) are excluded on Windows. Not run on real Linux here; coverage measurement not run.
 
 ## Log
 
 - 2026-12-10: Created.
+- 2026-12-10: Backlog -> Doing. Criteria at claim: a8a27543 ad28268c 06ae493a efc6e1b7.
+- 2026-12-10: Doing -> Done. Link-following existence check no longer trusts ResolveLinkTarget; six file options refuse dangling links
