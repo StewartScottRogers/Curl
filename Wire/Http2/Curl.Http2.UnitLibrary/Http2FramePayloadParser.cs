@@ -165,7 +165,10 @@ public static class Http2FramePayloadParser
         ArgumentNullException.ThrowIfNull(frame);
         if (frame.StreamId != 0)
         {
-            throw new Http2ProtocolException(Http2ErrorCode.ProtocolError, $"{frame.Type} frame on stream {frame.StreamId}");
+            throw new Http2ProtocolException(Http2ErrorCode.ProtocolError, $"{frame.Type} frame on stream {frame.StreamId}")
+            {
+                InvalidFrame = frame,
+            };
         }
     }
 

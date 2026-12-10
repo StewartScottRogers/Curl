@@ -287,6 +287,16 @@ internal static class HttpTransferMessages
         Http2InvalidFrameReceived(streamId, frame, -505, "Protocol error");
 
     /// <summary>
+    /// Formats the same line for a WINDOW_UPDATE that grows a stream's send window past 2^31 - 1:
+    /// <c>error -524: Flow control error</c> (STD-423).
+    /// </summary>
+    /// <param name="streamId">The stream.</param>
+    /// <param name="frame">The frame as <see cref="Http2FrameTrace.Describe" /> prints it.</param>
+    /// <returns>The message.</returns>
+    internal static string Http2FlowControlErrorFrameReceived(int streamId, string frame) =>
+        Http2InvalidFrameReceived(streamId, frame, -524, "Flow control error");
+
+    /// <summary>
     /// Formats the same line for a header field nghttp2 rejects, which curl prints after the
     /// field's own <c>Invalid HTTP header field was received</c> line: <c>error -531</c> (BL-6493).
     /// </summary>

@@ -8,7 +8,7 @@ depends-on: []
 touches: [Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary/Http2StreamConnection.cs, Original/Protocols/Http/Curl.Original.Protocol.Http.UnitTests/FitnessStd423Tests.cs]
 requirement: none
 created: 2026-12-10
-completed:
+completed: 2026-12-10
 ---
 # BL-6647 â€” Fix fitness finding STD-423: HTTP/2 WINDOW_UPDATE overflow, PING on a stream, or SETTINGS on a stream exit 16; curl exits 92 with its invalid-frame line
 
@@ -38,14 +38,23 @@ The `touches` above are the review's "Likely location" files (checked to exist) 
 
 ## Acceptance criteria
 
-- [ ] each repro prints the matching curl line and exits 92.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Original/Protocols/Http/Curl.Original.Protocol.Http.UnitTests/FitnessStd423Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] each repro prints the matching curl line and exits 92.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Original/Protocols/Http/Curl.Original.Protocol.Http.UnitTests/FitnessStd423Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+Cause: Http2Connection raised a stream WINDOW_UPDATE overflow, a PING on a stream and a SETTINGS on a stream without naming the frame, so Http2StreamConnection.ConnectionErrorOf reported exit 16 (nghttp2 shuts down connection).
+
+Fix: those three Http2ProtocolExceptions now carry InvalidFrame (RequireConnection in Http2FramePayloadParser; the overflow in Http2Connection.ReceiveWindowUpdate, stream 0 excepted). ConnectionErrorOf maps an invalid frame to exit 92 with the received-invalid-frame line: error -524 Flow control error for FlowControlError (new HttpTransferMessages.Http2FlowControlErrorFrameReceived), -505 Protocol error otherwise, the PUSH_PROMISE arm now matches on frame type.
+
+Test: FitnessStd423Tests (Http) for the three lines; Std423Tests (Http2) for InvalidFrame. Http (3154) and Http2 (391) fast tests green.
+
+Not verified: no live run against the review mock or real curl 8.23.0; texts are the finding's; coverage not measured with Measure-CodeQuality.
 
 ## Log
 
 - 2026-12-10: Created.
 - 2026-12-10: Backlog -> Doing. Criteria at claim: 2c58eb4a b2534338 06ae493a efc6e1b7.
+- 2026-12-10: Doing -> Done. HTTP/2 stream WINDOW_UPDATE overflow, PING and SETTINGS on a stream exit 92 with curl's invalid-frame line

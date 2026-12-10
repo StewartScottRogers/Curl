@@ -891,7 +891,10 @@ public sealed class Http2Connection
         var window = frame.StreamId == 0 ? ConnectionSendWindow : FindSendWindow(frame.StreamId);
         if (window is not null && !window.TryAdjust(increment))
         {
-            throw FlowControlError($"WINDOW_UPDATE grew stream {frame.StreamId}'s window past 2^31 - 1");
+            throw new Http2ProtocolException(Http2ErrorCode.FlowControlError, $"WINDOW_UPDATE grew stream {frame.StreamId}'s window past 2^31 - 1")
+            {
+                InvalidFrame = frame.StreamId == 0 ? null : frame,
+            };
         }
     }
 
