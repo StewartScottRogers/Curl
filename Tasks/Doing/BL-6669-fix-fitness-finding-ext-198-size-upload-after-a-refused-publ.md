@@ -5,7 +5,7 @@ priority: Low
 assignee: Claude
 pipeline: feature
 depends-on: []
-touches: []
+touches: [Extended/Protocols/Nats/Curl.Extended.Protocol.Nats.UnitLibrary/NatsSession.cs, Extended/Protocols/Nats/Curl.Extended.Protocol.Nats.UnitLibrary/NatsProtocolHandler.cs, Extended/Protocols/Nats/Curl.Extended.Protocol.Nats.UnitTests/NatsRefusedPublishUploadSizeTests.cs, Extended/Protocols/Amqp0/Curl.Extended.Protocol.Amqp0.UnitLibrary/Client, Extended/Protocols/Amqp0/Curl.Extended.Protocol.Amqp0.UnitTests/Client/Amqp0RefusedPublishUploadSizeTests.cs, Extended/Protocols/Amqp1/Curl.Extended.Protocol.Amqp1.UnitLibrary/Client, Extended/Protocols/Amqp1/Curl.Extended.Protocol.Amqp1.UnitTests/Client/Amqp1RefusedPublishUploadSizeTests.cs]
 requirement: none
 created: 2026-12-10
 completed:
@@ -48,3 +48,4 @@ The review named no file that exists, so `touches` is empty; set it once the cau
 ## Log
 
 - 2026-12-10: Created.
+- 2026-12-10: Backlog -> Doing. Criteria at claim: c54e873d 7a2e9792 06ae493a efc6e1b7.
