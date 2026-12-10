@@ -83,6 +83,35 @@ internal sealed class Pop3ControlChannel(
     /// </summary>
     public CancellationToken CancellationToken { get; set; } = cancellationToken;
 
+    /// <summary>Gets or sets the clock that times the wait for the end-of-session reply.</summary>
+    public TimeProvider TimeProvider { get; init; } = TimeProvider.System;
+
+    /// <summary>How long the wait for the end-of-session reply lasts: curl's disconnect waits about one second (STD-411).</summary>
+    private static readonly TimeSpan ShutdownReplyTimeout = TimeSpan.FromSeconds(1);
+
+    /// <summary>
+    /// Runs <paramref name="exchange" /> with a one-second limit on every send and read, restoring the transfer's token after;
+    /// a reply that never comes, or a <c>-m</c> that has run out, ends the wait and never replaces the transfer's own result (STD-411).
+    /// </summary>
+    public async ValueTask RunShutdownBoundedAsync(Func<ValueTask> exchange)
+    {
+        CancellationToken transferToken = CancellationToken;
+        using var limit = new CancellationTokenSource(ShutdownReplyTimeout, TimeProvider);
+        using var linked = CancellationTokenSource.CreateLinkedTokenSource(transferToken, limit.Token);
+        CancellationToken = linked.Token;
+        try
+        {
+            await exchange().ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        finally
+        {
+            CancellationToken = transferToken;
+        }
+    }
+
     private bool recordsColonLines = true;
 
     /// <summary>

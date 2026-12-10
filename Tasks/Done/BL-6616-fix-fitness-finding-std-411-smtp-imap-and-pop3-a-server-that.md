@@ -8,7 +8,7 @@ depends-on: []
 touches: [Original/Protocols/Smtp/Curl.Original.Protocol.Smtp.UnitLibrary/SmtpKeptConnection.cs, Original/Protocols/Smtp/Curl.Original.Protocol.Smtp.UnitLibrary/SmtpControlChannel.cs, Original/Protocols/Imap/Curl.Original.Protocol.Imap.UnitLibrary/ImapSession.cs, Original/Protocols/Pop3/Curl.Original.Protocol.Pop3.UnitLibrary/Pop3Session.cs, Original/Protocols/Smtp/Curl.Original.Protocol.Smtp.UnitTests/FitnessStd411Tests.cs]
 requirement: none
 created: 2026-12-10
-completed:
+completed: 2026-12-10
 ---
 # BL-6616 â€” Fix fitness finding STD-411: SMTP, IMAP and POP3: a server that never answers QUIT or LOGOUT makes the port wait 120 s past -m, and on failure the real exit code is replaced by 28
 
@@ -41,14 +41,19 @@ The `touches` above are the review's "Likely location" files (checked to exist) 
 
 ## Acceptance criteria
 
-- [ ] the success repro exits 0 within 2 s; the failure repro prints `curl: (55) RCPT failed: 550` and exits 55 within 2 s with and without `-m 10`; the IMAP and POP3 variants exit 0, 67, 78, 21, 25, 8 within 2 s.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Original/Protocols/Smtp/Curl.Original.Protocol.Smtp.UnitTests/FitnessStd411Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] the success repro exits 0 within 2 s; the failure repro prints `curl: (55) RCPT failed: 550` and exits 55 within 2 s with and without `-m 10`; the IMAP and POP3 variants exit 0, 67, 78, 21, 25, 8 within 2 s.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Original/Protocols/Smtp/Curl.Original.Protocol.Smtp.UnitTests/FitnessStd411Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+Cause: the kept connection's shutdown waited 120 s for QUIT/LOGOUT (SmtpKeptConnection, ImapKeptConnection, Pop3KeptConnection), and the failure path's QUIT/LOGOUT read ran on the transfer's own token, so -m cancelled it and the cancellation replaced the real exit code with 28.
+Fix: the wait is one second (curl's disconnect wait); SmtpControlChannel.QuitAsync and the IMAP/POP3 channels' RunShutdownBoundedAsync run QUIT/LOGOUT under a one-second TimeProvider limit linked to the transfer token and swallow the cancellation, restoring the token after, so the transfer's result stands.
+Test: FitnessStd411Tests in each of the Smtp, Imap and Pop3 UnitTests projects (never-answering server, immediate-expiry clock, success, failure and kept-connection shutdown).
 
 ## Log
 
 - 2026-12-10: Created.
 - 2026-12-10: Backlog -> Doing. Criteria at claim: 1f896949 b4d5ec26 06ae493a efc6e1b7.
+- 2026-12-10: Doing -> Done. QUIT/LOGOUT wait bounded to 1 s and never replaces the transfer result

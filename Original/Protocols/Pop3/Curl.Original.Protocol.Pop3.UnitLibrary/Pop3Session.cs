@@ -415,6 +415,11 @@ internal sealed class Pop3Session(
     private async ValueTask QuitAsync()
     {
         channel.StopReporting();
+        await channel.RunShutdownBoundedAsync(ExchangeQuitAsync).ConfigureAwait(false);
+    }
+
+    private async ValueTask ExchangeQuitAsync()
+    {
         try
         {
             await channel.SendAsync("QUIT").ConfigureAwait(false);

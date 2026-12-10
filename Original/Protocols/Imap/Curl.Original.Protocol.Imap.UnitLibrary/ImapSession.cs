@@ -945,6 +945,11 @@ internal sealed class ImapSession(
     private async ValueTask LogoutAsync()
     {
         channel.StopReporting();
+        await channel.RunShutdownBoundedAsync(ExchangeLogoutAsync).ConfigureAwait(false);
+    }
+
+    private async ValueTask ExchangeLogoutAsync()
+    {
         await channel.SendCommandAsync("LOGOUT").ConfigureAwait(false);
         try
         {

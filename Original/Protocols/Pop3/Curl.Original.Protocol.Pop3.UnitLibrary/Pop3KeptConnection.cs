@@ -18,8 +18,8 @@ namespace Curl.Original.Protocol.Pop3;
 /// </remarks>
 internal sealed class Pop3KeptConnection(IConnection connection, string loginKey, TimeProvider timeProvider) : IConnectionSession
 {
-    /// <summary>How long the wait for <c>QUIT</c>'s reply lasts: curl's 120-second pingpong response timeout.</summary>
-    private static readonly TimeSpan QuitReplyTimeout = TimeSpan.FromSeconds(120);
+    /// <summary>How long the wait for <c>QUIT</c>'s reply lasts: curl's disconnect waits about one second (STD-411).</summary>
+    private static readonly TimeSpan QuitReplyTimeout = TimeSpan.FromSeconds(1);
 
     /// <summary>The most bytes read while waiting for <c>QUIT</c>'s reply line.</summary>
     private const int MaxQuitReplyBytes = 64 * 1024;
@@ -87,7 +87,7 @@ internal sealed class Pop3KeptConnection(IConnection connection, string loginKey
     }
 
     /// <summary>
-    /// Sends <c>QUIT</c> and waits up to 120 seconds for its reply line, ignoring whatever goes
+    /// Sends <c>QUIT</c> and waits up to one second for its reply line, ignoring whatever goes
     /// wrong, when <see cref="QuitsOnShutDown" /> is set; otherwise does nothing.
     /// </summary>
     /// <param name="cancellationToken">Cancels the wait.</param>

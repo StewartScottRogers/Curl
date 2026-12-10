@@ -21,8 +21,8 @@ namespace Curl.Original.Protocol.Imap;
 /// </remarks>
 internal sealed class ImapKeptConnection(IConnection connection, string loginKey, char tagLetter, TimeProvider timeProvider) : IConnectionSession
 {
-    /// <summary>How long the wait for <c>LOGOUT</c>'s reply lasts: curl's 120-second pingpong response timeout.</summary>
-    private static readonly TimeSpan LogoutReplyTimeout = TimeSpan.FromSeconds(120);
+    /// <summary>How long the wait for <c>LOGOUT</c>'s reply lasts: curl's disconnect waits about one second (STD-411).</summary>
+    private static readonly TimeSpan LogoutReplyTimeout = TimeSpan.FromSeconds(1);
 
     /// <summary>The most bytes read while waiting for <c>LOGOUT</c>'s tagged reply.</summary>
     private const int MaxLogoutReplyBytes = 64 * 1024;
@@ -86,7 +86,7 @@ internal sealed class ImapKeptConnection(IConnection connection, string loginKey
     }
 
     /// <summary>
-    /// Sends <c>LOGOUT</c> with the next tag and waits up to 120 seconds for its tagged reply,
+    /// Sends <c>LOGOUT</c> with the next tag and waits up to one second for its tagged reply,
     /// ignoring whatever goes wrong, when <see cref="LogsOutOnShutDown" /> is set; otherwise
     /// does nothing.
     /// </summary>
