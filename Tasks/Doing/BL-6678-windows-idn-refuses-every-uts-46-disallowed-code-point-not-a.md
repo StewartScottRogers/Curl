@@ -32,3 +32,4 @@ BL-6635 (fitness finding STD-405, review 2026-12-10T1200, ADR-1607) made the Win
 ## Log
 
 - 2026-12-10: Created.
+- 2026-12-10: Backlog -> Doing. Criteria at claim: 128c3636 6aeca87d 69299baa ac2f57ed.
