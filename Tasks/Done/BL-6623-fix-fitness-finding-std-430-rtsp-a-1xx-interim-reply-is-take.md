@@ -8,7 +8,7 @@ depends-on: []
 touches: [Original/Protocols/Rtsp/Curl.Original.Protocol.Rtsp.UnitLibrary/RtspProtocolHandler.cs, Original/Protocols/Rtsp/Curl.Original.Protocol.Rtsp.UnitTests/FitnessStd430Tests.cs]
 requirement: none
 created: 2026-12-10
-completed:
+completed: 2026-12-10
 ---
 # BL-6623 â€” Fix fitness finding STD-430: RTSP: a 1xx interim reply is taken as the final reply, so the real status and body are lost (exit 0)
 
@@ -38,14 +38,17 @@ The `touches` above are the review's "Likely location" files (checked to exist) 
 
 ## Acceptance criteria
 
-- [ ] the repro prints `hello[0 200 5]`; with `-i` the output has `RTSP/1.0 100 Continue` and `RTSP/1.0 200 OK` before the body.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Original/Protocols/Rtsp/Curl.Original.Protocol.Rtsp.UnitTests/FitnessStd430Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] the repro prints `hello[0 200 5]`; with `-i` the output has `RTSP/1.0 100 Continue` and `RTSP/1.0 200 OK` before the body.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482): `Original/Protocols/Rtsp/Curl.Original.Protocol.Rtsp.UnitTests/FitnessStd430Tests.cs` (the class may be named for the test file; it must not need `TestCategory=Integration`).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+Cause: RtspReplyReader.ReadHeadAsync returned the first head, so a 1xx interim reply was taken as final. Fix: ReadHeadAsync now loops over ReadOneHeadAsync; a 1xx head is shown (header output, -v), its leftover bytes are carried and the next head is read, with %{size_header} summing every head; a close after the interim reply keeps the interim status (as before). Test: FitnessStd430Tests.
 
 ## Log
 
 - 2026-12-10: Created.
 - 2026-12-10: Backlog -> Doing. Criteria at claim: 85cda2e4 9d38d352 06ae493a efc6e1b7.
+- 2026-12-10: Doing -> Done. RTSP reader skips 1xx interim heads; FitnessStd430Tests
