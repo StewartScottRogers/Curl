@@ -5,7 +5,7 @@ priority: Low
 assignee: Claude
 pipeline: feature
 depends-on: []
-touches: []
+touches: [Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary/HttpProtocolHandler.AttemptFailures.cs, Original/Protocols/Http/Curl.Original.Protocol.Http.UnitTests/FitnessStd399Tests.cs]
 requirement: none
 created: 2026-12-10
 completed:
@@ -47,3 +47,4 @@ The review named no file that exists, so `touches` is empty; set it once the cau
 ## Log
 
 - 2026-12-10: Created.
+- 2026-12-10: Backlog -> Doing. Criteria at claim: d5a502ea 7a2e9792 06ae493a efc6e1b7.
