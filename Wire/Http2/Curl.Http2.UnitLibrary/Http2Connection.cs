@@ -752,7 +752,11 @@ public sealed class Http2Connection
     {
         if (frame.Type != Http2FrameType.Continuation || frame.StreamId != pending.StreamId)
         {
-            throw ProtocolError($"{frame.Type} on stream {frame.StreamId} interrupted stream {pending.StreamId}'s header block");
+            throw new Http2ProtocolException(Http2ErrorCode.ProtocolError, $"{frame.Type} on stream {frame.StreamId} interrupted stream {pending.StreamId}'s header block")
+            {
+                UnfinishedHeaderBlock = pending.Fragments.WrittenMemory.ToArray(),
+                UnfinishedHeaderBlockStreamId = pending.StreamId,
+            };
         }
 
         if (++pending.ContinuationFrameCount > MaximumContinuationFrames)
