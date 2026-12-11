@@ -31,4 +31,11 @@ internal interface IHttpStreamConnection : IConnection
     /// <param name="cancellationToken">Cancels the reads.</param>
     /// <returns>A task that completes when the stream has ended.</returns>
     ValueTask ReadToEndAsync(CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Takes the count of body bytes the last write did not send because the server ended the upload (HTTP/3 STOP_SENDING,
+    /// an HTTP/2 response that ended the stream), so the body writer does not count them as sent.
+    /// </summary>
+    /// <returns>The bytes not sent, 0 when the write went out whole.</returns>
+    long TakeBodyBytesNotSent();
 }

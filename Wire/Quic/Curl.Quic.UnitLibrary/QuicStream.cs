@@ -65,6 +65,9 @@ public sealed class QuicStream
     /// <summary>Gets a value indicating whether the application has read any byte of the stream.</summary>
     internal bool HasBeenRead => receiveCredit is { Consumed: > 0 };
 
+    /// <summary>Gets a value indicating whether the application has written any byte to the stream, sent yet or waiting for flow control.</summary>
+    internal bool HasBeenWritten => SentOffset + (ulong)UnsentLength > 0;
+
     /// <summary>Gets the application error code of the peer's RESET_STREAM, or <see langword="null" /> while the peer has not reset the stream.</summary>
     public ulong? PeerResetErrorCode { get; private set; }
 

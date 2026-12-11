@@ -677,6 +677,25 @@ public sealed class QuicConnectionTests
 
     [TestMethod]
     [Timeout(QuicTest.HangTimeoutMilliseconds, CooperativeCancellation = true)]
+    public async Task ReadAsync_ServerClosesTheConnectionAfterTheRequestWasWrittenAndBeforeAnyDataArrived_FailsWithDraining()
+    {
+        (QuicConnection connection, QuicTestLiveChannel channel, _) = await ConnectAsync();
+        await using (connection)
+        {
+            IMultiplexedStream stream = await connection.OpenBidirectionalStreamAsync(TestContext.CancellationToken);
+            await stream.WriteAsync("request"u8.ToArray(), endStream: false, TestContext.CancellationToken);
+            Task<IMultiplexedStream> accept = connection.AcceptUnidirectionalStreamAsync(TestContext.CancellationToken).AsTask();
+            channel.FromServer(new QuicConnectionCloseFrame((ulong)QuicTransportErrorCode.InternalError, 0, ReadOnlyMemory<byte>.Empty));
+            await Assert.ThrowsExactlyAsync<MultiplexedConnectionFailedException>(() => accept);
+
+            MultiplexedConnectionFailedException error = await Assert.ThrowsExactlyAsync<MultiplexedConnectionFailedException>(async () => await stream.ReadAsync(new byte[10], TestContext.CancellationToken));
+            Diagnostics.Assert("message", "ngtcp2_conn_writev_stream returned error: ERR_DRAINING", error.Message);
+            Assert.AreEqual("ngtcp2_conn_writev_stream returned error: ERR_DRAINING", error.Message);
+        }
+    }
+
+    [TestMethod]
+    [Timeout(QuicTest.HangTimeoutMilliseconds, CooperativeCancellation = true)]
     public async Task ReadAsync_DatagramChannelFailsAfterDataWasRead_FailsWithTheChannelFailureNotDraining()
     {
         (QuicConnection connection, QuicTestLiveChannel channel, _) = await ConnectAsync();

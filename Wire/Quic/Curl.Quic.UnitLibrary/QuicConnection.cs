@@ -207,7 +207,7 @@ public sealed class QuicConnection : IMultiplexedConnection, IDatagramCarryingCo
     /// Reads <paramref name="stream" /> through <paramref name="attempt" /> like <see cref="WaitForAsync{T}" />, except that
     /// what the stream received before the connection failed is still delivered, as curl delivers it before it reports the loss;
     /// only a read with nothing left to give fails. When the server's CONNECTION_CLOSE ended the connection after the application
-    /// had read from the stream, curl's failure is the ERR_DRAINING of its egress (<see cref="QuicHandshakeFailures.DrainingMessage" />).
+    /// had read from or written to the stream, curl's failure is the ERR_DRAINING of its egress (<see cref="QuicHandshakeFailures.DrainingMessage" />).
     /// </summary>
     internal async ValueTask<T> WaitForReadAsync<T>(QuicStream stream, Func<T?> attempt, CancellationToken cancellationToken)
         where T : struct
@@ -245,9 +245,9 @@ public sealed class QuicConnection : IMultiplexedConnection, IDatagramCarryingCo
         return (result, changed.Task);
     }
 
-    // curl's ERR_DRAINING when the server's CONNECTION_CLOSE ended the connection after the stream was read from, else the failure itself.
+    // curl's ERR_DRAINING when the server's CONNECTION_CLOSE ended the connection after the stream was read from or written to, else the failure itself.
     private MultiplexedConnectionFailedException ReadFailure(QuicStream stream, MultiplexedConnectionFailedException connectionFailure) =>
-        isServerClose && stream.HasBeenRead
+        isServerClose && (stream.HasBeenRead || stream.HasBeenWritten)
             ? new MultiplexedConnectionFailedException(connectionFailure.ExitCode, QuicHandshakeFailures.DrainingMessage)
             : connectionFailure;
 

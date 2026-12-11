@@ -42,7 +42,7 @@ public sealed partial class HttpProtocolHandler
             Events = plan.Context.Events,
             EarlyResponseWatch = responseConnection as HttpContinueWaitConnection,
             EarlyResponseRead = responseConnection as HttpEarlyResponseConnection,
-            ServerStoppableStream = requestStream as Http3StreamConnection,
+            ServerStoppableStream = requestStream as IHttpStreamConnection,
             KeepsSendingOnError = plan.Options.KeepSendingOnError,
             SendBytesPerSecond = plan.Options.SendBytesPerSecond,
             TimeProvider = plan.Context.TimeProvider,

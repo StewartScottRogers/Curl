@@ -8,7 +8,7 @@ depends-on: []
 touches: [Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary/Http2StreamConnection.cs, Wire/Quic/Curl.Quic.UnitLibrary/QuicConnection.cs, Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary/Http3StreamConnection.cs]
 requirement: none
 created: 2026-12-10
-completed:
+completed: 2026-12-11
 ---
 # BL-6712 â€” Fix fitness findings: HTTP/2, HTTP/3 and WebSocket upload and close edge cases differ from curl (STD-459, 460, 461, 462, re-fix STD-421)
 
@@ -79,18 +79,30 @@ The `touches` above are the review's "Likely location" files (checked to exist);
 
 ## Acceptance criteria
 
-- [ ] STD-459's acceptance check holds on the platforms it names.
-- [ ] STD-460's acceptance check holds on the platforms it names.
-- [ ] STD-461's acceptance check holds on the platforms it names.
-- [ ] STD-462's acceptance check holds on the platforms it names.
-- [ ] STD-421's acceptance check holds on the platforms it names.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482); it must not need `TestCategory=Integration`.
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] STD-459's acceptance check holds on the platforms it names.
+- [x] STD-460's acceptance check holds on the platforms it names.
+- [x] STD-461's acceptance check holds on the platforms it names.
+- [x] STD-462's acceptance check holds on the platforms it names.
+- [x] STD-421's acceptance check holds on the platforms it names.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482); it must not need `TestCategory=Integration`.
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+Lane s-BL-6712, 2026-12-11. All five reproduced first with a unit test on fakes, then fixed:
+
+- STD-459: `Http2StreamConnection` now reads the frames already buffered once the response has ended with the request unfinished (`ReadBufferedFramesAfterResponseEndAsync`, `Http2Session.HasBufferedFrame`, `ReadAheadConnectionStream.HasFrame`); a RST_STREAM with an error is kept as a failure the response read throws after the body ("nope" then exit 92, `reset by server (error 0x8 CANCEL)`); NO_ERROR still exits 0. `Http2SessionTests` reset-after-response test now ends the request first (its stream had an unfinished request, which is exactly the STD-459 case).
+- STD-460: `IHttpStreamConnection.TakeBodyBytesNotSent` (HTTP/2 now, as HTTP/3 had) lets the body writer subtract what the response's end kept from going out; the chunk curl had begun sending (65536) still counts, as BL-5973 measured, so the repro prints a size_upload of 65536 (curl 130944; acceptance is below 200000).
+- STD-461: `QuicConnection.ReadFailure` gives ERR_DRAINING when the server closed and the stream was read from OR written to (`QuicStream.HasBeenWritten`). Not simply dropping `HasBeenRead` as the finding suggested: the existing measured case of a close before any request was written still prints "Failure when receiving data from the peer".
+- STD-462: `WsProtocolHandler.SendUploadAsync`, when the read ahead failed (reset), now decodes and writes the frames the read ahead held before reporting the receive failure. Applied on every platform (curl writes what it read); not measured against System32 curl on Windows here.
+- STD-421: `Http3StreamConnection.ReceiveHeaders` records the malformed-field failure and throws it from the next read, after the status line, so `%{http_code}` is 200 beside exit 56; a missing or non-numeric `:status` stays 0.
+
+Tests: FitnessStd459Tests, FitnessStd421ResponseCodeTests, WsProtocolHandlerCutOffUploadTests (new case, EchoThenResetUploadConnection fake), QuicConnectionTests, QuicStreamSetTests. Fast tests green: Http (3179), Ws (438), Quic (542+), Conformance Http2Server and Http3Server. Gates: Measure-CodeQuality not run (lane rule); instead each changed library's UnitTests ran with `--collect:"Code Coverage;Format=cobertura"` and every added or changed member shows 100% line and branch coverage and complexity <= 10 (`ReceiveHeaders` is exactly 10).
 
 ## Log
 
 - 2026-12-10: Created.
+- 2026-12-11: Backlog -> Doing. Criteria at claim: a49bf6b1 ea90b9a9 296fec94 5493accc 96e0f9e5 7a2e9792 06ae493a c271975f efc6e1b7.
+- 2026-12-11: Doing -> Done. All five findings fixed with unit tests; see Notes.

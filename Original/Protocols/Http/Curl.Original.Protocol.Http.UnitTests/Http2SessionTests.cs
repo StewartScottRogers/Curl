@@ -129,6 +129,7 @@ public sealed class Http2SessionTests
         Http2Session session = new(connection);
         Http2StreamConnection first = await StartAsync(session, "/1", bodyLength: null);
         Http2StreamConnection second = await StartAsync(session, "/2");
+        await first.EndRequestAsync(CancellationToken.None);
 
         string firstResponse = await ReadToEndAsync(first);
         string secondResponse = await ReadToEndAsync(second);

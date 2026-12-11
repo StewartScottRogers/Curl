@@ -123,6 +123,20 @@ internal sealed class Http2StreamConnection(Http2Session session, string scheme,
     /// <summary>The failure of a response this client shut the connection down for, thrown once the bytes before it are read.</summary>
     private HttpTransferException? malformedResponseFailure;
 
+    /// <summary>The failure of a RST_STREAM with an error that arrived after the response ended and before the request did, thrown once the response is read (STD-459).</summary>
+    private HttpTransferException? resetAfterResponseEndFailure;
+
+    /// <summary>Body bytes the response's end kept from going out, taken by <see cref="TakeBodyBytesNotSent" />.</summary>
+    private long bodyBytesNotSent;
+
+    /// <inheritdoc />
+    public long TakeBodyBytesNotSent()
+    {
+        long notSent = bodyBytesNotSent;
+        bodyBytesNotSent = 0;
+        return notSent;
+    }
+
     /// <inheritdoc />
     public bool IsSecure => session.Connection.IsSecure;
 
@@ -220,6 +234,7 @@ internal sealed class Http2StreamConnection(Http2Session session, string scheme,
 
             if (isResponseEnded)
             {
+                ThrowResetAfterResponseEnd();
                 return 0;
             }
 
@@ -285,8 +300,17 @@ internal sealed class Http2StreamConnection(Http2Session session, string scheme,
             await ReceiveFrameAsync(framesTaken, cancellationToken).ConfigureAwait(false);
         }
 
+        ThrowResetAfterResponseEnd();
         received.Clear();
         unread = ReadOnlyMemory<byte>.Empty;
+    }
+
+    private void ThrowResetAfterResponseEnd()
+    {
+        if (resetAfterResponseEndFailure is not null)
+        {
+            throw resetAfterResponseEndFailure;
+        }
     }
 
     /// <summary>
@@ -503,10 +527,14 @@ internal sealed class Http2StreamConnection(Http2Session session, string scheme,
 
     /// <summary>
     /// Sends <paramref name="data" />, taking a frame whenever the windows are used up, until it
-    /// has gone, the response's end stops it, or a stopped upload withholds the rest.
+    /// has gone, the response's end stops it, or a stopped upload withholds the rest. What the response's end
+    /// kept from going out is counted as not sent (<see cref="TakeBodyBytesNotSent" />, STD-460), except what
+    /// curl had already read from its source into the chunk it was sending (<see cref="ReadChunkLength" />,
+    /// measured, BL-5973 Notes).
     /// </summary>
     private async ValueTask SendDataWithinWindowsAsync(ReadOnlyMemory<byte> data, CancellationToken cancellationToken)
     {
+        int offered = data.Length;
         while (!data.IsEmpty && !StopsSendingData)
         {
             int framesSeen = framesTaken;
@@ -523,6 +551,22 @@ internal sealed class Http2StreamConnection(Http2Session session, string scheme,
                 await ReceiveFrameAsync(framesSeen, cancellationToken).ConfigureAwait(false);
             }
         }
+
+        CountBodyBytesNotSent(offered, data.Length);
+    }
+
+    /// <summary>The size of the chunks curl reads its upload in, whose first one it counts as uploaded even when the response ends before all of it goes out.</summary>
+    private const int ReadChunkLength = 65536;
+
+    /// <summary>
+    /// Counts what of <paramref name="offered" /> bytes the response's end left unsent (<paramref name="remaining" />), less the
+    /// rest of the <see cref="ReadChunkLength" /> chunk curl had begun sending.
+    /// </summary>
+    private void CountBodyBytesNotSent(int offered, int remaining)
+    {
+        int sent = offered - remaining;
+        int restOfChunk = (ReadChunkLength - (sent % ReadChunkLength)) % ReadChunkLength;
+        bodyBytesNotSent += Math.Max(0, remaining - restOfChunk);
     }
 
     /// <summary>Whether the response's end has stopped the request's DATA.</summary>
@@ -581,12 +625,34 @@ internal sealed class Http2StreamConnection(Http2Session session, string scheme,
             {
                 await TakeNextFrameAsync(cancellationToken).ConfigureAwait(false);
                 await SendWithheldDataAsync(cancellationToken).ConfigureAwait(false);
+                await ReadBufferedFramesAfterResponseEndAsync(cancellationToken).ConfigureAwait(false);
                 framesTaken++;
             }
         }
         finally
         {
             receiving.Release();
+        }
+    }
+
+    /// <summary>
+    /// Reads the frames that already arrived once the response has ended with the request still unfinished, as curl goes on
+    /// reading what is buffered: a RST_STREAM with an error then fails the transfer, once the response is read (exit 92,
+    /// STD-459), where NO_ERROR leaves it whole. It stops at a frame this stream has to take.
+    /// </summary>
+    private async ValueTask ReadBufferedFramesAfterResponseEndAsync(CancellationToken cancellationToken)
+    {
+        while (isResponseEnded && !isRequestEnded && resetAfterResponseEndFailure is null && !HasReceived && session.HasBufferedFrame)
+        {
+            try
+            {
+                await session.ReceiveAsync(this, cancellationToken).ConfigureAwait(false);
+            }
+            catch (Http2StreamResetException reset)
+            {
+                // NO_ERROR is the stream's end, which the response already reached.
+                resetAfterResponseEndFailure = reset.ErrorCode == Http2ErrorCode.NoError ? null : FailureOf(reset);
+            }
         }
     }
 

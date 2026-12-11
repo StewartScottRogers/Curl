@@ -625,7 +625,7 @@ public sealed class WsProtocolHandler(
         {
             await receiver.DeliverAlreadyReceivedAsync(alreadyReceived, writePayload, context.CancellationToken).ConfigureAwait(false);
             trace.Established();
-            await SendUploadAsync(connection, receiving, context, trace, uploaded).ConfigureAwait(false);
+            await SendUploadAsync(connection, receiving, receiver, writePayload, context, trace, uploaded).ConfigureAwait(false);
             await receiver.ReceiveUntilClosedAsync(writePayload, context.CancellationToken).ConfigureAwait(false);
             result = receiver.BytesReceived == 0
                 ? TransferResult.Failure(CurlExitCode.GotNothing, WsUpgradeResponseReader.EmptyReply)
@@ -688,7 +688,7 @@ public sealed class WsProtocolHandler(
     /// counts what it handed to the socket (BL-6680). When the server reset the connection the read ahead failed
     /// too, and curl reports that receive failure (exit 56) rather than the send failure, so this does.
     /// </remarks>
-    private async ValueTask SendUploadAsync(IConnection connection, WsReadAheadConnection receiving, ITransferContext context, WsFrameTrace trace, WsUploadedBytes sent)
+    private async ValueTask SendUploadAsync(IConnection connection, WsReadAheadConnection receiving, WsFrameReceiver receiver, Func<ReadOnlyMemory<byte>, CancellationToken, ValueTask> writePayload, ITransferContext context, WsFrameTrace trace, WsUploadedBytes sent)
     {
         if (context.Upload is not { } upload)
         {
@@ -708,7 +708,7 @@ public sealed class WsProtocolHandler(
 
         if (sendFailure is not null)
         {
-            throw await FailureOfSendAsync(receiving, sendFailure).ConfigureAwait(false);
+            throw await ReceiveFailureAfterDeliveringAsync(receiving, receiver, writePayload, context.CancellationToken).ConfigureAwait(false) ?? sendFailure;
         }
 
         receiving.StopReadingAhead();
@@ -717,11 +717,33 @@ public sealed class WsProtocolHandler(
     }
 
     /// <summary>
-    /// The failure a failed upload send ends the transfer with: the receive failure the read ahead met when the server reset the
-    /// connection, else <paramref name="sendFailure" /> itself.
+    /// When the server reset the connection under the upload, decodes and writes the frames the read ahead read before the
+    /// reset, as curl writes what it read (STD-462), and gives the receive failure the reset ended in, which curl reports
+    /// rather than the send failure; gives <see langword="null" /> when the read ahead did not fail.
     /// </summary>
-    private static async ValueTask<WsTransferException> FailureOfSendAsync(WsReadAheadConnection receiving, WsTransferException sendFailure) =>
-        await receiving.ReadAheadFailedAsync().ConfigureAwait(false) is { } readFailure ? WsIoFailures.ReceiveFailed(readFailure) : sendFailure;
+    private static async ValueTask<WsTransferException?> ReceiveFailureAfterDeliveringAsync(
+        WsReadAheadConnection receiving,
+        WsFrameReceiver receiver,
+        Func<ReadOnlyMemory<byte>, CancellationToken, ValueTask> writePayload,
+        CancellationToken cancellationToken)
+    {
+        WsTransferException? receiveFailure = null;
+        if (await receiving.ReadAheadFailedAsync().ConfigureAwait(false) is not null)
+        {
+            try
+            {
+                await receiver.ReceiveUntilClosedAsync(writePayload, cancellationToken).ConfigureAwait(false);
+            }
+            catch (WsTransferException failure)
+            {
+                receiveFailure = failure;
+            }
+        }
+
+        return receiveFailure;
+    }
+
+
     /// <summary>Sends the upload unframed under <see cref="RawMode" />, otherwise as frames.</summary>
     private ValueTask SendFramedOrRawUploadAsync(IConnection connection, ITransferContext context, Stream upload, WsFrameTrace trace, WsUploadedBytes sent) =>
         RawMode
