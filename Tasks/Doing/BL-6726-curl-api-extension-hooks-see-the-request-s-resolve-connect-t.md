@@ -4,8 +4,8 @@ title: Curl.Api: extension hooks see the request's --resolve, --connect-to, clie
 priority: Normal
 assignee: Claude
 pipeline: feature
-depends-on: [BL-6724]
-touches: [Hosts/Api/Curl.Api/Composition/ExtensionHookActivation.cs, Transfer/Engine/Curl.Engine.UnitLibrary/ManagedCurlEngine.cs]
+depends-on: []
+touches: [Hosts/Api/Curl.Api/Composition/ExtensionHookActivation.cs, Hosts/Api/Curl.Api.UnitTests/Composition/ExtensionHookActivationValuesTests.cs, Transfer/Engine/Curl.Engine.UnitLibrary/ManagedCurlEngine.cs, Transfer/Engine/Curl.Engine.UnitLibrary/LateBoundConnector.cs, Transfer/Engine/Curl.Engine.UnitTests/LateBoundConnectorTests.cs, Transfer/Engine/Curl.Engine.UnitTests/ManagedCurlEngineExtensionTransportTests.cs, Documentation/Planning/Decisions/ADR-1625-curl-api-takes-extension-options-by-command-line-name-and-wires-every-hook.md]
 requirement: none
 created: 2026-12-11
 completed:
@@ -34,3 +34,5 @@ BL-6724 (ADR-1625) wired `CurlRequest.ExtensionOptions` and every hook catalogue
 ## Log
 
 - 2026-12-11: Created.
+- 2026-12-11: depends-on BL-6724 dropped: its code (04f6912210, 1557cd12ed) is on work/dark-factory and master; it waits in Blocked only on the interactive release-tag criterion, which does not gate this work.
+- 2026-12-11: Backlog -> Doing. Criteria at claim: a9fb3fa2 f790a0ed d333c673.
