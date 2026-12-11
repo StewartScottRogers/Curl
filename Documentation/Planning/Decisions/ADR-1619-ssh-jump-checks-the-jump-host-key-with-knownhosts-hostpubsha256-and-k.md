@@ -1,4 +1,4 @@
-# ADR-1618 — --ssh-jump checks the jump host's key with --knownhosts, --hostpubsha256 and -k
+# ADR-1619 — --ssh-jump checks the jump host's key with --knownhosts, --hostpubsha256 and -k
 
 - **Status:** Accepted
 - **Date:** 2026-12-10

@@ -8,7 +8,7 @@ using Curl.Ssh.KeyExchange;
 namespace Curl.Extension.SshJump;
 
 /// <summary>
-/// Pins how <c>--knownhosts</c>, <c>--hostpubsha256</c> and <c>-k</c> apply to the jump host (ADR-1618). No test
+/// Pins how <c>--knownhosts</c>, <c>--hostpubsha256</c> and <c>-k</c> apply to the jump host (ADR-1619). No test
 /// reads the real home directory: the environment answers nothing, so the default known-hosts file is missing.
 /// </summary>
 [TestClass]

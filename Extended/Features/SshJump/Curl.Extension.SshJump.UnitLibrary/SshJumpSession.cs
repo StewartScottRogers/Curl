@@ -15,7 +15,7 @@ namespace Curl.Extension.SshJump;
 /// <summary>
 /// The SSH session to the jump host, built from <c>Curl.Ssh</c>'s transport, host key check and user
 /// authentication (ADR-1166, ADR-1167): the handshake (RFC 4253), the host key checked against the user's
-/// known-hosts file (or pinned fingerprint, or not at all under <c>-k</c>, ADR-1618) before anything is authenticated, the <c>ssh-userauth</c> service and the user's
+/// known-hosts file (or pinned fingerprint, or not at all under <c>-k</c>, ADR-1619) before anything is authenticated, the <c>ssh-userauth</c> service and the user's
 /// password, ssh-agent and key files (RFC 4252), then one <c>direct-tcpip</c> channel to the transfer's
 /// host and port (RFC 4254 section 7.2).
 /// </summary>

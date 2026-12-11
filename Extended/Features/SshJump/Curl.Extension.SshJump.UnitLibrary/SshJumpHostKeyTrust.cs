@@ -4,7 +4,7 @@ using Curl.Protocol.Abstractions;
 namespace Curl.Extension.SshJump;
 
 /// <summary>
-/// How the jump host's key is checked (ADR-1618): <c>--knownhosts</c> names the file, <c>-k</c> skips the check as
+/// How the jump host's key is checked (ADR-1619): <c>--knownhosts</c> names the file, <c>-k</c> skips the check as
 /// it does for SFTP and SCP, and <c>--hostpubsha256</c> pins the jump host unless the target is itself an SFTP or
 /// SCP server, whose own session then keeps that pin.
 /// </summary>

@@ -7,7 +7,7 @@ namespace Curl.Extension.SshJump;
 /// <summary>The <c>--ssh-jump</c> connection hook: every connection opens through the jump host, and no datagram socket opens at all.</summary>
 /// <param name="jumpHost">The jump host <c>--ssh-jump</c> named.</param>
 /// <param name="services">The file system, environment, random numbers and agent the session draws on.</param>
-/// <param name="hostKeyTrust">How the jump host's key is checked (ADR-1618).</param>
+/// <param name="hostKeyTrust">How the jump host's key is checked (ADR-1619).</param>
 internal sealed class SshJumpConnectionHook(SshJumpHost jumpHost, SshJumpServices services, SshJumpHostKeyTrust hostKeyTrust) : IConnectionHook
 {
     /// <inheritdoc />

@@ -34,10 +34,10 @@ Repro: With `HOME` pointing at a folder with no known_hosts and `--knownhosts ju
 
 ## Notes
 
-Decided in ADR-1618 (supersedes the known-hosts part of ADR-1167). `ExtensionOptionValues.SshTrust` (new `ExtensionSshTrust`: --knownhosts file, --hostpubsha256) carries the options to the hook, `-k` is `TlsTrust.Insecure`; `SshJumpHostKeyTrust` builds the jump session's SshOptions (pin ignored for sftp/scp targets via PoolScheme). Tests: SshJumpHostKeyTrustTests plus abstractions and console option tests. Gates: Measure-CodeQuality on Curl.Extension.SshJump.UnitLibrary: 0 failing members. For Curl.Extension.Abstractions.UnitLibrary the full measure was stopped at the coordinator's request (it runs every consumer test project); narrower check used instead: its own UnitTests pass (132) and the only added member, the SshTrust property, has both branches (default and given) pinned by SshTrust_DefaultsToNeitherAndKeepsWhatWasGiven; complexity 2. The coverage collector was unavailable in this runner.
+Decided in ADR-1619 (supersedes the known-hosts part of ADR-1167). `ExtensionOptionValues.SshTrust` (new `ExtensionSshTrust`: --knownhosts file, --hostpubsha256) carries the options to the hook, `-k` is `TlsTrust.Insecure`; `SshJumpHostKeyTrust` builds the jump session's SshOptions (pin ignored for sftp/scp targets via PoolScheme). Tests: SshJumpHostKeyTrustTests plus abstractions and console option tests. Gates: Measure-CodeQuality on Curl.Extension.SshJump.UnitLibrary: 0 failing members. For Curl.Extension.Abstractions.UnitLibrary the full measure was stopped at the coordinator's request (it runs every consumer test project); narrower check used instead: its own UnitTests pass (132) and the only added member, the SshTrust property, has both branches (default and given) pinned by SshTrust_DefaultsToNeitherAndKeepsWhatWasGiven; complexity 2. The coverage collector was unavailable in this runner.
 
 ## Log
 
 - 2026-12-10: Created.
 - 2026-12-10: Backlog -> Doing. Criteria at claim: 846d9358 930ebdb1 f6e555b3 e1af1f06 c71ddfbb 13ce3af2 efc6e1b7.
-- 2026-12-11: Doing -> Done. ADR-1618: --knownhosts, --hostpubsha256 and -k apply to the --ssh-jump jump host
+- 2026-12-11: Doing -> Done. ADR-1619: --knownhosts, --hostpubsha256 and -k apply to the --ssh-jump jump host

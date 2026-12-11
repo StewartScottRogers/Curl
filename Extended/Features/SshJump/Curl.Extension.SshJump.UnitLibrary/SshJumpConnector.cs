@@ -13,7 +13,7 @@ namespace Curl.Extension.SshJump;
 /// <param name="jumpHost">The jump host.</param>
 /// <param name="curlConnector">The connector curl would use, which reaches the jump host.</param>
 /// <param name="services">The file system, environment, random numbers and agent the session draws on.</param>
-/// <param name="hostKeyTrust">How the jump host's key is checked (ADR-1618); with <see langword="null" />, against <c>.ssh/known_hosts</c>.</param>
+/// <param name="hostKeyTrust">How the jump host's key is checked (ADR-1619); with <see langword="null" />, against <c>.ssh/known_hosts</c>.</param>
 /// <param name="tlsProvider">
 /// The TLS provider curl built from the option group's TLS options; with <see langword="null" />, a host that
 /// hands none, a TLS target is refused as not built in.
