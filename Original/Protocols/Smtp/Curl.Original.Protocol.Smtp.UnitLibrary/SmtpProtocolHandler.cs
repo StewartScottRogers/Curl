@@ -212,6 +212,7 @@ public sealed class SmtpProtocolHandler : IProtocolHandler
             {
                 Trace = trace,
                 TimeProvider = context.TimeProvider,
+                ServerResponseTimeout = context.FtpServerResponseTimeout,
             };
 
             // curl reads the login options and decodes the path once connected, so malformed

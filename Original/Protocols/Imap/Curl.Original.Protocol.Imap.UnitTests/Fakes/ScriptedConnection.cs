@@ -37,6 +37,9 @@ public sealed class ScriptedConnection(params byte[][] reads) : IConnection
     /// </summary>
     public bool FailReadsWhenExhausted { get; set; }
 
+    /// <summary>Gets or sets a value indicating whether a read past the script waits until it is cancelled, as a server that stopped answering does.</summary>
+    public bool HangsWhenExhausted { get; set; }
+
     /// <summary>Gets or sets the exception a read past the script throws when <see cref="FailReadsWhenExhausted" /> is set.</summary>
     public IOException ReadFailure { get; set; } = new("The connection was reset.");
 
@@ -67,6 +70,11 @@ public sealed class ScriptedConnection(params byte[][] reads) : IConnection
     {
         if (nextRead == reads.Length)
         {
+            if (HangsWhenExhausted)
+            {
+                return WaitUntilCancelledAsync(cancellationToken);
+            }
+
             return FailReadsWhenExhausted
                 ? ValueTask.FromException<int>(ReadFailure)
                 : ValueTask.FromResult(0);
@@ -107,5 +115,11 @@ public sealed class ScriptedConnection(params byte[][] reads) : IConnection
     {
         IsDisposed = true;
         return ValueTask.CompletedTask;
+    }
+
+    private static async ValueTask<int> WaitUntilCancelledAsync(CancellationToken cancellationToken)
+    {
+        await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken).ConfigureAwait(false);
+        return 0;
     }
 }

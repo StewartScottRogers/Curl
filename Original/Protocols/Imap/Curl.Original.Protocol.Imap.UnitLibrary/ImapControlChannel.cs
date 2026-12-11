@@ -155,6 +155,9 @@ internal sealed class ImapControlChannel(
     /// <summary>Gets or sets the clock that times the wait for the end-of-session reply.</summary>
     public TimeProvider TimeProvider { get; init; } = TimeProvider.System;
 
+    /// <summary>How long a read waits for the server before ending the transfer as <see cref="ServerResponseTimeoutException" />: curl's pingpong timeout (STD-439).</summary>
+    public TimeSpan ServerResponseTimeout { get; init; } = Timeout.InfiniteTimeSpan;
+
     /// <summary>How long the wait for the end-of-session reply lasts: curl's disconnect waits about one second (STD-411).</summary>
     private static readonly TimeSpan ShutdownReplyTimeout = TimeSpan.FromSeconds(1);
 
@@ -360,7 +363,7 @@ internal sealed class ImapControlChannel(
         if (bufferStart == bufferEnd)
         {
             literalBuffer ??= new byte[LiteralReadSize];
-            return literalBuffer.AsMemory(0, await TryReadAsync(literalBuffer.AsMemory(0, (int)Math.Min(maxCount, LiteralReadSize))).ConfigureAwait(false));
+            return literalBuffer.AsMemory(0, await TryReadAsync(literalBuffer.AsMemory(0, (int)Math.Min(maxCount, LiteralReadSize)), Timeout.InfiniteTimeSpan).ConfigureAwait(false));
         }
 
         int take = (int)Math.Min(maxCount, bufferEnd - bufferStart);
@@ -506,17 +509,17 @@ internal sealed class ImapControlChannel(
     private async ValueTask<bool> TryFillAsync()
     {
         bufferStart = 0;
-        bufferEnd = await TryReadAsync(buffer).ConfigureAwait(false);
+        bufferEnd = await TryReadAsync(buffer, ServerResponseTimeout).ConfigureAwait(false);
         return bufferEnd > 0;
     }
 
-    /// <summary>Reads once into <paramref name="destination" />; 0 when the read failed with an <see cref="IOException" />.</summary>
-    private async ValueTask<int> TryReadAsync(Memory<byte> destination)
+    /// <summary>Reads once into <paramref name="destination" />, waiting at most <paramref name="timeout" />; 0 when the read failed with an <see cref="IOException" />.</summary>
+    private async ValueTask<int> TryReadAsync(Memory<byte> destination, TimeSpan timeout)
     {
         LastReadFailure = null;
         try
         {
-            return await connection.ReadAsync(destination, CancellationToken).ConfigureAwait(false);
+            return await ServerResponseRead.ReadAsync(connection, destination, timeout, TimeProvider, CancellationToken).ConfigureAwait(false);
         }
         catch (IOException failure)
         {

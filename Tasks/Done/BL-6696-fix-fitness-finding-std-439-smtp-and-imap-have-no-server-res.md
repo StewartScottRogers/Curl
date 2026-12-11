@@ -8,7 +8,7 @@ depends-on: []
 touches: [Original/Protocols/Smtp/Curl.Original.Protocol.Smtp.UnitLibrary/SmtpControlChannel.cs, Original/Protocols/Smtp/Curl.Original.Protocol.Smtp.UnitLibrary/SmtpSession.cs, Original/Protocols/Smtp/Curl.Original.Protocol.Smtp.UnitLibrary/SmtpMailTransaction.cs, Original/Protocols/Imap/Curl.Original.Protocol.Imap.UnitLibrary/ImapControlChannel.cs, Original/Protocols/Imap/Curl.Original.Protocol.Imap.UnitLibrary/ImapAppend.cs]
 requirement: none
 created: 2026-12-10
-completed:
+completed: 2026-12-10
 ---
 # BL-6696 â€” Fix fitness finding STD-439: SMTP and IMAP have no server response timeout: a server that stops answering makes the port wait forever; curl exits 28 after 60 s
 
@@ -41,14 +41,18 @@ The `touches` above are the review's "Likely location" files (checked to exist);
 
 ## Acceptance criteria
 
-- [ ] The finding's acceptance check holds on the platforms it names.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482); it must not need `TestCategory=Integration`.
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] The finding's acceptance check holds on the platforms it names.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482); it must not need `TestCategory=Integration`.
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+SMTP, IMAP and POP3 control reads now go through `ServerResponseRead` (Curl.Protocol.Abstractions), limit `FtpServerResponseTimeout`, per read, on the injected TimeProvider; the timeout ends the session with exit 28 `server response timeout`, no QUIT/LOGOUT, SMTP keeps the last reply code. POP3 had the same gap and is fixed. ADR-1615. Not done: the finding's `-Y`/`-y` side note. Real curl was not re-measured here; behaviour follows the finding. Quality gates were checked with the narrower method the coordinator asked for (the changed libraries' own .UnitTests projects with Code Coverage, cobertura) instead of Measure-CodeQuality.ps1: every added or changed member is at 100% line and branch coverage, complexity at most 4 (CA1502 in the build enforces 10).
 
 ## Log
 
 - 2026-12-10: Created.
+- 2026-12-10: Backlog -> Doing. Criteria at claim: 690bfec8 7a2e9792 06ae493a c271975f efc6e1b7.
+- 2026-12-10: Doing -> Done. SMTP, IMAP and POP3 control reads end with exit 28 server response timeout via shared ServerResponseRead; ADR-1615.

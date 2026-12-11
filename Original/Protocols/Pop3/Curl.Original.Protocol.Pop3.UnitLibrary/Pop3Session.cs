@@ -145,6 +145,11 @@ internal sealed class Pop3Session(
         {
             return (TransferResult.Failure(CurlExitCode.RecvError, missing.Message), false);
         }
+        catch (ServerResponseTimeoutException timedOut)
+        {
+            // curl's pingpong timeout: no QUIT (STD-439).
+            return (TransferResult.Failure(CurlExitCode.OperationTimedOut, timedOut.Message), false);
+        }
         catch (InvalidDataException)
         {
             return (TransferResult.Failure(CurlExitCode.TooLarge, Pop3SessionMessages.ResponseLineTooLarge), false);

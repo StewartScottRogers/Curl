@@ -170,6 +170,7 @@ public sealed class ImapProtocolHandler : IProtocolHandler
             connection, context.Events, context.CancellationToken, context.DiagnosticLog, context.DumpHeaderOutput, kept.TagLetter, kept.CommandsSent)
         {
             TimeProvider = context.TimeProvider,
+            ServerResponseTimeout = context.FtpServerResponseTimeout,
         };
         var session = new ImapSession(channel, tlsProvider, saslAuthenticator, context, target.UseTls, opened, kept, connectPhase);
         var lease = new ImapConnectOnlyLease(connection, session);
@@ -241,6 +242,7 @@ public sealed class ImapProtocolHandler : IProtocolHandler
                 connection, context.Events, context.CancellationToken, context.DiagnosticLog, context.DumpHeaderOutput, kept.TagLetter, kept.CommandsSent)
             {
                 TimeProvider = context.TimeProvider,
+                ServerResponseTimeout = context.FtpServerResponseTimeout,
             };
             var session = new ImapSession(channel, tlsProvider, saslAuthenticator, context, implicitTls, connectEvents.Opened, kept, connectPhase, reused is not null);
             TransferResult result;

@@ -76,6 +76,11 @@ internal sealed class SmtpMailTransaction(
         {
             result = TransferResult.Failure(CurlExitCode.RecvError, missing.Message);
         }
+        catch (ServerResponseTimeoutException timedOut)
+        {
+            // curl's pingpong timeout: no QUIT (STD-439).
+            result = TransferResult.Failure(CurlExitCode.OperationTimedOut, timedOut.Message);
+        }
         catch (SmtpNulByteInReplyException)
         {
             await channel.QuitAfterNulByteAsync().ConfigureAwait(false);

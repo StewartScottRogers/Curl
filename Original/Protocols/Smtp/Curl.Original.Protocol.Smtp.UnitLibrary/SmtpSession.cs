@@ -98,6 +98,11 @@ internal sealed class SmtpSession(
             // The report keeps the last complete reply's code, the greeting's 220 when EHLO was cut off (STD-414).
             return TransferResult.Failure(CurlExitCode.RecvError, missing.Message) with { Report = new TransferReport { ResponseCode = channel.LastReplyCode } };
         }
+        catch (ServerResponseTimeoutException timedOut)
+        {
+            // curl's pingpong timeout: no QUIT, and the report keeps the last complete reply's code (STD-439).
+            return TransferResult.Failure(CurlExitCode.OperationTimedOut, timedOut.Message) with { Report = new TransferReport { ResponseCode = channel.LastReplyCode } };
+        }
         catch (SmtpNulByteInReplyException)
         {
             return TransferResult.Failure(CurlExitCode.WeirdServerReply, SmtpSessionMessages.NulByteInResponseLine);
