@@ -116,6 +116,20 @@ public sealed class FitnessStd392Tests
     }
 
     [TestMethod]
+    public void Dispose_FromAFinalizer_LeavesTheDescriptorToItsOwnFinalizer()
+    {
+        using MemoryStream pipe = new UnseekableInput(Content);
+        using MemoryStream descriptor = new(Content);
+        StandardInputUploadStream upload = StandardInputUploadStream.Over(pipe, () => descriptor);
+        System.Reflection.MethodInfo dispose = upload.GetType().GetMethod(
+            "Dispose", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic, [typeof(bool)])!;
+
+        _ = dispose.Invoke(upload, [false]);
+
+        Assert.IsTrue(descriptor.CanRead);
+    }
+
+    [TestMethod]
     public void Dispose_OfStandardInputItself_LeavesItOpen()
     {
         using MemoryStream file = new(Content);

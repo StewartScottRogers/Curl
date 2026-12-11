@@ -815,7 +815,8 @@ public static class CommandLineParser
                 return true;
             }
 
-            current = Path.GetFullPath(target, Path.GetDirectoryName(Path.GetFullPath(current)) ?? string.Empty);
+            // A relative target is read from the link's own folder: ".." of the link's full path, which a root keeps as itself.
+            current = Path.GetFullPath(Path.Combine(Path.GetFullPath(current), "..", target));
         }
 
         return false;

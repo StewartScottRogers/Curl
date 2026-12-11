@@ -242,7 +242,7 @@ internal sealed partial class CurlCommandRunner
     /// <param name="result">The transfer's result.</param>
     /// <returns>The method.</returns>
     private string EasyEffectiveMethodOf(Api.Info.TransferInfo handleInfo, CommandLineOptions options, UrlTransfer transfer, TransferResult result) =>
-        result.Report?.Method is not null
+        result.Report!.Method is not null // the caller reaches here only when the handle's info describes the result's report, so it has one
             ? handleInfo.EffectiveMethod
             : FailedRequestMethodOf(options, transfer.UploadFile is not null, result);
 
