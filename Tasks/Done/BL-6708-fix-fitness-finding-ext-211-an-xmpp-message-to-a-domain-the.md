@@ -8,7 +8,7 @@ depends-on: []
 touches: [Extended/Protocols/Xmpp/Curl.Extended.Protocol.Xmpp.UnitLibrary/Client/XmppClientFlow.cs]
 requirement: none
 created: 2026-12-10
-completed:
+completed: 2026-12-10
 ---
 # BL-6708 â€” Fix fitness finding EXT-211: an xmpp message to a domain the server cannot reach exits 0; the server's bounce arrives after the port has closed
 
@@ -51,3 +51,4 @@ A message to another server's user now waits 3 s (TimeProvider) for a bounce bef
 
 - 2026-12-10: Created.
 - 2026-12-10: Backlog -> Doing. Criteria at claim: 690bfec8 7a2e9792 06ae493a c271975f efc6e1b7.
+- 2026-12-10: Doing -> Done. Remote-bound xmpp messages wait 3 s for the bounce; ADR-1612.
