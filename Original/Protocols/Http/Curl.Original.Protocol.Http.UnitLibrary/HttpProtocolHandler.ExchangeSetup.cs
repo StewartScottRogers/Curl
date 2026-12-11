@@ -103,7 +103,7 @@ public sealed partial class HttpProtocolHandler
 
     /// <summary>
     /// Builds the response head reader of an exchange, wired to report auth problems and the
-    /// upload rewind, to store cookies, Alt-Svc and HSTS from the headers it reads, and to
+    /// upload rewind, to read Negotiate headers into the connection's <paramref name="negotiateState" />, to store cookies, Alt-Svc and HSTS from the headers it reads, and to
     /// echo the response line on the stream it came from.
     /// </summary>
     private HttpResponseHeadReader CreateHeadReader(
@@ -112,7 +112,8 @@ public sealed partial class HttpProtocolHandler
         IConnection connection,
         IHttpStreamConnection? requestStream,
         HttpResponseBodyReader body,
-        HttpRequestBodyWriter upload)
+        HttpRequestBodyWriter upload,
+        HttpNegotiateConnectionState? negotiateState)
     {
         ITransferContext context = plan.Context;
         HttpRequestOptions options = plan.Options;
@@ -130,6 +131,7 @@ public sealed partial class HttpProtocolHandler
             {
                 ReportAuthProblemLines(plan, statusLine, header, originProblems, proxyProblems);
                 ReportNtlmAuthRestart(plan, statusLine, header);
+                ReadNegotiateHeader(plan, negotiateState, statusLine, header);
                 cookiesStored = StoreCookie(context, options, header, cookiesStored);
                 StoreAltSvc(context, options.AltSvcStore, statusLine.Version, header);
                 StoreHsts(context, options.HstsStore, header);

@@ -8,7 +8,7 @@ depends-on: []
 touches: [Gap/Baselines/platform-exclusions.json, Gap/README.md]
 requirement: none
 created: 2026-12-11
-completed:
+completed: 2026-12-11
 ---
 # BL-6722 — Land the Windows reference-build exclusions for ADR-1622, 1623 and 1624 in Gap/ through a branch from master
 
@@ -30,13 +30,17 @@ Each entry has the form `{ "key": "behaviour:test2305", "platform": "windows", "
 
 ## Acceptance criteria
 
-- [ ] ADR-1622, ADR-1623 and ADR-1624 are on `master`.
-- [ ] `Gap/Baselines/platform-exclusions.json` on `master` holds a Windows entry for each item listed in Context, citing its ADR.
-- [ ] `Measure-GapAreas.ps1 -SelfTest` passes on the branch; if its shipped-exclusions check names the exact set, it is updated to accept the new entries.
-- [ ] The PR's CI passed on Windows, Linux and macOS and it is merged; `master` is then merged into `work/dark-factory` and pushed on its own.
+- [x] ADR-1622, ADR-1623 and ADR-1624 are on `master`.
+- [x] `Gap/Baselines/platform-exclusions.json` on `master` holds a Windows entry for each item listed in Context, citing its ADR.
+- [x] `Measure-GapAreas.ps1 -SelfTest` passes on the branch; if its shipped-exclusions check names the exact set, it is updated to accept the new entries.
+- [x] The PR's CI passed on Windows, Linux and macOS and it is merged; `master` is then merged into `work/dark-factory` and pushed on its own.
 
 ## Notes
+
+PR #485 (bb73927e00) merged 2026-12-11 after its CI passed on Windows, Linux and macOS; Measure-GapAreas.ps1 -SelfTest 0 FAIL; master merged into work/dark-factory (d5fdb6b62f).
 
 ## Log
 
 - 2026-12-11: Created.
+- 2026-12-11: Backlog -> Doing. Criteria at claim: e34858b3 2511b049 23667e2a a7fe67bc.
+- 2026-12-11: Doing -> Done. PR #485 merged

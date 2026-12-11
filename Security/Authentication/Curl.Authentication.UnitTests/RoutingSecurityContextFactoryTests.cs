@@ -240,12 +240,13 @@ public sealed class RoutingSecurityContextFactoryTests
     }
 
     [TestMethod]
-    public async Task Create_GssApiHasNoTicketOffWindows_DoesNotFallBack()
+    public async Task Create_GssApiHasNoTicketOffWindows_DoesNotFallBackButAsksTheHandBuiltRouteForItsWords()
     {
         var diagnostics = TestDiagnostics.For(TestContext);
         diagnostics.Arrange("gss status", SecurityContextStatus.NoCredentials);
         ScriptedSecurityContext gss = new(new SecurityContextStep(SecurityContextStatus.NoCredentials, []));
-        ScriptedSecurityContextFactory handBuilt = new();
+        ScriptedSecurityContext probe = new(new SecurityContextStep(SecurityContextStatus.NoCredentials, []) { MechanismMessage = "No Kerberos credentials available (default cache: FILE:/tmp/none)" });
+        ScriptedSecurityContextFactory handBuilt = new(probe);
         using ISecurityContext context = new RoutingSecurityContextFactory(isWindows: false, new ScriptedSecurityContextFactory(gss), handBuilt).Create(Explicit);
 
         SecurityContextStep step = await context.NextTokenAsync(ReadOnlyMemory<byte>.Empty, CancellationToken.None);
@@ -254,7 +255,10 @@ public sealed class RoutingSecurityContextFactoryTests
         diagnostics.Act("hand-built requests", handBuilt.Requests.Count);
         diagnostics.Assert("status", SecurityContextStatus.NoCredentials, step.Status);
         Assert.AreEqual(SecurityContextStatus.NoCredentials, step.Status);
-        Assert.IsEmpty(handBuilt.Requests);
+        Assert.AreEqual("No Kerberos credentials available (default cache: FILE:/tmp/none)", step.MechanismMessage);
+        Assert.HasCount(1, handBuilt.Requests);
+        Assert.IsTrue(probe.IsDisposed);
+        Assert.IsFalse(gss.IsDisposed);
     }
 
     [TestMethod]
@@ -392,12 +396,13 @@ public sealed class RoutingSecurityContextFactoryTests
     }
 
     [TestMethod]
-    public async Task Create_NoneOffWindowsSystemFindsNoCredentials_DoesNotFallBackToTheHandBuiltRoute()
+    public async Task Create_NoneOffWindowsSystemFindsNoCredentials_KeepsTheSystemsAnswerWhenTheHandBuiltRouteMakesAToken()
     {
         var diagnostics = TestDiagnostics.For(TestContext);
         diagnostics.Arrange("system first step", SecurityContextStatus.NoCredentials);
         ScriptedSecurityContextFactory system = new(new ScriptedSecurityContext(new SecurityContextStep(SecurityContextStatus.NoCredentials, [])));
-        ScriptedSecurityContextFactory handBuilt = new();
+        ScriptedSecurityContext probe = new(new SecurityContextStep(SecurityContextStatus.ContinueNeeded, [1]));
+        ScriptedSecurityContextFactory handBuilt = new(probe);
         using ISecurityContext context = new RoutingSecurityContextFactory(isWindows: false, system, handBuilt).Create(Explicit);
 
         SecurityContextStep step = await context.NextTokenAsync(ReadOnlyMemory<byte>.Empty, CancellationToken.None);
@@ -405,7 +410,9 @@ public sealed class RoutingSecurityContextFactoryTests
         diagnostics.Act("status", step.Status);
         diagnostics.Assert("status", SecurityContextStatus.NoCredentials, step.Status);
         Assert.AreEqual(SecurityContextStatus.NoCredentials, step.Status);
-        Assert.IsEmpty(handBuilt.Requests);
+        Assert.IsEmpty(step.Token);
+        Assert.IsNull(step.MechanismMessage);
+        Assert.IsTrue(probe.IsDisposed);
     }
 
     /// <summary>The router as composed in production, with a hand-built route that finds no credential cache.</summary>

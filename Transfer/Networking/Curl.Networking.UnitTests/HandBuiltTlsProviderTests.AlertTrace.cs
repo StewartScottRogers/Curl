@@ -60,7 +60,7 @@ public sealed partial class HandBuiltTlsProviderTests
     }
 
     [TestMethod]
-    public async Task ReadAsync_OpenSslBuildServerCertificateRequiredAlert_ReportsTheAlertAndLetsItEscape()
+    public async Task ReadAsync_OpenSslBuildServerCertificateRequiredAlert_ReportsTheAlertAndFailsWithSslReadText()
     {
         Diagnostics.Arrange("server", "TLS 1.3 sends the fatal alert certificate_required (116) after the handshake");
 
@@ -70,7 +70,7 @@ public sealed partial class HandBuiltTlsProviderTests
         Assert.HasCount(1, alerts);
         Assert.AreEqual(0x0304, alerts[0].ProtocolVersion);
         CollectionAssert.AreEqual(new byte[] { 2, 116 }, alerts[0].Bytes.ToArray());
-        Assert.AreEqual(nameof(TlsAlertException), failure);
+        Assert.AreEqual(nameof(MissingCloseNotifyException), failure);
     }
 
     [TestMethod]

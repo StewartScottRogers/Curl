@@ -55,6 +55,19 @@ public sealed class IConnectionTests
     }
 
     [TestMethod]
+    public void NegotiateState_WhenNotOverridden_ReturnsNull()
+    {
+        TestDiagnostics diagnostics = TestDiagnostics.For(TestContext);
+        IConnection connection = new MinimalConnection();
+        diagnostics.Arrange("connection", nameof(MinimalConnection));
+
+        HttpNegotiateConnectionState? state = connection.NegotiateState;
+
+        diagnostics.Assert("negotiate state is null", true, state is null);
+        Assert.IsNull(state);
+    }
+
+    [TestMethod]
     public void TryHoldSession_WhenNotOverridden_ReturnsFalseAndHoldsNothing()
     {
         TestDiagnostics diagnostics = TestDiagnostics.For(TestContext);

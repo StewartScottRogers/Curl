@@ -37,6 +37,32 @@ public sealed class McpConfinementRootTests
     }
 
     [TestMethod]
+    [DataRow(@"\\.\pipe\")]
+    [DataRow(@"\\.\pipe\surly-probe")]
+    [DataRow(@"\\?\{workspace}")]
+    public void Constructor_DevicePath_ThrowsNamingTheVariable(string value)
+    {
+        // Windows reads these as device paths, which are no folder to work in (BL-6729); elsewhere they are relative names.
+        string rootPath = value.Replace("{workspace}", workspace, StringComparison.Ordinal);
+
+        ArgumentException refused = Assert.ThrowsExactly<ArgumentException>(() => new McpConfinementRoot(rootPath));
+
+        StringAssert.StartsWith(refused.Message, McpConfinementRoot.VariableName + " ");
+        StringAssert.Contains(refused.Message, rootPath);
+    }
+
+    [TestMethod]
+    [OSCondition(OperatingSystems.Windows)]
+    public void Constructor_DevicePathOnWindows_SaysItIsADevicePath()
+    {
+        ArgumentException refused = Assert.ThrowsExactly<ArgumentException>(() => new McpConfinementRoot(@"\\.\pipe\"));
+
+        Assert.AreEqual(
+            @"CURL_MCP_ROOT names '\\.\pipe\', a device path rather than a folder: set CURL_MCP_ROOT to a folder on a disk, and list pipes and sockets in CURL_MCP_SOCKETS. (Parameter 'rootPath')",
+            refused.Message);
+    }
+
+    [TestMethod]
     public void FromEnvironment_Unset_IsNotConfiguredAndRefusesEveryPath()
     {
         McpConfinementRoot confinement = McpConfinementRoot.FromEnvironment(_ => null);

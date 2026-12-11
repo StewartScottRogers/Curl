@@ -9,7 +9,8 @@ namespace Curl.Authentication;
 /// NTLM, and for Negotiate and Kerberos the system GSS-API context with the default
 /// credentials (except <c>--delegation policy</c>, which only the hand-built route can ask, so it goes there first and
 /// to the system GSS-API context only when the hand-built route answers <see cref="SecurityContextStatus.NoCredentials" />, ADR-1554, ADR-1578), falling back to the hand-built route only when it answers
-/// <see cref="SecurityContextStatus.NoMechanism" />.
+/// <see cref="SecurityContextStatus.NoMechanism" />, and asking the hand-built route for the words of a first step the
+/// system context failed (<see cref="FailureMessageProbingSecurityContext" />, ADR-1626).
 /// </summary>
 /// <param name="isWindows">Whether the running system is Windows (<see cref="OperatingSystem.IsWindows" />).</param>
 /// <param name="system">Makes contexts over <c>NegotiateAuthentication</c>.</param>
@@ -48,8 +49,10 @@ public sealed class RoutingSecurityContextFactory(bool isWindows, ISecurityConte
             return new FallbackSecurityContext(handBuilt.Create(cached), () => system.Create(cached), SecurityContextStatus.NoCredentials);
         }
 
+        // The hand-built route words a failed first step as MIT does, which the system context cannot (ADR-1626).
         log.SecurityContextChosen(request, "system GSS-API, else hand-built", "off Windows the default credentials, falling back when GSS-API is unsupported");
-        return new FallbackSecurityContext(system.Create(cached), () => handBuilt.Create(cached), SecurityContextStatus.NoMechanism);
+        ISecurityContext systemWithMessages = new FailureMessageProbingSecurityContext(system.Create(cached), () => handBuilt.Create(cached));
+        return new FallbackSecurityContext(systemWithMessages, () => handBuilt.Create(cached), SecurityContextStatus.NoMechanism);
     }
 
     private ISecurityContext CreateSspiContext(SecurityContextRequest request)

@@ -111,6 +111,18 @@ public interface IConnection : IAsyncDisposable
     bool TryHoldSession(IConnectionSession session) => false;
 
     /// <summary>
+    /// Gets where HTTP Negotiate authentication to the origin stands on this connection, kept
+    /// for every request and transfer the connection carries, as curl keeps it on the
+    /// connection (BL-6730, ADR-1628); or <see langword="null" />, the default, for a connection
+    /// that keeps none, whose requests then start Negotiate afresh each time.
+    /// </summary>
+    /// <remarks>
+    /// Only a pooled connection, which outlives a transfer, keeps one: a later lease of it
+    /// gives the same instance.
+    /// </remarks>
+    HttpNegotiateConnectionState? NegotiateState => null;
+
+    /// <summary>
     /// Shuts TLS down on this connection and hands back the plaintext connection it ran over,
     /// as FTP's <c>CCC</c> clears the control connection (BL-636, ADR-0280).
     /// </summary>

@@ -51,11 +51,24 @@ internal sealed class ExtensionHookActivation(
     internal void RefuseWhatTheCompositionRefuses(EasyOptions options) =>
         _ = Activated(options, null);
 
-    /// <summary>The extension option values the hooks read: the request's, with the transfer's TLS trust settings (<c>-k</c>, <c>--cacert</c> and the rest).</summary>
+    /// <summary>
+    /// The extension option values the hooks read, as <c>Curl.Console</c>'s <c>ExtensionOptionValuesOf</c> gives an option
+    /// group's: the request's, with the transfer's TLS trust settings (<c>-k</c>, <c>--cacert</c> and the rest), its
+    /// <c>--resolve</c> and <c>--connect-to</c> entries, its client certificates (<c>--cert</c>, <c>--key</c>,
+    /// <c>--proxy-cert</c> and their types) and its SSH trust (<c>--knownhosts</c>, <c>--hostpubsha256</c>) (BL-6726).
+    /// </summary>
     /// <param name="options">The transfer's options.</param>
     /// <returns>The values.</returns>
     internal static ExtensionOptionValues ValuesOf(EasyOptions options) =>
-        new(options.ExtensionOptions, TlsTrustOf(options.Tls));
+        new(
+            options.ExtensionOptions,
+            TlsTrustOf(options.Tls),
+            new ExtensionConnectionOverrides(options.Network.Resolve, options.Network.ConnectTo),
+            ClientCertificatesOf(options.Tls),
+            new ExtensionSshTrust(options.Protocols.Ssh.KnownHostsFile, options.Protocols.Ssh.HostPublicKeySha256));
+
+    private static ExtensionClientCertificates ClientCertificatesOf(EasyTlsOptions tls) =>
+        new(tls.Origin.Certificate, tls.Origin.CertificateType, tls.Origin.Key, tls.Proxy.Certificate, tls.Proxy.CertificateType, tls.Proxy.Key);
 
     private static ExtensionTlsTrust TlsTrustOf(EasyTlsOptions tls) =>
         new(

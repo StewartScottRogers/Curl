@@ -257,14 +257,20 @@ public sealed class ManagedCurlEngine : ICurlEngine
     /// <param name="rtspSession">The handle's RTSP state, whose settings and session the RTSP handler sends (BL-2704), or <see langword="null" /> for the curl tool's <c>OPTIONS *</c>.</param>
     /// <param name="webSocketPerformConnection">The handle's WebSocket perform connection, which <c>curl_ws_send</c> from a write callback writes to (BL-2710), or <see langword="null" /> for none.</param>
     /// <param name="extensionHandlers">Builds the handlers a host's extensions add after curl's own (ADR-0999), or <see langword="null" /> for curl's alone.</param>
-    /// <param name="extensionHooksFor">Gives the hooks the transfer's <see cref="EasyOptions.ExtensionOptions" /> activate (ADR-1625), or <see langword="null" /> for none.</param>
+    /// <param name="extensionHooksFor">
+    /// Gives the hooks the transfer's <see cref="EasyOptions.ExtensionOptions" /> activate (ADR-1625), or <see langword="null" /> for none.
+    /// It is asked before the transports are built, since its resolver and datagram hooks shape them (BL-6726), and lends the hooks a
+    /// <see cref="LateBoundConnector" /> bound to the pooling connector once that exists.
+    /// </param>
     /// <returns>The dispatcher.</returns>
     internal static ProtocolDispatcher CreateDispatcher(EasyOptions options, ManagedEngineSharedState shared, ICookieStore? cookieStore, IHttp2PushSink? pushSink = null, HandleRtspSession? rtspSession = null, WsPerformConnection? webSocketPerformConnection = null, Func<ProtocolHandlerServices, IEnumerable<IProtocolHandler>>? extensionHandlers = null, Func<EngineExtensionTransfer, EngineExtensionHooks>? extensionHooksFor = null)
     {
-        CurlTransports transports = CreateTransports(options, shared);
-        IConnector connector = PrerequestConnector.Over(PoolOf(transports, transports.TcpConnector, options.Callbacks, shared), options.Callbacks.Prerequest);
+        LateBoundConnector hooksConnector = new();
         IConnectionListener listener = ListenerOf(options, shared);
-        EngineExtensionHooks hooks = ExtensionHooksOf(new EngineExtensionTransfer(options, connector, listener), extensionHooksFor);
+        EngineExtensionHooks hooks = ExtensionHooksOf(new EngineExtensionTransfer(options, hooksConnector, listener), extensionHooksFor);
+        CurlTransports transports = CreateTransports(options, shared, hooks);
+        IConnector connector = PrerequestConnector.Over(PoolOf(transports, transports.TcpConnector, options.Callbacks, shared), options.Callbacks.Prerequest);
+        hooksConnector.Bind(connector);
         return new ProtocolDispatcher(EngineComposition.CreateProtocolHandlers(
             connector,
             transports.UdpDatagramConnector,
@@ -416,13 +422,28 @@ public sealed class ManagedCurlEngine : ICurlEngine
     /// opened to the same origin to show it multiplexes rather than opening another, as libcurl's does (BL-3351).
     /// Their <c>--doh-url</c> resolver comes from <see cref="ManagedEngineSharedState.DohResolver" />, kept beside the
     /// state's connections, so a later perform over them asks on the connections an earlier one opened (ADR-1458).
+    /// <para>
+    /// With <paramref name="hooks" />, a transfer's extension hooks go where <c>Curl.Console</c>'s network composition
+    /// puts an option group's (BL-6726): the TCP and UDP connectors look names up through the resolver hook's resolver
+    /// (ADR-1012), beneath the handle's <c>CURLOPT_RESOLVER_START_FUNCTION</c>, and QUIC opens its channels through the
+    /// connection hook's datagram connector when it replaces curl's (BL-4318).
+    /// </para>
     /// </summary>
     /// <param name="options">The handle's options.</param>
     /// <param name="shared">The engine's shared state.</param>
+    /// <param name="hooks">The transfer's extension hooks, or <see langword="null" /> for curl's own pieces.</param>
     /// <returns>The transports.</returns>
-    internal static CurlTransports CreateTransports(EasyOptions options, ManagedEngineSharedState shared)
+    internal static CurlTransports CreateTransports(EasyOptions options, ManagedEngineSharedState shared, EngineExtensionHooks? hooks = null)
     {
         EngineToolOptions tool = new(Parallel: options.Http.PipeWait, ParallelImmediate: false, SslSessionsFile: null, MaxTime: options.Transfer.Timeout > TimeSpan.Zero ? options.Transfer.Timeout : null, TracesTransfer: options.Behaviour.Verbose);
-        return EngineComposition.CreateTransports(tool, options.Network, options.Tls, options.Http, options.Proxy, options.Authentication, shared.TimeProvider, shared.Connections, shared.TlsSessions, diagnosticLog: null, shared.DnsCache, easyErrorText: null, traces: null, resolver => ResolverStartDnsResolver.Over(resolver, options.Callbacks.ResolverStart), shared.Dialing, shared.SocketWait, keptDohResolver: shared.DohResolver);
+        EngineExtensionHooks extensionHooks = hooks ?? EngineExtensionHooks.None;
+        return EngineComposition.CreateTransports(tool, options.Network, options.Tls, options.Http, options.Proxy, options.Authentication, shared.TimeProvider, shared.Connections, shared.TlsSessions, diagnosticLog: null, shared.DnsCache, easyErrorText: null, traces: null, resolver => ResolverStartDnsResolver.Over(HookedResolverOf(extensionHooks, resolver), options.Callbacks.ResolverStart), shared.Dialing, shared.SocketWait, extensionDatagramConnector: extensionHooks.DatagramConnectorOver, keptDohResolver: shared.DohResolver);
     }
+
+    /// <summary>The resolver a transfer's connectors look names up through: the resolver hook's over curl's, or curl's without one (ADR-1012).</summary>
+    /// <param name="hooks">The transfer's extension hooks.</param>
+    /// <param name="curlResolver">Curl's resolver.</param>
+    /// <returns>The resolver.</returns>
+    private static IDnsResolver HookedResolverOf(EngineExtensionHooks hooks, IDnsResolver curlResolver) =>
+        hooks.ResolverOver is { } resolverOver ? resolverOver(curlResolver) : curlResolver;
 }

@@ -9,7 +9,7 @@ namespace Curl.Tls;
 /// records, and rolls the application keys on KeyUpdate. Writes are serialised, so a
 /// KeyUpdate answered from a read cannot interleave with an application write.
 /// </summary>
-internal sealed class Tls13RecordLayer(Stream transport, Tls13ClientHandshake handshake) : IDisposable
+internal sealed class Tls13RecordLayer(Stream transport, Tls13ClientHandshake handshake, Action<byte[]> postHandshakeFlightSent) : IDisposable
 {
     private readonly Dictionary<TlsEncryptionLevel, Tls13RecordProtection> writers = [];
     private readonly SemaphoreSlim writeLock = new(1, 1);
@@ -167,6 +167,7 @@ internal sealed class Tls13RecordLayer(Stream transport, Tls13ClientHandshake ha
             Tls13HandshakeOutput output = handshake.Receive(TlsEncryptionLevel.Application, message);
             foreach (TlsHandshakeBytes answer in output.BytesToSend)
             {
+                postHandshakeFlightSent(answer.Bytes);
                 await WriteAsync(writers[TlsEncryptionLevel.Application].Protect(TlsContentType.Handshake, answer.Bytes), cancellationToken).ConfigureAwait(false);
             }
 

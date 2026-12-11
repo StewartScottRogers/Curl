@@ -265,7 +265,7 @@ public sealed class NegotiateHttpAuthenticator(ISecurityContextFactory securityC
         if (step.Status is not (SecurityContextStatus.ContinueNeeded or SecurityContextStatus.Completed))
         {
             log.NegotiateContextFailed(step.Status);
-            events.ReportInfo(NegotiateFailureLines.For(step.Status, wordsFailuresAsSspi));
+            events.ReportInfo(NegotiateFailureLines.For(step.Status, wordsFailuresAsSspi, step.MechanismMessage));
         }
     }
 

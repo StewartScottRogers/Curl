@@ -10,9 +10,11 @@ public sealed partial class HttpProtocolHandler
     /// request's auth (measured, BL-843 and BL-954 Notes): <c>Proxy auth using ...</c> for a
     /// forward proxy, then the lines the authenticator reported while it made the request's
     /// <c>Authorization</c> value before any challenge, then <c>Server auth using ...</c>
-    /// (<see cref="HttpAuthUsingLines" />).
+    /// (<see cref="HttpAuthUsingLines" />). A request that cleans up the connection's Negotiate context
+    /// (<paramref name="cleansUpNegotiateContext" />) writes <see cref="NegotiateCleanupLine" /> before the
+    /// origin's lines, as curl 8.23.0's <c>Curl_output_negotiate</c> does (BL-6730).
     /// </summary>
-    private static void ReportAuthorizationLines(HttpRequestPlan plan)
+    private static void ReportAuthorizationLines(HttpRequestPlan plan, bool cleansUpNegotiateContext)
     {
         bool headerNamesAuthorization = plan.Options.AuthorizationHeaderWithheld || HttpRequestHeadFormatter.CustomHeadersOf(plan.Options.Headers, plan.Options).Any(header => header.Names("Authorization"));
         if (plan.ProxyAuthRequest is { } proxyRequest)
@@ -21,6 +23,7 @@ public sealed partial class HttpProtocolHandler
             ReportAuthUsing(plan.Context.Events, HttpAuthUsingLines.AuthUsing(proxyRequest, plan.ProxyAuthorization, plan.ProxyAuthorizationAnswersChallenge, headerNamesAuthorization, plan.ProxyNtlmType3WentOut));
         }
 
+        ReportInfoLines(plan.Context.Events, cleansUpNegotiateContext ? [NegotiateCleanupLine] : []);
         ReportInfoLines(plan.Context.Events, plan.AuthorizationInfoLines);
         ReportAuthUsing(plan.Context.Events, HttpAuthUsingLines.AuthUsing(plan.AuthRequest, plan.Authorization, plan.AuthorizationAnswersChallenge, headerNamesAuthorization, plan.NtlmType3WentOut));
     }

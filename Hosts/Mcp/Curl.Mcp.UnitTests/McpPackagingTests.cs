@@ -94,6 +94,7 @@ public sealed class McpPackagingTests
 
         Assert.IsTrue(required[McpConfinementRoot.VariableName]);
         Assert.IsFalse(required[McpResponseCap.VariableName]);
+        Assert.IsFalse(required[McpLocalEndpointAllowList.VariableName]);
     }
 
     [TestMethod]

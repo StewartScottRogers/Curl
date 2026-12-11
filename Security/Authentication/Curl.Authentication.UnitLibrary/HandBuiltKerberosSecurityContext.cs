@@ -65,6 +65,35 @@ internal sealed class HandBuiltKerberosSecurityContext(
     private KerberosGssContext Established() =>
         gss is { IsCompleted: true } context ? context : throw new InvalidOperationException("The security context is not established.");
 
+    /// <summary>
+    /// Gets MIT's minor message for a default credential cache that does not exist, naming the cache, as curl 8.23.0's
+    /// <c>gss_acquire_cred</c> line shows it (measured, STD-452); <see langword="null" /> for any other cache failure,
+    /// whose message MIT words from the cache's own error, or when the cache's name cannot be made.
+    /// </summary>
+    private string? MissingCacheMessage(KerberosFileException failure)
+    {
+        if (failure.Error != KerberosFileError.NotFound)
+        {
+            return null;
+        }
+
+        try
+        {
+            return $"No Kerberos credentials available (default cache: {tickets.DefaultCacheName()})";
+        }
+        catch (KerberosFileException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// Gets MIT's minor message for a KDC that does not know the service, naming the principal asked for, as curl
+    /// 8.23.0's <c>gss_init_sec_context</c> line shows it (measured, STD-452); <see langword="null" /> for any other refusal.
+    /// </summary>
+    private static string? UnknownServerMessage(KerberosKdcException failure) =>
+        failure.Error == KerberosKdcError.ServerPrincipalUnknown ? $"Server {failure.ServerPrincipal} not found in Kerberos database" : null;
+
     private static SecurityContextStatus StatusOf(KerberosKdcError error) =>
         error is KerberosKdcError.NoCredentials or KerberosKdcError.TicketExpired
             ? SecurityContextStatus.NoCredentials
@@ -159,13 +188,13 @@ internal sealed class HandBuiltKerberosSecurityContext(
             };
             gss = new KerberosGssContext(serviceTicket, options, timeProvider, randomSource);
         }
-        catch (KerberosFileException)
+        catch (KerberosFileException failure)
         {
-            return Failure(SecurityContextStatus.NoCredentials);
+            return Failure(SecurityContextStatus.NoCredentials) with { MechanismMessage = MissingCacheMessage(failure) };
         }
         catch (KerberosKdcException failure)
         {
-            return Failure(StatusOf(failure.Error));
+            return Failure(StatusOf(failure.Error)) with { MechanismMessage = UnknownServerMessage(failure) };
         }
         catch (Exception failure) when (failure is KerberosConfigurationException or KerberosCryptographyException)
         {

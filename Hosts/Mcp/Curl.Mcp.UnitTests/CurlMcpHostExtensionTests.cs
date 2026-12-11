@@ -112,6 +112,35 @@ public sealed class CurlMcpHostExtensionTests
         Assert.IsFalse(json.RootElement.GetProperty("protocols").EnumerateArray().Any(item => item.GetString() == "coap"));
     }
 
+    [TestMethod]
+    public async Task CreateRegistry_CurlToolWithoutCurlMcpSockets_RefusesANamedPipeNamingTheVariable()
+    {
+        McpServerRegistry registry = CurlMcpHost.CreateRegistry(McpConfinementRoot.NotConfigured, Cap, _ => null, _ => []);
+
+        McpToolCallResult result = await CallAsync(registry, "curl", """{"args":["-sS","--npipe","\\\\.\\pipe\\surly-probe","http://localhost/hello.txt"]}""");
+
+        Assert.IsTrue(result.IsError);
+        StringAssert.Contains(result.Content[0].Text, "PathRefused");
+        StringAssert.Contains(result.Content[0].Text, "CURL_MCP_SOCKETS does not list");
+    }
+
+    [TestMethod]
+    public async Task CreateRegistry_CurlToolWithCurlMcpSockets_RunsCurlWithTheListedSocket()
+    {
+        McpServerRegistry registry = CurlMcpHost.CreateRegistry(
+            McpConfinementRoot.NotConfigured,
+            Cap,
+            name => name == McpLocalEndpointAllowList.VariableName ? "listed-socket" : null,
+            _ => []);
+
+        // An unsupported scheme makes curl stop with exit 1 before it opens any socket.
+        McpToolCallResult result = await CallAsync(registry, "curl", """{"args":["-sS","--abstract-unix-socket","listed-socket","nope://h/"]}""");
+
+        Assert.IsTrue(result.IsError);
+        Assert.IsFalse(result.Content[0].Text.Contains("PathRefused", StringComparison.Ordinal), result.Content[0].Text);
+        StringAssert.Contains(result.Content[0].Text, "\"exitCode\":1");
+    }
+
     private static async Task<McpToolCallResult> CallAsync(McpServerRegistry registry, string tool, string arguments)
     {
         using JsonDocument document = JsonDocument.Parse(arguments);

@@ -100,7 +100,8 @@ internal sealed class HandBuiltTlsConnection(
 
     /// <summary>
     /// Gets the message a read fails with when the server's alert ends it, or <see langword="null" />
-    /// to let the alert escape as it is (the OpenSSL build; BL-5330).
+    /// for the OpenSSL build's <c>SSL_read</c> text for a fatal alert, written under <c>-v</c> too, a warning alert
+    /// escaping as it is (BL-5330, STD-401).
     /// </summary>
     internal string? AlertReadFailureMessage { get; init; }
 
@@ -133,9 +134,14 @@ internal sealed class HandBuiltTlsConnection(
         }
         catch (TlsAlertException alert) when (alert.IsFromServer && AlertReadFailureMessage is null)
         {
-            // The OpenSSL build lets the server's alert escape as it is (BL-5330).
             ReportAlertReceivedInOpenSslTrace(alert);
-            throw;
+            if (alert.IsWarning)
+            {
+                // A warning alert's SSL_read text is unmeasured, so it escapes as it is (BL-5330).
+                throw;
+            }
+
+            throw OpenSslAlertReadFailure(alert.Alert);
         }
         catch (TlsAlertException alert) when (alert.IsFromServer)
         {
@@ -158,6 +164,15 @@ internal sealed class HandBuiltTlsConnection(
     {
         var lostToReset = ResetAfterAlertTransport is not null && await ResetAfterAlertTransport.EndsInResetAsync(SslStreamConnection.AlertResetWait, Clock, cancellationToken).ConfigureAwait(false);
         return lostToReset ? TlsFailureMessages.SchannelAbortedReadFailure : alertReadFailureMessage;
+    }
+
+    // The OpenSSL build fails the read with SSL_read's error string for the alert, which its failf also writes under -v,
+    // right after the alert's own trace line (measured with curl 8.23.0, STD-401).
+    private MissingCloseNotifyException OpenSslAlertReadFailure(TlsAlertDescription alert)
+    {
+        var message = TlsFailureMessages.OpenSslHandBuiltAlertReadFailure(alert);
+        TraceEvents?.ReportInfo(message);
+        return new MissingCloseNotifyException(message);
     }
 
     // A read of a non-empty buffer that returns 0 without the server's close_notify ends the connection unsafely (ADR-0221).
