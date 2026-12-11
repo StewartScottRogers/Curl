@@ -8,7 +8,7 @@ depends-on: []
 touches: [Curl.Cli.UnitLibrary/CommandLineOptionTable.Http2Row.cs, Curl.Cli.UnitTests]
 requirement: none
 created: 2026-10-23
-completed: 2026-12-11
+completed:
 ---
 # BL-3431 — Close GF-0098: --http2 runs an h2c Upgrade in Curl (exit 8), while the Windows reference curl, built without nghttp2, refuses --http2 with exit 2
 
@@ -36,13 +36,13 @@ No change to Curl's HTTP/2 Upgrade handling: Curl.Original.Protocol.Http.UnitLib
 
 ## Acceptance criteria
 
-- [x] `behaviour:test1704`: Curl answers what curl 8.22.0 answers, `reference curl exits 2; stdout 0 bytes: `, so the item measures `match`.
-- [x] `dotnet build -warnaserror` is clean and the fast tests (`dotnet test --filter "TestCategory!=Integration"`) are green.
-- [x] When an option is added or changed, `curl --ai-help` is kept right (CLAUDE.md).
+- [ ] `behaviour:test1704`: Curl answers what curl 8.22.0 answers, `reference curl exits 2; stdout 0 bytes: `, so the item measures `match`.
+- [ ] `dotnet build -warnaserror` is clean and the fast tests (`dotnet test --filter "TestCategory!=Integration"`) are green.
+- [ ] When an option is added or changed, `curl --ai-help` is kept right (CLAUDE.md).
 
 ## Notes
 
-Re-measured 2026-12-11 on origin/work/dark-factory 1e7806f605 (no code change): ran dotnet run --file Gap/Tools/Measure-UpstreamCases.cs -- "$env:LOCALAPPDATA/Curl/gap/upstream/8.23.0/tests/data" C:/Temp/gapt/raw.json (all 2138 cases), then Gap/Tools/ConvertTo-BehaviourMeasurement.ps1 -ReferenceFeatures <the Features and Protocols names of C:\Windows\System32\curl.exe 8.23.0 Schannel>. All 1 named cases measure match (1 passed, 0 excluded). Whole run: 1898 passed, 1 failed (case 165, not named here), 239 skipped; the earlier gap came from a run against curl 8.22.0 data and a Debug-build reference. No --ai-help change; no option touched.
+Re-measured 2026-12-11 on origin/work/dark-factory 1e7806f605 (CURL_GAP_REFERENCE_CURL=C:\Windows\System32\curl.exe, curl 8.23.0 Schannel, no PSL/HTTP2/HTTP3): the in-process harness (Gap/Tools/Measure-UpstreamCases.cs, 8.23.0 tests/data) passes every named case, but Gap/Tools/Measure-ReferenceCrossCheck.ps1 (both real binaries through Record-CurlExchange) still records a gap for test1704 (exit code 8, reference 2; the reference build has no HTTP/2). Check first whether the difference is the reference build (this reference lacks PSL, HTTP/2 and built-in manual) before changing Curl; the other named items match.
 
 - 2026-10-23 (lane 4): To meet criterion 1, Curl would have to refuse `--http2` on Windows. Stewart decided
   the opposite himself in ADR-0871, and ADR-0808 kept it. Reversing his own decision is outside the
@@ -73,5 +73,3 @@ Re-measured 2026-12-11 on origin/work/dark-factory 1e7806f605 (no code change): 
 - 2026-11-24: Backlog -> Doing. Criteria at claim: bbcffc50 1fd5de8c 28346828.
 - 2026-11-24: Doing -> Deferred. ADR-0871 and ADR-0929 (Stewart's 'Keep HTTP/2 on') still Accepted; the exit-2 criterion would undo them. Revisit only if Stewart reverses ADR-0871.
 - 2026-12-10: Deferred -> Backlog. Undeferred on Stewart's request (2026-12-10): work the gap findings.
-- 2026-12-11: Backlog -> Doing. Criteria at claim: bbcffc50 1fd5de8c 28346828.
-- 2026-12-11: Doing -> Done. Already fixed: re-measured on Windows against the 8.23.0 tests/data; no code change.

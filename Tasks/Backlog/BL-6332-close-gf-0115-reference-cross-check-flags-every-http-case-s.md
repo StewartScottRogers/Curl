@@ -429,6 +429,8 @@ No change to Curl's product code: Curl already does what upstream 8.23.0's case 
 
 ## Notes
 
+Re-measured 2026-12-11 on origin/work/dark-factory 1e7806f605: Gap/Tools/Measure-ReferenceCrossCheck.ps1 against C:\Windows\System32\curl.exe (curl 8.23.0, so the User-Agent no longer differs; 580 cases cross-checked) records match for 381 of this task's 388 items, including test165, and still records a gap for 7: test220, test221, test224, test315 (request differs at byte 110), test316 and test397 (exit code 0, reference 61), test491 (stderr differs). The first difference at byte 110 is not yet analysed; the reference lacks PSL, HTTP/2 and the built-in manual, so check the reference build first.
+
 ## Log
 
 - 2026-12-03: Created.

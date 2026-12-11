@@ -8,7 +8,7 @@ depends-on: []
 touches: []
 requirement: none
 created: 2026-12-02
-completed: 2026-12-11
+completed:
 ---
 # BL-6255 — Close GF-0102: Upstream curl 8.23.0 changed behaviour items
 
@@ -1024,7 +1024,7 @@ Bring these items to Curl when the target moves to 8.23.0.
 - [x] `behaviour:test1425`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
 - [x] `behaviour:test1426`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
 - [x] `behaviour:test1428`: Curl answers what curl 8.23.0 answers, `upstream test1428 passes`, so the item measures `match`.
-- [x] `behaviour:test1451`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
+- [ ] `behaviour:test1451`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
 - [x] `behaviour:test1481`: Curl answers what curl 8.23.0 answers, `upstream test1481 passes`, so the item measures `match`.
 - [x] `behaviour:test1485`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
 - [x] `behaviour:test1494`: Curl answers what curl 8.23.0 answers, `upstream test1494 passes`, so the item measures `match`.
@@ -1040,12 +1040,12 @@ Bring these items to Curl when the target moves to 8.23.0.
 - [x] `behaviour:test1509`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
 - [x] `behaviour:test1510`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
 - [x] `behaviour:test1511`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
-- [x] `behaviour:test1512`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
+- [ ] `behaviour:test1512`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
 - [x] `behaviour:test1513`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
 - [x] `behaviour:test1514`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
 - [x] `behaviour:test1515`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
 - [x] `behaviour:test1516`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
-- [x] `behaviour:test1517`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
+- [ ] `behaviour:test1517`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
 - [x] `behaviour:test1518`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
 - [x] `behaviour:test1519`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
 - [x] `behaviour:test1520`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
@@ -1102,8 +1102,8 @@ Bring these items to Curl when the target moves to 8.23.0.
 - [x] `behaviour:test158`: Curl answers what curl 8.23.0 answers, `upstream test158 passes`, so the item measures `match`.
 - [x] `behaviour:test1580`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
 - [x] `behaviour:test1581`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
-- [x] `behaviour:test1582`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
-- [x] `behaviour:test1587`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
+- [ ] `behaviour:test1582`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
+- [ ] `behaviour:test1587`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
 - [x] `behaviour:test1588`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
 - [x] `behaviour:test1589`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
 - [x] `behaviour:test1590`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
@@ -1118,7 +1118,7 @@ Bring these items to Curl when the target moves to 8.23.0.
 - [x] `behaviour:test1599`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
 - [x] `behaviour:test1604`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
 - [x] `behaviour:test1605`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
-- [x] `behaviour:test1616`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
+- [ ] `behaviour:test1616`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
 - [x] `behaviour:test1621`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
 - [x] `behaviour:test1622`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
 - [x] `behaviour:test1623`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
@@ -1127,28 +1127,28 @@ Bring these items to Curl when the target moves to 8.23.0.
 - [x] `behaviour:test1648`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
 - [x] `behaviour:test1649`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
 - [x] `behaviour:test1662`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
-- [x] `behaviour:test1664`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
-- [x] `behaviour:test1678`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
+- [ ] `behaviour:test1664`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
+- [ ] `behaviour:test1678`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
 - [x] `behaviour:test1679`: Curl answers what curl 8.23.0 answers, `upstream test1679 passes`, so the item measures `match`.
 - [x] `behaviour:test1683`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
 - [x] `behaviour:test1686`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
 - [x] `behaviour:test1687`: Curl answers what curl 8.23.0 answers, `upstream test1687 passes`, so the item measures `match`.
 - [x] `behaviour:test1688`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
-- [x] `behaviour:test1689`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
+- [ ] `behaviour:test1689`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
 - [x] `behaviour:test1690`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
 - [x] `behaviour:test1691`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
 - [x] `behaviour:test1692`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [x] `behaviour:test1693`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
-- [x] `behaviour:test1716`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
+- [ ] `behaviour:test1693`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
+- [ ] `behaviour:test1716`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
 - [x] `behaviour:test1720`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
-- [x] `behaviour:test1742`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
-- [x] `behaviour:test1743`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
-- [x] `behaviour:test1744`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
-- [x] `behaviour:test1745`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
+- [ ] `behaviour:test1742`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
+- [ ] `behaviour:test1743`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
+- [ ] `behaviour:test1744`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
+- [ ] `behaviour:test1745`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
 - [x] `behaviour:test1790`: Curl answers what curl 8.23.0 answers, `upstream test1790 passes`, so the item measures `match`.
-- [x] `behaviour:test1791`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
+- [ ] `behaviour:test1791`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
 - [x] `behaviour:test1827`: Curl answers what curl 8.23.0 answers, `upstream test1827 passes`, so the item measures `match`.
-- [x] `behaviour:test1862`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
+- [ ] `behaviour:test1862`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
 - [x] `behaviour:test1876`: Curl answers what curl 8.23.0 answers, `upstream test1876 passes`, so the item measures `match`.
 - [x] `behaviour:test1877`: Curl answers what curl 8.23.0 answers, `upstream test1877 passes`, so the item measures `match`.
 - [x] `behaviour:test1900`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
@@ -1206,7 +1206,7 @@ Bring these items to Curl when the target moves to 8.23.0.
 - [x] `behaviour:test1977`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
 - [x] `behaviour:test1978`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
 - [x] `behaviour:test1985`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
-- [x] `behaviour:test1989`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
+- [ ] `behaviour:test1989`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
 - [x] `behaviour:test2007`: Curl answers what curl 8.23.0 answers, `upstream test2007 passes`, so the item measures `match`.
 - [x] `behaviour:test2023`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
 - [x] `behaviour:test2024`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
@@ -1221,24 +1221,24 @@ Bring these items to Curl when the target moves to 8.23.0.
 - [x] `behaviour:test2058`: Curl answers what curl 8.23.0 answers, `upstream test2058 passes`, so the item measures `match`.
 - [x] `behaviour:test2059`: Curl answers what curl 8.23.0 answers, `upstream test2059 passes`, so the item measures `match`.
 - [x] `behaviour:test2060`: Curl answers what curl 8.23.0 answers, `upstream test2060 passes`, so the item measures `match`.
-- [x] `behaviour:test2072`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
+- [ ] `behaviour:test2072`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
 - [x] `behaviour:test2082`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
 - [x] `behaviour:test2083`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
 - [x] `behaviour:test2084`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
 - [x] `behaviour:test2085`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
 - [x] `behaviour:test2086`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
-- [x] `behaviour:test2095`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
+- [ ] `behaviour:test2095`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
 - [x] `behaviour:test2106`: Curl answers what curl 8.23.0 answers, `reference curl exits 8; stdout 0 bytes: `, so the item measures `match`.
 - [x] `behaviour:test2107`: Curl answers what curl 8.23.0 answers, `upstream test2107 passes`, so the item measures `match`.
 - [x] `behaviour:test2108`: Curl answers what curl 8.23.0 answers, `upstream test2108 passes`, so the item measures `match`.
 - [x] `behaviour:test2109`: Curl answers what curl 8.23.0 answers, `upstream test2109 passes`, so the item measures `match`.
 - [x] `behaviour:test2118`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
 - [x] `behaviour:test2173`: Curl answers what curl 8.23.0 answers, `upstream test2173 passes`, so the item measures `match`.
-- [x] `behaviour:test2209`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
-- [x] `behaviour:test2210`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
+- [ ] `behaviour:test2209`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
+- [ ] `behaviour:test2210`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
 - [x] `behaviour:test2211`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
 - [x] `behaviour:test2212`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
-- [x] `behaviour:test2270`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
+- [ ] `behaviour:test2270`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
 - [x] `behaviour:test2271`: Curl answers what curl 8.23.0 answers, `upstream test2271 passes`, so the item measures `match`.
 - [x] `behaviour:test2272`: Curl answers what curl 8.23.0 answers, `upstream test2272 passes`, so the item measures `match`.
 - [x] `behaviour:test2301`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
@@ -1248,8 +1248,8 @@ Bring these items to Curl when the target moves to 8.23.0.
 - [x] `behaviour:test2306`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
 - [x] `behaviour:test2308`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
 - [x] `behaviour:test2309`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
-- [x] `behaviour:test2330`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
-- [x] `behaviour:test2380`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
+- [ ] `behaviour:test2330`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
+- [ ] `behaviour:test2380`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
 - [x] `behaviour:test2397`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
 - [x] `behaviour:test2402`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
 - [x] `behaviour:test2404`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
@@ -1258,10 +1258,10 @@ Bring these items to Curl when the target moves to 8.23.0.
 - [x] `behaviour:test2412`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
 - [x] `behaviour:test2414`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
 - [x] `behaviour:test2415`: Curl answers what curl 8.23.0 answers, `upstream test2415 passes`, so the item measures `match`.
-- [x] `behaviour:test2418`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
+- [ ] `behaviour:test2418`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
 - [x] `behaviour:test2429`: Curl answers what curl 8.23.0 answers, `upstream test2429 passes`, so the item measures `match`.
-- [x] `behaviour:test2453`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
-- [x] `behaviour:test2502`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
+- [ ] `behaviour:test2453`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
+- [ ] `behaviour:test2502`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
 - [x] `behaviour:test2504`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
 - [x] `behaviour:test2505`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
 - [x] `behaviour:test2506`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
@@ -1290,11 +1290,11 @@ Bring these items to Curl when the target moves to 8.23.0.
 - [x] `behaviour:test2721`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
 - [x] `behaviour:test2722`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
 - [x] `behaviour:test2723`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
-- [x] `behaviour:test2805`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
+- [ ] `behaviour:test2805`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
 - [x] `behaviour:test2824`: Curl answers what curl 8.23.0 answers, `upstream test2824 passes`, so the item measures `match`.
 - [x] `behaviour:test2918`: Curl answers what curl 8.23.0 answers, `upstream test2918 passes`, so the item measures `match`.
-- [x] `behaviour:test2924`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
-- [x] `behaviour:test2967`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
+- [ ] `behaviour:test2924`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
+- [ ] `behaviour:test2967`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
 - [x] `behaviour:test3010`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
 - [x] `behaviour:test3021`: Curl answers what curl 8.23.0 answers, `upstream test3021 passes`, so the item measures `match`.
 - [x] `behaviour:test3022`: Curl answers what curl 8.23.0 answers, `upstream test3022 passes`, so the item measures `match`.
@@ -1304,7 +1304,7 @@ Bring these items to Curl when the target moves to 8.23.0.
 - [x] `behaviour:test3033`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
 - [x] `behaviour:test3034`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
 - [x] `behaviour:test3037`: Curl answers what curl 8.23.0 answers, `reference curl exits 23; stdout 0 bytes: `, so the item measures `match`.
-- [x] `behaviour:test3038`: Curl answers what curl 8.23.0 answers, `the reference curl's output`, so the item measures `match`.
+- [ ] `behaviour:test3038`: Curl answers what curl 8.23.0 answers, `the reference curl's output`, so the item measures `match`.
 - [x] `behaviour:test31`: Curl answers what curl 8.23.0 answers, `upstream test31 passes`, so the item measures `match`.
 - [x] `behaviour:test3100`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
 - [x] `behaviour:test3101`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
@@ -1312,24 +1312,24 @@ Bring these items to Curl when the target moves to 8.23.0.
 - [x] `behaviour:test3103`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
 - [x] `behaviour:test3104`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
 - [x] `behaviour:test3105`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
-- [x] `behaviour:test3107`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
-- [x] `behaviour:test3109`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
+- [ ] `behaviour:test3107`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
+- [ ] `behaviour:test3109`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
 - [x] `behaviour:test319`: Curl answers what curl 8.23.0 answers, `upstream test319 passes`, so the item measures `match`.
-- [x] `behaviour:test3207`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
+- [ ] `behaviour:test3207`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
 - [x] `behaviour:test3208`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
-- [x] `behaviour:test3211`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
-- [x] `behaviour:test3230`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
-- [x] `behaviour:test3231`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
-- [x] `behaviour:test3232`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
-- [x] `behaviour:test3233`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
-- [x] `behaviour:test3234`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
-- [x] `behaviour:test3271`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
+- [ ] `behaviour:test3211`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
+- [ ] `behaviour:test3230`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
+- [ ] `behaviour:test3231`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
+- [ ] `behaviour:test3232`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
+- [ ] `behaviour:test3233`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
+- [ ] `behaviour:test3234`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
+- [ ] `behaviour:test3271`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
 - [x] `behaviour:test33`: Curl answers what curl 8.23.0 answers, `upstream test33 passes`, so the item measures `match`.
 - [x] `behaviour:test35`: Curl answers what curl 8.23.0 answers, `upstream test35 passes`, so the item measures `match`.
-- [x] `behaviour:test3500`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
+- [ ] `behaviour:test3500`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
 - [x] `behaviour:test3555`: Curl answers what curl 8.23.0 answers, `upstream test3555 passes`, so the item measures `match`.
-- [x] `behaviour:test3595`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
-- [x] `behaviour:test3596`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
+- [ ] `behaviour:test3595`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
+- [ ] `behaviour:test3596`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
 - [x] `behaviour:test3611`: Curl answers what curl 8.23.0 answers, `upstream test3611 passes`, so the item measures `match`.
 - [x] `behaviour:test4039`: Curl answers what curl 8.23.0 answers, `upstream test4039 passes`, so the item measures `match`.
 - [x] `behaviour:test4040`: Curl answers what curl 8.23.0 answers, `upstream test4040 passes`, so the item measures `match`.
@@ -1341,24 +1341,24 @@ Bring these items to Curl when the target moves to 8.23.0.
 - [x] `behaviour:test453`: Curl answers what curl 8.23.0 answers, `upstream test453 passes`, so the item measures `match`.
 - [x] `behaviour:test456`: Curl answers what curl 8.23.0 answers, `upstream test456 passes`, so the item measures `match`.
 - [x] `behaviour:test463`: Curl answers what curl 8.23.0 answers, `upstream test463 passes`, so the item measures `match`.
-- [x] `behaviour:test464`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
+- [ ] `behaviour:test464`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
 - [x] `behaviour:test4644`: Curl answers what curl 8.23.0 answers, `upstream test4644 passes`, so the item measures `match`.
-- [x] `behaviour:test4656`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
+- [ ] `behaviour:test4656`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
 - [x] `behaviour:test4657`: Curl answers what curl 8.23.0 answers, `upstream test4657 passes`, so the item measures `match`.
-- [x] `behaviour:test4781`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
-- [x] `behaviour:test4782`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
+- [ ] `behaviour:test4781`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
+- [ ] `behaviour:test4782`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
 - [x] `behaviour:test500`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
 - [x] `behaviour:test5000`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
 - [x] `behaviour:test5004`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
 - [x] `behaviour:test501`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
 - [x] `behaviour:test5018`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
 - [x] `behaviour:test502`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
-- [x] `behaviour:test5029`: Curl answers what curl 8.23.0 answers, `upstream test5029 passes`, so the item measures `match`.
+- [ ] `behaviour:test5029`: Curl answers what curl 8.23.0 answers, `upstream test5029 passes`, so the item measures `match`.
 - [x] `behaviour:test503`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
-- [x] `behaviour:test5030`: Curl answers what curl 8.23.0 answers, `upstream test5030 passes`, so the item measures `match`.
+- [ ] `behaviour:test5030`: Curl answers what curl 8.23.0 answers, `upstream test5030 passes`, so the item measures `match`.
 - [x] `behaviour:test504`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
 - [x] `behaviour:test505`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
-- [x] `behaviour:test506`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
+- [ ] `behaviour:test506`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
 - [x] `behaviour:test507`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
 - [x] `behaviour:test508`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
 - [x] `behaviour:test509`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
@@ -1370,7 +1370,7 @@ Bring these items to Curl when the target moves to 8.23.0.
 - [x] `behaviour:test515`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
 - [x] `behaviour:test516`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
 - [x] `behaviour:test517`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
-- [x] `behaviour:test518`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
+- [ ] `behaviour:test518`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
 - [x] `behaviour:test519`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
 - [x] `behaviour:test520`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
 - [x] `behaviour:test521`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
@@ -1389,7 +1389,7 @@ Bring these items to Curl when the target moves to 8.23.0.
 - [x] `behaviour:test534`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
 - [x] `behaviour:test535`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
 - [x] `behaviour:test536`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
-- [x] `behaviour:test537`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
+- [ ] `behaviour:test537`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
 - [x] `behaviour:test538`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
 - [x] `behaviour:test539`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
 - [x] `behaviour:test540`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
@@ -1410,7 +1410,7 @@ Bring these items to Curl when the target moves to 8.23.0.
 - [x] `behaviour:test555`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
 - [x] `behaviour:test556`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
 - [x] `behaviour:test557`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
-- [x] `behaviour:test558`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
+- [ ] `behaviour:test558`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
 - [x] `behaviour:test559`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
 - [x] `behaviour:test560`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
 - [x] `behaviour:test561`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
@@ -1446,7 +1446,7 @@ Bring these items to Curl when the target moves to 8.23.0.
 - [x] `behaviour:test591`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
 - [x] `behaviour:test592`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
 - [x] `behaviour:test593`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
-- [x] `behaviour:test594`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
+- [ ] `behaviour:test594`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
 - [x] `behaviour:test595`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
 - [x] `behaviour:test596`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
 - [x] `behaviour:test597`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
@@ -1460,7 +1460,7 @@ Bring these items to Curl when the target moves to 8.23.0.
 - [x] `behaviour:test653`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
 - [x] `behaviour:test654`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
 - [x] `behaviour:test655`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
-- [x] `behaviour:test657`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
+- [ ] `behaviour:test657`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
 - [x] `behaviour:test658`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
 - [x] `behaviour:test659`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
 - [x] `behaviour:test660`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
@@ -1492,12 +1492,12 @@ Bring these items to Curl when the target moves to 8.23.0.
 - [x] `behaviour:test804`: Curl answers what curl 8.23.0 answers, `upstream test804 passes`, so the item measures `match`.
 - [x] `behaviour:test970`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
 - [x] `behaviour:test972`: Curl answers what curl 8.23.0 answers, as the Evidence above shows, so the item measures `match`.
-- [x] `dotnet build -warnaserror` is clean and the fast tests (`dotnet test --filter "TestCategory!=Integration"`) are green.
-- [x] When an option is added or changed, `curl --ai-help` is kept right (CLAUDE.md).
+- [ ] `dotnet build -warnaserror` is clean and the fast tests (`dotnet test --filter "TestCategory!=Integration"`) are green.
+- [ ] When an option is added or changed, `curl --ai-help` is kept right (CLAUDE.md).
 
 ## Notes
 
-Re-measured 2026-12-11 on origin/work/dark-factory 1e7806f605 (no code change): ran dotnet run --file Gap/Tools/Measure-UpstreamCases.cs -- "$env:LOCALAPPDATA/Curl/gap/upstream/8.23.0/tests/data" C:/Temp/gapt/raw.json (all 2138 cases), then Gap/Tools/ConvertTo-BehaviourMeasurement.ps1 -ReferenceFeatures <the Features and Protocols names of C:\Windows\System32\curl.exe 8.23.0 Schannel>. All 485 named cases measure match (400 passed, 85 excluded: debug-build-only x47, disabled-upstream x3, libcurl-api x24, needs-curl-without:threaded-resolver x1, platform:unix x2, reference-lacks:getrlimit x2, reference-lacks:GSS-API x1, reference-lacks:http/3 x1, reference-lacks:local-http x1, reference-lacks:OpenSSL x2, reference-lacks:SSLS-EXPORT x1). Whole run: 1898 passed, 1 failed (case 165, not named here), 239 skipped; the earlier gap came from a run against curl 8.22.0 data and a Debug-build reference. No --ai-help change; no option touched.
+Re-measured 2026-12-11 on origin/work/dark-factory 1e7806f605 (CURL_GAP_REFERENCE_CURL=C:\Windows\System32\curl.exe, curl 8.23.0 Schannel, no PSL/HTTP2/HTTP3): the in-process harness (Gap/Tools/Measure-UpstreamCases.cs, 8.23.0 tests/data) passes every named case, but Gap/Tools/Measure-ReferenceCrossCheck.ps1 (both real binaries through Record-CurlExchange) still records a gap for test428 (stderr differs). Check first whether the difference is the reference build (this reference lacks PSL, HTTP/2 and built-in manual) before changing Curl; the other named items match.
 
 Split for size on 2026-12-03 (measured with the ratchet on Windows): 485 cases named. 428 pass now (427 already on PassingUpstreamCases.txt plus test2918, which passed unlisted and was appended and ticked); 57 do not pass and are filed as 18 tasks, one cause each:
   - BL-6276: Port libtest programs 1742 and 1744 (SOCKS5 CURLAUTH_ONLY) and cases 1742 to 1745 to the ratchet (cases 1742, 1743, 1744, 1745)
@@ -1526,5 +1526,3 @@ Caveat: the ratchet's rows are the same run as the manual runner; platform-gated
 - 2026-12-03: Backlog -> Doing. Criteria at claim: e8589cf1 3db09fa5 7c4e13bd 30f0340a 55ab9807 06384905 bf035a29 940bbb4c ad89ab22 824fc539 e3743534 9a7ef3d1 00d877d4 ad27cad9 9ba1f907 8e059ae1 43de6d24 a9bbfd55 2a69c326 7bf6262d 22e1cd4d 35f26f81 f017adeb 5ea1d16a c53a7d13 5c4b62e8 85b1607e d26b3dc8 5f1df0da c0d57153 e6c0e3a4 d92e1d27 e7980ad7 be74c8c2 db343ae8 9ee37ba4 fdfcae35 950707e1 bc82a2e7 3448c843 33aeac00 bfea077c 583a78ea c8f8b8de dfecd6f2 609402bc 15c75c6d a40c6c55 d0cea97a 13089b4d 326c8b8f 96e25d22 c248f9bf 038f661d fd1245d1 5fa3ad67 91c82e0b f7dc4057 b5ca35a2 ea3d26d7 907b8444 492f30b7 56006135 fee53aec 40e828b8 225b9980 4776a414 0bf617fd d8f9950e 91a02fd3 5cc640e3 f8cef6ab 06e67f38 73a0d3ef d05a6d84 1e765626 070c3fc5 e2ef4347 4b52457b c642b133 539652ec 8739668d aa4b113f 07b65dc7 2a845b54 d0252b4e c3d03ced 00911584 a29f1f4d 1a40cc83 8ae653c1 93905c6d c333df38 bc06d38e 783a1fbf fc830015 a5d60723 39b890bc 5e86e77f 7d5fe247 b5fc67b3 b1aa5acf c11c8800 2aa59ca4 98b6076b 416e555a 85edc62c 156644e9 219117dc 2cd684a2 02b2e748 b3038c74 5efad146 58a3cac4 fa2d18f5 4cb38a76 13e838e5 d3f88936 281f3b77 4ac89f68 0a87761a 7c8ea2ce 3d28bf2c 0e984c04 74a4e1a3 a14b3236 cd17947c 0c8c1907 4cd86a9c aa695877 4e84b3c5 8f5d66f8 e15df870 41886e2b 9a61f705 0108d4ba 3813bc1e 32dbf88f 73eaa478 9374cd42 4848ce9a 19babd2c a403dff8 1d252297 3366fb52 829425af c2be7e15 b2a65aad 8951e43f 39b0134b f1e5d2b5 85708bcd 54ad7d12 d8eb68d3 fc8bc98f 0280cfb1 33ae1a07 41cdd152 d4e2e7df 2b5aef75 b2d9cac9 9685abe7 9b7f2895 6c1137c3 b51d208f add0f33a b4944259 9c82d3c8 b880a6d7 0e42647a 638b953c 21eaf3d0 baa7c654 53e55609 2e838f95 4c47b3e0 d9401973 51253cb6 5b39dccc 198246ea 93b7fb43 02e8c2fb 40faa409 708cc34a 8c5fecad 255339ad fee89427 caf0a426 345f77ee cc21d4ba 881bdb19 ac211fd0 e4710cdd ef64d3a1 15db8e7d 9f5bc2c5 f8ee77b1 f85bb1bb f6e591ff 972b79ca afce494d ce580c37 8eb38143 55fd7fb1 adb6e5ec d603243e ea9e4772 80975ac1 113be688 c7260a17 1929b74b e801a11c 5c5184ab 96dc460a 71fbcaa0 fa4a9885 da1c7ac6 1ea82a45 52126d0e 93ba9e44 ee0d0202 98460b6b a884e820 0f035cc2 cf4ee988 e404bcb5 e55abfdc 5cd770e9 b0aa2453 67bdad4c 787cd5a2 5276df03 e5d7b121 4d6c7216 936b10fa b4bb303b 8008646f 4cdb09dc 6e1dfb42 4879e584 81362870 b522e878 efbf59be 2b247ad2 700ce3d1 73862ec7 a2c366e3 7fa113ee 5fc84f9e 377b51f2 89ac6e47 a60f4678 094909ab cc6ded86 5a7aa016 ce08a9f0 e9936cc7 5b2f370e 33763ad9 dc969b32 c791b9bc e802d3d5 728345ee a74311a1 d9c61f5c 55c94bc3 d5af948e 70d83058 c81e7948 901b9d77 6a596ba0 686a042f 576370a1 fbf8d956 485b7ec1 a2c10c3a 21c062dd 3a649e88 146e62a6 b4a1e669 4ce7f241 a3d4a663 d7be533c 10e3224e 8401dd38 b5d7f662 fba33e8d 7bff7694 6877b164 30bfe7d9 7deacafa 5eaf22b5 bc7d4a10 0f469435 93b67174 e12ad697 afec1395 d434a8d1 b705bf9c 8b13d4cd 27609e6a 8e0e6f64 a995b21d 20a98bbe 80a77fd1 78e530f5 87bab5f5 cf3cbb21 a61b5022 c900f2d5 d5e6385b 77c8d193 3aa4edd5 bc0b838c 724d0625 ce2b3c59 48b7c7d2 6cfd622b ccfc0739 67b7579b 5840d550 59172ee0 4a543471 9a52a8d7 b1813518 5a69f185 2452bf92 e617f8b4 0fc13290 c9ab27bd 7ef5f33f 8eca1b8d ff9479f9 fe841437 f5dcab90 bdf43374 b5c7f103 7ed0dd9b e69cc614 f9c74264 105a82bf 575cfde0 d1e95450 39aa8201 3c5e8397 6342a315 deb7ee6a 50741310 fec37b0e cc6be1d3 0ac39113 88c6615b 4f05f0e3 96305b56 cc117f63 0088262d c3fc2d72 7730e7e4 d8b9a58e 748dbaf6 989ab027 6c94d682 ea2a0048 7a9f89a0 d3f7b4f4 4862f82e f9702446 2ce6cae4 862cb556 bbfe17db ca17fa30 bdf0facc 2d1f3cc7 aab42102 9d494faf 3da014f8 25888c5f 33faf819 9f7c3e29 6fc4434e 9ba79f46 049966f5 525093a2 5b3673cf 88e36297 b28b90df 30249e3c f60007f5 441e55a4 bd1a5771 47d0cfde 7efac1de bcbfef15 9ed99b69 553963c5 9207d9a8 dfc19629 c6c722c4 7e8e8c7c 969ce849 f7fcef6f c7718c25 c342912d 951fae53 e5c12012 1e103731 da747d5f ca172e89 f0e39391 ce79e443 b5b98634 4b92a5bd 34d4c4cb 7eb22d4d 440f0906 32a2d5aa a7079368 1465cc81 471b45aa 8e97f15a 093240e0 8b43c89b 5d31a8a5 63284f4c 860d4742 a1fc230b 74ab9c00 175954af dab3fdbe 4544018c c14b734e bc65ee5a 34c41f26 c71b89b0 e4cdc0ce eaf20c8d d7306c40 38042371 ef883773 003506a6 2d48b119 1d1ba69d 3be7d70d e12f6628 ba73e512 1e5ae766 2c2ee9d1 9cbaabba 3f570260 59b13aca 20690110 c19ccaa1 8177eea5 fa84a87e 7b28c213 f4bc6149 f63ad996 33738ece cc55013e e9d94715 25ed077f 3d0bf0a3 baff08e7 3a7c7782 71a5549c 07281642 053ff9f2 f312d622 cbfe175e 709976be 46fa2c78 92a57970 e2511da8 76b79333 88f74d68 2994d3f5 4b0f4973 50fc561b 4936b28c c7adffbf fb0708f6 2203f317 034a7262 b7590de8 4f8d1b6c 1fd5de8c 28346828.
 - 2026-12-03: Doing -> Deferred. Split for size into BL-6276..BL-6293; GF-0102 closes when the gap run re-measures every item
 - 2026-12-10: Deferred -> Backlog. Undeferred on Stewart's request (2026-12-10): work the gap findings.
-- 2026-12-11: Backlog -> Doing. Criteria at claim: e8589cf1 3db09fa5 7c4e13bd 30f0340a 55ab9807 06384905 bf035a29 940bbb4c ad89ab22 824fc539 e3743534 9a7ef3d1 00d877d4 ad27cad9 9ba1f907 8e059ae1 43de6d24 a9bbfd55 2a69c326 7bf6262d 22e1cd4d 35f26f81 f017adeb 5ea1d16a c53a7d13 5c4b62e8 85b1607e d26b3dc8 5f1df0da c0d57153 e6c0e3a4 d92e1d27 e7980ad7 be74c8c2 db343ae8 9ee37ba4 fdfcae35 950707e1 bc82a2e7 3448c843 33aeac00 bfea077c 583a78ea c8f8b8de dfecd6f2 609402bc 15c75c6d a40c6c55 d0cea97a 13089b4d 326c8b8f 96e25d22 c248f9bf 038f661d fd1245d1 5fa3ad67 91c82e0b f7dc4057 b5ca35a2 ea3d26d7 907b8444 492f30b7 56006135 fee53aec 40e828b8 225b9980 4776a414 0bf617fd d8f9950e 91a02fd3 5cc640e3 f8cef6ab 06e67f38 73a0d3ef d05a6d84 1e765626 070c3fc5 e2ef4347 4b52457b c642b133 539652ec 8739668d aa4b113f 07b65dc7 2a845b54 d0252b4e c3d03ced 00911584 a29f1f4d 1a40cc83 8ae653c1 93905c6d c333df38 bc06d38e 783a1fbf fc830015 a5d60723 39b890bc 5e86e77f 7d5fe247 b5fc67b3 b1aa5acf c11c8800 2aa59ca4 98b6076b 416e555a 85edc62c 156644e9 219117dc 2cd684a2 02b2e748 b3038c74 5efad146 58a3cac4 fa2d18f5 4cb38a76 13e838e5 d3f88936 281f3b77 4ac89f68 0a87761a 7c8ea2ce 3d28bf2c 0e984c04 74a4e1a3 a14b3236 cd17947c 0c8c1907 4cd86a9c aa695877 4e84b3c5 8f5d66f8 e15df870 41886e2b 9a61f705 0108d4ba 3813bc1e 32dbf88f 73eaa478 9374cd42 4848ce9a 19babd2c a403dff8 1d252297 3366fb52 829425af c2be7e15 b2a65aad 8951e43f 39b0134b f1e5d2b5 85708bcd 54ad7d12 d8eb68d3 fc8bc98f 0280cfb1 33ae1a07 41cdd152 d4e2e7df 2b5aef75 b2d9cac9 9685abe7 9b7f2895 6c1137c3 b51d208f add0f33a b4944259 9c82d3c8 b880a6d7 0e42647a 638b953c 21eaf3d0 baa7c654 53e55609 2e838f95 4c47b3e0 d9401973 51253cb6 5b39dccc 198246ea 93b7fb43 02e8c2fb 40faa409 708cc34a 8c5fecad 255339ad fee89427 caf0a426 345f77ee cc21d4ba 881bdb19 ac211fd0 e4710cdd ef64d3a1 15db8e7d 9f5bc2c5 f8ee77b1 f85bb1bb f6e591ff 972b79ca afce494d ce580c37 8eb38143 55fd7fb1 adb6e5ec d603243e ea9e4772 80975ac1 113be688 c7260a17 1929b74b e801a11c 5c5184ab 96dc460a 71fbcaa0 fa4a9885 da1c7ac6 1ea82a45 52126d0e 93ba9e44 ee0d0202 98460b6b a884e820 0f035cc2 cf4ee988 e404bcb5 e55abfdc 5cd770e9 b0aa2453 67bdad4c 787cd5a2 5276df03 e5d7b121 4d6c7216 936b10fa b4bb303b 8008646f 4cdb09dc 6e1dfb42 4879e584 81362870 b522e878 efbf59be 2b247ad2 700ce3d1 73862ec7 a2c366e3 7fa113ee 5fc84f9e 377b51f2 89ac6e47 a60f4678 094909ab cc6ded86 5a7aa016 ce08a9f0 e9936cc7 5b2f370e 33763ad9 dc969b32 c791b9bc e802d3d5 728345ee a74311a1 d9c61f5c 55c94bc3 d5af948e 70d83058 c81e7948 901b9d77 6a596ba0 686a042f 576370a1 fbf8d956 485b7ec1 a2c10c3a 21c062dd 3a649e88 146e62a6 b4a1e669 4ce7f241 a3d4a663 d7be533c 10e3224e 8401dd38 b5d7f662 fba33e8d 7bff7694 6877b164 30bfe7d9 7deacafa 5eaf22b5 bc7d4a10 0f469435 93b67174 e12ad697 afec1395 d434a8d1 b705bf9c 8b13d4cd 27609e6a 8e0e6f64 a995b21d 20a98bbe 80a77fd1 78e530f5 87bab5f5 cf3cbb21 a61b5022 c900f2d5 d5e6385b 77c8d193 3aa4edd5 bc0b838c 724d0625 ce2b3c59 48b7c7d2 6cfd622b ccfc0739 67b7579b 5840d550 59172ee0 4a543471 9a52a8d7 b1813518 5a69f185 2452bf92 e617f8b4 0fc13290 c9ab27bd 7ef5f33f 8eca1b8d ff9479f9 fe841437 f5dcab90 bdf43374 b5c7f103 7ed0dd9b e69cc614 f9c74264 105a82bf 575cfde0 d1e95450 39aa8201 3c5e8397 6342a315 deb7ee6a 50741310 fec37b0e cc6be1d3 0ac39113 88c6615b 4f05f0e3 96305b56 cc117f63 0088262d c3fc2d72 7730e7e4 d8b9a58e 748dbaf6 989ab027 6c94d682 ea2a0048 7a9f89a0 d3f7b4f4 4862f82e f9702446 2ce6cae4 862cb556 bbfe17db ca17fa30 bdf0facc 2d1f3cc7 aab42102 9d494faf 3da014f8 25888c5f 33faf819 9f7c3e29 6fc4434e 9ba79f46 049966f5 525093a2 5b3673cf 88e36297 b28b90df 30249e3c f60007f5 441e55a4 bd1a5771 47d0cfde 7efac1de bcbfef15 9ed99b69 553963c5 9207d9a8 dfc19629 c6c722c4 7e8e8c7c 969ce849 f7fcef6f c7718c25 c342912d 951fae53 e5c12012 1e103731 da747d5f ca172e89 f0e39391 ce79e443 b5b98634 4b92a5bd 34d4c4cb 7eb22d4d 440f0906 32a2d5aa a7079368 1465cc81 471b45aa 8e97f15a 093240e0 8b43c89b 5d31a8a5 63284f4c 860d4742 a1fc230b 74ab9c00 175954af dab3fdbe 4544018c c14b734e bc65ee5a 34c41f26 c71b89b0 e4cdc0ce eaf20c8d d7306c40 38042371 ef883773 003506a6 2d48b119 1d1ba69d 3be7d70d e12f6628 ba73e512 1e5ae766 2c2ee9d1 9cbaabba 3f570260 59b13aca 20690110 c19ccaa1 8177eea5 fa84a87e 7b28c213 f4bc6149 f63ad996 33738ece cc55013e e9d94715 25ed077f 3d0bf0a3 baff08e7 3a7c7782 71a5549c 07281642 053ff9f2 f312d622 cbfe175e 709976be 46fa2c78 92a57970 e2511da8 76b79333 88f74d68 2994d3f5 4b0f4973 50fc561b 4936b28c c7adffbf fb0708f6 2203f317 034a7262 b7590de8 4f8d1b6c 1fd5de8c 28346828.
-- 2026-12-11: Doing -> Done. Already fixed: re-measured on Windows against the 8.23.0 tests/data; no code change.

@@ -8,7 +8,7 @@ depends-on: []
 touches: [Curl.Conformance.UnitLibrary, Curl.Conformance.UnitTests]
 requirement: none
 created: 2026-12-03
-completed:
+completed: 2026-12-11
 ---
 # BL-6333 — Close GF-0116: Reference cross-check flags cases whose behaviour changed in curl 8.23.0, because the Windows reference curl is 8.22.0 and still behaves the old way
 
@@ -36,19 +36,23 @@ No change to Curl's product code: Curl already does what upstream 8.23.0's case 
 
 ## Acceptance criteria
 
-- [ ] `behaviour:test1041`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test1877`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 70 bytes: REDIRECT_URL=http://netrcuser:netrcSECRET123@127.0.0.1:18990/18770002\x0A`, so the item measures `match`.
-- [ ] `behaviour:test2429`: Curl answers what curl 8.23.0 answers, `reference curl exits -1073741819; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test2918`: Curl answers what curl 8.23.0 answers, `reference curl exits 18; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test319`: Curl answers what curl 8.23.0 answers, `reference curl exits 18; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test33`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `dotnet build -warnaserror` is clean and the fast tests (`dotnet test --filter "TestCategory!=Integration"`) are green.
-- [ ] When an option is added or changed, `curl --ai-help` is kept right (CLAUDE.md).
+- [x] `behaviour:test1041`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test1877`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 70 bytes: REDIRECT_URL=http://netrcuser:netrcSECRET123@127.0.0.1:18990/18770002\x0A`, so the item measures `match`.
+- [x] `behaviour:test2429`: Curl answers what curl 8.23.0 answers, `reference curl exits -1073741819; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test2918`: Curl answers what curl 8.23.0 answers, `reference curl exits 18; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test319`: Curl answers what curl 8.23.0 answers, `reference curl exits 18; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test33`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `dotnet build -warnaserror` is clean and the fast tests (`dotnet test --filter "TestCategory!=Integration"`) are green.
+- [x] When an option is added or changed, `curl --ai-help` is kept right (CLAUDE.md).
 
 ## Notes
+
+Re-measured 2026-12-11 on origin/work/dark-factory 1e7806f605 (no code change): CURL_GAP_REFERENCE_CURL=C:\Windows\System32\curl.exe (curl 8.23.0 Schannel, the targeted version), Gap/Tools/Measure-UpstreamCases.cs against the 8.23.0 tests/data, ConvertTo-BehaviourMeasurement.ps1, then Measure-ReferenceCrossCheck.ps1 -Measurement ... -WorkDirectory C:\Temp\gapt\xw. All six items (test1041, test1877, test2429, test2918, test319, test33) measure match in process and against the 8.23.0 reference; the earlier gap came from the 8.22.0 Debug reference. No --ai-help change.
 
 ## Log
 
 - 2026-12-03: Created.
 - 2026-12-03: Backlog -> Deferred. Not needed: gap run 2026-12-03_1618 re-measured every item of this finding as match on Windows against the curl 8.23.0 Schannel reference, and closed the finding. The gap came from run 2026-12-03_1440, whose Windows reference was Git for Windows' curl 8.22.0 (documents fallback).
 - 2026-12-10: Deferred -> Backlog. Undeferred on Stewart's request (2026-12-10): work the gap findings.
+- 2026-12-11: Backlog -> Doing. Criteria at claim: 70eb9ee0 13ff4442 3c0a6516 64f2250e cfdc41a7 cafaa216 1fd5de8c 28346828.
+- 2026-12-11: Doing -> Done. Already fixed: re-measured on Windows against the 8.23.0 tests/data; no code change.

@@ -45,6 +45,8 @@ The Windows reference curl (Git for Windows, Schannel) was built without HTTP/2,
 
 ## Notes
 
+Re-measured 2026-12-11 on origin/work/dark-factory 1e7806f605 against C:\Windows\System32\curl.exe (curl 8.23.0 Schannel, via CURL_GAP_REFERENCE_CURL): cannot be proved on Windows. That reference was built without HTTP/2 (and without HTTP/3), so it answers "the installed libcurl version does not support this" for --http2, --http2-prior-knowledge, --proxy-http2 and --no-proxy-http2 (and lists no HTTP2 feature) where Curl, which always carries HTTP/2, accepts them. This is the reference-build question the task itself names (ADR-0786: HTTP/2 items on Windows are meant to be excluded by Gap/Baselines/platform-exclusions.json; that file does list all four options and features:HTTP2, so a full Measure-GapAreas run on Windows records them excluded); still open until the gap office re-measures against a reference with nghttp2 or confirms the exclusion.
+
 - 2026-10-23 (lane 4): To meet criteria 1-4, Curl would have to refuse `--http2`, `--http2-prior-knowledge`,
   `--proxy-http2` and `--no-proxy-http2` on Windows. That is ADR-0397's old behaviour, which Stewart
   himself superseded in ADR-0871 ("parse and run on Windows as on Linux and macOS"). ADR-0809 already
