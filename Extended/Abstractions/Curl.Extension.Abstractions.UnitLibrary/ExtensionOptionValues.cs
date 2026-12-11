@@ -8,8 +8,12 @@ namespace Curl.Extension.Abstractions;
 /// <param name="tlsTrust">The transfer's TLS trust settings; <see langword="null" /> for the system store with verification.</param>
 /// <param name="connectionOverrides">The transfer's <c>--resolve</c> and <c>--connect-to</c> values; <see langword="null" /> for neither.</param>
 /// <param name="clientCertificates">The transfer's TLS client certificates (<c>--cert</c>, <c>--proxy-cert</c>); <see langword="null" /> for none.</param>
-public sealed class ExtensionOptionValues(IReadOnlyDictionary<string, string> valuesByName, ExtensionTlsTrust? tlsTrust = null, ExtensionConnectionOverrides? connectionOverrides = null, ExtensionClientCertificates? clientCertificates = null)
+/// <param name="sshTrust">The transfer's SSH host key settings (<c>--knownhosts</c>, <c>--hostpubsha256</c>); <see langword="null" /> for neither.</param>
+public sealed class ExtensionOptionValues(IReadOnlyDictionary<string, string> valuesByName, ExtensionTlsTrust? tlsTrust = null, ExtensionConnectionOverrides? connectionOverrides = null, ExtensionClientCertificates? clientCertificates = null, ExtensionSshTrust? sshTrust = null)
 {
+    /// <summary>Gets the transfer's SSH host key settings (<c>--knownhosts</c>, <c>--hostpubsha256</c>).</summary>
+    public ExtensionSshTrust SshTrust { get; } = sshTrust ?? new ExtensionSshTrust();
+
     /// <summary>Gets the transfer's TLS client certificates (<c>--cert</c>, <c>--key</c>, <c>--proxy-cert</c>).</summary>
     public ExtensionClientCertificates ClientCertificates { get; } = clientCertificates ?? new ExtensionClientCertificates();
 

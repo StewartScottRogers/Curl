@@ -13,11 +13,12 @@ namespace Curl.Extension.SshJump;
 /// <param name="jumpHost">The jump host.</param>
 /// <param name="curlConnector">The connector curl would use, which reaches the jump host.</param>
 /// <param name="services">The file system, environment, random numbers and agent the session draws on.</param>
+/// <param name="hostKeyTrust">How the jump host's key is checked (ADR-1618); with <see langword="null" />, against <c>.ssh/known_hosts</c>.</param>
 /// <param name="tlsProvider">
 /// The TLS provider curl built from the option group's TLS options; with <see langword="null" />, a host that
 /// hands none, a TLS target is refused as not built in.
 /// </param>
-internal sealed class SshJumpConnector(SshJumpHost jumpHost, IConnector curlConnector, SshJumpServices services, ITlsProvider? tlsProvider = null) : IConnector
+internal sealed class SshJumpConnector(SshJumpHost jumpHost, IConnector curlConnector, SshJumpServices services, ITlsProvider? tlsProvider = null, SshJumpHostKeyTrust? hostKeyTrust = null) : IConnector
 {
     /// <inheritdoc />
     public IReadOnlyList<string> HttpOverTlsApplicationProtocols => curlConnector.HttpOverTlsApplicationProtocols;
@@ -54,7 +55,7 @@ internal sealed class SshJumpConnector(SshJumpHost jumpHost, IConnector curlConn
         SshJumpConnection tunnel;
         try
         {
-            tunnel = new SshJumpConnection(await SshJumpSession.OpenChannelAsync(jumpConnection, jumpHost, target, services, cancellationToken).ConfigureAwait(false), jumpConnection);
+            tunnel = new SshJumpConnection(await SshJumpSession.OpenChannelAsync(jumpConnection, jumpHost, target, services, hostKeyTrust ?? new SshJumpHostKeyTrust(), cancellationToken).ConfigureAwait(false), jumpConnection);
         }
         catch (Exception exception) when (IsJumpHostFailure(exception))
         {

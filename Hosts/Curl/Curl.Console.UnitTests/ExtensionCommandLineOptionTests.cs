@@ -51,6 +51,16 @@ public sealed class ExtensionCommandLineOptionTests
     }
 
     [TestMethod]
+    public async Task RunAsync_KnownhostsAndHostpubsha256_ReachTheExtensionsAsTheTransfersSshTrust()
+    {
+        string knownHosts = typeof(ExtensionCommandLineOptionTests).Assembly.Location;
+        int exitCode = await RunAsync(["--knownhosts", knownHosts, "--hostpubsha256", "pin", "file:///x"], _ => null);
+
+        Assert.AreEqual(0, exitCode);
+        Assert.AreEqual(new ExtensionSshTrust(knownHosts, "pin"), transferValues!.SshTrust);
+    }
+
+    [TestMethod]
     public async Task RunAsync_PinnedPublicKeysAndProxyTrust_ReachTheExtensionsAsTheTransfersTlsTrust()
     {
         string caFile = typeof(ExtensionCommandLineOptionTests).Assembly.Location;

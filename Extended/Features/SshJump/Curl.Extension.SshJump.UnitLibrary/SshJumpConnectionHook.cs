@@ -7,7 +7,8 @@ namespace Curl.Extension.SshJump;
 /// <summary>The <c>--ssh-jump</c> connection hook: every connection opens through the jump host, and no datagram socket opens at all.</summary>
 /// <param name="jumpHost">The jump host <c>--ssh-jump</c> named.</param>
 /// <param name="services">The file system, environment, random numbers and agent the session draws on.</param>
-internal sealed class SshJumpConnectionHook(SshJumpHost jumpHost, SshJumpServices services) : IConnectionHook
+/// <param name="hostKeyTrust">How the jump host's key is checked (ADR-1618).</param>
+internal sealed class SshJumpConnectionHook(SshJumpHost jumpHost, SshJumpServices services, SshJumpHostKeyTrust hostKeyTrust) : IConnectionHook
 {
     /// <inheritdoc />
     public ExtensionOption Option => SshJumpExtension.Option;
@@ -16,11 +17,11 @@ internal sealed class SshJumpConnectionHook(SshJumpHost jumpHost, SshJumpService
     public SshJumpHost JumpHost => jumpHost;
 
     /// <inheritdoc />
-    public IConnector ConnectorOver(IConnector curlConnector) => new SshJumpConnector(jumpHost, curlConnector, services);
+    public IConnector ConnectorOver(IConnector curlConnector) => new SshJumpConnector(jumpHost, curlConnector, services, hostKeyTrust: hostKeyTrust);
 
     /// <inheritdoc />
     public IConnector ConnectorOver(IConnector curlConnector, ITlsProvider curlTlsProvider) =>
-        new SshJumpConnector(jumpHost, curlConnector, services, curlTlsProvider);
+        new SshJumpConnector(jumpHost, curlConnector, services, curlTlsProvider, hostKeyTrust);
 
     /// <inheritdoc />
     public IDatagramConnector DatagramConnectorOver(IDatagramConnector curlDatagramConnector) => new SshJumpDatagramConnector(jumpHost);

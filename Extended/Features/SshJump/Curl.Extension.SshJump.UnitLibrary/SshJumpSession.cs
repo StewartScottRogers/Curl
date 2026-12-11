@@ -15,7 +15,7 @@ namespace Curl.Extension.SshJump;
 /// <summary>
 /// The SSH session to the jump host, built from <c>Curl.Ssh</c>'s transport, host key check and user
 /// authentication (ADR-1166, ADR-1167): the handshake (RFC 4253), the host key checked against the user's
-/// known-hosts file before anything is authenticated, the <c>ssh-userauth</c> service and the user's
+/// known-hosts file (or pinned fingerprint, or not at all under <c>-k</c>, ADR-1618) before anything is authenticated, the <c>ssh-userauth</c> service and the user's
 /// password, ssh-agent and key files (RFC 4252), then one <c>direct-tcpip</c> channel to the transfer's
 /// host and port (RFC 4254 section 7.2).
 /// </summary>
@@ -35,6 +35,7 @@ internal static class SshJumpSession
     /// <param name="jumpHost">The jump host and its user.</param>
     /// <param name="target">The host and port the jump host connects to.</param>
     /// <param name="services">The file system, environment, random numbers and agent.</param>
+    /// <param name="trust">How the jump host's key is checked.</param>
     /// <param name="cancellationToken">Cancels the session.</param>
     /// <returns>The open channel.</returns>
     /// <exception cref="SshTransferException">
@@ -44,10 +45,10 @@ internal static class SshJumpSession
     /// <exception cref="EndOfStreamException">The jump host closed the connection.</exception>
     /// <exception cref="InvalidDataException">The jump host broke the protocol.</exception>
     internal static async ValueTask<SshDirectTcpipChannel> OpenChannelAsync(
-        IConnection connection, SshJumpHost jumpHost, ConnectTarget target, SshJumpServices services, CancellationToken cancellationToken)
+        IConnection connection, SshJumpHost jumpHost, ConnectTarget target, SshJumpServices services, SshJumpHostKeyTrust trust, CancellationToken cancellationToken)
     {
-        SshOptions options = new() { KnownHostsPath = services.KnownHostsPath() };
-        KnownHostsFile knownHosts = await KnownHostsFile.LoadAsync(services.FileSystem, options.KnownHostsPath, cancellationToken).ConfigureAwait(false);
+        SshOptions options = trust.OptionsFor(target, services.KnownHostsPath());
+        KnownHostsFile? knownHosts = options.KnownHostsPath is { } path ? await KnownHostsFile.LoadAsync(services.FileSystem, path, cancellationToken).ConfigureAwait(false) : null;
         SshAlgorithmPreferences offered = SshHostKeyChecker.NarrowHostKeys(SshAlgorithmPreferences.Full, jumpHost.Host, jumpHost.Port, options, knownHosts);
         SshTransport transport = new(connection, offered, SshAlgorithmCatalogue.Implemented, services.RandomSource, services.EphemeralKeySource);
         SshNegotiatedHandshake handshake = await transport.NegotiateAlgorithmsAsync(cancellationToken).ConfigureAwait(false);

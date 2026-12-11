@@ -40,6 +40,14 @@ public sealed class ExtensionOptionValuesTests
         Assert.ThrowsExactly<ArgumentNullException>(() => ExtensionOptionValues.None.ValueOf(null!));
 
     [TestMethod]
+    public void SshTrust_DefaultsToNeitherAndKeepsWhatWasGiven()
+    {
+        Assert.AreEqual(new ExtensionSshTrust(), ExtensionOptionValues.None.SshTrust);
+        var given = new ExtensionSshTrust("known_hosts", "pin");
+        Assert.AreSame(given, new ExtensionOptionValues(new Dictionary<string, string>(), sshTrust: given).SshTrust);
+    }
+
+    [TestMethod]
     public void ClientCertificates_DefaultToNoneAndKeepWhatWasGiven()
     {
         Assert.AreEqual(new ExtensionClientCertificates(), ExtensionOptionValues.None.ClientCertificates);
