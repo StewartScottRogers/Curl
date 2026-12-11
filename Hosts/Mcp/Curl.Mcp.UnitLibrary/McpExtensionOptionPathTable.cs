@@ -7,7 +7,7 @@ namespace Curl.Mcp;
 /// counterpart of <see cref="McpOptionPathTable" />. An option in <see cref="PathOptionNames" /> names a
 /// file or folder the server confines to <c>CURL_MCP_ROOT</c> as <c>-o</c> is; one in
 /// <see cref="NoPathOptionNames" /> names none; one in <see cref="LocalEndpointOptionNames" /> names a pipe
-/// to connect through, which <c>CURL_MCP_SOCKETS</c> must list (ADR-1626). A value option in neither is confined as a path, so a
+/// to connect through, which <c>CURL_MCP_SOCKETS</c> must list (ADR-1627). A value option in neither is confined as a path, so a
 /// new extension option fails closed until it is classified here; a drift test in
 /// <c>Curl.Mcp.UnitTests</c> walks the extension registry and fails, naming the option, until it is.
 /// </summary>
@@ -36,7 +36,7 @@ public static class McpExtensionOptionPathTable
         "webdav-list", "ws-extended-connect", "ws-repl", "ws-subprotocol",
     }.ToFrozenSet(StringComparer.Ordinal);
 
-    /// <summary>Options whose value is a named pipe or Unix socket curl connects through, judged by <c>CURL_MCP_SOCKETS</c> rather than the root (ADR-1626).</summary>
+    /// <summary>Options whose value is a named pipe or Unix socket curl connects through, judged by <c>CURL_MCP_SOCKETS</c> rather than the root (ADR-1627).</summary>
     internal static readonly FrozenSet<string> LocalEndpointOptionNames = new[] { "npipe" }.ToFrozenSet(StringComparer.Ordinal);
 
     /// <summary>Whether <paramref name="longName" /> is classified, as a path option, a local endpoint option or one naming no path.</summary>

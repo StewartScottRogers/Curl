@@ -13,7 +13,7 @@ namespace Curl.Mcp;
 /// from <see cref="McpOptionPathTable" />; paths inside values (<c>-d @file</c>, <c>-F name=@file</c>,
 /// <c>-w %output{file}</c>, <c>file://</c> URLs) are found as curl reads them. The pipe or socket
 /// <c>--npipe</c>, <c>--unix-socket</c> and <c>--abstract-unix-socket</c> name is no file: it is
-/// allowed only when <c>CURL_MCP_SOCKETS</c> lists it (ADR-1626). A <c>-K</c> config file
+/// allowed only when <c>CURL_MCP_SOCKETS</c> lists it (ADR-1627). A <c>-K</c> config file
 /// inside the root is read and its lines checked the same way, at most
 /// <see cref="MaximumConfigDepth" /> files deep, and a <c>-w @file</c> template inside the root is read
 /// and its <c>%output{file}</c> directives checked (ADR-0600). It never writes, and reads no file but
@@ -47,7 +47,7 @@ public sealed class McpArgumentChecker
     /// <summary>Creates the checker for <paramref name="root" />.</summary>
     /// <param name="root">The folder every path must lie in; <see cref="McpConfinementRoot.NotConfigured" /> refuses every path.</param>
     /// <param name="extensionOptions">The long options the extensions register, which the console's parser reads where curl has no option of that name (BL-5564); <see langword="null" />, the default, knows none, so each is refused as unknown. A value option <see cref="McpExtensionOptionPathTable" /> does not call pathless is confined like <c>-o</c>.</param>
-    /// <param name="localEndpoints">The named pipes and Unix sockets <c>--npipe</c>, <c>--unix-socket</c> and <c>--abstract-unix-socket</c> may name, <c>CURL_MCP_SOCKETS</c> (ADR-1626); <see langword="null" />, the default, is <see cref="McpLocalEndpointAllowList.None" />, which refuses them all.</param>
+    /// <param name="localEndpoints">The named pipes and Unix sockets <c>--npipe</c>, <c>--unix-socket</c> and <c>--abstract-unix-socket</c> may name, <c>CURL_MCP_SOCKETS</c> (ADR-1627); <see langword="null" />, the default, is <see cref="McpLocalEndpointAllowList.None" />, which refuses them all.</param>
     public McpArgumentChecker(McpConfinementRoot root, IReadOnlyList<McpExtensionOption>? extensionOptions = null, McpLocalEndpointAllowList? localEndpoints = null)
     {
         ArgumentNullException.ThrowIfNull(root);
@@ -368,7 +368,7 @@ public sealed class McpArgumentChecker
         return McpArgumentCheck.Allowed;
     }
 
-    /// <summary>Judges one path: an uncheckable one is refused, a pipe or socket is judged by <c>CURL_MCP_SOCKETS</c> (ADR-1626), and any other by the root.</summary>
+    /// <summary>Judges one path: an uncheckable one is refused, a pipe or socket is judged by <c>CURL_MCP_SOCKETS</c> (ADR-1627), and any other by the root.</summary>
     private McpArgumentCheck CheckPath(string written, McpValuePath path)
     {
         if (path.Uncheckable is not null)

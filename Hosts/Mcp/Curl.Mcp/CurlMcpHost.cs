@@ -85,7 +85,7 @@ internal static class CurlMcpHost
     /// </summary>
     /// <param name="root">The folder every file the <c>curl</c> tool touches must lie in.</param>
     /// <param name="cap">The most bytes a tool returns.</param>
-    /// <param name="readEnvironmentVariable">Reads <c>CURL_EXTENSIONS</c>, and <c>CURL_MCP_SOCKETS</c>, the pipes and sockets the <c>curl</c> tool may connect through (ADR-1626).</param>
+    /// <param name="readEnvironmentVariable">Reads <c>CURL_EXTENSIONS</c>, and <c>CURL_MCP_SOCKETS</c>, the pipes and sockets the <c>curl</c> tool may connect through (ADR-1627).</param>
     /// <param name="extensionHandlers">Builds the extensions' handlers.</param>
     /// <returns>The registry of the five tools and the resources.</returns>
     internal static McpServerRegistry CreateRegistry(

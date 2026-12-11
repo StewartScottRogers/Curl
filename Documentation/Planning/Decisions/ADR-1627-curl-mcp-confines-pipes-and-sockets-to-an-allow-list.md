@@ -1,4 +1,4 @@
-# ADR-1626: curl-mcp confines pipes and sockets to an allow-list, CURL_MCP_SOCKETS (BL-6729)
+# ADR-1627: curl-mcp confines pipes and sockets to an allow-list, CURL_MCP_SOCKETS (BL-6729)
 
 Decided by Claude under Stewart's delegation.
 

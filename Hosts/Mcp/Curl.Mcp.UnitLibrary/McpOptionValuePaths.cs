@@ -478,6 +478,6 @@ internal static class McpOptionValuePaths
         return [.. values];
     }
 
-    /// <summary>A Unix socket, abstract or not, is an endpoint curl connects through, judged by <c>CURL_MCP_SOCKETS</c> rather than the root (ADR-1626).</summary>
+    /// <summary>A Unix socket, abstract or not, is an endpoint curl connects through, judged by <c>CURL_MCP_SOCKETS</c> rather than the root (ADR-1627).</summary>
     private static IReadOnlyList<McpValuePath> SocketPaths(string value) => [new(value, IsLocalEndpoint: true)];
 }

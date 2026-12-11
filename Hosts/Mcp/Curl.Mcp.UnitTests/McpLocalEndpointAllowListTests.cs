@@ -1,6 +1,6 @@
 namespace Curl.Mcp;
 
-/// <summary>Tests for <see cref="McpLocalEndpointAllowList" />, <c>CURL_MCP_SOCKETS</c> (ADR-1626).</summary>
+/// <summary>Tests for <see cref="McpLocalEndpointAllowList" />, <c>CURL_MCP_SOCKETS</c> (ADR-1627).</summary>
 [TestClass]
 public sealed class McpLocalEndpointAllowListTests
 {

@@ -45,7 +45,7 @@ The `--ai-help` Markdown, so an agent can look up any option:
 | Variable | Required | Meaning |
 | --- | --- | --- |
 | `CURL_MCP_ROOT` | yes, to touch any file | Every file curl reads or writes must lie inside this directory. An absolute path of an existing folder on a disk; the server stops at start-up, naming the variable, if it is set to anything else, a Windows device path such as `\\.\pipe\` included. |
-| `CURL_MCP_SOCKETS` | no | The named pipes and Unix sockets the `curl` tool may connect through with `--npipe`, `--unix-socket` and `--abstract-unix-socket`, separated as `PATH` is (`;` on Windows, `:` elsewhere). An entry matches a name equal to it, letter for letter; an entry ending in `*` matches every name it starts. Unset, every pipe and socket is refused. See ADR-1626. |
+| `CURL_MCP_SOCKETS` | no | The named pipes and Unix sockets the `curl` tool may connect through with `--npipe`, `--unix-socket` and `--abstract-unix-socket`, separated as `PATH` is (`;` on Windows, `:` elsewhere). An entry matches a name equal to it, letter for letter; an entry ending in `*` matches every name it starts. Unset, every pipe and socket is refused. See ADR-1627. |
 | `CURL_MCP_MAX_RESPONSE_BYTES` | no | The most bytes of output a tool returns; 1048576 when unset. A positive whole number; anything else stops the server at start-up. |
 
 ## File access is confined

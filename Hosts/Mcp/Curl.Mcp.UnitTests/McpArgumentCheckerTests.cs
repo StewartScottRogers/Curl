@@ -120,7 +120,7 @@ public sealed class McpArgumentCheckerTests
     [DataRow("-z|-{out}/f|http://h/", "-z")]
     [DataRow("-z|20200101|http://h/", "")]
     [DataRow("-z||http://h/", "")]
-    // UnixSocketPath: refused unless CURL_MCP_SOCKETS lists it, inside the root or not (ADR-1626).
+    // UnixSocketPath: refused unless CURL_MCP_SOCKETS lists it, inside the root or not (ADR-1627).
     [DataRow("--unix-socket|{out}/s.sock|http://h/", "--unix-socket")]
     [DataRow("--unix-socket|{in}/s.sock|http://h/", "--unix-socket")]
     [DataRow("--abstract-unix-socket|name|http://h/", "--abstract-unix-socket")]

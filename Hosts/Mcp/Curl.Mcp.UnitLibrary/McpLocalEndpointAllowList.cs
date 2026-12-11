@@ -2,7 +2,7 @@ namespace Curl.Mcp;
 
 /// <summary>
 /// The named pipes and Unix domain sockets the <c>curl</c> tool may connect through,
-/// <c>CURL_MCP_SOCKETS</c> (ADR-1626): the values of <c>--npipe</c>, <c>--unix-socket</c> and
+/// <c>CURL_MCP_SOCKETS</c> (ADR-1627): the values of <c>--npipe</c>, <c>--unix-socket</c> and
 /// <c>--abstract-unix-socket</c>. Such an endpoint is not a file to read or write, so
 /// <c>CURL_MCP_ROOT</c> does not judge it; it can reach a privileged local service (the Docker engine's
 /// pipe or socket), so it is refused unless the operator lists it here. Entries are separated by

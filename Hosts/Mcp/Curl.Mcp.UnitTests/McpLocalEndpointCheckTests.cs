@@ -2,7 +2,7 @@ namespace Curl.Mcp;
 
 /// <summary>
 /// Tests that <see cref="McpArgumentChecker" /> judges <c>--npipe</c>, <c>--unix-socket</c> and
-/// <c>--abstract-unix-socket</c> by <c>CURL_MCP_SOCKETS</c>, never as files under <c>CURL_MCP_ROOT</c> (BL-6729, ADR-1626).
+/// <c>--abstract-unix-socket</c> by <c>CURL_MCP_SOCKETS</c>, never as files under <c>CURL_MCP_ROOT</c> (BL-6729, ADR-1627).
 /// </summary>
 [TestClass]
 public sealed class McpLocalEndpointCheckTests
