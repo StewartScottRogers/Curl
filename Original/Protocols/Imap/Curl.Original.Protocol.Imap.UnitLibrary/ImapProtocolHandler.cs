@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using Curl.Protocol.Abstractions;
 
 namespace Curl.Original.Protocol.Imap;
@@ -337,11 +337,14 @@ public sealed class ImapProtocolHandler : IProtocolHandler
             events.ReportInfo(result.ErrorMessage!);
         }
 
-        events.ReportInfo(
-            result.ExitCode == CurlExitCode.Ok || phase == ImapSessionPhase.Completing ? ImapInfoLines.LeftIntact(connectionNumber, target.Host, target.Port)
-            : phase == ImapSessionPhase.Performing ? ImapInfoLines.ShuttingDown(connectionNumber)
-            : ImapInfoLines.Closing(connectionNumber));
+        events.ReportInfo(ConnectionEndLine(result, phase, target, connectionNumber));
     }
+
+    /// <summary>Gives the <c>-v</c> line that ends the connection: left intact, shutting down, or closing, by the result and the phase it ended in.</summary>
+    private static string ConnectionEndLine(TransferResult result, ImapSessionPhase phase, ConnectTarget target, long connectionNumber) =>
+        result.ExitCode == CurlExitCode.Ok || phase == ImapSessionPhase.Completing ? ImapInfoLines.LeftIntact(connectionNumber, target.Host, target.Port)
+        : phase == ImapSessionPhase.Performing ? ImapInfoLines.ShuttingDown(connectionNumber)
+        : ImapInfoLines.Closing(connectionNumber);
 
     /// <summary>
     /// Gives a transfer, whether it succeeded or failed, the timings behind <c>%{time_connect}</c>, <c>%{time_pretransfer}</c>,

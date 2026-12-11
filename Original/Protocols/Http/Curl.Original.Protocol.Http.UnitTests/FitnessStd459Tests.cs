@@ -1,4 +1,4 @@
-using Curl.Http2;
+﻿using Curl.Http2;
 using Curl.Original.Protocol.Http.Fakes;
 using Curl.Protocol.Abstractions;
 using Curl.Testing;
@@ -41,6 +41,17 @@ public sealed class FitnessStd459Tests
     }
 
     [TestMethod]
+    public async Task ExecuteAsync_UnwantedBodyEndsTheResponseThenResetNoErrorWhileTheBodyIsUploading_EndsTheTransferCleanly()
+    {
+        MemoryStream output = new();
+
+        TransferResult result = await UploadAsync("200", Http2ErrorCode.NoError, output, ignoresBody: true);
+
+        Diagnostics.Act("exit code, message", $"{(int)result.ExitCode}, {result.ErrorMessage}");
+        Assert.AreEqual(CurlExitCode.Ok, result.ExitCode);
+    }
+
+    [TestMethod]
     public async Task ExecuteAsync_ResponseEndsTheStreamBeforeTheBodyWasSent_ReportsOnlyTheBytesSentAsUploaded()
     {
         TransferResult result = await UploadAsync("413", Http2ErrorCode.NoError, new MemoryStream());
@@ -49,20 +60,21 @@ public sealed class FitnessStd459Tests
         Assert.IsTrue(result.Report!.UploadSize is > 0 and < BodyLength, $"UploadSize {result.Report.UploadSize}");
     }
 
-    private static async Task<TransferResult> UploadAsync(string status, Http2ErrorCode code, MemoryStream output)
+    private static async Task<TransferResult> UploadAsync(string status, Http2ErrorCode code, MemoryStream output, bool ignoresBody = false)
     {
         HpackEncoder server = new();
         byte[] script =
         [
             .. Http2FrameCodec.Serialize(Http2FrameFactory.CreateSettings([])),
             .. Http2FrameCodec.Serialize(Http2FrameFactory.CreateHeaders(1, server.Encode([new(":status", status), new("content-length", "4")]), isEndStream: false, isEndHeaders: true)),
-            .. Http2FrameCodec.Serialize(Http2FrameFactory.CreateData(1, "nope"u8.ToArray(), isEndStream: true)),
+            .. Http2FrameCodec.Serialize(Http2FrameFactory.CreateData(1, "nope"u8.ToArray(), isEndStream: !ignoresBody)),
             .. Http2FrameCodec.Serialize(Http2FrameFactory.CreateRstStream(1, code)),
         ];
         TransferContext context = new()
         {
             Url = CurlUrl.Parse("http://127.0.0.1:21647/early"),
             Output = output,
+            NoBody = ignoresBody,
             Events = new RecordingTransferEvents(),
             Http = new HttpRequestOptions
             {

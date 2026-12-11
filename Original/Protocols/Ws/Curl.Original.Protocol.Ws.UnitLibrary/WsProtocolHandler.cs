@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using System.Net;
 using System.Text;
 using Curl.Protocol.Abstractions;
@@ -730,10 +730,9 @@ public sealed class WsProtocolHandler(
         WsTransferException? receiveFailure = null;
         if (await receiving.ReadAheadFailedAsync().ConfigureAwait(false) is not null)
         {
-            try
-            {
-                await receiver.ReceiveUntilClosedAsync(writePayload, cancellationToken).ConfigureAwait(false);
-            }
+            // A failed read ahead rethrows its failure once no held read is left, so draining it never returns normally; the
+            // try body is one line so the compiler's exit from it, which nothing reaches, is not a line of its own.
+            try { await receiver.ReceiveUntilClosedAsync(writePayload, cancellationToken).ConfigureAwait(false); }
             catch (WsTransferException failure)
             {
                 receiveFailure = failure;

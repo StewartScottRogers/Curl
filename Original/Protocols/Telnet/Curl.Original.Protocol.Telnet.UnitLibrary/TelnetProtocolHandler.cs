@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using System.Net.Sockets;
 using Curl.Protocol.Abstractions;
 
@@ -282,13 +282,21 @@ public sealed class TelnetProtocolHandler(IConnector connector) : IProtocolHandl
         {
             Report = (ended.Report ?? new TransferReport()) with
             {
-                DownloadSize = onWindows ? ended.BytesTransferred : bytesReceived + ended.BytesTransferred,
-                UploadSize = onWindows ? 0 : uploadBytes,
+                DownloadSize = DownloadSizeCurlReports(ended.BytesTransferred, bytesReceived, onWindows),
+                UploadSize = UploadSizeCurlReports(uploadBytes, onWindows),
                 UploadSizeIsFinal = true,
                 RequestSize = uploadBytes,
             },
         };
     }
+
+    /// <summary>Gives <c>%{size_upload}</c>: 0 on Windows whatever was sent, the upload bytes read elsewhere.</summary>
+    private static long UploadSizeCurlReports(long uploadBytes, bool onWindows) =>
+        onWindows ? 0 : uploadBytes;
+
+    /// <summary>Gives <c>%{size_download}</c>: the bytes written on Windows, the bytes received plus the bytes written elsewhere.</summary>
+    private static long DownloadSizeCurlReports(long bytesWritten, long bytesReceived, bool onWindows) =>
+        onWindows ? bytesWritten : bytesReceived + bytesWritten;
 
     /// <summary>
     /// Observes a task that is abandoned rather than awaited, so a fault it ends with later

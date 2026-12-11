@@ -1,4 +1,4 @@
-using System.Collections.Concurrent;
+﻿using System.Collections.Concurrent;
 using System.Globalization;
 using System.Net;
 using Curl.Http2;
@@ -635,6 +635,10 @@ internal sealed class Http2StreamConnection(Http2Session session, string scheme,
         }
     }
 
+    /// <summary>Whether the response has ended with the request unfinished, no reset failure is recorded, nothing is waiting for this stream and the session holds a buffered frame to read.</summary>
+    private bool CanReadBufferedFramesAfterResponseEnd =>
+        isResponseEnded && !isRequestEnded && resetAfterResponseEndFailure is null && !HasReceived && session.HasBufferedFrame;
+
     /// <summary>
     /// Reads the frames that already arrived once the response has ended with the request still unfinished, as curl goes on
     /// reading what is buffered: a RST_STREAM with an error then fails the transfer, once the response is read (exit 92,
@@ -642,7 +646,7 @@ internal sealed class Http2StreamConnection(Http2Session session, string scheme,
     /// </summary>
     private async ValueTask ReadBufferedFramesAfterResponseEndAsync(CancellationToken cancellationToken)
     {
-        while (isResponseEnded && !isRequestEnded && resetAfterResponseEndFailure is null && !HasReceived && session.HasBufferedFrame)
+        while (CanReadBufferedFramesAfterResponseEnd)
         {
             try
             {
