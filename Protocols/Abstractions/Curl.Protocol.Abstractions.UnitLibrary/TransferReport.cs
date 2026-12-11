@@ -356,6 +356,13 @@ public sealed record TransferReport
     public string? DigestAuthorizationSent { get; init; }
 
     /// <summary>
+    /// Gets the Digest <c>Proxy-Authorization</c> value the transfer's last request was sent to the proxy with, which a
+    /// followed redirect carries as <see cref="HttpRequestOptions.KeptProxyDigestAuthorization" /> (STD-458);
+    /// <see langword="null" /> when that request sent no Digest value, or for a transfer that is not HTTP.
+    /// </summary>
+    public string? ProxyDigestAuthorizationSent { get; init; }
+
+    /// <summary>
     /// Gets a value indicating whether the transfer ended with Digest still marked available: its
     /// last response was a 401 offering Digest that set libcurl 8.22.0's <c>authproblem</c>, from
     /// either of two sources: a Digest challenge without <c>stale=true</c> after the transfer

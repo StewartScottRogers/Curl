@@ -104,6 +104,12 @@ public sealed partial class HttpProtocolHandler
         internal string? DigestAuthorizationSent { get; init; }
 
         /// <summary>
+        /// Gets the Digest value the exchange's request was sent to the proxy with, the report's
+        /// <see cref="TransferReport.ProxyDigestAuthorizationSent" /> (STD-458).
+        /// </summary>
+        internal string? ProxyDigestAuthorizationSent { get; init; }
+
+        /// <summary>
         /// Gets a value indicating whether the transfer held a Digest nonce before the exchange's
         /// response (<see cref="HttpRequestPlan.HoldsDigestNonce" />), from which the report's
         /// <see cref="TransferReport.DigestStaysAvailable" /> is decided (BL-2820).
@@ -160,6 +166,7 @@ public sealed partial class HttpProtocolHandler
                 AuthSchemesOffered = AuthSchemesOffered,
                 ProxyAuthSchemesOffered = ProxyAuthSchemesOffered,
                 DigestAuthorizationSent = DigestAuthorizationSent,
+                ProxyDigestAuthorizationSent = ProxyDigestAuthorizationSent,
                 ProxyConnectResponseCode = connect.ProxyConnectResponseCode,
                 UsedProxy = UsedProxy,
                 LocalEndPoint = connect.LocalEndPoint ?? connection.LocalEndPoint as IPEndPoint,

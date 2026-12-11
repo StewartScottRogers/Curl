@@ -362,6 +362,21 @@ public sealed class RedirectFollowerTests
     }
 
     [TestMethod]
+    [DataRow(Next, DisplayName = "same-origin")]
+    [DataRow("http://localhost:18203/next", DisplayName = "other-host")]
+    public async Task FollowAsync_HopsProxyDigestAuthorizationSent_IsKeptForEveryLaterHop(string target)
+    {
+        // curl 8.23.0 keeps its proxy Digest state across the redirects it follows, so the proxy asks once (STD-458).
+        TransferResult first = Redirect(302, target) with { Report = Redirect(302, target).Report! with { ProxyDigestAuthorizationSent = "Digest nc=00000001" } };
+        ScriptedHandler handler = new(first, Ok(200, 0));
+
+        await Follow(handler, Context(Location(), credentials: true));
+
+        Assert.IsNull(handler.Contexts[0].Http!.KeptProxyDigestAuthorization);
+        Assert.AreEqual("Digest nc=00000001", handler.Contexts[1].Http!.KeptProxyDigestAuthorization);
+    }
+
+    [TestMethod]
     public async Task FollowAsync_AfterAnHttp10Response_SendsEveryLaterHopAsHttp10()
     {
         // curl sends every later request of a transfer as HTTP/1.0 once a response in it was,

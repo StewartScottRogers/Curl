@@ -72,7 +72,8 @@ public sealed partial class HttpProtocolHandler
             RedirectCount = plan.RedirectsFollowed - plan.Options.RedirectsFollowed,
             AuthSchemePicked = AuthSchemePickedBy(plan),
             ProxyAuthSchemePicked = plan.ProxyAuthorizationAnswersChallenge ? SchemeOfAuthorization(plan.ProxyAuthorization) : HttpAuthSchemes.None,
-            DigestAuthorizationSent = DigestAuthorizationSentBy(plan),
+            DigestAuthorizationSent = DigestAuthorizationSentBy(plan.Authorization),
+            ProxyDigestAuthorizationSent = DigestAuthorizationSentBy(plan.ProxyAuthorization),
             HeldDigestNonce = plan.HoldsDigestNonce,
             SentNtlmAuthorization = SchemeOfAuthorization(plan.Authorization) == HttpAuthSchemes.Ntlm,
         };

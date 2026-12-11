@@ -178,12 +178,12 @@ public sealed partial class HttpProtocolHandler
             : null;
 
     /// <summary>
-    /// Gives the <c>Authorization</c> value <paramref name="plan" /> sends when it is a Digest
+    /// Gives the <paramref name="authorization" /> value a request sends when it is a Digest
     /// one, the report's <see cref="TransferReport.DigestAuthorizationSent" /> (BL-2252);
     /// <see langword="null" /> otherwise.
     /// </summary>
-    private static string? DigestAuthorizationSentBy(HttpRequestPlan plan) =>
-        SchemeOfAuthorization(plan.Authorization) == HttpAuthSchemes.Digest ? plan.Authorization : null;
+    private static string? DigestAuthorizationSentBy(string? authorization) =>
+        SchemeOfAuthorization(authorization) == HttpAuthSchemes.Digest ? authorization : null;
 
     /// <summary>
     /// Gives the scheme a server picked for the request <paramref name="plan" /> sends: the
@@ -225,10 +225,17 @@ public sealed partial class HttpProtocolHandler
     /// authenticator's lines going to <paramref name="lines" />; <see langword="null" /> when
     /// there is no forward proxy.
     /// </summary>
-    private async ValueTask<string?> CreateFirstProxyAuthorizationAsync(HttpAuthRequest? proxyAuthRequest, HttpInfoLineRecorder lines, CancellationToken cancellationToken) =>
+    private async ValueTask<string?> CreateFirstProxyAuthorizationAsync(HttpAuthRequest? proxyAuthRequest, string? keptDigestAuthorization, HttpInfoLineRecorder lines, CancellationToken cancellationToken) =>
         proxyAuthRequest is null
             ? null
-            : await Authenticator.CreateAuthorizationAsync(proxyAuthRequest with { Events = lines }, [], cancellationToken).ConfigureAwait(false);
+            : await Authenticator.CreateAuthorizationAsync(proxyAuthRequest with { Events = lines }, [], cancellationToken).ConfigureAwait(false)
+                ?? RepeatKeptProxyDigestAuthorization(proxyAuthRequest, keptDigestAuthorization);
+
+    // The proxy's Digest answer an earlier hop sent, counted on, so a followed redirect is answered at once (STD-458).
+    private string? RepeatKeptProxyDigestAuthorization(HttpAuthRequest proxyAuthRequest, string? kept) =>
+        kept is not null && proxyAuthRequest.Credential is not null && (proxyAuthRequest.AllowedSchemes & HttpAuthSchemes.Digest) != 0
+            ? Authenticator.RepeatAuthorization(proxyAuthRequest, kept)
+            : null;
 
     /// <summary>
     /// Gives a failed transfer the message of the first <c>failf</c> line the authenticator reported while
