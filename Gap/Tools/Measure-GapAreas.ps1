@@ -34,7 +34,7 @@
        A tool that fails is reported, its areas are "not measured: <tool> exited <n>", and
        the next tool runs. After a tool succeeds, every item of its areas that
        Gap/Baselines/platform-exclusions.json lists for this platform ({ key, platform,
-       reason }, a decision that holds on one platform only, such as ADR-0786's HTTP/2 on
+       reason }, a decision that holds on one platform only, such as ADR-0871's HTTP/2 on
        Windows) is set excluded with that reason, keeping its expected and actual answers,
        and the measurement's counts (and behaviour's reasons) are recounted.
     5. The status file, JSON: platform (windows, linux or macos), commit (git -C <Tree>
@@ -360,10 +360,10 @@ function Invoke-GapMeasureSelfTest {
         $decided = { param($table) @($table.Values | Where-Object { $_ -notmatch '^decided:(ADR-\d{4})$' -or -not (Get-ChildItem -Path $decisions -Filter "$($Matches[1])-*.md" -ErrorAction SilentlyContinue) }).Count -eq 0 }
         $holdsHttp3 = { param($table) @($http3Keys | Where-Object { $table[$_] -eq 'decided:ADR-1282' }).Count -eq $http3Keys.Count }
         $onlyHttp3 = { param($table) (& $holdsHttp3 $table) -and @($table.Values | Where-Object { $_ -ne 'decided:ADR-1282' }).Count -eq 0 }
-        $windowsHttp2 = @($http2Keys | Where-Object { $onWindows[$_] -eq 'decided:ADR-0786' }).Count -eq $http2Keys.Count
+        $windowsHttp2 = @($http2Keys | Where-Object { $onWindows[$_] -eq 'decided:ADR-0871' }).Count -eq $http2Keys.Count
         $onLinux = Get-GapPlatformExclusions $shipped 'linux'
         $onMacos = Get-GapPlatformExclusions $shipped 'macos'
-        & $report 'the shipped platform exclusions hold the five ADR-0786 HTTP/2 items on Windows and the two ADR-1282 HTTP/3 options on every platform, only ADR-1282 items off Windows, and each names an ADR that exists' ($windowsHttp2 -and (& $holdsHttp3 $onWindows) -and (& $onlyHttp3 $onLinux) -and (& $onlyHttp3 $onMacos) -and (& $decided $onWindows) -and (& $decided $onLinux) -and (& $decided $onMacos))
+        & $report 'the shipped platform exclusions hold the five ADR-0871 HTTP/2 items on Windows and the two ADR-1282 HTTP/3 options on every platform, only ADR-1282 items off Windows, and each names an ADR that exists' ($windowsHttp2 -and (& $holdsHttp3 $onWindows) -and (& $onlyHttp3 $onLinux) -and (& $onlyHttp3 $onMacos) -and (& $decided $onWindows) -and (& $decided $onLinux) -and (& $decided $onMacos))
         & $report 'no platform exclusions file means no exclusions' ((Get-GapPlatformExclusions (Join-Path $scratch 'none.json') 'windows').Count -eq 0)
         $exclusionsFile = Join-Path $scratch 'platform-exclusions.json'
         [System.IO.File]::WriteAllText($exclusionsFile, '{ "items": [ { "key": "behaviour:test2", "platform": "windows", "reason": "decided:ADR-9999" }, { "key": "behaviour:test1", "platform": "linux", "reason": "decided:ADR-9998" } ] }')
