@@ -36,403 +36,412 @@ No change to Curl's product code: Curl already does what upstream 8.23.0's case 
 
 ## Acceptance criteria
 
-- [ ] `behaviour:test1`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test10`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test1004`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test1015`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test1029`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 307 bytes: HTTP/1.1 301 This is a weirdo text message swsclose\x0D\x0ALocation: data/10290002.txt?coolsite=yes\x0D\x0AContent-Length: 62\x0D\x0AConnection: close\x0D\x0A\x0D\x0AThis server reply is for testing a simple Location: following\x0Aht`, so the item measures `match`.
-- [ ] `behaviour:test1032`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test1033`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test1040`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test1042`: Curl answers what curl 8.23.0 answers, `reference curl exits 33; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test1043`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test1045`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test1058`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test1080`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 528 bytes: HTTP/1.1 301 This is a weirdo text message swsclose\x0D\x0ALocation: data/10800002.txt?coolsite=yes\x0D\x0AContent-Length: 62\x0D\x0AConnection: close\x0D\x0A\x0D\x0AThis server reply is for testing a simple Location: following\x0Aht`, so the item measures `match`.
-- [ ] `behaviour:test1092`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test1098`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 162 bytes: HTTP/1.1 200 OK\x0D\x0ADate: Tue, 09 Nov 2010 14:49:00 GMT\x0D\x0AContent-Length: 6\x0D\x0A\x0D\x0Ahello\x0AHTTP/1.1 200 OK\x0D\x0ADate: Tue, 09 Nov 2010 14:49:00 GMT\x0D\x0AContent-Length: 6\x0D\x0A\x0D\x0Ahello\x0A`, so the item measures `match`.
-- [ ] `behaviour:test1101`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test1105`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test1109`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test1110`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test1111`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test1115`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test1118`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test1121`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test1122`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test1124`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test1125`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test1126`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test1127`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test1136`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 866 bytes: HTTP/1.1 200 OK\x0ADate: Tue, 09 Nov 2010 14:49:00 GMT\x0AServer: test-server/fake\x0AContent-Length: 4\x0AContent-Type: text/html\x0AFunny-head: yesyes\x0ASet-Cookie: test1=forbidden1; domain=example.ck; path=/;\x0ASet-C`, so the item measures `match`.
-- [ ] `behaviour:test1143`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test1148`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test1150`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 121 bytes: HTTP/1.1 200 OK\x0ADate: Tue, 09 Nov 2010 14:49:00 GMT\x0AContent-Length: 7\x0AContent-Type: text/html\x0AFunny-head: yesyes\x0A\x0Adaniel\x0A`, so the item measures `match`.
-- [ ] `behaviour:test1151`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test1154`: Curl answers what curl 8.23.0 answers, `reference curl exits 100; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test1155`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test1157`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test1159`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 203 bytes: HTTP/1.1 301 This is a weirdo text message swsclose\x0D\x0ALocation: ht3p://localhost/\x0D\x0AContent-Length: 62\x0D\x0AConnection: close\x0D\x0A\x0D\x0AThis server reply is for testing a simple Location: following\x0Aht3p://localhos`, so the item measures `match`.
-- [ ] `behaviour:test1160`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test1161`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test1164`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 5 bytes: 208\x0D\x0A`, so the item measures `match`.
-- [ ] `behaviour:test1166`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 205 bytes: HTTP/1.1 200 OK\x0D\x0ADate: Tue, 09 Nov 2010 14:49:00 GMT\x0D\x0AServer: test-server/fake\x0D\x0ASet-Cookie: trackyou=want; path=/\x0D\x0AContent-Length: 68\x0D\x0A\x0D\x0AThis server reply is for testing a Location: following with coo`, so the item measures `match`.
-- [ ] `behaviour:test1170`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test1171`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test1172`: Curl answers what curl 8.23.0 answers, `reference curl exits 1; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test1174`: Curl answers what curl 8.23.0 answers, `reference curl exits 1; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test1176`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test1178`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test1180`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test1181`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test1183`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test1188`: Curl answers what curl 8.23.0 answers, `reference curl exits 22; stdout 64 bytes: HTTP/1.1 404 Not Found\x0D\x0AContent-Length: 0\x0D\x0AConnection: close\x0D\x0A\x0D\x0A`, so the item measures `match`.
-- [ ] `behaviour:test1189`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test12`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test1205`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test1210`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test1212`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test1213`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test1214`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test1216`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 168 bytes: HTTP/1.1 200 OK\x0D\x0AServer: Microsoft-IIS/4.0\x0D\x0ADate: Tue, 25 Sep 2001 19:37:44 GMT\x0D\x0AContent-Type: text/html\x0D\x0AConnection: close\x0D\x0AContent-Length: 21\x0D\x0A\x0D\x0AThis server says moo\x0A`, so the item measures `match`.
-- [ ] `behaviour:test1218`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 286 bytes: HTTP/1.1 200 OK\x0D\x0ADate: Tue, 25 Sep 2001 19:37:44 GMT\x0D\x0ASet-Cookie: bug=fixed; domain=.example.fake;\x0D\x0AContent-Length: 21\x0D\x0A\x0D\x0AThis server says moo\x0AHTTP/1.1 200 OK\x0D\x0ADate: Tue, 25 Sep 2001 19:37:44 GMT\x0D\x0ASet`, so the item measures `match`.
-- [ ] `behaviour:test1223`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 145 bytes: HTTP/1.1 200 OK\x0ADate: Tue, 09 Nov 2010 14:49:00 GMT\x0AContent-Length: 4\x0AConnection: close\x0AContent-Type: text/html\x0A\x0Ahej\x0AIP 127.0.0.1 and PORT 18990\x0A`, so the item measures `match`.
-- [ ] `behaviour:test1228`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 220 bytes: HTTP/1.1 200 OK\x0ADate: Tue, 25 Sep 2001 19:37:44 GMT\x0ASet-Cookie: path1=root; domain=.example.fake; path=/;\x0ASet-Cookie: path2=depth1; domain=.example.fake; path=/hoge;\x0AContent-Length: 34\x0A\x0AThis server sa`, so the item measures `match`.
-- [ ] `behaviour:test1237`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test1239`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 234 bytes: HTTP/1.1 200 OK\x0ADate: Tue, 09 Nov 2010 14:49:00 GMT\x0AServer: test-server/fake\x0ALast-Modified: Tue, 13 Jun 2010 12:10:00 GMT\x0AETag: "21025-dc7-39462498"\x0AAccept-Ranges: bytes\x0AContent-Length: 6\x0AConnection: `, so the item measures `match`.
-- [ ] `behaviour:test1240`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test1252`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test1253`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test1254`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test1255`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test1259`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test1261`: Curl answers what curl 8.23.0 answers, `reference curl exits 47; stdout 202 bytes: HTTP/1.1 301 This is a weirdo text message swsclose\x0D\x0ALocation: data/10290002.txt?coolsite=yes\x0D\x0AContent-Length: 62\x0D\x0AConnection: close\x0D\x0A\x0D\x0Ahttp://127.0.0.1:18990/we/want/our/data/10290002.txt?coolsite=ye`, so the item measures `match`.
-- [ ] `behaviour:test1270`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 366 bytes: HTTP/1.1 302 Captive Portal\x0D\x0AServer: ohlala/2000\x0D\x0ADate: Tue, 17 Dec 2019 13:08:30 GMT\x0D\x0ACache-Control: no-cache,no-store,must-revalidate,post-check=0,pre-check=0\x0D\x0ALocation: https://moo.moo.moo\x0D\x0AContent`, so the item measures `match`.
-- [ ] `behaviour:test1271`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test1273`: Curl answers what curl 8.23.0 answers, `reference curl exits 22; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test1274`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test1278`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test1280`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test1283`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test129`: Curl answers what curl 8.23.0 answers, `reference curl exits 1; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test1290`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test1292`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test1296`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test1298`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test1299`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test13`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test1310`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test1311`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test1312`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test1313`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test1317`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test1322`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test1333`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test1334`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test1335`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 145 bytes: HTTP/1.1 200 OK\x0D\x0ADate: Tue, 09 Nov 2010 14:49:00 GMT\x0D\x0AServer: test-server/fake\x0D\x0AContent-Length: 6\x0D\x0AConnection: close\x0D\x0AContent-Type: text/html\x0D\x0A\x0D\x0A`, so the item measures `match`.
-- [ ] `behaviour:test1336`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test1337`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 216 bytes: HTTP/1.1 200 OK\x0D\x0ADate: Tue, 09 Nov 2010 14:49:00 GMT\x0D\x0AServer: test-server/fake\x0D\x0AContent-Length: 6\x0D\x0AConnection: close\x0D\x0AContent-Type: text/html\x0D\x0AContent-Disposition: filename=name1337; charset=funny; op`, so the item measures `match`.
-- [ ] `behaviour:test1338`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test1339`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 145 bytes: HTTP/1.1 200 OK\x0D\x0ADate: Tue, 09 Nov 2010 14:49:00 GMT\x0D\x0AServer: test-server/fake\x0D\x0AContent-Length: 6\x0D\x0AConnection: close\x0D\x0AContent-Type: text/html\x0D\x0A\x0D\x0A`, so the item measures `match`.
-- [ ] `behaviour:test1340`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 62 bytes: curl saved to filename C:/curl-crosscheck/logs/1340/name1340\x0D\x0A`, so the item measures `match`.
-- [ ] `behaviour:test1342`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test1343`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 145 bytes: HTTP/1.1 200 OK\x0D\x0ADate: Tue, 09 Nov 2010 14:49:00 GMT\x0D\x0AServer: test-server/fake\x0D\x0AContent-Length: 6\x0D\x0AConnection: close\x0D\x0AContent-Type: text/html\x0D\x0A\x0D\x0A`, so the item measures `match`.
-- [ ] `behaviour:test1344`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test1345`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 216 bytes: HTTP/1.1 200 OK\x0D\x0ADate: Tue, 09 Nov 2010 14:49:00 GMT\x0D\x0AServer: test-server/fake\x0D\x0AContent-Length: 6\x0D\x0AConnection: close\x0D\x0AContent-Type: text/html\x0D\x0AContent-Disposition: filename=name1345; charset=funny; op`, so the item measures `match`.
-- [ ] `behaviour:test1346`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test1347`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test1364`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test1365`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 145 bytes: HTTP/1.1 200 OK\x0D\x0ADate: Tue, 09 Nov 2010 14:49:00 GMT\x0D\x0AServer: test-server/fake\x0D\x0AContent-Length: 6\x0D\x0AConnection: close\x0D\x0AContent-Type: text/html\x0D\x0A\x0D\x0A`, so the item measures `match`.
-- [ ] `behaviour:test1366`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test1367`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 216 bytes: HTTP/1.1 200 OK\x0D\x0ADate: Tue, 09 Nov 2010 14:49:00 GMT\x0D\x0AServer: test-server/fake\x0D\x0AContent-Length: 6\x0D\x0AConnection: close\x0D\x0AContent-Type: text/html\x0D\x0AContent-Disposition: filename=name1367; charset=funny; op`, so the item measures `match`.
-- [ ] `behaviour:test1368`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test1369`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 145 bytes: HTTP/1.1 200 OK\x0D\x0ADate: Tue, 09 Nov 2010 14:49:00 GMT\x0D\x0AServer: test-server/fake\x0D\x0AContent-Length: 6\x0D\x0AConnection: close\x0D\x0AContent-Type: text/html\x0D\x0A\x0D\x0A`, so the item measures `match`.
-- [ ] `behaviour:test1370`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test1371`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 216 bytes: HTTP/1.1 200 OK\x0D\x0ADate: Tue, 09 Nov 2010 14:49:00 GMT\x0D\x0AServer: test-server/fake\x0D\x0AContent-Length: 6\x0D\x0AConnection: close\x0D\x0AContent-Type: text/html\x0D\x0AContent-Disposition: filename=name1371; charset=funny; op`, so the item measures `match`.
-- [ ] `behaviour:test1372`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test1373`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 145 bytes: HTTP/1.1 200 OK\x0D\x0ADate: Tue, 09 Nov 2010 14:49:00 GMT\x0D\x0AServer: test-server/fake\x0D\x0AContent-Length: 6\x0D\x0AConnection: close\x0D\x0AContent-Type: text/html\x0D\x0A\x0D\x0A`, so the item measures `match`.
-- [ ] `behaviour:test1374`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test1375`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 216 bytes: HTTP/1.1 200 OK\x0D\x0ADate: Tue, 09 Nov 2010 14:49:00 GMT\x0D\x0AServer: test-server/fake\x0D\x0AContent-Length: 6\x0D\x0AConnection: close\x0D\x0AContent-Type: text/html\x0D\x0AContent-Disposition: filename=name1375; charset=funny; op`, so the item measures `match`.
-- [ ] `behaviour:test1376`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test1377`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test14`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test1411`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test1415`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test1417`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test1422`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test1424`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test1429`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 270 bytes: HTTP/1.1 999 OK\x0D\x0ADate: Tue, 09 Nov 2010 14:49:00 GMT\x0D\x0AServer: test-server/fake\x0D\x0ALast-Modified: Tue, 13 Jun 2000 12:10:00 GMT\x0D\x0AETag: "21025-dc7-39462498"\x0D\x0AAccept-Ranges: bytes\x0D\x0AContent-Length: 6\x0D\x0AConne`, so the item measures `match`.
-- [ ] `behaviour:test1430`: Curl answers what curl 8.23.0 answers, `reference curl exits 1; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test1431`: Curl answers what curl 8.23.0 answers, `reference curl exits 1; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test1432`: Curl answers what curl 8.23.0 answers, `reference curl exits 1; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test1433`: Curl answers what curl 8.23.0 answers, `reference curl exits 1; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test1434`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test1438`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 127 bytes: HTTP/1.1 200 OK\x0ADate: Tue, 09 Nov 2010 14:49:00 GMT\x0AContent-Length: 9\x0AConnection: close\x0AContent-Type: text/plain\x0A\x0Atestdata\x0Ahttp`, so the item measures `match`.
-- [ ] `behaviour:test1439`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 126 bytes: HTTP/1.1 200 OK\x0ADate: Tue, 09 Nov 2010 14:49:00 GMT\x0AContent-Length: 9\x0AConnection: close\x0AContent-Type: text/plain\x0A\x0Atestdata\x0A1.1`, so the item measures `match`.
-- [ ] `behaviour:test1457`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 133 bytes: HTTP/1.1 200 OK\x0ADate: Tue, 09 Nov 2010 14:49:00 GMT\x0AContent-Length: 9\x0AConnection: close\x0AContent-Type: text/plain\x0A\x0Atestdata\x0Aline1line3`, so the item measures `match`.
-- [ ] `behaviour:test1458`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test1460`: Curl answers what curl 8.23.0 answers, `reference curl exits 23; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test1466`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test1475`: Curl answers what curl 8.23.0 answers, `reference curl exits 22; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test1476`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test1484`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test1487`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test1492`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test1493`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test1494`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test1495`: Curl answers what curl 8.23.0 answers, `reference curl exits 61; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test1496`: Curl answers what curl 8.23.0 answers, `reference curl exits 61; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test15`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 136 bytes: HTTP/1.1 200 OK\x0D\x0AFake: yes\x0D\x0AFake: yes\x0D\x0AFake: yes\x0D\x0AContent-Length: 26\x0D\x0A\x0D\x0ARepeated nonsense-headers\x0Ahttp://127.0.0.1:18990/want/15 200 26\x0A`, so the item measures `match`.
-- [ ] `behaviour:test151`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test152`: Curl answers what curl 8.23.0 answers, `reference curl exits 22; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test1546`: Curl answers what curl 8.23.0 answers, `reference curl exits 61; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test156`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test1566`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test157`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test158`: Curl answers what curl 8.23.0 answers, `reference curl exits 52; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test1584`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test1585`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test16`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test1613`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test1617`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test1619`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 14 bytes: W/"heyheyhey"\x0A`, so the item measures `match`.
-- [ ] `behaviour:test1624`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 6 bytes: -foo-\x0A`, so the item measures `match`.
-- [ ] `behaviour:test1628`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test163`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test1637`: Curl answers what curl 8.23.0 answers, `reference curl exits 22; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test1638`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test1639`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test164`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test1644`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test1646`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test165`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 136 bytes: HTTP/1.1 200 OK\x0D\x0ADate: Tue, 09 Nov 2010 14:49:00 GMT\x0D\x0AServer: test-server/fake swsclose\x0D\x0AContent-Type: text/html\x0D\x0AFunny-head: yesyes\x0D\x0A\x0D\x0A`, so the item measures `match`.
-- [ ] `behaviour:test166`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test1665`: Curl answers what curl 8.23.0 answers, `reference curl exits 18; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test1670`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 53 bytes: "21025-dc7-39462498"  Tue, 09 Nov 2010 14:49:00 GMT\x0D\x0A`, so the item measures `match`.
-- [ ] `behaviour:test1671`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 394 bytes: {"date":["Tue, 09 Nov 2010 14:49:00 GMT"],\x0D\x0A"server":["test-server/fake"],\x0D\x0A"last-modified":["Tue, 13 Jun 2000 12:10:00 GMT"],\x0D\x0A"etag":["\x5C"21025-dc7-39462498\x5C""],\x0D\x0A"accept-ranges":["bytes"],\x0D\x0A"set-coo`, so the item measures `match`.
-- [ ] `behaviour:test1672`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test1680`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test1681`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 42 bytes: C:/curl-crosscheck/logs/1681/exist1681.1\x0D\x0A`, so the item measures `match`.
-- [ ] `behaviour:test1682`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test1685`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test171`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test1712`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test172`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test1721`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test1722`: Curl answers what curl 8.23.0 answers, `reference curl exits 61; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test1723`: Curl answers what curl 8.23.0 answers, `reference curl exits 61; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test1724`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test173`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test174`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test1740`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test1741`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test178`: Curl answers what curl 8.23.0 answers, `reference curl exits 8; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test179`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test180`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test181`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test183`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 79 bytes: HTTP/1.1 200 OK\x0D\x0ADate: Tue, 09 Nov 2010 14:49:00 GMT\x0D\x0AContent-Length: 4\x0D\x0A\x0D\x0Amoo\x0A`, so the item measures `match`.
-- [ ] `behaviour:test1851`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test186`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test192`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 99 bytes: HTTP/1.1 200 OK\x0ADate: Tue, 09 Nov 2010 14:49:00 GMT\x0AContent-Length: 8\x0AConnection: close\x0A\x0Amonster\x0A1\x0A`, so the item measures `match`.
-- [ ] `behaviour:test199`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test2`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test2005`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test2008`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test2049`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 9 bytes: OK\x0AOK\x0AOK\x0A`, so the item measures `match`.
-- [ ] `behaviour:test2052`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 106 bytes: HTTP/1.1 200 OK\x0ADate: Tue, 09 Nov 2010 14:49:00 GMT\x0AContent-Length: 3\x0AContent-Type: text/plain\x0A\x0AOK\x0A1\x0AOK\x0A1\x0A`, so the item measures `match`.
-- [ ] `behaviour:test2053`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 3 bytes: OK\x0A`, so the item measures `match`.
-- [ ] `behaviour:test2054`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 9 bytes: OK\x0AOK\x0AOK\x0A`, so the item measures `match`.
-- [ ] `behaviour:test207`: Curl answers what curl 8.23.0 answers, `reference curl exits 18; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test2074`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test2077`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test2078`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test208`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test2093`: Curl answers what curl 8.23.0 answers, `reference curl exits 18; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test2105`: Curl answers what curl 8.23.0 answers, `reference curl exits 8; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test2119`: Curl answers what curl 8.23.0 answers, `reference curl exits 61; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test218`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test22`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test220`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test221`: Curl answers what curl 8.23.0 answers, `reference curl exits 61; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test224`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test2310`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test2311`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test24`: Curl answers what curl 8.23.0 answers, `reference curl exits 22; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test249`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test25`: Curl answers what curl 8.23.0 answers, `reference curl exits 47; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test256`: Curl answers what curl 8.23.0 answers, `reference curl exits 33; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test26`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test260`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test264`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test269`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test27`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test274`: Curl answers what curl 8.23.0 answers, `reference curl exits 47; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test278`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test279`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test281`: Curl answers what curl 8.23.0 answers, `reference curl exits 22; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test282`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test29`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test292`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test293`: Curl answers what curl 8.23.0 answers, `reference curl exits 63; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test299`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test3`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test30`: Curl answers what curl 8.23.0 answers, `reference curl exits 52; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test3014`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 124 bytes: HTTP/1.1 200 OK\x0ADate: Tue, 09 Nov 2010 14:49:00 GMT\x0AContent-Length: 9\x0AConnection: close\x0AContent-Type: text/plain\x0A\x0Atestdata\x0A4`, so the item measures `match`.
-- [ ] `behaviour:test3029`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 83 bytes: HTTP/1.1 200 OK\x0ADate: Tue, 09 Nov 2010 14:49:00 GMT\x0AContent-Length: 6\x0A\x0A-foo-\x0A-foo-\x0A`, so the item measures `match`.
-- [ ] `behaviour:test3030`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 77 bytes: HTTP/1.1 200 OK\x0ADate: Tue, 09 Nov 2010 14:49:00 GMT\x0AContent-Length: 6\x0A\x0A-foo-\x0A`, so the item measures `match`.
-- [ ] `behaviour:test3038`: Curl answers what curl 8.23.0 answers, `reference curl exits 23; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test31`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test315`: Curl answers what curl 8.23.0 answers, `reference curl exits 61; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test1`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test10`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test1004`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test1015`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test1029`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 307 bytes: HTTP/1.1 301 This is a weirdo text message swsclose\x0D\x0ALocation: data/10290002.txt?coolsite=yes\x0D\x0AContent-Length: 62\x0D\x0AConnection: close\x0D\x0A\x0D\x0AThis server reply is for testing a simple Location: following\x0Aht`, so the item measures `match`.
+- [x] `behaviour:test1032`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test1033`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test1040`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test1042`: Curl answers what curl 8.23.0 answers, `reference curl exits 33; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test1043`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test1045`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test1058`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test1080`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 528 bytes: HTTP/1.1 301 This is a weirdo text message swsclose\x0D\x0ALocation: data/10800002.txt?coolsite=yes\x0D\x0AContent-Length: 62\x0D\x0AConnection: close\x0D\x0A\x0D\x0AThis server reply is for testing a simple Location: following\x0Aht`, so the item measures `match`.
+- [x] `behaviour:test1092`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test1098`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 162 bytes: HTTP/1.1 200 OK\x0D\x0ADate: Tue, 09 Nov 2010 14:49:00 GMT\x0D\x0AContent-Length: 6\x0D\x0A\x0D\x0Ahello\x0AHTTP/1.1 200 OK\x0D\x0ADate: Tue, 09 Nov 2010 14:49:00 GMT\x0D\x0AContent-Length: 6\x0D\x0A\x0D\x0Ahello\x0A`, so the item measures `match`.
+- [x] `behaviour:test1101`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test1105`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test1109`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test1110`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test1111`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test1115`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test1118`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test1121`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test1122`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test1124`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test1125`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test1126`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test1127`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test1136`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 866 bytes: HTTP/1.1 200 OK\x0ADate: Tue, 09 Nov 2010 14:49:00 GMT\x0AServer: test-server/fake\x0AContent-Length: 4\x0AContent-Type: text/html\x0AFunny-head: yesyes\x0ASet-Cookie: test1=forbidden1; domain=example.ck; path=/;\x0ASet-C`, so the item measures `match`.
+- [x] `behaviour:test1143`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test1148`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test1150`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 121 bytes: HTTP/1.1 200 OK\x0ADate: Tue, 09 Nov 2010 14:49:00 GMT\x0AContent-Length: 7\x0AContent-Type: text/html\x0AFunny-head: yesyes\x0A\x0Adaniel\x0A`, so the item measures `match`.
+- [x] `behaviour:test1151`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test1154`: Curl answers what curl 8.23.0 answers, `reference curl exits 100; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test1155`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test1157`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test1159`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 203 bytes: HTTP/1.1 301 This is a weirdo text message swsclose\x0D\x0ALocation: ht3p://localhost/\x0D\x0AContent-Length: 62\x0D\x0AConnection: close\x0D\x0A\x0D\x0AThis server reply is for testing a simple Location: following\x0Aht3p://localhos`, so the item measures `match`.
+- [x] `behaviour:test1160`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test1161`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test1164`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 5 bytes: 208\x0D\x0A`, so the item measures `match`.
+- [x] `behaviour:test1166`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 205 bytes: HTTP/1.1 200 OK\x0D\x0ADate: Tue, 09 Nov 2010 14:49:00 GMT\x0D\x0AServer: test-server/fake\x0D\x0ASet-Cookie: trackyou=want; path=/\x0D\x0AContent-Length: 68\x0D\x0A\x0D\x0AThis server reply is for testing a Location: following with coo`, so the item measures `match`.
+- [x] `behaviour:test1170`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test1171`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test1172`: Curl answers what curl 8.23.0 answers, `reference curl exits 1; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test1174`: Curl answers what curl 8.23.0 answers, `reference curl exits 1; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test1176`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test1178`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test1180`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test1181`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test1183`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test1188`: Curl answers what curl 8.23.0 answers, `reference curl exits 22; stdout 64 bytes: HTTP/1.1 404 Not Found\x0D\x0AContent-Length: 0\x0D\x0AConnection: close\x0D\x0A\x0D\x0A`, so the item measures `match`.
+- [x] `behaviour:test1189`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test12`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test1205`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test1210`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test1212`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test1213`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test1214`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test1216`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 168 bytes: HTTP/1.1 200 OK\x0D\x0AServer: Microsoft-IIS/4.0\x0D\x0ADate: Tue, 25 Sep 2001 19:37:44 GMT\x0D\x0AContent-Type: text/html\x0D\x0AConnection: close\x0D\x0AContent-Length: 21\x0D\x0A\x0D\x0AThis server says moo\x0A`, so the item measures `match`.
+- [x] `behaviour:test1218`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 286 bytes: HTTP/1.1 200 OK\x0D\x0ADate: Tue, 25 Sep 2001 19:37:44 GMT\x0D\x0ASet-Cookie: bug=fixed; domain=.example.fake;\x0D\x0AContent-Length: 21\x0D\x0A\x0D\x0AThis server says moo\x0AHTTP/1.1 200 OK\x0D\x0ADate: Tue, 25 Sep 2001 19:37:44 GMT\x0D\x0ASet`, so the item measures `match`.
+- [x] `behaviour:test1223`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 145 bytes: HTTP/1.1 200 OK\x0ADate: Tue, 09 Nov 2010 14:49:00 GMT\x0AContent-Length: 4\x0AConnection: close\x0AContent-Type: text/html\x0A\x0Ahej\x0AIP 127.0.0.1 and PORT 18990\x0A`, so the item measures `match`.
+- [x] `behaviour:test1228`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 220 bytes: HTTP/1.1 200 OK\x0ADate: Tue, 25 Sep 2001 19:37:44 GMT\x0ASet-Cookie: path1=root; domain=.example.fake; path=/;\x0ASet-Cookie: path2=depth1; domain=.example.fake; path=/hoge;\x0AContent-Length: 34\x0A\x0AThis server sa`, so the item measures `match`.
+- [x] `behaviour:test1237`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test1239`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 234 bytes: HTTP/1.1 200 OK\x0ADate: Tue, 09 Nov 2010 14:49:00 GMT\x0AServer: test-server/fake\x0ALast-Modified: Tue, 13 Jun 2010 12:10:00 GMT\x0AETag: "21025-dc7-39462498"\x0AAccept-Ranges: bytes\x0AContent-Length: 6\x0AConnection: `, so the item measures `match`.
+- [x] `behaviour:test1240`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test1252`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test1253`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test1254`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test1255`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test1259`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test1261`: Curl answers what curl 8.23.0 answers, `reference curl exits 47; stdout 202 bytes: HTTP/1.1 301 This is a weirdo text message swsclose\x0D\x0ALocation: data/10290002.txt?coolsite=yes\x0D\x0AContent-Length: 62\x0D\x0AConnection: close\x0D\x0A\x0D\x0Ahttp://127.0.0.1:18990/we/want/our/data/10290002.txt?coolsite=ye`, so the item measures `match`.
+- [x] `behaviour:test1270`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 366 bytes: HTTP/1.1 302 Captive Portal\x0D\x0AServer: ohlala/2000\x0D\x0ADate: Tue, 17 Dec 2019 13:08:30 GMT\x0D\x0ACache-Control: no-cache,no-store,must-revalidate,post-check=0,pre-check=0\x0D\x0ALocation: https://moo.moo.moo\x0D\x0AContent`, so the item measures `match`.
+- [x] `behaviour:test1271`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test1273`: Curl answers what curl 8.23.0 answers, `reference curl exits 22; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test1274`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test1278`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test1280`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test1283`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test129`: Curl answers what curl 8.23.0 answers, `reference curl exits 1; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test1290`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test1292`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test1296`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test1298`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test1299`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test13`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test1310`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test1311`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test1312`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test1313`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test1317`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test1322`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test1333`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test1334`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test1335`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 145 bytes: HTTP/1.1 200 OK\x0D\x0ADate: Tue, 09 Nov 2010 14:49:00 GMT\x0D\x0AServer: test-server/fake\x0D\x0AContent-Length: 6\x0D\x0AConnection: close\x0D\x0AContent-Type: text/html\x0D\x0A\x0D\x0A`, so the item measures `match`.
+- [x] `behaviour:test1336`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test1337`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 216 bytes: HTTP/1.1 200 OK\x0D\x0ADate: Tue, 09 Nov 2010 14:49:00 GMT\x0D\x0AServer: test-server/fake\x0D\x0AContent-Length: 6\x0D\x0AConnection: close\x0D\x0AContent-Type: text/html\x0D\x0AContent-Disposition: filename=name1337; charset=funny; op`, so the item measures `match`.
+- [x] `behaviour:test1338`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test1339`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 145 bytes: HTTP/1.1 200 OK\x0D\x0ADate: Tue, 09 Nov 2010 14:49:00 GMT\x0D\x0AServer: test-server/fake\x0D\x0AContent-Length: 6\x0D\x0AConnection: close\x0D\x0AContent-Type: text/html\x0D\x0A\x0D\x0A`, so the item measures `match`.
+- [x] `behaviour:test1340`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 62 bytes: curl saved to filename C:/curl-crosscheck/logs/1340/name1340\x0D\x0A`, so the item measures `match`.
+- [x] `behaviour:test1342`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test1343`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 145 bytes: HTTP/1.1 200 OK\x0D\x0ADate: Tue, 09 Nov 2010 14:49:00 GMT\x0D\x0AServer: test-server/fake\x0D\x0AContent-Length: 6\x0D\x0AConnection: close\x0D\x0AContent-Type: text/html\x0D\x0A\x0D\x0A`, so the item measures `match`.
+- [x] `behaviour:test1344`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test1345`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 216 bytes: HTTP/1.1 200 OK\x0D\x0ADate: Tue, 09 Nov 2010 14:49:00 GMT\x0D\x0AServer: test-server/fake\x0D\x0AContent-Length: 6\x0D\x0AConnection: close\x0D\x0AContent-Type: text/html\x0D\x0AContent-Disposition: filename=name1345; charset=funny; op`, so the item measures `match`.
+- [x] `behaviour:test1346`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test1347`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test1364`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test1365`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 145 bytes: HTTP/1.1 200 OK\x0D\x0ADate: Tue, 09 Nov 2010 14:49:00 GMT\x0D\x0AServer: test-server/fake\x0D\x0AContent-Length: 6\x0D\x0AConnection: close\x0D\x0AContent-Type: text/html\x0D\x0A\x0D\x0A`, so the item measures `match`.
+- [x] `behaviour:test1366`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test1367`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 216 bytes: HTTP/1.1 200 OK\x0D\x0ADate: Tue, 09 Nov 2010 14:49:00 GMT\x0D\x0AServer: test-server/fake\x0D\x0AContent-Length: 6\x0D\x0AConnection: close\x0D\x0AContent-Type: text/html\x0D\x0AContent-Disposition: filename=name1367; charset=funny; op`, so the item measures `match`.
+- [x] `behaviour:test1368`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test1369`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 145 bytes: HTTP/1.1 200 OK\x0D\x0ADate: Tue, 09 Nov 2010 14:49:00 GMT\x0D\x0AServer: test-server/fake\x0D\x0AContent-Length: 6\x0D\x0AConnection: close\x0D\x0AContent-Type: text/html\x0D\x0A\x0D\x0A`, so the item measures `match`.
+- [x] `behaviour:test1370`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test1371`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 216 bytes: HTTP/1.1 200 OK\x0D\x0ADate: Tue, 09 Nov 2010 14:49:00 GMT\x0D\x0AServer: test-server/fake\x0D\x0AContent-Length: 6\x0D\x0AConnection: close\x0D\x0AContent-Type: text/html\x0D\x0AContent-Disposition: filename=name1371; charset=funny; op`, so the item measures `match`.
+- [x] `behaviour:test1372`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test1373`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 145 bytes: HTTP/1.1 200 OK\x0D\x0ADate: Tue, 09 Nov 2010 14:49:00 GMT\x0D\x0AServer: test-server/fake\x0D\x0AContent-Length: 6\x0D\x0AConnection: close\x0D\x0AContent-Type: text/html\x0D\x0A\x0D\x0A`, so the item measures `match`.
+- [x] `behaviour:test1374`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test1375`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 216 bytes: HTTP/1.1 200 OK\x0D\x0ADate: Tue, 09 Nov 2010 14:49:00 GMT\x0D\x0AServer: test-server/fake\x0D\x0AContent-Length: 6\x0D\x0AConnection: close\x0D\x0AContent-Type: text/html\x0D\x0AContent-Disposition: filename=name1375; charset=funny; op`, so the item measures `match`.
+- [x] `behaviour:test1376`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test1377`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test14`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test1411`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test1415`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test1417`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test1422`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test1424`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test1429`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 270 bytes: HTTP/1.1 999 OK\x0D\x0ADate: Tue, 09 Nov 2010 14:49:00 GMT\x0D\x0AServer: test-server/fake\x0D\x0ALast-Modified: Tue, 13 Jun 2000 12:10:00 GMT\x0D\x0AETag: "21025-dc7-39462498"\x0D\x0AAccept-Ranges: bytes\x0D\x0AContent-Length: 6\x0D\x0AConne`, so the item measures `match`.
+- [x] `behaviour:test1430`: Curl answers what curl 8.23.0 answers, `reference curl exits 1; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test1431`: Curl answers what curl 8.23.0 answers, `reference curl exits 1; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test1432`: Curl answers what curl 8.23.0 answers, `reference curl exits 1; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test1433`: Curl answers what curl 8.23.0 answers, `reference curl exits 1; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test1434`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test1438`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 127 bytes: HTTP/1.1 200 OK\x0ADate: Tue, 09 Nov 2010 14:49:00 GMT\x0AContent-Length: 9\x0AConnection: close\x0AContent-Type: text/plain\x0A\x0Atestdata\x0Ahttp`, so the item measures `match`.
+- [x] `behaviour:test1439`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 126 bytes: HTTP/1.1 200 OK\x0ADate: Tue, 09 Nov 2010 14:49:00 GMT\x0AContent-Length: 9\x0AConnection: close\x0AContent-Type: text/plain\x0A\x0Atestdata\x0A1.1`, so the item measures `match`.
+- [x] `behaviour:test1457`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 133 bytes: HTTP/1.1 200 OK\x0ADate: Tue, 09 Nov 2010 14:49:00 GMT\x0AContent-Length: 9\x0AConnection: close\x0AContent-Type: text/plain\x0A\x0Atestdata\x0Aline1line3`, so the item measures `match`.
+- [x] `behaviour:test1458`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test1460`: Curl answers what curl 8.23.0 answers, `reference curl exits 23; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test1466`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test1475`: Curl answers what curl 8.23.0 answers, `reference curl exits 22; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test1476`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test1484`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test1487`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test1492`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test1493`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test1494`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test1495`: Curl answers what curl 8.23.0 answers, `reference curl exits 61; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test1496`: Curl answers what curl 8.23.0 answers, `reference curl exits 61; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test15`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 136 bytes: HTTP/1.1 200 OK\x0D\x0AFake: yes\x0D\x0AFake: yes\x0D\x0AFake: yes\x0D\x0AContent-Length: 26\x0D\x0A\x0D\x0ARepeated nonsense-headers\x0Ahttp://127.0.0.1:18990/want/15 200 26\x0A`, so the item measures `match`.
+- [x] `behaviour:test151`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test152`: Curl answers what curl 8.23.0 answers, `reference curl exits 22; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test1546`: Curl answers what curl 8.23.0 answers, `reference curl exits 61; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test156`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test1566`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test157`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test158`: Curl answers what curl 8.23.0 answers, `reference curl exits 52; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test1584`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test1585`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test16`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test1613`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test1617`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test1619`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 14 bytes: W/"heyheyhey"\x0A`, so the item measures `match`.
+- [x] `behaviour:test1624`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 6 bytes: -foo-\x0A`, so the item measures `match`.
+- [x] `behaviour:test1628`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test163`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test1637`: Curl answers what curl 8.23.0 answers, `reference curl exits 22; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test1638`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test1639`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test164`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test1644`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test1646`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test165`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 136 bytes: HTTP/1.1 200 OK\x0D\x0ADate: Tue, 09 Nov 2010 14:49:00 GMT\x0D\x0AServer: test-server/fake swsclose\x0D\x0AContent-Type: text/html\x0D\x0AFunny-head: yesyes\x0D\x0A\x0D\x0A`, so the item measures `match`.
+- [x] `behaviour:test166`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test1665`: Curl answers what curl 8.23.0 answers, `reference curl exits 18; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test1670`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 53 bytes: "21025-dc7-39462498"  Tue, 09 Nov 2010 14:49:00 GMT\x0D\x0A`, so the item measures `match`.
+- [x] `behaviour:test1671`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 394 bytes: {"date":["Tue, 09 Nov 2010 14:49:00 GMT"],\x0D\x0A"server":["test-server/fake"],\x0D\x0A"last-modified":["Tue, 13 Jun 2000 12:10:00 GMT"],\x0D\x0A"etag":["\x5C"21025-dc7-39462498\x5C""],\x0D\x0A"accept-ranges":["bytes"],\x0D\x0A"set-coo`, so the item measures `match`.
+- [x] `behaviour:test1672`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test1680`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test1681`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 42 bytes: C:/curl-crosscheck/logs/1681/exist1681.1\x0D\x0A`, so the item measures `match`.
+- [x] `behaviour:test1682`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test1685`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test171`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test1712`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test172`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test1721`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test1722`: Curl answers what curl 8.23.0 answers, `reference curl exits 61; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test1723`: Curl answers what curl 8.23.0 answers, `reference curl exits 61; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test1724`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test173`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test174`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test1740`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test1741`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test178`: Curl answers what curl 8.23.0 answers, `reference curl exits 8; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test179`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test180`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test181`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test183`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 79 bytes: HTTP/1.1 200 OK\x0D\x0ADate: Tue, 09 Nov 2010 14:49:00 GMT\x0D\x0AContent-Length: 4\x0D\x0A\x0D\x0Amoo\x0A`, so the item measures `match`.
+- [x] `behaviour:test1851`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test186`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test192`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 99 bytes: HTTP/1.1 200 OK\x0ADate: Tue, 09 Nov 2010 14:49:00 GMT\x0AContent-Length: 8\x0AConnection: close\x0A\x0Amonster\x0A1\x0A`, so the item measures `match`.
+- [x] `behaviour:test199`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test2`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test2005`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test2008`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test2049`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 9 bytes: OK\x0AOK\x0AOK\x0A`, so the item measures `match`.
+- [x] `behaviour:test2052`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 106 bytes: HTTP/1.1 200 OK\x0ADate: Tue, 09 Nov 2010 14:49:00 GMT\x0AContent-Length: 3\x0AContent-Type: text/plain\x0A\x0AOK\x0A1\x0AOK\x0A1\x0A`, so the item measures `match`.
+- [x] `behaviour:test2053`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 3 bytes: OK\x0A`, so the item measures `match`.
+- [x] `behaviour:test2054`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 9 bytes: OK\x0AOK\x0AOK\x0A`, so the item measures `match`.
+- [x] `behaviour:test207`: Curl answers what curl 8.23.0 answers, `reference curl exits 18; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test2074`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test2077`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test2078`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test208`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test2093`: Curl answers what curl 8.23.0 answers, `reference curl exits 18; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test2105`: Curl answers what curl 8.23.0 answers, `reference curl exits 8; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test2119`: Curl answers what curl 8.23.0 answers, `reference curl exits 61; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test218`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test22`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test220`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test221`: Curl answers what curl 8.23.0 answers, `reference curl exits 61; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test224`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test2310`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test2311`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test24`: Curl answers what curl 8.23.0 answers, `reference curl exits 22; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test249`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test25`: Curl answers what curl 8.23.0 answers, `reference curl exits 47; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test256`: Curl answers what curl 8.23.0 answers, `reference curl exits 33; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test26`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test260`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test264`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test269`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test27`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test274`: Curl answers what curl 8.23.0 answers, `reference curl exits 47; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test278`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test279`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test281`: Curl answers what curl 8.23.0 answers, `reference curl exits 22; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test282`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test29`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test292`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test293`: Curl answers what curl 8.23.0 answers, `reference curl exits 63; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test299`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test3`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test30`: Curl answers what curl 8.23.0 answers, `reference curl exits 52; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test3014`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 124 bytes: HTTP/1.1 200 OK\x0ADate: Tue, 09 Nov 2010 14:49:00 GMT\x0AContent-Length: 9\x0AConnection: close\x0AContent-Type: text/plain\x0A\x0Atestdata\x0A4`, so the item measures `match`.
+- [x] `behaviour:test3029`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 83 bytes: HTTP/1.1 200 OK\x0ADate: Tue, 09 Nov 2010 14:49:00 GMT\x0AContent-Length: 6\x0A\x0A-foo-\x0A-foo-\x0A`, so the item measures `match`.
+- [x] `behaviour:test3030`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 77 bytes: HTTP/1.1 200 OK\x0ADate: Tue, 09 Nov 2010 14:49:00 GMT\x0AContent-Length: 6\x0A\x0A-foo-\x0A`, so the item measures `match`.
+- [x] `behaviour:test3038`: Curl answers what curl 8.23.0 answers, `reference curl exits 23; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test31`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test315`: Curl answers what curl 8.23.0 answers, `reference curl exits 61; stdout 0 bytes: `, so the item measures `match`.
 - [ ] `behaviour:test316`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test32`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test320`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test3204`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test321`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 9 bytes: "remote"\x0A`, so the item measures `match`.
-- [ ] `behaviour:test3228`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test326`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test334`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test339`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test34`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test341`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test342`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test343`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test344`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test345`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test346`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test347`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test349`: Curl answers what curl 8.23.0 answers, `reference curl exits 22; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test35`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test36`: Curl answers what curl 8.23.0 answers, `reference curl exits 56; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test360`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test361`: Curl answers what curl 8.23.0 answers, `reference curl exits 22; stdout 122 bytes: HTTP/1.0 404 BAD BOY swsclose\x0AContent-Type: text/html\x0A\x0AThis silly page does not reaaaaaly exist so you should not get it.\x0A`, so the item measures `match`.
-- [ ] `behaviour:test365`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test367`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test368`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test369`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test37`: Curl answers what curl 8.23.0 answers, `reference curl exits 52; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test371`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test372`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test373`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test374`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test376`: Curl answers what curl 8.23.0 answers, `reference curl exits 18; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test379`: Curl answers what curl 8.23.0 answers, `reference curl exits 18; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test38`: Curl answers what curl 8.23.0 answers, `reference curl exits 33; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test383`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test384`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test385`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test387`: Curl answers what curl 8.23.0 answers, `reference curl exits 61; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test39`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test392`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 191 bytes: HTTP/1.1 200 OK\x0D\x0ADate: Tue, 09 Nov 2010 14:49:00 GMT\x0D\x0AServer: test-server/fake\x0D\x0AContent-Length: 4\x0D\x0AContent-Type: text/html\x0D\x0AFunny-head: yesyes\x0D\x0ASet-Cookie: foobar=name; path=/; secure\x0D\x0A\x0D\x0Aboo\x0A`, so the item measures `match`.
-- [ ] `behaviour:test393`: Curl answers what curl 8.23.0 answers, `reference curl exits 63; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test394`: Curl answers what curl 8.23.0 answers, `reference curl exits 8; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test395`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test397`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test398`: Curl answers what curl 8.23.0 answers, `reference curl exits 8; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test4`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 130 bytes: HTTP/1.1 200 OK\x0ADate: Tue, 09 Nov 2010 14:49:00 GMT\x0AServer: test-server/fake swsclose\x0AContent-Type: text/html\x0AFunny-head: yesyes\x0A\x0A`, so the item measures `match`.
-- [ ] `behaviour:test415`: Curl answers what curl 8.23.0 answers, `reference curl exits 8; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test418`: Curl answers what curl 8.23.0 answers, `reference curl exits 61; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test420`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test421`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test425`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test429`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test434`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test44`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test442`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test443`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test444`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test449`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test450`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test451`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test455`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test457`: Curl answers what curl 8.23.0 answers, `reference curl exits 63; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test459`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test46`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test463`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test4644`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test468`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 6 bytes: -foo-\x0A`, so the item measures `match`.
-- [ ] `behaviour:test47`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test473`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test478`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test483`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test487`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test490`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test491`: Curl answers what curl 8.23.0 answers, `reference curl exits 26; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test492`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test495`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test497`: Curl answers what curl 8.23.0 answers, `reference curl exits 56; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test498`: Curl answers what curl 8.23.0 answers, `reference curl exits 56; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test499`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test5`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test53`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test54`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test57`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 31 bytes: text/html; charset=ISO-8859-4\x0D\x0A`, so the item measures `match`.
-- [ ] `behaviour:test58`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test59`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test6`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test61`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test66`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test679`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test681`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 6 bytes: -foo-\x0A`, so the item measures `match`.
-- [ ] `behaviour:test682`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test683`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test684`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test685`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test690`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test691`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test692`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test693`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test699`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test7`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test722`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test727`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test73`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test730`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test732`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test733`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test734`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test735`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test747`: Curl answers what curl 8.23.0 answers, `reference curl exits 100; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test752`: Curl answers what curl 8.23.0 answers, `reference curl exits 22; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test767`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test768`: Curl answers what curl 8.23.0 answers, `reference curl exits 8; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test769`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test77`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test770`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test771`: Curl answers what curl 8.23.0 answers, `reference curl exits 8; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test772`: Curl answers what curl 8.23.0 answers, `reference curl exits 8; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test773`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test78`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test784`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test785`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test786`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test788`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test789`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test79`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test790`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test791`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test82`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test84`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test85`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test9`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test92`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test93`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test97`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test977`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test978`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test99`: Curl answers what curl 8.23.0 answers, `reference curl exits 33; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test990`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test991`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test995`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test999`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 120 bytes: HTTP/1.1 200 OK\x0ADate: Tue, 09 Nov 2010 14:49:00 GMT\x0AContent-Length: 6\x0AContent-Type: text/html\x0AFunny-head: yesyes\x0A\x0A-foo-\x0A`, so the item measures `match`.
-- [ ] `dotnet build -warnaserror` is clean and the fast tests (`dotnet test --filter "TestCategory!=Integration"`) are green.
+- [x] `behaviour:test32`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test320`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test3204`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test321`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 9 bytes: "remote"\x0A`, so the item measures `match`.
+- [x] `behaviour:test3228`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test326`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test334`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test339`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test34`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test341`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test342`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test343`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test344`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test345`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test346`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test347`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test349`: Curl answers what curl 8.23.0 answers, `reference curl exits 22; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test35`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test36`: Curl answers what curl 8.23.0 answers, `reference curl exits 56; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test360`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test361`: Curl answers what curl 8.23.0 answers, `reference curl exits 22; stdout 122 bytes: HTTP/1.0 404 BAD BOY swsclose\x0AContent-Type: text/html\x0A\x0AThis silly page does not reaaaaaly exist so you should not get it.\x0A`, so the item measures `match`.
+- [x] `behaviour:test365`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test367`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test368`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test369`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test37`: Curl answers what curl 8.23.0 answers, `reference curl exits 52; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test371`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test372`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test373`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test374`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test376`: Curl answers what curl 8.23.0 answers, `reference curl exits 18; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test379`: Curl answers what curl 8.23.0 answers, `reference curl exits 18; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test38`: Curl answers what curl 8.23.0 answers, `reference curl exits 33; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test383`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test384`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test385`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test387`: Curl answers what curl 8.23.0 answers, `reference curl exits 61; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test39`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test392`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 191 bytes: HTTP/1.1 200 OK\x0D\x0ADate: Tue, 09 Nov 2010 14:49:00 GMT\x0D\x0AServer: test-server/fake\x0D\x0AContent-Length: 4\x0D\x0AContent-Type: text/html\x0D\x0AFunny-head: yesyes\x0D\x0ASet-Cookie: foobar=name; path=/; secure\x0D\x0A\x0D\x0Aboo\x0A`, so the item measures `match`.
+- [x] `behaviour:test393`: Curl answers what curl 8.23.0 answers, `reference curl exits 63; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test394`: Curl answers what curl 8.23.0 answers, `reference curl exits 8; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test395`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test397`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test398`: Curl answers what curl 8.23.0 answers, `reference curl exits 8; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test4`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 130 bytes: HTTP/1.1 200 OK\x0ADate: Tue, 09 Nov 2010 14:49:00 GMT\x0AServer: test-server/fake swsclose\x0AContent-Type: text/html\x0AFunny-head: yesyes\x0A\x0A`, so the item measures `match`.
+- [x] `behaviour:test415`: Curl answers what curl 8.23.0 answers, `reference curl exits 8; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test418`: Curl answers what curl 8.23.0 answers, `reference curl exits 61; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test420`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test421`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test425`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test429`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test434`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test44`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test442`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test443`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test444`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test449`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test450`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test451`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test455`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test457`: Curl answers what curl 8.23.0 answers, `reference curl exits 63; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test459`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test46`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test463`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test4644`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test468`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 6 bytes: -foo-\x0A`, so the item measures `match`.
+- [x] `behaviour:test47`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test473`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test478`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test483`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test487`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test490`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test491`: Curl answers what curl 8.23.0 answers, `reference curl exits 26; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test492`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test495`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test497`: Curl answers what curl 8.23.0 answers, `reference curl exits 56; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test498`: Curl answers what curl 8.23.0 answers, `reference curl exits 56; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test499`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test5`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test53`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test54`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test57`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 31 bytes: text/html; charset=ISO-8859-4\x0D\x0A`, so the item measures `match`.
+- [x] `behaviour:test58`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test59`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test6`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test61`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test66`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test679`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test681`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 6 bytes: -foo-\x0A`, so the item measures `match`.
+- [x] `behaviour:test682`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test683`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test684`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test685`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test690`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test691`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test692`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test693`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test699`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test7`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test722`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test727`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test73`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test730`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test732`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test733`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test734`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test735`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test747`: Curl answers what curl 8.23.0 answers, `reference curl exits 100; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test752`: Curl answers what curl 8.23.0 answers, `reference curl exits 22; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test767`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test768`: Curl answers what curl 8.23.0 answers, `reference curl exits 8; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test769`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test77`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test770`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test771`: Curl answers what curl 8.23.0 answers, `reference curl exits 8; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test772`: Curl answers what curl 8.23.0 answers, `reference curl exits 8; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test773`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test78`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test784`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test785`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test786`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test788`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test789`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test79`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test790`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test791`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test82`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test84`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test85`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test9`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test92`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test93`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test97`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test977`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test978`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test99`: Curl answers what curl 8.23.0 answers, `reference curl exits 33; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test990`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test991`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test995`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test999`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 120 bytes: HTTP/1.1 200 OK\x0ADate: Tue, 09 Nov 2010 14:49:00 GMT\x0AContent-Length: 6\x0AContent-Type: text/html\x0AFunny-head: yesyes\x0A\x0A-foo-\x0A`, so the item measures `match`.
+- [x] `dotnet build -warnaserror` is clean and the fast tests (`dotnet test --filter "TestCategory!=Integration"`) are green.
 - [ ] When an option is added or changed, `curl --ai-help` is kept right (CLAUDE.md).
 
 ## Notes
 
 Re-measured 2026-12-11 on origin/work/dark-factory 1e7806f605: Gap/Tools/Measure-ReferenceCrossCheck.ps1 against C:\Windows\System32\curl.exe (curl 8.23.0, so the User-Agent no longer differs; 580 cases cross-checked) records match for 381 of this task's 388 items, including test165, and still records a gap for 7: test220, test221, test224, test315 (request differs at byte 110), test316 and test397 (exit code 0, reference 61), test491 (stderr differs). The first difference at byte 110 is not yet analysed; the reference lacks PSL, HTTP/2 and the built-in manual, so check the reference build first.
 
+Triage 2026-12-11 (BL-6332 session lane, reference curl 8.23.0 Schannel, libz only), the 7 items left:
+- test220, test221, test224: reference-build artefact. Request differs only at Accept-Encoding (reference `deflate, gzip`, Curl `deflate, gzip, br, zstd`); recorded under ADR-1622's addendum, no change.
+- test315 (brotli), test397 (zstd): reference-build artefact. Same request line apart from Accept-Encoding; the reference lacks brotli and zstd so it exits 61 where Curl decodes. ADR-1622 addendum, no change.
+- test491: reference-build artefact. Only the stderr hint differs: reference `try 'curl --help'` (no built-in manual), Curl `... or 'curl --manual'`. Request, stdout and exit 26 identical. ADR-1622 addendum, no change.
+- test316: not touched; BL-6322 (GF-0038) is working it. Left unticked; this task returns to Backlog until BL-6322 is Done.
+
 ## Log
 
 - 2026-12-03: Created.
 - 2026-12-03: Backlog -> Deferred. Not needed: gap run 2026-12-03_1618 re-measured every item of this finding as match on Windows against the curl 8.23.0 Schannel reference, and closed the finding. The gap came from run 2026-12-03_1440, whose Windows reference was Git for Windows' curl 8.22.0 (documents fallback).
 - 2026-12-10: Deferred -> Backlog. Undeferred on Stewart's request (2026-12-10): work the gap findings.
+- 2026-12-11: Backlog -> Doing. Criteria at claim: 7fb08b25 5d24b06e 2d54c0ba 1f929413 927b7d50 339dd2a5 5519f2c7 c8298a52 416f2719 98194255 60efc80b 04ae27c2 5ed44dd1 b04091e9 beb3253c 2eb27de5 ea2bc56e 4e9d7d35 ebfbea0f 7fe54793 e500d0dd 9a843c23 9ca3bad8 38f8543f 17ff40ae 46ae4511 ad5fa2a7 718c0410 a85e28c1 5f87c3d0 027fe5f9 52f0e022 9f7fd7f1 107910fd 5f733a0a b00e5884 3e615009 8d240b3b eef9a090 bd6abde7 65f342f7 a46588a4 00f9733a 96e1a8ad 5d56db7f 8c37b94c 677e2844 1d6fefe5 99efbb30 2bb7a62d c1b86112 462b716c b3542402 fdbc7a61 62090fb8 4585d6e9 c7920b00 c8e34a28 f4382e25 b06d8fca eaedc1ed 8adc3b55 d26e9570 18d0b2e9 140643c1 ed9f0ad1 e1eec721 38657c55 84a631e0 86f1f39e b93d9e25 2b6c65be 4ec20891 6d39846e 4894c771 78109ed1 07790b97 5973640b 80e980d0 2c3cdb23 6a0ef762 71efc68d c8cdf3cc 1c4accbb 5630b59f 4ac4418a 7048b3da d4f119a7 745f49f4 24356116 b69acd6e 4388e767 ca137083 c651f54d 8d0d5ee8 f0a8017c bcb06a62 9e527823 5d0ca6f6 0224ec40 b61f8cf6 3354a9c9 b9d7239b b1051ef7 eb67cd0f 49ea3813 70c5c0ad ff18e0ea 9b7debff 6828a755 37b00377 a1aa2368 f2b6518e f3872d89 d5802f5d 0fde69b3 6c9178ae 08956f83 12bac464 43b55e68 b535f1d3 adff201c f663169c ca3db7bb 7435deb8 ea3a586e d4c8d115 8d61e86e 8b98bc05 fc385b74 83957d8e fe49e535 a0726f63 41aecc75 5d30c240 35cf3414 df6e3af7 0b4c40e5 4f9a6e69 77240c98 65cfe2aa fff099e8 137fdc22 df453de4 6ab839ca 084586aa 0ffa322b 2361bd2e 8b51baa8 fc6aa7d8 cddcb516 a18bed80 4dbcfd41 7e2ba7ac fc88abee 440f2210 8280f41a 07fd677f a5774e24 f9200034 dd66d55e 83deaed3 c5622c2f 0cdbfa39 fe7489d0 2b8de29c 8b06062c b4f32c40 074d832c 906db36d f59ccc64 92654394 d592b530 90ae91ac 54531b19 f5ed9c5c 6badb53e 06dbef28 d3a128a9 5f9558f6 846ae89f 6e827746 13b0552f e5ee661b 8b397867 db3e48b6 df6b37c2 a9339b3b 250342f3 ddb46164 fd3ef85d 2c3ba234 ab128ef2 82e0e40a 89164ef6 302dfcfc e3c400f9 2438cc58 a8b6630d 237eaaf5 0132595c 1b0019b9 7f93c3ea 69b0b07e 035783bf cd3aa40a b2c5ea95 04ae8764 9473b43f d99f3126 087713cd 2eab99f7 b134f845 76bbe032 755b8a16 61f55457 c8e7238a 676ffe36 fa2655b3 797ded01 21f93779 7f78cf58 66ab5371 b44fe790 27522218 b8356491 bd651dfa 388ae813 4ef9f79a 92b8a335 63727133 09e3bd44 866e4f36 f1828e2c f533c341 c39c20fc 4daea28c 4815eb03 b6a5fa3f 0591c852 eab5c639 8fba3503 e3300388 ea6542b7 adb410f3 8eb6d48f 9104775e a358f0ea 1621ac00 dc55ae9b 85afd2a0 58dd2129 3988aa59 4549c12b 3f50621d 34b340a8 af74b378 e256af8a bf5c3933 be98b435 1eacf6d9 aac174b4 65e8b88b 0c92ec8c f152ef38 001cd234 336fcd2f f79b9d8e e3225c2c 982fe190 9402333a 294a3e21 d257bfa2 f09558d5 b8f0cbdf f8634349 9a81aa93 de61b892 c5cf96d1 a2d4cf88 26654bb6 b23602ab f931307f 79879bc2 4eead826 f909c868 57628c8a 5f2d2d10 042e9ad9 706c87e1 0a2d957a 4f03983a 15a413f3 10baefd6 5738d640 94c4b6e6 02576938 4620ea40 b5a88b7f e7d9b7e0 dc5176e2 7e388931 81778109 ba29a419 5d441d05 c9d3c821 003673a3 581e4efc d6442ce8 5469d0ea d2eed80c 16d1c276 88893030 6e56d0e3 89da6bbc 06962ebd e0f6fa6a 305ef42a ae231818 728574c9 132d7083 0d6ff9d9 4531e2ad d1fc7eb7 f75a5b4e 9249df26 8a55543d ea71b380 b53f2c50 1b12987b 4ade8f74 3d742143 c2878395 6316c175 63e78410 74a2fe58 41024f59 d61e125f 3192be6b bfbd68d5 4435ef72 a50f59b4 859d0ee4 b0af73cb 09aa2d64 92f4b1a1 f96a0672 ebf974aa fa494069 956b0281 3596c087 ce0ce2c5 80dfffce ecc91f3d 32ba5cb6 cb807313 2efb85d3 af9c979f 9166b93c aa4d98bc 282bbf72 03e0de8b 3479dc72 44d7282f ac4935ce 5f1883ed d3dfe582 6be2d46d feb6384c 1e922072 77ab0c25 649052ef a5c963b0 b4f941ba 3c5198b0 afdb8352 24923f5d efe074a9 3333c763 4040b17c 92ea28ee 4566d7b0 f685077b 53ca4272 808e4664 504c1192 d42bd60f 644a5162 1fd5de8c 28346828.
+- 2026-12-11: Doing -> Backlog. Only test316 is left, and BL-6322 (GF-0038) is working it; the other 387 items match or are reference-build artefacts (ADR-1622 addendum).
+- 2026-12-11: Doing -> Backlog. Only test316 is left and BL-6322 (GF-0038) is working it; revisit when BL-6322 is Done. The other items match or are reference-build artefacts (ADR-1622 addendum).
