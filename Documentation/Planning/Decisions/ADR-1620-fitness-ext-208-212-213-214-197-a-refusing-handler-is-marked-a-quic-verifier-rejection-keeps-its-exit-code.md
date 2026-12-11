@@ -1,4 +1,4 @@
-# ADR-1619: A handler that refuses every authorization is marked so the OAuth2 flow refuses first; a QUIC verifier rejection keeps its exit code (BL-6715)
+# ADR-1620: A handler that refuses every authorization is marked so the OAuth2 flow refuses first; a QUIC verifier rejection keeps its exit code (BL-6715)
 
 Decided by Claude under Stewart's delegation.
 

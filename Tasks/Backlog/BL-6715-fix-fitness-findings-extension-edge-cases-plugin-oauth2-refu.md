@@ -104,7 +104,7 @@ The `touches` above are the review's "Likely location" files (checked to exist);
 
 ## Notes
 
-Done (ADR-1619): EXT-208 (marker interface `IAuthorizationRefusingProtocolHandler`, the OAuth2 hook refuses with exit 4 naming the flow option before any request), EXT-212 (verifiers pass the (exit code, message) pair; `QuicHandshakeFailures.FromTls` keeps it, so dns-over-quic and DnsQuery get 90 too), EXT-213 (coap attaches the response code), EXT-214 (`-H "Content-Type:"` when a body declares none), EXT-197 on Windows (the port-unreachable refusal is no longer taken for a reset tunnel; verified by unit test only, no Windows run against a real closed port).
+Done (ADR-1620): EXT-208 (marker interface `IAuthorizationRefusingProtocolHandler`, the OAuth2 hook refuses with exit 4 naming the flow option before any request), EXT-212 (verifiers pass the (exit code, message) pair; `QuicHandshakeFailures.FromTls` keeps it, so dns-over-quic and DnsQuery get 90 too), EXT-213 (coap attaches the response code), EXT-214 (`-H "Content-Type:"` when a body declares none), EXT-197 on Windows (the port-unreachable refusal is no longer taken for a reset tunnel; verified by unit test only, no Windows run against a real closed port).
 
 Not done: EXT-198 (size_upload for -d vs -T after a refused publish in mqtt5, stomp, redis and kafka): four more libraries; left for a follow-up.
 
@@ -114,4 +114,4 @@ Checks: fast tests green in Abstractions, OAuth2, Plugin, Coap, WebTransport, Qu
 
 - 2026-12-10: Created.
 - 2026-12-10: Backlog -> Doing. Criteria at claim: 9f3795cf 15415074 df031abe 6d308f7a 47540161 58c90bde 7a2e9792 06ae493a c271975f efc6e1b7.
-- 2026-12-11: Doing -> Backlog. EXT-198 left: size_upload after a refused publish for -d vs -T in mqtt5, stomp, redis, kafka (own follow-up); other five findings fixed (ADR-1619)
+- 2026-12-11: Doing -> Backlog. EXT-198 left: size_upload after a refused publish for -d vs -T in mqtt5, stomp, redis, kafka (own follow-up); other five findings fixed (ADR-1620)
