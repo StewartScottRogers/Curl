@@ -17,7 +17,7 @@ public sealed class CurlClientCreateExtensionTests
     public async Task Create_WithExtensionsOn_SendsAnExtensionSchemeToItsHandler()
     {
         ReachedExtensionHandler handler = new();
-        await using CurlClient client = CurlClient.Create(new CurlClientOptions(), _ => null, _ => [handler]);
+        await using CurlClient client = CurlClient.Create(new CurlClientOptions(), _ => null, _ => [handler], ExtensionHookActivation.Registered);
 
         CurlResponse response = await client.SendAsync(new CurlRequest(HttpMethod.Get, ExtensionUrl), CancellationToken.None);
         await response.Body.DisposeAsync();
@@ -29,7 +29,7 @@ public sealed class CurlClientCreateExtensionTests
     public async Task SendAsync_StreamBodyThatThrowsOnReadToAnExtensionScheme_FailsAndRunsNoHandler()
     {
         ReachedExtensionHandler handler = new();
-        await using CurlClient client = CurlClient.Create(new CurlClientOptions(), _ => null, _ => [handler]);
+        await using CurlClient client = CurlClient.Create(new CurlClientOptions(), _ => null, _ => [handler], ExtensionHookActivation.Registered);
         using Curl.Api.RequestBodies.ScriptedStream stream = new("body"u8.ToArray()) { ThrowOnRead = true };
 
         _ = await Assert.ThrowsExactlyAsync<CurlException>(
@@ -45,7 +45,8 @@ public sealed class CurlClientCreateExtensionTests
         await using CurlClient client = CurlClient.Create(
             new CurlClientOptions(),
             name => name == "CURL_EXTENSIONS" ? "0" : null,
-            _ => [handler]);
+            _ => [handler],
+            ExtensionHookActivation.Registered);
 
         CurlException failure = await Assert.ThrowsExactlyAsync<CurlException>(
             () => client.SendAsync(new CurlRequest(HttpMethod.Get, ExtensionUrl), CancellationToken.None));
@@ -58,7 +59,7 @@ public sealed class CurlClientCreateExtensionTests
     public async Task SendAsync_WithDnsOptionsAndExtensionsOn_RunsTheTransfer()
     {
         ReachedExtensionHandler handler = new();
-        await using CurlClient client = CurlClient.Create(new CurlClientOptions(), _ => null, _ => [handler]);
+        await using CurlClient client = CurlClient.Create(new CurlClientOptions(), _ => null, _ => [handler], ExtensionHookActivation.Registered);
 
         CurlResponse response = await client.SendAsync(
             new CurlRequest(HttpMethod.Get, ExtensionUrl) { Dns = new CurlDnsOptions { Json = true, Transport = "tcp" } },
@@ -75,7 +76,8 @@ public sealed class CurlClientCreateExtensionTests
         await using CurlClient client = CurlClient.Create(
             new CurlClientOptions(),
             name => name == "CURL_EXTENSIONS" ? "0" : null,
-            _ => [handler]);
+            _ => [handler],
+            ExtensionHookActivation.Registered);
 
         CurlException failure = await Assert.ThrowsExactlyAsync<CurlException>(
             () => client.SendAsync(new CurlRequest(HttpMethod.Get, ExtensionUrl) { Dns = new CurlDnsOptions { Json = true } }, CancellationToken.None));
@@ -85,11 +87,12 @@ public sealed class CurlClientCreateExtensionTests
     }
 
     [TestMethod]
-    public void ExtensionTransferHooksFor_DnsJson_ActivatesTheDnsHook()
+    public void HooksFor_DnsJson_ActivatesTheDnsHook()
     {
         Dictionary<string, string> values = new() { ["dns-json"] = string.Empty };
 
-        Func<IProtocolHandler, IProtocolHandler>? around = CurlClient.ExtensionTransferHooksFor(values);
+        Func<IProtocolHandler, IProtocolHandler>? around = ExtensionHookActivation.Registered.HooksFor(
+            new Curl.Engine.EngineExtensionTransfer(new Curl.Api.Options.EasyOptions { ExtensionOptions = values }, new NoConnector(), new NoListener())).HandlerHooks;
         Assert.IsNotNull(around);
         ReachedExtensionHandler inner = new();
         IProtocolHandler wrapped = around(inner);
@@ -100,12 +103,6 @@ public sealed class CurlClientCreateExtensionTests
         TransferHooks hooks = TransferHooks.ActivatedBy(new ExtensionOptionValues(values), ExtensionTransferHookCatalogue.Entries);
         Assert.AreEqual(1, hooks.Hooks.Count);
         Assert.AreEqual("DnsQueryTransferHook", hooks.Hooks[0].GetType().Name);
-    }
-
-    [TestMethod]
-    public void ExtensionTransferHooksFor_NoOptions_ActivatesNone()
-    {
-        Assert.IsNull(CurlClient.ExtensionTransferHooksFor(new Dictionary<string, string>()));
     }
 
     [TestMethod]
@@ -130,6 +127,18 @@ public sealed class CurlClientCreateExtensionTests
             .GetFields(System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)
             .Single(field => field.FieldType == typeof(IReadOnlyList<ITransferHook>))
             .GetValue(wrapped)!;
+
+    private sealed class NoConnector : IConnector
+    {
+        public ValueTask<ConnectResult> ConnectAsync(ConnectTarget target, CancellationToken cancellationToken) =>
+            throw new AssertFailedException("The test's connector is never asked.");
+    }
+
+    private sealed class NoListener : IConnectionListener
+    {
+        public ValueTask<ListenResult> ListenAsync(ListenTarget target, CancellationToken cancellationToken) =>
+            throw new AssertFailedException("The test's listener is never asked.");
+    }
 
     private sealed class ReachedExtensionHandler : IProtocolHandler
     {

@@ -1,7 +1,5 @@
 using Curl.Api.EngineContracts;
 using Curl.Engine;
-using Curl.Extension.Abstractions;
-using Curl.Extension.Abstractions.Transfer;
 using Curl.Extension.Composition;
 using Curl.Protocol.Abstractions;
 
@@ -21,41 +19,41 @@ public sealed partial class CurlClient
     /// A client over a new <see cref="ManagedCurlEngine"/>, the managed engine, with
     /// <paramref name="options"/>. The client owns the engine and disposes it with itself. Its
     /// transfers reach Curl's extensions as the <c>curl</c> tool's do, unless the
-    /// <c>CURL_EXTENSIONS</c> environment variable is <c>0</c> (ADR-0999, ADR-1071).
+    /// <c>CURL_EXTENSIONS</c> environment variable is <c>0</c> (ADR-0999, ADR-1071): the extensions' handlers, and
+    /// the transfer, connection, resolver and certificate check hooks a request's <see cref="CurlRequest.ExtensionOptions"/>
+    /// switch on (ADR-1625).
     /// </summary>
     /// <param name="options">The defaults applied to every easy handle the client creates.</param>
     /// <returns>The new client.</returns>
     public static CurlClient Create(CurlClientOptions options)
     {
         ArgumentNullException.ThrowIfNull(options);
-        return Create(options, Environment.GetEnvironmentVariable, ExtendedProtocolHandlers.Create);
+        return Create(options, Environment.GetEnvironmentVariable, ExtendedProtocolHandlers.Create, ExtensionHookActivation.Registered);
     }
 
     /// <summary>
     /// A client over a new <see cref="ManagedCurlEngine"/> whose transfers reach the handlers
-    /// <paramref name="extensionHandlers"/> builds, unless <paramref name="readEnvironmentVariable"/>
-    /// turns the extensions off (<see cref="ExtendedProtocolHandlers.For"/>).
+    /// <paramref name="extensionHandlers"/> builds and the hooks <paramref name="hooks"/> activates, unless
+    /// <paramref name="readEnvironmentVariable"/> turns the extensions off (<see cref="ExtendedProtocolHandlers.For"/>).
     /// </summary>
     /// <param name="options">The defaults applied to every easy handle the client creates.</param>
     /// <param name="readEnvironmentVariable">Reads <c>CURL_EXTENSIONS</c>.</param>
     /// <param name="extensionHandlers">Builds the extensions' handlers.</param>
+    /// <param name="hooks">Activates the extensions' hooks for a transfer's extension options.</param>
     /// <returns>The new client.</returns>
     internal static CurlClient Create(
         CurlClientOptions options,
         Func<string, string?> readEnvironmentVariable,
-        Func<ProtocolHandlerServices, IEnumerable<IProtocolHandler>> extensionHandlers) =>
+        Func<ProtocolHandlerServices, IEnumerable<IProtocolHandler>> extensionHandlers,
+        ExtensionHookActivation hooks) =>
         ExtendedProtocolHandlers.For(readEnvironmentVariable) is null
             ? new(new ManagedCurlEngine(null), options, ownsEngine: true)
-            : new(new ManagedCurlEngine(extensionHandlers, ExtensionTransferHooksFor), options, ownsEngine: true) { AcceptsExtensionOptions = true };
-
-    /// <summary>What wraps a handler for the extension options a request sets: the hooks the extensions' activators give for them (ADR-1007, ADR-1319).</summary>
-    /// <param name="values">The request's extension option values, by long name.</param>
-    /// <returns>The hooks around a handler, or <see langword="null"/> when the values activate none.</returns>
-    internal static Func<IProtocolHandler, IProtocolHandler>? ExtensionTransferHooksFor(IReadOnlyDictionary<string, string> values)
-    {
-        TransferHooks hooks = TransferHooks.ActivatedBy(new ExtensionOptionValues(values), ExtensionTransferHookCatalogue.Entries);
-        return hooks.Hooks.Count == 0 ? null : hooks.Around;
-    }
+            : new(new ManagedCurlEngine(extensionHandlers, hooks.HooksFor), options, ownsEngine: true)
+            {
+                AcceptsExtensionOptions = true,
+                ExtensionOptionReader = RequestExtensionOptionReader.For(readEnvironmentVariable),
+                ExtensionHooks = hooks,
+            };
 
     /// <summary>The engine every transfer runs on.</summary>
     internal ICurlEngine Engine => _engine;

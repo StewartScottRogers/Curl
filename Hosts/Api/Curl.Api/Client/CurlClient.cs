@@ -44,24 +44,67 @@ public sealed partial class CurlClient : IAsyncDisposable
     /// <summary>Whether the engine runs Curl's extensions: <see cref="Create(CurlClientOptions)"/> with <c>CURL_EXTENSIONS</c> not <c>0</c> (ADR-1319). A request's extension options fail with <see cref="CurlCode.UnknownOption"/> otherwise.</summary>
     internal bool AcceptsExtensionOptions { get; init; }
 
+    /// <summary>Reads a request's <see cref="CurlRequest.ExtensionOptions"/>: the registered options with <see cref="Create(CurlClientOptions)"/> and extensions on, otherwise none, so every name is unknown (ADR-1625).</summary>
+    internal RequestExtensionOptionReader ExtensionOptionReader { get; init; } = RequestExtensionOptionReader.None;
+
+    /// <summary>Activates the extensions' hooks, to refuse before the transfer what the composition refuses (ADR-1625).</summary>
+    internal ExtensionHookActivation ExtensionHooks { get; init; } = ExtensionHookActivation.Registered;
+
     /// <summary>
-    /// <paramref name="options"/> with the extension options <paramref name="request"/> sets (<see cref="CurlRequest.Dns"/>).
+    /// <paramref name="options"/> with the extension options <paramref name="request"/> sets (<see cref="CurlRequest.Dns"/>,
+    /// then <see cref="CurlRequest.ExtensionOptions"/>), refused as the command line refuses them (ADR-1625).
     /// </summary>
     /// <param name="options">The handle's options so far.</param>
     /// <param name="request">The request.</param>
     /// <returns>The options with the extension options set; <paramref name="options"/> itself when the request sets none.</returns>
-    /// <exception cref="CurlException">The request sets an extension option and the client's extensions are off.</exception>
+    /// <exception cref="CurlException">
+    /// The request sets <see cref="CurlRequest.Dns"/> and the client's extensions are off (<see cref="CurlCode.UnknownOption"/>), or an
+    /// extension option is unknown, lacks its value or is refused by the composition (<see cref="CurlCode.FailedInit"/>).
+    /// </exception>
     private EasyOptions ApplyExtensionOptions(EasyOptions options, CurlRequest request)
     {
-        if (request.Dns is null)
+        if (request.Dns is null && request.ExtensionOptions.Count == 0)
         {
             return options;
         }
 
+        EasyOptions withValues = options with { ExtensionOptions = ExtensionOptionValuesOf(request) };
+        ExtensionHooks.RefuseWhatTheCompositionRefuses(withValues);
+        return withValues;
+    }
+
+    /// <summary>The extension option values of <paramref name="request"/>: its <see cref="CurlRequest.Dns"/> record's, then its <see cref="CurlRequest.ExtensionOptions"/>, the later of two values winning.</summary>
+    /// <param name="request">The request.</param>
+    /// <returns>The values, by long name.</returns>
+    /// <exception cref="CurlException">As <see cref="ApplyExtensionOptions"/> describes.</exception>
+    private Dictionary<string, string> ExtensionOptionValuesOf(CurlRequest request)
+    {
+        Dictionary<string, string> values = ExtensionOptionReader.ValuesOf(request.ExtensionOptions);
+        foreach (KeyValuePair<string, string> dns in DnsExtensionOptionsOf(request.Dns))
+        {
+            values.TryAdd(dns.Key, dns.Value);
+        }
+
+        return values;
+    }
+
+    /// <summary>The values <paramref name="dns"/> sets, or none without it.</summary>
+    /// <param name="dns">The request's <see cref="CurlRequest.Dns"/>.</param>
+    /// <returns>The values.</returns>
+    /// <exception cref="CurlException">The record is set and the client's extensions are off.</exception>
+    private IReadOnlyDictionary<string, string> DnsExtensionOptionsOf(CurlDnsOptions? dns)
+    {
+        if (dns is null)
+        {
+            return EmptyExtensionOptions;
+        }
+
         return AcceptsExtensionOptions
-            ? options with { ExtensionOptions = request.Dns.ToExtensionOptions() }
+            ? dns.ToExtensionOptions()
             : throw new CurlException(CurlCode.UnknownOption, "unknown option: --dns-json / --dns-transport (extensions are off)");
     }
+
+    private static readonly Dictionary<string, string> EmptyExtensionOptions = [];
 
     /// <summary>Whether <see cref="DisposeAsync"/> also disposes the engine.</summary>
     public bool OwnsEngine => _ownsEngine;
