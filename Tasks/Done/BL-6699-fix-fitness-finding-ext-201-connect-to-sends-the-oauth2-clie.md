@@ -5,10 +5,10 @@ priority: High
 assignee: Claude
 pipeline: feature
 depends-on: []
-touches: [Extended/Features/OAuth2/Curl.Extension.OAuth2.UnitLibrary/Options/OAuth2Configuration.cs]
+touches: [Extended/Features/OAuth2/Curl.Extension.OAuth2.UnitLibrary/Options/OAuth2Configuration.cs, Extended/Features/OAuth2/Curl.Extension.OAuth2.UnitLibrary/Curl.Extension.OAuth2.UnitLibrary.csproj, Extended/Features/OAuth2/Curl.Extension.OAuth2.UnitTests/FitnessExt201Tests.cs]
 requirement: none
 created: 2026-12-10
-completed:
+completed: 2026-12-10
 ---
 # BL-6699 â€” Fix fitness finding EXT-201: --connect-to sends the OAuth2 client secret over plain http to a non-loopback host, bypassing the loopback-only exception
 
@@ -38,14 +38,20 @@ The `touches` above are the review's "Likely location" files (checked to exist);
 
 ## Acceptance criteria
 
-- [ ] The finding's acceptance check holds on the platforms it names.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482); it must not need `TestCategory=Integration`.
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] The finding's acceptance check holds on the platforms it names.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482); it must not need `TestCategory=Integration`.
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+- Root cause: the loopback exception (ADR-1563) checked only the URL host, while the OAuth2 token request dials through curl's connector, which applies `--connect-to` and `--resolve`. The check now maps the endpoint with Curl.Networking's own `ConnectToMappings` and `ResolveOverrides` (the OAuth2 extension now references Curl.Networking, as ObliviousDoh does) and accepts plain http with a secret only when the destination is a loopback IP literal or every pinned address is loopback. ADR-1613.
+- `FitnessExt201Tests` pins the repro (connect-to to a non-loopback IP, to `localhost`, to an IPv6 address, a malformed destination, `--resolve` off loopback, connect-to then resolve, the device URL) and the accepted cases. OAuth2 tests 251 pass, Conformance.Extended 1739 pass; Measure-CodeQuality on Curl.Extension.OAuth2.UnitLibrary: 0 failing members.
+- Not covered: a forward proxy (`-x http://...`) also carries the token request off the machine in cleartext; `ExtensionOptionValues` does not carry proxy settings, so that would be a separate change.
 
 ## Log
 
 - 2026-12-10: Created.
+- 2026-12-10: Backlog -> Doing. Criteria at claim: 690bfec8 7a2e9792 06ae493a c271975f efc6e1b7.
+- 2026-12-10: Doing -> Done. OAuth2 loopback exception now follows --connect-to and --resolve (ADR-1613); FitnessExt201Tests pins it; gates clean.

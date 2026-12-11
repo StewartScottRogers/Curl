@@ -1,9 +1,11 @@
 using System.Globalization;
+using System.Net;
 using Curl.Extension.Abstractions;
 using Curl.Extension.Abstractions.Transfer;
 using Curl.Extension.OAuth2.Flows;
 using Curl.Extension.OAuth2.Http;
 using Curl.Extension.OAuth2.Wire;
+using Curl.Networking;
 
 namespace Curl.Extension.OAuth2.Options;
 
@@ -37,7 +39,7 @@ internal sealed record OAuth2Configuration(OAuth2FlowKind Flow, OAuth2FlowReques
         var clientId = values.ValueOf(OAuth2Options.ClientId) ?? throw new OAuth2OptionException($"--{option.Name} needs --oauth2-client-id.");
         var clientSecret = values.ValueOf(OAuth2Options.ClientSecret);
         var tokenEndpoint = ReadUrl(values, option, option);
-        RefuseSecretOverPlainHttp(clientSecret, option, tokenEndpoint);
+        RefuseSecretOverPlainHttp(clientSecret, option, tokenEndpoint, values.ConnectionOverrides);
         OAuth2FlowRequest request = new(
             tokenEndpoint,
             new OAuth2Client(clientId, clientSecret, OAuth2ClientAuthentication.Basic),
@@ -48,7 +50,7 @@ internal sealed record OAuth2Configuration(OAuth2FlowKind Flow, OAuth2FlowReques
         var flowEndpoint = ReadFlowEndpoint(values, kind, option);
         if (kind == OAuth2FlowKind.Device)
         {
-            RefuseSecretOverPlainHttp(clientSecret, OAuth2Options.DeviceUrl, flowEndpoint!);
+            RefuseSecretOverPlainHttp(clientSecret, OAuth2Options.DeviceUrl, flowEndpoint!, values.ConnectionOverrides);
         }
 
         return new(kind, request, flowEndpoint, ReadRedirectPort(values), ReadCacheDirectory(values, defaultCacheDirectory));
@@ -95,14 +97,28 @@ internal sealed record OAuth2Configuration(OAuth2FlowKind Flow, OAuth2FlowReques
     /// <summary>
     /// Refuses an endpoint the client secret would reach in cleartext (EXT-177, ADR-1563): RFC 6749 §2.3.1 and §3.2 require
     /// TLS wherever the client password is sent, so with <c>--oauth2-client-secret</c> an <c>http</c> endpoint is accepted only
-    /// at a loopback IP literal, which never leaves the machine.
+    /// at a loopback IP literal, which never leaves the machine - and only when no <c>--connect-to</c> mapping or
+    /// <c>--resolve</c> entry sends that connection to an address that is not loopback (EXT-201, ADR-1613).
     /// </summary>
-    private static void RefuseSecretOverPlainHttp(string? clientSecret, ExtensionOption option, Uri endpoint)
+    private static void RefuseSecretOverPlainHttp(string? clientSecret, ExtensionOption option, Uri endpoint, ExtensionConnectionOverrides overrides)
     {
-        if (clientSecret is not null && endpoint.Scheme == Uri.UriSchemeHttp && !IsLoopbackAddressLiteral(endpoint))
+        if (clientSecret is not null && endpoint.Scheme == Uri.UriSchemeHttp && !StaysOnLoopback(endpoint, overrides))
         {
             throw new OAuth2OptionException($"--{option.Name} needs an https URL when a client secret is sent, not \"{endpoint.OriginalString}\".");
         }
+    }
+
+    private static bool StaysOnLoopback(Uri endpoint, ExtensionConnectionOverrides overrides)
+    {
+        if (!IsLoopbackAddressLiteral(endpoint))
+        {
+            return false;
+        }
+
+        var destination = new ConnectToMappings(overrides.ConnectToMappings).Map(endpoint.Host, endpoint.Port);
+        return ResolveOverrides.Parse(overrides.ResolveEntries).Find(destination.Host, destination.Port) is { } pinned
+            ? pinned.All(IPAddress.IsLoopback)
+            : IPAddress.TryParse(destination.Host.Trim('[', ']'), out var address) && IPAddress.IsLoopback(address);
     }
 
     private static bool IsLoopbackAddressLiteral(Uri endpoint) =>
