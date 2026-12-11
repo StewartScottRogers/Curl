@@ -11,7 +11,9 @@ namespace Curl.Mcp;
 /// (<c>--output=file</c>), <c>--no-</c> and <c>--expand-</c> spellings, <c>--next</c> groups, the
 /// first <c>--</c> ending options, and every other argument as a URL. Each option's path use comes
 /// from <see cref="McpOptionPathTable" />; paths inside values (<c>-d @file</c>, <c>-F name=@file</c>,
-/// <c>-w %output{file}</c>, <c>file://</c> URLs) are found as curl reads them. A <c>-K</c> config file
+/// <c>-w %output{file}</c>, <c>file://</c> URLs) are found as curl reads them. The pipe or socket
+/// <c>--npipe</c>, <c>--unix-socket</c> and <c>--abstract-unix-socket</c> name is no file: it is
+/// allowed only when <c>CURL_MCP_SOCKETS</c> lists it (ADR-1626). A <c>-K</c> config file
 /// inside the root is read and its lines checked the same way, at most
 /// <see cref="MaximumConfigDepth" /> files deep, and a <c>-w @file</c> template inside the root is read
 /// and its <c>%output{file}</c> directives checked (ADR-0600). It never writes, and reads no file but
@@ -36,6 +38,8 @@ public sealed class McpArgumentChecker
 
     private readonly McpConfinementRoot root;
 
+    private readonly McpLocalEndpointAllowList localEndpoints;
+
     private readonly bool recordsOnly;
 
     private readonly FrozenDictionary<string, McpExtensionOption> extensionOptionsByName;
@@ -43,19 +47,22 @@ public sealed class McpArgumentChecker
     /// <summary>Creates the checker for <paramref name="root" />.</summary>
     /// <param name="root">The folder every path must lie in; <see cref="McpConfinementRoot.NotConfigured" /> refuses every path.</param>
     /// <param name="extensionOptions">The long options the extensions register, which the console's parser reads where curl has no option of that name (BL-5564); <see langword="null" />, the default, knows none, so each is refused as unknown. A value option <see cref="McpExtensionOptionPathTable" /> does not call pathless is confined like <c>-o</c>.</param>
-    public McpArgumentChecker(McpConfinementRoot root, IReadOnlyList<McpExtensionOption>? extensionOptions = null)
+    /// <param name="localEndpoints">The named pipes and Unix sockets <c>--npipe</c>, <c>--unix-socket</c> and <c>--abstract-unix-socket</c> may name, <c>CURL_MCP_SOCKETS</c> (ADR-1626); <see langword="null" />, the default, is <see cref="McpLocalEndpointAllowList.None" />, which refuses them all.</param>
+    public McpArgumentChecker(McpConfinementRoot root, IReadOnlyList<McpExtensionOption>? extensionOptions = null, McpLocalEndpointAllowList? localEndpoints = null)
     {
         ArgumentNullException.ThrowIfNull(root);
         this.root = root;
+        this.localEndpoints = localEndpoints ?? McpLocalEndpointAllowList.None;
         extensionOptionsByName = (extensionOptions ?? []).ToFrozenDictionary(option => option.Name, StringComparer.Ordinal);
     }
 
-    /// <summary>The checker for one argument array; <paramref name="recordsOnly" /> makes it only walk the arguments and record each <c>--next</c> group's <c>--output-dir</c>, judging no path.</summary>
-    private McpArgumentChecker(McpConfinementRoot root, FrozenDictionary<string, McpExtensionOption> extensionOptionsByName, bool recordsOnly)
+    /// <summary>The checker for one argument array, judging as <paramref name="owner" /> does; <paramref name="recordsOnly" /> makes it only walk the arguments and record each <c>--next</c> group's <c>--output-dir</c>, judging no path.</summary>
+    private McpArgumentChecker(McpArgumentChecker owner, bool recordsOnly)
     {
         this.recordsOnly = recordsOnly;
-        this.root = root;
-        this.extensionOptionsByName = extensionOptionsByName;
+        root = owner.root;
+        localEndpoints = owner.localEndpoints;
+        extensionOptionsByName = owner.extensionOptionsByName;
     }
 
     /// <summary>
@@ -72,8 +79,8 @@ public sealed class McpArgumentChecker
         // The recording walk only notes each --next group's --output-dir and whether any URL glob could escape, reading
         // -K files as the judging walk will; any refusal it meets comes again, in order, from the judging walk.
         GroupRecord recorded = new() { AlternativesEscape = McpOptionValuePaths.AnyAlternativeEscapes(arguments) };
-        new McpArgumentChecker(root, extensionOptionsByName, recordsOnly: true).CheckArguments(new ArgumentCursor(arguments, recorded.DirectoriesByGroup, recorded), 0);
-        McpArgumentChecker checker = new(root, extensionOptionsByName, recordsOnly: false);
+        new McpArgumentChecker(this, recordsOnly: true).CheckArguments(new ArgumentCursor(arguments, recorded.DirectoriesByGroup, recorded), 0);
+        McpArgumentChecker checker = new(this, recordsOnly: false);
         GroupRecord judged = new() { AlternativesEscape = recorded.AlternativesEscape };
         return checker.CheckArguments(new ArgumentCursor(arguments, recorded.DirectoriesByGroup, judged), 0);
     }
@@ -346,24 +353,38 @@ public sealed class McpArgumentChecker
             : McpArgumentCheck.Allowed;
     }
 
-    /// <summary>Refuses on the first path that is uncheckable or outside the root; the refusal names the option as <paramref name="written" />.</summary>
+    /// <summary>Refuses on the first path that is uncheckable, outside the root, or a pipe or socket <c>CURL_MCP_SOCKETS</c> does not list; the refusal names the option as <paramref name="written" />.</summary>
     private McpArgumentCheck CheckPaths(string written, IReadOnlyList<McpValuePath> paths)
     {
         foreach (McpValuePath path in paths)
         {
-            if (path.Uncheckable is not null)
-            {
-                return McpArgumentCheck.Refused(written, path.Path, $"{written} '{path.Path}' {path.Uncheckable}");
-            }
-
-            McpPathCheck check = root.Check(path.Path);
+            McpArgumentCheck check = CheckPath(written, path);
             if (!check.IsAllowed)
             {
-                return McpArgumentCheck.Refused(written, path.Path, $"{written} {check.Reason}");
+                return check;
             }
         }
 
         return McpArgumentCheck.Allowed;
+    }
+
+    /// <summary>Judges one path: an uncheckable one is refused, a pipe or socket is judged by <c>CURL_MCP_SOCKETS</c> (ADR-1626), and any other by the root.</summary>
+    private McpArgumentCheck CheckPath(string written, McpValuePath path)
+    {
+        if (path.Uncheckable is not null)
+        {
+            return McpArgumentCheck.Refused(written, path.Path, $"{written} '{path.Path}' {path.Uncheckable}");
+        }
+
+        if (path.IsLocalEndpoint)
+        {
+            return localEndpoints.Allows(path.Path)
+                ? McpArgumentCheck.Allowed
+                : McpArgumentCheck.Refused(written, path.Path, McpLocalEndpointAllowList.RefusalReason(written, path.Path));
+        }
+
+        McpPathCheck check = root.Check(path.Path);
+        return check.IsAllowed ? McpArgumentCheck.Allowed : McpArgumentCheck.Refused(written, path.Path, $"{written} {check.Reason}");
     }
 
     /// <summary>

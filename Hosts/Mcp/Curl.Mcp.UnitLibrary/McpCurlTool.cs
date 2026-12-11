@@ -14,9 +14,10 @@ namespace Curl.Mcp;
 /// <param name="root">The folder every path must lie in; <see cref="McpConfinementRoot.NotConfigured" /> refuses every path but still allows transfers that touch no file.</param>
 /// <param name="cap">The most bytes of standard output, and of standard error, the tool returns.</param>
 /// <param name="extensionOptions">The long options the extensions register, which the tool accepts as the console does (BL-5564); <see langword="null" />, the default, knows none.</param>
-public sealed class McpCurlTool(ICurlCommandRunner runner, McpConfinementRoot root, McpResponseCap cap, IReadOnlyList<McpExtensionOption>? extensionOptions = null)
+/// <param name="localEndpoints">The named pipes and Unix sockets the tool may connect through, <c>CURL_MCP_SOCKETS</c> (ADR-1626); <see langword="null" />, the default, allows none.</param>
+public sealed class McpCurlTool(ICurlCommandRunner runner, McpConfinementRoot root, McpResponseCap cap, IReadOnlyList<McpExtensionOption>? extensionOptions = null, McpLocalEndpointAllowList? localEndpoints = null)
 {
-    private readonly McpArgumentChecker checker = new(root, extensionOptions);
+    private readonly McpArgumentChecker checker = new(root, extensionOptions, localEndpoints);
 
     /// <summary>
     /// Runs <paramref name="arguments" /> as curl would run them, unless a path they name lies outside

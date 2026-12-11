@@ -85,7 +85,7 @@ internal static class CurlMcpHost
     /// </summary>
     /// <param name="root">The folder every file the <c>curl</c> tool touches must lie in.</param>
     /// <param name="cap">The most bytes a tool returns.</param>
-    /// <param name="readEnvironmentVariable">Reads <c>CURL_EXTENSIONS</c>.</param>
+    /// <param name="readEnvironmentVariable">Reads <c>CURL_EXTENSIONS</c>, and <c>CURL_MCP_SOCKETS</c>, the pipes and sockets the <c>curl</c> tool may connect through (ADR-1626).</param>
     /// <param name="extensionHandlers">Builds the extensions' handlers.</param>
     /// <returns>The registry of the five tools and the resources.</returns>
     internal static McpServerRegistry CreateRegistry(
@@ -102,7 +102,12 @@ internal static class CurlMcpHost
         // tools/list answers in registration order; this is the order the SDK host listed them in (the golden tools-list).
         registry.Add(new ParseUrlMcpTool(urlTool));
         registry.Add(new TransferMcpTool(new McpTransferTool(engine, cap, root)));
-        registry.Add(new CurlCommandMcpTool(new McpCurlTool(new InProcessCurlCommandRunner(), root, cap, ExtensionOptionsFor(readEnvironmentVariable))));
+        registry.Add(new CurlCommandMcpTool(new McpCurlTool(
+            new InProcessCurlCommandRunner(),
+            root,
+            cap,
+            ExtensionOptionsFor(readEnvironmentVariable),
+            McpLocalEndpointAllowList.FromEnvironment(readEnvironmentVariable))));
         registry.Add(new BuildUrlMcpTool(urlTool));
         registry.Add(new VersionMcpTool(new McpVersionTool(engine, extendedSchemes)));
         registry.Add(new AiHelpMcpResourceProvider(() => ExtensionListing.Markdown(readEnvironmentVariable)));

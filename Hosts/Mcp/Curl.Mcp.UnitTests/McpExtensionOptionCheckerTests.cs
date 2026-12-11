@@ -135,4 +135,12 @@ public sealed class McpExtensionOptionCheckerTests
     [TestMethod]
     public void Table_PathAndNoPathNamesDoNotOverlap() =>
         Assert.AreEqual(0, McpExtensionOptionPathTable.PathOptionNames.Intersect(McpExtensionOptionPathTable.NoPathOptionNames).Count());
+
+    [TestMethod]
+    public void Table_LocalEndpointNamesOverlapNeitherOtherSet()
+    {
+        Assert.IsTrue(McpExtensionOptionPathTable.IsClassified("npipe"));
+        Assert.AreEqual(0, McpExtensionOptionPathTable.LocalEndpointOptionNames.Intersect(McpExtensionOptionPathTable.PathOptionNames).Count());
+        Assert.AreEqual(0, McpExtensionOptionPathTable.LocalEndpointOptionNames.Intersect(McpExtensionOptionPathTable.NoPathOptionNames).Count());
+    }
 }

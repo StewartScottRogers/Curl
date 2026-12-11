@@ -24,6 +24,12 @@
           "description": "The most bytes of output a tool returns; 1048576 when unset.",
           "isRequired": false,
           "format": "number"
+        },
+        {
+          "name": "CURL_MCP_SOCKETS",
+          "description": "The named pipes and Unix sockets the curl tool may connect through (--npipe, --unix-socket, --abstract-unix-socket), separated as PATH is; an entry ending in * matches a prefix. Unset, every pipe and socket is refused.",
+          "isRequired": false,
+          "format": "string"
         }
       ]
     }

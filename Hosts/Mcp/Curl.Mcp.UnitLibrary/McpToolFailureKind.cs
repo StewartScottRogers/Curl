@@ -8,7 +8,7 @@ public enum McpToolFailureKind
     /// <summary>curl ran and finished with a nonzero exit code.</summary>
     CurlExit,
 
-    /// <summary>A path an option names lies outside <c>CURL_MCP_ROOT</c>, so nothing ran.</summary>
+    /// <summary>A path an option names lies outside <c>CURL_MCP_ROOT</c>, or a pipe or socket it names is not listed in <c>CURL_MCP_SOCKETS</c> (ADR-1626), so nothing ran.</summary>
     PathRefused,
 
     /// <summary>The MCP request was cancelled before curl finished.</summary>

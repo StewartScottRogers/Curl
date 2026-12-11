@@ -20,20 +20,10 @@ public sealed class McpConfinementRoot
 
     /// <summary>Creates the root for the folder <paramref name="rootPath" />, with its symbolic links resolved.</summary>
     /// <param name="rootPath">The absolute path of an existing folder.</param>
-    /// <exception cref="ArgumentException"><paramref name="rootPath" /> is null, empty, relative or not an existing folder.</exception>
+    /// <exception cref="ArgumentException"><paramref name="rootPath" /> is null, empty, relative, a Windows device path (<c>\\.\pipe\</c>) or not an existing folder.</exception>
     public McpConfinementRoot(string rootPath)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(rootPath);
-        if (!System.IO.Path.IsPathFullyQualified(rootPath))
-        {
-            throw new ArgumentException($"{VariableName} must be an absolute path; '{rootPath}' is relative.", nameof(rootPath));
-        }
-
-        if (!Directory.Exists(rootPath))
-        {
-            throw new ArgumentException($"{VariableName} names '{rootPath}', which is not an existing folder.", nameof(rootPath));
-        }
-
+        ThrowUnlessUsableFolder(rootPath);
         ResolvedRoot = ResolveLinks(System.IO.Path.GetFullPath(rootPath), 0);
         rootWithSeparator = System.IO.Path.EndsInDirectorySeparator(ResolvedRoot)
             ? ResolvedRoot
@@ -103,6 +93,37 @@ public sealed class McpConfinementRoot
             return new McpPathCheck(path, McpPathVerdict.Unresolvable, null, $"'{path}' cannot be resolved: {exception.Message}");
         }
     }
+
+    /// <summary>Throws, naming <c>CURL_MCP_ROOT</c>, unless <paramref name="rootPath" /> is the absolute path of an existing folder on a disk.</summary>
+    /// <exception cref="ArgumentException"><paramref name="rootPath" /> is null, empty, relative, a Windows device path or not an existing folder.</exception>
+    private static void ThrowUnlessUsableFolder(string rootPath)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(rootPath);
+        if (!System.IO.Path.IsPathFullyQualified(rootPath))
+        {
+            throw new ArgumentException($"{VariableName} must be an absolute path; '{rootPath}' is relative.", nameof(rootPath));
+        }
+
+        if (IsDevicePath(System.IO.Path.GetFullPath(rootPath)))
+        {
+            throw new ArgumentException(
+                $"{VariableName} names '{rootPath}', a device path rather than a folder: set {VariableName} to a folder on a disk, and list pipes and sockets in {McpLocalEndpointAllowList.VariableName}.",
+                nameof(rootPath));
+        }
+
+        if (!Directory.Exists(rootPath))
+        {
+            throw new ArgumentException($"{VariableName} names '{rootPath}', which is not an existing folder.", nameof(rootPath));
+        }
+    }
+
+    /// <summary>
+    /// Whether <paramref name="fullPath" /> is a Windows device path (<c>\\.\pipe\</c>, <c>\\?\C:\dir</c>):
+    /// Windows answers that one exists as a folder, but the process cannot work in it as written,
+    /// so every <c>curl</c> call would fail (BL-6729).
+    /// </summary>
+    private static bool IsDevicePath(string fullPath) =>
+        fullPath.StartsWith(@"\\.\", StringComparison.Ordinal) || fullPath.StartsWith(@"\\?\", StringComparison.Ordinal);
 
     /// <summary>Whether <paramref name="exception" /> means a path could not be resolved, rather than a fault in the server.</summary>
     /// <param name="exception">The exception resolving the path threw.</param>

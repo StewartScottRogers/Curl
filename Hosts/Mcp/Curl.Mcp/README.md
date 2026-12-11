@@ -44,7 +44,8 @@ The `--ai-help` Markdown, so an agent can look up any option:
 
 | Variable | Required | Meaning |
 | --- | --- | --- |
-| `CURL_MCP_ROOT` | yes, to touch any file | Every file curl reads or writes must lie inside this directory. An absolute path of an existing folder; the server stops at start-up if it is set to anything else. |
+| `CURL_MCP_ROOT` | yes, to touch any file | Every file curl reads or writes must lie inside this directory. An absolute path of an existing folder on a disk; the server stops at start-up, naming the variable, if it is set to anything else, a Windows device path such as `\\.\pipe\` included. |
+| `CURL_MCP_SOCKETS` | no | The named pipes and Unix sockets the `curl` tool may connect through with `--npipe`, `--unix-socket` and `--abstract-unix-socket`, separated as `PATH` is (`;` on Windows, `:` elsewhere). An entry matches a name equal to it, letter for letter; an entry ending in `*` matches every name it starts. Unset, every pipe and socket is refused. See ADR-1626. |
 | `CURL_MCP_MAX_RESPONSE_BYTES` | no | The most bytes of output a tool returns; 1048576 when unset. A positive whole number; anything else stops the server at start-up. |
 
 ## File access is confined
@@ -57,6 +58,16 @@ option values and the paths embedded in them (`-d @file`, `-F name=@file`, `-w @
 tool error naming the option, and no transfer starts. An option the server cannot classify is
 refused. With `CURL_MCP_ROOT` unset every path is refused, though a transfer that touches no
 file still runs. Network access is not restricted.
+
+## Pipes and sockets are listed, not confined
+
+A named pipe or Unix socket is not a file, so `CURL_MCP_ROOT` does not judge the value of
+`--npipe`, `--unix-socket` or `--abstract-unix-socket`. Such an endpoint can reach a privileged
+local service - the Docker engine's `\\.\pipe\docker_engine` or `/var/run/docker.sock` - so the
+`curl` tool refuses every one (a `PathRefused` tool error naming `CURL_MCP_SOCKETS`) unless
+`CURL_MCP_SOCKETS` lists it, even a socket file inside the root. For example
+`CURL_MCP_SOCKETS=\\.\pipe\my-app` lets an agent run `["--npipe", "\\\\.\\pipe\\my-app", "http://localhost/"]`;
+`CURL_MCP_SOCKETS=\\.\pipe\my-app-*` lets it use every pipe whose name starts so.
 
 When a tool's output exceeds `CURL_MCP_MAX_RESPONSE_BYTES` it is cut and the result says so.
 

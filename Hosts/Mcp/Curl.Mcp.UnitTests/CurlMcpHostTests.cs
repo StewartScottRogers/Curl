@@ -72,6 +72,20 @@ public sealed class CurlMcpHostTests
     }
 
     [TestMethod]
+    public async Task Build_WithAPipeAsTheRoot_RefusesToServeNamingTheVariable()
+    {
+        // BL-6729: CURL_MCP_ROOT=\\.\pipe\ used to start and then fail every curl call with "An error occurred invoking 'curl'.".
+        using StringWriter error = new();
+        using MemoryStream output = new();
+        using McpStdioHost host = CurlMcpHost.Build(name => name == McpConfinementRoot.VariableName ? @"\\.\pipe\" : null, Stream.Null, output, error);
+
+        ArgumentException refused = await Assert.ThrowsExactlyAsync<ArgumentException>(() => host.RunAsync(CancellationToken.None));
+
+        StringAssert.StartsWith(refused.Message, McpConfinementRoot.VariableName + " ");
+        Assert.AreEqual(0, output.Length);
+    }
+
+    [TestMethod]
     public async Task Build_WithABadResponseCap_RefusesToServe()
     {
         using StringWriter error = new();

@@ -21,7 +21,7 @@ public sealed class CurlCommandMcpTool(McpCurlTool tool) : IMcpTool
     public string Description =>
         "Runs curl in-process, exactly as the curl command line would. `args` are curl's arguments without the program name, "
         + "for example [\"-s\", \"https://example.com\"]. Every file curl reads or writes must lie inside the folder CURL_MCP_ROOT names; "
-        + "a path outside it is refused before curl runs. Run [\"--ai-help\"] for an index of every option and [\"--ai-help\", \"all\"] "
+        + "a path outside it is refused before curl runs. A named pipe or Unix socket (--npipe, --unix-socket, --abstract-unix-socket) is not a file: it is refused unless CURL_MCP_SOCKETS lists it. Run [\"--ai-help\"] for an index of every option and [\"--ai-help\", \"all\"] "
         + "for the full reference. Returns curl's standard output, standard error and exit code; a nonzero exit is a tool error.";
 
     /// <inheritdoc />

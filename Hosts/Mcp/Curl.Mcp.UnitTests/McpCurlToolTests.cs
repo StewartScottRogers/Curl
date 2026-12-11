@@ -78,6 +78,33 @@ public sealed class McpCurlToolTests
     }
 
     [TestMethod]
+    public async Task RunAsync_ListedNamedPipe_ReachesTheRunnerUnchecked()
+    {
+        RecordingRunner runner = new(7, string.Empty, @"curl: (7) Failed to connect to the named pipe \\.\pipe\surly-probe");
+        McpLocalEndpointAllowList sockets = McpLocalEndpointAllowList.FromEnvironment(_ => @"\\.\pipe\surly-probe");
+
+        McpCurlToolResult result = await new McpCurlTool(runner, McpConfinementRoot.NotConfigured, Cap, [new McpExtensionOption("npipe", true)], sockets)
+            .RunAsync(["-sS", "--npipe", @"\\.\pipe\surly-probe", "http://localhost/hello.txt"], null, CancellationToken.None);
+
+        Assert.AreEqual(1, runner.Calls);
+        Assert.AreEqual(7, result.ExitCode);
+        Assert.AreEqual(McpToolFailureKind.CurlExit, result.Failure!.Kind);
+    }
+
+    [TestMethod]
+    public async Task RunAsync_UnlistedNamedPipe_NeverReachesTheRunnerAndNamesCurlMcpSockets()
+    {
+        RecordingRunner runner = new(0, string.Empty, string.Empty);
+
+        McpCurlToolResult result = await new McpCurlTool(runner, McpConfinementRoot.NotConfigured, Cap, [new McpExtensionOption("npipe", true)])
+            .RunAsync(["--npipe", @"\\.\pipe\docker_engine", "http://localhost/"], null, CancellationToken.None);
+
+        Assert.AreEqual(0, runner.Calls);
+        Assert.AreEqual(McpToolFailureKind.PathRefused, result.Failure!.Kind);
+        Assert.AreEqual("Refused --npipe: " + McpLocalEndpointAllowList.RefusalReason("--npipe", @"\\.\pipe\docker_engine"), result.Failure.Text);
+    }
+
+    [TestMethod]
     public async Task RunAsync_PathOutsideRoot_NeverReachesTheRunnerAndNamesTheOption()
     {
         string folder = Directory.CreateTempSubdirectory("mcp-curl-tool-").FullName;

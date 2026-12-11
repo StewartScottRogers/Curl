@@ -35,6 +35,6 @@ public enum McpOptionPathUse
     /// </summary>
     ValueEmbedded,
 
-    /// <summary>The option's value is the path of a Unix domain socket curl connects to.</summary>
+    /// <summary>The option's value is a Unix domain socket curl connects through, judged by <c>CURL_MCP_SOCKETS</c> rather than the root (ADR-1626).</summary>
     UnixSocketPath,
 }

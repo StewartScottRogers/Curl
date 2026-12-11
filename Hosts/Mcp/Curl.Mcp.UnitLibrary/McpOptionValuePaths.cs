@@ -38,9 +38,13 @@ internal static class McpOptionValuePaths
         McpOptionPathUse.ValueEmbedded => EmbeddedPaths(longName, value),
         McpOptionPathUse.ReadsFileOrLiteral => FileOrLiteralPaths(longName, value),
         McpOptionPathUse.WritesFile => WrittenFilePaths(longName, value, outputDirectory, globAlternativesEscape),
-        McpOptionPathUse.UnixSocketPath => SocketPaths(longName, value),
-        _ => longName == "upload-file" ? UploadPaths(value) : [new(value)],
+        McpOptionPathUse.UnixSocketPath => SocketPaths(value),
+        _ => NamedFilePaths(longName, value),
     };
+
+    /// <summary>The file a value names as it stands, but for <c>-T</c>, whose value may name standard input or a glob of files.</summary>
+    private static IReadOnlyList<McpValuePath> NamedFilePaths(string longName, string value) =>
+        longName == "upload-file" ? UploadPaths(value) : [new(value)];
 
     /// <summary>
     /// The path a <c>file:</c> URL names, with any host form: none, <c>localhost</c> and
@@ -473,9 +477,7 @@ internal static class McpOptionValuePaths
 
         return [.. values];
     }
-    /// <summary>An abstract socket's name lives in no file system, so the root cannot confine it.</summary>
-    private static IReadOnlyList<McpValuePath> SocketPaths(string longName, string value) =>
-        longName == "abstract-unix-socket"
-            ? [new(value, "names an abstract Unix socket, which lives in no file system, so CURL_MCP_ROOT cannot confine it.")]
-            : [new(value)];
+
+    /// <summary>A Unix socket, abstract or not, is an endpoint curl connects through, judged by <c>CURL_MCP_SOCKETS</c> rather than the root (ADR-1626).</summary>
+    private static IReadOnlyList<McpValuePath> SocketPaths(string value) => [new(value, IsLocalEndpoint: true)];
 }
