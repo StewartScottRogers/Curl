@@ -1635,3 +1635,4 @@ Each option and the specific reason it lost.
 | [1606](ADR-1606-a-stomp-send-waits-five-seconds-for-its-receipt-then-ends-with-exit-28.md) | A STOMP SEND waits five seconds for its receipt, then ends with exit 28 naming the missing receipt (EXT-182, BL-6672) | Accepted | 2026-12-10 |
 | [1607](ADR-1607-windows-refuses-the-host-names-winidn-refuses.md) | Windows refuses the host names WinIDN refuses (STD-405, BL-6635) | Accepted | 2026-12-10 |
 | [1610](ADR-1610-a-refused-publish-reports-the-bytes-it-sent-as-its-upload-size-whatever-supplied-the-body.md) | A refused publish reports the body bytes it sent as its upload size, whether -d or -T supplied the body (EXT-198, BL-6669) | Accepted | 2026-12-10 |
+| [1611](ADR-1611-curl-s-plain-defects-are-recorded-not-copied.md) | Curl records C curl's plain defects in Known-Upstream-Curl-Defects.md instead of copying them; fitness and gap findings are classed first | Accepted | 2026-12-10 |
