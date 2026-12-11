@@ -8,7 +8,7 @@ depends-on: []
 touches: [Extended/Features/WebSocketExtendedConnect/Curl.Extension.WebSocketExtendedConnect.UnitLibrary]
 requirement: none
 created: 2026-12-10
-completed:
+completed: 2026-12-10
 ---
 # BL-6716 — Fix Surly report 2026-12-10T2315 #1: --ws-extended-connect h2 on wss:// offers no ALPN, so TLS servers cannot pick h2 and the transfer exits 16
 
@@ -38,3 +38,4 @@ Root cause: the hook asked for `ApplicationProtocols = ["h2"]`, but `TcpConnecto
 
 - 2026-12-10: Created.
 - 2026-12-10: Backlog -> Doing. Criteria at claim: 5c672cbe 787c7aff c71ddfbb 13ce3af2 efc6e1b7.
+- 2026-12-10: Doing -> Done. Secure h2 target now carries PoolScheme https so the ClientHello offers ALPN h2; unit tests and gates pass.
