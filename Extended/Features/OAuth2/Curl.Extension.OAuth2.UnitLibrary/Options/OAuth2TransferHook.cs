@@ -77,11 +77,15 @@ internal sealed class OAuth2TransferHook(OAuth2Configuration? configuration, str
             return TransferResult.Failure(CurlExitCode.NotBuiltIn, $"{context.Url.Scheme}:// cannot take {FlowOptionName()}: a curl-proto helper cannot be handed an authorization");
         }
 
-        if (TryHopWithoutAsking(context, out var hop))
-        {
-            return await next(hop);
-        }
+        return TryHopWithoutAsking(context, out var hop)
+            ? await next(hop)
+            : await AuthorizeWithDpopKeyIfAnyAsync(context, services, next);
+    }
 
+    /// <summary>Authorizes the transfer, binding the token to the <c>--dpop</c> key when the host gives a source for one; a key that cannot be read leaves the transfer as it is, for that hook to report.</summary>
+    private async ValueTask<TransferResult> AuthorizeWithDpopKeyIfAnyAsync(
+        ITransferContext context, TransferHookServices services, Func<ITransferContext, ValueTask<TransferResult>> next)
+    {
         if (services.DpopKeySource is not { } source)
         {
             return await AuthorizeAsync(context, services, null, next);
@@ -158,14 +162,9 @@ internal sealed class OAuth2TransferHook(OAuth2Configuration? configuration, str
     private async ValueTask<TransferResult> AuthorizeAsync(
         ITransferContext context, TransferHookServices services, IDpopKey? key, Func<ITransferContext, ValueTask<TransferResult>> next)
     {
-        if (key is not null && TakesBearerFromOptions(context))
+        if (AuthorizationRefusalFor(context, key) is { } refusal)
         {
-            return TransferResult.Failure(CurlExitCode.FailedInit, $"--dpop cannot be used with {context.Url.Scheme}://: that scheme sends only a Bearer token.");
-        }
-
-        if (configuration!.ProxiedPlainHttpSecretRefusal(context.Proxy, context.NoProxy) is { } refusal)
-        {
-            return TransferResult.Failure(CurlExitCode.FailedInit, refusal);
+            return refusal;
         }
 
         var result = await GetTokenAsync(context, services, key);
@@ -181,6 +180,19 @@ internal sealed class OAuth2TransferHook(OAuth2Configuration? configuration, str
         }
 
         return await next(WithToken(context, scheme, token.AccessToken));
+    }
+
+    /// <summary>Gives the failure for a token request that must not be made (a DPoP key for a scheme that sends only a Bearer token, or a client secret sent in plain <c>http</c> through a proxy), or <see langword="null"/> for one that may.</summary>
+    private TransferResult? AuthorizationRefusalFor(ITransferContext context, IDpopKey? key)
+    {
+        if (key is not null && TakesBearerFromOptions(context))
+        {
+            return TransferResult.Failure(CurlExitCode.FailedInit, $"--dpop cannot be used with {context.Url.Scheme}://: that scheme sends only a Bearer token.");
+        }
+
+        return configuration!.ProxiedPlainHttpSecretRefusal(context.Proxy, context.NoProxy) is { } refusal
+            ? TransferResult.Failure(CurlExitCode.FailedInit, refusal)
+            : null;
     }
 
     /// <summary>Gives the transfer carrying the token: as <c>--oauth2-bearer</c> for the schemes that read it there, else as an <c>Authorization</c> header.</summary>

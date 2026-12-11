@@ -1,3 +1,4 @@
+using System.Net.Sockets;
 using System.Text;
 using Curl.Core;
 using Curl.Extended.Protocol.WebTransport.Session;
@@ -310,6 +311,50 @@ public sealed class WebTransportProtocolHandlerTests
 
         Assert.AreEqual(CurlExitCode.RecvError, result.ExitCode);
         Assert.AreEqual("WebTransport session failed: network down", result.ErrorMessage);
+    }
+
+    [TestMethod]
+    public async Task ExecuteAsync_DialFailsWithASocketExceptionThatIsNotAReset_LeavesItToTheEngine()
+    {
+        WebTransportProtocolHandler handler = new((_, _) => throw new SocketException((int)SocketError.ConnectionRefused));
+
+        SocketException failure = await Assert.ThrowsExactlyAsync<SocketException>(async () =>
+            await handler.ExecuteAsync(Context("webtransport://example.com/echo", "x", new MemoryStream())));
+
+        Assert.AreEqual(SocketError.ConnectionRefused, failure.SocketErrorCode);
+    }
+
+    [TestMethod]
+    public async Task ExecuteAsync_DialFailsWithAnHttp3Exception_IsARecvError()
+    {
+        WebTransportProtocolHandler handler = new((_, _) => throw new Http3Exception(Http3ErrorCode.GeneralProtocolError, "bad frame"));
+
+        TransferResult result = await handler.ExecuteAsync(Context("webtransport://example.com/echo", "x", new MemoryStream()));
+
+        Assert.AreEqual(CurlExitCode.RecvError, result.ExitCode);
+        Assert.IsTrue(result.ErrorMessage!.StartsWith("WebTransport session failed: ", StringComparison.Ordinal));
+    }
+
+    [TestMethod]
+    public async Task ExecuteAsync_DialFailsWithAQpackException_IsARecvError()
+    {
+        WebTransportProtocolHandler handler = new((_, _) => throw new QpackException(QpackErrorCode.DecompressionFailed, "bad block"));
+
+        TransferResult result = await handler.ExecuteAsync(Context("webtransport://example.com/echo", "x", new MemoryStream()));
+
+        Assert.AreEqual(CurlExitCode.RecvError, result.ExitCode);
+        Assert.IsTrue(result.ErrorMessage!.StartsWith("WebTransport session failed: ", StringComparison.Ordinal));
+    }
+
+    [TestMethod]
+    public async Task ExecuteAsync_DialFailsWithAnHttpDatagramException_IsARecvError()
+    {
+        WebTransportProtocolHandler handler = new((_, _) => throw new HttpDatagramException(HttpDatagramErrorCode.MalformedCapsule, "bad capsule"));
+
+        TransferResult result = await handler.ExecuteAsync(Context("webtransport://example.com/echo", "x", new MemoryStream()));
+
+        Assert.AreEqual(CurlExitCode.RecvError, result.ExitCode);
+        Assert.IsTrue(result.ErrorMessage!.StartsWith("WebTransport session failed: ", StringComparison.Ordinal));
     }
 
     [TestMethod]

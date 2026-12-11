@@ -843,11 +843,15 @@ internal sealed class Http2StreamConnection(Http2Session session, string scheme,
     /// final head is in (STD-315; a GOAWAY that still covers a stream already receiving its body never reaches here, the
     /// stream finishes, STD-420), else exit 56 (CGR-272).
     /// </summary>
-    private HttpTransferException GoAwayFailure(Http2GoAwayException goAway) => goAway.GoAway.LastStreamId < streamId
-        ? new(CurlExitCode.Http2Stream, HttpTransferMessages.Http2StreamResetByCurl(streamId, goAway.GoAway.ErrorCode))
-        : isFinalHeadReceived
-            ? Closed()
-            : new(CurlExitCode.RecvError, HttpTransferMessages.Http2GoAwayReceiveFailure);
+    private HttpTransferException GoAwayFailure(Http2GoAwayException goAway)
+    {
+        if (goAway.GoAway.LastStreamId < streamId)
+        {
+            return new(CurlExitCode.Http2Stream, HttpTransferMessages.Http2StreamResetByCurl(streamId, goAway.GoAway.ErrorCode));
+        }
+
+        return isFinalHeadReceived ? Closed() : new(CurlExitCode.RecvError, HttpTransferMessages.Http2GoAwayReceiveFailure);
+    }
 
     /// <summary>
     /// Gives the failure for a close with the stream open: exit 18 once the final head is in, except that a GOAWAY the
