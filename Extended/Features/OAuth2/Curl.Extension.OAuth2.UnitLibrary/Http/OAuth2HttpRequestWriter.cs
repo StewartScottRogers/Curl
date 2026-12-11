@@ -12,7 +12,7 @@ internal static class OAuth2HttpRequestWriter
     /// <param name="endpoint">The endpoint, an absolute <c>http</c> or <c>https</c> URL.</param>
     /// <param name="route">
     /// How the endpoint is reached: the request line's target, and the <c>Proxy-Authorization</c> a request forwarded
-    /// to a proxy carries (ADR-1614).
+    /// to a proxy carries (ADR-1619).
     /// </param>
     /// <param name="request">The form body and the <c>Authorization</c> value.</param>
     /// <returns>

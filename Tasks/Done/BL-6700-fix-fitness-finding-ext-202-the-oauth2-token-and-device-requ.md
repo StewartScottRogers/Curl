@@ -5,10 +5,10 @@ priority: High
 assignee: Claude
 pipeline: feature
 depends-on: []
-touches: [Extended/Features/OAuth2/Curl.Extension.OAuth2.UnitLibrary/Http/OAuth2HttpClient.cs, Extended/Features/OpenTelemetry/Curl.Extension.OpenTelemetry.UnitLibrary/Otlp/OtlpHttpExporter.cs]
+touches: [Extended/Features/OAuth2/Curl.Extension.OAuth2.UnitLibrary/Http/OAuth2HttpClient.cs, Extended/Features/OpenTelemetry/Curl.Extension.OpenTelemetry.UnitLibrary/Otlp/OtlpHttpExporter.cs, Extended/Abstractions/Curl.Extension.Abstractions.UnitLibrary/Connection, Extended/Features/OAuth2/Curl.Extension.OAuth2.UnitLibrary/Options/OAuth2Configuration.cs, Extended/Features/OAuth2/Curl.Extension.OAuth2.UnitLibrary/Options/OAuth2TransferHook.cs]
 requirement: none
 created: 2026-12-10
-completed:
+completed: 2026-12-11
 ---
 # BL-6700 â€” Fix fitness finding EXT-202: the OAuth2 token and device requests and the --otel-endpoint export ignore -x, HTTPS_PROXY and ALL_PROXY and connect directly
 
@@ -40,15 +40,34 @@ The `touches` above are the review's "Likely location" files (checked to exist);
 
 ## Acceptance criteria
 
-- [ ] The finding's acceptance check holds on the platforms it names.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482); it must not need `TestCategory=Integration`.
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] The finding's acceptance check holds on the platforms it names.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482); it must not need `TestCategory=Integration`.
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+- Reproduced in unit tests first: both clients built a `ConnectTarget` with no `Proxy`. Fix (ADR-1619, renumbered from 1612/1614, which other lanes took):
+  `Curl.Extension.Abstractions/Connection/ProxiedEndpointRoute` + `NoProxyList` route an extension's own endpoint through
+  `ITransferContext.Proxy` unless `NoProxy` exempts its host: https tunnels, http goes to an HTTP/HTTPS proxy in absolute form
+  (with Basic `Proxy-Authorization` when the proxy has a credential), SOCKS tunnels. OAuth2 and OTLP hooks pass the transfer's proxy.
+- Coordinator request (after BL-6699, ADR-1613): with `--oauth2-client-secret`, a plain-http token or device endpoint that would go
+  through a proxy whose host is not a loopback address now fails with exit 2 and the same "needs an https URL" message.
+- Verified with the built Debug `curl.exe` and a PowerShell logging proxy on 127.0.0.1:27012: step 1 logs
+  `POST http://otel.example:27096/v1/traces HTTP/1.1`, step 2 logs `CONNECT tok.example:443 HTTP/1.1`, `--noproxy '*'` connects
+  directly (exit 6 resolving tok.example, nothing to the proxy), and `-x http://10.0.0.5:3128` with an http loopback token URL exits 2.
+- Tests: Abstractions 177, OAuth2 262, OpenTelemetry 102 fast tests green. Quality: by the coordinator's instruction I stopped
+  `Measure-CodeQuality.ps1 -Library` (it runs every consumer of Curl.Extension.Abstractions and takes hours) and used the narrower
+  check: each library's own `.UnitTests` with `--collect:"Code Coverage;Format=cobertura"`. NoProxyList, ProxiedEndpointRoute,
+  OAuth2HttpClient, OAuth2HttpRequestWriter, OAuth2Configuration, OAuth2TransferHook, OtlpHttpExporter and OpenTelemetryTransferHook
+  are at 100% line and 100% branch; the highest complexity of a changed member is 10 (`ProxiedEndpointRoute.For`).
+- `Curl.Conformance.Extended.UnitTests`: 1738 pass; 1 failure not from this change: `RequirementMatrixTests` reports
+  `Amqp0:AMQP091-1.8.3.13-1 in Amqp0-Messaging.md` naming no test carrying [SpecRequirement] (another lane's AMQP matrix row).
+- `NoProxyList` repeats the `oci://` handler's `HopNoProxyMatcher` (ADR-1290); OCI can switch to the shared one when it next changes.
 
 ## Log
 
 - 2026-12-10: Created.
 - 2026-12-10: Backlog -> Doing. Criteria at claim: 690bfec8 7a2e9792 06ae493a c271975f efc6e1b7.
+- 2026-12-11: Doing -> Done. OAuth2 token/device requests and the OTLP export go through the transfer's proxy (ADR-1619); a client secret to a plain-http endpoint through a non-loopback proxy is refused with exit 2.

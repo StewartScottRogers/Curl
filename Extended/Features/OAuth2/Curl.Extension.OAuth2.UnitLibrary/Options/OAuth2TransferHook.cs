@@ -24,7 +24,9 @@ namespace Curl.Extension.OAuth2.Options;
 /// A handler that refuses every authorization (<see cref="IAuthorizationRefusingProtocolHandler"/>, the plugin protocol) fails with <see cref="CurlExitCode.NotBuiltIn"/> naming the flow option, before any endpoint is asked (EXT-208).
 /// <c>az</c>, <c>abfs</c>, <c>abfss</c> and <c>gs</c> read their bearer token from <c>--oauth2-bearer</c> rather than a header, so the
 /// token is given to them there (and <c>--dpop</c> with them fails with <see cref="CurlExitCode.FailedInit"/>); <c>s3</c> and <c>oci</c>
-/// send no bearer token, so the flow fails with <see cref="CurlExitCode.FailedInit"/> before any endpoint is asked.
+/// send no bearer token, so the flow fails with <see cref="CurlExitCode.FailedInit"/> before any endpoint is asked. The
+/// endpoints are asked through the transfer's proxy (ADR-1619); with a client secret, a plain-<c>http</c> endpoint that would
+/// go through a proxy that is not on a loopback address fails with <see cref="CurlExitCode.FailedInit"/> before it is asked.
 /// </remarks>
 /// <param name="configuration">What the options ask for, or <see langword="null"/> when they are wrong.</param>
 /// <param name="optionError">What is wrong with the options, when <paramref name="configuration"/> is <see langword="null"/>.</param>
@@ -159,6 +161,11 @@ internal sealed class OAuth2TransferHook(OAuth2Configuration? configuration, str
         if (key is not null && TakesBearerFromOptions(context))
         {
             return TransferResult.Failure(CurlExitCode.FailedInit, $"--dpop cannot be used with {context.Url.Scheme}://: that scheme sends only a Bearer token.");
+        }
+
+        if (configuration!.ProxiedPlainHttpSecretRefusal(context.Proxy, context.NoProxy) is { } refusal)
+        {
+            return TransferResult.Failure(CurlExitCode.FailedInit, refusal);
         }
 
         var result = await GetTokenAsync(context, services, key);

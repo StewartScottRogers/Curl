@@ -1,11 +1,13 @@
 using System.Globalization;
 using System.Net;
 using Curl.Extension.Abstractions;
+using Curl.Extension.Abstractions.Connection;
 using Curl.Extension.Abstractions.Transfer;
 using Curl.Extension.OAuth2.Flows;
 using Curl.Extension.OAuth2.Http;
 using Curl.Extension.OAuth2.Wire;
 using Curl.Networking;
+using Curl.Protocol.Abstractions;
 
 namespace Curl.Extension.OAuth2.Options;
 
@@ -104,9 +106,46 @@ internal sealed record OAuth2Configuration(OAuth2FlowKind Flow, OAuth2FlowReques
     {
         if (clientSecret is not null && endpoint.Scheme == Uri.UriSchemeHttp && !StaysOnLoopback(endpoint, overrides))
         {
-            throw new OAuth2OptionException($"--{option.Name} needs an https URL when a client secret is sent, not \"{endpoint.OriginalString}\".");
+            throw new OAuth2OptionException(PlainHttpSecretMessage(option, endpoint));
         }
     }
+
+    /// <summary>
+    /// Gives why the flow must not run through the transfer's <paramref name="proxy" />, or <see langword="null" /> when it
+    /// may: with a client secret, a plain-<c>http</c> token or device endpoint the <paramref name="noProxy" /> list does not
+    /// exempt would reach a proxy whose host is not a loopback address in cleartext, so the secret would leave the machine
+    /// (ADR-1619). An <c>https</c> endpoint is tunnelled through any proxy and stays allowed.
+    /// </summary>
+    /// <param name="proxy">The transfer's proxy, or <see langword="null" /> for none.</param>
+    /// <param name="noProxy">The transfer's no-proxy list, or <see langword="null" />.</param>
+    /// <returns>The <c>needs an https URL</c> message naming the endpoint's option, or <see langword="null" />.</returns>
+    internal string? ProxiedPlainHttpSecretRefusal(ProxyEndpoint? proxy, string? noProxy) =>
+        Request.Client.ClientSecret is null || proxy is null || IsLoopbackAddress(proxy.Host) ? null : CleartextEndpointRefusal(noProxy);
+
+    /// <summary>Gives the refusal for the first endpoint, token then device, that would be sent through the proxy in cleartext, or <see langword="null" />.</summary>
+    private string? CleartextEndpointRefusal(string? noProxy)
+    {
+        if (SendsInCleartextThroughProxy(Request.TokenEndpoint, noProxy))
+        {
+            return PlainHttpSecretMessage(FlowOption, Request.TokenEndpoint);
+        }
+
+        return Flow == OAuth2FlowKind.Device && SendsInCleartextThroughProxy(FlowEndpoint!, noProxy)
+            ? PlainHttpSecretMessage(OAuth2Options.DeviceUrl, FlowEndpoint!)
+            : null;
+    }
+
+    /// <summary>Gets the option that chose the flow, which names the token endpoint.</summary>
+    private ExtensionOption FlowOption => OAuth2Options.Flows.First(flow => flow.Kind == Flow).Option;
+
+    private static bool SendsInCleartextThroughProxy(Uri endpoint, string? noProxy) =>
+        endpoint.Scheme == Uri.UriSchemeHttp && !NoProxyList.Exempts(endpoint.IdnHost, noProxy);
+
+    private static bool IsLoopbackAddress(string host) =>
+        IPAddress.TryParse(host.Trim('[', ']'), out var address) && IPAddress.IsLoopback(address);
+
+    private static string PlainHttpSecretMessage(ExtensionOption option, Uri endpoint) =>
+        $"--{option.Name} needs an https URL when a client secret is sent, not \"{endpoint.OriginalString}\".";
 
     private static bool StaysOnLoopback(Uri endpoint, ExtensionConnectionOverrides overrides)
     {

@@ -7,7 +7,7 @@ namespace Curl.Extension.OpenTelemetry.UnitTests;
 /// <summary>
 /// EXT-202: the <c>--otel-endpoint</c> export goes through the proxy the transfer selected (<c>-x</c>, the proxy
 /// variables), as ADR-1134 says it does: an <c>http</c> collector is POSTed to an HTTP proxy in absolute form, an
-/// <c>https</c> one is tunnelled, and <c>--noproxy</c> restores the direct connection (ADR-1614).
+/// <c>https</c> one is tunnelled, and <c>--noproxy</c> restores the direct connection (ADR-1619).
 /// </summary>
 [TestClass]
 public sealed class FitnessExt202Tests

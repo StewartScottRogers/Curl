@@ -1,6 +1,6 @@
 namespace Curl.Extension.Abstractions.Connection;
 
-/// <summary>A host an extension connects to on its own is matched against the no-proxy list as curl 8.21.0's <c>Curl_check_noproxy</c> matches it (ADR-1290, ADR-1614).</summary>
+/// <summary>A host an extension connects to on its own is matched against the no-proxy list as curl 8.21.0's <c>Curl_check_noproxy</c> matches it (ADR-1290, ADR-1619).</summary>
 [TestClass]
 public sealed class NoProxyListTests
 {
