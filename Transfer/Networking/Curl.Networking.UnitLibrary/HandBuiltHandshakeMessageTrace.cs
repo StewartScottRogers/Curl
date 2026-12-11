@@ -108,20 +108,32 @@ internal sealed class HandBuiltHandshakeMessageTrace(ITransferEvents events, int
     /// <param name="negotiated">The version negotiated, or <see cref="SslProtocols.None" /> when none was.</param>
     internal void ReportHeld(SslProtocols negotiated)
     {
-        var negotiatedVersion = WireVersions.TryGetValue(negotiated, out var wireVersion) ? wireVersion : offeredVersion;
+        var wasNegotiated = WireVersions.TryGetValue(negotiated, out var wireVersion);
+        var negotiatedVersion = wasNegotiated ? wireVersion : offeredVersion;
         _negotiatedVersion = negotiatedVersion;
-        var dropsServerChangeCipherSpec = WireVersions.ContainsKey(negotiated) && negotiatedVersion != Tls13WireVersion;
+        var dropsServerChangeCipherSpec = wasNegotiated && negotiatedVersion != Tls13WireVersion;
         foreach (var (message, beforeServerAnswered) in _held)
         {
-            if (!(dropsServerChangeCipherSpec && message is { Sent: false, ContentType: Protocol.Abstractions.TlsContentType.ChangeCipherSpec }))
-            {
-                events.ReportTlsMessage(message with { ProtocolVersion = beforeServerAnswered ? offeredVersion : negotiatedVersion });
-            }
-
+            ReportHeldMessage(message, beforeServerAnswered ? offeredVersion : negotiatedVersion, dropsServerChangeCipherSpec);
             ReportHeldTrust();
         }
 
         _held.Clear();
         ReportHeldTrust();
     }
+
+    // Reports one held message with the version it carries, unless it is the server's change_cipher_spec
+    // below TLS 1.3, which curl's OpenSSL build does not print.
+    private void ReportHeldMessage(TlsMessageEvent message, int protocolVersion, bool dropsServerChangeCipherSpec)
+    {
+        if (dropsServerChangeCipherSpec && IsServerChangeCipherSpec(message))
+        {
+            return;
+        }
+
+        events.ReportTlsMessage(message with { ProtocolVersion = protocolVersion });
+    }
+
+    private static bool IsServerChangeCipherSpec(TlsMessageEvent message) =>
+        message is { Sent: false, ContentType: Protocol.Abstractions.TlsContentType.ChangeCipherSpec };
 }

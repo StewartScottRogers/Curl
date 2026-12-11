@@ -107,6 +107,18 @@ public sealed class HandBuiltHandshakeMessageTraceTests
         Assert.IsFalse(trace.ReportedAlpnOffer);
     }
 
+    [TestMethod]
+    public void ReportAlpnOffer_WithNoProtocolListGiven_ReportsNothing()
+    {
+        var events = new RecordingTransferEvents();
+        var trace = new HandBuiltHandshakeMessageTrace(events, 0x0304);
+
+        trace.ReportAlpnOffer();
+
+        Assert.IsEmpty(events.Info);
+        Assert.IsFalse(trace.ReportedAlpnOffer);
+    }
+
     // STD-401 (d): curl 8.18.0's OpenSSL build traces no change_cipher_spec the server sends below TLS 1.3.
     [TestMethod]
     [DataRow((int)SslProtocols.Tls12, 1)]

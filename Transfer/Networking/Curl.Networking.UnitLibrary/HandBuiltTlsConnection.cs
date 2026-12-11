@@ -131,29 +131,42 @@ internal sealed class HandBuiltTlsConnection(
         {
             read = await tlsStream.ReadAsync(buffer, cancellationToken).ConfigureAwait(false);
         }
+        catch (TlsAlertException alert) when (alert.IsFromServer && AlertReadFailureMessage is null)
+        {
+            // The OpenSSL build lets the server's alert escape as it is (BL-5330).
+            ReportAlertReceivedInOpenSslTrace(alert);
+            throw;
+        }
         catch (TlsAlertException alert) when (alert.IsFromServer)
         {
             ReportAlertReceivedInOpenSslTrace(alert);
-            if (AlertReadFailureMessage is null)
-            {
-                throw;
-            }
-
-            var lostToReset = ResetAfterAlertTransport is not null && await ResetAfterAlertTransport.EndsInResetAsync(SslStreamConnection.AlertResetWait, Clock, cancellationToken).ConfigureAwait(false);
-            throw new MissingCloseNotifyException(lostToReset ? TlsFailureMessages.SchannelAbortedReadFailure : AlertReadFailureMessage);
+            throw new MissingCloseNotifyException(await AlertReadFailureAsync(AlertReadFailureMessage!, cancellationToken).ConfigureAwait(false));
         }
 
-        if (read == 0 && !buffer.IsEmpty && !CloseNotifyReceived(tlsStream))
-        {
-            throw new MissingCloseNotifyException(missingCloseNotifyMessage);
-        }
-
+        ThrowWhenEndedWithoutCloseNotify(read, buffer.IsEmpty);
         ReportCloseNotifyInOpenSslTrace(read, buffer.IsEmpty);
         var tookInNextRecord = await TakeInNextRecordWhenTransportHoldsMoreAsync(read, cancellationToken).ConfigureAwait(false);
         ReportNewTickets();
         ReportCloseNotifyTakenInAhead(tookInNextRecord);
         ReportShutdownAtCloseNotify(read, buffer.IsEmpty);
         return read;
+    }
+
+    // The message a read the server's alert ended fails with: the aborted receive when a reset follows the alert and the
+    // Schannel build, reading later, finds the alert discarded (STD-408); else the alert's own message.
+    private async ValueTask<string> AlertReadFailureAsync(string alertReadFailureMessage, CancellationToken cancellationToken)
+    {
+        var lostToReset = ResetAfterAlertTransport is not null && await ResetAfterAlertTransport.EndsInResetAsync(SslStreamConnection.AlertResetWait, Clock, cancellationToken).ConfigureAwait(false);
+        return lostToReset ? TlsFailureMessages.SchannelAbortedReadFailure : alertReadFailureMessage;
+    }
+
+    // A read of a non-empty buffer that returns 0 without the server's close_notify ends the connection unsafely (ADR-0221).
+    private void ThrowWhenEndedWithoutCloseNotify(int read, bool bufferIsEmpty)
+    {
+        if (read == 0 && !bufferIsEmpty && !CloseNotifyReceived(tlsStream))
+        {
+            throw new MissingCloseNotifyException(missingCloseNotifyMessage);
+        }
     }
 
     // curl's OpenSSL build prints each alert its message callback sees, with the connection's version, on the read that
