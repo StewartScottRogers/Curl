@@ -32,6 +32,8 @@ public sealed partial class HttpProtocolHandler
         IHttpStreamConnection? requestStream = CreateRequestStream(plan, streams);
         IConnection connection = ExchangeConnectionOf(plan, requestStream, transport);
         plan = PlanForConnection(plan, connection);
+        HttpNegotiateConnectionState? negotiateState = transport.NegotiateState;
+        (plan, bool cleansUpNegotiateContext) = PlanForNegotiateState(plan, negotiateState);
         HttpRequestFraming framing = plan.Framing;
         byte[] request = FormatRequestHead(plan, streams, connection is HttpH2cUpgradeConnection, options.EarlierResponseWasHttp10 || Http1VersionSeen.DowngradesToHttp10(transport));
         HttpFirstByteTimingConnection timedConnection = new(connection, context.TimeProvider);
@@ -42,13 +44,13 @@ public sealed partial class HttpProtocolHandler
         HttpExchange exchange = CreateExchange(plan, connect, connection, timedConnection, request.Length, upload, earlier, newConnection);
         HttpExchangeLog exchangeLog = HttpExchangeLog.For(context.DiagnosticLog, streams);
         HttpResponseBodyReader body = CreateBodyReader(plan, connect, responseConnection, exchangeLog, earlier);
-        HttpResponseHeadReader headReader = CreateHeadReader(plan, responseConnection, connection, requestStream, body, upload);
+        HttpResponseHeadReader headReader = CreateHeadReader(plan, responseConnection, connection, requestStream, body, upload, negotiateState);
         HttpRequestPlan? retry = null;
         HttpResponseHead? actedOn = null;
         HttpBodyDelivery delivery = HttpBodyDelivery.Deliver;
         HttpFailMode fail;
         LogVersionChosen(exchangeLog, plan, transport, newConnection, streams);
-        ReportAuthorizationLines(plan);
+        ReportAuthorizationLines(plan, cleansUpNegotiateContext);
         try
         {
             HttpRequestHeadFormatter.ThrowIfTooLarge(request);
@@ -76,6 +78,7 @@ public sealed partial class HttpProtocolHandler
             plan.RecordSchemesOffered(actedOn);
             exchange.AuthSchemesOffered = plan.AuthSchemesOffered;
             exchange.ProxyAuthSchemesOffered = plan.ProxyAuthSchemesOffered;
+            NoteNegotiateResponse(negotiateState, actedOn);
             try
             {
                 retry = await RetryOfAsync(plan, actedOn, bodyLeftUnsent, upload, cancellationToken).ConfigureAwait(false);

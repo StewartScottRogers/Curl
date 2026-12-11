@@ -112,6 +112,13 @@ public sealed class PooledConnection : IConnection
 
     /// <inheritdoc />
     /// <remarks>
+    /// The state belongs to the underlying connection, so a later lease of it gives the same
+    /// one (BL-6730).
+    /// </remarks>
+    public HttpNegotiateConnectionState NegotiateState => _underlying.NegotiateState;
+
+    /// <inheritdoc />
+    /// <remarks>
     /// Always holds it: the session stays with the underlying connection while it is pooled,
     /// and is shut down whenever the connection closes - on this dispose, or later by the
     /// pool (BL-817).

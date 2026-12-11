@@ -66,6 +66,12 @@ internal sealed record PoolEntry(
     public IConnectionSession? Session { get; set; }
 
     /// <summary>
+    /// Gets where HTTP Negotiate authentication to the origin stands on the connection, kept
+    /// for every lease of it (BL-6730).
+    /// </summary>
+    public HttpNegotiateConnectionState NegotiateState { get; } = new();
+
+    /// <summary>
     /// Gets a value indicating whether the connection spoke HTTP/2 from when it was opened: it agreed
     /// <c>h2</c> with ALPN, or a connector allowing HTTP/2 alone (prior knowledge) opened it over
     /// cleartext straight to the origin, with no proxy and no ALPN protocol.
