@@ -24,14 +24,17 @@ Repro: `curl -sS -d name=ann --ohttp-relay http://127.0.0.1:9/relay --ohttp-keys
 
 ## Acceptance criteria
 
-- [ ] The repro with `-d name=ann` no longer exits 2; with valid keys the encapsulated request is a POST with body `name=ann` and the form Content-Type.
-- [ ] `-F` with `--ohttp-relay` is still refused with exit 2 and the same message.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the behaviour; platform-neutral.
-- [ ] `Curl.Conformance.Extended.UnitTests` passes, and changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] The repro with `-d name=ann` no longer exits 2; with valid keys the encapsulated request is a POST with body `name=ann` and the form Content-Type.
+- [x] `-F` with `--ohttp-relay` is still refused with exit 2 and the same message.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the behaviour; platform-neutral.
+- [x] `Curl.Conformance.Extended.UnitTests` passes, and changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+Root cause: `InnerRequest` refused every `Http.Body`, but `-d` also sets `Http.Body` (a BytesBody) beside `PostData`; only `-F` has a Body with no `PostData`. The refusal now needs `Body is not null && PostData is null`. No ADR: this restores ADR-1157 as written. Test: `ExecuteAsync_DataBodyBesideThePostFieldsBody_...`; the existing -F case still pins exit 2.
 
 ## Log
 
 - 2026-12-10: Created.
+- 2026-12-10: Backlog -> Doing. Criteria at claim: 4dca19d8 32bbcf9e c71ddfbb 13ce3af2 efc6e1b7.

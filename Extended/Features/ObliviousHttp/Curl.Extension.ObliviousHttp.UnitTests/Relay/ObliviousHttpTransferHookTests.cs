@@ -89,6 +89,30 @@ public sealed class ObliviousHttpTransferHookTests
     }
 
     [TestMethod]
+    public async Task ExecuteAsync_DataBodyBesideThePostFieldsBody_IsCarriedWithTheFormContentTypeAndNotRefusedAsAForm()
+    {
+        string path = Path.Combine(TestContext.TestRunDirectory ?? Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".ohttp-keys");
+        await File.WriteAllBytesAsync(path, FakeObliviousServers.KeyList(), TestContext.CancellationToken);
+        FakeObliviousServers servers = new();
+        byte[] body = "name=ann"u8.ToArray();
+        TransferContext context = Context("http://example.com/", new HttpRequestOptions { Body = new BytesBody(body, "application/x-www-form-urlencoded") }, postData: body);
+
+        try
+        {
+            TransferResult result = await new ObliviousHttpTransferHook(RelayUrl, path).ExecuteAsync(context, servers.Invoke);
+
+            Assert.IsTrue(result.IsSuccess);
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+
+        byte[] expected = BinaryHttpRequestEncoder.EncodeKnownLength(new BinaryHttpRequest(
+            "POST", "http", "example.com", "/", [new("content-type", "application/x-www-form-urlencoded")], body));
+        CollectionAssert.AreEqual(expected, servers.OpenedRequest);
+    }
+    [TestMethod]
     [DataRow("https://keys.example/k")]
     [DataRow("HTTP://keys.example/k")]
     public async Task ExecuteAsync_HeaderLinesAndCustomMethodWithKeysUrl_FetchesTheKeysAndEncodesAsCurlSendsThem(string keysUrl)
