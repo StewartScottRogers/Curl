@@ -84,7 +84,7 @@ public sealed class Cgr031Tests
     }
 
     [TestMethod]
-    public async Task ExecuteAsync_Http2GoAwayWithAnErrorAfterTheFinalHead_FailsWithExit18()
+    public async Task ExecuteAsync_Http2GoAwayWithAnErrorAfterTheFinalHeadAndNoBody_FailsWithExit16()
     {
         Http2Frame head = Http2FrameFactory.CreateHeaders(1, new HpackEncoder().Encode([new(":status", "200"), new("content-length", "10")]), isEndStream: false, isEndHeaders: true);
         QueueConnector connector = QueueConnector.For(new ScriptedConnection(Response(head, Http2FrameFactory.CreateGoAway(1, Http2ErrorCode.InternalError, ReadOnlyMemory<byte>.Empty)), 65536));
@@ -93,7 +93,7 @@ public sealed class Cgr031Tests
         TransferResult result = await new HttpProtocolHandler(connector, new SilentAuthenticator()).ExecuteAsync(Context(new MemoryStream(), new RecordingTransferEvents()));
 
         Diagnostics.Act("exit code, message", string.Join(", ", result.ExitCode, result.ErrorMessage));
-        Assert.AreEqual(CurlExitCode.PartialFile, result.ExitCode, result.ErrorMessage);
+        Assert.AreEqual(CurlExitCode.Http2, result.ExitCode, result.ErrorMessage);
     }
 
     private static TransferContext Context(Stream output, ITransferEvents events) => new()

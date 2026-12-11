@@ -8,7 +8,7 @@ depends-on: []
 touches: [Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary/Http2StreamConnection.cs]
 requirement: none
 created: 2026-12-10
-completed:
+completed: 2026-12-11
 ---
 # BL-6694 â€” Fix fitness finding STD-437: HTTP/2 GOAWAY that covers the stream (last_stream_id=1), then a close before END_STREAM: the port exits 18; curl exits 16 (h2c) or 56 (TLS)
 
@@ -36,14 +36,18 @@ The `touches` above are the review's "Likely location" files (checked to exist);
 
 ## Acceptance criteria
 
-- [ ] The finding's acceptance check holds on the platforms it names.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482); it must not need `TestCategory=Integration`.
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] The finding's acceptance check holds on the platforms it names.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482); it must not need `TestCategory=Integration`.
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+Root cause: an error GOAWAY covering a stream whose head is in but no body byte yet was fatal in `Http2Connection` (only streams with DATA were spared, STD-420), and `Closed()` then gave exit 18. Fix: `Http2Stream.IsDataReceived` becomes `IsHeadReceived` (set when a header block arrives), so such a GOAWAY lets the stream run on, so a TLS unclean close surfaces as the receive error (56); and `Http2StreamConnection.Closed()` gives exit 16 "Error in the HTTP2 framing layer" when a GOAWAY was received and no body byte arrived (18 stays once body bytes are in, STD-315). `Cgr031Tests` head-only case now expects 16. New `FitnessStd437Tests` (codes 0 and 2 close, unclean close, body after GOAWAY). Not re-measured against real curl here; the finding states the expected output. Gates: used the narrower measurement (Http.UnitTests and Http2.UnitTests coverage): changed members 100% line and branch, complexity at most 6; no ADR needed.
 
 ## Log
 
 - 2026-12-10: Created.
+- 2026-12-10: Backlog -> Doing. Criteria at claim: 690bfec8 7a2e9792 06ae493a c271975f efc6e1b7.
+- 2026-12-11: Doing -> Done. GOAWAY covering a head-only stream then close exits 16; see Notes

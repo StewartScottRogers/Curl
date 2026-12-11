@@ -783,7 +783,11 @@ internal sealed class Http2StreamConnection(Http2Session session, string scheme,
             ? Closed()
             : new(CurlExitCode.RecvError, HttpTransferMessages.Http2GoAwayReceiveFailure);
 
-    private HttpTransferException Closed() => isFinalHeadReceived
+    /// <summary>
+    /// Gives the failure for a close with the stream open: exit 18 once the final head is in, except that a GOAWAY the
+    /// peer sent before it closed, with no body byte in, is the HTTP/2 framing error curl reports (STD-437).
+    /// </summary>
+    private HttpTransferException Closed() => isFinalHeadReceived && !(session.Frames.PeerGoAway is not null && bodyBytesReceived == 0)
         ? new(CurlExitCode.PartialFile, HttpTransferMessages.PartialFile)
         : new(CurlExitCode.Http2, HttpTransferMessages.Http2FramingError);
 
