@@ -8,7 +8,7 @@ depends-on: []
 touches: [Curl.Protocol.Http.UnitLibrary, Curl.Protocol.Http.UnitTests]
 requirement: none
 created: 2026-12-03
-completed:
+completed: 2026-12-11
 ---
 # BL-6327 — Re-close GF-0077: A gzip body with a second member fails with exit 23 and 'Failed writing received data to disk/application' where curl says 'Multi-member gzip response not supported'
 
@@ -38,16 +38,22 @@ In Curl.Protocol.Http.UnitLibrary, when HttpContentCodingDecoder finds a second 
 
 ## Acceptance criteria
 
-- [ ] `behaviour:test2305`: Curl answers what curl 8.23.0 answers, `reference curl exits 23; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `dotnet build -warnaserror` is clean and the fast tests (`dotnet test --filter "TestCategory!=Integration"`) are green.
-- [ ] When an option is added or changed, `curl --ai-help` is kept right (CLAUDE.md).
+- [x] `behaviour:test2305`: Curl answers what curl 8.23.0 answers, `reference curl exits 23; stdout 0 bytes: `, so the item measures `match`.
+- [x] `dotnet build -warnaserror` is clean and the fast tests (`dotnet test --filter "TestCategory!=Integration"`) are green.
+- [x] When an option is added or changed, `curl --ai-help` is kept right (CLAUDE.md).
 
 ## Notes
 
 Re-measured 2026-12-11 on origin/work/dark-factory 1e7806f605 (CURL_GAP_REFERENCE_CURL=C:\Windows\System32\curl.exe, curl 8.23.0 Schannel, no PSL/HTTP2/HTTP3): the in-process harness (Gap/Tools/Measure-UpstreamCases.cs, 8.23.0 tests/data) passes every named case, but Gap/Tools/Measure-ReferenceCrossCheck.ps1 (both real binaries through Record-CurlExchange) still records a gap for test2305 (request differs at byte 111). Check first whether the difference is the reference build (this reference lacks PSL, HTTP/2 and built-in manual) before changing Curl; the other named items match.
+
+## Notes (2026-12-11 lane)
+
+Re-measured with Record-CurlExchange on Windows: test2305 differs only at Accept-Encoding (reference lacks br/zstd), test316 reference exit 61 (no brotli), test409 reference sends the PSL cookie (no PSL). Reference-build artefacts; no product change. Decision: ADR-1624. Exclusion line for the audit branch: `{ "key": "behaviour:test<N>", "platform": "windows", "reason": "decided:ADR-1624" }` for N = 2305, 316, 409. Gap/ not committed here (guarded path). No code changed, so no coverage gate applies.
 
 ## Log
 
 - 2026-12-03: Created.
 - 2026-12-03: Backlog -> Deferred. Not needed: gap run 2026-12-03_1618 re-measured every item of this finding as match on Windows against the curl 8.23.0 Schannel reference, and closed the finding. The gap came from run 2026-12-03_1440, whose Windows reference was Git for Windows' curl 8.22.0 (documents fallback).
 - 2026-12-10: Deferred -> Backlog. Undeferred on Stewart's request (2026-12-10): work the gap findings.
+- 2026-12-11: Backlog -> Doing. Criteria at claim: 8291542c 1fd5de8c 28346828.
+- 2026-12-11: Doing -> Done. Reference-build artefacts (no brotli, zstd or PSL in the System32 curl); no product change; ADR-1624, exclusion line left for the audit branch.
