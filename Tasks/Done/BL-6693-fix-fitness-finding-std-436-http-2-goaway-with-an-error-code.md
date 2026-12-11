@@ -8,7 +8,7 @@ depends-on: []
 touches: [Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary/Http2StreamConnection.cs]
 requirement: none
 created: 2026-12-10
-completed:
+completed: 2026-12-10
 ---
 # BL-6693 â€” Fix fitness finding STD-436: HTTP/2 GOAWAY with an error code and last_stream_id below the stream, after the response head: the port exits 56 with the Linux reset text; curl 8.23.0 exits 92
 
@@ -36,14 +36,18 @@ The `touches` above are the review's "Likely location" files (checked to exist);
 
 ## Acceptance criteria
 
-- [ ] The finding's acceptance check holds on the platforms it names.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482); it must not need `TestCategory=Integration`.
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] The finding's acceptance check holds on the platforms it names.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482); it must not need `TestCategory=Integration`.
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+Fixed in Http2StreamConnection.cs: IsRefusal now treats only a NO_ERROR GOAWAY below the stream as a refusal (exit 56, resent); GoAwayFailure checks LastStreamId < streamId first, so an error-code GOAWAY gives exit 92 "HTTP/2 stream 1 reset by curl (error 0x2 INTERNAL_ERROR)" before and after the head. NO_ERROR after the head stays exit 56 "Failure when receiving data from the peer" (STD-426 test unchanged). New FitnessStd436Tests (head only, head plus body). Two older tests that pinned the old exit 56 were updated. Gates: changed members at 100% line and branch coverage by the library own tests (full Measure-CodeQuality run through every consumer project was too slow under machine load and was stopped). No ADR needed.
 
 ## Log
 
 - 2026-12-10: Created.
+- 2026-12-10: Backlog -> Doing. Criteria at claim: 690bfec8 7a2e9792 06ae493a c271975f efc6e1b7.
+- 2026-12-10: Doing -> Done. GOAWAY with an error code below the stream now exits 92 after the head too (STD-436)

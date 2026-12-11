@@ -248,7 +248,7 @@ public sealed partial class HttpProtocolHandlerTests
     }
 
     [TestMethod]
-    public async Task ExecuteAsync_Http2GoAwayWithAnErrorMidBody_FailsWithExit56()
+    public async Task ExecuteAsync_Http2GoAwayWithAnErrorMidBody_FailsWithExit92()
     {
         HpackEncoder server = new();
         byte[] response = Http2Response(
@@ -264,10 +264,10 @@ public sealed partial class HttpProtocolHandlerTests
             .ExecuteAsync(Http2Context("http://example.com/", output));
 
         WriteResult(result);
-        Diagnostics.Assert("exit code", CurlExitCode.RecvError, result.ExitCode);
-        Assert.AreEqual(CurlExitCode.RecvError, result.ExitCode);
-        Diagnostics.Assert("error message", "Recv failure: Connection reset by peer", result.ErrorMessage);
-        Assert.AreEqual("Recv failure: Connection reset by peer", result.ErrorMessage);
+        Diagnostics.Assert("exit code", CurlExitCode.Http2Stream, result.ExitCode);
+        Assert.AreEqual(CurlExitCode.Http2Stream, result.ExitCode);
+        Diagnostics.Assert("error message", "HTTP/2 stream 1 reset by curl (error 0x2 INTERNAL_ERROR)", result.ErrorMessage);
+        Assert.AreEqual("HTTP/2 stream 1 reset by curl (error 0x2 INTERNAL_ERROR)", result.ErrorMessage);
         Diagnostics.Assert("body", "hello", Latin1(output.ToArray()));
         Assert.AreEqual("hello", Latin1(output.ToArray()));
     }

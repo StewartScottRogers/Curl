@@ -740,24 +740,21 @@ internal sealed class Http2StreamConnection(Http2Session session, string scheme,
     /// <summary>
     /// Tells whether the server refused this stream: reset it with REFUSED_STREAM, or sent a
     /// GOAWAY with NO_ERROR whose last stream ID is below it, which nghttp2 closes the stream for with
-    /// REFUSED_STREAM too. A GOAWAY with an error code before the final head is no refusal and is never sent again (STD-419).
+    /// REFUSED_STREAM too. A GOAWAY with an error code is no refusal, before or after the final head, and is never sent again (STD-419, STD-436).
     /// </summary>
     private bool IsRefusal(Exception exception) =>
         exception is Http2StreamResetException { ErrorCode: Http2ErrorCode.RefusedStream }
-        || (exception is Http2GoAwayException goAway && goAway.GoAway.LastStreamId < streamId && (goAway.GoAway.ErrorCode == Http2ErrorCode.NoError || isFinalHeadReceived));
+        || (exception is Http2GoAwayException goAway && goAway.GoAway.LastStreamId < streamId && goAway.GoAway.ErrorCode == Http2ErrorCode.NoError);
 
     /// <summary>
     /// Gives the failure for a stream the server refused (<see cref="IsRefusal" />): exit 56 marked
     /// <see cref="HttpTransferException.IsStreamRefused" />, which the handler sends again on a
     /// new connection as curl 8.18.0 with nghttp2 does, with no <c>-v</c> line of its own
-    /// (measured, BL-3560 Notes). A GOAWAY refuses with the reset text of an error code, except a GOAWAY with NO_ERROR
+    /// (measured, BL-3560 Notes). A GOAWAY refuses with the reset text, except a GOAWAY with NO_ERROR
     /// after the final head, which curl 8.23.0 reports as the plain failed receive (STD-426).
     /// </summary>
     private HttpTransferException Refused(Exception exception) =>
-        new(CurlExitCode.RecvError, GoAwayResetsTheStream(exception) ? HttpTransferMessages.Http2GoAwayReceiveFailure : HttpTransferMessages.ReceiveFailed) { IsStreamRefused = true };
-
-    private bool GoAwayResetsTheStream(Exception exception) =>
-        exception is Http2GoAwayException goAway && !(isFinalHeadReceived && goAway.GoAway.ErrorCode == Http2ErrorCode.NoError);
+        new(CurlExitCode.RecvError, exception is Http2GoAwayException && !isFinalHeadReceived ? HttpTransferMessages.Http2GoAwayReceiveFailure : HttpTransferMessages.ReceiveFailed) { IsStreamRefused = true };
 
     private void ThrowIfClosed()
     {
@@ -775,14 +772,15 @@ internal sealed class Http2StreamConnection(Http2Session session, string scheme,
     }
 
     /// <summary>
-    /// Gives the failure for a GOAWAY with an error: exit 18 once the final head is in (STD-315; a GOAWAY that still
-    /// covers a stream already receiving its body never reaches here, the stream finishes, STD-420); before it, exit 92
-    /// when the GOAWAY leaves this stream unprocessed (curl 8.23.0 closes it with the GOAWAY's error code, STD-419), else exit 56 (CGR-272).
+    /// Gives the failure for a GOAWAY with an error: exit 92 when the GOAWAY leaves this stream unprocessed, before or after
+    /// the final head (curl 8.23.0 closes it with the GOAWAY's error code, STD-419, STD-436); otherwise exit 18 once the
+    /// final head is in (STD-315; a GOAWAY that still covers a stream already receiving its body never reaches here, the
+    /// stream finishes, STD-420), else exit 56 (CGR-272).
     /// </summary>
-    private HttpTransferException GoAwayFailure(Http2GoAwayException goAway) => isFinalHeadReceived
-        ? Closed()
-        : goAway.GoAway.LastStreamId < streamId
-            ? new(CurlExitCode.Http2Stream, HttpTransferMessages.Http2StreamResetByCurl(streamId, goAway.GoAway.ErrorCode))
+    private HttpTransferException GoAwayFailure(Http2GoAwayException goAway) => goAway.GoAway.LastStreamId < streamId
+        ? new(CurlExitCode.Http2Stream, HttpTransferMessages.Http2StreamResetByCurl(streamId, goAway.GoAway.ErrorCode))
+        : isFinalHeadReceived
+            ? Closed()
             : new(CurlExitCode.RecvError, HttpTransferMessages.Http2GoAwayReceiveFailure);
 
     private HttpTransferException Closed() => isFinalHeadReceived
