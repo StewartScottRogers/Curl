@@ -49,13 +49,16 @@ public sealed class ManagedCurlEngineExtensionTests
         int wrapped = 0;
         await using ManagedCurlEngine engine = new(
             _ => [handler],
-            values =>
+            transfer =>
             {
-                seen = values;
-                return inner =>
+                seen = transfer.Options.ExtensionOptions;
+                return new EngineExtensionHooks
                 {
-                    wrapped++;
-                    return inner;
+                    HandlerHooks = inner =>
+                    {
+                        wrapped++;
+                        return inner;
+                    },
                 };
             });
         await using IEasyTransfer easy = engine.CreateEasy();
@@ -78,7 +81,7 @@ public sealed class ManagedCurlEngineExtensionTests
     public async Task PerformAsync_WithTransferHooksThatActivateNone_RunsTheHandlerUnwrapped()
     {
         ReachedExtensionHandler handler = new();
-        await using ManagedCurlEngine engine = new(_ => [handler], _ => null);
+        await using ManagedCurlEngine engine = new(_ => [handler], _ => EngineExtensionHooks.None);
         await using IEasyTransfer easy = engine.CreateEasy();
         easy.Options = new EasyOptions { Network = new EasyNetworkOptions { Url = ExtensionUrl } };
 
@@ -86,6 +89,103 @@ public sealed class ManagedCurlEngineExtensionTests
 
         Assert.AreEqual(CurlCode.Ok, code);
         Assert.AreEqual(1, handler.Transfers);
+    }
+
+    [TestMethod]
+    public async Task PerformAsync_WithExtensionHooks_AsksWithTheTransfersOptionsAndPutsEveryHookInPlace()
+    {
+        ProtocolHandlerServices? services = null;
+        ReachedExtensionHandler handler = new();
+        EngineExtensionTransfer? asked = null;
+        ITlsProvider? tlsGivenToConnectionHook = null;
+        int handlerHooks = 0, connectors = 0, datagramConnectors = 0, certificateConnectors = 0;
+        IDnsResolver hookResolver = new UnusedResolver();
+        ITlsProvider hookTlsProvider = new UnusedTlsProvider();
+        await using ManagedCurlEngine engine = new(
+            given =>
+            {
+                services = given;
+                return [handler];
+            },
+            transfer =>
+            {
+                asked = transfer;
+                return new EngineExtensionHooks
+                {
+                    HandlerHooks = inner =>
+                    {
+                        handlerHooks++;
+                        return inner;
+                    },
+                    ConnectorOver = (curlConnector, tlsProvider) =>
+                    {
+                        connectors++;
+                        tlsGivenToConnectionHook = tlsProvider;
+                        return curlConnector;
+                    },
+                    DatagramConnectorOver = curlDatagramConnector =>
+                    {
+                        datagramConnectors++;
+                        return curlDatagramConnector;
+                    },
+                    ResolverOver = _ => hookResolver,
+                    CertificateCheckingConnectorOver = connector =>
+                    {
+                        certificateConnectors++;
+                        return connector;
+                    },
+                    CertificateCheckingTlsProviderOver = _ => hookTlsProvider,
+                };
+            });
+        await using IEasyTransfer easy = engine.CreateEasy();
+        easy.Options = new EasyOptions
+        {
+            Network = new EasyNetworkOptions { Url = ExtensionUrl },
+            ExtensionOptions = new Dictionary<string, string> { ["npipe"] = "pipe" },
+        };
+
+        CurlCode code = await easy.PerformAsync(CancellationToken.None);
+
+        Assert.AreEqual(CurlCode.Ok, code);
+        Assert.IsNotNull(asked);
+        Assert.AreEqual("pipe", asked.Options.ExtensionOptions["npipe"]);
+        Assert.IsNotNull(asked.Connector);
+        Assert.IsNotNull(asked.Listener);
+        Assert.IsGreaterThan(0, handlerHooks);
+        Assert.AreEqual(1, connectors);
+        Assert.IsNotNull(tlsGivenToConnectionHook);
+        Assert.AreEqual(1, datagramConnectors);
+        Assert.AreEqual(1, certificateConnectors);
+        Assert.IsNotNull(services);
+        Assert.AreSame(hookResolver, services.DnsResolver);
+        Assert.AreSame(hookTlsProvider, services.TlsProvider);
+        Assert.AreEqual(1, handler.Transfers);
+    }
+
+    [TestMethod]
+    public async Task PerformAsync_WithExtensionHooksThatActivateNone_RunsTheHandlerOnCurlsOwnPieces()
+    {
+        ReachedExtensionHandler handler = new();
+        await using ManagedCurlEngine engine = new(_ => [handler], null);
+        await using IEasyTransfer easy = engine.CreateEasy();
+        easy.Options = new EasyOptions { Network = new EasyNetworkOptions { Url = ExtensionUrl } };
+
+        CurlCode code = await easy.PerformAsync(CancellationToken.None);
+
+        Assert.AreEqual(CurlCode.Ok, code);
+        Assert.AreEqual(1, handler.Transfers);
+    }
+
+    private sealed class UnusedResolver : IDnsResolver
+    {
+        public ValueTask<IReadOnlyList<System.Net.IPAddress>> ResolveAsync(string host, CancellationToken cancellationToken) =>
+            throw new AssertFailedException("The test's resolver is never asked.");
+    }
+
+    private sealed class UnusedTlsProvider : ITlsProvider
+    {
+        public ValueTask<ConnectResult> AuthenticateAsClientAsync(IConnection plaintext, string targetHost, CancellationToken cancellationToken) =>
+            throw new AssertFailedException("The test's TLS provider is never asked.");
     }
 
     private sealed class ReachedExtensionHandler : IProtocolHandler
