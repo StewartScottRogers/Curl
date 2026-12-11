@@ -8,7 +8,7 @@ depends-on: []
 touches: [Extended/Protocols/Plugin/Curl.Extended.Protocol.Plugin.UnitLibrary/HelperProtocolHandler.cs, Extended/Protocols/WebTransport/Curl.Extended.Protocol.WebTransport.UnitLibrary/Session/TlsProviderCertificateVerifier.cs, Extended/Protocols/Coap/Curl.Extended.Protocol.Coap.UnitLibrary/Client/CoapProtocolHandler.cs]
 requirement: none
 created: 2026-12-10
-completed:
+completed: 2026-12-11
 ---
 # BL-6715 â€” Fix fitness findings: Extension edge cases: plugin OAuth2 refusal, webtransport pin exit, coap response_code, --http-file Content-Type, re-fix EXT-197 and EXT-198 (EXT-208, 212, 213, 214, 197, 198)
 
@@ -116,3 +116,4 @@ Checks: fast tests green in Abstractions, OAuth2, Plugin, Coap, WebTransport, Qu
 - 2026-12-10: Backlog -> Doing. Criteria at claim: 9f3795cf 15415074 df031abe 6d308f7a 47540161 58c90bde 7a2e9792 06ae493a c271975f efc6e1b7.
 - 2026-12-11: Doing -> Backlog. EXT-198 left: size_upload after a refused publish for -d vs -T in mqtt5, stomp, redis, kafka (own follow-up); other five findings fixed (ADR-1620)
 - 2026-12-11: Backlog -> Doing. Criteria at claim: 9f3795cf 15415074 df031abe 6d308f7a 47540161 58c90bde 7a2e9792 06ae493a c271975f efc6e1b7.
+- 2026-12-11: Doing -> Done. EXT-198 fixed for mqtt5, stomp, redis, kafka (ADR-1610 addendum); gates measured, 0 failing members in each library
