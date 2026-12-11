@@ -118,6 +118,7 @@ internal sealed class WebTransportQuicDialer(IDatagramConnector connector, Func<
 
         channel.ConnectToServer();
         QuicClientConnectionState state = new(CreateQuicSettings(request.Host), SystemTlsRandomSource.Instance, verifierFor(request.Host), timeProvider);
+        Exception refusal;
         try
         {
             if (await new QuicClientConnector(timeProvider).RunHandshakeAsync(state, channel, null, cancellationToken).ConfigureAwait(false) is { } failure)
@@ -127,17 +128,19 @@ internal sealed class WebTransportQuicDialer(IDatagramConnector connector, Func<
 
             return (state, channel);
         }
-        catch (SocketException)
+        catch (SocketException refused)
         {
             walk.Refused(channel.ServerEndPoint);
-            await DisposeAsync(state, channel).ConfigureAwait(false);
-            throw;
+            refusal = refused;
         }
-        catch (WebTransportException)
+        catch (WebTransportException failed)
         {
-            await DisposeAsync(state, channel).ConfigureAwait(false);
-            throw;
+            refusal = failed;
         }
+
+        await DisposeAsync(state, channel).ConfigureAwait(false);
+
+        throw refusal;
     }
 
     private static async ValueTask DisposeAsync(QuicClientConnectionState state, IDatagramChannel channel)

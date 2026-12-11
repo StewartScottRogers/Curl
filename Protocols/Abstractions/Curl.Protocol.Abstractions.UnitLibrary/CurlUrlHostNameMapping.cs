@@ -94,15 +94,21 @@ internal static class CurlUrlHostNameMapping
             return;
         }
 
-        if (Mappings.TryGetValue(character.Value, out string? mapping))
+        string text = MappedText(mapped.Length, mappingsOutsideStd3Rules, character);
+        mapped.Append(transitional ? MapTransitionalDeviations(text) : text);
+    }
+
+    /// <summary>The table's mapping of <paramref name="character" />, noting one outside the STD3 rules at <paramref name="index" />, or the character itself when the table has none.</summary>
+    private static string MappedText(int index, List<int> mappingsOutsideStd3Rules, Rune character)
+    {
+        if (!Mappings.TryGetValue(character.Value, out string? mapping))
         {
-            AddIfOutsideStd3Rules(mappingsOutsideStd3Rules, mapping, mapped.Length);
-            mapped.Append(transitional ? MapTransitionalDeviations(mapping) : mapping);
+            return character.ToString();
         }
-        else
-        {
-            mapped.Append(transitional ? MapTransitionalDeviations(character.ToString()) : character.ToString());
-        }
+
+        AddIfOutsideStd3Rules(mappingsOutsideStd3Rules, mapping, index);
+
+        return mapping;
     }
 
     /// <summary>

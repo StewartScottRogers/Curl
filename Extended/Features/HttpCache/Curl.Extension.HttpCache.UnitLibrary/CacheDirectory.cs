@@ -23,6 +23,8 @@ public sealed class CacheDirectory
     [UnsupportedOSPlatformGuard("windows")]
     private readonly bool _setsOwnerOnlyModes;
 
+    private readonly Func<string, UnixFileMode, DirectoryInfo> _createOwnerOnlyDirectory;
+
     /// <summary>Initializes a new instance of the <see cref="CacheDirectory"/> class.</summary>
     /// <param name="path">The directory; created on the first write.</param>
     /// <exception cref="ArgumentException">The path cannot name a directory on this platform; the message names <c>--cache-dir</c> and the path and carries no operating system text (ADR-1289).</exception>
@@ -36,10 +38,14 @@ public sealed class CacheDirectory
     /// <param name="setsOwnerOnlyModes">
     /// Whether the directory and the entry files are created with owner-only Unix modes, which throws on Windows.
     /// </param>
-    internal CacheDirectory(string path, bool setsOwnerOnlyModes)
+    /// <param name="createOwnerOnlyDirectory">Creates a directory with the given Unix mode; the operating system's own call when <see langword="null"/>. A test injects it to take the owner-only branch on Windows, where the real call throws.</param>
+    internal CacheDirectory(string path, bool setsOwnerOnlyModes, Func<string, UnixFileMode, DirectoryInfo>? createOwnerOnlyDirectory = null)
     {
         _path = Validated(path);
         _setsOwnerOnlyModes = setsOwnerOnlyModes;
+#pragma warning disable CA1416 // Only called when _setsOwnerOnlyModes is true, which is never on Windows.
+        _createOwnerOnlyDirectory = createOwnerOnlyDirectory ?? Directory.CreateDirectory;
+#pragma warning restore CA1416
     }
 
     /// <summary>Writes <paramref name="response"/> as the entry for <paramref name="key"/>, replacing any entry it had.</summary>
@@ -60,7 +66,7 @@ public sealed class CacheDirectory
     {
         if (_setsOwnerOnlyModes)
         {
-            Directory.CreateDirectory(_path, OwnerReadWriteSearch);
+            _createOwnerOnlyDirectory(_path, OwnerReadWriteSearch);
         }
         else
         {

@@ -696,18 +696,19 @@ public sealed class WsProtocolHandler(
         }
 
         receiving.StartReadingAhead(context.CancellationToken);
+        WsTransferException? sendFailure = null;
         try
         {
             await SendFramedOrRawUploadAsync(connection, context, upload, trace, sent).ConfigureAwait(false);
         }
-        catch (WsTransferException)
+        catch (WsTransferException failure)
         {
-            if (await receiving.ReadAheadFailedAsync().ConfigureAwait(false) is { } readFailure)
-            {
-                throw WsIoFailures.ReceiveFailed(readFailure);
-            }
+            sendFailure = failure;
+        }
 
-            throw;
+        if (sendFailure is not null)
+        {
+            throw await FailureOfSendAsync(receiving, sendFailure).ConfigureAwait(false);
         }
 
         receiving.StopReadingAhead();
@@ -715,6 +716,12 @@ public sealed class WsProtocolHandler(
         context.Progress.ReportUploaded(sent.Count, sent.Count);
     }
 
+    /// <summary>
+    /// The failure a failed upload send ends the transfer with: the receive failure the read ahead met when the server reset the
+    /// connection, else <paramref name="sendFailure" /> itself.
+    /// </summary>
+    private static async ValueTask<WsTransferException> FailureOfSendAsync(WsReadAheadConnection receiving, WsTransferException sendFailure) =>
+        await receiving.ReadAheadFailedAsync().ConfigureAwait(false) is { } readFailure ? WsIoFailures.ReceiveFailed(readFailure) : sendFailure;
     /// <summary>Sends the upload unframed under <see cref="RawMode" />, otherwise as frames.</summary>
     private ValueTask SendFramedOrRawUploadAsync(IConnection connection, ITransferContext context, Stream upload, WsFrameTrace trace, WsUploadedBytes sent) =>
         RawMode

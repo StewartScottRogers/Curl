@@ -66,6 +66,37 @@ public sealed class FitnessExt193Tests
     }
 
     [TestMethod]
+    public async Task WriteAsync_OwnerOnlyModes_CreatesTheDirectoryWithUserReadWriteSearchOnly()
+    {
+        string? createdPath = null;
+        UnixFileMode? createdMode = null;
+        var cache = new CacheDirectory(
+            CacheDirectoryPath,
+            setsOwnerOnlyModes: true,
+            (path, mode) =>
+            {
+                createdPath = path;
+                createdMode = mode;
+                return Directory.CreateDirectory(path);
+            });
+
+        // The entry file's own owner-only mode throws on Windows, after the directory was asked for.
+        await Task.Run(async () =>
+        {
+            try
+            {
+                await cache.WriteAsync(CacheKey.For("GET", new Uri("https://127.0.0.1/cache/u2")), Sample(), TestContext.CancellationToken);
+            }
+            catch (PlatformNotSupportedException)
+            {
+            }
+        }, TestContext.CancellationToken);
+
+        Assert.AreEqual(CacheDirectoryPath, createdPath);
+        Assert.AreEqual(UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute, createdMode);
+    }
+
+    [TestMethod]
     [OSCondition(OperatingSystems.Windows)]
     public void EntryCreateOptions_OwnerOnlyModesOnWindows_ReachesTheUnixFileMode()
     {
