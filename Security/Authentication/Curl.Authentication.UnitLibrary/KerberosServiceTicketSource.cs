@@ -57,6 +57,14 @@ public sealed class KerberosServiceTicketSource(
         return await createKdcClient(configuration).GetForwardedTicketGrantingTicketAsync(cache, cancellationToken).ConfigureAwait(false);
     }
 
+    /// <summary>
+    /// Gets the name of the default credential cache, the one MIT names in its minor message when it has no
+    /// credential, e.g. <c>FILE:/tmp/krb5cc_1000</c> (STD-452).
+    /// </summary>
+    /// <returns>The cache's name.</returns>
+    /// <exception cref="KerberosFileException">The configured cache name holds an unknown token.</exception>
+    public string DefaultCacheName() => createCredentialCacheStore().DefaultCacheName();
+
     private static string DefaultPrincipalRealm(CredentialCacheStore store, string cacheName)
     {
         using CredentialCache cache = store.Read(cacheName);

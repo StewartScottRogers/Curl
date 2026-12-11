@@ -542,6 +542,25 @@ public sealed class NegotiateHttpAuthenticatorTests
         CollectionAssert.AreEqual(new[] { "gss_init_sec_context() failed: No credentials were supplied, or the credentials were unavailable or inaccessible. SPNEGO cannot find mechanisms to negotiate. " }, events.Info);
     }
 
+    // STD-452: the context's own minor message reaches the GSS-API build's line, in curl 8.23.0's words (measured).
+    [TestMethod]
+    public async Task CreateAuthorizationAsync_NoCacheWithMechanismMessage_ReportsGssAcquireCredsLine()
+    {
+        var diagnostics = TestDiagnostics.For(TestContext);
+        RecordingInfoEvents events = new();
+        ScriptedSecurityContext context = new(new SecurityContextStep(SecurityContextStatus.NoCredentials, [])
+        {
+            MechanismMessage = "No Kerberos credentials available (default cache: FILE:/tmp/none)",
+        });
+
+        await new NegotiateHttpAuthenticator(new ScriptedSecurityContextFactory(context), wordsFailuresAsSspi: false).CreateAuthorizationAsync(Request(":") with { Events = events }, CancellationToken.None);
+
+        diagnostics.Act("info lines", string.Join(" | ", events.Info));
+        CollectionAssert.AreEqual(
+            new[] { "gss_acquire_cred() failed: No credentials were supplied, or the credentials were unavailable or inaccessible. No Kerberos credentials available (default cache: FILE:/tmp/none). " },
+            events.Info);
+    }
+
     [TestMethod]
     [DataRow(true, "InitializeSecurityContext failed: SEC_E_LOGON_DENIED (0x8009030c) - The logon attempt failed", DisplayName = "SSPI wording")]
     [DataRow(false, "gss_init_sec_context() failed: Unspecified GSS failure.  Minor code may provide more information. ", DisplayName = "GSS-API wording")]

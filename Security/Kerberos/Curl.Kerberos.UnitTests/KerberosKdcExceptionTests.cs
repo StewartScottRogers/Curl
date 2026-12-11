@@ -26,4 +26,30 @@ public sealed class KerberosKdcExceptionTests
         Assert.AreEqual($"error {code}", failure.KdcErrorText);
         Assert.AreEqual($"Kerberos ticket could not be got: {expected}.", failure.Message);
     }
+
+    // MIT's minor message for KDC_ERR_S_PRINCIPAL_UNKNOWN names the server as service/host@REALM (STD-452).
+    [TestMethod]
+    public void FromErrorMessage_KdcRefusal_KeepsTheServerItNamesWithItsRealm()
+    {
+        KerberosErrorMessage message = new()
+        {
+            ServerTime = DateTimeOffset.UnixEpoch,
+            ServerMicroseconds = 0,
+            ErrorCode = 7,
+            Realm = "TEST.LOCAL",
+            ServerName = new KerberosPrincipalName(3, ["bogus", "web.test.local"]),
+        };
+
+        KerberosKdcException failure = KerberosKdcException.FromErrorMessage(message);
+
+        Assert.AreEqual("bogus/web.test.local@TEST.LOCAL", failure.ServerPrincipal);
+    }
+
+    [TestMethod]
+    public void Constructor_NoKdcRefusal_NamesNoServer()
+    {
+        KerberosKdcException failure = new(KerberosKdcError.NoKdc);
+
+        Assert.IsNull(failure.ServerPrincipal);
+    }
 }

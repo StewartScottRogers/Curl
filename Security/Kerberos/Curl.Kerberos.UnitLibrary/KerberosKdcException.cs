@@ -40,11 +40,20 @@ public sealed class KerberosKdcException : Exception
     /// <summary>Gets the KRB-ERROR's text, e.g. MIT's <c>NEEDED_PREAUTH</c>, or <see langword="null" /> when it gave none.</summary>
     public string? KdcErrorText { get; }
 
+    /// <summary>
+    /// Gets the server the KRB-ERROR names, <c>service/host@REALM</c>, such as the principal a KDC does not know
+    /// (<see cref="KerberosKdcError.ServerPrincipalUnknown" />); <see langword="null" /> when the KDC did not refuse.
+    /// </summary>
+    public string? ServerPrincipal { get; private init; }
+
     /// <summary>Turns a KDC's KRB-ERROR into the failure it means.</summary>
     /// <param name="message">The KRB-ERROR.</param>
     /// <returns>The exception to throw.</returns>
     internal static KerberosKdcException FromErrorMessage(KerberosErrorMessage message) =>
-        new(ErrorOf(message.ErrorCode), message.ErrorCode, message.ErrorText);
+        new(ErrorOf(message.ErrorCode), message.ErrorCode, message.ErrorText)
+        {
+            ServerPrincipal = new KerberosPrincipal(message.ServerName.NameType, message.Realm, message.ServerName.Components).ToString(),
+        };
 
     private static KerberosKdcError ErrorOf(int code) => ErrorsByCode.GetValueOrDefault(code, KerberosKdcError.KdcRefused);
 }
