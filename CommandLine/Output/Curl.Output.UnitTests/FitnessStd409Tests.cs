@@ -163,7 +163,7 @@ public sealed class FitnessStd409Tests
     {
         using var certificate = Certificate("cn.example", "a.example");
 
-        Assert.IsEmpty(SchannelVerificationText.Lines(Handshake(certificate, "127.0.0.2") with { Failed = true, HostNameMismatched = true, CaCertificateFile = "root.pem" }));
+        CollectionAssert.AreEqual(new[] { "schannel: added 1 certificate(s) from CA file 'root.pem'" }, SchannelVerificationText.Lines(Handshake(certificate, "127.0.0.2") with { Failed = true, HostNameMismatched = true, CaCertificateFile = "root.pem", CaCertificateCount = 1 }).ToArray());
     }
 
     [TestMethod]
@@ -172,7 +172,7 @@ public sealed class FitnessStd409Tests
 
     [TestMethod]
     public void Lines_FailedNameOnlyRefusalWithoutACertificate_PrintsNoDidNotMatchLine() =>
-        Assert.IsEmpty(SchannelVerificationText.Lines(Handshake(null, "x") with { Failed = true, HostNameMismatched = true, CaCertificateFile = "root.pem" }));
+        CollectionAssert.AreEqual(new[] { "schannel: added 1 certificate(s) from CA file 'root.pem'" }, SchannelVerificationText.Lines(Handshake(null, "x") with { Failed = true, HostNameMismatched = true, CaCertificateFile = "root.pem", CaCertificateCount = 1 }).ToArray());
 
     [TestMethod]
     public void HostNameLines_CertificateWithNoNameAtAll_ValidatesAgainstTheHost()

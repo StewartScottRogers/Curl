@@ -37,7 +37,11 @@ internal static class TlsFailureEcho
         return failure;
     }
 
+    // An IP host that matches none of the certificate's IP names has no failf text in curl's Schannel
+    // build, only exit 60's generic one, so it is not echoed (STD-443, measured with curl 8.23.0).
     private static bool IsEchoed(bool matchesSchannelBuild, ConnectResult failure) =>
         failure.ExitCode == CurlExitCode.SslConnectError
-        || (matchesSchannelBuild && failure.ExitCode == CurlExitCode.PeerFailedVerification);
+        || (matchesSchannelBuild
+            && failure.ExitCode == CurlExitCode.PeerFailedVerification
+            && failure.ErrorMessage != TlsFailureMessages.SchannelIpAddressNotAmongAlternativeNames);
 }
