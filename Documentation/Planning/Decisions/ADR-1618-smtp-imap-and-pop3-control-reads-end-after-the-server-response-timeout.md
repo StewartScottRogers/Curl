@@ -1,4 +1,4 @@
-# ADR-1615 — SMTP, IMAP and POP3 control reads end after the server response timeout
+# ADR-1618 — SMTP, IMAP and POP3 control reads end after the server response timeout
 
 - Status: Accepted
 - Date: 2026-12-10

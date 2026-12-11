@@ -49,10 +49,10 @@ The `touches` above are the review's "Likely location" files (checked to exist);
 
 ## Notes
 
-SMTP, IMAP and POP3 control reads now go through `ServerResponseRead` (Curl.Protocol.Abstractions), limit `FtpServerResponseTimeout`, per read, on the injected TimeProvider; the timeout ends the session with exit 28 `server response timeout`, no QUIT/LOGOUT, SMTP keeps the last reply code. POP3 had the same gap and is fixed. ADR-1615. Not done: the finding's `-Y`/`-y` side note. Real curl was not re-measured here; behaviour follows the finding. Quality gates were checked with the narrower method the coordinator asked for (the changed libraries' own .UnitTests projects with Code Coverage, cobertura) instead of Measure-CodeQuality.ps1: every added or changed member is at 100% line and branch coverage, complexity at most 4 (CA1502 in the build enforces 10).
+SMTP, IMAP and POP3 control reads now go through `ServerResponseRead` (Curl.Protocol.Abstractions), limit `FtpServerResponseTimeout`, per read, on the injected TimeProvider; the timeout ends the session with exit 28 `server response timeout`, no QUIT/LOGOUT, SMTP keeps the last reply code. POP3 had the same gap and is fixed. ADR-1618. Not done: the finding's `-Y`/`-y` side note. Real curl was not re-measured here; behaviour follows the finding. Quality gates were checked with the narrower method the coordinator asked for (the changed libraries' own .UnitTests projects with Code Coverage, cobertura) instead of Measure-CodeQuality.ps1: every added or changed member is at 100% line and branch coverage, complexity at most 4 (CA1502 in the build enforces 10).
 
 ## Log
 
 - 2026-12-10: Created.
 - 2026-12-10: Backlog -> Doing. Criteria at claim: 690bfec8 7a2e9792 06ae493a c271975f efc6e1b7.
-- 2026-12-10: Doing -> Done. SMTP, IMAP and POP3 control reads end with exit 28 server response timeout via shared ServerResponseRead; ADR-1615.
+- 2026-12-10: Doing -> Done. SMTP, IMAP and POP3 control reads end with exit 28 server response timeout via shared ServerResponseRead; ADR-1618.
