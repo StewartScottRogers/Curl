@@ -65,13 +65,13 @@ internal static class OtlpHttpClientSpan
     internal const string RedactedQueryValue = "REDACTED";
 
     /// <summary>
-    /// The query keys whose values are credentials: presigned-URL and SAS signatures, and the OAuth
+    /// The query keys, without "-" and "_", whose values are credentials: presigned-URL and SAS signatures, and the OAuth
     /// (RFC 6750 section 2.3, RFC 6749) and API-key parameters (ADR-1595).
     /// </summary>
     private static readonly HashSet<string> CredentialQueryKeys = new(StringComparer.OrdinalIgnoreCase)
     {
-        "AWSAccessKeyId", "Signature", "sig", "X-Goog-Signature", "X-Amz-Signature", "X-Amz-Credential", "X-Amz-Security-Token",
-        "access_token", "refresh_token", "id_token", "client_secret", "api_key", "apikey", "password",
+        "awsaccesskeyid", "signature", "sig", "xgoogsignature", "xamzsignature", "xamzcredential", "xamzsecuritytoken",
+        "accesstoken", "refreshtoken", "idtoken", "clientsecret", "apikey", "password", "code", "key", "token", "secret",
     };
 
     private static string RedactedAuthority(string url)
@@ -102,10 +102,13 @@ internal static class OtlpHttpClientSpan
         return url[..(queryStart + 1)] + string.Join('&', parameters) + url[end..];
     }
 
+    // Matching ignores case and the "-" and "_" separators, so ACCESS_TOKEN, Access-Token and accessToken are one key.
+    private static string WithoutSeparators(string key) => key.Replace("-", "").Replace("_", "");
+
     private static string RedactedParameter(string parameter)
     {
         var equals = parameter.IndexOf('=');
-        return equals >= 0 && CredentialQueryKeys.Contains(parameter[..equals]) ? parameter[..(equals + 1)] + RedactedQueryValue : parameter;
+        return equals >= 0 && CredentialQueryKeys.Contains(WithoutSeparators(parameter[..equals])) ? parameter[..(equals + 1)] + RedactedQueryValue : parameter;
     }
 
     private static string? ErrorTypeOf(CurlExitCode exitCode, int statusCode) =>
