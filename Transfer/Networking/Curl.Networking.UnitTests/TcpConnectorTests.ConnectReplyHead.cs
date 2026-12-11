@@ -1,4 +1,4 @@
-using System.Text;
+﻿using System.Text;
 
 using Curl.Networking.Fakes;
 using Curl.Protocol.Abstractions;
@@ -29,6 +29,21 @@ public sealed partial class TcpConnectorTests
         CollectionAssert.AreEqual(new[] { reply }, events.Heads);
     }
 
+    [TestMethod]
+    public async Task ConnectAsync_WhenTheReplyHeadHoldsAFoldedHeader_GivesTheEventsAndCountsItUnfolded()
+    {
+        // curl 8.23.0 -p -x ... -D - wrote "X: a b" on one line and counted 66 bytes (measured, STD-456).
+        const string reply = "HTTP/1.1 200 Connection established\r\nX: a\r\n b\r\n\r\n";
+        const string unfolded = "HTTP/1.1 200 Connection established\r\nX: a b\r\n\r\n";
+        var proxyConnection = new ScriptedConnection(Encoding.Latin1.GetBytes(reply + "HTTP/1.1 200 OK\r\n"));
+        var connector = CreateProxyConnector(proxyConnection, new FakeTlsProvider());
+        var events = new HeadRecordingTransferEvents();
+
+        var result = await connector.ConnectAsync(PlainTarget with { Events = events }, CancellationToken.None);
+
+        CollectionAssert.AreEqual(new[] { unfolded }, events.Heads);
+        Assert.AreEqual(unfolded.Length, result.ProxyConnectHeaderBytes);
+    }
     [TestMethod]
     public async Task ConnectAsync_WhenTheEventsWriteConnectReplyHeads_GivesThemARefusalsHead()
     {

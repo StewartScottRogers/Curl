@@ -192,7 +192,8 @@ public sealed partial class TcpConnector
 
             trace.ReportReceiving(events);
             var reply = await HttpProxyTunnel.ReadReplyAsync(connection, forConnectUdp: false, ignoresHeaderLinesWithoutColon: IgnoresHeaderLinesWithoutColon(tunnel.Target), cancellationToken).ConfigureAwait(false);
-            tunnel.ReplyHeadBytes.Value += reply.Head.Length;
+            var storedHead = ConnectTunnelVerboseLines.UnfoldedHead(reply.Head.Span);
+            tunnel.ReplyHeadBytes.Value += storedHead.Length;
             if (reply.StatusCode > 0)
             {
                 tunnel.LastStatusReply.Value = (reply.StatusCode, reply.HeaderCount);
@@ -201,9 +202,9 @@ public sealed partial class TcpConnector
             ConnectTunnelVerboseLines.ReportReplyHead(events, reply.Head.Span, reply.StatusCode, proxyAuthorization, DigestStaleChallenge.IsOfferedIn(reply.ProxyAuthenticate));
             ConnectTunnelVerboseLines.ReportReplyFailure(events, reply);
             trace.ReportResponse(events, reply.OpensTunnel);
-            if (tunnel.HeadOutput is { } headOutput && !reply.Head.IsEmpty)
+            if (tunnel.HeadOutput is { } headOutput && storedHead.Length > 0)
             {
-                await headOutput.WriteConnectReplyHeadAsync(reply.Head, cancellationToken).ConfigureAwait(false);
+                await headOutput.WriteConnectReplyHeadAsync(storedHead, cancellationToken).ConfigureAwait(false);
             }
 
             return (reply, null);

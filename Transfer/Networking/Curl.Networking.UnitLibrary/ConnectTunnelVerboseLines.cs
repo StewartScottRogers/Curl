@@ -1,4 +1,4 @@
-using System.Text;
+﻿using System.Text;
 using Curl.Protocol.Abstractions;
 
 namespace Curl.Networking;
@@ -159,6 +159,26 @@ internal static class ConnectTunnelVerboseLines
             ReportReplyLine(events, System.Runtime.InteropServices.CollectionsMarshal.AsSpan(unfolded), refusedScheme, ignoredFieldLine);
             head = head[end..];
         }
+    }
+
+    /// <summary>
+    /// The reply head with every obsolete-folded continuation line joined to the header line
+    /// before it, as curl 8.23.0 stores it for the header output and <c>%{size_header}</c>
+    /// (measured, STD-456): <c>X: a\r\n b\r\n</c> becomes <c>X: a b\r\n</c>.
+    /// </summary>
+    /// <param name="head">The reply head exactly as read.</param>
+    /// <returns>The head with its folded lines joined.</returns>
+    internal static byte[] UnfoldedHead(ReadOnlySpan<byte> head)
+    {
+        var unfoldedHead = new List<byte>(head.Length);
+        while (!head.IsEmpty)
+        {
+            var (unfolded, end) = UnfoldFirstLine(head);
+            unfoldedHead.AddRange(unfolded);
+            head = head[end..];
+        }
+
+        return [.. unfoldedHead];
     }
 
     // The first header line of head with its obsolete-folded continuation lines joined, and how
