@@ -156,11 +156,12 @@ public sealed class CurlClientSendAsyncTests
         CollectionAssert.AreEqual(new KeyValuePair<string, string>[] { new("X-Sum", "9") }, response.Trailers.ToArray());
         Assert.AreSame(info, response.Info);
         Assert.AreEqual(2, easy.BodyBytesTaken);
-        Assert.IsTrue(easy.Disposed);
-        await using Stream body = response.Body;
         using MemoryStream copy = new();
-        await body.CopyToAsync(copy);
+        await response.Body.CopyToAsync(copy);
         CollectionAssert.AreEqual(new byte[] { 1, 2 }, copy.ToArray());
+        // The body ends before the transfer's task disposes the handle; DisposeAsync waits for it.
+        await response.Body.DisposeAsync();
+        Assert.IsTrue(easy.Disposed);
     }
 
     [TestMethod]
