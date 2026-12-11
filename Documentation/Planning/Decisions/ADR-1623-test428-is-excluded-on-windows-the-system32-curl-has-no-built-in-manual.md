@@ -1,4 +1,4 @@
-# ADR-1622: Upstream case 428 is excluded on Windows because the System32 curl has no built-in manual
+# ADR-1623: Upstream case 428 is excluded on Windows because the System32 curl has no built-in manual
 
 - Status: Accepted
 - Date: 2026-12-11
@@ -28,7 +28,7 @@ manual). Dropping the half sentence would make Curl disagree with upstream's own
 with the Linux and macOS references, and hide `--manual`, which Curl provides.
 
 `behaviour:test428` is listed for platform `windows` in `Gap/Baselines/platform-exclusions.json` with
-`decided:ADR-1622`. Linux and macOS still measure it.
+`decided:ADR-1623`. Linux and macOS still measure it.
 
 ## Consequences
 
