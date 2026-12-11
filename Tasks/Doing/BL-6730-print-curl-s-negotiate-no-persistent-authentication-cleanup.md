@@ -5,7 +5,7 @@ priority: Low
 assignee: Claude
 pipeline: feature
 depends-on: []
-touches: [Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary/HttpProtocolHandler.FirstAuthorization.cs, Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary/HttpNegotiateInfoLines.cs, Original/Protocols/Http/Curl.Original.Protocol.Http.UnitTests/HttpProtocolHandlerTests.NegotiatePersistence.cs, Transfer/Networking/Curl.Networking.UnitLibrary/PooledConnection.cs]
+touches: [Protocols/Abstractions/Curl.Protocol.Abstractions.UnitLibrary/IConnection.cs, Protocols/Abstractions/Curl.Protocol.Abstractions.UnitLibrary/HttpNegotiateConnectionState.cs, Protocols/Abstractions/Curl.Protocol.Abstractions.UnitTests/HttpNegotiateConnectionStateTests.cs, Transfer/Networking/Curl.Networking.UnitLibrary/PooledConnection.cs, Transfer/Networking/Curl.Networking.UnitLibrary/PoolEntry.cs, Transfer/Networking/Curl.Networking.UnitTests/PooledConnectionNegotiateStateTests.cs, Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary/HttpProtocolHandler.NegotiatePersistence.cs, Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary/HttpProtocolHandler.ResponseExchange.cs, Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary/HttpProtocolHandler.ExchangeSetup.cs, Original/Protocols/Http/Curl.Original.Protocol.Http.UnitTests/HttpProtocolHandlerTests.NegotiatePersistence.cs, Documentation/Planning/Decisions]
 requirement: none
 created: 2026-12-11
 completed:
@@ -75,3 +75,4 @@ pin each platform's answer.
 ## Log
 
 - 2026-12-11: Created.
+- 2026-12-11: Backlog -> Doing. Criteria at claim: 3bccd183 e061ebb4 7df04988 c271975f efc6e1b7.
