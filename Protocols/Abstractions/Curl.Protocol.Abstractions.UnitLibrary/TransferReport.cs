@@ -33,6 +33,13 @@ public sealed record TransferReport
     public bool UsedProxy { get; init; }
 
     /// <summary>
+    /// Gets a value indicating whether the transfer failed in the CONNECT of a tunnel through an HTTP proxy after
+    /// reaching the proxy, which curl 8.23.0 answers with <c>%{http_code}</c> <c>000</c> even for a hop that followed
+    /// a redirect, where a hop that never connected keeps the followed response's code (STD-455).
+    /// </summary>
+    public bool FailedInTunnelConnect { get; init; }
+
+    /// <summary>
     /// Gets the protocol version of the last response's status line, the source of
     /// <c>%{http_version}</c>; <see langword="null" /> for a non-HTTP transfer or before
     /// any response.

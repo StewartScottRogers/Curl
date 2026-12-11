@@ -29,6 +29,7 @@ public sealed class TcpConnectorStd457Tests
 
         Assert.IsNull(result.Connection);
         Assert.AreEqual(expectedCode, result.ProxyConnectResponseCode);
+        Assert.IsTrue(result.IsTcpConnectedBeforeFailure);
         Assert.AreEqual(new IPEndPoint(IPAddress.Loopback, 23010), result.RemoteEndPointBeforeFailure);
     }
 }

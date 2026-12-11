@@ -91,6 +91,17 @@ public sealed class RedirectFollowerTimedOutHopResponseCodeTests
     }
 
     [TestMethod]
+    public async Task FollowAsync_FollowedHopFailsInItsTunnelsConnect_ReportsNoResponseCode()
+    {
+        // curl 8.23.0 prints [000 407 2 1 7] for a redirect whose CONNECT the proxy refuses (STD-455).
+        TransferReport report = await ReportAsync(
+            Redirect(302),
+            TransferResult.Failure(CurlExitCode.CouldntConnect, "CONNECT tunnel failed, response 407", 0) with { Report = new TransferReport { FailedInTunnelConnect = true, ProxyConnectResponseCode = 407 } });
+
+        AssertResponse(report, 0, null, null);
+    }
+
+    [TestMethod]
     public async Task FollowAsync_FirstHopHasNoResponse_ReportsNone()
     {
         TransferReport report = await ReportAsync(TimedOut(new TransferReport()));
