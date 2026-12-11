@@ -22,7 +22,7 @@ internal sealed partial class CurlCommandRunner
     private CommandLineParseResult ParseCommandLine(IReadOnlyList<string> arguments, RecordingDataFileReader fileReader) =>
         CommandLineParser.Parse(
             arguments,
-            Path.Exists,
+            CommandLineParser.PathExistsOnDisk,
             ConsolePasswordPrompt.ForProcessConsole,
             fileReader,
             defaultConfigFileSearch ?? NoDefaultConfigFile,
