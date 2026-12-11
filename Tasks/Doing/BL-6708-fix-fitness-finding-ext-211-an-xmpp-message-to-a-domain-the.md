@@ -37,14 +37,17 @@ The `touches` above are the review's "Likely location" files (checked to exist);
 
 ## Acceptance criteria
 
-- [ ] The finding's acceptance check holds on the platforms it names.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482); it must not need `TestCategory=Integration`.
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] The finding's acceptance check holds on the platforms it names.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482); it must not need `TestCategory=Integration`.
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+A message to another server's user now waits 3 s (TimeProvider) for a bounce before closing the stream; remote-server-not-found fails with exit 8 (ADR-1612). Local recipients and disco do not wait. Delivery is still unconfirmed on success. Xmpp UnitTests 99 pass, Conformance.Extended pass, library gates 100/100.
 
 ## Log
 
 - 2026-12-10: Created.
+- 2026-12-10: Backlog -> Doing. Criteria at claim: 690bfec8 7a2e9792 06ae493a c271975f efc6e1b7.

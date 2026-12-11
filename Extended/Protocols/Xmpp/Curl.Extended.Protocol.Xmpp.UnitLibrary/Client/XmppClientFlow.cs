@@ -16,7 +16,7 @@ namespace Curl.Extended.Protocol.Xmpp.Client;
 /// server-chosen resource (7.6), sends the request stanza, writes a disco answer's payload to the output, then closes the
 /// stream (4.4) and reads until the server closes its own.
 /// </summary>
-internal sealed class XmppClientFlow(IConnection connection, ITlsProvider tlsProvider, string domain, Stream output, ITransferProgress progress, Func<string> createClientNonce, bool tlsRequired, CancellationToken cancellationToken)
+internal sealed class XmppClientFlow(IConnection connection, ITlsProvider tlsProvider, string domain, Stream output, ITransferProgress progress, Func<string> createClientNonce, bool tlsRequired, TimeProvider timeProvider, CancellationToken cancellationToken)
     : IAsyncDisposable
 {
     /// <summary>The <c>id</c> of the resource binding <c>&lt;iq/&gt;</c>.</summary>
@@ -25,6 +25,9 @@ internal sealed class XmppClientFlow(IConnection connection, ITlsProvider tlsPro
     /// <summary>The closing tag of the client's stream.</summary>
     internal const string StreamClose = "</stream:stream>";
 
+    /// <summary>How long a message to another server's user waits for that server's bounce before the stream closes (ADR-1612).</summary>
+    internal static readonly TimeSpan BounceWindow = TimeSpan.FromSeconds(3);
+
     private static readonly XmlWriterSettings LineEndPreservingXmlSettings = new() { OmitXmlDeclaration = true, NewLineHandling = NewLineHandling.Entitize };
 
     private readonly IConnection plaintext = connection;
@@ -32,6 +35,8 @@ internal sealed class XmppClientFlow(IConnection connection, ITlsProvider tlsPro
     private IConnection transport = connection;
 
     private XmppStreamReader reader = null!;
+
+    private Task<XElement?>? pendingRead;
 
     /// <summary>The bytes written to the output so far.</summary>
     internal long BytesWritten { get; private set; }
@@ -57,6 +62,11 @@ internal sealed class XmppClientFlow(IConnection connection, ITlsProvider tlsPro
         if (request.Name.LocalName == "iq")
         {
             await WriteDiscoAnswerAsync().ConfigureAwait(false);
+        }
+
+        if (request.Name.LocalName == "message" && IsMessageToAnotherServer(request))
+        {
+            await WaitForBounceAsync().ConfigureAwait(false);
         }
 
         await SendAsync(StreamClose).ConfigureAwait(false);
@@ -168,9 +178,45 @@ internal sealed class XmppClientFlow(IConnection connection, ITlsProvider tlsPro
         await WriteOutputAsync(Encoding.UTF8.GetBytes(string.Concat(answer.Elements().Select(Serialize)) + "\n")).ConfigureAwait(false);
     }
 
+    /// <summary>Tells whether <paramref name="request"/> is a message whose recipient's domain is not the one logged in to, so a failed delivery is bounced after the server accepted it (RFC 6120, 10.3).</summary>
+    private bool IsMessageToAnotherServer(XElement request)
+    {
+        string address = request.Attribute("to")!.Value.Split('/')[0];
+        string recipientDomain = address[(address.IndexOf('@') + 1)..];
+        return !string.Equals(recipientDomain, domain, StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>
+    /// Reads what the server sends for <see cref="BounceWindow"/> before the stream is closed, so the error stanza the
+    /// server sends when it cannot route the message (RFC 6120, 8.3.3.8 <c>remote-server-not-found</c>) is not missed.
+    /// The last read, still waiting when the window ends or ending the stream, is kept for <see cref="DrainUntilClosedAsync"/>.
+    /// </summary>
+    private async ValueTask WaitForBounceAsync()
+    {
+        using CancellationTokenSource windowOver = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        Task window = Task.Delay(BounceWindow, timeProvider, windowOver.Token);
+        pendingRead = ReadElementAsync().AsTask();
+        while (await Task.WhenAny(pendingRead, window).ConfigureAwait(false) == pendingRead)
+        {
+            XElement? element = await pendingRead.ConfigureAwait(false);
+            if (element is null)
+            {
+                break;
+            }
+
+            ThrowWhenStreamError(element);
+            ThrowWhenError(element);
+            pendingRead = ReadElementAsync().AsTask();
+        }
+
+        await windowOver.CancelAsync().ConfigureAwait(false);
+    }
+
     private async ValueTask DrainUntilClosedAsync()
     {
-        for (XElement? element = await ReadElementAsync().ConfigureAwait(false); element is not null; element = await ReadElementAsync().ConfigureAwait(false))
+        Task<XElement?>? waiting = pendingRead;
+        pendingRead = null;
+        for (XElement? element = waiting is null ? await ReadElementAsync().ConfigureAwait(false) : await waiting.ConfigureAwait(false); element is not null; element = await ReadElementAsync().ConfigureAwait(false))
         {
             ThrowWhenStreamError(element);
             ThrowWhenError(element);

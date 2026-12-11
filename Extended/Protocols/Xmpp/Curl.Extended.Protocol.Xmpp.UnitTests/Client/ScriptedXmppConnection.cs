@@ -21,6 +21,11 @@ internal sealed class ScriptedXmppConnection(params byte[][] chunks) : IConnecti
 
     public bool FailsWrites { get; init; }
 
+    /// <summary>Makes a read past the script wait until the client writes its stream close, as a server holds the stream open.</summary>
+    public bool WaitsForStreamClose { get; init; }
+
+    private readonly TaskCompletionSource<int> streamClosed = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
     public List<byte[]> Writes { get; } = [];
 
     public bool IsDisposed { get; private set; }
@@ -40,7 +45,7 @@ internal sealed class ScriptedXmppConnection(params byte[][] chunks) : IConnecti
 
         if (!reads.TryPeek(out byte[]? chunk))
         {
-            return FailsWhenDrained ? throw new InvalidOperationException("read past the script") : ValueTask.FromResult(0);
+            return WaitsForStreamClose ? new ValueTask<int>(streamClosed.Task) : FailsWhenDrained ? throw new InvalidOperationException("read past the script") : ValueTask.FromResult(0);
         }
 
         int length = Math.Min(chunk.Length - chunkOffset, buffer.Length);
@@ -63,6 +68,11 @@ internal sealed class ScriptedXmppConnection(params byte[][] chunks) : IConnecti
         }
 
         Writes.Add(buffer.ToArray());
+        if (Encoding.UTF8.GetString(buffer.Span) == "</stream:stream>")
+        {
+            streamClosed.TrySetResult(0);
+        }
+
         return ValueTask.CompletedTask;
     }
 
