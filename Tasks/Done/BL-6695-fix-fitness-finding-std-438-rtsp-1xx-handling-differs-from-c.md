@@ -8,7 +8,7 @@ depends-on: []
 touches: [Original/Protocols/Rtsp/Curl.Original.Protocol.Rtsp.UnitLibrary/RtspReplyReader.cs]
 requirement: none
 created: 2026-12-10
-completed:
+completed: 2026-12-10
 ---
 # BL-6695 â€” Fix fitness finding STD-438: RTSP 1xx handling differs from curl 8.23.0 in four cases, one a silent success
 
@@ -54,3 +54,4 @@ Fixed in RtspReplyReader: (a) a 1xx head followed by nothing now fails 52 with t
 
 - 2026-12-10: Created.
 - 2026-12-10: Backlog -> Doing. Criteria at claim: 690bfec8 7a2e9792 06ae493a c271975f efc6e1b7.
+- 2026-12-10: Doing -> Done. RTSP 1xx handling matches the finding: lone 1xx fails 52, 101 not skipped, 1xx Content-Length ignored, timeout keeps 1xx status; FitnessStd438Tests; library 100% line and branch
