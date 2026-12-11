@@ -125,6 +125,10 @@ internal sealed class HttpChunkedDecoder
     private static HttpTransferException Malformed(string message) =>
         new(CurlExitCode.RecvError, message);
 
+    // curl's trailer line check failf, then the chunk decoder reports its own malformed-encoding error (STD-453).
+    private static HttpTransferException TrailerRefused(string message) =>
+        new(CurlExitCode.WeirdServerReply, message) { InfoLines = [message, HttpTransferMessages.MalformedChunkedEncoding] };
+
     private void Accept(byte value)
     {
         switch (state)
@@ -257,12 +261,12 @@ internal sealed class HttpChunkedDecoder
 
         if (Array.IndexOf(trailerLine.GetBuffer(), (byte)0, 0, (int)trailerLine.Length) >= 0)
         {
-            throw new HttpTransferException(CurlExitCode.WeirdServerReply, HttpTransferMessages.NulByteInHeader);
+            throw TrailerRefused(HttpTransferMessages.NulByteInHeader);
         }
 
         if (Array.IndexOf(trailerLine.GetBuffer(), (byte)':', 0, (int)trailerLine.Length) < 0)
         {
-            throw new HttpTransferException(CurlExitCode.WeirdServerReply, HttpTransferMessages.HeaderWithoutColon);
+            throw TrailerRefused(HttpTransferMessages.HeaderWithoutColon);
         }
 
         if (KeepsTrailers)

@@ -109,5 +109,5 @@ internal static class HttpContentLength
     }
 
     private static HttpTransferException Invalid() =>
-        new(CurlExitCode.WeirdServerReply, HttpTransferMessages.InvalidContentLength);
+        HttpTransferException.Failf(CurlExitCode.WeirdServerReply, HttpTransferMessages.InvalidContentLength);
 }

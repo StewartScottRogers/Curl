@@ -195,6 +195,7 @@ internal sealed class HttpResponseHeadBuilder
         {
             throw new HttpTransferException(CurlExitCode.WeirdServerReply, HttpTransferMessages.MultipleLocationHeaders)
             {
+                InfoLines = [HttpTransferMessages.MultipleLocationHeaders],
                 HeadBytesBeforeFailure = HeadBytesSoFar(),
             };
         }
@@ -226,7 +227,7 @@ internal sealed class HttpResponseHeadBuilder
         headText.Append(content).Append(terminator);
         if (headText.Length > MaximumHeadSize)
         {
-            throw new HttpTransferException(CurlExitCode.RecvError, HttpTransferMessages.HeadTooLarge(headText.Length));
+            throw HttpTransferException.Failf(CurlExitCode.RecvError, HttpTransferMessages.HeadTooLarge(headText.Length));
         }
     }
 
@@ -234,10 +235,10 @@ internal sealed class HttpResponseHeadBuilder
     {
         if (line.Content.Contains('\0', StringComparison.Ordinal))
         {
-            throw new HttpTransferException(CurlExitCode.WeirdServerReply, HttpTransferMessages.NulByteInHeader);
+            throw HttpTransferException.Failf(CurlExitCode.WeirdServerReply, HttpTransferMessages.NulByteInHeader);
         }
     }
 
     private static HttpTransferException HeaderWithoutColon() =>
-        new(CurlExitCode.WeirdServerReply, HttpTransferMessages.HeaderWithoutColon);
+        HttpTransferException.Failf(CurlExitCode.WeirdServerReply, HttpTransferMessages.HeaderWithoutColon);
 }

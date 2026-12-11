@@ -112,7 +112,7 @@ internal sealed class HttpStatusLine(Version version, int statusCode, string rea
     /// <returns>The failure to throw.</returns>
     internal static HttpTransferException RefusalOverHttp1(string line, bool withoutHttp2) =>
         line[5] == '2' && !withoutHttp2
-            ? new(CurlExitCode.WeirdServerReply, HttpTransferMessages.VersionMismatchFromHttp1ToHttp2)
+            ? HttpTransferException.Failf(CurlExitCode.WeirdServerReply, HttpTransferMessages.VersionMismatchFromHttp1ToHttp2)
             : Unsupported(line[5] == '2' ? HttpTransferMessages.UnsupportedHttp2Version : HttpTransferMessages.UnsupportedHttp3Version);
 
     /// <summary>
@@ -229,7 +229,7 @@ internal sealed class HttpStatusLine(Version version, int statusCode, string rea
         Version version = line[7] == '0' ? HttpVersion.Version10 : HttpVersion.Version11;
         HttpStatusLine statusLine = new(version, statusCode, line[ReasonOffset..].TrimStart(' ', '\t'));
         return statusCode < 100
-            ? throw new HttpTransferException(CurlExitCode.UnsupportedProtocol, HttpTransferMessages.UnsupportedResponseCode) { StatusLineBeforeFailure = statusLine }
+            ? throw new HttpTransferException(CurlExitCode.UnsupportedProtocol, HttpTransferMessages.UnsupportedResponseCode) { InfoLines = [HttpTransferMessages.UnsupportedResponseCode], StatusLineBeforeFailure = statusLine }
             : statusLine;
     }
 
@@ -244,5 +244,5 @@ internal sealed class HttpStatusLine(Version version, int statusCode, string rea
     private static HttpStatusLine AssumedOk() => new(HttpVersion.Version10, 200, string.Empty);
 
     private static HttpTransferException Unsupported(string message) =>
-        new(CurlExitCode.UnsupportedProtocol, message);
+        HttpTransferException.Failf(CurlExitCode.UnsupportedProtocol, message);
 }

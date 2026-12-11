@@ -81,7 +81,7 @@ internal readonly struct HttpLine
         {
             if (Content.Contains('\0', StringComparison.Ordinal))
             {
-                throw new HttpTransferException(CurlExitCode.WeirdServerReply, HttpTransferMessages.NulByteInHeader);
+                throw HttpTransferException.Failf(CurlExitCode.WeirdServerReply, HttpTransferMessages.NulByteInHeader);
             }
 
             throw new HttpTransferException(CurlExitCode.WeirdServerReply, HttpTransferMessages.CarriageReturnInHeader);

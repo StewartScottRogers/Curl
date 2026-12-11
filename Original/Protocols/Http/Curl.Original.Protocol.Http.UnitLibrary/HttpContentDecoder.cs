@@ -155,7 +155,7 @@ internal sealed class HttpContentDecoder : IDisposable
     /// </exception>
     internal ValueTask WriteAsync(Stream output, ReadOnlyMemory<byte> encoded, CancellationToken cancellationToken) =>
         hasUnrecognizedCoding
-            ? throw new HttpTransferException(CurlExitCode.BadContentEncoding, HttpTransferMessages.UnrecognizedContentEncoding)
+            ? throw HttpTransferException.Failf(CurlExitCode.BadContentEncoding, HttpTransferMessages.UnrecognizedContentEncoding)
             : WriteThroughAsync(0, encoded, output, cancellationToken);
 
     /// <summary>
