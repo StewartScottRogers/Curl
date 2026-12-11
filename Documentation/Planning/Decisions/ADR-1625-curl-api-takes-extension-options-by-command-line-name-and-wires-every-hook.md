@@ -55,4 +55,4 @@ its values merge with `ExtensionOptions`, the latter winning a name both set.
 - The hooks see the request's TLS trust settings but not yet its `--resolve`/`--connect-to` entries, client certificates
   or SSH host key settings, and the engine applies a resolver hook and a connection hook's datagram connector to the
   handlers only, not to the TCP connector's own look-ups or the QUIC dialer as the tool's network composition does
-  (ADR-1012, BL-4318). BL-6725 closes those.
+  (ADR-1012, BL-4318). BL-6726 closes those.

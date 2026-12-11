@@ -1,5 +1,5 @@
 ---
-id: BL-6725
+id: BL-6726
 title: Curl.Api: extension hooks see the request's --resolve, --connect-to, client certificates and SSH trust, and resolver and datagram hooks reach the engine's transports
 priority: Normal
 assignee: Claude
@@ -10,7 +10,7 @@ requirement: none
 created: 2026-12-11
 completed:
 ---
-# BL-6725 — Curl.Api: extension hooks see the request's --resolve, --connect-to, client certificates and SSH trust, and resolver and datagram hooks reach the engine's transports
+# BL-6726 — Curl.Api: extension hooks see the request's --resolve, --connect-to, client certificates and SSH trust, and resolver and datagram hooks reach the engine's transports
 
 ## Goal
 

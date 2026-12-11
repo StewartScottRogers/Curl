@@ -83,7 +83,7 @@ The report, verbatim:
 - Tests: `Hosts/Api/Curl.Api.UnitTests/Composition/CurlRequestExtensionOptionsTests.cs` (graphql/checksum/sse activation, npipe hook selection and end-to-end connector, unknown/missing/conflict/bad-value/unix-socket/expander refusals, CURL_EXTENSIONS=0), engine `ManagedCurlEngineExtensionTests`. Fast tests green: Curl.Api.UnitTests 1081, Curl.Engine.UnitTests 3487, Curl.Console.UnitTests 3763, Curl.Mcp.UnitTests 683, Curl.Conformance.Extended.UnitTests 1739.
 - Gates measured (`Measure-CodeQuality.ps1 -Library Curl.Api`): Curl.Api 100% line, 100% branch, 484 members, 0 failing, worst CRAP 10. Curl.Api.UnitLibrary unchanged. Engine members changed (`CreateDispatcher`, `ListenerOf`, `ExtensionHooksOf`, `ExtensionConnectorOf`, `EngineExtensionHooks`) not failing in the engine report.
 - `--ai-help` unchanged: no command-line option changed.
-- Gaps left to BL-6725 (filed): hooks do not yet see `--resolve`/`--connect-to`, client certificates or SSH trust; resolver hook and datagram connector reach handlers only, not the TCP connector's look-ups or the QUIC dialer.
+- Gaps left to BL-6726 (filed): hooks do not yet see `--resolve`/`--connect-to`, client certificates or SSH trust; resolver hook and datagram connector reach handlers only, not the TCP connector's look-ups or the QUIC dialer.
 - The tagging criterion is left for the interactive session.
 
 ## Log
