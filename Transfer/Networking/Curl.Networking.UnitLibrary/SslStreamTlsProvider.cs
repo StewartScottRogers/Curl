@@ -1056,11 +1056,15 @@ public sealed class SslStreamTlsProvider : IHandshakeReportingTlsProvider, ITlsP
     /// <param name="matchesSchannelBuild">Whether the Schannel build is reproduced.</param>
     internal static void ReportTlsSetupFailure(ITransferEvents events, CurlExitCode exitCode, bool isProxy, bool matchesSchannelBuild)
     {
-        if (!matchesSchannelBuild && exitCode is CurlExitCode.SslCrlBadfile or CurlExitCode.SslCacertBadfile or CurlExitCode.SslCipher or CurlExitCode.SslCertProblem or CurlExitCode.BadFunctionArgument)
+        if (!matchesSchannelBuild && IsTlsSetupFailure(exitCode))
         {
             events.ReportCertificateVerifyResult(OpenSslVerifyResult.Unspecified, isProxy);
         }
     }
+
+    // The exits a TLS setup step fails with before the handshake starts.
+    private static bool IsTlsSetupFailure(CurlExitCode exitCode) =>
+        exitCode is CurlExitCode.SslCrlBadfile or CurlExitCode.SslCacertBadfile or CurlExitCode.SslCipher or CurlExitCode.SslCertProblem or CurlExitCode.BadFunctionArgument;
 
     /// <summary>
     /// Reports, in the Schannel build only, the trust curl's Schannel build writes before a

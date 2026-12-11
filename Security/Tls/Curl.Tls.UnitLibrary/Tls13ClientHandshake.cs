@@ -760,13 +760,33 @@ public sealed class Tls13ClientHandshake : IDisposable
 
         // RFC 8446 section 4.3.2: the context is empty during the handshake and names a request after it.
         bool afterHandshake = state == State.Connected;
-        byte[] context = decoded.Value.CertificateRequestContext;
-        if ((context.Length != 0) != afterHandshake)
+        TlsAlertDescription? rejection = AcceptCertificateRequestFields(decoded.Value, afterHandshake);
+        if (rejection is not null)
+        {
+            return rejection;
+        }
+
+        if (afterHandshake)
+        {
+            AnswerPostHandshakeRequest(decoded.Value.CertificateRequestContext, requestedSchemes!, encoded, output);
+            return null;
+        }
+
+        Transcript.Append(encoded);
+        state = State.WaitCertificate;
+        return null;
+    }
+
+    // Checks a CertificateRequest's context and extensions and remembers the signature schemes and
+    // authorities it asks for; the alert to send when it is malformed, else null.
+    private TlsAlertDescription? AcceptCertificateRequestFields(CertificateRequest request, bool afterHandshake)
+    {
+        if ((request.CertificateRequestContext.Length != 0) != afterHandshake)
         {
             return TlsAlertDescription.IllegalParameter;
         }
 
-        byte[]? data = FindExtension(decoded.Value.Extensions, TlsExtensionType.SignatureAlgorithms);
+        byte[]? data = FindExtension(request.Extensions, TlsExtensionType.SignatureAlgorithms);
         if (data is null)
         {
             return TlsAlertDescription.MissingExtension;
@@ -778,7 +798,7 @@ public sealed class Tls13ClientHandshake : IDisposable
             return schemes.Alert;
         }
 
-        TlsDecodeResult<IReadOnlyList<byte[]>> authorities = ReadRequestedAuthorities(decoded.Value.Extensions);
+        TlsDecodeResult<IReadOnlyList<byte[]>> authorities = ReadRequestedAuthorities(request.Extensions);
         if (!authorities.Succeeded)
         {
             return authorities.Alert;
@@ -786,14 +806,6 @@ public sealed class Tls13ClientHandshake : IDisposable
 
         requestedSchemes = schemes.Value;
         requestedAuthorities = authorities.Value;
-        if (afterHandshake)
-        {
-            AnswerPostHandshakeRequest(context, schemes.Value, encoded, output);
-            return null;
-        }
-
-        Transcript.Append(encoded);
-        state = State.WaitCertificate;
         return null;
     }
 

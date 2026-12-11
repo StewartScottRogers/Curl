@@ -300,13 +300,11 @@ public sealed class QuicDialer
         }
 
         var serverName = HandBuiltTlsProvider.ServerNameFor(targetHost);
-        var profile = _matchesSchannelBuild ? QuicClientSettings.CreateLibreSslTlsSettings(serverName) : QuicClientSettings.CreateOpenSslTlsSettings(serverName);
+        var profile = HelloProfileFor(serverName);
         var (groups, curvesFailure) = ApplyCurves(profile);
         if (curvesFailure is not null)
         {
-            return (null, null, curvesFailure.ExitCode == CurlExitCode.SslCipher
-                ? Failed(request, endPoint, RefusedCipherSetting(curvesFailure.ErrorMessage!))
-                : MultiplexedConnectResult.Failed(curvesFailure.ExitCode, curvesFailure.ErrorMessage!));
+            return (null, null, CurvesRefusal(request, endPoint, curvesFailure));
         }
 
         var (certificate, certificateFailure) = ClientCertificateLoader.LoadAsOpenSslBuild(_options);
@@ -605,6 +603,23 @@ public sealed class QuicDialer
         events.ReportInfo("[HTTP/3] connect -> 0, done=1");
     }
 
+    // The ClientHello profile of the QUIC build being matched: LibreSSL's on Windows, OpenSSL's elsewhere.
+    private Tls13ClientSettings HelloProfileFor(string? serverName) =>
+        _matchesSchannelBuild ? QuicClientSettings.CreateLibreSslTlsSettings(serverName) : QuicClientSettings.CreateOpenSslTlsSettings(serverName);
+
+    // A --curves refusal: exit 59 is a cipher setting curl fails as a connect, any other exit stands as it is.
+    private MultiplexedConnectResult CurvesRefusal(QuicDialRequest request, IPEndPoint endPoint, ConnectResult curvesFailure) =>
+        curvesFailure.ExitCode == CurlExitCode.SslCipher
+            ? Failed(request, endPoint, RefusedCipherSetting(curvesFailure.ErrorMessage!))
+            : MultiplexedConnectResult.Failed(curvesFailure.ExitCode, curvesFailure.ErrorMessage!);
+
+    // The exit and message a failed handshake reports: a certificate the verifier rejected keeps the
+    // TCP path's, any other failure its own.
+    private static (CurlExitCode ExitCode, string Message) ReportedExitAndMessage(QuicHandshakeFailure failure) =>
+        failure.TlsFailure?.CertificateRejection is ValueTuple<CurlExitCode, string> rejected
+            ? rejected
+            : (failure.ExitCode, failure.Message);
+
     // curl's lines for a failed QUIC connect (measured, ADR-0144): the failure, "QUIC connect
     // to" unless it was the handshake timeout, and "Failed to connect to". A certificate the
     // verifier rejected keeps the exit and message the TCP path gives it.
@@ -615,9 +630,7 @@ public sealed class QuicDialer
             return TimedOut(request);
         }
 
-        var (exitCode, message) = failure.TlsFailure?.CertificateRejection is ValueTuple<CurlExitCode, string> rejected
-            ? rejected
-            : (failure.ExitCode, failure.Message);
+        var (exitCode, message) = ReportedExitAndMessage(failure);
         var words = failure.ClosingWords ?? WordsOf(exitCode);
         var events = request.Target.Events;
         events.ReportInfo(message);

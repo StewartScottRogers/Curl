@@ -155,21 +155,38 @@ internal static class ConnectTunnelVerboseLines
             : null;
         while (!head.IsEmpty)
         {
-            var lineFeed = head.IndexOf((byte)'\n');
-            var end = lineFeed < 0 ? head.Length : lineFeed + 1;
-            var unfolded = new List<byte>(head[..end].ToArray());
-            while (end < head.Length && head[end] is (byte)' ' or (byte)'\t')
-            {
-                var lineFeedAt = head[end..].IndexOf((byte)'\n');
-                var continuationEnd = lineFeedAt < 0 ? head.Length : end + lineFeedAt + 1;
-                AppendContinuation(unfolded, head[end..continuationEnd]);
-                end = continuationEnd;
-            }
-
+            var (unfolded, end) = UnfoldFirstLine(head);
             ReportReplyLine(events, System.Runtime.InteropServices.CollectionsMarshal.AsSpan(unfolded), refusedScheme, ignoredFieldLine);
             head = head[end..];
         }
     }
+
+    // The first header line of head with its obsolete-folded continuation lines joined, and how
+    // many bytes of head it and they took.
+    private static (List<byte> Unfolded, int End) UnfoldFirstLine(ReadOnlySpan<byte> head)
+    {
+        var end = EndOfLineAt(head, 0);
+        var unfolded = new List<byte>(head[..end].ToArray());
+        while (StartsContinuation(head, end))
+        {
+            var continuationEnd = EndOfLineAt(head, end);
+            AppendContinuation(unfolded, head[end..continuationEnd]);
+            end = continuationEnd;
+        }
+
+        return (unfolded, end);
+    }
+
+    // Where the line starting at start ends: just after its line feed, or the end of text.
+    private static int EndOfLineAt(ReadOnlySpan<byte> text, int start)
+    {
+        var lineFeed = text[start..].IndexOf((byte)'\n');
+        return lineFeed < 0 ? text.Length : start + lineFeed + 1;
+    }
+
+    // Whether the text at start is an obsolete-folded continuation: a line led by a blank.
+    private static bool StartsContinuation(ReadOnlySpan<byte> text, int start) =>
+        start < text.Length && text[start] is (byte)' ' or (byte)'\t';
 
     // Joins an obsolete-folded continuation line to the header line before it as curl 8.22.0
     // prints it with -v (BL-6626, STD-394): the line end of the line before is dropped and the
