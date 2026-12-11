@@ -109,7 +109,6 @@ public sealed class ImapControlChannelTests
 
         await channel.SendCommandAsync("NOOP");
         await channel.SendLineAsync("abc");
-        await channel.SendBytesAsync(new byte[] { 1, 2 });
         Diagnostics.Act("transcript", DiagnosticText.Lines(events.Transcript));
 
         Diagnostics.Assert("transcript count", 0, events.Transcript.Count);

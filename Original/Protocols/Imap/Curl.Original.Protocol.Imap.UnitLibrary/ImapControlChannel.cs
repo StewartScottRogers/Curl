@@ -230,7 +230,7 @@ internal sealed class ImapControlChannel(
     {
         ImapDiagnosticLogLines.LineSent(log, logged ?? text);
         byte[] line = Encoding.Latin1.GetBytes(text + "\r\n");
-        if (await TrySendAsync(line).ConfigureAwait(false))
+        if (await TrySendAsync(line).ConfigureAwait(false) is null)
         {
             reporting.ReportRequestHeader(line);
         }
@@ -238,18 +238,20 @@ internal sealed class ImapControlChannel(
 
     /// <summary>
     /// Sends <paramref name="bytes" /> as they are, with no tag and no line end, reported as
-    /// data sent once sent: a piece of the literal an <c>APPEND</c> uploads. A connection that
-    /// fails with an <see cref="IOException" /> is left for the next
-    /// <see cref="ReadResponseAsync" /> to find closed, and the bytes are not reported.
+    /// data sent once sent: a piece of the literal an <c>APPEND</c> uploads. A write that fails
+    /// with an <see cref="IOException" /> is not reported and is exit 55 (STD-440).
     /// </summary>
     /// <param name="bytes">The bytes to send.</param>
-    /// <returns>A task that completes once the bytes are sent or the send has failed.</returns>
+    /// <returns>A task that completes once the bytes are sent.</returns>
+    /// <exception cref="ImapSendFailedException">The write failed with an <see cref="IOException" /> (exit 55).</exception>
     public async ValueTask SendBytesAsync(ReadOnlyMemory<byte> bytes)
     {
-        if (await TrySendAsync(bytes).ConfigureAwait(false))
+        if (await TrySendAsync(bytes).ConfigureAwait(false) is { } failure)
         {
-            reporting.ReportDataSent(bytes.Span);
+            throw new ImapSendFailedException(failure);
         }
+
+        reporting.ReportDataSent(bytes.Span);
     }
 
     /// <summary>
@@ -528,18 +530,18 @@ internal sealed class ImapControlChannel(
         }
     }
 
-    /// <summary>Writes and flushes <paramref name="bytes" />; <see langword="false" /> when that failed with an <see cref="IOException" />.</summary>
-    private async ValueTask<bool> TrySendAsync(ReadOnlyMemory<byte> bytes)
+    /// <summary>Writes and flushes <paramref name="bytes" />; <see langword="null" /> when it was sent, else the <see cref="IOException" /> that stopped it.</summary>
+    private async ValueTask<IOException?> TrySendAsync(ReadOnlyMemory<byte> bytes)
     {
         try
         {
             await connection.WriteAsync(bytes, CancellationToken).ConfigureAwait(false);
             await connection.FlushAsync(CancellationToken).ConfigureAwait(false);
-            return true;
+            return null;
         }
-        catch (IOException)
+        catch (IOException failure)
         {
-            return false;
+            return failure;
         }
     }
 

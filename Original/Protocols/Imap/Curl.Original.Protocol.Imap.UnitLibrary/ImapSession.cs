@@ -170,6 +170,11 @@ internal sealed class ImapSession(
         {
             return TransferResult.Failure(CurlExitCode.RecvError, missing.Message);
         }
+        catch (ImapSendFailedException sendFailed)
+        {
+            // No LOGOUT: the connection is gone, as curl's send error leaves it (STD-440).
+            return TransferResult.Failure(CurlExitCode.SendError, sendFailed.Message);
+        }
         catch (ServerResponseTimeoutException timedOut)
         {
             // curl's pingpong timeout: no LOGOUT (STD-439).

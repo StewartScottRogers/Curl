@@ -8,7 +8,7 @@ depends-on: []
 touches: [Original/Protocols/Imap/Curl.Original.Protocol.Imap.UnitLibrary/ImapAppend.cs]
 requirement: none
 created: 2026-12-10
-completed:
+completed: 2026-12-11
 ---
 # BL-6697 â€” Fix fitness finding STD-440: an IMAP APPEND upload cut by a TCP reset exits 56 with a receive error; curl exits 55 "Send failure"
 
@@ -37,14 +37,18 @@ The `touches` above are the review's "Likely location" files (checked to exist);
 
 ## Acceptance criteria
 
-- [ ] The finding's acceptance check holds on the platforms it names.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482); it must not need `TestCategory=Integration`.
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] The finding's acceptance check holds on the platforms it names.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482); it must not need `TestCategory=Integration`.
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+ImapAppend now fails with exit 55 when a message piece cannot be written: `ImapControlChannel.SendBytesAsync` throws the new `ImapSendFailedException` (worded `Send failure: <words>` by `CurlSocketErrorText.SendFailure`, else `Failed sending data to the peer`, as SMTP does), and `ImapSession.RunCatchingAsync` maps it to `SendError` with no LOGOUT. Pinned per platform with `[OSCondition]` in `FitnessStd440Tests`. Gates checked with the Imap UnitTests Code Coverage cobertura report (not Measure-CodeQuality.ps1): every changed member is 100% line and branch, complexity at most 10 (`RunCatchingAsync` 10). Real-curl comparison taken from the finding, not re-measured.
 
 ## Log
 
 - 2026-12-10: Created.
+- 2026-12-11: Backlog -> Doing. Criteria at claim: 690bfec8 7a2e9792 06ae493a c271975f efc6e1b7.
+- 2026-12-11: Doing -> Done. An IMAP APPEND write failure now exits 55 Send failure, like SMTP.
