@@ -25,8 +25,18 @@ public sealed class Tls13ClientConnection
     {
         this.settings = settings;
         this.handshake = handshake;
-        layer = new Tls13RecordLayer(transport, handshake);
+        layer = new Tls13RecordLayer(transport, handshake, ObservePostHandshakeFlight);
         handshake.MessageReceived = message => Observe(TlsTrafficDirection.Read, TlsContentType.Handshake, receivedRecordVersion, message);
+    }
+
+    // The answer to a post-handshake CertificateRequest (Certificate, CertificateVerify and Finished) goes to the
+    // observer one message at a time, as the handshake's own flights do (STD-401).
+    private void ObservePostHandshakeFlight(byte[] flight)
+    {
+        foreach (ReadOnlyMemory<byte> message in HandshakeMessagesOf(flight))
+        {
+            Observe(TlsTrafficDirection.Write, TlsContentType.Handshake, Tls13RecordProtection.LegacyRecordVersion, message.Span);
+        }
     }
 
     /// <summary>

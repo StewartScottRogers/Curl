@@ -113,6 +113,32 @@ public sealed class Tls13PostHandshakeAuthenticationTests
         Assert.IsFalse(stream.Handshake.ClientCertificateSent);
     }
 
+    // STD-401: OpenSSL's message callback names the client's post-handshake answer, an empty Certificate and a
+    // Finished, as "(OUT) Certificate (11)" and "(OUT) Finished (20)" (measured with curl 8.23.0), so the observer is told of each.
+    [TestMethod]
+    public async Task TheAnswerToARequestAfterTheHandshakeIsToldToTheObserverOneMessageAtATime()
+    {
+        List<string> observed = [];
+        Tls13ClientSettings settings = OfferingSettings with
+        {
+            HandshakeMessageObserver = (direction, contentType, recordVersion, message) =>
+                observed.Add($"{direction} {contentType} {message[0]} 0x{recordVersion:x4} {message.Length}"),
+        };
+        Diagnostics.Arrange("client", "no certificate, post_handshake_auth offered, an observer; request context 09");
+        (Tls13ClientStream client, Tls13RecordTestServer server, _) = await ConnectAsync(new Tls13TestServer(TestServerCredential.Ed25519()), settings);
+        await using Tls13ClientStream stream = client;
+        int handshakeMessages = observed.Count;
+
+        byte[] request = await server.SendCertificateRequestAsync([9]);
+        await server.SendAsync(TlsContentType.ApplicationData, "after"u8.ToArray());
+        await ReadAsync(stream, 5);
+        await server.ReceiveCertificateRequestAnswerAsync(request, [9]);
+
+        string[] afterHandshake = [.. observed.Skip(handshakeMessages)];
+        Diagnostics.Act("observed after the handshake", string.Join("; ", afterHandshake));
+        CollectionAssert.AreEqual(new[] { "Read Handshake 13 0x0303 20", "Write Handshake 11 0x0303 9", "Write Handshake 20 0x0303 36" }, afterHandshake);
+    }
+
     [TestMethod]
     public async Task EachOfTwoRequestsIsAnsweredOverTheHandshakeTranscriptAndItsOwnContext()
     {

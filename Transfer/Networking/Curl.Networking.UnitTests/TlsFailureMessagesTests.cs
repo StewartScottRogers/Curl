@@ -990,11 +990,13 @@ public sealed partial class TlsFailureMessagesTests
     }
 
     [TestMethod]
-    public async Task HandBuiltReadAsync_ServerAlertWithNoMessageSet_LetsTheAlertEscape()
+    public async Task HandBuiltReadAsync_ServerFatalAlertWithNoMessageSet_FailsWithOpenSslSslReadText()
     {
         var connection = new HandBuiltTlsConnection(new AlertOnReadStream(fromServer: true), new StallingConnection(), null, string.Empty, matchesOpenSslBuild: true);
 
-        await Assert.ThrowsExactlyAsync<Curl.Tls.TlsAlertException>(async () => await connection.ReadAsync(new byte[8], CancellationToken.None));
+        var failure = await Assert.ThrowsExactlyAsync<MissingCloseNotifyException>(async () => await connection.ReadAsync(new byte[8], CancellationToken.None));
+
+        Assert.AreEqual("OpenSSL SSL_read: OpenSSL/3.5.5: error:0A000416:SSL routines::sslv3 alert certificate unknown, errno 0", failure.Message);
     }
 
     [TestMethod]

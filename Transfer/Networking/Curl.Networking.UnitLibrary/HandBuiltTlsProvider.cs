@@ -580,7 +580,8 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
             Clock = _timeProvider,
         };
 
-    // The OpenSSL build traces the alerts a read takes in through TraceEvents, and lets the server's alert escape as it is.
+    // The OpenSSL build traces the alerts a read takes in through TraceEvents, and fails a read the server's alert ends
+    // with SSL_read's text for that alert (STD-401).
     private HandBuiltTlsConnection OpenSslConnectionOver(HandBuiltHandshake handshake, HandshakeRun run) =>
         new(handshake.Stream!, run.Plaintext, run.Prepared.ClientCertificate, TlsFailureMessages.MissingCloseNotify(matchesSchannelBuild: false), matchesOpenSslBuild: true)
         {

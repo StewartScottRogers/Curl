@@ -352,6 +352,22 @@ internal static class TlsFailureMessages
     }.ToFrozenDictionary();
 
     /// <summary>
+    /// The OpenSSL build's exit 56 message for a read the hand-built client saw the server's fatal alert end:
+    /// <c>SSL_read</c>'s error string for the alert, reason code 1000 plus the alert, as
+    /// <see cref="OpenSslHandBuiltHandshakeFailure" /> names it, e.g. <c>OpenSSL SSL_read: OpenSSL/3.5.5:
+    /// error:0A00045C:SSL routines::tlsv13 alert certificate required, errno 0</c> after a post-handshake
+    /// certificate request went unanswered (measured with curl 8.23.0, STD-401).
+    /// </summary>
+    /// <param name="alert">The alert the server sent.</param>
+    /// <returns>The message curl prints.</returns>
+    internal static string OpenSslHandBuiltAlertReadFailure(TlsAlertDescription alert)
+    {
+        var reason = 1000 + (int)alert;
+        var text = OpenSslAlertReasons.GetValueOrDefault(alert, $"reason({reason})");
+        return $"OpenSSL SSL_read: OpenSSL/3.5.5: error:{0x0A000000 | reason:X8}:SSL routines::{text}, errno 0";
+    }
+
+    /// <summary>
     /// The Schannel build's message for exit 35 when the hand-built client's handshake fails
     /// for a reason other than verification (ADR-0140, "Failures and text"; ADR-0987): the
     /// server closing, or an alert the client sent under a ceiling of TLS 1.0 or 1.1, is
