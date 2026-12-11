@@ -1,4 +1,4 @@
-﻿using System.Text;
+using System.Text;
 using Curl.Protocol.Abstractions;
 
 namespace Curl.Networking;
@@ -210,11 +210,14 @@ internal static class ConnectTunnelVerboseLines
 
     // Joins an obsolete-folded continuation line to the header line before it as curl 8.22.0
     // prints it with -v (BL-6626, STD-394): the line end of the line before is dropped and the
-    // continuation's leading blanks become a single space.
+    // continuation's leading blanks become a single space; the blanks that ended the line before\r\n    // are dropped too (upstream test1941: "from \\r\\n the\\t\\r\\n\\t\\tconnect" is "from the connect").
     private static void AppendContinuation(List<byte> unfolded, ReadOnlySpan<byte> continuation)
     {
         var lineEnd = unfolded.Count >= 2 && unfolded[^2] == '\r' ? 2 : 1;
         unfolded.RemoveRange(unfolded.Count - lineEnd, lineEnd);
+        var keptLength = System.Runtime.InteropServices.CollectionsMarshal.AsSpan(unfolded).TrimEnd(" \t"u8).Length;
+        unfolded.RemoveRange(keptLength, unfolded.Count - keptLength);
+
         unfolded.Add((byte)' ');
         unfolded.AddRange(continuation.TrimStart(" \t"u8));
     }
