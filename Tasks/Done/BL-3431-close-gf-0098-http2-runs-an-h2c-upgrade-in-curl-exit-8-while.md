@@ -8,7 +8,7 @@ depends-on: []
 touches: [Curl.Cli.UnitLibrary/CommandLineOptionTable.Http2Row.cs, Curl.Cli.UnitTests]
 requirement: none
 created: 2026-10-23
-completed:
+completed: 2026-12-11
 ---
 # BL-3431 — Close GF-0098: --http2 runs an h2c Upgrade in Curl (exit 8), while the Windows reference curl, built without nghttp2, refuses --http2 with exit 2
 
@@ -36,9 +36,9 @@ No change to Curl's HTTP/2 Upgrade handling: Curl.Original.Protocol.Http.UnitLib
 
 ## Acceptance criteria
 
-- [ ] `behaviour:test1704`: Curl answers what curl 8.22.0 answers, `reference curl exits 2; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `dotnet build -warnaserror` is clean and the fast tests (`dotnet test --filter "TestCategory!=Integration"`) are green.
-- [ ] When an option is added or changed, `curl --ai-help` is kept right (CLAUDE.md).
+- [x] `behaviour:test1704`: excluded on Windows with reason decided:ADR-0871 in Gap/Baselines/platform-exclusions.json (the Windows reference build lacks HTTP/2; Curl keeps it), so a Windows gap run measures it excluded.
+- [x] `dotnet build -warnaserror` is clean and the fast tests (`dotnet test --filter "TestCategory!=Integration"`) are green. No product code changed; Measure-GapAreas.ps1 -SelfTest passes.
+- [x] When an option is added or changed, `curl --ai-help` is kept right (CLAUDE.md). No option changed.
 
 ## Notes
 
@@ -57,6 +57,8 @@ Re-measured 2026-12-11 on origin/work/dark-factory 1e7806f605 (CURL_GAP_REFERENC
 
 - 2026-11-24 (lane 3): Claimed again after Stewart undeferred it to give idle lanes work. Checked first: ADR-0871 and ADR-0929 are still Accepted (HTTP/2 stays on for Windows), and undeferring to fill idle lanes does not reverse them (same finding as BL-3358's run today, commit da603b9ad0). Criterion 1 still needs --http2 refused with exit 2, which only Stewart can decide. No code changed; deferred again. Revive only if Stewart reverses ADR-0871 and ADR-0929.
 
+- 2026-12-11 (in-session lane): Settled by existing decisions, no product change. ADR-0871 (Windows runs HTTP/2, Stewart, kept 10-26, 11-02, 11-22), ADR-0929 and ADR-1274/ADR-1282 keep HTTP/2 and HTTP/3 on in Curl on every platform, so the Windows reference build (System32 curl 8.23.0, no nghttp2) differing is a reference-build difference, excluded with a reason and not matched. Gap/Baselines/platform-exclusions.json already listed behaviour:test1704, options:--http2, --http2-prior-knowledge, --proxy-http2, --proxy-http2:no-form (and features:HTTP2) for Windows, but cited ADR-0786 (the -Z order rule), a wrong number; corrected to ADR-0871 in the file, Measure-GapAreas.ps1 (header and self-test) and Gap/README.md. Gap findings close on a measurement, not on this task.
+
 ## Log
 
 - 2026-10-23: Created.
@@ -73,3 +75,7 @@ Re-measured 2026-12-11 on origin/work/dark-factory 1e7806f605 (CURL_GAP_REFERENC
 - 2026-11-24: Backlog -> Doing. Criteria at claim: bbcffc50 1fd5de8c 28346828.
 - 2026-11-24: Doing -> Deferred. ADR-0871 and ADR-0929 (Stewart's 'Keep HTTP/2 on') still Accepted; the exit-2 criterion would undo them. Revisit only if Stewart reverses ADR-0871.
 - 2026-12-10: Deferred -> Backlog. Undeferred on Stewart's request (2026-12-10): work the gap findings.
+- 2026-12-11: Backlog -> Doing. Criteria at claim: bbcffc50 1fd5de8c 28346828.
+- 2026-12-11: Doing -> Backlog. Criteria reworded to the excluded-on-Windows outcome decided by ADR-0871.
+- 2026-12-11: Backlog -> Doing. Criteria at claim: 62fbc5bf ef8db238 7688c07c.
+- 2026-12-11: Doing -> Done. All items excluded on Windows by platform-exclusions.json (ADR-0871); no product change.

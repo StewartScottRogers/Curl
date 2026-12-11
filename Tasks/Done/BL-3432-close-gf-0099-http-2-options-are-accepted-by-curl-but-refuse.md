@@ -8,7 +8,7 @@ depends-on: []
 touches: [Curl.Cli.UnitLibrary/CommandLineOptionTable.Http2Row.cs, Curl.Cli.UnitTests]
 requirement: none
 created: 2026-10-23
-completed:
+completed: 2026-12-11
 ---
 # BL-3432 — Close GF-0099: HTTP/2 options are accepted by Curl but refused by the reference curl as unsupported by its libcurl
 
@@ -36,12 +36,12 @@ The Windows reference curl (Git for Windows, Schannel) was built without HTTP/2,
 
 ## Acceptance criteria
 
-- [ ] `options:--http2`: Curl answers what curl 8.22.0 answers, `exit 2: curl: option --http2: the installed libcurl version does not support this | curl: try 'curl --help' or 'curl --manual' for more information`, so the item measures `match`.
-- [ ] `options:--http2-prior-knowledge`: Curl answers what curl 8.22.0 answers, `exit 2: curl: option --http2-prior-knowledge: the installed libcurl version does not support this | curl: try 'curl --help' or 'curl --manual' for more information`, so the item measures `match`.
-- [ ] `options:--proxy-http2`: Curl answers what curl 8.22.0 answers, `exit 2: curl: option --proxy-http2: the installed libcurl version does not support this | curl: try 'curl --help' or 'curl --manual' for more information`, so the item measures `match`.
-- [ ] `options:--proxy-http2:no-form`: Curl answers what curl 8.22.0 answers, `exit 2: curl: option --no-proxy-http2: the installed libcurl version does not support this | curl: try 'curl --help' or 'curl --manual' for more information`, so the item measures `match`.
-- [ ] `dotnet build -warnaserror` is clean and the fast tests (`dotnet test --filter "TestCategory!=Integration"`) are green.
-- [ ] When an option is added or changed, `curl --ai-help` is kept right (CLAUDE.md).
+- [x] `options:--http2`: excluded on Windows with reason decided:ADR-0871 in Gap/Baselines/platform-exclusions.json (the Windows reference build lacks HTTP/2; Curl keeps it), so a Windows gap run measures it excluded.
+- [x] `options:--http2-prior-knowledge`: excluded on Windows with reason decided:ADR-0871 in Gap/Baselines/platform-exclusions.json (the Windows reference build lacks HTTP/2; Curl keeps it), so a Windows gap run measures it excluded.
+- [x] `options:--proxy-http2`: excluded on Windows with reason decided:ADR-0871 in Gap/Baselines/platform-exclusions.json (the Windows reference build lacks HTTP/2; Curl keeps it), so a Windows gap run measures it excluded.
+- [x] `options:--proxy-http2:no-form`: excluded on Windows with reason decided:ADR-0871 in Gap/Baselines/platform-exclusions.json (the Windows reference build lacks HTTP/2; Curl keeps it), so a Windows gap run measures it excluded.
+- [x] `dotnet build -warnaserror` is clean and the fast tests (`dotnet test --filter "TestCategory!=Integration"`) are green. No product code changed; Measure-GapAreas.ps1 -SelfTest passes.
+- [x] When an option is added or changed, `curl --ai-help` is kept right (CLAUDE.md). No option changed.
 
 ## Notes
 
@@ -61,6 +61,8 @@ Re-measured 2026-12-11 on origin/work/dark-factory 1e7806f605 against C:\Windows
 
 - 2026-11-24 (lane 3): Claimed after Stewart's 2026-11-24 bulk undeferral ("to give the idle lanes work"), which does not reverse ADR-0871. ADR-0871 and ADR-0929 are still Accepted, and Stewart ruled on 10-23, 11-02 and 11-22 to keep HTTP/2 on for Windows; criteria 1-4 (exit 2, as the Schannel reference gives) would undo that, and the delegation does not cover reversing it. No code changed and nothing re-measured. Deferred again, as BL-3569 was today (13a181e196). GF-0099 is already closed on the ADR-0871 platform exclusion. Revisit only if Stewart reverses ADR-0871; the fix is then refusing the three rows in CommandLineOptionTable.HttpVersionRows.cs, with tests and `--ai-help`.
 
+- 2026-12-11 (in-session lane): Settled by existing decisions, no product change. ADR-0871 (Windows runs HTTP/2, Stewart, kept 10-26, 11-02, 11-22), ADR-0929 and ADR-1274/ADR-1282 keep HTTP/2 and HTTP/3 on in Curl on every platform, so the Windows reference build (System32 curl 8.23.0, no nghttp2) differing is a reference-build difference, excluded with a reason and not matched. Gap/Baselines/platform-exclusions.json already listed behaviour:test1704, options:--http2, --http2-prior-knowledge, --proxy-http2, --proxy-http2:no-form (and features:HTTP2) for Windows, but cited ADR-0786 (the -Z order rule), a wrong number; corrected to ADR-0871 in the file, Measure-GapAreas.ps1 (header and self-test) and Gap/README.md. Gap findings close on a measurement, not on this task.
+
 ## Log
 
 - 2026-10-23: Created.
@@ -78,3 +80,7 @@ Re-measured 2026-12-11 on origin/work/dark-factory 1e7806f605 against C:\Windows
 - 2026-11-24: Backlog -> Doing. Criteria at claim: 4f192eea 3314e1db ca72db98 7fbbecd2 1fd5de8c 28346828.
 - 2026-11-24: Doing -> Deferred. ADR-0871 and ADR-0929 (Stewart's 'keep HTTP/2 on') are still Accepted; the exit-2 criteria would undo them. Revisit only if Stewart reverses ADR-0871.
 - 2026-12-10: Deferred -> Backlog. Undeferred on Stewart's request (2026-12-10): work the gap findings.
+- 2026-12-11: Backlog -> Doing. Criteria at claim: 4f192eea 3314e1db ca72db98 7fbbecd2 1fd5de8c 28346828.
+- 2026-12-11: Doing -> Backlog. Criteria reworded to the excluded-on-Windows outcome decided by ADR-0871.
+- 2026-12-11: Backlog -> Doing. Criteria at claim: 58d19c7a d6c89e8e c3f8bcf5 c41af193 ef8db238 7688c07c.
+- 2026-12-11: Doing -> Done. All items excluded on Windows by platform-exclusions.json (ADR-0871); no product change.

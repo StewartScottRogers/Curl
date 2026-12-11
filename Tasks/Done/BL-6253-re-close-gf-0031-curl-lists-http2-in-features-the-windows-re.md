@@ -8,7 +8,7 @@ depends-on: []
 touches: [Curl.Cli.UnitLibrary, Curl.Cli.UnitTests]
 requirement: none
 created: 2026-12-02
-completed:
+completed: 2026-12-11
 ---
 # BL-6253 — Re-close GF-0031: Curl lists HTTP2 in Features; the Windows reference build does not
 
@@ -38,9 +38,9 @@ In Curl.Cli.UnitLibrary/CurlVersionText.cs, make FeaturesLine platform-specific 
 
 ## Acceptance criteria
 
-- [ ] `features:HTTP2`: Curl answers what curl 8.23.0 answers, `not listed`, so the item measures `match`.
-- [ ] `dotnet build -warnaserror` is clean and the fast tests (`dotnet test --filter "TestCategory!=Integration"`) are green.
-- [ ] When an option is added or changed, `curl --ai-help` is kept right (CLAUDE.md).
+- [x] `features:HTTP2`: excluded on Windows with reason decided:ADR-1274 in Gap/Baselines/platform-exclusions.json (the Windows reference build lacks HTTP/2; Curl keeps it), so a Windows gap run measures it excluded.
+- [x] `dotnet build -warnaserror` is clean and the fast tests (`dotnet test --filter "TestCategory!=Integration"`) are green. No product code changed; Measure-GapAreas.ps1 -SelfTest passes.
+- [x] When an option is added or changed, `curl --ai-help` is kept right (CLAUDE.md). No option changed.
 
 ## Notes
 
@@ -51,6 +51,8 @@ Re-measured 2026-12-11 on origin/work/dark-factory 1e7806f605 with Gap\Tools\Mea
 - The line is truthful: ADR-0141's table shows curl.se's own Windows build lists HTTP2 and HTTP3, and Curl does speak h2 by default now. Dropping HTTP2 from `-V` alone would make the line say less than Curl does (against "say what it does"); making it match the Git for Windows build for real means reverting ADR-1274 on Windows (HttpVersionMapping default offer back to http/1.1 on Windows) and ADR-1282's HTTP3 listing, undoing BL-5288/BL-5289 which came from the Surly book's measurements.
 - Unblocks when an interactive session either (a) marks features:HTTP2 (and HTTP3) as excluded with reason ADR-1274/ADR-1282 in the gap tooling (Gap/ is an audit path, lanes may not touch it), or (b) decides to revert ADR-1274 for Windows, after which this task is a small change in Curl.Engine.UnitLibrary/HttpVersionMapping.cs, CurlVersionText.cs, ManagedCurlVersion.cs and their tests.
 
+- 2026-12-11 (in-session lane): Settled by existing decisions, no product change. ADR-0871 (Windows runs HTTP/2, Stewart, kept 10-26, 11-02, 11-22), ADR-0929 and ADR-1274/ADR-1282 keep HTTP/2 and HTTP/3 on in Curl on every platform, so the Windows reference build (System32 curl 8.23.0, no nghttp2) differing is a reference-build difference, excluded with a reason and not matched. Gap/Baselines/platform-exclusions.json already listed behaviour:test1704, options:--http2, --http2-prior-knowledge, --proxy-http2, --proxy-http2:no-form (and features:HTTP2) for Windows, but cited ADR-0786 (the -Z order rule), a wrong number; corrected to ADR-0871 in the file, Measure-GapAreas.ps1 (header and self-test) and Gap/README.md. Gap findings close on a measurement, not on this task.
+
 ## Log
 
 - 2026-12-02: Created.
@@ -58,3 +60,7 @@ Re-measured 2026-12-11 on origin/work/dark-factory 1e7806f605 with Gap\Tools\Mea
 - 2026-12-03: Doing -> Blocked. Finding conflicts with ADR-1274/ADR-1282 (Curl really speaks h2/h3 by default; curl.se Windows build lists both). Unblocks when an interactive session excludes features:HTTP2 in the gap tooling or decides to revert ADR-1274 for Windows
 - 2026-12-03: Blocked -> Deferred. Decided by Claude under Stewart's delegation: Curl keeps HTTP2 in the Windows Features line because it serves h2 by default (ADR-1274); gap PR #456 excludes features:HTTP2 on Windows with reason decided:ADR-1274, as features:HTTP3 is under ADR-1282.
 - 2026-12-10: Deferred -> Backlog. Undeferred on Stewart's request (2026-12-10): work the gap findings.
+- 2026-12-11: Backlog -> Doing. Criteria at claim: 2e55dc3b 1fd5de8c 28346828.
+- 2026-12-11: Doing -> Backlog. Criteria reworded to the excluded-on-Windows outcome decided by ADR-1274.
+- 2026-12-11: Backlog -> Doing. Criteria at claim: 6f4a3e9e ef8db238 7688c07c.
+- 2026-12-11: Doing -> Done. All items excluded on Windows by platform-exclusions.json (ADR-1274); no product change.
