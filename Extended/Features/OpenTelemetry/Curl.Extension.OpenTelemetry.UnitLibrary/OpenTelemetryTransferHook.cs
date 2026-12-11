@@ -79,7 +79,8 @@ internal sealed class OpenTelemetryTransferHook(string endpoint, Action<Span<byt
         CancellationToken cancellationToken)
     {
         var span = OtlpHttpClientSpan.For(traceParent, context, result, start, context.TimeProvider.GetUtcNow());
-        var failure = await new OtlpHttpExporter(services.Connector).ExportAsync(endpoint, OtlpJsonWriter.Write(span), cancellationToken);
+        var exporter = new OtlpHttpExporter(services.Connector) { Proxy = context.Proxy, NoProxy = context.NoProxy };
+        var failure = await exporter.ExportAsync(endpoint, OtlpJsonWriter.Write(span), cancellationToken);
         if (failure is not null)
         {
             context.DiagnosticLog.Write(DiagnosticLogLevel.Warning, LogComponent, $"OTLP export to {endpoint} failed: {failure}");

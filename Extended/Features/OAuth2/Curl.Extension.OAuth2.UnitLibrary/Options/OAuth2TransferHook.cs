@@ -194,6 +194,8 @@ internal sealed class OAuth2TransferHook(OAuth2Configuration? configuration, str
         var request = configuration!.Request with { DpopKeyThumbprint = key?.Thumbprint };
         OAuth2HttpClient httpClient = new(services.Connector)
         {
+            Proxy = context.Proxy,
+            NoProxy = context.NoProxy,
             DpopProver = key is null ? null : new OAuth2DpopTokenProver(key, request.TokenEndpoint, context.TimeProvider),
         };
         var flow = configuration.FlowFor(httpClient, services, context.TimeProvider, messages, randomBytes);
