@@ -1,3 +1,4 @@
+﻿using System.Net;
 using System.Runtime.ExceptionServices;
 using Curl.Protocol.Abstractions;
 
@@ -127,7 +128,7 @@ public sealed partial class TcpConnector
 
             if (!onThisConnection)
             {
-                return await CloseUnopenedTunnelAsync(connection, reply, proxyAuthorization, exception, answer, tunnel.AuthenticatorEvents.FirstSspiFailure, tunnel.Target, tunnel.ReplyHeadBytes.Value, tunnel.LastStatusReply.Value).ConfigureAwait(false);
+                return await CloseUnopenedTunnelAsync(connection, dialed.LocalEndPoint, dialed.RemoteEndPoint, reply, proxyAuthorization, exception, answer, tunnel.AuthenticatorEvents.FirstSspiFailure, tunnel.Target, tunnel.ReplyHeadBytes.Value, tunnel.LastStatusReply.Value).ConfigureAwait(false);
             }
 
             proxyAuthorization = answer;
@@ -145,6 +146,8 @@ public sealed partial class TcpConnector
     /// </summary>
     private static async ValueTask<(ConnectResult? Result, string? RedialAuthorization)> CloseUnopenedTunnelAsync(
         IConnection connection,
+        IPEndPoint? localEndPoint,
+        IPEndPoint? remoteEndPoint,
         HttpProxyTunnelReply reply,
         string? proxyAuthorization,
         ExceptionDispatchInfo? exception,
@@ -156,7 +159,7 @@ public sealed partial class TcpConnector
     {
         await connection.DisposeAsync().ConfigureAwait(false);
         exception?.Throw();
-        return redialAuthorization is null ? (TunnelFailure(reply, proxyAuthorization, firstSspiFailure, target, headBytes, lastStatusReply), null) : (null, redialAuthorization);
+        return redialAuthorization is null ? (TunnelFailure(reply, proxyAuthorization, firstSspiFailure, target, headBytes, lastStatusReply).WithEndPointsBeforeFailure(localEndPoint, remoteEndPoint), null) : (null, redialAuthorization);
     }
 
     /// <summary>
