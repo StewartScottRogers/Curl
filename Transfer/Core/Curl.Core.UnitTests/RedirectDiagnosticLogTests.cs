@@ -1,3 +1,5 @@
+using Curl.Core.Fakes;
+using Curl.Protocol.Abstractions;
 using Curl.Testing;
 
 namespace Curl.Core;
@@ -28,5 +30,17 @@ public sealed class RedirectDiagnosticLogTests
         diagnostics.Diff("logged", expected, logged);
         diagnostics.Assert("logged", expected, logged);
         Assert.AreEqual(expected, logged);
+    }
+
+    [TestMethod]
+    public void Followed_TargetWithCredentialQuery_LogsTheQueryValueRedacted()
+    {
+        RecordingDiagnosticLog log = new(DiagnosticLogLevel.Info);
+
+        new RedirectDiagnosticLog(log).Followed(302, "https://u:p@h/k9?access_token=REL_AT_SECRET&a=1", false, false);
+
+        CollectionAssert.AreEqual(
+            new[] { (DiagnosticLogLevel.Info, DiagnosticLogComponents.Redirect, "following 302 to https://h/k9?access_token=REDACTED&a=1, method kept") },
+            log.Lines);
     }
 }

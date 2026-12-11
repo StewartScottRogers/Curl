@@ -28,7 +28,7 @@ transport of RFC 4253 and the authentication of RFC 4252.
   and the channel is the transfer's connection. SFTP and SCP run their own SSH session over the
   channel (end-to-end, as `ProxyJump` does); TLS schemes run curl's TLS handshake over it with
   curl's ALPN list; every other scheme is tunnelled as plain TCP.
-- **The session to the jump host** is the same client curl's SFTP and SCP use
+- **The session to the jump host** (the known-hosts file, and what skips or pins its check, superseded by ADR-1619) is the same client curl's SFTP and SCP use
   (`Curl.Ssh.UnitLibrary`): the jump host's key is checked against the user's known-hosts file
   before anything is authenticated, then the password, the ssh-agent (Pageant on Windows) and
   the user's key files are tried, as curl's SSH does.

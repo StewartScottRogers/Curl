@@ -104,7 +104,7 @@ public sealed class CurlCompositionRtspTests
     }
 
     [TestMethod]
-    public async Task CreateRunner_VerboseIncludeWithBody_WritesTheHeadAndTheBodyAndShutsTheConnectionDown()
+    public async Task CreateRunner_VerboseIncludeWithBody_WritesTheHeadAndTheBodyAndLeavesTheConnectionIntact()
     {
         ScriptedConnector connector = new([Latin1.GetBytes("RTSP/1.0 200 OK\r\nCSeq: 1\r\nContent-Length: 2\r\n\r\nok")]);
 
@@ -127,7 +127,7 @@ public sealed class CurlCompositionRtspTests
                 "< Content-Length: 2",
                 "< ",
                 "{ [2 bytes data]",
-                "* shutting down connection #0"]),
+                "* Connection #0 to host 127.0.0.1:47973 left intact"]),
             standardError);
         Assert.AreEqual(0, exitCode);
     }

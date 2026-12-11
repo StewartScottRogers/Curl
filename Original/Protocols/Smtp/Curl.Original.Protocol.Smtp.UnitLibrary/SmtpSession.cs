@@ -98,9 +98,15 @@ internal sealed class SmtpSession(
             // The report keeps the last complete reply's code, the greeting's 220 when EHLO was cut off (STD-414).
             return TransferResult.Failure(CurlExitCode.RecvError, missing.Message) with { Report = new TransferReport { ResponseCode = channel.LastReplyCode } };
         }
+        catch (ServerResponseTimeoutException timedOut)
+        {
+            // curl's pingpong timeout: no QUIT, and the report keeps the last complete reply's code (STD-439).
+            return TransferResult.Failure(CurlExitCode.OperationTimedOut, timedOut.Message) with { Report = new TransferReport { ResponseCode = channel.LastReplyCode } };
+        }
         catch (SmtpNulByteInReplyException)
         {
-            return TransferResult.Failure(CurlExitCode.WeirdServerReply, SmtpSessionMessages.NulByteInResponseLine);
+            // The report keeps the last complete reply's code, the greeting's 220 for a NUL in EHLO's (STD-469).
+            return TransferResult.Failure(CurlExitCode.WeirdServerReply, SmtpSessionMessages.NulByteInResponseLine) with { Report = new TransferReport { ResponseCode = channel.LastReplyCode } };
         }
         catch (InvalidDataException)
         {
@@ -118,7 +124,14 @@ internal sealed class SmtpSession(
                 context.Events.ReportInfo(infoLine);
             }
 
-            return TransferResult.Failure(failure.ExitCode, failure.Message);
+            // The report keeps the last reply's code, the 334 challenge for a failed NTLM exchange (STD-470), and
+            // curl's exit 94 is its strerror text, which no failf echoes to -v.
+            return TransferResult.Failure(failure.ExitCode, failure.Message)
+                with
+            {
+                Report = new TransferReport { ResponseCode = channel.LastReplyCode },
+                IsErrorMessageEchoed = failure.ExitCode == CurlExitCode.AuthError,
+            };
         }
 
         channel.Trace.PerformStarts();
@@ -321,7 +334,7 @@ internal sealed class SmtpSession(
         {
             return TransferResult.Failure(secured.ExitCode, secured.ErrorMessage!)
                 with
-            { Report = new TransferReport { ResponseCode = StartTlsAccepted } };
+            { Report = new TransferReport { ResponseCode = StartTlsAccepted }, IsErrorMessageEchoed = secured.IsErrorMessageEchoed };
         }
 
         if (opened is not null)

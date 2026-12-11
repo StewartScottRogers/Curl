@@ -22,14 +22,14 @@ internal static class RtspVerboseLines
     /// <summary>
     /// Determines whether curl keeps the connection a transfer ended with
     /// <paramref name="result" />: after a success, a <c>CSeq</c> mismatch (85) or a refused
-    /// <c>-H Session</c> header (43), unless a reply body was read; never after any other
+    /// <c>-H Session</c> header (43), a reply body or not after a success (curl 8.23.0 keeps it, STD-466) but only without one after the others; never after any other
     /// failure.
     /// </summary>
     /// <param name="result">The transfer's result.</param>
     /// <returns><see langword="true" /> when the connection is left intact for reuse.</returns>
     internal static bool LeavesIntact(TransferResult result) =>
-        result.ExitCode is CurlExitCode.Ok or CurlExitCode.RtspCseqError or CurlExitCode.BadFunctionArgument
-        && result.BytesTransferred == 0;
+        result.ExitCode == CurlExitCode.Ok
+        || (result.ExitCode is CurlExitCode.RtspCseqError or CurlExitCode.BadFunctionArgument && result.BytesTransferred == 0);
 
     /// <summary>
     /// Formats the line for what became of a connection curl does not keep: <c>shutting down</c>
@@ -50,4 +50,48 @@ internal static class RtspVerboseLines
     /// <returns>The line, such as <c>Connection #0 to host 127.0.0.1:554 left intact</c>.</returns>
     internal static string LeftIntact(long connectionNumber, string host, int port) =>
         string.Create(CultureInfo.InvariantCulture, $"Connection #{connectionNumber} to host {host}:{port} left intact");
+
+    /// <summary>
+    /// Reports the head of a <c>401</c> the request is sent again on the same connection to answer, as curl 8.23.0 does
+    /// (STD-467): its body is ignored, and the size set while ignoring it when a <c>Content-Length</c> gave one.
+    /// </summary>
+    /// <param name="events">The transfer's events.</param>
+    /// <param name="head">The <c>401</c> reply's head.</param>
+    internal static void ReportIgnoredBody(ITransferEvents events, RtspReplyHead head)
+    {
+        events.ReportInfo("Ignoring the response-body");
+        if (head.HeaderLines.Any(line => line.Key.Equals("Content-Length", StringComparison.OrdinalIgnoreCase)))
+        {
+            events.ReportInfo("setting size while ignoring");
+        }
+    }
+
+    /// <summary>
+    /// Reports what curl 8.23.0 writes between a <c>401</c> and the request that answers it on the same connection: the
+    /// connection left intact, <c>Issue another request to this URL</c>, then the connection reused (STD-467).
+    /// </summary>
+    /// <param name="context">The transfer.</param>
+    /// <param name="connectionNumber">curl's number for the connection.</param>
+    internal static void ReportRetryOnSameConnection(ITransferContext context, long connectionNumber)
+    {
+        CurlUrl url = context.Url;
+        int port = url.IsDefaultPort ? RtspProtocolHandler.DefaultPort : url.Port;
+        context.Events.ReportInfo(LeftIntact(connectionNumber, url.IdnHost, port));
+        context.Events.ReportInfo(string.Create(CultureInfo.InvariantCulture, $"Issue another request to this URL: '{url.OriginalString}'"));
+        context.Events.ReportConnectionReused(new ConnectionReusedEvent
+        {
+            Scheme = "rtsp",
+            IsProxy = false,
+            HostName = url.IdnHost,
+            Port = port,
+            ConnectionNumber = connectionNumber,
+        });
+    }
+
+    /// <summary>Formats the line curl writes before it sends a request with <paramref name="authorization" />, such as <c>Server auth using Basic with user 'a'</c>.</summary>
+    /// <param name="authorization">The <c>Authorization</c> header value; its first word is the scheme.</param>
+    /// <param name="userName">The user name the credentials carry.</param>
+    /// <returns>The line.</returns>
+    internal static string ServerAuthUsing(string authorization, string? userName) =>
+        string.Create(CultureInfo.InvariantCulture, $"Server auth using {authorization.Split(' ')[0]} with user '{userName}'");
 }

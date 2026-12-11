@@ -1,4 +1,4 @@
-using System.Collections.Concurrent;
+﻿using System.Collections.Concurrent;
 using System.Globalization;
 using System.Net;
 using Curl.Http2;
@@ -123,6 +123,20 @@ internal sealed class Http2StreamConnection(Http2Session session, string scheme,
     /// <summary>The failure of a response this client shut the connection down for, thrown once the bytes before it are read.</summary>
     private HttpTransferException? malformedResponseFailure;
 
+    /// <summary>The failure of a RST_STREAM with an error that arrived after the response ended and before the request did, thrown once the response is read (STD-459).</summary>
+    private HttpTransferException? resetAfterResponseEndFailure;
+
+    /// <summary>Body bytes the response's end kept from going out, taken by <see cref="TakeBodyBytesNotSent" />.</summary>
+    private long bodyBytesNotSent;
+
+    /// <inheritdoc />
+    public long TakeBodyBytesNotSent()
+    {
+        long notSent = bodyBytesNotSent;
+        bodyBytesNotSent = 0;
+        return notSent;
+    }
+
     /// <inheritdoc />
     public bool IsSecure => session.Connection.IsSecure;
 
@@ -220,6 +234,7 @@ internal sealed class Http2StreamConnection(Http2Session session, string scheme,
 
             if (isResponseEnded)
             {
+                ThrowResetAfterResponseEnd();
                 return 0;
             }
 
@@ -285,8 +300,17 @@ internal sealed class Http2StreamConnection(Http2Session session, string scheme,
             await ReceiveFrameAsync(framesTaken, cancellationToken).ConfigureAwait(false);
         }
 
+        ThrowResetAfterResponseEnd();
         received.Clear();
         unread = ReadOnlyMemory<byte>.Empty;
+    }
+
+    private void ThrowResetAfterResponseEnd()
+    {
+        if (resetAfterResponseEndFailure is not null)
+        {
+            throw resetAfterResponseEndFailure;
+        }
     }
 
     /// <summary>
@@ -503,10 +527,14 @@ internal sealed class Http2StreamConnection(Http2Session session, string scheme,
 
     /// <summary>
     /// Sends <paramref name="data" />, taking a frame whenever the windows are used up, until it
-    /// has gone, the response's end stops it, or a stopped upload withholds the rest.
+    /// has gone, the response's end stops it, or a stopped upload withholds the rest. What the response's end
+    /// kept from going out is counted as not sent (<see cref="TakeBodyBytesNotSent" />, STD-460), except what
+    /// curl had already read from its source into the chunk it was sending (<see cref="ReadChunkLength" />,
+    /// measured, BL-5973 Notes).
     /// </summary>
     private async ValueTask SendDataWithinWindowsAsync(ReadOnlyMemory<byte> data, CancellationToken cancellationToken)
     {
+        int offered = data.Length;
         while (!data.IsEmpty && !StopsSendingData)
         {
             int framesSeen = framesTaken;
@@ -523,6 +551,22 @@ internal sealed class Http2StreamConnection(Http2Session session, string scheme,
                 await ReceiveFrameAsync(framesSeen, cancellationToken).ConfigureAwait(false);
             }
         }
+
+        CountBodyBytesNotSent(offered, data.Length);
+    }
+
+    /// <summary>The size of the chunks curl reads its upload in, whose first one it counts as uploaded even when the response ends before all of it goes out.</summary>
+    private const int ReadChunkLength = 65536;
+
+    /// <summary>
+    /// Counts what of <paramref name="offered" /> bytes the response's end left unsent (<paramref name="remaining" />), less the
+    /// rest of the <see cref="ReadChunkLength" /> chunk curl had begun sending.
+    /// </summary>
+    private void CountBodyBytesNotSent(int offered, int remaining)
+    {
+        int sent = offered - remaining;
+        int restOfChunk = (ReadChunkLength - (sent % ReadChunkLength)) % ReadChunkLength;
+        bodyBytesNotSent += Math.Max(0, remaining - restOfChunk);
     }
 
     /// <summary>Whether the response's end has stopped the request's DATA.</summary>
@@ -581,12 +625,38 @@ internal sealed class Http2StreamConnection(Http2Session session, string scheme,
             {
                 await TakeNextFrameAsync(cancellationToken).ConfigureAwait(false);
                 await SendWithheldDataAsync(cancellationToken).ConfigureAwait(false);
+                await ReadBufferedFramesAfterResponseEndAsync(cancellationToken).ConfigureAwait(false);
                 framesTaken++;
             }
         }
         finally
         {
             receiving.Release();
+        }
+    }
+
+    /// <summary>Whether the response has ended with the request unfinished, no reset failure is recorded, nothing is waiting for this stream and the session holds a buffered frame to read.</summary>
+    private bool CanReadBufferedFramesAfterResponseEnd =>
+        isResponseEnded && !isRequestEnded && resetAfterResponseEndFailure is null && !HasReceived && session.HasBufferedFrame;
+
+    /// <summary>
+    /// Reads the frames that already arrived once the response has ended with the request still unfinished, as curl goes on
+    /// reading what is buffered: a RST_STREAM with an error then fails the transfer, once the response is read (exit 92,
+    /// STD-459), where NO_ERROR leaves it whole. It stops at a frame this stream has to take.
+    /// </summary>
+    private async ValueTask ReadBufferedFramesAfterResponseEndAsync(CancellationToken cancellationToken)
+    {
+        while (CanReadBufferedFramesAfterResponseEnd)
+        {
+            try
+            {
+                await session.ReceiveAsync(this, cancellationToken).ConfigureAwait(false);
+            }
+            catch (Http2StreamResetException reset)
+            {
+                // NO_ERROR is the stream's end, which the response already reached.
+                resetAfterResponseEndFailure = reset.ErrorCode == Http2ErrorCode.NoError ? null : FailureOf(reset);
+            }
         }
     }
 
@@ -740,24 +810,21 @@ internal sealed class Http2StreamConnection(Http2Session session, string scheme,
     /// <summary>
     /// Tells whether the server refused this stream: reset it with REFUSED_STREAM, or sent a
     /// GOAWAY with NO_ERROR whose last stream ID is below it, which nghttp2 closes the stream for with
-    /// REFUSED_STREAM too. A GOAWAY with an error code before the final head is no refusal and is never sent again (STD-419).
+    /// REFUSED_STREAM too. A GOAWAY with an error code is no refusal, before or after the final head, and is never sent again (STD-419, STD-436).
     /// </summary>
     private bool IsRefusal(Exception exception) =>
         exception is Http2StreamResetException { ErrorCode: Http2ErrorCode.RefusedStream }
-        || (exception is Http2GoAwayException goAway && goAway.GoAway.LastStreamId < streamId && (goAway.GoAway.ErrorCode == Http2ErrorCode.NoError || isFinalHeadReceived));
+        || (exception is Http2GoAwayException goAway && goAway.GoAway.LastStreamId < streamId && goAway.GoAway.ErrorCode == Http2ErrorCode.NoError);
 
     /// <summary>
     /// Gives the failure for a stream the server refused (<see cref="IsRefusal" />): exit 56 marked
     /// <see cref="HttpTransferException.IsStreamRefused" />, which the handler sends again on a
     /// new connection as curl 8.18.0 with nghttp2 does, with no <c>-v</c> line of its own
-    /// (measured, BL-3560 Notes). A GOAWAY refuses with the reset text of an error code, except a GOAWAY with NO_ERROR
+    /// (measured, BL-3560 Notes). A GOAWAY refuses with the reset text, except a GOAWAY with NO_ERROR
     /// after the final head, which curl 8.23.0 reports as the plain failed receive (STD-426).
     /// </summary>
     private HttpTransferException Refused(Exception exception) =>
-        new(CurlExitCode.RecvError, GoAwayResetsTheStream(exception) ? HttpTransferMessages.Http2GoAwayReceiveFailure : HttpTransferMessages.ReceiveFailed) { IsStreamRefused = true };
-
-    private bool GoAwayResetsTheStream(Exception exception) =>
-        exception is Http2GoAwayException goAway && !(isFinalHeadReceived && goAway.GoAway.ErrorCode == Http2ErrorCode.NoError);
+        new(CurlExitCode.RecvError, exception is Http2GoAwayException && !isFinalHeadReceived ? HttpTransferMessages.Http2GoAwayReceiveFailure : HttpTransferMessages.ReceiveFailed) { IsStreamRefused = true };
 
     private void ThrowIfClosed()
     {
@@ -775,17 +842,26 @@ internal sealed class Http2StreamConnection(Http2Session session, string scheme,
     }
 
     /// <summary>
-    /// Gives the failure for a GOAWAY with an error: exit 18 once the final head is in (STD-315; a GOAWAY that still
-    /// covers a stream already receiving its body never reaches here, the stream finishes, STD-420); before it, exit 92
-    /// when the GOAWAY leaves this stream unprocessed (curl 8.23.0 closes it with the GOAWAY's error code, STD-419), else exit 56 (CGR-272).
+    /// Gives the failure for a GOAWAY with an error: exit 92 when the GOAWAY leaves this stream unprocessed, before or after
+    /// the final head (curl 8.23.0 closes it with the GOAWAY's error code, STD-419, STD-436); otherwise exit 18 once the
+    /// final head is in (STD-315; a GOAWAY that still covers a stream already receiving its body never reaches here, the
+    /// stream finishes, STD-420), else exit 56 (CGR-272).
     /// </summary>
-    private HttpTransferException GoAwayFailure(Http2GoAwayException goAway) => isFinalHeadReceived
-        ? Closed()
-        : goAway.GoAway.LastStreamId < streamId
-            ? new(CurlExitCode.Http2Stream, HttpTransferMessages.Http2StreamResetByCurl(streamId, goAway.GoAway.ErrorCode))
-            : new(CurlExitCode.RecvError, HttpTransferMessages.Http2GoAwayReceiveFailure);
+    private HttpTransferException GoAwayFailure(Http2GoAwayException goAway)
+    {
+        if (goAway.GoAway.LastStreamId < streamId)
+        {
+            return new(CurlExitCode.Http2Stream, HttpTransferMessages.Http2StreamResetByCurl(streamId, goAway.GoAway.ErrorCode));
+        }
 
-    private HttpTransferException Closed() => isFinalHeadReceived
+        return isFinalHeadReceived ? Closed() : new(CurlExitCode.RecvError, HttpTransferMessages.Http2GoAwayReceiveFailure);
+    }
+
+    /// <summary>
+    /// Gives the failure for a close with the stream open: exit 18 once the final head is in, except that a GOAWAY the
+    /// peer sent before it closed, with no body byte in, is the HTTP/2 framing error curl reports (STD-437).
+    /// </summary>
+    private HttpTransferException Closed() => isFinalHeadReceived && !(session.Frames.PeerGoAway is not null && bodyBytesReceived == 0)
         ? new(CurlExitCode.PartialFile, HttpTransferMessages.PartialFile)
         : new(CurlExitCode.Http2, HttpTransferMessages.Http2FramingError);
 

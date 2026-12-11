@@ -66,6 +66,23 @@ public sealed partial record CurlRequest
     } = [];
 
     /// <summary>
+    /// Curl's extension options (ADR-1625), as <c>curl --extended-help</c> lists them: each pair is an option's long
+    /// name (<c>graphql</c>, or <c>--graphql</c>) and its value, or <see langword="null"/> for a flag such as
+    /// <c>sse</c> (a flag ignores any value given, as on the command line). They are refused as the command line
+    /// refuses them, with <see cref="Codes.CurlCode.FailedInit"/> (exit 2) and the text curl prints after
+    /// <c>curl: </c>: an unknown name (<c>option --name: is unknown</c>, which every name is while the
+    /// <c>CURL_EXTENSIONS</c> environment variable is <c>0</c>), a missing value (<c>option --name: requires parameter</c>),
+    /// and options the extensions refuse together or a value an extension refuses. An option given twice keeps its
+    /// last value. Default: none.
+    /// </summary>
+    /// <example><code>new CurlRequest(HttpMethod.Post, url) { ExtensionOptions = [new("graphql", "{ hello }"), new("sse", null)] }</code></example>
+    public IReadOnlyList<KeyValuePair<string, string?>> ExtensionOptions
+    {
+        get;
+        init => field = value ?? throw new ArgumentNullException(nameof(value));
+    } = [];
+
+    /// <summary>
     /// The request body, or <see langword="null"/> for none: bytes (<c>CURLOPT_POSTFIELDS</c> with
     /// their size; a byte array converts implicitly), a stream (<see cref="CurlContent.FromStream"/>) or a
     /// multipart body (<see cref="CurlMultipartContent"/>).

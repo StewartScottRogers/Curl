@@ -261,7 +261,7 @@ internal sealed class HttpExchangeLog(IDiagnosticLog log, string component)
 
     /// <summary>Gives <c>name: value</c>, the value hidden when <paramref name="name" /> is a secret header.</summary>
     private static string Loggable(string name, string value) =>
-        name + ": " + (IsSecret(name) ? ValueNotLogged : IsUrlHeader(name) ? WithoutUserInfo(value) : WithoutUserInfoInEachUrl(value));
+        name + ": " + (IsSecret(name) ? ValueNotLogged : IsUrlHeader(name) ? CredentialQueryRedactor.Redacted(WithoutUserInfo(value)) : WithoutUserInfoInEachUrl(value));
 
     /// <summary>Tells whether <paramref name="name" /> names a header whose value is a URL that may carry user-info.</summary>
     private static bool IsUrlHeader(string name) =>

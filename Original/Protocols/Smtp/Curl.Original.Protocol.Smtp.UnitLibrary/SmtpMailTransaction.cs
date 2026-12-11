@@ -76,6 +76,11 @@ internal sealed class SmtpMailTransaction(
         {
             result = TransferResult.Failure(CurlExitCode.RecvError, missing.Message);
         }
+        catch (ServerResponseTimeoutException timedOut)
+        {
+            // curl's pingpong timeout: no QUIT (STD-439).
+            result = TransferResult.Failure(CurlExitCode.OperationTimedOut, timedOut.Message);
+        }
         catch (SmtpNulByteInReplyException)
         {
             await channel.QuitAfterNulByteAsync().ConfigureAwait(false);
@@ -239,7 +244,7 @@ internal sealed class SmtpMailTransaction(
         trace.Enter(PostData);
 
         // Measured (curl 8.23.0): when the server closes instead of answering the message, curl keeps the 354 of DATA as the response code.
-        SmtpReply reply = await ReadReplyAsync().ConfigureAwait(false);
+        SmtpReply reply = await ReadEndOfDataReplyAsync().ConfigureAwait(false);
         if (reply.Code != MessageAccepted)
         {
             return TransferResult.Failure(CurlExitCode.WeirdServerReply, SmtpSessionMessages.WeirdServerReply);
@@ -290,6 +295,22 @@ internal sealed class SmtpMailTransaction(
         await channel.SendAsync(command).ConfigureAwait(false);
         channel.Trace.CommandSent(state);
         return await ReadReplyAsync().ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Reads the reply to the end of the message. <c>-m</c> passing during this wait is curl's pingpong timeout, exit 28
+    /// <c>server response timeout</c>, not the transfer's own <c>Operation timed out</c> (STD-468).
+    /// </summary>
+    private async ValueTask<SmtpReply> ReadEndOfDataReplyAsync()
+    {
+        try
+        {
+            return await ReadReplyAsync().ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (context.CancellationToken.IsCancellationRequested)
+        {
+            throw new ServerResponseTimeoutException();
+        }
     }
 
     private async ValueTask<SmtpReply> ReadReplyAsync()

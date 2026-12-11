@@ -24,7 +24,7 @@ public sealed class StompProtocolHandlerTests
 
         Assert.AreEqual(CurlExitCode.Ok, result.ExitCode);
         CollectionAssert.AreEqual(
-            new[] { ConnectFrame, "SEND\ndestination:/queue/a\ncontent-length:2\ncontent-type:application/octet-stream\nreceipt:send\n\nhi\0", "DISCONNECT\nreceipt:disconnect\n\n\0" },
+            new[] { ConnectFrame, "SEND\ndestination:/queue/a\ncontent-length:2\ncontent-type:application/octet-stream\npersistent:true\nreceipt:send\n\nhi\0", "DISCONNECT\nreceipt:disconnect\n\n\0" },
             connection.WrittenText.ToArray());
         Assert.IsTrue(connection.IsDisposed);
     }
@@ -45,7 +45,7 @@ public sealed class StompProtocolHandlerTests
 
         Assert.AreEqual(CurlExitCode.Ok, result.ExitCode);
         string send = connection.WrittenText.Single(frame => frame.StartsWith("SEND", StringComparison.Ordinal));
-        Assert.AreEqual("SEND\ndestination:/queue/a\ncontent-length:2\ncontent-type:text/plain\nreceipt:send\n\nhi\0", send);
+        Assert.AreEqual("SEND\ndestination:/queue/a\ncontent-length:2\ncontent-type:text/plain\npersistent:true\nreceipt:send\n\nhi\0", send);
     }
 
     [TestMethod]

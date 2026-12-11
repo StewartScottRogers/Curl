@@ -38,6 +38,27 @@ public sealed class WsProtocolHandlerCutOffUploadTests
         Assert.AreEqual(3L * FrameBytes, result.Report!.UploadSize);
     }
 
+    [TestMethod]
+    public async Task ExecuteAsync_ServerResetsMidUploadAfterEchoingAFrame_WritesTheEchoedFrameThenReportsTheReceiveFailure()
+    {
+        MemoryStream output = new();
+        byte[] echo = [0x82, 5, .. "hello"u8.ToArray()];
+        var context = new TransferContext
+        {
+            Url = CurlUrl.Parse("ws://127.0.0.1:47903/up"),
+            Output = output,
+            Upload = new MemoryStream(new byte[8 * 65_536]),
+        };
+        var connection = new EchoThenResetUploadConnection(Encoding.Latin1.GetBytes(Head101), echo, framesBeforeFailing: 2);
+
+        TransferResult result = await new WsProtocolHandler(new RecordingConnector(ConnectResult.Connected(connection)), new RecordingAuthenticator(), new FixedRandomSource())
+            .ExecuteAsync(context);
+
+        Assert.AreEqual(CurlExitCode.RecvError, result.ExitCode);
+        Assert.AreEqual("hello", Encoding.ASCII.GetString(output.ToArray()));
+        Assert.AreEqual(7L, result.Report!.DownloadSize);
+    }
+
     private static async Task<TransferResult> UploadAsync(ResettingUploadConnection connection)
     {
         var context = new TransferContext

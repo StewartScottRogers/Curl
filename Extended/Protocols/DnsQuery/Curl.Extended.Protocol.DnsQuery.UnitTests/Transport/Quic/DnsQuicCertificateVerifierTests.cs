@@ -23,14 +23,14 @@ public sealed class DnsQuicCertificateVerifierTests
     }
 
     [TestMethod]
-    public void Verify_ProviderRejects_RejectsWithTheProvidersMessage()
+    public void Verify_ProviderRejects_RejectsWithTheProvidersExitCodeAndMessage()
     {
         var provider = new HandshakingTlsProvider { ChainVerdict = ServerCertificateChainVerdict.Rejected(CurlExitCode.PeerFailedVerification, "untrusted root") };
 
         ServerCertificateVerdict verdict = new DnsQuicCertificateVerifier(provider, "doq.example").Verify(new ServerCertificateChain([[1]], null, null));
 
         Assert.IsFalse(verdict.IsAccepted);
-        Assert.AreEqual("untrusted root", verdict.Rejection);
+        Assert.AreEqual((CurlExitCode.PeerFailedVerification, "untrusted root"), verdict.Rejection);
     }
 
     [TestMethod]

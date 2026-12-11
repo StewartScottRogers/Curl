@@ -24,19 +24,18 @@ public sealed class Std393Tests
     }
 
     [TestMethod]
-    public void ReportOn_RedirectHopOpensANewConnectionWithoutConnect_ReportsNoConnectStatus()
+    public void ReportOn_RedirectHopOpensANewDirectConnection_KeepsTheEarlierHopsConnectStatus()
     {
+        // curl 8.23.0 prints [200 200 ...] for a hop that goes direct after a tunnel's (STD-455); STD-393 had assumed none.
         ConnectionEndPointRecorder recorder = new();
         recorder.RecordProxyConnect(ConnectResult.Connected(new ControlledConnection(), null, proxyConnectResponseCode: 200));
         recorder.ReportOn(TransferResult.Success(0));
 
         recorder.Clear(followingRedirect: true);
         recorder.RecordProxyConnect(ConnectResult.Connected(new ControlledConnection(), null));
-        TransferResult result = TransferResult.Success(0);
 
-        Assert.AreSame(result, recorder.ReportOn(result));
+        Assert.AreEqual(200, recorder.ReportOn(TransferResult.Success(0)).Report!.ProxyConnectResponseCode);
     }
-
     [TestMethod]
     public void ReportOn_ReusedConnectionAfterATunnelInTheSameTransfer_KeepsTheTunnelsStatus()
     {

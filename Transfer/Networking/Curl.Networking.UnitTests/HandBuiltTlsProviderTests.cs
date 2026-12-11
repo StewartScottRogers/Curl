@@ -1145,11 +1145,13 @@ public sealed partial class HandBuiltTlsProviderTests
     }
 
     [TestMethod]
-    public async Task AuthenticateAsClientAsync_WithAnUnusableCaCertificateFileAndACertCertificate_FailsWithExit77()
+    [DataRow(SchannelBuild)]
+    [DataRow(OpenSslBuild)]
+    public async Task AuthenticateAsClientAsync_WithAnUnusableCaCertificateFileAndACertCertificate_FailsWithExit77(bool matchesSchannelBuild)
     {
         var file = WriteFile("client.p12", s_clientCertificate.Export(X509ContentType.Pkcs12));
         var (plaintext, plaintextStream) = Unanswered();
-        Diagnostics.Arrange("build", "OpenSSL");
+        Diagnostics.Arrange("build", matchesSchannelBuild ? "Schannel" : "OpenSSL");
         Diagnostics.Arrange("CA certificate file", "a directory, not a file");
         Diagnostics.Arrange("client certificate file", Path.GetFileName(file));
         ArrangeCertificate("client certificate", s_clientCertificate);
@@ -1157,7 +1159,7 @@ public sealed partial class HandBuiltTlsProviderTests
         ConnectResult result;
         using (Diagnostics.Phase("TLS handshake"))
         {
-            result = await Provider(Tls12Only(new TlsClientOptions(CaCertificateFile: _directory, ClientCertificate: file, CertificateType: "P12")), OpenSslBuild)
+            result = await Provider(Tls12Only(new TlsClientOptions(CaCertificateFile: _directory, ClientCertificate: file, CertificateType: "P12")), matchesSchannelBuild)
                 .AuthenticateAsClientAsync(plaintext, CertificateHost, CancellationToken.None);
         }
 

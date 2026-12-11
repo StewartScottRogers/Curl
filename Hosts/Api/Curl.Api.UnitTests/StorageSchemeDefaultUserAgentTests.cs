@@ -142,7 +142,7 @@ public sealed class StorageSchemeDefaultUserAgentTests
     }
 
     private static CurlClient Client(CurlClientOptions options, RefusingConnector connector) =>
-        CurlClient.Create(options, _ => null, services => ExtendedProtocolHandlers.Create(services with { Connector = connector }));
+        CurlClient.Create(options, _ => null, services => ExtendedProtocolHandlers.Create(services with { Connector = connector }), ExtensionHookActivation.Registered);
 
     /// <summary>A connector that counts each connection asked of it and refuses every one, so nothing is sent.</summary>
     private sealed class RefusingConnector : IConnector

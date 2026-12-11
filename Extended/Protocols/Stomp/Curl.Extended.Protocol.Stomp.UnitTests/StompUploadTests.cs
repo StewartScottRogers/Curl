@@ -30,7 +30,7 @@ public sealed class StompUploadTests
 
         Assert.AreEqual(CurlExitCode.Ok, result.ExitCode);
         Assert.AreEqual(
-            "SEND\ndestination:/queue/a\ncontent-length:8\ncontent-type:application/octet-stream\nreceipt:send\n\nfilebody\0",
+            "SEND\ndestination:/queue/a\ncontent-length:8\ncontent-type:application/octet-stream\npersistent:true\nreceipt:send\n\nfilebody\0",
             connection.WrittenText.Single(frame => frame.StartsWith("SEND", StringComparison.Ordinal)));
         Assert.IsFalse(connection.WrittenText.Any(frame => frame.StartsWith("SUBSCRIBE", StringComparison.Ordinal)));
     }

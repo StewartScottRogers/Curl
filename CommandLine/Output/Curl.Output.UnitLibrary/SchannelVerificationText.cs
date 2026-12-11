@@ -30,10 +30,27 @@ internal static class SchannelVerificationText
         return [.. CaCertificateLines(handshake), .. HostNameLines(handshake)];
     }
 
-    private static IReadOnlyList<string> CaCertificateLines(TlsHandshakeEvent handshake) =>
-        handshake.CaCertificateFile is { } file && handshake.CaCertificateCount > 0
+    // Under -k the Schannel build never loads the --cacert file, so it prints neither line (STD-445, STD-446,
+    // measured with System32 curl 8.23.0); a file that adds nothing is named by a "did not add" line (STD-445).
+    private static IReadOnlyList<string> CaCertificateLines(TlsHandshakeEvent handshake)
+    {
+        if (handshake.CaCertificateFile is not { } file || !VerifiesPeer(handshake))
+        {
+            return [];
+        }
+
+        return handshake.CaCertificateCount > 0
             ? [$"schannel: added {handshake.CaCertificateCount} certificate(s) from CA file '{file}'"]
-            : [];
+            : [$"schannel: did not add any certificates from CA file '{file}'"];
+    }
+
+    /// <summary>
+    /// Returns whether the handshake verified the peer: <c>-k</c> is the only thing that leaves
+    /// <see cref="TlsHandshakeEvent.VerifiedHostName" /> unset.
+    /// </summary>
+    /// <param name="handshake">The facts the handshake negotiated.</param>
+    /// <returns><see langword="true" /> when the peer was verified.</returns>
+    internal static bool VerifiesPeer(TlsHandshakeEvent handshake) => handshake.VerifiedHostName is not null;
 
     /// <summary>
     /// Returns the host-name lines of a handshake that passed: a <c>did not match</c> line for each

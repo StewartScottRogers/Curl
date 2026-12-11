@@ -8,7 +8,7 @@ namespace Curl.Extended.Protocol.Plugin;
 /// </summary>
 /// <param name="programs">The helper programs' paths by lowercase scheme.</param>
 /// <param name="starter">Starts a helper.</param>
-public sealed class HelperProtocolHandler(IReadOnlyDictionary<string, string> programs, IHelperProcessStarter starter) : IProtocolHandler
+public sealed class HelperProtocolHandler(IReadOnlyDictionary<string, string> programs, IHelperProcessStarter starter) : IAuthorizationRefusingProtocolHandler
 {
     /// <inheritdoc />
     public IReadOnlyCollection<string> SupportedSchemes { get; } = [.. programs.Keys];
@@ -63,25 +63,52 @@ public sealed class HelperProtocolHandler(IReadOnlyDictionary<string, string> pr
     }
 
     /// <summary>
-    /// Gives the exit 4 failure for a <c>--oauth2-bearer</c> token or an <c>-H "Authorization: ..."</c> header, which the
-    /// helper protocol cannot carry either (EXT-199). Otherwise <see langword="null" />.
+    /// Gives the exit 4 failure for a <c>--oauth2-bearer</c> token, an <c>-H "Authorization: ..."</c> header (the first off the list, as Authorization is, ADR-1571), any other
+    /// <c>-H</c> header off the known-safe list of ADR-1571 (which may carry a credential, as <c>X-Api-Key</c> does), or a
+    /// <c>-b</c> cookie, none of which the helper protocol can carry (EXT-199, EXT-209). Otherwise <see langword="null" />.
     /// </summary>
     /// <param name="context">The transfer.</param>
-    /// <returns>Exit 4 naming the option, or <see langword="null" />.</returns>
+    /// <returns>Exit 4 naming the option or header, or <see langword="null" />.</returns>
     private static TransferResult? BearerRefusal(ITransferContext context)
     {
-        string? option = context.Http switch
-        {
-            { BearerToken: not null } => "--oauth2-bearer",
-            { } http when http.Headers.Any(static header => header.StartsWith("Authorization:", StringComparison.OrdinalIgnoreCase)) => "-H \"Authorization: ...\"",
-            _ => null,
-        };
-
+        string? option = context.Http is { } http ? UncarriableOption(http) : null;
         return option is null
             ? null
-            : TransferResult.Failure(CurlExitCode.NotBuiltIn, $"{context.Url.Scheme}:// cannot take {option}: a curl-proto helper cannot be handed an authorization");
+            : TransferResult.Failure(CurlExitCode.NotBuiltIn, $"{context.Url.Scheme}:// cannot take {option}: a curl-proto helper cannot be handed {(option is "-b" ? "cookies" : "an authorization")}");
     }
 
+    private static string? UncarriableOption(Curl.Protocol.Abstractions.HttpRequestOptions http)
+    {
+        if (http.BearerToken is not null)
+        {
+            return "--oauth2-bearer";
+        }
+
+        string? headerName = FirstUnsafeHeaderName(http.Headers);
+        if (headerName is not null)
+        {
+            return $"-H \"{headerName}: ...\"";
+        }
+
+        return http.CookieStrings is not null || http.HasCookieFiles ? "-b" : null;
+    }
+    /// <summary>The request header fields known to carry no credential (ADR-1571); every other field is refused.</summary>
+    private static readonly string[] CredentialFreeHeaderNames =
+        ["Accept", "Accept-Charset", "Accept-Encoding", "Accept-Language", "Cache-Control", "Pragma", "Connection", "Keep-Alive", "TE", "User-Agent", "Referer"];
+
+    private static string? FirstUnsafeHeaderName(IReadOnlyList<string> headers)
+    {
+        foreach (string header in headers)
+        {
+            string name = header.Split(':', ';')[0].Trim();
+            if (!CredentialFreeHeaderNames.Contains(name, StringComparer.OrdinalIgnoreCase))
+            {
+                return name;
+            }
+        }
+
+        return null;
+    }
     /// <summary>
     /// Gives the URL as typed with its password taken out, for the helper's command line, where a process list shows it to
     /// other users (EXT-200, ADR-1597); the helper still reads the whole URL, password included, on its standard input.

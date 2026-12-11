@@ -24,19 +24,26 @@ public sealed class TlsFailureEchoVerificationFailuresTests
 
         var reported = TlsFailureEcho.Report(events, matchesSchannelBuild: true, failure);
 
-        Assert.AreSame(failure, reported);
+        Assert.AreEqual(message, reported.ErrorMessage);
+        Assert.IsTrue(reported.IsErrorMessageEchoed);
         CollectionAssert.AreEqual(new[] { message }, events.Info);
     }
 
+    // STD-401 (BL-6710): curl 8.23.0's OpenSSL build writes its exit 60 and exit 91 failf text under -v, and
+    // nothing for a pin refusal, which has a line of its own.
     [TestMethod]
-    public void Report_ACertificateVerificationFailureInTheOpenSslBuild_IsNotEchoed()
+    [DataRow(CurlExitCode.PeerFailedVerification, "SSL certificate OpenSSL verify result: unable to get local issuer certificate (20)", true)]
+    [DataRow(CurlExitCode.SslInvalidCertStatus, "No OCSP response received", true)]
+    [DataRow(CurlExitCode.SslPinnedPubKeyNotMatch, "SSL: public key does not match pinned public key", false)]
+    public void Report_AVerificationFailureInTheOpenSslBuild_IsEchoedUnlessItIsAPinRefusal(CurlExitCode exitCode, string message, bool echoed)
     {
         var events = new RecordingTransferEvents();
-        var failure = ConnectResult.Failed(CurlExitCode.PeerFailedVerification, "SSL certificate problem: self-signed certificate");
+        var failure = ConnectResult.Failed(exitCode, message);
 
-        TlsFailureEcho.Report(events, matchesSchannelBuild: false, failure);
+        var reported = TlsFailureEcho.Report(events, matchesSchannelBuild: false, failure);
 
-        Assert.AreEqual(0, events.Info.Count);
+        Assert.AreEqual(echoed, reported.IsErrorMessageEchoed);
+        CollectionAssert.AreEqual(echoed ? new[] { message } : Array.Empty<string>(), events.Info.ToArray());
     }
 
     // STD-372: curl's OpenSSL build writes its exit 35 failf text under -v as well.
@@ -48,7 +55,8 @@ public sealed class TlsFailureEchoVerificationFailuresTests
 
         var reported = TlsFailureEcho.Report(events, matchesSchannelBuild: false, failure);
 
-        Assert.AreSame(failure, reported);
+        Assert.AreEqual(failure.ErrorMessage, reported.ErrorMessage);
+        Assert.IsTrue(reported.IsErrorMessageEchoed);
         CollectionAssert.AreEqual(new[] { failure.ErrorMessage }, events.Info);
     }
 

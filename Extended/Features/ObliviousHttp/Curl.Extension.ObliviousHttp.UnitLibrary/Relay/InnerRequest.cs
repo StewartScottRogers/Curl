@@ -13,7 +13,7 @@ internal static class InnerRequest
     private const string FormContentType = "application/x-www-form-urlencoded";
 
     /// <summary>Refuses a transfer whose request the hook cannot carry inside the encapsulated one.</summary>
-    /// <exception cref="ObliviousTransferException">An upload, a HEAD, a range or resume, a time condition or a form: exit 2.</exception>
+    /// <exception cref="ObliviousTransferException">An upload, a HEAD, a range or resume, a time condition or a <c>-F</c> form (a <c>-d</c> body is carried): exit 2.</exception>
     public static void ThrowIfNotRelayable(ITransferContext context)
     {
         if (RefusalOf(context) is { } refused)
@@ -46,7 +46,7 @@ internal static class InnerRequest
         (context => context.NoBody, "a HEAD request (-I)"),
         (context => context.Range is not null || context.ResumeFrom is not null, "a range or resumed transfer (-r, -C)"),
         (context => context.TimeCondition is not null, "a time condition (-z)"),
-        (context => context.Http!.Body is not null, "a form (-F)"),
+        (context => context.Http!.Body is not null && context.PostData is null, "a form (-F)"),
         (context => context.Http!.Compressed, "a compressed response (--compressed)"),
         (context => context.Http!.HasCookieFiles, "a cookie file (-b)"),
         (context => context.Credentials is not null && context.Http!.BearerToken is null && context.Http.AuthSchemes != HttpAuthSchemes.Basic, "-u credentials for a scheme other than Basic (--digest, --ntlm, --negotiate, --anyauth)"),

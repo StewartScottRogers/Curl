@@ -62,9 +62,9 @@ public sealed class FitnessExt189Tests
     }
 
     [TestMethod]
-    public void EndpointTarget_PlainHttpLoopbackEndpoint_UsesNoTlsAndStillIgnoresInsecure()
+    public void RouteTo_PlainHttpLoopbackEndpoint_UsesNoTlsAndStillIgnoresInsecure()
     {
-        var target = OAuth2HttpClient.EndpointTarget(new Uri("http://127.0.0.1:27012/token"));
+        var target = new OAuth2HttpClient(new RecordedConnector(new RecordedConnection(null))).RouteTo(new Uri("http://127.0.0.1:27012/token")).Target;
 
         Assert.IsFalse(target.UseTls);
         Assert.IsTrue(target.IgnoresInsecure);

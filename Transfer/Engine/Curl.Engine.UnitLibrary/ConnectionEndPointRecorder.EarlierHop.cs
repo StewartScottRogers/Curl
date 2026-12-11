@@ -34,11 +34,12 @@ internal sealed partial class ConnectionEndPointRecorder
     private void RememberResponseCode(TransferResult result) => responseCode = result.Report?.ResponseCode ?? 0;
 
     /// <summary>
-    /// Puts the earlier redirect hop's status code and end points on the report of a hop that failed before it connected.
+    /// Puts the earlier redirect hop's status code and end points on the report of a hop that failed before it connected;
+    /// a hop whose connect opened a TCP connection first, as a refused CONNECT does, reports no status (STD-455).
     /// </summary>
     private TransferResult WithEarlierHop(TransferResult result)
     {
-        if (connectionRecorded || result.IsSuccess || earlierRemoteEndPoint is null)
+        if (connectionRecorded || failedRemoteEndPoint is not null || result.IsSuccess || earlierRemoteEndPoint is null)
         {
             return result;
         }

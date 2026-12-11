@@ -170,6 +170,16 @@ internal sealed class ImapSession(
         {
             return TransferResult.Failure(CurlExitCode.RecvError, missing.Message);
         }
+        catch (ImapSendFailedException sendFailed)
+        {
+            // No LOGOUT: the connection is gone, as curl's send error leaves it (STD-440).
+            return TransferResult.Failure(CurlExitCode.SendError, sendFailed.Message);
+        }
+        catch (ServerResponseTimeoutException timedOut)
+        {
+            // curl's pingpong timeout: no LOGOUT (STD-439).
+            return TransferResult.Failure(CurlExitCode.OperationTimedOut, timedOut.Message);
+        }
         catch (InvalidDataException)
         {
             return TransferResult.Failure(CurlExitCode.TooLarge, ImapSessionMessages.ResponseLineTooLarge);
@@ -498,7 +508,7 @@ internal sealed class ImapSession(
             .ConfigureAwait(false);
         if (secured.Connection is not { } connection)
         {
-            return TransferResult.Failure(secured.ExitCode, secured.ErrorMessage!);
+            return TransferResult.Failure(secured.ExitCode, secured.ErrorMessage!) with { IsErrorMessageEchoed = secured.IsErrorMessageEchoed };
         }
 
         if (opened is not null)

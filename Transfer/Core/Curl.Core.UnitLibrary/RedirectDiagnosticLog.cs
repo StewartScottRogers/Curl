@@ -13,7 +13,7 @@ namespace Curl.Core;
 /// <remarks>
 /// Every method tests <see cref="IDiagnosticLog.IsEnabled" /> before it builds its message, so a
 /// disabled level costs no formatting. A target URL is written without its user information,
-/// which may hold a password (ADR-0222, decision 7).
+/// which may hold a password, and with the values of credential query parameters redacted (ADR-0222, decision 7; ADR-1617).
 /// </remarks>
 internal sealed class RedirectDiagnosticLog(IDiagnosticLog log)
 {
@@ -42,7 +42,7 @@ internal sealed class RedirectDiagnosticLog(IDiagnosticLog log)
             string method = bodyDropped || methodDropped ? "method changed to GET" : "method kept";
             Write(DiagnosticLogLevel.Info, string.Create(
                 CultureInfo.InvariantCulture,
-                $"following {responseCode} to {WithoutUserInformation(target)}, {method}"));
+                $"following {responseCode} to {Loggable(target)}, {method}"));
         }
     }
 
@@ -56,7 +56,7 @@ internal sealed class RedirectDiagnosticLog(IDiagnosticLog log)
         {
             Write(DiagnosticLogLevel.Warning, string.Create(
                 CultureInfo.InvariantCulture,
-                $"{responseCode} to {WithoutUserInformation(target)} not followed: exit {(int)failure.ExitCode} ({failure.ExitCode}), {failure.ErrorMessage}"));
+                $"{responseCode} to {Loggable(target)} not followed: exit {(int)failure.ExitCode} ({failure.ExitCode}), {failure.ErrorMessage}"));
         }
     }
 
@@ -75,6 +75,8 @@ internal sealed class RedirectDiagnosticLog(IDiagnosticLog log)
         int at = url.AsSpan(authorityStart, end - authorityStart).LastIndexOf('@');
         return at < 0 ? url : url[..authorityStart] + url[(authorityStart + at + 1)..];
     }
+
+    private static string Loggable(string target) => CredentialQueryRedactor.Redacted(WithoutUserInformation(target));
 
     private void Write(DiagnosticLogLevel level, string message) => log.Write(level, DiagnosticLogComponents.Redirect, message);
 }

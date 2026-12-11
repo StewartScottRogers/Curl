@@ -98,6 +98,23 @@ is `--dns-json` and `Transport = "tcp"` is `--dns-transport tcp`, for a `dns://`
 extensions are on; with `CURL_EXTENSIONS=0` the request fails with `CurlCode.UnknownOption`, as the `curl`
 tool refuses an unknown option (ADR-1319).
 
+Every other extension option - each one `curl --extended-help` lists, `--graphql`, `--checksum`, `--npipe`,
+`--sse` and the rest - goes in `CurlRequest.ExtensionOptions`, a list of option name and value pairs (ADR-1625).
+A name is the option's long name, with or without its `--`; a flag's value is `null`. `CurlClient.Create`
+switches on the extensions' transfer, connection, resolver and certificate check hooks for them, as the `curl`
+tool does. They are refused as the command line refuses them, with `CurlCode.FailedInit` (the tool's exit 2) and
+the text the tool prints after `curl: `: `option --name: is unknown` (every name while `CURL_EXTENSIONS=0`),
+`option --name: requires parameter`, and options the extensions refuse together, such as `--npipe` beside
+`--vm-socket` or `UnixSocketPath`.
+
+```csharp
+CurlRequest request = new(HttpMethod.Post, "https://example.com/graphql")
+{
+    ExtensionOptions = [new("graphql", "{ hello }"), new("checksum", "sha256:" + expectedHex)],
+};
+CurlResponse response = await client.SendAsync(request, cancellationToken);
+```
+
 <!-- sample: options -->
 ```csharp
 CurlRequest request = new(HttpMethod.Get, "https://example.com/redirected")

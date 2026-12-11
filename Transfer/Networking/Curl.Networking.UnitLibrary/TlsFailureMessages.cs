@@ -62,7 +62,8 @@ internal static class TlsFailureMessages
     // one with it (no message of its own, so libcurl's text for exit 60), and a host name.
     private const string SchannelIpAddressWithoutAlternativeNames = "schannel: CertFindExtension() returned no extension.";
 
-    private const string SchannelIpAddressNotAmongAlternativeNames = "SSL peer certificate or SSH remote key was not OK";
+    // curl has no failf for it, only the generic text of exit 60, so -v never echoes it (STD-443).
+    internal const string SchannelIpAddressNotAmongAlternativeNames = "SSL peer certificate or SSH remote key was not OK";
 
     // Without --cacert, Schannel checks the name and says so with its own status.
     private const string SchannelWrongPrincipal =
@@ -653,17 +654,44 @@ internal static class TlsFailureMessages
             return exception is ServerRecordVersionAboveTlsException ? SchannelInvalidParameter : SchannelInvalidToken;
         }
 
-        var securityStatus = FindInnerException<Win32Exception>(exception);
-        if (securityStatus is null || offersOnlyVersionsBelowTls12)
-        {
-            return SchannelHandshakeNotReceived;
-        }
-
-        return SchannelSecurityStatusFailure(securityStatus);
+        return offersOnlyVersionsBelowTls12 ? SchannelHandshakeNotReceived : SchannelStatusOrAlertFailure(exception);
     }
 
+    // The status SslStream's Win32Exception carries, or the alert its message names when the status is none or
+    // SEC_E_ILLEGAL_MESSAGE, which Schannel returns for most alerts (STD-444).
+    private static string SchannelStatusOrAlertFailure(Exception exception)
+    {
+        var securityStatus = FindInnerException<Win32Exception>(exception);
+        if (securityStatus is null)
+        {
+            return NamedAlertLine(exception) ?? SchannelHandshakeNotReceived;
+        }
+
+        return securityStatus.NativeErrorCode == SecEIllegalMessage
+            ? NamedAlertLine(exception) ?? SchannelFatalAlertReceived
+            : SchannelSecurityStatusFailure(securityStatus);
+    }
+
+    // SslStream names the alert it received in its AuthenticationException ("... sent a TLS alert: 'CertificateRevoked'.");
+    // Schannel's curl prints the status it returned for that alert, as the hand-built client does (STD-444).
+    private static string? NamedAlertLine(Exception exception)
+    {
+        var message = FindInnerException<AuthenticationException>(exception)?.Message;
+        var start = message?.IndexOf(ReceivedAlertNamePrefix, StringComparison.Ordinal) ?? -1;
+        if (start < 0)
+        {
+            return null;
+        }
+
+        var name = message![(start + ReceivedAlertNamePrefix.Length)..];
+        name = name[..Math.Max(name.IndexOf('\'', StringComparison.Ordinal), 0)];
+        return Enum.TryParse<TlsAlertDescription>(name, out var alert) ? SchannelReceivedAlertStatuses.FatalAlertLine(alert) : null;
+    }
+
+    private const string ReceivedAlertNamePrefix = "TLS alert: '";
+
     // curl's schannel_error: UNTRUSTED_ROOT and WRONG_PRINCIPAL each have a line of their own
-    // (both exit 60, STD-282); ILLEGAL_MESSAGE's system text is replaced; every other status
+    // (both exit 60, STD-282); ILLEGAL_MESSAGE never gets here, SchannelStatusOrAlertFailure words it; every other status
     // is the InitializeSecurityContext line.
     private static string SchannelSecurityStatusFailure(Win32Exception securityStatus)
     {
@@ -671,7 +699,6 @@ internal static class TlsFailureMessages
         var name = SecurityStatusNames.GetValueOrDefault(code, "Unknown error");
         return code switch
         {
-            SecEIllegalMessage => SchannelFatalAlertReceived,
             SecEUntrustedRoot => SchannelUntrustedRoot,
             SecEWrongPrincipal => $"schannel: SNI or certificate check failed: {name} (0x{code:x8}) - {securityStatus.Message}",
             _ => $"schannel: next InitializeSecurityContext failed: {name} (0x{code:x8}) - {securityStatus.Message}",

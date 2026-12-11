@@ -1,4 +1,4 @@
-using System.Diagnostics.CodeAnalysis;
+﻿using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Net;
 using Curl.Core.Hsts;
@@ -297,7 +297,7 @@ public sealed class RedirectFollower(
             }
 
             // No stop means the target parsed, so next is set.
-            hop = NextHop(context, hop.Url, next!, HopMethod(http, methodDropped, policy) with { RedirectsFollowed = chain.RedirectCount, ResponseHeadersStored = result.Report.ResponseHeadersStored, AuthSchemePicked = result.Report.AuthSchemePicked, KeptDigestAuthorization = KeptDigestAuthorization(hop.Url, next!, result.Report), EarlierResponseWasHttp10 = receivedHttp10 }, hopProxy, bodyDropped, policy.LocationTrusted || IsSameOrigin(context.Url, next!), operationStarted, selectHopAltSvc, selectHopCredentials);
+            hop = NextHop(context, hop.Url, next!, HopMethod(http, methodDropped, policy) with { RedirectsFollowed = chain.RedirectCount, ResponseHeadersStored = result.Report.ResponseHeadersStored, AuthSchemePicked = result.Report.AuthSchemePicked, KeptDigestAuthorization = KeptDigestAuthorization(hop.Url, next!, result.Report), KeptProxyDigestAuthorization = result.Report.ProxyDigestAuthorizationSent, EarlierResponseWasHttp10 = receivedHttp10 }, hopProxy, bodyDropped, policy.LocationTrusted || IsSameOrigin(context.Url, next!), operationStarted, selectHopAltSvc, selectHopCredentials);
         }
     }
 
@@ -1237,10 +1237,10 @@ public sealed class RedirectFollower(
             };
         }
 
-        // curl overwrites %{http_code}, %{http_version}, %{content_type} and %{num_headers} only when a response arrives, so a followed hop that fails without one leaves those of the response it followed (measured 2026-11-28, BL-6095 and BL-6096, ADR-1473, ADR-1477). A report with no HTTP version had no HTTP response; a status code it already carries stays, and header lines it counts itself replace the followed count.
+        // curl overwrites %{http_code}, %{http_version}, %{content_type} and %{num_headers} only when a response arrives, so a followed hop that fails without one leaves those of the response it followed (measured 2026-11-28, BL-6095 and BL-6096, ADR-1473, ADR-1477). A hop that failed in its tunnel's CONNECT after reaching the proxy leaves none of them, as curl prints 000 (STD-455). A report with no HTTP version had no HTTP response; a status code it already carries stays, and header lines it counts itself replace the followed count.
         private TransferReport WithFollowedResponse(TransferReport report, bool succeeded)
         {
-            if (succeeded || report.HttpVersion is not null || followedReport is not { } followed)
+            if (ReportReceivedItsOwnResponse(report, succeeded) || followedReport is not { } followed)
             {
                 return report;
             }
@@ -1252,6 +1252,11 @@ public sealed class RedirectFollower(
                 ContentType = report.ContentType ?? followed.ContentType,
                 FollowedHeaderCount = followed.HeaderCount,
             };
+        }
+
+        private static bool ReportReceivedItsOwnResponse(TransferReport report, bool succeeded)
+        {
+            return succeeded || report.HttpVersion is not null || report.FailedInTunnelConnect;
         }
 
         // -m counts from its watchdog's start, before the first handler's, so a chain it ends on a followed hop counts from there and its total is not under -m's value, as curl's is not (STD-231, ADR-1470). Only a followed hop has a redirect duration: the engine already counts a first hop's timeout from there.

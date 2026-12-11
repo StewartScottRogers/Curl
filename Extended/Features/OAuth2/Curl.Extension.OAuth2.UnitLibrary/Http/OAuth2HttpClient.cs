@@ -1,10 +1,12 @@
+using Curl.Extension.Abstractions.Connection;
 using Curl.Extension.OAuth2.Wire;
 using Curl.Protocol.Abstractions;
 
 namespace Curl.Extension.OAuth2.Http;
 
 /// <summary>
-/// POSTs a form to a token or device authorization endpoint over a connection the <see cref="IConnector"/> opens, with TLS
+/// POSTs a form to a token or device authorization endpoint over a connection the <see cref="IConnector"/> opens, through
+/// the transfer's proxy unless its no-proxy list exempts the endpoint (ADR-1621), with TLS
 /// for <c>https</c> that checks the server whatever <c>-k</c> says (ADR-1596), and reads the JSON response whole, whatever its status, so a 400 or 401 error response (RFC 6749
 /// §5.2) can be read (ADR-1030).
 /// </summary>
@@ -20,6 +22,19 @@ public sealed class OAuth2HttpClient(IConnector connector)
     /// sign none.
     /// </summary>
     internal OAuth2DpopTokenProver? DpopProver { get; init; }
+
+    /// <summary>
+    /// Gets the proxy the transfer selected (<see cref="ITransferContext.Proxy" />: <c>-x</c> or a proxy variable), which
+    /// every request goes through unless <see cref="NoProxy" /> exempts its endpoint's host; <see langword="null" />, the
+    /// default, to connect directly (EXT-202, ADR-1621).
+    /// </summary>
+    public ProxyEndpoint? Proxy { get; init; }
+
+    /// <summary>
+    /// Gets the transfer's no-proxy list (<see cref="ITransferContext.NoProxy" />: <c>--noproxy</c> or <c>NO_PROXY</c>),
+    /// or <see langword="null" /> to exempt no host.
+    /// </summary>
+    public string? NoProxy { get; init; }
 
     /// <summary>
     /// Sends <paramref name="request"/> to <paramref name="endpoint"/> and reads the response; with a DPoP key, a request
@@ -62,18 +77,19 @@ public sealed class OAuth2HttpClient(IConnector connector)
 
     private async Task<OAuth2HttpResponse> SendAsync(Uri endpoint, OAuth2FormRequest request, CancellationToken cancellationToken)
     {
-        var requestBytes = OAuth2HttpRequestWriter.Write(endpoint, request);
-        var connect = await connector.ConnectAsync(EndpointTarget(endpoint), cancellationToken);
+        var route = RouteTo(endpoint);
+        var requestBytes = OAuth2HttpRequestWriter.Write(endpoint, route, request);
+        var connect = await connector.ConnectAsync(route.Target, cancellationToken);
         await using var connection = connect.Connection
             ?? throw new OAuth2HttpException(OAuth2HttpFailure.ConnectFailed, connect.ExitCode, $"Could not connect to {endpoint.IdnHost}: {connect.ErrorMessage}");
         return await OAuth2HttpExchange.ExchangeAsync(connection, requestBytes, cancellationToken);
     }
 
     /// <summary>
-    /// Gives the target for <paramref name="endpoint" />: TLS for <c>https</c>, with the server certificate and host name
-    /// checked even under the transfer's <c>-k</c>, which names trust for the transfer's own server, not for the
-    /// endpoints the client secret and the token travel to (EXT-189, ADR-1596).
+    /// Gives the route to <paramref name="endpoint" />: through <see cref="Proxy" /> unless <see cref="NoProxy" /> exempts
+    /// the endpoint's host (EXT-202, ADR-1621), with TLS for <c>https</c> that checks the server certificate and host name
+    /// even under the transfer's <c>-k</c>, which names trust for the transfer's own server, not for the endpoints the
+    /// client secret and the token travel to (EXT-189, ADR-1596).
     /// </summary>
-    internal static ConnectTarget EndpointTarget(Uri endpoint) =>
-        new(endpoint.IdnHost, endpoint.Port, endpoint.Scheme == Uri.UriSchemeHttps) { IgnoresInsecure = true };
+    internal ProxiedEndpointRoute RouteTo(Uri endpoint) => ProxiedEndpointRoute.For(endpoint, Proxy, NoProxy);
 }

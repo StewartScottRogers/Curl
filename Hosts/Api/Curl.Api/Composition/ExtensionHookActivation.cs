@@ -1,0 +1,102 @@
+using Curl.Api.Codes;
+using Curl.Api.Errors;
+using Curl.Api.Options;
+using Curl.Api.Options.Network;
+using Curl.Api.Options.Tls;
+using Curl.Engine;
+using Curl.Extension.Abstractions;
+using Curl.Extension.Abstractions.Certificates;
+using Curl.Extension.Abstractions.Connection;
+using Curl.Extension.Abstractions.Resolution;
+using Curl.Extension.Abstractions.Transfer;
+using Curl.Extension.Composition;
+
+namespace Curl.Api;
+
+/// <summary>
+/// Activates the extensions' hooks for a transfer's extension option values (ADR-1625), as <c>Curl.Console</c>'s
+/// composition activates them for an option group: the transfer hooks (ADR-1007), the one connection hook (ADR-1010),
+/// the one resolver hook (ADR-1012) and the certificate checks (ADR-1016), each from its catalogue. What the composition
+/// refuses - two options that claim the same connection or resolver, a connection option beside
+/// <c>CURLOPT_UNIX_SOCKET_PATH</c>, a value an extension refuses - throws <see cref="CurlException"/> with
+/// <see cref="CurlCode.FailedInit"/> (the tool's exit 2) and the tool's message.
+/// </summary>
+/// <param name="transferActivators">One per extension: its transfer hook when its option is set.</param>
+/// <param name="connectionActivators">One per extension: its connection hook when its option is set.</param>
+/// <param name="resolverActivators">One per extension: its resolver hook when its option is set.</param>
+/// <param name="certificateCheckActivators">One per extension: its certificate check when its option is set.</param>
+internal sealed class ExtensionHookActivation(
+    IReadOnlyList<Func<ExtensionOptionValues, ITransferHook?>> transferActivators,
+    IReadOnlyList<Func<ExtensionOptionValues, IConnectionHook?>> connectionActivators,
+    IReadOnlyList<Func<ExtensionOptionValues, IResolverHook?>> resolverActivators,
+    IReadOnlyList<Func<ExtensionOptionValues, ICertificateCheckHook?>> certificateCheckActivators)
+{
+    /// <summary>Gets the activation over every registered extension's catalogue entries.</summary>
+    internal static ExtensionHookActivation Registered { get; } = new(
+        ExtensionTransferHookCatalogue.Entries,
+        ExtensionConnectionHookCatalogue.Entries,
+        ExtensionResolverHookCatalogue.Entries,
+        ExtensionCertificateCheckHookCatalogue.Entries);
+
+    /// <summary>The hooks the engine puts <paramref name="transfer"/> through, the transfer hooks lent its connector and listener (ADR-1039).</summary>
+    /// <param name="transfer">The transfer.</param>
+    /// <returns>The hooks.</returns>
+    /// <exception cref="CurlException">The composition refuses the transfer's extension options.</exception>
+    internal EngineExtensionHooks HooksFor(EngineExtensionTransfer transfer) =>
+        Activated(transfer.Options, new TransferHookServices(transfer.Connector, transfer.Listener));
+
+    /// <summary>Activates the hooks for <paramref name="options"/> and drops them, so a request the composition refuses fails before its transfer starts.</summary>
+    /// <param name="options">The transfer's options.</param>
+    /// <exception cref="CurlException">The composition refuses the options' extension options.</exception>
+    internal void RefuseWhatTheCompositionRefuses(EasyOptions options) =>
+        _ = Activated(options, null);
+
+    /// <summary>The extension option values the hooks read: the request's, with the transfer's TLS trust settings (<c>-k</c>, <c>--cacert</c> and the rest).</summary>
+    /// <param name="options">The transfer's options.</param>
+    /// <returns>The values.</returns>
+    internal static ExtensionOptionValues ValuesOf(EasyOptions options) =>
+        new(options.ExtensionOptions, TlsTrustOf(options.Tls));
+
+    private static ExtensionTlsTrust TlsTrustOf(EasyTlsOptions tls) =>
+        new(
+            !tls.Origin.VerifyPeer, tls.Origin.CertificateAuthorityFile, tls.Origin.CertificateAuthorityPath, (tls.Origin.SslOptions & SslOptions.NoRevoke) != 0, tls.Origin.PinnedPublicKey,
+            !tls.Proxy.VerifyPeer, tls.Proxy.CertificateAuthorityFile, tls.Proxy.CertificateAuthorityPath, tls.Proxy.PinnedPublicKey);
+
+    private EngineExtensionHooks Activated(EasyOptions options, TransferHookServices? services)
+    {
+        try
+        {
+            return HooksOf(ValuesOf(options), options.Network, services);
+        }
+        catch (ExtensionHookConflictException conflict)
+        {
+            throw new CurlException(CurlCode.FailedInit, conflict.Message);
+        }
+        catch (ArgumentException badValue) when (badValue.GetType() == typeof(ArgumentException))
+        {
+            throw new CurlException(CurlCode.FailedInit, badValue.Message.Replace($" (Parameter '{badValue.ParamName}')", string.Empty, StringComparison.Ordinal));
+        }
+    }
+
+    private EngineExtensionHooks HooksOf(ExtensionOptionValues values, EasyNetworkOptions network, TransferHookServices? services)
+    {
+        TransferHooks transferHooks = TransferHooks.ActivatedBy(values, transferActivators, services);
+        ConnectionHooks connectionHooks = ConnectionHooks.ActivatedBy(values, connectionActivators);
+        CurlSocketConnectionConflict.RefuseBesideCurlSocket(connectionHooks, CurlSocketOptionOf(network));
+        ResolverHooks resolverHooks = ResolverHooks.ActivatedBy(values, resolverActivators, network.DohUrl is not null);
+        CertificateCheckHooks certificateChecks = CertificateCheckHooks.ActivatedBy(values, certificateCheckActivators);
+        return new EngineExtensionHooks
+        {
+            HandlerHooks = transferHooks.Around,
+            ConnectorOver = connectionHooks.ConnectorOver,
+            DatagramConnectorOver = connectionHooks.DatagramConnectorOver,
+            ResolverOver = resolverHooks.ResolverOver,
+            CertificateCheckingConnectorOver = certificateChecks.ConnectorOver,
+            CertificateCheckingTlsProviderOver = certificateChecks.TlsProviderOver,
+        };
+    }
+
+    // The curl socket option the transfer sets, by its command-line name (ADR-1270), or null for none.
+    private static string? CurlSocketOptionOf(EasyNetworkOptions network) =>
+        network.UnixSocketPath is not null ? "unix-socket" : network.AbstractUnixSocket is not null ? "abstract-unix-socket" : null;
+}

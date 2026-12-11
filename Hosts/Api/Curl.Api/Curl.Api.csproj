@@ -45,6 +45,8 @@
     <ProjectReference Include="..\..\..\Transfer\Engine\Curl.Engine.UnitLibrary\Curl.Engine.UnitLibrary.csproj" PrivateAssets="$(BundledProjectReferencesPrivateAssets)" />
     <!-- The extensions' handlers, which the client passes to the engine (ADR-0999, ADR-1071). -->
     <ProjectReference Include="..\..\..\Extended\Composition\Curl.Extension.Composition.UnitLibrary\Curl.Extension.Composition.UnitLibrary.csproj" PrivateAssets="$(BundledProjectReferencesPrivateAssets)" />
+    <!-- curl's own option names and refusal texts, so CurlRequest.ExtensionOptions is refused as the command line refuses (ADR-1625). -->
+    <ProjectReference Include="..\..\..\CommandLine\Cli\Curl.Cli.UnitLibrary\Curl.Cli.UnitLibrary.csproj" PrivateAssets="$(BundledProjectReferencesPrivateAssets)" />
   </ItemGroup>
 
 </Project>

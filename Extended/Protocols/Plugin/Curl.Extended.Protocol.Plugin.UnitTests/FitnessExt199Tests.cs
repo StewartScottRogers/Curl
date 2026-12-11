@@ -33,17 +33,45 @@ public sealed class FitnessExt199Tests
         (TransferResult result, ScriptedHelperProcessStarter starter) = await RunAsync(new HttpRequestOptions { Headers = ["authorization: Bearer X"] });
 
         Assert.AreEqual(CurlExitCode.NotBuiltIn, result.ExitCode);
-        StringAssert.Contains(result.ErrorMessage, "Authorization");
+        StringAssert.Contains(result.ErrorMessage, "-H \"authorization: ...\"");
         Assert.IsNull(starter.StartedProgram);
     }
 
     [TestMethod]
-    public async Task Execute_WithAnotherHeaderOrNoHttpOptions_RunsTheHelper()
+    public async Task Execute_WithOnlyCredentialFreeHeadersOrNoHttpOptions_RunsTheHelper()
     {
-        (TransferResult other, _) = await RunAsync(new HttpRequestOptions { Headers = ["X-Tag: 1"] });
+        (TransferResult other, _) = await RunAsync(new HttpRequestOptions { Headers = ["Accept: x", "user-agent;"] });
         (TransferResult none, _) = await RunAsync(null);
 
         Assert.AreEqual(CurlExitCode.Ok, other.ExitCode);
         Assert.AreEqual(CurlExitCode.Ok, none.ExitCode);
+    }
+
+    // EXT-209 (ADR-1571's list): any other -H header may be a credential, and -b cookies authenticate as a key does.
+    [TestMethod]
+    [DataRow("X-Api-Key: K", "X-Api-Key")]
+    [DataRow("Proxy-Authorization: Basic X", "Proxy-Authorization")]
+    [DataRow("Cookie: s=1", "Cookie")]
+    [DataRow("X-Tag;", "X-Tag")]
+    public async Task Execute_WithAHeaderOffTheSafeList_FailsWithExit4NamingItAndStartsNothing(string header, string name)
+    {
+        (TransferResult result, ScriptedHelperProcessStarter starter) = await RunAsync(new HttpRequestOptions { Headers = ["Accept: x", header] });
+
+        Assert.AreEqual(CurlExitCode.NotBuiltIn, result.ExitCode);
+        StringAssert.Contains(result.ErrorMessage, $"-H \"{name}: ...\"");
+        Assert.IsNull(starter.StartedProgram);
+    }
+
+    [TestMethod]
+    public async Task Execute_WithCookieStringsOrACookieFile_FailsWithExit4NamingDashBAndStartsNothing()
+    {
+        foreach (HttpRequestOptions http in new[] { new HttpRequestOptions { CookieStrings = "s=1" }, new HttpRequestOptions { HasCookieFiles = true } })
+        {
+            (TransferResult result, ScriptedHelperProcessStarter starter) = await RunAsync(http);
+
+            Assert.AreEqual(CurlExitCode.NotBuiltIn, result.ExitCode);
+            StringAssert.Contains(result.ErrorMessage, "cannot take -b");
+            Assert.IsNull(starter.StartedProgram);
+        }
     }
 }

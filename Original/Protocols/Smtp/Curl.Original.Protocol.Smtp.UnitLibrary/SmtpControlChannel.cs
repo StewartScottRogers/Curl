@@ -118,6 +118,9 @@ internal sealed class SmtpControlChannel(
     /// <summary>Gets or sets the clock that times the wait for <c>QUIT</c>'s reply.</summary>
     public TimeProvider TimeProvider { get; init; } = TimeProvider.System;
 
+    /// <summary>How long a read waits for the server before ending the transfer as <see cref="ServerResponseTimeoutException" />: curl's pingpong timeout (STD-439).</summary>
+    public TimeSpan ServerResponseTimeout { get; init; } = Timeout.InfiniteTimeSpan;
+
     /// <summary>
     /// Sends <paramref name="command" /> followed by CRLF.
     /// </summary>
@@ -348,7 +351,7 @@ internal sealed class SmtpControlChannel(
         LastReadFailure = null;
         try
         {
-            bufferEnd = await connection.ReadAsync(buffer, CancellationToken).ConfigureAwait(false);
+            bufferEnd = await ServerResponseRead.ReadAsync(connection, buffer, ServerResponseTimeout, TimeProvider, CancellationToken).ConfigureAwait(false);
         }
         catch (IOException failure)
         {

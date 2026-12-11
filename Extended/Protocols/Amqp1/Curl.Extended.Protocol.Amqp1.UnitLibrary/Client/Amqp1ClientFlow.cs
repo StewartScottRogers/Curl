@@ -12,8 +12,8 @@ namespace Curl.Extended.Protocol.Amqp1.Client;
 /// <c>AMQP 0 1.0.0</c> headers, open, begin and attach on channel 0 and handle 0 (Part 2 sections 2.4 to 2.7). With a
 /// body it attaches as sender to the address as target, waits for link credit, transfers the body as one data section
 /// (split across frames by the peer's max-frame-size) and waits for the accepted outcome (Part 3 section 3.4).
-/// Otherwise it attaches as receiver from the address as source, grants one credit, reads the one message, settles it
-/// accepted and writes its body to the output. Then detach, end and close. Failures end as ADR-1062 maps them.
+/// Otherwise it attaches as receiver from the address as source, grants one credit, reads the one message, writes its body to the output and then settles it
+/// accepted, or released when the write fails (EXT-204). Then detach, end and close. Failures end as ADR-1062 maps them.
 /// When the peer's open carries an idle-time-out, an empty frame goes out every half of it, timed on
 /// <paramref name="timeProvider"/>, until the flow ends (Part 2 section 2.4.5).
 /// </summary>
@@ -220,15 +220,39 @@ internal sealed class Amqp1ClientFlow(IConnection transport, Stream output, ITra
             payloads.Add(payload);
         }
 
-        if (!true.Equals(first["settled"]))
+        await WriteBodyThenSettleAsync(first, payloads).ConfigureAwait(false);
+    }
+
+    /// <summary>Writes the message body, then settles the delivery accepted; when the write fails it is settled released and the failure is raised, so the message is not consumed (EXT-204).</summary>
+    private async ValueTask WriteBodyThenSettleAsync(Amqp1Composite firstTransfer, List<ReadOnlyMemory<byte>> payloads)
+    {
+        Amqp1ClientException? writeFailure = null;
+        try
         {
-            await channel.SendAsync(Frame(Amqp1CompositeType.Disposition, ("role", true), ("first", first["delivery-id"]),
-                ("settled", true), ("state", Amqp1Composite.Create(Amqp1CompositeType.Accepted).ToDescribed()))).ConfigureAwait(false);
+            foreach (var section in Amqp1MessageCodec.Read(payloads))
+            {
+                await WriteSectionAsync(section).ConfigureAwait(false);
+            }
+        }
+        catch (Amqp1ClientException failure)
+        {
+            writeFailure = failure;
         }
 
-        foreach (var section in Amqp1MessageCodec.Read(payloads))
+        await SettleAsync(firstTransfer, writeFailure is null ? Amqp1CompositeType.Accepted : Amqp1CompositeType.Released).ConfigureAwait(false);
+        if (writeFailure is not null)
         {
-            await WriteSectionAsync(section).ConfigureAwait(false);
+            throw writeFailure;
+        }
+    }
+
+    /// <summary>Settles the received delivery with <paramref name="outcome"/>, unless the sender sent it already settled: accepted once the body is written, released when the write failed so the message is not consumed (EXT-204).</summary>
+    private async ValueTask SettleAsync(Amqp1Composite firstTransfer, Amqp1CompositeType outcome)
+    {
+        if (!true.Equals(firstTransfer["settled"]))
+        {
+            await channel.SendAsync(Frame(Amqp1CompositeType.Disposition, ("role", true), ("first", firstTransfer["delivery-id"]),
+                ("settled", true), ("state", Amqp1Composite.Create(outcome).ToDescribed()))).ConfigureAwait(false);
         }
     }
 

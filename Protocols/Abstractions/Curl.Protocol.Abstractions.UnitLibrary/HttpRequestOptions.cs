@@ -202,6 +202,15 @@ public sealed record HttpRequestOptions
     public string? KeptDigestAuthorization { get; init; }
 
     /// <summary>
+    /// Gets the Digest <c>Proxy-Authorization</c> value an earlier hop of the transfer last sent, the earlier hop's
+    /// <see cref="TransferReport.ProxyDigestAuthorizationSent" />, or <see langword="null" /> for none. With a proxy
+    /// credential and Digest allowed, the hop sends it again before any challenge, counted on by
+    /// <see cref="IHttpAuthenticator.RepeatAuthorization" />, as curl 8.23.0 keeps its proxy Digest state across the
+    /// redirects it follows, so the proxy asks once (STD-458).
+    /// </summary>
+    public string? KeptProxyDigestAuthorization { get; init; }
+
+    /// <summary>
     /// Gets the <c>WWW-Authenticate</c> values of the 401 that ended the easy handle's previous
     /// transfer, or empty for none. When Digest is the one scheme <see cref="AuthSchemes" />
     /// allows and there are credentials, the first request answers them before any new

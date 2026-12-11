@@ -6,7 +6,7 @@ public delegate ValueTask<bool> Amqp0MethodHandler(Amqp0ReferenceBroker broker, 
 /// <summary>
 /// The reference broker's answer to each client method, by class and method id. <see cref="Standard"/> holds the
 /// connection class (start-ok, tune-ok, open, close, close-ok) and a minimal session (channel.open and close,
-/// queue.declare, basic.publish answered basic.ack, confirm.select answered confirm.select-ok, basic.get answered get-empty); a case or a later part of the plan replaces or adds
+/// queue.declare, basic.publish answered basic.ack, confirm.select answered confirm.select-ok, basic.get answered get-empty, basic.ack taken without an answer); a case or a later part of the plan replaces or adds
 /// entries with <see cref="With"/> without editing this file.
 /// </summary>
 public sealed class Amqp0MethodTable
@@ -27,7 +27,8 @@ public sealed class Amqp0MethodTable
         .With(50, 10, (broker, method, token) => broker.ReplyAsync(method.Channel, 50, 11, new Amqp0ArgumentWriter().ShortString(QueueOf(method)).Long(0).Long(0), token))
         .With(60, 40, (broker, method, token) => broker.AckPublishAsync(method.Channel, token))
         .With(85, 10, (broker, method, token) => broker.ReplyAsync(method.Channel, 85, 11, new Amqp0ArgumentWriter(), token))
-        .With(60, 70, (broker, method, token) => broker.ReplyAsync(method.Channel, 60, 72, new Amqp0ArgumentWriter().ShortString(string.Empty), token));
+        .With(60, 70, (broker, method, token) => broker.ReplyAsync(method.Channel, 60, 72, new Amqp0ArgumentWriter().ShortString(string.Empty), token))
+        .With(60, 80, (_, _, _) => ValueTask.FromResult(true));
 
     /// <summary>A table with <paramref name="handler"/> answering class <paramref name="classId"/> method <paramref name="methodId"/>.</summary>
     public Amqp0MethodTable With(ushort classId, ushort methodId, Amqp0MethodHandler handler)

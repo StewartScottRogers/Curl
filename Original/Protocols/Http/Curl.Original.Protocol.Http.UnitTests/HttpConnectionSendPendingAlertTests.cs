@@ -186,5 +186,7 @@ public sealed class HttpConnectionSendPendingAlertTests
         public ValueTask EndRequestAsync(CancellationToken cancellationToken) => ValueTask.CompletedTask;
 
         public ValueTask ReadToEndAsync(CancellationToken cancellationToken) => ValueTask.CompletedTask;
+
+        public long TakeBodyBytesNotSent() => 0;
     }
 }

@@ -29,7 +29,9 @@ namespace Curl.Networking;
 /// <see cref="Tls13ClientConnection" />; a range whose ceiling is TLS 1.2, 1.1 or 1.0 runs
 /// <see cref="Tls12ClientConnection" /> offering every version from the minimum (TLS 1.0
 /// when none is given) to the ceiling (ADR-0162). When the cipher options leave no suite
-/// the client can run for one side of a spanning range, the other side runs alone. The
+/// the client can run for one side of a spanning range, the other side runs alone, except
+/// that the OpenSSL build refuses a range reaching TLS 1.3 with no TLS 1.3 suite left, as
+/// OpenSSL does (STD-434, BL-6691). The
 /// ClientHello carries the target host in <c>server_name</c> unless it is an IP address,
 /// the connection's protocols through ALPN unless <c>--no-alpn</c>, and the <c>--cert</c>
 /// certificate when the server asks for one and its key is RSA or ECDSA.
@@ -353,7 +355,7 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
         var (prepared, preparationFailure, alertRecord) = await PrepareWithEchAsync(verification, events, messageTrace, targetHost, offeredApplicationProtocols, plaintext.RemoteEndPoint, cancellationToken).ConfigureAwait(false);
         if (prepared is null)
         {
-            return await FailPreparationAsync(plaintext, events, isProxy, messageTrace, preparationFailure!, alertRecord, cancellationToken).ConfigureAwait(false);
+            return await FailPreparationAsync(plaintext, events, isProxy, messageTrace, preparationFailure!, alertRecord, offeredApplicationProtocols, cancellationToken).ConfigureAwait(false);
         }
 
         var (peerKey, session, tls12Session) = SessionsToOffer(plaintext, targetHost, sessionSource);
@@ -362,6 +364,11 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
         prepared = prepared with { Settings = prepared.Settings with { ResumptionSession = session, Tls12ResumptionSession = tls12Session, HandshakeMessageObserver = ObserverOf(messageTrace) } };
         var handshakeStarted = _timeProvider.GetTimestamp();
         var handshakeRun = new HandshakeRun(plaintext, targetHost, events, isProxy, prepared, offeredApplicationProtocols, peerKey) { MessageTrace = messageTrace };
+        if (prepared.TrustAnchorFailure is { } trustAnchorFailure)
+        {
+            return await FailTrustAnchorsAfterHelloAsync(handshakeRun, trustAnchorFailure, cancellationToken).ConfigureAwait(false);
+        }
+
         if (EarlyDataApplicationProtocol(session, offeredApplicationProtocols) is { } earlyDataProtocol)
         {
             return DeferHandshake(handshakeRun, session!, earlyDataProtocol, handshakeStarted);
@@ -370,6 +377,36 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
         var (handshake, failure) = await CompleteHandshakeAsync(handshakeRun, ReadOnlyMemory<byte>.Empty, cancellationToken).ConfigureAwait(false);
         return failure ?? Connected(handshake!, handshakeRun, handshakeStarted);
     }
+
+    // curl's OpenSSL build sends its ClientHello before it loads the trust anchors; when they do not load it writes the
+    // trust heading and its failf text, then loads them once more as it gives up and writes both again (measured with
+    // curl 8.23.0 for a --cacert and a --crlfile that are not PEM, STD-451, BL-6710). Only a traced handshake gets here.
+    private async ValueTask<ConnectResult> FailTrustAnchorsAfterHelloAsync(HandshakeRun run, ConnectResult trustAnchorFailure, CancellationToken cancellationToken)
+    {
+        // The read after the ClientHello is refused, so the handshake always fails; only a cancellation goes on.
+        Task hello = HandshakeAsync(run.MessageTrace!.TransportOver(run.Plaintext, refusesReads: true), run.Prepared.Settings, run.Prepared.Verifier, ReadOnlyMemory<byte>.Empty, cancellationToken);
+        await hello.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+        _ = hello.Exception;
+        cancellationToken.ThrowIfCancellationRequested();
+
+        var trust = TrustOfFailedAnchors(run.TargetHost, trustAnchorFailure.ExitCode);
+        run.MessageTrace!.HoldTrust(trust);
+        run.MessageTrace.ReportHeld(SslProtocols.None);
+        run.Events.ReportInfo(trustAnchorFailure.ErrorMessage!);
+        run.Events.ReportTlsTrust(trust);
+        SslStreamTlsProvider.ReportTlsSetupFailure(run.Events, trustAnchorFailure.ExitCode, run.IsProxy, matchesSchannelBuild: false);
+        run.Prepared.ClientCertificate?.Dispose();
+        await run.Plaintext.DisposeAsync().ConfigureAwait(false);
+        return TlsFailureEcho.ReportSetupFailure(run.Events, trustAnchorFailure);
+    }
+
+    // The trust as far as it loaded: a --crlfile that fails follows the anchors, which are named; a --cacert that fails names nothing.
+    private TlsTrustEvent TrustOfFailedAnchors(string targetHost, CurlExitCode exitCode) =>
+        SslStreamTlsProvider.DescribeTrust(_options, targetHost) with
+        {
+            CertificateRevocationListFile = null,
+            TrustAnchorsFailedToLoad = exitCode != CurlExitCode.SslCrlBadfile,
+        };
 
     // The OpenSSL build's message trace for -v; the Schannel build traces no messages.
     private HandBuiltHandshakeMessageTrace? NewMessageTrace(ITransferEvents events, IReadOnlyList<string> offeredApplicationProtocols) =>
@@ -380,6 +417,9 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
         messageTrace is null ? null : (direction, contentType, _, message) => messageTrace.Observe(direction, contentType, message);
 
     // A handshake that could not be set up: the held trust and the setup failure are reported, and the connect fails.
+    // A failure OpenSSL meets inside SSL_connect sends an alert in place of the ClientHello: curl's OpenSSL build
+    // traces the ALPN offer, then the alert, then the trust anchors, and leaves its verify result at 1 (measured
+    // with curl 8.18.0 and OpenSSL 3.5.5, STD-434, BL-6691).
     private ValueTask<ConnectResult> FailPreparationAsync(
         IConnection plaintext,
         ITransferEvents events,
@@ -387,11 +427,43 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
         HandBuiltHandshakeMessageTrace? messageTrace,
         ConnectResult preparationFailure,
         byte[]? alertRecord,
+        IReadOnlyList<string> offeredApplicationProtocols,
         CancellationToken cancellationToken)
     {
+        messageTrace?.ReportAlertSentInPlaceOfHello(alertRecord);
         messageTrace?.ReportHeldTrust();
-        SslStreamTlsProvider.ReportTlsSetupFailure(events, preparationFailure.ExitCode, isProxy, _matchesSchannelBuild);
+        preparationFailure = ReportPreparationFailure(events, preparationFailure, alertRecord is not null, isProxy, offeredApplicationProtocols);
         return FailBeforeHandshakeAsync(plaintext, preparationFailure, alertRecord, cancellationToken);
+    }
+
+    // The OpenSSL build's verify result is 1 for a setup step that fails and for a failure that sends an alert
+    // in place of the ClientHello alike, since curl sets it to 1 before either; only the OpenSSL build sends such
+    // an alert, and the Schannel build reports no verify result.
+    // The Schannel build writes the failure's message too, as curl's failf does (STD-441).
+    private ConnectResult ReportPreparationFailure(ITransferEvents events, ConnectResult failure, bool sentAlert, bool isProxy, IReadOnlyList<string> offeredApplicationProtocols)
+    {
+        if (sentAlert)
+        {
+            events.ReportCertificateVerifyResult(OpenSslVerifyResult.Unspecified, isProxy);
+            return failure;
+        }
+
+        return SslStreamTlsProvider.FailSetup(events, failure, offeredApplicationProtocols, isProxy, _matchesSchannelBuild);
+    }
+
+    // The verify result of a handshake that ran: what the verifier observed, or, in the OpenSSL build, 1 for a
+    // handshake that failed before the server's certificate was judged, as curl's result starts at 1 and only
+    // a finished verification changes it (STD-400; a server's handshake_failure alert, STD-434, BL-6691).
+    private void ReportVerifyResult(HandshakeRun run, bool completed)
+    {
+        var observed = run.Prepared.Verifier.Observed;
+        if (!completed && !_matchesSchannelBuild && ReferenceEquals(observed, PeerVerification.Unobserved))
+        {
+            run.Events.ReportCertificateVerifyResult(OpenSslVerifyResult.Unspecified, run.IsProxy);
+            return;
+        }
+
+        observed.ReportVerifyResult(run.Events, run.IsProxy, _matchesSchannelBuild);
     }
 
     // The connect's result for a completed handshake.
@@ -410,12 +482,12 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
         ReadOnlyMemory<byte> earlyData,
         CancellationToken cancellationToken)
     {
-        var (handshake, thrown) = await TryHandshakeAsync(run.Plaintext, run.Prepared, earlyData, cancellationToken).ConfigureAwait(false);
+        var (handshake, thrown) = await TryHandshakeAsync(run.Plaintext, run.Prepared, run.MessageTrace, earlyData, cancellationToken).ConfigureAwait(false);
         run.MessageTrace?.ReportHeld(Completed(handshake) ? handshake.ProtocolVersion : HandBuiltHandshake.NegotiatedBy(run.Prepared.Verifier.Presented).ProtocolVersion);
-        run.Prepared.Verifier.Observed.ReportVerifyResult(run.Events, run.IsProxy, _matchesSchannelBuild);
+        ReportVerifyResult(run, Completed(handshake));
         if (!Completed(handshake))
         {
-            ReportFailedHandshake(run, PeerEnded(handshake, thrown));
+            ReportFailedHandshake(run, handshake, PeerEnded(handshake, thrown));
             run.Prepared.Verifier.Observed.ReportPinnedPublicKeyRefusal(run.Events, _matchesSchannelBuild);
             return (null, await FailAsync(run, handshake?.Failure, thrown).ConfigureAwait(false));
         }
@@ -445,12 +517,15 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
     // A handshake the peer ended, with an alert, a closed connection or a reset, never reached curl's check of
     // the certificate, which the OpenSSL build runs once the handshake is over, so it prints only the offer
     // (STD-401, measured with curl 8.18.0 against a server that required a client certificate).
-    private void ReportFailedHandshake(HandshakeRun run, bool peerEnded)
+    private void ReportFailedHandshake(HandshakeRun run, HandBuiltHandshake? handshake, bool peerEnded)
     {
         var verifier = run.Prepared.Verifier;
         var presented = peerEnded ? null : verifier.Presented;
         var loadedCaCertificates = LoadedCaCertificates(verifier, presented);
-        run.Events.ReportTlsHandshake(DescribeHandshake(HandBuiltHandshake.NegotiatedBy(presented), verifier, run.OfferedApplicationProtocols) with
+        var described = handshake is { Stream: not null }
+            ? RefusedAfterHandshakeDescription(handshake, verifier, run.OfferedApplicationProtocols)
+            : DescribeHandshake(HandBuiltHandshake.NegotiatedBy(presented), verifier, run.OfferedApplicationProtocols);
+        run.Events.ReportTlsHandshake(described with
         {
             AlpnOfferReported = AlpnOfferReported(run),
             IsProxy = run.IsProxy,
@@ -460,6 +535,18 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
             HostNameMismatched = verifier.Observed.HostNameMismatched,
             Failed = true,
         });
+    }
+
+    // A handshake the OpenSSL build completed and then refused: what it negotiated, and, when the chain did not verify,
+    // only the certificates the server sent, since OpenSSL keeps a verified chain only for a chain that verified
+    // (measured with curl 8.23.0 against a revoked leaf, STD-449, BL-6710); a name that does not match is curl's own
+    // check, made on a chain that verified, so it keeps the whole chain.
+    private static TlsHandshakeEvent RefusedAfterHandshakeDescription(HandBuiltHandshake handshake, HandBuiltCertificateVerifier verifier, IReadOnlyList<string> offeredApplicationProtocols)
+    {
+        var described = DescribeHandshake(handshake, verifier, offeredApplicationProtocols);
+        return verifier.Observed.VerifyResult is null or 0 || verifier.Observed.HostNameMismatched
+            ? described
+            : described with { PeerCertificateChain = [.. verifier.PeerCertificates.Select(der => X509CertificateLoader.LoadCertificate(der.Span))] };
     }
 
     // Whether the failed handshake got as far as loading the CA file: the verifier was presented a chain, and neither
@@ -850,13 +937,13 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
         var (suites, cipherFailure) = SelectCipherSuites();
         if (cipherFailure is not null)
         {
-            return (null, cipherFailure, null);
+            return FailedBeforeHello(cipherFailure, events, messageTrace, targetHost);
         }
 
         var (profile, listFailure) = CurvesAndSignatureAlgorithms.Apply(Profile, _options, _matchesSchannelBuild);
         if (listFailure is not null)
         {
-            return (null, listFailure, InternalErrorAlertFor(listFailure));
+            return FailedBeforeHello(listFailure, events, messageTrace, targetHost);
         }
 
         var (clientCertificate, clientCertificateFailure) = LoadClientCertificate();
@@ -867,7 +954,27 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
         }
 
         ReportTrust(events, messageTrace, SslStreamTlsProvider.DescribeTrust(_options, targetHost));
-        return PrepareTrust(verification, targetHost, offeredApplicationProtocols, suites, profile!, clientCertificate!);
+        return PrepareTrust(verification, targetHost, offeredApplicationProtocols, suites, profile!, clientCertificate!, sendsHelloBeforeTrustAnchors: messageTrace is not null);
+    }
+
+    // A suite, group or scheme list that leaves nothing to offer: in the OpenSSL build an exit 35 one fails inside
+    // SSL_connect, which sends the internal_error alert and still traces the trust anchors after it (STD-434,
+    // BL-6691); any other, and every Schannel one, fails before the trust and sends nothing.
+    private (PreparedHandshake? Prepared, ConnectResult? Failure, byte[]? AlertRecord) FailedBeforeHello(
+        ConnectResult failure,
+        ITransferEvents events,
+        HandBuiltHandshakeMessageTrace? messageTrace,
+        string targetHost)
+    {
+        var alertRecord = _matchesSchannelBuild ? null : InternalErrorAlertFor(failure);
+        if (alertRecord is not null)
+        {
+            ReportTrust(events, messageTrace, SslStreamTlsProvider.DescribeTrust(_options, targetHost));
+        }
+
+        SslStreamTlsProvider.ReportTrustBeforeCipherListFailure(events, _options, targetHost, _matchesSchannelBuild);
+
+        return (null, failure, alertRecord);
     }
 
     // The OpenSSL build writes its trust lines after the ClientHello the message trace reports (STD-401),
@@ -895,8 +1002,15 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
         }
 
         var (certificate, failure) = ClientCertificateLoader.Load(_options, _matchesSchannelBuild, _certificateStore, _timeProvider.GetUtcNow());
-        return (new LoadedClientCertificate(certificate, ToTlsClientCertificate(certificate), null), failure);
+        return (new LoadedClientCertificate(certificate, PresentedBy(certificate), null), failure);
     }
+
+    // The Schannel build sends no certificate whose key a legacy CSP holds (STD-447); every other build and key sends it.
+    internal TlsClientCertificate? PresentedBy(X509Certificate2? certificate) =>
+        _matchesSchannelBuild && KeyIsHeldByLegacyCsp(certificate) ? null : ToTlsClientCertificate(certificate);
+
+    /// <summary>Gets how the provider tells a key a legacy CSP holds, which tests replace.</summary>
+    internal Func<X509Certificate2?, bool> KeyIsHeldByLegacyCsp { get; init; } = LegacyCspClientCertificateKey.KeyIsHeldByLegacyCsp;
 
     // The OpenSSL build's refusal of a legacy ceiling (BL-1152), then the trust anchors; a
     // failure disposes the client certificates.
@@ -906,7 +1020,8 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
         IReadOnlyList<string> offeredApplicationProtocols,
         IReadOnlyList<ushort>? suites,
         ClientHelloProfile profile,
-        LoadedClientCertificate clientCertificate)
+        LoadedClientCertificate clientCertificate,
+        bool sendsHelloBeforeTrustAnchors)
     {
         if (RefusesItsVersionRange)
         {
@@ -914,26 +1029,47 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
             return (null, ConnectResult.Failed(CurlExitCode.SslConnectError, TlsFailureMessages.OpenSslNoProtocolsAvailable), ProtocolVersionAlertRecord.ToArray());
         }
 
+        var settings = ClientSettings.Of(targetHost, offeredApplicationProtocols, suites, clientCertificate.Presented, profile) with
+        {
+            ClientCertificateChooser = clientCertificate.Chooser,
+            RequestOcspStatus = _options.RequireCertificateStatus,
+            DefersCertificateStatusRejection = !_matchesSchannelBuild,
+            TimeProvider = _timeProvider,
+            KeyLog = _options.KeyLogFile is { } keyLogFile ? new NssKeyLogFile(keyLogFile) : null,
+        };
         try
         {
             var (chainPolicy, anchorsBesideSystemStore, revocationLists) = verification.ReadTrustAnchors();
             return (new PreparedHandshake(
-                ClientSettings.Of(targetHost, offeredApplicationProtocols, suites, clientCertificate.Presented, profile) with
-                {
-                    ClientCertificateChooser = clientCertificate.Chooser,
-                    RequestOcspStatus = _options.RequireCertificateStatus,
-                    TimeProvider = _timeProvider,
-                    KeyLog = _options.KeyLogFile is { } keyLogFile ? new NssKeyLogFile(keyLogFile) : null,
-                },
+                settings,
                 clientCertificate.Owned,
-                new HandBuiltCertificateVerifier(verification, chainPolicy, anchorsBesideSystemStore, revocationLists, targetHost, UntrustedStapleClock) { DefersRejectionUntilHandshakeEnds = verification.JudgesCertificateAfterHandshake, RefusesBrokenDigestSignatures = _matchesSchannelBuild }), null, null);
+                new HandBuiltCertificateVerifier(verification, chainPolicy, anchorsBesideSystemStore, revocationLists, targetHost, UntrustedStapleClock) { DefersRejectionUntilHandshakeEnds = verification.JudgesCertificateAfterHandshake || !_matchesSchannelBuild, DefersStapleRefusal = !_matchesSchannelBuild, RefusesBrokenDigestSignatures = _matchesSchannelBuild }), null, null);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or CryptographicException)
         {
-            clientCertificate.Owned?.Dispose();
-            var (exitCode, message) = verification.TrustAnchorsUnusable(exception);
-            return (null, ConnectResult.Failed(exitCode, message), null);
+            return WithoutTrustAnchors(verification, exception, targetHost, settings, clientCertificate, sendsHelloBeforeTrustAnchors);
         }
+    }
+
+    // Trust anchors that could not be loaded: curl's OpenSSL build loads them only once its ClientHello is out, so its
+    // handshake is prepared to send the hello and carries the failure (STD-451, BL-6710); any other fails here.
+    private static (PreparedHandshake? Prepared, ConnectResult? Failure, byte[]? AlertRecord) WithoutTrustAnchors(
+        ServerCertificateVerification verification,
+        Exception exception,
+        string targetHost,
+        ClientSettings settings,
+        LoadedClientCertificate clientCertificate,
+        bool sendsHelloBeforeTrustAnchors)
+    {
+        var (exitCode, message) = verification.TrustAnchorsUnusable(exception);
+        var failure = ConnectResult.Failed(exitCode, message);
+        if (sendsHelloBeforeTrustAnchors)
+        {
+            return (new PreparedHandshake(settings, clientCertificate.Owned, new HandBuiltCertificateVerifier(verification, null, [], null, targetHost)) { TrustAnchorFailure = failure }, null, null);
+        }
+
+        clientCertificate.Owned?.Dispose();
+        return (null, failure, null);
     }
 
     // Under -k the OpenSSL build trusts no OCSP responder, every build's --cert-status
@@ -941,16 +1077,18 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
     private TimeProvider? UntrustedStapleClock =>
         _options.Insecure && _options.RequireCertificateStatus ? _timeProvider : null;
 
-    // The handshake's outcome, or what it threw: the transport's failures and cancellation.
+    // The handshake's outcome, or what it threw: the transport's failures and cancellation; a traced handshake's
+    // transport tells the trace of each record header.
     private async Task<(HandBuiltHandshake? Handshake, Exception? Thrown)> TryHandshakeAsync(
         IConnection plaintext,
         PreparedHandshake prepared,
+        HandBuiltHandshakeMessageTrace? messageTrace,
         ReadOnlyMemory<byte> earlyData,
         CancellationToken cancellationToken)
     {
         try
         {
-            var transport = new ConnectionStream(plaintext);
+            var transport = messageTrace?.TransportOver(plaintext) ?? new ConnectionStream(plaintext);
             var handshake = await HandshakeAsync(transport, prepared.Settings, prepared.Verifier, earlyData, cancellationToken).ConfigureAwait(false);
             return (WithDeferredRejection(prepared.Verifier, handshake) with { Transport = transport }, null);
         }
@@ -962,10 +1100,16 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
 
     // With --cacert curl's Schannel build validates the server certificate once the handshake is
     // over, so the verifier held its rejection back; a handshake that completed is then refused with it (STD-250, BL-6385).
-    private static HandBuiltHandshake WithDeferredRejection(HandBuiltCertificateVerifier verifier, HandBuiltHandshake handshake) =>
-        handshake.Failure is null && verifier.DeferredRejection is { } rejected
-            ? HandBuiltHandshake.Failed(new TlsHandshakeFailure(TlsAlertDescription.BadCertificate, rejected))
+    // curl's OpenSSL build judges the certificate, the pin and the stapled status only after SSL_connect, so it holds
+    // every refusal back, the staple's included, and keeps what the completed handshake negotiated (STD-401, BL-6710).
+    private HandBuiltHandshake WithDeferredRejection(HandBuiltCertificateVerifier verifier, HandBuiltHandshake handshake) =>
+        handshake.Failure is not null ? handshake
+            : verifier.DeferredRejection is { } rejected ? RefusedAfterHandshake(handshake, new TlsHandshakeFailure(TlsAlertDescription.BadCertificate, rejected))
+            : handshake.CertificateStatus is { IsGood: false } status ? RefusedAfterHandshake(handshake, new TlsHandshakeFailure(TlsAlertDescription.BadCertificateStatusResponse, null) { CertificateStatusRejection = status })
             : handshake;
+
+    private HandBuiltHandshake RefusedAfterHandshake(HandBuiltHandshake handshake, TlsHandshakeFailure failure) =>
+        _matchesSchannelBuild ? HandBuiltHandshake.Failed(failure) : handshake with { Failure = failure };
 
     // A certificate the verifier rejected fails as the SslStream provider fails it, a stapled
     // OCSP response --cert-status rejected is exit 91 (ADR-0191), a server that did not accept
@@ -1058,7 +1202,24 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
         ushort[] offered = [.. suites.Select(suite => (ushort)suite).Where(CanOffer)];
         return offered.Length == 0
             ? (null, ConnectResult.Failed(CurlExitCode.SslCipher, OpenSslCipherSuites.Unapplied(_options.Ciphers, _options.Tls13Ciphers)))
-            : (offered, null);
+            : WithoutSuitesOpenSslRefusesLocally(offered);
+    }
+
+    /// <summary>
+    /// Keeps of <paramref name="offered" /> what OpenSSL itself would offer: never
+    /// <c>TLS_AES_128_CCM_8_SHA256</c>, which OpenSSL 3.5.5 refuses whatever <c>@SECLEVEL</c> says, and
+    /// nothing at all when the range reaches TLS 1.3 and no TLS 1.3 suite is left, which OpenSSL
+    /// refuses with <c>no ciphers available</c> and an <c>internal_error</c> alert before any
+    /// ClientHello (measured with curl 8.18.0 and OpenSSL 3.5.5, STD-434, BL-6691).
+    /// </summary>
+    /// <param name="offered">The suites the cipher options name that the client can run.</param>
+    /// <returns>The suites to offer, or the exit 35 failure.</returns>
+    internal (IReadOnlyList<ushort>? Suites, ConnectResult? Failure) WithoutSuitesOpenSslRefusesLocally(ushort[] offered)
+    {
+        ushort[] kept = [.. offered.Where(suite => suite != (ushort)TlsCipherSuite.TLS_AES_128_CCM_8_SHA256)];
+        return OffersTls13 && !kept.Any(Tls13RecordProtection.CanProtect)
+            ? (null, ConnectResult.Failed(CurlExitCode.SslConnectError, TlsFailureMessages.OpenSslNoCiphersAvailable))
+            : (kept, null);
     }
 
     // Whether a client the range runs can protect records with the suite.
@@ -1085,7 +1246,11 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
     private sealed record PreparedHandshake(
         ClientSettings Settings,
         IDisposable? ClientCertificate,
-        HandBuiltCertificateVerifier Verifier);
+        HandBuiltCertificateVerifier Verifier)
+    {
+        // The trust anchors that could not be loaded, which the OpenSSL build reports once its ClientHello is out (STD-451).
+        internal ConnectResult? TrustAnchorFailure { get; init; }
+    }
 
     // The client certificate as loaded: what is disposed with the connection, the certificate
     // presented, and, for --ssl-auto-client-cert in the Schannel build, what chooses one at the
@@ -1106,6 +1271,9 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
     {
         // --cert-status: ask for a stapled OCSP response and judge it on this clock.
         internal bool RequestOcspStatus { get; init; }
+
+        // The OpenSSL build judges the staple once the handshake is over (STD-401, BL-6710).
+        internal bool DefersCertificateStatusRejection { get; init; }
 
         // --ssl-auto-client-cert in the Schannel build: chooses the certificate at the server's request (BL-6614).
         internal TlsClientCertificateChooser? ClientCertificateChooser { get; init; }
@@ -1152,6 +1320,7 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
             ClientCertificate = ClientCertificate,
             ClientCertificateChooser = ClientCertificateChooser,
             RequestOcspStatus = RequestOcspStatus,
+            DefersCertificateStatusRejection = DefersCertificateStatusRejection,
             TimeProvider = TimeProvider,
             ResumptionSession = ResumptionSession,
             OfferEarlyData = OfferEarlyData,
@@ -1197,6 +1366,7 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
             ClientCertificate = ClientCertificate,
             ClientCertificateChooser = ClientCertificateChooser,
             RequestOcspStatus = RequestOcspStatus,
+            DefersCertificateStatusRejection = DefersCertificateStatusRejection,
             TimeProvider = TimeProvider,
             CipherSuites = [.. OfferedSuites.Where(IsTls12Suite)],
             SupportedGroups = ClientHelloProfileMapping.Tls12SupportedGroups(Profile),

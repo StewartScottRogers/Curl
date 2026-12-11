@@ -16,6 +16,6 @@ internal sealed class DnsQuicCertificateVerifier(ITlsProvider tlsProvider, strin
     {
         ArgumentNullException.ThrowIfNull(presented);
         ServerCertificateChainVerdict verdict = tlsProvider.VerifyServerCertificateChain([.. presented.Certificates.Select(certificate => (ReadOnlyMemory<byte>)certificate)], targetHost);
-        return verdict.IsAccepted ? ServerCertificateVerdict.Accepted : ServerCertificateVerdict.Rejected(verdict.ErrorMessage!);
+        return verdict.IsAccepted ? ServerCertificateVerdict.Accepted : ServerCertificateVerdict.Rejected((verdict.ExitCode, verdict.ErrorMessage!));
     }
 }

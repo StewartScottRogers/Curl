@@ -95,10 +95,14 @@ internal sealed class ExtendedConnectTransferHook(string version, IWebSocketRand
         }
     }
 
+    // A secure h2 target carries PoolScheme https, the one scheme whose TLS handshake offers the target's
+    // ApplicationProtocols through ALPN, so the ClientHello offers h2 (ADR-1197 precedent, BL-6716); it is never pooled.
     private static ConnectTarget TargetOf(ITransferContext context, bool secure, string applicationProtocol) =>
         new(context.Url.Host, context.Url.Port, secure)
         {
             ApplicationProtocols = [applicationProtocol],
+            PoolScheme = secure && applicationProtocol == "h2" ? "https" : null,
+            IsNeverPooled = secure && applicationProtocol == "h2",
             Events = context.Events,
             DiagnosticLog = context.DiagnosticLog,
         };

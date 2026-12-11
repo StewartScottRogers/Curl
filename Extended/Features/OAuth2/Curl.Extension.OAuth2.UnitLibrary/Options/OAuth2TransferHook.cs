@@ -21,9 +21,12 @@ namespace Curl.Extension.OAuth2.Options;
 /// before any endpoint is asked: curl cannot give that proof the token's <c>ath</c> (RFC 9449 §4.2). A transfer whose
 /// <c>-H</c> gives an <c>Authorization</c> header (even an empty one, which removes it) is sent as it is, asking no
 /// endpoint: a header of the same name wins over a generated one, so one <c>Authorization</c> field is sent (RFC 9110 §11.6.2).
+/// A handler that refuses every authorization (<see cref="IAuthorizationRefusingProtocolHandler"/>, the plugin protocol) fails with <see cref="CurlExitCode.NotBuiltIn"/> naming the flow option, before any endpoint is asked (EXT-208).
 /// <c>az</c>, <c>abfs</c>, <c>abfss</c> and <c>gs</c> read their bearer token from <c>--oauth2-bearer</c> rather than a header, so the
 /// token is given to them there (and <c>--dpop</c> with them fails with <see cref="CurlExitCode.FailedInit"/>); <c>s3</c> and <c>oci</c>
-/// send no bearer token, so the flow fails with <see cref="CurlExitCode.FailedInit"/> before any endpoint is asked.
+/// send no bearer token, so the flow fails with <see cref="CurlExitCode.FailedInit"/> before any endpoint is asked. The
+/// endpoints are asked through the transfer's proxy (ADR-1621); with a client secret, a plain-<c>http</c> endpoint that would
+/// go through a proxy that is not on a loopback address fails with <see cref="CurlExitCode.FailedInit"/> before it is asked.
 /// </remarks>
 /// <param name="configuration">What the options ask for, or <see langword="null"/> when they are wrong.</param>
 /// <param name="optionError">What is wrong with the options, when <paramref name="configuration"/> is <see langword="null"/>.</param>
@@ -69,11 +72,20 @@ internal sealed class OAuth2TransferHook(OAuth2Configuration? configuration, str
             return await next(context);
         }
 
-        if (TryHopWithoutAsking(context, out var hop))
+        if (services.HandlerRefusesAuthorization)
         {
-            return await next(hop);
+            return TransferResult.Failure(CurlExitCode.NotBuiltIn, $"{context.Url.Scheme}:// cannot take {FlowOptionName()}: a curl-proto helper cannot be handed an authorization");
         }
 
+        return TryHopWithoutAsking(context, out var hop)
+            ? await next(hop)
+            : await AuthorizeWithDpopKeyIfAnyAsync(context, services, next);
+    }
+
+    /// <summary>Authorizes the transfer, binding the token to the <c>--dpop</c> key when the host gives a source for one; a key that cannot be read leaves the transfer as it is, for that hook to report.</summary>
+    private async ValueTask<TransferResult> AuthorizeWithDpopKeyIfAnyAsync(
+        ITransferContext context, TransferHookServices services, Func<ITransferContext, ValueTask<TransferResult>> next)
+    {
         if (services.DpopKeySource is not { } source)
         {
             return await AuthorizeAsync(context, services, null, next);
@@ -103,8 +115,10 @@ internal sealed class OAuth2TransferHook(OAuth2Configuration? configuration, str
     private static bool TakesBearerFromOptions(ITransferContext context) =>
         context.Url.Scheme.ToLowerInvariant() is "az" or "abfs" or "abfss" or "gs";
 
+    private string FlowOptionName() => $"--{OAuth2Options.Flows.First(flow => flow.Kind == configuration!.Flow).Option.Name}";
+
     private string IgnoredTokenMessage(ITransferContext context) =>
-        $"--{OAuth2Options.Flows.First(flow => flow.Kind == configuration!.Flow).Option.Name} cannot be used with {context.Url.Scheme}://: that scheme sends no OAuth 2.0 bearer token.";
+        $"{FlowOptionName()} cannot be used with {context.Url.Scheme}://: that scheme sends no OAuth 2.0 bearer token.";
 
     private static bool SendsDpopProof(ITransferContext context) => context.Http is { } http && http.Headers.Any(IsDpopProof);
 
@@ -148,9 +162,9 @@ internal sealed class OAuth2TransferHook(OAuth2Configuration? configuration, str
     private async ValueTask<TransferResult> AuthorizeAsync(
         ITransferContext context, TransferHookServices services, IDpopKey? key, Func<ITransferContext, ValueTask<TransferResult>> next)
     {
-        if (key is not null && TakesBearerFromOptions(context))
+        if (AuthorizationRefusalFor(context, key) is { } refusal)
         {
-            return TransferResult.Failure(CurlExitCode.FailedInit, $"--dpop cannot be used with {context.Url.Scheme}://: that scheme sends only a Bearer token.");
+            return refusal;
         }
 
         var result = await GetTokenAsync(context, services, key);
@@ -166,6 +180,19 @@ internal sealed class OAuth2TransferHook(OAuth2Configuration? configuration, str
         }
 
         return await next(WithToken(context, scheme, token.AccessToken));
+    }
+
+    /// <summary>Gives the failure for a token request that must not be made (a DPoP key for a scheme that sends only a Bearer token, or a client secret sent in plain <c>http</c> through a proxy), or <see langword="null"/> for one that may.</summary>
+    private TransferResult? AuthorizationRefusalFor(ITransferContext context, IDpopKey? key)
+    {
+        if (key is not null && TakesBearerFromOptions(context))
+        {
+            return TransferResult.Failure(CurlExitCode.FailedInit, $"--dpop cannot be used with {context.Url.Scheme}://: that scheme sends only a Bearer token.");
+        }
+
+        return configuration!.ProxiedPlainHttpSecretRefusal(context.Proxy, context.NoProxy) is { } refusal
+            ? TransferResult.Failure(CurlExitCode.FailedInit, refusal)
+            : null;
     }
 
     /// <summary>Gives the transfer carrying the token: as <c>--oauth2-bearer</c> for the schemes that read it there, else as an <c>Authorization</c> header.</summary>
@@ -186,6 +213,8 @@ internal sealed class OAuth2TransferHook(OAuth2Configuration? configuration, str
         var request = configuration!.Request with { DpopKeyThumbprint = key?.Thumbprint };
         OAuth2HttpClient httpClient = new(services.Connector)
         {
+            Proxy = context.Proxy,
+            NoProxy = context.NoProxy,
             DpopProver = key is null ? null : new OAuth2DpopTokenProver(key, request.TokenEndpoint, context.TimeProvider),
         };
         var flow = configuration.FlowFor(httpClient, services, context.TimeProvider, messages, randomBytes);

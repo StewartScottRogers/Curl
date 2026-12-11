@@ -52,6 +52,7 @@ public sealed class ExtendedConnectTransferHookTests
         ConnectTarget target = connector.Targets.Single();
         Assert.AreEqual(("example.com", 8443, true), (target.Host, target.Port, target.UseTls));
         CollectionAssert.AreEqual(new[] { "h2" }, target.ApplicationProtocols!.ToArray());
+        Assert.AreEqual(("https", true), (target.PoolScheme, target.IsNeverPooled), "the TLS handshake offers a target's ALPN list only for PoolScheme https (BL-6716)");
         List<Http2Frame> sent = await server.ReadClientFramesAsync();
         Assert.IsTrue(sent.Any(frame => frame.Type == Http2FrameType.Data && frame.HasFlag(Http2FrameFlags.EndStream)));
         Assert.IsTrue(connection.IsDisposed);
@@ -67,6 +68,7 @@ public sealed class ExtendedConnectTransferHookTests
 
         Assert.AreEqual(2, result.BytesTransferred);
         Assert.IsFalse(connector.Targets.Single().UseTls);
+        Assert.IsNull(connector.Targets.Single().PoolScheme);
     }
 
     [TestMethod]
@@ -139,6 +141,7 @@ public sealed class ExtendedConnectTransferHookTests
         Assert.AreEqual("hi", System.Text.Encoding.ASCII.GetString(((MemoryStream)context.Output).ToArray()));
         Assert.IsTrue(connection.RequestStream.IsWriteEnded);
         Assert.IsTrue(connection.IsDisposed);
+        Assert.IsNull(connector.Targets.Single().PoolScheme);
     }
 
     [TestMethod]

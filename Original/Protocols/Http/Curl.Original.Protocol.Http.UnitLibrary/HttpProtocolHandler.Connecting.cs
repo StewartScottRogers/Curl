@@ -41,7 +41,7 @@ public sealed partial class HttpProtocolHandler
         {
             ReportRetryWhoseTunnelFailed(plan, connect, earlier, resentAfterConnectionDied);
             plan.Context.Events.ReportInfo(HttpConnectionInfoLines.Closing(connect.ConnectionNumber));
-            return FailedConnectResult(plan, connect);
+            return FailedConnectResult(plan, connect, target);
         }
 
         plan.OpenedConnection = true;
@@ -223,7 +223,7 @@ public sealed partial class HttpProtocolHandler
     /// <summary>
     /// Gives the failed connect's result: its own exit code, or exit 22 under <c>-f</c> when a proxy refused the CONNECT with 400 or above (STD-125).
     /// </summary>
-    private static TransferResult FailedConnectResult(HttpRequestPlan plan, ConnectResult connect)
+    private static TransferResult FailedConnectResult(HttpRequestPlan plan, ConnectResult connect, ConnectTarget target)
     {
         // -f turns a refused CONNECT (status 400 or above) into exit 22, as curl does (STD-125, BL-5443).
         bool failsOnConnectStatus = plan.Options.Fail == HttpFailMode.Fail && connect.ProxyConnectResponseCode >= 400;
@@ -231,7 +231,7 @@ public sealed partial class HttpProtocolHandler
             failsOnConnectStatus ? CurlExitCode.HttpReturnedError : connect.ExitCode,
             failsOnConnectStatus ? FailedConnectStatusMessage(connect) : connect.ErrorMessage!) with
         {
-            Report = FailedConnectReport(plan, connect),
+            Report = FailedConnectReport(plan, connect, target),
             IsConnectionRefused = connect.IsConnectionRefused,
         };
     }
@@ -251,12 +251,13 @@ public sealed partial class HttpProtocolHandler
     /// the connector recorded before it failed, so a refused dial still reports
     /// <c>%{time_namelookup}</c> (measured, ADR-0091).
     /// </summary>
-    private static TransferReport FailedConnectReport(HttpRequestPlan plan, ConnectResult connect)
+    private static TransferReport FailedConnectReport(HttpRequestPlan plan, ConnectResult connect, ConnectTarget? target = null)
     {
         long failed = plan.Context.TimeProvider.GetTimestamp();
         return new TransferReport
         {
             UsedProxy = plan.Options.ForwardProxy is not null,
+            FailedInTunnelConnect = connect.IsTcpConnectedBeforeFailure && target is { Proxy: not null, IsForwardProxy: false },
             ProxyConnectResponseCode = connect.ProxyConnectResponseCode,
             HeaderSize = connect.ProxyConnectHeaderBytes,
             ResponseHeadersStored = connect.ConnectReplyHeadersStored,

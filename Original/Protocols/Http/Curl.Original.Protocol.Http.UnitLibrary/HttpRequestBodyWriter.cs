@@ -166,11 +166,11 @@ internal sealed class HttpRequestBodyWriter(IConnection connection)
     internal HttpContinueWaitConnection? EarlyResponseWatch { get; init; }
 
     /// <summary>
-    /// Gets the HTTP/3 request stream the body goes out on, whose server may ask it to stop sending
-    /// (STOP_SENDING) once it has answered: the body is then cut short there, and the bytes that
-    /// never went out are not counted as sent (BL-6402); <see langword="null" /> on any other connection.
+    /// Gets the HTTP/2 or HTTP/3 request stream the body goes out on, whose server may end the upload
+    /// (HTTP/3 STOP_SENDING, an HTTP/2 response that ended the stream): the body is then cut short there, and the bytes that
+    /// never went out are not counted as sent (BL-6402, BL-6712); <see langword="null" /> on any other connection.
     /// </summary>
-    internal Http3StreamConnection? ServerStoppableStream { get; init; }
+    internal IHttpStreamConnection? ServerStoppableStream { get; init; }
 
     /// <summary>
     /// Gets the connection that reads the response's status line while a read of a stream body

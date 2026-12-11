@@ -152,6 +152,9 @@ internal sealed class Http2Session : IHttpStreamSession, IConnectionSession
     /// </summary>
     public bool AcceptsNewStreams => Frames.PeerGoAway is null && !Frames.IsGoAwaySent && !Frames.IsClosedByPeer && !isPeerGone && !incoming.IsWriteCancelled;
 
+    /// <summary>Gets a value indicating whether a frame has arrived and waits to be read, so reading it does not wait for the peer.</summary>
+    internal bool HasBufferedFrame => incoming.HasFrame;
+
     /// <summary>
     /// Gets how many transfers the connection carries at once: the peer's
     /// SETTINGS_MAX_CONCURRENT_STREAMS, unlimited until it sends one, or 0 once it takes no new

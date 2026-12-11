@@ -92,6 +92,18 @@ internal sealed class ReadAheadConnectionStream(IConnection connection) : Stream
     /// </summary>
     public bool IsWriteCancelled { get; private set; }
 
+    /// <summary>Gets a value indicating whether the next frame is buffered whole, so a frame can be read without waiting and without the connection having ended.</summary>
+    public bool HasFrame
+    {
+        get
+        {
+            lock (gate)
+            {
+                return end - start >= BytesOfNextFrame();
+            }
+        }
+    }
+
     /// <summary>
     /// Waits until a read would return at once (<see cref="HasBytesOrEnded" />), reading the
     /// connection when nobody is already reading it; the bytes stay buffered for whoever reads.

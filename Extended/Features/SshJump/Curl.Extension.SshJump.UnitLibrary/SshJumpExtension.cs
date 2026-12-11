@@ -13,7 +13,7 @@ public static class SshJumpExtension
     /// <summary>Gets what <c>curl --extended-help</c> says about the extension.</summary>
     public static ExtensionDescription Description { get; } = new(
         "ssh-jump",
-        "Reaches every server through an SSH jump host's direct-tcpip channel: SFTP and SCP run their own session over it, every other scheme is tunnelled.",
+        "Reaches every server through an SSH jump host's direct-tcpip channel: SFTP and SCP run their own session over it, every other scheme is tunnelled. The jump host's key is checked as for SFTP and SCP: --knownhosts names the known-hosts file, -k skips the check, and --hostpubsha256 pins the jump host unless the target is sftp:// or scp://, whose own session keeps that pin.",
         [],
         [Option],
         new Uri("https://www.rfc-editor.org/rfc/rfc4254#section-7.2"));
@@ -39,7 +39,7 @@ public static class SshJumpExtension
         }
 
         return SshJumpHost.TryParse(value, out SshJumpHost? jumpHost)
-            ? new SshJumpConnectionHook(jumpHost!, services)
+            ? new SshJumpConnectionHook(jumpHost!, services, SshJumpHostKeyTrust.Of(values))
             : throw new ArgumentException($"--ssh-jump needs user@host[:port], not '{value}'", nameof(values));
     }
 }

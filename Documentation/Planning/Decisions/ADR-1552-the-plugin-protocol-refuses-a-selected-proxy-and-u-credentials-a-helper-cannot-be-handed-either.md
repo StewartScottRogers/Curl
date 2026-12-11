@@ -30,3 +30,5 @@ its standard input; its command-line argument carries the URL without its passwo
 ## Addendum (EXT-199, BL-6670)
 
 Decided by Claude under Stewart's delegation. A bearer token (`--oauth2-bearer`) and an `-H "Authorization: ..."` header (matched case-insensitively) are credentials the helper cannot be handed either, so HelperProtocolHandler refuses them with exit 4 naming the option, before it starts the helper. The token itself is never in the message. A transfer with neither still runs.
+
+Addendum 2 (EXT-209, BL-6706). Decided by Claude under Stewart's delegation. ADR-1571's rule applies here too: every -H header field off its known-safe list (Accept, Accept-Charset, Accept-Encoding, Accept-Language, Cache-Control, Pragma, Connection, Keep-Alive, TE, User-Agent, Referer) may carry a credential, so HelperProtocolHandler refuses it with exit 4 naming the header (`-H "X-Api-Key: ..."`), and -b (cookie strings or a cookie file) with exit 4 naming -b, before it starts the helper. The header's value is never in the message. A transfer with only safe-list headers still runs.

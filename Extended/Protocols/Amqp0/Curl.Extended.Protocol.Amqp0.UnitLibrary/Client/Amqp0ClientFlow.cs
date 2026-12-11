@@ -8,7 +8,7 @@ namespace Curl.Extended.Protocol.Amqp0.Client;
 /// <summary>
 /// The AMQP 0-9-1 client flow over any byte transport (ADR-1060): the protocol header, connection.start-ok with the first of PLAIN, ANONYMOUS and AMQPLAIN the server offers (ADR-1312),
 /// tune-ok, connection.open of the virtual host, channel 1, a passive queue.declare (a 404 reopens the channel and declares the queue durable), then with a body basic.publish to the
-/// default exchange and otherwise one basic.get with no-ack, and channel.close and connection.close at the end. A
+/// default exchange and otherwise one basic.get with no-ack false, the body written and then acknowledged with basic.ack, or rejected with requeue when the write fails (EXT-204), and channel.close and connection.close at the end. A
 /// connection.close or channel.close from the server ends the transfer naming its reply code and text; a connection.close that answers connection.start-ok, whatever its reply code, is a refused login (exit 67). A basic.return
 /// the server sends is read with its returned message and skipped: nothing is written and the transfer goes on (ADR-1198).
 /// A publish is made in confirm mode (confirm.select first) and waits for the broker's basic.ack; a basic.nack ends the transfer with exit 55 (ADR-1568).
@@ -162,17 +162,40 @@ internal sealed class Amqp0ClientFlow(IConnection transport, Stream output, ITra
 
     private async ValueTask GetAsync(string queue)
     {
-        await channel.SendAsync(new Amqp0BasicGet(queue, NoAck: true).ToFrame(ChannelNumber)).ConfigureAwait(false);
+        await channel.SendAsync(new Amqp0BasicGet(queue, NoAck: false).ToFrame(ChannelNumber)).ConfigureAwait(false);
         switch (await ReceiveMethodAsync<Amqp0Method>().ConfigureAwait(false))
         {
-            case Amqp0BasicGetOk:
-                await WriteOutputAsync(await ReceiveContentAsync().ConfigureAwait(false)).ConfigureAwait(false);
+            case Amqp0BasicGetOk delivery:
+                await WriteThenAcknowledgeAsync(delivery.DeliveryTag, await ReceiveContentAsync().ConfigureAwait(false)).ConfigureAwait(false);
                 break;
             case Amqp0BasicGetEmpty:
                 break;
             case var other:
                 throw Unexpected(other);
         }
+    }
+
+    /// <summary>Writes the message body, then acknowledges the delivery with basic.ack; when the write fails the delivery is
+    /// rejected with requeue, so the message stays on its queue (EXT-204).</summary>
+    private async ValueTask WriteThenAcknowledgeAsync(ulong deliveryTag, byte[] body)
+    {
+        Amqp0ClientException? writeFailure = null;
+        try
+        {
+            await WriteOutputAsync(body).ConfigureAwait(false);
+        }
+        catch (Amqp0ClientException failure)
+        {
+            writeFailure = failure;
+        }
+
+        if (writeFailure is not null)
+        {
+            await SendCloseBestEffortAsync(new Amqp0BasicReject(deliveryTag, Requeue: true).ToFrame(ChannelNumber)).ConfigureAwait(false);
+            throw writeFailure;
+        }
+
+        await channel.SendAsync(new Amqp0BasicAck(deliveryTag, Multiple: false).ToFrame(ChannelNumber)).ConfigureAwait(false);
     }
 
     private async ValueTask<byte[]> ReceiveContentAsync()

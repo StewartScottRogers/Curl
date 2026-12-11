@@ -133,9 +133,14 @@ scheme's user and password with `CURLAUTH_ONLY` unless `PreAuthenticate`; `UseCo
 `SendAsync` calls its `WithBehaviour`, then `HandlerProxyMapping`, and `ApplyBehaviour`. Tests in
 `Hosts/Api/Curl.Api.UnitTests/HttpMessageHandler/Behaviour`.
 
-Reference `Curl.Api.UnitLibrary` (the seam), `Curl.Extension.Composition.UnitLibrary` (only for the extensions' handlers `Create` passes the engine, off under `CURL_EXTENSIONS=0`; ADR-0999, ADR-1071) and `Curl.Engine.UnitLibrary` (only for
-`ManagedCurlEngine` in `Composition/`), nothing else. Never reference `Libcurl` or a protocol
+Reference `Curl.Api.UnitLibrary` (the seam), `Curl.Extension.Composition.UnitLibrary` (only for the extensions' handlers and hook catalogues `Create` passes the engine, off under `CURL_EXTENSIONS=0`; ADR-0999, ADR-1071, ADR-1625), `Curl.Cli.UnitLibrary` (only for curl's option names and refusal texts, which `CurlRequest.ExtensionOptions` is refused with; ADR-1625) and `Curl.Engine.UnitLibrary` (only for
+`ManagedCurlEngine` and its `EngineExtensionHooks` in `Composition/`), nothing else. Never reference `Libcurl` or a protocol
 library.
+
+`Composition/`'s `RequestExtensionOptionReader` reads `CurlRequest.ExtensionOptions` against the registered extension
+options, and `ExtensionHookActivation` activates the transfer, connection, resolver and certificate check hook catalogues
+for a transfer, as `Curl.Console`'s `CurlComposition` does (BL-6724, ADR-1625). Tests in
+`Hosts/Api/Curl.Api.UnitTests/Composition`.
 
 Held to the four quality gates in the root `CLAUDE.md`. Its tests live in `Curl.Api.UnitTests`.
 

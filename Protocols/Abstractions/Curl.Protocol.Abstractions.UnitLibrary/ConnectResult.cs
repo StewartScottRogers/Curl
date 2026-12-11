@@ -55,6 +55,23 @@ public sealed class ConnectResult
     }
 
     /// <summary>
+    /// Gets a value indicating whether the failure's <see cref="ErrorMessage" /> was already written as a
+    /// <c>-v</c> information line, as curl's <c>failf</c> writes it, so a caller that reports a failed
+    /// connect's message under <c>-v</c> does not write it a second time (STD-442, BL-6709).
+    /// </summary>
+    public bool IsErrorMessageEchoed { get; private set; }
+
+    /// <summary>
+    /// Returns a copy of this result with <see cref="IsErrorMessageEchoed" /> set, every other property as it is.
+    /// </summary>
+    /// <returns>The copy.</returns>
+    public ConnectResult WithErrorMessageEchoed()
+    {
+        var copy = (ConnectResult)MemberwiseClone();
+        copy.IsErrorMessageEchoed = true;
+        return copy;
+    }
+    /// <summary>
     /// Gets the points in time the connector recorded while it connected, or
     /// <see langword="null" /> when it recorded none. A failed connect carries them only
     /// when built with timings, as <c>TcpConnector</c> builds a failed dial (ADR-0091).

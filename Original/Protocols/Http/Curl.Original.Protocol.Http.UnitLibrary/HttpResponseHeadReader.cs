@@ -655,7 +655,7 @@ internal sealed class HttpResponseHeadReader
         RefuseCarriageReturnAfter(statusLine, line);
         SwitchedProtocols |= statusLine.StatusCode == 101;
         StartHeadKeepingStatusLine(statusLine, line);
-        if (line.Content.StartsWith("HTTP/1.0", StringComparison.Ordinal) || HttpStatusLine.MatchesAlias(line.Content, Http200Aliases))
+        if (statusLine.Version == System.Net.HttpVersion.Version10)
         {
             Events.ReportInfo(HttpConnectionInfoLines.AssumeCloseAfterBody);
         }

@@ -22,8 +22,23 @@ internal static class OpenSslTrustText
             return [.. cipherLines, "SSL Trust: peer verification disabled"];
         }
 
+        if (trust.TrustAnchorsFailedToLoad)
+        {
+            return [.. cipherLines, "SSL Trust Anchors:"];
+        }
+
         var sources = TrustAnchorSources(trust);
-        return [.. cipherLines, "SSL Trust Anchors:", .. sources.Count == 0 ? ["  no trust anchors configured"] : sources];
+        return [.. cipherLines, "SSL Trust Anchors:", .. sources.Count == 0 ? ["  no trust anchors configured"] : sources, .. RevocationListLines(trust)];
+    }
+
+    // ossl_load_trust_anchors loads --crlfile after the anchors and names it with one space less
+    // (measured with curl 8.23.0, STD-449, BL-6710).
+    private static IEnumerable<string> RevocationListLines(TlsTrustEvent trust)
+    {
+        if (trust.CertificateRevocationListFile is { } file)
+        {
+            yield return " CRLfile: " + file;
+        }
     }
 
     private static IEnumerable<string> CipherSelectionLines(TlsTrustEvent trust)

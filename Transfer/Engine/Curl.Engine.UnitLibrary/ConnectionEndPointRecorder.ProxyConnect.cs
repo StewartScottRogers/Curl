@@ -31,8 +31,8 @@ internal sealed partial class ConnectionEndPointRecorder
     {
         if (connect.ProxyConnectResponseCode == 0)
         {
-            // A reused connection is the earlier hop's tunnel, whose status the redirect's hop keeps (STD-393).
-            proxyConnectResponseCode = connect.IsReused && proxyConnectResponseCode == 0 ? earlierHopConnectResponseCode : proxyConnectResponseCode;
+            // A hop with no CONNECT reply of its own - on the earlier hop's tunnel, direct, or after a CONNECT reply curl could not read - keeps the earlier hop's status (STD-393, STD-455).
+            proxyConnectResponseCode = proxyConnectResponseCode == 0 ? earlierHopConnectResponseCode : proxyConnectResponseCode;
             return;
         }
 

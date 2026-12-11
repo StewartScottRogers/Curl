@@ -89,6 +89,34 @@ public sealed class OpenSslTrustTextTests
         CollectionAssert.AreEqual(expected, actual);
     }
 
+    // STD-449 (BL-6710): curl 8.23.0 names --crlfile right after the CAfile line, with one space less.
+    [TestMethod]
+    public void Lines_RevocationListFile_FollowsTheTrustAnchors()
+    {
+        var diagnostics = TestDiagnostics.For(TestContext);
+        string[] expected = ["SSL Trust Anchors:", "  CAfile: ca.pem", " CRLfile: rev.crl.pem"];
+        diagnostics.Arrange("trust", "VerifiesPeer, file ca.pem, --crlfile rev.crl.pem");
+
+        var actual = OpenSslTrustText.Lines(new TlsTrustEvent { VerifiesPeer = true, CaCertificateFile = "ca.pem", CertificateRevocationListFile = "rev.crl.pem" }).ToArray();
+
+        Report(diagnostics, expected, actual);
+        CollectionAssert.AreEqual(expected, actual);
+    }
+
+    // STD-451 (BL-6710): a --cacert file that does not load is named nowhere; its failure text follows the heading.
+    [TestMethod]
+    public void Lines_TrustAnchorsThatFailedToLoad_NameNoSource()
+    {
+        var diagnostics = TestDiagnostics.For(TestContext);
+        string[] expected = ["SSL Trust Anchors:"];
+        diagnostics.Arrange("trust", "VerifiesPeer, file leaf.key that failed to load");
+
+        var actual = OpenSslTrustText.Lines(new TlsTrustEvent { VerifiesPeer = true, CaCertificateFile = "leaf.key", CertificateRevocationListFile = "x.crl", TrustAnchorsFailedToLoad = true }).ToArray();
+
+        Report(diagnostics, expected, actual);
+        CollectionAssert.AreEqual(expected, actual);
+    }
+
     private static void Report(TestDiagnostics diagnostics, string[] expected, string[] actual)
     {
         var expectedText = string.Join("\n", expected);

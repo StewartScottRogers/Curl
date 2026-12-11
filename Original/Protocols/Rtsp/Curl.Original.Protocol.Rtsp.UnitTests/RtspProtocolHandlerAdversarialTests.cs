@@ -76,7 +76,7 @@ public sealed class RtspProtocolHandlerAdversarialTests
 
     [TestMethod]
     [DataRow("099", CurlExitCode.UnsupportedProtocol)]
-    [DataRow("100", CurlExitCode.Ok)]
+    [DataRow("100", CurlExitCode.GotNothing)]
     [DataRow("399", CurlExitCode.Ok)]
     [DataRow("400", CurlExitCode.Ok)]
     [DataRow("999", CurlExitCode.Ok)]

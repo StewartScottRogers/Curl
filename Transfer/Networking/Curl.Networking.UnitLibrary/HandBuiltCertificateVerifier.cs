@@ -146,10 +146,27 @@ internal sealed class HandBuiltCertificateVerifier(
         return failure is { } rejected
             ? RejectOrDefer(rejected)
             : RefusesUntrustedStaple()
-            ? ServerCertificateVerdict.Rejected(
-                (CurlExitCode.SslInvalidCertStatus, CertificateStatusFailureMessages.For(new OcspStapleOutcome(OcspStapleStatus.SignatureInvalid))),
-                TlsAlertDescription.BadCertificateStatusResponse)
+            ? RefuseUntrustedStaple()
             : ServerCertificateVerdict.Accepted;
+    }
+
+    /// <summary>
+    /// Gets the verifier's setting that holds the <c>-k</c> refusal of a staple no responder is trusted for back until the
+    /// handshake is over, in <see cref="DeferredRejection" />, as curl's OpenSSL build checks the status after <c>SSL_connect</c>
+    /// (STD-401, BL-6710).
+    /// </summary>
+    internal bool DefersStapleRefusal { get; init; }
+
+    private ServerCertificateVerdict RefuseUntrustedStaple()
+    {
+        var refused = (CurlExitCode.SslInvalidCertStatus, CertificateStatusFailureMessages.For(new OcspStapleOutcome(OcspStapleStatus.SignatureInvalid)));
+        if (DefersStapleRefusal)
+        {
+            DeferredRejection = refused;
+            return ServerCertificateVerdict.Accepted;
+        }
+
+        return ServerCertificateVerdict.Rejected(refused, TlsAlertDescription.BadCertificateStatusResponse);
     }
 
     private ServerCertificateVerdict RejectOrDefer((CurlExitCode ExitCode, string Message) rejected)

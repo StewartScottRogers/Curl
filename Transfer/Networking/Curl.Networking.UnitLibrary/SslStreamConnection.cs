@@ -82,12 +82,19 @@ internal sealed class SslStreamConnection(
 
     // The read text of an alert: verifying the server, curl 8.23.0's Schannel build reads after a reset that
     // follows the alert has discarded it, and prints the aborted receive (STD-253, BL-6494; measured).
+    // The Schannel build's failf writes the text under -v as well (STD-441).
     private async ValueTask<string> AlertReadFailureTextAsync(IOException failure, CancellationToken cancellationToken)
     {
         var text = TlsFailureMessages.AlertReadFailure(failure, MatchesSchannelBuild, clientCertificate is not null, plaintext.IsSecure, CertificateRequestedBeforeAnyPlaintext)!;
         var lostToReset = TlsFailureMessages.AlertIsLostToAFollowingReset(failure, MatchesSchannelBuild, plaintext.IsSecure, CertificateRequestedBeforeAnyPlaintext, PeerVerified)
             && await transport.EndsInResetAsync(AlertResetWait, Clock, cancellationToken).ConfigureAwait(false);
-        return lostToReset ? TlsFailureMessages.SchannelAbortedReadFailure : text;
+        var failureText = lostToReset ? TlsFailureMessages.SchannelAbortedReadFailure : text;
+        if (MatchesSchannelBuild)
+        {
+            TicketEvents.ReportInfo(failureText);
+        }
+
+        return failureText;
     }
 
     /// <summary>

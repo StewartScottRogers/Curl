@@ -127,8 +127,8 @@ public sealed partial class HttpProtocolHandlerTests
 
         WriteResult(result);
         WriteLogLines(log);
-        Diagnostics.Assert("exit code", CurlExitCode.RecvError, result.ExitCode);
-        Assert.AreEqual(CurlExitCode.RecvError, result.ExitCode);
+        Diagnostics.Assert("exit code", CurlExitCode.Http2Stream, result.ExitCode);
+        Assert.AreEqual(CurlExitCode.Http2Stream, result.ExitCode);
         Diagnostics.Assert("warning contains GOAWAY line", "GOAWAY received: last stream 0, error INTERNAL_ERROR (2)", string.Join(" | ", log.MessagesAt(DiagnosticLogLevel.Warning)));
         CollectionAssert.Contains(log.MessagesAt(DiagnosticLogLevel.Warning), "GOAWAY received: last stream 0, error INTERNAL_ERROR (2)");
         Diagnostics.Assert("all lines are http2", true, log.Lines.All(line => line.Component == DiagnosticLogComponents.Http2));

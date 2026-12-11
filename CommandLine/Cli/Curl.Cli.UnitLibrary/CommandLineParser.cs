@@ -783,7 +783,7 @@ public static class CommandLineParser
     }
 
     /// <summary>Reports whether a file or a directory exists at <paramref name="path"/>, as curl's check does.</summary>
-    private static bool PathExistsOnDisk(string path) => PathExistsFollowingLinks(path, LinkTargetOnDisk);
+    public static bool PathExistsOnDisk(string path) => PathExistsFollowingLinks(path, LinkTargetOnDisk);
 
     /// <summary>The target the symbolic link at <paramref name="path"/> names, as written, or <see langword="null"/> when it is not a link.</summary>
     public static string? LinkTargetOnDisk(string path) => new FileInfo(path).LinkTarget;

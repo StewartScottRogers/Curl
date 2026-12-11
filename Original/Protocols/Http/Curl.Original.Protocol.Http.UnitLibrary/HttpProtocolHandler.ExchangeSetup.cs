@@ -42,7 +42,7 @@ public sealed partial class HttpProtocolHandler
             Events = plan.Context.Events,
             EarlyResponseWatch = responseConnection as HttpContinueWaitConnection,
             EarlyResponseRead = responseConnection as HttpEarlyResponseConnection,
-            ServerStoppableStream = requestStream as Http3StreamConnection,
+            ServerStoppableStream = requestStream as IHttpStreamConnection,
             KeepsSendingOnError = plan.Options.KeepSendingOnError,
             SendBytesPerSecond = plan.Options.SendBytesPerSecond,
             TimeProvider = plan.Context.TimeProvider,
@@ -72,7 +72,8 @@ public sealed partial class HttpProtocolHandler
             RedirectCount = plan.RedirectsFollowed - plan.Options.RedirectsFollowed,
             AuthSchemePicked = AuthSchemePickedBy(plan),
             ProxyAuthSchemePicked = plan.ProxyAuthorizationAnswersChallenge ? SchemeOfAuthorization(plan.ProxyAuthorization) : HttpAuthSchemes.None,
-            DigestAuthorizationSent = DigestAuthorizationSentBy(plan),
+            DigestAuthorizationSent = DigestAuthorizationSentBy(plan.Authorization),
+            ProxyDigestAuthorizationSent = DigestAuthorizationSentBy(plan.ProxyAuthorization),
             HeldDigestNonce = plan.HoldsDigestNonce,
             SentNtlmAuthorization = SchemeOfAuthorization(plan.Authorization) == HttpAuthSchemes.Ntlm,
         };

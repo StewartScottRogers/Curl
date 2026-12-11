@@ -83,6 +83,9 @@ internal sealed class Http3StreamConnection(Http3Session session, string scheme,
 
     private bool isResponseEnded;
 
+    // The failure of a malformed field section, thrown by the read after the status line and the fields before the bad one are read (STD-421).
+    private HttpTransferException? malformedFieldsFailure;
+
     private bool isEndedByReset;
 
     private bool isFinalHeadReceived;
@@ -119,7 +122,7 @@ internal sealed class Http3StreamConnection(Http3Session session, string scheme,
     /// just made, so the body writer does not count them as sent.
     /// </summary>
     /// <returns>The bytes not sent, 0 when the write went out whole.</returns>
-    internal long TakeBodyBytesNotSent()
+    public long TakeBodyBytesNotSent()
     {
         long notSent = BodyBytesNotSent;
         BodyBytesNotSent = 0;
@@ -413,6 +416,11 @@ internal sealed class Http3StreamConnection(Http3Session session, string scheme,
 
     private async ValueTask ReceiveFrameAsync(CancellationToken cancellationToken)
     {
+        if (malformedFieldsFailure is not null)
+        {
+            throw malformedFieldsFailure;
+        }
+
         Http3FrameOrData read = await ReadFrameOrDataAsync(cancellationToken).ConfigureAwait(false);
         switch (read.Frame)
         {
@@ -532,7 +540,8 @@ internal sealed class Http3StreamConnection(Http3Session session, string scheme,
         int invalidIndex = Http2ResponseHead.IndexOfInvalidField(fields, isFinalHeadReceived);
         if (invalidIndex >= 0 || (!isFinalHeadReceived && Http2ResponseHead.StatusOf(fields) is null))
         {
-            throw RejectMalformedFields(fields, invalidIndex);
+            RejectMalformedFields(fields, invalidIndex);
+            return;
         }
 
         if (isFinalHeadReceived)
@@ -554,9 +563,11 @@ internal sealed class Http3StreamConnection(Http3Session session, string scheme,
     /// Fails a field section nghttp3 finds malformed (RFC 9114 section 4.2: an uppercase name, a
     /// connection-specific field, a head with no valid <c>:status</c>): the status line and the
     /// lines before the bad field are written, then the stream is reset as for broken framing,
-    /// so curl 8.23.0 exits 56 with the closing connection's error (BL-6620, STD-421).
+    /// so curl 8.23.0 exits 56 with the closing connection's error (BL-6620, STD-421). The failure is
+    /// thrown by the next read, after the status line is read, so the response code is reported
+    /// beside it (BL-6712).
     /// </summary>
-    private HttpTransferException RejectMalformedFields(IReadOnlyList<HeaderField> fields, int invalidIndex)
+    private void RejectMalformedFields(IReadOnlyList<HeaderField> fields, int invalidIndex)
     {
         List<HeaderField> fieldsBefore = isFinalHeadReceived ? [] : fields.Take(invalidIndex >= 0 ? invalidIndex : fields.Count).ToList();
         if (Http2ResponseHead.StatusOf(fieldsBefore) is { } writtenStatusCode)
@@ -565,7 +576,7 @@ internal sealed class Http3StreamConnection(Http3Session session, string scheme,
             received.Enqueue(head[..^2]);
         }
 
-        return BrokenMessageFraming();
+        malformedFieldsFailure = BrokenMessageFraming();
     }
 
     /// <summary>

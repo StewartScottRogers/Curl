@@ -98,6 +98,13 @@ public sealed record Tls12ClientSettings
     /// </summary>
     public bool RequestOcspStatus { get; init; }
 
+    /// <summary>
+    /// Gets a value indicating whether a <see cref="RequestOcspStatus" /> check that does not find the response good leaves the
+    /// handshake to finish, with the outcome in the handshake's <c>CertificateStatus</c> for the caller to refuse once it is
+    /// over, as curl's OpenSSL build checks the stapled status only after <c>SSL_connect</c> (STD-401, BL-6710).
+    /// </summary>
+    public bool DefersCertificateStatusRejection { get; init; }
+
     /// <summary>Gets the clock a stapled OCSP response's <c>thisUpdate</c> and <c>nextUpdate</c> are judged against.</summary>
     public TimeProvider TimeProvider { get; init; } = TimeProvider.System;
 

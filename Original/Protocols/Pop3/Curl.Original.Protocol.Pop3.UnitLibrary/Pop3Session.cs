@@ -145,6 +145,11 @@ internal sealed class Pop3Session(
         {
             return (TransferResult.Failure(CurlExitCode.RecvError, missing.Message), false);
         }
+        catch (ServerResponseTimeoutException timedOut)
+        {
+            // curl's pingpong timeout: no QUIT (STD-439).
+            return (TransferResult.Failure(CurlExitCode.OperationTimedOut, timedOut.Message), false);
+        }
         catch (InvalidDataException)
         {
             return (TransferResult.Failure(CurlExitCode.TooLarge, Pop3SessionMessages.ResponseLineTooLarge), false);
@@ -280,7 +285,7 @@ internal sealed class Pop3Session(
             .ConfigureAwait(false);
         if (secured.Connection is not { } connection)
         {
-            return TransferResult.Failure(secured.ExitCode, secured.ErrorMessage!);
+            return TransferResult.Failure(secured.ExitCode, secured.ErrorMessage!) with { IsErrorMessageEchoed = secured.IsErrorMessageEchoed };
         }
 
         if (opened is not null)

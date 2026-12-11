@@ -1,6 +1,6 @@
 # ADR-1319: Curl.Api sets extension options through typed option records
 
-- Status: Accepted
+- Status: Accepted; amended by ADR-1625 (`CurlRequest.ExtensionOptions` and the engine's `EngineExtensionHooks`)
 - Date: 2026-11-20
 - Task: BL-5617
 - Decided by Claude under Stewart's delegation.

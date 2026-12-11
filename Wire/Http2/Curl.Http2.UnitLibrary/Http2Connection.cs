@@ -711,7 +711,6 @@ public sealed class Http2Connection
         }
 
         var isEndStream = frame.HasFlag(Http2FrameFlags.EndStream);
-        receivingStream.IsDataReceived = true;
         if (!isEndStream)
         {
             await TopUpReceiveWindowAsync(frame.StreamId, receivingStream.ReceiveWindow, receivingStream.ReceiveWindowTarget, cancellationToken).ConfigureAwait(false);
@@ -785,6 +784,7 @@ public sealed class Http2Connection
     {
         if (receivingStream is not null)
         {
+            receivingStream.IsHeadReceived = true;
             EndRemotely(streamId, receivingStream, isEndStream);
         }
 
@@ -882,12 +882,12 @@ public sealed class Http2Connection
     }
 
     /// <summary>
-    /// A GOAWAY is fatal when it leaves an open stream unprocessed, or carries an error while a stream is still without
-    /// its body (or none is open); an error GOAWAY that covers streams already receiving their body lets them run to their end (STD-420).
+    /// A GOAWAY is fatal when it leaves an open stream unprocessed, or carries an error while a stream is still without its head
+    /// (or none is open); an error GOAWAY that covers streams whose head is already in lets them run to their end (STD-420).
     /// </summary>
     private bool IsGoAwayFatal(Http2GoAwayPayload goAway) =>
         streams.Keys.Any(streamId => streamId % 2 == 1 && streamId > goAway.LastStreamId)
-        || (goAway.ErrorCode != Http2ErrorCode.NoError && !(streams.Count > 0 && streams.Values.All(openStream => openStream.IsDataReceived)));
+        || (goAway.ErrorCode != Http2ErrorCode.NoError && !(streams.Count > 0 && streams.Values.All(openStream => openStream.IsHeadReceived)));
 
     private void ReceiveWindowUpdate(Http2Frame frame)
     {

@@ -121,8 +121,10 @@ public sealed partial class HandBuiltTlsProviderTests
         Diagnostics.Act("handshake events", events.Handshakes.Count);
         Diagnostics.Assert("exit code", expectedExitCode, result.ExitCode);
         Assert.AreEqual(expectedExitCode, result.ExitCode, result.ErrorMessage);
-        Diagnostics.Assert("status line", expectedLine, string.Join(" | ", events.Info));
-        Assert.AreEqual(expectedLine, events.Info.Single());
+        // A refused status's failf text follows the status line under -v (STD-401, BL-6710).
+        string[] expectedInfo = status == OcspStapleStatus.Good ? [expectedLine] : [expectedLine, result.ErrorMessage!];
+        Diagnostics.Assert("status line", string.Join(" | ", expectedInfo), string.Join(" | ", events.Info));
+        CollectionAssert.AreEqual(expectedInfo, events.Info.ToArray());
         var handshake = Assert.ContainsSingle(events.Handshakes);
         Diagnostics.Assert("handshake failed", status != OcspStapleStatus.Good, handshake.Failed);
         Diagnostics.Assert("protocol version", SslProtocols.Tls13, handshake.ProtocolVersion);
@@ -220,7 +222,7 @@ public sealed partial class HandBuiltTlsProviderTests
     }
 
     // Under -k the OpenSSL build trusts no OCSP responder, so even a good staple is exit 91
-    // (CGR-167, ADR-0862).
+    // (CGR-167, ADR-0862); the OpenSSL build also writes the failure under -v (STD-401, BL-6710).
     [TestMethod]
     [DataRow(SchannelBuild)]
     [DataRow(OpenSslBuild)]
@@ -242,11 +244,12 @@ public sealed partial class HandBuiltTlsProviderTests
         Diagnostics.Act("info lines", events.Info.Count);
         Diagnostics.Assert("exit code", CurlExitCode.SslInvalidCertStatus, result.ExitCode);
         Diagnostics.Assert("error message", "OCSP response verification failed", result.ErrorMessage);
-        Diagnostics.Assert("info lines", 0, events.Info.Count);
+        string[] expectedInfo = matchesSchannelBuild ? [] : ["OCSP response verification failed"];
+        Diagnostics.Assert("info lines", expectedInfo.Length, events.Info.Count);
         Assert.AreEqual(CurlExitCode.SslInvalidCertStatus, result.ExitCode);
         Assert.AreEqual("OCSP response verification failed", result.ErrorMessage);
         Assert.IsNull(result.Connection);
-        Assert.IsEmpty(events.Info);
+        CollectionAssert.AreEqual(expectedInfo, events.Info.ToArray());
     }
 
     // A server that sends the leaf and its CA, stapling the response to the leaf unless it is

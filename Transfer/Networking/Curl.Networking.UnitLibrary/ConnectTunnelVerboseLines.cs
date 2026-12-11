@@ -161,6 +161,26 @@ internal static class ConnectTunnelVerboseLines
         }
     }
 
+    /// <summary>
+    /// The reply head with every obsolete-folded continuation line joined to the header line
+    /// before it, as curl 8.23.0 stores it for the header output and <c>%{size_header}</c>
+    /// (measured, STD-456): <c>X: a\r\n b\r\n</c> becomes <c>X: a b\r\n</c>.
+    /// </summary>
+    /// <param name="head">The reply head exactly as read.</param>
+    /// <returns>The head with its folded lines joined.</returns>
+    internal static byte[] UnfoldedHead(ReadOnlySpan<byte> head)
+    {
+        var unfoldedHead = new List<byte>(head.Length);
+        while (!head.IsEmpty)
+        {
+            var (unfolded, end) = UnfoldFirstLine(head);
+            unfoldedHead.AddRange(unfolded);
+            head = head[end..];
+        }
+
+        return [.. unfoldedHead];
+    }
+
     // The first header line of head with its obsolete-folded continuation lines joined, and how
     // many bytes of head it and they took.
     private static (List<byte> Unfolded, int End) UnfoldFirstLine(ReadOnlySpan<byte> head)
@@ -190,11 +210,14 @@ internal static class ConnectTunnelVerboseLines
 
     // Joins an obsolete-folded continuation line to the header line before it as curl 8.22.0
     // prints it with -v (BL-6626, STD-394): the line end of the line before is dropped and the
-    // continuation's leading blanks become a single space.
+    // continuation's leading blanks become a single space; the blanks that ended the line before\r\n    // are dropped too (upstream test1941: "from \\r\\n the\\t\\r\\n\\t\\tconnect" is "from the connect").
     private static void AppendContinuation(List<byte> unfolded, ReadOnlySpan<byte> continuation)
     {
         var lineEnd = unfolded.Count >= 2 && unfolded[^2] == '\r' ? 2 : 1;
         unfolded.RemoveRange(unfolded.Count - lineEnd, lineEnd);
+        var keptLength = System.Runtime.InteropServices.CollectionsMarshal.AsSpan(unfolded).TrimEnd(" \t"u8).Length;
+        unfolded.RemoveRange(keptLength, unfolded.Count - keptLength);
+
         unfolded.Add((byte)' ');
         unfolded.AddRange(continuation.TrimStart(" \t"u8));
     }

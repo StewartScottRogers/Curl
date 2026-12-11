@@ -119,6 +119,13 @@ public sealed record Tls13ClientSettings
     public bool RequestOcspStatus { get; init; }
 
     /// <summary>
+    /// Gets a value indicating whether a <see cref="RequestOcspStatus" /> check that does not find the response good leaves the
+    /// handshake to finish, with the outcome in the handshake's <c>CertificateStatus</c> for the caller to refuse once it is
+    /// over, as curl's OpenSSL build checks the stapled status only after <c>SSL_connect</c> (STD-401, BL-6710).
+    /// </summary>
+    public bool DefersCertificateStatusRejection { get; init; }
+
+    /// <summary>
     /// Gets the certificate compression algorithms offered in <c>compress_certificate</c>
     /// (RFC 8879), in preference order, each one <see cref="CertificateCompressionAlgorithm.CanDecompress" />
     /// accepts; none sends no extension and refuses a CompressedCertificate. With any,

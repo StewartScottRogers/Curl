@@ -19,6 +19,9 @@ public sealed class RecordingTransferEvents : ITransferEvents
     /// </summary>
     public List<string> Transcript { get; } = [];
 
+    /// <summary>Gets every <see cref="ReportConnectionReused" /> event, in order.</summary>
+    public List<ConnectionReusedEvent> Reused { get; } = [];
+
     /// <inheritdoc />
     public void ReportInfo(string text)
     {
@@ -34,6 +37,7 @@ public sealed class RecordingTransferEvents : ITransferEvents
     /// <inheritdoc />
     public void ReportConnectionReused(ConnectionReusedEvent reused)
     {
+        Reused.Add(reused);
     }
 
     /// <inheritdoc />

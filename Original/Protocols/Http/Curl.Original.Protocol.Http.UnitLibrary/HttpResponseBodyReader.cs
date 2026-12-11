@@ -245,7 +245,7 @@ internal sealed class HttpResponseBodyReader(IConnection connection)
         }
 
         return codingIndex is { } index
-            ? new HttpHeadRefusal(index, new HttpTransferException(CurlExitCode.BadContentEncoding, HttpTransferMessages.TooManyContentCodings))
+            ? new HttpHeadRefusal(index, HttpTransferException.Failf(CurlExitCode.BadContentEncoding, HttpTransferMessages.TooManyContentCodings))
             : null;
     }
 

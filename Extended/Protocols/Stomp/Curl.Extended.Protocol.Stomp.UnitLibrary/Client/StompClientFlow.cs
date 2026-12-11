@@ -28,6 +28,9 @@ internal sealed class StompClientFlow(IConnection transport, Stream output, ITra
     /// <summary>The body bytes written to the output so far.</summary>
     internal long BytesWritten { get; private set; }
 
+    /// <summary>The message body bytes sent in a <c>SEND</c> frame: 0 until that frame is written (BL-6715, ADR-1610).</summary>
+    internal long BodyBytesSent { get; private set; }
+
     /// <summary>Runs the flow: sends <paramref name="body"/> to <paramref name="destination"/>, or subscribes to it when there is none.</summary>
     internal async ValueTask RunAsync(StompFrame connect, string destination, ReadOnlyMemory<byte>? body, string contentType = SendContentType)
     {
@@ -41,6 +44,7 @@ internal sealed class StompClientFlow(IConnection transport, Stream output, ITra
         if (body is { } data)
         {
             await SendAsync(SendFrame(destination, data, contentType)).ConfigureAwait(false);
+            BodyBytesSent = data.Length;
             await ReceiveSendReceiptAsync().ConfigureAwait(false);
             await SendAsync(new StompFrame("DISCONNECT", [new("receipt", DisconnectReceipt)], [])).ConfigureAwait(false);
             await ReceiveReceiptAsync(DisconnectReceipt).ConfigureAwait(false);
@@ -54,9 +58,9 @@ internal sealed class StompClientFlow(IConnection transport, Stream output, ITra
     /// <summary>The default <c>content-type</c> of a <c>SEND</c> frame (ADR-1209): the body is bytes as given, of no declared type; a <c>-H</c> content-type overrides it (ADR-1220).</summary>
     internal const string SendContentType = "application/octet-stream";
 
-    /// <summary>Gives the <c>SEND</c> frame for <paramref name="body"/>, with its <c>content-length</c> so the body may hold NUL, and its <c>content-type</c>.</summary>
+    /// <summary>Gives the <c>SEND</c> frame for <paramref name="body"/>, with its <c>content-length</c> so the body may hold NUL, its <c>content-type</c> and <c>persistent:true</c>, so the broker keeps a message it confirmed across its restart (ADR-1612).</summary>
     internal static StompFrame SendFrame(string destination, ReadOnlyMemory<byte> body, string contentType = SendContentType) =>
-        new("SEND", [new("destination", destination), new("content-length", body.Length.ToString(System.Globalization.CultureInfo.InvariantCulture)), new("content-type", contentType), new("receipt", SendReceipt)], body.ToArray());
+        new("SEND", [new("destination", destination), new("content-length", body.Length.ToString(System.Globalization.CultureInfo.InvariantCulture)), new("content-type", contentType), new("persistent", "true"), new("receipt", SendReceipt)], body.ToArray());
 
     private async ValueTask SendAsync(StompFrame frame)
     {

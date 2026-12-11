@@ -19,6 +19,13 @@ internal sealed record HttpFileRequest(string Method, string Url, IReadOnlyList<
             arguments.Add(CurlHeader(header));
         }
 
+        if (HasBody && !DeclaresContentType)
+        {
+            // A .http file is sent as written (EXT-214): curl would add application/x-www-form-urlencoded to a body that declares no type.
+            arguments.Add("-H");
+            arguments.Add("Content-Type:");
+        }
+
         arguments.AddRange(BodyArguments());
         return arguments;
     }
@@ -34,9 +41,14 @@ internal sealed record HttpFileRequest(string Method, string Url, IReadOnlyList<
             return ["--head"];
         }
 
-        string inferred = Body is not null || BodyFile is not null ? "POST" : "GET";
+        string inferred = HasBody ? "POST" : "GET";
         return Method == inferred ? [] : ["-X", Method];
     }
+
+    private bool HasBody => Body is not null || BodyFile is not null;
+
+    private bool DeclaresContentType =>
+        Headers.Any(header => header.Split([':', ';'], 2)[0].Trim().Equals("Content-Type", StringComparison.OrdinalIgnoreCase));
 
     private IEnumerable<string> BodyArguments()
     {

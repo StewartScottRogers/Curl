@@ -195,14 +195,32 @@ internal sealed class ConnectionStream(IConnection connection, bool ownsConnecti
         }
     }
 
+    /// <summary>
+    /// Gets a value indicating whether every read fails with an <see cref="IOException" />: the OpenSSL build sends its
+    /// ClientHello and then fails on trust anchors it cannot load, reading nothing of the answer (STD-451, BL-6710).
+    /// </summary>
+    public bool RefusesReads { get; init; }
+
+    /// <summary>Gets what finds the header of each TLS record the connection receives, for the OpenSSL build's trace.</summary>
+    public TlsRecordHeaderTap? ReceivedRecordHeaders { get; init; }
+
+    /// <summary>Gets what finds the header of each TLS record the connection sends, for the OpenSSL build's trace.</summary>
+    public TlsRecordHeaderTap? SentRecordHeaders { get; init; }
+
     /// <inheritdoc />
     public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
     {
+        if (RefusesReads)
+        {
+            throw new IOException("The trust anchors failed to load before the answer was read.");
+        }
+
         await SendHeldWritesAsync(cancellationToken).ConfigureAwait(false);
         _hasRead = true;
         var read = await ReadConnectionAsync(buffer, cancellationToken).ConfigureAwait(false);
         TransportEnded |= read == 0 && !buffer.IsEmpty;
         ObserveRecordStart(buffer.Span[..read]);
+        ReceivedRecordHeaders?.Observe(buffer.Span[..read]);
         TicketRecords?.ObserveReceived(buffer.Span[..read]);
         HandshakeRecords?.Append(buffer.Span[..read]);
         return read;
@@ -274,6 +292,7 @@ internal sealed class ConnectionStream(IConnection connection, bool ownsConnecti
     /// <inheritdoc />
     public override async ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken = default)
     {
+        SentRecordHeaders?.Observe(buffer.Span);
         if (HoldsWritesAfterFirstRead && _hasRead)
         {
             (_heldWrites ??= new MemoryStream()).Write(buffer.Span);

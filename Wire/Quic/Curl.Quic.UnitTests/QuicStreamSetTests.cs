@@ -52,6 +52,21 @@ public sealed class QuicStreamSetTests
     }
 
     [TestMethod]
+    public void HasBeenWritten_BeforeAndAfterBytesAreWritten_IsFalseThenTrue()
+    {
+        Diagnostics.Arrange("stream", "client-opened unidirectional, nothing written yet");
+        QuicStream stream = Set().OpenUnidirectional()!;
+        bool before = stream.HasBeenWritten;
+
+        stream.Write("x"u8, endStream: false);
+        bool after = stream.HasBeenWritten;
+
+        Diagnostics.Assert("before, after", "False, True", $"{before}, {after}");
+        Assert.IsFalse(before);
+        Assert.IsTrue(after);
+    }
+
+    [TestMethod]
     public void HasBeenRead_AStreamWithNoReceivingPart_IsFalse()
     {
         Diagnostics.Arrange("stream", "client-opened unidirectional, so it has no receiving part");

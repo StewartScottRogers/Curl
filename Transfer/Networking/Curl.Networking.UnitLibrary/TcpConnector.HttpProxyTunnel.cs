@@ -1,3 +1,4 @@
+﻿using System.Net;
 using System.Runtime.ExceptionServices;
 using Curl.Protocol.Abstractions;
 
@@ -127,7 +128,7 @@ public sealed partial class TcpConnector
 
             if (!onThisConnection)
             {
-                return await CloseUnopenedTunnelAsync(connection, reply, proxyAuthorization, exception, answer, tunnel.AuthenticatorEvents.FirstSspiFailure, tunnel.Target, tunnel.ReplyHeadBytes.Value, tunnel.LastStatusReply.Value).ConfigureAwait(false);
+                return await CloseUnopenedTunnelAsync(connection, dialed.LocalEndPoint, dialed.RemoteEndPoint, reply, proxyAuthorization, exception, answer, tunnel.AuthenticatorEvents.FirstSspiFailure, tunnel.Target, tunnel.ReplyHeadBytes.Value, tunnel.LastStatusReply.Value).ConfigureAwait(false);
             }
 
             proxyAuthorization = answer;
@@ -145,6 +146,8 @@ public sealed partial class TcpConnector
     /// </summary>
     private static async ValueTask<(ConnectResult? Result, string? RedialAuthorization)> CloseUnopenedTunnelAsync(
         IConnection connection,
+        IPEndPoint? localEndPoint,
+        IPEndPoint? remoteEndPoint,
         HttpProxyTunnelReply reply,
         string? proxyAuthorization,
         ExceptionDispatchInfo? exception,
@@ -156,7 +159,7 @@ public sealed partial class TcpConnector
     {
         await connection.DisposeAsync().ConfigureAwait(false);
         exception?.Throw();
-        return redialAuthorization is null ? (TunnelFailure(reply, proxyAuthorization, firstSspiFailure, target, headBytes, lastStatusReply), null) : (null, redialAuthorization);
+        return redialAuthorization is null ? (TunnelFailure(reply, proxyAuthorization, firstSspiFailure, target, headBytes, lastStatusReply).WithTcpConnectedBeforeFailure(true).WithEndPointsBeforeFailure(localEndPoint, remoteEndPoint), null) : (null, redialAuthorization);
     }
 
     /// <summary>
@@ -189,7 +192,8 @@ public sealed partial class TcpConnector
 
             trace.ReportReceiving(events);
             var reply = await HttpProxyTunnel.ReadReplyAsync(connection, forConnectUdp: false, ignoresHeaderLinesWithoutColon: IgnoresHeaderLinesWithoutColon(tunnel.Target), cancellationToken).ConfigureAwait(false);
-            tunnel.ReplyHeadBytes.Value += reply.Head.Length;
+            var storedHead = ConnectTunnelVerboseLines.UnfoldedHead(reply.Head.Span);
+            tunnel.ReplyHeadBytes.Value += storedHead.Length;
             if (reply.StatusCode > 0)
             {
                 tunnel.LastStatusReply.Value = (reply.StatusCode, reply.HeaderCount);
@@ -198,9 +202,9 @@ public sealed partial class TcpConnector
             ConnectTunnelVerboseLines.ReportReplyHead(events, reply.Head.Span, reply.StatusCode, proxyAuthorization, DigestStaleChallenge.IsOfferedIn(reply.ProxyAuthenticate));
             ConnectTunnelVerboseLines.ReportReplyFailure(events, reply);
             trace.ReportResponse(events, reply.OpensTunnel);
-            if (tunnel.HeadOutput is { } headOutput && !reply.Head.IsEmpty)
+            if (tunnel.HeadOutput is { } headOutput && storedHead.Length > 0)
             {
-                await headOutput.WriteConnectReplyHeadAsync(reply.Head, cancellationToken).ConfigureAwait(false);
+                await headOutput.WriteConnectReplyHeadAsync(storedHead, cancellationToken).ConfigureAwait(false);
             }
 
             return (reply, null);

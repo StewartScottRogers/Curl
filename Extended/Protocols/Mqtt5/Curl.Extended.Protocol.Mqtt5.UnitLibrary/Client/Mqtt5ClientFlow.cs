@@ -28,6 +28,9 @@ internal sealed class Mqtt5ClientFlow(IConnection transport, Stream output, ITra
     /// <summary>The payload bytes written to the output so far.</summary>
     internal long BytesWritten { get; private set; }
 
+    /// <summary>The payload bytes sent in a PUBLISH: 0 until that packet is written, so a publish the client refused before sending reports none (BL-6715, ADR-1610).</summary>
+    internal long PayloadBytesSent { get; private set; }
+
     /// <summary>Runs the flow: publishes <paramref name="payload"/> to <paramref name="topic"/>, or subscribes to it when there is none.</summary>
     internal async ValueTask RunAsync(Mqtt5Connect connect, string topic, ReadOnlyMemory<byte>? payload)
     {
@@ -77,6 +80,7 @@ internal sealed class Mqtt5ClientFlow(IConnection transport, Stream output, ITra
         await channel.SendAsync(publishOrSubscribe).ConfigureAwait(false);
         if (publishOrSubscribe is Mqtt5Publish publish)
         {
+            PayloadBytesSent = publish.Payload.Length;
             await FinishPublishAsync(publish).ConfigureAwait(false);
             return;
         }

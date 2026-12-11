@@ -94,6 +94,15 @@ internal sealed class HttpTransferException(CurlExitCode exitCode, string messag
     internal long OsErrno { get; init; }
 
     /// <summary>
+    /// Builds a failure whose <paramref name="message" /> curl's <c>failf</c> also writes as a <c>-v</c> line (STD-453).
+    /// </summary>
+    /// <param name="exitCode">The curl exit code the transfer reports.</param>
+    /// <param name="message">The message curl prints for the failure, and as the <c>-v</c> line.</param>
+    /// <returns>The failure.</returns>
+    internal static HttpTransferException Failf(CurlExitCode exitCode, string message) =>
+        new(exitCode, message) { InfoLines = [message] };
+
+    /// <summary>
     /// Builds the exit 56 failure of a receive that threw <paramref name="exception" />, carrying
     /// the message <see cref="HttpTransferMessages.ReceiveFailure" /> words and the socket error's
     /// operating system error number.

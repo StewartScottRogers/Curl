@@ -224,7 +224,7 @@ public sealed partial class SslStreamTlsProviderTests
     }
 
     [TestMethod]
-    public async Task AuthenticateAsClientAsync_WhenTheCipherListIsRefused_ReportsNoTrust()
+    public async Task AuthenticateAsClientAsync_WhenTheCipherListIsRefused_ReportsTheClientCertificateLineAloneAndTheFailure()
     {
         var events = new RecordingTransferEvents();
         var options = new TlsClientOptions(Ciphers: "AES128-SHA");
@@ -238,7 +238,10 @@ public sealed partial class SslStreamTlsProviderTests
         Diagnostics.Act("TLS event count", events.TlsEvents.Count);
         Diagnostics.Assert("exit code", CurlExitCode.SslCipher, result.ExitCode);
         Assert.AreEqual(CurlExitCode.SslCipher, result.ExitCode);
-        Assert.IsEmpty(events.TlsEvents);
+        var trust = (TlsTrustEvent)events.TlsEvents.Single();
+        Assert.IsFalse(trust.HasCipherList);
+        Assert.IsTrue(result.IsErrorMessageEchoed);
+        CollectionAssert.AreEqual(new[] { result.ErrorMessage }, events.Info);
     }
 
     [TestMethod]

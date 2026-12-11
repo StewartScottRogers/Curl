@@ -191,6 +191,7 @@ public sealed class Cgr003Tests
             Output = new MemoryStream(),
             ConnectTimeout = connectTimeout,
             TimeProvider = clock,
+            FtpServerResponseTimeout = Timeout.InfiniteTimeSpan,
             CancellationToken = cancellationToken,
         };
         return new SmtpProtocolHandler(connector, new QueuedTlsProvider()).ExecuteAsync(context).AsTask();

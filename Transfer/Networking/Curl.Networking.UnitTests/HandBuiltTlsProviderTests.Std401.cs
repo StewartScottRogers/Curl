@@ -37,7 +37,7 @@ public sealed partial class HandBuiltTlsProviderTests
         Assert.AreEqual(SslProtocols.None, handshake.ProtocolVersion);
         Assert.IsTrue(handshake.AlpnOfferReported);
         CollectionAssert.AreEqual(new[] { "ALPN: curl offers http/1.1" }, events.Info.Where(line => line.StartsWith("ALPN", StringComparison.Ordinal)).ToArray());
-        CollectionAssert.AreEqual(new[] { "message", "trust" }, events.TlsOrder.Take(2).ToArray());
+        CollectionAssert.AreEqual(new[] { "header", "message", "trust" }, events.TlsOrder.Take(3).ToArray());
     }
 
     [TestMethod]
@@ -51,7 +51,7 @@ public sealed partial class HandBuiltTlsProviderTests
         Diagnostics.Act("info", string.Join(" | ", events.Info));
         Assert.AreEqual(1, events.Info.Count(line => line.StartsWith("ALPN: curl offers", StringComparison.Ordinal)));
         Assert.IsTrue(Assert.ContainsSingle(events.Handshakes).AlpnOfferReported);
-        CollectionAssert.AreEqual(new[] { "message", "trust" }, events.TlsOrder.Take(2).ToArray());
+        CollectionAssert.AreEqual(new[] { "header", "message", "trust" }, events.TlsOrder.Take(3).ToArray());
     }
 
     [TestMethod]

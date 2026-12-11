@@ -336,4 +336,33 @@ public sealed class HarTransferHookTests
 
         public override long TimestampFrequency => 1000;
     }
+
+    [TestMethod]
+    public void ArchiveCreateOptions_WithoutOwnerOnlyMode_CreatesAWriteOnlyFile_Ext206()
+    {
+        var options = new HarTransferHook(_path, setsOwnerOnlyMode: false).ArchiveCreateOptions();
+
+        Assert.AreEqual(FileMode.Create, options.Mode);
+        Assert.AreEqual(FileAccess.Write, options.Access);
+        Assert.IsNull(options.UnixCreateMode);
+    }
+
+    [TestMethod]
+    [OSCondition(OperatingSystems.Windows)]
+    public void ArchiveCreateOptions_OwnerOnlyModeOnWindows_ReachesTheUnixFileMode_Ext206()
+    {
+        var hook = new HarTransferHook(_path, setsOwnerOnlyMode: true);
+
+        Assert.ThrowsExactly<PlatformNotSupportedException>(() => hook.ArchiveCreateOptions());
+    }
+
+    [TestMethod]
+    [OSCondition(ConditionMode.Exclude, OperatingSystems.Windows)]
+    [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
+    public async Task ExecuteAsync_OffWindows_CreatesTheArchive0600_Ext206()
+    {
+        await new HarTransferHook(_path).ExecuteAsync(Context(), Origin(200, "x"));
+
+        Assert.AreEqual(UnixFileMode.UserRead | UnixFileMode.UserWrite, File.GetUnixFileMode(_path));
+    }
 }
