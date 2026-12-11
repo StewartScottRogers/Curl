@@ -48,12 +48,21 @@ public sealed class TelnetWriteOutTimingsTests
     }
 
     [TestMethod]
-    public async Task ExecuteAsync_Transfer_KeepsTheDownloadSizeItAlreadyReported()
+    public async Task ExecuteAsync_TransferOnWindows_KeepsTheDownloadSizeItAlreadyReported()
     {
-        TransferResult result = await RunAsync();
+        TransferResult result = await RunAsync(runsOnWindows: true);
 
         Assert.AreEqual(result.BytesTransferred, result.Report!.DownloadSize);
         Assert.AreEqual(17, result.BytesTransferred);
+    }
+
+    [TestMethod]
+    public async Task ExecuteAsync_TransferOffWindows_ReportsEachReceivedByteTwiceAsCurlDoes()
+    {
+        TransferResult result = await RunAsync(runsOnWindows: false);
+
+        Assert.AreEqual(17, result.BytesTransferred);
+        Assert.AreEqual(34, result.Report!.DownloadSize);
     }
 
     [TestMethod]
@@ -67,11 +76,13 @@ public sealed class TelnetWriteOutTimingsTests
         Assert.IsNull(result.Report?.Timings);
     }
 
-    private static async Task<TransferResult> RunAsync()
+    // BL-6654 (STD-432): curl counts each received telnet byte twice off Windows, so the platform is injected.
+    private static async Task<TransferResult> RunAsync(bool runsOnWindows = true)
     {
         var connection = new ScriptedConnection(new ScriptedRead("hello gopher\r\n.\r\n"u8.ToArray()));
         var context = new TransferContext { Url = CurlUrl.Parse("telnet://127.0.0.1:41070"), Output = new MemoryStream(), TimeProvider = new AdvancingTimeProvider() };
-        return await new TelnetProtocolHandler(new RecordingConnector(ConnectResult.Connected(connection, Reached))).ExecuteAsync(context);
+        var handler = new TelnetProtocolHandler(new RecordingConnector(ConnectResult.Connected(connection, Reached))) { RunsOnWindows = runsOnWindows };
+        return await handler.ExecuteAsync(context);
     }
 
     // A clock that moves 1000 ticks on every reading, so every later stamp is greater than every earlier one.
