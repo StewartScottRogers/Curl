@@ -455,7 +455,7 @@ public sealed class CoapProtocolHandlerTests
         public ValueTask DisposeAsync() => ValueTask.CompletedTask;
     }
 
-    private static CoapProtocolHandler Handler(ScriptedDatagramChannel channel) =>
+    internal static CoapProtocolHandler Handler(ScriptedDatagramChannel channel) =>
         Handler(new ScriptedDatagramConnector(DatagramOpenResult.Opened(channel)));
 
     private static CoapProtocolHandler Handler(ScriptedDatagramConnector connector) =>
@@ -470,7 +470,7 @@ public sealed class CoapProtocolHandlerTests
         TimeProvider = clock ?? new ImmediateTimeProvider(),
     };
 
-    private static byte[] Piggybacked(CoapMessage request, CoapCode code, byte[] payload) =>
+    internal static byte[] Piggybacked(CoapMessage request, CoapCode code, byte[] payload) =>
         Encode(new CoapMessage(CoapMessageType.Acknowledgement, code, request.MessageId, request.Token, [], payload));
 
     private static byte[] EmptyAcknowledgement(CoapMessage request) =>

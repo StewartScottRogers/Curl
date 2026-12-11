@@ -226,7 +226,14 @@ internal sealed class CoapProtocolHandler(IDatagramConnector connector, Func<int
             await CoapRequest.PayloadOfAsync(context).ConfigureAwait(false));
     }
 
+    /// <summary>Writes the response and gives the transfer's result carrying the response code (<c>%{response_code}</c>: class times 100 plus detail, 404 for 4.04, EXT-213).</summary>
     private static async ValueTask<TransferResult> WriteResponseAsync(ITransferContext context, CoapMessage response)
+    {
+        TransferResult result = await WriteResponseBodyAsync(context, response).ConfigureAwait(false);
+        return result with { Report = new TransferReport { ResponseCode = (response.Code.Class * 100) + response.Code.Detail, DownloadSize = result.BytesTransferred } };
+    }
+
+    private static async ValueTask<TransferResult> WriteResponseBodyAsync(ITransferContext context, CoapMessage response)
     {
         context.Events.ReportInfo($"CoAP response {response.Code}");
         HttpFailMode fail = response.Code.Class >= 4 ? context.Http?.Fail ?? HttpFailMode.None : HttpFailMode.None;

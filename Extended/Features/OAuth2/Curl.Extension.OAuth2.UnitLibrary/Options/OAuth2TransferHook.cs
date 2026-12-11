@@ -21,6 +21,7 @@ namespace Curl.Extension.OAuth2.Options;
 /// before any endpoint is asked: curl cannot give that proof the token's <c>ath</c> (RFC 9449 §4.2). A transfer whose
 /// <c>-H</c> gives an <c>Authorization</c> header (even an empty one, which removes it) is sent as it is, asking no
 /// endpoint: a header of the same name wins over a generated one, so one <c>Authorization</c> field is sent (RFC 9110 §11.6.2).
+/// A handler that refuses every authorization (<see cref="IAuthorizationRefusingProtocolHandler"/>, the plugin protocol) fails with <see cref="CurlExitCode.NotBuiltIn"/> naming the flow option, before any endpoint is asked (EXT-208).
 /// <c>az</c>, <c>abfs</c>, <c>abfss</c> and <c>gs</c> read their bearer token from <c>--oauth2-bearer</c> rather than a header, so the
 /// token is given to them there (and <c>--dpop</c> with them fails with <see cref="CurlExitCode.FailedInit"/>); <c>s3</c> and <c>oci</c>
 /// send no bearer token, so the flow fails with <see cref="CurlExitCode.FailedInit"/> before any endpoint is asked.
@@ -69,6 +70,11 @@ internal sealed class OAuth2TransferHook(OAuth2Configuration? configuration, str
             return await next(context);
         }
 
+        if (services.HandlerRefusesAuthorization)
+        {
+            return TransferResult.Failure(CurlExitCode.NotBuiltIn, $"{context.Url.Scheme}:// cannot take {FlowOptionName()}: a curl-proto helper cannot be handed an authorization");
+        }
+
         if (TryHopWithoutAsking(context, out var hop))
         {
             return await next(hop);
@@ -103,8 +109,10 @@ internal sealed class OAuth2TransferHook(OAuth2Configuration? configuration, str
     private static bool TakesBearerFromOptions(ITransferContext context) =>
         context.Url.Scheme.ToLowerInvariant() is "az" or "abfs" or "abfss" or "gs";
 
+    private string FlowOptionName() => $"--{OAuth2Options.Flows.First(flow => flow.Kind == configuration!.Flow).Option.Name}";
+
     private string IgnoredTokenMessage(ITransferContext context) =>
-        $"--{OAuth2Options.Flows.First(flow => flow.Kind == configuration!.Flow).Option.Name} cannot be used with {context.Url.Scheme}://: that scheme sends no OAuth 2.0 bearer token.";
+        $"{FlowOptionName()} cannot be used with {context.Url.Scheme}://: that scheme sends no OAuth 2.0 bearer token.";
 
     private static bool SendsDpopProof(ITransferContext context) => context.Http is { } http && http.Headers.Any(IsDpopProof);
 

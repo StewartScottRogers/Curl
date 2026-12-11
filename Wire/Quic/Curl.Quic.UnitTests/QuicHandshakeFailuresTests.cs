@@ -12,6 +12,34 @@ public sealed class QuicHandshakeFailuresTests
     private TestDiagnostics Diagnostics => TestDiagnostics.For(TestContext);
 
     [TestMethod]
+    public void FromTls_AVerifierRejectionGivenAsAnExitCodeAndMessage_KeepsBothSoAPinMismatchIsExit90()
+    {
+        TlsHandshakeFailure tls = new(TlsAlertDescription.BadCertificate, (CurlExitCode.SslPinnedPubKeyNotMatch, "SSL: public key does not match pinned public key"));
+
+        QuicHandshakeFailure failure = QuicHandshakeFailures.FromTls(tls);
+
+        Assert.AreEqual(CurlExitCode.SslPinnedPubKeyNotMatch, failure.ExitCode);
+        Assert.AreEqual("SSL: public key does not match pinned public key", failure.Message);
+    }
+
+    [TestMethod]
+    public void FromTls_AVerifierRejectionGivenAsAReason_IsExit60WithThatReason()
+    {
+        QuicHandshakeFailure failure = QuicHandshakeFailures.FromTls(new TlsHandshakeFailure(TlsAlertDescription.BadCertificate, "untrusted root"));
+
+        Assert.AreEqual(CurlExitCode.PeerFailedVerification, failure.ExitCode);
+        Assert.AreEqual("untrusted root", failure.Message);
+    }
+
+    [TestMethod]
+    public void FromTls_AnyOtherFailure_IsExit35()
+    {
+        QuicHandshakeFailure failure = QuicHandshakeFailures.FromTls(new TlsHandshakeFailure(TlsAlertDescription.HandshakeFailure, null));
+
+        Assert.AreEqual(CurlExitCode.SslConnectError, failure.ExitCode);
+    }
+
+    [TestMethod]
     public void FromServerClose_ApplicationCloseDuringTheHandshake_IsDescribedAndExit7()
     {
         Diagnostics.Arrange("CONNECTION_CLOSE error code / frame type / handshake complete", "0x02 / null (application close) / false");

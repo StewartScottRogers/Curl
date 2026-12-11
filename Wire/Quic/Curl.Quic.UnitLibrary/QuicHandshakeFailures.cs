@@ -50,8 +50,13 @@ internal static class QuicHandshakeFailures
         ? ConnectionLost
         : new QuicHandshakeFailure(CurlExitCode.CouldntConnect, error.Message);
 
-    /// <summary>Maps a TLS failure the client detected: the verifier rejecting the certificate is exit 60 with its reason, any other failure exit 35.</summary>
-    public static QuicHandshakeFailure FromTls(TlsHandshakeFailure failure) => failure.IsCertificateRejection
+    /// <summary>
+    /// Maps a TLS failure the client detected: the verifier rejecting the certificate is the exit code and message it gave as an
+    /// (exit code, message) pair (90 for a <c>--pinnedpubkey</c> mismatch, EXT-212), else exit 60 with its reason; any other failure is exit 35.
+    /// </summary>
+    public static QuicHandshakeFailure FromTls(TlsHandshakeFailure failure) => failure.CertificateRejection is ValueTuple<CurlExitCode, string> rejected
+        ? new QuicHandshakeFailure(rejected.Item1, rejected.Item2, failure)
+        : failure.IsCertificateRejection
         ? new QuicHandshakeFailure(CurlExitCode.PeerFailedVerification, $"{failure.CertificateRejection}", failure)
         : new QuicHandshakeFailure(CurlExitCode.SslConnectError, $"The QUIC TLS handshake failed with alert {failure.Alert}.", failure);
 

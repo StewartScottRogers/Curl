@@ -8,7 +8,7 @@ namespace Curl.Extended.Protocol.Plugin;
 /// </summary>
 /// <param name="programs">The helper programs' paths by lowercase scheme.</param>
 /// <param name="starter">Starts a helper.</param>
-public sealed class HelperProtocolHandler(IReadOnlyDictionary<string, string> programs, IHelperProcessStarter starter) : IProtocolHandler
+public sealed class HelperProtocolHandler(IReadOnlyDictionary<string, string> programs, IHelperProcessStarter starter) : IAuthorizationRefusingProtocolHandler
 {
     /// <inheritdoc />
     public IReadOnlyCollection<string> SupportedSchemes { get; } = [.. programs.Keys];

@@ -14,7 +14,7 @@ namespace Curl.Extension.Abstractions.Transfer;
 /// <param name="services">What the host lends the hooks to make their own requests (ADR-1039), or <see langword="null" /> for none.</param>
 internal sealed class TransferHookingProtocolHandler(IProtocolHandler handler, IReadOnlyList<ITransferHook> hooks, TransferHookServices? services = null) : IProtocolHandler
 {
-    private readonly TransferHookServices? lentServices = services?.WithDpopKeySourceFrom(hooks);
+    private readonly TransferHookServices? lentServices = services?.ForHandler(hooks, handler);
 
     /// <inheritdoc />
     public IReadOnlyCollection<string> SupportedSchemes => handler.SupportedSchemes;

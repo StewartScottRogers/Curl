@@ -17,6 +17,27 @@ public sealed partial class TransferHookingProtocolHandlerTests
         Assert.IsNull(services.DpopKeySource);
     }
 
+    [TestMethod]
+    public async Task ExecuteAsync_AroundAHandlerThatRefusesEveryAuthorization_TellsTheHooksSoBesideTheConnectorAndListener()
+    {
+        TransferHookServices services = UnusedTransferHookServices.Create();
+        TokenHook hook = new();
+
+        await new TransferHooks([hook], services).Around(new AuthorizationRefusingHandler()).ExecuteAsync(ContextWith(new MemoryStream(), null, null));
+
+        Assert.IsTrue(hook.Services!.HandlerRefusesAuthorization);
+        Assert.IsNull(hook.Services.DpopKeySource);
+        Assert.AreSame(services.Connector, hook.Services.Connector);
+        Assert.IsFalse(services.HandlerRefusesAuthorization);
+    }
+
+    private sealed class AuthorizationRefusingHandler : IAuthorizationRefusingProtocolHandler
+    {
+        public IReadOnlyCollection<string> SupportedSchemes { get; } = ["r7ok"];
+
+        public ValueTask<TransferResult> ExecuteAsync(ITransferContext context) => ValueTask.FromResult(TransferResult.Success(0));
+    }
+
     private sealed class KeyHoldingHook : IDpopKeySource
     {
         public ValueTask<IDpopKey?> ReadDpopKeyAsync(CancellationToken cancellationToken) => ValueTask.FromResult<IDpopKey?>(null);

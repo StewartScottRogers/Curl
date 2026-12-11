@@ -1,3 +1,5 @@
+using Curl.Protocol.Abstractions;
+
 namespace Curl.Extension.Abstractions.Transfer;
 
 /// <summary>
@@ -22,9 +24,20 @@ public sealed class TransferHookServices(IConnector connector, IConnectionListen
     /// </summary>
     public IDpopKeySource? DpopKeySource { get; init; }
 
-    /// <summary>Gives these services with the DPoP key source among <paramref name="hooks" />, the first when there are several.</summary>
+    /// <summary>
+    /// Gets whether the handler the hooks wrap can never be handed an authorization and refuses a transfer that carries one
+    /// (<see cref="IAuthorizationRefusingProtocolHandler" />), so a hook that would fetch a token first refuses it instead (EXT-208).
+    /// </summary>
+    public bool HandlerRefusesAuthorization { get; init; }
+
+    /// <summary>Gives these services for a transfer through <paramref name="handler" />, with the DPoP key source among <paramref name="hooks" />, the first when there are several.</summary>
     /// <param name="hooks">The transfer's hooks.</param>
-    /// <returns>The services the hooks are given: these themselves when no hook holds a key.</returns>
-    internal TransferHookServices WithDpopKeySourceFrom(IReadOnlyList<ITransferHook> hooks) =>
-        hooks.OfType<IDpopKeySource>().FirstOrDefault() is { } source ? new(Connector, Listener) { DpopKeySource = source } : this;
+    /// <param name="handler">The handler the hooks wrap.</param>
+    /// <returns>The services the hooks are given: these themselves when no hook holds a key and the handler takes an authorization.</returns>
+    internal TransferHookServices ForHandler(IReadOnlyList<ITransferHook> hooks, IProtocolHandler handler)
+    {
+        IDpopKeySource? source = hooks.OfType<IDpopKeySource>().FirstOrDefault();
+        bool refuses = handler is IAuthorizationRefusingProtocolHandler;
+        return source is null && !refuses ? this : new(Connector, Listener) { DpopKeySource = source, HandlerRefusesAuthorization = refuses };
+    }
 }

@@ -76,9 +76,9 @@ public sealed class WebTransportProtocolHandler : IProtocolHandler
         {
             return TransferResult.Failure(failure.ExitCode, failure.Message);
         }
-        catch (SocketException failure) when (failure.SocketErrorCode == SocketError.ConnectionReset)
+        catch (SocketException failure) when (failure.SocketErrorCode == SocketError.ConnectionReset && !DatagramAddressWalk.IsPortUnreachable(failure))
         {
-            // A CONNECT-UDP tunnel the proxy reset or closed fails the QUIC receive this way (EXT-187, BL-6592), as for coap and dns.
+            // A CONNECT-UDP tunnel the proxy reset or closed fails the QUIC receive this way (EXT-187, BL-6592), as for coap and dns; the refusal of a closed UDP port (a DatagramPortUnreachableException) is left to the engine, which reports the connect failure, exit 7 (EXT-197).
             return TransferResult.Failure(CurlExitCode.RecvError, "Recv failure: Connection was reset");
         }
         catch (Exception failure) when (failure is IOException or Http3Exception or QpackException or HttpDatagramException)

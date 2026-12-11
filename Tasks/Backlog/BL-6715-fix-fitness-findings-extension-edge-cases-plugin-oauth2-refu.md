@@ -91,19 +91,27 @@ The `touches` above are the review's "Likely location" files (checked to exist);
 
 ## Acceptance criteria
 
-- [ ] EXT-208's acceptance check holds on the platforms it names.
-- [ ] EXT-212's acceptance check holds on the platforms it names.
-- [ ] EXT-213's acceptance check holds on the platforms it names.
-- [ ] EXT-214's acceptance check holds on the platforms it names.
-- [ ] EXT-197's acceptance check holds on the platforms it names.
+- [x] EXT-208's acceptance check holds on the platforms it names.
+- [x] EXT-212's acceptance check holds on the platforms it names.
+- [x] EXT-213's acceptance check holds on the platforms it names.
+- [x] EXT-214's acceptance check holds on the platforms it names.
+- [x] EXT-197's acceptance check holds on the platforms it names.
 - [ ] EXT-198's acceptance check holds on the platforms it names.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482); it must not need `TestCategory=Integration`.
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482); it must not need `TestCategory=Integration`.
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
 - [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 - [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
 
+Done (ADR-1619): EXT-208 (marker interface `IAuthorizationRefusingProtocolHandler`, the OAuth2 hook refuses with exit 4 naming the flow option before any request), EXT-212 (verifiers pass the (exit code, message) pair; `QuicHandshakeFailures.FromTls` keeps it, so dns-over-quic and DnsQuery get 90 too), EXT-213 (coap attaches the response code), EXT-214 (`-H "Content-Type:"` when a body declares none), EXT-197 on Windows (the port-unreachable refusal is no longer taken for a reset tunnel; verified by unit test only, no Windows run against a real closed port).
+
+Not done: EXT-198 (size_upload for -d vs -T after a refused publish in mqtt5, stomp, redis and kafka): four more libraries; left for a follow-up.
+
+Checks: fast tests green in Abstractions, OAuth2, Plugin, Coap, WebTransport, Quic, HttpFile, EncryptedDns, DnsQuery. Per the coordinator, Measure-CodeQuality.ps1 was not run (it runs every consumer); the narrower check was by enumeration: every new branch has a test for each side (coverage collection with the old collector argument produced no report, so no coverage numbers were measured). Conformance.Extended tests: see commit message.
+
 ## Log
 
 - 2026-12-10: Created.
+- 2026-12-10: Backlog -> Doing. Criteria at claim: 9f3795cf 15415074 df031abe 6d308f7a 47540161 58c90bde 7a2e9792 06ae493a c271975f efc6e1b7.
+- 2026-12-11: Doing -> Backlog. EXT-198 left: size_upload after a refused publish for -d vs -T in mqtt5, stomp, redis, kafka (own follow-up); other five findings fixed (ADR-1619)
