@@ -813,22 +813,28 @@ internal sealed class Http2StreamConnection(Http2Session session, string scheme,
         {
             await ReceiveTrailersAsync(frame, fields, cancellationToken).ConfigureAwait(false);
         }
-        else
+        else if (!await IsResponseHeadTakenAsync(frame, fields, cancellationToken).ConfigureAwait(false))
         {
-            if (IsHeadFailedForOversizedLine(fields))
-            {
-                return;
-            }
-
-            int statusCode = Http2ResponseHead.StatusOf(fields) ?? throw await RejectHeadWithoutValidStatusAsync(frame, fields, cancellationToken).ConfigureAwait(false);
-            if (!await IsHeadTakenAsync(statusCode, frame, fields, cancellationToken).ConfigureAwait(false))
-            {
-                return;
-            }
+            return;
         }
 
         EndedWithEmptyData = frame.IsEndStream;
         await EndResponseAsync(frame, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Takes the response head of this stream, unless a field is too large or the head has no valid status.
+    /// </summary>
+    /// <returns><see langword="true" /> when the head was taken and the response goes on.</returns>
+    private async ValueTask<bool> IsResponseHeadTakenAsync(Http2StreamFrame frame, IReadOnlyList<HeaderField> fields, CancellationToken cancellationToken)
+    {
+        if (IsHeadFailedForOversizedLine(fields))
+        {
+            return false;
+        }
+
+        int statusCode = Http2ResponseHead.StatusOf(fields) ?? throw await RejectHeadWithoutValidStatusAsync(frame, fields, cancellationToken).ConfigureAwait(false);
+        return await IsHeadTakenAsync(statusCode, frame, fields, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>

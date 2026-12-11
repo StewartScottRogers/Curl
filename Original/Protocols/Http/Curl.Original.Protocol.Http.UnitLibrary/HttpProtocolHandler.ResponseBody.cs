@@ -74,12 +74,15 @@ public sealed partial class HttpProtocolHandler
     /// </summary>
     private static bool ReadsDiscarded304Body(HttpRequestPlan plan, HttpResponseHead head, bool discardsBody) =>
         discardsBody
-            && !plan.Context.NoBody
-            && plan.Options.FollowRedirects
-            && head.StatusLine.StatusCode == 304
-            && HttpRedirectLocation.Find(plan.Context.Url, head) is not null
+            && IsFollowedNotModified(plan, head)
             && !plan.Options.IgnoreContentLength
             && HttpContentLength.Find(head.Headers) is not null;
+
+    private static bool IsFollowedNotModified(HttpRequestPlan plan, HttpResponseHead head) =>
+        !plan.Context.NoBody
+            && plan.Options.FollowRedirects
+            && head.StatusLine.StatusCode == 304
+            && HttpRedirectLocation.Find(plan.Context.Url, head) is not null;
 
     /// <summary>
     /// Copies the body into the transfer's output, or into nothing when it is discarded, then

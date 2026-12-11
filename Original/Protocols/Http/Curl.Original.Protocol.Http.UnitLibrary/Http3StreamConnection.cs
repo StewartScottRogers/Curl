@@ -486,22 +486,21 @@ internal sealed class Http3StreamConnection(Http3Session session, string scheme,
         frameLog.StreamResetReceived(request!.StreamId, errorCode);
         trace.StreamReset(request.StreamId, errorCode);
         isResponseEnded = true;
-        return Reset(errorCode, isByServer: true);
+        return Reset(errorCode);
     }
 
     /// <summary>
     /// Gives the failure for a request stream reset with <paramref name="errorCode" />: exit
-    /// 95, or exit 18 once body bytes have arrived, as <c>cf-ngtcp2.c</c> counts them. One
-    /// <paramref name="isByServer" /> also carries its <c>-v</c> line and leaves the connection
-    /// intact.
+    /// 95, or exit 18 once body bytes have arrived, as <c>cf-ngtcp2.c</c> counts them. It also
+    /// carries its <c>-v</c> line and leaves the connection intact.
     /// </summary>
-    private HttpTransferException Reset(long errorCode, bool isByServer)
+    private HttpTransferException Reset(long errorCode)
     {
         string message = HttpTransferMessages.Http3StreamReset(request!.StreamId, errorCode);
         return new HttpTransferException(bodyBytesReceived > 0 ? CurlExitCode.PartialFile : CurlExitCode.Http3, message)
         {
-            LeavesConnectionIntact = isByServer,
-            InfoLines = isByServer ? [message] : [],
+            LeavesConnectionIntact = true,
+            InfoLines = [message],
         };
     }
 
