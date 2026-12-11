@@ -105,7 +105,8 @@ internal sealed class SmtpSession(
         }
         catch (SmtpNulByteInReplyException)
         {
-            return TransferResult.Failure(CurlExitCode.WeirdServerReply, SmtpSessionMessages.NulByteInResponseLine);
+            // The report keeps the last complete reply's code, the greeting's 220 for a NUL in EHLO's (STD-469).
+            return TransferResult.Failure(CurlExitCode.WeirdServerReply, SmtpSessionMessages.NulByteInResponseLine) with { Report = new TransferReport { ResponseCode = channel.LastReplyCode } };
         }
         catch (InvalidDataException)
         {
@@ -123,7 +124,14 @@ internal sealed class SmtpSession(
                 context.Events.ReportInfo(infoLine);
             }
 
-            return TransferResult.Failure(failure.ExitCode, failure.Message);
+            // The report keeps the last reply's code, the 334 challenge for a failed NTLM exchange (STD-470), and
+            // curl's exit 94 is its strerror text, which no failf echoes to -v.
+            return TransferResult.Failure(failure.ExitCode, failure.Message)
+                with
+            {
+                Report = new TransferReport { ResponseCode = channel.LastReplyCode },
+                IsErrorMessageEchoed = failure.ExitCode == CurlExitCode.AuthError,
+            };
         }
 
         channel.Trace.PerformStarts();

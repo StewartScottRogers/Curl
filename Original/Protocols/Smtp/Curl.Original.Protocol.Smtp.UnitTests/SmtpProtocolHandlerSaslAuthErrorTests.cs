@@ -41,8 +41,8 @@ public sealed class SmtpProtocolHandlerSaslAuthErrorTests
 
         Diagnostics.Diff("sent", "EHLO x\r\nAUTH DIGEST-MD5\r\n", run.Sent);
         Assert.AreEqual("EHLO x\r\nAUTH DIGEST-MD5\r\n", run.Sent);
-        Diagnostics.AssertResult(TransferResult.Failure(CurlExitCode.AuthError, "An authentication function returned an error"), run.Result);
-        Assert.AreEqual(TransferResult.Failure(CurlExitCode.AuthError, "An authentication function returned an error"), run.Result);
+        Diagnostics.AssertResult(SmtpRun.AuthErrorAfter(334), run.Result);
+        Assert.AreEqual(SmtpRun.AuthErrorAfter(334), run.Result);
         Diagnostics.Diff(
             "challenge given to the exchange",
             "realm=\"localhost\",qop=\"auth\",algorithm=md5-sess,charset=utf-8",
@@ -67,7 +67,7 @@ public sealed class SmtpProtocolHandlerSaslAuthErrorTests
             sasl);
 
         Diagnostics.Act("transcript", string.Join(" | ", events.Transcript));
-        Assert.AreEqual(TransferResult.Failure(CurlExitCode.AuthError, "An authentication function returned an error"), run.Result);
+        Assert.AreEqual(SmtpRun.AuthErrorAfter(334), run.Result);
         CollectionAssert.Contains(events.Transcript, "* " + InfoLine);
     }
 
@@ -95,8 +95,8 @@ public sealed class SmtpProtocolHandlerSaslAuthErrorTests
 
         Diagnostics.Diff("sent", expectedSent, run.Sent);
         Assert.AreEqual(expectedSent, run.Sent);
-        Diagnostics.AssertResult(TransferResult.Failure(CurlExitCode.AuthError, "An authentication function returned an error"), run.Result);
-        Assert.AreEqual(TransferResult.Failure(CurlExitCode.AuthError, "An authentication function returned an error"), run.Result);
+        Diagnostics.AssertResult(SmtpRun.AuthErrorAfter(saslInitialResponse ? 250 : 334), run.Result);
+        Assert.AreEqual(SmtpRun.AuthErrorAfter(saslInitialResponse ? 250 : 334), run.Result);
         Diagnostics.AssertValues("initial responses asked", 1, sasl.InitialResponsesAsked);
         Assert.AreEqual(1, sasl.InitialResponsesAsked);
         Diagnostics.AssertValues("challenges", 0, sasl.Challenges.Count);

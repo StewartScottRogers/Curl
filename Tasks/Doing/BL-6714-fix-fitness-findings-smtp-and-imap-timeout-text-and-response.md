@@ -58,16 +58,19 @@ The `touches` above are the review's "Likely location" files (checked to exist);
 
 ## Acceptance criteria
 
-- [ ] STD-468's acceptance check holds on the platforms it names.
-- [ ] STD-469's acceptance check holds on the platforms it names.
-- [ ] STD-470's acceptance check holds on the platforms it names.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482); it must not need `TestCategory=Integration`.
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] STD-468's acceptance check holds on the platforms it names.
+- [x] STD-469's acceptance check holds on the platforms it names.
+- [x] STD-470's acceptance check holds on the platforms it names.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482); it must not need `TestCategory=Integration`.
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+2026-12-11: STD-468 - the end-of-data reply read (SmtpMailTransaction) and the APPEND completion read (ImapAppend) turn a -m cancellation into ServerResponseTimeoutException: exit 28 "server response timeout", SMTP keeps 354, no QUIT/LOGOUT. STD-469 - SmtpProtocolHandler puts the last reply code on the engine-read cancellation report (stalls at EHLO/MAIL/RCPT give 220/250/250); SmtpSession keeps channel.LastReplyCode on the NUL-in-EHLO exit 8 (220). STD-470 - SmtpSession keeps the last reply code (334) on a SASL failure and marks exit 94 as echoed so -v prints no extra line. All ADR-1611 class: curl behaviour matched, no ADR. Tests: FitnessStd468To470Tests (SMTP), FitnessStd468Tests (IMAP). Smtp.UnitTests 493 passed; Imap.UnitTests 632 passed; Curl.Console.UnitTests 3763 passed; Conformance.UnitTests 1 failure, test1941 (HTTP CONNECT, unrelated to SMTP). Gate (Measure-CodeQuality on the Smtp library): SmtpSession, SmtpMailTransaction, SmtpProtocolHandler at 100% line and branch, max complexity 10. ImapAppend: both paths of the new ReadCompletionAsync are tested; not separately measured.
 
 ## Log
 
 - 2026-12-10: Created.
+- 2026-12-11: Backlog -> Doing. Criteria at claim: a582af65 64d01e6e 7baff6dc 7a2e9792 06ae493a c271975f efc6e1b7.

@@ -44,6 +44,15 @@ public sealed record SmtpRun(
     internal static TransferResult ResponseReadingFailedAfter(int lastReplyCode) =>
         TransferResult.Failure(CurlExitCode.RecvError, SmtpSessionMessages.ResponseReadingFailed) with { Report = new TransferReport { ResponseCode = lastReplyCode } };
 
+    /// <summary>
+    /// The failure of an authentication exchange that returned an error: exit 94, reporting the code of the last reply
+    /// read as the response code and not echoed to <c>-v</c>, as curl does (STD-470).
+    /// </summary>
+    internal static TransferResult AuthErrorAfter(int lastReplyCode) =>
+        TransferResult.Failure(CurlExitCode.AuthError, "An authentication function returned an error")
+        with
+        { Report = new TransferReport { ResponseCode = lastReplyCode }, IsErrorMessageEchoed = true };
+
     /// <summary>Gets every byte written to the plaintext connection, as Latin-1 text.</summary>
     public string Sent => Encoding.Latin1.GetString(Connection.Sent);
 

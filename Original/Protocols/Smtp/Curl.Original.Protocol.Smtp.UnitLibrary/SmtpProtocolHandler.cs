@@ -35,6 +35,9 @@ public sealed class SmtpProtocolHandler : IProtocolHandler
     /// <summary>The scheme whose connection is TLS from its first byte.</summary>
     private const string ImplicitTlsScheme = "smtps";
 
+    /// <summary>The key the engine reads a cancelled transfer's report from, spelled as <c>EndPointReportingProtocolHandler.ReportDataKey</c> spells it.</summary>
+    private const string CancelledReportDataKey = "Curl.Engine.TransferReport";
+
     private static readonly string[] Schemes = ["smtp", ImplicitTlsScheme];
 
     /// <summary>Names this machine in <c>EHLO</c> for a URL with an empty path.</summary>
@@ -342,7 +345,19 @@ public sealed class SmtpProtocolHandler : IProtocolHandler
         var session = new SmtpSession(channel, tlsProvider, saslAuthenticator, context, domain, implicitTls, commandLineText, opened, kept, connectPhase);
         await using (session.ConfigureAwait(false))
         {
-            TransferResult result = await session.RunAsync().ConfigureAwait(false);
+            TransferResult result;
+            try
+            {
+                result = await session.RunAsync().ConfigureAwait(false);
+            }
+            catch (OperationCanceledException cancelled)
+            {
+                // -m passing during a wait ends the transfer with exit 28; the engine takes this report off the
+                // exception so %{response_code} keeps the last reply's code, as curl does (STD-469).
+                cancelled.Data[CancelledReportDataKey] = new TransferReport { ResponseCode = channel.LastReplyCode };
+                throw;
+            }
+
             return (session.UpgradePeerCertificates.Count > 0 && result.Report is { } report ? result with { Report = report with { PeerCertificates = session.UpgradePeerCertificates } } : result, session.ConnectPhaseEnded, session.UpgradeHandshakeEnded);
         }
     }

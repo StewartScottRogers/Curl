@@ -76,7 +76,7 @@ internal sealed class ImapAppend(ImapControlChannel channel, ITransferContext co
         }
 
         await SendMessageAsync(upload, size).ConfigureAwait(false);
-        ImapResponse completion = await ReadResponseAsync(acceptsContinuation: false).ConfigureAwait(false);
+        ImapResponse completion = await ReadCompletionAsync().ConfigureAwait(false);
         TransferResult result = completion.Status == ImapResponseStatus.Ok
             ? TransferResult.Success(uploaded)
             : TransferResult.Failure(CurlExitCode.UploadFailed, ImapSessionMessages.UploadFailed, uploaded);
@@ -122,6 +122,22 @@ internal sealed class ImapAppend(ImapControlChannel channel, ITransferContext co
         context.Events.ReportInfo(uploaded == 0 ? ImapInfoLines.RequestSent : ImapInfoLines.UploadSent(uploaded));
         await channel.SendLineAsync(string.Empty).ConfigureAwait(false);
         IsMessageSent = true;
+    }
+
+    /// <summary>
+    /// Reads the <c>APPEND</c>'s completion. <c>-m</c> passing during this wait is curl's pingpong timeout, exit 28
+    /// <c>server response timeout</c>, not the transfer's own <c>Operation timed out</c> (STD-468).
+    /// </summary>
+    private async ValueTask<ImapResponse> ReadCompletionAsync()
+    {
+        try
+        {
+            return await ReadResponseAsync(acceptsContinuation: false).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (context.CancellationToken.IsCancellationRequested)
+        {
+            throw new ServerResponseTimeoutException();
+        }
     }
 
     private async ValueTask<ImapResponse> ReadResponseAsync(bool acceptsContinuation) =>
