@@ -26,6 +26,9 @@ internal sealed class RedisClientFlow(IConnection transport, Stream output, ITra
     /// <summary>The bytes written to the output so far.</summary>
     internal long BytesWritten { get; private set; }
 
+    /// <summary>The body bytes (<c>-d</c> or <c>-T</c>) sent as the command's last argument: 0 until the command is written (BL-6715, ADR-1610).</summary>
+    internal long BodyBytesSent { get; private set; }
+
     /// <summary>Runs the flow for <paramref name="command"/>, with <paramref name="body"/> as its last argument when there is one.</summary>
     internal async ValueTask RunAsync(RedisUrlCommand command, NetworkCredential? credentials, ReadOnlyMemory<byte>? body)
     {
@@ -40,7 +43,7 @@ internal sealed class RedisClientFlow(IConnection transport, Stream output, ITra
             ThrowIfError(await ExchangeAsync(RespCommandEncoding.Arguments("SELECT", database), "SELECT").ConfigureAwait(false), "SELECT");
         }
 
-        RespReply reply = await ExchangeAsync(command.ArgumentsWith(body), command.Name).ConfigureAwait(false);
+        RespReply reply = await ExchangeAsync(command.ArgumentsWith(body), command.Name, body?.Length ?? 0).ConfigureAwait(false);
         ThrowIfError(reply, command.Name);
         await WriteOutputAsync(RespReplyRendering.Render(reply)).ConfigureAwait(false);
     }
@@ -93,7 +96,7 @@ internal sealed class RedisClientFlow(IConnection transport, Stream output, ITra
         }
     }
 
-    private async ValueTask<RespReply> ExchangeAsync(IReadOnlyList<byte[]> arguments, string command)
+    private async ValueTask<RespReply> ExchangeAsync(IReadOnlyList<byte[]> arguments, string command, long bodyBytes = 0)
     {
         try
         {
@@ -104,6 +107,8 @@ internal sealed class RedisClientFlow(IConnection transport, Stream output, ITra
         {
             throw new RedisClientException(CurlExitCode.SendError, RedisClientMessages.SendFailed(command));
         }
+
+        BodyBytesSent += bodyBytes;
 
         return await ReceiveAsync(command).ConfigureAwait(false);
     }

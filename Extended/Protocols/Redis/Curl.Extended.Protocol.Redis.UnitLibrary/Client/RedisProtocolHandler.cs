@@ -76,7 +76,7 @@ internal sealed class RedisProtocolHandler(IConnector connector) : IProtocolHand
             }
             catch (RedisClientException failure)
             {
-                return new TransferResult(failure.ExitCode, flow.BytesWritten, failure.Message);
+                return new TransferResult(failure.ExitCode, flow.BytesWritten, failure.Message) { Report = new TransferReport { UploadSize = flow.BodyBytesSent, UploadSizeIsFinal = true } };
             }
         }
     }

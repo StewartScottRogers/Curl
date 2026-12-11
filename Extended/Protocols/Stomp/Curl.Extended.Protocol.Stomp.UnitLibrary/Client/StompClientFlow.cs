@@ -28,6 +28,9 @@ internal sealed class StompClientFlow(IConnection transport, Stream output, ITra
     /// <summary>The body bytes written to the output so far.</summary>
     internal long BytesWritten { get; private set; }
 
+    /// <summary>The message body bytes sent in a <c>SEND</c> frame: 0 until that frame is written (BL-6715, ADR-1610).</summary>
+    internal long BodyBytesSent { get; private set; }
+
     /// <summary>Runs the flow: sends <paramref name="body"/> to <paramref name="destination"/>, or subscribes to it when there is none.</summary>
     internal async ValueTask RunAsync(StompFrame connect, string destination, ReadOnlyMemory<byte>? body, string contentType = SendContentType)
     {
@@ -41,6 +44,7 @@ internal sealed class StompClientFlow(IConnection transport, Stream output, ITra
         if (body is { } data)
         {
             await SendAsync(SendFrame(destination, data, contentType)).ConfigureAwait(false);
+            BodyBytesSent = data.Length;
             await ReceiveSendReceiptAsync().ConfigureAwait(false);
             await SendAsync(new StompFrame("DISCONNECT", [new("receipt", DisconnectReceipt)], [])).ConfigureAwait(false);
             await ReceiveReceiptAsync(DisconnectReceipt).ConfigureAwait(false);

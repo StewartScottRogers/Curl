@@ -28,6 +28,9 @@ internal sealed class KafkaClientFlow(IConnection transport, Stream output, ITra
     /// <summary>The bytes written to the output so far.</summary>
     internal long BytesWritten { get; private set; }
 
+    /// <summary>The record value bytes sent in Produce requests: 0 until a Produce request is written (BL-6715, ADR-1610).</summary>
+    internal long BodyBytesSent { get; private set; }
+
     /// <summary>
     /// Authenticates with <paramref name="mechanism"/> (ADR-1082, ADR-1317): SaslHandshake v1 naming it, then SaslAuthenticate
     /// v0 carrying the RFC 4616 PLAIN message, or the three SCRAM messages of RFC 5802 for SCRAM-SHA-256 and SCRAM-SHA-512. When
@@ -142,7 +145,7 @@ internal sealed class KafkaClientFlow(IConnection transport, Stream output, ITra
         byte[] batch = KafkaRecordBatch.Encode(value.Span, timestampMilliseconds);
         while (true)
         {
-            ReadOnlyMemory<byte> body = await ExchangeAsync("Produce", id => KafkaRequests.Produce(id, address.Topic, address.Partition, batch)).ConfigureAwait(false);
+            ReadOnlyMemory<byte> body = await ExchangeAsync("Produce", id => KafkaRequests.Produce(id, address.Topic, address.Partition, batch), value.Length).ConfigureAwait(false);
             short errorCode = Decoded(() => KafkaResponses.ReadProduce(body)).ErrorCode;
             if (!await WaitForLeaderAsync(errorCode).ConfigureAwait(false))
             {
@@ -205,7 +208,7 @@ internal sealed class KafkaClientFlow(IConnection transport, Stream output, ITra
         }
     }
 
-    private async ValueTask<ReadOnlyMemory<byte>> ExchangeAsync(string api, Func<int, byte[]> request)
+    private async ValueTask<ReadOnlyMemory<byte>> ExchangeAsync(string api, Func<int, byte[]> request, long bodyBytes = 0)
     {
         int id = ++correlationId;
         try
@@ -217,6 +220,8 @@ internal sealed class KafkaClientFlow(IConnection transport, Stream output, ITra
         {
             throw new KafkaClientException(CurlExitCode.SendError, KafkaClientMessages.SendFailed(api));
         }
+
+        BodyBytesSent += bodyBytes;
 
         try
         {

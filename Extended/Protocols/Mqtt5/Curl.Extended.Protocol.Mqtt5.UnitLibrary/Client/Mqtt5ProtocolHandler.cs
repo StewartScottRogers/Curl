@@ -119,7 +119,7 @@ public sealed class Mqtt5ProtocolHandler : IProtocolHandler
             }
             catch (Mqtt5ClientException failure)
             {
-                return new TransferResult(failure.ExitCode, flow.BytesWritten, failure.Message);
+                return new TransferResult(failure.ExitCode, flow.BytesWritten, failure.Message) { Report = new TransferReport { UploadSize = flow.PayloadBytesSent, UploadSizeIsFinal = true } };
             }
         }
     }

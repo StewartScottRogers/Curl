@@ -18,3 +18,7 @@ EXT-198: when a `nats://`, `amqp://` or `amqp1://` publish failed, `%{size_uploa
 ## Consequences
 
 `%{size_upload}` and `%{speed_upload}` after a refused publish match for either way of supplying the body and count only bytes sent.
+
+## Addendum (BL-6715)
+
+The same rule now holds for the other four publish handlers. `mqtt5://` (and `mqtt5+ws://`) counts the payload once its PUBLISH packet is written, so a publish the client refused for the server's Maximum Packet Size reports 0 and a PUBACK refusal reports the whole payload. `stomp://` counts the body once its `SEND` frame is written, `redis://` the body argument once its command is written (a NOPERM reply reports the whole body), and `kafka://` the record value once each Produce request is written (a refused record reports its whole value).
