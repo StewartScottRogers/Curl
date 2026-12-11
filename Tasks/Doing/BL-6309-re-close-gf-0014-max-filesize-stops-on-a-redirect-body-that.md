@@ -38,17 +38,21 @@ In Curl.Protocol.Http.UnitLibrary's HttpDownloadConditions / HttpContentLength: 
 
 ## Acceptance criteria
 
-- [ ] `behaviour:test477`: Curl answers what curl 8.23.0 answers, `upstream test477 passes`, so the item measures `match`.
-- [ ] `behaviour:test1618`: Curl answers what curl 8.23.0 answers, `reference curl exits 63; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `dotnet build -warnaserror` is clean and the fast tests (`dotnet test --filter "TestCategory!=Integration"`) are green.
-- [ ] When an option is added or changed, `curl --ai-help` is kept right (CLAUDE.md).
+- [x] `behaviour:test477`: Curl answers what curl 8.23.0 answers, `upstream test477 passes`, so the item measures `match`.
+- [x] `behaviour:test1618`: Curl answers what curl 8.23.0 answers, `reference curl exits 63; stdout 0 bytes: `, so the item measures `match`.
+- [x] `dotnet build -warnaserror` is clean and the fast tests (`dotnet test --filter "TestCategory!=Integration"`) are green.
+- [x] When an option is added or changed, `curl --ai-help` is kept right (CLAUDE.md).
 
 ## Notes
 
 Re-measured 2026-12-11 on origin/work/dark-factory 1e7806f605 (CURL_GAP_REFERENCE_CURL=C:\Windows\System32\curl.exe, curl 8.23.0 Schannel, no PSL/HTTP2/HTTP3): the in-process harness (Gap/Tools/Measure-UpstreamCases.cs, 8.23.0 tests/data) passes every named case, but Gap/Tools/Measure-ReferenceCrossCheck.ps1 (both real binaries through Record-CurlExchange) still records a gap for test1618 (exit code 63, reference 61). Check first whether the difference is the reference build (this reference lacks PSL, HTTP/2 and built-in manual) before changing Curl; the other named items match.
+
+Resolved 2026-12-11 as a reference-build artefact, no code change (ADR-1611). Upstream test1618 declares `<features>brotli</features>`: it is run only by a curl built with brotli. The System32 reference (`curl -V` 8.23.0 Schannel) lists Features `alt-svc AsynchDNS HSTS HTTPS-proxy IDN IPv6 Kerberos Largefile libz SPNEGO SSL SSPI threadsafe Unicode UnixSockets`: no `brotli`, so it does not know `Content-Encoding: br` and exits 61 (unrecognized content encoding). Curl implements brotli, decodes the 14-byte bomb, stops at the 1000-byte --max-filesize and exits 63, which is what upstream expects (the in-process harness against 8.23.0 tests/data passes test1618 and test477). No Curl library changed, so no coverage or complexity numbers apply.
 
 ## Log
 
 - 2026-12-03: Created.
 - 2026-12-03: Backlog -> Deferred. Not needed: gap run 2026-12-03_1618 re-measured every item of this finding as match on Windows against the curl 8.23.0 Schannel reference, and closed the finding. The gap came from run 2026-12-03_1440, whose Windows reference was Git for Windows' curl 8.22.0 (documents fallback).
 - 2026-12-10: Deferred -> Backlog. Undeferred on Stewart's request (2026-12-10): work the gap findings.
+- 2026-12-11: Doing -> Done. test1618's 63 vs 61 is the reference lacking brotli; recorded in Notes, no code change.
+- 2026-12-11: Backlog -> Doing. Criteria at claim: 3cda6578 fed4f0a5 1fd5de8c 28346828.
