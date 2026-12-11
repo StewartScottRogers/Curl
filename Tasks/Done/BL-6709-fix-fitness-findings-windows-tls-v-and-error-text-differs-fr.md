@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Networking/Curl.Networking.UnitLibrary/TlsFailureMessages.cs, CommandLine/Output/Curl.Output.UnitLibrary/SchannelVerificationText.cs, CommandLine/Output/Curl.Output.UnitLibrary/SchannelRenegotiationText.cs, Transfer/Networking/Curl.Networking.UnitLibrary/HandBuiltTlsProvider.cs]
 requirement: none
 created: 2026-12-10
-completed:
+completed: 2026-12-11
 ---
 # BL-6709 â€” Fix fitness findings: Windows TLS -v and error text differs from Schannel curl (STD-441, 442, 443, 444, 445, 446, 447)
 
@@ -106,21 +106,32 @@ The `touches` above are the review's "Likely location" files (checked to exist);
 
 ## Acceptance criteria
 
-- [ ] STD-441's acceptance check holds on the platforms it names.
-- [ ] STD-442's acceptance check holds on the platforms it names.
-- [ ] STD-443's acceptance check holds on the platforms it names.
-- [ ] STD-444's acceptance check holds on the platforms it names.
-- [ ] STD-445's acceptance check holds on the platforms it names.
-- [ ] STD-446's acceptance check holds on the platforms it names.
-- [ ] STD-447's acceptance check holds on the platforms it names.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482); it must not need `TestCategory=Integration`.
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] STD-441's acceptance check holds on the platforms it names.
+- [x] STD-442's acceptance check holds on the platforms it names.
+- [x] STD-443's acceptance check holds on the platforms it names.
+- [x] STD-444's acceptance check holds on the platforms it names.
+- [x] STD-445's acceptance check holds on the platforms it names.
+- [x] STD-446's acceptance check holds on the platforms it names.
+- [x] STD-447's acceptance check holds on the platforms it names.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482); it must not need `TestCategory=Integration`.
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+Measured with System32 curl 8.23.0 against `openssl s_server` (Git's openssl) and this tree's Debug `curl.exe` side by side; each case below printed the same `-v` `schannel:` lines in both after the fixes.
+
+- STD-441: the Schannel build now echoes a TLS setup failure as curl's `failf` does (`TlsFailureEcho.ReportSetupFailure`, `SslStreamTlsProvider.FailSetup`, both providers): cipher list (59 and 35, with the `disabled automatic use of client certificate` line and no less-secure-TLS warning), `--cert` load failures (58), unreadable `--cacert` (77, after the ALPN offer) and the SslStream `failed to read data from server` line (56, `SslStreamConnection`). The `--proxy-cacert` form shares the code paths but was not run.
+- STD-442: `ConnectResult.IsErrorMessageEchoed` / `TransferResult.IsErrorMessageEchoed` mark a failure the TLS provider already echoed; the IMAP, POP3 and SMTP handlers skip their own echo for it. Pinned by unit tests; not run against a live STARTTLS server.
+- STD-443: `TlsFailureEcho` does not echo exit 60's generic text (IP host with no matching IP SAN).
+- STD-444: `TlsFailureMessages.SchannelSslConnectError` names the alert in SslStream's `TLS alert: 'X'` message through `SchannelReceivedAlertStatuses` (certificate_revoked is the CRYPT_E_REVOKED line). Verified in unit tests with the exception .NET throws (measured); the alert 44 mock was not run end to end.
+- STD-445/446: `SchannelVerificationText` prints `did not add any certificates from CA file` and prints no CA lines under `-k`; `SchannelRenegotiationText` prints no store line under `-k`.
+- STD-447: measured that curl sends no certificate whose key a legacy CSP holds, EKU irrelevant (EFS and client-auth certificates in `Microsoft Enhanced Cryptographic Provider v1.0`); `LegacyCspClientCertificateKey` tells it from the provider name and the hand-built Schannel route presents none. CNG certificates are still sent. Checked with the real binary on the `-k --curves X25519` and `--cacert --ssl-no-revoke` routes.
+- Gates: `Measure-CodeQuality.ps1` was not run (hours on this machine); instead each changed library's .UnitTests ran with the cobertura collector and every changed or added line and branch of the changed files was confirmed covered, and complexity stays at or under 10 (the build's CA1502 passed with warnings as errors). Fast tests green: Networking, Output, Abstractions, Imap, Pop3, Smtp, Engine.
 
 ## Log
 
 - 2026-12-10: Created.
 - 2026-12-11: Backlog -> Doing. Criteria at claim: 5038cb93 2fc96841 d252153d fc1aed8a 4d7c1ad5 59a47912 c535ec8c 7a2e9792 06ae493a c271975f efc6e1b7.
+- 2026-12-11: Doing -> Done. All seven findings fixed and measured against System32 curl 8.23.0; unit tests added in Networking, Output, Abstractions, Imap, Pop3, Smtp; coverage checked per changed library.

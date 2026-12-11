@@ -267,7 +267,7 @@ public sealed class SmtpProtocolHandler : IProtocolHandler
     /// writes no <c>-v</c> line for (BL-1061, BL-1243).
     /// </summary>
     private static bool WritesFailureLine(TransferResult result)
-        => result.ErrorMessage is not (SmtpSessionMessages.LoginDenied or SmtpSessionMessages.SendFailed);
+        => !result.IsErrorMessageEchoed && result.ErrorMessage is not (SmtpSessionMessages.LoginDenied or SmtpSessionMessages.SendFailed);
 
     /// <summary>
     /// Whether <c>-f</c> fails the transfer when a proxy refuses the connection's CONNECT, as

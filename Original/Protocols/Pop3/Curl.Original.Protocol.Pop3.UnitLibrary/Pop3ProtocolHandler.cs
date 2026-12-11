@@ -222,7 +222,7 @@ public sealed class Pop3ProtocolHandler : IProtocolHandler
             return;
         }
 
-        if (Pop3SessionMessages.IsWrittenByVerbose(result.ErrorMessage!))
+        if (!result.IsErrorMessageEchoed && Pop3SessionMessages.IsWrittenByVerbose(result.ErrorMessage!))
         {
             events.ReportInfo(result.ErrorMessage!);
         }

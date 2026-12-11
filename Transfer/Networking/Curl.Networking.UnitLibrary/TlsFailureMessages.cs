@@ -691,7 +691,7 @@ internal static class TlsFailureMessages
     private const string ReceivedAlertNamePrefix = "TLS alert: '";
 
     // curl's schannel_error: UNTRUSTED_ROOT and WRONG_PRINCIPAL each have a line of their own
-    // (both exit 60, STD-282); ILLEGAL_MESSAGE's system text is replaced; every other status
+    // (both exit 60, STD-282); ILLEGAL_MESSAGE never gets here, SchannelStatusOrAlertFailure words it; every other status
     // is the InitializeSecurityContext line.
     private static string SchannelSecurityStatusFailure(Win32Exception securityStatus)
     {
@@ -699,7 +699,6 @@ internal static class TlsFailureMessages
         var name = SecurityStatusNames.GetValueOrDefault(code, "Unknown error");
         return code switch
         {
-            SecEIllegalMessage => SchannelFatalAlertReceived,
             SecEUntrustedRoot => SchannelUntrustedRoot,
             SecEWrongPrincipal => $"schannel: SNI or certificate check failed: {name} (0x{code:x8}) - {securityStatus.Message}",
             _ => $"schannel: next InitializeSecurityContext failed: {name} (0x{code:x8}) - {securityStatus.Message}",

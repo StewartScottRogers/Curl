@@ -355,7 +355,7 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
         var (prepared, preparationFailure, alertRecord) = await PrepareWithEchAsync(verification, events, messageTrace, targetHost, offeredApplicationProtocols, plaintext.RemoteEndPoint, cancellationToken).ConfigureAwait(false);
         if (prepared is null)
         {
-            return await FailPreparationAsync(plaintext, events, isProxy, messageTrace, preparationFailure!, alertRecord, cancellationToken).ConfigureAwait(false);
+            return await FailPreparationAsync(plaintext, events, isProxy, messageTrace, preparationFailure!, alertRecord, offeredApplicationProtocols, cancellationToken).ConfigureAwait(false);
         }
 
         var (peerKey, session, tls12Session) = SessionsToOffer(plaintext, targetHost, sessionSource);
@@ -392,26 +392,28 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
         HandBuiltHandshakeMessageTrace? messageTrace,
         ConnectResult preparationFailure,
         byte[]? alertRecord,
+        IReadOnlyList<string> offeredApplicationProtocols,
         CancellationToken cancellationToken)
     {
         messageTrace?.ReportAlertSentInPlaceOfHello(alertRecord);
         messageTrace?.ReportHeldTrust();
-        ReportPreparationVerifyResult(events, preparationFailure.ExitCode, alertRecord is not null, isProxy);
+        preparationFailure = ReportPreparationFailure(events, preparationFailure, alertRecord is not null, isProxy, offeredApplicationProtocols);
         return FailBeforeHandshakeAsync(plaintext, preparationFailure, alertRecord, cancellationToken);
     }
 
     // The OpenSSL build's verify result is 1 for a setup step that fails and for a failure that sends an alert
     // in place of the ClientHello alike, since curl sets it to 1 before either; only the OpenSSL build sends such
     // an alert, and the Schannel build reports no verify result.
-    private void ReportPreparationVerifyResult(ITransferEvents events, CurlExitCode exitCode, bool sentAlert, bool isProxy)
+    // The Schannel build writes the failure's message too, as curl's failf does (STD-441).
+    private ConnectResult ReportPreparationFailure(ITransferEvents events, ConnectResult failure, bool sentAlert, bool isProxy, IReadOnlyList<string> offeredApplicationProtocols)
     {
         if (sentAlert)
         {
             events.ReportCertificateVerifyResult(OpenSslVerifyResult.Unspecified, isProxy);
-            return;
+            return failure;
         }
 
-        SslStreamTlsProvider.ReportTlsSetupFailure(events, exitCode, isProxy, _matchesSchannelBuild);
+        return SslStreamTlsProvider.FailSetup(events, failure, offeredApplicationProtocols, isProxy, _matchesSchannelBuild);
     }
 
     // The verify result of a handshake that ran: what the verifier observed, or, in the OpenSSL build, 1 for a
@@ -920,6 +922,8 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
             ReportTrust(events, messageTrace, SslStreamTlsProvider.DescribeTrust(_options, targetHost));
         }
 
+        SslStreamTlsProvider.ReportTrustBeforeCipherListFailure(events, _options, targetHost, _matchesSchannelBuild);
+
         return (null, failure, alertRecord);
     }
 
@@ -948,8 +952,15 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
         }
 
         var (certificate, failure) = ClientCertificateLoader.Load(_options, _matchesSchannelBuild, _certificateStore, _timeProvider.GetUtcNow());
-        return (new LoadedClientCertificate(certificate, ToTlsClientCertificate(certificate), null), failure);
+        return (new LoadedClientCertificate(certificate, PresentedBy(certificate), null), failure);
     }
+
+    // The Schannel build sends no certificate whose key a legacy CSP holds (STD-447); every other build and key sends it.
+    internal TlsClientCertificate? PresentedBy(X509Certificate2? certificate) =>
+        _matchesSchannelBuild && KeyIsHeldByLegacyCsp(certificate) ? null : ToTlsClientCertificate(certificate);
+
+    /// <summary>Gets how the provider tells a key a legacy CSP holds, which tests replace.</summary>
+    internal Func<X509Certificate2?, bool> KeyIsHeldByLegacyCsp { get; init; } = LegacyCspClientCertificateKey.KeyIsHeldByLegacyCsp;
 
     // The OpenSSL build's refusal of a legacy ceiling (BL-1152), then the trust anchors; a
     // failure disposes the client certificates.

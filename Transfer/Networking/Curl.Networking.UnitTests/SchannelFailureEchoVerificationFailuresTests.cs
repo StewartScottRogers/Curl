@@ -24,7 +24,8 @@ public sealed class TlsFailureEchoVerificationFailuresTests
 
         var reported = TlsFailureEcho.Report(events, matchesSchannelBuild: true, failure);
 
-        Assert.AreSame(failure, reported);
+        Assert.AreEqual(message, reported.ErrorMessage);
+        Assert.IsTrue(reported.IsErrorMessageEchoed);
         CollectionAssert.AreEqual(new[] { message }, events.Info);
     }
 
@@ -48,7 +49,8 @@ public sealed class TlsFailureEchoVerificationFailuresTests
 
         var reported = TlsFailureEcho.Report(events, matchesSchannelBuild: false, failure);
 
-        Assert.AreSame(failure, reported);
+        Assert.AreEqual(failure.ErrorMessage, reported.ErrorMessage);
+        Assert.IsTrue(reported.IsErrorMessageEchoed);
         CollectionAssert.AreEqual(new[] { failure.ErrorMessage }, events.Info);
     }
 

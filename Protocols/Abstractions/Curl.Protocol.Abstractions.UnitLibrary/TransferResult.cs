@@ -90,6 +90,12 @@ public sealed record TransferResult(
     public bool IsConnectionRefused { get; init; }
 
     /// <summary>
+    /// Gets a value indicating whether the TLS provider already wrote <see cref="ErrorMessage" /> as a
+    /// <c>-v</c> information line, as curl's <c>failf</c> does, so the handler does not write it again
+    /// (STD-442, BL-6709); a handler sets it with <c>with</c> from its failed <see cref="ConnectResult" />.
+    /// </summary>
+    public bool IsErrorMessageEchoed { get; init; }
+    /// <summary>
     /// Creates a successful result.
     /// </summary>
     /// <param name="bytesTransferred">The number of payload bytes moved.</param>

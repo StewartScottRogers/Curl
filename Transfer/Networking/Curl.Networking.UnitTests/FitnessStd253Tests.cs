@@ -170,6 +170,7 @@ public sealed class FitnessStd253Tests
         var failure = await Assert.ThrowsAsync<MissingCloseNotifyException>(() => scenario.ReadAsync());
 
         Assert.AreEqual(UntrustedRootReadText, failure.Message);
+        CollectionAssert.AreEqual(new[] { UntrustedRootReadText }, scenario.Events.Info);
     }
 
     [TestMethod]
@@ -182,6 +183,7 @@ public sealed class FitnessStd253Tests
         var failure = await Assert.ThrowsAsync<MissingCloseNotifyException>(() => scenario.ReadAsync());
 
         Assert.AreEqual(UntrustedRootReadText, failure.Message);
+        CollectionAssert.AreEqual(new[] { UntrustedRootReadText }, scenario.Events.Info);
     }
 
     [TestMethod]
@@ -264,8 +266,10 @@ public sealed class FitnessStd253Tests
     /// A finished TLS session whose next read fails as SslStream fails a read that decrypted the server's
     /// <c>unknown_ca</c> alert, over a transport that ends as the test chooses.
     /// </summary>
-    private sealed class AlertScenario(SslStreamConnection connection, SslStream serverStream, X509Certificate2 certificate) : IAsyncDisposable
+    private sealed class AlertScenario(SslStreamConnection connection, SslStream serverStream, X509Certificate2 certificate, RecordingTransferEvents events) : IAsyncDisposable
     {
+        public RecordingTransferEvents Events => events;
+
         public static async Task<AlertScenario> ConnectAsync(IConnection transport, bool peerVerified)
         {
             using var key = RSA.Create(2048);
@@ -280,14 +284,16 @@ public sealed class FitnessStd253Tests
             await sslStream.AuthenticateAsClientAsync(new SslClientAuthenticationOptions { TargetHost = "localhost" });
             await serverTask;
             alertStream.FailReads = true;
+            var events = new RecordingTransferEvents();
             var connection = new SslStreamConnection(sslStream, new ConnectionStream(transport), transport, null, string.Empty, matchesOpenSslBuild: false)
             {
+                TicketEvents = events,
                 MatchesSchannelBuild = true,
                 ServerRequestedClientCertificate = static () => true,
                 PeerVerified = peerVerified,
                 Clock = new ManualTimeProvider(),
             };
-            return new AlertScenario(connection, serverStream, certificate);
+            return new AlertScenario(connection, serverStream, certificate, events);
         }
 
         public Task<int> ReadAsync() => connection.ReadAsync(new byte[16], CancellationToken.None).AsTask();

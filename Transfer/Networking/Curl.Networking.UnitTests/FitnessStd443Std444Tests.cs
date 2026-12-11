@@ -28,6 +28,7 @@ public sealed class FitnessStd443Std444Tests
         var reported = TlsFailureEcho.Report(events, matchesSchannelBuild: true, failure);
 
         Assert.AreSame(failure, reported);
+        Assert.IsFalse(reported.IsErrorMessageEchoed);
         Assert.AreEqual(0, events.Info.Count);
     }
 

@@ -285,7 +285,7 @@ internal sealed class Pop3Session(
             .ConfigureAwait(false);
         if (secured.Connection is not { } connection)
         {
-            return TransferResult.Failure(secured.ExitCode, secured.ErrorMessage!);
+            return TransferResult.Failure(secured.ExitCode, secured.ErrorMessage!) with { IsErrorMessageEchoed = secured.IsErrorMessageEchoed };
         }
 
         if (opened is not null)

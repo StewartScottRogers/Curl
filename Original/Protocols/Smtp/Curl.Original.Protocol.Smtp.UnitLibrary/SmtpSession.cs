@@ -326,7 +326,7 @@ internal sealed class SmtpSession(
         {
             return TransferResult.Failure(secured.ExitCode, secured.ErrorMessage!)
                 with
-            { Report = new TransferReport { ResponseCode = StartTlsAccepted } };
+            { Report = new TransferReport { ResponseCode = StartTlsAccepted }, IsErrorMessageEchoed = secured.IsErrorMessageEchoed };
         }
 
         if (opened is not null)

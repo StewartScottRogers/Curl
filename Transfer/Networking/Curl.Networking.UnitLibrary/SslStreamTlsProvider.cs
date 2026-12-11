@@ -486,18 +486,17 @@ public sealed class SslStreamTlsProvider : IHandshakeReportingTlsProvider, ITlsP
         var (cipherSuitesPolicy, cipherFailure) = CreateCipherSuitesPolicy();
         if (cipherFailure is not null)
         {
-            ReportTlsSetupFailure(events, cipherFailure.ExitCode, isProxy, _matchesSchannelBuild);
+            ReportTrustBeforeCipherListFailure(events, _options, targetHost, _matchesSchannelBuild);
             await plaintext.DisposeAsync().ConfigureAwait(false);
-            return cipherFailure;
+            return FailSetup(events, cipherFailure, offeredApplicationProtocols, isProxy, _matchesSchannelBuild);
         }
 
         var (clientCertificates, clientCertificateFailure) = LoadClientCertificates();
         if (clientCertificateFailure is not null)
         {
             ReportTrustBeforeClientCertificateFailure(events, _options, targetHost, _matchesSchannelBuild);
-            ReportTlsSetupFailure(events, clientCertificateFailure.ExitCode, isProxy, _matchesSchannelBuild);
             await plaintext.DisposeAsync().ConfigureAwait(false);
-            return clientCertificateFailure;
+            return FailSetup(events, clientCertificateFailure, offeredApplicationProtocols, isProxy, _matchesSchannelBuild);
         }
 
         X509Certificate2? offeredCertificate = null;
@@ -514,8 +513,7 @@ public sealed class SslStreamTlsProvider : IHandshakeReportingTlsProvider, ITlsP
             DisposeAll(clientCertificates);
             await plaintext.DisposeAsync().ConfigureAwait(false);
             var (exitCode, message) = verification.TrustAnchorsUnusable(exception);
-            ReportTlsSetupFailure(events, exitCode, isProxy, _matchesSchannelBuild);
-            return ConnectResult.Failed(exitCode, message);
+            return FailSetup(events, ConnectResult.Failed(exitCode, message), offeredApplicationProtocols, isProxy, _matchesSchannelBuild);
         }
 
         (CurlExitCode ExitCode, string Message)? verificationFailure = null;
@@ -1062,6 +1060,33 @@ public sealed class SslStreamTlsProvider : IHandshakeReportingTlsProvider, ITlsP
         }
     }
 
+    /// <summary>
+    /// Reports a TLS setup step that failed before the handshake started: the OpenSSL build's verify result, or the
+    /// Schannel build's <c>failf</c> echo of the message, which after a <c>--cacert</c> file that cannot be read
+    /// follows the ALPN offer (STD-441, measured with curl 8.23.0).
+    /// </summary>
+    /// <param name="events">Where the lines go.</param>
+    /// <param name="failure">The failed setup's result.</param>
+    /// <param name="offeredApplicationProtocols">The protocols the handshake would have offered through ALPN.</param>
+    /// <param name="isProxy">Whether the handshake is with an HTTPS proxy.</param>
+    /// <param name="matchesSchannelBuild">Whether the Schannel build is reproduced.</param>
+    /// <returns><paramref name="failure" />, marked as echoed when the message was written.</returns>
+    internal static ConnectResult FailSetup(
+        ITransferEvents events,
+        ConnectResult failure,
+        IReadOnlyList<string> offeredApplicationProtocols,
+        bool isProxy,
+        bool matchesSchannelBuild)
+    {
+        ReportTlsSetupFailure(events, failure.ExitCode, isProxy, matchesSchannelBuild);
+        if (matchesSchannelBuild && failure.ExitCode == CurlExitCode.SslCacertBadfile)
+        {
+            events.ReportTlsHandshake(Unnegotiated(offeredApplicationProtocols) with { Failed = true });
+        }
+
+        return TlsFailureEcho.ReportSetupFailure(events, matchesSchannelBuild, failure);
+    }
+
     // The exits a TLS setup step fails with before the handshake starts.
     private static bool IsTlsSetupFailure(CurlExitCode exitCode) =>
         exitCode is CurlExitCode.SslCrlBadfile or CurlExitCode.SslCacertBadfile or CurlExitCode.SslCipher or CurlExitCode.SslCertProblem or CurlExitCode.BadFunctionArgument;
@@ -1083,6 +1108,23 @@ public sealed class SslStreamTlsProvider : IHandshakeReportingTlsProvider, ITlsP
         if (matchesSchannelBuild)
         {
             events.ReportTlsTrust(DescribeTrust(options, targetHost) with { TargetsIpAddress = false });
+        }
+    }
+
+    /// <summary>
+    /// Reports, in the Schannel build only, the trust curl writes before a <c>--ciphers</c> list it refuses: the
+    /// automatic-client-certificate line alone, for the less-secure-TLS warning follows a list that was accepted
+    /// (STD-441, measured with curl 8.23.0).
+    /// </summary>
+    /// <param name="events">Where the trust is reported.</param>
+    /// <param name="options">The handshake's settings.</param>
+    /// <param name="targetHost">The host the handshake connects to.</param>
+    /// <param name="matchesSchannelBuild">Whether the Schannel build is reproduced.</param>
+    internal static void ReportTrustBeforeCipherListFailure(ITransferEvents events, TlsClientOptions options, string targetHost, bool matchesSchannelBuild)
+    {
+        if (matchesSchannelBuild)
+        {
+            events.ReportTlsTrust(DescribeTrust(options, targetHost) with { TargetsIpAddress = false, HasCipherList = false });
         }
     }
 

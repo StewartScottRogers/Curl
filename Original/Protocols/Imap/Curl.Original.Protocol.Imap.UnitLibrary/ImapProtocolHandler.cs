@@ -332,7 +332,7 @@ public sealed class ImapProtocolHandler : IProtocolHandler
     /// </summary>
     private static void ReportConnectionEnd(ITransferEvents events, TransferResult result, ImapSessionPhase phase, ConnectTarget target, long connectionNumber)
     {
-        if (result.ExitCode != CurlExitCode.Ok && ImapSessionMessages.IsWrittenByVerbose(result.ErrorMessage!))
+        if (result.ExitCode != CurlExitCode.Ok && !result.IsErrorMessageEchoed && ImapSessionMessages.IsWrittenByVerbose(result.ErrorMessage!))
         {
             events.ReportInfo(result.ErrorMessage!);
         }
