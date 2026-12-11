@@ -1,5 +1,5 @@
 ---
-id: BL-6720
+id: BL-6723
 title: Fix CI failure: bring five WebTransport, OAuth2 and Http members back inside the quality gates
 priority: High
 assignee: Claude
@@ -10,7 +10,7 @@ requirement: none
 created: 2026-12-11
 completed: 2026-12-11
 ---
-# BL-6720 — Fix CI failure: bring five WebTransport, OAuth2 and Http members back inside the quality gates
+# BL-6723 — Fix CI failure: bring five WebTransport, OAuth2 and Http members back inside the quality gates
 
 ## Goal
 
