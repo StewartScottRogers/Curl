@@ -32,6 +32,7 @@ internal static class Amqp0MethodReader
         [(60, 71)] = Amqp0BasicGetOk.ReadArguments,
         [(60, 72)] = Amqp0BasicGetEmpty.ReadArguments,
         [(60, 80)] = Amqp0BasicAck.ReadArguments,
+        [(60, 90)] = Amqp0BasicReject.ReadArguments,
         [(60, 120)] = Amqp0BasicNack.ReadArguments,
         [(85, 10)] = Amqp0ConfirmSelect.ReadArguments,
         [(85, 11)] = _ => new Amqp0ConfirmSelectOk(),

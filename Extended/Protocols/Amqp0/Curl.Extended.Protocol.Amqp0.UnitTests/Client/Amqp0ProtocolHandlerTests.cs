@@ -28,7 +28,7 @@ public sealed class Amqp0ProtocolHandlerTests
         Assert.AreEqual(CurlExitCode.Ok, result.ExitCode);
         Assert.AreEqual(6000L, result.BytesTransferred);
         CollectionAssert.AreEqual(body, output.ToArray());
-        Assert.HasCount(9, connection.Writes);
+        Assert.HasCount(10, connection.Writes);
         CollectionAssert.AreEqual("AMQP\0\0\u0009\u0001"u8.ToArray(), connection.Writes[0]);
         var startOk = (Amqp0ConnectionStartOk)Method(connection.Writes[1]);
         Assert.AreEqual("PLAIN", startOk.Mechanism);
@@ -42,9 +42,10 @@ public sealed class Amqp0ProtocolHandlerTests
         Assert.AreEqual("q", declare.Queue);
         Assert.IsTrue(declare.Passive);
         Assert.IsFalse(declare.Durable);
-        Assert.AreEqual(new Amqp0BasicGet("q", NoAck: true), Method(connection.Writes[6], 1));
-        Assert.AreEqual(new Amqp0ChannelClose(200, "Goodbye", 0, 0), Method(connection.Writes[7], 1));
-        Assert.AreEqual(new Amqp0ConnectionClose(200, "Goodbye", 0, 0), Method(connection.Writes[8]));
+        Assert.AreEqual(new Amqp0BasicGet("q", NoAck: false), Method(connection.Writes[6], 1));
+        Assert.AreEqual(new Amqp0BasicAck(1, Multiple: false), Method(connection.Writes[7], 1));
+        Assert.AreEqual(new Amqp0ChannelClose(200, "Goodbye", 0, 0), Method(connection.Writes[8], 1));
+        Assert.AreEqual(new Amqp0ConnectionClose(200, "Goodbye", 0, 0), Method(connection.Writes[9]));
         Assert.IsTrue(connection.IsDisposed);
     }
 
@@ -326,6 +327,20 @@ public sealed class Amqp0ProtocolHandlerTests
 
         Assert.AreEqual(CurlExitCode.WriteError, result.ExitCode);
         Assert.AreEqual("Failure writing output to destination, passed 3 returned 0", result.ErrorMessage);
+    }
+
+    [TestMethod]
+    public async Task ExecuteAsync_OutputUnwritable_RejectsTheDeliveryWithRequeueSoTheMessageIsNotLost_Ext204()
+    {
+        ScriptedAmqp0Connection connection = new(
+            [.. Handshake(0, 0), .. Frame(new Amqp0BasicGetOk(9, false, string.Empty, "q", 0), 1),
+             .. Amqp0Content.ToFrames(1, 60, Amqp0BasicProperties.None, "abc"u8.ToArray(), 0).SelectMany(frame => frame.ToBytes())]);
+
+        _ = await ExecuteAsync(connection, "amqp://broker/v/q", new UnwritableOutputStream());
+
+        Assert.AreEqual(new Amqp0BasicGet("q", NoAck: false), Method(connection.Writes[6], 1));
+        Assert.AreEqual(new Amqp0BasicReject(9, Requeue: true), Method(connection.Writes[7], 1));
+        Assert.IsFalse(connection.Writes.Any(write => write.Length > 8 && write[0] == 1 && Amqp0MethodReader.Read(Frames(write)[0]) is Amqp0BasicAck));
     }
 
     [TestMethod]

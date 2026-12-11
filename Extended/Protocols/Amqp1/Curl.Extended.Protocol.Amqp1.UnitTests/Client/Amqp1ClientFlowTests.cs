@@ -278,6 +278,19 @@ public sealed class Amqp1ClientFlowTests
     }
 
     [TestMethod]
+    public async Task RunAsync_OutputFails_SettlesTheDeliveryReleasedSoTheMessageIsNotConsumed_Ext204()
+    {
+        ScriptedAmqp1Connection connection = new([.. Authenticated, .. Opened(false), .. Transfer(DataMessage("abc"))]);
+
+        var failure = await RunAsync(connection, new FailingStream());
+
+        Assert.AreEqual(CurlExitCode.WriteError, failure!.ExitCode);
+        var disposition = Written(connection).Single(frame => frame.Performative?.Type == Amqp1CompositeType.Disposition).Performative!;
+        Assert.IsTrue((bool)disposition["settled"]!);
+        Assert.AreEqual(Amqp1CompositeType.Released, Amqp1Composite.Read(disposition["state"]).Type);
+    }
+
+    [TestMethod]
     public void OutputBytesOf_EachValueKind_WritesItsText()
     {
         Assert.AreEqual("ab", Text(new byte[] { (byte)'a', (byte)'b' }));

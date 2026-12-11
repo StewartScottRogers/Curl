@@ -102,7 +102,7 @@ public sealed class Amqp0MessagingTests
     [SpecRequirement("Amqp0:AMQP091-1.8.3.11-1")]
     [SpecRequirement("Amqp0:AMQP091-4.2.6.1-2")]
     [SpecRequirement("Amqp0:AMQP091-4.2.6.2-3")]
-    public async Task Get_GetOkWithAMessageInSeveralFrames_WritesTheBodyAndSendsNoAck()
+    public async Task Get_GetOkWithAMessageInSeveralFrames_WritesTheBodyThenAcknowledgesIt_Ext204()
     {
         string body = new('m', 9000);
         Amqp0ReferenceBroker broker = Broker(Amqp0MethodTable.Standard.WithGetOk(Encoding.ASCII.GetBytes(body), 4000));
@@ -112,9 +112,9 @@ public sealed class Amqp0MessagingTests
         Amqp0ArgumentReader get = broker.ClientMethod(60, 70).Arguments();
         Assert.AreEqual(0, get.Short());
         Assert.AreEqual("q", get.ShortString());
-        Assert.AreEqual(1, get.Octet());
-        Assert.IsFalse(broker.ClientMethods.Contains("60.80"));
-        CollectionAssert.AreEqual(new[] { "60.70", "20.40", "10.50" }, broker.ClientMethods.Skip(5).ToArray());
+        Assert.AreEqual(0, get.Octet());
+        Assert.IsTrue(broker.ClientMethods.Contains("60.80"));
+        CollectionAssert.AreEqual(new[] { "60.70", "60.80", "20.40", "10.50" }, broker.ClientMethods.Skip(5).ToArray());
     }
 
     [TestMethod]
