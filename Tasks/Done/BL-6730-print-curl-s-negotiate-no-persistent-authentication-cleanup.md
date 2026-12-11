@@ -5,10 +5,10 @@ priority: Low
 assignee: Claude
 pipeline: feature
 depends-on: []
-touches: [Protocols/Abstractions/Curl.Protocol.Abstractions.UnitLibrary/IConnection.cs, Protocols/Abstractions/Curl.Protocol.Abstractions.UnitLibrary/HttpNegotiateConnectionState.cs, Protocols/Abstractions/Curl.Protocol.Abstractions.UnitTests/HttpNegotiateConnectionStateTests.cs, Transfer/Networking/Curl.Networking.UnitLibrary/PooledConnection.cs, Transfer/Networking/Curl.Networking.UnitLibrary/PoolEntry.cs, Transfer/Networking/Curl.Networking.UnitTests/PooledConnectionNegotiateStateTests.cs, Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary/HttpProtocolHandler.NegotiatePersistence.cs, Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary/HttpProtocolHandler.ResponseExchange.cs, Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary/HttpProtocolHandler.ExchangeSetup.cs, Original/Protocols/Http/Curl.Original.Protocol.Http.UnitTests/HttpProtocolHandlerTests.NegotiatePersistence.cs, Documentation/Planning/Decisions]
+touches: [Protocols/Abstractions/Curl.Protocol.Abstractions.UnitLibrary/IConnection.cs, Protocols/Abstractions/Curl.Protocol.Abstractions.UnitLibrary/HttpNegotiateConnectionState.cs, Protocols/Abstractions/Curl.Protocol.Abstractions.UnitLibrary/HttpNegotiateStage.cs, Protocols/Abstractions/Curl.Protocol.Abstractions.UnitTests/HttpNegotiateConnectionStateTests.cs, Protocols/Abstractions/Curl.Protocol.Abstractions.UnitTests/IConnectionTests.cs, Transfer/Networking/Curl.Networking.UnitLibrary/PooledConnection.cs, Transfer/Networking/Curl.Networking.UnitLibrary/PoolEntry.cs, Transfer/Networking/Curl.Networking.UnitTests/PooledConnectionNegotiateStateTests.cs, Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary/HttpProtocolHandler.NegotiatePersistence.cs, Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary/HttpProtocolHandler.ResponseExchange.cs, Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary/HttpProtocolHandler.ExchangeSetup.cs, Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary/HttpProtocolHandler.AuthReports.cs, Original/Protocols/Http/Curl.Original.Protocol.Http.UnitTests/HttpProtocolHandlerTests.NegotiatePersistence.cs, Documentation/Planning/Decisions]
 requirement: none
 created: 2026-12-11
-completed:
+completed: 2026-12-11
 ---
 # BL-6730 — Print curl's Negotiate 'no persistent authentication: cleanup existing context' line on a reused connection (STD-452 c)
 
@@ -64,15 +64,43 @@ pin each platform's answer.
 
 ## Acceptance criteria
 
-- [ ] Repro (c) on Linux prints `* Curl_output_negotiate, no persistent authentication: cleanup existing context` right after `* Reusing existing http: connection with host web.test.local`, as curl 8.23.0 does, and no such line on a new connection or on the first request.
-- [ ] A `Persistent-Auth: true` response header makes later requests on the connection send no Negotiate `Authorization`, and `Persistent-Auth:` prints curl's `Negotiate: noauthpersist -> N, header part: ...` line, or a note under Notes says why not, with what was measured.
-- [ ] A focused unit test in the HTTP library's own `.UnitTests` project pins the line (ADR-0482); it does not need `TestCategory=Integration`, and it is platform-neutral or pinned per platform with `[OSCondition]`.
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] Repro (c) on Linux prints `* Curl_output_negotiate, no persistent authentication: cleanup existing context` right after `* Reusing existing http: connection with host web.test.local`, as curl 8.23.0 does, and no such line on a new connection or on the first request.
+- [x] A `Persistent-Auth: true` response header makes later requests on the connection send no Negotiate `Authorization`, and `Persistent-Auth:` prints curl's `Negotiate: noauthpersist -> N, header part: ...` line, or a note under Notes says why not, with what was measured.
+- [x] A focused unit test in the HTTP library's own `.UnitTests` project pins the line (ADR-0482); it does not need `TestCategory=Integration`, and it is platform-neutral or pinned per platform with `[OSCondition]`.
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+- Design (ADR-1628): `IConnection.NegotiateState` (default null) holds curl's per-connection Negotiate stage and flags
+  (`HttpNegotiateConnectionState`, `HttpNegotiateStage` in Protocol.Abstractions); `PooledConnection` gives its
+  `PoolEntry`'s instance, so every lease of a connection shares it and a new connection starts at None. The HTTP
+  handler (`HttpProtocolHandler.NegotiatePersistence.cs`) moves it for the origin as `Curl_output_negotiate`,
+  `Curl_input_negotiate`, `http_check_auth_closure` and the `Persistent-Auth:` header do in curl 8.23.0's source.
+  Platform-neutral; Windows output is unchanged where measurable (System32 curl 8.23.0 makes no token for a loopback
+  stand-in, `SEC_E_NO_CREDENTIALS`, and prints no cleanup line across a reused 301; Curl the same).
+- Measured on Linux in Docker (network with `curlreview/krb5-kdc:1`, `curlreview/apache-gssapi:1`, `kinit test`):
+  curl 8.23.0 (`i81b4u/byo-curl:8.23.0-2026120101`) and a linux-x64 publish of this branch (run in the apache-gssapi
+  image) print the same filtered `-v` (`*` lines, GET, Authorization, status and auth headers) for repro (c) `-L
+  http://web.test.local/negotiate` and for two URLs on one connection: the cleanup line right after `Reusing existing
+  http: connection with host web.test.local`, none on the first request.
+- `Persistent-Auth`: implemented from curl's source (`lib/http.c` 3528-3541: `noauthpersist` = value starts with
+  `false`, line `Negotiate: noauthpersist -> N, header part: <value>` before the header) and pinned by unit tests
+  (true: next request sends no `Authorization`; False: next request cleans up). Not measured against a live server:
+  Apache `mod_auth_gssapi` never sends the header, and no IIS is reachable here.
+- Also from the source, pinned: after a challenge token was answered (multi-leg) the next request sends no
+  `Authorization`; a bare `Negotiate` 401 after a success writes `Negotiate auth restarted`.
+- Gates (cobertura from each library's own fast tests; Measure-CodeQuality not run on Http by lane rule): every added
+  or changed member 100% line and branch. Complexity: PlanForNegotiateState 4, PlanForNegotiateRequest 4,
+  IsAuthenticated 4, CleansUpContext 2, NoteRequestsBefore 6, NoteTokenSent 4, CarriesNegotiateToken 2,
+  ReadNegotiateHeader 8, ReadPersistentAuth 2, ReadNegotiateChallenge 8, NoteNegotiateResponse 6,
+  ReportAuthorizationLines 8, ExchangeAsync MoveNext 8; Abstractions `Reset` 1, `IConnection.get_NegotiateState` 1;
+  Networking `PooledConnection.get_NegotiateState` 1.
+- Tests (fast): Http 3213 passed, Networking 5832, Protocol.Abstractions 1946, Curl.Console 3763, Conformance
+  Negotiate/GSS subset 20; all green. Builds of every changed project clean with `-warnaserror`.
 
 ## Log
 
 - 2026-12-11: Created.
 - 2026-12-11: Backlog -> Doing. Criteria at claim: 3bccd183 e061ebb4 7df04988 c271975f efc6e1b7.
+- 2026-12-11: Doing -> Done. Reused connections print curl's Negotiate cleanup line; Persistent-Auth and multi-leg persistence follow curl's source; measured on Linux against MIT KDC + Apache GSSAPI.
