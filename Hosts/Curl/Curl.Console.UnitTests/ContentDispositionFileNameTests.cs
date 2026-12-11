@@ -68,6 +68,26 @@ public sealed class ContentDispositionFileNameTests
     }
 
     [TestMethod]
+    [DataRow("attachment; filename=  sp.txt  \r\n", "sp.txt")]
+    [DataRow("attachment;filename= \"c.txt\"\r\n", "c.txt")]
+    [DataRow("inline; filename=  \"e f.txt\" ; x=1\r\n", "e f.txt")]
+    [DataRow("attachment; filename=\ttab.txt\r\n", "tab.txt")]
+    [DataRow("attachment; filename= x.txt ; y=1\r\n", "x.txt")]
+    [DataRow("attachment; filename=\" q.txt \"\r\n", " q.txt ")]
+    [DataRow("attachment; filename=   \r\n", "")]
+    public void Find_BlanksAroundTheValue_AreSkippedExceptInsideQuotes(string header, string expected)
+    {
+        string line = "Content-Disposition: " + header;
+        Diagnostics.Arrange("header line", Escaped(line));
+
+        string? name = Find(line);
+
+        Diagnostics.Act("file name", name);
+        Diagnostics.Assert("file name", expected, name);
+        Assert.AreEqual(expected, name);
+    }
+
+    [TestMethod]
     public void Find_UnquotedNameWithBareLineFeed_StopsAtTheLineFeed()
     {
         string line = "Content-Disposition: attachment; filename=plain.txt\n";

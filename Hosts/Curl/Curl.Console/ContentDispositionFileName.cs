@@ -115,8 +115,11 @@ internal static class ContentDispositionFileName
     /// <returns>The name, or <see langword="null" /> when the value ends in <c>/</c> or <c>\</c>.</returns>
     private static string? ParseValue(ReadOnlySpan<byte> value, Encoding fileNameEncoding)
     {
+        value = value.TrimStart(" \t"u8);
         bool quoted = StartsWithQuote(value);
-        ReadOnlySpan<byte> name = quoted ? UpTo(value[1..], value[0]) : UpTo(value, (byte)';');
+        ReadOnlySpan<byte> name = quoted
+            ? UpTo(value[1..], value[0])
+            : UpTo(UpTo(UpTo(value, (byte)';'), (byte)'\r'), (byte)'\n').TrimEnd(" \t"u8);
         int slash = name.LastIndexOfAny((byte)'/', (byte)'\\');
         if (slash >= 0 && slash == name.Length - 1)
         {
