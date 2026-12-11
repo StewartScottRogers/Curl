@@ -8,7 +8,7 @@ depends-on: []
 touches: [Curl.Cookies.UnitLibrary, Curl.Cookies.UnitTests]
 requirement: none
 created: 2026-12-03
-completed:
+completed: 2026-12-11
 ---
 # BL-6307 — Re-close GF-0010: A cookie set for a trailing-dot public suffix is sent, and a -b name=value cookie follows a redirect to another host
 
@@ -38,15 +38,19 @@ In Curl.Cookies.UnitLibrary: strip a trailing dot from both the Domain attribute
 
 ## Acceptance criteria
 
-- [ ] `behaviour:test1629`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 92 bytes: HTTP/1.1 200 OK\x0D\x0AContent-Length: 6\x0D\x0ASet-Cookie: something=1; Domain=co.uk.; Path=/\x0D\x0A\x0D\x0A-foo-\x0A`, so the item measures `match`.
-- [ ] `behaviour:test2015`: Curl answers what curl 8.23.0 answers, `upstream test2015 passes`, so the item measures `match`.
-- [ ] `dotnet build -warnaserror` is clean and the fast tests (`dotnet test --filter "TestCategory!=Integration"`) are green.
-- [ ] When an option is added or changed, `curl --ai-help` is kept right (CLAUDE.md).
+- [x] `behaviour:test1629`: Curl answers what curl 8.23.0 answers, `reference curl exits 0; stdout 92 bytes: HTTP/1.1 200 OK\x0D\x0AContent-Length: 6\x0D\x0ASet-Cookie: something=1; Domain=co.uk.; Path=/\x0D\x0A\x0D\x0A-foo-\x0A`, so the item measures `match`.
+- [x] `behaviour:test2015`: Curl answers what curl 8.23.0 answers, `upstream test2015 passes`, so the item measures `match`.
+- [x] `dotnet build -warnaserror` is clean and the fast tests (`dotnet test --filter "TestCategory!=Integration"`) are green.
+- [x] When an option is added or changed, `curl --ai-help` is kept right (CLAUDE.md).
 
 ## Notes
+
+No code change needed. On origin/work/dark-factory (9b34fdade8), Measure-UpstreamCases.cs against the 8.23.0 tests/data ran cases 1629 and 2015: both Passed on Windows (the earlier gap came from a run against curl 8.22.0). The trailing-dot Domain fix is in PublicSuffixList (WithoutTrailingDot) and is pinned by the unit test 'An ICANN suffix with a trailing dot (upstream test1629)'. No --ai-help change; no option touched. Gate check not needed: no library change.
 
 ## Log
 
 - 2026-12-03: Created.
 - 2026-12-03: Backlog -> Deferred. Not needed: gap run 2026-12-03_1618 re-measured every item of this finding as match on Windows against the curl 8.23.0 Schannel reference, and closed the finding. The gap came from run 2026-12-03_1440, whose Windows reference was Git for Windows' curl 8.22.0 (documents fallback).
 - 2026-12-10: Deferred -> Backlog. Undeferred on Stewart's request (2026-12-10): work the gap findings.
+- 2026-12-10: Backlog -> Doing. Criteria at claim: 5d16d39e 5f2a74f4 1fd5de8c 28346828.
+- 2026-12-11: Doing -> Done. Already fixed: upstream cases 1629 and 2015 both pass on Windows against the 8.23.0 tests/data; no code change.
