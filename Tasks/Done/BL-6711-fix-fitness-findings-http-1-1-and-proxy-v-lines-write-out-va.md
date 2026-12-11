@@ -8,7 +8,7 @@ depends-on: []
 touches: [Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary/HttpTransferException.cs, Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary/HttpResponseHeadReader.cs, Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary/HttpResponseHeadBuilder.cs, Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary/HttpStatusLine.cs, CommandLine/Output/Curl.Output.UnitLibrary/WriteOutTransferInfo.cs, Transfer/Networking/Curl.Networking.UnitLibrary/HttpProxyTunnel.cs, Transfer/Networking/Curl.Networking.UnitLibrary/TcpConnector.ProxyTunnelFailure.cs, Transfer/Networking/Curl.Networking.UnitLibrary/TcpConnector.TlsHandshake.cs, Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary/HttpProtocolHandler.FirstAuthorization.cs, Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary/HttpProtocolHandler.AuthorizationRetry.cs]
 requirement: none
 created: 2026-12-10
-completed:
+completed: 2026-12-11
 ---
 # BL-6711 â€” Fix fitness findings: HTTP/1.1 and proxy -v lines, write-out values and proxy auth on redirects differ from curl (STD-453 to 458)
 
@@ -98,19 +98,32 @@ The `touches` above are the review's "Likely location" files (checked to exist);
 
 ## Acceptance criteria
 
-- [ ] STD-453's acceptance check holds on the platforms it names.
-- [ ] STD-454's acceptance check holds on the platforms it names.
-- [ ] STD-455's acceptance check holds on the platforms it names.
-- [ ] STD-456's acceptance check holds on the platforms it names.
-- [ ] STD-457's acceptance check holds on the platforms it names.
-- [ ] STD-458's acceptance check holds on the platforms it names.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482); it must not need `TestCategory=Integration`.
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] STD-453's acceptance check holds on the platforms it names.
+- [x] STD-454's acceptance check holds on the platforms it names.
+- [x] STD-455's acceptance check holds on the platforms it names.
+- [x] STD-456's acceptance check holds on the platforms it names.
+- [x] STD-457's acceptance check holds on the platforms it names.
+- [x] STD-458's acceptance check holds on the platforms it names.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482); it must not need `TestCategory=Integration`.
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+Measured with the repository's own build (curl.exe from Hosts/Curl/Curl.Console) against loopback mocks written as C# file-based apps (a CONNECT proxy for STD-455/456/457, a raw-reply server for STD-453/454, a Digest forward proxy for STD-458); no curl 8.23.0 re-measurement was possible here, so the expected values are the findings' own.
+
+- STD-453: new `HttpTransferException.Failf` writes the failure text as a `-v` line; used for Header without colon, NUL byte, Multiple Location headers, Too large response headers, Invalid Content-Length, Unsupported HTTP/1 subversion / response code / version, Unrecognized content encoding and the five-content-encodings limit. A folded or colon-less chunked trailer adds `Malformed encoding found in chunked-encoding` after it. Real run: every case a to f, h, i, j prints the line just before `closing connection #0`; g is covered by a unit test only (the mock's 306 headers stayed under the limit).
+- STD-454: `HttpResponseHeadReader` now writes `HTTP 1.0, assume close after body` whenever the parsed status line is HTTP/1.0 (an HTTP/2.0 line is assumed HTTP/1.0).
+- STD-455: `RedirectFollower` no longer keeps the followed response's code for a hop that failed in its tunnel's CONNECT (new `TransferReport.FailedInTunnelConnect`, set by the HTTP handler), `ConnectionEndPointRecorder.WithEarlierHop` leaves a hop that reached the proxy alone, and a hop with no CONNECT reply keeps the earlier hop's status whether or not it reused the tunnel (this reverses STD-393's unmeasured claim that a new connection reports none; Std393Tests updated). The four repros print [000 407 2 1 7], [000 403 2 1 7], [000 200 2 1 8], [200 200 2 1 0].
+- STD-456: `ConnectTunnelVerboseLines.UnfoldedHead` joins folded CONNECT reply lines for the header output and `%{size_header}` (the UDP tunnel path is left as it was).
+- STD-457: a refused or invalid CONNECT reply now carries the proxy's end points and the TCP-connected flag; the repro prints [127.0.0.1 18455 127.0.0.1 407 1 7] (and garbage: 000 8).
+- STD-458: `HttpRequestOptions.KeptProxyDigestAuthorization` and `TransferReport.ProxyDigestAuthorizationSent` carry the proxy Digest answer across the redirect chain, counted on by `RepeatAuthorization`; `--proxy-digest -L` and `--proxy-anyauth -L` against the mock draw one 407 and then 3 authenticated hops (squid/gost not available here).
+
+Gates: ran Http, Networking, Engine, Core, Protocol.Abstractions and Console fast tests (all green; Http 3192 passed, Networking 5784, Engine 3485, Core 2137, Console 3763). Coverage read from cobertura for the files I changed: no uncovered line or branch in the Networking, Engine and Core files; Http has none except `HttpProtocolHandler.ExchangeSetup.cs` line 145 (the untouched `DefersFrom` lambda, hits=0 before this task). Changed members' complexity at most 8 (FailedConnectReport 8, KeepLocation 8); library maximum 10. Measure-CodeQuality.ps1 was not run on Http or Networking, per the lane rules, so CRAP was not computed (with full coverage it equals the complexity).
 
 ## Log
 
 - 2026-12-10: Created.
+- 2026-12-11: Backlog -> Doing. Criteria at claim: 14cff3d7 a71cc4c6 31745b4e a0d130b3 8212588a 096f9737 7a2e9792 06ae493a c271975f efc6e1b7.
+- 2026-12-11: Doing -> Done. All six findings fixed with unit tests; reproduced and verified against loopback mocks.
