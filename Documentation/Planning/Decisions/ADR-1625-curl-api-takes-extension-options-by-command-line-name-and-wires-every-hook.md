@@ -52,7 +52,11 @@ its values merge with `ExtensionOptions`, the latter winning a name both set.
 - Every extension option works from C# the day its extension registers it; nothing in `Curl.Api` changes per extension.
 - A name is a string, so a typo is found when the request is sent, not by the compiler; the refusal names it as the tool
   does.
-- The hooks see the request's TLS trust settings but not yet its `--resolve`/`--connect-to` entries, client certificates
-  or SSH host key settings, and the engine applies a resolver hook and a connection hook's datagram connector to the
-  handlers only, not to the TCP connector's own look-ups or the QUIC dialer as the tool's network composition does
-  (ADR-1012, BL-4318). BL-6726 closes those.
+- The hooks see what the tool's hooks see (BL-6726): `ExtensionHookActivation.ValuesOf` gives the request's TLS trust
+  settings, its `--resolve`/`--connect-to` entries (`CurlNetworkOptions.Resolve`/`ConnectTo`), client certificates
+  (`CurlTlsOptions.Origin`/`Proxy` certificate, type and key) and SSH trust (`CurlSshOptions.KnownHostsFile`,
+  `HostPublicKeySha256`), as `CurlComposition.ExtensionOptionValuesOf` does. The engine asks for a transfer's hooks
+  before it builds the transports, lending them a `LateBoundConnector` bound to the pooling connector once it exists, so
+  a resolver hook answers the TCP and UDP connectors' own look-ups (beneath `CURLOPT_RESOLVER_START_FUNCTION`) and QUIC
+  opens its channels through a connection hook's datagram connector, as the tool's network composition does (ADR-1012,
+  BL-4318). A `CURLOPT_CONNECT_ONLY` perform's own transports stay curl's.

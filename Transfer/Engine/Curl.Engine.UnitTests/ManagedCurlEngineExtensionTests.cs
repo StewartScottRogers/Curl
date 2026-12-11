@@ -154,7 +154,7 @@ public sealed class ManagedCurlEngineExtensionTests
         Assert.IsGreaterThan(0, handlerHooks);
         Assert.AreEqual(1, connectors);
         Assert.IsNotNull(tlsGivenToConnectionHook);
-        Assert.AreEqual(1, datagramConnectors);
+        Assert.AreEqual(2, datagramConnectors, "once for the QUIC dialer's transports, once for the handlers (BL-6726)");
         Assert.AreEqual(1, certificateConnectors);
         Assert.IsNotNull(services);
         Assert.AreSame(hookResolver, services.DnsResolver);
