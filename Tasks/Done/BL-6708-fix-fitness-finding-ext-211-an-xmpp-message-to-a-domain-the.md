@@ -45,10 +45,10 @@ The `touches` above are the review's "Likely location" files (checked to exist);
 
 ## Notes
 
-A message to another server's user now waits 3 s (TimeProvider) for a bounce before closing the stream; remote-server-not-found fails with exit 8 (ADR-1612). Local recipients and disco do not wait. Delivery is still unconfirmed on success. Xmpp UnitTests 99 pass, Conformance.Extended pass, library gates 100/100.
+A message to another server's user now waits 3 s (TimeProvider) for a bounce before closing the stream; remote-server-not-found fails with exit 8 (ADR-1616). Local recipients and disco do not wait. Delivery is still unconfirmed on success. Xmpp UnitTests 99 pass, Conformance.Extended pass, library gates 100/100.
 
 ## Log
 
 - 2026-12-10: Created.
 - 2026-12-10: Backlog -> Doing. Criteria at claim: 690bfec8 7a2e9792 06ae493a c271975f efc6e1b7.
-- 2026-12-10: Doing -> Done. Remote-bound xmpp messages wait 3 s for the bounce; ADR-1612.
+- 2026-12-10: Doing -> Done. Remote-bound xmpp messages wait 3 s for the bounce; ADR-1616.

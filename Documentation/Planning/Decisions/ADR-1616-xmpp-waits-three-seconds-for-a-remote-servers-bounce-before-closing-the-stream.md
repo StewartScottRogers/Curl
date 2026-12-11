@@ -1,4 +1,4 @@
-# ADR-1612 — An xmpp message to another server's user waits three seconds for that server's bounce before the stream closes
+# ADR-1616 — An xmpp message to another server's user waits three seconds for that server's bounce before the stream closes
 
 - Status: Accepted
 - Date: 2026-12-10

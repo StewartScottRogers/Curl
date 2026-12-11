@@ -7,7 +7,7 @@ namespace Curl.Extended.Protocol.Xmpp.Client;
 
 /// <summary>
 /// Checks that a message to a user of another server waits a bounded time for that server's bounce before the stream
-/// closes (RFC 6120, 8.3.3.8 and 10.3), so a failed delivery is not reported as sent (BL-6708, ADR-1612).
+/// closes (RFC 6120, 8.3.3.8 and 10.3), so a failed delivery is not reported as sent (BL-6708, ADR-1616).
 /// </summary>
 [TestClass]
 public sealed class XmppBounceTests

@@ -25,7 +25,7 @@ internal sealed class XmppClientFlow(IConnection connection, ITlsProvider tlsPro
     /// <summary>The closing tag of the client's stream.</summary>
     internal const string StreamClose = "</stream:stream>";
 
-    /// <summary>How long a message to another server's user waits for that server's bounce before the stream closes (ADR-1612).</summary>
+    /// <summary>How long a message to another server's user waits for that server's bounce before the stream closes (ADR-1616).</summary>
     internal static readonly TimeSpan BounceWindow = TimeSpan.FromSeconds(3);
 
     private static readonly XmlWriterSettings LineEndPreservingXmlSettings = new() { OmitXmlDeclaration = true, NewLineHandling = NewLineHandling.Entitize };
