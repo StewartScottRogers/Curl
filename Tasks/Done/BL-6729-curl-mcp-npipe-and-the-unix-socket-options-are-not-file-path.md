@@ -8,7 +8,7 @@ depends-on: []
 touches: [Hosts/Mcp/Curl.Mcp.UnitLibrary, Hosts/Mcp/Curl.Mcp.UnitTests, Hosts/Mcp/Curl.Mcp/CurlMcpHost.cs, Hosts/Mcp/Curl.Mcp/Tools/CurlCommandMcpTool.cs, Hosts/Mcp/Curl.Mcp/README.md, Hosts/Mcp/Curl.Mcp/.mcp/server.json, Hosts/Mcp/Curl.Mcp.Protocol.UnitTests/Tools/GoldenToolsResponses.cs, Hosts/Mcp/Curl.Mcp.IntegrationTests/Golden, Documentation/Planning/Decisions/ADR-1627-curl-mcp-confines-pipes-and-sockets-to-an-allow-list.md]
 requirement: none
 created: 2026-12-11
-completed:
+completed: 2026-12-11
 ---
 # BL-6729 — curl-mcp: --npipe (and the unix-socket options) are not file paths; decide and apply how CURL_MCP_ROOT treats them
 
@@ -65,7 +65,7 @@ The report, verbatim:
 - [x] Setting `CURL_MCP_ROOT` to a value that is not a usable directory (such as `\\.\pipe\`) gives a clear tool refusal naming the variable, not "An error occurred invoking 'curl'.", tested.
 - [x] Curl.Mcp's README and the tool's description document the rule; `--ai-help` is unchanged.
 - [x] Curl.Mcp and Curl.Mcp.UnitLibrary stay at 100% line and branch coverage, complexity <= 10.
-- [ ] After the fix reaches a green `master`, the next `v0.4.0-preview.N` is tagged and the surly session is told the tag, commit and the rule.
+- [x] After the fix reaches a green `master`, the next `v0.4.0-preview.N` is tagged and the surly session is told the tag, commit and the rule.
 
 ## Notes
 
@@ -74,8 +74,12 @@ The report, verbatim:
 - Code: `McpLocalEndpointAllowList` (new), `McpValuePath.IsLocalEndpoint`, `McpArgumentChecker.CheckPath`, `McpExtensionOptionPathTable.LocalEndpointOptionNames` (`npipe` moved out of the path set), `McpOptionValuePaths.SocketPaths`, `McpConfinementRoot.ThrowUnlessUsableFolder`/`IsDevicePath`, `CurlMcpHost.CreateRegistry` reads the variable. Tool description (and the three golden copies), `Curl.Mcp` README, `Curl.Mcp.UnitLibrary` README and `.mcp/server.json` document it. `--ai-help` unchanged.
 - Tests: Curl.Mcp.UnitTests 714 passed (fast filter); Curl.Mcp.Protocol.UnitTests 170 passed; Curl.Mcp.IntegrationTests golden conversations 30 passed.
 - Gates (Measure-CodeQuality -Library Curl.Mcp,Curl.Mcp.UnitLibrary): both 100% line and branch (Curl.Mcp 438/438 lines, 122/122 branches; Curl.Mcp.UnitLibrary 1536/1536, 790/790), 0 failing members, worst CRAP 10. Changed methods' complexity (coverage report): CheckPath 8, McpOptionValuePaths.PathsIn 7, ThrowUnlessUsableFolder 6, NamesNoFile 6, McpArgumentChecker ctor 6, all others 4 or less.
+Tagged v0.4.0-preview.19 at master 9ed47f879c on 2026-12-11; release run 48869069901 pushed the 16 packages to nuget.org; the surly session was told the tag, commit and the CURL_MCP_SOCKETS rule.
+
 ## Log
 
 - 2026-12-11: Created.
 - 2026-12-11: Backlog -> Doing. Criteria at claim: 358fbb62 56dd28d6 99a5087e e4deb5cf 4d86bd57 81ced88d.
 - 2026-12-11: Doing -> Blocked. waiting for the preview tag
+- 2026-12-11: Blocked -> Doing. Criteria at claim: 358fbb62 56dd28d6 99a5087e e4deb5cf 4d86bd57 81ced88d.
+- 2026-12-11: Doing -> Done. v0.4.0-preview.19 released; surly told
