@@ -38,3 +38,4 @@ CI run 48665941158 (work/dark-factory, commit 84f22ff172, 2026-12-10) failed "Qu
 ## Log
 
 - 2026-12-10: Created.
+- 2026-12-10: Backlog -> Doing. Criteria at claim: d882e423 b78514e6 330152ad.
