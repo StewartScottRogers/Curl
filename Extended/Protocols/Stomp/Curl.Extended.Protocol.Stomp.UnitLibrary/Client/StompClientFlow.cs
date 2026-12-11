@@ -5,11 +5,11 @@ namespace Curl.Extended.Protocol.Stomp.Client;
 
 /// <summary>
 /// The STOMP 1.2 exchange over any byte transport (ADR-1059): <c>CONNECT</c> and <c>CONNECTED</c>, then with a body
-/// <c>SEND</c> (asking for a <c>RECEIPT</c>, so a message the broker refuses ends the transfer with exit 8) and a <c>DISCONNECT</c> whose <c>RECEIPT</c> confirms the server processed it, otherwise
+/// <c>SEND</c> (asking for a <c>RECEIPT</c>, so a message the broker refuses ends the transfer with exit 8, and one that answers nothing within five seconds with exit 28) and a <c>DISCONNECT</c> whose <c>RECEIPT</c> confirms the server processed it, otherwise
 /// <c>SUBSCRIBE</c> and each <c>MESSAGE</c> body written to the output until the server closes the connection.
 /// An <c>ERROR</c> frame answering CONNECT ends the transfer with exit 67 (ADR-1251); any other <c>ERROR</c> frame, or any frame the exchange does not expect, with exit 8.
 /// </summary>
-internal sealed class StompClientFlow(IConnection transport, Stream output, ITransferProgress progress, CancellationToken cancellationToken)
+internal sealed class StompClientFlow(IConnection transport, Stream output, ITransferProgress progress, TimeProvider timeProvider, CancellationToken cancellationToken)
 {
     /// <summary>The <c>id</c> of the one subscription the flow makes.</summary>
     internal const string SubscriptionIdentifier = "0";
@@ -19,6 +19,9 @@ internal sealed class StompClientFlow(IConnection transport, Stream output, ITra
 
     /// <summary>The <c>receipt</c> the flow asks for on <c>DISCONNECT</c>.</summary>
     internal const string DisconnectReceipt = "disconnect";
+
+    /// <summary>How long the flow waits for the broker's answer to <c>SEND</c>, whatever <c>-m</c> says (ADR-1606): a broker that refuses a message without a <c>RECEIPT</c> or an <c>ERROR</c> (RabbitMQ's <c>reject-publish</c>) would otherwise stall the transfer.</summary>
+    internal static readonly TimeSpan SendReceiptTimeout = TimeSpan.FromSeconds(5);
 
     private readonly StompFrameReader reader = new(transport, cancellationToken);
 
@@ -38,7 +41,7 @@ internal sealed class StompClientFlow(IConnection transport, Stream output, ITra
         if (body is { } data)
         {
             await SendAsync(SendFrame(destination, data, contentType)).ConfigureAwait(false);
-            await ReceiveReceiptAsync(SendReceipt).ConfigureAwait(false);
+            await ReceiveSendReceiptAsync().ConfigureAwait(false);
             await SendAsync(new StompFrame("DISCONNECT", [new("receipt", DisconnectReceipt)], [])).ConfigureAwait(false);
             await ReceiveReceiptAsync(DisconnectReceipt).ConfigureAwait(false);
             return;
@@ -89,6 +92,25 @@ internal sealed class StompClientFlow(IConnection transport, Stream output, ITra
         StompFrame frame = await ReadFrameAsync().ConfigureAwait(false)
             ?? throw new StompClientException(CurlExitCode.RecvError, StompClientMessages.Disconnected);
         return frame.Command == expectedCommand ? frame : throw Unexpected(frame, errorFrameExitCode);
+    }
+
+    private async ValueTask ReceiveSendReceiptAsync()
+    {
+        using var expiry = new CancellationTokenSource(SendReceiptTimeout, timeProvider);
+        using var either = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, expiry.Token);
+        reader.Cancellation = either.Token;
+        try
+        {
+            await ReceiveReceiptAsync(SendReceipt).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (expiry.IsCancellationRequested)
+        {
+            throw new StompClientException(CurlExitCode.OperationTimedOut, StompClientMessages.NoSendReceipt);
+        }
+        finally
+        {
+            reader.Cancellation = cancellationToken;
+        }
     }
 
     private async ValueTask ReceiveReceiptAsync(string receiptIdentifier)

@@ -15,10 +15,18 @@ namespace Curl.Networking;
 /// handshake ends, so the messages are held until <see cref="ReportHeld" />, and every message
 /// after it, such as a TLS 1.3 <c>NewSessionTicket</c>, is reported as it comes.
 /// </summary>
+/// <remarks>
+/// curl's OpenSSL build also writes <c>ALPN: curl offers</c> before the ClientHello and the
+/// <c>SSL Trust Anchors:</c> lines after it, and no <c>change_cipher_spec</c> the server sends
+/// below TLS 1.3 (measured with curl 8.18.0, STD-401), so the trace holds the trust event and
+/// reports both around the first message.
+/// </remarks>
 /// <param name="events">Where the messages are reported.</param>
 /// <param name="offeredVersion">The highest version the ClientHello offers, by its wire code point.</param>
-internal sealed class HandBuiltHandshakeMessageTrace(ITransferEvents events, int offeredVersion)
+/// <param name="offeredApplicationProtocols">The protocols the ClientHello offers through ALPN, in preference order.</param>
+internal sealed class HandBuiltHandshakeMessageTrace(ITransferEvents events, int offeredVersion, IReadOnlyList<string>? offeredApplicationProtocols = null)
 {
+    private const int Tls13WireVersion = 0x0304;
     private static readonly FrozenDictionary<SslProtocols, int> WireVersions = new Dictionary<SslProtocols, int>
     {
         [SslProtocols.Tls13] = 0x0304,
@@ -32,6 +40,32 @@ internal sealed class HandBuiltHandshakeMessageTrace(ITransferEvents events, int
     private bool _serverAnswered;
 
     private int? _negotiatedVersion;
+
+    private TlsTrustEvent? _heldTrust;
+
+    /// <summary>Gets a value indicating whether <see cref="ReportAlpnOffer" /> reported the ALPN offer ahead of the ClientHello.</summary>
+    internal bool ReportedAlpnOffer { get; private set; }
+
+    /// <summary>Gets the wire code point of a negotiated version.</summary>
+    /// <param name="negotiated">The version negotiated.</param>
+    /// <returns>The code point; 0 when none was negotiated.</returns>
+    internal static int WireVersionOf(SslProtocols negotiated) => WireVersions.GetValueOrDefault(negotiated);
+
+    /// <summary>Holds the trust event, which curl's OpenSSL build writes after the ClientHello rather than before it.</summary>
+    /// <param name="trust">The trust the connection is set up with.</param>
+    internal void HoldTrust(TlsTrustEvent trust) => _heldTrust = trust;
+
+    /// <summary>Reports the held trust event now, for a handshake that ends before it traces its ClientHello.</summary>
+    internal void ReportHeldTrust()
+    {
+        if (_heldTrust is not { } trust)
+        {
+            return;
+        }
+
+        _heldTrust = null;
+        events.ReportTlsTrust(trust);
+    }
 
     /// <summary>Takes one message as <see cref="TlsHandshakeMessageObserver" /> is told it.</summary>
     /// <param name="direction">Whether the client sent or received it.</param>
@@ -58,17 +92,48 @@ internal sealed class HandBuiltHandshakeMessageTrace(ITransferEvents events, int
         events.ReportTlsMessage(reported);
     }
 
+    /// <summary>Reports <c>ALPN: curl offers</c> when the ClientHello offers a protocol, as the connection is set up, before the hello is sent.</summary>
+    internal void ReportAlpnOffer()
+    {
+        if (offeredApplicationProtocols is not { Count: > 0 })
+        {
+            return;
+        }
+
+        events.ReportInfo("ALPN: curl offers " + string.Join(',', offeredApplicationProtocols));
+        ReportedAlpnOffer = true;
+    }
+
     /// <summary>Reports the held messages with the version each carries, and every later one as it comes.</summary>
     /// <param name="negotiated">The version negotiated, or <see cref="SslProtocols.None" /> when none was.</param>
     internal void ReportHeld(SslProtocols negotiated)
     {
-        var negotiatedVersion = WireVersions.TryGetValue(negotiated, out var wireVersion) ? wireVersion : offeredVersion;
+        var wasNegotiated = WireVersions.TryGetValue(negotiated, out var wireVersion);
+        var negotiatedVersion = wasNegotiated ? wireVersion : offeredVersion;
         _negotiatedVersion = negotiatedVersion;
+        var dropsServerChangeCipherSpec = wasNegotiated && negotiatedVersion != Tls13WireVersion;
         foreach (var (message, beforeServerAnswered) in _held)
         {
-            events.ReportTlsMessage(message with { ProtocolVersion = beforeServerAnswered ? offeredVersion : negotiatedVersion });
+            ReportHeldMessage(message, beforeServerAnswered ? offeredVersion : negotiatedVersion, dropsServerChangeCipherSpec);
+            ReportHeldTrust();
         }
 
         _held.Clear();
+        ReportHeldTrust();
     }
+
+    // Reports one held message with the version it carries, unless it is the server's change_cipher_spec
+    // below TLS 1.3, which curl's OpenSSL build does not print.
+    private void ReportHeldMessage(TlsMessageEvent message, int protocolVersion, bool dropsServerChangeCipherSpec)
+    {
+        if (dropsServerChangeCipherSpec && IsServerChangeCipherSpec(message))
+        {
+            return;
+        }
+
+        events.ReportTlsMessage(message with { ProtocolVersion = protocolVersion });
+    }
+
+    private static bool IsServerChangeCipherSpec(TlsMessageEvent message) =>
+        message is { Sent: false, ContentType: Protocol.Abstractions.TlsContentType.ChangeCipherSpec };
 }

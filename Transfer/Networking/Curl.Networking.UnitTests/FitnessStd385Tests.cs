@@ -18,7 +18,7 @@ public sealed partial class TcpConnectorQuicTests
     [DataRow(TlsVersion.Tls12, DisplayName = "TLS 1.2")]
     public async Task ConnectMultiplexedAsync_WithATlsCeilingBelowTls13_FailsWithExit35BeforeOpeningAChannel(TlsVersion ceiling)
     {
-        // curl 8.23.0 --http3-only --tls-max 1.2: exit 35, "Failed to connect to <host>:<port> after N ms: SSL connect error".
+        // curl 8.23.0 --http3-only --tls-max 1.2: exit 35, "Failed to connect to <host>:<port> after N ms: Could not connect to server" (STD-428).
         var opener = new QuicServerChannelOpener { ServerFor = _ => Server() };
         var events = new RecordingTransferEvents();
         var options = new TlsClientOptions(Insecure: true, MaximumVersion: ceiling);
@@ -28,7 +28,7 @@ public sealed partial class TcpConnectorQuicTests
 
         Diagnostics.Assert("exit code", CurlExitCode.SslConnectError, result.ExitCode);
         Assert.AreEqual(CurlExitCode.SslConnectError, result.ExitCode);
-        Assert.AreEqual("Failed to connect to quic.test:443 after 0 ms: SSL connect error", result.ErrorMessage);
+        Assert.AreEqual("Failed to connect to quic.test:443 after 0 ms: Could not connect to server", result.ErrorMessage);
         Assert.IsEmpty(opener.Opened);
     }
 
@@ -81,7 +81,7 @@ public sealed partial class TcpConnectorQuicTests
 
         Diagnostics.Assert("exit code", CurlExitCode.SslCipher, result.ExitCode);
         Assert.AreEqual(CurlExitCode.SslCipher, result.ExitCode);
-        Assert.AreEqual(TlsFailureMessages.CurvesListRefused("no-such-curve"), result.ErrorMessage);
+        Assert.AreEqual("Failed to connect to quic.test:443 after 0 ms: Could not use specified SSL cipher", result.ErrorMessage);
         Assert.IsEmpty(opener.Opened);
     }
 

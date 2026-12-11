@@ -36,7 +36,7 @@ public sealed class FitnessExt169Tests
     }
 
     [TestMethod]
-    public async Task Execute_WithCredentialsInTheUrl_RunsTheHelperWithTheUrlAsTyped()
+    public async Task Execute_WithCredentialsInTheUrl_RunsTheHelperWithTheUrlWithoutItsPassword()
     {
         ScriptedHelperProcessStarter starter = new(new ScriptedHelperProcess("get\n\nok\n"));
         TransferContext context = new() { Url = CurlUrl.Parse("demo://U:PW@host/x"), Output = new MemoryStream(), Credentials = new System.Net.NetworkCredential("U", "PW") };
@@ -44,6 +44,6 @@ public sealed class FitnessExt169Tests
         TransferResult result = await new HelperProtocolHandler(Programs, starter).ExecuteAsync(context);
 
         Assert.AreEqual(CurlExitCode.Ok, result.ExitCode);
-        Assert.AreEqual("demo://U:PW@host/x", starter.StartedUrl);
+        Assert.AreEqual("demo://U@host/x", starter.StartedUrl);
     }
 }

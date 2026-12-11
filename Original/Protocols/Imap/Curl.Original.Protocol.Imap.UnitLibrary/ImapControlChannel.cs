@@ -134,6 +134,12 @@ internal sealed class ImapControlChannel(
     public bool HasUnreadBytes => bufferStart < bufferEnd;
 
     /// <summary>
+    /// Gets what the latest read of the connection threw, as a TCP reset does; <see langword="null" />
+    /// when that read returned or ended cleanly, so an empty literal piece is a clean close or this failure (STD-413).
+    /// </summary>
+    public IOException? LastReadFailure { get; private set; }
+
+    /// <summary>
     /// Carries on over <paramref name="secured" />, the connection after <c>STARTTLS</c>
     /// upgraded it to TLS.
     /// </summary>
@@ -145,6 +151,35 @@ internal sealed class ImapControlChannel(
     /// session opens, so <c>--connect-timeout</c> bounds the greeting and the login (BL-3532).
     /// </summary>
     public CancellationToken CancellationToken { get; set; } = cancellationToken;
+
+    /// <summary>Gets or sets the clock that times the wait for the end-of-session reply.</summary>
+    public TimeProvider TimeProvider { get; init; } = TimeProvider.System;
+
+    /// <summary>How long the wait for the end-of-session reply lasts: curl's disconnect waits about one second (STD-411).</summary>
+    private static readonly TimeSpan ShutdownReplyTimeout = TimeSpan.FromSeconds(1);
+
+    /// <summary>
+    /// Runs <paramref name="exchange" /> with a one-second limit on every send and read, restoring the transfer's token after;
+    /// a reply that never comes, or a <c>-m</c> that has run out, ends the wait and never replaces the transfer's own result (STD-411).
+    /// </summary>
+    public async ValueTask RunShutdownBoundedAsync(Func<ValueTask> exchange)
+    {
+        CancellationToken transferToken = CancellationToken;
+        using var limit = new CancellationTokenSource(ShutdownReplyTimeout, TimeProvider);
+        using var linked = CancellationTokenSource.CreateLinkedTokenSource(transferToken, limit.Token);
+        CancellationToken = linked.Token;
+        try
+        {
+            await exchange().ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        finally
+        {
+            CancellationToken = transferToken;
+        }
+    }
 
     /// <summary>
     /// Reports and writes nothing more: curl sends <c>LOGOUT</c> once the transfer is over,
@@ -271,6 +306,10 @@ internal sealed class ImapControlChannel(
     /// as curl leaves a <c>FETCH</c> body.
     /// </summary>
     /// <param name="isWanted">Whether an untagged line, starting <c>* </c>, is the one waited for.</param>
+    /// <param name="ignoresContinuation">
+    /// Whether a continuation line is skipped, as curl does while a custom <c>-X</c> request is
+    /// set, in place of being exit 8.
+    /// </param>
     /// <returns>
     /// An <see cref="ImapResponseStatus.Untagged" /> response whose one entry is the untagged
     /// line without its LF, or, when the response completed first, its completion with no
@@ -281,7 +320,7 @@ internal sealed class ImapControlChannel(
     /// <exception cref="ImapWeirdResponseException">
     /// A line held a NUL byte, or was a continuation (exit 8).
     /// </exception>
-    public async ValueTask<ImapResponse> ReadUntaggedAsync(Func<string, bool> isWanted)
+    public async ValueTask<ImapResponse> ReadUntaggedAsync(Func<string, bool> isWanted, bool ignoresContinuation = false)
     {
         while (await ReadLineAsync(0).ConfigureAwait(false) is { } line)
         {
@@ -295,13 +334,13 @@ internal sealed class ImapControlChannel(
                 return new ImapResponse(ImapResponseStatus.Untagged, [line]);
             }
 
-            if (IsContinuation(line))
+            if (!ignoresContinuation && IsContinuation(line))
             {
                 throw new ImapWeirdResponseException(ImapSessionMessages.UnexpectedContinuation);
             }
         }
 
-        throw new ImapResponseMissingException();
+        throw new ImapResponseMissingException(LastReadFailure);
     }
 
     /// <summary>
@@ -474,12 +513,14 @@ internal sealed class ImapControlChannel(
     /// <summary>Reads once into <paramref name="destination" />; 0 when the read failed with an <see cref="IOException" />.</summary>
     private async ValueTask<int> TryReadAsync(Memory<byte> destination)
     {
+        LastReadFailure = null;
         try
         {
             return await connection.ReadAsync(destination, CancellationToken).ConfigureAwait(false);
         }
-        catch (IOException)
+        catch (IOException failure)
         {
+            LastReadFailure = failure;
             return 0;
         }
     }

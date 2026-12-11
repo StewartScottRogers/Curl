@@ -431,9 +431,9 @@ public sealed class SmtpProtocolHandlerAuthenticationTests
         SmtpRun run = await RunAsync(Greeting + EhloReply, sasl);
 
         Diagnostics.Diff("sent", Ehlo + "AUTH PLAIN\r\n", run.Sent);
-        Diagnostics.AssertResult(TransferResult.Failure(CurlExitCode.RecvError, SmtpSessionMessages.ResponseReadingFailed), run.Result);
+        Diagnostics.AssertResult(SmtpRun.ResponseReadingFailedAfter(250), run.Result);
         Assert.AreEqual(Ehlo + "AUTH PLAIN\r\n", run.Sent);
-        Assert.AreEqual(TransferResult.Failure(CurlExitCode.RecvError, SmtpSessionMessages.ResponseReadingFailed), run.Result);
+        Assert.AreEqual(SmtpRun.ResponseReadingFailedAfter(250), run.Result);
     }
 
     [TestMethod]

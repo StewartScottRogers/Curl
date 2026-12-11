@@ -169,8 +169,12 @@ public static class WindowsOutputFileNameSanitizer
             return 0;
         }
 
-        return name.Length > 3 && char.IsBetween(name[3], '1', '9') ? 4 : 3;
+        return HasPortNumberDigit(name) ? 4 : 3;
     }
+
+    /// <summary>Whether the fourth character of a <c>COM</c> or <c>LPT</c> name is a port digit, <c>1</c> to <c>9</c> or a superscript one to three.</summary>
+    private static bool HasPortNumberDigit(ReadOnlySpan<char> name) =>
+        name.Length > 3 && (char.IsBetween(name[3], '1', '9') || name[3] is '¹' or '²' or '³');
 
     private static bool StartsWithAny(ReadOnlySpan<char> name, params ReadOnlySpan<string> prefixes)
     {

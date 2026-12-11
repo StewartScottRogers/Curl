@@ -613,10 +613,11 @@ public sealed class WsProtocolHandler(
         TransferReport report,
         WsFrameTrace trace)
     {
-        var receiver = new WsFrameReceiver(connection, randomSource, context.Progress, context.Events, context.DiagnosticLog, trace, context.MaxFileSize, RawMode, PerformConnection);
+        var receiving = new WsReadAheadConnection(connection);
+        var receiver = new WsFrameReceiver(receiving, randomSource, context.Progress, context.Events, context.DiagnosticLog, trace, context.MaxFileSize, RawMode, PerformConnection);
         Func<ReadOnlyMemory<byte>, CancellationToken, ValueTask> writePayload =
             (payload, token) => WriteAsync(context.Output, payload, token);
-        long uploaded = 0;
+        var uploaded = new WsUploadedBytes();
         bool isFrameViolation = false;
         TransferResult result;
         PerformConnection?.Open(connection);
@@ -624,7 +625,7 @@ public sealed class WsProtocolHandler(
         {
             await receiver.DeliverAlreadyReceivedAsync(alreadyReceived, writePayload, context.CancellationToken).ConfigureAwait(false);
             trace.Established();
-            uploaded = await SendUploadAsync(connection, context, trace).ConfigureAwait(false);
+            await SendUploadAsync(connection, receiving, context, trace, uploaded).ConfigureAwait(false);
             await receiver.ReceiveUntilClosedAsync(writePayload, context.CancellationToken).ConfigureAwait(false);
             result = receiver.BytesReceived == 0
                 ? TransferResult.Failure(CurlExitCode.GotNothing, WsUpgradeResponseReader.EmptyReply)
@@ -658,13 +659,13 @@ public sealed class WsProtocolHandler(
     private const string CancelledReportDataKey = "Curl.Engine.TransferReport";
 
     // The upgrade's report with the sizes the frames exchanged so far add to it.
-    private static TransferReport FramesReport(TransferReport report, WsFrameReceiver receiver, long uploaded) =>
+    private static TransferReport FramesReport(TransferReport report, WsFrameReceiver receiver, WsUploadedBytes uploadedBytes) =>
         report with
         {
-            RequestSize = report.RequestSize + uploaded + receiver.BytesSent,
+            RequestSize = report.RequestSize + uploadedBytes.Count + receiver.BytesSent,
             DownloadSize = receiver.BytesReceived,
             DeliveredSize = receiver.BytesDelivered,
-            UploadSize = uploaded,
+            UploadSize = uploadedBytes.Count,
         };
 
     /// <summary>
@@ -678,48 +679,76 @@ public sealed class WsProtocolHandler(
     /// <remarks>
     /// An upload a read callback feeds (<see cref="IWsUploadFrameSource" />) has each callback read framed as it came,
     /// in the <see cref="WsUploadFrames" /> the callback may start frames through; any other upload fills each read, as
-    /// the tool's <c>fread</c> does.
+    /// the tool's <c>fread</c> does. While the upload goes out, <paramref name="receiving" /> reads what the server
+    /// sends and holds it for the frames that follow, as curl reads while it sends, so a server that echoes the upload
+    /// with back-pressure never leaves both sides blocked on full socket buffers (BL-6621, STD-422).
     /// </remarks>
-    /// <returns>The bytes sent, or 0 when there is no upload.</returns>
-    private async ValueTask<long> SendUploadAsync(IConnection connection, ITransferContext context, WsFrameTrace trace)
+    /// <remarks>
+    /// <paramref name="sent" /> gets the bytes sent, and keeps those sent before a send that fails partway, as curl
+    /// counts what it handed to the socket (BL-6680). When the server reset the connection the read ahead failed
+    /// too, and curl reports that receive failure (exit 56) rather than the send failure, so this does.
+    /// </remarks>
+    private async ValueTask SendUploadAsync(IConnection connection, WsReadAheadConnection receiving, ITransferContext context, WsFrameTrace trace, WsUploadedBytes sent)
     {
         if (context.Upload is not { } upload)
         {
-            return 0;
+            return;
         }
 
-        long sent = RawMode
-            ? await SendRawUploadAsync(connection, context, upload).ConfigureAwait(false)
-            : await SendFramedOrMessageUploadAsync(connection, context, upload, trace).ConfigureAwait(false);
-        context.Events.ReportInfo(sent == 0 ? WsInfoLines.UploadedNothing : WsInfoLines.UploadSent(sent));
-        context.Progress.ReportUploaded(sent, sent);
-        return sent;
+        receiving.StartReadingAhead(context.CancellationToken);
+        WsTransferException? sendFailure = null;
+        try
+        {
+            await SendFramedOrRawUploadAsync(connection, context, upload, trace, sent).ConfigureAwait(false);
+        }
+        catch (WsTransferException failure)
+        {
+            sendFailure = failure;
+        }
+
+        if (sendFailure is not null)
+        {
+            throw await FailureOfSendAsync(receiving, sendFailure).ConfigureAwait(false);
+        }
+
+        receiving.StopReadingAhead();
+        context.Events.ReportInfo(sent.Count == 0 ? WsInfoLines.UploadedNothing : WsInfoLines.UploadSent(sent.Count));
+        context.Progress.ReportUploaded(sent.Count, sent.Count);
     }
+
+    /// <summary>
+    /// The failure a failed upload send ends the transfer with: the receive failure the read ahead met when the server reset the
+    /// connection, else <paramref name="sendFailure" /> itself.
+    /// </summary>
+    private static async ValueTask<WsTransferException> FailureOfSendAsync(WsReadAheadConnection receiving, WsTransferException sendFailure) =>
+        await receiving.ReadAheadFailedAsync().ConfigureAwait(false) is { } readFailure ? WsIoFailures.ReceiveFailed(readFailure) : sendFailure;
+    /// <summary>Sends the upload unframed under <see cref="RawMode" />, otherwise as frames.</summary>
+    private ValueTask SendFramedOrRawUploadAsync(IConnection connection, ITransferContext context, Stream upload, WsFrameTrace trace, WsUploadedBytes sent) =>
+        RawMode
+            ? SendRawUploadAsync(connection, context, upload, sent)
+            : SendFramedOrMessageUploadAsync(connection, context, upload, trace, sent);
 
     /// <summary>
     /// Sends the messages of an <see cref="IWsUploadMessageSource" /> upload one frame each
     /// (<see cref="SendMessagesAsync" />, BL-4253), and any other upload read by read (<see cref="SendFramedUploadAsync" />).
     /// </summary>
-    /// <returns>The bytes the upload counts as sent.</returns>
-    private async ValueTask<long> SendFramedOrMessageUploadAsync(IConnection connection, ITransferContext context, Stream upload, WsFrameTrace trace)
+    private ValueTask SendFramedOrMessageUploadAsync(IConnection connection, ITransferContext context, Stream upload, WsFrameTrace trace, WsUploadedBytes sent)
     {
         if (upload is IWsUploadMessageSource messageSource)
         {
-            return await SendMessagesAsync(connection, context, messageSource.Messages, trace).ConfigureAwait(false);
+            return SendMessagesAsync(connection, context, messageSource.Messages, trace, sent);
         }
 
         WsUploadFrames? callbackFrames = (upload as IWsUploadFrameSource)?.UploadFrames;
-        return await SendFramedUploadAsync(connection, context, upload, callbackFrames ?? new WsUploadFrames(), fillsReads: callbackFrames is null, trace).ConfigureAwait(false);
+        return SendFramedUploadAsync(connection, context, upload, callbackFrames ?? new WsUploadFrames(), fillsReads: callbackFrames is null, trace, sent);
     }
 
     /// <summary>
     /// Sends each of <paramref name="messages" /> as one final masked frame of its own opcode, in order, so an
     /// extension's subprotocol gets one text frame per message (BL-4253, ADR-1041). The stream's own bytes are not read.
     /// </summary>
-    /// <returns>The sum of the message payloads.</returns>
-    private async ValueTask<long> SendMessagesAsync(IConnection connection, ITransferContext context, IReadOnlyList<WsUploadMessage> messages, WsFrameTrace trace)
+    private async ValueTask SendMessagesAsync(IConnection connection, ITransferContext context, IReadOnlyList<WsUploadMessage> messages, WsFrameTrace trace, WsUploadedBytes sent)
     {
-        long sent = 0;
         foreach (WsUploadMessage message in messages)
         {
             byte[] bytes = WsFrameEncoder.Encode(message.Opcode, isFinal: true, message.Payload.Span, randomSource);
@@ -727,10 +756,8 @@ public sealed class WsProtocolHandler(
             new WsTransferLog(context.DiagnosticLog).Frame("sent", message.Opcode, isFinal: true, message.Payload.Length);
             context.Events.ReportDataSent(bytes);
             await SendAsync(connection, bytes, context.CancellationToken).ConfigureAwait(false);
-            sent += message.Payload.Length;
+            sent.Add(message.Payload.Length);
         }
-
-        return sent;
     }
 
     /// <summary>
@@ -740,11 +767,9 @@ public sealed class WsProtocolHandler(
     /// first read that gives nothing and starts no frame, or fails. Under <c>fillsReads</c> each read fills the buffer
     /// before it is framed, as the tool's <c>fread</c> of a file or standard input does.
     /// </summary>
-    /// <returns>The bytes sent.</returns>
-    private async ValueTask<long> SendFramedUploadAsync(IConnection connection, ITransferContext context, Stream upload, WsUploadFrames frames, bool fillsReads, WsFrameTrace trace)
+    private async ValueTask SendFramedUploadAsync(IConnection connection, ITransferContext context, Stream upload, WsUploadFrames frames, bool fillsReads, WsFrameTrace trace, WsUploadedBytes sent)
     {
         byte[] buffer = new byte[UploadReadSize];
-        long sent = 0;
         frames.Open();
         try
         {
@@ -753,15 +778,13 @@ public sealed class WsProtocolHandler(
             {
                 context.Events.ReportDataSent(bytes);
                 await SendAsync(connection, bytes, context.CancellationToken).ConfigureAwait(false);
-                sent += bytes.Length;
+                sent.Add(bytes.Length);
             }
         }
         finally
         {
             frames.Close();
         }
-
-        return sent;
     }
 
     /// <summary>Reads the upload once and encodes what it gave, tracing and logging a binary frame it starts.</summary>
@@ -806,8 +829,7 @@ public sealed class WsProtocolHandler(
     }
 
     /// <summary>Sends the whole upload unframed, as <see cref="RawMode" /> sends it.</summary>
-    /// <returns>The bytes sent.</returns>
-    private static async ValueTask<long> SendRawUploadAsync(IConnection connection, ITransferContext context, Stream upload)
+    private static async ValueTask SendRawUploadAsync(IConnection connection, ITransferContext context, Stream upload, WsUploadedBytes sent)
     {
         using var payload = new MemoryStream();
         try
@@ -822,7 +844,7 @@ public sealed class WsProtocolHandler(
         byte[] bytes = payload.ToArray();
         context.Events.ReportDataSent(bytes);
         await SendAsync(connection, bytes, context.CancellationToken).ConfigureAwait(false);
-        return bytes.Length;
+        sent.Add(bytes.Length);
     }
 
     /// <summary>Sends <paramref name="bytes" /> and flushes, turning a failure into curl's exit 55.</summary>

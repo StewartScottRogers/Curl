@@ -134,7 +134,7 @@ public sealed class Pop3ProtocolHandler : IProtocolHandler
             Pop3KeptConnection? reused = connected.IsReused ? (connection.Session as Pop3KeptConnection)?.ResumedOn(connection) : null;
             Pop3KeptConnection kept = reused ?? new Pop3KeptConnection(connection, loginKey, context.TimeProvider);
             var session = new Pop3Session(
-                new Pop3ControlChannel(connection, context.Events, context.CancellationToken, context.DiagnosticLog, context.DumpHeaderOutput), tlsProvider, context, implicitTls, saslAuthenticator, connectEvents.Opened, kept, reused is not null, connectPhase);
+                new Pop3ControlChannel(connection, context.Events, context.CancellationToken, context.DiagnosticLog, context.DumpHeaderOutput) { TimeProvider = context.TimeProvider }, tlsProvider, context, implicitTls, saslAuthenticator, connectEvents.Opened, kept, reused is not null, connectPhase);
             TransferResult result;
             await using (session.ConfigureAwait(false))
             {

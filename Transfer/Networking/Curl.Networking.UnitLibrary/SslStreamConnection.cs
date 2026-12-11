@@ -1,5 +1,7 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Net;
 using System.Net.Security;
+using System.Net.Sockets;
 using System.Security.Cryptography.X509Certificates;
 
 using Curl.Protocol.Abstractions;
@@ -145,10 +147,60 @@ internal sealed class SslStreamConnection(
         }
 
         _plaintextReceived |= read > 0;
+        await ObserveUnreadTransportBytesBeforeFirstPlaintextAsync(read).ConfigureAwait(false);
         TicketRecords?.ReportTicketRecords(read, TicketEvents);
         ReportShutdownAfterCloseNotify(read, buffer.IsEmpty, TicketRecords, TicketEvents);
         TicketRecords?.ReportCloseNotifyAlert(TicketEvents);
         return read;
+    }
+
+    /// <summary>
+    /// Gets the check run at the first read returning plaintext: the bytes, at most <see cref="UnreadTransportBytesPeeked" />,
+    /// the plain socket under the connection holds that nobody has read, left there. By default it peeks the socket.
+    /// </summary>
+    internal Func<IConnection, ReadOnlyMemory<byte>> PeekUnreadTransportBytes { get; init; } = SocketPeekUnreadBytes;
+
+    /// <summary>The most unread bytes <see cref="PeekUnreadTransportBytes" /> looks at: more than a TLS 1.3 alert record.</summary>
+    internal const int UnreadTransportBytesPeeked = 64;
+
+    /// <summary>Peeks at the bytes the socket under a plain connection holds that nobody has read, leaving them there.</summary>
+    /// <param name="connection">The connection the TLS runs over.</param>
+    /// <returns>Up to <see cref="UnreadTransportBytesPeeked" /> bytes; none when the connection is not a plain socket or holds none.</returns>
+    [ExcludeFromCodeCoverage(Justification = "ADR-0083: a thin socket adapter, measured by the Integration run.")]
+    internal static ReadOnlyMemory<byte> SocketPeekUnreadBytes(IConnection connection)
+    {
+        if (connection.IsSecure || connection.SocketHandle is not { } handle)
+        {
+            return ReadOnlyMemory<byte>.Empty;
+        }
+
+        try
+        {
+            using Socket socket = new(new SafeSocketHandle(handle, ownsHandle: false));
+            var waiting = new byte[Math.Min(socket.Available, UnreadTransportBytesPeeked)];
+            return waiting.Length == 0 ? ReadOnlyMemory<byte>.Empty : waiting.AsMemory(0, socket.Receive(waiting, SocketFlags.Peek));
+        }
+        catch (Exception exception) when (exception is SocketException or ObjectDisposedException)
+        {
+            return ReadOnlyMemory<byte>.Empty;
+        }
+    }
+
+    // curl's Schannel build takes in all the socket holds, so a close_notify the server sent right after the data
+    // is noted by the read that returns the data, and written before it (STD-343, measured with -k). SslStream can
+    // stop at the data's last record, so the bytes still on the socket are shown to the detector, unread, before it
+    // counts the first read that returns plaintext. A read-ahead has taken them off the socket, so it is asked instead.
+    private async ValueTask ObserveUnreadTransportBytesBeforeFirstPlaintextAsync(int read)
+    {
+        if (read == 0 || TicketRecords is not { CountsTicketsAtFirstPlaintext: true } records)
+        {
+            return;
+        }
+
+        var unread = transport.HasReadAheadBytes
+            ? await transport.PeekReadAheadBytesAsync(UnreadTransportBytesPeeked).ConfigureAwait(false)
+            : PeekUnreadTransportBytes(plaintext);
+        records.ObserveReceived(unread.Span);
     }
 
     /// <summary>
@@ -213,7 +265,7 @@ internal sealed class SslStreamConnection(
                 TicketEvents.ReportInfo(SchannelCloseNotifyReceivedLine);
             }
 
-            return plaintext;
+            return transport.HasReadAheadBytes ? new ReadAheadServedConnection(plaintext, transport) : plaintext;
         }
         catch (IOException)
         {

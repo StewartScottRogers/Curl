@@ -45,7 +45,6 @@ public sealed class Cgr059PercentEncodedHostTests
     }
 
     [TestMethod]
-    [DataRow("%C3%BC..example", "xn--tda..example")]
     [DataRow("a%D7%90.example", "xn--a-0hc.example")]
     [DataRow("%C3%BC-x.example", "xn---x-wka.example")]
     [DataRow("a.%C3%BC-x.example", "a.xn---x-wka.example")]

@@ -17,7 +17,7 @@ public sealed class OtlpHttpExporterTests
         var failure = await new OtlpHttpExporter(connector).ExportAsync("http://collector:4318/v1/traces", Body, CancellationToken.None);
 
         Assert.IsNull(failure);
-        Assert.AreEqual(new ConnectTarget("collector", 4318, false), connector.Target);
+        Assert.AreEqual(new ConnectTarget("collector", 4318, false) { IgnoresInsecure = true }, connector.Target);
         Assert.AreEqual(
             "POST /v1/traces HTTP/1.1\r\nHost: collector:4318\r\nContent-Type: application/json\r\nContent-Length: 20\r\nConnection: close\r\n\r\n{\"resourceSpans\":[]}",
             connection.Written);
@@ -33,7 +33,7 @@ public sealed class OtlpHttpExporterTests
         var failure = await new OtlpHttpExporter(connector).ExportAsync("https://[::1]/v1/traces", Body, CancellationToken.None);
 
         Assert.IsNull(failure);
-        Assert.AreEqual(new ConnectTarget("::1", 443, true), connector.Target);
+        Assert.AreEqual(new ConnectTarget("::1", 443, true) { IgnoresInsecure = true }, connector.Target);
         StringAssert.Contains(connection.Written, "\r\nHost: [::1]\r\n");
     }
 

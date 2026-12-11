@@ -278,12 +278,14 @@ public sealed class FitnessStd343Tests
         Assert.AreEqual(2, first);
         Assert.AreEqual(dataFollows ? 0 : 1, messagesAfterFirstRead, "close_notify must be reported with the first read only when the alert follows the data.");
         Assert.AreEqual(0, last);
+        var alertIndex = events.TlsMessages.ToList().FindIndex(message => message.ContentType == Curl.Protocol.Abstractions.TlsContentType.Alert && !message.Sent);
+        Assert.AreEqual(events.TlsMessages.Count - 1, alertIndex, "The close_notify must follow every session ticket the same read took in (STD-343).");
         Assert.AreEqual(1, AlertsReceived(events), "The close_notify was not reported once.");
         Assert.AreEqual(1, events.Info.Count(line => line == ShutdownLine), "The shutdown line was not written once.");
     }
 
     [TestMethod]
-    public async Task ReadAsync_HandBuiltTls12OpenSslBuild_ReportsNoSchannelLines()
+    public async Task ReadAsync_HandBuiltTls12OpenSslBuild_ReportsTheOpenSslCloseNotifyAndNoSchannelLines()
     {
         var events = new RecordingTransferEvents();
         var (client, server) = InMemoryDuplexStream.CreatePair();
@@ -309,8 +311,145 @@ public sealed class FitnessStd343Tests
 
         Diagnostics.Act("bytes read", read);
         Assert.AreEqual(0, read);
-        Assert.IsFalse(events.TlsMessages.Any(message => message.ContentType == Curl.Protocol.Abstractions.TlsContentType.Alert && !message.Sent));
+        var alerts = events.TlsMessages.Where(message => message.ContentType == Curl.Protocol.Abstractions.TlsContentType.Alert && !message.Sent).ToList();
+        Assert.HasCount(1, alerts, "The OpenSSL build prints its close notify line (STD-401) once, as TLSv1.2.");
+        Assert.AreEqual(0x0303, alerts[0].ProtocolVersion);
+        CollectionAssert.AreEqual(new byte[] { 1, 0 }, alerts[0].Bytes.ToArray());
         Assert.DoesNotContain(ShutdownLine, events.Info);
+    }
+
+    [TestMethod]
+    public void CountsTicketsAtFirstPlaintext_WatchingTicketsUntilCounted_IsTrueOnlyBeforeTheCount()
+    {
+        var detector = new SessionTicketRecordDetector();
+        detector.MarkHandshakeComplete();
+        var alertOnly = Tls12DetectorAfterHandshake();
+        Diagnostics.Arrange("detectors", "one watching TLS 1.3 tickets, one watching TLS 1.2 alerts");
+
+        var beforeCount = detector.CountsTicketsAtFirstPlaintext;
+        detector.ObserveReceived(Record(0x17, 22));
+        detector.CountTicketRecords(5);
+
+        Diagnostics.Act("before, after the count, alert watch", $"{beforeCount}, {detector.CountsTicketsAtFirstPlaintext}, {alertOnly.CountsTicketsAtFirstPlaintext}");
+        Assert.IsTrue(beforeCount);
+        Assert.IsFalse(detector.CountsTicketsAtFirstPlaintext);
+        Assert.IsFalse(alertOnly.CountsTicketsAtFirstPlaintext);
+    }
+
+    [TestMethod]
+    public async Task PeekReadAheadBytesAsync_ReadAheadHoldsBytes_ReturnsThemUpToTheLimitAndLeavesThemToBeRead()
+    {
+        byte[] sent = [1, 2, 3, 4, 5, 6];
+        var transport = new ConnectionStream(new StreamConnection(new MemoryStream(sent), ServerEndPoint));
+        var none = await transport.PeekReadAheadBytesAsync(4);
+        transport.StartReadAhead();
+        var taken = await transport.ReadAsync(new byte[1]);
+        Diagnostics.Arrange("read-ahead", "6 bytes read, the first taken by a read");
+
+        var peeked = await transport.PeekReadAheadBytesAsync(4);
+        var all = await transport.PeekReadAheadBytesAsync(64);
+        var rest = new byte[8];
+        var read = await transport.ReadAsync(rest);
+
+        Diagnostics.Act("peeked, all, read", $"{Convert.ToHexString(peeked.Span)}, {Convert.ToHexString(all.Span)}, {read}");
+        Assert.AreEqual(1, taken);
+        Assert.AreEqual(0, none.Length);
+        CollectionAssert.AreEqual(new byte[] { 2, 3, 4, 5 }, peeked.ToArray());
+        CollectionAssert.AreEqual(new byte[] { 2, 3, 4, 5, 6 }, all.ToArray());
+        Assert.AreEqual(5, read, "Peeking took bytes the read should have had.");
+    }
+
+    // System32 curl 8.23.0 -k -v against openssl s_server -www -tls1_3 (10 of 10 runs, STD-343, BL-6679) writes the
+    // close_notify line before the response head, even when SslStream's read stopped before the alert's record.
+    [TestMethod]
+    [OSCondition(ConditionMode.Exclude, OperatingSystems.OSX)]
+    [DataRow(true, false, false, DisplayName = "the socket holds the alert record")]
+    [DataRow(false, false, false, DisplayName = "the socket holds nothing")]
+    [DataRow(true, true, false, DisplayName = "a read-ahead is reading, the alert not yet sent")]
+    [DataRow(false, true, true, DisplayName = "a read-ahead has read the alert")]
+    public async Task ReadAsync_SslStreamTls13AlertNotYetReadAtTheFirstRead_ReportsTheCloseNotifyWithTheDataRead(bool alertWaits, bool readsAhead, bool alertSentFirst)
+    {
+        var events = new RecordingTransferEvents();
+        var (client, server) = InMemoryDuplexStream.CreatePair();
+        var firstReadDone = new TaskCompletionSource();
+        var serverStream = new SslStream(server, leaveInnerStreamOpen: true);
+        var serverTask = Task.Run(async () =>
+        {
+            await serverStream.AuthenticateAsServerAsync(new SslServerAuthenticationOptions
+            {
+                ServerCertificate = s_serverCertificate,
+                EnabledSslProtocols = SslProtocols.Tls13,
+            });
+            await serverStream.WriteAsync(Encoding.ASCII.GetBytes("hello"));
+            if (!alertSentFirst)
+            {
+                await firstReadDone.Task;
+            }
+
+            await serverStream.ShutdownAsync();
+        });
+        var plaintext = new StreamConnection(client, ServerEndPoint);
+        var detector = new SessionTicketRecordDetector();
+        var transport = new ConnectionStream(plaintext) { TicketRecords = detector };
+        var sslStream = new SslStream(transport, leaveInnerStreamOpen: true, (_, _, _, _) => true);
+        await sslStream.AuthenticateAsClientAsync(new SslClientAuthenticationOptions { TargetHost = CertificateHost, EnabledSslProtocols = SslProtocols.Tls13 });
+        detector.MarkHandshakeComplete();
+        if (readsAhead)
+        {
+            transport.StartReadAhead();
+        }
+
+        var peeks = 0;
+        await using var connection = new SslStreamConnection(sslStream, transport, plaintext, null, "missing", matchesOpenSslBuild: false)
+        {
+            TicketRecords = detector,
+            TicketEvents = events,
+            PeekUnreadTransportBytes = _ =>
+            {
+                peeks++;
+                return alertWaits ? Record(0x17, 19) : ReadOnlyMemory<byte>.Empty;
+            },
+        };
+        Diagnostics.Arrange("server", $"TLS 1.3 writes 'hello'; alert record waiting {alertWaits}; read-ahead {readsAhead}; alert sent first {alertSentFirst}");
+        if (alertSentFirst)
+        {
+            await serverTask;
+            await WaitUntilTheReadAheadHoldsTheAlertAsync(transport);
+        }
+
+        var buffer = new byte[16];
+        var first = await connection.ReadAsync(buffer, CancellationToken.None);
+        var alertsAfterFirstRead = AlertsReceived(events);
+        firstReadDone.SetResult();
+        await serverTask;
+        var last = await connection.ReadAsync(buffer, CancellationToken.None);
+
+        Diagnostics.Act("reads, alerts after the first, socket peeks", $"{first}, {last}, {alertsAfterFirstRead}, {peeks}");
+        Assert.AreEqual(5, first);
+        Assert.AreEqual(0, last);
+        Assert.AreEqual((alertWaits && !readsAhead) || alertSentFirst ? 1 : 0, alertsAfterFirstRead, "close_notify must be reported with the data read exactly when its record waits unread.");
+        Assert.AreEqual(readsAhead ? 0 : 1, peeks, "The socket must be peeked once, and not while a read-ahead holds what it held.");
+        Assert.AreEqual(1, AlertsReceived(events), "The close_notify was not reported once.");
+        Assert.AreEqual(1, events.Info.Count(line => line == ShutdownLine), "The shutdown line was not written once.");
+    }
+
+    // The read-ahead's posted read completes on the thread pool; the alert record (a 24-byte TLS 1.3 record) is in
+    // hand once the bytes it holds end with one. Yields only: no clock is waited on.
+    private static async Task WaitUntilTheReadAheadHoldsTheAlertAsync(ConnectionStream transport)
+    {
+        byte[] alertHeader = [0x17, 0x03, 0x03, 0x00, 0x13];
+        for (var attempt = 0; attempt < 100_000; attempt++)
+        {
+            var held = await transport.PeekReadAheadBytesAsync(ConnectionStream.ReadAheadLimit);
+            if (held.Length >= 24 && held.Span[^24..^19].SequenceEqual(alertHeader))
+            {
+                return;
+            }
+
+            await Task.Yield();
+        }
+
+        Assert.Fail("The read-ahead never took the server's close_notify in.");
     }
 
     private static int AlertsReceived(RecordingTransferEvents events) =>

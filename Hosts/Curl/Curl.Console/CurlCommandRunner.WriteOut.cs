@@ -103,7 +103,7 @@ internal sealed partial class CurlCommandRunner
             ? (string.Empty, string.Empty)
             : (givenUrl, transferUrl);
         Api.Info.TransferInfo info = Running.EasyWriteOutInfo is { } easyInfo && easyInfo.Describes(result)
-            ? easyInfo.Info
+            ? easyInfo.Info with { EffectiveMethod = EasyEffectiveMethodOf(easyInfo.Info, options, transfer, result) }
             : ReportWriteOutInfo(options, transfer, heldTransferUrl, result, connectionId);
         string urlAsCurlHoldsIt = UrlWithUploadFileName(heldGivenUrl, transfer.UploadFile, heldTransferUrl);
         return new(WriteOutUrlCredentials.Strip(debugWriteOut.Apply(info)), result, WriteOutGivenUrl(options, urlAsCurlHoldsIt, heldTransferUrl), transfer.UrlNumber)
@@ -217,7 +217,7 @@ internal sealed partial class CurlCommandRunner
         Api.Info.TransferInfo info = WriteOutTransferInfo.FromReport(result, requestUrl, timeProvider);
         Api.Info.TransferInfo reported = info with
         {
-            EffectiveMethod = result.Report?.Method ?? RequestMethodOf(options, transfer.UploadFile is not null),
+            EffectiveMethod = result.Report?.Method ?? FailedRequestMethodOf(options, transfer.UploadFile is not null, result),
             Scheme = TransferInfoFromReport.RequestSchemeOf(requestUrl, result),
             Referer = info.Referer ?? options.Referer,
             ConnectionId = connectionId,
@@ -232,6 +232,21 @@ internal sealed partial class CurlCommandRunner
     }
 
     /// <summary>
+    /// The <c>%{method}</c> of a transfer the easy handle performed: the handle's own answer, except that a transfer
+    /// whose report names no method (a connect or resolve that failed before the HTTP handler built its request, or a
+    /// mail transfer that downloads or sends a <c>-d</c> or <c>-I</c> request, STD-417) holds the method its options give, as <see cref="FailedRequestMethodOf" /> says (STD-387).
+    /// </summary>
+    /// <param name="handleInfo">The handle's answers.</param>
+    /// <param name="options">The transfer's option group.</param>
+    /// <param name="transfer">The transfer.</param>
+    /// <param name="result">The transfer's result.</param>
+    /// <returns>The method.</returns>
+    private string EasyEffectiveMethodOf(Api.Info.TransferInfo handleInfo, CommandLineOptions options, UrlTransfer transfer, TransferResult result) =>
+        result.Report!.Method is not null // the caller reaches here only when the handle's info describes the result's report, so it has one
+            ? handleInfo.EffectiveMethod
+            : FailedRequestMethodOf(options, transfer.UploadFile is not null, result);
+
+    /// <summary>
     /// The <c>%{method}</c> of a transfer whose report names none, because it failed before a request was sent:
     /// <c>-X</c>'s text, else <c>HEAD</c> for <c>-I</c>, <c>PUT</c> for an upload, <c>POST</c> for <c>-d</c> or
     /// <c>-F</c> and <c>GET</c> otherwise, as libcurl's <c>CURLINFO_EFFECTIVE_METHOD</c> answers (STD-387).
@@ -241,6 +256,29 @@ internal sealed partial class CurlCommandRunner
     /// <returns>The method.</returns>
     internal static string RequestMethodOf(CommandLineOptions options, bool uploads) =>
         options.RequestMethod ?? DefaultRequestMethodOf(options, uploads);
+
+    /// <summary>
+    /// The <c>%{method}</c> of a failed transfer whose report names none (STD-387, STD-391): the request method as
+    /// libcurl holds it when the transfer failed. A transfer curl never performed because its <c>-T</c> or <c>-F</c>
+    /// file could not be opened holds only <c>-X</c>'s text, else <c>GET</c>; an upload whose URL curl rejected
+    /// as malformed (exit 3) holds <c>GET</c> whatever <c>-X</c> says, because libcurl turns an upload into <c>PUT</c>
+    /// only as it starts the request, which a transfer that fails to connect, resolve or pass a check (exit 1, 6, 7,
+    /// 67) did. <c>-d</c>, <c>-F</c>, <c>-I</c> and <c>-X</c> set the method in the options, so they hold on every
+    /// failure. Measured against curl 8.23.0.
+    /// </summary>
+    /// <param name="options">The transfer's option group.</param>
+    /// <param name="uploads">Whether the transfer has a <c>-T</c> file.</param>
+    /// <param name="result">The transfer's failed result.</param>
+    /// <returns>The method.</returns>
+    private string FailedRequestMethodOf(CommandLineOptions options, bool uploads, TransferResult result)
+    {
+        if (Running.NeverPerformedForAnUnopenedFile)
+        {
+            return options.RequestMethod ?? "GET";
+        }
+
+        return uploads && result.ExitCode == CurlExitCode.UrlMalformat ? "GET" : RequestMethodOf(options, uploads);
+    }
 
     /// <summary>The method libcurl picks when <c>-X</c> names none: <c>HEAD</c>, <c>PUT</c>, <c>POST</c> or <c>GET</c>.</summary>
     private static string DefaultRequestMethodOf(CommandLineOptions options, bool uploads)

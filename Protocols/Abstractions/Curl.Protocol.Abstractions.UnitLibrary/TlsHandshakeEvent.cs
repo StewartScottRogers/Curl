@@ -110,6 +110,12 @@ public sealed record TlsHandshakeEvent
     public bool Failed { get; init; }
 
     /// <summary>
+    /// Gets a value indicating whether the OpenSSL build's <c>ALPN: curl offers</c> line was already
+    /// reported, ahead of the traced ClientHello, so the handshake's own lines leave it out (STD-401).
+    /// </summary>
+    public bool AlpnOfferReported { get; init; }
+
+    /// <summary>
     /// Gets the text curl's OpenSSL ECH build writes after <c>ECH: result: </c>, straight after
     /// <c>SSL connection using</c>, for a handshake under <c>--ech</c>, such as
     /// <c>status is sent GREASE, inner is NULL, outer is NULL</c>; or <see langword="null" />
@@ -133,4 +139,11 @@ public sealed record TlsHandshakeEvent
 
     /// <summary>Gets how many certificates the <see cref="CaCertificateFile" /> added to the trust store.</summary>
     public int CaCertificateCount { get; init; }
+
+    /// <summary>
+    /// Gets a value indicating whether a failed handshake's certificate chain was accepted but no
+    /// name in it matched the host, so the Schannel build prints one <c>did not match</c> line per
+    /// certificate name before its failure text (STD-409, BL-6639).
+    /// </summary>
+    public bool HostNameMismatched { get; init; }
 }

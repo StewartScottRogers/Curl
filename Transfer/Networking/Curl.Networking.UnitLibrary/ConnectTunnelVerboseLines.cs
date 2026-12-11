@@ -155,11 +155,48 @@ internal static class ConnectTunnelVerboseLines
             : null;
         while (!head.IsEmpty)
         {
-            var lineFeed = head.IndexOf((byte)'\n');
-            var end = lineFeed < 0 ? head.Length : lineFeed + 1;
-            ReportReplyLine(events, head[..end], refusedScheme, ignoredFieldLine);
+            var (unfolded, end) = UnfoldFirstLine(head);
+            ReportReplyLine(events, System.Runtime.InteropServices.CollectionsMarshal.AsSpan(unfolded), refusedScheme, ignoredFieldLine);
             head = head[end..];
         }
+    }
+
+    // The first header line of head with its obsolete-folded continuation lines joined, and how
+    // many bytes of head it and they took.
+    private static (List<byte> Unfolded, int End) UnfoldFirstLine(ReadOnlySpan<byte> head)
+    {
+        var end = EndOfLineAt(head, 0);
+        var unfolded = new List<byte>(head[..end].ToArray());
+        while (StartsContinuation(head, end))
+        {
+            var continuationEnd = EndOfLineAt(head, end);
+            AppendContinuation(unfolded, head[end..continuationEnd]);
+            end = continuationEnd;
+        }
+
+        return (unfolded, end);
+    }
+
+    // Where the line starting at start ends: just after its line feed, or the end of text.
+    private static int EndOfLineAt(ReadOnlySpan<byte> text, int start)
+    {
+        var lineFeed = text[start..].IndexOf((byte)'\n');
+        return lineFeed < 0 ? text.Length : start + lineFeed + 1;
+    }
+
+    // Whether the text at start is an obsolete-folded continuation: a line led by a blank.
+    private static bool StartsContinuation(ReadOnlySpan<byte> text, int start) =>
+        start < text.Length && text[start] is (byte)' ' or (byte)'\t';
+
+    // Joins an obsolete-folded continuation line to the header line before it as curl 8.22.0
+    // prints it with -v (BL-6626, STD-394): the line end of the line before is dropped and the
+    // continuation's leading blanks become a single space.
+    private static void AppendContinuation(List<byte> unfolded, ReadOnlySpan<byte> continuation)
+    {
+        var lineEnd = unfolded.Count >= 2 && unfolded[^2] == '\r' ? 2 : 1;
+        unfolded.RemoveRange(unfolded.Count - lineEnd, lineEnd);
+        unfolded.Add((byte)' ');
+        unfolded.AddRange(continuation.TrimStart(" \t"u8));
     }
 
     /// <summary>
@@ -175,6 +212,11 @@ internal static class ConnectTunnelVerboseLines
     /// <param name="reply">The reply read.</param>
     internal static void ReportReplyFailure(ITransferEvents events, HttpProxyTunnelReply reply)
     {
+        if (!reply.RefusedFirstLine.IsEmpty)
+        {
+            events.ReportResponseHeader(reply.RefusedFirstLine.Span);
+        }
+
         if (reply.FailureMessage is { } failureMessage)
         {
             events.ReportInfo(failureMessage);

@@ -12,7 +12,7 @@ namespace Curl.Conformance.Extended.Mqtt5.Transports;
 /// writes its <c>respond</c> returns (each already a frame or several; see <see cref="Mqtt5WebSocketFrame.Encode" />).
 /// </summary>
 /// <param name="upgradeReply">Writes the handshake reply head for a key; <see cref="SuccessReply" /> when null.</param>
-/// <param name="respond">The writes that answer an MQTT packet; <see cref="ConnAckInOneFrame" /> when null.</param>
+/// <param name="respond">The writes that answer an MQTT packet; a success CONNACK for CONNECT and a success PUBACK for PUBLISH, each in one binary frame, when null.</param>
 public sealed class Mqtt5WebSocketReferenceServer(Func<string, string>? upgradeReply = null, Func<Mqtt5WirePacket, IReadOnlyList<byte[]>>? respond = null)
     : IReferenceServer
 {
@@ -26,7 +26,7 @@ public sealed class Mqtt5WebSocketReferenceServer(Func<string, string>? upgradeR
 
     private readonly List<byte> mqttBytes = [];
 
-    private readonly Func<Mqtt5WirePacket, IReadOnlyList<byte[]>> answer = respond ?? ConnAckInOneFrame;
+    private readonly Func<Mqtt5WirePacket, IReadOnlyList<byte[]>> answer = respond ?? ConnAckAndPubAcksInOneFrame;
 
     /// <summary>Gets curl's opening handshake request head, without its closing blank line; null until it is read whole.</summary>
     public string? UpgradeRequest { get; private set; }
@@ -60,6 +60,11 @@ public sealed class Mqtt5WebSocketReferenceServer(Func<string, string>? upgradeR
             ? [Mqtt5WebSocketFrame.Encode(Mqtt5WebSocketFrame.Binary, Mqtt5ReferenceBroker.SuccessConnAck)]
             : [];
     }
+
+    private static IReadOnlyList<byte[]> ConnAckAndPubAcksInOneFrame(Mqtt5WirePacket packet) =>
+        packet.PacketType == Mqtt5WirePacket.Publish
+            ? [Mqtt5WebSocketFrame.Encode(Mqtt5WebSocketFrame.Binary, Mqtt5ReferenceBroker.PubAckSuccess(packet))]
+            : ConnAckInOneFrame(packet);
 
     /// <summary>Gets the value of a request head's Sec-WebSocket-Key header field.</summary>
     /// <param name="requestHead">The request head.</param>

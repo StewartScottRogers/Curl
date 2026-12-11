@@ -56,7 +56,8 @@ namespace Curl.Original.Protocol.Ws;
 /// </remarks>
 internal sealed class WsFrameReceiver(IConnection connection, IWebSocketRandomSource randomSource, ITransferProgress progress, ITransferEvents events, IDiagnosticLog? diagnosticLog = null, WsFrameTrace? trace = null, long? maxFileSize = null, bool rawMode = false, WsPerformConnection? performConnection = null)
 {
-    private const int ReadBufferSize = 16384;
+    /// <summary>How many bytes one read of the connection asks for; <see cref="WsReadAheadConnection" /> reads ahead in reads of this size, so its held reads replay as they came.</summary>
+    internal const int ReadBufferSize = 16384;
 
     private readonly WsFrameTrace trace = trace ?? WsFrameTrace.Off;
 

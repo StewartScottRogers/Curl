@@ -75,28 +75,66 @@ internal static class CurlUrlHostNameMapping
 
         RefuseMappingsOutsideStd3RulesInLabelsNotAscii(mapped, mappingsOutsideStd3Rules);
 
-        return Compose(Decompose(mapped.ToString()));
+        string composed = Compose(Decompose(mapped.ToString()));
+
+        return transitional ? RefuseEmptyLabels(composed) : composed;
     }
 
     private static void AppendMapped(StringBuilder mapped, List<int> mappingsOutsideStd3Rules, Rune character, bool transitional)
     {
-        if (transitional && TransitionalDeviationMappings.TryGetValue(character.Value, out string? deviation))
+        if (transitional && IsRefusedByWindowsIdn(character))
         {
-            mapped.Append(deviation);
+            mapped.Append(ReplacementCharacterText);
+
+            return;
         }
-        else if (IsMappedToNothing(character))
+
+        if (IsMappedToNothing(character))
         {
             return;
         }
-        else if (Mappings.TryGetValue(character.Value, out string? mapping))
+
+        string text = MappedText(mapped.Length, mappingsOutsideStd3Rules, character);
+        mapped.Append(transitional ? MapTransitionalDeviations(text) : text);
+    }
+
+    /// <summary>The table's mapping of <paramref name="character" />, noting one outside the STD3 rules at <paramref name="index" />, or the character itself when the table has none.</summary>
+    private static string MappedText(int index, List<int> mappingsOutsideStd3Rules, Rune character)
+    {
+        if (!Mappings.TryGetValue(character.Value, out string? mapping))
         {
-            AddIfOutsideStd3Rules(mappingsOutsideStd3Rules, mapping, mapped.Length);
-            mapped.Append(mapping);
+            return character.ToString();
         }
-        else
-        {
-            mapped.Append(character.ToString());
-        }
+
+        AddIfOutsideStd3Rules(mappingsOutsideStd3Rules, mapping, index);
+
+        return mapping;
+    }
+
+    /// <summary>
+    /// Replaces each deviation character in <paramref name="text" /> as WinIDN does, including one a table
+    /// mapping produced (U+1E9E maps to <c>ß</c>, which WinIDN then maps to <c>ss</c>, STD-404).
+    /// </summary>
+    private static string MapTransitionalDeviations(string text) => text.Replace("ß", "ss").Replace("ς", "σ");
+
+    /// <summary>
+    /// Whether WinIDN (<c>IdnToAscii</c>, curl 8.23.0 on Windows) refuses <paramref name="character" />, which
+    /// refuses the whole host with exit 3 (STD-405, BL-6678): any code point UTS #46 marks disallowed
+    /// (<see cref="CurlUrlHostNameDisallowedRanges" />) and U+180F, a Mongolian selector UTS #46 ignores and WinIDN refuses
+    /// (ASCII is checked before the host gets here).
+    /// </summary>
+    private static bool IsRefusedByWindowsIdn(Rune character) =>
+        character.Value == 0x180F || (!character.IsAscii && CurlUrlHostNameDisallowedRanges.Contains(character.Value));
+    /// <summary>
+    /// Puts U+FFFD in each empty label but a trailing one, so the host is refused as WinIDN refuses it
+    /// (<c>münchen..example</c>, <c>.münchen.example</c>, and <c>a。.example</c> once the ideographic full stop is a dot); a
+    /// trailing dot is kept (<c>münchen.example.</c>).
+    /// </summary>
+    private static string RefuseEmptyLabels(string text)
+    {
+        string[] labels = text.Split('.');
+
+        return string.Join('.', labels.Select((label, index) => label.Length == 0 && index < labels.Length - 1 ? ReplacementCharacterText : label));
     }
 
     private static bool IsMappedToNothing(Rune character) =>

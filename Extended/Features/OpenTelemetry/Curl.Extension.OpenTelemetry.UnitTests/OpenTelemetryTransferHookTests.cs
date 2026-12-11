@@ -50,7 +50,7 @@ public sealed class OpenTelemetryTransferHookTests
 
         Assert.AreSame(expected, result);
         Assert.Contains("traceparent: " + FreshTraceParent, sent!.Http!.Headers);
-        Assert.AreEqual(new ConnectTarget("collector", 4318, false), connector.Target);
+        Assert.AreEqual(new ConnectTarget("collector", 4318, false) { IgnoresInsecure = true }, connector.Target);
         StringAssert.Contains(connection.WrittenBody, "\"traceId\":\"abababababababababababababababab\",\"spanId\":\"abababababababab\",\"name\":\"GET\"");
         StringAssert.Contains(connection.WrittenBody, "\"startTimeUnixNano\":\"1000000000\",\"endTimeUnixNano\":\"2000000000\"");
         Assert.IsEmpty(log.Lines);

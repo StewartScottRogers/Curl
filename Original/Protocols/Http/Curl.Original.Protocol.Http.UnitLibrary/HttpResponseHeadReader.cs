@@ -1,3 +1,4 @@
+using System.Text;
 using Curl.Protocol.Abstractions;
 
 namespace Curl.Original.Protocol.Http;
@@ -543,7 +544,7 @@ internal sealed class HttpResponseHeadReader
     {
         try
         {
-            return await ReadStatusLineAsync(cancellationToken).ConfigureAwait(false);
+            return await ReadStatusLineAsync(afterInterimHead, cancellationToken).ConfigureAwait(false);
         }
         catch (HttpTransferException failure) when (afterInterimHead && failure.Message == HttpTransferMessages.Http09NotAllowed)
         {
@@ -646,11 +647,11 @@ internal sealed class HttpResponseHeadReader
     private bool IsInterim(HttpStatusLine statusLine) =>
         statusLine.IsInformational && (statusLine.StatusCode != 101 || AsksH2cUpgrade || IsHttp2OrHttp3);
 
-    private async ValueTask<HttpStatusLine> ReadStatusLineAsync(CancellationToken cancellationToken)
+    private async ValueTask<HttpStatusLine> ReadStatusLineAsync(bool afterInterimHead, CancellationToken cancellationToken)
     {
-        byte[] bytes = await lines.ReadLineAsync(true, cancellationToken).ConfigureAwait(false) ?? throw EmptyReply();
+        byte[] bytes = await ReadStatusLineBytesReportingCutOffRefusalAsync(afterInterimHead, cancellationToken).ConfigureAwait(false) ?? throw EmptyReply();
         HttpLine line = HttpLine.SplitKeepingCarriageReturns(bytes);
-        HttpStatusLine statusLine = ParseStatusLineOrDeferCodeRefusal(bytes, line.Content);
+        HttpStatusLine statusLine = ParseStatusLineReportingHttp09Refusal(bytes, line.Content, afterInterimHead);
         RefuseCarriageReturnAfter(statusLine, line);
         SwitchedProtocols |= statusLine.StatusCode == 101;
         StartHeadKeepingStatusLine(statusLine, line);
@@ -662,6 +663,48 @@ internal sealed class HttpResponseHeadReader
         ReportLine(bytes);
         StatusLineReported?.Invoke(statusLine);
         return statusLine;
+    }
+
+    /// <summary>
+    /// Reads a status line's bytes; when the bytes read so far cannot begin one and the line is cut off before its line feed,
+    /// first writes the <c>-v</c> lines curl 8.23.0 writes: the refusal and the bytes as a received header with no line
+    /// ending and no <c>Invalid response header</c> (STD-396, BL-6676).
+    /// </summary>
+    private async ValueTask<byte[]?> ReadStatusLineBytesReportingCutOffRefusalAsync(bool afterInterimHead, CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await lines.ReadLineAsync(true, cancellationToken).ConfigureAwait(false);
+        }
+        catch (HttpTransferException refusal) when (refusal.Message == HttpTransferMessages.Http09NotAllowed)
+        {
+            Events.ReportInfo(Http09RefusalInfo(afterInterimHead));
+            Events.ReportResponseHeader(lines.TakeRemaining());
+            throw;
+        }
+    }
+
+    private static string Http09RefusalInfo(bool afterInterimHead) =>
+        afterInterimHead ? HttpTransferMessages.InvalidStatusLine : HttpTransferMessages.Http09NotAllowed;
+
+    /// <summary>
+    /// Parses a whole first line as <see cref="ParseStatusLineOrDeferCodeRefusal" /> does; when it is refused as HTTP/0.9,
+    /// first writes the <c>-v</c> lines curl 8.23.0 writes: the refusal (after a 1xx head, <c>Invalid status line</c>), the
+    /// line as a received header, and <c>Invalid response header</c> (STD-396, BL-6676).
+    /// </summary>
+    private HttpStatusLine ParseStatusLineReportingHttp09Refusal(byte[] bytes, string line, bool afterInterimHead)
+    {
+        try
+        {
+            return ParseStatusLineOrDeferCodeRefusal(bytes, line);
+        }
+        catch (HttpTransferException refusal) when (refusal.Message == HttpTransferMessages.Http09NotAllowed)
+        {
+            Events.ReportInfo(Http09RefusalInfo(afterInterimHead));
+            Events.ReportResponseHeader(bytes);
+            Events.ReportInfo(HttpTransferMessages.InvalidResponseHeader);
+            throw;
+        }
     }
 
     /// <summary>
@@ -970,10 +1013,58 @@ internal sealed class HttpResponseHeadReader
             Events.ReportInfo(infoLine);
         }
 
+        for (int first = 0; first < headerLines.Count;)
+        {
+            int next = first + 1;
+            while (next < headerLines.Count && StartsWithBlank(headerLines[next]))
+            {
+                next++;
+            }
+
+            ReportFoldedHeaderLines([.. headerLines.Skip(first).Take(next - first)]);
+            first = next;
+        }
+    }
+
+    private static bool StartsWithBlank(byte[] line) => HttpLine.IsBlank((char)line[0]);
+
+    /// <summary>
+    /// Reports a header written over several lines. <see cref="LineReporting" /> and
+    /// <see cref="LineReported" /> see each line as received, but <see cref="Events" /> gets the
+    /// header as one line, each continuation's leading blanks cut to a single space, as curl
+    /// 8.22.0 prints it with <c>-v</c> (<c>&lt; X-A: 1 folded</c>, BL-6626, STD-394).
+    /// </summary>
+    private void ReportFoldedHeaderLines(IReadOnlyList<byte[]> headerLines)
+    {
+        if (headerLines.Count == 1)
+        {
+            ReportLine(headerLines[0]);
+            return;
+        }
+
         foreach (byte[] held in headerLines)
         {
-            ReportLine(held);
+            LineReporting(held);
         }
+
+        Events.ReportResponseHeader(Encoding.Latin1.GetBytes(UnfoldedHeaderLine(headerLines)));
+        foreach (byte[] held in headerLines)
+        {
+            LineReported(held);
+        }
+    }
+
+    private static string UnfoldedHeaderLine(IReadOnlyList<byte[]> headerLines)
+    {
+        StringBuilder unfolded = new();
+        HttpLine last = default;
+        foreach (byte[] held in headerLines)
+        {
+            last = HttpLine.SplitKeepingCarriageReturns(held);
+            unfolded.Append(unfolded.Length == 0 ? last.Content : " " + last.Content.TrimStart(' ', '\t'));
+        }
+
+        return unfolded.Append(last.Terminator).ToString();
     }
 
     /// <summary>

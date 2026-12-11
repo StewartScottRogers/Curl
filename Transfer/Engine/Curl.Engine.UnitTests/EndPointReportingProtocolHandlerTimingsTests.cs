@@ -194,6 +194,20 @@ public sealed class EndPointReportingProtocolHandlerTimingsTests
     }
 
     [TestMethod]
+    public async Task ExecuteAsync_HandlerSaysItsZeroUploadSizeIsFinal_KeepsZeroOverTheStreamBytes()
+    {
+        ManualTimeProvider time = new();
+        EndPointReportingProtocolHandler handler = new(
+            new RecordingProtocolHandler("telnet", _ => ValueTask.FromResult(
+                TransferResult.Failure(CurlExitCode.OperationTimedOut, "Time-out") with { Report = new TransferReport { UploadSizeIsFinal = true } })),
+            new ConnectionEndPointRecorder());
+
+        TransferResult result = await handler.ExecuteAsync(ContextOf(time, postData: [1, 2, 3]));
+
+        Assert.AreEqual(0, result.Report!.UploadSize);
+    }
+
+    [TestMethod]
     public async Task ExecuteAsync_HandlerSentItsOwnUploadSize_KeepsIt()
     {
         ManualTimeProvider time = new();

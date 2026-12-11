@@ -26,7 +26,7 @@ public sealed class OAuth2ClientCredentialsFlowTests
         Assert.AreEqual(CurlExitCode.Ok, result.ExitCode);
         Assert.IsNull(result.Message);
         Assert.AreEqual(new OAuth2TokenResponse("2YotnFZFEjr1zCsicMWpAA", "Bearer", 3600, null, null), result.Token);
-        Assert.AreEqual(new ConnectTarget("server.example.com", 443, true), connector.Target);
+        Assert.AreEqual(new ConnectTarget("server.example.com", 443, true) { IgnoresInsecure = true }, connector.Target);
         StringAssert.StartsWith(connection.Written, "POST /token HTTP/1.1\r\n");
         StringAssert.Contains(connection.Written, "Authorization: Basic czZCaGRSa3F0Mzo3RmpmcDBaQnIxS3REUmJuZlZkbUl3\r\n");
         StringAssert.EndsWith(connection.Written, "\r\n\r\ngrant_type=client_credentials&scope=read");

@@ -341,8 +341,20 @@ internal sealed partial class ServerCertificateVerification(TlsClientOptions opt
         var observed = ObservePeerVerification(anchoredErrors, reasonChain ?? chain, chain, peerCertificates) with
         {
             RevocationCheckIncomplete = RevocationCheckIncomplete(chain, stapled),
+            HostNameMismatched = RefusesTheName(anchoredErrors) && anchoredErrors == SslPolicyErrors.RemoteCertificateNameMismatch,
         };
         (observed, var refusal) = Refusal(observed, anchoredErrors, chain, targetHost, revocationLists, stapled, anchorsBesideSystemStore, reasonChain);
+        return WithPinnedPublicKey(observed, refusal, peerCertificates);
+    }
+
+    // The verdict once the verification refusal is known: the Schannel build with --cacert judges the
+    // pinned public key first, so its failure wins; every other build judges it only for a certificate
+    // verification accepted.
+    private (PeerVerification Observed, (CurlExitCode ExitCode, string Message)? Failure) WithPinnedPublicKey(
+        PeerVerification observed,
+        (CurlExitCode ExitCode, string Message)? refusal,
+        ReadOnlyMemory<byte>[] peerCertificates)
+    {
         if (JudgesPinnedPublicKeyBeforeVerification)
         {
             var pinned = JudgePinnedPublicKey(observed, peerCertificates);

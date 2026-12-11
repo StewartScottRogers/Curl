@@ -126,5 +126,5 @@ internal sealed class ImapAppend(ImapControlChannel channel, ITransferContext co
 
     private async ValueTask<ImapResponse> ReadResponseAsync(bool acceptsContinuation) =>
         await channel.ReadResponseAsync(NoUntagged, acceptsContinuation).ConfigureAwait(false)
-            ?? throw new ImapResponseMissingException();
+            ?? throw new ImapResponseMissingException(channel.LastReadFailure);
 }

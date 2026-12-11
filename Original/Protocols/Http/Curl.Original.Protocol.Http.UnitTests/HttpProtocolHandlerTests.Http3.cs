@@ -1,4 +1,4 @@
-using System.Net;
+﻿using System.Net;
 using System.Text;
 using Curl.Http2;
 using Curl.Http3;
@@ -274,20 +274,19 @@ public sealed partial class HttpProtocolHandlerTests
     }
 
     [TestMethod]
-    public async Task ExecuteAsync_Http3HeadWithoutStatus_ResetsTheStreamWithMessageErrorAndFailsWithExit95()
+    public async Task ExecuteAsync_Http3HeadWithoutStatus_ResetsTheStreamWithMessageErrorAndFailsWithExit56()
     {
         FakeMultiplexedStream stream = new(0, Http3Response(Http3Head(null, ("content-length", "0"))));
 
         Diagnostics.Arrange("url", "https://example.com/");
-        Diagnostics.Arrange("scenario", "Http3HeadWithoutStatus_ResetsTheStreamWithMessageErrorAndFailsWithExit95");
+        Diagnostics.Arrange("scenario", "Http3HeadWithoutStatus_ResetsTheStreamWithMessageErrorAndFailsWithExit56");
         TransferResult result = await Handler(QuicConnector(new FakeMultiplexedConnection(stream)))
             .ExecuteAsync(Http3Context("https://example.com/", new MemoryStream()));
 
         WriteResult(result);
-        Diagnostics.Assert("exit code", CurlExitCode.Http3, result.ExitCode);
-        Assert.AreEqual(CurlExitCode.Http3, result.ExitCode);
-        Diagnostics.Assert("error text", "HTTP/3 stream 0 reset by server (error 0x10e MESSAGE_ERROR)", result.ErrorMessage);
-        Assert.AreEqual("HTTP/3 stream 0 reset by server (error 0x10e MESSAGE_ERROR)", result.ErrorMessage);
+        Diagnostics.Assert("exit code", CurlExitCode.RecvError, result.ExitCode);
+        Assert.AreEqual(CurlExitCode.RecvError, result.ExitCode);
+        Assert.AreEqual("ngtcp2_conn_writev_stream returned error: ERR_CLOSING", result.ErrorMessage);
         Assert.AreEqual(0x10eL, stream.AbortCode, "H3_MESSAGE_ERROR");
     }
 

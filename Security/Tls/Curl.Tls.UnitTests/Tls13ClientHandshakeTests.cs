@@ -436,6 +436,65 @@ public sealed class Tls13ClientHandshakeTests
     }
 
     [TestMethod]
+    [DataRow(true, DisplayName = "the request names authorities")]
+    [DataRow(false, DisplayName = "the request names none")]
+    public void TheChooserIsGivenTheRequestedAuthoritiesAndItsCertificateIsPresented(bool namesAuthorities)
+    {
+        TestServerCredential clientCredential = TestServerCredential.Ecdsa(ECCurve.NamedCurves.nistP256, TlsSignatureScheme.EcdsaSecp256r1Sha256);
+        byte[][] authorities = namesAuthorities ? [[0x30, 0x00], [0x30, 0x01, 0x05]] : [];
+        Tls13TestServer server = new(TestServerCredential.Ed25519())
+        {
+            RequestClientCertificate = true,
+            CertificateRequestExtensions = namesAuthorities ? [CertificateAuthoritiesExtension.Encode(authorities)] : [],
+        };
+        IReadOnlyList<byte[]>? given = null;
+        using Tls13ClientHandshake client = Client(DefaultSettings with
+        {
+            ClientCertificateChooser = requested =>
+            {
+                given = requested;
+                return new TlsClientCertificate([clientCredential.Certificate], clientCredential.SigningKey);
+            },
+        });
+        Diagnostics.Arrange("certificate_authorities", namesAuthorities ? "two names" : "absent");
+
+        Tls13HandshakeOutput output = RunTimed(client, server);
+
+        Diagnostics.Act("authorities given to the chooser", given?.Count);
+        Diagnostics.Assert("client certificate sent", true, client.ClientCertificateSent);
+        Assert.IsTrue(output.IsComplete);
+        Assert.IsTrue(client.ClientCertificateSent);
+        Assert.IsNotNull(given);
+        Assert.HasCount(authorities.Length, given);
+        for (int index = 0; index < authorities.Length; index++)
+        {
+            CollectionAssert.AreEqual(authorities[index], given[index]);
+        }
+
+        CollectionAssert.AreEqual(clientCredential.Certificate, server.ClientCertificates[0]);
+    }
+
+    [TestMethod]
+    public void AChooserThatChoosesNothingSendsAnEmptyCertificateInPlaceOfTheFixedOne()
+    {
+        TestServerCredential clientCredential = TestServerCredential.Ed25519();
+        Tls13TestServer server = new(TestServerCredential.Ed25519()) { RequestClientCertificate = true };
+        using Tls13ClientHandshake client = Client(DefaultSettings with
+        {
+            ClientCertificate = new TlsClientCertificate([clientCredential.Certificate], clientCredential.SigningKey),
+            ClientCertificateChooser = _ => null,
+        });
+        Diagnostics.Arrange("chooser", "chooses nothing");
+
+        Tls13HandshakeOutput output = RunTimed(client, server);
+
+        Diagnostics.Assert("client certificate sent", false, client.ClientCertificateSent);
+        Assert.IsTrue(output.IsComplete);
+        Assert.IsFalse(client.ClientCertificateSent);
+        Assert.IsEmpty(server.ClientCertificates);
+    }
+
+    [TestMethod]
     public void HandshakeSendsAnEmptyCertificateWhenNoRequestedSchemeFitsItsKey()
     {
         TestServerCredential clientCredential = TestServerCredential.Ed25519();

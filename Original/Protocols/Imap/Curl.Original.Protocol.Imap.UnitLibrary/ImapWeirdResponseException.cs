@@ -6,4 +6,8 @@ namespace Curl.Original.Protocol.Imap;
 /// reports as exit 8 with <paramref name="message" />.
 /// </summary>
 /// <param name="message">What curl prints for the line, such as <c>Unexpected continuation response</c>.</param>
-internal sealed class ImapWeirdResponseException(string message) : Exception(message);
+internal sealed class ImapWeirdResponseException(string message) : Exception(message)
+{
+    /// <summary>Gets whether the refused line held a NUL byte, after which curl 8.23.0 still sends <c>LOGOUT</c> (STD-415).</summary>
+    public bool HoldsNulByte => Message == ImapSessionMessages.NulByteInLine;
+}

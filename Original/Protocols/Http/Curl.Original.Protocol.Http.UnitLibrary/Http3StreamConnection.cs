@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using System.Net;
 using Curl.Http2;
 using Curl.Http3;
@@ -486,22 +486,21 @@ internal sealed class Http3StreamConnection(Http3Session session, string scheme,
         frameLog.StreamResetReceived(request!.StreamId, errorCode);
         trace.StreamReset(request.StreamId, errorCode);
         isResponseEnded = true;
-        return Reset(errorCode, isByServer: true);
+        return Reset(errorCode);
     }
 
     /// <summary>
     /// Gives the failure for a request stream reset with <paramref name="errorCode" />: exit
-    /// 95, or exit 18 once body bytes have arrived, as <c>cf-ngtcp2.c</c> counts them. One
-    /// <paramref name="isByServer" /> also carries its <c>-v</c> line and leaves the connection
-    /// intact.
+    /// 95, or exit 18 once body bytes have arrived, as <c>cf-ngtcp2.c</c> counts them. It also
+    /// carries its <c>-v</c> line and leaves the connection intact.
     /// </summary>
-    private HttpTransferException Reset(long errorCode, bool isByServer)
+    private HttpTransferException Reset(long errorCode)
     {
         string message = HttpTransferMessages.Http3StreamReset(request!.StreamId, errorCode);
         return new HttpTransferException(bodyBytesReceived > 0 ? CurlExitCode.PartialFile : CurlExitCode.Http3, message)
         {
-            LeavesConnectionIntact = isByServer,
-            InfoLines = isByServer ? [message] : [],
+            LeavesConnectionIntact = true,
+            InfoLines = [message],
         };
     }
 
@@ -530,23 +529,43 @@ internal sealed class Http3StreamConnection(Http3Session session, string scheme,
     {
         frameLog.FrameReceived("HEADERS", request!.StreamId, frame.EncodedFieldSection.Length);
         IReadOnlyList<HeaderField> fields = Decode(frame);
+        int invalidIndex = Http2ResponseHead.IndexOfInvalidField(fields, isFinalHeadReceived);
+        if (invalidIndex >= 0 || (!isFinalHeadReceived && Http2ResponseHead.StatusOf(fields) is null))
+        {
+            throw RejectMalformedFields(fields, invalidIndex);
+        }
+
         if (isFinalHeadReceived)
         {
             trailers.Write(Http2ResponseHead.FormatTrailers(fields));
             return;
         }
 
-        if (Http2ResponseHead.StatusOf(fields) is not { } statusCode)
-        {
-            request!.Stream.Abort((long)Http3ErrorCode.MessageError);
-            throw Reset((long)Http3ErrorCode.MessageError, isByServer: false);
-        }
+        int statusCode = Http2ResponseHead.StatusOf(fields)!.Value;
 
         received.Enqueue(Http2ResponseHead.Format(session.VersionName, statusCode, fields));
         trace.HeadReceived(request!.StreamId, statusCode);
         isFinalHeadReceived = statusCode >= 200;
         isErrorStatusReceived = statusCode >= 300;
         promisedBodyLength = isFinalHeadReceived ? PromisedBodyLengthOf(statusCode, fields) : null;
+    }
+
+    /// <summary>
+    /// Fails a field section nghttp3 finds malformed (RFC 9114 section 4.2: an uppercase name, a
+    /// connection-specific field, a head with no valid <c>:status</c>): the status line and the
+    /// lines before the bad field are written, then the stream is reset as for broken framing,
+    /// so curl 8.23.0 exits 56 with the closing connection's error (BL-6620, STD-421).
+    /// </summary>
+    private HttpTransferException RejectMalformedFields(IReadOnlyList<HeaderField> fields, int invalidIndex)
+    {
+        List<HeaderField> fieldsBefore = isFinalHeadReceived ? [] : fields.Take(invalidIndex >= 0 ? invalidIndex : fields.Count).ToList();
+        if (Http2ResponseHead.StatusOf(fieldsBefore) is { } writtenStatusCode)
+        {
+            byte[] head = Http2ResponseHead.Format(session.VersionName, writtenStatusCode, fieldsBefore);
+            received.Enqueue(head[..^2]);
+        }
+
+        return BrokenMessageFraming();
     }
 
     /// <summary>

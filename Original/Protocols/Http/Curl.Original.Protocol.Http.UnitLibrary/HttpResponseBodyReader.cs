@@ -151,6 +151,13 @@ internal sealed class HttpResponseBodyReader(IConnection connection)
     internal bool FoundExcess { get; private set; }
 
     /// <summary>
+    /// Gets or sets whether <see cref="CopyAsync" /> reads the Content-Length body of a 304 that <c>-L</c>
+    /// follows, as curl 8.23.0 does, rather than counting its bytes as excess and closing the
+    /// connection (measured, BL-6630, fitness finding STD-398).
+    /// </summary>
+    internal bool ReadsBodyOfBodilessStatus { get; set; }
+
+    /// <summary>
     /// Gets the Content-Length of the body being read, once reading has started and the body
     /// is framed by one rather than by chunked coding or the peer closing; otherwise
     /// <see langword="null" />. It is the <c>out of</c> size of curl's exit 28 message.
@@ -346,7 +353,7 @@ internal sealed class HttpResponseBodyReader(IConnection connection)
         bool decodeTransfer,
         CancellationToken cancellationToken)
     {
-        if (!HasBody(head, noBody))
+        if (!HasBody(head, noBody) && !ReadsBodyOfBodilessStatus)
         {
             ReportUnreadBody(head, noBody);
             ReportBytesAfterBodilessHead(head, noBody);

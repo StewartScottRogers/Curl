@@ -162,7 +162,7 @@ public sealed class TransferEventInfoTextPinnedPublicKeyTests
     }
 
     [TestMethod]
-    public void TlsHandshake_OpenSslFailedOnAnUntrustedCertificate_PrintsTheCertificateDetailsWithoutTheVerifyResult()
+    public void TlsHandshake_OpenSslFailedOnAnUntrustedCertificate_PrintsTheCertificateDetailsThenOnlyTheVerifyResult()
     {
         TestDiagnostics diagnostics = TestDiagnostics.For(TestContext);
         diagnostics.Arrange("handshake", "OpenSSL, failed, self-signed CN=localhost, verified host name localhost");
@@ -176,8 +176,9 @@ public sealed class TransferEventInfoTextPinnedPublicKeyTests
 
         diagnostics.Assert("line", "Server certificate:", lines[3]);
         Assert.AreEqual("Server certificate:", lines[3]);
-        diagnostics.Assert("line", " common name: localhost (matched)", lines[^1]);
-        Assert.AreEqual(" common name: localhost (matched)", lines[^1]);
+        diagnostics.Assert("line", "OpenSSL verify result: 12", lines[^1]);
+        Assert.AreEqual("OpenSSL verify result: 12", lines[^1]);
+        Assert.AreEqual(" common name: localhost (matched)", lines[^2]);
     }
 
     [TestMethod]

@@ -22,4 +22,7 @@ public sealed record QuicHandshakeFailure(CurlExitCode ExitCode, string Message,
     /// connection filter reports it, and <see cref="Message" /> only reaches the verbose lines.
     /// </summary>
     public bool EndsWithFailedToConnect { get; init; }
+
+    /// <summary>Gets the words curl's closing "Failed to connect to" line ends with when they are not those of <see cref="ExitCode" />, or <see langword="null" /> when they are.</summary>
+    public string? ClosingWords { get; init; }
 }

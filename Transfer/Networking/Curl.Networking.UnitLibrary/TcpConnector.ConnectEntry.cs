@@ -218,7 +218,7 @@ public sealed partial class TcpConnector
     {
         var mapped = target.IsForwardProxy
             ? new ConnectDestination(target.Host, target.Port, IsMapped: false, ParseError: null)
-            : _connectToMappings.Map(target.Host, target.Port);
+            : _connectToMappings.Map(target.Host, target.Port, target.TlsDisplayHost);
         if (mapped.IsMapped || mapped.ParseError is not null || target.AltSvcRoute is not { } route)
         {
             return mapped;

@@ -63,6 +63,7 @@ public sealed class Tls12ClientHandshake
     private bool encryptThenMac;
     private TlsCertificatePublicKey? serverKey;
     private Tls12CertificateRequest? certificateRequest;
+    private TlsClientCertificate? presentedCertificate;
     private byte[] preMasterSecret = [];
     private byte[] clientExchangeKeys = [];
     private byte[] masterSecret = [];
@@ -778,11 +779,14 @@ public sealed class Tls12ClientHandshake
 
     private ClientSignature? SendClientCertificate(List<Tls12OutgoingMessage> output)
     {
-        TlsClientCertificate? certificate = settings.ClientCertificate;
+        TlsClientCertificate? certificate = settings.ClientCertificateChooser is { } choose
+            ? choose(certificateRequest!.CertificateAuthorities)
+            : settings.ClientCertificate;
         ClientSignature? signature = certificate is null ? null : ChooseClientSignature(certificate.SigningKey);
 
         // RFC 5246 section 7.4.6: with no suitable certificate the client sends an empty one and no CertificateVerify.
         Send(new Tls12CertificateMessage(signature is null ? [] : certificate!.CertificateChain).Encode(), output);
+        presentedCertificate = certificate;
         ClientCertificateSent = signature is not null;
         return signature;
     }
@@ -808,7 +812,7 @@ public sealed class Tls12ClientHandshake
 
         // RFC 5246 section 7.4.8: the signature covers every handshake message so far.
         byte[] content = [.. transcript];
-        Send(new Tls12CertificateVerify(signature.Scheme, settings.ClientCertificate!.SigningKey.SignByRule(signature.Rule, content)).Encode(), output);
+        Send(new Tls12CertificateVerify(signature.Scheme, presentedCertificate!.SigningKey.SignByRule(signature.Rule, content)).Encode(), output);
     }
 
     private byte[] ComputeMasterSecret()

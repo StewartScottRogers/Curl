@@ -181,9 +181,9 @@ public sealed class Http2SessionTests
 
         Diagnostics.Act("first stream failure", firstFailure.Message);
         Diagnostics.Act("second stream failure", secondFailure.Message);
-        Diagnostics.Assert("exit codes", string.Join(", ", CurlExitCode.RecvError, CurlExitCode.RecvError), string.Join(", ", firstFailure.ExitCode, secondFailure.ExitCode));
-        Assert.AreEqual(CurlExitCode.RecvError, firstFailure.ExitCode);
-        Assert.AreEqual(CurlExitCode.RecvError, secondFailure.ExitCode);
+        Diagnostics.Assert("exit codes", string.Join(", ", CurlExitCode.Http2Stream, CurlExitCode.Http2Stream), string.Join(", ", firstFailure.ExitCode, secondFailure.ExitCode));
+        Assert.AreEqual(CurlExitCode.Http2Stream, firstFailure.ExitCode);
+        Assert.AreEqual(CurlExitCode.Http2Stream, secondFailure.ExitCode);
     }
 
     [TestMethod]

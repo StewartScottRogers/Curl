@@ -268,7 +268,8 @@ public sealed class RtspProtocolHandler(
         }
         catch (RtspTransferException failure)
         {
-            return Fail(context.Events, failure.ExitCode, failure.Message);
+            TransferResult failed = Fail(context.Events, failure.ExitCode, failure.Message);
+            return failure.StatusCode == 0 ? failed : failed with { Report = new TransferReport { ResponseCode = failure.StatusCode, Method = plan.MethodName } };
         }
     }
 

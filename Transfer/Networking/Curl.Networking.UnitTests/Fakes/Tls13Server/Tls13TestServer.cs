@@ -32,6 +32,9 @@ internal sealed class Tls13TestServer(TestServerCredential credential)
 
     public bool RequestClientCertificate { get; init; }
 
+    /// <summary>Gets the extensions the CertificateRequest carries after <c>signature_algorithms</c>, such as <c>certificate_authorities</c>.</summary>
+    public IReadOnlyList<TlsExtension> CertificateRequestExtensions { get; init; } = [];
+
     /// <summary>Gets the data of the <c>quic_transport_parameters</c> extension EncryptedExtensions carries, or <see langword="null" /> to send none.</summary>
     public byte[]? QuicTransportParameters { get; init; }
 
@@ -175,7 +178,7 @@ internal sealed class Tls13TestServer(TestServerCredential credential)
         Add(flight, new EncryptedExtensions(EncryptedExtensionsFor(hello)).Encode());
         if (RequestClientCertificate)
         {
-            Add(flight, new CertificateRequest([], [SignatureAlgorithmsExtension.Encode(ClientCertificateSchemes)]).Encode());
+            Add(flight, new CertificateRequest([], [SignatureAlgorithmsExtension.Encode(ClientCertificateSchemes), .. CertificateRequestExtensions]).Encode());
         }
 
         if (preSharedKey is null)

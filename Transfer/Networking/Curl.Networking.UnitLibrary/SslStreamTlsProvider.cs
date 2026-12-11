@@ -28,7 +28,7 @@ namespace Curl.Networking;
 /// <see cref="TlsClientOptions.CaCertificateDirectory" />, which the OpenSSL build honours
 /// and the Schannel build ignores with <see cref="Warnings" />.
 /// </remarks>
-public sealed class SslStreamTlsProvider : IHandshakeReportingTlsProvider, ITlsProviderWithWarnings, ISystemStoreTrustTlsProvider, ITlsProviderWithHandBuiltRedial
+public sealed class SslStreamTlsProvider : IHandshakeReportingTlsProvider, ITlsProviderWithWarnings, ISystemStoreTrustTlsProvider, IInsecureIgnoringTlsProvider, ITlsProviderWithHandBuiltRedial
 {
     /// <inheritdoc />
     TlsClientRoute IHandshakeReportingTlsProvider.Route => TlsClientRoute.SslStream;
@@ -245,7 +245,7 @@ public sealed class SslStreamTlsProvider : IHandshakeReportingTlsProvider, ITlsP
     internal ITlsProvider? HandBuiltRedialProvider { get; init; }
 
     // The hosts whose handshakes ask TcpConnector for the hand-built client from now on, shared
-    // with every copy WithSystemStoreOnlyTrust makes.
+    // with every copy WithSystemStoreOnlyTrust and WithInsecureIgnored make.
     private ConcurrentDictionary<string, bool> HostsRunByHand { get; init; } = new(StringComparer.OrdinalIgnoreCase);
 
     // The failed results that asked for a redial; an entry lives no longer than its result.
@@ -256,8 +256,14 @@ public sealed class SslStreamTlsProvider : IHandshakeReportingTlsProvider, ITlsP
         _verification.VerifyChain(certificates, targetHost);
 
     /// <inheritdoc />
-    public ITlsProvider WithSystemStoreOnlyTrust() =>
-        new SslStreamTlsProvider(ISystemStoreTrustTlsProvider.SystemStoreOnly(_options), _matchesSchannelBuild, _timeProvider, _certificateStore)
+    public ITlsProvider WithSystemStoreOnlyTrust() => WithOptions(ISystemStoreTrustTlsProvider.SystemStoreOnly(_options));
+
+    /// <inheritdoc />
+    public ITlsProvider WithInsecureIgnored() => WithOptions(IInsecureIgnoringTlsProvider.InsecureIgnored(_options));
+
+    // A copy of this provider with other settings, sharing everything else it holds.
+    private SslStreamTlsProvider WithOptions(TlsClientOptions options) =>
+        new(options, _matchesSchannelBuild, _timeProvider, _certificateStore)
         {
             SessionPartitions = SessionPartitions,
             CipherSuitesPolicyFactory = CipherSuitesPolicyFactory,
@@ -547,7 +553,7 @@ public sealed class SslStreamTlsProvider : IHandshakeReportingTlsProvider, ITlsP
             RemoteCertificateValidationCallback = (sender, certificate, chain, errors) =>
             {
                 peerValidated = true;
-                judgedHandshake = DescribeNegotiation((SslStream)sender, offeredApplicationProtocols);
+                judgedHandshake = DescribeNegotiation((SslStream)sender, offeredApplicationProtocols, NamedHandshakeRecords(transport), certificate);
                 peerCertificates = ListPeerCertificates(certificate, chain);
                 (peerVerification, verificationFailure) = verification.Judge(
                     errors, chain, targetHost, anchorsBesideSystemStore, revocationLists, peerCertificates);
@@ -716,6 +722,9 @@ public sealed class SslStreamTlsProvider : IHandshakeReportingTlsProvider, ITlsP
     // callback ran, ends in the OpenSSL build as the alert's connect error with verify result 1,
     // whatever the early judgment of the certificate found, with --cacert, without it and under
     // -k (measured with curl 8.18.0, OpenSSL 3.5.5, against openssl s_server -Verify 1; BL-6272).
+    // A handshake that fails before the validation callback ran for any other reason (an unusable
+    // --sigalgs, a --cert-status the server cannot answer) is the same, since curl's result starts
+    // at 1 and only a finished verification changes it (STD-400, BL-6632).
     private (PeerVerification Observed, (CurlExitCode ExitCode, string Message)? Refusal) JudgeFailedHandshake(
         Exception failure,
         PeerVerification observed,
@@ -912,12 +921,14 @@ public sealed class SslStreamTlsProvider : IHandshakeReportingTlsProvider, ITlsP
 
     // What was negotiated by the time the certificate is judged, kept for a handshake the
     // judgement then fails; the certificate's own facts are added after (BL-1149).
-    private static TlsHandshakeEvent DescribeNegotiation(SslStream sslStream, IReadOnlyList<string> offeredApplicationProtocols) =>
+    private static TlsHandshakeEvent DescribeNegotiation(SslStream sslStream, IReadOnlyList<string> offeredApplicationProtocols, ServerHandshakeRecordReader? handshakeRecords, X509Certificate? remoteCertificate) =>
         Unnegotiated(offeredApplicationProtocols) with
         {
             ProtocolVersion = sslStream.SslProtocol,
             CipherSuite = sslStream.NegotiatedCipherSuite,
             NegotiatedApplicationProtocol = NegotiatedApplicationProtocol(sslStream.NegotiatedApplicationProtocol),
+            NegotiatedGroupName = handshakeRecords?.GroupName,
+            PeerSignatureTypeName = handshakeRecords?.PeerSignatureTypeName(KeyAlgorithmOf(remoteCertificate)),
         };
 
     /// <summary>
@@ -962,6 +973,7 @@ public sealed class SslStreamTlsProvider : IHandshakeReportingTlsProvider, ITlsP
             VerifiedHostName = VerifiedHostName(targetHost, _options.Insecure),
             CaCertificateFile = loadedCaCertificates ? _options.CaCertificateFile : null,
             CaCertificateCount = loadedCaCertificates ? caCertificateCount : 0,
+            HostNameMismatched = peerVerification.HostNameMismatched,
             Failed = true,
         });
     }
@@ -1036,7 +1048,7 @@ public sealed class SslStreamTlsProvider : IHandshakeReportingTlsProvider, ITlsP
     /// The OpenSSL build's verify result is 1 (unspecified) when its TLS setup fails before the handshake
     /// starts: a <c>--ciphers</c> or <c>--curves</c> it refuses (exit 59), a <c>--cert</c> or <c>--key</c>
     /// it cannot load (exit 58 or 43), or a <c>--crlfile</c> it cannot load (exit 82). curl sets the result
-    /// to 1 when it creates the TLS context, before any of these steps (STD-180, BL-5830; STD-345, BL-6500).
+    /// to 1 when it creates the TLS context, before any of these steps (STD-180, BL-5830; STD-345, BL-6500; STD-400, BL-6632).
     /// </summary>
     /// <param name="events">Where the verify result is reported.</param>
     /// <param name="exitCode">The exit code of the failed setup.</param>
@@ -1044,11 +1056,15 @@ public sealed class SslStreamTlsProvider : IHandshakeReportingTlsProvider, ITlsP
     /// <param name="matchesSchannelBuild">Whether the Schannel build is reproduced.</param>
     internal static void ReportTlsSetupFailure(ITransferEvents events, CurlExitCode exitCode, bool isProxy, bool matchesSchannelBuild)
     {
-        if (!matchesSchannelBuild && exitCode is CurlExitCode.SslCrlBadfile or CurlExitCode.SslCipher or CurlExitCode.SslCertProblem or CurlExitCode.BadFunctionArgument)
+        if (!matchesSchannelBuild && IsTlsSetupFailure(exitCode))
         {
             events.ReportCertificateVerifyResult(OpenSslVerifyResult.Unspecified, isProxy);
         }
     }
+
+    // The exits a TLS setup step fails with before the handshake starts.
+    private static bool IsTlsSetupFailure(CurlExitCode exitCode) =>
+        exitCode is CurlExitCode.SslCrlBadfile or CurlExitCode.SslCacertBadfile or CurlExitCode.SslCipher or CurlExitCode.SslCertProblem or CurlExitCode.BadFunctionArgument;
 
     /// <summary>
     /// Reports, in the Schannel build only, the trust curl's Schannel build writes before a
@@ -1196,9 +1212,11 @@ public sealed class SslStreamTlsProvider : IHandshakeReportingTlsProvider, ITlsP
 
     // A malformed first record whose header had a TLS content type and a major version above 3 is marked, since
     // SslStream's exception does not say which kind of malformed it was (STD-370, BL-6594).
+    // An SSLv2-format header is named too: SslStream waits on it and reports the end of the stream (STD-407).
     internal static Exception NameRecordVersion(Exception failure, ConnectionStream transport) =>
         transport.FirstRecordVersionAboveTls && TlsFailureMessages.IsMalformedFrame(failure)
-            ? new ServerRecordVersionAboveTlsException(failure)
+            ? new ServerRecordVersionAboveTlsException(failure, transport.FirstRecordIsAlert)
+            : transport.FirstRecordIsSslv2Header ? new ServerSslv2RecordException(failure)
             : failure;
 
     // Cancellation is the one exception ITlsProvider lets escape; its stack trace is kept.

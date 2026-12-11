@@ -41,7 +41,10 @@ internal sealed record OAuth2Configuration(OAuth2FlowKind Flow, OAuth2FlowReques
         OAuth2FlowRequest request = new(
             tokenEndpoint,
             new OAuth2Client(clientId, clientSecret, OAuth2ClientAuthentication.Basic),
-            values.ValueOf(OAuth2Options.Scope));
+            values.ValueOf(OAuth2Options.Scope))
+        {
+            Grant = GrantOf(kind),
+        };
         var flowEndpoint = ReadFlowEndpoint(values, kind, option);
         if (kind == OAuth2FlowKind.Device)
         {
@@ -66,6 +69,13 @@ internal sealed record OAuth2Configuration(OAuth2FlowKind Flow, OAuth2FlowReques
                 httpClient, services.Listener, messages, randomBytes, Request, FlowEndpoint!.OriginalString, RedirectPort),
             _ => new OAuth2ClientCredentialsFlow(httpClient, Request),
         };
+
+    private static string GrantOf(OAuth2FlowKind kind) => kind switch
+    {
+        OAuth2FlowKind.Device => "urn:ietf:params:oauth:grant-type:device_code",
+        OAuth2FlowKind.AuthorizationCodeWithPkce => "authorization_code",
+        _ => "client_credentials",
+    };
 
     private static Uri? ReadFlowEndpoint(ExtensionOptionValues values, OAuth2FlowKind kind, ExtensionOption flowOption) => kind switch
     {

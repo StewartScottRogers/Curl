@@ -17,6 +17,9 @@ internal sealed class StompFrameReader(IConnection connection, CancellationToken
 
     private byte[] buffer = new byte[InitialBufferSize];
 
+    /// <summary>Cancels every read from now on; starts as the token the reader was made with, and a caller narrows it for one bounded wait.</summary>
+    internal CancellationToken Cancellation { get; set; } = cancellationToken;
+
     private int start;
 
     private int end;
@@ -139,7 +142,7 @@ internal sealed class StompFrameReader(IConnection connection, CancellationToken
             Array.Resize(ref buffer, buffer.Length * 2);
         }
 
-        int read = await connection.ReadAsync(buffer.AsMemory(end), cancellationToken).ConfigureAwait(false);
+        int read = await connection.ReadAsync(buffer.AsMemory(end), Cancellation).ConfigureAwait(false);
         end += read;
         return read > 0;
     }

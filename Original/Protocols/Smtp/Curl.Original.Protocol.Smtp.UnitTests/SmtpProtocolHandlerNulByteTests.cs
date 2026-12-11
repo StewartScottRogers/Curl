@@ -9,7 +9,8 @@ namespace Curl.Original.Protocol.Smtp;
 /// Pins how an SMTP transfer refuses a reply line holding a NUL byte against curl 8.21.0
 /// (Schannel), recorded on 2026-10-01 with <c>Record-CurlExchange.ps1</c> (BL-1121 Context):
 /// exit 8 <c>NUL byte in server response line</c>, the line itself never reported under
-/// <c>-v</c>, then <c>closing connection #0</c>, and no <c>QUIT</c> sent. curl's
+/// <c>-v</c>, then <c>closing connection #0</c>, and no <c>QUIT</c> sent while the connect phase is not over; after it
+/// curl 8.23.0 sends <c>QUIT</c> (STD-415). curl's
 /// <c>Curl_pp_readresp</c> checks every complete line, continuation and skipped lines
 /// included, before it shows it.
 /// </summary>
@@ -30,6 +31,8 @@ public sealed class SmtpProtocolHandlerNulByteTests
     private const string NulByteFailure = "* NUL byte in server response line";
 
     private const string Closing = "* closing connection #0";
+
+    private const string ShuttingDown = "* shutting down connection #0";
 
     private static readonly string[] OpenedSession =
         ["< 220 localhost ESMTP\r\n", "> EHLO client\r\n", "< 250-localhost\r\n", "< 250 SMTPUTF8\r\n"];
@@ -83,34 +86,34 @@ public sealed class SmtpProtocolHandlerNulByteTests
     }
 
     [TestMethod]
-    public async Task ExecuteAsync_MailFromReplyHoldsANulByte_FailsWithExit8WithoutQuit()
+    public async Task ExecuteAsync_MailFromReplyHoldsANulByte_FailsWithExit8AfterQuit()
     {
         RecordingTransferEvents events = new();
 
         SmtpRun run = await RunAsync(Greeting + EhloReply + "250 O\0K\r\n", events, upload: "one\r\n");
 
         AssertNulByteFailure(run);
-        Diagnostics.Diff("sent", "EHLO client\r\nMAIL FROM:<a@b>\r\n", run.Sent);
-        Assert.AreEqual("EHLO client\r\nMAIL FROM:<a@b>\r\n", run.Sent);
-        ShowTranscript([.. OpenedSession, "> MAIL FROM:<a@b>\r\n", NulByteFailure, Closing], events);
+        Diagnostics.Diff("sent", "EHLO client\r\nMAIL FROM:<a@b>\r\nQUIT\r\n", run.Sent);
+        Assert.AreEqual("EHLO client\r\nMAIL FROM:<a@b>\r\nQUIT\r\n", run.Sent);
+        ShowTranscript([.. OpenedSession, "> MAIL FROM:<a@b>\r\n", NulByteFailure, ShuttingDown], events);
         CollectionAssert.AreEqual(
-            (string[])[.. OpenedSession, "> MAIL FROM:<a@b>\r\n", NulByteFailure, Closing],
+            (string[])[.. OpenedSession, "> MAIL FROM:<a@b>\r\n", NulByteFailure, ShuttingDown],
             events.Transcript);
     }
 
     [TestMethod]
-    public async Task ExecuteAsync_VrfyReplyHoldsANulByte_FailsWithExit8WithoutQuit()
+    public async Task ExecuteAsync_VrfyReplyHoldsANulByte_FailsWithExit8AfterQuit()
     {
         RecordingTransferEvents events = new();
 
         SmtpRun run = await RunAsync(Greeting + EhloReply + "250 Rec\0order\r\n", events, upload: null);
 
         AssertNulByteFailure(run);
-        Diagnostics.Diff("sent", "EHLO client\r\nVRFY c@d\r\n", run.Sent);
-        Assert.AreEqual("EHLO client\r\nVRFY c@d\r\n", run.Sent);
-        ShowTranscript([.. OpenedSession, "> VRFY c@d\r\n", NulByteFailure, Closing], events);
+        Diagnostics.Diff("sent", "EHLO client\r\nVRFY c@d\r\nQUIT\r\n", run.Sent);
+        Assert.AreEqual("EHLO client\r\nVRFY c@d\r\nQUIT\r\n", run.Sent);
+        ShowTranscript([.. OpenedSession, "> VRFY c@d\r\n", NulByteFailure, ShuttingDown], events);
         CollectionAssert.AreEqual(
-            (string[])[.. OpenedSession, "> VRFY c@d\r\n", NulByteFailure, Closing],
+            (string[])[.. OpenedSession, "> VRFY c@d\r\n", NulByteFailure, ShuttingDown],
             events.Transcript);
     }
 

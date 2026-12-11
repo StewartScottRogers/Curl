@@ -1,18 +1,18 @@
 using System.Net;
 using System.Net.Sockets;
-using Curl.Protocol.Abstractions;
 
-namespace Curl.Extended.Protocol.Coap.Client;
+namespace Curl.Protocol.Abstractions;
 
 /// <summary>
-/// Walks the addresses a CoAP server's host name resolved to, so a request whose first address answers with an ICMP
+/// Walks the addresses a datagram server's host name resolved to, so a request whose first address answers with an ICMP
 /// port unreachable goes on to the next one, as the port's TCP extended protocols do (EXT-168): <c>localhost</c>
 /// resolves to <c>::1</c> first, and a server that listens on IPv4 only is at <c>127.0.0.1</c>. Windows ends a UDP
 /// transfer at the first refusal (curl's own behaviour, which an extension does not change for curl's protocols), so
 /// the handler walks the addresses itself rather than rely on the connector's channel to do it.
+/// CoAP, DNS and WebTransport share this walk (EXT-168, EXT-197).
 /// </summary>
 /// <param name="resolution">What the connector resolved the host to, or <see langword="null" /> when it did not say.</param>
-internal sealed class CoapAddressWalk(DatagramResolution? resolution)
+public sealed class DatagramAddressWalk(DatagramResolution? resolution)
 {
     private readonly List<IPAddress> untried = [.. resolution?.Addresses ?? []];
 

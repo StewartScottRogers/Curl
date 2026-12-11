@@ -173,7 +173,7 @@ public sealed class Pop3ProtocolHandlerTransferTests
     }
 
     [TestMethod]
-    public async Task ExecuteAsync_ReadFailsMidBody_SucceedsWithWhatItWroteAndNoQuit()
+    public async Task ExecuteAsync_ReadFailsMidBody_EndsWithRecvErrorAndNoQuit()
     {
         var connection = new ScriptedConnection(Encoding.Latin1.GetBytes(Opening + "+OK\r\nabc")) { FailReadsWhenExhausted = true };
 
@@ -183,8 +183,8 @@ public sealed class Pop3ProtocolHandlerTransferTests
         Assert.AreEqual(Capa + "RETR 1\r\n", run.Sent);
         Diagnostics.Diff("output", "abc", Encoding.Latin1.GetString(run.Output));
         Assert.AreEqual("abc", Encoding.Latin1.GetString(run.Output));
-        Diagnostics.AssertResult(TransferResult.Success(3), run.Result);
-        Assert.AreEqual(TransferResult.Success(3), run.Result);
+        Diagnostics.AssertResult(TransferResult.Failure(CurlExitCode.RecvError, "Failure when receiving data from the peer", 3), run.Result);
+        Assert.AreEqual(TransferResult.Failure(CurlExitCode.RecvError, "Failure when receiving data from the peer", 3), run.Result);
     }
 
     [TestMethod]

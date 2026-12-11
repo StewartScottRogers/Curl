@@ -33,6 +33,9 @@ internal sealed record HandBuiltHandshake(
     // TLS 1.3's version code point, which TlsProtocolVersion does not name.
     private const ushort Tls13WireVersion = 0x0304;
 
+    /// <summary>Gets the stream the handshake read the server's records from, which a read that decrypted an alert asks how the connection ends (STD-408), or <see langword="null" />.</summary>
+    internal ConnectionStream? Transport { get; init; }
+
     /// <summary>Gets the key exchange group negotiated, or <see langword="null" /> when none was (BL-4009).</summary>
     internal ushort? NegotiatedGroup { get; init; }
 

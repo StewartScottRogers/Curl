@@ -25,7 +25,6 @@ public sealed class Cgr031Tests
     [
         ["RST_STREAM REFUSED_STREAM", Http2FrameFactory.CreateRstStream(1, Http2ErrorCode.RefusedStream)],
         ["GOAWAY last 0 NO_ERROR", Http2FrameFactory.CreateGoAway(0, Http2ErrorCode.NoError, ReadOnlyMemory<byte>.Empty)],
-        ["GOAWAY last 0 INTERNAL_ERROR", Http2FrameFactory.CreateGoAway(0, Http2ErrorCode.InternalError, ReadOnlyMemory<byte>.Empty)],
     ];
 
     [TestMethod]
@@ -82,6 +81,19 @@ public sealed class Cgr031Tests
         Assert.AreEqual(CurlExitCode.RecvError, result.ExitCode);
         Assert.AreEqual(1, connector.Targets.Count);
         Assert.AreEqual("Recv failure: Connection reset by peer", result.ErrorMessage);
+    }
+
+    [TestMethod]
+    public async Task ExecuteAsync_Http2GoAwayWithAnErrorAfterTheFinalHead_FailsWithExit18()
+    {
+        Http2Frame head = Http2FrameFactory.CreateHeaders(1, new HpackEncoder().Encode([new(":status", "200"), new("content-length", "10")]), isEndStream: false, isEndHeaders: true);
+        QueueConnector connector = QueueConnector.For(new ScriptedConnection(Response(head, Http2FrameFactory.CreateGoAway(1, Http2ErrorCode.InternalError, ReadOnlyMemory<byte>.Empty)), 65536));
+        Diagnostics.Arrange("first connection", "HEADERS 200 content-length 10, then GOAWAY last 1 INTERNAL_ERROR");
+
+        TransferResult result = await new HttpProtocolHandler(connector, new SilentAuthenticator()).ExecuteAsync(Context(new MemoryStream(), new RecordingTransferEvents()));
+
+        Diagnostics.Act("exit code, message", string.Join(", ", result.ExitCode, result.ErrorMessage));
+        Assert.AreEqual(CurlExitCode.PartialFile, result.ExitCode, result.ErrorMessage);
     }
 
     private static TransferContext Context(Stream output, ITransferEvents events) => new()

@@ -36,7 +36,7 @@ public sealed class QuicDialer
         [CurlExitCode.InterfaceFailed] = "Failed binding local connection end",
         [CurlExitCode.BadFunctionArgument] = "A libcurl function was given a bad argument",
         [CurlExitCode.SslCertProblem] = "Problem with the local SSL certificate",
-        [CurlExitCode.SslCipher] = "Couldn't use specified SSL cipher",
+        [CurlExitCode.SslCipher] = "Could not use specified SSL cipher",
         [CurlExitCode.SslCacertBadfile] = "Problem with the SSL CA cert (path? access rights?)",
         [CurlExitCode.SslCrlBadfile] = "Failed to load CRL file (path? access rights?, format?)",
         [CurlExitCode.SslIssuerError] = "Issuer check against peer certificate failed",
@@ -225,11 +225,11 @@ public sealed class QuicDialer
 
         if (CeilingExcludesTls13)
         {
-            var noVersion = new QuicHandshakeFailure(CurlExitCode.SslConnectError, "QUIC needs TLS 1.3, which the TLS version ceiling excludes.") { EndsWithFailedToConnect = true };
+            var noVersion = new QuicHandshakeFailure(CurlExitCode.SslConnectError, "QUIC needs TLS 1.3, which the TLS version ceiling excludes.") { EndsWithFailedToConnect = true, ClosingWords = WordsOf(CurlExitCode.CouldntConnect) };
             return (Failed(request, endPoint, noVersion), LeavesTimeForTheNextAddress(noVersion));
         }
 
-        var (tls, loadedCertificate, preparationFailure) = PrepareTls(request.Target.Host);
+        var (tls, loadedCertificate, preparationFailure) = PrepareTls(request, endPoint);
         using var clientCertificate = loadedCertificate;
         return tls is null
             ? (preparationFailure!, false)
@@ -290,20 +290,21 @@ public sealed class QuicDialer
     // What the ClientHello offers, in the order HandBuiltTlsProvider prepares it: the suites,
     // then the --cert certificate. Both QUIC builds run on the OpenSSL API (ADR-0290): curl.se's
     // LibreSSL build on Windows sends its measured hello, the OpenSSL build elsewhere its own.
-    private (Tls13ClientSettings? Tls, X509Certificate2? ClientCertificate, MultiplexedConnectResult? Failure) PrepareTls(string targetHost)
+    private (Tls13ClientSettings? Tls, X509Certificate2? ClientCertificate, MultiplexedConnectResult? Failure) PrepareTls(QuicDialRequest request, IPEndPoint endPoint)
     {
+        var targetHost = request.Target.Host;
         var (suites, cipherFailure) = SelectCipherSuites();
         if (cipherFailure is not null)
         {
-            return (null, null, MultiplexedConnectResult.Failed(CurlExitCode.SslCipher, cipherFailure));
+            return (null, null, Failed(request, endPoint, RefusedCipherSetting(cipherFailure)));
         }
 
         var serverName = HandBuiltTlsProvider.ServerNameFor(targetHost);
-        var profile = _matchesSchannelBuild ? QuicClientSettings.CreateLibreSslTlsSettings(serverName) : QuicClientSettings.CreateOpenSslTlsSettings(serverName);
+        var profile = HelloProfileFor(serverName);
         var (groups, curvesFailure) = ApplyCurves(profile);
         if (curvesFailure is not null)
         {
-            return (null, null, MultiplexedConnectResult.Failed(curvesFailure.ExitCode, curvesFailure.ErrorMessage!));
+            return (null, null, CurvesRefusal(request, endPoint, curvesFailure));
         }
 
         var (certificate, certificateFailure) = ClientCertificateLoader.LoadAsOpenSslBuild(_options);
@@ -321,6 +322,11 @@ public sealed class QuicDialer
         };
         return (tls, certificate, null);
     }
+
+    // A --ciphers, --tls13-ciphers or --curves value OpenSSL refuses: curl 8.23.0 reports it from the QUIC
+    // connection filter, so the closing "Failed to connect to" line is the error (STD-428).
+    private static QuicHandshakeFailure RefusedCipherSetting(string message) =>
+        new(CurlExitCode.SslCipher, message) { EndsWithFailedToConnect = true };
 
     // --curves as the OpenSSL API both QUIC builds run on reads it (BL-6572, STD-385): the same
     // reading the TCP path gives it, over the groups and key shares the QUIC hello offers; without
@@ -597,6 +603,23 @@ public sealed class QuicDialer
         events.ReportInfo("[HTTP/3] connect -> 0, done=1");
     }
 
+    // The ClientHello profile of the QUIC build being matched: LibreSSL's on Windows, OpenSSL's elsewhere.
+    private Tls13ClientSettings HelloProfileFor(string? serverName) =>
+        _matchesSchannelBuild ? QuicClientSettings.CreateLibreSslTlsSettings(serverName) : QuicClientSettings.CreateOpenSslTlsSettings(serverName);
+
+    // A --curves refusal: exit 59 is a cipher setting curl fails as a connect, any other exit stands as it is.
+    private MultiplexedConnectResult CurvesRefusal(QuicDialRequest request, IPEndPoint endPoint, ConnectResult curvesFailure) =>
+        curvesFailure.ExitCode == CurlExitCode.SslCipher
+            ? Failed(request, endPoint, RefusedCipherSetting(curvesFailure.ErrorMessage!))
+            : MultiplexedConnectResult.Failed(curvesFailure.ExitCode, curvesFailure.ErrorMessage!);
+
+    // The exit and message a failed handshake reports: a certificate the verifier rejected keeps the
+    // TCP path's, any other failure its own.
+    private static (CurlExitCode ExitCode, string Message) ReportedExitAndMessage(QuicHandshakeFailure failure) =>
+        failure.TlsFailure?.CertificateRejection is ValueTuple<CurlExitCode, string> rejected
+            ? rejected
+            : (failure.ExitCode, failure.Message);
+
     // curl's lines for a failed QUIC connect (measured, ADR-0144): the failure, "QUIC connect
     // to" unless it was the handshake timeout, and "Failed to connect to". A certificate the
     // verifier rejected keeps the exit and message the TCP path gives it.
@@ -607,10 +630,8 @@ public sealed class QuicDialer
             return TimedOut(request);
         }
 
-        var (exitCode, message) = failure.TlsFailure?.CertificateRejection is ValueTuple<CurlExitCode, string> rejected
-            ? rejected
-            : (failure.ExitCode, failure.Message);
-        var words = WordsOf(exitCode);
+        var (exitCode, message) = ReportedExitAndMessage(failure);
+        var words = failure.ClosingWords ?? WordsOf(exitCode);
         var events = request.Target.Events;
         events.ReportInfo(message);
         if (exitCode != CurlExitCode.SendError)

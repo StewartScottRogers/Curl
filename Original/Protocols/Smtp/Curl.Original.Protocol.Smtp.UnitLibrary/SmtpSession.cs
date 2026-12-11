@@ -93,9 +93,10 @@ internal sealed class SmtpSession(
                 return failure;
             }
         }
-        catch (SmtpReplyMissingException)
+        catch (SmtpReplyMissingException missing)
         {
-            return TransferResult.Failure(CurlExitCode.RecvError, SmtpSessionMessages.ResponseReadingFailed);
+            // The report keeps the last complete reply's code, the greeting's 220 when EHLO was cut off (STD-414).
+            return TransferResult.Failure(CurlExitCode.RecvError, missing.Message) with { Report = new TransferReport { ResponseCode = channel.LastReplyCode } };
         }
         catch (SmtpNulByteInReplyException)
         {
@@ -346,5 +347,5 @@ internal sealed class SmtpSession(
     }
 
     private async ValueTask<SmtpReply> ReadReplyAsync() =>
-        await channel.ReadReplyAsync().ConfigureAwait(false) ?? throw new SmtpReplyMissingException();
+        await channel.ReadReplyAsync().ConfigureAwait(false) ?? throw new SmtpReplyMissingException(channel.LastReadFailure);
 }

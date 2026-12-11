@@ -20,6 +20,11 @@ internal static class HttpTransferMessages
     internal const string Http09NotAllowed = "Received HTTP/0.9 when not allowed";
 
     /// <summary>
+    /// The <c>-v</c> line curl 8.23.0 writes after the whole first line of a reply it refuses as HTTP/0.9 (STD-396).
+    /// </summary>
+    internal const string InvalidResponseHeader = "Invalid response header";
+
+    /// <summary>
     /// The <c>-v</c> line curl 8.22.0's <c>add_last_chunk</c> writes for a trailer line from
     /// <c>CURLOPT_TRAILERFUNCTION</c> whose first colon is not followed by a space, which it skips
     /// (read from upstream's <c>lib/http_chunks.c</c>, BL-2475).
@@ -186,6 +191,16 @@ internal static class HttpTransferMessages
         string.Create(CultureInfo.InvariantCulture, $"HTTP/2 stream {streamId} reset by server (error 0x{(uint)errorCode:x} {Http2ErrorName(errorCode)})");
 
     /// <summary>
+    /// Formats the exit 92 message for an HTTP/2 stream a GOAWAY with an error left unprocessed, which curl 8.23.0
+    /// closes itself with the GOAWAY's error code (STD-419).
+    /// </summary>
+    /// <param name="streamId">The stream.</param>
+    /// <param name="errorCode">The GOAWAY's error code, not NO_ERROR.</param>
+    /// <returns>The message.</returns>
+    internal static string Http2StreamResetByCurl(int streamId, Curl.Http2.Http2ErrorCode errorCode) =>
+        string.Create(CultureInfo.InvariantCulture, $"HTTP/2 stream {streamId} reset by curl (error 0x{(uint)errorCode:x} {Http2ErrorName(errorCode)})");
+
+    /// <summary>
     /// Formats the exit 92 message for an HTTP/2 stream the peer reset with NO_ERROR before the
     /// final response head, with the single space curl 8.23.0 prints after <c>getting</c> (8.18.0 printed two)
     /// (measured, BL-3670 Notes).
@@ -270,6 +285,16 @@ internal static class HttpTransferMessages
     /// <returns>The message.</returns>
     internal static string Http2ProtocolErrorFrameReceived(int streamId, string frame) =>
         Http2InvalidFrameReceived(streamId, frame, -505, "Protocol error");
+
+    /// <summary>
+    /// Formats the same line for a WINDOW_UPDATE that grows a stream's send window past 2^31 - 1:
+    /// <c>error -524: Flow control error</c> (STD-423).
+    /// </summary>
+    /// <param name="streamId">The stream.</param>
+    /// <param name="frame">The frame as <see cref="Http2FrameTrace.Describe" /> prints it.</param>
+    /// <returns>The message.</returns>
+    internal static string Http2FlowControlErrorFrameReceived(int streamId, string frame) =>
+        Http2InvalidFrameReceived(streamId, frame, -524, "Flow control error");
 
     /// <summary>
     /// Formats the same line for a header field nghttp2 rejects, which curl prints after the
@@ -414,6 +439,13 @@ internal static class HttpTransferMessages
     /// folded in, of <see cref="HttpLineReader.MaximumLineLength" /> bytes or more.
     /// </summary>
     internal const string LineTooLarge = "A value or data field grew larger than allowed";
+
+    /// <summary>
+    /// The exit 56 message for an HTTP/2 response head field whose written line reaches
+    /// <see cref="HttpLineReader.MaximumLineLength" /> bytes: curl 8.23.0 refuses it as nghttp2 hands it on,
+    /// with the exit 100 text inside (STD-427, BL-6651).
+    /// </summary>
+    internal const string Http2HeaderLineTooLarge = "Error receiving HTTP2 header: 100(" + LineTooLarge + ")";
 
     /// <summary>
     /// The exit 100 message, also written as an info line, for a request head of

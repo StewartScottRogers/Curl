@@ -34,12 +34,26 @@ public sealed class Amqp1ClientFlowTests
         var (transfer, payload) = written[6];
         Assert.IsFalse((bool)transfer!["more"]!);
         Assert.IsFalse((bool)transfer["settled"]!);
-        var section = Amqp1MessageCodec.Read([payload]).Single();
+        var section = Amqp1MessageCodec.Read([payload]).Last();
         Assert.AreEqual(Amqp1SectionType.Data, section.Type);
         CollectionAssert.AreEqual("hi"u8.ToArray(), (byte[])section.Value!);
         Assert.IsTrue((bool)written[7].Performative!["closed"]!);
     }
 
+    [TestMethod]
+    public async Task RunAsync_Body_SendsADurableHeaderBeforeTheData_Ext196()
+    {
+        ScriptedAmqp1Connection connection = new([.. Authenticated, .. Opened(true), .. Flow(1), .. Disposition(State(Amqp1CompositeType.Accepted)), .. Closed]);
+
+        Assert.IsNull(await RunAsync(connection, new MemoryStream(), "hi"));
+
+        var transfer = Written(connection).First(entry => entry.Performative?.Type == Amqp1CompositeType.Transfer);
+        var sections = Amqp1MessageCodec.Read([transfer.Payload]);
+        Assert.HasCount(2, sections);
+        Assert.AreEqual(Amqp1SectionType.Header, sections[0].Type);
+        Assert.AreEqual(true, ((Amqp1Composite)sections[0].Value!)["durable"]);
+        Assert.AreEqual(Amqp1SectionType.Data, sections[1].Type);
+    }
     [TestMethod]
     public async Task RunAsync_BodyLargerThanPeerFrame_SplitsTransferWithMore_Part2Section2_6_14()
     {
@@ -52,7 +66,7 @@ public sealed class Amqp1ClientFlowTests
         Assert.HasCount(3, transfers);
         CollectionAssert.AreEqual(new object?[] { true, true, false }, transfers.Select(entry => entry.Performative!["more"]).ToArray());
         Assert.IsTrue(transfers.All(entry => Amqp1FrameCodec.Write(Amqp1Frame.ForPerformative(0, entry.Performative!, entry.Payload)).Length <= 512));
-        var section = Amqp1MessageCodec.Read(transfers.Select(entry => (ReadOnlyMemory<byte>)entry.Payload)).Single();
+        var section = Amqp1MessageCodec.Read(transfers.Select(entry => (ReadOnlyMemory<byte>)entry.Payload)).Last();
         Assert.AreEqual(body, Encoding.UTF8.GetString((byte[])section.Value!));
     }
 
@@ -62,7 +76,7 @@ public sealed class Amqp1ClientFlowTests
         ScriptedAmqp1Connection probe = new([.. Authenticated, .. Opened(true, 512), .. Flow(1), .. Disposition(State(Amqp1CompositeType.Accepted)), .. Closed]);
         Assert.IsNull(await RunAsync(probe, new MemoryStream(), new string('x', 1200)));
         int perFrame = Written(probe).First(entry => entry.Performative?.Type == Amqp1CompositeType.Transfer).Payload.Length;
-        const int sectionOverhead = 8; // descriptor (3 bytes) + vbin32 constructor and length (5 bytes)
+        int sectionOverhead = 8 + Amqp1MessageCodec.Write([Amqp1ClientFlow.DurableHeader]).Length; // data: descriptor (3 bytes) + vbin32 constructor and length (5 bytes); plus the durable header section
         ScriptedAmqp1Connection connection = new([.. Authenticated, .. Opened(true, 512), .. Flow(1), .. Disposition(State(Amqp1CompositeType.Accepted)), .. Closed]);
 
         Assert.IsNull(await RunAsync(connection, new MemoryStream(), new string('y', (2 * perFrame) - sectionOverhead)));

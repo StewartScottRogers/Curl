@@ -58,8 +58,14 @@ internal static partial class TransferInfoFromReport
 
         // A followed redirect moves the handle's scheme to its target's, even when that hop then fails (CGR-194).
         // A rejected HTTP/0.9 reply also exits UnsupportedProtocol, but the handle connected over its URL's scheme (STD-167).
+        return HandleTookNoScheme(result) ? null : SchemeOf(result.Report?.EffectiveUrl ?? requestUrl);
+    }
+
+    /// <summary>Whether the handle never took a scheme: its scheme is unsupported, or the URL was refused for its credentials before connecting.</summary>
+    private static bool HandleTookNoScheme(TransferResult result)
+    {
         bool schemeUnsupported = result.ExitCode == CurlExitCode.UnsupportedProtocol && result.ErrorMessage != "Received HTTP/0.9 when not allowed";
-        return !schemeUnsupported ? SchemeOf(result.Report?.EffectiveUrl ?? requestUrl) : null;
+        return schemeUnsupported || UrlRejectedForCredentialsBeforeConnecting(result);
     }
 
     /// <summary>
@@ -84,6 +90,15 @@ internal static partial class TransferInfoFromReport
         string schemeUrl = RedirectRefused(result) ? requestUrl : effectiveUrl;
         return info with { Scheme = SchemeOf(schemeUrl), Protocol = ProtocolOf(schemeUrl) };
     }
+
+    /// <summary>
+    /// Whether <c>--disallow-username-in-url</c> refused the URL before the handle took a scheme (exit 67, no report):
+    /// curl 8.23.0 prints no <c>%{scheme}</c> for it (STD-418). A redirect target refused the same way has a report.
+    /// </summary>
+    private static bool UrlRejectedForCredentialsBeforeConnecting(TransferResult result) =>
+        result.Report is null
+        && result.ExitCode == CurlExitCode.LoginDenied
+        && result.ErrorMessage == RedirectFollower.CredentialsInUrlMessage;
 
     private static bool RedirectRefused(TransferResult result) =>
         result.ExitCode == CurlExitCode.UnsupportedProtocol && result.ErrorMessage?.EndsWith("(in redirect)", StringComparison.Ordinal) == true;

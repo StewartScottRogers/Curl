@@ -27,7 +27,7 @@ namespace Curl.Original.Protocol.Imap;
 /// TLS handshake through the injected <see cref="ITlsProvider" />, whose failure is returned
 /// as it reported it, then <c>CAPABILITY</c> again.</item>
 /// <item>A continuation, or a NUL byte in a line, is exit 8; the server closing before a
-/// response is complete is exit 56; a response line of 65536 bytes is exit 100.</item>
+/// response is complete is exit 56; a response line of 65536 bytes is exit 100. A NUL byte\r\n/// once the connect phase is over still sends <c>LOGOUT</c>, as curl 8.23.0 does (STD-415).</item>
 /// <item>Then, unless the greeting was <c>PREAUTH</c>, the login
 /// <see cref="ImapAuthentication" /> describes, reading the capabilities <c>SASL-IR</c>,
 /// <c>LOGINDISABLED</c> and <c>AUTH=&lt;mech&gt;</c> in any case; login options curl rejects
@@ -166,13 +166,19 @@ internal sealed class ImapSession(
         {
             return await run(loginOptions).ConfigureAwait(false);
         }
-        catch (ImapResponseMissingException)
+        catch (ImapResponseMissingException missing)
         {
-            return TransferResult.Failure(CurlExitCode.RecvError, ImapSessionMessages.ResponseReadingFailed);
+            return TransferResult.Failure(CurlExitCode.RecvError, missing.Message);
         }
         catch (InvalidDataException)
         {
             return TransferResult.Failure(CurlExitCode.TooLarge, ImapSessionMessages.ResponseLineTooLarge);
+        }
+        catch (ImapWeirdResponseException weird) when (weird.HoldsNulByte && connectPhaseDone)
+        {
+            // A NUL byte once the connect phase is over still ends with LOGOUT, as curl 8.23.0 does (STD-415).
+            await LogoutAsync().ConfigureAwait(false);
+            return TransferResult.Failure(CurlExitCode.WeirdServerReply, weird.Message);
         }
         catch (ImapWeirdResponseException weird)
         {
@@ -203,6 +209,9 @@ internal sealed class ImapSession(
             await securedConnection.DisposeAsync().ConfigureAwait(false);
         }
     }
+
+    /// <summary>Whether the connect phase is over, or the session carries on one a previous URL left, so a NUL byte later still ends with <c>LOGOUT</c>.</summary>
+    private bool connectPhaseDone;
 
     /// <summary>Keeps no untagged response: the greeting, <c>STARTTLS</c> and <c>LOGOUT</c> want none.</summary>
     private static readonly Func<string, bool> NoUntagged = static _ => false;
@@ -356,6 +365,7 @@ internal sealed class ImapSession(
     {
         if (resumesKept)
         {
+            connectPhaseDone = true;
             kept.LogsOutOnShutDown = false;
             return null;
         }
@@ -375,6 +385,7 @@ internal sealed class ImapSession(
         {
             TransferResult? failed = await OpenAsync().ConfigureAwait(false) ?? await LoginAsync(loginOptions).ConfigureAwait(false);
             ConnectPhaseEnded = context.TimeProvider.GetTimestamp();
+            connectPhaseDone = failed is null;
             return failed;
         }
         catch (OperationCanceledException) when (connectPhase.HasPassed)
@@ -390,7 +401,7 @@ internal sealed class ImapSession(
     private async ValueTask<TransferResult?> OpenAsync()
     {
         ImapResponse greeting = await channel.ReadResponseAsync(NoUntagged).ConfigureAwait(false)
-            ?? throw new ImapResponseMissingException();
+            ?? throw new ImapResponseMissingException(channel.LastReadFailure);
         if (greeting.Status == ImapResponseStatus.NotOk)
         {
             return TransferResult.Failure(CurlExitCode.WeirdServerReply, ImapSessionMessages.UnexpectedGreeting);
@@ -587,7 +598,7 @@ internal sealed class ImapSession(
 
     /// <summary>Sends <paramref name="customCommand" /> and writes the responses curl writes for it.</summary>
     private ValueTask<TransferResult> SendCustomCommandAsync(string customCommand) =>
-        ListAsync(customCommand, ImapListedResponses.CustomWanted(customCommand));
+        ListAsync(customCommand, ImapListedResponses.CustomWanted(customCommand), ignoresContinuation: true);
 
     /// <summary>
     /// What follows a successful <c>SELECT</c>: <paramref name="customCommand" /> when there
@@ -670,15 +681,15 @@ internal sealed class ImapSession(
     /// output, line end included, until the command completes: <c>OK</c> is a success and
     /// anything else exit 21, each after <c>LOGOUT</c>. A written response announcing a literal
     /// ends the listing: the literal's bytes follow it to the output, then <c>LOGOUT</c> with
-    /// the rest of the response unread, as curl does.
+    /// the rest of the response unread, as curl does. A continuation line is skipped when <paramref name="ignoresContinuation" /> (the <c>-X</c> command), exit 8 otherwise.
     /// </summary>
-    private async ValueTask<TransferResult> ListAsync(string command, Func<string, bool> isWanted)
+    private async ValueTask<TransferResult> ListAsync(string command, Func<string, bool> isWanted, bool ignoresContinuation = false)
     {
         await channel.SendCommandAsync(command).ConfigureAwait(false);
         long written = 0;
         while (true)
         {
-            ImapResponse read = await channel.ReadUntaggedAsync(isWanted).ConfigureAwait(false);
+            ImapResponse read = await channel.ReadUntaggedAsync(isWanted, ignoresContinuation).ConfigureAwait(false);
             if (read.Status != ImapResponseStatus.Untagged)
             {
                 return read.Status == ImapResponseStatus.Ok
@@ -796,7 +807,7 @@ internal sealed class ImapSession(
 
         Phase = ImapSessionPhase.Completing;
         ImapResponse completion = await channel.ReadResponseAsync(NoUntagged).ConfigureAwait(false)
-            ?? throw new ImapResponseMissingException();
+            ?? throw new ImapResponseMissingException(channel.LastReadFailure);
         if (completion.Status != ImapResponseStatus.Ok)
         {
             return await LogoutAndFailAsync(CurlExitCode.WeirdServerReply, ImapSessionMessages.WeirdServerReply, size).ConfigureAwait(false);
@@ -809,7 +820,7 @@ internal sealed class ImapSession(
     /// <summary>
     /// Copies the literal's <paramref name="size" /> bytes from the connection to the output,
     /// <paramref name="writtenBefore" /> bytes already written. The server closing inside the
-    /// literal is exit 18 and the output failing exit 23.
+    /// literal is exit 18, a read failing inside it (a TCP reset) exit 56 and the output failing exit 23.
     /// </summary>
     /// <param name="size">The literal's size.</param>
     /// <param name="writtenBefore">The bytes written before the literal.</param>
@@ -831,6 +842,11 @@ internal sealed class ImapSession(
             context.Events.ReportDataReceived(piece.Span);
             if (piece.IsEmpty)
             {
+                if (channel.LastReadFailure is { } readFailure)
+                {
+                    return TransferResult.Failure(CurlExitCode.RecvError, ImapSessionMessages.ReceiveFailed(readFailure), writtenBefore + copied);
+                }
+
                 return TransferResult.Failure(CurlExitCode.PartialFile, ImapSessionMessages.LiteralCutShort(size - copied), writtenBefore + copied);
             }
 
@@ -945,6 +961,11 @@ internal sealed class ImapSession(
     private async ValueTask LogoutAsync()
     {
         channel.StopReporting();
+        await channel.RunShutdownBoundedAsync(ExchangeLogoutAsync).ConfigureAwait(false);
+    }
+
+    private async ValueTask ExchangeLogoutAsync()
+    {
         await channel.SendCommandAsync("LOGOUT").ConfigureAwait(false);
         try
         {
@@ -961,6 +982,6 @@ internal sealed class ImapSession(
     private async ValueTask<ImapResponse> ExchangeAsync(string command, Func<string, bool> isWanted)
     {
         await channel.SendCommandAsync(command).ConfigureAwait(false);
-        return await channel.ReadResponseAsync(isWanted).ConfigureAwait(false) ?? throw new ImapResponseMissingException();
+        return await channel.ReadResponseAsync(isWanted).ConfigureAwait(false) ?? throw new ImapResponseMissingException(channel.LastReadFailure);
     }
 }

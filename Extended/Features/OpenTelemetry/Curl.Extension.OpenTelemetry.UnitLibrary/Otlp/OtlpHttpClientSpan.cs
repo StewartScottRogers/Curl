@@ -61,12 +61,17 @@ internal static class OtlpHttpClientSpan
     /// <returns>The URL with no credentials.</returns>
     internal static string Redacted(string url) => RedactedQuery(RedactedAuthority(url));
 
-    /// <summary>What <c>url.full</c> puts in place of a signature's value in the query ("url.full").</summary>
+    /// <summary>What <c>url.full</c> puts in place of a signature's or other credential's value in the query ("url.full").</summary>
     internal const string RedactedQueryValue = "REDACTED";
 
-    private static readonly HashSet<string> SignatureQueryKeys = new(StringComparer.OrdinalIgnoreCase)
+    /// <summary>
+    /// The query keys whose values are credentials: presigned-URL and SAS signatures, and the OAuth
+    /// (RFC 6750 section 2.3, RFC 6749) and API-key parameters (ADR-1595).
+    /// </summary>
+    private static readonly HashSet<string> CredentialQueryKeys = new(StringComparer.OrdinalIgnoreCase)
     {
         "AWSAccessKeyId", "Signature", "sig", "X-Goog-Signature", "X-Amz-Signature", "X-Amz-Credential", "X-Amz-Security-Token",
+        "access_token", "refresh_token", "id_token", "client_secret", "api_key", "apikey", "password",
     };
 
     private static string RedactedAuthority(string url)
@@ -82,7 +87,7 @@ internal static class OtlpHttpClientSpan
     private static bool IsFileSystemName(string url, string userInfo) =>
         url.StartsWith("abfs", StringComparison.OrdinalIgnoreCase) && !userInfo.Contains(':');
 
-    /// <summary>Puts <see cref="RedactedQueryValue" /> in place of the value of each presigned-URL and SAS signature parameter, keeping every key and every other byte.</summary>
+    /// <summary>Puts <see cref="RedactedQueryValue" /> in place of the value of each presigned-URL and SAS signature parameter and each OAuth or API-key credential parameter (ADR-1595), keeping every key and every other byte.</summary>
     private static string RedactedQuery(string url)
     {
         var queryStart = url.IndexOf('?');
@@ -100,7 +105,7 @@ internal static class OtlpHttpClientSpan
     private static string RedactedParameter(string parameter)
     {
         var equals = parameter.IndexOf('=');
-        return equals >= 0 && SignatureQueryKeys.Contains(parameter[..equals]) ? parameter[..(equals + 1)] + RedactedQueryValue : parameter;
+        return equals >= 0 && CredentialQueryKeys.Contains(parameter[..equals]) ? parameter[..(equals + 1)] + RedactedQueryValue : parameter;
     }
 
     private static string? ErrorTypeOf(CurlExitCode exitCode, int statusCode) =>

@@ -81,6 +81,14 @@ internal sealed class HttpContinueWaitConnection(IConnection connection) : IConn
     /// </summary>
     internal bool HoldsBody => heldWaitTimer is not null;
 
+    /// <summary>
+    /// Gets or sets what reads and reports one interim head (such as <c>102 Processing</c>) the wait skipped, called as soon
+    /// as its last line arrived and reading only the bytes this holds; <see langword="null" /> for nothing.
+    /// </summary>
+    internal Func<CancellationToken, ValueTask>? InterimHeadArrived { get; set; }
+
+    private bool servesBufferedBytesOnly;
+
     private CancellationTokenSource? heldWaitTimer;
 
     private Task? heldWaitEnd;
@@ -316,7 +324,7 @@ internal sealed class HttpContinueWaitConnection(IConnection connection) : IConn
     /// <inheritdoc />
     public async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken)
     {
-        if (statusLineRead is not null)
+        if (statusLineRead is not null && !servesBufferedBytesOnly)
         {
             await statusLineRead.ConfigureAwait(false);
         }
@@ -385,6 +393,30 @@ internal sealed class HttpContinueWaitConnection(IConnection connection) : IConn
                 firstStatusCode = null;
                 return false;
             }
+
+            await ReportSkippedInterimHeadAsync(cancellationToken).ConfigureAwait(false);
+        }
+    }
+
+    /// <summary>
+    /// Lets <see cref="InterimHeadArrived" /> read the interim head just skipped from the replayed bytes, so it is
+    /// reported as it arrives, while the wait goes on, as curl 8.23.0 prints it (STD-383, BL-6658).
+    /// </summary>
+    private async Task ReportSkippedInterimHeadAsync(CancellationToken cancellationToken)
+    {
+        if (InterimHeadArrived is not { } report)
+        {
+            return;
+        }
+
+        servesBufferedBytesOnly = true;
+        try
+        {
+            await report(cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            servesBufferedBytesOnly = false;
         }
     }
 

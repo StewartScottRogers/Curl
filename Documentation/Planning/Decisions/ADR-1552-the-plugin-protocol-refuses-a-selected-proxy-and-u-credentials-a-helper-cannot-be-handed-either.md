@@ -24,4 +24,9 @@ leave a helper that ignores it connecting directly all the same.
 
 ## Consequences
 
-`--noproxy` or `NO_PROXY` still lets a helper run. A helper that wants `-u` reads the URL's user information.
+`--noproxy` or `NO_PROXY` still lets a helper run. A helper reads the URL's user information from the `get` or `put` line on
+its standard input; its command-line argument carries the URL without its password (ADR-1597).
+
+## Addendum (EXT-199, BL-6670)
+
+Decided by Claude under Stewart's delegation. A bearer token (`--oauth2-bearer`) and an `-H "Authorization: ..."` header (matched case-insensitively) are credentials the helper cannot be handed either, so HelperProtocolHandler refuses them with exit 4 naming the option, before it starts the helper. The token itself is never in the message. A transfer with neither still runs.

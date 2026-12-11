@@ -783,36 +783,44 @@ public static class CommandLineParser
     }
 
     /// <summary>Reports whether a file or a directory exists at <paramref name="path"/>, as curl's check does.</summary>
-    private static bool PathExistsOnDisk(string path) => PathExistsFollowingLinks(path, FinalLinkTargetOnDisk);
+    private static bool PathExistsOnDisk(string path) => PathExistsFollowingLinks(path, LinkTargetOnDisk);
 
-    /// <summary>The final target of the symbolic link at <paramref name="path"/>, or <see langword="null"/> when it is not a link.</summary>
-    public static FileSystemInfo? FinalLinkTargetOnDisk(string path) => new FileInfo(path).ResolveLinkTarget(returnFinalTarget: true);
+    /// <summary>The target the symbolic link at <paramref name="path"/> names, as written, or <see langword="null"/> when it is not a link.</summary>
+    public static string? LinkTargetOnDisk(string path) => new FileInfo(path).LinkTarget;
+
+    /// <summary>The most links followed before a chain counts as a loop, as the operating system's own limit.</summary>
+    private const int MaximumLinksFollowed = 40;
 
     /// <summary>
     /// Reports whether <paramref name="path"/> exists as <c>stat()</c> sees it: a symbolic link counts only when the
-    /// path it finally leads to exists, so a dangling link or a link loop does not (<c>--cacert</c> naming one is
-    /// "does not exist", as in curl).
+    /// path it finally leads to exists, so a dangling link or a link loop does not (an option naming one is
+    /// "does not exist", as in curl). Each link is followed by hand, because
+    /// <c>ResolveLinkTarget(returnFinalTarget: true)</c> answers with the last link when its target is missing.
     /// </summary>
     /// <param name="path">The path to look for.</param>
-    /// <param name="resolveFinalLinkTarget">Gives the final target of a link, or <see langword="null"/> for a path that is not one.</param>
-    public static bool PathExistsFollowingLinks(string path, Func<string, FileSystemInfo?> resolveFinalLinkTarget)
+    /// <param name="readLinkTarget">Gives the target a link names as written, or <see langword="null"/> for a path that is not one.</param>
+    public static bool PathExistsFollowingLinks(string path, Func<string, string?> readLinkTarget)
     {
-        if (!Path.Exists(path))
+        string current = path;
+        for (int linksFollowed = 0; linksFollowed < MaximumLinksFollowed; linksFollowed++)
         {
-            return false;
+            if (!Path.Exists(current))
+            {
+                return false;
+            }
+
+            string? target = readLinkTarget(current);
+            if (target is null)
+            {
+                return true;
+            }
+
+            // A relative target is read from the link's own folder: ".." of the link's full path, which a root keeps as itself.
+            current = Path.GetFullPath(Path.Combine(Path.GetFullPath(current), "..", target));
         }
 
-        try
-        {
-            FileSystemInfo? finalTarget = resolveFinalLinkTarget(path);
-            return finalTarget is null || Path.Exists(finalTarget.FullName);
-        }
-        catch (IOException)
-        {
-            return false;
-        }
+        return false;
     }
-
     /// <summary>
     /// Walks the arguments in order, remembers whether <c>--</c> has ended option parsing, and
     /// carries the path-existence check and the data file reader the appliers are given.

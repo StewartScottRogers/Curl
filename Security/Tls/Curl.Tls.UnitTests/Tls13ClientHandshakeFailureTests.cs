@@ -190,6 +190,22 @@ public sealed class Tls13ClientHandshakeFailureTests
     }
 
     [TestMethod]
+    public void ACertificateRequestWithAMalformedCertificateAuthoritiesListIsADecodeError()
+    {
+        Tls13TestServer server = new(TestServerCredential.Ed25519())
+        {
+            RequestClientCertificate = true,
+            CertificateRequestExtensions = [new TlsExtension(TlsExtensionType.CertificateAuthorities, [0x00])],
+        };
+        using Tls13ClientHandshake client = Client();
+        Diagnostics.Arrange("failing flight", "a CertificateRequest whose certificate_authorities is one byte");
+
+        Tls13HandshakeOutput output = RunTimed(client, server);
+
+        AssertFails(TlsAlertDescription.DecodeError, output);
+    }
+
+    [TestMethod]
     public void AnythingButANewSessionTicketAfterTheHandshakeIsUnexpected()
     {
         Tls13TestServer server = new(TestServerCredential.Ed25519());

@@ -59,6 +59,11 @@ for no more than its payload left. Any other upload (`-T`, BL-2683) goes out the
 filled to 64 KiB first, as the tool's `fread` fills it: a 200 000-byte file is frames of 65 536, 65 536, 65 536
 and 3 392 bytes, and an empty one sends no frame and writes `We are completely uploaded and fine`.
 
+Reading while uploading (BL-6621, fitness finding STD-422): while an upload goes out, `WsReadAheadConnection` keeps
+reading the connection and holds each read, so a server that echoes the upload with back-pressure is never left
+blocked in its send; `WsFrameReceiver` reads the held reads after the upload, in order and split as they came, so
+the output, `-v` and trace lines keep their order.
+
 `curl_ws_send` from a write callback (BL-2710): with `WsProtocolHandler.PerformConnection` set, a transfer that exchanges
 frames shows its connection on that `WsPerformConnection` from the `101` until it ends, so the engine's
 `ManagedEasyWebSocket` can write to it from inside the write callback of a perform that is not connect-only, as curl

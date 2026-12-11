@@ -40,6 +40,9 @@ internal sealed class SmtpControlChannel(
 {
     private const int ReadBufferSize = 4096;
 
+    /// <summary>How long the wait for <c>QUIT</c>'s reply lasts: curl's disconnect waits about one second (STD-411).</summary>
+    private static readonly TimeSpan QuitReplyTimeout = TimeSpan.FromSeconds(1);
+
     /// <summary>
     /// The most bytes a reply line may hold before its LF, so that the line with its LF is
     /// at most 65535 bytes: measured on curl 8.21.0, one byte more fails with exit 100.
@@ -90,6 +93,9 @@ internal sealed class SmtpControlChannel(
     /// </summary>
     public int LastReplyCode { get; private set; }
 
+    /// <summary>Gets what the last read from the connection threw, or <see langword="null" /> when it did not throw (STD-414).</summary>
+    public IOException? LastReadFailure { get; private set; }
+
     /// <summary>
     /// Gets whether bytes past the last reply have already been read: a reply the server
     /// pipelined behind it, which curl 8.21.0 refuses after <c>STARTTLS</c> (BL-1985).
@@ -108,6 +114,9 @@ internal sealed class SmtpControlChannel(
     /// session opens, so <c>--connect-timeout</c> bounds the greeting and the login (BL-3532).
     /// </summary>
     public CancellationToken CancellationToken { get; set; } = cancellationToken;
+
+    /// <summary>Gets or sets the clock that times the wait for <c>QUIT</c>'s reply.</summary>
+    public TimeProvider TimeProvider { get; init; } = TimeProvider.System;
 
     /// <summary>
     /// Sends <paramref name="command" /> followed by CRLF.
@@ -225,6 +234,13 @@ internal sealed class SmtpControlChannel(
         await QuitAsync().ConfigureAwait(false);
     }
 
+    /// <summary>
+    /// Sends <c>QUIT</c> and reads its reply after a reply line held a NUL byte once the connect phase was over, as
+    /// curl 8.23.0 does (STD-415); a NUL byte in the greeting, <c>EHLO</c> or login sends nothing.
+    /// </summary>
+    /// <returns>A task that completes once <c>QUIT</c>'s reply is read.</returns>
+    public ValueTask QuitAfterNulByteAsync() => QuitAsync();
+
     /// <summary>Sends <c>QUIT</c> and reads its reply as <see cref="QuitOrKeepAsync" /> describes.</summary>
     private async ValueTask QuitAsync()
     {
@@ -232,6 +248,10 @@ internal sealed class SmtpControlChannel(
         dumping = null;
         recordsColonLines = false;
         QuitSent = true;
+        CancellationToken transferToken = CancellationToken;
+        using var limit = new CancellationTokenSource(QuitReplyTimeout, TimeProvider);
+        using var linked = CancellationTokenSource.CreateLinkedTokenSource(transferToken, limit.Token);
+        CancellationToken = linked.Token;
         try
         {
             await SendAsync("QUIT").ConfigureAwait(false);
@@ -245,6 +265,14 @@ internal sealed class SmtpControlChannel(
         }
         catch (SmtpNulByteInReplyException)
         {
+        }
+        catch (OperationCanceledException)
+        {
+            // A QUIT reply that never comes, or a -m that has run out, never replaces the transfer's own result (STD-411).
+        }
+        finally
+        {
+            CancellationToken = transferToken;
         }
     }
 
@@ -317,12 +345,14 @@ internal sealed class SmtpControlChannel(
     private async ValueTask<bool> TryFillAsync()
     {
         bufferStart = 0;
+        LastReadFailure = null;
         try
         {
             bufferEnd = await connection.ReadAsync(buffer, CancellationToken).ConfigureAwait(false);
         }
-        catch (IOException)
+        catch (IOException failure)
         {
+            LastReadFailure = failure;
             bufferEnd = 0;
         }
 

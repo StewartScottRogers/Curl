@@ -72,12 +72,13 @@ internal sealed class SmtpMailTransaction(
                 ?? await SendMessageAsync(upload, size).ConfigureAwait(false);
             await channel.QuitOrKeepAsync(result.ExitCode == CurlExitCode.Ok).ConfigureAwait(false);
         }
-        catch (SmtpReplyMissingException)
+        catch (SmtpReplyMissingException missing)
         {
-            result = TransferResult.Failure(CurlExitCode.RecvError, SmtpSessionMessages.ResponseReadingFailed);
+            result = TransferResult.Failure(CurlExitCode.RecvError, missing.Message);
         }
         catch (SmtpNulByteInReplyException)
         {
+            await channel.QuitAfterNulByteAsync().ConfigureAwait(false);
             result = TransferResult.Failure(CurlExitCode.WeirdServerReply, SmtpSessionMessages.NulByteInResponseLine);
         }
         catch (InvalidDataException)
@@ -293,7 +294,7 @@ internal sealed class SmtpMailTransaction(
 
     private async ValueTask<SmtpReply> ReadReplyAsync()
     {
-        SmtpReply reply = await channel.ReadReplyAsync().ConfigureAwait(false) ?? throw new SmtpReplyMissingException();
+        SmtpReply reply = await channel.ReadReplyAsync().ConfigureAwait(false) ?? throw new SmtpReplyMissingException(channel.LastReadFailure);
         responseCode = reply.Code;
         return reply;
     }

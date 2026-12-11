@@ -167,7 +167,10 @@ public sealed class ImapProtocolHandler : IProtocolHandler
     {
         var kept = new ImapKeptConnection(connection, ImapKeptConnection.LoginKeyOf(context), TagLetterOf(connectionNumber), context.TimeProvider);
         var channel = new ImapControlChannel(
-            connection, context.Events, context.CancellationToken, context.DiagnosticLog, context.DumpHeaderOutput, kept.TagLetter, kept.CommandsSent);
+            connection, context.Events, context.CancellationToken, context.DiagnosticLog, context.DumpHeaderOutput, kept.TagLetter, kept.CommandsSent)
+        {
+            TimeProvider = context.TimeProvider,
+        };
         var session = new ImapSession(channel, tlsProvider, saslAuthenticator, context, target.UseTls, opened, kept, connectPhase);
         var lease = new ImapConnectOnlyLease(connection, session);
         await using (lease.ConfigureAwait(false))
@@ -235,7 +238,10 @@ public sealed class ImapProtocolHandler : IProtocolHandler
             ImapKeptConnection? reused = connected.IsReused ? connection.Session as ImapKeptConnection : null;
             ImapKeptConnection kept = reused ?? new ImapKeptConnection(connection, loginKey, TagLetterOf(connected.ConnectionNumber), context.TimeProvider);
             var channel = new ImapControlChannel(
-                connection, context.Events, context.CancellationToken, context.DiagnosticLog, context.DumpHeaderOutput, kept.TagLetter, kept.CommandsSent);
+                connection, context.Events, context.CancellationToken, context.DiagnosticLog, context.DumpHeaderOutput, kept.TagLetter, kept.CommandsSent)
+            {
+                TimeProvider = context.TimeProvider,
+            };
             var session = new ImapSession(channel, tlsProvider, saslAuthenticator, context, implicitTls, connectEvents.Opened, kept, connectPhase, reused is not null);
             TransferResult result;
             await using (session.ConfigureAwait(false))

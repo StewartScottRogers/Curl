@@ -119,6 +119,39 @@ internal sealed class ConnectionStream(IConnection connection, bool ownsConnecti
     /// </summary>
     public void StartReadAhead() => _readAhead = ReadAheadAsync(ReadAheadLimit);
 
+    /// <summary>Gets whether a read-ahead was started and still holds, or is still reading, bytes no read has taken.</summary>
+    public bool HasReadAheadBytes => _readAhead is not null || !_readAheadBytes.IsEmpty;
+
+    /// <summary>
+    /// Reads what the read-ahead read first, then the connection, once TLS has ended: the bytes that follow
+    /// <c>close_notify</c> are plain text, and the read-ahead's posted read may already have taken them (STD-429).
+    /// </summary>
+    /// <param name="buffer">Where the bytes go.</param>
+    /// <param name="cancellationToken">Cancels the read.</param>
+    /// <returns>The number of bytes read; 0 at the end of the connection.</returns>
+    public ValueTask<int> ReadPlaintextAsync(Memory<byte> buffer, CancellationToken cancellationToken) =>
+        ReadConnectionAsync(buffer, cancellationToken);
+
+    /// <summary>
+    /// Returns, without taking them, the bytes the read-ahead has already read that no read has taken, in the order
+    /// read, at most <paramref name="limit" />; reads still posted are not waited for (STD-343).
+    /// </summary>
+    /// <param name="limit">The most bytes returned.</param>
+    /// <returns>The bytes; none when no read-ahead was started or it holds none yet.</returns>
+    public async ValueTask<ReadOnlyMemory<byte>> PeekReadAheadBytesAsync(int limit)
+    {
+        var waiting = new MemoryStream();
+        waiting.Write(_readAheadBytes.Span[..Math.Min(limit, _readAheadBytes.Length)]);
+        for (var pending = _readAhead; waiting.Length < limit && pending is { IsCompletedSuccessfully: true };)
+        {
+            var chunk = await pending.ConfigureAwait(false);
+            waiting.Write(chunk.Bytes.Span[..Math.Min(limit - (int)waiting.Length, chunk.Bytes.Length)]);
+            pending = chunk.Next;
+        }
+
+        return waiting.ToArray();
+    }
+
     /// <summary>Gets the most bytes the read-ahead holds before it stops reading.</summary>
     internal const int ReadAheadLimit = 64 * 1024;
 
@@ -195,6 +228,19 @@ internal sealed class ConnectionStream(IConnection connection, bool ownsConnecti
     /// </summary>
     public bool FirstRecordVersionAboveTls =>
         _recordStartCount == _recordStart.Length && _recordStart[0] is >= 20 and <= 23 && _recordStart[1] > 3;
+
+    /// <summary>Gets a value indicating whether the first byte the server sent was a record's content type of <c>alert</c> (21) (STD-407).</summary>
+    public bool FirstRecordIsAlert => _recordStartCount >= 1 && _recordStart[0] == AlertContentType;
+
+    /// <summary>
+    /// Gets a value indicating whether the first byte the server sent was <c>0x80</c>, the start of an SSLv2-format record header,
+    /// which <see cref="System.Net.Security.SslStream" /> waits on rather than rejects (STD-407).
+    /// </summary>
+    public bool FirstRecordIsSslv2Header => _recordStartCount >= 1 && _recordStart[0] == Sslv2HeaderFirstByte;
+
+    private const byte AlertContentType = 21;
+
+    private const byte Sslv2HeaderFirstByte = 0x80;
 
     // Serves the read from what the read-ahead read first, the connection once that is all taken.
     private async ValueTask<int> ReadConnectionAsync(Memory<byte> buffer, CancellationToken cancellationToken)

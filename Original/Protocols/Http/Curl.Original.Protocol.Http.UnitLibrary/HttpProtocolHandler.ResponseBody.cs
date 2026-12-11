@@ -68,6 +68,23 @@ public sealed partial class HttpProtocolHandler
     }
 
     /// <summary>
+    /// Decides whether the body of a 304 that <c>-L</c> follows is read as its Content-Length frames it:
+    /// curl 8.23.0 reads it as it does an ignored body, so the connection stays reusable
+    /// (measured, BL-6630 Notes).
+    /// </summary>
+    private static bool ReadsDiscarded304Body(HttpRequestPlan plan, HttpResponseHead head, bool discardsBody) =>
+        discardsBody
+            && IsFollowedNotModified(plan, head)
+            && !plan.Options.IgnoreContentLength
+            && HttpContentLength.Find(head.Headers) is not null;
+
+    private static bool IsFollowedNotModified(HttpRequestPlan plan, HttpResponseHead head) =>
+        !plan.Context.NoBody
+            && plan.Options.FollowRedirects
+            && head.StatusLine.StatusCode == 304
+            && HttpRedirectLocation.Find(plan.Context.Url, head) is not null;
+
+    /// <summary>
     /// Copies the body into the transfer's output, or into nothing when it is discarded, then
     /// writes its trailers (<see cref="ReadBodyAsync" />).
     /// </summary>
@@ -83,6 +100,7 @@ public sealed partial class HttpProtocolHandler
         Stream bodyOutput = discardsBody ? Stream.Null : context.Output;
         SetBodyLimitAndSinks(plan, body, discardsBody, ReportsIgnoredBodyProgress(plan, head));
         body.Http2Stream = requestStream as Http2StreamConnection;
+        body.ReadsBodyOfBodilessStatus = ReadsDiscarded304Body(plan, head, discardsBody);
         HttpTransferException? failedTransfer = null;
         try
         {

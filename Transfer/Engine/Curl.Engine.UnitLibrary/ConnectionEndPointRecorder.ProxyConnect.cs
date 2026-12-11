@@ -7,6 +7,9 @@ internal sealed partial class ConnectionEndPointRecorder
     /// <summary>The status of the proxy's reply to the transfer's last CONNECT, or <c>0</c>.</summary>
     private int proxyConnectResponseCode;
 
+    /// <summary>The status of the proxy's reply to the CONNECT of the redirect hop before this one, or <c>0</c>.</summary>
+    private int earlierHopConnectResponseCode;
+
     /// <summary>The bytes of the proxy's replies to every CONNECT of the transfer.</summary>
     private long proxyConnectHeaderBytes;
 
@@ -28,6 +31,8 @@ internal sealed partial class ConnectionEndPointRecorder
     {
         if (connect.ProxyConnectResponseCode == 0)
         {
+            // A reused connection is the earlier hop's tunnel, whose status the redirect's hop keeps (STD-393).
+            proxyConnectResponseCode = connect.IsReused && proxyConnectResponseCode == 0 ? earlierHopConnectResponseCode : proxyConnectResponseCode;
             return;
         }
 
@@ -41,8 +46,9 @@ internal sealed partial class ConnectionEndPointRecorder
     }
 
     /// <summary>Forgets the recorded CONNECT replies.</summary>
-    private void ClearProxyConnect()
+    private void ClearProxyConnect(bool followingRedirect)
     {
+        earlierHopConnectResponseCode = followingRedirect ? proxyConnectResponseCode : 0;
         proxyConnectResponseCode = 0;
         proxyConnectHeaderBytes = 0;
         connectReplyHeaderCount = 0;

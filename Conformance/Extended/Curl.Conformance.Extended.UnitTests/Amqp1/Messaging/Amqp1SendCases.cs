@@ -72,7 +72,12 @@ public sealed class Amqp1SendCases
             Assert.AreEqual(0u, transfer.Field(0));
             Assert.IsNotNull(transfer.Field(1), "the first transfer of a delivery carries its delivery-id");
             Assert.IsInstanceOfType<byte[]>(transfer.Field(2), "the first transfer of a delivery carries its delivery-tag");
-            Amqp1ReferenceDescribed section = Amqp1ReferenceMessage.Decode(Payload(container)).Single();
+            // ADR-1580: the message begins with a header section holding durable true, then the one data section.
+            Amqp1ReferenceDescribed[] sections = [.. Amqp1ReferenceMessage.Decode(Payload(container))];
+            Assert.HasCount(2, sections);
+            Assert.AreEqual(Amqp1ReferenceMessage.Header, sections[0].Descriptor);
+            Assert.AreEqual(true, sections[0].Field(0));
+            Amqp1ReferenceDescribed section = sections[1];
             Assert.AreEqual(Amqp1ReferenceMessage.Data, section.Descriptor);
             CollectionAssert.AreEqual("hi"u8.ToArray(), (byte[])section.Value!);
         });
@@ -131,7 +136,12 @@ public sealed class Amqp1SendCases
             Assert.IsFalse(true.Equals(transfers[^1].Field(5)), "the last transfer carries no more");
             Assert.IsTrue(transfers.All(transfer => transfer.Field(1) is null || transfer.Field(1)!.Equals(transfers[0].Field(1))), "a continuation keeps the delivery-id");
             Assert.IsTrue(transfers.All(transfer => 0u.Equals(transfer.Field(0))), "every transfer is on the attached handle");
-            Amqp1ReferenceDescribed section = Amqp1ReferenceMessage.Decode(Payload(container)).Single();
+            // ADR-1580: the message begins with a header section holding durable true, then the one data section.
+            Amqp1ReferenceDescribed[] sections = [.. Amqp1ReferenceMessage.Decode(Payload(container))];
+            Assert.HasCount(2, sections);
+            Assert.AreEqual(Amqp1ReferenceMessage.Header, sections[0].Descriptor);
+            Assert.AreEqual(true, sections[0].Field(0));
+            Amqp1ReferenceDescribed section = sections[1];
             CollectionAssert.AreEqual(Encoding.ASCII.GetBytes(body), (byte[])section.Value!);
         });
 }

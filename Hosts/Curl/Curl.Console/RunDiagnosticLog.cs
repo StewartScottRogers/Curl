@@ -20,6 +20,12 @@ internal sealed class RunDiagnosticLog : IAsyncDisposable
     /// </summary>
     internal const string LogFileOpenFailedPrefix = "Warning: Failed to open the --log-file ";
 
+    /// <summary>
+    /// The mode a newly created <c>--log-file</c> receives on a POSIX system, before the umask: <c>0600</c>,
+    /// so the request lines it holds are not readable by other local users (ADR-1595, BL-6675). Windows ignores it.
+    /// </summary>
+    internal const UnixFileMode LogFileCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
+
     /// <summary>The <c>--log-file</c> writer the log owns, or <see langword="null" /> for none.</summary>
     private readonly StreamWriter? logFile;
 
@@ -72,7 +78,7 @@ internal sealed class RunDiagnosticLog : IAsyncDisposable
         }
 
         FileOpenResult opened = await fileSystem
-            .OpenForWriteAsync(logFilePath, FileWriteMode.Truncate, DeferredOutputFileStream.CreateMode, CancellationToken.None)
+            .OpenForWriteAsync(logFilePath, FileWriteMode.Truncate, LogFileCreateMode, CancellationToken.None)
             .ConfigureAwait(false);
         if (opened.Content is not { } file)
         {

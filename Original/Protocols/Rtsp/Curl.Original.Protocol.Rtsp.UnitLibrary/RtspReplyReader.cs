@@ -55,6 +55,57 @@ internal static class RtspReplyReader
     /// <exception cref="RtspTransferException">The reply is refused, or a read or write failed.</exception>
     internal static async ValueTask<RtspReplyHead> ReadHeadAsync(IConnection connection, RtspSessionState session, Stream? headerOutput, ITransferEvents events, CancellationToken cancellationToken, RtspTransferLog log, long? maxFileSize, RtspInterleavedFrameFilter? frames = null)
     {
+        RtspReplyHead? interim = null;
+        while (true)
+        {
+            RtspReplyHead head;
+            try
+            {
+                head = await ReadOneHeadAsync(connection, session, headerOutput, events, cancellationToken, log, maxFileSize, frames).ConfigureAwait(false);
+            }
+            catch (RtspTransferException exception) when (interim is not null && IsEmptyReplyError(exception))
+            {
+                // The server closed after the interim reply and sent nothing more: the interim reply is all there is,
+                // its blank line already reported.
+                return interim with { EndLine = null };
+            }
+
+            int interimLength = interim?.Length ?? 0;
+            if (head.EndLine is null || IsFinalStatus(head.StatusCode))
+            {
+                return head with { Length = head.Length + interimLength };
+            }
+
+            // A 1xx interim reply is not the final one: its head is shown, then the next head is read (STD-430).
+            events.ReportResponseHeader(head.EndLine);
+            log.HeaderRead(head.EndLine);
+            interim = head with { Length = head.Length + interimLength };
+            session.CarriedBytes = head.Remaining;
+        }
+    }
+
+    private static bool IsEmptyReplyError(RtspTransferException exception)
+        => exception.ExitCode == CurlExitCode.GotNothing;
+
+    private static bool IsFinalStatus(int statusCode)
+        => statusCode is < 100 or > 199;
+
+    /// <summary>Hands a line to <paramref name="parser" />; a refusal after the status line carries that status, which curl reports as the response code (STD-431).</summary>
+    private static void AcceptLine(RtspReplyHeadParser parser, byte[] line)
+    {
+        try
+        {
+            parser.Accept(line);
+        }
+        catch (RtspTransferException refusal) when (parser.HasStatus)
+        {
+            refusal.StatusCode = parser.StatusCode;
+            throw;
+        }
+    }
+
+    private static async ValueTask<RtspReplyHead> ReadOneHeadAsync(IConnection connection, RtspSessionState session, Stream? headerOutput, ITransferEvents events, CancellationToken cancellationToken, RtspTransferLog log, long? maxFileSize, RtspInterleavedFrameFilter? frames)
+    {
         RtspReplyHeadParser parser = new(session, maxFileSize);
         byte[] buffer = new byte[Math.Max(BufferSize, session.CarriedBytes.Length)];
         session.CarriedBytes.CopyTo(buffer, 0);
@@ -68,7 +119,7 @@ internal static class RtspReplyReader
             while ((lineEnd = ReadableLineEnd(parser, buffer.AsSpan(0, received), processed)) > 0)
             {
                 byte[] line = RtspHeaderFolding.Unfold(buffer.AsSpan(processed, lineEnd - processed));
-                parser.Accept(line);
+                AcceptLine(parser, line);
                 ReportOverflow(parser, events);
                 await WriteAsync(headerOutput, line, cancellationToken).ConfigureAwait(false);
                 if (parser.IsComplete)

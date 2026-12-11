@@ -28,7 +28,8 @@ internal sealed partial class ConnectionEndPointRecorder
 
     /// <summary>
     /// Forgets what the previous transfer recorded, or - for a redirect's next hop - sets it aside as the earlier hop's,
-    /// which a hop that fails before it connects reports in its place as libcurl 8.22.0 keeps them (BL-3314).
+    /// which a hop that fails before it connects reports in its place as libcurl 8.22.0 keeps them (BL-3314). A
+    /// redirect's hop also keeps the CONNECT status, which a hop reusing the tunnel reports as curl does (STD-393).
     /// </summary>
     /// <param name="followingRedirect">Whether the transfer about to run is a redirect's next hop.</param>
     internal void Clear(bool followingRedirect = false)
@@ -36,7 +37,7 @@ internal sealed partial class ConnectionEndPointRecorder
         SetAsideEarlierHop(followingRedirect);
         ClearEndPoints();
         ClearConnectFailure();
-        ClearProxyConnect();
+        ClearProxyConnect(followingRedirect);
         FailedHandshakeTimings = null;
     }
 

@@ -27,6 +27,9 @@ internal sealed class LegacyTlsTestServer(Stream transport, TlsProtocolVersion v
     private Tls12RecordReadState _reader = Tls12RecordReadState.CreatePlaintext(TlsProtocolVersion.Tls12);
     private Tls12RecordWriteState _writer = Tls12RecordWriteState.CreatePlaintext(version);
 
+    /// <summary>Gets or sets a value indicating whether the server answers the client's Finished with a fatal <c>handshake_failure</c> alert, as one that requires a client certificate does (STD-401).</summary>
+    public bool AlertsInsteadOfFinishing { get; init; }
+
     /// <summary>Gets the version of every record the client sent, in order.</summary>
     public List<ushort> RecordVersions { get; } = [];
 
@@ -55,6 +58,12 @@ internal sealed class LegacyTlsTestServer(Stream transport, TlsProtocolVersion v
         var expectedClientVerifyData = prf.ComputeClientVerifyData(masterSecret, HashTranscript());
         var finished = await ReceiveHandshakeMessageAsync();
         CollectionAssert.AreEqual(expectedClientVerifyData, finished.Body);
+
+        if (AlertsInsteadOfFinishing)
+        {
+            await SendAsync(TlsContentType.Alert, [2, 40]);
+            return;
+        }
 
         await SendAsync(TlsContentType.ChangeCipherSpec, Tls12OutgoingMessage.ChangeCipherSpec.Bytes);
         _writer = Tls12RecordWriteState.Create(parameters, keyBlock.ServerWrite, SystemTlsRandomSource.Instance);

@@ -27,7 +27,7 @@ public sealed class HelperProtocolHandler(IReadOnlyDictionary<string, string> pr
         IHelperProcess helper;
         try
         {
-            helper = starter.Start(program, context.Url.OriginalString);
+            helper = starter.Start(program, WithoutPassword(context.Url));
         }
         catch (IOException failure)
         {
@@ -43,7 +43,7 @@ public sealed class HelperProtocolHandler(IReadOnlyDictionary<string, string> pr
     /// <summary>
     /// Gives the failure for a transfer whose proxy or <c>-u</c> credentials the helper would never see: the helper protocol
     /// has no channel for either, so running it would connect directly although a proxy is selected, or drop the credentials
-    /// without a word (EXT-169, ADR-1552). Otherwise <see langword="null" />.
+    /// without a word (EXT-169, ADR-1552, EXT-199). Otherwise <see langword="null" />.
     /// </summary>
     /// <param name="context">The transfer.</param>
     /// <returns>Exit 97 naming the proxy, exit 4 naming <c>-u</c>, or <see langword="null" />.</returns>
@@ -54,9 +54,54 @@ public sealed class HelperProtocolHandler(IReadOnlyDictionary<string, string> pr
             return TransferResult.Failure(CurlExitCode.Proxy, $"{context.Url.Scheme}:// cannot go through the proxy {proxy.Host}:{proxy.Port} (-x, ALL_PROXY): a curl-proto helper cannot be handed a proxy, so it would connect directly; give --noproxy to connect directly");
         }
 
-        return context.Credentials is not null && context.Url.User is null
-            ? TransferResult.Failure(CurlExitCode.NotBuiltIn, $"{context.Url.Scheme}:// cannot take -u credentials: a curl-proto helper cannot be handed them; put them in the URL if the helper reads them there")
-            : null;
+        if (context.Credentials is not null && context.Url.User is null)
+        {
+            return TransferResult.Failure(CurlExitCode.NotBuiltIn, $"{context.Url.Scheme}:// cannot take -u credentials: the curl-proto helper protocol has no channel for them");
+        }
+
+        return BearerRefusal(context);
+    }
+
+    /// <summary>
+    /// Gives the exit 4 failure for a <c>--oauth2-bearer</c> token or an <c>-H "Authorization: ..."</c> header, which the
+    /// helper protocol cannot carry either (EXT-199). Otherwise <see langword="null" />.
+    /// </summary>
+    /// <param name="context">The transfer.</param>
+    /// <returns>Exit 4 naming the option, or <see langword="null" />.</returns>
+    private static TransferResult? BearerRefusal(ITransferContext context)
+    {
+        string? option = context.Http switch
+        {
+            { BearerToken: not null } => "--oauth2-bearer",
+            { } http when http.Headers.Any(static header => header.StartsWith("Authorization:", StringComparison.OrdinalIgnoreCase)) => "-H \"Authorization: ...\"",
+            _ => null,
+        };
+
+        return option is null
+            ? null
+            : TransferResult.Failure(CurlExitCode.NotBuiltIn, $"{context.Url.Scheme}:// cannot take {option}: a curl-proto helper cannot be handed an authorization");
+    }
+
+    /// <summary>
+    /// Gives the URL as typed with its password taken out, for the helper's command line, where a process list shows it to
+    /// other users (EXT-200, ADR-1597); the helper still reads the whole URL, password included, on its standard input.
+    /// </summary>
+    /// <param name="url">The transfer's URL.</param>
+    /// <returns><c>scheme://user@host/...</c> for <c>scheme://user:password@host/...</c>; otherwise the URL as typed.</returns>
+    internal static string WithoutPassword(CurlUrl url)
+    {
+        string typed = url.OriginalString;
+        if (url.Password is null)
+        {
+            return typed;
+        }
+
+        // The scheme's colon is the first; curl splits the user information at its first '@' and the password at the
+        // next colon, which sits in that user information because the URL has a password.
+        int userStart = typed.IndexOf(':') + 1;
+        int userInformationEnd = typed.IndexOf('@', userStart);
+        int passwordColon = typed.IndexOf(':', userStart, userInformationEnd - userStart);
+        return string.Concat(typed.AsSpan(0, passwordColon), typed.AsSpan(userInformationEnd));
     }
 
     private static async ValueTask<TransferResult> ExchangeAsync(HelperExchange exchange)

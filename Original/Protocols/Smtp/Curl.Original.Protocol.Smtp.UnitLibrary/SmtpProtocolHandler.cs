@@ -211,6 +211,7 @@ public sealed class SmtpProtocolHandler : IProtocolHandler
                 connection, context.Events, context.CancellationToken, context.DiagnosticLog, context.DumpHeaderOutput)
             {
                 Trace = trace,
+                TimeProvider = context.TimeProvider,
             };
 
             // curl reads the login options and decodes the path once connected, so malformed
@@ -349,7 +350,7 @@ public sealed class SmtpProtocolHandler : IProtocolHandler
     /// Gives every result, failed or not, the reply lines holding a colon that <c>%{num_headers}</c>
     /// counts (STD-324).
     /// </summary>
-    private static TransferResult WithColonReplyLines(TransferResult result, SmtpControlChannel channel)
+    internal static TransferResult WithColonReplyLines(TransferResult result, SmtpControlChannel channel)
         => channel.ColonReplyLines.Count == 0
             ? result
             : result with { Report = (result.Report ?? new TransferReport()) with { PseudoHeaders = channel.ColonReplyLines } };

@@ -89,14 +89,16 @@ internal static class OpenSslHandshakeText
     private static List<string> Lines(TlsHandshakeEvent handshake, IReadOnlyList<string> alpnLines, bool isLibreSsl)
     {
         // A handshake that failed before it negotiated anything printed only the ALPN offer
-        // before its ClientHello (exit 35, measured with curl 8.18.0, BL-1178).
+        // before its ClientHello (exit 35, measured with curl 8.18.0, BL-1178); a traced one has
+        // printed it already, ahead of its ClientHello (STD-401).
+        List<string> offerLines = handshake.AlpnOfferReported ? [] : [.. alpnLines.Take(1)];
         if (handshake.Failed && handshake.ProtocolVersion == SslProtocols.None)
         {
-            return [.. alpnLines.Take(1)];
+            return offerLines;
         }
 
         var lines = new List<string>();
-        lines.AddRange(alpnLines.Take(1));
+        lines.AddRange(offerLines);
         lines.Add(ConnectionLine(handshake, isLibreSsl));
         if (handshake.EchResult is { } echResult)
         {
@@ -119,10 +121,11 @@ internal static class OpenSslHandshakeText
             lines.AddRange(handshake.PeerCertificateChain
                 .Select((chainCertificate, level) => OpenSslCertificateText.CertificateLevel(level, chainCertificate, isLibreSsl))
                 .OfType<string>());
-            if (HostNameMatches(handshake, certificate, lines) && !CertificateRefused(handshake))
+            if (HostNameMatches(handshake, certificate, lines))
             {
-                lines.AddRange(VerifyResult(handshake, isLibreSsl));
-                lines.AddRange(TransferEventInfoText.PinnedPublicKeyHashLines(handshake));
+                lines.AddRange(CertificateRefused(handshake)
+                    ? RefusedVerifyResult(handshake, isLibreSsl)
+                    : VerifyResult(handshake, isLibreSsl).Concat(TransferEventInfoText.PinnedPublicKeyHashLines(handshake)));
             }
         }
     }
@@ -154,7 +157,8 @@ internal static class OpenSslHandshakeText
     }
 
     // A certificate refused without -k is curl's exit 60, whose message is the verify result:
-    // it prints neither verify result line nor the pin's hash (measured with curl 8.18.0, BL-1178).
+    // curl 8.23.0 prints the "OpenSSL verify result" line before it but neither the verdict line nor
+    // the pin's hash (STD-401; 8.18.0 printed no verify line at all, BL-1178).
     private static bool CertificateRefused(TlsHandshakeEvent handshake) =>
         handshake.Failed && handshake.VerifiedHostName is not null && VerifyResultOf(handshake) != 0;
 
@@ -165,6 +169,10 @@ internal static class OpenSslHandshakeText
     {
         return suite is { } negotiated ? CipherNames.GetValueOrDefault(negotiated, negotiated.ToString()) : "(NONE)";
     }
+
+    // The one line curl 8.23.0 prints for a refused certificate; LibreSSL prints none.
+    private static IEnumerable<string> RefusedVerifyResult(TlsHandshakeEvent handshake, bool isLibreSsl) =>
+        isLibreSsl ? [] : ["OpenSSL verify result: " + VerifyResultOf(handshake).ToString("x", CultureInfo.InvariantCulture)];
 
     private static IEnumerable<string> VerifyResult(TlsHandshakeEvent handshake, bool isLibreSsl)
     {

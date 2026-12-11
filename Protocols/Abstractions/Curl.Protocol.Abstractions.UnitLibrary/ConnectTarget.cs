@@ -238,6 +238,19 @@ public sealed record ConnectTarget(string Host, int Port, bool UseTls)
     public bool TrustsSystemStoreOnly { get; init; }
 
     /// <summary>
+    /// Gets whether the TLS handshake checks the server certificate and host name even when the
+    /// transfer's <c>-k</c> (<c>--insecure</c>) turns those checks off; <see langword="false" />, the
+    /// default, to check as the transfer's options say.
+    /// </summary>
+    /// <remarks>
+    /// <c>-k</c> names trust for the transfer's own server only. The OAuth 2.0 extension sets it for
+    /// its token and device authorization endpoints, which it sends the client secret to (EXT-189,
+    /// ADR-1596). <c>--cacert</c>, <c>--capath</c> and the pinned public key still apply. A TLS
+    /// provider that cannot check otherwise than its options say ignores it.
+    /// </remarks>
+    public bool IgnoresInsecure { get; init; }
+
+    /// <summary>
     /// Gets whether the transfer fails on an HTTP status of 400 or above (<c>-f</c>, libcurl's
     /// <c>CURLOPT_FAILONERROR</c>; not <c>--fail-with-body</c>); <see langword="false" />, the
     /// default, otherwise.

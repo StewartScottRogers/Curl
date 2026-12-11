@@ -8,8 +8,8 @@ subscriptions, flow control) through the real curl command line (BL-4485). The c
 (`Mqtt5/Mqtt5ReferenceBroker`, BL-4517) answering with the packets `Mqtt5/PublishSubscribe/Mqtt5PublishSubscribeBytes`
 builds. IDs are the specification's own; a binding sentence without a number has a `MQTT5-<section>-<n>` ID of its own.
 
-curl publishes one message at QoS 0 with `-d`, or subscribes to one filter at QoS 0 and writes each message until the
-server's DISCONNECT. It never sends a QoS 1 or 2 PUBLISH, an UNSUBSCRIBE, a Topic Alias Maximum, a Receive Maximum or a
+curl publishes one message with `-d` at QoS 1 (QoS 0 only when the CONNACK returns Maximum QoS 0), waits for its PUBACK and fails on a failure reason code (EXT-194), or subscribes to one filter at QoS 0 and writes each message until the
+server's DISCONNECT. It never sends a QoS 2 PUBLISH, a retransmission, an UNSUBSCRIBE, a Topic Alias Maximum, a Receive Maximum or a
 Maximum Packet Size, and always sets Clean Start, so the statements binding a QoS > 0 sender, an unsubscriber or a
 resumed session are `n/a`. The keep-alive cases run on real time with a one-second Server Keep Alive and `-m` as a
 guard; their cost is a few seconds. The client's end of a missing PINGRESP and of a Topic Alias it never allowed are
@@ -17,8 +17,8 @@ decided in ADR-1199.
 
 | ID | Level | Requirement | Covered by |
 |----|-------|-------------|------------|
-| Mqtt5:MQTT-3.3.1-1 | MUST | DUP is 0 on the first attempt to send a PUBLISH. | PublishCases.Publish_SendsQos0WithNoDupRetainOrPropertiesThenDisconnects |
-| Mqtt5:MQTT-3.3.1-2 | MUST | DUP is 0 on every QoS 0 message. | PublishCases.Publish_SendsQos0WithNoDupRetainOrPropertiesThenDisconnects |
+| Mqtt5:MQTT-3.3.1-1 | MUST | DUP is 0 on the first attempt to send a PUBLISH. | PublishCases.Publish_SendsQos1WithNoDupRetainOrPropertiesThenDisconnects |
+| Mqtt5:MQTT-3.3.1-2 | MUST | DUP is 0 on every QoS 0 message. | PublishCases.Publish_SendsQos1WithNoDupRetainOrPropertiesThenDisconnects |
 | Mqtt5:MQTT-3.3.1-3 | MUST | The DUP of an outgoing PUBLISH is set independently of the incoming one. | n/a: binds the server |
 | Mqtt5:MQTT-3.3.1-4 | MUST NOT | A PUBLISH does not set both QoS bits; a receiver treats it as malformed. | ReceivedPublishCases.Received_BothQosBitsSet_IsAMalformedPacketWithExit8 |
 | Mqtt5:MQTT-3.3.1-5 | MUST | A retained message replaces the one stored for its topic. | n/a: binds the server; curl never sets RETAIN |
@@ -30,7 +30,7 @@ decided in ADR-1199.
 | Mqtt5:MQTT-3.3.1-11 | MUST NOT | Retain Handling 2 sends none. | n/a: binds the server |
 | Mqtt5:MQTT-3.3.1-12 | MUST | Retain As Published 0 forwards RETAIN as 0. | n/a: binds the server |
 | Mqtt5:MQTT-3.3.1-13 | MUST | Retain As Published 1 forwards RETAIN as published. | n/a: binds the server |
-| Mqtt5:MQTT-3.3.2-1 | MUST | The Topic Name is the first field of the variable header, a UTF-8 Encoded String. | PublishCases.Publish_SendsQos0WithNoDupRetainOrPropertiesThenDisconnects |
+| Mqtt5:MQTT-3.3.2-1 | MUST | The Topic Name is the first field of the variable header, a UTF-8 Encoded String. | PublishCases.Publish_SendsQos1WithNoDupRetainOrPropertiesThenDisconnects |
 | Mqtt5:MQTT-3.3.2-2 | MUST NOT | A Topic Name holds no wildcard character. | PublishCases.Publish_WildcardInTheTopicName_IsRefusedBeforeAnyPacketWithExit3 |
 | Mqtt5:MQTT5-3.3.2.1-1 | MUST | A receiver treats a PUBLISH whose Topic Name holds a wildcard as malformed (sections 3.3.2.1 and 4.7). | ReceivedPublishCases.Received_WildcardInTheTopicName_IsAMalformedPacketWithExit8 |
 | Mqtt5:MQTT-3.3.2-3 | MUST | The Topic Name sent to a subscriber matches its filter. | n/a: binds the server |
@@ -38,8 +38,8 @@ decided in ADR-1199.
 | Mqtt5:MQTT-3.3.2-5 | MUST | The server deletes an expired message. | n/a: binds the server |
 | Mqtt5:MQTT-3.3.2-6 | MUST | The server forwards the Message Expiry Interval less the time it waited. | n/a: binds the server |
 | Mqtt5:MQTT-3.3.2-7 | MUST NOT | A receiver carries no Topic Alias mapping from one connection to the next. | n/a: curl makes one connection per transfer and keeps no alias mapping |
-| Mqtt5:MQTT-3.3.2-8 | MUST NOT | A sender sends no Topic Alias of 0. | PublishCases.Publish_SendsQos0WithNoDupRetainOrPropertiesThenDisconnects |
-| Mqtt5:MQTT-3.3.2-9 | MUST NOT | A client sends no Topic Alias above the server's Topic Alias Maximum. | PublishCases.Publish_SendsQos0WithNoDupRetainOrPropertiesThenDisconnects |
+| Mqtt5:MQTT-3.3.2-8 | MUST NOT | A sender sends no Topic Alias of 0. | PublishCases.Publish_SendsQos1WithNoDupRetainOrPropertiesThenDisconnects |
+| Mqtt5:MQTT-3.3.2-9 | MUST NOT | A client sends no Topic Alias above the server's Topic Alias Maximum. | PublishCases.Publish_SendsQos1WithNoDupRetainOrPropertiesThenDisconnects |
 | Mqtt5:MQTT-3.3.2-10 | MUST | A client accepts every Topic Alias from 1 to the Topic Alias Maximum it sent. | n/a: curl sends no Topic Alias Maximum, so it accepts none (Mqtt5:MQTT5-3.3.2.3.4-1) |
 | Mqtt5:MQTT5-3.3.2.3.4-1 | MUST | A receiver treats a Topic Alias of 0 or above its Topic Alias Maximum as a Protocol Error and sends DISCONNECT 0x94 Topic Alias invalid. | ReceivedPublishCases.Received_TopicAliasSetAndReused_IsRefusedWithDisconnect0x94 |
 | Mqtt5:MQTT-3.3.2-11 | MUST NOT | The server sends no Topic Alias above the client's Topic Alias Maximum. | n/a: binds the server |
@@ -58,12 +58,12 @@ decided in ADR-1199.
 | Mqtt5:MQTT-3.3.4-3 | MUST | The server sends the Subscription Identifiers of the matching subscriptions. | n/a: binds the server |
 | Mqtt5:MQTT-3.3.4-4 | MUST | Each copy for overlapping subscriptions carries its own identifier. | n/a: binds the server |
 | Mqtt5:MQTT-3.3.4-5 | MUST | One copy for overlapping subscriptions carries all their identifiers. | n/a: binds the server |
-| Mqtt5:MQTT-3.3.4-6 | MUST NOT | A client's PUBLISH carries no Subscription Identifier. | PublishCases.Publish_SendsQos0WithNoDupRetainOrPropertiesThenDisconnects |
-| Mqtt5:MQTT-3.3.4-7 | MUST NOT | A client sends no more unacknowledged QoS > 0 PUBLISH than the server's Receive Maximum. | PublishCases.Publish_SendsQos0WithNoDupRetainOrPropertiesThenDisconnects |
+| Mqtt5:MQTT-3.3.4-6 | MUST NOT | A client's PUBLISH carries no Subscription Identifier. | PublishCases.Publish_SendsQos1WithNoDupRetainOrPropertiesThenDisconnects |
+| Mqtt5:MQTT-3.3.4-7 | MUST NOT | A client sends no more unacknowledged QoS > 0 PUBLISH than the server's Receive Maximum. | PublishCases.Publish_SendsQos1WithNoDupRetainOrPropertiesThenDisconnects |
 | Mqtt5:MQTT-3.3.4-8 | MUST NOT | A client delays no packet but PUBLISH because of Receive Maximum. | n/a: curl sends no QoS > 0 PUBLISH, so its quota never runs out |
 | Mqtt5:MQTT-3.3.4-9 | MUST NOT | The server sends no more unacknowledged QoS > 0 PUBLISH than the client's Receive Maximum. | n/a: binds the server |
 | Mqtt5:MQTT-3.3.4-10 | MUST NOT | The server delays no packet but PUBLISH because of Receive Maximum. | n/a: binds the server |
-| Mqtt5:MQTT5-4.3.1-1 | MUST | A QoS 0 PUBLISH is not acknowledged, so its sender waits for no PUBACK (section 4.3.1, table 3-4). | PublishCases.Publish_Qos0AnsweredWithAPuback_DoesNotWaitForItAndExits0 |
+| Mqtt5:MQTT5-4.3.1-1 | MUST | A QoS 0 PUBLISH is not acknowledged, so its sender waits for no PUBACK (section 4.3.1, table 3-4). | PublishCases.Publish_ConnAckMaximumQos0_SendsQos0WithNoPacketIdentifierAndWaitsForNoPuback |
 | Mqtt5:MQTT-3.4.2-1 | MUST | A PUBACK carries one of the PUBACK Reason Codes. | n/a: curl sends PUBACK only for QoS 1 (Mqtt5:MQTT-4.3.2-4) |
 | Mqtt5:MQTT-3.4.2-2 | MUST NOT | A Reason String is not added past the Maximum Packet Size. | n/a: curl sends no Reason String |
 | Mqtt5:MQTT-3.4.2-3 | MUST NOT | A User Property is not added past the Maximum Packet Size. | n/a: curl sends no User Property |
@@ -113,10 +113,10 @@ decided in ADR-1199.
 | Mqtt5:MQTT5-3.12-1 | MUST | While it waits, the client sends PINGREQ again each keep-alive period and accepts each PINGRESP (sections 3.1.2.10 and 3.12). | KeepAliveCases.Subscribe_ServerKeepAlive_PingsAgainEachIntervalAndAcceptsEachPingresp |
 | Mqtt5:MQTT5-3.1.2.10-1 | SHOULD | A client that receives no PINGRESP within a reasonable time after PINGREQ closes the connection (section 3.1.2.10). | KeepAliveCases.Subscribe_NoPingrespWithinTheInterval_ClosesTheConnectionWithDisconnect0x8D |
 | Mqtt5:MQTT5-3.1.2.11.4-1 | MUST | Without a Maximum Packet Size the receiver imposes no limit beyond the protocol's, so a client that sends none accepts any PUBLISH (section 3.1.2.11.4). | ReceivedPublishCases.Received_MessageLargerThan64KiB_IsWrittenWholeSinceCurlAnnouncesNoMaximumPacketSize |
-| Mqtt5:MQTT-4.3.1-1 | MUST | A QoS 0 sender sends PUBLISH with QoS 0 and DUP 0. | PublishCases.Publish_SendsQos0WithNoDupRetainOrPropertiesThenDisconnects |
-| Mqtt5:MQTT-4.3.2-1 | MUST | A QoS 1 sender gives each new message an unused Packet Identifier. | n/a: curl sends no QoS 1 PUBLISH |
-| Mqtt5:MQTT-4.3.2-2 | MUST | A QoS 1 sender sends PUBLISH with QoS 1 and DUP 0. | n/a: curl sends no QoS 1 PUBLISH |
-| Mqtt5:MQTT-4.3.2-3 | MUST | A QoS 1 sender treats the PUBLISH as unacknowledged until its PUBACK. | n/a: curl sends no QoS 1 PUBLISH |
+| Mqtt5:MQTT-4.3.1-1 | MUST | A QoS 0 sender sends PUBLISH with QoS 0 and DUP 0. | PublishCases.Publish_ConnAckMaximumQos0_SendsQos0WithNoPacketIdentifierAndWaitsForNoPuback |
+| Mqtt5:MQTT-4.3.2-1 | MUST | A QoS 1 sender gives each new message an unused Packet Identifier. | PublishCases.Publish_SendsQos1WithNoDupRetainOrPropertiesThenDisconnects |
+| Mqtt5:MQTT-4.3.2-2 | MUST | A QoS 1 sender sends PUBLISH with QoS 1 and DUP 0. | PublishCases.Publish_SendsQos1WithNoDupRetainOrPropertiesThenDisconnects |
+| Mqtt5:MQTT-4.3.2-3 | MUST | A QoS 1 sender treats the PUBLISH as unacknowledged until its PUBACK. | PublishCases.Publish_Qos1AnsweredWithAFailurePuback_ExitsNonZeroNamingTheReasonCode |
 | Mqtt5:MQTT-4.3.2-4 | MUST | A QoS 1 receiver answers with a PUBACK carrying the PUBLISH's Packet Identifier. | ReceivedPublishCases.Received_Qos1Messages_AreEachAcknowledgedWithAPubackInOrder |
 | Mqtt5:MQTT-4.3.2-5 | MUST | After its PUBACK, a receiver treats a PUBLISH with the same identifier as new. | n/a: depends on Mqtt5:MQTT-4.3.2-4 (BL-4580) |
 | Mqtt5:MQTT-4.3.3-1 | MUST | A QoS 2 sender gives each new message an unused Packet Identifier. | n/a: curl sends no QoS 2 PUBLISH |
@@ -133,7 +133,7 @@ decided in ADR-1199.
 | Mqtt5:MQTT-4.3.3-12 | MUST | After its PUBCOMP, a receiver treats a PUBLISH with the same identifier as new. | n/a: depends on Mqtt5:MQTT-4.3.3-11 (BL-4580) |
 | Mqtt5:MQTT-4.3.3-13 | MUST | A receiver completes the QoS 2 flow even when the message expired. | n/a: depends on Mqtt5:MQTT-4.3.3-8 (BL-4580) |
 | Mqtt5:MQTT-4.4.0-1 | MUST | On a resumed session the client resends unacknowledged PUBLISH with DUP 1 and PUBREL. | n/a: curl always sets Clean Start and refuses Session Present (Mqtt5:MQTT-3.2.2-4) |
-| Mqtt5:MQTT-4.4.0-2 | MUST NOT | A PUBACK or PUBREC failure completes the message; it is not resent. | n/a: curl sends no QoS > 0 PUBLISH |
+| Mqtt5:MQTT-4.4.0-2 | MUST NOT | A PUBACK or PUBREC failure completes the message; it is not resent. | PublishCases.Publish_Qos1AnsweredWithAFailurePuback_ExitsNonZeroNamingTheReasonCode |
 | Mqtt5:MQTT-4.5.0-1 | MUST | The server adds a matching message to each subscriber's session. | n/a: binds the server |
 | Mqtt5:MQTT-4.5.0-2 | MUST | The client acknowledges each message it receives as its QoS requires. | ReceivedPublishCases.Received_Qos0Messages_AreWrittenInOrderAndNotAcknowledged |
 | Mqtt5:MQTT-4.6.0-1 | MUST | Resent PUBLISH keep their original order. | n/a: curl resends nothing |

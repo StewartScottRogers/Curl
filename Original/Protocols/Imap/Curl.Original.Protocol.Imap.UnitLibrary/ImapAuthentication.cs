@@ -395,7 +395,7 @@ internal sealed class ImapAuthentication(ImapControlChannel channel, ISaslAuthen
     /// <exception cref="ImapResponseMissingException">The server closed before a response was complete.</exception>
     private async ValueTask<ImapResponse> ReadExchangeResponseAsync() =>
         await channel.ReadResponseAsync(NoUntagged, acceptsContinuation: true).ConfigureAwait(false)
-            ?? throw new ImapResponseMissingException();
+            ?? throw new ImapResponseMissingException(channel.LastReadFailure);
 
     /// <summary>
     /// Cancels the exchange with <c>*</c> and reads the server's reply, whatever it is, as
@@ -485,7 +485,7 @@ internal sealed class ImapAuthentication(ImapControlChannel channel, ISaslAuthen
         await channel.SendCommandAsync(user + ImapQuoting.AtomOrQuoted(ImapCommandLineText.Platform.ToWire(credential.Password)), user + ImapDiagnosticLogLines.PasswordNotLogged)
             .ConfigureAwait(false);
         ImapResponse response = await channel.ReadResponseAsync(NoUntagged).ConfigureAwait(false)
-            ?? throw new ImapResponseMissingException();
+            ?? throw new ImapResponseMissingException(channel.LastReadFailure);
         return response.Status == ImapResponseStatus.Ok
             ? LoggedIn("LOGIN")
             : TransferResult.Failure(CurlExitCode.LoginDenied, ImapSessionMessages.AccessDenied(response.Status));

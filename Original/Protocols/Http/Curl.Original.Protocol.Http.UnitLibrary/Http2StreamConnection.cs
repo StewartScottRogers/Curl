@@ -718,41 +718,46 @@ internal sealed class Http2StreamConnection(Http2Session session, string scheme,
             LeavesConnectionIntact = true,
         },
         Http2ProtocolException error => ConnectionErrorOf(error),
-        Http2GoAwayException => GoAwayFailure(),
+        Http2GoAwayException goAway => GoAwayFailure(goAway),
         EndOfStreamException => Closed(),
         _ => null,
     };
 
     /// <summary>
     /// Gives the transfer failure for a connection error: exit 92 for a frame nghttp2 calls
-    /// invalid (a WINDOW_UPDATE of 0 on a stream, which nghttp2 1.71.0 answers with GOAWAY but curl reports against the stream, BL-6573; a PUSH_PROMISE with push disabled, CGR-142, measured with curl 8.22.0, BL-3912
+    /// invalid (a WINDOW_UPDATE of 0 on a stream, which nghttp2 1.71.0 answers with GOAWAY but curl reports against the stream, BL-6573; a WINDOW_UPDATE that overflows a stream's window, error -524, or a PING or SETTINGS on a stream, error -505, STD-423; a PUSH_PROMISE with push disabled, CGR-142, measured with curl 8.22.0, BL-3912
     /// Notes), else exit 16 saying nghttp2 shut the connection down, as curl 8.23.0 does for every connection error (BL-6514; 8.18.0 worded a flow control or SETTINGS error as a failed receive callback, CGR-272).
     /// </summary>
     private static HttpTransferException ConnectionErrorOf(Http2ProtocolException error) => error switch
     {
-        { InvalidFrame: { Type: Http2FrameType.WindowUpdate } frame } => new(CurlExitCode.Http2Stream, HttpTransferMessages.Http2ProtocolErrorFrameReceived(frame.StreamId, Http2FrameTrace.Describe(frame))),
-        { InvalidFrame: { } frame } => new(CurlExitCode.Http2Stream, HttpTransferMessages.Http2PushPromiseReceivedWithPushDisabled(frame.StreamId, frame.Payload.Length, frame.HasFlag(Http2FrameFlags.EndHeaders))),
+        { InvalidFrame: { Type: Http2FrameType.PushPromise } frame } => new(CurlExitCode.Http2Stream, HttpTransferMessages.Http2PushPromiseReceivedWithPushDisabled(frame.StreamId, frame.Payload.Length, frame.HasFlag(Http2FrameFlags.EndHeaders))),
+        { InvalidFrame: { } frame, ErrorCode: Http2ErrorCode.FlowControlError } => new(CurlExitCode.Http2Stream, HttpTransferMessages.Http2FlowControlErrorFrameReceived(frame.StreamId, Http2FrameTrace.Describe(frame))),
+        { InvalidFrame: { } frame } => new(CurlExitCode.Http2Stream, HttpTransferMessages.Http2ProtocolErrorFrameReceived(frame.StreamId, Http2FrameTrace.Describe(frame))),
         { ReceiveError: not Http2ReceiveError.None } => new(CurlExitCode.RecvError, HttpTransferMessages.Http2ReceiveFailed(error.ReceiveError)),
         _ => new(CurlExitCode.Http2, HttpTransferMessages.Http2ShutsDownConnection(error.ErrorCode)),
     };
 
     /// <summary>
     /// Tells whether the server refused this stream: reset it with REFUSED_STREAM, or sent a
-    /// GOAWAY whose last stream ID is below it, which nghttp2 closes the stream for with
-    /// REFUSED_STREAM too.
+    /// GOAWAY with NO_ERROR whose last stream ID is below it, which nghttp2 closes the stream for with
+    /// REFUSED_STREAM too. A GOAWAY with an error code before the final head is no refusal and is never sent again (STD-419).
     /// </summary>
     private bool IsRefusal(Exception exception) =>
         exception is Http2StreamResetException { ErrorCode: Http2ErrorCode.RefusedStream }
-        || (exception is Http2GoAwayException goAway && goAway.GoAway.LastStreamId < streamId);
+        || (exception is Http2GoAwayException goAway && goAway.GoAway.LastStreamId < streamId && (goAway.GoAway.ErrorCode == Http2ErrorCode.NoError || isFinalHeadReceived));
 
     /// <summary>
     /// Gives the failure for a stream the server refused (<see cref="IsRefusal" />): exit 56 marked
     /// <see cref="HttpTransferException.IsStreamRefused" />, which the handler sends again on a
     /// new connection as curl 8.18.0 with nghttp2 does, with no <c>-v</c> line of its own
-    /// (measured, BL-3560 Notes).
+    /// (measured, BL-3560 Notes). A GOAWAY refuses with the reset text of an error code, except a GOAWAY with NO_ERROR
+    /// after the final head, which curl 8.23.0 reports as the plain failed receive (STD-426).
     /// </summary>
-    private static HttpTransferException Refused(Exception exception) =>
-        new(CurlExitCode.RecvError, exception is Http2GoAwayException ? HttpTransferMessages.Http2GoAwayReceiveFailure : HttpTransferMessages.ReceiveFailed) { IsStreamRefused = true };
+    private HttpTransferException Refused(Exception exception) =>
+        new(CurlExitCode.RecvError, GoAwayResetsTheStream(exception) ? HttpTransferMessages.Http2GoAwayReceiveFailure : HttpTransferMessages.ReceiveFailed) { IsStreamRefused = true };
+
+    private bool GoAwayResetsTheStream(Exception exception) =>
+        exception is Http2GoAwayException goAway && !(isFinalHeadReceived && goAway.GoAway.ErrorCode == Http2ErrorCode.NoError);
 
     private void ThrowIfClosed()
     {
@@ -769,10 +774,16 @@ internal sealed class Http2StreamConnection(Http2Session session, string scheme,
         }
     }
 
-    /// <summary>Gives the failure for a GOAWAY with an error: exit 18 once the final head is in (STD-315), else exit 56 (CGR-272).</summary>
-    private HttpTransferException GoAwayFailure() => isFinalHeadReceived
+    /// <summary>
+    /// Gives the failure for a GOAWAY with an error: exit 18 once the final head is in (STD-315; a GOAWAY that still
+    /// covers a stream already receiving its body never reaches here, the stream finishes, STD-420); before it, exit 92
+    /// when the GOAWAY leaves this stream unprocessed (curl 8.23.0 closes it with the GOAWAY's error code, STD-419), else exit 56 (CGR-272).
+    /// </summary>
+    private HttpTransferException GoAwayFailure(Http2GoAwayException goAway) => isFinalHeadReceived
         ? Closed()
-        : new(CurlExitCode.RecvError, HttpTransferMessages.Http2GoAwayReceiveFailure);
+        : goAway.GoAway.LastStreamId < streamId
+            ? new(CurlExitCode.Http2Stream, HttpTransferMessages.Http2StreamResetByCurl(streamId, goAway.GoAway.ErrorCode))
+            : new(CurlExitCode.RecvError, HttpTransferMessages.Http2GoAwayReceiveFailure);
 
     private HttpTransferException Closed() => isFinalHeadReceived
         ? new(CurlExitCode.PartialFile, HttpTransferMessages.PartialFile)
@@ -802,17 +813,45 @@ internal sealed class Http2StreamConnection(Http2Session session, string scheme,
         {
             await ReceiveTrailersAsync(frame, fields, cancellationToken).ConfigureAwait(false);
         }
-        else
+        else if (!await IsResponseHeadTakenAsync(frame, fields, cancellationToken).ConfigureAwait(false))
         {
-            int statusCode = Http2ResponseHead.StatusOf(fields) ?? throw await RejectHeadWithoutValidStatusAsync(frame, fields, cancellationToken).ConfigureAwait(false);
-            if (!await IsHeadTakenAsync(statusCode, frame, fields, cancellationToken).ConfigureAwait(false))
-            {
-                return;
-            }
+            return;
         }
 
         EndedWithEmptyData = frame.IsEndStream;
         await EndResponseAsync(frame, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Takes the response head of this stream, unless a field is too large or the head has no valid status.
+    /// </summary>
+    /// <returns><see langword="true" /> when the head was taken and the response goes on.</returns>
+    private async ValueTask<bool> IsResponseHeadTakenAsync(Http2StreamFrame frame, IReadOnlyList<HeaderField> fields, CancellationToken cancellationToken)
+    {
+        if (IsHeadFailedForOversizedLine(fields))
+        {
+            return false;
+        }
+
+        int statusCode = Http2ResponseHead.StatusOf(fields) ?? throw await RejectHeadWithoutValidStatusAsync(frame, fields, cancellationToken).ConfigureAwait(false);
+        return await IsHeadTakenAsync(statusCode, frame, fields, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Fails the response at a head field curl refuses as too large (STD-427, BL-6651): the status line and the
+    /// fields before it are written, and the next read reports exit 56 with curl's header text.
+    /// </summary>
+    /// <returns><see langword="true" /> when a field was too large and the head was handed on as a failure.</returns>
+    private bool IsHeadFailedForOversizedLine(IReadOnlyList<HeaderField> fields)
+    {
+        int oversizedIndex = Http2ResponseHead.IndexOfOversizedLine(fields);
+        if (oversizedIndex < 0)
+        {
+            return false;
+        }
+
+        TakeHeadBeforeFailure(new HttpTransferException(CurlExitCode.RecvError, HttpTransferMessages.Http2HeaderLineTooLarge), fields.Take(oversizedIndex).ToList());
+        return true;
     }
 
     /// <summary>
@@ -1060,14 +1099,14 @@ internal sealed class Http2StreamConnection(Http2Session session, string scheme,
     /// Resets the stream with PROTOCOL_ERROR for a response head whose <c>:status</c> is not
     /// three digits, as nghttp2 does, and gives the failure curl 8.22.0 reports (CGR-142,
     /// measured, BL-3912 Notes): exit 92 naming the invalid field when the head has a
-    /// <c>:status</c>, exit 8 naming the invalid HEADERS frame when it has none.
+    /// <c>:status</c>, and exit 92 naming the invalid HEADERS frame when it has none (curl 8.23.0, STD-424; 8.22.0 exited 8).
     /// </summary>
     private async ValueTask<HttpTransferException> RejectHeadWithoutValidStatusAsync(Http2StreamFrame frame, IReadOnlyList<HeaderField> fields, CancellationToken cancellationToken)
     {
         await ResetAsync(Http2ErrorCode.ProtocolError, cancellationToken).ConfigureAwait(false);
         HeaderField status = fields.FirstOrDefault(field => field.Name == ":status");
         return status.Name is null
-            ? new HttpTransferException(CurlExitCode.WeirdServerReply, HttpTransferMessages.Http2HeadWithoutStatusReceived(streamId, frame.Content.Length, frame.IsEndStream))
+            ? new HttpTransferException(CurlExitCode.Http2Stream, HttpTransferMessages.Http2HeadWithoutStatusReceived(streamId, frame.Content.Length, frame.IsEndStream))
             : new HttpTransferException(CurlExitCode.Http2Stream, InvalidHeaderFieldReceived(streamId, status));
     }
 

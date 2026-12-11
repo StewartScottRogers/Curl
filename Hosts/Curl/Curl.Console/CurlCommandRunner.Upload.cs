@@ -50,7 +50,7 @@ internal sealed partial class CurlCommandRunner
         Running.UploadsFromStandardInputWithoutBlocking = uploadFile == ".";
         if (uploadFile is null || UploadUrl.IsStandardInput(uploadFile))
         {
-            Stream? standardInputUpload = uploadFile is null ? null : new StandardInputUploadStream(standardInput);
+            Stream? standardInputUpload = uploadFile is null ? null : StandardInputUploadStream.Over(standardInput, StandardInputUploadStream.OpenSeekableProcessStandardInput);
             return await TransferUploadingAsync(dispatch, options, url, standardInputUpload, transfer, headerOutput)
                 .ConfigureAwait(false);
         }
@@ -58,18 +58,8 @@ internal sealed partial class CurlCommandRunner
         FileOpenResult opened = await TakeOrOpenUploadFileAsync(uploadFile).ConfigureAwait(false);
         if (opened.Content is not { } upload)
         {
-            if (UploadsDirectoryAsEmptyStream(opened))
-            {
-                return await TransferUploadingAsync(dispatch, options, url, new StandardInputUploadStream(new MemoryStream()), transfer, headerOutput)
-                    .ConfigureAwait(false);
-            }
-
-            await WriteErrorLinesAsync([$"curl: cannot open '{uploadFile}'", CommandLineRefusal.TryHelpLine], commandLineEchoEncoding)
+            return await TransferOrRefuseUnopenedUploadFileAsync(dispatch, options, url, uploadFile, opened, transfer, headerOutput)
                 .ConfigureAwait(false);
-            NoteUploadFileCouldNotBeOpened(Running, options, transfer);
-            Running.EndedBeforeBeingPerformed = true;
-            NoteLibcurlSetupFailure(LibcurlSetupFailure.UploadFileNotOpened);
-            return await CreateOutputDirectoriesBeforeRefusingAsync(options, transfer, CannotOpenUploadFileResult()).ConfigureAwait(false);
         }
 
         (Stream sizedUpload, long uploadLength) = UploadSizedAtOpen(uploadFile, opened, upload);
@@ -79,6 +69,54 @@ internal sealed partial class CurlCommandRunner
             return await TransferUploadingAsync(dispatch, options, url, sizedUpload, transfer, headerOutput)
                 .ConfigureAwait(false);
         }
+    }
+
+    /// <summary>
+    /// Handles a <c>-T</c> path that failed to open: a directory off Windows is uploaded as an empty stream
+    /// (<see cref="UploadsDirectoryAsEmptyStream" />), anything else is refused (<see cref="RefuseUnopenableUploadFileAsync" />).
+    /// </summary>
+    /// <param name="dispatch">Performs the transfer with the handler for its scheme.</param>
+    /// <param name="options">The accepted command line.</param>
+    /// <param name="url">The URL to transfer.</param>
+    /// <param name="uploadFile">The <c>-T</c> file that failed to open.</param>
+    /// <param name="opened">The failed open of <paramref name="uploadFile" />.</param>
+    /// <param name="transfer">The transfer, which names its output.</param>
+    /// <param name="headerOutput">Where the <c>-D</c> header lines go, or <see langword="null" /> without <c>-D</c>.</param>
+    /// <returns>The transfer's result, or the refusing result.</returns>
+    private async Task<TransferResult> TransferOrRefuseUnopenedUploadFileAsync(
+        TransferDispatch dispatch,
+        CommandLineOptions options,
+        string url,
+        string uploadFile,
+        FileOpenResult opened,
+        UrlTransfer transfer,
+        Stream? headerOutput)
+    {
+        if (UploadsDirectoryAsEmptyStream(opened))
+        {
+            return await TransferUploadingAsync(dispatch, options, url, new StandardInputUploadStream(new MemoryStream()), transfer, headerOutput)
+                .ConfigureAwait(false);
+        }
+
+        return await RefuseUnopenableUploadFileAsync(options, uploadFile, transfer).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Ends a transfer whose <c>-T</c> file could not be opened as curl does: <c>cannot open</c> and the try-help
+    /// line on standard error, the transfer never performed, and the result for the unopened file.
+    /// </summary>
+    /// <param name="options">The accepted command line.</param>
+    /// <param name="uploadFile">The <c>-T</c> file that failed to open.</param>
+    /// <param name="transfer">The transfer, which names its output.</param>
+    /// <returns>The refusing result.</returns>
+    private async Task<TransferResult> RefuseUnopenableUploadFileAsync(CommandLineOptions options, string uploadFile, UrlTransfer transfer)
+    {
+        await WriteErrorLinesAsync([$"curl: cannot open '{uploadFile}'", CommandLineRefusal.TryHelpLine], commandLineEchoEncoding)
+            .ConfigureAwait(false);
+        NoteUploadFileCouldNotBeOpened(Running, options, transfer);
+        Running.EndedBeforeBeingPerformed = true;
+        NoteLibcurlSetupFailure(LibcurlSetupFailure.UploadFileNotOpened);
+        return await CreateOutputDirectoriesBeforeRefusingAsync(options, transfer, CannotOpenUploadFileResult()).ConfigureAwait(false);
     }
 
     /// <summary>

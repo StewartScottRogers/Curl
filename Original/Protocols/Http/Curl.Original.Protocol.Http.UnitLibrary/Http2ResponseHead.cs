@@ -112,6 +112,15 @@ internal static class Http2ResponseHead
         Encoding.Latin1.GetBytes(string.Create(CultureInfo.InvariantCulture, $"{versionName} {statusCode:000} \r\n{HeaderLines(fields)}\r\n"));
 
     /// <summary>
+    /// Finds the first field curl would write as a line of <see cref="HttpLineReader.MaximumLineLength" />
+    /// bytes or more (<c>name: value</c> and the line end), which curl refuses (STD-427).
+    /// </summary>
+    /// <param name="fields">The decoded header block.</param>
+    /// <returns>The index of the first such field, or -1.</returns>
+    internal static int IndexOfOversizedLine(IReadOnlyList<HeaderField> fields) =>
+        fields.ToList().FindIndex(field => !field.Name.StartsWith(':') && !IsIgnored(field) && field.Name.Length + field.Value.Length + 4 >= HttpLineReader.MaximumLineLength);
+
+    /// <summary>
     /// Gives the trailer bytes for a trailing header block: a line for each header that is not
     /// a pseudo-header, and nothing after them.
     /// </summary>

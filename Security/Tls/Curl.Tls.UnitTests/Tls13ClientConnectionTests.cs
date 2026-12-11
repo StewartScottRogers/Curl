@@ -314,6 +314,88 @@ public sealed class Tls13ClientConnectionTests
     }
 
     [TestMethod]
+    [DataRow("15030300020928", 9)]
+    [DataRow("15030300020028", 0)]
+    public async Task AlertWhoseLevelIsNeitherWarningNorFatalIsAMalformedAlertRecordTheServerSent(string replyHex, int level)
+    {
+        Diagnostics.Arrange("server reply", $"{replyHex} (level {level})");
+        (Task<Tls13ConnectResult> pending, Tls13RecordTestServer server, _) = Start();
+        await server.ReceiveClientHelloAsync();
+        await server.SendRawAsync(Convert.FromHexString(replyHex));
+
+        Tls13ConnectResult result = await AwaitTimedAsync(pending);
+
+        WriteResult(result);
+        Diagnostics.Assert("malformed", true, result.Failure?.ReceivedMalformedRecord);
+        Assert.AreEqual(TlsHandshakeFailureOrigin.AlertReceived, result.Failure!.Origin);
+        Assert.AreEqual(TlsAlertDescription.HandshakeFailure, result.Failure.Alert);
+        Assert.IsTrue(result.Failure.ReceivedMalformedRecord);
+        Assert.AreEqual(TlsContentType.Alert, result.Failure.MalformedRecordContentType);
+    }
+
+    [TestMethod]
+    public async Task AlertWithAKnownLevelIsNotAMalformedRecord()
+    {
+        Diagnostics.Arrange("server reply", "15030300020228");
+        (Task<Tls13ConnectResult> pending, Tls13RecordTestServer server, _) = Start();
+        await server.ReceiveClientHelloAsync();
+        await server.SendRawAsync(Convert.FromHexString("15030300020228"));
+
+        Tls13ConnectResult result = await AwaitTimedAsync(pending);
+
+        WriteResult(result);
+        Assert.IsFalse(result.Failure!.ReceivedMalformedRecord);
+        Assert.IsNull(result.Failure.MalformedRecordContentType);
+    }
+
+    [TestMethod]
+    public async Task HandshakeRecordWithNoFragmentIsAnUnacceptableRecord()
+    {
+        Diagnostics.Arrange("server reply", "1603030000");
+        (Task<Tls13ConnectResult> pending, Tls13RecordTestServer server, Stream serverEnd) = Start();
+        await server.ReceiveClientHelloAsync();
+        await server.SendRawAsync(Convert.FromHexString("1603030000"));
+        await serverEnd.DisposeAsync();
+
+        Tls13ConnectResult result = await AwaitTimedAsync(pending);
+
+        WriteResult(result);
+        Diagnostics.Assert("unacceptable", true, result.Failure?.ReceivedUnacceptableRecord);
+        Assert.IsTrue(result.Failure!.ReceivedUnacceptableRecord);
+        Assert.IsFalse(result.Failure.ReceivedMalformedRecord);
+    }
+
+    [TestMethod]
+    [DataRow("16090900040200000000", TlsContentType.Handshake)]
+    [DataRow("15090900020228", TlsContentType.Alert)]
+    public async Task RecordVersionAboveTlsNamesItsContentType(string replyHex, TlsContentType expected)
+    {
+        Diagnostics.Arrange("server reply", replyHex);
+        (Task<Tls13ConnectResult> pending, Tls13RecordTestServer server, _) = Start();
+        await server.ReceiveClientHelloAsync();
+        await server.SendRawAsync(Convert.FromHexString(replyHex));
+
+        Tls13ConnectResult result = await AwaitTimedAsync(pending);
+
+        WriteResult(result);
+        Assert.AreEqual(expected, result.Failure!.MalformedRecordContentType);
+    }
+
+    [TestMethod]
+    [DataRow("48-54-54-50-2F-31-2E-31-20-34-30-30")]
+    public async Task ReplyWithNoTlsContentTypeNamesNoContentType(string replyHex)
+    {
+        Diagnostics.Arrange("server reply", replyHex);
+        (Task<Tls13ConnectResult> pending, Tls13RecordTestServer server, _) = Start();
+        await server.ReceiveClientHelloAsync();
+        await server.SendRawAsync(Convert.FromHexString(replyHex.Replace("-", string.Empty, StringComparison.Ordinal)));
+
+        Tls13ConnectResult result = await AwaitTimedAsync(pending);
+
+        WriteResult(result);
+        Assert.IsNull(result.Failure!.MalformedRecordContentType);
+    }
+    [TestMethod]
     [DataRow("1503030003020a00")]
     [DataRow("150303000102")]
     public async Task AlertRecordOfTheWrongLengthIsAMalformedRecord(string replyHex)

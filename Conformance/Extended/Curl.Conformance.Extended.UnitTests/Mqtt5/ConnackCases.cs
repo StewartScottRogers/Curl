@@ -93,8 +93,8 @@ public sealed class ConnackCases
             byte[] maximum = Mqtt5ConnAckBytes.FourByteProperty(Mqtt5ConnAckBytes.MaximumPacketSize, 20);
             (CurlRunResult result, Mqtt5ReferenceBroker broker) = await PublishAsync(Mqtt5ConnAckBytes.Build(0, 0, maximum), new string('x', 30));
 
-            // PUBLISH: fixed header 2, topic "t" 3, property length 1, payload 30.
-            AssertFailed(result, 55, "MQTT 5 PUBLISH of 36 bytes exceeds the server's Maximum Packet Size of 20");
+            // PUBLISH: fixed header 2, topic "t" 3, packet identifier 2, property length 1, payload 30.
+            AssertFailed(result, 55, "MQTT 5 PUBLISH of 38 bytes exceeds the server's Maximum Packet Size of 20");
             Assert.IsFalse(broker.ReceivedPackets.Any(packet => packet.PacketType == Mqtt5WirePacket.Publish));
         });
 
@@ -102,12 +102,12 @@ public sealed class ConnackCases
     [SpecRequirement("Mqtt5:MQTT-3.2.2-15")]
     public async Task Connack_MaximumPacketSizeAboveThePublish_PublishesWithinIt()
     {
-        byte[] maximum = Mqtt5ConnAckBytes.FourByteProperty(Mqtt5ConnAckBytes.MaximumPacketSize, 36);
+        byte[] maximum = Mqtt5ConnAckBytes.FourByteProperty(Mqtt5ConnAckBytes.MaximumPacketSize, 38);
         (CurlRunResult result, Mqtt5ReferenceBroker broker) = await PublishAsync(Mqtt5ConnAckBytes.Build(0, 0, maximum), new string('x', 30));
 
         Mqtt5ConnectTests.AssertSucceededSilently(result);
         Mqtt5WirePacket publish = broker.ReceivedPackets.Single(packet => packet.PacketType == Mqtt5WirePacket.Publish);
-        Assert.AreEqual(36, Mqtt5WirePacket.Frame(publish.FirstByte, publish.Body).Length);
+        Assert.AreEqual(38, Mqtt5WirePacket.Frame(publish.FirstByte, publish.Body).Length);
     }
 
     [TestMethod]
@@ -126,7 +126,7 @@ public sealed class ConnackCases
         (CurlRunResult result, Mqtt5ReferenceBroker broker) = await PublishAsync(connAck);
 
         Mqtt5ConnectTests.AssertSucceededSilently(result);
-        AssertPublishedAtQos0UnretainedWithoutProperties(result, broker);
+        AssertPublishedUnretainedWithoutProperties(result, broker);
     }
 
     [TestMethod]
@@ -137,7 +137,7 @@ public sealed class ConnackCases
         (CurlRunResult result, Mqtt5ReferenceBroker broker) = await PublishAsync(connAck);
 
         Mqtt5ConnectTests.AssertSucceededSilently(result);
-        AssertPublishedAtQos0UnretainedWithoutProperties(result, broker);
+        AssertPublishedUnretainedWithoutProperties(result, broker, atQos1: true);
     }
 
     [TestMethod]
@@ -148,7 +148,7 @@ public sealed class ConnackCases
         (CurlRunResult result, Mqtt5ReferenceBroker broker) = await PublishAsync(connAck);
 
         Mqtt5ConnectTests.AssertSucceededSilently(result);
-        AssertPublishedAtQos0UnretainedWithoutProperties(result, broker);
+        AssertPublishedUnretainedWithoutProperties(result, broker, atQos1: true);
     }
 
     [TestMethod]
@@ -214,10 +214,12 @@ public sealed class ConnackCases
         CollectionAssert.AreEqual(Mqtt5WirePacket.Frame(connect.FirstByte, connect.Body), result.Exchanges.Single().ClientBytes);
     }
 
-    private static void AssertPublishedAtQos0UnretainedWithoutProperties(CurlRunResult result, Mqtt5ReferenceBroker broker)
+    private static void AssertPublishedUnretainedWithoutProperties(CurlRunResult result, Mqtt5ReferenceBroker broker, bool atQos1 = false)
     {
+        byte first = atQos1 ? (byte)0x32 : (byte)0x30;
+        byte[] body = atQos1 ? [0, 1, (byte)'t', 0, 1, 0, .. "hi"u8] : [0, 1, (byte)'t', 0, .. "hi"u8];
         Mqtt5WirePacket publish = broker.ReceivedPackets.Single(packet => packet.PacketType == Mqtt5WirePacket.Publish);
-        CollectionAssert.AreEqual(Mqtt5WirePacket.Frame(0x30, [0, 1, (byte)'t', 0, .. "hi"u8]), Mqtt5WirePacket.Frame(publish.FirstByte, publish.Body));
+        CollectionAssert.AreEqual(Mqtt5WirePacket.Frame(first, body), Mqtt5WirePacket.Frame(publish.FirstByte, publish.Body));
         Assert.AreEqual(1, result.Exchanges.Count);
     }
 }

@@ -102,6 +102,15 @@ public sealed record Tls13ClientSettings
     public TlsClientCertificate? ClientCertificate { get; init; }
 
     /// <summary>
+    /// Gets what chooses the certificate presented once the server's CertificateRequest is read, given
+    /// the DER distinguished names its <c>certificate_authorities</c> extension names (none when it
+    /// carries none), or <see langword="null" /> to present <see cref="ClientCertificate" />. When set,
+    /// its answer is presented in place of <see cref="ClientCertificate" />, and <see langword="null" />
+    /// answers with an empty Certificate.
+    /// </summary>
+    public TlsClientCertificateChooser? ClientCertificateChooser { get; init; }
+
+    /// <summary>
     /// Gets a value indicating whether the client asks for a stapled OCSP response
     /// (<c>status_request</c>, <c>--cert-status</c>) and fails the handshake with
     /// <c>bad_certificate_status_response</c> unless <see cref="OcspStapleVerifier" /> finds it good.

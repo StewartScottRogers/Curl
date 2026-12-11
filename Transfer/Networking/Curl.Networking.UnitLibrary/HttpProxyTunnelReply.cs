@@ -58,6 +58,13 @@ internal readonly record struct HttpProxyTunnelReply(int StatusCode, string? Fai
     public ReadOnlyMemory<byte> Head { get; init; }
 
     /// <summary>
+    /// Gets the first line, as read, of a reply that is no HTTP status line (exit 8,
+    /// <c>Invalid response header</c>), which curl writes as a <c>-v</c> header-in line though it
+    /// keeps no head (STD-376, BL-6657); empty otherwise.
+    /// </summary>
+    public ReadOnlyMemory<byte> RefusedFirstLine { get; init; }
+
+    /// <summary>
     /// Gets how many header lines <see cref="Head" /> holds - its lines less the status line and
     /// the blank line that ends it - which curl 8.21.0 stores and counts toward its limit of
     /// 5000 response headers (measured, BL-1609 Notes); <c>0</c> for an empty head.

@@ -38,6 +38,8 @@ public sealed class WindowsOutputFileNameSanitizerTests
     [DataRow("file . . . .  ..  .", SanitizeFlags.None, "file")]
     [DataRow("foo . . ? . . ", SanitizeFlags.None, "foo . . _")]
     [DataRow("com1", SanitizeFlags.None, "_com1")]
+    [DataRow("com¹", SanitizeFlags.None, "_com¹")]
+    [DataRow("LPT³.txt", SanitizeFlags.None, "LPT³_txt")]
     [DataRow("com1", AllowReserved, "com1")]
     [DataRow("f:\\com1", SanitizeFlags.None, "f__com1")]
     [DataRow("f:\\com1", AllowPath, "f:\\_com1")]

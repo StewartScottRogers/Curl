@@ -65,7 +65,8 @@ public sealed class Amqp0MessagingTests
         int publishIndex = broker.ClientFrames.ToList().IndexOf(broker.ClientMethod(60, 40));
         CollectionAssert.AreEqual(new byte[] { 1, 2, 3 }, broker.ClientFrames.Skip(publishIndex).Take(3).Select(frame => frame.Type).ToArray());
         Assert.IsTrue(broker.ClientFrames.Where(frame => frame.Type != Amqp0BrokerFrame.MethodType).All(frame => frame.Channel == open.Channel));
-        Assert.AreEqual(new Amqp0BrokerContentHeader(60, 0, 2, 0), Amqp0BrokerContent.ReadHeader(ContentFrames(broker, Amqp0BrokerContent.HeaderType).Single()));
+        // ADR-1580: every message is sent durable, so the delivery-mode property flag (bit 12, 4096) is set.
+        Assert.AreEqual(new Amqp0BrokerContentHeader(60, 0, 2, 4096), Amqp0BrokerContent.ReadHeader(ContentFrames(broker, Amqp0BrokerContent.HeaderType).Single()));
         CollectionAssert.AreEqual("hi"u8.ToArray(), ContentFrames(broker, Amqp0BrokerContent.BodyType).Single().Payload);
         Amqp0ArgumentReader close = broker.ClientMethod(20, 40).Arguments();
         Assert.AreEqual(200, close.Short());
@@ -80,7 +81,7 @@ public sealed class Amqp0MessagingTests
 
         AssertExit(await RunAsync(broker, "amqp://localhost/vh/q", "-d", string.Empty), 0, string.Empty);
 
-        Assert.AreEqual(new Amqp0BrokerContentHeader(60, 0, 0, 0), Amqp0BrokerContent.ReadHeader(ContentFrames(broker, Amqp0BrokerContent.HeaderType).Single()));
+        Assert.AreEqual(new Amqp0BrokerContentHeader(60, 0, 0, 4096), Amqp0BrokerContent.ReadHeader(ContentFrames(broker, Amqp0BrokerContent.HeaderType).Single()));
         Assert.IsEmpty(BodySizes(broker));
     }
 

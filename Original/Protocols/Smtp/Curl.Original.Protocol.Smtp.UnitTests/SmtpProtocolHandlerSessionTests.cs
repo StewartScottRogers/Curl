@@ -354,8 +354,8 @@ public sealed class SmtpProtocolHandlerSessionTests
     {
         SmtpRun run = await RunAsync(Url, replies);
 
-        Diagnostics.AssertResult(TransferResult.Failure(CurlExitCode.RecvError, SmtpSessionMessages.ResponseReadingFailed), run.Result);
-        Assert.AreEqual(TransferResult.Failure(CurlExitCode.RecvError, SmtpSessionMessages.ResponseReadingFailed), run.Result);
+        Diagnostics.AssertResult(SmtpRun.ResponseReadingFailedAfter(replies.Length == 0 ? 0 : 220), run.Result);
+        Assert.AreEqual(SmtpRun.ResponseReadingFailedAfter(replies.Length == 0 ? 0 : 220), run.Result);
     }
 
     [TestMethod]
@@ -367,8 +367,8 @@ public sealed class SmtpProtocolHandlerSessionTests
 
         SmtpRun run = await RunAsync(Url, connection);
 
-        Diagnostics.AssertResult(TransferResult.Failure(CurlExitCode.RecvError, SmtpSessionMessages.ResponseReadingFailed), run.Result);
-        Assert.AreEqual(TransferResult.Failure(CurlExitCode.RecvError, SmtpSessionMessages.ResponseReadingFailed), run.Result);
+        Diagnostics.AssertResult(SmtpRun.ResponseReadingFailedAfter(220), run.Result);
+        Assert.AreEqual(SmtpRun.ResponseReadingFailedAfter(220), run.Result);
     }
 
     [TestMethod]

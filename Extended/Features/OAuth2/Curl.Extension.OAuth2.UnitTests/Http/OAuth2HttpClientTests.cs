@@ -26,7 +26,7 @@ public sealed class OAuth2HttpClientTests
             connection.Written);
         Assert.AreEqual(1, connection.FlushCount);
         Assert.IsTrue(connection.IsDisposed);
-        Assert.AreEqual(new ConnectTarget("server.example.com", 443, true), connector.Target);
+        Assert.AreEqual(new ConnectTarget("server.example.com", 443, true) { IgnoresInsecure = true }, connector.Target);
     }
 
     [TestMethod]
@@ -42,7 +42,7 @@ public sealed class OAuth2HttpClientTests
             "POST /oauth/token?tenant=a HTTP/1.1\r\nHost: [::1]:8080\r\nAccept: application/json\r\n"
             + "Content-Type: application/x-www-form-urlencoded\r\nContent-Length: 11\r\nConnection: close\r\n\r\nclient_id=c",
             connection.Written);
-        Assert.AreEqual(new ConnectTarget("::1", 8080, false), connector.Target);
+        Assert.AreEqual(new ConnectTarget("::1", 8080, false) { IgnoresInsecure = true }, connector.Target);
     }
 
     [TestMethod]

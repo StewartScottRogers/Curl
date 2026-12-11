@@ -71,6 +71,7 @@ public sealed class Tls13ClientHandshake : IDisposable
     private byte[] clientApplicationTrafficSecret = [];
     private TlsCertificatePublicKey? serverKey;
     private IReadOnlyList<ushort>? requestedSchemes;
+    private IReadOnlyList<byte[]> requestedAuthorities = [];
     private object? certificateRejection;
     private OcspStapleOutcome? certificateStatusRejection;
 
@@ -759,13 +760,33 @@ public sealed class Tls13ClientHandshake : IDisposable
 
         // RFC 8446 section 4.3.2: the context is empty during the handshake and names a request after it.
         bool afterHandshake = state == State.Connected;
-        byte[] context = decoded.Value.CertificateRequestContext;
-        if ((context.Length != 0) != afterHandshake)
+        TlsAlertDescription? rejection = AcceptCertificateRequestFields(decoded.Value, afterHandshake);
+        if (rejection is not null)
+        {
+            return rejection;
+        }
+
+        if (afterHandshake)
+        {
+            AnswerPostHandshakeRequest(decoded.Value.CertificateRequestContext, requestedSchemes!, encoded, output);
+            return null;
+        }
+
+        Transcript.Append(encoded);
+        state = State.WaitCertificate;
+        return null;
+    }
+
+    // Checks a CertificateRequest's context and extensions and remembers the signature schemes and
+    // authorities it asks for; the alert to send when it is malformed, else null.
+    private TlsAlertDescription? AcceptCertificateRequestFields(CertificateRequest request, bool afterHandshake)
+    {
+        if ((request.CertificateRequestContext.Length != 0) != afterHandshake)
         {
             return TlsAlertDescription.IllegalParameter;
         }
 
-        byte[]? data = FindExtension(decoded.Value.Extensions, TlsExtensionType.SignatureAlgorithms);
+        byte[]? data = FindExtension(request.Extensions, TlsExtensionType.SignatureAlgorithms);
         if (data is null)
         {
             return TlsAlertDescription.MissingExtension;
@@ -777,17 +798,25 @@ public sealed class Tls13ClientHandshake : IDisposable
             return schemes.Alert;
         }
 
-        requestedSchemes = schemes.Value;
-        if (afterHandshake)
+        TlsDecodeResult<IReadOnlyList<byte[]>> authorities = ReadRequestedAuthorities(request.Extensions);
+        if (!authorities.Succeeded)
         {
-            AnswerPostHandshakeRequest(context, schemes.Value, encoded, output);
-            return null;
+            return authorities.Alert;
         }
 
-        Transcript.Append(encoded);
-        state = State.WaitCertificate;
+        requestedSchemes = schemes.Value;
+        requestedAuthorities = authorities.Value;
         return null;
     }
+
+    /// <summary>
+    /// RFC 8446 section 4.2.4: the DER distinguished names of the authorities a CertificateRequest's
+    /// <c>certificate_authorities</c> names; none when it carries no such extension.
+    /// </summary>
+    private static TlsDecodeResult<IReadOnlyList<byte[]>> ReadRequestedAuthorities(IReadOnlyList<TlsExtension> extensions) =>
+        FindExtension(extensions, TlsExtensionType.CertificateAuthorities) is { } data
+            ? CertificateAuthoritiesExtension.Decode(data)
+            : TlsDecodeResult<IReadOnlyList<byte[]>>.Success([]);
 
     /// <summary>
     /// Answers a post-handshake CertificateRequest (RFC 8446 section 4.6.2) at the
@@ -1010,7 +1039,9 @@ public sealed class Tls13ClientHandshake : IDisposable
         TlsEncryptionLevel level,
         Tls13HandshakeOutputBuilder output)
     {
-        TlsClientCertificate? certificate = settings.ClientCertificate;
+        TlsClientCertificate? certificate = settings.ClientCertificateChooser is { } choose
+            ? choose(requestedAuthorities)
+            : settings.ClientCertificate;
         ushort scheme = certificate is null ? (ushort)0 : schemes.FirstOrDefault(certificate.SigningKey.CanSign);
         if (scheme == 0)
         {

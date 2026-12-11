@@ -46,13 +46,16 @@ internal static class WindowsOutputFileNameSanitizer
 {
     /// <summary>
     /// The DOS device names curl 8.21.0 renames in a remote name, matched in any case:
-    /// <c>CONIN$</c> and <c>CONOUT$</c> are not among them.
+    /// <c>CONIN$</c> and <c>CONOUT$</c> are not among them. <c>COM</c> and <c>LPT</c> also take the
+    /// superscript digits U+00B9, U+00B2 and U+00B3 (BL-6636), and spaces between a name and its
+    /// first <c>.</c> are skipped.
     /// </summary>
     private static readonly string[] ReservedDeviceNames =
     [
         "CON", "PRN", "AUX", "NUL", "CLOCK$",
         "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8", "COM9",
         "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9",
+        "COM¹", "COM²", "COM³", "LPT¹", "LPT²", "LPT³",
     ];
 
     /// <summary>
@@ -81,7 +84,7 @@ internal static class WindowsOutputFileNameSanitizer
         int dot = sanitized.IndexOf('.', StringComparison.Ordinal);
         string stem = dot < 0 ? sanitized : sanitized[..dot];
 
-        if (!ReservedDeviceNames.Contains(stem, StringComparer.OrdinalIgnoreCase))
+        if (!ReservedDeviceNames.Contains(stem.TrimEnd(' '), StringComparer.OrdinalIgnoreCase))
         {
             return sanitized;
         }

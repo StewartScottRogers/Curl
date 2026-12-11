@@ -118,6 +118,21 @@ public sealed class ConnectTunnelVerboseLinesTests
     }
 
     [TestMethod]
+    [DataRow("HTTP/1.1 200 OK\r\nX: a\r\n b\r\n\r\n", "< HTTP/1.1 200 OK|< X: a b|< ", DisplayName = "CRLF, one space")]
+    [DataRow("HTTP/1.1 200 OK\nX: a\n \t b\n c\n\n", "< HTTP/1.1 200 OK|< X: a b c|< ", DisplayName = "LF, mixed blanks, two continuations")]
+    [DataRow("HTTP/1.1 200 OK\r\nX: a\r\n b", "< HTTP/1.1 200 OK|< X: a b", DisplayName = "head cut off in a continuation")]
+    public void ReportReplyHead_ObsoleteFoldedHeader_WritesItAsOneLine(string head, string expectedTranscript)
+    {
+        var events = new RecordingTransferEvents();
+        Diagnostics.Arrange("head", head);
+
+        ConnectTunnelVerboseLines.ReportReplyHead(events, System.Text.Encoding.Latin1.GetBytes(head), 200, null);
+
+        Diagnostics.Act("transcript", string.Join("|", events.Transcript));
+        Assert.AreEqual(expectedTranscript, string.Join("|", events.Transcript));
+    }
+
+    [TestMethod]
     public void ReportReplyFailure_FailedReplies_WriteEachFailureMessageAndNothingForAReplyThatDidNotFail()
     {
         var events = new RecordingTransferEvents();

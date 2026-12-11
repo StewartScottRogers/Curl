@@ -115,51 +115,75 @@ internal sealed class Pop3Session(
             return TransferResult.Failure(CurlExitCode.UrlMalformat, Pop3SessionMessages.UrlMalformed);
         }
 
-        TransferResult result;
-        try
-        {
-            if (await OpenOrResumeAsync(loginOptions).ConfigureAwait(false) is { } failure)
-            {
-                return failure;
-            }
-
-            IsOpen = true;
-            result = await TransferAsync().ConfigureAwait(false);
-        }
-        catch (Pop3ReplyMissingException)
-        {
-            return TransferResult.Failure(CurlExitCode.RecvError, Pop3SessionMessages.ResponseReadingFailed);
-        }
-        catch (InvalidDataException)
-        {
-            return TransferResult.Failure(CurlExitCode.TooLarge, Pop3SessionMessages.ResponseLineTooLarge);
-        }
-        catch (Pop3NulByteInLineException)
-        {
-            return TransferResult.Failure(CurlExitCode.WeirdServerReply, Pop3SessionMessages.NulByteInLine);
-        }
-        catch (Pop3SendFailedException failure)
-        {
-            // Nothing more is sent or read, not even QUIT (BL-1252).
-            return TransferResult.Failure(CurlExitCode.SendError, failure.Message);
-        }
-        catch (SaslAuthenticationFailedException failure)
-        {
-            // Nothing more is sent, not even QUIT, as curl's Schannel build does (BL-781).
-            if (failure.InfoLine is { } infoLine)
-            {
-                context.Events.ReportInfo(infoLine);
-            }
-
-            return TransferResult.Failure(failure.ExitCode, failure.Message);
-        }
-
-        if (!bodyCutOff)
+        (TransferResult result, bool sessionEndsNormally) = await OpenAndTransferAsync(loginOptions).ConfigureAwait(false);
+        if (sessionEndsNormally && !bodyCutOff)
         {
             await QuitOrKeepAsync(result.ExitCode == CurlExitCode.Ok).ConfigureAwait(false);
         }
 
         return result;
+    }
+
+    /// <summary>
+    /// Opens or resumes the session and transfers, turning every failure the session knows into its
+    /// result. The flag is <see langword="true" /> only when the transfer ran, so the session still ends
+    /// with <c>QUIT</c> or is kept.
+    /// </summary>
+    private async ValueTask<(TransferResult Result, bool SessionEndsNormally)> OpenAndTransferAsync(Pop3LoginOptions loginOptions)
+    {
+        try
+        {
+            if (await OpenOrResumeAsync(loginOptions).ConfigureAwait(false) is { } failure)
+            {
+                return (failure, false);
+            }
+
+            IsOpen = true;
+            return (await TransferAsync().ConfigureAwait(false), true);
+        }
+        catch (Pop3ReplyMissingException missing)
+        {
+            return (TransferResult.Failure(CurlExitCode.RecvError, missing.Message), false);
+        }
+        catch (InvalidDataException)
+        {
+            return (TransferResult.Failure(CurlExitCode.TooLarge, Pop3SessionMessages.ResponseLineTooLarge), false);
+        }
+        catch (Pop3NulByteInLineException)
+        {
+            return (await FailNulByteInLineAsync().ConfigureAwait(false), false);
+        }
+        catch (Pop3SendFailedException failure)
+        {
+            // Nothing more is sent or read, not even QUIT (BL-1252).
+            return (TransferResult.Failure(CurlExitCode.SendError, failure.Message), false);
+        }
+        catch (SaslAuthenticationFailedException failure)
+        {
+            return (FailSaslAuthentication(failure), false);
+        }
+    }
+
+    private async ValueTask<TransferResult> FailNulByteInLineAsync()
+    {
+        if (IsOpen)
+        {
+            // A NUL byte once the session is open still ends with QUIT, as curl 8.23.0 does (STD-415).
+            await QuitAsync().ConfigureAwait(false);
+        }
+
+        return TransferResult.Failure(CurlExitCode.WeirdServerReply, Pop3SessionMessages.NulByteInLine);
+    }
+
+    private TransferResult FailSaslAuthentication(SaslAuthenticationFailedException failure)
+    {
+        // Nothing more is sent, not even QUIT, as curl's Schannel build does (BL-781).
+        if (failure.InfoLine is { } infoLine)
+        {
+            context.Events.ReportInfo(infoLine);
+        }
+
+        return TransferResult.Failure(failure.ExitCode, failure.Message);
     }
 
     /// <inheritdoc />
@@ -297,7 +321,8 @@ internal sealed class Pop3Session(
     /// <summary>
     /// Writes the body chunk by chunk through a <see cref="Pop3BodyDecoder" /> until a chunk
     /// ends with the terminator, or the server closes the connection, which curl also counts
-    /// as success, writing what it had and sending no <c>QUIT</c>. Each piece the decoder lets
+    /// as success, writing what it had and sending no <c>QUIT</c>; a read that fails, as a TCP
+    /// reset does, ends it with exit 56 and no <c>QUIT</c> (STD-412). Each piece the decoder lets
     /// go of is reported as data received just before it is written, as curl's
     /// <c>--trace</c> shows it (BL-552). A piece that runs past <c>--max-filesize</c> ends the
     /// body with exit 63 (<see cref="WritePiecesAsync" />).
@@ -311,7 +336,18 @@ internal sealed class Pop3Session(
         bool ended = false;
         while (!ended)
         {
-            ReadOnlyMemory<byte> chunk = await channel.ReadChunkAsync().ConfigureAwait(false);
+            ReadOnlyMemory<byte> chunk;
+            try
+            {
+                chunk = await channel.ReadChunkAsync().ConfigureAwait(false);
+            }
+            catch (Pop3ReceiveFailedException failure)
+            {
+                // The connection is broken, as a TCP reset leaves it: nothing more is sent, not even QUIT (STD-412).
+                bodyCutOff = true;
+                return TransferResult.Failure(CurlExitCode.RecvError, failure.Message, written);
+            }
+
             if (chunk.IsEmpty)
             {
                 bodyCutOff = true;
@@ -415,6 +451,11 @@ internal sealed class Pop3Session(
     private async ValueTask QuitAsync()
     {
         channel.StopReporting();
+        await channel.RunShutdownBoundedAsync(ExchangeQuitAsync).ConfigureAwait(false);
+    }
+
+    private async ValueTask ExchangeQuitAsync()
+    {
         try
         {
             await channel.SendAsync("QUIT").ConfigureAwait(false);

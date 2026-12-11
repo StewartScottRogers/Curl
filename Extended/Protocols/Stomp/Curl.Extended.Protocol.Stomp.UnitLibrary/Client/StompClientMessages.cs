@@ -12,6 +12,9 @@ internal static class StompClientMessages
     /// <summary>The connection ended where a frame was due.</summary>
     internal const string Disconnected = "Connection disconnected";
 
+    /// <summary>The broker answered the <c>SEND</c> with neither <c>RECEIPT</c> nor <c>ERROR</c> in time (ADR-1606).</summary>
+    internal const string NoSendReceipt = "STOMP broker sent no receipt for the SEND: the message may not have been stored";
+
     /// <summary>Sending <paramref name="command"/> failed.</summary>
     internal static string SendFailed(string command) => $"Failed sending STOMP {command} frame";
 

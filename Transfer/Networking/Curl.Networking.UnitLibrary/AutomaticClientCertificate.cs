@@ -91,18 +91,37 @@ internal static class AutomaticClientCertificate
     /// <param name="certificate">The certificate chosen by <see cref="Choose" />.</param>
     /// <param name="acceptableIssuers">The distinguished names of the authorities the server named.</param>
     /// <returns><see langword="true" /> when the certificate may be offered for that request.</returns>
-    internal static bool IsAcceptedBy(X509Certificate2 certificate, string[] acceptableIssuers)
-    {
-        if (acceptableIssuers.Length == 0)
-        {
-            return true;
-        }
+    internal static bool IsAcceptedBy(X509Certificate2 certificate, string[] acceptableIssuers) =>
+        acceptableIssuers.Length == 0
+        || IssuerNamesInChain(certificate).Any(issuer => acceptableIssuers.Contains(issuer.Name, StringComparer.OrdinalIgnoreCase));
 
+    /// <summary>Picks the first certificate a CertificateRequest naming these DER-encoded authorities would be answered by.</summary>
+    /// <param name="certificates">The certificates <see cref="ChooseAll" /> kept, in store order.</param>
+    /// <param name="acceptableIssuerNames">The DER distinguished names the request's <c>certificate_authorities</c> lists.</param>
+    /// <returns>The first certificate <see cref="IsAcceptedByEncodedNames" /> accepts, or <see langword="null" /> when none is.</returns>
+    internal static X509Certificate2? FirstAcceptedByEncodedNames(IEnumerable<X509Certificate2> certificates, IReadOnlyList<byte[]> acceptableIssuerNames) =>
+        certificates.FirstOrDefault(certificate => IsAcceptedByEncodedNames(certificate, acceptableIssuerNames));
+
+    /// <summary>
+    /// Tells whether a CertificateRequest naming these DER-encoded authorities would be answered by this
+    /// certificate, as <see cref="IsAcceptedBy" /> tells it for names as text,
+    /// comparing the encoded names byte for byte as Schannel matches its issuer list. A request that names
+    /// none accepts any certificate.
+    /// </summary>
+    /// <param name="certificate">A certificate from the store.</param>
+    /// <param name="acceptableIssuerNames">The DER distinguished names the request lists.</param>
+    /// <returns><see langword="true" /> when the certificate may be offered for that request.</returns>
+    internal static bool IsAcceptedByEncodedNames(X509Certificate2 certificate, IReadOnlyList<byte[]> acceptableIssuerNames) =>
+        acceptableIssuerNames.Count == 0
+        || IssuerNamesInChain(certificate).Any(issuer => acceptableIssuerNames.Any(name => issuer.RawData.AsSpan().SequenceEqual(name)));
+
+    // The subjects of the chain built from the certificate, and its own issuer.
+    private static X500DistinguishedName[] IssuerNamesInChain(X509Certificate2 certificate)
+    {
         using var chain = new X509Chain();
         chain.ChainPolicy.RevocationMode = X509RevocationMode.NoCheck;
         _ = chain.Build(certificate);
-        var issuersInChain = chain.ChainElements.Select(element => element.Certificate.Subject).Append(certificate.Issuer);
-        return issuersInChain.Any(issuer => acceptableIssuers.Contains(issuer, StringComparer.OrdinalIgnoreCase));
+        return [.. chain.ChainElements.Select(element => element.Certificate.SubjectName), certificate.IssuerName];
     }
 
     private static bool AllowsClientAuthentication(X509Certificate2 certificate) =>

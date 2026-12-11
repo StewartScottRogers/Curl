@@ -16,14 +16,36 @@ namespace Curl.Original.Protocol.Http;
 /// <param name="component">The <see cref="DiagnosticLogComponents" /> name every line carries.</param>
 /// <remarks>
 /// Every method tests <see cref="IDiagnosticLog.IsEnabled" /> before it builds its message, so
-/// a disabled level costs no formatting (ADR-0222, decision 8). The values of
-/// <c>Authorization</c>, <c>Proxy-Authorization</c>, <c>Cookie</c> and <c>Set-Cookie</c> are
-/// never logged (decision 7), and the request is named by its URL's path alone, never its query.
+/// a disabled level costs no formatting (ADR-0222, decision 8). Credentials are never logged
+/// (decision 7): a request header's value is logged only when the header is on a known-safe list,
+/// and a response header's value is hidden when it is <c>Authorization</c>, <c>Proxy-Authorization</c>,
+/// <c>Cookie</c> or <c>Set-Cookie</c> or its name holds a credential word such as <c>token</c> or
+/// <c>key</c> (ADR-1595). The request is named by its URL's path alone, never its query.
 /// </remarks>
 internal sealed class HttpExchangeLog(IDiagnosticLog log, string component)
 {
     /// <summary>The headers whose values carry credentials, written as <see cref="ValueNotLogged" />.</summary>
     private static readonly string[] SecretHeaders = ["Authorization", "Proxy-Authorization", "Cookie", "Set-Cookie"];
+
+    /// <summary>
+    /// The request headers known to carry no credential, whose values are logged; every other request
+    /// header's value is written as <see cref="ValueNotLogged" />, since a <c>-H</c> header such as
+    /// <c>X-Api-Key</c>, <c>Ocp-Apim-Subscription-Key</c> or <c>X-Auth-Token</c> may carry one (ADR-1595,
+    /// mirroring ADR-1571's unkeyed header fields).
+    /// </summary>
+    private static readonly HashSet<string> LoggedRequestHeaders = new(
+        ["Host", "User-Agent", "Accept", "Accept-Charset", "Accept-Encoding", "Accept-Language", "Cache-Control",
+         "Pragma", "Connection", "Proxy-Connection", "Keep-Alive", "TE", "Upgrade", "HTTP2-Settings", "Expect",
+         "Content-Type", "Content-Length", "Content-Encoding", "Transfer-Encoding", "Range", "If-Match",
+         "If-None-Match", "If-Modified-Since", "If-Unmodified-Since", "If-Range", "Origin", "Date", "Via",
+         "Max-Forwards", "Referer", "Location", "Content-Location"],
+        StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// The words that mark a response header's name as one carrying a credential, such as
+    /// <c>X-Auth-Token</c> or <c>X-Subject-Token</c>; its value is written as <see cref="ValueNotLogged" /> (ADR-1595).
+    /// </summary>
+    private static readonly string[] CredentialNameWords = ["authorization", "cookie", "key", "token", "secret", "password", "credential", "session", "signature"];
 
     /// <summary>The headers whose values are URLs, logged with any user-info replaced by <see cref="RedactedUserInfo" />.</summary>
     private static readonly string[] UrlHeaders = ["Location", "Content-Location", "Referer"];
@@ -108,7 +130,7 @@ internal sealed class HttpExchangeLog(IDiagnosticLog log, string component)
 
     /// <summary>
     /// Logs, at <c>info</c>, the method and URL path sent, and at <c>verbose</c> each request
-    /// header of <paramref name="head" />, a secret one's value written as <see cref="ValueNotLogged" />.
+    /// header of <paramref name="head" />, the value of any not on the known-safe list written as <see cref="ValueNotLogged" />.
     /// </summary>
     /// <param name="method">The request's method.</param>
     /// <param name="path">The URL's path, without its query.</param>
@@ -124,7 +146,7 @@ internal sealed class HttpExchangeLog(IDiagnosticLog log, string component)
         {
             foreach (string line in HeaderLinesOf(head))
             {
-                Write(DiagnosticLogLevel.Verbose, "header sent " + Loggable(line));
+                Write(DiagnosticLogLevel.Verbose, "header sent " + LoggableRequestHeader(line));
             }
         }
     }
@@ -224,11 +246,17 @@ internal sealed class HttpExchangeLog(IDiagnosticLog log, string component)
             .Skip(1)
             .TakeWhile(line => line.Length > 0);
 
-    /// <summary>Gives a header line as it is logged: its value hidden when the header is a secret one.</summary>
-    private static string Loggable(string line)
+    /// <summary>Gives a request header line as it is logged: its value hidden unless the header is a known-safe one.</summary>
+    private static string LoggableRequestHeader(string line)
     {
         int colon = line.IndexOf(':', StringComparison.Ordinal);
-        return colon < 0 ? line : Loggable(line[..colon], line[(colon + 1)..].TrimStart());
+        if (colon < 0)
+        {
+            return line;
+        }
+
+        string name = line[..colon];
+        return LoggedRequestHeaders.Contains(name) ? Loggable(name, line[(colon + 1)..].TrimStart()) : name + ": " + ValueNotLogged;
     }
 
     /// <summary>Gives <c>name: value</c>, the value hidden when <paramref name="name" /> is a secret header.</summary>
@@ -282,9 +310,13 @@ internal sealed class HttpExchangeLog(IDiagnosticLog log, string component)
         return result.Append(value, position, value.Length - position).ToString();
     }
 
-    /// <summary>Tells whether <paramref name="name" /> names a header whose value carries credentials.</summary>
+    /// <summary>
+    /// Tells whether <paramref name="name" /> names a header whose value carries credentials: one of
+    /// <see cref="SecretHeaders" />, or a name holding one of <see cref="CredentialNameWords" />.
+    /// </summary>
     private static bool IsSecret(string name) =>
-        SecretHeaders.Contains(name, StringComparer.OrdinalIgnoreCase);
+        SecretHeaders.Contains(name, StringComparer.OrdinalIgnoreCase)
+        || CredentialNameWords.Any(word => name.Contains(word, StringComparison.OrdinalIgnoreCase));
 
     /// <summary>Gives the words for a body's framing.</summary>
     private static string FramingText(HttpResponseBodyFraming framing) =>

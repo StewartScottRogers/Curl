@@ -133,6 +133,15 @@ public sealed record Tls12ClientSettings
     public TlsClientCertificate? ClientCertificate { get; init; }
 
     /// <summary>
+    /// Gets what chooses the certificate presented once the server's CertificateRequest is read, given
+    /// the DER distinguished names of the <c>certificate_authorities</c> it lists, or
+    /// <see langword="null" /> to present <see cref="ClientCertificate" />. When set, its answer is
+    /// presented in place of <see cref="ClientCertificate" />, and <see langword="null" /> answers with
+    /// an empty Certificate.
+    /// </summary>
+    public TlsClientCertificateChooser? ClientCertificateChooser { get; init; }
+
+    /// <summary>
     /// Gets a value indicating whether a TLS 1.0 CBC connection writes an empty application
     /// data record before each write, OpenSSL's BEAST countermeasure; <see langword="false" />
     /// for <c>--ssl-allow-beast</c>. Only <see cref="Tls12ClientConnection" /> reads it.

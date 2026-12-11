@@ -49,6 +49,9 @@ internal sealed class Amqp1ClientFlow(IConnection transport, Stream output, ITra
     /// <summary>The body bytes written to the output so far.</summary>
     internal long BytesWritten { get; private set; }
 
+    /// <summary>The body bytes sent to the broker so far: the whole body once every transfer frame of its message is sent, even when the broker then refuses it (BL-6669).</summary>
+    internal long BodyBytesSent { get; private set; }
+
     /// <summary>
     /// Runs the flow against <paramref name="address"/>: sends <paramref name="body"/> to it, or receives one message
     /// from it when there is none.
@@ -161,7 +164,7 @@ internal sealed class Amqp1ClientFlow(IConnection transport, Stream output, ITra
             await ReceiveAsync(Amqp1CompositeType.Flow).ConfigureAwait(false);
         }
 
-        byte[] message = Amqp1MessageCodec.Write([new Amqp1Section(Amqp1SectionType.Data, body.ToArray())]);
+        byte[] message = Amqp1MessageCodec.Write([DurableHeader, new Amqp1Section(Amqp1SectionType.Data, body.ToArray())]);
         int perFrame = (int)frameSize - Amqp1FrameCodec.HeaderLength - Amqp1Writer.Encode(Transfer(more: true).ToDescribed()).Length;
         for (var offset = 0; offset < message.Length; offset += perFrame)
         {
@@ -170,8 +173,13 @@ internal sealed class Amqp1ClientFlow(IConnection transport, Stream output, ITra
             progress.ReportUploaded(offset + length, message.Length);
         }
 
+        BodyBytesSent = body.Length;
         await WaitForAcceptedAsync().ConfigureAwait(false);
     }
+
+    /// <summary>The header section every sent message begins with: durable, so a message the broker accepted survives its restart (EXT-196).</summary>
+    internal static Amqp1Section DurableHeader { get; } =
+        new(Amqp1SectionType.Header, Amqp1Composite.Create(Amqp1CompositeType.Header, ("durable", true)));
 
     private static Amqp1Composite Transfer(bool more) => Amqp1Composite.Create(Amqp1CompositeType.Transfer,
         ("handle", Handle), ("delivery-id", 0u), ("delivery-tag", new byte[] { 0 }), ("message-format", 0u), ("settled", false), ("more", more));

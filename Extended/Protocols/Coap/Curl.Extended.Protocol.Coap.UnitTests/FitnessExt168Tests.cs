@@ -110,19 +110,19 @@ public sealed class FitnessExt168Tests
     [DataRow(SocketError.TimedOut, false)]
     public void IsPortUnreachable_ASubclassedSocketException_IsOnlyTrueForARefusal(SocketError error, bool expected)
     {
-        Assert.AreEqual(expected, CoapAddressWalk.IsPortUnreachable(new RefusalAtAddress(error)));
+        Assert.AreEqual(expected, DatagramAddressWalk.IsPortUnreachable(new RefusalAtAddress(error)));
     }
 
     [TestMethod]
     public void IsPortUnreachable_APlainSocketException_IsFalse()
     {
-        Assert.IsFalse(CoapAddressWalk.IsPortUnreachable(new SocketException((int)SocketError.ConnectionReset)));
+        Assert.IsFalse(DatagramAddressWalk.IsPortUnreachable(new SocketException((int)SocketError.ConnectionReset)));
     }
 
     [TestMethod]
     public void Next_AfterARefusalAtTheFirstAddress_GivesTheSecondThenNothing()
     {
-        var walk = new CoapAddressWalk(Resolution(LocalhostAddresses));
+        var walk = new DatagramAddressWalk(Resolution(LocalhostAddresses));
 
         walk.Refused(new IPEndPoint(IPAddress.IPv6Loopback, 5683));
 
@@ -133,7 +133,7 @@ public sealed class FitnessExt168Tests
     [TestMethod]
     public void Next_AfterARefusalAtTheLastAddress_GivesNothing()
     {
-        var walk = new CoapAddressWalk(Resolution(LocalhostAddresses));
+        var walk = new DatagramAddressWalk(Resolution(LocalhostAddresses));
 
         walk.Refused(new IPEndPoint(IPAddress.Loopback, 5683));
 
@@ -143,7 +143,7 @@ public sealed class FitnessExt168Tests
     [TestMethod]
     public void Next_AfterARefusalAtAnEndPointThatIsNoAddress_KeepsEveryAddress()
     {
-        var walk = new CoapAddressWalk(Resolution(LocalhostAddresses));
+        var walk = new DatagramAddressWalk(Resolution(LocalhostAddresses));
 
         walk.Refused(new DnsEndPoint("localhost", 5683));
 
@@ -153,7 +153,7 @@ public sealed class FitnessExt168Tests
     [TestMethod]
     public void Next_WithNoResolution_GivesNothing()
     {
-        Assert.IsNull(new CoapAddressWalk(null).Next());
+        Assert.IsNull(new DatagramAddressWalk(null).Next());
     }
 
     private static DatagramResolution Resolution(IReadOnlyList<IPAddress> addresses) => new("localhost", 5683, addresses, false);

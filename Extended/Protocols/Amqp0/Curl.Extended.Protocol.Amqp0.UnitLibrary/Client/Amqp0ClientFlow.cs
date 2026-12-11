@@ -52,6 +52,12 @@ internal sealed class Amqp0ClientFlow(IConnection transport, Stream output, ITra
     /// <summary>The body bytes written to the output so far.</summary>
     internal long BytesWritten { get; private set; }
 
+    /// <summary>The body bytes sent to the broker so far: the published body once basic.publish and its content are sent, even when the broker then refuses it (BL-6669).</summary>
+    internal long BodyBytesSent { get; private set; }
+
+    /// <summary>The properties every published message carries: delivery-mode 2, persistent, so a message the broker confirmed survives its restart (EXT-196).</summary>
+    internal static Amqp0BasicProperties PersistentMessage { get; } = new() { DeliveryMode = 2 };
+
     /// <summary>The client-properties connection.start-ok sends: the product, and the capability to hear why a login failed.</summary>
     internal static Amqp0FieldTable ClientProperties { get; } = new(
     [
@@ -126,8 +132,9 @@ internal sealed class Amqp0ClientFlow(IConnection transport, Stream output, ITra
         await channel.SendAsync(
             [
                 new Amqp0BasicPublish(string.Empty, queue).ToFrame(ChannelNumber),
-                .. Amqp0Content.ToFrames(ChannelNumber, BasicClassId, Amqp0BasicProperties.None, body, channel.FrameMax),
+                .. Amqp0Content.ToFrames(ChannelNumber, BasicClassId, PersistentMessage, body, channel.FrameMax),
             ]).ConfigureAwait(false);
+        BodyBytesSent = body.Length;
         await WaitForConfirmAsync().ConfigureAwait(false);
         progress.ReportUploaded(body.Length, body.Length);
     }
