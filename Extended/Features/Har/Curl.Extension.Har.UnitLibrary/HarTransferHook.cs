@@ -1,3 +1,4 @@
+using System.Runtime.Versioning;
 using Curl.Extension.Abstractions.Transfer;
 
 namespace Curl.Extension.Har;
@@ -10,8 +11,18 @@ namespace Curl.Extension.Har;
 /// transfer with exit 23, as curl fails one whose output cannot be written.
 /// </summary>
 /// <param name="path">The file the archive is written to.</param>
-internal sealed class HarTransferHook(string path) : ITransferHook
+/// <param name="setsOwnerOnlyMode">Whether a file this hook creates gets the owner-only Unix mode <c>0600</c>, which throws on Windows.</param>
+internal sealed class HarTransferHook(string path, bool setsOwnerOnlyMode) : ITransferHook
 {
+    private const UnixFileMode OwnerReadWrite = UnixFileMode.UserRead | UnixFileMode.UserWrite;
+
+    /// <summary>Initializes a new instance of the <see cref="HarTransferHook"/> class; the file is owner-only (<c>0600</c>) wherever the platform has Unix modes (EXT-206).</summary>
+    /// <param name="path">The file the archive is written to.</param>
+    public HarTransferHook(string path)
+        : this(path, !OperatingSystem.IsWindows())
+    {
+    }
+
     /// <summary>The <c>User-Agent</c> curl sends when <c>-A</c> is not given.</summary>
     internal const string DefaultUserAgent = "curl/8.23.0";
 
@@ -100,13 +111,29 @@ internal sealed class HarTransferHook(string path) : ITransferHook
         return value.Length == 0 ? null : new(line[..colon].Trim(), value);
     }
 
+    /// <summary>The options the archive file is opened with: created owner-only (<c>0600</c>) when the modes are set; the archive holds cookies and API keys (EXT-206).</summary>
+    internal FileStreamOptions ArchiveCreateOptions()
+    {
+#pragma warning disable CA1416 // Reached only when setsOwnerOnlyMode is true, which is never on Windows.
+        return setsOwnerOnlyMode ? OwnerOnlyArchiveCreateOptions() : new() { Mode = FileMode.Create, Access = FileAccess.Write };
+#pragma warning restore CA1416
+    }
+
+    [UnsupportedOSPlatform("windows")]
+    private static FileStreamOptions OwnerOnlyArchiveCreateOptions() =>
+        new() { Mode = FileMode.Create, Access = FileAccess.Write, UnixCreateMode = OwnerReadWrite };
+
     private async Task<bool> RecordAsync(HarExchange exchange, CancellationToken cancellationToken)
     {
         await _writing.WaitAsync(cancellationToken);
         try
         {
             _exchanges.Add(exchange);
-            await File.WriteAllBytesAsync(path, HarDocument.Write(_exchanges), cancellationToken);
+            await using (var stream = new FileStream(path, ArchiveCreateOptions()))
+            {
+                await stream.WriteAsync(HarDocument.Write(_exchanges), cancellationToken);
+            }
+
             return true;
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)

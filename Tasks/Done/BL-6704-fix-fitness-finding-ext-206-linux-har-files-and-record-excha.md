@@ -8,7 +8,7 @@ depends-on: []
 touches: [Extended/Features/Har/Curl.Extension.Har.UnitLibrary/HarTransferHook.cs, Extended/Features/Har/Curl.Extension.Har.UnitLibrary/HarDocument.cs, Extended/Features/RecordReplay/Curl.Extension.RecordReplay.UnitLibrary/ExchangeDirectory.cs]
 requirement: none
 created: 2026-12-10
-completed:
+completed: 2026-12-10
 ---
 # BL-6704 â€” Fix fitness finding EXT-206: Linux --har files and --record exchanges are created world-readable (644/755) and hold cookie and API-key values
 
@@ -39,14 +39,18 @@ The `touches` above are the review's "Likely location" files (checked to exist);
 
 ## Acceptance criteria
 
-- [ ] The finding's acceptance check holds on the platforms it names.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482); it must not need `TestCategory=Integration`.
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] The finding's acceptance check holds on the platforms it names.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482); it must not need `TestCategory=Integration`.
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+HAR file created 0600 (FileStreamOptions.UnixCreateMode, rewrite keeps existing file's mode); RecordReplay directory 0700 and exchange files 0600, same pattern as CacheDirectory (ADR-1594). Windows unchanged. No new ADR: follows ADR-1595/1594. Tests pinned per platform with OSCondition; owner-only branch covered on Windows via injection. Gates: 0 failing members for both libraries.
 
 ## Log
 
 - 2026-12-10: Created.
+- 2026-12-10: Backlog -> Doing. Criteria at claim: 690bfec8 7a2e9792 06ae493a c271975f efc6e1b7.
+- 2026-12-10: Doing -> Done. HAR files created 0600, record directory 0700 and exchanges 0600 off Windows (EXT-206).

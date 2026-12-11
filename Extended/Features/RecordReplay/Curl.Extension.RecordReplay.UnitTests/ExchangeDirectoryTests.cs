@@ -42,4 +42,62 @@ public sealed class ExchangeDirectoryTests
         await File.WriteAllTextAsync(Path.Combine(_directory, "abc.exchange"), "not an exchange");
         Assert.IsNull(await directory.ReadAsync("abc", CancellationToken.None));
     }
+
+    [TestMethod]
+    public void ExchangeCreateOptions_WithoutOwnerOnlyModes_CreatesANewWriteOnlyFile_Ext206()
+    {
+        var options = new ExchangeDirectory(_directory, setsOwnerOnlyModes: false).ExchangeCreateOptions();
+
+        Assert.AreEqual(FileMode.CreateNew, options.Mode);
+        Assert.AreEqual(FileAccess.Write, options.Access);
+        Assert.IsNull(options.UnixCreateMode);
+    }
+
+    [TestMethod]
+    [OSCondition(OperatingSystems.Windows)]
+    public void ExchangeCreateOptions_OwnerOnlyModesOnWindows_ReachesTheUnixFileMode_Ext206()
+    {
+        var directory = new ExchangeDirectory(_directory, setsOwnerOnlyModes: true);
+
+        Assert.ThrowsExactly<PlatformNotSupportedException>(() => directory.ExchangeCreateOptions());
+    }
+
+    [TestMethod]
+    public async Task WriteAsync_OwnerOnlyModes_CreatesTheDirectoryWithUserReadWriteSearchOnly_Ext206()
+    {
+        string? createdPath = null;
+        UnixFileMode? createdMode = null;
+        var directory = new ExchangeDirectory(
+            _directory,
+            setsOwnerOnlyModes: true,
+            (path, mode) =>
+            {
+                createdPath = path;
+                createdMode = mode;
+                return Directory.CreateDirectory(path);
+            });
+
+        // The exchange file's own owner-only mode throws on Windows, after the directory was asked for.
+        try
+        {
+            await directory.WriteAsync("abc", new RecordedExchange("GET", "http://example.com/", 200, [1], [2]), CancellationToken.None);
+        }
+        catch (PlatformNotSupportedException)
+        {
+        }
+
+        Assert.AreEqual(_directory, createdPath);
+        Assert.AreEqual(UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute, createdMode);
+    }
+
+    [TestMethod]
+    [OSCondition(ConditionMode.Exclude, OperatingSystems.Windows)]
+    [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
+    public async Task WriteAsync_OffWindows_CreatesTheDirectory0700AndTheExchange0600_Ext206()
+    {
+        await new ExchangeDirectory(_directory).WriteAsync("abc", new RecordedExchange("GET", "http://example.com/", 200, [1], [2]), CancellationToken.None);
+
+        Assert.AreEqual(UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute, File.GetUnixFileMode(_directory));
+        Assert.AreEqual(UnixFileMode.UserRead | UnixFileMode.UserWrite, File.GetUnixFileMode(Path.Combine(_directory, "abc.exchange")));
+    }
 }
