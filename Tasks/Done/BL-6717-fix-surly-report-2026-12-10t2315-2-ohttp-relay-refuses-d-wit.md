@@ -8,7 +8,7 @@ depends-on: []
 touches: [Extended/Features/ObliviousHttp/Curl.Extension.ObliviousHttp.UnitLibrary]
 requirement: none
 created: 2026-12-10
-completed:
+completed: 2026-12-10
 ---
 # BL-6717 — Fix Surly report 2026-12-10T2315 #2: --ohttp-relay refuses -d with "cannot send a form (-F)" although ADR-1157 carries the -d body
 
@@ -38,3 +38,4 @@ Root cause: `InnerRequest` refused every `Http.Body`, but `-d` also sets `Http.B
 
 - 2026-12-10: Created.
 - 2026-12-10: Backlog -> Doing. Criteria at claim: 4dca19d8 32bbcf9e c71ddfbb 13ce3af2 efc6e1b7.
+- 2026-12-10: Doing -> Done. InnerRequest refuses a form only when Http.Body is set without PostData; -d is carried, -F still exit 2.
