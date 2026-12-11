@@ -8,7 +8,7 @@ depends-on: []
 touches: [Original/Protocols/Smtp/Curl.Original.Protocol.Smtp.UnitLibrary/SmtpMailTransaction.cs, Original/Protocols/Imap/Curl.Original.Protocol.Imap.UnitLibrary/ImapAppend.cs, Original/Protocols/Smtp/Curl.Original.Protocol.Smtp.UnitLibrary/SmtpSession.cs, Original/Protocols/Smtp/Curl.Original.Protocol.Smtp.UnitLibrary/SmtpSaslAuthentication.cs]
 requirement: none
 created: 2026-12-10
-completed:
+completed: 2026-12-11
 ---
 # BL-6714 â€” Fix fitness findings: SMTP and IMAP timeout text and response_code on failure differ from curl (STD-468, 469, 470)
 
@@ -74,3 +74,4 @@ The `touches` above are the review's "Likely location" files (checked to exist);
 
 - 2026-12-10: Created.
 - 2026-12-11: Backlog -> Doing. Criteria at claim: a582af65 64d01e6e 7baff6dc 7a2e9792 06ae493a c271975f efc6e1b7.
+- 2026-12-11: Doing -> Done. STD-468, 469, 470 fixed; SMTP and IMAP tests green; Smtp library gates 100%
