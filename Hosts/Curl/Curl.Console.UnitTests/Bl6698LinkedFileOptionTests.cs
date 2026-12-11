@@ -73,6 +73,9 @@ public sealed class Bl6698LinkedFileOptionTests
                 TerminalColumns.Default)
             .RunAsync([option, path, "https://127.0.0.1:1/"]);
 
-        return (exitCode, System.Text.Encoding.UTF8.GetString(standardError.ToArray()));
+        // The runner word-wraps each message at the terminal width, with a "curl: " prefix on every line; a long
+        // temporary path (macOS's /var/folders/...) wraps inside the sentence, so unwrap before comparing.
+        string wrapped = System.Text.Encoding.UTF8.GetString(standardError.ToArray());
+        return (exitCode, wrapped.Replace("\ncurl: ", string.Empty, StringComparison.Ordinal));
     }
 }
