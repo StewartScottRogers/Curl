@@ -5,7 +5,7 @@ priority: Normal
 assignee: Claude
 pipeline: feature
 depends-on: []
-touches: [Hosts/Mcp]
+touches: [Hosts/Mcp/Curl.Mcp.UnitLibrary, Hosts/Mcp/Curl.Mcp.UnitTests, Hosts/Mcp/Curl.Mcp/CurlMcpHost.cs, Hosts/Mcp/Curl.Mcp/Tools/CurlCommandMcpTool.cs, Hosts/Mcp/Curl.Mcp/README.md, Documentation/Planning/Decisions/ADR-1626-curl-mcp-confines-pipes-and-sockets-to-an-allow-list.md]
 requirement: none
 created: 2026-12-11
 completed:
@@ -72,3 +72,4 @@ The report, verbatim:
 ## Log
 
 - 2026-12-11: Created.
+- 2026-12-11: Backlog -> Doing. Criteria at claim: 358fbb62 56dd28d6 99a5087e e4deb5cf 4d86bd57 81ced88d.
