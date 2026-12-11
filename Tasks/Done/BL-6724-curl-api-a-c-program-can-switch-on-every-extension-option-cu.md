@@ -8,7 +8,7 @@ depends-on: []
 touches: [Hosts/Api/Curl.Api/Messages/CurlRequest.cs, Hosts/Api/Curl.Api/Client/CurlClient.cs, Hosts/Api/Curl.Api/Composition, Hosts/Api/Curl.Api/Curl.Api.csproj, Hosts/Api/Curl.Api/README.md, Hosts/Api/Curl.Api/CLAUDE.md, Hosts/Api/Curl.Api.UnitTests/Composition, Transfer/Engine/Curl.Engine.UnitLibrary/ManagedCurlEngine.cs, Transfer/Engine/Curl.Engine.UnitLibrary/EngineExtensionHooks.cs, Transfer/Engine/Curl.Engine.UnitLibrary/EngineExtensionTransfer.cs, Hosts/Api/Curl.Api.UnitTests/StorageSchemeDefaultUserAgentTests.cs, Documentation/Planning/Decisions/ADR-1625-curl-api-takes-extension-options-by-command-line-name-and-wires-every-hook.md, Documentation/Planning/Decisions/ADR-1319-curl-api-sets-extension-options-through-typed-option-records.md, Transfer/Engine/Curl.Engine.UnitTests/ManagedCurlEngineExtensionTests.cs, Documentation/Planning/Decisions/README.md]
 requirement: none
 created: 2026-12-11
-completed:
+completed: 2026-12-11
 ---
 # BL-6724 — Curl.Api: a C# program can switch on every extension option (CurlRequest.ExtensionOptions) and CurlClient.Create wires the connection hooks
 
@@ -73,7 +73,7 @@ The report, verbatim:
 - [x] `CURL_EXTENSIONS=0` turns the options off through Curl.Api as it does on the command line.
 - [x] Curl.Api's XML doc comments and its README describe the member, with one example; `--ai-help` is unchanged (no command-line option changed).
 - [x] Curl.Api and Curl.Api.UnitLibrary stay at 100% line and branch coverage, complexity <= 10.
-- [ ] After the fix reaches a green `master`, the next `v0.4.0-preview.N` is tagged and the surly session is told the tag and commit.
+- [x] After the fix reaches a green `master`, the next `v0.4.0-preview.N` is tagged and the surly session is told the tag and commit.
 
 ## Notes
 
@@ -86,8 +86,12 @@ The report, verbatim:
 - Gaps left to BL-6726 (filed): hooks do not yet see `--resolve`/`--connect-to`, client certificates or SSH trust; resolver hook and datagram connector reach handlers only, not the TCP connector's look-ups or the QUIC dialer.
 - The tagging criterion is left for the interactive session.
 
+Tagged v0.4.0-preview.18 at master f5f19129d8 on 2026-12-11; release run 48818646720 pushed the 16 packages to nuget.org; the surly session was told the tag, commit and API shape.
+
 ## Log
 
 - 2026-12-11: Created.
 - 2026-12-11: Backlog -> Doing. Criteria at claim: bfdc40c0 af23eea1 bee506a5 d0a32fe3 6d647d61 44736c37 5f5e7c85 09b1cfe6.
 - 2026-12-11: Doing -> Blocked. Code, tests, docs and gates done; only the last criterion is left: once this reaches a green master, an interactive session tags the next v0.4.0-preview.N, tells the surly session, ticks it and moves the task to Done.
+- 2026-12-11: Blocked -> Doing. Criteria at claim: bfdc40c0 af23eea1 bee506a5 d0a32fe3 6d647d61 44736c37 5f5e7c85 09b1cfe6.
+- 2026-12-11: Doing -> Done. v0.4.0-preview.18 tagged and released; surly told
