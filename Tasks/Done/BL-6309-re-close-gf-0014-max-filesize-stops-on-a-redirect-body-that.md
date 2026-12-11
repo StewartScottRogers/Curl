@@ -8,7 +8,7 @@ depends-on: []
 touches: [Curl.Protocol.Http.UnitLibrary, Curl.Protocol.Http.UnitTests]
 requirement: none
 created: 2026-12-03
-completed:
+completed: 2026-12-11
 ---
 # BL-6309 — Re-close GF-0014: --max-filesize stops on a redirect body that is not kept, and does not stop a decompressed body that grows past the limit
 
@@ -56,3 +56,4 @@ Resolved 2026-12-11 as a reference-build artefact, no code change (ADR-1611). Up
 - 2026-12-10: Deferred -> Backlog. Undeferred on Stewart's request (2026-12-10): work the gap findings.
 - 2026-12-11: Doing -> Done. test1618's 63 vs 61 is the reference lacking brotli; recorded in Notes, no code change.
 - 2026-12-11: Backlog -> Doing. Criteria at claim: 3cda6578 fed4f0a5 1fd5de8c 28346828.
+- 2026-12-11: Doing -> Done. Reference curl lacks brotli (test1618 needs it): exit 61 vs 63 is a reference-build artefact; no code change (ADR-1611).
