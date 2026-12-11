@@ -158,7 +158,9 @@ internal static class Pop3SessionMessages
     /// <param name="message">The failure's message.</param>
     /// <returns><see langword="true" /> when the message is written.</returns>
     internal static bool IsWrittenByVerbose(string message) =>
-        message is not (WeirdServerReply or UrlMalformed or LoginDenied or ResponseLineTooLarge or SendFailed or ReceiveFailed);
+        Array.IndexOf(MessagesThatAreOnlyTheExitCodesOwnText, message) < 0;
+
+    private static readonly string[] MessagesThatAreOnlyTheExitCodesOwnText = [WeirdServerReply, UrlMalformed, LoginDenied, ResponseLineTooLarge, SendFailed, ReceiveFailed];
 
     /// <summary>
     /// <c>--connect-timeout</c> passed before the session was open (exit 28), curl 8.22.0's text,

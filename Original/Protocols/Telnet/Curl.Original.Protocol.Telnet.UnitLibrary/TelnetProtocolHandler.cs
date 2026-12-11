@@ -218,7 +218,7 @@ public sealed class TelnetProtocolHandler(IConnector connector) : IProtocolHandl
 
     // Adds the timings behind %{time_*} and %{speed_download} to the report the transfer made (BL-5390).
     // The first byte is stamped with the completion time: the session is read until the server closes.
-    private static TransferResult StampTimings(TransferResult result, TimeProvider timeProvider, long started, ConnectTimings? connect, long requestStarted)
+    internal static TransferResult StampTimings(TransferResult result, TimeProvider timeProvider, long started, ConnectTimings? connect, long requestStarted)
     {
         if (result.ExitCode != CurlExitCode.Ok)
         {

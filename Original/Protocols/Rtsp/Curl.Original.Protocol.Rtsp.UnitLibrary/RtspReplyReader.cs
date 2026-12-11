@@ -63,7 +63,7 @@ internal static class RtspReplyReader
             {
                 head = await ReadOneHeadAsync(connection, session, headerOutput, events, cancellationToken, log, maxFileSize, frames).ConfigureAwait(false);
             }
-            catch (RtspTransferException exception) when (interim is not null && exception.ExitCode == CurlExitCode.GotNothing)
+            catch (RtspTransferException exception) when (interim is not null && IsEmptyReplyError(exception))
             {
                 // The server closed after the interim reply and sent nothing more: the interim reply is all there is,
                 // its blank line already reported.
@@ -71,7 +71,7 @@ internal static class RtspReplyReader
             }
 
             int interimLength = interim?.Length ?? 0;
-            if (head.EndLine is null || head.StatusCode is < 100 or > 199)
+            if (head.EndLine is null || IsFinalStatus(head.StatusCode))
             {
                 return head with { Length = head.Length + interimLength };
             }
@@ -83,6 +83,12 @@ internal static class RtspReplyReader
             session.CarriedBytes = head.Remaining;
         }
     }
+
+    private static bool IsEmptyReplyError(RtspTransferException exception)
+        => exception.ExitCode == CurlExitCode.GotNothing;
+
+    private static bool IsFinalStatus(int statusCode)
+        => statusCode is < 100 or > 199;
 
     /// <summary>Hands a line to <paramref name="parser" />; a refusal after the status line carries that status, which curl reports as the response code (STD-431).</summary>
     private static void AcceptLine(RtspReplyHeadParser parser, byte[] line)

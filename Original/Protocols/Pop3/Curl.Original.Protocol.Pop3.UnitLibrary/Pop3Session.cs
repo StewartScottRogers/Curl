@@ -115,57 +115,75 @@ internal sealed class Pop3Session(
             return TransferResult.Failure(CurlExitCode.UrlMalformat, Pop3SessionMessages.UrlMalformed);
         }
 
-        TransferResult result;
-        try
-        {
-            if (await OpenOrResumeAsync(loginOptions).ConfigureAwait(false) is { } failure)
-            {
-                return failure;
-            }
-
-            IsOpen = true;
-            result = await TransferAsync().ConfigureAwait(false);
-        }
-        catch (Pop3ReplyMissingException missing)
-        {
-            return TransferResult.Failure(CurlExitCode.RecvError, missing.Message);
-        }
-        catch (InvalidDataException)
-        {
-            return TransferResult.Failure(CurlExitCode.TooLarge, Pop3SessionMessages.ResponseLineTooLarge);
-        }
-        catch (Pop3NulByteInLineException)
-        {
-            if (IsOpen)
-            {
-                // A NUL byte once the session is open still ends with QUIT, as curl 8.23.0 does (STD-415).
-                await QuitAsync().ConfigureAwait(false);
-            }
-
-            return TransferResult.Failure(CurlExitCode.WeirdServerReply, Pop3SessionMessages.NulByteInLine);
-        }
-        catch (Pop3SendFailedException failure)
-        {
-            // Nothing more is sent or read, not even QUIT (BL-1252).
-            return TransferResult.Failure(CurlExitCode.SendError, failure.Message);
-        }
-        catch (SaslAuthenticationFailedException failure)
-        {
-            // Nothing more is sent, not even QUIT, as curl's Schannel build does (BL-781).
-            if (failure.InfoLine is { } infoLine)
-            {
-                context.Events.ReportInfo(infoLine);
-            }
-
-            return TransferResult.Failure(failure.ExitCode, failure.Message);
-        }
-
-        if (!bodyCutOff)
+        (TransferResult result, bool sessionEndsNormally) = await OpenAndTransferAsync(loginOptions).ConfigureAwait(false);
+        if (sessionEndsNormally && !bodyCutOff)
         {
             await QuitOrKeepAsync(result.ExitCode == CurlExitCode.Ok).ConfigureAwait(false);
         }
 
         return result;
+    }
+
+    /// <summary>
+    /// Opens or resumes the session and transfers, turning every failure the session knows into its
+    /// result. The flag is <see langword="true" /> only when the transfer ran, so the session still ends
+    /// with <c>QUIT</c> or is kept.
+    /// </summary>
+    private async ValueTask<(TransferResult Result, bool SessionEndsNormally)> OpenAndTransferAsync(Pop3LoginOptions loginOptions)
+    {
+        try
+        {
+            if (await OpenOrResumeAsync(loginOptions).ConfigureAwait(false) is { } failure)
+            {
+                return (failure, false);
+            }
+
+            IsOpen = true;
+            return (await TransferAsync().ConfigureAwait(false), true);
+        }
+        catch (Pop3ReplyMissingException missing)
+        {
+            return (TransferResult.Failure(CurlExitCode.RecvError, missing.Message), false);
+        }
+        catch (InvalidDataException)
+        {
+            return (TransferResult.Failure(CurlExitCode.TooLarge, Pop3SessionMessages.ResponseLineTooLarge), false);
+        }
+        catch (Pop3NulByteInLineException)
+        {
+            return (await FailNulByteInLineAsync().ConfigureAwait(false), false);
+        }
+        catch (Pop3SendFailedException failure)
+        {
+            // Nothing more is sent or read, not even QUIT (BL-1252).
+            return (TransferResult.Failure(CurlExitCode.SendError, failure.Message), false);
+        }
+        catch (SaslAuthenticationFailedException failure)
+        {
+            return (FailSaslAuthentication(failure), false);
+        }
+    }
+
+    private async ValueTask<TransferResult> FailNulByteInLineAsync()
+    {
+        if (IsOpen)
+        {
+            // A NUL byte once the session is open still ends with QUIT, as curl 8.23.0 does (STD-415).
+            await QuitAsync().ConfigureAwait(false);
+        }
+
+        return TransferResult.Failure(CurlExitCode.WeirdServerReply, Pop3SessionMessages.NulByteInLine);
+    }
+
+    private TransferResult FailSaslAuthentication(SaslAuthenticationFailedException failure)
+    {
+        // Nothing more is sent, not even QUIT, as curl's Schannel build does (BL-781).
+        if (failure.InfoLine is { } infoLine)
+        {
+            context.Events.ReportInfo(infoLine);
+        }
+
+        return TransferResult.Failure(failure.ExitCode, failure.Message);
     }
 
     /// <inheritdoc />
