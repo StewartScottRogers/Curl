@@ -180,7 +180,9 @@ also reported as a `TlsHandshakeEvent` through the provider's four-argument over
 event's `CertificateVerifyResult` is OpenSSL's `X509_V_` code as `OpenSslVerifyResult` maps it.
 Per ADR-0282 (BL-661) the OpenSSL build also reports that code through
 `ITransferEvents.ReportCertificateVerifyResult` once the certificate was judged, the handshake
-failing or not (`PeerVerification.ReportVerifyResult`), `1` for a host name refused without `-k`;
+failing or not (`PeerVerification.ReportVerifyResult`), `1` for a host name refused without `-k`,
+and `1` from the hand-built client for a handshake that failed before the certificate was judged
+or sent an alert in place of its ClientHello (STD-434, BL-6691);
 the Schannel build reports none. A trust error beats a date error in `OfChainStatus`.
 Per BL-452 the provider reports a `TlsTrustEvent` before each handshake, once the cipher suites
 and client certificate are ready (`-k`, the `--cacert` file or else the reference build's

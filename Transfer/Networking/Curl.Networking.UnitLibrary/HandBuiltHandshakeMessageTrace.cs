@@ -92,6 +92,36 @@ internal sealed class HandBuiltHandshakeMessageTrace(ITransferEvents events, int
         events.ReportTlsMessage(reported);
     }
 
+    /// <summary>
+    /// Reports the alert a handshake sends in place of its ClientHello, as curl's OpenSSL build traces it:
+    /// marked TLS 1.3, the version OpenSSL's client holds before anything is negotiated, whatever the range
+    /// offers (measured with curl 8.18.0 and OpenSSL 3.5.5 for <c>--tls-max 1.1</c> and a refused
+    /// <c>--tls13-ciphers</c>, STD-434, BL-6691).
+    /// </summary>
+    /// <param name="alertRecord">The alert's record, its five-byte header first.</param>
+    /// <remarks>The ALPN offer is reported first, as curl sets it up before the alert; nothing is reported without an alert.</remarks>
+    internal void ReportAlertSentInPlaceOfHello(byte[]? alertRecord)
+    {
+        if (alertRecord is null)
+        {
+            return;
+        }
+
+        ReportAlpnOffer();
+        ReportSentAlert(alertRecord);
+    }
+
+    private void ReportSentAlert(ReadOnlySpan<byte> alertRecord) =>
+        events.ReportTlsMessage(new TlsMessageEvent
+        {
+            ProtocolVersion = Tls13WireVersion,
+            ContentType = Protocol.Abstractions.TlsContentType.Alert,
+            Sent = true,
+            Bytes = alertRecord[RecordHeaderLength..].ToArray(),
+        });
+
+    private const int RecordHeaderLength = 5;
+
     /// <summary>Reports <c>ALPN: curl offers</c> when the ClientHello offers a protocol, as the connection is set up, before the hello is sent.</summary>
     internal void ReportAlpnOffer()
     {

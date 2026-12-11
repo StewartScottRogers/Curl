@@ -29,7 +29,9 @@ namespace Curl.Networking;
 /// <see cref="Tls13ClientConnection" />; a range whose ceiling is TLS 1.2, 1.1 or 1.0 runs
 /// <see cref="Tls12ClientConnection" /> offering every version from the minimum (TLS 1.0
 /// when none is given) to the ceiling (ADR-0162). When the cipher options leave no suite
-/// the client can run for one side of a spanning range, the other side runs alone. The
+/// the client can run for one side of a spanning range, the other side runs alone, except
+/// that the OpenSSL build refuses a range reaching TLS 1.3 with no TLS 1.3 suite left, as
+/// OpenSSL does (STD-434, BL-6691). The
 /// ClientHello carries the target host in <c>server_name</c> unless it is an IP address,
 /// the connection's protocols through ALPN unless <c>--no-alpn</c>, and the <c>--cert</c>
 /// certificate when the server asks for one and its key is RSA or ECDSA.
@@ -380,6 +382,9 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
         messageTrace is null ? null : (direction, contentType, _, message) => messageTrace.Observe(direction, contentType, message);
 
     // A handshake that could not be set up: the held trust and the setup failure are reported, and the connect fails.
+    // A failure OpenSSL meets inside SSL_connect sends an alert in place of the ClientHello: curl's OpenSSL build
+    // traces the ALPN offer, then the alert, then the trust anchors, and leaves its verify result at 1 (measured
+    // with curl 8.18.0 and OpenSSL 3.5.5, STD-434, BL-6691).
     private ValueTask<ConnectResult> FailPreparationAsync(
         IConnection plaintext,
         ITransferEvents events,
@@ -389,9 +394,39 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
         byte[]? alertRecord,
         CancellationToken cancellationToken)
     {
+        messageTrace?.ReportAlertSentInPlaceOfHello(alertRecord);
         messageTrace?.ReportHeldTrust();
-        SslStreamTlsProvider.ReportTlsSetupFailure(events, preparationFailure.ExitCode, isProxy, _matchesSchannelBuild);
+        ReportPreparationVerifyResult(events, preparationFailure.ExitCode, alertRecord is not null, isProxy);
         return FailBeforeHandshakeAsync(plaintext, preparationFailure, alertRecord, cancellationToken);
+    }
+
+    // The OpenSSL build's verify result is 1 for a setup step that fails and for a failure that sends an alert
+    // in place of the ClientHello alike, since curl sets it to 1 before either; only the OpenSSL build sends such
+    // an alert, and the Schannel build reports no verify result.
+    private void ReportPreparationVerifyResult(ITransferEvents events, CurlExitCode exitCode, bool sentAlert, bool isProxy)
+    {
+        if (sentAlert)
+        {
+            events.ReportCertificateVerifyResult(OpenSslVerifyResult.Unspecified, isProxy);
+            return;
+        }
+
+        SslStreamTlsProvider.ReportTlsSetupFailure(events, exitCode, isProxy, _matchesSchannelBuild);
+    }
+
+    // The verify result of a handshake that ran: what the verifier observed, or, in the OpenSSL build, 1 for a
+    // handshake that failed before the server's certificate was judged, as curl's result starts at 1 and only
+    // a finished verification changes it (STD-400; a server's handshake_failure alert, STD-434, BL-6691).
+    private void ReportVerifyResult(HandshakeRun run, bool completed)
+    {
+        var observed = run.Prepared.Verifier.Observed;
+        if (!completed && !_matchesSchannelBuild && ReferenceEquals(observed, PeerVerification.Unobserved))
+        {
+            run.Events.ReportCertificateVerifyResult(OpenSslVerifyResult.Unspecified, run.IsProxy);
+            return;
+        }
+
+        observed.ReportVerifyResult(run.Events, run.IsProxy, _matchesSchannelBuild);
     }
 
     // The connect's result for a completed handshake.
@@ -412,7 +447,7 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
     {
         var (handshake, thrown) = await TryHandshakeAsync(run.Plaintext, run.Prepared, earlyData, cancellationToken).ConfigureAwait(false);
         run.MessageTrace?.ReportHeld(Completed(handshake) ? handshake.ProtocolVersion : HandBuiltHandshake.NegotiatedBy(run.Prepared.Verifier.Presented).ProtocolVersion);
-        run.Prepared.Verifier.Observed.ReportVerifyResult(run.Events, run.IsProxy, _matchesSchannelBuild);
+        ReportVerifyResult(run, Completed(handshake));
         if (!Completed(handshake))
         {
             ReportFailedHandshake(run, PeerEnded(handshake, thrown));
@@ -850,13 +885,13 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
         var (suites, cipherFailure) = SelectCipherSuites();
         if (cipherFailure is not null)
         {
-            return (null, cipherFailure, null);
+            return FailedBeforeHello(cipherFailure, events, messageTrace, targetHost);
         }
 
         var (profile, listFailure) = CurvesAndSignatureAlgorithms.Apply(Profile, _options, _matchesSchannelBuild);
         if (listFailure is not null)
         {
-            return (null, listFailure, InternalErrorAlertFor(listFailure));
+            return FailedBeforeHello(listFailure, events, messageTrace, targetHost);
         }
 
         var (clientCertificate, clientCertificateFailure) = LoadClientCertificate();
@@ -868,6 +903,24 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
 
         ReportTrust(events, messageTrace, SslStreamTlsProvider.DescribeTrust(_options, targetHost));
         return PrepareTrust(verification, targetHost, offeredApplicationProtocols, suites, profile!, clientCertificate!);
+    }
+
+    // A suite, group or scheme list that leaves nothing to offer: in the OpenSSL build an exit 35 one fails inside
+    // SSL_connect, which sends the internal_error alert and still traces the trust anchors after it (STD-434,
+    // BL-6691); any other, and every Schannel one, fails before the trust and sends nothing.
+    private (PreparedHandshake? Prepared, ConnectResult? Failure, byte[]? AlertRecord) FailedBeforeHello(
+        ConnectResult failure,
+        ITransferEvents events,
+        HandBuiltHandshakeMessageTrace? messageTrace,
+        string targetHost)
+    {
+        var alertRecord = _matchesSchannelBuild ? null : InternalErrorAlertFor(failure);
+        if (alertRecord is not null)
+        {
+            ReportTrust(events, messageTrace, SslStreamTlsProvider.DescribeTrust(_options, targetHost));
+        }
+
+        return (null, failure, alertRecord);
     }
 
     // The OpenSSL build writes its trust lines after the ClientHello the message trace reports (STD-401),
@@ -1058,7 +1111,24 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
         ushort[] offered = [.. suites.Select(suite => (ushort)suite).Where(CanOffer)];
         return offered.Length == 0
             ? (null, ConnectResult.Failed(CurlExitCode.SslCipher, OpenSslCipherSuites.Unapplied(_options.Ciphers, _options.Tls13Ciphers)))
-            : (offered, null);
+            : WithoutSuitesOpenSslRefusesLocally(offered);
+    }
+
+    /// <summary>
+    /// Keeps of <paramref name="offered" /> what OpenSSL itself would offer: never
+    /// <c>TLS_AES_128_CCM_8_SHA256</c>, which OpenSSL 3.5.5 refuses whatever <c>@SECLEVEL</c> says, and
+    /// nothing at all when the range reaches TLS 1.3 and no TLS 1.3 suite is left, which OpenSSL
+    /// refuses with <c>no ciphers available</c> and an <c>internal_error</c> alert before any
+    /// ClientHello (measured with curl 8.18.0 and OpenSSL 3.5.5, STD-434, BL-6691).
+    /// </summary>
+    /// <param name="offered">The suites the cipher options name that the client can run.</param>
+    /// <returns>The suites to offer, or the exit 35 failure.</returns>
+    internal (IReadOnlyList<ushort>? Suites, ConnectResult? Failure) WithoutSuitesOpenSslRefusesLocally(ushort[] offered)
+    {
+        ushort[] kept = [.. offered.Where(suite => suite != (ushort)TlsCipherSuite.TLS_AES_128_CCM_8_SHA256)];
+        return OffersTls13 && !kept.Any(Tls13RecordProtection.CanProtect)
+            ? (null, ConnectResult.Failed(CurlExitCode.SslConnectError, TlsFailureMessages.OpenSslNoCiphersAvailable))
+            : (kept, null);
     }
 
     // Whether a client the range runs can protect records with the suite.
