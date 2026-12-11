@@ -88,6 +88,31 @@ public sealed partial class HandBuiltTlsProviderTests
         Assert.IsTrue(events.TlsMessages[0].Sent);
         Assert.AreEqual(TlsContentType.Handshake, events.TlsMessages[0].ContentType);
         Assert.AreEqual((byte)1, events.TlsMessages[0].Bytes.Span[0]);
+        CollectionAssert.AreEqual(new[] { "header", "message" }, events.TlsOrder.Take(2).ToArray());
+    }
+
+    // STD-450 (BL-6710): OpenSSL's message callback is told of every record's five-byte header, the ClientHello's
+    // before the ClientHello and the server's first record's before the ServerHello, which -v shows as
+    // "} [5 bytes data]" and "{ [5 bytes data]".
+    [TestMethod]
+    public async Task AuthenticateAsClientAsync_Tls12InTheOpenSslBuild_ReportsEachRecordHeaderAheadOfItsMessages()
+    {
+        var events = new RecordingTransferEvents();
+        Diagnostics.Arrange("build", "OpenSSL");
+
+        var result = await HandshakeWithEchoServerAsync(Tls12Only(new TlsClientOptions(Insecure: true)), SslProtocols.Tls12, OpenSslBuild, events);
+        await using var connection = result.Connection!;
+        Diagnostics.Act("order", string.Join(" ", events.TlsOrder));
+        Diagnostics.Act("headers", string.Join(" ", events.TlsRecordHeaders.Select(header => (header.Sent ? "OUT " : "IN ") + Convert.ToHexString(header.Bytes.Span))));
+
+        Assert.AreEqual(CurlExitCode.Ok, result.ExitCode, result.ErrorMessage);
+        CollectionAssert.AreEqual(new[] { "header", "message", "trust", "header", "message" }, events.TlsOrder.Take(5).ToArray());
+        var helloHeader = events.TlsRecordHeaders[0];
+        Assert.IsTrue(helloHeader.Sent);
+        Assert.AreEqual(5, helloHeader.Bytes.Length);
+        Assert.AreEqual((byte)0x16, helloHeader.Bytes.Span[0]);
+        Assert.IsFalse(events.TlsRecordHeaders[1].Sent);
+        Assert.IsTrue(events.TlsMessages[1] is { Sent: false, ContentType: TlsContentType.Handshake });
     }
 
     [TestMethod]

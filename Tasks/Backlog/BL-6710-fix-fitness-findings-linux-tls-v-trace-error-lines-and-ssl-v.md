@@ -5,7 +5,7 @@ priority: Low
 assignee: Claude
 pipeline: feature
 depends-on: []
-touches: [CommandLine/Output/Curl.Output.UnitLibrary/OpenSslTrustText.cs, CommandLine/Output/Curl.Output.UnitLibrary/OpenSslHandshakeText.cs, Transfer/Networking/Curl.Networking.UnitLibrary, CommandLine/Output/Curl.Output.UnitTests/VerboseTransferEventWriterOpenSslTlsTests.cs, Transfer/Networking/Curl.Networking.UnitLibrary/ServerCertificateVerification*.cs, Transfer/Networking/Curl.Networking.UnitLibrary/TlsFailureMessages.cs, Security/Kerberos/Curl.Kerberos.UnitLibrary, Transfer/Engine/Curl.Engine.UnitLibrary/NegotiateFailureRecordingTransferEvents.cs, CommandLine/Output/Curl.Output.UnitLibrary/OpenSslMessageText.cs]
+touches: [CommandLine/Output/Curl.Output.UnitLibrary/OpenSslTrustText.cs, CommandLine/Output/Curl.Output.UnitLibrary/OpenSslHandshakeText.cs, Transfer/Networking/Curl.Networking.UnitLibrary, CommandLine/Output/Curl.Output.UnitTests/VerboseTransferEventWriterOpenSslTlsTests.cs, Transfer/Networking/Curl.Networking.UnitLibrary/ServerCertificateVerification*.cs, Transfer/Networking/Curl.Networking.UnitLibrary/TlsFailureMessages.cs, Security/Kerberos/Curl.Kerberos.UnitLibrary, Transfer/Engine/Curl.Engine.UnitLibrary/NegotiateFailureRecordingTransferEvents.cs, CommandLine/Output/Curl.Output.UnitLibrary/OpenSslMessageText.cs, CommandLine/Output/Curl.Output.UnitTests/OpenSslTrustTextTests.cs, Protocols/Abstractions/Curl.Protocol.Abstractions.UnitLibrary/TlsTrustEvent.cs, Security/Tls/Curl.Tls.UnitLibrary/Tls12ClientHandshake.cs, Security/Tls/Curl.Tls.UnitLibrary/Tls13ClientHandshake.cs, Security/Tls/Curl.Tls.UnitLibrary/Tls12ClientSettings.cs, Security/Tls/Curl.Tls.UnitLibrary/Tls13ClientSettings.cs, Security/Tls/Curl.Tls.UnitTests/OcspStaplingHandshakeTests.cs, Transfer/Networking/Curl.Networking.UnitTests]
 requirement: none
 created: 2026-12-10
 completed:
@@ -90,19 +90,32 @@ The `touches` above are the review's "Likely location" files (checked to exist);
 
 ## Acceptance criteria
 
-- [ ] STD-449's acceptance check holds on the platforms it names.
-- [ ] STD-450's acceptance check holds on the platforms it names.
-- [ ] STD-451's acceptance check holds on the platforms it names.
+- [x] STD-449's acceptance check holds on the platforms it names.
+- [x] STD-450's acceptance check holds on the platforms it names.
+- [x] STD-451's acceptance check holds on the platforms it names.
 - [ ] STD-452's acceptance check holds on the platforms it names.
-- [ ] STD-400's acceptance check holds on the platforms it names.
+- [x] STD-400's acceptance check holds on the platforms it names.
 - [ ] STD-401's acceptance check holds on the platforms it names.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482); it must not need `TestCategory=Integration`.
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482); it must not need `TestCategory=Integration`.
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+- Measured on Linux with curl 8.23.0 (`i81b4u/byo-curl:8.23.0-2026120101`) and a linux-x64 publish of the port against `openssl s_server`; after the fix each repro's `-v` differs only by build facts (ClientHello size 1585/1564, curl 8.23's `ECH: result` line, the User-Agent, the s_server body size).
+- STD-450: `TlsRecordHeaderTap` (new) reads each 5-byte record header off the hand-built transport (`ConnectionStream` taps); `HandBuiltHandshakeMessageTrace.ObserveRecordHeader` reports a sent header ahead of the messages its record carries, as OpenSSL's message callback does. 4 `[5 bytes data]` lines at curl's positions.
+- STD-449: `TlsTrustEvent.CertificateRevocationListFile` gives `*  CRLfile:` after the anchors (both providers). The OpenSSL build now finishes the handshake before it refuses the chain, pin or staple (as curl's does: verify mode NONE, judged after), so the trace has the four closing handshake lines, and an unverified chain lists only the certificates the server sent (one `Certificate level`); a host-name mismatch keeps the full chain, as measured.
+- STD-451: `TlsFailureEcho` now echoes a setup failure (43, 58, 77, 82) in the OpenSSL build too; a `--cacert`/`--crlfile` that does not load fails after the ClientHello is out (ALPN, header, hello, trust, error, trust, error; vr=1), `TrustAnchorsFailedToLoad` naming no CAfile.
+- STD-400: already fixed by BL-6691; both repros print `vr=1` against OpenSSL 3.5.5 s_server (8.23's bundled OpenSSL 4.1.1 s_server ends 400b differently, an environment difference).
+- STD-401: wrong CA, revoked leaf, host-name mismatch, pin mismatch and `--cert-status` with no staple now match (`Curl.Tls`: `DefersCertificateStatusRejection` lets the handshake finish; exit 91 with `No OCSP response received` written). NOT done: the `OpenSSL SSL_read: ... tlsv13 alert certificate required` line after a post-handshake client-certificate request; the `s_server` `/renegcert` path hung both real curl and the port in this setup, so it is unmeasured.
+- STD-452 (Negotiate GSS lines, cleanup line, SPNEGO without NTLMSSP) not attempted: Kerberos work too large for this task; needs the krb5 KDC and Apache GSSAPI containers.
+- No ADR: every change matches measured curl; nothing was chosen.
+- Gates (cobertura from each project's fast tests): every member of HandBuiltTlsProvider.cs, HandBuiltHandshakeMessageTrace.cs, TlsRecordHeaderTap.cs, TlsFailureEcho.cs, ConnectionStream.cs, HandBuiltCertificateVerifier.cs and SslStreamTlsProvider.cs at 100% line and branch, complexity <= 10 (highest: AuthenticateWithAsync 10, ObserveRecordHeader 10, ReportFailedHandshake 10, IsEchoed 10; PrepareTrust split to 8 + WithoutTrustAnchors 4). Tls12/Tls13 CheckCertificateStatus 100%/100% cc 6; OpenSslTrustText all members 100%/100% (Lines cc 6, RevocationListLines cc 2).
+- Tests: Networking 5821 passed, Tls 1386, Output 956, Protocol.Abstractions 1941, Engine 3483; all green.
 
 ## Log
 
 - 2026-12-10: Created.
+- 2026-12-11: Backlog -> Doing. Criteria at claim: 2f6136fc 5bc358b6 7e3be706 fde4f664 0f94f189 0fa6520e 7a2e9792 06ae493a c271975f efc6e1b7.
+- 2026-12-11: Doing -> Backlog. STD-449/450/451/400 fixed and pushed; STD-401's post-handshake certificate_required SSL_read line (needs a PHA server) and STD-452 (Negotiate/SPNEGO, Kerberos containers) remain.

@@ -80,17 +80,30 @@ public sealed class RecordingTransferEvents : ITransferEvents
     /// <inheritdoc />
     public void ReportTlsEarlyData(long bytes) => EarlyDataSent.Add(bytes);
 
-    /// <summary>Gets every <see cref="ReportTlsMessage" /> message, in the order reported.</summary>
+    /// <summary>Gets every <see cref="ReportTlsMessage" /> message but the record headers, in the order reported.</summary>
     public List<TlsMessageEvent> TlsMessages { get; } = [];
+
+    /// <summary>Gets every record header <see cref="ReportTlsMessage" /> was told of, in the order reported (STD-450).</summary>
+    public List<TlsMessageEvent> TlsRecordHeaders { get; } = [];
 
     /// <inheritdoc />
     public void ReportTlsMessage(TlsMessageEvent message)
     {
+        if (message.ContentType == TlsContentType.RecordHeader)
+        {
+            TlsRecordHeaders.Add(message);
+            TlsOrder.Add("header");
+            return;
+        }
+
         TlsMessages.Add(message);
         TlsOrder.Add("message");
     }
 
-    /// <summary>Gets <c>trust</c> for each <see cref="ReportTlsTrust" /> and <c>message</c> for each <see cref="ReportTlsMessage" />, in the order reported.</summary>
+    /// <summary>
+    /// Gets <c>trust</c> for each <see cref="ReportTlsTrust" />, <c>header</c> for each record header and <c>message</c> for each
+    /// other <see cref="ReportTlsMessage" />, in the order reported.
+    /// </summary>
     public List<string> TlsOrder { get; } = [];
 
     /// <inheritdoc />

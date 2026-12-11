@@ -44,28 +44,31 @@ public sealed class FitnessStd441Tests
         CollectionAssert.AreEqual(new[] { "info:" + CaFileFailure }, order);
     }
 
+    // STD-451 (BL-6710): curl 8.23.0's OpenSSL build echoes the setup failure too, but reports no handshake for it.
     [TestMethod]
-    public void FailSetup_InTheOpenSslBuild_EchoesNothingAndReportsTheVerifyResult()
+    public void FailSetup_InTheOpenSslBuild_EchoesTheFailureWithoutAHandshake()
     {
         var events = new RecordingTransferEvents();
         var failure = ConnectResult.Failed(CurlExitCode.SslCacertBadfile, "error adding trust anchors from file: x.pem");
 
         var result = SslStreamTlsProvider.FailSetup(events, failure, ["http/1.1"], isProxy: false, matchesSchannelBuild: false);
 
-        Assert.AreSame(failure, result);
-        Assert.IsFalse(result.IsErrorMessageEchoed);
-        Assert.IsEmpty(events.Info);
+        Assert.IsTrue(result.IsErrorMessageEchoed);
+        CollectionAssert.AreEqual(new[] { "error adding trust anchors from file: x.pem" }, events.Info);
         Assert.IsEmpty(events.TlsEvents.OfType<TlsHandshakeEvent>().ToArray());
     }
 
+    // STD-451 (BL-6710): curl 8.23.0's OpenSSL build writes a setup step's failf text under -v too.
     [TestMethod]
-    public void ReportSetupFailure_InTheOpenSslBuild_LeavesTheFailureAlone()
+    public void ReportSetupFailure_EchoesTheTextAsAnInfoLine()
     {
         var events = new RecordingTransferEvents();
-        var failure = ConnectResult.Failed(CurlExitCode.SslCipher, "x");
+        var failure = ConnectResult.Failed(CurlExitCode.SslCipher, "failed setting cipher list: BOGUS");
 
-        Assert.AreSame(failure, TlsFailureEcho.ReportSetupFailure(events, matchesSchannelBuild: false, failure));
-        Assert.IsEmpty(events.Info);
+        var reported = TlsFailureEcho.ReportSetupFailure(events, failure);
+
+        Assert.IsTrue(reported.IsErrorMessageEchoed);
+        CollectionAssert.AreEqual(new[] { "failed setting cipher list: BOGUS" }, events.Info);
     }
 
     [TestMethod]

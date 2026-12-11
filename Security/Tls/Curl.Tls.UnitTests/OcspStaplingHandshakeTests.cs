@@ -87,6 +87,46 @@ public sealed class OcspStaplingHandshakeTests
         AssertOutcome(new OcspStapleOutcome(expected, code), client.CertificateStatus, output.IsComplete, output.Failure);
     }
 
+    // STD-401 (BL-6710): curl's OpenSSL build checks the staple only after SSL_connect, so a deferred check lets
+    // the handshake finish and leaves the refused outcome in CertificateStatus.
+    [TestMethod]
+    public void Tls13DeferringTheStatusRejectionCompletesWithTheMissingStapleOutcome()
+    {
+        using OcspTestPki pki = new();
+        Tls13TestServer server = new(pki.LeafCredential) { IssuerCertificates = [pki.Ca.RawData] };
+        using Tls13ClientHandshake client = HandshakeDriver.Client(HandshakeDriver.DefaultSettings with { RequestOcspStatus = true, DefersCertificateStatusRejection = true, TimeProvider = new FixedTimeProvider(Now) });
+
+        Tls13HandshakeOutput output;
+        using (Diagnostics.Phase("handshake"))
+        {
+            output = HandshakeDriver.Run(client, server);
+        }
+
+        WriteHandshake(output.IsComplete, client.CertificateStatus, output.Failure);
+        Assert.IsTrue(output.IsComplete);
+        Assert.IsNull(output.Failure);
+        Assert.AreEqual(OcspStapleStatus.NoResponse, client.CertificateStatus!.Status);
+    }
+
+    [TestMethod]
+    public void Tls12DeferringTheStatusRejectionCompletesWithTheMissingStapleOutcome()
+    {
+        using OcspTestPki pki = new();
+        Tls12TestServer server = new(pki.LeafCredential) { IssuerCertificates = [pki.Ca.RawData] };
+        Tls12ClientHandshake client = Tls12HandshakeDriver.Client(Tls12HandshakeDriver.DefaultSettings with { RequestOcspStatus = true, DefersCertificateStatusRejection = true, TimeProvider = new FixedTimeProvider(Now) });
+
+        Tls12HandshakeOutput output;
+        using (Diagnostics.Phase("handshake"))
+        {
+            output = Tls12HandshakeDriver.Run(client, server);
+        }
+
+        WriteHandshake(output.IsComplete, client.CertificateStatus, output.Failure);
+        Assert.IsTrue(output.IsComplete);
+        Assert.IsNull(output.Failure);
+        Assert.AreEqual(OcspStapleStatus.NoResponse, client.CertificateStatus!.Status);
+    }
+
     [TestMethod]
     public void Tls13AsksForTheStatusInItsHello()
     {

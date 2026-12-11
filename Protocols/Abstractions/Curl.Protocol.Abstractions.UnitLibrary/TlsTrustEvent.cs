@@ -36,6 +36,18 @@ public sealed record TlsTrustEvent
     public string? CaCertificateDirectory { get; init; }
 
     /// <summary>
+    /// Gets the file certificate revocation lists are loaded from (<c>--crlfile</c>), or
+    /// <see langword="null" /> when there is none.
+    /// </summary>
+    public string? CertificateRevocationListFile { get; init; }
+
+    /// <summary>
+    /// Gets a value indicating whether the trust anchors could not be loaded, so no source is named: curl's OpenSSL
+    /// build names a <c>CAfile</c> only once it has loaded it, and writes its failure text in its place (STD-451).
+    /// </summary>
+    public bool TrustAnchorsFailedToLoad { get; init; }
+
+    /// <summary>
     /// Gets a value indicating whether trust anchors come from Windows' ROOT and CA system
     /// stores, which curl's builds name as <c>Native: Windows System Stores ROOT+CA</c>.
     /// </summary>

@@ -1026,6 +1026,7 @@ public sealed class SslStreamTlsProvider : IHandshakeReportingTlsProvider, ITlsP
         VerifiesPeer = !options.Insecure,
         CaCertificateFile = options.CaCertificateFile ?? OpenSslDefaultCaCertificateFile,
         CaCertificateDirectory = options.CaCertificateDirectory,
+        CertificateRevocationListFile = options.CertificateRevocationListFile,
         HasCaCertificateBlob = options.CaCertificateBlob is not null,
     };
 
@@ -1084,7 +1085,7 @@ public sealed class SslStreamTlsProvider : IHandshakeReportingTlsProvider, ITlsP
             events.ReportTlsHandshake(Unnegotiated(offeredApplicationProtocols) with { Failed = true });
         }
 
-        return TlsFailureEcho.ReportSetupFailure(events, matchesSchannelBuild, failure);
+        return TlsFailureEcho.ReportSetupFailure(events, failure);
     }
 
     // The exits a TLS setup step fails with before the handshake starts.

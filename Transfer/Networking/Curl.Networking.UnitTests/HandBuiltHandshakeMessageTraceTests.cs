@@ -135,4 +135,47 @@ public sealed class HandBuiltHandshakeMessageTraceTests
 
         Assert.HasCount(expectedMessages, events.TlsMessages);
     }
+
+    // STD-450 (BL-6710): OpenSSL tells its message callback of a record's header before the messages the record
+    // carries, though the handshake tells the trace of a message it sends before writing its record; the trust
+    // lines follow the ClientHello, not its header; after the handshake each header is reported as it passes.
+    [TestMethod]
+    public void ObserveRecordHeader_PutsEachSentHeaderAheadOfItsMessagesAndEachReceivedOneInTurn()
+    {
+        var events = new RecordingTransferEvents();
+        var trace = new HandBuiltHandshakeMessageTrace(events, 0x0304);
+        trace.HoldTrust(new TlsTrustEvent { VerifiesPeer = true });
+
+        trace.Observe(TlsTrafficDirection.Write, Tls.TlsContentType.Handshake, [1, 0, 0, 0]);
+        trace.ObserveRecordHeader(sent: true, [0x16, 3, 1, 0, 4]);
+        trace.ObserveRecordHeader(sent: false, [0x16, 3, 3, 0, 4]);
+        trace.Observe(TlsTrafficDirection.Read, Tls.TlsContentType.Handshake, [2, 0, 0, 0]);
+        trace.Observe(TlsTrafficDirection.Write, Tls.TlsContentType.ChangeCipherSpec, [1]);
+        trace.Observe(TlsTrafficDirection.Write, Tls.TlsContentType.Handshake, [20, 0, 0, 0]);
+        trace.ObserveRecordHeader(sent: true, [0x14, 3, 3, 0, 1]);
+        trace.ReportHeld(SslProtocols.Tls13);
+        trace.ObserveRecordHeader(sent: true, [0x17, 3, 3, 0, 9]);
+        Diagnostics.Act("order", string.Join(" ", events.TlsOrder));
+
+        CollectionAssert.AreEqual(new[] { "header", "message", "trust", "header", "message", "header", "message", "message", "header" }, events.TlsOrder);
+        CollectionAssert.AreEqual(new[] { true, false, true, true }, events.TlsRecordHeaders.Select(header => header.Sent).ToArray());
+        Assert.AreEqual(0x0304, events.TlsRecordHeaders[^1].ProtocolVersion);
+        CollectionAssert.AreEqual(new byte[] { 0x17, 3, 3, 0, 9 }, events.TlsRecordHeaders[^1].Bytes.ToArray());
+    }
+
+    [TestMethod]
+    public void TlsRecordHeaderTap_FindsEveryHeaderHoweverTheStreamIsCut()
+    {
+        var headers = new List<string>();
+        var tap = new TlsRecordHeaderTap(header => headers.Add(Convert.ToHexString(header)));
+        byte[] stream = [0x16, 3, 1, 0, 2, 0xAA, 0xBB, 0x17, 3, 3, 0, 0, 0x15, 3, 3, 0, 1, 0xCC];
+
+        tap.Observe(stream.AsSpan(0, 3));
+        tap.Observe(stream.AsSpan(3, 3));
+        tap.Observe(stream.AsSpan(6, 9));
+        tap.Observe(stream.AsSpan(15));
+        tap.Observe([]);
+
+        CollectionAssert.AreEqual(new[] { "1603010002", "1703030000", "1503030001" }, headers);
+    }
 }

@@ -623,7 +623,7 @@ public sealed class Tls12ClientHandshake
         }
 
         CertificateStatus = OcspStapleVerifier.Verify(OcspResponse, ServerCertificates, settings.TimeProvider.GetUtcNow());
-        if (CertificateStatus.IsGood)
+        if (CertificateStatus.IsGood || settings.DefersCertificateStatusRejection)
         {
             return null;
         }
