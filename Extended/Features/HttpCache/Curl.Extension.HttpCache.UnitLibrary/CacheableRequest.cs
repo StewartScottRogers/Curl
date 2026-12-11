@@ -7,9 +7,13 @@ namespace Curl.Extension.HttpCache;
 /// </summary>
 internal static class CacheableRequest
 {
-    /// <summary>The target URI of a cacheable transfer; <see langword="null" /> when the transfer is not one.</summary>
+    /// <summary>
+    /// The target URI of a cacheable transfer; <see langword="null" /> when the transfer is not one. A transfer that reads a
+    /// <c>-b</c> cookie file is not one: the cookie engine chooses which of the file's cookies the request carries, out of
+    /// this hook's sight, so no key could tell one jar's session from another's (EXT-210, ADR-1614).
+    /// </summary>
     public static Uri? TargetUriOf(ITransferContext context) =>
-        IsHttpScheme(context.Url) && context.Http is { } http && IsPlainGet(http) && SendsNoBody(context) && AsksForTheWholeResource(context)
+        IsHttpScheme(context.Url) && context.Http is { } http && IsPlainGetWithoutCookieFile(http) && SendsNoBody(context) && AsksForTheWholeResource(context)
             ? TargetUri(context.Url)
             : null;
 
@@ -37,7 +41,8 @@ internal static class CacheableRequest
 
     /// <summary>
     /// What the request authenticates with, as one string for <see cref="CacheKey"/> to hash (RFC 9111 §3.5): the
-    /// <c>-u</c> credentials, the user information of the URL, an <c>Authorization</c> field, the <c>--oauth2-bearer</c> token
+    /// <c>-u</c> credentials, the user information of the URL, an <c>Authorization</c> field, the other request header fields not known to carry none,
+    /// the <c>-b name=value</c> cookie strings the request sends, the <c>--oauth2-bearer</c> token
     /// and the <c>--aws-sigv4</c> value, and the other extensions' credential-supplying options
     /// (<see cref="CredentialSupplyingOptions"/>), each labelled so one cannot stand for another; <see langword="null" /> when
     /// the request carries none of them.
@@ -53,6 +58,7 @@ internal static class CacheableRequest
             Labelled("url", context.Url.User is null && context.Url.Password is null ? null : context.Url.User + ":" + context.Url.Password),
             Labelled("authorization", HttpHeaderValues.FindFirst(HeaderFieldsOf(http), "Authorization")),
             KeyedHeaderFieldsOf(http),
+            Labelled("cookie", CookieStringsSentBy(http)),
             Labelled("bearer", http.BearerToken),
             Labelled("awssigv4", http.AwsSigV4),
             Labelled("options", optionMaterial),
@@ -62,6 +68,13 @@ internal static class CacheableRequest
     }
 
     private static string? Labelled(string label, string? value) => value is null ? null : label + "=" + value;
+
+    /// <summary>
+    /// The <c>-b name=value</c> strings this request sends, the same <c>Cookie</c> field a <c>-H</c> would give and keyed as one
+    /// (EXT-210, ADR-1614); <see langword="null" /> when there are none or a followed redirect leaves them out.
+    /// </summary>
+    private static string? CookieStringsSentBy(HttpRequestOptions http) =>
+        http is { SendsCookieStrings: true, CookieStrings: { Length: > 0 } cookies } ? cookies : null;
 
     /// <summary>
     /// Request header fields known to carry no credential: content negotiation, the cache's own directives, connection
@@ -93,7 +106,8 @@ internal static class CacheableRequest
     private static bool IsHttpScheme(CurlUrl url) =>
         url.Scheme.Equals("http", StringComparison.OrdinalIgnoreCase) || url.Scheme.Equals("https", StringComparison.OrdinalIgnoreCase);
 
-    private static bool IsPlainGet(HttpRequestOptions http) => http.CustomMethod is null && http.Body is null;
+    private static bool IsPlainGetWithoutCookieFile(HttpRequestOptions http) =>
+        http is { CustomMethod: null, Body: null, HasCookieFiles: false };
 
     private static bool SendsNoBody(ITransferContext context) =>
         context is { PostData: null, PostWithoutData: false, Upload: null };

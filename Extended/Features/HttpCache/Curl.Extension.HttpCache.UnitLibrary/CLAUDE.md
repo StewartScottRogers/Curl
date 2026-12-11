@@ -17,7 +17,7 @@ It references only `Curl.Extension.Abstractions.UnitLibrary` and the shared laye
   and `CacheEntryUsability` against an injected `TimeProvider`.
 - `CacheValidation` builds the conditional request header fields (§4.3.1), decides whether a 304
   selects the stored response and applies its header fields (§3.2, §4.3.4).
-- `CacheKey` derives an entry's file name from the method, the target URI (§2) and a SHA-256 of the request's credentials, if any (§3.5, ADR-1541), which include every request header field `CacheableRequest` does not know to carry no credential, such as `X-Api-Key` (EXT-179, ADR-1571);
+- `CacheKey` derives an entry's file name from the method, the target URI (§2) and a SHA-256 of the request's credentials, if any (§3.5, ADR-1541), which include every request header field `CacheableRequest` does not know to carry no credential, such as `X-Api-Key` (EXT-179, ADR-1571), and the `-b name=value` cookie strings the request sends (EXT-210, ADR-1614); a transfer that reads a `-b` cookie file is not cached at all, because the cookie engine picks its cookies out of the hook's sight (ADR-1614);
   `CacheDirectory` writes and reads one `StoredResponse` per `<key>.entry` file, encoded by
   `StoredResponseEncoding`; a corrupt or truncated file reads as no entry. Off Windows it creates the directory
   `0700` and each entry `0600` (EXT-193, ADR-1594).
