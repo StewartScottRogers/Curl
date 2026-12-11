@@ -2,7 +2,7 @@ using System.Net;
 
 namespace Curl.Extension.Abstractions.Connection;
 
-/// <summary>An extension's own endpoint is reached through the transfer's proxy as curl's own requests are (EXT-202, ADR-1619).</summary>
+/// <summary>An extension's own endpoint is reached through the transfer's proxy as curl's own requests are (EXT-202, ADR-1621).</summary>
 [TestClass]
 public sealed class ProxiedEndpointRouteTests
 {

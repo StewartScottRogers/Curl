@@ -114,7 +114,7 @@ internal sealed record OAuth2Configuration(OAuth2FlowKind Flow, OAuth2FlowReques
     /// Gives why the flow must not run through the transfer's <paramref name="proxy" />, or <see langword="null" /> when it
     /// may: with a client secret, a plain-<c>http</c> token or device endpoint the <paramref name="noProxy" /> list does not
     /// exempt would reach a proxy whose host is not a loopback address in cleartext, so the secret would leave the machine
-    /// (ADR-1619). An <c>https</c> endpoint is tunnelled through any proxy and stays allowed.
+    /// (ADR-1621). An <c>https</c> endpoint is tunnelled through any proxy and stays allowed.
     /// </summary>
     /// <param name="proxy">The transfer's proxy, or <see langword="null" /> for none.</param>
     /// <param name="noProxy">The transfer's no-proxy list, or <see langword="null" />.</param>

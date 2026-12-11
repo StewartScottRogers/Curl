@@ -48,7 +48,7 @@ The `touches` above are the review's "Likely location" files (checked to exist);
 
 ## Notes
 
-- Reproduced in unit tests first: both clients built a `ConnectTarget` with no `Proxy`. Fix (ADR-1619, renumbered from 1612/1614, which other lanes took):
+- Reproduced in unit tests first: both clients built a `ConnectTarget` with no `Proxy`. Fix (ADR-1621, renumbered from 1612/1614/1619, which other lanes took):
   `Curl.Extension.Abstractions/Connection/ProxiedEndpointRoute` + `NoProxyList` route an extension's own endpoint through
   `ITransferContext.Proxy` unless `NoProxy` exempts its host: https tunnels, http goes to an HTTP/HTTPS proxy in absolute form
   (with Basic `Proxy-Authorization` when the proxy has a credential), SOCKS tunnels. OAuth2 and OTLP hooks pass the transfer's proxy.
@@ -70,4 +70,4 @@ The `touches` above are the review's "Likely location" files (checked to exist);
 
 - 2026-12-10: Created.
 - 2026-12-10: Backlog -> Doing. Criteria at claim: 690bfec8 7a2e9792 06ae493a c271975f efc6e1b7.
-- 2026-12-11: Doing -> Done. OAuth2 token/device requests and the OTLP export go through the transfer's proxy (ADR-1619); a client secret to a plain-http endpoint through a non-loopback proxy is refused with exit 2.
+- 2026-12-11: Doing -> Done. OAuth2 token/device requests and the OTLP export go through the transfer's proxy (ADR-1621); a client secret to a plain-http endpoint through a non-loopback proxy is refused with exit 2.

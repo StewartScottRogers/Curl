@@ -5,7 +5,7 @@ namespace Curl.Extension.Abstractions.Connection;
 /// <summary>
 /// How an extension reaches an <c>http</c> or <c>https</c> endpoint of its own, such as an OAuth 2.0 token endpoint or
 /// an OTLP collector, through the proxy the transfer selected (<c>-x</c>, the proxy variables), as curl's own requests
-/// go (ADR-1619): directly when there is no proxy or the transfer's <see cref="ITransferContext.NoProxy" /> list
+/// go (ADR-1621): directly when there is no proxy or the transfer's <see cref="ITransferContext.NoProxy" /> list
 /// exempts the endpoint's host; an <c>http</c> endpoint through an HTTP or HTTPS proxy is sent to the proxy in absolute
 /// form; any other is tunnelled to the endpoint through the proxy (CONNECT, or the SOCKS handshake).
 /// </summary>

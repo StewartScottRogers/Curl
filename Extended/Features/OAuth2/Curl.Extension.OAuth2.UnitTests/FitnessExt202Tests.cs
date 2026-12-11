@@ -9,7 +9,7 @@ using Curl.Protocol.Abstractions;
 namespace Curl.Extension.OAuth2;
 
 /// <summary>
-/// Pins EXT-202 (ADR-1619): the token and device authorization requests go through the proxy the transfer selected
+/// Pins EXT-202 (ADR-1621): the token and device authorization requests go through the proxy the transfer selected
 /// (<c>-x</c>, the proxy variables): an <c>https</c> endpoint is tunnelled to through it, an <c>http</c> one is POSTed to
 /// it in absolute form, and a host the no-proxy list exempts is asked directly.
 /// </summary>

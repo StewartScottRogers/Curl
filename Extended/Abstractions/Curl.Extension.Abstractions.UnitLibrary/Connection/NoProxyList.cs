@@ -7,7 +7,7 @@ namespace Curl.Extension.Abstractions.Connection;
 /// <summary>
 /// Tells whether a host an extension connects to on its own is exempt from the transfer's proxy under its
 /// <see cref="ITransferContext.NoProxy" /> list, read as curl 8.21.0's <c>Curl_check_noproxy</c> reads it (the rule of
-/// ADR-1290, ADR-1619): the list <c>*</c> alone exempts every host; entries are separated by commas with blanks around
+/// ADR-1290, ADR-1621): the list <c>*</c> alone exempts every host; entries are separated by commas with blanks around
 /// them, and a blank not followed by a comma ends the list; a name matches an entry equal to it or ending in <c>.</c>
 /// plus the entry, ignoring ASCII case, one trailing dot and one leading dot of the entry; an address matches only an
 /// address entry, with an optional decimal <c>/bits</c> prefix length.

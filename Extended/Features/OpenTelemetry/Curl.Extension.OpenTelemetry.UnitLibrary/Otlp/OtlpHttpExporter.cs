@@ -8,7 +8,7 @@ namespace Curl.Extension.OpenTelemetry.Otlp;
 /// Sends an OTLP/HTTP export request (OTLP specification 1.5.0, "OTLP/HTTP"): one <c>POST</c> of the JSON body to the
 /// traces endpoint, used as given, over a connection curl's <see cref="IConnector" /> opens, with TLS for <c>https</c>
 /// that verifies the collector's certificate even when the transfer was given <c>-k</c> (EXT-191), and through the
-/// transfer's proxy unless its no-proxy list exempts the collector (EXT-202, ADR-1619).
+/// transfer's proxy unless its no-proxy list exempts the collector (EXT-202, ADR-1621).
 /// A 2xx status is success ("Full Success"); any other answer, or none, is a failure, reported and never retried.
 /// </summary>
 /// <param name="connector">Opens the connection to the collector.</param>
@@ -38,7 +38,7 @@ internal sealed class OtlpHttpExporter(IConnector connector)
         }
 
         // The collector's trust never follows the transfer's -k, as curl keeps --doh-insecure and --proxy-insecure apart
-        // from it (EXT-191, ADR-1601); the export goes through the transfer's proxy (EXT-202, ADR-1619).
+        // from it (EXT-191, ADR-1601); the export goes through the transfer's proxy (EXT-202, ADR-1621).
         var route = ProxiedEndpointRoute.For(uri, Proxy, NoProxy);
         var connect = await connector.ConnectAsync(route.Target, cancellationToken);
         if (connect.Connection is not { } connection)

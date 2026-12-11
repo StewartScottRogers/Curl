@@ -1,4 +1,4 @@
-# ADR-1619: An extension's own endpoint requests go through the transfer's proxy; a client secret never crosses a remote proxy in cleartext
+# ADR-1621: An extension's own endpoint requests go through the transfer's proxy; a client secret never crosses a remote proxy in cleartext
 
 - Status: Accepted
 - Date: 2026-12-10
