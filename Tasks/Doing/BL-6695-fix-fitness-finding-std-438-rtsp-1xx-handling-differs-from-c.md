@@ -40,14 +40,17 @@ The `touches` above are the review's "Likely location" files (checked to exist);
 
 ## Acceptance criteria
 
-- [ ] The finding's acceptance check holds on the platforms it names.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482); it must not need `TestCategory=Integration`.
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] The finding's acceptance check holds on the platforms it names.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482); it must not need `TestCategory=Integration`.
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+Fixed in RtspReplyReader: (a) a 1xx head followed by nothing now fails 52 with the 1xx status and head size; (b) 101 is no longer skipped: it ends the transfer 52 with status 101; (c) a 1xx Content-Length is ignored, so its body bytes start the next head and, not being a status line, fail 8 "Invalid status line" carrying status 100 and header size 73 (stray-byte skipping stays for the first head and for interleave sinks); (d) a timeout after a 1xx head carries that status and head size on the cancellation (handler ReadHeadCarryingInterimReportOnCancelAsync). RtspTransferException gained HeaderLength so failures report %{size_header}. Pinned from the finding's expected values (byo-curl 8.23.0 not re-run here). Tests: FitnessStd438Tests; STD-430 and boundary-status tests updated from exit 0 to 52.
 
 ## Log
 
 - 2026-12-10: Created.
+- 2026-12-10: Backlog -> Doing. Criteria at claim: 690bfec8 7a2e9792 06ae493a c271975f efc6e1b7.

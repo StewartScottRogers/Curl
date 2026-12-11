@@ -15,4 +15,7 @@ internal sealed class RtspTransferException(CurlExitCode exitCode, string messag
 
     /// <summary>Gets or sets the status code of the reply head that was refused, or 0 when its status line was not accepted (STD-431).</summary>
     internal int StatusCode { get; set; }
+
+    /// <summary>Gets or sets how many head bytes were received when the transfer failed, for <c>%{size_header}</c> (STD-438); 0 when none were counted.</summary>
+    internal int HeaderLength { get; set; }
 }

@@ -52,12 +52,12 @@ public sealed class FitnessStd430Tests
     }
 
     [TestMethod]
-    public async Task ExecuteAsync_InterimReplyThenClose_EndsWithTheInterimStatus()
+    public async Task ExecuteAsync_InterimReplyThenClose_FailsWith52AndKeepsTheInterimStatus()
     {
         TransferResult result = await Handler(new ScriptedConnection(Bytes(Interim))).ExecuteAsync(
             new TransferContext { Url = CurlUrl.Parse(Url), Output = new MemoryStream() });
 
-        Assert.AreEqual(CurlExitCode.Ok, result.ExitCode);
+        Assert.AreEqual(CurlExitCode.GotNothing, result.ExitCode);
         Assert.AreEqual(100, result.Report?.ResponseCode);
     }
 

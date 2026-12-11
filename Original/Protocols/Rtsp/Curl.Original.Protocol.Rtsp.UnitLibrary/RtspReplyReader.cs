@@ -32,6 +32,14 @@ internal static class RtspReplyReader
     /// <summary>The exit 100 message for a head longer than <see cref="MaximumHeadLength" />.</summary>
     internal const string HeadTooLarge = "A value or data field grew larger than allowed";
 
+    /// <summary>The key a cancelled head read carries the interim reply head under, for the handler's report.</summary>
+    internal const string InterimHeadDataKey = "Curl.Rtsp.InterimHead";
+
+    /// <summary>The exit 8 message for a head after an interim reply whose first line is not a status line.</summary>
+    internal const string InvalidStatusLine = "Invalid status line";
+
+    private const int SwitchingProtocolsStatusCode = 101;
+
     private const int BufferSize = 16384;
 
     /// <summary>
@@ -58,25 +66,29 @@ internal static class RtspReplyReader
         RtspReplyHead? interim = null;
         while (true)
         {
-            RtspReplyHead head;
-            try
-            {
-                head = await ReadOneHeadAsync(connection, session, headerOutput, events, cancellationToken, log, maxFileSize, frames).ConfigureAwait(false);
-            }
-            catch (RtspTransferException exception) when (interim is not null && IsEmptyReplyError(exception))
-            {
-                // The server closed after the interim reply and sent nothing more: the interim reply is all there is,
-                // its blank line already reported.
-                return interim with { EndLine = null };
-            }
-
+            RtspReplyHead head = await ReadOneHeadAfterAsync(interim, connection, session, headerOutput, events, cancellationToken, log, maxFileSize, frames).ConfigureAwait(false);
             int interimLength = interim?.Length ?? 0;
-            if (head.EndLine is null || IsFinalStatus(head.StatusCode))
+            if (head.EndLine is null)
             {
                 return head with { Length = head.Length + interimLength };
             }
 
-            // A 1xx interim reply is not the final one: its head is shown, then the next head is read (STD-430).
+            if (head.StatusCode == SwitchingProtocolsStatusCode)
+            {
+                // curl does not skip a 101 as it does the other 1xx heads: it is not the reply it waits for, so the transfer
+                // ends empty-handed with the 101 as its status (STD-438).
+                events.ReportResponseHeader(head.EndLine);
+                log.HeaderRead(head.EndLine);
+                throw new RtspTransferException(CurlExitCode.GotNothing, EmptyReply) { StatusCode = head.StatusCode, HeaderLength = head.Length + interimLength };
+            }
+
+            if (IsFinalStatus(head.StatusCode))
+            {
+                return head with { Length = head.Length + interimLength };
+            }
+
+            // A 1xx interim reply is not the final one: its head is shown, then the next head is read. Its Content-Length is
+            // ignored, so any body bytes it announced are read as the start of the next head (STD-430, STD-438).
             events.ReportResponseHeader(head.EndLine);
             log.HeaderRead(head.EndLine);
             interim = head with { Length = head.Length + interimLength };
@@ -84,27 +96,55 @@ internal static class RtspReplyReader
         }
     }
 
-    private static bool IsEmptyReplyError(RtspTransferException exception)
-        => exception.ExitCode == CurlExitCode.GotNothing;
+    /// <summary>
+    /// Reads one head. After an interim reply, a failure carries the interim status and its head bytes (curl reports them as
+    /// <c>%{response_code}</c> and <c>%{size_header}</c>), and a timeout carries the interim head for the handler's report (STD-438).
+    /// </summary>
+    private static async ValueTask<RtspReplyHead> ReadOneHeadAfterAsync(RtspReplyHead? interim, IConnection connection, RtspSessionState session, Stream? headerOutput, ITransferEvents events, CancellationToken cancellationToken, RtspTransferLog log, long? maxFileSize, RtspInterleavedFrameFilter? frames)
+    {
+        try
+        {
+            return await ReadOneHeadAsync(connection, session, headerOutput, events, cancellationToken, log, maxFileSize, frames, interim is not null).ConfigureAwait(false);
+        }
+        catch (RtspTransferException failure) when (interim is not null)
+        {
+            throw FailureAfterInterim(failure, interim);
+        }
+        catch (OperationCanceledException cancelled) when (interim is not null)
+        {
+            cancelled.Data[InterimHeadDataKey] = interim;
+            throw;
+        }
+    }
+
+    private static RtspTransferException FailureAfterInterim(RtspTransferException failure, RtspReplyHead interim)
+    {
+        bool statusLineRefused = failure.ExitCode == CurlExitCode.WeirdServerReply && failure.StatusCode == 0;
+        RtspTransferException carried = statusLineRefused ? new(failure.ExitCode, InvalidStatusLine) : failure;
+        carried.StatusCode = failure.StatusCode == 0 ? interim.StatusCode : failure.StatusCode;
+        carried.HeaderLength = failure.HeaderLength + interim.Length;
+        return carried;
+    }
 
     private static bool IsFinalStatus(int statusCode)
         => statusCode is < 100 or > 199;
 
     /// <summary>Hands a line to <paramref name="parser" />; a refusal after the status line carries that status, which curl reports as the response code (STD-431).</summary>
-    private static void AcceptLine(RtspReplyHeadParser parser, byte[] line)
+    private static void AcceptLine(RtspReplyHeadParser parser, byte[] line, int lineEnd)
     {
         try
         {
             parser.Accept(line);
         }
-        catch (RtspTransferException refusal) when (parser.HasStatus)
+        catch (RtspTransferException refusal)
         {
-            refusal.StatusCode = parser.StatusCode;
+            refusal.StatusCode = parser.HasStatus ? parser.StatusCode : 0;
+            refusal.HeaderLength = lineEnd;
             throw;
         }
     }
 
-    private static async ValueTask<RtspReplyHead> ReadOneHeadAsync(IConnection connection, RtspSessionState session, Stream? headerOutput, ITransferEvents events, CancellationToken cancellationToken, RtspTransferLog log, long? maxFileSize, RtspInterleavedFrameFilter? frames)
+    private static async ValueTask<RtspReplyHead> ReadOneHeadAsync(IConnection connection, RtspSessionState session, Stream? headerOutput, ITransferEvents events, CancellationToken cancellationToken, RtspTransferLog log, long? maxFileSize, RtspInterleavedFrameFilter? frames, bool statusLineFollowsInterim)
     {
         RtspReplyHeadParser parser = new(session, maxFileSize);
         byte[] buffer = new byte[Math.Max(BufferSize, session.CarriedBytes.Length)];
@@ -114,12 +154,12 @@ internal static class RtspReplyReader
         int processed = 0;
         while (true)
         {
-            received = await SkipBytesBeforeReplyAsync(parser, frames, buffer, received, cancellationToken).ConfigureAwait(false);
+            received = await SkipBytesBeforeReplyAsync(parser, frames, buffer, received, statusLineFollowsInterim, cancellationToken).ConfigureAwait(false);
             int lineEnd;
             while ((lineEnd = ReadableLineEnd(parser, buffer.AsSpan(0, received), processed)) > 0)
             {
                 byte[] line = RtspHeaderFolding.Unfold(buffer.AsSpan(processed, lineEnd - processed));
-                AcceptLine(parser, line);
+                AcceptLine(parser, line, lineEnd);
                 ReportOverflow(parser, events);
                 await WriteAsync(headerOutput, line, cancellationToken).ConfigureAwait(false);
                 if (parser.IsComplete)
@@ -216,9 +256,9 @@ internal static class RtspReplyReader
     /// not yet whole stays in <paramref name="buffer" /> to be joined with the next read (BL-2477).
     /// </remarks>
     /// <returns>How many bytes are left in <paramref name="buffer" />, from its start.</returns>
-    private static async ValueTask<int> SkipBytesBeforeReplyAsync(RtspReplyHeadParser parser, RtspInterleavedFrameFilter? frames, byte[] buffer, int received, CancellationToken cancellationToken)
+    private static async ValueTask<int> SkipBytesBeforeReplyAsync(RtspReplyHeadParser parser, RtspInterleavedFrameFilter? frames, byte[] buffer, int received, bool statusLineFollowsInterim, CancellationToken cancellationToken)
     {
-        if (parser.HasStatus)
+        if (parser.HasStatus || (statusLineFollowsInterim && frames is null))
         {
             return received;
         }
