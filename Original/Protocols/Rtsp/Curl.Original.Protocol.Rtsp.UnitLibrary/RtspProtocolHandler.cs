@@ -61,7 +61,7 @@ namespace Curl.Original.Protocol.Rtsp;
 /// <c>Request completely sent off</c>, the reply head one line at a time, the body as received
 /// data, each failure's message, and then what became of the connection. The connection is
 /// pooled under the <c>rtsp</c> scheme and handed back after a success, a <c>CSeq</c> mismatch
-/// or a refused <c>-H Session</c> header without a reply body; a transfer that starts on a
+/// or a refused <c>-H Session</c> header, a reply body or not (STD-466); a transfer that starts on a
 /// reused connection sends <c>CSeq: 0</c> (ADR-0169 decision 5).
 /// The request, each reply header's name, the reply's status and session and the transfer's
 /// end are written to <see cref="ITransferContext.DiagnosticLog" /> under the <c>rtsp</c>
@@ -196,6 +196,7 @@ public sealed class RtspProtocolHandler(
             RtspSessionState session = sessionState ?? new RtspSessionState();
             session.StartTransfer(requestSettings, connect.IsReused);
             session.RequestOrigin = OriginOf(context.Url);
+            session.ConnectionNumber = connect.ConnectionNumber;
             plan = await plan.WithUploadAsync(context.Upload, context.CancellationToken).ConfigureAwait(false);
             TransferResult result = await RequestAsync(connection, context, session).ConfigureAwait(false);
             ReportConnectionEnd(context.Events, target, connect, result, session.ClosesConnection, ReceivedSuccessfully(result));
@@ -262,9 +263,14 @@ public sealed class RtspProtocolHandler(
         try
         {
             RtspExchange first = await SendAndReadAsync(connection, context, session, null).ConfigureAwait(false);
-            return first.AnswerAuthorization is { } answer
-                ? (await SendAndReadAsync(connection, context, session, answer).ConfigureAwait(false)).Result
-                : first.Result;
+            if (first.AnswerAuthorization is not { } answer)
+            {
+                return first.Result;
+            }
+
+            RtspVerboseLines.ReportRetryOnSameConnection(context, session.ConnectionNumber);
+            TransferResult retried = (await SendAndReadAsync(connection, context, session, answer).ConfigureAwait(false)).Result;
+            return retried with { Report = (retried.Report ?? new TransferReport()) with { RedirectCount = 1 } };
         }
         catch (RtspTransferException failure)
         {
@@ -382,6 +388,11 @@ public sealed class RtspProtocolHandler(
         }
 
         string? authorization = answer ?? Authorization(context, options, []);
+        if (answer is not null)
+        {
+            events.ReportInfo(RtspVerboseLines.ServerAuthUsing(answer, context.Credentials?.UserName));
+        }
+
         byte[] requestHead = FormatHead(context, options, session, authorization);
         events.ReportRequestHeader(requestHead);
         byte[] request = [.. requestHead, .. plan.SentBody];
@@ -419,6 +430,11 @@ public sealed class RtspProtocolHandler(
         if (StatusFailure(head, statusOptions, context.MaxFileSize, events) is { } statusFailure)
         {
             return new(statusFailure with { Report = report }, null);
+        }
+
+        if (answerToChallenge is not null)
+        {
+            RtspVerboseLines.ReportIgnoredBody(events, head);
         }
 
         long bodyRead = await ReadBodyCarryingReportOnCancelAsync(connection, context, head, report).ConfigureAwait(false);

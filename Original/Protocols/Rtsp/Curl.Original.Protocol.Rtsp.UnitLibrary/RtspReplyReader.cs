@@ -129,8 +129,8 @@ internal static class RtspReplyReader
     private static bool IsFinalStatus(int statusCode)
         => statusCode is < 100 or > 199;
 
-    /// <summary>Hands a line to <paramref name="parser" />; a refusal after the status line carries that status, which curl reports as the response code (STD-431).</summary>
-    private static void AcceptLine(RtspReplyHeadParser parser, byte[] line, int lineEnd)
+    /// <summary>Hands a line to <paramref name="parser" />; a refusal after the status line carries that status, which curl reports as the response code (STD-431), and the head bytes before the refused line, which it reports as <c>%{size_header}</c> (STD-463).</summary>
+    private static void AcceptLine(RtspReplyHeadParser parser, byte[] line, int lineStart, int lineEnd)
     {
         try
         {
@@ -139,7 +139,7 @@ internal static class RtspReplyReader
         catch (RtspTransferException refusal)
         {
             refusal.StatusCode = parser.HasStatus ? parser.StatusCode : 0;
-            refusal.HeaderLength = lineEnd;
+            refusal.HeaderLength = parser.HasStatus ? lineStart : lineEnd;
             throw;
         }
     }
@@ -159,7 +159,7 @@ internal static class RtspReplyReader
             while ((lineEnd = ReadableLineEnd(parser, buffer.AsSpan(0, received), processed)) > 0)
             {
                 byte[] line = RtspHeaderFolding.Unfold(buffer.AsSpan(processed, lineEnd - processed));
-                AcceptLine(parser, line, lineEnd);
+                AcceptLine(parser, line, processed, lineEnd);
                 ReportOverflow(parser, events);
                 await WriteAsync(headerOutput, line, cancellationToken).ConfigureAwait(false);
                 if (parser.IsComplete)

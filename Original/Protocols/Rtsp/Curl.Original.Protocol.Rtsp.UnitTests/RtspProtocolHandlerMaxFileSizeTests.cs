@@ -129,8 +129,8 @@ public sealed class RtspProtocolHandlerMaxFileSizeTests
         Assert.AreEqual(CurlExitCode.Ok, result.ExitCode);
         Diagnostics.Assert("bytes transferred", 5L, result.BytesTransferred);
         Assert.AreEqual(5, result.BytesTransferred);
-        Diagnostics.AssertLines("last 3 transcript lines", ["< \r\n", "{ 5", "* shutting down connection #0"], transcript[^3..]);
-        CollectionAssert.AreEqual(new[] { "< \r\n", "{ 5", "* shutting down connection #0" }, transcript[^3..]);
+        Diagnostics.AssertLines("last 3 transcript lines", ["< \r\n", "{ 5", "* Connection #0 to host 127.0.0.1:47950 left intact"], transcript[^3..]);
+        CollectionAssert.AreEqual(new[] { "< \r\n", "{ 5", "* Connection #0 to host 127.0.0.1:47950 left intact" }, transcript[^3..]);
         Assert.IsFalse(server.HasUnreadBytes);
     }
 

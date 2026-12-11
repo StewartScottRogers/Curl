@@ -71,6 +71,9 @@ public sealed class RtspSessionState
     /// <summary>Gets the origin (scheme, host and port) of the request in flight, which a session ID learned from its reply belongs to.</summary>
     internal string? RequestOrigin { get; set; }
 
+    /// <summary>Gets or sets curl's number for the connection the request in flight is sent on, for the <c>-v</c> lines of an authentication retry (STD-467).</summary>
+    internal long ConnectionNumber { get; set; }
+
     /// <summary>
     /// Gives the session ID the request in flight may carry, as curl 8.23.0's <c>rtsp_do</c> decides: a session ID learned from
     /// another origin is not sent here unless <c>CURLOPT_UNRESTRICTED_AUTH</c> allows it (upstream test3233).

@@ -73,7 +73,7 @@ public sealed class RtspProtocolHandlerVerboseTests
     }
 
     [TestMethod]
-    public async Task ExecuteAsync_ReplyWithBody_ReportsEachPieceAndShutsTheConnectionDown()
+    public async Task ExecuteAsync_ReplyWithBody_ReportsEachPieceAndLeavesTheConnectionIntact()
     {
         ScriptedConnection server = new(Bytes("RTSP/1.0 200 OK\r\nCSeq: 1\r\nContent-Length: 2\r\n\r\no"), Bytes("k"));
 
@@ -81,8 +81,8 @@ public sealed class RtspProtocolHandlerVerboseTests
 
         Diagnostics.AssertExitCode(CurlExitCode.Ok, result);
         Assert.AreEqual(CurlExitCode.Ok, result.ExitCode);
-        CollectionAssert.AreEqual(new[] { "< \r\n", "{ 1", "{ 1", "* shutting down connection #0" }, transcript[^4..]);
-        Assert.IsFalse(server.IsMarkedReusable);
+        CollectionAssert.AreEqual(new[] { "< \r\n", "{ 1", "{ 1", LeftIntact }, transcript[^4..]);
+        Assert.IsTrue(server.IsMarkedReusable);
     }
 
     [TestMethod]

@@ -91,6 +91,9 @@ internal sealed class TelnetReceiver
     /// </summary>
     private int runStart;
 
+    /// <summary>Every byte the server sent, command sequences included, that <see cref="Receive" /> was given.</summary>
+    public long BytesReceived { get; private set; }
+
     private TelnetReceiveState state;
 
     private bool serverNegotiated;
@@ -149,6 +152,7 @@ internal sealed class TelnetReceiver
     /// </returns>
     public TelnetReceiveError Receive(ReadOnlySpan<byte> received, List<byte> data, TelnetOutbox replies)
     {
+        BytesReceived += received.Length;
         runStart = data.Count;
         foreach (byte value in received)
         {

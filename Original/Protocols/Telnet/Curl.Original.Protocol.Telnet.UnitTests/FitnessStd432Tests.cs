@@ -57,11 +57,12 @@ public sealed class FitnessStd432Tests
     {
         TransferResult timedOut = new(CurlExitCode.OperationTimedOut, 7, "Time-out");
 
-        TransferResult result = TelnetProtocolHandler.WithCurlsSizes(timedOut, 10, onWindows: false);
+        TransferResult result = TelnetProtocolHandler.WithCurlsSizes(timedOut, 10, 20, onWindows: false);
 
         Assert.AreEqual(CurlExitCode.OperationTimedOut, result.ExitCode);
-        Assert.AreEqual(14, result.Report!.DownloadSize);
+        Assert.AreEqual(27, result.Report!.DownloadSize);
         Assert.AreEqual(10, result.Report.UploadSize);
+        Assert.AreEqual(10, result.Report.RequestSize);
     }
 
     [TestMethod]
@@ -69,7 +70,7 @@ public sealed class FitnessStd432Tests
     {
         TransferResult timedOut = new(CurlExitCode.OperationTimedOut, 7, "Time-out");
 
-        TransferResult result = TelnetProtocolHandler.WithCurlsSizes(timedOut, 10, onWindows: true);
+        TransferResult result = TelnetProtocolHandler.WithCurlsSizes(timedOut, 10, 20, onWindows: true);
 
         Assert.AreEqual(7, result.Report!.DownloadSize);
         Assert.AreEqual(0, result.Report.UploadSize);
@@ -81,10 +82,23 @@ public sealed class FitnessStd432Tests
     {
         TransferResult failed = new(CurlExitCode.RecvError, 7, "Recv failure");
 
-        TransferResult result = TelnetProtocolHandler.WithCurlsSizes(failed, 10, onWindows: false);
+        TransferResult result = TelnetProtocolHandler.WithCurlsSizes(failed, 10, 20, onWindows: false);
 
         Assert.AreSame(failed, result);
         Assert.IsNull(result.Report);
+    }
+
+    [TestMethod]
+    public async Task ExecuteAsync_ServerSendsNegotiationAndEscapedData_CountsRawBytesPlusBytesWrittenAndReportsTheRequest()
+    {
+        byte[] reply = [0xFF, 0xFD, 0x18, 0xFF, 0xFB, 0x01, 0xFF, 0xFD, 0x1F, (byte)'h', (byte)'i', 0xFF, 0xFF, (byte)'t', (byte)'h', (byte)'e', (byte)'r', (byte)'e', 13, 10];
+        var connection = new ScriptedConnection(new ScriptedRead(reply));
+        var handler = new TelnetProtocolHandler(new RecordingConnector(ConnectResult.Connected(connection))) { RunsOnWindows = false };
+
+        TransferResult result = await handler.ExecuteAsync(new TransferContext { Url = TelnetUrl, Output = new MemoryStream(), Upload = new MemoryStream(Upload) });
+
+        Assert.AreEqual(30, result.Report!.DownloadSize);
+        Assert.AreEqual(10, result.Report.RequestSize);
     }
 
     private static async Task<TransferResult> RunAsync(bool runsOnWindows)

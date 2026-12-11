@@ -253,7 +253,7 @@ public sealed class TelnetProtocolHandler(IConnector connector) : IProtocolHandl
         {
             TransferResult ended = await ReceiveUntilClosedAsync(connection, context, receiver, outbox, upload, startedAt)
                 .ConfigureAwait(false);
-            return WithCurlsSizes(ended, upload?.BytesTaken ?? 0, onWindows);
+            return WithCurlsSizes(ended, upload?.BytesTaken ?? 0, receiver.BytesReceived, onWindows);
         }
         finally
         {
@@ -265,11 +265,13 @@ public sealed class TelnetProtocolHandler(IConnector connector) : IProtocolHandl
     /// <summary>
     /// Gives a session that ended with exit 0 or by <c>-m</c> the sizes curl reports for it
     /// (measured against curl 8.23.0 and 8.18.0, STD-432): on Linux and macOS
-    /// <c>%{size_download}</c> counts each received byte twice and <c>%{size_upload}</c> is the
-    /// upload bytes read; on Windows <c>%{size_upload}</c> is 0 whatever was sent and
-    /// <c>%{size_download}</c> the bytes received. Any other result is left as it is.
+    /// <c>%{size_download}</c> is the raw bytes received (command sequences included) plus the
+    /// bytes written, and <c>%{size_upload}</c> is the upload bytes read; on Windows
+    /// <c>%{size_upload}</c> is 0 whatever was sent and <c>%{size_download}</c> the bytes
+    /// written. <c>%{size_request}</c> is the upload bytes sent on both (STD-464, STD-465).
+    /// Any other result is left as it is.
     /// </summary>
-    internal static TransferResult WithCurlsSizes(TransferResult ended, long uploadBytes, bool onWindows)
+    internal static TransferResult WithCurlsSizes(TransferResult ended, long uploadBytes, long bytesReceived, bool onWindows)
     {
         if (ended.ExitCode is not (CurlExitCode.Ok or CurlExitCode.OperationTimedOut))
         {
@@ -278,11 +280,12 @@ public sealed class TelnetProtocolHandler(IConnector connector) : IProtocolHandl
 
         return ended with
         {
-            Report = new TransferReport
+            Report = (ended.Report ?? new TransferReport()) with
             {
-                DownloadSize = onWindows ? ended.BytesTransferred : ended.BytesTransferred * 2,
+                DownloadSize = onWindows ? ended.BytesTransferred : bytesReceived + ended.BytesTransferred,
                 UploadSize = onWindows ? 0 : uploadBytes,
                 UploadSizeIsFinal = true,
+                RequestSize = uploadBytes,
             },
         };
     }
