@@ -13,4 +13,12 @@ public sealed class StompClientFlowTests
 
         Assert.AreEqual("application/octet-stream", frame.HeaderValue("content-type"));
     }
+
+    [TestMethod]
+    public void SendFrame_Body_AsksTheBrokerToPersistTheMessage()
+    {
+        StompFrame frame = StompClientFlow.SendFrame("/queue/a", "hi"u8.ToArray());
+
+        Assert.AreEqual("true", frame.HeaderValue("persistent"));
+    }
 }
