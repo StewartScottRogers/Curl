@@ -8,7 +8,7 @@ depends-on: []
 touches: [Documentation/Planning/Decisions/README.md]
 requirement: none
 created: 2026-12-11
-completed:
+completed: 2026-12-12
 ---
 # BL-6736 — Settle gap test165 on Windows: IDN ß mapping (libidn2 reference vs WinIDN)
 
@@ -31,8 +31,12 @@ Exclusion for `Gap/Baselines/platform-exclusions.json` (not committed here, Gap/
 
     { "key": "behaviour:test165", "platform": "windows", "reason": "decided:ADR-1634" },
 
+The Windows exclusion for behaviour:test165 (decided:ADR-1634) reached master in PR #490 (63a566fce4) on 2026-12-12; Measure-GapAreas.ps1 -SelfTest 0 FAIL.
+
 ## Log
 
 - 2026-12-11: Created.
 - 2026-12-11: Backlog -> Doing. Criteria at claim: 80dd22b9 6f774662.
 - 2026-12-11: Doing -> Blocked. waiting for the Gap/ exclusion PR (behaviour:test165, windows, decided:ADR-1634)
+- 2026-12-12: Blocked -> Doing. Criteria at claim: 80dd22b9 6f774662.
+- 2026-12-12: Doing -> Done. test165 Windows exclusion on master (PR #490)
