@@ -11,7 +11,7 @@ public sealed class GraphQlTransferHookTests
     public void ActivatedBy_WithoutAGraphQlOption_GivesNoHook()
     {
         Assert.IsNull(GraphQlTransferHook.ActivatedBy(ExtensionOptionValues.None));
-        Assert.IsNull(GraphQlTransferHook.ActivatedBy(Values(("graphql-variables", "{}")), TextWriter.Null));
+        Assert.IsNull(GraphQlTransferHook.ActivatedBy(Values(("graphql-variables", "{}"))));
         Assert.ThrowsExactly<ArgumentNullException>(() => GraphQlTransferHook.ActivatedBy(null!));
     }
 
@@ -105,8 +105,47 @@ public sealed class GraphQlTransferHookTests
         await Assert.ThrowsExactlyAsync<ArgumentNullException>(async () => await hook.ExecuteAsync(context, null!));
     }
 
+    [TestMethod]
+    public async Task ExecuteAsync_WithoutServices_ListsNoErrorsAnywhere()
+    {
+        ITransferHook hook = GraphQlTransferHook.ActivatedBy(Values(("graphql-introspect", string.Empty)))!;
+
+        TransferResult result = await hook.ExecuteAsync(Context([]), given => Answer(given, "{\"errors\":[{\"message\":\"Denied\"}]}", _ => { }));
+
+        Assert.AreEqual(CurlExitCode.Ok, result.ExitCode);
+    }
+
+    [TestMethod]
+    public async Task ExecuteAsync_ServicesWithoutAWriter_ListsErrorsNowhereAndRejectsNullServices()
+    {
+        ITransferHook hook = GraphQlTransferHook.ActivatedBy(Values(("graphql-introspect", string.Empty)))!;
+        TransferHookServices services = new(new NoConnector(), new NoListener());
+
+        TransferResult result = await hook.ExecuteAsync(Context([]), services, given => Answer(given, "{\"errors\":[{\"message\":\"Denied\"}]}", _ => { }));
+
+        Assert.AreEqual(CurlExitCode.Ok, result.ExitCode);
+        await Assert.ThrowsExactlyAsync<ArgumentNullException>(async () => await hook.ExecuteAsync(Context([]), null!, _ => ValueTask.FromResult(TransferResult.Success(0))));
+    }
+
     private static ITransferHook Hook(TextWriter errors, params (string Name, string Value)[] given) =>
-        GraphQlTransferHook.ActivatedBy(Values(given), errors)!;
+        new HookWithStandardError(GraphQlTransferHook.ActivatedBy(Values(given))!, errors);
+
+    /// <summary>Runs a hook as the console does: with services whose <see cref="TransferHookServices.StandardError" /> is the run's.</summary>
+    private sealed class HookWithStandardError(ITransferHook inner, TextWriter standardError) : ITransferHook
+    {
+        public ValueTask<TransferResult> ExecuteAsync(ITransferContext context, Func<ITransferContext, ValueTask<TransferResult>> next) =>
+            inner.ExecuteAsync(context, new TransferHookServices(new NoConnector(), new NoListener()) { StandardError = standardError }, next);
+    }
+
+    private sealed class NoConnector : IConnector
+    {
+        public ValueTask<ConnectResult> ConnectAsync(ConnectTarget target, CancellationToken cancellationToken) => throw new NotSupportedException();
+    }
+
+    private sealed class NoListener : IConnectionListener
+    {
+        public ValueTask<ListenResult> ListenAsync(ListenTarget target, CancellationToken cancellationToken) => throw new NotSupportedException();
+    }
 
     private static ExtensionOptionValues Values(params (string Name, string Value)[] given) =>
         new(given.ToDictionary(option => option.Name, option => option.Value));

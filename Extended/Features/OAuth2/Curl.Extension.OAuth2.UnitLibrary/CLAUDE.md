@@ -46,7 +46,7 @@ directory from curl's per-user file variables.
 curl's exit code and message (an error response is 67, `expired_token` or a lapsed device code 28,
 an unusable answer 8). `OAuth2TokenEndpoint` posts a form and reads the answer for all of them.
 `OAuth2ClientCredentialsFlow` makes one request (RFC 6749 §4.4). `OAuth2DeviceAuthorizationFlow`
-asks for a device code, writes where to enter the user code to the given writer (curl's stderr), and
+asks for a device code, writes where to enter the user code to the transfer's `TransferHookServices.StandardError` (the run's stderr, ADR-1635), and
 polls every `interval` seconds on the injected `TimeProvider`, 5 more after each `slow_down`, until
 a token, a refusal or `expires_in` (RFC 8628). `OAuth2AuthorizationCodeFlow` listens on
 127.0.0.1 through the injected `IConnectionListener`, writes the PKCE authorization URL, accepts one

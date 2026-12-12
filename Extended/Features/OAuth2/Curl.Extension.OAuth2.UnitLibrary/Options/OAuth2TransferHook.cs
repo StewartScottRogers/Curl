@@ -30,9 +30,8 @@ namespace Curl.Extension.OAuth2.Options;
 /// </remarks>
 /// <param name="configuration">What the options ask for, or <see langword="null"/> when they are wrong.</param>
 /// <param name="optionError">What is wrong with the options, when <paramref name="configuration"/> is <see langword="null"/>.</param>
-/// <param name="messages">Where the flows' instructions for the user go.</param>
 /// <param name="randomBytes">Gives cryptographically random octets.</param>
-internal sealed class OAuth2TransferHook(OAuth2Configuration? configuration, string? optionError, TextWriter messages, Func<int, byte[]> randomBytes)
+internal sealed class OAuth2TransferHook(OAuth2Configuration? configuration, string? optionError, Func<int, byte[]> randomBytes)
     : ITransferHook
 {
     /// <summary>The failure when the host gives no connector.</summary>
@@ -217,7 +216,7 @@ internal sealed class OAuth2TransferHook(OAuth2Configuration? configuration, str
             NoProxy = context.NoProxy,
             DpopProver = key is null ? null : new OAuth2DpopTokenProver(key, request.TokenEndpoint, context.TimeProvider),
         };
-        var flow = configuration.FlowFor(httpClient, services, context.TimeProvider, messages, randomBytes);
+        var flow = configuration.FlowFor(httpClient, services, context.TimeProvider, services.StandardError, randomBytes);
         return configuration.CacheDirectory is { } directory
             ? await new OAuth2CachedTokenSource(new OAuth2TokenCache(new OAuth2TokenCacheFile(directory), httpClient, context.TimeProvider))
                 .GetTokenAsync(request, flow, context.CancellationToken)

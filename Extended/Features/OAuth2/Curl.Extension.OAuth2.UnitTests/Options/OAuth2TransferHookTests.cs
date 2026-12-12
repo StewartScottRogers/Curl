@@ -73,7 +73,7 @@ public sealed class OAuth2TransferHookTests
     [TestMethod]
     public async Task ExecuteAsync_WrongOptions_FailsWithExit2AndNeverSendsTheTransfer()
     {
-        var hook = new OAuth2TransferHook(null, "--oauth2-device needs --oauth2-client-id.", TextWriter.Null, count => new byte[count]);
+        var hook = new OAuth2TransferHook(null, "--oauth2-device needs --oauth2-client-id.", count => new byte[count]);
 
         var result = await hook.ExecuteAsync(Context(), Services(new QueuedConnector()), NeverSent);
 
@@ -206,7 +206,6 @@ public sealed class OAuth2TransferHookTests
             0,
             cacheDirectory),
         null,
-        TextWriter.Null,
         count => new byte[count]);
 
     private static TransferHookServices Services(IConnector connector) =>

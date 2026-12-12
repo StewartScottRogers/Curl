@@ -72,7 +72,6 @@ public sealed class FitnessExt155Tests
             0,
             null),
         null,
-        TextWriter.Null,
         count => new byte[count]);
 
     private static TransferHookServices Services(IConnector connector) =>

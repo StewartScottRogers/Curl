@@ -16,27 +16,19 @@ public sealed class GraphQlTransferHook : ITransferHook
     private readonly bool introspect;
     private readonly string? variables;
     private readonly string? operationName;
-    private readonly TextWriter errorOutput;
 
-    private GraphQlTransferHook(string? documentPath, bool introspect, string? variables, string? operationName, TextWriter errorOutput)
+    private GraphQlTransferHook(string? documentPath, bool introspect, string? variables, string? operationName)
     {
         this.documentPath = documentPath;
         this.introspect = introspect;
         this.variables = variables;
         this.operationName = operationName;
-        this.errorOutput = errorOutput;
     }
 
-    /// <summary>Gives the hook when an option group gave <c>--graphql</c> or <c>--graphql-introspect</c>, listing errors on stderr.</summary>
+    /// <summary>Gives the hook when an option group gave <c>--graphql</c> or <c>--graphql-introspect</c>, listing errors on the run's standard error (<see cref="TransferHookServices.StandardError" />, ADR-1635).</summary>
     /// <param name="values">What the option group gave the extension options.</param>
     /// <returns>The hook, or <see langword="null" /> when neither option was given.</returns>
-    public static ITransferHook? ActivatedBy(ExtensionOptionValues values) => ActivatedBy(values, Console.Error);
-
-    /// <summary>Gives the hook when an option group gave <c>--graphql</c> or <c>--graphql-introspect</c>.</summary>
-    /// <param name="values">What the option group gave the extension options.</param>
-    /// <param name="errorOutput">Where the response's errors are listed.</param>
-    /// <returns>The hook, or <see langword="null" /> when neither option was given.</returns>
-    internal static ITransferHook? ActivatedBy(ExtensionOptionValues values, TextWriter errorOutput)
+    public static ITransferHook? ActivatedBy(ExtensionOptionValues values)
     {
         ArgumentNullException.ThrowIfNull(values);
         bool introspect = values.IsGiven(GraphQlOptions.Introspect);
@@ -47,12 +39,21 @@ public sealed class GraphQlTransferHook : ITransferHook
                 documentPath,
                 introspect,
                 values.ValueOf(GraphQlOptions.Variables),
-                values.ValueOf(GraphQlOptions.Operation),
-                errorOutput);
+                values.ValueOf(GraphQlOptions.Operation));
     }
 
     /// <inheritdoc />
-    public async ValueTask<TransferResult> ExecuteAsync(ITransferContext context, Func<ITransferContext, ValueTask<TransferResult>> next)
+    public ValueTask<TransferResult> ExecuteAsync(ITransferContext context, Func<ITransferContext, ValueTask<TransferResult>> next) =>
+        ExecuteAsync(context, TextWriter.Null, next);
+
+    /// <inheritdoc />
+    public ValueTask<TransferResult> ExecuteAsync(ITransferContext context, TransferHookServices services, Func<ITransferContext, ValueTask<TransferResult>> next)
+    {
+        ArgumentNullException.ThrowIfNull(services);
+        return ExecuteAsync(context, services.StandardError, next);
+    }
+
+    private async ValueTask<TransferResult> ExecuteAsync(ITransferContext context, TextWriter errorOutput, Func<ITransferContext, ValueTask<TransferResult>> next)
     {
         ArgumentNullException.ThrowIfNull(context);
         ArgumentNullException.ThrowIfNull(next);
