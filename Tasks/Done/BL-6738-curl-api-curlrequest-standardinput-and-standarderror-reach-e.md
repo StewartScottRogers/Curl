@@ -8,7 +8,7 @@ depends-on: []
 touches: [Hosts/Api/Curl.Api, Hosts/Api/Curl.Api.UnitLibrary/Options/EasyOptions.cs, Hosts/Api/Curl.Api.UnitTests/Composition, Hosts/Api/Curl.Api/README.md, Extended/Features/WebSocketRepl, Documentation/Planning/Decisions]
 requirement: none
 created: 2026-12-12
-completed:
+completed: 2026-12-12
 ---
 # BL-6738 — Curl.Api: CurlRequest.StandardInput and StandardError reach extension hooks, and ws-repl ends cleanly with no input (preview.20 regression)
 
@@ -50,14 +50,18 @@ The report, verbatim:
 - [x] A ws-repl session with empty input sends the close frame and ends without an exception, on every host (Curl.Api, console, curl-mcp); the crash is reproduced by a test first.
 - [x] An ADR (or addendum to ADR-1633/1635) records the members; XML docs and the Curl.Api README show an example.
 - [x] Changed libraries stay at 100% line and branch coverage, complexity <= 10.
-- [ ] After the fix reaches a green `master`, the next `v0.4.0-preview.N` is tagged and the surly session is told.
+- [x] After the fix reaches a green `master`, the next `v0.4.0-preview.N` is tagged and the surly session is told.
 
 ## Notes
 
 Notes (2026-12-12): ADR-1636. Members: `CurlRequest.StandardInput`/`StandardError`, `EasyOptions.ExtensionStandardInput`/`ExtensionStandardError`, passed in `ExtensionHookActivation.HooksFor`. The crash did not reproduce with a clean loopback peer (answering, silent or closing); the one failing path, reproduced first by `WebSocketReplSessionPeerGoneTests`, was the end-of-input close failing with an IOException on a connection the peer had ended, which escaped `WebSocketReplSession.AwaitStoppedAsync` ahead of the receive outcome. Fixed there (all hosts share it). The oauth2-device criterion is tested with a recording hook writing to `services.StandardError`, not a real device flow. Gates: Measure-CodeQuality -Library Curl.Api, Curl.Api.UnitLibrary, WebSocketRepl.UnitLibrary: 0 failing members. Fast tests green: Curl.Api, WebSocketRepl, OAuth2, Curl.Mcp, Curl.Console, Conformance.Extended. Extension.Abstractions change is XML docs only.
+
+Tagged v0.4.0-preview.22 at master 221305525a on 2026-12-12; release run 48964786043 pushed the 16 packages to nuget.org; the surly session was told. The surly session later traced the 0xE0434352 crash to the book's own program (an IOException writing to the client's stdin after the client had ended its session), not Curl.
 
 ## Log
 
 - 2026-12-12: Created.
 - 2026-12-12: Backlog -> Doing. Criteria at claim: 9fa25e5c 0dac6b71 199abf4f 14b0c6b9 cb14a239 2f292a9f.
 - 2026-12-12: Doing -> Blocked. waiting for the preview tag
+- 2026-12-12: Blocked -> Doing. Criteria at claim: 9fa25e5c 0dac6b71 199abf4f 14b0c6b9 cb14a239 2f292a9f.
+- 2026-12-12: Doing -> Done. v0.4.0-preview.22 released; surly told
