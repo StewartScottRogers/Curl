@@ -78,7 +78,7 @@ internal static class RereadableUpload
     /// Whether <paramref name="upload" /> can be read again from any offset without a copy: it can seek, and, when it is
     /// an unread <see cref="IUploadRewinder" /> - a library caller's read callback with a declared length, which answers
     /// <see cref="Stream.CanSeek" /> before its seek callback is ever asked - its rewind to the start succeeds, so a source
-    /// whose seek callback cannot seek is copied rather than failing at the first resumption (BL-6731, ADR-1631).
+    /// whose seek callback cannot seek is copied rather than failing at the first resumption (BL-6731, ADR-1632).
     /// </summary>
     /// <param name="upload">The transfer's upload, not yet read.</param>
     /// <returns><see langword="true" /> to send it through a window over itself.</returns>

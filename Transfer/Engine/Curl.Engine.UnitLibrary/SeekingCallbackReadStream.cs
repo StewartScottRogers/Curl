@@ -14,7 +14,7 @@ namespace Curl.Engine;
 /// <c>CURLOPT_RESUME_FROM</c>'s forward seek - fails the transfer with exit 65 and
 /// <c>seek callback returned error &lt;n&gt;</c> (BL-2417, ADR-0609). A move of <see cref="CallbackReadStream.Position" />
 /// back to any other offset seeks the callback there too, so a resumable upload resumes from the server's offset
-/// (BL-6731, ADR-1631).
+/// (BL-6731, ADR-1632).
 /// </summary>
 /// <param name="callback">The read callback.</param>
 /// <param name="seek">The seek callback.</param>
