@@ -51,6 +51,7 @@ In Curl.Cli.UnitLibrary/CurlVersionText.cs, give Linux and macOS a third Protoco
 - 2026-12-03_2252: 0 of 2 items are gaps. 2 not in this run's measurement.
 - 2026-12-04_0119: 0 of 2 items are gaps. 2 not in this run's measurement.
 - 2026-12-06_1618: 0 of 2 items are gaps. 2 not in this run's measurement.
+- 2026-12-11_1627: 0 of 2 items are gaps. 2 not in this run's measurement.
 
 ## Log
 

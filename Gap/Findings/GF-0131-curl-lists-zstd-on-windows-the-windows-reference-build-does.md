@@ -1,0 +1,39 @@
+---
+id: GF-0131
+title: Curl lists zstd on Windows; the Windows reference build does not
+area: features
+platform: windows
+key: features:zstd-not-in-reference
+severity: Medium
+status: open
+scope: target
+introduced-in:
+opened: 2026-12-11_1627
+closed:
+regression: false
+items: [features:zstd]
+touches: [Curl.Cli.UnitLibrary, Curl.Cli.UnitTests]
+task:
+tasks: []
+---
+# GF-0131 - Curl lists zstd on Windows; the Windows reference build does not
+
+## Summary
+
+Curl differs from upstream curl in features: Curl lists zstd on Windows; the Windows reference build does not.
+
+## Evidence
+
+features:zstd: expected "not listed", actual "listed" (curl -V Features: line). The reference version line has no zstd token and its Features line lacks zstd. Curl's WindowsFeaturesLine lists it (CommandLine/Cli/Curl.Cli.UnitLibrary/CurlVersionText.cs:59). Reproduce: powershell -NoProfile -File Gap\Tools\Measure-VersionGap.ps1 -OutDirectory $env:TEMP\gap
+
+## Suggestion
+
+Remove zstd from WindowsFeaturesLine in CommandLine/Cli/Curl.Cli.UnitLibrary/CurlVersionText.cs (line 59) and update the Curl.Cli.UnitTests assertions that pin that line. Annotation: explained by ADR-0018, whose recorded reference (mingw 8.21.0, zstd 1.5.7) listed zstd; this run's reference does not. ADR-0021's table marks zstd as implemented (HttpContentDecoder decodes zstd), so this conflicts with ADR-0021; see notes.
+
+## Measurements
+
+- 2026-12-11_1627: 1 of 1 items are gaps.
+
+## Log
+
+- 2026-12-11_1627: Opened by gap-features.

@@ -5,12 +5,12 @@ area: protocols
 platform: windows
 key: protocols:ssh-exit-code
 severity: Medium
-status: closed
+status: open
 scope: target
 introduced-in:
 opened: 2026-12-02_1655
-closed: 2026-12-03_1440
-regression: false
+closed:
+regression: true
 items: [protocols:scp, protocols:sftp]
 touches: [Curl.Original.Protocol.Ssh.UnitLibrary, Curl.Original.Protocol.Ssh.UnitTests]
 task: BL-6267
@@ -39,9 +39,11 @@ Find where the console path returns CURLE_FAILED_INIT for an scp or sftp URL and
 - 2026-12-03_2150: 0 of 2 items are gaps.
 - 2026-12-06_1618: 0 of 2 items are gaps.
 - 2026-12-06_1744: 0 of 2 items are gaps.
+- 2026-12-11_1627: 2 of 2 items are gaps.
 
 ## Log
 
 - 2026-12-02_1655: Opened by gap-protocols.
 - 2026-12-02_1821: Filed BL-6267.
 - 2026-12-03_1440: Closed: run 2026-12-03_1440 measured every item as match or excluded on windows.
+- 2026-12-11_1627: Reopened as a regression: run 2026-12-11_1627 measured protocols:scp, protocols:sftp as gap again on windows.
