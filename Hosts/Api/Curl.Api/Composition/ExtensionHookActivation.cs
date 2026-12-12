@@ -63,7 +63,13 @@ internal sealed class ExtensionHookActivation(
     /// <returns>The hooks.</returns>
     /// <exception cref="CurlException">The composition refuses the transfer's extension options.</exception>
     internal EngineExtensionHooks HooksFor(EngineExtensionTransfer transfer) =>
-        Activated(transfer.Options, new TransferHookServices(transfer.Connector, transfer.Listener));
+        Activated(
+            transfer.Options,
+            new TransferHookServices(transfer.Connector, transfer.Listener)
+            {
+                StandardInput = transfer.Options.ExtensionStandardInput ?? Stream.Null,
+                StandardError = transfer.Options.ExtensionStandardError ?? TextWriter.Null,
+            });
 
     /// <summary>Activates the hooks for <paramref name="options"/> and drops them, so a request the composition refuses fails before its transfer starts.</summary>
     /// <param name="options">The transfer's options.</param>

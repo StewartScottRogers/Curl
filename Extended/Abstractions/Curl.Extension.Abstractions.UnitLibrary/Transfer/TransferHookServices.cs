@@ -32,15 +32,15 @@ public sealed class TransferHookServices(IConnector connector, IConnectionListen
 
     /// <summary>
     /// Gets the transfer's standard input, the stream <c>-d @-</c> and <c>-T -</c> read (ADR-1633): the process's standard
-    /// input in the console, the <c>curl</c> tool's <c>stdin</c> in curl-mcp, and an empty stream where the host has none
+    /// input in the console, the <c>curl</c> tool's <c>stdin</c> in curl-mcp, <c>CurlRequest.StandardInput</c> in <c>Curl.Api</c> (ADR-1636), and an empty stream where the host has none
     /// (<see cref="Stream.Null" />). A hook that reads typed input reads this, never <see cref="Console" />.
     /// </summary>
     public Stream StandardInput { get; init; } = Stream.Null;
 
     /// <summary>
     /// Gets where the transfer's hooks write what they tell the user, the run's standard error (ADR-1635): the process's in the
-    /// console, the <c>curl</c> tool's <c>standardError</c> in curl-mcp, and <see cref="TextWriter.Null" /> where the host has
-    /// none (<c>Curl.Api</c>). A hook that writes a notice, such as <c>--oauth2-device</c>'s sign-in line, writes it here and
+    /// console, the <c>curl</c> tool's <c>standardError</c> in curl-mcp, <c>CurlRequest.StandardError</c> in <c>Curl.Api</c> (ADR-1636), and <see cref="TextWriter.Null" /> where the host has
+    /// none. A hook that writes a notice, such as <c>--oauth2-device</c>'s sign-in line, writes it here and
     /// never to <see cref="Console" />.
     /// </summary>
     public TextWriter StandardError { get; init; } = TextWriter.Null;

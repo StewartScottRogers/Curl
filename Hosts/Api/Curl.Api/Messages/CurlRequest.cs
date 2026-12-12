@@ -85,6 +85,23 @@ public sealed partial record CurlRequest
     } = [];
 
     /// <summary>
+    /// The transfer's standard input, which an extension's hook reads as the console's <c>-d @-</c> reads the process's (ADR-1633,
+    /// ADR-1636): the typed lines of <c>ws-repl</c>. The client reads it as UTF-8 text lines and does not close it; at its end
+    /// <c>ws-repl</c> sends the WebSocket close. <see langword="null"/> gives the hooks an empty stream, so a <c>ws-repl</c>
+    /// session ends at once with its close. Only the request's extension options read it. Default <see langword="null"/>.
+    /// </summary>
+    /// <example><code>new CurlRequest(HttpMethod.Get, "ws://127.0.0.1:8080/chat") { ExtensionOptions = [new("ws-repl", null)], StandardInput = new MemoryStream("hello\n"u8.ToArray()) }</code></example>
+    public Stream? StandardInput { get; init; }
+
+    /// <summary>
+    /// Where an extension's hook writes what it tells the user, as the console's standard error (ADR-1635, ADR-1636): the sign-in
+    /// line of <c>oauth2-device</c> and the errors of <c>graphql</c>. The writer is not closed. <see langword="null"/> discards
+    /// them (<see cref="TextWriter.Null"/>); the host process's own standard error is never written. Default <see langword="null"/>.
+    /// </summary>
+    /// <example><code>new CurlRequest(HttpMethod.Get, url) { ExtensionOptions = [new("oauth2-device", "...")], StandardError = Console.Error }</code></example>
+    public TextWriter? StandardError { get; init; }
+
+    /// <summary>
     /// The request body, or <see langword="null"/> for none: bytes (<c>CURLOPT_POSTFIELDS</c> with
     /// their size; a byte array converts implicitly), a stream (<see cref="CurlContent.FromStream"/>) or a
     /// multipart body (<see cref="CurlMultipartContent"/>).

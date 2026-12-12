@@ -68,7 +68,12 @@ public sealed partial class CurlClient : IAsyncDisposable
             return options;
         }
 
-        EasyOptions withValues = options with { ExtensionOptions = ExtensionOptionValuesOf(request) };
+        EasyOptions withValues = options with
+        {
+            ExtensionOptions = ExtensionOptionValuesOf(request),
+            ExtensionStandardInput = request.StandardInput,
+            ExtensionStandardError = request.StandardError,
+        };
         ExtensionHooks.RefuseWhatTheCompositionRefuses(withValues);
         return withValues;
     }

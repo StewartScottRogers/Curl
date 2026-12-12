@@ -49,4 +49,16 @@ public sealed record EasyOptions
     /// A host that activates extensions reads them; one that does not ignores them. Default none.
     /// </summary>
     public IReadOnlyDictionary<string, string> ExtensionOptions { get; init; } = System.Collections.Frozen.FrozenDictionary<string, string>.Empty;
+
+    /// <summary>
+    /// The standard input the extensions' hooks read for this transfer (ADR-1636), or <see langword="null"/> for an empty stream.
+    /// A host that does not activate extensions ignores it. Default <see langword="null"/>.
+    /// </summary>
+    public Stream? ExtensionStandardInput { get; init; }
+
+    /// <summary>
+    /// Where the extensions' hooks write what they tell the user for this transfer (ADR-1636), or <see langword="null"/> to
+    /// discard it. A host that does not activate extensions ignores it. Default <see langword="null"/>.
+    /// </summary>
+    public TextWriter? ExtensionStandardError { get; init; }
 }
