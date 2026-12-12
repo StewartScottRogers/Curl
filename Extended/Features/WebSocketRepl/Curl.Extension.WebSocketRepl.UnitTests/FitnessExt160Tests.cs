@@ -17,7 +17,7 @@ public sealed class FitnessExt160Tests
     public async Task ExecuteAsync_TlsConnectFails_KeepsTheConnectorsMessageAndExitCode()
     {
         RecordingConnector connector = new(ConnectResult.Failed(CurlExitCode.PeerFailedVerification, TlsMessage));
-        WebSocketReplTransferHook hook = new(new WebSocketReplLineReader(new StringReader(string.Empty)), new FixedRandomSource([1, 2, 3, 4]));
+        WebSocketReplTransferHook hook = new(_ => new WebSocketReplLineReader(new StringReader(string.Empty)), new FixedRandomSource([1, 2, 3, 4]));
         TransferContext context = new()
         {
             Url = CurlUrl.Parse("wss://127.0.0.1:27445/"),

@@ -270,9 +270,66 @@ public sealed class CallbackReadStreamTests
     }
 
     [TestMethod]
-    public void Position_BackToOneWithASeekCallback_ThrowsIOExceptionWithLibcurlsRewindText()
+    public void Position_BackToOneWithASeekCallback_SeeksTheCallbackThereAndReadsTheRest()
     {
-        using SeekingCallbackReadStream stream = new(buffer => buffer.Length, (_, _) => SeekResult.Ok) { DeclaredLength = 3 };
+        // BL-6731: a resumable upload resumes from the server's offset, so the body moves back to it, not only to 0.
+        List<(long Offset, SeekOrigin Origin)> seeks = [];
+        using SeekingCallbackReadStream stream = new(buffer => buffer.Length, (offset, origin) =>
+        {
+            seeks.Add((offset, origin));
+            return SeekResult.Ok;
+        })
+        {
+            DeclaredLength = 3,
+        };
+        _ = stream.Read(new byte[8], 0, 8);
+
+        stream.Position = 1;
+        long position = stream.Position;
+        int rest = stream.Read(new byte[8], 0, 8);
+
+        CollectionAssert.AreEqual(new[] { (1L, SeekOrigin.Begin) }, seeks);
+        Assert.AreEqual(1, position);
+        Assert.AreEqual(2, rest);
+        Assert.IsTrue(stream.HasBeenRead);
+    }
+
+    [TestMethod]
+    public void Position_BackToOneWhenTheSeekCallbackCannotSeek_ThrowsIOExceptionWithItsText()
+    {
+        using SeekingCallbackReadStream stream = new(buffer => buffer.Length, (_, _) => SeekResult.CantSeek) { DeclaredLength = 3 };
+        _ = stream.Read(new byte[8], 0, 8);
+
+        IOException failure = Assert.ThrowsExactly<IOException>(() => stream.Position = 1);
+
+        Assert.AreEqual(SeekingCallbackReadStream.SeekFailedPrefix + "2", failure.Message);
+        Assert.AreEqual(3, stream.Position);
+    }
+
+    [TestMethod]
+    public void Position_BackToZeroWithAnIoctlCallback_RestartsTheReadThroughIt()
+    {
+        List<IoctlCommand> commands = [];
+        using IoctlRewoundCallbackReadStream stream = new(buffer => buffer.Length, command =>
+        {
+            commands.Add(command);
+            return IoctlResult.Ok;
+        })
+        {
+            DeclaredLength = 3,
+        };
+        _ = stream.Read(new byte[8], 0, 8);
+
+        stream.Position = 0;
+
+        CollectionAssert.AreEqual(new[] { IoctlCommand.RestartRead }, commands);
+        Assert.AreEqual(0, stream.Position);
+    }
+
+    [TestMethod]
+    public void Position_BackToOneWithAnIoctlCallback_ThrowsIOExceptionWithLibcurlsRewindText()
+    {
+        using IoctlRewoundCallbackReadStream stream = new(buffer => buffer.Length, _ => IoctlResult.Ok) { DeclaredLength = 3 };
         _ = stream.Read(new byte[8], 0, 8);
 
         IOException failure = Assert.ThrowsExactly<IOException>(() => stream.Position = 1);

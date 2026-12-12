@@ -139,8 +139,38 @@ public sealed class WebSocketReplTransferHookTests
         Assert.AreEqual(WebSocketReplTransferHook.NoServicesMessage, result.ErrorMessage);
     }
 
+    // BL-6735: the lines come from the transfer's own standard input (curl-mcp's tool stdin), not from the process's; the end of
+    // that input sends the close (RFC 6455 section 5.5.1) and the server's answer ends the session.
+    [TestMethod]
+    public async Task ExecuteAsync_TheServicesStandardInput_SendsItsLinesAndClosesAtItsEnd()
+    {
+        ScriptedConnection connection = new(
+            (1, RfcResponse), (2, [0x81, 0x05, (byte)'h', (byte)'e', (byte)'l', (byte)'l', (byte)'o']), (3, [0x88, 0x02, 0x03, 0xE8]));
+        TransferContext context = Context("ws://server.example.com/chat");
+        WebSocketReplTransferHook hook = new(WebSocketReplExtension.LinesOver, new FixedRandomSource(Encoding.ASCII.GetBytes("the sample nonce")));
+        using MemoryStream standardInput = new("hello\n"u8.ToArray());
+
+        TransferResult result = await hook.ExecuteAsync(
+            context, new TransferHookServices(new RecordingConnector(ConnectResult.Connected(connection)), new UnusedListener()) { StandardInput = standardInput }, NeverSent);
+
+        Assert.AreEqual(CurlExitCode.Ok, result.ExitCode);
+        Assert.AreEqual("hello\n", Encoding.UTF8.GetString(((MemoryStream)context.Output).ToArray()));
+        Assert.HasCount(3, connection.Writes);
+        // A masked text frame; the fixed random source's mask is the sample nonce's first four bytes, "the ".
+        CollectionAssert.AreEqual(
+            new byte[] { 0x81, 0x85, (byte)'t', (byte)'h', (byte)'e', (byte)' ', (byte)('h' ^ 't'), (byte)('e' ^ 'h'), (byte)('l' ^ 'e'), (byte)('l' ^ ' '), (byte)('o' ^ 't') },
+            connection.Writes[1]);
+        Assert.AreEqual(0x88, connection.Writes[2][0]);
+    }
+
     private static WebSocketReplTransferHook Hook(TextReader input) =>
-        new(new WebSocketReplLineReader(input), new FixedRandomSource(Encoding.ASCII.GetBytes("the sample nonce")));
+        new(OneReader(input), new FixedRandomSource(Encoding.ASCII.GetBytes("the sample nonce")));
+
+    private static Func<Stream, WebSocketReplLineReader> OneReader(TextReader input)
+    {
+        WebSocketReplLineReader lines = new(input);
+        return _ => lines;
+    }
 
     private static TransferHookServices Services(IConnector connector) => new(connector, new UnusedListener());
 

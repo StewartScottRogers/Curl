@@ -151,5 +151,7 @@ public sealed partial class CurlClient : IAsyncDisposable
         {
             await _engine.DisposeAsync().ConfigureAwait(false);
         }
+
+        await DisposeDiagnosticLogAsync().ConfigureAwait(false);
     }
 }

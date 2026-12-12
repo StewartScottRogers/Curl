@@ -50,7 +50,7 @@ internal sealed class ResumableUploadSession(ITransferContext context, Func<ITra
     {
         var output = new MemoryStream();
         var head = new MemoryStream();
-        var content = body is null ? null : new UploadRemainderStream(body, offset);
+        var content = body is null ? null : RemainderOf(body, offset);
         var result = await next(RequestFor(method, uri, headers, probeHeaders, content, output, head));
         if (result.ExitCode != CurlExitCode.Ok)
         {
@@ -58,6 +58,27 @@ internal sealed class ResumableUploadSession(ITransferContext context, Func<ITra
         }
 
         return ExchangeOf(method, uri, result.Report, head, output);
+    }
+
+    /// <summary>
+    /// The request's content: <paramref name="body" /> from <paramref name="offset" />. A body that cannot move there - a
+    /// library caller's read callback rewound only by <c>CURLOPT_IOCTLFUNCTION</c>, or whose seek callback fails - ends
+    /// the upload with exit 65 and the body's own message, as libcurl's <c>CURLE_SEND_FAIL_REWIND</c> does (BL-6731).
+    /// </summary>
+    /// <param name="body">The whole upload.</param>
+    /// <param name="offset">Where the content starts.</param>
+    /// <returns>The content.</returns>
+    /// <exception cref="ResumableUploadTransferException">The body could not move to <paramref name="offset" />.</exception>
+    private static UploadRemainderStream RemainderOf(Stream body, long offset)
+    {
+        try
+        {
+            return new UploadRemainderStream(body, offset);
+        }
+        catch (IOException exception)
+        {
+            throw new ResumableUploadTransferException(CurlExitCode.SendFailRewind, exception.Message, canResume: false);
+        }
     }
 
     private ResumableUploadExchange ExchangeOf(string method, Uri uri, TransferReport? report, MemoryStream head, MemoryStream output) =>

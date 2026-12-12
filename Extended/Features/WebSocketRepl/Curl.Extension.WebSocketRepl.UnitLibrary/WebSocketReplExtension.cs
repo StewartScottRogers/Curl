@@ -3,6 +3,7 @@ using Curl.Extension.Abstractions.Description;
 using Curl.Extension.Abstractions.Transfer;
 using Curl.Extension.WebSocketRepl.Session;
 using Curl.Extension.WebSocketRepl.Transfer;
+using System.Runtime.CompilerServices;
 using System.Text;
 using Curl.WebSocket;
 
@@ -10,14 +11,23 @@ namespace Curl.Extension.WebSocketRepl;
 
 /// <summary>
 /// The <c>--ws-repl</c> extension (ADR-1081): on a <c>ws://</c> or <c>wss://</c> URL, opens the connection itself,
-/// performs RFC 6455's opening handshake and holds an interactive session, typed lines from standard input sent as
+/// performs RFC 6455's opening handshake and holds an interactive session, typed lines from the transfer's standard input sent as
 /// messages and received messages written to the transfer's output. <c>Curl.Extension.Composition</c> registers its
 /// option, description and transfer hook.
 /// </summary>
 public static class WebSocketReplExtension
 {
-    // The process has one standard input, so every hook shares its pending line, across --next groups too.
-    private static readonly Lazy<WebSocketReplLineReader> StandardInputLines = new(() => new(Utf8ReaderOver(Console.OpenStandardInput())));
+    // One standard input has one pending line, so every hook reading the same stream shares its reader, across --next groups too.
+    private static readonly ConditionalWeakTable<Stream, WebSocketReplLineReader> LineReaders = new();
+
+    /// <summary>Gives the typed lines of <paramref name="standardInput" />, the one reader every session reading that stream shares (ADR-1633).</summary>
+    /// <param name="standardInput">The transfer's standard input (<see cref="TransferHookServices.StandardInput" />).</param>
+    /// <returns>The reader over <paramref name="standardInput" /> as UTF-8.</returns>
+    public static WebSocketReplLineReader LinesOver(Stream standardInput)
+    {
+        ArgumentNullException.ThrowIfNull(standardInput);
+        return LineReaders.GetValue(standardInput, stream => new WebSocketReplLineReader(Utf8ReaderOver(stream)));
+    }
 
     /// <summary>
     /// Reads <paramref name="input" /> as UTF-8 whatever the console code page is, because a text frame carries UTF-8 (RFC 6455 section 5.6)
@@ -47,10 +57,10 @@ public static class WebSocketReplExtension
 
     /// <summary>Gives the extension's transfer hook when the option group gave <c>--ws-repl</c>.</summary>
     /// <param name="values">The option group's extension options.</param>
-    /// <returns>The hook, reading lines from standard input, or <see langword="null" /> when <c>--ws-repl</c> was not given.</returns>
+    /// <returns>The hook, reading lines from the transfer's standard input, or <see langword="null" /> when <c>--ws-repl</c> was not given.</returns>
     public static ITransferHook? HookFor(ExtensionOptionValues values)
     {
         ArgumentNullException.ThrowIfNull(values);
-        return values.IsGiven(Option) ? new WebSocketReplTransferHook(StandardInputLines.Value, new SystemWebSocketRandomSource()) : null;
+        return values.IsGiven(Option) ? new WebSocketReplTransferHook(LinesOver, new SystemWebSocketRandomSource()) : null;
     }
 }

@@ -115,6 +115,73 @@ CurlRequest request = new(HttpMethod.Post, "https://example.com/graphql")
 CurlResponse response = await client.SendAsync(request, cancellationToken);
 ```
 
+`ratelimit-pace` paces the client, not the one request (ADR-1629): one client's requests share one pace, as one
+command line's transfers do, so when an origin's `RateLimit` field says its quota is used up (`r=0`), every later
+request with `ratelimit-pace` to that origin on the same `CurlClient` waits in `SendAsync` until the quota resets
+(`t`, else the `RateLimit-Policy` window `w`). Another client keeps its own pace.
+
+```csharp
+foreach (string item in items)
+{
+    // Against "RateLimit-Policy: "default";q=2;w=3", the third request waits for the window instead of getting 429.
+    CurlResponse paced = await client.SendAsync(
+        new CurlRequest(HttpMethod.Get, "https://api.example.com/items/" + item) { ExtensionOptions = [new("ratelimit-pace", null)] },
+        cancellationToken);
+    await paced.Body.DisposeAsync();
+}
+```
+
+`--openapi` and `--http-file` rewrite the command line, so a request cannot carry them (ADR-1625). Two factory
+members run the console's own expanders and parser instead and return the requests the console would send
+(ADR-1630): `CurlRequest.FromOpenApi(descriptionPath, operationId, server, parameters)` for one operation of an
+OpenAPI description, and `CurlRequest.FromHttpFile(path, environment)` for every request in a `.http` file, in file
+order. The console's refusals are `CurlException`s with its exit code and its text after `curl: `.
+
+```csharp
+CurlRequest pet = CurlRequest.FromOpenApi("petstore.json", "getPet", parameters: [new("petId", "7")]);
+foreach (CurlRequest request in CurlRequest.FromHttpFile("api.http", environment: "dev"))
+{
+    CurlResponse response = await client.SendAsync(request, cancellationToken);
+}
+```
+
+What an extension's hooks produce comes back two ways, the ways the `curl` tool shows it (ADR-1631). Their `-v` info lines reach
+`CurlRequest.Debug` as `CurlInfoType.Text` pieces - the text without the `* ` the tool prefixes, as libcurl's debug
+callback gives every info line - and the values they offer `-w` appear in `CurlResponse.ExtensionResults`, by variable
+name, complete once the body has been read to its end. `--structured-fields` gives `structured_fields` and
+`structured_field.<name>`; any other extension that offers write-out values appears the same way, and
+`TransferInfo.ExtensionResults` holds the same map.
+
+```csharp
+CurlRequest request = new(HttpMethod.Get, "https://example.com/")
+{
+    ExtensionOptions = [new("structured-fields", null)],
+    Debug = (type, data) =>
+    {
+        if (type == CurlInfoType.Text)
+        {
+            Console.Write(Encoding.UTF8.GetString(data)); // Structured field Priority: Dictionary of 2: u=Integer 1; i=Boolean true
+        }
+
+        return 0;
+    },
+};
+CurlResponse response = await client.SendAsync(request, cancellationToken);
+await response.Body.CopyToAsync(Stream.Null, cancellationToken);
+string? priority = response.ExtensionResults.GetValueOrDefault("structured_field.priority");
+```
+
+Curl's own diagnostic log - `--log-level` and `--log-file`, not `-v` - is set on the client (ADR-1631):
+`CurlClientOptions.LogLevel` (a `CurlLogLevel`) and `LogFile`. `CurlClient.Create` writes the lines the tool
+writes, `[<UTC time>] [<level>] [<component>] <message>`, to the file (created or truncated, UTF-8 without a byte
+order mark) or to standard error, `Info` when only a file is named, nothing at `None`, and closes the file with the
+client. A file that cannot be opened is not an error, as on the command line: the client logs nothing and
+`CurlClient.LogFileOpenFailed` is `true`.
+
+```csharp
+await using CurlClient client = CurlClient.Create(new CurlClientOptions { LogLevel = CurlLogLevel.Verbose, LogFile = "curl.log" });
+```
+
 <!-- sample: options -->
 ```csharp
 CurlRequest request = new(HttpMethod.Get, "https://example.com/redirected")
@@ -180,6 +247,20 @@ await (await client.SendAsync(large, cancellationToken)).Body.DisposeAsync();
 ```
 
 (This sample also assumes a `file` stream.)
+
+A stream body is read through `CURLOPT_READFUNCTION` and moved through `CURLOPT_SEEKFUNCTION`, to any offset when
+the stream can seek. So the `resumable-upload` extension resumes a broken upload from the server's offset (a `HEAD`,
+then a `PATCH` from there) for a `byte[]`, a seekable stream and a file, as the `curl` tool does. A stream that cannot
+seek is copied first, in memory up to a limit and in a temporary file past it, as the tool copies stdin (ADR-1632).
+
+```csharp
+CurlRequest resumable = new(HttpMethod.Put, "https://example.com/tus/report.txt")
+{
+    Body = File.ReadAllBytes("report.txt"),
+    ExtensionOptions = [new("resumable-upload", null)],
+};
+await (await client.SendAsync(resumable, cancellationToken)).Body.DisposeAsync();
+```
 
 ## Send a custom request
 
@@ -365,7 +446,8 @@ format. Give clients one `CurlStores` through `CurlClientOptions.Stores` to shar
 | Type | What it does |
 | --- | --- |
 | `CurlClient` | Sends requests, opens WebSockets, owns the stores and the shared multi handle. |
-| `CurlClientOptions` | The defaults for every transfer of a client. |
+| `CurlClientOptions` | The defaults for every transfer of a client, and its diagnostic log (`LogLevel`, `LogFile`). |
+| `CurlLogLevel` | none, error, warning, info or verbose: the `--log-level` of the client's diagnostic log. |
 | `CurlRequest` | One request: method, URL, headers, body, option groups and progress sink. |
 | `CurlResponse` | Status, version, headers, trailers, transfer info and the streamed body. |
 | `CurlContent` | A request body: bytes, a stream or multipart. |

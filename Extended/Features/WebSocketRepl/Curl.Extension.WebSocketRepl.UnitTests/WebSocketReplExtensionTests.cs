@@ -15,6 +15,21 @@ public sealed class WebSocketReplExtensionTests
     public void HookFor_OptionGiven_GivesTheHook() =>
         Assert.IsInstanceOfType<WebSocketReplTransferHook>(WebSocketReplExtension.HookFor(Given));
 
+    // BL-6735 (ADR-1633): one stream has one pending line, so the sessions of every --next group reading it share a reader.
+    [TestMethod]
+    public void LinesOver_OneStreamTwice_GivesTheSameReader()
+    {
+        using MemoryStream first = new();
+        using MemoryStream second = new();
+
+        Assert.AreSame(WebSocketReplExtension.LinesOver(first), WebSocketReplExtension.LinesOver(first));
+        Assert.AreNotSame(WebSocketReplExtension.LinesOver(first), WebSocketReplExtension.LinesOver(second));
+    }
+
+    [TestMethod]
+    public void LinesOver_WithoutStream_Throws() =>
+        Assert.ThrowsExactly<ArgumentNullException>(() => WebSocketReplExtension.LinesOver(null!));
+
     [TestMethod]
     public void HookFor_OptionNotGiven_GivesNoHook() =>
         Assert.IsNull(WebSocketReplExtension.HookFor(ExtensionOptionValues.None));

@@ -33,8 +33,10 @@ internal sealed class ManagedEngineSharedState
     /// <param name="ftpPwdStop">The stand-in for the debug build's <c>CURL_FTP_PWD_STOP</c> (BL-2636); <see langword="null" />, in production, for none.</param>
     /// <param name="createFormBoundary">What gives every handle's <c>CURLOPT_MIMEPOST</c> bodies their boundary (BL-2695); <see langword="null" />, in production, for curl's random one.</param>
     /// <param name="learnsHstsOverHttp">Whether the HSTS cache learns <c>Strict-Transport-Security</c> over plain <c>http</c>: the stand-in for the debug build's <c>CURL_HSTS_HTTP</c> (upstream test1922, BL-2676, ADR-0494); <see langword="false" />, in production.</param>
-    internal ManagedEngineSharedState(TimeProvider timeProvider, Func<CurlExitCode, string> easyErrorText, Func<string, string?>? readEnvironmentVariable = null, EngineDialing? dialing = null, TimeProvider? signingClock = null, IWebSocketRandomSource? webSocketRandomSource = null, FirstTransferFtpPwdStop? ftpPwdStop = null, Func<string>? createFormBoundary = null, bool learnsHstsOverHttp = false)
+    /// <param name="diagnosticLog">The diagnostic log the transports' authenticators and security contexts write to (ADR-1631); <see langword="null" /> for none.</param>
+    internal ManagedEngineSharedState(TimeProvider timeProvider, Func<CurlExitCode, string> easyErrorText, Func<string, string?>? readEnvironmentVariable = null, EngineDialing? dialing = null, TimeProvider? signingClock = null, IWebSocketRandomSource? webSocketRandomSource = null, FirstTransferFtpPwdStop? ftpPwdStop = null, Func<string>? createFormBoundary = null, bool learnsHstsOverHttp = false, IDiagnosticLog? diagnosticLog = null)
     {
+        DiagnosticLog = diagnosticLog;
         CreateFormBoundary = createFormBoundary;
         Dialing = dialing;
         SigningClock = signingClock;
@@ -107,7 +109,11 @@ internal sealed class ManagedEngineSharedState
         WebSocketRandomSource = engine.WebSocketRandomSource;
         FtpPwdStop = keepsFtpPwdStop ? engine.FtpPwdStop : null;
         CreateFormBoundary = engine.CreateFormBoundary;
+        DiagnosticLog = engine.DiagnosticLog;
     }
+
+    /// <summary>Gets the diagnostic log the transports are composed with (ADR-1631), or <see langword="null" /> for none.</summary>
+    internal IDiagnosticLog? DiagnosticLog { get; }
 
     /// <summary>Whether a new HSTS cache learns <c>Strict-Transport-Security</c> over plain <c>http</c>, as the engine's does.</summary>
     private readonly bool learnsHstsOverHttp;

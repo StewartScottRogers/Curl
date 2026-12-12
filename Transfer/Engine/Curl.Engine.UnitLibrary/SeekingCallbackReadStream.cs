@@ -12,7 +12,9 @@ namespace Curl.Engine;
 /// <see cref="SeekOrigin.Begin" />. Any result but <see cref="SeekResult.Ok" /> - <see cref="SeekResult.Fail" />
 /// or <see cref="SeekResult.CantSeek" /> alike, whose read-and-discard workaround is only for
 /// <c>CURLOPT_RESUME_FROM</c>'s forward seek - fails the transfer with exit 65 and
-/// <c>seek callback returned error &lt;n&gt;</c> (BL-2417, ADR-0609).
+/// <c>seek callback returned error &lt;n&gt;</c> (BL-2417, ADR-0609). A move of <see cref="CallbackReadStream.Position" />
+/// back to any other offset seeks the callback there too, so a resumable upload resumes from the server's offset
+/// (BL-6731, ADR-1632).
 /// </summary>
 /// <param name="callback">The read callback.</param>
 /// <param name="seek">The seek callback.</param>
@@ -27,15 +29,28 @@ internal sealed class SeekingCallbackReadStream(ReadCallback callback, SeekCallb
     public bool HasBeenRead => BytesReadSinceRewind > 0;
 
     /// <inheritdoc />
-    public string? RewindToStart()
+    public string? RewindToStart() => SeekBackTo(0);
+
+    /// <inheritdoc />
+    /// <remarks>
+    /// Calls the seek callback with <paramref name="target" /> from <see cref="SeekOrigin.Begin" />, as a resumable
+    /// upload's resumption from the server's offset needs (BL-6731): libcurl's seek callback moves its source to any
+    /// offset, as <c>CURLOPT_RESUME_FROM</c> already asks it to.
+    /// </remarks>
+    private protected override string? MoveBack(long target) => SeekBackTo(target);
+
+    /// <summary>Moves the read callback's source to <paramref name="target" /> through the seek callback.</summary>
+    /// <param name="target">The offset from the upload's start.</param>
+    /// <returns><see langword="null" /> once moved, else libcurl's <c>seek callback returned error &lt;n&gt;</c>.</returns>
+    private string? SeekBackTo(long target)
     {
-        SeekResult result = seek(0, SeekOrigin.Begin);
+        SeekResult result = seek(target, SeekOrigin.Begin);
         if (result != SeekResult.Ok)
         {
             return SeekFailedPrefix + ((int)result).ToString(CultureInfo.InvariantCulture);
         }
 
-        BytesReadSinceRewind = 0;
+        BytesReadSinceRewind = target;
         return null;
     }
 }

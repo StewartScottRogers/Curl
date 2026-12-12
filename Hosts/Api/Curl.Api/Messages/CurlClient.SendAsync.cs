@@ -70,6 +70,7 @@ public sealed partial class CurlClient
             Headers = collector.Headers,
             Trailers = collector.Trailers,
             Info = info,
+            ExtensionResults = body.ExtensionResults,
             Body = body,
         };
     }

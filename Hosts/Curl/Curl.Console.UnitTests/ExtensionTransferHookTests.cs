@@ -21,6 +21,7 @@ public sealed class ExtensionTransferHookTests
 
     private readonly MemoryStream standardOutput = new();
     private readonly MemoryStream standardError = new();
+    private readonly MemoryStream standardInput = new();
     private readonly ScriptedConnector server = new([Encoding.Latin1.GetBytes(Response)]);
     private readonly HeaderAddingHook hook = new();
 
@@ -48,6 +49,15 @@ public sealed class ExtensionTransferHookTests
         Assert.Contains("X-Test-Hook: on\r\nX-Test-Token: fetched\r\n", RequestText);
     }
 
+    // BL-6735 (ADR-1633): the run's standard input is the one the hook is lent, so --ws-repl reads what -d @- reads.
+    [TestMethod]
+    public async Task RunAsync_ExtensionOptionGiven_LendsTheHookTheRunsStandardInput()
+    {
+        int exitCode = await RunAsync("-sS", "--test-hook", "on", "http://127.0.0.1:20601/");
+
+        Assert.AreEqual(0, exitCode, Encoding.UTF8.GetString(standardError.ToArray()));
+        Assert.AreSame(standardInput, hook.Services?.StandardInput);
+    }
     [TestMethod]
     public async Task RunAsync_ExtensionOptionNotGiven_RunsNoTransferHook()
     {
@@ -92,7 +102,7 @@ public sealed class ExtensionTransferHookTests
         CurlComposition.CreateRunner(
                 standardOutput,
                 standardError,
-                new MemoryStream(),
+                standardInput,
                 server,
                 new RecordingDatagramConnector(CurlExitCode.CouldntConnect, "unused"),
                 extensionOptions: [HookOption],

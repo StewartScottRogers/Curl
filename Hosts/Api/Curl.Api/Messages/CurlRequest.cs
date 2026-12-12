@@ -73,7 +73,9 @@ public sealed partial record CurlRequest
     /// <c>curl: </c>: an unknown name (<c>option --name: is unknown</c>, which every name is while the
     /// <c>CURL_EXTENSIONS</c> environment variable is <c>0</c>), a missing value (<c>option --name: requires parameter</c>),
     /// and options the extensions refuse together or a value an extension refuses. An option given twice keeps its
-    /// last value. Default: none.
+    /// last value. <c>ratelimit-pace</c> paces the <see cref="CurlClient"/>, as it paces one command line: a request to an origin whose quota an earlier request on the same client saw used
+    /// up waits in <see cref="CurlClient.SendAsync(CurlRequest, CancellationToken)"/> until the quota resets (ADR-1629).
+    /// Default: none.
     /// </summary>
     /// <example><code>new CurlRequest(HttpMethod.Post, url) { ExtensionOptions = [new("graphql", "{ hello }"), new("sse", null)] }</code></example>
     public IReadOnlyList<KeyValuePair<string, string?>> ExtensionOptions

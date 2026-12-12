@@ -17,9 +17,9 @@ namespace Curl.Extension.WebSocketRepl.Transfer;
 /// <see cref="CurlExitCode.WeirdServerReply" />, and a server that breaks RFC 6455's framing rules with
 /// <see cref="CurlExitCode.RecvError" />, as does a connection whose read fails (a reset). A session that closes or whose connection ends succeeds.
 /// </remarks>
-/// <param name="lines">The typed lines, standard input in the console, handed to each session in turn.</param>
+/// <param name="linesOver">Gives the typed lines of a transfer's standard input (<see cref="TransferHookServices.StandardInput" />), shared by every session reading that stream.</param>
 /// <param name="randomSource">Supplies the handshake key and each frame's mask.</param>
-internal sealed class WebSocketReplTransferHook(WebSocketReplLineReader lines, IWebSocketRandomSource randomSource) : ITransferHook
+internal sealed class WebSocketReplTransferHook(Func<Stream, WebSocketReplLineReader> linesOver, IWebSocketRandomSource randomSource) : ITransferHook
 {
     /// <summary>The failure when the host gives no connector.</summary>
     public const string NoServicesMessage = "--ws-repl needs curl's connector, which this transfer was not given.";
@@ -52,7 +52,7 @@ internal sealed class WebSocketReplTransferHook(WebSocketReplLineReader lines, I
 
         await using (connection.ConfigureAwait(false))
         {
-            return await RunSessionAsync(connection, context).ConfigureAwait(false);
+            return await RunSessionAsync(connection, context, services.StandardInput).ConfigureAwait(false);
         }
     }
 
@@ -68,7 +68,7 @@ internal sealed class WebSocketReplTransferHook(WebSocketReplLineReader lines, I
 
     private static bool IsScheme(CurlUrl url, string scheme) => string.Equals(url.Scheme, scheme, StringComparison.OrdinalIgnoreCase);
 
-    private async Task<TransferResult> RunSessionAsync(IConnection connection, ITransferContext context)
+    private async Task<TransferResult> RunSessionAsync(IConnection connection, ITransferContext context, Stream standardInput)
     {
         WebSocketHandshakeResult handshake = await new WebSocketOpeningHandshake(randomSource)
             .PerformAsync(connection, AuthorityOf(context.Url), PathAndQueryOf(context.Url), context.CancellationToken)
@@ -83,7 +83,7 @@ internal sealed class WebSocketReplTransferHook(WebSocketReplLineReader lines, I
         try
         {
             outcome = await session
-                .RunAsync(lines, context.Output, handshake.AlreadyReceived, context.CancellationToken)
+                .RunAsync(linesOver(standardInput), context.Output, handshake.AlreadyReceived, context.CancellationToken)
                 .ConfigureAwait(false);
         }
         catch (IOException exception)

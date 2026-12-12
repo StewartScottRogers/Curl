@@ -65,6 +65,22 @@ public sealed class ManagedCurlEngine : ICurlEngine
     }
 
     /// <summary>
+    /// Creates the engine as <see cref="ManagedCurlEngine(Func{ProtocolHandlerServices, IEnumerable{IProtocolHandler}}, Func{EngineExtensionTransfer, EngineExtensionHooks})" /> does,
+    /// its handles' transfers writing Curl's own diagnostic log (<c>--log-level</c> and <c>--log-file</c>, ADR-0222) to
+    /// <paramref name="diagnosticLog" /> (ADR-1631): the same lines <c>Curl.Console</c> writes.
+    /// </summary>
+    /// <param name="extensionHandlers">Builds the extensions' handlers over the transfer's transports; <see langword="null" /> for curl's alone.</param>
+    /// <param name="extensionHooksFor">Gives the hooks a transfer's <see cref="EasyOptions.ExtensionOptions" /> activate; <see langword="null" /> for no hooks at all.</param>
+    /// <param name="diagnosticLog">The log every transfer writes to; <see langword="null" /> for none.</param>
+    public ManagedCurlEngine(
+        Func<ProtocolHandlerServices, IEnumerable<IProtocolHandler>>? extensionHandlers,
+        Func<EngineExtensionTransfer, EngineExtensionHooks>? extensionHooksFor,
+        IDiagnosticLog? diagnosticLog)
+        : this(TimeProvider.System, null, extensionHandlers: extensionHandlers, extensionHooksFor: extensionHooksFor, diagnosticLog: diagnosticLog)
+    {
+    }
+
+    /// <summary>
     /// Creates the engine on <paramref name="timeProvider" />, building each transfer's dispatcher
     /// with <paramref name="createDispatcher" />, or <see cref="CreateDispatcher" />'s production one.
     /// </summary>
@@ -127,6 +143,10 @@ public sealed class ManagedCurlEngine : ICurlEngine
     /// Gives the hooks a transfer's <see cref="EasyOptions.ExtensionOptions" /> activate (BL-5617, ADR-1625);
     /// <see langword="null" /> for none. Ignored when <paramref name="createDispatcher" /> is given.
     /// </param>
+    /// <param name="diagnosticLog">
+    /// Curl's own diagnostic log (<c>--log-level</c>, <c>--log-file</c>, ADR-0222): every handle's transfer context
+    /// carries it and the transports' authenticators and security contexts write to it (ADR-1631); <see langword="null" /> for none.
+    /// </param>
     internal ManagedCurlEngine(
         TimeProvider timeProvider,
         Func<EasyOptions, ManagedEngineSharedState, ICookieStore?, ProtocolDispatcher>? createDispatcher,
@@ -140,10 +160,12 @@ public sealed class ManagedCurlEngine : ICurlEngine
         Func<string>? createFormBoundary = null,
         Stream? standardError = null,
         Func<ProtocolHandlerServices, IEnumerable<IProtocolHandler>>? extensionHandlers = null,
-        Func<EngineExtensionTransfer, EngineExtensionHooks>? extensionHooksFor = null)
+        Func<EngineExtensionTransfer, EngineExtensionHooks>? extensionHooksFor = null,
+        IDiagnosticLog? diagnosticLog = null)
     {
-        shared = new ManagedEngineSharedState(timeProvider, easyErrorText ?? (_ => string.Empty), readEnvironmentVariable, dialing, signingClock, webSocketRandomSource, FirstTransferFtpPwdStop.When(stopsFirstFtpTransferBeforePwd), createFormBoundary, readEnvironmentVariable is not null && EngineComposition.LearnsHstsOverHttp(honoursHstsHttpVariable: true, readEnvironmentVariable));
-        handleHost = HandleHostOf(standardInput, readEnvironmentVariable, standardError);
+        shared = new ManagedEngineSharedState(timeProvider, easyErrorText ?? (_ => string.Empty), readEnvironmentVariable, dialing, signingClock, webSocketRandomSource, FirstTransferFtpPwdStop.When(stopsFirstFtpTransferBeforePwd), createFormBoundary, readEnvironmentVariable is not null && EngineComposition.LearnsHstsOverHttp(honoursHstsHttpVariable: true, readEnvironmentVariable), diagnosticLog);
+        EasyTransferHost host = HandleHostOf(standardInput, readEnvironmentVariable, standardError);
+        handleHost = diagnosticLog is null ? host : host with { DiagnosticLog = diagnosticLog };
         this.createDispatcher = createDispatcher is null
             ? (options, state, cookies, pushSink, rtspSession, webSocketPerformConnection) => CreateDispatcher(options, state, cookies, pushSink, rtspSession, webSocketPerformConnection, extensionHandlers, extensionHooksFor)
             : (options, state, cookies, _, _, _) => createDispatcher(options, state, cookies);
@@ -437,7 +459,7 @@ public sealed class ManagedCurlEngine : ICurlEngine
     {
         EngineToolOptions tool = new(Parallel: options.Http.PipeWait, ParallelImmediate: false, SslSessionsFile: null, MaxTime: options.Transfer.Timeout > TimeSpan.Zero ? options.Transfer.Timeout : null, TracesTransfer: options.Behaviour.Verbose);
         EngineExtensionHooks extensionHooks = hooks ?? EngineExtensionHooks.None;
-        return EngineComposition.CreateTransports(tool, options.Network, options.Tls, options.Http, options.Proxy, options.Authentication, shared.TimeProvider, shared.Connections, shared.TlsSessions, diagnosticLog: null, shared.DnsCache, easyErrorText: null, traces: null, resolver => ResolverStartDnsResolver.Over(HookedResolverOf(extensionHooks, resolver), options.Callbacks.ResolverStart), shared.Dialing, shared.SocketWait, extensionDatagramConnector: extensionHooks.DatagramConnectorOver, keptDohResolver: shared.DohResolver);
+        return EngineComposition.CreateTransports(tool, options.Network, options.Tls, options.Http, options.Proxy, options.Authentication, shared.TimeProvider, shared.Connections, shared.TlsSessions, diagnosticLog: shared.DiagnosticLog, shared.DnsCache, easyErrorText: null, traces: null, resolver => ResolverStartDnsResolver.Over(HookedResolverOf(extensionHooks, resolver), options.Callbacks.ResolverStart), shared.Dialing, shared.SocketWait, extensionDatagramConnector: extensionHooks.DatagramConnectorOver, keptDohResolver: shared.DohResolver);
     }
 
     /// <summary>The resolver a transfer's connectors look names up through: the resolver hook's over curl's, or curl's without one (ADR-1012).</summary>

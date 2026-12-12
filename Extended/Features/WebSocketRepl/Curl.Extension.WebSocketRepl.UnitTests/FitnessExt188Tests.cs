@@ -33,7 +33,7 @@ public sealed class FitnessExt188Tests
             Output = new MemoryStream(),
             CancellationToken = TestContext.CancellationToken,
         };
-        WebSocketReplTransferHook hook = new(new WebSocketReplLineReader(new StringReader(string.Empty)), new FixedRandomSource(Encoding.ASCII.GetBytes("the sample nonce")));
+        WebSocketReplTransferHook hook = new(_ => new WebSocketReplLineReader(new StringReader(string.Empty)), new FixedRandomSource(Encoding.ASCII.GetBytes("the sample nonce")));
 
         TransferResult result = await hook.ExecuteAsync(
             context, new TransferHookServices(new RecordingConnector(ConnectResult.Connected(connection)), new UnusedListener()),

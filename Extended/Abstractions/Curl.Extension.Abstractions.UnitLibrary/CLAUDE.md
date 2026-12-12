@@ -30,7 +30,7 @@ The contract for extensions that need more than a URL scheme (ADR-0999). Namespa
   other hooks get it: its JWK thumbprint and a proof for a `POST`. The hooking handler lends the first source among the
   hooks to the others as `TransferHookServices.DpopKeySource`, so a token one of them fetches is bound to the key
   (ADR-1367).
-- `Transfer/RequestHeadersSigner` signs a request a handler makes besides the transfer's own, such as a gRPC server
+- TransferHookServices.StandardInput is the transfer's standard input, the stream -d @- reads: the process's in the console,$nl  the curl tool's stdin in curl-mcp, empty in Curl.Api. A hook that reads typed input reads it and never Console (ADR-1633).$nl- `Transfer/RequestHeadersSigner` signs a request a handler makes besides the transfer's own, such as a gRPC server
   reflection request (ADR-1454). A hook puts one on the transfer with `context.WithRequestSigner(signer)` and the handler
   asks `context.SignedHeadersFor(method, url, headers)` (`TransferContextRequestSigning`), which finds it through every
   context that implements `IWrappingTransferContext`; a hook listed after `--dpop`'s that wraps a context implements it.

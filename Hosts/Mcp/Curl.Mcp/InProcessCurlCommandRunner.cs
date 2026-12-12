@@ -8,8 +8,15 @@ namespace Curl.Mcp;
 /// <see cref="TcpConnector" />: a <see cref="TcpDialer" /> with curl's default socket options, the
 /// <see cref="SystemDnsResolver" /> and a <see cref="UdpDatagramConnector" /> (ADR-0548, ADR-0575).
 /// </summary>
-internal sealed class InProcessCurlCommandRunner : ICurlCommandRunner
+/// <param name="tcpDialer">Opens every plaintext TCP connection the transfers make: the production dialer, or a test's.</param>
+internal sealed class InProcessCurlCommandRunner(ITcpDialer tcpDialer) : ICurlCommandRunner
 {
+    /// <summary>Creates the runner over curl's default socket options.</summary>
+    public InProcessCurlCommandRunner()
+        : this(new TcpDialer(new TcpSocketOptions()))
+    {
+    }
+
     /// <summary>
     /// Runs <paramref name="arguments" /> in-process and gives curl's exit code. Relative paths resolve
     /// against the process's current directory, which <see cref="CurlMcpHost" /> set to the root at
@@ -43,7 +50,7 @@ internal sealed class InProcessCurlCommandRunner : ICurlCommandRunner
             standardOutput,
             standardError,
             standardInput,
-            new TcpDialer(new TcpSocketOptions()),
+            tcpDialer,
             dnsResolver,
             new UdpDatagramConnector(dnsResolver, TimeProvider.System),
             usesHandBuiltNtlm: false);

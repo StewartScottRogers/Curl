@@ -30,6 +30,13 @@ public sealed class TransferHookServices(IConnector connector, IConnectionListen
     /// </summary>
     public bool HandlerRefusesAuthorization { get; init; }
 
+    /// <summary>
+    /// Gets the transfer's standard input, the stream <c>-d @-</c> and <c>-T -</c> read (ADR-1633): the process's standard
+    /// input in the console, the <c>curl</c> tool's <c>stdin</c> in curl-mcp, and an empty stream where the host has none
+    /// (<see cref="Stream.Null" />). A hook that reads typed input reads this, never <see cref="Console" />.
+    /// </summary>
+    public Stream StandardInput { get; init; } = Stream.Null;
+
     /// <summary>Gives these services for a transfer through <paramref name="handler" />, with the DPoP key source among <paramref name="hooks" />, the first when there are several.</summary>
     /// <param name="hooks">The transfer's hooks.</param>
     /// <param name="handler">The handler the hooks wrap.</param>
@@ -38,6 +45,6 @@ public sealed class TransferHookServices(IConnector connector, IConnectionListen
     {
         IDpopKeySource? source = hooks.OfType<IDpopKeySource>().FirstOrDefault();
         bool refuses = handler is IAuthorizationRefusingProtocolHandler;
-        return source is null && !refuses ? this : new(Connector, Listener) { DpopKeySource = source, HandlerRefusesAuthorization = refuses };
+        return source is null && !refuses ? this : new(Connector, Listener) { DpopKeySource = source, HandlerRefusesAuthorization = refuses, StandardInput = StandardInput };
     }
 }

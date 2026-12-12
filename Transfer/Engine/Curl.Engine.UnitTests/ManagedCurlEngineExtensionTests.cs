@@ -78,6 +78,60 @@ public sealed class ManagedCurlEngineExtensionTests
     }
 
     [TestMethod]
+    public async Task PerformAsync_WithADiagnosticLog_GivesItToTheHandlersTransferContext()
+    {
+        RecordingLog log = new();
+        LogWritingExtensionHandler handler = new();
+        await using ManagedCurlEngine engine = new(_ => [handler], null, log);
+        await using IEasyTransfer easy = engine.CreateEasy();
+        easy.Options = new EasyOptions { Network = new EasyNetworkOptions { Url = ExtensionUrl } };
+
+        CurlCode code = await easy.PerformAsync(CancellationToken.None);
+
+        Assert.AreEqual(CurlCode.Ok, code);
+        CollectionAssert.Contains(log.Lines, "extension: written by the handler");
+        Assert.AreSame(log, engine.Shared.DiagnosticLog);
+        Assert.AreSame(log, engine.Shared.WithOwnCaches().DiagnosticLog);
+    }
+
+    [TestMethod]
+    public async Task PerformAsync_WithoutADiagnosticLog_GivesTheHandlerNoLog()
+    {
+        LogWritingExtensionHandler handler = new();
+        await using ManagedCurlEngine engine = new(_ => [handler]);
+        await using IEasyTransfer easy = engine.CreateEasy();
+        easy.Options = new EasyOptions { Network = new EasyNetworkOptions { Url = ExtensionUrl } };
+
+        _ = await easy.PerformAsync(CancellationToken.None);
+
+        Assert.IsFalse(handler.LogWasEnabled);
+        Assert.IsNull(engine.Shared.DiagnosticLog);
+    }
+
+    private sealed class RecordingLog : IDiagnosticLog
+    {
+        public List<string> Lines { get; } = [];
+
+        public bool IsEnabled(DiagnosticLogLevel level) => true;
+
+        public void Write(DiagnosticLogLevel level, string component, string message) => Lines.Add(component + ": " + message);
+    }
+
+    private sealed class LogWritingExtensionHandler : IProtocolHandler
+    {
+        public bool LogWasEnabled { get; private set; }
+
+        public IReadOnlyCollection<string> SupportedSchemes { get; } = ["example-extension"];
+
+        public ValueTask<TransferResult> ExecuteAsync(ITransferContext context)
+        {
+            LogWasEnabled = context.DiagnosticLog.IsEnabled(DiagnosticLogLevel.Error);
+            context.DiagnosticLog.Write(DiagnosticLogLevel.Info, "extension", "written by the handler");
+            return ValueTask.FromResult(TransferResult.Success(0));
+        }
+    }
+
+    [TestMethod]
     public async Task PerformAsync_WithTransferHooksThatActivateNone_RunsTheHandlerUnwrapped()
     {
         ReachedExtensionHandler handler = new();

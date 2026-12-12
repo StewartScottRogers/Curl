@@ -14,7 +14,9 @@ namespace Curl.Extension.ResumableUpload.Transfer;
 /// non-seekable upload is copied first: into memory up to a limit, past it into a temporary file deleted when the
 /// transfer ends (ADR-1401). It ends with <see cref="CurlExitCode.ReadError" /> when the upload cannot be read and
 /// <see cref="CurlExitCode.WriteError" /> when the temporary file cannot be written. A seekable upload is sent from
-/// where it stands without a copy.
+/// where it stands without a copy; one that answers seekable but whose rewind to its start fails (a library caller's
+/// read callback whose seek callback cannot seek) is copied too, and one that cannot move back to the server's offset at a
+/// resumption ends with <see cref="CurlExitCode.SendFailRewind" /> (BL-6731, ADR-1632).
 /// <para />
 /// With <c>-L</c>, a redirect of the <c>OPTIONS</c> or creation request is curl's redirect follower's to follow, and the
 /// upload starts over at its target; a redirect that would not carry the upload there ends the transfer with an error

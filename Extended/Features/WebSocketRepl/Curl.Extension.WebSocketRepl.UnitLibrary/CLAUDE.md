@@ -13,7 +13,7 @@ The interactive WebSocket session extension behind `--ws-repl` (ADR-0999, ADR-10
   (`WebSocketReplOutcome`). `WebSocketReplLineReader` gives the lines to one session after another and keeps a
   line a session ended without sending (ADR-1492).
 - `Transfer/`: `WebSocketReplTransferHook` takes over a `ws://` or `wss://` transfer when `--ws-repl` is given
-  (ADR-1081): it connects through curl's connector, performs the handshake and runs the session on standard input
+  (ADR-1081): it connects through curl's connector, performs the handshake and runs the session on the transfer's standard input (TransferHookServices.StandardInput, ADR-1633, never Console)
   and the transfer's output. Any other scheme's transfer goes on unchanged.
 - `WebSocketReplExtension`: the `--ws-repl` option, the description and the hook activator that
   `Curl.Extension.Composition` registers.

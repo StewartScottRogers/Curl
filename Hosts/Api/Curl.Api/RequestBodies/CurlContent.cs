@@ -25,9 +25,10 @@ public abstract class CurlContent
 
     /// <summary>
     /// Content read from <paramref name="stream"/>, from its position when the request is sent, through
-    /// <c>CURLOPT_READFUNCTION</c>. A seekable stream is rewound to that position when the engine asks
-    /// (<c>CURLOPT_SEEKFUNCTION</c>), as a redirect or an authentication retry does; a non-seekable one
-    /// answers <see cref="Callbacks.SeekResult.CantSeek"/>. A read or seek that throws fails the transfer
+    /// <c>CURLOPT_READFUNCTION</c>. A seekable stream is moved when the engine asks (<c>CURLOPT_SEEKFUNCTION</c>):
+    /// back to that position, as a redirect or an authentication retry does, or to any offset after it, as the
+    /// <c>resumable-upload</c> extension does to resume from the server's offset (ADR-1632); a non-seekable one
+    /// answers <see cref="Callbacks.SeekResult.CantSeek"/>, so that extension copies it before sending. A read or seek that throws fails the transfer
     /// with <see cref="Codes.CurlCode.AbortedByCallback"/>. The stream is not disposed.
     /// </summary>
     /// <param name="stream">The readable stream to upload.</param>
