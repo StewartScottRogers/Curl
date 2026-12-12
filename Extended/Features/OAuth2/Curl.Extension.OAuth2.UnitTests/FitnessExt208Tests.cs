@@ -37,7 +37,6 @@ public sealed class FitnessExt208Tests
             0,
             null),
         null,
-        TextWriter.Null,
         count => new byte[count]);
 
     private static TransferContext Context() => new()

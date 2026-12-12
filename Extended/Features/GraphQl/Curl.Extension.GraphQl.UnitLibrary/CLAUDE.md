@@ -13,7 +13,7 @@ so AOT-safe).
   the transfer hook catalogue lists it. Its `ExecuteAsync` replaces an HTTP transfer's body with the JSON
   request `GraphQlRequestEncoding` writes, adds the `Accept` header unless `-H` gave one, runs curl's
   handler on a `GraphQlTransferContext` whose output is a `CopyingStream`, and lists the response's
-  errors (`GraphQlErrorListing`) on stderr. An unreadable file or variables that are not a JSON object
+  errors (`GraphQlErrorListing`) on `TransferHookServices.StandardError`, the run's stderr (ADR-1635). An unreadable file or variables that are not a JSON object
   fail with exit 26 before anything is sent.
 - `GraphQlIntrospectionQuery` holds the introspection query.
 

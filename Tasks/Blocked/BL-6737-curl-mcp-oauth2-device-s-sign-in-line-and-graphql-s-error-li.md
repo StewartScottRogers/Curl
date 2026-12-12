@@ -43,14 +43,22 @@ The report, verbatim:
 
 ## Acceptance criteria
 
-- [ ] Hooks receive the run's stderr writer through the extension contracts; OAuth2 and GraphQL use it, with unit tests asserting the lines reach a fake writer.
-- [ ] A Curl.Mcp unit test shows the `--oauth2-device` sign-in line in the `curl` tool's `standardError`.
-- [ ] No extension under `Extended/` references `Console.Error`, `Console.Out` or `Console.Write*` at run time (generated source text excepted, noted).
-- [ ] Changed libraries stay at 100% line and branch coverage, complexity <= 10.
+- [x] Hooks receive the run's stderr writer through the extension contracts; OAuth2 and GraphQL use it, with unit tests asserting the lines reach a fake writer.
+- [x] A Curl.Mcp unit test shows the `--oauth2-device` sign-in line in the `curl` tool's `standardError`.
+- [x] No extension under `Extended/` references `Console.Error`, `Console.Out` or `Console.Write*` at run time (generated source text excepted, noted).
+- [x] Changed libraries stay at 100% line and branch coverage, complexity <= 10.
 - [ ] After the fix reaches a green `master`, the next `v0.4.0-preview.N` is tagged and the surly session is told.
 
 ## Notes
 
+- ADR-1635: TransferHookServices.StandardError (TextWriter, default TextWriter.Null) beside StandardInput; CurlComposition builds one UTF-8 AutoFlush writer over the run's standardError stream on all three runner paths; OAuth2TransferHook and GraphQlTransferHook write to it; Curl.Api gives Null.
+- Tests: OAuth2 264 pass, GraphQl 19, Abstractions 183, Curl.Mcp 717 (new: device sign-in line in the tool's standardError), Curl.Console 3765, Curl.Api 1127, Conformance.Extended 1739; all green.
+- Gates: Measure-CodeQuality -Library OAuth2 + GraphQl: 0 failing members. Abstractions and Console measured from cobertura of their own UnitTests: changed members (TransferHookServices.ForHandler, CreateRunner x3, CreateNetworkTransferDispatch, CreateDialingTransferDispatch, CreateTransferDispatch, ExtensionTransferHooksOf, ExtensionHandlerHooksOf, HookStandardErrorOver) 100% line and branch; no branch added to any method (complexity unchanged, helper is 1). Curl.Mcp.UnitLibrary not changed.
+- Sweep: no Console.Error/Out/Write* left under Extended/ at run time (CodeGeneration's is generated source text).
+- Open: tagging criterion left unticked (needs green master).
+
 ## Log
 
 - 2026-12-11: Created.
+- 2026-12-11: Backlog -> Doing. Criteria at claim: 48ef419e 77159509 6e26ca98 cb14a239 2f292a9f.
+- 2026-12-11: Doing -> Blocked. waiting for the preview tag

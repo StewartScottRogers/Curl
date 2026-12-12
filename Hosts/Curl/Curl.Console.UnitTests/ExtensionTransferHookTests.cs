@@ -58,6 +58,17 @@ public sealed class ExtensionTransferHookTests
         Assert.AreEqual(0, exitCode, Encoding.UTF8.GetString(standardError.ToArray()));
         Assert.AreSame(standardInput, hook.Services?.StandardInput);
     }
+
+    // BL-6737 (ADR-1635): what the hook writes to its services' standard error reaches the run's standard error, as the sign-in line of --oauth2-device does.
+    [TestMethod]
+    public async Task RunAsync_ExtensionOptionGiven_LendsTheHookTheRunsStandardErrorToWriteTo()
+    {
+        int exitCode = await RunAsync("-sS", "--test-hook", "on", "http://127.0.0.1:20601/");
+        await hook.Services!.StandardError.WriteLineAsync("To sign in, open https://example.com/device and enter the code ABCD");
+
+        Assert.AreEqual(0, exitCode);
+        Assert.AreEqual("To sign in, open https://example.com/device and enter the code ABCD" + Environment.NewLine, Encoding.UTF8.GetString(standardError.ToArray()));
+    }
     [TestMethod]
     public async Task RunAsync_ExtensionOptionNotGiven_RunsNoTransferHook()
     {

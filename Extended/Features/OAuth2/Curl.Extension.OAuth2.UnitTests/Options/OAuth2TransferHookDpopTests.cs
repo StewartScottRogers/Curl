@@ -159,7 +159,6 @@ public sealed class OAuth2TransferHookDpopTests
             0,
             cacheDirectory),
         null,
-        TextWriter.Null,
         count => new byte[count]);
 
     private sealed class FakeSource(IDpopKey? key) : IDpopKeySource

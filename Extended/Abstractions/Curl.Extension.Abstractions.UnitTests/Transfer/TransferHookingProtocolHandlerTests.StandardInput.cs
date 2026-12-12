@@ -15,6 +15,30 @@ public sealed partial class TransferHookingProtocolHandlerTests
         Assert.AreSame(standardInput, hook.Services!.StandardInput);
     }
 
+    // BL-6737 (ADR-1635): the run's standard error reaches every hook the same way.
+    [TestMethod]
+    public async Task ExecuteAsync_WithAHookHoldingADpopKey_LendsTheStandardErrorToTheOtherHooks()
+    {
+        using StringWriter standardError = new();
+        TransferHookServices services = new(UnusedTransferHookServices.Create().Connector, UnusedTransferHookServices.Create().Listener) { StandardError = standardError };
+        TokenHook hook = new();
+
+        await new TransferHooks([hook, new KeyHoldingHook()], services).Around(new HeaderRecordingHandler()).ExecuteAsync(ContextWith(new MemoryStream(), null, null));
+
+        Assert.AreSame(standardError, hook.Services!.StandardError);
+    }
+
+    [TestMethod]
+    public async Task ExecuteAsync_WithoutAHostStandardError_LendsAWriterThatDiscards()
+    {
+        TransferHookServices services = UnusedTransferHookServices.Create();
+        TokenHook hook = new();
+
+        await new TransferHooks([hook], services).Around(new HeaderRecordingHandler()).ExecuteAsync(ContextWith(new MemoryStream(), null, null));
+
+        Assert.AreSame(TextWriter.Null, hook.Services!.StandardError);
+    }
+
     [TestMethod]
     public async Task ExecuteAsync_WithoutAHostStandardInput_LendsAnEmptyStream()
     {

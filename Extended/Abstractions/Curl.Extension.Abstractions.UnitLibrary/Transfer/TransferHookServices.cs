@@ -37,6 +37,13 @@ public sealed class TransferHookServices(IConnector connector, IConnectionListen
     /// </summary>
     public Stream StandardInput { get; init; } = Stream.Null;
 
+    /// <summary>
+    /// Gets where the transfer's hooks write what they tell the user, the run's standard error (ADR-1635): the process's in the
+    /// console, the <c>curl</c> tool's <c>standardError</c> in curl-mcp, and <see cref="TextWriter.Null" /> where the host has
+    /// none (<c>Curl.Api</c>). A hook that writes a notice, such as <c>--oauth2-device</c>'s sign-in line, writes it here and
+    /// never to <see cref="Console" />.
+    /// </summary>
+    public TextWriter StandardError { get; init; } = TextWriter.Null;
     /// <summary>Gives these services for a transfer through <paramref name="handler" />, with the DPoP key source among <paramref name="hooks" />, the first when there are several.</summary>
     /// <param name="hooks">The transfer's hooks.</param>
     /// <param name="handler">The handler the hooks wrap.</param>
@@ -45,6 +52,6 @@ public sealed class TransferHookServices(IConnector connector, IConnectionListen
     {
         IDpopKeySource? source = hooks.OfType<IDpopKeySource>().FirstOrDefault();
         bool refuses = handler is IAuthorizationRefusingProtocolHandler;
-        return source is null && !refuses ? this : new(Connector, Listener) { DpopKeySource = source, HandlerRefusesAuthorization = refuses, StandardInput = StandardInput };
+        return source is null && !refuses ? this : new(Connector, Listener) { DpopKeySource = source, HandlerRefusesAuthorization = refuses, StandardInput = StandardInput, StandardError = StandardError };
     }
 }

@@ -38,7 +38,6 @@ public sealed class OAuth2OptionsTests
     {
         var hook = (OAuth2TransferHook)OAuth2Options.ActivatedBy(
             Given(("oauth2-client-credentials", "https://server.example.com/token"), ("oauth2-client-id", "s6BhdRkqt3")),
-            TextWriter.Null,
             name => name == "CURL_HOME" ? "/home/user" : null,
             count => new byte[count])!;
 
