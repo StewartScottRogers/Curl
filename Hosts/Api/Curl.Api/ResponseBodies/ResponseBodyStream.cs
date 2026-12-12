@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using Curl.Api.Callbacks;
 using Curl.Api.Codes;
 using Curl.Api.EngineContracts;
@@ -72,6 +73,12 @@ internal sealed class ResponseBodyStream : Stream
 
     /// <summary>The <c>CURLOPT_WRITEFUNCTION</c> that fills the stream.</summary>
     public WriteCallback TakeBody => _buffer.Write;
+
+    /// <summary>
+    /// What the extensions' transfer hooks gave the write-out of this transfer (<see cref="Info.TransferInfo.ExtensionResults"/>),
+    /// copied from the handle just before the body ends; empty until then, and for a transfer that failed.
+    /// </summary>
+    public ConcurrentDictionary<string, string> ExtensionResults { get; } = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>
     /// Takes every handle the request body creates (a multipart body's MIME builder); each is
@@ -213,7 +220,9 @@ internal sealed class ResponseBodyStream : Stream
             {
                 using (_cancellation)
                 {
-                    _buffer.Complete(await _perform(_easy, _abort.Token).ConfigureAwait(false), _easy.ErrorText);
+                    CurlCode code = await _perform(_easy, _abort.Token).ConfigureAwait(false);
+                    KeepExtensionResults();
+                    _buffer.Complete(code, _easy.ErrorText);
                 }
             }
         }
@@ -221,6 +230,15 @@ internal sealed class ResponseBodyStream : Stream
         {
             _progress?.End();
             _owned.ForEach(handle => handle.Dispose());
+        }
+    }
+
+    /// <summary>Copies the finished transfer's extension results from the handle to <see cref="ExtensionResults"/>, before the body's end is announced.</summary>
+    private void KeepExtensionResults()
+    {
+        foreach (KeyValuePair<string, string> result in _easy.Info.ExtensionResults)
+        {
+            ExtensionResults[result.Key] = result.Value;
         }
     }
 

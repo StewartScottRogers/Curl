@@ -145,6 +145,43 @@ foreach (CurlRequest request in CurlRequest.FromHttpFile("api.http", environment
 }
 ```
 
+What an extension's hooks produce comes back two ways, the ways the `curl` tool shows it (ADR-1631). Their `-v` info lines reach
+`CurlRequest.Debug` as `CurlInfoType.Text` pieces - the text without the `* ` the tool prefixes, as libcurl's debug
+callback gives every info line - and the values they offer `-w` appear in `CurlResponse.ExtensionResults`, by variable
+name, complete once the body has been read to its end. `--structured-fields` gives `structured_fields` and
+`structured_field.<name>`; any other extension that offers write-out values appears the same way, and
+`TransferInfo.ExtensionResults` holds the same map.
+
+```csharp
+CurlRequest request = new(HttpMethod.Get, "https://example.com/")
+{
+    ExtensionOptions = [new("structured-fields", null)],
+    Debug = (type, data) =>
+    {
+        if (type == CurlInfoType.Text)
+        {
+            Console.Write(Encoding.UTF8.GetString(data)); // Structured field Priority: Dictionary of 2: u=Integer 1; i=Boolean true
+        }
+
+        return 0;
+    },
+};
+CurlResponse response = await client.SendAsync(request, cancellationToken);
+await response.Body.CopyToAsync(Stream.Null, cancellationToken);
+string? priority = response.ExtensionResults.GetValueOrDefault("structured_field.priority");
+```
+
+Curl's own diagnostic log - `--log-level` and `--log-file`, not `-v` - is set on the client (ADR-1631):
+`CurlClientOptions.LogLevel` (a `CurlLogLevel`) and `LogFile`. `CurlClient.Create` writes the lines the tool
+writes, `[<UTC time>] [<level>] [<component>] <message>`, to the file (created or truncated, UTF-8 without a byte
+order mark) or to standard error, `Info` when only a file is named, nothing at `None`, and closes the file with the
+client. A file that cannot be opened is not an error, as on the command line: the client logs nothing and
+`CurlClient.LogFileOpenFailed` is `true`.
+
+```csharp
+await using CurlClient client = CurlClient.Create(new CurlClientOptions { LogLevel = CurlLogLevel.Verbose, LogFile = "curl.log" });
+```
+
 <!-- sample: options -->
 ```csharp
 CurlRequest request = new(HttpMethod.Get, "https://example.com/redirected")
@@ -395,7 +432,8 @@ format. Give clients one `CurlStores` through `CurlClientOptions.Stores` to shar
 | Type | What it does |
 | --- | --- |
 | `CurlClient` | Sends requests, opens WebSockets, owns the stores and the shared multi handle. |
-| `CurlClientOptions` | The defaults for every transfer of a client. |
+| `CurlClientOptions` | The defaults for every transfer of a client, and its diagnostic log (`LogLevel`, `LogFile`). |
+| `CurlLogLevel` | none, error, warning, info or verbose: the `--log-level` of the client's diagnostic log. |
 | `CurlRequest` | One request: method, URL, headers, body, option groups and progress sink. |
 | `CurlResponse` | Status, version, headers, trailers, transfer info and the streamed body. |
 | `CurlContent` | A request body: bytes, a stream or multipart. |

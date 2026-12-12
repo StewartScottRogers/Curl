@@ -98,6 +98,15 @@ public sealed class TransferInfoFromReportTests
             Of(new TransferReport { ResponseCode = 200, ResponseHeaders = [new("Retry-After", "5"), new("retry-after", " 120")] }).RetryAfter);
 
     [TestMethod]
+    public void Of_ReportWithExtensionWriteOutValues_GivesThemAsTheExtensionResults() =>
+        Assert.AreEqual(
+            "u=Integer 1",
+            Of(new TransferReport { ExtensionWriteOutValues = new Dictionary<string, string> { ["structured_field.priority"] = "u=Integer 1" } }).ExtensionResults["structured_field.priority"]);
+
+    [TestMethod]
+    public void Of_ReportWithoutExtensionWriteOutValues_GivesNoExtensionResults() => Assert.AreEqual(0, Full.ExtensionResults.Count);
+
+    [TestMethod]
     public void Of_ResponseWithoutRetryAfter_AnswersZero() => Assert.AreEqual(TimeSpan.Zero, Full.RetryAfter);
 
     [TestMethod]

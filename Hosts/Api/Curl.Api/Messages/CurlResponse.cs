@@ -42,6 +42,19 @@ public sealed record CurlResponse
     public TransferInfo Info { get; init; } = new();
 
     /// <summary>
+    /// What the extensions' transfer hooks gave the write-out of this transfer, each value by its variable name as
+    /// <c>curl -w '%{name}'</c> prints it (ADR-1631): <c>--structured-fields</c> gives <c>structured_fields</c> and
+    /// <c>structured_field.&lt;name&gt;</c>, and any other extension that offers write-out values appears here the same
+    /// way. Names are matched ignoring case. Empty until the transfer ends, so it is complete once <see cref="Body"/> has
+    /// been read to its end (<see cref="Info"/> holds the same values only when the transfer had ended by the time
+    /// <see cref="CurlClient.SendAsync"/> returned).
+    /// </summary>
+    /// <example><code>CurlResponse response = await client.SendAsync(new CurlRequest(HttpMethod.Get, url) { ExtensionOptions = [new("structured-fields", null)] }, token);
+    /// await response.Body.CopyToAsync(Stream.Null, token);
+    /// string? cacheStatus = response.ExtensionResults.GetValueOrDefault("structured_field.cache-status");</code></example>
+    public IReadOnlyDictionary<string, string> ExtensionResults { get; init; } = System.Collections.ObjectModel.ReadOnlyDictionary<string, string>.Empty;
+
+    /// <summary>
     /// The response body, read asynchronously as the transfer delivers it (ADR-0635). Disposing it
     /// before its end aborts the transfer; a failure after the body started is thrown by its
     /// <c>ReadAsync</c> as a <see cref="Errors.CurlException"/>. <see cref="Stream.Null"/> by default.

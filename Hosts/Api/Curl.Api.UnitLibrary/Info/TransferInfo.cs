@@ -375,4 +375,12 @@ public sealed record TransferInfo
     /// <c>internals</c> half is always <see langword="null"/>.
     /// </summary>
     public long TlsSslBackend { get; init; } = TlsBuildAnswers.Current.SslBackend;
+
+    /// <summary>
+    /// What the extensions' transfer hooks gave the write-out (<c>-w</c>) of this transfer (ADR-1631): each value by its
+    /// variable name, as <c>curl -w '%{name}'</c> prints it, for example <c>structured_fields</c> and
+    /// <c>structured_field.priority</c> of <c>--structured-fields</c>. Default empty: no hook set an option, or none
+    /// gave a value; it is final when the transfer has ended.
+    /// </summary>
+    public IReadOnlyDictionary<string, string> ExtensionResults { get; init; } = System.Collections.ObjectModel.ReadOnlyDictionary<string, string>.Empty;
 }

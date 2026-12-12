@@ -28,7 +28,12 @@ public sealed partial class CurlClient
     public static CurlClient Create(CurlClientOptions options)
     {
         ArgumentNullException.ThrowIfNull(options);
-        return Create(options, Environment.GetEnvironmentVariable, ExtendedProtocolHandlers.Create, ExtensionHookActivation.Registered);
+        return Create(
+            options,
+            Environment.GetEnvironmentVariable,
+            ExtendedProtocolHandlers.Create,
+            ExtensionHookActivation.Registered,
+            ClientDiagnosticLog.Open(options.LogLevel, options.LogFile, TimeProvider.System, static () => System.Console.Error));
     }
 
     /// <summary>
@@ -43,26 +48,30 @@ public sealed partial class CurlClient
     /// Activates the extensions' hooks for a transfer's extension options; the client uses its
     /// <see cref="ExtensionHookActivation.ForOneClient"/>, so one <c>--ratelimit-pace</c> hook paces all its requests (ADR-1629).
     /// </param>
+    /// <param name="diagnosticLog">The client's diagnostic log (ADR-1631), which the client closes with itself; <see langword="null"/> for none.</param>
     /// <returns>The new client.</returns>
     internal static CurlClient Create(
         CurlClientOptions options,
         Func<string, string?> readEnvironmentVariable,
         Func<ProtocolHandlerServices, IEnumerable<IProtocolHandler>> extensionHandlers,
-        ExtensionHookActivation hooks) =>
+        ExtensionHookActivation hooks,
+        ClientDiagnosticLog? diagnosticLog = null) =>
         ExtendedProtocolHandlers.For(readEnvironmentVariable) is null
-            ? new(new ManagedCurlEngine(null), options, ownsEngine: true)
-            : CreateWithExtensions(options, readEnvironmentVariable, extensionHandlers, hooks.ForOneClient());
+            ? new(new ManagedCurlEngine(null, null, diagnosticLog?.Log), options, ownsEngine: true) { DiagnosticLog = diagnosticLog }
+            : CreateWithExtensions(options, readEnvironmentVariable, extensionHandlers, hooks.ForOneClient(), diagnosticLog);
 
     private static CurlClient CreateWithExtensions(
         CurlClientOptions options,
         Func<string, string?> readEnvironmentVariable,
         Func<ProtocolHandlerServices, IEnumerable<IProtocolHandler>> extensionHandlers,
-        ExtensionHookActivation clientHooks) =>
-        new(new ManagedCurlEngine(extensionHandlers, clientHooks.HooksFor), options, ownsEngine: true)
+        ExtensionHookActivation clientHooks,
+        ClientDiagnosticLog? diagnosticLog) =>
+        new(new ManagedCurlEngine(extensionHandlers, clientHooks.HooksFor, diagnosticLog?.Log), options, ownsEngine: true)
         {
             AcceptsExtensionOptions = true,
             ExtensionOptionReader = RequestExtensionOptionReader.For(readEnvironmentVariable),
             ExtensionHooks = clientHooks,
+            DiagnosticLog = diagnosticLog,
         };
 
     /// <summary>The engine every transfer runs on.</summary>

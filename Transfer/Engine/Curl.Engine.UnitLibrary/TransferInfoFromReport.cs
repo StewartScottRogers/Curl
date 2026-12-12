@@ -40,6 +40,7 @@ internal static partial class TransferInfoFromReport
         {
             RetryAfter = RetryAfterOf(report, timeProvider),
             CertInfo = CertInfoOf(report, certificateInfoRequested, tlsBackend),
+            ExtensionResults = report.ExtensionWriteOutValues,
         };
     }
 
