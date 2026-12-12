@@ -8,7 +8,7 @@ depends-on: []
 touches: [Extended/Features/WebSocketRepl, Extended/Abstractions/Curl.Extension.Abstractions.UnitLibrary/Transfer/TransferHookServices.cs, Extended/Abstractions/Curl.Extension.Abstractions.UnitTests, Hosts/Curl/Curl.Console/CurlComposition.cs, Hosts/Curl/Curl.Console.UnitTests, Hosts/Mcp/Curl.Mcp.UnitTests, Documentation/Planning/Decisions]
 requirement: none
 created: 2026-12-11
-completed:
+completed: 2026-12-11
 ---
 # BL-6735 — curl-mcp: --ws-repl (and any extension) reads the curl tool's stdin, not the MCP host's standard input
 
@@ -56,7 +56,7 @@ The report, verbatim:
 - [x] A Curl.Mcp unit test shows the `curl` tool's `stdin` reaching `--ws-repl` (`hello` echoed, exit 0).
 - [x] No extension under `Extended/` reads `Console.OpenStandardInput`/`Console.In` directly (or writes `Console.Out` where the tool captures output); each found is routed the same way, or the task Notes say why it is safe.
 - [x] Changed libraries stay at 100% line and branch coverage, complexity <= 10.
-- [ ] After the fix reaches a green `master`, the next `v0.4.0-preview.N` is tagged and the surly session is told.
+- [x] After the fix reaches a green `master`, the next `v0.4.0-preview.N` is tagged and the surly session is told.
 
 ## Notes
 
@@ -82,9 +82,13 @@ complexity 8 or less. Curl.Console (Measure-CodeQuality -Library Curl.Console): 
 
 Left open: the tagging criterion (after the fix reaches a green `master`, tag the next `v0.4.0-preview.N`, tell the surly session).
 
+Tagged v0.4.0-preview.20 at master 702468ac14 on 2026-12-11; release run 48937235576 pushed the 16 packages to nuget.org; the surly session was told.
+
 ## Log
 
 - 2026-12-11: Created.
 - 2026-12-11: Backlog -> Doing. Criteria at claim: d4765ce9 71f7f163 db81aa8b cb14a239 2f292a9f.
 - 2026-12-11: Claimed and fixed in an in-session lane (ADR-1633); blocked waiting for the preview tag.
 - 2026-12-11: Doing -> Blocked. waiting for the preview tag
+- 2026-12-11: Blocked -> Doing. Criteria at claim: d4765ce9 71f7f163 db81aa8b cb14a239 2f292a9f.
+- 2026-12-11: Doing -> Done. v0.4.0-preview.20 released; surly told

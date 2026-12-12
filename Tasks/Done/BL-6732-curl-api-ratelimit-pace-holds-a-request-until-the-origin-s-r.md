@@ -8,7 +8,7 @@ depends-on: []
 touches: [Hosts/Api/Curl.Api/Composition/ExtensionHookActivation.cs, Hosts/Api/Curl.Api/Composition/CurlClient.Create.cs, Hosts/Api/Curl.Api/README.md, Hosts/Api/Curl.Api/Messages/CurlRequest.cs, Hosts/Api/Curl.Api.UnitTests/Composition/CurlClientRateLimitPaceTests.cs, Extended/Features/RateLimit/Curl.Extension.RateLimit.UnitLibrary/RateLimitExtension.cs, Extended/Features/RateLimit/Curl.Extension.RateLimit.UnitTests/RateLimitExtensionTests.cs, Documentation/Planning/Decisions]
 requirement: none
 created: 2026-12-11
-completed:
+completed: 2026-12-11
 ---
 # BL-6732 — Curl.Api: ratelimit-pace holds a request until the origin's rate-limit window resets, as the console does
 
@@ -34,12 +34,16 @@ The report's section, verbatim:
 - [x] Behaviour, refusals and exit codes match the console; any design choice is recorded in an ADR.
 - [x] Curl.Api's XML docs and README describe the change with one example; `--ai-help` is unchanged unless a command-line option changed.
 - [x] Curl.Api stays at 100% line and branch coverage, complexity <= 10.
-- [ ] After the fix reaches a green `master`, the next `v0.4.0-preview.N` is tagged and the surly session is told.
+- [x] After the fix reaches a green `master`, the next `v0.4.0-preview.N` is tagged and the surly session is told.
 
 ## Notes
+
+Tagged v0.4.0-preview.20 at master 702468ac14 on 2026-12-11; release run 48937235576 pushed the 16 packages to nuget.org; the surly session was told.
 
 ## Log
 
 - 2026-12-11: Created.
 - 2026-12-11: Backlog -> Doing. Criteria at claim: 99cb23b8 6a3d53d6 5433d2d1 a921fbe8 2f292a9f.
 - 2026-12-11: Doing -> Blocked. waiting for the preview tag
+- 2026-12-11: Blocked -> Doing. Criteria at claim: 99cb23b8 6a3d53d6 5433d2d1 a921fbe8 2f292a9f.
+- 2026-12-11: Doing -> Done. v0.4.0-preview.20 released; surly told
