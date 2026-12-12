@@ -36,7 +36,7 @@ The report's section, verbatim:
 
 ## Notes
 
-2026-12-11: CurlRequest.FromOpenApi(descriptionPath, operationId, server, parameters) returns one request; CurlRequest.FromHttpFile(path, environment) returns a list. Both run ArgumentExpansion over the registered expanders and CommandLineParser, then map each --next group (ADR-1629). Refusals are CurlException with the console exit code and text. 19 new tests pass; Curl.Api.UnitTests 1102 pass; Curl.Console.UnitTests 3763 pass; Conformance.Extended 1739 pass. Measure-CodeQuality Curl.Api: line 100, branch 100, 0 failing, worst CRAP 10; new methods complexity <= 4. Open: tag criterion.
+2026-12-11: CurlRequest.FromOpenApi(descriptionPath, operationId, server, parameters) returns one request; CurlRequest.FromHttpFile(path, environment) returns a list. Both run ArgumentExpansion over the registered expanders and CommandLineParser, then map each --next group (ADR-1630). Refusals are CurlException with the console exit code and text. 19 new tests pass; Curl.Api.UnitTests 1102 pass; Curl.Console.UnitTests 3763 pass; Conformance.Extended 1739 pass. Measure-CodeQuality Curl.Api: line 100, branch 100, 0 failing, worst CRAP 10; new methods complexity <= 4. Open: tag criterion.
 
 ## Log
 
