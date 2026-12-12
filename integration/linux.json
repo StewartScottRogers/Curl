@@ -1,0 +1,14 @@
+{
+  "platform": "Linux",
+  "commit": "03117ba8505229ea316931499a5163b289c13672",
+  "runUrl": "https://github.com/StewartScottRogers/Curl/actions/runs/48960051610",
+  "measuredAt": "2026-12-12T10:20:46Z",
+  "resultFiles": 248,
+  "projects": 10,
+  "passed": 100,
+  "failed": 1,
+  "notRun": 22,
+  "failedTests": [
+    "curl.networking.integrationtests: DialAsync_ToAPortNothingListensOn_ThrowsNamingTheEphemeralLocalPort"
+  ]
+}

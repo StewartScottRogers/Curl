@@ -1,0 +1,15 @@
+{
+  "platform": "Windows",
+  "commit": "2ba3a92bb14c1b83d71f5e3c9f672b6436d0e838",
+  "runUrl": "https://github.com/StewartScottRogers/Curl/actions/runs/48954044231",
+  "measuredAt": "2026-12-12T09:35:01Z",
+  "resultFiles": 248,
+  "projects": 10,
+  "passed": 105,
+  "failed": 2,
+  "notRun": 17,
+  "failedTests": [
+    "curl.extended.protocol.mcpclient.integrationtests: [Curl.Extended.Protocol.McpClient.Stdio.McpServerProcessStarterIntegrationTests ClassCleanup]",
+    "curl.networking.integrationtests: AuthenticateAsClientAsync_WhenTheServerSendsAnIntermediate_ReportsItAfterTheServersCertificate"
+  ]
+}
