@@ -251,7 +251,7 @@ await (await client.SendAsync(large, cancellationToken)).Body.DisposeAsync();
 A stream body is read through `CURLOPT_READFUNCTION` and moved through `CURLOPT_SEEKFUNCTION`, to any offset when
 the stream can seek. So the `resumable-upload` extension resumes a broken upload from the server's offset (a `HEAD`,
 then a `PATCH` from there) for a `byte[]`, a seekable stream and a file, as the `curl` tool does. A stream that cannot
-seek is copied first, in memory up to a limit and in a temporary file past it, as the tool copies stdin (ADR-1629).
+seek is copied first, in memory up to a limit and in a temporary file past it, as the tool copies stdin (ADR-1631).
 
 ```csharp
 CurlRequest resumable = new(HttpMethod.Put, "https://example.com/tus/report.txt")

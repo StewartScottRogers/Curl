@@ -1,4 +1,4 @@
-# ADR-1629: A seek callback moves an upload back to any offset, so Curl.Api resumes a resumable upload
+# ADR-1631: A seek callback moves an upload back to any offset, so Curl.Api resumes a resumable upload
 
 - Status: Accepted
 - Date: 2026-12-11
