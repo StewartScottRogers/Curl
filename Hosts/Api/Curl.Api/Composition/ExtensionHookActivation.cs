@@ -10,6 +10,7 @@ using Curl.Extension.Abstractions.Connection;
 using Curl.Extension.Abstractions.Resolution;
 using Curl.Extension.Abstractions.Transfer;
 using Curl.Extension.Composition;
+using Curl.Extension.RateLimit;
 
 namespace Curl.Api;
 
@@ -37,6 +38,25 @@ internal sealed class ExtensionHookActivation(
         ExtensionConnectionHookCatalogue.Entries,
         ExtensionResolverHookCatalogue.Entries,
         ExtensionCertificateCheckHookCatalogue.Entries);
+
+    /// <summary>
+    /// The activation one <see cref="CurlClient"/>'s transfers share (ADR-1629): this one, with the registered
+    /// <c>--ratelimit-pace</c> activator, which gives each transfer its own hook, replaced by one that gives every
+    /// transfer of the client the same hook. The console's option group shares that hook across its transfers; a
+    /// client's requests are each their own option group, so without this the hold a response records would die with
+    /// its request and the next request to the same origin would be sent into the used-up quota.
+    /// </summary>
+    /// <returns>The client's activation.</returns>
+    internal ExtensionHookActivation ForOneClient()
+    {
+        Func<ExtensionOptionValues, ITransferHook?> perTransferPace = RateLimitExtension.HookFor;
+        Func<ExtensionOptionValues, ITransferHook?> perClientPace = RateLimitExtension.SharedHookActivator();
+        return new(
+            [.. transferActivators.Select(activator => activator.Equals(perTransferPace) ? perClientPace : activator)],
+            connectionActivators,
+            resolverActivators,
+            certificateCheckActivators);
+    }
 
     /// <summary>The hooks the engine puts <paramref name="transfer"/> through, the transfer hooks lent its connector and listener (ADR-1039).</summary>
     /// <param name="transfer">The transfer.</param>

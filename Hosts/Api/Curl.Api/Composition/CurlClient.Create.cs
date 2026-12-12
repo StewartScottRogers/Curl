@@ -39,7 +39,10 @@ public sealed partial class CurlClient
     /// <param name="options">The defaults applied to every easy handle the client creates.</param>
     /// <param name="readEnvironmentVariable">Reads <c>CURL_EXTENSIONS</c>.</param>
     /// <param name="extensionHandlers">Builds the extensions' handlers.</param>
-    /// <param name="hooks">Activates the extensions' hooks for a transfer's extension options.</param>
+    /// <param name="hooks">
+    /// Activates the extensions' hooks for a transfer's extension options; the client uses its
+    /// <see cref="ExtensionHookActivation.ForOneClient"/>, so one <c>--ratelimit-pace</c> hook paces all its requests (ADR-1629).
+    /// </param>
     /// <returns>The new client.</returns>
     internal static CurlClient Create(
         CurlClientOptions options,
@@ -48,12 +51,19 @@ public sealed partial class CurlClient
         ExtensionHookActivation hooks) =>
         ExtendedProtocolHandlers.For(readEnvironmentVariable) is null
             ? new(new ManagedCurlEngine(null), options, ownsEngine: true)
-            : new(new ManagedCurlEngine(extensionHandlers, hooks.HooksFor), options, ownsEngine: true)
-            {
-                AcceptsExtensionOptions = true,
-                ExtensionOptionReader = RequestExtensionOptionReader.For(readEnvironmentVariable),
-                ExtensionHooks = hooks,
-            };
+            : CreateWithExtensions(options, readEnvironmentVariable, extensionHandlers, hooks.ForOneClient());
+
+    private static CurlClient CreateWithExtensions(
+        CurlClientOptions options,
+        Func<string, string?> readEnvironmentVariable,
+        Func<ProtocolHandlerServices, IEnumerable<IProtocolHandler>> extensionHandlers,
+        ExtensionHookActivation clientHooks) =>
+        new(new ManagedCurlEngine(extensionHandlers, clientHooks.HooksFor), options, ownsEngine: true)
+        {
+            AcceptsExtensionOptions = true,
+            ExtensionOptionReader = RequestExtensionOptionReader.For(readEnvironmentVariable),
+            ExtensionHooks = clientHooks,
+        };
 
     /// <summary>The engine every transfer runs on.</summary>
     internal ICurlEngine Engine => _engine;

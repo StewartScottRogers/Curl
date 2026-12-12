@@ -30,9 +30,25 @@ public static class RateLimitExtension
     /// <summary>Gives the extension's transfer hook when the option group gave <c>--ratelimit-pace</c>.</summary>
     /// <param name="values">The option group's extension options.</param>
     /// <returns>The hook, shared by the group's transfers, or <see langword="null" /> when <c>--ratelimit-pace</c> was not given.</returns>
-    public static ITransferHook? HookFor(ExtensionOptionValues values)
+    public static ITransferHook? HookFor(ExtensionOptionValues values) =>
+        IsGiven(values) ? new RateLimitTransferHook() : null;
+
+    /// <summary>
+    /// Gives an activator that hands every transfer it activates one and the same hook, so the holds a response records
+    /// reach every later transfer the activator serves. A host whose option groups are each one transfer keeps one such
+    /// activator for as long as the transfers should pace together: <c>Curl.Api</c>'s <c>CurlClient</c> keeps one per
+    /// client, in place of <see cref="HookFor" />, so its requests pace as one command line's transfers do (ADR-1629).
+    /// </summary>
+    /// <returns>The activator: the shared hook when <c>--ratelimit-pace</c> was given, otherwise <see langword="null" />.</returns>
+    public static Func<ExtensionOptionValues, ITransferHook?> SharedHookActivator()
+    {
+        RateLimitTransferHook shared = new();
+        return values => IsGiven(values) ? shared : null;
+    }
+
+    private static bool IsGiven(ExtensionOptionValues values)
     {
         ArgumentNullException.ThrowIfNull(values);
-        return values.IsGiven(Option) ? new RateLimitTransferHook() : null;
+        return values.IsGiven(Option);
     }
 }

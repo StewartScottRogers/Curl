@@ -21,6 +21,33 @@ public sealed class RateLimitExtensionTests
     }
 
     [TestMethod]
+    public void HookFor_EachCall_GivesItsOwnHook()
+    {
+        Assert.AreNotSame(RateLimitExtension.HookFor(Given()), RateLimitExtension.HookFor(Given()));
+    }
+
+    [TestMethod]
+    public void SharedHookActivator_TheOptionGiven_GivesOneHookToEveryTransfer()
+    {
+        Func<ExtensionOptionValues, ITransferHook?> activator = RateLimitExtension.SharedHookActivator();
+
+        ITransferHook? first = activator(Given());
+
+        Assert.IsInstanceOfType<RateLimitTransferHook>(first);
+        Assert.AreSame(first, activator(Given()));
+        Assert.AreNotSame(first, RateLimitExtension.SharedHookActivator()(Given()));
+    }
+
+    [TestMethod]
+    public void SharedHookActivator_TheOptionNotGiven_GivesNone()
+    {
+        Func<ExtensionOptionValues, ITransferHook?> activator = RateLimitExtension.SharedHookActivator();
+
+        Assert.IsNull(activator(ExtensionOptionValues.None));
+        Assert.ThrowsExactly<ArgumentNullException>(() => activator(null!));
+    }
+
+    [TestMethod]
     public void Composition_RegistersTheOptionOnlyWhileExtensionsAreOn()
     {
         Assert.Contains(RateLimitExtension.Option, ExtensionCommandLineOptions.For(_ => null, _ => false));

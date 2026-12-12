@@ -115,6 +115,22 @@ CurlRequest request = new(HttpMethod.Post, "https://example.com/graphql")
 CurlResponse response = await client.SendAsync(request, cancellationToken);
 ```
 
+`ratelimit-pace` paces the client, not the one request (ADR-1629): one client's requests share one pace, as one
+command line's transfers do, so when an origin's `RateLimit` field says its quota is used up (`r=0`), every later
+request with `ratelimit-pace` to that origin on the same `CurlClient` waits in `SendAsync` until the quota resets
+(`t`, else the `RateLimit-Policy` window `w`). Another client keeps its own pace.
+
+```csharp
+foreach (string item in items)
+{
+    // Against "RateLimit-Policy: "default";q=2;w=3", the third request waits for the window instead of getting 429.
+    CurlResponse paced = await client.SendAsync(
+        new CurlRequest(HttpMethod.Get, "https://api.example.com/items/" + item) { ExtensionOptions = [new("ratelimit-pace", null)] },
+        cancellationToken);
+    await paced.Body.DisposeAsync();
+}
+```
+
 <!-- sample: options -->
 ```csharp
 CurlRequest request = new(HttpMethod.Get, "https://example.com/redirected")
