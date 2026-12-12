@@ -131,6 +131,20 @@ foreach (string item in items)
 }
 ```
 
+`--openapi` and `--http-file` rewrite the command line, so a request cannot carry them (ADR-1625). Two factory
+members run the console's own expanders and parser instead and return the requests the console would send
+(ADR-1630): `CurlRequest.FromOpenApi(descriptionPath, operationId, server, parameters)` for one operation of an
+OpenAPI description, and `CurlRequest.FromHttpFile(path, environment)` for every request in a `.http` file, in file
+order. The console's refusals are `CurlException`s with its exit code and its text after `curl: `.
+
+```csharp
+CurlRequest pet = CurlRequest.FromOpenApi("petstore.json", "getPet", parameters: [new("petId", "7")]);
+foreach (CurlRequest request in CurlRequest.FromHttpFile("api.http", environment: "dev"))
+{
+    CurlResponse response = await client.SendAsync(request, cancellationToken);
+}
+```
+
 <!-- sample: options -->
 ```csharp
 CurlRequest request = new(HttpMethod.Get, "https://example.com/redirected")
