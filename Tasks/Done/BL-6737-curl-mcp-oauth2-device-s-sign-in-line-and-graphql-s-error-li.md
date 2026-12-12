@@ -8,7 +8,7 @@ depends-on: []
 touches: [Extended/Features/OAuth2/Curl.Extension.OAuth2.UnitLibrary/Options/OAuth2Options.cs, Extended/Features/GraphQl/Curl.Extension.GraphQl.UnitLibrary/GraphQlTransferHook.cs]
 requirement: none
 created: 2026-12-11
-completed:
+completed: 2026-12-12
 ---
 # BL-6737 — curl-mcp: --oauth2-device's sign-in line and GraphQL's error lines go to the run's stderr writer, not Console.Error
 
@@ -47,7 +47,7 @@ The report, verbatim:
 - [x] A Curl.Mcp unit test shows the `--oauth2-device` sign-in line in the `curl` tool's `standardError`.
 - [x] No extension under `Extended/` references `Console.Error`, `Console.Out` or `Console.Write*` at run time (generated source text excepted, noted).
 - [x] Changed libraries stay at 100% line and branch coverage, complexity <= 10.
-- [ ] After the fix reaches a green `master`, the next `v0.4.0-preview.N` is tagged and the surly session is told.
+- [x] After the fix reaches a green `master`, the next `v0.4.0-preview.N` is tagged and the surly session is told.
 
 ## Notes
 
@@ -57,8 +57,12 @@ The report, verbatim:
 - Sweep: no Console.Error/Out/Write* left under Extended/ at run time (CodeGeneration's is generated source text).
 - Open: tagging criterion left unticked (needs green master).
 
+Tagged v0.4.0-preview.21 at master b443eae8f0 on 2026-12-12; release run 48946383195 pushed the 16 packages to nuget.org; the surly session was told.
+
 ## Log
 
 - 2026-12-11: Created.
 - 2026-12-11: Backlog -> Doing. Criteria at claim: 48ef419e 77159509 6e26ca98 cb14a239 2f292a9f.
 - 2026-12-11: Doing -> Blocked. waiting for the preview tag
+- 2026-12-12: Blocked -> Doing. Criteria at claim: 48ef419e 77159509 6e26ca98 cb14a239 2f292a9f.
+- 2026-12-12: Doing -> Done. v0.4.0-preview.21 released; surly told
