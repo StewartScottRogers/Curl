@@ -307,6 +307,26 @@ public sealed class CallbackReadStreamTests
     }
 
     [TestMethod]
+    public void Position_BackToZeroWithAnIoctlCallback_RestartsTheReadThroughIt()
+    {
+        List<IoctlCommand> commands = [];
+        using IoctlRewoundCallbackReadStream stream = new(buffer => buffer.Length, command =>
+        {
+            commands.Add(command);
+            return IoctlResult.Ok;
+        })
+        {
+            DeclaredLength = 3,
+        };
+        _ = stream.Read(new byte[8], 0, 8);
+
+        stream.Position = 0;
+
+        CollectionAssert.AreEqual(new[] { IoctlCommand.RestartRead }, commands);
+        Assert.AreEqual(0, stream.Position);
+    }
+
+    [TestMethod]
     public void Position_BackToOneWithAnIoctlCallback_ThrowsIOExceptionWithLibcurlsRewindText()
     {
         using IoctlRewoundCallbackReadStream stream = new(buffer => buffer.Length, _ => IoctlResult.Ok) { DeclaredLength = 3 };
