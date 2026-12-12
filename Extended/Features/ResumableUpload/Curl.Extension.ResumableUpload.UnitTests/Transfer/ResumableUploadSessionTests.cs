@@ -24,6 +24,23 @@ public sealed class ResumableUploadSessionTests
     }
 
     [TestMethod]
+    public async Task SendAsync_BodyThatCannotMoveBackToTheOffset_FailsWithSendFailRewindAndItsMessageWithoutResuming()
+    {
+        // BL-6731: a read callback rewound only by CURLOPT_IOCTLFUNCTION cannot move back to the server's offset.
+        var next = new ScriptedNext(ScriptedNext.Response(204));
+        var session = SessionOver(next.SendAsync);
+        var body = new SeekCallbackUpload(Encoding.ASCII.GetBytes("0123456789"), "necessary data rewind wasn't possible");
+        await session.SendAsync("PATCH", Target, [], body);
+
+        var failure = await Assert.ThrowsExactlyAsync<ResumableUploadTransferException>(() => session.SendAsync("PATCH", Target, [], body, 6));
+
+        Assert.AreEqual(CurlExitCode.SendFailRewind, failure.ExitCode);
+        Assert.AreEqual("necessary data rewind wasn't possible", failure.Message);
+        Assert.IsFalse(failure.CanResume);
+        Assert.HasCount(1, next.Sent);
+    }
+
+    [TestMethod]
     public async Task SendAsync_UploadOverTwoGibibytes_ReadsOnlyWhatTheTransferReads()
     {
         const long Length = 3L << 30;

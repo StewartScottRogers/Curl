@@ -48,7 +48,10 @@ internal class CallbackReadStream(ReadCallback callback, EasyPauseGate? pauseGat
     /// <summary>Gets a value indicating whether the read callback returned <see cref="ReadCallbackResult.Abort" />.</summary>
     internal bool Aborted { get; private set; }
 
-    /// <summary>Gets or sets how many bytes the read callback has given since the stream was made or last rewound.</summary>
+    /// <summary>
+    /// Gets or sets how many bytes the read callback has given since the stream was made or last rewound; a move back to
+    /// an offset through the seek callback counts the bytes before it as given.
+    /// </summary>
     internal long BytesReadSinceRewind { get; set; }
 
     /// <summary>
@@ -90,8 +93,10 @@ internal class CallbackReadStream(ReadCallback callback, EasyPauseGate? pauseGat
     /// <remarks>
     /// Only a stream of <see cref="DeclaredLength" /> has a position: the bytes read plus those a forward seek
     /// skipped. Setting it where it is does nothing, further on skips ahead (the bytes a resumed upload already
-    /// discarded), and back to 0 rewinds through <see cref="IUploadRewinder" />; a failed rewind or any other
-    /// move back throws an <see cref="IOException" />.
+    /// discarded), and back to 0 rewinds through <see cref="IUploadRewinder" />; a stream with a seek callback
+    /// (<see cref="SeekingCallbackReadStream" />) moves back to any offset through it, as a resumable upload's
+    /// resumption from the server's offset needs (BL-6731). A failed move back, or one the stream cannot make, throws an
+    /// <see cref="IOException" />.
     /// </remarks>
     public override long Position
     {
@@ -186,7 +191,7 @@ internal class CallbackReadStream(ReadCallback callback, EasyPauseGate? pauseGat
     /// <summary>Moves a stream of <see cref="DeclaredLength" /> to <paramref name="target" /> (<see cref="Position" />).</summary>
     /// <param name="target">The position to move to.</param>
     /// <exception cref="NotSupportedException">The stream has no declared length.</exception>
-    /// <exception cref="IOException">The move goes back anywhere but 0, or the rewind to 0 failed.</exception>
+    /// <exception cref="IOException">The move back failed, or the stream cannot move back there (<see cref="MoveBack" />).</exception>
     private void MoveTo(long target)
     {
         long position = Position;
@@ -196,9 +201,7 @@ internal class CallbackReadStream(ReadCallback callback, EasyPauseGate? pauseGat
             return;
         }
 
-        string failure = target != 0 || this is not IUploadRewinder rewinder
-            ? RewindImpossibleText
-            : rewinder.RewindToStart() ?? string.Empty;
+        string failure = MoveBack(target) ?? string.Empty;
         if (failure.Length > 0)
         {
             throw new IOException(failure);
@@ -206,6 +209,16 @@ internal class CallbackReadStream(ReadCallback callback, EasyPauseGate? pauseGat
 
         SkippedAhead = 0;
     }
+
+    /// <summary>
+    /// Moves the upload back to <paramref name="target" />, before where it is: to 0 through <see cref="IUploadRewinder" />
+    /// when the stream is one; anywhere else, or with no rewinder, it cannot. A stream that can seek its source
+    /// (<see cref="SeekingCallbackReadStream" />) moves back to any offset.
+    /// </summary>
+    /// <param name="target">The position to move back to.</param>
+    /// <returns><see langword="null" /> once moved (with <see cref="BytesReadSinceRewind" /> at <paramref name="target" />), else the failure's text.</returns>
+    private protected virtual string? MoveBack(long target) =>
+        target == 0 && this is IUploadRewinder rewinder ? rewinder.RewindToStart() : RewindImpossibleText;
 
     /// <summary>The byte count the callback filled, or the failure its return means.</summary>
     /// <param name="length">The buffer's length.</param>

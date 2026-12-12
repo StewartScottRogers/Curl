@@ -12,7 +12,8 @@ internal static class RereadableUpload
 
     /// <summary>
     /// Opens a rereadable view of what is left of <paramref name="upload" />: a window over a seekable upload from where
-    /// it stands; otherwise a copy, in memory up to <paramref name="memoryLimit" /> bytes and in a spool file past that.
+    /// it stands, when its source can seek; otherwise a copy, in memory up to <paramref name="memoryLimit" /> bytes and in a
+    /// spool file past that.
     /// </summary>
     /// <param name="upload">The transfer's upload.</param>
     /// <param name="memoryLimit">The most bytes of an unseekable upload held in memory.</param>
@@ -25,7 +26,7 @@ internal static class RereadableUpload
     /// </exception>
     public static async Task<Stream> OpenAsync(Stream upload, int memoryLimit, Func<Stream> createSpoolFile, CancellationToken cancellationToken)
     {
-        if (upload.CanSeek)
+        if (SeeksItsSource(upload))
         {
             return new UploadRemainderStream(upload, upload.Position);
         }
@@ -72,6 +73,17 @@ internal static class RereadableUpload
             Options = FileOptions.Asynchronous | FileOptions.DeleteOnClose,
             BufferSize = 0,
         });
+
+    /// <summary>
+    /// Whether <paramref name="upload" /> can be read again from any offset without a copy: it can seek, and, when it is
+    /// an unread <see cref="IUploadRewinder" /> - a library caller's read callback with a declared length, which answers
+    /// <see cref="Stream.CanSeek" /> before its seek callback is ever asked - its rewind to the start succeeds, so a source
+    /// whose seek callback cannot seek is copied rather than failing at the first resumption (BL-6731, ADR-1629).
+    /// </summary>
+    /// <param name="upload">The transfer's upload, not yet read.</param>
+    /// <returns><see langword="true" /> to send it through a window over itself.</returns>
+    private static bool SeeksItsSource(Stream upload) =>
+        upload.CanSeek && (upload is not IUploadRewinder { HasBeenRead: false } rewinder || rewinder.RewindToStart() is null);
 
     private static async ValueTask<int> ReadAsync(Stream upload, Memory<byte> chunk, CancellationToken cancellationToken)
     {

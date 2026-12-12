@@ -26,6 +26,42 @@ public sealed class RereadableUploadTests
     }
 
     [TestMethod]
+    public async Task OpenAsync_SeekableRewinderWhoseRewindSucceeds_IsAWindowOverItself()
+    {
+        // BL-6731: Curl.Api's byte[], stream and file bodies reach the hook as a read callback with a seek callback.
+        var upload = new SeekCallbackUpload(Content, rewindFailure: null);
+
+        await using var opened = await RereadableUpload.OpenAsync(upload, memoryLimit: 0, NoSpoolFile, CancellationToken.None);
+
+        Assert.IsInstanceOfType<UploadRemainderStream>(opened);
+        Assert.AreEqual(1, upload.Rewinds);
+        Assert.AreEqual(Content.Length, opened.Length);
+    }
+
+    [TestMethod]
+    public async Task OpenAsync_SeekableRewinderWhoseSeekCallbackCannotSeek_IsCopiedIntoMemory()
+    {
+        // BL-6731: a non-seekable Curl.Api stream with a length is copied up front, so a resumption can reread it.
+        var upload = new SeekCallbackUpload(Content, "seek callback returned error 2");
+
+        await using var opened = await RereadableUpload.OpenAsync(upload, Content.Length, NoSpoolFile, CancellationToken.None);
+
+        Assert.AreEqual(1, upload.Rewinds);
+        CollectionAssert.AreEqual(Content, ((MemoryStream)opened).ToArray());
+    }
+
+    [TestMethod]
+    public async Task OpenAsync_SeekableRewinderAlreadyRead_IsAWindowWithoutARewind()
+    {
+        var upload = new SeekCallbackUpload(Content, rewindFailure: null) { Position = 5 };
+
+        await using var opened = await RereadableUpload.OpenAsync(upload, memoryLimit: 0, NoSpoolFile, CancellationToken.None);
+
+        Assert.AreEqual(0, upload.Rewinds);
+        Assert.AreEqual(Content.Length - 5, opened.Length);
+    }
+
+    [TestMethod]
     public async Task OpenAsync_UnseekableUploadWithinTheLimit_IsCopiedIntoMemory()
     {
         var upload = new UnseekableUpload(Content);
