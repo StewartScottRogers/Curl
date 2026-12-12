@@ -728,5 +728,15 @@
     "areas": { "options": { "x": 566, "y": 566 }, "protocols": { "x": 27, "y": 27 }, "features": { "x": 20, "y": 20 }, "writeout": { "x": 138, "y": 138 }, "exitcodes": { "x": 259, "y": 259 }, "environment": { "x": 33, "y": 33 }, "behaviour": { "x": 1934, "y": 1934 } },
     "overall": { "x": 2977, "y": 2977 },
     "newest": { "x": 2977, "y": 2977 }
+  },
+  {
+    "stamp": "2026-12-11_1826",
+    "commit": "bd4c284fa89353e75485b765654980ac1910a7f8",
+    "platform": "windows",
+    "targetVersion": "8.23.0",
+    "newestVersion": "8.23.0",
+    "areas": { "options": { "x": 562, "y": 562 }, "protocols": { "x": 27, "y": 27 }, "features": { "x": 18, "y": 18 }, "writeout": { "x": 138, "y": 138 }, "exitcodes": { "x": 259, "y": 259 }, "environment": { "x": 39, "y": 39 }, "behaviour": { "x": 1884, "y": 1885 } },
+    "overall": { "x": 2927, "y": 2928 },
+    "newest": { "x": 2927, "y": 2928 }
   }
 ]

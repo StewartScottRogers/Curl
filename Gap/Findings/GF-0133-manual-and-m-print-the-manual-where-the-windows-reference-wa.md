@@ -5,11 +5,11 @@ area: options
 platform: windows
 key: options:manual-disabled-warning
 severity: Medium
-status: open
+status: closed
 scope: target
 introduced-in: 5.2
 opened: 2026-12-11_1627
-closed:
+closed: 2026-12-11_1826
 regression: false
 items: [options:--manual, options:--manual:alias]
 touches: [Curl.Cli.UnitLibrary, Curl.Cli.UnitTests, Curl.Console, Curl.Console.UnitTests]
@@ -33,7 +33,9 @@ The reference (Git for Windows curl, manual disabled) writes 'Warning: built-in 
 ## Measurements
 
 - 2026-12-11_1627: 2 of 2 items are gaps.
+- 2026-12-11_1826: 0 of 2 items are gaps.
 
 ## Log
 
 - 2026-12-11_1627: Opened by gap-options.
+- 2026-12-11_1826: Closed: run 2026-12-11_1826 measured every item as match or excluded on windows.

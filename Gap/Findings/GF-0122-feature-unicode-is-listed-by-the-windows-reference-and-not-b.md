@@ -39,6 +39,7 @@ Explained by ADR-0737: Unicode stays off until Curl's --aws-sigv4 signs a non-AS
 - 2026-12-06_1618: 0 of 1 items are gaps.
 - 2026-12-06_1744: 1 of 1 items are gaps.
 - 2026-12-11_1627: 0 of 1 items are gaps.
+- 2026-12-11_1826: 0 of 1 items are gaps.
 
 ## Log
 

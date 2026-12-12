@@ -5,11 +5,11 @@ area: options
 platform: windows
 key: options:upload-flags-invalid-probe-value
 severity: Medium
-status: open
+status: closed
 scope: target
 introduced-in: 8.13.0
 opened: 2026-12-03_1440
-closed:
+closed: 2026-12-11_1826
 regression: true
 items: [options:--upload-flags]
 touches: [Curl.Cli.UnitLibrary, Curl.Cli.UnitTests]
@@ -39,6 +39,7 @@ Do not change how Curl.Cli.UnitLibrary's CommandLineOptionTable.SetUploadFlags r
 - 2026-12-06_1618: 1 of 1 items are gaps.
 - 2026-12-06_1744: 0 of 1 items are gaps.
 - 2026-12-11_1627: 1 of 1 items are gaps.
+- 2026-12-11_1826: 0 of 1 items are gaps.
 
 ## Log
 
@@ -48,3 +49,4 @@ Do not change how Curl.Cli.UnitLibrary's CommandLineOptionTable.SetUploadFlags r
 - 2026-12-06_1618: Reopened as a regression: run 2026-12-06_1618 measured options:--upload-flags as gap again on windows.
 - 2026-12-06_1744: Closed: run 2026-12-06_1744 measured every item as match or excluded on windows.
 - 2026-12-11_1627: Reopened as a regression: run 2026-12-11_1627 measured options:--upload-flags as gap again on windows.
+- 2026-12-11_1826: Closed: run 2026-12-11_1826 measured every item as match or excluded on windows.

@@ -40,6 +40,7 @@ In Curl.Cookies.UnitLibrary, change CookieStore.IsSetOnPublicSuffix and PublicSu
 - 2026-12-06_1618: 1 of 1 items are gaps.
 - 2026-12-06_1744: 0 of 1 items are gaps.
 - 2026-12-11_1627: 0 of 1 items are gaps.
+- 2026-12-11_1826: 0 of 1 items are gaps.
 
 ## Log
 

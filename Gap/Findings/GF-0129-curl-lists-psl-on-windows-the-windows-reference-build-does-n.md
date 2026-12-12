@@ -5,11 +5,11 @@ area: features
 platform: windows
 key: features:psl-not-in-reference
 severity: Medium
-status: open
+status: closed
 scope: target
 introduced-in:
 opened: 2026-12-11_1627
-closed:
+closed: 2026-12-11_1826
 regression: false
 items: [features:PSL]
 touches: [Curl.Cli.UnitLibrary, Curl.Cli.UnitTests]
@@ -33,7 +33,9 @@ Remove PSL from WindowsFeaturesLine in CommandLine/Cli/Curl.Cli.UnitLibrary/Curl
 ## Measurements
 
 - 2026-12-11_1627: 1 of 1 items are gaps.
+- 2026-12-11_1826: 0 of 1 items are gaps.
 
 ## Log
 
 - 2026-12-11_1627: Opened by gap-features.
+- 2026-12-11_1826: Closed: run 2026-12-11_1826 measured every item as match or excluded on windows.

@@ -63,6 +63,7 @@ Re-measure after the InProcessCurl rewiring of behaviour:in-process-runner-bypas
 - 2026-12-06_1618: 0 of 15 items are gaps.
 - 2026-12-06_1744: 0 of 15 items are gaps.
 - 2026-12-11_1627: 0 of 15 items are gaps.
+- 2026-12-11_1826: 0 of 15 items are gaps.
 
 ## Log
 

@@ -5,11 +5,11 @@ area: behaviour
 platform: windows
 key: behaviour:try-help-line-names-manual-reference-build-lacks
 severity: Medium
-status: open
+status: closed
 scope: target
 introduced-in:
 opened: 2026-12-11_1627
-closed:
+closed: 2026-12-11_1826
 regression: false
 items: [behaviour:test21, behaviour:test448, behaviour:test458, behaviour:test736, behaviour:test737]
 touches: [Curl.Cli.UnitLibrary, Curl.Cli.UnitTests, Curl.Core.UnitLibrary, Curl.Core.UnitTests]
@@ -33,7 +33,9 @@ To match the Windows reference, Curl would print the hint without "or 'curl --ma
 ## Measurements
 
 - 2026-12-11_1627: 5 of 5 items are gaps.
+- 2026-12-11_1826: 0 of 5 items are gaps.
 
 ## Log
 
 - 2026-12-11_1627: Opened by gap-behaviour.
+- 2026-12-11_1826: Closed: run 2026-12-11_1826 measured every item as match or excluded on windows.
