@@ -5,7 +5,7 @@ priority: High
 assignee: Claude
 pipeline: feature
 depends-on: []
-touches: [Transfer/Engine/Curl.Engine.UnitLibrary/CallbackReadStream.cs, Transfer/Engine/Curl.Engine.UnitLibrary/SeekingCallbackReadStream.cs, Transfer/Engine/Curl.Engine.UnitTests/CallbackReadStreamTests.cs, Extended/Features/ResumableUpload, Hosts/Api/Curl.Api.UnitTests/Composition/CurlClientResumableUploadTests.cs, Hosts/Api/Curl.Api/README.md, Hosts/Api/Curl.Api/RequestBodies/CurlContent.cs, Documentation/Planning/Decisions/ADR-1629-a-seek-callback-moves-an-upload-back-to-any-offset-so-curl-api-resumes-a-resumable-upload.md]
+touches: [Transfer/Engine/Curl.Engine.UnitLibrary/CallbackReadStream.cs, Transfer/Engine/Curl.Engine.UnitLibrary/SeekingCallbackReadStream.cs, Transfer/Engine/Curl.Engine.UnitTests/CallbackReadStreamTests.cs, Extended/Features/ResumableUpload, Hosts/Api/Curl.Api.UnitTests/Composition/CurlClientResumableUploadTests.cs, Hosts/Api/Curl.Api/README.md, Hosts/Api/Curl.Api/RequestBodies/CurlContent.cs, Documentation/Planning/Decisions/ADR-1631-a-seek-callback-moves-an-upload-back-to-any-offset-so-curl-api-resumes-a-resumable-upload.md]
 requirement: none
 created: 2026-12-11
 completed:
@@ -60,13 +60,14 @@ The report's section, verbatim:
 ## Notes
 
 - Cause: Curl.Api hands every body to the engine as a read callback plus a seek callback, wrapped in `SeekingCallbackReadStream` with the declared length; it answered `CanSeek` but moved back only to 0. The extension's `UploadRemainderStream` moves the body back to the server's offset on a resumption, so it threw `necessary data rewind wasn't possible`.
-- Fix (ADR-1629): `SeekingCallbackReadStream` moves back to any offset through the seek callback (`CallbackReadStream.MoveBack`, overridden); ioctl-only and callback-only streams still move back only to 0. `RereadableUpload` copies an unread seekable `IUploadRewinder` whose rewind to the start fails (a Curl.Api non-seekable stream given a length: its seek callback answers CantSeek), as stdin is copied (ADR-1401). A body that still cannot move to the offset ends with exit 65 and its own message (`ResumableUploadSession.RemainderOf`), never an escaping IOException.
+- Fix (ADR-1631): `SeekingCallbackReadStream` moves back to any offset through the seek callback (`CallbackReadStream.MoveBack`, overridden); ioctl-only and callback-only streams still move back only to 0. `RereadableUpload` copies an unread seekable `IUploadRewinder` whose rewind to the start fails (a Curl.Api non-seekable stream given a length: its seek callback answers CantSeek), as stdin is copied (ADR-1401). A body that still cannot move to the offset ends with exit 65 and its own message (`ResumableUploadSession.RemainderOf`), never an escaping IOException.
 - Repro: `CurlClientResumableUploadTests` (real managed engine, real resumable-upload hook, in-process tus stand-in as the rest of the transfer): 4 of 5 failed with the reported IOException before the fix; all 5 pass after (byte[], MemoryStream, file, non-seekable with and without a length).
-- Tests: Curl.Engine.UnitTests 3496 passed; Curl.Extension.ResumableUpload.UnitTests 131 passed; Curl.Api.UnitTests 1088 passed; Curl.Conformance.Extended.UnitTests 1739 passed. Builds with -warnaserror clean.
-- Gates (Measure-CodeQuality -Library): Curl.Api 0 failing members; Curl.Extension.ResumableUpload.UnitLibrary 0 failing; Curl.Engine.UnitLibrary ENGINE_RESULT. Changed methods' complexity all <= 4.
+- Tests: Curl.Engine.UnitTests 3496 passed; Curl.Extension.ResumableUpload.UnitTests 131 passed; Curl.Api.UnitTests 1088 passed (1113 after rebasing onto BL-6732 and BL-6734); Curl.Conformance.Extended.UnitTests 1739 passed. Builds with -warnaserror clean.
+- Gates (Measure-CodeQuality -Library): Curl.Api 0 failing members; Curl.Extension.ResumableUpload.UnitLibrary 0 failing; Curl.Engine.UnitLibrary first run 1 failing (CallbackReadStream.MoveBack branch 75%: ioctl stream back to 0 untested), test added, rerun 0 failing. Changed methods' complexity all <= 4.
 - Console behaviour is unchanged: its file uploads are FileStreams and stdin is not seekable, neither is a seek-callback stream.
 
 ## Log
 
 - 2026-12-11: Created.
 - 2026-12-11: Backlog -> Doing. Criteria at claim: 99cb23b8 6a3d53d6 5433d2d1 a921fbe8 2f292a9f.
+- 2026-12-11: Doing -> Blocked. waiting for the preview tag
