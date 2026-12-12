@@ -131,6 +131,24 @@ foreach (string item in items)
 }
 ```
 
+An extension that reads typed input or writes a notice to the user gets the request's own streams (ADR-1636), not the
+host process's. `CurlRequest.StandardInput` is what `ws-repl` reads, UTF-8 lines sent as messages, with its end sending
+the WebSocket close; `CurlRequest.StandardError` is where `oauth2-device` writes its "To sign in, open ... and enter the
+code ..." line and `graphql` its errors. `null` (the default) gives an empty input and discards the notices, so a
+`ws-repl` request with no input sends its close and ends at once. Neither stream is closed by the client.
+
+```csharp
+StringWriter notices = new();
+CurlRequest chat = new(HttpMethod.Get, "ws://127.0.0.1:8080/chat")
+{
+    ExtensionOptions = [new("ws-repl", null)],
+    StandardInput = new MemoryStream("hello\n"u8.ToArray()),
+    StandardError = notices,
+};
+CurlResponse reply = await client.SendAsync(chat, cancellationToken);
+await reply.Body.CopyToAsync(Console.OpenStandardOutput(), cancellationToken);
+```
+
 `--openapi` and `--http-file` rewrite the command line, so a request cannot carry them (ADR-1625). Two factory
 members run the console's own expanders and parser instead and return the requests the console would send
 (ADR-1630): `CurlRequest.FromOpenApi(descriptionPath, operationId, server, parameters)` for one operation of an

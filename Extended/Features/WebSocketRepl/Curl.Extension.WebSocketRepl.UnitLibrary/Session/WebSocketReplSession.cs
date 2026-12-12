@@ -85,6 +85,11 @@ public sealed class WebSocketReplSession(IConnection connection, IWebSocketRando
         {
             // The session ended while a line was awaited.
         }
+        catch (IOException)
+        {
+            // A frame could not be sent because the peer had gone (the end of input's close, typically, sent as the server ended
+            // the connection). Receiving has already ended, and its outcome or fault says how the connection ended (BL-6738).
+        }
     }
 
     // Sends each line until a close has been sent. A line the closed session cannot send is not used up.

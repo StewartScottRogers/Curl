@@ -49,6 +49,21 @@ public sealed class EasyOptionsTests
     }
 
     [TestMethod]
+    public void New_ExtensionStandardInputAndError_AreNullAndCarryWhatIsGiven()
+    {
+        using MemoryStream input = new();
+        using StringWriter error = new();
+
+        var options = new EasyOptions();
+        var given = options with { ExtensionStandardInput = input, ExtensionStandardError = error };
+
+        Assert.IsNull(options.ExtensionStandardInput);
+        Assert.IsNull(options.ExtensionStandardError);
+        Assert.AreSame(input, given.ExtensionStandardInput);
+        Assert.AreSame(error, given.ExtensionStandardError);
+    }
+
+    [TestMethod]
     public void With_OneGroupChanged_NoLongerEqualsTheDefault()
     {
         var changed = new EasyOptions() with { Network = new EasyNetworkOptions { Url = "http://example.com/" } };

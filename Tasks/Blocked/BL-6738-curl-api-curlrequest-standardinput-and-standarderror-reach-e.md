@@ -5,7 +5,7 @@ priority: High
 assignee: Claude
 pipeline: feature
 depends-on: []
-touches: [Hosts/Api/Curl.Api, Extended/Features/WebSocketRepl]
+touches: [Hosts/Api/Curl.Api, Hosts/Api/Curl.Api.UnitLibrary/Options/EasyOptions.cs, Hosts/Api/Curl.Api.UnitTests/Composition, Hosts/Api/Curl.Api/README.md, Extended/Features/WebSocketRepl, Documentation/Planning/Decisions]
 requirement: none
 created: 2026-12-12
 completed:
@@ -45,15 +45,19 @@ The report, verbatim:
 
 ## Acceptance criteria
 
-- [ ] `CurlRequest.StandardInput` (Stream?) reaches `TransferHookServices.StandardInput`; a Curl.Api unit test feeds ws-repl lines and sees the frames sent.
-- [ ] `CurlRequest.StandardError` (TextWriter?) reaches `TransferHookServices.StandardError`; a Curl.Api unit test sees the oauth2-device sign-in line.
-- [ ] A ws-repl session with empty input sends the close frame and ends without an exception, on every host (Curl.Api, console, curl-mcp); the crash is reproduced by a test first.
-- [ ] An ADR (or addendum to ADR-1633/1635) records the members; XML docs and the Curl.Api README show an example.
-- [ ] Changed libraries stay at 100% line and branch coverage, complexity <= 10.
+- [x] `CurlRequest.StandardInput` (Stream?) reaches `TransferHookServices.StandardInput`; a Curl.Api unit test feeds ws-repl lines and sees the frames sent.
+- [x] `CurlRequest.StandardError` (TextWriter?) reaches `TransferHookServices.StandardError`; a Curl.Api unit test sees the oauth2-device sign-in line.
+- [x] A ws-repl session with empty input sends the close frame and ends without an exception, on every host (Curl.Api, console, curl-mcp); the crash is reproduced by a test first.
+- [x] An ADR (or addendum to ADR-1633/1635) records the members; XML docs and the Curl.Api README show an example.
+- [x] Changed libraries stay at 100% line and branch coverage, complexity <= 10.
 - [ ] After the fix reaches a green `master`, the next `v0.4.0-preview.N` is tagged and the surly session is told.
 
 ## Notes
 
+Notes (2026-12-12): ADR-1636. Members: `CurlRequest.StandardInput`/`StandardError`, `EasyOptions.ExtensionStandardInput`/`ExtensionStandardError`, passed in `ExtensionHookActivation.HooksFor`. The crash did not reproduce with a clean loopback peer (answering, silent or closing); the one failing path, reproduced first by `WebSocketReplSessionPeerGoneTests`, was the end-of-input close failing with an IOException on a connection the peer had ended, which escaped `WebSocketReplSession.AwaitStoppedAsync` ahead of the receive outcome. Fixed there (all hosts share it). The oauth2-device criterion is tested with a recording hook writing to `services.StandardError`, not a real device flow. Gates: Measure-CodeQuality -Library Curl.Api, Curl.Api.UnitLibrary, WebSocketRepl.UnitLibrary: 0 failing members. Fast tests green: Curl.Api, WebSocketRepl, OAuth2, Curl.Mcp, Curl.Console, Conformance.Extended. Extension.Abstractions change is XML docs only.
+
 ## Log
 
 - 2026-12-12: Created.
+- 2026-12-12: Backlog -> Doing. Criteria at claim: 9fa25e5c 0dac6b71 199abf4f 14b0c6b9 cb14a239 2f292a9f.
+- 2026-12-12: Doing -> Blocked. waiting for the preview tag

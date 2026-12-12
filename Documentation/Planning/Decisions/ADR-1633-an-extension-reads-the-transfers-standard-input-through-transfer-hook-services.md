@@ -29,6 +29,7 @@ in curl-mcp it is the MCP transport, which never ends and carries JSON-RPC, so t
   stream.
 - `Curl.Api` gives its hooks no standard input (`Stream.Null`): a `CurlRequest` has no stdin, and reading the host process's
   would be the same defect. A `--ws-repl` request through the API therefore ends its session at once.
+  Amended by ADR-1636 (BL-6738): `CurlRequest.StandardInput` gives a request's hooks their input, and `Stream.Null` is the default only.
 - `InProcessCurlCommandRunner` takes its `ITcpDialer` as a constructor argument (the parameterless one gives the
   production `TcpDialer`), so a Curl.Mcp unit test runs the tool's `--ws-repl` over an in-memory echo server.
 

@@ -27,6 +27,7 @@ way to learn the code it had to enter, while the same command line on the consol
   overload; its overload without services (a host that gave none) lists them nowhere.
 - `Curl.Api` gives its hooks no standard error (`TextWriter.Null`): a `CurlResponse` has none, and writing the host process's
   would be the same defect. A `--oauth2-device` request through the API therefore shows no sign-in line, as `--ws-repl` has no input there (ADR-1633).
+  Amended by ADR-1636 (BL-6738): `CurlRequest.StandardError` gives a request's hooks their writer, and `TextWriter.Null` is the default only.
 
 ## Alternatives rejected
 
