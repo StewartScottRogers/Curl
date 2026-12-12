@@ -5,7 +5,7 @@ priority: High
 assignee: Claude
 pipeline: feature
 depends-on: []
-touches: [Extended/Features/WebSocketRepl]
+touches: [Extended/Features/WebSocketRepl, Extended/Abstractions/Curl.Extension.Abstractions.UnitLibrary/Transfer/TransferHookServices.cs, Extended/Abstractions/Curl.Extension.Abstractions.UnitTests, Hosts/Curl/Curl.Console/CurlComposition.cs, Hosts/Curl/Curl.Console.UnitTests, Hosts/Mcp/Curl.Mcp.UnitTests, Documentation/Planning/Decisions]
 requirement: none
 created: 2026-12-11
 completed:
@@ -52,14 +52,39 @@ The report, verbatim:
 
 ## Acceptance criteria
 
-- [ ] `--ws-repl` reads its input from the transfer's stdin source supplied through the extension contracts, not `Console`; a unit test drives it with a fake stdin and asserts the frames sent and the session's end.
-- [ ] A Curl.Mcp unit test shows the `curl` tool's `stdin` reaching `--ws-repl` (`hello` echoed, exit 0).
-- [ ] No extension under `Extended/` reads `Console.OpenStandardInput`/`Console.In` directly (or writes `Console.Out` where the tool captures output); each found is routed the same way, or the task Notes say why it is safe.
-- [ ] Changed libraries stay at 100% line and branch coverage, complexity <= 10.
+- [x] `--ws-repl` reads its input from the transfer's stdin source supplied through the extension contracts, not `Console`; a unit test drives it with a fake stdin and asserts the frames sent and the session's end.
+- [x] A Curl.Mcp unit test shows the `curl` tool's `stdin` reaching `--ws-repl` (`hello` echoed, exit 0).
+- [x] No extension under `Extended/` reads `Console.OpenStandardInput`/`Console.In` directly (or writes `Console.Out` where the tool captures output); each found is routed the same way, or the task Notes say why it is safe.
+- [x] Changed libraries stay at 100% line and branch coverage, complexity <= 10.
 - [ ] After the fix reaches a green `master`, the next `v0.4.0-preview.N` is tagged and the surly session is told.
 
 ## Notes
 
+Cause: `WebSocketReplExtension` held a static `Lazy` over `Console.OpenStandardInput()`; in curl-mcp that is the MCP
+transport, while the `curl` tool's `stdin` is the run's `standardInput` stream (what `-d @-` reads).
+
+Fix (ADR-1633): `TransferHookServices.StandardInput` (default `Stream.Null`) carries the run's standard input to every
+transfer hook. `CurlComposition` passes it on the executable's, the given-connector and the dialing (curl-mcp) paths;
+`--ws-repl` reads `services.StandardInput` per transfer through `WebSocketReplExtension.LinesOver(Stream)`, one shared
+line reader per stream, so `--next` groups still share a pending line; the UTF-8 decoding is unchanged. `Curl.Api` gives
+`Stream.Null` (a `CurlRequest` has no stdin). `InProcessCurlCommandRunner` takes its `ITcpDialer` so a unit test runs the
+tool's `--ws-repl` over an in-memory echo server (`EchoWebSocketTcpDialer`).
+
+Sweep of `Extended/` for `Console.In`, `OpenStandardInput`, `Console.Out` and `OpenStandardOutput`: the only hit is
+`CodeGeneration`'s `Console.OpenStandardOutput`, which is text inside the C# source it generates for the user, not a call
+the extension makes. No other extension reads Console input.
+
+Tests: WebSocketRepl 110 passed; Abstractions 181; Curl.Mcp 716 (two new: stdin echoed with exit 0, no stdin ends at
+once); Curl.Console 3764 (+1: the run's stdin reaches the hook); Conformance.Extended 1739.
+Gates: `Measure-CodeQuality.ps1 -Library Curl.Extension.WebSocketRepl.UnitLibrary,Curl.Mcp` 0 failing members;
+Curl.Extension.Abstractions.UnitLibrary package from the cobertura XML: line 100%, branch 100%; changed methods have
+complexity 8 or less. Curl.Console (Measure-CodeQuality -Library Curl.Console): line 100%, branch 100%, 0 failing members, worst CRAP 10.
+
+Left open: the tagging criterion (after the fix reaches a green `master`, tag the next `v0.4.0-preview.N`, tell the surly session).
+
 ## Log
 
 - 2026-12-11: Created.
+- 2026-12-11: Backlog -> Doing. Criteria at claim: d4765ce9 71f7f163 db81aa8b cb14a239 2f292a9f.
+- 2026-12-11: Claimed and fixed in an in-session lane (ADR-1633); blocked waiting for the preview tag.
+- 2026-12-11: Doing -> Blocked. waiting for the preview tag
