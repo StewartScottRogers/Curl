@@ -84,22 +84,21 @@ public static class OAuth2Options
     /// <param name="values">The option group's extension option values.</param>
     /// <returns>The hook, or <see langword="null"/>.</returns>
     public static ITransferHook? ActivatedBy(ExtensionOptionValues values) =>
-        ActivatedBy(values, Console.Error, Environment.GetEnvironmentVariable, RandomNumberGenerator.GetBytes);
+        ActivatedBy(values, Environment.GetEnvironmentVariable, RandomNumberGenerator.GetBytes);
 
     /// <summary>Gives the hook when a flow option was given, otherwise <see langword="null"/>.</summary>
     /// <param name="values">The option group's extension option values.</param>
-    /// <param name="messages">Where the flows' instructions for the user go: curl's standard error.</param>
     /// <param name="readEnvironmentVariable">Reads an environment variable, for the default cache directory.</param>
     /// <param name="randomBytes">Gives cryptographically random octets.</param>
     /// <returns>The hook, or <see langword="null"/>; a hook whose options are wrong fails its transfer with exit 2.</returns>
     internal static ITransferHook? ActivatedBy(
-        ExtensionOptionValues values, TextWriter messages, Func<string, string?> readEnvironmentVariable, Func<int, byte[]> randomBytes)
+        ExtensionOptionValues values, Func<string, string?> readEnvironmentVariable, Func<int, byte[]> randomBytes)
     {
         ArgumentNullException.ThrowIfNull(values);
         try
         {
             return OAuth2Configuration.Read(values, OAuth2TokenCacheLocation.FindDefaultDirectory(readEnvironmentVariable)) is { } configuration
-                ? new OAuth2TransferHook(configuration, null, messages, randomBytes)
+                ? new OAuth2TransferHook(configuration, null, randomBytes)
                 : null;
         }
         catch (OAuth2OptionException exception)
