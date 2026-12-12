@@ -50,6 +50,7 @@ In Curl.Conformance.UnitLibrary, remove 'http/3' from UpstreamCurlPlatform.Unix 
 - 2026-12-03_2252: 0 of 2 items are gaps.
 - 2026-12-04_0119: 0 of 2 items are gaps.
 - 2026-12-06_1618: 0 of 2 items are gaps.
+- 2026-12-11_1627: 0 of 2 items are gaps.
 
 ## Log
 

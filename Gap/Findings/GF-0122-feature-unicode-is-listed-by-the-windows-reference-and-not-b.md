@@ -5,11 +5,11 @@ area: features
 platform: windows
 key: features:unicode-missing
 severity: High
-status: open
+status: closed
 scope: target
 introduced-in:
 opened: 2026-12-03_1440
-closed:
+closed: 2026-12-11_1627
 regression: true
 items: [features:Unicode]
 touches: [Curl.Authentication.UnitLibrary, Curl.Authentication.UnitTests, Curl.Cli.UnitLibrary, Curl.Cli.UnitTests]
@@ -38,6 +38,8 @@ Explained by ADR-0737: Unicode stays off until Curl's --aws-sigv4 signs a non-AS
 - 2026-12-03_2150: 0 of 1 items are gaps.
 - 2026-12-06_1618: 0 of 1 items are gaps.
 - 2026-12-06_1744: 1 of 1 items are gaps.
+- 2026-12-11_1627: 0 of 1 items are gaps.
+- 2026-12-11_1826: 0 of 1 items are gaps.
 
 ## Log
 
@@ -45,3 +47,4 @@ Explained by ADR-0737: Unicode stays off until Curl's --aws-sigv4 signs a non-AS
 - 2026-12-03_1554: Filed BL-6339.
 - 2026-12-03_1618: Closed: run 2026-12-03_1618 measured every item as match or excluded on windows.
 - 2026-12-06_1744: Reopened as a regression: run 2026-12-06_1744 measured features:Unicode as gap again on windows.
+- 2026-12-11_1627: Closed: run 2026-12-11_1627 measured every item as match or excluded on windows.

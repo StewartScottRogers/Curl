@@ -35,6 +35,7 @@ No Curl command-line change closes this item: the case exercises the libcurl API
 - 2026-12-03_2252: 1 of 1 items are gaps.
 - 2026-12-04_0119: 0 of 1 items are gaps.
 - 2026-12-06_1618: 0 of 1 items are gaps.
+- 2026-12-11_1627: 0 of 1 items are gaps.
 
 ## Log
 

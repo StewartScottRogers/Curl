@@ -64,6 +64,8 @@ In Curl.Protocol.Http.UnitLibrary, when --digest is chosen for the origin or the
 - 2026-12-03_2150: 0 of 15 items are gaps.
 - 2026-12-06_1618: 1 of 15 items are gaps.
 - 2026-12-06_1744: 0 of 15 items are gaps.
+- 2026-12-11_1627: 0 of 15 items are gaps.
+- 2026-12-11_1826: 0 of 15 items are gaps.
 
 ## Log
 

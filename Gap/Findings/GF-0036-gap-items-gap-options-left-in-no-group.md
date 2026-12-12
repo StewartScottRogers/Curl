@@ -9,12 +9,12 @@ status: closed
 scope: target
 introduced-in:
 opened: 2026-10-08_1640
-closed: 2026-10-11_0936
-regression: false
+closed: 2026-12-11_1826
+regression: true
 items: [options:--dns-interface, options:--dns-ipv4-addr, options:--dns-ipv6-addr, options:--dns-servers, options:--ech, options:--proxy-http3:no-form]
 touches: []
-task: BL-1974
-tasks: [BL-1829, BL-1974]
+task: BL-6736
+tasks: [BL-1829, BL-1974, BL-6736]
 ---
 # GF-0036 - Gap items gap-options left in no group
 
@@ -69,6 +69,8 @@ Group these items under their causes in the next gap-options report.
 - 2026-12-03_2150: 0 of 6 items are gaps.
 - 2026-12-06_1618: 0 of 6 items are gaps.
 - 2026-12-06_1744: 0 of 6 items are gaps.
+- 2026-12-11_1627: 1 of 6 items are gaps.
+- 2026-12-11_1826: 0 of 6 items are gaps.
 
 ## Log
 
@@ -76,3 +78,6 @@ Group these items under their causes in the next gap-options report.
 - 2026-10-08_1731: Filed BL-1829.
 - 2026-10-10_0756: Filed BL-1974.
 - 2026-10-11_0936: Closed: run 2026-10-11_0936 measured every item as match or excluded.
+- 2026-12-11_1627: Reopened as a regression: run 2026-12-11_1627 measured options:--proxy-http3:no-form as gap again on windows.
+- 2026-12-11_1822: Filed BL-6736.
+- 2026-12-11_1826: Closed: run 2026-12-11_1826 measured every item as match or excluded on windows.

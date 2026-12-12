@@ -38,6 +38,8 @@ No change to Curl's product code: Curl already does what upstream 8.23.0's case 
 - 2026-12-03_2150: 0 of 6 items are gaps.
 - 2026-12-06_1618: 9 of 9 items are gaps.
 - 2026-12-06_1744: 0 of 9 items are gaps.
+- 2026-12-11_1627: 0 of 9 items are gaps.
+- 2026-12-11_1826: 0 of 9 items are gaps.
 
 ## Log
 
