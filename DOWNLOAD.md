@@ -30,7 +30,7 @@ Linux packages are built on Ubuntu 22.04 and need glibc 2.35 or newer (Ubuntu 22
 
 ## From nuget.org: curl as a .NET tool
 
-With the .NET 10 SDK you can run the same native `curl` from nuget.org, as the tool package
+With the .NET 10 SDK you can run the same `curl` from nuget.org, as the tool package
 `Surly.Curl`. It is published by each numbered release's tag from the first one made after
 2026-11-27; the rolling `preview` never reaches nuget.org. To run it without installing it,
 naming the version:
@@ -49,8 +49,11 @@ dotnet tool install -g Surly.Curl --prerelease
 ```
 
 A global install can shadow the system curl on PATH, depending on the order of the directories in
-PATH; `dnx` installs nothing on PATH. The tool package picks the native package for your platform
-(the six in the table above). See [Hosts/Curl/Curl.Console/README.md](Hosts/Curl/Curl.Console/README.md).
+PATH; `dnx` installs nothing on PATH. The tool package picks the package for your platform
+(the six in the table above): native on Linux and macOS, managed on Windows, where a small transfer
+takes about 0.3 seconds against 0.04 for the native `curl.exe` above (ADR-1637). On Windows, do not use versions
+up to 0.4.0-preview.22 of this tool with URLs you do not trust: their install is a batch file,
+`curl.cmd`, and the text after an `&` in a URL runs as a command. See [Hosts/Curl/Curl.Console/README.md](Hosts/Curl/Curl.Console/README.md).
 
 ## Curl.Api: .NET client for new code
 

@@ -17,7 +17,7 @@
       name      what the file is, for example "curl (win-x64)"
       kind      cli             the curl command-line tool, one native archive per platform
                 mcp-server      a Curl.Mcp NuGet package (the tool, or one platform's native binary)
-                dotnet-tool     a Surly.Curl NuGet package (the tool, or one platform's native curl)
+                dotnet-tool     a Surly.Curl NuGet package (the tool, or one platform's curl)
                 dotnet-library  a Curl.Api or Libcurl NuGet package, platform-neutral
                 checksums       SHA256SUMS, covering the curl archives and the .nupkg files
                 ai-help         ai-help.md, the output of "curl --ai-help all" from this build
@@ -66,7 +66,7 @@ function Get-ResourceDescription([string]$File) {
         }
         '^Surly\.Curl\.(?<rid>(win|linux|osx)-(x64|arm64))\.\d' {
             $rid = $Matches['rid']
-            return @{ name = "Surly.Curl native binary ($rid)"; kind = 'dotnet-tool'; platform = $rid
+            return @{ name = "Surly.Curl platform package ($rid)"; kind = 'dotnet-tool'; platform = $rid
                 use = 'Installed for you by the Surly.Curl tool package; install that one, not this.'
                 docs = "$blob/DOWNLOAD.md" }
         }
