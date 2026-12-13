@@ -49,7 +49,8 @@
   <!--
     Packed as a .NET tool, the shape of Curl.Mcp's package (BL-6078, ADR-1464): `dnx Surly.Curl`
     runs it, and `dotnet tool install -g Surly.Curl` puts `curl` on PATH. One package per runtime
-    identifier holds the native-AOT curl, so the tool needs no .NET runtime of its own to run it.
+    identifier holds curl: native AOT off Windows, so the tool needs no .NET runtime of its own
+    there, and managed on Windows (the next PropertyGroup says why).
     AOT cannot cross-compile between operating systems, so a plain `dotnet pack` makes only the
     tool package, and each runtime package needs `dotnet pack -r <rid>` on its own OS, as
     release.yml's pack-tool job does.
@@ -76,6 +77,25 @@
     <CopyOutputSymbolsToPublishDirectory>false</CopyOutputSymbolsToPublishDirectory>
     <PublishDocumentationFiles>false</PublishDocumentationFiles>
     <PublishReferencesDocumentationFiles>false</PublishReferencesDocumentationFiles>
+  </PropertyGroup>
+
+  <!--
+    The Windows tool packages are managed, not native AOT (BL-6739, ADR-1637). For a tool that holds
+    an executable, `dotnet tool install` puts a batch file on PATH, curl.cmd, and cmd.exe then parses
+    curl's arguments again: what follows an & in a URL runs as a command. For a tool that holds
+    curl.dll it puts a real curl.exe there. UseAppHost=false is what makes the difference: a curl.exe
+    in the package, even a managed one, brings curl.cmd back. Only `dotnet pack -r win-*` is affected
+    (the SDK sets _IsPacking); `dotnet publish` still makes the native curl.exe the releases ship.
+    Do not pass -p:PublishAot=true to that pack: a command-line property wins over this one.
+  -->
+  <PropertyGroup Condition=" '$(_IsPacking)' == 'true' And $(RuntimeIdentifier.StartsWith('win-')) ">
+    <PublishAot>false</PublishAot>
+    <SelfContained>false</SelfContained>
+    <UseAppHost>false</UseAppHost>
+    <PublishReadyToRun>true</PublishReadyToRun>
+    <!-- A machine whose only runtime is newer than .NET 10 still runs it. -->
+    <RollForward>Major</RollForward>
+    <AllowedReferenceRelatedFileExtensions>.none</AllowedReferenceRelatedFileExtensions>
   </PropertyGroup>
 
   <ItemGroup>

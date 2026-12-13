@@ -26,8 +26,13 @@ of the directories in PATH (on Windows, `curl.exe` in `System32` normally comes 
 `dotnet tool uninstall -g Surly.Curl` removes it. `dnx` installs nothing on PATH.
 
 `Surly.Curl` is a .NET tool whose per-platform packages (`win-x64`, `win-arm64`, `linux-x64`,
-`linux-arm64`, `osx-x64`, `osx-arm64`) each hold the native ahead-of-time `curl`; .NET picks the
-one for your machine. Linux needs glibc 2.35 or newer.
+`linux-arm64`, `osx-x64`, `osx-arm64`) each hold `curl`; .NET picks the one for your machine. The
+Linux and macOS packages hold the native ahead-of-time `curl`; Linux needs glibc 2.35 or newer. The
+Windows packages hold a managed `curl` that runs on the .NET runtime, so that the install is a real
+`curl.exe` and not a batch file, which would run the text after an `&` in a URL as a command
+(ADR-1637). A small transfer takes about 0.3 seconds, against 0.04 for the native `curl.exe` of the
+[releases](https://github.com/StewartScottRogers/Curl/releases). Versions up to 0.4.0-preview.22
+install the batch file, `curl.cmd`: on Windows, do not use them with URLs you do not trust.
 
 ## About the project
 
@@ -56,7 +61,7 @@ Native ahead-of-time is the shipping configuration (`PublishAot` is on by defaul
 
 `dotnet pack Hosts/Curl/Curl.Console -c Release -o <folder>` makes the `Surly.Curl` tool package, and
 `dotnet pack Hosts/Curl/Curl.Console -c Release -r <rid> -o <folder>`, run on that runtime's operating
-system, makes its native package; the [Release workflow](../.github/workflows/release.yml) packs
+system, makes that runtime's package; the [Release workflow](../.github/workflows/release.yml) packs
 all seven (ADR-1464).
 
 ## How the source files group

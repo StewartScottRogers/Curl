@@ -1,6 +1,7 @@
 # Publishes the native-AOT `curl` binary for every supported platform, and the Curl.Mcp
 # NuGet packages (BL-2485), each runtime's holding a native-AOT Curl.Mcp packed on its own OS
-# (BL-2486). The Surly.Curl packages (BL-6078, ADR-1464) pack the same way, holding curl itself.
+# (BL-2486). The Surly.Curl packages (BL-6078, ADR-1464) pack the same way, holding curl itself:
+# native AOT off Windows, managed on Windows (BL-6739, ADR-1637).
 # A numbered tag's release job also pushes all 16 packages to nuget.org through
 # trusted publishing, as Surl's release.yml does (ADR-1443, BL-2393); the rolling preview never does.
 #
@@ -254,7 +255,8 @@ jobs:
 
   # Curl.Console packs as the .NET tool Surly.Curl, command `curl` (BL-6078, ADR-1464), in the
   # shape of pack-mcp: a plain `dotnet pack` makes the tool package that points at the six runtime
-  # packages, and `dotnet pack -r <rid>`, on a runner of that OS, makes each native-AOT one.
+  # packages, and `dotnet pack -r <rid>`, on a runner of that OS, makes each one: native AOT off
+  # Windows, managed on Windows so that its install is curl.exe and not a batch file (ADR-1637).
   pack-tool:
     name: Pack Surly.Curl ${{ matrix.rid }}
     strategy:
@@ -308,11 +310,12 @@ jobs:
       - name: Pack the runtime package
         if: matrix.rid != 'any'
         shell: bash
-        run: dotnet pack Hosts/Curl/Curl.Console -c Release -r "$RID" -p:PublishAot=true -p:Version="$VERSION" -o curl-tool-packages
+        run: dotnet pack Hosts/Curl/Curl.Console -c Release -r "$RID" -p:Version="$VERSION" -o curl-tool-packages
 
       # Every package names its runtime's settings; the tool package names the command `curl`; a
-      # runtime package carries its native binary, never curl.dll, and (where the runner can run
-      # it) that binary answers --version with no .NET runtime to be found.
+      # runtime package off Windows carries its native binary, never curl.dll, and (where the runner
+      # can run it) that binary answers --version with no .NET runtime to be found. A Windows one
+      # carries curl.dll and never curl.exe, or the install would be a batch file (ADR-1637).
       - name: Check the package
         shell: pwsh
         run: |
@@ -323,13 +326,19 @@ jobs:
           if ($files.Count -ne 1 -or $files[0].Name -ne $name) { throw "expected only $name" }
           $zip = [IO.Compression.ZipFile]::OpenRead($files[0].FullName)
           try {
-            $entry = $zip.Entries | Where-Object { $_.FullName -eq "tools/any/$env:RID/DotnetToolSettings.xml" }
-            if (-not $entry) { throw "$name has no tools/any/$env:RID/DotnetToolSettings.xml" }
+            $folder = if ($env:RID -like 'win-*') { "tools/net10.0/$env:RID" } else { "tools/any/$env:RID" }
+            $entry = $zip.Entries | Where-Object { $_.FullName -eq "$folder/DotnetToolSettings.xml" }
+            if (-not $entry) { throw "$name has no $folder/DotnetToolSettings.xml" }
             $reader = [IO.StreamReader]::new($entry.Open())
             try { [xml]$settings = $reader.ReadToEnd() } finally { $reader.Dispose() }
             if ($settings.DotNetCliTool.Commands.Command.Name -cne 'curl') { throw "$name does not name the command curl" }
             if ($env:RID -eq 'any') { return }
-            $binary = if ($env:RID -like 'win-*') { 'curl.exe' } else { 'curl' }
+            if ($env:RID -like 'win-*') {
+              if ($settings.DotNetCliTool.Commands.Command.Runner -cne 'dotnet') { throw "$name is not run by dotnet: its install would be curl.cmd" }
+              if ($zip.Entries | Where-Object { $_.Name -eq 'curl.exe' }) { throw "$name holds curl.exe: its install would be curl.cmd" }
+              return
+            }
+            $binary = 'curl'
             $entry = $zip.Entries | Where-Object { $_.FullName -eq "tools/any/$env:RID/$binary" }
             if (-not $entry) { throw "$name has no native tools/any/$env:RID/$binary" }
             if ($zip.Entries | Where-Object { $_.FullName -eq "tools/any/$env:RID/curl.dll" }) { throw "$name holds curl.dll: it was not published native AOT" }
@@ -343,6 +352,17 @@ jobs:
           $answer = & $native --version
           $answer | Write-Host
           if ($LASTEXITCODE -ne 0 -or "$answer" -notlike 'curl *') { throw "$binary did not answer --version" }
+
+      # The tool package is packed here too, into a folder of its own, because an install needs both.
+      - name: Install the Windows tool and check its arguments arrive unchanged
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $source = Join-Path $env:RUNNER_TEMP 'curl-tool-source'
+          dotnet pack Hosts/Curl/Curl.Console -c Release -p:PublishAot=true -p:Version="$env:VERSION" -o $source
+          if ($LASTEXITCODE -ne 0) { throw 'the tool package did not pack' }
+          Copy-Item curl-tool-packages/*.nupkg $source
+          ./.github/release/Test-WindowsToolInstall.ps1 -PackageDirectory $source -Version $env:VERSION
 
       - uses: actions/upload-artifact@v4
         with:

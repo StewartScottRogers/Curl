@@ -100,6 +100,19 @@ public sealed class SurlyPackageMetadataTests
     }
 
     [TestMethod]
+    public void ConsoleProject_PacksItsWindowsToolWithoutAnExecutableSoTheInstallIsNotABatchFile()
+    {
+        XElement windowsTool = XDocument.Load(PackagingPath("Curl.Console.csproj")).Root!
+            .Elements("PropertyGroup")
+            .Single(group => ((string?)group.Attribute("Condition") ?? "").Contains("_IsPacking", StringComparison.Ordinal));
+
+        StringAssert.Contains((string?)windowsTool.Attribute("Condition"), "StartsWith('win-')");
+        Assert.AreEqual("false", (string?)windowsTool.Element("PublishAot"));
+        Assert.AreEqual("false", (string?)windowsTool.Element("SelfContained"));
+        Assert.AreEqual("false", (string?)windowsTool.Element("UseAppHost"));
+    }
+
+    [TestMethod]
     public void ConsolePackedReadme_SaysHowToRunItWithDnxAndThatAGlobalInstallCanShadowTheSystemCurl()
     {
         string readme = File.ReadAllText(PackagingPath("Curl.Console.README.md"));

@@ -1,6 +1,6 @@
 # ADR-1464: The curl program is published to nuget.org as the .NET tool Surly.Curl, native AOT per platform
 
-- Status: Accepted
+- Status: Accepted; amended by ADR-1637 (the Windows packages are managed, not native AOT)
 - Date: 2026-11-27
 - Decided by Claude under Stewart's delegation (BL-6078)
 

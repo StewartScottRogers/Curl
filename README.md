@@ -40,7 +40,7 @@ library and tests.
 
 Every resource is a file of the rolling [`preview` release](https://github.com/StewartScottRogers/Curl/releases/tag/preview), listed with its URL and SHA-256 in [`resources.json`](https://github.com/StewartScottRogers/Curl/releases/download/preview/resources.json). Verify any download against the release's [`SHA256SUMS`](https://github.com/StewartScottRogers/Curl/releases/download/preview/SHA256SUMS). Numbered releases also publish the NuGet packages to nuget.org; the rolling `preview` never reaches nuget.org, so its packages install from a folder. [DOWNLOAD.md](DOWNLOAD.md) has the commands.
 
-With the .NET 10 SDK you can also run the native `curl` from nuget.org, as the tool package `Surly.Curl`, which numbered releases publish from the first one made after 2026-11-27 (in PowerShell write the `--` as `'--'`):
+With the .NET 10 SDK you can also run `curl` from nuget.org, as the tool package `Surly.Curl`, which numbered releases publish from the first one made after 2026-11-27 (in PowerShell write the `--` as `'--'`):
 
 ```sh
 dnx Surly.Curl@<version> --yes -- <curl arguments>
