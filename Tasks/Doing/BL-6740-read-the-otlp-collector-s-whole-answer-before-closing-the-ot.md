@@ -40,3 +40,4 @@ No span is lost: the collector has the whole request by then.
 ## Log
 
 - 2026-12-13: Created.
+- 2026-12-13: Backlog -> Doing. Criteria at claim: 41b81c77 0759b46c 7f500d44 e783c951 00072f1e db646be0.

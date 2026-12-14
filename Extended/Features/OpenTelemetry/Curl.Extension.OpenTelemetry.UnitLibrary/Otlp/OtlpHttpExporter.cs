@@ -10,11 +10,15 @@ namespace Curl.Extension.OpenTelemetry.Otlp;
 /// that verifies the collector's certificate even when the transfer was given <c>-k</c> (EXT-191), and through the
 /// transfer's proxy unless its no-proxy list exempts the collector (EXT-202, ADR-1621).
 /// A 2xx status is success ("Full Success"); any other answer, or none, is a failure, reported and never retried.
+/// The rest of the answer is read before the connection is closed, and nothing in it changes the outcome (BL-6740).
 /// </summary>
 /// <param name="connector">Opens the connection to the collector.</param>
 internal sealed class OtlpHttpExporter(IConnector connector)
 {
     private const int MaxStatusLineLength = 8192;
+
+    /// <summary>How long the collector may take to send the rest of its answer after the status line.</summary>
+    private static readonly TimeSpan AnswerRemainderTimeout = TimeSpan.FromSeconds(5);
 
     /// <summary>
     /// Gets the proxy the transfer selected (<see cref="ITransferContext.Proxy" />), which the export goes through unless
@@ -24,6 +28,9 @@ internal sealed class OtlpHttpExporter(IConnector connector)
 
     /// <summary>Gets the transfer's no-proxy list (<see cref="ITransferContext.NoProxy" />), or <see langword="null" /> to exempt no host.</summary>
     internal string? NoProxy { get; init; }
+
+    /// <summary>Gets the clock that bounds the read of the rest of the collector's answer; the system's by default.</summary>
+    internal TimeProvider TimeProvider { get; init; } = TimeProvider.System;
 
     /// <summary>Posts <paramref name="body" /> to <paramref name="endpoint" />.</summary>
     /// <param name="endpoint">The traces endpoint, such as <c>http://localhost:4318/v1/traces</c>.</param>
@@ -48,19 +55,39 @@ internal sealed class OtlpHttpExporter(IConnector connector)
 
         await using (connection)
         {
-            try
-            {
-                await connection.WriteAsync(RequestBytes(uri, route, body), cancellationToken);
-                await connection.FlushAsync(cancellationToken);
-                return Outcome(await ReadStatusLineAsync(connection, cancellationToken));
-            }
-            catch (IOException failure)
-            {
-                return failure.Message;
-            }
+            return await PostAsync(connection, RequestBytes(uri, route, body), cancellationToken);
         }
     }
 
+    private async Task<string?> PostAsync(IConnection connection, byte[] request, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await connection.WriteAsync(request, cancellationToken);
+            await connection.FlushAsync(cancellationToken);
+            return await ReadOutcomeAsync(connection, cancellationToken);
+        }
+        catch (IOException failure)
+        {
+            return failure.Message;
+        }
+    }
+
+    private async Task<string?> ReadOutcomeAsync(IConnection connection, CancellationToken cancellationToken)
+    {
+        var statusLine = await ReadStatusLineAsync(connection, cancellationToken);
+        if (StatusOf(statusLine) is not { } status)
+        {
+            return "the collector sent no HTTP response";
+        }
+
+        if (statusLine.EndsWith('\n'))
+        {
+            await ReadAnswerRemainderAsync(connection, status, cancellationToken);
+        }
+
+        return status is >= 200 and < 300 ? null : $"the collector answered {statusLine.TrimEnd('\r', '\n')}";
+    }
     private static byte[] RequestBytes(Uri endpoint, ProxiedEndpointRoute route, byte[] body)
     {
         var host = endpoint.HostNameType == UriHostNameType.IPv6 ? $"[{endpoint.IdnHost}]" : endpoint.IdnHost;
@@ -78,24 +105,39 @@ internal sealed class OtlpHttpExporter(IConnector connector)
         return [.. Encoding.Latin1.GetBytes(head.ToString()), .. body];
     }
 
+    // The line keeps its line feed, which a line cut short by the limit or the close does not have.
     private static async Task<string> ReadStatusLineAsync(IConnection connection, CancellationToken cancellationToken)
     {
         var line = new List<byte>();
         var buffer = new byte[1];
-        while (line.Count < MaxStatusLineLength && await connection.ReadAsync(buffer, cancellationToken) == 1 && buffer[0] != '\n')
+        while (line.Count < MaxStatusLineLength && buffer[0] != '\n' && await connection.ReadAsync(buffer, cancellationToken) == 1)
         {
             line.Add(buffer[0]);
         }
 
-        return Encoding.Latin1.GetString([.. line]).TrimEnd('\r');
+        return Encoding.Latin1.GetString([.. line]);
     }
 
-    private static string? Outcome(string statusLine)
+    // The status has already said whether the collector took the spans, so a rest that fails, stalls or is cancelled changes nothing.
+    private async Task ReadAnswerRemainderAsync(IConnection connection, int status, CancellationToken cancellationToken)
     {
-        var parts = statusLine.Split(' ', 3);
+        using var timeout = new CancellationTokenSource(AnswerRemainderTimeout, TimeProvider);
+        using var either = CancellationTokenSource.CreateLinkedTokenSource(timeout.Token, cancellationToken);
+        try
+        {
+            await new OtlpCollectorAnswerRemainder(connection).ReadAsync(status, either.Token);
+        }
+        catch (Exception failure) when (failure is IOException or OperationCanceledException)
+        {
+        }
+    }
+
+    private static int? StatusOf(string statusLine)
+    {
+        var parts = statusLine.TrimEnd('\r', '\n').Split(' ', 3);
         return parts.Length >= 2 && parts[0].StartsWith("HTTP/", StringComparison.Ordinal)
             && int.TryParse(parts[1], NumberStyles.None, CultureInfo.InvariantCulture, out var status)
-            ? status is >= 200 and < 300 ? null : $"the collector answered {statusLine}"
-            : "the collector sent no HTTP response";
+            ? status
+            : null;
     }
 }
