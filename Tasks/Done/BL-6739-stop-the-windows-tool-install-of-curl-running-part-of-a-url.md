@@ -8,7 +8,7 @@ depends-on: []
 touches: [Hosts/Curl/Curl.Console/Curl.Console.csproj, Hosts/Curl/Curl.Console/README.md, .github/workflows/release.yml, DOWNLOAD.md, Documentation/Planning/Decisions]
 requirement: none
 created: 2026-12-13
-completed:
+completed: 2026-12-13
 ---
 # BL-6739 — Stop the Windows tool install of curl running part of a URL as a command
 
@@ -47,12 +47,12 @@ Start at `Hosts/Curl/Curl.Console/Curl.Console.csproj` (the `PackAsTool` block) 
 
 ## Acceptance criteria
 
-- [ ] After `dotnet tool install Surly.Curl --tool-path <dir>` from the packed packages on win-x64, `<dir>` holds `curl.exe` and no `curl.cmd`.
-- [ ] Run from PowerShell against a loopback server, that `curl` sends the five arguments in the table exactly as given, and no text after `&` is run as a command.
-- [ ] In Git Bash with `<dir>` first on PATH, `command -v curl` names the file in `<dir>`.
-- [ ] `release.yml` checks the first two on Windows after packing and fails the release when either does not hold.
-- [ ] The linux and osx runtime packages are still native AOT.
-- [ ] A decision record that amends ADR-1464 says how the Windows tool is packed and what it costs in start-up time and package size; `DOWNLOAD.md` and `Hosts/Curl/Curl.Console/README.md` agree with it.
+- [x] After `dotnet tool install Surly.Curl --tool-path <dir>` from the packed packages on win-x64, `<dir>` holds `curl.exe` and no `curl.cmd`.
+- [x] Run from PowerShell against a loopback server, that `curl` sends the five arguments in the table exactly as given, and no text after `&` is run as a command.
+- [x] In Git Bash with `<dir>` first on PATH, `command -v curl` names the file in `<dir>`.
+- [x] `release.yml` checks the first two on Windows after packing and fails the release when either does not hold.
+- [x] The linux and osx runtime packages are still native AOT.
+- [x] A decision record that amends ADR-1464 says how the Windows tool is packed and what it costs in start-up time and package size; `DOWNLOAD.md` and `Hosts/Curl/Curl.Console/README.md` agree with it.
 
 ## Notes
 
@@ -67,3 +67,4 @@ Start at `Hosts/Curl/Curl.Console/Curl.Console.csproj` (the `PackAsTool` block) 
 
 - 2026-12-13: Created.
 - 2026-12-13: Backlog -> Doing. Criteria at claim: d3f18d3d fc2473db 8a351ff5 29353cb5 38f19179 6bd6c2c4.
+- 2026-12-13: Doing -> Done. PR #493 merged at bc6e023b21; released in v0.4.0-preview.23. The release installs the packed tool on win-x64 and win-arm64 and all five arguments arrive unchanged; the install from nuget.org was rechecked with the original URL. ADR-1637.
