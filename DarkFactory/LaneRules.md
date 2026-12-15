@@ -96,6 +96,13 @@ modified; never edit anything under `bin/`, `obj/` or `.vs/`.
 - **Base class library only.** Write against `System.*`. The only packages are the
   `MSTest` meta-package. Never add a package: block and ask Stewart. No mocking,
   fluent-assertion, parser or JSON library. Tests use MSTest.
+- **Three tiers for BCL reuse** (ADR-1639). Universal primitives (hex, base64, SHA-2,
+  HMAC, UTF-8, collections) call the BCL; hand-building one needs a reason in the commit
+  message (the BCL's bytes differ from curl's, a supported platform lacks it, or it is not
+  AOT-safe). Curl's own behaviour (parsing, framing, output formats) is hand-built in plain
+  code that translates line for line: no `unsafe`, `stackalloc` or deep LINQ unless
+  measured behaviour needs them. Platform-bound code stays behind an interface such as
+  `IConnection`.
 - **Tests pass on Windows, Linux and macOS.** CI runs the fast tests on all three, but
   lanes test only on Windows, so every test is platform-neutral: no drive-letter URL
   (`file:///C:/...`) or other Windows-only path, error text, certificate or key outside a

@@ -8,7 +8,7 @@ depends-on: []
 touches: [Extended/Features/OpenTelemetry/Curl.Extension.OpenTelemetry.UnitLibrary/Otlp/OtlpHttpExporter.cs, Extended/Features/OpenTelemetry/Curl.Extension.OpenTelemetry.UnitTests/Otlp/OtlpHttpExporterTests.cs]
 requirement: none
 created: 2026-12-13
-completed:
+completed: 2026-12-14
 ---
 # BL-6740 — Read the OTLP collector's whole answer before closing the --otel-endpoint connection
 
@@ -26,12 +26,12 @@ No span is lost: the collector has the whole request by then.
 
 ## Acceptance criteria
 
-- [ ] A test in `OtlpHttpExporterTests` shows that the exporter reads every byte of an answer whose body arrives after its status line before it disposes the connection, for a `Content-Length` answer, a chunked answer and one ended by the close of the connection.
-- [ ] A test shows that the exporter stops at the end of a `Content-Length` or chunked body on a connection the collector keeps open, without waiting for the close.
-- [ ] A test shows that a read that fails after a 2xx status still counts as a successful export.
-- [ ] A test shows that an answer longer than the exporter's size limit ends the read and keeps the outcome its status gave.
-- [ ] Cancelling the export's token while the rest of the answer is read ends the read; a test pins it.
-- [ ] `Curl.Extension.OpenTelemetry.UnitLibrary` stays inside the four quality gates, and the fast tests pass.
+- [x] A test in `OtlpHttpExporterTests` shows that the exporter reads every byte of an answer whose body arrives after its status line before it disposes the connection, for a `Content-Length` answer, a chunked answer and one ended by the close of the connection.
+- [x] A test shows that the exporter stops at the end of a `Content-Length` or chunked body on a connection the collector keeps open, without waiting for the close.
+- [x] A test shows that a read that fails after a 2xx status still counts as a successful export.
+- [x] A test shows that an answer longer than the exporter's size limit ends the read and keeps the outcome its status gave.
+- [x] Cancelling the export's token while the rest of the answer is read ends the read; a test pins it.
+- [x] `Curl.Extension.OpenTelemetry.UnitLibrary` stays inside the four quality gates, and the fast tests pass.
 
 ## Notes
 
@@ -41,3 +41,4 @@ No span is lost: the collector has the whole request by then.
 
 - 2026-12-13: Created.
 - 2026-12-13: Backlog -> Doing. Criteria at claim: 41b81c77 0759b46c 7f500d44 e783c951 00072f1e db646be0.
+- 2026-12-14: Doing -> Done. PR #494 merged at d09bf6070e; tagged v0.4.0-preview.24. A collector that delays its body is reset 5 of 5 by the old build and 0 of 5 by the new one. ADR-1638.
