@@ -444,6 +444,14 @@ What Curl adds beyond upstream curl - a scheme or feature curl does not have - i
   reference is added — hand-roll the small piece needed, or stop and ask. Test projects use
   MSTest, the framework in the .NET SDK; no third-party test, mocking or assertion
   library is permitted.
+- **Three tiers for BCL reuse** (ADR-1639; the code is meant to port to other languages
+  later). Universal primitives (hex, base64, SHA-2, HMAC, UTF-8, collections) call the
+  BCL. Hand-building one needs a stated reason in the commit or an ADR: the BCL's bytes
+  differ from curl's, a supported platform lacks it, or it is not AOT-safe. Curl's own
+  behaviour (parsing, framing, output formats) is hand-built in plain, line-for-line
+  translatable code, without `unsafe`, `stackalloc` or deep LINQ unless measured behaviour
+  needs them. Platform-bound code (sockets, OS TLS, SSPI/GSS-API, files) sits behind an
+  interface such as `IConnection`.
 - **Tests pass on Windows, Linux and macOS.** CI runs the fast tests on all three, and
   a red Linux or macOS job blocks the dark factory's merge to `master`, but lanes only
   test on Windows - so write every test to be platform-neutral. No drive-letter URL

@@ -46,7 +46,10 @@ You turn intent into tasks. You write files under `Tasks/` and nothing else.
    doc fix, one test) add `model: sonnet` to its front matter, after `touches`; when it is
    clearly hard (new crypto, a protocol state machine, a subtle concurrency fix) add
    `model: opus`. Otherwise leave `model:` out and the dark factory's rule chooses
-   (BL-1705; the `model` row in the skill).
+   (BL-1705; the `model` row in the skill). A task that adds production code gets a
+   **BCL survey** line in `Notes` (ADR-1639): the `System.*` APIs it should use for
+   universal primitives, or why none fits, and which parts are curl's own behaviour to
+   hand-build or platform code to keep behind an interface.
 6. **Plan for parallel lanes** (Stewart, 2026-10-21: always run highly parallel). Two tasks
    whose `touches` overlap never run at once, so: give sibling tasks in one new project
    disjoint subfolders (`Curl.X.UnitLibrary/Hashes/`), never the whole folder; design new
