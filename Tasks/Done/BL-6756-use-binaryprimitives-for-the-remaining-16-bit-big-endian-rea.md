@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Networking/Curl.Networking.UnitLibrary/DerCertificateFile.cs, Transfer/Networking/Curl.Networking.UnitLibrary/DnsAnswerReader.Name.cs, Transfer/Networking/Curl.Networking.UnitLibrary/TlsRecordHeaderTap.cs]
 requirement: none
 created: 2026-12-16
-completed:
+completed: 2026-12-16
 ---
 # BL-6756 — Use BinaryPrimitives for the remaining 16-bit big-endian reads in Curl.Networking
 
@@ -22,11 +22,11 @@ ADR-1639, follow-up to BL-6752. A fresh grep of Transfer/Networking/Curl.Network
 
 ## Acceptance criteria
 
-- [ ] Each named file reads 16-bit big-endian values with BinaryPrimitives (ReadUInt16BigEndian and the like); no (b << 8) | b assembly of that width remains in it, except a variable-width DER length that stays hand-built with a comment saying why.
-- [ ] The 24-bit lengths in ServerHandshakeRecordReader.cs stay hand-built and untouched (not in touches).
-- [ ] Existing tests pass unchanged; DNS name decoding, TLS record header tapping and DER certificate parsing give identical results (pinned by existing or new tests, including short-buffer cases).
-- [ ] dotnet build of Curl.Networking.UnitLibrary with -warnaserror is clean and fast tests of Curl.Networking.UnitTests pass.
-- [ ] Measure-CodeQuality.ps1 on Curl.Networking.UnitLibrary shows all four gates met.
+- [x] Each named file reads 16-bit big-endian values with BinaryPrimitives (ReadUInt16BigEndian and the like); no (b << 8) | b assembly of that width remains in it, except a variable-width DER length that stays hand-built with a comment saying why.
+- [x] The 24-bit lengths in ServerHandshakeRecordReader.cs stay hand-built and untouched (not in touches).
+- [x] Existing tests pass unchanged; DNS name decoding, TLS record header tapping and DER certificate parsing give identical results (pinned by existing or new tests, including short-buffer cases).
+- [x] dotnet build of Curl.Networking.UnitLibrary with -warnaserror is clean and fast tests of Curl.Networking.UnitTests pass.
+- [x] Measure-CodeQuality.ps1 on Curl.Networking.UnitLibrary shows all four gates met.
 
 ## Notes
 
@@ -36,3 +36,5 @@ BCL survey: BinaryPrimitives is the universal primitive (ADR-1639 tier 1).
 
 - 2026-12-16: Created.
 - 2026-12-16: Backlog -> Doing. Criteria at claim: 2cd35a17 0d9b582e 2d691153 fac1b787 68dac037.
+- 2026-12-16: TlsRecordHeaderTap and DnsAnswerReader.Name now use BinaryPrimitives.ReadUInt16BigEndian (DNS pointer masked with 0x3FFF; the existing position+1 bounds check still guards short buffers). DerCertificateFile's long-form length is 1 to 4 octets, variable width, so it stays hand-built with a comment. Build clean, Networking.UnitTests 5833 passed, quality gates met (0 failing members).
+- 2026-12-16: Doing -> Done. 16-bit big-endian reads in TlsRecordHeaderTap and DnsAnswerReader use BinaryPrimitives; DER variable-width length stays hand-built
