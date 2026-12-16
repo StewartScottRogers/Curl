@@ -47,8 +47,8 @@ public sealed class CurlVersionTests
 
         string text = CurlVersion.Text(library);
 
-        Assert.AreEqual("libcurl/8.23.0 Schannel", text);
-        StringAssert.EndsWith("curl 8.23.0 (x86_64-w64-mingw32) libcurl/8.23.0 Schannel", " " + text);
+        Assert.AreEqual("libcurl/8.24.0 Schannel", text);
+        StringAssert.EndsWith("curl 8.24.0 (x86_64-w64-mingw32) libcurl/8.24.0 Schannel", " " + text);
     }
 
     [TestMethod]
@@ -80,8 +80,8 @@ public sealed class CurlVersionTests
         CurlVersionInfoData info = CurlVersion.Info(library, age);
 
         Assert.AreEqual(CurlVersionAge.Twelfth, info.Age);
-        Assert.AreEqual("8.23.0", info.Version);
-        Assert.AreEqual(0x081700, info.VersionNumber);
+        Assert.AreEqual("8.24.0", info.Version);
+        Assert.AreEqual(0x081800, info.VersionNumber);
         Assert.AreEqual("x86_64-w64-mingw32", info.Host);
         Assert.AreEqual(SchannelBuildBits, info.Features);
         Assert.AreEqual("Schannel", info.SslVersion);
@@ -128,7 +128,7 @@ public sealed class CurlVersionTests
         Assert.IsNull(info.SslVersion);
         Assert.IsEmpty(info.Protocols);
         Assert.IsEmpty(info.FeatureNames);
-        Assert.AreEqual("libcurl/8.23.0", CurlVersion.Text(library));
+        Assert.AreEqual("libcurl/8.24.0", CurlVersion.Text(library));
     }
 
     [TestMethod]
@@ -137,8 +137,8 @@ public sealed class CurlVersionTests
         CurlLibrary library = Init(SchannelBuild);
         await library.DisposeAsync();
 
-        Assert.AreEqual("libcurl/8.23.0 Schannel", CurlVersion.Text(library));
-        Assert.AreEqual("8.23.0", CurlVersion.Info(library).Version);
+        Assert.AreEqual("libcurl/8.24.0 Schannel", CurlVersion.Text(library));
+        Assert.AreEqual("8.24.0", CurlVersion.Info(library).Version);
     }
 
     [TestMethod]

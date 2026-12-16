@@ -16,7 +16,7 @@ public sealed class TransferWriteOutVariablesJsonTests
 
     /// <summary>The reference build's <c>curl_version</c>, so a test can pin curl's bytes whole.</summary>
     private const string ReferenceLibraryVersion =
-        "libcurl/8.23.0 Schannel zlib/1.3.2 WinIDN WinLDAP";
+        "libcurl/8.24.0 Schannel zlib/1.3.2 WinIDN WinLDAP";
 
     /// <summary>A clock whose timestamps are microseconds, so a test writes curl's microsecond values directly.</summary>
     private static readonly TimeProvider Clock = new MicrosecondTimeProvider();
@@ -263,10 +263,10 @@ public sealed class TransferWriteOutVariablesJsonTests
     }
 
     [TestMethod]
-    [DataRow(true, false, "libcurl/8.23.0 Schannel zlib/1.3.2 WinIDN WinLDAP")]
-    [DataRow(true, true, "libcurl/8.23.0 Schannel zlib/1.3.2 WinIDN WinLDAP")]
-    [DataRow(false, true, "libcurl/8.23.0 SecureTransport")]
-    [DataRow(false, false, "libcurl/8.23.0 OpenSSL")]
+    [DataRow(true, false, "libcurl/8.24.0 Schannel zlib/1.3.2 WinIDN WinLDAP")]
+    [DataRow(true, true, "libcurl/8.24.0 Schannel zlib/1.3.2 WinIDN WinLDAP")]
+    [DataRow(false, true, "libcurl/8.24.0 SecureTransport")]
+    [DataRow(false, false, "libcurl/8.24.0 OpenSSL")]
     public void FormatLibraryVersion_NamesThePlatformsTlsBackend(bool isWindows, bool isMacOS, string expected)
     {
         TestDiagnostics diagnostics = TestDiagnostics.For(TestContext);
