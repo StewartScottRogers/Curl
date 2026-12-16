@@ -37,3 +37,4 @@ BCL survey: BinaryPrimitives is the universal primitive. Bounds-check behaviour 
 ## Log
 
 - 2026-12-16: Created.
+- 2026-12-16: Backlog -> Doing. Criteria at claim: d45a9712 9ec9ba08 6a8b81a0 fac1b787 68dac037.
