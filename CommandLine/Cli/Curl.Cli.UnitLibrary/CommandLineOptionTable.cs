@@ -963,8 +963,8 @@ public static partial class CommandLineOptionTable
     /// Encodes a <c>--data-urlencode</c> or <c>--url-query</c> value as curl 8.21.0 does. The value
     /// splits at its first <c>=</c>, or, when it holds none, at its first <c>@</c>. With neither, the
     /// whole value is the content. With <c>=</c>, the text after it is the content. With <c>@</c>, the
-    /// content is the bytes of the file named after it (standard input for <c>-</c>), and an empty
-    /// file makes the whole piece empty. The content is escaped by <see cref="UrlEncodedContent.Escape"/>
+    /// content is the bytes of the file named after it (standard input for <c>-</c>); an empty
+    /// file leaves the name and its <c>=</c> alone, as curl 8.24.0 does. The content is escaped by <see cref="UrlEncodedContent.Escape"/>
     /// and, when the text before the split is not empty, follows that text, unencoded, and a <c>=</c>.
     /// A file that cannot be read is refused with <see cref="CommandLineRefusal.DataFileUnreadable"/>.
     /// </summary>
@@ -990,7 +990,7 @@ public static partial class CommandLineOptionTable
         }
 
         CommandLineRefusal? refusal = ReadAtFile(options, value[(split + 1)..], spelledOption, dataFileReader, false, false, out byte[] contents);
-        encoded = contents.Length == 0 ? string.Empty : NameAndEscapedContent(name, contents);
+        encoded = NameAndEscapedContent(name, contents);
         return refusal;
     }
 
