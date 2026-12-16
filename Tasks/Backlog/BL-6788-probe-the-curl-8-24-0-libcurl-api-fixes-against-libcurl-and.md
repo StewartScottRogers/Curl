@@ -5,7 +5,7 @@ priority: Normal
 assignee: Claude
 pipeline: feature
 depends-on: []
-[Documentation/Planning/Curl-8.24.0-Fixes.md]
+touches: [Documentation/Planning/Curl-8.24.0-Fixes.md]
 requirement: none
 created: 2026-12-16
 completed:
