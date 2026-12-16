@@ -36,6 +36,7 @@ public sealed class Pop3LoginOptionsTests
 
     [TestMethod]
     [DataRow("AUTH=USER")]
+    [DataRow("AUTH=NTLM")]
     [DataRow("AUTH=")]
     [DataRow("AUTH")]
     [DataRow("FOO=bar")]

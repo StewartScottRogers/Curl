@@ -112,6 +112,7 @@ public sealed class ImapLoginOptionsTests
 
     [TestMethod]
     [DataRow("AUTH=BOGUS")]
+    [DataRow("AUTH=NTLM")]
     [DataRow("FOO=1")]
     [DataRow("AUTH=")]
     [DataRow(";AUTH=LOGIN")]

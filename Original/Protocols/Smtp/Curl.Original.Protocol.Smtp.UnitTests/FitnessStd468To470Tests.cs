@@ -9,7 +9,7 @@ namespace Curl.Original.Protocol.Smtp;
 /// <summary>
 /// STD-468, STD-469 and STD-470 (BL-6714): <c>-m</c> passing while the end-of-data reply is awaited is curl's
 /// <c>server response timeout</c> with the 354 kept as the response code; <c>-m</c> passing at any other wait, and
-/// a NUL byte in the EHLO reply, keep the last reply's code; a failed NTLM exchange (exit 94) keeps the 334 and writes
+/// a NUL byte in the EHLO reply, keep the last reply's code; a failed SASL exchange (exit 94) keeps the 334 and writes
 /// no <c>-v</c> line of its message.
 /// </summary>
 [TestClass]
@@ -81,9 +81,9 @@ public sealed class FitnessStd468To470Tests
     {
         var events = new RecordingTransferEvents();
         TransferContext context = MailContext(CancellationToken.None, events, new NetworkCredential("user", "pencil"));
-        var connection = new ScriptedConnection(Encoding.Latin1.GetBytes("220 mock\r\n250-mock\r\n250 AUTH NTLM\r\n334 \r\n"));
+        var connection = new ScriptedConnection(Encoding.Latin1.GetBytes("220 mock\r\n250-mock\r\n250 AUTH PLAIN\r\n334 \r\n"));
 
-        SmtpRun run = await SmtpRun.ExecuteAsync(TestDiagnostics.For(TestContext), context, connection, new RejectingSaslAuthenticator("NTLM"));
+        SmtpRun run = await SmtpRun.ExecuteAsync(TestDiagnostics.For(TestContext), context, connection, new RejectingSaslAuthenticator("PLAIN"));
 
         Assert.AreEqual(CurlExitCode.AuthError, run.Result.ExitCode);
         Assert.AreEqual(334, run.Result.Report?.ResponseCode);

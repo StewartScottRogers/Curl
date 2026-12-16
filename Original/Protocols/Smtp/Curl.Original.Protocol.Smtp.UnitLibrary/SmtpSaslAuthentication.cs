@@ -27,7 +27,7 @@ namespace Curl.Original.Protocol.Smtp;
 /// and gives no cancel reason for is exit 67 <c>Login denied</c> with nothing more sent.</item>
 /// <item>A <c>334</c> whose text is not base64 (empty text or text starting <c>=</c> is an
 /// empty challenge) is handed over empty to a mechanism that ignores it. A mechanism that
-/// reads it - every GSSAPI challenge, the first one a CRAM-MD5, DIGEST-MD5 or NTLM exchange
+/// reads it - every GSSAPI challenge, the first one a CRAM-MD5 or DIGEST-MD5 exchange
 /// answers - is cancelled with <c>*</c>: the reply is read whatever it is, the mechanism is
 /// dropped from the offered ones and the authenticator chooses again. None left is exit 67
 /// <c>Authentication cancelled</c> (BL-774).</item>
@@ -55,10 +55,10 @@ internal sealed class SmtpSaslAuthentication(SmtpControlChannel channel, ISaslAu
 
     private static readonly char[] MechanismSeparators = [' ', '\t'];
 
-    /// <summary>The SASL mechanisms curl 8.21.0 knows by name, in any case.</summary>
+    /// <summary>The SASL mechanisms curl 8.24.0 knows by name, in any case.</summary>
     private static readonly HashSet<string> KnownMechanisms = new(StringComparer.OrdinalIgnoreCase)
     {
-        "LOGIN", "PLAIN", "CRAM-MD5", "DIGEST-MD5", "GSSAPI", "EXTERNAL", "NTLM", "XOAUTH2", "OAUTHBEARER", "SCRAM-SHA-1", "SCRAM-SHA-256",
+        "LOGIN", "PLAIN", "CRAM-MD5", "DIGEST-MD5", "GSSAPI", "EXTERNAL", "XOAUTH2", "OAUTHBEARER", "SCRAM-SHA-1", "SCRAM-SHA-256",
     };
 
     /// <summary>
@@ -218,13 +218,13 @@ internal sealed class SmtpSaslAuthentication(SmtpControlChannel channel, ISaslAu
     /// <summary>
     /// Whether curl decodes challenge <paramref name="index" /> of <paramref name="mechanism" />
     /// (<c>get_server_message</c> in <c>lib/sasl.c</c>): every GSSAPI challenge, and the first
-    /// one a CRAM-MD5, DIGEST-MD5 or NTLM exchange answers (NTLM's Type 2).
+    /// one a CRAM-MD5 or DIGEST-MD5 exchange answers.
     /// </summary>
     private static bool ReadsChallenge(string mechanism, int index) =>
         mechanism.ToUpperInvariant() switch
         {
             "GSSAPI" => true,
-            "CRAM-MD5" or "DIGEST-MD5" or "NTLM" => index == 0,
+            "CRAM-MD5" or "DIGEST-MD5" => index == 0,
             _ => false,
         };
 
@@ -400,7 +400,7 @@ internal sealed class SmtpSaslAuthentication(SmtpControlChannel channel, ISaslAu
     }
 
     /// <summary>
-    /// Accepts a <c>235</c> once a message was sent, and for NTLM only after the Type-2 challenge was
+    /// Accepts a <c>235</c> once a message was sent, and for a mechanism that waits on challenges only after they were
     /// answered, since RFC 4422 section 3.6 has the mechanism finish before success (BL-5012).
     /// </summary>
     private ExchangeOutcome Outcome(SmtpReply reply, bool messageSent, string mechanism) =>
@@ -411,7 +411,7 @@ internal sealed class SmtpSaslAuthentication(SmtpControlChannel channel, ISaslAu
     /// <summary>How many server challenges a mechanism must have had answered before a <c>235</c> is genuine (BL-5810).</summary>
     private static int ChallengesRequired(string mechanism) =>
         mechanism.Equals("DIGEST-MD5", StringComparison.OrdinalIgnoreCase) ? 2
-        : mechanism.Equals("NTLM", StringComparison.OrdinalIgnoreCase) || mechanism.Equals("LOGIN", StringComparison.OrdinalIgnoreCase) || mechanism.Equals("CRAM-MD5", StringComparison.OrdinalIgnoreCase) ? 1
+        : mechanism.Equals("LOGIN", StringComparison.OrdinalIgnoreCase) || mechanism.Equals("CRAM-MD5", StringComparison.OrdinalIgnoreCase) ? 1
         : 0;
 
     /// <summary>

@@ -34,7 +34,7 @@ internal sealed record Pop3LoginOptions(Pop3LoginMethod Method, string? Required
     /// </summary>
     private static readonly string[] KnownMechanisms =
     [
-        "LOGIN", "PLAIN", "CRAM-MD5", "DIGEST-MD5", "GSSAPI", "EXTERNAL", "NTLM", "XOAUTH2", "OAUTHBEARER",
+        "LOGIN", "PLAIN", "CRAM-MD5", "DIGEST-MD5", "GSSAPI", "EXTERNAL", "XOAUTH2", "OAUTHBEARER",
         "SCRAM-SHA-1", "SCRAM-SHA-256",
     ];
 

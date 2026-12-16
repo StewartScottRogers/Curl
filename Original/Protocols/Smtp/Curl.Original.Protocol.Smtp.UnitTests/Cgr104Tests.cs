@@ -19,6 +19,7 @@ public sealed class Cgr104Tests
 {
     [TestMethod]
     [DataRow("AUTH=BOGUS")]
+    [DataRow("AUTH=NTLM")]
     [DataRow("FOO=BAR")]
     [DataRow("AUTH=")]
     [DataRow("AUTH=PLAIN;FOO=BAR")]

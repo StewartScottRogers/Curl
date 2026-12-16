@@ -37,6 +37,7 @@ public sealed class Pop3ProtocolHandlerNoLoginMechanismTests
     [TestMethod]
     [DataRow("+OK\r\nTOP\r\n.\r\n", "user", null, null, Offered, DisplayName = "No SASL, no USER, no timestamp")]
     [DataRow("+OK\r\nSASL FOO\r\n.\r\n", "user", null, null, Offered, DisplayName = "SASL FOO only")]
+    [DataRow("+OK\r\nSASL NTLM\r\n.\r\n", "user", null, null, Offered, DisplayName = "SASL NTLM only, which curl 8.24.0 does not recognize")]
     [DataRow(DefaultCapa, null, "tok", null, Overlap, DisplayName = "--oauth2-bearer against SASL PLAIN LOGIN")]
     [DataRow(DefaultCapa, "user", null, "AUTH=CRAM-MD5", Overlap, DisplayName = "AUTH=CRAM-MD5 against SASL PLAIN LOGIN")]
     [DataRow("+OK\r\nTOP\r\n.\r\n", "user", null, "AUTH=*", Offered, DisplayName = "AUTH=* with nothing offered")]
