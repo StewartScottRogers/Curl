@@ -719,7 +719,7 @@ internal sealed class ImapSession(
             written += line.Length;
             if (literalSize is { } size)
             {
-                return await CopyListedLiteralAsync(size, written, writtenBeforeLine).ConfigureAwait(false);
+                return await CopyListedLiteralAsync(size, written, writtenBeforeLine, ignoresContinuation).ConfigureAwait(false);
             }
         }
     }
@@ -746,18 +746,52 @@ internal sealed class ImapSession(
     /// listed lines against the literal's size and ends the transfer with exit 18 and no
     /// <c>LOGOUT</c> (measured with curl 8.23.0, 2026-12-07; STD-357).
     /// </summary>
-    private async ValueTask<TransferResult> CopyListedLiteralAsync(long size, long written, long writtenByEarlierLines)
+    private async ValueTask<TransferResult> CopyListedLiteralAsync(long size, long written, long writtenByEarlierLines, bool isCustomCommand)
     {
         Phase = ImapSessionPhase.Transferring;
+
+        // curl sets up no download, so no final FETCH state, when the literal came whole with its line.
+        bool literalCameWhole = channel.UnreadByteCount >= size;
         if (await CopyLiteralAsync(size, written, reportsProgress: false).ConfigureAwait(false) is { } failure)
         {
             return await LogoutIfBodyRefusedAsync(failure).ConfigureAwait(false);
         }
 
-        return writtenByEarlierLines > 0
-            ? TransferResult.Failure(CurlExitCode.PartialFile, ImapSessionMessages.TransferClosedPastTheLiteral(writtenByEarlierLines), written + size)
-            : await LogoutAndSucceedAsync(written + size).ConfigureAwait(false);
+        // curl 8.24.0 fails a response whose already-read remainder holds another literal (BL-6803).
+        if (channel.UnreadBytesHoldLiteral())
+        {
+            return await LogoutAndFailAsync(CurlExitCode.WeirdServerReply, ImapSessionMessages.MultipleLiterals, written + size).ConfigureAwait(false);
+        }
+
+        if (writtenByEarlierLines > 0)
+        {
+            return TransferResult.Failure(CurlExitCode.PartialFile, ImapSessionMessages.TransferClosedPastTheLiteral(writtenByEarlierLines), written + size);
+        }
+
+        return await FinishListedLiteralAsync(isCustomCommand && !literalCameWhole, written + size).ConfigureAwait(false);
     }
+
+    /// <summary>
+    /// Ends a listing whose literal is copied: a custom command whose literal did not come whole with its
+    /// line first waits for its completion, as curl's final <c>FETCH</c> state does (BL-6803); then <c>LOGOUT</c>.
+    /// </summary>
+    private async ValueTask<TransferResult> FinishListedLiteralAsync(bool waitsForCompletion, long bytesWritten)
+    {
+        if (!waitsForCompletion)
+        {
+            return await LogoutAndSucceedAsync(bytesWritten).ConfigureAwait(false);
+        }
+
+        ImapResponse completion = await channel.ReadFetchCompletionAsync(ignoresContinuation: true).ConfigureAwait(false)
+            ?? throw new ImapResponseMissingException(channel.LastReadFailure);
+        return completion.Status == ImapResponseStatus.Ok
+            ? await LogoutAndSucceedAsync(bytesWritten).ConfigureAwait(false)
+            : await LogoutAndFailAsync(CurlExitCode.WeirdServerReply, FetchCompletionFailureText(completion.Status), bytesWritten).ConfigureAwait(false);
+    }
+
+    /// <summary>The text curl prints when the final <c>FETCH</c> state ends with <paramref name="status" /> in place of <c>OK</c>.</summary>
+    private static string FetchCompletionFailureText(ImapResponseStatus status) =>
+        status == ImapResponseStatus.MultipleLiterals ? ImapSessionMessages.MultipleLiterals : ImapSessionMessages.WeirdServerReply;
 
     /// <summary>
     /// Sends <c>LOGOUT</c> before returning <paramref name="failure" /> when it is a listing's
@@ -816,11 +850,11 @@ internal sealed class ImapSession(
         }
 
         Phase = ImapSessionPhase.Completing;
-        ImapResponse completion = await channel.ReadResponseAsync(NoUntagged).ConfigureAwait(false)
+        ImapResponse completion = await channel.ReadFetchCompletionAsync(ignoresContinuation: false).ConfigureAwait(false)
             ?? throw new ImapResponseMissingException(channel.LastReadFailure);
         if (completion.Status != ImapResponseStatus.Ok)
         {
-            return await LogoutAndFailAsync(CurlExitCode.WeirdServerReply, ImapSessionMessages.WeirdServerReply, size).ConfigureAwait(false);
+            return await LogoutAndFailAsync(CurlExitCode.WeirdServerReply, FetchCompletionFailureText(completion.Status), size).ConfigureAwait(false);
         }
 
         await LogoutOrKeepAsync(keeps: true).ConfigureAwait(false);

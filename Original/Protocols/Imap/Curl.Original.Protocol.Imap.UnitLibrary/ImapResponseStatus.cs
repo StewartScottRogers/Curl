@@ -26,4 +26,10 @@ internal enum ImapResponseStatus
     /// was waiting for, read before the response completed.
     /// </summary>
     Untagged,
+
+    /// <summary>
+    /// Not a completion: a line holding another literal arrived where only the completion of a
+    /// <c>FETCH</c> was waited for (<see cref="ImapControlChannel.ReadFetchCompletionAsync" />).
+    /// </summary>
+    MultipleLiterals,
 }
