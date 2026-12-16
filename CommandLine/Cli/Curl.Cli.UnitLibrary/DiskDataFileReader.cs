@@ -112,7 +112,12 @@ public sealed class DiskDataFileReader(Func<string, byte[]> readAllBytes, Func<S
     /// as curl 8.22.0's <c>fread</c> on a closed <c>stdin</c> fails (CGR-110, ADR-0949).
     /// </remarks>
     /// <exception cref="IOException">Standard input was closed when the process started.</exception>
-    public byte[] ReadStandardInput()
+    public byte[] ReadStandardInput() => ReadStandardInputUpTo(long.MaxValue);
+
+    /// <inheritdoc/>
+    /// <remarks>Stops reading once <paramref name="maximumBytes"/> bytes are in hand; the stream is left open and positioned after them.</remarks>
+    /// <exception cref="IOException">Standard input was closed when the process started.</exception>
+    public byte[] ReadStandardInputUpTo(long maximumBytes)
     {
         Stream standardInput = openStandardInput();
         if (standardInput is ClosedStandardInputStream)
@@ -121,7 +126,14 @@ public sealed class DiskDataFileReader(Func<string, byte[]> readAllBytes, Func<S
         }
 
         using MemoryStream contents = new();
-        standardInput.CopyTo(contents);
+        byte[] chunk = new byte[8192];
+        int count = 1;
+        while (count > 0 && contents.Length < maximumBytes)
+        {
+            count = standardInput.Read(chunk, 0, (int)Math.Min(chunk.Length, maximumBytes - contents.Length));
+            contents.Write(chunk, 0, count);
+        }
+
         return contents.ToArray();
     }
 

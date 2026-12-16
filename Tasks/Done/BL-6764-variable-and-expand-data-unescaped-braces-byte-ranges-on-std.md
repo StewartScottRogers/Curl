@@ -8,7 +8,7 @@ depends-on: []
 touches: [CommandLine/Cli/Curl.Cli.UnitLibrary/VariableExpansion.cs, CommandLine/Cli/Curl.Cli.UnitLibrary/VariableDefinition.cs, CommandLine/Cli/Curl.Cli.UnitLibrary/VariableFunctions.cs, CommandLine/Cli/Curl.Cli.UnitTests, Conformance/Harness/Curl.Conformance.UnitTests/PassingUpstreamCases.txt]
 requirement: none
 created: 2026-12-16
-completed:
+completed: 2026-12-16
 ---
 # BL-6764 - --variable and --expand-data: unescaped braces, byte ranges on stdin and on environment variables
 
@@ -24,15 +24,18 @@ Measured: test428 (changed) sends `Content-Length: 68`, upstream 67 for `--expan
 
 ## Acceptance criteria
 
-- [ ] test428, test786, test790 and test2194 pass (exit code 2 for the missing variable with a range, bytes as above).
-- [ ] Cases 428, 786, 790 and 2194 are added to `Conformance/Harness/Curl.Conformance.UnitTests/PassingUpstreamCases.txt`.
-- [ ] `curl --ai-help` still describes `--variable` and `--expand-*` correctly.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the behaviour without the upstream case (ADR-0482).
-- [ ] `powershell -NoProfile -File Measure-CodeQuality.ps1` on each changed library reports no member outside the four gates, `dotnet build` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] test428, test786, test790 and test2194 pass (exit code 2 for the missing variable with a range, bytes as above).
+- [x] Cases 428, 786, 790 and 2194 are added to `Conformance/Harness/Curl.Conformance.UnitTests/PassingUpstreamCases.txt`.
+- [x] `curl --ai-help` still describes `--variable` and `--expand-*` correctly.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the behaviour without the upstream case (ADR-0482).
+- [x] `powershell -NoProfile -File Measure-CodeQuality.ps1` on each changed library reports no member outside the four gates, `dotnet build` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+varexpand now counts an unescaped `\{{` as a replacement (var.c 8.24.0 sets `added`); an imported environment value is cut to its byte range; the range is read before the not-set check, so `%NAME[1-]` exits 2; `name[a-b]@-` reads stdin only up to the range end through the new `IDataFileReader.ReadStandardInputUpTo` (default keeps a prefix of all of stdin; `DiskDataFileReader` and the Console recorder forward it). Known edge: Windows text-mode CRLF conversion is applied after reading the raw range bytes. Libcurl.UnitTests TextAndInfo_ManagedEngine_AgreeWithCurlVOnTheRunningPlatform fails on origin independently (BL-6757 -V triple vs the local curl).
 
 ## Log
 
 - 2026-12-16: Created.
 - 2026-12-16: Backlog -> Doing. Criteria at claim: 1b42772c fd26e1f3 d650f0ca 095c3e65 b1ad44ec.
+- 2026-12-16: Doing -> Done. All four upstream cases pass; gates green

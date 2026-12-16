@@ -31,6 +31,9 @@ internal sealed class RecordingDataFileReader(IDataFileReader inner) : IDataFile
     public byte[] ReadStandardInput() => inner.ReadStandardInput();
 
     /// <inheritdoc />
+    public byte[] ReadStandardInputUpTo(long maximumBytes) => inner.ReadStandardInputUpTo(maximumBytes);
+
+    /// <inheritdoc />
     public bool TryReadModificationTime(string path, out DateTimeOffset modificationTime, out string? failureReason) =>
         inner.TryReadModificationTime(path, out modificationTime, out failureReason);
 }

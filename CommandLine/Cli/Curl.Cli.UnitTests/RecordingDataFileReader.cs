@@ -37,6 +37,18 @@ internal sealed class RecordingDataFileReader : IDataFileReader
         return StandardInput;
     }
 
+    /// <summary>Hands out <see cref="StandardInput"/> a piece at a time, each read carrying on where the last one stopped.</summary>
+    public byte[] ReadStandardInputUpTo(long maximumBytes)
+    {
+        Reads.Add("-");
+        int count = (int)Math.Min(maximumBytes, StandardInput.Length - standardInputPosition);
+        byte[] piece = StandardInput[standardInputPosition..(standardInputPosition + count)];
+        standardInputPosition += count;
+        return piece;
+    }
+
+    private int standardInputPosition;
+
     public bool TryReadModificationTime(string path, out DateTimeOffset modificationTime, out string? failureReason)
     {
         Reads.Add(path);

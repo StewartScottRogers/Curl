@@ -31,6 +31,21 @@ public interface IDataFileReader
     byte[] ReadStandardInput();
 
     /// <summary>
+    /// Reads standard input only as far as <paramref name="maximumBytes"/> bytes, leaving the rest unread
+    /// for the next read, as curl 8.24.0 stops reading standard input at the end of a <c>--variable</c>
+    /// byte range, so a second <c>name@-</c> carries on where the first stopped. The default reads all of
+    /// standard input and keeps the first bytes, for a reader that cannot leave bytes unread.
+    /// </summary>
+    /// <param name="maximumBytes">How many bytes to read at most; never negative.</param>
+    /// <returns>The bytes read; fewer than <paramref name="maximumBytes"/> only at the end of standard input.</returns>
+    /// <exception cref="IOException">Standard input could not be read.</exception>
+    byte[] ReadStandardInputUpTo(long maximumBytes)
+    {
+        byte[] everything = ReadStandardInput();
+        return everything.Length <= maximumBytes ? everything : everything[..(int)maximumBytes];
+    }
+
+    /// <summary>
     /// Reads the modification time of the file at <paramref name="path"/>, as curl 8.21.0's tool does
     /// for a <c>-z</c> / <c>--time-cond</c> value that is not a date.
     /// </summary>

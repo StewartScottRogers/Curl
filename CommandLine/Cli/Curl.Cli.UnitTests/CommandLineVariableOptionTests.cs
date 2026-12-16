@@ -17,7 +17,7 @@ namespace Curl.Cli;
 /// file or directory</c>, <c>a@.</c> with <c>Permission denied</c> and <c>a@</c> with <c>Invalid argument</c>;
 /// <c>%MYV</c> imports <c>envval</c>, <c>%NOPE</c> exits 2 with <c>curl: Variable 'NOPE' import fail, not
 /// set</c> and <c>curl: option --variable: variable expansion failure</c>, <c>%NOPE=def</c> gives <c>def</c>,
-/// <c>%MYV=def</c>, <c>%MYV@missing.txt</c>, <c>%MYV-</c> and <c>%MYV[1-2]=zzzz</c> give <c>envval</c>,
+/// <c>%MYV=def</c>, <c>%MYV@missing.txt</c> and <c>%MYV-</c> give <c>envval</c>, <c>%MYV[1-2]=zzzz</c> gives <c>nv</c>, <c>%NOPE[1-]</c> exits 2 as <c>%NOPE</c> does,
 /// <c>%NOPE[1-2]=zzzz</c> gives <c>zz</c> and <c>%NOPE-</c> warns bad syntax; <c>a=1 a=2</c> gives <c>2</c>,
 /// with <c>Note: Overwriting variable 'a'</c> when <c>-v</c> or <c>--trace-ascii</c> came first, even with
 /// <c>-s</c>; <c>-s</c> hides the warnings, and hides the error line unless <c>-S</c> follows it.
@@ -256,7 +256,7 @@ public sealed class CommandLineVariableOptionTests
     }
 
     [TestMethod]
-    public void Parse_VariableImportingASetEnvironmentVariable_TakesItsValueOverAnyDefaultOrRange()
+    public void Parse_VariableImportingASetEnvironmentVariable_TakesItsValueOverAnyDefaultAndCutsItToTheRange()
     {
         using EnvironmentVariable set = new("envval");
         string name = set.Name;
@@ -275,11 +275,11 @@ public sealed class CommandLineVariableOptionTests
 
         Diagnostics.Assert("accepted", true, result.IsAccepted);
         AssertUserAgent("envval", result);
-        AssertPostData("envval&envval&envval&envval"u8, result);
+        AssertPostData("envval&envval&envval&nv"u8, result);
         AssertWarnings(result);
         Assert.IsTrue(result.IsAccepted);
         Assert.AreEqual("envval", result.Options!.UserAgent);
-        CollectionAssert.AreEqual("envval&envval&envval&envval"u8.ToArray(), result.Options!.PostData!.Value.ToArray());
+        CollectionAssert.AreEqual("envval&envval&envval&nv"u8.ToArray(), result.Options!.PostData!.Value.ToArray());
         Assert.IsEmpty(result.WarningLines);
     }
 
@@ -331,6 +331,32 @@ public sealed class CommandLineVariableOptionTests
         AssertPostData("file"u8, result);
         Assert.AreEqual("zz", result.Options!.UserAgent);
         CollectionAssert.AreEqual("file"u8.ToArray(), result.Options!.PostData!.Value.ToArray());
+    }
+
+    [TestMethod]
+    public void Parse_VariableImportingAnUnsetEnvironmentVariableWithOnlyARange_IsRefusedAsNotSet()
+    {
+        string name = EnvironmentVariable.UnsetName();
+        Diagnostics.Arrange("unset environment variable", name);
+
+        CommandLineParseResult result = Parse(["--variable", $"%{name}[1-]", Url]);
+
+        Diagnostics.Assert("accepted", false, result.IsAccepted);
+        Assert.IsFalse(result.IsAccepted);
+        Assert.AreEqual(CurlExitCode.FailedInit, result.Refusal!.ExitCode);
+        Assert.AreEqual($"curl: Variable '{name}' import fail, not set", result.Refusal!.StandardErrorLines[0]);
+    }
+
+    [TestMethod]
+    public void Parse_ConsecutiveVariablesAtDashWithRanges_EachReadsStandardInputOnlyToItsRangeEnd()
+    {
+        RecordingDataFileReader reader = new() { StandardInput = "On the first Monday of the month"u8.ToArray() };
+        Diagnostics.Bytes("standard input", reader.StandardInput);
+
+        CommandLineParseResult result = Parse(["--variable", "name[5-15]@-", "--variable", "next[0-2]@-", "--expand-data", "{{name}}|{{next}}", Url], reader);
+
+        AssertPostData("e first Mon|day"u8, result);
+        CollectionAssert.AreEqual("e first Mon|day"u8.ToArray(), result.Options!.PostData!.Value.ToArray());
     }
 
     [TestMethod]
