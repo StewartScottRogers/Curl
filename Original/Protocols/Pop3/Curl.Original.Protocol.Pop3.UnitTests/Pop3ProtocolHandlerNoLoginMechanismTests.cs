@@ -150,7 +150,7 @@ public sealed class Pop3ProtocolHandlerNoLoginMechanismTests
     public async Task ExecuteAsync_LoginFallsBack_WritesNoSaslLine(string greeting, string replies)
     {
         (TransferResult result, RecordingTransferEvents events, _) = await RunAsync(
-            greeting + replies + "+OK\r\n.\r\n+OK Bye\r\n", "user", null, null, path: string.Empty);
+            greeting + replies + "+OK\r\n.\r\n", "user", null, null, path: string.Empty);
 
         Diagnostics.AssertValues("result.ExitCode", CurlExitCode.Ok, result.ExitCode);
         Assert.AreEqual(CurlExitCode.Ok, result.ExitCode);

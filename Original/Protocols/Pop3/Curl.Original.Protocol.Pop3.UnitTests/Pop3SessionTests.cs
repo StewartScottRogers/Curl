@@ -21,7 +21,7 @@ public sealed class Pop3SessionTests
     public async Task RunAsync_DefaultSession_KeepsTheTimestampAndTheCapabilityLines()
     {
         Pop3Session session = await RunAsync(
-            "+OK POP3 ready <1896.697170952@localhost>\r\n+OK Capability list follows\r\nUSER\r\nSASL PLAIN LOGIN\r\n.\r\n+OK Bye\r\n");
+            "+OK POP3 ready <1896.697170952@localhost>\r\n+OK Capability list follows\r\nUSER\r\nSASL PLAIN LOGIN\r\n.\r\n+OK\r\n.\r\n");
 
         Assert.AreEqual("<1896.697170952@localhost>", session.ApopTimestamp);
         CollectionAssert.AreEqual(
@@ -33,7 +33,7 @@ public sealed class Pop3SessionTests
     [TestMethod]
     public async Task RunAsync_CapaRefused_KeepsNoCapabilities()
     {
-        Pop3Session session = await RunAsync("+OK hi\r\n-ERR no\r\n+OK Bye\r\n");
+        Pop3Session session = await RunAsync("+OK hi\r\n-ERR no\r\n+OK\r\n.\r\n");
 
         Assert.IsNull(session.ApopTimestamp);
         Assert.IsNull(session.Capabilities);
@@ -70,8 +70,8 @@ public sealed class Pop3SessionTests
         Diagnostics.Act("sent", Pop3Diagnostics.Show(Encoding.Latin1.GetString(connection.Sent)));
         Diagnostics.Act("apop timestamp", session.ApopTimestamp ?? "(null)");
         Diagnostics.Act("capabilities", session.Capabilities is null ? "(null)" : string.Join(" | ", session.Capabilities.Lines));
-        Diagnostics.AssertResult(TransferResult.Success(0), result);
-        Assert.AreEqual(TransferResult.Success(0), result);
+        Diagnostics.AssertResult(TransferResult.Success(2), result);
+        Assert.AreEqual(TransferResult.Success(2), result);
         return session;
     }
 }
