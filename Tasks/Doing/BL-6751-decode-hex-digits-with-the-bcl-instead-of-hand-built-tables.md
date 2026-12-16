@@ -36,3 +36,4 @@ BCL survey: char.IsAsciiHexDigit, Convert.FromHexString and int.Parse(NumberStyl
 ## Log
 
 - 2026-12-16: Created.
+- 2026-12-16: Backlog -> Doing. Criteria at claim: 4c371b8e ab8933c0 72302034 b261af0b.
