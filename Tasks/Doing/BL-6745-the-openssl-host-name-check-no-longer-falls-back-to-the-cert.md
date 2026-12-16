@@ -47,3 +47,4 @@ notes do not change: leave Windows' answers alone, and confirm that from `lib/vt
 ## Log
 
 - 2026-12-16: Created.
+- 2026-12-16: Backlog -> Doing. Criteria at claim: 0cc452f7 18d24df4 8c6b4156 121c44b0 44447f62.
