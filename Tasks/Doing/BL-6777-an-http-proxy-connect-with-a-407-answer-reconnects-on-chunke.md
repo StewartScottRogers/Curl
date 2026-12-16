@@ -34,3 +34,4 @@ Measured: test2824 (changed, "407s with chunked and close-delimited bodies") fai
 ## Log
 
 - 2026-12-16: Created.
+- 2026-12-16: Backlog -> Doing. Criteria at claim: ce98beb9 ea024fb3 095c3e65 b1ad44ec.
