@@ -37,3 +37,4 @@ Depends on BL-6751 because both touch UrlPartText.cs and CurlStrings.cs. BCL sur
 ## Log
 
 - 2026-12-16: Created.
+- 2026-12-16: Backlog -> Doing. Criteria at claim: 975cabde a80ee919 399b4708 39d6ca5c 736cf983.
