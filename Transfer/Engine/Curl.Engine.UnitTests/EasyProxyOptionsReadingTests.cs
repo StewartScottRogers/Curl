@@ -49,7 +49,7 @@ public sealed class EasyProxyOptionsReadingTests
     [TestMethod]
     [DataRow(null, "proxy.example", 8992, 8992)]
     [DataRow(null, "proxy.example:3128", 8992, 3128)]
-    [DataRow(null, "proxy.example", 0, 80)]
+    [DataRow(null, "proxy.example", 0, 1080)]
     [DataRow("socks4://pre.example:1080", "proxy.example", 8992, 8992)]
     public void TrySelect_ProxyPort_IsThePortOfProxyTextThatNamesNone(string? preProxy, string proxyText, int proxyPort, int expectedPort)
     {

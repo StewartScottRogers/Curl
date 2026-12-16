@@ -43,8 +43,8 @@ public sealed class ProxyUrlParserTests
     }
 
     [TestMethod]
-    [DataRow("127.0.0.1", ProxyKind.Http, "127.0.0.1", 80)]
-    [DataRow("http://127.0.0.1", ProxyKind.Http, "127.0.0.1", 80)]
+    [DataRow("127.0.0.1", ProxyKind.Http, "127.0.0.1", 1080)]
+    [DataRow("http://127.0.0.1", ProxyKind.Http, "127.0.0.1", 1080)]
     [DataRow("https://127.0.0.1", ProxyKind.Https, "127.0.0.1", 443)]
     [DataRow("socks://127.0.0.1", ProxyKind.Socks4, "127.0.0.1", 1080)]
     [DataRow("SOCKS://127.0.0.1:1111", ProxyKind.Socks4, "127.0.0.1", 1111)]
@@ -59,13 +59,16 @@ public sealed class ProxyUrlParserTests
     [DataRow("http://127.0.0.1:1111#f", ProxyKind.Http, "127.0.0.1", 1111)]
     [DataRow("http://127.0.0.1:1111/", ProxyKind.Http, "127.0.0.1", 1111)]
     [DataRow("http://127.0.0.1:001111", ProxyKind.Http, "127.0.0.1", 1111)]
-    [DataRow("http://127.0.0.1:", ProxyKind.Http, "127.0.0.1", 80)]
+    [DataRow("http://127.0.0.1:", ProxyKind.Http, "127.0.0.1", 1080)]
     [DataRow("http:/127.0.0.1:1111", ProxyKind.Http, "127.0.0.1", 1111)]
     [DataRow("http:///127.0.0.1:1111", ProxyKind.Http, "127.0.0.1", 1111)]
     [DataRow("socks5:/127.0.0.1:1111", ProxyKind.Socks5, "127.0.0.1", 1111)]
     [DataRow("[::1]:1111", ProxyKind.Http, "::1", 1111)]
-    [DataRow("[::1]", ProxyKind.Http, "::1", 80)]
-    [DataRow("http://[::1]:", ProxyKind.Http, "::1", 80)]
+    [DataRow("[::1]", ProxyKind.Http, "::1", 1080)]
+    [DataRow("http://[::1]", ProxyKind.Http, "::1", 1080)]
+    [DataRow("http://127.0.0.1:0", ProxyKind.Http, "127.0.0.1", 0)]
+    [DataRow("https://127.0.0.1:", ProxyKind.Https, "127.0.0.1", 443)]
+    [DataRow("http://[::1]:", ProxyKind.Http, "::1", 1080)]
     [DataRow("http://[::1%25eth0]:1111", ProxyKind.Http, "::1", 1111)]
     [DataRow("http://a_b:1111", ProxyKind.Http, "a_b", 1111)]
     [DataRow("http://a~b:1111", ProxyKind.Http, "a~b", 1111)]
@@ -93,8 +96,8 @@ public sealed class ProxyUrlParserTests
     }
 
     [TestMethod]
-    [DataRow(ProxyKind.Http, 80)]
-    [DataRow(ProxyKind.Http10, 80)]
+    [DataRow(ProxyKind.Http, 1080)]
+    [DataRow(ProxyKind.Http10, 1080)]
     [DataRow(ProxyKind.Https, 443)]
     [DataRow(ProxyKind.Socks4, 1080)]
     [DataRow(ProxyKind.Socks4a, 1080)]
@@ -122,7 +125,7 @@ public sealed class ProxyUrlParserTests
     [DataRow("127.0.0.1", 8992, 8992)]
     [DataRow("http://127.0.0.1", 8992, 8992)]
     [DataRow("http://127.0.0.1:1111", 8992, 1111)]
-    [DataRow("127.0.0.1", 0, 80)]
+    [DataRow("127.0.0.1", 0, 1080)]
     public void TryParse_PortWhenTextGivesNone_AppliesOnlyToTextWithNoPort(string text, int portWhenTextGivesNone, int expectedPort)
     {
         var diagnostics = TestDiagnostics.For(TestContext);

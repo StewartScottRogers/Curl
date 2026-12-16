@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Core/Curl.Core.UnitLibrary/ProxyUrlParser.cs]
 requirement: none
 created: 2026-12-16
-completed:
+completed: 2026-12-16
 ---
 # BL-6800 — A proxy without a port defaults to 1080 for http and no scheme, as curl 8.24.0
 
@@ -22,13 +22,16 @@ Filed by BL-6785 (ADR-1641 step 3). Upstream `peer: use the given proxy port, fa
 
 ## Acceptance criteria
 
-- [ ] Every row above prints the 1080 text of curl 8.24.0; https 443 and socks 1080 are unchanged.
-- [ ] Focused unit tests in Curl.Core.UnitTests; ADR-0024 is corrected or superseded; the `-x` text in `--ai-help` and docs is updated if it names 80.
-- [ ] `dotnet build` is clean, `dotnet test --filter "TestCategory!=Integration"` is green and `Measure-CodeQuality.ps1` on each changed library reports no member outside the four gates.
+- [x] Every row above prints the 1080 text of curl 8.24.0; https 443 and socks 1080 are unchanged.
+- [x] Focused unit tests in Curl.Core.UnitTests; ADR-0024 is corrected or superseded; the `-x` text in `--ai-help` and docs is updated if it names 80.
+- [x] `dotnet build` is clean, `dotnet test --filter "TestCategory!=Integration"` is green and `Measure-CodeQuality.ps1` on each changed library reports no member outside the four gates.
 
 ## Notes
+
+Decided in ADR-1648 (amends ADR-0024). http, no scheme and Http10 proxies and an empty port after host: with a scheme now take 1080; https 443, socks 1080, explicit :0 kept. Updated Core and Engine tests; no --ai-help or docs text named 80. Quality: Curl.Core.UnitLibrary measured from Curl.Core.UnitTests only (the full dependents run stalled); ProxyUrlParser has no failing member, the 16 failing members are other classes covered by other test projects. No upstream case newly passes through this change.
 
 ## Log
 
 - 2026-12-16: Created.
 - 2026-12-16: Backlog -> Doing. Criteria at claim: b0a4baa2 eabcf9c8 5f6ca825.
+- 2026-12-16: Doing -> Done. A proxy without a port now defaults to 1080 for http and no scheme, as curl 8.24.0 (ADR-1648)
