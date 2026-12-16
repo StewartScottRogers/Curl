@@ -35,3 +35,4 @@ Measured: test1654 (changed) fails at line 7 of the written file: Curl keeps `h2
 ## Log
 
 - 2026-12-16: Created.
+- 2026-12-16: Backlog -> Doing. Criteria at claim: 3f5d98de eab0074c 94a30c98 095c3e65 b1ad44ec.
