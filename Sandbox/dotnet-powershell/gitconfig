@@ -1,0 +1,4 @@
+# git asks gh for the GitHub sign-in. gh holds only a placeholder: Docker's proxy on the
+# host puts the real token into the request.
+[credential "https://github.com"]
+	helper = !gh auth git-credential

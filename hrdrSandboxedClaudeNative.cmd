@@ -35,6 +35,12 @@ REM  * The repository folder is mounted read-write, so Claude's edits land in th
 REM    real files. Nothing else on this PC is mounted: your own
 REM    %USERPROFILE%\.claude settings, memory, plugins and MCP servers are not
 REM    there, the repository's CLAUDE.md and .claude are.
+REM  * Into the sandbox go your git name and email and, when gh is signed in here, the
+REM    use of that GitHub sign-in, for every repository it reaches. A folder that has
+REM    the kit Sandbox\dotnet-powershell also gets the .NET SDK, PowerShell and
+REM    nuget.org.
+REM  * It protects the rest of this PC, not this folder: Claude can change any file
+REM    here, this one included, so look over its changes before running them here.
 REM  * One sandbox per folder: if this folder's sandbox is running, this file says
 REM    so and stops, rather than end that session. Upgrading stops every sandbox,
 REM    so the upgrade is skipped while any is running.
@@ -199,9 +205,6 @@ echo [4/6] Preparing the Docker Sandbox ...
 set "SANDBOX_DIR=%REPO_DIR%"
 call :prepare_sandbox
 if errorlevel 1 goto :die
-REM  A herdr server that was already running has its own PATH, perhaps from before
-REM  sbx was installed, so step 6 hands this one, with sbx on it, to Claude's tab.
-for %%S in ("%SBX%") do set "PATH=%%~dpS;%PATH%"
 
 
 REM -----------------------------------------------------------------------------
@@ -263,6 +266,8 @@ REM  Create the tab that will host Claude, anchored to the repo, and read its pa
 REM  id out of herdr's JSON response. Every value handed to PowerShell is read from
 REM  the environment ($env:HERDR, $env:REPO_DIR, ...) rather than pasted into a
 REM  quoted string, so an apostrophe in a path or label cannot end the string early.
+REM  The tab gets the PATH and the git names step 4 prepared, because a herdr server
+REM  that was already running has an environment of its own.
 REM
 REM  The tab always goes into the workspace labelled HERDR_WORKSPACE_LABEL
 REM  ("Curl"), never into whichever workspace happens to be focused. If that
@@ -270,7 +275,7 @@ REM  workspace does not exist yet it is created, and its own first tab hosts
 REM  Claude (renamed to the agent label) so no empty tab is left behind. Either
 REM  way the workspace is then focused so Claude is on screen.
 set "PANE_ID="
-for /f "usebackq delims=" %%P in (`powershell -NoProfile -Command "$ws = @((& $env:HERDR workspace list | ConvertFrom-Json).result.workspaces | Where-Object { $_.label -eq $env:HERDR_WORKSPACE_LABEL })[0]; if ($ws) { $r = (& $env:HERDR tab create --workspace $ws.workspace_id --cwd $env:REPO_DIR --env ('PATH=' + $env:PATH) --label $env:AGENT_LABEL --focus | ConvertFrom-Json).result } else { $r = (& $env:HERDR workspace create --cwd $env:REPO_DIR --env ('PATH=' + $env:PATH) --label $env:HERDR_WORKSPACE_LABEL --focus | ConvertFrom-Json).result; & $env:HERDR tab rename $r.tab.tab_id $env:AGENT_LABEL | Out-Null }; & $env:HERDR workspace focus $r.root_pane.workspace_id | Out-Null; $r.root_pane.pane_id"`) do set "PANE_ID=%%P"
+for /f "usebackq delims=" %%P in (`powershell -NoProfile -Command "$tabEnv = @('--env', ('PATH=' + $env:SANDBOX_PATH)); foreach ($k in 'GIT_AUTHOR_NAME', 'GIT_AUTHOR_EMAIL', 'GIT_COMMITTER_NAME', 'GIT_COMMITTER_EMAIL') { $v = [Environment]::GetEnvironmentVariable($k); if ($v) { $tabEnv += '--env', ($k + '=' + $v) } }; $ws = @((& $env:HERDR workspace list | ConvertFrom-Json).result.workspaces | Where-Object { $_.label -eq $env:HERDR_WORKSPACE_LABEL })[0]; if ($ws) { $r = (& $env:HERDR tab create --workspace $ws.workspace_id --cwd $env:REPO_DIR @tabEnv --label $env:AGENT_LABEL --focus | ConvertFrom-Json).result } else { $r = (& $env:HERDR workspace create --cwd $env:REPO_DIR @tabEnv --label $env:HERDR_WORKSPACE_LABEL --focus | ConvertFrom-Json).result; & $env:HERDR tab rename $r.tab.tab_id $env:AGENT_LABEL | Out-Null }; & $env:HERDR workspace focus $r.root_pane.workspace_id | Out-Null; $r.root_pane.pane_id"`) do set "PANE_ID=%%P"
 if not defined PANE_ID (
     set "ERRMSG=herdr could not create a pane for Claude."
     goto :die
@@ -284,7 +289,7 @@ REM
 REM  wait-output first blocks until the pane's shell prints a prompt (a ">"), so we
 REM  do not fire keystrokes into a shell that has not finished starting.
 "%HERDR%" pane wait-output "%PANE_ID%" --match ">" --timeout 15000 >nul 2>nul
-"%HERDR%" pane send-text "%PANE_ID%" "sbx run --rm --pull always --name %SANDBOX_NAME% --kit sbx/claude-sessions:1.0.0 claude -- --model %CLAUDE_MODEL% --verbose"
+"%HERDR%" pane send-text "%PANE_ID%" "sbx run %SANDBOX_OPTIONS% claude -- --model %CLAUDE_MODEL% --verbose"
 "%HERDR%" pane send-keys "%PANE_ID%" Enter
 if errorlevel 1 (
     set "ERRMSG=herdr could not launch Claude in the pane."
@@ -349,10 +354,21 @@ goto :eof
 REM -----------------------------------------------------------------------------
 REM  :prepare_sandbox  --  leave sbx current and SANDBOX_DIR without a sandbox
 REM
-REM  Reads SANDBOX_DIR; sets SBX (the sbx program) and SANDBOX_NAME. On failure it
-REM  sets ERRMSG and returns 1.
+REM  Reads SANDBOX_DIR; sets SBX (the sbx program), SANDBOX_NAME, SANDBOX_OPTIONS
+REM  (what "sbx run" needs for a new sandbox, run from SANDBOX_DIR), SANDBOX_PATH
+REM  (the PATH to run it with) and the GIT_* names it forwards. On failure it sets
+REM  ERRMSG and returns 1.
 REM -----------------------------------------------------------------------------
 :prepare_sandbox
+call :clear_folder_sandbox
+if errorlevel 1 exit /b 1
+call :share_github_sign_in
+call :build_sandbox_options
+call :make_sandbox_path
+exit /b 0
+
+REM  Installs or upgrades sbx and removes SANDBOX_DIR's leftover sandbox.
+:clear_folder_sandbox
 call :find_sbx
 if defined SBX goto :sbx_installed
 echo       installing Docker Sandboxes via winget ...
@@ -407,6 +423,46 @@ exit /b 1
 set "ERRMSG=this folder's sandbox is already running. Use that session, or end it with: sbx rm --force %SANDBOX_NAME%"
 exit /b 1
 
+REM  Lets sandboxes use this PC's GitHub sign-in, once: sbx asks gh for the token when
+REM  it is needed, and its proxy puts it into requests to GitHub, so the token itself
+REM  is never in a sandbox. Undo with: sbx secret rm github
+:share_github_sign_in
+"%SBX%" secret ls 2>nul | findstr /I /R /C:" github " >nul
+if not errorlevel 1 exit /b 0
+where gh >nul 2>nul
+if errorlevel 1 goto :no_github_sign_in
+gh auth status >nul 2>nul
+if errorlevel 1 goto :no_github_sign_in
+echo       sharing the GitHub sign-in of gh with sandboxes ...
+"%SBX%" secret set github --command "gh auth token"
+exit /b 0
+
+:no_github_sign_in
+echo       gh is not signed in to GitHub, so Claude will not be able to push.
+exit /b 0
+
+REM  Sets SANDBOX_OPTIONS. The .NET and PowerShell kit is added when the folder has
+REM  it, and the git name and email when git knows them.
+:build_sandbox_options
+set "SANDBOX_OPTIONS=--rm --pull always --name %SANDBOX_NAME% --kit sbx/claude-sessions:1.0.0"
+if exist "%SANDBOX_DIR%\Sandbox\dotnet-powershell\dotnet-powershell.yaml" set "SANDBOX_OPTIONS=%SANDBOX_OPTIONS% --kit ./Sandbox/dotnet-powershell"
+set "GIT_AUTHOR_NAME="
+set "GIT_AUTHOR_EMAIL="
+for /f "delims=" %%G in ('git -C "%SANDBOX_DIR%" config user.name 2^>nul') do set "GIT_AUTHOR_NAME=%%G"
+for /f "delims=" %%G in ('git -C "%SANDBOX_DIR%" config user.email 2^>nul') do set "GIT_AUTHOR_EMAIL=%%G"
+set "GIT_COMMITTER_NAME=%GIT_AUTHOR_NAME%"
+set "GIT_COMMITTER_EMAIL=%GIT_AUTHOR_EMAIL%"
+if defined GIT_AUTHOR_NAME if defined GIT_AUTHOR_EMAIL set "SANDBOX_OPTIONS=%SANDBOX_OPTIONS% -e GIT_AUTHOR_NAME -e GIT_AUTHOR_EMAIL -e GIT_COMMITTER_NAME -e GIT_COMMITTER_EMAIL"
+exit /b 0
+
+REM  Sets SANDBOX_PATH to this PATH with sbx on it and docker off it. With docker on
+REM  PATH, sbx builds the kit in Docker Desktop and fails when that is not running;
+REM  without it, sbx builds the kit in a sandbox of its own, sbx-kit-builder.
+:make_sandbox_path
+set "SANDBOX_PATH=%PATH%"
+for /f "usebackq delims=" %%P in (`powershell -NoProfile -Command "(@(Split-Path $env:SBX) + @($env:PATH -split ';' | Where-Object { $_ -and -not (Test-Path -LiteralPath ($_.TrimEnd('\') + '\docker.exe') -ErrorAction SilentlyContinue) })) -join ';'"`) do set "SANDBOX_PATH=%%P"
+exit /b 0
+
 REM  Sets SBX to sbx on PATH, else to its default install location (a fresh winget
 REM  install does not update this session's PATH), else to nothing.
 :find_sbx
@@ -424,12 +480,12 @@ exit /b 0
 
 REM  Sets SANDBOX_STATE to absent, stopped, running or unknown (sbx could not say,
 REM  for example before signing in), and RUNNING_COUNT to how many sandboxes of any
-REM  folder run. A status other than "stopped" counts as running, so a sandbox that
+REM  folder run, the kit builder aside. A status other than "stopped" counts as running, so a sandbox that
 REM  is still starting is never removed.
 :read_sandbox_state
 set "SANDBOX_STATE=unknown"
 set "RUNNING_COUNT=0"
-for /f "usebackq tokens=1,2" %%A in (`powershell -NoProfile -Command "$j = & $env:SBX ls --json 2>$null; if ($LASTEXITCODE -ne 0) { 'unknown 0'; exit }; $d = ($j -join ' ') | ConvertFrom-Json; if ($d -and $d.PSObject.Properties['sandboxes']) { $d = $d.sandboxes }; $n = 0; $s = 'absent'; foreach ($b in $d) { $t = 'running'; if ($b.status -eq 'stopped') { $t = 'stopped' } else { $n++ }; if ($b.name -eq $env:SANDBOX_NAME) { $s = $t } }; $s + ' ' + $n"`) do (
+for /f "usebackq tokens=1,2" %%A in (`powershell -NoProfile -Command "$j = & $env:SBX ls --json 2>$null; if ($LASTEXITCODE -ne 0) { 'unknown 0'; exit }; $d = ($j -join ' ') | ConvertFrom-Json; if ($d -and $d.PSObject.Properties['sandboxes']) { $d = $d.sandboxes }; $n = 0; $s = 'absent'; foreach ($b in $d) { $t = 'running'; if ($b.name -eq 'sbx-kit-builder') { continue }; if ($b.status -eq 'stopped') { $t = 'stopped' } else { $n++ }; if ($b.name -eq $env:SANDBOX_NAME) { $s = $t } }; $s + ' ' + $n"`) do (
     set "SANDBOX_STATE=%%A"
     set "RUNNING_COUNT=%%B"
 )
