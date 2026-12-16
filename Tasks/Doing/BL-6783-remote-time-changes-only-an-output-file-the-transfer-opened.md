@@ -34,3 +34,4 @@ Measured with this repository's build: a 304 answer carrying `Last-Modified: Tue
 ## Log
 
 - 2026-12-16: Created.
+- 2026-12-16: Backlog -> Doing. Criteria at claim: fdfb1b89 edf1b7da 095c3e65 b1ad44ec.
