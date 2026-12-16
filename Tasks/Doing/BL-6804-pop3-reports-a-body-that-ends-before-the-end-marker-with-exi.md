@@ -31,3 +31,4 @@ Filed by BL-6785 (ADR-1641 step 3). Upstream `pop3: report premature EOF [372]`.
 ## Log
 
 - 2026-12-16: Created.
+- 2026-12-16: Backlog -> Doing. Criteria at claim: 8bc3925b 158f37de 5f6ca825.
