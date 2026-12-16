@@ -35,7 +35,7 @@ public sealed class FtpProtocolHandlerAdversarialTests
 
     private const string LoginSent = "USER anonymous\r\nPASS ftp@example.com\r\nPWD\r\n";
 
-    private const string DownloadSent = LoginSent + "EPSV\r\nTYPE I\r\nSIZE file.txt\r\nRETR file.txt\r\nQUIT\r\n";
+    private const string DownloadSent = LoginSent + "EPSV\r\nTYPE I\r\nSIZE file.txt\r\nRETR file.txt\r\n";
 
     /// <summary>Gets or sets the running test's context, which carries its diagnostics.</summary>
     public TestContext TestContext { get; set; } = null!;

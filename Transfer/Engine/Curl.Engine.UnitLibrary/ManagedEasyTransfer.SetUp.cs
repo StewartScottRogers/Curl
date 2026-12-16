@@ -342,7 +342,7 @@ internal sealed partial class ManagedEasyTransfer
     /// Makes the connections the running perform opens in the engine's cache the handle's own, which
     /// <see cref="DisposeAsync" /> closes, when the perform runs outside any multi handle: libcurl's
     /// <c>curl_easy_perform</c> keeps them in the handle's own connection cache, which <c>curl_easy_cleanup</c> closes,
-    /// so an FTP control connection sends <c>QUIT</c> then (upstream test661, BL-2629). A multi handle's connections are
+    /// so an FTP control connection a transfer kept is closed then, with no <c>QUIT</c> since curl 8.24.0 (upstream test661, BL-2629). A multi handle's connections are
     /// its own, and a share handle sharing connections keeps them in its own cache. The owner is set in the caller's
     /// asynchronous flow only (<see cref="Curl.Networking.ConnectionCache.OpeningOwner" />). The curl tool's transfers (<see cref="ToolSettings" />
     /// set) own none, as its run's connections outlive each transfer's handle.

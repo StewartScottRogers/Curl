@@ -47,8 +47,8 @@ public sealed class FtpProtocolHandlerUnparsedRangeTests
             c => new TransferContext { Url = c.Url, Output = c.Output, RangeText = rangeText, Events = events });
         diagnostics.ActRun(run);
 
-        diagnostics.DiffSent(LoginSent + "EPSV\r\nQUIT\r\n", run.Sent);
-        Assert.AreEqual(LoginSent + "EPSV\r\nQUIT\r\n", run.Sent);
+        diagnostics.DiffSent(LoginSent + "EPSV\r\n", run.Sent);
+        Assert.AreEqual(LoginSent + "EPSV\r\n", run.Sent);
         diagnostics.Assert("connect targets", 2, run.Connector.Targets.Count);
         Assert.HasCount(2, run.Connector.Targets);
         Assert.AreEqual(53563, run.Connector.Targets[1].Port);
@@ -79,8 +79,8 @@ public sealed class FtpProtocolHandlerUnparsedRangeTests
             c => new TransferContext { Url = c.Url, Output = c.Output, RangeText = "5-2" });
         diagnostics.ActRun(run);
 
-        diagnostics.DiffSent(LoginSent + "EPSV\r\nQUIT\r\n", run.Sent);
-        Assert.AreEqual(LoginSent + "EPSV\r\nQUIT\r\n", run.Sent);
+        diagnostics.DiffSent(LoginSent + "EPSV\r\n", run.Sent);
+        Assert.AreEqual(LoginSent + "EPSV\r\n", run.Sent);
         diagnostics.Diff("output", string.Empty, run.OutputText);
         Assert.AreEqual(string.Empty, run.OutputText);
         diagnostics.Assert("result", TransferResult.Success(0), run.Result);
@@ -101,8 +101,8 @@ public sealed class FtpProtocolHandlerUnparsedRangeTests
             c => new TransferContext { Url = c.Url, Output = c.Output, RangeText = "2-3", Range = ByteRange.Bounded(2, 3) });
         diagnostics.ActRun(run);
 
-        diagnostics.DiffSent(LoginSent + "EPSV\r\nTYPE I\r\nSIZE f.txt\r\nREST 2\r\nRETR f.txt\r\nABOR\r\nQUIT\r\n", run.Sent);
-        Assert.AreEqual(LoginSent + "EPSV\r\nTYPE I\r\nSIZE f.txt\r\nREST 2\r\nRETR f.txt\r\nABOR\r\nQUIT\r\n", run.Sent);
+        diagnostics.DiffSent(LoginSent + "EPSV\r\nTYPE I\r\nSIZE f.txt\r\nREST 2\r\nRETR f.txt\r\nABOR\r\n", run.Sent);
+        Assert.AreEqual(LoginSent + "EPSV\r\nTYPE I\r\nSIZE f.txt\r\nREST 2\r\nRETR f.txt\r\nABOR\r\n", run.Sent);
         diagnostics.Diff("output", "23", run.OutputText);
         Assert.AreEqual("23", run.OutputText);
         diagnostics.Assert("result", TransferResult.Success(2), run.Result);
@@ -121,8 +121,8 @@ public sealed class FtpProtocolHandlerUnparsedRangeTests
             "0123456789");
         diagnostics.ActRun(run);
 
-        diagnostics.DiffSent(LoginSent + "EPSV\r\nTYPE I\r\nSIZE f.txt\r\nRETR f.txt\r\nQUIT\r\n", run.Sent);
-        Assert.AreEqual(LoginSent + "EPSV\r\nTYPE I\r\nSIZE f.txt\r\nRETR f.txt\r\nQUIT\r\n", run.Sent);
+        diagnostics.DiffSent(LoginSent + "EPSV\r\nTYPE I\r\nSIZE f.txt\r\nRETR f.txt\r\n", run.Sent);
+        Assert.AreEqual(LoginSent + "EPSV\r\nTYPE I\r\nSIZE f.txt\r\nRETR f.txt\r\n", run.Sent);
         diagnostics.Diff("output", "0123456789", run.OutputText);
         Assert.AreEqual("0123456789", run.OutputText);
         diagnostics.Assert("result", TransferResult.Success(10), run.Result);

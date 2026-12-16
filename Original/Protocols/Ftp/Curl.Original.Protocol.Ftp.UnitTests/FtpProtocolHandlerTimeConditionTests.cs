@@ -34,7 +34,7 @@ public sealed class FtpProtocolHandlerTimeConditionTests
 
     private const string MdtmSent = InDirectorySent + "MDTM f.txt\r\n";
 
-    private const string RetrieveSent = "EPSV\r\nTYPE I\r\nSIZE f.txt\r\nRETR f.txt\r\nQUIT\r\n";
+    private const string RetrieveSent = "EPSV\r\nTYPE I\r\nSIZE f.txt\r\nRETR f.txt\r\n";
 
     private const string Hello = "hello";
 
@@ -65,7 +65,7 @@ public sealed class FtpProtocolHandlerTimeConditionTests
     [TestMethod]
     [DataRow(false, DisplayName = "-z 20300101")]
     [DataRow(true, DisplayName = "-z 'Sun, 27 Sep 2026 12:34:56 GMT', the MDTM time itself")]
-    public async Task ExecuteAsync_IfModifiedSinceANewerOrEqualDate_QuitsAfterMdtmWithNoBody(bool equal)
+    public async Task ExecuteAsync_IfModifiedSinceANewerOrEqualDate_EndsAfterMdtmWithNoBody(bool equal)
     {
         var diagnostics = TestDiagnostics.For(TestContext);
         diagnostics.Arrange("equal to the MDTM time", equal);
@@ -73,8 +73,8 @@ public sealed class FtpProtocolHandlerTimeConditionTests
         var events = new RecordingTransferEvents();
         FtpRun run = await RunAsync(diagnostics, InDirectory + Modified + Bye, c => With(c, IfModifiedSince(equal ? ModifiedUtc : Newer), events: events));
 
-        diagnostics.DiffSent(MdtmSent + "QUIT\r\n", run.Sent);
-        Assert.AreEqual(MdtmSent + "QUIT\r\n", run.Sent);
+        diagnostics.DiffSent(MdtmSent, run.Sent);
+        Assert.AreEqual(MdtmSent, run.Sent);
         Assert.AreEqual("", run.OutputText);
         diagnostics.Assert("result", TransferResult.TimeConditionNotMet(), run.Result);
         Assert.AreEqual(TransferResult.TimeConditionNotMet(), run.Result);
@@ -102,7 +102,7 @@ public sealed class FtpProtocolHandlerTimeConditionTests
     }
 
     [TestMethod]
-    public async Task ExecuteAsync_IfUnmodifiedSinceAnOlderDate_QuitsAfterMdtmWithNoBody()
+    public async Task ExecuteAsync_IfUnmodifiedSinceAnOlderDate_EndsAfterMdtmWithNoBody()
     {
         var diagnostics = TestDiagnostics.For(TestContext);
 
@@ -110,8 +110,8 @@ public sealed class FtpProtocolHandlerTimeConditionTests
         var events = new RecordingTransferEvents();
         FtpRun run = await RunAsync(diagnostics, InDirectory + Modified + Bye, c => With(c, IfUnmodifiedSince(Older), events: events));
 
-        diagnostics.DiffSent(MdtmSent + "QUIT\r\n", run.Sent);
-        Assert.AreEqual(MdtmSent + "QUIT\r\n", run.Sent);
+        diagnostics.DiffSent(MdtmSent, run.Sent);
+        Assert.AreEqual(MdtmSent, run.Sent);
         diagnostics.Assert("result", TransferResult.TimeConditionNotMet(), run.Result);
         Assert.AreEqual(TransferResult.TimeConditionNotMet(), run.Result);
         CollectionAssert.AreEqual(new[] { "The requested document is not old enough" }, events.InfoPastTheEntryPath);
@@ -168,8 +168,8 @@ public sealed class FtpProtocolHandlerTimeConditionTests
         // curl -R -z 20300101 -o out: no out is created.
         FtpRun run = await RunAsync(diagnostics, InDirectory + Modified + Bye, c => With(c, IfModifiedSince(Newer), remoteTime: true));
 
-        diagnostics.DiffSent(MdtmSent + "QUIT\r\n", run.Sent);
-        Assert.AreEqual(MdtmSent + "QUIT\r\n", run.Sent);
+        diagnostics.DiffSent(MdtmSent, run.Sent);
+        Assert.AreEqual(MdtmSent, run.Sent);
         diagnostics.Assert("result", TransferResult.TimeConditionNotMet(ModifiedUtc), run.Result);
         Assert.AreEqual(TransferResult.TimeConditionNotMet(ModifiedUtc), run.Result);
     }
@@ -256,37 +256,37 @@ public sealed class FtpProtocolHandlerTimeConditionTests
         FtpRun run = await FtpRun.ExecuteAsync(listUrl, replies, Hello, c => With(c, IfModifiedSince(Newer), remoteTime: true));
         diagnostics.ActRun(run);
 
-        diagnostics.DiffSent(InDirectorySent + "EPSV\r\nTYPE A\r\nLIST\r\nQUIT\r\n", run.Sent);
-        Assert.AreEqual(InDirectorySent + "EPSV\r\nTYPE A\r\nLIST\r\nQUIT\r\n", run.Sent);
+        diagnostics.DiffSent(InDirectorySent + "EPSV\r\nTYPE A\r\nLIST\r\n", run.Sent);
+        Assert.AreEqual(InDirectorySent + "EPSV\r\nTYPE A\r\nLIST\r\n", run.Sent);
         Assert.AreEqual(Hello, run.OutputText);
         diagnostics.Assert("result", TransferResult.Success(5), run.Result);
         Assert.AreEqual(TransferResult.Success(5), run.Result);
     }
 
     [TestMethod]
-    public async Task ExecuteAsync_UnmetConditionOnAListOnlyFileUrl_QuitsAfterMdtm()
+    public async Task ExecuteAsync_UnmetConditionOnAListOnlyFileUrl_EndsAfterMdtm()
     {
         var diagnostics = TestDiagnostics.For(TestContext);
 
         // curl -l -z 20300101
         FtpRun run = await RunAsync(diagnostics, InDirectory + Modified + Bye, c => With(c, IfModifiedSince(Newer), listOnly: true));
 
-        diagnostics.DiffSent(MdtmSent + "QUIT\r\n", run.Sent);
-        Assert.AreEqual(MdtmSent + "QUIT\r\n", run.Sent);
+        diagnostics.DiffSent(MdtmSent, run.Sent);
+        Assert.AreEqual(MdtmSent, run.Sent);
         diagnostics.Assert("result", TransferResult.TimeConditionNotMet(), run.Result);
         Assert.AreEqual(TransferResult.TimeConditionNotMet(), run.Result);
     }
 
     [TestMethod]
-    public async Task ExecuteAsync_HeadWithAnUnmetCondition_WritesLastModifiedThenQuits()
+    public async Task ExecuteAsync_HeadWithAnUnmetCondition_WritesLastModified()
     {
         var diagnostics = TestDiagnostics.For(TestContext);
 
         // curl -I -z 20300101
         FtpRun run = await RunAsync(diagnostics, InDirectory + Modified + Bye, c => With(c, IfModifiedSince(Newer), head: true));
 
-        diagnostics.DiffSent(MdtmSent + "QUIT\r\n", run.Sent);
-        Assert.AreEqual(MdtmSent + "QUIT\r\n", run.Sent);
+        diagnostics.DiffSent(MdtmSent, run.Sent);
+        Assert.AreEqual(MdtmSent, run.Sent);
         Assert.AreEqual("Last-Modified: Sun, 27 Sep 2026 12:34:56 GMT\r\n", run.OutputText);
         diagnostics.Assert("result", TransferResult.TimeConditionNotMet(), run.Result);
         Assert.AreEqual(TransferResult.TimeConditionNotMet(), run.Result);
@@ -302,23 +302,23 @@ public sealed class FtpProtocolHandlerTimeConditionTests
             InDirectory + Modified + "200 Type set\r\n213 5\r\n350 Restarting at 0\r\n" + Bye,
             c => With(c, IfModifiedSince(Older), head: true));
 
-        diagnostics.DiffSent(MdtmSent + "TYPE I\r\nSIZE f.txt\r\nREST 0\r\nQUIT\r\n", run.Sent);
-        Assert.AreEqual(MdtmSent + "TYPE I\r\nSIZE f.txt\r\nREST 0\r\nQUIT\r\n", run.Sent);
+        diagnostics.DiffSent(MdtmSent + "TYPE I\r\nSIZE f.txt\r\nREST 0\r\n", run.Sent);
+        Assert.AreEqual(MdtmSent + "TYPE I\r\nSIZE f.txt\r\nREST 0\r\n", run.Sent);
         Assert.AreEqual("Last-Modified: Sun, 27 Sep 2026 12:34:56 GMT\r\nContent-Length: 5\r\nAccept-ranges: bytes\r\n", run.OutputText);
         diagnostics.Assert("result", TransferResult.Success(0), run.Result);
         Assert.AreEqual(TransferResult.Success(0), run.Result);
     }
 
     [TestMethod]
-    public async Task ExecuteAsync_UploadWithAnUnmetCondition_QuitsAfterMdtmWithoutStoring()
+    public async Task ExecuteAsync_UploadWithAnUnmetCondition_EndsAfterMdtmWithoutStoring()
     {
         var diagnostics = TestDiagnostics.For(TestContext);
 
         // curl -T up.txt -z 20300101
         FtpRun run = await RunAsync(diagnostics, InDirectory + Modified + Bye, c => With(c, IfModifiedSince(Newer), upload: "up"));
 
-        diagnostics.DiffSent(MdtmSent + "QUIT\r\n", run.Sent);
-        Assert.AreEqual(MdtmSent + "QUIT\r\n", run.Sent);
+        diagnostics.DiffSent(MdtmSent, run.Sent);
+        Assert.AreEqual(MdtmSent, run.Sent);
         Assert.IsEmpty(run.Data.Sent);
         diagnostics.Assert("result", TransferResult.TimeConditionNotMet(), run.Result);
         Assert.AreEqual(TransferResult.TimeConditionNotMet(), run.Result);
@@ -334,8 +334,8 @@ public sealed class FtpProtocolHandlerTimeConditionTests
             InDirectory + Modified + "229 Entering Extended Passive Mode (|||50479|)\r\n200 Type set\r\n150 Opening BINARY mode data connection\r\n226 Transfer complete\r\n" + Bye,
             c => With(c, IfModifiedSince(Older), upload: "up"));
 
-        diagnostics.DiffSent(MdtmSent + "EPSV\r\nTYPE I\r\nSTOR f.txt\r\nQUIT\r\n", run.Sent);
-        Assert.AreEqual(MdtmSent + "EPSV\r\nTYPE I\r\nSTOR f.txt\r\nQUIT\r\n", run.Sent);
+        diagnostics.DiffSent(MdtmSent + "EPSV\r\nTYPE I\r\nSTOR f.txt\r\n", run.Sent);
+        Assert.AreEqual(MdtmSent + "EPSV\r\nTYPE I\r\nSTOR f.txt\r\n", run.Sent);
         Assert.AreEqual("up", Encoding.Latin1.GetString(run.Data.Sent));
         diagnostics.Assert("result", TransferResult.Success(2), run.Result);
         Assert.AreEqual(TransferResult.Success(2), run.Result);
@@ -351,8 +351,8 @@ public sealed class FtpProtocolHandlerTimeConditionTests
             "220 Recorder ready\r\n331 Password required\r\n230 Logged in\r\n257 \"/\" is current directory\r\n200 OK\r\n250 OK\r\n" + Modified + "200 OK\r\n" + Bye,
             c => With(c, IfModifiedSince(Newer), quotes: ["NOOP", "+NOOP", "-NOOP"]));
 
-        diagnostics.DiffSent("USER anonymous\r\nPASS ftp@example.com\r\nPWD\r\nNOOP\r\nCWD dir\r\nMDTM f.txt\r\nNOOP\r\nQUIT\r\n", run.Sent);
-        Assert.AreEqual("USER anonymous\r\nPASS ftp@example.com\r\nPWD\r\nNOOP\r\nCWD dir\r\nMDTM f.txt\r\nNOOP\r\nQUIT\r\n", run.Sent);
+        diagnostics.DiffSent("USER anonymous\r\nPASS ftp@example.com\r\nPWD\r\nNOOP\r\nCWD dir\r\nMDTM f.txt\r\nNOOP\r\n", run.Sent);
+        Assert.AreEqual("USER anonymous\r\nPASS ftp@example.com\r\nPWD\r\nNOOP\r\nCWD dir\r\nMDTM f.txt\r\nNOOP\r\n", run.Sent);
         diagnostics.Assert("result", TransferResult.TimeConditionNotMet(), run.Result);
         Assert.AreEqual(TransferResult.TimeConditionNotMet(), run.Result);
     }
@@ -365,8 +365,8 @@ public sealed class FtpProtocolHandlerTimeConditionTests
         // curl -Q -NOOP -z 20300101, NOOP answered 500: exit 21 after QUIT.
         FtpRun run = await RunAsync(diagnostics, InDirectory + Modified + "500 no\r\n" + Bye, c => With(c, IfModifiedSince(Newer), quotes: ["-NOOP"]));
 
-        diagnostics.DiffSent(MdtmSent + "NOOP\r\nQUIT\r\n", run.Sent);
-        Assert.AreEqual(MdtmSent + "NOOP\r\nQUIT\r\n", run.Sent);
+        diagnostics.DiffSent(MdtmSent + "NOOP\r\n", run.Sent);
+        Assert.AreEqual(MdtmSent + "NOOP\r\n", run.Sent);
         diagnostics.Assert("result", TransferResult.Failure(CurlExitCode.QuoteError, "QUOT string not accepted: NOOP"), run.Result);
         Assert.AreEqual(TransferResult.Failure(CurlExitCode.QuoteError, "QUOT string not accepted: NOOP"), run.Result);
     }

@@ -32,14 +32,15 @@ public sealed class UpstreamCaseVerificationTests
     }
 
     [TestMethod]
-    public void FindFirstDifference_FtpCaseProtocolWithoutQuit_IgnoresTheQuitCurlSendsAtExit()
+    public void FindFirstDifference_FtpCaseProtocolWithoutQuit_StillReportsAQuitReceived()
     {
-        // From curl 8.24.0 an FTP case no longer lists QUIT in its <protocol>.
+        // From curl 8.24.0 an FTP case lists no QUIT and curl sends none, so one received is a difference.
         string sections = "<client>\n<server>\nftp\n</server>\n</client>\n<verify>\n<protocol crlf=\"yes\">\nUSER anonymous\n</protocol>\n</verify>\n";
 
         string? difference = Verify(sections, Run(received: "USER anonymous\r\nQUIT\r\n"));
-        ExpectDifference(null, difference);
-        Assert.IsNull(difference);
+
+        Assert.IsNotNull(difference);
+        StringAssert.Contains(difference, "expected the end, got \"QUIT\\r\\n\"");
     }
 
     [TestMethod]

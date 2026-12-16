@@ -40,7 +40,7 @@ public sealed class FtpProtocolHandlerTlsTests
     private const string Retrieved = Epsv + "200 Type set\r\n213 5\r\n150 Opening BINARY mode data connection\r\n226 Transfer complete\r\n221 Bye\r\n";
 
     /// <summary>What curl sent from <c>PWD</c> through <c>QUIT</c> for <c>a.txt</c>.</summary>
-    private const string RetrieveSent = "PWD\r\nEPSV\r\nTYPE I\r\nSIZE a.txt\r\nRETR a.txt\r\nQUIT\r\n";
+    private const string RetrieveSent = "PWD\r\nEPSV\r\nTYPE I\r\nSIZE a.txt\r\nRETR a.txt\r\n";
 
     [TestMethod]
     public async Task ExecuteAsync_FtpsUrl_ConnectsWithTlsToPort990AndProtectsTheData()

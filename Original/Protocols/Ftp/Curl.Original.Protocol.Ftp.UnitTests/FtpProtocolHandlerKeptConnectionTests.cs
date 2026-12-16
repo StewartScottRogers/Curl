@@ -32,7 +32,7 @@ public sealed class FtpProtocolHandlerKeptConnectionTests
     private const string LoginSent = "USER anonymous\r\nPASS ftp@example.com\r\nPWD\r\n";
 
     [TestMethod]
-    public async Task ExecuteAsync_SecondUrlOnAnotherPath_ReusesTheConnectionWithCwdToTheEntryPathAndQuitsOnlyAtClose()
+    public async Task ExecuteAsync_SecondUrlOnAnotherPath_ReusesTheConnectionWithCwdToTheEntryPath()
     {
         string replies = LoggedIn + Ok + Ok + Ok + Retrieved + Ok + RetrievedAgain + "221 Bye\r\n";
         var control = new KeepingConnection(new ScriptedConnection(Encoding.Latin1.GetBytes(replies)));
@@ -48,7 +48,7 @@ public sealed class FtpProtocolHandlerKeptConnectionTests
         Assert.AreEqual(
             LoginSent + "CWD first\r\nCWD dir\r\nCWD here\r\nEPSV\r\nTYPE I\r\nSIZE 146\r\nRETR 146\r\nCWD /\r\nEPSV\r\nSIZE 146\r\nRETR 146\r\n",
             sentBeforeClose);
-        Assert.AreEqual(sentBeforeClose + "QUIT\r\n", script.Sent);
+        Assert.AreEqual(sentBeforeClose, script.Sent);
         Assert.AreEqual(2, control.ReusableMarks);
     }
 
@@ -149,7 +149,7 @@ public sealed class FtpProtocolHandlerKeptConnectionTests
     }
 
     [TestMethod]
-    public async Task ExecuteAsync_KeptConnectionForAnotherLogin_ClosesItWithQuitAndConnectsAnew()
+    public async Task ExecuteAsync_KeptConnectionForAnotherLogin_ClosesItAndConnectsAnew()
     {
         string replies = LoggedIn + Ok + Retrieved + "221 Bye\r\n";
         var kept = new KeepingConnection(new ScriptedConnection(Encoding.Latin1.GetBytes(replies)));
@@ -166,7 +166,7 @@ public sealed class FtpProtocolHandlerKeptConnectionTests
         await kept.Session!.ShutDownAsync(CancellationToken.None);
 
         Assert.IsTrue(second.IsSuccess);
-        Assert.EndsWith("RETR f\r\nQUIT\r\n", script.Sent);
+        Assert.EndsWith("RETR f\r\n", script.Sent);
         Assert.StartsWith("USER bob\r\nPASS pw\r\n", Encoding.Latin1.GetString(fresh.Sent));
         Assert.HasCount(3, connector.Targets);
     }

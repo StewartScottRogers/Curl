@@ -70,7 +70,7 @@ public sealed class FtpActiveCommandSlowReplyTests
         Assert.AreEqual(Listing, Encoding.Latin1.GetString(output.ToArray()));
         Assert.AreEqual(
             "USER anonymous\r\nPASS ftp@example.com\r\nPWD\r\nEPRT |1|127.0.0.1|62420|\r\n"
-                + "PORT 127,0,0,1,243,212\r\nTYPE A\r\nLIST\r\nQUIT\r\n",
+                + "PORT 127,0,0,1,243,212\r\nTYPE A\r\nLIST\r\n",
             Encoding.Latin1.GetString(control.Sent));
     }
 }
