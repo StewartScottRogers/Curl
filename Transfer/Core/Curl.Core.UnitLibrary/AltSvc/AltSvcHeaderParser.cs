@@ -36,6 +36,9 @@ public static class AltSvcHeaderParser
     /// <summary>The maximum age curl gives an alternative without a readable <c>ma</c>: 24 hours.</summary>
     public const long DefaultMaxAgeSeconds = 24 * 3600;
 
+    /// <summary>The longest <c>ma</c> curl keeps (curl 8.24.0, "altsvc: cap 'ma' values at two years maximum"): two years.</summary>
+    public const long MaximumMaxAgeSeconds = 2 * 365 * 24 * 3600;
+
     /// <summary>The longest host curl reads between brackets: libcurl's <c>MAX_IPADR_LEN</c>, 46.</summary>
     private const int MaxIpv6AddressLength = 46;
 
@@ -97,7 +100,7 @@ public static class AltSvcHeaderParser
             return false;
         }
 
-        AltSvcAlpn? alpn = AltSvcAlpnToken.Parse(value.AsSpan(position, equals - position).Trim(" \t"));
+        AltSvcAlpn? alpn = AltSvcAlpnToken.ParseProtocolId(value.AsSpan(position, equals - position).Trim(" \t"));
         position = equals + 2;
         if (!TryReadDestination(value, ref position, out string? host, out int port, out skipReason))
         {
@@ -138,7 +141,12 @@ public static class AltSvcHeaderParser
             return AltSvcSkipReason.BadIpv6Hostname;
         }
 
-        return TryReadChar(value, ref position, ':') ? null : AltSvcSkipReason.UnknownPortNumber;
+        if (!TryReadChar(value, ref position, ':'))
+        {
+            return AltSvcSkipReason.UnknownPortNumber;
+        }
+
+        return AltSvcDestinationHost.IsValid(host) ? null : AltSvcSkipReason.BadHostname;
     }
 
     /// <summary>
@@ -162,7 +170,7 @@ public static class AltSvcHeaderParser
 
         host = value[position..end];
         position = end + 1;
-        return null;
+        return AltSvcDestinationHost.IsValid(host) ? null : AltSvcSkipReason.BadHostname;
     }
 
     /// <summary>
@@ -208,7 +216,7 @@ public static class AltSvcHeaderParser
         position = SkipBlanks(value, position);
         while (TryReadChar(value, ref position, ';') && TryReadParameter(value, ref position, out string name, out long? number))
         {
-            maxAge = IsNamed(name, "ma") && number is not null ? number.Value : maxAge;
+            maxAge = IsNamed(name, "ma") && number is not null ? Math.Min(number.Value, MaximumMaxAgeSeconds) : maxAge;
             persist |= IsNamed(name, "persist") && number == 1;
         }
 

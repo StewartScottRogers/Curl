@@ -62,6 +62,14 @@ public sealed record AltSvcEntry(
         && string.Equals(WithoutTrailingDot(SourceHost), WithoutTrailingDot(sourceHost), StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
+    /// Whether this entry was learned for the origin's host and port over any HTTP version, as
+    /// curl 8.24.0's <c>altsvc_flush</c> compares ("altsvc: flush origin entries across ALPNs").
+    /// </summary>
+    internal bool IsForOrigin(string sourceHost, int sourcePort) =>
+        SourcePort == sourcePort
+        && string.Equals(WithoutTrailingDot(SourceHost), WithoutTrailingDot(sourceHost), StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
     /// Whether this entry's destination is the host and port given, compared as libcurl's
     /// <c>hostcompare</c> does: host case-insensitive, ignoring one trailing dot on either.
     /// </summary>
