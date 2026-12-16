@@ -34,3 +34,4 @@ Measured: test1490 (changed) runs `file://localhost/.../result1490.txt -T upload
 ## Log
 
 - 2026-12-16: Created.
+- 2026-12-16: Backlog -> Doing. Criteria at claim: 2048e411 b9dea143 095c3e65 b1ad44ec.
