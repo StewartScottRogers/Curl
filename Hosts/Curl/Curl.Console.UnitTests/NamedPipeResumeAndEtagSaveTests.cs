@@ -12,8 +12,8 @@ namespace Curl.Console;
 /// Pins <c>-C -</c> and <c>--etag-save</c> on a named pipe (BL-6238, fitness finding STD-278), measured on
 /// the OpenSSL curl 8.18.0 for Linux on 2026-12-03: <c>-C - -o &lt;fifo&gt;</c> sizes the pipe as 0 through
 /// <c>stat</c> without opening it and transfers the whole resource, and <c>--etag-save &lt;fifo&gt;</c>, as for
-/// <c>/dev/null</c>, ends with <c>curl: (23) client returned ERROR on write of 16 bytes</c>, because the
-/// file curl truncates before it writes the ETag cannot be truncated. Opening a named pipe for reading
+/// <c>/dev/null</c>, ends with <c>curl: (23)</c>, because the
+/// file curl truncates before it writes the ETag cannot be truncated (since curl 8.24.0 after the transfer, as <c>curl: Failed writing etag</c>). Opening a named pipe for reading
 /// waits for a writer, which for <c>-C -</c> was the transfer itself, so both used to hang.
 /// </summary>
 [TestClass]
@@ -70,34 +70,12 @@ public sealed class NamedPipeResumeAndEtagSaveTests
         int exitCode = await RunAsync(AnsweringWithAnEtag(), ["-sS", "--etag-save", "pipe", "-o", "/dev/null", HttpUrl]);
 
         string standardErrorText = Encoding.UTF8.GetString(standardError.ToArray());
-        Diagnostics.Assert("stderr", "curl: (23) client returned ERROR on write of 16 bytes" + Environment.NewLine, standardErrorText);
-        Assert.AreEqual("curl: (23) client returned ERROR on write of 16 bytes" + Environment.NewLine, standardErrorText);
+        Diagnostics.Assert("stderr", "curl: Failed writing etag" + Environment.NewLine + "curl: (23) Failure writing output to destination" + Environment.NewLine, standardErrorText);
+        Assert.AreEqual("curl: Failed writing etag" + Environment.NewLine + "curl: (23) Failure writing output to destination" + Environment.NewLine, standardErrorText);
         Diagnostics.Assert("exit code", 23, exitCode);
-        Diagnostics.Assert("write modes", nameof(FileWriteMode.Append), string.Join(",", files.WriteModes.Distinct()));
+        Diagnostics.Assert("pipe bytes written", 0, files.Written["pipe"].ToArray().Length);
         Assert.AreEqual(23, exitCode);
-        CollectionAssert.DoesNotContain(files.WriteModes, FileWriteMode.Truncate);
-    }
-
-    [TestMethod]
-    public async Task WriteAsync_SaveFailsWithAnIoException_TellsTheFailureCallbackTheHeaderLineLengthAndRethrows()
-    {
-        int? reported = null;
-        using EtagSaveStream stream = new((_, _) => throw new IOException("cannot truncate"), null, length => reported = length);
-
-        await Assert.ThrowsExactlyAsync<IOException>(
-            async () => await stream.WriteAsync("HTTP/1.1 200 OK\r\nETag: \"abc123\"\r\n\r\n"u8.ToArray()));
-
-        Diagnostics.Assert("reported length", 16, reported);
-        Assert.AreEqual(16, reported);
-    }
-
-    [TestMethod]
-    public async Task WriteAsync_SaveFailsWithAnIoExceptionAndNobodyListening_Rethrows()
-    {
-        using EtagSaveStream stream = new((_, _) => throw new IOException("cannot truncate"), null);
-
-        await Assert.ThrowsExactlyAsync<IOException>(
-            async () => await stream.WriteAsync("HTTP/1.1 200 OK\r\nETag: \"abc123\"\r\n\r\n"u8.ToArray()));
+        Assert.AreEqual(0, files.Written["pipe"].ToArray().Length);
     }
 
     [TestMethod]

@@ -98,7 +98,7 @@ internal sealed partial class CurlCommandRunner
                 ? await TransferToStandardOutputAsync(follower, options, attempt, terminalGuard).ConfigureAwait(false)
                 : await FollowRetryingAsync(follower, options, attempt, options.ResumeFrom, null).ConfigureAwait(false);
 
-            return await WriteProgressAndAbandonedRetryWarningAsync(options, result, options.ResumeFrom, toStandardOutput)
+            return await WriteProgressAndAbandonedRetryWarningAsync(options, await SaveKeptEtagAsync(options, result).ConfigureAwait(false), options.ResumeFrom, toStandardOutput)
                 .ConfigureAwait(false);
         }
 
@@ -109,7 +109,7 @@ internal sealed partial class CurlCommandRunner
                 follower, options, url, target, range, resumeFrom, headerOutput, formBody, upload, proxy)
             .ConfigureAwait(false);
 
-        return await WriteProgressAndAbandonedRetryWarningAsync(options, fileResult, resumeFrom, toStandardOutput: false)
+        return await WriteProgressAndAbandonedRetryWarningAsync(options, await SaveKeptEtagAsync(options, fileResult).ConfigureAwait(false), resumeFrom, toStandardOutput: false)
             .ConfigureAwait(false);
     }
 

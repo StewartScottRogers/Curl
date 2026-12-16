@@ -19,7 +19,7 @@ public sealed class EtagSaveStreamTests
     [TestMethod]
     public async Task WriteAsync_LinesSplitAcrossWrites_SavesTheEtagOnceItsLineEnds()
     {
-        using EtagSaveStream stream = new(SaveAsync, null);
+        using EtagSaveStream stream = new(Keep, null);
         Diagnostics.Arrange("writes", "\"HTTP/1.1 200 OK\\r\\nET\", \"ag: \\\"x\\\"\", \"\\r\\n\\r\\n\"");
 
         await stream.WriteAsync(Encoding.ASCII.GetBytes("HTTP/1.1 200 OK\r\nET"));
@@ -40,7 +40,7 @@ public sealed class EtagSaveStreamTests
     public async Task WriteAsync_WithHeaderOutput_WritesEveryByteOnUnchanged()
     {
         using MemoryStream headerOutput = new();
-        using EtagSaveStream stream = new(SaveAsync, headerOutput);
+        using EtagSaveStream stream = new(Keep, headerOutput);
         byte[] lines = Encoding.ASCII.GetBytes("HTTP/1.1 200 OK\r\nETag: \"x\"\r\n");
         Diagnostics.Bytes("header lines", lines);
         Diagnostics.Arrange("header lines", Encoding.ASCII.GetString(lines));
@@ -61,7 +61,7 @@ public sealed class EtagSaveStreamTests
     [DataRow("")]
     public async Task WriteAsync_NoReadableStatusCode_SavesNothing(string statusLine)
     {
-        using EtagSaveStream stream = new(SaveAsync, null);
+        using EtagSaveStream stream = new(Keep, null);
         Diagnostics.Arrange("status line", statusLine);
 
         await stream.WriteAsync(Encoding.ASCII.GetBytes(statusLine + "ETag: \"x\"\r\n"));
@@ -77,7 +77,7 @@ public sealed class EtagSaveStreamTests
     [DataRow("X-ETag: \"x\"\r\n")]
     public async Task WriteAsync_LineThatIsNoEtagLine_SavesNothing(string line)
     {
-        using EtagSaveStream stream = new(SaveAsync, null);
+        using EtagSaveStream stream = new(Keep, null);
         Diagnostics.Arrange("header line", line);
 
         await stream.WriteAsync(Encoding.ASCII.GetBytes("HTTP/1.1 200 OK\r\n" + line));
@@ -90,7 +90,7 @@ public sealed class EtagSaveStreamTests
     [TestMethod]
     public async Task WriteAsync_UpperCaseEtagLine_SavesIt()
     {
-        using EtagSaveStream stream = new(SaveAsync, null);
+        using EtagSaveStream stream = new(Keep, null);
         Diagnostics.Arrange("header line", "ETAG:\t\"x\" \r\n");
 
         await stream.WriteAsync(Encoding.ASCII.GetBytes("HTTP/1.1 200 OK\r\nETAG:\t\"x\" \r\n"));
@@ -101,9 +101,19 @@ public sealed class EtagSaveStreamTests
     }
 
     [TestMethod]
+    public async Task WriteAsync_TwoEtagLines_KeepsEachOneInTurnAndWritesNothingElse()
+    {
+        using EtagSaveStream stream = new(Keep, null);
+
+        await stream.WriteAsync(Encoding.ASCII.GetBytes("HTTP/1.1 302 Found\r\nETag: \"a\"\r\n\r\nHTTP/1.1 200 OK\r\nETag: \"b\"\r\n\r\n"));
+
+        CollectionAssert.AreEqual(new[] { "\"a\"\n", "\"b\"\n" }, saved);
+    }
+
+    [TestMethod]
     public void Members_OtherThanWriting_AreNotSupported()
     {
-        using EtagSaveStream stream = new(SaveAsync, null);
+        using EtagSaveStream stream = new(Keep, null);
         Diagnostics.Arrange("members tried", "Flush, Length, Position get and set, Read, Seek, SetLength, Write");
 
         Diagnostics.Act("capabilities", $"read {stream.CanRead}, seek {stream.CanSeek}, write {stream.CanWrite}");
@@ -122,9 +132,5 @@ public sealed class EtagSaveStreamTests
         Assert.ThrowsExactly<NotSupportedException>(() => stream.Write(new byte[1], 0, 1));
     }
 
-    private ValueTask SaveAsync(byte[] etagLine, CancellationToken cancellationToken)
-    {
-        saved.Add(Encoding.ASCII.GetString(etagLine));
-        return ValueTask.CompletedTask;
-    }
+    private void Keep(byte[] etagLine) => saved.Add(Encoding.ASCII.GetString(etagLine));
 }

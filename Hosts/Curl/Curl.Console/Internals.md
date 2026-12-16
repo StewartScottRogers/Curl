@@ -115,7 +115,7 @@ the lines pile up, one per transfer of the group, as curl's do (under `-Z` each 
 first batch sets both ETag files up as it is held, so an abandoned one has its line in the
 `--libcurl` source, BL-6143). `--etag-save` then creates its
 file for appending (kept as it is) or chooses standard output for `-`; `EtagSaveStream` watches the
-header lines and replaces the file with the value of each `ETag` of a 200-399 response. A save file
+header lines and keeps the value of the last `ETag` of a 200-399 response; the runner writes it (`SaveKeptEtagAsync`) only once the transfer succeeded, after its output file closed, replacing the file (or to standard output, after the body), and drops it at each attempt (curl 8.24.0, BL-6776). A save file
 that cannot be created skips the transfer - no report, no `-w` - and a run whose every transfer was
 skipped ends with `curl: no transfer performed` and exit 26 (BL-619 Notes), or, under `-Z`, with no
 line of its own and exit 0 (BL-6156). The skipped URL is left

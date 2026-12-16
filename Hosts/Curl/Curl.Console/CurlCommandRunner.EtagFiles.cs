@@ -264,14 +264,49 @@ internal sealed partial class CurlCommandRunner
     }
 
     /// <summary>
-    /// Replaces what the <c>--etag-save</c> file holds with an ETag line, as curl 8.21.0 truncates the file
-    /// before each one it writes.
+    /// Saves the ETag the transfer kept (<see cref="RunningTransferState.KeptEtag" />) once the transfer has
+    /// succeeded, after its output file is closed, as curl 8.24.0's <c>post_etag_save</c> does; a transfer that
+    /// failed, or ended in a retry, leaves the <c>--etag-save</c> file as it was (BL-6776). A save that fails prints
+    /// <c>curl: Failed writing etag</c> unless <c>-s</c> was given without <c>-S</c> and turns the result into
+    /// exit 23.
+    /// </summary>
+    /// <param name="options">The transfer's option group.</param>
+    /// <param name="result">The transfer's result, its output file closed.</param>
+    /// <returns><paramref name="result" />, or the write failure when the ETag could not be saved.</returns>
+    private async Task<TransferResult> SaveKeptEtagAsync(CommandLineOptions options, TransferResult result)
+    {
+        byte[]? etagLine = Running.KeptEtag;
+        Running.KeptEtag = null;
+        if (etagLine is null || Running.SaveEtag is not { } saveEtag || !result.IsSuccess)
+        {
+            return result;
+        }
+
+        try
+        {
+            await saveEtag(etagLine, CancellationToken.None).ConfigureAwait(false);
+            return result;
+        }
+        catch (IOException)
+        {
+            if (ShowsErrors(options))
+            {
+                await WriteErrorLineAsync("curl: Failed writing etag").ConfigureAwait(false);
+            }
+
+            return TransferResult.Failure(CurlExitCode.WriteError, "Failure writing output to destination") with { Report = result.Report };
+        }
+    }
+
+    /// <summary>
+    /// Replaces what the <c>--etag-save</c> file holds with an ETag line, as curl 8.24.0 truncates the file
+    /// before it writes the transfer's ETag (<see cref="SaveKeptEtagAsync" />).
     /// </summary>
     /// <param name="saveFile">The <c>--etag-save</c> file.</param>
     /// <param name="etagLine">The ETag and its line feed.</param>
     /// <param name="cancellationToken">Cancels the write.</param>
     /// <returns>A task that completes when the file is closed.</returns>
-    /// <exception cref="IOException">The file could not be opened again, which fails the transfer's header write.</exception>
+    /// <exception cref="IOException">The file could not be opened again, which fails the transfer (<see cref="SaveKeptEtagAsync" />).</exception>
     private async ValueTask SaveEtagToFileAsync(string saveFile, byte[] etagLine, CancellationToken cancellationToken)
     {
         if (OutputPaths.IsSpecialFile(saveFile))
