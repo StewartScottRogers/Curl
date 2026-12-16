@@ -34,3 +34,4 @@ Measured with this repository's build: `curl -s -z "Thu, 01-Jan-70 00:00:00 GMT"
 ## Log
 
 - 2026-12-16: Created.
+- 2026-12-16: Backlog -> Doing. Criteria at claim: 8c0c6a7d beecece0 095c3e65 b1ad44ec.
