@@ -34,3 +34,4 @@ Measured: test1210 (changed, now two URLs `.../1210?junk` and `.../12100002` wit
 ## Log
 
 - 2026-12-16: Created.
+- 2026-12-16: Backlog -> Doing. Criteria at claim: 23213e36 2fec1c63 095c3e65 b1ad44ec.
