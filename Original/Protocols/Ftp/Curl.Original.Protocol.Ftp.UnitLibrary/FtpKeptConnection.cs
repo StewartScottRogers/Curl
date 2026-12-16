@@ -6,7 +6,7 @@ namespace Curl.Original.Protocol.Ftp;
 /// What an FTP control connection the run's connection cache keeps after a transfer remembers
 /// for the next URL on it. Closing it when the cache closes it at exit sends nothing: curl
 /// 8.21.0 sent <c>QUIT</c> from <c>ftp_disconnect</c> (BL-1981, ADR-0050), and curl 8.24.0
-/// stopped (ADR-1644).
+/// stopped (ADR-1646).
 /// </summary>
 /// <param name="loginKey">The login the connection was made for (<see cref="LoginKeyOf" />).</param>
 internal sealed class FtpKeptConnection(string loginKey) : IConnectionSession

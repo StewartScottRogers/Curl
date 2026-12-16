@@ -139,7 +139,7 @@ namespace Curl.Original.Protocol.Ftp;
 /// </para>
 /// <para>
 /// Each failure ends the session with curl's exit code and message, and
-/// no <c>QUIT</c> is sent on any path, as curl 8.24.0 stopped sending it (ADR-1644).
+/// no <c>QUIT</c> is sent on any path, as curl 8.24.0 stopped sending it (ADR-1646).
 /// A lost control connection is exit 56, a failed send exit 55, and a
 /// reply line of 65536 bytes or more exit 100. The user name and password are sent as
 /// given, CR and LF included, as curl sends them.
@@ -3196,7 +3196,7 @@ internal sealed class FtpSession(
     /// Ends the conversation on the control connection: hands it to the run's connection cache
     /// when <paramref name="keepsConnection" /> is set and it can be kept, otherwise leaves it for
     /// the session's disposal to close. Sends nothing, as curl 8.24.0 stopped sending <c>QUIT</c>
-    /// (ADR-1644).
+    /// (ADR-1646).
     /// </summary>
     private void EndControlConnection(bool keepsConnection)
     {

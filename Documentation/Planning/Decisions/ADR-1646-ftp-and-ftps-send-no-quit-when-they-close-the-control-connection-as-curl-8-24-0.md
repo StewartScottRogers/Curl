@@ -1,4 +1,4 @@
-# ADR-1644 — FTP and FTPS send no QUIT when they close the control connection, as curl 8.24.0
+# ADR-1646 — FTP and FTPS send no QUIT when they close the control connection, as curl 8.24.0
 
 - Status: Accepted
 - Date: 2026-12-16

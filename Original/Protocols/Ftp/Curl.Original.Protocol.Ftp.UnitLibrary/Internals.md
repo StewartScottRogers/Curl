@@ -41,7 +41,7 @@ the OpenSSL build, exit 81 with no `QUIT` on the Schannel build, ADR-0280, BL-63
 as a header, curl's `* ` lines about the data connection and the transfer as info lines, and
 every data-connection byte as data. `-D` (BL-1131, ADR-0329): the same reply lines
 are written byte for byte to `ITransferContext.DumpHeaderOutput`, which
-`-i` never prints; a refused write is exit 23. No `QUIT` is ever sent: a session ends by handing the control connection to the connection cache (`FtpKeptConnection`, whose `ShutDownAsync` sends nothing) or by closing it, as curl 8.24.0 does (ADR-1644). Curl's own diagnostic log (`--log-level`, ADR-0222,
+`-i` never prints; a refused write is exit 23. No `QUIT` is ever sent: a session ends by handing the control connection to the connection cache (`FtpKeptConnection`, whose `ShutDownAsync` sends nothing) or by closing it, as curl 8.24.0 does (ADR-1646). Curl's own diagnostic log (`--log-level`, ADR-0222,
 BL-924): `FtpDiagnosticLog` writes component `ftp` from `ITransferContext.DiagnosticLog` -
 the failure that ends a session as `error` with its `CurlExitCode`, the EPSV-to-PASV and
 EPRT-to-PORT fallbacks, a skipped `227` address, a refused `AUTH` or `PROT P` that leaves plaintext and an

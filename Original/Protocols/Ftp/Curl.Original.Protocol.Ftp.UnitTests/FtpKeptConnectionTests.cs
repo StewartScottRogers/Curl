@@ -6,7 +6,7 @@ namespace Curl.Original.Protocol.Ftp;
 
 /// <summary>
 /// Pins that a kept FTP control connection sends no <c>QUIT</c> when the connection cache closes
-/// it, as curl 8.24.0 stopped sending it (BL-1981, BL-2023, ADR-1644).
+/// it, as curl 8.24.0 stopped sending it (BL-1981, BL-2023, ADR-1646).
 /// </summary>
 [TestClass]
 public sealed class FtpKeptConnectionTests

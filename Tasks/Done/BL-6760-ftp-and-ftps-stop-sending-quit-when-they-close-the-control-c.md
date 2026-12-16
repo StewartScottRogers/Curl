@@ -32,7 +32,7 @@ Upstream curl commit 8dc5f0cde7 "ftp: stop sending QUIT" (curl/curl #23725, RELE
 
 ## Notes
 
-Ratchet: 2027 listed cases before and after; all pass. FTP-category cases: 281 of 285 pass with the QUIT-ignore rule removed; no newly passing FTP case to list. Not passing, all unlisted and unrelated to QUIT: test1211 (expected exit 28, got 10), test1449 (exit 33, got 0; BL-6747 list), test1792 (postcheck perl line not interpreted), test594 (curl did not finish within 20 s). The three Extended FTP cases (ext3001 to ext3003) dropped QUIT. ADR-1644. Quality: Ftp.UnitLibrary 100% line and branch; Conformance.UnitLibrary 100%.
+Ratchet: 2027 listed cases before and after; all pass. FTP-category cases: 281 of 285 pass with the QUIT-ignore rule removed; no newly passing FTP case to list. Not passing, all unlisted and unrelated to QUIT: test1211 (expected exit 28, got 10), test1449 (exit 33, got 0; BL-6747 list), test1792 (postcheck perl line not interpreted), test594 (curl did not finish within 20 s). The three Extended FTP cases (ext3001 to ext3003) dropped QUIT. ADR-1646. Quality: Ftp.UnitLibrary 100% line and branch; Conformance.UnitLibrary 100%.
 
 ## Log
 
