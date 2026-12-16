@@ -34,3 +34,4 @@ The test is in `Original/Protocols/Smtp/Curl.Original.Protocol.Smtp.UnitTests/Sm
 ## Log
 
 - 2026-12-16: Created.
+- 2026-12-16: Backlog -> Doing. Criteria at claim: 0dd95bce 39454db9 7fae4df3 11be601a.
