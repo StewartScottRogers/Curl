@@ -32,3 +32,4 @@ This is ADR-1641 step 3 (curl 8.24.0), filed by BL-6748. BL-6748 measured the fi
 ## Log
 
 - 2026-12-16: Created.
+- 2026-12-16: Backlog -> Doing. Criteria at claim: bff455d6 a40cced6 095c3e65 b1ad44ec.
