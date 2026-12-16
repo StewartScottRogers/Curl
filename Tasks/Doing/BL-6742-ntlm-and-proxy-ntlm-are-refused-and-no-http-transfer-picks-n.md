@@ -50,3 +50,4 @@ one seam that BL-6744 can turn on, off by default, rather than deleting the exch
 ## Log
 
 - 2026-12-16: Created.
+- 2026-12-16: Backlog -> Doing. Criteria at claim: 55fb9566 d0a29f58 65635533 2c10b569 54e9a7c3 cbfddf54 44447f62.
