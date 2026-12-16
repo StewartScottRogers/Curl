@@ -328,4 +328,12 @@ internal sealed class RunningTransferState(
     /// attempt's ETag never reaches the file, as in curl 8.24.0 (BL-6776).
     /// </summary>
     internal byte[]? KeptEtag { get; set; }
+
+    /// <summary>
+    /// Gets or sets the <c>--etag-save</c> pipe or device that setup opened and holds open until the transfer's ETag is
+    /// saved, as curl 8.24.0 keeps its <c>etag_save</c> stream open and, not truncating what is not a regular file,
+    /// writes to it as it is (BL-6810); <see langword="null" /> for a regular file and standard output.
+    /// <c>SaveKeptEtagAsync</c> closes it.
+    /// </summary>
+    internal Stream? HeldEtagSaveStream { get; set; }
 }
