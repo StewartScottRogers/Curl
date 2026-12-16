@@ -31,3 +31,4 @@ In curl 8.24.0 `pop3_parse_url_options` sets APOP only when `Curl_sasl_parse_url
 ## Log
 
 - 2026-12-16: Created.
+- 2026-12-16: Backlog -> Doing. Criteria at claim: 848a694b 0a0f4302 820fa012.
