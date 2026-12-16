@@ -30,3 +30,4 @@ Left as a risk by BL-6768: `FileProtocolHandler.UploadThenCloseAsync` calls a sy
 ## Log
 
 - 2026-12-16: Created.
+- 2026-12-16: Backlog -> Doing. Criteria at claim: ad0df5f5 30365076.
