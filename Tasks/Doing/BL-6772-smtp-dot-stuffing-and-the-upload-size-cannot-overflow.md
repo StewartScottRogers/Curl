@@ -34,3 +34,4 @@ Measured: test1520 (changed) fails at protocol line 5: after the first message u
 ## Log
 
 - 2026-12-16: Created.
+- 2026-12-16: Backlog -> Doing. Criteria at claim: d9764d42 25859d43 095c3e65 b1ad44ec.
