@@ -37,3 +37,4 @@ BCL survey: BinaryPrimitives. If a lane finds the eight libraries too many for o
 ## Log
 
 - 2026-12-16: Created.
+- 2026-12-16: Backlog -> Doing. Criteria at claim: cff3b66b bdb63a3e 5ec5928a acab6804 ac217449.
