@@ -47,6 +47,15 @@ public sealed class ManagedCurlVersionTests
     }
 
     [TestMethod]
+    [DataRow(true, false)]
+    [DataRow(false, false)]
+    [DataRow(false, true)]
+    public void For_AnyPlatform_ListsNoNtlmAsCurl824DroppedIt(bool isWindows, bool isMacOS)
+    {
+        CollectionAssert.DoesNotContain(ManagedCurlVersion.For(isWindows, isMacOS).Features.ToArray(), "NTLM");
+    }
+
+    [TestMethod]
     [DataRow("HTTPSRR")]
     public void For_Windows_DoesNotListWhatTheSchannelBuildDoesNot(string feature)
     {

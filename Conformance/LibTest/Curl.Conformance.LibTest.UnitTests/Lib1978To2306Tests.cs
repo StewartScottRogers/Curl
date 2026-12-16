@@ -13,9 +13,23 @@ using Libcurl.Global;
 
 namespace Curl.Conformance.LibTest.UnitTests;
 
+// Flips the process-wide Libcurl EasyAuthenticationOptionSetters.NtlmIsBuiltIn, so it must not run beside another test that reads it (BL-6742).
 [TestClass]
+[DoNotParallelize]
 public sealed class Lib1978To2306Tests
 {
+    private bool ntlmWasBuiltIn;
+
+    [TestInitialize]
+    public void MakeNtlmBuiltIn()
+    {
+        ntlmWasBuiltIn = Libcurl.Options.EasyAuthenticationOptionSetters.NtlmIsBuiltIn;
+        Libcurl.Options.EasyAuthenticationOptionSetters.NtlmIsBuiltIn = true;
+    }
+
+    [TestCleanup]
+    public void RestoreNtlmBuiltIn() => Libcurl.Options.EasyAuthenticationOptionSetters.NtlmIsBuiltIn = ntlmWasBuiltIn;
+
     private const string ConnectTo = "127.0.0.1:9000:127.0.0.1:8990";
 
     [TestMethod]

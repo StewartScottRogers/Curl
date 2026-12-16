@@ -224,6 +224,10 @@ internal static class CurlComposition
     /// Whether the runner reads the command line as a curl built with ECH does, accepting <c>--ech</c>; off by default, as
     /// every reference build refuses it (ADR-0918). Tests and the conformance harness turn it on to reach the hand-built ECH.
     /// </param>
+    /// <param name="parsesAsNtlmBuild">
+    /// Whether the runner reads the command line as a curl built with NTLM does, accepting <c>--ntlm</c>, <c>--proxy-ntlm</c> and
+    /// <c>--no-proxy-ntlm</c>; off by default, as curl 8.24.0 dropped NTLM (ADR-1641). Tests and the NTLM extension turn it on.
+    /// </param>
     /// <param name="extensionOptions">The extensions' long options the parser reads (ADR-1006); <see langword="null" /> for every registered extension's. Tests pass their own.</param>
     /// <param name="extensionTransferHookActivators">The extensions' transfer hook activators (ADR-1007); <see langword="null" /> for <see cref="ExtensionTransferHookCatalogue.Entries" />. Tests pass their own.</param>
     /// <param name="extensionConnectionHookActivators">The extensions' connection hook activators (ADR-1010); <see langword="null" /> for <see cref="ExtensionConnectionHookCatalogue.Entries" />. Tests pass their own.</param>
@@ -245,6 +249,7 @@ internal static class CurlComposition
         IWriteOutFileOpener? writeOutFileOpener = null,
         bool parsesAsQuicBuild = false,
         bool parsesAsEchBuild = false,
+        bool parsesAsNtlmBuild = false,
         IReadOnlyList<ExtensionOption>? extensionOptions = null,
         IReadOnlyList<Func<ExtensionOptionValues, ITransferHook?>>? extensionTransferHookActivators = null,
         IReadOnlyList<Func<ExtensionOptionValues, IConnectionHook?>>? extensionConnectionHookActivators = null,
@@ -272,6 +277,7 @@ internal static class CurlComposition
             parsesAsWindowsBuild: parsesAsWindowsBuild,
             parsesAsQuicBuild: parsesAsQuicBuild,
             parsesAsEchBuild: parsesAsEchBuild,
+            parsesAsNtlmBuild: parsesAsNtlmBuild,
             transferPerformer: new TransferPerformer(TimeProvider.System, EasyErrorText),
             extensionOptions: extensionOptions);
     }
@@ -340,6 +346,10 @@ internal static class CurlComposition
     /// <param name="parsesAsEchBuild">
     /// Whether the runner reads the command line as a curl built with ECH does, accepting <c>--ech</c>; off by default, as
     /// every reference build refuses it (ADR-0918). Tests and the conformance harness turn it on to reach the hand-built ECH.
+    /// </param>
+    /// <param name="parsesAsNtlmBuild">
+    /// Whether the runner reads the command line as a curl built with NTLM does, accepting <c>--ntlm</c>, <c>--proxy-ntlm</c> and
+    /// <c>--no-proxy-ntlm</c>; off by default, as curl 8.24.0 dropped NTLM (ADR-1641). Tests and the NTLM extension turn it on.
     /// </param>
     /// <param name="extendedAttributeWriter">
     /// Sets the <c>--xattr</c> attributes; <see langword="null" /> for a run that sets none. The conformance harness
@@ -420,6 +430,7 @@ internal static class CurlComposition
         bool standardOutputIsTerminal = false,
         Func<int, byte[]>? digestRandomBytes = null,
         bool parsesAsEchBuild = false,
+        bool parsesAsNtlmBuild = false,
         IReadOnlyList<ExtensionOption>? extensionOptions = null,
         IReadOnlyList<Func<ExtensionOptionValues, IResolverHook?>>? extensionResolverHookActivators = null,
         IReadOnlyList<Func<ExtensionOptionValues, IConnectionHook?>>? extensionConnectionHookActivators = null,
@@ -466,6 +477,7 @@ internal static class CurlComposition
             parsesAsWindowsBuild: parsesAsWindowsBuild,
             parsesAsQuicBuild: parsesAsQuicBuild,
             parsesAsEchBuild: parsesAsEchBuild,
+            parsesAsNtlmBuild: parsesAsNtlmBuild,
             timeProvider: clock,
             transferPerformer: performer,
             extendedAttributeWriter: extendedAttributeWriter,
@@ -542,7 +554,7 @@ internal static class CurlComposition
         ReferenceEquals(groupResolver, serverResolver) ? null : groupResolver as DohDnsResolver;
 
     /// <summary>
-    /// Builds one option group's dispatch for the dialing <see cref="CreateRunner(Stream, Stream, Stream, ITcpDialer, IDnsResolver, IDatagramConnector, bool, IWriteOutFileOpener?, bool, Func{string, string?}?, IConnectionListener?, DefaultConfigFileSearch?, TimeProvider?, bool, bool, bool, bool, bool?, bool, IExtendedAttributeWriter?, bool, IWebSocketRandomSource?, IFileSystem?, ISecurityContextFactory?, EngineFeatureMask, bool, Func{int, byte[]}?, bool, IReadOnlyList{ExtensionOption}?, IReadOnlyList{Func{ExtensionOptionValues, IResolverHook?}}?, IReadOnlyList{Func{ExtensionOptionValues, IConnectionHook?}}?, TimeProvider?, IExtensionProcessStarter?, bool)" />:
+    /// Builds one option group's dispatch for the dialing <see cref="CreateRunner(Stream, Stream, Stream, ITcpDialer, IDnsResolver, IDatagramConnector, bool, IWriteOutFileOpener?, bool, Func{string, string?}?, IConnectionListener?, DefaultConfigFileSearch?, TimeProvider?, bool, bool, bool, bool, bool?, bool, IExtendedAttributeWriter?, bool, IWebSocketRandomSource?, IFileSystem?, ISecurityContextFactory?, EngineFeatureMask, bool, Func{int, byte[]}?, bool, bool, IReadOnlyList{ExtensionOption}?, IReadOnlyList{Func{ExtensionOptionValues, IResolverHook?}}?, IReadOnlyList{Func{ExtensionOptionValues, IConnectionHook?}}?, TimeProvider?, IExtensionProcessStarter?, bool)" />:
     /// the group's <see cref="TcpConnector" /> over <paramref name="tcpDialer" /> and
     /// <paramref name="dnsResolver" />, pooled in <paramref name="runConnections" />, with a proxy
     /// selector that reads the environment through <paramref name="readEnvironmentVariable" />, and the connector's <c>--resolve</c> entries
@@ -1087,7 +1099,7 @@ internal static class CurlComposition
         ConnectionHooks connectionHooks = ExtensionConnectionHooksOf(options, extensionConnectionHookActivators);
         CertificateCheckHooks certificateCheckHooks = ExtensionCertificateCheckHooksOf(options, extensionCertificateCheckHookActivators);
         return new(
-            new ProtocolDispatcher(CreateProtocolHandlers(connector, datagramConnector, tlsProvider, new SystemDnsResolver(), cookies?.HandlerStore, securityContexts, options.ProxyAuthSchemes, NegotiateOptionsMapping.Of(EasyOptionsFromCommandLine.AuthenticationOf(options)), signingClock, diagnosticLog: diagnosticLog, extensionTransferHooks: ExtensionHandlerHooksOf(options, extensionTransferHookActivators, extensionSchemeHookActivators, connector, new TcpConnectionListener(), standardInput, hookStandardError), extensionConnector: ExtensionConnectorOf(connectionHooks, tlsProvider), extensionDatagramConnector: ExtensionDatagramConnectorOf(connectionHooks), extensionCertificateConnector: ExtensionCertificateConnectorOf(certificateCheckHooks), extensionTlsProvider: ExtensionTlsProviderOf(certificateCheckHooks))),
+            new ProtocolDispatcher(CreateProtocolHandlers(connector, datagramConnector, tlsProvider, new SystemDnsResolver(), cookies?.HandlerStore, securityContexts, EasyOptionsFromCommandLine.ProxyAuthSchemesOf(options), NegotiateOptionsMapping.Of(EasyOptionsFromCommandLine.AuthenticationOf(options)), signingClock, diagnosticLog: diagnosticLog, extensionTransferHooks: ExtensionHandlerHooksOf(options, extensionTransferHookActivators, extensionSchemeHookActivators, connector, new TcpConnectionListener(), standardInput, hookStandardError), extensionConnector: ExtensionConnectorOf(connectionHooks, tlsProvider), extensionDatagramConnector: ExtensionDatagramConnectorOf(connectionHooks), extensionCertificateConnector: ExtensionCertificateConnectorOf(certificateCheckHooks), extensionTlsProvider: ExtensionTlsProviderOf(certificateCheckHooks))),
             [],
             cookies,
             proxySelector);

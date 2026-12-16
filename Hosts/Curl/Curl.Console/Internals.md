@@ -364,7 +364,7 @@ it goes into `HttpRequestOptions.ForwardProxy` with `-p` as `ProxyTunnel`. A CON
 authenticates with the scheme `--proxy-basic`, `--proxy-digest`, `--proxy-ntlm`, `--proxy-negotiate` and `--proxy-anyauth` pick,
 through the same `RankedHttpAuthenticator` the origin uses (`CreateProxyTunnelOptions`, ADR-0186), its contexts from ADR-0142's router through `Curl.Engine`'s `LateBoundSecurityContextFactory` bound once the connectors exist (ADR-0270),
 and a forward proxy's `407` is answered with the same pick, which `CreateProtocolHandlers` hands
-the HTTP handler (ADR-0239). A transfer whose URL is of one of curl's schemes other than `http` and
+the HTTP handler (ADR-0239). curl 8.24.0 dropped NTLM, so unless the run reads the command line as an NTLM build (`parsesAsNtlmBuild`, off by default; `CommandLineOptions.ActsAsNtlmBuild`), `--ntlm`, `--proxy-ntlm` and `--no-proxy-ntlm` are refused with exit 2 and `--anyauth` and `--proxy-anyauth` carry no `CURLAUTH_NTLM` (`EasyOptionsFromCommandLine.MethodsOf` and `ProxyAuthSchemesOf`; `Libcurl`'s `EasyAuthenticationOptionSetters.NtlmIsBuiltIn` drops the bit from `CURLOPT_HTTPAUTH` and `CURLOPT_PROXYAUTH` the same way, ADR-1641, BL-6742). The hand-built NTLM exchange stays for the NTLM extension (BL-6744). A transfer whose URL is of one of curl's schemes other than `http` and
 `https` has `ToolConnectHeaderRule` mark its proxy, redirect hops' proxies included, so its `CONNECT`
 carries no `--proxy-header` line (ADR-1511, BL-6154). Under
 `--unix-socket` or `--abstract-unix-socket` no proxy is chosen or even parsed, and the group's

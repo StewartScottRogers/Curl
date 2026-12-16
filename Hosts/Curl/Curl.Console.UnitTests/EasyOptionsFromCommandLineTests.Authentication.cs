@@ -112,6 +112,22 @@ public sealed partial class EasyOptionsFromCommandLineTests
     }
 
     [TestMethod]
+    [DataRow("--anyauth", false)]
+    [DataRow("--proxy-anyauth", true)]
+    public void AuthenticationOf_AnyAuthWithoutNtlm_DropsCurlauthNtlmAsCurl824Does(string option, bool forProxy)
+    {
+        Cli.CommandLineParseResult result = Cli.CommandLineParser.Parse([option, "-u", "a:b", Url], _ => true, new EmptyPasswordPrompt(), Cli.DiskDataFileReader.ForProcess, new Cli.DefaultConfigFileSearch(_ => null, isWindows: false, null, null), isWindows: false, _ => null, actsAsQuicBuild: false);
+        Assert.IsTrue(result.IsAccepted);
+        Assert.IsFalse(result.Options.ActsAsNtlmBuild);
+
+        EasyAuthenticationOptions authentication = EasyOptionsFromCommandLine.AuthenticationOf(result.Options);
+
+        HttpAuthenticationMethods methods = forProxy ? authentication.ProxyAuthentication : authentication.HttpAuthentication;
+        Assert.AreEqual(HttpAuthenticationMethods.None, methods & HttpAuthenticationMethods.Ntlm);
+        Assert.AreEqual(HttpAuthenticationMethods.Basic | HttpAuthenticationMethods.Digest | HttpAuthenticationMethods.Negotiate, methods & (HttpAuthenticationMethods.Basic | HttpAuthenticationMethods.Digest | HttpAuthenticationMethods.Negotiate));
+    }
+
+    [TestMethod]
     public void AuthenticationOf_Null_Throws()
     {
         Assert.ThrowsExactly<ArgumentNullException>(() => EasyOptionsFromCommandLine.AuthenticationOf(null!));

@@ -21,6 +21,9 @@ internal static class EasyAuthenticationOptionSetters
     /// <summary><c>CURLAUTH_BASIC</c>, the lowest method bit.</summary>
     private const long LowestAuthenticationBit = 1L << 0;
 
+    /// <summary><c>CURLAUTH_NTLM</c>, the method bit curl 8.24.0 drops.</summary>
+    private const long NtlmBit = 1L << 3;
+
     /// <summary><c>CURLAUTH_ONLY</c>, a modifier rather than a method; every bit below it is a method.</summary>
     private const long OnlyBit = 1L << 31;
 
@@ -182,7 +185,7 @@ internal static class EasyAuthenticationOptionSetters
     /// <summary>
     /// Turns a <c>CURLAUTH_*</c> bitmask into <see cref="HttpAuthenticationMethods"/>: a value with a bit
     /// beyond the 32 the type carries (a 32-bit value sign-extended, as <c>CURLAUTH_ANY</c> is in a 64-bit
-    /// <c>long</c>, still fits) is <see cref="CurlCode.BadFunctionArgument"/>; a mask with no method bit below
+    /// <c>long</c>, still fits) is <see cref="CurlCode.BadFunctionArgument"/>; the <c>CURLAUTH_NTLM</c> bit is dropped unless <see cref="NtlmIsBuiltIn"/>, which then counts as no method bit (ADR-1641); a mask with no method bit below
     /// <c>CURLAUTH_ONLY</c> but not 0 is <see cref="CurlCode.NotBuiltIn"/>, as libcurl answers it.
     /// </summary>
     private static CurlCode TryMethods(object? value, out HttpAuthenticationMethods methods)
@@ -194,10 +197,28 @@ internal static class EasyAuthenticationOptionSetters
             return CurlCode.BadFunctionArgument;
         }
 
-        return methods == HttpAuthenticationMethods.None || (n & (OnlyBit - LowestAuthenticationBit)) != 0
+        if (NtlmIsBuiltIn || (n & NtlmBit) == 0)
+        {
+            return MethodsCode(n, emptyIsOk: true);
+        }
+
+        n &= ~NtlmBit;
+        methods = (HttpAuthenticationMethods)unchecked((uint)n);
+        return MethodsCode(n, emptyIsOk: false);
+    }
+
+    /// <summary><see cref="CurlCode.Ok"/> for a mask with a method bit, or with no bit at all when <paramref name="emptyIsOk"/>; else <see cref="CurlCode.NotBuiltIn"/>.</summary>
+    private static CurlCode MethodsCode(long n, bool emptyIsOk) =>
+        (emptyIsOk && unchecked((uint)n) == 0) || (n & (OnlyBit - LowestAuthenticationBit)) != 0
             ? CurlCode.Ok
             : CurlCode.NotBuiltIn;
-    }
+
+    /// <summary>
+    /// Whether this build has NTLM. curl 8.24.0 dropped it, so <c>CURLOPT_HTTPAUTH</c> and <c>CURLOPT_PROXYAUTH</c>
+    /// lose the <c>CURLAUTH_NTLM</c> bit, and answer <see cref="CurlCode.NotBuiltIn"/> when no other method is left
+    /// (<c>lib/setopt.c</c>, ADR-1641). <see langword="false"/> until the NTLM extension turns it on (BL-6744).
+    /// </summary>
+    internal static bool NtlmIsBuiltIn { get; set; }
 
     /// <summary>Whether this platform's curl has TLS-SRP: a Schannel build (Windows) has none and answers <see cref="CurlCode.NotBuiltIn"/> for every <c>TLSAUTH_*</c> option.</summary>
     internal static bool SrpIsBuiltIn { get; set; } = !OperatingSystem.IsWindows();

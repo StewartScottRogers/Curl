@@ -469,8 +469,8 @@ internal static class EasyOptionsFromCommandLine
             NetrcFile = options.NetrcFile,
             UserPassword = UserPasswordOf(options.Credentials),
             LoginOptions = options.LoginOptions,
-            HttpAuthentication = MethodsOf(options.AuthSchemes) | (options.AwsSigV4 is null ? HttpAuthenticationMethods.None : HttpAuthenticationMethods.AwsSigV4),
-            ProxyAuthentication = MethodsOf(options.ProxyAuthSchemes),
+            HttpAuthentication = MethodsOf(options.AuthSchemes, options.ActsAsNtlmBuild) | (options.AwsSigV4 is null ? HttpAuthenticationMethods.None : HttpAuthenticationMethods.AwsSigV4),
+            ProxyAuthentication = MethodsOf(options.ProxyAuthSchemes, options.ActsAsNtlmBuild),
             ProxyUserPassword = UserPasswordOf(options.ProxyCredentials),
             SaslAuthorizationIdentity = options.SaslAuthorizationIdentity,
             SaslInitialResponse = options.SaslInitialResponse,
@@ -493,9 +493,24 @@ internal static class EasyOptionsFromCommandLine
         credentials is null ? null : $"{credentials.UserName}:{credentials.Password}";
 
     // Every scheme the engine knows is CURLAUTH_ANY, as --anyauth asks libcurl; otherwise each scheme its CURLAUTH_* bit (ADR-0516).
-    private static HttpAuthenticationMethods MethodsOf(HttpAuthSchemes schemes) =>
-        (schemes & HttpAuthSchemes.Any) == HttpAuthSchemes.Any ? HttpAuthenticationMethods.Any
-        : AuthenticationMethodsByScheme.Where(pair => (schemes & pair.Key) != 0).Aggregate(HttpAuthenticationMethods.None, (all, pair) => all | pair.Value);
+    /// <summary>
+    /// The schemes the proxy's challenge may be answered with: <see cref="CommandLineOptions.ProxyAuthSchemes" />, without
+    /// <see cref="HttpAuthSchemes.Ntlm" /> unless the command line is read as an NTLM build, as curl 8.24.0's
+    /// <c>curl_easy_setopt</c> drops <c>CURLAUTH_NTLM</c> from <c>CURLOPT_PROXYAUTH</c> (ADR-1641, BL-6742).
+    /// </summary>
+    /// <param name="options">The option group.</param>
+    /// <returns>The schemes.</returns>
+    internal static HttpAuthSchemes ProxyAuthSchemesOf(CommandLineOptions options) =>
+        options.ActsAsNtlmBuild ? options.ProxyAuthSchemes : options.ProxyAuthSchemes & ~HttpAuthSchemes.Ntlm;
+
+    // Without NTLM the CURLAUTH_NTLM bit is dropped, as curl 8.24.0's curl_easy_setopt drops it from CURLOPT_HTTPAUTH and
+    // CURLOPT_PROXYAUTH, so --anyauth and --proxy-anyauth never pick NTLM (ADR-1641, BL-6742).
+    private static HttpAuthenticationMethods MethodsOf(HttpAuthSchemes schemes, bool ntlmAvailable)
+    {
+        HttpAuthenticationMethods methods = (schemes & HttpAuthSchemes.Any) == HttpAuthSchemes.Any ? HttpAuthenticationMethods.Any
+            : AuthenticationMethodsByScheme.Where(pair => (schemes & pair.Key) != 0).Aggregate(HttpAuthenticationMethods.None, (all, pair) => all | pair.Value);
+        return ntlmAvailable ? methods : methods & ~HttpAuthenticationMethods.Ntlm;
+    }
 
     /// <summary>
     /// Maps the HTTP group: <c>-H</c> with the headers <c>--json</c> adds, <c>-A</c>, <c>-e</c> (and its

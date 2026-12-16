@@ -13,9 +13,19 @@ namespace Curl.Console;
 /// token source stands in for SSPI and the hand-built NTLM; the production router is run too,
 /// each platform pinned to its own curl.
 /// </summary>
+// Flips the process-wide Libcurl EasyAuthenticationOptionSetters.NtlmIsBuiltIn, so it must not run beside another test that reads it (BL-6742).
 [TestClass]
+[DoNotParallelize]
 public sealed class CurlCompositionNtlmTests
 {
+    private bool ntlmWasBuiltIn;
+
+    [TestInitialize]
+    public void RememberNtlmBuiltIn() => ntlmWasBuiltIn = Libcurl.Options.EasyAuthenticationOptionSetters.NtlmIsBuiltIn;
+
+    [TestCleanup]
+    public void RestoreNtlmBuiltIn() => Libcurl.Options.EasyAuthenticationOptionSetters.NtlmIsBuiltIn = ntlmWasBuiltIn;
+
     public TestContext TestContext { get; set; } = null!;
 
     private TestDiagnostics Diagnostics => TestDiagnostics.For(TestContext);
@@ -89,6 +99,48 @@ public sealed class CurlCompositionNtlmTests
         Diagnostics.Assert("run.StandardOutput", "ok", run.StandardOutput);
         Assert.AreEqual("ok", run.StandardOutput);
         Assert.HasCount(1, server.Targets);
+    }
+
+    [TestMethod]
+    public async Task RunAsync_AnyauthOfferedOnlyNtlmWithoutNtlm_SendsNoNtlmAnswerAsCurl824Does()
+    {
+        TokenSource tokens = new();
+        ScriptedConnector server = Server(BareChallenge);
+
+        CurlRun run = await RunAsync(server, tokens, parsesAsNtlmBuild: false, "--anyauth", "-u", "u:p", Url);
+
+        Diagnostics.Assert("Latin1(server.Written)", Request, Latin1(server.Written));
+        Assert.AreEqual(Request, Latin1(server.Written));
+        Assert.IsEmpty(tokens.Requests);
+        Diagnostics.Assert("run.StandardOutput", "nope", run.StandardOutput);
+        Assert.AreEqual("nope", run.StandardOutput);
+    }
+
+    [TestMethod]
+    public async Task RunAsync_ProxyAnyauthOfferedOnlyNtlmWithoutNtlm_SendsNoNtlmAnswerAsCurl824Does()
+    {
+        TokenSource tokens = new();
+        ScriptedConnector server = Server("HTTP/1.1 407 Proxy Authentication Required\r\nProxy-Authenticate: NTLM\r\nContent-Length: 4\r\n\r\nnope");
+
+        CurlRun run = await RunAsync(server, tokens, parsesAsNtlmBuild: false, "-x", "http://127.0.0.1:18605", "--proxy-anyauth", "-U", "u:p", "http://example.test/");
+
+        Diagnostics.Assert("Latin1(server.Written)", false, Latin1(server.Written).Contains("Proxy-Authorization", StringComparison.Ordinal));
+        Assert.DoesNotContain("Proxy-Authorization", Latin1(server.Written));
+        Assert.IsEmpty(tokens.Requests);
+        Assert.AreEqual("nope", run.StandardOutput);
+    }
+
+    [TestMethod]
+    public async Task RunAsync_NtlmWithoutNtlm_RefusesTheOptionWithExit2()
+    {
+        ScriptedConnector server = Server(Ok);
+
+        CurlRun run = await RunAsync(server, new TokenSource(), parsesAsNtlmBuild: false, "--ntlm", "-u", "u:p", Url);
+
+        Diagnostics.Assert("run.ExitCode", 2, run.ExitCode);
+        Assert.AreEqual(2, run.ExitCode);
+        StringAssert.Contains(run.StandardError, "curl: option --ntlm: the installed libcurl version does not support this");
+        Assert.IsEmpty(server.Written);
     }
 
     [TestMethod]
@@ -212,8 +264,12 @@ public sealed class CurlCompositionNtlmTests
     private static string[] AuthorizationsOf(ScriptedConnector server) =>
         [.. Latin1(server.Written).Split("\r\n").Where(line => line.StartsWith("Authorization: ", StringComparison.Ordinal)).Select(line => line["Authorization: ".Length..])];
 
-    private async Task<CurlRun> RunAsync(ScriptedConnector server, ISecurityContextFactory? tokens, params string[] arguments)
+    private Task<CurlRun> RunAsync(ScriptedConnector server, ISecurityContextFactory? tokens, params string[] arguments) =>
+        RunAsync(server, tokens, parsesAsNtlmBuild: true, arguments);
+
+    private async Task<CurlRun> RunAsync(ScriptedConnector server, ISecurityContextFactory? tokens, bool parsesAsNtlmBuild, params string[] arguments)
     {
+        Libcurl.Options.EasyAuthenticationOptionSetters.NtlmIsBuiltIn = parsesAsNtlmBuild;
         using MemoryStream standardOutput = new();
         using MemoryStream standardError = new();
         using MemoryStream standardInput = new();
@@ -226,7 +282,8 @@ public sealed class CurlCompositionNtlmTests
                 standardInput,
                 server,
                 new RecordingDatagramConnector(CurlExitCode.CouldntConnect, "unused"),
-                securityContexts: tokens)
+                securityContexts: tokens,
+                parsesAsNtlmBuild: parsesAsNtlmBuild)
             .RunAsync(["-sS", .. arguments]);
 
         CurlRun run = new(exitCode, Latin1(standardOutput.ToArray()), Encoding.UTF8.GetString(standardError.ToArray()));

@@ -40,13 +40,13 @@ public sealed partial class CurlCommandRunnerDiagnosticLogTests
         Diagnostics.Assert(
             "log names the chosen scheme",
             true,
-            log.Contains("server offered Basic, Digest; allowed Any; chose Digest", StringComparison.Ordinal));
+            log.Contains("server offered Basic, Digest; allowed Basic, Digest, Negotiate; chose Digest", StringComparison.Ordinal));
         Diagnostics.Assert(
             "log names the Digest algorithm",
             true,
             log.Contains("Digest algorithm MD5 (not named), qop none", StringComparison.Ordinal));
         Diagnostics.Assert("log has the password", false, log.Contains("s3cret", StringComparison.Ordinal));
-        StringAssert.Contains(log, "server offered Basic, Digest; allowed Any; chose Digest");
+        StringAssert.Contains(log, "server offered Basic, Digest; allowed Basic, Digest, Negotiate; chose Digest");
         StringAssert.Contains(log, "Digest algorithm MD5 (not named), qop none");
         Assert.DoesNotContain("s3cret", log);
     }

@@ -462,7 +462,7 @@ public sealed class LibcurlSourceCodeProxyTlsAndAuthenticationTests
         string[] parts = arguments.Split('|');
         string[] parsedArguments = ["-s", .. parts];
         Diagnostics.ArrangeArguments(parsedArguments);
-        return (CommandLineParser.Parse(parsedArguments, _ => true).Options!, parts[^1]);
+        return (NtlmBuildParser.Parse(parsedArguments, _ => true, new EmptyPasswordPrompt(), DiskDataFileReader.ForProcess).Options!, parts[^1]);
     }
 
     private string TransferLinesFor(string arguments, bool isWindows = true)

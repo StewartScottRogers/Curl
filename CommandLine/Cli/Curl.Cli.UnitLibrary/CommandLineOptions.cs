@@ -296,6 +296,16 @@ public sealed class CommandLineOptions
     public bool ActsAsCAresBuild { get => globals.ActsAsCAresBuild; internal set => globals.ActsAsCAresBuild = value; }
 
     /// <summary>
+    /// <see langword="true"/> when the command line is read as a curl built with NTLM reads it: <c>--ntlm</c>,
+    /// <c>--proxy-ntlm</c> and <c>--no-proxy-ntlm</c> are accepted and answer over Curl's hand-built NTLM.
+    /// <see langword="false"/> as curl 8.24.0, which dropped NTLM, reads it: it refuses all three with
+    /// <see cref="CommandLineRefusal.InstalledLibcurlDoesNotSupport"/> (<see cref="CommandLineOption.RefusedWithoutNtlm"/>,
+    /// ADR-1641), and still accepts <c>--no-ntlm</c>. The executable never sets it yet; it is the seam the NTLM
+    /// extension turns on (BL-6744), and tests ask <see cref="CommandLineParser"/> for it to reach the NTLM code.
+    /// </summary>
+    public bool ActsAsNtlmBuild { get => globals.ActsAsNtlmBuild; internal set => globals.ActsAsNtlmBuild = value; }
+
+    /// <summary>
     /// Reads an environment variable for <c>--variable %name</c>; <see langword="null"/> when it is not set.
     /// This process's environment unless <see cref="CommandLineParser"/> is given the run's own reader (BL-1943).
     /// </summary>

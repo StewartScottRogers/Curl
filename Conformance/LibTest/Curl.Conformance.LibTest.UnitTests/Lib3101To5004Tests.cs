@@ -91,7 +91,8 @@ public sealed class Lib3101To5004Tests
         LibTestResult result = await new Lib3101().RunAsync(run.Context, CancellationToken.None);
 
         Assert.AreEqual(0, result.ExitCode);
-        Assert.AreEqual(HttpAuthenticationMethods.Any, seen!.Authentication.HttpAuthentication);
+        // curl 8.24.0 dropped NTLM, so CURLAUTH_ANY loses its NTLM bit when it is set (ADR-1641, BL-6742).
+        Assert.AreEqual(HttpAuthenticationMethods.Any & ~HttpAuthenticationMethods.Ntlm, seen!.Authentication.HttpAuthentication);
         Assert.AreEqual("user", seen.Authentication.UserName);
         Assert.AreEqual("password", seen.Authentication.Password);
         Assert.AreEqual("https", seen.Network.RedirectProtocols);

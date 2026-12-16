@@ -334,7 +334,7 @@ public sealed class CommandLineAuthAndProxyOptionTests
     {
         TestDiagnostics diagnostics = TestDiagnostics.For(TestContext);
         diagnostics.ArrangeArguments(arguments);
-        CommandLineParseResult result = OpenSslBuildParser.Parse(arguments);
+        CommandLineParseResult result = NtlmBuildParser.Parse(arguments);
         diagnostics.ActParse(result);
         return result;
     }

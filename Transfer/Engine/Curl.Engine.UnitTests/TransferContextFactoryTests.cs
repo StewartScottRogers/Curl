@@ -973,7 +973,7 @@ public sealed class TransferContextFactoryTests
     private CommandLineOptions Parse(params string[] arguments)
     {
         Diagnostics.Arrange("command line", string.Join(' ', arguments));
-        CommandLineParseResult parsed = CommandLineParser.Parse(arguments, _ => true);
+        CommandLineParseResult parsed = NtlmBuildCommandLine.Parse(arguments);
         Diagnostics.Act("parsed.Refusal", parsed.Refusal is null ? "none" : string.Join(" | ", parsed.Refusal.StandardErrorLines));
         Assert.IsTrue(parsed.IsAccepted, parsed.Refusal is null ? null : $"The parser refused the command line (exit {parsed.Refusal.ExitCode}): {string.Join(" | ", parsed.Refusal.StandardErrorLines)}");
         return parsed.Options;
@@ -1062,29 +1062,29 @@ public sealed class TransferContextFactoryTests
     }
 
     private static EasyHttpOptions HttpOf(params string[] arguments) =>
-        EasyOptionsFromCommandLine.HttpOf(CommandLineParser.Parse(arguments, _ => true).Options!);
+        EasyOptionsFromCommandLine.HttpOf(NtlmBuildCommandLine.Parse(arguments).Options!);
 
     private static EasyBehaviourOptions BehaviourOf(params string[] arguments) =>
-        EasyOptionsFromCommandLine.BehaviourOf(CommandLineParser.Parse(arguments, _ => true).Options!);
+        EasyOptionsFromCommandLine.BehaviourOf(NtlmBuildCommandLine.Parse(arguments).Options!);
 
     private static EasyTransferOptions TransferOf(params string[] arguments) =>
-        EasyOptionsFromCommandLine.TransferOf(CommandLineParser.Parse(arguments, _ => true).Options!);
+        EasyOptionsFromCommandLine.TransferOf(NtlmBuildCommandLine.Parse(arguments).Options!);
 
     private TransferContext CreateFtpContext(Stream standardInput, Stream output, EasyProtocolOptions protocol) =>
         new TransferContextFactory(standardInput)
             .Create(EasyOptionsFromCommandLine.TransferSettingsOf(Parse("ftp://example.com/f")), HttpOf("ftp://example.com/f"), new EasyBehaviourOptions(), new EasyTransferOptions(), protocol, new EasyProxyOptions(), new EasyAuthenticationOptions(), new EasyNetworkOptions(), CurlUrl.Parse("ftp://example.com/f"), output, null, null, null);
 
     private static EasyProtocolOptions ProtocolOf(params string[] arguments) =>
-        EasyOptionsFromCommandLine.ProtocolOf(CommandLineParser.Parse(arguments, _ => true).Options!);
+        EasyOptionsFromCommandLine.ProtocolOf(NtlmBuildCommandLine.Parse(arguments).Options!);
 
     private static EasyAuthenticationOptions AuthenticationOf(params string[] arguments) =>
-        EasyOptionsFromCommandLine.AuthenticationOf(CommandLineParser.Parse(arguments, _ => true).Options!);
+        EasyOptionsFromCommandLine.AuthenticationOf(NtlmBuildCommandLine.Parse(arguments).Options!);
 
     private static EasyProxyOptions ProxyOf(params string[] arguments) =>
-        EasyOptionsFromCommandLine.ProxyOf(CommandLineParser.Parse(arguments, _ => true).Options!);
+        EasyOptionsFromCommandLine.ProxyOf(NtlmBuildCommandLine.Parse(arguments).Options!);
 
     private static EasyNetworkOptions NetworkOf(params string[] arguments) =>
-        EasyOptionsFromCommandLine.NetworkOf(CommandLineParser.Parse(arguments, _ => true).Options!);
+        EasyOptionsFromCommandLine.NetworkOf(NtlmBuildCommandLine.Parse(arguments).Options!);
 
     [TestMethod]
     [DataRow(null, "user", "password", "user:password", DisplayName = "CURLOPT_USERNAME and CURLOPT_PASSWORD")]
