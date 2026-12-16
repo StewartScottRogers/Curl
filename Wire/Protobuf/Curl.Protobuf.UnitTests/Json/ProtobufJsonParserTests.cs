@@ -121,6 +121,8 @@ public sealed class ProtobufJsonParserTests
     [DataRow("\"AQI\"", new byte[] { 1, 2 })]
     [DataRow("\"-_8\"", new byte[] { 0xFB, 0xFF })]
     [DataRow("\"+/8=\"", new byte[] { 0xFB, 0xFF })]
+    [DataRow("\"-_8=\"", new byte[] { 0xFB, 0xFF })]
+    [DataRow("\"+/8\"", new byte[] { 0xFB, 0xFF })]
     public void Parse_Bytes_ReadsStandardOrUrlSafeBase64WithOrWithoutPadding(string json, byte[] expected)
     {
         var message = Parse("Scalars", $$"""{"fBytes":{{json}}}""");

@@ -128,10 +128,7 @@ internal sealed class Http2Session : IHttpStreamSession, IConnectionSession
     /// base64url with no padding, <c>AAMAAABkAAQAAQAAAAIAAAAA</c> as curl sends it (measured,
     /// BL-716 Notes).
     /// </summary>
-    internal static string UpgradeSettings { get; } = Convert.ToBase64String(Http2FrameFactory.CreateSettings(Http2Connection.ClientSettings).Payload.Span)
-        .TrimEnd('=')
-        .Replace('+', '-')
-        .Replace('/', '_');
+    internal static string UpgradeSettings { get; } = System.Buffers.Text.Base64Url.EncodeToString(Http2FrameFactory.CreateSettings(Http2Connection.ClientSettings).Payload.Span);
 
     /// <summary>Gets the connection the session runs on.</summary>
     internal IConnection Connection { get; }
