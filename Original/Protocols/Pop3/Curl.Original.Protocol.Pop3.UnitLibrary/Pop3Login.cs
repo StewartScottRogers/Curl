@@ -140,7 +140,7 @@ internal sealed class Pop3Login(Pop3ControlChannel channel, ISaslAuthenticator? 
     /// </summary>
     private static bool OffersNamedExternal(Pop3LoginOptions options, Pop3Capabilities? capabilities) =>
         options.Method != Pop3LoginMethod.Any
-            && ExternalMechanism.Equals(options.RequiredMechanism, StringComparison.OrdinalIgnoreCase)
+            && options.Names(ExternalMechanism)
             && capabilities is not null
             && capabilities.SaslMechanisms.Contains(ExternalMechanism, StringComparer.OrdinalIgnoreCase);
 
@@ -268,7 +268,8 @@ internal sealed class Pop3Login(Pop3ControlChannel channel, ISaslAuthenticator? 
             options.RequiredMechanism,
             mail.ServiceName ?? DefaultServiceName,
             context.Url.IdnHost,
-            context.Url.Port);
+            context.Url.Port,
+            options.AllowedMechanisms);
 
     /// <summary>Logs the login that succeeded by <paramref name="method" />.</summary>
     /// <returns><see langword="null" />, to carry on.</returns>
@@ -537,7 +538,7 @@ internal sealed class Pop3Login(Pop3ControlChannel channel, ISaslAuthenticator? 
     {
         if (options.Method != Pop3LoginMethod.Any)
         {
-            return mechanism.Equals(options.RequiredMechanism, StringComparison.OrdinalIgnoreCase);
+            return options.Names(mechanism);
         }
 
         return PrefersBearerAlone(options)

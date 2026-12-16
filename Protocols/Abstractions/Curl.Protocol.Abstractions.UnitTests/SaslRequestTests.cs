@@ -105,4 +105,41 @@ public sealed class SaslRequestTests
         Assert.AreNotEqual(smtp, pop);
         Assert.AreEqual(smtp, new SaslRequest(null, null, null, null, "smtp", "mail.example"));
     }
+
+    [TestMethod]
+    [DataRow(null, null, "PLAIN", true)]
+    [DataRow("*", null, "PLAIN", true)]
+    [DataRow("plain", null, "PLAIN", true)]
+    [DataRow("PLAIN", null, "LOGIN", false)]
+    [DataRow("*", "GSSAPI,PLAIN", "plain", true)]
+    [DataRow("*", "GSSAPI,PLAIN", "LOGIN", false)]
+    public void Allows_RequiredAndAllowedMechanisms_AllowOnlyWhatBothAllow(string? required, string? allowed, string mechanism, bool expected)
+    {
+        TestDiagnostics diagnostics = TestDiagnostics.For(TestContext);
+        diagnostics.Arrange("required / allowed / mechanism", $"{required} / {allowed} / {mechanism}");
+        var request = new SaslRequest(null, null, null, required, "pop", "mail.example", 110, allowed?.Split(',').ToHashSet(StringComparer.OrdinalIgnoreCase));
+
+        bool allows = request.Allows(mechanism);
+
+        diagnostics.Assert("allows", expected, allows);
+        Assert.AreEqual(expected, allows);
+    }
+
+    [TestMethod]
+    [DataRow(null, null, false)]
+    [DataRow("*", null, false)]
+    [DataRow("external", null, true)]
+    [DataRow("*", "EXTERNAL,PLAIN", true)]
+    [DataRow("*", "GSSAPI,PLAIN", false)]
+    public void NamesExternal_RequiredAndAllowedMechanisms_IsTrueWhenEitherNamesIt(string? required, string? allowed, bool expected)
+    {
+        TestDiagnostics diagnostics = TestDiagnostics.For(TestContext);
+        diagnostics.Arrange("required / allowed", $"{required} / {allowed}");
+        var request = new SaslRequest(null, null, null, required, "pop", "mail.example", 110, allowed?.Split(',').ToHashSet(StringComparer.OrdinalIgnoreCase));
+
+        bool names = request.NamesExternal();
+
+        diagnostics.Assert("names EXTERNAL", expected, names);
+        Assert.AreEqual(expected, names);
+    }
 }

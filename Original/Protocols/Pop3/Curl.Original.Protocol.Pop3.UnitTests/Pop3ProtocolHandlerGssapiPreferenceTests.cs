@@ -43,4 +43,34 @@ public sealed class Pop3ProtocolHandlerGssapiPreferenceTests
         Diagnostics.Assert("required mechanism", expectedRequiredMechanism, actual);
         Assert.AreEqual(expectedRequiredMechanism, actual);
     }
+
+    [TestMethod]
+    [DataRow("AUTH=GSSAPI;AUTH=PLAIN", "*", "GSSAPI,PLAIN", DisplayName = "GSSAPI then PLAIN")]
+    [DataRow("AUTH=PLAIN;AUTH=GSSAPI", "*", "GSSAPI,PLAIN", DisplayName = "PLAIN then GSSAPI")]
+    [DataRow("auth=plain;AUTH=login;AUTH=plain", "*", "LOGIN,PLAIN", DisplayName = "repeats and any case")]
+    [DataRow("AUTH=*;AUTH=PLAIN", "*", "", DisplayName = "AUTH=* then PLAIN is as AUTH=*")]
+    [DataRow("AUTH=PLAIN;AUTH=*", "*", "", DisplayName = "PLAIN then AUTH=* is as AUTH=*")]
+    [DataRow("AUTH=*;AUTH=EXTERNAL", "*", "CRAM-MD5,DIGEST-MD5,EXTERNAL,GSSAPI,LOGIN,OAUTHBEARER,PLAIN,SCRAM-SHA-1,SCRAM-SHA-256,XOAUTH2", DisplayName = "AUTH=* then EXTERNAL adds it")]
+    public async Task ExecuteAsync_SeveralAuthOptions_EveryOneCounts(string loginOptions, string expectedRequiredMechanism, string expectedAllowed)
+    {
+        var sasl = new ScriptedSaslAuthenticator();
+        TransferContext context = new()
+        {
+            Url = CurlUrl.Parse("pop3://127.0.0.1:18110/"),
+            Output = Stream.Null,
+            Credentials = new NetworkCredential("user@curl.test", "secret"),
+            Mail = new MailRequestOptions { LoginOptions = loginOptions },
+        };
+        Diagnostics.Arrange("login options", loginOptions);
+
+        await new Pop3ProtocolHandler(new QueuedConnector(ConnectResult.Connected(new ScriptedConnection(Encoding.Latin1.GetBytes("+OK ready\r\n+OK\r\nSASL GSSAPI PLAIN\r\n.\r\n")))), new QueuedTlsProvider(), sasl).ExecuteAsync(context);
+
+        SaslRequest request = sasl.Requests.First();
+        string actualAllowed = request.AllowedMechanisms is null ? string.Empty : string.Join(",", request.AllowedMechanisms.Order(StringComparer.Ordinal));
+        Diagnostics.Act("required mechanism and allowed", request.RequiredMechanism + " " + actualAllowed);
+        Diagnostics.Assert("required mechanism", expectedRequiredMechanism, request.RequiredMechanism);
+        Assert.AreEqual(expectedRequiredMechanism, request.RequiredMechanism);
+        Diagnostics.Assert("allowed mechanisms", expectedAllowed, actualAllowed);
+        Assert.AreEqual(expectedAllowed, actualAllowed);
+    }
 }

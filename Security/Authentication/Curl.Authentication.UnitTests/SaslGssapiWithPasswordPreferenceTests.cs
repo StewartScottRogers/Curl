@@ -54,6 +54,29 @@ public sealed class SaslGssapiWithPasswordPreferenceTests
         Assert.IsNull(chosen);
     }
 
+    [TestMethod]
+    [DataRow("GSSAPI,PLAIN", "secret", false, "PLAIN", DisplayName = "GSSAPI and PLAIN with a password off Windows: PLAIN")]
+    [DataRow("GSSAPI,PLAIN", "secret", true, "GSSAPI", DisplayName = "GSSAPI and PLAIN with a password on Windows: GSSAPI")]
+    [DataRow("GSSAPI,PLAIN", "", false, "GSSAPI", DisplayName = "GSSAPI and PLAIN with no password: GSSAPI")]
+    [DataRow("LOGIN,PLAIN", "secret", true, "PLAIN", DisplayName = "LOGIN and PLAIN: GSSAPI is not allowed")]
+    [DataRow("LOGIN", "secret", true, "LOGIN", DisplayName = "one named mechanism")]
+    [DataRow("EXTERNAL,PLAIN", "", false, "EXTERNAL", DisplayName = "EXTERNAL named with PLAIN and no password: EXTERNAL")]
+    [DataRow("EXTERNAL,PLAIN", "secret", false, "PLAIN", DisplayName = "EXTERNAL named with PLAIN and a password: PLAIN")]
+    public void ChooseMechanism_SeveralMechanismsAllowed_ChoosesOnlyAmongThem(string allowed, string password, bool sspiBuild, string expected)
+    {
+        var diagnostics = TestDiagnostics.For(TestContext);
+        diagnostics.Arrange("allowed / password / SSPI build", $"{allowed} / {password} / {sspiBuild}");
+        string[] names = allowed.Split(',');
+        SaslRequest request = new(
+            new NetworkCredential("user@curl.test", password), null, null, names.Length == 1 ? names[0] : "*", "pop", "mail.curl.test", 110, names.Length == 1 ? null : names.ToHashSet(StringComparer.OrdinalIgnoreCase));
+
+        string? chosen = Authenticator(sspiBuild).ChooseMechanism(request, ["EXTERNAL", "GSSAPI", "PLAIN", "LOGIN"]);
+
+        diagnostics.Act("chosen mechanism", chosen);
+        diagnostics.Assert("chosen mechanism", expected, chosen);
+        Assert.AreEqual(expected, chosen);
+    }
+
     private static SaslAuthenticator Authenticator(bool sspiBuild) =>
         new(Encoding.UTF8, new ScriptedSecurityContextFactory()) { WordsGssapiFailuresAsSspi = sspiBuild };
 }

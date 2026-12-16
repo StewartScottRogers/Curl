@@ -274,9 +274,9 @@ public sealed class SmtpProtocolHandlerAuthenticationTests
         SmtpRun run = await RunAsync(context, Greeting + "250-localhost\r\n250-AUTH EXTERNAL\r\n250 OK\r\n" + Accepted + HelpReplyAndBye, sasl);
 
         Diagnostics.Diff("sent", Ehlo + "AUTH EXTERNAL =\r\n" + HelpAndQuit, run.Sent);
-        Diagnostics.AssertValues("required mechanism", "external", sasl.Choices.Single().Request.RequiredMechanism);
+        Diagnostics.AssertValues("required mechanism", "EXTERNAL", sasl.Choices.Single().Request.RequiredMechanism);
         Assert.AreEqual(Ehlo + "AUTH EXTERNAL =\r\n" + HelpAndQuit, run.Sent);
-        Assert.AreEqual("external", sasl.Choices.Single().Request.RequiredMechanism);
+        Assert.AreEqual("EXTERNAL", sasl.Choices.Single().Request.RequiredMechanism);
     }
 
     [TestMethod]

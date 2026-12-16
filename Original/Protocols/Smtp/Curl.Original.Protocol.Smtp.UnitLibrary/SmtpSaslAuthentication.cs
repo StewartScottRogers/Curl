@@ -114,29 +114,36 @@ internal sealed class SmtpSaslAuthentication(SmtpControlChannel channel, ISaslAu
     }
 
     /// <summary>
-    /// Reads the mechanism named by <c>AUTH=</c> in the login options: <c>--login-options</c>
-    /// when given, otherwise the URL's <c>;</c> options.
+    /// Reads the <c>AUTH=</c> options of <paramref name="loginOptions" /> (<c>--login-options</c>
+    /// when given, otherwise the URL's <c>;</c> options) as curl 8.24.0's <c>smtp_parse_url_options</c>
+    /// does: every option is <c>AUTH=</c> (in any case) naming <c>*</c> or a mechanism curl knows, in
+    /// any case, and every one counts, so <c>AUTH=GSSAPI;AUTH=PLAIN</c> prefers both (BL-6793).
+    /// Anything else (<c>AUTH=BOGUS</c>, <c>AUTH=</c>, <c>FOO=BAR</c>) is exit 3 once connected, before a
+    /// byte is sent (measured, CGR-104).
     /// </summary>
-    /// <param name="loginOptions">The login options, or <see langword="null" />.</param>
-    /// <returns>The first <c>AUTH=</c> value, or <see langword="null" /> when there is none.</returns>
-    internal static string? RequiredMechanism(string? loginOptions) =>
-        loginOptions?.Split(';')
-            .FirstOrDefault(option => option.StartsWith(AuthOption, StringComparison.OrdinalIgnoreCase))?[AuthOption.Length..];
+    /// <param name="loginOptions">The login options, or <see langword="null" /> for none.</param>
+    /// <returns>The mechanisms they prefer, or <see langword="null" /> when curl refuses them.</returns>
+    internal static SaslMechanismPreference? ReadLoginOptions(string? loginOptions)
+    {
+        var preference = new SaslMechanismPreference();
+        foreach (string option in (loginOptions ?? string.Empty).Split(';', StringSplitOptions.RemoveEmptyEntries))
+        {
+            if (!option.StartsWith(AuthOption, StringComparison.OrdinalIgnoreCase) || !preference.TryAdd(option[AuthOption.Length..]))
+            {
+                return null;
+            }
+        }
+
+        return preference;
+    }
 
     /// <summary>
-    /// Tells whether curl 8.22.0's <c>smtp_parse_url_options</c> accepts
-    /// <paramref name="loginOptions" />: every option is <c>AUTH=</c> (in any case) naming
-    /// <c>*</c> or a mechanism curl knows, in any case. Anything else (<c>AUTH=BOGUS</c>,
-    /// <c>AUTH=</c>, <c>FOO=BAR</c>) is exit 3 once connected, before a byte is sent
-    /// (measured, CGR-104).
+    /// Tells whether curl 8.24.0's <c>smtp_parse_url_options</c> accepts
+    /// <paramref name="loginOptions" /> (see <see cref="ReadLoginOptions" />).
     /// </summary>
     /// <param name="loginOptions">The login options, or <see langword="null" /> for none.</param>
     /// <returns><see langword="true" /> when curl accepts them.</returns>
-    internal static bool AreLoginOptionsValid(string? loginOptions) =>
-        (loginOptions ?? string.Empty).Split(';', StringSplitOptions.RemoveEmptyEntries)
-            .All(option => option.StartsWith(AuthOption, StringComparison.OrdinalIgnoreCase)
-                && option[AuthOption.Length..] is var mechanism
-                && (mechanism == "*" || KnownMechanisms.Contains(mechanism)));
+    internal static bool AreLoginOptionsValid(string? loginOptions) => ReadLoginOptions(loginOptions) is not null;
 
     /// <summary>
     /// Collects the mechanisms every <c>AUTH</c> line of <paramref name="ehlo" /> offers.
@@ -160,7 +167,7 @@ internal sealed class SmtpSaslAuthentication(SmtpControlChannel channel, ISaslAu
 
     private static bool CanAuthenticate(SaslRequest request, List<string> offered) =>
         request.Credential is not null
-        || (External.Equals(request.RequiredMechanism, StringComparison.OrdinalIgnoreCase)
+        || (request.NamesExternal()
             && offered.Contains(External, StringComparer.OrdinalIgnoreCase));
 
     /// <summary>
@@ -231,16 +238,19 @@ internal sealed class SmtpSaslAuthentication(SmtpControlChannel channel, ISaslAu
     private SaslRequest CreateRequest()
     {
         MailRequestOptions mail = context.Mail ?? new MailRequestOptions();
+        // The handler refused invalid login options with exit 3 before it got here.
+        SaslMechanismPreference preference = ReadLoginOptions(mail.LoginOptions ?? context.Url.Options)!;
         // With --oauth2-bearer and no user, curl 8.22.0 sends an empty user and password to a
         // mechanism an AUTH= option allows (measured, BL-5963).
         return new SaslRequest(
             context.Credentials ?? (mail.BearerToken is null ? null : new NetworkCredential()),
             mail.SaslAuthorizationIdentity,
             mail.BearerToken,
-            RequiredMechanism(mail.LoginOptions ?? context.Url.Options),
+            preference.RequiredMechanism,
             mail.ServiceName ?? DefaultServiceName,
             context.Url.Host,
-            context.Url.Port);
+            context.Url.Port,
+            preference.AllowedMechanisms);
     }
 
     /// <summary>
@@ -366,7 +376,7 @@ internal sealed class SmtpSaslAuthentication(SmtpControlChannel channel, ISaslAu
     /// gave a password (<c>sasl_choose_external</c>).
     /// </summary>
     private static string[] ExternalReason(SaslRequest request, NetworkCredential credential, List<string> offered) =>
-        credential.Password.Length > 0 && External.Equals(request.RequiredMechanism, StringComparison.OrdinalIgnoreCase) && IsOffered(offered, External)
+        credential.Password.Length > 0 && request.NamesExternal() && IsOffered(offered, External)
             ? [SmtpConnectionInfoLines.SaslExternalNotChosenWithPassword]
             : [];
 
@@ -374,13 +384,9 @@ internal sealed class SmtpSaslAuthentication(SmtpControlChannel channel, ISaslAu
         mechanisms.Where(mechanism => IsAllowedAndOffered(request, offered, mechanism)).Select(line);
 
     private static bool IsAllowedAndOffered(SaslRequest request, List<string> offered, string mechanism) =>
-        Allows(request.RequiredMechanism, mechanism) && IsOffered(offered, mechanism);
+        request.Allows(mechanism) && IsOffered(offered, mechanism);
 
     private static bool IsOffered(List<string> offered, string mechanism) => offered.Contains(mechanism, StringComparer.OrdinalIgnoreCase);
-
-    /// <summary>Whether <c>AUTH=</c> allows <paramref name="mechanism" />: absent, <c>*</c>, or naming it.</summary>
-    private static bool Allows(string? requiredMechanism, string mechanism) =>
-        requiredMechanism is null or "*" || mechanism.Equals(requiredMechanism, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>Exit 67 carrying the last reply read as the response code.</summary>
     private TransferResult Denied(string message) =>

@@ -33,9 +33,6 @@ internal static class SaslMechanismRanking
     /// <summary>The SASL name of the LOGIN mechanism (draft-murchison-sasl-login).</summary>
     internal const string Login = "LOGIN";
 
-    /// <summary>The login option value that allows any mechanism.</summary>
-    private const string AnyMechanism = "*";
-
     // Each mechanism in curl's preference order, with whether the request can use it and
     // whether it runs on a security context: EXTERNAL only when AUTH=EXTERNAL names it and the
     // password is empty or there is no credential; GSSAPI only with a user name naming a domain or realm, or an empty one
@@ -77,7 +74,7 @@ internal static class SaslMechanismRanking
                 && (sspiBuild || !IsGssapiWithUnpreferredPassword(mechanism.Name, request))).Name;
 
     private static bool IsOfferedAndUsable(string name, Func<SaslRequest, bool> canUse, SaslRequest request, IReadOnlyList<string> offeredMechanisms) =>
-        IsAllowed(name, request.RequiredMechanism)
+        request.Allows(name)
             && offeredMechanisms.Contains(name, StringComparer.OrdinalIgnoreCase)
             && canUse(request);
 
@@ -89,14 +86,11 @@ internal static class SaslMechanismRanking
         && request.Credential is { Password.Length: > 0 }
         && !string.Equals(request.RequiredMechanism, Gssapi, StringComparison.OrdinalIgnoreCase);
 
-    private static bool IsAllowed(string mechanism, string? requiredMechanism) =>
-        requiredMechanism is null or AnyMechanism || string.Equals(mechanism, requiredMechanism, StringComparison.OrdinalIgnoreCase);
-
     // curl's Curl_sasl_start checks only that the password is empty; with no credential at
     // all Curl_sasl_can_authenticate still lets EXTERNAL start, its message the empty user
     // name (upstream tests 838, 884 and 943, BL-1989).
     private static bool CanUseExternal(SaslRequest request) =>
-        string.Equals(request.RequiredMechanism, External, StringComparison.OrdinalIgnoreCase)
+        request.NamesExternal()
             && (request.Credential?.Password ?? string.Empty).Length == 0;
 
     // curl's Curl_auth_user_contains_domain: a '\', '/' or '@' that is neither the first nor
