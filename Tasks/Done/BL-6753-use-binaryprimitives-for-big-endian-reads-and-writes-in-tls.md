@@ -8,7 +8,7 @@ depends-on: []
 touches: [Security/Tls/Curl.Tls.UnitLibrary/TlsSessionCodec.cs, Security/Tls/Curl.Tls.UnitLibrary/Tls13RecordLayer.cs, Security/Kerberos/Curl.Kerberos.UnitLibrary/KerberosGssToken.cs, Wire/Http2/Curl.Http2.UnitLibrary/Http2FrameCodec.cs, CommandLine/Output/Curl.Output.UnitLibrary/OpenSslPeerCertificateText.cs]
 requirement: none
 created: 2026-12-16
-completed:
+completed: 2026-12-16
 ---
 # BL-6753 — Use BinaryPrimitives for big-endian reads and writes in Tls, Kerberos, Http2 and Output
 
@@ -24,16 +24,18 @@ Verify every site with a fresh grep first: the survey that found these sampled, 
 
 ## Acceptance criteria
 
-- [ ] Each named file uses BinaryPrimitives for 16 and 32-bit big-endian values; the Http2 24-bit length stays hand-built with a comment.
-- [ ] Existing tests pass unchanged; TLS record, session codec, GSS token, HTTP/2 frame and certificate text bytes are identical.
-- [ ] dotnet build of the four touched libraries with -warnaserror is clean and their fast tests pass.
-- [ ] Measure-CodeQuality.ps1 on the four libraries shows all four gates met.
+- [x] Each named file uses BinaryPrimitives for 16 and 32-bit big-endian values; the Http2 24-bit length stays hand-built with a comment.
+- [x] Existing tests pass unchanged; TLS record, session codec, GSS token, HTTP/2 frame and certificate text bytes are identical.
+- [x] dotnet build of the four touched libraries with -warnaserror is clean and their fast tests pass.
+- [x] Measure-CodeQuality.ps1 on the four libraries shows all four gates met.
 
 ## Notes
 
 BCL survey: BinaryPrimitives; 24-bit and varint encodings are not in the BCL.
+Replaced hand-built 16-bit big-endian sites in TlsSessionCodec, Tls13RecordLayer, KerberosGssToken and OpenSslPeerCertificateText (Http2 32-bit already used BinaryPrimitives; its 24-bit length kept by hand, now commented).
 
 ## Log
 
 - 2026-12-16: Created.
 - 2026-12-16: Backlog -> Doing. Criteria at claim: b71e6c3a aef5de67 e39b592d f4288886.
+- 2026-12-16: Doing -> Done. Big-endian 16-bit reads and writes in Tls, Kerberos and Output use BinaryPrimitives; Http2 24-bit length stays by hand with a comment

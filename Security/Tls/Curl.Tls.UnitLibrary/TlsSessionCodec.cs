@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using System.Formats.Asn1;
 using System.Numerics;
 using System.Text;
@@ -52,7 +53,7 @@ public static class TlsSessionCodec
         {
             writer.WriteInteger(FormatVersion);
             writer.WriteInteger(session.Version);
-            writer.WriteOctetString([(byte)(session.CipherSuite >> 8), (byte)session.CipherSuite]);
+            writer.WriteOctetString(CipherSuiteBytes(session.CipherSuite));
             writer.WriteOctetString(session.SessionId);
             writer.WriteOctetString(session.PreSharedKey);
             WriteExplicitInteger(writer, TimeTag, session.ReceivedAt.ToUnixTimeSeconds());
@@ -116,7 +117,7 @@ public static class TlsSessionCodec
 
         return new TlsSessionRecord(
             version,
-            (ushort)((cipher[0] << 8) | cipher[1]),
+            BinaryPrimitives.ReadUInt16BigEndian(cipher),
             sessionId,
             preSharedKey,
             ticket,
@@ -164,6 +165,13 @@ public static class TlsSessionCodec
 
     private static string? Text(Dictionary<int, AsnReader> fields, int tag) =>
         OctetString(fields, tag) is { } bytes ? Encoding.ASCII.GetString(bytes) : null;
+
+    private static byte[] CipherSuiteBytes(ushort cipherSuite)
+    {
+        byte[] bytes = new byte[2];
+        BinaryPrimitives.WriteUInt16BigEndian(bytes, cipherSuite);
+        return bytes;
+    }
 
     private static byte[]? Ascii(string? text) => text is null ? null : Encoding.ASCII.GetBytes(text);
 

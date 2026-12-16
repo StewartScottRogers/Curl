@@ -194,6 +194,15 @@ internal sealed class Tls13RecordLayer(Stream transport, Tls13ClientHandshake ha
         writeLock.Dispose();
     }
 
+    private static byte[] RecordHeader(TlsContentType contentType, ushort recordVersion, int length)
+    {
+        byte[] header = new byte[5];
+        header[0] = (byte)contentType;
+        BinaryPrimitives.WriteUInt16BigEndian(header.AsSpan(1), recordVersion);
+        BinaryPrimitives.WriteUInt16BigEndian(header.AsSpan(3), (ushort)length);
+        return header;
+    }
+
     private static byte[] PlaintextRecords(TlsContentType contentType, ReadOnlySpan<byte> content, ushort recordVersion)
     {
         List<byte> records = [];
@@ -201,7 +210,7 @@ internal sealed class Tls13RecordLayer(Stream transport, Tls13ClientHandshake ha
         do
         {
             int length = Math.Min(Tls13RecordProtection.MaximumPlaintextLength, content.Length - offset);
-            records.AddRange([(byte)contentType, (byte)(recordVersion >> 8), (byte)recordVersion, (byte)(length >> 8), (byte)length]);
+            records.AddRange(RecordHeader(contentType, recordVersion, length));
             records.AddRange(content.Slice(offset, length));
             offset += length;
         }

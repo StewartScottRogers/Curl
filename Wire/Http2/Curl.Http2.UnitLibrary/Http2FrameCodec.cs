@@ -27,6 +27,7 @@ public static class Http2FrameCodec
         ArgumentNullException.ThrowIfNull(frame);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(frame.Payload.Length, LargestMaximumFrameSize);
         var bytes = new byte[HeaderLength + frame.Payload.Length];
+        // The 24-bit frame length has no BinaryPrimitives API, so it is written by hand.
         bytes[0] = (byte)(frame.Payload.Length >> 16);
         bytes[1] = (byte)(frame.Payload.Length >> 8);
         bytes[2] = (byte)frame.Payload.Length;
@@ -75,6 +76,7 @@ public static class Http2FrameCodec
             throw new EndOfStreamException("The connection closed part way through an HTTP/2 frame header.");
         }
 
+        // The 24-bit frame length has no BinaryPrimitives API, so it is read by hand.
         var length = (header[0] << 16) | (header[1] << 8) | header[2];
         if (length > maximumFrameSize)
         {
