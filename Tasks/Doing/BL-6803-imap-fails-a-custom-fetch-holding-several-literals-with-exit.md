@@ -31,3 +31,4 @@ Filed by BL-6785 (ADR-1641 step 3). Upstream `imap: fail on multiple literals in
 ## Log
 
 - 2026-12-16: Created.
+- 2026-12-16: Backlog -> Doing. Criteria at claim: e6fe11fb bc568536 5f6ca825.
