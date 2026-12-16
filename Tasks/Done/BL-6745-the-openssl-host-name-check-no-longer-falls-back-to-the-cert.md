@@ -8,7 +8,7 @@ depends-on: [BL-6741]
 touches: [CommandLine/Output/Curl.Output.UnitLibrary/OpenSslHostNameText.cs, CommandLine/Output/Curl.Output.UnitTests, Transfer/Networking]
 requirement: none
 created: 2026-12-16
-completed:
+completed: 2026-12-16
 ---
 # BL-6745 — The OpenSSL host name check no longer falls back to the certificate's Common Name
 
@@ -53,3 +53,4 @@ notes do not change: leave Windows' answers alone, and confirm that from `lib/vt
 
 - 2026-12-16: Created.
 - 2026-12-16: Backlog -> Doing. Criteria at claim: 0cc452f7 18d24df4 8c6b4156 121c44b0 44447f62.
+- 2026-12-16: Doing -> Done. OpenSSL host name check no longer reads the CN; Windows/Schannel CN fallback unchanged; gates green
