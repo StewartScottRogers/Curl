@@ -36,3 +36,4 @@ BCL survey: BinaryPrimitives; 24-bit and varint encodings are not in the BCL.
 ## Log
 
 - 2026-12-16: Created.
+- 2026-12-16: Backlog -> Doing. Criteria at claim: b71e6c3a aef5de67 e39b592d f4288886.
