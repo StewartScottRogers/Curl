@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text;
 using Libcurl.Easy;
 
@@ -109,7 +110,7 @@ public static class CurlStrings
         {
             if (IsEscapeAt(bytes, index))
             {
-                decoded.Add((byte)((HexValue(bytes[index + 1]) << 4) | HexValue(bytes[index + 2])));
+                decoded.Add(byte.Parse(bytes.Slice(index + 1, 2), NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture));
                 index += 3;
             }
             else
@@ -231,6 +232,4 @@ public static class CurlStrings
     // Whether bytes[index] is a % followed by two hex digits that are both inside bytes; anything else is kept literally.
     private static bool IsEscapeAt(ReadOnlySpan<byte> bytes, int index) =>
         bytes[index] == (byte)'%' && index + 2 < bytes.Length && char.IsAsciiHexDigit((char)bytes[index + 1]) && char.IsAsciiHexDigit((char)bytes[index + 2]);
-
-    private static int HexValue(byte digit) => char.IsAsciiDigit((char)digit) ? digit - '0' : (digit | 0x20) - 'a' + 10;
 }

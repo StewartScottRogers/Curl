@@ -8,7 +8,7 @@ depends-on: []
 touches: [Security/HttpMessageSignatures/Curl.HttpMessageSignatures.UnitLibrary/HttpSignatureKey.cs, Transfer/Engine/Curl.Engine.UnitLibrary/UrlPartText.cs, Original/Protocols/File/Curl.Original.Protocol.File.UnitLibrary/FileUrlPath.cs, Original/Protocols/Tftp/Curl.Original.Protocol.Tftp.UnitLibrary/TftpRequestFile.cs, Hosts/Libcurl/Libcurl/Misc/Strings/CurlStrings.cs, Protocols/Abstractions/Curl.Protocol.Abstractions.UnitLibrary/CurlUrlIPv4Address.cs]
 requirement: none
 created: 2026-12-16
-completed:
+completed: 2026-12-16
 ---
 # BL-6751 — Decode hex digits with the BCL instead of hand-built tables
 
@@ -24,10 +24,10 @@ Verify every site with a fresh grep first: the survey that found these sampled, 
 
 ## Acceptance criteria
 
-- [ ] Each named file decodes hex digits through a BCL call; no hand-built digit-value switch or table for decoding remains in it.
-- [ ] Every existing test in the affected .UnitTests projects passes unchanged, and a test per file pins one valid, one invalid-digit and one mixed-case input with the same result as before (error text and CurlExitCode or CURLUcode unchanged).
-- [ ] dotnet build of each touched project with -warnaserror is clean and fast tests pass.
-- [ ] Measure-CodeQuality.ps1 on the touched libraries shows all four gates met.
+- [x] Each named file decodes hex digits through a BCL call; no hand-built digit-value switch or table for decoding remains in it.
+- [x] Every existing test in the affected .UnitTests projects passes unchanged, and a test per file pins one valid, one invalid-digit and one mixed-case input with the same result as before (error text and CurlExitCode or CURLUcode unchanged).
+- [x] dotnet build of each touched project with -warnaserror is clean and fast tests pass.
+- [x] Measure-CodeQuality.ps1 on the touched libraries shows all four gates met.
 
 ## Notes
 
@@ -37,3 +37,5 @@ BCL survey: char.IsAsciiHexDigit, Convert.FromHexString and int.Parse(NumberStyl
 
 - 2026-12-16: Created.
 - 2026-12-16: Backlog -> Doing. Criteria at claim: 4c371b8e ab8933c0 72302034 b261af0b.
+- 2026-12-16: All six sites now decode hex through byte.Parse/int.Parse with NumberStyles.AllowHexSpecifier (InvariantCulture); HttpSignatureKey keeps its error text, CurlUrlIPv4Address keeps its own part rules. Added mixed-case tests for File, Tftp and IPv4; HttpSignatureKey, UrlPartText and CurlStrings tests already pin valid, mixed-case and invalid input.
+- 2026-12-16: Doing -> Done. Six sites decode hex through BCL parse calls; tests and all four gates pass

@@ -27,6 +27,17 @@ public sealed class TftpRequestFileTests
     private TestDiagnostics Diagnostics => TestDiagnostics.For(TestContext);
 
     [TestMethod]
+    public async Task ExecuteAsync_MixedCaseEscapesAndAnInvalidOne_DecodesTheValidOnesOnly()
+    {
+        var channel = Download();
+
+        await RunAsync(channel, Context("tftp://h/%4a%6B%zz.txt"));
+
+        var expected = Bytes($"\0\u0001Jk%zz.txt\0octet\0{Options}");
+        CollectionAssert.AreEqual(expected, channel.Sent[0].Datagram);
+    }
+
+    [TestMethod]
     public async Task ExecuteAsync_PercentE9Name_SendsTheRawByte()
     {
         var channel = Download();
