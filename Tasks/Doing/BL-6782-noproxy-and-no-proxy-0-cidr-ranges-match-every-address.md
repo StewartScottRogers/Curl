@@ -34,3 +34,4 @@ Measured with this repository's build: `curl -v --noproxy 0.0.0.0/0 -x http://12
 ## Log
 
 - 2026-12-16: Created.
+- 2026-12-16: Backlog -> Doing. Criteria at claim: b838286b e68dc018 095c3e65 b1ad44ec.
