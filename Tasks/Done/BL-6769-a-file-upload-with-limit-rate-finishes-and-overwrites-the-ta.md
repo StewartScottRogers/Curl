@@ -33,7 +33,7 @@ Measured: test1490 (changed) runs `file://localhost/.../result1490.txt -T upload
 
 The stall was the tool, not the file handler: the console wrapped the -T source in a RateLimitedUploadStream under --limit-rate, so a 20-byte upload at 1 byte a second took 20 seconds. curl 8.24.0's file_upload copies the whole file whatever the rate (sendf: avoid truncating rate-limited file uploads [296]), so CurlCommandRunner.AttemptInputsOf now takes the URL and hands a file:// upload over unwrapped (Curl.Console only; FileProtocolHandler unchanged, so the filed touches were widened to Curl.Console). Test: RateLimitedUploadStreamTests.RunAsync_FileUrlUploadUnderLimitRate_HandsTheHandlerTheWholeUploadInOneReadWithoutWaiting. Case 1490 is on the ratchet.
 
-The BL-6768 risk (synchronous Dispose in UploadThenCloseAsync's catch) is in code this task does not touch, so it is filed apart as BL-6793 in Backlog.
+The BL-6768 risk (synchronous Dispose in UploadThenCloseAsync's catch) is in code this task does not touch, so it is filed apart as BL-6794 in Backlog.
 
 ## Log
 

@@ -1,5 +1,5 @@
 ---
-id: BL-6793
+id: BL-6794
 title: A failed file:// upload whose destination also fails to close still ends with a curl exit code
 priority: Normal
 assignee: Claude
@@ -10,7 +10,7 @@ requirement: none
 created: 2026-12-16
 completed:
 ---
-# BL-6793 — A failed file:// upload whose destination also fails to close still ends with a curl exit code
+# BL-6794 — A failed file:// upload whose destination also fails to close still ends with a curl exit code
 
 ## Goal
 
