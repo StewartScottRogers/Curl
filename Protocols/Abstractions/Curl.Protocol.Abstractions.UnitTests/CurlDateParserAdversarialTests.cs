@@ -22,7 +22,7 @@ public sealed class CurlDateParserAdversarialTests
     [DataRow("1 Jan 2030 23:59:60", "2030-01-02T00:00:00Z")]
     [DataRow("1 Jan 2030 +1400", "2029-12-31T10:00:00Z")]
     [DataRow("1 Jan 2030 -1400", "2030-01-01T14:00:00Z")]
-    [DataRow("1 Jan 70", "2070-01-01T00:00:00Z")]
+    [DataRow("1 Jan 70", "1970-01-01T00:00:00Z")]
     [DataRow("1 Jan 69", "2069-01-01T00:00:00Z")]
     [DataRow("1 Jan 2030 00:00:00 Z", "2030-01-01T00:00:00Z")]
     public void TryParse_WithAFieldOnItsLimit_ReadsTheInstantCurlReads(string text, string expected)

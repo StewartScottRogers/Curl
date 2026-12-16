@@ -105,6 +105,21 @@ public sealed class CookieAdversarialTests
     }
 
     [TestMethod]
+    [DataRow("Thu, 01-Jan-70 00:00:01 GMT", 1L)]
+    [DataRow("Thu, 01-Jan-69 00:00:01 GMT", CappedExpiry)]
+    public void Parse_ExpiresWithATwoDigitYear_ReadsYear70AsNineteenSeventyAndYear69AsTwentySixtyNine(string expires, long expectedExpiry)
+    {
+        string header = "a=b; expires=" + expires;
+        Diagnostics.ArrangeText("header", header);
+
+        Cookie? cookie = SetCookieParser.Parse(header, Plain, Now);
+        Diagnostics.Act("expiry", cookie?.ExpiresUnixSeconds);
+
+        Diagnostics.Assert("expiry", expectedExpiry, cookie?.ExpiresUnixSeconds);
+        Assert.AreEqual(expectedExpiry, cookie!.ExpiresUnixSeconds);
+    }
+
+    [TestMethod]
     public void Parse_MaxAgeOfLongMaxValueReceivedAtTheLastRepresentableSecond_CapsWithoutOverflowing()
     {
         DateTimeOffset lastSecond = DateTimeOffset.MaxValue.AddDays(-401);
