@@ -64,7 +64,7 @@ public static class CurlVersionText
     /// <returns>
     /// The version line, <see cref="ReleaseDateLine"/>, <see cref="ProtocolsLine"/>, and
     /// <see cref="WindowsFeaturesLine"/> on Windows or <see cref="FeaturesLine"/> anywhere else.
-    /// The version line names the mingw triple and <c>Schannel</c> on Windows, the Apple triple and
+    /// The version line names the mingw triple, <c>Schannel</c> and the 8.24.0 Schannel build's library versions on Windows (ADR-1645), the Apple triple and
     /// <c>SecureTransport</c> on macOS, and the GNU/Linux triple and <c>OpenSSL</c> anywhere else.
     /// </returns>
     public static IReadOnlyList<string> Lines(bool isWindows, bool isMacOS) =>
@@ -73,7 +73,7 @@ public static class CurlVersionText
             : [VersionLine(isWindows, isMacOS), ReleaseDateLine, ProtocolsLine, FeaturesLine];
 
     private static string VersionLine(bool isWindows, bool isMacOS) =>
-        isWindows ? "curl 8.24.0 (Windows) libcurl/8.24.0 Schannel zlib/1.3.2 WinIDN WinLDAP"
+        isWindows ? "curl 8.24.0 (x86_64-w64-mingw32) libcurl/8.24.0 Schannel zlib/1.4 brotli/1.2.1 zstd/1.6.0 WinIDN libpsl/0.23.3 libssh2/1.11.1 WinLDAP"
         : isMacOS ? "curl 8.24.0 (aarch64-apple-darwin25.0.0) libcurl/8.24.0 SecureTransport"
         : "curl 8.24.0 (x86_64-pc-linux-gnu) libcurl/8.24.0 OpenSSL";
 }
