@@ -8,7 +8,7 @@ depends-on: []
 touches: [Conformance/LibTest/Curl.Conformance.LibTest.UnitTests/Lib1978To2306Tests.cs]
 requirement: none
 created: 2026-12-16
-completed:
+completed: 2026-12-16
 ---
 # BL-6790 — Fix CI failure Quality gates: Lib2032 StartHandle lambda uncovered
 
@@ -21,13 +21,16 @@ CI run 49875286112, Quality gates (windows-latest): Lib2032.cs:261 lambda <>c__D
 
 
 ## Acceptance criteria
-- [ ] A Curl.Conformance.LibTest.UnitTests test invokes the write callback and checks the per-handle byte count
-- [ ] Measure-CodeQuality.ps1 -Library Curl.Conformance.LibTest.UnitLibrary shows 0 failing
+- [x] A Curl.Conformance.LibTest.UnitTests test invokes the write callback and checks the per-handle byte count
+- [x] Measure-CodeQuality.ps1 -Library Curl.Conformance.LibTest.UnitLibrary shows 0 failing
 
 
 ## Notes
+
+Root cause: the fake engine never invoked Lib2032 write callback once the NTLM handle path changed; new test invokes it. Measure-CodeQuality: 0 failing.
 
 ## Log
 
 - 2026-12-16: Created.
 - 2026-12-16: Backlog -> Doing. Criteria at claim: 7ca8cd7d 6ee463ab.
+- 2026-12-16: Doing -> Done. Lib2032 write callback covered by a new unit test; quality gate 0 failing

@@ -511,6 +511,26 @@ public sealed class Lib1978To2306Tests
     }
 
     [TestMethod]
+    public async Task Lib2032_WhenAHandleReceivesBody_CountsItsBytesForThatHandle()
+    {
+        var engine = new FakeCurlEngine();
+        int performs = 0;
+        engine.Multi.Performing = () =>
+        {
+            if (performs++ == 0)
+            {
+                _ = engine.Multi.Added!.Options.Callbacks.Write!(new byte[] { 1, 2, 3 });
+            }
+        };
+        var run = new PortRun(engine, 2032, "http://x/2032");
+
+        LibTestResult result = await new Lib2032(TimeProvider.System).RunAsync(run.Context, CancellationToken.None);
+
+        Assert.AreEqual(0, result.ExitCode);
+        Assert.AreEqual("Data connection 0: 3\nData connection 1: 0\nData connection 2: 0\n", run.OutputText);
+    }
+
+    [TestMethod]
     public async Task Lib2032_WhileANewHandleHoldsASocket_GoesRoundAgain()
     {
         var engine = new FakeCurlEngine();

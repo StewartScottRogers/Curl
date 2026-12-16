@@ -8,7 +8,7 @@ depends-on: []
 touches: [Hosts/Curl/Curl.Console.UnitTests/CurlCompositionSaslDelegationTests.cs]
 requirement: none
 created: 2026-12-16
-completed:
+completed: 2026-12-16
 ---
 # BL-6789 — Fix CI failure CurlCompositionSaslDelegationTests on Linux and macOS
 
@@ -21,13 +21,16 @@ CI run 49875286112 (also 697fdb502d, 22bc722bda), ubuntu-latest and macos-latest
 
 
 ## Acceptance criteria
-- [ ] The test passes --login-options AUTH=GSSAPI so GSSAPI is preferred on every platform, and the dotnet build is clean
-- [ ] Curl.Console.UnitTests fast tests pass
+- [x] The test passes --login-options AUTH=GSSAPI so GSSAPI is preferred on every platform, and the dotnet build is clean
+- [x] Curl.Console.UnitTests fast tests pass
 
 
 ## Notes
+
+Root cause: curl 8.24.0 off Windows picks GSSAPI for a user with a password only when preferred (ADR-1643); the test never preferred it. Product unchanged.
 
 ## Log
 
 - 2026-12-16: Created.
 - 2026-12-16: Backlog -> Doing. Criteria at claim: 1c784870 7275f93d.
+- 2026-12-16: Doing -> Done. SASL delegation test prefers GSSAPI with AUTH=GSSAPI so it holds off Windows

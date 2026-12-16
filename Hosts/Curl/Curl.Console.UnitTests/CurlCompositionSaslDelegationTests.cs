@@ -10,7 +10,8 @@ namespace Curl.Console;
 /// playing a server that offers only <c>AUTH GSSAPI</c>, and shows <c>--delegation</c> reaching the
 /// Kerberos context request, as curl's GSS-API build passes <c>CURLOPT_GSSAPI_DELEGATION</c> to
 /// <c>gss_init_sec_context</c> for SASL too (BL-874). The context refuses its first token, so the
-/// transfer ends with exit 94 as curl's does without a ticket (BL-856).
+/// transfer ends with exit 94 as curl's does without a ticket (BL-856). <c>AUTH=GSSAPI</c> prefers GSSAPI, which curl 8.24.0 off Windows needs
+/// to choose it for a user with a password (BL-6789).
 /// </summary>
 [TestClass]
 public sealed class CurlCompositionSaslDelegationTests
@@ -41,7 +42,7 @@ public sealed class CurlCompositionSaslDelegationTests
                 server,
                 new RecordingDatagramConnector(CurlExitCode.CouldntConnect, "unused"),
                 securityContexts: contexts)
-            .RunAsync(["-sS", "-u", @"EXAMPLE\u:p", .. delegationArguments, "smtp://127.0.0.1:18025/"]);
+            .RunAsync(["-sS", "-u", @"EXAMPLE\u:p", "--login-options", "AUTH=GSSAPI", .. delegationArguments, "smtp://127.0.0.1:18025/"]);
 
         SecurityDelegation? requestedDelegation = contexts.Request?.Delegation;
         Diagnostics.Act("exit code", exitCode);
