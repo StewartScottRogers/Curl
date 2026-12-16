@@ -401,7 +401,7 @@ public static partial class LibcurlSourceCode
         if (part.Headers.Count > 0)
         {
             string list = variables.AddStringList(part.Headers);
-            lines.AddRange([$"  curl_mime_headers({partVariable}, {list}, 1);", $"  {list} = NULL;"]);
+            lines.AddRange([$"  curl_mime_headers({partVariable}, {list}, 0);", $"  curl_slist_free_all({list});", $"  {list} = NULL;"]);
         }
 
         return lines;
