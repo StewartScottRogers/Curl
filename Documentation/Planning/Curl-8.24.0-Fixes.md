@@ -87,7 +87,7 @@ curl's pytest; `tool_easysrc: stop the toohard loop when adding a line fails [37
 | `tool_help: show the manual entry for negated boolean options [442]` | Curl: `curl --help --no-fail-early` prints `    --fail-early` first (probe; test1726 is skipped by the harness's perl filter) |
 | `tool_operate: do not auto-resume compressed transfers [323]` | Not yet measured (BL-6785) |
 | `tool_operate: honor sub-second retry delays in parallel mode [414]` | Not yet measured (BL-6785) |
-| `tool_operate: only apply --remote-time to opened output files [331]` | BL-6783 (probe: a 304 re-dates an existing file) |
+| `tool_operate: only apply --remote-time to opened output files [331]` | BL-6783 (done: a 304 or unmet condition leaves an existing file's time alone) |
 | `tool_operate: preserve transfer failure exit code in parallel mode [298]` | case test3150 (passes) |
 | `tool_operate: start --retry-max-time at the first transfer attempt [421]` | case test1610 (passes) |
 | `tool_operate: close named upload files on Windows [295]` | case test209 (passes, not yet listed on the ratchet) |
