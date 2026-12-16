@@ -40,3 +40,4 @@ Measured at the BL-6747 re-vendor: test31 (changed) fails at jar line 11, test36
 ## Log
 
 - 2026-12-16: Created.
+- 2026-12-16: Backlog -> Doing. Criteria at claim: 5dc80ed1 2b09e822 bd8dc606 095c3e65 b1ad44ec.
