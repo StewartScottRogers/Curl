@@ -35,3 +35,4 @@ Measured: test5033 (server offers `AUTH GSSAPI PLAIN`): upstream sends `A002 AUT
 ## Log
 
 - 2026-12-16: Created.
+- 2026-12-16: Backlog -> Doing. Criteria at claim: 87b75db6 45076149 6cebaf5c 095c3e65 b1ad44ec.
