@@ -47,3 +47,4 @@ the new text says, file a `Fix` task and name it in Notes; do not widen this tas
 ## Log
 
 - 2026-12-16: Created.
+- 2026-12-16: Backlog -> Doing. Criteria at claim: 96326fd1 8585eb24 ccf3cfee cf3fc0e6 44447f62.
