@@ -34,3 +34,4 @@ Measured: test3221 (changed) uses `http://hello%0a%0d%c3%a9:there@HOST:PORT/ --d
 ## Log
 
 - 2026-12-16: Created.
+- 2026-12-16: Backlog -> Doing. Criteria at claim: e2634991 1a18f9a4 095c3e65 b1ad44ec.
