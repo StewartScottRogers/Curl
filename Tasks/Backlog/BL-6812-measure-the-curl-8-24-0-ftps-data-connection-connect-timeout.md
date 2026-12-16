@@ -1,0 +1,33 @@
+---
+id: BL-6812
+title: Measure the curl 8.24.0 FTPS data-connection connect timeout (case 1792) with a recorder that stalls the TLS handshake
+priority: Normal
+assignee: Claude
+pipeline: feature
+depends-on: []
+touches: [Record-CurlExchange.ps1]
+requirement: none
+created: 2026-12-16
+completed:
+---
+# BL-6812 — Measure the curl 8.24.0 FTPS data-connection connect timeout (case 1792) with a recorder that stalls the TLS handshake
+
+## Goal
+
+Case 1792 is measured: an FTPS download whose data-connection TLS handshake stalls ends with exit 28 at the connect timeout, with the 150 wait counted.
+
+## Context
+
+Filed by BL-6785 (ADR-1641 step 3). Upstream `connect: bound post-connect blocking connects by their own start [125]` and `connect: tweak the timeout handling [115]` (cases 1792 and 1924; 1924 reaches only the library API). Needs a recorder that answers RETR 150 after a delay and then never completes the data connection's TLS handshake; `Record-CurlExchange.ps1 -Ftp -Tls` has no such mode (`-FtpDataHoldMilliseconds` holds after the handshake). Command: `--insecure --connect-timeout 2 --max-time 5 -w "%{time_total} %{time_appconnect}" ftps://...`; expected exit 28 with time_total minus time_appconnect under 2.8 s.
+
+## Acceptance criteria
+
+- [ ] The probe runs against curl 8.24.0 and Curl, and a difference becomes a Fix task.
+- [ ] The Planning page rows are updated.
+- [ ] `dotnet build` is clean, `dotnet test --filter "TestCategory!=Integration"` is green and `Measure-CodeQuality.ps1` on each changed library reports no member outside the four gates.
+
+## Notes
+
+## Log
+
+- 2026-12-16: Created.

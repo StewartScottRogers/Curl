@@ -53,13 +53,13 @@ curl's pytest; `tool_easysrc: stop the toohard loop when adding a line fails [37
 | `cookie: use the last Expires attribute [435]`, `an invalid max-age value should just be ignored [432]`, `ignore path if not starting with slash [433]`, `consider no path set to be "/" [195]` | BL-6761 (cases test31, test3612) |
 | `cookie: only consider localhost secure when not proxied [204]`, `check the proxy actually used for the localhost exception [251]` | BL-6762 (cases test392, test382) |
 | `cookie: reload complete self-generated cookie jar rows [24]`, `keep manually added cookies live before a transfer [231]` | case test1902 (passes) |
-| `cookie: show only the domain in the bad tailmatch message [431]` | Not yet measured (BL-6785): test1737 is skipped by the harness |
-| `cookie: check write errors before replacing the jar [404]`, `detect jar write failures [355]` | Not yet measured (BL-6785): test2267 and test1905 are skipped |
+| `cookie: show only the domain in the bad tailmatch message [431]` | BL-6798 (probe: curl 8.24.0 prints only `example.com`, Curl the rest of the header) |
+| `cookie: check write errors before replacing the jar [404]`, `detect jar write failures [355]` | Curl: the jar is saved through `FileSystemReplacement.TryReplaceFileAsync` (`CookieStore.cs`), whose `ReplacementFileStream` deletes the temporary file after a failed write and keeps the old jar; probes `-c nodir/j.txt` and `-c NUL` exit 0 and write nothing in both builds (curl logs the failure only after the verbose log is closed) |
 | `cookie: cleanups and parse faster [181]`, `have getlist() not touch the source cookie list [248]`, `only sort them if there is more than one [346]`, `retain the old cookie when replacement allocation fails [315]` | skipped: internal, performance, memory |
 | `hsts: drop the length check (from live headers) [217]` | case test1862 (passes) |
 | `hsts: honor the read-only file flag [263]` | case test1923 (passes) |
 | `hsts: merge duplicate entries when copying HSTS cache [338]` | case test1922 (passes) |
-| `hsts, altsvc: preserve caches on write errors [410]` | Not yet measured (BL-6785) |
+| `hsts, altsvc: preserve caches on write errors [410]` | Curl: `HstsCacheFile.cs` and `AltSvcTransferCache.cs` save through the same `TryReplaceFileAsync`, and a failed save leaves the in-memory cache alone; probes `--hsts` and `--alt-svc` in a missing directory, and `--hsts NUL`, exit 0 in both builds |
 | `curl: apply --hsts to ipfs:// and ipns:// gateway requests [70]` | BL-6767 (case test722) |
 | `altsvc: cap 'ma' values at two years maximum [17]`, `flush origin entries across ALPNs [178]`, `percent-decode the protocol-id before mapping [164]`, `reject invalid destination hostnames [179]` | BL-6773 (cases test1654, test1997) |
 | `easy: preserve Alt-Svc flags when duplicating handles [286]` | Libcurl API, not yet measured (BL-6788) |
@@ -71,7 +71,7 @@ curl's pytest; `tool_easysrc: stop the toohard loop when adding a line fails [37
 | `tool: reject malformed transfer counts in --rate [448]` | BL-6781 (case test2471) |
 | `tool_paramhlp: reject trailing garbage in seconds arguments [146]`, `tool: parse fractional seconds at millisecond precision [436]` | BL-6781 |
 | `tool: scale fractional size limits accurately [450]` | Curl: `CommandLineNumber.ParseSize`; probe `--max-filesize 1.3M` accepts a 1363148-byte file and refuses 1363149 (exit 63), curl 1.3M is 1363148 |
-| `tool: reject more than 2 GB of data to URL encode [133]` | Not yet measured (BL-6785) |
+| `tool: reject more than 2 GB of data to URL encode [133]` | BL-6795 (probe: a 2 GiB + 1 byte file exits 2 in curl 8.24.0, Curl exits 26) |
 | `tool: preserve absent schemes when appending upload filenames [22]` | case test3980 (passes) |
 | `tool: preserve transfer error when Retry-After exceeds retry-max-time [180]` | case test5031 (passes); the matching row of `Documentation/Known-Upstream-Curl-Defects.md` is removed, as it said to |
 | `tool: defer etag-save write until transfer completes [365]` | BL-6776 (cases test3038, test3110, test3111, test3112) |
@@ -81,26 +81,26 @@ curl's pytest; `tool_easysrc: stop the toohard loop when adding a line fails [37
 | `tool_cb_hdr: treat an empty -J filename as no filename [65]` | BL-6786 (case test1210) |
 | `tool_cb_hdr: do not truncate existing file on filename-less C-D header [101]` | case test1718 (passes) |
 | `tool_cb_wrt: adopt a numbered filename only on success [391]` | BL-6775 (case test1683; test4645 passes) |
-| `tool_getparam: keep the old value when a blank argument is rejected [368]` | Not yet measured (BL-6785) |
+| `tool_getparam: keep the old value when a blank argument is rejected [368]` | Curl: not observable, a blank argument is fatal (exit 2, `blank argument where content is expected`) on the command line and in a `-K` file, so the old value is never used; probe `-K` with `request = "PUT"` then `request = ""` gives the same exit and text in both builds |
 | `tool_getparam: let --tls-max default work with a minimum TLS version [455]` | case test3240 (fails now) |
 | `tool_getparam: preserve field names for empty URL-encoded files [76]` | BL-6766 (cases test1015, test1624) |
 | `tool_help: show the manual entry for negated boolean options [442]` | Curl: `curl --help --no-fail-early` prints `    --fail-early` first (probe; test1726 is skipped by the harness's perl filter) |
-| `tool_operate: do not auto-resume compressed transfers [323]` | Not yet measured (BL-6785) |
-| `tool_operate: honor sub-second retry delays in parallel mode [414]` | Not yet measured (BL-6785) |
+| `tool_operate: do not auto-resume compressed transfers [323]` | BL-6796 (probe: with `--compressed` curl 8.24.0 retries without a Range header, Curl sends `Range: bytes=4-`) |
+| `tool_operate: honor sub-second retry delays in parallel mode [414]` | Curl: probe `--retry 1 --retry-delay 0.6` with and without `-Z` and `--trace-time` shows 0.6 s between the 503 and the retry in both builds |
 | `tool_operate: only apply --remote-time to opened output files [331]` | BL-6783 (done: a 304 or unmet condition leaves an existing file's time alone) |
 | `tool_operate: preserve transfer failure exit code in parallel mode [298]` | case test3150 (passes) |
 | `tool_operate: start --retry-max-time at the first transfer attempt [421]` | case test1610 (passes) |
 | `tool_operate: close named upload files on Windows [295]` | case test209 (passes, not yet listed on the ratchet) |
-| `tool_progress: count retried transfers once [144]` | Not yet measured (BL-6785): test3039 and test3040 are skipped by the harness's perl filter |
-| `transfer: start the rate limiters fresh for each transfer [402]` | Not yet measured (BL-6785) |
+| `tool_progress: count retried transfers once [144]` | BL-6797 (case 3040 replay: curl 8.24.0 ends `100 -- 26 0`, Curl ` 57 -- 15 0`); case 3039 replay ends `100 100 10 6` in both |
+| `transfer: start the rate limiters fresh for each transfer [402]` | Curl: probe `--limit-rate 2000` on two 6000-byte URLs in one command, `%{time_total}` 3.04 and 3.01 s (curl 8.24.0), 3.02 and 3.01 s (Curl) |
 | `tool_parsecfg: accept indented options and CRLF line endings again [128]`, `count skipped lines in config file line numbers [26]` | BL-6765 (cases test430, test459) |
 | `tool_writeout_json: escape bytes that are not UTF-8 [47]` | BL-6774 (case test1671) |
 | `write-out: honor --path-as-is for url.path and urle.path [427]` | BL-6763 (case test423) |
 | `write-out: collect matching headers across redirect gaps [409]` | case test764 (passes) |
 | `write-out: flush before reopening an output file [452]` | case test990 (passes) |
-| `tool_getpass: keep the last character when there is no newline [126]` | Not yet measured (BL-6785) |
+| `tool_getpass: keep the last character when there is no newline [126]` | Curl: `ConsolePasswordPrompt.ReadKeysUntilEnter` keeps what was typed when the input ends (the Windows `_getch` path cannot be driven from a pipe, so not run against curl.exe) |
 | `upload-file.md: does not append the filename to a URL with a query [255]` | Curl: the same behaviour as [22]; test3980 passes |
-| `curl_fopen: fix dirslash() returning "" for a root-level path [177]`, `ignore fchmod() errors [249]`, `fopen: preserve existing contents until replacement [356]` | Not yet measured (BL-6785): unit1699 has no port |
+| `curl_fopen: fix dirslash() returning "" for a root-level path [177]`, `ignore fchmod() errors [249]`, `fopen: preserve existing contents until replacement [356]` | Curl: `PhysicalFileSystem.OpenForReplace` takes the directory part of the path with its separator, so a root-level path gets a root-level temporary file; it sets the mode when creating the file and has no `fchmod` to fail; replace-on-close keeps the old contents until the rename (probes of failed saves in the cookie row; a drive-root write was not run) |
 | `transfer: accept equal dates for If-Unmodified-Since [345]` | case test3059 (fails now) |
 | `parsedate: treat two-digit year 70 as 1970 [359]` | BL-6787 (probe: `-z "Thu, 01-Jan-70 ..."` is read as 2070) |
 | `--libcurl`: `curl_mime_headers(): fix ownership handling [403]` | BL-6770 (case test1404) |
@@ -112,24 +112,24 @@ curl's pytest; `tool_easysrc: stop the toohard loop when adding a line fails [37
 | `http: check remote size on resume after 416 [325]` | cases test1156, test1273, test1475 (pass) |
 | `http: ignore location handling in 1xx responses [290]`, `ignore Set-Cookie in 1xx responses [371]`, `ignore several headers in 1xx responses [392]` | cases test1816, test1817 (fail now) |
 | `http: reject malformed header terminators [240]` | case test2111 (passes) |
-| `http: init 'leading_unfold' for each request [246]` | Not yet measured (BL-6785) |
+| `http: init 'leading_unfold' for each request [246]` | Curl: probe a response cut off after `X: 1` CRLF and blanks followed by a second URL on the same handle gives exit 0 and the second body in both builds |
 | `http_aws_sigv4: encode non-unreserved path characters [339]` | case test2418 (passes) |
 | `digest: only percent-encode control codes in quoted values [112]` | BL-6778 (case test3221) |
 | `http: do not offer MD5 Digest when MD5 is unavailable [303]`, `digest: clean up challenge state when an algorithm is not built in [369]` | not applicable: Curl always has MD5 |
 | `http-proxy: reconnect on non-chunked CONNECT error framing [223]`, `honor timeouts while a CONNECT body arrives [242]` | BL-6777 (cases test2824, test5032) |
-| `proxy: authentication header handling [234]` | Not yet measured (BL-6785) |
+| `proxy: authentication header handling [234]` | BL-6799 (probe matrix of Basic, Digest, `-H` and `--proxy-header` Proxy-Authorization, with and without CONNECT: all equal except Digest beside `--proxy-header`) |
 | `proxy: fix 0.0.0.0/0 and ::/0 CIDR matching [12]`, `let IPv4 /0 match all addresses [320]`, `remove dead ::/0 check in cidr6_match [308]` | BL-6782 (probe: `--noproxy 0.0.0.0/0` still uses the proxy) |
-| `peer: use the given proxy port, fall back to the documented default [152]`, `peer: extract host name punycoded [127]` | Not yet measured (BL-6785) |
+| `peer: use the given proxy port, fall back to the documented default [152]`, `peer: extract host name punycoded [127]` | BL-6800 (probe: `-x http://127.0.0.1` connects to 1080 in curl 8.24.0, to 80 in Curl); [127] is BL-6801 (`Could not resolve proxy: xn--bcher-kva.example`) |
 | `negotiate: close connection on fail if auth was attempted [239]` | case test4702 (fails now) |
 | `connection health check: always on idle connections [175]`, `conncache: poll an idle connection for pending input on every reuse [27]` | case test1701 (fails now) |
 | `connection close: additional checks [44]` | cases test3223 to test3226 (pass) |
 | `content encoding: reject incomplete zlib streams [75]`, `brotli [165]`, `zstd [233]` | cases test4273, test4271, test4272 (fail now) |
 | `sasl: avoid automatic GSSAPI selection with password [367]` | BL-6779 (cases test5033, test5036, test5037) |
 | `multi: do not set transfer timers when failing before DO [200]` | cases test1696, test1698 (fail now), test1697 (passes) |
-| `connect: bound post-connect blocking connects by their own start [125]`, `connect: tweak the timeout handling [115]` | Not yet measured (BL-6785): test1924 and test1792 are skipped |
-| `schannel: fail if there is no TLS enabled protocols [209]`, `TLS: improve the pinned key handling [212]`, `hostcheck: do not strip trailing dot from dNSName/CN [213]` | Not yet measured (BL-6785): Curl matches Schannel on Windows |
+| `connect: bound post-connect blocking connects by their own start [125]`, `connect: tweak the timeout handling [115]` | BL-6808 (probe: `--connect-timeout 1` to 192.0.2.1 prints `Connection timeout after N ms` in curl 8.24.0, Curl `Connection timed out after N milliseconds`); the FTPS data-connection case 1792 is BL-6812; case 1924 reaches only libcurl (BL-6788) |
+| `schannel: fail if there is no TLS enabled protocols [209]`, `TLS: improve the pinned key handling [212]`, `hostcheck: do not strip trailing dot from dNSName/CN [213]` | Curl: probes against the recorder's TLS server give the same exit and text in both builds for `--tlsv1.3 --tls-max 1.2` (2), `--tlsv1.2 --tls-max 1.1` (2), `--tls-max 1.0` (35 schannel SEC_E_UNSUPPORTED_FUNCTION) and ten `--pinnedpubkey` forms (good, bad, two with the second good, file, trailing `;`, wrong length, empty); [213] is BL-6745 |
 | `gtls: enforce Extended Key Usage for server certs [147]` | case test2096 (passes) |
-| HTTP/2 and HTTP/3 stream handling: `http2: avoid doubling the receive window increase [416]`, `do not deliver response trailers twice [322]`, `do not let a rate limit enlarge the stream window [66]`, `fail the parent transfer on CURL_PUSH_ERROROUT [64]`, `fix refused_stream handling [347]`, `limit shutdown to one receive per pass [332]`, `refuse server push on internal handles [170]`, `set initial origin for pushed streams [182]`, `http3: deliver response trailers as trailers [221]`, `trailers tidy up [260]`, `h3: fix upload handling of EOS [326]` | Not yet measured (BL-6785): cases test1700, test1702, test1800, test1801 and test2400 to test2407 reach the HTTP/2 paths; test1801 fails now |
+| HTTP/2 and HTTP/3 stream handling: `http2: avoid doubling the receive window increase [416]`, `do not deliver response trailers twice [322]`, `do not let a rate limit enlarge the stream window [66]`, `fail the parent transfer on CURL_PUSH_ERROROUT [64]`, `fix refused_stream handling [347]`, `limit shutdown to one receive per pass [332]`, `refuse server push on internal handles [170]`, `set initial origin for pushed streams [182]`, `http3: deliver response trailers as trailers [221]`, `trailers tidy up [260]`, `h3: fix upload handling of EOS [326]` | BL-6811 (the recorder cannot send pushes or trailers; cases test1700, test1702, test1800, test1801 and test2400 to test2407 reach the HTTP/2 paths the gap run measures; test1801 fails now) |
 
 ### Protocols other than HTTP
 
@@ -140,21 +140,21 @@ curl's pytest; `tool_easysrc: stop the toohard loop when adding a line fails [37
 | `ftp: return the error from an invalid range on download [21]` | BL-6771 (case test1449) |
 | `ftp: stop sending QUIT [197]` | BL-6760 |
 | `ftplistparser: do not take the newline after the "total" line as a file type [203]` | case test1719 (passes) |
-| `ftplistparser: cap the max amount of wildcard entries [111]` | Not yet measured (BL-6785) |
-| `imap: fail on multiple literals in custom FETCH response [121]` | Not yet measured (BL-6785) |
-| `pop3: report premature EOF [372]` | Not yet measured (BL-6785) |
+| `ftplistparser: cap the max amount of wildcard entries [111]` | BL-6802 (source only: the tool never sets CURLOPT_WILDCARDMATCH) |
+| `imap: fail on multiple literals in custom FETCH response [121]` | BL-6803 (probe: curl 8.24.0 exits 8 with `Multiple literals in FETCH response`, Curl exits 0) |
+| `pop3: report premature EOF [372]` | BL-6804 (probe: curl 8.24.0 exits 18 `POP3 response ended before the end-of-body marker`, Curl exits 0) |
 | `smtp: avoid signed overflow in dot-stuffing [142]` | BL-6772 (case test1520) |
 | `mqtt: reject unexpected zero-length packets [438]`, `verify CONNACK fixed header byte [439]`, `resume reading a fragmented SUBACK [351]` | BL-6784 (units unit4998 and unit4999 have no port; probe: CONNACK `21 02 00 00` is accepted) |
 | `tftp: accept a zero tsize in OACK [330]`, `resend DATA packet on repeated OACK [382]` | cases test2785, test3774 (pass) |
 | `telnet: return errors when poll or reading the input fails [130]` | case test1695 (fails now) |
 | `rtsp: refuse doing uploads with CRLF conversions [20]` | case test2622 (fails now) |
-| `rtsp: store received session Ids separately [283]` | Not yet measured (BL-6785) |
+| `rtsp: store received session Ids separately [283]` | Curl: CLI probe of three RTSP URLs in one command sends the same request bytes in both builds (no Session on later URLs); the libcurl API half belongs to BL-6788 |
 | `scp: refuse uploads with CRLF conversion [316]` | case test694 (fails now) |
-| `sftp: honor --ftp-create-dirs [426]`, `libssh2: make the knownhost name check also verify length [19]` | Not yet measured (BL-6785): test3990 and test3991 are skipped (`<precheck>`) |
+| `sftp: honor --ftp-create-dirs [426]`, `libssh2: make the knownhost name check also verify length [19]` | BL-6805 (source only: no sshd here); [19] is BL-6806 (cases 3990 and 3991, source only) |
 | `ws: collect the whole PING payload before the automatic PONG [207]` | case test2724 (fails now) |
 | `ws: reject a new CURLWS_OFFSET frame smaller than the buffer [423]`, `flush automatic PONG before receive would block [443]`, `fix stalls and progress accounting with queued control frames [407]` | case test2313 (passes) |
 | `ws: set seen_close only after the whole CLOSE frame [124]` | case test2312 (passes) |
-| `websockets: extend connecting phase [327]` | Not yet measured (BL-6785): test1925 has no port |
+| `websockets: extend connecting phase [327]` | BL-6807 (probe: a server that never answers the upgrade ends at the connect timeout, 1005 ms, in curl 8.24.0 and only at `-m`, 6057 ms, in Curl) |
 
 ### URL parsing
 
@@ -169,11 +169,14 @@ curl's pytest; `tool_easysrc: stop the toohard loop when adding a line fails [37
 
 ## Not yet measured
 
-BL-6785 measures each of these against this repository's build and either shows it is in Curl or files
-a Fix task. They are the fixes above marked "Not yet measured (BL-6785)": [133], [368], [323], [414],
-[402], [144], [126], [246], [234], [152], [127], [431], [404], [355], [410], [177], [249], [356], [111],
-[121], [372], [283], [426], [19], [327], [125], [115], [209], [212], [213], and the HTTP/2 and HTTP/3
-group ([416], [322], [66], [64], [347], [332], [170], [182], [221], [260], [326]).
+None. BL-6785 measured the rows that were listed here on 2026-12-16 with the Git for Windows 2.98.0-rc2 ucrt64 curl.exe (8.24.0, Schannel) and this repository's curl.exe (including BL-6783), through Record-CurlExchange.ps1 and loopback servers; each row above names its probe or its task. Also probed, from the BL-6785 list of doubts:
+
+- -R -z <date> -o existing.file: a 304, a 200 with an older Last-Modified and a 404 leave the file's time as it was in curl 8.24.0 and, after BL-6783, in Curl; a 200 with a newer Last-Modified stamps it in both.
+- --etag-save to NUL exits 0 in both; to a named pipe curl 8.24.0 writes the ETag and exits 0, Curl exits 23: BL-6810.
+- SASL DIGEST-MD5 quoting: a double quote in the user name is backslash-escaped by curl 8.24.0, not by Curl: BL-6809; non-ASCII bytes are raw and a TAB exits 43 in both.
+- Set-Cookie: Max-Age=bb after a valid Max-Age, and Max-Age=5x or an empty one: cookie jar lines are the same in both builds.
+- Cookie bad-tailmatch message: BL-6798.
+- CN-only certificate error ordering with OpenSSL: not measurable here, no OpenSSL curl 8.24.0 exists on this host (WSL Ubuntu has curl 8.18.0, no compiler or OpenSSL headers).
 
 ## Libcurl API, not yet measured
 
