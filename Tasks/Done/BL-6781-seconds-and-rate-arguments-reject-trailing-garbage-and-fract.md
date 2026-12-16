@@ -8,7 +8,7 @@ depends-on: []
 touches: [CommandLine/Cli/Curl.Cli.UnitLibrary/CommandLineNumber.cs, CommandLine/Cli/Curl.Cli.UnitTests, Conformance/Harness/Curl.Conformance.UnitTests/PassingUpstreamCases.txt]
 requirement: none
 created: 2026-12-16
-completed:
+completed: 2026-12-16
 ---
 # BL-6781 - Seconds and --rate arguments reject trailing garbage and fractional transfer counts
 
@@ -24,15 +24,20 @@ Measured with this repository's build: `--max-time 1x`, `--retry-delay 1x --retr
 
 ## Acceptance criteria
 
-- [ ] `curl --max-time 1x`, `--connect-timeout 2abc`, `--retry-delay 1x`, `--max-time 1.` and `--rate 2.5/s` each exit 2 with `expected a proper numerical parameter`; `--max-time 1.9999` still reads 1999 ms.
-- [ ] test2471 passes.
-- [ ] Case 2471 is added to `Conformance/Harness/Curl.Conformance.UnitTests/PassingUpstreamCases.txt`.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the behaviour without the upstream case (ADR-0482).
-- [ ] `powershell -NoProfile -File Measure-CodeQuality.ps1` on each changed library reports no member outside the four gates, `dotnet build` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] `curl --max-time 1x`, `--connect-timeout 2abc`, `--retry-delay 1x`, `--max-time 1.` and `--rate 2.5/s` each exit 2 with `expected a proper numerical parameter`; `--max-time 1.9999` still reads 1999 ms.
+- [x] test2471 passes.
+- [x] Case 2471 is added to `Conformance/Harness/Curl.Conformance.UnitTests/PassingUpstreamCases.txt`.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the behaviour without the upstream case (ADR-0482).
+- [x] `powershell -NoProfile -File Measure-CodeQuality.ps1` on each changed library reports no member outside the four gates, `dotnet build` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+- Ported curl 8.24.0's secs2ms and set_rate from the harness's copy of src/tool_paramhlp.c and src/tool_getparam.c: ParseSeconds refuses anything after the number and a . with no digit after it (all exit 2, expected a proper numerical parameter, replacing the old too large number for 1.), and keeps only the first three fraction digits however many follow; TransferStartRate refuses anything between the count and the / (2.5/s, 1x/s, 2 /s, 2x).
+- Same parser serves --connect-timeout, -m, --expect100-timeout, --retry-delay and --retry-max-time. Case 2471 added to the ratchet and passes. Old tests that pinned the 8.21.0 leniency (1,5, 1e3, 0x10, 1x/s, 2 /s) now pin the refusal. --ai-help text unchanged (no option added or renamed). Curl.Cli README updated.
+- Quality measured with Measure-CodeQuality.ps1 -Library Curl.Cli.UnitLibrary.
 
 ## Log
 
 - 2026-12-16: Created.
 - 2026-12-16: Backlog -> Doing. Criteria at claim: b69fc169 235b7530 dcb9a12f 095c3e65 b1ad44ec.
+- 2026-12-16: Doing -> Done. Seconds and --rate arguments follow curl 8.24.0; test2471 passes
