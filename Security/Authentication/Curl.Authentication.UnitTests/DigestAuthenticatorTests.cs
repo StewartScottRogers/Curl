@@ -147,7 +147,7 @@ public sealed class DigestAuthenticatorTests
     }
 
     [TestMethod]
-    public void CreateAuthorization_NonAsciiAndControlBytes_ArePercentEscapedAsCurlDoes()
+    public void CreateAuthorization_NonAsciiBytesAreSentRawAndControlBytesPercentEscaped_AsCurl824Does()
     {
         var diagnostics = TestDiagnostics.For(TestContext);
         diagnostics.Arrange("user", "Jé");
@@ -156,7 +156,7 @@ public sealed class DigestAuthenticatorTests
         string? value = Answer(
             "Jé", "p", "/a%20b/?q=1", "/u5QvFQ91P+JYapd", "Digest realm=\"ré\tx\", nonce=\"n\u0001\", qop=\"AUTH\"");
 
-        const string expected = "Digest username=\"J%C3%A9\", realm=\"r%E9%09x\", nonce=\"n%01\", uri=\"/a%20b/?q=1\", cnonce=\"/u5QvFQ91P+JYapd\", nc=00000001, qop=auth, response=\"e1c2a9f4e7fb40960b16a0ca47f2cb2e\"";
+        const string expected = "Digest username=\"JÃ©\", realm=\"ré%09x\", nonce=\"n%01\", uri=\"/a%20b/?q=1\", cnonce=\"/u5QvFQ91P+JYapd\", nc=00000001, qop=auth, response=\"e1c2a9f4e7fb40960b16a0ca47f2cb2e\"";
         diagnostics.Act("Authorization", value);
         diagnostics.Diff("Authorization", expected, value!);
         diagnostics.Assert("Authorization", expected, value);
@@ -303,7 +303,7 @@ public sealed class DigestAuthenticatorTests
         string? value = authenticator.CreateAuthorization(
             Request(new NetworkCredential("é", "p"), "/", HttpAuthSchemes.Any), ["Digest nonce=\"abc\""]);
 
-        const string prefix = "Digest username=\"%E9\"";
+        const string prefix = "Digest username=\"é\"";
         diagnostics.Act("Authorization", value);
         diagnostics.Assert("starts with", prefix, value is null ? null : value[..Math.Min(prefix.Length, value.Length)]);
         StringAssert.StartsWith(value, prefix);
