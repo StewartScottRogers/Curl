@@ -24,7 +24,7 @@ only when the user has no non-empty password or GSSAPI is the one mechanism pref
 - Off Windows (`SaslAuthenticator.WordsGssapiFailuresAsSspi` false), GSSAPI is chosen for a user with a
   non-empty password only when `SaslRequest.RequiredMechanism` is `GSSAPI`. IMAP sets it for `AUTH=GSSAPI`
   alone (`ImapLoginOptions.PrefersGssapiAlone`), POP3 already did, LDAP sets it when `AUTH=GSSAPI` is the
-  only mechanism allowed. The Windows (SSPI) build is unchanged.
+  only mechanism allowed. The Windows (SSPI) build is unchanged. EngineComposition.CreateSaslAuthenticator sets WordsGssapiFailuresAsSspi from the contexts it is given, as it does for Digest, so the conformance runner's hand-built contexts stand for the GSS-API build on Windows too (BL-6779).
 - `LdapBindKind` has no `Ntlm`. An auth mask of NTLM alone with credentials binds as the logon user, as
   `ldap_win_bind_auth` does with no method. This amends ADR-1246, whose order Negotiate, NTLM, Digest is now
   Negotiate, Digest.
