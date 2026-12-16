@@ -235,6 +235,20 @@ public sealed class SaslDigestMd5Tests
     }
 
     [TestMethod]
+    public void AnswerAsCurl_ControlCharacterInUserAndNonce_SentAsPercentAndTwoHexDigits()
+    {
+        // curl 8.24.0's auth_digest_string_quoted writes a byte below space or 0x7f as %XX.
+        var diagnostics = TestDiagnostics.For(TestContext);
+        const string challenge = "nonce=\"n\\\u0001\",qop=\"auth\",algorithm=md5-sess";
+        diagnostics.Arrange("challenge", challenge);
+
+        string answer = Encoding.Latin1.GetString(SaslDigestMd5.AnswerAsCurl(Encoding.ASCII.GetBytes(challenge), Encoding.UTF8, "us\"e\u007fr\u001f", "p", "smtp/h", "c")!);
+
+        diagnostics.Act("answer", answer);
+        StringAssert.StartsWith(answer, "username=\"us\\\"e%7Fr%1F\",realm=\"\",nonce=\"n%01\",");
+    }
+
+    [TestMethod]
     public void AnswerAsCurl_UnterminatedChallengeRealm_SentEmptyAndUserBackslashEscaped()
     {
         var diagnostics = TestDiagnostics.For(TestContext);

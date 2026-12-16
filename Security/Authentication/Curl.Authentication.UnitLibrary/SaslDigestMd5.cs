@@ -56,7 +56,9 @@ internal static class SaslDigestMd5
     /// that does not fit curl's buffer counts as absent: <c>nonce</c> over 63 characters,
     /// <c>realm</c> over 127, <c>algorithm</c> and <c>qop</c> over 63. A missing
     /// <c>realm</c> is sent empty. The user name, realm, nonce and digest URI are hashed as they are and sent
-    /// with each double quote and backslash escaped (upstream cases 907 and 2967).
+    /// with each double quote and backslash escaped and each control character written as
+    /// <c>%</c> and two hexadecimal digits, as curl 8.24.0's <c>auth_digest_string_quoted</c>
+    /// does (upstream cases 907 and 2967; <see cref="DigestQuoting.Quote" />).
     /// </remarks>
     internal static byte[]? AnswerAsCurl(byte[] challenge, Encoding credentialEncoding, string user, string password, string digestUri, string clientNonce)
     {
@@ -74,8 +76,8 @@ internal static class SaslDigestMd5
         return Concatenate(
             credentialEncoding,
             "username=\"",
-            Quoted(user),
-            $"\",realm=\"{Quoted(realm)}\",nonce=\"{Quoted(nonce)}\",cnonce=\"{clientNonce}\",nc=\"{NonceCount}\",digest-uri=\"{Quoted(digestUri)}\",response={response},qop=auth");
+            DigestQuoting.Quote(user),
+            $"\",realm=\"{DigestQuoting.Quote(realm)}\",nonce=\"{DigestQuoting.Quote(nonce)}\",cnonce=\"{clientNonce}\",nc=\"{NonceCount}\",digest-uri=\"{DigestQuoting.Quote(digestUri)}\",response={response},qop=auth");
     }
 
     /// <summary>
@@ -185,10 +187,6 @@ internal static class SaslDigestMd5
         directive.Groups["quoted"] is { Success: true } quoted
             ? QuotedPair.Replace(quoted.Value, "$1")
             : directive.Groups["plain"].Value;
-
-    // A value as curl's own build writes it between quotes: each double quote and backslash
-    // escaped with a backslash.
-    private static string Quoted(string value) => value.Replace("\\", "\\\\").Replace("\"", "\\\"");
 
     // Whether the comma-separated qop list holds "auth", in any case.
     private static bool OffersAuth(string? qopOptions) =>
