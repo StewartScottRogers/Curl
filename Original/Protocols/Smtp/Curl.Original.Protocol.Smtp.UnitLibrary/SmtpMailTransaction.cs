@@ -94,6 +94,11 @@ internal sealed class SmtpMailTransaction(
         {
             result = TransferResult.Failure(CurlExitCode.SendError, failure.Message);
         }
+        catch (SmtpUploadTooLargeException tooLarge)
+        {
+            // curl 8.24.0 fails a dot that cannot be doubled in the upload size: exit 120 and no QUIT (BL-6772).
+            result = TransferResult.Failure(CurlExitCode.TooLarge, tooLarge.Message);
+        }
         catch (RequestBodyReadFailedException failure)
         {
             // A -F message whose 7bit part holds a byte above 127 fails the read that reaches
@@ -222,7 +227,7 @@ internal sealed class SmtpMailTransaction(
         // from a read that returns nothing (BL-1198).
         SmtpStateTrace trace = channel.Trace;
         bool sendsEachRead = trace.Enabled || expected is null;
-        var stuffer = new SmtpDotStuffer(context.ConvertLineEndings);
+        var stuffer = new SmtpDotStuffer(context.ConvertLineEndings, expected);
         byte[] buffer = new byte[ReadBufferSize];
         byte[] pending = [];
         int read;

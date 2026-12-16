@@ -366,19 +366,41 @@ public sealed class Lib1512To1523Tests
     }
 
     [TestMethod]
-    public async Task Lib1520_UploadsThePayloadFromTheSenderToTheRecipient()
+    public async Task Lib1520_UploadsThePayloadFirstWithTheMaximumSizeThenWithNoSize()
     {
-        string? from = null;
-        var engine = new FakeCurlEngine { Performing = o => { from = o.Protocols.Smtp.MailFrom; return CurlCode.Ok; } };
+        var transfers = new List<(string? From, long InFileSize)>();
+        var engine = new FakeCurlEngine
+        {
+            Performing = o =>
+            {
+                transfers.Add((o.Protocols.Smtp.MailFrom, o.Transfer.InFileSize));
+                return transfers.Count == 1 ? CurlCode.TooLarge : CurlCode.Ok;
+            },
+        };
         var run = new PortRun(engine, 1520, "smtp://x/1520");
 
         LibTestResult result = await new Lib1520().RunAsync(run.Context, CancellationToken.None);
 
         Assert.AreEqual(0, result.ExitCode);
-        Assert.AreEqual("<sender@example.com>", from);
+        CollectionAssert.AreEqual(
+            new[] { ("<sender@example.com>", long.MaxValue), ("<sender@example.com>", -1L) },
+            transfers);
         Assert.AreEqual("lib1520", new Lib1520().ProgramName);
     }
 
+    [TestMethod]
+    public async Task Lib1520_FirstTransferNotTooLarge_WritesWhatItExpectedAndEndsWithFailure()
+    {
+        int transfers = 0;
+        var engine = new FakeCurlEngine { Performing = _ => { transfers++; return CurlCode.Ok; } };
+        var run = new PortRun(engine, 1520, "smtp://x/1520");
+
+        LibTestResult result = await new Lib1520().RunAsync(run.Context, CancellationToken.None);
+
+        Assert.AreEqual((int)LibTestErrorCodes.Failure, result.ExitCode);
+        Assert.AreEqual("Expected CURLE_TOO_LARGE, got 0\n", run.Error.ToString());
+        Assert.AreEqual(1, transfers);
+    }
     [TestMethod]
     public void Lib1520LineReader_GivesALineACallThenNothing()
     {
@@ -395,6 +417,20 @@ public sealed class Lib1512To1523Tests
 
         Assert.AreEqual(0L, empty);
         Assert.AreEqual("From: different\r\nTo: another\r\n\r\n\r\n.\r\n.\r\n\r\n.\r\n\r\nbody", payload.ToString());
+    }
+
+    [TestMethod]
+    public void Lib1520LineReaderRewind_StartsAgainAtTheFirstLine()
+    {
+        var reader = new Lib1520.LineReader();
+        byte[] buffer = new byte[64];
+        _ = reader.Read(buffer);
+        _ = reader.Read(buffer);
+
+        reader.Rewind();
+        long read = reader.Read(buffer);
+
+        Assert.AreEqual("From: different\r\n", Encoding.ASCII.GetString(buffer, 0, (int)read));
     }
 
     [TestMethod]

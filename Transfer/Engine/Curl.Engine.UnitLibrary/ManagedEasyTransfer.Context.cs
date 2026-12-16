@@ -182,14 +182,14 @@ internal sealed partial class ManagedEasyTransfer
     /// <returns><see langword="true" /> when it is.</returns>
     private static bool IsScheme(CurlUrl url, string scheme) => string.Equals(url.Scheme, scheme, StringComparison.OrdinalIgnoreCase);
 
-    /// <summary>Whether a read-callback upload to <paramref name="url" /> is held to its declared length: <c>http</c>, <c>https</c>, <c>smb</c>, <c>smbs</c>, <c>imap</c>, <c>imaps</c> and <c>scp</c> ones (SCP sends the size in its file header, so it needs it up front).</summary>
+    /// <summary>Whether a read-callback upload to <paramref name="url" /> is held to its declared length: <c>http</c>, <c>https</c>, <c>smb</c>, <c>smbs</c>, <c>imap</c>, <c>imaps</c>, <c>smtp</c>, <c>smtps</c> and <c>scp</c> ones (SCP sends the size in its file header, so it needs it up front; SMTP sees through it an upload that dot-stuffing cannot grow, BL-6772).</summary>
     /// <param name="url">The URL.</param>
     /// <returns><see langword="true" /> when it is.</returns>
     private static bool HoldsUploadToDeclaredLength(CurlUrl url) =>
         DeclaredLengthSchemes.Contains(url.Scheme);
 
     /// <summary>The schemes whose read-callback upload is held to <c>CURLOPT_INFILESIZE</c>.</summary>
-    private static readonly HashSet<string> DeclaredLengthSchemes = new(["http", "https", "smb", "smbs", "imap", "imaps", "scp"], StringComparer.OrdinalIgnoreCase);
+    private static readonly HashSet<string> DeclaredLengthSchemes = new(["http", "https", "smb", "smbs", "imap", "imaps", "smtp", "smtps", "scp"], StringComparer.OrdinalIgnoreCase);
 
     /// <summary>
     /// The read callback's upload stream: one the seek callback rewinds when one is set, else one the ioctl callback rewinds (BL-2607), carrying the trailer

@@ -49,6 +49,9 @@ internal static class SmtpSessionMessages
     /// <summary>A reply line reached 65536 bytes (exit 100).</summary>
     internal const string ReplyLineTooLarge = "A value or data field grew larger than allowed";
 
+    /// <summary>Dot-stuffing would grow an upload of size <see cref="long.MaxValue" /> past what the size holds (exit 120, BL-6772).</summary>
+    internal const string UploadTooLarge = "A value or data field grew larger than allowed";
+
     /// <summary>
     /// A <c>--mail-from</c>, <c>--mail-auth</c> or <c>--mail-rcpt</c> address held a CR or LF
     /// (exit 43), curl 8.22.0's text (BL-2162); for a <c>VRFY</c> address too (BL-2177).
