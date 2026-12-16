@@ -36,3 +36,4 @@ Measured with this repository's build against a loopback server that answers CON
 ## Log
 
 - 2026-12-16: Created.
+- 2026-12-16: Backlog -> Doing. Criteria at claim: 940b2275 ca64cbb2 095c3e65 b1ad44ec.
