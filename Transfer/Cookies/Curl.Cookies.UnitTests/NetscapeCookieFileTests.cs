@@ -447,6 +447,18 @@ public sealed class NetscapeCookieFileTests
         LogThrown("FormatLine(null cookie)", formatNullCookie);
     }
 
+    /// <summary>A cookie built with an empty path, which no parser produces since curl 8.24.0, is still written with <c>/</c>.</summary>
+    [TestMethod]
+    public void FormatLine_CookieWithAnEmptyPath_WritesThePathSlash()
+    {
+        Cookie cookie = new("n", "v", "example.com", false, string.Empty, false, false, 0);
+
+        string actual = NetscapeCookieFile.FormatLine(cookie);
+        Diagnostics.ActText("jar line", actual);
+
+        Diagnostics.AssertText("jar line", "example.com\tFALSE\t/\tFALSE\t0\tn\tv", actual);
+        Assert.AreEqual("example.com\tFALSE\t/\tFALSE\t0\tn\tv", actual);
+    }
     /// <summary>
     /// Measured (BL-273): <c>curl -b in2.txt -c jar2.txt http://127.0.0.1:18273/x/y</c> at 1790486502. A
     /// <c>Set-Cookie:</c> line, in any case and followed by any blanks, is a header with no request: <c>Domain</c>,
@@ -549,11 +561,12 @@ public sealed class NetscapeCookieFileTests
 
     /// <summary>
     /// Measured (BL-273): <c>curl -b in3.txt -c jar3.txt http://127.0.0.1:18273/</c>. A <c>Set-Cookie:</c>
-    /// line without <c>Path</c> is not the namesake of one with the path <c>/</c>, sorts after it, and is
-    /// written with <c>/</c>; two lines with neither <c>Domain</c> nor <c>Path</c> are namesakes.
+    /// line without <c>Path</c> had an empty path on 8.21.0, so it was not the namesake of one with the path <c>/</c>.
+    /// Since 8.24.0 (BL-6761) it has the path <c>/</c> and replaces its namesakes like any other; two lines
+    /// with neither <c>Domain</c> nor <c>Path</c> are namesakes.
     /// </summary>
     [TestMethod]
-    public void LoadCookieFile_SetCookieLinesWithoutPath_KeepAnEmptyPath()
+    public void LoadCookieFile_SetCookieLinesWithoutPath_TakeThePathSlash()
     {
         CookieStore store = Load(
             "Set-Cookie: yy=1; domain=127.0.0.1; path=/\n"
@@ -574,15 +587,13 @@ public sealed class NetscapeCookieFileTests
         Diagnostics.ActText("Cookie header", actualHeader);
         string actualJar = WriteJar(store, Now);
 
-        const string ExpectedHeader = "mm=net; nn=net; yy=1; jj=5; mm=4; nn=3; zz=2; jj=6; kk=6";
+        const string ExpectedHeader = "mm=4; nn=net; zz=2; yy=1; jj=6; kk=6";
         Diagnostics.AssertText("Cookie header", ExpectedHeader, actualHeader);
         Assert.AreEqual(ExpectedHeader, actualHeader);
         string expectedJar =
             Header
             + ".127.0.0.1\tTRUE\t/\tFALSE\t0\tmm\t4\r\n"
-            + ".127.0.0.1\tTRUE\t/\tFALSE\t0\tmm\tnet\r\n"
             + ".127.0.0.1\tTRUE\t/\tFALSE\t0\tnn\tnet\r\n"
-            + ".127.0.0.1\tTRUE\t/\tFALSE\t0\tnn\t3\r\n"
             + ".127.0.0.1\tTRUE\t/\tFALSE\t0\tzz\t2\r\n"
             + ".127.0.0.1\tTRUE\t/\tFALSE\t0\tyy\t1\r\n";
         Diagnostics.AssertText("cookie jar", expectedJar, actualJar);
@@ -590,11 +601,12 @@ public sealed class NetscapeCookieFileTests
     }
 
     /// <summary>
-    /// Measured (BL-273): <c>curl -b in4.txt</c> sends only <c>__Host-b=1</c>: a <c>__Host-</c> cookie from a
-    /// <c>Set-Cookie:</c> line needs <c>Path=/</c> and no <c>Domain</c>.
+    /// Measured (BL-273, changed by BL-6761): <c>curl -b in4.txt</c> sent only <c>__Host-b=1</c> on 8.21.0, because a
+    /// <c>__Host-</c> cookie from a <c>Set-Cookie:</c> line needs the path <c>/</c> and no <c>Domain</c>, and a line
+    /// without <c>Path</c> had an empty one. Since 8.24.0 it has <c>/</c>, so <c>__Host-a=1</c> is kept too.
     /// </summary>
     [TestMethod]
-    public void LoadCookieFile_HostPrefixedSetCookieLines_KeepsOnlyTheOneWithPathSlash()
+    public void LoadCookieFile_HostPrefixedSetCookieLines_KeepsTheOnesWithoutDomain()
     {
         CookieStore store = Load(
             "Set-Cookie: __Host-a=1; Secure\n"
@@ -607,17 +619,19 @@ public sealed class NetscapeCookieFileTests
         string? actual = store.GetCookieHeader(url, secure: false, Now);
 
         Diagnostics.ActText("Cookie header", actual);
-        Diagnostics.AssertText("Cookie header", "__Host-b=1", actual);
-        Assert.AreEqual("__Host-b=1", actual);
+        Diagnostics.AssertText("Cookie header", "__Host-b=1; __Host-a=1", actual);
+        Assert.AreEqual("__Host-b=1; __Host-a=1", actual);
     }
 
     /// <summary>
     /// Measured (BL-273): <c>curl -b in5.txt -c jar5.txt --resolve foo.test:18273:127.0.0.1</c>, twice to
     /// <c>http://foo.test:18273/</c>, the response setting <c>s=2</c> and <c>t=2</c>. <c>Secure</c> cookies from
-    /// <c>Set-Cookie:</c> lines without <c>Path</c> do not stop an insecure origin setting their names.
+    /// <c>Set-Cookie:</c> lines without <c>Path</c> did not stop an insecure origin setting their names on 8.21.0.
+    /// Since 8.24.0 (BL-6761, upstream test3612) such a line has the path <c>/</c>, so the one with a <c>Domain</c>
+    /// blocks <c>t=2</c>; the one without a <c>Domain</c> still does not block <c>s=2</c>.
     /// </summary>
     [TestMethod]
-    public void StoreFromResponse_SecureSetCookieLinesWithoutPath_DoNotBlockInsecureNamesakes()
+    public void StoreFromResponse_SecureSetCookieLineWithDomainButNoPath_BlocksAnInsecureNamesake()
     {
         CookieStore store = Load("Set-Cookie: s=1; Secure\nSet-Cookie: t=1; Secure; domain=foo.test\n", discardSessionCookies: false);
         CurlUrl foo = CurlUrl.Parse("http://foo.test:18273/");
@@ -630,11 +644,10 @@ public sealed class NetscapeCookieFileTests
         Diagnostics.ActText("Cookie header", actualHeader);
         string actualJar = WriteJar(store, Now);
 
-        Diagnostics.AssertText("Cookie header", "t=2; s=2", actualHeader);
-        Assert.AreEqual("t=2; s=2", actualHeader);
+        Diagnostics.AssertText("Cookie header", "s=2", actualHeader);
+        Assert.AreEqual("s=2", actualHeader);
         string expectedJar =
             Header
-            + "foo.test\tFALSE\t/\tFALSE\t0\tt\t2\r\n"
             + "foo.test\tFALSE\t/\tFALSE\t0\ts\t2\r\n"
             + ".foo.test\tTRUE\t/\tTRUE\t0\tt\t1\r\n";
         Diagnostics.AssertText("cookie jar", expectedJar, actualJar);

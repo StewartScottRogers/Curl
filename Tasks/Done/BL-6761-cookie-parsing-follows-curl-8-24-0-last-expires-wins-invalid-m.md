@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Cookies/Curl.Cookies.UnitLibrary/SetCookieParser.cs, Transfer/Cookies/Curl.Cookies.UnitLibrary/CookieStore.cs, Transfer/Cookies/Curl.Cookies.UnitTests, Conformance/Harness/Curl.Conformance.UnitTests/PassingUpstreamCases.txt]
 requirement: none
 created: 2026-12-16
-completed:
+completed: 2026-12-16
 ---
 # BL-6761 - Cookie parsing follows curl 8.24.0: last Expires wins, invalid Max-Age and slashless path are ignored, no path means /
 
@@ -29,15 +29,18 @@ Measured at the BL-6747 re-vendor: test31 (changed) fails at jar line 11, test36
 
 ## Acceptance criteria
 
-- [ ] test31 passes: the jar written holds `test31.curl FALSE /we/want FALSE %days[400] maxagewins yes`, `... %days[400] lastexp yes`, `... FALSE 0 invalid max` and `... FALSE 0 badpath yes` (a path not starting with `/` is ignored, so the cookie takes the default path).
-- [ ] test3612 passes: `Cookie: withpath=name; nopath=import` is sent once, a cookie without a path counting as path `/`, so the imported `nopath` replaces the updated one.
-- [ ] Cases 31 and 3612 are added to `Conformance/Harness/Curl.Conformance.UnitTests/PassingUpstreamCases.txt`.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the behaviour without the upstream case (ADR-0482).
-- [ ] `powershell -NoProfile -File Measure-CodeQuality.ps1` on each changed library reports no member outside the four gates, `dotnet build` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] test31 passes: the jar written holds `test31.curl FALSE /we/want FALSE %days[400] maxagewins yes`, `... %days[400] lastexp yes`, `... FALSE 0 invalid max` and `... FALSE 0 badpath yes` (a path not starting with `/` is ignored, so the cookie takes the default path).
+- [x] test3612 passes: `Cookie: withpath=name; nopath=import` is sent once, a cookie without a path counting as path `/`, so the imported `nopath` replaces the updated one.
+- [x] Cases 31 and 3612 are added to `Conformance/Harness/Curl.Conformance.UnitTests/PassingUpstreamCases.txt`.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the behaviour without the upstream case (ADR-0482).
+- [x] `powershell -NoProfile -File Measure-CodeQuality.ps1` on each changed library reports no member outside the four gates, `dotnet build` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+Followed curl 8.24.0 lib/cookie.c (parse_maxage, parse_expires, starts_with_slash, storecookie). Max-Age: no digits resets the expiry to 0 (curlx_str_number zeroes it), trailing junk or overflow leaves the raw number and does not count as a Max-Age. The 400-day cap now applies where curl applies it, not at the end. A cookie file Set-Cookie line without a usable Path now has path "/", not empty. Eight tests measured on 8.21.0 changed their expectations (listed in the commit).
 
 ## Log
 
 - 2026-12-16: Created.
 - 2026-12-16: Backlog -> Doing. Criteria at claim: 5dc80ed1 2b09e822 bd8dc606 095c3e65 b1ad44ec.
+- 2026-12-16: Doing -> Done. Cookie parsing follows curl 8.24.0; test31 and test3612 pass and are in the ratchet
