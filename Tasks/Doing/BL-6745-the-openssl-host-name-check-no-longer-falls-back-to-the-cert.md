@@ -36,14 +36,19 @@ notes do not change: leave Windows' answers alone, and confirm that from `lib/vt
 
 ## Acceptance criteria
 
-- [ ] On Linux and macOS a certificate with the host only in its Common Name fails with exit 60 and the message above, over TCP TLS and QUIC; pinned in platform-marked unit tests.
-- [ ] `-k` still accepts that certificate.
-- [ ] No OpenSSL text path prints a `common name:` match line.
-- [ ] Windows' results for the same certificates are unchanged, pinned in `[OSCondition]` tests.
-- [ ] `dotnet build` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] On Linux and macOS a certificate with the host only in its Common Name fails with exit 60 and the message above, over TCP TLS and QUIC; pinned in platform-marked unit tests.
+- [x] `-k` still accepts that certificate.
+- [x] No OpenSSL text path prints a `common name:` match line.
+- [x] Windows' results for the same certificates are unchanged, pinned in `[OSCondition]` tests.
+- [x] `dotnet build` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
 
+- Read curl 8.24.0's `ossl_verifyhost`, `hostcheck.c` and `schannel_verify.c` from the tag. `ossl_verifyhost` only tries subjectAltName entries of the target's kind (DNS entries holding a NUL are skipped) and otherwise fails with `no alternative certificate subject name matches target <kind> '<host>'`; the CN is never read.
+- `hostcheck.c` now strips a trailing dot from the host only, not from the certificate's name. `schannel_verify.c` also calls `Curl_cert_hostcheck` (only renames `Win8_compat`), so that trailing-dot rule reaches the Schannel `--cacert` check through `SchannelCommonNameCheck.PatternMatchesHost`; Schannel's CN fallback (`CertGetNameString`) is unchanged and its tests are untouched.
+- Changed: `OpenSslHostNameText` (no CN lines), `OpenSslCommonNameRefusal.RefusesHostName` (no SAN of the target's kind refuses; `MatchedCommonNameHoldsANul` and the `illegal cert name field` and CN-subject messages are gone), `HandBuiltCertificateVerifier` (hand-built and QUIC paths share it), `TlsFailureMessages.OpenSslPeerFailedVerification`, `SchannelCommonNameCheck.PatternMatchesHost`, and unit1397's port rows (upstream's new rows).
+- Test fixtures that relied on CN-only leaf certificates now carry a DNS subjectAltName (`TestCertificateNames.ForDnsName`, `OcspTestPki`); CN-only tests now pin the refusal. Constraint tests whose leaf was CN-only now expect the no-alternative-name message, because curl checks the name before the verify result (BL-150); not re-measured against a real OpenSSL curl 8.24.0 binary.
+- Windows results are unchanged; the OpenSSL path runs on any OS through the build flag, so the same tests pin it everywhere.
 ## Log
 
 - 2026-12-16: Created.

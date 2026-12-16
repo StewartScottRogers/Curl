@@ -212,21 +212,23 @@ internal sealed class HandBuiltCertificateVerifier(
     }
 
     // .NET lets "*.test" stand for "a.test"; curl needs two dots in a wildcard pattern, so a
-    // certificate whose DNS names match only that way is refused (BL-5008).
+    // certificate whose DNS names match only that way is refused (BL-5008). Since curl 8.24.0
+    // the OpenSSL build never reads the common name, so a certificate with no subjectAltName of
+    // the target's kind matches nothing (BL-6745).
     private static bool MatchesAsCurlDoes(X509Certificate2 certificate, string host)
     {
+        if (OpenSslCommonNameRefusal.RefusesHostName(certificate, host))
+        {
+            return false;
+        }
+
         if (System.Net.IPAddress.TryParse(host, out _))
         {
             return certificate.MatchesHostname(host);
         }
 
         var dnsNames = certificate.Extensions.OfType<X509SubjectAlternativeNameExtension>()
-            .SelectMany(names => names.EnumerateDnsNames()).ToList();
-
-        // With no DNS name OpenSSL curl matches the common name as it matches a DNS name,
-        // so CN=*.a.test serves x.a.test (BL-5105).
-        return dnsNames.Count == 0
-            ? SchannelCommonNameCheck.CommonNameMatches(certificate, host)
-            : certificate.MatchesHostname(host) && dnsNames.Any(name => SchannelCommonNameCheck.PatternMatchesHost(name, host));
+            .SelectMany(names => names.EnumerateDnsNames());
+        return certificate.MatchesHostname(host) && dnsNames.Any(name => SchannelCommonNameCheck.PatternMatchesHost(name, host));
     }
 }

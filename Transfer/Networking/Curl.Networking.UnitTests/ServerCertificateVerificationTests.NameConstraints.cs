@@ -735,76 +735,41 @@ public sealed class ServerCertificateVerificationNameConstraintTests
 
     [TestMethod]
     [OSCondition(ConditionMode.Exclude, OperatingSystems.OSX)] // The verify result is read from the platform's own chain statuses, pinned on the Windows and Linux chain engines.
-    public void VerifyPeer_OpenSslBuildCnHoldingAnInnerNulBeforeTheHostCn_IsUnsupportedNameSyntax()
+    public void VerifyPeer_OpenSslBuildCnHoldingAnInnerNulBeforeTheHostCn_IsRefusedForHavingNoAlternativeName()
     {
         var failure = Verify(
             Constraints(permitted: "example.com"), "www.example.com", true, withNames: false, matchesSchannelBuild: false,
             subjectName: Subject([(CommonName, "a\0b")], [(CommonName, "www.example.com")]));
 
         Assert.AreEqual(CurlExitCode.PeerFailedVerification, failure?.ExitCode);
-        Assert.AreEqual("SSL certificate OpenSSL verify result: unsupported or invalid name syntax (53)", failure?.Message);
+        Assert.AreEqual("SSL: no alternative certificate subject name matches target hostname 'www.example.com'", failure?.Message);
     }
 
-    // ossl_verifyhost runs before the verify result is read, so a NUL in the matched CN is reported first.
+    // ossl_verifyhost runs before the verify result is read and, since curl 8.24.0, never reads the CN (BL-6745): a
+    // certificate with only a CN, NUL or not, has no alternative name that matches.
     [TestMethod]
     [DataRow("www\0.example.com")]
     [DataRow("www.example.com\0")]
-    public void VerifyPeer_OpenSslBuildOnlyCnHoldingANul_IsAnIllegalCertNameField(string commonName)
+    public void VerifyPeer_OpenSslBuildOnlyCnHoldingANul_HasNoMatchingAlternativeName(string commonName)
     {
         var failure = Verify(
             Constraints(permitted: "example.com"), "www.example.com", true, withNames: false, matchesSchannelBuild: false,
             subjectName: Subject([(CommonName, commonName)]));
 
         Assert.AreEqual(CurlExitCode.PeerFailedVerification, failure?.ExitCode);
-        Assert.AreEqual("SSL: illegal cert name field", failure?.Message);
+        Assert.AreEqual("SSL: no alternative certificate subject name matches target hostname 'www.example.com'", failure?.Message);
     }
 
     [TestMethod]
     [OSCondition(ConditionMode.Exclude, OperatingSystems.OSX)] // The verify result is read from the platform's own chain statuses, pinned on the Windows and Linux chain engines.
-    public void VerifyPeer_OpenSslBuildDottedCnInAMultiValuedRelativeNameInsideTheExcludedSubtree_IsExcludedSubtreeViolation()
+    public void VerifyPeer_OpenSslBuildDottedCnInAMultiValuedRelativeNameInsideTheExcludedSubtree_IsRefusedForHavingNoAlternativeName()
     {
         var failure = Verify(
             Constraints(excluded: "example.com"), "www.example.com", true, withNames: false, matchesSchannelBuild: false,
             subjectName: Subject([(CommonName, "www.example.com"), (OrganizationalUnit, "Unit")]));
 
         Assert.AreEqual(CurlExitCode.PeerFailedVerification, failure?.ExitCode);
-        Assert.AreEqual("SSL certificate OpenSSL verify result: excluded subtree violation (48)", failure?.Message);
-    }
-
-    [TestMethod]
-    public void MatchedCommonNameHoldsANul_NulInAnEarlierCnOnly_IsFalse()
-    {
-        using var certificate = CreateSelfSigned(Subject([(CommonName, "a\0b")], [(CommonName, "www.example.com")]), null);
-
-        Assert.IsFalse(OpenSslCommonNameRefusal.MatchedCommonNameHoldsANul(certificate));
-    }
-
-    [TestMethod]
-    [DataRow(true)]
-    [DataRow(false)]
-    public void MatchedCommonNameHoldsANul_DnsOrIpAlternativeName_IsFalse(bool ipAddress)
-    {
-        var names = new SubjectAlternativeNameBuilder();
-        if (ipAddress)
-        {
-            names.AddIpAddress(System.Net.IPAddress.Loopback);
-        }
-        else
-        {
-            names.AddDnsName(Host);
-        }
-
-        using var certificate = CreateSelfSigned(Subject([(CommonName, "a\0b")]), names.Build());
-
-        Assert.IsFalse(OpenSslCommonNameRefusal.MatchedCommonNameHoldsANul(certificate));
-    }
-
-    [TestMethod]
-    public void MatchedCommonNameHoldsANul_NoCn_IsFalse()
-    {
-        using var certificate = CreateSelfSigned(Subject([(OrganizationalUnit, "Unit")]), null);
-
-        Assert.IsFalse(OpenSslCommonNameRefusal.MatchedCommonNameHoldsANul(certificate));
+        Assert.AreEqual("SSL: no alternative certificate subject name matches target hostname 'www.example.com'", failure?.Message);
     }
 
     [TestMethod]
@@ -883,26 +848,28 @@ public sealed class ServerCertificateVerificationNameConstraintTests
     [TestMethod]
     [DataRow(true)]
     [DataRow(false)]
-    public void VerifyPeer_OpenSslBuildDotlessCnOnlyLeafUnderAConstrainedAnchor_Accepts(bool excluded)
+    public void VerifyPeer_OpenSslBuildDotlessCnOnlyLeafUnderAConstrainedAnchor_IsRefusedForHavingNoAlternativeName(bool excluded)
     {
         var constraints = excluded ? Constraints(excluded: Host) : Constraints(permitted: "example.com");
 
-        Assert.IsNull(Verify(constraints, Host, true, withNames: false, matchesSchannelBuild: false));
+        Assert.AreEqual(
+            $"SSL: no alternative certificate subject name matches target hostname '{Host}'",
+            Verify(constraints, Host, true, withNames: false, matchesSchannelBuild: false)?.Message);
     }
 
     [TestMethod]
     [OSCondition(ConditionMode.Exclude, OperatingSystems.OSX)] // The verify result is read from the platform's own chain statuses, pinned on the Windows and Linux chain engines.
-    public void VerifyPeer_OpenSslBuildDottedCnOnlyLeafInsideTheExcludedSubtree_IsExcludedSubtreeViolation()
+    public void VerifyPeer_OpenSslBuildDottedCnOnlyLeafInsideTheExcludedSubtree_IsRefusedForHavingNoAlternativeName()
     {
         var failure = Verify(Constraints(excluded: "example.com"), "www.example.com", true, withNames: false, matchesSchannelBuild: false);
 
         Assert.AreEqual(CurlExitCode.PeerFailedVerification, failure?.ExitCode);
-        Assert.AreEqual("SSL certificate OpenSSL verify result: excluded subtree violation (48)", failure?.Message);
+        Assert.AreEqual("SSL: no alternative certificate subject name matches target hostname 'www.example.com'", failure?.Message);
     }
 
     [TestMethod]
     [OSCondition(ConditionMode.Exclude, OperatingSystems.OSX)] // The partial chain is the platform engine's own status, pinned on the Windows and Linux chain engines.
-    public void VerifyChain_OpenSslBuildDotlessCnOnlyLeafUnderAnExcludingCapathAnchor_Accepts()
+    public void VerifyChain_OpenSslBuildDotlessCnOnlyLeafUnderAnExcludingCapathAnchor_IsRefusedForHavingNoAlternativeName()
     {
         using var root = CreateAuthority("CN=Capath Root", null, null);
         using var intermediate = CreateAuthority("CN=Capath Intermediate", root, Constraints(excluded: Host));
@@ -913,7 +880,7 @@ public sealed class ServerCertificateVerificationNameConstraintTests
 
         var verdict = verification.VerifyChain([leaf.RawData, intermediate.RawData], Host);
 
-        Assert.IsNull(verdict.ErrorMessage);
+        Assert.AreEqual($"SSL: no alternative certificate subject name matches target hostname '{Host}'", verdict.ErrorMessage);
     }
 
     // STD-191: the OpenSSL build reported "unable to get local issuer certificate (20)" for these.
