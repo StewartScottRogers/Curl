@@ -35,3 +35,4 @@ Measured: test1020 (changed) adds `-r -23 file://...` after `-r -9` on a file sh
 ## Log
 
 - 2026-12-16: Created.
+- 2026-12-16: Backlog -> Doing. Criteria at claim: b27065a7 d2f4473c 937bca7a 095c3e65 b1ad44ec.
