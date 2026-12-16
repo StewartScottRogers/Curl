@@ -34,3 +34,4 @@ Measured: test1671 (changed) serves `X-Latin1: abc\xE9`, `X-Utf8: abc\xC3\xA9`, 
 ## Log
 
 - 2026-12-16: Created.
+- 2026-12-16: Backlog -> Doing. Criteria at claim: 87ef195d 8dea676d 095c3e65 b1ad44ec.
