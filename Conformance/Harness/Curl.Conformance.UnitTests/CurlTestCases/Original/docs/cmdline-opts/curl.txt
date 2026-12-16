@@ -23,8 +23,7 @@ DESCRIPTION
 
 URL
 
-    The URL syntax is protocol-dependent.  You can find a detailed  description
-    in RFC 3986.
+    The URL syntax is protocol-dependent.
 
     If you provide a URL  without a leading "protocol://" scheme, curl  guesses
     what protocol you want. It then  defaults to HTTP but assumes others  based
@@ -195,11 +194,11 @@ PROTOCOLS
 
 	curl can do directory lookups for you, with or without TLS.
 
-    MQTT
+    MQTT(S)
 
-	curl supports MQTT version 3. Downloading over MQTT equals  subscribing
-	to a topic while uploading/posting  equals publishing on a topic.  MQTT
-	over TLS is not supported (yet).
+	curl  supports  MQTT(S)  version   3.  Downloading  over  MQTT   equals
+	subscribing to a topic while  uploading/posting equals publishing on  a
+	topic.
 
     POP3(S)
 
@@ -264,7 +263,7 @@ PROGRESS METER
 
 VERSION
 
-    This man page describes  curl 8.23.0. If you  use a later version,  chances
+    This man page describes  curl 8.24.0. If you  use a later version,  chances
     are this  man page  does  not fully  document  it. If  you use  an  earlier
     version, this document  tries to  include version  information about  which
     specific version that introduced changes.
@@ -525,14 +524,13 @@ ALL OPTIONS
 	    delimiter. Similarly, you  must escape the  double quote  character
 	    as \" so that it is not recognized as an escape character.
 
-	    If curl is built against  OpenSSL, and the engine pkcs11 or  pkcs11
-	    provider is available, then  a PKCS#11 URI  (RFC 7512) can be  used
-	    to specify  a certificate  located in  a PKCS#11  device. A  string
-	    beginning with  "pkcs11:" is  interpreted as  a PKCS#11  URI. If  a
-	    PKCS#11 URI  is  provided,  then  the --engine  option  is  set  as
-	    "pkcs11" if none was provided and the --cert-type option is  set as
-	    "ENG"  or  "PROV"  if  none  was  provided  (depending  on  OpenSSL
-	    version).
+	    If curl is built against  OpenSSL, and a pkcs11 provider or  engine
+	    is  available, then  a  PKCS#11  URI  can  be  used  to  specify  a
+	    certificate located in  a PKCS#11 device.  A string beginning  with
+	    "pkcs11:" is  interpreted as a  PKCS#11 URI.  If a  PKCS#11 URI  is
+	    provided, then the --engine option  is set as "pkcs11" if none  was
+	    provided and the --cert-type  option is set  as "ENG" or "PROV"  if
+	    none was provided (depending on OpenSSL version).
 
 	    If curl  is built  against GnuTLS,  a PKCS#11  URI can  be used  to
 	    specify a  certificate  located  in  a  PKCS#11  device.  A  string
@@ -730,10 +728,20 @@ ALL OPTIONS
 	    provided using  a dot  (.) as  decimal separator  -  not the  local
 	    version even if it might be using another separator.
 
-	    The connection phase  is considered  complete when  the DNS  lookup
-	    and  requested  TCP,   TLS  or   QUIC  handshakes   are  done.   If
-	    --connect-timeout is provided several times, the last set value  is
-	    used.
+	    The connection phase  is usually considered  complete when the  DNS
+	    lookup and requested TCP, TLS or QUIC handshakes are done.
+
+	    For several protocols,  this includes the  authentication, but  for
+	    HTTP  it  does   not.  HTTP  is  a   request  based  protocol   and
+	    authentication happens when  the transfer starts.  In FTP  however,
+	    the authentication  is  part  of the  connect  phase,  because  FTP
+	    authorization is part of the connection setup.
+
+	    WebSocket is  a hybrid,  using  HTTP requests  to establish  a  new
+	    connection that  then no  longer is  HTTP. Since  curl 8.24.0,  the
+	    HTTP request to  negotiate a  WebSocket connection is  part of  the
+	    connect phase  as well.  If --connect-timeout  is provided  several
+	    times, the last set value is used.
 
 	    Examples:
 	     curl --connect-timeout 20 https://example.com
@@ -950,11 +958,10 @@ ALL OPTIONS
 	    See also --cacert and --capath.
 
     --curves <list>
-	    (TLS) Set specific curves to  use during SSL session  establishment
-	    according to RFC 8422, 5.1. Multiple algorithms can be provided  by
-	    separating them with  ":" (e.g. "X25519:P-521").  The parameter  is
-	    available identically  in  the OpenSSL  "s_client"  and  "s_server"
-	    utilities.
+	    (TLS) Set specific curves to use during SSL session  establishment.
+	    Multiple algorithms can  be provided  by separating  them with  ":"
+	    (e.g. "X25519:P-521"). The  parameter is  available identically  in
+	    the OpenSSL "s_client" and "s_server" utilities.
 
 	    --curves allows  a OpenSSL  powered  curl to  make  SSL-connections
 	    with exactly  the  (EC) curve  requested  by the  client,  avoiding
@@ -1348,16 +1355,23 @@ ALL OPTIONS
 	    --proxy-ca-native, --proxy-cacert and --proxy-capath.
 
     -D, --dump-header <filename>
-	    (HTTP FTP) Write  the received  protocol headers  to the  specified
-	    file. If no headers  are received, the  use of this option  creates
-	    an empty file. Specify "-" as filename (a single minus) to  have it
-	    written to stdout.
+	    (HTTP FTP FILE IMAP POP3 SMTP) Write the received protocol  headers
+	    to the specified file. If no headers are received, the use  of this
+	    option creates an  empty file.  Specify "-" as  filename (a  single
+	    minus) to have it written to stdout.
 
 	    Starting in curl  8.10.0, specify  "%" (a single  percent sign)  as
 	    filename writes the output to stderr.
 
 	    When used  in FTP,  the FTP  server response  lines are  considered
 	    being "headers" and thus are saved there.
+
+	    For IMAP, POP3 and SMTP, the server responses to protocol  commands
+	    are also  considered  headers and  are  saved here.  This  includes
+	    listing-style responses to custom commands set with --request.
+
+	    When used  on a  FILE  URL, curl  outputs the  file size  and  last
+	    modification time.
 
 	    Starting in curl  8.11.0, using the  --create-dirs option can  also
 	    create missing  directory  components  for  the  path  provided  in
@@ -1372,7 +1386,7 @@ ALL OPTIONS
 	     curl --dump-header store.txt https://example.com
 	     curl --dump-header - https://example.com -o save
 
-	    See also --output.
+	    See also --output and --show-headers.
 
     --ech <config>
 	    (HTTPS) Specify how to do ECH (Encrypted Client Hello).
@@ -1623,8 +1637,7 @@ ALL OPTIONS
     -F, --form <name=content>
 	    (HTTP SMTP IMAP) For the HTTP protocol family, emulate a  filled-in
 	    form in  which a user  has pressed  the submit  button. This  makes
-	    curl  POST   data   using  the   Content-Type   multipart/form-data
-	    according to RFC 2388.
+	    curl POST data using the Content-Type multipart/form-data.
 
 	    For SMTP  and  IMAP  protocols,  this  composes  a  multipart  mail
 	    message to transmit.
@@ -1832,9 +1845,8 @@ ALL OPTIONS
 	    multicwd
 
 		Do a single CWD operation for each path part in the  given URL.
-		For deep hierarchies this means many commands. This is how  RFC
-		1738 says  it  should be  done. This  is  the default  but  the
-		slowest behavior.
+		For deep  hierarchies this  means many  commands. This  is  the
+		default but the slowest behavior.
 
 	    nocwd
 
@@ -2036,11 +2048,11 @@ ALL OPTIONS
 	    connection to be established is the one that is used.
 
 	    The range of  suggested useful  values is  limited. Happy  Eyeballs
-	    RFC 6555 says "It is RECOMMENDED that connection attempts be  paced
-	    150-250 ms apart  to balance human  factors against network  load."
-	    libcurl currently defaults to 200 ms. Firefox and Chrome  currently
-	    default to  300  ms.  If  --happy-eyeballs-timeout-ms  is  provided
-	    several times, the last set value is used.
+	    says "It is RECOMMENDED that  connection attempts be paced  150-250
+	    ms apart to  balance human factors  against network load."  libcurl
+	    currently defaults to 200 ms. Firefox and Chrome currently  default
+	    to 300  ms.  If  --happy-eyeballs-timeout-ms  is  provided  several
+	    times, the last set value is used.
 
 	    Example:
 	     curl --happy-eyeballs-timeout-ms 500 https://example.com
@@ -2234,6 +2246,9 @@ ALL OPTIONS
 	    to use  HTTPS. Each  HSTS cache  entry has  an individual  lifetime
 	    after which the upgrade is no longer performed.
 
+	    This also applies  to "ipfs://"  and "ipns://"  transfers when  the
+	    IPFS gateway is an "http://" URL.
+
 	    Specify a ""  filename (zero  length) to  avoid loading/saving  and
 	    make curl handle HSTS in memory.
 
@@ -2388,8 +2403,8 @@ ALL OPTIONS
 
     --httpsig-algo <algorithm>
 	    (HTTP) **WARNING**:  this option  is experimental.  Do not  use  in
-	    production.  Sign  outgoing  HTTP  requests  using  RFC  9421  HTTP
-	    Message Signatures.
+	    production.  Sign  outgoing  HTTP   requests  using  HTTP   Message
+	    Signatures.
 
 	    This option  specifies which  signing algorithm  to use.  Supported
 	    values are ed25519  and hmac-sha256. If  not specified, ed25519  is
@@ -2418,9 +2433,9 @@ ALL OPTIONS
     --httpsig-headers <components>
 	    (HTTP) **WARNING**:  this option  is experimental.  Do not  use  in
 	    production. Space-separated list  of components to  include in  the
-	    RFC 9421 HTTP  Message Signature. Derived  components are given  as
-	    bare  names:  "method",  "authority",  "path",  and  "query".  HTTP
-	    header  fields  are  given  with  a  trailing  colon,  for  example
+	    HTTP Message  Signature.  Derived  components  are  given  as  bare
+	    names: "method",  "authority",  "path", and  "query".  HTTP  header
+	    fields   are   given   with   a   trailing   colon,   for   example
 	    "content-type:" and "content-digest:".
 
 	    If not specified, the default set is "method authority path"  (plus
@@ -2456,9 +2471,9 @@ ALL OPTIONS
 
     --httpsig-key <key/file>
 	    (HTTP) **WARNING**:  this option  is experimental.  Do not  use  in
-	    production. The key to  use for RFC  9421 HTTP Message  Signatures.
-	    Provide it as-is, or  as "@filename". If  the argument starts  with
-	    an "@", the rest is treated as a file name for the key.
+	    production. The key to use for HTTP Message Signatures. Provide  it
+	    as-is, or as "@filename". If  the argument starts with an "@",  the
+	    rest is treated as a file name for the key.
 
 	    The key is formatted as a series of hexadecimal digits in  a single
 	    line. For  ed25519,  this  is  the 32-byte  private  seed  (64  hex
@@ -2490,10 +2505,10 @@ ALL OPTIONS
     --httpsig-keyid <id>
 	    (HTTP) **WARNING**:  this option  is experimental.  Do not  use  in
 	    production. The key identifier to include in the  "Signature-Input"
-	    header when  using RFC  9421 HTTP  Message Signatures.  This  value
-	    appears as the "keyid" parameter  and allows the server to look  up
-	    the  correct  verification  key.  If  --httpsig-keyid  is  provided
-	    several times, the last set value is used.
+	    header when using  HTTP Message Signatures.  This value appears  as
+	    the "keyid" parameter and allows the server to look up  the correct
+	    verification key.  If --httpsig-keyid  is provided  several  times,
+	    the last set value is used.
 
 	    Example:
 	     curl --httpsig-algo ed25519 --httpsig-key key.hex \
@@ -2758,14 +2773,13 @@ ALL OPTIONS
 	    tries  the   following   candidates  in   order:   "~/.ssh/id_rsa",
 	    "~/.ssh/id_dsa", "./id_rsa", "./id_dsa".
 
-	    If curl is built against OpenSSL library, and the engine  pkcs11 or
-	    pkcs11 provider is available, then a PKCS#11 URI (RFC 7512)  can be
-	    used to  specify  a private  key located  in  a PKCS#11  device.  A
-	    string beginning with  "pkcs11:" is interpreted  as a PKCS#11  URI.
-	    If a PKCS#11 URI  is provided, then the  --engine option is set  as
-	    "pkcs11" if none was provided  and the --key-type option is set  as
-	    "ENG"  or  "PROV"  if  none  was  provided  (depending  on  OpenSSL
-	    version).
+	    If curl is built  against OpenSSL library,  and a pkcs11 engine  or
+	    provider is available, then a PKCS#11 URI can be used to  specify a
+	    private key located in  a PKCS#11 device.  A string beginning  with
+	    "pkcs11:" is  interpreted as a  PKCS#11 URI.  If a  PKCS#11 URI  is
+	    provided, then the --engine option  is set as "pkcs11" if none  was
+	    provided and the  --key-type option is  set as  "ENG" or "PROV"  if
+	    none was provided (depending on OpenSSL version).
 
 	    If curl is built against  Schannel then this option is ignored  for
 	    TLS protocols (HTTPS,  etc). That backend  expects the private  key
@@ -2994,10 +3008,13 @@ ALL OPTIONS
 	    server authentication.
 
 	    You can  use login  options to  specify protocol  specific  options
-	    that may be used during authentication. At present only IMAP,  POP3
-	    and SMTP support  login options. For  more information about  login
-	    options  please  see  RFC  2384,  RFC  5092  and  the   IETF  draft
-	    https://datatracker.ietf.org/doc/html/draft-earhart-url-smtp-00
+	    that may  be used  during authentication.  At present,  only  IMAP,
+	    POP3, SMTP and LDAP support login options.
+
+	    With the GSS-API backend,  curl does not  select GSSAPI by  default
+	    for SASL authentication when a non-empty password is supplied  with
+	    a  domain-qualified  username.  Specify  "AUTH=GSSAPI"  to  request
+	    GSSAPI explicitly.
 
 	    Since 8.2.0,  IMAP supports  the login  option "AUTH=+LOGIN".  With
 	    this option, curl uses  the plain (not  SASL) "LOGIN IMAP"  command
@@ -3041,7 +3058,7 @@ ALL OPTIONS
 
 	    When  performing  an  address  verification  (VRFY  command),   the
 	    recipient should  be  specified as  the  username or  username  and
-	    domain (as per Section 3.5 of RFC 5321).
+	    domain.
 
 	    When  performing  a  mailing   list  expand  (EXPN  command),   the
 	    recipient should be specified using the mailing list name, such  as
@@ -3448,7 +3465,11 @@ ALL OPTIONS
 	    See also --proxy.
 
     --ntlm
-	    (HTTP) Use NTLM authentication. The NTLM authentication method  was
+	    (HTTP) NTLM  authentication support  was  removed in  8.24.0.  This
+	    option is  no longer  supported and  causes curl  to  fail with  an
+	    unsupported-feature error.
+
+	    Use  NTLM  authentication.  The  NTLM  authentication  method   was
 	    designed by  Microsoft and  is used  by IIS  web servers.  It is  a
 	    proprietary  protocol,  reverse-engineered  by  clever  people  and
 	    implemented in curl based on  their efforts. This kind of  behavior
@@ -3482,11 +3503,8 @@ ALL OPTIONS
 	    (IMAP LDAP POP3 SMTP HTTP)  Specify the Bearer Token for OAUTH  2.0
 	    server authentication.  The Bearer  Token  is used  in  conjunction
 	    with the username which  can be specified as  part of the --url  or
-	    --user options.
-
-	    The Bearer Token and username are formatted according to RFC  6750.
-	    If --oauth2-bearer is  provided several times,  the last set  value
-	    is used.
+	    --user options. If --oauth2-bearer  is provided several times,  the
+	    last set value is used.
 
 	    Example:
 	     curl --oauth2-bearer "mF_9.B5f-4.1JqM" https://example.com
@@ -3629,6 +3647,12 @@ ALL OPTIONS
 	    The  maximum   amount  of   concurrent   transfers  is   set   with
 	    --parallel-max and it defaults to 50.
 
+	    When  one  or   more  parallel  transfers   fail,  curl   continues
+	    performing the remaining  transfers (unless  --fail-early is  used)
+	    and exits with the  error code of  the first failed transfer.  This
+	    differs from serial  transfers, where the  exit code is  determined
+	    by the last transfer unless --fail-early is used.
+
 	    This option is global  and does not need  to be specified for  each
 	    use of --next.  Providing --parallel  multiple times  has no  extra
 	    effect. Disable it again with --no-parallel.
@@ -3637,8 +3661,8 @@ ALL OPTIONS
 	     curl --parallel https://example.com -o file1 https://example.com \
 		  -o file2
 
-	    Added in  7.66.0. See  also --next,  --verbose, --parallel-max  and
-	    --parallel-immediate.
+	    Added  in  7.66.0.  See  also  --next,  --verbose,  --parallel-max,
+	    --parallel-immediate and --fail-early.
 
     --parallel-immediate
 	    When doing  parallel  transfers,  this  option  instructs  curl  to
@@ -3754,47 +3778,44 @@ ALL OPTIONS
 	    See also --hostpubsha256.
 
     --post301
-	    (HTTP) Respect  RFC 7231/6.4.2  and do  not convert  POST  requests
-	    into GET  requests  when  following a  301  redirect.  The  non-RFC
-	    behavior  is  ubiquitous  in  web   browsers,  so  curl  does   the
-	    conversion  by  default  to  maintain  consistency.  A  server  may
-	    require a  POST to remain  a POST  after such  a redirection.  This
-	    option  is  meaningful  only   when  using  --location.   Providing
-	    --post301 multiple  times has  no extra  effect. Disable  it  again
-	    with --no-post301.
+	    (HTTP)  Do  not  convert  POST  requests  into  GET  requests  when
+	    following a  301  redirect.  This behavior  is  ubiquitous  in  web
+	    browsers, so curl  does the conversion  to maintain consistency.  A
+	    server  may  require  a  POST  to  remain  a  POST  after   such  a
+	    redirection. This option is meaningful only when using  --location.
+	    Providing --post301 multiple times has no extra effect. Disable  it
+	    again with --no-post301.
 
 	    Example:
 	     curl --post301 --location -d "data" https://example.com
 
-	    See also --post302, --post303 and --location.
+	    See also --post302, --post303, --location and --follow.
 
     --post302
-	    (HTTP) Respect  RFC 7231/6.4.3  and do  not convert  POST  requests
-	    into GET  requests  when  following a  302  redirect.  The  non-RFC
-	    behavior  is  ubiquitous  in  web   browsers,  so  curl  does   the
-	    conversion  by  default  to  maintain  consistency.  A  server  may
-	    require a  POST to remain  a POST  after such  a redirection.  This
-	    option  is  meaningful  only   when  using  --location.   Providing
-	    --post302 multiple  times has  no extra  effect. Disable  it  again
-	    with --no-post302.
+	    (HTTP)  Do  not  convert  POST  requests  into  GET  requests  when
+	    following a  302  redirect.  This behavior  is  ubiquitous  in  web
+	    browsers, so  curl  does  the conversion  by  default  to  maintain
+	    consistency. A server  may require a  POST to  remain a POST  after
+	    such a  redirection.  This option  is  meaningful only  when  using
+	    --location.  Providing  --post302  multiple  times  has  no   extra
+	    effect. Disable it again with --no-post302.
 
 	    Example:
 	     curl --post302 --location -d "data" https://example.com
 
-	    See also --post301, --post303 and --location.
+	    See also --post301, --post303, --location and --follow.
 
     --post303
-	    (HTTP) Violate  RFC 7231/6.4.4  and do  not convert  POST  requests
-	    into GET  requests  when  following  303  redirect.  A  server  may
-	    require a  POST to  remain a  POST after  a  303 redirection.  This
-	    option  is  meaningful  only   when  using  --location.   Providing
-	    --post303 multiple  times has  no extra  effect. Disable  it  again
-	    with --no-post303.
+	    (HTTP)  Do  not  convert  POST  requests  into  GET  requests  when
+	    following 303 redirect.  A server may  require a  POST to remain  a
+	    POST after a 303 redirection.  This option is meaningful only  when
+	    using --location. Providing --post303  multiple times has no  extra
+	    effect. Disable it again with --no-post303.
 
 	    Example:
 	     curl --post303 --location -d "data" https://example.com
 
-	    See also --post302, --post301 and --location.
+	    See also --post302, --post301, --location and --follow.
 
     --preproxy <[protocol://]host[:port]>
 	    Use the  specified SOCKS  proxy  before connecting  to an  HTTP  or
@@ -3873,12 +3894,8 @@ ALL OPTIONS
 	    Unknown and  disabled  protocols  produce a  warning.  This  allows
 	    scripts to  safely  rely  on  being  able  to  disable  potentially
 	    dangerous  protocols,  without  relying   upon  support  for   that
-	    protocol being built into curl to avoid an error.
-
-	    This option can be  used multiple times,  in which case the  effect
-	    is the same  as concatenating  the protocols into  one instance  of
-	    the option.  If --proto  is provided  several times,  the last  set
-	    value is used.
+	    protocol being built  into curl to  avoid an  error. If --proto  is
+	    provided several times, the last set value is used.
 
 	    Example:
 	     curl --proto =http,https,sftp https://example.com
@@ -3944,7 +3961,8 @@ ALL OPTIONS
 	    error.
 
 	    If the port  number is  not specified  in the proxy  string, it  is
-	    assumed to be 1080.
+	    assumed to  be  443  for  HTTPS  proxies and  1080  for  all  other
+	    proxies.
 
 	    This option overrides existing  environment variables that set  the
 	    proxy to use. If there is an environment variable setting  a proxy,
@@ -4277,6 +4295,10 @@ ALL OPTIONS
 	    See also --proxy-anyauth, --proxy-basic and --proxy-service-name.
 
     --proxy-ntlm
+	    NTLM authentication support was removed  in 8.24.0. This option  is
+	    no  longer   supported   and   causes  curl   to   fail   with   an
+	    unsupported-feature error.
+
 	    Use HTTP  NTLM authentication  when  communicating with  the  given
 	    proxy. Use --ntlm for enabling  NTLM with a remote host.  Providing
 	    --proxy-ntlm multiple times has no  extra effect. Disable it  again
@@ -4398,8 +4420,8 @@ ALL OPTIONS
 	    Deprecated option. This has no functionality since 8.22.0.
 
 	    Set TLS authentication  type with HTTPS  proxy. The only  supported
-	    option is "SRP", for TLS-SRP (RFC 5054). This option works  only if
-	    the underlying libcurl is built with TLS-SRP support.
+	    option is  "SRP",  for  TLS-SRP.  This option  works  only  if  the
+	    underlying libcurl is built with TLS-SRP support.
 
 	    Equivalent to --tlsauthtype  but used  in HTTPS  proxy context.  If
 	    --proxy-tlsauthtype is provided several  times, the last set  value
@@ -4461,10 +4483,10 @@ ALL OPTIONS
     -U, --proxy-user <user:password>
 	    Specify the username and password to use for proxy authentication.
 
-	    If you  use  a  Windows  SSPI-enabled curl  binary  and  do  either
-	    Negotiate or NTLM authentication then  you can tell curl to  select
-	    the username and  password from  your environment  by specifying  a
-	    single colon with this option: "-U :".
+	    If you  use a  Windows SSPI-enabled  curl binary  and do  Negotiate
+	    authentication then you can  tell curl to  select the username  and
+	    password from your  environment by specifying  a single colon  with
+	    this option: "-U :".
 
 	    On systems where  it works,  curl hides the  given option  argument
 	    from process listings.  This is not  enough to protect  credentials
@@ -4544,9 +4566,8 @@ ALL OPTIONS
 	    Otherwise, if the server returns  failure for one of the  commands,
 	    the entire operation is aborted.
 
-	    You must  send  syntactically  correct  FTP  commands  as  RFC  959
-	    defines to  FTP servers, or  one of  the commands  listed below  to
-	    SFTP servers.
+	    You must send  syntactically correct FTP  commands to FTP  servers,
+	    or one of the commands listed below to SFTP servers.
 
 	    SFTP is a  binary protocol.  Unlike for FTP,  curl interprets  SFTP
 	    quote commands itself before sending them to the server.  Filenames
@@ -4718,19 +4739,18 @@ ALL OPTIONS
 	    maintain the  requested  rate.  This  option  has  no  effect  when
 	    --parallel is used.
 
-	    The request rate is provided as "N/U" where N is an  integer number
-	    and U  is  a  time unit.  Supported  units are  's'  (second),  'm'
-	    (minute), 'h' (hour)  and 'd'  /(day, as  in a 24  hour unit).  The
-	    default time unit, if no  "/U" is provided, is number of  transfers
-	    per hour.
+	    The request  rate  is  provided as  "N/U"  where N  is  a  positive
+	    integer and U  is a time  unit. Supported  units are 's'  (second),
+	    'm' (minute),  'h'  (hour)  and  'd' (day,  24  hours).  Without  a
+	    provided time unit, the rate is in transfers per hour.
 
 	    If curl is told to allow 10 requests per minute, it does  not start
 	    the next request until  6 seconds have  elapsed since the  previous
 	    transfer was started.
 
-	    This  function  uses   millisecond  resolution.   If  the   allowed
-	    frequency is  set  more  than  1000 per  second,  it  instead  runs
-	    unrestricted.
+	    This option uses millisecond resolution.  Since curl 8.5.0, a  rate
+	    above 1000 transfers per second  causes curl to exit with an  error
+	    before starting a transfer.
 
 	    When retrying transfers, enabled  with --retry, the separate  retry
 	    delay logic is used and not this setting.
@@ -4943,6 +4963,9 @@ ALL OPTIONS
 
 		Specifies a custom IMAP command to use instead of LIST.
 
+		For listing-style  responses,  the server  response  lines  are
+		written as protocol headers. Use --dump-header to save them.
+
 	    SMTP
 
 		Specifies a  custom SMTP  command  to use  instead of  HELP  or
@@ -4982,6 +5005,10 @@ ALL OPTIONS
 	    specific protocol the host is  used for. It means you need  several
 	    entries if  you want to  provide addresses  for the  same host  but
 	    different ports.
+
+	    The specified hostname  should be  provided in  its ASCII  version,
+	    not  using IDN  (the  Unicode  versions).  IDN  names  need  to  be
+	    converted to punycode first.
 
 	    By specifying "*"  as host you  can tell curl  to resolve any  host
 	    and specific  port  pair  to the  specified  address.  Wildcard  is
@@ -5036,8 +5063,16 @@ ALL OPTIONS
 	    present to know  when to issue  the next  retry (added in  7.66.0).
 	    That means  the server  can  override the  retry delay.  To  handle
 	    server retry delays that may  be longer than expected, you can  use
-	    --retry-max-time to  limit  the total  retry  time. If  --retry  is
-	    provided several times, the last set value is used.
+	    --retry-max-time to limit the total retry time.
+
+	    Before retrying, curl  removes data that  the failed attempt  wrote
+	    to an output file set with --output or --remote-name. It  cannot do
+	    that for data written to stdout,  a pipe or a shell redirect, so  a
+	    retry after a  partially received  transfer, such as  a timeout  in
+	    the middle of the body, may produce duplicate data there.  Write to
+	    an output  file  instead,  or  avoid --retry  when  the  output  is
+	    redirected. If  --retry is  provided several  times, the  last  set
+	    value is used.
 
 	    Example:
 	     curl --retry 7 https://example.com
@@ -5204,7 +5239,7 @@ ALL OPTIONS
 	    See also --no-progress-meter.
 
     -i, --show-headers
-	    (HTTP FTP)  Show  response headers  in  the output.  HTTP  response
+	    (HTTP FTP FILE) Show response headers in the output. HTTP  response
 	    headers can include things like  server name, cookies, date of  the
 	    document, HTTP  version  and  more. With  non-HTTP  protocols,  the
 	    "headers" are other server communication.
@@ -5219,6 +5254,9 @@ ALL OPTIONS
 	    of terminal  escape  codes  with  --no-styled-output.  (This  means
 	    using the --styled-output option with  a "--no-" prefix to  disable
 	    it.)
+
+	    When used  on a  FILE URL,  curl includes  the file  size and  last
+	    modification time.
 
 	    To view the request headers, consider the --verbose option.
 
@@ -5237,7 +5275,7 @@ ALL OPTIONS
 
     --sigalgs <list>
 	    (TLS) Set specific signature algorithms  to use during SSL  session
-	    establishment according to RFC 5246, 7.4.1.4.1.
+	    establishment.
 
 	    An algorithm  can  use either  a  signature algorithm  and  a  hash
 	    algorithm pair separated  by a  "+" (e.g.  "ECDSA+SHA224"), or  its
@@ -5406,13 +5444,12 @@ ALL OPTIONS
 	    See also --socks5.
 
     --socks5-gssapi-nec
-	    (GSS/kerberos) As  part of  the  GSS-API negotiation  a  protection
-	    mode is negotiated. RFC 1961  says in section 4.3/4.4 it should  be
-	    protected, but  the  NEC  reference implementation  does  not.  The
-	    option --socks5-gssapi-nec allows the  unprotected exchange of  the
-	    protection   mode   negotiation.   Providing    --socks5-gssapi-nec
-	    multiple  times  has  no  extra  effect.  Disable  it  again   with
-	    --no-socks5-gssapi-nec.
+	    (GSS/kerberos) During  GSS-API negotiation,  a protection  mode  is
+	    negotiated.  It  should  be   protected,  but  the  NEC   reference
+	    implementation does not. The option --socks5-gssapi-nec allows  the
+	    unprotected exchange of the protection mode negotiation.  Providing
+	    --socks5-gssapi-nec multiple times has no extra effect. Disable  it
+	    again with --no-socks5-gssapi-nec.
 
 	    Example:
 	     curl --socks5-gssapi-nec --socks5 hostname:4096 \
@@ -5644,9 +5681,8 @@ ALL OPTIONS
 
     -2, --sslv2
 	    (SSL) This option previously  asked curl to  use SSLv2, but is  now
-	    ignored (added  in 7.77.0).  SSLv2  is widely  considered  insecure
-	    (see RFC  6176).  Providing --sslv2  multiple  times has  no  extra
-	    effect.
+	    ignored (added  in 7.77.0).  SSLv2 is  widely considered  insecure.
+	    Providing --sslv2 multiple times has no extra effect.
 
 	    Example:
 	     curl --sslv2 https://example.com
@@ -5658,9 +5694,8 @@ ALL OPTIONS
 
     -3, --sslv3
 	    (SSL) This option previously  asked curl to  use SSLv3, but is  now
-	    ignored (added  in 7.77.0).  SSLv3  is widely  considered  insecure
-	    (see RFC  7568).  Providing --sslv3  multiple  times has  no  extra
-	    effect.
+	    ignored (added  in 7.77.0).  SSLv3 is  widely considered  insecure.
+	    Providing --sslv3 multiple times has no extra effect.
 
 	    Example:
 	     curl --sslv3 https://example.com
@@ -5716,11 +5751,11 @@ ALL OPTIONS
 	    See also --dump-header, --show-headers and --proxytunnel.
 
     --tcp-fastopen
-	    Enable use of  TCP Fast  Open (RFC 7413).  TCP Fast Open  is a  TCP
-	    extension that allows data to  be sent earlier over the  connection
-	    (before the  final handshake  ACK) if  the client  and server  have
-	    been connected previously. Providing --tcp-fastopen multiple  times
-	    has no extra effect. Disable it again with --no-tcp-fastopen.
+	    Enable use of  TCP Fast  Open. It  is a TCP  extension that  allows
+	    data to  be sent  earlier  over the  connection (before  the  final
+	    handshake ACK)  if  the  client  and  server  have  been  connected
+	    previously. Providing --tcp-fastopen  multiple times  has no  extra
+	    effect. Disable it again with --no-tcp-fastopen.
 
 	    Example:
 	     curl --tcp-fastopen https://example.com
@@ -5798,17 +5833,15 @@ ALL OPTIONS
 	    See also --tftp-blksize.
 
     -z, --time-cond <time>
-	    (HTTP FTP) Request  a file that  has been  modified later than  the
-	    given time  and date, or  one that  has been  modified before  that
-	    time. The date expression  can be all sorts  of date strings or  if
-	    it does not match  any internal ones, it  is treated as a  filename
-	    and curl tries to get the modification date (mtime) from  that file
-	    instead. See  the  curl_getdate(3)  man page  for  date  expression
+	    (HTTP FTP  FILE) Request  a  file based  on its  last  modification
+	    time. If  curl  cannot parse  the date  expression  as a  date,  it
+	    treats it as a filename  and tries to use that file's  modification
+	    time (mtime). See the curl_getdate(3) man page for date  expression
 	    details.
 
-	    Start the date expression with a dash (-) to make it request  for a
-	    document that  is older  than  the given  date/time, default  is  a
-	    document that is newer than the specified date/time.
+	    By default, curl requests a  document modified after the  specified
+	    time. Start  the  date expression  with a  dash  (-) to  request  a
+	    document last modified at or before that time.
 
 	    If provided a non-existing file, curl outputs a warning about  that
 	    fact and proceeds to do  the transfer without a time condition.  If
@@ -5921,10 +5954,10 @@ ALL OPTIONS
 	    (TLS) Deprecated option. This has no functionality since 8.22.0.
 
 	    Set TLS authentication type.  Currently, the only supported  option
-	    is "SRP", for  TLS-SRP (RFC 5054).  If --tlsuser and  --tlspassword
-	    are specified but --tlsauthtype is  not, then this option  defaults
-	    to "SRP".  This option  works  only if  the underlying  libcurl  is
-	    built with TLS-SRP support, which  requires OpenSSL or GnuTLS  with
+	    is  "SRP",  for  TLS-SRP.   If  --tlsuser  and  --tlspassword   are
+	    specified but --tlsauthtype  is not, then  this option defaults  to
+	    "SRP". This option works  only if the  underlying libcurl is  built
+	    with  TLS-SRP  support,  which  requires  OpenSSL  or  GnuTLS  with
 	    TLS-SRP support. If  --tlsauthtype is provided  several times,  the
 	    last set value is used.
 
@@ -6161,11 +6194,12 @@ ALL OPTIONS
     -T, --upload-file <file>
 	    Upload the specified local file to the remote URL.
 
-	    If there is  no file part  in the specified  URL, curl appends  the
-	    local file name to the end of the URL before the  operation starts.
-	    You must use a trailing slash ("/") on the last directory  to prove
-	    to curl that  there is no  filename or curl  thinks that your  last
-	    directory name is the remote filename to use.
+	    If there is no file part and no query string in the  specified URL,
+	    curl appends the local  filename to the end  of the URL before  the
+	    operation starts. You must use  a trailing slash ("/") on the  last
+	    directory to  prove  to curl  that there  is  no filename  or  curl
+	    thinks that  your last  directory name  is the  remote filename  to
+	    use.
 
 	    When putting  the  local  filename at  the  end of  the  URL,  curl
 	    ignores what is on  the left side of  any slash ("/") or  backslash
@@ -6199,7 +6233,7 @@ ALL OPTIONS
 		  https://upload.example/ -o 'response-#<num>'
 
 	    When uploading  to  an  SMTP  server  (aka  "sending  email"):  the
-	    uploaded data  is  assumed to  be RFC  5322  formatted. It  has  to
+	    uploaded data  is  assumed to  be  properly formatted.  It  has  to
 	    feature the  necessary  set  of headers  and  mail  body  formatted
 	    correctly by  the user as  curl does  not transcode  nor encode  it
 	    further in any way. --upload-file is associated with a single  URL.
@@ -6328,18 +6362,16 @@ ALL OPTIONS
 	    server to successfully  obtain a  Kerberos Ticket. If  you do  not,
 	    then the initial authentication handshake may fail.
 
-	    When using NTLM, the username can be specified without the  domain,
-	    if there is a single domain and forest in your setup for example.
-
 	    To specify the domain name use either Down-Level Logon Name  or UPN
 	    (User  Principal  Name)  formats.  For  example,  EXAMPLE\user  and
 	    user@example.com respectively.
 
 	    If you use a Windows SSPI-enabled curl binary and perform  Kerberos
-	    V5, Negotiate,  NTLM or  Digest authentication  then you  can  tell
-	    curl to select the username  and password from your environment  by
-	    specifying a single colon  with this option:  "-u :". If --user  is
-	    provided several times, the last set value is used.
+	    V5, Negotiate,  Digest authentication  then you  can tell  curl  to
+	    select  the  username  and   password  from  your  environment   by
+	    specifying a single colon with  this option: "-u :". Also known  as
+	    ambient user. If  --user is  provided several times,  the last  set
+	    value is used.
 
 	    Example:
 	     curl -u user:secret https://example.com
@@ -6357,7 +6389,7 @@ ALL OPTIONS
 	    you can set it to a single space (" ").
 
 	    By  default,   curl   uses  curl/VERSION,   such   as   User-Agent:
-	    curl/8.23.0. If --user-agent  is provided several  times, the  last
+	    curl/8.24.0. If --user-agent  is provided several  times, the  last
 	    set value is used.
 
 	    Example:
@@ -6407,6 +6439,12 @@ ALL OPTIONS
 	    Given a byte  range that has  no data results  in an empty  string.
 	    Asking for a range that is  larger than the content makes curl  use
 	    the piece of the data that exists.
+
+	    When reading a bounded range  from stdin, the next --variable  that
+	    reads from stdin starts at the byte after that range.
+
+	    For an environment  variable, --variable  "%name[0-9]" imports  its
+	    first ten bytes.
 
 	    To assign  a variable  using contents  from another  variable,  use
 	    --expand-variable. Like for example assigning a new variable  using
@@ -6658,7 +6696,8 @@ ALL OPTIONS
 
 	    NTLM
 
-		NTLM authentication is supported.
+		NTLM authentication  is  supported. This  feature  was  removed
+		from curl in 8.23.0.
 
 	    NTLM_WB
 
@@ -6897,11 +6936,11 @@ ALL OPTIONS
 	    output{filename}
 
 		From this point on,  the --write-out output  is written to  the
-		filename specified  in braces.  The  filename can  be  prefixed
-		with ">>" to append  to the file.  Unlike other variables,  the
-		variable  name  "output"   is  not  in   braces.  For   example
-		"%output{>>stats.txt}". Refer  to --write-out  remarks.  (Added
-		in 8.3.0)
+		filename specified  in  braces.  Each use  truncates  the  file
+		unless the filename  is prefixed  with ">>"  to append.  Unlike
+		other variables, the variable name  "output" is not in  braces.
+		For  example  "%output{>>stats.txt}".   Refer  to   --write-out
+		remarks. (Added in 8.3.0)
 
 	    proxy_ssl_verify_result
 
@@ -7528,8 +7567,10 @@ ENVIRONMENT
 	If curl  was  built  with  HTTP/3  support,  setting  this  environment
 	variable  to a  local  directory  makes  curl  produce  qlogs  in  that
 	directory, using file names named  after the destination connection  id
-	(in hex). Do note that these files can become rather large.  Works with
-	the ngtcp2 and quiche QUIC backends.
+	(in hex). Do note that these files can become rather large.  The ngtcp2
+	backend supports  qlogs  on Windows  and  other platforms.  The  quiche
+	backend supports them only on  non-Windows builds with library  support
+	for writing them to files.
 
     SHELL
 

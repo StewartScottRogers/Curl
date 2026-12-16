@@ -1,4 +1,5 @@
 imap: IMAP protocol
+ -D, --dump-header <filename>     Write the received headers to <filename>
  -F, --form <name=content>        Specify multipart MIME data
      --form-escape                Escape form fields using backslash
      --form-string <name=string>  Specify multipart MIME data
