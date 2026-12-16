@@ -166,9 +166,12 @@ exit /b 0
 REM  Sets SANDBOX_PATH to this PATH with sbx on it and docker off it. With docker on
 REM  PATH, sbx builds the kit in Docker Desktop and fails when that is not running;
 REM  without it, sbx builds the kit in a sandbox of its own, sbx-kit-builder.
+REM  No entry keeps a trailing backslash: hrdrSandboxedClaudeNative.cmd passes the
+REM  PATH to herdr as an argument, and Windows PowerShell quotes it as "PATH=...\bin\", where the
+REM  final \" escapes the closing quote and splits the arguments after it.
 :make_sandbox_path
 set "SANDBOX_PATH=%PATH%"
-for /f "usebackq delims=" %%P in (`powershell -NoProfile -Command "(@(Split-Path $env:SBX) + @($env:PATH -split ';' | Where-Object { $_ -and -not (Test-Path -LiteralPath ($_.TrimEnd('\') + '\docker.exe') -ErrorAction SilentlyContinue) })) -join ';'"`) do set "SANDBOX_PATH=%%P"
+for /f "usebackq delims=" %%P in (`powershell -NoProfile -Command "(@(Split-Path $env:SBX) + @($env:PATH -split ';' | ForEach-Object { $_.TrimEnd('\') } | Where-Object { $_ -and -not (Test-Path -LiteralPath ($_ + '\docker.exe') -ErrorAction SilentlyContinue) })) -join ';'"`) do set "SANDBOX_PATH=%%P"
 exit /b 0
 
 REM  Sets SBX to sbx on PATH, else to its default install location (a fresh winget
