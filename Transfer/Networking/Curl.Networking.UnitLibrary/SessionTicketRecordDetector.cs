@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using Curl.Protocol.Abstractions;
 
 namespace Curl.Networking;
@@ -236,7 +237,7 @@ internal sealed class SessionTicketRecordDetector
         if (_headerBytesRead == RecordHeaderLength)
         {
             _headerBytesRead = 0;
-            _bodyBytesLeft = (_header[3] << 8) | _header[4];
+            _bodyBytesLeft = BinaryPrimitives.ReadUInt16BigEndian(_header.AsSpan(3));
             _inAlertRecord = _watchesAlertRecordsOnly && _handshakeComplete && _header[0] == AlertRecordType;
             QueueRecordIfAfterHandshake(_bodyBytesLeft);
         }

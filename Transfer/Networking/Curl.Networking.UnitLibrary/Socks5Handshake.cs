@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using System.Globalization;
 using System.Net;
 using System.Net.Sockets;
@@ -293,7 +294,7 @@ internal static class Socks5Handshake
         SocksProxyTunnel.Trace(trace, destination.ResolvedRemotely
             ? string.Create(CultureInfo.InvariantCulture, $"SOCKS5 connect to {host}:{port} (remotely resolved)")
             : string.Create(CultureInfo.InvariantCulture, $"SOCKS5 connect to {PrintableAddress(address)}:{port} (locally resolved)"));
-        byte[] request = [5, 1, 0, .. address, (byte)(port >> 8), (byte)port];
+        byte[] request = [5, 1, 0, .. address, .. PortBytes(port)];
         await SocksProxyTunnel.SendAsync(connection, request, CurlProxyCode.SendConnect, "Failed to send SOCKS5 connect request.", cancellationToken).ConfigureAwait(false);
         SocksProxyTunnel.Trace(trace, "adjust pollset in (15)");
         var result = await ReadConnectReplyAsync(connection, host, cancellationToken).ConfigureAwait(false);
@@ -338,7 +339,7 @@ internal static class Socks5Handshake
 
         SocksProxyTunnel.Trace(trace, string.Create(CultureInfo.InvariantCulture, $"SOCKS5 UDP ASSOCIATE granted, relay {relay}"));
         var port = destination.Port;
-        return (new Socks5UdpAssociation([0, 0, 0, .. address, (byte)(port >> 8), (byte)port], relay), null);
+        return (new Socks5UdpAssociation([0, 0, 0, .. address, .. PortBytes(port)], relay), null);
     }
 
     // The reply to UDP ASSOCIATE, checked as a CONNECT reply is: the relay its bound address and port name, or the failure.
@@ -365,13 +366,20 @@ internal static class Socks5Handshake
     }
 
     // The relay a UDP ASSOCIATE reply names: its IPv4 or IPv6 address, or its host name resolved; then the two-byte port.
+    private static byte[] PortBytes(int port)
+    {
+        var portBytes = new byte[2];
+        BinaryPrimitives.WriteUInt16BigEndian(portBytes, (ushort)port);
+        return portBytes;
+    }
+
     private static async ValueTask<(IPEndPoint? Relay, ConnectResult? Failure)> RelayOfAsync(
         byte[] header,
         byte[] rest,
         Func<string, int, CancellationToken, ValueTask<DnsResolution>> resolve,
         CancellationToken cancellationToken)
     {
-        var port = (rest[^2] << 8) | rest[^1];
+        var port = BinaryPrimitives.ReadUInt16BigEndian(rest.AsSpan(rest.Length - 2));
         if (header[3] != 3)
         {
             return (new IPEndPoint(new IPAddress([header[4], .. rest.AsSpan(0, rest.Length - 2)]), port), null);
