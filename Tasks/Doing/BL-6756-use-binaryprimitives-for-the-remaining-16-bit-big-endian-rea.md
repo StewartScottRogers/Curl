@@ -35,3 +35,4 @@ BCL survey: BinaryPrimitives is the universal primitive (ADR-1639 tier 1).
 ## Log
 
 - 2026-12-16: Created.
+- 2026-12-16: Backlog -> Doing. Criteria at claim: 2cd35a17 0d9b582e 2d691153 fac1b787 68dac037.
