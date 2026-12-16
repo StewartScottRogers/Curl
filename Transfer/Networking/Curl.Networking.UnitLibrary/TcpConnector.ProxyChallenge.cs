@@ -55,6 +55,10 @@ public sealed partial class TcpConnector
         {
             // curl 8.23.0 says it ignores the unanswered 407's Content-Length body too (measured, STD-395).
             ConnectTunnelVerboseLines.ReportIgnoredBody(tunnel.Target.Events, reply.ContentLength);
+
+            // curl 8.24.0 reads the body whatever the answer, under the transfer's timeouts, so a body that keeps
+            // arriving ends with exit 28 (upstream test5032); a body cut short ends the exchange as before.
+            await HttpProxyTunnel.DiscardBodyAsync(connection, reply.ContentLength, cancellationToken).ConfigureAwait(false);
             return (null, false, null);
         }
 

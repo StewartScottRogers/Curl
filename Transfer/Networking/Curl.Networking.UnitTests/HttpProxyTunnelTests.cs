@@ -468,7 +468,10 @@ public sealed class HttpProxyTunnelTests
     [DataRow("Connection: close\r\n", 0L, false)]
     [DataRow("Proxy-Connection: Keep-Alive, Close\r\n", 0L, false)]
     [DataRow("Transfer-Encoding: gzip, chunked\r\n", 0L, true)]
-    [DataRow("Transfer-Encoding: gzip\r\n", 0L, true)]
+    [DataRow("Transfer-Encoding: gzip\r\n", 0L, false)]
+    [DataRow("Content-Length: 5\r\nTransfer-Encoding: identity\r\n", 0L, false)]
+    [DataRow("Transfer-Encoding: chunked\r\nContent-Length: 5\r\n", 0L, true)]
+    [DataRow("Transfer-Encoding: chunked\r\nTransfer-Encoding: identity\r\n", 0L, false)]
     [DataRow(": close\r\n", 0L, true)]
     public async Task ReadReplyAsync_ReadsTheBodyLengthAndWhetherTheConnectionIsReusable(string fields, long contentLength, bool reusable)
     {
@@ -484,6 +487,22 @@ public sealed class HttpProxyTunnelTests
         Assert.AreEqual(contentLength, result.ContentLength);
         Assert.AreEqual(reusable, result.LeavesConnectionReusable);
         Assert.IsEmpty(result.ProxyAuthenticate);
+    }
+
+    [TestMethod]
+    public async Task ReadReplyAsync_OfA2xxReply_IgnoresTransferEncoding()
+    {
+        // curl 8.24.0 ignores Transfer-Encoding, as Content-Length, in a successful response to CONNECT.
+        var connection = new ScriptedConnection(Encoding.Latin1.GetBytes("HTTP/1.1 200 Connection established\r\nTransfer-Encoding: identity\r\n\r\n"));
+        ArrangeReply("HTTP/1.1 200 Connection established\r\nTransfer-Encoding: identity\r\n\r\n");
+
+        var result = await HttpProxyTunnel.ReadReplyAsync(connection, CancellationToken.None);
+
+        ActReply(result);
+        Diagnostics.Assert("chunked", false, result.IsChunked);
+        Diagnostics.Assert("leaves the connection reusable", true, result.LeavesConnectionReusable);
+        Assert.IsFalse(result.IsChunked);
+        Assert.IsTrue(result.LeavesConnectionReusable);
     }
 
     [TestMethod]
@@ -611,6 +630,19 @@ public sealed class HttpProxyTunnelTests
     }
 
     [TestMethod]
+    public async Task DiscardBodyAsync_WhenCancelledWhileTheBodyKeepsArriving_Throws()
+    {
+        // curl 8.24.0 honours the timeout while a CONNECT body arrives (upstream test5032).
+        var connection = new ScriptedConnection(new byte[10000]);
+        using var cancellation = new CancellationTokenSource();
+        await cancellation.CancelAsync();
+        Diagnostics.Arrange("body length", 1000000000);
+        Diagnostics.Arrange("token", "already cancelled");
+
+        await Assert.ThrowsAsync<OperationCanceledException>(async () => await HttpProxyTunnel.DiscardBodyAsync(connection, 1000000000, cancellation.Token));
+    }
+
+    [TestMethod]
     public async Task DiscardBodyAsync_WhenReadingFails_ReturnsFalse()
     {
         var connection = new ScriptedConnection([]) { ReadException = new IOException("reset") };
@@ -628,6 +660,8 @@ public sealed class HttpProxyTunnelTests
     [DataRow("Transfer-Encoding: chunked\r\n", true)]
     [DataRow("Transfer-Encoding: gzip, Chunked\r\nContent-Length: 3\r\n", true)]
     [DataRow("Transfer-Encoding: gzip\r\n", false)]
+    [DataRow("Transfer-Encoding: chunked\r\nTransfer-Encoding: identity\r\n", false)]
+    [DataRow("Transfer-Encoding: identity\r\nTransfer-Encoding: gzip, chunked\r\n", true)]
     [DataRow("", false)]
     public async Task ReadReplyAsync_ReadsWhetherTheBodyIsChunked(string fields, bool chunked)
     {

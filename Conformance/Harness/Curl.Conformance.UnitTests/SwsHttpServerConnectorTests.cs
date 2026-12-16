@@ -943,17 +943,17 @@ public sealed partial class SwsHttpServerConnectorTests
     }
 
     [TestMethod]
-    public async Task Stream_SendsTheStreamedTextWithoutEndAndReadsNoMore()
+    public async Task Stream_SendsTheReplyThenTheStreamedTextWithoutEndAndReadsNoMore()
     {
         Diagnostics.Arrange("servercmd", "idle, stream");
         SwsHttpServerConnector server = new(Case(Reply("data", "first\n"), Reply("servercmd", "idle\nstream\n")));
         IConnection connection = await ConnectAsync(server);
         await WriteAsync(connection, Get);
 
-        string streamed = await ReadOnceAsync(connection, 20) + await ReadOnceAsync(connection, 20) + await ReadOnceAsync(connection, 20);
+        string streamed = await ReadOnceAsync(connection, 6) + await ReadOnceAsync(connection, 20) + await ReadOnceAsync(connection, 20) + await ReadOnceAsync(connection, 20);
         await WriteAsync(connection, Get);
 
-        string expectedStream = string.Concat(Enumerable.Repeat("a string to stream 01234567890\n", 2))[..60];
+        string expectedStream = "first\n" + string.Concat(Enumerable.Repeat("a string to stream 01234567890\n", 2))[..60];
         Assert.AreEqual(expectedStream, Observe("streamed", expectedStream, streamed));
         Assert.AreEqual(Get, Observe("recorded", Get, Text(server.ReceivedBytes)), "sws reads nothing more while it streams");
     }
@@ -1128,7 +1128,7 @@ public sealed partial class SwsHttpServerConnectorTests
         IConnection connection = await ConnectAsync(server);
         await WriteAsync(connection, UpgradeRequest);
 
-        Assert.AreEqual("a string", Observe("streamed", "a string", await ReadOnceAsync(connection, 8)));
+        Assert.AreEqual("switched\na string", Observe("streamed", "switched\na string", await ReadOnceAsync(connection, 9) + await ReadOnceAsync(connection, 8)));
         await WriteAsync(connection, "traffic");
         Assert.AreEqual(UpgradeRequest, Observe("recorded", UpgradeRequest, Text(server.ReceivedBytes)));
     }

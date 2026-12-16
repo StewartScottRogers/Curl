@@ -9,6 +9,6 @@ internal enum SwsReplyMode
     /// <summary><c>idle</c>: with nothing at all, keeping the connection open.</summary>
     Idle,
 
-    /// <summary><c>stream</c>: with <c>a string to stream 01234567890\n</c>, repeated until the client goes away.</summary>
+    /// <summary><c>stream</c>: with the request's <c>&lt;data&gt;</c> part, then <c>a string to stream 01234567890\n</c>, repeated until the client goes away.</summary>
     Stream,
 }
