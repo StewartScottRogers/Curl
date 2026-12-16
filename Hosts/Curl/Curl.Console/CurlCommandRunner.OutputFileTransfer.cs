@@ -126,8 +126,8 @@ internal sealed partial class CurlCommandRunner
             : null;
 
     /// <summary>
-    /// Names the file a <c>Content-Disposition</c> <c>filename=</c> value opens. A non-empty value with nothing but
-    /// white space leaves curl no name to extract, so it is remembered in
+    /// Names the file a <c>Content-Disposition</c> <c>filename=</c> value opens. A value with nothing but
+    /// white space (never an empty one: curl 8.24.0 treats that as no filename) leaves curl no name to extract, so it is remembered in
     /// <see cref="RunningTransferState.RemoteHeaderNameWasBlank" /> for <see cref="TransferIntoOutputFileAsync" /> to end the run,
     /// and the transfer stops with an <see cref="IOException" /> before any file is opened (BL-5016).
     /// </summary>
@@ -138,7 +138,7 @@ internal sealed partial class CurlCommandRunner
     /// <exception cref="IOException">The name is blank.</exception>
     private string RemoteHeaderNamePath(CommandLineOptions options, RunningTransferState transfer, string name)
     {
-        if (name.Length > 0 && string.IsNullOrWhiteSpace(name))
+        if (string.IsNullOrWhiteSpace(name))
         {
             transfer.RemoteHeaderNameWasBlank = true;
             throw new IOException("The Content-Disposition file name is blank.");

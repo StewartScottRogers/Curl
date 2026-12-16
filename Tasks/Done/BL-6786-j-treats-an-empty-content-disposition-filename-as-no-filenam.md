@@ -8,7 +8,7 @@ depends-on: []
 touches: [Hosts/Curl/Curl.Console/ContentDispositionFileName.cs, Hosts/Curl/Curl.Console/CurlCommandRunner.OutputFileTransfer.cs, Hosts/Curl/Curl.Console.UnitTests, Conformance/Harness/Curl.Conformance.UnitTests/PassingUpstreamCases.txt]
 requirement: none
 created: 2026-12-16
-completed:
+completed: 2026-12-16
 ---
 # BL-6786 — -J treats an empty Content-Disposition filename as no filename
 
@@ -37,3 +37,4 @@ Fixed in `ContentDispositionFileName.ParseValue`: after the last `/` or `\`, an 
 
 - 2026-12-16: Created.
 - 2026-12-16: Backlog -> Doing. Criteria at claim: 23213e36 2fec1c63 095c3e65 b1ad44ec.
+- 2026-12-16: Doing -> Done. -J treats an empty, . or .. Content-Disposition filename as no filename; test1210 passes
