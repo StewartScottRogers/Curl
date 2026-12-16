@@ -31,3 +31,4 @@ Filed by BL-6785 (ADR-1641 step 3). `DigestQuoting` handles HTTP Digest (BL-6778
 ## Log
 
 - 2026-12-16: Created.
+- 2026-12-16: Backlog -> Doing. Criteria at claim: 05fc154a c5377375 5f6ca825.
