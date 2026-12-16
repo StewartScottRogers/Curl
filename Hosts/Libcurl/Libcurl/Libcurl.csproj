@@ -40,6 +40,7 @@
   <ItemGroup>
     <InternalsVisibleTo Include="Curl.Conformance.UnitProgram.UnitLibrary" />
     <InternalsVisibleTo Include="Libcurl.UnitTests" />
+    <InternalsVisibleTo Include="curl" />
     <InternalsVisibleTo Include="Curl.Console.UnitTests" />
     <InternalsVisibleTo Include="Curl.Conformance.LibTest.UnitTests" />
   </ItemGroup>

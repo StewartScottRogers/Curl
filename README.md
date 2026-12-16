@@ -30,6 +30,10 @@ Curl serves two groups of URL schemes, each protocol in its own class library.
   `curl-proto-<scheme>` helper program on `PATH`. `CURL_EXTENSIONS=0` switches every
   Extended protocol off.
 
+  The `ntlm` option extension keeps what curl 8.24.0 dropped: `--ntlm`, `--proxy-ntlm` and
+  `--no-proxy-ntlm` still work (NTLM Type 1, then Type 3 on the same connection), `--anyauth` still never
+  picks NTLM, and `CURL_EXTENSIONS=0` refuses the options as curl 8.24.0 does.
+
 [Summary of every protocol](Documentation/Protocols.md): its schemes, specification,
 library and tests.
 

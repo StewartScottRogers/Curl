@@ -94,7 +94,19 @@ public sealed partial class CurlEasy : IDisposable, IAsyncDisposable
     /// <see cref="CurlCode.NotBuiltIn"/> or the option's own); the options are then unchanged.
     /// </returns>
     /// <exception cref="ObjectDisposedException">The handle has been cleaned up.</exception>
-    public CurlCode SetOption(CurlOption option, object? value)
+    public CurlCode SetOption(CurlOption option, object? value) => SetOptionAsNtlmBuild(option, value, ntlmIsBuiltIn: false);
+
+    /// <summary>
+    /// <c>curl_easy_setopt</c> as an NTLM build answers it when <paramref name="ntlmIsBuiltIn"/>: <c>CURLOPT_HTTPAUTH</c> and
+    /// <c>CURLOPT_PROXYAUTH</c> keep the <c>CURLAUTH_NTLM</c> bit. Only the curl tool asks for it, when the NTLM extension is on (ADR-1644);
+    /// Libcurl's own face never does.
+    /// </summary>
+    /// <param name="option">The option to set.</param>
+    /// <param name="value">The value, of the .NET type the option's <see cref="CurlOptionType"/> takes.</param>
+    /// <param name="ntlmIsBuiltIn">Whether the two authentication-method options keep NTLM.</param>
+    /// <returns>As <see cref="SetOption"/>.</returns>
+    /// <exception cref="ObjectDisposedException">The handle has been cleaned up.</exception>
+    internal CurlCode SetOptionAsNtlmBuild(CurlOption option, object? value, bool ntlmIsBuiltIn)
     {
         var live = LiveTransfer();
         if (IsInternal)
@@ -103,7 +115,7 @@ public sealed partial class CurlEasy : IDisposable, IAsyncDisposable
         }
 
         var options = live.Options;
-        var code = dispatch.SetOption(ref options, option, value);
+        var code = dispatch.SetOptionAsNtlmBuild(ref options, option, value, ntlmIsBuiltIn);
         if (code == CurlCode.Ok)
         {
             live.Options = options;

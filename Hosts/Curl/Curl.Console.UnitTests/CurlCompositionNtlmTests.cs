@@ -13,19 +13,9 @@ namespace Curl.Console;
 /// token source stands in for SSPI and the hand-built NTLM; the production router is run too,
 /// each platform pinned to its own curl.
 /// </summary>
-// Flips the process-wide Libcurl EasyAuthenticationOptionSetters.NtlmIsBuiltIn, so it must not run beside another test that reads it (BL-6742).
 [TestClass]
-[DoNotParallelize]
 public sealed class CurlCompositionNtlmTests
 {
-    private bool ntlmWasBuiltIn;
-
-    [TestInitialize]
-    public void RememberNtlmBuiltIn() => ntlmWasBuiltIn = Libcurl.Options.EasyAuthenticationOptionSetters.NtlmIsBuiltIn;
-
-    [TestCleanup]
-    public void RestoreNtlmBuiltIn() => Libcurl.Options.EasyAuthenticationOptionSetters.NtlmIsBuiltIn = ntlmWasBuiltIn;
-
     public TestContext TestContext { get; set; } = null!;
 
     private TestDiagnostics Diagnostics => TestDiagnostics.For(TestContext);
@@ -85,22 +75,84 @@ public sealed class CurlCompositionNtlmTests
     }
 
     [TestMethod]
-    public async Task RunAsync_AnyauthOfferedBasicAndNtlm_AnswersNtlmInThreeLegs()
+    public async Task RunAsync_AnyauthOfferedBasicAndNtlmWithTheExtensionOn_NeverPicksNtlm()
     {
         TokenSource tokens = new();
-        ScriptedConnector server = Server("HTTP/1.1 401 Unauthorized\r\nWWW-Authenticate: Basic realm=\"r\"\r\nWWW-Authenticate: NTLM\r\nContent-Length: 4\r\n\r\nnope", Type2Challenge, Ok);
+        ScriptedConnector server = Server("HTTP/1.1 401 Unauthorized\r\nWWW-Authenticate: Basic realm=\"r\"\r\nWWW-Authenticate: NTLM\r\nContent-Length: 4\r\n\r\nnope", Ok);
 
         CurlRun run = await RunAsync(server, tokens, "--anyauth", "-u", "u:p", Url);
 
         Diagnostics.Assert("run.ExitCode", 0, run.ExitCode);
         Assert.AreEqual(0, run.ExitCode);
-        Diagnostics.Assert("Latin1(server.Written)", Request + WithNtlm("AQ==") + WithNtlm("Aw=="), Latin1(server.Written));
-        Assert.AreEqual(Request + WithNtlm("AQ==") + WithNtlm("Aw=="), Latin1(server.Written));
-        Diagnostics.Assert("run.StandardOutput", "ok", run.StandardOutput);
-        Assert.AreEqual("ok", run.StandardOutput);
-        Assert.HasCount(1, server.Targets);
+        Assert.DoesNotContain("NTLM", Latin1(server.Written));
+        Assert.Contains("Authorization: Basic dTpw", Latin1(server.Written));
+        Assert.IsEmpty(tokens.Requests);
     }
 
+    [TestMethod]
+    public async Task RunAsync_AnyauthOfferedOnlyNtlmWithTheExtensionOn_SendsNoNtlmAnswer()
+    {
+        TokenSource tokens = new();
+        ScriptedConnector server = Server(BareChallenge);
+
+        CurlRun run = await RunAsync(server, tokens, "--anyauth", "-u", "u:p", Url);
+
+        Assert.AreEqual(Request, Latin1(server.Written));
+        Assert.IsEmpty(tokens.Requests);
+        Assert.AreEqual("nope", run.StandardOutput);
+    }
+
+    [TestMethod]
+    public async Task RunAsync_ProxyAnyauthOfferedOnlyNtlmWithTheExtensionOn_SendsNoNtlmAnswer()
+    {
+        TokenSource tokens = new();
+        ScriptedConnector server = Server("HTTP/1.1 407 Proxy Authentication Required\r\nProxy-Authenticate: NTLM\r\nContent-Length: 4\r\n\r\nnope");
+
+        CurlRun run = await RunAsync(server, tokens, "-x", "http://127.0.0.1:18605", "--proxy-anyauth", "-U", "u:p", "http://example.test/");
+
+        Assert.DoesNotContain("Proxy-Authorization", Latin1(server.Written));
+        Assert.IsEmpty(tokens.Requests);
+        Assert.AreEqual("nope", run.StandardOutput);
+    }
+
+    [TestMethod]
+    public async Task RunAsync_NtlmWithNoChoiceMadeAndExtensionsOn_SendsType1ThenType3()
+    {
+        ScriptedConnector server = Server(Type2Challenge, Ok);
+
+        CurlRun run = await RunAsync(server, new TokenSource(), parsesAsNtlmBuild: null, "--ntlm", "-u", "u:p", Url);
+
+        Assert.AreEqual(0, run.ExitCode);
+        Assert.AreEqual(WithNtlm("AQ==") + WithNtlm("Aw=="), Latin1(server.Written));
+        Assert.AreEqual("ok", run.StandardOutput);
+    }
+
+    [TestMethod]
+    public async Task RunAsync_ProxyNtlmWithNoChoiceMadeAndExtensionsOn_AnswersTheProxy407WithType1ThenType3()
+    {
+        ScriptedConnector server = Server("HTTP/1.1 407 Proxy Authentication Required\r\nProxy-Authenticate: NTLM " + Type2 + "\r\nContent-Length: 4\r\n\r\nnope", Ok);
+
+        CurlRun run = await RunAsync(server, new TokenSource(), parsesAsNtlmBuild: null, "-x", "http://127.0.0.1:18605", "--proxy-ntlm", "-U", "u:p", "http://example.test/");
+
+        Assert.AreEqual(0, run.ExitCode);
+        Assert.Contains("Proxy-Authorization: NTLM AQ==", Latin1(server.Written));
+        Assert.Contains("Proxy-Authorization: NTLM Aw==", Latin1(server.Written));
+    }
+
+    [TestMethod]
+    [DataRow("--ntlm")]
+    [DataRow("--proxy-ntlm")]
+    [DataRow("--no-proxy-ntlm")]
+    public async Task RunAsync_NtlmOptionWithNoChoiceMadeAndExtensionsOff_RefusesItWithExit2AsCurl824Does(string option)
+    {
+        ScriptedConnector server = Server(Ok);
+
+        CurlRun run = await RunAsync(server, new TokenSource(), parsesAsNtlmBuild: null, name => name == "CURL_EXTENSIONS" ? "0" : null, option, "-u", "u:p", Url);
+
+        Assert.AreEqual(2, run.ExitCode);
+        StringAssert.Contains(run.StandardError, $"curl: option {option}: the installed libcurl version does not support this");
+        Assert.IsEmpty(server.Written);
+    }
     [TestMethod]
     public async Task RunAsync_AnyauthOfferedOnlyNtlmWithoutNtlm_SendsNoNtlmAnswerAsCurl824Does()
     {
@@ -267,9 +319,11 @@ public sealed class CurlCompositionNtlmTests
     private Task<CurlRun> RunAsync(ScriptedConnector server, ISecurityContextFactory? tokens, params string[] arguments) =>
         RunAsync(server, tokens, parsesAsNtlmBuild: true, arguments);
 
-    private async Task<CurlRun> RunAsync(ScriptedConnector server, ISecurityContextFactory? tokens, bool parsesAsNtlmBuild, params string[] arguments)
+    private async Task<CurlRun> RunAsync(ScriptedConnector server, ISecurityContextFactory? tokens, bool? parsesAsNtlmBuild, params string[] arguments) =>
+        await RunAsync(server, tokens, parsesAsNtlmBuild, _ => null, arguments);
+
+    private async Task<CurlRun> RunAsync(ScriptedConnector server, ISecurityContextFactory? tokens, bool? parsesAsNtlmBuild, Func<string, string?> environment, params string[] arguments)
     {
-        Libcurl.Options.EasyAuthenticationOptionSetters.NtlmIsBuiltIn = parsesAsNtlmBuild;
         using MemoryStream standardOutput = new();
         using MemoryStream standardError = new();
         using MemoryStream standardInput = new();
@@ -283,6 +337,7 @@ public sealed class CurlCompositionNtlmTests
                 server,
                 new RecordingDatagramConnector(CurlExitCode.CouldntConnect, "unused"),
                 securityContexts: tokens,
+                readEnvironmentVariable: environment,
                 parsesAsNtlmBuild: parsesAsNtlmBuild)
             .RunAsync(["-sS", .. arguments]);
 

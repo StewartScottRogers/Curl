@@ -51,7 +51,7 @@ public sealed class EngineCompositionProxyTests
     [TestMethod]
     [DataRow(new[] { "-p", "-x", "127.0.0.1:18602", "http://example.com/a" }, HttpAuthSchemes.Basic)]
     [DataRow(new[] { "--proxy-digest", "-p", "-x", "127.0.0.1:18602", "http://example.com/a" }, HttpAuthSchemes.Digest)]
-    [DataRow(new[] { "--proxy-anyauth", "-p", "-x", "127.0.0.1:18602", "http://example.com/a" }, HttpAuthSchemes.Any)]
+    [DataRow(new[] { "--proxy-anyauth", "-p", "-x", "127.0.0.1:18602", "http://example.com/a" }, HttpAuthSchemes.Any & ~HttpAuthSchemes.Ntlm)]
     public void CreateProxyTunnelOptions_AllowsTheSchemeTheProxyAuthSwitchesPickAndAnswersWithTheRankedAuthenticator(string[] arguments, HttpAuthSchemes expected)
     {
         HttpProxyTunnelOptions options = TunnelOptionsFor(arguments);

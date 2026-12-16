@@ -41,7 +41,7 @@ public static class CurlAiHelpText
 
     /// <summary>The line an option's section carries when curl 8.24.0 refuses it because it dropped NTLM (ADR-1641).</summary>
     private const string NoNtlmRefusalLine =
-        "- On every platform: refused with exit 2 (`the installed libcurl version does not support this`), as curl 8.24.0 dropped NTLM and keeps the option only to refuse it.";
+        "- NTLM is an extension (`ntlm`, see `--ai-help extensions`): by default the option works, sending NTLM Type 1 then Type 3 on the same connection; with `CURL_EXTENSIONS=0` it is refused on every platform with exit 2 (`the installed libcurl version does not support this`), as curl 8.24.0 dropped NTLM and keeps the option only to refuse it.";
 
     /// <summary>
     /// The rows <c>--ai-help</c> documents that curl's <c>--help</c> does not: Curl's own diagnostic-log

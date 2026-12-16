@@ -286,7 +286,7 @@ namespace Curl.Console;
 /// <param name="parsesAsNtlmBuild">
 /// Whether the command line is read as a curl built with NTLM reads it (<see cref="CommandLineOptions.ActsAsNtlmBuild" />),
 /// accepting <c>--ntlm</c>, <c>--proxy-ntlm</c> and <c>--no-proxy-ntlm</c> and keeping <c>CURLAUTH_NTLM</c> in <c>--anyauth</c>;
-/// off by default, as curl 8.24.0 dropped NTLM (ADR-1641). Tests and the NTLM extension turn it on to reach the hand-built NTLM.
+/// by default whatever the NTLM extension says (on unless <c>CURL_EXTENSIONS</c> is <c>0</c>, ADR-1644); <see langword="false" /> reads it as curl 8.24.0, which dropped NTLM, does (ADR-1641).
 /// </param>
 /// <param name="maxNoClobberNumber">The highest number <c>--no-clobber</c> tries (<see cref="NoClobberLimit" />); <see cref="NoClobberFileName.LastNumber" />, the default, as in curl's release build (ADR-1530, BL-6203).</param>
 /// <param name="debugWriteOut">What <c>-w</c> prints in place of the clock, the measured values and the library version under curl's debug-build test variables; <see langword="null" />, the default, prints them as measured (ADR-0732, BL-2909).</param>
@@ -328,7 +328,7 @@ internal sealed partial class CurlCommandRunner(
     Func<Api.Options.EasyOptions, IReadOnlyList<EasySetopt>>? easySetoptsOf = null,
     DebugWriteOutStandIn? debugWriteOut = null,
     bool parsesAsEchBuild = false,
-    bool parsesAsNtlmBuild = false,
+    bool? parsesAsNtlmBuild = null,
     IReadOnlyList<ExtensionOption>? extensionOptions = null,
     IReadOnlyList<IArgumentExpander>? argumentExpanders = null,
     int maxNoClobberNumber = NoClobberFileName.LastNumber)

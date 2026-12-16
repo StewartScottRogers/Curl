@@ -115,16 +115,20 @@ internal static class EasyAuthenticationOptionSetters
     private static CurlCode SetUnrestrictedAuthentication(ref EasyOptions o, object? v) => Change(ref o, a => a with { UnrestrictedAuthentication = IsOn(v) });
 
     /// <summary><c>CURLOPT_HTTPAUTH</c>: the <c>CURLAUTH_*</c> bitmask; see <see cref="TryMethods"/>.</summary>
-    private static CurlCode SetHttpAuthentication(ref EasyOptions o, object? v)
+    private static CurlCode SetHttpAuthentication(ref EasyOptions o, object? v) => SetHttpAuthentication(ref o, v, NtlmIsBuiltIn);
+
+    private static CurlCode SetHttpAuthentication(ref EasyOptions o, object? v, bool ntlmIsBuiltIn)
     {
-        var code = TryMethods(v, out var methods);
+        var code = TryMethods(v, ntlmIsBuiltIn, out var methods);
         return code == CurlCode.Ok ? Change(ref o, a => a with { HttpAuthentication = methods }) : code;
     }
 
     /// <summary><c>CURLOPT_PROXYAUTH</c>: the <c>CURLAUTH_*</c> bitmask; see <see cref="TryMethods"/>.</summary>
-    private static CurlCode SetProxyAuthentication(ref EasyOptions o, object? v)
+    private static CurlCode SetProxyAuthentication(ref EasyOptions o, object? v) => SetProxyAuthentication(ref o, v, NtlmIsBuiltIn);
+
+    private static CurlCode SetProxyAuthentication(ref EasyOptions o, object? v, bool ntlmIsBuiltIn)
     {
-        var code = TryMethods(v, out var methods);
+        var code = TryMethods(v, ntlmIsBuiltIn, out var methods);
         return code == CurlCode.Ok ? Change(ref o, a => a with { ProxyAuthentication = methods }) : code;
     }
 
@@ -185,10 +189,10 @@ internal static class EasyAuthenticationOptionSetters
     /// <summary>
     /// Turns a <c>CURLAUTH_*</c> bitmask into <see cref="HttpAuthenticationMethods"/>: a value with a bit
     /// beyond the 32 the type carries (a 32-bit value sign-extended, as <c>CURLAUTH_ANY</c> is in a 64-bit
-    /// <c>long</c>, still fits) is <see cref="CurlCode.BadFunctionArgument"/>; the <c>CURLAUTH_NTLM</c> bit is dropped unless <see cref="NtlmIsBuiltIn"/>, which then counts as no method bit (ADR-1641); a mask with no method bit below
+    /// <c>long</c>, still fits) is <see cref="CurlCode.BadFunctionArgument"/>; the <c>CURLAUTH_NTLM</c> bit is dropped unless <paramref name="ntlmIsBuiltIn"/>, which then counts as no method bit (ADR-1641); a mask with no method bit below
     /// <c>CURLAUTH_ONLY</c> but not 0 is <see cref="CurlCode.NotBuiltIn"/>, as libcurl answers it.
     /// </summary>
-    private static CurlCode TryMethods(object? value, out HttpAuthenticationMethods methods)
+    private static CurlCode TryMethods(object? value, bool ntlmIsBuiltIn, out HttpAuthenticationMethods methods)
     {
         var n = NumberOf(value);
         methods = (HttpAuthenticationMethods)unchecked((uint)n);
@@ -197,7 +201,7 @@ internal static class EasyAuthenticationOptionSetters
             return CurlCode.BadFunctionArgument;
         }
 
-        if (NtlmIsBuiltIn || (n & NtlmBit) == 0)
+        if (ntlmIsBuiltIn || (n & NtlmBit) == 0)
         {
             return MethodsCode(n, emptyIsOk: true);
         }
@@ -212,6 +216,26 @@ internal static class EasyAuthenticationOptionSetters
         (emptyIsOk && unchecked((uint)n) == 0) || (n & (OnlyBit - LowestAuthenticationBit)) != 0
             ? CurlCode.Ok
             : CurlCode.NotBuiltIn;
+
+    /// <summary>
+    /// Sets <c>CURLOPT_HTTPAUTH</c> or <c>CURLOPT_PROXYAUTH</c> as an NTLM build would, keeping the <c>CURLAUTH_NTLM</c> bit. This is the
+    /// per-handle seam of the NTLM extension (ADR-1644): the curl tool asks for it call by call, so no process-wide state changes.
+    /// </summary>
+    /// <param name="options">The handle's options, changed on success.</param>
+    /// <param name="option">The option to set.</param>
+    /// <param name="value">The value given.</param>
+    /// <param name="code">The answer, when <paramref name="option"/> is one of the two.</param>
+    /// <returns><see langword="true"/> when <paramref name="option"/> is <c>CURLOPT_HTTPAUTH</c> or <c>CURLOPT_PROXYAUTH</c>, so <paramref name="code"/> is the answer.</returns>
+    internal static bool TrySetMethodsOnNtlmBuild(ref EasyOptions options, CurlOption option, object? value, out CurlCode code)
+    {
+        code = option switch
+        {
+            CurlOption.Httpauth => SetHttpAuthentication(ref options, value, ntlmIsBuiltIn: true),
+            CurlOption.Proxyauth => SetProxyAuthentication(ref options, value, ntlmIsBuiltIn: true),
+            _ => CurlCode.Ok,
+        };
+        return option is CurlOption.Httpauth or CurlOption.Proxyauth;
+    }
 
     /// <summary>
     /// Whether this build has NTLM. curl 8.24.0 dropped it, so <c>CURLOPT_HTTPAUTH</c> and <c>CURLOPT_PROXYAUTH</c>

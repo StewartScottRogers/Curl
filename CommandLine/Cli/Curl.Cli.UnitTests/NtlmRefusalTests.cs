@@ -83,7 +83,7 @@ public sealed class NtlmRefusalTests
         string section = help[start..(end < 0 ? help.Length : end)];
 
         Diagnostics.Assert("section says it is refused", true, section.Contains("dropped NTLM", StringComparison.Ordinal));
-        StringAssert.Contains(section, "- On every platform: refused with exit 2 (`the installed libcurl version does not support this`), as curl 8.24.0 dropped NTLM and keeps the option only to refuse it.");
+        StringAssert.Contains(section, "- NTLM is an extension (`ntlm`, see `--ai-help extensions`): by default the option works, sending NTLM Type 1 then Type 3 on the same connection; with `CURL_EXTENSIONS=0` it is refused on every platform with exit 2 (`the installed libcurl version does not support this`), as curl 8.24.0 dropped NTLM and keeps the option only to refuse it.");
     }
 
     [TestMethod]

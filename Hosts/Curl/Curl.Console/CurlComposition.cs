@@ -226,13 +226,14 @@ internal static class CurlComposition
     /// </param>
     /// <param name="parsesAsNtlmBuild">
     /// Whether the runner reads the command line as a curl built with NTLM does, accepting <c>--ntlm</c>, <c>--proxy-ntlm</c> and
-    /// <c>--no-proxy-ntlm</c>; off by default, as curl 8.24.0 dropped NTLM (ADR-1641). Tests and the NTLM extension turn it on.
+    /// <c>--no-proxy-ntlm</c>; by default whatever the NTLM extension says (on unless <c>CURL_EXTENSIONS</c> is <c>0</c>, ADR-1644); <see langword="false" /> reads it as curl 8.24.0, which dropped NTLM, does (ADR-1641).
     /// </param>
     /// <param name="extensionOptions">The extensions' long options the parser reads (ADR-1006); <see langword="null" /> for every registered extension's. Tests pass their own.</param>
     /// <param name="extensionTransferHookActivators">The extensions' transfer hook activators (ADR-1007); <see langword="null" /> for <see cref="ExtensionTransferHookCatalogue.Entries" />. Tests pass their own.</param>
     /// <param name="extensionConnectionHookActivators">The extensions' connection hook activators (ADR-1010); <see langword="null" /> for <see cref="ExtensionConnectionHookCatalogue.Entries" />. Tests pass their own.</param>
     /// <param name="extensionCertificateCheckHookActivators">The extensions' certificate check hook activators (ADR-1016); <see langword="null" /> for <see cref="ExtensionCertificateCheckHookCatalogue.Entries" />. Tests pass their own.</param>
     /// <param name="extensionSchemeHookActivators">The extensions' scheme hook activators (ADR-1048); <see langword="null" /> for <see cref="ExtensionSchemeHookCatalogue.Entries" />. Tests pass their own.</param>
+    /// <param name="readEnvironmentVariable">Reads the run's environment, <c>CURL_EXTENSIONS</c> included; <see langword="null" /> for a run with no variable set.</param>
     /// <returns>The runner.</returns>
     internal static CurlCommandRunner CreateRunner(
         Stream standardOutput,
@@ -249,12 +250,13 @@ internal static class CurlComposition
         IWriteOutFileOpener? writeOutFileOpener = null,
         bool parsesAsQuicBuild = false,
         bool parsesAsEchBuild = false,
-        bool parsesAsNtlmBuild = false,
+        bool? parsesAsNtlmBuild = null,
         IReadOnlyList<ExtensionOption>? extensionOptions = null,
         IReadOnlyList<Func<ExtensionOptionValues, ITransferHook?>>? extensionTransferHookActivators = null,
         IReadOnlyList<Func<ExtensionOptionValues, IConnectionHook?>>? extensionConnectionHookActivators = null,
         IReadOnlyList<Func<ExtensionOptionValues, ICertificateCheckHook?>>? extensionCertificateCheckHookActivators = null,
-        IReadOnlyList<Func<ExtensionOptionValues, ISchemeHook?>>? extensionSchemeHookActivators = null)
+        IReadOnlyList<Func<ExtensionOptionValues, ISchemeHook?>>? extensionSchemeHookActivators = null,
+        Func<string, string?>? readEnvironmentVariable = null)
     {
         LateBoundDiagnosticLog runLog = new();
         TextWriter hookStandardError = HookStandardErrorOver(standardError);
@@ -279,7 +281,8 @@ internal static class CurlComposition
             parsesAsEchBuild: parsesAsEchBuild,
             parsesAsNtlmBuild: parsesAsNtlmBuild,
             transferPerformer: new TransferPerformer(TimeProvider.System, EasyErrorText),
-            extensionOptions: extensionOptions);
+            extensionOptions: extensionOptions,
+            readEnvironmentVariable: readEnvironmentVariable);
     }
 
     /// <summary>
@@ -349,7 +352,7 @@ internal static class CurlComposition
     /// </param>
     /// <param name="parsesAsNtlmBuild">
     /// Whether the runner reads the command line as a curl built with NTLM does, accepting <c>--ntlm</c>, <c>--proxy-ntlm</c> and
-    /// <c>--no-proxy-ntlm</c>; off by default, as curl 8.24.0 dropped NTLM (ADR-1641). Tests and the NTLM extension turn it on.
+    /// <c>--no-proxy-ntlm</c>; by default whatever the NTLM extension says (on unless <c>CURL_EXTENSIONS</c> is <c>0</c>, ADR-1644); <see langword="false" /> reads it as curl 8.24.0, which dropped NTLM, does (ADR-1641).
     /// </param>
     /// <param name="extendedAttributeWriter">
     /// Sets the <c>--xattr</c> attributes; <see langword="null" /> for a run that sets none. The conformance harness
@@ -430,7 +433,7 @@ internal static class CurlComposition
         bool standardOutputIsTerminal = false,
         Func<int, byte[]>? digestRandomBytes = null,
         bool parsesAsEchBuild = false,
-        bool parsesAsNtlmBuild = false,
+        bool? parsesAsNtlmBuild = null,
         IReadOnlyList<ExtensionOption>? extensionOptions = null,
         IReadOnlyList<Func<ExtensionOptionValues, IResolverHook?>>? extensionResolverHookActivators = null,
         IReadOnlyList<Func<ExtensionOptionValues, IConnectionHook?>>? extensionConnectionHookActivators = null,
@@ -554,7 +557,7 @@ internal static class CurlComposition
         ReferenceEquals(groupResolver, serverResolver) ? null : groupResolver as DohDnsResolver;
 
     /// <summary>
-    /// Builds one option group's dispatch for the dialing <see cref="CreateRunner(Stream, Stream, Stream, ITcpDialer, IDnsResolver, IDatagramConnector, bool, IWriteOutFileOpener?, bool, Func{string, string?}?, IConnectionListener?, DefaultConfigFileSearch?, TimeProvider?, bool, bool, bool, bool, bool?, bool, IExtendedAttributeWriter?, bool, IWebSocketRandomSource?, IFileSystem?, ISecurityContextFactory?, EngineFeatureMask, bool, Func{int, byte[]}?, bool, bool, IReadOnlyList{ExtensionOption}?, IReadOnlyList{Func{ExtensionOptionValues, IResolverHook?}}?, IReadOnlyList{Func{ExtensionOptionValues, IConnectionHook?}}?, TimeProvider?, IExtensionProcessStarter?, bool)" />:
+    /// Builds one option group's dispatch for the dialing <see cref="CreateRunner(Stream, Stream, Stream, ITcpDialer, IDnsResolver, IDatagramConnector, bool, IWriteOutFileOpener?, bool, Func{string, string?}?, IConnectionListener?, DefaultConfigFileSearch?, TimeProvider?, bool, bool, bool, bool, bool?, bool, IExtendedAttributeWriter?, bool, IWebSocketRandomSource?, IFileSystem?, ISecurityContextFactory?, EngineFeatureMask, bool, Func{int, byte[]}?, bool, bool?, IReadOnlyList{ExtensionOption}?, IReadOnlyList{Func{ExtensionOptionValues, IResolverHook?}}?, IReadOnlyList{Func{ExtensionOptionValues, IConnectionHook?}}?, TimeProvider?, IExtensionProcessStarter?, bool)" />:
     /// the group's <see cref="TcpConnector" /> over <paramref name="tcpDialer" /> and
     /// <paramref name="dnsResolver" />, pooled in <paramref name="runConnections" />, with a proxy
     /// selector that reads the environment through <paramref name="readEnvironmentVariable" />, and the connector's <c>--resolve</c> entries

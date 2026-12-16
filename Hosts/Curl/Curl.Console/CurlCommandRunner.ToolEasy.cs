@@ -39,7 +39,7 @@ internal sealed partial class CurlCommandRunner
         _ = easy.Easy.SetOption(CurlOption.Url, StyledHeaderBaseUrl(attempt.Url));
         easy.Hooks.ToolSettings = EasyOptionsFromCommandLine.TransferSettingsOf(options, attempt.Url);
         easy.Hooks.Host = EasyTransferHost.Library with { DiagnosticLog = diagnosticLog };
-        return easy.SetOptions([.. easySetoptsOf(groups), .. FormSetoptOf(form)]);
+        return easy.SetOptions([.. easySetoptsOf(groups), .. FormSetoptOf(form)], ParsesAsNtlmBuild);
     }
 
     /// <summary>

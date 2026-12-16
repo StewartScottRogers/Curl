@@ -2600,7 +2600,7 @@ public sealed class CommandLineOptions
     /// <see langword="true"/> once <c>--anyauth</c> was given: curl 8.21.0's tool then starts from libcurl's
     /// <c>CURLAUTH_ANY</c>, which a later <c>--no-</c> scheme option takes bits out of.
     /// </summary>
-    internal bool EveryAuthSchemeRequested => everyAuthSchemeWanted;
+    public bool EveryAuthSchemeRequested => everyAuthSchemeWanted;
 
     /// <summary>
     /// <see langword="true"/> when any of <c>--proxy-basic</c>, <c>--proxy-digest</c>, <c>--proxy-ntlm</c>,
