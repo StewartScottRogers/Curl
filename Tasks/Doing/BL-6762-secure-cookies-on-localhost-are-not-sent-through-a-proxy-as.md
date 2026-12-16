@@ -35,3 +35,4 @@ Measured at the BL-6747 re-vendor: test392 (changed, now a second transfer with 
 ## Log
 
 - 2026-12-16: Created.
+- 2026-12-16: Backlog -> Doing. Criteria at claim: f8936622 442949a6 5fb8d4b1 095c3e65 b1ad44ec.
