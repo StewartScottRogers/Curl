@@ -40,12 +40,10 @@ public sealed class Cgr028Tests
     }
 
     // curl -sS -r 0-9 -o z.bin file:///dev/zero writes 10 bytes, exit 0;
-    // printf abc | curl -sS -r -1 file:///dev/stdin prints a, exit 0;
     // printf abcdef | curl -sS -r 0- file:///dev/stdin prints abcdef, exit 0.
     [TestMethod]
     [DataRow(0L, 9L, false, 10)]
     [DataRow(0L, -1L, false, 300)]
-    [DataRow(1L, 0L, true, 1)]
     public async Task ExecuteAsync_RangeOnSourceReportingZeroSize_SendsTheRangesByteCount(
         long first,
         long last,

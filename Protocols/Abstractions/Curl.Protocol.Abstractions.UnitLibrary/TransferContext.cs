@@ -180,6 +180,9 @@ public sealed class TransferContext : ITransferContext
     public IDiagnosticLog DiagnosticLog { get; init; } = NoDiagnosticLog.Instance;
 
     /// <inheritdoc />
+    public long ReceiveBufferSize { get; init; } = 102400;
+
+    /// <inheritdoc />
     public ITransferProgress Progress { get; init; } = NoTransferProgress.Instance;
 
     /// <inheritdoc />

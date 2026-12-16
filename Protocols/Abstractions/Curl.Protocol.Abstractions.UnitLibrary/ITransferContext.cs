@@ -565,6 +565,17 @@ public interface ITransferContext
     IDiagnosticLog DiagnosticLog => NoDiagnosticLog.Instance;
 
     /// <summary>
+    /// Gets the size in bytes of the receive buffer, <c>CURLOPT_BUFFERSIZE</c>: the most one
+    /// chunk of a body the handler reads and hands on in one call. The <c>file</c> handler
+    /// reads one byte fewer than this per chunk, as curl 8.24.0's <c>file_read</c> does (BL-6768).
+    /// </summary>
+    /// <remarks>
+    /// 102400 by default, the size the curl tool sets; <c>CURLOPT_BUFFERSIZE</c> through
+    /// <c>Libcurl</c> may set it between 1024 and 10 MB.
+    /// </remarks>
+    long ReceiveBufferSize => 102400;
+
+    /// <summary>
     /// Gets where the handler reports how far the transfer has got, for the progress meter.
     /// Never <see langword="null" />.
     /// </summary>

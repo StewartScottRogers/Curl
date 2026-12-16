@@ -119,13 +119,18 @@ internal static class FileTransferMessages
             : "The requested document is not old enough";
 
     /// <summary>
-    /// The exit 36 message for a suffix range — <c>-r -12</c> — asking for more trailing
-    /// bytes than the file can bear. Measured against curl 8.21.0, which prints this and
-    /// not <see cref="ResumeFailed" /> for that one case: on a ten-byte file <c>-r -11</c>
-    /// succeeds with the whole file and <c>-r -12</c> fails with this line, so the two
-    /// strings are distinct on purpose and neither is a paraphrase of the other.
+    /// The exit 36 message for a suffix range — <c>-r -11</c> — asking for more trailing
+    /// bytes than the file holds. curl 8.24.0's <c>file_do</c> prints this and not
+    /// <see cref="ResumeFailed" /> for that one case (BL-6768); curl 8.21.0 printed
+    /// <c>Could not resume download</c> and let a suffix one byte over the length through.
     /// </summary>
-    internal const string CouldNotResumeDownload = "Could not resume download";
+    /// <param name="suffixLength">The trailing bytes asked for.</param>
+    /// <param name="fileLength">The length of the file.</param>
+    /// <returns>The message, with the offset negative as curl prints it.</returns>
+    internal static string OffsetBeyondFileSize(long suffixLength, long fileLength) =>
+        string.Create(
+            CultureInfo.InvariantCulture,
+            $"Offset (-{suffixLength}) was beyond file size ({fileLength})");
 
     /// <summary>
     /// The exit 26 message for an upload source of known length that failed to be read
@@ -267,6 +272,32 @@ internal static class FileTransferMessages
     /// precedes it.
     /// </summary>
     internal const string DirectoryListingFailed = "Failed to open/read local data from file/application";
+
+    /// <summary>
+    /// The exit 26 message for a download whose source fails to be read after it opened:
+    /// curl 8.24.0's <c>file_read</c> returns <c>CURLE_READ_ERROR</c> without a
+    /// <c>failf</c> (BL-6768), so the message is that code's easy error text.
+    /// </summary>
+    internal const string DownloadSourceReadFailed = "Failed to open/read local data from file/application";
+
+    /// <summary>
+    /// The exit 18 message for a download whose source shrank after its size was read:
+    /// curl 8.24.0's <c>file_check_eof</c> (BL-6768).
+    /// </summary>
+    internal const string FileEndedBeforeExpectedSize = "File ended before the expected size";
+
+    /// <summary>
+    /// The exit 23 message for an upload whose destination failed to close: curl 8.24.0's
+    /// <c>file_upload</c> returns <c>CURLE_WRITE_ERROR</c> without a <c>failf</c> (BL-6768), so the
+    /// message is that code's easy error text.
+    /// </summary>
+    internal const string UploadCloseFailed = "Failure writing output to destination";
+
+    /// <summary>
+    /// The exit 28 message for a transfer that outlasted <c>-m</c>/<c>--max-time</c>:
+    /// curl 8.24.0's <c>file_read</c> (BL-6768).
+    /// </summary>
+    internal const string FileTransferTimedOut = "File transfer timed out";
 
     /// <summary>
     /// The byte curl writes after each listed directory entry name.

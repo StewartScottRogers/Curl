@@ -181,7 +181,7 @@ public sealed class LibTestPrograms
         new Lib1555(),
         new Lib1556(),
         new Lib1557(),
-        new Lib1558(),
+        new Lib1558(TimeProvider.System),
         new Lib1559(),
         new Lib1560(OperatingSystem.IsWindows()),
         new Lib1564(TimeProvider.System),

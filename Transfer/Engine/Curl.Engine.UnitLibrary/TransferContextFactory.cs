@@ -283,6 +283,7 @@ internal sealed class TransferContextFactory(Stream standardInput, TimeProvider?
             PathAsIs = network.PathAsIs,
             ConnectTimeout = ConnectTimeoutOf(network),
             MaxTime = MaxTimeOf(transfer),
+            ReceiveBufferSize = transfer.BufferSize,
             OperationStarted = OperationStartedOf(maxTimeWatchdog),
             TimeCondition = TimeConditionOf(transfer),
             RemoteTime = transfer.FileTime,
