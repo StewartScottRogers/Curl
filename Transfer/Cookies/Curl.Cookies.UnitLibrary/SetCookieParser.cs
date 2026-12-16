@@ -101,10 +101,8 @@ public static class SetCookieParser
     /// <item><c>invalid octets in value, cookie dropped</c>: a tab or other control character inside a part's trimmed value.</item>
     /// <item><c>invalid cookie, dropped</c>: the first part has no <c>=</c>, or an empty name.</item>
     /// <item><c>skipped cookie because not 'secure'</c>: <c>Secure</c> from an origin that is not secure.</item>
-    /// <item><c>skipped cookie with bad tailmatch domain: </c> and the rest of the header from the
-    /// <c>Domain</c> value that failed to match, its leading blanks and one leading dot left out, then the
-    /// line's CR LF, which curl's <c>%s</c> prints too (BL-1298). A header line received with a bare LF
-    /// would print only LF in curl; the header value no longer says which ending it had.</item>
+    /// <item><c>skipped cookie with bad tailmatch domain: </c> and the <c>Domain</c> value that failed to match, its leading blanks and one leading dot left out
+    /// and nothing after it, with no line end of its own (curl 8.24.0, BL-6798).</item>
     /// <item><c>oversized cookie dropped, name/val </c><i>n</i><c> + </c><i>v</i><c> bytes</c>: the trimmed
     /// name's <i>n</i> and value's <i>v</i> characters are more than <see cref="LongestNameAndValue"/> together
     /// (measured on curl 8.21.0, 2026-10-02, BL-1225: a 4000-byte name and a 97-byte value print
@@ -183,7 +181,7 @@ public static class SetCookieParser
             return null;
         }
 
-        CookieUnderConstruction cookie = new(headerValue, requestUrl, now.ToUnixTimeSeconds(), usedProxy);
+        CookieUnderConstruction cookie = new(requestUrl, now.ToUnixTimeSeconds(), usedProxy);
         if (!TryReadParts(headerValue, cookie))
         {
             refusal = cookie.Refusal;
@@ -270,47 +268,41 @@ public static class SetCookieParser
         position = nameEnd;
         if (!hasEquals)
         {
-            return new HeaderPart(name, hasEquals: false, string.Empty, nameEnd);
+            return new HeaderPart(name, hasEquals: false, string.Empty);
         }
 
-        string value = ReadValue(text, ref position, out int valueStart);
-        return new HeaderPart(name, hasEquals: true, value, valueStart);
+        string value = ReadValue(text, ref position);
+        return new HeaderPart(name, hasEquals: true, value);
     }
 
     /// <summary>
-    /// Reads from just after the <c>=</c> at <paramref name="position"/> up to the next <c>;</c>, trimmed;
-    /// <paramref name="valueStart"/> is where the trimmed value starts in <paramref name="text"/>.
+    /// Reads from just after the <c>=</c> at <paramref name="position"/> up to the next <c>;</c>, trimmed.
     /// </summary>
-    private static string ReadValue(string text, ref int position, out int valueStart)
+    private static string ReadValue(string text, ref int position)
     {
         int untrimmedStart = position + 1;
         int valueEnd = text.IndexOf(';', untrimmedStart);
         position = valueEnd < 0 ? text.Length : valueEnd;
-        string withoutLeadingBlanks = text[untrimmedStart..position].TrimStart(' ', '\t');
-        valueStart = position - withoutLeadingBlanks.Length;
-        return withoutLeadingBlanks.TrimEnd(' ', '\t');
+        return text[untrimmedStart..position].Trim(' ', '\t');
     }
 
     /// <summary>
-    /// One <c>;</c>-separated part: its trimmed name, whether <c>=</c> followed it, its trimmed value, and
-    /// where that value starts in the header.
+    /// One <c>;</c>-separated part: its trimmed name, whether <c>=</c> followed it, and its trimmed value.
     /// </summary>
-    private readonly struct HeaderPart(string name, bool hasEquals, string value, int valueStart)
+    private readonly struct HeaderPart(string name, bool hasEquals, string value)
     {
         public string Name { get; } = name;
 
         public bool HasEquals { get; } = hasEquals;
 
         public string Value { get; } = value;
-
-        public int ValueStart { get; } = valueStart;
     }
 
     /// <summary>
-    /// The fields read so far from <paramref name="headerValue"/>, as curl fills its <c>struct Cookie</c> while it
+    /// The fields read so far from a header, as curl fills its <c>struct Cookie</c> while it
     /// parses; <paramref name="requestUrl"/> is <see langword="null"/> for a line of a cookie file.
     /// </summary>
-    private sealed class CookieUnderConstruction(string headerValue, CurlUrl? requestUrl, long nowUnixSeconds, bool usedProxy)
+    private sealed class CookieUnderConstruction(CurlUrl? requestUrl, long nowUnixSeconds, bool usedProxy)
     {
         private readonly string? host = requestUrl is null ? null : CookieOrigin.HostOf(requestUrl);
 
@@ -440,7 +432,7 @@ public static class SetCookieParser
             bool matches = hostIsIpAddress ? string.Equals(candidate, host, StringComparison.Ordinal) : CookieOrigin.IsDomainOrSubdomain(candidate, host);
             domain = candidate;
             includesSubdomains = !hostIsIpAddress;
-            return matches || Refuse($"skipped cookie with bad tailmatch domain: {headerValue[(part.ValueStart + dotLength)..]}\r\n");
+            return matches || Refuse($"skipped cookie with bad tailmatch domain: {candidate}");
         }
 
         /// <summary>

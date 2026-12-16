@@ -474,14 +474,14 @@ public sealed class SetCookieParserTests
         AssertParsesAsCurlDid("http://127.0.0.1/", header, expectedJarLine);
 
     /// <summary>
-    /// The three headers measured on curl 8.21.0 on 2026-10-02 (BL-1298): curl's refusal prints the rest of the
-    /// header line from the <c>Domain</c> value, its CR LF included (<c>lib/cookie.c</c> lines 518-525).
+    /// The three headers measured on curl 8.24.0 on 2026-12-16 (BL-6798): the refusal names only the domain, with no line end
+    /// of its own.
     /// </summary>
     [TestMethod]
-    [DataRow("g=1; Domain=.example.com; Path=/", "skipped cookie with bad tailmatch domain: example.com; Path=/\r\n")]
-    [DataRow("h=1; Domain=example.com", "skipped cookie with bad tailmatch domain: example.com\r\n")]
-    [DataRow("i=1; Domain=example.com  ", "skipped cookie with bad tailmatch domain: example.com  \r\n")]
-    public void Parse_DomainTheHostMayNotSet_RefusesWithTheRestOfTheLineAndItsCrLf(string header, string expectedRefusal)
+    [DataRow("g=1; Domain=.example.com; Path=/", "skipped cookie with bad tailmatch domain: example.com")]
+    [DataRow("h=1; Domain=example.com", "skipped cookie with bad tailmatch domain: example.com")]
+    [DataRow("i=1; Domain=example.com  ", "skipped cookie with bad tailmatch domain: example.com")]
+    public void Parse_DomainTheHostMayNotSet_RefusesNamingOnlyTheDomain(string header, string expectedRefusal)
     {
         DateTimeOffset now = DateTimeOffset.FromUnixTimeSeconds(Now);
         CurlUrl url = CurlUrl.Parse("http://127.0.0.1/");
