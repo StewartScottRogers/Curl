@@ -1025,7 +1025,7 @@ public sealed class FileProtocolHandler(IFileSystem fileSystem, IConnectionNumbe
         }
         catch (Exception)
         {
-            destination.Dispose();
+            await CloseAsync(destination).ConfigureAwait(false);
             throw;
         }
 

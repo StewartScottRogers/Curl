@@ -8,7 +8,7 @@ depends-on: []
 touches: [Original/Protocols/File/Curl.Original.Protocol.File.UnitLibrary/FileProtocolHandler.cs, Original/Protocols/File/Curl.Original.Protocol.File.UnitTests]
 requirement: none
 created: 2026-12-16
-completed:
+completed: 2026-12-16
 ---
 # BL-6794 — A failed file:// upload whose destination also fails to close still ends with a curl exit code
 
@@ -22,8 +22,8 @@ Left as a risk by BL-6768: `FileProtocolHandler.UploadThenCloseAsync` calls a sy
 
 ## Acceptance criteria
 
-- [ ] A focused unit test in `Curl.Original.Protocol.File.UnitTests` pins an upload whose write fails and whose destination close also throws IOException: the handler returns a result with a curl exit code and throws nothing.
-- [ ] `powershell -NoProfile -File Measure-CodeQuality.ps1` on the changed library reports no member outside the four gates, `dotnet build` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] A focused unit test in `Curl.Original.Protocol.File.UnitTests` pins an upload whose write fails and whose destination close also throws IOException: the handler returns a result with a curl exit code and throws nothing.
+- [x] `powershell -NoProfile -File Measure-CodeQuality.ps1` on the changed library reports no member outside the four gates, `dotnet build` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
 
@@ -31,3 +31,4 @@ Left as a risk by BL-6768: `FileProtocolHandler.UploadThenCloseAsync` calls a sy
 
 - 2026-12-16: Created.
 - 2026-12-16: Backlog -> Doing. Criteria at claim: ad0df5f5 30365076.
+- 2026-12-16: Doing -> Done. UploadThenCloseAsync closes through CloseAsync on failure, so a failing close never replaces the original exception

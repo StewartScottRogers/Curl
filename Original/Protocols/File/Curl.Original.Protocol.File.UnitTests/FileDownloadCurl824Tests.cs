@@ -359,6 +359,65 @@ public sealed class FileDownloadCurl824Tests
         }
     }
 
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public async Task ExecuteAsync_UploadCancelledWhileWritingWhoseDestinationFailsToClose_KeepsTheCancellation(bool closesAsynchronously)
+    {
+        using var cancellation = new CancellationTokenSource();
+        var fileSystem = new FakeFileSystem();
+        fileSystem.WriteInto(OsPath, new CancellingThenClosingFails(cancellation, closesAsynchronously));
+        var context = new TransferContext
+        {
+            Url = FileUrl,
+            Output = new MemoryStream(),
+            Upload = new MemoryStream([1, 2, 3]),
+            CancellationToken = cancellation.Token,
+        };
+
+        await Assert.ThrowsAsync<OperationCanceledException>(
+            async () => await new FileProtocolHandler(fileSystem).ExecuteAsync(context));
+    }
+
+    [TestMethod]
+    public async Task ExecuteAsync_UploadWhoseWriteFailsAndWhoseDestinationFailsToClose_EndsWithAnExitCodeAndThrowsNothing()
+    {
+        var fileSystem = new FakeFileSystem();
+        fileSystem.WriteInto(OsPath, new WriteFailsThenClosingFails());
+        var context = new TransferContext { Url = FileUrl, Output = new MemoryStream(), Upload = new MemoryStream([1, 2, 3]) };
+
+        TransferResult result = await new FileProtocolHandler(fileSystem).ExecuteAsync(context);
+
+        Assert.AreEqual(CurlExitCode.SendError, result.ExitCode);
+    }
+
+    private sealed class CancellingThenClosingFails(CancellationTokenSource cancellation, bool closesAsynchronously) : MemoryStream
+    {
+        public override ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken = default)
+        {
+            cancellation.Cancel();
+            throw new OperationCanceledException(cancellationToken);
+        }
+
+        public override async ValueTask DisposeAsync()
+        {
+            if (closesAsynchronously)
+            {
+                await Task.Yield();
+            }
+
+            throw new IOException("close failed");
+        }
+    }
+
+    private sealed class WriteFailsThenClosingFails : MemoryStream
+    {
+        public override ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken = default) =>
+            throw new IOException("write failed");
+
+        public override ValueTask DisposeAsync() => throw new IOException("close failed");
+    }
+
     private sealed class ClosingFails : MemoryStream
     {
         public override ValueTask DisposeAsync() => throw new IOException("close failed");
