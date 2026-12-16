@@ -15,7 +15,7 @@ namespace Libcurl.UnitTests.Misc.Version;
 public sealed class CurlVersionTests
 {
     // The Schannel reference build's curl -V, as Curl.Cli's CurlVersionText pins it (ADR-0021):
-    // "curl 8.22.0 (x86_64-w64-mingw32) libcurl/8.22.0 Schannel", its Protocols: line without the
+    // "curl 8.22.0 (x86_64-w64-mingw32) libcurl/8.22.0 Schannel" (library tokens left out), its Protocols: line without the
     // tool's own ipfs and ipns, and its Features: line.
     private static readonly CurlVersionInfo SchannelBuild = new()
     {
@@ -132,6 +132,32 @@ public sealed class CurlVersionTests
     }
 
     [TestMethod]
+    public async Task TextAndInfo_EngineReportingLibraries_AppendTheirTokensAndFillTheirFields()
+    {
+        CurlVersionInfo build = SchannelBuild with
+        {
+            LibraryTokens = ["zlib/1.4", "WinIDN"],
+            LibzVersion = "1.4",
+            BrotliVersion = "1.2.1",
+            BrotliVersionNumber = 0x1002001,
+            ZstdVersion = "1.6.0",
+            ZstdVersionNumber = 10600,
+            LibsshVersion = "libssh2/1.11.1",
+        };
+        await using CurlLibrary library = Init(build);
+
+        CurlVersionInfoData info = CurlVersion.Info(library);
+
+        Assert.AreEqual("libcurl/8.24.0 Schannel zlib/1.4 WinIDN", CurlVersion.Text(library));
+        Assert.AreEqual("1.4", info.LibzVersion);
+        Assert.AreEqual("1.2.1", info.BrotliVersion);
+        Assert.AreEqual(0x1002001, info.BrotliVersionNumber);
+        Assert.AreEqual("1.6.0", info.ZstdVersion);
+        Assert.AreEqual(10600, info.ZstdVersionNumber);
+        Assert.AreEqual("libssh2/1.11.1", info.LibsshVersion);
+    }
+
+    [TestMethod]
     public async Task TextAndInfo_AfterGlobalCleanup_StillAnswer()
     {
         CurlLibrary library = Init(SchannelBuild);
@@ -151,7 +177,7 @@ public sealed class CurlVersionTests
         CurlVersionInfoData info = CurlVersion.Info(library, CurlVersionAge.Now);
 
         StringAssert.Contains(lines[0], ") " + text);
-        StringAssert.StartsWith(lines[0], $"curl {info.Version} ({info.Host}) libcurl/{info.Version} {info.SslVersion}");
+        Assert.AreEqual($"curl {info.Version} ({info.Host}) {text}", lines[0]);
         string[] protocols = [.. info.Protocols, "ipfs", "ipns"];
         Array.Sort(protocols, StringComparer.Ordinal);
         Assert.AreEqual("Protocols: " + string.Join(' ', protocols), lines[2]);

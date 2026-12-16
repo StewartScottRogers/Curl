@@ -37,13 +37,25 @@ internal static class ManagedCurlVersion
     /// <param name="isWindows">Whether the running system is Windows.</param>
     /// <param name="isMacOS">Whether the running system is macOS; read only when <paramref name="isWindows" /> is <see langword="false" />.</param>
     /// <returns>
-    /// The mingw host and <c>Schannel</c> with the Windows features on Windows, the Apple host and
+    /// The mingw host, <c>Schannel</c>, the library tokens and versions of -V's first line, and the Windows features on Windows, the Apple host and
     /// <c>SecureTransport</c> on macOS, and the GNU/Linux host and <c>OpenSSL</c> anywhere else.
     /// </returns>
     internal static CurlVersionInfo For(bool isWindows, bool isMacOS) =>
-        isWindows ? Of("Windows", "Schannel", WindowsFeatures)
+        isWindows ? Windows()
         : isMacOS ? Of("aarch64-apple-darwin25.0.0", "SecureTransport", Features)
         : Of("x86_64-pc-linux-gnu", "OpenSSL", Features);
+
+    // The 8.24.0 Schannel build's -V first line after "Schannel" (ADR-1645): curl_version appends the tokens, curl_version_info reports the versions.
+    private static CurlVersionInfo Windows() => Of("x86_64-w64-mingw32", "Schannel", WindowsFeatures) with
+    {
+        LibraryTokens = ["zlib/1.4", "brotli/1.2.1", "zstd/1.6.0", "WinIDN", "libpsl/0.23.3", "libssh2/1.11.1", "WinLDAP"],
+        LibzVersion = "1.4",
+        BrotliVersion = "1.2.1",
+        BrotliVersionNumber = 0x1002001,
+        ZstdVersion = "1.6.0",
+        ZstdVersionNumber = 10600,
+        LibsshVersion = "libssh2/1.11.1",
+    };
 
     private static CurlVersionInfo Of(string host, string tlsBackend, string[] features) => new()
     {
