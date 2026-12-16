@@ -289,17 +289,15 @@ public sealed class CommandLineParserAdversarialTests
     }
 
     [TestMethod]
-    public void Parse_ConfigFileWithCarriageReturnOnlyLineEnds_ReadsOneLineWithTheCarriageReturnInTheOptionName()
+    public void Parse_ConfigFileWithCarriageReturnOnlyLineEnds_EndsTheOptionAtTheCarriageReturn()
     {
-        CommandLineParseResult result = Parse(["-K", "c3"], ("c3", "silent\rurl = http://h/c\r"));
+        CommandLineParseResult result = Parse(["-K", "c3", "http://h/"], ("c3", "silent\rurl = http://h/c\r"));
 
         AssertRefused(
             result,
             CurlExitCode.FailedInit,
-            "curl: c3:1 config file option 'silent\rurl' is unknown",
-            "curl: option -K: found an unknown config option");
+            "curl: option -K: had unsupported trailing garbage");
     }
-
     [TestMethod]
     public void Parse_ConfigFileUrlWithNothingAfterTheEquals_RefusesAsRequiresParameter()
     {

@@ -8,7 +8,7 @@ depends-on: []
 touches: [CommandLine/Cli/Curl.Cli.UnitLibrary/ConfigFileSyntax.cs, CommandLine/Cli/Curl.Cli.UnitTests, Conformance/Harness/Curl.Conformance.UnitTests/PassingUpstreamCases.txt]
 requirement: none
 created: 2026-12-16
-completed:
+completed: 2026-12-16
 ---
 # BL-6765 - Config files (-K): indented options and CRLF line endings are accepted, skipped lines count in line numbers
 
@@ -24,14 +24,17 @@ Measured: test430 (changed: the third -K file indents `--next`, `url`, `header` 
 
 ## Acceptance criteria
 
-- [ ] test430 passes (three POSTs, exit 0) and test459 passes (stderr names `config:4`).
-- [ ] Cases 430 and 459 are added to `Conformance/Harness/Curl.Conformance.UnitTests/PassingUpstreamCases.txt`.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the behaviour without the upstream case (ADR-0482).
-- [ ] `powershell -NoProfile -File Measure-CodeQuality.ps1` on each changed library reports no member outside the four gates, `dotnet build` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] test430 passes (three POSTs, exit 0) and test459 passes (stderr names `config:4`).
+- [x] Cases 430 and 459 are added to `Conformance/Harness/Curl.Conformance.UnitTests/PassingUpstreamCases.txt`.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the behaviour without the upstream case (ADR-0482).
+- [x] `powershell -NoProfile -File Measure-CodeQuality.ps1` on each changed library reports no member outside the four gates, `dotnet build` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+Ported curl 8.24.0 tool_parsecfg.c: every line read is counted (skipped ones too); leading ISSPACE skipped, whitespace-only lines skipped; option ends at any ISSPACE or separator. Cases 430 and 459 added to the ratchet; focused tests in Curl.Cli.UnitTests.
 
 ## Log
 
 - 2026-12-16: Created.
 - 2026-12-16: Backlog -> Doing. Criteria at claim: d94f5262 0afd6129 095c3e65 b1ad44ec.
+- 2026-12-16: Doing -> Done. Ported curl 8.24.0 config line handling; cases 430, 459 pass
