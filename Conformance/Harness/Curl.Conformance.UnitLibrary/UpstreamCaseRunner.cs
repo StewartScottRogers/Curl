@@ -221,6 +221,9 @@ public sealed class UpstreamCaseRunner(
     /// <summary>The feature <c>runtests.pl</c> reports when its nghttpx serves HTTP/3, reported when an <see cref="UpstreamHttp3Server"/> is given.</summary>
     public const string Http3ServerFeature = "nghttpx-h3";
 
+    /// <summary>The feature <c>runtests.pl</c> reports when its nghttpx serves HTTP/2, reported when an <see cref="UpstreamHttp2Server"/> is given.</summary>
+    public const string Http2ServerFeature = "nghttpx";
+
     /// <summary>
     /// The value of <c>%HTTPUNIXPATH</c>, upstream's <c>http-unix</c> server: the relative path <c>runtests.pl</c>'s
     /// <c>http.sock</c> has under its relative log directory, short enough for a <c>sockaddr_un</c> wherever the

@@ -32,6 +32,27 @@ public sealed class UpstreamCaseVerificationTests
     }
 
     [TestMethod]
+    public void FindFirstDifference_FtpCaseProtocolWithoutQuit_IgnoresTheQuitCurlSendsAtExit()
+    {
+        // From curl 8.24.0 an FTP case no longer lists QUIT in its <protocol>.
+        string sections = "<client>\n<server>\nftp\n</server>\n</client>\n<verify>\n<protocol crlf=\"yes\">\nUSER anonymous\n</protocol>\n</verify>\n";
+
+        string? difference = Verify(sections, Run(received: "USER anonymous\r\nQUIT\r\n"));
+        ExpectDifference(null, difference);
+        Assert.IsNull(difference);
+    }
+
+    [TestMethod]
+    public void FindFirstDifference_ImapCaseProtocolWithoutQuit_StillReportsTheQuit()
+    {
+        string sections = "<client>\n<server>\nimap\n</server>\n</client>\n<verify>\n<protocol crlf=\"yes\">\nA001 LOGIN\n</protocol>\n</verify>\n";
+
+        string? difference = Verify(sections, Run(received: "A001 LOGIN\r\nQUIT\r\n"));
+
+        Assert.AreEqual("<verify><protocol> differs at byte 12 (line 2): expected the end, got \"QUIT\\r\\n\"", FirstLine(difference));
+    }
+
+    [TestMethod]
     public void FindFirstDifference_ProtocolWithCrlfAndNonewline_CutsTheLastLineFeedBeforeForcingCrlf()
     {
         string sections = "<verify>\n<protocol crlf=\"yes\" nonewline=\"yes\">\nPOST / HTTP/1.1\n\nbody\n</protocol>\n</verify>\n";

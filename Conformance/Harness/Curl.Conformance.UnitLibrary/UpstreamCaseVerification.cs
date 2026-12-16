@@ -85,12 +85,19 @@ internal static class UpstreamCaseVerification
             return null;
         }
 
-        Regex[] strips = UpstreamTestPartBodies.Lines(testCase.Find("verify", "strip"))
-            .Select(line => UpstreamRegex.TryCreate(line, RegexOptions.None, stripMatchTimeout)).OfType<Regex>().ToArray();
+        Regex[] strips = [.. UpstreamTestPartBodies.Lines(testCase.Find("verify", "strip"))
+            .Select(line => UpstreamRegex.TryCreate(line, RegexOptions.None, stripMatchTimeout)).OfType<Regex>(), .. FtpQuitStrips(testCase, stripMatchTimeout)];
         byte[] expected = Strip(Expected(part), strips, []);
         byte[] actual = Strip(received, strips, Substitutions(testCase, "strippart"));
         return UpstreamFirstDifference.Describe($"<verify><{partName}>", expected, actual);
     }
+
+    // From curl 8.24.0 an FTP case's <protocol> no longer lists the QUIT curl sends at exit (the six that still
+    // name it say <strip> QUIT): a case with an FTP server drops that line from both sides.
+    private static IEnumerable<Regex> FtpQuitStrips(UpstreamTestCase testCase, TimeSpan stripMatchTimeout) =>
+        UpstreamTestPartBodies.Lines(testCase.Find("client", "server")).Intersect(UpstreamCaseScreening.FtpServers).Any()
+            ? [new Regex(@"^QUIT\r?$", RegexOptions.None, stripMatchTimeout)]
+            : [];
 
     // runtests.pl runs each <strippart> line on the stored upload, as on the protocol, but no <strip>,
     // then compares it with <upload>: test646 and test1187 cut their random MIME boundary that way.
