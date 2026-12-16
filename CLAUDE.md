@@ -19,7 +19,9 @@ injected interfaces so it can be unit tested without a network. See
   `hrdrClaudeNative.sh`, `Audit/RunAudit.sh`, `Gap/RunGapAnalysis.sh`, `Measure-CodeQuality.sh`,
   `Record-CurlExchange.sh`, `Record-StapledOcspExchange.sh`, `New-DifferentialPki.sh`,
   `Set-DifferentialEnvironment.sh`, `Update-PublicSuffixList.sh`, `Setup-UnixFactoryHost.sh` and
-  `install.sh`. On Windows, PowerShell or `cmd` syntax and backslash paths are fine; in a script,
+  `install.sh`. Two are Windows only, with no `.sh`: `RunSandboxedClaude.cmd` and
+  `hrdrSandboxedClaudeNative.cmd`, which run Claude in a fresh Docker Sandbox with the tools of the kit
+  `Sandbox/dotnet-powershell` (.NET SDK, PowerShell). On Windows, PowerShell or `cmd` syntax and backslash paths are fine; in a script,
   build paths with `Join-Path` or forward slashes so it runs everywhere.
 
 ## Build and test commands
