@@ -5,7 +5,7 @@ priority: Normal
 assignee: Claude
 pipeline: feature
 depends-on: []
-[Hosts/Curl/Curl.Console/CurlCommandRunner.HeaderOutput.cs, Hosts/Curl/Curl.Console.UnitTests, Conformance/Harness/Curl.Conformance.UnitTests/PassingUpstreamCases.txt]
+touches: [Hosts/Curl/Curl.Console/ContentDispositionFileName.cs, Hosts/Curl/Curl.Console/CurlCommandRunner.OutputFileTransfer.cs, Hosts/Curl/Curl.Console.UnitTests, Conformance/Harness/Curl.Conformance.UnitTests/PassingUpstreamCases.txt]
 requirement: none
 created: 2026-12-16
 completed:
@@ -24,12 +24,14 @@ Measured: test1210 (changed, now two URLs `.../1210?junk` and `.../12100002` wit
 
 ## Acceptance criteria
 
-- [ ] test1210 passes (both files written, the second as `12100002` holding `54321`).
-- [ ] Case 1210 is added to `Conformance/Harness/Curl.Conformance.UnitTests/PassingUpstreamCases.txt`.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the behaviour without the upstream case (ADR-0482).
-- [ ] `powershell -NoProfile -File Measure-CodeQuality.ps1` on each changed library reports no member outside the four gates, `dotnet build` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] test1210 passes (both files written, the second as `12100002` holding `54321`).
+- [x] Case 1210 is added to `Conformance/Harness/Curl.Conformance.UnitTests/PassingUpstreamCases.txt`.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the behaviour without the upstream case (ADR-0482).
+- [x] `powershell -NoProfile -File Measure-CodeQuality.ps1` on each changed library reports no member outside the four gates, `dotnet build` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+Fixed in `ContentDispositionFileName.ParseValue`: after the last `/` or `\`, an empty name, `.` or `..` is no filename (curl 8.24.0 `parse_filename`, commit 3d6140a). Replaces the old "ends in a slash" rule; `RemoteHeaderNamePath` no longer needs the `name.Length > 0` test. Old runner and stream tests that pinned the exit-23 on `filename="` now pin the URL name. Measured from Curl.Console.UnitTests.
 
 ## Log
 
