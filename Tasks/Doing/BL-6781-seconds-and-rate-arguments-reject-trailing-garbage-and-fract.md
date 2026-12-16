@@ -35,3 +35,4 @@ Measured with this repository's build: `--max-time 1x`, `--retry-delay 1x --retr
 ## Log
 
 - 2026-12-16: Created.
+- 2026-12-16: Backlog -> Doing. Criteria at claim: b69fc169 235b7530 dcb9a12f 095c3e65 b1ad44ec.
