@@ -55,3 +55,4 @@ line here: BL-6742 takes it out. Update `Record-CurlExchange.ps1`'s help to name
 ## Log
 
 - 2026-12-16: Created.
+- 2026-12-16: Backlog -> Doing. Criteria at claim: 9889bd16 aa00d791 88609aae fd2a8b14 ba81dbd9 3caf7d6d 44447f62.
