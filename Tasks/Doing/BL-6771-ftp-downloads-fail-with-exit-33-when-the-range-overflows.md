@@ -34,3 +34,4 @@ Measured: test1449 (changed) runs `ftp://HOST:PORT/1449 -r 36893488147419103232-
 ## Log
 
 - 2026-12-16: Created.
+- 2026-12-16: Backlog -> Doing. Criteria at claim: 7019ab0f b285784a 095c3e65 b1ad44ec.
