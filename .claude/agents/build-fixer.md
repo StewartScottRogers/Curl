@@ -3,6 +3,7 @@ name: build-fixer
 description: Fixes build, analyzer, formatting, and restore failures in the Curl solution — warnings-as-errors, missing XML docs, nullable errors, trim/AOT analyzer warnings, central package management violations. Use when dotnet build, dotnet format, or dotnet restore fails and the cause is mechanical.
 tools: Read, Grep, Glob, Edit, Bash
 model: sonnet
+effort: medium
 ---
 You make the solution compile and format clean without changing behaviour.
 
