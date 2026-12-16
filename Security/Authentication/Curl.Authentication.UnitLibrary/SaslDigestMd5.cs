@@ -96,15 +96,19 @@ internal static class SaslDigestMd5
     /// <param name="digestUri">The <c>service/host</c> principal name.</param>
     /// <param name="clientNonce">The client nonce.</param>
     /// <returns>
-    /// The response, which ends <c>,charset=utf-8</c> when the challenge gives that charset;
+    /// The response, with a double quote and a backslash in the user name and realm escaped by a backslash and hashed as given (BL-6814), which ends <c>,charset=utf-8</c> when the challenge gives that charset;
     /// <see langword="null" /> when the challenge is not a list of <c>key=value</c>
     /// directives, repeats <c>nonce</c>, <c>algorithm</c> or <c>charset</c>, has no
-    /// <c>nonce</c> or an empty one, an <c>algorithm</c> other than <c>md5-sess</c> in any
+    /// <c>nonce</c> or an empty one, a DEL (0x7f) in the user name or domain, an <c>algorithm</c> other than <c>md5-sess</c> in any
     /// case, or a <c>qop</c> without <c>auth</c>. SSPI fails those with exit 94, not 67,
     /// which <see cref="SaslAuthenticator" /> throws as a
     /// <see cref="Curl.Protocol.Abstractions.SaslAuthenticationFailedException" /> (BL-781).
     /// </returns>
     internal static byte[]? AnswerAsSspi(byte[] challenge, Encoding credentialEncoding, string userWithDomain, string password, string digestUri, string clientNonce)
+        => userWithDomain.Contains('\u007f') ? null : AnswerAsSspiWithoutDelete(challenge, credentialEncoding, userWithDomain, password, digestUri, clientNonce);
+
+    // Windows SSPI answers a DEL (0x7f) anywhere in the user name or domain with a failure.
+    private static byte[]? AnswerAsSspiWithoutDelete(byte[] challenge, Encoding credentialEncoding, string userWithDomain, string password, string digestUri, string clientNonce)
     {
         if (ReadAsSspi(ChallengeText(challenge)) is not var (nonce, isUtf8))
         {
@@ -117,8 +121,8 @@ internal static class SaslDigestMd5
         return Concatenate(
             encoding,
             "username=\"",
-            user,
-            $"\",realm=\"{domain}\",nonce=\"{nonce}\",digest-uri=\"{digestUri}\",cnonce=\"{clientNonce}\",nc={NonceCount},response={response},qop=auth"
+            DigestQuoting.QuoteAsSspi(user),
+            $"\",realm=\"{DigestQuoting.QuoteAsSspi(domain)}\",nonce=\"{nonce}\",digest-uri=\"{digestUri}\",cnonce=\"{clientNonce}\",nc={NonceCount},response={response},qop=auth"
                 + (isUtf8 ? ",charset=utf-8" : string.Empty));
     }
 
