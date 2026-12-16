@@ -14,8 +14,6 @@ namespace Curl.Engine;
 /// </summary>
 internal static class UrlPartText
 {
-    private const string HexDigits = "0123456789ABCDEF";
-
     private const byte Space = (byte)' ';
 
     private const byte Delete = 0x7f;
@@ -216,7 +214,7 @@ internal static class UrlPartText
         && (char.IsAsciiLetterLower((char)bytes[index + 1]) || char.IsAsciiLetterLower((char)bytes[index + 2]));
 
     private static void AppendHex(StringBuilder text, byte value) =>
-        text.Append('%').Append(HexDigits[value >> 4]).Append(HexDigits[value & 0xf]);
+        text.Append('%').Append(System.Convert.ToHexString([value]));
 
     private static UrlPartResult Convert(Func<string, string> conversion, string host)
     {

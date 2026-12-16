@@ -8,7 +8,7 @@ depends-on: [BL-6751]
 touches: [Extended/Protocols/Kafka/Curl.Extended.Protocol.Kafka.UnitLibrary/Wire/Crc32C.cs, Extended/Features/DeltaDownload/Curl.Extension.DeltaDownload.UnitLibrary/Md4.cs, Transfer/Engine/Curl.Engine.UnitLibrary/UrlPartText.cs, Transfer/Engine/Curl.Engine.UnitLibrary/UrlPartSetter.cs, Hosts/Libcurl/Libcurl/Misc/Strings/CurlStrings.cs, Transfer/Networking/Curl.Networking.UnitLibrary/PinnedPublicKey.cs, Documentation/Planning/Decisions]
 requirement: none
 created: 2026-12-16
-completed:
+completed: 2026-12-16
 ---
 # BL-6755 — Decide and record the remaining BCL-duplication judgement items (Crc32C, Md4, hex tables, pinned key base64)
 
@@ -24,17 +24,20 @@ Verify every site with a fresh grep first: the survey that found these sampled, 
 
 ## Acceptance criteria
 
-- [ ] Each of the four items is either swapped to the shared or BCL code, or keeps its code with a one-line reason in a comment or in an ADR marked Decided by Claude under Stewart's delegation.
-- [ ] If Kafka or DeltaDownload now references a shared library, the duplicate file is deleted, tests pass and VerifyExtensionIsolation stays green (dotnet build of that project with -warnaserror).
-- [ ] Hex-table and PinnedPublicKey changes keep byte-identical output and pass existing tests; a test pins any new base64 edge case.
-- [ ] The ADR index entry is added if an ADR is written.
-- [ ] Measure-CodeQuality.ps1 on every changed library shows all four gates met.
+- [x] Each of the four items is either swapped to the shared or BCL code, or keeps its code with a one-line reason in a comment or in an ADR marked Decided by Claude under Stewart's delegation.
+- [x] If Kafka or DeltaDownload now references a shared library, the duplicate file is deleted, tests pass and VerifyExtensionIsolation stays green (dotnet build of that project with -warnaserror).
+- [x] Hex-table and PinnedPublicKey changes keep byte-identical output and pass existing tests; a test pins any new base64 edge case.
+- [x] The ADR index entry is added if an ADR is written.
+- [x] Measure-CodeQuality.ps1 on every changed library shows all four gates met.
 
 ## Notes
 
 Depends on BL-6751 because both touch UrlPartText.cs and CurlStrings.cs. BCL survey: Convert.ToHexString, Base64.IsValid; Crc32 and Md4 are hand-built by decision (ADR-0070, no package).
 
+Decisions are in ADR-1647: Kafka and DeltaDownload reuse the shared Crc32Checksum and Curl.Cryptography.Md4; the three hex tables became Convert.ToHexString; PinnedPublicKey keeps its alphabet check (Base64.IsValid skips spaces and tabs, which curl refuses), now with a comment. No new base64 edge case was introduced, so no new test.
+
 ## Log
 
 - 2026-12-16: Created.
 - 2026-12-16: Backlog -> Doing. Criteria at claim: 975cabde a80ee919 399b4708 39d6ca5c 736cf983.
+- 2026-12-16: Doing -> Done. Kafka and DeltaDownload reuse shared CRC-32C and MD4, hex tables use Convert.ToHexString, pinned key alphabet check kept with reason (ADR-1647)

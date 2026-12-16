@@ -16,8 +16,6 @@ namespace Libcurl.Misc.Strings;
 /// </remarks>
 public static class CurlStrings
 {
-    private const string UppercaseHexDigits = "0123456789ABCDEF";
-
     /// <summary>
     /// <c>curl_easy_escape</c>: <paramref name="text"/> URL-encoded, every byte but the unreserved
     /// <c>A-Z a-z 0-9 - . _ ~</c> written as <c>%XX</c> in uppercase hex.
@@ -223,7 +221,7 @@ public static class CurlStrings
             return;
         }
 
-        escaped.Append('%').Append(UppercaseHexDigits[value >> 4]).Append(UppercaseHexDigits[value & 0x0F]);
+        escaped.Append('%').Append(Convert.ToHexString([value]));
     }
 
     private static bool IsUnreserved(byte value) =>
