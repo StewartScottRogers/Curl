@@ -7,7 +7,7 @@ namespace Curl.Output;
 
 /// <summary>
 /// Pins CGR-021: <c>%{content_type}</c>, <c>%header{…}</c> and <c>%{header_json}</c> write
-/// the response's header bytes unchanged, as curl 8.22.0 (mingw, Schannel) did on 2026-10-26,
+/// the response's header bytes unchanged, as curl 8.22.0 (mingw, Schannel) did on 2026-10-26 (curl 8.24.0 escapes in %{header_json} a byte that is not UTF-8 as \u00XX, BL-6774),
 /// not re-encoded from Latin-1 to UTF-8. The commands are in BL-3550's Notes.
 /// </summary>
 [TestClass]
@@ -39,8 +39,8 @@ public sealed class Cgr021Tests
         diagnostics.Act("written", Convert.ToHexString(written));
 
         byte[] expected = Encoding.Latin1.GetBytes(
-            "text/\xe9|caf\xc3\xa9 \xff\xfe end|{\"x-hi\":[\"caf\xc3\xa9 \xff\xfe end\"],\r\n" +
-            "\"content-type\":[\"text/\xe9\"],\r\n\"x-\xc3\xa9\":[\"v\"],\r\n\"content-length\":[\"2\"]\r\n}\r\n");
+            "text/\xe9|caf\xc3\xa9 \xff\xfe end|{\"x-hi\":[\"caf\xc3\xa9 \\u00ff\\u00fe end\"],\r\n" +
+            "\"content-type\":[\"text/\\u00e9\"],\r\n\"x-\xc3\xa9\":[\"v\"],\r\n\"content-length\":[\"2\"]\r\n}\r\n");
         diagnostics.Diff("written", Convert.ToHexString(expected), Convert.ToHexString(written));
         CollectionAssert.AreEqual(expected, written);
     }
