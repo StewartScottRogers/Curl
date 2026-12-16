@@ -37,3 +37,4 @@ BCL survey: System.Buffers.Text.Base64Url (.NET 9+) is the universal primitive h
 ## Log
 
 - 2026-12-16: Created.
+- 2026-12-16: Backlog -> Doing. Criteria at claim: 95f83007 871fe290 ed17544a d3bdd217 3981dbef.
