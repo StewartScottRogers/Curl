@@ -34,3 +34,4 @@ Measured: test1683 (changed) runs `-o exist1683 --no-clobber --retry 1 --retry-a
 ## Log
 
 - 2026-12-16: Created.
+- 2026-12-16: Backlog -> Doing. Criteria at claim: ba01868b 7e2e7fa3 095c3e65 b1ad44ec.
