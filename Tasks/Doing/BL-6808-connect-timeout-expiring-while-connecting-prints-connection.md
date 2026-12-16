@@ -31,3 +31,4 @@ Filed by BL-6785 (ADR-1641 step 3). Measured 2026-12-16 against 192.0.2.1: `--co
 ## Log
 
 - 2026-12-16: Created.
+- 2026-12-16: Backlog -> Doing. Criteria at claim: 266f4c8a eca4fe79 5f6ca825.
