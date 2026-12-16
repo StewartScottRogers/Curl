@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using System.Net;
 using System.Net.Sockets;
 using System.Text;
@@ -220,7 +221,7 @@ internal sealed class CoapProtocolHandler(IDatagramConnector connector, Func<int
         return new CoapMessage(
             CoapMessageType.Confirmable,
             method,
-            (ushort)((identifier[0] << 8) | identifier[1]),
+            BinaryPrimitives.ReadUInt16BigEndian(identifier),
             randomBytes(TokenLength),
             CoapRequest.UriOptionsOf(context.Url),
             await CoapRequest.PayloadOfAsync(context).ConfigureAwait(false));

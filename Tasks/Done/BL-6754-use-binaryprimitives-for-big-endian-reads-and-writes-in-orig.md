@@ -8,7 +8,7 @@ depends-on: []
 touches: [Original/Protocols/Telnet/Curl.Original.Protocol.Telnet.UnitLibrary/TelnetTraceReporter.cs, Original/Protocols/Rtsp/Curl.Original.Protocol.Rtsp.UnitLibrary/RtspInterleavedFrameFilter.cs, Original/Protocols/Ldap/Curl.Original.Protocol.Ldap.UnitLibrary/LdapBerWriter.cs, Extended/Protocols/Coap/Curl.Extended.Protocol.Coap.UnitLibrary/Client/CoapProtocolHandler.cs, Extended/Features/Dane/Curl.Extension.Dane.UnitLibrary/Dnssec/DnssecSignatureAlgorithm.cs, Extended/Features/WebSocketRepl/Curl.Extension.WebSocketRepl.UnitLibrary/Session/WebSocketReplSession.cs, Extended/Features/WireGuard/Curl.Extension.WireGuard.UnitLibrary/IpStack/InternetChecksum.cs, Extended/Protocols/Mqtt5/Curl.Extended.Protocol.Mqtt5.UnitLibrary/Encoding/Mqtt5Writer.cs]
 requirement: none
 created: 2026-12-16
-completed:
+completed: 2026-12-16
 ---
 # BL-6754 — Use BinaryPrimitives for big-endian reads and writes in original protocols and extensions
 
@@ -24,17 +24,18 @@ Verify every site with a fresh grep first: the survey that found these sampled, 
 
 ## Acceptance criteria
 
-- [ ] Each named file uses BinaryPrimitives for 16 and 32-bit big-endian values; hand-built varints, BER lengths and 24-bit lengths stay and each is noted in a comment.
-- [ ] Existing tests pass unchanged; bytes on the wire are identical.
-- [ ] dotnet build of the eight touched libraries with -warnaserror is clean and their fast tests pass.
-- [ ] Measure-CodeQuality.ps1 on the eight libraries shows all four gates met.
-- [ ] No extension gains a reference to an original protocol library or another extension (VerifyExtensionIsolation stays green).
+- [x] Each named file uses BinaryPrimitives for 16 and 32-bit big-endian values; hand-built varints, BER lengths and 24-bit lengths stay and each is noted in a comment.
+- [x] Existing tests pass unchanged; bytes on the wire are identical.
+- [x] dotnet build of the eight touched libraries with -warnaserror is clean and their fast tests pass.
+- [x] Measure-CodeQuality.ps1 on the eight libraries shows all four gates met.
+- [x] No extension gains a reference to an original protocol library or another extension (VerifyExtensionIsolation stays green).
 
 ## Notes
 
-BCL survey: BinaryPrimitives. If a lane finds the eight libraries too many for one run, split by library as new tasks.
+BCL survey: BinaryPrimitives (ReadUInt16BigEndian, WriteUInt16/Int32/UInt32BigEndian). Hand-built and kept, each noted in a comment: Mqtt5 variable byte integers, LDAP shortest-form BER lengths. Fresh grep found no further sites in the named files; Mqtt5Reader (not named) left alone. If a lane finds the eight libraries too many for one run, split by library as new tasks.
 
 ## Log
 
 - 2026-12-16: Created.
 - 2026-12-16: Backlog -> Doing. Criteria at claim: cff3b66b bdb63a3e 5ec5928a acab6804 ac217449.
+- 2026-12-16: Doing -> Done. Eight libraries use BinaryPrimitives; builds clean, fast tests pass, gates met

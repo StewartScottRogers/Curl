@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using System.Globalization;
 using System.Text;
 using Curl.Protocol.Abstractions;
@@ -203,8 +204,8 @@ internal sealed class TelnetTraceReporter(TelnetOutbox events)
     {
         if (subnegotiation.Length > 4)
         {
-            int width = (subnegotiation[1] << 8) | subnegotiation[2];
-            int height = (subnegotiation[3] << 8) | subnegotiation[4];
+            int width = BinaryPrimitives.ReadUInt16BigEndian(subnegotiation[1..]);
+            int height = BinaryPrimitives.ReadUInt16BigEndian(subnegotiation[3..]);
             events.ReportInfo(string.Create(CultureInfo.InvariantCulture, $"Width: {width} ; Height: {height}"));
         }
     }
