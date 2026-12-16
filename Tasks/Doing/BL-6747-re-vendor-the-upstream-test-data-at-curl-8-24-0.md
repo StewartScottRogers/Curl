@@ -50,3 +50,4 @@ example, `VendoredTestFileCount` and the vendored README's tag.
 ## Log
 
 - 2026-12-16: Created.
+- 2026-12-16: Backlog -> Doing. Criteria at claim: 034a904c 9d1e1422 cb29935d 44447f62.
