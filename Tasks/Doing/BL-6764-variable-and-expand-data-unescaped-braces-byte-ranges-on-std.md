@@ -35,3 +35,4 @@ Measured: test428 (changed) sends `Content-Length: 68`, upstream 67 for `--expan
 ## Log
 
 - 2026-12-16: Created.
+- 2026-12-16: Backlog -> Doing. Criteria at claim: 1b42772c fd26e1f3 d650f0ca 095c3e65 b1ad44ec.
