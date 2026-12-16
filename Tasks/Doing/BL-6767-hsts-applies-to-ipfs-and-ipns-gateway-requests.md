@@ -34,3 +34,4 @@ Measured: test722 (changed) runs `-x http://HOST:PORT --ipfs-gateway http://this
 ## Log
 
 - 2026-12-16: Created.
+- 2026-12-16: Backlog -> Doing. Criteria at claim: c087cef9 f8f3afd4 095c3e65 b1ad44ec.
