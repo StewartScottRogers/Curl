@@ -34,3 +34,4 @@ Measured: test3038 (changed: -J, --show-headers and --etag-save together must no
 ## Log
 
 - 2026-12-16: Created.
+- 2026-12-16: Backlog -> Doing. Criteria at claim: efd91aea e07ea10d 095c3e65 b1ad44ec.
