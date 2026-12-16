@@ -36,3 +36,4 @@ BL-6741 changed only the version and Release-Date of the Windows `-V` variant in
 ## Log
 
 - 2026-12-16: Created.
+- 2026-12-16: Backlog -> Doing. Criteria at claim: 3a9ca12d 4d83fa1c decb82fc 0c63eff3 4668d647.
