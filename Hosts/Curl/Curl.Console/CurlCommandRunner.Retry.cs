@@ -16,20 +16,25 @@ internal sealed partial class CurlCommandRunner
     /// and upload given, each read at the <c>--limit-rate</c> (<see cref="SendRateLimited(CommandLineOptions, Stream?)" />).
     /// </summary>
     /// <param name="options">The accepted command line.</param>
+    /// <param name="url">
+    /// The URL transferred: a <c>file://</c> upload is handed over unlimited, as curl 8.24.0 copies
+    /// the whole <c>-T</c> file whatever the <c>--limit-rate</c> (<c>sendf: avoid truncating rate-limited file
+    /// uploads</c>, BL-6769).
+    /// </param>
     /// <param name="range">The parsed <c>-r</c> range, or <see langword="null" />.</param>
     /// <param name="resumeFrom">The <c>-C</c> offset the attempt resumes from, or <see langword="null" />.</param>
     /// <param name="formBody">The <c>-F</c> body, or <see langword="null" />.</param>
     /// <param name="upload">The <c>-T</c> source, or <see langword="null" />.</param>
     /// <param name="proxy">The proxy chosen, or <see langword="null" /> to connect directly.</param>
     /// <returns>The pieces.</returns>
-    private EngineToolTransferInputs AttemptInputsOf(CommandLineOptions options, ByteRange? range, long? resumeFrom, HttpRequestBody? formBody, Stream? upload, ProxyEndpoint? proxy)
+    private EngineToolTransferInputs AttemptInputsOf(CommandLineOptions options, CurlUrl url, ByteRange? range, long? resumeFrom, HttpRequestBody? formBody, Stream? upload, ProxyEndpoint? proxy)
     {
         RunningTransferState state = Running;
         // Only a form built as a stream can be read at the rate; a form held in memory is sent as it is.
         HttpRequestBody? sentFormBody = formBody is StreamBody streamBody
             ? streamBody with { Content = SendRateLimited(options, streamBody.Content) }
             : formBody;
-        return new(proxy, state.LookedUpCredentials, state.Ssh, state.IfNoneMatchHeaders, range, resumeFrom, sentFormBody, SendRateLimited(options, upload), state.AltSvc);
+        return new(proxy, state.LookedUpCredentials, state.Ssh, state.IfNoneMatchHeaders, range, resumeFrom, sentFormBody, url.Scheme == "file" ? upload : SendRateLimited(options, upload), state.AltSvc);
     }
 
     /// <summary>

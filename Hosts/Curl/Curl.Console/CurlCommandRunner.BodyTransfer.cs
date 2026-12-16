@@ -92,7 +92,7 @@ internal sealed partial class CurlCommandRunner
                 _ =>
                 {
                     rewinder.Rewind();
-                    return AttemptInputsOf(options, range, options.ResumeFrom, formBody, upload, proxy);
+                    return AttemptInputsOf(options, url, range, options.ResumeFrom, formBody, upload, proxy);
                 });
             TransferResult result = toStandardOutput
                 ? await TransferToStandardOutputAsync(follower, options, attempt, terminalGuard).ConfigureAwait(false)

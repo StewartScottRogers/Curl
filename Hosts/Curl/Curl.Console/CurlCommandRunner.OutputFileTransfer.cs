@@ -196,7 +196,7 @@ internal sealed partial class CurlCommandRunner
                         attemptResumeFrom =>
                         {
                             rewinder.Rewind();
-                            return AttemptInputsOf(options, range, attemptResumeFrom, formBody, upload, proxy);
+                            return AttemptInputsOf(options, url, range, attemptResumeFrom, formBody, upload, proxy);
                         }),
                     resumeFrom,
                     output)
