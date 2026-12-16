@@ -12,6 +12,12 @@ namespace Curl.Original.Protocol.Ftp;
 internal static class FtpTransferMessages
 {
     /// <summary>
+    /// A download's <c>-r</c> text names no range (exit 33), as curl words <c>CURLE_RANGE_ERROR</c>
+    /// (BL-6771).
+    /// </summary>
+    internal const string RangeNotDelivered = "Requested range was not delivered by the server";
+
+    /// <summary>
     /// The server closed the connection before a reply was complete (exit 56), with the errno of this
     /// platform's curl: <see cref="ResponseReadingFailedWithErrno" /> for the running operating system.
     /// </summary>

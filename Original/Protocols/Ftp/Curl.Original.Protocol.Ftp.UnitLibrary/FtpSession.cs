@@ -1196,31 +1196,27 @@ internal sealed class FtpSession(
 
     /// <summary>
     /// Opens a download's data connection, then ends the download there when its <c>-r</c>
-    /// text names no range (<see cref="EndWhenRangeTextNamesNoRangeAsync" />).
+    /// text names no range (<see cref="EndWhenRangeTextNamesNoRange" />).
     /// </summary>
     private async ValueTask<TransferResult?> OpenDownloadDataConnectionAsync(string pretArgument) =>
         await OpenDataConnectionAsync(pretArgument).ConfigureAwait(false)
-            ?? await EndWhenRangeTextNamesNoRangeAsync().ConfigureAwait(false);
+            ?? EndWhenRangeTextNamesNoRange();
 
     /// <summary>
     /// Ends a download, a listing included, whose <c>-r</c> text names no range (<c>abc</c>, <c>-0</c>,
-    /// <c>5-2</c>: <see cref="ITransferContext.RangeText" /> set, <see cref="ITransferContext.Range" />
-    /// <see langword="null" />) once its data connection is open, with no <c>TYPE</c>,
-    /// <c>SIZE</c> or <c>RETR</c>, and exit 0: curl 8.21.0's <c>ftp_do_more</c> parses the
-    /// range only then, and the range error it gets does not reach the exit code (measured,
-    /// BL-1333).
+    /// <c>5-2</c>, a first position beyond 64 bits: <see cref="ITransferContext.RangeText" /> set,
+    /// <see cref="ITransferContext.Range" /> <see langword="null" />) once its data connection is
+    /// open, with no <c>TYPE</c>, <c>SIZE</c> or <c>RETR</c>, and exit 33: curl's <c>ftp_do_more</c>
+    /// parses the range only then. curl 8.21.0 lost the range error to the reply of the state
+    /// machine and exited 0 (BL-1333); 8.24.0 returns it ("ftp: return the error from an invalid
+    /// range on download", BL-6771). The connection is not kept, nothing is remembered about its
+    /// directory, and no <c>QUIT</c> goes out (ADR-1646).
     /// </summary>
     /// <returns><see langword="null" /> when the download goes on.</returns>
-    private async ValueTask<TransferResult?> EndWhenRangeTextNamesNoRangeAsync()
-    {
-        if (context.Range is not null || context.RangeText is null)
-        {
-            return null;
-        }
-
-        ReportRememberedDirectory();
-        return await EndAndKeepConnectionAsync().ConfigureAwait(false);
-    }
+    private TransferResult? EndWhenRangeTextNamesNoRange() =>
+        context.Range is not null || context.RangeText is null
+            ? null
+            : TransferResult.Failure(CurlExitCode.RangeError, FtpTransferMessages.RangeNotDelivered);
 
     /// <summary>Whether a download is a listing: the path names a directory, or <c>-l</c> or <c>;type=d</c> asks for one.</summary>
     private bool IsListing(FtpUrlPath path) => path.FileName.Length == 0 || typeCode.ListOnly;

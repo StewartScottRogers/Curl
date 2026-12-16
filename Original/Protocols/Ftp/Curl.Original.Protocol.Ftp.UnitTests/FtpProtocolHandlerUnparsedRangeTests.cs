@@ -7,11 +7,11 @@ namespace Curl.Original.Protocol.Ftp;
 /// <summary>
 /// Pins an <c>ftp://</c> download whose <c>-r</c> text names no range
 /// (<see cref="ITransferContext.RangeText" /> set, <see cref="ITransferContext.Range" />
-/// <see langword="null" />) against curl 8.21.0, measured 2026-10-03 with
-/// <c>Record-CurlExchange.ps1 -Ftp -CurlArgs '-sv','-r','5-2',...</c> (BL-1333): it logs in,
+/// <see langword="null" />) against curl 8.24.0 (BL-6771, upstream test1449): it logs in,
 /// sends <c>PWD</c> and <c>EPSV</c>, opens the data connection, then sends no <c>TYPE</c>,
-/// <c>SIZE</c> or <c>RETR</c> and exits 0 with nothing written; <c>abc</c> and <c>-0</c>
-/// end the same, and so does a listing.
+/// <c>SIZE</c>, <c>RETR</c> or <c>QUIT</c> and exits 33 with nothing written; <c>abc</c>,
+/// <c>-0</c> and a first position beyond 64 bits end the same, and so does a listing.
+/// curl 8.21.0 exited 0 (BL-1333).
 /// </summary>
 [TestClass]
 public sealed class FtpProtocolHandlerUnparsedRangeTests
@@ -32,7 +32,8 @@ public sealed class FtpProtocolHandlerUnparsedRangeTests
     [DataRow("5-2", DisplayName = "last before first")]
     [DataRow("abc", DisplayName = "no dash")]
     [DataRow("-0", DisplayName = "empty suffix")]
-    public async Task ExecuteAsync_RangeTextNamingNoRange_EndsAfterTheDataConnectionOpensWithExit0(string rangeText)
+    [DataRow("36893488147419103232-", DisplayName = "first position beyond 64 bits")]
+    public async Task ExecuteAsync_RangeTextNamingNoRange_EndsAfterTheDataConnectionOpensWithExit33(string rangeText)
     {
         var diagnostics = TestDiagnostics.For(TestContext);
         diagnostics.Arrange("rangeText", rangeText);
@@ -54,15 +55,13 @@ public sealed class FtpProtocolHandlerUnparsedRangeTests
         Assert.AreEqual(53563, run.Connector.Targets[1].Port);
         diagnostics.Diff("output", string.Empty, run.OutputText);
         Assert.AreEqual(string.Empty, run.OutputText);
-        diagnostics.Assert("result", TransferResult.Success(0), run.Result);
-        Assert.AreEqual(TransferResult.Success(0), run.Result);
-        diagnostics.Assert("result", CurlExitCode.Ok, run.Result.ExitCode);
-        Assert.AreEqual(CurlExitCode.Ok, run.Result.ExitCode);
-        CollectionAssert.AreEqual(
-            new[] { "Remembering we are in directory \"\"", "Connection #0 to host 127.0.0.1:18733 left intact" },
-            events.Info.TakeLast(2).ToArray());
-        diagnostics.Assert("matching info lines", 0, events.Info.Count(line => line.Contains("Requested range was not delivered", StringComparison.Ordinal)));
-        Assert.IsFalse(events.Info.Any(line => line.Contains("Requested range was not delivered", StringComparison.Ordinal)));
+        TransferResult expected = TransferResult.Failure(CurlExitCode.RangeError, "Requested range was not delivered by the server");
+        diagnostics.Assert("result", expected, run.Result);
+        Assert.AreEqual(expected, run.Result);
+        diagnostics.Assert("result", CurlExitCode.RangeError, run.Result.ExitCode);
+        Assert.AreEqual(CurlExitCode.RangeError, run.Result.ExitCode);
+        Assert.IsFalse(events.Info.Any(line => line.Contains("left intact", StringComparison.Ordinal)));
+        Assert.IsFalse(events.Info.Any(line => line.Contains("Remembering", StringComparison.Ordinal)));
     }
 
     [TestMethod]
@@ -83,8 +82,7 @@ public sealed class FtpProtocolHandlerUnparsedRangeTests
         Assert.AreEqual(LoginSent + "EPSV\r\n", run.Sent);
         diagnostics.Diff("output", string.Empty, run.OutputText);
         Assert.AreEqual(string.Empty, run.OutputText);
-        diagnostics.Assert("result", TransferResult.Success(0), run.Result);
-        Assert.AreEqual(TransferResult.Success(0), run.Result);
+        Assert.AreEqual(CurlExitCode.RangeError, run.Result.ExitCode);
     }
 
     [TestMethod]
