@@ -123,14 +123,15 @@ public static class SetCookieParser
     /// The <c>-v</c> line, without curl's <c>* </c>, when curl drops the cookie with one; otherwise
     /// <see langword="null"/>.
     /// </param>
+    /// <param name="usedProxy"><see langword="true"/> when the request was sent through a proxy, which makes a loopback host not secure (curl 8.24.0, BL-6762).</param>
     /// <returns>The cookie; <see langword="null"/> when curl drops it.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="headerValue"/> or <paramref name="requestUrl"/> is <see langword="null"/>.</exception>
-    public static Cookie? Parse(string headerValue, CurlUrl requestUrl, DateTimeOffset now, out string? refusal)
+    public static Cookie? Parse(string headerValue, CurlUrl requestUrl, DateTimeOffset now, out string? refusal, bool usedProxy = false)
     {
         ArgumentNullException.ThrowIfNull(headerValue);
         ArgumentNullException.ThrowIfNull(requestUrl);
 
-        return ParseFor(headerValue, requestUrl, now, out refusal);
+        return ParseFor(headerValue, requestUrl, now, usedProxy, out refusal);
     }
 
     /// <summary>
@@ -155,7 +156,7 @@ public static class SetCookieParser
     /// (BL-461).
     /// </summary>
     /// <remarks>
-    /// The lines are <see cref="Parse(string, CurlUrl, DateTimeOffset, out string?)"/>'s for the invalid octets
+    /// The lines are <see cref="Parse(string, CurlUrl, DateTimeOffset, out string?, bool)"/>'s for the invalid octets
     /// and for a first part with no <c>=</c> or no name, which curl 8.23.0 drops as <c>invalid cookie, dropped</c>
     /// (BL-6274); <c>Secure</c> and <c>Domain</c> never refuse a cookie file line.
     /// </remarks>
@@ -171,10 +172,10 @@ public static class SetCookieParser
     {
         ArgumentNullException.ThrowIfNull(headerValue);
 
-        return ParseFor(headerValue, requestUrl: null, now, out refusal);
+        return ParseFor(headerValue, requestUrl: null, now, usedProxy: false, out refusal);
     }
 
-    private static Cookie? ParseFor(string headerValue, CurlUrl? requestUrl, DateTimeOffset now, out string? refusal)
+    private static Cookie? ParseFor(string headerValue, CurlUrl? requestUrl, DateTimeOffset now, bool usedProxy, out string? refusal)
     {
         refusal = null;
         if (headerValue.Length > LongestHeaderValue)
@@ -182,7 +183,7 @@ public static class SetCookieParser
             return null;
         }
 
-        CookieUnderConstruction cookie = new(headerValue, requestUrl, now.ToUnixTimeSeconds());
+        CookieUnderConstruction cookie = new(headerValue, requestUrl, now.ToUnixTimeSeconds(), usedProxy);
         if (!TryReadParts(headerValue, cookie))
         {
             refusal = cookie.Refusal;
@@ -309,7 +310,7 @@ public static class SetCookieParser
     /// The fields read so far from <paramref name="headerValue"/>, as curl fills its <c>struct Cookie</c> while it
     /// parses; <paramref name="requestUrl"/> is <see langword="null"/> for a line of a cookie file.
     /// </summary>
-    private sealed class CookieUnderConstruction(string headerValue, CurlUrl? requestUrl, long nowUnixSeconds)
+    private sealed class CookieUnderConstruction(string headerValue, CurlUrl? requestUrl, long nowUnixSeconds, bool usedProxy)
     {
         private readonly string? host = requestUrl is null ? null : CookieOrigin.HostOf(requestUrl);
 
@@ -391,7 +392,7 @@ public static class SetCookieParser
             if (flag.Equals("secure", StringComparison.OrdinalIgnoreCase))
             {
                 isSecure = true;
-                return requestUrl is null || CookieOrigin.IsSecure(requestUrl) || Refuse("skipped cookie because not 'secure'");
+                return requestUrl is null || CookieOrigin.IsSecure(requestUrl, usedProxy) || Refuse("skipped cookie because not 'secure'");
             }
 
             isHttpOnly |= flag.Equals("httponly", StringComparison.OrdinalIgnoreCase);

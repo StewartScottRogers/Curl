@@ -449,13 +449,13 @@ internal sealed class ManagedShareHandle(TimeProvider timeProvider) : IShareHand
     /// <param name="transfer">The transfer the callbacks are told of.</param>
     private sealed class LockedCookieStore(ICookieStore inner, ManagedShareHandle share, IEasyTransfer transfer) : ICookieStore
     {
-        public string? GetCookieHeader(CurlUrl url, bool secure, DateTimeOffset now, ITransferEvents events) =>
-            share.Locked(transfer, CurlLockData.Cookie, () => inner.GetCookieHeader(url, secure, now, events));
+        public string? GetCookieHeader(CurlUrl url, bool secure, DateTimeOffset now, ITransferEvents events, bool usedProxy = false) =>
+            share.Locked(transfer, CurlLockData.Cookie, () => inner.GetCookieHeader(url, secure, now, events, usedProxy));
 
-        public string? GetStoredCookieHeader(CurlUrl url, bool secure, DateTimeOffset now, ITransferEvents events) =>
-            share.Locked(transfer, CurlLockData.Cookie, () => inner.GetStoredCookieHeader(url, secure, now, events));
+        public string? GetStoredCookieHeader(CurlUrl url, bool secure, DateTimeOffset now, ITransferEvents events, bool usedProxy = false) =>
+            share.Locked(transfer, CurlLockData.Cookie, () => inner.GetStoredCookieHeader(url, secure, now, events, usedProxy));
 
-        public int StoreFromResponse(CurlUrl url, string setCookieHeader, int storedFromResponse, DateTimeOffset now, ITransferEvents events) =>
-            share.Locked(transfer, CurlLockData.Cookie, () => inner.StoreFromResponse(url, setCookieHeader, storedFromResponse, now, events));
+        public int StoreFromResponse(CurlUrl url, string setCookieHeader, int storedFromResponse, DateTimeOffset now, ITransferEvents events, bool usedProxy = false) =>
+            share.Locked(transfer, CurlLockData.Cookie, () => inner.StoreFromResponse(url, setCookieHeader, storedFromResponse, now, events, usedProxy));
     }
 }

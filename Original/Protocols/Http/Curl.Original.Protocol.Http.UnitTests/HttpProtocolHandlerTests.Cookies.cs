@@ -99,6 +99,29 @@ public sealed partial class HttpProtocolHandlerTests
     }
 
     /// <summary>
+    /// curl 8.24.0 does not count a loopback host as a secure context for a request sent through a proxy
+    /// (BL-6762, test392, test382), so the store is told the request used one, for the <c>Cookie</c> lookup
+    /// and for each <c>Set-Cookie</c>.
+    /// </summary>
+    [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public async Task ExecuteAsync_ProxyOrNot_TellsTheStoreWhetherTheRequestUsedAProxy(bool throughProxy)
+    {
+        const string head = "HTTP/1.1 200 OK\r\nSet-Cookie: a=1; secure\r\nContent-Length: 2\r\n\r\nok";
+        ScriptedCookieStore store = new();
+        HttpRequestOptions options = new() { ForwardProxy = throughProxy ? new ProxyEndpoint(ProxyKind.Http, "127.0.0.1", 18183, null) : null };
+        Diagnostics.Arrange("through proxy", throughProxy.ToString());
+
+        TransferResult result = await CookieHandler(QueueConnector.For(Connection(head, 65536)), store)
+            .ExecuteAsync(CookieContext("http://localhost/392", options));
+
+        WriteResult(result);
+        Diagnostics.Assert("lookup told", throughProxy.ToString(), string.Join(",", store.RequestsUsedProxy));
+        CollectionAssert.AreEqual(new[] { throughProxy }, store.RequestsUsedProxy);
+        CollectionAssert.AreEqual(new[] { throughProxy }, store.ResponsesUsedProxy);
+    }
+    /// <summary>
     /// curl 8.21.0 prints its cookie-limit lines while it builds the request (<c>lib/cookie.c</c>,
     /// <c>lib/http.c</c>, BL-1108), so the store gets the transfer's events and a line it reports
     /// comes before the request's first header line.
