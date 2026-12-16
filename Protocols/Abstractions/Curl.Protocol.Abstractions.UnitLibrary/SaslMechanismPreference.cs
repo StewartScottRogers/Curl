@@ -57,6 +57,24 @@ public sealed class SaslMechanismPreference
     public static bool IsKnownMechanism(string mechanism) => KnownMechanisms.Contains(mechanism, StringComparer.OrdinalIgnoreCase);
 
     /// <summary>
+    /// Splits login options at <c>;</c> as curl 8.24.0's <c>*_parse_url_options</c> loops walk them: its key scan runs
+    /// through a <c>;</c> up to the next <c>=</c>, so an empty entry (a leading <c>;</c> or <c>;;</c>) makes a key such as
+    /// <c>;AUTH</c> and is refused; one trailing <c>;</c> is allowed.
+    /// </summary>
+    /// <param name="options">The login options, or <see langword="null" /> for none.</param>
+    /// <returns>The options in order, or <see langword="null" /> when curl refuses them because an entry is empty.</returns>
+    public static IReadOnlyList<string>? SplitLoginOptions(string? options)
+    {
+        List<string> entries = [.. (options ?? string.Empty).Split(';')];
+        if (entries[^1].Length == 0)
+        {
+            entries.RemoveAt(entries.Count - 1);
+        }
+
+        return entries.Contains(string.Empty) ? null : entries;
+    }
+
+    /// <summary>
     /// Reads the value of one <c>AUTH=</c> option.
     /// </summary>
     /// <param name="value">What follows <c>AUTH=</c>.</param>

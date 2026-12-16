@@ -48,6 +48,23 @@ public sealed class SaslMechanismPreferenceTests
     }
 
     [TestMethod]
+    [DataRow(null, "")]
+    [DataRow("", "")]
+    [DataRow("AUTH=PLAIN", "AUTH=PLAIN")]
+    [DataRow("AUTH=PLAIN;", "AUTH=PLAIN")]
+    [DataRow("AUTH=PLAIN;AUTH=LOGIN", "AUTH=PLAIN|AUTH=LOGIN")]
+    public void SplitLoginOptions_NoEmptyEntry_ListsTheOptions(string? options, string expected) =>
+        Assert.AreEqual(expected, string.Join("|", SaslMechanismPreference.SplitLoginOptions(options)!));
+
+    [TestMethod]
+    [DataRow(";")]
+    [DataRow(";AUTH=PLAIN")]
+    [DataRow("AUTH=PLAIN;;AUTH=LOGIN")]
+    [DataRow("AUTH=PLAIN;;")]
+    public void SplitLoginOptions_EmptyEntryBesideOneTrailingSemicolon_IsNull(string options) =>
+        Assert.IsNull(SaslMechanismPreference.SplitLoginOptions(options));
+
+    [TestMethod]
     [DataRow("")]
     [DataRow("USER")]
     [DataRow("NTLM")]

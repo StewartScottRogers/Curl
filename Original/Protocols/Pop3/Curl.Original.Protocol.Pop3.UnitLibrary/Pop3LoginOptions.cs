@@ -19,7 +19,8 @@ namespace Curl.Original.Protocol.Pop3;
 /// <c>AUTH=+APOP</c> allows only <c>APOP</c>; <c>AUTH=&lt;mech&gt;</c> allows only that SASL
 /// mechanism; a mechanism curl does not know (<c>AUTH=USER</c>) or any other key
 /// (<c>FOO=bar</c>) is exit 3 before a byte is sent. Several <c>AUTH=</c> options all count, as curl's <c>Curl_sasl_parse_url_auth_option</c> adds each
-/// mechanism to the preferred set (BL-6793); <c>AUTH=+APOP</c> anywhere makes the way APOP.
+/// mechanism to the preferred set (BL-6793); <c>AUTH=+APOP</c> anywhere makes the way APOP, and so does any prefix of it
+/// in any case, the empty <c>AUTH=</c> too (BL-6813). An empty entry other than one trailing <c>;</c> is exit 3.
 /// </remarks>
 internal sealed record Pop3LoginOptions(Pop3LoginMethod Method, string? RequiredMechanism, IReadOnlySet<string>? AllowedMechanisms = null)
 {
@@ -55,8 +56,8 @@ internal sealed record Pop3LoginOptions(Pop3LoginMethod Method, string? Required
     public static Pop3LoginOptions? Read(string? options)
     {
         var preference = new SaslMechanismPreference();
-        string[] optionList = (options ?? string.Empty).Split(';', StringSplitOptions.RemoveEmptyEntries);
-        if (!optionList.All(option => TryReadOption(option, preference)))
+        IReadOnlyList<string>? optionList = SaslMechanismPreference.SplitLoginOptions(options);
+        if (optionList is null || !optionList.All(option => TryReadOption(option, preference)))
         {
             return null;
         }
@@ -64,7 +65,12 @@ internal sealed record Pop3LoginOptions(Pop3LoginMethod Method, string? Required
         return optionList.Any(option => IsApop(option[AuthKey.Length..])) ? new Pop3LoginOptions(Pop3LoginMethod.Apop, null) : From(preference);
     }
 
-    private static bool IsApop(string value) => value.Equals(ApopValue, StringComparison.OrdinalIgnoreCase);
+    /// <summary>
+    /// Tells whether <paramref name="value" /> selects APOP: curl checks <c>curl_strnequal(value, "+APOP", length)</c> after the
+    /// SASL parse failed, so any prefix of <c>+APOP</c> in any case does, the empty value too, and <c>+APOPX</c> does not.
+    /// Nothing curl accepts as a mechanism (or <c>*</c>) is such a prefix, so the order of the two checks does not matter.
+    /// </summary>
+    private static bool IsApop(string value) => ApopValue.StartsWith(value, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>Reads one option into <paramref name="preference" />: <c>AUTH=+APOP</c> prefers no SASL mechanism, as curl does.</summary>
     private static bool TryReadOption(string option, SaslMechanismPreference preference)

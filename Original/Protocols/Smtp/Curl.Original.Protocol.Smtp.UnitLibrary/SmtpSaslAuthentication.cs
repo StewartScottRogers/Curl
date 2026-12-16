@@ -126,7 +126,7 @@ internal sealed class SmtpSaslAuthentication(SmtpControlChannel channel, ISaslAu
     internal static SaslMechanismPreference? ReadLoginOptions(string? loginOptions)
     {
         var preference = new SaslMechanismPreference();
-        foreach (string option in (loginOptions ?? string.Empty).Split(';', StringSplitOptions.RemoveEmptyEntries))
+        foreach (string option in SaslMechanismPreference.SplitLoginOptions(loginOptions) ?? [string.Empty])
         {
             if (!option.StartsWith(AuthOption, StringComparison.OrdinalIgnoreCase) || !preference.TryAdd(option[AuthOption.Length..]))
             {
