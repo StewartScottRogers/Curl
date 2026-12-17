@@ -31,3 +31,4 @@ Filed by BL-6785 (ADR-1641 step 3). Upstream `sftp: honor --ftp-create-dirs [426
 ## Log
 
 - 2026-12-16: Created.
+- 2026-12-16: Backlog -> Doing. Criteria at claim: 2dce1185 41bafdf9 5f6ca825.
