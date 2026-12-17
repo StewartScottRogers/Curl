@@ -68,7 +68,7 @@ internal sealed partial class ManagedMultiTransfer
 
     private static TaskCompletionSource NewWakeupSignal() => new(TaskCreationOptions.RunContinuationsAsynchronously);
 
-    private bool HasWorkForPerform(MultiEntry entry) => (!entry.Done && entry.Perform is null && CanStart(entry)) || IsFinishedUnreported(entry);
+    private bool HasWorkForPerform(MultiEntry entry) => (!entry.Done && entry.Perform is null && (CanStart(entry) || HasQueuedTooLong(entry))) || IsFinishedUnreported(entry);
 
     private bool IsPending(MultiEntry entry) => !entry.Done && entry.Perform is null && !CanStart(entry);
 

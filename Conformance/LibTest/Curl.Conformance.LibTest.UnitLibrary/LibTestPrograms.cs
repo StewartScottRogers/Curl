@@ -234,6 +234,7 @@ public sealed class LibTestPrograms
         new Lib1920(),
         new Lib1921(),
         new Lib1922(),
+        new Lib1924(TimeProvider.System),
         LibAwsSigV4Request.Lib1933,
         LibAwsSigV4Request.Lib1934,
         LibAwsSigV4Request.Lib1935,

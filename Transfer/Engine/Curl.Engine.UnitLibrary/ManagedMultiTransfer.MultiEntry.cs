@@ -27,6 +27,9 @@ internal sealed partial class ManagedMultiTransfer
 
         public long StartTimestamp { get; set; }
 
+        // When the multi handle first moved the transfer on, as libcurl's setup state does: the start of the wait a connection limit holds it in.
+        public long? QueuedTimestamp { get; set; }
+
         public bool Done { get; set; }
 
         public bool SocketReadyUntilNextPerform { get; set; }

@@ -37,7 +37,8 @@ public sealed partial class ManagedMultiTransferTests
         Assert.AreEqual(0, secondPerformsWhileHeld);
         Assert.AreEqual((CurlMultiCode.Ok, 1L), pendingWhileHeld);
         Assert.AreEqual((CurlMultiCode.Ok, 1L), runningWhileHeld);
-        Assert.AreEqual((CurlMultiCode.Ok, -1L), timeoutWhileHeld);
+        Assert.AreEqual(CurlMultiCode.Ok, timeoutWhileHeld.Item1);
+        Assert.IsTrue(timeoutWhileHeld.Item2 is > 0 and <= 300_000, "the held transfer's 300 second connect timeout is the handle's timeout: " + timeoutWhileHeld.Item2);
         Assert.AreEqual(1, second.PerformCount);
         Assert.AreEqual((CurlMultiCode.Ok, 0L), multi.GetInfo(CurlMultiInfo.TransfersPending));
     }
