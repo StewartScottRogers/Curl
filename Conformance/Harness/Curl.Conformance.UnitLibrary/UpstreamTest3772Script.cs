@@ -16,7 +16,7 @@ namespace Curl.Conformance;
 /// the stream is released so that curl ends. Without a destination the script's <c>die</c> prints its usage and
 /// exits 255.
 /// </remarks>
-internal sealed class UpstreamTest3772Script(TimeProvider timeProvider)
+public sealed class UpstreamTest3772Script(TimeProvider timeProvider)
 {
     private const int Die = 255;
 
