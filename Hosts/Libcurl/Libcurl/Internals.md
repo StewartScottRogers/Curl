@@ -154,7 +154,9 @@ or notification `multi.h` lacks answers `UnknownOption` without calling the engi
 `timeout_ms` answers `BadFunctionArgument` without the engine, and `FdSet` fills `ISet<CurlSocket>`
 read, write and exception sets from the engine's `GetWaitSockets` (`curl_multi_waitfds`), since the
 seam has no `fdset`. `Multi/Sockets` has `SocketActionAsync`
-(`curl_multi_socket_action`) and `Assign` (`curl_multi_assign`), straight calls to the engine, and the
+(`curl_multi_socket_action`) and `Assign` (`curl_multi_assign`), straight calls to the engine, `SocketAllAsync`
+and `SocketAsync` (the deprecated `curl_multi_socket_all` and `curl_multi_socket`, ADR-1649), which are
+`SocketActionAsync` with the timeout socket or the given socket and no events, and the
 internal `SetSocketFunction` and `SetTimerFunction`, which `SetOption` calls for a `SOCKETFUNCTION` or
 `TIMERFUNCTION` value of Libcurl's own `CurlMultiSocketCallback` (given the added `CurlEasy`) or
 `CurlMultiTimerCallback` (given the `CurlMulti`): they wrap it into the seam's delegate (ADR-0588).
