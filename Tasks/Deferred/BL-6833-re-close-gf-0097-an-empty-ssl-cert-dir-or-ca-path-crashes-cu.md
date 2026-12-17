@@ -51,3 +51,4 @@ Most likely cause: CaCertificateEnvironment.Apply (Curl.Cli.UnitLibrary) copies 
 ## Log
 
 - 2026-12-16: Created.
+- 2026-12-16: Backlog -> Deferred. Finding closed by gap run 2026-12-16_1923's 8.24.0 re-measure on linux/macos; nothing left to do.

@@ -49,3 +49,4 @@ In Curl.Protocol.Http.UnitLibrary, fail with exit 8 (CURLE_WEIRD_SERVER_REPLY) w
 ## Log
 
 - 2026-12-16: Created.
+- 2026-12-16: Backlog -> Deferred. Finding closed by gap run 2026-12-16_1923's 8.24.0 re-measure on linux/macos; nothing left to do.
