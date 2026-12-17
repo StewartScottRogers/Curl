@@ -47,3 +47,4 @@ In Curl.Original.Protocol.Http.UnitLibrary, make HttpContentCodingDecoder (and H
 ## Log
 
 - 2026-12-16: Created.
+- 2026-12-16: Backlog -> Doing. Criteria at claim: 4150e82b 4c90de67 d14a5886 1fd5de8c 28346828.
