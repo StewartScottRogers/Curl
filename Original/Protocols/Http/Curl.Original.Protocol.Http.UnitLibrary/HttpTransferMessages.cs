@@ -102,6 +102,12 @@ internal static class HttpTransferMessages
     internal const string CarriageReturnInHeader = "Carriage return found in header";
 
     /// <summary>
+    /// The exit 8 message for a head line after the status line that starts with a carriage
+    /// return but is not exactly a carriage return and line feed (curl 8.24.0, <c>http_rw_hd</c>).
+    /// </summary>
+    internal const string InvalidHeaderTermination = "Invalid header termination";
+
+    /// <summary>
     /// The exit 8 message for a Content-Length header that is not a list of equal decimal
     /// numbers, or that disagrees with another Content-Length header.
     /// </summary>

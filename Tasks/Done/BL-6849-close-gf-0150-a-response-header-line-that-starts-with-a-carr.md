@@ -8,7 +8,7 @@ depends-on: []
 touches: [Curl.Original.Protocol.Http.UnitLibrary, Curl.Original.Protocol.Http.UnitTests]
 requirement: none
 created: 2026-12-16
-completed:
+completed: 2026-12-16
 ---
 # BL-6849 — Close GF-0150: A response header line that starts with a carriage return is reported as NUL byte in header, not Invalid header termination
 
@@ -36,13 +36,16 @@ In Curl.Original.Protocol.Http.UnitLibrary, refuse a header line after the statu
 
 ## Acceptance criteria
 
-- [ ] `behaviour:test2111`: Curl answers what curl 8.24.0 answers, `reference curl exits 8; stdout 72 bytes: HTTP/1.1 200 OK\x0D\x0AContent-Length: 5\x0D\x0AHTTP/1.1 200 OK\x0D\x0AContent-Length: 5\x0D\x0A`, so the item measures `match`.
-- [ ] `dotnet build -warnaserror` is clean and the fast tests (`dotnet test --filter "TestCategory!=Integration"`) are green.
-- [ ] When an option is added or changed, `curl --ai-help` is kept right (CLAUDE.md).
+- [x] `behaviour:test2111`: Curl answers what curl 8.24.0 answers, `reference curl exits 8; stdout 72 bytes: HTTP/1.1 200 OK\x0D\x0AContent-Length: 5\x0D\x0AHTTP/1.1 200 OK\x0D\x0AContent-Length: 5\x0D\x0A`, so the item measures `match`.
+- [x] `dotnet build -warnaserror` is clean and the fast tests (`dotnet test --filter "TestCategory!=Integration"`) are green.
+- [x] When an option is added or changed, `curl --ai-help` is kept right (CLAUDE.md).
 
 ## Notes
+
+A head line after the status line that starts with CR and is not exactly CR LF now fails exit 8, Invalid header termination, before the NUL and CR checks (HttpLine.SplitHeaderLine, lib/http.c http_rw_hd 8.24.0). Unit test Gf0150Tests; test2111 already in the ratchet. No option changed, so --ai-help is unaffected.
 
 ## Log
 
 - 2026-12-16: Created.
 - 2026-12-16: Backlog -> Doing. Criteria at claim: 4ddef85f 1fd5de8c 28346828.
+- 2026-12-16: Doing -> Done. A head line starting with CR and not exactly CR LF fails exit 8, Invalid header termination, as curl 8.24.0
