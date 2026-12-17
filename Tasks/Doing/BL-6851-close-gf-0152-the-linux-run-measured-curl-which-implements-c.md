@@ -34,3 +34,7 @@ Earlier text of this task listed 786 items under the title "The Linux run measur
 - [ ] `behaviour:test315`: Curl's stderr equals curl 8.24.0's on linux (both exit 61, stdout empty), so the item measures `match`.
 - [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the stderr text (ADR-0482).
 - [ ] `dotnet build` is clean and the fast tests pass.
+
+## Log
+
+- 2026-12-17: Backlog -> Doing. Criteria at claim: 6ceecb6e 3ddcf612 3d836d5e.
