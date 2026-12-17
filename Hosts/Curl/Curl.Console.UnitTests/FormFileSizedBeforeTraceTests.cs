@@ -75,7 +75,15 @@ public sealed class FormFileSizedBeforeTraceTests
             if (context.Http?.Body is StreamBody body)
             {
                 using MemoryStream sent = new();
-                await body.Content.CopyToAsync(sent);
+                try
+                {
+                    await body.Content.CopyToAsync(sent);
+                }
+                catch (RequestBodyReadFailedException failed)
+                {
+                    return TransferResult.Failure(failed.ExitCode, failed.Message);
+                }
+
                 if (sent.Length < body.Length)
                 {
                     return TransferResult.Failure(CurlExitCode.ReadError, "read error");

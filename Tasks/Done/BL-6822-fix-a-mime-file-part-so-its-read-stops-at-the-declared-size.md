@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Core/Curl.Core.UnitLibrary/Multipart/ConcatenatedReadStream.cs, Transfer/Core/Curl.Core.UnitTests/Multipart/ConcatenatedReadStreamFileSizeTests.cs]
 requirement: none
 created: 2026-12-16
-completed:
+completed: 2026-12-16
 ---
 # BL-6822 — Fix a MIME file part so its read stops at the declared size, a premature end and a read error fail the transfer, as curl 8.24.0
 
@@ -28,9 +28,9 @@ Curl: a callback part is bounded (`ConcatenatedReadStream` takes `callbackLength
 
 ## Acceptance criteria
 
-- [ ] A test in `Curl.Core.UnitTests` (`ConcatenatedReadStreamFileSizeTests.cs`) shows a file segment whose file grew after the length was taken yields exactly the declared bytes and then the end of the stream.
-- [ ] A test shows a file segment whose file shrank fails with a read error (the transfer maps it to `CURLE_READ_ERROR`, 26) and a read that throws `IOException` is the same error, never an end of data.
-- [ ] `powershell -NoProfile -File Measure-CodeQuality.ps1` on the changed libraries reports no member outside the four gates, `dotnet build` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] A test in `Curl.Core.UnitTests` (`ConcatenatedReadStreamFileSizeTests.cs`) shows a file segment whose file grew after the length was taken yields exactly the declared bytes and then the end of the stream.
+- [x] A test shows a file segment whose file shrank fails with a read error (the transfer maps it to `CURLE_READ_ERROR`, 26) and a read that throws `IOException` is the same error, never an end of data.
+- [x] `powershell -NoProfile -File Measure-CodeQuality.ps1` on the changed libraries reports no member outside the four gates, `dotnet build` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
 
@@ -40,3 +40,6 @@ Checked in BL-6788 and already in: `curl_mime_headers` ownership [85dbcf59db] (t
 
 - 2026-12-16: Created.
 - 2026-12-16: Backlog -> Doing. Criteria at claim: 530bb4d0 9759d789 b65a25f1.
+
+Fixed in ConcatenatedReadStream: a seeking file segment declares its size when the stream is made (as datasize), a read is bounded to what is left of it, a file that gives nothing before it reaches it, and a failed file read, throw RequestBodyReadFailedException (exit 26) which the HTTP writer reports instead of treating as end of data. Console's FormFileSizedBeforeTraceTests stand-in handler now maps that exception as the real handler does. Measured from Curl.Core.UnitTests only: no ConcatenatedReadStream member outside the gates. Callback parts with a known size that end early are not changed here.
+- 2026-12-16: Doing -> Done. A MIME file part reads no further than its declared size and a short or unreadable file fails with exit 26
