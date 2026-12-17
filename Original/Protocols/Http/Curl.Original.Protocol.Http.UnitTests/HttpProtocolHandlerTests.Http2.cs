@@ -23,10 +23,10 @@ public sealed partial class HttpProtocolHandlerTests
     private const string MeasuredUserAgent = "curl/8.18.0";
 
     /// <summary>
-    /// The two WINDOW_UPDATEs curl 8.18.0 sends on stream 1 right after the frame that ends the
+    /// The WINDOW_UPDATE curl 8.24.0 sends on stream 1 (8.18.0 to 8.23.0 sent it twice, BL-6816) right after the frame that ends the
     /// request, growing its window to 10 MiB from the default 65535 (measured, BL-817 Notes).
     /// </summary>
-    private const string StreamOneWindowUpdates = "000004080000000001009F0001" + "000004080000000001009F0001";
+    private const string StreamOneWindowUpdates = "000004080000000001009F0001";
 
     /// <summary>
     /// The GOAWAY curl 8.18.0 sends when it closes an HTTP/2 connection: last stream 0,
@@ -770,7 +770,7 @@ public sealed partial class HttpProtocolHandlerTests
         string firstRequest = "000022010500000001" + "8286" + "418B089D5C0B8170DC0BCF05DF" + "04022F61" + "7A8825B650C3CB85E5C1" + "53032A2F2A";
         string settingsAcknowledgement = "000000040100000000";
         string secondRequest = "000009010500000003" + "8286C004022F62BFBE";
-        string streamThreeWindowUpdates = "000004080000000003009F0000" + "000004080000000003009F0000";
+        string streamThreeWindowUpdates = "000004080000000003009F0000";
         HpackEncoder server = new();
         byte[] response = Http2Response(
             Http2FrameFactory.CreateHeaders(1, server.Encode([new(":status", "200"), new("x-served", "one")]), isEndStream: true, isEndHeaders: true),

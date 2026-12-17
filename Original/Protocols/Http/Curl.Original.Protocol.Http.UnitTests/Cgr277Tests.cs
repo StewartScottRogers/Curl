@@ -31,5 +31,6 @@ public sealed class Cgr277Tests
         Diagnostics.Act("bytes written (hex)", written);
         Diagnostics.Assert("stream 3 WINDOW_UPDATE increment 10420224 present", true, written.Contains(StreamThreeWindowUpdate, StringComparison.Ordinal));
         Assert.IsTrue(written.Contains(StreamThreeWindowUpdate, StringComparison.Ordinal));
+        Assert.AreEqual(1, written.Split(StreamThreeWindowUpdate).Length - 1);
     }
 }

@@ -8,7 +8,7 @@ depends-on: []
 touches: [Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary/Http2Session.cs, Original/Protocols/Http/Curl.Original.Protocol.Http.UnitTests/Cgr277Tests.cs, Original/Protocols/Http/Curl.Original.Protocol.Http.UnitTests/Cgr281Tests.cs, Original/Protocols/Http/Curl.Original.Protocol.Http.UnitTests/HttpProtocolHandlerTests.Http2.cs, Original/Protocols/Http/Curl.Original.Protocol.Http.UnitTests/HttpProtocolHandlerTests.H2cUpgrade.cs, Documentation/Product/Http2OriginRecordings.md]
 requirement: none
 created: 2026-12-16
-completed:
+completed: 2026-12-16
 ---
 # BL-6816 — The HTTP/2 stream window is grown with one WINDOW_UPDATE, as curl 8.24.0
 
@@ -22,13 +22,16 @@ Found by BL-6811 (ADR-1641 step 3), row [416] of `Documentation/Planning/Curl-8.
 
 ## Acceptance criteria
 
-- [ ] `Http2Session` sends one WINDOW_UPDATE per new stream (also after an h2c upgrade), with the unchanged increment, and a focused unit test in `Curl.Original.Protocol.Http.UnitTests` pins the one frame on the wire.
-- [ ] The tests that pinned two frames (`Cgr277Tests`, `Cgr281Tests`, `HttpProtocolHandlerTests.Http2`, `HttpProtocolHandlerTests.H2cUpgrade`) and the `(twice)` lines of `Documentation/Product/Http2OriginRecordings.md` say one, with the note that curl 8.24.0 changed it (BL-6811 [416]).
-- [ ] `dotnet build` is clean, `dotnet test --filter "TestCategory!=Integration"` is green for the Http UnitTests and `Measure-CodeQuality.ps1 -Library Curl.Original.Protocol.Http.UnitLibrary` reports no member outside the four gates.
+- [x] `Http2Session` sends one WINDOW_UPDATE per new stream (also after an h2c upgrade), with the unchanged increment, and a focused unit test in `Curl.Original.Protocol.Http.UnitTests` pins the one frame on the wire.
+- [x] The tests that pinned two frames (`Cgr277Tests`, `Cgr281Tests`, `HttpProtocolHandlerTests.Http2`, `HttpProtocolHandlerTests.H2cUpgrade`) and the `(twice)` lines of `Documentation/Product/Http2OriginRecordings.md` say one, with the note that curl 8.24.0 changed it (BL-6811 [416]).
+- [x] `dotnet build` is clean, `dotnet test --filter "TestCategory!=Integration"` is green for the Http UnitTests and `Measure-CodeQuality.ps1 -Library Curl.Original.Protocol.Http.UnitLibrary` reports no member outside the four gates.
 
 ## Notes
+
+Http2Session.SendStreamWindowUpdateAsync sends one WINDOW_UPDATE (increment unchanged: 10420225 / 10420224 / limit-rate sizes) per new stream, also after an h2c upgrade; the 2-count constant is gone. Matches curl 8.24.0 cf_h2_update_local_win (set_local_window_size queues the frame, consume(...,0) sends nothing). Tests updated: Cgr277, Cgr281, Http2, H2cUpgrade, Http2Session, Http2Trace; recordings doc notes the change. Fast tests: Http UnitTests 3218 passed, Conformance.UnitTests 4495 passed. Measure-CodeQuality -Library Curl.Original.Protocol.Http.UnitLibrary: 0 failing members (measured from Curl.Original.Protocol.Http.UnitTests only).
 
 ## Log
 
 - 2026-12-16: Created.
 - 2026-12-16: Backlog -> Doing. Criteria at claim: 7b2554fe 60908a74 8b1785e3.
+- 2026-12-16: Doing -> Done. One WINDOW_UPDATE per stream, as curl 8.24.0
