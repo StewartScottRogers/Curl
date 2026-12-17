@@ -31,3 +31,4 @@ Found by BL-6864. lib2313.c opens a `socketpair`, returns one end from `CURLOPT_
 ## Log
 
 - 2026-12-17: Created.
+- 2026-12-17: Backlog -> Doing. Criteria at claim: e50cf82c 291b37ce 2ea827c4.
