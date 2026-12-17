@@ -4,7 +4,7 @@ namespace Libcurl.Misc.Printf;
 /// Parses a format as <c>lib/mprintf.c</c>'s <c>parsefmt</c> does: into output segments and the type
 /// each argument is read as, answering <see langword="null"/> for every format <c>parsefmt</c> refuses
 /// (a positional and a sequential conversion mixed, an argument left unused, more than 128 arguments
-/// or segments, a width or precision past <c>INT_MAX</c>, both kinds of precision on one conversion).
+/// or segments, a width or precision past <c>INT_MAX</c>, a width that is both '*' and digits, both kinds of precision on one conversion).
 /// </summary>
 internal sealed class PrintfFormatParser
 {
@@ -380,6 +380,12 @@ internal sealed class PrintfFormatParser
     // The digit that starts the width was read already: a leading '0' is the zero-padding flag.
     private FlagRead ReadWidth()
     {
+        if ((flags & PrintfFlags.WidthFromArgument) != 0)
+        {
+            // A width cannot be both '*' and a number.
+            return FlagRead.Invalid;
+        }
+
         if (At(index - 1) == (byte)'0' && (flags & PrintfFlags.Left) == 0)
         {
             flags |= PrintfFlags.PadWithZeros;

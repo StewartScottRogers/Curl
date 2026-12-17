@@ -8,7 +8,7 @@ depends-on: []
 touches: [Hosts/Libcurl/Libcurl/Misc/Printf, Hosts/Libcurl/Libcurl.UnitTests/Misc/Printf/CurlPrintfTests.Curl8240.cs]
 requirement: none
 created: 2026-12-16
-completed:
+completed: 2026-12-16
 ---
 # BL-6824 — Fix curl_mprintf so an integer precision is not capped and a star width followed by digits is invalid, as curl 8.24.0
 
@@ -28,10 +28,10 @@ Start in `Hosts/Libcurl/Libcurl/Misc/Printf` (`PrintfNumberWriter.cs`, `PrintfFo
 
 ## Acceptance criteria
 
-- [ ] A test in `Libcurl.UnitTests` (`CurlPrintfTests.Curl8240.cs`) shows `CurlPrintf.MSNPrintf(buffer, "%.400d", 7)` returns 400 and writes 399 zeros then `7`.
-- [ ] A test shows `MSNPrintf(buffer, "%410.400x", 0xab)` returns 410 and writes 10 spaces, 398 zeros and `ab`.
-- [ ] A test shows `MSNPrintf(buffer, "%*128d", 1, 2)` and `MSNPrintf(buffer, "%*2147483647d", 1, 2)` each return 0 and throw nothing.
-- [ ] `powershell -NoProfile -File Measure-CodeQuality.ps1` on the changed libraries reports no member outside the four gates, `dotnet build` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] A test in `Libcurl.UnitTests` (`CurlPrintfTests.Curl8240.cs`) shows `CurlPrintf.MSNPrintf(buffer, "%.400d", 7)` returns 400 and writes 399 zeros then `7`.
+- [x] A test shows `MSNPrintf(buffer, "%410.400x", 0xab)` returns 410 and writes 10 spaces, 398 zeros and `ab`.
+- [x] A test shows `MSNPrintf(buffer, "%*128d", 1, 2)` and `MSNPrintf(buffer, "%*2147483647d", 1, 2)` each return 0 and throw nothing.
+- [x] `powershell -NoProfile -File Measure-CodeQuality.ps1` on the changed libraries reports no member outside the four gates, `dotnet build` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
 
@@ -41,3 +41,4 @@ The existing lib557 port (`CurlPrintfTests.Lib557.cs`) pins none of these.
 
 - 2026-12-16: Created.
 - 2026-12-16: Backlog -> Doing. Criteria at claim: 325f98a7 7dc5ae4c b8da7adc b65a25f1.
+- 2026-12-16: Doing -> Done. curl_mprintf prints uncapped integer precision and rejects '*' width followed by digits, as curl 8.24.0
