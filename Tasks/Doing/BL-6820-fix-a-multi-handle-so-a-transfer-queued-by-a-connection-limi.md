@@ -35,3 +35,4 @@ BL-6808 files the other half of the same upstream commit (the `Connection timeou
 ## Log
 
 - 2026-12-16: Created.
+- 2026-12-16: Backlog -> Doing. Criteria at claim: 423a374f 98b2f4c9 b65a25f1.
