@@ -283,6 +283,12 @@ internal sealed class FtpSession(
     private IConnection? dataConnection;
     private Task<ConnectResult>? dataHandshake;
 
+    /// <summary>Holds the data connection's connect and handshake to <c>--connect-timeout</c> from its start (BL-6818).</summary>
+    private FtpDataConnectLimit? dataConnectLimit;
+
+    /// <summary>Every data connection limit started, so each is disposed with the session.</summary>
+    private readonly List<FtpDataConnectLimit> dataConnectLimits = [];
+
     private FtpDownloadWindow window;
 
     private FtpDownloadLineEndings lineEndings = new(useAscii: false, runsOnWindows: true);
@@ -513,6 +519,11 @@ internal sealed class FtpSession(
     {
         await DisposeIfOpenAsync(dataConnection).ConfigureAwait(false);
         await ObserveAbandonedHandshakeAsync().ConfigureAwait(false);
+        foreach (FtpDataConnectLimit limit in dataConnectLimits)
+        {
+            limit.Dispose();
+        }
+
         await DisposeIfOpenAsync(acceptedEarly).ConfigureAwait(false);
         await DisposeIfOpenAsync(pendingConnection).ConfigureAwait(false);
         await DisposeIfOpenAsync(securedControl).ConfigureAwait(false);
@@ -1827,6 +1838,7 @@ internal sealed class FtpSession(
         acceptedEarly = accepted.Connection;
         if (protectData && acceptedEarly is not null)
         {
+            BeginDataConnectLimit();
             dataHandshake = StartDataHandshake(acceptedEarly);
         }
 
@@ -2172,7 +2184,18 @@ internal sealed class FtpSession(
 
         Task<ConnectResult> handshake = dataHandshake!;
         dataHandshake = null;
-        ConnectResult secured = await handshake.ConfigureAwait(false);
+        FtpDataConnectLimit limit = dataConnectLimit!;
+        ConnectResult secured;
+        try
+        {
+            secured = await handshake.WaitAsync(limit.Token).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (limit.Expired)
+        {
+            dataHandshake = handshake;
+            return limit.Failure();
+        }
+
         dataConnection = secured.Connection;
         if (dataConnection is null)
         {
@@ -2181,6 +2204,25 @@ internal sealed class FtpSession(
 
         log.DataSecured();
         return null;
+    }
+
+    /// <summary>
+    /// Starts the count of <c>--connect-timeout</c> for a new data connection, replacing the
+    /// last one's, as curl 8.24.0 records the first connect call of each data socket.
+    /// </summary>
+    private void BeginDataConnectLimit()
+    {
+        dataConnectLimit = new FtpDataConnectLimit(context);
+        dataConnectLimits.Add(dataConnectLimit);
+    }
+
+    /// <summary>Starts the data connection's limit when its TLS handshake is to be held to it.</summary>
+    private void BeginDataConnectLimitWhenProtected()
+    {
+        if (protectData)
+        {
+            BeginDataConnectLimit();
+        }
     }
 
     /// <summary>
@@ -2323,6 +2365,7 @@ internal sealed class FtpSession(
     {
         context.Events.ReportInfo(FtpTransferMessages.ConnectingTo(shownHost, port));
         trace.DoPhaseComplete();
+        BeginDataConnectLimitWhenProtected();
         var failure = new FtpDataConnectFailure(host, shownHost, port, controlName);
         if (port == 0)
         {
@@ -2361,7 +2404,7 @@ internal sealed class FtpSession(
 
     private Task<ConnectResult> StartDataHandshake(IConnection data) =>
         connections.TlsProvider
-            .AuthenticateAsClientResumingSessionOfAsync(data, control.Connection, context.Url.IdnHost, context.Events, context.CancellationToken)
+            .AuthenticateAsClientResumingSessionOfAsync(data, control.Connection, context.Url.IdnHost, context.Events, dataConnectLimit!.Token)
             .AsTask();
 
     /// <summary>Waits for a handshake that no transfer used, so its failure is never left unobserved.</summary>
@@ -3437,6 +3480,7 @@ internal sealed class FtpSession(
         if (accepted.Connection is { } connection)
         {
             acceptedEarly = connection;
+            BeginDataConnectLimit();
             dataHandshake = StartDataHandshake(connection);
         }
     }

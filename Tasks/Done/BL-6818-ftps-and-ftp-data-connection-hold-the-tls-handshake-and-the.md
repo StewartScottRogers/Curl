@@ -8,7 +8,7 @@ depends-on: []
 touches: [Original/Protocols/Ftp/Curl.Original.Protocol.Ftp.UnitLibrary/FtpSession.cs, Original/Protocols/Ftp/Curl.Original.Protocol.Ftp.UnitLibrary/FtpDataConnectLimit.cs, Original/Protocols/Ftp/Curl.Original.Protocol.Ftp.UnitTests/Bl6818DataConnectTimeoutTests.cs, Conformance/Harness/Curl.Conformance.UnitTests/PassingUpstreamCases.txt]
 requirement: none
 created: 2026-12-16
-completed:
+completed: 2026-12-16
 ---
 # BL-6818 — FTPS and FTP data connection: hold the TLS handshake and the 150 wait to --connect-timeout, counted from the data connect start, as curl 8.24.0 (case 1792)
 
@@ -26,13 +26,16 @@ Plan: a FtpDataConnectLimit like FtpConnectPhaseLimit started in DialDataAsync, 
 
 ## Acceptance criteria
 
-- [ ] A unit test with a never-completing stand-in TLS provider and a fake clock ends the transfer with exit 28 at --connect-timeout counted from the data connect start, including a 1 s wait for the 150.
-- [ ] A data handshake that completes inside the limit is unaffected; a plain (non-TLS) passive transfer is unchanged.
-- [ ] Upstream case 1792 is added to the ratchet if it passes; the FTP and Conformance harness fast tests are green and Measure-CodeQuality.ps1 on the FTP library reports no member outside the four gates.
+- [x] A unit test with a never-completing stand-in TLS provider and a fake clock ends the transfer with exit 28 at --connect-timeout counted from the data connect start, including a 1 s wait for the 150.
+- [x] A data handshake that completes inside the limit is unaffected; a plain (non-TLS) passive transfer is unchanged.
+- [x] Upstream case 1792 is added to the ratchet if it passes; the FTP and Conformance harness fast tests are green and Measure-CodeQuality.ps1 on the FTP library reports no member outside the four gates.
 
 ## Notes
+
+Added FtpDataConnectLimit (FtpDataConnectLimit.cs): a fresh limit per data connection, started in DialDataAsync (passive, before the connect) or at the accept (active), token handed to the data TLS handshake, which SecureDataConnectionAsync awaits with WaitAsync(limit.Token); expiry ends the transfer with exit 28. The count includes the wait for the 150, because it starts at the dial; the wait for the reply itself is not bounded (curl bounds only the blocking connect). Plain (non-TLS) data connections start no limit and are unchanged. Message: curl 8.24.0 source prints failf(data, "connect timeout") from Curl_conn_connect, so stderr is curl: (28) connect timeout (read from source, unmeasured: the 8.24.0 binary was not available). Ratchet: case 1792 was tried and is skipped by the harness (it does not interpret the perl postcheck line), so it is not added; the unit tests (Bl6818DataConnectTimeoutTests) stand in. Quality measured from Curl.Original.Protocol.Ftp.UnitTests only.
 
 ## Log
 
 - 2026-12-16: Created.
 - 2026-12-16: Backlog -> Doing. Criteria at claim: aa1f1940 f28d5200 4dd77a84.
+- 2026-12-16: Doing -> Done. A passive or active FTPS data connection's TLS handshake is held to --connect-timeout from the data connect start, exit 28, as curl 8.24.0

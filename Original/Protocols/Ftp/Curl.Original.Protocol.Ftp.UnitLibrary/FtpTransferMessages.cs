@@ -15,6 +15,12 @@ internal static class FtpTransferMessages
     /// A download's <c>-r</c> text names no range (exit 33), as curl words <c>CURLE_RANGE_ERROR</c>
     /// (BL-6771).
     /// </summary>
+    /// <summary>
+    /// The exit 28 message for <c>--connect-timeout</c> passing while an FTP data connection's
+    /// connect or TLS handshake is unfinished, curl 8.24.0's <c>connect timeout</c> (BL-6818).
+    /// </summary>
+    internal const string DataConnectTimeout = "connect timeout";
+
     internal const string RangeNotDelivered = "Requested range was not delivered by the server";
 
     /// <summary>
