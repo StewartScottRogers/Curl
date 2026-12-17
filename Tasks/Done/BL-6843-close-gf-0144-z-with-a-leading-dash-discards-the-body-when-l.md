@@ -8,7 +8,7 @@ depends-on: []
 touches: [Curl.Original.Protocol.Http.UnitLibrary, Curl.Original.Protocol.Http.UnitTests, Curl.Original.Protocol.File.UnitLibrary, Curl.Original.Protocol.File.UnitTests]
 requirement: none
 created: 2026-12-16
-completed:
+completed: 2026-12-17
 ---
 # BL-6843 — Close GF-0144: -z with a leading dash discards the body when Last-Modified equals the given date
 
@@ -36,13 +36,16 @@ Make an equal date meet If-Unmodified-Since, as curl 8.24.0's Curl_meets_timecon
 
 ## Acceptance criteria
 
-- [ ] `behaviour:test3059`: Curl answers what curl 8.24.0 answers, `reference curl exits 0; stdout 10 bytes: hello\x0A200\x0A`, so the item measures `match`.
-- [ ] `dotnet build -warnaserror` is clean and the fast tests (`dotnet test --filter "TestCategory!=Integration"`) are green.
-- [ ] When an option is added or changed, `curl --ai-help` is kept right (CLAUDE.md).
+- [x] `behaviour:test3059`: Curl answers what curl 8.24.0 answers, `reference curl exits 0; stdout 10 bytes: hello\x0A200\x0A`, so the item measures `match`.
+- [x] `dotnet build -warnaserror` is clean and the fast tests (`dotnet test --filter "TestCategory!=Integration"`) are green.
+- [x] When an option is added or changed, `curl --ai-help` is kept right (CLAUDE.md).
 
 ## Notes
+
+Equal times now meet If-Unmodified-Since (curl 8.24.0 Curl_meets_timecondition refuses only when timeofdoc > timevalue): HttpDownloadConditions.IsMet and FileProtocolHandler.MeetsKnownTimeCondition use <=. Two older tests pinned the equal case as refused; they now pin it as delivered. test3059 added to the ratchet. No option changed, so --ai-help is unaffected.
 
 ## Log
 
 - 2026-12-16: Created.
 - 2026-12-16: Backlog -> Doing. Criteria at claim: ffa68bce 1fd5de8c 28346828.
+- 2026-12-17: Doing -> Done. Equal times now meet If-Unmodified-Since as curl 8.24.0 does; test3059 ratcheted

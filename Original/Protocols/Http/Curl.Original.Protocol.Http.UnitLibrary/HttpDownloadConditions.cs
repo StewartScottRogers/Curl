@@ -134,8 +134,9 @@ internal static class HttpDownloadConditions
 
     /// <summary>
     /// Determines whether a document last modified at <paramref name="documentTime" /> meets
-    /// <paramref name="condition" />: newer than its time for <c>-z date</c>, older for
-    /// <c>-z -date</c>, so an equal time meets neither; an unknown time always meets it.
+    /// <paramref name="condition" />: strictly newer than its time for <c>-z date</c>, not newer
+    /// (older or equal) for <c>-z -date</c>, as curl 8.24.0 refuses <c>-z -date</c> only when the
+    /// document's time is greater; an unknown time always meets it.
     /// </summary>
     /// <param name="condition">The <c>-z</c> condition.</param>
     /// <param name="documentTime">
@@ -148,7 +149,7 @@ internal static class HttpDownloadConditions
     internal static bool IsMet(TimeCondition condition, long? documentTime) =>
         documentTime is not { } time
         || time == 0
-        || (condition.Kind == TimeConditionKind.IfUnmodifiedSince ? time < condition.ValueUnixSeconds : time > condition.ValueUnixSeconds);
+        || (condition.Kind == TimeConditionKind.IfUnmodifiedSince ? time <= condition.ValueUnixSeconds : time > condition.ValueUnixSeconds);
 
     /// <summary>
     /// Compares the response's <c>Last-Modified</c> with the <c>-z</c> condition, when there is

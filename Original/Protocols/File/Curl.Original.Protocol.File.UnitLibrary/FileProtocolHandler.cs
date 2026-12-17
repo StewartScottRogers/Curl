@@ -1611,7 +1611,7 @@ public sealed class FileProtocolHandler(IFileSystem fileSystem, IConnectionNumbe
 
         return condition.Kind == TimeConditionKind.IfModifiedSince
             ? fileSeconds > conditionSeconds
-            : fileSeconds < conditionSeconds;
+            : fileSeconds <= conditionSeconds;
     }
 
     /// <summary>

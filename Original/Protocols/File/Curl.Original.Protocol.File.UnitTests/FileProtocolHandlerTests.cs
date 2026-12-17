@@ -2325,7 +2325,7 @@ public sealed class FileProtocolHandlerTests
     }
 
     [TestMethod]
-    public async Task ExecuteAsync_IfUnmodifiedSinceEqualToFileTime_TransfersNothing()
+    public async Task ExecuteAsync_IfUnmodifiedSinceEqualToFileTime_TransfersTheBody()
     {
         var output = new ChunkRecordingStream();
         var headers = new ChunkRecordingStream();
@@ -2339,10 +2339,9 @@ public sealed class FileProtocolHandlerTests
         Diagnostics.Arrange("time condition", "if unmodified since, date equal to file time");
         Diagnostics.Act("exit code", result.ExitCode);
         Diagnostics.Act("output length", output.ToArray().Length);
-        Diagnostics.Assert("bytes transferred", 0L, result.BytesTransferred);
-        Assert.IsEmpty(output.ToArray());
-        Assert.IsEmpty(headers.WriteLengths);
-        Assert.AreEqual(0L, result.BytesTransferred);
+        Diagnostics.Assert("bytes transferred", (long)output.ToArray().Length, result.BytesTransferred);
+        Assert.IsNotEmpty(output.ToArray());
+        Assert.AreEqual((long)output.ToArray().Length, result.BytesTransferred);
         Assert.AreEqual(CurlExitCode.Ok, result.ExitCode);
     }
 

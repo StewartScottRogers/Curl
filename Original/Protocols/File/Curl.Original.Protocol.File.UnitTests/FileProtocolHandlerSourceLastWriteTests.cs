@@ -177,6 +177,42 @@ public sealed class FileProtocolHandlerSourceLastWriteTests
     }
 
     [TestMethod]
+    public async Task ExecuteAsync_FileTimeEqualToIfUnmodifiedSinceTime_WritesTheBody()
+    {
+        long equalSeconds = UnmodifiedSince2020.ValueUnixSeconds;
+        Diagnostics.Arrange("url", FileUrl);
+        Diagnostics.Arrange("rawUnixSeconds", equalSeconds);
+        Diagnostics.Arrange("timeCondition", UnmodifiedSince2020);
+
+        (TransferResult result, byte[] body, _) = await DownloadAsync(equalSeconds, null, UnmodifiedSince2020);
+
+        Diagnostics.Act("TimeConditionUnmet", result.TimeConditionUnmet);
+        Diagnostics.Bytes("body", body);
+        Diagnostics.Assert("TimeConditionUnmet", false, result.TimeConditionUnmet);
+        Diagnostics.Diff("body", Encoding.ASCII.GetBytes("hi\n"), body);
+        Assert.IsFalse(result.TimeConditionUnmet);
+        CollectionAssert.AreEqual(Encoding.ASCII.GetBytes("hi\n"), body);
+    }
+
+    [TestMethod]
+    public async Task ExecuteAsync_FileTimeEqualToIfModifiedSinceTime_WritesNothing()
+    {
+        long equalSeconds = ModifiedSince2020.ValueUnixSeconds;
+        Diagnostics.Arrange("url", FileUrl);
+        Diagnostics.Arrange("rawUnixSeconds", equalSeconds);
+        Diagnostics.Arrange("timeCondition", ModifiedSince2020);
+
+        (TransferResult result, byte[] body, _) = await DownloadAsync(equalSeconds, null, ModifiedSince2020);
+
+        Diagnostics.Act("TimeConditionUnmet", result.TimeConditionUnmet);
+        Diagnostics.Act("body length", body.Length);
+        Diagnostics.Assert("TimeConditionUnmet", true, result.TimeConditionUnmet);
+        Diagnostics.Assert("body length", 0, body.Length);
+        Assert.IsTrue(result.TimeConditionUnmet);
+        Assert.IsEmpty(body);
+    }
+
+    [TestMethod]
     public void NoRawSourceLastWriteReader_ReadLastWriteUnixSeconds_ReadsNothing()
     {
         Diagnostics.Arrange("source", "empty MemoryStream");
