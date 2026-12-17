@@ -76,7 +76,7 @@ public sealed class CurlCommandRunnerMaxTimeTests
 
         int exitCode = await RunUntilMaxTimeAsync(connector, "telnet://127.0.0.1/");
 
-        string expectedStandardError = "curl: (28) Time-out" + NewLine;
+        string expectedStandardError = "curl: (28) Timeout was reached" + NewLine;
         Diagnostics.Assert("exit code", (int)CurlExitCode.OperationTimedOut, exitCode);
         Diagnostics.Diff("stderr", Lf(expectedStandardError), Lf(StandardErrorText));
         Diagnostics.Diff("stdout", Hello, standardOutput.ToArray());

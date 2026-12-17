@@ -8,7 +8,7 @@ depends-on: []
 touches: [Curl.Original.Protocol.Telnet.UnitLibrary, Curl.Original.Protocol.Telnet.UnitTests]
 requirement: none
 created: 2026-12-16
-completed:
+completed: 2026-12-17
 ---
 # BL-6848 — Close GF-0149: telnet:// reading standard input and ended by -m says Time-out where the reference says Timeout was reached
 
@@ -36,13 +36,16 @@ When -m ends a telnet session whose upload is standard input, report 'Timeout wa
 
 ## Acceptance criteria
 
-- [ ] `behaviour:test1548`: Curl answers what curl 8.24.0 answers, `reference curl exits 28; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `dotnet build -warnaserror` is clean and the fast tests (`dotnet test --filter "TestCategory!=Integration"`) are green.
-- [ ] When an option is added or changed, `curl --ai-help` is kept right (CLAUDE.md).
+- [x] `behaviour:test1548`: Curl answers what curl 8.24.0 answers, `reference curl exits 28; stdout 0 bytes: `, so the item measures `match`.
+- [x] `dotnet build -warnaserror` is clean and the fast tests (`dotnet test --filter "TestCategory!=Integration"`) are green.
+- [x] When an option is added or changed, `curl --ai-help` is kept right (CLAUDE.md).
 
 ## Notes
+
+No option changed, so --ai-help is unchanged. Measured on Windows against curl 8.24.0: with -m ending a telnet session whose upload has no known end (standard input, even empty), stderr is 'curl: (28) Timeout was reached' and -v shows '* operation aborted by callback' then '* Time-out'; the tool's read callback is polled every 100 ms, so empty stdin aborts too. A sized upload (-T file) read to its end keeps 'Time-out' (the callback answers 0 first), modelled as a seekable stream at its end. Telnet: TimedOutResult in TelnetProtocolHandler. test1548 was already in the ratchet (in-process passed; the out-of-process stderr differed); the real curl.exe now matches. Libcurl without the tool's callback cannot be told apart from the tool here, so it takes the same text (not measured).
 
 ## Log
 
 - 2026-12-16: Created.
 - 2026-12-16: Backlog -> Doing. Criteria at claim: 15f1313d 1fd5de8c 28346828.
+- 2026-12-17: Doing -> Done. telnet -m ending a never-ending upload says Timeout was reached and logs operation aborted by callback, as curl 8.24.0

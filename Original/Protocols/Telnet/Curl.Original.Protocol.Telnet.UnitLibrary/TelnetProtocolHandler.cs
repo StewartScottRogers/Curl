@@ -339,7 +339,7 @@ public sealed class TelnetProtocolHandler(IConnector connector) : IProtocolHandl
                 Task<int> completed = read;
                 read = null;
                 (TransferResult? ended, bytesWritten) = await HandleReadAsync(
-                    completed, buffer, data, connection, context, receiver, outbox, bytesWritten, startedAt).ConfigureAwait(false);
+                    completed, buffer, data, connection, context, receiver, outbox, bytesWritten, startedAt, upload).ConfigureAwait(false);
                 if (ended is not null)
                 {
                     await SendReadyUploadAsync(ended, upload, connection, cancellationToken).ConfigureAwait(false);
@@ -408,9 +408,10 @@ public sealed class TelnetProtocolHandler(IConnector connector) : IProtocolHandl
         TelnetReceiver receiver,
         TelnetOutbox outbox,
         long bytesWritten,
-        long startedAt)
+        long startedAt,
+        TelnetUploadReader? upload)
     {
-        (int count, TransferResult? ended) = await TakeReadAsync(read, context, outbox, bytesWritten, startedAt).ConfigureAwait(false);
+        (int count, TransferResult? ended) = await TakeReadAsync(read, context, outbox, bytesWritten, startedAt, upload).ConfigureAwait(false);
         if (ended is not null)
         {
             return (ended, bytesWritten);
@@ -452,7 +453,8 @@ public sealed class TelnetProtocolHandler(IConnector connector) : IProtocolHandl
         ITransferContext context,
         TelnetOutbox outbox,
         long bytesWritten,
-        long startedAt)
+        long startedAt,
+        TelnetUploadReader? upload)
     {
         try
         {
@@ -461,12 +463,31 @@ public sealed class TelnetProtocolHandler(IConnector connector) : IProtocolHandl
         }
         catch (OperationCanceledException) when (MaxTimePassed(context, startedAt))
         {
-            return (0, new TransferResult(CurlExitCode.OperationTimedOut, bytesWritten, TimedOutMessage));
+            return (0, TimedOutResult(outbox, bytesWritten, upload));
         }
         catch (IOException failure)
         {
             return (0, FailedReadResult(failure, outbox, bytesWritten));
         }
+    }
+
+    /// <summary>
+    /// The result a session ended by <c>-m</c> has. While its upload, standard input, has no known end, the
+    /// curl tool's read callback is the one that notices <c>-m</c> and aborts, so curl 8.24.0 logs
+    /// <c>operation aborted by callback</c> then <c>Time-out</c> at <c>-v</c>, and the tool clears the
+    /// error buffer, so the error line says <c>Timeout was reached</c>
+    /// (measured, BL-6848). With no upload, or a sized one fully read, the loop's own <c>Time-out</c> stands.
+    /// </summary>
+    private static TransferResult TimedOutResult(TelnetOutbox outbox, long bytesWritten, TelnetUploadReader? upload)
+    {
+        if (upload is null || upload.IsSizeKnownAndFullyRead)
+        {
+            return new TransferResult(CurlExitCode.OperationTimedOut, bytesWritten, TimedOutMessage);
+        }
+
+        outbox.ReportInfo("operation aborted by callback");
+        outbox.ReportInfo(TimedOutMessage);
+        return new TransferResult(CurlExitCode.OperationTimedOut, bytesWritten, TelnetTraceReporter.TimeoutWasReachedMessage);
     }
 
     /// <summary>
@@ -735,6 +756,13 @@ public sealed class TelnetProtocolHandler(IConnector connector) : IProtocolHandl
 
         /// <summary>Gets a value indicating whether the upload has ended or failed.</summary>
         public bool Finished { get; private set; }
+
+        /// <summary>
+        /// Gets a value indicating whether the upload has a known size (it can seek, as a <c>-T</c> file does, unlike
+        /// standard input from a pipe or a console) and has been read to its end: the tool's read callback then
+        /// answers 0 before it ever looks at <c>-m</c>.
+        /// </summary>
+        public bool IsSizeKnownAndFullyRead => Finished && source.CanSeek;
 
         /// <summary>Gets the failure that ends the session, a read the callback aborted, or <see langword="null" /> when none did.</summary>
         public RequestBodyReadFailedException? ReadFailure { get; private set; }
