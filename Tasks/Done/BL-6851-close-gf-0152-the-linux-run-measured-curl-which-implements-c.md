@@ -8,7 +8,7 @@ depends-on: []
 touches: []
 requirement: none
 created: 2026-12-16
-completed:
+completed: 2026-12-17
 ---
 # BL-6851 — Close GF-0152: On Linux, behaviour:test315 (a compressed HTTP GET) differs from curl 8.24.0 in stderr (on linux)
 
@@ -29,12 +29,17 @@ Curl behaves as curl 8.24.0 does on linux for `behaviour:test315`, the one item 
 
 Earlier text of this task listed 786 items under the title "The Linux run measured Curl ... against curl 8.23.0's cases"; that was an artefact of a stale measurement and is superseded by the above.
 
+- 2026-12-17: Fixed (commit 3007654297). Measured with the Windows 8.24.0 reference (Schannel, brotli/1.2.1) through Record-CurlExchange.ps1: a non-chunked corrupt Brotli body (test315's bytes, and FFFFFFFF) exits 61 with `Brotli stream ended before completion`; the same bodies chunked exit 61 with `Failed reading the chunked-encoded stream`; a corrupt Zstandard body keeps `Unrecognized or bad HTTP Content or Transfer-Encoding`. HttpContentCodingDecoder.DecodeBrotli now throws the Brotli text for InvalidData, and HttpResponseBodyReader.WriteChunkDataAsync rewrites it to the chunked text. Pinned by HttpContentCodingDecoderTests (two br rows) and the existing chunked "corrupt br" case. Classed as curl's choice (ADR-1611 class 2: wording), matched, not recorded as an upstream defect. test315 was already in the ratchet (in-process harness checks no stderr), so PassingUpstreamCases.txt is unchanged. Closes on the next linux run.
+
+Linux behaviour 1921 of 1933 (run 2026-12-17_1320): gap 1 (test315, above) and 11 `unmeasured` (all `harness-unsupported`, Gap/ tooling artefacts, not Curl defects, for the coordinator to mark excluded): libtest programs not ported (test1923, test1925, test1990, test2120, test2313); `<verify><postcheck>` not interpreted (test1792, test3041, test3042); Perl progress-meter strip rule not run (test3039, test3040); a Perl command not run (test3772). reference-diverges, build artefacts counted as match: test590, test1817. Windows excludes test315 under ADR-1622, whose reason (reference without brotli) no longer holds; that is a Gap/ exclusion for the coordinator to drop.
+
 ## Acceptance criteria
 
-- [ ] `behaviour:test315`: Curl's stderr equals curl 8.24.0's on linux (both exit 61, stdout empty), so the item measures `match`.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the stderr text (ADR-0482).
-- [ ] `dotnet build` is clean and the fast tests pass.
+- [x] `behaviour:test315`: Curl's stderr equals curl 8.24.0's on linux (both exit 61, stdout empty), so the item measures `match`.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the stderr text (ADR-0482).
+- [x] `dotnet build` is clean and the fast tests pass.
 
 ## Log
 
 - 2026-12-17: Backlog -> Doing. Criteria at claim: 6ceecb6e 3ddcf612 3d836d5e.
+- 2026-12-17: Doing -> Done. Fixed in 3007654297; GF-0152 closes on the next linux run

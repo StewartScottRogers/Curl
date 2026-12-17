@@ -6321,6 +6321,14 @@ Not product defects, no product task (harness limits, reference-build artefacts)
 
 Next step: a re-run of the gap analysis on the current work/dark-factory head. Expect GF-0136 to close on windows when test1697 stops being compared (BL-6842).
 
+Re-triage 2026-12-17 of run 2026-12-17_1320 (candidate 358b9037dd; windows behaviour 1871 of 1881: match 1871, gap 0, unmeasured 10, excluded 286). No Curl defect is left on windows. The only items that keep GF-0136 from closing are the 10 `unmeasured` ones, every one `harness-unsupported`, so all are Gap/ tooling artefacts for the coordinator to mark excluded or make measurable (nothing for a product task):
+- test1923, test1925, test1990, test2120, test2313: libtest programs the harness has not ported.
+- test1792, test3041, test3042: the harness does not interpret the `<verify><postcheck>` line.
+- test3039, test3040: the Perl progress-meter strip rule is not run.
+- reference-diverges (counted as match, not gaps): test590, test1817, reference-build artefacts.
+GF-0101 (protocols:smb, protocols:smbs; BL-6254 Done, nothing left for Curl): curl 8.23.0 removed smb and smbs, and Curl's `-V` already lists neither (BL-6189). The windows protocols measurement is 27 of 27 because its 27 items contain no smb or smbs key at all, since the target no longer has them. The finding's two items are therefore "not in this run's measurement" in every run (0 of 2 gaps, 2 absent), and the closing rule (every item `match` or `excluded`) can never see them. The same mechanism keeps GF-0102 open: 9 of its 485 items are absent (test2025, test2028 to test2032, test547, test548, test555), cases curl 8.24.0 deleted (the 8.24.0 tests/data has none of them; the other 476 are match or excluded). Closing both is a Gap/ edit for the coordinator: drop the removed keys from each finding's items (as was done for test1850 in GF-0102 and test82 in GF-0153), or let the closing rule treat an item absent from the target as closed. BL-6834 (the Re-close task of GF-0102) needs no Curl change either.
+Closing GF-0136 therefore needs the 10 marked `excluded` (or measured) in Gap/, the same way test1850 and test82 were handled; a re-run alone leaves it open at 1871 of 1881.
+
 ## Log
 
 - 2026-12-16: Created.
