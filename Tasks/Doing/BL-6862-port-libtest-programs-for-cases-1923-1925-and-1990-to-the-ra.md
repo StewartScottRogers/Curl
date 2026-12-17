@@ -22,11 +22,15 @@ Gap run 2026-12-17_1320 lists these three cases as harness-unsupported (libtest 
 
 ## Acceptance criteria
 
-- [ ] test1923, test1925 and test1990 pass and are added to `PassingUpstreamCases.txt`.
-- [ ] Each port has focused unit tests in `Curl.Conformance.LibTest.UnitTests`; any product fix has a unit test in its library's own test project.
-- [ ] Measure-CodeQuality on each changed library reports no member outside the gates, `dotnet build` is clean and the fast tests are green.
+- [x] test1923, test1925 and test1990 pass and are added to `PassingUpstreamCases.txt`.
+- [x] Each port has focused unit tests in `Curl.Conformance.LibTest.UnitTests`; any product fix has a unit test in its library's own test project.
+- [x] Measure-CodeQuality on each changed library reports no member outside the gates, `dotnet build` is clean and the fast tests are green.
 
 ## Notes
+
+- Ported Lib1923, Lib1925 and Lib1990 and registered them in LibTestPrograms. 1923 and 1925 passed with no product change.
+- 1990 needed one: Libcurl's CURLINFO_EFFECTIVE_URL now answers CURLE_URL_MALFORMAT with no URL when the effective URL does not parse, as 8.24.0's effective_url() does (EasyInfoDispatch, tested in EasyInfoDispatchTests).
+- Measure-CodeQuality: Curl.Conformance.LibTest.UnitLibrary and Libcurl report 0 failing members; Curl.Conformance.UnitTests fast run green.
 
 ## Log
 
