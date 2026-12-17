@@ -8,7 +8,7 @@ depends-on: []
 touches: [Wire/Ssh/Curl.Ssh.UnitLibrary/HostKeys/KnownHostsFile.cs]
 requirement: none
 created: 2026-12-16
-completed:
+completed: 2026-12-16
 ---
 # BL-6806 — known_hosts narrowing compares the whole bracketed host name, as curl 8.24.0
 
@@ -22,9 +22,9 @@ Filed by BL-6785 (ADR-1641 step 3). Upstream `libssh2: make the knownhost name c
 
 ## Acceptance criteria
 
-- [ ] `[127.0.0]:port` before `[127.0.0.1]:port` does not narrow for 127.0.0.1; the real entry is used and the connection succeeds.
-- [ ] A focused unit test in Curl.Ssh.UnitTests pins it.
-- [ ] `dotnet build` is clean, `dotnet test --filter "TestCategory!=Integration"` is green and `Measure-CodeQuality.ps1` on each changed library reports no member outside the four gates.
+- [x] `[127.0.0]:port` before `[127.0.0.1]:port` does not narrow for 127.0.0.1; the real entry is used and the connection succeeds.
+- [x] A focused unit test in Curl.Ssh.UnitTests pins it.
+- [x] `dotnet build` is clean, `dotnet test --filter "TestCategory!=Integration"` is green and `Measure-CodeQuality.ps1` on each changed library reports no member outside the four gates.
 
 ## Notes
 
@@ -34,3 +34,4 @@ KnownHostsFile.NamesHostForNarrowing now compares name[1..end] == host (8.24.0 l
 
 - 2026-12-16: Created.
 - 2026-12-16: Backlog -> Doing. Criteria at claim: 72aa2435 b5000375 5f6ca825.
+- 2026-12-16: Doing -> Done. Narrowing compares the whole bracketed name; tests and gates green
