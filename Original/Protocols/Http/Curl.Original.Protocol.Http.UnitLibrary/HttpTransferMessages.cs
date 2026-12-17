@@ -627,6 +627,18 @@ internal static class HttpTransferMessages
     /// </summary>
     internal const string BadContentEncoding = "Unrecognized or bad HTTP Content or Transfer-Encoding";
 
+    /// <summary>The exit 61 message for a gzip body that ends before its stream does (curl 8.24.0, BL-6838).</summary>
+    internal const string GzipStreamEndedBeforeCompletion = "Gzip stream ended before completion";
+
+    /// <summary>The exit 61 message for a deflate body that ends before its stream does (curl 8.24.0, BL-6838).</summary>
+    internal const string DeflateStreamEndedBeforeCompletion = "Deflate stream ended before completion";
+
+    /// <summary>The exit 61 message for a Brotli body that ends before its stream does (curl 8.24.0, BL-6838).</summary>
+    internal const string BrotliStreamEndedBeforeCompletion = "Brotli stream ended before completion";
+
+    /// <summary>The exit 61 message for a Zstandard body that ends before its frame does (curl 8.24.0, BL-6838).</summary>
+    internal const string ZstdStreamEndedBeforeCompletion = "Zstd stream ended before completion";
+
     /// <summary>
     /// The exit 23 message for a <c>--compressed</c> body with bytes after the end of its
     /// gzip, zlib or Brotli stream (measured, BL-281 Notes).

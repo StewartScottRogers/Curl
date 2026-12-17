@@ -8,7 +8,7 @@ depends-on: []
 touches: [Curl.Original.Protocol.Http.UnitLibrary, Curl.Original.Protocol.Http.UnitTests]
 requirement: none
 created: 2026-12-16
-completed:
+completed: 2026-12-16
 ---
 # BL-6838 — Close GF-0139: A --compressed body whose brotli, gzip, deflate or zstd stream ends early exits 0 instead of 61
 
@@ -36,15 +36,19 @@ In Curl.Original.Protocol.Http.UnitLibrary, make HttpContentCodingDecoder (and H
 
 ## Acceptance criteria
 
-- [ ] `behaviour:test4271`: Curl answers what curl 8.24.0 answers, `reference curl exits 61; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test4272`: Curl answers what curl 8.24.0 answers, `upstream test4272 passes`, so the item measures `match`.
-- [ ] `behaviour:test4273`: Curl answers what curl 8.24.0 answers, `reference curl exits 61; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `dotnet build -warnaserror` is clean and the fast tests (`dotnet test --filter "TestCategory!=Integration"`) are green.
-- [ ] When an option is added or changed, `curl --ai-help` is kept right (CLAUDE.md).
+- [x] `behaviour:test4271`: Curl answers what curl 8.24.0 answers, `reference curl exits 61; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test4272`: Curl answers what curl 8.24.0 answers, `upstream test4272 passes`, so the item measures `match`.
+- [x] `behaviour:test4273`: Curl answers what curl 8.24.0 answers, `reference curl exits 61; stdout 0 bytes: `, so the item measures `match`.
+- [x] `dotnet build -warnaserror` is clean and the fast tests (`dotnet test --filter "TestCategory!=Integration"`) are green.
+- [x] When an option is added or changed, `curl --ai-help` is kept right (CLAUDE.md).
 
 ## Notes
+
+- Probed curl 8.24.0 content_encoding.c: gzip/deflate fail at end of body when the zlib writer started (any byte arrived) and the stream did not end; brotli when the decoder consumed input; zstd when the last decompress call returned nonzero. Implemented as HttpContentCodingDecoder.Finish (called by HttpContentDecoder.Finish from HttpResponseBodyReader.CopyAsync after the body is copied, so decoded bytes are written first). Empty body stays exit 0. test4271-4273 added to the ratchet.
+- No option added or changed, so --ai-help is unchanged.
 
 ## Log
 
 - 2026-12-16: Created.
 - 2026-12-16: Backlog -> Doing. Criteria at claim: 4150e82b 4c90de67 d14a5886 1fd5de8c 28346828.
+- 2026-12-16: Doing -> Done. A --compressed body that ends before its brotli, gzip, deflate or zstd stream finishes is exit 61 as curl 8.24.0; cases 4271-4273 pass

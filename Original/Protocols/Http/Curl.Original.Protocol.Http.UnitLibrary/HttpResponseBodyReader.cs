@@ -369,6 +369,7 @@ internal sealed class HttpResponseBodyReader(IConnection connection)
         try
         {
             await CopyFramedAsync(head.BodyPrefix, framing, output, cancellationToken).ConfigureAwait(false);
+            contentDecoder?.Finish();
         }
         finally
         {
