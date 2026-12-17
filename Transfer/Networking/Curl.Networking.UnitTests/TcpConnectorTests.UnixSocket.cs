@@ -274,7 +274,7 @@ public sealed partial class TcpConnectorTests
         Diagnostics.Assert("exit code", CurlExitCode.OperationTimedOut, result.ExitCode);
 
         Assert.AreEqual(CurlExitCode.OperationTimedOut, result.ExitCode);
-        Assert.AreEqual("Connection timed out after 1001 milliseconds", result.ErrorMessage);
+        Assert.AreEqual("Connection timeout after 1001 ms", result.ErrorMessage);
     }
 
     [TestMethod]

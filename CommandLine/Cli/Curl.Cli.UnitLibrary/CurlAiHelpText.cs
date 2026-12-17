@@ -39,6 +39,10 @@ public static class CurlAiHelpText
     private const string NoCAresRefusalLine =
         "- On every platform: refused with exit 2 (`the installed libcurl version does not support this`), as curl's reference builds (Schannel on Windows, OpenSSL on Linux and macOS) are built without c-ares.";
 
+    /// <summary>The line an option's section carries when curl 8.24.0 refuses it because it dropped NTLM (ADR-1641).</summary>
+    private const string NoNtlmRefusalLine =
+        "- NTLM is an extension (`ntlm`, see `--ai-help extensions`): by default the option works, sending NTLM Type 1 then Type 3 on the same connection; with `CURL_EXTENSIONS=0` it is refused on every platform with exit 2 (`the installed libcurl version does not support this`), as curl 8.24.0 dropped NTLM and keeps the option only to refuse it.";
+
     /// <summary>
     /// The rows <c>--ai-help</c> documents that curl's <c>--help</c> does not: Curl's own diagnostic-log
     /// options and <c>--extended-help</c>, which <c>--help</c> leaves out so curl's help pages stay byte for byte (ADR-1008). <c>--ai-help</c> itself is in <see cref="CurlHelpTable"/>, so <c>--help</c> names it (BL-2985).
@@ -144,7 +148,7 @@ public static class CurlAiHelpText
         [
             "# curl --ai-help",
             string.Empty,
-            "This `curl` is curl 8.23.0 reimplemented in C#, a drop-in replacement: the same options, exit codes and output bytes. Run it as `curl [options...] <url>`. This page is the Markdown option reference for AI agents; `curl --help` is the one for people.",
+            "This `curl` is curl 8.24.0 reimplemented in C#, a drop-in replacement: the same options, exit codes and output bytes. Run it as `curl [options...] <url>`. This page is the Markdown option reference for AI agents; `curl --help` is the one for people.",
             string.Empty,
             "## Categories",
             string.Empty,
@@ -230,6 +234,7 @@ public static class CurlAiHelpText
         (row => row.RefusedByWindowsSchannelBuild, SchannelBuildRefusalLine),
         (row => row.RefusedByBuildsWithoutEch, NoEchRefusalLine),
         (row => row.RefusedByBuildsWithoutCAres, NoCAresRefusalLine),
+        (row => row.RefusedByBuildsWithoutNtlm, NoNtlmRefusalLine),
     ];
 
     /// <summary>The lines naming the option's other spelling and the environment variables it stands in for, when it has them.</summary>

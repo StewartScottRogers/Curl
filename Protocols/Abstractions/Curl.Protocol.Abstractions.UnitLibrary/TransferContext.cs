@@ -30,6 +30,9 @@ public sealed class TransferContext : ITransferContext
     public bool ResumeUploadFromUnknownOffset { get; init; }
 
     /// <inheritdoc />
+    public bool UploadSizeIsDeclared { get; init; }
+
+    /// <inheritdoc />
     public ByteRange? Range { get; init; }
 
     /// <inheritdoc />
@@ -178,6 +181,9 @@ public sealed class TransferContext : ITransferContext
 
     /// <inheritdoc />
     public IDiagnosticLog DiagnosticLog { get; init; } = NoDiagnosticLog.Instance;
+
+    /// <inheritdoc />
+    public long ReceiveBufferSize { get; init; } = 102400;
 
     /// <inheritdoc />
     public ITransferProgress Progress { get; init; } = NoTransferProgress.Instance;

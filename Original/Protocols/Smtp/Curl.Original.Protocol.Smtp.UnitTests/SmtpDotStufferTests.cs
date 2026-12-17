@@ -71,4 +71,42 @@ public sealed class SmtpDotStufferTests
         Diagnostics.Diff("end of data", ".\r\n"u8, stuffer.EndOfData);
         CollectionAssert.AreEqual(".\r\n"u8.ToArray(), stuffer.EndOfData);
     }
+    [TestMethod]
+    public void Encode_DotAtLineStartInAnUploadOfMaximumSize_ThrowsUploadTooLarge()
+    {
+        var stuffer = new SmtpDotStuffer(uploadLength: long.MaxValue);
+
+        Assert.ThrowsExactly<SmtpUploadTooLargeException>(() => stuffer.Encode("a\r\n.b"u8));
+    }
+
+    [TestMethod]
+    public void Encode_DotAtTheStartOfAnUploadOfMaximumSize_ThrowsUploadTooLarge()
+    {
+        var stuffer = new SmtpDotStuffer(uploadLength: long.MaxValue);
+
+        Assert.ThrowsExactly<SmtpUploadTooLargeException>(() => stuffer.Encode(".b"u8));
+    }
+
+    [TestMethod]
+    public void Encode_NoLineStartingDotInAnUploadOfMaximumSize_LeavesTheBytesAsTheyAre()
+    {
+        var stuffer = new SmtpDotStuffer(uploadLength: long.MaxValue);
+
+        byte[] encoded = stuffer.Encode("a.b\r\nc.d"u8);
+
+        CollectionAssert.AreEqual("a.b\r\nc.d"u8.ToArray(), encoded);
+    }
+
+    [TestMethod]
+    [DataRow(null)]
+    [DataRow(0L)]
+    [DataRow(long.MaxValue - 1)]
+    public void Encode_DotAtLineStartInAnUploadOfAnyOtherSize_DoublesTheDot(long? uploadLength)
+    {
+        var stuffer = new SmtpDotStuffer(uploadLength: uploadLength);
+
+        byte[] encoded = stuffer.Encode(".b"u8);
+
+        CollectionAssert.AreEqual("..b"u8.ToArray(), encoded);
+    }
 }

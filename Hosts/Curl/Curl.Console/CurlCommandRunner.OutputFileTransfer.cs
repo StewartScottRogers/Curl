@@ -75,7 +75,8 @@ internal sealed partial class CurlCommandRunner
     /// <summary>
     /// Applies the after-transfer file options in curl 8.21.0's order: <c>--xattr</c>'s attributes
     /// (<see cref="WriteRequestedExtendedAttributesAsync" />), then, under <c>-R</c>, the source's
-    /// time on a successful transfer whose result carries one.
+    /// time on a successful transfer whose result carries one and which opened or created the file;
+    /// a 304 or an unmet time condition leaves an existing file's time alone, as curl 8.24.0 does (BL-6783).
     /// </summary>
     /// <param name="options">The accepted command line.</param>
     /// <param name="output">The output file's stream, closed.</param>
@@ -89,7 +90,7 @@ internal sealed partial class CurlCommandRunner
         TransferResult completed)
     {
         await WriteRequestedExtendedAttributesAsync(options, output, url, completed).ConfigureAwait(false);
-        if (options.RemoteTime && completed.IsSuccess && completed.SourceLastWriteUnixSeconds is { } sourceLastWriteUnixSeconds)
+        if (options.RemoteTime && completed.IsSuccess && output.IsOpen && completed.SourceLastWriteUnixSeconds is { } sourceLastWriteUnixSeconds)
         {
             await StampOutputFileTimeAsync(options, output.Path, sourceLastWriteUnixSeconds).ConfigureAwait(false);
         }
@@ -125,8 +126,8 @@ internal sealed partial class CurlCommandRunner
             : null;
 
     /// <summary>
-    /// Names the file a <c>Content-Disposition</c> <c>filename=</c> value opens. A non-empty value with nothing but
-    /// white space leaves curl no name to extract, so it is remembered in
+    /// Names the file a <c>Content-Disposition</c> <c>filename=</c> value opens. A value with nothing but
+    /// white space (never an empty one: curl 8.24.0 treats that as no filename) leaves curl no name to extract, so it is remembered in
     /// <see cref="RunningTransferState.RemoteHeaderNameWasBlank" /> for <see cref="TransferIntoOutputFileAsync" /> to end the run,
     /// and the transfer stops with an <see cref="IOException" /> before any file is opened (BL-5016).
     /// </summary>
@@ -137,7 +138,7 @@ internal sealed partial class CurlCommandRunner
     /// <exception cref="IOException">The name is blank.</exception>
     private string RemoteHeaderNamePath(CommandLineOptions options, RunningTransferState transfer, string name)
     {
-        if (name.Length > 0 && string.IsNullOrWhiteSpace(name))
+        if (string.IsNullOrWhiteSpace(name))
         {
             transfer.RemoteHeaderNameWasBlank = true;
             throw new IOException("The Content-Disposition file name is blank.");
@@ -196,7 +197,7 @@ internal sealed partial class CurlCommandRunner
                         attemptResumeFrom =>
                         {
                             rewinder.Rewind();
-                            return AttemptInputsOf(options, range, attemptResumeFrom, formBody, upload, proxy);
+                            return AttemptInputsOf(options, url, range, attemptResumeFrom, formBody, upload, proxy);
                         }),
                     resumeFrom,
                     output)

@@ -49,7 +49,7 @@ public sealed class FtpProtocolHandlerMaxFileSizeTests
 
         diagnostics.Act("steps before the checks", "completed");
         diagnostics.Assert("outcome checked by the assertions below", "passes", "checking");
-        Assert.AreEqual(SizeSent + "QUIT\r\n", run.Sent);
+        Assert.AreEqual(SizeSent, run.Sent);
         Assert.AreEqual("", run.OutputText);
         Assert.AreEqual(TransferResult.Failure(CurlExitCode.FilesizeExceeded, "Maximum file size exceeded", 0), run.Result);
     }
@@ -65,7 +65,7 @@ public sealed class FtpProtocolHandlerMaxFileSizeTests
 
         diagnostics.Act("steps before the checks", "completed");
         diagnostics.Assert("outcome checked by the assertions below", "passes", "checking");
-        Assert.AreEqual(SizeSent + "RETR f.txt\r\nQUIT\r\n", run.Sent);
+        Assert.AreEqual(SizeSent + "RETR f.txt\r\n", run.Sent);
         Assert.AreEqual(Data, run.OutputText);
         Assert.AreEqual(TransferResult.Success(10), run.Result);
     }
@@ -81,7 +81,7 @@ public sealed class FtpProtocolHandlerMaxFileSizeTests
 
         diagnostics.Act("steps before the checks", "completed");
         diagnostics.Assert("outcome checked by the assertions below", "passes", "checking");
-        Assert.AreEqual(SizeSent + "RETR f.txt\r\nQUIT\r\n", run.Sent);
+        Assert.AreEqual(SizeSent + "RETR f.txt\r\n", run.Sent);
         Assert.AreEqual(TransferResult.Success(10), run.Result);
     }
 
@@ -110,12 +110,12 @@ public sealed class FtpProtocolHandlerMaxFileSizeTests
 
         diagnostics.Act("steps before the checks", "completed");
         diagnostics.Assert("outcome checked by the assertions below", "passes", "checking");
-        Assert.AreEqual(SizeSent + "QUIT\r\n", run.Sent);
+        Assert.AreEqual(SizeSent, run.Sent);
         Assert.AreEqual(TransferResult.Failure(CurlExitCode.FilesizeExceeded, "Maximum file size exceeded", 0), run.Result);
     }
 
     [TestMethod]
-    public async Task ExecuteAsync_RangeWithTheWholeFileOverTheLimit_SendsAborThenQuit()
+    public async Task ExecuteAsync_RangeWithTheWholeFileOverTheLimit_SendsAborAndEnds()
     {
         var diagnostics = TestDiagnostics.For(TestContext);
         diagnostics.Arrange("test", "ExecuteAsync_RangeWithTheWholeFileOverTheLimit_SendsAborThenQuit");
@@ -125,7 +125,7 @@ public sealed class FtpProtocolHandlerMaxFileSizeTests
 
         diagnostics.Act("steps before the checks", "completed");
         diagnostics.Assert("outcome checked by the assertions below", "passes", "checking");
-        Assert.AreEqual(SizeSent + "ABOR\r\nQUIT\r\n", run.Sent);
+        Assert.AreEqual(SizeSent + "ABOR\r\n", run.Sent);
         Assert.AreEqual(TransferResult.Failure(CurlExitCode.FilesizeExceeded, "Maximum file size exceeded", 0), run.Result);
     }
 
@@ -140,7 +140,7 @@ public sealed class FtpProtocolHandlerMaxFileSizeTests
 
         diagnostics.Act("steps before the checks", "completed");
         diagnostics.Assert("outcome checked by the assertions below", "passes", "checking");
-        Assert.AreEqual(SizeSent + "QUIT\r\n", run.Sent);
+        Assert.AreEqual(SizeSent, run.Sent);
         Assert.AreEqual(TransferResult.Failure(CurlExitCode.RemoteFileNotFound, "The file does not exist", 0), run.Result);
     }
 
@@ -171,7 +171,7 @@ public sealed class FtpProtocolHandlerMaxFileSizeTests
 
         diagnostics.Act("steps before the checks", "completed");
         diagnostics.Assert("outcome checked by the assertions below", "passes", "checking");
-        Assert.AreEqual(SizeSent + "RETR f.txt\r\nQUIT\r\n", run.Sent);
+        Assert.AreEqual(SizeSent + "RETR f.txt\r\n", run.Sent);
         Assert.AreEqual(Data, run.OutputText);
         Assert.AreEqual(TransferResult.Success(10), run.Result);
     }

@@ -390,6 +390,7 @@ public sealed class SocketCallbackConnectorTests
         Assert.IsFalse(connection.TryHoldSession(null!));
         Assert.IsTrue(connection.IsSharedWithAnotherTransfer);
         Assert.IsTrue(connection.HasPeerClosed);
+        Assert.IsTrue(connection.HasInputPending);
         Assert.AreEqual(1, inner.Writes);
         Assert.AreEqual(1, inner.Flushes);
         Assert.IsTrue(inner.MarkedReusable);
@@ -499,6 +500,8 @@ public sealed class SocketCallbackConnectorTests
         public bool IsSharedWithAnotherTransfer => true;
 
         public bool HasPeerClosed => true;
+
+        public bool HasInputPending => true;
 
         public IConnection? Plain { get; init; }
 

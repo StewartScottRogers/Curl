@@ -19,9 +19,8 @@ internal sealed partial class ServerCertificateVerification
             ? WithoutNameMismatchSchannelAccepts(errors, chain, targetHost)
             : WithNameMismatchOpenSslFinds(errors, chain, targetHost);
 
-    // curl's OpenSSL build never matches a host name by the common name of a certificate
-    // whose subjectAltName holds only IP addresses, which .NET on Windows does (BL-460), nor
-    // accepts a matched common name holding a NUL (BL-5921).
+    // curl 8.24.0's OpenSSL build never matches a host name by the common name, which .NET
+    // does when the subjectAltName holds no name of the target's kind (BL-460, BL-6745).
     private static SslPolicyErrors WithNameMismatchOpenSslFinds(SslPolicyErrors errors, X509Chain? chain, string targetHost)
     {
         if (chain is not { ChainElements.Count: > 0 })
@@ -35,13 +34,10 @@ internal sealed partial class ServerCertificateVerification
             errors |= SslPolicyErrors.RemoteCertificateChainErrors;
         }
 
-        return OpenSslRefusesTheCommonName(leaf, targetHost)
+        return OpenSslCommonNameRefusal.RefusesHostName(leaf, targetHost)
             ? errors | SslPolicyErrors.RemoteCertificateNameMismatch
             : WithoutNameMismatchOpenSslTrailingDotAccepts(errors, leaf, targetHost);
     }
-
-    private static bool OpenSslRefusesTheCommonName(X509Certificate2 leaf, string targetHost) =>
-        OpenSslCommonNameRefusal.RefusesHostName(leaf, targetHost) || OpenSslCommonNameRefusal.MatchedCommonNameHoldsANul(leaf);
 
     // OpenSSL's check ignores one trailing dot on each side, .NET's on Linux does not
     // (BL-5855, STD-187).

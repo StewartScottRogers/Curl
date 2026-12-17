@@ -1,5 +1,6 @@
 smtp: SMTP protocol
      --crlf                       Convert LF to CRLF in upload
+ -D, --dump-header <filename>     Write the received headers to <filename>
  -F, --form <name=content>        Specify multipart MIME data
      --form-escape                Escape form fields using backslash
      --form-string <name=string>  Specify multipart MIME data

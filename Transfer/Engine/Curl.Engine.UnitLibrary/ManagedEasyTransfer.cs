@@ -153,6 +153,20 @@ internal sealed partial class ManagedEasyTransfer(
     }
 
     /// <summary>
+    /// Closes the open <c>CURLOPT_CONNECT_ONLY</c> connection when the handle is added to a multi handle, as libcurl's
+    /// <c>curl_multi_add_handle</c> does for a handle that still has the connection it used with <c>curl_easy_send</c>
+    /// and <c>curl_easy_recv</c> (curl 8.24.0): the handle has no connection from then on, and the connection is
+    /// disposed without waiting for it.
+    /// </summary>
+    internal void CloseConnectOnlyConnectionOnAddToMulti()
+    {
+        if (connectOnly is { } open)
+        {
+            _ = open.CloseAsync().AsTask();
+        }
+    }
+
+    /// <summary>
     /// The events of <paramref name="events" /> the connect-only connection numbered <paramref name="socket" /> is
     /// ready for, for a <c>curl_multi_wait</c> given that socket (<see cref="ConnectOnlyConnection.ReadyEvents" />);
     /// <see langword="null" /> when <paramref name="socket" /> is not this handle's open connect-only connection.

@@ -6,7 +6,7 @@ Work the task board. Argument: **$ARGUMENTS**
 
 Read `.claude/skills/task-board/SKILL.md` first; its rules are binding. `$TB` below
 means
-`powershell -NoProfile -ExecutionPolicy Bypass -File .claude/skills/task-board/task-board.ps1`.
+`powershell -NoProfile -ExecutionPolicy Bypass -File .claude/skills/task-board/task-board.ps1` (`pwsh` in place of `powershell` on Linux and macOS).
 
 ## 1. Select
 - **A task ID was given:** use it. The script will refuse the claim if the task is
@@ -109,4 +109,4 @@ With `all`, go back to step 1 until nothing is ready or a task ends `Blocked`. S
 the first `Blocked` so the user sees it before more work piles on top.
 
 For each task, report its ID, its outcome, what now works, the projects touched, test
-counts, and the IDs of any tasks filed. Do not commit unless the user asks.
+counts, and the IDs of any tasks filed. Commit as `CLAUDE.md` ("Git and GitHub") says: by logical unit, without asking, once the build is clean and the fast tests are green. In a dark factory lane, the lane prompt says what to commit and push.

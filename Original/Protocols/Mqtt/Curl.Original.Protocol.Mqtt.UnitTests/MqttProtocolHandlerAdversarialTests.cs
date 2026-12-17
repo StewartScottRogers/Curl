@@ -244,13 +244,13 @@ public sealed class MqttProtocolHandlerAdversarialTests
     }
 
     [TestMethod]
-    public async Task ExecuteAsync_SubackBeforeConnack_IsTakenAsConnackOfWrongLength()
+    public async Task ExecuteAsync_SubackBeforeConnack_IsRejectedForItsFirstByte()
     {
         ScriptedConnection connection = new(Suback);
 
         TransferResult result = await RunAsync(connection, "mqtt://h/t", new RecordingStream());
 
-        TransferResult expected = new(CurlExitCode.WeirdServerReply, 0, "CONNACK expected Remaining Length 2, got 3");
+        TransferResult expected = new(CurlExitCode.WeirdServerReply, 0, "Expected CONNACK (0x20) but got 0x90");
         Diagnostics.AssertResult(expected, result);
         Assert.AreEqual(expected, result with { Report = null });
         CollectionAssert.AreEqual(MeasuredConnect, connection.Written);

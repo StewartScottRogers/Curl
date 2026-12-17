@@ -5,7 +5,7 @@ namespace Curl.Original.Protocol.Http;
 
 /// <summary>
 /// Third-party gap report issue CGR-281 (BL-3810): <c>--limit-rate</c> shrinks the receive window
-/// curl grows an HTTP/2 stream to; 400k gives WINDOW_UPDATE 139265 (204800 - 65535), twice.
+/// curl grows an HTTP/2 stream to; 400k gives WINDOW_UPDATE 139265 (204800 - 65535), once (curl 8.24.0 sends one frame, BL-6816).
 /// </summary>
 [TestClass]
 public sealed class Cgr281Tests
@@ -15,7 +15,7 @@ public sealed class Cgr281Tests
     private TestDiagnostics Diagnostics => TestDiagnostics.For(TestContext);
 
     [TestMethod]
-    public async Task WriteAsync_WithReceiveRate400k_SendsWindowUpdateIncrement139265Twice()
+    public async Task WriteAsync_WithReceiveRate400k_SendsOneWindowUpdateIncrement139265()
     {
         ScriptedConnection connection = new([], 65536);
         Http2StreamConnection stream = (Http2StreamConnection)new Http2Session(connection).CreateStream("http", 0, ignoresBody: false);
@@ -27,7 +27,7 @@ public sealed class Cgr281Tests
         string written = Convert.ToHexString(connection.Written);
         const string Update = "00000408000000000100022001";
         Diagnostics.Act("bytes written (hex)", written);
-        Assert.AreEqual(2, written.Split(Update).Length - 1);
+        Assert.AreEqual(1, written.Split(Update).Length - 1);
     }
 
     [TestMethod]

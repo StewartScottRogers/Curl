@@ -9,7 +9,7 @@ namespace Curl.Networking;
 
 /// <summary>
 /// Pins that a QUIC dial, and a CONNECT-UDP proxy tunnel, that <c>-m</c> ends reports
-/// <c>Connection timed out after &lt;n&gt; milliseconds</c> even when the cancellation arrives with
+/// <c>Connection timeout after &lt;n&gt; ms</c> even when the cancellation arrives with
 /// some of the connect's limit still to run, as it does on Linux (BL-6072, ADR-1457). curl 8.18.0
 /// <c>--http3-only -sv -m 3</c> against a silent peer prints that line before
 /// <c>closing connection #0</c> and exits 28 (measured, BL-6072 Notes). The caller's token stands
@@ -43,8 +43,24 @@ public sealed class QuicTimedOutLineTests
         await maxTime.CancelAsync();
         var result = await connecting;
 
-        AssertTimedOutLine(result, events, $"Connection timed out after {reported} milliseconds");
+        AssertTimedOutLine(result, events, $"Connection timeout after {reported} ms");
         Assert.IsTrue(opener.Opened.Single().IsDisposed);
+    }
+
+    [TestMethod]
+    public async Task ConnectMultiplexedAsync_WhenTheLimitIsMaxTime_ReportsTheTimedOutAfterMillisecondsLine()
+    {
+        var time = new ManualTimeProvider();
+        var opener = new QuicServerChannelOpener();
+        var events = new RecordingTransferEvents();
+        var connector = Connector(new FakeTcpDialer(), opener, time, isConnectLimitMaxTime: true);
+
+        var connecting = connector.ConnectMultiplexedAsync(Target(events), CancellationToken.None).AsTask();
+        await opener.WaitingToReceive.WaitAsync();
+        time.Advance(3004);
+        var result = await connecting;
+
+        AssertTimedOutLine(result, events, "Connection timed out after 3004 milliseconds");
     }
 
     [TestMethod]
@@ -61,7 +77,7 @@ public sealed class QuicTimedOutLineTests
         time.FireTimerAt(2998);
         var result = await connecting;
 
-        AssertTimedOutLine(result, events, "Connection timed out after 3000 milliseconds");
+        AssertTimedOutLine(result, events, "Connection timeout after 3000 ms");
     }
 
     [TestMethod]
@@ -109,7 +125,7 @@ public sealed class QuicTimedOutLineTests
 
         var result = await connector.ConnectMultiplexedAsync(proxied, maxTime.Token);
 
-        AssertTimedOutLine(result, events, $"Connection timed out after {reported} milliseconds");
+        AssertTimedOutLine(result, events, $"Connection timeout after {reported} ms");
     }
 
     private static bool IsTimedOutLine(string line) => line.StartsWith("Connection timed out", StringComparison.Ordinal);
@@ -117,14 +133,17 @@ public sealed class QuicTimedOutLineTests
     private static ConnectTarget Target(ITransferEvents events) =>
         new("quic.test", 443, UseTls: true) { PoolScheme = "https", Events = events };
 
-    private static TcpConnector Connector(ITcpDialer dialer, QuicServerChannelOpener opener, TimeProvider time) =>
+    private static TcpConnector Connector(ITcpDialer dialer, QuicServerChannelOpener opener, TimeProvider time, bool isConnectLimitMaxTime = false) =>
         new(
             new FakeDnsResolver(PeerAddress),
             dialer,
             new FakeTlsProvider(),
             time,
             connectTimeout: TimeSpan.FromSeconds(3),
-            quicDialer: new QuicDialer(opener, new TlsClientOptions(Insecure: true), true, time, SystemTlsRandomSource.Instance));
+            quicDialer: new QuicDialer(opener, new TlsClientOptions(Insecure: true), true, time, SystemTlsRandomSource.Instance))
+        {
+            IsConnectLimitMaxTime = isConnectLimitMaxTime,
+        };
 
     private void AssertTimedOutLine(MultiplexedConnectResult result, RecordingTransferEvents events, string line)
     {

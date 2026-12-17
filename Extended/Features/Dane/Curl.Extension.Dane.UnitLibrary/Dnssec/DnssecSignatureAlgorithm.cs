@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using System.Security.Cryptography;
 using Curl.Cryptography;
 
@@ -66,7 +67,7 @@ internal static class DnssecSignatureAlgorithm
             return false;
         }
 
-        exponentLength = lengthSize == 3 ? (publicKey[1] << 8) | publicKey[2] : publicKey[0];
+        exponentLength = lengthSize == 3 ? BinaryPrimitives.ReadUInt16BigEndian(publicKey.AsSpan(1)) : publicKey[0];
         return true;
     }
 

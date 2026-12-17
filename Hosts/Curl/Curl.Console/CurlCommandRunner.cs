@@ -283,6 +283,11 @@ namespace Curl.Console;
 /// accepting <c>--ech</c>; off by default, as every reference build refuses it (ADR-0918). Tests and the conformance
 /// harness turn it on to reach the hand-built ECH.
 /// </param>
+/// <param name="parsesAsNtlmBuild">
+/// Whether the command line is read as a curl built with NTLM reads it (<see cref="CommandLineOptions.ActsAsNtlmBuild" />),
+/// accepting <c>--ntlm</c>, <c>--proxy-ntlm</c> and <c>--no-proxy-ntlm</c> and keeping <c>CURLAUTH_NTLM</c> in <c>--anyauth</c>;
+/// by default whatever the NTLM extension says (on unless <c>CURL_EXTENSIONS</c> is <c>0</c>, ADR-1644); <see langword="false" /> reads it as curl 8.24.0, which dropped NTLM, does (ADR-1641).
+/// </param>
 /// <param name="maxNoClobberNumber">The highest number <c>--no-clobber</c> tries (<see cref="NoClobberLimit" />); <see cref="NoClobberFileName.LastNumber" />, the default, as in curl's release build (ADR-1530, BL-6203).</param>
 /// <param name="debugWriteOut">What <c>-w</c> prints in place of the clock, the measured values and the library version under curl's debug-build test variables; <see langword="null" />, the default, prints them as measured (ADR-0732, BL-2909).</param>
 /// <param name="extensionOptions">The extensions' long options the parser reads where curl has no option of that name (ADR-1006); <see langword="null" />, the default, reads every registered extension's (<see cref="ExtensionCommandLineOptions.For" />). None is read under <c>CURL_EXTENSIONS=0</c>. Tests pass their own to reach an option no extension registers yet.</param>
@@ -323,6 +328,7 @@ internal sealed partial class CurlCommandRunner(
     Func<Api.Options.EasyOptions, IReadOnlyList<EasySetopt>>? easySetoptsOf = null,
     DebugWriteOutStandIn? debugWriteOut = null,
     bool parsesAsEchBuild = false,
+    bool? parsesAsNtlmBuild = null,
     IReadOnlyList<ExtensionOption>? extensionOptions = null,
     IReadOnlyList<IArgumentExpander>? argumentExpanders = null,
     int maxNoClobberNumber = NoClobberFileName.LastNumber)

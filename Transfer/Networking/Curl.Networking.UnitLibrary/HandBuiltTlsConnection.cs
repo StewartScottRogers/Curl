@@ -124,6 +124,8 @@ internal sealed class HandBuiltTlsConnection(
 
     public bool HasPeerClosed => plaintext.HasPeerClosed;
 
+    public bool HasInputPending => plaintext.HasInputPending;
+
     /// <exception cref="MissingCloseNotifyException">The connection ended without <c>close_notify</c>.</exception>
     public async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken)
     {

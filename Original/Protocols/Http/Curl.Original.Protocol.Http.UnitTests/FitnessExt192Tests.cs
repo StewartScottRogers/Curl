@@ -13,7 +13,7 @@ public sealed class FitnessExt192Tests
     {
         RecordingDiagnosticLog log = new();
         byte[] head = Encoding.Latin1.GetBytes(
-            "GET /k1 HTTP/1.1\r\nHost: 127.0.0.1:27011\r\nUser-Agent: curl/8.23.0\r\nAccept: */*\r\n"
+            "GET /k1 HTTP/1.1\r\nHost: 127.0.0.1:27011\r\nUser-Agent: curl/8.24.0\r\nAccept: */*\r\n"
             + "Authorization: Bearer A\r\nX-Api-Key: APIKEYSECRET3\r\nOcp-Apim-Subscription-Key: OCPSECRET\r\n"
             + "X-Auth-Token: XATSECRET\r\nCookie: c=C\r\n\r\n");
 
@@ -23,7 +23,7 @@ public sealed class FitnessExt192Tests
             new[]
             {
                 "header sent Host: 127.0.0.1:27011",
-                "header sent User-Agent: curl/8.23.0",
+                "header sent User-Agent: curl/8.24.0",
                 "header sent Accept: */*",
                 "header sent Authorization: (value not logged)",
                 "header sent X-Api-Key: (value not logged)",

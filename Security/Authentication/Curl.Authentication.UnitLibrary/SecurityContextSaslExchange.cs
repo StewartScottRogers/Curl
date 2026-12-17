@@ -4,24 +4,23 @@ using Curl.Protocol.Abstractions;
 namespace Curl.Authentication;
 
 /// <summary>
-/// A SASL exchange answered by one <see cref="ISecurityContext" /> (ADR-0184): NTLM, whose
-/// initial response is the Type 1 message and whose one answer is the Type 3 message; and
-/// GSSAPI (RFC 4752), whose tokens run until the context is established, after which the
+/// A SASL exchange answered by one <see cref="ISecurityContext" /> (ADR-0184): GSSAPI
+/// (RFC 4752), whose tokens run until the context is established, after which the
 /// server's wrapped security-layer offer is answered with a wrapped choice of no layer.
+/// NTLM is no longer one of them, as curl 8.24.0 dropped it from SASL (BL-6743).
 /// </summary>
 /// <param name="mechanism">The SASL name of the mechanism.</param>
 /// <param name="context">The context; the exchange disposes it once it has nothing more to send.</param>
 /// <param name="securityLayerAuthorizationIdentity">
-/// For GSSAPI, the authorization identity (<c>--sasl-authzid</c>) the security-layer message
-/// carries, empty for none; <see langword="null" /> for NTLM, which has no security-layer
-/// message.
+/// The authorization identity (<c>--sasl-authzid</c>) the security-layer message carries,
+/// empty for none.
 /// </param>
 /// <param name="wordsFailuresAsSspi">
 /// Whether a security-layer offer curl cannot answer is worded as curl's Windows (SSPI) build
 /// words it, rather than as its GSS-API build does; the two differ only for an offer that does
 /// not unwrap (BL-1336).
 /// </param>
-internal sealed class SecurityContextSaslExchange(string mechanism, ISecurityContext context, byte[]? securityLayerAuthorizationIdentity, bool wordsFailuresAsSspi) : ISaslExchange
+internal sealed class SecurityContextSaslExchange(string mechanism, ISecurityContext context, byte[] securityLayerAuthorizationIdentity, bool wordsFailuresAsSspi) : ISaslExchange
 {
     /// <summary>RFC 4752 section 3.3's bit for "no security layer".</summary>
     private const byte NoSecurityLayer = 0x01;
@@ -89,11 +88,11 @@ internal sealed class SecurityContextSaslExchange(string mechanism, ISecurityCon
         if (!context.IsCompleted)
         {
             byte[]? token = await StepAnsweringChallengeAsync(challenge, cancellationToken).ConfigureAwait(false);
-            FinishUnless(token is not null && securityLayerAuthorizationIdentity is not null);
+            FinishUnless(token is not null);
             return token;
         }
 
-        byte[]? answer = securityLayerAuthorizationIdentity is null ? null : AnswerSecurityLayerOffer(challenge.Span, securityLayerAuthorizationIdentity);
+        byte[]? answer = AnswerSecurityLayerOffer(challenge.Span, securityLayerAuthorizationIdentity);
         FinishUnless(false);
         return answer;
     }
@@ -124,20 +123,7 @@ internal sealed class SecurityContextSaslExchange(string mechanism, ISecurityCon
     private async ValueTask<byte[]?> StepAnsweringChallengeAsync(ReadOnlyMemory<byte> challenge, CancellationToken cancellationToken)
     {
         SecurityContextStep step = await StepOnAsync(challenge, cancellationToken).ConfigureAwait(false);
-        byte[]? token = step.Status is SecurityContextStatus.ContinueNeeded or SecurityContextStatus.Completed ? step.Token : null;
-        ThrowIfSspiNtlmType3Failed(step, token);
-        return token;
-    }
-
-    // Windows SSPI that cannot make the Type 3 message ends the transfer with exit 94 after the
-    // -v line, as curl 8.23.0's Curl_auth_create_ntlm_type3_message does (BL-6230); curl's own
-    // NTLM and the other mechanisms keep their answer.
-    private void ThrowIfSspiNtlmType3Failed(SecurityContextStep step, byte[]? token)
-    {
-        if (token is null && securityLayerAuthorizationIdentity is null && wordsFailuresAsSspi && context is not HandBuiltNtlmSecurityContext)
-        {
-            throw new SaslAuthenticationFailedException(CurlExitCode.AuthError, AuthErrorMessage, NtlmHandshakeLines.Type3Failure(step.Status));
-        }
+        return step.Status is SecurityContextStatus.ContinueNeeded or SecurityContextStatus.Completed ? step.Token : null;
     }
 
     private async ValueTask<byte[]?> StepAsync(ReadOnlyMemory<byte> incomingToken, CancellationToken cancellationToken)

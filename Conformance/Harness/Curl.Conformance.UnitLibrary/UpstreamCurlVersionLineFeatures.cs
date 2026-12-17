@@ -17,7 +17,6 @@ internal static class UpstreamCurlVersionLineFeatures
         "Kerberos",
         "Largefile",
         "libz",
-        "NTLM",
         "PSL",
         "SPNEGO",
         "SSL",

@@ -71,7 +71,9 @@ public static class CurlVersion
     {
         ArgumentNullException.ThrowIfNull(library);
         CurlVersionInfo info = library.Engine.VersionInfo;
-        return info.TlsBackend is null ? $"libcurl/{info.Version}" : $"libcurl/{info.Version} {info.TlsBackend}";
+        string tlsBackend = info.TlsBackend is null ? "" : " " + info.TlsBackend;
+        string libraries = string.Concat(info.LibraryTokens.Select(token => " " + token));
+        return $"libcurl/{info.Version}{tlsBackend}{libraries}";
     }
 
     /// <summary>
@@ -96,6 +98,12 @@ public static class CurlVersion
             Host = info.Host,
             Features = FeaturesOf(info.Features),
             SslVersion = info.TlsBackend,
+            LibzVersion = info.LibzVersion,
+            BrotliVersion = info.BrotliVersion,
+            BrotliVersionNumber = info.BrotliVersionNumber,
+            ZstdVersion = info.ZstdVersion,
+            ZstdVersionNumber = info.ZstdVersionNumber,
+            LibsshVersion = info.LibsshVersion,
             Protocols = info.Protocols,
             FeatureNames = info.Features,
         };

@@ -248,7 +248,7 @@ public sealed class TelnetProtocolHandler(IConnector connector) : IProtocolHandl
         bool onWindows)
     {
         using var uploadCancellation = CancellationTokenSource.CreateLinkedTokenSource(context.CancellationToken);
-        TelnetUploadReader? upload = context.Upload is { } source ? new TelnetUploadReader(source, uploadCancellation.Token) : null;
+        TelnetUploadReader? upload = context.Upload is { } source ? new TelnetUploadReader(source, uploadCancellation.Token, context.UploadSizeIsDeclared) : null;
         try
         {
             TransferResult ended = await ReceiveUntilClosedAsync(connection, context, receiver, outbox, upload, startedAt)
@@ -339,7 +339,7 @@ public sealed class TelnetProtocolHandler(IConnector connector) : IProtocolHandl
                 Task<int> completed = read;
                 read = null;
                 (TransferResult? ended, bytesWritten) = await HandleReadAsync(
-                    completed, buffer, data, connection, context, receiver, outbox, bytesWritten, startedAt).ConfigureAwait(false);
+                    completed, buffer, data, connection, context, receiver, outbox, bytesWritten, startedAt, upload).ConfigureAwait(false);
                 if (ended is not null)
                 {
                     await SendReadyUploadAsync(ended, upload, connection, cancellationToken).ConfigureAwait(false);
@@ -347,12 +347,34 @@ public sealed class TelnetProtocolHandler(IConnector connector) : IProtocolHandl
                 }
             }
 
-            if (await TrySendUploadAsync(upload, connection, outbox, cancellationToken).ConfigureAwait(false) is { } uploadFailure)
+            if (await EndedByUploadAsync(upload, connection, outbox, bytesWritten, cancellationToken).ConfigureAwait(false) is { } uploadEnded)
             {
                 ObserveFault(read ?? Task.CompletedTask);
-                return SendFailure(uploadFailure, bytesWritten);
+                return uploadEnded;
             }
         }
+    }
+
+    /// <summary>
+    /// Sends the upload's next buffer (<see cref="TrySendUploadAsync" />) and returns the result the
+    /// upload ends the session with: exit 55 when the connection did not take it, or the exit
+    /// code of a read the callback aborted (exit 42); <see langword="null" /> when the session goes on.
+    /// </summary>
+    private static async Task<TransferResult?> EndedByUploadAsync(
+        TelnetUploadReader? upload,
+        IConnection connection,
+        TelnetOutbox outbox,
+        long bytesWritten,
+        CancellationToken cancellationToken)
+    {
+        if (await TrySendUploadAsync(upload, connection, outbox, cancellationToken).ConfigureAwait(false) is { } uploadFailure)
+        {
+            return SendFailure(uploadFailure, bytesWritten);
+        }
+
+        return upload?.ReadFailure is { } readFailure
+            ? new TransferResult(readFailure.ExitCode, bytesWritten, readFailure.Message)
+            : null;
     }
 
     /// <summary>
@@ -386,9 +408,10 @@ public sealed class TelnetProtocolHandler(IConnector connector) : IProtocolHandl
         TelnetReceiver receiver,
         TelnetOutbox outbox,
         long bytesWritten,
-        long startedAt)
+        long startedAt,
+        TelnetUploadReader? upload)
     {
-        (int count, TransferResult? ended) = await TakeReadAsync(read, context, outbox, bytesWritten, startedAt).ConfigureAwait(false);
+        (int count, TransferResult? ended) = await TakeReadAsync(read, context, outbox, bytesWritten, startedAt, upload).ConfigureAwait(false);
         if (ended is not null)
         {
             return (ended, bytesWritten);
@@ -430,7 +453,8 @@ public sealed class TelnetProtocolHandler(IConnector connector) : IProtocolHandl
         ITransferContext context,
         TelnetOutbox outbox,
         long bytesWritten,
-        long startedAt)
+        long startedAt,
+        TelnetUploadReader? upload)
     {
         try
         {
@@ -439,12 +463,31 @@ public sealed class TelnetProtocolHandler(IConnector connector) : IProtocolHandl
         }
         catch (OperationCanceledException) when (MaxTimePassed(context, startedAt))
         {
-            return (0, new TransferResult(CurlExitCode.OperationTimedOut, bytesWritten, TimedOutMessage));
+            return (0, TimedOutResult(outbox, bytesWritten, upload));
         }
         catch (IOException failure)
         {
             return (0, FailedReadResult(failure, outbox, bytesWritten));
         }
+    }
+
+    /// <summary>
+    /// The result a session ended by <c>-m</c> has. While its upload, standard input, has no known end, the
+    /// curl tool's read callback is the one that notices <c>-m</c> and aborts, so curl 8.24.0 logs
+    /// <c>operation aborted by callback</c> then <c>Time-out</c> at <c>-v</c>, and the tool clears the
+    /// error buffer, so the error line says <c>Timeout was reached</c>
+    /// (measured, BL-6848). With no upload, or a sized one fully read, the loop's own <c>Time-out</c> stands.
+    /// </summary>
+    private static TransferResult TimedOutResult(TelnetOutbox outbox, long bytesWritten, TelnetUploadReader? upload)
+    {
+        if (upload is null || upload.IsSizeKnownAndFullyRead)
+        {
+            return new TransferResult(CurlExitCode.OperationTimedOut, bytesWritten, TimedOutMessage);
+        }
+
+        outbox.ReportInfo("operation aborted by callback");
+        outbox.ReportInfo(TimedOutMessage);
+        return new TransferResult(CurlExitCode.OperationTimedOut, bytesWritten, TelnetTraceReporter.TimeoutWasReachedMessage);
     }
 
     /// <summary>
@@ -695,11 +738,15 @@ public sealed class TelnetProtocolHandler(IConnector connector) : IProtocolHandl
     /// Reads the upload one buffer at a time without the telnet loop ever waiting on it: a
     /// read is started and its buffer taken only once it has completed, so an upload that
     /// never yields (a terminal's standard input) leaves the session receiving. An upload
-    /// whose read fails ends there and the session goes on, as before.
+    /// whose read fails ends there and the session goes on, as before, unless the failure
+    /// is a <see cref="RequestBodyReadFailedException" />, the read callback's abort, which
+    /// ends the session with its exit code (<c>operation aborted by callback</c>, exit 42, as
+    /// curl 8.24.0's <c>telnet_do</c>).
     /// </summary>
     /// <param name="source">The upload.</param>
     /// <param name="cancellationToken">Cancels a read still waiting when the session ends.</param>
-    private sealed class TelnetUploadReader(Stream source, CancellationToken cancellationToken)
+    /// <param name="sizeIsDeclared">Whether the upload's size is declared up front (<see cref="ITransferContext.UploadSizeIsDeclared" />).</param>
+    private sealed class TelnetUploadReader(Stream source, CancellationToken cancellationToken, bool sizeIsDeclared)
     {
         private readonly byte[] buffer = new byte[BufferSize];
 
@@ -710,6 +757,16 @@ public sealed class TelnetProtocolHandler(IConnector connector) : IProtocolHandl
 
         /// <summary>Gets a value indicating whether the upload has ended or failed.</summary>
         public bool Finished { get; private set; }
+
+        /// <summary>
+        /// Gets a value indicating whether the upload has a declared size (a <c>-T</c> file has one, standard input
+        /// never does, even redirected from a file) and has been read to its end: the tool's read callback then
+        /// answers 0 before it ever looks at <c>-m</c>.
+        /// </summary>
+        public bool IsSizeKnownAndFullyRead => Finished && sizeIsDeclared;
+
+        /// <summary>Gets the failure that ends the session, a read the callback aborted, or <see langword="null" /> when none did.</summary>
+        public RequestBodyReadFailedException? ReadFailure { get; private set; }
 
         /// <summary>
         /// Takes the bytes of the upload's read when it has completed, starting the next one
@@ -733,11 +790,16 @@ public sealed class TelnetProtocolHandler(IConnector connector) : IProtocolHandl
             Task<int> completed = read;
             read = null;
             int count = completed.IsCompletedSuccessfully ? completed.GetAwaiter().GetResult() : 0;
+            ReadFailure = AbortOf(completed);
             ObserveFault(completed);
             Finished = count == 0;
             BytesTaken += count;
             return Finished ? null : buffer.AsSpan(0, count).ToArray();
         }
+
+        /// <summary>Gets the callback's abort a completed read failed with, or <see langword="null" />.</summary>
+        private static RequestBodyReadFailedException? AbortOf(Task<int> completed) =>
+            completed.Exception?.InnerException as RequestBodyReadFailedException;
 
         /// <summary>Observes the fault of a read still waiting when the session ends.</summary>
         public void Abandon() => ObserveFault(read ?? Task.CompletedTask);

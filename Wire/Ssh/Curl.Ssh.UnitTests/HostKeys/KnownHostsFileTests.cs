@@ -210,7 +210,6 @@ public sealed partial class KnownHostsFileTests
     [TestMethod]
     [DataRow("127.0.0.1", 2222, "127.0.0.1", DisplayName = "measured: plain host")]
     [DataRow("127.0.0.1", 2222, "[127.0.0.1]:2222", DisplayName = "measured: [host]:port")]
-    [DataRow("127.0.0.10", 2222, "[127.0.0.1]:2222", DisplayName = "curl compares only the bracketed name's length")]
     [DataRow("127.0.0.1", 22, "[127.0.0.1]:22", DisplayName = "port 22 in brackets")]
     public void FindNarrowingEntry_NamesTheHost_FindsIt(string host, int port, string name)
     {
@@ -227,6 +226,8 @@ public sealed partial class KnownHostsFileTests
 
     [TestMethod]
     [DataRow("[127.0.0.2]:2222", DisplayName = "measured: another host")]
+    [DataRow("[127.0.0]:2222", DisplayName = "curl 8.24.0: a bracketed name that is a prefix of the host (test 3990)")]
+    [DataRow("[127.0.0.12]:2222", DisplayName = "a bracketed name the host is a prefix of")]
     [DataRow("[127.0.0.1]:2223", DisplayName = "another port")]
     [DataRow("[127.0.0.1]:x", DisplayName = "a port that is not a number")]
     [DataRow("[127.0.0.1]:99999999999", DisplayName = "a port too large for a number")]
@@ -243,6 +244,20 @@ public sealed partial class KnownHostsFileTests
         diagnostics.Act("narrowing entry", found?.PlainName ?? "(none)");
         diagnostics.Assert("narrowing entry", "(none)", found?.PlainName ?? "(none)");
         Assert.IsNull(found);
+    }
+
+    [TestMethod]
+    public void FindNarrowingEntry_APrefixNameBeforeTheWholeName_FindsTheWholeName()
+    {
+        var diagnostics = TestDiagnostics.For(TestContext);
+        string text = $"[127.0.0]:2222 ssh-rsa {HostKeyBase64}\n[127.0.0.1]:2222 ecdsa-sha2-nistp256 {HostKeyBase64}\n";
+        diagnostics.Arrange("known hosts", text);
+
+        string? found = KnownHostsFile.Parse(text).FindNarrowingEntry(Host, Port)?.PlainName;
+
+        diagnostics.Act("narrowing entry", found ?? "(none)");
+        diagnostics.Assert("narrowing entry", "[127.0.0.1]:2222", found ?? "(none)");
+        Assert.AreEqual("[127.0.0.1]:2222", found);
     }
 
     // curl 8.23.0 (BL-6285, test3500): a hashed entry narrows the host-key list only when libssh2 finds its key for the host.

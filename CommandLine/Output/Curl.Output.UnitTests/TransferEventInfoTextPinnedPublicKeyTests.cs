@@ -167,7 +167,7 @@ public sealed class TransferEventInfoTextPinnedPublicKeyTests
         TestDiagnostics diagnostics = TestDiagnostics.For(TestContext);
         diagnostics.Arrange("handshake", "OpenSSL, failed, self-signed CN=localhost, verified host name localhost");
         // curl 8.18.0 OpenSSL -v, a self-signed certificate naming the host, exit 60: the SAN line
-        // (here the common name's) last, the verify result left to the error message (measured 2026-10-02, BL-1178).
+        // (here the subjectAltName match's) last, the verify result left to the error message (measured 2026-10-02, BL-1178).
         using var certificate = SelfSigned();
 
         var lines = TransferEventInfoText.TlsHandshake(
@@ -178,7 +178,7 @@ public sealed class TransferEventInfoTextPinnedPublicKeyTests
         Assert.AreEqual("Server certificate:", lines[3]);
         diagnostics.Assert("line", "OpenSSL verify result: 12", lines[^1]);
         Assert.AreEqual("OpenSSL verify result: 12", lines[^1]);
-        Assert.AreEqual(" common name: localhost (matched)", lines[^2]);
+        Assert.AreEqual("  subjectAltName: \"localhost\" matches cert's \"localhost\"", lines[^2]);
     }
 
     [TestMethod]
@@ -263,6 +263,9 @@ public sealed class TransferEventInfoTextPinnedPublicKeyTests
     {
         using var key = RSA.Create(2048);
         var request = new CertificateRequest("CN=localhost", key, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
+        var names = new SubjectAlternativeNameBuilder();
+        names.AddDnsName("localhost");
+        request.CertificateExtensions.Add(names.Build());
         return request.CreateSelfSigned(new DateTimeOffset(2026, 9, 28, 0, 0, 0, TimeSpan.Zero), new DateTimeOffset(2027, 9, 28, 0, 0, 0, TimeSpan.Zero));
     }
 }

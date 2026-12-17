@@ -118,7 +118,7 @@ internal sealed class SwsServerCommands
         SkippedBodyBytes = NumberedCommandValue(line, "skip") ?? SkippedBodyBytes;
         MillisecondsAfterEachWrite = NumberedCommandValue(line, "writedelay") ?? MillisecondsAfterEachWrite;
 
-        // delay: N is kept unsupported; see this library's CLAUDE.md.
+        // delay: N is kept unsupported; see this library's Internals.md.
         if (NumberedCommandValue(line, "delay") is not null)
         {
             unsupportedCommands.Add("delay");

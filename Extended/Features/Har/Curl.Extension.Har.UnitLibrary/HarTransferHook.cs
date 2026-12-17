@@ -24,7 +24,7 @@ internal sealed class HarTransferHook(string path, bool setsOwnerOnlyMode) : ITr
     }
 
     /// <summary>The <c>User-Agent</c> curl sends when <c>-A</c> is not given.</summary>
-    internal const string DefaultUserAgent = "curl/8.23.0";
+    internal const string DefaultUserAgent = "curl/8.24.0";
 
     /// <summary>What a recorded URL puts in place of a user and password (ADR-1134 uses the same text for <c>url.full</c>).</summary>
     internal const string RedactedUserInfo = "REDACTED:REDACTED";

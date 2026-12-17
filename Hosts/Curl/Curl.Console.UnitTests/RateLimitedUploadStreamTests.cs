@@ -157,6 +157,25 @@ public sealed class RateLimitedUploadStreamTests
     }
 
     [TestMethod]
+    public async Task RunAsync_FileUrlUploadUnderLimitRate_HandsTheHandlerTheWholeUploadInOneReadWithoutWaiting()
+    {
+        InMemoryFileSystem files = new() { ReadContent = Body };
+        List<int> pieces = [];
+        RecordingProtocolHandler handler = new("file", async context =>
+        {
+            pieces.AddRange((await ReadAllAsync(context.Upload!)).Pieces);
+            return TransferResult.Success(0);
+        });
+
+        int exitCode = await RunAsync(files, handler, "-s", "-T", "up.txt", "--limit-rate", "1", "file:///dir/target.txt");
+
+        Diagnostics.Act("pieces", string.Join(", ", pieces));
+        Assert.AreEqual(0, exitCode);
+        CollectionAssert.AreEqual(new[] { Body.Length }, pieces);
+        Assert.IsEmpty(clock.Waits);
+    }
+
+    [TestMethod]
     public async Task RunAsync_FormUnderLimitRate_HandsTheHandlerTheFormBodyTenBytesASecond()
     {
         List<int> pieces = [];

@@ -85,6 +85,9 @@ public sealed class PooledConnection : IConnection
     public bool HasPeerClosed => _underlying.HasReadPeerClose || _underlying.Connection.HasPeerClosed;
 
     /// <inheritdoc />
+    public bool HasInputPending => _underlying.Connection.HasInputPending;
+
+    /// <inheritdoc />
     public ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken) =>
         _underlying.Connection.WriteAsync(buffer, cancellationToken);
 

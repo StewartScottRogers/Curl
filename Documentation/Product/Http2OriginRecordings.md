@@ -50,7 +50,7 @@ frames. The upgraded request is stream 1 and curl sends no HEADERS frame for it:
 ```
 > SETTINGS 3=100 4=65536 2=0
 > WINDOW_UPDATE stream 0 increment 1048510465
-> WINDOW_UPDATE stream 1 increment 10420225   (twice)
+> WINDOW_UPDATE stream 1 increment 10420225   (twice up to curl 8.23.0; once since 8.24.0, BL-6811 [416], BL-6816)
 > SETTINGS ACK
 > GOAWAY last stream 0 error 0
 ```
@@ -79,7 +79,7 @@ No HTTP/1.1 request. The connection opens with the preface, then:
 >   :path: /
 >   user-agent: curl/8.22.0
 >   accept: */*
-> WINDOW_UPDATE stream 1 increment 10420225   (twice)
+> WINDOW_UPDATE stream 1 increment 10420225   (twice up to curl 8.23.0; once since 8.24.0, BL-6811 [416], BL-6816)
 > SETTINGS ACK
 > GOAWAY last stream 0 error 0
 ```

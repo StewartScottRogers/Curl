@@ -24,8 +24,8 @@ internal static class CookieOrigin
     public static bool IsIpAddress(CurlUrl url) =>
         IsIPv6(url) || (IPAddress.TryParse(url.Host, out IPAddress? address) && address.AddressFamily == AddressFamily.InterNetwork);
 
-    /// <summary>curl's <c>Curl_secure_context</c> for a URL: a TLS scheme, or a loopback host.</summary>
-    public static bool IsSecure(CurlUrl url) => SecureSchemes.Contains(url.Scheme, StringComparer.Ordinal) || IsLoopback(HostOf(url));
+    /// <summary>curl 8.24.0's <c>Curl_secure_context</c> for a URL: a TLS scheme, or a loopback host when the request does not go through a proxy.</summary>
+    public static bool IsSecure(CurlUrl url, bool usedProxy) => SecureSchemes.Contains(url.Scheme, StringComparer.Ordinal) || (!usedProxy && IsLoopback(HostOf(url)));
 
     private static bool IsIPv6(CurlUrl url) => url.Host.StartsWith('[');
 

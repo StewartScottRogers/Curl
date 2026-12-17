@@ -15,8 +15,8 @@ public sealed partial class HttpProtocolHandler
     /// </summary>
     private string? CookieHeaderFor(ITransferContext context, HttpRequestOptions options) =>
         options.SendsCookieStrings
-            ? CookieStore?.GetCookieHeader(CookieUrlOf(context.Url, options), TargetOf(context.Url).UseTls, context.TimeProvider.GetUtcNow(), context.Events)
-            : CookieStore?.GetStoredCookieHeader(CookieUrlOf(context.Url, options), TargetOf(context.Url).UseTls, context.TimeProvider.GetUtcNow(), context.Events);
+            ? CookieStore?.GetCookieHeader(CookieUrlOf(context.Url, options), TargetOf(context.Url).UseTls, context.TimeProvider.GetUtcNow(), context.Events, options.ForwardProxy is not null)
+            : CookieStore?.GetStoredCookieHeader(CookieUrlOf(context.Url, options), TargetOf(context.Url).UseTls, context.TimeProvider.GetUtcNow(), context.Events, options.ForwardProxy is not null);
 
     /// <summary>
     /// Gives the URL cookies are matched and stored against: <paramref name="url" /> with the
@@ -41,7 +41,7 @@ public sealed partial class HttpProtocolHandler
     /// <returns>The count the store gives back, or <paramref name="storedFromResponse" /> when the store is not asked.</returns>
     private int StoreCookie(ITransferContext context, HttpRequestOptions options, HttpResponseHeader header, int storedFromResponse) =>
         CookieStore is { } store && string.Equals(header.Name, "Set-Cookie", StringComparison.OrdinalIgnoreCase)
-            ? store.StoreFromResponse(CookieUrlOf(context.Url, options), header.Value, storedFromResponse, context.TimeProvider.GetUtcNow(), context.Events)
+            ? store.StoreFromResponse(CookieUrlOf(context.Url, options), header.Value, storedFromResponse, context.TimeProvider.GetUtcNow(), context.Events, options.ForwardProxy is not null)
             : storedFromResponse;
 
     /// <summary>

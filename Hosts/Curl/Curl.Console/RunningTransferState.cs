@@ -322,9 +322,18 @@ internal sealed class RunningTransferState(
     internal Func<byte[], CancellationToken, ValueTask>? SaveEtag { get; set; }
 
     /// <summary>
-    /// Gets or sets the length of the header line whose <c>--etag-save</c> write failed during the attempt, or
-    /// <see langword="null" /> when none did; it turns the handler's write failure into curl's
-    /// <c>client returned ERROR on write of N bytes</c> (BL-6238).
+    /// Gets or sets the last <c>ETag</c> line, its line feed included, that the attempt's <see cref="EtagSaveStream" />
+    /// kept for <c>--etag-save</c>; <see langword="null" /> when none. It is saved only once the transfer has
+    /// succeeded (<c>SaveKeptEtagAsync</c>) and dropped at the start of each attempt, so a failed or retried
+    /// attempt's ETag never reaches the file, as in curl 8.24.0 (BL-6776).
     /// </summary>
-    internal int? EtagWriteFailureLength { get; set; }
+    internal byte[]? KeptEtag { get; set; }
+
+    /// <summary>
+    /// Gets or sets the <c>--etag-save</c> pipe or device that setup opened and holds open until the transfer's ETag is
+    /// saved, as curl 8.24.0 keeps its <c>etag_save</c> stream open and, not truncating what is not a regular file,
+    /// writes to it as it is (BL-6810); <see langword="null" /> for a regular file and standard output.
+    /// <c>SaveKeptEtagAsync</c> closes it.
+    /// </summary>
+    internal Stream? HeldEtagSaveStream { get; set; }
 }

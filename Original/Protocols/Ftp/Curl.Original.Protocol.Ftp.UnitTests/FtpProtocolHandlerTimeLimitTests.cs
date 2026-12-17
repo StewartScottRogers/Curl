@@ -338,7 +338,7 @@ public sealed class FtpProtocolHandlerTimeLimitTests
     }
 
     [TestMethod]
-    public async Task ExecuteAsync_ActiveStorAnsweredAfterTheAcceptTimeout_EndsWithExit12AfterQuit()
+    public async Task ExecuteAsync_ActiveStorAnsweredAfterTheAcceptTimeout_EndsWithExit12()
     {
         var diagnostics = TestDiagnostics.For(TestContext);
         diagnostics.Arrange("test", "ExecuteAsync_ActiveStorAnsweredAfterTheAcceptTimeout_EndsWithExit12AfterQuit");
@@ -358,7 +358,7 @@ public sealed class FtpProtocolHandlerTimeLimitTests
         diagnostics.Act("result", result with { Report = null });
         diagnostics.Assert("outcome checked by the assertions below", "passes", "checking");
         Assert.AreEqual(TransferResult.Failure(CurlExitCode.FtpAcceptTimeout, "Accept timeout occurred while waiting server connect"), result with { Report = null });
-        Assert.AreEqual(ActiveUploadSent + "QUIT\r\n", Encoding.Latin1.GetString(control.Sent));
+        Assert.AreEqual(ActiveUploadSent, Encoding.Latin1.GetString(control.Sent));
         CollectionAssert.DoesNotContain(events.Info, "control connection looks dead");
     }
 

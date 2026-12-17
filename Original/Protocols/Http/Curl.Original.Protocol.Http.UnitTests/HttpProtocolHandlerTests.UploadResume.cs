@@ -20,7 +20,7 @@ public sealed partial class HttpProtocolHandlerTests
     public async Task ExecuteAsync_FileUploadResumedFromZero_SendsNoContentRange()
     {
         // curl -C 0 -T f.txt http://127.0.0.1:18334/up
-        const string expected = "PUT /up HTTP/1.1\r\nHost: 127.0.0.1:18334\r\nUser-Agent: curl/8.23.0\r\nAccept: */*\r\n"
+        const string expected = "PUT /up HTTP/1.1\r\nHost: 127.0.0.1:18334\r\nUser-Agent: curl/8.24.0\r\nAccept: */*\r\n"
             + "Content-Length: 10\r\n\r\nabcdefghij";
         ScriptedConnection connection = Connection(EmptyOk, 65536, expected);
 

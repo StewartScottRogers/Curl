@@ -17,6 +17,16 @@ public sealed class ScriptedCookieStore(params string?[] cookieHeaders) : ICooki
     public List<(CurlUrl Url, bool Secure, DateTimeOffset Now, ITransferEvents Events)> Requests { get; } = [];
 
     /// <summary>
+    /// Gets whether each <see cref="GetCookieHeader" /> and <see cref="GetStoredCookieHeader" /> call said the request used a proxy, in order.
+    /// </summary>
+    public List<bool> RequestsUsedProxy { get; } = [];
+
+    /// <summary>
+    /// Gets whether each <see cref="StoreFromResponse" /> call said the request used a proxy, in order.
+    /// </summary>
+    public List<bool> ResponsesUsedProxy { get; } = [];
+
+    /// <summary>
     /// Gets or sets the <c>-v</c> line each <see cref="GetCookieHeader" /> call reports;
     /// <see langword="null" /> reports nothing.
     /// </summary>
@@ -34,9 +44,10 @@ public sealed class ScriptedCookieStore(params string?[] cookieHeaders) : ICooki
     public Func<string, string>? ReportedLine { get; set; }
 
     /// <inheritdoc />
-    public string? GetCookieHeader(CurlUrl url, bool secure, DateTimeOffset now, ITransferEvents events)
+    public string? GetCookieHeader(CurlUrl url, bool secure, DateTimeOffset now, ITransferEvents events, bool usedProxy = false)
     {
         Requests.Add((url, secure, now, events));
+        RequestsUsedProxy.Add(usedProxy);
         if (RequestLine is { } line)
         {
             events.ReportInfo(line);
@@ -51,15 +62,17 @@ public sealed class ScriptedCookieStore(params string?[] cookieHeaders) : ICooki
     public List<CurlUrl> StoredOnlyRequests { get; } = [];
 
     /// <inheritdoc />
-    public string? GetStoredCookieHeader(CurlUrl url, bool secure, DateTimeOffset now, ITransferEvents events)
+    public string? GetStoredCookieHeader(CurlUrl url, bool secure, DateTimeOffset now, ITransferEvents events, bool usedProxy = false)
     {
+        RequestsUsedProxy.Add(usedProxy);
         StoredOnlyRequests.Add(url);
         return answers.TryDequeue(out string? answer) ? answer : null;
     }
 
     /// <inheritdoc />
-    public int StoreFromResponse(CurlUrl url, string setCookieHeader, int storedFromResponse, DateTimeOffset now, ITransferEvents events)
+    public int StoreFromResponse(CurlUrl url, string setCookieHeader, int storedFromResponse, DateTimeOffset now, ITransferEvents events, bool usedProxy = false)
     {
+        ResponsesUsedProxy.Add(usedProxy);
         Responses.Add((url, setCookieHeader, storedFromResponse, now, events));
         if (ReportedLine is { } line)
         {

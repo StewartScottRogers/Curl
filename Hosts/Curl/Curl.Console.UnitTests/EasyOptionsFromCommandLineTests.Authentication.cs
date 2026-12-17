@@ -26,8 +26,8 @@ public sealed partial class EasyOptionsFromCommandLineTests
         GivenAuthentication("--negotiate", o => o.HttpAuthentication, HttpAuthenticationMethods.Negotiate, "--negotiate"),
         GivenAuthentication("--basic --digest", o => o.HttpAuthentication, HttpAuthenticationMethods.Basic | HttpAuthenticationMethods.Digest, "--basic", "--digest"),
         GivenAuthentication("--digest --no-digest", o => o.HttpAuthentication, HttpAuthenticationMethods.Basic, "--digest", "--no-digest"),
-        GivenAuthentication("--anyauth", o => o.HttpAuthentication, HttpAuthenticationMethods.Any, "--anyauth"),
-        GivenAuthentication("--anyauth --no-basic", o => o.HttpAuthentication, HttpAuthenticationMethods.Digest | HttpAuthenticationMethods.Ntlm | HttpAuthenticationMethods.Negotiate, "--anyauth", "--no-basic"),
+        GivenAuthentication("--anyauth", o => o.HttpAuthentication, HttpAuthenticationMethods.Any & ~HttpAuthenticationMethods.Ntlm, "--anyauth"),
+        GivenAuthentication("--anyauth --no-basic", o => o.HttpAuthentication, HttpAuthenticationMethods.Digest | HttpAuthenticationMethods.Negotiate, "--anyauth", "--no-basic"),
         GivenAuthentication("--ntlm-wb", o => o.HttpAuthentication, HttpAuthenticationMethods.Basic, "--ntlm-wb"),
         GivenAuthentication("--oauth2-bearer", o => o.XOAuth2Bearer, "tok", "--oauth2-bearer", "tok"),
         GivenAuthentication("--oauth2-bearer method", o => o.HttpAuthentication, HttpAuthenticationMethods.Bearer, "--oauth2-bearer", "tok"),
@@ -38,7 +38,7 @@ public sealed partial class EasyOptionsFromCommandLineTests
         GivenAuthentication("--proxy-digest", o => o.ProxyAuthentication, HttpAuthenticationMethods.Digest, "--proxy-digest"),
         GivenAuthentication("--proxy-ntlm", o => o.ProxyAuthentication, HttpAuthenticationMethods.Ntlm, "--proxy-ntlm"),
         GivenAuthentication("--proxy-negotiate", o => o.ProxyAuthentication, HttpAuthenticationMethods.Negotiate, "--proxy-negotiate"),
-        GivenAuthentication("--proxy-anyauth", o => o.ProxyAuthentication, HttpAuthenticationMethods.Any, "--proxy-anyauth"),
+        GivenAuthentication("--proxy-anyauth", o => o.ProxyAuthentication, HttpAuthenticationMethods.Any & ~HttpAuthenticationMethods.Ntlm, "--proxy-anyauth"),
         GivenAuthentication("--login-options", o => o.LoginOptions, "AUTH=NTLM", "--login-options", "AUTH=NTLM"),
         GivenAuthentication("--sasl-authzid", o => o.SaslAuthorizationIdentity, "admin", "--sasl-authzid", "admin"),
         GivenAuthentication("--sasl-ir", o => o.SaslInitialResponse, true, "--sasl-ir"),
@@ -109,6 +109,22 @@ public sealed partial class EasyOptionsFromCommandLineTests
         EasyAuthenticationOptions authentication = EasyOptionsFromCommandLine.AuthenticationOf(Parse());
 
         Assert.AreEqual(read(LibcurlAuthenticationDefaults), read(authentication), member);
+    }
+
+    [TestMethod]
+    [DataRow("--anyauth", false)]
+    [DataRow("--proxy-anyauth", true)]
+    public void AuthenticationOf_AnyAuthWithoutNtlm_DropsCurlauthNtlmAsCurl824Does(string option, bool forProxy)
+    {
+        Cli.CommandLineParseResult result = Cli.CommandLineParser.Parse([option, "-u", "a:b", Url], _ => true, new EmptyPasswordPrompt(), Cli.DiskDataFileReader.ForProcess, new Cli.DefaultConfigFileSearch(_ => null, isWindows: false, null, null), isWindows: false, _ => null, actsAsQuicBuild: false);
+        Assert.IsTrue(result.IsAccepted);
+        Assert.IsFalse(result.Options.ActsAsNtlmBuild);
+
+        EasyAuthenticationOptions authentication = EasyOptionsFromCommandLine.AuthenticationOf(result.Options);
+
+        HttpAuthenticationMethods methods = forProxy ? authentication.ProxyAuthentication : authentication.HttpAuthentication;
+        Assert.AreEqual(HttpAuthenticationMethods.None, methods & HttpAuthenticationMethods.Ntlm);
+        Assert.AreEqual(HttpAuthenticationMethods.Basic | HttpAuthenticationMethods.Digest | HttpAuthenticationMethods.Negotiate, methods & (HttpAuthenticationMethods.Basic | HttpAuthenticationMethods.Digest | HttpAuthenticationMethods.Negotiate));
     }
 
     [TestMethod]

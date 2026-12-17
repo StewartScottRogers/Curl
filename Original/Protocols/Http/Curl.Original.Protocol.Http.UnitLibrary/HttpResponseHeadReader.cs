@@ -718,7 +718,7 @@ internal sealed class HttpResponseHeadReader
     {
         try
         {
-            builder.StartHead(line);
+            builder.StartHead(line, statusLine.StatusCode);
         }
         catch (HttpTransferException refusal)
         {
@@ -766,7 +766,7 @@ internal sealed class HttpResponseHeadReader
         headStatusLine = statusLine;
         while (await lines.ReadLineAsync(false, cancellationToken).ConfigureAwait(false) is { } bytes)
         {
-            HttpLine line = HttpLine.Split(bytes);
+            HttpLine line = HttpLine.SplitHeaderLine(bytes);
             if (line.IsEmpty)
             {
                 builder.EndHead(line);

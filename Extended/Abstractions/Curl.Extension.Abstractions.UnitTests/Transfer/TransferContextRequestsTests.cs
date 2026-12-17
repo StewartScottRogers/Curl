@@ -145,7 +145,7 @@ public sealed class TransferContextRequestsTests
     [TestMethod]
     public void WithRequest_EveryOtherMember_IsTheTransfersOwn()
     {
-        TransferContext context = new() { Url = CurlUrl.Parse("http://example.com/"), Output = new MemoryStream(), HeaderOutput = new MemoryStream(), DumpHeaderOutput = new MemoryStream() };
+        TransferContext context = new() { Url = CurlUrl.Parse("http://example.com/"), Output = new MemoryStream(), HeaderOutput = new MemoryStream(), DumpHeaderOutput = new MemoryStream(), ReceiveBufferSize = 4096 };
         ITransferContext own = context;
 
         ITransferContext given = own.WithRequest(CurlUrl.Parse("http://example.com/other"), null, null);
@@ -200,5 +200,6 @@ public sealed class TransferContextRequestsTests
         Assert.AreEqual(own.Progress, given.Progress);
         Assert.AreEqual(own.CancellationToken, given.CancellationToken);
         Assert.AreSame(own.DiagnosticLog, given.DiagnosticLog);
+        Assert.AreEqual(4096L, given.ReceiveBufferSize);
     }
 }

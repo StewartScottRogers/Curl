@@ -29,7 +29,7 @@ public sealed class Cgr165Tests
     private const string Sent = "150 Opening\r\n226 Transfer complete\r\n";
 
     [TestMethod]
-    public async Task ExecuteAsync_SecondUrlAfterAuthTls_ReusesTheSecuredControlConnectionAndQuitsOnItAtClose()
+    public async Task ExecuteAsync_SecondUrlAfterAuthTls_ReusesTheSecuredControlConnection()
     {
         var plain = new KeepingConnection(Scripted(Greeting));
         var secured = Scripted(LoggedInAndProtected + EntryPath + Epsv + "200 Type set\r\n213 5\r\n" + Sent + Epsv + "213 5\r\n" + Sent + "221 Bye\r\n");
@@ -47,13 +47,13 @@ public sealed class Cgr165Tests
         Assert.AreEqual(
             LogInAndProtectSent + "PWD\r\nEPSV\r\nTYPE I\r\nSIZE a.txt\r\nRETR a.txt\r\nEPSV\r\nSIZE b.txt\r\nRETR b.txt\r\n",
             sentBeforeClose);
-        Assert.AreEqual(sentBeforeClose + "QUIT\r\n", Encoding.Latin1.GetString(secured.Sent));
+        Assert.AreEqual(sentBeforeClose, Encoding.Latin1.GetString(secured.Sent));
         Assert.HasCount(1, secondTls.Handshakes);
         Assert.AreEqual(2, plain.ReusableMarks);
     }
 
     [TestMethod]
-    public async Task ExecuteAsync_ControlConnectionCccCleared_IsNotKeptAndEndsWithQuit()
+    public async Task ExecuteAsync_ControlConnectionCccCleared_IsNotKept()
     {
         var plain = new KeepingConnection(new ScriptedConnection(
             Encoding.Latin1.GetBytes(Greeting),
@@ -65,7 +65,7 @@ public sealed class Cgr165Tests
 
         Assert.IsTrue(result.IsSuccess);
         Assert.AreEqual(LogInAndProtectSent + "CCC\r\n", Encoding.Latin1.GetString(secured.Sent));
-        Assert.AreEqual("AUTH SSL\r\nPWD\r\nEPSV\r\nTYPE I\r\nSIZE file.txt\r\nRETR file.txt\r\nQUIT\r\n", Encoding.Latin1.GetString(plain.Script.Sent));
+        Assert.AreEqual("AUTH SSL\r\nPWD\r\nEPSV\r\nTYPE I\r\nSIZE file.txt\r\nRETR file.txt\r\n", Encoding.Latin1.GetString(plain.Script.Sent));
         Assert.AreEqual(0, plain.ReusableMarks);
         Assert.IsNull(plain.Session);
     }

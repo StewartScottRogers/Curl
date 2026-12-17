@@ -14,8 +14,6 @@ namespace Curl.Engine;
 /// </summary>
 internal static class UrlPartText
 {
-    private const string HexDigits = "0123456789ABCDEF";
-
     private const byte Space = (byte)' ';
 
     private const byte Delete = 0x7f;
@@ -114,7 +112,7 @@ internal static class UrlPartText
             byte value = bytes[index];
             if (value == '%' && IsHexPair(bytes, index + 1))
             {
-                value = (byte)((HexValue(bytes[index + 1]) << 4) | HexValue(bytes[index + 2]));
+                value = byte.Parse(bytes.AsSpan(index + 1, 2), NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture);
                 index += 2;
             }
 
@@ -131,8 +129,6 @@ internal static class UrlPartText
 
     private static bool IsHexPair(byte[] bytes, int index) =>
         index + 1 < bytes.Length && char.IsAsciiHexDigit((char)bytes[index]) && char.IsAsciiHexDigit((char)bytes[index + 1]);
-
-    private static int HexValue(byte digit) => System.Convert.ToInt32(((char)digit).ToString(), 16);
 
     /// <summary>
     /// Encodes as upstream's <c>urlencode_str</c> does: a byte below 0x20 or from 0x7f up as
@@ -186,7 +182,7 @@ internal static class UrlPartText
 
         if (IsLowerCaseEscape(bytes, index))
         {
-            AppendHex(encoded, (byte)System.Convert.ToInt32(Encoding.ASCII.GetString(bytes, index + 1, 2), 16));
+            AppendHex(encoded, byte.Parse(bytes.AsSpan(index + 1, 2), NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture));
             return 2;
         }
 
@@ -218,7 +214,7 @@ internal static class UrlPartText
         && (char.IsAsciiLetterLower((char)bytes[index + 1]) || char.IsAsciiLetterLower((char)bytes[index + 2]));
 
     private static void AppendHex(StringBuilder text, byte value) =>
-        text.Append('%').Append(HexDigits[value >> 4]).Append(HexDigits[value & 0xf]);
+        text.Append('%').Append(System.Convert.ToHexString([value]));
 
     private static UrlPartResult Convert(Func<string, string> conversion, string host)
     {

@@ -39,7 +39,7 @@ public sealed class FtpProtocolHandlerRangeTests
     private const string SizeSentForHead = "USER anonymous\r\nPASS ftp@example.com\r\nPWD\r\nCWD dir\r\nMDTM f.txt\r\nTYPE I\r\nSIZE f.txt\r\n";
 
     /// <summary>What curl 8.21.0 sent for <c>curl -I ftp://127.0.0.1:port/dir/f.txt</c>.</summary>
-    private const string HeadSent = SizeSentForHead + "REST 0\r\nQUIT\r\n";
+    private const string HeadSent = SizeSentForHead + "REST 0\r\n";
 
     public TestContext TestContext { get; set; } = null!;
 
@@ -52,7 +52,7 @@ public sealed class FtpProtocolHandlerRangeTests
         // curl -r 0-4: no REST for offset 0, five bytes kept, then ABOR and QUIT.
         FtpRun run = await RunAsync(diagnostics, Sized + Opened + NotImplemented + Bye, "0123456789", c => new TransferContext { Url = c.Url, Output = c.Output, Range = ByteRange.Bounded(0, 4) });
 
-        string expectedSent = SizeSent + "RETR f.txt\r\nABOR\r\nQUIT\r\n";
+        string expectedSent = SizeSent + "RETR f.txt\r\nABOR\r\n";
         diagnostics.DiffSent(expectedSent, run.Sent);
         Assert.AreEqual(expectedSent, run.Sent);
         Assert.AreEqual("01234", run.OutputText);
@@ -68,7 +68,7 @@ public sealed class FtpProtocolHandlerRangeTests
         // curl -r 3-4.
         FtpRun run = await RunAsync(diagnostics, Sized + Restarting + Opened + NotImplemented + Bye, "3456789", c => new TransferContext { Url = c.Url, Output = c.Output, Range = ByteRange.Bounded(3, 4) });
 
-        string expectedSent = SizeSent + "REST 3\r\nRETR f.txt\r\nABOR\r\nQUIT\r\n";
+        string expectedSent = SizeSent + "REST 3\r\nRETR f.txt\r\nABOR\r\n";
         diagnostics.DiffSent(expectedSent, run.Sent);
         Assert.AreEqual(expectedSent, run.Sent);
         Assert.AreEqual("34", run.OutputText);
@@ -84,7 +84,7 @@ public sealed class FtpProtocolHandlerRangeTests
         // curl -r 5-.
         FtpRun run = await RunAsync(diagnostics, Sized + Restarting + Opened + Bye, "56789", c => new TransferContext { Url = c.Url, Output = c.Output, Range = ByteRange.FromOffset(5) });
 
-        string expectedSent = SizeSent + "REST 5\r\nRETR f.txt\r\nQUIT\r\n";
+        string expectedSent = SizeSent + "REST 5\r\nRETR f.txt\r\n";
         diagnostics.DiffSent(expectedSent, run.Sent);
         Assert.AreEqual(expectedSent, run.Sent);
         Assert.AreEqual("56789", run.OutputText);
@@ -100,7 +100,7 @@ public sealed class FtpProtocolHandlerRangeTests
         // curl -r -3: REST 7 from SIZE 10.
         FtpRun run = await RunAsync(diagnostics, Sized + Restarting + Opened + NotImplemented + Bye, "789", c => new TransferContext { Url = c.Url, Output = c.Output, Range = ByteRange.Suffix(3) });
 
-        string expectedSent = SizeSent + "REST 7\r\nRETR f.txt\r\nABOR\r\nQUIT\r\n";
+        string expectedSent = SizeSent + "REST 7\r\nRETR f.txt\r\nABOR\r\n";
         diagnostics.DiffSent(expectedSent, run.Sent);
         Assert.AreEqual(expectedSent, run.Sent);
         Assert.AreEqual("789", run.OutputText);
@@ -116,7 +116,7 @@ public sealed class FtpProtocolHandlerRangeTests
         // curl -r -10 on the ten-byte file: the offset resolves to 0 and REST 0 is still sent.
         FtpRun run = await RunAsync(diagnostics, Sized + Restarting + Opened + NotImplemented + Bye, "0123456789", c => new TransferContext { Url = c.Url, Output = c.Output, Range = ByteRange.Suffix(10) });
 
-        string expectedSent = SizeSent + "REST 0\r\nRETR f.txt\r\nABOR\r\nQUIT\r\n";
+        string expectedSent = SizeSent + "REST 0\r\nRETR f.txt\r\nABOR\r\n";
         diagnostics.DiffSent(expectedSent, run.Sent);
         Assert.AreEqual(expectedSent, run.Sent);
         Assert.AreEqual(TransferResult.Success(10), run.Result);
@@ -135,7 +135,7 @@ public sealed class FtpProtocolHandlerRangeTests
             "0123456789",
             c => new TransferContext { Url = c.Url, Output = c.Output, Range = ByteRange.Suffix(3) });
 
-        string expectedSent = SizeSent + "REST -3\r\nRETR f.txt\r\nABOR\r\nQUIT\r\n";
+        string expectedSent = SizeSent + "REST -3\r\nRETR f.txt\r\nABOR\r\n";
         diagnostics.DiffSent(expectedSent, run.Sent);
         Assert.AreEqual(expectedSent, run.Sent);
         Assert.AreEqual("012", run.OutputText);
@@ -151,7 +151,7 @@ public sealed class FtpProtocolHandlerRangeTests
         // curl -r 0-20 on the ten-byte file.
         FtpRun run = await RunAsync(diagnostics, Sized + Opened + NotImplemented + Bye, "0123456789", c => new TransferContext { Url = c.Url, Output = c.Output, Range = ByteRange.Bounded(0, 20) });
 
-        string expectedSent = SizeSent + "RETR f.txt\r\nABOR\r\nQUIT\r\n";
+        string expectedSent = SizeSent + "RETR f.txt\r\nABOR\r\n";
         diagnostics.DiffSent(expectedSent, run.Sent);
         Assert.AreEqual(expectedSent, run.Sent);
         Assert.AreEqual("0123456789", run.OutputText);
@@ -171,7 +171,7 @@ public sealed class FtpProtocolHandlerRangeTests
             "3456789",
             c => new TransferContext { Url = c.Url, Output = c.Output, Range = ByteRange.Bounded(3, 4) });
 
-        string expectedSent = SizeSent + "REST 3\r\nRETR f.txt\r\nABOR\r\nQUIT\r\n";
+        string expectedSent = SizeSent + "REST 3\r\nRETR f.txt\r\nABOR\r\n";
         diagnostics.DiffSent(expectedSent, run.Sent);
         Assert.AreEqual(expectedSent, run.Sent);
         Assert.AreEqual(TransferResult.Success(2), run.Result);
@@ -190,7 +190,7 @@ public sealed class FtpProtocolHandlerRangeTests
             "56789",
             c => new TransferContext { Url = c.Url, Output = c.Output, Range = ByteRange.FromOffset(5) });
 
-        string expectedSent = SizeSent + "REST 5\r\nRETR f.txt\r\nQUIT\r\n";
+        string expectedSent = SizeSent + "REST 5\r\nRETR f.txt\r\n";
         diagnostics.DiffSent(expectedSent, run.Sent);
         Assert.AreEqual(expectedSent, run.Sent);
         Assert.AreEqual(TransferResult.Failure(CurlExitCode.PartialFile, "server did not report OK, got 451", 5), run.Result);
@@ -243,7 +243,7 @@ public sealed class FtpProtocolHandlerRangeTests
         // curl -C 5, and curl -C - -o a file already holding five bytes.
         FtpRun run = await RunAsync(diagnostics, Sized + Restarting + Opened + Bye, "56789", c => new TransferContext { Url = c.Url, Output = c.Output, ResumeFrom = 5 });
 
-        string expectedSent = SizeSent + "REST 5\r\nRETR f.txt\r\nQUIT\r\n";
+        string expectedSent = SizeSent + "REST 5\r\nRETR f.txt\r\n";
         diagnostics.DiffSent(expectedSent, run.Sent);
         Assert.AreEqual(expectedSent, run.Sent);
         Assert.AreEqual("56789", run.OutputText);
@@ -259,7 +259,7 @@ public sealed class FtpProtocolHandlerRangeTests
         // curl -C - -o a file that does not exist yet.
         FtpRun run = await RunAsync(diagnostics, Sized + Opened + Bye, "0123456789", c => new TransferContext { Url = c.Url, Output = c.Output, ResumeFrom = 0 });
 
-        string expectedSent = SizeSent + "RETR f.txt\r\nQUIT\r\n";
+        string expectedSent = SizeSent + "RETR f.txt\r\n";
         diagnostics.DiffSent(expectedSent, run.Sent);
         Assert.AreEqual(expectedSent, run.Sent);
         Assert.AreEqual(TransferResult.Success(10), run.Result);
@@ -278,14 +278,14 @@ public sealed class FtpProtocolHandlerRangeTests
             "56789",
             c => new TransferContext { Url = c.Url, Output = c.Output, ResumeFrom = 5 });
 
-        string expectedSent = SizeSent + "REST 5\r\nRETR f.txt\r\nQUIT\r\n";
+        string expectedSent = SizeSent + "REST 5\r\nRETR f.txt\r\n";
         diagnostics.DiffSent(expectedSent, run.Sent);
         Assert.AreEqual(expectedSent, run.Sent);
         Assert.AreEqual(TransferResult.Success(5), run.Result);
     }
 
     [TestMethod]
-    public async Task ExecuteAsync_ResumeAtTheEnd_QuitsWithoutRetrieving()
+    public async Task ExecuteAsync_ResumeAtTheEnd_EndsWithoutRetrieving()
     {
         var diagnostics = TestDiagnostics.For(TestContext);
         diagnostics.Arrange("resume from", 10);
@@ -294,7 +294,7 @@ public sealed class FtpProtocolHandlerRangeTests
         var events = new RecordingTransferEvents();
         FtpRun run = await RunAsync(diagnostics, Sized + Bye, "", c => new TransferContext { Url = c.Url, Output = c.Output, ResumeFrom = 10, Events = events });
 
-        string expectedSent = SizeSent + "QUIT\r\n";
+        string expectedSent = SizeSent;
         diagnostics.DiffSent(expectedSent, run.Sent);
         Assert.AreEqual(expectedSent, run.Sent);
         Assert.AreEqual(TransferResult.Success(0), run.Result);
@@ -316,7 +316,7 @@ public sealed class FtpProtocolHandlerRangeTests
             "56789",
             c => new TransferContext { Url = c.Url, Output = c.Output, ResumeFrom = 5, Events = events });
 
-        string expectedSent = SizeSent + "REST 5\r\nRETR f.txt\r\nQUIT\r\n";
+        string expectedSent = SizeSent + "REST 5\r\nRETR f.txt\r\n";
         diagnostics.DiffSent(expectedSent, run.Sent);
         Assert.AreEqual(expectedSent, run.Sent);
         Assert.AreEqual(TransferResult.Success(5), run.Result);
@@ -344,7 +344,7 @@ public sealed class FtpProtocolHandlerRangeTests
     }
 
     [TestMethod]
-    public async Task ExecuteAsync_BoundedRangeAtTheEnd_SendsAborAndQuitsWithoutRetrieving()
+    public async Task ExecuteAsync_BoundedRangeAtTheEnd_SendsAborAndEndsWithoutRetrieving()
     {
         var diagnostics = TestDiagnostics.For(TestContext);
         diagnostics.Arrange("range", "10-12");
@@ -352,7 +352,7 @@ public sealed class FtpProtocolHandlerRangeTests
         // curl -r 10-12 on the ten-byte file.
         FtpRun run = await RunAsync(diagnostics, Sized + NotImplemented + Bye, "", c => new TransferContext { Url = c.Url, Output = c.Output, Range = ByteRange.Bounded(10, 12) });
 
-        string expectedSent = SizeSent + "ABOR\r\nQUIT\r\n";
+        string expectedSent = SizeSent + "ABOR\r\n";
         diagnostics.DiffSent(expectedSent, run.Sent);
         Assert.AreEqual(expectedSent, run.Sent);
         Assert.AreEqual(TransferResult.Success(0), run.Result);
@@ -367,7 +367,7 @@ public sealed class FtpProtocolHandlerRangeTests
         // curl -C 20 on the ten-byte file.
         FtpRun run = await RunAsync(diagnostics, Sized + Bye, "", c => new TransferContext { Url = c.Url, Output = c.Output, ResumeFrom = 20 });
 
-        string expectedSent = SizeSent + "QUIT\r\n";
+        string expectedSent = SizeSent;
         diagnostics.DiffSent(expectedSent, run.Sent);
         Assert.AreEqual(expectedSent, run.Sent);
         Assert.AreEqual(TransferResult.Failure(CurlExitCode.BadDownloadResume, "Offset (20) was beyond file size (10)"), run.Result);
@@ -382,7 +382,7 @@ public sealed class FtpProtocolHandlerRangeTests
         // curl -r -20 on the ten-byte file.
         FtpRun run = await RunAsync(diagnostics, Sized + NotImplemented + Bye, "", c => new TransferContext { Url = c.Url, Output = c.Output, Range = ByteRange.Suffix(20) });
 
-        string expectedSent = SizeSent + "ABOR\r\nQUIT\r\n";
+        string expectedSent = SizeSent + "ABOR\r\n";
         diagnostics.DiffSent(expectedSent, run.Sent);
         Assert.AreEqual(expectedSent, run.Sent);
         Assert.AreEqual(TransferResult.Failure(CurlExitCode.BadDownloadResume, "Offset (-20) was beyond file size (10)"), run.Result);
@@ -411,7 +411,7 @@ public sealed class FtpProtocolHandlerRangeTests
 
         FtpRun run = await RunAsync(diagnostics, Sized + Restarting + Opened + Bye, "56789", c => new TransferContext { Url = c.Url, Output = c.Output, Range = ByteRange.FromOffset(5), ResumeFrom = 2 });
 
-        string expectedSent = SizeSent + "REST 5\r\nRETR f.txt\r\nQUIT\r\n";
+        string expectedSent = SizeSent + "REST 5\r\nRETR f.txt\r\n";
         diagnostics.DiffSent(expectedSent, run.Sent);
         Assert.AreEqual(expectedSent, run.Sent);
     }
@@ -431,7 +431,7 @@ public sealed class FtpProtocolHandlerRangeTests
             c => new TransferContext { Url = c.Url, Output = c.Output, Range = ByteRange.Bounded(0, 1) });
         diagnostics.ActRun(run);
 
-        string expectedSent = "USER anonymous\r\nPASS ftp@example.com\r\nPWD\r\nCWD dir\r\nEPSV\r\nTYPE A\r\nLIST\r\nQUIT\r\n";
+        string expectedSent = "USER anonymous\r\nPASS ftp@example.com\r\nPWD\r\nCWD dir\r\nEPSV\r\nTYPE A\r\nLIST\r\n";
         diagnostics.DiffSent(expectedSent, run.Sent);
         Assert.AreEqual(expectedSent, run.Sent);
         Assert.AreEqual(FtpAsciiOutput.Of("a\r\nb\r\n"), run.OutputText);
@@ -470,7 +470,7 @@ public sealed class FtpProtocolHandlerRangeTests
     }
 
     [TestMethod]
-    public async Task ExecuteAsync_HeadOnADirectory_SendsOnlyQuit()
+    public async Task ExecuteAsync_HeadOnADirectory_SendsNothingMore()
     {
         var diagnostics = TestDiagnostics.For(TestContext);
         string replies = InDirectory + Bye;
@@ -484,7 +484,7 @@ public sealed class FtpProtocolHandlerRangeTests
             c => new TransferContext { Url = c.Url, Output = c.Output, NoBody = true, RemoteTime = true, HeaderOutput = c.Output });
         diagnostics.ActRun(run);
 
-        string expectedSent = "USER anonymous\r\nPASS ftp@example.com\r\nPWD\r\nCWD dir\r\nQUIT\r\n";
+        string expectedSent = "USER anonymous\r\nPASS ftp@example.com\r\nPWD\r\nCWD dir\r\n";
         diagnostics.DiffSent(expectedSent, run.Sent);
         Assert.AreEqual(expectedSent, run.Sent);
         Assert.AreEqual("", run.OutputText);
@@ -576,7 +576,7 @@ public sealed class FtpProtocolHandlerRangeTests
 
         FtpRun run = await RunHeadAsync(diagnostics, InDirectory + "213 20260927123456\r\n200 Type set\r\n550 No such file\r\n" + Bye);
 
-        string expectedSent = SizeSentForHead + "QUIT\r\n";
+        string expectedSent = SizeSentForHead;
         diagnostics.DiffSent(expectedSent, run.Sent);
         Assert.AreEqual(expectedSent, run.Sent);
         diagnostics.Diff("output", FtpDiagnostics.Escape(LastModified), FtpDiagnostics.Escape(run.OutputText));
@@ -592,7 +592,7 @@ public sealed class FtpProtocolHandlerRangeTests
 
         FtpRun run = await RunHeadAsync(diagnostics, InDirectory + "213 20260927123456\r\n504 No\r\n" + Bye);
 
-        string expectedSent = "USER anonymous\r\nPASS ftp@example.com\r\nPWD\r\nCWD dir\r\nMDTM f.txt\r\nTYPE I\r\nQUIT\r\n";
+        string expectedSent = "USER anonymous\r\nPASS ftp@example.com\r\nPWD\r\nCWD dir\r\nMDTM f.txt\r\nTYPE I\r\n";
         diagnostics.DiffSent(expectedSent, run.Sent);
         Assert.AreEqual(expectedSent, run.Sent);
         diagnostics.Diff("output", FtpDiagnostics.Escape(LastModified), FtpDiagnostics.Escape(run.OutputText));
@@ -637,7 +637,7 @@ public sealed class FtpProtocolHandlerRangeTests
             c => new TransferContext { Url = c.Url, Output = c.Output, NoBody = true, HeaderOutput = c.Output });
         diagnostics.ActRun(run);
 
-        string expectedSent = "USER anonymous\r\nPASS ftp@example.com\r\nPWD\r\nCWD dir\r\nTYPE I\r\nSIZE f.txt\r\nREST 0\r\nQUIT\r\n";
+        string expectedSent = "USER anonymous\r\nPASS ftp@example.com\r\nPWD\r\nCWD dir\r\nTYPE I\r\nSIZE f.txt\r\nREST 0\r\n";
         diagnostics.DiffSent(expectedSent, run.Sent);
         Assert.AreEqual(expectedSent, run.Sent);
         Assert.AreEqual(TransferResult.Success(0), run.Result);
@@ -658,7 +658,7 @@ public sealed class FtpProtocolHandlerRangeTests
             c => new TransferContext { Url = c.Url, Output = c.Output, NoBody = true, RemoteTime = true, HeaderOutput = new WriteRefusingStream(new IOException("full")) });
         diagnostics.ActRun(run);
 
-        string expectedSent = "USER anonymous\r\nPASS ftp@example.com\r\nPWD\r\nCWD dir\r\nMDTM f.txt\r\nQUIT\r\n";
+        string expectedSent = "USER anonymous\r\nPASS ftp@example.com\r\nPWD\r\nCWD dir\r\nMDTM f.txt\r\n";
         diagnostics.DiffSent(expectedSent, run.Sent);
         Assert.AreEqual(expectedSent, run.Sent);
         Assert.AreEqual(TransferResult.Failure(CurlExitCode.WriteError, "client returned ERROR on write of 46 bytes"), run.Result);

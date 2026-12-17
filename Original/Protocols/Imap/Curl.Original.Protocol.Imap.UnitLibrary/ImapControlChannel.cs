@@ -133,6 +133,9 @@ internal sealed class ImapControlChannel(
     /// </summary>
     public bool HasUnreadBytes => bufferStart < bufferEnd;
 
+    /// <summary>Gets how many bytes are already read and waiting, as curl's receive buffer holds after a response line.</summary>
+    public int UnreadByteCount => bufferEnd - bufferStart;
+
     /// <summary>
     /// Gets what the latest read of the connection threw, as a TCP reset does; <see langword="null" />
     /// when that read returned or ended cleanly, so an empty literal piece is a clean close or this failure (STD-413).
@@ -298,6 +301,56 @@ internal sealed class ImapControlChannel(
                 return acceptsContinuation
                     ? Continued(line)
                     : throw new ImapWeirdResponseException(ImapSessionMessages.UnexpectedContinuation);
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// Whether the bytes already read and not yet taken hold another literal's opening brace,
+    /// as the rest of the buffer curl checks after a listing's literal.
+    /// </summary>
+    public bool UnreadBytesHoldLiteral() =>
+        ImapListedResponses.HoldsLiteral(Encoding.Latin1.GetString(buffer, bufferStart, bufferEnd - bufferStart));
+
+    /// <summary>
+    /// Reads up to the line completing the response tagged <see cref="Tag" /> after a <c>FETCH</c>
+    /// literal was copied, as curl's final <c>FETCH</c> state does: untagged lines are skipped, and a
+    /// line that is neither untagged nor the completion and holds a <c>{</c> outside quotes is
+    /// more response data than the transfer took, which ends the read.
+    /// </summary>
+    /// <param name="ignoresContinuation">
+    /// Whether a continuation line is skipped, as for a custom <c>-X</c> request, in place of being exit 8.
+    /// </param>
+    /// <returns>
+    /// The completion, an <see cref="ImapResponseStatus.MultipleLiterals" /> response when another
+    /// literal came first, or <see langword="null" /> when the server closed the connection first.
+    /// </returns>
+    /// <exception cref="InvalidDataException">A line reached 65536 bytes (exit 100).</exception>
+    /// <exception cref="ImapWeirdResponseException">A line held a NUL byte, or was a continuation not skipped (exit 8).</exception>
+    public async ValueTask<ImapResponse?> ReadFetchCompletionAsync(bool ignoresContinuation)
+    {
+        while (await ReadLineAsync(0).ConfigureAwait(false) is { } line)
+        {
+            if (line.StartsWith(Tag + " ", StringComparison.Ordinal))
+            {
+                return Tagged(line, []);
+            }
+
+            if (line.StartsWith("* ", StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            if (!ignoresContinuation && IsContinuation(line))
+            {
+                throw new ImapWeirdResponseException(ImapSessionMessages.UnexpectedContinuation);
+            }
+
+            if (ImapListedResponses.HoldsLiteral(line))
+            {
+                return new ImapResponse(ImapResponseStatus.MultipleLiterals, []);
             }
         }
 

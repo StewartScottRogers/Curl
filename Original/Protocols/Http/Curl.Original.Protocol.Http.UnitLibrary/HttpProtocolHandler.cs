@@ -167,7 +167,7 @@ namespace Curl.Original.Protocol.Http;
 /// included, counted from <see cref="ITransferContext.OperationStarted" /> when a redirect
 /// chain set it, and <see cref="ITransferContext.ConnectTimeout" /> (300 seconds when not given)
 /// each connect (<see cref="HttpTransferDeadline" />). A limit that passes during a connect
-/// ends it with exit 28 and <c>Connection timed out after N milliseconds</c>; <c>-m</c> passing
+/// ends it with exit 28 and <c>Connection timeout after N ms</c> (<c>Connection timed out after N milliseconds</c> when <c>-m</c> ended it); <c>-m</c> passing
 /// after it ends the transfer with exit 28 and <c>Operation timed out after N milliseconds with
 /// M bytes received</c>, or <c>M out of T bytes</c> while a Content-Length body is read. A
 /// connection that fails a write ends the transfer with exit 55. The connect message's N

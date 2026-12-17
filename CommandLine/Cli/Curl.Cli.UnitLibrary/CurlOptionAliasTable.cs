@@ -159,7 +159,7 @@ public static class CurlOptionAliasTable
         new("netrc-optional", ' ', CurlOptionNoPrefix.Accepted),
         new("next", ':', CurlOptionNoPrefix.NotAccepted),
         new("noproxy", ' ', CurlOptionNoPrefix.NotAccepted),
-        new("npn", ' ', CurlOptionNoPrefix.Accepted),
+        new("npn", ' ', CurlOptionNoPrefix.Documented),
         new("ntlm", ' ', CurlOptionNoPrefix.Accepted),
         new("ntlm-wb", ' ', CurlOptionNoPrefix.Accepted),
         new("oauth2-bearer", ' ', CurlOptionNoPrefix.NotAccepted),

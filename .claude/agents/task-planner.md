@@ -14,8 +14,10 @@ You turn intent into tasks. You write files under `Tasks/` and nothing else.
    binding.
 2. The board: `$TB status`. Know what is already filed before filing more.
 3. `Documentation/Product/Product-Overview.md`, `Requirements.md`,
-   `Documentation/Planning/Roadmap.md`, and every ADR under
-   `Documentation/Planning/Decisions/`.
+   `Documentation/Planning/Roadmap.md`, and the ADRs that bear on the request: search
+   `Documentation/Planning/Decisions/` for its option, protocol and type names and read only
+   the matches that matter. There are over 1,600 ADRs and the index `README.md` is as long as a
+   book, so never read all of them, or the index whole.
 4. The code where the work would land: enough to name real projects, types and files.
    Never plan against a project you have not confirmed exists in `Curl.slnx`.
 5. For any claim about curl's behaviour, upstream's own documentation:

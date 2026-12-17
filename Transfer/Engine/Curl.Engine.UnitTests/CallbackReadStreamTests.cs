@@ -64,6 +64,18 @@ public sealed class CallbackReadStreamTests
     }
 
     [TestMethod]
+    public void Read_ReadCallbackAbortsAndAbortFailsTransfer_ThrowsTheFailureThatEndsTheTransferWithExit42()
+    {
+        using CallbackReadStream stream = new(_ => ReadCallbackResult.Abort) { AbortFailsTransfer = true };
+
+        Curl.Protocol.Abstractions.RequestBodyReadFailedException failure = Assert.ThrowsExactly<Curl.Protocol.Abstractions.RequestBodyReadFailedException>(() => stream.Read(new byte[2], 0, 2));
+
+        Assert.AreEqual(Curl.Protocol.Abstractions.CurlExitCode.AbortedByCallback, failure.ExitCode);
+        Assert.AreEqual(CallbackReadStream.AbortedText, failure.Message);
+        Assert.IsTrue(stream.Aborted);
+    }
+
+    [TestMethod]
     public async Task ReadAsync_ReadCallbackPauses_WaitsForUnpauseThenAsksAgain()
     {
         EasyPauseGate gate = new();

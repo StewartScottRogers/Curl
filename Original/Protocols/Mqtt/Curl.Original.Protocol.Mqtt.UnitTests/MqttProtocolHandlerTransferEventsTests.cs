@@ -204,26 +204,22 @@ public sealed class MqttProtocolHandlerTransferEventsTests
     }
 
     [TestMethod]
-    public async Task ExecuteAsync_EmptyPacketThenBodies_ReportsStateNotHandled()
+    public async Task ExecuteAsync_EmptyPacketAfterSuback_ReportsTheMessageThenShuttingDown()
     {
-        // Measured: SUBACK, then 40 00, 30 02 00 01, 20 05 ...: curl read 00 01 as a fixed
-        // header and ended with "State not handled yet", exit 0.
-        Run run = await RunAsync("mqtt://h/t", Hex(Connack), Hex(Suback + "40 00 30 02 00 01 20 05 61 62 63 64 65"));
+        // curl 8.24.0: SUBACK, then 40 00 is "Broker sent unexpected zero-length packet", exit 8.
+        Run run = await RunAsync("mqtt://h/t", Hex(Connack), Hex(Suback + "40 00"));
 
-        Assert.AreEqual(CurlExitCode.Ok, run.Result.ExitCode);
+        Assert.AreEqual(CurlExitCode.WeirdServerReply, run.Result.ExitCode);
         CollectionAssert.AreEqual(
             DiffTranscript(ConnectedAndSubscribed()
                 .Concat(
                 [
                     State(0), Received("40"), Received("00"),
-                    State(0), Received("30"), Received("02"),
-                    State(0), Received("00"), Received("01"),
-                    State(7), "* State not handled yet", "* shutting down connection #0",
+                    "* Broker sent unexpected zero-length packet (header byte=0x40)", "* shutting down connection #0",
                 ])
                 .ToArray()),
             run.Transcript);
     }
-
     [TestMethod]
     public async Task ExecuteAsync_PublishOverOneRead_ReportsEachSliceWithTheRemainState()
     {

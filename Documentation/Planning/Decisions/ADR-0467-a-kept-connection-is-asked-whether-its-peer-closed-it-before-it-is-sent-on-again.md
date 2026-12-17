@@ -65,3 +65,7 @@ asking, and the HTTP handler's `Connection died` resend (ADR-0489) takes over wh
 closed. A connection a read already found closed (ADR-0112) is still reported dead with both lines.
 The second is measured from when the connection was returned to the pool; curl times its prune
 from the last prune, which the measurements cannot tell apart. Upstream test675 depends on this.
+
+## Amendment (BL-6828, 2026-12-16)
+
+The BL-2203 amendment no longer holds for curl 8.24.0, which asks every idle connection; see ADR-1650. BL-6840 adds that an idle HTTP/1.x connection with input waiting (`IConnection.HasInputPending`, a socket with bytes to read, as curl 8.24.0's `Curl_cpool_conn_seems_healthy` refuses it, RFC 9112 section 9.2) is reported dead the same way.

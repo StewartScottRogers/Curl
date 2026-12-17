@@ -149,7 +149,7 @@ public sealed class CoreParserAdversarialTests
     [DataRow("::1", "::1", true)]
     [DataRow("10.1.2.3", "10.0.0.0/8", true)]
     [DataRow("11.1.2.3", "10.0.0.0/8", false)]
-    [DataRow("10.1.2.3", "10.0.0.0/0", false)]
+    [DataRow("10.1.2.3", "10.0.0.0/0", true)]
     [DataRow("10.0.0.0", "10.0.0.0/0", true)]
     [DataRow("10.1.2.3", "10.0.0.0/33", false)]
     [DataRow("10.1.2.3", "10.0.0.0/-1", false)]

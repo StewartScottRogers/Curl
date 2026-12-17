@@ -35,7 +35,7 @@ the trace dumps (where each TLS message is also dumped as `=> Send SSL data` or
 `<= Recv SSL data`) come
 from `OpenSslMessageText` (`ossl_trace`: `TLSv1.3 (OUT), TLS handshake, Client hello (1):`),
 `OpenSslTrustText` (the `SSL Trust` lines) and `OpenSslHostNameText` (`ossl_verifyhost` and
-`hostcheck.c`: the `subjectAltName` and `common name` lines). Keep them ports: change them only against OpenSSL's
+`hostcheck.c`: the `subjectAltName` lines; the common name is never read, curl 8.24.0). Keep them ports: change them only against OpenSSL's
 or curl's source, or a measurement of the OpenSSL build of curl.
 
 Never construct a `Socket`, `SslStream` or `HttpClient` here. Take `IConnection`

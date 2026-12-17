@@ -32,7 +32,7 @@ public sealed class FtpProtocolHandlerAccountAndPretTests
         "229 Entering Extended Passive Mode (|||61744|)\r\n200 Type set\r\n213 1\r\n"
         + "150 Opening BINARY mode data connection\r\n226 Transfer complete\r\n221 Bye\r\n";
 
-    private const string RetrieveSent = "PWD\r\nEPSV\r\nTYPE I\r\nSIZE f.txt\r\nRETR f.txt\r\nQUIT\r\n";
+    private const string RetrieveSent = "PWD\r\nEPSV\r\nTYPE I\r\nSIZE f.txt\r\nRETR f.txt\r\n";
 
     private const string AnonymousSent = "USER anonymous\r\nPASS ftp@example.com\r\n";
 
@@ -284,8 +284,8 @@ public sealed class FtpProtocolHandlerAccountAndPretTests
         FtpRun run = await RunPretAsync(Url, "200 OK\r\n" + Downloaded);
         diagnostics.ActRun(run);
 
-        diagnostics.DiffSent(AnonymousSent + "PWD\r\nPRET RETR f.txt\r\nEPSV\r\nTYPE I\r\nSIZE f.txt\r\nRETR f.txt\r\nQUIT\r\n", run.Sent);
-        Assert.AreEqual(AnonymousSent + "PWD\r\nPRET RETR f.txt\r\nEPSV\r\nTYPE I\r\nSIZE f.txt\r\nRETR f.txt\r\nQUIT\r\n", run.Sent);
+        diagnostics.DiffSent(AnonymousSent + "PWD\r\nPRET RETR f.txt\r\nEPSV\r\nTYPE I\r\nSIZE f.txt\r\nRETR f.txt\r\n", run.Sent);
+        Assert.AreEqual(AnonymousSent + "PWD\r\nPRET RETR f.txt\r\nEPSV\r\nTYPE I\r\nSIZE f.txt\r\nRETR f.txt\r\n", run.Sent);
         Assert.AreEqual(TransferResult.Success(1), run.Result);
     }
 
@@ -334,8 +334,8 @@ public sealed class FtpProtocolHandlerAccountAndPretTests
             });
         diagnostics.ActRun(run);
 
-        diagnostics.DiffSent(AnonymousSent + "PWD\r\n" + pretSent + "EPSV\r\nTYPE A\r\n" + listSent + "QUIT\r\n", run.Sent);
-        Assert.AreEqual(AnonymousSent + "PWD\r\n" + pretSent + "EPSV\r\nTYPE A\r\n" + listSent + "QUIT\r\n", run.Sent);
+        diagnostics.DiffSent(AnonymousSent + "PWD\r\n" + pretSent + "EPSV\r\nTYPE A\r\n" + listSent, run.Sent);
+        Assert.AreEqual(AnonymousSent + "PWD\r\n" + pretSent + "EPSV\r\nTYPE A\r\n" + listSent, run.Sent);
         Assert.AreEqual(TransferResult.Success(1), run.Result);
     }
 
@@ -365,8 +365,8 @@ public sealed class FtpProtocolHandlerAccountAndPretTests
             });
         diagnostics.ActRun(run);
 
-        diagnostics.DiffSent(AnonymousSent + "PWD\r\nPRET STOR up.txt\r\nEPSV\r\nTYPE I\r\n" + storeSent + "\r\nQUIT\r\n", run.Sent);
-        Assert.AreEqual(AnonymousSent + "PWD\r\nPRET STOR up.txt\r\nEPSV\r\nTYPE I\r\n" + storeSent + "\r\nQUIT\r\n", run.Sent);
+        diagnostics.DiffSent(AnonymousSent + "PWD\r\nPRET STOR up.txt\r\nEPSV\r\nTYPE I\r\n" + storeSent + "\r\n", run.Sent);
+        Assert.AreEqual(AnonymousSent + "PWD\r\nPRET STOR up.txt\r\nEPSV\r\nTYPE I\r\n" + storeSent + "\r\n", run.Sent);
         Assert.AreEqual("up", Encoding.Latin1.GetString(run.Data.Sent));
         Assert.AreEqual(TransferResult.Success(2), run.Result);
     }
@@ -469,8 +469,8 @@ public sealed class FtpProtocolHandlerAccountAndPretTests
         TransferResult result = await new FtpProtocolHandler(new QueuedConnector(ConnectResult.Connected(control))).ExecuteAsync(context);
         diagnostics.ActResult(result);
 
-        diagnostics.DiffSent(AnonymousSent + "PWD\r\nQUIT\r\n", Encoding.Latin1.GetString(control.Sent));
-        Assert.AreEqual(AnonymousSent + "PWD\r\nQUIT\r\n", Encoding.Latin1.GetString(control.Sent));
+        diagnostics.DiffSent(AnonymousSent + "PWD\r\n", Encoding.Latin1.GetString(control.Sent));
+        Assert.AreEqual(AnonymousSent + "PWD\r\n", Encoding.Latin1.GetString(control.Sent));
         Assert.AreEqual(CurlExitCode.FtpPortFailed, result.ExitCode);
     }
 

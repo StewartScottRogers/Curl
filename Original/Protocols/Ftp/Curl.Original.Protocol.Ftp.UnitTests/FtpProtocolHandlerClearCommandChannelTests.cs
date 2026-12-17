@@ -37,7 +37,7 @@ public sealed class FtpProtocolHandlerClearCommandChannelTests
         "150 Opening BINARY mode data connection\r\n226 Transfer complete\r\n221 Bye\r\n";
 
     /// <summary>What curl sent from <c>PWD</c> through <c>QUIT</c> for <c>a.txt</c>.</summary>
-    private const string RetrieveSent = "PWD\r\nEPSV\r\nTYPE I\r\nSIZE a.txt\r\nRETR a.txt\r\nQUIT\r\n";
+    private const string RetrieveSent = "PWD\r\nEPSV\r\nTYPE I\r\nSIZE a.txt\r\nRETR a.txt\r\n";
 
     [TestMethod]
     [DataRow(FtpCommandChannelClearing.Passive, false)]

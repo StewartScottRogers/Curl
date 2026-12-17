@@ -16,7 +16,7 @@ internal sealed class EngineHttp2PushSink(ManagedEasyTransfer parent, ManagedMul
     /// <summary>
     /// Takes the push when the multi handle's push callback answers <see cref="CurlPushResult.Ok" />: the duplicate
     /// joins the handle and reads <paramref name="response" /> on its next perform. Any other answer refuses it, and
-    /// <see cref="CurlPushResult.ErrorOut" /> also ends the parent with <c>CURLE_HTTP2</c>.
+    /// <see cref="CurlPushResult.ErrorOut" /> also ends the parent with <c>CURLE_RECV_ERROR</c>, as curl 8.24.0 does.
     /// </summary>
     /// <param name="headers">The promised request's header lines, <c>name:value</c> as curl's <c>h2_pushed_hdr</c> holds them.</param>
     /// <param name="response">The pushed response.</param>

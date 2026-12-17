@@ -162,6 +162,7 @@ internal static partial class EngineComposition
             TracesTimerExpiry = TracesMulti(traces),
             TracedConnectTimeout = network.ConnectTimeout > TimeSpan.Zero ? network.ConnectTimeout : null,
             TracedTransferTimeout = tool.MaxTime > TimeSpan.Zero ? tool.MaxTime : null,
+            IsConnectLimitMaxTime = IsMaxTimeTheConnectLimit(network, tool.MaxTime),
             TracesHttpsConnectFilter = TracesHttpsConnect(traces),
             HttpsConnectFirstAttemptVersion = HttpsConnectFirstAttemptVersionOf(http.HttpVersion),
             HttpsConnectSecondAttemptVersion = http.HttpVersion == HttpVersion.Http3 ? "h2" : null,
@@ -239,6 +240,17 @@ internal static partial class EngineComposition
         IpResolve.V6 => AddressFamily.InterNetworkV6,
         _ => AddressFamily.Unspecified,
     };
+
+    /// <summary>
+    /// Says whether a positive <c>-m</c> runs out before the connect timeout, so it is the limit
+    /// <see cref="ConnectTimeoutOf" /> gives and a connect it ends prints curl's <c>Connection timed out after N
+    /// milliseconds</c> rather than the <c>--connect-timeout</c> text (BL-6808).
+    /// </summary>
+    /// <param name="network">The option group's network options.</param>
+    /// <param name="maxTime">The <c>-m</c> value, if any.</param>
+    /// <returns><see langword="true" /> when <c>-m</c> is the connect limit.</returns>
+    internal static bool IsMaxTimeTheConnectLimit(EasyNetworkOptions network, TimeSpan? maxTime) =>
+        ConnectTimeoutOf(network, maxTime) != ConnectTimeoutOf(network, null);
 
     /// <summary>
     /// The connect timeout <see cref="CreateTcpConnector" /> gives the connector: the

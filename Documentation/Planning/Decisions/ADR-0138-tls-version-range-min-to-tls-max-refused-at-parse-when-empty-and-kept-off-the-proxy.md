@@ -18,13 +18,12 @@ reference build, curl 8.21.0 (Schannel, Windows 11), and with the Ubuntu curl 8.
 | --- | --- | --- |
 | `--tls-max 1.2`, `--tlsv1.0` | exit 0 | exit 0 |
 | `--tls-max 1.1`, `--tls-max 1.0`, `--tlsv1.0 --tls-max 1.1`, `--tlsv1.1 --tls-max 1.1`, `--tlsv1.0 --tls-max 1.0` | exit 35, `schannel: failed to receive handshake, SSL/TLS connection failed` | exit 35, `TLS connect error: error:0A0000BF:SSL routines::no protocols available` |
-| `--tlsv1.3 --tls-max 1.2` (any minimum, then a lower `--tls-max`, or `--tls-max default`) | exit 2: `curl: --tls-max set lower than minimum accepted version`, `curl: option --tls-max: is badly used here`, try-help | the same |
+| `--tlsv1.3 --tls-max 1.2` (any minimum, then a lower `--tls-max`) | exit 2: `curl: --tls-max set lower than minimum accepted version`, `curl: option --tls-max: is badly used here`, try-help | the same |
 | `--tls-max 1.2 --tlsv1.3` (a ceiling, then a higher minimum) | exit 2: `curl: Minimum TLS version set higher than max`, `curl: option --tlsv1.3: is badly used here`, try-help | not measured |
 | `-x https://<TLS 1.2-only proxy> --proxy-insecure` with `--tlsv1.3`, `--tls-max 1.1`, `--proxy-tlsv1 --tls-max 1.1` | exit 0: neither the target's minimum nor `--tls-max` reaches the proxy | not measured |
 
-`-s` hides the first of the exit-2 lines; `-sS` shows it. `--tls-max default` after a minimum
-is refused because curl compares `default` as lower than every version; before a minimum it
-sets no ceiling.
+`-s` hides the first of the exit-2 lines; `-sS` shows it. `--tls-max default` sets no ceiling: curl 8.21.0 refused it after a minimum (it compared `default` as lower
+than every version), curl 8.24.0 compares only a ceiling that is set and accepts it (test3240, BL-6844).
 
 On the same machines `SslStream` answers a TLS 1.0/1.1-only client differently from curl:
 Windows 11 refuses to start a handshake offering TLS 1.0 alone or TLS 1.1 alone

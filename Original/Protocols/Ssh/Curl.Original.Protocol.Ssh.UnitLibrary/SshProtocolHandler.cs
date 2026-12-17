@@ -538,7 +538,7 @@ public sealed class SshProtocolHandler : IProtocolHandler
         }
 
         return SftpRemotePath.NamesDirectory(urlPath)
-            ? await new SftpDirectoryListing(transport) { Trace = trace, Sessions = sftp }.ListAsync(urlPath, context.ListOnly, context.NoBody, output, context.Progress, context.CancellationToken, quotes, context.MaxFileSize).ConfigureAwait(false)
+            ? await new SftpDirectoryListing(transport) { Trace = trace, Sessions = sftp, CreateDirectories = context.FtpCreateDirectories, Events = context.Events }.ListAsync(urlPath, context.ListOnly, context.NoBody, output, context.Progress, context.CancellationToken, quotes, context.MaxFileSize).ConfigureAwait(false)
             : await new SftpFileDownload(transport) { Trace = trace, NoBody = context.NoBody, Sessions = sftp }.DownloadAsync(urlPath, context.CreateFileMode, output, context.Progress, context.CancellationToken, quotes, context.Range, context.ResumeFrom, context.MaxFileSize, context.RangeText).ConfigureAwait(false);
     }
 

@@ -36,6 +36,9 @@ internal sealed class ReadAheadServedConnection(IConnection plaintext, Connectio
     public bool HasPeerClosed => plaintext.HasPeerClosed;
 
     /// <inheritdoc />
+    public bool HasInputPending => plaintext.HasInputPending;
+
+    /// <inheritdoc />
     public ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken) =>
         transport.ReadPlaintextAsync(buffer, cancellationToken);
 

@@ -377,9 +377,8 @@ internal static class HttpProxyTunnel
         var statusCode = ParseStatusCode(header);
         var readsContentLength = !IgnoresBodyFields(statusCode, forConnectUdp);
         List<string> proxyAuthenticate = [];
-        long contentLength = 0;
+        var framing = new HttpProxyTunnelBodyFraming();
         var reusable = true;
-        var chunked = false;
         foreach (var (name, value, lineEnd) in HeaderFields(header))
         {
             switch (name.ToUpperInvariant())
@@ -388,18 +387,17 @@ internal static class HttpProxyTunnel
                     proxyAuthenticate.Add(value);
                     break;
                 case "CONTENT-LENGTH" when readsContentLength:
-                    if (ContentLengthOf(value) is not { } length)
+                    if (!framing.TryAddContentLength(value))
                     {
                         return UnsupportedContentLengthReply(header, lineEnd);
                     }
 
-                    contentLength = length;
                     break;
                 case "CONNECTION" or "PROXY-CONNECTION":
                     reusable &= !HasToken(value, "close");
                     break;
                 case "TRANSFER-ENCODING":
-                    chunked |= HasToken(value, "chunked");
+                    framing.AddTransferEncoding(value, readsContentLength);
                     break;
             }
         }
@@ -407,9 +405,9 @@ internal static class HttpProxyTunnel
         return new HttpProxyTunnelReply(statusCode, null)
         {
             ProxyAuthenticate = proxyAuthenticate,
-            ContentLength = contentLength,
-            IsChunked = chunked,
-            LeavesConnectionReusable = reusable,
+            ContentLength = framing.ContentLength,
+            IsChunked = framing.IsChunked,
+            LeavesConnectionReusable = reusable & framing.EndsWithoutClosing,
             Head = header.ToArray(),
         };
     }
@@ -426,7 +424,7 @@ internal static class HttpProxyTunnel
     // The number a Content-Length value starts with, as curl's curlx_str_numblanks reads it - its
     // leading digits, the blanks before them already trimmed - or null when it starts with no
     // digit or overflows.
-    private static long? ContentLengthOf(string value)
+    internal static long? ContentLengthOf(string value)
     {
         var digits = value.Length - value.AsSpan().TrimStart("0123456789").Length;
         return long.TryParse(value.AsSpan(0, digits), NumberStyles.None, CultureInfo.InvariantCulture, out var length) ? length : null;
@@ -474,6 +472,7 @@ internal static class HttpProxyTunnel
         {
             for (var left = length; left > 0;)
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 var read = await connection.ReadAsync(buffer.AsMemory(0, (int)Math.Min(left, buffer.Length)), cancellationToken).ConfigureAwait(false);
                 if (read == 0)
                 {

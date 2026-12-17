@@ -47,6 +47,15 @@ public sealed class ManagedCurlVersionTests
     }
 
     [TestMethod]
+    [DataRow(true, false)]
+    [DataRow(false, false)]
+    [DataRow(false, true)]
+    public void For_AnyPlatform_ListsNoNtlmAsCurl824DroppedIt(bool isWindows, bool isMacOS)
+    {
+        CollectionAssert.DoesNotContain(ManagedCurlVersion.For(isWindows, isMacOS).Features.ToArray(), "NTLM");
+    }
+
+    [TestMethod]
     [DataRow("HTTPSRR")]
     public void For_Windows_DoesNotListWhatTheSchannelBuildDoesNot(string feature)
     {
@@ -60,6 +69,29 @@ public sealed class ManagedCurlVersionTests
     }
 
     [TestMethod]
+    public void For_Windows_ReportsTheLibraryVersionsOfTheSchannelBuild()
+    {
+        CurlVersionInfo info = ManagedCurlVersion.For(isWindows: true, isMacOS: false);
+
+        Assert.AreEqual("x86_64-w64-mingw32", info.Host);
+        Assert.AreEqual("1.4", info.LibzVersion);
+        Assert.AreEqual("1.2.1", info.BrotliVersion);
+        Assert.AreEqual("1.6.0", info.ZstdVersion);
+        Assert.AreEqual("libssh2/1.11.1", info.LibsshVersion);
+    }
+
+    [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public void For_LinuxOrMacOS_ReportsNoLibraryVersions(bool isMacOS)
+    {
+        CurlVersionInfo info = ManagedCurlVersion.For(isWindows: false, isMacOS);
+
+        Assert.IsEmpty(info.LibraryTokens);
+        Assert.IsNull(info.LibzVersion);
+    }
+
+    [TestMethod]
     public void For_TwoCalls_GiveTwoInstances()
     {
         Assert.AreNotSame(ManagedCurlVersion.For(true, false), ManagedCurlVersion.For(true, false));
@@ -69,7 +101,8 @@ public sealed class ManagedCurlVersionTests
     // tool's own ipfs and ipns to libcurl's protocols, and its Features: line is libcurl's features.
     private static void AssertMatchesCurlV(CurlVersionInfo info, IReadOnlyList<string> lines)
     {
-        StringAssert.StartsWith(lines[0], $"curl {info.Version} ({info.Host}) libcurl/{info.Version} {info.TlsBackend}");
+        string libraries = string.Concat(info.LibraryTokens.Select(token => " " + token));
+        Assert.AreEqual($"curl {info.Version} ({info.Host}) libcurl/{info.Version} {info.TlsBackend}{libraries}", lines[0]);
         string[] protocols = [.. info.Protocols, "ipfs", "ipns"];
         Array.Sort(protocols, StringComparer.Ordinal);
         Assert.AreEqual("Protocols: " + string.Join(' ', protocols), lines[2]);

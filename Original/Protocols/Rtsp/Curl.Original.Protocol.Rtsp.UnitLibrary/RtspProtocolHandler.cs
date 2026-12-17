@@ -347,11 +347,15 @@ public sealed class RtspProtocolHandler(
     /// </summary>
     /// <remarks>
     /// Ahead of both, as <c>lib/rtsp.c</c>'s <c>rtsp_setup_request</c> runs first, a <c>SETUP</c>
-    /// with no <c>Transport</c> is refused with 43 (BL-2751).
+    /// with no <c>Transport</c> is refused with 43 (BL-2751). Last, a request with a body while <c>CURLOPT_CRLF</c> is on
+    /// is refused with 25, as curl 8.24.0's <c>rtsp_do</c> does for a body longer than 0 bytes (BL-6846).
     /// </remarks>
+    /// <param name="options">The transfer's request options.</param>
+    /// <param name="context">The transfer.</param>
     /// <returns>The failure, or <see langword="null" /> when the request is not refused.</returns>
-    private TransferResult? RequestRefusal(HttpRequestOptions options, ITransferEvents events)
+    private TransferResult? RequestRefusal(HttpRequestOptions options, ITransferContext context)
     {
+        ITransferEvents events = context.Events;
         if (plan.LacksTransport(RtspRequestFormatter.NamesTransport(options)))
         {
             return Fail(events, CurlExitCode.BadFunctionArgument, RtspRequestPlan.SetupWithoutTransport);
@@ -362,8 +366,13 @@ public sealed class RtspProtocolHandler(
             return Fail(events, CurlExitCode.RtspCseqError, RtspRequestFormatter.CustomCSeqRefused);
         }
 
-        return RtspRequestFormatter.NamesSession(options)
-            ? Fail(events, CurlExitCode.BadFunctionArgument, RtspRequestFormatter.CustomSessionRefused)
+        if (RtspRequestFormatter.NamesSession(options))
+        {
+            return Fail(events, CurlExitCode.BadFunctionArgument, RtspRequestFormatter.CustomSessionRefused);
+        }
+
+        return context.ConvertLineEndings && plan.SentBody.Length > 0
+            ? Fail(events, CurlExitCode.UploadFailed, RtspRequestPlan.CrlfUploadRefused)
             : null;
     }
 
@@ -382,7 +391,7 @@ public sealed class RtspProtocolHandler(
     {
         HttpRequestOptions options = context.Http ?? new HttpRequestOptions();
         ITransferEvents events = context.Events;
-        if (RequestRefusal(options, events) is { } refused)
+        if (RequestRefusal(options, context) is { } refused)
         {
             return new(refused, null);
         }

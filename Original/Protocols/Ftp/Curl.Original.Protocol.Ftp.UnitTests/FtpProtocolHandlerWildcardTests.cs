@@ -56,7 +56,7 @@ public sealed class FtpProtocolHandlerWildcardTests
             Listed + Passive + TypeSet + Opened + Complete + Passive + Opened + Complete + Bye,
             [Listing, "abc", "wxyz"]);
 
-        Assert.AreEqual(ListedSent + "EPSV\r\nTYPE I\r\nRETR a.txt\r\nEPSV\r\nRETR c.txt\r\nQUIT\r\n", run.Sent);
+        Assert.AreEqual(ListedSent + "EPSV\r\nTYPE I\r\nRETR a.txt\r\nEPSV\r\nRETR c.txt\r\n", run.Sent);
         Assert.AreEqual("abcwxyz", run.OutputText);
         Assert.AreEqual(TransferResult.Success(4), run.Result);
         CollectionAssert.AreEqual(
@@ -90,7 +90,7 @@ public sealed class FtpProtocolHandlerWildcardTests
             Listed + Passive + TypeSet + Opened + Complete + Passive + Opened + Complete + Passive + Opened + Complete + Bye,
             [Listing, "abc", "xy", "wxyz"]);
 
-        Assert.AreEqual(ListedSent + "EPSV\r\nTYPE I\r\nRETR a.txt\r\nEPSV\r\nRETR b.txt\r\nEPSV\r\nRETR c.txt\r\nQUIT\r\n", run.Sent);
+        Assert.AreEqual(ListedSent + "EPSV\r\nTYPE I\r\nRETR a.txt\r\nEPSV\r\nRETR b.txt\r\nEPSV\r\nRETR c.txt\r\n", run.Sent);
         Assert.AreEqual("abcxywxyz", run.OutputText);
         Assert.AreEqual(TransferResult.Success(4), run.Result);
     }
@@ -102,19 +102,34 @@ public sealed class FtpProtocolHandlerWildcardTests
 
         WildcardRun run = await RunAsync(hooks, Listed + Bye, [Listing]);
 
-        Assert.AreEqual(ListedSent + "QUIT\r\n", run.Sent);
+        Assert.AreEqual(ListedSent, run.Sent);
         Assert.AreEqual(TransferResult.Failure(CurlExitCode.RemoteFileNotFound, "Remote file not found", Listing.Length), run.Result);
         CollectionAssert.AreEqual(MatchCalls, hooks.Calls);
     }
 
     [TestMethod]
-    public async Task ExecuteAsync_NoEntryMatches_EndsWithExit78AfterQuit()
+    public async Task ExecuteAsync_NoEntryMatches_EndsWithExit78()
     {
         WildcardRun run = await RunAsync(FtpDownloadEveryMatch.Instance, Listed + Bye, [Listing], "ftp://127.0.0.1:47380/d/*.zip");
 
-        Assert.AreEqual(ListedSent + "QUIT\r\n", run.Sent);
+        Assert.AreEqual(ListedSent, run.Sent);
         Assert.AreEqual(string.Empty, run.OutputText);
         Assert.AreEqual(TransferResult.Failure(CurlExitCode.RemoteFileNotFound, "Remote file not found", Listing.Length), run.Result);
+    }
+
+    [TestMethod]
+    public async Task ExecuteAsync_MoreThanHundredThousandMatches_EndsWithExit87AndTheEntryCapInfoLine()
+    {
+        StringBuilder listing = new();
+        for (int index = 0; index < 100001; index++)
+        {
+            listing.Append("-rw-r--r-- 1 u g 3 Jan 11 10:00 f").Append(index).Append(".txt\r\n");
+        }
+
+        WildcardRun run = await RunAsync(new RecordingWildcardHooks(), Listed + Bye, [listing.ToString()]);
+
+        Assert.AreEqual(CurlExitCode.FtpBadFileList, run.Result.ExitCode);
+        Assert.Contains("Reached maximum number of dir entries (100000)", run.Events.Info);
     }
 
     [TestMethod]
@@ -126,7 +141,7 @@ public sealed class FtpProtocolHandlerWildcardTests
             [Listing, "nine byte"],
             "ftp://127.0.0.1:47380/d/n*");
 
-        Assert.AreEqual(ListedSent + "EPSV\r\nTYPE I\r\nRETR notes.md\r\nQUIT\r\n", run.Sent);
+        Assert.AreEqual(ListedSent + "EPSV\r\nTYPE I\r\nRETR notes.md\r\n", run.Sent);
         Assert.AreEqual("nine byte", run.OutputText);
         Assert.AreEqual(TransferResult.Success(9), run.Result);
     }
@@ -154,13 +169,13 @@ public sealed class FtpProtocolHandlerWildcardTests
     }
 
     [TestMethod]
-    public async Task ExecuteAsync_MatchRefused_EndsWithExit78AfterQuitAndStillCallsTheEndHook()
+    public async Task ExecuteAsync_MatchRefused_EndsWithExit78AndStillCallsTheEndHook()
     {
         var hooks = new RecordingWildcardHooks();
 
         WildcardRun run = await RunAsync(hooks, Listed + Passive + TypeSet + "550 No such file\r\n" + Bye, [Listing, string.Empty]);
 
-        Assert.AreEqual(ListedSent + "EPSV\r\nTYPE I\r\nRETR a.txt\r\nQUIT\r\n", run.Sent);
+        Assert.AreEqual(ListedSent + "EPSV\r\nTYPE I\r\nRETR a.txt\r\n", run.Sent);
         Assert.AreEqual(CurlExitCode.RemoteFileNotFound, run.Result.ExitCode);
         CollectionAssert.AreEqual((string[])[.. MatchCalls, "begin sub.txt 4", "end", "begin a.txt 3", "end"], hooks.Calls);
     }
@@ -170,12 +185,12 @@ public sealed class FtpProtocolHandlerWildcardTests
     {
         WildcardRun run = await RunAsync(new RecordingWildcardHooks(), LoggedIn + "550 No such directory\r\n" + Bye, []);
 
-        Assert.AreEqual(LogInSent + "CWD d\r\nQUIT\r\n", run.Sent);
+        Assert.AreEqual(LogInSent + "CWD d\r\n", run.Sent);
         Assert.AreEqual(CurlExitCode.RemoteAccessDenied, run.Result.ExitCode);
     }
 
     [TestMethod]
-    public async Task ExecuteAsync_PostQuoteRefusedAfterTheListing_EndsWithExit21AfterQuit()
+    public async Task ExecuteAsync_PostQuoteRefusedAfterTheListing_EndsWithExit21()
     {
         WildcardRun run = await RunAsync(
             new RecordingWildcardHooks(),
@@ -183,7 +198,7 @@ public sealed class FtpProtocolHandlerWildcardTests
             [Listing],
             quotes: ["-BOGUS"]);
 
-        Assert.AreEqual(ListedSent + "BOGUS\r\nQUIT\r\n", run.Sent);
+        Assert.AreEqual(ListedSent + "BOGUS\r\n", run.Sent);
         Assert.AreEqual(CurlExitCode.QuoteError, run.Result.ExitCode);
     }
 
@@ -197,7 +212,7 @@ public sealed class FtpProtocolHandlerWildcardTests
             "ftp://127.0.0.1:47380/d/*.zip",
             method: FtpFileMethod.NoCwd);
 
-        Assert.AreEqual(ListedSent + "QUIT\r\n", run.Sent);
+        Assert.AreEqual(ListedSent, run.Sent);
     }
 
     [TestMethod]
@@ -207,7 +222,7 @@ public sealed class FtpProtocolHandlerWildcardTests
 
         WildcardRun run = await RunAsync(hooks, Listed + Bye, [Listing], "ftp://127.0.0.1:47380/d/");
 
-        Assert.AreEqual(ListedSent + "QUIT\r\n", run.Sent);
+        Assert.AreEqual(ListedSent, run.Sent);
         Assert.AreEqual(FtpAsciiOutput.Of(Listing), run.OutputText);
         Assert.IsEmpty(hooks.Calls);
     }
@@ -224,7 +239,7 @@ public sealed class FtpProtocolHandlerWildcardTests
             "ftp://127.0.0.1:47380/d/up.txt",
             upload: new MemoryStream(Encoding.Latin1.GetBytes("hi")));
 
-        Assert.AreEqual(LogInSent + "CWD d\r\nEPSV\r\nTYPE I\r\nSTOR up.txt\r\nQUIT\r\n", run.Sent);
+        Assert.AreEqual(LogInSent + "CWD d\r\nEPSV\r\nTYPE I\r\nSTOR up.txt\r\n", run.Sent);
         Assert.AreEqual(TransferResult.Success(2), run.Result);
         Assert.IsEmpty(hooks.Calls);
     }
@@ -255,7 +270,7 @@ public sealed class FtpProtocolHandlerWildcardTests
             [percentListing, "abc", "xy"],
             "ftp://127.0.0.1:47380/d/*");
 
-        Assert.AreEqual(ListedSent + "EPSV\r\nTYPE I\r\nRETR some%2etxt\r\nEPSV\r\nRETR a b.txt\r\nQUIT\r\n", run.Sent);
+        Assert.AreEqual(ListedSent + "EPSV\r\nTYPE I\r\nRETR some%2etxt\r\nEPSV\r\nRETR a b.txt\r\n", run.Sent);
         Assert.AreEqual("abcxy", run.OutputText);
         CollectionAssert.AreEqual((string[])["match some%2etxt", "match a b.txt", "begin some%2etxt 2", "end", "begin a b.txt 1", "end"], hooks.Calls);
     }

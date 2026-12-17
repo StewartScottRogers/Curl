@@ -47,7 +47,7 @@ public sealed partial class TcpConnector
         }
         catch (OperationCanceledException) when (IsEndedByConnectLimit(timeout, started, connectLimit))
         {
-            var message = $"Connection timed out after {TimedOutMilliseconds(started, connectLimit)} milliseconds";
+            var message = ConnectionTimeoutMessage(TimedOutMilliseconds(started, connectLimit), IsConnectLimitMaxTime);
             target.Events.ReportInfo(message);
             return DatagramOpenResult.Failed(CurlExitCode.OperationTimedOut, message);
         }

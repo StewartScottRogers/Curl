@@ -45,12 +45,6 @@ internal sealed class Http2Session : IHttpStreamSession, IConnectionSession
     internal static int StreamReceiveWindowSizeFor(long? receiveBytesPerSecond) =>
         receiveBytesPerSecond is { } rate ? (int)Math.Min(StreamReceiveWindowSize, rate / 2) : StreamReceiveWindowSize;
 
-    /// <summary>
-    /// How many times curl 8.18.0 sends the stream's WINDOW_UPDATE after HEADERS, each with
-    /// the same increment: twice (measured, BL-817 Notes).
-    /// </summary>
-    private const int StreamWindowUpdateCount = 2;
-
     /// <summary>The debug data of curl's closing GOAWAY: <c>shutdown</c> and its terminating NUL (measured, BL-817 Notes).</summary>
     private static readonly byte[] ShutdownDebugData = "shutdown\0"u8.ToArray();
 
@@ -128,10 +122,7 @@ internal sealed class Http2Session : IHttpStreamSession, IConnectionSession
     /// base64url with no padding, <c>AAMAAABkAAQAAQAAAAIAAAAA</c> as curl sends it (measured,
     /// BL-716 Notes).
     /// </summary>
-    internal static string UpgradeSettings { get; } = Convert.ToBase64String(Http2FrameFactory.CreateSettings(Http2Connection.ClientSettings).Payload.Span)
-        .TrimEnd('=')
-        .Replace('+', '-')
-        .Replace('/', '_');
+    internal static string UpgradeSettings { get; } = System.Buffers.Text.Base64Url.EncodeToString(Http2FrameFactory.CreateSettings(Http2Connection.ClientSettings).Payload.Span);
 
     /// <summary>Gets the connection the session runs on.</summary>
     internal IConnection Connection { get; }
@@ -329,7 +320,7 @@ internal sealed class Http2Session : IHttpStreamSession, IConnectionSession
             isPrefaceSent = true;
             isUpgradeSettingsDue = true;
             int streamId = Register(Frames.OpenUpgradedStream(), receiver);
-            await SendStreamWindowUpdatesAsync(streamId, receiver.ReceiveBytesPerSecond, cancellationToken).ConfigureAwait(false);
+            await SendStreamWindowUpdateAsync(streamId, receiver.ReceiveBytesPerSecond, cancellationToken).ConfigureAwait(false);
             isUpgradedStreamOpened = true;
             return streamId;
         }
@@ -340,7 +331,7 @@ internal sealed class Http2Session : IHttpStreamSession, IConnectionSession
     }
 
     /// <summary>
-    /// Sends curl's WINDOW_UPDATEs for a new stream. The increment is what takes the stream's
+    /// Sends curl's WINDOW_UPDATE for a new stream: one frame, as curl 8.24.0 (it sent the same increment twice up to 8.23.0; BL-6816, BL-6811 [416]). The increment is what takes the stream's
     /// window to <see cref="StreamReceiveWindowSize" /> from the initial size in force: the
     /// default 65535 until the peer acknowledges this client's SETTINGS, 65536 after, as
     /// nghttp2 counts it - 10420225 on the first stream of a prior-knowledge connection,
@@ -349,13 +340,13 @@ internal sealed class Http2Session : IHttpStreamSession, IConnectionSession
     /// <param name="streamId">The stream whose window grows.</param>
     /// <param name="receiveBytesPerSecond">The transfer's <c>--limit-rate</c>, or <see langword="null" /> for none.</param>
     /// <param name="cancellationToken">Cancels the writes.</param>
-    /// <returns>A task that completes when both frames are written.</returns>
+    /// <returns>A task that completes when the frame is written.</returns>
     internal async ValueTask GrowStreamReceiveWindowAsync(int streamId, long? receiveBytesPerSecond, CancellationToken cancellationToken)
     {
         await frameLock.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            await SendStreamWindowUpdatesAsync(streamId, receiveBytesPerSecond, cancellationToken).ConfigureAwait(false);
+            await SendStreamWindowUpdateAsync(streamId, receiveBytesPerSecond, cancellationToken).ConfigureAwait(false);
         }
         finally
         {
@@ -363,11 +354,11 @@ internal sealed class Http2Session : IHttpStreamSession, IConnectionSession
         }
     }
 
-    private async ValueTask SendStreamWindowUpdatesAsync(int streamId, long? receiveBytesPerSecond, CancellationToken cancellationToken)
+    private async ValueTask SendStreamWindowUpdateAsync(int streamId, long? receiveBytesPerSecond, CancellationToken cancellationToken)
     {
         int initialWindowSize = Frames.IsClientSettingsAcknowledged || isUpgradedStreamOpened ? Http2Connection.ClientInitialWindowSize : Http2Settings.DefaultInitialWindowSize;
         int increment = StreamReceiveWindowSizeFor(receiveBytesPerSecond) - initialWindowSize;
-        for (int sent = 0; sent < StreamWindowUpdateCount && increment > 0; sent++)
+        if (increment > 0)
         {
             await Frames.IncreaseStreamReceiveWindowAsync(streamId, increment, cancellationToken).ConfigureAwait(false);
         }

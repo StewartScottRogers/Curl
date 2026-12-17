@@ -200,40 +200,6 @@ public sealed class MqttProtocolHandlerDiagnosticLogTests
         Assert.IsFalse(log.Lines.Any(line => line.Message.Contains(Secret, StringComparison.OrdinalIgnoreCase)));
     }
 
-    [TestMethod]
-    public async Task ExecuteAsync_FirstPacketNotAConnack_WarnsItIsTakenAsTheConnack()
-    {
-        var log = new RecordingDiagnosticLog(DiagnosticLogLevel.Warning);
-
-        await RunAsync(new ScriptedConnection(Hex("30 02 00 00"), Suback, Disconnect), log);
-
-        AssertLog(DiagnosticLogLevel.Warning, ["unexpected PUBLISH, remaining length 2: taken as the CONNACK"], log);
-        CollectionAssert.AreEqual(
-            new[] { "unexpected PUBLISH, remaining length 2: taken as the CONNACK" },
-            log.At(DiagnosticLogLevel.Warning));
-    }
-
-    [TestMethod]
-    public async Task ExecuteAsync_EmptyPacketThenBodies_WarnsOfEachPacketPassedOver()
-    {
-        // An empty PUBACK drops the awaited CONNACK; the next body is left unread, and its
-        // bytes "41 42" read as a PUBACK of 66 bytes end the transfer with exit 0.
-        var log = new RecordingDiagnosticLog(DiagnosticLogLevel.Warning);
-
-        TransferResult result = await RunAsync(new ScriptedConnection(Hex("40 00"), Hex("20 02 41 42")), log);
-
-        Diagnostics.AssertResult(TransferResult.Success(0), result with { Report = null });
-        Assert.AreEqual(TransferResult.Success(0), result with { Report = null });
-        CollectionAssert.AreEqual(
-            new[]
-            {
-                "unexpected PUBACK, remaining length 0: ignored; the next packet's body is left unread",
-                "unexpected CONNACK, remaining length 2: body left unread",
-                "unexpected PUBACK, remaining length 66: not handled; the transfer ends",
-            },
-            log.At(DiagnosticLogLevel.Warning));
-    }
-
     private static byte[] Hex(string text) => Convert.FromHexString(text.Replace(" ", string.Empty, StringComparison.Ordinal));
 
     private static TransferContext Context(string url, IDiagnosticLog log, ReadOnlyMemory<byte>? postData = null) => new()

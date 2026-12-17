@@ -131,30 +131,16 @@ internal sealed class EndPointReportingProtocolHandler(IProtocolHandler handler,
         long completed = context.TimeProvider.GetTimestamp();
         if (!ReportsPhases(context))
         {
-            return report with { Timings = UnphasedTimingsOf(context, result.ExitCode, started, completed), UploadSize = uploadSize };
+            return report with { Timings = UnphasedTimingsOf(started, completed), UploadSize = uploadSize };
         }
 
         TransferTimings timings = PhaseTimingsOf(context, started, result.IsSuccess, completed);
         return report with { Timings = timings, UploadSize = uploadSize, LocalEndPoint = report.LocalEndPoint ?? recorder.DatagramLocalEndPoint };
     }
 
-    // The timings of a transfer that reports no phases. One of curl's own whose connect failed stamps pretransfer, posttransfer and starttransfer at the end (measured, BL-6097); one whose TLS handshake failed keeps that connect's timings (measured, BL-6100).
-    private TransferTimings UnphasedTimingsOf(ITransferContext context, CurlExitCode exitCode, long started, long completed)
-    {
-        long? atEnd = IsFailedConnectOfCurlsOwnScheme(context, exitCode) ? completed : null;
-        return new TransferTimings(started, recorder.FirstConnectTimings ?? recorder.FailedHandshakeTimings, atEnd, atEnd, atEnd, completed);
-    }
-
-    // A connect that failed opened no connection and no UDP channel. HTTP times itself, and an extension's scheme keeps ADR-1478's phases.
-    private bool IsFailedConnectOfCurlsOwnScheme(ITransferContext context, CurlExitCode exitCode) =>
-        IsConnectFailure(exitCode) && !OpenedAnything() && !CountsItsConnections(context) && !IsExtendedScheme(context.Url);
-
-    // A resolve failure, a refusal or a timeout by its exit code, or a TLS handshake failure the recorder saw (exit 35 or 60).
-    private bool IsConnectFailure(CurlExitCode exitCode) =>
-        IsConnectFailureExitCode(exitCode) || recorder.FailedHandshakeTimings is not null;
-
-    private static bool IsConnectFailureExitCode(CurlExitCode exitCode) =>
-        exitCode is CurlExitCode.CouldntResolveProxy or CurlExitCode.CouldntResolveHost or CurlExitCode.CouldntConnect or CurlExitCode.OperationTimedOut;
+    // The timings of a transfer that reports no phases. A transfer that failed before its request phase, a failed connect or TLS handshake, leaves pretransfer, posttransfer and starttransfer unstamped, as curl 8.24.0 does (lib/multi.c mstate_enter_completed, ADR-1651); one whose TLS handshake failed keeps that connect's timings (measured, BL-6100).
+    private TransferTimings UnphasedTimingsOf(long started, long completed) =>
+        new(started, recorder.FirstConnectTimings ?? recorder.FailedHandshakeTimings, null, null, null, completed);
 
     // curl's own schemes report posttransfer equal to pretransfer (measured, BL-6101) and stamp starttransfer at the end of a success (BL-515); dict, ws and wss are ready once the first connection is set up (measured, BL-6101), the others at the end (BL-515). An extension's are ready once the first connection is set up and receive their first byte at the first body write, the end standing in for either that did not happen on a success, and for the setup on any (ADR-1478).
     private TransferTimings PhaseTimingsOf(ITransferContext context, long started, bool succeeded, long completed)

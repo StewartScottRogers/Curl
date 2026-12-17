@@ -249,7 +249,7 @@ public sealed class ManagedCurlEngine : ICurlEngine
 
     /// <summary>
     /// Closes every connection the engine's transfers kept open (<c>curl_global_cleanup</c>): those of each library easy
-    /// handle's and multi handle's own pool, an FTP control connection with <c>QUIT</c>, then the engine-wide pool's
+    /// handle's and multi handle's own pool, then the engine-wide pool's
     /// (ADR-0789), with each pool's kept <c>--doh-url</c> connections (ADR-1458).
     /// </summary>
     /// <returns>A task that completes once they are closed.</returns>

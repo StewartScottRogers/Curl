@@ -116,7 +116,7 @@ public sealed class IpfsGatewayRewriter(
 
         failure = null;
         gatewayUrl = gateway.Scheme + "://" + UserInformation(url) + gateway.Host
-            + ":" + gateway.Port.ToString(CultureInfo.InvariantCulture) + path
+            + WrittenPort(gateway) + path
             + Suffix('?', url.Query) + Suffix('#', url.Fragment);
         return true;
     }
@@ -165,6 +165,13 @@ public sealed class IpfsGatewayRewriter(
         gateway = null;
         return false;
     }
+
+    /// <summary>
+    /// The gateway's port, with its colon, only when the gateway URL wrote one, as curl 8.24.0 keeps it,
+    /// so that a later scheme change (an HSTS upgrade) gets the new scheme's default port.
+    /// </summary>
+    private static string WrittenPort(CurlUrl gateway) =>
+        gateway.PortWasWritten ? ":" + gateway.Port.ToString(CultureInfo.InvariantCulture) : string.Empty;
 
     private static bool IsUsableGateway(CurlUrl gateway) =>
         string.IsNullOrEmpty(gateway.Query)

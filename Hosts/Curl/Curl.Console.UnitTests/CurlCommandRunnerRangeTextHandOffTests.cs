@@ -15,7 +15,8 @@ namespace Curl.Console;
 /// a 12-byte file: <c>-sv -r 5-2 file://...</c> writes only <c>* shutting down connection #0</c>
 /// and exits 33; with the meter, the meter comes first and <c>curl: (33) Requested range was not
 /// delivered by the server</c> last; <c>-I</c> exits 0; a missing file exits 37 with no
-/// <c>shutting down</c> line; FTP exits 0 after <c>EPSV</c>; <c>dict://</c> connects and exits 7.
+/// <c>shutting down</c> line; FTP exits 33 after <c>EPSV</c> (curl 8.24.0, upstream b5ca96a441;
+/// 8.21.0 exited 0; BL-6771, BL-6792); <c>dict://</c> connects and exits 7.
 /// The transfers run through the production handler set over fake connectors.
 /// </summary>
 [TestClass]
@@ -100,7 +101,7 @@ public sealed partial class CurlCommandRunnerRangeTextHandOffTests
     }
 
     [TestMethod]
-    public async Task RunAsync_FtpRangeThatNamesNoRange_EndsAfterEpsvWithExit0()
+    public async Task RunAsync_FtpRangeThatNamesNoRange_EndsAfterEpsvWithExit33()
     {
         ScriptedConnector connector = new(
         [
@@ -116,12 +117,10 @@ public sealed partial class CurlCommandRunnerRangeTextHandOffTests
 
         string written = Encoding.ASCII.GetString(connector.Written);
         Diagnostics.Act("commands sent", Lf(written));
-        Diagnostics.Assert("exit code", 0, exitCode);
-        Diagnostics.Assert("stderr contains curl: (33)", false, StandardErrorText.Contains("curl: (33)", StringComparison.Ordinal));
+        Diagnostics.Assert("exit code", 33, exitCode);
         Diagnostics.Assert("EPSV sent", true, written.Contains("EPSV\r\n", StringComparison.Ordinal));
         Diagnostics.Assert("RETR sent", false, written.Contains("RETR", StringComparison.Ordinal));
-        Assert.AreEqual(0, exitCode, StandardErrorText);
-        Assert.DoesNotContain("curl: (33)", StandardErrorText);
+        Assert.AreEqual(33, exitCode, StandardErrorText);
         StringAssert.Contains(Encoding.ASCII.GetString(connector.Written), "EPSV\r\n");
         Assert.DoesNotContain("RETR", Encoding.ASCII.GetString(connector.Written));
     }

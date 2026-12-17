@@ -75,5 +75,6 @@ internal static class ExtensionDescriptionCatalogue
         Curl.Extension.Masque.MasqueExtension.Description,
         Curl.Extension.CompressionDictionary.CompressionDictionaryExtension.Description,
         Curl.Extension.ObliviousHttp.ObliviousHttpExtension.Description,
+        Curl.Extension.Ntlm.NtlmExtension.Description,
     ];
 }

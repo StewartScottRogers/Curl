@@ -102,6 +102,12 @@ internal static class HttpTransferMessages
     internal const string CarriageReturnInHeader = "Carriage return found in header";
 
     /// <summary>
+    /// The exit 8 message for a head line after the status line that starts with a carriage
+    /// return but is not exactly a carriage return and line feed (curl 8.24.0, <c>http_rw_hd</c>).
+    /// </summary>
+    internal const string InvalidHeaderTermination = "Invalid header termination";
+
+    /// <summary>
     /// The exit 8 message for a Content-Length header that is not a list of equal decimal
     /// numbers, or that disagrees with another Content-Length header.
     /// </summary>
@@ -627,6 +633,18 @@ internal static class HttpTransferMessages
     /// </summary>
     internal const string BadContentEncoding = "Unrecognized or bad HTTP Content or Transfer-Encoding";
 
+    /// <summary>The exit 61 message for a gzip body that ends before its stream does (curl 8.24.0, BL-6838).</summary>
+    internal const string GzipStreamEndedBeforeCompletion = "Gzip stream ended before completion";
+
+    /// <summary>The exit 61 message for a deflate body that ends before its stream does (curl 8.24.0, BL-6838).</summary>
+    internal const string DeflateStreamEndedBeforeCompletion = "Deflate stream ended before completion";
+
+    /// <summary>The exit 61 message for a Brotli body that ends before its stream does (curl 8.24.0, BL-6838).</summary>
+    internal const string BrotliStreamEndedBeforeCompletion = "Brotli stream ended before completion";
+
+    /// <summary>The exit 61 message for a Zstandard body that ends before its frame does (curl 8.24.0, BL-6838).</summary>
+    internal const string ZstdStreamEndedBeforeCompletion = "Zstd stream ended before completion";
+
     /// <summary>
     /// The exit 23 message for a <c>--compressed</c> body with bytes after the end of its
     /// gzip, zlib or Brotli stream (measured, BL-281 Notes).
@@ -813,6 +831,15 @@ internal static class HttpTransferMessages
     /// <returns>The message, such as <c>Connection timed out after 1015 milliseconds</c>.</returns>
     internal static string ConnectionTimedOut(long elapsedMilliseconds) =>
         string.Create(CultureInfo.InvariantCulture, $"Connection timed out after {elapsedMilliseconds} milliseconds");
+
+    /// <summary>
+    /// Formats the exit 28 message for a connect that <c>--connect-timeout</c> ended, as curl 8.24.0 prints it
+    /// (<c>lib/cf-ip-happy.c</c>, BL-6808): not <see cref="ConnectionTimedOut" />, which is what <c>-m</c> ending a connect prints.
+    /// </summary>
+    /// <param name="elapsedMilliseconds">Milliseconds since this request started.</param>
+    /// <returns>The message, such as <c>Connection timeout after 1020 ms</c>.</returns>
+    internal static string ConnectionTimeout(long elapsedMilliseconds) =>
+        string.Create(CultureInfo.InvariantCulture, $"Connection timeout after {elapsedMilliseconds} ms");
 
     /// <summary>
     /// Formats the exit 28 message for a name resolve that a time limit ended (measured, BL-6074).

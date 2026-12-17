@@ -107,6 +107,22 @@
   </Target>
 
   <!--
+    A project's CLAUDE.md loads into every Claude session and dark factory lane that works in the
+    project, and is paid for again on every turn. It holds rules only, at most 8,192 characters
+    (carriage returns not counted, so Windows and Linux checkouts agree); what the code does goes
+    in Internals.md beside it.
+  -->
+  <Target Name="VerifyProjectClaudeMdSize" BeforeTargets="Build" Condition="Exists('$(MSBuildProjectDirectory)/CLAUDE.md')">
+    <PropertyGroup>
+      <_ProjectClaudeMdText>$([System.IO.File]::ReadAllText('$(MSBuildProjectDirectory)/CLAUDE.md').Replace("%0D", ""))</_ProjectClaudeMdText>
+      <_ProjectClaudeMdLength>$(_ProjectClaudeMdText.Length)</_ProjectClaudeMdLength>
+    </PropertyGroup>
+    <Error Condition="$(_ProjectClaudeMdLength) &gt; 8192"
+           File="$(MSBuildProjectDirectory)/CLAUDE.md"
+           Text="$(MSBuildProjectName)/CLAUDE.md is $(_ProjectClaudeMdLength) characters; the limit is 8192. Keep rules there and move description to Internals.md beside it." />
+  </Target>
+
+  <!--
     Integration tests live only in Curl.<Area>.IntegrationTests projects (ADR-0421, BL-1603):
     a *.UnitTests project's own source carries no [TestCategory("Integration")] attribute,
     and every test in an *.IntegrationTests project carries one, so the fast run

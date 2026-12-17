@@ -30,7 +30,7 @@ public sealed class FtpProtocolHandlerActivePortInUseTests
 
         (TransferResult result, string sent) = await RunAsync("127.0.0.1:39621", LoggedIn + "500 Illegal EPRT command\r\n221 Bye\r\n", listener);
 
-        Assert.AreEqual(LogInSent + "EPRT |1|127.0.0.1|39621|\r\nQUIT\r\n", sent);
+        Assert.AreEqual(LogInSent + "EPRT |1|127.0.0.1|39621|\r\n", sent);
         Assert.AreEqual(CurlExitCode.FtpPortFailed, result.ExitCode);
         Assert.AreEqual("bind() failed, ran out of ports", result.ErrorMessage);
         Assert.AreEqual(2, listener.Targets.Count);
@@ -44,7 +44,7 @@ public sealed class FtpProtocolHandlerActivePortInUseTests
 
         (TransferResult result, string sent) = await RunAsync("127.0.0.1:39622-39625", LoggedIn + "500 Illegal EPRT command\r\n500 Illegal PORT command\r\n221 Bye\r\n", listener);
 
-        Assert.AreEqual(LogInSent + "EPRT |1|127.0.0.1|39622|\r\nPORT 127,0,0,1,154,199\r\nQUIT\r\n", sent);
+        Assert.AreEqual(LogInSent + "EPRT |1|127.0.0.1|39622|\r\nPORT 127,0,0,1,154,199\r\n", sent);
         Assert.AreEqual(CurlExitCode.FtpPortFailed, result.ExitCode);
         Assert.AreEqual("Failed to do PORT", result.ErrorMessage);
         Assert.IsTrue(listener.Bound[0].IsDisposed);

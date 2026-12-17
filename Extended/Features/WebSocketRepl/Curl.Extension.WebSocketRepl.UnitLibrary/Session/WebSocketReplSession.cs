@@ -1,4 +1,5 @@
 using System.Buffers;
+using System.Buffers.Binary;
 using System.Text.Unicode;
 using Curl.Protocol.Abstractions;
 using Curl.WebSocket;
@@ -235,7 +236,7 @@ public sealed class WebSocketReplSession(IConnection connection, IWebSocketRando
 
     private static bool IsStatusCodeAllowedOnTheWire(ReadOnlySpan<byte> payload)
     {
-        int code = (payload[0] << 8) | payload[1];
+        int code = BinaryPrimitives.ReadUInt16BigEndian(payload);
         return AllowedStatusCodeRanges.Any(range => code >= range.First && code <= range.Last);
     }
 

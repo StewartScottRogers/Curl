@@ -894,8 +894,8 @@ public sealed partial class HttpProtocolHandlerTests
         WriteResult(result);
         Diagnostics.Assert("exit code", CurlExitCode.OperationTimedOut, result.ExitCode);
         Assert.AreEqual(CurlExitCode.OperationTimedOut, result.ExitCode);
-        Diagnostics.Assert("error text", "Connection timed out after 1000 milliseconds", result.ErrorMessage);
-        Assert.AreEqual("Connection timed out after 1000 milliseconds", result.ErrorMessage);
+        Diagnostics.Assert("error text", "Connection timeout after 1000 ms", result.ErrorMessage);
+        Assert.AreEqual("Connection timeout after 1000 ms", result.ErrorMessage);
     }
 
     private static QueueConnector QuicConnector(params FakeMultiplexedConnection[] quicConnections)

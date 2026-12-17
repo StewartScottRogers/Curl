@@ -112,7 +112,7 @@ public static partial class CommandLineOptionTable
         CommandLineOption.Value("user", 'u', AcceptingEmpty((options, user) => options.SetCredentials(user))),
         CommandLineOption.NegatableFlag("basic", null, (options, on) => options.WantAuthScheme(HttpAuthSchemes.Basic, on)),
         CommandLineOption.NegatableFlag("digest", null, (options, on) => options.WantAuthScheme(HttpAuthSchemes.Digest, on)),
-        CommandLineOption.NegatableFlag("ntlm", null, (options, on) => options.WantAuthScheme(HttpAuthSchemes.Ntlm, on)),
+        CommandLineOption.NegatableFlag("ntlm", null, (options, on) => options.WantAuthScheme(HttpAuthSchemes.Ntlm, on)).RefusedWithoutNtlm(alsoWhenTurnedOff: false),
         CommandLineOption.NegatableFlag("negotiate", null, (options, on) => options.WantAuthScheme(HttpAuthSchemes.Negotiate, on)),
         CommandLineOption.Flag("anyauth", null, options => options.WantEveryAuthScheme()),
         CommandLineOption.Value("delegation", null, AcceptingEmpty(SetGssApiDelegation)),
@@ -143,7 +143,7 @@ public static partial class CommandLineOptionTable
         CommandLineOption.Value("proxy-user", 'U', AcceptingEmpty((options, user) => options.SetProxyCredentials(user))),
         CommandLineOption.NegatableFlag("proxy-basic", null, (options, on) => options.WantProxyAuthScheme(HttpAuthSchemes.Basic, on)),
         CommandLineOption.NegatableFlag("proxy-digest", null, (options, on) => options.WantProxyAuthScheme(HttpAuthSchemes.Digest, on)),
-        CommandLineOption.NegatableFlag("proxy-ntlm", null, (options, on) => options.WantProxyAuthScheme(HttpAuthSchemes.Ntlm, on)),
+        CommandLineOption.NegatableFlag("proxy-ntlm", null, (options, on) => options.WantProxyAuthScheme(HttpAuthSchemes.Ntlm, on)).RefusedWithoutNtlm(alsoWhenTurnedOff: true),
         CommandLineOption.NegatableFlag("proxy-negotiate", null, (options, on) => options.WantProxyAuthScheme(HttpAuthSchemes.Negotiate, on)),
         CommandLineOption.NegatableFlag("proxy-anyauth", null, (options, on) => options.WantEveryProxyAuthScheme(on)),
         CommandLineOption.Text("proxy-service-name", null, (options, service) => options.ProxyServiceName = service),
@@ -963,8 +963,8 @@ public static partial class CommandLineOptionTable
     /// Encodes a <c>--data-urlencode</c> or <c>--url-query</c> value as curl 8.21.0 does. The value
     /// splits at its first <c>=</c>, or, when it holds none, at its first <c>@</c>. With neither, the
     /// whole value is the content. With <c>=</c>, the text after it is the content. With <c>@</c>, the
-    /// content is the bytes of the file named after it (standard input for <c>-</c>), and an empty
-    /// file makes the whole piece empty. The content is escaped by <see cref="UrlEncodedContent.Escape"/>
+    /// content is the bytes of the file named after it (standard input for <c>-</c>); an empty
+    /// file leaves the name and its <c>=</c> alone, as curl 8.24.0 does. The content is escaped by <see cref="UrlEncodedContent.Escape"/>
     /// and, when the text before the split is not empty, follows that text, unencoded, and a <c>=</c>.
     /// A file that cannot be read is refused with <see cref="CommandLineRefusal.DataFileUnreadable"/>.
     /// </summary>
@@ -989,8 +989,15 @@ public static partial class CommandLineOptionTable
             return null;
         }
 
-        CommandLineRefusal? refusal = ReadAtFile(options, value[(split + 1)..], spelledOption, dataFileReader, false, false, out byte[] contents);
-        encoded = contents.Length == 0 ? string.Empty : NameAndEscapedContent(name, contents);
+        string file = value[(split + 1)..];
+        if (file != "-" && dataFileReader.IsLongerThanIntMaxValue(file))
+        {
+            encoded = string.Empty;
+            return CommandLineRefusal.TooMuchDataToUrlEncode(spelledOption, options.ErrorsHidden);
+        }
+
+        CommandLineRefusal? refusal = ReadAtFile(options, file, spelledOption, dataFileReader, false, false, out byte[] contents);
+        encoded = NameAndEscapedContent(name, contents);
         return refusal;
     }
 
@@ -1280,8 +1287,8 @@ public static partial class CommandLineOptionTable
     /// any value but <c>default</c>, <c>1.0</c>, <c>1.1</c>, <c>1.2</c> and <c>1.3</c>, matched exactly and
     /// case-sensitively as curl 8.21.0 does (<c>1.4</c>, <c>abc</c>, <c>DEFAULT</c>, <c>1</c>, <c>1.2 </c> and an
     /// empty value are refused; measured 2026-09-28). A ceiling below the minimum already read is refused with
-    /// <see cref="CommandLineRefusal.MaximumTlsVersionBelowMinimum"/>, and so is <c>default</c> after any minimum,
-    /// as curl 8.21.0 counts <c>default</c> as lower than every version there (BL-502 Notes).
+    /// <see cref="CommandLineRefusal.MaximumTlsVersionBelowMinimum"/>. <c>default</c> sets no ceiling, so it is never
+    /// below a minimum: curl 8.24.0 compares only a ceiling that is set (BL-6844; curl 8.21.0 refused it).
     /// </summary>
     private static CommandLineRefusal? SetMaximumTlsVersion(CommandLineOptions options, string value, string spelledOption, Func<string, bool> pathExists, IDataFileReader dataFileReader)
     {
@@ -1290,7 +1297,7 @@ public static partial class CommandLineOptionTable
             return CommandLineRefusal.BadlyUsedHere(spelledOption);
         }
 
-        if (options.MinimumTlsVersion is { } minimum && (maximum ?? SslProtocols.None) < minimum)
+        if (options.MinimumTlsVersion is { } minimum && maximum is { } ceiling && ceiling < minimum)
         {
             return CommandLineRefusal.MaximumTlsVersionBelowMinimum(spelledOption, options.ErrorsHidden);
         }

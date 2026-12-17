@@ -53,6 +53,9 @@ internal static class ImapSessionMessages
     /// <summary>A <c>+</c> continuation arrived while no command wanted one (exit 8).</summary>
     internal const string UnexpectedContinuation = "Unexpected continuation response";
 
+    /// <summary>A <c>FETCH</c> response held a second literal, which only the first can be downloaded of (exit 8, curl 8.24.0).</summary>
+    internal const string MultipleLiterals = "Multiple literals in FETCH response, only the first can be downloaded";
+
     /// <summary>A response line held a NUL byte (exit 8).</summary>
     internal const string NulByteInLine = "NUL byte in server response line";
 

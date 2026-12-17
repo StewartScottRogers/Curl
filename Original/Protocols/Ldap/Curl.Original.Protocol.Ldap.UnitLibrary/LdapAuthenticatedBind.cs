@@ -7,12 +7,12 @@ using Curl.Protocol.Abstractions;
 namespace Curl.Original.Protocol.Ldap;
 
 /// <summary>
-/// Binds with <c>-u</c>'s credentials for <c>--ntlm</c>, <c>--negotiate</c> and <c>--digest</c> as
-/// curl's WinLDAP build does (ADR-1246): the Sicily NTLM bind (tag <c>0x8a</c>) for <c>--ntlm</c>, or the SASL bind (tag <c>0xa3</c>): DIGEST-MD5, or for <c>--negotiate</c> GSS-SPNEGO, DIGEST-MD5, GSSAPI or the Sicily bind, whichever the rootDSE read offers first (BL-5314, BL-6392), never a simple bind, so the password never crosses
+/// Binds with <c>-u</c>'s credentials for <c>--negotiate</c> and <c>--digest</c> as
+/// curl's WinLDAP build does (ADR-1246; curl 8.24.0 has no <c>--ntlm</c> bind): the SASL bind (tag <c>0xa3</c>): DIGEST-MD5, or for <c>--negotiate</c> GSS-SPNEGO, DIGEST-MD5, GSSAPI or the Sicily bind, whichever the rootDSE read offers first (BL-5314, BL-6392), never a simple bind, so the password never crosses
 /// the wire in clear.
 /// </summary>
 /// <remarks>
-/// The NTLM bind sends the negotiate message, answers the challenge in the reply with an NTLM
+/// The Sicily NTLM bind, which a negotiated bind falls back to when the server offers no SASL mechanism (WinLDAP's own fallback, not a curl choice), sends the negotiate message, answers the challenge in the reply with an NTLM
 /// response built from the <c>-u</c> credentials (tag <c>0x8b</c>), and fails with <c>Local Error</c>
 /// when the reply carries no decodable challenge; a server that refuses either step fails with
 /// its own result code. When the challenge grants sealing, the bind exchanges a session key and
@@ -32,7 +32,7 @@ internal static class LdapAuthenticatedBind
     private const int SicilyResponseChoice = 11;
 
     /// <summary>Binds as <paramref name="kind" /> says.</summary>
-    /// <param name="kind">One of <see cref="LdapBindKind.Ntlm" />, <see cref="LdapBindKind.Negotiate" /> or <see cref="LdapBindKind.Digest" />.</param>
+    /// <param name="kind">One of <see cref="LdapBindKind.Negotiate" /> or <see cref="LdapBindKind.Digest" />.</param>
     /// <param name="exchange">The session to bind on.</param>
     /// <param name="credentials">The <c>-u</c> credentials.</param>
     /// <param name="host">The URL's host, for the digest-uri <c>ldap/host</c>.</param>
@@ -43,27 +43,23 @@ internal static class LdapAuthenticatedBind
     public static async ValueTask<TransferResult?> BindAsync(LdapBindKind kind, LdapExchange exchange, NetworkCredential credentials, string host, bool overTls, ILdapLogonTokenSource tokenSource, CancellationToken cancellationToken)
     {
         LdapBindReply reply = await ChosenBindAsync(kind, exchange, credentials, host, overTls, tokenSource, cancellationToken).ConfigureAwait(false);
-        return reply.Status != LdapBindReplyStatus.Answered ? LdapBind.WinLdapBindFailed(LostBindResultCode(kind, reply))
+        return reply.Status != LdapBindReplyStatus.Answered ? LdapBind.WinLdapBindFailed(LostBindResultCode(reply))
             : reply.IsSuccess ? null
             : await LdapBind.UnbindAndFailAsync(exchange, LdapBind.WinLdapBindFailed(reply.ResultCode), cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>
-    /// WinLDAP's result code for a bind the server did not answer: the one the reply carries when it has one; otherwise <c>Unavailable</c> when a server closed on the Sicily NTLM
-    /// bind, which Samba AD does because it knows no such authentication choice (STD-256, measured against
-    /// <c>nowsci/samba-domain</c>); <c>Timeout</c> for any other lost bind.
+    /// WinLDAP's result code for a bind the server did not answer: the one the reply carries when it has one; otherwise <c>Timeout</c>.
     /// </summary>
-    private static int LostBindResultCode(LdapBindKind kind, LdapBindReply reply) =>
-        reply.ResultCode != 0 ? reply.ResultCode
-        : kind == LdapBindKind.Ntlm && reply.Status == LdapBindReplyStatus.Closed ? WinLdapResultText.Unavailable : WinLdapResultText.Timeout;
+    private static int LostBindResultCode(LdapBindReply reply) =>
+        reply.ResultCode != 0 ? reply.ResultCode : WinLdapResultText.Timeout;
 
-    /// <summary>Makes the bind <paramref name="kind" /> names: DIGEST-MD5, negotiated or Sicily NTLM.</summary>
+    /// <summary>Makes the bind <paramref name="kind" /> names: DIGEST-MD5 or negotiated.</summary>
     private static ValueTask<LdapBindReply> ChosenBindAsync(LdapBindKind kind, LdapExchange exchange, NetworkCredential credentials, string host, bool overTls, ILdapLogonTokenSource tokenSource, CancellationToken cancellationToken) =>
         kind switch
         {
             LdapBindKind.Digest => DigestWithRetryAsync(exchange, credentials, host, overTls, cancellationToken),
-            LdapBindKind.Negotiate => NegotiateWithRetryAsync(exchange, credentials, host, overTls, tokenSource, cancellationToken),
-            _ => NtlmAsync(exchange, credentials, cancellationToken),
+            _ => NegotiateWithRetryAsync(exchange, credentials, host, overTls, tokenSource, cancellationToken),
         };
 
     /// <summary>

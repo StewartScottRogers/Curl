@@ -295,6 +295,46 @@ public sealed class FtpFileListParserTests
     }
 
     [TestMethod]
+    public void Read_HundredThousandAndOneSelectedEntries_KeepsTheFirstHundredThousandAndFailsWithBadFileList()
+    {
+        FtpFileListParser parser = Parse(ManyEntries(100001));
+
+        Assert.AreEqual(CurlExitCode.FtpBadFileList, parser.Failure);
+        Assert.AreEqual("Reached maximum number of dir entries (100000)", parser.FailureInfo);
+        Assert.HasCount(100000, parser.Entries);
+    }
+
+    [TestMethod]
+    public void Read_ExactlyHundredThousandSelectedEntries_KeepsThemAll()
+    {
+        FtpFileListParser parser = Parse(ManyEntries(100000));
+
+        Assert.IsNull(parser.Failure);
+        Assert.IsNull(parser.FailureInfo);
+        Assert.HasCount(100000, parser.Entries);
+    }
+
+    [TestMethod]
+    public void Read_EntriesTheSelectorRejectsDoNotCountTowardTheCap()
+    {
+        FtpFileListParser parser = Parse(ManyEntries(100002), name => name != "f1" && name != "f2");
+
+        Assert.IsNull(parser.Failure);
+        Assert.HasCount(100000, parser.Entries);
+    }
+
+    private static string ManyEntries(int count)
+    {
+        StringBuilder listing = new();
+        for (int index = 0; index < count; index++)
+        {
+            listing.Append("-rw-r--r-- 1 u g 5 Jan  1  2020 f").Append(index).Append('\n');
+        }
+
+        return listing.ToString();
+    }
+
+    [TestMethod]
     public void Read_ListingEndingPartWayThroughAnEntry_KeepsOnlyCompletedEntries()
     {
         FtpFileListParser parser = Parse("-rw-r--r-- 1 u g 5 Jan  1  2020 a\n-rw-r--r-- 1 u g 5 Jan");

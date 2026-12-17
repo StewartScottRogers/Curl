@@ -28,7 +28,28 @@ public sealed partial class TcpConnectorTests
         Assert.IsGreaterThan(-1, ignored);
         Assert.AreEqual("CONNECT tunnel failed, response 407", result.ErrorMessage);
     }
+
+    [TestMethod]
+    public async Task ConnectAsync_AfterAnUnanswered407WithABodyThatKeepsArriving_EndsWithTheCancellation()
+    {
+        // curl 8.24.0 reads the unanswered 407's body under the transfer's timeout (upstream test5032).
+        var reply = "HTTP/1.1 407 P\r\nProxy-Authenticate: Basic realm=\"p\"\r\nContent-Length: 1000000000\r\n\r\nabc";
+        var (connector, _) = CreateAuthenticatingConnector(HttpAuthSchemes.Basic, new ScriptedConnection(Encoding.Latin1.GetBytes(reply)) { ExceptionAfterScript = new OperationCanceledException() });
+        var target = AuthenticatingTarget with { Proxy = new ProxyEndpoint(ProxyKind.Http, "localhost", 18602, null) };
+
+        await Assert.ThrowsAsync<OperationCanceledException>(async () => await ConnectLoggedAsync(connector, target));
+    }
+
+    [TestMethod]
+    public async Task ConnectAsync_AfterAnUnanswered407WithABodyCutShort_FailsAsTheTunnel()
+    {
+        var reply = "HTTP/1.1 407 P\r\nProxy-Authenticate: Basic realm=\"p\"\r\nContent-Length: 30\r\n\r\nabc";
+        var (connector, _) = CreateAuthenticatingConnector(HttpAuthSchemes.Basic, new ScriptedConnection(Encoding.Latin1.GetBytes(reply)));
+        var target = AuthenticatingTarget with { Proxy = new ProxyEndpoint(ProxyKind.Http, "localhost", 18602, null) };
+
+        var result = await ConnectLoggedAsync(connector, target);
+
+        Assert.AreEqual(CurlExitCode.CouldntConnect, result.ExitCode);
+        Assert.AreEqual("CONNECT tunnel failed, response 407", result.ErrorMessage);
+    }
 }
-
-
-

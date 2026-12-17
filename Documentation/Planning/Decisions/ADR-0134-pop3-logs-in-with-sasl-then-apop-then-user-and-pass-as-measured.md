@@ -34,7 +34,7 @@ nearly everything. Four points could not be read off a recording, or would cost 
    mechanism exactly; a `+OK` between LOGIN's user name and password is accepted where curl
    refuses it. Matching that needs a "complete" member on the contract, which a later task can
    add if a conformance case needs it.
-4. **Of several `AUTH=` options, the last counts; commands and credentials are Latin-1.**
+4. **Of several `AUTH=` options the last counted (amended by BL-6793: every one counts now, in `SaslMechanismPreference` and `SaslRequest.AllowedMechanisms`, as curl 8.24.0 ORs them); commands and credentials are Latin-1.**
    curl ORs several SASL mechanisms together; `SaslRequest.RequiredMechanism` holds one, and
    nobody writes two. `USER`, `PASS` and the `APOP` digest take the credentials as Latin-1,
    the encoding every POP3 line uses here (BL-547); a non-Latin-1 password is the case

@@ -103,7 +103,7 @@ public sealed class AltSvcCache(TimeProvider timeProvider, IDiagnosticLog? diagn
         AltSvcHeader header = AltSvcHeaderParser.Parse(headerValue);
         if (header.IsClear || header.Alternatives.Count > 0)
         {
-            entries.RemoveAll(entry => entry.IsFor(sourceAlpn, sourceHost, sourcePort));
+            entries.RemoveAll(entry => entry.IsForOrigin(sourceHost, sourcePort));
         }
 
         List<AltSvcHeaderOutcome> outcomes = AddAlternatives(header.Alternatives, sourceAlpn, sourceHost, sourcePort);

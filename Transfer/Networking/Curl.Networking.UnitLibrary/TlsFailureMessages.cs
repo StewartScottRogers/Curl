@@ -585,9 +585,9 @@ internal static class TlsFailureMessages
     /// <returns>The message curl prints.</returns>
     /// <remarks>
     /// curl checks the name first, so a name mismatch is reported even when the chain also
-    /// failed (BL-150, measured). A certificate with DNS or IP subjectAltName entries is
-    /// matched against those alone, and the message names the kind of target; one without
-    /// is matched against its common name, and refused outright when that name holds a NUL.
+    /// failed (BL-150, measured). Since curl 8.24.0 a certificate is matched against its DNS
+    /// or IP subjectAltName entries alone, never its common name, and the message names the
+    /// kind of target (BL-6745).
     /// </remarks>
     public static string OpenSslPeerFailedVerification(SslPolicyErrors errors, X509Chain? chain, string targetHost)
     {
@@ -597,20 +597,8 @@ internal static class TlsFailureMessages
             return $"SSL certificate OpenSSL verify result: {OpenSslVerifyError(chain)}";
         }
 
-        var certificate = chain!.ChainElements[0].Certificate;
-        if (OpenSslCommonNameRefusal.MatchedCommonNameHoldsANul(certificate))
-        {
-            return "SSL: illegal cert name field";
-        }
-
         var shownHost = IsBracketedByCurl(targetHost) ? $"[{targetHost}]" : targetHost;
-        if (HasDnsOrIpAlternativeNames(certificate))
-        {
-            return $"SSL: no alternative certificate subject name matches target {DescribeTarget(targetHost)} '{shownHost}'";
-        }
-
-        var subjectName = certificate.GetNameInfo(X509NameType.SimpleName, forIssuer: false);
-        return $"SSL: certificate subject name '{subjectName}' does not match target hostname '{shownHost}'";
+        return $"SSL: no alternative certificate subject name matches target {DescribeTarget(targetHost)} '{shownHost}'";
     }
 
     /// <summary>
@@ -1288,15 +1276,6 @@ internal static class TlsFailureMessages
 
     private static X509SubjectAlternativeNameExtension? FindAlternativeNames(X509Certificate2 certificate) =>
         certificate.Extensions.OfType<X509SubjectAlternativeNameExtension>().FirstOrDefault();
-
-    // curl's OpenSSL build falls back to the common name only when the subjectAltName
-    // extension holds no DNS name and no IP address.
-    private static bool HasDnsOrIpAlternativeNames(X509Certificate2 certificate)
-    {
-        var alternativeNames = FindAlternativeNames(certificate);
-        return alternativeNames is not null
-            && (alternativeNames.EnumerateDnsNames().Any() || alternativeNames.EnumerateIPAddresses().Any());
-    }
 
     private static string? RecvFailure(Exception exception, FrozenDictionary<SocketError, string> socketErrorTexts)
     {

@@ -20,8 +20,9 @@ namespace Curl.Original.Protocol.Pop3;
 /// id or <c>-X</c> command with a control character is exit 3 after the login, and
 /// <c>QUIT</c> is still sent. An answer other than <c>+OK</c> is exit 8,
 /// <c>Weird server reply</c>, and <c>QUIT</c> is still sent. A body is written as
-/// <see cref="Pop3BodyDecoder" /> decodes it; the server closing before its terminator is a
-/// success with no <c>QUIT</c>. A body that runs past <c>--max-filesize</c> is written up to
+/// <see cref="Pop3BodyDecoder" /> decodes it; the server closing before its terminator is
+/// exit 18 <c>POP3 response ended before the end-of-body marker</c> with no <c>QUIT</c>, after
+/// what had arrived was written. A body that runs past <c>--max-filesize</c> is written up to
 /// the limit and is exit 63, and <c>QUIT</c> is still sent (BL-1291).</item>
 /// <item>A greeting that does not start <c>+OK</c> is exit 8,
 /// <c>Got unexpected pop3-server response</c>. The greeting's APOP timestamp is kept in
@@ -325,8 +326,8 @@ internal sealed class Pop3Session(
 
     /// <summary>
     /// Writes the body chunk by chunk through a <see cref="Pop3BodyDecoder" /> until a chunk
-    /// ends with the terminator, or the server closes the connection, which curl also counts
-    /// as success, writing what it had and sending no <c>QUIT</c>; a read that fails, as a TCP
+    /// ends with the terminator; the server closing the connection first is exit 18, after
+    /// writing what it had, and sends no <c>QUIT</c>; a read that fails, as a TCP
     /// reset does, ends it with exit 56 and no <c>QUIT</c> (STD-412). Each piece the decoder lets
     /// go of is reported as data received just before it is written, as curl's
     /// <c>--trace</c> shows it (BL-552). A piece that runs past <c>--max-filesize</c> ends the
@@ -355,8 +356,9 @@ internal sealed class Pop3Session(
 
             if (chunk.IsEmpty)
             {
+                // curl 8.24.0 reports the end of the data before the terminator as exit 18.
                 bodyCutOff = true;
-                break;
+                return TransferResult.Failure(CurlExitCode.PartialFile, Pop3SessionMessages.BodyEndedBeforeEndMarker, written);
             }
 
             ended = decoder.Decode(chunk.Span, pieces);

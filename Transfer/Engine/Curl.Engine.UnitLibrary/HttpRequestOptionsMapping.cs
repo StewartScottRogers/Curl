@@ -204,8 +204,8 @@ internal static class HttpRequestOptionsMapping
     internal static HttpAuthSchemes AuthSchemesOf(EasyAuthenticationOptions authentication)
     {
         HttpAuthenticationMethods methods = authentication.HttpAuthentication;
-        HttpAuthSchemes wanted = (methods & HttpAuthenticationMethods.Any) == HttpAuthenticationMethods.Any
-            ? HttpAuthSchemes.Any | HttpAuthSchemes.Bearer
+        HttpAuthSchemes wanted = IsEveryMethod(methods)
+            ? EveryScheme(methods) | HttpAuthSchemes.Bearer
             : SchemesOf(methods);
         HttpAuthSchemes allowed = authentication.XOAuth2Bearer is null ? wanted & ~HttpAuthSchemes.Bearer : wanted;
         return allowed == HttpAuthSchemes.None && (methods & HttpAuthenticationMethods.AwsSigV4) == 0 ? HttpAuthSchemes.Basic : allowed;
@@ -222,11 +222,24 @@ internal static class HttpRequestOptionsMapping
     internal static HttpAuthSchemes ProxyAuthSchemesOf(EasyAuthenticationOptions authentication)
     {
         HttpAuthenticationMethods methods = authentication.ProxyAuthentication;
-        HttpAuthSchemes allowed = (methods & HttpAuthenticationMethods.Any) == HttpAuthenticationMethods.Any
-            ? HttpAuthSchemes.Any
+        HttpAuthSchemes allowed = IsEveryMethod(methods)
+            ? EveryScheme(methods)
             : SchemesOf(methods);
         return allowed == HttpAuthSchemes.None ? HttpAuthSchemes.Basic : allowed;
     }
+
+    /// <summary>
+    /// Whether <paramref name="methods" /> asks for every method (<c>CURLAUTH_ANY</c>): every bit of it but NTLM's, which curl 8.24.0's
+    /// <c>curl_easy_setopt</c> drops (ADR-1641), so <c>--anyauth</c> reads the same with and without NTLM.
+    /// </summary>
+    private static bool IsEveryMethod(HttpAuthenticationMethods methods) =>
+        (methods & AnyWithoutNtlm) == AnyWithoutNtlm;
+
+    /// <summary>The schemes every method gives: <see cref="HttpAuthSchemes.Any" />, with NTLM only when <paramref name="methods" /> still names it.</summary>
+    private static HttpAuthSchemes EveryScheme(HttpAuthenticationMethods methods) =>
+        (methods & HttpAuthenticationMethods.Ntlm) != 0 ? HttpAuthSchemes.Any : HttpAuthSchemes.Any & ~HttpAuthSchemes.Ntlm;
+
+    private const HttpAuthenticationMethods AnyWithoutNtlm = HttpAuthenticationMethods.Any & ~HttpAuthenticationMethods.Ntlm;
 
     /// <summary>Gives the scheme of each of Basic, Digest, NTLM, Negotiate and Bearer set in <paramref name="methods" />.</summary>
     private static HttpAuthSchemes SchemesOf(HttpAuthenticationMethods methods) =>

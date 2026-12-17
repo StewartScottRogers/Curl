@@ -117,6 +117,8 @@ internal sealed class StoreEasyTransfer : IEasyTransfer
 
     public int ResetCount { get; private set; }
 
+    public bool IsAddedToMulti { get; set; }
+
     public CurlPause? PausedWith { get; private set; }
 
     public int UpkeepCount { get; private set; }

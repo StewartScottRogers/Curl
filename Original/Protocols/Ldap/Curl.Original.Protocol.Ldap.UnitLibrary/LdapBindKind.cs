@@ -10,11 +10,8 @@ public enum LdapBindKind
     /// <summary>A simple bind (<c>[0]</c>, tag <c>0x80</c>) carrying <c>-u</c>'s password: only when the mask holds Basic.</summary>
     Simple,
 
-    /// <summary><c>LDAP_AUTH_NEGOTIATE</c> with <c>-u</c>'s credentials: <c>GSS-SPNEGO</c> or the Sicily NTLM bind.</summary>
+    /// <summary><c>LDAP_AUTH_NEGOTIATE</c> with <c>-u</c>'s credentials: <c>GSS-SPNEGO</c>, or the Sicily NTLM bind WinLDAP falls back to when the server offers no SASL mechanism.</summary>
     Negotiate,
-
-    /// <summary><c>LDAP_AUTH_NTLM</c> with <c>-u</c>'s credentials: the Sicily bind named <c>NTLM</c> (tag <c>0x8a</c>) with an NTLMSSP payload.</summary>
-    Ntlm,
 
     /// <summary><c>LDAP_AUTH_DIGEST</c> with <c>-u</c>'s credentials: the SASL bind (tag <c>0xa3</c>) with the mechanism <c>DIGEST-MD5</c>.</summary>
     Digest,

@@ -8,7 +8,7 @@ namespace Curl.Original.Protocol.Ws;
 /// return anywhere but before the line feed (<c>Carriage return found in header</c>), a NUL byte
 /// (<c>NUL byte in header</c>), no colon, or a continuation line with no header before it
 /// (<c>Header without colon</c>), and a second non-empty <c>Location</c> whose value differs
-/// from the first (<c>Multiple Location headers</c>). Every head is checked, a <c>101</c>'s too.
+/// from the first (<c>Multiple Location headers</c>). Every head is checked, but <c>Location</c> is read only from a head of status 200 up, as curl 8.24.0 reads it (<c>httpcode/100 &gt;= 2</c>), so a <c>101</c> head's is ignored (BL-6857).
 /// </summary>
 /// <remarks>
 /// The HTTP library's <c>HttpLine</c> and <c>HttpResponseHeadBuilder</c> make the same checks;
@@ -37,13 +37,14 @@ internal static class WsHeaderLines
     internal static int FindRefusedLine(byte[] head, out string? refusal)
     {
         string? location = null;
+        bool readsLocation = ReadsLocation(head);
         bool hasHeader = false;
         int lineStart = Array.IndexOf(head, (byte)'\n') + 1;
         while (lineStart < head.Length)
         {
             int lineEnd = Array.IndexOf(head, (byte)'\n', lineStart) + 1;
             string content = Encoding.Latin1.GetString(head, lineStart, lineEnd - lineStart - 1);
-            refusal = CheckLine(content.EndsWith('\r') ? content[..^1] : content, hasHeader, ref location);
+            refusal = CheckLine(content.EndsWith('\r') ? content[..^1] : content, hasHeader, readsLocation, ref location);
             if (refusal is not null)
             {
                 return lineStart;
@@ -61,8 +62,20 @@ internal static class WsHeaderLines
     /// Checks one header line, without its terminator; the blank line, and a continuation line
     /// after a header, are accepted once they hold no carriage return or NUL byte.
     /// </summary>
-    private static string? CheckLine(string content, bool hasHeader, ref string? location) =>
-        CheckCharacters(content) ?? CheckHeader(content, hasHeader, ref location);
+    private static string? CheckLine(string content, bool hasHeader, bool readsLocation, ref string? location) =>
+        CheckCharacters(content) ?? CheckHeader(content, hasHeader, readsLocation, ref location);
+
+    /// <summary>
+    /// Whether <c>Location</c> is read from this head: its status code is 200 or more, or cannot
+    /// be read from the status line (then every head is checked, as before).
+    /// </summary>
+    private static bool ReadsLocation(byte[] head)
+    {
+        string statusLine = Encoding.Latin1.GetString(head, 0, Math.Max(Array.IndexOf(head, (byte)'\n'), 0));
+        string[] parts = statusLine.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        bool hasCode = parts.Length > 1 && parts[1].Length >= 3 && int.TryParse(parts[1].AsSpan(0, 3), out _);
+        return !hasCode || int.Parse(parts[1].AsSpan(0, 3), System.Globalization.CultureInfo.InvariantCulture) >= 200;
+    }
 
     /// <summary>Refuses a carriage return before a NUL byte, as curl checks them.</summary>
     private static string? CheckCharacters(string content)
@@ -76,25 +89,26 @@ internal static class WsHeaderLines
     }
 
     /// <summary>Refuses a header line with no colon, and a second different <c>Location</c>.</summary>
-    private static string? CheckHeader(string content, bool hasHeader, ref string? location)
+    private static string? CheckHeader(string content, bool hasHeader, bool readsLocation, ref string? location)
     {
         if (content.Length == 0 || IsContinuation(content, hasHeader))
         {
             return null;
         }
 
-        return content.Contains(':', StringComparison.Ordinal) ? CheckLocation(content, ref location) : HeaderWithoutColon;
+        return content.Contains(':', StringComparison.Ordinal) ? CheckLocation(content, readsLocation, ref location) : HeaderWithoutColon;
     }
 
     private static bool IsContinuation(string content, bool hasHeader) => hasHeader && content[0] is ' ' or '\t';
 
     /// <summary>
     /// Keeps the first non-empty <c>Location</c> value and refuses a later one that differs from
-    /// it, as curl 8.21.0's <c>http_header_l</c> does; an empty value, or an exact repeat, is ignored.
+    /// it, as curl 8.21.0's <c>http_header_l</c> does; an empty value, or an exact repeat, is ignored,
+    /// and so is every value when <paramref name="readsLocation" /> is false (a 1xx head, BL-6857).
     /// </summary>
-    private static string? CheckLocation(string content, ref string? location)
+    private static string? CheckLocation(string content, bool readsLocation, ref string? location)
     {
-        if (!content.StartsWith(LocationName, StringComparison.OrdinalIgnoreCase))
+        if (!readsLocation || !content.StartsWith(LocationName, StringComparison.OrdinalIgnoreCase))
         {
             return null;
         }

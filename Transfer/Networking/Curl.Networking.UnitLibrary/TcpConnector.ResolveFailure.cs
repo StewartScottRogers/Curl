@@ -49,6 +49,13 @@ public sealed partial class TcpConnector
         DnsLookupFailure failure,
         bool fromCache)
     {
+        // A proxy named in Unicode is reported in its punycode form, as curl 8.24.0 does (BL-6801); a target's
+        // host arrives in punycode already.
+        if (notResolved == CurlExitCode.CouldntResolveProxy)
+        {
+            destination = destination with { Host = ConnectToMappings.IdnForm(destination.Host) };
+        }
+
         var subject = notResolved == CurlExitCode.CouldntResolveProxy ? "proxy" : "host";
         var (exitCode, message) = NameResolutionFailure.Describe(notResolved, subject, destination.Host, destination.Port, failure);
         if (fromCache)

@@ -6,7 +6,7 @@ namespace Curl.Core;
 
 /// <summary>
 /// Tells whether a host is exempt from the proxy under a <c>--noproxy</c> or
-/// <c>NO_PROXY</c> list, read as curl 8.21.0's <c>Curl_check_noproxy</c> reads it.
+/// <c>NO_PROXY</c> list, read as curl 8.24.0's <c>Curl_check_noproxy</c> reads it.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -23,10 +23,10 @@ namespace Curl.Core;
 /// </para>
 /// <para>
 /// An IPv4 or IPv6 address matches only an address entry, optionally with a <c>/bits</c>
-/// prefix length written as decimal digits: <c>/0</c> or no suffix compares the whole
-/// address, a length longer than the address or a suffix that is not all digits matches
-/// nothing. Address entries are never compared with host names, so <c>localhost</c> does
-/// not exempt <c>127.0.0.1</c>. Every case was measured against curl 8.21.0 on 2026-09-26.
+/// prefix length written as decimal digits: no suffix compares the whole address, <c>/0</c>
+/// matches every address of the entry's own family (the entry must still be a valid address),
+/// and a length longer than the address or a suffix that is not all digits matches
+/// nothing. Address entries are never compared with host names, so <c>localhost</c> does not exempt <c>127.0.0.1</c>. Read as curl 8.24.0 reads it (BL-6782).
 /// </para>
 /// </remarks>
 public static class NoProxyMatcher
@@ -162,12 +162,12 @@ public static class NoProxyMatcher
     }
 
     /// <summary>
-    /// Splits an address entry at its <c>/</c>; <paramref name="bits" /> is 0 when there is
+    /// Splits an address entry at its <c>/</c>; <paramref name="bits" /> is -1 when there is
     /// no prefix length, and the split fails when the length is not all decimal digits.
     /// </summary>
     private static bool TrySplitPrefix(ReadOnlySpan<char> token, out ReadOnlySpan<char> address, out int bits)
     {
-        bits = 0;
+        bits = -1;
         address = token;
         int slash = token.IndexOf('/');
         if (slash < 0)
@@ -193,7 +193,7 @@ public static class NoProxyMatcher
             return false;
         }
 
-        return LeadingBitsEqual(entry, host, bits == 0 ? addressBits : bits);
+        return LeadingBitsEqual(entry, host, bits == -1 ? addressBits : bits);
     }
 
     private static bool LeadingBitsEqual(byte[] entry, byte[] host, int bits)

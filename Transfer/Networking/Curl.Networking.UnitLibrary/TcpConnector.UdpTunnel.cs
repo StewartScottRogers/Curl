@@ -98,7 +98,8 @@ public sealed partial class TcpConnector
             route.Started,
             tunnel.NameResolved,
             QuicConnectTimeout,
-            TakeConnectionNumber());
+            TakeConnectionNumber(),
+            IsConnectLimitMaxTime: IsConnectLimitMaxTime);
         return await dialer.DialThroughTunnelAsync(request, tunnel.Channel, tunnel.ProxyEndPoint, cancellationToken).ConfigureAwait(false);
     }
 
@@ -130,7 +131,7 @@ public sealed partial class TcpConnector
         }
         catch (OperationCanceledException) when (IsEndedByConnectLimit(timeout, started, connectLimit))
         {
-            var message = $"Connection timed out after {TimedOutMilliseconds(started, connectLimit)} milliseconds";
+            var message = ConnectionTimeoutMessage(TimedOutMilliseconds(started, connectLimit), IsConnectLimitMaxTime);
             target.Events.ReportInfo(message);
             return (null, destination, MultiplexedConnectResult.Failed(CurlExitCode.OperationTimedOut, message));
         }

@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text;
 using Libcurl.Easy;
 
@@ -15,8 +16,6 @@ namespace Libcurl.Misc.Strings;
 /// </remarks>
 public static class CurlStrings
 {
-    private const string UppercaseHexDigits = "0123456789ABCDEF";
-
     /// <summary>
     /// <c>curl_easy_escape</c>: <paramref name="text"/> URL-encoded, every byte but the unreserved
     /// <c>A-Z a-z 0-9 - . _ ~</c> written as <c>%XX</c> in uppercase hex.
@@ -109,7 +108,7 @@ public static class CurlStrings
         {
             if (IsEscapeAt(bytes, index))
             {
-                decoded.Add((byte)((HexValue(bytes[index + 1]) << 4) | HexValue(bytes[index + 2])));
+                decoded.Add(byte.Parse(bytes.Slice(index + 1, 2), NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture));
                 index += 3;
             }
             else
@@ -222,7 +221,7 @@ public static class CurlStrings
             return;
         }
 
-        escaped.Append('%').Append(UppercaseHexDigits[value >> 4]).Append(UppercaseHexDigits[value & 0x0F]);
+        escaped.Append('%').Append(Convert.ToHexString([value]));
     }
 
     private static bool IsUnreserved(byte value) =>
@@ -231,6 +230,4 @@ public static class CurlStrings
     // Whether bytes[index] is a % followed by two hex digits that are both inside bytes; anything else is kept literally.
     private static bool IsEscapeAt(ReadOnlySpan<byte> bytes, int index) =>
         bytes[index] == (byte)'%' && index + 2 < bytes.Length && char.IsAsciiHexDigit((char)bytes[index + 1]) && char.IsAsciiHexDigit((char)bytes[index + 2]);
-
-    private static int HexValue(byte digit) => char.IsAsciiDigit((char)digit) ? digit - '0' : (digit | 0x20) - 'a' + 10;
 }

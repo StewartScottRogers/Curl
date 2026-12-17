@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using System.Formats.Asn1;
 
 namespace Curl.Kerberos;
@@ -44,11 +45,18 @@ internal static class KerberosGssToken
         return token;
     }
 
+    private static byte[] TokenIdBytes(ushort tokenId)
+    {
+        byte[] bytes = new byte[2];
+        BinaryPrimitives.WriteUInt16BigEndian(bytes, tokenId);
+        return bytes;
+    }
+
     /// <summary>Frames <paramref name="body" /> behind <paramref name="tokenId" />.</summary>
     /// <param name="tokenId">The token ID.</param>
     /// <param name="body">The body.</param>
     /// <returns>The framed token.</returns>
-    public static byte[] Frame(ushort tokenId, ReadOnlySpan<byte> body) => Frame([(byte)(tokenId >> 8), (byte)tokenId, .. body]);
+    public static byte[] Frame(ushort tokenId, ReadOnlySpan<byte> body) => Frame([.. TokenIdBytes(tokenId), .. body]);
 
     /// <summary>Reads the framing and gives what follows the mechanism OID: the token ID and body.</summary>
     /// <param name="token">The framed token.</param>
@@ -80,7 +88,7 @@ internal static class KerberosGssToken
     /// <summary>Gives the token ID at the start of <paramref name="inner" />, which holds at least two bytes.</summary>
     /// <param name="inner">What <see cref="Unframe(ReadOnlySpan{byte})" /> gave.</param>
     /// <returns>The token ID.</returns>
-    public static ushort TokenIdOf(ReadOnlySpan<byte> inner) => (ushort)((inner[0] << 8) | inner[1]);
+    public static ushort TokenIdOf(ReadOnlySpan<byte> inner) => BinaryPrimitives.ReadUInt16BigEndian(inner);
 
     /// <summary>Makes the exception for a token that is not what was expected.</summary>
     /// <returns>A <see cref="KerberosGssError.MalformedToken" /> exception.</returns>

@@ -63,6 +63,9 @@ internal sealed class TcpIoTraceConnection(IConnection inner, ITransferEvents ev
     public bool HasPeerClosed => inner.HasPeerClosed;
 
     /// <inheritdoc />
+    public bool HasInputPending => inner.HasInputPending;
+
+    /// <inheritdoc />
     public async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken)
     {
         var length = Lines.ReceiveLength ?? buffer.Length;

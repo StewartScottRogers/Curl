@@ -124,7 +124,7 @@ internal sealed partial class CurlCommandRunner
     /// <param name="transferUrl">The URL transferred, or that would have been.</param>
     /// <returns>A task that completes when the file is read.</returns>
     private Task OpenAltSvcCacheAsync(CommandLineOptions options, RunningTransferState state, string transferUrl) =>
-        transferPerformer.OpenAltSvcCacheAsync(state, EasyOptionsFromCommandLine.TransferSettingsOf(options), EasyOptionsFromCommandLine.NetworkOf(options), EasyOptionsFromCommandLine.HttpOf(options), transferUrl, fileSystem, diagnosticLog, altSvcUsesOverHttp);
+        transferPerformer.OpenAltSvcCacheAsync(state, EasyOptionsFromCommandLine.TransferSettingsOf(options), EasyOptionsFromCommandLine.NetworkOf(options), EasyOptionsFromCommandLine.HttpOf(options), transferUrl, fileSystem, diagnosticLog, altSvcUsesOverHttp, hstsClock);
 
     /// <summary>
     /// Gives a URL typed without a scheme the <c>--proto-default</c> scheme or the one

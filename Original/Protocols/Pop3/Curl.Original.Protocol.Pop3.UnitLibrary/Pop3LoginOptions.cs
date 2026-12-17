@@ -1,28 +1,30 @@
+using Curl.Protocol.Abstractions;
+
 namespace Curl.Original.Protocol.Pop3;
 
 /// <summary>
 /// Which way a POP3 session may log in, read from the login options (<c>--login-options</c>,
-/// else the URL's <c>;</c> options) as curl 8.21.0's <c>pop3_parse_url_options</c> reads them.
+/// else the URL's <c>;</c> options) as curl 8.24.0's <c>pop3_parse_url_options</c> reads them.
 /// </summary>
 /// <param name="Method">The ways allowed.</param>
 /// <param name="RequiredMechanism">
-/// The SASL mechanism <c>AUTH=&lt;mech&gt;</c> named, in the case it was written,
-/// <c>*</c> for <c>AUTH=*</c>, or <see langword="null" /> when no option named either.
+/// The SASL mechanism <c>AUTH=&lt;mech&gt;</c> named, in curl's case, when it is the only one named,
+/// <c>*</c> for <c>AUTH=*</c> or when several are named, or <see langword="null" /> when no option named any.
 /// </param>
+/// <param name="AllowedMechanisms">The mechanisms several <c>AUTH=</c> options name, which curl accumulates; <see langword="null" /> otherwise.</param>
 /// <remarks>
 /// Measured with <c>Record-CurlExchange.ps1 -Pop3</c> (BL-548): keys and values are compared
 /// case-insensitively (<c>auth=+apop</c> works); <c>AUTH=*</c> allows every way, as no
 /// option does, but unlike no option also under <c>--oauth2-bearer</c> (BL-5880);
 /// <c>AUTH=+APOP</c> allows only <c>APOP</c>; <c>AUTH=&lt;mech&gt;</c> allows only that SASL
 /// mechanism; a mechanism curl does not know (<c>AUTH=USER</c>) or any other key
-/// (<c>FOO=bar</c>) is exit 3 before a byte is sent. Of several <c>AUTH=</c> options the
-/// last one counts.
+/// (<c>FOO=bar</c>) is exit 3 before a byte is sent. Several <c>AUTH=</c> options all count, as curl's <c>Curl_sasl_parse_url_auth_option</c> adds each
+/// mechanism to the preferred set (BL-6793); <c>AUTH=+APOP</c> anywhere makes the way APOP, and so does any prefix of it
+/// in any case, the empty <c>AUTH=</c> too (BL-6813). An empty entry other than one trailing <c>;</c> is exit 3.
 /// </remarks>
-internal sealed record Pop3LoginOptions(Pop3LoginMethod Method, string? RequiredMechanism)
+internal sealed record Pop3LoginOptions(Pop3LoginMethod Method, string? RequiredMechanism, IReadOnlySet<string>? AllowedMechanisms = null)
 {
     private const string AuthKey = "AUTH=";
-
-    private const string AnyValue = "*";
 
     private const string ApopValue = "+APOP";
 
@@ -30,22 +32,21 @@ internal sealed record Pop3LoginOptions(Pop3LoginMethod Method, string? Required
     public static readonly Pop3LoginOptions Any = new(Pop3LoginMethod.Any, null);
 
     /// <summary>
-    /// The SASL mechanism names curl 8.21.0 knows, which <c>AUTH=</c> may name.
-    /// </summary>
-    private static readonly string[] KnownMechanisms =
-    [
-        "LOGIN", "PLAIN", "CRAM-MD5", "DIGEST-MD5", "GSSAPI", "EXTERNAL", "NTLM", "XOAUTH2", "OAUTHBEARER",
-        "SCRAM-SHA-1", "SCRAM-SHA-256",
-    ];
-
-    /// <summary>
-    /// Tells whether <paramref name="mechanism" /> is a SASL mechanism curl 8.21.0 knows, in
+    /// Tells whether <paramref name="mechanism" /> is a SASL mechanism curl 8.24.0 knows, in
     /// any case (<c>SASL plain</c> measured as known in BL-810).
     /// </summary>
     /// <param name="mechanism">A mechanism name, such as one <c>CAPA</c> listed.</param>
     /// <returns><see langword="true" /> when curl knows it.</returns>
-    public static bool IsKnownMechanism(string mechanism) =>
-        KnownMechanisms.Contains(mechanism, StringComparer.OrdinalIgnoreCase);
+    public static bool IsKnownMechanism(string mechanism) => SaslMechanismPreference.IsKnownMechanism(mechanism);
+
+    /// <summary>
+    /// Tells whether the login options let the session use SASL <paramref name="mechanism" />: the one they name, or one of
+    /// the several they name.
+    /// </summary>
+    /// <param name="mechanism">A SASL mechanism name, compared in any case.</param>
+    /// <returns><see langword="true" /> when an <c>AUTH=</c> option named it.</returns>
+    public bool Names(string mechanism) =>
+        AllowedMechanisms?.Contains(mechanism) ?? mechanism.Equals(RequiredMechanism, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
     /// Reads <paramref name="options" />.
@@ -54,35 +55,45 @@ internal sealed record Pop3LoginOptions(Pop3LoginMethod Method, string? Required
     /// <returns>What they allow, or <see langword="null" /> when curl refuses them with exit 3.</returns>
     public static Pop3LoginOptions? Read(string? options)
     {
-        Pop3LoginOptions result = Any;
-        foreach (string option in (options ?? string.Empty).Split(';', StringSplitOptions.RemoveEmptyEntries))
+        var preference = new SaslMechanismPreference();
+        IReadOnlyList<string>? optionList = SaslMechanismPreference.SplitLoginOptions(options);
+        if (optionList is null || !optionList.All(option => TryReadOption(option, preference)))
         {
-            if (!option.StartsWith(AuthKey, StringComparison.OrdinalIgnoreCase)
-                || ReadAuthValue(option[AuthKey.Length..]) is not { } read)
-            {
-                return null;
-            }
-
-            result = read;
+            return null;
         }
 
-        return result;
+        return optionList.Any(option => IsApop(option[AuthKey.Length..])) ? new Pop3LoginOptions(Pop3LoginMethod.Apop, null) : From(preference);
     }
 
-    private static Pop3LoginOptions? ReadAuthValue(string value)
+    /// <summary>
+    /// Tells whether <paramref name="value" /> selects APOP: curl checks <c>curl_strnequal(value, "+APOP", length)</c> after the
+    /// SASL parse failed, so any prefix of <c>+APOP</c> in any case does, the empty value too, and <c>+APOPX</c> does not.
+    /// Nothing curl accepts as a mechanism (or <c>*</c>) is such a prefix, so the order of the two checks does not matter.
+    /// </summary>
+    private static bool IsApop(string value) => ApopValue.StartsWith(value, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>Reads one option into <paramref name="preference" />: <c>AUTH=+APOP</c> prefers no SASL mechanism, as curl does.</summary>
+    private static bool TryReadOption(string option, SaslMechanismPreference preference)
     {
-        if (value == AnyValue)
+        if (!option.StartsWith(AuthKey, StringComparison.OrdinalIgnoreCase))
         {
-            return Any with { RequiredMechanism = AnyValue };
+            return false;
         }
 
-        if (value.Equals(ApopValue, StringComparison.OrdinalIgnoreCase))
+        if (!IsApop(option[AuthKey.Length..]))
         {
-            return new Pop3LoginOptions(Pop3LoginMethod.Apop, null);
+            return preference.TryAdd(option[AuthKey.Length..]);
         }
 
-        return IsKnownMechanism(value)
-            ? new Pop3LoginOptions(Pop3LoginMethod.Sasl, value)
-            : null;
+        preference.PreferNone();
+        return true;
     }
+
+    private static Pop3LoginOptions From(SaslMechanismPreference preference) =>
+        preference.RequiredMechanism switch
+        {
+            null => Any,
+            SaslMechanismPreference.AnyValue when preference.AllowedMechanisms is null => Any with { RequiredMechanism = SaslMechanismPreference.AnyValue },
+            { } required => new Pop3LoginOptions(Pop3LoginMethod.Sasl, required, preference.AllowedMechanisms),
+        };
 }

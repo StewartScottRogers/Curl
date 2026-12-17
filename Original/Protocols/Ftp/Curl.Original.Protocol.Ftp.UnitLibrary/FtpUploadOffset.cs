@@ -6,7 +6,7 @@ namespace Curl.Original.Protocol.Ftp;
 /// </summary>
 /// <remarks>
 /// A source that can seek, and is not empty, is moved past the offset; when the offset
-/// reaches its end there is nothing left to send, and curl sends <c>QUIT</c> instead of
+/// reaches its end there is nothing left to send, and curl sends nothing instead of
 /// <c>APPE</c> and succeeds. An empty source is appended as it is. A source that cannot
 /// seek (standard input) is appended whole: curl 8.21.0 skips none of it.
 /// </remarks>

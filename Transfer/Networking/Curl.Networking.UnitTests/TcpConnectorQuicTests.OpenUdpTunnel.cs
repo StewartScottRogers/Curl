@@ -26,7 +26,7 @@ public sealed partial class TcpConnectorQuicTests
         Assert.AreEqual(CurlExitCode.Ok, result.ExitCode);
         Assert.AreEqual(
             "GET http://proxy.example:3128/.well-known/masque/udp/coap.test/5683/ HTTP/1.1\r\n"
-                + "Host: proxy.example:3128\r\nUser-Agent: curl/8.23.0\r\nProxy-Connection: Keep-Alive\r\n"
+                + "Host: proxy.example:3128\r\nUser-Agent: curl/8.24.0\r\nProxy-Connection: Keep-Alive\r\n"
                 + "Connection: Upgrade\r\nUpgrade: connect-udp\r\nCapsule-Protocol: ?1\r\n\r\n",
             proxy.RequestHead);
         CollectionAssert.Contains(events.Info, "CONNECT-UDP tunnel established, response 101");
