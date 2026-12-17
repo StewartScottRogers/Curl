@@ -138,17 +138,20 @@ internal sealed class ConcatenatedReadStream : Stream
 
     /// <summary>The start of <paramref name="buffer" /> that the current segment may fill: a file's remaining declared size at most.</summary>
     private Span<byte> LimitedToDeclaredSize(Span<byte> buffer) =>
-        fileLengths[current] is { } declared ? buffer[..(int)Math.Min(buffer.Length, declared - segmentReads[current])] : buffer;
+        DeclaredLength(current) is { } declared ? buffer[..(int)Math.Min(buffer.Length, declared - segmentReads[current])] : buffer;
+
+    /// <summary>The size the segment at <paramref name="index" /> declared, a file's or a callback part's, or <see langword="null" /> when it has none (BL-6827).</summary>
+    private long? DeclaredLength(int index) => fileLengths[index] ?? callbackLengths[index];
 
     /// <summary>Whether <paramref name="failure" /> came from a file segment and is not yet a read failure the transfer reports (curl's <c>READ_ERROR</c> for a failed <c>fread</c>).</summary>
     private bool FailsAsAFileReadError(IOException failure) => files[current] && failure is not RequestBodyReadFailedException;
 
-    /// <summary>Throws when the current file segment gave nothing although it has declared bytes left.</summary>
+    /// <summary>Throws when the current file or callback segment gave nothing although it has declared bytes left.</summary>
     private void ThrowWhenFileEndedEarly(int read, int asked)
     {
-        if (read == 0 && asked > 0 && fileLengths[current] is not null)
+        if (read == 0 && asked > 0 && DeclaredLength(current) is not null && !StoppedFilling(read))
         {
-            throw new RequestBodyReadFailedException("A file ended before its declared size.");
+            throw new RequestBodyReadFailedException("A part ended before its declared size.");
         }
     }
 

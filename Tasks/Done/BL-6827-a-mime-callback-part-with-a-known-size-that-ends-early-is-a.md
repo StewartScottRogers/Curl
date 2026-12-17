@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Core/Curl.Core.UnitLibrary/Multipart/ConcatenatedReadStream.cs, Transfer/Core/Curl.Core.UnitTests/Multipart/ConcatenatedReadStreamCallbackSizeTests.cs]
 requirement: none
 created: 2026-12-16
-completed:
+completed: 2026-12-16
 ---
 # BL-6827 — A MIME callback part with a known size that ends early is a read error, as curl 8.24.0
 
@@ -22,13 +22,16 @@ Found by BL-6822, which fixed only file parts. curl 8.24.0 lib/mime.c read_part_
 
 ## Acceptance criteria
 
-- [ ] A test in Curl.Core.UnitTests (ConcatenatedReadStreamCallbackSizeTests.cs) shows a callback segment with a known size that gives more yields exactly the declared bytes.
-- [ ] A test shows a callback segment that ends before its known size fails with RequestBodyReadFailedException (exit 26), sync and async, and gives the bytes before it first.
-- [ ] Measure-CodeQuality on Curl.Core.UnitLibrary reports no ConcatenatedReadStream member outside the gates, dotnet build is clean and the fast tests of Core and Conformance are green.
+- [x] A test in Curl.Core.UnitTests (ConcatenatedReadStreamCallbackSizeTests.cs) shows a callback segment with a known size that gives more yields exactly the declared bytes.
+- [x] A test shows a callback segment that ends before its known size fails with RequestBodyReadFailedException (exit 26), sync and async, and gives the bytes before it first.
+- [x] Measure-CodeQuality on Curl.Core.UnitLibrary reports no ConcatenatedReadStream member outside the gates, dotnet build is clean and the fast tests of Core and Conformance are green.
 
 ## Notes
+
+Confirmed against curl-8_24_0 lib/mime.c: read_part_content bounds every read to datasize - offset (more than declared is never read or sent) and a 0 read before datasize is READ_ERROR. Fixed in ConcatenatedReadStream: DeclaredLength covers callback segments as well as files. Measured from Curl.Core.UnitTests: 0 failing members; Core and Conformance fast tests green.
 
 ## Log
 
 - 2026-12-16: Created.
 - 2026-12-16: Backlog -> Doing. Criteria at claim: 8abaa1b5 556a6a21 dc740dc2.
+- 2026-12-16: Doing -> Done. A MIME callback part with a known size is bounded to it and a short one fails with exit 26
