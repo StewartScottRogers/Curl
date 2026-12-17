@@ -47,3 +47,4 @@ Curl already serves NTLM, so the line should list it: the hand-built Curl.Ntlm.U
 ## Log
 
 - 2026-12-16: Created.
+- 2026-12-16: Backlog -> Deferred. Finding closed on the 8.24.0 re-measure (gap run 2026-12-16_1923, gap-platforms run 49976025154); filed from a stale 8.23.0 target. Revisit only if the finding reopens.
