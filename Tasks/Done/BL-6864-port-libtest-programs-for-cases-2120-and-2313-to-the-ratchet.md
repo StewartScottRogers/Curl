@@ -28,7 +28,7 @@ Gap run 2026-12-17_1320 lists 2120 and 2313 as harness-unsupported: lib2120.c (r
 
 ## Notes
 
-Done: ported lib2120.c (`Lib2120.cs`, registered in LibTestPrograms) and added cases 2120 and 2121 (same program, gzip variant) to the ratchet: both pass with no product change. Case 2313 is left out: lib2313.c needs a `socketpair` end returned from `CURLOPT_OPENSOCKETFUNCTION` to be the transfer connection (`CURLSOCKOPT_ALREADY_CONNECTED`), but Curl's open-socket callback only observes the engine's own socket, and the program also tests kernel send-buffer limits; filed as BL-6865. Added `Pausing` to `FakeCurlEngine` for the unpause-failure test. Measured from Curl.Conformance.LibTest.UnitTests only (lib): 0 failing members.
+Done: ported lib2120.c (`Lib2120.cs`, registered in LibTestPrograms) and added cases 2120 and 2121 (same program, gzip variant) to the ratchet: both pass with no product change. Case 2313 is left out: lib2313.c needs a `socketpair` end returned from `CURLOPT_OPENSOCKETFUNCTION` to be the transfer connection (`CURLSOCKOPT_ALREADY_CONNECTED`), but Curl's open-socket callback only observes the engine's own socket, and the program also tests kernel send-buffer limits; filed as BL-6866. Added `Pausing` to `FakeCurlEngine` for the unpause-failure test. Measured from Curl.Conformance.LibTest.UnitTests only (lib): 0 failing members.
 
 ## Log
 
@@ -36,4 +36,4 @@ Done: ported lib2120.c (`Lib2120.cs`, registered in LibTestPrograms) and added c
 - 2026-12-17: Backlog -> Doing. Criteria at claim: fbecace0.
 - 2026-12-17: Doing -> Backlog. criteria written after first claim
 - 2026-12-17: Backlog -> Doing. Criteria at claim: 5fadf2b2 e763ca2a 2ea827c4.
-- 2026-12-17: Doing -> Done. lib2120 ported, cases 2120 and 2121 ratcheted; 2313 filed as BL-6865
+- 2026-12-17: Doing -> Done. lib2120 ported, cases 2120 and 2121 ratcheted; 2313 filed as BL-6866

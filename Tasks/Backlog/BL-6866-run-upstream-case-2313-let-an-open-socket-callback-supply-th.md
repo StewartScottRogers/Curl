@@ -1,5 +1,5 @@
 ---
-id: BL-6865
+id: BL-6866
 title: Run upstream case 2313: let an open-socket callback supply the connection and port lib2313
 priority: Low
 assignee: Claude
@@ -10,7 +10,7 @@ requirement: none
 created: 2026-12-17
 completed:
 ---
-# BL-6865 — Run upstream case 2313: let an open-socket callback supply the connection and port lib2313
+# BL-6866 — Run upstream case 2313: let an open-socket callback supply the connection and port lib2313
 
 ## Goal
 
