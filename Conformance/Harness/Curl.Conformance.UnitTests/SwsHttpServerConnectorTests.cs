@@ -721,6 +721,26 @@ public sealed partial class SwsHttpServerConnectorTests
     }
 
     [TestMethod]
+    public async Task HasInputPending_WhileAReplyWriteHasBeenSentAndNotRead_IsTrueUntilTheClientReadsIt()
+    {
+        Diagnostics.Arrange("reply", FortyFiveBytes);
+        ManualTimeProvider clock = new();
+        SwsHttpServerConnection connection = (SwsHttpServerConnection)await ConnectAsync(new SwsHttpServerConnector(Case(Reply("data", FortyFiveBytes), Reply("servercmd", "writedelay: 100\n")), clock));
+        bool beforeTheRequest = connection.HasInputPending;
+        await WriteAsync(connection, Get);
+        bool firstWriteSent = connection.HasInputPending;
+        _ = await ReadOnceAsync(connection);
+        bool secondWriteNotYetSent = connection.HasInputPending;
+        clock.Advance(TimeSpan.FromMilliseconds(100));
+        bool secondWriteSent = connection.HasInputPending;
+
+        Assert.IsFalse(ObserveValue("before the request", false, beforeTheRequest));
+        Assert.IsTrue(ObserveValue("first write sent", true, firstWriteSent));
+        Assert.IsFalse(ObserveValue("second write not yet sent", false, secondWriteNotYetSent));
+        Assert.IsTrue(ObserveValue("second write sent", true, secondWriteSent));
+    }
+
+    [TestMethod]
     public async Task WriteDelay_WhenTheTimerFiresEarly_WaitsForTheWriteInsteadOfReadingNothing()
     {
         Diagnostics.Arrange("timers fire early by", "1 ms");

@@ -128,6 +128,20 @@ public sealed class IConnectionTests
     }
 
     [TestMethod]
+    public void HasInputPending_WhenNotOverridden_ReturnsFalse()
+    {
+        TestDiagnostics diagnostics = TestDiagnostics.For(TestContext);
+        IConnection connection = new MinimalConnection();
+        diagnostics.Arrange("connection", nameof(MinimalConnection));
+
+        var hasInputPending = connection.HasInputPending;
+
+        diagnostics.Act("has input pending", hasInputPending);
+        diagnostics.Assert("has input pending", false, hasInputPending);
+        Assert.IsFalse(hasInputPending);
+    }
+
+    [TestMethod]
     public void ConcurrentTransferLimit_WhenNotOverridden_ReturnsNull()
     {
         TestDiagnostics diagnostics = TestDiagnostics.For(TestContext);

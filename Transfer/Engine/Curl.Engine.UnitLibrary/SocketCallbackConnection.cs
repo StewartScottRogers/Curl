@@ -40,6 +40,9 @@ internal sealed class SocketCallbackConnection(IConnection inner, CurlSocketClos
     public bool HasPeerClosed => inner.HasPeerClosed;
 
     /// <inheritdoc />
+    public bool HasInputPending => inner.HasInputPending;
+
+    /// <inheritdoc />
     public ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken) => inner.ReadAsync(buffer, cancellationToken);
 
     /// <inheritdoc />

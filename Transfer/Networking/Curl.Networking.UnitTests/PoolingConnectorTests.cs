@@ -675,6 +675,31 @@ public sealed class PoolingConnectorTests
 
     [TestMethod]
     [DataRow(0)]
+    [DataRow(700)]
+    [DataRow(1000)]
+    public async Task ConnectAsync_WhenAnIdleConnectionHasInputPending_ReportsItDeadAndOpensANewOne(int idleMilliseconds)
+    {
+        // curl 8.24.0, upstream test1701: the server sends an unrequested second response while the
+        // connection is idle; the connection is not reused ('input but no transfer, not healthy').
+        await using var pool = CreatePool();
+        var events = new RecordingTransferEvents();
+        await ReturnToPoolAsync(pool, Target());
+        _inner.Opened[0].HasInputPending = true;
+        _time.Advance(idleMilliseconds);
+
+        var fresh = await pool.ConnectAsync(Target() with { Events = events }, CancellationToken.None);
+
+        Diagnostics.Arrange("pooled", $"input pending, idle {idleMilliseconds} ms");
+        Diagnostics.Act("info", string.Join(" | ", events.Info));
+        Diagnostics.Assert("fresh reused", false, fresh.IsReused);
+
+        CollectionAssert.AreEqual(new[] { "Connection 0 seems to be dead, terminating", "shutting down connection #0" }, events.Info);
+        Assert.IsTrue(_inner.Opened[0].IsDisposed);
+        Assert.AreEqual(1L, fresh.ConnectionNumber);
+    }
+
+    [TestMethod]
+    [DataRow(0)]
     [DataRow(999)]
     [DataRow(1000)]
     public async Task ConnectAsync_WhenAnIdleConnectionReportsItsPeerClosed_ReportsItDeadAndOpensANewOne(int idleMilliseconds)
@@ -748,6 +773,22 @@ public sealed class PoolingConnectorTests
 
         Assert.IsFalse(before);
         Assert.IsTrue(lease.Connection.HasPeerClosed);
+        await lease.Connection.DisposeAsync();
+    }
+
+    [TestMethod]
+    public async Task HasInputPending_OfALeaseWhoseConnectionHasInputWaiting_IsTrue()
+    {
+        await using var pool = CreatePool();
+        var lease = await pool.ConnectAsync(Target(), CancellationToken.None);
+        var before = lease.Connection!.HasInputPending;
+        _inner.Opened[0].HasInputPending = true;
+
+        Diagnostics.Act("has input pending", lease.Connection.HasInputPending);
+        Diagnostics.Assert("has input pending", true, lease.Connection.HasInputPending);
+
+        Assert.IsFalse(before);
+        Assert.IsTrue(lease.Connection.HasInputPending);
         await lease.Connection.DisposeAsync();
     }
 

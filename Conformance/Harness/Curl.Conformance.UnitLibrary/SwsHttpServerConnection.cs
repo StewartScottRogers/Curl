@@ -122,6 +122,13 @@ internal sealed class SwsHttpServerConnection : IConnection
     /// <summary>Whether a read would now wait for the client's next write: no reply is waiting and the bytes written hold an unfinished request.</summary>
     public bool AwaitsRequestBytes => readsRequests && pendingSends.Count == 0 && unservedRequestBytes.Count > 0;
 
+    /// <summary>
+    /// Whether reply bytes have been sent that the client has not read: a socket to sws would be readable
+    /// with bytes to take, as under <c>writedelay</c> a later write of a reply, or a second reply the server
+    /// sends unasked, arrives while the connection sits idle (test1701).
+    /// </summary>
+    public bool HasInputPending => pendingSends.Exists(send => send.Bytes.Length > 0 && send.SentAt <= Now);
+
     public EndPoint? RemoteEndPoint { get; init; }
 
     public EndPoint? LocalEndPoint { get; init; }

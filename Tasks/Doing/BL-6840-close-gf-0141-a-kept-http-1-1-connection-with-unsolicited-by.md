@@ -36,11 +36,15 @@ In Curl.Networking.UnitLibrary, change PoolingConnector.IsFoundDead to follow cu
 
 ## Acceptance criteria
 
-- [ ] `behaviour:test1701`: Curl answers what curl 8.24.0 answers, `upstream test1701 passes`, so the item measures `match`.
-- [ ] `dotnet build -warnaserror` is clean and the fast tests (`dotnet test --filter "TestCategory!=Integration"`) are green.
-- [ ] When an option is added or changed, `curl --ai-help` is kept right (CLAUDE.md).
+- [x] `behaviour:test1701`: Curl answers what curl 8.24.0 answers, `upstream test1701 passes`, so the item measures `match`.
+- [x] `dotnet build -warnaserror` is clean and the fast tests (`dotnet test --filter "TestCategory!=Integration"`) are green.
+- [x] When an option is added or changed, `curl --ai-help` is kept right (CLAUDE.md).
 
 ## Notes
+
+- Measured curl 8.24.0 (Schannel, `Record-CurlExchange.ps1 -Connections 2`, server closing after each 200): `--rate 120/m` prints `Connection 0 seems to be dead, terminating` + `shutting down connection #0` then #1; `54/m` and `30/m` print neither (prune). Pool now asks every idle connection (peer closed, or input pending unless HTTP/2); text gains `, terminating`. ADR-0467 amended.
+- New `IConnection.HasInputPending` (default false), forwarded by every wrapping connection; the sws emulation reports sent-but-unread reply bytes; `--rate` joins the options that put the emulated server on the real clock (CurlTimerOptions), as test1701's stray response arrives in real time. No option added or changed, so `--ai-help` is unaffected.
+- Ratchet: test1701 added to PassingUpstreamCases.txt (test675 already there and still passes).
 
 ## Log
 

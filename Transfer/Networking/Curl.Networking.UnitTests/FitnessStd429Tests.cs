@@ -88,6 +88,7 @@ public sealed class FitnessStd429Tests
         Assert.AreEqual(inner.Session, served.Session);
         Assert.AreEqual(inner.IsSharedWithAnotherTransfer, served.IsSharedWithAnotherTransfer);
         Assert.AreEqual(inner.HasPeerClosed, served.HasPeerClosed);
+        Assert.AreEqual(inner.HasInputPending, served.HasInputPending);
         Assert.AreEqual(inner.TryHoldSession(new FakeSession()), served.TryHoldSession(new FakeSession()));
         served.MarkReusable();
         await served.WriteAsync("a"u8.ToArray(), CancellationToken.None);

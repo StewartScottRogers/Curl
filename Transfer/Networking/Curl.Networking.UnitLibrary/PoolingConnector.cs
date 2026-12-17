@@ -206,7 +206,8 @@ public sealed class PoolingConnector : IConnector, IAsyncDisposable
     /// read found the server's close is not handed out: it is reported with curl 8.21.0's
     /// <c>Connection N seems to be dead, terminating</c> and <c>shutting down connection #N</c>,
     /// closed, and the next idle one with the key is tried (ADR-0112). So is one whose peer closed
-    /// it (<see cref="IConnection.HasPeerClosed" />), however short a time it sat idle, as
+    /// it (<see cref="IConnection.HasPeerClosed" />) or, unless it multiplexes, has bytes waiting
+    /// (<see cref="IConnection.HasInputPending" />), however short a time it sat idle, as
     /// curl 8.24.0 asks every idle connection before it reuses it (ADR-1650, which replaced
     /// ADR-0467's one-second rule).
     /// <para>
@@ -577,7 +578,7 @@ public sealed class PoolingConnector : IConnector, IAsyncDisposable
 
     private bool IsFoundDead(PoolEntry match, ITransferEvents events)
     {
-        if (!match.HasReadPeerClose && !match.Connection.HasPeerClosed)
+        if (!match.HasReadPeerClose && !match.Connection.HasPeerClosed && !HoldsStrayInput(match))
         {
             return false;
         }
@@ -586,6 +587,13 @@ public sealed class PoolingConnector : IConnector, IAsyncDisposable
         events.ReportInfo($"shutting down connection #{match.ConnectionNumber}");
         return true;
     }
+
+    /// <summary>
+    /// Tells whether bytes are waiting on an idle connection that does not multiplex: curl 8.24.0 refuses it
+    /// (RFC 9112 section 9.2), the bytes being a stray response or a TLS close notification (BL-6840).
+    /// </summary>
+    private static bool HoldsStrayInput(PoolEntry match) =>
+        match.HttpVersionSpoken == ReusableHttpVersions.Http1 && match.Connection.HasInputPending;
 
     private async ValueTask<PoolEntry?> TakeMatchAsync(ConnectionPoolKey key)
     {
