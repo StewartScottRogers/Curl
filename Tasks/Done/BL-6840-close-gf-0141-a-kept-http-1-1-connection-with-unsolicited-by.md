@@ -8,7 +8,7 @@ depends-on: []
 touches: [Curl.Networking.UnitLibrary, Curl.Networking.UnitTests, Curl.Protocol.Abstractions.UnitLibrary, Curl.Protocol.Abstractions.UnitTests]
 requirement: none
 created: 2026-12-16
-completed:
+completed: 2026-12-16
 ---
 # BL-6840 — Close GF-0141: A kept HTTP/1.1 connection with unsolicited bytes waiting is reused, so the stray response is taken as the next one
 
@@ -50,3 +50,4 @@ In Curl.Networking.UnitLibrary, change PoolingConnector.IsFoundDead to follow cu
 
 - 2026-12-16: Created.
 - 2026-12-16: Backlog -> Doing. Criteria at claim: 7797f3fa 1fd5de8c 28346828.
+- 2026-12-16: Doing -> Done. An idle HTTP/1.x connection that is closed or has input waiting is refused on every reuse as curl 8.24.0 does, so upstream test1701 passes
