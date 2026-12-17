@@ -32,3 +32,4 @@ Filed by BL-6785 (ADR-1641 step 3). Upstream `tool_progress: count retried trans
 ## Log
 
 - 2026-12-16: Created.
+- 2026-12-16: Backlog -> Doing. Criteria at claim: fc52c898 59957342 0aa97a60 5f6ca825.
