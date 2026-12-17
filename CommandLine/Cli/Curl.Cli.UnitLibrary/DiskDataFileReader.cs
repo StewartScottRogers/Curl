@@ -10,13 +10,14 @@ namespace Curl.Cli;
 /// <param name="readAllBytes">Reads every byte of a file, throwing as <see cref="File.ReadAllBytes(string)"/> does.</param>
 /// <param name="openStandardInput">Opens standard input for reading.</param>
 /// <param name="readLastWriteTimeUtc">Reads a file's last write time in UTC, throwing as <see cref="File.GetAttributes(string)"/> does when the file cannot be found, or a <see cref="FileTimeLookupException"/> naming the Windows call that failed.</param>
+/// <param name="readFileLength">Reads a file's length in bytes, throwing as <see cref="FileInfo.Length"/> does; the disk's when <see langword="null"/>.</param>
 /// <param name="reportsWindowsErrors">
 /// Whether a failed modification-time lookup is reported as curl's Windows build reports it
 /// (<c>CreateFile failed: GetLastError 0x0000000N</c>, nothing for file not found); when
 /// <see langword="false"/> it is reported as curl's Linux and macOS builds report a failed
 /// <c>stat</c>, by its <c>strerror</c> text, file not found included.
 /// </param>
-public sealed class DiskDataFileReader(Func<string, byte[]> readAllBytes, Func<Stream> openStandardInput, Func<string, DateTime> readLastWriteTimeUtc, bool reportsWindowsErrors) : IDataFileReader
+public sealed class DiskDataFileReader(Func<string, byte[]> readAllBytes, Func<Stream> openStandardInput, Func<string, DateTime> readLastWriteTimeUtc, bool reportsWindowsErrors, Func<string, long>? readFileLength = null) : IDataFileReader
 {
     private const int ErrorFileNotFound = 2;
 
@@ -33,6 +34,8 @@ public sealed class DiskDataFileReader(Func<string, byte[]> readAllBytes, Func<S
     private static readonly Func<string, byte[]> ReadAllBytesFromDisk = File.ReadAllBytes;
 
     private static readonly Func<Stream> OpenProcessStandardInput = Console.OpenStandardInput;
+
+    private static readonly Func<string, long> ReadFileLengthFromDisk = path => new FileInfo(path).Length;
 
     /// <summary>
     /// The reader over the disk for the operating system this process runs on:
@@ -79,7 +82,7 @@ public sealed class DiskDataFileReader(Func<string, byte[]> readAllBytes, Func<S
     /// <param name="openReplacementStandardInput">Opens the standard input to read.</param>
     /// <returns>The reader.</returns>
     public DiskDataFileReader WithStandardInput(Func<Stream> openReplacementStandardInput) =>
-        new(readAllBytes, openReplacementStandardInput, readLastWriteTimeUtc, reportsWindowsErrors);
+        new(readAllBytes, openReplacementStandardInput, readLastWriteTimeUtc, reportsWindowsErrors, readFileLength);
 
     /// <inheritdoc/>
     public bool TryReadFile(string path, out byte[] contents)
@@ -102,6 +105,20 @@ public sealed class DiskDataFileReader(Func<string, byte[]> readAllBytes, Func<S
     /// <see cref="Directory.Exists(string)"/>.
     /// </remarks>
     public bool OpensAsUnreadableDirectory(string path) => !reportsWindowsErrors && Directory.Exists(path);
+
+    /// <inheritdoc/>
+    /// <remarks>A file whose length cannot be looked up (missing, a directory, access denied) is not longer; reading it reports the failure.</remarks>
+    public bool IsLongerThanIntMaxValue(string path)
+    {
+        try
+        {
+            return (readFileLength ?? ReadFileLengthFromDisk)(path) > int.MaxValue;
+        }
+        catch (Exception exception) when (IsUnreadableFile(exception))
+        {
+            return false;
+        }
+    }
 
     /// <inheritdoc/>
     /// <remarks>

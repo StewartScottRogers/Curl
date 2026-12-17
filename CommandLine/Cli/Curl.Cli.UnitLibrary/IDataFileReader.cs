@@ -25,6 +25,15 @@ public interface IDataFileReader
     /// <returns><see langword="true"/> when the file opens as a directory; the default is <see langword="false"/>.</returns>
     bool OpensAsUnreadableDirectory(string path) => false;
 
+    /// <summary>
+    /// Whether the file is longer than <see cref="int.MaxValue"/> bytes, asked from its length alone so
+    /// no byte of it is read. <c>--data-urlencode</c> refuses such a file as curl 8.24.0 does, because
+    /// <c>curl_easy_escape</c> takes an <see langword="int"/> length (BL-6795).
+    /// </summary>
+    /// <param name="path">The path as typed after <c>@</c>.</param>
+    /// <returns><see langword="true"/> when the file exists and is longer than 2147483647 bytes; the default is <see langword="false"/>.</returns>
+    bool IsLongerThanIntMaxValue(string path) => false;
+
     /// <summary>Reads standard input to its end.</summary>
     /// <returns>Every byte read; empty when standard input is empty or absent.</returns>
     /// <exception cref="IOException">Standard input could not be read.</exception>

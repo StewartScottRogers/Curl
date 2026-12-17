@@ -989,7 +989,14 @@ public static partial class CommandLineOptionTable
             return null;
         }
 
-        CommandLineRefusal? refusal = ReadAtFile(options, value[(split + 1)..], spelledOption, dataFileReader, false, false, out byte[] contents);
+        string file = value[(split + 1)..];
+        if (file != "-" && dataFileReader.IsLongerThanIntMaxValue(file))
+        {
+            encoded = string.Empty;
+            return CommandLineRefusal.TooMuchDataToUrlEncode(spelledOption, options.ErrorsHidden);
+        }
+
+        CommandLineRefusal? refusal = ReadAtFile(options, file, spelledOption, dataFileReader, false, false, out byte[] contents);
         encoded = NameAndEscapedContent(name, contents);
         return refusal;
     }

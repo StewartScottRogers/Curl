@@ -464,6 +464,24 @@ public sealed class CommandLineRefusal
     }
 
     /// <summary>
+    /// Refuses a <c>--data-urlencode</c> value whose content is longer than 2147483647 bytes, in curl 8.24.0's
+    /// three lines: <c>curl: too much data to URL encode</c> (hidden when <paramref name="errorsHidden"/>),
+    /// <c>curl: option &lt;spelled&gt;: is badly used here</c> and the try-help line, with exit code
+    /// <see cref="CurlExitCode.FailedInit"/> (2), because <c>curl_easy_escape</c> takes an <see langword="int"/> length (BL-6795).
+    /// </summary>
+    /// <remarks>Measured with curl 8.24.0 (Git for Windows ucrt64) on 2026-12-16 with a 2147483649-byte file, <c>x@file</c> and <c>@file</c> alike.</remarks>
+    /// <param name="spelledOption">The whole argument as typed, such as <c>--data-urlencode</c>.</param>
+    /// <param name="errorsHidden"><see langword="true"/> when <c>-s</c> without <c>-S</c> was read before the refused option.</param>
+    /// <returns>A refusal of three lines, or two when <paramref name="errorsHidden"/>.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="spelledOption"/> is <see langword="null"/>.</exception>
+    public static CommandLineRefusal TooMuchDataToUrlEncode(string spelledOption, bool errorsHidden)
+    {
+        ArgumentNullException.ThrowIfNull(spelledOption);
+
+        return new CommandLineRefusal(CurlExitCode.FailedInit, errorsHidden ? [] : ["curl: too much data to URL encode"], spelledOption, "is badly used here");
+    }
+
+    /// <summary>
     /// Refuses a <c>-K</c> / <c>--config</c> file that cannot be opened or read, in curl's three lines:
     /// <c>curl: cannot read config from '&lt;file&gt;'</c> (wrapped at <paramref name="terminalColumns"/> as curl wraps it,
     /// and hidden when <paramref name="errorsHidden"/>),
