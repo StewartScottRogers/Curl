@@ -36,3 +36,4 @@ Check `ManagedMultiTransferTests.SocketAction.cs` and `CurlMultiTests` first for
 ## Log
 
 - 2026-12-16: Created.
+- 2026-12-16: Backlog -> Doing. Criteria at claim: 7b6c14a4 be521a5b b65a25f1.
