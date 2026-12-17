@@ -37,3 +37,4 @@ Carry the upload's declared size (known only for `-T file`) to the telnet handle
 ## Log
 
 - 2026-12-17: Created.
+- 2026-12-17: Backlog -> Doing. Criteria at claim: d1806f84 049ef439 072164d3 db8c3e31.
