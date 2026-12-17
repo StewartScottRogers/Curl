@@ -31,3 +31,4 @@ Found by BL-6866, which waits on it to run upstream case 2313 (lib2313.c). `Mana
 ## Log
 
 - 2026-12-17: Created.
+- 2026-12-17: Backlog -> Doing. Criteria at claim: 69e11c20 ae41b6d1 2ea827c4.
