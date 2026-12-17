@@ -109,13 +109,19 @@ internal sealed partial class ManagedMultiTransfer
             return -1;
         }
 
-        TimeSpan connectTimeout = entry.Transfer.Options.Network.ConnectTimeout;
-        TimeSpan limit = connectTimeout > TimeSpan.Zero ? connectTimeout : TcpConnector.DefaultConnectTimeout;
-        TimeSpan overall = entry.Transfer.Options.Transfer.Timeout;
-        limit = overall > TimeSpan.Zero && overall < limit ? overall : limit;
-        TimeSpan left = limit - timeProvider.GetElapsedTime(queued);
+        TimeSpan left = QueuedTimeLimit(entry) - timeProvider.GetElapsedTime(queued);
         return Math.Max(0, (long)Math.Ceiling(left.TotalMilliseconds));
     }
+
+    /// <summary>The shorter of a held-back transfer's connect timeout (curl's default when none is set) and its overall timeout (when one is set).</summary>
+    private static TimeSpan QueuedTimeLimit(MultiEntry entry)
+    {
+        TimeSpan limit = PositiveOrDefault(entry.Transfer.Options.Network.ConnectTimeout, TcpConnector.DefaultConnectTimeout);
+        TimeSpan overall = entry.Transfer.Options.Transfer.Timeout;
+        return overall > TimeSpan.Zero && overall < limit ? overall : limit;
+    }
+
+    private static TimeSpan PositiveOrDefault(TimeSpan value, TimeSpan fallback) => value > TimeSpan.Zero ? value : fallback;
 
     private bool HasQueuedTooLong(MultiEntry entry) => QueuedMillisecondsLeft(entry) == 0;
 

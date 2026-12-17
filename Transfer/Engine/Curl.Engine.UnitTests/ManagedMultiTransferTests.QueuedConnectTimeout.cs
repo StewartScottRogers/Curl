@@ -59,6 +59,64 @@ public sealed partial class ManagedMultiTransferTests
     }
 
     [TestMethod]
+    public async Task GetTimeout_QueuedTransferThatHasTimedOut_NoLongerCountsItsQueuedTime()
+    {
+        SteppedClock time = new();
+        await using ManagedMultiTransfer multi = NewMulti(time);
+        multi.Options = new MultiOptions { MaxTotalConnections = 1 };
+        ControlledEasyTransfer queued = To("http://a.example/");
+        queued.Options = queued.Options with { Network = queued.Options.Network with { ConnectTimeout = TimeSpan.FromMilliseconds(200) } };
+        multi.Add(To("http://a.example/"));
+        multi.Add(queued);
+        await multi.PerformAsync(CancellationToken.None);
+        time.Advance(TimeSpan.FromMilliseconds(200));
+        await multi.PerformAsync(CancellationToken.None);
+        multi.TryReadInfo(out _, out _);
+
+        (CurlMultiCode, long) timeout = multi.GetTimeout();
+
+        Assert.AreEqual(CurlMultiCode.Ok, timeout.Item1);
+        Assert.AreNotEqual(0L, timeout.Item2);
+    }
+
+    [TestMethod]
+    public async Task GetTimeout_AddedTransferNotYetMovedOn_HasNoQueuedTimeToCount()
+    {
+        await using ManagedMultiTransfer multi = NewMulti(new SteppedClock());
+        multi.Options = new MultiOptions { MaxTotalConnections = 1 };
+        multi.Add(To("http://a.example/"));
+        await multi.PerformAsync(CancellationToken.None);
+        multi.Add(To("http://a.example/"));
+
+        (CurlMultiCode, long) timeout = multi.GetTimeout();
+
+        Assert.AreEqual(CurlMultiCode.Ok, timeout.Item1);
+    }
+
+    [TestMethod]
+    public async Task PerformAsync_QueuedTransferWithOverallTimeoutLongerThanConnectTimeout_FailsAtTheConnectTimeout()
+    {
+        SteppedClock time = new();
+        await using ManagedMultiTransfer multi = NewMulti(time);
+        multi.Options = new MultiOptions { MaxTotalConnections = 1 };
+        ControlledEasyTransfer queued = WithTimeout(TimeSpan.FromSeconds(10));
+        queued.Options = queued.Options with { Network = new EasyNetworkOptions { Url = "http://a.example/", ConnectTimeout = TimeSpan.FromSeconds(2) } };
+        multi.Add(To("http://a.example/"));
+        multi.Add(queued);
+
+        await multi.PerformAsync(CancellationToken.None);
+        time.Advance(TimeSpan.FromMilliseconds(1999));
+        await multi.PerformAsync(CancellationToken.None);
+        bool doneBefore = multi.TryReadInfo(out _, out _);
+        time.Advance(TimeSpan.FromMilliseconds(1));
+        await multi.PerformAsync(CancellationToken.None);
+
+        Assert.IsFalse(doneBefore);
+        Assert.IsTrue(multi.TryReadInfo(out CurlMultiMessage? message, out _));
+        Assert.AreEqual(CurlCode.OperationTimedOut, message.Result);
+    }
+
+    [TestMethod]
     public async Task PerformAsync_QueuedTransferWithNoConnectTimeout_IsHeldBeforeCurlsThreeHundredSecondDefaultAndFailsAtIt()
     {
         SteppedClock time = new();
