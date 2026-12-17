@@ -31,3 +31,4 @@ Filed by BL-6785 (ADR-1641 step 3). Upstream `websockets: extend connecting phas
 ## Log
 
 - 2026-12-16: Created.
+- 2026-12-16: Backlog -> Doing. Criteria at claim: 4c3e90fc ce33301a 5f6ca825.
