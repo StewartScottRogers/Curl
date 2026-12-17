@@ -48,3 +48,4 @@ Make no change to Curl's product code. The cause is the same stale target as beh
 ## Log
 
 - 2026-12-16: Created.
+- 2026-12-17: Backlog -> Deferred. GF-0153 closed by hand on the gap branch: test82 was removed upstream in 8.24.0 (tests/data/test82 is 404 at curl-8_24_0); no Curl change is owed
