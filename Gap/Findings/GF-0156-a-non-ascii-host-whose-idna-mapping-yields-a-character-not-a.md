@@ -13,8 +13,8 @@ closed:
 regression: false
 items: [behaviour:test2952]
 touches: [Curl.Protocol.Abstractions.UnitLibrary, Curl.Protocol.Abstractions.UnitTests]
-task:
-tasks: []
+task: BL-6856
+tasks: [BL-6856]
 ---
 # GF-0156 - A non-ASCII host whose IDNA mapping yields a character not allowed in a host name (fullwidth @ to @) is contacted instead of refused with exit 3
 
@@ -37,3 +37,4 @@ In Curl.Protocol.Abstractions.UnitLibrary, CurlUrlHost.NormalizeName: after ToPu
 ## Log
 
 - 2026-12-16_1923: Opened by gap-behaviour.
+- 2026-12-16_2325: Filed BL-6856.
