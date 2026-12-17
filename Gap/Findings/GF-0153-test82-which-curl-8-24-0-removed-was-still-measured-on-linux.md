@@ -5,11 +5,11 @@ area: behaviour
 platform: linux
 key: behaviour:case-removed-in-newer-target
 severity: High
-status: open
+status: closed
 scope: target
 introduced-in:
 opened: 2026-12-16_1923
-closed:
+closed: 2026-12-17_0601
 regression: false
 items: [behaviour:test82]
 touches: []
@@ -38,3 +38,4 @@ Make no change to Curl's product code. The cause is the same stale target as beh
 
 - 2026-12-16_1923: Opened by gap-behaviour.
 - 2026-12-16_2109: Filed BL-6852.
+- 2026-12-17_0601: Closed by hand on evidence, not by a measurement: the case was removed upstream in 8.24.0 (tests/data/test82 at tag curl-8_24_0 returns 404 and exists at curl-8_23_0), and the 8.24.0 re-measure of linux has no behaviour:test82 item, so the tool can never close it. The finding's own Suggestion named this route; no Curl code change is owed.
