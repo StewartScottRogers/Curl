@@ -8,7 +8,7 @@ depends-on: []
 touches: [Conformance/LibTest/Curl.Conformance.LibTest.UnitLibrary/Lib1923.cs, Conformance/LibTest/Curl.Conformance.LibTest.UnitLibrary/Lib1925.cs, Conformance/LibTest/Curl.Conformance.LibTest.UnitLibrary/Lib1990.cs, Conformance/LibTest/Curl.Conformance.LibTest.UnitLibrary/LibTestPrograms.cs, Conformance/LibTest/Curl.Conformance.LibTest.UnitTests/Lib1923Tests.cs, Conformance/LibTest/Curl.Conformance.LibTest.UnitTests/Lib1925Tests.cs, Conformance/LibTest/Curl.Conformance.LibTest.UnitTests/Lib1990Tests.cs, Conformance/Harness/Curl.Conformance.UnitTests/PassingUpstreamCases.txt]
 requirement: none
 created: 2026-12-17
-completed:
+completed: 2026-12-17
 ---
 # BL-6862 — Port libtest programs for cases 1923, 1925 and 1990 to the ratchet
 
@@ -36,3 +36,4 @@ Gap run 2026-12-17_1320 lists these three cases as harness-unsupported (libtest 
 
 - 2026-12-17: Created.
 - 2026-12-17: Backlog -> Doing. Criteria at claim: 31b3dd20 75b3dcb6 b9075639.
+- 2026-12-17: Doing -> Done. cases 1923, 1925 and 1990 ported and on the ratchet
