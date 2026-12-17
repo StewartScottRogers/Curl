@@ -45,3 +45,4 @@ When -m ends a telnet session whose upload is standard input, report 'Timeout wa
 ## Log
 
 - 2026-12-16: Created.
+- 2026-12-16: Backlog -> Doing. Criteria at claim: 15f1313d 1fd5de8c 28346828.
