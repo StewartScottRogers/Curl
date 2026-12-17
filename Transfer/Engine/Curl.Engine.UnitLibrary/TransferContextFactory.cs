@@ -254,6 +254,7 @@ internal sealed class TransferContextFactory(Stream standardInput, TimeProvider?
             ResumeUploadFromUnknownOffset = ResumesUploadFromUnknownOffset(transfer, upload),
             MaxFileSize = MaxFileSizeOf(transfer),
             Upload = CountedUpload(url, UploadOf(url, upload)),
+            UploadSizeIsDeclared = upload is { CanSeek: true },
             PostData = settings.PostData,
             PostWithoutData = settings.PostWithoutData,
             Credentials = lookedUpCredentials ?? CredentialsOrNtlmIdentityOf(authentication, url),

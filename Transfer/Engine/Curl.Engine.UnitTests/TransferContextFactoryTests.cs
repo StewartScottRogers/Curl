@@ -647,6 +647,36 @@ public sealed class TransferContextFactoryTests
     }
 
     [TestMethod]
+    [DataRow(true, true)]
+    [DataRow(false, false)]
+    public void Create_TelnetUrl_DeclaresAnUploadSizeOnlyForASeekableDashTUpload_BL6859(bool seekableUpload, bool expected)
+    {
+        using MemoryStream standardInput = new();
+        using MemoryStream output = new();
+        using Stream upload = seekableUpload ? new MemoryStream() : new UnseekableUpload();
+        string url = "telnet://example.com/";
+
+        TransferContext context = new TransferContextFactory(standardInput)
+            .Create(EasyOptionsFromCommandLine.TransferSettingsOf(Parse(url)), HttpOf(url), BehaviourOf(url), TransferOf(url), ProtocolOf(url), ProxyOf(url), AuthenticationOf(url), NetworkOf(url), CurlUrl.Parse(url), output, null, null, null, upload: upload);
+
+        Assert.AreEqual(expected, context.UploadSizeIsDeclared);
+    }
+
+    [TestMethod]
+    public void Create_TelnetUrlWithoutDashT_DeclaresNoUploadSizeForSeekableStandardInput_BL6859()
+    {
+        using MemoryStream standardInput = new();
+        using MemoryStream output = new();
+        string url = "telnet://example.com/";
+
+        TransferContext context = new TransferContextFactory(standardInput) { ReadsTelnetStandardInputInTextMode = false }
+            .Create(EasyOptionsFromCommandLine.TransferSettingsOf(Parse(url)), HttpOf(url), BehaviourOf(url), TransferOf(url), ProtocolOf(url), ProxyOf(url), AuthenticationOf(url), NetworkOf(url), CurlUrl.Parse(url), output, null, null, null);
+
+        Assert.IsTrue(context.Upload!.CanSeek);
+        Assert.IsFalse(context.UploadSizeIsDeclared);
+    }
+
+    [TestMethod]
     [DataRow("tftp://example.com/x")]
     [DataRow("TELNETS://example.com/")]
     public void Create_OtherScheme_UploadsNothing(string url)

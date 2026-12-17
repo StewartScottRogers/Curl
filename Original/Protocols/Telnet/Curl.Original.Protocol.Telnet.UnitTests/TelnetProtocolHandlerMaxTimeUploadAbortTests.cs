@@ -27,13 +27,36 @@ public sealed class TelnetProtocolHandlerMaxTimeUploadAbortTests
     }
 
     [TestMethod]
-    public async Task ExecuteAsync_MaxTimePassesAfterTheUploadWasReadToItsEnd_KeepsTheTimeOutMessage()
+    public async Task ExecuteAsync_MaxTimePassesAfterADeclaredSizeUploadWasReadToItsEnd_KeepsTheTimeOutMessage()
     {
-        (TransferResult result, List<string> transcript) = await RunAsync(new MemoryStream());
+        // The reply is read and handled before the upload is polled once, and an empty MemoryStream read completes
+        // at once, so the upload has ended before the connection's second read moves the clock: no poll-order race.
+        (TransferResult result, List<string> transcript) = await RunAsync(new MemoryStream(), uploadSizeIsDeclared: true);
 
         Assert.AreEqual(CurlExitCode.OperationTimedOut, result.ExitCode);
         Assert.AreEqual("Time-out", result.ErrorMessage);
         CollectionAssert.AreEqual(new[] { "<= x", "* Time-out", "* shutting down connection #0" }, transcript);
+    }
+
+    [TestMethod]
+    public async Task ExecuteAsync_MaxTimePassesAfterASeekableUploadWithNoDeclaredSizeWasReadToItsEnd_StillAbortsByCallback()
+    {
+        // Standard input redirected from a regular file seeks, but curl's uploadfilesize for it is -1 (BL-6859).
+        (TransferResult result, List<string> transcript) = await RunAsync(new MemoryStream(), uploadSizeIsDeclared: false);
+
+        Assert.AreEqual(CurlExitCode.OperationTimedOut, result.ExitCode);
+        Assert.AreEqual("Timeout was reached", result.ErrorMessage);
+        CollectionAssert.AreEqual(
+            new[] { "<= x", "* operation aborted by callback", "* Time-out", "* shutting down connection #0" },
+            transcript);
+    }
+
+    [TestMethod]
+    public async Task ExecuteAsync_MaxTimePassesWhileADeclaredSizeUploadIsStillBeingRead_AbortsByCallback()
+    {
+        (TransferResult result, _) = await RunAsync(new NeverEndingUploadStream(), uploadSizeIsDeclared: true);
+
+        Assert.AreEqual("Timeout was reached", result.ErrorMessage);
     }
 
     [TestMethod]
@@ -57,7 +80,7 @@ public sealed class TelnetProtocolHandlerMaxTimeUploadAbortTests
         CollectionAssert.AreEqual(new[] { "<= x", "* Time-out", "* shutting down connection #0" }, transcript);
     }
 
-    private static async Task<(TransferResult Result, List<string> Transcript)> RunAsync(Stream? upload)
+    private static async Task<(TransferResult Result, List<string> Transcript)> RunAsync(Stream? upload, bool uploadSizeIsDeclared = false)
     {
         var clock = new TestClock();
         var events = new TranscriptTransferEvents();
@@ -67,6 +90,7 @@ public sealed class TelnetProtocolHandlerMaxTimeUploadAbortTests
                 Url = CurlUrl.Parse("telnet://h/"),
                 Output = new MemoryStream(),
                 Upload = upload,
+                UploadSizeIsDeclared = uploadSizeIsDeclared,
                 MaxTime = TimeSpan.FromSeconds(1),
                 TimeProvider = clock,
                 Events = events,

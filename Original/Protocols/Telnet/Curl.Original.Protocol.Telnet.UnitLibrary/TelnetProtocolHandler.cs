@@ -248,7 +248,7 @@ public sealed class TelnetProtocolHandler(IConnector connector) : IProtocolHandl
         bool onWindows)
     {
         using var uploadCancellation = CancellationTokenSource.CreateLinkedTokenSource(context.CancellationToken);
-        TelnetUploadReader? upload = context.Upload is { } source ? new TelnetUploadReader(source, uploadCancellation.Token) : null;
+        TelnetUploadReader? upload = context.Upload is { } source ? new TelnetUploadReader(source, uploadCancellation.Token, context.UploadSizeIsDeclared) : null;
         try
         {
             TransferResult ended = await ReceiveUntilClosedAsync(connection, context, receiver, outbox, upload, startedAt)
@@ -745,7 +745,8 @@ public sealed class TelnetProtocolHandler(IConnector connector) : IProtocolHandl
     /// </summary>
     /// <param name="source">The upload.</param>
     /// <param name="cancellationToken">Cancels a read still waiting when the session ends.</param>
-    private sealed class TelnetUploadReader(Stream source, CancellationToken cancellationToken)
+    /// <param name="sizeIsDeclared">Whether the upload's size is declared up front (<see cref="ITransferContext.UploadSizeIsDeclared" />).</param>
+    private sealed class TelnetUploadReader(Stream source, CancellationToken cancellationToken, bool sizeIsDeclared)
     {
         private readonly byte[] buffer = new byte[BufferSize];
 
@@ -758,11 +759,11 @@ public sealed class TelnetProtocolHandler(IConnector connector) : IProtocolHandl
         public bool Finished { get; private set; }
 
         /// <summary>
-        /// Gets a value indicating whether the upload has a known size (it can seek, as a <c>-T</c> file does, unlike
-        /// standard input from a pipe or a console) and has been read to its end: the tool's read callback then
+        /// Gets a value indicating whether the upload has a declared size (a <c>-T</c> file has one, standard input
+        /// never does, even redirected from a file) and has been read to its end: the tool's read callback then
         /// answers 0 before it ever looks at <c>-m</c>.
         /// </summary>
-        public bool IsSizeKnownAndFullyRead => Finished && source.CanSeek;
+        public bool IsSizeKnownAndFullyRead => Finished && sizeIsDeclared;
 
         /// <summary>Gets the failure that ends the session, a read the callback aborted, or <see langword="null" /> when none did.</summary>
         public RequestBodyReadFailedException? ReadFailure { get; private set; }

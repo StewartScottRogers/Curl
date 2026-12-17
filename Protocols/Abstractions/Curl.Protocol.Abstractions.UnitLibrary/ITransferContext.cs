@@ -47,6 +47,14 @@ public interface ITransferContext
     bool ResumeUploadFromUnknownOffset { get; }
 
     /// <summary>
+    /// Gets whether <see cref="Upload" /> has a size declared up front, as a <c>-T</c> file has and standard
+    /// input never does: curl's tool reads the size of a <c>-T</c> file (<c>uploadfilesize</c>) and leaves it
+    /// -1 for standard input, whatever standard input is. A context that does not say gives
+    /// <see langword="false" />.
+    /// </summary>
+    bool UploadSizeIsDeclared => false;
+
+    /// <summary>
     /// Gets the byte range requested with <c>-r</c>/<c>--range</c>, or
     /// <see langword="null" /> when the whole resource was asked for.
     /// </summary>

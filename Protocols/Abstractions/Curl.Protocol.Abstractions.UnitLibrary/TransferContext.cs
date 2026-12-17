@@ -30,6 +30,9 @@ public sealed class TransferContext : ITransferContext
     public bool ResumeUploadFromUnknownOffset { get; init; }
 
     /// <inheritdoc />
+    public bool UploadSizeIsDeclared { get; init; }
+
+    /// <inheritdoc />
     public ByteRange? Range { get; init; }
 
     /// <inheritdoc />
