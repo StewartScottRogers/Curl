@@ -45,3 +45,4 @@ Make an equal date meet If-Unmodified-Since, as curl 8.24.0's Curl_meets_timecon
 ## Log
 
 - 2026-12-16: Created.
+- 2026-12-16: Backlog -> Doing. Criteria at claim: ffa68bce 1fd5de8c 28346828.
