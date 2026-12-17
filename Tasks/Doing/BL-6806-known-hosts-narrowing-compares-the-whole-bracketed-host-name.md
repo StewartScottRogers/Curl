@@ -31,3 +31,4 @@ Filed by BL-6785 (ADR-1641 step 3). Upstream `libssh2: make the knownhost name c
 ## Log
 
 - 2026-12-16: Created.
+- 2026-12-16: Backlog -> Doing. Criteria at claim: 72aa2435 b5000375 5f6ca825.
