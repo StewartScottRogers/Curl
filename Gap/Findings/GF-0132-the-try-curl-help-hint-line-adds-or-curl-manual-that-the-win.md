@@ -34,6 +34,7 @@ Make CommandLineRefusal.TryHelpLine (Curl.Cli.UnitLibrary) and the other place t
 
 - 2026-12-11_1627: 547 of 547 items are gaps.
 - 2026-12-11_1826: 0 of 547 items are gaps.
+- 2026-12-16_1923: 0 of 547 items are gaps.
 
 ## Log
 

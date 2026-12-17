@@ -5,12 +5,12 @@ area: behaviour
 platform: linux
 key: behaviour:h2c-upgrade-http2-status-line-accepted
 severity: High
-status: closed
+status: open
 scope: target
 introduced-in:
 opened: 2026-10-15_0751
-closed: 2026-10-19_0804
-regression: false
+closed:
+regression: true
 items: [behaviour:test1704]
 touches: [Curl.Protocol.Http.UnitLibrary, Curl.Protocol.Http.UnitTests]
 task: BL-2715
@@ -52,6 +52,7 @@ In Curl.Protocol.Http.UnitLibrary, fail with exit 8 (CURLE_WEIRD_SERVER_REPLY) w
 - 2026-12-04_0119: 0 of 1 items are gaps.
 - 2026-12-06_1618: 0 of 1 items are gaps.
 - 2026-12-11_1627: 0 of 1 items are gaps.
+- 2026-12-16_1923: 1 of 1 items are gaps.
 
 ## Log
 
@@ -59,3 +60,4 @@ In Curl.Protocol.Http.UnitLibrary, fail with exit 8 (CURLE_WEIRD_SERVER_REPLY) w
 - 2026-10-15_0900: Filed BL-2326.
 - 2026-10-17_2318: Filed BL-2715.
 - 2026-10-19_0804: Closed: run 2026-10-19_0804 measured every item as match or excluded on linux.
+- 2026-12-16_1923: Reopened as a regression: run 2026-12-16_1923 measured behaviour:test1704 as gap again on linux.

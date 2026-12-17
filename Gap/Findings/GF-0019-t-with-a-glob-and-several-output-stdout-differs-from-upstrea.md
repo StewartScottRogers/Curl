@@ -66,6 +66,7 @@ First confirm against the reference curl what test2013/2014 write to stdout with
 - 2026-12-06_1744: 0 of 2 items are gaps.
 - 2026-12-11_1627: 0 of 2 items are gaps.
 - 2026-12-11_1826: 0 of 2 items are gaps.
+- 2026-12-16_1923: 0 of 2 items are gaps.
 
 ## Log
 

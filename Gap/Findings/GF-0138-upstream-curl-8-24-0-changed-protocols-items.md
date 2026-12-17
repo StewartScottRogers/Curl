@@ -5,11 +5,11 @@ area: protocols
 platform: windows
 key: protocols:newest
 severity: High
-status: open
+status: closed
 scope: target
 introduced-in: 8.24.0
 opened: 2026-12-15_0237
-closed:
+closed: 2026-12-16_1923
 regression: false
 items: [protocols:mqtts]
 touches: []
@@ -32,7 +32,9 @@ Bring these items to Curl when the target moves to 8.24.0.
 
 ## Measurements
 
+- 2026-12-16_1923: 0 of 1 items are gaps.
 
 ## Log
 
 - 2026-12-15_0237: Opened from the release diff 8.23.0 to 8.24.0.
+- 2026-12-16_1923: Closed: run 2026-12-16_1923 measured every item as match or excluded on windows.

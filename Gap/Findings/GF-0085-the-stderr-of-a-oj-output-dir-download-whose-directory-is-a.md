@@ -5,12 +5,12 @@ area: behaviour
 platform: linux
 key: behaviour:output-open-warning-unix-strerror
 severity: Medium
-status: closed
+status: open
 scope: target
 introduced-in:
 opened: 2026-10-15_0751
-closed: 2026-10-15_1657
-regression: false
+closed:
+regression: true
 items: [behaviour:test3036]
 touches: [Curl.Console, Curl.Console.UnitTests, Curl.Protocol.Abstractions.UnitLibrary]
 task: BL-2328
@@ -52,9 +52,11 @@ Make Curl.Console's 'Warning: Failed to open the file <path>: <reason>' line (Ou
 - 2026-12-04_0119: 0 of 1 items are gaps.
 - 2026-12-06_1618: 0 of 1 items are gaps.
 - 2026-12-11_1627: 0 of 1 items are gaps.
+- 2026-12-16_1923: 1 of 1 items are gaps.
 
 ## Log
 
 - 2026-10-15_0751: Opened by gap-behaviour.
 - 2026-10-15_0900: Filed BL-2328.
 - 2026-10-15_1657: Closed: run 2026-10-15_1657 measured every item as match or excluded on linux.
+- 2026-12-16_1923: Reopened as a regression: run 2026-12-16_1923 measured behaviour:test3036 as gap again on linux.
