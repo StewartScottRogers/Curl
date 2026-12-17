@@ -232,7 +232,7 @@ public sealed partial class TcpConnectorTests
 
         Diagnostics.Assert("exit code", CurlExitCode.OperationTimedOut, result.ExitCode);
         Assert.AreEqual(CurlExitCode.OperationTimedOut, result.ExitCode);
-        Assert.AreEqual("Connection timeout after 10000 ms", result.ErrorMessage);
+        Assert.AreEqual("Connection timed out after 10000 milliseconds", result.ErrorMessage);
     }
 
     private static FakeTcpDialer FakeDialer() => new() { DialOutcome = _ => new FakeConnection() };

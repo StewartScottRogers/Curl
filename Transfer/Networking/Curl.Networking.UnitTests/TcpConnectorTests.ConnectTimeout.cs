@@ -9,8 +9,8 @@ namespace Curl.Networking;
 /// Pins <see cref="TcpConnector" />'s connect timeout (ADR-0117) against curl 8.21.0 (mingw,
 /// Schannel), measured on 2026-09-28 with <c>Record-CurlExchange.ps1</c> (BL-510 Notes):
 /// <c>-v --connect-timeout 1 http://10.255.255.1/</c> and the same against a loopback listener
-/// that never answers the ClientHello both end with exit 28 and
-/// <c>Connection timeout after &lt;n&gt; ms</c>, also printed as a <c>-v</c> line.
+/// that never answers the ClientHello both end with exit 28; the dial prints
+/// <c>Connection timeout after &lt;n&gt; ms</c>, also printed as a <c>-v</c> line, and the stalled handshake (8.24.0, BL-6861) <c>Connection timed out after &lt;n&gt; milliseconds</c>.
 /// </summary>
 public sealed partial class TcpConnectorTests
 {
@@ -65,7 +65,8 @@ public sealed partial class TcpConnectorTests
 
         Diagnostics.Assert("result.ExitCode", CurlExitCode.OperationTimedOut, result.ExitCode);
         Assert.AreEqual(CurlExitCode.OperationTimedOut, result.ExitCode);
-        Assert.AreEqual("Connection timeout after 1006 ms", result.ErrorMessage);
+        // curl 8.24.0 (Schannel) against a loopback listener that never answers the ClientHello: Connection timed out after 1008 milliseconds (multi.c, BL-6861).
+        Assert.AreEqual("Connection timed out after 1006 milliseconds", result.ErrorMessage);
     }
 
     [TestMethod]
@@ -114,7 +115,7 @@ public sealed partial class TcpConnectorTests
 
         Diagnostics.Assert("result.ExitCode", CurlExitCode.OperationTimedOut, result.ExitCode);
         Assert.AreEqual(CurlExitCode.OperationTimedOut, result.ExitCode);
-        Assert.AreEqual("Connection timeout after 300000 ms", result.ErrorMessage);
+        Assert.AreEqual("Connection timed out after 300000 milliseconds", result.ErrorMessage);
         Assert.AreEqual(TimeSpan.FromSeconds(300), TcpConnector.DefaultConnectTimeout);
     }
 

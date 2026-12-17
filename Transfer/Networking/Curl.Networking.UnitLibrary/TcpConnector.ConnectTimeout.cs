@@ -61,7 +61,10 @@ public sealed partial class TcpConnector
         }
         catch (OperationCanceledException canceled) when (IsEndedByConnectLimit(timeout, started, connectLimit))
         {
-            var message = ConnectionTimeoutMessage(TimedOutMilliseconds(started, connectLimit), IsConnectLimitMaxTime);
+            // curl 8.24.0 prints "Connection timeout after N ms" only while the TCP connect is pending (lib/cf-ip-happy.c);
+            // a limit that passes once the TCP connection is open, as in the TLS handshake, is multi.c's "Connection timed out after N milliseconds" (BL-6861).
+            var isTcpConnected = ConnectResult.CarriedBy(canceled)?.IsTcpConnectedBeforeFailure == true;
+            var message = ConnectionTimeoutMessage(TimedOutMilliseconds(started, connectLimit), IsConnectLimitMaxTime || isTcpConnected);
             target.Events.ReportInfo(message);
             return TimedOutFailure(canceled, message);
         }

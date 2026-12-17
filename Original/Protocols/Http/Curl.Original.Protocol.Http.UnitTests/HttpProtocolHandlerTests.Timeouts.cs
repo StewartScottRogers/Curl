@@ -351,6 +351,38 @@ public sealed partial class HttpProtocolHandlerTests
     }
 
     [TestMethod]
+    [DataRow(1000, null, 1000)]
+    [DataRow(3000, 2000, 2000)]
+    public async Task ExecuteAsync_HandshakeOutlastsTheLimit_FailsWithExit28AndTheTimedOutAfterMillisecondsText(int connectTimeout, int? maxTime, int limit)
+    {
+        // curl 8.24.0 (Schannel) --connect-timeout 1 https://127.0.0.1:<port>/ against a server that accepts and never
+        // answers the ClientHello: curl: (28) Connection timed out after 1008 milliseconds (multi.c, BL-6861).
+        FakeTimeProvider time = new(DateTimeOffset.UnixEpoch);
+        StalledConnector connector = new() { StallsInHandshake = true };
+        TransferContext context = new()
+        {
+            Url = CurlUrl.Parse("https://127.0.0.1:18861/"),
+            Output = new MemoryStream(),
+            TimeProvider = time,
+            ConnectTimeout = TimeSpan.FromMilliseconds(connectTimeout),
+            MaxTime = maxTime is { } max ? TimeSpan.FromMilliseconds(max) : null,
+        };
+        string expected = $"Connection timed out after {limit} milliseconds";
+        Diagnostics.Arrange("connect timeout ms", connectTimeout);
+        Diagnostics.Arrange("expected limit ms", limit);
+
+        Task<TransferResult> transfer = new HttpProtocolHandler(connector, new SilentAuthenticator()).ExecuteAsync(context).AsTask();
+        await connector.Started;
+        time.Advance(TimeSpan.FromMilliseconds(limit));
+        TransferResult result = await transfer;
+
+        WriteResult(result);
+        Diagnostics.Assert("error text", expected, result.ErrorMessage);
+        Assert.AreEqual(CurlExitCode.OperationTimedOut, result.ExitCode);
+        Assert.AreEqual(expected, result.ErrorMessage);
+    }
+
+    [TestMethod]
     public async Task ExecuteAsync_CancelledWhileConnecting_Throws()
     {
         StalledConnector connector = new();
