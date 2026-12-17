@@ -8,7 +8,7 @@ depends-on: []
 touches: [Curl.Original.Protocol.Ssh.UnitLibrary, Curl.Original.Protocol.Ssh.UnitTests, Curl.Ssh.UnitLibrary, Curl.Ssh.UnitTests]
 requirement: none
 created: 2026-12-16
-completed:
+completed: 2026-12-16
 ---
 # BL-6845 — Close GF-0146: An SCP upload with --crlf is converted and sent instead of failing with exit 25
 
@@ -36,13 +36,16 @@ In Curl.Original.Protocol.Ssh.UnitLibrary, make Scp/ScpFileUpload.UploadAsync re
 
 ## Acceptance criteria
 
-- [ ] `behaviour:test694`: Curl answers what curl 8.24.0 answers, `upstream test694 passes`, so the item measures `match`.
-- [ ] `dotnet build -warnaserror` is clean and the fast tests (`dotnet test --filter "TestCategory!=Integration"`) are green.
-- [ ] When an option is added or changed, `curl --ai-help` is kept right (CLAUDE.md).
+- [x] `behaviour:test694`: Curl answers what curl 8.24.0 answers, `upstream test694 passes`, so the item measures `match`.
+- [x] `dotnet build -warnaserror` is clean and the fast tests (`dotnet test --filter "TestCategory!=Integration"`) are green.
+- [x] When an option is added or changed, `curl --ai-help` is kept right (CLAUDE.md).
 
 ## Notes
+
+ScpFileUpload now refuses a non-empty upload with --crlf (exit 25, 'SCP cannot do CRLF conversions on upload') right after the unknown-size check, before any channel opens; an empty upload still uploads; SFTP keeps converting. Test 694 added to PassingUpstreamCases.txt. -B (prefer_ascii) is not visible to the handler (no ITransferContext member), so it is not refused.
 
 ## Log
 
 - 2026-12-16: Created.
 - 2026-12-16: Backlog -> Doing. Criteria at claim: eaa78600 1fd5de8c 28346828.
+- 2026-12-16: Doing -> Done. SCP --crlf non-empty upload refused with exit 25 as curl 8.24.0; test694 on the ratchet
