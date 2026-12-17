@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Engine/Curl.Engine.UnitLibrary/ManagedMultiTransfer.Info.cs, Transfer/Engine/Curl.Engine.UnitLibrary/EngineHttp2PushSink.cs, Transfer/Engine/Curl.Engine.UnitTests/ManagedMultiTransferTests.Limits.cs, Transfer/Engine/Curl.Engine.UnitTests/EngineHttp2PushSinkTests.cs]
 requirement: none
 created: 2026-12-16
-completed:
+completed: 2026-12-16
 ---
 # BL-6817 — CURL_PUSH_ERROROUT ends the parent transfer with CURLE_RECV_ERROR, as curl 8.24.0
 
@@ -22,13 +22,16 @@ Found by BL-6811 (ADR-1641 step 3), row [64] of `Documentation/Planning/Curl-8.2
 
 ## Acceptance criteria
 
-- [ ] `OfferPush` ends the parent with `CurlCode.RecvError` on `CurlPushResult.ErrorOut` (an earlier failure of the parent stays), with the pushed stream still refused, and the doc comments of `ManagedMultiTransfer.OfferPush` and `EngineHttp2PushSink` say so.
-- [ ] `EngineHttp2PushSinkTests.TryAcceptPush_CallbackAnswersErrorOut_...` and `ManagedMultiTransferTests.Limits` `OfferPush_CallbackAnswersErrorOut_...` expect `CurlCode.RecvError` (renamed to say it).
-- [ ] `dotnet build` is clean, `dotnet test --filter "TestCategory!=Integration"` is green for the Engine UnitTests and `Measure-CodeQuality.ps1 -Library Curl.Engine.UnitLibrary` reports no member outside the four gates.
+- [x] `OfferPush` ends the parent with `CurlCode.RecvError` on `CurlPushResult.ErrorOut` (an earlier failure of the parent stays), with the pushed stream still refused, and the doc comments of `ManagedMultiTransfer.OfferPush` and `EngineHttp2PushSink` say so.
+- [x] `EngineHttp2PushSinkTests.TryAcceptPush_CallbackAnswersErrorOut_...` and `ManagedMultiTransferTests.Limits` `OfferPush_CallbackAnswersErrorOut_...` expect `CurlCode.RecvError` (renamed to say it).
+- [x] `dotnet build` is clean, `dotnet test --filter "TestCategory!=Integration"` is green for the Engine UnitTests and `Measure-CodeQuality.ps1 -Library Curl.Engine.UnitLibrary` reports no member outside the four gates.
 
 ## Notes
+
+OfferPush now sets ForcedResult = RecvError (56) on ErrorOut; the pushed stream is still refused. ForcedResult has no other writer, so no earlier-failure case exists in the engine to preserve. Measured from Curl.Engine.UnitTests only: Measure-CodeQuality -Library Curl.Engine.UnitLibrary reports 0 failing members; Curl.Conformance.UnitTests green. No Libcurl push-callback test pinned exit 16 (only the constant is tested). Not ratchet-eligible: no upstream case exercises it.
 
 ## Log
 
 - 2026-12-16: Created.
 - 2026-12-16: Backlog -> Doing. Criteria at claim: 429289bc a36234d4 7dc11072.
+- 2026-12-16: Doing -> Done. CURL_PUSH_ERROROUT ends the parent with CURLE_RECV_ERROR as curl 8.24.0
