@@ -718,7 +718,7 @@ internal sealed class HttpResponseHeadReader
     {
         try
         {
-            builder.StartHead(line);
+            builder.StartHead(line, statusLine.StatusCode);
         }
         catch (HttpTransferException refusal)
         {

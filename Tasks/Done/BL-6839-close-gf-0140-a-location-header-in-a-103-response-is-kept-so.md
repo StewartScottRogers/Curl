@@ -8,7 +8,7 @@ depends-on: []
 touches: [Curl.Original.Protocol.Http.UnitLibrary, Curl.Original.Protocol.Http.UnitTests]
 requirement: none
 created: 2026-12-16
-completed:
+completed: 2026-12-16
 ---
 # BL-6839 — Close GF-0140: A Location header in a 103 response is kept, so a following redirect fails with exit 8 Multiple Location headers
 
@@ -36,9 +36,9 @@ In Curl.Original.Protocol.Http.UnitLibrary, make HttpResponseHeadBuilder.KeepLoc
 
 ## Acceptance criteria
 
-- [ ] `behaviour:test1816`: Curl answers what curl 8.24.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `dotnet build -warnaserror` is clean and the fast tests (`dotnet test --filter "TestCategory!=Integration"`) are green.
-- [ ] When an option is added or changed, `curl --ai-help` is kept right (CLAUDE.md).
+- [x] `behaviour:test1816`: Curl answers what curl 8.24.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `dotnet build -warnaserror` is clean and the fast tests (`dotnet test --filter "TestCategory!=Integration"`) are green.
+- [x] When an option is added or changed, `curl --ai-help` is kept right (CLAUDE.md).
 
 ## Notes
 
@@ -46,3 +46,4 @@ In Curl.Original.Protocol.Http.UnitLibrary, make HttpResponseHeadBuilder.KeepLoc
 
 - 2026-12-16: Created.
 - 2026-12-16: Backlog -> Doing. Criteria at claim: 082550bf 1fd5de8c 28346828.
+- 2026-12-16: Doing -> Done. Location in a 1xx head is ignored, test1816 matches
