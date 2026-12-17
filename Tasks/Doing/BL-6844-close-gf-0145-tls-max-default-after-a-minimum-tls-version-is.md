@@ -45,3 +45,4 @@ In Curl.Cli.UnitLibrary, change CommandLineOptionTable.SetMaximumTlsVersion to c
 ## Log
 
 - 2026-12-16: Created.
+- 2026-12-16: Backlog -> Doing. Criteria at claim: db369f7d 1fd5de8c 28346828.
