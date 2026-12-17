@@ -13,8 +13,8 @@ closed:
 regression: false
 items: [behaviour:test1696, behaviour:test1698]
 touches: [Curl.Original.Protocol.Http.UnitLibrary, Curl.Original.Protocol.Http.UnitTests, Curl.Engine.UnitLibrary, Curl.Engine.UnitTests]
-task:
-tasks: []
+task: BL-6841
+tasks: [BL-6841]
 ---
 # GF-0142 - time_pretransfer, time_posttransfer and time_starttransfer are non-zero after a failed connect or TLS handshake timeout
 
@@ -37,3 +37,4 @@ Leave the three stamps null when the transfer failed before its request phase. I
 ## Log
 
 - 2026-12-16_1923: Opened by gap-behaviour.
+- 2026-12-16_2109: Filed BL-6841.

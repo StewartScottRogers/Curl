@@ -13,8 +13,8 @@ closed:
 regression: false
 items: [behaviour:test2622]
 touches: [Curl.Original.Protocol.Rtsp.UnitLibrary, Curl.Original.Protocol.Rtsp.UnitTests, Curl.Conformance.LibTest.UnitLibrary, Curl.Conformance.LibTest.UnitTests]
-task:
-tasks: []
+task: BL-6846
+tasks: [BL-6846]
 ---
 # GF-0147 - An RTSP request with a body and CURLOPT_CRLF is sent instead of failing with CURLE_UPLOAD_FAILED
 
@@ -37,3 +37,4 @@ Two changes are needed. First, in Curl.Original.Protocol.Rtsp.UnitLibrary, fail 
 ## Log
 
 - 2026-12-16_1923: Opened by gap-behaviour.
+- 2026-12-16_2109: Filed BL-6846.

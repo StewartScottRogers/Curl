@@ -13,8 +13,8 @@ closed:
 regression: true
 items: [behaviour:test675, behaviour:test1498]
 touches: [Curl.Console, Curl.Console.UnitTests]
-task: BL-6328
-tasks: [BL-2170, BL-6328]
+task: BL-6828
+tasks: [BL-2170, BL-6328, BL-6828]
 ---
 # GF-0078 - The progress meter on stderr ends its lines differently from the reference curl (an extra restarted line for a second URL, a final line feed after -T .)
 
@@ -72,3 +72,4 @@ In Curl.Console (ProgressMeterLines and the meter's line endings), match the ref
 - 2026-12-06_1618: Reopened as a regression: run 2026-12-06_1618 measured behaviour:test675, behaviour:test1498 as gap again on windows.
 - 2026-12-06_1744: Closed: run 2026-12-06_1744 measured every item as match or excluded on windows.
 - 2026-12-16_1923: Reopened as a regression: run 2026-12-16_1923 measured behaviour:test675 as gap again on windows.
+- 2026-12-16_2109: Filed BL-6828.

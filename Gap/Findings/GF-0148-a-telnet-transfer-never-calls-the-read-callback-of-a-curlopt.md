@@ -13,8 +13,8 @@ closed:
 regression: false
 items: [behaviour:test1695]
 touches: [Curl.Engine.UnitLibrary, Curl.Engine.UnitTests, Curl.Original.Protocol.Telnet.UnitLibrary, Curl.Original.Protocol.Telnet.UnitTests]
-task:
-tasks: []
+task: BL-6847
+tasks: [BL-6847]
 ---
 # GF-0148 - A telnet transfer never calls the read callback of a CURLOPT_POST handle, so CURL_READFUNC_ABORT does not end it
 
@@ -37,3 +37,4 @@ Two changes are needed, both read from the code and not yet tried. First, in Cur
 ## Log
 
 - 2026-12-16_1923: Opened by gap-behaviour.
+- 2026-12-16_2109: Filed BL-6847.

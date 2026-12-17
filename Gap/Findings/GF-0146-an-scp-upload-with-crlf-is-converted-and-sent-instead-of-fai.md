@@ -13,8 +13,8 @@ closed:
 regression: false
 items: [behaviour:test694]
 touches: [Curl.Original.Protocol.Ssh.UnitLibrary, Curl.Original.Protocol.Ssh.UnitTests, Curl.Ssh.UnitLibrary, Curl.Ssh.UnitTests]
-task:
-tasks: []
+task: BL-6845
+tasks: [BL-6845]
 ---
 # GF-0146 - An SCP upload with --crlf is converted and sent instead of failing with exit 25
 
@@ -37,3 +37,4 @@ In Curl.Original.Protocol.Ssh.UnitLibrary, make Scp/ScpFileUpload.UploadAsync re
 ## Log
 
 - 2026-12-16_1923: Opened by gap-behaviour.
+- 2026-12-16_2109: Filed BL-6845.

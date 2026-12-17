@@ -13,8 +13,8 @@ closed:
 regression: false
 items: [behaviour:test1701]
 touches: [Curl.Networking.UnitLibrary, Curl.Networking.UnitTests, Curl.Protocol.Abstractions.UnitLibrary, Curl.Protocol.Abstractions.UnitTests]
-task:
-tasks: []
+task: BL-6840
+tasks: [BL-6840]
 ---
 # GF-0141 - A kept HTTP/1.1 connection with unsolicited bytes waiting is reused, so the stray response is taken as the next one
 
@@ -37,3 +37,4 @@ In Curl.Networking.UnitLibrary, change PoolingConnector.IsFoundDead to follow cu
 ## Log
 
 - 2026-12-16_1923: Opened by gap-behaviour.
+- 2026-12-16_2109: Filed BL-6840.

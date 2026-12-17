@@ -13,8 +13,8 @@ closed:
 regression: false
 items: [behaviour:test3240]
 touches: [Curl.Cli.UnitLibrary, Curl.Cli.UnitTests]
-task:
-tasks: []
+task: BL-6844
+tasks: [BL-6844]
 ---
 # GF-0145 - --tls-max default after a minimum TLS version is refused with exit 2
 
@@ -37,3 +37,4 @@ In Curl.Cli.UnitLibrary, change CommandLineOptionTable.SetMaximumTlsVersion to c
 ## Log
 
 - 2026-12-16_1923: Opened by gap-behaviour.
+- 2026-12-16_2109: Filed BL-6844.

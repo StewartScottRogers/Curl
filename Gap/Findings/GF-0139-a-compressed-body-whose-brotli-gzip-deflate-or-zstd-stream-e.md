@@ -13,8 +13,8 @@ closed:
 regression: false
 items: [behaviour:test4271, behaviour:test4272, behaviour:test4273]
 touches: [Curl.Original.Protocol.Http.UnitLibrary, Curl.Original.Protocol.Http.UnitTests]
-task:
-tasks: []
+task: BL-6838
+tasks: [BL-6838]
 ---
 # GF-0139 - A --compressed body whose brotli, gzip, deflate or zstd stream ends early exits 0 instead of 61
 
@@ -37,3 +37,4 @@ In Curl.Original.Protocol.Http.UnitLibrary, make HttpContentCodingDecoder (and H
 ## Log
 
 - 2026-12-16_1923: Opened by gap-behaviour.
+- 2026-12-16_2109: Filed BL-6838.

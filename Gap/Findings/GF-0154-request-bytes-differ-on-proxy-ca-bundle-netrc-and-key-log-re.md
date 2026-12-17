@@ -13,8 +13,8 @@ closed:
 regression: false
 items: [environment:ALL_PROXY, environment:CURL_CA_BUNDLE, environment:NETRC, environment:SSLKEYLOGFILE, environment:[scheme]_proxy, environment:http_proxy]
 touches: []
-task:
-tasks: []
+task: BL-6853
+tasks: [BL-6853]
 ---
 # GF-0154 - Request bytes differ on proxy, CA bundle, netrc and key-log recipes because the linux reference is curl 8.23.0 and Curl reports 8.24.0
 
@@ -37,3 +37,4 @@ Make no product change: Curl already reports the targeted version, 8.24.0 (ADR-1
 ## Log
 
 - 2026-12-16_1923: Opened by gap-environment.
+- 2026-12-16_2109: Filed BL-6853.

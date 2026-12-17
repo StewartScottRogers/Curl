@@ -13,8 +13,8 @@ closed:
 regression: false
 items: [features:NTLM]
 touches: [Curl.Cli.UnitLibrary, Curl.Cli.UnitTests]
-task:
-tasks: []
+task: BL-6854
+tasks: [BL-6854]
 ---
 # GF-0155 - Reference build lists NTLM in its Features line; Curl's Linux/macOS FeaturesLine does not
 
@@ -37,3 +37,4 @@ Curl already serves NTLM, so the line should list it: the hand-built Curl.Ntlm.U
 ## Log
 
 - 2026-12-16_1923: Opened by gap-features.
+- 2026-12-16_2109: Filed BL-6854.

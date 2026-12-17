@@ -13,8 +13,8 @@ closed:
 regression: true
 items: [environment:SSL_CERT_DIR, environment:SSL_CERT_FILE, environment:[url-protocol]_PROXY]
 touches: [Curl.Networking.UnitLibrary, Curl.Networking.UnitTests, Curl.Cli.UnitLibrary, Curl.Cli.UnitTests]
-task: BL-4380
-tasks: [BL-2822, BL-4380]
+task: BL-6833
+tasks: [BL-2822, BL-4380, BL-6833]
 ---
 # GF-0097 - An empty SSL_CERT_DIR (or CA path) crashes Curl with an unhandled ArgumentException (exit 134) as soon as a TLS transfer starts
 
@@ -60,3 +60,4 @@ Most likely cause: CaCertificateEnvironment.Apply (Curl.Cli.UnitLibrary) copies 
 - 2026-10-30_2202: Filed BL-4380.
 - 2026-10-31_1828: Closed: run 2026-10-31_1828 measured every item as match or excluded on linux.
 - 2026-12-16_1923: Reopened as a regression: run 2026-12-16_1923 measured environment:SSL_CERT_DIR, environment:SSL_CERT_FILE, environment:[url-protocol]_PROXY as gap again on linux.
+- 2026-12-16_2109: Filed BL-6833.

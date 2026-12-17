@@ -13,8 +13,8 @@ closed:
 regression: false
 items: [behaviour:test1697]
 touches: [Curl.Conformance.UnitLibrary, Curl.Conformance.UnitTests]
-task:
-tasks: []
+task: BL-6842
+tasks: [BL-6842]
 ---
 # GF-0143 - The reference cross-check compares elapsed -w times byte for byte, so a case printing them can never match
 
@@ -37,3 +37,4 @@ No Curl product change is needed: Curl already sets the three timers after a suc
 ## Log
 
 - 2026-12-16_1923: Opened by gap-behaviour.
+- 2026-12-16_2109: Filed BL-6842.

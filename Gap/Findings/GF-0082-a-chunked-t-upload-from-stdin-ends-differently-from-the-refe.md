@@ -13,8 +13,8 @@ closed:
 regression: true
 items: [behaviour:test60, behaviour:test1072, behaviour:test1073]
 touches: [Curl.Protocol.Http.UnitLibrary, Curl.Protocol.Http.UnitTests, Curl.Console, Curl.Console.UnitTests]
-task: BL-2337
-tasks: [BL-2337]
+task: BL-6829
+tasks: [BL-2337, BL-6829]
 ---
 # GF-0082 - A chunked -T - upload from stdin ends differently from the reference curl on Linux: the request differs at the terminating chunk, and a 401/301 retry exits 25 where curl exits 65
 
@@ -60,3 +60,4 @@ Make Curl's chunked upload of an unseekable stdin finish on Linux and macOS the 
 - 2026-10-15_0900: Filed BL-2337.
 - 2026-10-15_1657: Closed: run 2026-10-15_1657 measured every item as match or excluded on linux.
 - 2026-12-16_1923: Reopened as a regression: run 2026-12-16_1923 measured behaviour:test60, behaviour:test1072, behaviour:test1073 as gap again on linux.
+- 2026-12-16_2109: Filed BL-6829.

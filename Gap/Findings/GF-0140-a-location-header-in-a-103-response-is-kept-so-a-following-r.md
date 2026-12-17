@@ -13,8 +13,8 @@ closed:
 regression: false
 items: [behaviour:test1816]
 touches: [Curl.Original.Protocol.Http.UnitLibrary, Curl.Original.Protocol.Http.UnitTests]
-task:
-tasks: []
+task: BL-6839
+tasks: [BL-6839]
 ---
 # GF-0140 - A Location header in a 103 response is kept, so a following redirect fails with exit 8 Multiple Location headers
 
@@ -37,3 +37,4 @@ In Curl.Original.Protocol.Http.UnitLibrary, make HttpResponseHeadBuilder.KeepLoc
 ## Log
 
 - 2026-12-16_1923: Opened by gap-behaviour.
+- 2026-12-16_2109: Filed BL-6839.

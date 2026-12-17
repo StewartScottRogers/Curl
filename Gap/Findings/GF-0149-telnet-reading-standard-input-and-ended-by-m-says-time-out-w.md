@@ -13,8 +13,8 @@ closed:
 regression: false
 items: [behaviour:test1548]
 touches: [Curl.Original.Protocol.Telnet.UnitLibrary, Curl.Original.Protocol.Telnet.UnitTests]
-task:
-tasks: []
+task: BL-6848
+tasks: [BL-6848]
 ---
 # GF-0149 - telnet:// reading standard input and ended by -m says Time-out where the reference says Timeout was reached
 
@@ -37,3 +37,4 @@ When -m ends a telnet session whose upload is standard input, report 'Timeout wa
 ## Log
 
 - 2026-12-16_1923: Opened by gap-behaviour.
+- 2026-12-16_2109: Filed BL-6848.

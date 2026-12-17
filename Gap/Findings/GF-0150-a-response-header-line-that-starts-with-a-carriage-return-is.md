@@ -13,8 +13,8 @@ closed:
 regression: false
 items: [behaviour:test2111]
 touches: [Curl.Original.Protocol.Http.UnitLibrary, Curl.Original.Protocol.Http.UnitTests]
-task:
-tasks: []
+task: BL-6849
+tasks: [BL-6849]
 ---
 # GF-0150 - A response header line that starts with a carriage return is reported as NUL byte in header, not Invalid header termination
 
@@ -37,3 +37,4 @@ In Curl.Original.Protocol.Http.UnitLibrary, refuse a header line after the statu
 ## Log
 
 - 2026-12-16_1923: Opened by gap-behaviour.
+- 2026-12-16_2109: Filed BL-6849.

@@ -13,8 +13,8 @@ closed:
 regression: false
 items: [behaviour:test3059]
 touches: [Curl.Original.Protocol.Http.UnitLibrary, Curl.Original.Protocol.Http.UnitTests, Curl.Original.Protocol.File.UnitLibrary, Curl.Original.Protocol.File.UnitTests]
-task:
-tasks: []
+task: BL-6843
+tasks: [BL-6843]
 ---
 # GF-0144 - -z with a leading dash discards the body when Last-Modified equals the given date
 
@@ -37,3 +37,4 @@ Make an equal date meet If-Unmodified-Since, as curl 8.24.0's Curl_meets_timecon
 ## Log
 
 - 2026-12-16_1923: Opened by gap-behaviour.
+- 2026-12-16_2109: Filed BL-6843.

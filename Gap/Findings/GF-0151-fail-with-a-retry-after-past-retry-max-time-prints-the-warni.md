@@ -13,8 +13,8 @@ closed:
 regression: false
 items: [behaviour:test5031]
 touches: [Curl.Console, Curl.Console.UnitTests]
-task:
-tasks: []
+task: BL-6850
+tasks: [BL-6850]
 ---
 # GF-0151 - --fail with a Retry-After past --retry-max-time prints the warning before the exit 22 error, not after it
 
@@ -37,3 +37,4 @@ In Curl.Console, print Running.AbandonedRetryWarning after the transfer's 'curl:
 ## Log
 
 - 2026-12-16_1923: Opened by gap-behaviour.
+- 2026-12-16_2109: Filed BL-6850.

@@ -13,8 +13,8 @@ closed:
 regression: false
 items: [behaviour:test82]
 touches: []
-task:
-tasks: []
+task: BL-6852
+tasks: [BL-6852]
 ---
 # GF-0153 - test82, which curl 8.24.0 removed, was still measured on Linux because the run used 8.23.0's cases
 
@@ -37,3 +37,4 @@ Make no change to Curl's product code. The cause is the same stale target as beh
 ## Log
 
 - 2026-12-16_1923: Opened by gap-behaviour.
+- 2026-12-16_2109: Filed BL-6852.
