@@ -47,3 +47,4 @@ The Windows reference is built without NTLM and refuses --ntlm and --proxy-ntlm 
 ## Log
 
 - 2026-12-16: Created.
+- 2026-12-16: Backlog -> Doing. Criteria at claim: 89341942 76508a4f 523dfc40 1fd5de8c 28346828.
