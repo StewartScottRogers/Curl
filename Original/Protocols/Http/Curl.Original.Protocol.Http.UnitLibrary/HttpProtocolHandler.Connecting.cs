@@ -246,8 +246,8 @@ public sealed partial class HttpProtocolHandler
     /// <summary>
     /// Reports a connect that failed: whether it went to a forward proxy, and the transfer's
     /// timings with <c>%{time_pretransfer}</c>, <c>%{time_posttransfer}</c> and
-    /// <c>%{time_starttransfer}</c> taken when it failed, as curl 8.21.0 takes them after a
-    /// refused connect or a failed resolve (measured, ADR-0075), and whatever connect timings
+    /// <c>%{time_starttransfer}</c> left unstamped, as curl 8.24.0 leaves them when a transfer fails
+    /// before its request phase (ADR-1651, superseding ADR-0075), and whatever connect timings
     /// the connector recorded before it failed, so a refused dial still reports
     /// <c>%{time_namelookup}</c> (measured, ADR-0091).
     /// </summary>
@@ -262,7 +262,7 @@ public sealed partial class HttpProtocolHandler
             HeaderSize = connect.ProxyConnectHeaderBytes,
             ResponseHeadersStored = connect.ConnectReplyHeadersStored,
             ConnectReplyHeaderCount = connect.ConnectReplyHeadersStored,
-            Timings = new TransferTimings(plan.Started, connect.Timings, failed, failed, failed, failed),
+            Timings = new TransferTimings(plan.Started, connect.Timings, null, null, null, failed),
             ConnectionCount = ReachedAPeer(connect) ? 1 : 0,
         };
     }

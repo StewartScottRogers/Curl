@@ -59,11 +59,10 @@ namespace Curl.Original.Protocol.Mqtt;
 /// exit 18.
 /// </para>
 /// <para>
-/// A packet with no body moves the session as curl's does, however odd the result: a
-/// PINGRESP makes the next packet with a body a PUBLISH or SUBACK even before the CONNACK,
-/// so neither the CONNACK check nor the SUBSCRIBE happens; any other empty packet but
-/// DISCONNECT drops what was awaited, so the next packet's body is read as headers, and the
-/// first of those with a body ends the transfer with exit 0 and nothing written.
+/// A packet with no body is handled as curl 8.24.0's <c>mqtt_doing</c> does (BL-6784): a
+/// DISCONNECT ends the transfer, a PINGRESP leaves the session awaiting what it awaited, and
+/// any other empty packet is a weird server reply (exit 8). The CONNACK must start with the
+/// byte <c>0x20</c>.
 /// </para>
 /// <para>
 /// A failure is thrown as an <see cref="MqttTransferException" /> carrying curl's exit
@@ -194,7 +193,7 @@ internal sealed class MqttSession(
             ReportDoingState(FirstState);
             MqttFixedHeader header = await ReadFixedHeaderPingingWhenIdleAsync().ConfigureAwait(false);
             state = header.RemainingLength == 0
-                ? StateAfterEmptyPacket(header)
+                ? StateAfterEmptyPacket(state, header)
                 : await ReadPacketAsync(state, header, url, postData).ConfigureAwait(false);
         }
     }
@@ -243,13 +242,13 @@ internal sealed class MqttSession(
     }
 
     /// <summary>
-    /// The state after a packet with no body, as curl's <c>MQTT_REMAINING_LENGTH</c> case
-    /// sets it: a DISCONNECT ends the transfer, a PINGRESP awaits a PUBLISH or SUBACK even
-    /// before the CONNACK has come, and any other empty packet drops whatever was awaited.
+    /// The state after a packet with no body, as curl 8.24.0's <c>MQTT_REMAINING_LENGTH</c> case
+    /// sets it: a DISCONNECT ends the transfer, a PINGRESP keeps the state the session was
+    /// in, and any other empty packet is a weird server reply.
     /// </summary>
-    private SessionState StateAfterEmptyPacket(MqttFixedHeader header)
+    private SessionState StateAfterEmptyPacket(SessionState state, MqttFixedHeader header)
     {
-        switch (header.PacketType)
+        switch (header.FirstByte)
         {
             case MqttPackets.DisconnectType:
                 events.ReportInfo(MqttTransferMessages.GotDisconnect);
@@ -257,10 +256,11 @@ internal sealed class MqttSession(
             case MqttPackets.PingResponseType:
                 events.ReportInfo(MqttTransferMessages.ReceivedPingResponse);
                 pingSent = false;
-                return SessionState.AwaitingPublish;
+                return state;
             default:
-                log.EmptyPacketIgnored(header);
-                return SessionState.LeavingBodyUnread;
+                throw new MqttTransferException(
+                    CurlExitCode.WeirdServerReply,
+                    MqttTransferMessages.ZeroLengthPacketUnexpected(header.FirstByte));
         }
     }
 
@@ -278,9 +278,7 @@ internal sealed class MqttSession(
         return state switch
         {
             SessionState.AwaitingConnack => await AcceptConnackAsync(header, url, postData).ConfigureAwait(false),
-            SessionState.AwaitingSuback or SessionState.AwaitingPublish => await ReceivePublishOrSubackAsync(header).ConfigureAwait(false),
-            SessionState.LeavingBodyUnread => LeaveBodyUnread(header),
-            _ => EndUnhandled(header),
+            _ => await ReceivePublishOrSubackAsync(header).ConfigureAwait(false),
         };
     }
 
@@ -295,9 +293,7 @@ internal sealed class MqttSession(
         {
             SessionState.AwaitingConnack => 2,
             SessionState.AwaitingSuback => 3,
-            SessionState.AwaitingPublish => 5,
-            SessionState.LeavingBodyUnread => FirstState,
-            _ => 7,
+            _ => 5,
         };
         if (number != FirstState)
         {
@@ -306,21 +302,6 @@ internal sealed class MqttSession(
     }
 
     private void ReportDoingState(int state) => events.ReportInfo(MqttTransferMessages.DoingState(state));
-
-    /// <summary>Passes over a packet's body, as an empty packet before it made curl do.</summary>
-    private SessionState LeaveBodyUnread(MqttFixedHeader header)
-    {
-        log.BodyLeftUnread(header);
-        return SessionState.StateNotHandled;
-    }
-
-    /// <summary>Ends the transfer with exit 0, as curl's <c>State not handled yet</c> does.</summary>
-    private SessionState EndUnhandled(MqttFixedHeader header)
-    {
-        log.StateNotHandled(header);
-        events.ReportInfo(MqttTransferMessages.StateNotHandled);
-        return SessionState.Done;
-    }
 
     /// <summary>
     /// Checks the CONNACK, then either publishes and disconnects, ending the transfer, or
@@ -371,11 +352,18 @@ internal sealed class MqttSession(
     }
 
     /// <summary>
-    /// Checks the CONNACK. Like curl, only its length and its two bytes are checked, not
-    /// its packet type.
+    /// Checks the CONNACK as curl 8.24.0's <c>mqtt_verify_connack</c> does: its first byte is
+    /// exactly <c>0x20</c>, its length 2 and its two bytes 0.
     /// </summary>
     private async ValueTask VerifyConnackAsync(MqttFixedHeader header)
     {
+        if (header.FirstByte != MqttPackets.ConnackType)
+        {
+            throw new MqttTransferException(
+                CurlExitCode.WeirdServerReply,
+                MqttTransferMessages.ConnackTypeUnexpected(header.FirstByte));
+        }
+
         if (header.RemainingLength != 2)
         {
             throw new MqttTransferException(
@@ -383,7 +371,6 @@ internal sealed class MqttSession(
                 MqttTransferMessages.ConnackLengthUnexpected(header.RemainingLength));
         }
 
-        WarnIfNotConnack(header);
         byte[] body = await reader.ReadBodyAsync(2, CurlExitCode.RecvError, MqttTransferMessages.ReceiveFailed)
             .ConfigureAwait(false);
         events.ReportResponseHeader(body);
@@ -393,14 +380,6 @@ internal sealed class MqttSession(
             throw new MqttTransferException(
                 CurlExitCode.WeirdServerReply,
                 MqttTransferMessages.ConnackRefused(body[0], body[1]));
-        }
-    }
-
-    private void WarnIfNotConnack(MqttFixedHeader header)
-    {
-        if (header.PacketType != MqttPackets.ConnackType)
-        {
-            log.TakenAsConnack(header);
         }
     }
 
@@ -590,7 +569,7 @@ internal sealed class MqttSession(
     /// </summary>
     private enum SessionState
     {
-        /// <summary>The CONNECT is sent; the next packet with a body is taken as the CONNACK.</summary>
+        /// <summary>The CONNECT is sent; the next packet with a body must be the CONNACK.</summary>
         AwaitingConnack,
 
         /// <summary>
@@ -604,20 +583,6 @@ internal sealed class MqttSession(
         /// PUBLISH or a SUBACK, as in <see cref="AwaitingSuback" />.
         /// </summary>
         AwaitingPublish,
-
-        /// <summary>
-        /// An empty packet dropped what was awaited (curl's <c>MQTT_FIRST</c> as next
-        /// state): the next packet's body is left unread, so its bytes are read as the
-        /// fixed header after it.
-        /// </summary>
-        LeavingBodyUnread,
-
-        /// <summary>
-        /// A body was left unread (curl's <c>MQTT_NOSTATE</c> as next state): the next
-        /// packet with a body ends the transfer with exit 0, as curl's
-        /// <c>State not handled yet</c> does.
-        /// </summary>
-        StateNotHandled,
 
         /// <summary>The transfer has ended successfully.</summary>
         Done,

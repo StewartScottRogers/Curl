@@ -7,7 +7,7 @@ namespace Curl.Cli;
 /// </summary>
 public sealed class CommandLineOption
 {
-    private CommandLineOption(string longName, char? shortName, bool takesValue, CommandLineOptionApplier apply, CommandLineOptionApplier? negate = null, bool takesSubject = false, bool endsBundle = false, bool shortNameTurnsOff = false, bool warnsAboutLeadingUnicode = true, bool refusedByWindowsSchannelBuild = false, bool refusedWhenTurnedOn = false, bool refusedWithoutEch = false, bool refusedWithoutCAres = false)
+    private CommandLineOption(string longName, char? shortName, bool takesValue, CommandLineOptionApplier apply, CommandLineOptionApplier? negate = null, bool takesSubject = false, bool endsBundle = false, bool shortNameTurnsOff = false, bool warnsAboutLeadingUnicode = true, bool refusedByWindowsSchannelBuild = false, bool refusedWhenTurnedOn = false, bool refusedWithoutEch = false, bool refusedWithoutCAres = false, bool refusedWithoutNtlm = false)
     {
         RefusedWhenTurnedOn = refusedWhenTurnedOn;
         LongName = longName;
@@ -21,6 +21,7 @@ public sealed class CommandLineOption
         RefusedByWindowsSchannelBuild = refusedByWindowsSchannelBuild;
         RefusedByBuildsWithoutEch = refusedWithoutEch;
         RefusedByBuildsWithoutCAres = refusedWithoutCAres;
+        RefusedByBuildsWithoutNtlm = refusedWithoutNtlm;
     }
 
     /// <summary>
@@ -87,6 +88,12 @@ public sealed class CommandLineOption
     /// and so does Curl unless the parse reads as a c-ares build (<see cref="CommandLineOptions.ActsAsCAresBuild"/>, ADR-0841).
     /// </summary>
     public bool RefusedByBuildsWithoutCAres { get; }
+
+    /// <summary>
+    /// <see langword="true"/> for a row returned by <see cref="RefusedWithoutNtlm"/>: curl 8.24.0 dropped NTLM and refuses the
+    /// option with exit 2, and so does Curl unless the parse reads as an NTLM build (<see cref="CommandLineOptions.ActsAsNtlmBuild"/>, ADR-1641).
+    /// </summary>
+    public bool RefusedByBuildsWithoutNtlm { get; }
 
     /// <summary>
     /// <see langword="true"/> for a row built with <see cref="UnsupportedFlagTurnedOffQuietly"/>: turning the
@@ -188,6 +195,30 @@ public sealed class CommandLineOption
             ShortNameTurnsOff,
             warnsAboutLeadingUnicode: false,
             refusedWithoutCAres: true);
+    }
+
+    /// <summary>
+    /// Returns this row refused with <see cref="CommandLineRefusal.InstalledLibcurlDoesNotSupport"/> unless the
+    /// parse reads as a curl built with NTLM (<see cref="CommandLineOptions.ActsAsNtlmBuild"/>), and otherwise
+    /// applied as before. curl 8.24.0 dropped NTLM but kept its options: <c>--ntlm</c> is refused while
+    /// <c>--no-ntlm</c> is accepted, and <c>--proxy-ntlm</c> is refused along with <c>--no-proxy-ntlm</c>, because
+    /// that case does not look at the toggle (<c>src/tool_getparam.c</c>, ADR-1641).
+    /// </summary>
+    /// <param name="alsoWhenTurnedOff"><see langword="true"/> when the <c>--no-</c> spelling is refused too.</param>
+    /// <returns>The row, refused on a build without NTLM.</returns>
+    public CommandLineOption RefusedWithoutNtlm(bool alsoWhenTurnedOff)
+    {
+        return new CommandLineOption(
+            LongName,
+            ShortName,
+            TakesValue,
+            Refusing(options => !options.ActsAsNtlmBuild, Apply),
+            alsoWhenTurnedOff ? Refusing(options => !options.ActsAsNtlmBuild, Negate!) : Negate,
+            TakesSubject,
+            EndsBundle,
+            ShortNameTurnsOff,
+            warnsAboutLeadingUnicode: false,
+            refusedWithoutNtlm: true);
     }
 
     /// <summary>

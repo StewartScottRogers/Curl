@@ -109,6 +109,7 @@ internal sealed partial class CurlCommandRunner
         return new(WriteOutUrlCredentials.Strip(debugWriteOut.Apply(info)), result, WriteOutGivenUrl(options, urlAsCurlHoldsIt, heldTransferUrl), transfer.UrlNumber)
         {
             GivenUrlWasNeverSet = Running.HeaderFileCouldNotBeOpened,
+            PathAsIs = options.PathAsIs,
             OutputFileName = Running.OutputFileName,
             RetryCount = Running.RetryCount,
             LibraryVersion = debugWriteOut.LibraryVersionOr(TransferWriteOutVariables.FormatLibraryVersion(OperatingSystem.IsWindows(), OperatingSystem.IsMacOS())),

@@ -14,7 +14,7 @@ namespace Curl.Cli;
 public static class CurlVersionText
 {
     /// <summary>The second line, the reference build's release date.</summary>
-    public const string ReleaseDateLine = "Release-Date: 2026-10-14";
+    public const string ReleaseDateLine = "Release-Date: 2026-12-09";
 
     /// <summary>
     /// The third line: the schemes the registered handlers serve, in curl's alphabetical order —
@@ -34,7 +34,7 @@ public static class CurlVersionText
     /// HTTP handler decodes <c>br</c>, <c>gzip</c> and <c>deflate</c> bodies, and <c>HTTP2</c>
     /// now that curl offers h2 by ALPN by default (ADR-1274), and <c>GSS-API</c> off Windows, and
     /// <c>Kerberos</c> and <c>SPNEGO</c> on every platform, now that <c>--negotiate</c> is answered
-    /// (ADR-0142, ADR-0176), <c>NTLM</c> on every platform now that <c>--ntlm</c> is (ADR-0181).
+    /// (ADR-0142, ADR-0176). No <c>NTLM</c>: curl 8.24.0 dropped it and lists it no more, whatever Curl's extensions add (ADR-1641, BL-6742).
     /// <c>HTTP3</c> on every platform, as curl 8.21.0 built with ngtcp2 and nghttp3 lists it, because Curl speaks HTTP/3 over its hand-built QUIC and accepts <c>--http3</c> and <c>--http3-only</c> (ADR-1282, superseding ADR-0540, ADR-0521 and ADR-0451, BL-5289).
     /// No <c>TLS-SRP</c>: curl 8.22.0 dropped TLS-SRP, so its <c>lib/version.c</c> lists it no more (ADR-0480, BL-2152).
     /// BL-1417's audit added <c>alt-svc</c>, <c>HSTS</c>, <c>HTTPS-proxy</c>, <c>IDN</c>,
@@ -46,7 +46,7 @@ public static class CurlVersionText
     /// <c>--ssl-sessions</c> loads and saves TLS session tickets there (ADR-0319, ADR-0519, BL-2331); the
     /// Schannel build refuses <c>--ssl-sessions</c> (ADR-0397), so <see cref="WindowsFeaturesLine"/> leaves it out.
     /// </summary>
-    public const string FeaturesLine = "Features: alt-svc AsynchDNS brotli GSS-API HSTS HTTP2 HTTP3 HTTPS-proxy IDN IPv6 Kerberos Largefile libz NTLM PSL SPNEGO SSL SSLS-EXPORT threadsafe UnixSockets zstd";
+    public const string FeaturesLine = "Features: alt-svc AsynchDNS brotli GSS-API HSTS HTTP2 HTTP3 HTTPS-proxy IDN IPv6 Kerberos Largefile libz PSL SPNEGO SSL SSLS-EXPORT threadsafe UnixSockets zstd";
 
     /// <summary>
     /// The fourth line on Windows: <see cref="FeaturesLine"/> with <c>SSPI</c> after <c>SSL</c>, as the
@@ -56,7 +56,7 @@ public static class CurlVersionText
     /// without <c>GSS-API</c>, which the Schannel reference build does not list because Negotiate and
     /// Kerberos answer through SSPI there (ADR-0449, BL-1823), with <c>HTTP2</c>, as the port speaks HTTP/2 by ALPN by default (ADR-1274), with <c>HTTP3</c> (ADR-1282), and with <c>Unicode</c> after <c>threadsafe</c>, as Windows' own curl 8.23.0 lists it, because the port reads its arguments and names its files in Unicode there (ADR-1542).
     /// </summary>
-    public const string WindowsFeaturesLine = "Features: alt-svc AsynchDNS brotli HSTS HTTP2 HTTP3 HTTPS-proxy IDN IPv6 Kerberos Largefile libz NTLM PSL SPNEGO SSL SSPI threadsafe Unicode UnixSockets zstd";
+    public const string WindowsFeaturesLine = "Features: alt-svc AsynchDNS brotli HSTS HTTP2 HTTP3 HTTPS-proxy IDN IPv6 Kerberos Largefile libz PSL SPNEGO SSL SSPI threadsafe Unicode UnixSockets zstd";
 
     /// <summary>Returns the four lines for the platform described, without line terminators.</summary>
     /// <param name="isWindows">Whether the running system is Windows (<see cref="OperatingSystem.IsWindows"/>).</param>
@@ -64,7 +64,7 @@ public static class CurlVersionText
     /// <returns>
     /// The version line, <see cref="ReleaseDateLine"/>, <see cref="ProtocolsLine"/>, and
     /// <see cref="WindowsFeaturesLine"/> on Windows or <see cref="FeaturesLine"/> anywhere else.
-    /// The version line names the mingw triple and <c>Schannel</c> on Windows, the Apple triple and
+    /// The version line names the mingw triple, <c>Schannel</c> and the 8.24.0 Schannel build's library versions on Windows (ADR-1645), the Apple triple and
     /// <c>SecureTransport</c> on macOS, and the GNU/Linux triple and <c>OpenSSL</c> anywhere else.
     /// </returns>
     public static IReadOnlyList<string> Lines(bool isWindows, bool isMacOS) =>
@@ -73,7 +73,7 @@ public static class CurlVersionText
             : [VersionLine(isWindows, isMacOS), ReleaseDateLine, ProtocolsLine, FeaturesLine];
 
     private static string VersionLine(bool isWindows, bool isMacOS) =>
-        isWindows ? "curl 8.23.0 (Windows) libcurl/8.23.0 Schannel zlib/1.3.2 WinIDN WinLDAP"
-        : isMacOS ? "curl 8.23.0 (aarch64-apple-darwin25.0.0) libcurl/8.23.0 SecureTransport"
-        : "curl 8.23.0 (x86_64-pc-linux-gnu) libcurl/8.23.0 OpenSSL";
+        isWindows ? "curl 8.24.0 (x86_64-w64-mingw32) libcurl/8.24.0 Schannel zlib/1.4 brotli/1.2.1 zstd/1.6.0 WinIDN libpsl/0.23.3 libssh2/1.11.1 WinLDAP"
+        : isMacOS ? "curl 8.24.0 (aarch64-apple-darwin25.0.0) libcurl/8.24.0 SecureTransport"
+        : "curl 8.24.0 (x86_64-pc-linux-gnu) libcurl/8.24.0 OpenSSL";
 }

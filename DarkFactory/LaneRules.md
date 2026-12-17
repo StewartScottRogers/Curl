@@ -5,7 +5,10 @@ A lane's headless run loads this file in place of the repository's root `CLAUDE.
 material (herdr, audio, releases, the audit and gap offices' operation, git exceptions
 that only an interactive session uses). Where the lane prompt or a skill says "CLAUDE.md",
 read it as these rules. A project folder's own `CLAUDE.md` still holds that project's
-rules: read it before changing anything in that folder.
+rules: read it before changing anything in that folder. It holds rules only, at most 8,192
+characters (the build checks it). How the code works is in `Internals.md` beside it: search that for
+the type or option you are changing, read only that part, never the whole file, and describe what
+you change there by correcting the paragraph it belongs to.
 
 ## What Curl is
 Curl is a drop-in replacement for the `curl` command-line tool, written in C# on .NET 10:
@@ -16,7 +19,7 @@ interfaces so it can be unit tested without a network.
 ## Toolchain and commands
 - .NET SDK 10 (`global.json` pins it). Target framework `net10.0` unless a project says
   otherwise. Solution file `Curl.slnx` at the repository root. The shell is the host's: Windows
-  PowerShell on Windows, PowerShell 7 (`pwsh`) on Linux and macOS; scripts build paths with
+  PowerShell on Windows, PowerShell 7 (`pwsh`) on Linux and macOS, where every `powershell` command in a skill, command or agent runs as `pwsh`; scripts build paths with
   `Join-Path` or forward slashes (BL-3934).
 - Build: `dotnet build`
 - Fast tests (default): `dotnet test --filter "TestCategory!=Integration"`

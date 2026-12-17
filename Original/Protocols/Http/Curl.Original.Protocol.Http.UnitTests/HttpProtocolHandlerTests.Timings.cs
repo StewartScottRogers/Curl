@@ -55,9 +55,9 @@ public sealed partial class HttpProtocolHandlerTests
     [TestMethod]
     [DataRow(CurlExitCode.CouldntResolveHost, DisplayName = "6")]
     [DataRow(CurlExitCode.CouldntConnect, DisplayName = "7")]
-    public async Task ExecuteAsync_ConnectFails_ReportsPreAndPostAndStartTransferAsTheMomentItFailed(CurlExitCode exitCode)
+    public async Task ExecuteAsync_ConnectFails_LeavesPreAndPostAndStartTransferUnstamped(CurlExitCode exitCode)
     {
-        // curl 8.21.0, http://127.0.0.1:1/: exit 7, c=0.000000|pre=2.030259|post=2.030259|st=2.030259|t=2.030262.
+        // curl 8.24.0 (upstream test1698): exit 7, pre=0.000000 post=0.000000 start=0.000000 (ADR-1651).
         Diagnostics.Arrange("connect result", $"failed, {exitCode}");
         TransferResult result = await Handler(new QueueConnector(ConnectResult.Failed(exitCode, "failed")))
             .ExecuteAsync(TimedContext("http://127.0.0.1:1/", new SteppingTimeProvider(100)));
@@ -66,13 +66,13 @@ public sealed partial class HttpProtocolHandlerTests
         WriteResult(result);
         WriteTimings(timings);
         Diagnostics.Assert("started", 100L, timings.Started);
-        Diagnostics.Assert("sent, first byte and completed equal ready", true, timings.RequestReady == timings.RequestSent && timings.RequestReady == timings.FirstByteReceived && timings.RequestReady == timings.Completed);
+        Diagnostics.Assert("pretransfer, posttransfer and starttransfer stamps", true, timings.RequestReady is null && timings.RequestSent is null && timings.FirstByteReceived is null);
         Assert.AreEqual(100L, timings.Started);
         Assert.IsNull(timings.Connect);
-        Assert.IsTrue(timings.RequestReady > timings.Started, "pretransfer is not zero.");
-        Assert.AreEqual(timings.RequestReady, timings.RequestSent);
-        Assert.AreEqual(timings.RequestReady, timings.FirstByteReceived);
-        Assert.AreEqual(timings.RequestReady, timings.Completed);
+        Assert.IsNull(timings.RequestReady);
+        Assert.IsNull(timings.RequestSent);
+        Assert.IsNull(timings.FirstByteReceived);
+        Assert.IsTrue(timings.Completed > timings.Started);
         Assert.IsFalse(result.Report.UsedProxy);
     }
 

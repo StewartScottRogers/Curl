@@ -13,7 +13,7 @@ namespace Curl.Original.Protocol.Ftp;
 /// </param>
 /// <param name="AfterTransfer">
 /// Values with a <c>-</c> prefix: sent once the transfer has succeeded, before
-/// <c>QUIT</c>; never after a failed one.
+/// the connection closes; never after a failed one.
 /// </param>
 internal sealed record FtpQuoteCommands(
     IReadOnlyList<FtpQuoteCommand> AfterLogin,

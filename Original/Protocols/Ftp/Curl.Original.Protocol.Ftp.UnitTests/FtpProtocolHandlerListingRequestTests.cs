@@ -40,7 +40,7 @@ public sealed class FtpProtocolHandlerListingRequestTests
     {
         FtpRun run = await RunAsync(RootUrl, Login + Passive + Opened, Names, c => new TransferContext { Url = c.Url, Output = c.Output, Http = new HttpRequestOptions { CustomMethod = command } });
 
-        AssertSent(RootTypeSent + command + "\r\nQUIT\r\n", run);
+        AssertSent(RootTypeSent + command + "\r\n", run);
         Assert.AreEqual(FtpAsciiOutput.Of(Names), run.OutputText);
         Assert.AreEqual(TransferResult.Success(Names.Length), run.Result);
     }
@@ -50,7 +50,7 @@ public sealed class FtpProtocolHandlerListingRequestTests
     {
         FtpRun run = await RunAsync(RootUrl, Login + Passive + Opened, Names, c => new TransferContext { Url = c.Url, Output = c.Output, ListOnly = true, Http = new HttpRequestOptions { CustomMethod = "LIST -a" } });
 
-        AssertSent(RootTypeSent + "LIST -a\r\nQUIT\r\n", run);
+        AssertSent(RootTypeSent + "LIST -a\r\n", run);
     }
 
     [TestMethod]
@@ -58,7 +58,7 @@ public sealed class FtpProtocolHandlerListingRequestTests
     {
         FtpRun run = await RunAsync("ftp://127.0.0.1:18321/sub/", Login + Passive + Opened, Names, c => new TransferContext { Url = c.Url, Output = c.Output, FtpFileMethod = FtpFileMethod.NoCwd, Http = new HttpRequestOptions { CustomMethod = "NLST" } });
 
-        AssertSent(RootTypeSent + "NLST sub\r\nQUIT\r\n", run);
+        AssertSent(RootTypeSent + "NLST sub\r\n", run);
     }
 
     [TestMethod]
@@ -69,7 +69,7 @@ public sealed class FtpProtocolHandlerListingRequestTests
 
         FtpRun run = await RunAsync(FileUrl, replies, data, c => new TransferContext { Url = c.Url, Output = c.Output, Http = new HttpRequestOptions { CustomMethod = "NLST" } });
 
-        AssertSent("USER anonymous\r\nPASS ftp@example.com\r\nPWD\r\nCWD dir\r\nEPSV\r\nTYPE I\r\nSIZE f.txt\r\nRETR f.txt\r\nQUIT\r\n", run);
+        AssertSent("USER anonymous\r\nPASS ftp@example.com\r\nPWD\r\nCWD dir\r\nEPSV\r\nTYPE I\r\nSIZE f.txt\r\nRETR f.txt\r\n", run);
         Assert.AreEqual(data, run.OutputText);
     }
 
@@ -80,7 +80,7 @@ public sealed class FtpProtocolHandlerListingRequestTests
     {
         FtpRun run = await RunAsync(RootUrl, Login + Passive + Opened, Names, c => new TransferContext { Url = c.Url, Output = c.Output, ListOnly = listOnly, Http = new HttpRequestOptions() });
 
-        AssertSent(RootTypeSent + expectedVerb + "\r\nQUIT\r\n", run);
+        AssertSent(RootTypeSent + expectedVerb + "\r\n", run);
     }
 
     private void AssertSent(string expected, FtpRun run)

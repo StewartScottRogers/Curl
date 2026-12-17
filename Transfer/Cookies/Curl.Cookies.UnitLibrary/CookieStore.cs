@@ -93,17 +93,18 @@ public sealed class CookieStore : ICookieStore
     /// <summary>
     /// Builds the <c>Cookie</c> header value as <see cref="GetCookieHeader(CurlUrl, bool, DateTimeOffset)"/>
     /// does, reporting to <paramref name="events"/> the <c>-v</c> lines
-    /// <see cref="GetCookieHeader(CurlUrl, bool, DateTimeOffset, IReadOnlyList{string}, ITransferEvents)"/>
+    /// <see cref="GetCookieHeader(CurlUrl, bool, DateTimeOffset, IReadOnlyList{string}, ITransferEvents, bool)"/>
     /// reports when a limit cuts the header short.
     /// </summary>
     /// <param name="url">The request URL.</param>
     /// <param name="secure">Whether the request goes over TLS.</param>
     /// <param name="now">The time that decides which stored cookies have expired.</param>
     /// <param name="events">Where the <c>-v</c> lines are reported.</param>
+    /// <param name="usedProxy">Whether the request goes through a proxy, which stops a loopback host counting as secure (curl 8.24.0, BL-6762).</param>
     /// <returns>The header value, or <see langword="null"/> when there is nothing to send.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="url"/> or <paramref name="events"/> is <see langword="null"/>.</exception>
-    public string? GetCookieHeader(CurlUrl url, bool secure, DateTimeOffset now, ITransferEvents events) =>
-        GetCookieHeader(url, secure, now, cookieStrings, events);
+    public string? GetCookieHeader(CurlUrl url, bool secure, DateTimeOffset now, ITransferEvents events, bool usedProxy = false) =>
+        GetCookieHeader(url, secure, now, cookieStrings, events, usedProxy);
 
     /// <summary>
     /// Builds the <c>Cookie</c> header value as <see cref="GetCookieHeader(CurlUrl, bool, DateTimeOffset)"/>
@@ -135,16 +136,17 @@ public sealed class CookieStore : ICookieStore
     /// <param name="now">The time that decides which stored cookies have expired.</param>
     /// <param name="cookieStrings">The strings sent after the stored cookies, verbatim, in order.</param>
     /// <param name="events">Where the <c>-v</c> lines are reported, outside the store's lock.</param>
+    /// <param name="usedProxy">Whether the request goes through a proxy, which stops a loopback host counting as secure (curl 8.24.0, BL-6762).</param>
     /// <returns>The header value, or <see langword="null"/> when there is nothing to send.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="url"/>, <paramref name="cookieStrings"/> or <paramref name="events"/> is <see langword="null"/>.</exception>
-    public string? GetCookieHeader(CurlUrl url, bool secure, DateTimeOffset now, IReadOnlyList<string> cookieStrings, ITransferEvents events)
+    public string? GetCookieHeader(CurlUrl url, bool secure, DateTimeOffset now, IReadOnlyList<string> cookieStrings, ITransferEvents events, bool usedProxy = false)
     {
         ArgumentNullException.ThrowIfNull(url);
         ArgumentNullException.ThrowIfNull(cookieStrings);
         ArgumentNullException.ThrowIfNull(events);
 
         string host = CookieOrigin.HostOf(url);
-        bool secureContext = secure || CookieOrigin.IsLoopback(host);
+        bool secureContext = secure || (!usedProxy && CookieOrigin.IsLoopback(host));
         string path = url.AbsolutePath;
         StringBuilder header = new();
         List<string> verboseLines;
@@ -447,7 +449,7 @@ public sealed class CookieStore : ICookieStore
     /// <summary>
     /// Stores the cookies from every <c>Set-Cookie</c> header of one response to a request for
     /// <paramref name="url"/>, in order, as successive
-    /// <see cref="StoreFromResponse(CurlUrl, string, int, DateTimeOffset, ITransferEvents)"/> calls
+    /// <see cref="StoreFromResponse(CurlUrl, string, int, DateTimeOffset, ITransferEvents, bool)"/> calls
     /// counting from 0.
     /// </summary>
     /// <param name="url">The URL of the request the response answered.</param>
@@ -491,12 +493,12 @@ public sealed class CookieStore : ICookieStore
     /// <c>Added cookie n="v" for domain d, path p, expire e</c> (<c>Replaced</c> for one that replaced a
     /// namesake), and so is each one this store drops by the Public Suffix List or to protect a
     /// <c>Secure</c> cookie. A header <see cref="SetCookieParser"/> refuses is reported with the line
-    /// <see cref="SetCookieParser.Parse(string, CurlUrl, DateTimeOffset, out string?)"/> gives, or not at all
+    /// <see cref="SetCookieParser.Parse(string, CurlUrl, DateTimeOffset, out string?, bool)"/> gives, or not at all
     /// where curl prints nothing; one past the limit is not reported.
     /// </para>
     /// </remarks>
     /// <exception cref="ArgumentNullException"><paramref name="url"/>, <paramref name="setCookieHeader"/> or <paramref name="events"/> is <see langword="null"/>.</exception>
-    public int StoreFromResponse(CurlUrl url, string setCookieHeader, int storedFromResponse, DateTimeOffset now, ITransferEvents events)
+    public int StoreFromResponse(CurlUrl url, string setCookieHeader, int storedFromResponse, DateTimeOffset now, ITransferEvents events, bool usedProxy = false)
     {
         ArgumentNullException.ThrowIfNull(url);
         ArgumentNullException.ThrowIfNull(setCookieHeader);
@@ -507,9 +509,9 @@ public sealed class CookieStore : ICookieStore
             return storedFromResponse;
         }
 
-        Cookie? cookie = ParseReportingRefusal(setCookieHeader, url, now, events);
+        Cookie? cookie = ParseReportingRefusal(setCookieHeader, url, now, usedProxy, events);
         string host = CookieOrigin.HostOf(url);
-        bool secureOrigin = CookieOrigin.IsSecure(url);
+        bool secureOrigin = CookieOrigin.IsSecure(url, usedProxy);
         ReceivedCookieOutcome? outcome = null;
         lock (storeLock)
         {
@@ -555,9 +557,9 @@ public sealed class CookieStore : ICookieStore
     }
 
     /// <summary>Reads <paramref name="header"/> with <see cref="SetCookieParser"/>, reporting the <c>-v</c> line curl prints when it refuses it.</summary>
-    private static Cookie? ParseReportingRefusal(string header, CurlUrl url, DateTimeOffset now, ITransferEvents events)
+    private static Cookie? ParseReportingRefusal(string header, CurlUrl url, DateTimeOffset now, bool usedProxy, ITransferEvents events)
     {
-        Cookie? cookie = SetCookieParser.Parse(header, url, now, out string? refusal);
+        Cookie? cookie = SetCookieParser.Parse(header, url, now, out string? refusal, usedProxy);
         if (refusal is not null)
         {
             events.ReportInfo(refusal);

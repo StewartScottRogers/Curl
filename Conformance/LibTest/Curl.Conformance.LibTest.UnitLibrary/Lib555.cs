@@ -6,8 +6,8 @@ using Libcurl.Options;
 namespace Curl.Conformance.LibTest;
 
 /// <summary>
-/// <c>lib555.c</c>: <c>lib547.c</c>'s verbose POST with headers on, read once from a callback and rewound by a
-/// <c>CURLOPT_IOCTLFUNCTION</c> (<see cref="Lib547.BlurbReader"/>), through the proxy <c>libtest_arg2</c> as
+/// <c>lib555.c</c>: <c>lib551.c</c>'s verbose POST with headers on, read once from a callback and rewound by a
+/// <c>CURLOPT_IOCTLFUNCTION</c> (<see cref="Lib551.BlurbReader"/>), through the proxy <c>libtest_arg2</c> as
 /// <c>libtest_arg3</c> with Basic, Digest or NTLM, run through a multi handle's <c>select()</c> loop of 100 ms
 /// (cleanup type PA).
 /// </summary>
@@ -38,7 +38,7 @@ public sealed class Lib555(TimeProvider timeProvider) : ILibTest
     public static ValueTask TestAsync(LibTestContext context, LibTestSteps steps, CurlLibrary library, LibTestClock clock, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(context);
-        var reader = new Lib547.BlurbReader(context.StandardError);
+        var reader = new Lib551.BlurbReader(context.StandardError);
         return LibTestRun.SingleMultiTransferAsync(
             steps,
             library,
@@ -52,7 +52,7 @@ public sealed class Lib555(TimeProvider timeProvider) : ILibTest
                 (CurlOption.Ioctldata, reader),
                 (CurlOption.Readfunction, (ReadCallback)reader.Read),
                 (CurlOption.Readdata, reader),
-                (CurlOption.Postfieldsize, (long)Lib547.UploadThis.Length),
+                (CurlOption.Postfieldsize, (long)Lib551.UploadThis.Length),
                 (CurlOption.Post, 1L),
                 (CurlOption.Proxy, context.Argument2),
                 (CurlOption.Proxyuserpwd, context.Argument3),

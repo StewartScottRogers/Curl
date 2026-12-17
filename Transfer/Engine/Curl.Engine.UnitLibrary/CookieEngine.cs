@@ -384,14 +384,14 @@ internal sealed class CookieEngine
     /// <param name="cookieStrings">The group's <c>-b name=value</c> strings.</param>
     private sealed class GroupCookies(CookieStore store, IReadOnlyList<string> cookieStrings) : ICookieStore
     {
-        public string? GetCookieHeader(CurlUrl url, bool secure, DateTimeOffset now, ITransferEvents events) =>
-            store.GetCookieHeader(url, secure, now, cookieStrings, events);
+        public string? GetCookieHeader(CurlUrl url, bool secure, DateTimeOffset now, ITransferEvents events, bool usedProxy = false) =>
+            store.GetCookieHeader(url, secure, now, cookieStrings, events, usedProxy);
 
-        public string? GetStoredCookieHeader(CurlUrl url, bool secure, DateTimeOffset now, ITransferEvents events) =>
-            store.GetCookieHeader(url, secure, now, events);
+        public string? GetStoredCookieHeader(CurlUrl url, bool secure, DateTimeOffset now, ITransferEvents events, bool usedProxy = false) =>
+            store.GetCookieHeader(url, secure, now, events, usedProxy);
 
-        public int StoreFromResponse(CurlUrl url, string setCookieHeader, int storedFromResponse, DateTimeOffset now, ITransferEvents events) =>
-            store.StoreFromResponse(url, setCookieHeader, storedFromResponse, now, events);
+        public int StoreFromResponse(CurlUrl url, string setCookieHeader, int storedFromResponse, DateTimeOffset now, ITransferEvents events, bool usedProxy = false) =>
+            store.StoreFromResponse(url, setCookieHeader, storedFromResponse, now, events, usedProxy);
     }
 
     /// <summary>
@@ -401,13 +401,13 @@ internal sealed class CookieEngine
     /// <param name="cookieStrings">The group's <c>-b name=value</c> strings.</param>
     private sealed class CookieStringSender(IReadOnlyList<string> cookieStrings) : ICookieStore
     {
-        public string? GetCookieHeader(CurlUrl url, bool secure, DateTimeOffset now, ITransferEvents events) =>
+        public string? GetCookieHeader(CurlUrl url, bool secure, DateTimeOffset now, ITransferEvents events, bool usedProxy = false) =>
             cookieStrings.Count == 0 ? null : string.Join("; ", cookieStrings);
 
-        public string? GetStoredCookieHeader(CurlUrl url, bool secure, DateTimeOffset now, ITransferEvents events) =>
+        public string? GetStoredCookieHeader(CurlUrl url, bool secure, DateTimeOffset now, ITransferEvents events, bool usedProxy = false) =>
             null;
 
-        public int StoreFromResponse(CurlUrl url, string setCookieHeader, int storedFromResponse, DateTimeOffset now, ITransferEvents events) =>
+        public int StoreFromResponse(CurlUrl url, string setCookieHeader, int storedFromResponse, DateTimeOffset now, ITransferEvents events, bool usedProxy = false) =>
             storedFromResponse;
     }
 }

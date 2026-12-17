@@ -3,7 +3,7 @@ using Curl.Testing;
 
 namespace Curl.Original.Protocol.Ldap;
 
-/// <summary>Pins <see cref="LdapBindKindChoice.Choose" /> against curl 8.22.0 Schannel's <c>ldap_win_bind</c>.</summary>
+/// <summary>Pins <see cref="LdapBindKindChoice.Choose" /> against curl 8.24.0 Schannel's <c>ldap_win_bind</c>, whose <c>ldap_win_bind_auth</c> has no NTLM branch (BL-6743).</summary>
 [TestClass]
 public sealed class LdapBindKindChoiceTests
 {
@@ -14,14 +14,14 @@ public sealed class LdapBindKindChoiceTests
     [TestMethod]
     [DataRow((int)HttpAuthSchemes.None, (int)LdapBindKind.LogonUser)]
     [DataRow((int)HttpAuthSchemes.Basic, (int)LdapBindKind.Simple)]
-    [DataRow((int)HttpAuthSchemes.Ntlm, (int)LdapBindKind.Ntlm)]
+    [DataRow((int)HttpAuthSchemes.Ntlm, (int)LdapBindKind.LogonUser)]
     [DataRow((int)HttpAuthSchemes.Digest, (int)LdapBindKind.Digest)]
     [DataRow((int)HttpAuthSchemes.Negotiate, (int)LdapBindKind.Negotiate)]
     [DataRow((int)HttpAuthSchemes.Bearer, (int)LdapBindKind.LogonUser)]
     [DataRow((int)(HttpAuthSchemes.Basic | HttpAuthSchemes.Ntlm), (int)LdapBindKind.Simple)]
     [DataRow((int)HttpAuthSchemes.Any, (int)LdapBindKind.Simple)]
     [DataRow((int)(HttpAuthSchemes.Ntlm | HttpAuthSchemes.Negotiate), (int)LdapBindKind.Negotiate)]
-    [DataRow((int)(HttpAuthSchemes.Digest | HttpAuthSchemes.Ntlm), (int)LdapBindKind.Ntlm)]
+    [DataRow((int)(HttpAuthSchemes.Digest | HttpAuthSchemes.Ntlm), (int)LdapBindKind.Digest)]
     [DataRow((int)(HttpAuthSchemes.Digest | HttpAuthSchemes.Negotiate), (int)LdapBindKind.Negotiate)]
     [DataRow((int)(HttpAuthSchemes.Digest | HttpAuthSchemes.Ntlm | HttpAuthSchemes.Negotiate), (int)LdapBindKind.Negotiate)]
     public void Choose_WithCredentials_FollowsTheAuthMask(int schemes, int expected)

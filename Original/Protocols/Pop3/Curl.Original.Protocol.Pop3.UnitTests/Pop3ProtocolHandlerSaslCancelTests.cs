@@ -214,22 +214,6 @@ public sealed class Pop3ProtocolHandlerSaslCancelTests
     }
 
     [TestMethod]
-    public async Task ExecuteAsync_NtlmType2NotBase64_IsCancelled()
-    {
-        var sasl = new RankedSaslAuthenticator(("NTLM", [0x31], [[0x33]]));
-
-        (TransferResult result, _, string sent, _) = await RunAsync(
-            Greeting + "+OK\r\nSASL NTLM\r\n.\r\n+ \r\n" + BadChallenge + Cancelled, sasl);
-
-        Diagnostics.AssertValues("sent", "CAPA\r\nAUTH NTLM\r\nMQ==\r\n*\r\n", sent);
-        Assert.AreEqual("CAPA\r\nAUTH NTLM\r\nMQ==\r\n*\r\n", sent);
-        Diagnostics.AssertValues("result", TransferResult.Failure(CurlExitCode.LoginDenied, AuthenticationCancelled), result);
-        Assert.AreEqual(TransferResult.Failure(CurlExitCode.LoginDenied, AuthenticationCancelled), result);
-        Diagnostics.AssertValues("sasl.Challenges count", 0, sasl.Challenges.Count());
-        Assert.IsEmpty(sasl.Challenges);
-    }
-
-    [TestMethod]
     public async Task ExecuteAsync_GssapiLaterChallengeNotBase64_IsCancelled()
     {
         var sasl = new RankedSaslAuthenticator(("GSSAPI", [0x31], [[0x32]]));

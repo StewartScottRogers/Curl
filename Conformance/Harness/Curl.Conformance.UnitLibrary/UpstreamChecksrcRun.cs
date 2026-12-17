@@ -35,6 +35,7 @@ internal sealed class UpstreamChecksrcRun
     private static readonly Dictionary<string, string> ExtendedWarnings = new(StringComparer.Ordinal)
     {
         ["COPYRIGHTYEAR"] = "copyright year incorrect",
+        ["PRINTFZ"] = "%zd, %zu or %zx printf mask detected",
         ["STDERR"] = "stderr detected",
     };
 

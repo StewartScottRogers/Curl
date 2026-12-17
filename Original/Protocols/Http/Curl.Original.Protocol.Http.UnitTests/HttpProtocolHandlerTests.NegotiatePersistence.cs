@@ -211,7 +211,7 @@ public sealed partial class HttpProtocolHandlerTests
         Assert.DoesNotContain(NegotiateCleanupInfo, events.Info);
     }
 
-    private const string NoAuthorizationRequest = "GET /a HTTP/1.1\r\nHost: 127.0.0.1:18183\r\nUser-Agent: curl/8.23.0\r\nAccept: */*\r\n\r\n";
+    private const string NoAuthorizationRequest = "GET /a HTTP/1.1\r\nHost: 127.0.0.1:18183\r\nUser-Agent: curl/8.24.0\r\nAccept: */*\r\n\r\n";
 
     /// <summary>
     /// Sends one <c>--negotiate -u :</c> request to <see cref="AuthUrl" /> on a connection that

@@ -149,22 +149,6 @@ public sealed class ImapProtocolHandlerSaslCancelTests
     }
 
     [TestMethod]
-    public async Task ExecuteAsync_NtlmTypeTwoNotBase64_IsCancelled()
-    {
-        // NTLM's Type 1 answers the first +; the Type 2 after it is the challenge NTLM reads.
-        var sasl = new RankedSaslAuthenticator(("NTLM", Latin1("T1"), []), ("PLAIN", PlainMessage, []));
-
-        ImapRun run = await RunAsync(
-            Caps("AUTH=NTLM AUTH=PLAIN") + "+ \r\n" + NotBase64 + "A002 BAD cancelled\r\n+ \r\nA003 OK done\r\n" + ListAndLogout("A004", "A005"), sasl);
-
-        Diagnostics.Assert("sent starts with", true, run.Sent.StartsWith(Capability + "A002 AUTHENTICATE NTLM\r\nVDE=\r\n*\r\nA003 AUTHENTICATE PLAIN\r\n", StringComparison.Ordinal));
-        Diagnostics.Assert("result", TransferResult.Success(0), run.Result);
-        StringAssert.StartsWith(run.Sent, Capability + "A002 AUTHENTICATE NTLM\r\nVDE=\r\n*\r\nA003 AUTHENTICATE PLAIN\r\n");
-        Assert.AreEqual(TransferResult.Success(0), run.Result);
-        Assert.IsEmpty(sasl.Challenges);
-    }
-
-    [TestMethod]
     public async Task ExecuteAsync_GssapiLaterChallengeNotBase64_IsCancelled()
     {
         var sasl = new RankedSaslAuthenticator(("GSSAPI", Latin1("G"), [Latin1("r")]), ("PLAIN", PlainMessage, []));

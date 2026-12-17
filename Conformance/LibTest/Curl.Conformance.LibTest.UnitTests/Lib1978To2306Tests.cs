@@ -13,9 +13,23 @@ using Libcurl.Global;
 
 namespace Curl.Conformance.LibTest.UnitTests;
 
+// Flips the process-wide Libcurl EasyAuthenticationOptionSetters.NtlmIsBuiltIn, so it must not run beside another test that reads it (BL-6742).
 [TestClass]
+[DoNotParallelize]
 public sealed class Lib1978To2306Tests
 {
+    private bool ntlmWasBuiltIn;
+
+    [TestInitialize]
+    public void MakeNtlmBuiltIn()
+    {
+        ntlmWasBuiltIn = Libcurl.Options.EasyAuthenticationOptionSetters.NtlmIsBuiltIn;
+        Libcurl.Options.EasyAuthenticationOptionSetters.NtlmIsBuiltIn = true;
+    }
+
+    [TestCleanup]
+    public void RestoreNtlmBuiltIn() => Libcurl.Options.EasyAuthenticationOptionSetters.NtlmIsBuiltIn = ntlmWasBuiltIn;
+
     private const string ConnectTo = "127.0.0.1:9000:127.0.0.1:8990";
 
     [TestMethod]
@@ -494,6 +508,26 @@ public sealed class Lib1978To2306Tests
         string error = run.Error.ToString();
         StringAssert.Contains(error, "lib2032.c:181 new state 2\n");
         StringAssert.EndsWith(error, "lib2032.c:189 num_handles 3 timeout -1 running 0\n");
+    }
+
+    [TestMethod]
+    public async Task Lib2032_WhenAHandleReceivesBody_CountsItsBytesForThatHandle()
+    {
+        var engine = new FakeCurlEngine();
+        int performs = 0;
+        engine.Multi.Performing = () =>
+        {
+            if (performs++ == 0)
+            {
+                _ = engine.Multi.Added!.Options.Callbacks.Write!(new byte[] { 1, 2, 3 });
+            }
+        };
+        var run = new PortRun(engine, 2032, "http://x/2032");
+
+        LibTestResult result = await new Lib2032(TimeProvider.System).RunAsync(run.Context, CancellationToken.None);
+
+        Assert.AreEqual(0, result.ExitCode);
+        Assert.AreEqual("Data connection 0: 3\nData connection 1: 0\nData connection 2: 0\n", run.OutputText);
     }
 
     [TestMethod]

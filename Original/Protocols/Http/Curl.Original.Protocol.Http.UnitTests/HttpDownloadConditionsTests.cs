@@ -193,9 +193,9 @@ public sealed class HttpDownloadConditionsTests
     [DataRow(TimeConditionKind.IfModifiedSince, 0, false, DisplayName = "-z, equal")]
     [DataRow(TimeConditionKind.IfModifiedSince, 1, true, DisplayName = "-z, newer")]
     [DataRow(TimeConditionKind.IfUnmodifiedSince, -1, true, DisplayName = "-z -, older")]
-    [DataRow(TimeConditionKind.IfUnmodifiedSince, 0, false, DisplayName = "-z -, equal")]
+    [DataRow(TimeConditionKind.IfUnmodifiedSince, 0, true, DisplayName = "-z -, equal")]
     [DataRow(TimeConditionKind.IfUnmodifiedSince, 1, false, DisplayName = "-z -, newer")]
-    public void IsMet_ComparesStrictly(TimeConditionKind kind, int days, bool expected)
+    public void IsMet_MeetsIfModifiedSinceOnlyWhenNewerAndIfUnmodifiedSinceUnlessNewer(TimeConditionKind kind, int days, bool expected)
     {
         Diagnostics.Arrange("kind", kind);
         Diagnostics.Arrange("document days after the condition", days);

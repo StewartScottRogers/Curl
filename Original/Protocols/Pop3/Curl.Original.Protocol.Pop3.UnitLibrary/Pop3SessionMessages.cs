@@ -66,6 +66,7 @@ internal static class Pop3SessionMessages
 
     /// <summary><c>LIST</c> or <c>RETR</c> was answered with something other than <c>+OK</c> (exit 8, BL-549).</summary>
     internal const string WeirdServerReply = "Weird server reply";
+    internal const string BodyEndedBeforeEndMarker = "POP3 response ended before the end-of-body marker";
 
     /// <summary>
     /// The exit 63 message for a body that ran past <c>--max-filesize</c>, as curl 8.21.0's

@@ -46,7 +46,7 @@ public sealed class FtpProtocolHandlerActiveModeTests
     private const string Retrieved = TypeSet + Sized + Opened + Complete + Bye;
 
     /// <summary>What curl sent from <c>TYPE I</c> through <c>QUIT</c> for <c>a.txt</c>.</summary>
-    private const string RetrieveSent = "TYPE I\r\nSIZE a.txt\r\nRETR a.txt\r\nQUIT\r\n";
+    private const string RetrieveSent = "TYPE I\r\nSIZE a.txt\r\nRETR a.txt\r\n";
 
     /// <summary>The control connection's own address, as curl reported it: <c>from 127.0.0.1 port 55129</c>.</summary>
     private static readonly IPEndPoint ControlLocal = new(IPAddress.Loopback, 55129);
@@ -161,7 +161,7 @@ public sealed class FtpProtocolHandlerActiveModeTests
             context => context.FtpUseEprt = false,
             Pending(56722));
 
-        var expectedSent = LogInSent + "PORT 127,0,0,1,221,146\r\nTYPE A\r\nLIST\r\nQUIT\r\n";
+        var expectedSent = LogInSent + "PORT 127,0,0,1,221,146\r\nTYPE A\r\nLIST\r\n";
         diagnostics.DiffSent(expectedSent, run.Sent);
         Assert.AreEqual(expectedSent, run.Sent);
         var expectedResult = TransferResult.Success(5);
@@ -170,7 +170,7 @@ public sealed class FtpProtocolHandlerActiveModeTests
     }
 
     [TestMethod]
-    public async Task ExecuteAsync_EprtAndPortRefused_QuitsWithExit30()
+    public async Task ExecuteAsync_EprtAndPortRefused_EndsWithExit30()
     {
         var diagnostics = TestDiagnostics.For(TestContext);
         // curl -P - ftp://127.0.0.1:18437/a.txt, EPRT and PORT answered 500 no
@@ -178,7 +178,7 @@ public sealed class FtpProtocolHandlerActiveModeTests
         var second = Pending(56731);
         ActiveRun run = await RunAsync(diagnostics, "/a.txt", "-", LoggedIn + Refused + Refused + Bye, first, second);
 
-        var expectedSent = LogInSent + "EPRT |1|127.0.0.1|56730|\r\nPORT 127,0,0,1,221,155\r\nQUIT\r\n";
+        var expectedSent = LogInSent + "EPRT |1|127.0.0.1|56730|\r\nPORT 127,0,0,1,221,155\r\n";
         diagnostics.DiffSent(expectedSent, run.Sent);
         Assert.AreEqual(expectedSent, run.Sent);
         Assert.IsTrue(second.IsDisposed);
@@ -249,7 +249,7 @@ public sealed class FtpProtocolHandlerActiveModeTests
     [TestMethod]
     [DataRow(true)]
     [DataRow(false)]
-    public async Task ExecuteAsync_Ipv6EprtRefused_QuitsWithExit30WithoutPort(bool useEprt)
+    public async Task ExecuteAsync_Ipv6EprtRefused_EndsWithExit30WithoutPort(bool useEprt)
     {
         var diagnostics = TestDiagnostics.For(TestContext);
         diagnostics.Arrange("use EPRT", useEprt);
@@ -264,7 +264,7 @@ public sealed class FtpProtocolHandlerActiveModeTests
             context => context.FtpUseEprt = useEprt,
             pending);
 
-        var expectedSent = LogInSent + "EPRT |2|::1|62572|\r\nQUIT\r\n";
+        var expectedSent = LogInSent + "EPRT |2|::1|62572|\r\n";
         diagnostics.DiffSent(expectedSent, run.Sent);
         Assert.AreEqual(expectedSent, run.Sent);
         Assert.AreEqual(1, run.Listener.Targets.Count);
@@ -293,13 +293,13 @@ public sealed class FtpProtocolHandlerActiveModeTests
     }
 
     [TestMethod]
-    public async Task ExecuteAsync_ControlAddressUnknown_QuitsWithExit30()
+    public async Task ExecuteAsync_ControlAddressUnknown_EndsWithExit30()
     {
         var diagnostics = TestDiagnostics.For(TestContext);
         // -P - on a control connection that reports no local address has nothing to announce.
         ActiveRun run = await RunAsync(diagnostics, "/a.txt", "-", LoggedIn + Bye, controlLocal: null, pending: []);
 
-        var expectedSent = LogInSent + "QUIT\r\n";
+        var expectedSent = LogInSent;
         diagnostics.DiffSent(expectedSent, run.Sent);
         Assert.AreEqual(expectedSent, run.Sent);
         Assert.AreEqual(0, run.Listener.Targets.Count);
@@ -427,14 +427,14 @@ public sealed class FtpProtocolHandlerActiveModeTests
     }
 
     [TestMethod]
-    public async Task ExecuteAsync_BindFails_QuitsWithTheListenersExitCodeBeforeEprt()
+    public async Task ExecuteAsync_BindFails_EndsWithTheListenersExitCodeBeforeEprt()
     {
         var diagnostics = TestDiagnostics.For(TestContext);
         // curl -P 127.0.0.1:18437 ftp://127.0.0.1:18437/a.txt, the only port already in use
         var listener = new QueuedListener(ListenResult.Failed(CurlExitCode.FtpPortFailed, "bind() failed, ran out of ports"));
         ActiveRun run = await RunAsync(diagnostics, "/a.txt", "127.0.0.1:18437", LoggedIn + Bye, _ => { }, listener);
 
-        var expectedSent = LogInSent + "QUIT\r\n";
+        var expectedSent = LogInSent;
         diagnostics.DiffSent(expectedSent, run.Sent);
         Assert.AreEqual(expectedSent, run.Sent);
         var expectedResult = TransferResult.Failure(CurlExitCode.FtpPortFailed, "bind() failed, ran out of ports");
@@ -476,7 +476,7 @@ public sealed class FtpProtocolHandlerActiveModeTests
         var listener = new QueuedListener(NotLocal, ListenResult.Listening(Pending(61200)), NotLocal, ListenResult.Listening(Pending(61201)));
         ActiveRun run = await RunAsync(diagnostics, "/a.txt", "192.0.2.1", LoggedIn + Refused + Refused + Bye, context => context.Events = events, listener);
 
-        var expectedSent = LogInSent + "EPRT |1|192.0.2.1|61200|\r\nPORT 192,0,2,1,239,17\r\nQUIT\r\n";
+        var expectedSent = LogInSent + "EPRT |1|192.0.2.1|61200|\r\nPORT 192,0,2,1,239,17\r\n";
         diagnostics.DiffSent(expectedSent, run.Sent);
         Assert.AreEqual(expectedSent, run.Sent);
         CollectionAssert.AreEqual(new[] { NotLocalLine, "disabling EPRT usage", NotLocalLine, "Failed to do PORT", "Remembering we are in directory \"\"", LeftIntactLine }, events.InfoPastTheEntryPath);
@@ -486,7 +486,7 @@ public sealed class FtpProtocolHandlerActiveModeTests
     }
 
     [TestMethod]
-    public async Task ExecuteAsync_RetryOnTheControlAddressFailsToo_QuitsWithExit30AndBindFailedWithoutAThirdAttempt()
+    public async Task ExecuteAsync_RetryOnTheControlAddressFailsToo_EndsWithExit30AndBindFailedWithoutAThirdAttempt()
     {
         var diagnostics = TestDiagnostics.For(TestContext);
         // curl 8.21.0's ftp_port_bind_socket retries once; a second failure is
@@ -496,7 +496,7 @@ public sealed class FtpProtocolHandlerActiveModeTests
         var listener = new QueuedListener(NotLocal, NotLocal);
         ActiveRun run = await RunAsync(diagnostics, "/a.txt", "192.0.2.1", LoggedIn + Bye, context => context.Events = events, listener);
 
-        var expectedSent = LogInSent + "QUIT\r\n";
+        var expectedSent = LogInSent;
         diagnostics.DiffSent(expectedSent, run.Sent);
         Assert.AreEqual(expectedSent, run.Sent);
         Assert.HasCount(2, listener.Targets);
@@ -538,7 +538,7 @@ public sealed class FtpProtocolHandlerActiveModeTests
     }
 
     [TestMethod]
-    public async Task ExecuteAsync_ServerNeverConnects_QuitsWithExit12After60Seconds()
+    public async Task ExecuteAsync_ServerNeverConnects_EndsWithExit12After60Seconds()
     {
         var diagnostics = TestDiagnostics.For(TestContext);
         // curl -P - ftp://127.0.0.1:18437/a.txt, RETR answered 150 with no connection:
@@ -563,7 +563,7 @@ public sealed class FtpProtocolHandlerActiveModeTests
     }
 
     [TestMethod]
-    public async Task ExecuteAsync_AcceptTimeoutSet_ServerNeverConnects_QuitsWithExit12AfterThatTimeout()
+    public async Task ExecuteAsync_AcceptTimeoutSet_ServerNeverConnects_EndsWithExit12AfterThatTimeout()
     {
         var diagnostics = TestDiagnostics.For(TestContext);
         // Upstream case 593 (lib591, CURLOPT_ACCEPTTIMEOUT_MS 8000): STOR answered 150 with no
@@ -593,7 +593,7 @@ public sealed class FtpProtocolHandlerActiveModeTests
     [DataRow("425 Can't open data connection")]
     [DataRow("421 Connection timed out")]
     [DataRow("550 No data connection")]
-    public async Task ExecuteAsync_NegativeReplyBehindThe150_QuitsWithExit10WithoutWaiting(string refusal)
+    public async Task ExecuteAsync_NegativeReplyBehindThe150_EndsWithExit10WithoutWaiting(string refusal)
     {
         var diagnostics = TestDiagnostics.For(TestContext);
         // Upstream tests 1206 and 1207 (NODATACONN425 and NODATACONN421): the server answers RETR
@@ -620,7 +620,7 @@ public sealed class FtpProtocolHandlerActiveModeTests
     }
 
     [TestMethod]
-    public async Task ExecuteAsync_AcceptFails_QuitsWithTheAcceptsExitCode()
+    public async Task ExecuteAsync_AcceptFails_EndsWithTheAcceptsExitCode()
     {
         var diagnostics = TestDiagnostics.For(TestContext);
         var pending = new ScriptedPendingConnection(
@@ -671,7 +671,7 @@ public sealed class FtpProtocolHandlerActiveModeTests
             context => context.Upload = new MemoryStream(Encoding.Latin1.GetBytes("hello")),
             pending);
 
-        var expectedSent = LogInSent + "EPRT |1|127.0.0.1|56726|\r\nTYPE I\r\nSTOR u.txt\r\nQUIT\r\n";
+        var expectedSent = LogInSent + "EPRT |1|127.0.0.1|56726|\r\nTYPE I\r\nSTOR u.txt\r\n";
         diagnostics.DiffSent(expectedSent, run.Sent);
         Assert.AreEqual(expectedSent, run.Sent);
         Assert.AreEqual("hello", Encoding.Latin1.GetString(data.Sent));
@@ -681,7 +681,7 @@ public sealed class FtpProtocolHandlerActiveModeTests
     }
 
     [TestMethod]
-    public async Task ExecuteAsync_UploadAndServerNeverConnects_QuitsWithExit12()
+    public async Task ExecuteAsync_UploadAndServerNeverConnects_EndsWithExit12()
     {
         var diagnostics = TestDiagnostics.For(TestContext);
         var clock = new ImmediateTimerTimeProvider();
@@ -697,14 +697,14 @@ public sealed class FtpProtocolHandlerActiveModeTests
             },
             pending);
 
-        var expectedSent = LogInSent + "EPRT |1|127.0.0.1|56726|\r\nTYPE I\r\nSTOR u.txt\r\nQUIT\r\n";
+        var expectedSent = LogInSent + "EPRT |1|127.0.0.1|56726|\r\nTYPE I\r\nSTOR u.txt\r\n";
         diagnostics.DiffSent(expectedSent, run.Sent);
         Assert.AreEqual(expectedSent, run.Sent);
         Assert.AreEqual(CurlExitCode.FtpAcceptTimeout, run.Result.ExitCode);
     }
 
     [TestMethod]
-    public async Task ExecuteAsync_HandlerWithoutListener_QuitsWithExit30()
+    public async Task ExecuteAsync_HandlerWithoutListener_EndsWithExit30()
     {
         var diagnostics = TestDiagnostics.For(TestContext);
         // A handler built with a connector only cannot bind a port.
@@ -716,8 +716,8 @@ public sealed class FtpProtocolHandlerActiveModeTests
         TransferResult result = await new FtpProtocolHandler(new QueuedConnector(ConnectResult.Connected(control))).ExecuteAsync(context);
 
         diagnostics.ActResult(result);
-        diagnostics.DiffSent(LogInSent + "QUIT\r\n", Encoding.Latin1.GetString(control.Sent));
-        Assert.AreEqual(LogInSent + "QUIT\r\n", Encoding.Latin1.GetString(control.Sent));
+        diagnostics.DiffSent(LogInSent, Encoding.Latin1.GetString(control.Sent));
+        Assert.AreEqual(LogInSent, Encoding.Latin1.GetString(control.Sent));
         Assert.AreEqual(TransferResult.Failure(CurlExitCode.FtpPortFailed, "Failed to do PORT") with { Report = result.Report }, result);
     }
 

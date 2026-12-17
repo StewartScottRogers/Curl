@@ -173,4 +173,14 @@ public interface IConnection : IAsyncDisposable
     /// implementation with no socket to ask is taken to be open.
     /// </summary>
     bool HasPeerClosed => false;
+
+    /// <summary>
+    /// Gets a value indicating whether the peer has sent bytes that nobody has read yet, found
+    /// without blocking and without taking a byte: the socket under it has input waiting. An idle
+    /// HTTP/1.1 connection with input waiting is not reused, as curl 8.24.0's
+    /// <c>Curl_cpool_conn_seems_healthy</c> refuses it (RFC 9112 section 9.2; GF-0141, BL-6840): the
+    /// bytes are a stray response, or a TLS close notification. The default is
+    /// <see langword="false" />: an implementation with no socket to ask has nothing waiting.
+    /// </summary>
+    bool HasInputPending => false;
 }

@@ -112,10 +112,12 @@ public sealed class ImapLoginOptionsTests
 
     [TestMethod]
     [DataRow("AUTH=BOGUS")]
+    [DataRow("AUTH=NTLM")]
     [DataRow("FOO=1")]
     [DataRow("AUTH=")]
     [DataRow(";AUTH=LOGIN")]
     [DataRow("AUTH=LOGIN;;")]
+    [DataRow("AUTH=PLAIN;;AUTH=LOGIN")]
     [DataRow("AUTH=*x")]
     [DataRow("AUTH=LOGIN=X")]
     public void Parse_OptionCurlRejects_ReturnsNull(string options)

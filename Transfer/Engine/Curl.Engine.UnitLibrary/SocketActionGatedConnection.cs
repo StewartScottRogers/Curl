@@ -39,6 +39,9 @@ internal sealed class SocketActionGatedConnection(IConnection inner, TransferSoc
     /// <inheritdoc />
     public bool HasPeerClosed => inner.HasPeerClosed;
 
+    /// <inheritdoc />
+    public bool HasInputPending => inner.HasInputPending;
+
     /// <summary>
     /// Waits for the readable signal, then reads; a read the connection cannot answer at once is marked as waiting for
     /// its data (<see cref="TransferSocketWait.BeginAwaitingData" />) until it does.

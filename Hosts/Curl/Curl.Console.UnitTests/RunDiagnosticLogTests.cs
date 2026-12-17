@@ -143,6 +143,7 @@ public sealed class RunDiagnosticLogTests
         CollectionAssert.AreEqual(new[] { ("cfg", true), ("missing", false) }, reader.FilesTried.ToArray());
         Assert.AreEqual("not held in memory", reason);
         Assert.AreEqual(0, reader.ReadStandardInput().Length);
+        Assert.AreEqual(0, reader.ReadStandardInputUpTo(4).Length);
     }
 
     private Task<RunDiagnosticLog> OpenAsync(DiagnosticLogLevel level, string? logFile)

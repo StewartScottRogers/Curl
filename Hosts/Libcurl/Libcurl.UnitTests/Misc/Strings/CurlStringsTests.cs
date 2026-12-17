@@ -7,7 +7,7 @@ namespace Libcurl.UnitTests.Misc.Strings;
 #pragma warning disable CS0618
 
 [TestClass]
-public sealed class CurlStringsTests
+public sealed partial class CurlStringsTests
 {
     // Upstream's answers, as curl 8.22.0's lib/escape.c gives them.
     [TestMethod]

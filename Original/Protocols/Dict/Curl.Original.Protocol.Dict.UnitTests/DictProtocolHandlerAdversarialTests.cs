@@ -16,7 +16,7 @@ namespace Curl.Original.Protocol.Dict;
 [TestClass]
 public sealed class DictProtocolHandlerAdversarialTests
 {
-    private const string Client = "CLIENT libcurl 8.23.0\r\n";
+    private const string Client = "CLIENT libcurl 8.24.0\r\n";
 
     private const string Quit = "QUIT\r\n";
 

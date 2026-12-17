@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using System.Formats.Asn1;
 
 namespace Curl.Original.Protocol.Ldap;
@@ -97,9 +98,15 @@ internal sealed class LdapBerWriter(LdapDialect dialect)
     /// <summary>Writes a definite length in the long form with four length octets, as WinLDAP does.</summary>
     /// <param name="length">The content length.</param>
     /// <returns>The length octets.</returns>
-    internal static byte[] FourOctetLengthOf(int length) =>
-        [FourOctetLength, (byte)(length >> 24), (byte)(length >> 16), (byte)(length >> 8), (byte)length];
+    internal static byte[] FourOctetLengthOf(int length)
+    {
+        byte[] octets = new byte[5];
+        octets[0] = FourOctetLength;
+        BinaryPrimitives.WriteInt32BigEndian(octets.AsSpan(1), length);
+        return octets;
+    }
 
+    // BER lengths in the shortest form have a variable octet count with no BinaryPrimitives counterpart, so they stay hand-built (ADR-1639).
     /// <summary>Writes a definite length in its shortest form, as <c>libldap</c> does.</summary>
     /// <param name="length">The content length.</param>
     /// <returns>The length octets: one for a length below 128, else 0x80 plus the count of the octets that follow.</returns>

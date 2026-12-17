@@ -37,7 +37,7 @@ public sealed class FtpProtocolHandlerIgnoreContentLengthTests
 
         FtpRun run = await RunAsync(diagnostics, Typed + Opened + Bye, "0123456789", c => new TransferContext { Url = c.Url, Output = c.Output, Http = new HttpRequestOptions { IgnoreContentLength = true } });
 
-        string expectedSent = TypeSent + "RETR f.txt\r\nQUIT\r\n";
+        string expectedSent = TypeSent + "RETR f.txt\r\n";
         diagnostics.DiffSent(expectedSent, run.Sent);
         Assert.AreEqual(expectedSent, run.Sent);
         Assert.AreEqual("0123456789", run.OutputText);
@@ -53,7 +53,7 @@ public sealed class FtpProtocolHandlerIgnoreContentLengthTests
 
         FtpRun run = await RunAsync(diagnostics, Typed + "350 Restarting\r\n" + Opened + Bye, "56789", c => new TransferContext { Url = c.Url, Output = c.Output, Range = ByteRange.FromOffset(5), Http = new HttpRequestOptions { IgnoreContentLength = true } });
 
-        string expectedSent = TypeSent + "REST 5\r\nRETR f.txt\r\nQUIT\r\n";
+        string expectedSent = TypeSent + "REST 5\r\nRETR f.txt\r\n";
         diagnostics.DiffSent(expectedSent, run.Sent);
         Assert.AreEqual(expectedSent, run.Sent);
         Assert.AreEqual("56789", run.OutputText);
@@ -68,7 +68,7 @@ public sealed class FtpProtocolHandlerIgnoreContentLengthTests
 
         FtpRun run = await RunAsync(diagnostics, Typed + "213 10\r\n" + Opened + Bye, "0123456789", c => new TransferContext { Url = c.Url, Output = c.Output, Http = new HttpRequestOptions() });
 
-        string expectedSent = TypeSent + "SIZE f.txt\r\nRETR f.txt\r\nQUIT\r\n";
+        string expectedSent = TypeSent + "SIZE f.txt\r\nRETR f.txt\r\n";
         diagnostics.DiffSent(expectedSent, run.Sent);
         Assert.AreEqual(expectedSent, run.Sent);
         Assert.AreEqual(TransferResult.Success(10), run.Result);

@@ -22,7 +22,7 @@ namespace Curl.Cli;
 /// <c>Warning: bad variable name length '&lt;value&gt;'</c>, <c>[{{a-b}}]</c> with <c>Warning: bad variable name:
 /// a-b</c>, a 128-letter name with the length warning wrapped over three lines; <c>[{{a</c> is kept with
 /// <c>Warning: missing close '}}' in '[{{a'</c>; <c>\{{a}} {{a}}</c> gives <c>{{a}} x</c> while <c>\{{a}}</c>
-/// alone is kept as written. <c>--expand-silent x</c>, <c>--expand-silent=x</c> and a <c>-K</c> line
+/// alone gives <c>{{a}}</c>, curl 8.24.0 counting the unescaped brace pair as a replacement. <c>--expand-silent x</c>, <c>--expand-silent=x</c> and a <c>-K</c> line
 /// <c>expand-silent = x</c> exit 2 with <c>variable expansion failure</c>; <c>--no-expand-data</c>,
 /// <c>--expand-no-silent</c> and <c>--expand-bogus</c> are unknown.
 /// </summary>
@@ -45,8 +45,8 @@ public sealed class CommandLineExpandOptionTests
     [DataRow("{{a}} {{b", "hello {{b")]
     [DataRow("\\{{a}} {{a}}", "{{a}} hello")]
     [DataRow("{{a}}\\{{a}} tail", "hello{{a}} tail")]
-    [DataRow("\\{{a}}", "\\{{a}}")]
-    [DataRow("p\\{{a}} q", "p\\{{a}} q")]
+    [DataRow("\\{{a}}", "{{a}}")]
+    [DataRow("p\\{{a}} q", "p{{a}} q")]
     [DataRow("no references", "no references")]
     [DataRow("{{a:trim}x}}", "hello")]
     [DataRow("[{{a-b}}] {{c}}", "[{{a-b}}] ")]

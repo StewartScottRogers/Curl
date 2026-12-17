@@ -57,6 +57,12 @@ public sealed class ScriptedConnection(byte[] bytesToRead) : IConnection
     /// </summary>
     public bool HasPeerClosed { get; set; }
 
+    /// <summary>
+    /// Gets or sets the value <see cref="IConnection.HasInputPending" /> reports: whether bytes are waiting
+    /// that nobody has read.
+    /// </summary>
+    public bool HasInputPending { get; set; }
+
     /// <inheritdoc />
     public bool IsSecure => false;
 

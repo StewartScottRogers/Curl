@@ -3,7 +3,7 @@ using System.Text;
 namespace Curl.Conformance;
 
 /// <summary>
-/// Interprets upstream's <c>scripts/checksrc.pl</c> (curl 8.22.0), which case 1185 runs as
+/// Interprets upstream's <c>scripts/checksrc.pl</c> (curl 8.24.0), which case 1185 runs as
 /// <c>%SRCDIR/../scripts/checksrc.pl -bmagicbad -balsobad %LOGDIR/code%TESTNUMBER.c</c>, without running Perl (BL-3416).
 /// </summary>
 /// <remarks>

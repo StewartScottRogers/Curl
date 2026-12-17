@@ -34,7 +34,7 @@ public static partial class LibcurlSourceCode
     /// <summary>The longest string, in bytes, a <c>curl_easy_setopt</c> line quotes in full; a longer one is cut and ends in <c>...</c>.</summary>
     public const int LongestQuotedString = 2000;
 
-    private const string DefaultUserAgent = "curl/8.23.0";
+    private const string DefaultUserAgent = "curl/8.24.0";
 
     private static readonly FrozenDictionary<byte, string> NamedEscapes = new Dictionary<byte, string>
     {
@@ -401,7 +401,7 @@ public static partial class LibcurlSourceCode
         if (part.Headers.Count > 0)
         {
             string list = variables.AddStringList(part.Headers);
-            lines.AddRange([$"  curl_mime_headers({partVariable}, {list}, 1);", $"  {list} = NULL;"]);
+            lines.AddRange([$"  curl_mime_headers({partVariable}, {list}, 0);", $"  curl_slist_free_all({list});", $"  {list} = NULL;"]);
         }
 
         return lines;

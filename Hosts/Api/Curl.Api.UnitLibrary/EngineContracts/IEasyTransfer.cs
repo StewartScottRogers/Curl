@@ -50,7 +50,7 @@ public interface IEasyTransfer : IAsyncDisposable
     /// <returns>The new easy handle; the caller disposes it.</returns>
     IEasyTransfer Duplicate();
 
-    /// <summary><c>curl_easy_reset</c>: every option back to its default (<c>new EasyOptions()</c>); connections and caches stay.</summary>
+    /// <summary><c>curl_easy_reset</c>: every option back to its default (<c>new EasyOptions()</c>); connections and caches stay; it does nothing while <see cref="IsAddedToMulti" /> is <see langword="true" />.</summary>
     void Reset();
 
     /// <summary><c>curl_easy_pause</c>: pause or unpause receiving and sending.</summary>
@@ -94,4 +94,10 @@ public interface IEasyTransfer : IAsyncDisposable
     /// transfer the socket wait it tells the application's socket callback of (ADR-0986).
     /// </summary>
     IEasyTransfer PerformingTransfer => this;
+
+    /// <summary>
+    /// Whether the handle is added to a multi handle, where <c>curl_easy_reset</c> does nothing, as curl 8.24.0 denies a
+    /// reset while <c>data-&gt;multi</c> is set. This default answers <see langword="false" />, for a handle with no multi handle.
+    /// </summary>
+    bool IsAddedToMulti => false;
 }

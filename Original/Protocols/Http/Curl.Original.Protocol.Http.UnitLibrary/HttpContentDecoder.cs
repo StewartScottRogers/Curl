@@ -159,6 +159,20 @@ internal sealed class HttpContentDecoder : IDisposable
             : WriteThroughAsync(0, encoded, output, cancellationToken);
 
     /// <summary>
+    /// Ends the body: fails with exit 61 when a coding's stream did not finish, the first
+    /// coding decoded first, as curl 8.24.0 flushes its writers in order (BL-6838). An
+    /// unrecognized coding has no layers and fails nothing here.
+    /// </summary>
+    /// <exception cref="HttpTransferException">A coding's stream ended before completion (exit 61).</exception>
+    internal void Finish()
+    {
+        foreach (HttpContentCodingDecoder layer in layers)
+        {
+            layer.Finish();
+        }
+    }
+
+    /// <summary>
     /// Releases every coding's decompression stream.
     /// </summary>
     public void Dispose()

@@ -19,9 +19,13 @@ public sealed class Cgr104Tests
 {
     [TestMethod]
     [DataRow("AUTH=BOGUS")]
+    [DataRow("AUTH=NTLM")]
     [DataRow("FOO=BAR")]
     [DataRow("AUTH=")]
     [DataRow("AUTH=PLAIN;FOO=BAR")]
+    [DataRow(";AUTH=PLAIN")]
+    [DataRow("AUTH=PLAIN;;AUTH=LOGIN")]
+    [DataRow("AUTH=PLAIN;;")]
     public async Task ExecuteAsync_LoginOptionsCurlRefuses_ExitsThreeHavingSentNothing(string loginOptions)
     {
         var connection = new ScriptedConnection(Encoding.Latin1.GetBytes("220 localhost ESMTP\r\n"));

@@ -25,6 +25,9 @@ public sealed class UpstreamCommandLineSplitterTests
     [DataRow("'open", new[] { "open" })]
     [DataRow("'|;&<>$`' \"|;&<>\"", new[] { "|;&<>$`", "|;&<>" })]
     [DataRow("", new string[0])]
+    // The bytes EF BC A0 (U+FF20) and C2 85 (U+0085) hold 0xA0 and 0x85, which are not blanks (test2952).
+    [DataRow("u http://prefixï¼ suffix/echo -v", new[] { "u", "http://prefix＠suffix/echo", "-v" })]
+    [DataRow("aÂ\u0085b c", new[] { "a\u0085b", "c" })]
     public void Split_SplitsAsTheShellDoes(string command, string[] expected)
     {
         var diagnostics = TestDiagnostics.For(TestContext);

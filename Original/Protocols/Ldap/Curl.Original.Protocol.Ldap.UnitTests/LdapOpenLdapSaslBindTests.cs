@@ -7,7 +7,7 @@ using Curl.Testing;
 namespace Curl.Original.Protocol.Ldap;
 
 /// <summary>
-/// Pins the OpenLDAP bind for <c>--digest</c>, <c>--ntlm</c>, <c>--negotiate</c> and
+/// Pins the OpenLDAP bind for <c>--digest</c>, <c>--negotiate</c> and
 /// <c>--login-options AUTH=</c> (BL-5435): SASL against the rootDSE's mechanisms, never a simple bind.
 /// </summary>
 [TestClass]
@@ -135,6 +135,8 @@ public sealed class LdapOpenLdapSaslBindTests
     [DataRow("SASL=DIGEST-MD5")]
     [DataRow("FOO=bar")]
     [DataRow("AUTH=BOGUS")]
+    [DataRow("AUTH=NTLM")]
+    [DataRow("AUTH=ntlm")]
     [DataRow("AUTH=")]
     [DataRow("AUTH=+LOGIN")]
     [DataRow("AUTH=DIGEST-MD5 AUTH=PLAIN")]
@@ -153,10 +155,9 @@ public sealed class LdapOpenLdapSaslBindTests
 
     [TestMethod]
     [DataRow(HttpAuthSchemes.Ntlm, null)]
-    [DataRow(HttpAuthSchemes.Basic, "AUTH=NTLM")]
-    public async Task ExecuteAsync_ServerOffersNtlmToAHandlerWithoutAnAuthenticator_FailsWith67(HttpAuthSchemes schemes, string? loginOptions)
+    public async Task ExecuteAsync_ServerOffersOnlyNtlm_FailsWith67AndSendsNoPassword(HttpAuthSchemes schemes, string? loginOptions)
     {
-        // Only a handler given the shared authenticator binds with NTLM (LdapOpenLdapSaslBindMechanismTests).
+        // curl 8.24.0 has no NTLM, so no handler binds with it (BL-6743).
         (TransferResult result, byte[] sent) = await RunAsync(schemes, loginOptions, MechanismsEntry(1, "NTLM"), RootDseDone1);
 
         Assert.AreEqual(TransferResult.Failure(CurlExitCode.LoginDenied, "Login denied"), result);

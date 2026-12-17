@@ -189,14 +189,6 @@ public sealed class PoolingConnector : IConnector, IAsyncDisposable
     /// </summary>
     public static TimeSpan MaximumIdleTime { get; } = TimeSpan.FromSeconds(118);
 
-    /// <summary>
-    /// Gets how long a connection sits idle before the pool asks whether its peer closed it
-    /// (<see cref="IConnection.HasPeerClosed" />): one second, as curl 8.22.0 reuses a connection
-    /// used 0.9 seconds ago without asking and silently drops a closed one used 1.1 seconds ago
-    /// (measured, ADR-0467's BL-2203 amendment).
-    /// </summary>
-    public static TimeSpan LivenessCheckIdleTime { get; } = TimeSpan.FromSeconds(1);
-
     /// <inheritdoc />
     /// <remarks>
     /// When the pool holds an idle connection with the target's key it reports
@@ -212,11 +204,12 @@ public sealed class PoolingConnector : IConnector, IAsyncDisposable
     /// reported <c>with proxy</c> for a forward-proxy target and for a tunnelled one, which
     /// names the proxy's host, as curl 8.21.0 prints it (BL-360). An idle connection on which a
     /// read found the server's close is not handed out: it is reported with curl 8.21.0's
-    /// <c>Connection N seems to be dead</c> and <c>shutting down connection #N</c>, closed,
-    /// and the next idle one with the key is tried (ADR-0112). One idle for
-    /// <see cref="LivenessCheckIdleTime" /> or longer whose peer closed it
-    /// (<see cref="IConnection.HasPeerClosed" />) is closed without a word and the next tried;
-    /// one idle for less is handed out without asking, as curl 8.22.0 does (ADR-0467).
+    /// <c>Connection N seems to be dead, terminating</c> and <c>shutting down connection #N</c>,
+    /// closed, and the next idle one with the key is tried (ADR-0112). So is one whose peer closed
+    /// it (<see cref="IConnection.HasPeerClosed" />) or, unless it multiplexes, has bytes waiting
+    /// (<see cref="IConnection.HasInputPending" />), however short a time it sat idle, as
+    /// curl 8.24.0 asks every idle connection before it reuses it (ADR-1650, which replaced
+    /// ADR-0467's one-second rule).
     /// <para>
     /// Before any of that, a connection in use with the key whose session carries several
     /// transfers at once (<see cref="IConnectionSession.ConcurrentTransferLimit" />, once
@@ -585,16 +578,22 @@ public sealed class PoolingConnector : IConnector, IAsyncDisposable
 
     private bool IsFoundDead(PoolEntry match, ITransferEvents events)
     {
-        if (match.HasReadPeerClose)
+        if (!match.HasReadPeerClose && !match.Connection.HasPeerClosed && !HoldsStrayInput(match))
         {
-            events.ReportInfo($"Connection {match.ConnectionNumber} seems to be dead");
-            events.ReportInfo($"shutting down connection #{match.ConnectionNumber}");
-            return true;
+            return false;
         }
 
-        return _cache.TimeProvider.GetElapsedTime(match.IdleSince) >= LivenessCheckIdleTime
-            && match.Connection.HasPeerClosed;
+        events.ReportInfo($"Connection {match.ConnectionNumber} seems to be dead, terminating");
+        events.ReportInfo($"shutting down connection #{match.ConnectionNumber}");
+        return true;
     }
+
+    /// <summary>
+    /// Tells whether bytes are waiting on an idle connection that does not multiplex: curl 8.24.0 refuses it
+    /// (RFC 9112 section 9.2), the bytes being a stray response or a TLS close notification (BL-6840).
+    /// </summary>
+    private static bool HoldsStrayInput(PoolEntry match) =>
+        match.HttpVersionSpoken == ReusableHttpVersions.Http1 && match.Connection.HasInputPending;
 
     private async ValueTask<PoolEntry?> TakeMatchAsync(ConnectionPoolKey key)
     {

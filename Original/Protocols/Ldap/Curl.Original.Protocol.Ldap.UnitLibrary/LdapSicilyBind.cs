@@ -1,7 +1,7 @@
 namespace Curl.Original.Protocol.Ldap;
 
 /// <summary>
-/// Builds the NTLM (Sicily) BindRequest curl's WinLDAP build sends for <c>--ntlm</c> and
+/// Builds the NTLM (Sicily) BindRequest WinLDAP sends under curl's
 /// <c>--negotiate</c> (MS-ADTS 5.1.1.1.3): name <c>NTLM</c>, authentication choice <c>[10]</c>
 /// (tag <c>0x8a</c>) carrying an NTLMSSP negotiate message. No password is an input, so none can
 /// reach the wire: the secret only ever enters the later NTLM response.

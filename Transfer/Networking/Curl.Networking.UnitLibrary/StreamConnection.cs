@@ -80,6 +80,14 @@ public sealed class StreamConnection(Stream stream, EndPoint? remoteEndPoint, En
     /// </remarks>
     public bool HasPeerClosed => HasPeerClosedSocketUnder(_stream);
 
+    /// <inheritdoc />
+    /// <remarks>Asks the socket under a <see cref="NetworkStream" /> whether it has bytes to read.</remarks>
+    public bool HasInputPending => HasInputPendingSocketUnder(_stream);
+
+    [ExcludeFromCodeCoverage(Justification = "ADR-0083: a thin socket adapter, measured by the Integration run.")]
+    private static bool HasInputPendingSocketUnder(Stream stream) =>
+        stream is NetworkStream network && network.Socket.Available > 0;
+
     [ExcludeFromCodeCoverage(Justification = "ADR-0083: a thin socket adapter, measured by the Integration run.")]
     private static bool HasPeerClosedSocketUnder(Stream stream) =>
         stream is NetworkStream network && network.Socket.Poll(0, SelectMode.SelectRead) && network.Socket.Available == 0;

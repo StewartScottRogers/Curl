@@ -20,7 +20,6 @@ public sealed class SchannelCommonNameCheckTests
     [TestMethod]
     [DataRow("localhost", "localhost")]
     [DataRow("LocalHost", "localhost")]
-    [DataRow("localhost.", "localhost")]
     [DataRow("localhost", "localhost.")]
     [DataRow("*.example.com", "www.example.com")]
     [DataRow("*.Example.com", "WWW.example.COM")]
@@ -41,6 +40,9 @@ public sealed class SchannelCommonNameCheckTests
     [DataRow("localhost", "")]
     [DataRow("localhost", "otherhost")]
     [DataRow("*.com", "example.com")]
+    [DataRow("localhost.", "localhost")]
+    [DataRow("localhost.", "localhost.")]
+    [DataRow("*.example.com.", "www.example.com")]
     [DataRow("*.example.com", "example")]
     [DataRow("*.example.com", "a.b.example.com")]
     [DataRow("*.0.0.1", "127.0.0.1")]
@@ -118,12 +120,12 @@ public sealed class SchannelCommonNameCheckTests
     }
 
     [TestMethod]
-    [DataRow("localhost.", "localhost", true)]
-    [DataRow("localhost.", "localhost.", true)]
+    [DataRow("localhost.", "localhost", false)]
+    [DataRow("localhost.", "localhost.", false)]
     [DataRow("localhost", "localhost.", true)]
     [DataRow("other.example.", "localhost", false)]
     [DataRow("localhost.", "127.0.0.1", false)]
-    public void DnsAlternativeNameMatches_WithATrailingDotOnEitherSide_FollowsCurlsHostCheck(string name, string host, bool expected)
+    public void DnsAlternativeNameMatches_WithATrailingDot_IgnoresItOnTheHostNotOnTheName(string name, string host, bool expected)
     {
         using var certificate = CreateCertificate("CN=other", names => names.AddDnsName(name));
 

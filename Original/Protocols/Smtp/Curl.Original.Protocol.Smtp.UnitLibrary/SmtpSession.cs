@@ -124,7 +124,7 @@ internal sealed class SmtpSession(
                 context.Events.ReportInfo(infoLine);
             }
 
-            // The report keeps the last reply's code, the 334 challenge for a failed NTLM exchange (STD-470), and
+            // The report keeps the last reply's code, the 334 challenge for a failed exchange (STD-470), and
             // curl's exit 94 is its strerror text, which no failf echoes to -v.
             return TransferResult.Failure(failure.ExitCode, failure.Message)
                 with

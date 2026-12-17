@@ -737,8 +737,9 @@ internal sealed class DeferredOutputFileStream(IFileSystem fileSystem, string pa
     /// <summary>
     /// Creates <c>&lt;path&gt;.1</c>, then <c>.2</c>, and so on while each is already taken, up to
     /// <c>.99</c>, as curl 8.21.0's <c>--no-clobber</c> does: it stops before <c>.100</c>, whatever
-    /// its manual says (measured 2026-09-28, BL-492 Notes). <see cref="Path" /> is left on the last
-    /// name tried, which is what <c>%{filename_effective}</c> prints even when none was free.
+    /// its manual says (measured 2026-09-28, BL-492 Notes). <see cref="Path" /> is taken on only
+    /// when a numbered name opens; when none was free it stays the name asked for, which is what
+    /// <c>%{filename_effective}</c> prints, as curl 8.24.0 does (BL-6775).
     /// </summary>
     /// <param name="cancellationToken">Cancels the opens.</param>
     /// <returns>The last open's answer.</returns>
@@ -754,6 +755,11 @@ internal sealed class DeferredOutputFileStream(IFileSystem fileSystem, string pa
             opened = await OpenAsync(FileWriteMode.CreateNew, cancellationToken).ConfigureAwait(false);
         }
         while (opened.Status == FileAccessStatus.AlreadyExists && number < lastNumberedName);
+
+        if (!opened.IsOpen)
+        {
+            Path = takenPath;
+        }
 
         return opened;
     }

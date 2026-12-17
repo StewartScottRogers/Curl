@@ -52,6 +52,9 @@ internal sealed class FakeEasyTransfer : IEasyTransfer
 
     public int ResetCount { get; private set; }
 
+    /// <summary>Whether the fake answers as a handle added to a multi handle.</summary>
+    public bool IsAddedToMulti { get; set; }
+
     public IEasyTransfer Duplicate() => new FakeEasyTransfer { Result = Result, Options = Options };
 
     public void Reset()

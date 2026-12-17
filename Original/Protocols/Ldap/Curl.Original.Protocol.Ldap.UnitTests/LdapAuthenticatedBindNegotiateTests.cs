@@ -8,8 +8,8 @@ namespace Curl.Original.Protocol.Ldap;
 
 /// <summary>
 /// Pins <c>-u --negotiate</c> (BL-5314, BL-6392): the rootDSE read, then a SASL <c>GSS-SPNEGO</c> bind
-/// (or <c>DIGEST-MD5</c>, <c>GSSAPI</c> or the Sicily bind when the server does not offer it); <c>--ntlm</c>
-/// still sends the Sicily bind asking to sign and seal.
+/// (or <c>DIGEST-MD5</c>, <c>GSSAPI</c> or the Sicily bind when the server does not offer it); a mask holding NTLM alone
+/// sends no bind with the credentials (curl 8.24.0 dropped <c>--ntlm</c>'s, BL-6743); the Sicily bind asks to sign and seal.
 /// </summary>
 [TestClass]
 public sealed partial class LdapAuthenticatedBindNegotiateTests
@@ -120,15 +120,24 @@ public sealed partial class LdapAuthenticatedBindNegotiateTests
     }
 
     [TestMethod]
-    public async Task ExecuteAsync_NtlmWithCredentials_StillSendsTheSicilyBindAskingToSignAndSeal()
+    public async Task ExecuteAsync_NegotiateWithCredentialsAndNoMechanismOffered_FallsBackToTheSicilyBindAskingToSignAndSeal()
     {
-        (TransferResult result, byte[] sent) = await RunAsync(HttpAuthSchemes.Ntlm, new FakeLogonTokenSource(1), BindReply(1));
+        (TransferResult result, byte[] sent) = await RunAsync(HttpAuthSchemes.Negotiate, new FakeLogonTokenSource(1), Done(1), Done(2), Done(3), BindReply(4));
 
-        Assert.AreEqual(TransferResult.Failure(CurlExitCode.LdapCannotBind, "LDAP local: bind via ldap_win_bind Local Error"), result);
+        Assert.AreEqual(TransferResult.Failure(CurlExitCode.LdapCannotBind, "LDAP local: bind via ldap_win_bind Timeout"), result);
         Assert.AreEqual(1, CountOf(sent, SicilyNegotiateTag));
         int message = IndexOf(sent, "NTLMSSP\0"u8);
         Assert.AreEqual(0x30, sent[message + 12] & 0x30);
-        Assert.AreEqual(0, CountOf(sent, "supportedSASLMechanisms"u8.ToArray()));
+    }
+
+    [TestMethod]
+    public async Task ExecuteAsync_NtlmOnlyInTheMask_SendsNoSicilyBindForTheCredentials()
+    {
+        (TransferResult result, byte[] sent) = await RunAsync(HttpAuthSchemes.Ntlm, new FakeLogonTokenSource(1), BindReply(1));
+
+        Assert.AreEqual(TransferResult.Failure(CurlExitCode.LdapCannotBind, "LDAP local: bind via ldap_win_bind Timeout"), result);
+        Assert.AreEqual(0, CountOf(sent, "NTLMSSP\0"u8.ToArray()));
+        Assert.AreEqual(0, CountOf(sent, "pw"u8.ToArray()));
     }
 
     [TestMethod]

@@ -69,6 +69,14 @@ internal static class ImapListedResponses
                 : null;
     }
 
+    /// <summary>
+    /// Whether <paramref name="text" /> holds a <c>{</c> outside a quoted string, as curl's
+    /// <c>imap_find_literal</c> finds one: the mark of another literal in a response.
+    /// </summary>
+    /// <param name="text">The text to look in.</param>
+    /// <returns><see langword="true" /> when a literal's opening brace is there.</returns>
+    public static bool HoldsLiteral(string text) => FirstBraceOutsideQuotes(text) >= 0;
+
     /// <summary>Where the first <c>{</c> outside a quoted string is, or -1 when there is none.</summary>
     private static int FirstBraceOutsideQuotes(string line)
     {

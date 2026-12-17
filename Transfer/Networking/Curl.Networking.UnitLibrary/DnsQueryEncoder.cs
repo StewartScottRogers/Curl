@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using System.Text;
 
 namespace Curl.Networking;
@@ -44,8 +45,7 @@ public static class DnsQueryEncoder
             return new DnsQueryEncoding([], DnsMessageFailure.BadLabel);
         }
 
-        query[^3] = (byte)recordType;
-        query[^4] = (byte)((ushort)recordType >> 8);
+        BinaryPrimitives.WriteUInt16BigEndian(query.AsSpan(query.Length - 4), (ushort)recordType);
         query[^1] = 0x01;
         return new DnsQueryEncoding(query, DnsMessageFailure.None);
     }

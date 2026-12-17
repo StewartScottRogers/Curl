@@ -36,7 +36,7 @@ public sealed class CommandLineExpect100TimeoutOptionTests
     [DataRow("0.2", 200)]
     [DataRow("3", 3000)]
     [DataRow("0", 0)]
-    [DataRow("1,5", 1000)]
+    [DataRow("1.9999", 1999)]
     [DataRow("2147482.999", 2147482999)]
     public void Parse_Seconds_RecordsThemToTheMillisecond(string value, long expectedMilliseconds)
     {
@@ -65,7 +65,8 @@ public sealed class CommandLineExpect100TimeoutOptionTests
     [DataRow("abc", "expected a proper numerical parameter")]
     [DataRow("-1", "expected a proper numerical parameter")]
     [DataRow("", "expected a proper numerical parameter")]
-    [DataRow("1.", "too large number")]
+    [DataRow("1.", "expected a proper numerical parameter")]
+    [DataRow("1x", "expected a proper numerical parameter")]
     public void Parse_UnreadableValue_IsRefusedWithExit2(string value, string reason)
     {
         CommandLineParseResult result = Parse(["--expect100-timeout", value, Url]);

@@ -66,4 +66,5 @@ internal sealed class RetargetedTransferContext(ITransferContext inner, CurlUrl 
     public CancellationToken CancellationToken => inner.CancellationToken;
     public HttpRequestOptions? Http => http;
     public IDiagnosticLog DiagnosticLog => inner.DiagnosticLog;
+    public long ReceiveBufferSize => inner.ReceiveBufferSize;
 }

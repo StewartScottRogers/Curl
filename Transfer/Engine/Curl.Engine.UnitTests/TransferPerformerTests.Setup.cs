@@ -238,6 +238,30 @@ public sealed partial class TransferPerformerTests
         Assert.AreEqual(opens, state.AltSvc is not null);
     }
 
+    [TestMethod]
+    [DataRow(false, true)]
+    [DataRow(true, false)]
+    public async Task OpenAltSvcCacheAsync_GivenAClock_CountsExpiryOnItNotOnThePerformersClock(bool givesClock, bool expectsRoute)
+    {
+        MovableUtcClock altSvcClock = new();
+        EngineTransferState state = new();
+        string url = "https://h.test/";
+
+        await sshPerformer.OpenAltSvcCacheAsync(
+            state, SettingsOf(url), NetworkOf(url), new EasyHttpOptions { AltSvc = string.Empty, HttpVersion = HttpVersion.Http2 }, url, new ReadRecordingFileSystem(), new SilentDiagnosticLog(), false, givesClock ? altSvcClock : null);
+        AltSvcTransferCache cache = state.AltSvc!;
+        cache.StoreFromResponse(CurlUrl.Parse(url), "h2=\":8443\"", System.Net.HttpVersion.Version11, DateTimeOffset.UtcNow);
+        altSvcClock.Now += TimeSpan.FromDays(2);
+
+        Assert.AreEqual(expectsRoute, cache.ApplyTo(CurlUrl.Parse(url), new Curl.Protocol.Abstractions.HttpRequestOptions()).AltSvcRoute is not null);
+    }
+    private sealed class MovableUtcClock : TimeProvider
+    {
+        public DateTimeOffset Now { get; set; } = new(2026, 12, 16, 0, 0, 0, TimeSpan.Zero);
+
+        public override DateTimeOffset GetUtcNow() => Now;
+    }
+
     private const string SftpUrl = "sftp://example.com/file";
 
     private sealed class SilentDiagnosticLog : IDiagnosticLog

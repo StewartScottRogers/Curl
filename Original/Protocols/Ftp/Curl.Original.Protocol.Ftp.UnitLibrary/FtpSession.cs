@@ -8,7 +8,7 @@ namespace Curl.Original.Protocol.Ftp;
 
 /// <summary>
 /// One <c>ftp://</c> or <c>ftps://</c> download or upload over an open control connection:
-/// the conversation curl 8.21.0 holds, from the greeting to <c>QUIT</c>.
+/// the conversation curl 8.21.0 holds, from the greeting to the close.
 /// </summary>
 /// <param name="connections">Opens, accepts and secures the data connection, and secures the control connection.</param>
 /// <param name="control">The control connection, already open.</param>
@@ -40,7 +40,7 @@ namespace Curl.Original.Protocol.Ftp;
 /// keeps is handed to the chunk-begin hook and, when a file, downloaded on the same
 /// connection with no further <c>CWD</c> and no <c>SIZE</c> (the listing's size is used),
 /// followed by the chunk-end hook. A malformed listing ends with its exit code (87 or 27)
-/// and no <c>QUIT</c>, no match with exit 78 after <c>QUIT</c>, and a failing chunk-begin
+/// and no <c>QUIT</c>, no match with exit 78, and a failing chunk-begin
 /// hook with exit 88 and no <c>QUIT</c>.
 /// </para>
 /// <para>
@@ -58,18 +58,17 @@ namespace Curl.Original.Protocol.Ftp;
 /// </para>
 /// <para>
 /// Active mode (<c>-P</c>) takes the place of <c>EPSV</c>: a port is bound on the
-/// <c>-P</c> address (exit 30 after <c>QUIT</c> when none can be), announced with
+/// <c>-P</c> address (exit 30 when none can be), announced with
 /// <c>EPRT</c>, and when that is refused, or under <c>--disable-eprt</c>, bound afresh and
-/// announced with <c>PORT</c>; <c>PORT</c> refused is exit 30 after <c>QUIT</c>. After the
-/// transfer command is answered the server's connection is accepted, exit 12 after
-/// <c>QUIT</c> when none arrives within 60 seconds.
+/// announced with <c>PORT</c>; <c>PORT</c> refused is exit 30. After the
+/// transfer command is answered the server's connection is accepted, exit 12
+/// when none arrives within 60 seconds.
 /// </para>
 /// <para>
 /// The conversation is <c>USER</c>, <c>PASS</c> (skipped when <c>USER</c> is answered
 /// with a 2xx; <c>ACCT</c> after a <c>332</c> under <c>--ftp-account</c>, and the
 /// <c>--ftp-alternative-to-user</c> command once after a refusal, BL-635), <c>PWD</c>, one <c>CWD</c> per directory in the path, <c>EPSV</c> (and
-/// <c>PASV</c> when <c>EPSV</c> is refused), <c>TYPE I</c>, <c>SIZE</c>, <c>RETR</c> and
-/// <c>QUIT</c>. A path ending in <c>/</c> sends <c>TYPE A</c> and <c>LIST</c> instead of
+/// <c>PASV</c> when <c>EPSV</c> is refused), <c>TYPE I</c>, <c>SIZE</c>, <c>RETR</c>. A path ending in <c>/</c> sends <c>TYPE A</c> and <c>LIST</c> instead of
 /// <c>TYPE I</c>, <c>SIZE</c> and <c>RETR</c>, and copies the listing.
 /// </para>
 /// <para>
@@ -85,7 +84,7 @@ namespace Curl.Original.Protocol.Ftp;
 /// a non-zero offset sends <c>REST</c> before <c>RETR</c> (exit 31, with no <c>QUIT</c>,
 /// when it is refused; exit 36 when it lies past the <c>SIZE</c> count), and a range with
 /// a byte limit stops reading at the limit, sends <c>ABOR</c>, closes the data connection and
-/// reads the reply before <c>QUIT</c>. With
+/// reads the reply. With
 /// <c>-I</c> no data connection is opened: a file sends <c>MDTM</c>, <c>TYPE I</c>,
 /// <c>SIZE</c> and <c>REST 0</c> and writes curl's <c>Last-Modified</c>,
 /// <c>Content-Length</c> and <c>Accept-ranges</c> lines to the header output; a directory
@@ -94,14 +93,14 @@ namespace Curl.Original.Protocol.Ftp;
 /// <para>
 /// <c>--max-filesize</c> (BL-638): a <c>SIZE</c> count over the limit, the whole file's
 /// whatever <c>-C</c> or <c>-r</c> asks for, is exit 63 before <c>REST</c> or <c>RETR</c>,
-/// with <c>ABOR</c> for a range and then <c>QUIT</c>. When the size is not known, a file or
+/// with <c>ABOR</c> for a range. When the size is not known, a file or
 /// listing that delivers the limit with more arriving is exit 63 with no <c>QUIT</c>, the
 /// limit counted from this transfer's first byte.
 /// </para>
 /// <para>
 /// With <see cref="ITransferContext.Upload" /> set the conversation after <c>PWD</c> is
 /// the <c>CWD</c>s, <c>EPSV</c> (or <c>PASV</c>), <c>TYPE I</c>, <c>STOR</c>, the upload
-/// written to the data connection and closed, and <c>QUIT</c>. <c>-C</c> sends
+/// written to the data connection and closed. <c>-C</c> sends
 /// <c>APPE</c> instead of <c>STOR</c> through <see cref="FtpUploadOffset" />, after
 /// <c>SIZE</c> for <c>-C -</c>. A URL with no file name is exit 3 before the first
 /// <c>CWD</c>, a refused <c>STOR</c> or <c>APPE</c> exit 25, and an end-of-transfer reply
@@ -139,10 +138,9 @@ namespace Curl.Original.Protocol.Ftp;
 /// that ends a download.
 /// </para>
 /// <para>
-/// Each failure ends the session with curl's exit code and message, and sends
-/// <c>QUIT</c> first exactly where curl was measured to: not after a refused login, a
-/// bad greeting, a path with a control character, an unreadable <c>227</c> reply, or a
-/// short transfer. A lost control connection is exit 56, a failed send exit 55, and a
+/// Each failure ends the session with curl's exit code and message, and
+/// no <c>QUIT</c> is sent on any path, as curl 8.24.0 stopped sending it (ADR-1646).
+/// A lost control connection is exit 56, a failed send exit 55, and a
 /// reply line of 65536 bytes or more exit 100. The user name and password are sent as
 /// given, CR and LF included, as curl sends them.
 /// </para>
@@ -181,7 +179,7 @@ internal sealed class FtpSession(
 
     /// <summary>
     /// Whether a wildcard download is under way: a transfer that succeeds then leaves the
-    /// control connection open for the next match rather than sending <c>QUIT</c>, and every
+    /// control connection open for the next match, and every
     /// match after the listing needs no <c>CWD</c>.
     /// </summary>
     private bool wildcardUnderWay;
@@ -285,6 +283,12 @@ internal sealed class FtpSession(
     private IConnection? dataConnection;
     private Task<ConnectResult>? dataHandshake;
 
+    /// <summary>Holds the data connection's connect and handshake to <c>--connect-timeout</c> from its start (BL-6818).</summary>
+    private FtpDataConnectLimit? dataConnectLimit;
+
+    /// <summary>Every data connection limit started, so each is disposed with the session.</summary>
+    private readonly List<FtpDataConnectLimit> dataConnectLimits = [];
+
     private FtpDownloadWindow window;
 
     private FtpDownloadLineEndings lineEndings = new(useAscii: false, runsOnWindows: true);
@@ -326,7 +330,7 @@ internal sealed class FtpSession(
     private readonly bool ignoresContentLength = IgnoresContentLength(context);
 
     /// <summary>
-    /// The code of the last reply read before <c>QUIT</c>, <c>ABOR</c>'s included; 0 before
+    /// The code of the last reply read, <c>ABOR</c>'s included; 0 before
     /// the greeting.
     /// </summary>
     private int lastReplyCode;
@@ -369,7 +373,7 @@ internal sealed class FtpSession(
     /// </summary>
     /// <returns>
     /// The transfer's outcome, its <see cref="TransferReport.ResponseCode" /> the code of
-    /// the last reply read before <c>QUIT</c>, as curl 8.21.0 reports
+    /// the last reply read, as curl 8.21.0 reports
     /// <c>%{response_code}</c> for FTP (BL-392), its <see cref="TransferReport.DownloadSize" />
     /// or, for an upload, <see cref="TransferReport.UploadSize" /> the bytes this transfer
     /// moved, a resumed download's offset not counted (BL-3166), and under <c>-R</c> a success's
@@ -515,6 +519,11 @@ internal sealed class FtpSession(
     {
         await DisposeIfOpenAsync(dataConnection).ConfigureAwait(false);
         await ObserveAbandonedHandshakeAsync().ConfigureAwait(false);
+        foreach (FtpDataConnectLimit limit in dataConnectLimits)
+        {
+            limit.Dispose();
+        }
+
         await DisposeIfOpenAsync(acceptedEarly).ConfigureAwait(false);
         await DisposeIfOpenAsync(pendingConnection).ConfigureAwait(false);
         await DisposeIfOpenAsync(securedControl).ConfigureAwait(false);
@@ -569,8 +578,7 @@ internal sealed class FtpSession(
     /// </summary>
     private TransferResult? ResumeKeptConnection()
     {
-        reused!.QuitsOnShutDown = false;
-        protectData = reused.ProtectsData;
+        protectData = reused!.ProtectsData;
         if (reused.SecuredControl is { } secured)
         {
             control.SwitchTo(secured);
@@ -624,7 +632,7 @@ internal sealed class FtpSession(
 
         return (await ExchangeAsync("CWD " + entry).ConfigureAwait(false)).IsCompletion
             ? null
-            : await QuitAndFailLeavingConnectionIntactAsync(CurlExitCode.RemoteAccessDenied, FtpTransferMessages.ChangeDirectoryDenied).ConfigureAwait(false);
+            : EndAndFailLeavingConnectionIntact(CurlExitCode.RemoteAccessDenied, FtpTransferMessages.ChangeDirectoryDenied);
     }
 
     /// <summary>
@@ -1034,7 +1042,7 @@ internal sealed class FtpSession(
     /// Downloads every file of the directory whose name the URL path's last part matches,
     /// as curl 8.22.0's <c>wc_statemach</c> does (BL-2478): the directory is listed into
     /// <see cref="FtpFileListParser" />, then each kept entry handled in turn, and
-    /// <c>QUIT</c> sent once all are. <c>--ftp-method nocwd</c> becomes <c>multicwd</c>, as
+    /// the connection closed once all are. <c>--ftp-method nocwd</c> becomes <c>multicwd</c>, as
     /// curl's <c>init_wc_data</c> makes it.
     /// </summary>
     private async ValueTask<TransferResult> DownloadMatchesAsync(IFtpWildcardHooks hooks)
@@ -1054,22 +1062,33 @@ internal sealed class FtpSession(
             : listed;
     }
 
+    /// <summary>Ends a wildcard download whose listing the parser rejected, printing the parser's verbose line first when it has one.</summary>
+    private TransferResult FailListing(FtpFileListParser parser, CurlExitCode failure)
+    {
+        if (parser.FailureInfo is { } info)
+        {
+            context.Events.ReportInfo(info);
+        }
+
+        return TransferResult.Failure(failure, failure == CurlExitCode.OutOfMemory ? OutOfMemoryMessage : BadFileListMessage, bytesTransferred);
+    }
+
     /// <summary>
-    /// Handles the listing's kept entries: a malformed listing ends with its exit code and no
-    /// <c>QUIT</c>, an empty one with exit 78 after <c>QUIT</c>; otherwise each entry in turn,
-    /// then <c>QUIT</c>, or the connection kept for the next URL.
+    /// Handles the listing's kept entries: a malformed listing ends with its exit code and the
+    /// control connection closed, an empty one with exit 78; otherwise each entry in turn,
+    /// then the connection closed or kept for the next URL.
     /// </summary>
     private async ValueTask<TransferResult> DownloadEntriesAsync(FtpFileListParser parser, string directory, FtpFileMethod method, IFtpWildcardHooks hooks)
     {
         if (parser.Failure is { } failure)
         {
-            return TransferResult.Failure(failure, failure == CurlExitCode.OutOfMemory ? OutOfMemoryMessage : BadFileListMessage, bytesTransferred);
+            return FailListing(parser, failure);
         }
 
         wildcardUnderWay = parser.Entries.Count > 0;
         if (!wildcardUnderWay)
         {
-            return await QuitAndFailLeavingConnectionIntactAsync(CurlExitCode.RemoteFileNotFound, RemoteFileNotFoundMessage).ConfigureAwait(false);
+            return EndAndFailLeavingConnectionIntact(CurlExitCode.RemoteFileNotFound, RemoteFileNotFoundMessage);
         }
 
         for (int index = 0; index < parser.Entries.Count; index++)
@@ -1081,7 +1100,7 @@ internal sealed class FtpSession(
         }
 
         wildcardUnderWay = false;
-        await EndControlConnectionAsync(keepsConnection: true).ConfigureAwait(false);
+        EndControlConnection(keepsConnection: true);
         return TransferResult.Success(bytesTransferred);
     }
 
@@ -1199,31 +1218,27 @@ internal sealed class FtpSession(
 
     /// <summary>
     /// Opens a download's data connection, then ends the download there when its <c>-r</c>
-    /// text names no range (<see cref="EndWhenRangeTextNamesNoRangeAsync" />).
+    /// text names no range (<see cref="EndWhenRangeTextNamesNoRange" />).
     /// </summary>
     private async ValueTask<TransferResult?> OpenDownloadDataConnectionAsync(string pretArgument) =>
         await OpenDataConnectionAsync(pretArgument).ConfigureAwait(false)
-            ?? await EndWhenRangeTextNamesNoRangeAsync().ConfigureAwait(false);
+            ?? EndWhenRangeTextNamesNoRange();
 
     /// <summary>
     /// Ends a download, a listing included, whose <c>-r</c> text names no range (<c>abc</c>, <c>-0</c>,
-    /// <c>5-2</c>: <see cref="ITransferContext.RangeText" /> set, <see cref="ITransferContext.Range" />
-    /// <see langword="null" />) once its data connection is open, with no <c>TYPE</c>,
-    /// <c>SIZE</c> or <c>RETR</c>, and exit 0: curl 8.21.0's <c>ftp_do_more</c> parses the
-    /// range only then, and the range error it gets does not reach the exit code (measured,
-    /// BL-1333).
+    /// <c>5-2</c>, a first position beyond 64 bits: <see cref="ITransferContext.RangeText" /> set,
+    /// <see cref="ITransferContext.Range" /> <see langword="null" />) once its data connection is
+    /// open, with no <c>TYPE</c>, <c>SIZE</c> or <c>RETR</c>, and exit 33: curl's <c>ftp_do_more</c>
+    /// parses the range only then. curl 8.21.0 lost the range error to the reply of the state
+    /// machine and exited 0 (BL-1333); 8.24.0 returns it ("ftp: return the error from an invalid
+    /// range on download", BL-6771). The connection is not kept, nothing is remembered about its
+    /// directory, and no <c>QUIT</c> goes out (ADR-1646).
     /// </summary>
     /// <returns><see langword="null" /> when the download goes on.</returns>
-    private async ValueTask<TransferResult?> EndWhenRangeTextNamesNoRangeAsync()
-    {
-        if (context.Range is not null || context.RangeText is null)
-        {
-            return null;
-        }
-
-        ReportRememberedDirectory();
-        return await QuitAndKeepConnectionAsync().ConfigureAwait(false);
-    }
+    private TransferResult? EndWhenRangeTextNamesNoRange() =>
+        context.Range is not null || context.RangeText is null
+            ? null
+            : TransferResult.Failure(CurlExitCode.RangeError, FtpTransferMessages.RangeNotDelivered);
 
     /// <summary>Whether a download is a listing: the path names a directory, or <c>-l</c> or <c>;type=d</c> asks for one.</summary>
     private bool IsListing(FtpUrlPath path) => path.FileName.Length == 0 || typeCode.ListOnly;
@@ -1288,7 +1303,7 @@ internal sealed class FtpSession(
     /// <summary>
     /// Sends <c>STOR</c> from offset 0 (<c>APPE</c> under <c>-a</c>), or skips the <c>-C</c>
     /// offset and sends <c>APPE</c>; an offset that covers the whole upload sends nothing
-    /// more than <c>QUIT</c> and succeeds.
+    /// and succeeds.
     /// </summary>
     private async ValueTask<TransferResult> StoreAsync(string fileName, Stream upload)
     {
@@ -1306,7 +1321,7 @@ internal sealed class FtpSession(
         }
 
         context.Events.ReportInfo(FtpTransferMessages.AlreadyCompletelyUploaded);
-        return await QuitAndSucceedAsync().ConfigureAwait(false);
+        return await EndAfterPostQuotesAndSucceedAsync().ConfigureAwait(false);
     }
 
     /// <summary>
@@ -1318,7 +1333,7 @@ internal sealed class FtpSession(
 
     /// <summary>
     /// Sends <paramref name="command" /> and, unless it is answered with 400 or more (exit 25
-    /// after <c>QUIT</c>), writes the upload to the data connection, closes it and reads the
+    ///), writes the upload to the data connection, closes it and reads the
     /// end-of-transfer reply.
     /// </summary>
     private async ValueTask<TransferResult> SendUploadAsync(string command, Stream upload)
@@ -1327,7 +1342,7 @@ internal sealed class FtpSession(
         FtpReply opened = await ExchangeTransferCommandAsync(command).ConfigureAwait(false);
         if (opened.Code >= 400)
         {
-            return await QuitAndFailAsync(CurlExitCode.UploadFailed, FtpTransferMessages.UploadRefused(opened.Code)).ConfigureAwait(false);
+            return EndAndFailReportingDirectory(CurlExitCode.UploadFailed, FtpTransferMessages.UploadRefused(opened.Code));
         }
 
         log.TransferStarted(command);
@@ -1431,7 +1446,7 @@ internal sealed class FtpSession(
             await CloseDataConnectionAtOnceAsync(data).ConfigureAwait(false);
             trace.TransferReplyRead(refusal);
             (CurlExitCode exitCode, string message) = DescribeTransferNotOk(refusal.Code);
-            return await QuitAndFailLeavingConnectionIntactAsync(exitCode, message).ConfigureAwait(false);
+            return EndAndFailLeavingConnectionIntact(exitCode, message);
         }
 
         return TransferResult.Failure(CurlExitCode.SendError, FtpTransferMessages.SendFailed(failure), bytesTransferred);
@@ -1516,7 +1531,7 @@ internal sealed class FtpSession(
 
     /// <summary>
     /// Applies <c>-z</c> to the <c>MDTM</c> time through <see cref="FtpTimeCondition" />: when
-    /// it is not met, the post-transfer quotes and <c>QUIT</c> end the transfer with no data
+    /// it is not met, the post-transfer quotes end the transfer with no data
     /// connection, as curl 8.21.0 does; a refused quote is still exit 21.
     /// </summary>
     private async ValueTask<TransferResult?> ApplyTimeConditionAsync()
@@ -1533,7 +1548,7 @@ internal sealed class FtpSession(
             return null;
         }
 
-        TransferResult ended = await QuitAndSucceedAsync().ConfigureAwait(false);
+        TransferResult ended = await EndAfterPostQuotesAndSucceedAsync().ConfigureAwait(false);
         return ended.IsSuccess ? TransferResult.TimeConditionNotMet() : ended;
     }
 
@@ -1577,7 +1592,7 @@ internal sealed class FtpSession(
         if (fileName.Length == 0)
         {
             return await SendQuotesAsync(quotes.BeforeTransfer, FtpQuoteStage.BeforeTransfer).ConfigureAwait(false)
-                ?? await QuitAndSucceedAsync().ConfigureAwait(false);
+                ?? await EndAfterPostQuotesAndSucceedAsync().ConfigureAwait(false);
         }
 
         return await SetTypeAsync(typeCode.UseAscii).ConfigureAwait(false)
@@ -1595,14 +1610,14 @@ internal sealed class FtpSession(
 
     /// <summary>
     /// Ends a file's <c>-I</c> answer as curl 8.22.0's <c>ftp_done</c> does: the <c>-v</c> line
-    /// naming the remembered directory, the quotes, <c>QUIT</c>, then the line saying the
+    /// naming the remembered directory, the quotes, then the line saying the
     /// connection is left intact (CGR-232).
     /// </summary>
     private async ValueTask<TransferResult> EndHeadAsync()
     {
         ReportRememberedDirectory();
         return await SendQuotesAsync(quotes.BeforeTransfer, FtpQuoteStage.BeforeTransfer).ConfigureAwait(false)
-            ?? await QuitAndKeepConnectionAsync().ConfigureAwait(false);
+            ?? await EndAndKeepConnectionAsync().ConfigureAwait(false);
     }
 
     private readonly List<KeyValuePair<string, string>> writtenHeaders = [];
@@ -1638,7 +1653,7 @@ internal sealed class FtpSession(
         }
         catch (IOException)
         {
-            return await QuitAndFailAsync(CurlExitCode.WriteError, FtpTransferMessages.HeaderWriteFailed(bytes.Length)).ConfigureAwait(false);
+            return EndAndFailReportingDirectory(CurlExitCode.WriteError, FtpTransferMessages.HeaderWriteFailed(bytes.Length));
         }
     }
 
@@ -1648,7 +1663,7 @@ internal sealed class FtpSession(
         {
             if (!await TryChangeDirectoryAsync(directory).ConfigureAwait(false))
             {
-                return await QuitAndFailLeavingConnectionIntactAsync(CurlExitCode.RemoteAccessDenied, FtpTransferMessages.ChangeDirectoryDenied).ConfigureAwait(false);
+                return EndAndFailLeavingConnectionIntact(CurlExitCode.RemoteAccessDenied, FtpTransferMessages.ChangeDirectoryDenied);
             }
         }
 
@@ -1712,8 +1727,8 @@ internal sealed class FtpSession(
     /// control connection on IPv4 (curl 8.22.0 enables <c>EPRT</c> again on an IPv6 control
     /// connection, CGR-166), then on IPv4 a fresh port with <c>PORT</c> when
     /// <c>EPRT</c> was skipped or refused. IPv6 has no <c>PORT</c>, so a refused <c>EPRT</c>
-    /// there is exit 30 after <c>QUIT</c>. A <c>-P</c> value that names a network interface
-    /// is that interface's address, and exit 30 after <c>QUIT</c> when it has none of the
+    /// there is exit 30. A <c>-P</c> value that names a network interface
+    /// is that interface's address, and exit 30 when it has none of the
     /// control connection's family and IPv6 scope, as curl 8.21.0's <c>Curl_if2ip</c> answers
     /// <c>IF2IP_AF_NOT_SUPPORTED</c> (ADR-0110).
     /// </summary>
@@ -1723,7 +1738,7 @@ internal sealed class FtpSession(
         {
             return InterfaceAddressOf(interfaceAddresses) is { } interfaceAddress
                 ? await AnnounceActivePortAsync(interfaceAddress, argument).ConfigureAwait(false)
-                : await QuitAndFailAsync(CurlExitCode.FtpPortFailed, FtpTransferMessages.FailedToDoPort).ConfigureAwait(false);
+                : EndAndFailReportingDirectory(CurlExitCode.FtpPortFailed, FtpTransferMessages.FailedToDoPort);
         }
 
         return await ActiveAddressOfAsync(argument).ConfigureAwait(false) is { } address
@@ -1758,7 +1773,7 @@ internal sealed class FtpSession(
         }
 
         return ipv6
-            ? await QuitAndFailAsync(CurlExitCode.FtpPortFailed, FtpTransferMessages.FailedToDoPort).ConfigureAwait(false)
+            ? EndAndFailReportingDirectory(CurlExitCode.FtpPortFailed, FtpTransferMessages.FailedToDoPort)
             : await ListenForPortAsync(address, argument).ConfigureAwait(false) ?? await SendPortAsync().ConfigureAwait(false);
     }
 
@@ -1788,7 +1803,7 @@ internal sealed class FtpSession(
             return await AnnouncedActivelyAsync("PORT").ConfigureAwait(false);
         }
 
-        return await QuitAndFailAsync(CurlExitCode.FtpPortFailed, FtpTransferMessages.FailedToDoPort).ConfigureAwait(false);
+        return EndAndFailReportingDirectory(CurlExitCode.FtpPortFailed, FtpTransferMessages.FailedToDoPort);
     }
 
     /// <summary>
@@ -1823,6 +1838,7 @@ internal sealed class FtpSession(
         acceptedEarly = accepted.Connection;
         if (protectData && acceptedEarly is not null)
         {
+            BeginDataConnectLimit();
             dataHandshake = StartDataHandshake(acceptedEarly);
         }
 
@@ -1931,7 +1947,7 @@ internal sealed class FtpSession(
         Unmapped((endPoint as IPEndPoint)?.Address) is { AddressFamily: AddressFamily.InterNetworkV6 };
 
     /// <summary>
-    /// Ends a transfer whose <c>-P</c> address could not be used: exit 30 after <c>QUIT</c>
+    /// Ends a transfer whose <c>-P</c> address could not be used: exit 30
     /// when the control connection's own address is unknown, and for a name that does not
     /// resolve exit 6 with no <c>QUIT</c>, after curl 8.21.0's two <c>-v</c> lines
     /// (ADR-0108).
@@ -1940,7 +1956,7 @@ internal sealed class FtpSession(
     {
         if (argument.UsesControlAddress)
         {
-            return await QuitAndFailAsync(CurlExitCode.FtpPortFailed, FtpTransferMessages.FailedToDoPort).ConfigureAwait(false);
+            return EndAndFailReportingDirectory(CurlExitCode.FtpPortFailed, FtpTransferMessages.FailedToDoPort);
         }
 
         string couldNotResolve = FtpTransferMessages.CouldNotResolveHost(argument.Address);
@@ -1951,7 +1967,7 @@ internal sealed class FtpSession(
 
     /// <summary>
     /// Binds the active-mode listening port; a bind failure is the listener's exit code and
-    /// message after <c>QUIT</c>, as curl 8.21.0 ends <c>bind() failed, ran out of ports</c>.
+    /// message, as curl 8.21.0 ends <c>bind() failed, ran out of ports</c>.
     /// A <c>-P</c> address that is not local is reported with <c>-v</c> and bound once more on
     /// the control connection's address, as curl 8.21.0's <c>ftp_port_bind_socket</c> does;
     /// the <c>-P</c> address is still the one announced (BL-464, ADR-0107).
@@ -1969,7 +1985,7 @@ internal sealed class FtpSession(
         pendingConnection = listening.PendingConnection;
         if (pendingConnection is null)
         {
-            return await QuitAndFailLeavingConnectionIntactAsync(listening.ExitCode, FtpTransferMessages.BindFailed(listening.ErrorMessage!)).ConfigureAwait(false);
+            return EndAndFailLeavingConnectionIntact(listening.ExitCode, FtpTransferMessages.BindFailed(listening.ErrorMessage!));
         }
 
         listenedAt = context.TimeProvider.GetTimestamp();
@@ -2003,10 +2019,10 @@ internal sealed class FtpSession(
 
     /// <summary>
     /// Waits up to 60 seconds for the server to connect to the active-mode port: exit 12
-    /// after <c>QUIT</c> when it does not, and a failed accept's exit code after <c>QUIT</c>.
+    /// when it does not, and a failed accept's exit code.
     /// A 4xx or 5xx reply already read behind the transfer command's <c>150</c> (a server's
     /// <c>425</c> or <c>421</c> for a data connection it could not open) is read and ends the
-    /// wait with exit 10 after <c>QUIT</c>, as curl does (upstream tests 1206 and 1207, BL-1978),
+    /// wait with exit 10, as curl does (upstream tests 1206 and 1207, BL-1978),
     /// and so does one that arrives while the wait goes on (CGR-099).
     /// </summary>
     private async ValueTask<TransferResult?> AcceptDataConnectionAsync(IPendingConnection pending)
@@ -2030,7 +2046,7 @@ internal sealed class FtpSession(
         }
         catch (OperationCanceledException) when (!context.CancellationToken.IsCancellationRequested)
         {
-            return await QuitAndFailAsync(CurlExitCode.FtpAcceptTimeout, FtpTransferMessages.AcceptTimeout).ConfigureAwait(false);
+            return EndAndFailReportingDirectory(CurlExitCode.FtpAcceptTimeout, FtpTransferMessages.AcceptTimeout);
         }
 
         if (accepted is null)
@@ -2042,7 +2058,7 @@ internal sealed class FtpSession(
         dataConnection = accepted.Connection;
         if (dataConnection is null)
         {
-            return await QuitAndFailAsync(accepted.ExitCode, accepted.ErrorMessage!).ConfigureAwait(false);
+            return EndAndFailReportingDirectory(accepted.ExitCode, accepted.ErrorMessage!);
         }
 
         context.Events.ReportInfo(FtpTransferMessages.ReadyToAccept);
@@ -2107,7 +2123,7 @@ internal sealed class FtpSession(
     }
     /// <summary>
     /// Reads the 4xx or 5xx reply that ends the wait for the server's data connection and
-    /// sends <c>QUIT</c>: exit 10, with curl 8.22.0's partial-file message for a download whose
+    /// ends with exit 10, with curl 8.22.0's partial-file message for a download whose
     /// size was known and is not yet read, otherwise <c>curl_easy_strerror</c>'s (CGR-099).
     /// </summary>
     private async ValueTask<TransferResult> FailOnNegativeReplyAwaitingConnectAsync()
@@ -2118,10 +2134,10 @@ internal sealed class FtpSession(
         {
             string partial = FtpTransferMessages.ReceivedOnlyPartialFile(bytesTransferred);
             context.Events.ReportInfo(partial);
-            return await QuitAndFailWithoutEchoAsync(CurlExitCode.FtpAcceptFailed, partial).ConfigureAwait(false);
+            return EndAndFailWithoutEcho(CurlExitCode.FtpAcceptFailed, partial);
         }
 
-        return await QuitAndFailWithoutEchoAsync(CurlExitCode.FtpAcceptFailed, FtpTransferMessages.ServerFailedToConnectToDataPort).ConfigureAwait(false);
+        return EndAndFailWithoutEcho(CurlExitCode.FtpAcceptFailed, FtpTransferMessages.ServerFailedToConnectToDataPort);
     }
 
     /// <summary>
@@ -2168,7 +2184,18 @@ internal sealed class FtpSession(
 
         Task<ConnectResult> handshake = dataHandshake!;
         dataHandshake = null;
-        ConnectResult secured = await handshake.ConfigureAwait(false);
+        FtpDataConnectLimit limit = dataConnectLimit!;
+        ConnectResult secured;
+        try
+        {
+            secured = await handshake.WaitAsync(limit.Token).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (limit.Expired)
+        {
+            dataHandshake = handshake;
+            return limit.Failure();
+        }
+
         dataConnection = secured.Connection;
         if (dataConnection is null)
         {
@@ -2177,6 +2204,25 @@ internal sealed class FtpSession(
 
         log.DataSecured();
         return null;
+    }
+
+    /// <summary>
+    /// Starts the count of <c>--connect-timeout</c> for a new data connection, replacing the
+    /// last one's, as curl 8.24.0 records the first connect call of each data socket.
+    /// </summary>
+    private void BeginDataConnectLimit()
+    {
+        dataConnectLimit = new FtpDataConnectLimit(context);
+        dataConnectLimits.Add(dataConnectLimit);
+    }
+
+    /// <summary>Starts the data connection's limit when its TLS handshake is to be held to it.</summary>
+    private void BeginDataConnectLimitWhenProtected()
+    {
+        if (protectData)
+        {
+            BeginDataConnectLimit();
+        }
     }
 
     /// <summary>
@@ -2205,7 +2251,7 @@ internal sealed class FtpSession(
 
         if (!FtpPassiveReply.TryParseEpsvPort(epsv.LastLine, out int epsvPort, out string unreadable))
         {
-            return await QuitAndFailAsync(CurlExitCode.FtpWeirdPasvReply, unreadable).ConfigureAwait(false);
+            return EndAndFailReportingDirectory(CurlExitCode.FtpWeirdPasvReply, unreadable);
         }
 
         TransferResult? dialFailure = await DialDataAsync(context.Url.IdnHost, controlPeerAddress, epsvPort).ConfigureAwait(false);
@@ -2267,7 +2313,7 @@ internal sealed class FtpSession(
         FtpReply pasv = await ExchangeAsync("PASV", afterSent).ConfigureAwait(false);
         if (pasv.Code != 227)
         {
-            return await QuitAndFailAsync(CurlExitCode.FtpWeirdPasvReply, FtpTransferMessages.BadPassiveReply(pasv.Code)).ConfigureAwait(false);
+            return EndAndFailReportingDirectory(CurlExitCode.FtpWeirdPasvReply, FtpTransferMessages.BadPassiveReply(pasv.Code));
         }
 
         return FtpPassiveReply.TryParsePasv(pasv.LastLine, out string address, out int pasvPort)
@@ -2319,6 +2365,7 @@ internal sealed class FtpSession(
     {
         context.Events.ReportInfo(FtpTransferMessages.ConnectingTo(shownHost, port));
         trace.DoPhaseComplete();
+        BeginDataConnectLimitWhenProtected();
         var failure = new FtpDataConnectFailure(host, shownHost, port, controlName);
         if (port == 0)
         {
@@ -2357,7 +2404,7 @@ internal sealed class FtpSession(
 
     private Task<ConnectResult> StartDataHandshake(IConnection data) =>
         connections.TlsProvider
-            .AuthenticateAsClientResumingSessionOfAsync(data, control.Connection, context.Url.IdnHost, context.Events, context.CancellationToken)
+            .AuthenticateAsClientResumingSessionOfAsync(data, control.Connection, context.Url.IdnHost, context.Events, dataConnectLimit!.Token)
             .AsTask();
 
     /// <summary>Waits for a handshake that no transfer used, so its failure is never left unobserved.</summary>
@@ -2385,7 +2432,7 @@ internal sealed class FtpSession(
         FtpReply type = await ExchangeAsync("TYPE " + wanted).ConfigureAwait(false);
         if (!type.IsCompletion)
         {
-            return await QuitAndFailAsync(CurlExitCode.FtpCouldntSetType, FtpTransferMessages.CouldNotSetType).ConfigureAwait(false);
+            return EndAndFailReportingDirectory(CurlExitCode.FtpCouldntSetType, FtpTransferMessages.CouldNotSetType);
         }
 
         transferType = wanted;
@@ -2419,7 +2466,7 @@ internal sealed class FtpSession(
         FtpReply size = await ExchangeAsync("SIZE " + fileName).ConfigureAwait(false);
         if (size.Code == 550)
         {
-            return await QuitAndFailAsync(CurlExitCode.RemoteFileNotFound, FtpTransferMessages.FileDoesNotExist).ConfigureAwait(false);
+            return EndAndFailReportingDirectory(CurlExitCode.RemoteFileNotFound, FtpTransferMessages.FileDoesNotExist);
         }
 
         fileSize = SizeOf(size);
@@ -2469,7 +2516,7 @@ internal sealed class FtpSession(
     /// <summary>
     /// Ends the download with exit 63 when the <c>SIZE</c> count, the whole file's whatever
     /// <c>-C</c> or <c>-r</c> asks for, is larger than <c>--max-filesize</c>: <c>ABOR</c> for
-    /// a range, then <c>QUIT</c>, and no <c>REST</c> or <c>RETR</c>, as curl 8.21.0 does.
+    /// a range, and no <c>REST</c> or <c>RETR</c>, as curl 8.21.0 does.
     /// </summary>
     private async ValueTask<TransferResult?> RefuseOversizedFileAsync() =>
         fileSize > maxFileSize
@@ -2589,17 +2636,17 @@ internal sealed class FtpSession(
     /// <summary>
     /// Ends a transfer whose <c>RETR</c>, <c>LIST</c> or <c>NLST</c> was not answered with
     /// 125 or 150: a <c>450</c> to a listing is an empty listing, a <c>550</c> to <c>RETR</c>
-    /// exit 78, anything else exit 19. <c>QUIT</c> is sent in every case.
+    /// exit 78, anything else exit 19. 
     /// </summary>
     private async ValueTask<TransferResult> RefuseRetrieveAsync(int code, bool listing)
     {
         if (listing && code == 450)
         {
-            return await QuitAndSucceedAsync().ConfigureAwait(false);
+            return await EndAfterPostQuotesAndSucceedAsync().ConfigureAwait(false);
         }
 
         CurlExitCode exitCode = !listing && code == 550 ? CurlExitCode.RemoteFileNotFound : CurlExitCode.FtpCouldntRetrFile;
-        return await QuitAndFailAsync(exitCode, FtpTransferMessages.RetrieveRefused(code)).ConfigureAwait(false);
+        return EndAndFailReportingDirectory(exitCode, FtpTransferMessages.RetrieveRefused(code));
     }
 
     /// <summary>
@@ -2829,7 +2876,7 @@ internal sealed class FtpSession(
     /// <summary>
     /// Ends a download that had a byte limit: exit 18 with no <c>QUIT</c> when the data
     /// fell short of what was expected, otherwise <c>ABOR</c>, whose reply curl reads
-    /// without checking it, the post-transfer quotes and <c>QUIT</c>. As curl 8.21.0 does,
+    /// without checking it, the post-transfer quotes. As curl 8.21.0 does,
     /// the quotes run before the <c>--trace-config ftp</c> <c>done</c> line, which carries
     /// their result, and the <c>-v</c> line saying the connection is shut down (BL-1201).
     /// </summary>
@@ -2845,15 +2892,15 @@ internal sealed class FtpSession(
         context.Events.ReportInfo(FtpTransferMessages.PartialDownloadClosing);
         (FtpQuoteCommand Command, int Code)? refused = await RunPostQuotesAsync().ConfigureAwait(false);
         context.Events.ReportInfo(FtpTransferMessages.ShuttingDownConnection(controlName.Number));
-        return await QuitAfterPostQuotesAsync(refused, keepsConnection: false).ConfigureAwait(false);
+        return EndAfterPostQuotes(refused, keepsConnection: false);
     }
 
     /// <summary>
     /// Reads the end-of-transfer reply, after curl 8.21.0's <c>-v</c> line naming the directory
     /// it remembers, and ends the transfer: exit 18 for missing bytes; exit 70 for <c>552</c>
     /// and exit 18 for any other reply but <c>226</c> or <c>250</c>, each after the <c>-v</c>
-    /// line saying the control connection is left intact and <c>QUIT</c>; otherwise the
-    /// post-transfer quotes, <c>QUIT</c> and, for a success, that left-intact line.
+    /// line saying the control connection is left intact; otherwise the
+    /// post-transfer quotes and, for a success, that left-intact line.
     /// </summary>
     private async ValueTask<TransferResult> ReadTransferCompleteAsync()
     {
@@ -2885,10 +2932,10 @@ internal sealed class FtpSession(
         if (complete.Code is not (226 or 250))
         {
             (CurlExitCode exitCode, string message) = DescribeTransferNotOk(complete.Code);
-            return await QuitAndFailLeavingConnectionIntactAsync(exitCode, message).ConfigureAwait(false);
+            return EndAndFailLeavingConnectionIntact(exitCode, message);
         }
 
-        return await QuitAndKeepConnectionAsync().ConfigureAwait(false);
+        return await EndAndKeepConnectionAsync().ConfigureAwait(false);
     }
 
     /// <summary>
@@ -2955,13 +3002,13 @@ internal sealed class FtpSession(
             : (CurlExitCode.PartialFile, FtpTransferMessages.TransferNotOk(code));
 
     /// <summary>
-    /// Ends a transfer the server reported complete as <see cref="QuitAndSucceedAsync" /> does,
+    /// Ends a transfer the server reported complete as <see cref="EndAfterPostQuotesAndSucceedAsync" /> does,
     /// then, for a success, reports curl 8.21.0's <c>-v</c> line saying the control connection
     /// is left intact.
     /// </summary>
-    private async ValueTask<TransferResult> QuitAndKeepConnectionAsync()
+    private async ValueTask<TransferResult> EndAndKeepConnectionAsync()
     {
-        TransferResult ended = await QuitAndSucceedAsync().ConfigureAwait(false);
+        TransferResult ended = await EndAfterPostQuotesAndSucceedAsync().ConfigureAwait(false);
         if (ended.IsSuccess)
         {
             context.Events.ReportInfo(FtpTransferMessages.ConnectionLeftIntact(controlName.Number, controlName.Host, controlName.Port));
@@ -2971,43 +3018,43 @@ internal sealed class FtpSession(
     }
 
     /// <summary>
-    /// Sends <c>QUIT</c> and fails the transfer after curl 8.21.0's <c>-v</c> lines naming the
+    /// Ends the control connection and fails the transfer after curl 8.21.0's <c>-v</c> lines naming the
     /// directory it remembers and saying the control connection is left intact, as measured
     /// for exits 13, 17, 30, 36, 63 and 78 (BL-1240, BL-1251). Every caller passes a failure
     /// curl's <c>ftp_done</c> says leaves the control connection "alive fine": exits 9, 10,
     /// 12, 13, 17, 18, 19, 23, 25, 30, 36, 63 and 78; any other failure marks it invalid,
     /// and its <c>-v</c> lines are not these.
     /// </summary>
-    private async ValueTask<TransferResult> QuitAndFailAsync(CurlExitCode exitCode, string message)
+    private TransferResult EndAndFailReportingDirectory(CurlExitCode exitCode, string message)
     {
         context.Events.ReportInfo(message);
         ReportRememberedDirectory();
-        return await QuitAndFailWithoutEchoAsync(exitCode, message).ConfigureAwait(false);
+        return EndAndFailWithoutEcho(exitCode, message);
     }
 
     /// <summary>
-    /// Sends <c>QUIT</c> and fails the transfer after curl 8.21.0's <c>-v</c> line saying the
+    /// Ends the control connection and fails the transfer after curl 8.21.0's <c>-v</c> line saying the
     /// control connection is left intact, with no line naming the directory: after a refused
     /// <c>CWD</c> and after an active-mode port that cannot be bound, for which curl names no
     /// directory, and after an end-of-transfer reply other than <c>226</c> or <c>250</c>,
     /// whose directory line came before the reply (measured for exits 9, 18, 30 and 70, BL-1251).
     /// </summary>
-    private async ValueTask<TransferResult> QuitAndFailLeavingConnectionIntactAsync(CurlExitCode exitCode, string message)
+    private TransferResult EndAndFailLeavingConnectionIntact(CurlExitCode exitCode, string message)
     {
         context.Events.ReportInfo(message);
-        return await QuitAndFailWithoutEchoAsync(exitCode, message).ConfigureAwait(false);
+        return EndAndFailWithoutEcho(exitCode, message);
     }
 
     /// <summary>
-    /// Sends <c>QUIT</c> and fails the transfer after the <c>-v</c> line saying the control
+    /// Ends the control connection and fails the transfer after the <c>-v</c> line saying the control
     /// connection is left intact, once the caller has echoed <paramref name="message" /> as
     /// curl's <c>failf</c> does under <c>-v</c> (measured with curl 8.22.0, BL-3617).
     /// </summary>
-    private async ValueTask<TransferResult> QuitAndFailWithoutEchoAsync(CurlExitCode exitCode, string message)
+    private TransferResult EndAndFailWithoutEcho(CurlExitCode exitCode, string message)
     {
         ReportUnalignedUpload();
         context.Events.ReportInfo(FtpTransferMessages.ConnectionLeftIntact(controlName.Number, controlName.Host, controlName.Port));
-        await EndControlConnectionAsync(keepsConnection: true).ConfigureAwait(false);
+        EndControlConnection(keepsConnection: true);
         return TransferResult.Failure(exitCode, message, bytesTransferred);
     }
 
@@ -3027,11 +3074,11 @@ internal sealed class FtpSession(
     }
 
     /// <summary>
-    /// Ends a transfer that succeeded: the post-transfer quotes, then <c>QUIT</c>. A refused
-    /// quote is exit 21, <c>QUIT</c> still sent.
+    /// Ends a transfer that succeeded: the post-transfer quotes. A refused
+    /// quote is exit 21.
     /// </summary>
-    private async ValueTask<TransferResult> QuitAndSucceedAsync() =>
-        await QuitAfterPostQuotesAsync(await RunPostQuotesAsync().ConfigureAwait(false)).ConfigureAwait(false);
+    private async ValueTask<TransferResult> EndAfterPostQuotesAndSucceedAsync() =>
+        EndAfterPostQuotes(await RunPostQuotesAsync().ConfigureAwait(false));
 
     /// <summary>
     /// Sends the post-transfer quotes and writes the <c>--trace-config ftp</c> <c>done</c>
@@ -3047,18 +3094,18 @@ internal sealed class FtpSession(
     }
 
     /// <summary>
-    /// Sends <c>QUIT</c> and ends the transfer: exit 21 naming <paramref name="refused" />
+    /// Ends the control connection and ends the transfer: exit 21 naming <paramref name="refused" />
     /// when a post-transfer quote was refused, otherwise a success.
     /// </summary>
-    private async ValueTask<TransferResult> QuitAfterPostQuotesAsync((FtpQuoteCommand Command, int Code)? refused, bool keepsConnection = true)
+    private TransferResult EndAfterPostQuotes((FtpQuoteCommand Command, int Code)? refused, bool keepsConnection = true)
     {
         if (wildcardUnderWay && refused is null)
         {
-            // The next wildcard match goes over the same connection, QUIT once all are done (BL-2478).
+            // The next wildcard match goes over the same connection, closed once all are done (BL-2478).
             return TransferResult.Success(bytesTransferred);
         }
 
-        await EndControlConnectionAsync(keepsConnection && refused is null).ConfigureAwait(false);
+        EndControlConnection(keepsConnection && refused is null);
         return refused is { } quote
             ? TransferResult.Failure(CurlExitCode.QuoteError, FtpTransferMessages.QuoteNotAccepted(quote.Command.Command), bytesTransferred)
             : TransferResult.Success(bytesTransferred);
@@ -3098,20 +3145,20 @@ internal sealed class FtpSession(
     private async ValueTask<TransferResult> EndAndSucceedAsync()
     {
         await AbortRangeAsync().ConfigureAwait(false);
-        return await QuitAfterPostQuotesAsync(await RunPostQuotesAsync().ConfigureAwait(false), keepsConnection: window.MaxDownload is null).ConfigureAwait(false);
+        return EndAfterPostQuotes(await RunPostQuotesAsync().ConfigureAwait(false), keepsConnection: window.MaxDownload is null);
     }
 
     /// <summary>
     /// Fails a download refused once its size is known (exit 36 or 63). Without a byte limit
-    /// it ends as <see cref="QuitAndFailAsync" /> does; with one, as curl 8.21.0 was measured to
+    /// it ends as <see cref="EndAndFailReportingDirectory" /> does; with one, as curl 8.21.0 was measured to
     /// (BL-1251): the <c>-v</c> line naming the directory it remembers, <c>ABOR</c>, the lines
-    /// saying the partial download closes and shuts down the connection, then <c>QUIT</c>.
+    /// saying the partial download closes and shuts down the connection.
     /// </summary>
     private async ValueTask<TransferResult> EndAndFailAsync(CurlExitCode exitCode, string message)
     {
         if (window.MaxDownload is null)
         {
-            return await QuitAndFailAsync(exitCode, message).ConfigureAwait(false);
+            return EndAndFailReportingDirectory(exitCode, message);
         }
 
         context.Events.ReportInfo(message);
@@ -3119,7 +3166,6 @@ internal sealed class FtpSession(
         await AbortRangeAsync().ConfigureAwait(false);
         context.Events.ReportInfo(FtpTransferMessages.PartialDownloadClosing);
         context.Events.ReportInfo(FtpTransferMessages.ShuttingDownConnection(controlName.Number));
-        await QuitAsync().ConfigureAwait(false);
         return TransferResult.Failure(exitCode, message, bytesTransferred);
     }
 
@@ -3197,20 +3243,22 @@ internal sealed class FtpSession(
     }
 
     /// <summary>
-    /// Sends <c>QUIT</c>, whose reply curl 8.21.0 never reports as <c>%{response_code}</c>;
-    /// neither it nor its reply is reported to <c>-v</c> or <c>--trace</c> (BL-930).
+    /// Ends the conversation on the control connection: hands it to the run's connection cache
+    /// when <paramref name="keepsConnection" /> is set and it can be kept, otherwise leaves it for
+    /// the session's disposal to close. Sends nothing, as curl 8.24.0 stopped sending <c>QUIT</c>
+    /// (ADR-1646).
     /// </summary>
-    private async ValueTask EndControlConnectionAsync(bool keepsConnection)
+    private void EndControlConnection(bool keepsConnection)
     {
-        if (!keepsConnection || !TryKeepControlConnection())
+        if (keepsConnection)
         {
-            await QuitAsync().ConfigureAwait(false);
+            TryKeepControlConnection();
         }
     }
 
     /// <summary>
     /// Hands the control connection back to the run's connection cache for the next URL, with
-    /// what it knows of the connection, instead of sending <c>QUIT</c>, as curl 8.21.0 keeps a
+    /// what it knows of the connection, as curl 8.21.0 keeps a
     /// control connection its <c>ftp_done</c> leaves valid (BL-1981). A connection <c>AUTH</c>
     /// secured is kept in TLS, which the next URL talks on; one <c>CCC</c> cleared is not, as
     /// curl 8.22.0 never reuses it for a transfer that asked for TLS (CGR-165, BL-3694).
@@ -3218,7 +3266,7 @@ internal sealed class FtpSession(
     /// <returns><see langword="true" /> when the connection was kept.</returns>
     private bool TryKeepControlConnection()
     {
-        FtpKeptConnection kept = reused ?? new FtpKeptConnection(originalControl, FtpKeptConnection.LoginKeyOf(context), context.TimeProvider);
+        FtpKeptConnection kept = reused ?? new FtpKeptConnection(FtpKeptConnection.LoginKeyOf(context));
         if (controlCleared || !originalControl.TryHoldSession(kept))
         {
             return false;
@@ -3236,12 +3284,6 @@ internal sealed class FtpSession(
         return true;
     }
 
-    private async ValueTask QuitAsync()
-    {
-        control.StopReporting();
-        await SendIgnoringReplyAsync("QUIT").ConfigureAwait(false);
-    }
-
     /// <summary>
     /// Sends <paramref name="command" /> and reads one reply, ignoring whatever goes wrong:
     /// the transfer's outcome is already decided.
@@ -3250,14 +3292,14 @@ internal sealed class FtpSession(
     /// The reply, or <see langword="null" /> when the command could not be sent or no
     /// complete reply of a readable size arrived.
     /// </returns>
-    private async ValueTask<FtpReply?> SendIgnoringReplyAsync(string command, Func<ValueTask>? afterSent = null)
+    private async ValueTask<FtpReply?> SendIgnoringReplyAsync(string command, Func<ValueTask> afterSent)
     {
         if (await control.SendAsync(command).ConfigureAwait(false) is not null)
         {
             return null;
         }
 
-        await (afterSent?.Invoke() ?? ValueTask.CompletedTask).ConfigureAwait(false);
+        await afterSent().ConfigureAwait(false);
 
         try
         {
@@ -3265,17 +3307,17 @@ internal sealed class FtpSession(
         }
         catch (InvalidDataException)
         {
-            // An oversized reply to ABOR or QUIT changes nothing.
+            // An oversized reply to ABOR changes nothing.
             return null;
         }
         catch (FtpReplyNulByteException)
         {
-            // Nor does one holding a NUL byte: curl's ftp_quit ends the connection on any read error.
+            // Nor does one holding a NUL byte.
             return null;
         }
         catch (FtpReplyLineWriteException)
         {
-            // Nor does ABOR's reply refused by the -D stream; QUIT's is never written there.
+            // Nor does ABOR's reply refused by the -D stream.
             return null;
         }
     }
@@ -3438,6 +3480,7 @@ internal sealed class FtpSession(
         if (accepted.Connection is { } connection)
         {
             acceptedEarly = connection;
+            BeginDataConnectLimit();
             dataHandshake = StartDataHandshake(connection);
         }
     }
@@ -3463,14 +3506,14 @@ internal sealed class FtpSession(
     /// waits up to 60 seconds more for the pending reply, and with none says <c>FTP response
     /// timeout</c> and <c>control connection looks dead</c> and sends no <c>QUIT</c> (measured,
     /// exit 12 after 120128 ms, BL-2795); a reply in that time leaves the connection valid, so
-    /// <c>QUIT</c> follows. Either way the exit is 12.
+    /// it is kept. Either way the exit is 12.
     /// </summary>
     /// <returns>The exception carrying the transfer's result, for the caller to throw.</returns>
     private async ValueTask<FtpControlConversationFailedException> AcceptTimedOutAwaitingReplyAsync(Task<FtpReply?> read)
     {
         if (await CompletesWithinAsync(read, ControlReplyWaitAfterFailure).ConfigureAwait(false))
         {
-            return new(await QuitAndFailAsync(CurlExitCode.FtpAcceptTimeout, FtpTransferMessages.AcceptTimeout).ConfigureAwait(false));
+            return new(EndAndFailReportingDirectory(CurlExitCode.FtpAcceptTimeout, FtpTransferMessages.AcceptTimeout));
         }
 
         context.Events.ReportInfo(FtpTransferMessages.FtpResponseTimeout);

@@ -131,7 +131,8 @@ internal sealed partial class ManagedEasyTransfer
     /// <summary>
     /// The pieces a handle with no <see cref="ToolInputs" /> chooses from its options: the proxy <see cref="TrySelectProxy" />
     /// chose from <c>CURLOPT_PROXY</c> and the proxy environment (BL-2519); the credentials
-    /// <see cref="TryLookUpUrlAndNetrcCredentials" /> chose from the URL and the <c>.netrc</c> file (BL-2696, BL-2684); no <c>If-None-Match</c> lines, range or form body of the runner's; <c>CURLOPT_RESUME_FROM</c> when
+    /// <see cref="TryLookUpUrlAndNetrcCredentials" /> chose from the URL and the <c>.netrc</c> file (BL-2696, BL-2684); no <c>If-None-Match</c> lines or form body of the runner's; <c>CURLOPT_RANGE</c> parsed as the tool parses <c>-r</c>
+    /// (<see cref="RangeOf" />, BL-6768); <c>CURLOPT_RESUME_FROM</c> when
     /// positive; the read callback under <c>CURLOPT_UPLOAD</c> (<see cref="UploadOf" />); the alt-svc cache its
     /// own setup opened; and for an <c>scp</c> or <c>sftp</c> URL the handle's SSH options with its host-key
     /// callbacks (<see cref="SshOptionsMapping.OfHandle" />, ADR-0623).
@@ -147,10 +148,24 @@ internal sealed partial class ManagedEasyTransfer
         new(
             Proxy: proxy,
             LookedUpCredentials: lookedUpCredentials,
+            Range: RangeOf(options),
             ResumeFrom: ResumeFromOf(options),
             Upload: UploadOf(options, url, pauseGate),
             AltSvc: state.AltSvc,
             Ssh: SshOptionsMapping.IsSshScheme(url.Scheme) ? SshOptionsMapping.OfHandle(options.Protocols.Ssh, options.Callbacks, settings.Passphrase) : null);
+
+    /// <summary>
+    /// <c>CURLOPT_RANGE</c> parsed as <c>-r</c> is: the handler of a <c>file</c> URL needs the parsed range, and
+    /// the others read the text itself (<see cref="ITransferContext.RangeText" />).
+    /// </summary>
+    /// <param name="options">The handle's options.</param>
+    /// <returns>The range, or <see langword="null" /> when none was set or its text names none.</returns>
+    private static ByteRange? RangeOf(EasyOptions options)
+    {
+        ByteRange? range = null;
+        _ = options.Transfer.Range is { } text && ByteRangeParser.TryParse(text, out range);
+        return range;
+    }
 
     /// <summary>
     /// The offset <c>CURLOPT_RESUME_FROM_LARGE</c> asks to resume from: above zero as given, and a negative one only
@@ -342,7 +357,7 @@ internal sealed partial class ManagedEasyTransfer
     /// Makes the connections the running perform opens in the engine's cache the handle's own, which
     /// <see cref="DisposeAsync" /> closes, when the perform runs outside any multi handle: libcurl's
     /// <c>curl_easy_perform</c> keeps them in the handle's own connection cache, which <c>curl_easy_cleanup</c> closes,
-    /// so an FTP control connection sends <c>QUIT</c> then (upstream test661, BL-2629). A multi handle's connections are
+    /// so an FTP control connection a transfer kept is closed then, with no <c>QUIT</c> since curl 8.24.0 (upstream test661, BL-2629). A multi handle's connections are
     /// its own, and a share handle sharing connections keeps them in its own cache. The owner is set in the caller's
     /// asynchronous flow only (<see cref="Curl.Networking.ConnectionCache.OpeningOwner" />). The curl tool's transfers (<see cref="ToolSettings" />
     /// set) own none, as its run's connections outlive each transfer's handle.

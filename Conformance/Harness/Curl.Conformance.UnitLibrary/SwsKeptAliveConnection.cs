@@ -19,6 +19,8 @@ internal sealed class SwsKeptAliveConnection(SwsHttpServerConnection server) : I
 
     public bool IsSecure => false;
 
+    public bool HasInputPending => server.HasInputPending;
+
     public EndPoint? RemoteEndPoint => server.RemoteEndPoint;
 
     public EndPoint? LocalEndPoint => server.LocalEndPoint;

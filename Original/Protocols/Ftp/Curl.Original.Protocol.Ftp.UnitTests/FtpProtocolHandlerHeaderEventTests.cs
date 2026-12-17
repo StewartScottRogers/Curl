@@ -45,10 +45,10 @@ public sealed class FtpProtocolHandlerHeaderEventTests
     ];
 
     [TestMethod]
-    public async Task ExecuteAsync_AnonymousRetr_ReportsEveryCommandAndReplyButQuit()
+    public async Task ExecuteAsync_AnonymousRetr_ReportsEveryCommandAndReplyAndSendsNoQuit()
     {
         var diagnostics = TestDiagnostics.For(TestContext);
-        diagnostics.Arrange("test", "ExecuteAsync_AnonymousRetr_ReportsEveryCommandAndReplyButQuit");
+        diagnostics.Arrange("test", "ExecuteAsync_AnonymousRetr_ReportsEveryCommandAndReplyAndSendsNoQuit");
 
         // curl -v ftp://127.0.0.1:18931/f.txt
         var events = new RecordingTransferEvents();
@@ -71,7 +71,7 @@ public sealed class FtpProtocolHandlerHeaderEventTests
         diagnostics.Act("steps before the checks", "completed");
         diagnostics.Assert("outcome checked by the assertions below", "passes", "checking");
         CollectionAssert.AreEqual(expected, events.Headers);
-        StringAssert.EndsWith(run.Sent, "QUIT\r\n", StringComparison.Ordinal);
+        Assert.DoesNotContain("QUIT", run.Sent);
         Assert.AreEqual(TransferResult.Success(6), run.Result);
     }
 
@@ -118,7 +118,7 @@ public sealed class FtpProtocolHandlerHeaderEventTests
     }
 
     [TestMethod]
-    public async Task ExecuteAsync_Retr550_ReportsTheRefusalAndNotQuit()
+    public async Task ExecuteAsync_Retr550_ReportsTheRefusal()
     {
         var diagnostics = TestDiagnostics.For(TestContext);
         diagnostics.Arrange("test", "ExecuteAsync_Retr550_ReportsTheRefusalAndNotQuit");
@@ -221,7 +221,7 @@ public sealed class FtpProtocolHandlerHeaderEventTests
     }
 
     [TestMethod]
-    public async Task ExecuteAsync_RangeEndsWithAbor_ReportsAborAndItsReplyButNotQuit()
+    public async Task ExecuteAsync_RangeEndsWithAbor_ReportsAborAndItsReply()
     {
         var diagnostics = TestDiagnostics.For(TestContext);
         diagnostics.Arrange("test", "ExecuteAsync_RangeEndsWithAbor_ReportsAborAndItsReplyButNotQuit");
@@ -238,7 +238,7 @@ public sealed class FtpProtocolHandlerHeaderEventTests
         diagnostics.Assert("outcome checked by the assertions below", "passes", "checking");
         Assert.AreEqual("> ABOR\r\n", events.Headers[^2]);
         Assert.AreEqual("< 226 Transfer complete\r\n", events.Headers[^1]);
-        StringAssert.EndsWith(run.Sent, "ABOR\r\nQUIT\r\n", StringComparison.Ordinal);
+        StringAssert.EndsWith(run.Sent, "ABOR\r\n", StringComparison.Ordinal);
     }
 
     [TestMethod]

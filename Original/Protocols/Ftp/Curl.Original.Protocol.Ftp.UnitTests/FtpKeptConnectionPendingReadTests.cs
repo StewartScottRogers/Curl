@@ -7,7 +7,7 @@ namespace Curl.Original.Protocol.Ftp;
 /// <summary>
 /// Pins who takes the reply on a control connection kept after the wait for an active-mode data
 /// connection timed out: the read that wait left watching for a refusal is still running, and its
-/// bytes go to the closing <c>QUIT</c> or to the next transfer (BL-6138, upstream test593).
+/// bytes go to the next transfer, as closing the connection sends no <c>QUIT</c> (BL-6138, upstream test593).
 /// </summary>
 [TestClass]
 public sealed class FtpKeptConnectionPendingReadTests
@@ -21,40 +21,14 @@ public sealed class FtpKeptConnectionPendingReadTests
     ];
 
     [TestMethod]
-    public async Task ShutDownAsync_AfterAnAcceptTimeout_TakesTheQuitReplyTheWaitsReadReceives()
+    public async Task ShutDownAsync_AfterAnAcceptTimeout_SendsNothingAndLeavesTheWaitsReadPending()
     {
         QueuedReadConnection control = await TimeOutAcceptingAsync();
+        string sentBefore = control.Sent;
 
-        Task shutDown = control.Session!.ShutDownAsync(CancellationToken.None).AsTask();
-        control.Deliver("221 B");
-        control.Deliver("ye\r\n");
-        await shutDown.WaitAsync(TimeSpan.FromSeconds(10));
+        await control.Session!.ShutDownAsync(CancellationToken.None);
 
-        Assert.EndsWith("QUIT\r\n", control.Sent);
-    }
-
-    [TestMethod]
-    public async Task ShutDownAsync_AfterAnAcceptTimeoutAndTheWholeReplyInOneRead_ReadsNoMore()
-    {
-        QueuedReadConnection control = await TimeOutAcceptingAsync();
-
-        Task shutDown = control.Session!.ShutDownAsync(CancellationToken.None).AsTask();
-        control.Deliver("221 Bye\r\n");
-        await shutDown.WaitAsync(TimeSpan.FromSeconds(10));
-
-        Assert.EndsWith("QUIT\r\n", control.Sent);
-    }
-
-    [TestMethod]
-    public async Task ShutDownAsync_AfterAnAcceptTimeoutAndTheServerClosing_ReadsNoMore()
-    {
-        QueuedReadConnection control = await TimeOutAcceptingAsync();
-
-        Task shutDown = control.Session!.ShutDownAsync(CancellationToken.None).AsTask();
-        control.Deliver(string.Empty);
-        await shutDown.WaitAsync(TimeSpan.FromSeconds(10));
-
-        Assert.EndsWith("QUIT\r\n", control.Sent);
+        Assert.AreEqual(sentBefore, control.Sent);
     }
 
     [TestMethod]

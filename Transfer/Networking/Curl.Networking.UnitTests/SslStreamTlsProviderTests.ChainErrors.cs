@@ -244,9 +244,9 @@ public sealed partial class SslStreamTlsProviderTests
         Assert.IsNull(failure);
     }
 
-    // BL-5855 (STD-187): a dNSName with a trailing dot matches the host without it on the OpenSSL build.
+    // BL-5855 (STD-187), BL-6745: on the OpenSSL build the host's trailing dot is ignored and a dNSName's is not (curl 8.24.0).
     [TestMethod]
-    public void VerifyPeer_InsecureButCheckingTheHostNameWithATrailingDotAlternativeName_AcceptsOnOpenSslBuild()
+    public void VerifyPeer_InsecureButCheckingTheHostNameWithATrailingDotAlternativeName_RefusesOnOpenSslBuild()
     {
         var provider = new SslStreamTlsProvider(new TlsClientOptions(Insecure: true, ChecksHostNameWhenInsecure: true), OpenSslBuild);
         using var key = RSA.Create(2048);
@@ -264,6 +264,27 @@ public sealed partial class SslStreamTlsProviderTests
         Diagnostics.Arrange("policy errors", errors);
 
         var failure = provider.VerifyPeer(errors, chain, CertificateHost, []);
+
+        Diagnostics.Act("failure", failure);
+        Assert.AreEqual(CurlExitCode.PeerFailedVerification, failure?.ExitCode);
+    }
+
+    [TestMethod]
+    public void VerifyPeer_InsecureButCheckingTheHostNameWithATrailingDotOnTheHost_AcceptsOnOpenSslBuild()
+    {
+        var provider = new SslStreamTlsProvider(new TlsClientOptions(Insecure: true, ChecksHostNameWhenInsecure: true), OpenSslBuild);
+        using var key = RSA.Create(2048);
+        var request = new CertificateRequest($"CN={CertificateHost}", key, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
+        var names = new SubjectAlternativeNameBuilder();
+        names.AddDnsName(CertificateHost);
+        request.CertificateExtensions.Add(names.Build());
+        using var certificate = request.CreateSelfSigned(DateTimeOffset.UtcNow.AddDays(-1), DateTimeOffset.UtcNow.AddDays(1));
+        using var chain = new X509Chain();
+        chain.ChainPolicy.RevocationMode = X509RevocationMode.NoCheck;
+        chain.ChainPolicy.TrustMode = X509ChainTrustMode.CustomRootTrust;
+        chain.Build(certificate);
+
+        var failure = provider.VerifyPeer(SslPolicyErrors.RemoteCertificateNameMismatch, chain, CertificateHost + ".", []);
 
         Diagnostics.Act("failure", failure);
         Assert.IsNull(failure);

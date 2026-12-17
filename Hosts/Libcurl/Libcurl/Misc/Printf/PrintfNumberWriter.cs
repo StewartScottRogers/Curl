@@ -3,8 +3,6 @@ namespace Libcurl.Misc.Printf;
 /// <summary>Writes an integer or character as <c>lib/mprintf.c</c>'s <c>out_number</c> does.</summary>
 internal static class PrintfNumberWriter
 {
-    // out_number's work buffer holds this many digits; a longer precision is cut to fit.
-    private const int DigitRoom = 325;
     private const string LowerDigits = "0123456789abcdef";
     private const string UpperDigits = "0123456789ABCDEF";
 
@@ -66,7 +64,7 @@ internal static class PrintfNumberWriter
         if (precision > 0)
         {
             width -= precision;
-            digits = new string('0', Math.Min(precision, DigitRoom - digits.Length)) + digits;
+            digits = new string('0', precision) + digits;
         }
 
         return digits;

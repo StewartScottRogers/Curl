@@ -20,6 +20,13 @@ internal static class CookieFieldRules
     public static bool ContainsRefusedControlCharacter(string text) => text.AsSpan().ContainsAny(RefusedControlCharacters);
 
     /// <summary>
+    /// Tells whether a <c>Path</c> attribute is read at all: it starts with <c>/</c>, or with a quote and then <c>/</c>
+    /// when it is longer than the quote. curl 8.24.0 ignores any other, so the cookie takes the default path.
+    /// </summary>
+    public static bool StartsWithSlash(string path) =>
+        path.Length > 1 && path[0] == '"' ? path[1] == '/' : path.StartsWith('/');
+
+    /// <summary>
     /// curl's <c>sanitize_cookie_path</c>, as measured: one leading quote is removed and then one trailing
     /// one, a path that does not start with <c>/</c> becomes <c>/</c>, and one trailing <c>/</c> is removed
     /// unless the path is <c>/</c>.

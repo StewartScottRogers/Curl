@@ -10,7 +10,7 @@ namespace Curl.Original.Protocol.Ssh;
 /// libssh2 <c>-w</c> times - pretransfer and starttransfer at the moment it failed, so they
 /// equal the total - and a refused login still has appconnect at the connect, as curl sets
 /// it when the connection is up and a successful login moves it on. Measured against
-/// OpenSSH on 127.0.0.1 with the reference curl 8.23.0.
+/// OpenSSH on 127.0.0.1 with the reference curl 8.24.0.
 /// </summary>
 [TestClass]
 public sealed class SshTransferTimingFailureTests

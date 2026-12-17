@@ -301,19 +301,17 @@ public static class CommandLineNumber
     /// <summary>
     /// Reads <paramref name="value"/> as a duration in seconds the way curl 8.21.0 reads
     /// <c>--connect-timeout</c> and <c>-m</c>/<c>--max-time</c>: whole seconds, then an optional
-    /// <c>.</c> and fraction digits kept to the millisecond, rounding down. Anything after the
-    /// digits is ignored, so <c>1,5</c> and <c>1e999</c> are one second and <c>0x10</c> is zero.
+    /// <c>.</c> and one or more fraction digits kept to the millisecond, rounding down. Nothing may
+    /// follow, so <c>1x</c>, <c>1,5</c>, <c>1e999</c>, <c>0x10</c>, <c>1 </c> and <c>1.</c> are refused.
     /// </summary>
     /// <remarks>
     /// Measured against the local curl 8.21.0 (Windows, where a C <c>long</c> is 32 bits) on
     /// 2026-09-26, through the milliseconds <c>--libcurl</c> writes: <c>3.14</c> is 3140,
     /// <c>1.123456789012</c> is 1123 and <c>0.0001</c> is 0. At most
     /// <see cref="MaximumWholeSecondsFor"/> <paramref name="longMaximum"/> whole seconds are
-    /// accepted. A fraction of more than ten digits, or one larger than <c>21474836</c>, drops its
-    /// last digits until it is neither, before the milliseconds are taken from it; where a
-    /// <c>long</c> is 64 bits curl drops them only past ten digits, which leaves the same
-    /// milliseconds, so the one rule serves both (WSL curl 8.18.0: <c>1.12345678901234</c> is
-    /// 1123). A duration longer than a <see cref="TimeSpan"/> holds, possible only where a
+    /// accepted. Digits of the fraction after the third are below a millisecond and are dropped, however
+    /// many there are, as curl 8.24.0's <c>secs2ms</c> does (BL-6781; curl 8.21.0 read them as a number
+    /// and refused one too long for a <c>long</c>). A duration longer than a <see cref="TimeSpan"/> holds, possible only where a
     /// <c>long</c> is 64 bits, is read as the longest whole milliseconds one holds, about 29,000
     /// years.
     /// </remarks>
@@ -324,9 +322,9 @@ public static class CommandLineNumber
     /// <returns>
     /// <see langword="null"/> when the value was read;
     /// <see cref="CommandLineRefusal.ExpectedProperNumericalParameter"/> when it does not start with
-    /// a digit (so a sign, a space or a leading <c>.</c>) or its whole seconds are more than
-    /// <see cref="MaximumWholeSecondsFor"/> <paramref name="longMaximum"/>; <see cref="CommandLineRefusal.TooLargeNumber"/> when a
-    /// <c>.</c> is not followed by digits that fit in a <see cref="long"/>.
+    /// a digit (so a sign, a space or a leading <c>.</c>), its whole seconds are more than
+    /// <see cref="MaximumWholeSecondsFor"/> <paramref name="longMaximum"/>, a <c>.</c> is not followed
+    /// by a digit, or anything follows the number.
     /// </returns>
     /// <exception cref="ArgumentNullException">
     /// <paramref name="spelledOption"/> or <paramref name="value"/> is <see langword="null"/>.
@@ -343,17 +341,9 @@ public static class CommandLineNumber
             return CommandLineRefusal.ExpectedProperNumericalParameter(spelledOption);
         }
 
-        long milliseconds = 0;
-        if (rest.StartsWith('.'))
+        if (!TryReadOptionalFraction(ref rest, out long milliseconds) || !rest.IsEmpty)
         {
-            rest = rest[1..];
-            int lengthBefore = rest.Length;
-            if (TryReadLeadingDigits(ref rest, out long fractionDigits) != LeadingDigits.Read)
-            {
-                return CommandLineRefusal.TooLargeNumber(spelledOption);
-            }
-
-            milliseconds = FractionInMilliseconds(fractionDigits, lengthBefore - rest.Length);
+            return CommandLineRefusal.ExpectedProperNumericalParameter(spelledOption);
         }
 
         // At most 9223372036854774 whole seconds and 999 milliseconds, so the sum fits in a long.
@@ -362,25 +352,40 @@ public static class CommandLineNumber
     }
 
     /// <summary>
-    /// The milliseconds in a fraction written with <paramref name="digitCount"/> digits, as curl's
-    /// <c>secs2ms</c> takes them: digits are dropped from the end while there are more than ten or
-    /// the fraction is larger than a 32-bit <c>LONG_MAX</c> divided by 100.
+    /// Reads a <c>.</c> and the digits after it at the start of <paramref name="rest"/> as milliseconds and
+    /// moves past them; no <c>.</c> is zero milliseconds. Fails for a <c>.</c> not followed by a digit.
     /// </summary>
-    private static long FractionInMilliseconds(long digits, int digitCount)
+    private static bool TryReadOptionalFraction(ref ReadOnlySpan<char> rest, out long milliseconds)
     {
-        while (digitCount > 10 || digits > int.MaxValue / 100)
+        milliseconds = 0;
+        if (!rest.StartsWith('.'))
         {
-            digits /= 10;
-            digitCount--;
+            return true;
         }
 
-        long divisor = 1;
-        for (int digit = 1; digit < digitCount; digit++)
+        rest = rest[1..];
+        int digitCount = rest.IndexOfAnyExceptInRange('0', '9');
+        ReadOnlySpan<char> fraction = digitCount < 0 ? rest : rest[..digitCount];
+        milliseconds = FractionInMilliseconds(fraction);
+        rest = rest[fraction.Length..];
+        return !fraction.IsEmpty;
+    }
+
+    /// <summary>
+    /// The milliseconds in a fraction's digits, as curl's <c>secs2ms</c> takes them: the first digit counts
+    /// hundreds, the second tens and the third ones; later digits are dropped.
+    /// </summary>
+    private static long FractionInMilliseconds(ReadOnlySpan<char> digits)
+    {
+        long milliseconds = 0;
+        long place = 100;
+        foreach (char digit in digits[..Math.Min(digits.Length, 3)])
         {
-            divisor *= 10;
+            milliseconds += (digit - '0') * place;
+            place /= 10;
         }
 
-        return digits * 100 / divisor;
+        return milliseconds;
     }
 
     private static CommandLineRefusal? ScaleByUnit(string spelledOption, ReadOnlySpan<char> unit, long wholeUnits, Fraction fraction, out long size)

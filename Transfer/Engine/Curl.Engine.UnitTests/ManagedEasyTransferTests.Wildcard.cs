@@ -59,7 +59,7 @@ public sealed partial class ManagedEasyTransferTests
         CurlCode code = await easy.PerformAsync(CancellationToken.None);
 
         Assert.AreEqual(CurlCode.Ok, code);
-        Assert.AreEqual(FtpListedSent + "EPSV\r\nTYPE I\r\nRETR a.txt\r\nEPSV\r\nRETR c.txt\r\nQUIT\r\n", server.Written);
+        Assert.AreEqual(FtpListedSent + "EPSV\r\nTYPE I\r\nRETR a.txt\r\nEPSV\r\nRETR c.txt\r\n", server.Written);
         Assert.AreEqual("abcwxyz", Encoding.Latin1.GetString(body.ToArray()));
         CollectionAssert.AreEqual(
             new[]

@@ -139,6 +139,7 @@ public sealed class CurlUrlAdversarialTests
 
     [TestMethod]
     [DataRow("http://0x7f.1/", "127.0.0.1")]
+    [DataRow("http://0xAb.0Xcd.1/", "171.205.0.1")]
     [DataRow("http://017700000001/", "127.0.0.1")]
     [DataRow("http://4294967295/", "255.255.255.255")]
     [DataRow("http://0xffffffff/", "255.255.255.255")]

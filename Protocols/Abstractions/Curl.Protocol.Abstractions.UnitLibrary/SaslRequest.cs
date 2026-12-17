@@ -24,6 +24,10 @@ namespace Curl.Protocol.Abstractions;
 /// keeps the password mechanisms from being chosen, as curl prefers only the bearer ones until
 /// an <c>AUTH=</c> option says otherwise.
 /// </param>
+/// <param name="AllowedMechanisms">
+/// When the login options name several mechanisms, those they name, compared in any case, with
+/// <paramref name="RequiredMechanism" /> then <c>*</c>; <see langword="null" /> when <paramref name="RequiredMechanism" /> says it all.
+/// </param>
 /// <param name="ServiceName">
 /// The SASL service name: <c>smtp</c>, <c>pop</c> or <c>imap</c>, or
 /// <see cref="MailRequestOptions.ServiceName" /> when <c>--service-name</c> overrides it.
@@ -41,4 +45,24 @@ public sealed record SaslRequest(
     string? RequiredMechanism,
     string ServiceName,
     string Host,
-    int Port = 0);
+    int Port = 0,
+    IReadOnlySet<string>? AllowedMechanisms = null)
+{
+    /// <summary>
+    /// Tells whether the login options allow <paramref name="mechanism" />: <see cref="RequiredMechanism" /> is absent, <c>*</c> or
+    /// names it, and <see cref="AllowedMechanisms" />, when given, contains it.
+    /// </summary>
+    /// <param name="mechanism">A SASL mechanism name, compared in any case.</param>
+    /// <returns><see langword="true" /> when it may be chosen.</returns>
+    public bool Allows(string mechanism) =>
+        (RequiredMechanism is null or "*" || string.Equals(mechanism, RequiredMechanism, StringComparison.OrdinalIgnoreCase))
+        && (AllowedMechanisms is null || AllowedMechanisms.Contains(mechanism));
+
+    /// <summary>
+    /// Tells whether the login options name <c>EXTERNAL</c>, which curl prefers only when named.
+    /// </summary>
+    /// <returns><see langword="true" /> when <c>AUTH=EXTERNAL</c> is among the options.</returns>
+    public bool NamesExternal() =>
+        string.Equals(RequiredMechanism, "EXTERNAL", StringComparison.OrdinalIgnoreCase)
+        || (AllowedMechanisms?.Contains("EXTERNAL") ?? false);
+}
