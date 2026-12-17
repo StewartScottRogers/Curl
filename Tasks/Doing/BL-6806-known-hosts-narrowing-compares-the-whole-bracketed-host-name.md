@@ -28,6 +28,8 @@ Filed by BL-6785 (ADR-1641 step 3). Upstream `libssh2: make the knownhost name c
 
 ## Notes
 
+KnownHostsFile.NamesHostForNarrowing now compares name[1..end] == host (8.24.0 libssh2.c: length then strncmp). Unit tests in KnownHostsFileTests pin the prefix case before the whole-name entry. Cases 3990/3991 stay skipped (need an SSH server), so no ratchet line. Curl.Ssh.UnitLibrary measured from Curl.Ssh.UnitTests only: 0 failing members.
+
 ## Log
 
 - 2026-12-16: Created.
