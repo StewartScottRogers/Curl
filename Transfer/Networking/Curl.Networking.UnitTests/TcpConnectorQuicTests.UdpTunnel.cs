@@ -300,8 +300,8 @@ public sealed partial class TcpConnectorQuicTests
         ActEvents(events);
         Diagnostics.Assert("exit code", CurlExitCode.OperationTimedOut, result.ExitCode);
         Assert.AreEqual(CurlExitCode.OperationTimedOut, result.ExitCode);
-        Assert.AreEqual("Connection timed out after 1001 milliseconds", result.ErrorMessage);
-        CollectionAssert.Contains(events.Info, "Connection timed out after 1001 milliseconds");
+        Assert.AreEqual("Connection timeout after 1001 ms", result.ErrorMessage);
+        CollectionAssert.Contains(events.Info, "Connection timeout after 1001 ms");
     }
 
     [TestMethod]
@@ -321,7 +321,7 @@ public sealed partial class TcpConnectorQuicTests
 
         Diagnostics.Assert("exit code", CurlExitCode.OperationTimedOut, result.ExitCode);
         Assert.AreEqual(CurlExitCode.OperationTimedOut, result.ExitCode);
-        Assert.AreEqual("Connection timed out after 1000 milliseconds", result.ErrorMessage);
+        Assert.AreEqual("Connection timeout after 1000 ms", result.ErrorMessage);
     }
 
     [TestMethod]

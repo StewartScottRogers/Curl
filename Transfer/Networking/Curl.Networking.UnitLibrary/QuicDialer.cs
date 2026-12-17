@@ -650,7 +650,7 @@ public sealed class QuicDialer
     private MultiplexedConnectResult TimedOut(QuicDialRequest request)
     {
         var milliseconds = TcpConnector.TimedOutMilliseconds(_timeProvider.GetElapsedTime(request.Started), request.ConnectTimeout.GetValueOrDefault());
-        var message = $"Connection timed out after {milliseconds} milliseconds";
+        var message = TcpConnector.ConnectionTimeoutMessage(milliseconds, request.IsConnectLimitMaxTime);
         request.Target.Events.ReportInfo(message);
         return MultiplexedConnectResult.Failed(CurlExitCode.OperationTimedOut, message);
     }

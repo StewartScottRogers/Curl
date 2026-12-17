@@ -27,7 +27,7 @@ public sealed partial class TcpConnector
     /// Runs the resolve, dials, any tunnel and any TLS handshake under <paramref name="connectLimit" />
     /// on the injected <see cref="TimeProvider" />, counted from <paramref name="started" /> (ADR-0117).
     /// A cancellation that ends the connect at its limit (<see cref="IsEndedByConnectLimit" />) is
-    /// curl 8.21.0's exit 28 <c>Connection timed out after &lt;n&gt; milliseconds</c>, also
+    /// curl 8.24.0's exit 28 <c>Connection timeout after &lt;n&gt; ms</c> (<c>Connection timed out after &lt;n&gt; milliseconds</c> when <see cref="IsConnectLimitMaxTime" />), also
     /// reported on the target's events as its <c>-v</c> repeats it (measured, BL-510); any
     /// other cancellation escapes.
     /// </summary>
@@ -61,7 +61,7 @@ public sealed partial class TcpConnector
         }
         catch (OperationCanceledException canceled) when (IsEndedByConnectLimit(timeout, started, connectLimit))
         {
-            var message = $"Connection timed out after {TimedOutMilliseconds(started, connectLimit)} milliseconds";
+            var message = ConnectionTimeoutMessage(TimedOutMilliseconds(started, connectLimit), IsConnectLimitMaxTime);
             target.Events.ReportInfo(message);
             return TimedOutFailure(canceled, message);
         }
@@ -105,6 +105,19 @@ public sealed partial class TcpConnector
     // since curl's N counts from the transfer's start, where -m's clock started, and so is never below the limit.
     private long TimedOutMilliseconds(long started, TimeSpan connectLimit) =>
         TimedOutMilliseconds(timeProvider.GetElapsedTime(started), connectLimit);
+
+    /// <summary>
+    /// Formats the exit 28 message of a connect that <c>--connect-timeout</c> ended: curl 8.24.0's
+    /// <c>Connection timeout after N ms</c> (<c>lib/cf-ip-happy.c</c>), not the <c>Connection timed out after N
+    /// milliseconds</c> that <c>-m</c> ending a connect prints (ADR-1641, BL-6808).
+    /// </summary>
+    /// <param name="milliseconds">The N of the message.</param>
+    /// <param name="isEndedByMaxTime"><see langword="true" /> when <c>-m</c>, the smaller limit, ended it.</param>
+    /// <returns>The message.</returns>
+    internal static string ConnectionTimeoutMessage(long milliseconds, bool isEndedByMaxTime) =>
+        isEndedByMaxTime
+            ? string.Create(System.Globalization.CultureInfo.InvariantCulture, $"Connection timed out after {milliseconds} milliseconds")
+            : string.Create(System.Globalization.CultureInfo.InvariantCulture, $"Connection timeout after {milliseconds} ms");
 
     internal static long TimedOutMilliseconds(TimeSpan elapsed, TimeSpan connectLimit) =>
         (long)(elapsed > connectLimit ? elapsed : connectLimit).TotalMilliseconds;

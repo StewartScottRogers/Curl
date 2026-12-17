@@ -108,7 +108,8 @@ public sealed partial class TcpConnector
             timeProvider.GetTimestamp(),
             QuicConnectTimeout,
             TakeConnectionNumber(),
-            LocalAddressChooser());
+            LocalAddressChooser(),
+            IsConnectLimitMaxTime);
 
     private async ValueTask<(QuicDialRequest? Request, MultiplexedConnectResult? Failure)> ResolveQuicDestinationAsync(
         ConnectTarget target,
@@ -133,6 +134,7 @@ public sealed partial class TcpConnector
             timeProvider.GetTimestamp(),
             QuicConnectTimeout,
             TakeConnectionNumber(),
-            LocalAddressChooser()), null);
+            LocalAddressChooser(),
+            IsConnectLimitMaxTime), null);
     }
 }

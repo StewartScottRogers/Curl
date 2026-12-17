@@ -329,6 +329,13 @@ public sealed partial class TcpConnector(
     public TimeSpan? TracedConnectTimeout { get; init; }
 
     /// <summary>
+    /// Gets a value indicating whether the connect limit given is a <c>-m</c> that runs out before the
+    /// <c>--connect-timeout</c> would, so the exit 28 message of a connect it ends is curl's <c>Connection timed out
+    /// after N milliseconds</c> and not <c>Connection timeout after N ms</c> (BL-6808).
+    /// </summary>
+    public bool IsConnectLimitMaxTime { get; init; }
+
+    /// <summary>
     /// Gets the <c>-m</c> whose <c>[TIMER] [TIMEOUT]</c> lines a direct connect writes under
     /// <see cref="TracesTimers" />, or <see langword="null" /> when none, or 0, was given (measured,
     /// BL-1258 Notes).

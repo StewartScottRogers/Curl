@@ -10,7 +10,7 @@ namespace Curl.Networking;
 /// Schannel), measured on 2026-09-28 with <c>Record-CurlExchange.ps1</c> (BL-510 Notes):
 /// <c>-v --connect-timeout 1 http://10.255.255.1/</c> and the same against a loopback listener
 /// that never answers the ClientHello both end with exit 28 and
-/// <c>Connection timed out after &lt;n&gt; milliseconds</c>, also printed as a <c>-v</c> line.
+/// <c>Connection timeout after &lt;n&gt; ms</c>, also printed as a <c>-v</c> line.
 /// </summary>
 public sealed partial class TcpConnectorTests
 {
@@ -28,12 +28,29 @@ public sealed partial class TcpConnectorTests
 
         Diagnostics.Assert("result.ExitCode", CurlExitCode.OperationTimedOut, result.ExitCode);
         Assert.AreEqual(CurlExitCode.OperationTimedOut, result.ExitCode);
-        Assert.AreEqual("Connection timed out after 1001 milliseconds", result.ErrorMessage);
+        Assert.AreEqual("Connection timeout after 1001 ms", result.ErrorMessage);
         Assert.IsNull(result.Connection);
         Assert.AreEqual(0, result.ConnectionNumber);
         CollectionAssert.AreEqual(
-            new[] { "  Trying 10.255.255.1:80...", "Connection timed out after 1001 milliseconds" },
+            new[] { "  Trying 10.255.255.1:80...", "Connection timeout after 1001 ms" },
             events.Info);
+    }
+
+    [TestMethod]
+    public async Task ConnectAsync_WhenTheConnectLimitIsMaxTime_FailsWithTheTimedOutAfterMillisecondsMessage()
+    {
+        // curl -m 1 http://10.255.255.1/: curl: (28) Connection timed out after 1007 milliseconds (BL-6808).
+        var events = new RecordingTransferEvents();
+        var time = new ManualTimeProvider();
+        var dialer = new StallingTcpDialer { OnStalled = () => time.Advance(1001) };
+        var connector = new TcpConnector(new FakeDnsResolver(IPAddress.Parse("10.255.255.1")), dialer, new FakeTlsProvider(), time, connectTimeout: OneSecond) { IsConnectLimitMaxTime = true };
+
+        var result = await ConnectLoggedAsync(connector, new ConnectTarget("10.255.255.1", 80, UseTls: false) { Events = events });
+
+        Diagnostics.Assert("result.ErrorMessage", "Connection timed out after 1001 milliseconds", result.ErrorMessage);
+        Assert.AreEqual(CurlExitCode.OperationTimedOut, result.ExitCode);
+        Assert.AreEqual("Connection timed out after 1001 milliseconds", result.ErrorMessage);
+        Assert.AreEqual("Connection timed out after 1001 milliseconds", events.Info[^1]);
     }
 
     [TestMethod]
@@ -48,7 +65,7 @@ public sealed partial class TcpConnectorTests
 
         Diagnostics.Assert("result.ExitCode", CurlExitCode.OperationTimedOut, result.ExitCode);
         Assert.AreEqual(CurlExitCode.OperationTimedOut, result.ExitCode);
-        Assert.AreEqual("Connection timed out after 1006 milliseconds", result.ErrorMessage);
+        Assert.AreEqual("Connection timeout after 1006 ms", result.ErrorMessage);
     }
 
     [TestMethod]
@@ -64,7 +81,7 @@ public sealed partial class TcpConnectorTests
 
         Diagnostics.Assert("result.ExitCode", CurlExitCode.OperationTimedOut, result.ExitCode);
         Assert.AreEqual(CurlExitCode.OperationTimedOut, result.ExitCode);
-        Assert.AreEqual("Connection timed out after 2000 milliseconds", result.ErrorMessage);
+        Assert.AreEqual("Connection timeout after 2000 ms", result.ErrorMessage);
         Assert.IsTrue(connection.IsDisposed);
     }
 
@@ -97,7 +114,7 @@ public sealed partial class TcpConnectorTests
 
         Diagnostics.Assert("result.ExitCode", CurlExitCode.OperationTimedOut, result.ExitCode);
         Assert.AreEqual(CurlExitCode.OperationTimedOut, result.ExitCode);
-        Assert.AreEqual("Connection timed out after 300000 milliseconds", result.ErrorMessage);
+        Assert.AreEqual("Connection timeout after 300000 ms", result.ErrorMessage);
         Assert.AreEqual(TimeSpan.FromSeconds(300), TcpConnector.DefaultConnectTimeout);
     }
 

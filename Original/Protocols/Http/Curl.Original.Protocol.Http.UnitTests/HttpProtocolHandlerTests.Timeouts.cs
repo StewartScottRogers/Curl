@@ -313,14 +313,14 @@ public sealed partial class HttpProtocolHandlerTests
     }
 
     [TestMethod]
-    [DataRow(1000, null, 1000)]
-    [DataRow(null, 500, 500)]
-    [DataRow(3000, 2000, 2000)]
-    [DataRow(null, null, 300000)]
-    [DataRow(0, null, 300000)]
-    public async Task ExecuteAsync_ConnectNeverCompletes_FailsWithExit28AtTheFirstLimit(int? connectTimeout, int? maxTime, int limit)
+    [DataRow(1000, null, 1000, "Connection timeout after 1000 ms")]
+    [DataRow(null, 500, 500, "Connection timed out after 500 milliseconds")]
+    [DataRow(3000, 2000, 2000, "Connection timed out after 2000 milliseconds")]
+    [DataRow(null, null, 300000, "Connection timeout after 300000 ms")]
+    [DataRow(0, null, 300000, "Connection timeout after 300000 ms")]
+    public async Task ExecuteAsync_ConnectNeverCompletes_FailsWithExit28AtTheFirstLimit(int? connectTimeout, int? maxTime, int limit, string expectedMessage)
     {
-        // curl --connect-timeout 1 http://10.255.255.1/: curl: (28) Connection timed out after 1015 milliseconds.
+        // curl --connect-timeout 1 http://10.255.255.1/: curl: (28) Connection timeout after 1020 ms (8.24.0, BL-6808).
         // curl -m 1 http://10.255.255.1/: curl: (28) Connection timed out after 1007 milliseconds.
         FakeTimeProvider time = new(DateTimeOffset.UnixEpoch);
         StalledConnector connector = new();
@@ -345,9 +345,9 @@ public sealed partial class HttpProtocolHandlerTests
         TransferResult result = await transfer;
 
         WriteResult(result);
-        Diagnostics.Assert("error text", $"Connection timed out after {limit} milliseconds", result.ErrorMessage);
+        Diagnostics.Assert("error text", expectedMessage, result.ErrorMessage);
         Assert.AreEqual(CurlExitCode.OperationTimedOut, result.ExitCode);
-        Assert.AreEqual($"Connection timed out after {limit} milliseconds", result.ErrorMessage);
+        Assert.AreEqual(expectedMessage, result.ErrorMessage);
     }
 
     [TestMethod]

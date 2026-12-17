@@ -252,7 +252,7 @@ public sealed partial class TcpConnectorQuicTests
     public async Task ConnectMultiplexedAsync_WhenTheConnectTimeoutPasses_FailsWithExit28()
     {
         // curl.se's build, --http3-only --connect-timeout 1 against a silent UDP peer:
-        // curl: (28) Connection timed out after 1008 milliseconds (ADR-0144).
+        // curl: (28) Connection timeout after 1008 ms (ADR-0144).
         var clock = new ManualTimeProvider();
         var opener = new QuicServerChannelOpener();
         var events = new RecordingTransferEvents();
@@ -268,8 +268,8 @@ public sealed partial class TcpConnectorQuicTests
         ActEvents(events);
         Diagnostics.Assert("exit code", CurlExitCode.OperationTimedOut, result.ExitCode);
         Assert.AreEqual(CurlExitCode.OperationTimedOut, result.ExitCode);
-        Assert.AreEqual("Connection timed out after 1000 milliseconds", result.ErrorMessage);
-        Assert.AreEqual("Connection timed out after 1000 milliseconds", events.Info[^1]);
+        Assert.AreEqual("Connection timeout after 1000 ms", result.ErrorMessage);
+        Assert.AreEqual("Connection timeout after 1000 ms", events.Info[^1]);
         Assert.IsTrue(opener.Opened.Single().IsDisposed);
     }
 
@@ -547,7 +547,7 @@ public sealed partial class TcpConnectorQuicTests
         Diagnostics.Act("info line count", events.Info.Count);
         Diagnostics.Assert("exit code", CurlExitCode.OperationTimedOut, result.ExitCode);
         Assert.AreEqual(CurlExitCode.OperationTimedOut, result.ExitCode);
-        Assert.AreEqual("Connection timed out after 2000 milliseconds", result.ErrorMessage);
+        Assert.AreEqual("Connection timeout after 2000 ms", result.ErrorMessage);
         Assert.DoesNotContain("  Trying 127.0.0.2:443...", events.Info);
     }
 
@@ -572,7 +572,7 @@ public sealed partial class TcpConnectorQuicTests
         Diagnostics.Act("info line count", events.Info.Count);
         Diagnostics.Assert("exit code", CurlExitCode.OperationTimedOut, result.ExitCode);
         Assert.AreEqual(CurlExitCode.OperationTimedOut, result.ExitCode);
-        Assert.AreEqual("Connection timed out after 1000 milliseconds", result.ErrorMessage);
+        Assert.AreEqual("Connection timeout after 1000 ms", result.ErrorMessage);
         Assert.DoesNotContain("  Trying 127.0.0.2:443...", events.Info);
     }
 

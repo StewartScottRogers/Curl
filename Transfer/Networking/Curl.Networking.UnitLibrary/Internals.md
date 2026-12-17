@@ -240,7 +240,8 @@ lines say exit 5, not 6 (BL-6168).
 Per ADR-0117 (BL-510) each `ConnectAsync` runs its resolve, dials, tunnel and TLS handshakes under
 one limit, the constructor's `connectTimeout` (`CurlComposition.ConnectTimeoutOf`: `--connect-timeout`,
 or a smaller `-m`), else `DefaultConnectTimeout` (300 s), on its `TimeProvider`; when it passes the
-connect fails with exit 28 and `Connection timed out after N milliseconds`, N from the connect's
+connect fails with exit 28 and `Connection timeout after N ms` (curl 8.24.0; `Connection timed out after N milliseconds`
+when `IsConnectLimitMaxTime` says the limit is the smaller `-m`, BL-6808), N from the connect's
 start and never below the limit, also reported as a `-v` line. It is that failure too when a
 cancellation arrives with at most a quarter of the limit, 500 ms at most, still to run, as a
 smaller `-m`'s does, its clock having started earlier, or when the limit's own timer fired before

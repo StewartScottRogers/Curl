@@ -119,7 +119,7 @@ internal sealed class HttpTransferDeadline : IDisposable
     /// Connects through <paramref name="connector" />, ending the connect with exit 28 when the
     /// connect timeout or <c>-m</c> passes first. A connector that returns its own exit 28 result
     /// has reported it, so that result is returned; otherwise the failure is curl's
-    /// <c>Connection timed out after N milliseconds</c>, or <c>Resolving timed out after N
+    /// <c>Connection timeout after N ms</c> when the connect timeout ended it, <c>Connection timed out after N milliseconds</c> when <c>-m</c> did, or <c>Resolving timed out after N
     /// milliseconds</c> when the connector says the name was still being resolved, N counted from
     /// the start of this request, also reported once on the target's events as a <c>-v</c> line,
     /// with the connection number the connector offers (<see cref="ConnectCancellationKeys" />,
@@ -183,17 +183,20 @@ internal sealed class HttpTransferDeadline : IDisposable
             _ = DisposeLateConnectionAsync(connecting);
             (ConnectResult? timedOutByConnector, ConnectTimings? timings, IDictionary? carried) =
                 await WhatTheEndedConnectLeftAsync(connecting).ConfigureAwait(false);
-            return timedOutByConnector ?? TimedOut(timings, carried, events, abandoned.IsCancellationRequested);
+            return timedOutByConnector ?? TimedOut(timings, carried, events, abandoned.IsCancellationRequested, connectElapsed.IsCancellationRequested);
         }
     }
 
     // The exit 28 failure for a connect the connector did not report. An abandoned connect lost a race, so it gets
     // no -v line and takes no connection number.
-    private ConnectResult TimedOut(ConnectTimings? timings, IDictionary? carried, ITransferEvents events, bool isAbandoned)
+    // The connect timeout ending it prints curl 8.24.0's "Connection timeout after N ms"; -m ending it prints "Connection timed out after N milliseconds".
+    private ConnectResult TimedOut(ConnectTimings? timings, IDictionary? carried, ITransferEvents events, bool isAbandoned, bool endedByConnectTimeout)
     {
         string message = carried?[ConnectCancellationKeys.ArrivedWhileResolving] is true
             ? HttpTransferMessages.ResolvingTimedOut(ElapsedMilliseconds)
-            : HttpTransferMessages.ConnectionTimedOut(ElapsedMilliseconds);
+            : endedByConnectTimeout
+                ? HttpTransferMessages.ConnectionTimeout(ElapsedMilliseconds)
+                : HttpTransferMessages.ConnectionTimedOut(ElapsedMilliseconds);
         long connectionNumber = 0;
         if (!isAbandoned)
         {

@@ -815,6 +815,15 @@ internal static class HttpTransferMessages
         string.Create(CultureInfo.InvariantCulture, $"Connection timed out after {elapsedMilliseconds} milliseconds");
 
     /// <summary>
+    /// Formats the exit 28 message for a connect that <c>--connect-timeout</c> ended, as curl 8.24.0 prints it
+    /// (<c>lib/cf-ip-happy.c</c>, BL-6808): not <see cref="ConnectionTimedOut" />, which is what <c>-m</c> ending a connect prints.
+    /// </summary>
+    /// <param name="elapsedMilliseconds">Milliseconds since this request started.</param>
+    /// <returns>The message, such as <c>Connection timeout after 1020 ms</c>.</returns>
+    internal static string ConnectionTimeout(long elapsedMilliseconds) =>
+        string.Create(CultureInfo.InvariantCulture, $"Connection timeout after {elapsedMilliseconds} ms");
+
+    /// <summary>
     /// Formats the exit 28 message for a name resolve that a time limit ended (measured, BL-6074).
     /// </summary>
     /// <param name="elapsedMilliseconds">Milliseconds since this request started.</param>
