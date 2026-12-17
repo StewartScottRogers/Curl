@@ -45,3 +45,4 @@ Two changes are needed, both read from the code and not yet tried. First, in Cur
 ## Log
 
 - 2026-12-16: Created.
+- 2026-12-16: Backlog -> Doing. Criteria at claim: 27a24d49 1fd5de8c 28346828.
