@@ -1,5 +1,5 @@
 ---
-id: BL-6862
+id: BL-6865
 title: Run the postcheck forms of upstream cases 1792, 3041 and 3042 in the case runner
 priority: Normal
 assignee: Claude
@@ -8,9 +8,9 @@ depends-on: []
 touches: [Conformance/Harness/Curl.Conformance.UnitLibrary/UpstreamPerlOneLiner.cs, Conformance/Harness/Curl.Conformance.UnitLibrary/UpstreamTest1792Script.cs, Conformance/Harness/Curl.Conformance.UnitLibrary/UpstreamPerlCheckLine.cs, Conformance/Harness/Curl.Conformance.UnitTests/PassingUpstreamCases.txt]
 requirement: none
 created: 2026-12-17
-completed:
+completed: 2026-12-17
 ---
-# BL-6862 — Run the postcheck forms of upstream cases 1792, 3041 and 3042 in the case runner
+# BL-6865 — Run the postcheck forms of upstream cases 1792, 3041 and 3042 in the case runner
 
 ## Goal
 
@@ -33,3 +33,6 @@ Added the == form to UpstreamPerlOneLiner, UpstreamTest1792Script (registered in
 
 - 2026-12-17: Created.
 - 2026-12-17: Backlog -> Doing. Criteria at claim: fbecace0.
+- 2026-12-17: Doing -> Backlog. re-claim after editing criteria
+- 2026-12-17: Backlog -> Doing. Criteria at claim: 4833dd6e da42e991.
+- 2026-12-17: Doing -> Done. Cases 1792, 3041 and 3042 run and pass; added the == stat form, test1792.pl emulation and STALLDATA; quality 0 failing members.
