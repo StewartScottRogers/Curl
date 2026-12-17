@@ -8,7 +8,7 @@ depends-on: []
 touches: [Curl.Cli.UnitLibrary, Curl.Cli.UnitTests]
 requirement: none
 created: 2026-12-16
-completed:
+completed: 2026-12-17
 ---
 # BL-6836 — Close GF-0134: --ntlm and --proxy-ntlm are accepted by Curl but refused by the NTLM-less Windows reference build
 
@@ -36,11 +36,11 @@ The Windows reference is built without NTLM and refuses --ntlm and --proxy-ntlm 
 
 ## Acceptance criteria
 
-- [ ] `options:--ntlm`: Curl answers what curl 8.24.0 answers, `exit 2: curl: option --ntlm: the installed libcurl version does not support this | curl: try 'curl --help' or 'curl --manual' for more information`, so the item measures `match`.
-- [ ] `options:--proxy-ntlm`: Curl answers what curl 8.24.0 answers, `exit 2: curl: option --proxy-ntlm: the installed libcurl version does not support this | curl: try 'curl --help' or 'curl --manual' for more information`, so the item measures `match`.
-- [ ] `options:--proxy-ntlm:no-form`: Curl answers what curl 8.24.0 answers, `exit 2: curl: option --no-proxy-ntlm: the installed libcurl version does not support this | curl: try 'curl --help' or 'curl --manual' for more information`, so the item measures `match`.
-- [ ] `dotnet build -warnaserror` is clean and the fast tests (`dotnet test --filter "TestCategory!=Integration"`) are green.
-- [ ] When an option is added or changed, `curl --ai-help` is kept right (CLAUDE.md).
+- [x] `options:--ntlm`: Curl answers what curl 8.24.0 answers, `exit 2: curl: option --ntlm: the installed libcurl version does not support this | curl: try 'curl --help' or 'curl --manual' for more information`, so the item measures `match`.
+- [x] `options:--proxy-ntlm`: Curl answers what curl 8.24.0 answers, `exit 2: curl: option --proxy-ntlm: the installed libcurl version does not support this | curl: try 'curl --help' or 'curl --manual' for more information`, so the item measures `match`.
+- [x] `options:--proxy-ntlm:no-form`: Curl answers what curl 8.24.0 answers, `exit 2: curl: option --no-proxy-ntlm: the installed libcurl version does not support this | curl: try 'curl --help' or 'curl --manual' for more information`, so the item measures `match`.
+- [x] `dotnet build -warnaserror` is clean and the fast tests (`dotnet test --filter "TestCategory!=Integration"`) are green.
+- [x] When an option is added or changed, `curl --ai-help` is kept right (CLAUDE.md).
 
 ## Notes
 
@@ -54,3 +54,4 @@ The Windows reference is built without NTLM and refuses --ntlm and --proxy-ntlm 
 
 - 2026-12-16: Created.
 - 2026-12-16: Backlog -> Doing. Criteria at claim: 89341942 76508a4f 523dfc40 1fd5de8c 28346828.
+- 2026-12-17: Doing -> Done. GF-0134 closed by gap run 2026-12-17_1320
