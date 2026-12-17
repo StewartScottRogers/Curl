@@ -31,3 +31,4 @@ Found by BL-6811 (ADR-1641 step 3), row [64] of `Documentation/Planning/Curl-8.2
 ## Log
 
 - 2026-12-16: Created.
+- 2026-12-16: Backlog -> Doing. Criteria at claim: 429289bc a36234d4 7dc11072.
