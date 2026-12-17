@@ -39,7 +39,7 @@ public sealed class ConnectionEndPointRecorderDatagramClearTests
     }
 
     [TestMethod]
-    public async Task ExecuteAsync_ConnectFailsAfterAnEarlierTransferOpenedAChannel_StampsThePhasesAtTheEnd()
+    public async Task ExecuteAsync_ConnectFailsAfterAnEarlierTransferOpenedAChannel_ReportsNoPhases()
     {
         ManualTimeProvider time = new();
         ConnectionEndPointRecorder recorder = new();
@@ -61,9 +61,9 @@ public sealed class ConnectionEndPointRecorderDatagramClearTests
 
         TransferTimings timings = result.Report!.Timings!;
         Assert.IsNull(timings.Connect);
-        Assert.AreEqual(timings.Completed, timings.RequestReady);
-        Assert.AreEqual(timings.Completed, timings.RequestSent);
-        Assert.AreEqual(timings.Completed, timings.FirstByteReceived);
+        Assert.IsNull(timings.RequestReady);
+        Assert.IsNull(timings.RequestSent);
+        Assert.IsNull(timings.FirstByteReceived);
     }
 
     private static TransferContext ContextOf(string scheme, TimeProvider time) => new()

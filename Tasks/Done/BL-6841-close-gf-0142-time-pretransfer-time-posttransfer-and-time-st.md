@@ -8,7 +8,7 @@ depends-on: []
 touches: [Curl.Original.Protocol.Http.UnitLibrary, Curl.Original.Protocol.Http.UnitTests, Curl.Engine.UnitLibrary, Curl.Engine.UnitTests]
 requirement: none
 created: 2026-12-16
-completed:
+completed: 2026-12-17
 ---
 # BL-6841 — Close GF-0142: time_pretransfer, time_posttransfer and time_starttransfer are non-zero after a failed connect or TLS handshake timeout
 
@@ -36,14 +36,17 @@ Leave the three stamps null when the transfer failed before its request phase. I
 
 ## Acceptance criteria
 
-- [ ] `behaviour:test1696`: Curl answers what curl 8.24.0 answers, `upstream test1696 passes`, so the item measures `match`.
-- [ ] `behaviour:test1698`: Curl answers what curl 8.24.0 answers, `upstream test1698 passes`, so the item measures `match`.
-- [ ] `dotnet build -warnaserror` is clean and the fast tests (`dotnet test --filter "TestCategory!=Integration"`) are green.
-- [ ] When an option is added or changed, `curl --ai-help` is kept right (CLAUDE.md).
+- [x] `behaviour:test1696`: Curl answers what curl 8.24.0 answers, `upstream test1696 passes`, so the item measures `match`.
+- [x] `behaviour:test1698`: Curl answers what curl 8.24.0 answers, `upstream test1698 passes`, so the item measures `match`.
+- [x] `dotnet build -warnaserror` is clean and the fast tests (`dotnet test --filter "TestCategory!=Integration"`) are green.
+- [x] When an option is added or changed, `curl --ai-help` is kept right (CLAUDE.md).
 
 ## Notes
+
+Failed connect and TLS handshake leave pretransfer, posttransfer and starttransfer null (0.000000), as curl 8.24.0 (ADR-1651, supersedes ADR-0075 on this). Changed HttpProtocolHandler.FailedConnectReport and EndPointReportingProtocolHandler.UnphasedTimingsOf; updated the pinning tests; test1696 and test1698 added to PassingUpstreamCases.txt (ratchet green). No option changed, so --ai-help is unaffected.
 
 ## Log
 
 - 2026-12-16: Created.
 - 2026-12-16: Backlog -> Doing. Criteria at claim: 2101210c 9c2570a1 1fd5de8c 28346828.
+- 2026-12-17: Doing -> Done. GF-0142 closed: failed connect and TLS handshake leave pretransfer, posttransfer and starttransfer zero as curl 8.24.0 (ADR-1651); test1696 and test1698 in the ratchet
