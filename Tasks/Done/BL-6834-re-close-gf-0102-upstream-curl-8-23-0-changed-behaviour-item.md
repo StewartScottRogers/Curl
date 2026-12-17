@@ -8,7 +8,7 @@ depends-on: []
 touches: []
 requirement: none
 created: 2026-12-16
-completed:
+completed: 2026-12-17
 ---
 # BL-6834 — Re-close GF-0102: Upstream curl 8.23.0 changed behaviour items
 
@@ -1507,3 +1507,4 @@ Bring these items to Curl when the target moves to 8.23.0.
 ## Notes
 
 - 2026-12-17_1320: GF-0102 closed by hand on gap 9bc3f96efd. test2025, 2028-2032, 547, 548 and 555 were removed upstream in 8.24.0 (404 at curl-8_24_0) and dropped from the finding; the other 476 items measured match (388) or excluded (88) in run 2026-12-17_1320 on windows.
+- 2026-12-17: Doing -> Done. GF-0102 closed: 9 cases removed upstream in 8.24.0 dropped, rest match or excluded in run 2026-12-17_1320 (gap 9bc3f96efd)
