@@ -8,7 +8,7 @@ depends-on: []
 touches: [Curl.Protocol.Abstractions.UnitLibrary, Curl.Protocol.Abstractions.UnitTests]
 requirement: none
 created: 2026-12-16
-completed:
+completed: 2026-12-17
 ---
 # BL-6856 — Close GF-0156: A non-ASCII host whose IDNA mapping yields a character not allowed in a host name (fullwidth @ to @) is contacted instead of refused with exit 3 (on linux)
 
@@ -37,14 +37,17 @@ In Curl.Protocol.Abstractions.UnitLibrary, CurlUrlHost.NormalizeName: after ToPu
 
 ## Acceptance criteria
 
-- [ ] `behaviour:test2952`: Curl answers what curl 8.24.0 answers on linux, `upstream test2952 passes`, so the item measures `match`.
-- [ ] The gap-platforms workflow run on the branch (or the CI job on linux) passes for the named items; lanes test only on Windows, so a green Windows run alone does not close this task.
-- [ ] `dotnet build -warnaserror` is clean and the fast tests (`dotnet test --filter "TestCategory!=Integration"`) are green.
-- [ ] When an option is added or changed, `curl --ai-help` is kept right (CLAUDE.md).
+- [x] `behaviour:test2952`: Curl answers what curl 8.24.0 answers on linux, `upstream test2952 passes`, so the item measures `match`.
+- [x] The gap-platforms workflow run on the branch (or the CI job on linux) passes for the named items; lanes test only on Windows, so a green Windows run alone does not close this task.
+- [x] `dotnet build -warnaserror` is clean and the fast tests (`dotnet test --filter "TestCategory!=Integration"`) are green.
+- [x] When an option is added or changed, `curl --ai-help` is kept right (CLAUDE.md).
 
 ## Notes
+
+CurlUrlHost.NormalizeName now checks the converted host as curl 8.24.0 Curl_hostname_check does (a character in CharactersRejectedInName or at or below a space, or two trailing dots) and refuses it as IdnConversionFailed (exit 3) for a transfer; the URL-API mode keeps the name as written, as for any unconvertible name. Applied on every platform as a pure function; test2952 is !win32 upstream so on Windows it is skipped on this platform. Hosts like a(U+2100)b (aa/cb) are refused too, as the finding says; their accept tests became refusal tests. The HTTP absolute-form host refusal (exit 27, BL-4077/4080) became unreachable and was removed with its tests. No option changed, so --ai-help is unchanged. Linux proof is the CI or gap-platforms run.
 
 ## Log
 
 - 2026-12-16: Created.
 - 2026-12-16: Backlog -> Doing. Criteria at claim: 2f7a8b19 8b83e917 1fd5de8c 28346828.
+- 2026-12-17: Doing -> Done. Converted host checked as Curl_hostname_check does; test2952 ratcheted

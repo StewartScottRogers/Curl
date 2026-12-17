@@ -211,7 +211,7 @@ internal static class CurlUrlHost
             return CurlUrlRejection.BadHostname;
         }
 
-        string? converted = Ascii.IsValid(decoded) ? decoded : (localeRejectsNonAsciiName ? null : ToPunycode(nameToConvert));
+        string? converted = Ascii.IsValid(decoded) ? decoded : (localeRejectsNonAsciiName ? null : ToUsablePunycode(nameToConvert));
         if (converted is null && refuseUnconvertibleName)
         {
             return CurlUrlRejection.IdnConversionFailed;
@@ -221,6 +221,34 @@ internal static class CurlUrlHost
         idnHost = converted ?? decoded;
 
         return CurlUrlRejection.None;
+    }
+
+    /// <summary>
+    /// Whether the host IDNA converted is still a usable host name, as curl 8.24.0's
+    /// <c>Curl_hostname_check</c> runs on the <c>Curl_idn_decode</c> result: no character rejected in a
+    /// name or at or below a space and no two trailing dots (a lone dot cannot get here: a name of only dots is refused earlier). UTS #46 maps the
+    /// full-width <c>＠</c> to <c>@</c> and <c>℀</c> to <c>a/c</c>, so <c>prefix＠suffix</c> converts to
+    /// <c>prefix@suffix</c>, which curl refuses (GF-0156, upstream test 2952).
+    /// </summary>
+    internal static bool IsAllowedAfterIdnConversion(string converted)
+    {
+        foreach (char character in converted)
+        {
+            if (IsRejectedInName(character))
+            {
+                return false;
+            }
+        }
+
+        return !converted.EndsWith("..", StringComparison.Ordinal);
+    }
+
+    /// <summary>The punycode of <paramref name="name" /> (<see cref="ToPunycode" />) when it is still a usable host name (<see cref="IsAllowedAfterIdnConversion" />), else <see langword="null" />.</summary>
+    private static string? ToUsablePunycode(string name)
+    {
+        string? converted = ToPunycode(name);
+
+        return converted is not null && IsAllowedAfterIdnConversion(converted) ? converted : null;
     }
 
     private static bool IsUsableName(string decoded) =>
