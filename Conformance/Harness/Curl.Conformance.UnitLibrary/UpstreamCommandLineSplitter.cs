@@ -62,7 +62,7 @@ internal static class UpstreamCommandLineSplitter
 
         private void ReadCharacter(char character)
         {
-            if (char.IsWhiteSpace(character))
+            if (IsBlankOrLineBreak(character))
             {
                 EndWord();
                 return;
@@ -77,6 +77,12 @@ internal static class UpstreamCommandLineSplitter
             unsupported ??= UnsupportedUnquoted.Contains(character, StringComparison.Ordinal) ? character : null;
             ReadWordCharacter(character);
         }
+
+        // The command holds one character per byte, so only the ASCII blanks and line breaks separate words:
+        // char.IsWhiteSpace would also cut a word at the byte 0xA0 or 0x85, which UTF-8 text such as
+        // the full-width commercial at (EF BC A0) holds (test2952).
+        private static bool IsBlankOrLineBreak(char character) =>
+            character is ' ' or (>= '\t' and <= '\r');
 
         private void ReadWordCharacter(char character)
         {
