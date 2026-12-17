@@ -269,6 +269,7 @@ public sealed class LibTestPrograms
         new Lib2082(),
         new Lib2095(),
         new Lib2118(),
+        new Lib2120(),
         new Lib2270(),
         new Lib2301(),
         new Lib2302(),
