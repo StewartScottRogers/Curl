@@ -29,7 +29,7 @@ This is ADR-1641 step 3 (curl 8.24.0), filed by BL-6748. BL-6748 listed these in
 
 ## Notes
 
-Result: 8 Fix tasks filed (BL-6816 mprintf, BL-6817 curl_easy_reset, BL-6818 multi add, BL-6819 curl_multi_socket_all, BL-6820 queued connect timeout (case 1924), BL-6821 formadd NULL order, BL-6822 MIME file size, BL-6823 DoH DNS options). The rest are already in or skipped, row by row in the Fixes.md table. Two probe tests kept (they pass and pin behaviour): ManagedCurlUrlHandleTests.BlankUser.cs and CurlStringsTests.StrNEqualLimit.cs. No library code changed, so there was no gate to measure; Libcurl.UnitTests and Curl.Engine.UnitTests are green. The failing mprintf and multi-add probes were not committed, since they would fail CI; each filed task carries them as its test.
+Result: 8 Fix tasks filed (BL-6824 mprintf, BL-6825 curl_easy_reset, BL-6826 multi add, BL-6819 curl_multi_socket_all, BL-6820 queued connect timeout (case 1924), BL-6821 formadd NULL order, BL-6822 MIME file size, BL-6823 DoH DNS options). The rest are already in or skipped, row by row in the Fixes.md table. Two probe tests kept (they pass and pin behaviour): ManagedCurlUrlHandleTests.BlankUser.cs and CurlStringsTests.StrNEqualLimit.cs. No library code changed, so there was no gate to measure; Libcurl.UnitTests and Curl.Engine.UnitTests are green. The failing mprintf and multi-add probes were not committed, since they would fail CI; each filed task carries them as its test.
 
 ## Log
 

@@ -1,5 +1,5 @@
 ---
-id: BL-6817
+id: BL-6825
 title: Fix curl_easy_reset so it does nothing while the handle is in a multi handle and forgets a learned RTSP Session ID, as curl 8.24.0
 priority: Normal
 assignee: Claude
@@ -10,7 +10,7 @@ requirement: none
 created: 2026-12-16
 completed:
 ---
-# BL-6817 — Fix curl_easy_reset so it does nothing while the handle is in a multi handle and forgets a learned RTSP Session ID, as curl 8.24.0
+# BL-6825 — Fix curl_easy_reset so it does nothing while the handle is in a multi handle and forgets a learned RTSP Session ID, as curl 8.24.0
 
 ## Goal
 

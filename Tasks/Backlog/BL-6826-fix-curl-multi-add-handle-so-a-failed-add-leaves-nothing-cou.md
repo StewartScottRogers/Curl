@@ -1,5 +1,5 @@
 ---
-id: BL-6818
+id: BL-6826
 title: Fix curl_multi_add_handle so a failed add leaves nothing counted and a connect-only connection is closed, as curl 8.24.0
 priority: Normal
 assignee: Claude
@@ -10,7 +10,7 @@ requirement: none
 created: 2026-12-16
 completed:
 ---
-# BL-6818 — Fix curl_multi_add_handle so a failed add leaves nothing counted and a connect-only connection is closed, as curl 8.24.0
+# BL-6826 — Fix curl_multi_add_handle so a failed add leaves nothing counted and a connect-only connection is closed, as curl 8.24.0
 
 ## Goal
 

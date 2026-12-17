@@ -1,5 +1,5 @@
 ---
-id: BL-6816
+id: BL-6824
 title: Fix curl_mprintf so an integer precision is not capped and a star width followed by digits is invalid, as curl 8.24.0
 priority: Normal
 assignee: Claude
@@ -10,7 +10,7 @@ requirement: none
 created: 2026-12-16
 completed:
 ---
-# BL-6816 — Fix curl_mprintf so an integer precision is not capped and a star width followed by digits is invalid, as curl 8.24.0
+# BL-6824 — Fix curl_mprintf so an integer precision is not capped and a star width followed by digits is invalid, as curl 8.24.0
 
 ## Goal
 
