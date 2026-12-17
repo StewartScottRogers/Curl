@@ -23,4 +23,9 @@ namespace Curl.Engine;
 /// dialing runner's <c>usesHandBuiltNtlm</c> does (<see cref="EngineComposition.CreateDialingSecurityContextFactory" />,
 /// BL-2635); <see langword="false" /> keeps SSPI's on Windows.
 /// </param>
-internal sealed record EngineDialing(ITcpDialer TcpDialer, IDnsResolver DnsResolver, IDatagramConnector DatagramConnector, IConnectionListener? FtpListener = null, bool UsesHandBuiltNtlm = false);
+/// <param name="SuppliedSockets">
+/// The in-memory connections the socket numbers a libtest's <c>CURLOPT_OPENSOCKETFUNCTION</c> returns stand for (its
+/// socket pairs), each used as the transfer's connection in place of a dial, as libcurl uses the socket the callback
+/// returns (ADR-1652); <see langword="null" /> when the harness supplies none, so every attempt dials.
+/// </param>
+internal sealed record EngineDialing(ITcpDialer TcpDialer, IDnsResolver DnsResolver, IDatagramConnector DatagramConnector, IConnectionListener? FtpListener = null, bool UsesHandBuiltNtlm = false, ISuppliedSocketConnections? SuppliedSockets = null);

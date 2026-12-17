@@ -14,7 +14,9 @@ namespace Curl.Networking;
 /// <remarks>
 /// A refused attempt fails with a <see cref="SocketException" /> and no socket, so with every address
 /// refused the race ends with exit 7. A supplied handle is adopted without ownership and connected
-/// unless it already is.
+/// unless it already is. A supplied connection (<see cref="TcpSocketOpenDecision.SuppliedConnection" />, an
+/// in-memory socket the application's number stands for) is the attempt's connection as it is, with no dial and
+/// an unspecified local end point (ADR-1652).
 /// </remarks>
 /// <param name="inner">Opens and connects the socket when the opener proceeds.</param>
 /// <param name="opener">Decides how each attempt's socket opens.</param>
@@ -29,6 +31,11 @@ internal sealed class SocketOpenerTcpDialer(ITcpDialer inner, ITcpSocketOpener o
         if (decision.IsRefused)
         {
             throw new SocketException((int)SocketError.SocketError);
+        }
+
+        if (decision.SuppliedConnection is { } supplied)
+        {
+            return new DialedTcpConnection(supplied, new IPEndPoint(IPAddress.Any, 0));
         }
 
         try

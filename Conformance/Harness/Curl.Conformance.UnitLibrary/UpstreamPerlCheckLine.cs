@@ -17,6 +17,7 @@ internal static class UpstreamPerlCheckLine
         [UpstreamTest613Script.ScriptName] = UpstreamTest613Script.Run,
         [UpstreamTest1013Script.ScriptName] = UpstreamTest1013Script.Run,
         [UpstreamTest1022Script.ScriptName] = UpstreamTest1022Script.Run,
+        [UpstreamTest1792Script.ScriptName] = UpstreamTest1792Script.Run,
         [UpstreamTest3500Script.ScriptName] = UpstreamTest3500Script.Run,
     };
 

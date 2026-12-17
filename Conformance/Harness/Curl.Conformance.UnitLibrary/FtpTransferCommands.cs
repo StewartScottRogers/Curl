@@ -209,6 +209,12 @@ internal sealed class FtpTransferCommands
             return NoDataConnectionAnswer();
         }
 
+        if (HasServerCommand("STALLDATA"))
+        {
+            // ftpserver.pl's STALLDATA: the data connection stays open and silent, with no 226 after it, so the client has to time out.
+            return string.Empty;
+        }
+
         if (slowData)
         {
             // Not awaited: ftpserver.pl answers on the control channel while the bytes trickle out.
