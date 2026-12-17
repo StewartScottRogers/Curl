@@ -167,7 +167,9 @@ first address's family in turn, the other family beside it once `happyEyeballsTi
 family has failed on every address; the first connection wins and the rest are cancelled or closed.
 Per ADR-0903 (BL-3833) a target with a `SocketOpener` (`ITcpSocketOpener`) is raced through
 `SocketOpenerTcpDialer`, which asks it before each attempt to proceed, refuse (a `SocketException`, no
-socket) or use a supplied handle (adopted unowned by `TcpDialer.DialSuppliedSocketAsync`), and tells it
+socket), use a supplied handle (adopted unowned by `TcpDialer.DialSuppliedSocketAsync`) or use a supplied
+connection (`TcpSocketOpenDecision.SuppliedConnection`, an in-memory socket the application's number stands for,
+returned as the attempt's connection with no dial and local end point `0.0.0.0:0`, ADR-1652), and tells it
 `SocketClosed` when an opened attempt fails.
 
 `TcpConnector` fills `ConnectResult.Timings` and `LocalEndPoint` per ADR-0030: it takes

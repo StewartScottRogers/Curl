@@ -122,6 +122,22 @@ public sealed class SocketOpenerTcpDialerTests
     }
 
     [TestMethod]
+    public async Task DialAsync_WithASuppliedConnection_GivesThatConnectionWithoutDialing()
+    {
+        var inner = new FakeTcpDialer { DialOutcome = _ => new FakeConnection() };
+        var supplied = new FakeConnection();
+        var opener = new RecordingSocketOpener(_ => TcpSocketOpenDecision.SuppliedAs(supplied));
+        var dialer = new SocketOpenerTcpDialer(inner, opener);
+
+        var dialed = await dialer.DialAsync(new IPEndPoint(IPAddress.Loopback, 1), CancellationToken.None);
+
+        Assert.AreSame(supplied, dialed.Connection);
+        Assert.AreEqual(new IPEndPoint(IPAddress.Any, 0), dialed.LocalEndPoint);
+        Assert.IsEmpty(inner.DialedEndPoints);
+        Assert.IsEmpty(opener.Closed);
+    }
+
+    [TestMethod]
     public async Task DialAsync_WithNoEndPoint_Throws()
     {
         var dialer = new SocketOpenerTcpDialer(new FakeTcpDialer(), new RecordingSocketOpener(_ => TcpSocketOpenDecision.Proceed));
@@ -159,6 +175,13 @@ public sealed class SocketOpenerTcpDialerTests
         Assert.IsFalse(supplied.IsRefused);
         Assert.AreEqual((nint)42, supplied.SuppliedHandle);
         Assert.IsTrue(supplied.AlreadyConnected);
+        Assert.IsNull(supplied.SuppliedConnection);
+        var connection = new FakeConnection();
+        var suppliedAs = TcpSocketOpenDecision.SuppliedAs(connection);
+        Assert.IsFalse(suppliedAs.IsRefused);
+        Assert.IsNull(suppliedAs.SuppliedHandle);
+        Assert.IsTrue(suppliedAs.AlreadyConnected);
+        Assert.AreSame(connection, suppliedAs.SuppliedConnection);
     }
 
     private static Task<ConnectResult> ConnectAsync(int port, ITcpSocketOpener opener)
