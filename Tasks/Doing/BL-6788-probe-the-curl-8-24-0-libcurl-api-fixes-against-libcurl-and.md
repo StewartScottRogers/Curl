@@ -32,3 +32,4 @@ This is ADR-1641 step 3 (curl 8.24.0), filed by BL-6748. BL-6748 listed these in
 ## Log
 
 - 2026-12-16: Created.
+- 2026-12-16: Backlog -> Doing. Criteria at claim: 14b1a008 3006794d 095c3e65 b1ad44ec.
