@@ -26,6 +26,21 @@ internal sealed class SftpDirectoryListing(SshTransport transport)
     /// </summary>
     internal SshStateTrace Trace { get; init; } = SshStateTrace.Off;
 
+    // The failed OPENDIR statuses after which --ftp-create-dirs makes the directories, as
+    // curl 8.24.0 reads them: no such file and no such path.
+    private static readonly uint[] StatusesThatCreateDirectories = [2, 10];
+
+    /// <summary>
+    /// Gets whether <c>--ftp-create-dirs</c> asked to make the directory when <c>OPENDIR</c>
+    /// finds it missing (BL-6805); <see langword="false" /> when not given.
+    /// </summary>
+    internal bool CreateDirectories { get; init; }
+
+    /// <summary>
+    /// Gets where each <c>SFTP: creating directory</c> line is reported; nowhere when not given.
+    /// </summary>
+    internal ITransferEvents Events { get; init; } = NoTransferEvents.Instance;
+
     /// <summary>
     /// Gets the connection's SFTP session and home directory, which a reused connection
     /// already holds (CGR-130); a slot of the listing's own when not given.
@@ -97,7 +112,7 @@ internal sealed class SftpDirectoryListing(SshTransport transport)
                 Trace.Enter("SSH_SFTP_TRANS_INIT");
                 Trace.Enter("SSH_SFTP_READDIR_INIT");
                 byte[] handle = await SshConnectionFailure.ReportAsSshLayerErrorAsync(
-                    () => session.OpenDirectoryAsync(directory, cancellationToken)).ConfigureAwait(false);
+                    () => OpenDirectoryAsync(session, directory, cancellationToken)).ConfigureAwait(false);
                 Listing listing = new(session, handle, directory, listOnly, new DownloadSizeLimit(maxFileSize), output, progress, Trace);
                 TransferResult result = await listing.RunAsync(cancellationToken).ConfigureAwait(false);
                 if (result.IsSuccess)
@@ -111,6 +126,22 @@ internal sealed class SftpDirectoryListing(SshTransport transport)
                 return await FinishAsync(quotes, session, handle, homeDirectory, result, cancellationToken).ConfigureAwait(false);
             },
             cancellationToken).ConfigureAwait(false);
+    }
+
+    // From curl 8.24.0's ssh_state_sftp_readdir_init (BL-6805): under --ftp-create-dirs, an
+    // OPENDIR that fails with no such file or no such path makes the directories of the path
+    // as an upload does and opens it once more; any other status, and a second failure, end
+    // the listing as before.
+    private async ValueTask<byte[]> OpenDirectoryAsync(SftpSession session, byte[] directory, CancellationToken cancellationToken)
+    {
+        (byte[]? handle, uint status) = await session.TryOpenDirectoryAsync(directory, cancellationToken).ConfigureAwait(false);
+        if (handle is null && CreateDirectories && StatusesThatCreateDirectories.Contains(status))
+        {
+            await new SftpMissingDirectories(Events).CreateAsync(session, directory, cancellationToken).ConfigureAwait(false);
+            (handle, status) = await session.TryOpenDirectoryAsync(directory, cancellationToken).ConfigureAwait(false);
+        }
+
+        return handle ?? throw SftpStatusFailures.OpenDirectoryFailed(status);
     }
 
     // Closes the handle and runs the -Q commands after the listing, then ends curl's DONE phase.
