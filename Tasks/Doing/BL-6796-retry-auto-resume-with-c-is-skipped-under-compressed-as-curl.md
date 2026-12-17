@@ -32,3 +32,4 @@ Filed by BL-6785 (ADR-1641 step 3). Upstream `tool_operate: do not auto-resume c
 ## Log
 
 - 2026-12-16: Created.
+- 2026-12-16: Backlog -> Doing. Criteria at claim: 887acdf9 e8dba533 cccaa543 5f6ca825.
