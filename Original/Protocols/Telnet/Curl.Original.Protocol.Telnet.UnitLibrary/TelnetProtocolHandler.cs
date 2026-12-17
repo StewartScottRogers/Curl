@@ -347,12 +347,34 @@ public sealed class TelnetProtocolHandler(IConnector connector) : IProtocolHandl
                 }
             }
 
-            if (await TrySendUploadAsync(upload, connection, outbox, cancellationToken).ConfigureAwait(false) is { } uploadFailure)
+            if (await EndedByUploadAsync(upload, connection, outbox, bytesWritten, cancellationToken).ConfigureAwait(false) is { } uploadEnded)
             {
                 ObserveFault(read ?? Task.CompletedTask);
-                return SendFailure(uploadFailure, bytesWritten);
+                return uploadEnded;
             }
         }
+    }
+
+    /// <summary>
+    /// Sends the upload's next buffer (<see cref="TrySendUploadAsync" />) and returns the result the
+    /// upload ends the session with: exit 55 when the connection did not take it, or the exit
+    /// code of a read the callback aborted (exit 42); <see langword="null" /> when the session goes on.
+    /// </summary>
+    private static async Task<TransferResult?> EndedByUploadAsync(
+        TelnetUploadReader? upload,
+        IConnection connection,
+        TelnetOutbox outbox,
+        long bytesWritten,
+        CancellationToken cancellationToken)
+    {
+        if (await TrySendUploadAsync(upload, connection, outbox, cancellationToken).ConfigureAwait(false) is { } uploadFailure)
+        {
+            return SendFailure(uploadFailure, bytesWritten);
+        }
+
+        return upload?.ReadFailure is { } readFailure
+            ? new TransferResult(readFailure.ExitCode, bytesWritten, readFailure.Message)
+            : null;
     }
 
     /// <summary>
@@ -695,7 +717,10 @@ public sealed class TelnetProtocolHandler(IConnector connector) : IProtocolHandl
     /// Reads the upload one buffer at a time without the telnet loop ever waiting on it: a
     /// read is started and its buffer taken only once it has completed, so an upload that
     /// never yields (a terminal's standard input) leaves the session receiving. An upload
-    /// whose read fails ends there and the session goes on, as before.
+    /// whose read fails ends there and the session goes on, as before, unless the failure
+    /// is a <see cref="RequestBodyReadFailedException" />, the read callback's abort, which
+    /// ends the session with its exit code (<c>operation aborted by callback</c>, exit 42, as
+    /// curl 8.24.0's <c>telnet_do</c>).
     /// </summary>
     /// <param name="source">The upload.</param>
     /// <param name="cancellationToken">Cancels a read still waiting when the session ends.</param>
@@ -710,6 +735,9 @@ public sealed class TelnetProtocolHandler(IConnector connector) : IProtocolHandl
 
         /// <summary>Gets a value indicating whether the upload has ended or failed.</summary>
         public bool Finished { get; private set; }
+
+        /// <summary>Gets the failure that ends the session, a read the callback aborted, or <see langword="null" /> when none did.</summary>
+        public RequestBodyReadFailedException? ReadFailure { get; private set; }
 
         /// <summary>
         /// Takes the bytes of the upload's read when it has completed, starting the next one
@@ -733,11 +761,16 @@ public sealed class TelnetProtocolHandler(IConnector connector) : IProtocolHandl
             Task<int> completed = read;
             read = null;
             int count = completed.IsCompletedSuccessfully ? completed.GetAwaiter().GetResult() : 0;
+            ReadFailure = AbortOf(completed);
             ObserveFault(completed);
             Finished = count == 0;
             BytesTaken += count;
             return Finished ? null : buffer.AsSpan(0, count).ToArray();
         }
+
+        /// <summary>Gets the callback's abort a completed read failed with, or <see langword="null" />.</summary>
+        private static RequestBodyReadFailedException? AbortOf(Task<int> completed) =>
+            completed.Exception?.InnerException as RequestBodyReadFailedException;
 
         /// <summary>Observes the fault of a read still waiting when the session ends.</summary>
         public void Abandon() => ObserveFault(read ?? Task.CompletedTask);

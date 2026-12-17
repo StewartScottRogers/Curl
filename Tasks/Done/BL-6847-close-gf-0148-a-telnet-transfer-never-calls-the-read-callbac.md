@@ -8,7 +8,7 @@ depends-on: []
 touches: [Curl.Engine.UnitLibrary, Curl.Engine.UnitTests, Curl.Original.Protocol.Telnet.UnitLibrary, Curl.Original.Protocol.Telnet.UnitTests]
 requirement: none
 created: 2026-12-16
-completed:
+completed: 2026-12-16
 ---
 # BL-6847 — Close GF-0148: A telnet transfer never calls the read callback of a CURLOPT_POST handle, so CURL_READFUNC_ABORT does not end it
 
@@ -36,13 +36,16 @@ Two changes are needed, both read from the code and not yet tried. First, in Cur
 
 ## Acceptance criteria
 
-- [ ] `behaviour:test1695`: Curl answers what curl 8.24.0 answers, `upstream test1695 passes`, so the item measures `match`.
-- [ ] `dotnet build -warnaserror` is clean and the fast tests (`dotnet test --filter "TestCategory!=Integration"`) are green.
-- [ ] When an option is added or changed, `curl --ai-help` is kept right (CLAUDE.md).
+- [x] `behaviour:test1695`: Curl answers what curl 8.24.0 answers, `upstream test1695 passes`, so the item measures `match`.
+- [x] `dotnet build -warnaserror` is clean and the fast tests (`dotnet test --filter "TestCategory!=Integration"`) are green.
+- [x] When an option is added or changed, `curl --ai-help` is kept right (CLAUDE.md).
 
 ## Notes
+
+No option changed, so --ai-help is unchanged. Engine: a telnet handle with a read callback uploads it without CURLOPT_UPLOAD (CallbackReadStream.AbortFailsTransfer makes its abort a RequestBodyReadFailedException, exit 42); Telnet: TelnetUploadReader.ReadFailure ends the session. test1695 added to the ratchet and passes. Engine's one failing quality member (ManagedMultiTransfer.QueuedMillisecondsLeft) is not from this task.
 
 ## Log
 
 - 2026-12-16: Created.
 - 2026-12-16: Backlog -> Doing. Criteria at claim: 27a24d49 1fd5de8c 28346828.
+- 2026-12-16: Doing -> Done. test1695 passes; telnet read callback upload and abort
