@@ -118,6 +118,21 @@ public sealed class FtpProtocolHandlerWildcardTests
     }
 
     [TestMethod]
+    public async Task ExecuteAsync_MoreThanHundredThousandMatches_EndsWithExit87AndTheEntryCapInfoLine()
+    {
+        StringBuilder listing = new();
+        for (int index = 0; index < 100001; index++)
+        {
+            listing.Append("-rw-r--r-- 1 u g 3 Jan 11 10:00 f").Append(index).Append(".txt\r\n");
+        }
+
+        WildcardRun run = await RunAsync(new RecordingWildcardHooks(), Listed + Bye, [listing.ToString()]);
+
+        Assert.AreEqual(CurlExitCode.FtpBadFileList, run.Result.ExitCode);
+        Assert.Contains("Reached maximum number of dir entries (100000)", run.Events.Info);
+    }
+
+    [TestMethod]
     public async Task ExecuteAsync_DefaultHooks_DownloadEveryMatchingFile()
     {
         WildcardRun run = await RunAsync(

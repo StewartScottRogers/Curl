@@ -1051,6 +1051,17 @@ internal sealed class FtpSession(
             : listed;
     }
 
+    /// <summary>Ends a wildcard download whose listing the parser rejected, printing the parser's verbose line first when it has one.</summary>
+    private TransferResult FailListing(FtpFileListParser parser, CurlExitCode failure)
+    {
+        if (parser.FailureInfo is { } info)
+        {
+            context.Events.ReportInfo(info);
+        }
+
+        return TransferResult.Failure(failure, failure == CurlExitCode.OutOfMemory ? OutOfMemoryMessage : BadFileListMessage, bytesTransferred);
+    }
+
     /// <summary>
     /// Handles the listing's kept entries: a malformed listing ends with its exit code and the
     /// control connection closed, an empty one with exit 78; otherwise each entry in turn,
@@ -1060,7 +1071,7 @@ internal sealed class FtpSession(
     {
         if (parser.Failure is { } failure)
         {
-            return TransferResult.Failure(failure, failure == CurlExitCode.OutOfMemory ? OutOfMemoryMessage : BadFileListMessage, bytesTransferred);
+            return FailListing(parser, failure);
         }
 
         wildcardUnderWay = parser.Entries.Count > 0;
