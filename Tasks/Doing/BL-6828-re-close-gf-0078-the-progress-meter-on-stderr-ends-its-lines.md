@@ -48,3 +48,4 @@ In Curl.Console (ProgressMeterLines and the meter's line endings), match the ref
 ## Log
 
 - 2026-12-16: Created.
+- 2026-12-16: Backlog -> Doing. Criteria at claim: 5f9836be f244cc06 1fd5de8c 28346828.
