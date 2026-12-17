@@ -45,3 +45,4 @@ In Curl.Original.Protocol.Http.UnitLibrary, refuse a header line after the statu
 ## Log
 
 - 2026-12-16: Created.
+- 2026-12-16: Backlog -> Doing. Criteria at claim: 4ddef85f 1fd5de8c 28346828.
