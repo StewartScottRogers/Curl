@@ -45,3 +45,4 @@ In Curl.Networking.UnitLibrary, change PoolingConnector.IsFoundDead to follow cu
 ## Log
 
 - 2026-12-16: Created.
+- 2026-12-16: Backlog -> Doing. Criteria at claim: 7797f3fa 1fd5de8c 28346828.
