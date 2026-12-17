@@ -6,6 +6,7 @@ using Curl.Api.Info;
 using Curl.Api.Options;
 using Curl.Api.Options.Protocols;
 using Libcurl.Global;
+using Libcurl.Options;
 
 namespace Curl.Conformance.LibTest.UnitTests;
 
@@ -109,6 +110,18 @@ public sealed class Lib567To572Tests
 
         Assert.AreEqual(noBody, seen);
     }
+    [TestMethod]
+    [DataRow("crlf", true)]
+    [DataRow("other", false)]
+    [DataRow(null, false)]
+    public void Lib568_UploadOptions_SetCrlfOnlyForTheCrlfArgument(string? argument3, bool setsCrlf)
+    {
+        var options = Lib568.UploadOptions(argument3);
+
+        Assert.AreEqual(setsCrlf, options.Any(o => o.Option == CurlOption.Crlf));
+        Assert.IsTrue(options.Any(o => o.Option == CurlOption.Verbose));
+    }
+
     [TestMethod]
     public async Task EveryPort_OnACleanedUpLibrary_FailsMajorBad()
     {

@@ -8,7 +8,7 @@ depends-on: []
 touches: [Curl.Original.Protocol.Rtsp.UnitLibrary, Curl.Original.Protocol.Rtsp.UnitTests, Curl.Conformance.LibTest.UnitLibrary, Curl.Conformance.LibTest.UnitTests]
 requirement: none
 created: 2026-12-16
-completed:
+completed: 2026-12-16
 ---
 # BL-6846 — Close GF-0147: An RTSP request with a body and CURLOPT_CRLF is sent instead of failing with CURLE_UPLOAD_FAILED
 
@@ -36,13 +36,16 @@ Two changes are needed. First, in Curl.Original.Protocol.Rtsp.UnitLibrary, fail 
 
 ## Acceptance criteria
 
-- [ ] `behaviour:test2622`: Curl answers what curl 8.24.0 answers, `upstream test2622 passes`, so the item measures `match`.
-- [ ] `dotnet build -warnaserror` is clean and the fast tests (`dotnet test --filter "TestCategory!=Integration"`) are green.
-- [ ] When an option is added or changed, `curl --ai-help` is kept right (CLAUDE.md).
+- [x] `behaviour:test2622`: Curl answers what curl 8.24.0 answers, `upstream test2622 passes`, so the item measures `match`.
+- [x] `dotnet build -warnaserror` is clean and the fast tests (`dotnet test --filter "TestCategory!=Integration"`) are green.
+- [x] When an option is added or changed, `curl --ai-help` is kept right (CLAUDE.md).
 
 ## Notes
+
+- RTSP handler refuses a request with a body longer than 0 bytes while ConvertLineEndings is set: exit 25, 'Cannot do CRLF conversions on upload', before sending (last in RequestRefusal, as rtsp_do). Lib568 now sets CURLOPT_CRLF when argument 3 is 'crlf'. Ratchet: test2622 added. No option changed, so --ai-help is unaffected.
 
 ## Log
 
 - 2026-12-16: Created.
 - 2026-12-16: Backlog -> Doing. Criteria at claim: e84eaa08 1fd5de8c 28346828.
+- 2026-12-16: Doing -> Done. An RTSP request with a body and CURLOPT_CRLF fails with 25 as curl 8.24.0; lib568 sets CRLF; test2622 in the ratchet
