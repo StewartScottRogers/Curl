@@ -35,3 +35,4 @@ Plan: a FtpDataConnectLimit like FtpConnectPhaseLimit started in DialDataAsync, 
 ## Log
 
 - 2026-12-16: Created.
+- 2026-12-16: Backlog -> Doing. Criteria at claim: aa1f1940 f28d5200 4dd77a84.
