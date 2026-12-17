@@ -46,3 +46,4 @@ Leave the three stamps null when the transfer failed before its request phase. I
 ## Log
 
 - 2026-12-16: Created.
+- 2026-12-16: Backlog -> Doing. Criteria at claim: 2101210c 9c2570a1 1fd5de8c 28346828.
