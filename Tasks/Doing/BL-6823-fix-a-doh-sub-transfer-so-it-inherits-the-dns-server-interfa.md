@@ -33,3 +33,4 @@ The libcurl option half is `CurlNetworkOptions` (`Hosts/Api/Curl.Api/Options/Tra
 ## Log
 
 - 2026-12-16: Created.
+- 2026-12-16: Backlog -> Doing. Criteria at claim: 68dd97dd 3d04e414 b65a25f1.
