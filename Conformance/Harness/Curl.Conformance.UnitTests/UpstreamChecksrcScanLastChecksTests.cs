@@ -118,6 +118,31 @@ public sealed class UpstreamChecksrcScanLastChecksTests
     }
 
     [TestMethod]
+    public void Check_PrintfZEnabledByTheLocalChecksrc_WarnsOnAZMaskInAStringOnly()
+    {
+        string root = Path.Combine(Path.GetTempPath(), "checksrc-" + Guid.NewGuid().ToString("N")).Replace('\\', '/');
+        Directory.CreateDirectory(root);
+        try
+        {
+            File.WriteAllText(Path.Combine(root, ".checksrc"), "enable PRINTFZ\n", Encoding.Latin1);
+            File.WriteAllText(Path.Combine(root, "code.c"), "  a = \"n=%zu|\";\n  b = \"%zx\";\n  c = %zd;\n  d = \"%ld\";\n", Encoding.Latin1);
+            string withIt = new UpstreamChecksrcRun([$"-D{root}", "code.c"]).Run().Output;
+            File.Delete(Path.Combine(root, ".checksrc"));
+            string withoutIt = new UpstreamChecksrcRun([$"-D{root}", "code.c"]).Run().Output;
+
+            Assert.Contains("code.c:1:10: warning: use of %zd/%zu/%zx is banned (use %ld/%lu/%lx with cast instead) (PRINTFZ)\n", withIt);
+            Assert.Contains("code.c:2:8: warning: use of %zd/%zu/%zx is banned (use %ld/%lu/%lx with cast instead) (PRINTFZ)\n", withIt);
+            Assert.DoesNotContain("code.c:3:", withIt);
+            Assert.DoesNotContain("code.c:4:", withIt);
+            Assert.DoesNotContain("PRINTFZ", withoutIt);
+        }
+        finally
+        {
+            Directory.Delete(root, true);
+        }
+    }
+
+    [TestMethod]
     public void Check_NullArguments_Throw()
     {
         Assert.ThrowsExactly<ArgumentNullException>(() => UpstreamChecksrcScanLastChecks.Check(null!, new("f.c")));

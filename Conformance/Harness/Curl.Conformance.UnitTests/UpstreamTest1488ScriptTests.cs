@@ -88,7 +88,7 @@ public sealed class UpstreamTest1488ScriptTests
         WriteSymbols();
         using MemoryStream standardOutput = new();
         using MemoryStream standardError = new();
-        UpstreamCurlInvocation invocation = new([root, "../include/curl", Versions], standardOutput, standardError, Stream.Null, new UnusedConnector(), new UnreachableDatagramConnector());
+        UpstreamCurlInvocation invocation = new([root, Versions], standardOutput, standardError, Stream.Null, new UnusedConnector(), new UnreachableDatagramConnector());
 
         int exitCode = await UpstreamTest1488Script.RunAsync(invocation, _ => throw new AssertFailedException("the script runs no curl"));
 

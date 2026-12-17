@@ -82,7 +82,7 @@ public sealed class ManagedShareHandleTests
     }
 
     [TestMethod]
-    public async Task PerformAsync_ConnectionsShared_LocksTheConnectionsAsLibcurlDoesAroundEachPerformAndCleanup()
+    public async Task PerformAsync_ConnectionsShared_LocksTheConnectionsAsLibcurlDoesAroundEachPerformAndNotAtCleanup()
     {
         OpenCountingConnector connector = new(new ScriptedConnector([Encoding.ASCII.GetBytes(KeepsAlive), Encoding.ASCII.GetBytes(KeepsAlive)]));
         await using ManagedCurlEngine engine = CreateEngine(connector);
@@ -103,7 +103,6 @@ public sealed class ManagedShareHandleTests
         [
             "Share", .. Repeat(connect, 3), .. Repeat(connect, 1), "Share", "|",
             "Share", .. Repeat(connect, 2), .. Repeat(connect, 1), "Share", "|",
-            "Share", .. Repeat(connect, 1),
         ];
         CollectionAssert.AreEqual(expected, calls.Where(call => call != "Cookie" && call != "Dns").ToArray());
     }
@@ -345,7 +344,7 @@ public sealed class ManagedShareHandleTests
         Assert.AreEqual(CurlShareCode.InUse, inUse);
         Assert.AreEqual(CurlShareCode.Ok, cleaned);
         CollectionAssert.AreEqual(
-            new[] { "lock Share", "unlock Share", "lock Cookie", "unlock Cookie", "lock Cookie", "unlock Cookie", "set", "lock Cookie", "unlock Cookie", "lock Share", "unlock Share", "lock Share", "unlock Share" },
+            new[] { "lock Share", "unlock Share", "lock Cookie", "unlock Cookie", "lock Cookie", "unlock Cookie", "set", "lock Cookie", "unlock Cookie", "lock Share", "unlock Share" },
             calls);
     }
 
@@ -421,7 +420,7 @@ public sealed class ManagedShareHandleTests
     }
 
     [TestMethod]
-    public void Cleanup_ThenAnyCall_AnswersInvalid()
+    public void Cleanup_CallsNoLockCallback_ThenAnyCallAnswersInvalid()
     {
         ManagedShareHandle share = new(TimeProvider.System);
         List<string> calls = [];
@@ -430,7 +429,7 @@ public sealed class ManagedShareHandleTests
         CurlShareCode cleaned = share.Cleanup();
 
         Assert.AreEqual(CurlShareCode.Ok, cleaned);
-        CollectionAssert.AreEqual(new[] { "lock Share True" }, calls);
+        CollectionAssert.AreEqual(Array.Empty<string>(), calls);
         Assert.AreEqual(CurlShareCode.Invalid, share.Cleanup());
         Assert.AreEqual(CurlShareCode.Invalid, share.Share(CurlLockData.Cookie));
         Assert.AreEqual(CurlShareCode.Invalid, share.SetLockCallback(null));

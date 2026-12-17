@@ -8,18 +8,18 @@ using Libcurl.Options;
 namespace Curl.Conformance.LibTest;
 
 /// <summary>
-/// <c>lib547.c</c>: a verbose POST with headers on through the proxy <c>libtest_arg2</c> as the proxy user
+/// <c>lib551.c</c>: a verbose POST with headers on through the proxy <c>libtest_arg2</c> as the proxy user
 /// <c>libtest_arg3</c>, Basic, Digest or NTLM. Case 548 sets the body with <c>CURLOPT_POSTFIELDS</c>; the others
 /// hand it over once from a read callback with its size set, rewound by a <c>CURLOPT_IOCTLFUNCTION</c>
 /// (<see cref="BlurbReader"/>).
 /// </summary>
-public sealed class Lib547 : ILibTest
+public sealed class Lib551 : ILibTest
 {
     /// <summary>The body the program posts.</summary>
     public const string UploadThis = "this is the blurb we want to upload\n";
 
     /// <inheritdoc/>
-    public string ProgramName => "lib547";
+    public string ProgramName => "lib551";
 
     /// <inheritdoc/>
     public Task<LibTestResult> RunAsync(LibTestContext context, CancellationToken cancellationToken) =>
@@ -67,7 +67,7 @@ public sealed class Lib547 : ILibTest
         }
     }
 
-    /// <summary><c>t547_read_cb</c> and <c>t547_ioctl_callback</c> over their shared counter.</summary>
+    /// <summary><c>t551_read_cb</c> and <c>t551_ioctl_callback</c> over their shared counter.</summary>
     /// <param name="standardError">Where each call says what it did.</param>
     public sealed class BlurbReader(TextWriter standardError)
     {

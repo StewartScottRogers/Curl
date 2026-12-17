@@ -8,7 +8,7 @@ depends-on: []
 touches: [Conformance/Harness/Curl.Conformance.UnitLibrary/UpstreamChecksrcRun.cs, Conformance/Harness/Curl.Conformance.UnitLibrary/UpstreamChecksrcScript.cs, Conformance/Harness/Curl.Conformance.UnitLibrary/UpstreamTest1488Script.cs, Conformance/LibTest/Curl.Conformance.LibTest.UnitLibrary/Lib1554.cs, Conformance/LibTest/Curl.Conformance.LibTest.UnitLibrary/Lib551.cs, Conformance/UnitProgram/Curl.Conformance.UnitProgram.UnitLibrary/UrlParsing/Unit1627SchemeLookup.cs, Conformance/Harness/Curl.Conformance.UnitTests/PassingUpstreamCases.txt]
 requirement: none
 created: 2026-12-16
-completed:
+completed: 2026-12-16
 ---
 # BL-6780 - Port the 8.24.0 changes of upstream cases 1185, 1488, 1554, 1627 and 551 into the conformance harness
 
@@ -28,14 +28,18 @@ This is ADR-1641 step 3 (curl 8.24.0), filed by BL-6748. These five cases change
 
 ## Acceptance criteria
 
-- [ ] test1185, test1488, test1554, test1627 and test551 pass.
-- [ ] Cases 1185, 1488, 1554, 1627 and 551 are added to `Conformance/Harness/Curl.Conformance.UnitTests/PassingUpstreamCases.txt`.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the behaviour without the upstream case (ADR-0482).
-- [ ] `powershell -NoProfile -File Measure-CodeQuality.ps1` on each changed library reports no member outside the four gates, `dotnet build` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] test1185, test1488, test1554, test1627 and test551 pass.
+- [x] Cases 1185, 1488, 1554, 1627 and 551 are added to `Conformance/Harness/Curl.Conformance.UnitTests/PassingUpstreamCases.txt`.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the behaviour without the upstream case (ADR-0482).
+- [x] `powershell -NoProfile -File Measure-CodeQuality.ps1` on each changed library reports no member outside the four gates, `dotnet build` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+- Ported all five. 1185: PRINTFZ extended warning (UpstreamChecksrcScanLastChecks, tested in UpstreamChecksrcScanLastChecksTests). 1488: the include argument is gone, so VERSIONS.md is argument 2. 1627: the two `pop\x13` rows, 543 invokes. 1554: `curl_share_cleanup` takes no lock callbacks in 8.24.0 (ManagedShareHandle.Cleanup, Engine tests updated). 551: lib547 is now lib551 (547 and 548 were removed upstream), `Lib551` replaces `Lib547`.
+- Measured from each library's own test project only: Curl.Conformance.UnitLibrary, Curl.Conformance.LibTest.UnitLibrary, Curl.Conformance.UnitProgram.UnitLibrary and Curl.Engine.UnitLibrary report 0 failing members.
 
 ## Log
 
 - 2026-12-16: Created.
 - 2026-12-16: Backlog -> Doing. Criteria at claim: b55aff02 16423fe2 095c3e65 b1ad44ec.
+- 2026-12-16: Doing -> Done. cases 1185, 1488, 1554, 1627 and 551 ported and on the ratchet

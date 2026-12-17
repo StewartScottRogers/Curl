@@ -69,7 +69,7 @@ public sealed class LibTestPrograms
         LibOneVerboseTransfer.NobodyWithoutHeader,
         new Lib543(),
         new Lib544(),
-        new Lib547(),
+        new Lib551(),
         LibOneVerboseTransfer.ProxyTransferMode,
         new Lib552(TimeProvider.System),
         new Lib553(),
