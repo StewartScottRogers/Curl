@@ -39,3 +39,4 @@ The `IEasyTransfer.Reset()` contract returns void; the task may change it to say
 ## Log
 
 - 2026-12-16: Created.
+- 2026-12-16: Backlog -> Doing. Criteria at claim: 5cf53d8b 0c316d6a 4e67b912 b65a25f1.
