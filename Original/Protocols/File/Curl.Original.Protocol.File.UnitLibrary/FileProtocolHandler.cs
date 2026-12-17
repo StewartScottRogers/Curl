@@ -1017,23 +1017,28 @@ public sealed class FileProtocolHandler(IFileSystem fileSystem, IConnectionNumbe
         long skip,
         long? needed)
     {
-        TransferResult uploaded;
+        TransferResult? uploaded = null;
+        Exception? uploadFailure = null;
 
         try
         {
             uploaded = await UploadIntoAsync(context, upload, destination, skip, needed).ConfigureAwait(false);
         }
-        catch (Exception)
+        catch (Exception failure)
         {
-            await CloseAsync(destination).ConfigureAwait(false);
-            throw;
+            uploadFailure = failure;
         }
 
         IOException? closeFailure = await CloseAsync(destination).ConfigureAwait(false);
 
-        return closeFailure is not null && uploaded.ExitCode == CurlExitCode.Ok
+        if (uploadFailure is not null)
+        {
+            throw uploadFailure;
+        }
+
+        return closeFailure is not null && uploaded!.ExitCode == CurlExitCode.Ok
             ? new TransferResult(CurlExitCode.WriteError, uploaded.BytesTransferred, FileTransferMessages.UploadCloseFailed)
-            : uploaded;
+            : uploaded!;
     }
 
     /// <summary>
