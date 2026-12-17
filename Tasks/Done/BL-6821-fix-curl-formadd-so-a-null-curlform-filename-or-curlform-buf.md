@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Engine/Curl.Engine.UnitLibrary/FormAddCall.cs, Transfer/Engine/Curl.Engine.UnitTests/FormAddCallNullFileNameTests.cs]
 requirement: none
 created: 2026-12-16
-completed:
+completed: 2026-12-16
 ---
 # BL-6821 — Fix curl_formadd so a NULL CURLFORM_FILENAME or CURLFORM_BUFFER answers NULL before OPTION_TWICE, as curl 8.24.0
 
@@ -22,8 +22,8 @@ Found by BL-6788 (curl 8.24.0 fixes). `formdata: reject NULL filename and buffer
 
 ## Acceptance criteria
 
-- [ ] A test in `Curl.Engine.UnitTests` (`FormAddCallNullFileNameTests.cs`) shows `CURLFORM_FILENAME` NULL and `CURLFORM_BUFFER` NULL answer `CurlFormAddCode.Null`, both as the first name and after a name was given.
-- [ ] `powershell -NoProfile -File Measure-CodeQuality.ps1` on the changed libraries reports no member outside the four gates, `dotnet build` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] A test in `Curl.Engine.UnitTests` (`FormAddCallNullFileNameTests.cs`) shows `CURLFORM_FILENAME` NULL and `CURLFORM_BUFFER` NULL answer `CurlFormAddCode.Null`, both as the first name and after a name was given.
+- [x] `powershell -NoProfile -File Measure-CodeQuality.ps1` on the changed libraries reports no member outside the four gates, `dotnet build` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
 
@@ -33,3 +33,5 @@ A very small task; it may be done together with another edit of `FormAddCall.cs`
 
 - 2026-12-16: Created.
 - 2026-12-16: Backlog -> Doing. Criteria at claim: 1706580b b65a25f1.
+- 2026-12-16: Lane 5: FormAddCall.ReadShowFileName checks the value for NULL before the second-use check, as 8.24.0 formadd; tests in FormAddCallNullFileNameTests (measured from Curl.Engine.UnitTests only).
+- 2026-12-16: Doing -> Done. FormAddCall.ReadShowFileName answers Null before OptionTwice, as 8.24.0
