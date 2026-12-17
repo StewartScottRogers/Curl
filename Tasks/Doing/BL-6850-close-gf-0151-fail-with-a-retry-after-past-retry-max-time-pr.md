@@ -45,3 +45,4 @@ In Curl.Console, print Running.AbandonedRetryWarning after the transfer's 'curl:
 ## Log
 
 - 2026-12-16: Created.
+- 2026-12-16: Backlog -> Doing. Criteria at claim: b172b746 1fd5de8c 28346828.
