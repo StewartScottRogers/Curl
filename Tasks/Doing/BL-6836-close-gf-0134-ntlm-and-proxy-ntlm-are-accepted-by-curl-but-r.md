@@ -44,6 +44,12 @@ The Windows reference is built without NTLM and refuses --ntlm and --proxy-ntlm 
 
 ## Notes
 
+2026-12-16 (lane 5): NOT a Curl defect; the gap measurement left extensions on. Evidence:
+- Curl.Console built from work/dark-factory, run by hand: with `CURL_EXTENSIONS=0`, `--ntlm`, `--proxy-ntlm` and `--no-proxy-ntlm` each answer exit 2, `curl: option <name>: the installed libcurl version does not support this` + `curl: try 'curl --help' or 'curl --manual' for more information`, byte for byte what the Windows reference (PortableGit 2.98.0-rc2 ucrt64 curl 8.24.0) answers. With the variable unset they are accepted and answer `curl: (2) no URL specified`, exactly the finding's "actual": the Curl.Extension.Ntlm extension (BL-6744, ADR-1642/1644) re-enables them by design.
+- Gap side: `Gap/Tools/GapProbeFunctions.ps1` `Invoke-GapRun` clears the child's environment (`$startInfo.EnvironmentVariables.Clear()`) and keeps only PATH, SystemRoot, TEMP, TMP, DOTNET_ROOT*, the home variables and the caller's `-Environment`. Nothing under `Gap/` sets `CURL_EXTENSIONS` (git grep finds none), so the candidate runs with extensions on, although the gap office measures curl's own behaviour (ADR-0999: extensions never change what curl does and `CURL_EXTENSIONS=0` turns them off).
+- Minimal Gap-side fix (Gap/ is read-only for lanes; an interactive session on the `gap` branch): in `Invoke-GapRun`, after the home-variable loop and before the caller's `$Environment` loop, add `$kept['CURL_EXTENSIONS'] = '0'` (the reference curl ignores it, so it can apply to both runs), plus a line in the probe self-test that the echoed environment holds `CURL_EXTENSIONS=0`. Then re-measure options, protocols, features and the other areas: any other finding whose only difference is an extension (extended schemes, `--ai-help`, extra options) should close the same way.
+- No Curl code change is needed, so the task stays in Doing for an interactive session to decide (the finding closes only on re-measure, ADR-0433 decision 5).
+
 ## Log
 
 - 2026-12-16: Created.
