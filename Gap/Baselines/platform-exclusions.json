@@ -6,7 +6,6 @@
     { "key": "behaviour:test221", "platform": "windows", "reason": "decided:ADR-1622" },
     { "key": "behaviour:test223", "platform": "windows", "reason": "decided:ADR-1622" },
     { "key": "behaviour:test224", "platform": "windows", "reason": "decided:ADR-1622" },
-    { "key": "behaviour:test315", "platform": "windows", "reason": "decided:ADR-1622" },
     { "key": "behaviour:test328", "platform": "windows", "reason": "decided:ADR-1622" },
     { "key": "behaviour:test397", "platform": "windows", "reason": "decided:ADR-1622" },
     { "key": "behaviour:test1618", "platform": "windows", "reason": "decided:ADR-1622" },
