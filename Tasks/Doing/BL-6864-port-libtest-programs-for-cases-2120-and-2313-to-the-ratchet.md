@@ -1,5 +1,5 @@
 ---
-id: BL-6863
+id: BL-6864
 title: Port libtest programs for cases 2120 and 2313 to the ratchet
 priority: Normal
 assignee: Claude
@@ -10,7 +10,7 @@ requirement: none
 created: 2026-12-17
 completed:
 ---
-# BL-6863 — Port libtest programs for cases 2120 and 2313 to the ratchet
+# BL-6864 — Port libtest programs for cases 2120 and 2313 to the ratchet
 
 ## Goal
 
