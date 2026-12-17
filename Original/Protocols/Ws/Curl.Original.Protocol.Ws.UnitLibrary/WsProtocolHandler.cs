@@ -382,7 +382,7 @@ public sealed class WsProtocolHandler(
         context.Events.ReportInfo(WsInfoLines.RequestSent);
         var log = new WsTransferLog(context.DiagnosticLog);
         log.UpgradeRequested(method, WsUpgradeRequestFormatter.RequestTarget(context.Url));
-        WsUpgradeResponse response = await WsUpgradeResponseReader.ReadAsync(connection, context.CancellationToken).ConfigureAwait(false);
+        WsUpgradeResponse response = await WsUpgradeConnectLimit.ReadHeadAsync(connection, context, connected.Started).ConfigureAwait(false);
         long headReceived = context.TimeProvider.GetTimestamp();
         EndSentAuthorization(authorization);
         WsContentLengthCheck lengths = CheckHead(response, options, context.MaxFileSize);
