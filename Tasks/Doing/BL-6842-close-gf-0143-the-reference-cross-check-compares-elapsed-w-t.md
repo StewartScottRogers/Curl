@@ -42,6 +42,9 @@ No Curl product change is needed: Curl already sets the three timers after a suc
 
 ## Notes
 
+- 2026-12-17: gap commit e9a7f8de7f (PR #499). Measure-ReferenceCrossCheck.ps1 now replaces every non-zero six-decimal seconds value in stdout with one token (Set-FixedElapsedSeconds), as test1697 stripfile does; zero stays. Self-test extended and passing. GF-0143 closes on the next gap run.
+
 ## Log
 
 - 2026-12-16: Created.
+- 2026-12-17: Backlog -> Doing. Criteria at claim: 847ce9b5 1fd5de8c 28346828.
