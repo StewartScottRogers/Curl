@@ -47,3 +47,4 @@ In Curl.Protocol.Abstractions.UnitLibrary, CurlUrlHost.NormalizeName: after ToPu
 ## Log
 
 - 2026-12-16: Created.
+- 2026-12-16: Backlog -> Doing. Criteria at claim: 2f7a8b19 8b83e917 1fd5de8c 28346828.
