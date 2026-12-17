@@ -1,0 +1,37 @@
+---
+id: BL-6820
+title: Fix a multi handle so a transfer queued by a connection limit fails with exit 28 after its connect timeout, as curl 8.24.0 case 1924
+priority: Normal
+assignee: Claude
+pipeline: feature
+depends-on: []
+touches: [Transfer/Engine/Curl.Engine.UnitLibrary/ManagedMultiTransfer.MovingOn.cs, Transfer/Engine/Curl.Engine.UnitLibrary/ManagedMultiTransfer.Start.cs, Transfer/Engine/Curl.Engine.UnitTests/ManagedMultiTransferTests.QueuedConnectTimeout.cs]
+requirement: none
+created: 2026-12-16
+completed:
+---
+# BL-6820 — Fix a multi handle so a transfer queued by a connection limit fails with exit 28 after its connect timeout, as curl 8.24.0 case 1924
+
+## Goal
+
+A transfer a multi handle holds back for a connection limit fails with exit 28 after its connect timeout, even with no overall timeout, as curl 8.24.0 case 1924.
+
+## Context
+
+Found by BL-6788 (curl 8.24.0 fixes; the libcurl-only half of `connect: bound post-connect blocking connects by their own start [125]` and `connect: tweak the timeout handling [115]`, commit 47c361d0c8). Upstream case 1924 (`lib1924.c`): `CURLMOPT_MAX_TOTAL_CONNECTIONS` is 1, the first transfer pauses in its write callback and keeps the only connection, the second has `CURLOPT_CONNECTTIMEOUT_MS` 200 and no `CURLOPT_TIMEOUT`; within 5 seconds its `CURLMSG_DONE` must carry `CURLE_OPERATION_TIMEDOUT` (28), printed as `queued transfer done: 28`. Case 1924 has no libtest port in the harness, so the gap run never runs it.
+
+Curl: a pending entry (`ManagedMultiTransfer.IsPending`, `entry.Perform is null`) has no deadline at all: `RemainingMilliseconds` (`ManagedMultiTransfer.Start.cs`) returns -1 when `entry.Perform is null`, and only `Options.Transfer.Timeout` is read, never `Options.Network.ConnectTimeout`, so such a transfer waits forever. Not run: read from the code.
+
+## Acceptance criteria
+
+- [ ] A test in `Curl.Engine.UnitTests` (`ManagedMultiTransferTests.QueuedConnectTimeout.cs`) with `MaxTotalConnections` 1, a first transfer that never finishes and a second with a 200 ms connect timeout and no overall timeout shows the second ends with `CurlCode.OperationTimedOut` and a done message within 5 seconds of fake-clock time.
+- [ ] A test shows a queued transfer with no connect timeout set is still held back before curl's 300 second default connect timeout has passed.
+- [ ] `powershell -NoProfile -File Measure-CodeQuality.ps1` on the changed libraries reports no member outside the four gates, `dotnet build` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+
+## Notes
+
+BL-6808 files the other half of the same upstream commit (the `Connection timeout after N ms` message); keep the two in step.
+
+## Log
+
+- 2026-12-16: Created.

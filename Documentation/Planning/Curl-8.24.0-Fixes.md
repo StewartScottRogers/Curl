@@ -62,7 +62,7 @@ curl's pytest; `tool_easysrc: stop the toohard loop when adding a line fails [37
 | `hsts, altsvc: preserve caches on write errors [410]` | Curl: `HstsCacheFile.cs` and `AltSvcTransferCache.cs` save through the same `TryReplaceFileAsync`, and a failed save leaves the in-memory cache alone; probes `--hsts` and `--alt-svc` in a missing directory, and `--hsts NUL`, exit 0 in both builds |
 | `curl: apply --hsts to ipfs:// and ipns:// gateway requests [70]` | BL-6767 (case test722) |
 | `altsvc: cap 'ma' values at two years maximum [17]`, `flush origin entries across ALPNs [178]`, `percent-decode the protocol-id before mapping [164]`, `reject invalid destination hostnames [179]` | BL-6773 (cases test1654, test1997) |
-| `easy: preserve Alt-Svc flags when duplicating handles [286]` | Libcurl API, not yet measured (BL-6788) |
+| `easy: preserve Alt-Svc flags when duplicating handles [286]` | Curl: `ManagedEasyTransfer.Duplicate` copies the whole `Options` record, `AltSvcCtrl` included (`ManagedEasyTransfer.Lifecycle.cs`); read, not run (BL-6788) |
 
 ### Command line
 
@@ -126,7 +126,7 @@ curl's pytest; `tool_easysrc: stop the toohard loop when adding a line fails [37
 | `content encoding: reject incomplete zlib streams [75]`, `brotli [165]`, `zstd [233]` | cases test4273, test4271, test4272 (fail now) |
 | `sasl: avoid automatic GSSAPI selection with password [367]` | BL-6779 (cases test5033, test5036, test5037) |
 | `multi: do not set transfer timers when failing before DO [200]` | cases test1696, test1698 (fail now), test1697 (passes) |
-| `connect: bound post-connect blocking connects by their own start [125]`, `connect: tweak the timeout handling [115]` | BL-6808 (probe: `--connect-timeout 1` to 192.0.2.1 prints `Connection timeout after N ms` in curl 8.24.0, Curl `Connection timed out after N milliseconds`); the FTPS data-connection case 1792 is BL-6812; case 1924 reaches only libcurl (BL-6788) |
+| `connect: bound post-connect blocking connects by their own start [125]`, `connect: tweak the timeout handling [115]` | BL-6808 (probe: `--connect-timeout 1` to 192.0.2.1 prints `Connection timeout after N ms` in curl 8.24.0, Curl `Connection timed out after N milliseconds`); the FTPS data-connection case 1792 is BL-6812; case 1924 reaches only libcurl and is BL-6820 |
 | `schannel: fail if there is no TLS enabled protocols [209]`, `TLS: improve the pinned key handling [212]`, `hostcheck: do not strip trailing dot from dNSName/CN [213]` | Curl: probes against the recorder's TLS server give the same exit and text in both builds for `--tlsv1.3 --tls-max 1.2` (2), `--tlsv1.2 --tls-max 1.1` (2), `--tls-max 1.0` (35 schannel SEC_E_UNSUPPORTED_FUNCTION) and ten `--pinnedpubkey` forms (good, bad, two with the second good, file, trailing `;`, wrong length, empty); [213] is BL-6745 |
 | `gtls: enforce Extended Key Usage for server certs [147]` | case test2096 (passes) |
 | HTTP/2 and HTTP/3 stream handling: `http2: avoid doubling the receive window increase [416]`, `do not deliver response trailers twice [322]`, `do not let a rate limit enlarge the stream window [66]`, `fail the parent transfer on CURL_PUSH_ERROROUT [64]`, `fix refused_stream handling [347]`, `limit shutdown to one receive per pass [332]`, `refuse server push on internal handles [170]`, `set initial origin for pushed streams [182]`, `http3: deliver response trailers as trailers [221]`, `trailers tidy up [260]`, `h3: fix upload handling of EOS [326]` | BL-6811 measured each one by its upstream diff and a unit probe, as no curl on this machine does HTTP/2 at 8.24.0 (WinGet has 8.18.0; the Windows Schannel builds have none): [416] differs, BL-6816 (Curl sends two WINDOW_UPDATEs, 8.24.0 one); [64] differs, BL-6817 (Curl ends the parent with 16, 8.24.0 with 56); [322] Curl (`Http2Http3TrailerProbeTests.ReadToEndAsync_Http2TrailersThenResetNoErrorAndGoAway_KeepsEachTrailerLineOnce`); [66] Curl (`Http2Session.StreamReceiveWindowSizeFor` caps at 10 MiB, pinned by `Cgr281Tests`); [347] Curl (refusal is per attempt on `HttpTransferException.IsStreamRefused`, retried only before the response began: no flag outlives a request); [170] Curl (`Http2Session.OfferPushAsync` resets with CANCEL a push on a stream with no push sink, as DoH and every handle without a push callback); [182] Curl (a pushed transfer is a duplicate of its parent and sends nothing, so its origin is the parent's); [332] not applicable (Curl's `ShutDownAsync` sends the closing frames and reads nothing); [221] and [260] Curl (`Http2Http3TrailerProbeTests.ReadToEndAsync_Http3TrailersAfterTheBody_KeepsThemAsTrailersOutsideTheHead`: trailers go to `TrailerBytes`, never the head, so `set-cookie` and `location` in one take no effect); [326] Curl by reading (`Http3StreamConnection.EndRequestAsync` sends no FIN once the upload is stopped; not probed on the wire). Cases test1700, test1702, test1800, test1801 and test2400 to test2407 reach the HTTP/2 paths the gap run measures; test1801 fails now |
@@ -148,7 +148,7 @@ curl's pytest; `tool_easysrc: stop the toohard loop when adding a line fails [37
 | `tftp: accept a zero tsize in OACK [330]`, `resend DATA packet on repeated OACK [382]` | cases test2785, test3774 (pass) |
 | `telnet: return errors when poll or reading the input fails [130]` | case test1695 (fails now) |
 | `rtsp: refuse doing uploads with CRLF conversions [20]` | case test2622 (fails now) |
-| `rtsp: store received session Ids separately [283]` | Curl: CLI probe of three RTSP URLs in one command sends the same request bytes in both builds (no Session on later URLs); the libcurl API half belongs to BL-6788 |
+| `rtsp: store received session Ids separately [283]` | Curl: CLI probe of three RTSP URLs in one command sends the same request bytes in both builds (no Session on later URLs); the libcurl API half (`curl_easy_reset` keeps a learned Session ID) is BL-6817 |
 | `scp: refuse uploads with CRLF conversion [316]` | case test694 (fails now) |
 | `sftp: honor --ftp-create-dirs [426]`, `libssh2: make the knownhost name check also verify length [19]` | BL-6805 (source only: no sshd here); [19] is BL-6806 (cases 3990 and 3991, source only) |
 | `ws: collect the whole PING payload before the automatic PONG [207]` | case test2724 (fails now) |
@@ -178,29 +178,35 @@ None. BL-6785 measured the rows that were listed here on 2026-12-16 with the Git
 - Cookie bad-tailmatch message: BL-6798.
 - CN-only certificate error ordering with OpenSSL: not measurable here, no OpenSSL curl 8.24.0 exists on this host (WSL Ubuntu has curl 8.18.0, no compiler or OpenSSL headers).
 
-## Libcurl API, not yet measured
+## Libcurl API
 
-BL-6788 measures these against `Libcurl`. They concern libcurl's own API and have no case the gap
-run can run: `easy: clear pending resolve entries on reset [202]`, `easy: preserve rate limits when
-duplicating handles [285]`, `easy: preserve Alt-Svc flags when duplicating handles [286]`,
-`curl_easy_reset: deny while added to multi [401]`, `multi: return the error from
-curl_multi_socket_all [131]`, `multi: undo the counters when curl_multi_add_handle fails [30]`,
-`multi: disconnect conn if available in add_handle [188]`, `multi: do not fail a completed connect
-because perform was called late [406]`, `multi_ev: return error when Curl_multi_pollset fails [354]`,
-`http: detach borrowed headers from mime part on error [264]`, `setopt: clear the headers from MIME
-when set [377]`, `setopt: keep a paused transfer paused when the speed limit is changed [63]`,
-`urlapi: return a blank user blank even with CURLU_URLENCODE [166]`, `formdata: reject file parts
-without a file in formadd_check [266]`, `formdata: reject NULL filename and buffer name options [129]`,
-`mime: limit reads to the declared part size [375]`, `mime: propagate file read errors [337]`,
-`mime: report premature EOF in part data [379]`, `mime: validate subparts before freeing the part's
-content [319]`, `mprintf: do not cap integer precision at the work buffer size [261]`, `mprintf:
-reject a '*' width followed by digits [259]`, `strequal: stop at the byte limit in curl_strnequal
-[396]`, `cw-out: pausing 0-len write [362]`, `cw-pause: only pass EOS with the last flushed piece
-[57]`, `cw-pause: return error from failed EOS write in flush [352]`, `writer: make pauses take effect
-immediately [307]`, `headers: clear headerout when the header list is reset [237]`, `doh: inherit the
-CURLOPT_DNS_* options from the mother transfer [82]`, `share: connection pool shutdowns [28]` and
-`share: use curl_refcount and change checks [408]` (the last two also appear in BL-6780 through test1554).
+BL-6788 read each upstream change against `Libcurl` and the engine behind it, and ran the ones that
+needed no network. "probed" means a unit test ran on 2026-12-16; "read" means the code was read and not
+run. They have no case the gap run can run.
 
+| Fix | Disposition |
+| --- | --- |
+| `easy: clear pending resolve entries on reset [202]` | Curl: `Reset()` rebuilds `Options` (the `--resolve` list is an option), and the DNS cache is the engine's, kept, as upstream's unit1607 expects; read |
+| `easy: preserve rate limits when duplicating handles [285]`, `easy: preserve Alt-Svc flags when duplicating handles [286]` | Curl: `Duplicate()` copies `Options`, which holds the speed limits and `AltSvcCtrl` (`ManagedEasyTransfer.Lifecycle.cs`); read |
+| `curl_easy_reset: deny while added to multi [401]` | BL-6817 |
+| `multi: return the error from curl_multi_socket_all [131]` | BL-6819 (Libcurl has no `curl_multi_socket_all`) |
+| `multi: undo the counters when curl_multi_add_handle fails [30]`, `multi: disconnect conn if available in add_handle [188]` | BL-6818 (probed: after a failed add `TransfersRunning` is 1, not 0) |
+| `multi: do not fail a completed connect because perform was called late [406]` | skipped: Curl's multi handle lets each transfer's own perform run on and never fails a connect at a late call (`IsSettled`, `ManagedMultiTransfer.MovingOn.cs`); the queued-transfer half, case 1924, is BL-6820 |
+| `multi_ev: return error when Curl_multi_pollset fails [354]` | skipped: C event-loop internals, Curl has no pollset |
+| `http: detach borrowed headers from mime part on error [264]`, `setopt: clear the headers from MIME when set [377]` | Curl: no borrowed pointer exists; `CurlMimePart.SetHeaders` copies the lines and `CURLOPT_HTTPHEADER` is a separate option, so neither can leave the other dangling; read |
+| `curl_mime_headers(): fix ownership handling [85dbcf59db]` | Curl: headers are always copied and `take_ownership` has no counterpart (`CurlMimePart.SetHeaders`); read |
+| `setopt: keep a paused transfer paused when the speed limit is changed [63]` | Curl: the pause is `pauseGate`, set only by `Pause()`; the speed-limit setters change `Options` alone (`ManagedEasyTransfer.Lifecycle.cs`); read |
+| `urlapi: return a blank user blank even with CURLU_URLENCODE [166]` | Curl: probed, `ManagedCurlUrlHandleTests.BlankUser.cs` (`https://@example.com` gives an empty user with and without `CURLU_URLENCODE`) |
+| `formdata: reject file parts without a file in formadd_check [266]` | Curl: `FormPost.Complete` answers `Incomplete` for a field with no value; read |
+| `formdata: reject NULL filename and buffer name options [129]` | BL-6821 (a NULL name after a name was set answers `OptionTwice`, not `Null`) |
+| `mime: limit reads to the declared part size [375]`, `mime: propagate file read errors [337]`, `mime: report premature EOF in part data [379]` | BL-6822 |
+| `mime: validate subparts before freeing the part's content [319]` | Curl: `ManagedMimePartBuilder.SetSubParts` and `CurlMimePart.SetSubParts` check first and free the old content only on success; read |
+| `mprintf: do not cap integer precision at the work buffer size [261]`, `mprintf: reject a '*' width followed by digits [259]` | BL-6816 (probed: `%.400d` gives 325 characters, not 400; `%*128d` throws `IndexOutOfRangeException`) |
+| `strequal: stop at the byte limit in curl_strnequal [396]` | Curl: probed, `CurlStringsTests.StrNEqualLimit.cs` (a limit of the text's length needs no terminator, a limit of 0 matches) |
+| `cw-out: pausing 0-len write [362]`, `cw-pause: only pass EOS with the last flushed piece [57]`, `cw-pause: return error from failed EOS write in flush [352]`, `writer: make pauses take effect immediately [307]` | skipped: C writer-chain buffering; Curl pauses through one `pauseGate` and has no writer chain, EOS flag or zero-length body write; read |
+| `headers: clear headerout when the header list is reset [237]` | Curl: `TransferHeaderStore.Clear` empties the anchors, so a header of an earlier transfer gives no next header (upstream case 1949); read |
+| `doh: inherit the CURLOPT_DNS_* options from the mother transfer [82]` | BL-6823 |
+| `share: connection pool shutdowns [28]`, `share: use curl_refcount and change checks [408]` | BL-6780 (case test1554) |
 ## Cases that fail now and are not on the ratchet
 
 Besides the cases named above, these changed or new cases fail with this build and were never on
