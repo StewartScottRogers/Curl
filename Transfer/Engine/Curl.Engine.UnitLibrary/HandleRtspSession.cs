@@ -49,6 +49,17 @@ internal sealed class HandleRtspSession
         };
     }
 
+    /// <summary>
+    /// Forgets the session ID the server gave and the one handed on before, as curl 8.24.0's <c>curl_easy_reset</c> frees
+    /// <c>data-&gt;state.session_id</c>, so a session ID set again after the reset is handed on even when it is the same text.
+    /// </summary>
+    internal void ForgetSessionId()
+    {
+        appliedSessionId = null;
+        appliedSessionIdSetCount = 0;
+        State.ForgetSessionId();
+    }
+
     private string? TakeChangedSessionId(EasyRtspOptions rtsp)
     {
         string? sessionId = rtsp.SessionId;

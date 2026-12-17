@@ -33,6 +33,11 @@ internal sealed partial class ManagedEasyTransfer
     /// </remarks>
     public void Reset()
     {
+        if (IsAddedToMulti)
+        {
+            return;
+        }
+
         headers.Clear();
         keptDigestChallenges = [];
         keptDigestStaysAvailable = false;
@@ -45,7 +50,11 @@ internal sealed partial class ManagedEasyTransfer
         ToolEvents = null;
         ToolProgress = null;
         ToolDispatch = null;
+        rtspSession.ForgetSessionId();
     }
+
+    /// <inheritdoc />
+    public bool IsAddedToMulti => shared.MultiOwners.ContainsKey(this);
 
     /// <summary>
     /// <c>curl_easy_pause</c>: records the directions to leave paused, and a transfer waiting on a callback's

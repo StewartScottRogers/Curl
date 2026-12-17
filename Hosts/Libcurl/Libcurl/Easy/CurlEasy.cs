@@ -204,12 +204,19 @@ public sealed partial class CurlEasy : IDisposable, IAsyncDisposable
 
     /// <summary>
     /// <c>curl_easy_reset</c>: every option back to its default, as a new handle has them. The engine
-    /// keeps the handle's live connections, DNS cache and session cache, as libcurl does.
+    /// keeps the handle's live connections, DNS cache and session cache, as libcurl does. It does nothing while the
+    /// handle is added to a multi handle, as curl 8.24.0 denies it.
     /// </summary>
     /// <exception cref="ObjectDisposedException">The handle has been cleaned up.</exception>
     public void Reset()
     {
-        LiveTransfer().Reset();
+        var live = LiveTransfer();
+        if (live.IsAddedToMulti)
+        {
+            return;
+        }
+
+        live.Reset();
         boundMime = null;
     }
 

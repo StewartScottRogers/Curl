@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Engine/Curl.Engine.UnitLibrary/ManagedEasyTransfer.Lifecycle.cs, Transfer/Engine/Curl.Engine.UnitLibrary/HandleRtspSession.cs, Hosts/Libcurl/Libcurl/Easy/CurlEasy.cs, Transfer/Engine/Curl.Engine.UnitTests/ManagedEasyTransferTests.ResetInMulti.cs, Hosts/Libcurl/Libcurl.UnitTests/Easy/CurlEasyResetInMultiTests.cs]
 requirement: none
 created: 2026-12-16
-completed:
+completed: 2026-12-16
 ---
 # BL-6825 — Fix curl_easy_reset so it does nothing while the handle is in a multi handle and forgets a learned RTSP Session ID, as curl 8.24.0
 
@@ -27,10 +27,10 @@ The CLI half of 283 was probed by BL-6788 (three RTSP URLs in one command send t
 
 ## Acceptance criteria
 
-- [ ] A test in `Curl.Engine.UnitTests` (`ManagedEasyTransferTests.ResetInMulti.cs`) shows `Reset()` on a transfer added to a multi handle leaves its options as they were, and after `Remove` a `Reset()` restores the defaults.
-- [ ] A test in `Libcurl.UnitTests` (`CurlEasyResetInMultiTests.cs`) shows `CurlEasy.Reset()` while the handle is added to a `CurlMulti` keeps its bound MIME post.
-- [ ] A test in `Curl.Engine.UnitTests` shows that after a perform learned a Session ID from an RTSP reply, `Reset()` makes the next RTSP request send no `Session:` header.
-- [ ] `powershell -NoProfile -File Measure-CodeQuality.ps1` on the changed libraries reports no member outside the four gates, `dotnet build` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] A test in `Curl.Engine.UnitTests` (`ManagedEasyTransferTests.ResetInMulti.cs`) shows `Reset()` on a transfer added to a multi handle leaves its options as they were, and after `Remove` a `Reset()` restores the defaults.
+- [x] A test in `Libcurl.UnitTests` (`CurlEasyResetInMultiTests.cs`) shows `CurlEasy.Reset()` while the handle is added to a `CurlMulti` keeps its bound MIME post.
+- [x] A test in `Curl.Engine.UnitTests` shows that after a perform learned a Session ID from an RTSP reply, `Reset()` makes the next RTSP request send no `Session:` header.
+- [x] `powershell -NoProfile -File Measure-CodeQuality.ps1` on the changed libraries reports no member outside the four gates, `dotnet build` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
 
@@ -40,3 +40,5 @@ The `IEasyTransfer.Reset()` contract returns void; the task may change it to say
 
 - 2026-12-16: Created.
 - 2026-12-16: Backlog -> Doing. Criteria at claim: 5cf53d8b 0c316d6a 4e67b912 b65a25f1.
+- 2026-12-16: Implemented. IEasyTransfer gained a default IsAddedToMulti (touched Curl.Api.UnitLibrary, StoreBoundEasyTransfer and their test fakes); HandleRtspSession.ForgetSessionId clears the learned id. Quality measured from Libcurl.UnitTests, Curl.Api.UnitTests and Curl.Engine.UnitTests only: 0 failing members.
+- 2026-12-16: Doing -> Done. curl_easy_reset does nothing while the handle is in a multi handle and forgets the RTSP Session ID, as curl 8.24.0
