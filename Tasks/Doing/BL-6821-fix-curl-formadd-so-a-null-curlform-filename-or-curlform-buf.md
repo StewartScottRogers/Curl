@@ -32,3 +32,4 @@ A very small task; it may be done together with another edit of `FormAddCall.cs`
 ## Log
 
 - 2026-12-16: Created.
+- 2026-12-16: Backlog -> Doing. Criteria at claim: 1706580b b65a25f1.
