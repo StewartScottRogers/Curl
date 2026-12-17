@@ -38,3 +38,4 @@ This is ADR-1641 step 3 (curl 8.24.0), filed by BL-6748. These five cases change
 ## Log
 
 - 2026-12-16: Created.
+- 2026-12-16: Backlog -> Doing. Criteria at claim: b55aff02 16423fe2 095c3e65 b1ad44ec.
