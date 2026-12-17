@@ -45,3 +45,4 @@ In Curl.Original.Protocol.Http.UnitLibrary, make HttpResponseHeadBuilder.KeepLoc
 ## Log
 
 - 2026-12-16: Created.
+- 2026-12-16: Backlog -> Doing. Criteria at claim: 082550bf 1fd5de8c 28346828.
