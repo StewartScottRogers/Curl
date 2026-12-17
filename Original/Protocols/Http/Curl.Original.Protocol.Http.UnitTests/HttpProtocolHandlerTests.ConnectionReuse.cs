@@ -196,7 +196,7 @@ public sealed partial class HttpProtocolHandlerTests
             string[] expectedInfo =
             [
                 UsingHttp1, RequestSent, AssumeClose, Http10KeepAlive, "Connection #0 to host 127.0.0.1:18977 left intact",
-                "Connection 0 seems to be dead", "shutting down connection #0",
+                "Connection 0 seems to be dead, terminating", "shutting down connection #0",
                 UsingHttp1, RequestSent, AssumeClose, Http10KeepAlive, "Connection #1 to host 127.0.0.1:18977 left intact",
             ];
             WriteExpectedLines("info lines", expectedInfo, events.Info);

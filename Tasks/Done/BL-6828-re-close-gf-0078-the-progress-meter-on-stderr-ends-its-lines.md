@@ -8,7 +8,7 @@ depends-on: []
 touches: [Curl.Console, Curl.Console.UnitTests]
 requirement: none
 created: 2026-12-16
-completed:
+completed: 2026-12-16
 ---
 # BL-6828 — Re-close GF-0078: The progress meter on stderr ends its lines differently from the reference curl (an extra restarted line for a second URL, a final line feed after -T .)
 
@@ -38,14 +38,19 @@ In Curl.Console (ProgressMeterLines and the meter's line endings), match the ref
 
 ## Acceptance criteria
 
-- [ ] `behaviour:test675`: Curl answers what curl 8.24.0 answers, `reference curl exits 0; stdout 136 bytes: HTTP/1.1 200 OK swsclose\x0D\x0ADate: Thu, 09 Nov 2010 14:49:00 GMT\x0D\x0AContent-Type: text/html\x0D\x0AContent-Length: 26\x0D\x0A\x0D\x0Athe content would go here\x0A`, so the item measures `match`.
-- [ ] `behaviour:test1498`: Curl answers what curl 8.24.0 answers, `upstream test1498 passes`, so the item measures `match`.
-- [ ] `dotnet build -warnaserror` is clean and the fast tests (`dotnet test --filter "TestCategory!=Integration"`) are green.
-- [ ] When an option is added or changed, `curl --ai-help` is kept right (CLAUDE.md).
+- [x] `behaviour:test675`: Curl answers what curl 8.24.0 answers, `reference curl exits 0; stdout 136 bytes: HTTP/1.1 200 OK swsclose\x0D\x0ADate: Thu, 09 Nov 2010 14:49:00 GMT\x0D\x0AContent-Type: text/html\x0D\x0AContent-Length: 26\x0D\x0A\x0D\x0Athe content would go here\x0A`, so the item measures `match`.
+- [x] `behaviour:test1498`: Curl answers what curl 8.24.0 answers, `upstream test1498 passes`, so the item measures `match`.
+- [x] `dotnet build -warnaserror` is clean and the fast tests (`dotnet test --filter "TestCategory!=Integration"`) are green.
+- [x] When an option is added or changed, `curl --ai-help` is kept right (CLAUDE.md).
 
 ## Notes
 
+- test1498: a measurement artefact in this run. The run 2026-12-16_1923 already measured it `match` (behaviour.json); the gap was GF-0078's older entry, and BL-2170's fix (a `-T .` upload's meter ends with no newline) still holds. No change.
+- test675: a real difference, found by measuring. Reference 8.24.0 (Git for Windows ucrt64, a Debug-enabled build, its warning goes on stdout/-V only) with `Record-CurlExchange.ps1 -Connections 2`, 45 ms apart: 5 of 6 meter runs have no restarted line (944 bytes); 1 (the cold first run) has it (1102) because the FIN lost the race and curl took `Connection died, retrying a fresh connect`. `-v`: 2 of 3 runs `Connection 0 seems to be dead, terminating` + `shutting down connection #0` with no `Reusing`. Curl produced the extra line 6 of 6, because its pool (ADR-0467 amendment, from 8.22.0) did not ask an idle connection used under a second ago. 8.24.0's `Curl_cpool_conn_seems_healthy` asks every idle connection. Fix in `PoolingConnector.IsFoundDead`: ask every idle connection, report `Connection N seems to be dead, terminating` (8.24.0's text, `, terminating` is new) and `shutting down connection #N`; `LivenessCheckIdleTime` removed. ADR-1650 (replaces ADR-0467's one-second rule). After the fix Curl's meter is 944 bytes, as the reference's usual answer; one in four runs drew an extra `0` line without a line feed, from the 1 second meter tick on a loaded host (runs took 2-5 s).
+- Not an artefact, but out of `touches`: the fix is in `Curl.Networking.UnitLibrary` (`Transfer/Networking`), tested in `PoolingConnectorTests` and `HttpProtocolHandlerTests.ConnectionReuse`. The reference itself races, so a later measure of test675 can still differ run to run when the reference loses the race.
+- Gates: Curl.Networking.UnitTests 5849 passed, Curl.Original.Protocol.Http.UnitTests 3218 passed, Curl.Conformance.UnitTests 4502 passed. Measure-CodeQuality (-Library Curl.Networking.UnitLibrary, measured from Curl.Networking.UnitTests only): 0 failing members among PoolingConnector's; the 7 failing are other files' members that other projects' tests cover (KerberosKdcProxyHttpsTransport ctor, DohDnsResolver, PooledConnection, QuicDialer, ConnectionCache, TcpConnector, TerminalPemPassPhrasePrompt). No option changed, so `--ai-help` is unchanged.
 ## Log
 
 - 2026-12-16: Created.
 - 2026-12-16: Backlog -> Doing. Criteria at claim: 5f9836be f244cc06 1fd5de8c 28346828.
+- 2026-12-16: Doing -> Done. test675's idle-connection check now matches curl 8.24.0 (ADR-1650); test1498 already matched
