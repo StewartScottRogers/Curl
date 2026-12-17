@@ -40,3 +40,4 @@ The existing lib557 port (`CurlPrintfTests.Lib557.cs`) pins none of these.
 ## Log
 
 - 2026-12-16: Created.
+- 2026-12-16: Backlog -> Doing. Criteria at claim: 325f98a7 7dc5ae4c b8da7adc b65a25f1.
