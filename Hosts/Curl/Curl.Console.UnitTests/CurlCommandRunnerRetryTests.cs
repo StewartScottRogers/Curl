@@ -580,6 +580,34 @@ public sealed class CurlCommandRunnerRetryTests
     }
 
     [TestMethod]
+    public async Task RunAsync_RetriedResumeUnderCompressed_SendsNoRangeAndStartsAgain()
+    {
+        // curl 8.24.0 is_outfile_auto_resumable needs !config->encoding (BL-6796).
+        ScriptedConnector server = ShortOkThen(AcceptsRanges, FullOk);
+
+        int exitCode = await RunAsync(server, writesProgressMeter: false, ResumingRetryArguments("-v", "-C", "-", "--compressed"));
+
+        Diagnostics.Assert("exit code", 0, exitCode);
+        Diagnostics.Assert("second request has Range", false, SecondRequest(server).Contains("Range:", StringComparison.Ordinal));
+        Diagnostics.Diff("out.txt content", "0123456789", OutputFileText);
+        Assert.AreEqual(0, exitCode);
+        Assert.IsFalse(SecondRequest(server).Contains("Range:", StringComparison.Ordinal));
+        Assert.AreEqual("0123456789", OutputFileText);
+    }
+
+    [TestMethod]
+    public async Task RunAsync_RetriedResumeAfterRangesAccepted_KeepsTheBytesAndResumesAfterThem_WithoutCompressedBesideIt()
+    {
+        ScriptedConnector server = ShortOkThen(AcceptsRanges, PartialRest);
+
+        int exitCode = await RunAsync(server, writesProgressMeter: false, ResumingRetryArguments("-C", "-"));
+
+        Assert.AreEqual(0, exitCode);
+        StringAssert.Contains(SecondRequest(server), "\r\nRange: bytes=5-\r\n");
+        Assert.AreEqual("hello56789", OutputFileText);
+    }
+
+    [TestMethod]
     public async Task RunAsync_RetriedResumeOfAnAttemptThatFailedToWrite_KeepsNothing()
     {
         HelloWritingHandler handler = new(

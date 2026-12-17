@@ -310,8 +310,9 @@ internal sealed partial class CurlCommandRunner
             : 0;
 
     /// <summary>
-    /// Tells whether curl 8.21.0's <c>is_outfile_auto_resumable</c> lets a retried attempt resume:
-    /// <c>-C -</c> without <c>-X</c>, and an attempt that did not fail with exit 23 or 33.
+    /// Tells whether curl 8.24.0's <c>is_outfile_auto_resumable</c> lets a retried attempt resume:
+    /// <c>-C -</c> without <c>-X</c> and without <c>--compressed</c> (bytes of an encoded body
+    /// cannot be resumed, BL-6796), and an attempt that did not fail with exit 23 or 33.
     /// </summary>
     /// <param name="options">The accepted command line.</param>
     /// <param name="attempt">The retried attempt's result.</param>
@@ -319,6 +320,7 @@ internal sealed partial class CurlCommandRunner
     private static bool IsAutoResumable(CommandLineOptions options, TransferResult attempt) =>
         options.ResumeFromOutputSize
         && options.RequestMethod is null
+        && !options.Compressed
         && attempt.ExitCode != CurlExitCode.WriteError
         && attempt.ExitCode != CurlExitCode.RangeError;
 
