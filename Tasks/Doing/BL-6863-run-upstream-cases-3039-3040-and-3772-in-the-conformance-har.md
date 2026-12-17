@@ -1,5 +1,5 @@
 ---
-id: BL-6862
+id: BL-6863
 title: Run upstream cases 3039, 3040 and 3772 in the conformance harness: the progress-line strip rule and the test3772.pl command
 priority: Normal
 assignee: Claude
@@ -10,7 +10,7 @@ requirement: none
 created: 2026-12-17
 completed:
 ---
-# BL-6862 — Run upstream cases 3039, 3040 and 3772 in the conformance harness: the progress-line strip rule and the test3772.pl command
+# BL-6863 — Run upstream cases 3039, 3040 and 3772 in the conformance harness: the progress-line strip rule and the test3772.pl command
 
 ## Goal
 
@@ -23,7 +23,7 @@ Curl 8.24.0 cases. The harness carries out Perl strip lines as IUpstreamPerlLine
 ## Acceptance criteria
 
 - [ ] A strip line of the form `---
-id: BL-6862
+id: BL-6863
 title: Run upstream cases 3039, 3040 and 3772 in the conformance harness: the progress-line strip rule and the test3772.pl command
 priority: Normal
 assignee: Claude
@@ -34,7 +34,7 @@ requirement: none
 created: 2026-12-17
 completed:
 ---
-# BL-6862 — Run upstream cases 3039, 3040 and 3772 in the conformance harness: the progress-line strip rule and the test3772.pl command
+# BL-6863 — Run upstream cases 3039, 3040 and 3772 in the conformance harness: the progress-line strip rule and the test3772.pl command
 
 ## Goal
 
