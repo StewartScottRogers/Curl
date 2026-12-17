@@ -8,7 +8,7 @@ depends-on: []
 touches: [Curl.Console, Curl.Console.UnitTests]
 requirement: none
 created: 2026-12-16
-completed:
+completed: 2026-12-16
 ---
 # BL-6850 — Close GF-0151: --fail with a Retry-After past --retry-max-time prints the warning before the exit 22 error, not after it
 
@@ -36,13 +36,16 @@ In Curl.Console, print Running.AbandonedRetryWarning after the transfer's 'curl:
 
 ## Acceptance criteria
 
-- [ ] `behaviour:test5031`: Curl answers what curl 8.24.0 answers, `reference curl exits 22; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `dotnet build -warnaserror` is clean and the fast tests (`dotnet test --filter "TestCategory!=Integration"`) are green.
-- [ ] When an option is added or changed, `curl --ai-help` is kept right (CLAUDE.md).
+- [x] `behaviour:test5031`: Curl answers what curl 8.24.0 answers, `reference curl exits 22; stdout 0 bytes: `, so the item measures `match`.
+- [x] `dotnet build -warnaserror` is clean and the fast tests (`dotnet test --filter "TestCategory!=Integration"`) are green.
+- [x] When an option is added or changed, `curl --ai-help` is kept right (CLAUDE.md).
 
 ## Notes
+
+The abandoned-Retry-After warning moved from WriteProgressAndAbandonedRetryWarningAsync to ReportAsync, after the failure line; test5031 was already in the ratchet (in-process). Unit test added. Not re-measured against the real binary.
 
 ## Log
 
 - 2026-12-16: Created.
 - 2026-12-16: Backlog -> Doing. Criteria at claim: b172b746 1fd5de8c 28346828.
+- 2026-12-16: Doing -> Done. warning prints after the curl: (22) failure line as curl 8.24.0

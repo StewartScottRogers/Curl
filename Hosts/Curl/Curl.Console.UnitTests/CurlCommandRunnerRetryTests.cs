@@ -175,6 +175,29 @@ public sealed class CurlCommandRunnerRetryTests
     }
 
     /// <summary>
+    /// Upstream test5031: with <c>--fail</c>, the <c>Retry-After</c> warning follows the
+    /// <c>curl: (22)</c> line, as curl 8.24.0 prints the error before it reaches the retry check
+    /// (BL-6850, GF-0151).
+    /// </summary>
+    [TestMethod]
+    public async Task RunAsync_FailWithRetryAfterLongerThanRetryMaxTime_WarnsAfterTheFailureLine()
+    {
+        const string busy = "HTTP/1.1 503 BAD\r\nContent-Length: 0\r\nRetry-After: 200\r\n\r\n";
+        string expectedError =
+            "curl: (22) The requested URL returned error: 503" + NewLine
+            + "Warning: The Retry-After: time would make this command line exceed the maximum " + NewLine
+            + "Warning: allowed time for retries." + NewLine;
+
+        int exitCode = await RunAsync([busy], writesProgressMeter: false, "--retry", "2", "--retry-max-time", "10", "--fail", Url);
+
+        Diagnostics.Assert("exit code", 22, exitCode);
+        Diagnostics.Diff("stderr", Lf(expectedError), Lf(StandardErrorText));
+        Assert.AreEqual(22, exitCode);
+        Assert.AreEqual(expectedError, StandardErrorText);
+        Assert.AreEqual(string.Empty, StandardOutputText);
+    }
+
+    /// <summary>
     /// Upstream test1634 as runtests runs it, into an <c>--output</c> file: the <c>429</c>'s
     /// attempt wrote only <c>-i</c> header lines, so curl 8.21.0 left them in the file rather than
     /// cutting it back, and the file holds both heads and <c>hey</c> (measured with
