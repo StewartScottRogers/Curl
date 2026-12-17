@@ -68,13 +68,13 @@ public sealed class ParallelProgressMeterTests
     [TestMethod]
     public void DrawFinal_ResumedRetriesKeepingBytes_CountsTheWholeFileOnce()
     {
-        Diagnostics.Arrange("transfer", "26 bytes of which 5 and then 6 were kept by two retried attempts, the last attempt receiving 15 (upstream case 3040)");
+        Diagnostics.Arrange("transfer", "26 bytes of which 5 and then 6 were kept by two retried attempts, the last attempt receiving 15 (upstream case 3040); each attempt reports only what its own response still has to send (26, 21 and 15 bytes)");
         using ParallelProgressMeter meter = NewMeter();
         ParallelTransferProgress transfer = meter.AddTransfer();
         transfer.MarkLive();
         transfer.ReportDownloaded(5, 26);
         transfer.ResetForRetry(5);
-        transfer.ReportDownloaded(6, 26);
+        transfer.ReportDownloaded(6, 21);
         transfer.ResetForRetry(6);
         transfer.ReportDownloaded(15, 15);
         transfer.End();
@@ -87,6 +87,26 @@ public sealed class ParallelProgressMeterTests
         Assert.AreEqual(26L, transfer.Downloaded);
         Assert.AreEqual(11L, transfer.RetainedDownloaded);
         StringAssert.StartsWith(finalLine, "100 --     26     0     1     0");
+    }
+
+    [TestMethod]
+    public void ReportDownloaded_AfterKeptBytes_AddsThemToAKnownTotalOnly()
+    {
+        Diagnostics.Arrange("transfer", "11 bytes kept by earlier attempts, then an attempt whose response still has 15 bytes to send (upstream case 3040)");
+        using ParallelProgressMeter meter = NewMeter();
+        ParallelTransferProgress transfer = meter.AddTransfer();
+        transfer.ResetForRetry(11);
+
+        transfer.ReportDownloaded(4, 15);
+        long knownTotal = transfer.DownloadTotal;
+        transfer.ReportDownloaded(4, 0);
+        long zeroTotal = transfer.DownloadTotal;
+        transfer.ReportDownloaded(4, null);
+
+        Diagnostics.Act("totals", $"{knownTotal} {zeroTotal} {transfer.DownloadTotal}");
+        Assert.AreEqual(26L, knownTotal);
+        Assert.AreEqual(0L, zeroTotal);
+        Assert.AreEqual(0L, transfer.DownloadTotal);
     }
 
     [TestMethod]

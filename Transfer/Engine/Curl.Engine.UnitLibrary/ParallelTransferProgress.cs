@@ -110,12 +110,13 @@ internal sealed class ParallelTransferProgress(ParallelProgressMeter meter, obje
     }
 
     /// <inheritdoc />
+    /// <remarks>A size the handler knows counts the bytes kept from earlier attempts too, as curls <c>xferinfo_cb</c> adds <c>dlretry</c> to <c>dltotal</c>.</remarks>
     public void ReportDownloaded(long bytesSoFar, long? expectedTotal)
     {
         lock (figuresLock)
         {
             attemptDownloaded = bytesSoFar;
-            DownloadTotal = expectedTotal ?? 0;
+            DownloadTotal = expectedTotal is > 0 ? expectedTotal.Value + RetainedDownloaded : 0;
         }
 
         meter.DrawIfDue();
