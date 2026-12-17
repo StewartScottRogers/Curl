@@ -6292,6 +6292,35 @@ Bring these items to Curl when the target moves to 8.24.0.
 
 ## Notes
 
+Triage 2026-12-17 of run 2026-12-16_1923 (candidate 92cff7a031; behaviour gaps: windows 17, linux 18, macos 18; unmeasured 10/11/11). Every non-match case, the task that covers it, and what is left. This task closes only on a re-measure of every item; nothing below needs a new product task except BL-6861.
+
+Gap cases, all three platforms unless marked:
+- test1696, test1698 (windows, linux, macos; time_pretransfer/posttransfer/starttransfer non-zero after a failed connect or TLS timeout) -> BL-6841 (Done). Its hand-probed TLS timeout text difference ("Connection timeout after N ms" vs "Connection timed out after N milliseconds") is no case's item -> BL-6861 (new).
+- test1701 (all; kept connection reused with stray bytes waiting) -> BL-6840 (Done).
+- test675 (windows only in the item list; all in the cross-check; extra all-zero progress line, the race the run measured 8 of 8 vs 1 of 8) -> same PoolingConnector.IsFoundDead cause as test1701, fixed by BL-6840 (Done); also named by BL-6835 (Doing). Only a re-measure shows it; no new task.
+- test1816 (all; Location in a 103 head) -> BL-6839 (Done), BL-6857 (Done, WebSocket upgrade reply).
+- test4271, test4272, test4273 (all; incomplete brotli/gzip/deflate/zstd stream exits 0 not 61) -> BL-6838 (Done).
+- test315 (linux, macos; stderr of the incomplete brotli stream, "Brotli stream ended before completion") -> same cause as test4271, BL-6838 (Done) added the text. No new task; the re-measure proves it.
+- test3059 (all; -z -date with an equal time) -> BL-6843 (Done).
+- test3240 (all; --tls-max default after a minimum TLS version) -> BL-6844 (Done).
+- test694 (all; SCP upload with CRLF) -> BL-6845 (Done).
+- test2622 (all; RTSP ANNOUNCE with a body and CURLOPT_CRLF) -> BL-6846 (Done).
+- test1695 (all; Telnet never calls the read callback, timeout) -> BL-6847 (Done).
+- test1548 (all; Telnet -m on standard input with no known end) -> BL-6848 (Done), BL-6859 (Done).
+- test2111 (all; response header line starting with a carriage return) -> BL-6849 (Done).
+- test5031 (all; --fail with Retry-After past --retry-max-time) -> BL-6850 (Done).
+- test2952 (linux, macos; IDNA host mapping to a character a host cannot hold) -> BL-6856 (Done), BL-6860 (Done, CI follow-up).
+- test1697 (all; elapsed times compared by the cross-check, "not a Curl defect") -> BL-6842 (Backlog, Gap cross-check, a gap-branch change; no product task).
+
+Not product defects, no product task (harness limits, reference-build artefacts):
+- Unmeasured, harness-unsupported: test1923, test1925, test1990, test2120, test2313 (libtest programs not ported); test1792, test3041, test3042 (the harness does not interpret the <verify><postcheck> line); test3039, test3040 (the progress meter Perl strip rule not run); test3772 (linux, macos; a Perl command not run). Gap/ tooling work, not Curl behaviour; the office's analyst names them as the extensions that would measure most.
+- Excluded, not a gap: 286 on windows (debug-build-only 155, platform:unix 28, libcurl-api 26, disabled-upstream 17, and the reference-lacks and needs-curl-without reasons).
+- reference-diverges 2 (test590, test1817): reference build artefacts.
+- test82 (removed from curl 8.24.0, still listed by an earlier finding) -> BL-6852.
+- Windows cross-check "differs" cases listed under GF-0115 (BL-6835) and GF-0152 (linux, BL-6851): their remaining items are the cases above.
+
+Next step: a re-run of the gap analysis on the current work/dark-factory head. Expect GF-0136 to close on windows when test1697 stops being compared (BL-6842).
+
 ## Log
 
 - 2026-12-16: Created.
