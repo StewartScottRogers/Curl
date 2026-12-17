@@ -6,7 +6,7 @@ platform: windows
 key: options:newest
 severity: Medium
 status: open
-scope: newest
+scope: target
 introduced-in: 8.24.0
 opened: 2026-12-15_0237
 closed:
