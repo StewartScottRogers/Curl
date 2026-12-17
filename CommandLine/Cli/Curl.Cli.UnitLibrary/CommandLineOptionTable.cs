@@ -1287,8 +1287,8 @@ public static partial class CommandLineOptionTable
     /// any value but <c>default</c>, <c>1.0</c>, <c>1.1</c>, <c>1.2</c> and <c>1.3</c>, matched exactly and
     /// case-sensitively as curl 8.21.0 does (<c>1.4</c>, <c>abc</c>, <c>DEFAULT</c>, <c>1</c>, <c>1.2 </c> and an
     /// empty value are refused; measured 2026-09-28). A ceiling below the minimum already read is refused with
-    /// <see cref="CommandLineRefusal.MaximumTlsVersionBelowMinimum"/>, and so is <c>default</c> after any minimum,
-    /// as curl 8.21.0 counts <c>default</c> as lower than every version there (BL-502 Notes).
+    /// <see cref="CommandLineRefusal.MaximumTlsVersionBelowMinimum"/>. <c>default</c> sets no ceiling, so it is never
+    /// below a minimum: curl 8.24.0 compares only a ceiling that is set (BL-6844; curl 8.21.0 refused it).
     /// </summary>
     private static CommandLineRefusal? SetMaximumTlsVersion(CommandLineOptions options, string value, string spelledOption, Func<string, bool> pathExists, IDataFileReader dataFileReader)
     {
@@ -1297,7 +1297,7 @@ public static partial class CommandLineOptionTable
             return CommandLineRefusal.BadlyUsedHere(spelledOption);
         }
 
-        if (options.MinimumTlsVersion is { } minimum && (maximum ?? SslProtocols.None) < minimum)
+        if (options.MinimumTlsVersion is { } minimum && maximum is { } ceiling && ceiling < minimum)
         {
             return CommandLineRefusal.MaximumTlsVersionBelowMinimum(spelledOption, options.ErrorsHidden);
         }

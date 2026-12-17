@@ -619,15 +619,14 @@ public sealed class CommandLineRefusal
             "is badly used here");
 
     /// <summary>
-    /// Refuses a <c>--tls-max</c> read after a minimum TLS version above it, or given as <c>default</c> after
-    /// any minimum: <c>curl: --tls-max set lower than minimum accepted version</c> (hidden when
+    /// Refuses a <c>--tls-max</c> read after a minimum TLS version above it: <c>curl: --tls-max set lower than minimum accepted version</c> (hidden when
     /// <paramref name="errorsHidden"/>), <c>curl: option &lt;spelled&gt;: is badly used here</c> and the
     /// try-help line.
     /// </summary>
     /// <remarks>
     /// Measured with the local curl 8.21.0 (Schannel) on 2026-09-28 and curl 8.18.0 (OpenSSL) the same day
-    /// (BL-502 Notes): <c>--tlsv1.3 --tls-max 1.2</c>, <c>--tlsv1.1 --tls-max 1.0</c>, and <c>--tls-max default</c>
-    /// after any of <c>-1</c>, <c>--tlsv1.0</c> or <c>--tlsv1.2</c>, exit 2 with these lines; <c>-s</c> drops the
+    /// (BL-502 Notes): <c>--tlsv1.3 --tls-max 1.2</c>, <c>--tlsv1.1 --tls-max 1.0</c>
+    /// exit 2 with these lines (curl 8.21.0 also refused <c>--tls-max default</c> after a minimum; curl 8.24.0 accepts it, BL-6844); <c>-s</c> drops the
     /// first and <c>-sS</c> keeps it.
     /// </remarks>
     /// <param name="spelledOption">The whole argument as typed.</param>

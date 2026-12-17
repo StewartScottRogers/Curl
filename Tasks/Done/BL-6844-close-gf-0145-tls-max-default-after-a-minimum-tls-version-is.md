@@ -8,7 +8,7 @@ depends-on: []
 touches: [Curl.Cli.UnitLibrary, Curl.Cli.UnitTests]
 requirement: none
 created: 2026-12-16
-completed:
+completed: 2026-12-16
 ---
 # BL-6844 — Close GF-0145: --tls-max default after a minimum TLS version is refused with exit 2
 
@@ -36,13 +36,16 @@ In Curl.Cli.UnitLibrary, change CommandLineOptionTable.SetMaximumTlsVersion to c
 
 ## Acceptance criteria
 
-- [ ] `behaviour:test3240`: Curl answers what curl 8.24.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `dotnet build -warnaserror` is clean and the fast tests (`dotnet test --filter "TestCategory!=Integration"`) are green.
-- [ ] When an option is added or changed, `curl --ai-help` is kept right (CLAUDE.md).
+- [x] `behaviour:test3240`: Curl answers what curl 8.24.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `dotnet build -warnaserror` is clean and the fast tests (`dotnet test --filter "TestCategory!=Integration"`) are green.
+- [x] When an option is added or changed, `curl --ai-help` is kept right (CLAUDE.md).
 
 ## Notes
+
+SetMaximumTlsVersion compares the ceiling with the minimum only when it is set (not default), as curl 8.24.0; test3240 added to the ratchet; ADR-0138 row amended; tests moved from refused to accepted. Cli tests, Conformance tests green; Measure-CodeQuality Curl.Cli.UnitLibrary 0 failing. --ai-help text does not mention the refusal.
 
 ## Log
 
 - 2026-12-16: Created.
 - 2026-12-16: Backlog -> Doing. Criteria at claim: db369f7d 1fd5de8c 28346828.
+- 2026-12-16: Doing -> Done. Closed
