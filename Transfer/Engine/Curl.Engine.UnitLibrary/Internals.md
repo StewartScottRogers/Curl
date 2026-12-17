@@ -197,7 +197,7 @@ are in `Curl.Engine.UnitTests`; the setup tests use their own `ReadRecordingFile
 
 ## The TLS option group (BL-2324)
 
-`TlsClientOptionsMapping` (`Of`, `ProxyOf`, `DohOf`), `TlsBuildInformation`, `CreateTransports`, `CreateDnsResolver`, `CreateDohConnector`, `CreatePoolingConnector` and `OptionGroupConnectionSettings.Of` read TLS settings from `EasyTlsOptions`, which `Curl.Console` builds with `EasyOptionsFromCommandLine.TlsOf`; `--no-alpn` and `--ssl-sessions` still come from `CommandLineOptions` (ADR-0530).
+`TlsClientOptionsMapping` (`Of`, `ProxyOf`, `DohOf`), `TlsBuildInformation`, `CreateTransports`, `CreateDnsResolver`, `CreateDohConnector`, `CreatePoolingConnector` and `OptionGroupConnectionSettings.Of` read TLS settings from `EasyTlsOptions`, which `Curl.Console` builds with `EasyOptionsFromCommandLine.TlsOf`; `--no-alpn` and `--ssl-sessions` still come from `CommandLineOptions` (ADR-0530). `CreateDnsResolver` makes the DoH connector resolve the DoH server's own name through `DohServerNameResolverOf`: a `DnsServerResolver` over `--dns-servers`, `--dns-interface`, `--dns-ipv4-addr` and `--dns-ipv6-addr` when any is given (curl 8.24.0's DoH sub-transfer copies them, never `-4`/`-6`, BL-6823), else the system resolver.
 
 ## The form body (BL-2344)
 
