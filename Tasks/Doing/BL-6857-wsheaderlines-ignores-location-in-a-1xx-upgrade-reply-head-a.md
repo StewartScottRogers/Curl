@@ -32,3 +32,4 @@ WsHeaderLines.CheckLocation ignores a Location line in a head whose status is be
 ## Log
 
 - 2026-12-16: Created.
+- 2026-12-17: Backlog -> Doing. Criteria at claim: 4e263480 c165f762 7ac22caa.
