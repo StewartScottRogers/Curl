@@ -33,3 +33,4 @@ Decide in an ADR whether the deprecated `curl_multi_socket` is added beside it; 
 ## Log
 
 - 2026-12-16: Created.
+- 2026-12-16: Backlog -> Doing. Criteria at claim: ba5a53df 92f355d6 b65a25f1.
