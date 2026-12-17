@@ -45,3 +45,4 @@ Two changes are needed. First, in Curl.Original.Protocol.Rtsp.UnitLibrary, fail 
 ## Log
 
 - 2026-12-16: Created.
+- 2026-12-16: Backlog -> Doing. Criteria at claim: e84eaa08 1fd5de8c 28346828.
