@@ -9,7 +9,7 @@ touches: [Gap/Baselines/target.json, Gap/Findings, Gap/README.md, Gap/Tools/Meas
 lane: no
 requirement: none
 created: 2026-12-16
-completed:
+completed: 2026-12-17
 ---
 # BL-6749 — Move the gap office's target to curl 8.24.0 and file the tasks of the 8.24.0 findings
 
@@ -62,3 +62,4 @@ Steps:
 
 - 2026-12-16: Created.
 - 2026-12-16: Backlog -> Doing. Criteria at claim: 722783cc 4515c10f 2d97178a.
+- 2026-12-17: Doing -> Done. Gap office targets 8.24.0; 3-platform scorecard 044bdcb228; PR #498 merged (6614f0019b); every open target finding has a Close task.
