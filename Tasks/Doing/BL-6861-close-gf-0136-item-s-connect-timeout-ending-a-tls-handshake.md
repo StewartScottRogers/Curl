@@ -34,3 +34,4 @@ When --connect-timeout ends a TLS handshake (the connection is open, the handsha
 ## Log
 
 - 2026-12-17: Created.
+- 2026-12-17: Backlog -> Doing. Criteria at claim: 0b6a5e79 1585c41e 24592c28.
