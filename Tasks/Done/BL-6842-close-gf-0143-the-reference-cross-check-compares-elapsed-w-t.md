@@ -8,7 +8,7 @@ depends-on: []
 touches: [Curl.Conformance.UnitLibrary, Curl.Conformance.UnitTests]
 requirement: none
 created: 2026-12-16
-completed:
+completed: 2026-12-17
 ---
 # BL-6842 — Close GF-0143: The reference cross-check compares elapsed -w times byte for byte, so a case printing them can never match
 
@@ -36,9 +36,9 @@ No Curl product change is needed: Curl already sets the three timers after a suc
 
 ## Acceptance criteria
 
-- [ ] `behaviour:test1697`: Curl answers what curl 8.24.0 answers, `reference curl exits 0; stdout 45 bytes: pre=0.001217\x0D\x0Apost=0.001217\x0D\x0Astart=0.005254\x0D\x0A`, so the item measures `match`.
-- [ ] `dotnet build -warnaserror` is clean and the fast tests (`dotnet test --filter "TestCategory!=Integration"`) are green.
-- [ ] When an option is added or changed, `curl --ai-help` is kept right (CLAUDE.md).
+- [x] `behaviour:test1697`: Curl answers what curl 8.24.0 answers, `reference curl exits 0; stdout 45 bytes: pre=0.001217\x0D\x0Apost=0.001217\x0D\x0Astart=0.005254\x0D\x0A`, so the item measures `match`.
+- [x] `dotnet build -warnaserror` is clean and the fast tests (`dotnet test --filter "TestCategory!=Integration"`) are green.
+- [x] When an option is added or changed, `curl --ai-help` is kept right (CLAUDE.md).
 
 ## Notes
 
@@ -48,3 +48,4 @@ No Curl product change is needed: Curl already sets the three timers after a suc
 
 - 2026-12-16: Created.
 - 2026-12-17: Backlog -> Doing. Criteria at claim: 847ce9b5 1fd5de8c 28346828.
+- 2026-12-17: Doing -> Done. GF-0143 closed by gap run 2026-12-17_1320

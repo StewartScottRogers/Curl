@@ -31,9 +31,15 @@ namespace Curl.Engine;
 /// <param name="suppliesSockets">
 /// Whether the open-socket callback's socket is an operating system socket handed to the dialer; <see langword="false" />
 /// when the engine dials through an <see cref="EngineDialing" /> (the conformance harness's in-memory servers), whose
-/// libtests return socket numbers no operating system made, so the dialer opens its own.
+/// libtests return socket numbers no operating system made, so the dialer opens its own unless
+/// <paramref name="suppliedConnections" /> names the number.
 /// </param>
-internal sealed class SocketCallbackConnector(IConnector inner, EasyCallbackOptions callbacks, CurlSocketHandles handles, TimeProvider timeProvider, bool suppliesSockets = true) : IConnector
+/// <param name="suppliedConnections">
+/// Under an <see cref="EngineDialing" />, the in-memory connections the open-socket callback's numbers may stand for
+/// (<see cref="EngineDialing.SuppliedSockets" />): a number it names is the attempt's connection, as libcurl connects
+/// over the socket the callback returns (ADR-1652); <see langword="null" /> for none.
+/// </param>
+internal sealed class SocketCallbackConnector(IConnector inner, EasyCallbackOptions callbacks, CurlSocketHandles handles, TimeProvider timeProvider, bool suppliesSockets = true, ISuppliedSocketConnections? suppliedConnections = null) : IConnector
 {
     /// <summary><c>curl_easy_strerror(CURLE_COULDNT_CONNECT)</c>, the end of an open-socket refusal's message.</summary>
     internal const string CouldntConnectText = "Could not connect to server";
@@ -64,7 +70,7 @@ internal sealed class SocketCallbackConnector(IConnector inner, EasyCallbackOpti
     internal static IConnector Over(IConnector connector, EasyCallbackOptions callbacks, ManagedEngineSharedState shared) =>
         callbacks is { OpenSocket: null, SocketOption: null, CloseSocket: null }
             ? connector
-            : new SocketCallbackConnector(connector, callbacks, shared.SocketHandles, shared.TimeProvider, suppliesSockets: shared.Dialing is null);
+            : new SocketCallbackConnector(connector, callbacks, shared.SocketHandles, shared.TimeProvider, suppliesSockets: shared.Dialing is null, shared.Dialing?.SuppliedSockets);
 
     /// <summary>
     /// Connects through the inner connector with an <see cref="AttemptSocketOpener" /> on the target, so the
@@ -80,7 +86,7 @@ internal sealed class SocketCallbackConnector(IConnector inner, EasyCallbackOpti
     public async ValueTask<ConnectResult> ConnectAsync(ConnectTarget target, CancellationToken cancellationToken)
     {
         long started = timeProvider.GetTimestamp();
-        AttemptSocketOpener opener = new(callbacks, handles, suppliesSockets);
+        AttemptSocketOpener opener = new(callbacks, handles, suppliesSockets, suppliedConnections);
         ConnectResult connect = await inner.ConnectAsync(target with { SocketOpener = opener }, cancellationToken).ConfigureAwait(false);
         return opener.WasAsked
             ? Opened(target, started, connect, opener)
@@ -288,7 +294,11 @@ internal sealed class SocketCallbackConnector(IConnector inner, EasyCallbackOpti
     /// <param name="callbacks">The handle's socket callbacks.</param>
     /// <param name="handles">Numbers the sockets the open-socket callback did not make.</param>
     /// <param name="suppliesSockets">Whether the open-socket callback's socket is handed to the dialer.</param>
-    internal sealed class AttemptSocketOpener(EasyCallbackOptions callbacks, CurlSocketHandles handles, bool suppliesSockets) : ITcpSocketOpener
+    /// <param name="suppliedConnections">
+    /// When the socket is not handed to the dialer, the in-memory connections its number may stand for, or
+    /// <see langword="null" />.
+    /// </param>
+    internal sealed class AttemptSocketOpener(EasyCallbackOptions callbacks, CurlSocketHandles handles, bool suppliesSockets, ISuppliedSocketConnections? suppliedConnections = null) : ITcpSocketOpener
     {
         private readonly Lock gate = new();
         private readonly List<KeyValuePair<IPEndPoint, CurlSocketCloser>> opened = [];
@@ -347,12 +357,26 @@ internal sealed class SocketCallbackConnector(IConnector inner, EasyCallbackOpti
             return (new CurlSocket(engineSocket.Handle), engineSocket);
         }
 
-        // The dialer's own socket without a socket the callbacks saw (or one it cannot adopt), else that socket,
+        // Under an EngineDialing, the in-memory connection the open-socket callback's number stands for, else the
+        // dialer's own socket; otherwise the dialer's own socket without a socket the callbacks saw, else that socket,
         // used as it is under CURL_SOCKOPT_ALREADY_CONNECTED, connected or not.
-        private TcpSocketOpenDecision DecisionFor(CurlSocket socket, SocketOptionResult? option, Socket? engineSocket) =>
-            (callbacks.OpenSocket is null && engineSocket is null) || !suppliesSockets
+        private TcpSocketOpenDecision DecisionFor(CurlSocket socket, SocketOptionResult? option, Socket? engineSocket)
+        {
+            if (!suppliesSockets)
+            {
+                return SuppliedConnectionOf(socket) is { } connection ? TcpSocketOpenDecision.SuppliedAs(connection) : TcpSocketOpenDecision.Proceed;
+            }
+
+            return callbacks.OpenSocket is null && engineSocket is null
                 ? TcpSocketOpenDecision.Proceed
                 : TcpSocketOpenDecision.Supplied(socket.Handle, option == SocketOptionResult.AlreadyConnected);
+        }
+
+        // The in-memory connection the open-socket callback's socket number stands for, when there is one.
+        private IConnection? SuppliedConnectionOf(CurlSocket socket) =>
+            callbacks.OpenSocket is not null && suppliedConnections is { } table && table.TryTakeConnection(socket.Handle, out IConnection? connection)
+                ? connection
+                : null;
 
         public void SocketClosed(IPEndPoint remoteEndPoint)
         {

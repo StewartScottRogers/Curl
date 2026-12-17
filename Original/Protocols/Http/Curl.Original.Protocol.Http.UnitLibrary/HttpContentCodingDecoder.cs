@@ -230,7 +230,9 @@ internal sealed class HttpContentCodingDecoder(HttpContentCoding coding) : IDisp
 
         if (status == OperationStatus.InvalidData)
         {
-            throw Corrupt(HttpTransferMessages.BadContentEncoding);
+            // curl 8.24.0's Brotli writer fails with no text of its own; the end-of-transfer
+            // flush, finding the decoder used and unfinished, supplies this one (GF-0152).
+            throw Corrupt(HttpTransferMessages.BrotliStreamEndedBeforeCompletion);
         }
 
         ended = status == OperationStatus.Done;

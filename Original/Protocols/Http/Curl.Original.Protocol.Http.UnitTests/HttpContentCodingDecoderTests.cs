@@ -34,8 +34,9 @@ public sealed class HttpContentCodingDecoderTests
     /// <summary>
     /// Measured: <c>00 01 02 …</c> as gzip gives <c>incorrect header check</c>, and
     /// <c>1F 8B 07</c> gives <c>unknown compression method</c>. A zlib header naming method 7
-    /// (<c>77 09</c>) fails the same way, as zlib reports it. Corrupt data past a good header,
-    /// and corrupt Brotli (measured), give curl's generic exit 61 text (ADR-0031); raw deflate here is a dynamic block, since a reserved or broken stored first block gets zlib's own text (BL-1810).
+    /// (<c>77 09</c>) fails the same way, as zlib reports it. Corrupt data past a good header
+    /// gives curl's generic exit 61 text (ADR-0031); corrupt Brotli gives <c>Brotli stream ended
+    /// before completion</c> (measured with curl 8.24.0, Schannel build, GF-0152); raw deflate here is a dynamic block, since a reserved or broken stored first block gets zlib's own text (BL-1810).
     /// </summary>
     [TestMethod]
     [DataRow("gzip", "000102030405060708090A0B", "Error while processing content unencoding: incorrect header check", DisplayName = "gzip: not a gzip or zlib header")]
@@ -44,7 +45,8 @@ public sealed class HttpContentCodingDecoderTests
     [DataRow("deflate", "7709000000", "Error while processing content unencoding: unknown compression method", DisplayName = "deflate: zlib header with method 7")]
     [DataRow("gzip", "1F8B080000000000000AFFFFFFFF", "Error while processing content unencoding: invalid block type", DisplayName = "gzip: corrupt data")]
     [DataRow("deflate", "FDFFFFFF", "Error while processing content unencoding: too many length or distance symbols", DisplayName = "deflate: corrupt raw data")]
-    [DataRow("br", "FFFFFFFF", "Unrecognized or bad HTTP Content or Transfer-Encoding", DisplayName = "br: corrupt data")]
+    [DataRow("br", "FFFFFFFF", "Brotli stream ended before completion", DisplayName = "br: corrupt data (curl 8.24.0, GF-0152)")]
+    [DataRow("br", "009C05761B5D81A43C8BE9990683BF97203CABAA1E978FDF", "Brotli stream ended before completion", DisplayName = "br: upstream test315 body")]
     public void Decode_CorruptBody_ThrowsExit61WithTheMeasuredMessage(string coding, string encoded, string message)
     {
         Diagnostics.Arrange("coding", coding);
