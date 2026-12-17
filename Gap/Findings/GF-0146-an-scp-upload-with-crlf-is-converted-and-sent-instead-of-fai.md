@@ -5,11 +5,11 @@ area: behaviour
 platform: windows
 key: behaviour:scp-upload-with-crlf-not-refused
 severity: High
-status: open
+status: closed
 scope: target
 introduced-in:
 opened: 2026-12-16_1923
-closed:
+closed: 2026-12-17_1320
 regression: false
 items: [behaviour:test694]
 touches: [Curl.Original.Protocol.Ssh.UnitLibrary, Curl.Original.Protocol.Ssh.UnitTests, Curl.Ssh.UnitLibrary, Curl.Ssh.UnitTests]
@@ -33,8 +33,10 @@ In Curl.Original.Protocol.Ssh.UnitLibrary, make Scp/ScpFileUpload.UploadAsync re
 ## Measurements
 
 - 2026-12-16_1923: 1 of 1 items are gaps.
+- 2026-12-17_1320: 0 of 1 items are gaps.
 
 ## Log
 
 - 2026-12-16_1923: Opened by gap-behaviour.
 - 2026-12-16_2109: Filed BL-6845.
+- 2026-12-17_1320: Closed: run 2026-12-17_1320 measured every item as match or excluded on windows.

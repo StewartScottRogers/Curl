@@ -5,11 +5,11 @@ area: behaviour
 platform: windows
 key: behaviour:writeout-transfer-timers-set-after-failed-connect
 severity: High
-status: open
+status: closed
 scope: target
 introduced-in:
 opened: 2026-12-16_1923
-closed:
+closed: 2026-12-17_1320
 regression: false
 items: [behaviour:test1696, behaviour:test1698]
 touches: [Curl.Original.Protocol.Http.UnitLibrary, Curl.Original.Protocol.Http.UnitTests, Curl.Engine.UnitLibrary, Curl.Engine.UnitTests]
@@ -33,8 +33,10 @@ Leave the three stamps null when the transfer failed before its request phase. I
 ## Measurements
 
 - 2026-12-16_1923: 2 of 2 items are gaps.
+- 2026-12-17_1320: 0 of 2 items are gaps.
 
 ## Log
 
 - 2026-12-16_1923: Opened by gap-behaviour.
 - 2026-12-16_2109: Filed BL-6841.
+- 2026-12-17_1320: Closed: run 2026-12-17_1320 measured every item as match or excluded on windows.

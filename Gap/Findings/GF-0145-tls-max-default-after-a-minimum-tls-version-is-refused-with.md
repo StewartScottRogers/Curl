@@ -5,11 +5,11 @@ area: behaviour
 platform: windows
 key: behaviour:tls-max-default-refused-after-minimum
 severity: High
-status: open
+status: closed
 scope: target
 introduced-in:
 opened: 2026-12-16_1923
-closed:
+closed: 2026-12-17_1320
 regression: false
 items: [behaviour:test3240]
 touches: [Curl.Cli.UnitLibrary, Curl.Cli.UnitTests]
@@ -33,8 +33,10 @@ In Curl.Cli.UnitLibrary, change CommandLineOptionTable.SetMaximumTlsVersion to c
 ## Measurements
 
 - 2026-12-16_1923: 1 of 1 items are gaps.
+- 2026-12-17_1320: 0 of 1 items are gaps.
 
 ## Log
 
 - 2026-12-16_1923: Opened by gap-behaviour.
 - 2026-12-16_2109: Filed BL-6844.
+- 2026-12-17_1320: Closed: run 2026-12-17_1320 measured every item as match or excluded on windows.

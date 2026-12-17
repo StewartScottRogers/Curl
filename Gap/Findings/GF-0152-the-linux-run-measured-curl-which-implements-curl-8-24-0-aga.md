@@ -33,6 +33,7 @@ Run test315 on Linux against Curl and the reference curl 8.24.0, find where the 
 ## Measurements
 
 - 2026-12-16_1923: 786 of 786 items are gaps (measured against 8.23.0's cases; the linux measurement was since redone against 8.24.0, where 1 of 1 items is a gap).
+- 2026-12-17_1320: 1 of 1 items are gaps.
 
 ## Log
 

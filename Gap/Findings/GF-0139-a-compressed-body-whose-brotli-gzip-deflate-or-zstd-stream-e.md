@@ -5,11 +5,11 @@ area: behaviour
 platform: windows
 key: behaviour:compressed-body-ended-before-completion-accepted
 severity: High
-status: open
+status: closed
 scope: target
 introduced-in:
 opened: 2026-12-16_1923
-closed:
+closed: 2026-12-17_1320
 regression: false
 items: [behaviour:test4271, behaviour:test4272, behaviour:test4273]
 touches: [Curl.Original.Protocol.Http.UnitLibrary, Curl.Original.Protocol.Http.UnitTests]
@@ -33,8 +33,10 @@ In Curl.Original.Protocol.Http.UnitLibrary, make HttpContentCodingDecoder (and H
 ## Measurements
 
 - 2026-12-16_1923: 3 of 3 items are gaps.
+- 2026-12-17_1320: 0 of 3 items are gaps.
 
 ## Log
 
 - 2026-12-16_1923: Opened by gap-behaviour.
 - 2026-12-16_2109: Filed BL-6838.
+- 2026-12-17_1320: Closed: run 2026-12-17_1320 measured every item as match or excluded on windows.
