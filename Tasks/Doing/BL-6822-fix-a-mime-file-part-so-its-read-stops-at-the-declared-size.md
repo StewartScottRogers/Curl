@@ -39,3 +39,4 @@ Checked in BL-6788 and already in: `curl_mime_headers` ownership [85dbcf59db] (t
 ## Log
 
 - 2026-12-16: Created.
+- 2026-12-16: Backlog -> Doing. Criteria at claim: 530bb4d0 9759d789 b65a25f1.
