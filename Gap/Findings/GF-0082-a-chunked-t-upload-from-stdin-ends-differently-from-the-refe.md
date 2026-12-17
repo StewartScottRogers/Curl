@@ -5,11 +5,11 @@ area: behaviour
 platform: linux
 key: behaviour:stdin-chunked-upload-unix-diverges
 severity: Critical
-status: open
+status: closed
 scope: target
 introduced-in:
 opened: 2026-10-15_0751
-closed:
+closed: 2026-12-16_1923
 regression: true
 items: [behaviour:test60, behaviour:test1072, behaviour:test1073]
 touches: [Curl.Protocol.Http.UnitLibrary, Curl.Protocol.Http.UnitTests, Curl.Console, Curl.Console.UnitTests]
@@ -61,3 +61,4 @@ Make Curl's chunked upload of an unseekable stdin finish on Linux and macOS the 
 - 2026-10-15_1657: Closed: run 2026-10-15_1657 measured every item as match or excluded on linux.
 - 2026-12-16_1923: Reopened as a regression: run 2026-12-16_1923 measured behaviour:test60, behaviour:test1072, behaviour:test1073 as gap again on linux.
 - 2026-12-16_2109: Filed BL-6829.
+- 2026-12-16_1923: Closed: run 2026-12-16_1923 measured every item as match or excluded on linux.

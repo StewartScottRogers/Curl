@@ -5,11 +5,11 @@ area: environment
 platform: linux
 key: environment:reference-version-behind-target-user-agent
 severity: Low
-status: open
+status: closed
 scope: target
 introduced-in:
 opened: 2026-12-16_1923
-closed:
+closed: 2026-12-16_1923
 regression: false
 items: [environment:ALL_PROXY, environment:CURL_CA_BUNDLE, environment:NETRC, environment:SSLKEYLOGFILE, environment:[scheme]_proxy, environment:http_proxy]
 touches: []
@@ -38,3 +38,4 @@ Make no product change: Curl already reports the targeted version, 8.24.0 (ADR-1
 
 - 2026-12-16_1923: Opened by gap-environment.
 - 2026-12-16_2109: Filed BL-6853.
+- 2026-12-16_1923: Closed: run 2026-12-16_1923 measured every item as match or excluded on linux.

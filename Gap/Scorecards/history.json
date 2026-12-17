@@ -748,5 +748,25 @@
     "areas": { "options": { "x": 559, "y": 562 }, "protocols": { "x": 27, "y": 27 }, "features": { "x": 17, "y": 17 }, "writeout": { "x": 138, "y": 138 }, "exitcodes": { "x": 259, "y": 259 }, "environment": { "x": 39, "y": 39 }, "behaviour": { "x": 1854, "y": 1881 } },
     "overall": { "x": 2893, "y": 2923 },
     "newest": { "x": 2893, "y": 2923 }
+  },
+  {
+    "stamp": "2026-12-16_1923",
+    "commit": "92cff7a031af2027448da97a5cdde391f3824e8e",
+    "platform": "linux",
+    "targetVersion": "8.24.0",
+    "newestVersion": "8.24.0",
+    "areas": { "options": { "x": 563, "y": 566 }, "protocols": { "x": 27, "y": 27 }, "features": { "x": 19, "y": 19 }, "writeout": { "x": 138, "y": 138 }, "exitcodes": { "x": 259, "y": 259 }, "environment": { "x": 33, "y": 33 }, "behaviour": { "x": 1904, "y": 1933 } },
+    "overall": { "x": 2943, "y": 2975 },
+    "newest": { "x": 2943, "y": 2975 }
+  },
+  {
+    "stamp": "2026-12-16_1923",
+    "commit": "92cff7a031af2027448da97a5cdde391f3824e8e",
+    "platform": "macos",
+    "targetVersion": "8.24.0",
+    "newestVersion": "8.24.0",
+    "areas": { "options": { "x": 563, "y": 566 }, "protocols": { "x": 27, "y": 27 }, "features": { "x": 19, "y": 19 }, "writeout": { "x": 138, "y": 138 }, "exitcodes": { "x": 259, "y": 259 }, "environment": { "x": 33, "y": 33 }, "behaviour": { "x": 1904, "y": 1933 } },
+    "overall": { "x": 2943, "y": 2975 },
+    "newest": { "x": 2943, "y": 2975 }
   }
 ]

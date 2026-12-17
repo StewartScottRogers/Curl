@@ -5,11 +5,11 @@ area: behaviour
 platform: linux
 key: behaviour:output-open-warning-unix-strerror
 severity: Medium
-status: open
+status: closed
 scope: target
 introduced-in:
 opened: 2026-10-15_0751
-closed:
+closed: 2026-12-16_1923
 regression: true
 items: [behaviour:test3036]
 touches: [Curl.Console, Curl.Console.UnitTests, Curl.Protocol.Abstractions.UnitLibrary]
@@ -61,3 +61,4 @@ Make Curl.Console's 'Warning: Failed to open the file <path>: <reason>' line (Ou
 - 2026-10-15_1657: Closed: run 2026-10-15_1657 measured every item as match or excluded on linux.
 - 2026-12-16_1923: Reopened as a regression: run 2026-12-16_1923 measured behaviour:test3036 as gap again on linux.
 - 2026-12-16_2109: Filed BL-6831.
+- 2026-12-16_1923: Closed: run 2026-12-16_1923 measured every item as match or excluded on linux.

@@ -5,11 +5,11 @@ area: behaviour
 platform: macos
 key: behaviour:chunked-upload-after-expect-continue-splits-closing-chunk
 severity: High
-status: open
+status: closed
 scope: target
 introduced-in:
 opened: 2026-10-15_1657
-closed:
+closed: 2026-12-16_1923
 regression: true
 items: [behaviour:test60]
 touches: [Curl.Protocol.Http.UnitLibrary, Curl.Protocol.Http.UnitTests]
@@ -60,3 +60,4 @@ In Curl.Protocol.Http.UnitLibrary, HttpRequestBodyWriter.StartReading sets heldB
 - 2026-10-17_2225: Closed: run 2026-10-17_2225 measured every item as match or excluded on macos.
 - 2026-12-16_1923: Reopened as a regression: run 2026-12-16_1923 measured behaviour:test60 as gap again on macos.
 - 2026-12-16_2109: Filed BL-6832.
+- 2026-12-16_1923: Closed: run 2026-12-16_1923 measured every item as match or excluded on macos.

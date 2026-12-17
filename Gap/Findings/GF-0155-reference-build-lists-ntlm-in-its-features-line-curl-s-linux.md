@@ -5,11 +5,11 @@ area: features
 platform: linux
 key: features:ntlm-missing
 severity: High
-status: open
+status: closed
 scope: target
 introduced-in:
 opened: 2026-12-16_1923
-closed:
+closed: 2026-12-16_1923
 regression: false
 items: [features:NTLM]
 touches: [Curl.Cli.UnitLibrary, Curl.Cli.UnitTests]
@@ -38,3 +38,4 @@ Curl already serves NTLM, so the line should list it: the hand-built Curl.Ntlm.U
 
 - 2026-12-16_1923: Opened by gap-features.
 - 2026-12-16_2109: Filed BL-6854.
+- 2026-12-16_1923: Closed: run 2026-12-16_1923 measured every item as match or excluded on linux.
