@@ -40,6 +40,7 @@ No Curl change is indicated. Explained by ADR-0021 (a debug build of libcurl; Cu
 - 2026-12-06_1744: 0 of 1 items are gaps.
 - 2026-12-11_1627: 0 of 1 items are gaps.
 - 2026-12-11_1826: 0 of 1 items are gaps.
+- 2026-12-16_1923: 0 of 1 items are gaps.
 
 ## Log
 

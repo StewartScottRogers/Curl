@@ -72,8 +72,8 @@
 // upstream-certificates (UpstreamCertificateFolder.Prepare), so the SFTP, SCP and TLS cases run
 // instead of skipping for a missing variable. That folder is deleted with the logs.
 //
-// Known limit: UpstreamCaseRunner.CurlVersion is a constant ("8.23.0" since BL-6188), so %VERSION in
-// a newer release's cases is substituted with it until the next retarget ADR moves it (ADR-1528).
+// Known limit: UpstreamCaseRunner.CurlVersion is a constant ("8.24.0" since BL-6741), so %VERSION in
+// a newer release's cases is substituted with it until the next retarget ADR moves it (ADR-1641).
 #:project ../../Conformance/Harness/Curl.Conformance.UnitLibrary/Curl.Conformance.UnitLibrary.csproj
 #:project ../../Conformance/SshServer/Curl.Conformance.SshServer.UnitLibrary/Curl.Conformance.SshServer.UnitLibrary.csproj
 #:project ../../Conformance/Http2Server/Curl.Conformance.Http2Server.UnitLibrary/Curl.Conformance.Http2Server.UnitLibrary.csproj

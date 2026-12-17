@@ -66,6 +66,7 @@ In Curl.Console, make InProcessCurl.RunAsync create a run ConnectionCache and pa
 - 2026-12-06_1744: 0 of 10 items are gaps.
 - 2026-12-11_1627: 0 of 10 items are gaps.
 - 2026-12-11_1826: 0 of 10 items are gaps.
+- 2026-12-16_1923: 0 of 10 items are gaps. 2 not in this run's measurement.
 
 ## Log
 
