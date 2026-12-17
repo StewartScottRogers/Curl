@@ -14,17 +14,20 @@ completed:
 
 ## Goal
 
-<!-- One sentence: the observable outcome once this task is done. -->
+Upstream cases 1792, 3041 and 3042 run in Conformance's case runner and pass, so the gap office can measure them.
 
 ## Context
 
-<!-- Why this matters, and where to start: requirement IDs, ADRs, projects, files, upstream curl links with the curl version. -->
+The harness did not interpret their postchecks (curl 8.24.0): 3041 and 3042 use exit((stat(FILE))[9] == EPOCH), 1792 runs tests/test1792.pl.
 
 ## Acceptance criteria
 
-- [ ] <!-- A statement someone else can check from the repository without asking a question. -->
+- [x] 1792, 3041 and 3042 are on PassingUpstreamCases.txt and pass; UpstreamTest1792ScriptTests, the == stat form and STALLDATA have unit tests.
+- [x] Measure-CodeQuality -Library Curl.Conformance.UnitLibrary reports 0 failing members.
 
 ## Notes
+
+Added the == form to UpstreamPerlOneLiner, UpstreamTest1792Script (registered in UpstreamPerlCheckLine), and STALLDATA in FtpTransferCommands (data connection stays open and silent after the 150). No Python or Perl. Gap/Tools/Measure-UpstreamCases.cs needs the same postcheck forms and STALLDATA if it has its own interpreter (coordinator, on gap).
 
 ## Log
 
