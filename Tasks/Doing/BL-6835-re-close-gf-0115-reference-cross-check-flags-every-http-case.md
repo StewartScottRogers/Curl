@@ -586,6 +586,15 @@ No change to Curl's product code: Curl already does what upstream 8.23.0's case 
 
 ## Notes
 
+Investigated against run 2026-12-16_1923 (Windows), 2026-12-16 by lane 8. No Curl product change is needed or possible.
+
+Cause of the finding staying open (evidence: measurements/windows/behaviour.json, GF-0115's 543 items):
+- 541 of 543 items are match or excluded; the User-Agent cause is gone. The run's reference is curl 8.24.0 (Schannel) and the cross-check's own recorded requests carry 'User-Agent: curl/8.24.0' on both sides.
+- behaviour:test675 is the one gap: actual 'stderr differs', evidence 'was match; in-process and out-of-process differ'. This is not a request difference. Curl's second progress meter has an extra all-zero line (retry on a closed connection) drawn 8 of 8 reruns, the reference 1 of 8 (a race). It is already filed as GF-0078 and the fix is Curl.Networking PoolingConnector.IsFoundDead (the behaviour:test1701 finding's group), not Conformance.
+- behaviour:test82 is 'not in this run's measurement' because upstream 8.24.0 has no tests/data/test82 (removed upstream); the finding's items list still names it.
+
+Proposed Gap fix (Gap/ is read-only for lanes; apply on the gap branch): GF-0115's items list should drop behaviour:test675 (owned by GF-0078 and the test1701 Networking group) and behaviour:test82 (case removed from 8.24.0); then GF-0115 closes on its own. No tool code change: Measure-ReferenceCrossCheck.ps1 behaves correctly (it has no hard-coded version; the reference's -V is only checked by Measure-GapAreas).
+
 ## Log
 
 - 2026-12-16: Created.
