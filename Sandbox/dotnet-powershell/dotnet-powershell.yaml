@@ -1,0 +1,14 @@
+# syntax=docker/sandbox-kit:3
+# Adds what building Curl needs to Docker's Claude image: the .NET 10 SDK, PowerShell 7
+# (the repository's Claude hooks and scripts run on it) and git sign-in through gh.
+# RunSandboxedClaude.cmd and hrdrSandboxedClaudeNative.cmd add it to each sandbox.
+schemaVersion: "3"
+kind: mixin
+displayName: .NET SDK and PowerShell
+capabilities:
+  # NuGet restore. The SDK itself is copied in at build time, outside the sandbox.
+  - type: com.docker.sandbox/network-policy@1
+    config:
+      runtime:
+        allow:
+          - api.nuget.org:443

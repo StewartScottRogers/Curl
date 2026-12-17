@@ -19,7 +19,9 @@ injected interfaces so it can be unit tested without a network. See
   `hrdrClaudeNative.sh`, `Audit/RunAudit.sh`, `Gap/RunGapAnalysis.sh`, `Measure-CodeQuality.sh`,
   `Record-CurlExchange.sh`, `Record-StapledOcspExchange.sh`, `New-DifferentialPki.sh`,
   `Set-DifferentialEnvironment.sh`, `Update-PublicSuffixList.sh`, `Setup-UnixFactoryHost.sh` and
-  `install.sh`. On Windows, PowerShell or `cmd` syntax and backslash paths are fine; in a script,
+  `install.sh`. Two are Windows only, with no `.sh`: `RunSandboxedClaude.cmd` and
+  `hrdrSandboxedClaudeNative.cmd`, which run Claude in a fresh Docker Sandbox with the tools of the kit
+  `Sandbox/dotnet-powershell` (.NET SDK, PowerShell). On Windows, PowerShell or `cmd` syntax and backslash paths are fine; in a script,
   build paths with `Join-Path` or forward slashes so it runs everywhere.
 
 ## Build and test commands
@@ -444,6 +446,14 @@ What Curl adds beyond upstream curl - a scheme or feature curl does not have - i
   reference is added — hand-roll the small piece needed, or stop and ask. Test projects use
   MSTest, the framework in the .NET SDK; no third-party test, mocking or assertion
   library is permitted.
+- **Three tiers for BCL reuse** (ADR-1639; the code is meant to port to other languages
+  later). Universal primitives (hex, base64, SHA-2, HMAC, UTF-8, collections) call the
+  BCL. Hand-building one needs a stated reason in the commit or an ADR: the BCL's bytes
+  differ from curl's, a supported platform lacks it, or it is not AOT-safe. Curl's own
+  behaviour (parsing, framing, output formats) is hand-built in plain, line-for-line
+  translatable code, without `unsafe`, `stackalloc` or deep LINQ unless measured behaviour
+  needs them. Platform-bound code (sockets, OS TLS, SSPI/GSS-API, files) sits behind an
+  interface such as `IConnection`.
 - **Tests pass on Windows, Linux and macOS.** CI runs the fast tests on all three, and
   a red Linux or macOS job blocks the dark factory's merge to `master`, but lanes only
   test on Windows - so write every test to be platform-neutral. No drive-letter URL

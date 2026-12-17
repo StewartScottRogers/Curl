@@ -25,6 +25,7 @@
     <File Path="global.json" />
     <File Path="hrdrClaudeNative.cmd" />
     <File Path="hrdrClaudeNative.sh" />
+    <File Path="hrdrSandboxedClaudeNative.cmd" />
     <File Path="install.ps1" />
     <File Path="install.sh" />
     <File Path="LICENSE.txt" />
@@ -45,6 +46,10 @@
     <File Path="RunDarkFactory.cmd" />
     <File Path="RunDarkFactory.ps1" />
     <File Path="RunDarkFactory.sh" />
+    <File Path="RunSandboxedClaude.cmd" />
+    <File Path="Sandbox/dotnet-powershell/dotnet-powershell.dockerfile" />
+    <File Path="Sandbox/dotnet-powershell/dotnet-powershell.yaml" />
+    <File Path="Sandbox/dotnet-powershell/gitconfig" />
     <File Path="Set-DifferentialEnvironment.ps1" />
     <File Path="Set-DifferentialEnvironment.sh" />
     <File Path="Setup-UnixFactoryHost.sh" />
