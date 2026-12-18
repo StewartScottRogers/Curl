@@ -52,4 +52,4 @@ BCL survey (ADR-1639): use the BCL for streams, sockets and files the library al
 ## Log
 
 - 2026-12-18: Created.
-
+- 2026-12-18: Backlog -> Doing. Criteria at claim: 070a6f73 67289245 06ae493a c271975f efc6e1b7.
