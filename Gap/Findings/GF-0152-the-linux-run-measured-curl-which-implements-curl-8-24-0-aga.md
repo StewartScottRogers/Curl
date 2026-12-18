@@ -5,11 +5,11 @@ area: behaviour
 platform: linux
 key: behaviour:platform-run-target-older-than-office-target
 severity: Critical
-status: open
+status: closed
 scope: target
 introduced-in:
 opened: 2026-12-16_1923
-closed:
+closed: 2026-12-18_1134
 regression: false
 items: [behaviour:test315]
 touches: []
@@ -34,9 +34,11 @@ Run test315 on Linux against Curl and the reference curl 8.24.0, find where the 
 
 - 2026-12-16_1923: 786 of 786 items are gaps (measured against 8.23.0's cases; the linux measurement was since redone against 8.24.0, where 1 of 1 items is a gap).
 - 2026-12-17_1320: 1 of 1 items are gaps.
+- 2026-12-18_1134: 0 of 1 items are gaps.
 
 ## Log
 
 - 2026-12-16_1923: Opened by gap-behaviour.
 - 2026-12-16_2109: Filed BL-6851.
 - 2026-12-17_0601: Narrowed to behaviour:test315. The linux measurement now in run 2026-12-16_1923 is against curl 8.24.0 (targetVersion 8.24.0, reference curl 8.24.0), and 785 of the 786 items measure match or excluded there; test82, which 8.24.0 removed, is filed as GF-0153 (closed) and dropped. test315 (HTTP compressed, reference curl exits 61, stdout 0 bytes) measures gap: stderr differs.
+- 2026-12-18_1134: Closed: run 2026-12-18_1134 measured every item as match or excluded on linux.
