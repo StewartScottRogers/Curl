@@ -53,3 +53,4 @@ Known duplicates:
 ## Log
 
 - 2026-12-18: Created.
+- 2026-12-18: Backlog -> Doing. Criteria at claim: bb56b4a8 cf4b4dc5 eea64722 41039df4 3303f75a 39a2e800.
