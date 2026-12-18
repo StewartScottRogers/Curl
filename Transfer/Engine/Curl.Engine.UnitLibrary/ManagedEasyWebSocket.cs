@@ -13,9 +13,11 @@ namespace Curl.Engine;
 /// with the frame's <c>CURLWS_*</c> bits, offset and bytes left; it never waits: it starts one read and answers
 /// <see cref="CurlCode.Again" /> while that read runs or while only part of a frame has come. Unless
 /// <paramref name="options" /> holds <c>CURLWS_NOAUTOPONG</c> or <c>CURLWS_RAW_MODE</c>, each ping received is answered
-/// with a pong carrying its payload and is not handed over. A send writes one masked frame from the bits given
-/// (<see cref="WebSocketFrameFlags.TryFrameOf" />), or under <c>CURLWS_RAW_MODE</c> the bytes as they are, which
-/// <c>lib/ws.c</c> allows only with no bits and no fragment size (BL-2444). A frame may also be sent in parts, its head
+/// with a pong carrying its payload and is not handed over; the pong waits behind a frame partly sent. A send encodes
+/// one masked frame from the bits given (<see cref="WebSocketFrameFlags.TryFrameOf" />), or under
+/// <c>CURLWS_RAW_MODE</c> takes the bytes as they are, which <c>lib/ws.c</c> allows only with no bits and no fragment
+/// size (BL-2444), and writes what the connection takes without waiting (<see cref="ManagedEasyWebSocketSender" />,
+/// BL-6867). A frame may also be sent in parts, its head
 /// announcing the whole payload, under <c>CURLWS_OFFSET</c> or after <see cref="StartFrameAsync" /> (BL-2481); a receive decodes frames either way, as
 /// <c>curl_ws_recv</c> does. With options no longer connect-only both answer
 /// <see cref="CurlCode.UnsupportedProtocol" />, and with no upgraded connection <see cref="CurlCode.BadFunctionArgument" />.
@@ -41,15 +43,7 @@ internal sealed class ManagedEasyWebSocket(Func<bool> isConnectOnly, Func<WebSoc
 
     private CurlWebSocketFlags messageType;
 
-    private bool continuesSentMessage;
-
-    /// <summary>The payload bytes of the frame being sent still to come, as libcurl's <c>ws->enc.payload_remain</c>.</summary>
-    private long sendFrameLeft;
-
-    /// <summary>The payload bytes of the frame being sent already written, which places the next part's mask.</summary>
-    private long sendFrameOffset;
-
-    private byte[] sendFrameMask = [];
+    private ManagedEasyWebSocketSender sender = new(randomSource);
 
     private CurlCode? streamFailure;
 
@@ -82,7 +76,8 @@ internal sealed class ManagedEasyWebSocket(Func<bool> isConnectOnly, Func<WebSoc
 
     /// <summary>
     /// Closes the connection open now, if any, keeps <paramref name="upgraded" /> in its place and decodes
-    /// <paramref name="alreadyReceived" />, the bytes that came with the <c>101</c>, answering a ping among them.
+    /// <paramref name="alreadyReceived" />, the bytes that came with the <c>101</c>, answering a ping among them; a pong
+    /// that cannot be written fails the stream with <see cref="CurlCode.SendError" />.
     /// </summary>
     /// <param name="upgraded">The connection the upgrade left open.</param>
     /// <param name="alreadyReceived">The bytes received after the reply head.</param>
@@ -91,7 +86,11 @@ internal sealed class ManagedEasyWebSocket(Func<bool> isConnectOnly, Func<WebSoc
     {
         await CloseAsync().ConfigureAwait(false);
         connection = upgraded;
-        await DecodeAsync(upgraded, alreadyReceived).ConfigureAwait(false);
+        Decode(alreadyReceived);
+        if (await sender.FlushControlFramesAsync(upgraded).ConfigureAwait(false) == CurlCode.SendError)
+        {
+            streamFailure ??= CurlCode.SendError;
+        }
     }
 
     /// <summary>Closes the connection open now, if any, forgetting every frame not yet handed over.</summary>
@@ -104,9 +103,7 @@ internal sealed class ManagedEasyWebSocket(Func<bool> isConnectOnly, Func<WebSoc
         runs.Clear();
         deliveredOfRun = 0;
         messageType = CurlWebSocketFlags.None;
-        continuesSentMessage = false;
-        sendFrameLeft = 0;
-        sendFrameOffset = 0;
+        sender = new ManagedEasyWebSocketSender(randomSource);
         streamFailure = null;
         pendingRead = null;
         receivedFrame = null;
@@ -117,16 +114,44 @@ internal sealed class ManagedEasyWebSocket(Func<bool> isConnectOnly, Func<WebSoc
     }
 
     /// <inheritdoc />
+    /// <remarks>
+    /// Once it has handed a frame over or found nothing to hand over, a pong owed is written as far as the connection
+    /// takes it, unless a frame being sent has payload left; when nothing was handed over and that write fails, the
+    /// receive answers <see cref="CurlCode.SendError" />, as <c>curl_ws_recv</c>'s closing flush does (BL-6867).
+    /// </remarks>
     public async ValueTask<CurlWebSocketReceiveResult> ReceiveAsync(Memory<byte> buffer, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
         CurlCode usable = UsableConnection(out IConnection? live);
-        if (usable == CurlCode.Ok && runs.Count == 0)
+        if (usable != CurlCode.Ok)
         {
-            usable = await ReadMoreAsync(live!).ConfigureAwait(false);
+            return new CurlWebSocketReceiveResult(usable, 0, default);
         }
 
-        return usable == CurlCode.Ok ? await DeliverWholeFrameAsync(live!, buffer).ConfigureAwait(false) : new CurlWebSocketReceiveResult(usable, 0, default);
+        CurlCode read = runs.Count == 0 ? await ReadMoreAsync(live!).ConfigureAwait(false) : CurlCode.Ok;
+        CurlWebSocketReceiveResult received = read == CurlCode.Ok
+            ? await DeliverWholeFrameAsync(live!, buffer).ConfigureAwait(false)
+            : new CurlWebSocketReceiveResult(read, 0, default);
+        return await FlushPongAfterReceiveAsync(live!, received).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// <c>curl_ws_recv</c>'s closing flush: after a receive that handed a frame over or answered
+    /// <see cref="CurlCode.Again" />, writes a pong owed; a failed write turns <see cref="CurlCode.Again" /> into
+    /// <see cref="CurlCode.SendError" />.
+    /// </summary>
+    /// <param name="live">The upgraded connection.</param>
+    /// <param name="received">The receive's result so far.</param>
+    /// <returns>The receive's result.</returns>
+    private async ValueTask<CurlWebSocketReceiveResult> FlushPongAfterReceiveAsync(IConnection live, CurlWebSocketReceiveResult received)
+    {
+        if (received.Result is not (CurlCode.Ok or CurlCode.Again))
+        {
+            return received;
+        }
+
+        CurlCode flushed = await sender.FlushControlFramesAsync(live).ConfigureAwait(false);
+        return received.Result == CurlCode.Again && flushed == CurlCode.SendError ? received with { Result = CurlCode.SendError } : received;
     }
 
     /// <inheritdoc />
@@ -196,9 +221,10 @@ internal sealed class ManagedEasyWebSocket(Func<bool> isConnectOnly, Func<WebSoc
             return new CurlWebSocketSendResult(usable, 0);
         }
 
+        bool waits = !isConnectOnly();
         return (options() & WebSocketOptionBits.RawMode) != 0
-            ? await SendRawAsync(live!, buffer, fragmentSize, flags).ConfigureAwait(false)
-            : await SendFramedAsync(live!, buffer, fragmentSize, flags).ConfigureAwait(false);
+            ? await sender.SendRawAsync(live!, waits, buffer, fragmentSize, flags).ConfigureAwait(false)
+            : await sender.SendFrameAsync(live!, waits, buffer, fragmentSize, flags).ConfigureAwait(false);
     }
 
     /// <inheritdoc />
@@ -228,13 +254,7 @@ internal sealed class ManagedEasyWebSocket(Func<bool> isConnectOnly, Func<WebSoc
             return CurlCode.SendError;
         }
 
-        CurlCode started = StartFrame(flags, frameLength, out byte[] head);
-        if (started != CurlCode.Ok)
-        {
-            return started;
-        }
-
-        return await TryWriteAsync(live!, head).ConfigureAwait(false) ? CurlCode.Ok : CurlCode.SendError;
+        return await sender.StartFrameAsync(live!, flags, frameLength).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -259,139 +279,6 @@ internal sealed class ManagedEasyWebSocket(Func<bool> isConnectOnly, Func<WebSoc
 
         UploadFrames.StartFrame(opcode, isFinal, frameLength, randomSource);
         return CurlCode.Ok;
-    }
-
-    /// <summary>
-    /// <c>curl_ws_send</c> outside raw mode: continues the frame being sent while it has payload left, else starts one
-    /// from <paramref name="flags" /> announcing <paramref name="fragmentSize" /> bytes under <c>CURLWS_OFFSET</c> and
-    /// <paramref name="buffer" />'s length otherwise, refusing a first part longer than that with
-    /// <see cref="CurlCode.BadFunctionArgument" />.
-    /// </summary>
-    /// <param name="live">The upgraded connection.</param>
-    /// <param name="buffer">The frame's payload, or its next part.</param>
-    /// <param name="fragmentSize">The whole payload's size under <c>CURLWS_OFFSET</c>.</param>
-    /// <param name="flags">The frame's bits.</param>
-    /// <returns>The send's result.</returns>
-    private async ValueTask<CurlWebSocketSendResult> SendFramedAsync(IConnection live, ReadOnlyMemory<byte> buffer, long fragmentSize, CurlWebSocketFlags flags)
-    {
-        if (sendFrameLeft > 0)
-        {
-            return await SendPartAsync(live, [], buffer).ConfigureAwait(false);
-        }
-
-        long frameLength = (flags & CurlWebSocketFlags.Offset) != 0 ? fragmentSize : buffer.Length;
-        if (frameLength >= 0 && buffer.Length > frameLength)
-        {
-            return new CurlWebSocketSendResult(CurlCode.BadFunctionArgument, 0);
-        }
-
-        CurlCode started = StartFrame(flags, frameLength, out byte[] head);
-        return started == CurlCode.Ok
-            ? await SendPartAsync(live, head, buffer).ConfigureAwait(false)
-            : new CurlWebSocketSendResult(started, 0);
-    }
-
-    /// <summary>
-    /// Starts a frame as <c>ws_enc_write_head</c> does: <see cref="CurlCode.SendError" /> for a negative length or while
-    /// the frame before has payload left, <see cref="CurlCode.BadFunctionArgument" /> for bits naming no frame
-    /// (<c>CURLWS_OFFSET</c> aside), <see cref="CurlCode.TooLarge" /> for a control frame over 125 bytes (CGR-123),
-    /// else the head written and the frame's mask and length kept for its parts.
-    /// </summary>
-    /// <param name="flags">The frame's bits.</param>
-    /// <param name="frameLength">The frame's whole payload size.</param>
-    /// <param name="head">The frame's head, empty unless the answer is <see cref="CurlCode.Ok" />.</param>
-    /// <returns>Whether the frame started.</returns>
-    private CurlCode StartFrame(CurlWebSocketFlags flags, long frameLength, out byte[] head)
-    {
-        head = [];
-        CurlCode refusal = FrameRefusalOf(flags, frameLength, out WsOpcode opcode, out bool isFinal);
-        if (refusal != CurlCode.Ok)
-        {
-            return refusal;
-        }
-
-        head = WsFrameEncoder.EncodeHead(opcode, isFinal, frameLength, randomSource);
-        sendFrameMask = head[^WsFrameEncoder.MaskLength..];
-        sendFrameLeft = frameLength;
-        sendFrameOffset = 0;
-        continuesSentMessage = opcode is WsOpcode.Close or WsOpcode.Ping or WsOpcode.Pong ? continuesSentMessage : !isFinal;
-        return CurlCode.Ok;
-    }
-
-    /// <summary>
-    /// Checks a frame about to start as <c>ws_enc_write_head</c> does: <see cref="CurlCode.SendError" /> for a negative
-    /// length or while the frame before has payload left, <see cref="CurlCode.BadFunctionArgument" /> for bits naming
-    /// no frame, <see cref="CurlCode.TooLarge" /> for a control frame over 125 bytes (CGR-123), else
-    /// <see cref="CurlCode.Ok" /> with the frame's opcode and FIN bit.
-    /// </summary>
-    /// <param name="flags">The frame's bits.</param>
-    /// <param name="frameLength">The frame's whole payload size.</param>
-    /// <param name="opcode">The frame's opcode when the bits name one.</param>
-    /// <param name="isFinal">Whether the frame ends its message.</param>
-    /// <returns>Why the frame cannot start, or <see cref="CurlCode.Ok" />.</returns>
-    private CurlCode FrameRefusalOf(CurlWebSocketFlags flags, long frameLength, out WsOpcode opcode, out bool isFinal)
-    {
-        opcode = default;
-        isFinal = false;
-        if (frameLength < 0 || sendFrameLeft > 0)
-        {
-            return CurlCode.SendError;
-        }
-
-        if (!WebSocketFrameFlags.TryFrameOf(flags & ~CurlWebSocketFlags.Offset, continuesSentMessage, out opcode, out isFinal))
-        {
-            return CurlCode.BadFunctionArgument;
-        }
-
-        return WsFrameEncoder.IsControlPayloadTooLong(opcode, frameLength) ? CurlCode.TooLarge : CurlCode.Ok;
-    }
-
-    /// <summary>
-    /// Writes <paramref name="head" /> and <paramref name="part" />, masked at its offset in the frame being sent,
-    /// refusing a part longer than the frame's payload left with <see cref="CurlCode.BadFunctionArgument" /> as
-    /// <c>lib/ws.c</c>'s "unaligned frame size" does.
-    /// </summary>
-    /// <param name="live">The upgraded connection.</param>
-    /// <param name="head">The frame's head when the frame starts here, else empty.</param>
-    /// <param name="part">The payload part.</param>
-    /// <returns>The send's result.</returns>
-    private async ValueTask<CurlWebSocketSendResult> SendPartAsync(IConnection live, byte[] head, ReadOnlyMemory<byte> part)
-    {
-        if (part.Length > sendFrameLeft)
-        {
-            return new CurlWebSocketSendResult(CurlCode.BadFunctionArgument, 0);
-        }
-
-        byte[] bytes = [.. head, .. WsFrameEncoder.MaskPart(part.Span, sendFrameMask, sendFrameOffset)];
-        if (!await TryWriteAsync(live, bytes).ConfigureAwait(false))
-        {
-            return new CurlWebSocketSendResult(CurlCode.SendError, 0);
-        }
-
-        sendFrameOffset += part.Length;
-        sendFrameLeft -= part.Length;
-        return new CurlWebSocketSendResult(CurlCode.Ok, part.Length);
-    }
-
-    /// <summary>
-    /// <c>curl_ws_send</c> under <c>CURLWS_RAW_MODE</c>: writes <paramref name="buffer" /> to the connection unframed,
-    /// refusing any bit or fragment size with <see cref="CurlCode.BadFunctionArgument" /> as <c>lib/ws.c</c> does.
-    /// </summary>
-    /// <param name="live">The upgraded connection.</param>
-    /// <param name="buffer">The bytes to write.</param>
-    /// <param name="fragmentSize">Must be 0.</param>
-    /// <param name="flags">Must be <see cref="CurlWebSocketFlags.None" />.</param>
-    /// <returns>The send's result.</returns>
-    private static async ValueTask<CurlWebSocketSendResult> SendRawAsync(IConnection live, ReadOnlyMemory<byte> buffer, long fragmentSize, CurlWebSocketFlags flags)
-    {
-        if (fragmentSize != 0 || flags != CurlWebSocketFlags.None)
-        {
-            return new CurlWebSocketSendResult(CurlCode.BadFunctionArgument, 0);
-        }
-
-        return await TryWriteAsync(live, buffer).ConfigureAwait(false)
-            ? new CurlWebSocketSendResult(CurlCode.Ok, buffer.Length)
-            : new CurlWebSocketSendResult(CurlCode.SendError, 0);
     }
 
     /// <summary>
@@ -449,14 +336,13 @@ internal sealed class ManagedEasyWebSocket(Func<bool> isConnectOnly, Func<WebSoc
 
         Task<int> read = pendingRead;
         pendingRead = null;
-        return await TakeReadAsync(live, read).ConfigureAwait(false);
+        return await TakeReadAsync(read).ConfigureAwait(false);
     }
 
     /// <summary>Decodes the bytes of a completed read, answering as <see cref="ReadMoreAsync" /> does.</summary>
-    /// <param name="live">The upgraded connection.</param>
     /// <param name="read">The completed read.</param>
     /// <returns>The receive's code.</returns>
-    private async ValueTask<CurlCode> TakeReadAsync(IConnection live, Task<int> read)
+    private async ValueTask<CurlCode> TakeReadAsync(Task<int> read)
     {
         int count;
         try
@@ -473,7 +359,7 @@ internal sealed class ManagedEasyWebSocket(Func<bool> isConnectOnly, Func<WebSoc
             return CurlCode.GotNothing;
         }
 
-        await DecodeAsync(live, readBuffer.AsMemory(0, count)).ConfigureAwait(false);
+        Decode(readBuffer.AsMemory(0, count));
         return runs.Count > 0 ? CurlCode.Ok : streamFailure ?? CurlCode.Again;
     }
 
@@ -485,22 +371,21 @@ internal sealed class ManagedEasyWebSocket(Func<bool> isConnectOnly, Func<WebSoc
 
     /// <summary>
     /// Decodes <paramref name="received" />, queueing its runs of payload, keeping a protocol violation as the stream's
-    /// failure and answering the last ping completed in it with a pong unless pings go unanswered; a pong that cannot
-    /// be written fails the stream with <see cref="CurlCode.SendError" />. Pings go unanswered under
-    /// <c>CURLWS_NOAUTOPONG</c> or <c>CURLWS_RAW_MODE</c>, and only then are their runs queued: an answered ping is
-    /// never handed over, as <c>lib/ws.c</c>'s <c>ws_client_collect</c> keeps it from the application (upstream test2708).
+    /// failure and owing a pong for the last ping completed in it unless pings go unanswered, in place of any pong owed
+    /// before, as <c>ws_enc_add_cntrl</c> keeps one (<see cref="ManagedEasyWebSocketSender.QueuePong" />). Pings go
+    /// unanswered under <c>CURLWS_NOAUTOPONG</c> or <c>CURLWS_RAW_MODE</c>, and only then are their runs queued: an
+    /// answered ping is never handed over, as <c>lib/ws.c</c>'s <c>ws_client_collect</c> keeps it from the application
+    /// (upstream test2708).
     /// </summary>
-    /// <param name="live">The upgraded connection.</param>
     /// <param name="received">The bytes received.</param>
-    /// <returns>A task that completes once the bytes are decoded and any pong written.</returns>
-    private async ValueTask DecodeAsync(IConnection live, ReadOnlyMemory<byte> received)
+    private void Decode(ReadOnlyMemory<byte> received)
     {
         WsDecodedFrames decoded = decoder.Decode(received.Span);
         bool answersPings = (options() & SilencesPongs) == 0;
         QueueRuns(decoded, answersPings);
-        if (decoded.CompletedPing is { } ping && answersPings && !await TrySendFrameAsync(live, WsOpcode.Pong, true, ping).ConfigureAwait(false))
+        if (decoded.CompletedPing is { } ping && answersPings)
         {
-            streamFailure ??= CurlCode.SendError;
+            sender.QueuePong(ping);
         }
     }
 
@@ -523,32 +408,6 @@ internal sealed class ManagedEasyWebSocket(Func<bool> isConnectOnly, Func<WebSoc
         }
     }
 
-    /// <summary>Writes and flushes one masked frame.</summary>
-    /// <param name="live">The upgraded connection.</param>
-    /// <param name="opcode">The frame's opcode.</param>
-    /// <param name="isFinal">Whether the frame's FIN bit is set.</param>
-    /// <param name="payload">The frame's payload.</param>
-    /// <returns><see langword="false" /> when the write failed with an <see cref="IOException" />.</returns>
-    private ValueTask<bool> TrySendFrameAsync(IConnection live, WsOpcode opcode, bool isFinal, ReadOnlyMemory<byte> payload) =>
-        TryWriteAsync(live, WsFrameEncoder.Encode(opcode, isFinal, payload.Span, randomSource));
-
-    /// <summary>Writes and flushes <paramref name="bytes" />.</summary>
-    /// <param name="live">The upgraded connection.</param>
-    /// <param name="bytes">The bytes to write.</param>
-    /// <returns><see langword="false" /> when the write failed with an <see cref="IOException" />.</returns>
-    private static async ValueTask<bool> TryWriteAsync(IConnection live, ReadOnlyMemory<byte> bytes)
-    {
-        try
-        {
-            await live.WriteAsync(bytes, CancellationToken.None).ConfigureAwait(false);
-            await live.FlushAsync(CancellationToken.None).ConfigureAwait(false);
-            return true;
-        }
-        catch (IOException)
-        {
-            return false;
-        }
-    }
 
     /// <summary>
     /// Hands over as much of the first waiting run as <paramref name="buffer" /> holds, with its frame's bits, the
