@@ -95,7 +95,10 @@
     <PublishReadyToRun>true</PublishReadyToRun>
     <!-- A machine whose only runtime is newer than .NET 10 still runs it. -->
     <RollForward>Major</RollForward>
-    <AllowedReferenceRelatedFileExtensions>.none</AllowedReferenceRelatedFileExtensions>
+    <!-- NuGet makes no .snupkg for a tool (BL-6868), so this managed package carries the portable PDBs, with Source Link, beside
+         its assemblies: .pdb is the one related file of a referenced assembly that is let through (no XML documentation). -->
+    <AllowedReferenceRelatedFileExtensions>.pdb</AllowedReferenceRelatedFileExtensions>
+    <CopyOutputSymbolsToPublishDirectory>true</CopyOutputSymbolsToPublishDirectory>
   </PropertyGroup>
 
   <ItemGroup>

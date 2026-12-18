@@ -8,7 +8,10 @@
 # resources.json and ai-help.md (BL-3147) are made by the describe job, for the dry run too.
 #
 # Surly.Curl.Api.<version>.nupkg and Surly.Libcurl.<version>.nupkg (BL-3146) are packed once each, platform-neutral,
-# and listed in SHA256SUMS beside the others (the checksum step covers every *.nupkg).
+# and listed in SHA256SUMS beside the others (the checksum step covers every *.nupkg and *.snupkg).
+# Each also has a .snupkg beside it (BL-6868): portable PDBs, bundled libraries included, with Source Link
+# to the commit; a numbered tag's release job pushes them to nuget.org after the packages and the release
+# holds them as assets. A .NET tool package (Surly.Curl, Surly.Curl.Mcp) cannot have one.
 #
 #   * Pushing a tag `v*` (e.g. v0.1.0) builds all six curl archives and the 16 `.nupkg` files
 #     (seven Surly.Curl, seven Surly.Curl.Mcp, Surly.Curl.Api and Surly.Libcurl), stamped with
@@ -403,7 +406,9 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: curl-library-packages
-          path: curl-library-packages/*.nupkg
+          path: |
+            curl-library-packages/*.nupkg
+            curl-library-packages/*.snupkg
           if-no-files-found: error
 
   # Lists the release's files in resources.json (BL-3147) and saves the help for AI agents as
@@ -426,7 +431,7 @@ jobs:
 
       - name: Checksums
         working-directory: dist
-        run: sha256sum curl-* *.nupkg > SHA256SUMS && cat SHA256SUMS
+        run: sha256sum curl-* *.nupkg *.snupkg > SHA256SUMS && cat SHA256SUMS
 
       - name: Save the help for AI agents
         run: |
@@ -549,5 +554,13 @@ jobs:
           packages=(*".$version.nupkg")
           if [ ${#packages[@]} -ne 16 ]; then echo "::error::expected 16 packages at $version, found ${#packages[@]}: ${packages[*]}"; exit 1; fi
           for package in "${packages[@]}"; do
-            dotnet nuget push "$package" --api-key "$NUGET_API_KEY" --source https://api.nuget.org/v3/index.json --skip-duplicate
+            dotnet nuget push "$package" --no-symbols --api-key "$NUGET_API_KEY" --source https://api.nuget.org/v3/index.json --skip-duplicate
+          done
+          # The symbol packages (BL-6868): portable PDBs with Source Link, for Surly.Curl.Api and
+          # Surly.Libcurl. Pushed on their own, after their packages, to the same source; nuget.org
+          # keeps them on its symbol server. A .NET tool package makes no .snupkg.
+          symbols=(*".$version.snupkg")
+          if [ ${#symbols[@]} -ne 2 ]; then echo "::error::expected 2 symbol packages at $version, found ${#symbols[@]}: ${symbols[*]}"; exit 1; fi
+          for symbol in "${symbols[@]}"; do
+            dotnet nuget push "$symbol" --api-key "$NUGET_API_KEY" --source https://api.nuget.org/v3/index.json --skip-duplicate
           done

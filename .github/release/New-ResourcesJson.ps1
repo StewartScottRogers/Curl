@@ -46,6 +46,12 @@ $blob = "$site/blob/master"
 
 function Get-ResourceDescription([string]$File) {
     switch -Regex ($File) {
+        '^Surly\.(?<package>Curl\.Api|Libcurl)\.\d.*\.snupkg$' {
+            $package = $Matches['package']
+            return @{ name = "$package symbols"; kind = 'symbols'; platform = 'any'
+                use = "The portable PDBs of Surly.$package with Source Link to this commit's source, for debugging into it. nuget.org takes it with the package; to step into the code from a package source folder, keep it beside the nupkg file."
+                docs = "$blob/DOWNLOAD.md" }
+        }
         '^curl-(?<rid>[a-z0-9-]+)\.(zip|tar\.gz)$' {
             $rid = $Matches['rid']
             $exe = if ($rid -like 'win-*') { 'curl.exe' } else { 'curl' }
