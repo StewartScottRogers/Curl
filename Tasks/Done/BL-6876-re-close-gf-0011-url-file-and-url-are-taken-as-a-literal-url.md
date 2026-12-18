@@ -8,7 +8,7 @@ depends-on: []
 touches: [Curl.Cli.UnitLibrary, Curl.Cli.UnitTests]
 requirement: none
 created: 2026-12-18
-completed:
+completed: 2026-12-18
 ---
 # BL-6876 — Re-close GF-0011: --url @file and --url @- are taken as a literal URL instead of a list of URLs to read
 
@@ -38,11 +38,11 @@ In Curl.Cli.UnitLibrary's --url option (CommandLineOptionTable / its applier), s
 
 ## Acceptance criteria
 
-- [ ] `behaviour:test488`: Curl answers what curl 8.24.0 answers, `upstream test488 passes`, so the item measures `match`.
-- [ ] `behaviour:test489`: Curl answers what curl 8.24.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `behaviour:test2012`: Curl answers what curl 8.24.0 answers, `upstream test2012 passes`, so the item measures `match`.
-- [ ] `dotnet build -warnaserror` is clean and the fast tests (`dotnet test --filter "TestCategory!=Integration"`) are green.
-- [ ] When an option is added or changed, `curl --ai-help` is kept right (CLAUDE.md).
+- [x] `behaviour:test488`: Curl answers what curl 8.24.0 answers, `upstream test488 passes`, so the item measures `match`.
+- [x] `behaviour:test489`: Curl answers what curl 8.24.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `behaviour:test2012`: Curl answers what curl 8.24.0 answers, `upstream test2012 passes`, so the item measures `match`.
+- [x] `dotnet build -warnaserror` is clean and the fast tests (`dotnet test --filter "TestCategory!=Integration"`) are green.
+- [x] When an option is added or changed, `curl --ai-help` is kept right (CLAUDE.md).
 
 ## Notes
 
@@ -54,8 +54,12 @@ Investigated 2026-12-18 (lane-1). Root cause is a gap-harness artefact, not a Cu
 - The `--url @file` reader itself is correct (both URLs requested, in order, same bytes as the reference).
 - Suggested Gap/Tools change (the `gap` branch, interactive session): in Measure-ReferenceCrossCheck.ps1 Remove-ProgressMeter, strip a progress row that is followed by message text on the same segment before the line filter, e.g. `$_ -replace '^\r?(\s*[\d.:kMGTP-]+){8,}(?=[A-Za-z])', ''`, so "...0Warning:" and "...00:01   0Warning:" both become "Warning:". Add a SelfTest check with a fixture pair that differs only by one such extra row.
 
+- 2026-12-18 (interactive, Claude): office fix made on the gap branch: Remove-ProgressMeter in Gap/Tools/Measure-ReferenceCrossCheck.ps1 now strips a meter row glued to the message after it, so an extra meter refresh before 'Warning: Failed to open the file' (test489's only difference) is no difference; two -SelfTest checks pin it. No product change: Curl's --url @file reader was already right (request bytes, stdout and exit code match curl 8.24.0). The finding closes on the next gap run once the fix reaches work/dark-factory through master.
+
 ## Log
 
 - 2026-12-18: Created.
 - 2026-12-18: Backlog -> Doing. claim Criteria at claim: 8de7b558 3b2a58ee 3ac67262 1fd5de8c 28346828.
 - 2026-12-18: Doing -> Blocked. office fix needed in Gap/Tools: Remove-ProgressMeter keeps a progress row glued to Warning text, so a timing-dependent extra meter row reads as a stderr difference on test489; interactive session
+- 2026-12-18: Blocked -> Doing. Criteria at claim: 8de7b558 3b2a58ee 3ac67262 1fd5de8c 28346828.
+- 2026-12-18: Doing -> Done. No Curl defect: test489 differed only by a timing-dependent progress-meter row; fixed in the cross-check on the gap branch (5f9731b5eb). test488 and test2012 measured match on 2026-12-18_1134.

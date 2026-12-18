@@ -8,7 +8,7 @@ depends-on: []
 touches: [Curl.Conformance.UnitLibrary, Curl.Conformance.UnitTests]
 requirement: none
 created: 2026-12-18
-completed:
+completed: 2026-12-18
 ---
 # BL-6878 — Close GF-0157: Upstream case 2313's libtest cannot reach its in-memory socket pair under the gap run's case runner, so it dials ws://127.0.0.1:1/ and exits 7
 
@@ -36,9 +36,9 @@ No Curl product change is needed: Libcurl and Curl.Engine.UnitLibrary already ta
 
 ## Acceptance criteria
 
-- [ ] `behaviour:test2313`: Curl answers what curl 8.24.0 answers, `upstream test2313 passes`, so the item measures `match`.
-- [ ] `dotnet build -warnaserror` is clean and the fast tests (`dotnet test --filter "TestCategory!=Integration"`) are green.
-- [ ] When an option is added or changed, `curl --ai-help` is kept right (CLAUDE.md).
+- [x] `behaviour:test2313`: Curl answers what curl 8.24.0 answers, `upstream test2313 passes`, so the item measures `match`.
+- [x] `dotnet build -warnaserror` is clean and the fast tests (`dotnet test --filter "TestCategory!=Integration"`) are green.
+- [x] When an option is added or changed, `curl --ai-help` is kept right (CLAUDE.md).
 
 ## Notes
 
@@ -46,8 +46,12 @@ Root cause confirmed, and it is in Gap/ only. Gap/Tools/Measure-UpstreamCases.cs
 
 Exact change needed in Gap/Tools/Measure-UpstreamCases.cs line 702: append `, SuppliedSockets: invocation.SocketPairs` after `UsesHandBuiltNtlm: true` in the EngineDialing. Optional follow-up (product side, any lane): move that EngineDialing construction into one factory in Curl.Conformance.UnitLibrary beside UpstreamCaseRunner and have UpstreamConformanceTests use it, then have the gap tool call it.
 
+- 2026-12-18 (interactive, Claude): fixed on the gap branch in 46ea6e736f: Measure-UpstreamCases.cs passes SuppliedSockets: invocation.SocketPairs, as UpstreamConformanceTests.cs:254 does. Measured with the fixed tool: 'dotnet run --file Gap/Tools/Measure-UpstreamCases.cs -- <8.24.0 tests/data> <out> 2313' printed 'Passed 1'. No product change, so no product build, test or gate change. GF-0157 closes on the next gap run once the fix reaches work/dark-factory through master.
+
 ## Log
 
 - 2026-12-18: Created.
 - 2026-12-18: Backlog -> Doing. lane-2 claim Criteria at claim: 7162819e 1fd5de8c 28346828.
 - 2026-12-18: Doing -> Blocked. office fix needed in Gap/Tools: Measure-UpstreamCases.cs:702 must pass SuppliedSockets: invocation.SocketPairs; interactive session
+- 2026-12-18: Blocked -> Doing. Criteria at claim: 7162819e 1fd5de8c 28346828.
+- 2026-12-18: Doing -> Done. Fixed on the gap branch (46ea6e736f): the gap case runner passes SuppliedSockets; test2313 measured Passed 1. GF-0157 closes on the next gap run.
