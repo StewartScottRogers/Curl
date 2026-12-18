@@ -31,3 +31,4 @@ Follow-up of BL-6867 (ADR-1653). `IConnection.WriteWithoutBlockingAsync` default
 ## Log
 
 - 2026-12-17: Created.
+- 2026-12-17: Backlog -> Doing. Criteria at claim: a8c144f1 1f8132c2 2ea827c4.
