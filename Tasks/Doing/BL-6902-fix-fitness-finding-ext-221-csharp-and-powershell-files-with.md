@@ -52,4 +52,4 @@ BCL survey (ADR-1639): use FileStreamOptions.UnixCreateMode from the BCL, as the
 ## Log
 
 - 2026-12-18: Created.
-
+- 2026-12-18: Backlog -> Doing. Criteria at claim: 5157eedc 67289245 06ae493a c271975f efc6e1b7.
