@@ -15,6 +15,10 @@
 .PARAMETER Version
     The package version to pack and consume. Defaults to a unique prerelease so no cached copy is reused.
 
+.PARAMETER PublishDirectory
+    Publishes into this folder, which is kept after the run, so a caller (Test-NativeAotDebugging.ps1, BL-6871)
+    can examine the native binary and its symbols. Defaults to a folder in the temporary work folder.
+
 .PARAMETER KeepWork
     Keeps the temporary folder (feed, package cache, publish output) instead of deleting it.
 #>
@@ -22,7 +26,8 @@
 param(
     [string] $RuntimeIdentifier = '',
     [string] $Version = ('0.0.0-aotconsumer.' + [DateTime]::UtcNow.ToString('yyyyMMddHHmmss')),
-    [switch] $KeepWork
+    [switch] $KeepWork,
+    [string] $PublishDirectory = ''
 )
 
 $ErrorActionPreference = 'Stop'
@@ -48,7 +53,7 @@ if ($env:OS -eq 'Windows_NT') {
 $work = Join-Path ([IO.Path]::GetTempPath()) ('aot-consumer-' + [Guid]::NewGuid().ToString('N'))
 $feed = Join-Path $work 'feed'
 $packages = Join-Path $work 'packages'
-$publish = Join-Path $work 'publish'
+$publish = if ($PublishDirectory) { [IO.Path]::GetFullPath($PublishDirectory) } else { Join-Path $work 'publish' }
 New-Item -ItemType Directory -Force $feed, $packages, $publish | Out-Null
 
 function Invoke-Dotnet {

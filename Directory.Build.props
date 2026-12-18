@@ -117,7 +117,7 @@
   <Target Name="BundleReferencedProjectSymbols" DependsOnTargets="ResolveReferences">
     <ItemGroup>
       <_BundledProjectAssembly Include="@(ReferenceCopyLocalPaths)" Condition="'%(ReferenceCopyLocalPaths.ReferenceSourceTarget)' == 'ProjectReference' And '%(ReferenceCopyLocalPaths.Extension)' == '.dll'" />
-      <_BundledProjectSymbol Include="@(_BundledProjectAssembly->'%(RootDir)%(Directory)%(Filename).pdb')" />      <TfmSpecificDebugSymbolsFile Include="@(_BundledProjectSymbol)" Condition="Exists('%(FullPath)')" TargetPath="/%(Filename).pdb" TargetFramework="$(TargetFramework)" />
+      <_BundledProjectSymbol Include="@(_BundledProjectAssembly->'%(RootDir)%(Directory)%(Filename).pdb')" />      <TfmSpecificDebugSymbolsFile Include="@(_BundledProjectSymbol)" Condition="Exists('%(FullPath)')" TargetPath="%(Filename).pdb" TargetFramework="$(TargetFramework)" />
     </ItemGroup>
   </Target>
 
