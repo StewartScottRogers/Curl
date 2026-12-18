@@ -697,6 +697,7 @@ public sealed class UpstreamCaseRunner(
             LibTestContext context = new(testNumber, invocation.Arguments)
             {
                 Engine = libTests!.CreateEngine(invocation),
+                SocketPairs = invocation.SocketPairs,
                 StandardOutput = invocation.StandardOutput,
                 StandardError = standardError,
             };

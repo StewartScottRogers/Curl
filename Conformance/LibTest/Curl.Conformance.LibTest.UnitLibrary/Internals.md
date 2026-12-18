@@ -15,7 +15,14 @@ upstream case runner runs for a case whose `<client><tool>` line names `lib%TEST
   the program name, copied, possibly none), `Url` (`argv[1]`, `null` when no argument was given, as `first.c` leaves `URL` for a case with no `<command>`) and `Argument2` to `Argument4`
   (`libtest_arg2` to `_arg4`, `null` when not given), and, set by the case runner, the `Engine`
   the program's `curl_global_init` takes (reaching the case's in-memory servers; the program's
-  cleanup disposes it), its `StandardOutput` and its `StandardError`.
+  cleanup disposes it), its `StandardOutput` and its `StandardError`, and `SocketPairs`.
+- `LibTestSocketPairs` is a program's `socketpair()` (ADR-1654, BL-6866): `Create` makes an in-memory
+  `LibTestSocketPair` whose libcurl end stands under a number (from 23130) the program's open-socket callback
+  returns. The case runner puts the invocation's table on the context and the harness gives the same table to the
+  engine as `EngineDialing.SuppliedSockets` (ADR-1652), which takes that end as the transfer's connection. The
+  server side is `ServerWrite`, `ServerRead` and `ShutDownServerReading` (later libcurl writes throw
+  `IOException`); `BufferSize` (`SO_SNDBUF`/`SO_RCVBUF`) bounds what `WriteWithoutBlockingAsync` takes, while
+  `WriteAsync` takes everything. `Lib2313` drives it through `Lib2313Server` (`t2313_drain`, `t2313_next`).
 - `LibTestPrograms` is the table of ported programs by `ProgramName` the case runner looks a
   case's `<tool>` up in (BL-2556): an explicit list, never a reflection scan (AOT).
   `LibTestPrograms.Ported` is the table each port task appends its program to.

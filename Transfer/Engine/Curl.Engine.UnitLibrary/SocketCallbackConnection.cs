@@ -49,6 +49,9 @@ internal sealed class SocketCallbackConnection(IConnection inner, CurlSocketClos
     public ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken) => inner.WriteAsync(buffer, cancellationToken);
 
     /// <inheritdoc />
+    public ValueTask<int> WriteWithoutBlockingAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken) => inner.WriteWithoutBlockingAsync(buffer, cancellationToken);
+
+    /// <inheritdoc />
     public ValueTask FlushAsync(CancellationToken cancellationToken) => inner.FlushAsync(cancellationToken);
 
     /// <inheritdoc />

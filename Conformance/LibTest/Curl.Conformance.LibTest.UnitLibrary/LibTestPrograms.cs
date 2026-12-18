@@ -280,6 +280,7 @@ public sealed class LibTestPrograms
         new Lib2306(),
         new Lib2308(),
         new Lib2309(),
+        new Lib2313(TimeProvider.System),
         new Lib2380(),
         new Lib2397(),
         new Lib2402(TimeProvider.System),

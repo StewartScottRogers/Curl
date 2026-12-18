@@ -5,7 +5,7 @@ priority: Low
 assignee: Claude
 pipeline: feature
 depends-on: []
-touches: [Transfer/Networking/Curl.Networking.UnitLibrary/StreamConnection.cs, Transfer/Networking/Curl.Networking.UnitLibrary/PooledConnection.cs, Transfer/Networking/Curl.Networking.UnitLibrary/TcpIoTraceConnection.cs, Transfer/Engine/Curl.Engine.UnitLibrary/SocketCallbackConnection.cs, Transfer/Engine/Curl.Engine.UnitLibrary/SocketActionGatedConnection.cs]
+touches: [Transfer/Networking/Curl.Networking.UnitLibrary/StreamConnection.cs, Transfer/Networking/Curl.Networking.UnitLibrary/PooledConnection.cs, Transfer/Networking/Curl.Networking.UnitLibrary/TcpIoTraceConnection.cs, Transfer/Engine/Curl.Engine.UnitLibrary/SocketActionGatedConnection.cs]
 requirement: none
 created: 2026-12-17
 completed:
@@ -23,7 +23,7 @@ Follow-up of BL-6867 (ADR-1653). `IConnection.WriteWithoutBlockingAsync` default
 ## Acceptance criteria
 
 - [ ] `StreamConnection.WriteWithoutBlockingAsync` over a socket whose send buffer is full answers 0 at once, and a partial count when part fits, with tests in `Curl.Networking.IntegrationTests` (a real loopback socket pair).
-- [ ] `PooledConnection`, `TcpIoTraceConnection`, `SocketCallbackConnection` and `SocketActionGatedConnection` forward `WriteWithoutBlockingAsync` to the connection they wrap, each with a focused unit test.
+- [ ] `PooledConnection`, `TcpIoTraceConnection` and `SocketActionGatedConnection` (`SocketCallbackConnection` already does, BL-6866) forward `WriteWithoutBlockingAsync` to the connection they wrap, each with a focused unit test.
 - [ ] Measure-CodeQuality reports no member outside the four gates for the changed libraries, dotnet build is clean and the fast tests are green.
 
 ## Notes
