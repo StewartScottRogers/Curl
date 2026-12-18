@@ -50,6 +50,12 @@ Known duplicates:
 
 ## Notes
 
+- 2026-12-18 (interactive, Claude): measured all three suspected duplicates; ADR-1657 records the evidence and the decision.
+  - **Duplicate 1 is not a CI duplicate.** Both master runs' `Tree already tested` logs say `Neither the head commit nor a parent with tree f25c3fd7d2... has a passed CI push run; running every job.` The merge tree really was new: master held gap PR #499 (`Gap/Tools/Measure-ReferenceCrossCheck.ps1`, two `Gap/Findings/` files), which had not been merged back into work/dark-factory before the shift-end merge. The fix is the existing rule: merge master back into work/dark-factory after every audit or gap merge, so the shift-end merge's tree equals one a push run passed and `tested-tree` skips it. No CI change.
+  - **Duplicate 2 is fixed.** From 2026-12-10 to 2026-12-17, gap pull-request runs used 186 macOS runner minutes (12 of 16 runs reached a macOS runner), against 283 for gap push runs on the same commits. `ci.yml` (guard-hooks, audit-self-tests, test, mcp-pack, quality-shard, quality) and `integration.yml` (integration) now skip a pull request whose head repository is this repository, which replaces ADR-0814's `factory/merge-` test. Fork pull requests still run everything. The audit guard keeps its own `if`.
+  - **Duplicate 3 costs nothing.** All 123 cancelled work/dark-factory push runs of 2026-12-17 and 2026-12-18 had no jobs: concurrency cancelled them while they waited, so none took a runner.
+  - The change is on `guard/ci-macos-dedupe`, built from master because `ci.yml` is a guard file, as pull request #505.
+
 ## Log
 
 - 2026-12-18: Created.
