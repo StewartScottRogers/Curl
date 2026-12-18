@@ -6,7 +6,7 @@
     Test A (Test-ManagedDebugging.ps1) checks managed symbols; it never stands in for this test, because a
     Native AOT binary holds machine code that only native symbols describe. This test:
       1. runs Validation/AotConsumer/Test-AotConsumer.ps1, which packs the libraries, publishes the consumer
-         with PublishAot=true and warnings as errors, and runs the native binary (it must exit 0);
+         with PublishAot=true, fails on any warning of the publish, and runs the native binary (it must exit 0);
       2. runs .github/release/Save-NativeSymbols.ps1 (BL-6869) on the published binary, which throws unless a
          native symbol file exists beside it and carries the binary's identifier: Windows PDB GUID and age,
          Linux GNU build-id of the .dbg, macOS UUID of the .dSYM;
@@ -88,7 +88,8 @@ function Test-WindowsDisassembly([string] $Binary) {
 
 function Test-ElfDisassembly([string] $Binary, [string] $Symbols) {
     Write-Host "== readelf -sW $Symbols, then objdump -d $Binary"
-    $symbolLine = Invoke-Tool 'readelf' @('-sW', $Symbols) | Where-Object { $_ -match "\s$methodPattern\w*$" } | Select-Object -First 1
+    # The ELF symbol carries its assembly and namespace before the type: Curl_Api_Curl_Api_CurlClient__Create.
+    $symbolLine = Invoke-Tool 'readelf' @('-sW', $Symbols) | Where-Object { $_ -match "\s\w*$methodPattern\w*$" } | Select-Object -First 1
     if (-not $symbolLine) { throw "the .dbg has no symbol matching *$methodPattern*" }
     $columns = ($symbolLine.Trim() -split '\s+')
     $start = [Convert]::ToUInt64($columns[1], 16)

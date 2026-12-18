@@ -18,8 +18,10 @@ Both scripts run in `release.yml` before anything is pushed to nuget.org, togeth
 `.snupkg` beside each `.nupkg`, holding a portable PDB for every assembly, and the same `.snupkg` files are release
 assets. Every PDB carries Source Link: it maps the sources to
 `https://raw.githubusercontent.com/StewartScottRogers/Curl/<commit>/*`, where `<commit>` is the commit the package was
-built from (also the `commit` of the nuspec's `<repository>` element). Builds on GitHub Actions are deterministic
-(`ContinuousIntegrationBuild`), so a PDB belongs to exactly one build.
+built from (also the `commit` of the nuspec's `<repository>` element). Packs and publishes on GitHub Actions are
+deterministic (`ContinuousIntegrationBuild`, source paths mapped to `/_/`), so a PDB belongs to exactly one build. Plain
+builds and test runs keep their real source paths, and test projects never map theirs, because tests find their files
+through `[CallerFilePath]` (BL-6874).
 
 Tool packages (`Surly.Curl`, `Surly.Curl.Mcp`) cannot have a `.snupkg` (NuGet error NU5017); the managed Windows
 `Surly.Curl` runtime package carries its portable PDBs beside its assemblies.
@@ -127,7 +129,7 @@ contain line records for `CurlClient.cs`.
 ### What Test B checks
 
 Test B runs on the machine of the platform it tests. It runs the AOT consumer check (pack, publish with `PublishAot`
-and warnings as errors, run the native binary with no .NET runtime); runs `Save-NativeSymbols.ps1`, which fails unless
+and failing on any warning, run the native binary with no .NET runtime); runs `Save-NativeSymbols.ps1`, which fails unless
 the symbol file exists beside the binary and carries its identifier (Windows PDB GUID and age, Linux build-id, macOS
 Mach-O UUID); then finds `Curl.Api.CurlClient.Create` through the symbols and disassembles it with the platform tool
 (`dumpbin /disasm`, `objdump -d`, `otool -tV`), failing when there is no such symbol or no instruction.
@@ -155,7 +157,9 @@ operating system's toolchain.
 - Locals and call stacks of managed frames are only partly shown by native debuggers; managed debugging
   (Test A) needs the JIT build, so reproduce logic problems with the managed package first.
 - Reflection, dynamic code generation and unbounded dynamic loading are unavailable; Curl uses none, which is checked by
-  publishing with `-warnaserror` and failing on any IL2xxx or IL3xxx warning.
+  publishing the consumer and failing on any IL2xxx or IL3xxx warning, or any other warning but one: on macOS,
+  dsymutil's note that the runner's clang module cache (`*.pcm`) is missing, which describes the build machine, not
+  the packages (BL-6874).
 - A package is AOT compatible only if a `PublishAot` consumer builds with zero trim and AOT warnings; the consumer
   check does that on every release.
 - Native debuggers cannot always step through `async` state machines line by line; set breakpoints in the method

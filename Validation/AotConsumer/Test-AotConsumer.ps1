@@ -4,9 +4,9 @@
 
 .DESCRIPTION
     Packs Curl.Api and Libcurl into a temporary feed, restores the AotConsumer project from that feed
-    (it references the packages by version, never by project), publishes it with PublishAot=true and
-    warnings as errors for the runtime identifier, fails on any IL2xxx or IL3xxx warning in the publish
-    output, then runs the native binary, which does a loopback transfer through each package and exits 0
+    (it references the packages by version, never by project), publishes it with PublishAot=true for the
+    runtime identifier, fails on any IL2xxx or IL3xxx warning and on any other warning in the publish output
+    but dsymutil's missing clang module cache on macOS, then runs the native binary, which does a loopback transfer through each package and exits 0
     only on success. Runs under Windows PowerShell and PowerShell 7 (pwsh) on Windows, Linux and macOS.
 
 .PARAMETER RuntimeIdentifier
@@ -80,14 +80,23 @@ try {
     Write-Host "== Publishing AotConsumer native AOT for $RuntimeIdentifier"
     # RestorePackagesPath keeps the consumer's restore apart from the global cache, so a package of the
     # same version from an earlier run can never stand in for the one just packed.
+    # Every warning fails the check, as -warnaserror did, but the publish itself runs without -warnaserror: on
+    # macOS dsymutil warns that the clang module cache (*.pcm) the platform's static libraries were built with
+    # is missing on the runner, and -warnaserror made that, a note about the build machine that no change to
+    # Curl can remove, fail the publish (BL-6874). That one warning is the only one let through.
     $publishOutput = Invoke-Dotnet @('publish', (Join-Path $consumerDirectory 'AotConsumer.csproj'), '-c', 'Release',
         '-r', $RuntimeIdentifier, '-p:PublishAot=true', "-p:SurlyVersion=$Version",
         "-p:RestoreAdditionalProjectSources=$feed", "-p:RestorePackagesPath=$packages",
-        '-warnaserror', '-o', $publish)
+        '-o', $publish)
 
     $trimWarnings = @($publishOutput | Where-Object { $_ -match '\bIL[23]\d{3}\b' })
     if ($trimWarnings.Count -gt 0) {
         throw ("the publish reported AOT or trim warnings:`n" + (($trimWarnings | Select-Object -Unique) -join "`n"))
+    }
+    $warnings = @($publishOutput | Where-Object { $_ -cmatch '(^|\s|:)warning( [A-Za-z]+\d+)?\s*:' } |
+        Where-Object { $_ -notmatch '\.pcm: No such file or directory' })
+    if ($warnings.Count -gt 0) {
+        throw ("the publish reported warnings:`n" + (($warnings | Select-Object -Unique) -join "`n"))
     }
 
     Write-Host '== Running the published binary'
