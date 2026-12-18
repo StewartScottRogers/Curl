@@ -37,3 +37,4 @@ Found by BL-6864. lib2313.c opens a `socketpair`, returns one end from `CURLOPT_
 - 2026-12-17: Created.
 - 2026-12-17: Backlog -> Doing. Criteria at claim: e50cf82c 291b37ce 2ea827c4.
 - 2026-12-17: Doing -> Backlog. Criterion 1 done (ADR-1652, harness open-socket seam); lib2313 needs non-blocking curl_ws_send with a queued auto-PONG first, filed as BL-6867, which this now depends on.
+- 2026-12-17: Backlog -> Doing. Criteria at claim: e50cf82c 291b37ce 2ea827c4.
