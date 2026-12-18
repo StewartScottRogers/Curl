@@ -39,7 +39,7 @@ Do:
 
 ## Notes
 
-Native symbols are release assets, one archive per native binary and RID, never inside the packages (ADR-1654): `curl-<rid>-symbols`, `curl-mcp-<rid>-symbols`, and `curl-tool-<rid>-symbols` (non-Windows Surly.Curl runtime packages; the Windows ones are managed and carry portable PDBs). `.github/release/Save-NativeSymbols.ps1` runs on each runner and throws unless the identifiers match (Windows PDB GUID+age from the PE CodeView record vs the MSF PDB info stream; Linux `readelf -n` build-id; macOS `dwarfdump --uuid`); for package binaries it reads the binary back out of the nupkg. `Curl.Console.csproj` and `Curl.Mcp.csproj` set `CopyOutputSymbolsToPublishDirectory=false` only while packing, so a plain `dotnet publish` leaves the native symbols beside the binary and the packages stay free of the 150 MB native PDB (the Mcp package no longer holds Curl.Mcp.pdb).
+Native symbols are release assets, one archive per native binary and RID, never inside the packages (ADR-1655): `curl-<rid>-symbols`, `curl-mcp-<rid>-symbols`, and `curl-tool-<rid>-symbols` (non-Windows Surly.Curl runtime packages; the Windows ones are managed and carry portable PDBs). `.github/release/Save-NativeSymbols.ps1` runs on each runner and throws unless the identifiers match (Windows PDB GUID+age from the PE CodeView record vs the MSF PDB info stream; Linux `readelf -n` build-id; macOS `dwarfdump --uuid`); for package binaries it reads the binary back out of the nupkg. `Curl.Console.csproj` and `Curl.Mcp.csproj` set `CopyOutputSymbolsToPublishDirectory=false` only while packing, so a plain `dotnet publish` leaves the native symbols beside the binary and the packages stay free of the 150 MB native PDB (the Mcp package no longer holds Curl.Mcp.pdb).
 
 Verified locally on win-x64 (Linux and macOS are checked by release.yml on their runners, not locally):
 - `dotnet publish Hosts/Curl/Curl.Console -c Release -r win-x64`: curl.exe `A4C4AC01-BC11-4EDC-824F-EDBCA96DED9A-2`, curl.pdb the same.
@@ -49,4 +49,4 @@ Verified locally on win-x64 (Linux and macOS are checked by release.yml on their
 
 - 2026-12-17: Created.
 - 2026-12-17: Backlog -> Doing. Criteria at claim: 00b8d1d5 eb3c7e98 2507d0d2 beb5dd69 248b7304.
-- 2026-12-17: Doing -> Done. Native AOT symbols (pdb, dbg, dSYM) released as per-RID archives for curl, curl-mcp and tool runtime packages, each checked against its binary; ADR-1654
+- 2026-12-17: Doing -> Done. Native AOT symbols (pdb, dbg, dSYM) released as per-RID archives for curl, curl-mcp and tool runtime packages, each checked against its binary; ADR-1655

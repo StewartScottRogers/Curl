@@ -13,7 +13,7 @@
 # to the commit; a numbered tag's release job pushes them to nuget.org after the packages and the release
 # holds them as assets. A .NET tool package (Surly.Curl, Surly.Curl.Mcp) cannot have one.
 #
-# Every native-AOT binary has its native symbols released beside it (BL-6869, ADR-1654): curl-<rid>-symbols,
+# Every native-AOT binary has its native symbols released beside it (BL-6869, ADR-1655): curl-<rid>-symbols,
 # curl-mcp-<rid>-symbols and curl-tool-<rid>-symbols (not for the managed Windows tool packages), each a .zip
 # (Windows: the native .pdb) or .tar.gz (Linux: the .dbg; macOS: the .dSYM). Save-NativeSymbols.ps1 fails the job
 # unless the symbols' PDB GUID and age, GNU build-id or Mach-O UUID equal the binary's.
@@ -142,7 +142,7 @@ jobs:
           if-no-files-found: error
 
       # The binary is stripped (Linux, macOS) or linked apart from its symbols (Windows), so its native
-      # symbols are released as an archive of their own (BL-6869, ADR-1654). The script fails the job
+      # symbols are released as an archive of their own (BL-6869, ADR-1655). The script fails the job
       # unless they carry the binary's own identifier: PDB GUID and age, GNU build-id or Mach-O UUID.
       - name: Check the native symbols match the binary and archive them
         shell: pwsh
@@ -278,7 +278,7 @@ jobs:
           if-no-files-found: error
 
       # The runtime package holds the native binary alone, so its native symbols are released as an
-      # archive of their own (BL-6869, ADR-1654). The binary is read back out of the package, and the
+      # archive of their own (BL-6869, ADR-1655). The binary is read back out of the package, and the
       # job fails unless the symbols carry its own identifier.
       - name: Check the native symbols match the packaged binary and archive them
         if: matrix.rid != 'any'
@@ -413,7 +413,7 @@ jobs:
           if-no-files-found: error
 
       # A runtime package off Windows holds a stripped native binary alone, so its native symbols are
-      # released as an archive of their own (BL-6869, ADR-1654), checked against the packaged binary. A
+      # released as an archive of their own (BL-6869, ADR-1655), checked against the packaged binary. A
       # Windows one is managed: its portable PDBs, with Source Link, are inside the package.
       - name: Check the native symbols match the packaged binary and archive them
         if: matrix.rid != 'any' && !startsWith(matrix.rid, 'win-')

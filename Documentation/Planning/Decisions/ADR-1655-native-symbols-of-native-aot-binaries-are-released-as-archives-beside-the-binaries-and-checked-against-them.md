@@ -1,4 +1,4 @@
-# ADR-1654: Native symbols of native-AOT binaries are released as archives beside the binaries and checked against them
+# ADR-1655: Native symbols of native-AOT binaries are released as archives beside the binaries and checked against them
 
 - Status: Accepted
 - Date: 2026-12-17

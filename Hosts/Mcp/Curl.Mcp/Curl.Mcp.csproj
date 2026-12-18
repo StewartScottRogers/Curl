@@ -54,7 +54,7 @@
 
   <!--
     A runtime package carries the native binary alone: its native symbols (about 170 MB of Curl.Mcp.pdb on Windows) are
-    released as an archive of their own, checked against the packaged binary (BL-6869, ADR-1654). Packing leaves them in
+    released as an archive of their own, checked against the packaged binary (BL-6869, ADR-1655). Packing leaves them in
     bin/Release/net10.0/<rid>/native; a plain `dotnet publish` keeps them beside the binary.
   -->
   <PropertyGroup Condition=" '$(_IsPacking)' == 'true' ">

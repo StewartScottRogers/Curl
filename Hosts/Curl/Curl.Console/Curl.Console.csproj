@@ -78,7 +78,7 @@
   </PropertyGroup>
 
   <!--
-    A runtime package carries the native binary alone: no symbols to download (BL-6869, ADR-1654). Packing leaves the
+    A runtime package carries the native binary alone: no symbols to download (BL-6869, ADR-1655). Packing leaves the
     native symbols (curl.pdb, curl.dbg, curl.dSYM) in bin/Release/net10.0/<rid>/native, and release.yml's
     Save-NativeSymbols.ps1 checks them against the binary and attaches them to the release. A plain
     `dotnet publish` keeps them in its output folder, beside the binary it made them for.

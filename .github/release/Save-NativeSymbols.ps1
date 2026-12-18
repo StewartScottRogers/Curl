@@ -3,7 +3,7 @@
   Checks that a native-AOT binary's symbol file belongs to it, then archives the symbols for the release.
 
 .DESCRIPTION
-  Run by release.yml on the runner that built the binary (BL-6869, ADR-1654), because native AOT cannot
+  Run by release.yml on the runner that built the binary (BL-6869, ADR-1655), because native AOT cannot
   cross-compile and each platform's symbols are read with that platform's own tools. A binary is
   released only with a symbol artefact that matches it, so a mismatch throws and the job fails.
 
