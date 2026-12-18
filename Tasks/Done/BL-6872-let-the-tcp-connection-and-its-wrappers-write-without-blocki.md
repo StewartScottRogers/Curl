@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Networking/Curl.Networking.UnitLibrary/StreamConnection.cs, Transfer/Networking/Curl.Networking.UnitLibrary/PooledConnection.cs, Transfer/Networking/Curl.Networking.UnitLibrary/TcpIoTraceConnection.cs, Transfer/Engine/Curl.Engine.UnitLibrary/SocketActionGatedConnection.cs]
 requirement: none
 created: 2026-12-17
-completed:
+completed: 2026-12-17
 ---
 # BL-6872 — Let the TCP connection and its wrappers write without blocking, so a connect-only curl_ws_send over a real socket answers CURLE_AGAIN
 
@@ -22,13 +22,16 @@ Follow-up of BL-6867 (ADR-1653). `IConnection.WriteWithoutBlockingAsync` default
 
 ## Acceptance criteria
 
-- [ ] `StreamConnection.WriteWithoutBlockingAsync` over a socket whose send buffer is full answers 0 at once, and a partial count when part fits, with tests in `Curl.Networking.IntegrationTests` (a real loopback socket pair).
-- [ ] `PooledConnection`, `TcpIoTraceConnection` and `SocketActionGatedConnection` (`SocketCallbackConnection` already does, BL-6866) forward `WriteWithoutBlockingAsync` to the connection they wrap, each with a focused unit test.
-- [ ] Measure-CodeQuality reports no member outside the four gates for the changed libraries, dotnet build is clean and the fast tests are green.
+- [x] `StreamConnection.WriteWithoutBlockingAsync` over a socket whose send buffer is full answers 0 at once, and a partial count when part fits, with tests in `Curl.Networking.IntegrationTests` (a real loopback socket pair).
+- [x] `PooledConnection`, `TcpIoTraceConnection` and `SocketActionGatedConnection` (`SocketCallbackConnection` already does, BL-6866) forward `WriteWithoutBlockingAsync` to the connection they wrap, each with a focused unit test.
+- [x] Measure-CodeQuality reports no member outside the four gates for the changed libraries, dotnet build is clean and the fast tests are green.
 
 ## Notes
+
+- 2026-12-17 (lane 2): ADR-1656. StreamConnection sends through NonBlockingSocketSend (non-blocking Socket.Send, mode restored; WouldBlock gives 0); PooledConnection, ReadAheadServedConnection, SocketActionGatedConnection (no writable wait) and TcpIoTraceConnection (send line with taken count, or 81, 0) forward it; TLS and the HTTP exchange wrappers keep the default (SslStream cannot write a record partly). Windows loopback may take a whole 64 MiB, measured. Measure-CodeQuality -SkipTestRun: Curl.Networking.UnitLibrary and Curl.Engine.UnitLibrary 0 failing. Its full run stops on Curl.Api.UnitTests SurlyPackageMetadataTests.ConsoleProject_PacksItsWindowsToolWithoutAnExecutable... (Sequence contains more than one matching element), unrelated to this task.
 
 ## Log
 
 - 2026-12-17: Created.
 - 2026-12-17: Backlog -> Doing. Criteria at claim: a8c144f1 1f8132c2 2ea827c4.
+- 2026-12-17: Doing -> Done. connect-only curl_ws_send over a real TCP socket takes what the socket takes and answers CURLE_AGAIN when full; plaintext wrappers forward it (ADR-1656)

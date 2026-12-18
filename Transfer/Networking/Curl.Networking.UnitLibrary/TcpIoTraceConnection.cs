@@ -88,6 +88,19 @@ internal sealed class TcpIoTraceConnection(IConnection inner, ITransferEvents ev
     }
 
     /// <inheritdoc />
+    /// <remarks>
+    /// Writes the send line for the bytes the inner connection took: <c>send(len=&lt;n&gt;) -&gt; 0, &lt;taken&gt;</c>,
+    /// or <c>-&gt; 81, 0</c> (<c>CURLE_AGAIN</c>, as the read's would-block line) when it took none (BL-6872).
+    /// </remarks>
+    public async ValueTask<int> WriteWithoutBlockingAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken)
+    {
+        var taken = await inner.WriteWithoutBlockingAsync(buffer, cancellationToken).ConfigureAwait(false);
+        var result = taken == 0 ? "81, 0" : $"0, {taken}";
+        events.ReportInfo($"[{Lines.FilterName}] send(len={buffer.Length}) -> {result}");
+        return taken;
+    }
+
+    /// <inheritdoc />
     public ValueTask FlushAsync(CancellationToken cancellationToken) => inner.FlushAsync(cancellationToken);
 
     /// <inheritdoc />

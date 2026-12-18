@@ -77,6 +77,14 @@ internal sealed class SocketActionGatedConnection(IConnection inner, TransferSoc
     }
 
     /// <inheritdoc />
+    /// <remarks>
+    /// Does not wait for the writable signal: it asks the socket what it takes now, as <c>Curl_senddata</c> does
+    /// (BL-6872).
+    /// </remarks>
+    public ValueTask<int> WriteWithoutBlockingAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken) =>
+        inner.WriteWithoutBlockingAsync(buffer, cancellationToken);
+
+    /// <inheritdoc />
     public ValueTask FlushAsync(CancellationToken cancellationToken) => inner.FlushAsync(cancellationToken);
 
     /// <inheritdoc />

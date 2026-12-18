@@ -47,6 +47,10 @@ internal sealed class ReadAheadServedConnection(IConnection plaintext, Connectio
         plaintext.WriteAsync(buffer, cancellationToken);
 
     /// <inheritdoc />
+    public ValueTask<int> WriteWithoutBlockingAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken) =>
+        plaintext.WriteWithoutBlockingAsync(buffer, cancellationToken);
+
+    /// <inheritdoc />
     public ValueTask FlushAsync(CancellationToken cancellationToken) => plaintext.FlushAsync(cancellationToken);
 
     /// <inheritdoc />
