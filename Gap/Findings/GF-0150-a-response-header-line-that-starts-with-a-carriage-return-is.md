@@ -5,11 +5,11 @@ area: behaviour
 platform: windows
 key: behaviour:header-line-starting-with-carriage-return-message
 severity: Medium
-status: open
+status: closed
 scope: target
 introduced-in:
 opened: 2026-12-16_1923
-closed:
+closed: 2026-12-17_1320
 regression: false
 items: [behaviour:test2111]
 touches: [Curl.Original.Protocol.Http.UnitLibrary, Curl.Original.Protocol.Http.UnitTests]
@@ -33,8 +33,10 @@ In Curl.Original.Protocol.Http.UnitLibrary, refuse a header line after the statu
 ## Measurements
 
 - 2026-12-16_1923: 1 of 1 items are gaps.
+- 2026-12-17_1320: 0 of 1 items are gaps.
 
 ## Log
 
 - 2026-12-16_1923: Opened by gap-behaviour.
 - 2026-12-16_2109: Filed BL-6849.
+- 2026-12-17_1320: Closed: run 2026-12-17_1320 measured every item as match or excluded on windows.

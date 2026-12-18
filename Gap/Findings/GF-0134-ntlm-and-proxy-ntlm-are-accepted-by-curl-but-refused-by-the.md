@@ -5,11 +5,11 @@ area: options
 platform: windows
 key: options:ntlm-refused-by-reference-build
 severity: Medium
-status: open
+status: closed
 scope: target
 introduced-in: 7.10.6
 opened: 2026-12-11_1627
-closed:
+closed: 2026-12-17_1320
 regression: true
 items: [options:--ntlm, options:--proxy-ntlm, options:--proxy-ntlm:no-form]
 touches: [Curl.Cli.UnitLibrary, Curl.Cli.UnitTests]
@@ -35,6 +35,7 @@ The Windows reference is built without NTLM and refuses --ntlm and --proxy-ntlm 
 - 2026-12-11_1627: 3 of 3 items are gaps.
 - 2026-12-11_1826: 0 of 3 items are gaps.
 - 2026-12-16_1923: 3 of 3 items are gaps.
+- 2026-12-17_1320: 0 of 3 items are gaps.
 
 ## Log
 
@@ -42,3 +43,4 @@ The Windows reference is built without NTLM and refuses --ntlm and --proxy-ntlm 
 - 2026-12-11_1826: Closed: run 2026-12-11_1826 measured every item as match or excluded on windows.
 - 2026-12-16_1923: Reopened as a regression: run 2026-12-16_1923 measured options:--ntlm, options:--proxy-ntlm, options:--proxy-ntlm:no-form as gap again on windows.
 - 2026-12-16_2109: Filed BL-6836.
+- 2026-12-17_1320: Closed: run 2026-12-17_1320 measured every item as match or excluded on windows.

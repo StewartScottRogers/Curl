@@ -33,6 +33,7 @@ Make no change to Curl's product code. The cause is the same stale target as beh
 ## Measurements
 
 - 2026-12-16_1923: 1 of 1 items are gaps.
+- 2026-12-17_1320: 0 of 1 items are gaps. 1 not in this run's measurement.
 
 ## Log
 

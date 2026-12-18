@@ -58,6 +58,7 @@ Give Curl.Conformance.UnitLibrary one public way to dial the http-unix server, f
 - 2026-12-11_1627: 0 of 2 items are gaps.
 - 2026-12-11_1826: 0 of 2 items are gaps.
 - 2026-12-16_1923: 0 of 2 items are gaps.
+- 2026-12-17_1320: 0 of 2 items are gaps.
 
 ## Log
 

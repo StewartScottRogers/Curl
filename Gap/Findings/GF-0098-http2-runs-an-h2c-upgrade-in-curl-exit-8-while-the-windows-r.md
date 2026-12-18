@@ -50,6 +50,7 @@ No change to Curl's HTTP/2 Upgrade handling: Curl.Protocol.Http.UnitLibrary alre
 - 2026-12-11_1627: 0 of 1 items are gaps.
 - 2026-12-11_1826: 0 of 1 items are gaps.
 - 2026-12-16_1923: 0 of 1 items are gaps.
+- 2026-12-17_1320: 0 of 1 items are gaps.
 
 ## Log
 

@@ -67,6 +67,7 @@ In Curl.Cookies.UnitLibrary: strip a trailing dot from both the Domain attribute
 - 2026-12-11_1627: 1 of 2 items are gaps.
 - 2026-12-11_1826: 0 of 2 items are gaps.
 - 2026-12-16_1923: 0 of 2 items are gaps.
+- 2026-12-17_1320: 0 of 2 items are gaps.
 
 ## Log
 

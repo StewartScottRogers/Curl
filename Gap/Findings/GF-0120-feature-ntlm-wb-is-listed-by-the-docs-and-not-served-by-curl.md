@@ -41,6 +41,7 @@ Hand-build the winbind NTLM helper protocol (the ntlm_auth helper that curl's nt
 - 2026-12-11_1627: 0 of 1 items are gaps.
 - 2026-12-11_1826: 0 of 1 items are gaps.
 - 2026-12-16_1923: 0 of 1 items are gaps.
+- 2026-12-17_1320: 0 of 1 items are gaps.
 
 ## Log
 

@@ -67,6 +67,7 @@ Make Curl's advertised features match its behaviour. On Windows, add SSPI to the
 - 2026-12-11_1627: 0 of 25 items are gaps.
 - 2026-12-11_1826: 0 of 25 items are gaps.
 - 2026-12-16_1923: 0 of 25 items are gaps. 24 not in this run's measurement.
+- 2026-12-17_1320: 0 of 25 items are gaps. 24 not in this run's measurement.
 
 ## Log
 
