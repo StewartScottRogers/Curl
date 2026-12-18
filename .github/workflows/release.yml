@@ -53,6 +53,7 @@ on:
       - Hosts/Api/Curl.Api/**
       - Hosts/Libcurl/Libcurl/**
       - Validation/AotConsumer/**
+      - Validation/DebuggingChecks/**
       - Directory.Build.props
       - global.json
   workflow_dispatch:
@@ -549,9 +550,52 @@ jobs:
         shell: pwsh
         run: ./Validation/AotConsumer/Test-AotConsumer.ps1 -RuntimeIdentifier '${{ matrix.rid }}'
 
+  # The second gate before anything is released or pushed to nuget.org (BL-6871): the two debugging checks.
+  # Test A (managed) needs the .snupkg PDBs to match their assemblies, Source Link to name the commit,
+  # sequence points to exist and the JIT to disassemble Curl methods; it also needs the Source Link
+  # URL of a real source file to resolve, so the commit must be pushed (it is, for a tag or master).
+  # Test B (Native AOT) publishes the consumer native AOT, runs it, checks the native symbols against
+  # the binary and disassembles a Curl method with dumpbin, objdump or otool. Test A does not stand
+  # in for Test B. A failure of either stops the release and the nuget.org push.
+  validate-debugging:
+    name: Validate the debugging checks ${{ matrix.rid }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { rid: win-x64,    runner: windows-latest }
+          - { rid: linux-x64,  runner: ubuntu-22.04 }
+          - { rid: osx-arm64,  runner: macos-latest }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      - name: Install the native toolchain
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y clang zlib1g-dev binutils
+
+      - name: Test A, managed debugging (PDBs, Source Link, sequence points, JIT disassembly)
+        if: startsWith(github.ref, 'refs/tags/v') || github.ref == 'refs/heads/master'
+        shell: pwsh
+        run: ./Validation/DebuggingChecks/Test-ManagedDebugging.ps1 -ResolveSourceUrl
+
+      - name: Test A, managed debugging, without resolving the pushed commit (a branch or pull request build)
+        if: ${{ !(startsWith(github.ref, 'refs/tags/v') || github.ref == 'refs/heads/master') }}
+        shell: pwsh
+        run: ./Validation/DebuggingChecks/Test-ManagedDebugging.ps1
+
+      - name: Test B, Native AOT debugging (native symbols, disassembly)
+        shell: pwsh
+        run: ./Validation/DebuggingChecks/Test-NativeAotDebugging.ps1 -RuntimeIdentifier '${{ matrix.rid }}'
+
   release:
     name: Create the GitHub release
-    needs: [describe, validate-aot-consumer]
+    needs: [describe, validate-aot-consumer, validate-debugging]
     if: startsWith(github.ref, 'refs/tags/v') || github.ref == 'refs/heads/master'
     runs-on: ubuntu-latest
     permissions:
