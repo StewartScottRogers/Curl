@@ -154,10 +154,14 @@ function Read-Bytes([string] $Path) {
     return ,([byte[]]@())
 }
 
-# stderr without the progress meter, whose times differ between runs.
+# stderr without the progress meter, whose times differ between runs. A meter row that a message
+# such as "Warning: Failed to open the file" is written straight after (no newline between them)
+# loses its row first, so how many times the meter refreshed before the message is no difference
+# (test489: one binary refreshed once more than the other).
 function Remove-ProgressMeter([byte[]] $Bytes) {
     $text = [System.Text.Encoding]::GetEncoding(28591).GetString($Bytes)
-    $kept = @($text -split '(?<=[\r\n])' | Where-Object { $_ -notmatch '^\s*%\s+Total|^\s*Dload\s|^[\s\d.:kMGTP-]+\r?\n?$' -or $_ -match '^\r?\n$' })
+    $segments = @($text -split '(?<=[\r\n])' | ForEach-Object { $_ -replace '^(?:[ \t]*[\d.:kMGTP-]+){8,}[ \t]*(?=[A-Za-z])', '' })
+    $kept = @($segments | Where-Object { $_ -notmatch '^\s*%\s+Total|^\s*Dload\s|^[\s\d.:kMGTP-]+\r?\n?$' -or $_ -match '^\r?\n$' })
     return ($kept -join '')
 }
 
@@ -412,6 +416,11 @@ if ($SelfTest) {
         Report ($s['behaviour:test4'].state -eq 'gap' -and $s['behaviour:test4'].expected -like 'reference curl exits 7;*' -and $s['behaviour:test4'].actual -eq 'stderr differs at byte 2') 'differ, gap: stays gap with the reference output as expected'
         Report ($s['behaviour:test5'].state -eq 'unmeasured' -and $s['behaviour:test6'].state -eq 'match' -and $s['behaviour:test7'].state -eq 'gap' -and $s['behaviour:test7'].actual -eq 'request differs') 'left-out cases keep their in-process verdict'
         Report ($s['behaviour:test8'].state -eq 'match') 'progress meter lines in stderr are not a difference'
+        $meterLatin1 = [System.Text.Encoding]::GetEncoding(28591)
+        $oneRow = $meterLatin1.GetBytes("  % Total    % Received % Xferd  Average Speed   Time    Time     Time  Current`r`n                                 Dload  Upload   Total   Spent    Left  Speed`r`n`r  0     0    0     0    0     0      0      0 --:--:-- --:--:-- --:--:--     0Warning: Failed to open the file x`n")
+        $twoRows = $meterLatin1.GetBytes("  % Total    % Received % Xferd  Average Speed   Time    Time     Time  Current`r`n                                 Dload  Upload   Total   Spent    Left  Speed`r`n`r  0     0    0     0    0     0      0      0 --:--:-- --:--:-- --:--:--     0`r  0     0    0     0    0     0      0      0 --:--:--  0:00:01 --:--:--     0Warning: Failed to open the file x`n")
+        Report ((Remove-ProgressMeter $oneRow) -ceq (Remove-ProgressMeter $twoRows) -and (Remove-ProgressMeter $twoRows).TrimStart("`r`n") -ceq "Warning: Failed to open the file x`n") 'a meter row glued to a message, and an extra refresh before it, are not a difference (test489)'
+        Report ((Remove-ProgressMeter ($meterLatin1.GetBytes("curl: (7) Failed to connect to 127.0.0.1 port 1 after 0 ms`n"))) -ceq "curl: (7) Failed to connect to 127.0.0.1 port 1 after 0 ms`n") 'a message with numbers but no meter row before it is kept whole'
         Report ($s['behaviour:test9'].state -eq 'match' -and $null -eq $s['behaviour:test9'].reason) 'recordings that differ only in their multipart boundary agree'
         $latin1 = [System.Text.Encoding]::GetEncoding(28591)
         $nested = $latin1.GetBytes("Content-Type: text/info; boundary=---outer`r`n`r`n-----outer`r`nContent-Type: multipart/mixed; boundary=---inner`r`n`r`n-----inner--`r`n")
