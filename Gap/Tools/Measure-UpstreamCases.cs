@@ -331,6 +331,7 @@ static IReadOnlyDictionary<string, Func<UpstreamCurlInvocation, Func<UpstreamCur
         [UpstreamTest1488Script.ScriptName] = UpstreamTest1488Script.RunAsync,
         [UpstreamTest1544Script.ScriptName] = UpstreamTest1544Script.RunAsync,
         [UpstreamTest1707Script.ScriptName] = (invocation, runCurl) => new UpstreamTest1707Script(sourceTreeFolder).RunAsync(invocation, runCurl),
+        [UpstreamTest3772Script.ScriptName] = new UpstreamTest3772Script(TimeProvider.System).RunAsync,
         [UpstreamTest745Script.ScriptName] = UpstreamTest745Script.RunAsync,
         [UpstreamTest971Script.ScriptName] = UpstreamTest971Script.RunAsync,
     };
