@@ -1,0 +1,8 @@
+<Project>
+  <!--
+    A stop-file (BL-6870). This folder is a consumer of Curl's packed packages, not a Curl
+    production project: it is not in Curl.slnx, and the root Directory.Build.props (which holds
+    VerifyAotCompatibility and the other production-project checks) must not apply to it.
+    An empty Directory.Build.props here is what stops MSBuild looking in the parent folders.
+  -->
+</Project>

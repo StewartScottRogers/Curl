@@ -141,6 +141,10 @@ as the command line ([ADR-0506](Documentation/Planning/Decisions/ADR-0506-libcur
 | [`Curl.Mcp`](Hosts/Mcp/Curl.Mcp) | A Model Context Protocol server over stdio, so AI agents (GitHub Copilot, Claude and others) use Curl as a tool: `curl`, `transfer`, `parse_url`, `build_url` and `version`, plus the `--ai-help` text as resources. File access is confined to `CURL_MCP_ROOT`. Run it with `dnx Surly.Curl.Mcp`; setup is in [its README](Hosts/Mcp/Curl.Mcp/README.md). Tested by `Curl.Mcp.UnitTests` and `Curl.Mcp.IntegrationTests`. |
 | [`Curl.Mcp.UnitLibrary`](Hosts/Mcp/Curl.Mcp.UnitLibrary) | All of `Curl.Mcp`'s tool logic, base class library only: the path confinement, the tool implementations, the result and error types. |
 
+To step into the NuGet packages' source, or to debug a Native AOT build, see
+[Debugging NuGet packages and Native AOT binaries](Documentation/Developer/Debugging-NuGet-And-Native-AOT.md): the
+`.snupkg` symbol packages carry Source Link to the exact commit, and each release's native symbols are separate assets.
+
 Where it stands: the engine is extracted and `Curl.Api.UnitLibrary`'s seam is defined.
 `Libcurl` and `Curl.Api` are implemented, not empty: `Libcurl` holds the global and easy
 interfaces, the option table and setters, multi, share and MIME; `Curl.Api` holds

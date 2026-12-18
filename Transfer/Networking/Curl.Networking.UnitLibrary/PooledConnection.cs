@@ -92,6 +92,10 @@ public sealed class PooledConnection : IConnection
         _underlying.Connection.WriteAsync(buffer, cancellationToken);
 
     /// <inheritdoc />
+    public ValueTask<int> WriteWithoutBlockingAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken) =>
+        _underlying.Connection.WriteWithoutBlockingAsync(buffer, cancellationToken);
+
+    /// <inheritdoc />
     public ValueTask FlushAsync(CancellationToken cancellationToken) =>
         _underlying.Connection.FlushAsync(cancellationToken);
 

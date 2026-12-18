@@ -1,0 +1,29 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    BL-6870: a separate application that references the packed Surly.Curl.Api and Surly.Libcurl
+    packages by version (never by project) and publishes native AOT with warnings as errors, so any
+    AOT or trim warning a consumer would see fails. Test-AotConsumer.ps1 packs the libraries into a
+    temporary feed, sets SurlyVersion and RestoreAdditionalProjectSources, then publishes and runs it.
+    It is not in Curl.slnx, so `dotnet build` at the root never restores it.
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <PublishAot>true</PublishAot>
+    <IsAotCompatible>true</IsAotCompatible>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <!-- Show every warning of a packed library, not the one IL2104 summary per assembly, so each can be fixed at its source. -->
+    <TrimmerSingleWarn>false</TrimmerSingleWarn>
+    <SurlyVersion Condition="'$(SurlyVersion)' == ''">0.0.0-aotconsumer</SurlyVersion>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Surly.Curl.Api" Version="$(SurlyVersion)" />
+    <PackageReference Include="Surly.Libcurl" Version="$(SurlyVersion)" />
+  </ItemGroup>
+
+</Project>

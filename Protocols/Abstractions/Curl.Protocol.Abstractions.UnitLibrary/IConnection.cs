@@ -76,6 +76,25 @@ public interface IConnection : IAsyncDisposable
     ValueTask FlushAsync(CancellationToken cancellationToken);
 
     /// <summary>
+    /// Writes as many bytes of <paramref name="buffer" /> as the transport takes now, without waiting for the
+    /// peer to read, as libcurl's <c>Curl_senddata</c> does for a connect-only WebSocket's <c>curl_ws_send</c>
+    /// (BL-6867, ADR-1653).
+    /// </summary>
+    /// <param name="buffer">The bytes to send.</param>
+    /// <param name="cancellationToken">Cancels the write.</param>
+    /// <returns>
+    /// How many bytes, from the front of <paramref name="buffer" />, the transport took: 0 when it can take none
+    /// now. The default writes and flushes the whole buffer, waiting as <see cref="WriteAsync" /> does, and answers
+    /// its length; only a connection that knows how much fits without waiting overrides it.
+    /// </returns>
+    async ValueTask<int> WriteWithoutBlockingAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken)
+    {
+        await WriteAsync(buffer, cancellationToken).ConfigureAwait(false);
+        await FlushAsync(cancellationToken).ConfigureAwait(false);
+        return buffer.Length;
+    }
+
+    /// <summary>
     /// Marks the connection as able to carry another request once this one is disposed:
     /// the response has been read to its end and the protocol says the connection persists
     /// (ADR-0050).

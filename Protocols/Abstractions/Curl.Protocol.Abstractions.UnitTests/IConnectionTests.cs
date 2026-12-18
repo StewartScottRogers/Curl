@@ -155,6 +155,52 @@ public sealed class IConnectionTests
         Assert.IsNull(limit);
     }
 
+    [TestMethod]
+    public async Task WriteWithoutBlockingAsync_WhenNotOverridden_WritesAndFlushesTheWholeBufferAndAnswersItsLength()
+    {
+        TestDiagnostics diagnostics = TestDiagnostics.For(TestContext);
+        RecordingConnection recording = new();
+        IConnection connection = recording;
+        diagnostics.Arrange("bytes", 3);
+
+        int taken = await connection.WriteWithoutBlockingAsync(new byte[] { 1, 2, 3 }, CancellationToken.None);
+
+        diagnostics.Act("taken", taken);
+        diagnostics.Assert("taken", 3, taken);
+        Assert.AreEqual(3, taken);
+        CollectionAssert.AreEqual(new byte[] { 1, 2, 3 }, recording.Written.ToArray());
+        Assert.IsTrue(recording.IsFlushedAfterWrite);
+    }
+
+    private sealed class RecordingConnection : IConnection
+    {
+        public List<byte> Written { get; } = [];
+
+        public bool IsFlushedAfterWrite { get; private set; }
+
+        public bool IsSecure => false;
+
+        public EndPoint? RemoteEndPoint => null;
+
+        public ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
+
+        public ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken)
+        {
+            Written.AddRange(buffer.ToArray());
+            IsFlushedAfterWrite = false;
+            return ValueTask.CompletedTask;
+        }
+
+        public ValueTask FlushAsync(CancellationToken cancellationToken)
+        {
+            IsFlushedAfterWrite = Written.Count > 0;
+            return ValueTask.CompletedTask;
+        }
+
+        public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+    }
+
     private sealed class UnusedSession : IConnectionSession
     {
         public ValueTask ShutDownAsync(CancellationToken cancellationToken) => throw new NotSupportedException();

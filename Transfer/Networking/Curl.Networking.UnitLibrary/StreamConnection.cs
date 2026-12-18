@@ -169,6 +169,30 @@ public sealed class StreamConnection(Stream stream, EndPoint? remoteEndPoint, En
         new(_stream.FlushAsync(cancellationToken));
 
     /// <summary>
+    /// Gets what <see cref="WriteWithoutBlockingAsync" /> runs on the stream: how many bytes the socket under a
+    /// <see cref="NetworkStream" /> took without waiting, or <see langword="null" /> for a stream with no socket;
+    /// tests set it (BL-6872).
+    /// </summary>
+    internal Func<Stream, ReadOnlyMemory<byte>, int?> SendWithoutBlocking { get; init; } = NonBlockingSocketSend.SendWhatTheSocketTakes;
+
+    /// <inheritdoc />
+    /// <remarks>
+    /// Sends what the socket's send buffer takes now, 0 when it is full (ADR-1656). A stream with no socket under it
+    /// takes the whole buffer, waiting, as the interface's default does.
+    /// </remarks>
+    public async ValueTask<int> WriteWithoutBlockingAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken)
+    {
+        if (SendWithoutBlocking(_stream, buffer) is { } taken)
+        {
+            return taken;
+        }
+
+        await WriteAsync(buffer, cancellationToken).ConfigureAwait(false);
+        await FlushAsync(cancellationToken).ConfigureAwait(false);
+        return buffer.Length;
+    }
+
+    /// <summary>
     /// Gets the send-side shutdown <see cref="ShutDownSendingAsync" /> runs on the stream.
     /// Production discards the bytes the socket under a <see cref="NetworkStream" /> has received
     /// but not read, then shuts its send side down; tests set it (BL-3179).

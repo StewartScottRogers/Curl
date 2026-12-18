@@ -5,10 +5,10 @@ priority: Low
 assignee: Claude
 pipeline: feature
 depends-on: []
-touches: [Transfer/Engine/Curl.Engine.UnitLibrary/ManagedEasyWebSocket.cs, Transfer/Engine/Curl.Engine.UnitTests/ManagedEasyWebSocketSendBufferTests.cs]
+touches: [Transfer/Engine/Curl.Engine.UnitLibrary/ManagedEasyWebSocket.cs, Transfer/Engine/Curl.Engine.UnitLibrary/ManagedEasyWebSocketSender.cs, Transfer/Engine/Curl.Engine.UnitLibrary/WebSocketSendBuffer.cs, Transfer/Engine/Curl.Engine.UnitTests/ManagedEasyWebSocketSendBufferTests.cs, Transfer/Engine/Curl.Engine.UnitTests/LimitedWriteConnection.cs, Protocols/Abstractions/Curl.Protocol.Abstractions.UnitLibrary/IConnection.cs, Protocols/Abstractions/Curl.Protocol.Abstractions.UnitTests/IConnectionTests.cs]
 requirement: none
 created: 2026-12-17
-completed:
+completed: 2026-12-17
 ---
 # BL-6867 — curl_ws_send stops on a full send buffer with CURLE_AGAIN and queues the auto-PONG behind a partly sent frame, as curl 8.24.0
 
@@ -22,13 +22,16 @@ Found by BL-6866, which waits on it to run upstream case 2313 (lib2313.c). `Mana
 
 ## Acceptance criteria
 
-- [ ] A connect-only `curl_ws_send` on a connection that takes only part of a frame answers `CURLE_OK` with the payload bytes flushed, or `CURLE_AGAIN` with 0 when no payload byte went out, and a later call with the rest finishes the frame, with focused unit tests.
-- [ ] An auto-PONG for a PING received while a data frame is partly sent goes out after that frame's last byte and before the next frame, and a standalone PING's PONG is sent before `curl_ws_recv` answers `CURLE_AGAIN`, with focused unit tests.
-- [ ] Measure-CodeQuality reports no member outside the four gates for the changed libraries, dotnet build is clean and the fast tests are green.
+- [x] A connect-only `curl_ws_send` on a connection that takes only part of a frame answers `CURLE_OK` with the payload bytes flushed, or `CURLE_AGAIN` with 0 when no payload byte went out, and a later call with the rest finishes the frame, with focused unit tests.
+- [x] An auto-PONG for a PING received while a data frame is partly sent goes out after that frame's last byte and before the next frame, and a standalone PING's PONG is sent before `curl_ws_recv` answers `CURLE_AGAIN`, with focused unit tests.
+- [x] Measure-CodeQuality reports no member outside the four gates for the changed libraries, dotnet build is clean and the fast tests are green.
 
 ## Notes
+
+- 2026-12-17 (lane 2): ADR-1653. `IConnection.WriteWithoutBlockingAsync` (default: whole, waiting write) is the seam; `ManagedEasyWebSocketSender` ports `ws_enc_send`/`ws_flush`/`ws_enc_add_pending` over a `WebSocketSendBuffer` (full at 2 x 65535); sends from a perform's write callback still wait. `ManagedEasyWebSocketSendBufferTests` over `LimitedWriteConnection` (20 cases). Measure-CodeQuality: Curl.Engine.UnitLibrary 100/100, 0 failing; Curl.Protocol.Abstractions.UnitLibrary 0 failing (its run also ran every consumer's fast tests, Conformance included, all green). The TCP connection and its wrappers keep the default: filed as BL-6872.
 
 ## Log
 
 - 2026-12-17: Created.
 - 2026-12-17: Backlog -> Doing. Criteria at claim: 69e11c20 ae41b6d1 2ea827c4.
+- 2026-12-17: Doing -> Done. connect-only curl_ws_send answers CURLE_AGAIN or a partial count on a full connection and queues the auto-PONG behind a partly sent frame, as curl 8.24.0 (ADR-1653)

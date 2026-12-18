@@ -72,6 +72,56 @@
   </PropertyGroup>
 
   <!--
+    Managed debugging for NuGet consumers (BL-6868): every production project's PDB is portable,
+    carries Source Link to the exact GitHub commit (the .NET SDK includes Source Link for GitHub, so
+    no package is added) and ships in a .snupkg beside the .nupkg. A GitHub Actions build is
+    deterministic with paths mapped, so two builds of one commit give the same assemblies.
+    PublishRepositoryUrl writes the repository url, type and commit into each nuspec.
+    Release optimizations are untouched.
+  -->
+  <PropertyGroup Condition="!$(MSBuildProjectName.EndsWith('UnitTests')) And !$(MSBuildProjectName.EndsWith('IntegrationTests'))">
+    <DebugType>portable</DebugType>
+    <IncludeSymbols>true</IncludeSymbols>
+    <SymbolPackageFormat>snupkg</SymbolPackageFormat>
+    <PublishRepositoryUrl>true</PublishRepositoryUrl>
+    <EmbedUntrackedSources>true</EmbedUntrackedSources>
+    <Deterministic>true</Deterministic>
+  </PropertyGroup>
+
+  <!--
+    NuGet makes no .snupkg for a .NET tool package (Curl.Mcp, Curl.Console): a tool has no build
+    output (IncludeBuildOutput=false), so the symbol package would be empty and packing fails with
+    NU5017. A managed tool package carries its portable PDBs beside its assemblies instead
+    (Curl.Console.csproj); the native-AOT runtime packages' native symbols are BL-6869's.
+  -->
+  <Target Name="SkipSymbolPackageForTools"
+          BeforeTargets="_GetOutputItemsFromPack;GenerateNuspec;Pack"
+          Condition="'$(PackAsTool)' == 'true'">
+    <PropertyGroup>
+      <IncludeSymbols>false</IncludeSymbols>
+    </PropertyGroup>
+  </Target>
+
+  <PropertyGroup Condition="'$(GITHUB_ACTIONS)' == 'true' Or '$(ContinuousIntegrationBuild)' == 'true'">
+    <ContinuousIntegrationBuild>true</ContinuousIntegrationBuild>
+  </PropertyGroup>
+
+  <!--
+    Curl.Api and Libcurl bundle the assemblies of the projects they reference into their package
+    (BundleReferencedProjectAssemblies in each csproj); the same assemblies' PDBs go into the .snupkg.
+  -->
+  <PropertyGroup Condition="'$(MSBuildProjectName)' == 'Curl.Api' Or '$(MSBuildProjectName)' == 'Libcurl'">
+    <TargetsForTfmSpecificDebugSymbolsInPackage>$(TargetsForTfmSpecificDebugSymbolsInPackage);BundleReferencedProjectSymbols</TargetsForTfmSpecificDebugSymbolsInPackage>
+  </PropertyGroup>
+
+  <Target Name="BundleReferencedProjectSymbols" DependsOnTargets="ResolveReferences">
+    <ItemGroup>
+      <_BundledProjectAssembly Include="@(ReferenceCopyLocalPaths)" Condition="'%(ReferenceCopyLocalPaths.ReferenceSourceTarget)' == 'ProjectReference' And '%(ReferenceCopyLocalPaths.Extension)' == '.dll'" />
+      <_BundledProjectSymbol Include="@(_BundledProjectAssembly->'%(RootDir)%(Directory)%(Filename).pdb')" />      <TfmSpecificDebugSymbolsFile Include="@(_BundledProjectSymbol)" Condition="Exists('%(FullPath)')" TargetPath="%(Filename).pdb" TargetFramework="$(TargetFramework)" />
+    </ItemGroup>
+  </Target>
+
+  <!--
     Cyclomatic complexity is enforced by the SDK's own CA1502 analyzer, which only
     reads its threshold from an AdditionalFile named CodeMetricsConfig.txt - hence
     the link rather than a property. Only production projects get it: a test method

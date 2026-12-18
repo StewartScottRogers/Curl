@@ -104,7 +104,8 @@ public sealed class SurlyPackageMetadataTests
     {
         XElement windowsTool = XDocument.Load(PackagingPath("Curl.Console.csproj")).Root!
             .Elements("PropertyGroup")
-            .Single(group => ((string?)group.Attribute("Condition") ?? "").Contains("_IsPacking", StringComparison.Ordinal));
+            .Single(group => ((string?)group.Attribute("Condition") ?? "").Contains("_IsPacking", StringComparison.Ordinal)
+                && ((string?)group.Attribute("Condition") ?? "").Contains("StartsWith('win-')", StringComparison.Ordinal));
 
         StringAssert.Contains((string?)windowsTool.Attribute("Condition"), "StartsWith('win-')");
         Assert.AreEqual("false", (string?)windowsTool.Element("PublishAot"));

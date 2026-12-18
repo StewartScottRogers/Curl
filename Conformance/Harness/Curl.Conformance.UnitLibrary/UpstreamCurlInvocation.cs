@@ -1,3 +1,4 @@
+using Curl.Conformance.LibTest;
 using Curl.Protocol.Abstractions;
 
 namespace Curl.Conformance;
@@ -45,6 +46,12 @@ public sealed class UpstreamCurlInvocation(
 
     /// <summary>Gets the listener curl's active-mode FTP (<c>-P</c>) listens on: the FTP stand-in's in-memory one, which <c>PORT</c> and <c>EPRT</c> connect to; <see langword="null"/> for curl's own TCP listener.</summary>
     public IConnectionListener? ConnectionListener { get; init; }
+
+    /// <summary>
+    /// Gets the socket pairs a ported libtest program makes in place of <c>socketpair()</c>: its context's table, which
+    /// its engine takes the libcurl end of a pair from when the open-socket callback returns that end's number (BL-6866).
+    /// </summary>
+    public LibTestSocketPairs SocketPairs { get; } = new();
 
     /// <summary>
     /// The whole environment the run reads, as the case's <c>&lt;client&gt;&lt;setenv&gt;</c> sets it;

@@ -180,6 +180,16 @@ Delete the binary: `rm ~/.curl-dotnet/bin/curl`, or
 `Remove-Item "$env:LOCALAPPDATA\Programs\curl-dotnet" -Recurse` on Windows, and remove
 the PATH entry if you added one.
 
+## Debug the native binaries
+
+Each native binary is stripped, so its native symbols are separate assets of the same release, one archive per binary
+and platform: `curl-<platform>-symbols`, `curl-mcp-<platform>-symbols` and `curl-tool-<platform>-symbols` (Windows `.zip`
+holding the `.pdb`; Linux `.tar.gz` holding the `.dbg`; macOS `.tar.gz` holding the `.dSYM`). The release checks that
+each carries its binary's identifier (PDB GUID and age, GNU build-id, Mach-O UUID), and `symbols-id.txt` in the archive
+names it. Put the symbol file beside the binary, or point your debugger at it, to see source lines and disassemble the
+released code. The full guide to debugging the NuGet packages (symbols, Source Link, stepping, disassembly) and Native
+AOT binaries, with its limits, is [Documentation/Developer/Debugging-NuGet-And-Native-AOT.md](Documentation/Developer/Debugging-NuGet-And-Native-AOT.md).
+
 ## Build it yourself
 
 With the .NET 10 SDK and the platform's native toolchain (Visual Studio's C++ workload

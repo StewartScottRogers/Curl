@@ -105,6 +105,18 @@ public sealed class ScriptedConnection(byte[] bytesToRead) : IConnection
         return ValueTask.CompletedTask;
     }
 
+    /// <summary>Gets or sets how many more bytes <see cref="WriteWithoutBlockingAsync" /> takes; it uses them up (BL-6872).</summary>
+    public int RoomWithoutWaiting { get; set; }
+
+    /// <inheritdoc />
+    public ValueTask<int> WriteWithoutBlockingAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken)
+    {
+        var taken = Math.Min(RoomWithoutWaiting, buffer.Length);
+        Written.AddRange(buffer[..taken].ToArray());
+        RoomWithoutWaiting -= taken;
+        return ValueTask.FromResult(taken);
+    }
+
     /// <inheritdoc />
     public ValueTask FlushAsync(CancellationToken cancellationToken)
     {
