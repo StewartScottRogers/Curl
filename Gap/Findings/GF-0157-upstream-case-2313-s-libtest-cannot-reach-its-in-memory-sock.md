@@ -13,8 +13,8 @@ closed:
 regression: false
 items: [behaviour:test2313]
 touches: [Curl.Conformance.UnitLibrary, Curl.Conformance.UnitTests]
-task:
-tasks: []
+task: BL-6878
+tasks: [BL-6878]
 ---
 # GF-0157 - Upstream case 2313's libtest cannot reach its in-memory socket pair under the gap run's case runner, so it dials ws://127.0.0.1:1/ and exits 7
 
@@ -37,3 +37,4 @@ No Curl product change is needed: Libcurl and Curl.Engine.UnitLibrary already ta
 ## Log
 
 - 2026-12-18_1134: Opened by gap-behaviour.
+- 2026-12-18_1441: Filed BL-6878.

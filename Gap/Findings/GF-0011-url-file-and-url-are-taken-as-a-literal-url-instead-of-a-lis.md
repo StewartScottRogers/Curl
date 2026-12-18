@@ -13,8 +13,8 @@ closed:
 regression: true
 items: [behaviour:test488, behaviour:test489, behaviour:test2012]
 touches: [Curl.Cli.UnitLibrary, Curl.Cli.UnitTests]
-task: BL-6308
-tasks: [BL-1804, BL-2004, BL-2076, BL-6308]
+task: BL-6876
+tasks: [BL-1804, BL-2004, BL-2076, BL-6308, BL-6876]
 ---
 # GF-0011 - --url @file and --url @- are taken as a literal URL instead of a list of URLs to read
 
@@ -83,3 +83,4 @@ In Curl.Cli.UnitLibrary's --url option (CommandLineOptionTable / its applier), s
 - 2026-12-06_1618: Reopened as a regression: run 2026-12-06_1618 measured behaviour:test488, behaviour:test489 as gap again on windows.
 - 2026-12-06_1744: Closed: run 2026-12-06_1744 measured every item as match or excluded on windows.
 - 2026-12-18_1134: Reopened as a regression: run 2026-12-18_1134 measured behaviour:test489 as gap again on windows.
+- 2026-12-18_1441: Filed BL-6876.

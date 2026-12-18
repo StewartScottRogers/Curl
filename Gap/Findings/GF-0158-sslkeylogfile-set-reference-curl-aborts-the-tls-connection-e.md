@@ -13,8 +13,8 @@ closed:
 regression: false
 items: [environment:SSLKEYLOGFILE]
 touches: [Curl.Tls.UnitLibrary, Curl.Tls.UnitTests]
-task:
-tasks: []
+task: BL-6879
+tasks: [BL-6879]
 ---
 # GF-0158 - SSLKEYLOGFILE set: reference curl aborts the TLS connection (exit 56), Curl completes the GET (exit 0)
 
@@ -37,3 +37,4 @@ Make the variable's effect match the reference. In both builds the key log file 
 ## Log
 
 - 2026-12-18_1134: Opened by gap-environment.
+- 2026-12-18_1441: Filed BL-6879.
