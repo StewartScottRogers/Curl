@@ -1,0 +1,55 @@
+---
+id: BL-6875
+title: CI stops running duplicate macOS jobs for one commit, so releases and the work branch stop waiting hours for a macOS runner
+priority: High
+assignee: Claude
+pipeline: feature
+depends-on: []
+touches: [.github/workflows/ci.yml]
+lane: no
+requirement: none
+created: 2026-12-18
+completed:
+---
+# BL-6875 — CI stops running duplicate macOS jobs for one commit, so releases and the work branch stop waiting hours for a macOS runner
+
+## Goal
+
+A tree that already passed CI on Windows, Linux and macOS is not tested on macOS again, and one commit never gets two full CI runs (a push run and a pull request run), so macOS runners go to work that has not been tested yet.
+
+## Context
+
+GitHub's hosted macOS runners are scarce. Through 2026-12-17 they were the slowest step of every release and shift-end merge: jobs sat queued for an hour or more, or were cancelled with no runner ever assigned (`steps=0`). That forced hand-cancelling of competing runs and reruns, before v0.4.0-preview.25, .26 and .28.
+
+Measured on 2026-12-17 and 2026-12-18 (`gh run list --workflow CI --created '>=2026-12-17'`):
+
+| Branch | Event | Runs | Cancelled |
+|---|---|---|---|
+| work/dark-factory | push | 150 | 124 |
+| gap | push | 14 | 4 |
+| gap | pull_request | 13 | 9 |
+| master | push | 7 | 0 |
+| factory/merge-* | pull_request | 4 | 0 |
+
+Known duplicates:
+
+1. **master after a shift-end merge.** In runs 50211284016 and 50232190097 the `Tree already tested` job succeeded, yet all 4 macOS jobs ran again. The merge commit's tree was the tree work/dark-factory's push run had just passed (50229947054 for the second). Either tested-tree answered `tested=false` or a job's `if` does not read its answer. Find which, from the job logs. The intent is in ADR-0814 and BL-3512, and in the comment block at the top of `ci.yml`.
+2. **gap and audit branches.** Each commit gets a push run and a pull_request run while its PR is open; both run every job on all 3 OS. One of them is enough: decide which (the merge rule needs a passed run on the PR's head commit; `gh run list --commit <sha>` sees either), and keep the guard jobs that must run on the PR.
+3. **cancelled work/dark-factory runs.** 124 of 150 were cancelled because a newer push replaced the waiting run. Check whether a cancelled run had already taken a macOS runner, and whether its macOS jobs ran at all before being cancelled.
+
+`ci.yml` is a guard file: it changes only through the `audit` branch, never on work/dark-factory (CLAUDE.md, "Audit and gap analysis offices"). This task is `lane: no`; an interactive session does it on a branch built from master and merges it under the audit office's standing exception.
+
+## Acceptance criteria
+
+- [ ] The cause of duplicate 1 is named in Notes, with the job log lines that show it, and fixed: after the fix, a shift-end merge's master push run runs no build, test, pack or quality job on macOS (show the run).
+- [ ] A commit on `gap` or `audit` with an open pull request gets full Build and test jobs from one run only (show both runs of one commit).
+- [ ] The guard and audit self-test jobs still run where the merge rules need them; no job a merge or release waits on is lost.
+- [ ] Duplicate 3 is measured and either fixed or recorded in Notes with the evidence that it costs no macOS runner time.
+- [ ] The comment block at the top of `ci.yml` and ADR-0814 (or a new ADR, "Decided by Claude under Stewart's delegation") describe the new behaviour.
+- [ ] CI passes on Windows, Linux and macOS for the change's head commit, and the change reaches master through the audit branch.
+
+## Notes
+
+## Log
+
+- 2026-12-18: Created.
