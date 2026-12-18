@@ -74,8 +74,8 @@
   <!--
     Managed debugging for NuGet consumers (BL-6868): every production project's PDB is portable,
     carries Source Link to the exact GitHub commit (the .NET SDK includes Source Link for GitHub, so
-    no package is added) and ships in a .snupkg beside the .nupkg. A GitHub Actions build is
-    deterministic with paths mapped, so two builds of one commit give the same assemblies.
+    no package is added) and ships in a .snupkg beside the .nupkg. A GitHub Actions pack or publish
+    is deterministic with paths mapped, so two of one commit give the same assemblies.
     PublishRepositoryUrl writes the repository url, type and commit into each nuspec.
     Release optimizations are untouched.
   -->
@@ -102,8 +102,19 @@
     </PropertyGroup>
   </Target>
 
-  <PropertyGroup Condition="'$(GITHUB_ACTIONS)' == 'true' Or '$(ContinuousIntegrationBuild)' == 'true'">
+  <!--
+    A ContinuousIntegrationBuild maps every source path to /_/ (DeterministicSourcePaths), which
+    is right for what ships and wrong for tests that find their files by [CallerFilePath] (BL-6874).
+    So GitHub Actions makes one only for `dotnet pack` and `dotnet publish` (the SDK sets _IsPacking
+    and _IsPublishing), never for a plain build or test run, and a test project never maps its paths,
+    even when ContinuousIntegrationBuild=true is passed on the command line.
+  -->
+  <PropertyGroup Condition="'$(GITHUB_ACTIONS)' == 'true' And ('$(_IsPacking)' == 'true' Or '$(_IsPublishing)' == 'true')">
     <ContinuousIntegrationBuild>true</ContinuousIntegrationBuild>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="$(MSBuildProjectName.EndsWith('UnitTests')) Or $(MSBuildProjectName.EndsWith('IntegrationTests'))">
+    <DeterministicSourcePaths>false</DeterministicSourcePaths>
   </PropertyGroup>
 
   <!--
