@@ -39,15 +39,17 @@ The finding(s), verbatim:
 The `touches` above are the review's "Likely location" files (checked to exist); widen them as the lane rules allow when the real cause sits elsewhere, and add the new test file.
 ## Acceptance criteria
 
-- [ ] The acceptance check of EXT-221 holds on the platforms the finding names.
-- [ ] A focused unit test per finding in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482); it needs no `TestCategory=Integration`.
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] The acceptance check of EXT-221 holds on the platforms the finding names.
+- [x] A focused unit test per finding in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482); it needs no `TestCategory=Integration`.
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
 
 BCL survey (ADR-1639): use FileStreamOptions.UnixCreateMode from the BCL, as the existing 0600 files do.
+
+Fixed: CodeGenerationTransferHook creates each file with UnixCreateMode 0600 off Windows (same pattern as HarTransferHook). Tests: 49 passed in CodeGeneration.UnitTests; Measure-CodeQuality 0 failing members.
 
 ## Log
 

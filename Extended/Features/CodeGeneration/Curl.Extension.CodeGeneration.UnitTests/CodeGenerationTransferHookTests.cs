@@ -63,6 +63,40 @@ public sealed class CodeGenerationTransferHookTests
         Assert.AreEqual("Failed to open " + directory + " to write code", log.Messages.Single());
     }
 
+    [TestMethod]
+    public void CreateOptions_WithoutOwnerOnlyMode_CreatesAWriteOnlyFile_Ext221()
+    {
+        var options = new CodeGenerationTransferHook([], setsOwnerOnlyMode: false).CreateOptions();
+
+        Assert.AreEqual(FileMode.Create, options.Mode);
+        Assert.AreEqual(FileAccess.Write, options.Access);
+        Assert.IsNull(options.UnixCreateMode);
+    }
+
+    [TestMethod]
+    [OSCondition(OperatingSystems.Windows)]
+    public void CreateOptions_OwnerOnlyModeOnWindows_ReachesTheUnixFileMode_Ext221()
+    {
+        var hook = new CodeGenerationTransferHook([], setsOwnerOnlyMode: true);
+
+        Assert.ThrowsExactly<PlatformNotSupportedException>(() => hook.CreateOptions());
+    }
+
+    [TestMethod]
+    [OSCondition(ConditionMode.Exclude, OperatingSystems.Windows)]
+    [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
+    public async Task ExecuteAsync_OffWindows_CreatesBothFiles0600_Ext221()
+    {
+        var csharp = Path.Combine(directory, "out.cs");
+        var powershell = Path.Combine(directory, "out.ps1");
+        var hook = new CodeGenerationTransferHook([new CodeFile(csharp, CSharpProgram.For), new CodeFile(powershell, PowerShellScript.For)]);
+
+        await hook.ExecuteAsync(Context("http://h/"), _ => ValueTask.FromResult(new TransferResult(CurlExitCode.Ok, 0)));
+
+        Assert.AreEqual(UnixFileMode.UserRead | UnixFileMode.UserWrite, File.GetUnixFileMode(csharp));
+        Assert.AreEqual(UnixFileMode.UserRead | UnixFileMode.UserWrite, File.GetUnixFileMode(powershell));
+    }
+
     private static TransferContext Context(string url) => new() { Url = CurlUrl.Parse(url), Output = Stream.Null };
 
     private sealed class RecordingLog : IDiagnosticLog
