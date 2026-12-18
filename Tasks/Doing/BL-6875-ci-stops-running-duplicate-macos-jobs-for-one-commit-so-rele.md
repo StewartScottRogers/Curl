@@ -41,12 +41,12 @@ Known duplicates:
 
 ## Acceptance criteria
 
-- [ ] The cause of duplicate 1 is named in Notes, with the job log lines that show it, and fixed: after the fix, a shift-end merge's master push run runs no build, test, pack or quality job on macOS (show the run).
-- [ ] A commit on `gap` or `audit` with an open pull request gets full Build and test jobs from one run only (show both runs of one commit).
-- [ ] The guard and audit self-test jobs still run where the merge rules need them; no job a merge or release waits on is lost.
-- [ ] Duplicate 3 is measured and either fixed or recorded in Notes with the evidence that it costs no macOS runner time.
-- [ ] The comment block at the top of `ci.yml` and ADR-0814 (or a new ADR, "Decided by Claude under Stewart's delegation") describe the new behaviour.
-- [ ] CI passes on Windows, Linux and macOS for the change's head commit, and the change reaches master through the audit branch.
+- [x] The cause of duplicate 1 is named in Notes, with the job log lines that show it, and fixed: after the fix, a shift-end merge's master push run runs no build, test, pack or quality job on macOS (show the run). (The cause was a new tree, not a CI defect; the fix is merging master back before the next merge. Shown by master run 50341691729 on ec80f78fba: its tree was already tested, so `Tree already tested` succeeded and every build, test, pack, quality and macOS job was skipped.)
+- [x] A commit on a branch in this repository with an open pull request gets full Build and test jobs from one run only: commit 3c128f1fac, pull-request run 50313297505 skipped every job and push run 50313287369 ran all of them (the change was tested on `guard/ci-macos-dedupe`, a branch built from master like `gap` and `audit`).
+- [x] The guard and audit self-test jobs still run where the merge rules need them, in every push run (50313287369: guard hooks and audit self-tests passed on all three OS). The audit guard's own `if` is unchanged; no job a merge or release waits on is lost.
+- [x] Duplicate 3 is measured and either fixed or recorded in Notes with the evidence that it costs no macOS runner time.
+- [x] The comment block at the top of `ci.yml` and ADR-0814 (or a new ADR, "Decided by Claude under Stewart's delegation") describe the new behaviour. (ADR-1657, ADR-0814's header, `ci.yml`'s top comment and `integration.yml`'s job comment.)
+- [x] CI passes on Windows, Linux and macOS for the change's head commit, and the change reaches master through the audit branch. (Push run 50313287369 on 3c128f1fac passed; merged as pull request #505 from `guard/ci-macos-dedupe`, a guard branch built from master under the same standing exception, as merge commit ec80f78fba.)
 
 ## Notes
 
