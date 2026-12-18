@@ -10,7 +10,7 @@ requirement: none
 created: 2026-12-18
 completed:
 ---
-# BL-6891 â€” Fix fitness finding STD-485: `--speed-limit`/`--speed-time` (`-Y`/`-y`) fires while SMTP, IMAP and POP3 wait for command replies; curl applies it only to the data transfer
+# BL-6891 — Fix fitness finding STD-485: `--speed-limit`/`--speed-time` (`-Y`/`-y`) fires while SMTP, IMAP and POP3 wait for command replies; curl applies it only to the data transfer
 
 ## Goal
 

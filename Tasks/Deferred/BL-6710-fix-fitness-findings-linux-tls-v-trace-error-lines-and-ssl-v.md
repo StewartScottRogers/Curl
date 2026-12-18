@@ -10,7 +10,7 @@ requirement: none
 created: 2026-12-10
 completed:
 ---
-# BL-6710 â€” Fix fitness findings: Linux TLS -v trace, error lines and ssl_verify_result differ from OpenSSL curl (STD-449, 450, 451, 452, re-fix STD-400, 401)
+# BL-6710 — Fix fitness findings: Linux TLS -v trace, error lines and ssl_verify_result differ from OpenSSL curl (STD-449, 450, 451, 452, re-fix STD-400, 401)
 
 ## Goal
 

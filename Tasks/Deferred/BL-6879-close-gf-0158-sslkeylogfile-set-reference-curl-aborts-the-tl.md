@@ -10,7 +10,7 @@ requirement: none
 created: 2026-12-18
 completed:
 ---
-# BL-6879 â€” Close GF-0158: SSLKEYLOGFILE set: reference curl aborts the TLS connection (exit 56), Curl completes the GET (exit 0)
+# BL-6879 — Close GF-0158: SSLKEYLOGFILE set: reference curl aborts the TLS connection (exit 56), Curl completes the GET (exit 0)
 
 ## Goal
 

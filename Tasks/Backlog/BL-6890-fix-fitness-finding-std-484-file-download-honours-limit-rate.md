@@ -10,7 +10,7 @@ requirement: none
 created: 2026-12-18
 completed:
 ---
-# BL-6890 â€” Fix fitness finding STD-484: file:// download honours `--limit-rate` (curl ignores it), so `-m` gives exit 28 and a partial file, with inconsistent sizes
+# BL-6890 — Fix fitness finding STD-484: file:// download honours `--limit-rate` (curl ignores it), so `-m` gives exit 28 and a partial file, with inconsistent sizes
 
 ## Goal
 

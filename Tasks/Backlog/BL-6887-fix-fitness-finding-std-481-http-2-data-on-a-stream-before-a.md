@@ -10,7 +10,7 @@ requirement: none
 created: 2026-12-18
 completed:
 ---
-# BL-6887 â€” Fix fitness finding STD-481: HTTP/2 DATA on a stream before any HEADERS: the port exits 92 with a stream error; curl exits 16 with a connection PROTOCOL_ERROR
+# BL-6887 — Fix fitness finding STD-481: HTTP/2 DATA on a stream before any HEADERS: the port exits 92 with a stream error; curl exits 16 with a connection PROTOCOL_ERROR
 
 ## Goal
 

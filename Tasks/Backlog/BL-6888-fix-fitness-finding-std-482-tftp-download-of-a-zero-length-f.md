@@ -10,7 +10,7 @@ requirement: none
 created: 2026-12-18
 completed:
 ---
-# BL-6888 â€” Fix fitness finding STD-482: TFTP download of a zero-length file fails with exit 71; curl 8.24.0 succeeds
+# BL-6888 — Fix fitness finding STD-482: TFTP download of a zero-length file fails with exit 71; curl 8.24.0 succeeds
 
 ## Goal
 

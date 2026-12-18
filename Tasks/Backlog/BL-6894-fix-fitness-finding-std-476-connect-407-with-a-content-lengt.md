@@ -10,7 +10,7 @@ requirement: none
 created: 2026-12-18
 completed:
 ---
-# BL-6894 â€” Fix fitness finding STD-476: CONNECT 407 with a Content-Length body cut short by the proxy: the port exits 7; curl exits 56 "Proxy CONNECT aborted"
+# BL-6894 — Fix fitness finding STD-476: CONNECT 407 with a Content-Length body cut short by the proxy: the port exits 7; curl exits 56 "Proxy CONNECT aborted"
 
 ## Goal
 

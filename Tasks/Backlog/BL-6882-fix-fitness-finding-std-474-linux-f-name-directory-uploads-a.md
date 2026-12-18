@@ -10,7 +10,7 @@ requirement: none
 created: 2026-12-18
 completed:
 ---
-# BL-6882 â€” Fix fitness finding STD-474: Linux: `-F name=@<directory>` uploads an empty part and exits 0; curl 8.24.0 fails with exit 26
+# BL-6882 — Fix fitness finding STD-474: Linux: `-F name=@<directory>` uploads an empty part and exits 0; curl 8.24.0 fails with exit 26
 
 ## Goal
 

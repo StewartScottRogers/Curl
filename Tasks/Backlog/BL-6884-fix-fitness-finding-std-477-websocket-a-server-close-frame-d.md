@@ -10,7 +10,7 @@ requirement: none
 created: 2026-12-18
 completed:
 ---
-#  â€” Fix fitness finding STD-478: WebSocket: a 1xx head (100/102/103) before the 101 fails the upgrade with exit 22 "Refused WebSocket upgrade: 103"
+#  — Fix fitness finding STD-478: WebSocket: a 1xx head (100/102/103) before the 101 fails the upgrade with exit 22 "Refused WebSocket upgrade: 103"
 
 ## Goal
 

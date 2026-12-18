@@ -10,7 +10,7 @@ requirement: none
 created: 2026-12-18
 completed:
 ---
-# BL-6885 â€” Fix fitness finding STD-479: Windows: a cached `h3` alt-svc entry is never used without a version option; curl 8.24.0 switches to HTTP/3
+# BL-6885 — Fix fitness finding STD-479: Windows: a cached `h3` alt-svc entry is never used without a version option; curl 8.24.0 switches to HTTP/3
 
 ## Goal
 

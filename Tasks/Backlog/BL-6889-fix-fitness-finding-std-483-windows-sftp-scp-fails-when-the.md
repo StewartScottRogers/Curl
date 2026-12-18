@@ -10,7 +10,7 @@ requirement: none
 created: 2026-12-18
 completed:
 ---
-# BL-6889 â€” Fix fitness finding STD-483: Windows SFTP/SCP fails when the server's ECDSA key is the one in known_hosts or `--hostpubsha256`; official curl 8.24.0 for Windows succeeds
+# BL-6889 — Fix fitness finding STD-483: Windows SFTP/SCP fails when the server's ECDSA key is the one in known_hosts or `--hostpubsha256`; official curl 8.24.0 for Windows succeeds
 
 ## Goal
 

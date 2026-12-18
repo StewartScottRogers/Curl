@@ -10,7 +10,7 @@ requirement: none
 created: 2026-12-18
 completed:
 ---
-# BL-6892 â€” Fix fitness finding STD-486: a DIGEST-MD5 challenge curl cannot use (no nonce, qop without `auth`, no algorithm) makes the port give up with exit 67; curl cancels with `*` and falls back
+# BL-6892 — Fix fitness finding STD-486: a DIGEST-MD5 challenge curl cannot use (no nonce, qop without `auth`, no algorithm) makes the port give up with exit 67; curl cancels with `*` and falls back
 
 ## Goal
 

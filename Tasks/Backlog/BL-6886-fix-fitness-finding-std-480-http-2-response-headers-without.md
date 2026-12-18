@@ -10,7 +10,7 @@ requirement: none
 created: 2026-12-18
 completed:
 ---
-# BL-6886 â€” Fix fitness finding STD-480: HTTP/2 response HEADERS without `:status`: the port exits 92; curl exits 8
+# BL-6886 — Fix fitness finding STD-480: HTTP/2 response HEADERS without `:status`: the port exits 92; curl exits 8
 
 ## Goal
 

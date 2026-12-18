@@ -10,7 +10,7 @@ requirement: none
 created: 2026-12-18
 completed:
 ---
-#  â€” Fix fitness finding STD-473: `-J` with a Content-Disposition file name of only blanks (`filename=" "`) fails with exit 3 and saves nothing
+#  — Fix fitness finding STD-473: `-J` with a Content-Disposition file name of only blanks (`filename=" "`) fails with exit 3 and saves nothing
 
 ## Goal
 
