@@ -38,3 +38,4 @@ Part 3 of 4 of Stewart's "Native AOT compatibility + NuGet debugging" requiremen
 ## Log
 
 - 2026-12-17: Created.
+- 2026-12-17: Backlog -> Doing. Criteria at claim: 987c6d54 f24e0291 33d7df10 1393e15a.
