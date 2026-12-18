@@ -44,6 +44,7 @@ on:
       - Hosts/Mcp/Curl.Mcp/**
       - Hosts/Api/Curl.Api/**
       - Hosts/Libcurl/Libcurl/**
+      - Validation/AotConsumer/**
       - Directory.Build.props
       - global.json
   workflow_dispatch:
@@ -456,9 +457,41 @@ jobs:
             dist/ai-help.md
           if-no-files-found: error
 
+  # The gate before anything is released or pushed to nuget.org (BL-6870): packs Curl.Api and
+  # Libcurl into a temporary feed, restores the separate Validation/AotConsumer application from
+  # it by package version, publishes it native AOT with warnings as errors (any IL2xxx or IL3xxx
+  # warning fails), runs the binary, and requires a loopback transfer through each package to
+  # succeed. AOT cannot cross-compile, so each runtime is validated on a runner of its own OS.
+  # The release job needs this job, so a failure here stops the release and the nuget.org push.
+  validate-aot-consumer:
+    name: Validate the AOT consumer ${{ matrix.rid }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { rid: win-x64,    runner: windows-latest }
+          - { rid: linux-x64,  runner: ubuntu-22.04 }
+          - { rid: osx-arm64,  runner: macos-latest }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      - name: Install the native toolchain
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y clang zlib1g-dev
+
+      - name: Pack, publish native AOT with warnings as errors, and run the consumer
+        shell: pwsh
+        run: ./Validation/AotConsumer/Test-AotConsumer.ps1 -RuntimeIdentifier '${{ matrix.rid }}'
+
   release:
     name: Create the GitHub release
-    needs: [describe]
+    needs: [describe, validate-aot-consumer]
     if: startsWith(github.ref, 'refs/tags/v') || github.ref == 'refs/heads/master'
     runs-on: ubuntu-latest
     permissions:
