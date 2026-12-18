@@ -46,6 +46,16 @@ In Curl.Cli.UnitLibrary's --url option (CommandLineOptionTable / its applier), s
 
 ## Notes
 
+Investigated 2026-12-18 (lane-1). Root cause is a gap-harness artefact, not a Curl defect; Curl is already correct for behaviour:test489.
+
+- The only remaining gap among this finding's items is `behaviour:test489`, evidence "was match; in-process and out-of-process differ", actual "stderr differs". Request bytes, exit code (0) and stdout (0 bytes) are identical between curl 8.24.0 (Schannel, PortableGit ucrt64) and Curl.Console.
+- The recorded stderr of the gap run (C:\curl-crosscheck\recorded\489\{reference,curl}\stderr.txt) differs in one progress-meter row only. The case writes to an unwritable path, so both print "Warning: Failed to open the file ...". Curl took 2 s there (reference 0.5 s) and its meter refreshed once more before the warning, so its stderr holds the extra segment `\r  0      0   0      0   0      0      0      0           00:01              0Warning: Failed to open the file ` where the reference holds `\r  0      0   0      0   0      0      0      0                              0Warning: ...`. Measure-ReferenceCrossCheck.ps1's Remove-ProgressMeter (line 158-160) drops a progress row only when the whole \r/\n-delimited segment is digits, colons, dashes and size letters; a row that ends glued to the following "Warning:" text survives, and its count and 00:01 field depend on timing.
+- Re-run by hand with the unchanged tool against Hosts/Curl/Curl.Console at origin/work/dark-factory (da5c1111cc): Measure-ReferenceCrossCheck.ps1 on test489 alone, 6 runs, work folder Z:\repos\Curl.gap\lane1-cc: 6 of 6 "disagreements 0" (test489 agrees with the reference).
+- The `--url @file` reader itself is correct (both URLs requested, in order, same bytes as the reference).
+- Suggested Gap/Tools change (the `gap` branch, interactive session): in Measure-ReferenceCrossCheck.ps1 Remove-ProgressMeter, strip a progress row that is followed by message text on the same segment before the line filter, e.g. `$_ -replace '^\r?(\s*[\d.:kMGTP-]+){8,}(?=[A-Za-z])', ''`, so "...0Warning:" and "...00:01   0Warning:" both become "Warning:". Add a SelfTest check with a fixture pair that differs only by one such extra row.
+
 ## Log
 
 - 2026-12-18: Created.
+- 2026-12-18: Backlog -> Doing. claim Criteria at claim: 8de7b558 3b2a58ee 3ac67262 1fd5de8c 28346828.
+- 2026-12-18: Doing -> Blocked. office fix needed in Gap/Tools: Remove-ProgressMeter keeps a progress row glued to Warning text, so a timing-dependent extra meter row reads as a stderr difference on test489; interactive session
