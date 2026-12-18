@@ -28,7 +28,7 @@ Found by BL-6866, which waits on it to run upstream case 2313 (lib2313.c). `Mana
 
 ## Notes
 
-- 2026-12-17 (lane 2): ADR-1653. `IConnection.WriteWithoutBlockingAsync` (default: whole, waiting write) is the seam; `ManagedEasyWebSocketSender` ports `ws_enc_send`/`ws_flush`/`ws_enc_add_pending` over a `WebSocketSendBuffer` (full at 2 x 65535); sends from a perform's write callback still wait. `ManagedEasyWebSocketSendBufferTests` over `LimitedWriteConnection` (20 cases). Measure-CodeQuality: Curl.Engine.UnitLibrary 100/100, 0 failing; Curl.Protocol.Abstractions.UnitLibrary 0 failing (its run also ran every consumer's fast tests, Conformance included, all green). The TCP connection and its wrappers keep the default: filed as BL-6868.
+- 2026-12-17 (lane 2): ADR-1653. `IConnection.WriteWithoutBlockingAsync` (default: whole, waiting write) is the seam; `ManagedEasyWebSocketSender` ports `ws_enc_send`/`ws_flush`/`ws_enc_add_pending` over a `WebSocketSendBuffer` (full at 2 x 65535); sends from a perform's write callback still wait. `ManagedEasyWebSocketSendBufferTests` over `LimitedWriteConnection` (20 cases). Measure-CodeQuality: Curl.Engine.UnitLibrary 100/100, 0 failing; Curl.Protocol.Abstractions.UnitLibrary 0 failing (its run also ran every consumer's fast tests, Conformance included, all green). The TCP connection and its wrappers keep the default: filed as BL-6872.
 
 ## Log
 

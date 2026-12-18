@@ -1,5 +1,5 @@
 ---
-id: BL-6868
+id: BL-6872
 title: Let the TCP connection and its wrappers write without blocking, so a connect-only curl_ws_send over a real socket answers CURLE_AGAIN
 priority: Low
 assignee: Claude
@@ -10,7 +10,7 @@ requirement: none
 created: 2026-12-17
 completed:
 ---
-# BL-6868 — Let the TCP connection and its wrappers write without blocking, so a connect-only curl_ws_send over a real socket answers CURLE_AGAIN
+# BL-6872 — Let the TCP connection and its wrappers write without blocking, so a connect-only curl_ws_send over a real socket answers CURLE_AGAIN
 
 ## Goal
 
