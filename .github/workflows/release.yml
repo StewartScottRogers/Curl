@@ -13,6 +13,11 @@
 # to the commit; a numbered tag's release job pushes them to nuget.org after the packages and the release
 # holds them as assets. A .NET tool package (Surly.Curl, Surly.Curl.Mcp) cannot have one.
 #
+# Every native-AOT binary has its native symbols released beside it (BL-6869, ADR-1654): curl-<rid>-symbols,
+# curl-mcp-<rid>-symbols and curl-tool-<rid>-symbols (not for the managed Windows tool packages), each a .zip
+# (Windows: the native .pdb) or .tar.gz (Linux: the .dbg; macOS: the .dSYM). Save-NativeSymbols.ps1 fails the job
+# unless the symbols' PDB GUID and age, GNU build-id or Mach-O UUID equal the binary's.
+#
 #   * Pushing a tag `v*` (e.g. v0.1.0) builds all six curl archives and the 16 `.nupkg` files
 #     (seven Surly.Curl, seven Surly.Curl.Mcp, Surly.Curl.Api and Surly.Libcurl), stamped with
 #     the tag's version, and attaches them, with a SHA256SUMS file covering all of them, to a
@@ -136,6 +141,21 @@ jobs:
           path: ${{ env.PACKAGE }}
           if-no-files-found: error
 
+      # The binary is stripped (Linux, macOS) or linked apart from its symbols (Windows), so its native
+      # symbols are released as an archive of their own (BL-6869, ADR-1654). The script fails the job
+      # unless they carry the binary's own identifier: PDB GUID and age, GNU build-id or Mach-O UUID.
+      - name: Check the native symbols match the binary and archive them
+        shell: pwsh
+        run: |
+          $binary = if ($IsWindows) { 'publish/curl.exe' } else { 'publish/curl' }
+          ./.github/release/Save-NativeSymbols.ps1 -BinaryPath $binary -SymbolsDirectory "Hosts/Curl/Curl.Console/bin/Release/net10.0/${{ matrix.rid }}/native" -ArchiveName "curl-${{ matrix.rid }}-symbols" -OutputDirectory curl-symbols
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: curl-${{ matrix.rid }}-symbols
+          path: curl-symbols/*
+          if-no-files-found: error
+
   # Curl.Mcp packs as a .NET tool of native-AOT binaries (ADR-0599): with -p:PublishAot=true,
   # `dotnet pack` with no runtime makes the tool package that points at the six runtime packages, and `dotnet pack -r <rid>`
   # makes each runtime's package. AOT cannot cross-compile between operating systems, so each
@@ -257,6 +277,24 @@ jobs:
           path: curl-mcp-packages/*.nupkg
           if-no-files-found: error
 
+      # The runtime package holds the native binary alone, so its native symbols are released as an
+      # archive of their own (BL-6869, ADR-1654). The binary is read back out of the package, and the
+      # job fails unless the symbols carry its own identifier.
+      - name: Check the native symbols match the packaged binary and archive them
+        if: matrix.rid != 'any'
+        shell: pwsh
+        run: |
+          $binary = if ($env:RID -like 'win-*') { 'Curl.Mcp.exe' } else { 'Curl.Mcp' }
+          $package = (Get-ChildItem curl-mcp-packages -Filter '*.nupkg').FullName
+          ./.github/release/Save-NativeSymbols.ps1 -PackagePath $package -BinaryPath $binary -RuntimeIdentifier $env:RID -SymbolsDirectory "Hosts/Mcp/Curl.Mcp/bin/Release/net10.0/$env:RID/native" -ArchiveName "curl-mcp-$env:RID-symbols" -OutputDirectory curl-mcp-symbols
+
+      - uses: actions/upload-artifact@v4
+        if: matrix.rid != 'any'
+        with:
+          name: curl-mcp-${{ matrix.rid }}-symbols
+          path: curl-mcp-symbols/*
+          if-no-files-found: error
+
   # Curl.Console packs as the .NET tool Surly.Curl, command `curl` (BL-6078, ADR-1464), in the
   # shape of pack-mcp: a plain `dotnet pack` makes the tool package that points at the six runtime
   # packages, and `dotnet pack -r <rid>`, on a runner of that OS, makes each one: native AOT off
@@ -372,6 +410,23 @@ jobs:
         with:
           name: curl-tool-${{ matrix.rid }}
           path: curl-tool-packages/*.nupkg
+          if-no-files-found: error
+
+      # A runtime package off Windows holds a stripped native binary alone, so its native symbols are
+      # released as an archive of their own (BL-6869, ADR-1654), checked against the packaged binary. A
+      # Windows one is managed: its portable PDBs, with Source Link, are inside the package.
+      - name: Check the native symbols match the packaged binary and archive them
+        if: matrix.rid != 'any' && !startsWith(matrix.rid, 'win-')
+        shell: pwsh
+        run: |
+          $package = (Get-ChildItem curl-tool-packages -Filter '*.nupkg').FullName
+          ./.github/release/Save-NativeSymbols.ps1 -PackagePath $package -BinaryPath curl -RuntimeIdentifier $env:RID -SymbolsDirectory "Hosts/Curl/Curl.Console/bin/Release/net10.0/$env:RID/native" -ArchiveName "curl-tool-$env:RID-symbols" -OutputDirectory curl-tool-symbols
+
+      - uses: actions/upload-artifact@v4
+        if: matrix.rid != 'any' && !startsWith(matrix.rid, 'win-')
+        with:
+          name: curl-tool-${{ matrix.rid }}-symbols
+          path: curl-tool-symbols/*
           if-no-files-found: error
 
   # Curl.Api and Libcurl are plain managed libraries, so each packs once as a platform-neutral

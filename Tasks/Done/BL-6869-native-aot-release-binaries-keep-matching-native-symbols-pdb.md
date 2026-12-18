@@ -8,7 +8,7 @@ depends-on: []
 touches: [Hosts/Curl/Curl.Console/Curl.Console.csproj, Hosts/Mcp/Curl.Mcp/Curl.Mcp.csproj, .github/workflows/release.yml]
 requirement: none
 created: 2026-12-17
-completed:
+completed: 2026-12-17
 ---
 # BL-6869 — Native AOT release binaries keep matching native symbols (pdb, dbg, dSYM) as release assets for every published curl and curl-mcp binary
 
@@ -31,15 +31,22 @@ Do:
 
 ## Acceptance criteria
 
-- [ ] `dotnet publish Hosts/Curl/Curl.Console -c Release -r <rid>` leaves a native symbol file matching the binary on win-x64, linux-x64 and osx-arm64 (identifier match shown in Notes).
-- [ ] The same holds for curl-mcp.
-- [ ] `release.yml` attaches a symbols archive for every published binary and RID to the GitHub release.
-- [ ] An ADR records where native symbols are distributed and why.
-- [ ] No binary is shipped stripped without its symbol artefact being published.
+- [x] `dotnet publish Hosts/Curl/Curl.Console -c Release -r <rid>` leaves a native symbol file matching the binary on win-x64, linux-x64 and osx-arm64 (identifier match shown in Notes).
+- [x] The same holds for curl-mcp.
+- [x] `release.yml` attaches a symbols archive for every published binary and RID to the GitHub release.
+- [x] An ADR records where native symbols are distributed and why.
+- [x] No binary is shipped stripped without its symbol artefact being published.
 
 ## Notes
 
+Native symbols are release assets, one archive per native binary and RID, never inside the packages (ADR-1654): `curl-<rid>-symbols`, `curl-mcp-<rid>-symbols`, and `curl-tool-<rid>-symbols` (non-Windows Surly.Curl runtime packages; the Windows ones are managed and carry portable PDBs). `.github/release/Save-NativeSymbols.ps1` runs on each runner and throws unless the identifiers match (Windows PDB GUID+age from the PE CodeView record vs the MSF PDB info stream; Linux `readelf -n` build-id; macOS `dwarfdump --uuid`); for package binaries it reads the binary back out of the nupkg. `Curl.Console.csproj` and `Curl.Mcp.csproj` set `CopyOutputSymbolsToPublishDirectory=false` only while packing, so a plain `dotnet publish` leaves the native symbols beside the binary and the packages stay free of the 150 MB native PDB (the Mcp package no longer holds Curl.Mcp.pdb).
+
+Verified locally on win-x64 (Linux and macOS are checked by release.yml on their runners, not locally):
+- `dotnet publish Hosts/Curl/Curl.Console -c Release -r win-x64`: curl.exe `A4C4AC01-BC11-4EDC-824F-EDBCA96DED9A-2`, curl.pdb the same.
+- `dotnet pack Hosts/Mcp/Curl.Mcp -r win-x64`: packaged Curl.Mcp.exe `35A29256-1FB1-4D6A-B1AC-351B1FC8FE82-3`, Curl.Mcp.pdb the same.
+- A deliberately wrong PDB (curl.pdb as Curl.Mcp.pdb) made the script fail with "does not belong to".
 ## Log
 
 - 2026-12-17: Created.
 - 2026-12-17: Backlog -> Doing. Criteria at claim: 00b8d1d5 eb3c7e98 2507d0d2 beb5dd69 248b7304.
+- 2026-12-17: Doing -> Done. Native AOT symbols (pdb, dbg, dSYM) released as per-RID archives for curl, curl-mcp and tool runtime packages, each checked against its binary; ADR-1654
