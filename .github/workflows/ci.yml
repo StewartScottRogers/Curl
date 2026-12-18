@@ -21,13 +21,18 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/work/dark-factory' }}
 
-# The shift-end merge's pull request (head factory/merge-<stamp>, ShiftEnd.ps1) runs no build,
-# test, pack or quality job (ADR-0814). Its head is the work/dark-factory commit whose push run
-# already passed on Windows, Linux and macOS, the merge does not wait for this run, and master's
-# push run tests the merge commit straight after. Run in full, it only took runners from the
-# next work/dark-factory run (BL-3512: run 40206727905's jobs started up to 11 minutes late).
-# Each such job's if repeats the test, since a job's if cannot read workflow env. The audit
-# guard keeps its own if, under which it already skips that pull request.
+# A pull request whose head branch is in this repository runs no build, test, pack or quality
+# job (ADR-0814, widened by ADR-1657). A push run tests its head commit on Windows, Linux and
+# macOS: the head branch's own (gap, audit), or, for the shift-end merge's pin, which starts no
+# run, work/dark-factory's, whose commit the pin holds; every merge rule (the shift-end merge,
+# the audit and gap merges) reads the push run, and master's push run tests the merge commit
+# after. Run in full, the pull request repeated the push run: the shift-end merge's pin
+# (factory/merge-<stamp>) took runners from the next work/dark-factory run (BL-3512: run
+# 40206727905's jobs started up to 11 minutes late), and the gap branch's pull requests spent
+# 186 macOS runner minutes in a week on commits their push runs were testing (BL-6875). A pull
+# request from a fork has no push run here, so it still runs every job. Each such job's if
+# repeats the test, since a job's if cannot read workflow env. The audit guard keeps its own
+# if, under which it checks work/dark-factory's pull requests only.
 #
 # A push to master whose merge commit holds the very tree of one of its parents that a CI push
 # run already passed (the shift-end merge, an audit or gap merge that had master merged in)
@@ -122,7 +127,7 @@ jobs:
   guard-hooks:
     name: Guard hooks (${{ matrix.os }})
     needs: tested-tree
-    if: ${{ !cancelled() && needs.tested-tree.outputs.tested != 'true' && !startsWith(github.head_ref, 'factory/merge-') }}
+    if: ${{ !cancelled() && needs.tested-tree.outputs.tested != 'true' && github.event.pull_request.head.repo.full_name != github.repository }}
     strategy:
       fail-fast: false
       matrix:
@@ -146,7 +151,7 @@ jobs:
   audit-self-tests:
     name: Audit self-tests (${{ matrix.os }})
     needs: tested-tree
-    if: ${{ !cancelled() && needs.tested-tree.outputs.tested != 'true' && !startsWith(github.head_ref, 'factory/merge-') }}
+    if: ${{ !cancelled() && needs.tested-tree.outputs.tested != 'true' && github.event.pull_request.head.repo.full_name != github.repository }}
     strategy:
       fail-fast: false
       matrix:
@@ -183,7 +188,7 @@ jobs:
   test:
     name: Build and test (${{ matrix.os }})
     needs: tested-tree
-    if: ${{ !cancelled() && needs.tested-tree.outputs.tested != 'true' && !startsWith(github.head_ref, 'factory/merge-') }}
+    if: ${{ !cancelled() && needs.tested-tree.outputs.tested != 'true' && github.event.pull_request.head.repo.full_name != github.repository }}
     strategy:
       fail-fast: false
       matrix:
@@ -211,7 +216,7 @@ jobs:
   mcp-pack:
     name: Pack Curl.Mcp (${{ matrix.os }})
     needs: tested-tree
-    if: ${{ !cancelled() && needs.tested-tree.outputs.tested != 'true' && !startsWith(github.head_ref, 'factory/merge-') }}
+    if: ${{ !cancelled() && needs.tested-tree.outputs.tested != 'true' && github.event.pull_request.head.repo.full_name != github.repository }}
     strategy:
       fail-fast: false
       matrix:
@@ -343,7 +348,7 @@ jobs:
   quality-shard:
     name: Quality gates shard ${{ matrix.shard }} of 3 (windows-latest)
     needs: tested-tree
-    if: ${{ !cancelled() && needs.tested-tree.outputs.tested != 'true' && !startsWith(github.head_ref, 'factory/merge-') }}
+    if: ${{ !cancelled() && needs.tested-tree.outputs.tested != 'true' && github.event.pull_request.head.repo.full_name != github.repository }}
     strategy:
       fail-fast: false
       matrix:
@@ -384,7 +389,7 @@ jobs:
   quality:
     name: Quality gates (windows-latest)
     needs: [tested-tree, quality-shard]
-    if: ${{ !cancelled() && needs.tested-tree.outputs.tested != 'true' && !startsWith(github.head_ref, 'factory/merge-') }}
+    if: ${{ !cancelled() && needs.tested-tree.outputs.tested != 'true' && github.event.pull_request.head.repo.full_name != github.repository }}
     runs-on: windows-latest
     timeout-minutes: 45
     env:
