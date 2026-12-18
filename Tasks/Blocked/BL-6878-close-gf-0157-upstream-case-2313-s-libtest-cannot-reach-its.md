@@ -42,6 +42,12 @@ No Curl product change is needed: Libcurl and Curl.Engine.UnitLibrary already ta
 
 ## Notes
 
+Root cause confirmed, and it is in Gap/ only. Gap/Tools/Measure-UpstreamCases.cs line 702 (MeasuredLibTests.CreateEngine, gap branch) builds its own EngineDialing without SuppliedSockets, so Lib2313's open-socket callback number is never mapped to the in-memory pair and the engine dials ws://127.0.0.1:1/ (exit 7). The product side is already right: UpstreamConformanceTests.cs:254 passes SuppliedSockets: invocation.SocketPairs and the case passes there. The gap tool builds the engine itself rather than calling any Curl.Conformance.UnitLibrary code, so a factory added there would still need the Gap/ file edited to be used; nothing on the product side can change what the gap run measures.
+
+Exact change needed in Gap/Tools/Measure-UpstreamCases.cs line 702: append `, SuppliedSockets: invocation.SocketPairs` after `UsesHandBuiltNtlm: true` in the EngineDialing. Optional follow-up (product side, any lane): move that EngineDialing construction into one factory in Curl.Conformance.UnitLibrary beside UpstreamCaseRunner and have UpstreamConformanceTests use it, then have the gap tool call it.
+
 ## Log
 
 - 2026-12-18: Created.
+- 2026-12-18: Backlog -> Doing. lane-2 claim Criteria at claim: 7162819e 1fd5de8c 28346828.
+- 2026-12-18: Doing -> Blocked. office fix needed in Gap/Tools: Measure-UpstreamCases.cs:702 must pass SuppliedSockets: invocation.SocketPairs; interactive session
