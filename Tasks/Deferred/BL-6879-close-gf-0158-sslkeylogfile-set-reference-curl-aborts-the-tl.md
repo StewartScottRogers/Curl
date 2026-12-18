@@ -10,7 +10,7 @@ requirement: none
 created: 2026-12-18
 completed:
 ---
-# BL-6879 — Close GF-0158: SSLKEYLOGFILE set: reference curl aborts the TLS connection (exit 56), Curl completes the GET (exit 0)
+# BL-6879 â€” Close GF-0158: SSLKEYLOGFILE set: reference curl aborts the TLS connection (exit 56), Curl completes the GET (exit 0)
 
 ## Goal
 
@@ -42,6 +42,16 @@ Make the variable's effect match the reference. In both builds the key log file 
 
 ## Notes
 
+Measured 2026-12-18 on Windows against the gap run's reference curl (Git for Windows 2.98.0-rc2 ucrt64 curl 8.24.0 Schannel, "libcurl is Debug-enabled") with Record-CurlExchange.ps1 -Tls -TlsRootCertificateFile, GET https://127.0.0.1:<port>/ --no-progress-meter --ssl-revoke-best-effort --cacert <root>:
+- SSLKEYLOGFILE set: 52 runs, 51 exit 0 with `GET / HTTP/1.1` recorded, 1 exit 56 `curl: (56) Recv failure: Connection was aborted` with no request (the finding's answer). Key log file absent in all 52. Includes 6 runs with HOME/USERPROFILE/APPDATA/CURL_HOME/XDG_CONFIG_HOME pointed at an empty folder, as the gap probe does.
+- SSLKEYLOGFILE unset: 39 runs, 39 exit 0.
+- C:\Windows\System32\curl.exe (8.23.0 Schannel release build), variable set: 3 runs, 3 exit 0.
+So the abort is not deterministic and is not tied to the variable (1 in 52 against 0 in 39 cannot tell them apart).
+Upstream curl 8.24.0 source: lib/vtls/schannel*.c contain no "keylog" at all; Curl_tls_keylog_open (lib/vtls/keylog.c, the only reader of SSLKEYLOGFILE) is called only from gtls.c, openssl.c and rustls.c. vtls.c only logs an infof line when keylogging is enabled. Nothing in 8.24.0 makes Schannel abort because of the variable.
+Conclusion: GF-0158 recorded a transient Recv failure of the reference Schannel connection (an rc, Debug-enabled libcurl against the recorder's loopback TLS server), not curl behaviour. Curl's current behaviour (ignore SSLKEYLOGFILE on the Schannel-equivalent path, complete the GET, write no key log) is exactly what curl 8.24.0's code does, so no product change. Copying an exit 56 would make Curl fail a valid transfer at random. Not entered in Known-Upstream-Curl-Defects.md: the evidence shows a flaky measurement, not a proven defect in curl (ADR-1611 needs a plainly buggy curl); no ADR needed.
+Gap office (Gap/ is not editable by lanes): re-measure `environment:SSLKEYLOGFILE` on Windows with the reference run several times (it measures `match` 51 of 52 times) or add a platform exclusion for it on Windows with reason "transient reference abort, upstream Schannel ignores SSLKEYLOGFILE (lib/vtls/keylog.c is called only by gtls, openssl, rustls)".
 ## Log
 
 - 2026-12-18: Created.
+- 2026-12-18: Backlog -> Doing. Criteria at claim: 44ec901c 1fd5de8c 28346828.
+- 2026-12-18: Doing -> Deferred. GF-0158 does not reproduce deterministically (1 abort in 52 runs with SSLKEYLOGFILE, 0 in 39 without; upstream 8.24.0 Schannel never reads the variable); Curl already matches curl's code. Re-measure or exclude on Windows in the gap office
