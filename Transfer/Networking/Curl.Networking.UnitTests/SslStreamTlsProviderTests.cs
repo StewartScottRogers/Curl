@@ -349,16 +349,9 @@ public sealed partial class SslStreamTlsProviderTests
     }
 
     [TestMethod]
+    [OSCondition(OperatingSystems.Windows)] // Only Windows' Schannel returns a security status; other platforms have no Win32Exception to name.
     public async Task AuthenticateAsClientAsync_WithTls13MinimumAgainstATls12OnlyServerInTheSchannelBuildOnWindows_ReportsTheSecurityStatus()
     {
-        Diagnostics.Arrange("platform", "Windows only");
-        Diagnostics.Act("running on Windows", OperatingSystem.IsWindows());
-        Diagnostics.Assert("running on Windows", true, OperatingSystem.IsWindows());
-        if (!OperatingSystem.IsWindows())
-        {
-            Assert.Inconclusive("Only Windows' Schannel returns a security status; other platforms have no Win32Exception to name.");
-        }
-
         await AssertTls13IsAvailableAsync();
 
         var result = await HandshakeAsync(
