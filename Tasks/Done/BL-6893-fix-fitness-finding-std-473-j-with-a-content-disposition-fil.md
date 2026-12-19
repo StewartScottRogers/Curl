@@ -8,7 +8,7 @@ depends-on: []
 touches: [Hosts/Curl/Curl.Console/ContentDispositionFileName.cs, Hosts/Curl/Curl.Console/RunningTransferState.cs]
 requirement: none
 created: 2026-12-18
-completed:
+completed: 2026-12-18
 ---
 # BL-6893 — Fix fitness finding STD-473: `-J` with a Content-Disposition file name of only blanks (`filename=" "`) fails with exit 3 and saves nothing
 
@@ -50,3 +50,4 @@ Cause: RemoteHeaderNamePath refused any all-blank -J name (BL-5016). curl 8.24.0
 
 - 2026-12-18: Created.
 - 2026-12-18: Backlog -> Doing. Criteria at claim: 690bfec8 7a2e9792 06ae493a c271975f efc6e1b7.
+- 2026-12-18: Doing -> Done. -J with a blank Content-Disposition name: Windows keeps the URL name, elsewhere the blank name is used; tests and Curl.Console gate green
