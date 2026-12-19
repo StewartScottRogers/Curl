@@ -385,14 +385,15 @@ public sealed class WsProtocolHandler(
         WsUpgradeResponse response = await WsUpgradeConnectLimit.ReadHeadAsync(connection, context, connected.Started).ConfigureAwait(false);
         long headReceived = context.TimeProvider.GetTimestamp();
         EndSentAuthorization(authorization);
+        ReportHead(context.Events, response.InterimHeads, refusal: null, challengeLines: [], problemScheme: null, overflowLineStarts: []);
         WsContentLengthCheck lengths = CheckHead(response, options, context.MaxFileSize);
-        await WriteHeadAsync(context.HeaderOutput, response.Head[..lengths.AcceptedLength], context.CancellationToken).ConfigureAwait(false);
+        await WriteHeadAsync(context.HeaderOutput, [.. response.InterimHeads, .. response.Head[..lengths.AcceptedLength]], context.CancellationToken).ConfigureAwait(false);
         TransferReport report = new()
         {
             ResponseCode = response.StatusCode,
             HttpVersion = HttpVersion.Version11,
             Method = method,
-            HeaderSize = lengths.AcceptedLength,
+            HeaderSize = response.InterimHeads.Length + lengths.AcceptedLength,
             RequestSize = request.Length,
             PseudoHeaders = HeaderLines(response.Head[..lengths.AcceptedLength]),
             Timings = connected with { RequestReady = requestReady, RequestSent = requestSent, FirstByteReceived = headReceived },

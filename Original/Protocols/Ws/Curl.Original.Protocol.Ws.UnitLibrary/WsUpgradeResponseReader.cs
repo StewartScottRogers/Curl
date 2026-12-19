@@ -37,9 +37,45 @@ internal static class WsUpgradeResponseReader
     /// <exception cref="WsTransferException">The reply ended early or curl refuses it.</exception>
     internal static async ValueTask<WsUpgradeResponse> ReadAsync(IConnection connection, CancellationToken cancellationToken)
     {
-        byte[] buffer = new byte[InitialBufferSize];
-        int received = 0;
+        var interimHeads = new List<byte>();
+        byte[] pending = [];
+        while (true)
+        {
+            WsUpgradeResponse head = await ReadHeadAsync(connection, pending, cancellationToken).ConfigureAwait(false);
+            if (!IsInterim(head.StatusCode))
+            {
+                return head with { InterimHeads = [.. interimHeads] };
+            }
+
+            WsHeaderLines.FindRefusedLine(head.Head, out string? refusal);
+            if (refusal is not null)
+            {
+                throw new WsTransferException(CurlExitCode.WeirdServerReply, refusal);
+            }
+
+            interimHeads.AddRange(head.Head);
+            pending = head.Remaining;
+        }
+    }
+
+    /// <summary>
+    /// Whether a head of this status is skipped: curl 8.24.0 reads on past any <c>1xx</c> head but
+    /// <c>101</c> to the head that follows it (measured with <c>103</c> and <c>100</c>, BL-6895).
+    /// </summary>
+    private static bool IsInterim(int statusCode) => statusCode is >= 100 and < 200 and not 101;
+
+    /// <summary>Reads one head, starting from the bytes <paramref name="pending" /> that followed the one before it.</summary>
+    private static async ValueTask<WsUpgradeResponse> ReadHeadAsync(IConnection connection, byte[] pending, CancellationToken cancellationToken)
+    {
+        byte[] buffer = new byte[Math.Max(InitialBufferSize, pending.Length)];
+        pending.CopyTo(buffer, 0);
+        int received = pending.Length;
         int lineStart = 0;
+        if (received > 0 && !WsStatusLine.CanBegin(buffer.AsSpan(0, received)))
+        {
+            throw new WsTransferException(CurlExitCode.UnsupportedProtocol, WsStatusLine.Http09NotAllowed);
+        }
+
         while (true)
         {
             int headLength = FindHeadEnd(buffer.AsSpan(0, received), ref lineStart);
