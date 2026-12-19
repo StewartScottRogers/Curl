@@ -10,14 +10,15 @@ public static class CredentialQueryRedactor
     public const string RedactedValue = "REDACTED";
 
     /// <summary>
-    /// The query keys whose values are credentials: presigned-URL and SAS signatures, and OAuth and
-    /// API-key parameters, matched without regard to case.
+    /// The one list of query keys whose values are credentials, written without "-" and "_" and matched without regard to
+    /// case: presigned-URL and SAS signatures, and the OAuth (RFC 6750 section 2.3, RFC 6749) and API-key parameters. The
+    /// diagnostic log and the OpenTelemetry <c>url.full</c> attribute both redact from it (ADR-0222 decision 7, ADR-1595, ADR-1617).
     /// </summary>
     private static readonly HashSet<string> CredentialKeys = new(StringComparer.OrdinalIgnoreCase)
     {
-        "AWSAccessKeyId", "Signature", "sig", "X-Goog-Signature", "X-Amz-Signature", "X-Amz-Credential", "X-Amz-Security-Token",
-        "access_token", "refresh_token", "id_token", "client_secret", "api_key", "apikey", "password",
-        "token", "auth_token", "secret", "access_key",
+        "awsaccesskeyid", "signature", "sig", "xgoogsignature", "xamzsignature", "xamzcredential", "xamzsecuritytoken",
+        "accesstoken", "refreshtoken", "idtoken", "clientsecret", "apikey", "password", "authtoken", "accesskey",
+        "code", "key", "token", "secret",
     };
 
     /// <summary>
@@ -40,9 +41,12 @@ public static class CredentialQueryRedactor
         return reference[..(queryStart + 1)] + string.Join('&', parameters) + reference[end..];
     }
 
+    // Matching ignores the "-" and "_" separators, so ACCESS_TOKEN, Access-Token and accessToken are one key.
+    private static string WithoutSeparators(string key) => key.Replace("-", "").Replace("_", "");
+
     private static string RedactedParameter(string parameter)
     {
         int equals = parameter.IndexOf('=');
-        return equals >= 0 && CredentialKeys.Contains(parameter[..equals]) ? parameter[..(equals + 1)] + RedactedValue : parameter;
+        return equals >= 0 && CredentialKeys.Contains(WithoutSeparators(parameter[..equals])) ? parameter[..(equals + 1)] + RedactedValue : parameter;
     }
 }
