@@ -40,3 +40,4 @@ The finding closes only when a later re-audit by the quality auditor confirms th
 ## Log
 
 - 2026-12-19: Created.
+- 2026-12-19: Backlog -> Doing. Criteria at claim: 59ee5dbb 9742157d.
