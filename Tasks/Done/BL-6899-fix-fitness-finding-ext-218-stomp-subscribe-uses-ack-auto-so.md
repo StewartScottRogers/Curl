@@ -8,7 +8,7 @@ depends-on: []
 touches: [Extended/Protocols/Stomp/Curl.Extended.Protocol.Stomp.UnitLibrary/Client/StompClientFlow.cs]
 requirement: none
 created: 2026-12-18
-completed:
+completed: 2026-12-18
 ---
 # BL-6899 — Fix fitness finding EXT-218: stomp subscribe uses ack:auto, so a failed write loses the message
 
@@ -58,3 +58,4 @@ BCL survey (ADR-1639): use the BCL for streams, sockets and files the library al
 
 - 2026-12-18: Created.
 - 2026-12-18: Backlog -> Doing. Criteria at claim: f16bb327 67289245 06ae493a c271975f efc6e1b7.
+- 2026-12-18: Doing -> Done. SUBSCRIBE uses ack:client-individual; ACK follows a written body only; unit and conformance tests pin it; gates clean
