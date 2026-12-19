@@ -36,13 +36,15 @@ The `touches` above are the review's "Likely location" files (checked to exist);
 
 ## Acceptance criteria
 
-- [ ] The finding's acceptance check holds on the platforms it names.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482); it must not need `TestCategory=Integration`.
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] The finding's acceptance check holds on the platforms it names.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482); it must not need `TestCategory=Integration`.
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+Measured curl 8.22.0 (nghttp2 1.70.0, Windows; only nghttp2 build available): HEADERS with no :status and content-length 3 (len=3) exits 8 with the -532 line; an empty header block (len=0) exits 92 (STD-424), content-length 0 with END_STREAM exits 8. Fix: Http2StreamConnection.RejectHeadWithoutValidStatusAsync maps a no-status head carrying any field to exit 8, an empty one stays 92, as RejectInvalidFieldAsync already does. Cgr142 test updated to exit 8; new STD-480 test in FitnessStd424Tests. Gate: 0 failing members for the Http library; Http.UnitTests 3241 passed.
 
 ## Log
 

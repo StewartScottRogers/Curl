@@ -1175,15 +1175,21 @@ internal sealed class Http2StreamConnection(Http2Session session, string scheme,
     /// Resets the stream with PROTOCOL_ERROR for a response head whose <c>:status</c> is not
     /// three digits, as nghttp2 does, and gives the failure curl 8.22.0 reports (CGR-142,
     /// measured, BL-3912 Notes): exit 92 naming the invalid field when the head has a
-    /// <c>:status</c>, and exit 92 naming the invalid HEADERS frame when it has none (curl 8.23.0, STD-424; 8.22.0 exited 8).
+    /// <c>:status</c>, and the invalid HEADERS frame when it has none: exit 92 for an empty header block
+    /// (curl 8.23.0, STD-424), exit 8 when it carries regular fields, as <see cref="RejectInvalidFieldAsync" />
+    /// does (STD-480, measured with curl 8.22.0 Windows).
     /// </summary>
     private async ValueTask<HttpTransferException> RejectHeadWithoutValidStatusAsync(Http2StreamFrame frame, IReadOnlyList<HeaderField> fields, CancellationToken cancellationToken)
     {
         await ResetAsync(Http2ErrorCode.ProtocolError, cancellationToken).ConfigureAwait(false);
         HeaderField status = fields.FirstOrDefault(field => field.Name == ":status");
-        return status.Name is null
-            ? new HttpTransferException(CurlExitCode.Http2Stream, HttpTransferMessages.Http2HeadWithoutStatusReceived(streamId, frame.Content.Length, frame.IsEndStream))
-            : new HttpTransferException(CurlExitCode.Http2Stream, InvalidHeaderFieldReceived(streamId, status));
+        if (status.Name is not null)
+        {
+            return new HttpTransferException(CurlExitCode.Http2Stream, InvalidHeaderFieldReceived(streamId, status));
+        }
+
+        CurlExitCode exitCode = fields.Count > 0 ? CurlExitCode.WeirdServerReply : CurlExitCode.Http2Stream;
+        return new HttpTransferException(exitCode, HttpTransferMessages.Http2HeadWithoutStatusReceived(streamId, frame.Content.Length, frame.IsEndStream));
     }
 
     /// <summary>Resets the stream with <paramref name="errorCode" /> and logs the RST_STREAM sent.</summary>
