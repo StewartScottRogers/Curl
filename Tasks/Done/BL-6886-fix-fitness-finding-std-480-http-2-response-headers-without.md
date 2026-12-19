@@ -8,7 +8,7 @@ depends-on: []
 touches: [Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary/Http2StreamConnection.cs, Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary/Http2Session.cs]
 requirement: none
 created: 2026-12-18
-completed:
+completed: 2026-12-18
 ---
 # BL-6886 — Fix fitness finding STD-480: HTTP/2 response HEADERS without `:status`: the port exits 92; curl exits 8
 
@@ -50,3 +50,4 @@ Measured curl 8.22.0 (nghttp2 1.70.0, Windows; only nghttp2 build available): HE
 
 - 2026-12-18: Created.
 - 2026-12-18: Backlog -> Doing. Criteria at claim: 690bfec8 7a2e9792 06ae493a c271975f efc6e1b7.
+- 2026-12-18: Doing -> Done. A no-:status HTTP/2 head carrying fields now exits 8 (empty block stays 92); unit tests and Http library gate green
