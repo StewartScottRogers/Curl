@@ -8,7 +8,7 @@ depends-on: []
 touches: [Extended/Protocols/Amqp0/Curl.Extended.Protocol.Amqp0.UnitLibrary/Client/Amqp0ClientFlow.cs, Extended/Protocols/Amqp1/Curl.Extended.Protocol.Amqp1.UnitLibrary/Client/Amqp1ClientFlow.cs]
 requirement: none
 created: 2026-12-18
-completed:
+completed: 2026-12-18
 ---
 # BL-6898 — Fix fitness finding EXT-217: amqp and amqp1 receive acknowledge before the output is flushed
 
@@ -61,3 +61,4 @@ BCL survey (ADR-1639): use the BCL for streams, sockets and files the library al
 
 - 2026-12-18: Created.
 - 2026-12-18: Backlog -> Doing. Criteria at claim: 59ddd382 67289245 06ae493a c271975f efc6e1b7.
+- 2026-12-18: Doing -> Done. Output is flushed before ack/settle in amqp and amqp1; flush-failure unit tests added; gates clean
