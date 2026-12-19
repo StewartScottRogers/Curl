@@ -17,7 +17,7 @@ namespace Curl.Networking;
 /// generic one (STD-443); a TLS setup step's failure is echoed through <see cref="ReportSetupFailure" /> (STD-441). The OpenSSL build echoes every exit 35 handshake failure,
 /// <c>TLS connect error: ...</c> and a socket error's <c>Recv failure</c> line included
 /// (curl 8.23.0, STD-372, BL-6559), every exit 60 refusal, such as
-/// <c>SSL certificate OpenSSL verify result: unable to get local issuer certificate (20)</c> or the host name
+/// <c>SSL certificate problem: unable to get local issuer certificate</c> (curl 8.24.0, STD-471) or the host name
 /// mismatch, every exit 91 stapled-status refusal, such as <c>No OCSP response received</c>, and every setup step's
 /// failure (curl 8.23.0, STD-401, STD-451, BL-6710); its exit 90 pin refusal has a line of its own.
 /// </remarks>

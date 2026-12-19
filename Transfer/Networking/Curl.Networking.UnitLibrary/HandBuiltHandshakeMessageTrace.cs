@@ -156,6 +156,44 @@ internal sealed class HandBuiltHandshakeMessageTrace(ITransferEvents events, int
         ReportSentAlert(alertRecord);
     }
 
+    /// <summary>
+    /// Holds, through <see cref="HoldSentAlertInPlaceOfItsRecordHeader" />, the alert the client refused the server's chain
+    /// with inside the handshake, when it did; holds nothing when it did not (STD-471, BL-6880).
+    /// </summary>
+    /// <param name="alert">The alert the chain was refused with, or <see langword="null" />.</param>
+    internal void HoldAlertRefusingChainInHandshake(TlsAlertDescription? alert)
+    {
+        if (alert is { } sent)
+        {
+            HoldSentAlertInPlaceOfItsRecordHeader(sent);
+        }
+    }
+
+    /// <summary>
+    /// Holds the fatal alert the client sent to refuse the server's chain inside the handshake, which the handshake does
+    /// not tell the trace of, in place of the header of the record that carried it: curl 8.24.0's OpenSSL build traces
+    /// the alert after the server's Certificate message with the negotiated version, and no header line for its record
+    /// (measured with curl 8.24.0 on OpenSSL 3.5.10 and 4.1.1, STD-471, BL-6880).
+    /// </summary>
+    /// <param name="alert">The alert sent.</param>
+    internal void HoldSentAlertInPlaceOfItsRecordHeader(TlsAlertDescription alert)
+    {
+        if (_held.Count > 0 && _held[^1].Message is { Sent: true, ContentType: Protocol.Abstractions.TlsContentType.RecordHeader })
+        {
+            _held.RemoveAt(_held.Count - 1);
+        }
+
+        _held.Add((new TlsMessageEvent
+        {
+            ProtocolVersion = 0,
+            ContentType = Protocol.Abstractions.TlsContentType.Alert,
+            Sent = true,
+            Bytes = new byte[] { FatalAlertLevel, (byte)alert },
+        }, false));
+    }
+
+    private const byte FatalAlertLevel = 2;
+
     private void ReportSentAlert(ReadOnlySpan<byte> alertRecord) =>
         events.ReportTlsMessage(new TlsMessageEvent
         {

@@ -21,6 +21,9 @@ public sealed class ServerCertificateVerificationCaDirectoryPurposeTests
     private const string ServerAuthentication = "1.3.6.1.5.5.7.3.1";
     private const string UnsuitablePurpose = "SSL certificate OpenSSL verify result: unsuitable certificate purpose (26)";
 
+    // What Judge words the same refusal as: curl 8.24.0 refuses the chain inside the handshake (STD-471, BL-6880).
+    private const string UnsuitablePurposeInHandshake = "SSL certificate problem: unsuitable certificate purpose";
+
     private string _directory = null!;
 
     [TestInitialize]
@@ -62,7 +65,7 @@ public sealed class ServerCertificateVerificationCaDirectoryPurposeTests
         var (_, failure) = verification.Judge(SslPolicyErrors.RemoteCertificateChainErrors, chain, Host, anchors, null, []);
 
         Assert.AreEqual(CurlExitCode.PeerFailedVerification, failure?.ExitCode);
-        Assert.AreEqual(UnsuitablePurpose, failure?.Message);
+        Assert.AreEqual(UnsuitablePurposeInHandshake, failure?.Message);
     }
 
     [TestMethod]

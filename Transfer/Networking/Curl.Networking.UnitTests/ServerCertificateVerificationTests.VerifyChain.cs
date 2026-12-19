@@ -167,7 +167,7 @@ public sealed class ServerCertificateVerificationVerifyChainTests
         var verdict = HandBuiltVerdict(issued, matchesSchannelBuild: false);
 
         Diagnostics.Act("message", RejectionOf(verdict).Message);
-        StringAssert.Contains(RejectionOf(verdict).Message, "OpenSSL verify result: unsuitable certificate purpose (26)");
+        StringAssert.Contains(RejectionOf(verdict).Message, "SSL certificate problem: unsuitable certificate purpose");
     }
 
     [TestMethod]
@@ -200,7 +200,7 @@ public sealed class ServerCertificateVerificationVerifyChainTests
         var verdict = verifier.Verify(new ServerCertificateChain([served.RawData], Host, null));
 
         Diagnostics.Act("rejection", verdict.Rejection);
-        Assert.AreEqual("SSL certificate OpenSSL verify result: self-signed certificate (18)", RejectionOf(verdict).Message);
+        Assert.AreEqual("SSL certificate problem: self-signed certificate", RejectionOf(verdict).Message);
     }
 
     [TestMethod]
@@ -212,7 +212,7 @@ public sealed class ServerCertificateVerificationVerifyChainTests
 
         Diagnostics.Act("rejection", verdict.Rejection);
         Assert.AreEqual(CurlExitCode.PeerFailedVerification, RejectionOf(verdict).ExitCode);
-        Assert.AreEqual("SSL certificate OpenSSL verify result: unsuitable certificate purpose (26)", RejectionOf(verdict).Message);
+        Assert.AreEqual("SSL certificate problem: unsuitable certificate purpose", RejectionOf(verdict).Message);
     }
 
     [TestMethod]

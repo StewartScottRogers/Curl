@@ -722,7 +722,9 @@ public sealed class SslStreamTlsProvider : IHandshakeReportingTlsProvider, ITlsP
     // -k (measured with curl 8.18.0, OpenSSL 3.5.5, against openssl s_server -Verify 1; BL-6272).
     // A handshake that fails before the validation callback ran for any other reason (an unusable
     // --sigalgs, a --cert-status the server cannot answer) is the same, since curl's result starts
-    // at 1 and only a finished verification changes it (STD-400, BL-6632).
+    // at 1 and only a finished verification changes it (STD-400, BL-6632). A chain curl 8.24.0's OpenSSL build refuses
+    // inside the handshake is refused before the server can end it, so that refusal stands: exit 60 and its verify
+    // result (measured with curl 8.24.0 against openssl s_server -Verify 1, TLS 1.2 and 1.3; STD-471, BL-6880).
     private (PeerVerification Observed, (CurlExitCode ExitCode, string Message)? Refusal) JudgeFailedHandshake(
         Exception failure,
         PeerVerification observed,
@@ -732,7 +734,7 @@ public sealed class SslStreamTlsProvider : IHandshakeReportingTlsProvider, ITlsP
     {
         if (!_matchesSchannelBuild && clientCertificateRequested && !peerValidated)
         {
-            return (observed with { Verified = false, VerifyResult = OpenSslVerifyResult.Unspecified }, null);
+            return OfHandshakeEndedAtClientCertificateRequest(observed, refusal);
         }
 
         if (!EndedAsOpenSslError1(failure))
@@ -744,6 +746,15 @@ public sealed class SslStreamTlsProvider : IHandshakeReportingTlsProvider, ITlsP
             new PeerVerification(false, OpenSslVerifyResult.Unspecified, []),
             _options.Insecure ? null : (CurlExitCode.PeerFailedVerification, TlsFailureMessages.OpenSslUnspecifiedVerificationRefusal));
     }
+
+    // The OpenSSL build's judgement of a handshake the server ended after asking for a client certificate: a chain refused
+    // inside the handshake stands; anything else is the alert's connect error with verify result 1 (BL-6272, BL-6880).
+    private static (PeerVerification Observed, (CurlExitCode ExitCode, string Message)? Refusal) OfHandshakeEndedAtClientCertificateRequest(
+        PeerVerification observed,
+        (CurlExitCode ExitCode, string Message)? refusal) =>
+        refusal is { } refused && ServerCertificateVerification.IsRefusedInHandshake(refused.Message)
+            ? (observed, refusal)
+            : (observed with { Verified = false, VerifyResult = OpenSslVerifyResult.Unspecified }, null);
 
     /// <summary>
     /// Judges the server certificate when the server asks for a client certificate, before the

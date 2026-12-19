@@ -282,7 +282,7 @@ public sealed partial class SslStreamTlsProviderTests
 
         Diagnostics.Assert("exit code", CurlExitCode.PeerFailedVerification, result.Result.ExitCode);
         Assert.AreEqual(CurlExitCode.PeerFailedVerification, result.Result.ExitCode);
-        Assert.AreEqual("SSL certificate OpenSSL verify result: self-signed certificate (18)", result.Result.ErrorMessage);
+        Assert.AreEqual("SSL certificate problem: self-signed certificate", result.Result.ErrorMessage);
     }
 
     // BL-150, measured: the OpenSSL build checks the name before the chain, the Schannel
@@ -697,7 +697,7 @@ public sealed partial class SslStreamTlsProviderTests
 
         Diagnostics.Assert("exit code", CurlExitCode.PeerFailedVerification, result.Result.ExitCode);
         Assert.AreEqual(CurlExitCode.PeerFailedVerification, result.Result.ExitCode);
-        Assert.AreEqual("SSL certificate OpenSSL verify result: self-signed certificate (18)", result.Result.ErrorMessage);
+        Assert.AreEqual("SSL certificate problem: self-signed certificate", result.Result.ErrorMessage);
     }
 
     [TestMethod]
@@ -869,7 +869,7 @@ public sealed partial class SslStreamTlsProviderTests
 
         Diagnostics.Assert("exit code", CurlExitCode.PeerFailedVerification, result.Result.ExitCode);
         Assert.AreEqual(CurlExitCode.PeerFailedVerification, result.Result.ExitCode);
-        Assert.AreEqual("SSL certificate OpenSSL verify result: self-signed certificate (18)", result.Result.ErrorMessage);
+        Assert.AreEqual("SSL certificate problem: self-signed certificate", result.Result.ErrorMessage);
     }
 
     [TestMethod]
@@ -880,7 +880,7 @@ public sealed partial class SslStreamTlsProviderTests
 
         Diagnostics.Assert("exit code", CurlExitCode.PeerFailedVerification, result.Result.ExitCode);
         Assert.AreEqual(CurlExitCode.PeerFailedVerification, result.Result.ExitCode);
-        Assert.AreEqual("SSL certificate OpenSSL verify result: self-signed certificate (18)", result.Result.ErrorMessage);
+        Assert.AreEqual("SSL certificate problem: self-signed certificate", result.Result.ErrorMessage);
     }
 
     [TestMethod]
@@ -938,7 +938,7 @@ public sealed partial class SslStreamTlsProviderTests
 
         Diagnostics.Assert("exit code", CurlExitCode.PeerFailedVerification, result.Result.ExitCode);
         Assert.AreEqual(CurlExitCode.PeerFailedVerification, result.Result.ExitCode);
-        Assert.AreEqual("SSL certificate OpenSSL verify result: self-signed certificate (18)", result.Result.ErrorMessage);
+        Assert.AreEqual("SSL certificate problem: self-signed certificate", result.Result.ErrorMessage);
     }
 
     [TestMethod]
@@ -960,7 +960,7 @@ public sealed partial class SslStreamTlsProviderTests
 
         Diagnostics.Assert("exit code", CurlExitCode.PeerFailedVerification, result.Result.ExitCode);
         Assert.AreEqual(CurlExitCode.PeerFailedVerification, result.Result.ExitCode);
-        Assert.AreEqual("SSL certificate OpenSSL verify result: self-signed certificate (18)", result.Result.ErrorMessage);
+        Assert.AreEqual("SSL certificate problem: self-signed certificate", result.Result.ErrorMessage);
     }
 
     [TestMethod]

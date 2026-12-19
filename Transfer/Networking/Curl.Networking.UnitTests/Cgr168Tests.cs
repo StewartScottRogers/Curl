@@ -46,7 +46,7 @@ public sealed class Cgr168Tests
 
         Assert.AreEqual(23L, observed.VerifyResult);
         Assert.AreEqual(CurlExitCode.PeerFailedVerification, failure?.ExitCode);
-        Assert.AreEqual("SSL certificate OpenSSL verify result: certificate revoked (23)", failure?.Message);
+        Assert.AreEqual("SSL certificate problem: certificate revoked", failure?.Message);
     }
 
     [TestMethod]
@@ -59,7 +59,7 @@ public sealed class Cgr168Tests
 
         Assert.AreEqual(12L, observed.VerifyResult);
         Assert.AreEqual(CurlExitCode.PeerFailedVerification, failure?.ExitCode);
-        Assert.AreEqual("SSL certificate OpenSSL verify result: CRL has expired (12)", failure?.Message);
+        Assert.AreEqual("SSL certificate problem: CRL has expired", failure?.Message);
     }
 
     [TestMethod]

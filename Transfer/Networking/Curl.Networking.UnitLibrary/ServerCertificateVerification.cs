@@ -344,8 +344,45 @@ internal sealed partial class ServerCertificateVerification(TlsClientOptions opt
             HostNameMismatched = RefusesTheName(anchoredErrors) && anchoredErrors == SslPolicyErrors.RemoteCertificateNameMismatch,
         };
         (observed, var refusal) = Refusal(observed, anchoredErrors, chain, targetHost, revocationLists, stapled, anchorsBesideSystemStore, reasonChain);
-        return WithPinnedPublicKey(observed, refusal, peerCertificates);
+        var (judged, failure) = WithPinnedPublicKey(observed, refusal, peerCertificates);
+        return (judged, failure is { } refused ? AsRefusedInHandshake(refused) : null);
     }
+
+    private const string OpenSslVerifyResultRefusalPrefix = "SSL certificate OpenSSL verify result: ";
+
+    private const string OpenSslHandshakeVerifyFailurePrefix = "SSL certificate problem: ";
+
+    /// <summary>
+    /// Whether OpenSSL verifies the server's chain inside the handshake: curl 8.24.0's OpenSSL build sets
+    /// <c>SSL_VERIFY_PEER</c> whenever it verifies the peer, so a chain that fails is refused when the server's
+    /// Certificate message arrives, with an alert and before any client certificate is sent; curl 8.23.0 and
+    /// 8.18.0 set <c>SSL_VERIFY_NONE</c> and judged the chain once the handshake was over (STD-471, BL-6880).
+    /// The host name and the pinned public key are still curl's own checks, made after the handshake.
+    /// </summary>
+    internal bool VerifiesChainInHandshake => !matchesSchannelBuild && !options.Insecure;
+
+    /// <summary>
+    /// Whether <paramref name="message" /> is the refusal of a chain OpenSSL verified inside the handshake:
+    /// <c>SSL certificate problem: &lt;reason&gt;</c>, which <c>ossl_connect_step2</c> words from
+    /// <c>SSL_get_verify_result</c> when <c>SSL_connect</c> fails with <c>certificate verify failed</c>.
+    /// </summary>
+    /// <param name="message">A refusal's message.</param>
+    /// <returns><see langword="true" /> for a refusal made inside the handshake.</returns>
+    internal static bool IsRefusedInHandshake(string message) =>
+        message.StartsWith(OpenSslHandshakeVerifyFailurePrefix, StringComparison.Ordinal);
+
+    // curl 8.24.0's OpenSSL build refuses a chain inside the handshake, so OpenSSL's verify result is worded
+    // "SSL certificate problem: <reason>", without the code, in place of the "SSL certificate OpenSSL verify
+    // result: <reason> (<code>)" curl 8.23.0 wrote once the handshake was over (measured with curl 8.24.0 on
+    // OpenSSL 3.5.10 and 4.1.1, STD-471, BL-6880). A name or pin refusal keeps its own text.
+    private (CurlExitCode ExitCode, string Message) AsRefusedInHandshake((CurlExitCode ExitCode, string Message) refusal) =>
+        VerifiesChainInHandshake && refusal.Message.StartsWith(OpenSslVerifyResultRefusalPrefix, StringComparison.Ordinal)
+            ? (refusal.ExitCode, OpenSslHandshakeVerifyFailurePrefix + WithoutVerifyResultCode(refusal.Message[OpenSslVerifyResultRefusalPrefix.Length..]))
+            : refusal;
+
+    // "unable to get local issuer certificate (20)" without its " (20)".
+    private static string WithoutVerifyResultCode(string reason) =>
+        reason[..reason.LastIndexOf(" (", StringComparison.Ordinal)];
 
     // The verdict once the verification refusal is known: the Schannel build with --cacert judges the
     // pinned public key first, so its failure wins; every other build judges it only for a certificate

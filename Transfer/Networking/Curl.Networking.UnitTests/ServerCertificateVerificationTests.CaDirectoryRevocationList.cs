@@ -60,7 +60,7 @@ public sealed class ServerCertificateVerificationCaDirectoryRevocationListTests
     {
         var verdict = Verify(s_root, EmptyList(s_root), List(s_intermediate, s_leaf));
 
-        AssertRefused("SSL certificate OpenSSL verify result: certificate revoked (23)", verdict);
+        AssertRefused("SSL certificate problem: certificate revoked", verdict);
     }
 
     [TestMethod]
@@ -68,7 +68,7 @@ public sealed class ServerCertificateVerificationCaDirectoryRevocationListTests
     {
         var verdict = Verify(s_root, EmptyList(s_intermediate));
 
-        AssertRefused("SSL certificate OpenSSL verify result: unable to get certificate CRL (3)", verdict);
+        AssertRefused("SSL certificate problem: unable to get certificate CRL", verdict);
     }
 
     [TestMethod]
@@ -76,7 +76,7 @@ public sealed class ServerCertificateVerificationCaDirectoryRevocationListTests
     {
         var verdict = Verify(s_intermediate, EmptyList(s_root), EmptyList(s_intermediate));
 
-        AssertRefused("SSL certificate OpenSSL verify result: unable to get issuer certificate (2)", verdict);
+        AssertRefused("SSL certificate problem: unable to get issuer certificate", verdict);
     }
 
     [TestMethod]
@@ -140,7 +140,7 @@ public sealed class ServerCertificateVerificationCaDirectoryRevocationListTests
 
         var verdict = Verify(s_root, EmptyList(s_intermediate));
 
-        AssertRefused("SSL certificate OpenSSL verify result: unable to get certificate CRL (3)", verdict);
+        AssertRefused("SSL certificate problem: unable to get certificate CRL", verdict);
     }
 
     [TestMethod]
@@ -155,7 +155,7 @@ public sealed class ServerCertificateVerificationCaDirectoryRevocationListTests
         AssertRefused(Revoked, verdict);
     }
 
-    private const string Revoked = "SSL certificate OpenSSL verify result: certificate revoked (23)";
+    private const string Revoked = "SSL certificate problem: certificate revoked";
 
     private static void AssertRefused(string message, ServerCertificateChainVerdict verdict)
     {

@@ -17,7 +17,7 @@ public sealed class RebuiltChainVerifyReasonTests
 {
     private const string Host = "rebuilt-chain.test";
     private const string ClientAuthentication = "1.3.6.1.5.5.7.3.2";
-    private const string Expired = "SSL certificate OpenSSL verify result: certificate has expired (10)";
+    private const string Expired = "SSL certificate problem: certificate has expired";
 
     private string _directory = null!;
 
@@ -85,7 +85,7 @@ public sealed class RebuiltChainVerifyReasonTests
 
         var (observed, failure) = JudgeWithDirectory(root, leaf);
 
-        Assert.AreEqual("SSL certificate OpenSSL verify result: unsuitable certificate purpose (26)", failure?.Message);
+        Assert.AreEqual("SSL certificate problem: unsuitable certificate purpose", failure?.Message);
         Assert.AreEqual(26L, observed.VerifyResult);
     }
 
@@ -97,7 +97,7 @@ public sealed class RebuiltChainVerifyReasonTests
 
         var (observed, failure) = JudgeWithDirectory(root, leaf);
 
-        Assert.AreEqual("SSL certificate OpenSSL verify result: unsuitable certificate purpose (26)", failure?.Message);
+        Assert.AreEqual("SSL certificate problem: unsuitable certificate purpose", failure?.Message);
         Assert.AreEqual(26L, observed.VerifyResult);
     }
 
