@@ -1,4 +1,4 @@
-# ADR-1658: A client secret over plain http through a proxy needs every hop of the proxy route on loopback
+# ADR-1660: A client secret over plain http through a proxy needs every hop of the proxy route on loopback
 
 - Status: Accepted
 - Date: 2026-12-18

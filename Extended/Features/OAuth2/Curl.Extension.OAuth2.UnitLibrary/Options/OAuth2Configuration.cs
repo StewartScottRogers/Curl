@@ -125,7 +125,7 @@ internal sealed record OAuth2Configuration(OAuth2FlowKind Flow, OAuth2FlowReques
     /// may: with a client secret, a plain-<c>http</c> token or device endpoint the <paramref name="noProxy" /> list does not
     /// exempt would be sent in cleartext along a proxy route that leaves the machine (ADR-1621): a proxy, or the
     /// <c>--preproxy</c> the connector dials first on the way to it, that is not at a loopback address, or that a
-    /// <c>--resolve</c> entry pins to an address that is not loopback (EXT-216, ADR-1658). An <c>https</c> endpoint is
+    /// <c>--resolve</c> entry pins to an address that is not loopback (EXT-216, ADR-1660). An <c>https</c> endpoint is
     /// tunnelled through any proxy and stays allowed.
     /// </summary>
     /// <param name="proxy">The transfer's proxy, or <see langword="null" /> for none.</param>

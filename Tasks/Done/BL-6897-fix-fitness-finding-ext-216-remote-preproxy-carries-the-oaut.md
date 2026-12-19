@@ -55,7 +55,7 @@ the secret crossed the remote SOCKS server. A second route of the same kind: the
 DNS cache, where `--resolve` entries sit, before treating it as an IP literal, so `--resolve 127.0.0.1:<px>:<remote>`
 sent a loopback proxy off the machine too.
 
-Fix (commit 2ad298cdb7, ADR-1658): `ExtensionConnectionOverrides` gains `PreProxy` (the `--preproxy` text; Curl.Console's
+Fix (commit 2ad298cdb7, ADR-1660): `ExtensionConnectionOverrides` gains `PreProxy` (the `--preproxy` text; Curl.Console's
 `ExtensionOptionValuesOf` and Curl.Api's `ExtensionHookActivation.ValuesOf` fill it), and the refusal now requires every
 hop - the proxy and the pre-proxy - to stay on loopback, a `--resolve` pin of a hop counting (pinned only to loopback
 addresses, else a loopback IP literal). A pre-proxy that does not parse counts as leaving the machine. Routes reviewed and
@@ -88,3 +88,4 @@ members across 2 assemblies. No option changed, so `--ai-help` needs nothing.
 - 2026-12-18: Created.
 - 2026-12-18: Backlog -> Doing. Criteria at claim: 815a72ee 67289245 06ae493a c271975f efc6e1b7.
 - 2026-12-18: Doing -> Done. EXT-216 fixed: the plain-http client-secret refusal now covers every proxy hop (proxy, --preproxy, --resolve pins); repro exits 2 with no SOCKS connection (2ad298cdb7, ADR-1658)
+- 2026-12-18: ADR-1658 renumbered ADR-1660 (BL-6896 took ADR-1658 first).

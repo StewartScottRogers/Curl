@@ -8,7 +8,7 @@ using Curl.Protocol.Abstractions;
 namespace Curl.Extension.OAuth2;
 
 /// <summary>
-/// Pins EXT-216 (ADR-1658): a client secret goes to a plain-<c>http</c> endpoint through a proxy only when every hop of the
+/// Pins EXT-216 (ADR-1660): a client secret goes to a plain-<c>http</c> endpoint through a proxy only when every hop of the
 /// proxy route stays on this machine, so a <c>--preproxy</c> that is not at a loopback address, or a <c>--resolve</c> entry
 /// that pins the proxy or the pre-proxy to an address that is not loopback, is refused before any request, as a remote
 /// <c>-x</c> is (ADR-1621).
