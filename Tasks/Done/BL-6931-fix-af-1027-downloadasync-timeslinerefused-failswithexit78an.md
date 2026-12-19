@@ -8,7 +8,7 @@ depends-on: []
 touches: [Original/Protocols/Ssh/Curl.Original.Protocol.Ssh.UnitTests/Scp/ScpFileDownloadTests.cs]
 requirement: none
 created: 2026-12-19
-completed:
+completed: 2026-12-19
 ---
 # BL-6931 — Fix AF-1027: DownloadAsync_TimesLineRefused_FailsWithExit78AndLibssh2sMessage promises exit 78 but its helper asserts only the message text
 
@@ -54,3 +54,4 @@ Proof by hand: in `Wire/Ssh/Curl.Ssh.UnitLibrary/SshTransferException.cs`, `ScpP
 
 - 2026-12-19: Created.
 - 2026-12-19: Backlog -> Doing. Criteria at claim: b49d23ab 9742157d.
+- 2026-12-19: Doing -> Done. Already fixed by BL-6929; AssertFailure asserts exit 78, proven by mutation (see Notes)
