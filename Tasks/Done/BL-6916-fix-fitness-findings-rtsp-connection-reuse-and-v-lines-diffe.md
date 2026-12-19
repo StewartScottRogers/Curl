@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Networking/Curl.Networking.UnitLibrary/PoolingConnector.cs, Original/Protocols/Rtsp/Curl.Original.Protocol.Rtsp.UnitLibrary/RtspProtocolHandler.cs, Original/Protocols/Rtsp/Curl.Original.Protocol.Rtsp.UnitLibrary/RtspReplyReader.cs, Original/Protocols/Rtsp/Curl.Original.Protocol.Rtsp.UnitLibrary/RtspVerboseLines.cs]
 requirement: none
 created: 2026-12-18
-completed:
+completed: 2026-12-19
 ---
 # BL-6916 - Fix fitness findings: RTSP connection reuse and -v lines differ from curl 8.24.0 (STD-509, 510)
 
@@ -52,18 +52,21 @@ The `touches` above are the review's "Likely location" files (checked to exist);
 
 ## Acceptance criteria
 
-- [ ] STD-509's acceptance check holds on the platforms it names.
-- [ ] STD-510's acceptance check holds on the platforms it names.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] STD-509's acceptance check holds on the platforms it names.
+- [x] STD-510's acceptance check holds on the platforms it names.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
 
 BCL survey: no new universal primitive is needed; these are curl's own output and error texts, hand-built in the existing libraries. Platform-bound code stays behind its existing interface.
 
+Measured with `curlimages/curl:8.24.0` (ADR-1670). STD-509: curl 8.24.0 skips its peer-closed check for RTSP only (the same exchange over HTTP reports the connection dead), so `PoolingConnector` skips the ADR-1650 check for `rtsp` and `rtsps` keys. Curl on Windows prints `Reusing existing rtsp: connection`, `> CSeq: 0`, `hello[56,0]`; Linux reads the close as 52 through the same path. STD-510: the five cases are fixed as ADR-1670 lists; case 5 also needed the ignored 401 body to be neither written to stdout nor reported as `{ [N bytes data]`, which the finding did not name but curl 8.24.0 does not print. Verified live against a scripted server; Measure-CodeQuality: Curl.Original.Protocol.Rtsp.UnitLibrary and Curl.Networking.UnitLibrary 100/100, 0 failing members; every consumer test project passed in those runs. Not measured: whether FTP, POP3, IMAP or SMTP also skip curl 8.24.0's check, and `-H Authorization` beside `-u` for RTSP.
+
 ## Log
 
 - 2026-12-18: Created.
 - 2026-12-19: Backlog -> Doing. Criteria at claim: d3f18cab 377b2a69 be179a8f 06ae493a c271975f efc6e1b7.
+- 2026-12-19: Doing -> Done. RTSP skips the pool's peer-closed check as curl 8.24.0 does; the STD-510 -v lines match curl 8.24.0 (ADR-1670)
