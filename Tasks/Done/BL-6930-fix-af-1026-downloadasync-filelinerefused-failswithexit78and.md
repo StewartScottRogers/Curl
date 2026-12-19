@@ -8,7 +8,7 @@ depends-on: []
 touches: [Original/Protocols/Ssh/Curl.Original.Protocol.Ssh.UnitTests/Scp/ScpFileDownloadTests.cs]
 requirement: none
 created: 2026-12-19
-completed:
+completed: 2026-12-19
 ---
 # BL-6930 — Fix AF-1026: DownloadAsync_FileLineRefused_FailsWithExit78AndLibssh2sMessage promises exit 78 but its helper asserts only the message text
 
@@ -41,12 +41,17 @@ The finding closes only when a later re-audit by the quality auditor confirms th
 
 ## Acceptance criteria
 
-- [ ] The finding's reproduction, run from the repository root, gives the expected result, not the actual one it recorded.
-- [ ] `dotnet build` and the fast tests (`dotnet test --filter "TestCategory!=Integration"`) pass.
+- [x] The finding's reproduction, run from the repository root, gives the expected result, not the actual one it recorded.
+- [x] `dotnet build` and the fast tests (`dotnet test --filter "TestCategory!=Integration"`) pass.
 
 ## Notes
+
+Already fixed by BL-6929 (fef0a9f3b7): `AssertFailure` in ScpFileDownloadTests.cs now also does `Assert.AreEqual(CurlExitCode.RemoteFileNotFound, outcome.Failure.ExitCode, "exit code")`, and `DownloadAsync_FileLineRefused_FailsWithExit78AndLibssh2sMessage` calls that helper (line 120).
+
+Proof by hand: in `Wire/Ssh/Curl.Ssh.UnitLibrary/SshTransferException.cs`, `ScpProtocolError` changed to `new(CurlExitCode.ReadError, message)` (same message, other exit code). Running the FileLineRefused and TimesLineRefused rows then failed with "Assertion failed. Expected values to be equal. expected: RemoteFileNotFound" (message assertion passed, exit-code assertion failed). Change reverted (`git checkout`); working tree clean. Fast tests of Curl.Original.Protocol.Ssh.UnitTests pass on the reverted tree; no production code changed by this task.
 
 ## Log
 
 - 2026-12-19: Created.
 - 2026-12-19: Backlog -> Doing. Criteria at claim: b49d23ab 9742157d.
+- 2026-12-19: Doing -> Done. Already fixed by BL-6929; AssertFailure asserts exit 78, proven by mutation (see Notes)

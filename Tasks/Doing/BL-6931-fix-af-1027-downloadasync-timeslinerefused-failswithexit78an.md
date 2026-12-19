@@ -41,10 +41,14 @@ The finding closes only when a later re-audit by the quality auditor confirms th
 
 ## Acceptance criteria
 
-- [ ] The finding's reproduction, run from the repository root, gives the expected result, not the actual one it recorded.
-- [ ] `dotnet build` and the fast tests (`dotnet test --filter "TestCategory!=Integration"`) pass.
+- [x] The finding's reproduction, run from the repository root, gives the expected result, not the actual one it recorded.
+- [x] `dotnet build` and the fast tests (`dotnet test --filter "TestCategory!=Integration"`) pass.
 
 ## Notes
+
+Already fixed by BL-6929 (fef0a9f3b7): `AssertFailure` in ScpFileDownloadTests.cs now also asserts `ExitCode == CurlExitCode.RemoteFileNotFound`, and `DownloadAsync_TimesLineRefused_FailsWithExit78AndLibssh2sMessage` calls that helper (line 147).
+
+Proof by hand: in `Wire/Ssh/Curl.Ssh.UnitLibrary/SshTransferException.cs`, `ScpProtocolError` changed to `new(CurlExitCode.ReadError, message)` (same message, other exit code). The TimesLineRefused rows then failed with "Assertion failed. Expected values to be equal. expected: RemoteFileNotFound". Change reverted; working tree clean. Fast tests of Curl.Original.Protocol.Ssh.UnitTests pass on the reverted tree; no production code changed by this task.
 
 ## Log
 
