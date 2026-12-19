@@ -42,3 +42,4 @@ Added two DataRows to NoProxyListTests.Exempts_HostTheListExempts_IsTrue: "10.0.
 ## Log
 
 - 2026-12-19: Created.
+- 2026-12-19: Backlog -> Doing. Criteria at claim: 58f8e838 9742157d.
