@@ -325,7 +325,7 @@ public sealed class SmtpProtocolHandlerSendFailureTests
     }
 
     [TestMethod]
-    public async Task ExecuteAsync_DotInAnUploadOfMaximumSize_FailsWithExit120AfterDataAndSendsNoQuit()
+    public async Task ExecuteAsync_DotInAnUploadOfMaximumSize_FailsWithExit100AfterDataAndSendsNoQuit()
     {
         // Upstream test1520 (curl 8.24.0, BL-6772): doubling the dot cannot fit the upload size.
         ScriptedConnection connection = new(Bytes(Greeting), Bytes(EhloReply), Bytes(Ok), Bytes(Ok), Bytes(StartData), Bytes(Accepted), Bytes(Bye));
@@ -334,7 +334,7 @@ public sealed class SmtpProtocolHandlerSendFailureTests
         SmtpRun run = await SmtpRun.ExecuteAsync(Diagnostics, context, connection);
 
         Diagnostics.AssertValues("exit code", CurlExitCode.TooLarge, run.Result.ExitCode);
-        Assert.AreEqual(CurlExitCode.TooLarge, run.Result.ExitCode);
+        Assert.AreEqual(100, (int)run.Result.ExitCode);
         Assert.AreEqual("A value or data field grew larger than allowed", run.Result.ErrorMessage);
         Diagnostics.Diff("sent", Ehlo + Envelope, run.Sent);
         Assert.AreEqual(Ehlo + Envelope, run.Sent);
