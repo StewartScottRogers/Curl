@@ -60,8 +60,8 @@ The `touches` above are the review's "Likely location" files (checked to exist);
   `certificate expired (557)`, `certificate has expired`, 10. Revoked with `--crlfile`: `certificate revoked (556)`,
   23. Client-auth-only leaf: `unsupported certificate (555)`, `unsuitable certificate purpose`, 26. Unchanged: a
   name mismatch on a verified chain, `-k` (exit 0, verify result 20) and a wrong `--pinnedpubkey` (exit 90) all
-  finish the handshake. New: an unrelated CA plus a name mismatch is the chain's refusal (filed as BL-6917).
-- Fix (ADR-1659): `ServerCertificateVerification.Judge` words an OpenSSL-build chain refusal without `-k`
+  finish the handshake. New: an unrelated CA plus a name mismatch is the chain's refusal (filed as BL-6918).
+- Fix (ADR-1661): `ServerCertificateVerification.Judge` words an OpenSSL-build chain refusal without `-k`
   `SSL certificate problem: <reason>`; `HandBuiltCertificateVerifier` refuses it at once with
   `OpenSslVerifyAlert.Of(verify result)` (OpenSSL's `ssl_x509err2alert` table) and the trace shows the sent alert in
   place of its record header; a verified OpenSSL-build connection with `--cert` now runs on the hand-built client

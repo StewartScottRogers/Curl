@@ -1114,7 +1114,7 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
     // over, so the verifier held its rejection back; a handshake that completed is then refused with it (STD-250, BL-6385).
     // curl's OpenSSL build judges the host name, the pin and the stapled status only after SSL_connect, so it holds
     // those refusals back, the staple's included, and keeps what the completed handshake negotiated (STD-401, BL-6710);
-    // a chain that fails verification it refuses inside the handshake (STD-471, BL-6880, ADR-1659).
+    // a chain that fails verification it refuses inside the handshake (STD-471, BL-6880, ADR-1661).
     private HandBuiltHandshake WithDeferredRejection(HandBuiltCertificateVerifier verifier, HandBuiltHandshake handshake) =>
         handshake.Failure is not null ? handshake
             : verifier.DeferredRejection is { } rejected ? RefusedAfterHandshake(handshake, new TlsHandshakeFailure(TlsAlertDescription.BadCertificate, rejected))

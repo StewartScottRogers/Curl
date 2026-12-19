@@ -1,5 +1,5 @@
 ---
-id: BL-6917
+id: BL-6918
 title: OpenSSL build: a chain refusal outranks a host name mismatch since curl 8.24.0
 priority: Normal
 assignee: Claude
@@ -10,7 +10,7 @@ requirement: none
 created: 2026-12-18
 completed:
 ---
-# BL-6917 — OpenSSL build: a chain refusal outranks a host name mismatch since curl 8.24.0
+# BL-6918 — OpenSSL build: a chain refusal outranks a host name mismatch since curl 8.24.0
 
 ## Goal
 

@@ -1,4 +1,4 @@
-# ADR-1659: The OpenSSL build refuses an unverified server chain inside the handshake
+# ADR-1661: The OpenSSL build refuses an unverified server chain inside the handshake
 
 - Status: Accepted
 - Date: 2026-12-18
@@ -49,7 +49,7 @@ once its handshake is over, and the hand-built client held every OpenSSL-build r
   refusal carries the new text, and when the server ends the handshake for want of a client certificate after the
   chain was refused, the chain's refusal stands (exit 60, verify result 20) rather than the server's alert.
 - The precedence of a chain refusal over a name mismatch is not changed here: the port still names the mismatch
-  for such a chain (ADR-1372's order), which BL-6917 brings to curl 8.24.0's order.
+  for such a chain (ADR-1372's order), which BL-6918 brings to curl 8.24.0's order.
 
 ## Consequences
 
