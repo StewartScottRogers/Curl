@@ -19,7 +19,6 @@ public sealed class TlsClientRoutingTests
         [new TlsClientOptions()],
         [new TlsClientOptions(Insecure: true)],
         [new TlsClientOptions(CaCertificateFile: "ca.pem", CaCertificateDirectory: "certs", SkipRevocationCheck: true)],
-        [new TlsClientOptions(ClientCertificate: "client.p12", Passphrase: "secret")],
         [new TlsClientOptions(Tls13Ciphers: "TLS_AES_128_GCM_SHA256")],
         [new TlsClientOptions(SkipRevocationCheck: true, RevocationCheckBestEffort: true, UseAlpn: false)],
         [new TlsClientOptions(MinimumVersion: TlsVersion.Tls12)],
@@ -288,6 +287,21 @@ public sealed class TlsClientRoutingTests
         Diagnostics.Assert("reason", expected, actual);
 
         Assert.AreEqual(expected, TlsClientRouting.Reason(options));
+    }
+
+    [TestMethod]
+    [DataRow(true, TlsClientRoute.SslStream)]
+    [DataRow(false, TlsClientRoute.HandBuilt)]
+    public void ChooseInBuild_WithAClientCertificate_IsSslStreamOnlyInTheSchannelBuild(bool matchesSchannelBuild, TlsClientRoute expected)
+    {
+        var options = new TlsClientOptions(ClientCertificate: "client.p12", Passphrase: "secret");
+        Diagnostics.Arrange("Schannel build", matchesSchannelBuild);
+
+        var actual = TlsClientRouting.ChooseInBuild(options, matchesSchannelBuild);
+
+        Diagnostics.Act("route", actual);
+        Diagnostics.Assert("route", expected, actual);
+        Assert.AreEqual(expected, actual);
     }
 
     [TestMethod]

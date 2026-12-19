@@ -39,8 +39,14 @@ public static class TlsClientRouting
     /// <see cref="TlsClientRoute.HandBuilt" /> when a row of ADR-0140's table holds, otherwise
     /// <see cref="TlsClientRoute.SslStream" />.
     /// </returns>
-    public static TlsClientRoute Choose(TlsClientOptions options) =>
-        Reason(options) is null ? TlsClientRoute.SslStream : TlsClientRoute.HandBuilt;
+    public static TlsClientRoute Choose(TlsClientOptions options) => ChooseInBuild(options, OperatingSystem.IsWindows());
+
+    /// <summary>Chooses the route for <paramref name="options" /> in the named build, as <see cref="Choose" /> does for the build the platform usually runs.</summary>
+    /// <param name="options">The connection's TLS options.</param>
+    /// <param name="matchesSchannelBuild">Whether this is the Schannel build.</param>
+    /// <returns>The route.</returns>
+    internal static TlsClientRoute ChooseInBuild(TlsClientOptions options, bool matchesSchannelBuild) =>
+        ReasonInBuild(options, matchesSchannelBuild) is null ? TlsClientRoute.SslStream : TlsClientRoute.HandBuilt;
 
     /// <summary>
     /// Says why <see cref="Choose" /> chooses the hand-built client for
