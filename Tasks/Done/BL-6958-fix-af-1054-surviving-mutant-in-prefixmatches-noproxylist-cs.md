@@ -8,7 +8,7 @@ depends-on: []
 touches: [Extended/Abstractions/Curl.Extension.Abstractions.UnitLibrary/Connection/NoProxyList.cs]
 requirement: none
 created: 2026-12-19
-completed:
+completed: 2026-12-19
 ---
 # BL-6958 — Fix AF-1054: Surviving mutant in PrefixMatches (NoProxyList.cs:98): bits <= addressBits -> bits < addressBits
 
@@ -43,3 +43,4 @@ Added two DataRows to NoProxyListTests.Exempts_HostTheListExempts_IsTrue: "10.0.
 
 - 2026-12-19: Created.
 - 2026-12-19: Backlog -> Doing. Criteria at claim: 58f8e838 9742157d.
+- 2026-12-19: Doing -> Done. Added /32 and /128 full-length CIDR rows to NoProxyListTests; they fail with the mutant, pass reverted
