@@ -13,8 +13,8 @@ closed:
 regression: false
 items: [behaviour:test344]
 touches: [Curl.Engine.UnitLibrary, Curl.Engine.UnitTests, Curl.Console, Curl.Console.UnitTests]
-task:
-tasks: []
+task: BL-6920
+tasks: [BL-6920]
 ---
 # GF-0159 - The progress meter's once-a-second tick can write a status line before the meter's header lines
 
@@ -37,3 +37,4 @@ In Curl.Engine.UnitLibrary, TransferProgressRecorder.StartRequest (reached from 
 ## Log
 
 - 2026-12-18_2049: Opened by gap-behaviour.
+- 2026-12-18_2237: Filed BL-6920.
