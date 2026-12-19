@@ -10,11 +10,11 @@ requirement: none
 created: 2026-12-18
 completed:
 ---
-#  — Fix fitness finding STD-473: `-J` with a Content-Disposition file name of only blanks (`filename=" "`) fails with exit 3 and saves nothing
+# BL-6881 — Fix fitness finding STD-472: Windows LDAPS with `-k` accepts a server whose certificate does not name the host; every WinLDAP curl fails with exit 38
 
 ## Goal
 
-STD-473 from the outside fitness review of 2026-12-18T1524 no longer reproduces: `-J` with a Content-Disposition file name of only blanks (`filename=" "`) fails with exit 3 and saves nothing. Curl behaves as the finding's acceptance check states.
+STD-472 from the outside fitness review of 2026-12-18T1524 no longer reproduces: Windows LDAPS with `-k` accepts a server whose certificate does not name the host; every WinLDAP curl fails with exit 38 Curl behaves as the finding's acceptance check states.
 
 ## Context
 
@@ -24,13 +24,14 @@ Re-measure with curl 8.24.0 (`Record-CurlExchange.ps1`) before pinning any text.
 
 The finding, verbatim:
 
-- **Severity:** Medium · **Confidence:** Confirmed · **Area:** HTTP `-J` · **Platform:** Windows, Linux
-- **Server:** a mock answering `HTTP/1.1 200 OK\r\nContent-Disposition: attachment; filename=" "\r\nContent-Length: 8\r\n\r\ncd-body\n`; also with `filename="  "`.
-- **Repro:** in an empty directory, `curl -sS -OJ http://127.0.0.1:P/u.bin -w "[%{filename_effective} %{exitcode}]\n"`
-- **Expected:** official curl 8.24.0 on Windows: exit 0, the body saved under the URL's name, `[u.bin 0]`. curl 8.24.0 (byo-curl) on Linux: exit 0, the body saved in a file named ` ` (one space).
-- **Actual (both platforms):** `curl: Failed to extract a filename from the URL to use for storage`, then `curl: (3) URL using bad/illegal format or missing URL`, exit 3, and no file is written.
-- **Likely location:** `Hosts/Curl/Curl.Console/ContentDispositionFileName.cs` `ParseValue` returns `" "`; the caller then sets `RemoteHeaderNameWasBlank` (`RunningTransferState.cs`) and refuses the transfer.
-- **Acceptance check:** the repro exits 0 and writes the body: under the URL's name on Windows, as a file named ` ` on Linux.
+- **Severity:** Medium · **Confidence:** Confirmed · **Area:** LDAPS, `-k` · **Platform:** Windows
+- **Server:** `curlreview/openldap26:1` with a mounted leaf certificate for `localhost`/`127.0.0.1`, port 636 published on `127.0.0.1:P`.
+- **Repro:** `curl -sS -u ":" -k --resolve zz.example:P:127.0.0.1 "ldaps://zz.example:P/uid=alice,ou=people,dc=example,dc=org?uid"`, also with `--ssl-no-revoke`.
+- **Expected (official curl 8.24.0 with WinLDAP; System32 curl 8.23.0 and Git for Windows 8.22.0 the same):** `curl: (38) LDAP local: bind via ldap_win_bind Server Down`, exit 38. The same command against `ldaps://localhost:P/…` succeeds with `-k` in every build.
+- **Actual:** exit 0, printing `DN: uid=alice,…` and `uid: alice`.
+- **Likely location:** `Original/Protocols/Ldap/Curl.Original.Protocol.Ldap.UnitLibrary/LdapProtocolHandler.cs`, `ConnectAsync` (`winLdapChecksCertificate`): WinLDAP still checks the host name when `-k` is given; the port drops that check.
+- **Acceptance check:** on Windows the repro exits 38 with `LDAP local: bind via ldap_win_bind Server Down`; `-k` against `ldaps://localhost:P/…` still exits 0.
+117
 
 The `touches` above are the review's "Likely location" files (checked to exist); add the new test file and widen them as the lane rules allow when the real cause sits elsewhere.
 
@@ -44,8 +45,11 @@ The `touches` above are the review's "Likely location" files (checked to exist);
 
 ## Notes
 
+- 2026-12-18 (interactive, Claude): heading, Goal and verbatim finding replaced with STD-472's; the filer had pasted STD-473's (BL-6893). Recovered from the filer's transcript.
+
 ## Log
 
 - 2026-12-18: Created.
 - 2026-12-18: Backlog -> Doing. Criteria at claim: 690bfec8 7a2e9792 06ae493a c271975f efc6e1b7.
 - 2026-12-18: Doing -> Blocked. The task file holds STD-473's body (the -J blank file name finding) under STD-472's title, so STD-472's verbatim finding, server and repro are lost. A probe on current code (-k ldaps with a certificate naming nomatch.example, with and without -u) completes the handshake and sends its search; only a mock that does not speak LDAP ends it, so exit 38 Server Down is not reproduced. Needs Stewart or the filing session to restore the STD-472 text from the 2026-12-18T1524 review report.
+- 2026-12-18: Blocked -> Backlog. Unblocked: the STD-472 finding text is restored (the filer had pasted STD-473's body).
