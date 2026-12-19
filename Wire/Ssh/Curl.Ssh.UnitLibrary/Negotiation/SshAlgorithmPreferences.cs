@@ -5,8 +5,10 @@ namespace Curl.Ssh.Negotiation;
 
 /// <summary>
 /// The algorithm lists a client <c>KEXINIT</c> offers, in order of preference, the same in
-/// both directions (ADR-0122). The composition injects <see cref="WindowsReference" /> on
-/// Windows and <see cref="OpenSslReference" /> elsewhere; <see cref="Full" /> lists every
+/// both directions (ADR-0122). The composition injects <see cref="OpenSslReference" /> on every
+/// platform (BL-6889: the official Windows curl 8.24.0 links libssh2 against OpenSSL);
+/// <see cref="WindowsReference" /> keeps the WinCNG list of Git for Windows curl, which nothing
+/// in the console selects; <see cref="Full" /> lists every
 /// algorithm either SSH backend of curl offers.
 /// </summary>
 /// <param name="KeyExchange">The key-exchange methods, ending with the <c>ext-info-c</c> and strict key exchange signals.</param>

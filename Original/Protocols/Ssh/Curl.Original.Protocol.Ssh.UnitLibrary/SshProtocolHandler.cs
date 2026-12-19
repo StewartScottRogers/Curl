@@ -70,9 +70,8 @@ public sealed class SshProtocolHandler : IProtocolHandler
     /// <param name="connector">Supplies the connection to the URL's host and port.</param>
     /// <param name="fileSystem">Where the known-hosts file and the user's key files are opened.</param>
     /// <param name="preferences">
-    /// The algorithms offered: <see cref="SshAlgorithmPreferences.WindowsReference" /> on
-    /// Windows and <see cref="SshAlgorithmPreferences.OpenSslReference" /> elsewhere, as the
-    /// platform's curl offers them.
+    /// The algorithms offered: <see cref="SshAlgorithmPreferences.OpenSslReference" /> on every
+    /// platform, as the official curl builds offer them.
     /// </param>
     /// <param name="credentialEncoding">
     /// How the user name, password and <c>--pass</c> become bytes: ADR-0022's

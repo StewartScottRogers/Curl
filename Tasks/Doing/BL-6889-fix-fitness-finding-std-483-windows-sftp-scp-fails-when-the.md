@@ -39,13 +39,15 @@ The `touches` above are the review's "Likely location" files (checked to exist);
 
 ## Acceptance criteria
 
-- [ ] The finding's acceptance check holds on the platforms it names.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482); it must not need `TestCategory=Integration`.
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] The finding's acceptance check holds on the platforms it names.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482); it must not need `TestCategory=Integration`.
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+Cause: the console selected the WinCNG preset on Windows; official curl 8.24.0 win64 links libssh2 against OpenSSL. Fix (ADR-1663): `EngineComposition.SshAlgorithmPreferencesFor()` is the OpenSSL list on every platform, so Windows agrees ECDSA and `-v` names OpenSSL. Not re-measured against official 8.24.0 win64 (not installed here; the finding states its backend). `Gap/Tools/Measure-UpstreamCases.cs:170` still builds the RSA stand-in sshd on Windows (audit path, left to the `gap` branch; RSA still works with the new list). WindowsReference kept as the Git-for-Windows WinCNG preset (its tests unchanged). Tests: Engine 3585, Console 3807, Libcurl 1619, LibTest 1563, Ssh 1036, Conformance 4565 pass; Measure-CodeQuality (Engine, Ssh, Original.Protocol.Ssh): 0 failing members.
 
 ## Log
 

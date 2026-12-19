@@ -14,7 +14,7 @@ namespace Curl.Console;
 /// <c>-v</c> tests are: the in-memory connector writes no <c>Trying</c> or
 /// <c>Established connection</c> line, new lines are <c>\n</c>, and the key files, the
 /// known-hosts file and the host key are this test's. The cryptography backend is the
-/// platform build's: <c>WinCNG</c> on Windows, <c>OpenSSL</c> elsewhere.
+/// same on every platform: <c>OpenSSL</c> (BL-6889).
 /// </summary>
 [TestClass]
 public sealed class CurlCompositionSshVerboseTests
@@ -29,15 +29,13 @@ public sealed class CurlCompositionSshVerboseTests
 
     private const string Url = "sftp://127.0.0.1:2222/data/hello.txt";
 
-    private static readonly string Backend = OperatingSystem.IsWindows() ? "WinCNG" : "OpenSSL";
+    private const string Backend = "OpenSSL";
 
     private static readonly string Start = $"* SSH: libssh2 cryptography backend: {Backend}\n* SSH: user 'tester'\n";
 
-    // WinCNG's libssh2 cannot say why the public key was not derived; OpenSSL's says the
-    // missing private key file did not open (BL-990).
-    private static readonly string MissingKeyDenied = OperatingSystem.IsWindows()
-        ? "Reason unknown (-1)"
-        : "Unable to extract public key from private key file: Unable to open private key file";
+    // OpenSSL's libssh2 says the missing private key file did not open (BL-990); every platform's
+    // curl links it, the official Windows build included (BL-6889).
+    private const string MissingKeyDenied = "Unable to extract public key from private key file: Unable to open private key file";
 
     [TestMethod]
     public async Task CreateRunner_SftpDownloadWithAPassword_WritesCurlsVerboseLines()

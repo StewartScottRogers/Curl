@@ -136,8 +136,8 @@ public sealed partial class UpstreamConformanceTests
     }
 
     // The stand-in for upstream's test sshd, on %SSHPORT, for the platform's curl build:
-    // the RSA keys for curl's WinCNG build on Windows, the Ed25519 ones elsewhere (BL-1954, BL-2217).
-    private static readonly UpstreamSshServer SshServer = UpstreamSshServerFactory.Create(OperatingSystem.IsWindows());
+    // the Ed25519 keys on every platform, because every platform's curl links the OpenSSL libssh2 (BL-6889).
+    private static readonly UpstreamSshServer SshServer = UpstreamSshServerFactory.Create(windowsBuildOfCurl: false);
 
     // The stand-in for upstream's http/2 server, nghttpx serving h2c in front of sws, on %HTTP2PORT (BL-2230), and HTTP/2 over TLS on %HTTP2TLSPORT (BL-2245).
     private static readonly UpstreamHttp2Server Http2Server = new(UpstreamHttp2ServerFactory.Create, UpstreamHttp2ServerFactory.CreateTls);
