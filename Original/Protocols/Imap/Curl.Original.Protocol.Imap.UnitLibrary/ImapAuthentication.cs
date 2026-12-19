@@ -474,7 +474,11 @@ internal sealed class ImapAuthentication(ImapControlChannel channel, ISaslAuthen
             return ExchangeOutcome.Refused;
         }
 
-        context.Events.ReportInfo(reason);
+        if (reason.Length > 0)
+        {
+            context.Events.ReportInfo(reason);
+        }
+
         return await CancelAsync().ConfigureAwait(false);
     }
 

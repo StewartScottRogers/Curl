@@ -417,7 +417,11 @@ internal sealed class Pop3Login(Pop3ControlChannel channel, ISaslAuthenticator? 
             return null;
         }
 
-        context.Events.ReportInfo(reason);
+        if (reason.Length > 0)
+        {
+            context.Events.ReportInfo(reason);
+        }
+
         return CancelLine;
     }
 

@@ -39,13 +39,15 @@ The `touches` above are the review's "Likely location" files (checked to exist);
 
 ## Acceptance criteria
 
-- [ ] The finding's acceptance check holds on the platforms it names.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482); it must not need `TestCategory=Integration`.
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] The finding's acceptance check holds on the platforms it names.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482); it must not need `TestCategory=Integration`.
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+Root cause: `SaslAuthenticator.BeginDigestMd5` set a cancel reason only for an empty challenge, so a challenge curl's own code cannot use (no nonce, qop without auth, no algorithm) gave a null answer with no reason and the handlers failed with exit 67 and sent nothing. Fix: the curl-build exchange now sets an empty cancel reason, meaning cancel with `*` and write no -v line (curl writes none for these); IMAP, POP3 and SMTP skip the info line for an empty reason and cancel, then fall back (LOGIN/USER/PASS, next mechanism) or end with exit 67 Authentication cancelled. SSPI path unchanged (exit 94 / empty user exit 67). Widened touches to the three protocol handlers and ISaslExchange doc. Tests: SaslDigestMd5Tests (3 challenge variants plus empty challenge), one empty-reason test per handler. Both build branches are covered through the answerDigestMd5AsSspi flag.
 
 ## Log
 

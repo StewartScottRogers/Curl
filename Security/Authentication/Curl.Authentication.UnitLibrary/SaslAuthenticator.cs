@@ -234,7 +234,9 @@ public sealed class SaslAuthenticator(
     }
 
     // An empty challenge is cancelled with * and the next mechanism tried, as curl does
-    // (BL-5033); the rspauth answer that follows is empty.
+    // (BL-5033), after its -v line; so is a challenge curl's own code cannot use (no nonce,
+    // a qop without auth, an algorithm other than md5-sess), with no line, since curl writes
+    // none (BL-6892). The rspauth answer that follows is empty.
     private ChallengeSaslExchange BeginDigestMd5(string name, SaslRequest request)
     {
         ChallengeSaslExchange? exchange = null;
@@ -242,11 +244,31 @@ public sealed class SaslAuthenticator(
             name,
             challenge =>
             {
-                exchange!.CancelReason = challenge.Length == 0 ? EmptyDigestMd5ChallengeReason : null;
-                return challenge.Length == 0 ? null : DigestMd5Answer(request, challenge);
+                byte[]? answer = challenge.Length == 0 ? null : DigestMd5Answer(request, challenge);
+                exchange!.CancelReason = CancelReasonFor(challenge, answer);
+                return answer;
             },
             _ => []);
         return exchange;
+    }
+
+    // The -v line curl writes before it cancels: its own for an empty challenge, an empty one
+    // (cancel and write nothing) for a challenge curl's own code cannot use, none when an
+    // answer was given or when the Schannel build's SSPI refused an empty user, which fails
+    // the transfer instead (BL-5968).
+    private string? CancelReasonFor(byte[] challenge, byte[]? answer)
+    {
+        if (answer is not null)
+        {
+            return null;
+        }
+
+        if (challenge.Length == 0)
+        {
+            return EmptyDigestMd5ChallengeReason;
+        }
+
+        return answerDigestMd5AsSspi ? null : string.Empty;
     }
 
     private const string EmptyDigestMd5ChallengeReason = "DIGEST-MD5 handshake failure (empty challenge message)";
