@@ -5,7 +5,7 @@ priority: Normal
 assignee: Claude
 pipeline: feature
 depends-on: []
-touches: [Curl.Engine.UnitLibrary, Curl.Engine.UnitTests, Curl.Console, Curl.Console.UnitTests]
+touches: [Transfer/Engine/Curl.Engine.UnitLibrary/TransferProgressRecorder.cs, Transfer/Engine/Curl.Engine.UnitTests/TransferProgressRecorderTests.cs, Hosts/Curl/Curl.Console/CurlCommandRunner.ProgressMeter.cs]
 requirement: none
 created: 2026-12-18
 completed:
@@ -45,3 +45,4 @@ In Curl.Engine.UnitLibrary, TransferProgressRecorder.StartRequest (reached from 
 ## Log
 
 - 2026-12-18: Created.
+- 2026-12-18: touches narrowed from whole projects to the files GF-0159 names, so it can run beside other Engine and Console tasks.
