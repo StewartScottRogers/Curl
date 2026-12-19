@@ -8,7 +8,7 @@ depends-on: []
 touches: [Extended/Features/DeltaDownload/Curl.Extension.DeltaDownload.UnitLibrary/SeedBlocks.cs]
 requirement: none
 created: 2026-12-19
-completed:
+completed: 2026-12-19
 ---
 # BL-6957 — Fix AF-1053: Surviving mutant in FollowingBlockMatches (SeedBlocks.cs:137): == control.WeakChecksum(block + 1) && IsBlock(Md4.Hash(window), block + 1) -> ... || IsBlock(...)
 
@@ -32,12 +32,15 @@ The finding closes only when a later re-audit by the quality auditor confirms th
 
 ## Acceptance criteria
 
-- [ ] With the mutant the evidence describes applied by hand at `Extended/Features/DeltaDownload/Curl.Extension.DeltaDownload.UnitLibrary/SeedBlocks.cs line 137`, at least one fast test fails, and with it reverted they all pass; Notes name the test that kills it.
-- [ ] `dotnet build` and the fast tests (`dotnet test --filter "TestCategory!=Integration"`) pass.
+- [x] With the mutant the evidence describes applied by hand at `Extended/Features/DeltaDownload/Curl.Extension.DeltaDownload.UnitLibrary/SeedBlocks.cs line 137`, at least one fast test fails, and with it reverted they all pass; Notes name the test that kills it.
+- [x] `dotnet build` and the fast tests (`dotnet test --filter "TestCategory!=Integration"`) pass.
 
 ## Notes
+
+- Killed by `SeedBlocksTests.Find_SequenceMatchesOf2_FollowingWindowWhoseWeakChecksumMatchesButNotItsMd4_DoesNotTakeTheBlock_Zsync06HashLengths` (target "CCCCAAAA", seed "CCCC@BB@", 2,4,16). Mutant (`||` at SeedBlocks.cs:137) applied by hand: 1 failed, 67 passed; reverted: 68 passed. No production code changed.
 
 ## Log
 
 - 2026-12-19: Created.
 - 2026-12-19: Backlog -> Doing. Criteria at claim: cc9b0311 9742157d.
+- 2026-12-19: Doing -> Done. Added a test for a following block whose weak checksum matches but MD4 does not; it kills the || mutant at SeedBlocks.cs:137.
