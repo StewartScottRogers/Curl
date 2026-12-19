@@ -234,13 +234,13 @@ public sealed class McpProtocolHandlerTests
     [TestMethod]
     [DataRow("not json")]
     [DataRow("""{"arguments":{}}""")]
-    public async Task ExecuteAsync_DataIsNotAToolCall_EndsWithExit43BeforeConnecting(string data)
+    public async Task ExecuteAsync_DataIsNotAToolCall_EndsWithExit2BeforeConnecting(string data)
     {
         var connector = new ScriptedMcpConnector(ConnectResult.Failed(CurlExitCode.CouldntConnect, "x"));
 
         var result = await Handler(connector).ExecuteAsync(Context("mcp://example.com/mcp", new MemoryStream(), data));
 
-        Assert.AreEqual(CurlExitCode.BadFunctionArgument, result.ExitCode);
+        Assert.AreEqual(CurlExitCode.FailedInit, result.ExitCode);
         Assert.AreEqual(McpProtocolHandler.NotAToolCall, result.ErrorMessage);
         Assert.IsNull(connector.Target);
     }

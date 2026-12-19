@@ -244,8 +244,21 @@ internal sealed class CoapProtocolHandler(IDatagramConnector connector, Func<int
         }
 
         await WriteResponseCodeAsync(context, response).ConfigureAwait(false);
-        await context.Output.WriteAsync(response.Payload, context.CancellationToken).ConfigureAwait(false);
+        await WriteOutputAsync(context, response.Payload).ConfigureAwait(false);
         return fail == HttpFailMode.FailWithBody ? ErrorResponseResult(response) : TransferResult.Success(response.Payload.Length);
+    }
+
+    /// <summary>Writes the payload to the output; a file that cannot be written ends the transfer with exit 23, as it does for every other protocol (EXT-223).</summary>
+    private static async ValueTask WriteOutputAsync(ITransferContext context, byte[] payload)
+    {
+        try
+        {
+            await context.Output.WriteAsync(payload, context.CancellationToken).ConfigureAwait(false);
+        }
+        catch (IOException)
+        {
+            throw new CoapException(CurlExitCode.WriteError, $"Failure writing output to destination, passed {payload.Length} returned 0");
+        }
     }
 
     private static ValueTask WriteResponseCodeAsync(ITransferContext context, CoapMessage response) =>

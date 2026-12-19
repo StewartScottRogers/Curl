@@ -61,13 +61,15 @@ The finding(s), verbatim:
 The `touches` above are the review's "Likely location" files (checked to exist); widen them as the lane rules allow when the real cause sits elsewhere, and add the new test file.
 ## Acceptance criteria
 
-- [ ] The acceptance check of EXT-222, EXT-223, EXT-228 holds on the platforms the finding names.
-- [ ] A focused unit test per finding in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482); it needs no `TestCategory=Integration`.
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] The acceptance check of EXT-222, EXT-223, EXT-228 holds on the platforms the finding names.
+- [x] A focused unit test per finding in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482); it needs no `TestCategory=Integration`.
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+Evidence: plugin refusals now name `--netrc-file` (credentials message lists -u, --netrc, --netrc-file) and `--dpop` (DPoP header); coap and dns map a write IOException to exit 23; mcp malformed -d exits 2. New tests: FitnessExt222Tests, CoapUnwritableOutputTests, a dns test; mcp test updated. Fast tests: Plugin 97, Coap 342, DnsQuery 300, McpClient 251 all pass; Measure-CodeQuality 0 failing members for each of the four libraries.
 
 BCL survey (ADR-1639): use the BCL for streams, sockets and files the library already uses; the fix is curl-port behaviour in the library's own code; platform code stays behind its existing interfaces.
 

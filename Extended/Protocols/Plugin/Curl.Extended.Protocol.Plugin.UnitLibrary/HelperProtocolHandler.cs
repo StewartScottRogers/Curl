@@ -56,7 +56,7 @@ public sealed class HelperProtocolHandler(IReadOnlyDictionary<string, string> pr
 
         if (context.Credentials is not null && context.Url.User is null)
         {
-            return TransferResult.Failure(CurlExitCode.NotBuiltIn, $"{context.Url.Scheme}:// cannot take -u credentials: the curl-proto helper protocol has no channel for them");
+            return TransferResult.Failure(CurlExitCode.NotBuiltIn, $"{context.Url.Scheme}:// cannot take credentials from -u, --netrc or --netrc-file: the curl-proto helper protocol has no channel for them");
         }
 
         return BearerRefusal(context);
@@ -87,7 +87,7 @@ public sealed class HelperProtocolHandler(IReadOnlyDictionary<string, string> pr
         string? headerName = FirstUnsafeHeaderName(http.Headers);
         if (headerName is not null)
         {
-            return $"-H \"{headerName}: ...\"";
+            return headerName.Equals("DPoP", StringComparison.OrdinalIgnoreCase) ? "--dpop" : $"-H \"{headerName}: ...\"";
         }
 
         return http.CookieStrings is not null || http.HasCookieFiles ? "-b" : null;

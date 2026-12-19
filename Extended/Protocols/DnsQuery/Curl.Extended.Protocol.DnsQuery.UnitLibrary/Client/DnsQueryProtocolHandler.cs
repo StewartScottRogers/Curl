@@ -51,8 +51,21 @@ internal sealed class DnsQueryProtocolHandler(ProtocolHandlerServices services, 
         RequireQueryId(message, id);
 
         byte[] output = Encoding.UTF8.GetBytes(options?.Json == true ? DnsJsonRenderer.Render(message) + "\n" : DnsTextRenderer.Render(message));
-        await context.Output.WriteAsync(output, context.CancellationToken).ConfigureAwait(false);
+        await WriteOutputAsync(context, output).ConfigureAwait(false);
         return TransferResult.Success(output.Length);
+    }
+
+    /// <summary>Writes the rendered answer; a file that cannot be written ends the transfer with exit 23, as it does for every other protocol (EXT-223).</summary>
+    private static async ValueTask WriteOutputAsync(ITransferContext context, byte[] output)
+    {
+        try
+        {
+            await context.Output.WriteAsync(output, context.CancellationToken).ConfigureAwait(false);
+        }
+        catch (IOException)
+        {
+            throw new DnsQueryException(CurlExitCode.WriteError, $"Failure writing output to destination, passed {output.Length} returned 0");
+        }
     }
 
     /// <summary>Gives the query's message ID: 0 for a transport that queries with ID 0, otherwise a random one (RFC 5452 section 4).</summary>

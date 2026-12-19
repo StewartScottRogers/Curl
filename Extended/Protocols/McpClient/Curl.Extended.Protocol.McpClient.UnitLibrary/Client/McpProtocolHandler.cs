@@ -36,7 +36,7 @@ internal sealed class McpProtocolHandler(IConnector connector, IMcpServerProcess
         McpToolCall? call = context.PostData is { } body ? McpToolCall.From(body) : null;
         if (context.PostData is not null && call is null)
         {
-            return TransferResult.Failure(CurlExitCode.BadFunctionArgument, NotAToolCall);
+            return TransferResult.Failure(CurlExitCode.FailedInit, NotAToolCall);
         }
 
         IMcpSession session;
