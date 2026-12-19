@@ -48,3 +48,4 @@ The `touches` above are the review's "Likely location" files (checked to exist);
 
 - 2026-12-18: Created.
 - 2026-12-18: Backlog -> Doing. Criteria at claim: 690bfec8 7a2e9792 06ae493a c271975f efc6e1b7.
+- 2026-12-18: Doing -> Blocked. The task file holds STD-473's body (the -J blank file name finding) under STD-472's title, so STD-472's verbatim finding, server and repro are lost. A probe on current code (-k ldaps with a certificate naming nomatch.example, with and without -u) completes the handshake and sends its search; only a mock that does not speak LDAP ends it, so exit 38 Server Down is not reproduced. Needs Stewart or the filing session to restore the STD-472 text from the 2026-12-18T1524 review report.
