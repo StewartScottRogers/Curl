@@ -8,7 +8,7 @@ depends-on: []
 touches: [Conformance/Differential/Curl.Conformance.Differential.IntegrationTests/Cases/CliHttp/CliHttpDifferentialTests.cs]
 requirement: none
 created: 2026-12-19
-completed:
+completed: 2026-12-19
 ---
 # BL-6938 — Fix AF-1034: RunAsync_CliHttpCaseFiles_WritesDiffReport ends in Assert.Inconclusive, so it can pass as skipped
 
@@ -41,12 +41,15 @@ The finding closes only when a later re-audit by the quality auditor confirms th
 
 ## Acceptance criteria
 
-- [ ] The finding's reproduction, run from the repository root, gives the expected result, not the actual one it recorded.
-- [ ] `dotnet build` and the fast tests (`dotnet test --filter "TestCategory!=Integration"`) pass.
+- [x] The finding's reproduction, run from the repository root, gives the expected result, not the actual one it recorded.
+- [x] `dotnet build` and the fast tests (`dotnet test --filter "TestCategory!=Integration"`) pass.
 
 ## Notes
+
+Same fix as BL-6937 (see its Notes for the decision and the shared-file remark): `Assert.Inconclusive` became `Assert.Fail` naming `CURL_DIFFERENTIAL_REFERENCE`, and the test now also fails when any case differs from the reference curl. `[TestCategory("Integration")]` stays. Proved by hand: with the reference variable unset the test fails with "CURL_DIFFERENTIAL_REFERENCE is not set, so there is no real curl to compare Curl with"; the differ-fails and same-binary-passes behaviour was proved with the identical assertion in `DifferentialHostTests` (BL-6941's file, same code) because a full run of this test replays every CLI HTTP case. Build with -warnaserror: clean.
 
 ## Log
 
 - 2026-12-19: Created.
 - 2026-12-19: Backlog -> Doing. Criteria at claim: b49d23ab 9742157d.
+- 2026-12-19: Doing -> Done. Assert.Inconclusive replaced by Assert.Fail and a fail on any differing case; proved by hand
