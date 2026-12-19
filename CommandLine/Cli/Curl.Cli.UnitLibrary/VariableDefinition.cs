@@ -117,8 +117,17 @@ internal static class VariableDefinition
 
         return dataFileReader.TryReadFile(file, out byte[] contents)
             ? Set(options, name, range.Cut(contents))
-            : CommandLineRefusal.VariableFileUnreadable(spelledOption, file, OpenFailureReason(file, pathExists), options.ErrorsHidden);
+            : RefuseUnreadableFile(options, spelledOption, file, pathExists, dataFileReader);
     }
+
+    /// <summary>
+    /// A directory curl's Linux and macOS builds open but cannot read is refused without a <c>Failed to open</c>
+    /// line, as curl 8.24.0 refuses <c>--variable v@dir</c> (BL-6909); any other unreadable file prints it.
+    /// </summary>
+    private static CommandLineRefusal RefuseUnreadableFile(CommandLineOptions options, string spelledOption, string file, Func<string, bool> pathExists, IDataFileReader dataFileReader) =>
+        dataFileReader.OpensAsUnreadableDirectory(file)
+            ? CommandLineRefusal.DataFileOpenedButUnreadable(spelledOption)
+            : CommandLineRefusal.VariableFileUnreadable(spelledOption, file, OpenFailureReason(file, pathExists), options.ErrorsHidden);
 
     /// <summary>
     /// Sets a <c>--variable name@-</c> from standard input, read in text mode by curl's Windows build

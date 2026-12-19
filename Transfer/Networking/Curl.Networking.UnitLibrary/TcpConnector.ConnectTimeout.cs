@@ -55,9 +55,7 @@ public sealed partial class TcpConnector
         catch (CanceledWhileResolvingException) when (IsEndedByConnectLimit(timeout, started, connectLimit))
         {
             // Only a resolve cancelled at the limit is curl's "Resolving timed out" (CGR-284); an earlier cancellation escapes.
-            var message = $"Resolving timed out after {TimedOutMilliseconds(started, connectLimit)} milliseconds";
-            target.Events.ReportInfo(message);
-            return ConnectResult.Failed(CurlExitCode.OperationTimedOut, message);
+            return ResolveTimedOutFailure(target, destination, TimedOutMilliseconds(started, connectLimit));
         }
         catch (OperationCanceledException canceled) when (IsEndedByConnectLimit(timeout, started, connectLimit))
         {
@@ -75,6 +73,24 @@ public sealed partial class TcpConnector
 
             return TimedOutFailure(canceled, message);
         }
+    }
+
+    // The exit 28 failure of a resolve its limit ended. curl 8.24.0 prints "Resolving timed out after N milliseconds", except
+    // for a DoH server that never answers when --connect-timeout, not -m, ended it: then "Connection timeout after N ms"
+    // followed by the closing "Failed to connect ... Timeout was reached" line, as for a connect (BL-6909, STD-498).
+    private ConnectResult ResolveTimedOutFailure(ConnectTarget target, ConnectDestination destination, long milliseconds)
+    {
+        var isDohConnectTimeout = KindOfResolver is DohDnsResolver && !IsConnectLimitMaxTime;
+        var message = isDohConnectTimeout
+            ? ConnectionTimeoutMessage(milliseconds, isEndedByMaxTime: false)
+            : $"Resolving timed out after {milliseconds} milliseconds";
+        target.Events.ReportInfo(message);
+        if (isDohConnectTimeout)
+        {
+            ReportFailedToConnectAtLimit(target, destination, milliseconds);
+        }
+
+        return ConnectResult.Failed(CurlExitCode.OperationTimedOut, message);
     }
 
     // curl 8.24.0 follows "Connection timeout after N ms" with its closing line, the reason "Timeout was reached", for a

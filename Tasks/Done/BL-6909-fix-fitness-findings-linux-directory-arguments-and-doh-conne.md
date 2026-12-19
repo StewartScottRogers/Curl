@@ -8,7 +8,7 @@ depends-on: []
 touches: [CommandLine/Cli/Curl.Cli.UnitLibrary/ConfigFileApplier.cs, CommandLine/Cli/Curl.Cli.UnitLibrary/HeaderFileText.cs, CommandLine/Cli/Curl.Cli.UnitLibrary/DiskDataFileReader.cs, Transfer/Networking/Curl.Networking.UnitLibrary/DohDnsResolver.cs]
 requirement: none
 created: 2026-12-18
-completed:
+completed: 2026-12-19
 ---
 # BL-6909 - Fix fitness findings: Linux @directory arguments and DoH connect-timeout text differ from curl 8.24.0 (STD-493, 498)
 
@@ -47,18 +47,21 @@ The `touches` above are the review's "Likely location" files (checked to exist);
 
 ## Acceptance criteria
 
-- [ ] STD-493's acceptance check holds on the platforms it names.
-- [ ] STD-498's acceptance check holds on the platforms it names.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] STD-493's acceptance check holds on the platforms it names.
+- [x] STD-498's acceptance check holds on the platforms it names.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
 
 BCL survey: no new universal primitive is needed; these are curl's own output and error texts, hand-built in the existing libraries. Platform-bound code stays behind its existing interface.
 
+Measured 2026-12-19 with curlimages/curl 8.24.0 on Linux (DoH server: `openssl s_server -www` in a container). Still reproducing: `-K dir`, `-H @dir`, `--proxy-header @dir` and `config = "dir"` read the directory as empty (exit goes on to the transfer), `--variable v@dir` printed a `Failed to open dir: Permission denied` line curl 8.24.0 does not, and a DoH connect timeout said `Resolving timed out`. Already right before this task: `-d`, `--data-urlencode`, `-w` @dir (CGR-069). Fixed through the existing `IDataFileReader.OpensAsUnreadableDirectory` (false on Windows) and, for DoH, in `TcpConnector.ConnectTimeout.cs` (the finding's `DohDnsResolver.cs` is not where the text is made); the `-v` closing line `Failed to connect to <host>:<port> after N ms: Timeout was reached` follows `Connection timeout`, none follows `-m`'s `Resolving timed out`. Decision in ADR-1670. Tests: `Std493DirectoryArgumentTests` (Curl.Cli.UnitTests, both platforms via the platform flag) and `Std498DohConnectTimeoutTests` (Curl.Networking.UnitTests). Gates: Curl.Cli.UnitLibrary and Curl.Networking.UnitLibrary 0 failing members (Networking 100/100, worst CRAP 10). Cli.UnitTests 4675 pass, Networking.UnitTests green, Console.UnitTests 3824 pass.
+
 ## Log
 
 - 2026-12-18: Created.
 - 2026-12-19: Backlog -> Doing. Criteria at claim: 6274241d ec44a355 be179a8f 06ae493a c271975f efc6e1b7.
+- 2026-12-19: Doing -> Done. STD-493 and STD-498 fixed and pinned per platform; gates green (ADR-1670)

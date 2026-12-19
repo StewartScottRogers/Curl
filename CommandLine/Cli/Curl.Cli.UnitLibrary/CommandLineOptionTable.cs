@@ -1088,26 +1088,33 @@ public static partial class CommandLineOptionTable
     /// or with <see cref="CommandLineRefusal.DataFileOpenedButUnreadable"/> for a directory that curl's Linux and
     /// macOS builds open but cannot read (<see cref="IDataFileReader.OpensAsUnreadableDirectory"/>, CGR-069).
     /// Standard input is read as curl's Windows build reads it in text mode when <paramref name="readsStandardInputAsText"/>
-    /// and the build is Windows (<see cref="WindowsTextModeInput"/>), and unchanged otherwise. A closed standard input
-    /// (<see cref="ClosedStandardInputStream"/>) reads as empty when <paramref name="readsClosedStandardInputAsEmpty"/>, as
-    /// curl 8.22.0's <c>fgets</c>-based reader for <c>-H @-</c> reads it, and is refused with
+    /// and the build is Windows (<see cref="WindowsTextModeInput"/>), and unchanged otherwise. Such a directory, and a closed standard input
+    /// (<see cref="ClosedStandardInputStream"/>), read as empty when <paramref name="readsUnreadableInputAsEmpty"/>, as
+    /// curl 8.24.0's <c>fgets</c>-based reader for <c>-H @dir</c> and <c>-H @-</c> reads them (BL-6909), and a closed standard input is refused with
     /// <see cref="CommandLineRefusal.StandardInputUnreadable"/> otherwise, as its <c>fread</c>-based <c>file2memory</c> refuses it (CGR-110).
     /// </summary>
-    private static CommandLineRefusal? ReadAtFile(CommandLineOptions options, string file, string spelledOption, IDataFileReader dataFileReader, bool readsStandardInputAsText, bool readsClosedStandardInputAsEmpty, out byte[] contents)
+    private static CommandLineRefusal? ReadAtFile(CommandLineOptions options, string file, string spelledOption, IDataFileReader dataFileReader, bool readsStandardInputAsText, bool readsUnreadableInputAsEmpty, out byte[] contents)
     {
         if (file == "-")
         {
-            return ReadStandardInputAtFile(options, spelledOption, dataFileReader, readsStandardInputAsText, readsClosedStandardInputAsEmpty, out contents);
+            return ReadStandardInputAtFile(options, spelledOption, dataFileReader, readsStandardInputAsText, readsUnreadableInputAsEmpty, out contents);
         }
 
-        return dataFileReader.TryReadFile(file, out contents)
-            ? null
-            : dataFileReader.OpensAsUnreadableDirectory(file)
-                ? CommandLineRefusal.DataFileOpenedButUnreadable(spelledOption)
-                : CommandLineRefusal.DataFileUnreadable(spelledOption, file, options.ErrorsHidden, WrappedMessage.TerminalColumns(options.ReadEnvironmentVariable("COLUMNS")));
+        if (dataFileReader.TryReadFile(file, out contents))
+        {
+            return null;
+        }
+
+        if (!dataFileReader.OpensAsUnreadableDirectory(file))
+        {
+            return CommandLineRefusal.DataFileUnreadable(spelledOption, file, options.ErrorsHidden, WrappedMessage.TerminalColumns(options.ReadEnvironmentVariable("COLUMNS")));
+        }
+
+        contents = [];
+        return readsUnreadableInputAsEmpty ? null : CommandLineRefusal.DataFileOpenedButUnreadable(spelledOption);
     }
 
-    private static CommandLineRefusal? ReadStandardInputAtFile(CommandLineOptions options, string spelledOption, IDataFileReader dataFileReader, bool readsStandardInputAsText, bool readsClosedStandardInputAsEmpty, out byte[] contents)
+    private static CommandLineRefusal? ReadStandardInputAtFile(CommandLineOptions options, string spelledOption, IDataFileReader dataFileReader, bool readsStandardInputAsText, bool readsUnreadableInputAsEmpty, out byte[] contents)
     {
         try
         {
@@ -1117,7 +1124,7 @@ public static partial class CommandLineOptionTable
         catch (IOException)
         {
             contents = [];
-            return readsClosedStandardInputAsEmpty ? null : CommandLineRefusal.StandardInputUnreadable(spelledOption);
+            return readsUnreadableInputAsEmpty ? null : CommandLineRefusal.StandardInputUnreadable(spelledOption);
         }
     }
 
