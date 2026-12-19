@@ -67,7 +67,6 @@ public sealed class Cgr223Tests
 
     [TestMethod]
     [DataRow(SecEIllegalMessage)]
-    [DataRow(unchecked((int)0x80090330))]
     public void AlertReadFailure_InTheSchannelBuildForAnAlertStatus_ReportsTheFailedReadWithIllegalMessage(int status)
     {
         var failure = new IOException("x", new Win32Exception(status));
@@ -115,7 +114,10 @@ public sealed class Cgr223Tests
             async () => await result.Connection!.ReadAsync(new byte[16], CancellationToken.None));
 
         Diagnostics.Act("message", failure.Message);
-        var expectedStart = matchesSchannelBuild ? "schannel: failed to read data from server: " : "OpenSSL SSL_read: OpenSSL/3.5.5: error:0A00045C";
+        // Linux names what OpenSSL said of the record, as curl does (STD-497); the platform stacks that say nothing keep the alert guess.
+        var expectedStart = matchesSchannelBuild ? "schannel: failed to read data from server: "
+            : OperatingSystem.IsLinux() ? "OpenSSL SSL_read: OpenSSL/3.5.5: error:0A000119"
+            : "OpenSSL SSL_read: OpenSSL/3.5.5: error:0A00045C";
         Assert.StartsWith(expectedStart, failure.Message);
     }
 

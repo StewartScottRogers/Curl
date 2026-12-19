@@ -28,13 +28,13 @@ public sealed class ClientCertificateRefusalReadTextTests
     }
 
     [TestMethod]
-    public void AlertReadFailure_SchannelDecryptFailureStatus_IsTheIllegalMessageText()
+    public void AlertReadFailure_SchannelDecryptFailureStatus_IsNamedByItsOwnStatus()
     {
-        var failure = new IOException("read failed", new Win32Exception(unchecked((int)0x80090330)));
+        var failure = new IOException("read failed", new Win32Exception(unchecked((int)0x80090330), "The specified data could not be decrypted."));
 
         var message = TlsFailureMessages.AlertReadFailure(failure, matchesSchannelBuild: true, presentedClientCertificate: false);
 
-        Assert.AreEqual(IllegalMessage, message);
+        Assert.AreEqual(ReadPrefix + "SEC_E_DECRYPT_FAILURE (0x80090330) - The specified data could not be decrypted.", message);
     }
 
     [TestMethod]

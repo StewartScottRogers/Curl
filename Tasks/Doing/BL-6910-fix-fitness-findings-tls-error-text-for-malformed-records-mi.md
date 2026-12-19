@@ -60,17 +60,24 @@ The `touches` above are the review's "Likely location" files (checked to exist);
 
 ## Acceptance criteria
 
-- [ ] STD-497's acceptance check holds on the platforms it names.
-- [ ] STD-502's acceptance check holds on the platforms it names.
-- [ ] STD-444's acceptance check holds on the platforms it names.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] STD-497's acceptance check holds on the platforms it names.
+- [x] STD-502's acceptance check holds on the platforms it names.
+- [x] STD-444's acceptance check holds on the platforms it names.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
 
 BCL survey: no new universal primitive is needed; these are curl's own output and error texts, hand-built in the existing libraries. Platform-bound code stays behind its existing interface.
+
+Evidence (ADR-1664, 2026-12-19): measured `curlimages/curl:8.24.0` (OpenSSL 3.5.10) against a C# TLS 1.3 mock (modes a-g) for the OpenSSL texts, and System32 curl 8.23.0 against the same mock for Schannel. .NET 10 on Linux exception shapes were probed in `mcr.microsoft.com/dotnet/sdk:10.0`.
+- STD-502 and STD-497 (f): OpenSSL build's missing close_notify is now `Unexpected TLS EOF (missing close_notify)` (handshake EOF stays 0A000126, measured).
+- STD-497 (a),(b),(c),(d),(e) OpenSSL: mapped from the OpenSSL error .NET carries (0A000119 as is; 0A0000C6 becomes 0A000096 on read, 0A000092 in the handshake), the SSLv2 header (0A0000F4) and SSL_ERROR_ZERO_RETURN (empty error queue). Not run as a full Curl on Linux; macOS keeps the old alert guess.
+- STD-497 (a),(b) Schannel: SEC_E_DECRYPT_FAILURE line; the built curl.exe now matches System32 for a, b, c, d, e, f.
+- STD-444: SslStream surfaces alert 44 here as an internal exception ending in -2146885616; mapped to the CRYPT_E_REVOKED line. Built curl.exe prints it for `-k`, `-k --ssl-no-revoke` and `-k --tlsv1.2 --tls-max 1.2`; the `--cacert` variant was not run.
+- Gates: Measure-CodeQuality -Library Curl.Networking.UnitLibrary: 0 failing members. Networking UnitTests 5911 passed; Http MissingCloseNotify tests passed.
 
 ## Log
 

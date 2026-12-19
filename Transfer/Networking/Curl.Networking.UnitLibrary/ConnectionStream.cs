@@ -226,8 +226,8 @@ internal sealed class ConnectionStream(IConnection connection, bool ownsConnecti
         return read;
     }
 
-    // The first two bytes the connection delivered: the first record's content type and major version.
-    private readonly byte[] _recordStart = new byte[2];
+    // The first five bytes the connection delivered: the first record's header, its content type, version and length.
+    private readonly byte[] _recordStart = new byte[RecordHeaderLength];
 
     private int _recordStartCount;
 
@@ -245,7 +245,7 @@ internal sealed class ConnectionStream(IConnection connection, bool ownsConnecti
     /// <c>SEC_E_INVALID_TOKEN</c> (STD-370, BL-6594).
     /// </summary>
     public bool FirstRecordVersionAboveTls =>
-        _recordStartCount == _recordStart.Length && _recordStart[0] is >= 20 and <= 23 && _recordStart[1] > 3;
+        _recordStartCount >= 2 && _recordStart[0] is >= 20 and <= 23 && _recordStart[1] > 3;
 
     /// <summary>Gets a value indicating whether the first byte the server sent was a record's content type of <c>alert</c> (21) (STD-407).</summary>
     public bool FirstRecordIsAlert => _recordStartCount >= 1 && _recordStart[0] == AlertContentType;
@@ -255,6 +255,21 @@ internal sealed class ConnectionStream(IConnection connection, bool ownsConnecti
     /// which <see cref="System.Net.Security.SslStream" /> waits on rather than rejects (STD-407).
     /// </summary>
     public bool FirstRecordIsSslv2Header => _recordStartCount >= 1 && _recordStart[0] == Sslv2HeaderFirstByte;
+
+    /// <summary>
+    /// Gets a value indicating whether the first record the server sent had a TLS content type (20 to 23) and a
+    /// length above the 16384 bytes a TLS record's plaintext may hold. The OpenSSL build refuses such a record,
+    /// which every handshake record is until encryption starts, with <c>data length too long</c>, where
+    /// <see cref="System.Net.Security.SslStream" />'s own exception may be only the end of the stream (STD-497).
+    /// </summary>
+    public bool FirstRecordExceedsPlaintextLimit =>
+        _recordStartCount == RecordHeaderLength
+        && _recordStart[0] is >= 20 and <= 23
+        && ((_recordStart[3] << 8) | _recordStart[4]) > MaximumRecordPlaintextLength;
+
+    private const int RecordHeaderLength = 5;
+
+    private const int MaximumRecordPlaintextLength = 16384;
 
     private const byte AlertContentType = 21;
 

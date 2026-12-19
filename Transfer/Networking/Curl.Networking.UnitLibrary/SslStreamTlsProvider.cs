@@ -1266,11 +1266,13 @@ public sealed class SslStreamTlsProvider : IHandshakeReportingTlsProvider, ITlsP
 
     // A malformed first record whose header had a TLS content type and a major version above 3 is marked, since
     // SslStream's exception does not say which kind of malformed it was (STD-370, BL-6594).
-    // An SSLv2-format header is named too: SslStream waits on it and reports the end of the stream (STD-407).
+    // An SSLv2-format header is named too: SslStream waits on it and reports the end of the stream (STD-407); so is a
+    // first record that declares more than a record may hold, which it may report the same way (STD-497).
     internal static Exception NameRecordVersion(Exception failure, ConnectionStream transport) =>
         transport.FirstRecordVersionAboveTls && TlsFailureMessages.IsMalformedFrame(failure)
             ? new ServerRecordVersionAboveTlsException(failure, transport.FirstRecordIsAlert)
             : transport.FirstRecordIsSslv2Header ? new ServerSslv2RecordException(failure)
+            : transport.FirstRecordExceedsPlaintextLimit ? new ServerRecordTooLongException(failure)
             : failure;
 
     // Cancellation is the one exception ITlsProvider lets escape; its stack trace is kept.
