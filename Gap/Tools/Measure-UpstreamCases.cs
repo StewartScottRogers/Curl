@@ -167,7 +167,7 @@ string certificateFolder = Path.Combine(Path.GetDirectoryName(outputPath)!, "ups
 string certificateDirectory = UpstreamCertificateFolder.Prepare(
     Path.Combine(Path.GetDirectoryName(testDataFolder.TrimEnd('\\', '/'))!, "certs"), certificateFolder, TimeProvider.System);
 UpstreamServers servers = new(
-    UpstreamSshServerFactory.Create(OperatingSystem.IsWindows()),
+    UpstreamSshServerFactory.Create(windowsBuildOfCurl: false), // Ed25519 keys on every platform: every platform's curl links the OpenSSL libssh2 (BL-6889, ADR-1663)
     new UpstreamHttp2Server(UpstreamHttp2ServerFactory.Create, UpstreamHttp2ServerFactory.CreateTls),
     new UpstreamHttp3Server((backend, certificate) => UpstreamHttp3ServerFactory.Create(
         backend,
