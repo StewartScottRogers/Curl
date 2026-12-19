@@ -8,7 +8,7 @@ depends-on: []
 touches: [Extended/Protocols/Grpc/Curl.Extended.Protocol.Grpc.UnitLibrary/Client/GrpcProtocolHandler.cs, Extended/Protocols/SignalR/Curl.Extended.Protocol.SignalR.UnitLibrary/Client/SignalRProtocolHandler.cs, Extended/Protocols/McpClient/Curl.Extended.Protocol.McpClient.UnitLibrary/Client/McpClientFlow.cs, Extended/Protocols/Kafka/Curl.Extended.Protocol.Kafka.UnitLibrary/Client/KafkaClientFlow.cs, Extended/Protocols/Nats/Curl.Extended.Protocol.Nats.UnitLibrary/NatsTlsUpgrade.cs, Extended/Protocols/Xmpp/Curl.Extended.Protocol.Xmpp.UnitLibrary/Client/XmppClientFlow.cs, Transfer/Engine/Curl.Engine.UnitLibrary/ConnectionEndPointRecorder.FailedHandshake.cs]
 requirement: none
 created: 2026-12-18
-completed:
+completed: 2026-12-19
 ---
 # BL-6905 — Fix fitness findings: write-out size_upload and timings, kafka SCRAM choice (EXT-224, 225, 226, 227)
 
@@ -91,3 +91,4 @@ Evidence (no live servers; each finding pinned by a focused unit test, ADR-0482)
 
 - 2026-12-18: Created.
 - 2026-12-18: Backlog -> Doing. Criteria at claim: a9852510 67289245 06ae493a c271975f efc6e1b7.
+- 2026-12-19: Doing -> Done. EXT-224 to EXT-227 fixed and pinned by unit tests; gates green
