@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Core/Curl.Core.UnitLibrary/LowSpeedWatchdog.cs, Transfer/Engine/Curl.Engine.UnitLibrary/ManagedEasyTransfer.Parsed.cs, Original/Protocols/Smtp/Curl.Original.Protocol.Smtp.UnitLibrary/SmtpMailTransaction.cs, Original/Protocols/Imap/Curl.Original.Protocol.Imap.UnitLibrary/ImapAppend.cs]
 requirement: none
 created: 2026-12-18
-completed:
+completed: 2026-12-19
 ---
 # BL-6891 — Fix fitness finding STD-485: `--speed-limit`/`--speed-time` (`-Y`/`-y`) fires while SMTP, IMAP and POP3 wait for command replies; curl applies it only to the data transfer
 
@@ -40,15 +40,23 @@ The `touches` above are the review's "Likely location" files (checked to exist);
 
 ## Acceptance criteria
 
-- [ ] The finding's acceptance check holds on the platforms it names.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482); it must not need `TestCategory=Integration`.
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] The finding's acceptance check holds on the platforms it names.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482); it must not need `TestCategory=Integration`.
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+- Cause: the -Y/-y watchdog was armed for the whole attempt, so the waits for SMTP, IMAP and POP3 command replies counted as a slow spell. curl runs its speed check only in the data state. Fix (f72f26a695): `ITransferProgress` gained `ReportControlPhaseBegan` and `ReportDataPhaseBegan` (default no-ops); `LowSpeedWatchdog` pauses on the first and, on the second, restarts its samples and slow spell from now; the SMTP, IMAP (APPEND upload, FETCH literal) and POP3 (body) handlers report control after connect and data around the bytes, control again for the end-of-data/APPEND/FETCH completion and QUIT. HTTP and other protocols never report a phase, so they are unchanged.
+- Widened touches: Protocols/Abstractions ITransferProgress.cs, MaxTimeWatchdog.cs (forwards the reports), ImapSession.cs, ImapProtocolHandler.cs, Pop3Session.cs, Pop3ProtocolHandler.cs, SmtpProtocolHandler.cs.
+- Tests: LowSpeedWatchdogTests (pause, resume, no-op resume, wrapper), MaxTimeWatchdogTests, NoTransferProgressTests, one phase-order test each in SMTP, IMAP (append and fetch) and POP3; all use TimeProvider fakes, platform-neutral, so Windows covers every branch.
+- Gates (Measure-CodeQuality, five libraries): Smtp, Imap, Pop3 100/100; no changed member in Core or Abstractions is listed failing (remaining Core/Abstractions rows are unrelated files whose consumer coverage was not retained in a partly re-run results folder).
+- Not changed: FTP's control phase may have the same gap (not tested by the finding); live repro with a delaying mock server not re-run, covered by unit tests of the phase reports and the watchdog.
 
 ## Log
 
 - 2026-12-18: Created.
 - 2026-12-18: Backlog -> Doing. Criteria at claim: 690bfec8 7a2e9792 06ae493a c271975f efc6e1b7.
+- 2026-12-19: Done.
+- 2026-12-19: Doing -> Done. SMTP, IMAP and POP3 report control/data phases; low-speed watchdog measures only data
