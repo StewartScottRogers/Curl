@@ -1,4 +1,4 @@
-# ADR-1672: Fitness STD-496: HTTP Negotiate that fails after a token was sent closes the connection, as curl 8.24.0 does
+# ADR-1674: Fitness STD-496: HTTP Negotiate that fails after a token was sent closes the connection, as curl 8.24.0 does
 
 - Status: Accepted
 - Date: 2026-12-19
