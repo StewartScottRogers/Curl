@@ -256,6 +256,7 @@ public sealed class HarTransferHookTests
     [DataRow("http://example.com", "http://example.com")]
     [DataRow("x", "x")]
     [DataRow("", "")]
+    [DataRow("http://@example.com/", "http://REDACTED:REDACTED@example.com/")]
     [DataRow("user:secret@example.com/path", "REDACTED:REDACTED@example.com/path")]
     [DataRow("example.com/?u=http://a@b/", "example.com/?u=http://a@b/")]
     public void Redacted_AUrl_ReplacesOnlyTheUserInfo(string url, string expected) =>

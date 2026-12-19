@@ -8,7 +8,7 @@ depends-on: []
 touches: [Extended/Features/Har/Curl.Extension.Har.UnitLibrary/HarTransferHook.cs]
 requirement: none
 created: 2026-12-19
-completed:
+completed: 2026-12-19
 ---
 # BL-6964 — Fix AF-1060: Surviving mutant in Redacted (HarTransferHook.cs:43): at < 0 ? url -> at <= 0 ? url
 
@@ -32,12 +32,15 @@ The finding closes only when a later re-audit by the quality auditor confirms th
 
 ## Acceptance criteria
 
-- [ ] With the mutant the evidence describes applied by hand at `Extended/Features/Har/Curl.Extension.Har.UnitLibrary/HarTransferHook.cs line 43`, at least one fast test fails, and with it reverted they all pass; Notes name the test that kills it.
-- [ ] `dotnet build` and the fast tests (`dotnet test --filter "TestCategory!=Integration"`) pass.
+- [x] With the mutant the evidence describes applied by hand at `Extended/Features/Har/Curl.Extension.Har.UnitLibrary/HarTransferHook.cs line 43`, at least one fast test fails, and with it reverted they all pass; Notes name the test that kills it.
+- [x] `dotnet build` and the fast tests (`dotnet test --filter "TestCategory!=Integration"`) pass.
 
 ## Notes
+
+Killed by the new DataRow `http://@example.com/` -> `http://REDACTED:REDACTED@example.com/` in `HarTransferHookTests.Redacted_AUrl_ReplacesOnlyTheUserInfo`. Applied the mutant by hand (`at <= 0 ? url`): that case failed (expected the marker, got the URL unchanged); reverted: 46 passed, 0 failed, 1 skipped. Test-only change, so no Measure-CodeQuality run.
 
 ## Log
 
 - 2026-12-19: Created.
 - 2026-12-19: Backlog -> Doing. Criteria at claim: 59ee5dbb 9742157d.
+- 2026-12-19: Doing -> Done. Added DataRow for empty user info; mutant at <= 0 fails it by hand, reverted passes
