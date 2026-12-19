@@ -8,7 +8,7 @@ depends-on: []
 touches: [Wire/Ssh/Curl.Ssh.UnitLibrary/Negotiation/SshAlgorithmPreferences.cs]
 requirement: none
 created: 2026-12-18
-completed:
+completed: 2026-12-18
 ---
 # BL-6889 — Fix fitness finding STD-483: Windows SFTP/SCP fails when the server's ECDSA key is the one in known_hosts or `--hostpubsha256`; official curl 8.24.0 for Windows succeeds
 
@@ -53,3 +53,4 @@ Cause: the console selected the WinCNG preset on Windows; official curl 8.24.0 w
 
 - 2026-12-18: Created.
 - 2026-12-18: Backlog -> Doing. Criteria at claim: 690bfec8 7a2e9792 06ae493a c271975f efc6e1b7.
+- 2026-12-18: Doing -> Done. Windows offers the OpenSSL libssh2 list like every platform (ADR-1663); gates pass
