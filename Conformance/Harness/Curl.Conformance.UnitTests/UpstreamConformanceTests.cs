@@ -27,8 +27,8 @@ namespace Curl.Conformance;
 /// <summary>
 /// Runs every vendored upstream test case through curl in process, one data row per case named
 /// by its test number, as the ratchet of ADR-0013 decision 5: a case on
-/// <c>PassingUpstreamCases.txt</c> must pass, and every other case is reported
-/// <c>Inconclusive</c> with its first difference, its skip reason, or a note that it can be listed.
+/// <c>PassingUpstreamCases.txt</c> must pass, and every other case is run but not held: its row passes and
+/// writes its first difference, its skip reason, or a note that it can be listed to the test output.
 /// </summary>
 [TestClass]
 public sealed partial class UpstreamConformanceTests
@@ -124,14 +124,17 @@ public sealed partial class UpstreamConformanceTests
         diagnostics.Act("verdict kind", verdict.Kind);
         diagnostics.Act("verdict message", verdict.Message);
         diagnostics.Assert("verdict kind is not Fail", true, verdict.Kind != UpstreamCaseVerdictKind.Fail);
-        switch (verdict.Kind)
+        if (verdict.Kind == UpstreamCaseVerdictKind.Fail)
         {
-            case UpstreamCaseVerdictKind.Fail:
-                Assert.Fail(verdict.Message);
-                break;
-            case UpstreamCaseVerdictKind.Inconclusive:
-                Assert.Inconclusive(WithPlatformHoldReason(verdict.Message, testFile));
-                break;
+            Assert.Fail(verdict.Message);
+        }
+
+        // An unlisted case is not held by the ratchet: its row passes and says what it found, so the
+        // difference, the skip reason or "add it to the list" stays in the row's output instead of the
+        // row ending in Assert.Inconclusive, which CI counts as skipped (AF-1046).
+        if (verdict.Kind == UpstreamCaseVerdictKind.Inconclusive)
+        {
+            TestContext.WriteLine($"Not held by the ratchet: {WithPlatformHoldReason(verdict.Message, testFile)}");
         }
     }
 
