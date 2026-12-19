@@ -1,4 +1,4 @@
-# ADR-1667: -v writes no `using HTTP/1.x` or `allocate connect buffer` line, and a failed head, connect timeout or resent CONNECT ends with curl 8.24.0's own lines
+# ADR-1668: -v writes no `using HTTP/1.x` or `allocate connect buffer` line, and a failed head, connect timeout or resent CONNECT ends with curl 8.24.0's own lines
 
 Status: Accepted. Decided by Claude under Stewart's delegation (BL-6907; fitness findings STD-487, STD-488, STD-492, STD-494). Supersedes the `allocate connect buffer` part of ADR-0342 and the `using HTTP/1.x` line of earlier -v tasks.
 

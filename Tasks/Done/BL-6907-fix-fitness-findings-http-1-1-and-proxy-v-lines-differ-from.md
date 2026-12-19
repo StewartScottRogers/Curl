@@ -82,10 +82,10 @@ The `touches` above are the review's "Likely location" files (checked to exist);
 
 BCL survey: no new universal primitive is needed; these are curl's own output and error texts, hand-built in the existing libraries. Platform-bound code stays behind its existing interface.
 
-Measured with curlimages/curl:8.24.0 against loopback mocks: no `using HTTP/1.x` line anywhere (WS upgrade, DoH included); `* Invalid header termination` before `closing connection #0`; connect timeout writes `Connection timeout after N ms` then `Failed to connect to <names> after N ms: Timeout was reached` (none with `-m`); HTTP/0.9 refusal writes `Received HTTP/0.9 when not allowed` once; no `allocate connect buffer` with `-p`; a CONNECT resent after a 407 on a closed connection gives `Proxy CONNECT aborted`, exit 56. The same cases run through the rebuilt curl.exe gave the same lines (HTTP/0.9 cut-off tail `< hello worldclosing connection #0`). ADR-1667. Multi-state trace now ends its connect groups at the request when no `using HTTP/` line comes.
+Measured with curlimages/curl:8.24.0 against loopback mocks: no `using HTTP/1.x` line anywhere (WS upgrade, DoH included); `* Invalid header termination` before `closing connection #0`; connect timeout writes `Connection timeout after N ms` then `Failed to connect to <names> after N ms: Timeout was reached` (none with `-m`); HTTP/0.9 refusal writes `Received HTTP/0.9 when not allowed` once; no `allocate connect buffer` with `-p`; a CONNECT resent after a 407 on a closed connection gives `Proxy CONNECT aborted`, exit 56. The same cases run through the rebuilt curl.exe gave the same lines (HTTP/0.9 cut-off tail `< hello worldclosing connection #0`). ADR-1668. Multi-state trace now ends its connect groups at the request when no `using HTTP/` line comes.
 
 ## Log
 
 - 2026-12-18: Created.
 - 2026-12-19: Backlog -> Doing. Criteria at claim: e1273469 60ad743e 4f24a339 048ef2aa be179a8f 06ae493a c271975f efc6e1b7.
-- 2026-12-19: Doing -> Done. STD-487/488/492/494 fixed to curl 8.24.0's measured lines; ADR-1667; gates green
+- 2026-12-19: Doing -> Done. STD-487/488/492/494 fixed to curl 8.24.0's measured lines; ADR-1668; gates green
