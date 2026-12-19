@@ -8,7 +8,7 @@ depends-on: []
 touches: [Security/Authentication/Curl.Authentication.UnitLibrary/SaslDigestMd5.cs, Security/Authentication/Curl.Authentication.UnitLibrary/SaslAuthenticator.cs]
 requirement: none
 created: 2026-12-18
-completed:
+completed: 2026-12-18
 ---
 # BL-6892 — Fix fitness finding STD-486: a DIGEST-MD5 challenge curl cannot use (no nonce, qop without `auth`, no algorithm) makes the port give up with exit 67; curl cancels with `*` and falls back
 
@@ -53,3 +53,4 @@ Root cause: `SaslAuthenticator.BeginDigestMd5` set a cancel reason only for an e
 
 - 2026-12-18: Created.
 - 2026-12-18: Backlog -> Doing. Criteria at claim: 690bfec8 7a2e9792 06ae493a c271975f efc6e1b7.
+- 2026-12-18: Doing -> Done. DIGEST-MD5 challenge curl cannot use now cancels with * (no -v line) so IMAP/POP3 fall back and SMTP ends 67 Authentication cancelled; gates 0 failing for Authentication, Imap, Pop3, Smtp
