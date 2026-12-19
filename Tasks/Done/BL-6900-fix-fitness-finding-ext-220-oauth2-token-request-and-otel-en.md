@@ -8,7 +8,7 @@ depends-on: []
 touches: [Extended/Features/OAuth2/Curl.Extension.OAuth2.UnitLibrary/Options/OAuth2TransferHook.cs, Extended/Features/OpenTelemetry/Curl.Extension.OpenTelemetry.UnitLibrary/Otlp/OtlpHttpExporter.cs]
 requirement: none
 created: 2026-12-18
-completed:
+completed: 2026-12-18
 ---
 # BL-6900 — Fix fitness finding EXT-220: OAuth2 token request and --otel-endpoint export ignore environment proxies for their own scheme
 
@@ -41,17 +41,47 @@ The finding(s), verbatim:
 The `touches` above are the review's "Likely location" files (checked to exist); widen them as the lane rules allow when the real cause sits elsewhere, and add the new test file.
 ## Acceptance criteria
 
-- [ ] The acceptance check of EXT-220 holds on the platforms the finding names.
-- [ ] A focused unit test per finding in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482); it needs no `TestCategory=Integration`.
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] The acceptance check of EXT-220 holds on the platforms the finding names.
+- [x] A focused unit test per finding in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482); it needs no `TestCategory=Integration`.
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
 
 BCL survey (ADR-1639): use the BCL for streams, sockets and files the library already uses; the fix is curl-port behaviour in the library's own code; platform code stays behind its existing interfaces.
 
+Root cause: `OAuth2TransferHook` and `OpenTelemetryTransferHook` handed their clients `ITransferContext.Proxy`, the proxy
+selected for the main URL, so a scheme variable (`HTTPS_PROXY`, `http_proxy`) applied by the main URL's scheme, not the
+endpoint's; ADR-1660's refusal checked the same wrong proxy. Fix (ADR-1661, amends ADR-1621):
+- `Curl.Extension.Abstractions`: `Connection/EndpointProxySelector` (delegate + `EndpointProxySelection.Always`),
+  `TransferHookServices.EndpointProxySelector` (copied by `ForHandler`) and `EndpointProxySelectorFor(context)`, falling back
+  to the transfer's proxy where a host gives none.
+- Hosts fill it by `TransferProxySelection` rules for the endpoint's own URL (`-x`/SOCKS/`--preproxy`/`-U` win, else the
+  endpoint scheme's variable, `--noproxy`/`NO_PROXY` matched to its host): `Curl.Console` `CurlComposition.EndpointProxySelectorOf`
+  over the run's `ProxySelector`; `Curl.Api` via `Curl.Engine`'s new `EngineExtensionTransfer.TrySelectEndpointProxy`
+  (engine's `ProxySelector`, set in `ManagedCurlEngine.CreateDispatcher`).
+- `OAuth2HttpClient.SelectProxy` / `OtlpHttpExporter.SelectProxy` replace `Proxy`; an unusable proxy text fails the request
+  before any connection. `OAuth2Configuration.ProxiedPlainHttpSecretRefusal` asks the selector per plain-http endpoint.
+- `touches` widened (lane rules): the two hooks' collaborators above, `Curl.Engine`, `Curl.Api`, `Curl.Console` composition,
+  docs (ADR-1661, README row, OAuth2 CLAUDE.md, Console Internals.md).
+
+Acceptance check, measured 2026-12-18 on Windows with the built `curl.dll` and a PowerShell logging proxy on 127.0.0.1:27412:
+repro 1 (`HTTPS_PROXY` only, http main URL, `--oauth2-client-credentials https://127.0.0.1:27411/token`) -> proxy logged
+`CONNECT 127.0.0.1:27411 HTTP/1.1`; repro 2 (`http_proxy` only, https main URL, `--otel-endpoint http://otel.example:27496/v1/traces`)
+-> proxy logged `POST http://otel.example:27496/v1/traces HTTP/1.1`. Linux runs the same platform-neutral code; CI's Linux
+fast tests cover it (no drive letters, loopback only).
+
+Tests: `Curl.Extension.OAuth2.UnitTests/FitnessExt220Tests` (5), `Curl.Extension.OpenTelemetry.UnitTests/FitnessExt220Tests` (2),
+`Curl.Extension.Abstractions.UnitTests/TransferHookingProtocolHandlerTests.EndpointProxySelector` (4),
+`Curl.Engine.UnitTests/EngineExtensionTransferTests` (7), `Curl.Console.UnitTests/ExtensionTransferHookEndpointProxyTests` (4).
+Fast suites green: Abstractions 187, OAuth2 283, OpenTelemetry 120, Engine 3585, Api 1138, Console 3807, Conformance.Extended 1740.
+`Measure-CodeQuality.ps1 -Library` 0 failing members for Curl.Extension.Abstractions.UnitLibrary, Curl.Extension.OAuth2.UnitLibrary
+(100% line, 100% branch, worst CRAP 10, after the token client's proxy-failure message stopped compiling to a `??`),
+Curl.Extension.OpenTelemetry.UnitLibrary, Curl.Engine.UnitLibrary, Curl.Api and Curl.Console.
+
 ## Log
 
 - 2026-12-18: Created.
 - 2026-12-18: Backlog -> Doing. Criteria at claim: fd0594e4 67289245 06ae493a c271975f efc6e1b7.
+- 2026-12-18: Doing -> Done. OAuth2 token/device requests and the OTLP export pick their proxy by their own URL (HTTPS_PROXY for https, http_proxy for http, -x still wins, NO_PROXY per host); ADR-1660's refusal sees that proxy (ADR-1661)
