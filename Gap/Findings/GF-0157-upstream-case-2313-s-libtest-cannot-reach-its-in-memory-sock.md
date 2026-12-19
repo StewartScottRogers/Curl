@@ -5,11 +5,11 @@ area: behaviour
 platform: windows
 key: behaviour:gap-case-runner-engine-lacks-supplied-socket-pairs
 severity: High
-status: open
+status: closed
 scope: target
 introduced-in:
 opened: 2026-12-18_1134
-closed:
+closed: 2026-12-18_2049
 regression: false
 items: [behaviour:test2313]
 touches: [Curl.Conformance.UnitLibrary, Curl.Conformance.UnitTests]
@@ -33,8 +33,10 @@ No Curl product change is needed: Libcurl and Curl.Engine.UnitLibrary already ta
 ## Measurements
 
 - 2026-12-18_1134: 1 of 1 items are gaps.
+- 2026-12-18_2049: 0 of 1 items are gaps.
 
 ## Log
 
 - 2026-12-18_1134: Opened by gap-behaviour.
 - 2026-12-18_1441: Filed BL-6878.
+- 2026-12-18_2049: Closed: run 2026-12-18_2049 measured every item as match or excluded on windows.

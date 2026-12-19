@@ -54,6 +54,7 @@ In Curl.Protocol.Ssh.UnitLibrary, make a refused or unreachable connection on sc
 - 2026-12-11_1627: 0 of 2 items are gaps.
 - 2026-12-16_1923: 0 of 2 items are gaps.
 - 2026-12-18_1134: 0 of 2 items are gaps.
+- 2026-12-18_2049: 0 of 2 items are gaps.
 
 ## Log
 
