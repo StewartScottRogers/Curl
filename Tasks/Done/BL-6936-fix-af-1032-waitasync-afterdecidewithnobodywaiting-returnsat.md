@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Networking/Curl.Networking.UnitTests/MultiplexingNegotiationTests.cs]
 requirement: none
 created: 2026-12-19
-completed:
+completed: 2026-12-19
 ---
 # BL-6936 — Fix AF-1032: WaitAsync_AfterDecideWithNobodyWaiting_ReturnsAtOnce never checks the "at once" it names
 
@@ -41,12 +41,15 @@ The finding closes only when a later re-audit by the quality auditor confirms th
 
 ## Acceptance criteria
 
-- [ ] The finding's reproduction, run from the repository root, gives the expected result, not the actual one it recorded.
-- [ ] `dotnet build` and the fast tests (`dotnet test --filter "TestCategory!=Integration"`) pass.
+- [x] The finding's reproduction, run from the repository root, gives the expected result, not the actual one it recorded.
+- [x] `dotnet build` and the fast tests (`dotnet test --filter "TestCategory!=Integration"`) pass.
 
 ## Notes
+
+The test now keeps the task from WaitAsync and asserts IsCompletedSuccessfully before awaiting it, with no 30-second bound. Proved by hand: with the already-decided shortcut in MultiplexingNegotiation.WaitAsync disabled the test failed (it only timed out after 30 s before); reverted. Curl.Networking.UnitTests fast: 5924 passed, 0 failed. No production change.
 
 ## Log
 
 - 2026-12-19: Created.
 - 2026-12-19: Backlog -> Doing. Criteria at claim: b49d23ab 9742157d.
+- 2026-12-19: Doing -> Done. Test asserts the wait is already complete; proven by disabling the shortcut
