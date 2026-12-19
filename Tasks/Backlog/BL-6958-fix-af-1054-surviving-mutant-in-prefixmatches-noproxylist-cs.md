@@ -32,10 +32,12 @@ The finding closes only when a later re-audit by the quality auditor confirms th
 
 ## Acceptance criteria
 
-- [ ] With the mutant the evidence describes applied by hand at `Extended/Abstractions/Curl.Extension.Abstractions.UnitLibrary/Connection/NoProxyList.cs line 98`, at least one fast test fails, and with it reverted they all pass; Notes name the test that kills it.
-- [ ] `dotnet build` and the fast tests (`dotnet test --filter "TestCategory!=Integration"`) pass.
+- [x] With the mutant the evidence describes applied by hand at `Extended/Abstractions/Curl.Extension.Abstractions.UnitLibrary/Connection/NoProxyList.cs line 98`, at least one fast test fails, and with it reverted they all pass; Notes name the test that kills it.
+- [x] `dotnet build` and the fast tests (`dotnet test --filter "TestCategory!=Integration"`) pass.
 
 ## Notes
+
+Added two DataRows to NoProxyListTests.Exempts_HostTheListExempts_IsTrue: "10.0.0.5/32" vs 10.0.0.5 and "2001:db8::1/128" vs 2001:db8::1. With `bits <= addressBits` changed to `<` by hand, both rows fail (2 failed, 187 passed); reverted, all 189 pass. No production code changed.
 
 ## Log
 
