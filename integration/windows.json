@@ -1,0 +1,14 @@
+{
+  "platform": "Windows",
+  "commit": "24bf220580be15700a80ec93c519060610b091b1",
+  "runUrl": "https://github.com/StewartScottRogers/Curl/actions/runs/50476781224",
+  "measuredAt": "2026-12-19T11:25:18Z",
+  "resultFiles": 250,
+  "projects": 10,
+  "passed": 106,
+  "failed": 1,
+  "notRun": 17,
+  "failedTests": [
+    "curl.networking.integrationtests: AuthenticateAsClientAsync_WhenTheServerSendsAnIntermediate_ReportsItAfterTheServersCertificate"
+  ]
+}
