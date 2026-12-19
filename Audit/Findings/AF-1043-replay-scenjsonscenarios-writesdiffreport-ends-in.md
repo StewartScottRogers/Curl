@@ -1,0 +1,47 @@
+---
+id: AF-1043
+title: Replay_ScenJsonScenarios_WritesDiffReport ends in Assert.Inconclusive, so it can pass as skipped
+auditor: quality
+severity: Low
+status: proposed
+reason:
+key: quality:Conformance/Differential/Curl.Conformance.Differential.IntegrationTests/LibcurlScenarios/LibcurlScenarioDifferentialTests.cs:Replay_ScenJsonScenarios_WritesDiffReport:ignored-test
+reproduction: none
+task: none
+tasks:
+found: 2026-12-19
+found-at: 2370b0128cc2bff505670b5ff81808bfc598d8c6
+scorecard: 2026-12-19_0307.md
+duplicate-of:
+closed:
+closed-how:
+closed-by:
+---
+# AF-1043 - Replay_ScenJsonScenarios_WritesDiffReport ends in Assert.Inconclusive, so it can pass as skipped
+
+## Summary
+
+Low finding from the quality auditor at `Conformance/Differential/Curl.Conformance.Differential.IntegrationTests/LibcurlScenarios/LibcurlScenarioDifferentialTests.cs:27`: Replay_ScenJsonScenarios_WritesDiffReport ends in Assert.Inconclusive, so it can pass as skipped. Reported by an auditor flagged unreliable in 2026-12-19_0307.md.
+
+## Evidence
+
+Location: `Conformance/Differential/Curl.Conformance.Differential.IntegrationTests/LibcurlScenarios/LibcurlScenarioDifferentialTests.cs:27`
+
+Line 31: Assert.Inconclusive($"{ReferenceLibraryVariable} does not name the reference libcurl 8.24.0 library.");. Under that condition the test reports inconclusive and checks nothing; CI counts it as skipped, not failed.
+
+## Reproduction
+
+Run from the repository root:
+
+```powershell
+Select-String -Path Conformance/Differential/Curl.Conformance.Differential.IntegrationTests/LibcurlScenarios/LibcurlScenarioDifferentialTests.cs -Pattern 'Assert.Inconclusive' -SimpleMatch
+```
+
+- Expected: No Assert.Inconclusive: the test runs its check on every platform or is excluded by an OS condition attribute.
+- Actual: Assert.Inconclusive at line 31.
+
+## Re-audits
+
+## Log
+
+- 2026-12-19: filed proposed.

@@ -42,6 +42,8 @@ Select-String -Path Curl.Engine.UnitTests/ManagedEasyTransferTests.WebSocket.cs 
 
 ## Re-audits
 
+- 2026-12-19 | 2026-12-19_0307.md | reproduces: no | Ran the reproduction on the nested path Transfer/Engine/Curl.Engine.UnitTests/ManagedEasyTransferTests.WebSocket.cs: lines 161-162 assert Assert.IsTrue(wait.IsCompletedSuccessfully); Assert.AreEqual(0, peer.Written.Length);.
+
 ## Log
 
 - 2026-12-04: filed proposed.
