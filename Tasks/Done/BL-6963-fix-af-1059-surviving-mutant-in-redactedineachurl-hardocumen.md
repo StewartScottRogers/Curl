@@ -8,7 +8,7 @@ depends-on: []
 touches: [Extended/Features/Har/Curl.Extension.Har.UnitLibrary/HarDocument.cs]
 requirement: none
 created: 2026-12-19
-completed:
+completed: 2026-12-19
 ---
 # BL-6963 — Fix AF-1059: Surviving mutant in RedactedInEachUrl (HarDocument.cs:200): authorityLength < 0 ? value.Length -> authorityLength <= 0 ? value.Length
 
@@ -32,12 +32,15 @@ The finding closes only when a later re-audit by the quality auditor confirms th
 
 ## Acceptance criteria
 
-- [ ] With the mutant the evidence describes applied by hand at `Extended/Features/Har/Curl.Extension.Har.UnitLibrary/HarDocument.cs line 200`, at least one fast test fails, and with it reverted they all pass; Notes name the test that kills it.
-- [ ] `dotnet build` and the fast tests (`dotnet test --filter "TestCategory!=Integration"`) pass.
+- [x] With the mutant the evidence describes applied by hand at `Extended/Features/Har/Curl.Extension.Har.UnitLibrary/HarDocument.cs line 200`, at least one fast test fails, and with it reverted they all pass; Notes name the test that kills it.
+- [x] `dotnet build` and the fast tests (`dotnet test --filter "TestCategory!=Integration"`) pass.
 
 ## Notes
+
+Killed by `HarHeaderRedactionTests.Write_UrlWithEmptyAuthority_IsNotRedactedForAnAtSignInItsPath` (X-Note `file:///a@b`, Link `<file:///dir/a@b>`). Proved by hand: with `<= 0` applied it failed (Assert on `file:///a@b`), reverted, all 46 fast tests pass. No production change.
 
 ## Log
 
 - 2026-12-19: Created.
 - 2026-12-19: Backlog -> Doing. Criteria at claim: 873a8dc8 9742157d.
+- 2026-12-19: Doing -> Done. Added a test with an empty-authority URL that kills the <= 0 mutant; proved by hand
