@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Networking/Curl.Networking.UnitTests/SslStreamTlsProviderTests.cs]
 requirement: none
 created: 2026-12-19
-completed:
+completed: 2026-12-19
 ---
 # BL-6952 — Fix AF-1048: AuthenticateAsClientAsync_WithTls13MinimumAgainstATls12OnlyServerInTheSchannelBuildOnWindows_ReportsTheSecurityStatus ends in Assert.Inconclusive, so it can pass as skipped
 
@@ -41,12 +41,15 @@ The finding closes only when a later re-audit by the quality auditor confirms th
 
 ## Acceptance criteria
 
-- [ ] The finding's reproduction, run from the repository root, gives the expected result, not the actual one it recorded.
-- [ ] `dotnet build` and the fast tests (`dotnet test --filter "TestCategory!=Integration"`) pass.
+- [x] The finding's reproduction, run from the repository root, gives the expected result, not the actual one it recorded.
+- [x] `dotnet build` and the fast tests (`dotnet test --filter "TestCategory!=Integration"`) pass.
 
 ## Notes
+
+Removed the Diagnostics lines and Assert.Inconclusive; the test now carries [OSCondition(OperatingSystems.Windows)] (only Schannel returns a security status) and runs its check on Windows, pinned to the Schannel build through the existing SchannelBuild seam. Proved by hand: changing the SEC_E_ILLEGAL_MESSAGE line in TlsFailureMessages made the test fail; reverted. Curl.Networking.UnitTests fast: 5924 passed, 0 failed. No production change.
 
 ## Log
 
 - 2026-12-19: Created.
 - 2026-12-19: Backlog -> Doing. Criteria at claim: b49d23ab 9742157d.
+- 2026-12-19: Doing -> Done. Inconclusive replaced by an OSCondition; proven by changing the message
