@@ -8,7 +8,7 @@ depends-on: []
 touches: [Original/Protocols/Ws/Curl.Original.Protocol.Ws.UnitLibrary/WsUpgradeResponseReader.cs, Original/Protocols/Ws/Curl.Original.Protocol.Ws.UnitLibrary/WsProtocolHandler.cs]
 requirement: none
 created: 2026-12-18
-completed:
+completed: 2026-12-18
 ---
 # BL-6895 — Fix fitness finding STD-478: WebSocket: a 1xx head (100/102/103) before the 101 fails the upgrade with exit 22 "Refused WebSocket upgrade: 103"
 
@@ -50,3 +50,4 @@ Cause: WsUpgradeResponseReader returned the first head, so a 100/102/103 was ref
 
 - 2026-12-18: Created.
 - 2026-12-18: Backlog -> Doing. Criteria at claim: 690bfec8 7a2e9792 06ae493a c271975f efc6e1b7.
+- 2026-12-18: Doing -> Done. Reader reads past 1xx heads before the 101; -D, -v and size_header match curl 8.24.0; gates green
