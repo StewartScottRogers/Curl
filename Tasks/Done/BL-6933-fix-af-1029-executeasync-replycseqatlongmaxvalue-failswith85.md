@@ -8,7 +8,7 @@ depends-on: []
 touches: [Original/Protocols/Rtsp/Curl.Original.Protocol.Rtsp.UnitTests/RtspProtocolHandlerAdversarialTests.cs]
 requirement: none
 created: 2026-12-19
-completed:
+completed: 2026-12-19
 ---
 # BL-6933 — Fix AF-1029: ExecuteAsync_ReplyCSeqAtLongMaxValue_FailsWith85NamingIt only logs the exit 85 it names
 
@@ -41,12 +41,15 @@ The finding closes only when a later re-audit by the quality auditor confirms th
 
 ## Acceptance criteria
 
-- [ ] The finding's reproduction, run from the repository root, gives the expected result, not the actual one it recorded.
-- [ ] `dotnet build` and the fast tests (`dotnet test --filter "TestCategory!=Integration"`) pass.
+- [x] The finding's reproduction, run from the repository root, gives the expected result, not the actual one it recorded.
+- [x] `dotnet build` and the fast tests (`dotnet test --filter "TestCategory!=Integration"`) pass.
 
 ## Notes
+
+Added Assert.AreEqual(CurlExitCode.RtspCseqError, result.ExitCode) to the test. Proved by hand: changing RtspProtocolHandler.cs:466 to fail with GotNothing (same message) made the test fail on that assertion; reverted. Rtsp.UnitTests fast: 428 passed, 6 skipped. No production code changed.
 
 ## Log
 
 - 2026-12-19: Created.
 - 2026-12-19: Backlog -> Doing. Criteria at claim: b49d23ab 9742157d.
+- 2026-12-19: Doing -> Done. Test now asserts the exit code; proved by mutation
