@@ -100,11 +100,11 @@ internal sealed class XmppProtocolHandler(IConnector connector, ITlsProvider tls
         try
         {
             await flow.RunAsync(context.Credentials, request).ConfigureAwait(false);
-            return TransferResult.Success(flow.BytesWritten);
+            return TransferResult.Success(flow.BytesWritten) with { Report = new TransferReport { DownloadSize = flow.BytesWritten, TlsUpgradeCompletedAt = flow.TlsUpgradeCompletedAt } };
         }
         catch (XmppClientException failure)
         {
-            return new TransferResult(failure.ExitCode, flow.BytesWritten, failure.Message);
+            return new TransferResult(failure.ExitCode, flow.BytesWritten, failure.Message) { Report = new TransferReport { DownloadSize = flow.BytesWritten, TlsUpgradeCompletedAt = flow.TlsUpgradeCompletedAt } };
         }
     }
 }

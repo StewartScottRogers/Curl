@@ -174,7 +174,8 @@ public sealed partial class TcpConnectorQuicTests
 
         Diagnostics.Assert("exit code", CurlExitCode.RecvError, result.ExitCode);
         Assert.AreEqual(CurlExitCode.RecvError, result.ExitCode);
-        StringAssert.StartsWith(result.ErrorMessage, "QUIC: recvfrom() unexpectedly returned -1");
+        StringAssert.StartsWith(result.ErrorMessage, "Failed to connect to ");
+        StringAssert.EndsWith(result.ErrorMessage, ": Failure when receiving data from the peer");
         Assert.IsTrue(proxy.IsDisposed);
     }
 

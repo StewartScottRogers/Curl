@@ -116,11 +116,12 @@ public sealed class NatsProtocolHandler(IConnector connector, Func<string> newIn
     {
         try
         {
-            return TransferResult.Success(await session.RunAsync(request, isSecure, upgrade).ConfigureAwait(false));
+            long written = await session.RunAsync(request, isSecure, upgrade).ConfigureAwait(false);
+            return TransferResult.Success(written) with { Report = new TransferReport { DownloadSize = written, TlsUpgradeCompletedAt = session.TlsUpgradeCompletedAt } };
         }
         catch (NatsException failure)
         {
-            return TransferResult.Failure(failure.ExitCode, failure.Message) with { Report = new TransferReport { UploadSize = session.PayloadBytesSent, UploadSizeIsFinal = true } };
+            return TransferResult.Failure(failure.ExitCode, failure.Message) with { Report = new TransferReport { UploadSize = session.PayloadBytesSent, UploadSizeIsFinal = true, TlsUpgradeCompletedAt = session.TlsUpgradeCompletedAt } };
         }
     }
 }

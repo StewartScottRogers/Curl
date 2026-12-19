@@ -13,7 +13,7 @@ namespace Curl.Console;
 /// <remarks>
 /// Curl has no multi state machine, so each group of lines is tied to the line or event of the transfer
 /// that curl writes next to it: the connection's <c>[SETUP]</c>, <c>[DNS]</c>, <c>[HAPPY-EYEBALLS]</c> and
-/// <c>[TCP]</c> lines, <c>Trying</c>, the connection opened event, <c>using HTTP/</c>, <c>Request
+/// <c>[TCP]</c> lines, <c>Trying</c>, the connection opened event, <c>using HTTP/</c> (or, as curl writes none for HTTP/1, the request), <c>Request
 /// completely sent off</c>, the first response header, and the connection's <c>left intact</c> or
 /// <c>shutting down connection</c> line. A group whose line never comes is written before the next group
 /// that does, so curl's order holds whichever other components are traced. The <c>[PGRS-*] added</c>
@@ -230,7 +230,16 @@ internal sealed class MultiStateTraceEvents : ITransferEvents
     public void ReportTlsEarlyData(long bytes) => inner.ReportTlsEarlyData(bytes);
 
     /// <inheritdoc />
-    public void ReportRequestHeader(ReadOnlySpan<byte> bytes) => inner.ReportRequestHeader(bytes);
+    public void ReportRequestHeader(ReadOnlySpan<byte> bytes)
+    {
+        // curl 8.24.0 writes no using HTTP/1.x line, so the request is what ends the connect groups of an HTTP/1 transfer.
+        if (next < RequestSentMilestone)
+        {
+            Write(Advance(UsingHttpPrefix));
+        }
+
+        inner.ReportRequestHeader(bytes);
+    }
 
     /// <inheritdoc />
     public void ReportResponseHeader(ReadOnlySpan<byte> bytes)

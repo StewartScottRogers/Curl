@@ -15,7 +15,11 @@ namespace Curl.Console;
 /// Where the header lines go on to: the <c>-D</c> output, the output file for <c>-i</c> or
 /// <c>-I</c>, both, or <see langword="null" /> for nowhere.
 /// </param>
-/// <param name="pathOf">Turns the header's file name into the path to open: sanitized and put under <c>--output-dir</c>.</param>
+/// <param name="pathOf">
+/// Turns the header's file name into the path to open: sanitized and put under <c>--output-dir</c>;
+/// <see langword="null" /> when the name names no file (on Windows, one the sanitizing leaves empty), so the
+/// file keeps the name the URL gave it (BL-6893).
+/// </param>
 /// <param name="fileNameEncoding">
 /// The encoding the <c>Content-Disposition</c> name's bytes are read in; <see langword="null" />
 /// for the platform's, as <see cref="ContentDispositionFileName.FileNameEncoding" /> gives it (UTF-8
@@ -39,7 +43,7 @@ namespace Curl.Console;
 internal sealed class RemoteHeaderNameStream(
     DeferredOutputFileStream output,
     Stream? headerOutput,
-    Func<string, string> pathOf,
+    Func<string, string?> pathOf,
     System.Text.Encoding? fileNameEncoding = null) : Stream, IConnectReplyHeadMarking
 {
     /// <summary>The start of a status line.</summary>
@@ -216,7 +220,12 @@ internal sealed class RemoteHeaderNameStream(
             return;
         }
 
-        if (!await TryOpenAsync(pathOf(fileName), line.Length, cancellationToken).ConfigureAwait(false))
+        if (pathOf(fileName) is not { } path)
+        {
+            return;
+        }
+
+        if (!await TryOpenAsync(path, line.Length, cancellationToken).ConfigureAwait(false))
         {
             throw new IOException($"Could not create the output file {output.Path}.");
         }
@@ -249,9 +258,9 @@ internal sealed class RemoteHeaderNameStream(
         {
             output.RenameBeforeOpenToNothing();
         }
-        else
+        else if (pathOf(redirected) is { } path)
         {
-            output.RenameBeforeOpen(pathOf(redirected));
+            output.RenameBeforeOpen(path);
         }
 
         return true;

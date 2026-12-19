@@ -192,9 +192,15 @@ public sealed class LdapProtocolHandler(IConnector connector, LdapDialect dialec
             return connectFailure!;
         }
 
+        if (connectFailure is not null)
+        {
+            ReportConnectionEnd(context.Events, connectFailure, connect.ConnectionNumber);
+            return connectFailure;
+        }
+
         context.Progress.ReportTransferStarted();
         TransferResult result = await SearchAsync(connection, target, context).ConfigureAwait(false);
-        ReportConnectionEnd(context.Events, result, target, connect.ConnectionNumber);
+        ReportConnectionEnd(context.Events, result, connect.ConnectionNumber);
         return result;
     }
 
@@ -206,14 +212,30 @@ public sealed class LdapProtocolHandler(IConnector connector, LdapDialect dialec
     {
         bool winLdapChecksCertificate = dialect == LdapDialect.WinLdap && target.UseTls && !SearchesBesideCurlsConnection(target, context);
         ConnectResult connect = await connector.ConnectAsync(winLdapChecksCertificate ? target with { TrustsSystemStoreOnly = true } : target, context.CancellationToken).ConfigureAwait(false);
-        if (connect.Connection is not null)
+        if (connect.Connection is { } connection)
         {
-            return (connect, null);
+            return await RefuseUnnamedHostAsync(connection, connect, target, context).ConfigureAwait(false);
         }
 
         // curl 8.22.0 closes every connection of its own it could not open (measured, BL-6087).
         context.Events.ReportInfo(LdapVerboseLines.Closing(connect.ConnectionNumber));
         return (connect, CurlConnectFailure(context, connect));
+    }
+
+    /// <summary>
+    /// Keeps the connection of a WinLDAP transfer, unless it is over <c>ldaps</c> and the server's
+    /// certificate does not name the host: WinLDAP checks the host name even under <c>-k</c>, so the
+    /// bind ends as <c>Server Down</c> (exit 38) and the connection is closed (STD-472).
+    /// </summary>
+    private async ValueTask<(ConnectResult Connect, TransferResult? Failure)> RefuseUnnamedHostAsync(IConnection connection, ConnectResult connect, ConnectTarget target, ITransferContext context)
+    {
+        if (dialect != LdapDialect.WinLdap || !target.UseTls || LdapsCertificateHostName.Names(connect.PeerCertificates, target.Host))
+        {
+            return (connect, null);
+        }
+
+        await connection.DisposeAsync().ConfigureAwait(false);
+        return (connect, ReadSearch(context).Failure ?? LdapBind.WinLdapBindFailed(WinLdapResultText.ServerDown));
     }
 
     /// <summary>
@@ -361,15 +383,14 @@ public sealed class LdapProtocolHandler(IConnector connector, LdapDialect dialec
     /// <summary>
     /// Writes the lines each build's <c>-v</c> ends a transfer with: a failure's message, unless
     /// it is curl's text for the exit code; then <c>shutting down connection #N</c> from WinLDAP's
-    /// build, and from the OpenLDAP build <c>Connection #N to host H:P left intact</c> after a
-    /// success and <c>closing connection #N</c> after a failure.
+    /// build and, since curl 8.23.0, from the OpenLDAP build after a success (LDAP connections are
+    /// never kept: BL-6912, STD-500), and <c>closing connection #N</c> from the OpenLDAP build after a failure.
     /// </summary>
-    private void ReportConnectionEnd(ITransferEvents events, TransferResult result, ConnectTarget target, long connectionNumber)
+    private void ReportConnectionEnd(ITransferEvents events, TransferResult result, long connectionNumber)
     {
         LdapVerboseLines.ReportFailure(events, result);
         events.ReportInfo(
-            dialect == LdapDialect.WinLdap ? LdapVerboseLines.ShuttingDown(connectionNumber)
-            : result.ExitCode == CurlExitCode.Ok ? LdapVerboseLines.LeftIntact(connectionNumber, target.Host, target.Port)
+            dialect == LdapDialect.WinLdap || result.ExitCode == CurlExitCode.Ok ? LdapVerboseLines.ShuttingDown(connectionNumber)
             : LdapVerboseLines.Closing(connectionNumber));
     }
 

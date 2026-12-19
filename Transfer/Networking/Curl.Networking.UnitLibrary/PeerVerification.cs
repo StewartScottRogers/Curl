@@ -77,4 +77,14 @@ internal sealed record PeerVerification(bool Verified, long? VerifyResult, ReadO
             events.ReportInfo(TlsFailureMessages.PinnedPublicKeyMismatch);
         }
     }
+
+    /// <summary>
+    /// Marks a failed connect as echoed when <c>--pinnedpubkey</c> refused the key, because
+    /// <see cref="ReportPinnedPublicKeyRefusal" /> already wrote its text, so a protocol that reports a failed
+    /// connect under <c>-v</c> (IMAP, POP3 and SMTP STARTTLS) does not write the line once more (BL-6912, STD-442).
+    /// </summary>
+    /// <param name="failure">The failed handshake's result.</param>
+    /// <returns><paramref name="failure" />, or its copy marked as echoed.</returns>
+    internal ConnectResult WithPinnedPublicKeyRefusalEchoed(ConnectResult failure) =>
+        PinnedPublicKeyRefused ? failure.WithErrorMessageEchoed() : failure;
 }

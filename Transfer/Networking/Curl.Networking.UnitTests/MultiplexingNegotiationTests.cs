@@ -49,7 +49,10 @@ public sealed class MultiplexingNegotiationTests
         negotiation.Decide();
         negotiation.ReleaseNext();
 
-        await negotiation.WaitAsync(CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(30));
+        var wait = negotiation.WaitAsync(CancellationToken.None);
+
+        Assert.IsTrue(wait.IsCompletedSuccessfully, "the wait is already complete when WaitAsync returns");
+        await wait;
     }
 
     [TestMethod]

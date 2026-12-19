@@ -1,4 +1,5 @@
 using System.Net;
+using Curl.Extension.Abstractions.Connection;
 using Curl.Extension.Abstractions.Transfer;
 using Curl.Extension.OpenTelemetry.Otlp;
 
@@ -45,7 +46,7 @@ public sealed class FitnessExt202Tests
         var connection = new RecordedConnection("HTTP/1.1 200 OK\r\n\r\n");
         var connector = new RecordedConnector(connection);
 
-        var failure = await new OtlpHttpExporter(connector) { Proxy = Proxy }.ExportAsync("https://otel.example/v1/traces", [], CancellationToken.None);
+        var failure = await new OtlpHttpExporter(connector) { SelectProxy = EndpointProxySelection.Always(Proxy) }.ExportAsync("https://otel.example/v1/traces", [], CancellationToken.None);
 
         Assert.IsNull(failure);
         Assert.AreEqual("otel.example", connector.Target!.Host);
@@ -61,7 +62,7 @@ public sealed class FitnessExt202Tests
         var connection = new RecordedConnection("HTTP/1.1 200 OK\r\n\r\n");
         var proxy = Proxy with { Credential = new NetworkCredential("u", "p") };
 
-        _ = await new OtlpHttpExporter(new RecordedConnector(connection)) { Proxy = proxy }.ExportAsync(Endpoint, [], CancellationToken.None);
+        _ = await new OtlpHttpExporter(new RecordedConnector(connection)) { SelectProxy = EndpointProxySelection.Always(proxy) }.ExportAsync(Endpoint, [], CancellationToken.None);
 
         StringAssert.Contains(connection.Written, "\r\nProxy-Authorization: Basic dTpw\r\n");
     }

@@ -131,7 +131,12 @@ public sealed partial class DohDnsResolver
         }
 
         var connection = new DohConnection(transport, connectionNumber, connected.ApplicationProtocol == "h2");
-        SubTransferEvents.ReportInfo(connection.IsHttp2 ? "using HTTP/2" : "using HTTP/1.x");
+        if (connection.IsHttp2)
+        {
+            // curl 8.24.0 writes no "using HTTP/1.x" line (BL-6907, STD-487).
+            SubTransferEvents.ReportInfo("using HTTP/2");
+        }
+
         return ResultOf(await ExchangeOnAsync(connection, query, cancellationToken).ConfigureAwait(false), recordType);
     }
 

@@ -634,9 +634,12 @@ public sealed class FtpProtocolHandlerDataConnectionEventTests
     }
 
     [TestMethod]
-    public async Task ExecuteAsync_PostTransferQuoteRefused_ReportsNoLeftIntactLine()
+    public async Task ExecuteAsync_PostTransferQuoteRefused_ReportsTheQuoteTextThenTheLeftIntactLine()
     {
         var diagnostics = TestDiagnostics.For(TestContext);
+
+        // curl 8.24.0 -sv -Q "-DELE nosuch" ftp://H/az.txt against vsftpd: "QUOT string not accepted: DELE nosuch", then
+        // "Connection #0 to host H left intact", before curl: (21) (STD-507); 8.22.0 was thought to print neither.
         diagnostics.Arrange("option", "-Q -NOOP");
 
         DataRun run = await RunAsync(
@@ -645,8 +648,10 @@ public sealed class FtpProtocolHandlerDataConnectionEventTests
             LoggedIn + Epsv + "200 Type set\r\n213 11\r\n" + Opened + Complete + "500 no\r\n" + Bye,
             context => context.QuoteCommands.Add("-NOOP"));
 
-        diagnostics.Assert("last transcript line", "< 500 no\r\n", run.Events.Transcript[^1]);
-        Assert.AreEqual("< 500 no\r\n", run.Events.Transcript[^1]);
+        string[] lastTwo = run.Events.Info.TakeLast(2).ToArray();
+        diagnostics.Assert("last two info lines", "QUOT string not accepted: NOOP", lastTwo[0]);
+        Assert.AreEqual("QUOT string not accepted: NOOP", lastTwo[0]);
+        Assert.AreEqual("Connection #0 to host 127.0.0.1:47931 left intact", lastTwo[1]);
         diagnostics.Assert("exit code", CurlExitCode.QuoteError, run.Result.ExitCode);
         Assert.AreEqual(CurlExitCode.QuoteError, run.Result.ExitCode);
     }

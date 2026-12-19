@@ -100,10 +100,45 @@ internal sealed class HttpFileParser
     /// <summary>Reads <c>[METHOD] URL [HTTP/version]</c>; a first word that is not a method is the URL of a GET.</summary>
     private void ReadRequestLine(string line)
     {
-        string[] words = line.Split(' ', StringSplitOptions.RemoveEmptyEntries);
-        bool named = words.Length > 1 && Methods.Contains(words[0]);
+        List<string> words = SplitOutsideReferences(line);
+        bool named = words.Count > 1 && Methods.Contains(words[0]);
         method = named ? words[0] : "GET";
         url = variables.Substitute(named ? words[1] : words[0]);
+    }
+
+    /// <summary>Splits on spaces, except those inside a <c>{{ ... }}</c> reference such as <c>{{$processEnv NAME}}</c>.</summary>
+    private static List<string> SplitOutsideReferences(string line)
+    {
+        List<string> words = [];
+        int wordStart = 0;
+        bool inReference = false;
+        for (int index = 0; index < line.Length; index++)
+        {
+            if (line.AsSpan(index).StartsWith("{{", StringComparison.Ordinal))
+            {
+                inReference = true;
+            }
+            else if (line.AsSpan(index).StartsWith("}}", StringComparison.Ordinal))
+            {
+                inReference = false;
+            }
+            else if (line[index] == ' ' && !inReference)
+            {
+                AddWord(words, line[wordStart..index]);
+                wordStart = index + 1;
+            }
+        }
+
+        AddWord(words, line[wordStart..]);
+        return words;
+    }
+
+    private static void AddWord(List<string> words, string word)
+    {
+        if (word.Length > 0)
+        {
+            words.Add(word);
+        }
     }
 
     private void ReadHeaderLine(string line)

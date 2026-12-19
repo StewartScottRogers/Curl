@@ -113,9 +113,12 @@ and regenerated on the same schedule as the video above.*
 [![Integration tests: passed out of run on each platform - click for the runs](https://github.com/StewartScottRogers/Curl/raw/gource/integration/badge.svg)](https://github.com/StewartScottRogers/Curl/actions/workflows/integration.yml?query=branch%3Awork%2Fdark-factory)
 
 *The tests marked `TestCategory("Integration")` - real loopback sockets, TLS servers and
-disk files - run in CI on Windows, Linux and macOS, on every push and pull request, in
-their own [Integration tests](.github/workflows/integration.yml) workflow beside the fast
-tests' CI. The badge shows each platform's passed out of run for the latest finished run on
+disk files - run in CI on Windows, Linux and macOS, on every push (except to `gource`,
+`board` and `factory/**`) and on a pull request from a fork, in their own
+[Integration tests](.github/workflows/integration.yml) workflow beside the fast tests' CI.
+A pull request from a branch in this repository runs no Integration job; its branch's push
+run tests the head commit. A push to `master`, or a merge pushed to `work/dark-factory`,
+whose tree an earlier push run already tested is skipped too. The badge shows each platform's passed out of run for the latest finished run on
 `work/dark-factory`, and is red when any failed. **They never fail a run yet**: a failure
 is listed in the run's summary and on the badge but blocks nothing, until
 `INTEGRATION_FAILURES_FAIL_THE_RUN` in that workflow is set to `'true'`.*

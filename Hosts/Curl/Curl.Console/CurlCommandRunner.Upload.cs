@@ -174,6 +174,7 @@ internal sealed partial class CurlCommandRunner
         {
             // curl writes nothing for a URL it cannot parse, but does after a malformed --resolve entry (BL-6109).
             Running.EndedBeforeLibcurlWasSetUp = urlFailure.ExitCode == CurlExitCode.UrlMalformat;
+            Running.UrlWasRejected = Running.EndedBeforeLibcurlWasSetUp;
             return await CreateOutputDirectoriesBeforeRefusingAsync(options, transfer, urlFailure).ConfigureAwait(false);
         }
 

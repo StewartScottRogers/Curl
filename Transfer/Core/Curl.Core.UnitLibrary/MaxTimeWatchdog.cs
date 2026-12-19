@@ -255,5 +255,9 @@ public sealed class MaxTimeWatchdog : IDisposable
         public void ReportUploaded(long bytesSoFar, long? expectedTotal) => inner.ReportUploaded(bytesSoFar, expectedTotal);
 
         public void ReportTransferDone() => inner.ReportTransferDone();
+
+        public void ReportControlPhaseBegan() => inner.ReportControlPhaseBegan();
+
+        public void ReportDataPhaseBegan() => inner.ReportDataPhaseBegan();
     }
 }

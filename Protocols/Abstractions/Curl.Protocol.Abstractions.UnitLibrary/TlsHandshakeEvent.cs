@@ -146,4 +146,11 @@ public sealed record TlsHandshakeEvent
     /// certificate name before its failure text (STD-409, BL-6639).
     /// </summary>
     public bool HostNameMismatched { get; init; }
+
+    /// <summary>
+    /// Gets the DER of every certificate the server sent, its own first, which curl's Schannel build
+    /// echoes as <c>-v</c> info lines when <c>-w</c> turns certificate info on (BL-6912, STD-495). Empty when
+    /// the platform does not report them.
+    /// </summary>
+    public IReadOnlyList<ReadOnlyMemory<byte>> SentCertificates { get; init; } = [];
 }

@@ -666,6 +666,28 @@ internal sealed class Http2Session : IHttpStreamSession, IConnectionSession
     }
 
     /// <summary>
+    /// Closes the connection for DATA on a stream that has had no response head, as nghttp2 does (STD-481,
+    /// measured with curl 8.24.0): GOAWAY PROTOCOL_ERROR, last stream 0, with the debug data
+    /// <c>DATA: stream not opened</c>, and the failure, exit 16, that every later read of the connection throws too.
+    /// </summary>
+    /// <returns>The failure to throw.</returns>
+    internal async ValueTask<HttpTransferException> ShutDownForDataOnUnopenedStreamAsync(CancellationToken cancellationToken)
+    {
+        HttpTransferException failure = new(CurlExitCode.Http2, HttpTransferMessages.Http2ShutsDownConnection(Http2ErrorCode.ProtocolError));
+        connectionFailure = ExceptionDispatchInfo.Capture(failure);
+        try
+        {
+            await Frames.SendGoAwayAsync(Http2ErrorCode.ProtocolError, "DATA: stream not opened"u8.ToArray(), cancellationToken).ConfigureAwait(false);
+        }
+        catch (IOException)
+        {
+            // The transport is already gone; the protocol error is still what the transfer reports.
+        }
+
+        return failure;
+    }
+
+    /// <summary>
     /// Decodes the header block of a HEADERS or PUSH_PROMISE frame, or gives <see langword="null" /> for any
     /// other frame. A block that does not decode closes the connection with GOAWAY COMPRESSION_ERROR and no
     /// debug data, as nghttp2 does after a failed inflate (CGR-280), and fails the transfer with exit 16.

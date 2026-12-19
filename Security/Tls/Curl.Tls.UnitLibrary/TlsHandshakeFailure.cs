@@ -77,4 +77,18 @@ public sealed record TlsHandshakeFailure(TlsAlertDescription Alert, object? Cert
     /// accept (application data before it finished, or a record longer than allowed). Schannel never receives such a handshake.
     /// </summary>
     public bool ReceivedUnacceptableRecord { get; init; }
+
+    /// <summary>
+    /// Gets a value indicating whether the client ended the handshake because a record's header named a major version other than 3
+    /// (<see cref="ReceivedMalformedRecord" />), as an HTTP reply to a ClientHello does. The OpenSSL build words that as
+    /// <c>wrong version number</c>.
+    /// </summary>
+    public bool ReceivedRecordOfAnotherMajorVersion { get; init; }
+
+    /// <summary>
+    /// Gets a value indicating whether the server closed the transport (<see cref="TlsHandshakeFailureOrigin.TransportClosed" />)
+    /// inside a record or a handshake message, with only part of it received. The OpenSSL build answers that with a
+    /// <c>decode_error</c> alert before it fails with its unexpected-EOF text.
+    /// </summary>
+    public bool ClosedInsideRecordOrMessage { get; init; }
 }

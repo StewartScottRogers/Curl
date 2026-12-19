@@ -518,11 +518,12 @@ public sealed class QuicDialer
     // curl's vquic ingress: a refusal (ECONNREFUSED, the ICMP port unreachable on Linux and macOS) before the
     // connection is up is exit 7 "QUIC: connection to <ip> port <port> refused"; any other receive error is
     // the recvfrom() failure, exit 56 (curl 8.23.0, lib/vquic/vquic.c). Windows reports the ICMP as
-    // WSAECONNRESET, which stays the recvfrom() failure. Either way curl's closing line is "Failed to connect to".
+    // WSAECONNRESET, which stays the recvfrom() failure. Either way the error curl prints is its closing
+    // line, "Failed to connect to ... Failure when receiving data from the peer" (curl 8.24.0 for Windows, BL-6912, STD-503).
     private QuicHandshakeFailure ReceiveFailure(SocketException exception, IPEndPoint server) =>
         exception.SocketErrorCode == SocketError.ConnectionRefused
             ? new QuicHandshakeFailure(CurlExitCode.CouldntConnect, $"QUIC: connection to {server.Address} port {server.Port} refused") { EndsWithFailedToConnect = true }
-            : new QuicHandshakeFailure(CurlExitCode.RecvError, $"QUIC: recvfrom() unexpectedly returned -1 (errno={exception.ErrorCode}; {SocketFailureReason(exception)})");
+            : new QuicHandshakeFailure(CurlExitCode.RecvError, $"QUIC: recvfrom() unexpectedly returned -1 (errno={exception.ErrorCode}; {SocketFailureReason(exception)})") { EndsWithFailedToConnect = true };
 
     private bool IsAtConnectLimit(QuicDialRequest request) =>
         request.ConnectTimeout is { } limit && TcpConnector.IsAtConnectLimit(_timeProvider.GetElapsedTime(request.Started), limit);

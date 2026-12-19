@@ -32,6 +32,26 @@ public sealed class FitnessStd439Tests
         Assert.DoesNotContain("LOGOUT", sent);
     }
 
+    /// <summary>STD-515: the one wait that says <c>Timeout was reached</c> is the <c>APPEND</c>'s completion.</summary>
+    [TestMethod]
+    public async Task ExecuteAsync_AppendCompletionNeverAnswered_ExitsTimeoutWasReachedWithoutLogout()
+    {
+        var connection = new ScriptedConnection([Encoding.Latin1.GetBytes(Opening + "+ Ready for literal data\r\n")]) { HangsWhenExhausted = true };
+        var handler = new ImapProtocolHandler(new QueuedConnector(ConnectResult.Connected(connection)), new QueuedTlsProvider());
+
+        TransferResult result = await handler.ExecuteAsync(new TransferContext
+        {
+            Url = CurlUrl.Parse("imap://127.0.0.1:18439/INBOX"),
+            Output = Stream.Null,
+            Upload = new MemoryStream("x\r\n"u8.ToArray()),
+            TimeProvider = new ServerResponseExpiredClock(),
+        });
+
+        Assert.AreEqual(CurlExitCode.OperationTimedOut, result.ExitCode);
+        Assert.AreEqual("Timeout was reached", result.ErrorMessage);
+        Assert.DoesNotContain("LOGOUT", Encoding.Latin1.GetString(connection.Sent));
+    }
+
     [TestMethod]
     public async Task ExecuteAsync_GreetingNeverSent_ExitsOperationTimedOut()
     {

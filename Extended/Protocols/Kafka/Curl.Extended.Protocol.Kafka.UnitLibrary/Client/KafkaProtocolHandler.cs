@@ -133,9 +133,17 @@ internal sealed class KafkaProtocolHandler(IConnector connector, Func<string>? n
 
     private async ValueTask<TransferResult> TransferOverAsync(ITransferContext context, ConnectTarget target, KafkaTransferState state, Func<KafkaClientFlow, ValueTask> exchange)
     {
-        string tried = state.Mechanism.Value!;
-        TransferResult result = await TransferOnceAsync(context, target, state, exchange).ConfigureAwait(false);
-        return state.Mechanism.Value == tried ? result : await TransferOnceAsync(context, target, state, exchange).ConfigureAwait(false);
+        // A broker that offers another mechanism ends the connection with a new one in the state: connect again with it. It changes
+        // at most twice (PLAIN, then SCRAM-SHA-512, then SCRAM-SHA-256), so the loop ends.
+        string tried;
+        TransferResult result;
+        do
+        {
+            tried = state.Mechanism.Value!;
+            result = await TransferOnceAsync(context, target, state, exchange).ConfigureAwait(false);
+        }
+        while (state.Mechanism.Value != tried);
+        return result;
     }
 
     private async ValueTask<TransferResult> TransferOnceAsync(ITransferContext context, ConnectTarget target, KafkaTransferState state, Func<KafkaClientFlow, ValueTask> exchange)

@@ -76,6 +76,16 @@ public sealed class HarTransferHookTests
     }
 
     [TestMethod]
+    public async Task ExecuteAsync_AHeaderLineStartingWithAColon_KeepsItsValueUnderAnEmptyName()
+    {
+        var http = new HttpRequestOptions { UserAgent = "mine/1", Headers = [":value"] };
+
+        var request = (await EntryOfAsync(Context(http), Origin(200, string.Empty))).GetProperty("request");
+
+        CollectionAssert.AreEqual(new[] { "User-Agent: mine/1", ": value" }, NameValues(request.GetProperty("headers")));
+    }
+
+    [TestMethod]
     public async Task ExecuteAsync_ADataBodyWithHeaders_WritesTheRequestsMethodUrlHeadersQueryAndPostData_Har12Request()
     {
         var http = new HttpRequestOptions
@@ -256,6 +266,7 @@ public sealed class HarTransferHookTests
     [DataRow("http://example.com", "http://example.com")]
     [DataRow("x", "x")]
     [DataRow("", "")]
+    [DataRow("http://@example.com/", "http://REDACTED:REDACTED@example.com/")]
     [DataRow("user:secret@example.com/path", "REDACTED:REDACTED@example.com/path")]
     [DataRow("example.com/?u=http://a@b/", "example.com/?u=http://a@b/")]
     public void Redacted_AUrl_ReplacesOnlyTheUserInfo(string url, string expected) =>

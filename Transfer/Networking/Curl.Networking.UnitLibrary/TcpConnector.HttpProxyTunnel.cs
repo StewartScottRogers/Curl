@@ -106,11 +106,11 @@ public sealed partial class TcpConnector
         var log = new NetworkDiagnosticLog(tunnel.Target.DiagnosticLog);
         var answersChallenge = tunnel.AuthorizationAnswersChallenge;
         var triedSchemes = ProxyAuthSchemeRetry.SchemeSent(proxyAuthorization);
-        ConnectTunnelVerboseLines.ReportNewProxyConnection(tunnel.Target.Events, _proxyTunnelOptions.MatchesSchannelBuild);
+        var resendsOnSameConnection = false;
         while (true)
         {
             log.TunnelRequested(tunnel.Proxy, tunnel.Destination.Host, tunnel.Destination.Port);
-            var (reply, exception) = await RequestTunnelAsync(connection, tunnel, trace, proxyAuthorization, answersChallenge, cancellationToken).ConfigureAwait(false);
+            var (reply, exception) = await RequestTunnelAsync(connection, tunnel, trace, proxyAuthorization, answersChallenge, resendsOnSameConnection, cancellationToken).ConfigureAwait(false);
             if (exception is null && reply.OpensTunnel)
             {
                 var securing = SecureOpenedTunnelAsync(dialed, trace, tunnel, reply.StatusCode, proxyAuthorization, cancellationToken);
@@ -118,12 +118,12 @@ public sealed partial class TcpConnector
             }
 
             var (answer, onThisConnection, failure) = exception is null
-                ? await AnswerProxyChallengeAsync(connection, reply, tunnel, proxyAuthorization, answersChallenge, triedSchemes, cancellationToken).ConfigureAwait(false)
+                ? await AnswerProxyChallengeCarryingReplyAsync(dialed, reply, tunnel, proxyAuthorization, answersChallenge, triedSchemes, cancellationToken).ConfigureAwait(false)
                 : (null, false, null);
             if (failure is not null)
             {
                 await connection.DisposeAsync().ConfigureAwait(false);
-                return (failure, null);
+                return (WithConnectReply(failure, dialed, new ConnectReply(reply.StatusCode, reply.HeaderCount, tunnel.ReplyHeadBytes.Value)), null);
             }
 
             if (!onThisConnection)
@@ -133,7 +133,34 @@ public sealed partial class TcpConnector
 
             proxyAuthorization = answer;
             answersChallenge = true;
+            resendsOnSameConnection = true;
             triedSchemes |= ProxyAuthSchemeRetry.SchemeSent(answer);
+        }
+    }
+
+    /// <summary>
+    /// Answers the proxy's challenge as <see cref="AnswerProxyChallengeAsync" /> does; a cancellation while it
+    /// reads the refusal's body, such as <c>-m</c> passing, carries the reply's status and the open connection, so the
+    /// timeout's failure still reports <c>%{http_connect}</c> and counts the connection in <c>%{num_connects}</c> (STD-475).
+    /// </summary>
+    private async ValueTask<(string? Answer, bool OnThisConnection, ConnectResult? Failure)> AnswerProxyChallengeCarryingReplyAsync(
+        DialedSocket dialed,
+        HttpProxyTunnelReply reply,
+        TunnelRequest tunnel,
+        string? proxyAuthorization,
+        bool answersChallenge,
+        HttpAuthSchemes triedSchemes,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await AnswerProxyChallengeAsync(dialed.Connection, reply, tunnel, proxyAuthorization, answersChallenge, triedSchemes, cancellationToken).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException canceled)
+        {
+            var carried = ConnectResult.Failed(CurlExitCode.OperationTimedOut, canceled.Message);
+            canceled.Data[ConnectResult.TcpConnectedOnCancellationKey] = WithConnectReply(carried, dialed, new ConnectReply(reply.StatusCode, reply.HeaderCount, tunnel.ReplyHeadBytes.Value));
+            throw;
         }
     }
 
@@ -175,6 +202,7 @@ public sealed partial class TcpConnector
         HttpProxyTunnelTrace trace,
         string? proxyAuthorization,
         bool answersChallenge,
+        bool resendsOnSameConnection,
         CancellationToken cancellationToken)
     {
         try
@@ -191,7 +219,7 @@ public sealed partial class TcpConnector
             }
 
             trace.ReportReceiving(events);
-            var reply = await HttpProxyTunnel.ReadReplyAsync(connection, forConnectUdp: false, ignoresHeaderLinesWithoutColon: IgnoresHeaderLinesWithoutColon(tunnel.Target), cancellationToken).ConfigureAwait(false);
+            var reply = await HttpProxyTunnel.ReadReplyAsync(connection, forConnectUdp: false, ignoresHeaderLinesWithoutColon: IgnoresHeaderLinesWithoutColon(tunnel.Target), resendsOnSameConnection, cancellationToken).ConfigureAwait(false);
             var storedHead = ConnectTunnelVerboseLines.UnfoldedHead(reply.Head.Span);
             tunnel.ReplyHeadBytes.Value += storedHead.Length;
             if (reply.StatusCode > 0)

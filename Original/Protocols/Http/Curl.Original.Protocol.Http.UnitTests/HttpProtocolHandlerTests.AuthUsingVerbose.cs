@@ -20,7 +20,7 @@ public sealed partial class HttpProtocolHandlerTests
     {
         List<string> events = await AuthUsingEventsAsync(new HttpRequestOptions(), new NetworkCredential("u", "p"), OkHead + "ok");
 
-        string[] expected = ["* using HTTP/1.x", "* Server auth using Basic with user 'u'", AuthUsingRequestLine];
+        string[] expected = ["* Server auth using Basic with user 'u'", AuthUsingRequestLine];
         WriteExpectedLines("auth using lines", expected, events);
         CollectionAssert.AreEqual(expected, events);
     }
@@ -30,7 +30,7 @@ public sealed partial class HttpProtocolHandlerTests
     {
         List<string> events = await AuthUsingEventsAsync(new HttpRequestOptions { Headers = ["Authorization: x"] }, new NetworkCredential("u", "p"), OkHead + "ok");
 
-        string[] expected = ["* using HTTP/1.x", AuthUsingRequestLine];
+        string[] expected = [AuthUsingRequestLine];
         WriteExpectedLines("auth using lines", expected, events);
         CollectionAssert.AreEqual(expected, events);
     }
@@ -40,7 +40,7 @@ public sealed partial class HttpProtocolHandlerTests
     {
         List<string> events = await AuthUsingEventsAsync(new HttpRequestOptions { BearerToken = "tok", AuthSchemes = HttpAuthSchemes.Bearer }, credential: null, OkHead + "ok");
 
-        string[] expected = ["* using HTTP/1.x", "* Server auth using Bearer with user ''", AuthUsingRequestLine];
+        string[] expected = ["* Server auth using Bearer with user ''", AuthUsingRequestLine];
         WriteExpectedLines("auth using lines", expected, events);
         CollectionAssert.AreEqual(expected, events);
     }
@@ -52,7 +52,7 @@ public sealed partial class HttpProtocolHandlerTests
 
         List<string> events = await AuthUsingEventsAsync(new HttpRequestOptions { AuthSchemes = HttpAuthSchemes.Digest }, new NetworkCredential("u", "p"), Challenge, OkHead + "ok");
 
-        string[] expected = ["* using HTTP/1.x", "* Server auth using Digest with user 'u'", AuthUsingRequestLine, "* Server auth using Digest with user 'u'", AuthUsingRequestLine];
+        string[] expected = ["* Server auth using Digest with user 'u'", AuthUsingRequestLine, "* Server auth using Digest with user 'u'", AuthUsingRequestLine];
         WriteExpectedLines("auth using lines", expected, events);
         CollectionAssert.AreEqual(expected, events);
     }
@@ -67,7 +67,7 @@ public sealed partial class HttpProtocolHandlerTests
 
         List<string> events = await AuthUsingEventsAsync(new HttpRequestOptions { AuthSchemes = HttpAuthSchemes.Ntlm }, new NetworkCredential("u", "p"), tokens, Challenge, OkHead + "ok");
 
-        string[] expected = ["* using HTTP/1.x", "* Server auth using NTLM with user 'u'", AuthUsingRequestLine, "* Server auth using NTLM with user 'u'", AuthUsingRequestLine];
+        string[] expected = ["* Server auth using NTLM with user 'u'", AuthUsingRequestLine, "* Server auth using NTLM with user 'u'", AuthUsingRequestLine];
         WriteExpectedLines("auth using lines", expected, events);
         CollectionAssert.AreEqual(expected, events);
     }
@@ -79,7 +79,7 @@ public sealed partial class HttpProtocolHandlerTests
 
         List<string> events = await AuthUsingEventsOfUrlAsync(options, new NetworkCredential("u", "p"), new ScriptedTokenSource(), "http://example.invalid/", ProxyOkHead + "ok");
 
-        string[] expected = ["* using HTTP/1.x", "* Proxy auth using Basic with user 'pu'", "* Server auth using Basic with user 'u'", "> GET http://example.invalid/ HTTP/1.1"];
+        string[] expected = ["* Proxy auth using Basic with user 'pu'", "* Server auth using Basic with user 'u'", "> GET http://example.invalid/ HTTP/1.1"];
         WriteExpectedLines("auth using lines", expected, events);
         CollectionAssert.AreEqual(expected, events);
     }

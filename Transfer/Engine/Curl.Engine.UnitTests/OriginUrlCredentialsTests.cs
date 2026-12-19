@@ -56,4 +56,14 @@ public sealed class OriginUrlCredentialsTests
         Diagnostics.Assert("stripped", "(null)", actual ?? "(null)");
         Assert.IsNull(actual);
     }
+
+    [TestMethod]
+    [DataRow(null, null, DisplayName = "none")]
+    [DataRow("http://u:p@h/x", "http://h/x", DisplayName = "credentials go")]
+    [DataRow("http://h/x?a=b", "http://h/x?a=b", DisplayName = "no credentials: as it was")]
+    [DataRow("ninja://u@h/", "ninja://u@h/", DisplayName = "a URL the URL API rejects: as it was")]
+    [DataRow("mailto:x@y", "mailto:x@y", DisplayName = "no authority: as it was")]
+    [DataRow("foo:bar@127.0.0.1:1/echo", "foo:bar@127.0.0.1:1/echo", DisplayName = "no authority, user information look-alike: as it was")]
+    public void WithoutCredentialsOf_Url_StripsOnlyAnAuthoritysCredentials(string? url, string? expected) =>
+        Assert.AreEqual(expected, OriginUrlCredentials.WithoutCredentialsOf(url));
 }

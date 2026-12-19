@@ -44,7 +44,7 @@ client relies on) that binds a client is a row; statements that bind only a serv
 | Stomp:STOMP12-Subscribe-2 | MUST | SUBSCRIBE carries an `id` unique on the connection. | StompSubscribeCases.Subscribe_MessagesWithAndWithoutContentLength_AreWrittenUntilTheServerCloses |
 | Stomp:STOMP12-Subscribe-3 | MAY | SUBSCRIBE's `ack` is `auto`, `client` or `client-individual`, `auto` when absent. | StompSubscribeCases.Subscribe_MessagesWithAndWithoutContentLength_AreWrittenUntilTheServerCloses |
 | Stomp:STOMP12-Unsubscribe-1 | REQUIRED | UNSUBSCRIBE carries the subscription's `id`. | n/a: curl reads until the server closes and never unsubscribes |
-| Stomp:STOMP12-Ack-1 | MUST | Under `client` or `client-individual` the client ACKs or NACKs each MESSAGE by its `ack` header. | n/a: curl subscribes with `ack:auto`, so it never acknowledges |
+| Stomp:STOMP12-Ack-1 | MUST | Under `client` or `client-individual` the client ACKs or NACKs each MESSAGE by its `ack` header. | StompSubscribeCases.Subscribe_MessageWithAckHeader_IsAcknowledgedAfterItsBodyIsWritten |
 | Stomp:STOMP12-Transaction-1 | REQUIRED | BEGIN, COMMIT and ABORT carry `transaction`. | n/a: curl starts no transaction |
 | Stomp:STOMP12-Message-1 | MUST | A MESSAGE carries `destination`, `message-id` and `subscription`; the client delivers its body. | StompSubscribeCases.Subscribe_MessagesWithAndWithoutContentLength_AreWrittenUntilTheServerCloses |
 | Stomp:STOMP12-Disconnect-1 | SHOULD | For a graceful close the client sends DISCONNECT with `receipt` and waits for the RECEIPT before closing. | StompConnectCases.Publish_NoCredentials_SendsConnectSendAndDisconnectAndEndsOnTheReceipt |

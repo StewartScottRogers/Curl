@@ -61,6 +61,31 @@ public sealed class RemoteHeaderNameStreamTests
         Assert.AreEqual("x.txt", output.Path);
         Assert.AreEqual(connectHead + finalHead, Encoding.ASCII.GetString(passedOn.ToArray()));
     }
+
+    [TestMethod]
+    public async Task WriteAsync_ContentDispositionNameThatNamesNoPath_KeepsTheUrlName()
+    {
+        DeferredOutputFileStream output = new(files, "u.txt", FileWriteMode.Truncate);
+        RemoteHeaderNameStream stream = new(output, passedOn, _ => null);
+
+        await stream.WriteAsync(Encoding.ASCII.GetBytes("HTTP/1.1 200 OK\r\n" + Disposition + "\r\n"));
+
+        Assert.AreEqual("u.txt", output.Path);
+        Assert.IsFalse(output.IsOpen);
+        Assert.IsFalse(output.NamedByContentDisposition);
+    }
+
+    [TestMethod]
+    public async Task WriteAsync_LocationNameThatNamesNoPath_KeepsTheUrlName()
+    {
+        DeferredOutputFileStream output = new(files, "u.txt", FileWriteMode.Truncate);
+        RemoteHeaderNameStream stream = new(output, null, _ => null);
+
+        await stream.WriteAsync(Encoding.ASCII.GetBytes("HTTP/1.1 302 Found\r\nLocation: /dir/moved.bin\r\n\r\n"));
+
+        Assert.AreEqual("u.txt", output.Path);
+    }
+
     [TestMethod]
     public async Task WriteAsync_SecondName_IsIgnored()
     {

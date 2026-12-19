@@ -308,6 +308,48 @@ public sealed class SignalRProtocolHandlerTests
         Assert.AreEqual("Recv failure: Connection was reset", result.ErrorMessage);
     }
 
+    // EXT-224 (BL-6905): a call the hub received and then failed still sent its body.
+    [TestMethod]
+    [DataRow("{\"type\":3,\"invocationId\":\"1\",\"error\":\"Method does not exist.\"}", 15)]
+    [DataRow("{\"type\":7,\"error\":\"bye\"}", 15)]
+    [DataRow("[1]", 15)]
+    public async Task ExecuteAsync_HubFailsAfterTheCallWasSent_ReportsTheBodyBytesAsUploadSize(string record, long expectedUploadSize)
+    {
+        TransferResult result = await Run(Connector(Hub("{}", record)), "signalr://example.com/hub", new MemoryStream(), "{\"target\":\"Go\"}");
+
+        Assert.AreNotEqual(CurlExitCode.Ok, result.ExitCode);
+        Assert.AreEqual(expectedUploadSize, result.Report!.UploadSize);
+    }
+
+    [TestMethod]
+    public async Task ExecuteAsync_HubRefusesTheHandshake_ReportsNoUploadBecauseTheCallWasNeverSent()
+    {
+        TransferResult result = await Run(Connector(Hub("{\"error\":\"Unsupported protocol\"}")), "signalr://example.com/hub", new MemoryStream(), "{\"target\":\"Go\"}");
+
+        Assert.AreEqual(CurlExitCode.HttpReturnedError, result.ExitCode);
+        Assert.AreEqual(0L, result.Report!.UploadSize);
+    }
+
+    [TestMethod]
+    public async Task ExecuteAsync_WebSocketClosesBeforeTheHandshakeAnswer_ReportsNoUpload()
+    {
+        ScriptedConnection webSocket = new([.. Encoding.Latin1.GetBytes(Upgraded), .. Frame(0x88, "\u0003è")]);
+
+        TransferResult result = await Run(Connector(webSocket), "signalr://example.com/hub", new MemoryStream(), "{\"target\":\"Go\"}");
+
+        Assert.AreEqual(CurlExitCode.WeirdServerReply, result.ExitCode);
+        Assert.AreEqual(0L, result.Report!.UploadSize);
+    }
+
+    [TestMethod]
+    public async Task ExecuteAsync_TheConnectionIsResetBeforeAnythingIsSent_ReportsNoUpload()
+    {
+        TransferResult result = await Run(new ScriptedConnector(ConnectResult.Connected(new ResettingConnection())), "signalr://example.com/chat", new MemoryStream(), "{\"target\":\"Go\"}");
+
+        Assert.AreEqual(CurlExitCode.RecvError, result.ExitCode);
+        Assert.AreEqual(0L, result.Report!.UploadSize);
+    }
+
     private sealed class ResettingConnection : IConnection
     {
         public bool IsSecure => false;

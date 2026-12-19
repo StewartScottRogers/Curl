@@ -208,6 +208,7 @@ public sealed class SmtpProtocolHandler : IProtocolHandler
 
         long connectEnded = context.TimeProvider.GetTimestamp();
         context.Progress.ReportTransferStarted();
+        context.Progress.ReportControlPhaseBegan();
         await using (connection.ConfigureAwait(false))
         {
             var channel = new SmtpControlChannel(
@@ -223,7 +224,7 @@ public sealed class SmtpProtocolHandler : IProtocolHandler
             (TransferResult result, long? connectPhaseEnded, long? upgradeHandshakeEnded) = SmtpSaslAuthentication.AreLoginOptionsValid(context.Mail?.LoginOptions ?? url.Options)
                 && SmtpEhloDomain.Read(url, localHostName) is { } domain
                 ? await RunSessionAsync(channel, context, connectPhase, domain, implicitTls, connectEvents.Opened, KeptConnectionOf(connected, loginKey, context)).ConfigureAwait(false)
-                : (TransferResult.Failure(CurlExitCode.UrlMalformat, SmtpSessionMessages.MalformedUrl), null, null);
+                : (TransferResult.Failure(CurlExitCode.UrlMalformat, SmtpSessionMessages.MalformedUrl) with { IsErrorMessageEchoed = true }, null, null);
             ReportConnectionEnd(context.Events, result, channel, target, connected.ConnectionNumber);
             return StampTimings(WithColonReplyLines(result, channel), context, started, connected, connectEnded, connectPhaseEnded, upgradeHandshakeEnded);
         }
@@ -353,8 +354,8 @@ public sealed class SmtpProtocolHandler : IProtocolHandler
             catch (OperationCanceledException cancelled)
             {
                 // -m passing during a wait ends the transfer with exit 28; the engine takes this report off the
-                // exception so %{response_code} keeps the last reply's code, as curl does (STD-469).
-                cancelled.Data[CancelledReportDataKey] = new TransferReport { ResponseCode = channel.LastReplyCode };
+                // exception so %{response_code} is 000, or 354 once DATA was accepted, as curl 8.24.0 reports it (STD-514).
+                cancelled.Data[CancelledReportDataKey] = new TransferReport { ResponseCode = channel.ReplyCodeKeptByTimeout };
                 throw;
             }
 

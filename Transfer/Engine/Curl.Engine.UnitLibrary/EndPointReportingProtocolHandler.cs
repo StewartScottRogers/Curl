@@ -134,7 +134,7 @@ internal sealed class EndPointReportingProtocolHandler(IProtocolHandler handler,
             return report with { Timings = UnphasedTimingsOf(started, completed), UploadSize = uploadSize };
         }
 
-        TransferTimings timings = PhaseTimingsOf(context, started, result.IsSuccess, completed);
+        TransferTimings timings = PhaseTimingsOf(context, started, result.IsSuccess, completed, report.TlsUpgradeCompletedAt);
         return report with { Timings = timings, UploadSize = uploadSize, LocalEndPoint = report.LocalEndPoint ?? recorder.DatagramLocalEndPoint };
     }
 
@@ -142,10 +142,17 @@ internal sealed class EndPointReportingProtocolHandler(IProtocolHandler handler,
     private TransferTimings UnphasedTimingsOf(long started, long completed) =>
         new(started, recorder.FirstConnectTimings ?? recorder.FailedHandshakeTimings, null, null, null, completed);
 
-    // curl's own schemes report posttransfer equal to pretransfer (measured, BL-6101) and stamp starttransfer at the end of a success (BL-515); dict, ws and wss are ready once the first connection is set up (measured, BL-6101), the others at the end (BL-515). An extension's are ready once the first connection is set up and receive their first byte at the first body write, the end standing in for either that did not happen on a success, and for the setup on any (ADR-1478).
-    private TransferTimings PhaseTimingsOf(ITransferContext context, long started, bool succeeded, long completed)
+    // The connect timings with the handshake end a handler that upgrades its own connection in-stream (NATS, XMPP STARTTLS) reported, which is %{time_appconnect} unless the connector secured the connection itself (EXT-227).
+    private ConnectTimings ConnectTimingsWithUpgradeOf(long started, long completed, long? tlsUpgradeCompletedAt)
     {
-        ConnectTimings connect = ConnectTimingsOf(started, completed)!;
+        ConnectTimings opened = ConnectTimingsOf(started, completed)!;
+        return opened with { TlsHandshakeCompleted = opened.TlsHandshakeCompleted ?? tlsUpgradeCompletedAt };
+    }
+
+    // curl's own schemes report posttransfer equal to pretransfer (measured, BL-6101) and stamp starttransfer at the end of a success (BL-515); dict, ws and wss are ready once the first connection is set up (measured, BL-6101), the others at the end (BL-515). An extension's are ready once the first connection is set up and receive their first byte at the first body write, the end standing in for either that did not happen on a success, and for the setup on any (ADR-1478).
+    private TransferTimings PhaseTimingsOf(ITransferContext context, long started, bool succeeded, long completed, long? tlsUpgradeCompletedAt)
+    {
+        ConnectTimings connect = ConnectTimingsWithUpgradeOf(started, completed, tlsUpgradeCompletedAt);
         long? atEnd = succeeded ? completed : null;
         long ready = Math.Clamp(connect.TlsHandshakeCompleted ?? connect.Connected ?? completed, started, completed);
         if (!IsExtendedScheme(context.Url))

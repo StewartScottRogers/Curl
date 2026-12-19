@@ -33,7 +33,6 @@ public sealed class WsProtocolHandlerEventTests
 
     private static readonly string[] UpgradeLines =
     [
-        "* using HTTP/1.x",
         "> " + Request,
         "* Request completely sent off",
         "< HTTP/1.1 101 Switching Protocols\r\n",
@@ -48,7 +47,7 @@ public sealed class WsProtocolHandlerEventTests
     public TestContext TestContext { get; set; } = null!;
 
     [TestMethod]
-    public async Task ExecuteAsync_FramesWithTheHead_ReportsThemAsOneReadThenTheEmptyRead()
+    public async Task ExecuteAsync_FramesWithTheHead_ReportsThemAsOneReadAndNoEmptyRead()
     {
         var diagnostics = TestDiagnostics.For(TestContext);
         byte[] scripted = Bytes(Head101 + HelloAndClose);
@@ -57,7 +56,7 @@ public sealed class WsProtocolHandlerEventTests
 
         RecordingTransferEvents events = await RunAsync(new ScriptedConnection(scripted));
 
-        string[] expected = [.. UpgradeLines, "{ 11", "{ 0", "* shutting down connection #0"];
+        string[] expected = [.. UpgradeLines, "{ 11", "* shutting down connection #0"];
         diagnostics.Act("events", Show(events.Transcript));
         diagnostics.Assert("events", Show(expected), Show(events.Transcript));
         CollectionAssert.AreEqual(expected, events.Transcript);
@@ -116,7 +115,7 @@ public sealed class WsProtocolHandlerEventTests
 
         RecordingTransferEvents events = await RunAsync(new ScriptedConnection(head, text, close), connectionNumber: 2);
 
-        string[] expected = [.. UpgradeLines, "{ 7", "{ 4", "{ 0", "* shutting down connection #2"];
+        string[] expected = [.. UpgradeLines, "{ 7", "{ 4", "* shutting down connection #2"];
         diagnostics.Act("events", Show(events.Transcript));
         diagnostics.Assert("events", Show(expected), Show(events.Transcript));
         CollectionAssert.AreEqual(expected, events.Transcript);
@@ -150,7 +149,7 @@ public sealed class WsProtocolHandlerEventTests
 
         string[] expected =
         [
-            .. UpgradeLines[..3],
+            .. UpgradeLines[..2],
             "< HTTP/1.1 404 Not Found\r\n",
             "< Content-Length: 0\r\n",
             "* Refused WebSocket upgrade: 404",
@@ -172,7 +171,7 @@ public sealed class WsProtocolHandlerEventTests
 
         RecordingTransferEvents events = await RunAsync(new ScriptedConnection(), connectionNumber: 1);
 
-        string[] expected = [.. UpgradeLines[..3], "* Empty reply from server", "* closing connection #1"];
+        string[] expected = [.. UpgradeLines[..2], "* Empty reply from server", "* closing connection #1"];
         diagnostics.Act("events", Show(events.Transcript));
         diagnostics.Assert("events", Show(expected), Show(events.Transcript));
         CollectionAssert.AreEqual(expected, events.Transcript);

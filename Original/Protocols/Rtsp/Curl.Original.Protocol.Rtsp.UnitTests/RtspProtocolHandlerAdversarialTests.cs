@@ -71,6 +71,7 @@ public sealed class RtspProtocolHandlerAdversarialTests
 
         Diagnostics.ActResult(result);
         Diagnostics.AssertExitCode(CurlExitCode.RtspCseqError, result);
+        Assert.AreEqual(CurlExitCode.RtspCseqError, result.ExitCode);
         Assert.AreEqual("The CSeq of this request 1 did not match the response 9223372036854775807", result.ErrorMessage);
     }
 

@@ -43,4 +43,16 @@ public sealed class RedirectDiagnosticLogTests
             new[] { (DiagnosticLogLevel.Info, DiagnosticLogComponents.Redirect, "following 302 to https://h/k9?access_token=REDACTED&a=1, method kept") },
             log.Lines);
     }
+
+    [TestMethod]
+    public void Followed_TargetWithKeyCodeAndSeparatorVariants_LogsEveryCredentialValueRedacted()
+    {
+        RecordingDiagnosticLog log = new(DiagnosticLogLevel.Info);
+
+        new RedirectDiagnosticLog(log).Followed(302, "/k9?key=KEYSECRET&code=CODESECRET&access_token=ATSECRET&Access-Token=D", false, false);
+
+        CollectionAssert.AreEqual(
+            new[] { (DiagnosticLogLevel.Info, DiagnosticLogComponents.Redirect, "following 302 to /k9?key=REDACTED&code=REDACTED&access_token=REDACTED&Access-Token=REDACTED, method kept") },
+            log.Lines);
+    }
 }

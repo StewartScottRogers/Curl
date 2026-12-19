@@ -86,63 +86,38 @@ public sealed class CurlCommandRunnerRemoteNameExtractionFailureTests
     }
 
     [TestMethod]
-    public async Task RunAsync_RemoteHeaderNameThatIsBlank_PrintsTheExtractionLineAndExits3()
+    [DataRow("\" \"")]
+    [DataRow("\"  \"")]
+    public async Task RunAsync_RemoteHeaderNameOfOnlyBlanksOnWindows_KeepsTheUrlNameAndExits0(string filenameValue)
     {
-        string response = "HTTP/1.1 200 OK\r\nContent-Disposition: attachment; filename=\" \"\r\nContent-Length: 5\r\n\r\nhello";
-        ScriptedConnector server = new([Encoding.Latin1.GetBytes(response)]);
-        HttpProtocolHandler scripted = new(server, new BasicAndBearerAuthenticator(CredentialEncoding.CommandLineText));
-        CurlCommandRunner runner = new(
-            _ => new TransferDispatch(new ProtocolDispatcher([scripted])),
-            fileSystem,
-            fileSystem,
-            standardOutput,
-            standardError,
-            new MemoryStream(),
-            false,
-            outputPaths: fileSystem);
+        int exitCode = await RunBlankHeaderNameAsync(filenameValue, runsOnWindows: true);
 
-        int exitCode = await runner.RunAsync(["-OJ", "http://127.0.0.1:18239/u.txt"]);
-
-        Assert.AreEqual(
-            ExtractionLine + NewLine + "curl: (3) URL using bad/illegal format or missing URL" + NewLine,
-            StandardErrorText);
-        Assert.AreEqual(3, exitCode);
-        Assert.IsEmpty(fileSystem.Written);
-    }
-
-    [TestMethod]
-    public async Task RunAsync_ParallelTransfersOneWithABlankRemoteHeaderName_RefusesOnlyThatTransfer()
-    {
-        HostKeyedConnector server = new(new Dictionary<string, byte[]>
-        {
-            ["blank.test"] = Encoding.Latin1.GetBytes("HTTP/1.1 200 OK\r\nContent-Disposition: attachment; filename=\" \"\r\nContent-Length: 5\r\n\r\nhello"),
-            ["good.test"] = Encoding.Latin1.GetBytes("HTTP/1.1 200 OK\r\nContent-Disposition: attachment; filename=\"kept.txt\"\r\nContent-Length: 5\r\n\r\nworld"),
-        });
-
-        int exitCode = await RunScriptedAsync(server, ["-Z", "-J", "-O", "http://good.test/v.txt", "-J", "-O", "http://blank.test/u.txt"]);
-
-        Assert.AreEqual(3, exitCode);
-        Assert.IsTrue(fileSystem.Written.ContainsKey("kept.txt"));
+        Assert.AreEqual(0, exitCode);
+        Assert.AreEqual(string.Empty, StandardErrorText);
         Assert.HasCount(1, fileSystem.Written);
-        Assert.Contains(ExtractionLine, StandardErrorText);
+        Assert.AreEqual("hello", Encoding.ASCII.GetString(fileSystem.Written["u.txt"].ToArray()));
     }
 
     [TestMethod]
-    public async Task RunAsync_BlankRemoteHeaderNameUnderRetryAllErrors_IsNotRetried()
+    [DataRow("\" \"", " ")]
+    [DataRow("\"  \"", "  ")]
+    public async Task RunAsync_RemoteHeaderNameOfOnlyBlanksOffWindows_SavesTheBodyUnderTheBlankName(string filenameValue, string expectedName)
     {
-        HostKeyedConnector server = new(new Dictionary<string, byte[]>
-        {
-            ["blank.test"] = Encoding.Latin1.GetBytes("HTTP/1.1 200 OK\r\nContent-Disposition: attachment; filename=\" \"\r\nContent-Length: 5\r\n\r\nhello"),
-        });
+        int exitCode = await RunBlankHeaderNameAsync(filenameValue, runsOnWindows: false);
 
-        int exitCode = await RunScriptedAsync(server, ["--retry", "2", "--retry-all-errors", "-J", "-O", "http://blank.test/u.txt"]);
-
-        Assert.AreEqual(3, exitCode);
-        Assert.DoesNotContain("retry", StandardErrorText, StringComparison.OrdinalIgnoreCase);
-        Assert.AreEqual(1, server.Connects);
+        Assert.AreEqual(0, exitCode);
+        Assert.AreEqual(string.Empty, StandardErrorText);
+        Assert.HasCount(1, fileSystem.Written);
+        Assert.AreEqual("hello", Encoding.ASCII.GetString(fileSystem.Written[expectedName].ToArray()));
     }
 
-    private async Task<int> RunScriptedAsync(IConnector server, IReadOnlyList<string> arguments)
+    private async Task<int> RunBlankHeaderNameAsync(string filenameValue, bool runsOnWindows)
+    {
+        string response = "HTTP/1.1 200 OK\r\nContent-Disposition: attachment; filename=" + filenameValue + "\r\nContent-Length: 5\r\n\r\nhello";
+
+        return await RunScriptedAsync(new ScriptedConnector([Encoding.Latin1.GetBytes(response)]), ["-OJ", "http://127.0.0.1:18239/u.txt"], runsOnWindows);
+    }
+    private async Task<int> RunScriptedAsync(IConnector server, IReadOnlyList<string> arguments, bool runsOnWindows)
     {
         HttpProtocolHandler scripted = new(server, new BasicAndBearerAuthenticator(CredentialEncoding.CommandLineText));
         CurlCommandRunner runner = new(
@@ -152,23 +127,10 @@ public sealed class CurlCommandRunnerRemoteNameExtractionFailureTests
             standardOutput,
             standardError,
             new MemoryStream(),
-            false,
+            runsOnWindows,
             outputPaths: fileSystem);
 
         return await runner.RunAsync(arguments);
-    }
-
-    private sealed class HostKeyedConnector(Dictionary<string, byte[]> responses) : IConnector
-    {
-        private int connects;
-
-        public int Connects => Volatile.Read(ref connects);
-
-        public ValueTask<ConnectResult> ConnectAsync(ConnectTarget target, CancellationToken cancellationToken)
-        {
-            _ = Interlocked.Increment(ref connects);
-            return new ScriptedConnector([responses[target.Host]]).ConnectAsync(target, cancellationToken);
-        }
     }
 
     private async Task<int> RunAsync(IReadOnlyList<string> arguments)

@@ -50,9 +50,9 @@ public sealed partial class SslStreamTlsProviderTests
         var result = await HandshakeWithServerCertificateAsync(
             new SslStreamTlsProvider(RevocationListOptions(root, ListFrom(root, leaf)), OpenSslBuild), leaf);
 
-        Diagnostics.Assert("error message", "SSL certificate OpenSSL verify result: certificate revoked (23)", result.Result.ErrorMessage);
+        Diagnostics.Assert("error message", "SSL certificate problem: certificate revoked", result.Result.ErrorMessage);
         Assert.AreEqual(CurlExitCode.PeerFailedVerification, result.Result.ExitCode);
-        Assert.AreEqual("SSL certificate OpenSSL verify result: certificate revoked (23)", result.Result.ErrorMessage);
+        Assert.AreEqual("SSL certificate problem: certificate revoked", result.Result.ErrorMessage);
         Assert.IsTrue(result.PlaintextDisposed);
     }
 
@@ -66,9 +66,9 @@ public sealed partial class SslStreamTlsProviderTests
         var result = await HandshakeWithServerCertificateAsync(
             new SslStreamTlsProvider(RevocationListOptions(root, ListFrom(other)), OpenSslBuild), leaf);
 
-        Diagnostics.Assert("error message", "SSL certificate OpenSSL verify result: unable to get certificate CRL (3)", result.Result.ErrorMessage);
+        Diagnostics.Assert("error message", "SSL certificate problem: unable to get certificate CRL", result.Result.ErrorMessage);
         Assert.AreEqual(CurlExitCode.PeerFailedVerification, result.Result.ExitCode);
-        Assert.AreEqual("SSL certificate OpenSSL verify result: unable to get certificate CRL (3)", result.Result.ErrorMessage);
+        Assert.AreEqual("SSL certificate problem: unable to get certificate CRL", result.Result.ErrorMessage);
     }
 
     [TestMethod]

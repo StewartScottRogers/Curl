@@ -237,6 +237,16 @@ public sealed class ImapProtocolHandlerAppendTests
         Assert.AreEqual(21L, run.Result.Report?.RequestSize);
     }
 
+    [TestMethod]
+    public async Task ExecuteAsync_Upload_MeasuresTheSpeedOnlyWhileTheMessageIsSent()
+    {
+        // STD-485: curl applies --speed-limit to the data transfer, not to the wait for the APPEND's completion.
+        AppendRun run = await RunAsync(Context(Host + "INBOX"), Opening + Continuation + Appended + LogoutReply);
+
+        Diagnostics.Act("phases", string.Join(", ", run.Progress.Phases));
+        CollectionAssert.AreEqual(new[] { "control", "data", "control" }, run.Progress.Phases);
+    }
+
     private static TransferContext Context(
         string url, string[]? flags = null, Stream? upload = null, bool withMail = true, string? customCommand = null, bool isForm = false) =>
         new()

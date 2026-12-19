@@ -45,7 +45,7 @@ public sealed class FilenameEffectiveOnUnsupportedSchemeTests
         int exitCode = await RunAsync("-s", "-o", "x.out", "-w", "[%{filename_effective}]", "http://127.0.0.1:99999/");
 
         Assert.AreEqual(3, exitCode);
-        Assert.AreEqual("[]", StandardOutputText);
+        Assert.AreEqual("[x.out]", StandardOutputText);
     }
 
     [TestMethod]

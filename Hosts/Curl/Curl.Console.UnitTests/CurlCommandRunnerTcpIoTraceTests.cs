@@ -48,7 +48,6 @@ public sealed class CurlCommandRunnerTcpIoTraceTests
         [
             "* Established connection to 127.0.0.1 (127.0.0.1 port 47195) from 127.0.0.1 port 50000 ",
             "* [TCP] query ALPN",
-            "* using HTTP/1.x",
             "* [TCP] send(len=79) -> 0, 79",
             "> GET / HTTP/1.1",
             "> Host: 127.0.0.1:47195",
@@ -79,7 +78,6 @@ public sealed class CurlCommandRunnerTcpIoTraceTests
         [
             "* Established connection to 127.0.0.1 (127.0.0.1 port 47195) from 127.0.0.1 port 50000 ",
             "* [TCP] query ALPN",
-            "* using HTTP/1.x",
             "* [TCP] send(len=131) -> 0, 131",
             "> GET http://example.invalid/ HTTP/1.1",
             "> Host: example.invalid",
@@ -110,8 +108,8 @@ public sealed class CurlCommandRunnerTcpIoTraceTests
         List<string> lines = StandardErrorLines();
         int established = lines.FindIndex(line => line.StartsWith("* Established connection", StringComparison.Ordinal));
         Diagnostics.Assert("established connection line index", true, established >= 1);
-        string[] expectedLines = ["* [TCP] send(len=44) -> 0, 44", lines[established], "* [TCP] query ALPN", "* using HTTP/1.x", "* [TCP] send(len=79) -> 0, 79"];
-        string[] actualLines = lines.Skip(established - 1).Take(5).ToArray();
+        string[] expectedLines = ["* [TCP] send(len=44) -> 0, 44", lines[established], "* [TCP] query ALPN", "* [TCP] send(len=79) -> 0, 79"];
+        string[] actualLines = lines.Skip(established - 1).Take(4).ToArray();
         Diagnostics.Diff("trace lines around the established connection", string.Join('\n', expectedLines), string.Join('\n', actualLines));
         CollectionAssert.AreEqual(expectedLines, actualLines);
     }

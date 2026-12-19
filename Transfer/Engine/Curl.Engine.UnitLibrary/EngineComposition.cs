@@ -201,7 +201,7 @@ internal static partial class EngineComposition
             new LazyProtocolHandler(["scp", "sftp"], () => new SshProtocolHandler(
                 recordingConnector,
                 new PhysicalFileSystem(),
-                SshAlgorithmPreferencesFor(OperatingSystem.IsWindows()),
+                SshAlgorithmPreferencesFor(),
                 CredentialEncoding.CommandLineText) { TracesStateMachine = tracesSsh }),
             http,
             new LazyProtocolHandler(["ftp", "ftps"], () => new RoutingFtpProtocolHandler(

@@ -98,7 +98,9 @@ public sealed class FitnessStd432Tests
         TransferResult result = await handler.ExecuteAsync(new TransferContext { Url = TelnetUrl, Output = new MemoryStream(), Upload = new MemoryStream(Upload) });
 
         Assert.AreEqual(30, result.Report!.DownloadSize);
-        Assert.AreEqual(10, result.Report.RequestSize);
+        // 10 upload bytes plus the 30 bytes of replies curl 8.24.0 sends (WONT TTYPE, DO ECHO, WILL NAWS,
+        // its 9-byte window size, then WILL/DO BINARY and SGA), STD-506.
+        Assert.AreEqual(40, result.Report.RequestSize);
     }
 
     private static async Task<TransferResult> RunAsync(bool runsOnWindows)

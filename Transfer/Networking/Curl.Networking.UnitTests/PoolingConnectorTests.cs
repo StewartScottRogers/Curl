@@ -729,6 +729,33 @@ public sealed class PoolingConnectorTests
     }
 
     [TestMethod]
+    [DataRow("rtsp")]
+    [DataRow("rtsps")]
+    public async Task ConnectAsync_WhenAnIdleRtspConnectionHasItsPeerClosed_StillReusesIt(string scheme)
+    {
+        // curl 8.24.0 -sv rtsp://127.0.0.1:P/x rtsp://127.0.0.1:P/y against a server that closes after
+        // each reply (BL-6916, STD-509): 'Reusing existing rtsp: connection', the request is written to
+        // the closed connection and fails with 'Empty reply from server'. The same exchange over HTTP
+        // reports 'Connection 0 seems to be dead, terminating'.
+        await using var pool = CreatePool();
+        var events = new RecordingTransferEvents();
+        await ReturnToPoolAsync(pool, Target(scheme: scheme));
+        _inner.Opened[0].HasPeerClosed = true;
+        _inner.Opened[0].HasInputPending = true;
+
+        var reused = await pool.ConnectAsync(Target(scheme: scheme) with { Events = events }, CancellationToken.None);
+
+        Diagnostics.Arrange("pooled", $"{scheme}, peer closed");
+        Diagnostics.Act("reused", reused.IsReused);
+        Diagnostics.Assert("reused", true, reused.IsReused);
+
+        Assert.IsTrue(reused.IsReused);
+        Assert.IsFalse(_inner.Opened[0].IsDisposed);
+        Assert.IsEmpty(events.Info);
+        Assert.HasCount(1, _inner.Opened);
+    }
+
+    [TestMethod]
     public async Task ConnectAsync_WhenAConnectionIdleASecondIsStillOpen_ReusesIt()
     {
         await using var pool = CreatePool();

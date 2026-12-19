@@ -245,6 +245,19 @@ public sealed class CertificateCheckHooksTests
     }
 
     [TestMethod]
+    public async Task TlsProviderOver_WithEventsAndAnUpgradeReportingNoCertificate_StillChecksItAsAHandshake()
+    {
+        TrackedConnection connection = new();
+        ExampleHook dane = new(Dane, "refused");
+
+        ConnectResult result = await HooksOf(dane).TlsProviderOver(new FixedTlsProvider(ConnectResult.Connected(connection))).AuthenticateAsClientAsync(new TrackedConnection(), "mail.example.com", NoTransferEvents.Instance, CancellationToken.None);
+
+        Assert.AreEqual(CurlExitCode.PeerFailedVerification, result.ExitCode);
+        Assert.IsTrue(connection.IsDisposed);
+        Assert.IsEmpty(dane.GivenChain!);
+    }
+
+    [TestMethod]
     public async Task TlsProviderOver_WithApplicationProtocols_OffersThemThroughCurlsProviderAndChecksTheUpgrade()
     {
         string[] h2ThenHttp11 = ["h2", "http/1.1"];

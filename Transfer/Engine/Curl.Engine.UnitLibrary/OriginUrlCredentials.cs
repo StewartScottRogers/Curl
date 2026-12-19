@@ -1,5 +1,6 @@
 using Curl.Api.Codes;
 using Curl.Api.EngineContracts.Url;
+using Curl.Protocol.Abstractions;
 
 namespace Curl.Engine;
 
@@ -36,4 +37,20 @@ public static class OriginUrlCredentials
         _ = handle.Get(CurlUrlPart.Url, CurlUrlFlags.None, out string? stripped);
         return stripped;
     }
+
+    /// <summary>
+    /// The URL libcurl hands out as <c>CURLINFO_EFFECTIVE_URL</c> or <c>CURLINFO_REDIRECT_URL</c>: without the user name and
+    /// password of a URL that has some, and exactly as it was otherwise. A value with no <c>//</c> after its scheme
+    /// (<c>mailto:x@y</c>, <c>foo:bar@host:1/p</c>) names no authority, so its <c>@</c> is not user information and it
+    /// is kept as is (curl 8.24.0, measured 2026-12-18, STD-490).
+    /// </summary>
+    /// <param name="url">The URL, or <see langword="null" /> for none.</param>
+    /// <returns>The URL without credentials; <see langword="null" /> for none.</returns>
+    public static string? WithoutCredentialsOf(string? url) =>
+        url is not null && HasCredentials(url) ? Strip(url) ?? url : url;
+
+    private static bool HasCredentials(string url) =>
+        url.Contains("://", StringComparison.Ordinal)
+        && CurlUrl.TryParse(url, pathAsIs: false, out CurlUrl? parsed)
+        && (parsed.User is not null || parsed.Password is not null);
 }

@@ -461,6 +461,72 @@ public sealed class LowSpeedWatchdogTests
         Assert.AreEqual("size 1000000", recorded.Last);
     }
 
+    [TestMethod]
+    public void PauseForControlPhase_NothingMovesForLongerThanTheSpeedTime_IsNeverTooSlow()
+    {
+        using LowSpeedWatchdog watchdog = new(100, TimeSpan.FromSeconds(2), clock);
+        watchdog.PauseForControlPhase();
+
+        TickSeconds(30);
+
+        Assert.IsFalse(watchdog.IsTooSlow);
+        Assert.IsFalse(watchdog.Token.IsCancellationRequested);
+    }
+
+    [TestMethod]
+    public void ResumeForDataPhase_AfterALongPause_StartsTheSlowSpellAtTheResume()
+    {
+        using LowSpeedWatchdog watchdog = new(100, TimeSpan.FromSeconds(2), clock);
+        watchdog.PauseForControlPhase();
+        TickSeconds(30);
+
+        watchdog.ResumeForDataPhase();
+        TickSeconds(1);
+        Assert.IsFalse(watchdog.IsTooSlow);
+        TickSeconds(1);
+
+        Assert.IsTrue(watchdog.IsTooSlow);
+        Assert.IsTrue(watchdog.Token.IsCancellationRequested);
+    }
+
+    [TestMethod]
+    public void ResumeForDataPhase_WithoutAPause_LeavesTheSlowSpellAlone()
+    {
+        using LowSpeedWatchdog watchdog = new(100, TimeSpan.FromSeconds(2), clock);
+        TickSeconds(1);
+
+        watchdog.ResumeForDataPhase();
+        TickSeconds(1);
+
+        Assert.IsTrue(watchdog.IsTooSlow);
+    }
+
+    [TestMethod]
+    public void WatchProgress_PhaseReports_PauseAndResumeTheWatchdogAndPassThemOn()
+    {
+        using LowSpeedWatchdog watchdog = new(100, TimeSpan.FromSeconds(2), clock);
+        RecordingProgress recorded = new();
+        ITransferProgress progress = watchdog.WatchProgress(recorded);
+
+        progress.ReportControlPhaseBegan();
+        Assert.AreEqual("control", recorded.Last);
+        TickSeconds(10);
+        Assert.IsFalse(watchdog.IsTooSlow);
+
+        progress.ReportDataPhaseBegan();
+        Assert.AreEqual("data", recorded.Last);
+        TickSeconds(2);
+        Assert.IsTrue(watchdog.IsTooSlow);
+    }
+
+    private void TickSeconds(int seconds)
+    {
+        for (int second = 0; second < seconds; second++)
+        {
+            clock.Tick();
+        }
+    }
+
     private sealed class RecordingProgress : ITransferProgress
     {
         public string Last { get; private set; } = string.Empty;
@@ -478,5 +544,9 @@ public sealed class LowSpeedWatchdogTests
         public void ReportUploaded(long bytesSoFar, long? expectedTotal) => Last = $"uploaded {bytesSoFar} of {expectedTotal}";
 
         public void ReportTransferDone() => Last = "done";
+
+        public void ReportControlPhaseBegan() => Last = "control";
+
+        public void ReportDataPhaseBegan() => Last = "data";
     }
 }

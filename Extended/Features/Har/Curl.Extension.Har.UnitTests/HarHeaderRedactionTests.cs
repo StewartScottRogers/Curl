@@ -73,4 +73,14 @@ public sealed class HarHeaderRedactionTests
         Assert.AreEqual("http://u:URLSECRET@example.com/r".Replace("u:URLSECRET", "REDACTED:REDACTED"), entry.GetProperty("request").GetProperty("url").GetString());
         Assert.AreEqual("http://REDACTED:REDACTED@example.com/new", entry.GetProperty("response").GetProperty("redirectURL").GetString());
     }
+
+    [TestMethod]
+    public void Write_UrlWithEmptyAuthority_IsNotRedactedForAnAtSignInItsPath()
+    {
+        var entry = EntryOf("http://example.com/", ("X-Note", "file:///a@b"), ("Link", "<file:///dir/a@b>; rel=next, <http://u:p@h/>"));
+        var headers = entry.GetProperty("response").GetProperty("headers");
+
+        Assert.AreEqual("file:///a@b", ValueOf(headers, "X-Note"));
+        Assert.AreEqual("<file:///dir/a@b>; rel=next, <http://REDACTED:REDACTED@h/>", ValueOf(headers, "Link"));
+    }
 }

@@ -25,6 +25,21 @@ public sealed class HttpFileParserTests
     }
 
     [TestMethod]
+    public void Parse_ProcessEnvReferenceInTheUrl_IsNotCutAtItsSpace()
+    {
+        HttpFileVariables variables = new(name => name == "R6VAR" ? "envval" : null);
+
+        HttpFileRequest request = ParseOne("GET http://h/echo/u?e={{$processEnv R6VAR}} HTTP/1.1", variables);
+
+        Assert.AreEqual("GET", request.Method);
+        Assert.AreEqual("http://h/echo/u?e=envval", request.Url);
+    }
+
+    [TestMethod]
+    public void Parse_ClosingBracesWithoutAnOpening_DoNotHideLaterSpaces() =>
+        Assert.AreEqual("http://h/a}}b", ParseOne("GET   http://h/a}}b  HTTP/1.1").Url);
+
+    [TestMethod]
     public void Parse_RequestLineOfOneWord_IsItsUrl() =>
         Assert.AreEqual("PUT", ParseOne("PUT").Url);
 

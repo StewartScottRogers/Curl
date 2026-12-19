@@ -46,7 +46,8 @@ internal static class SaslDigestMd5
     /// <returns>
     /// The response; <see langword="null" /> when the challenge has no <c>nonce</c>, no
     /// <c>qop</c> offering <c>auth</c>, or an <c>algorithm</c> other than <c>md5-sess</c>
-    /// exactly, which curl cancels and fails with exit 67.
+    /// exactly, which curl cancels with <c>*</c>, going on to the next mechanism
+    /// (<see cref="SaslAuthenticator" />, BL-6892).
     /// </returns>
     /// <remarks>
     /// The challenge is read as <c>key=value</c> directives separated by a comma, blanks

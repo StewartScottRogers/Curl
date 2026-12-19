@@ -237,6 +237,21 @@ public sealed class SmtpProtocolHandlerSaslCancelTests
     }
 
     [TestMethod]
+    public async Task ExecuteAsync_ExchangeGivesAnEmptyCancelReason_CancelsWithoutWritingALineAndTriesTheNextMechanism()
+    {
+        // BL-6892: a DIGEST-MD5 challenge curl cannot use is cancelled with * and no -v line.
+        var sasl = new RankedSaslAuthenticator(("GSSAPI", "token"u8.ToArray(), []), Plain) { CancelReason = string.Empty };
+        var events = new RecordingTransferEvents();
+
+        SmtpRun run = await RunAsync(Offering("GSSAPI PLAIN") + "334 \r\n334 \r\n" + Cancelled + "334 \r\n235 ok\r\n" + HelpReplyAndBye, sasl, events);
+
+        Diagnostics.Diff("sent", Ehlo + "AUTH GSSAPI\r\ndG9rZW4=\r\n*\r\nAUTH PLAIN\r\nAHUAcA==\r\n" + HelpAndQuit, run.Sent);
+        Assert.AreEqual(Ehlo + "AUTH GSSAPI\r\ndG9rZW4=\r\n*\r\nAUTH PLAIN\r\nAHUAcA==\r\n" + HelpAndQuit, run.Sent);
+        CollectionAssert.DoesNotContain(events.Transcript, "* ");
+        CollectionAssert.DoesNotContain(events.Info, string.Empty);
+    }
+
+    [TestMethod]
     public async Task ExecuteAsync_ExchangeCannotAnswerWithoutACancelReason_FailsWithLoginDeniedAndSendsNoCancel()
     {
         var sasl = new RankedSaslAuthenticator(("GSSAPI", "token"u8.ToArray(), []), Plain);

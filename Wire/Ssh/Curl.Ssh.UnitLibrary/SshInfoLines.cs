@@ -51,7 +51,7 @@ internal static class SshInfoLines
     /// <summary>The <c>scp</c> line after <see cref="AuthenticationComplete" />.</summary>
     internal const string ConnectionEstablished = "SSH: connection established";
 
-    /// <summary>The line after <see cref="User" /> when the transfer goes through an HTTPS proxy (BL-1124).</summary>
+    /// <summary>The line after the cryptography backend when the transfer goes through an HTTPS proxy (BL-1124).</summary>
     internal const string UsingHttpsProxy = "SSH: using HTTPS proxy";
 
     /// <summary>
@@ -107,14 +107,14 @@ internal static class SshInfoLines
     internal const string SignatureRefused = "Invalid signature for supplied public key, or bad username/public key combination";
 
     /// <summary>The line naming libssh2's cryptography backend.</summary>
-    /// <param name="backend">The backend, <c>WinCNG</c> or <c>OpenSSL</c>.</param>
+    /// <param name="backend">The backend, <c>WinCNG</c> or <c>openssl compatible</c>.</param>
     /// <returns>The line, such as <c>SSH: libssh2 cryptography backend: WinCNG</c>.</returns>
     internal static string CryptographyBackend(string backend) => $"SSH: libssh2 cryptography backend: {backend}";
 
-    /// <summary>The line naming the user.</summary>
-    /// <param name="user">The user name, empty when none was given.</param>
-    /// <returns>The line, such as <c>SSH: user 'tester'</c>.</returns>
-    internal static string User(string user) => $"SSH: user '{user}'";
+    /// <summary>The line naming the <c>--key</c> file, printed before the connect and empty when none was given.</summary>
+    /// <param name="path">The file's path.</param>
+    /// <returns>The line, such as <c>SSH: private key file 'k'</c>.</returns>
+    internal static string PrivateKeyFile(string path) => $"SSH: private key file '{path}'";
 
     /// <summary>The line for a known-hosts file that could not be read to its end.</summary>
     /// <param name="path">The file's path.</param>

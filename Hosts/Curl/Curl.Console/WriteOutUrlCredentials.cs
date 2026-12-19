@@ -22,8 +22,5 @@ internal static class WriteOutUrlCredentials
         RedirectUrl = StripFrom(info.RedirectUrl),
     };
 
-    private static string? StripFrom(string? url) =>
-        url is not null && CurlUrl.TryParse(url, pathAsIs: false, out CurlUrl? parsed) && (parsed.User is not null || parsed.Password is not null)
-            ? OriginUrlCredentials.Strip(url) ?? url
-            : url;
+    private static string? StripFrom(string? url) => OriginUrlCredentials.WithoutCredentialsOf(url);
 }

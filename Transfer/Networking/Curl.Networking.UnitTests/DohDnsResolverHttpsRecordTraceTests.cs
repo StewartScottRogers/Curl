@@ -65,18 +65,15 @@ public sealed class DohDnsResolverHttpsRecordTraceTests
         WriteTrace(trace.Info);
         var expectedLines = new[]
             {
-                "using HTTP/1.x",
                 "upload completely sent off: 33 bytes",
                 "Connection #1 to host 127.0.0.1:41444 left intact",
                 "[DNS] [HTTPS] got 1 records",
                 "[DNS] [HTTPS] record: 1 . alpn=h2",
                 "[DNS] [HTTPS] record: 1 . alpn=h2 ech=<6 bytes>",
                 "[DoH] DoH request complete, 0 to go",
-                "using HTTP/1.x",
                 "upload completely sent off: 33 bytes",
                 "Connection #2 to host 127.0.0.1:41444 left intact",
                 "DoH request complete, 1 to go",
-                "using HTTP/1.x",
                 "upload completely sent off: 33 bytes",
                 "Connection #3 to host 127.0.0.1:41444 left intact",
                 "DoH request complete, 0 to go",

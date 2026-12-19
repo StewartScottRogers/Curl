@@ -122,30 +122,22 @@ internal sealed partial class CurlCommandRunner
         OutputFileTarget target,
         DeferredOutputFileStream output) =>
         target.TakesContentDispositionName
-            ? chosen => new RemoteHeaderNameStream(output, chosen, name => RemoteHeaderNamePath(options, Running, name))
+            ? chosen => new RemoteHeaderNameStream(output, chosen, name => RemoteHeaderNamePath(options, name))
             : null;
 
     /// <summary>
-    /// Names the file a <c>Content-Disposition</c> <c>filename=</c> value opens. A value with nothing but
-    /// white space (never an empty one: curl 8.24.0 treats that as no filename) leaves curl no name to extract, so it is remembered in
-    /// <see cref="RunningTransferState.RemoteHeaderNameWasBlank" /> for <see cref="TransferIntoOutputFileAsync" /> to end the run,
-    /// and the transfer stops with an <see cref="IOException" /> before any file is opened (BL-5016).
+    /// Names the file a <c>Content-Disposition</c> <c>filename=</c> value opens. On Windows a value that
+    /// the name sanitizing leaves empty (white space only, as <c>filename=" "</c>, whose trailing blanks it
+    /// trims) names no file, as curl 8.24.0 does, so the file keeps the name the URL gave it; elsewhere the
+    /// blank value is the name (a file named <c>" "</c>), as curl 8.24.0 on Linux writes it (BL-6893).
     /// </summary>
     /// <param name="options">The accepted command line.</param>
-    /// <param name="transfer">The transfer whose header named the file.</param>
     /// <param name="name">The header's file name.</param>
-    /// <returns>The path to open.</returns>
-    /// <exception cref="IOException">The name is blank.</exception>
-    private string RemoteHeaderNamePath(CommandLineOptions options, RunningTransferState transfer, string name)
-    {
-        if (string.IsNullOrWhiteSpace(name))
-        {
-            transfer.RemoteHeaderNameWasBlank = true;
-            throw new IOException("The Content-Disposition file name is blank.");
-        }
-
-        return RemoteNamePath(options, name);
-    }
+    /// <returns>The path to open, or <see langword="null" /> when the name names no file.</returns>
+    private string? RemoteHeaderNamePath(CommandLineOptions options, string name) =>
+        runsOnWindows && WindowsOutputFileNameSanitizer.SanitizeRemoteName(name).Length == 0
+            ? null
+            : RemoteNamePath(options, name);
 
     /// <summary>
     /// Performs one transfer into <paramref name="output" /> and closes the file.
@@ -193,7 +185,7 @@ internal sealed partial class CurlCommandRunner
                     new TransferAttemptPieces(
                         url,
                         transferOptions,
-                        () => new EngineToolTransferOutputs(RateLimited(options, FlushedEachWriteUnderNoBuffer(options, output)), headerOutput, watchHeaderOutput),
+                        () => new EngineToolTransferOutputs(RateLimited(options, url, FlushedEachWriteUnderNoBuffer(options, output)), headerOutput, watchHeaderOutput),
                         attemptResumeFrom =>
                         {
                             rewinder.Rewind();
@@ -202,12 +194,6 @@ internal sealed partial class CurlCommandRunner
                     resumeFrom,
                     output)
                 .ConfigureAwait(false);
-            if (Running.RemoteHeaderNameWasBlank)
-            {
-                Running.RemoteHeaderNameWasBlank = false;
-                return await RefuseRemoteNameExtractionAsync(options, RemoteNameUrlMalformedFailure).ConfigureAwait(false);
-            }
-
             return await CompleteOutputFileAsync(options, output, fileResult).ConfigureAwait(false);
         }
     }

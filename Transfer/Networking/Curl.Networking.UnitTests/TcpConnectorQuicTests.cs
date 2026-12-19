@@ -432,7 +432,7 @@ public sealed partial class TcpConnectorQuicTests
     }
 
     [TestMethod]
-    public async Task ConnectMultiplexedAsync_WhenAReceiveFailsInTheSchannelBuild_FailsWithExit56AndCurlsWinsockWords()
+    public async Task ConnectMultiplexedAsync_WhenAReceiveFailsInTheSchannelBuild_FailsWithExit56AndEndsWithFailedToConnect()
     {
         // curl.se's Windows build, --http3-only with nothing on UDP (ADR-0144): errno=10054 there;
         // the code is the platform's own, so it is read from the exception.
@@ -445,11 +445,13 @@ public sealed partial class TcpConnectorQuicTests
 
         Diagnostics.Assert("exit code", CurlExitCode.RecvError, result.ExitCode);
         Assert.AreEqual(CurlExitCode.RecvError, result.ExitCode);
-        Assert.AreEqual($"QUIC: recvfrom() unexpectedly returned -1 (errno={failure.ErrorCode}; Connection was reset)", result.ErrorMessage);
+        // curl 8.24.0 for Windows prints the connection filter's closing line as the error (BL-6912, STD-503); the
+        // recvfrom() text stays on its -v info line.
+        Assert.AreEqual("Failed to connect to quic.test:443 after 0 ms: Failure when receiving data from the peer", result.ErrorMessage);
         CollectionAssert.AreEqual(
             new[]
             {
-                result.ErrorMessage,
+                $"QUIC: recvfrom() unexpectedly returned -1 (errno={failure.ErrorCode}; Connection was reset)",
                 "QUIC connect to 127.0.0.1 port 443 failed: Failure when receiving data from the peer",
                 "Failed to connect to quic.test:443 after 0 ms: Failure when receiving data from the peer",
             },
@@ -489,14 +491,17 @@ public sealed partial class TcpConnectorQuicTests
     {
         var failure = new SocketException((int)SocketError.ConnectionReset);
         var opener = new QuicServerChannelOpener { ReceiveFailure = failure };
+        var events = new RecordingTransferEvents();
         Diagnostics.Arrange("receive failure", SocketError.ConnectionReset);
         Diagnostics.Arrange("Schannel build", false);
 
-        var result = await ConnectMultiplexedAsync(Connector(opener, new ManualTimeProvider(), matchesSchannelBuild: false), Target(), writesErrorMessage: false);
+        var result = await ConnectMultiplexedAsync(Connector(opener, new ManualTimeProvider(), matchesSchannelBuild: false), Target(events), writesErrorMessage: false);
 
         // The errno and the system's message differ by platform, so only whether they match is written.
-        Diagnostics.Assert("error message is the system's", true, result.ErrorMessage == $"QUIC: recvfrom() unexpectedly returned -1 (errno={failure.ErrorCode}; {failure.Message})");
-        Assert.AreEqual($"QUIC: recvfrom() unexpectedly returned -1 (errno={failure.ErrorCode}; {failure.Message})", result.ErrorMessage);
+        var recvfromLine = $"QUIC: recvfrom() unexpectedly returned -1 (errno={failure.ErrorCode}; {failure.Message})";
+        Diagnostics.Assert("info line is the system's", true, events.Info.Contains(recvfromLine));
+        Assert.IsTrue(events.Info.Contains(recvfromLine));
+        Assert.AreEqual("Failed to connect to quic.test:443 after 0 ms: Failure when receiving data from the peer", result.ErrorMessage);
     }
 
     [TestMethod]

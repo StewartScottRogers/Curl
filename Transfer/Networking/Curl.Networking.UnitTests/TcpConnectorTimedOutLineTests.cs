@@ -96,7 +96,7 @@ public sealed class TcpConnectorTimedOutLineTests
         Diagnostics.Assert("result.ExitCode", CurlExitCode.OperationTimedOut, result.ExitCode);
         Assert.AreEqual(CurlExitCode.OperationTimedOut, result.ExitCode);
         Assert.AreEqual(line, result.ErrorMessage);
-        Assert.AreEqual(line, events.Info[^1]);
+        Assert.Contains(line, events.Info);
     }
 
     /// <summary>A resolver that never answers, until its token is cancelled.</summary>

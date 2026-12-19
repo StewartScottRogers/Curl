@@ -5,29 +5,29 @@ namespace Curl.Original.Protocol.Ssh;
 
 /// <summary>
 /// Pins curl 8.21.0's <c>SSH: using HTTPS proxy</c> line (<c>lib/vssh/libssh2.c</c>
-/// <c>ssh_connect</c>): written right after <c>SSH: user '...'</c> when the HTTP proxy's
+/// <c>ssh_connect</c>): written right after the cryptography backend line when the HTTP proxy's
 /// type is <c>CURLPROXY_HTTPS</c>, and for no other proxy and no proxy at all (BL-1124).
 /// </summary>
 public sealed partial class SshProtocolHandlerTests
 {
-    private const string UserThenHttpsProxy = "* SSH: user 'tester' | * SSH: using HTTPS proxy | ";
+    private const string BackendThenHttpsProxy = "* SSH: private key file '' | * SSH: libssh2 cryptography backend: openssl compatible | * SSH: using HTTPS proxy | ";
 
     [TestMethod]
-    public async Task ExecuteAsync_SftpThroughAnHttpsProxy_ReportsTheProxyLineAfterTheUser()
+    public async Task ExecuteAsync_SftpThroughAnHttpsProxy_ReportsTheProxyLineAfterTheBackend()
     {
         string lines = await RunThroughProxyRecordingLinesAsync("sftp://files.example/f", new ProxyEndpoint(ProxyKind.Https, "proxy.example", 443, null));
 
-        AssertStartsWithDiagnostic("verbose lines", $"* SSH: libssh2 cryptography backend: OpenSSL | {UserThenHttpsProxy}* SSH: no knownhosts file configured", lines);
-        StringAssert.StartsWith(lines, $"* SSH: libssh2 cryptography backend: OpenSSL | {UserThenHttpsProxy}* SSH: no knownhosts file configured");
+        AssertStartsWithDiagnostic("verbose lines", $"{BackendThenHttpsProxy}* SSH: no knownhosts file configured", lines);
+        StringAssert.StartsWith(lines, $"{BackendThenHttpsProxy}* SSH: no knownhosts file configured");
     }
 
     [TestMethod]
-    public async Task ExecuteAsync_ScpThroughAnHttpsProxy_ReportsTheProxyLineAfterTheUser()
+    public async Task ExecuteAsync_ScpThroughAnHttpsProxy_ReportsTheProxyLineAfterTheBackend()
     {
         string lines = await RunThroughProxyRecordingLinesAsync("scp://files.example/f", new ProxyEndpoint(ProxyKind.Https, "proxy.example", 443, null));
 
-        AssertStartsWithDiagnostic("verbose lines", $"* SSH: libssh2 cryptography backend: OpenSSL | {UserThenHttpsProxy}* SSH: no knownhosts file configured", lines);
-        StringAssert.StartsWith(lines, $"* SSH: libssh2 cryptography backend: OpenSSL | {UserThenHttpsProxy}* SSH: no knownhosts file configured");
+        AssertStartsWithDiagnostic("verbose lines", $"{BackendThenHttpsProxy}* SSH: no knownhosts file configured", lines);
+        StringAssert.StartsWith(lines, $"{BackendThenHttpsProxy}* SSH: no knownhosts file configured");
     }
 
     [TestMethod]

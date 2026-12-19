@@ -9,7 +9,7 @@ namespace Curl.Original.Protocol.Telnet;
 /// being read, as curl 8.24.0 does (gap finding GF-0149, upstream test1548, BL-6848): the tool's
 /// read callback notices <c>-m</c> first, so <c>-v</c> shows <c>operation aborted by callback</c>
 /// then <c>Time-out</c>, and the error line, its buffer cleared, says <c>Timeout was reached</c>
-/// (the generic text, not echoed under -v). An upload already read to its end keeps <c>Time-out</c>.
+/// (the generic text, not echoed under -v). An empty declared-size upload keeps <c>Time-out</c>.
 /// </summary>
 [TestClass]
 public sealed class TelnetProtocolHandlerMaxTimeUploadAbortTests
@@ -36,6 +36,19 @@ public sealed class TelnetProtocolHandlerMaxTimeUploadAbortTests
         Assert.AreEqual(CurlExitCode.OperationTimedOut, result.ExitCode);
         Assert.AreEqual("Time-out", result.ErrorMessage);
         CollectionAssert.AreEqual(new[] { "<= x", "* Time-out", "* shutting down connection #0" }, transcript);
+    }
+
+    [TestMethod]
+    public async Task ExecuteAsync_MaxTimePassesAfterANonEmptyDeclaredSizeUploadWasReadToItsEnd_AbortsByCallback()
+    {
+        // STD-505: curl 8.24.0 with a non-empty -T file prints "Timeout was reached"; only an empty one says "Time-out".
+        (TransferResult result, List<string> transcript) = await RunAsync(new MemoryStream([1, 2, 3]), uploadSizeIsDeclared: true);
+
+        Assert.AreEqual(CurlExitCode.OperationTimedOut, result.ExitCode);
+        Assert.AreEqual("Timeout was reached", result.ErrorMessage);
+        CollectionAssert.AreEqual(
+            new[] { "<= x", "* operation aborted by callback", "* Time-out", "* shutting down connection #0" },
+            transcript);
     }
 
     [TestMethod]

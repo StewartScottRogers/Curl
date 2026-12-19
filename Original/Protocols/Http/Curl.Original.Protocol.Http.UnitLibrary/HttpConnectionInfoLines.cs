@@ -40,25 +40,21 @@ internal static class HttpConnectionInfoLines
     internal const string DowngradesToHttp11 = "Downgrades to HTTP/1.1";
 
     /// <summary>
-    /// The line written before the first request on a connection this transfer opened, not on
-    /// one it reuses (measured, BL-407 Notes).
-    /// </summary>
-    internal const string UsingHttp1 = "using HTTP/1.x";
-
-    /// <summary>
-    /// The line written before <see cref="UsingHttp1" /> when <c>--http2-prior-knowledge</c>
-    /// is ignored because the request goes to a forwarding proxy (measured, BL-6152 Notes).
+    /// The line written before the first request on a connection this transfer opened, when
+    /// <c>--http2-prior-knowledge</c> is ignored because the request goes to a forwarding proxy
+    /// (measured, BL-6152 Notes). curl 8.24.0 writes no <c>using HTTP/1.x</c> line after it or
+    /// on any other new HTTP/1 connection (measured, BL-6907, STD-487).
     /// </summary>
     internal const string IgnoringPriorKnowledgeForProxy = "Ignoring HTTP/2 prior knowledge due to proxy";
 
     /// <summary>
-    /// The line written in place of <see cref="UsingHttp1" /> when the connection speaks
+    /// The line written before the first request on a new connection when the connection speaks
     /// HTTP/2 (measured, ADR-0141).
     /// </summary>
     internal const string UsingHttp2 = "using HTTP/2";
 
     /// <summary>
-    /// The line written in place of <see cref="UsingHttp1" /> when the connection is QUIC and
+    /// The line written before the first request on a new connection when the connection is QUIC and
     /// speaks HTTP/3 (measured, ADR-0144).
     /// </summary>
     internal const string UsingHttp3 = "using HTTP/3";

@@ -200,6 +200,35 @@ public sealed class McpProtocolHandlerTests
         StringAssert.Contains(process.WrittenInput, "\"arguments\":{}");
     }
 
+    // EXT-224 (BL-6905): a tool call the server received and then refused still sent its body.
+    [TestMethod]
+    public async Task ExecuteAsync_ToolReportsAnError_ReportsTheBodyBytesAsUploadSize()
+    {
+        var process = new InMemoryMcpServerProcess(
+            InitializeResult + "\n" + """{"jsonrpc":"2.0","id":2,"result":{"content":[{"type":"text","text":"no such city"}],"isError":true}}""" + "\n");
+
+        var result = await Handler(new ScriptedMcpServerProcessStarter(process)).ExecuteAsync(Context("mcp+stdio://localhost/weather", new MemoryStream(), """{"name":"forecast"}"""));
+
+        Assert.AreEqual(19L, result.Report!.UploadSize);
+    }
+
+    [TestMethod]
+    public async Task ExecuteAsync_ServerExitsBeforeTheToolCall_ReportsNoUploadBecauseTheCallWasNeverSent()
+    {
+        var result = await Handler(new ScriptedMcpServerProcessStarter(new InMemoryMcpServerProcess(string.Empty))).ExecuteAsync(Context("mcp+stdio://localhost/server", new MemoryStream(), """{"name":"forecast"}"""));
+
+        Assert.AreEqual(CurlExitCode.WeirdServerReply, result.ExitCode);
+        Assert.AreEqual(0L, result.Report!.UploadSize);
+    }
+
+    [TestMethod]
+    public async Task ExecuteAsync_ToolListFails_ReportsNoUpload()
+    {
+        var result = await Handler(new ScriptedMcpServerProcessStarter(new InMemoryMcpServerProcess(string.Empty))).ExecuteAsync(Context("mcp+stdio://localhost/server", new MemoryStream()));
+
+        Assert.AreEqual(0L, result.Report!.UploadSize);
+    }
+
     [TestMethod]
     public async Task ExecuteAsync_ServerExitsBeforeAnswering_EndsWithExit8()
     {
@@ -234,13 +263,13 @@ public sealed class McpProtocolHandlerTests
     [TestMethod]
     [DataRow("not json")]
     [DataRow("""{"arguments":{}}""")]
-    public async Task ExecuteAsync_DataIsNotAToolCall_EndsWithExit43BeforeConnecting(string data)
+    public async Task ExecuteAsync_DataIsNotAToolCall_EndsWithExit2BeforeConnecting(string data)
     {
         var connector = new ScriptedMcpConnector(ConnectResult.Failed(CurlExitCode.CouldntConnect, "x"));
 
         var result = await Handler(connector).ExecuteAsync(Context("mcp://example.com/mcp", new MemoryStream(), data));
 
-        Assert.AreEqual(CurlExitCode.BadFunctionArgument, result.ExitCode);
+        Assert.AreEqual(CurlExitCode.FailedInit, result.ExitCode);
         Assert.AreEqual(McpProtocolHandler.NotAToolCall, result.ErrorMessage);
         Assert.IsNull(connector.Target);
     }

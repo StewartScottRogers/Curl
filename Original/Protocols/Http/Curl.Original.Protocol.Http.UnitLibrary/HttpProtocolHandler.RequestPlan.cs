@@ -424,6 +424,15 @@ public sealed partial class HttpProtocolHandler
             };
 
         /// <summary>
+        /// Sets <see cref="HttpAuthRequest.NegotiateConnection" /> on <see cref="AuthRequest" /> to the
+        /// Negotiate state of the connection the request goes over, so a Negotiate context that fails
+        /// after a token was sent can mark the connection closed (curl 8.24.0, STD-496).
+        /// </summary>
+        /// <param name="state">The connection's Negotiate state, or <see langword="null" /> when it keeps none.</param>
+        public void TakeNegotiateConnectionFrom(HttpNegotiateConnectionState? state) =>
+            AuthRequest = AuthRequest with { NegotiateConnection = state };
+
+        /// <summary>
         /// Marks this retry to go out as HTTP/1.0 when <paramref name="head" />, the response it
         /// answers, was HTTP/1.0 (<see cref="HttpRequestOptions.EarlierResponseWasHttp10" />), as
         /// curl 8.21.0 keeps the downgrade on the new connection an HTTP/1.0 server leaves it

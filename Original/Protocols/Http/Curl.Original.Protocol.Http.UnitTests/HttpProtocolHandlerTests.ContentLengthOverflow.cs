@@ -37,12 +37,12 @@ public sealed partial class HttpProtocolHandlerTests
             Diagnostics.Diff("output", "hello", Encoding.ASCII.GetString(output.ToArray()));
             Assert.AreEqual("hello", Encoding.ASCII.GetString(output.ToArray()), $"Chunk size {chunkSize}");
             WriteExpectedLines(
-                "events 3 to 6",
+                "events 2 to 5",
                 ["< HTTP/1.1 200 OK\r\n", "* Overflow Content-Length: value", "< Content-Length: 99999999999999999999\r\n", "< \r\n"],
-                events.Events.Skip(3).Take(4));
+                events.Events.Skip(2).Take(4));
             CollectionAssert.AreEqual(
                 new[] { "< HTTP/1.1 200 OK\r\n", "* Overflow Content-Length: value", "< Content-Length: 99999999999999999999\r\n", "< \r\n" },
-                events.Events.Skip(3).Take(4).ToArray(),
+                events.Events.Skip(2).Take(4).ToArray(),
                 $"Chunk size {chunkSize}");
             Diagnostics.Assert("connection marked reusable", false, connection.IsMarkedReusable);
             Assert.IsFalse(connection.IsMarkedReusable, $"Chunk size {chunkSize}");

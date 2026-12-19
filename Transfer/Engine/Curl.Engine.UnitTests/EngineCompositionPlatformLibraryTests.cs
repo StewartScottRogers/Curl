@@ -7,8 +7,8 @@ namespace Curl.Engine;
 
 /// <summary>
 /// Pins the libraries <see cref="EngineComposition.CreateProtocolHandlers" /> gives the LDAP and SSH
-/// handlers by platform, as the platform's curl is built: WinLDAP and the Schannel build's SSH
-/// algorithms on Windows, OpenLDAP and the OpenSSL build's elsewhere (BL-1356).
+/// handlers, as the platform's curl is built: WinLDAP on Windows and OpenLDAP elsewhere, and the
+/// OpenSSL build's SSH algorithms on every platform (BL-1356, BL-6889).
 /// </summary>
 [TestClass]
 public sealed class EngineCompositionPlatformLibraryTests
@@ -31,26 +31,24 @@ public sealed class EngineCompositionPlatformLibraryTests
     }
 
     [TestMethod]
-    public void SshAlgorithmPreferencesFor_Windows_IsTheSchannelBuilds()
+    public void SshAlgorithmPreferencesFor_EveryPlatform_IsTheOpenSslBuilds()
     {
-        Diagnostics.Arrange("runsOnWindows", true);
-        SshAlgorithmPreferences preferences = EngineComposition.SshAlgorithmPreferencesFor(runsOnWindows: true);
-        bool isReference = ReferenceEquals(SshAlgorithmPreferences.WindowsReference, preferences);
-        Diagnostics.Act("is the Windows reference", isReference);
+        SshAlgorithmPreferences preferences = EngineComposition.SshAlgorithmPreferencesFor();
+        Diagnostics.Act("cryptography backend", preferences.CryptographyBackend);
 
-        Diagnostics.Assert("is the Windows reference", true, isReference);
-        Assert.AreSame(SshAlgorithmPreferences.WindowsReference, preferences);
+        Diagnostics.Assert("is the OpenSSL reference", true, ReferenceEquals(SshAlgorithmPreferences.OpenSslReference, preferences));
+        Assert.AreSame(SshAlgorithmPreferences.OpenSslReference, preferences);
+        Assert.AreEqual("openssl compatible", preferences.CryptographyBackend);
     }
 
     [TestMethod]
-    public void SshAlgorithmPreferencesFor_OffWindows_IsTheOpenSslBuilds()
+    public void SshAlgorithmPreferencesFor_EveryPlatform_OffersEcdsaAndEd25519HostKeys()
     {
-        Diagnostics.Arrange("runsOnWindows", false);
-        SshAlgorithmPreferences preferences = EngineComposition.SshAlgorithmPreferencesFor(runsOnWindows: false);
-        bool isReference = ReferenceEquals(SshAlgorithmPreferences.OpenSslReference, preferences);
-        Diagnostics.Act("is the OpenSSL reference", isReference);
+        IReadOnlyList<string> hostKeys = EngineComposition.SshAlgorithmPreferencesFor().ServerHostKey;
+        Diagnostics.Act("host keys offered", string.Join(',', hostKeys));
 
-        Diagnostics.Assert("is the OpenSSL reference", true, isReference);
-        Assert.AreSame(SshAlgorithmPreferences.OpenSslReference, preferences);
+        Diagnostics.Assert("first host key", "ecdsa-sha2-nistp256", hostKeys[0]);
+        Assert.AreEqual("ecdsa-sha2-nistp256", hostKeys[0]);
+        Assert.IsTrue(hostKeys.Contains("ssh-ed25519"));
     }
 }

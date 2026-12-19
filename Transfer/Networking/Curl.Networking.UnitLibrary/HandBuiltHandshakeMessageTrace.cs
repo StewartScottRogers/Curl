@@ -156,7 +156,67 @@ internal sealed class HandBuiltHandshakeMessageTrace(ITransferEvents events, int
         ReportSentAlert(alertRecord);
     }
 
-    private void ReportSentAlert(ReadOnlySpan<byte> alertRecord) =>
+    /// <summary>
+    /// Holds, through <see cref="HoldSentAlertInPlaceOfItsRecordHeader" />, the alert the client refused the server's chain
+    /// with inside the handshake, when it did; holds nothing when it did not (STD-471, BL-6880).
+    /// </summary>
+    /// <param name="alert">The alert the chain was refused with, or <see langword="null" />.</param>
+    internal void HoldAlertRefusingChainInHandshake(TlsAlertDescription? alert)
+    {
+        if (alert is { } sent)
+        {
+            HoldSentAlertInPlaceOfItsRecordHeader(sent);
+        }
+    }
+
+    /// <summary>
+    /// Holds the fatal alert the client sent to refuse the server's chain inside the handshake, which the handshake does
+    /// not tell the trace of, in place of the header of the record that carried it: curl 8.24.0's OpenSSL build traces
+    /// the alert after the server's Certificate message with the negotiated version, and no header line for its record
+    /// (measured with curl 8.24.0 on OpenSSL 3.5.10 and 4.1.1, STD-471, BL-6880).
+    /// </summary>
+    /// <param name="alert">The alert sent.</param>
+    /// <param name="versionCeiling">
+    /// The highest version the alert is traced with, or 0 for the version the connection holds: curl 8.24.0 traces an
+    /// <c>unexpected_message</c> for a record it cannot accept as TLS 1.2 at most (measured on OpenSSL 3.5.10, STD-434, BL-6911).
+    /// </param>
+    internal void HoldSentAlertInPlaceOfItsRecordHeader(TlsAlertDescription alert, int versionCeiling = 0)
+    {
+        DropRecordHeaderOfSentAlert();
+        _held.Add((new TlsMessageEvent
+        {
+            ProtocolVersion = versionCeiling,
+            ContentType = Protocol.Abstractions.TlsContentType.Alert,
+            Sent = true,
+            Bytes = new byte[] { FatalAlertLevel, (byte)alert },
+        }, false));
+    }
+
+    private const byte FatalAlertLevel = 2;
+
+    /// <summary>
+    /// Drops the header of the record the client wrote its alert in, when the alert itself is not traced: an HTTP reply to
+    /// the ClientHello is no TLS, and curl 8.24.0 traces nothing of what OpenSSL answers it with (measured on OpenSSL 3.5.10,
+    /// STD-434, BL-6911).
+    /// </summary>
+    internal void DropRecordHeaderOfSentAlert()
+    {
+        if (_held.Count > 0 && _held[^1].Message is { Sent: true, ContentType: Protocol.Abstractions.TlsContentType.RecordHeader })
+        {
+            _held.RemoveAt(_held.Count - 1);
+        }
+    }
+
+    // The alert's record header is traced ahead of the alert, as the record is written (curl 8.24.0, STD-499, BL-6911).
+    private void ReportSentAlert(ReadOnlySpan<byte> alertRecord)
+    {
+        events.ReportTlsMessage(new TlsMessageEvent
+        {
+            ProtocolVersion = Tls13WireVersion,
+            ContentType = Protocol.Abstractions.TlsContentType.RecordHeader,
+            Sent = true,
+            Bytes = alertRecord[..RecordHeaderLength].ToArray(),
+        });
         events.ReportTlsMessage(new TlsMessageEvent
         {
             ProtocolVersion = Tls13WireVersion,
@@ -164,12 +224,51 @@ internal sealed class HandBuiltHandshakeMessageTrace(ITransferEvents events, int
             Sent = true,
             Bytes = alertRecord[RecordHeaderLength..].ToArray(),
         });
+    }
 
     private const int RecordHeaderLength = 5;
 
-    /// <summary>Reports <c>ALPN: curl offers</c> when the ClientHello offers a protocol, as the connection is set up, before the hello is sent.</summary>
+    private const int Tls12WireVersion = 0x0303;
+
+    /// <summary>
+    /// Holds a fatal alert the client sent because it found a failure itself (a record it cannot accept, a message or record
+    /// the server cut short), with no line for the header of its record and the version the connection holds, which for an
+    /// <c>unexpected_message</c> is TLS 1.2 at most (measured with curl 8.24.0 on OpenSSL 3.5.10, STD-434, BL-6911).
+    /// </summary>
+    /// <param name="alert">The alert sent, or that OpenSSL traces for what it found.</param>
+    internal void HoldAlertOfItsOwn(TlsAlertDescription alert) =>
+        HoldSentAlertInPlaceOfItsRecordHeader(alert, alert == TlsAlertDescription.UnexpectedMessage ? Tls12WireVersion : 0);
+
+    // The cipher lists curl's OpenSSL build applies when it sets the connection up, before its ALPN offer; the
+    // trust anchors follow the ClientHello (measured with curl 8.24.0, STD-499, BL-6911). They are reported once,
+    // and the held trust no longer carries them.
+    private void ReportCipherSelection()
+    {
+        if (_heldTrust is not { } trust)
+        {
+            return;
+        }
+
+        if (trust.CipherSelection is { } ciphers)
+        {
+            events.ReportInfo("Cipher selection: " + ciphers);
+        }
+
+        if (trust.Tls13CipherSelection is { } tls13Ciphers)
+        {
+            events.ReportInfo("TLS 1.3 cipher selection: " + tls13Ciphers);
+        }
+
+        _heldTrust = trust with { CipherSelection = null, Tls13CipherSelection = null };
+    }
+
+    /// <summary>
+    /// Reports the cipher selection and <c>ALPN: curl offers</c> when the ClientHello offers a protocol, as the connection is
+    /// set up, before the hello is sent.
+    /// </summary>
     internal void ReportAlpnOffer()
     {
+        ReportCipherSelection();
         if (offeredApplicationProtocols is not { Count: > 0 })
         {
             return;
@@ -215,7 +314,8 @@ internal sealed class HandBuiltHandshakeMessageTrace(ITransferEvents events, int
             return;
         }
 
-        events.ReportTlsMessage(message with { ProtocolVersion = protocolVersion });
+        // A held message with a version of its own, an alert that is traced with a ceiling, keeps the lower of the two.
+        events.ReportTlsMessage(message with { ProtocolVersion = message.ProtocolVersion > 0 ? Math.Min(message.ProtocolVersion, protocolVersion) : protocolVersion });
     }
 
     private static bool IsServerChangeCipherSpec(TlsMessageEvent message) =>

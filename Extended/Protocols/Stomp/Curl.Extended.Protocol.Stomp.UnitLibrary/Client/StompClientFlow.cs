@@ -14,6 +14,9 @@ internal sealed class StompClientFlow(IConnection transport, Stream output, ITra
     /// <summary>The <c>id</c> of the one subscription the flow makes.</summary>
     internal const string SubscriptionIdentifier = "0";
 
+    /// <summary>The <c>ack</c> mode of the <c>SUBSCRIBE</c> frame (EXT-218): the broker keeps each message until the flow has written its body and sent an <c>ACK</c>, so a failed write loses nothing.</summary>
+    internal const string SubscribeAckMode = "client-individual";
+
     /// <summary>The <c>receipt</c> the flow asks for on <c>SEND</c>, so the broker confirms or refuses the message before the flow goes on (ADR-1565).</summary>
     internal const string SendReceipt = "send";
 
@@ -51,7 +54,7 @@ internal sealed class StompClientFlow(IConnection transport, Stream output, ITra
             return;
         }
 
-        await SendAsync(new StompFrame("SUBSCRIBE", [new("id", SubscriptionIdentifier), new("destination", destination), new("ack", "auto")], [])).ConfigureAwait(false);
+        await SendAsync(new StompFrame("SUBSCRIBE", [new("id", SubscriptionIdentifier), new("destination", destination), new("ack", SubscribeAckMode)], [])).ConfigureAwait(false);
         await WriteMessagesUntilClosedAsync().ConfigureAwait(false);
     }
 
@@ -136,6 +139,30 @@ internal sealed class StompClientFlow(IConnection transport, Stream output, ITra
             }
 
             await WriteOutputAsync(frame.Body).ConfigureAwait(false);
+            await AcknowledgeAsync(frame).ConfigureAwait(false);
+        }
+    }
+
+    /// <summary>
+    /// Sends the <c>ACK</c> for a written message, naming it by the <c>ack</c> header of its <c>MESSAGE</c> (STOMP 1.2, "ACK"). A message with no
+    /// <c>ack</c> header cannot be named, and a connection the server already closed cannot take the frame: neither ends the transfer, since the body is written.
+    /// </summary>
+    private async ValueTask AcknowledgeAsync(StompFrame message)
+    {
+        string? acknowledgement = message.HeaderValue("ack");
+        if (acknowledgement is null)
+        {
+            return;
+        }
+
+        try
+        {
+            await transport.WriteAsync(StompFrameEncoding.Encode(new StompFrame("ACK", [new("id", acknowledgement)], [])), cancellationToken).ConfigureAwait(false);
+            await transport.FlushAsync(cancellationToken).ConfigureAwait(false);
+        }
+        catch (IOException)
+        {
+            // The server closed first; the body is already written, and an unacknowledged message is only delivered again.
         }
     }
 

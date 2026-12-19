@@ -10,7 +10,7 @@ requirement: none
 created: 2026-12-10
 completed:
 ---
-# BL-6690 â€” Fix fitness finding STD-433: Windows IDN: a Unicode host with a misplaced hyphen is refused with exit 3; curl (WinIDN) accepts and contacts it
+# BL-6690 — Fix fitness finding STD-433: Windows IDN: a Unicode host with a misplaced hyphen is refused with exit 3; curl (WinIDN) accepts and contacts it
 
 ## Goal
 

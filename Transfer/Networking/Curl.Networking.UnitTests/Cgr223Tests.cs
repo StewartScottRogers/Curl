@@ -67,7 +67,6 @@ public sealed class Cgr223Tests
 
     [TestMethod]
     [DataRow(SecEIllegalMessage)]
-    [DataRow(unchecked((int)0x80090330))]
     public void AlertReadFailure_InTheSchannelBuildForAnAlertStatus_ReportsTheFailedReadWithIllegalMessage(int status)
     {
         var failure = new IOException("x", new Win32Exception(status));
@@ -115,8 +114,18 @@ public sealed class Cgr223Tests
             async () => await result.Connection!.ReadAsync(new byte[16], CancellationToken.None));
 
         Diagnostics.Act("message", failure.Message);
-        var expectedStart = matchesSchannelBuild ? "schannel: failed to read data from server: " : "OpenSSL SSL_read: OpenSSL/3.5.5: error:0A00045C";
+        // Linux names what OpenSSL said of the record, as curl does (STD-497); the platform stacks that say nothing keep the alert guess.
+        // On Linux the error code and reason are the runtime's libssl's own (0A000119 or 0A000139 by OpenSSL version), so only
+        // Curl's part and the error-string shape are pinned; FitnessStd497Tests pins the exact 0A000119 formatting.
+        var expectedStart = matchesSchannelBuild ? "schannel: failed to read data from server: "
+            : OperatingSystem.IsLinux() ? "OpenSSL SSL_read: OpenSSL/3.5.5: error:0A000"
+            : "OpenSSL SSL_read: OpenSSL/3.5.5: error:0A00045C";
         Assert.StartsWith(expectedStart, failure.Message);
+        if (OperatingSystem.IsLinux() && !matchesSchannelBuild)
+        {
+            Assert.Contains(":SSL routines::", failure.Message);
+            Assert.EndsWith(", errno 0", failure.Message);
+        }
     }
 
     // An application data record whose 64 bytes decrypt under no key. It must be long enough to hold

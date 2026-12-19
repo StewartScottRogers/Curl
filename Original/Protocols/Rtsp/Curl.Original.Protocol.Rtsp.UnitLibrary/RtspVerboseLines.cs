@@ -88,10 +88,19 @@ internal static class RtspVerboseLines
         });
     }
 
-    /// <summary>Formats the line curl writes before it sends a request with <paramref name="authorization" />, such as <c>Server auth using Basic with user 'a'</c>.</summary>
-    /// <param name="authorization">The <c>Authorization</c> header value; its first word is the scheme.</param>
-    /// <param name="userName">The user name the credentials carry.</param>
-    /// <returns>The line.</returns>
-    internal static string ServerAuthUsing(string authorization, string? userName) =>
-        string.Create(CultureInfo.InvariantCulture, $"Server auth using {authorization.Split(' ')[0]} with user '{userName}'");
+    /// <summary>
+    /// Formats the line curl writes before it sends a request with an auth scheme picked, such as
+    /// <c>Server auth using Basic with user 'a'</c>, or gives <see langword="null" /> when it picked none (STD-510).
+    /// </summary>
+    /// <param name="authorization">The <c>Authorization</c> header value the request sends, or <see langword="null" /> for none; its first word is the scheme.</param>
+    /// <param name="allowedSchemes">The schemes the transfer allows: <c>--digest</c> picks Digest before any challenge even though no value is sent.</param>
+    /// <param name="userName">The user name the credentials carry, or <see langword="null" /> when there are no credentials.</param>
+    /// <returns>The line, or <see langword="null" />.</returns>
+    internal static string? ServerAuthUsing(string? authorization, HttpAuthSchemes allowedSchemes, string? userName)
+    {
+        string? scheme = authorization is not null
+            ? authorization.Split(' ')[0]
+            : (allowedSchemes == HttpAuthSchemes.Digest && userName is not null ? "Digest" : null);
+        return scheme is null ? null : string.Create(CultureInfo.InvariantCulture, $"Server auth using {scheme} with user '{userName}'");
+    }
 }

@@ -438,14 +438,15 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
 
     // The OpenSSL build's verify result is 1 for a setup step that fails and for a failure that sends an alert
     // in place of the ClientHello alike, since curl sets it to 1 before either; only the OpenSSL build sends such
-    // an alert, and the Schannel build reports no verify result.
+    // an alert, and the Schannel build reports no verify result. A failure that sent the alert is echoed as curl's
+    // failf writes it, after the trust anchors (curl 8.24.0, STD-499, BL-6911).
     // The Schannel build writes the failure's message too, as curl's failf does (STD-441).
     private ConnectResult ReportPreparationFailure(ITransferEvents events, ConnectResult failure, bool sentAlert, bool isProxy, IReadOnlyList<string> offeredApplicationProtocols)
     {
         if (sentAlert)
         {
             events.ReportCertificateVerifyResult(OpenSslVerifyResult.Unspecified, isProxy);
-            return failure;
+            return TlsFailureEcho.ReportSetupFailure(events, failure);
         }
 
         return SslStreamTlsProvider.FailSetup(events, failure, offeredApplicationProtocols, isProxy, _matchesSchannelBuild);
@@ -483,13 +484,15 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
         CancellationToken cancellationToken)
     {
         var (handshake, thrown) = await TryHandshakeAsync(run.Plaintext, run.Prepared, run.MessageTrace, earlyData, cancellationToken).ConfigureAwait(false);
+        TraceAlertOfChainRefusedInHandshake(run);
+        HoldAlertTheClientSentOfItsOwn(run, handshake?.Failure);
         run.MessageTrace?.ReportHeld(Completed(handshake) ? handshake.ProtocolVersion : HandBuiltHandshake.NegotiatedBy(run.Prepared.Verifier.Presented).ProtocolVersion);
         ReportVerifyResult(run, Completed(handshake));
         if (!Completed(handshake))
         {
             ReportFailedHandshake(run, handshake, PeerEnded(handshake, thrown));
             run.Prepared.Verifier.Observed.ReportPinnedPublicKeyRefusal(run.Events, _matchesSchannelBuild);
-            return (null, await FailAsync(run, handshake?.Failure, thrown).ConfigureAwait(false));
+            return (null, run.Prepared.Verifier.Observed.WithPinnedPublicKeyRefusalEchoed(await FailAsync(run, handshake?.Failure, thrown).ConfigureAwait(false)));
         }
 
         KeepReceivedSessions(run.PeerKey, handshake.Stream!);
@@ -509,10 +512,52 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
         return (handshake, null);
     }
 
+    // curl 8.24.0's OpenSSL build traces the alert it sends for a failure it finds itself: an unexpected_message for a record
+    // it cannot accept, a decode_error for a record or message the server cut short (measured with curl 8.24.0 on OpenSSL
+    // 3.5.10, STD-434, BL-6911). A record naming another major version is no TLS, so nothing is sent for it, and the alert
+    // that refuses a certificate is traced where the verifier refuses it.
+    private static void HoldAlertTheClientSentOfItsOwn(HandshakeRun run, TlsHandshakeFailure? failure)
+    {
+        if (run.MessageTrace is not { } trace)
+        {
+            return;
+        }
+
+        if (failure is { ReceivedRecordOfAnotherMajorVersion: true })
+        {
+            trace.DropRecordHeaderOfSentAlert();
+        }
+        else if (AlertTheClientSentOfItsOwn(failure) is { } alert)
+        {
+            trace.HoldAlertOfItsOwn(alert);
+        }
+    }
+
+    private static TlsAlertDescription? AlertTheClientSentOfItsOwn(TlsHandshakeFailure? failure)
+    {
+        if (failure is null or { CertificateRejection: not null } or { CertificateStatusRejection: not null })
+        {
+            return null;
+        }
+
+        return failure switch
+        {
+            { Origin: TlsHandshakeFailureOrigin.AlertSent } => failure.Alert,
+            { ClosedInsideRecordOrMessage: true } => TlsAlertDescription.DecodeError,
+            _ => null,
+        };
+    }
+
+    // curl 8.24.0's OpenSSL build traces the alert that refuses the server's chain right after the server's Certificate
+    // message, with no line for the header of the record carrying it (STD-471, BL-6880).
+    private static void TraceAlertOfChainRefusedInHandshake(HandshakeRun run) =>
+        run.MessageTrace?.HoldAlertRefusingChainInHandshake(run.Prepared.Verifier.AlertRefusingChainInHandshake);
+
     // The Schannel build prints its ALPN offer, and a refused pin's hash, before a failed
     // handshake (ADR-0363, BL-1149). The OpenSSL build prints every line of what had been
     // negotiated when the verifier was presented the chain before a refused certificate or pin,
-    // and only its ALPN offer when nothing was (ADR-0371, BL-1178, BL-1202).
+    // and only its ALPN offer when nothing was (ADR-0371, BL-1178, BL-1202). A chain curl 8.24.0's OpenSSL build refuses
+    // inside the handshake leaves nothing negotiated, so no connection or certificate line is printed (STD-471, BL-6880).
     //
     // A handshake the peer ended, with an alert, a closed connection or a reset, never reached curl's check of
     // the certificate, which the OpenSSL build runs once the handshake is over, so it prints only the offer
@@ -524,7 +569,7 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
         var loadedCaCertificates = LoadedCaCertificates(verifier, presented);
         var described = handshake is { Stream: not null }
             ? RefusedAfterHandshakeDescription(handshake, verifier, run.OfferedApplicationProtocols)
-            : DescribeHandshake(HandBuiltHandshake.NegotiatedBy(presented), verifier, run.OfferedApplicationProtocols);
+            : DescribeHandshake(HandBuiltHandshake.NegotiatedBy(NegotiatedChain(verifier, presented)), verifier, run.OfferedApplicationProtocols);
         run.Events.ReportTlsHandshake(described with
         {
             AlpnOfferReported = AlpnOfferReported(run),
@@ -536,6 +581,10 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
             Failed = true,
         });
     }
+
+    // The chain a failed handshake reports as negotiated: none when the chain was refused inside the handshake (BL-6880).
+    private static ServerCertificateChain? NegotiatedChain(HandBuiltCertificateVerifier verifier, ServerCertificateChain? presented) =>
+        verifier.RefusedInHandshake ? null : presented;
 
     // A handshake the OpenSSL build completed and then refused: what it negotiated, and, when the chain did not verify,
     // only the certificates the server sent, since OpenSSL keeps a verified chain only for a chain that verified
@@ -829,6 +878,7 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
             CipherSuite = (TlsCipherSuite)handshake.CipherSuite,
             NegotiatedApplicationProtocol = handshake.ApplicationProtocol,
             OfferedApplicationProtocols = offeredApplicationProtocols,
+            SentCertificates = verifier.PeerCertificates,
             ServerCertificate = ServerCertificateOf(verifier.PeerCertificates),
             CertificateVerified = verifier.Observed.Verified,
             CertificateVerifyResult = verifier.Observed.VerifyResult,
@@ -1101,8 +1151,9 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
 
     // With --cacert curl's Schannel build validates the server certificate once the handshake is
     // over, so the verifier held its rejection back; a handshake that completed is then refused with it (STD-250, BL-6385).
-    // curl's OpenSSL build judges the certificate, the pin and the stapled status only after SSL_connect, so it holds
-    // every refusal back, the staple's included, and keeps what the completed handshake negotiated (STD-401, BL-6710).
+    // curl's OpenSSL build judges the host name, the pin and the stapled status only after SSL_connect, so it holds
+    // those refusals back, the staple's included, and keeps what the completed handshake negotiated (STD-401, BL-6710);
+    // a chain that fails verification it refuses inside the handshake (STD-471, BL-6880, ADR-1661).
     private HandBuiltHandshake WithDeferredRejection(HandBuiltCertificateVerifier verifier, HandBuiltHandshake handshake) =>
         handshake.Failure is not null ? handshake
             : verifier.DeferredRejection is { } rejected ? RefusedAfterHandshake(handshake, new TlsHandshakeFailure(TlsAlertDescription.BadCertificate, rejected))
@@ -1237,10 +1288,11 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
         _matchesSchannelBuild ? TlsFailureMessages.SchannelHandBuiltHandshakeFailure(failure, _options.MinimumVersion, _options.MaximumVersion)
         : TlsFailureMessages.OpenSslHandBuiltHandshakeFailure(failure);
 
-    // Exit 35, except that the Schannel build reads a server's unknown_ca alert as SEC_E_UNTRUSTED_ROOT, exit 60 (STD-331).
+    // Exit 35, except that the Schannel build reads a server's unknown_ca alert as SEC_E_UNTRUSTED_ROOT, exit 60 (STD-331),
+    // and the OpenSSL build reads a server's certificate_expired alert as a failed verification, exit 60 (BL-6971).
     private CurlExitCode HandshakeFailureExitCode(TlsHandshakeFailure failure) =>
         _matchesSchannelBuild ? TlsFailureMessages.SchannelHandBuiltHandshakeExitCode(failure, _options.MinimumVersion, _options.MaximumVersion)
-        : CurlExitCode.SslConnectError;
+        : TlsFailureMessages.OpenSslHandBuiltHandshakeExitCode(failure);
 
     // What a handshake was prepared with: the ClientHello's settings, the client certificates
     // the connection disposes, and the verifier that judges the server's chain.

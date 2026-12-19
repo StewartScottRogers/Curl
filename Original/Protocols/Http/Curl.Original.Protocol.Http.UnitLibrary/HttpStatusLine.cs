@@ -61,7 +61,7 @@ internal sealed class HttpStatusLine(Version version, int statusCode, string rea
     {
         if (!line.StartsWith("HTTP/", StringComparison.OrdinalIgnoreCase))
         {
-            throw Unsupported(HttpTransferMessages.Http09NotAllowed);
+            throw Http09Refused();
         }
 
         if (!line.StartsWith("HTTP/", StringComparison.Ordinal))
@@ -128,7 +128,7 @@ internal sealed class HttpStatusLine(Version version, int statusCode, string rea
     {
         if (!CanBeginStatusLine(received, http200Aliases))
         {
-            throw Unsupported(HttpTransferMessages.Http09NotAllowed);
+            throw Http09Refused();
         }
     }
 
@@ -242,6 +242,11 @@ internal sealed class HttpStatusLine(Version version, int statusCode, string rea
     private static bool IsThreeDigits(ReadOnlySpan<char> code) => !code.ContainsAnyExceptInRange('0', '9');
 
     private static HttpStatusLine AssumedOk() => new(HttpVersion.Version10, 200, string.Empty);
+
+    // The refusal carries no -v info line of its own: the head reader writes curl's line before the refused bytes, and
+    // curl writes it once, not again after them (measured with curl 8.24.0, BL-6907, STD-488).
+    private static HttpTransferException Http09Refused() =>
+        new(CurlExitCode.UnsupportedProtocol, HttpTransferMessages.Http09NotAllowed);
 
     private static HttpTransferException Unsupported(string message) =>
         HttpTransferException.Failf(CurlExitCode.UnsupportedProtocol, message);

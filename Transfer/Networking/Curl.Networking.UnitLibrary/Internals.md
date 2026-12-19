@@ -26,7 +26,7 @@ Per ADR-0140 and ADR-0162 (BL-708) there are two TLS providers, and `TlsClientRo
 picks one from a `TlsClientOptions` as one pure function: `HandBuiltTlsProvider` when a row of
 ADR-0140's table holds (today a `MaximumVersion` of TLS 1.0 or 1.1, `RequireCertificateStatus`
 for `--cert-status` by ADR-0191, and `Curves` or `SignatureAlgorithms` by ADR-0151, and `SslSessionsFile` for `--ssl-sessions` by ADR-0319, whose `TlsSessionCache` the hand-built provider offers and keeps TLS 1.3 sessions in, and `Ech` (any mode `EchModes.Of` does not read as `Off`) for `--ech` by ADR-0327, where `EchOffer` decides the TLS 1.3 hello's GREASE or ECH configuration (the `ecl:` list, else the host's HTTPS record through `IEchConfigListLookup`, which `DohDnsResolver` implements), `hard` without a usable one is exit 35 and a rejected offer exit 101 (per ADR-0359, BL-1107, measured with curl 8.21.0 on OpenSSL 4.0.0: `pn:` or `ecl:` without a mode is `hard`, a usable list below TLS 1.3 is exit 35 with OpenSSL's `no protocols available`, and per ADR-0461 (BL-1950) a usable list makes the hello TLS 1.3 alone, so a TLS 1.2 ServerHello is exit 35 with OpenSSL's `unsupported protocol`, `EchOffer.InfoLines` are curl's `ECH:` setup lines written before the hello, and exit 101 writes `EchRetryConfigsText.Rejected`'s lines, the server's `retry_configs` in base64 and `for <inner> from <outer>, 424 -106` or `ECH: no retry_configs (rv = 1)`, and OpenSSL's `ech required` text; GREASE a server answers with `retry_configs` puts `got retry-configs` in the result and `EchRetryConfigsText.Grease`'s lines in `TlsHandshakeEvent.EchRetryConfigLines`, BL-1171), and `NoSessionId` for `--no-sessionid` and `AllowBeast` with a TLS 1.0 minimum for `--ssl-allow-beast` by ADR-0330 (BL-713): the hand-built provider offers and keeps the run's `TlsSessionCache` sessions by default, `--ssl-sessions` or not, none under `NoSessionId`, and `AllowBeast` turns off the TLS 1.0 CBC empty fragment (`InsertsEmptyFragment`), and `AllowEarlyData` for `--tls-earlydata` by ADR-0337 (BL-1105): on a resumed TLS 1.3 session allowing early data with an offered ALPN protocol the provider returns an `EarlyDataTlsConnection`, whose first write runs the handshake carrying it as 0-RTT early data, a failure thrown as `DeferredTlsHandshakeFailedException`; each option task
-adds its row and a data row in `TlsClientRoutingTests`; `KeyLogFile`, the OpenSSL build's `SSLKEYLOGFILE`, is ADR-0518's row (BL-2327): the provider hands `Curl.Tls`'s TLS 1.2 and TLS 1.3 settings one `NssKeyLogFile`, which appends each `CLIENT_RANDOM` line and each TLS 1.3 traffic secret line (BL-2339) and skips a file it cannot write), `SslStreamTlsProvider` otherwise. Per
+adds its row and a data row in `TlsClientRoutingTests`; `KeyLogFile`, the OpenSSL build's `SSLKEYLOGFILE`, is ADR-0518's row (BL-2327): the provider hands `Curl.Tls`'s TLS 1.2 and TLS 1.3 settings one `NssKeyLogFile`, which appends each `CLIENT_RANDOM` line and each TLS 1.3 traffic secret line (BL-2339) and skips a file it cannot write; a verified OpenSSL-build connection with a client certificate (`ClientCertificate` or `ClientCertificateBlob`, not `-k`) is ADR-1661's row (BL-6880), because `SslStream` on Linux sends the certificate before it judges the server's chain), `SslStreamTlsProvider` otherwise. Per
 ADR-0284 (BL-709) `CurvesAndSignatureAlgorithms.Apply` reads `--curves` through `OpenSslGroupList`
 and `--sigalgs` through `OpenSslSignatureAlgorithmList` (OpenSSL 3.5's syntax on every platform)
 and swaps the result into the profile's `supported_groups`, `key_share` and `signature_algorithms` in the OpenSSL build; the Schannel build ignores both, as curl 8.22.0 Schannel does (ADR-0874, BL-3305);
@@ -55,7 +55,16 @@ cut to the signature schemes and groups the client can honour, and the options c
 captures the first record and rebuilds it from the profile. Both providers judge the server's certificate with
 `ServerCertificateVerification` (trust anchors, tolerated chain errors, each build's name check,
 exit 60 and 77); the hand-built path reaches it through `HandBuiltCertificateVerifier`, which
-builds the chain and the `SslPolicyErrors` `SslStream` would. Every chain build this project makes
+builds the chain and the `SslPolicyErrors` `SslStream` would. Per ADR-1661 (BL-6880, STD-471) the OpenSSL build
+without `-k` (`ServerCertificateVerification.VerifiesChainInHandshake`) refuses a chain that fails verification
+inside the handshake, as curl 8.24.0's `SSL_VERIFY_PEER` does: `Judge` words its refusal `SSL certificate problem:
+<reason>` (`IsRefusedInHandshake`; `VerifyPeer` keeps the post-handshake `SSL certificate OpenSSL verify result:
+<reason> (<code>)`), `HandBuiltCertificateVerifier` refuses it at the server's Certificate with
+`OpenSslVerifyAlert.Of(verify result)`, OpenSSL's `ssl_x509err2alert` alert, and keeps it as
+`AlertRefusingChainInHandshake`, so the `-v` trace holds the sent alert in place of its record header
+(`HoldAlertRefusingChainInHandshake`, `HoldSentAlertInPlaceOfItsRecordHeader`) and the
+failed handshake reports nothing negotiated; a name or pin refusal is still held back until the handshake ends.
+Every chain build this project makes
 itself goes through `CertificateChainBuild`: .NET on Linux throws for OpenSSL's error 1 (a name
 constraint that does not decode), which it answers as a refused, empty chain whose verify result is
 1 (ADR-1446, BL-6061); `SslStream`'s own build inside a handshake does not go through it, so when that
@@ -88,7 +97,11 @@ decoded and signature-checked by `CertificateRevocationList`, exit 60 with OpenS
 the Schannel build ignores `--crlfile`. Per ADR-1484 (BL-6105, STD-233) those lists also look up,
 per certificate, the `<issuer hash>.r<n>` files of the `--capath` directories, and of the lists from
 one issuer the valid one with the newest `thisUpdate` is used. The hand-built path's other exit 35 texts are
-`TlsFailureMessages.SchannelHandBuiltHandshakeFailure` and `OpenSslHandBuiltHandshakeFailure`.
+`TlsFailureMessages.SchannelHandBuiltHandshakeFailure` and `OpenSslHandBuiltHandshakeFailure`. Per ADR-1672 (BL-6911)
+the OpenSSL one words a failure the client found itself by OpenSSL's own error (`wrong version number` for a record of
+another major version, `unexpected message`, `length mismatch`), and its trace holds the alert the client sent of its own in
+place of its record header (`HoldAlertOfItsOwn`), reports the cipher selection ahead of the ALPN offer
+(`ReportAlpnOffer`) and traces the `decode_error` alert for a transport that closed inside a record or message.
 Its tests run it against a server-side `SslStream` over `Fakes/InMemoryDuplexStream`, TLS 1.3
 excluded on macOS, and compare each failure with `SslStreamTlsProvider`'s.
 Per ADR-1052 (BL-4249) both providers implement `ITlsProvider.VerifyServerCertificateChain` through
@@ -124,7 +137,7 @@ Schannel build ignores it and reports its one warning, unwrapped, in `SslStreamT
 for the console to print wrapped at the terminal width (two lines at curl's default 79 columns).
 The OpenSSL build also reads `X509 CERTIFICATE` and `TRUSTED CERTIFICATE` blocks of a `--cacert` file and of `--capath` hashed files (`OpenSslCaFile`, ADR-1351, ADR-1363, ADR-1380), trust settings from a `--cacert` file's `TRUSTED CERTIFICATE` blocks only and from any of a `--capath` file's certificate blocks:
 when the settings of the lowest listed certificate above the server's own (else the server's own) refuse
-server authentication, the first copy of a certificate winning, the `--cacert` file before the directories, the chain is exit 60 `certificate rejected (28)`, unless the leaf does not carry the target's host name or address, which is reported first, with verify result 1 (ADR-1372);
+server authentication, the first copy of a certificate winning, the `--cacert` file before the directories, the chain is exit 60 `certificate rejected (28)`, unless the leaf does not carry the target's host name or address, which is reported first, with verify result 1 (ADR-1372) unless the build verifies the chain inside the handshake, where the chain's refusal outranks the name (ADR-1666);
 without `--cacert`, a rejected `--capath` certificate that is the root of a system store chain built without fault is not refused. With `--cert` (`TlsClientOptions.ClientCertificate`, split into
 file and passphrase by `ClientCertificateArgument` as curl splits it) it presents a client
 certificate that `ClientCertificateLoader` loads: PKCS#12 in the Schannel build, PEM with
@@ -279,9 +292,8 @@ CONNECT reports curl 8.21.0's `-v` lines on the target's `Events` through `Conne
 (`ReportRequestHeader`), each reply line (`ReportResponseHeader`) with `<scheme> authentication
 problem, ignoring.` after a `407`'s `Proxy-Authenticate` line refusing a sent Basic or Digest value,
 and `Connect me again please` before a redial. Per ADR-0342 (BL-964) a `2xx` reply is followed by
-`CONNECT phase completed for HTTP proxy` and `CONNECT tunnel established, response <code>`, and the
-OpenSSL build (`HttpProxyTunnelOptions.MatchesSchannelBuild` false, the default off Windows) writes
-`allocate connect buffer` once per proxy connection before its first CONNECT's lines. Through a SOCKS proxy (`Socks4`, `Socks4a`, `Socks5`,
+`CONNECT phase completed for HTTP proxy` and `CONNECT tunnel established, response <code>` (curl 8.24.0 writes no `allocate connect buffer` line in
+either build, BL-6907). Through a SOCKS proxy (`Socks4`, `Socks4a`, `Socks5`,
 `Socks5Hostname`) `SocksProxyTunnel` runs curl 8.21.0's handshake, measured byte for byte
 (BL-213): `Socks4Handshake` resolves the target locally and sends its first IPv4 address,
 SOCKS4a sends the host as written; `Socks5Handshake` offers no authentication and GSSAPI (and

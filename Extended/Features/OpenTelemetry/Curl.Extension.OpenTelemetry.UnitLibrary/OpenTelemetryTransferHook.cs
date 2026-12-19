@@ -81,7 +81,7 @@ internal sealed class OpenTelemetryTransferHook(string endpoint, Action<Span<byt
         var span = OtlpHttpClientSpan.For(traceParent, context, result, start, context.TimeProvider.GetUtcNow());
         var exporter = new OtlpHttpExporter(services.Connector)
         {
-            Proxy = context.Proxy,
+            SelectProxy = services.EndpointProxySelectorFor(context),
             NoProxy = context.NoProxy,
             TimeProvider = context.TimeProvider,
         };

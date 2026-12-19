@@ -310,6 +310,7 @@ internal sealed class Amqp0ClientFlow(IConnection transport, Stream output, ITra
         try
         {
             await output.WriteAsync(body, cancellationToken).ConfigureAwait(false);
+            await output.FlushAsync(cancellationToken).ConfigureAwait(false); // a buffered output fails here, still before the acknowledgement (EXT-217)
         }
         catch (IOException)
         {

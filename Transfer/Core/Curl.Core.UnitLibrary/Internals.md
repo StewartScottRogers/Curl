@@ -100,8 +100,10 @@ environment is always HTTP) and `socks://` is SOCKS4 (BL-269). `CurlComposition`
 libcurl's `Curl_mime_prepare_headers` chooses them, files opened through `IFileSystem` while
 building so `Content-Length` is known (a build handed `takeFileOpenedBeforeTrace` reads the open it gives
 for a path, as `Curl.Console` keeps a named pipe's under `--trace`, ADR-1523), then streamed; an unopenable file is exit 26 before
-anything is sent, except a directory off Windows (`SendsDirectoryEmpty`), which goes as a part
-with its file name and no data, the body chunked, as curl's Linux build sends it (CGR-069, BL-3896). The text encoding and the boundary source are injected. A part's
+anything is sent, and a directory (and, off Windows, a file the process may not read,
+`UnreadableFileFailsTheRead`) is exit 26 with `read error getting mime data`, as curl 8.24.0 gives it (STD-474, BL-6882);
+`SendsDirectoryEmpty`, off by default, sends a directory as a part with its file name and no data, the body chunked, as
+curl 8.18.0 on Linux sent it (CGR-069, BL-3896). The text encoding and the boundary source are injected. A part's
 `Encoder` (`;encoder=`) goes through `MultipartPartEncoder`: every file part streams, and
 `base64`, `quoted-printable` and `7bit` files are encoded as they are sent by
 `EncodedReadStream`, never held whole; a seekable `7bit` file is read through once while

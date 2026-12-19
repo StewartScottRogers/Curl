@@ -148,6 +148,7 @@ public sealed class HttpExchangeLogTests
     [DataRow("location", "https://u@host:8443/p?q=a@b", "https://REDACTED:REDACTED@host:8443/p?q=a@b")]
     [DataRow("LOCATION", "http://host/plain", "http://host/plain")]
     [DataRow("Location", "/k9?access_token=REL_AT_SECRET&a=1", "/k9?access_token=REDACTED&a=1")]
+    [DataRow("Location", "/k9?key=KEYSECRET&code=CODESECRET&access_token=ATSECRET&Access-Token=D", "/k9?key=REDACTED&code=REDACTED&access_token=REDACTED&Access-Token=REDACTED")]
     [DataRow("Location", "http://host/p?token=REDIRQSECRET", "http://host/p?token=REDACTED")]
     [DataRow("Location", "http://host?x=u:p@h", "http://host?x=u:p@h")]
     [DataRow("Location", "http://host", "http://host")]

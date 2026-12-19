@@ -78,7 +78,7 @@ public sealed class StompProtocolHandlerTests
         Assert.AreEqual(CurlExitCode.Ok, result.ExitCode);
         Assert.AreEqual(6L, result.BytesTransferred);
         Assert.AreEqual("onetwo", Encoding.UTF8.GetString(output.ToArray()));
-        Assert.AreEqual("SUBSCRIBE\nid:0\ndestination:/topic/a b\nack:auto\n\n\0", connection.WrittenText.ElementAt(1));
+        Assert.AreEqual("SUBSCRIBE\nid:0\ndestination:/topic/a b\nack:client-individual\n\n\0", connection.WrittenText.ElementAt(1));
     }
 
     [TestMethod]
@@ -287,6 +287,46 @@ public sealed class StompProtocolHandlerTests
 
         Assert.AreEqual(CurlExitCode.WriteError, result.ExitCode);
         Assert.AreEqual("Failure writing output to destination, passed 3 returned 0", result.ErrorMessage);
+    }
+
+    [TestMethod]
+    public async Task ExecuteAsync_OutputFails_NeverAcknowledgesTheMessageSoTheBrokerKeepsIt()
+    {
+        ScriptedStompConnection connection = ScriptedStompConnection.Replaying(Connected, "MESSAGE\nsubscription:0\nmessage-id:1\nack:a-1\n\nabc\0");
+
+        TransferResult result = await ExecuteAsync(connection, "stomp://broker/q", new FailingStream());
+
+        Assert.AreEqual(CurlExitCode.WriteError, result.ExitCode);
+        Assert.IsFalse(connection.WrittenText.Any(frame => frame.StartsWith("ACK", StringComparison.Ordinal)));
+    }
+
+    [TestMethod]
+    public async Task ExecuteAsync_NoBody_AcknowledgesEachMessageAfterWritingItByItsAckHeader()
+    {
+        ScriptedStompConnection connection = ScriptedStompConnection.Replaying(
+            Connected,
+            "MESSAGE\nsubscription:0\nmessage-id:1\nack:a-1\n\none\0",
+            "MESSAGE\nsubscription:0\nmessage-id:2\n\ntwo\0",
+            "MESSAGE\nsubscription:0\nmessage-id:3\nack:a-3\n\nthree\0");
+        MemoryStream output = new();
+
+        TransferResult result = await ExecuteAsync(connection, "stomp://broker/q", output);
+
+        Assert.AreEqual(CurlExitCode.Ok, result.ExitCode);
+        Assert.AreEqual("onetwothree", Encoding.UTF8.GetString(output.ToArray()));
+        CollectionAssert.AreEqual(new[] { "ACK\nid:a-1\n\n\0", "ACK\nid:a-3\n\n\0" }, connection.WrittenText.Skip(2).ToArray());
+    }
+
+    [TestMethod]
+    public async Task ExecuteAsync_AcknowledgementCannotBeSent_StillEndsOkBecauseTheBodyIsWritten()
+    {
+        ScriptedStompConnection connection = new(Encoding.UTF8.GetBytes(Connected), Encoding.UTF8.GetBytes("MESSAGE\nsubscription:0\nmessage-id:1\nack:a-1\n\nabc\0")) { FailsWritesAfter = 2 };
+        MemoryStream output = new();
+
+        TransferResult result = await ExecuteAsync(connection, "stomp://broker/q", output);
+
+        Assert.AreEqual(CurlExitCode.Ok, result.ExitCode);
+        Assert.AreEqual("abc", Encoding.UTF8.GetString(output.ToArray()));
     }
 
     [TestMethod]

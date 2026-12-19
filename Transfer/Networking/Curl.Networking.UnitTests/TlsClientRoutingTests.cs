@@ -19,7 +19,6 @@ public sealed class TlsClientRoutingTests
         [new TlsClientOptions()],
         [new TlsClientOptions(Insecure: true)],
         [new TlsClientOptions(CaCertificateFile: "ca.pem", CaCertificateDirectory: "certs", SkipRevocationCheck: true)],
-        [new TlsClientOptions(ClientCertificate: "client.p12", Passphrase: "secret")],
         [new TlsClientOptions(Tls13Ciphers: "TLS_AES_128_GCM_SHA256")],
         [new TlsClientOptions(SkipRevocationCheck: true, RevocationCheckBestEffort: true, UseAlpn: false)],
         [new TlsClientOptions(MinimumVersion: TlsVersion.Tls12)],
@@ -291,6 +290,21 @@ public sealed class TlsClientRoutingTests
     }
 
     [TestMethod]
+    [DataRow(true, TlsClientRoute.SslStream)]
+    [DataRow(false, TlsClientRoute.HandBuilt)]
+    public void ChooseInBuild_WithAClientCertificate_IsSslStreamOnlyInTheSchannelBuild(bool matchesSchannelBuild, TlsClientRoute expected)
+    {
+        var options = new TlsClientOptions(ClientCertificate: "client.p12", Passphrase: "secret");
+        Diagnostics.Arrange("Schannel build", matchesSchannelBuild);
+
+        var actual = TlsClientRouting.ChooseInBuild(options, matchesSchannelBuild);
+
+        Diagnostics.Act("route", actual);
+        Diagnostics.Assert("route", expected, actual);
+        Assert.AreEqual(expected, actual);
+    }
+
+    [TestMethod]
     [DynamicData(nameof(PlainOptionSets))]
     public void Reason_WithAPlainOptionSet_IsNull(TlsClientOptions options)
     {
@@ -335,6 +349,28 @@ public sealed class TlsClientRoutingTests
         Diagnostics.Act("reason", actual ?? "null");
         Diagnostics.Assert("reason", expected ?? "null", actual ?? "null");
 
+        Assert.AreEqual(expected, actual);
+    }
+
+    // STD-471 (BL-6880): curl 8.24.0's OpenSSL build refuses an unverified server before it sends the client certificate,
+    // which SslStream on Linux sends first, so a verified OpenSSL-build connection with --cert runs on the hand-built client.
+    [TestMethod]
+    [DataRow(false, "cli.pem", false, false, "the OpenSSL build refuses an unverified server before it sends the client certificate, which SslStream does not")]
+    [DataRow(false, null, true, false, "the OpenSSL build refuses an unverified server before it sends the client certificate, which SslStream does not")]
+    [DataRow(false, "cli.pem", false, true, null)]
+    [DataRow(false, null, false, false, null)]
+    [DataRow(true, "cli.pem", false, false, null)]
+    public void ReasonInBuild_WithAClientCertificate_RunsAVerifiedOpenSslBuildConnectionByHand(bool matchesSchannelBuild, string? clientCertificate, bool hasBlob, bool insecure, string? expected)
+    {
+        var options = new TlsClientOptions(ClientCertificate: clientCertificate, ClientCertificateBlob: hasBlob ? new ReadOnlyMemory<byte>([1]) : (ReadOnlyMemory<byte>?)null, Insecure: insecure);
+        Diagnostics.Arrange("Schannel build", matchesSchannelBuild);
+        Diagnostics.Arrange("client certificate", clientCertificate ?? (hasBlob ? "(blob)" : "none"));
+        Diagnostics.Arrange("insecure", insecure);
+
+        var actual = TlsClientRouting.ReasonInBuild(options, matchesSchannelBuild);
+
+        Diagnostics.Act("reason", actual ?? "null");
+        Diagnostics.Assert("reason", expected ?? "null", actual ?? "null");
         Assert.AreEqual(expected, actual);
     }
 

@@ -313,6 +313,22 @@ public sealed class TransferWriteOutVariablesJsonTests
         Assert.AreEqual(string.Empty, Get(variables, "url"));
     }
 
+    [TestMethod]
+    [DataRow(false, "\"url_effective\":\"\",", DisplayName = "an empty effective URL")]
+    [DataRow(true, "\"url_effective\":null,", DisplayName = "URL rejected before the handle held one")]
+    public void TryGetVariableText_JsonOfAnEmptyEffectiveUrl_PrintsNullOnlyWhenNeverSet(bool wasNeverSet, string expected)
+    {
+        TransferWriteOutVariables variables = new(TransferResult.Success(0), "http://a b/", 0, string.Empty, null, Clock)
+        {
+            EffectiveUrlWasNeverSet = wasNeverSet,
+        };
+
+        string json = Get(variables, "json");
+
+        Assert.Contains(expected, json, StringComparison.Ordinal);
+        Assert.AreEqual(string.Empty, Get(variables, "url_effective"));
+    }
+
     private static TransferWriteOutVariables WithReport(TransferReport report)
     {
         return new TransferWriteOutVariables(TransferResult.Success(0) with { Report = report }, "http://h/", 0, "http://h/", "http", Clock);

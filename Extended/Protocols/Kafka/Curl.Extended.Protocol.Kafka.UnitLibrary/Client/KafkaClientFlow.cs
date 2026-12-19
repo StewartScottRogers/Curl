@@ -35,7 +35,8 @@ internal sealed class KafkaClientFlow(IConnection transport, Stream output, ITra
     /// Authenticates with <paramref name="mechanism"/> (ADR-1082, ADR-1317): SaslHandshake v1 naming it, then SaslAuthenticate
     /// v0 carrying the RFC 4616 PLAIN message, or the three SCRAM messages of RFC 5802 for SCRAM-SHA-256 and SCRAM-SHA-512. When
     /// the broker does not enable PLAIN but offers a SCRAM mechanism this gives the strongest one, for the caller to reconnect and
-    /// try; it gives <see langword="null"/> once authenticated. Any other refusal ends with exit 67 and the broker's message.
+    /// try, and gives SCRAM-SHA-256 when the broker refused the SCRAM-SHA-512 credentials but enables SCRAM-SHA-256 too (EXT-225); it
+    /// gives <see langword="null"/> once authenticated. Any other refusal ends with exit 67 and the broker's message.
     /// </summary>
     internal async ValueTask<string?> AuthenticateAsync(System.Net.NetworkCredential credentials, string mechanism)
     {
@@ -53,9 +54,21 @@ internal sealed class KafkaClientFlow(IConnection transport, Stream output, ITra
             return null;
         }
 
-        await ScramAsync(credentials, mechanism).ConfigureAwait(false);
-        return null;
+        try
+        {
+            await ScramAsync(credentials, mechanism).ConfigureAwait(false);
+            return null;
+        }
+        catch (KafkaClientException refused) when (refused.ExitCode == CurlExitCode.LoginDenied && FallsBackToSha256(mechanism, handshake.Mechanisms))
+        {
+            return KafkaSaslMechanisms.ScramSha256;
+        }
     }
+
+    // Kafka stores SCRAM credentials per mechanism (KIP-84), so a user who has only SCRAM-SHA-256 credentials is refused by
+    // SCRAM-SHA-512 on a broker that enables both: the caller then reconnects and tries SCRAM-SHA-256 (EXT-225, BL-6905).
+    private static bool FallsBackToSha256(string refusedMechanism, IReadOnlyList<string> enabled) =>
+        refusedMechanism == KafkaSaslMechanisms.ScramSha512 && enabled.Contains(KafkaSaslMechanisms.ScramSha256, StringComparer.Ordinal);
 
     /// <summary>
     /// Authenticates with OAUTHBEARER (RFC 7628, KIP-255) for <c>--oauth2-bearer</c>: SaslHandshake v1 naming it, then SaslAuthenticate v0

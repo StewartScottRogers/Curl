@@ -1,14 +1,16 @@
 namespace Curl.Extension.Abstractions;
 
 /// <summary>
-/// The transfer's own <c>--resolve</c> and <c>--connect-to</c> values, for an extension that opens connections of its
-/// own (for example <c>--odoh-proxy</c>) and dials them as curl dials the transfer's: a <c>--resolve</c> entry pins a
-/// host and port to an address, a <c>--connect-to</c> mapping sends a host and port to another.
+/// The transfer's own <c>--resolve</c>, <c>--connect-to</c> and <c>--preproxy</c> values, for an extension that opens
+/// connections of its own (for example <c>--odoh-proxy</c>) and dials them as curl dials the transfer's: a <c>--resolve</c>
+/// entry pins a host and port to an address, a <c>--connect-to</c> mapping sends a host and port to another, and a
+/// pre-proxy is the SOCKS proxy the connector dials first on the way to an HTTP or HTTPS proxy.
 /// </summary>
 /// <param name="ResolveEntries">The <c>--resolve</c> values, verbatim, in the order given.</param>
 /// <param name="ConnectToMappings">The <c>--connect-to</c> values, verbatim, in the order given.</param>
-public sealed record ExtensionConnectionOverrides(IReadOnlyList<string> ResolveEntries, IReadOnlyList<string> ConnectToMappings)
+/// <param name="PreProxy">The <c>--preproxy</c> value, verbatim, or <see langword="null" /> when none was given.</param>
+public sealed record ExtensionConnectionOverrides(IReadOnlyList<string> ResolveEntries, IReadOnlyList<string> ConnectToMappings, string? PreProxy = null)
 {
-    /// <summary>Gets the overrides of a transfer with neither option.</summary>
+    /// <summary>Gets the overrides of a transfer with none of the options.</summary>
     public static ExtensionConnectionOverrides None { get; } = new([], []);
 }

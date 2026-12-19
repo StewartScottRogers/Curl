@@ -24,7 +24,7 @@ public sealed class ServerCertificateVerificationTrustedCertificateTests
     private const string ServerAuthentication = "1.3.6.1.5.5.7.3.1";
     private const string EmailProtection = "1.3.6.1.5.5.7.3.4";
     private const string AnyUse = "2.5.29.37.0";
-    private const string Rejected = "SSL certificate OpenSSL verify result: certificate rejected (28)";
+    private const string Rejected = "SSL certificate problem: certificate rejected";
 
     private static readonly Asn1Tag RejectTag = new(TagClass.ContextSpecific, 0, isConstructed: true);
 

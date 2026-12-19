@@ -198,7 +198,7 @@ public sealed class RtspProtocolHandler(
             session.RequestOrigin = OriginOf(context.Url);
             session.ConnectionNumber = connect.ConnectionNumber;
             plan = await plan.WithUploadAsync(context.Upload, context.CancellationToken).ConfigureAwait(false);
-            TransferResult result = await RequestAsync(connection, context, session).ConfigureAwait(false);
+            TransferResult result = await RequestNamingClosingLineOnCancelAsync(connection, context, session).ConfigureAwait(false);
             ReportConnectionEnd(context.Events, target, connect, result, session.ClosesConnection, ReceivedSuccessfully(result));
             return StampTimings(result, context, started, connect, connectEnded);
         }
@@ -222,6 +222,27 @@ public sealed class RtspProtocolHandler(
 
     /// <summary>Tells whether the perform was a <c>RECEIVE</c> that read without failing, whose connection the next request reads on (BL-5291).</summary>
     private bool ReceivedSuccessfully(TransferResult result) => plan.Kind == RtspRequestKind.Receive && result.IsSuccess;
+
+    /// <summary>
+    /// Makes the perform's request; when <c>-m</c> or the low-speed limit cancels it, puts <c>closing connection #N</c> on
+    /// the cancellation so the engine writes it after the failure's text, as curl does for a connection it closes on a
+    /// timeout (STD-510).
+    /// </summary>
+    private async Task<TransferResult> RequestNamingClosingLineOnCancelAsync(IConnection connection, ITransferContext context, RtspSessionState session)
+    {
+        try
+        {
+            return await RequestAsync(connection, context, session).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException cancelled)
+        {
+            cancelled.Data[CancelledClosingLineDataKey] = RtspVerboseLines.Dropped(TransferResult.Failure(CurlExitCode.OperationTimedOut, string.Empty), session.ConnectionNumber);
+            throw;
+        }
+    }
+
+    /// <summary>The key the engine reads a cancelled transfer's closing <c>-v</c> line from, spelled as <c>TransferPerformer.CancelledClosingLineDataKey</c> spells it.</summary>
+    private const string CancelledClosingLineDataKey = "Curl.Engine.ClosingConnectionLine";
 
     /// <summary>
     /// Makes the perform's request: a <c>RECEIVE</c>, which keeps its connection for the next request (BL-5291),
@@ -275,6 +296,11 @@ public sealed class RtspProtocolHandler(
         catch (RtspTransferException failure)
         {
             TransferResult failed = Fail(context.Events, failure.ExitCode, failure.Message);
+            if (failure.RefusedLine is { } refusedLine)
+            {
+                context.Events.ReportResponseHeader(refusedLine);
+            }
+
             return failure.StatusCode == 0 && failure.HeaderLength == 0
                 ? failed
                 : failed with { Report = new TransferReport { ResponseCode = failure.StatusCode, Method = plan.MethodName, HeaderSize = failure.HeaderLength } };
@@ -397,9 +423,9 @@ public sealed class RtspProtocolHandler(
         }
 
         string? authorization = answer ?? Authorization(context, options, []);
-        if (answer is not null)
+        if (RtspVerboseLines.ServerAuthUsing(authorization, options.AuthSchemes, context.Credentials?.UserName) is { } authUsing)
         {
-            events.ReportInfo(RtspVerboseLines.ServerAuthUsing(answer, context.Credentials?.UserName));
+            events.ReportInfo(authUsing);
         }
 
         byte[] requestHead = FormatHead(context, options, session, authorization);
@@ -436,17 +462,12 @@ public sealed class RtspProtocolHandler(
         session.LastReceivedSequenceNumber = head.SequenceNumber;
         TransferReport report = ReportOf(head, session, requestSize) with { RedirectUrl = plan.IsToolTransfer ? null : RtspRedirectLocation.Find(context.Url, head) };
         (string? answerToChallenge, HttpRequestOptions statusOptions) = ChallengeAnswer(context, options, head, authorization);
-        if (StatusFailure(head, statusOptions, context.MaxFileSize, events) is { } statusFailure)
+        if (StatusFailure(head, statusOptions, context.MaxFileSize, events, answerToChallenge is not null) is { } statusFailure)
         {
             return new(statusFailure with { Report = report }, null);
         }
 
-        if (answerToChallenge is not null)
-        {
-            RtspVerboseLines.ReportIgnoredBody(events, head);
-        }
-
-        long bodyRead = await ReadBodyCarryingReportOnCancelAsync(connection, context, head, report).ConfigureAwait(false);
+        long bodyRead = await ReadBodyCarryingReportOnCancelAsync(connection, context, head, report, answerToChallenge is not null).ConfigureAwait(false);
         await TakeBytesAfterReplyAsync(head, session, context.CancellationToken).ConfigureAwait(false);
         context.Progress.ReportTransferDone();
         TransferResult result = ReplyOutcome(events, head, sequenceNumber, bodyRead);
@@ -493,11 +514,11 @@ public sealed class RtspProtocolHandler(
     /// Reads the body; when <c>-m</c> cancels the read, puts the reply's report (its status and headers) on the cancellation
     /// so the timed-out transfer still reports the response code, as curl 8.23.0 does (STD-369).
     /// </summary>
-    private async ValueTask<long> ReadBodyCarryingReportOnCancelAsync(IConnection connection, ITransferContext context, RtspReplyHead head, TransferReport report)
+    private async ValueTask<long> ReadBodyCarryingReportOnCancelAsync(IConnection connection, ITransferContext context, RtspReplyHead head, TransferReport report, bool ignoresBody)
     {
         try
         {
-            return await ReadBodyAsync(connection, context, head).ConfigureAwait(false);
+            return await ReadBodyAsync(connection, context, head, ignoresBody).ConfigureAwait(false);
         }
         catch (OperationCanceledException cancelled)
         {
@@ -555,13 +576,14 @@ public sealed class RtspProtocolHandler(
 
     /// <summary>
     /// Reads the reply body unless the plan leaves it unread, writing it to the body output when the
-    /// plan writes it and discarding it otherwise (BL-2789).
+    /// plan writes it and discarding it otherwise (BL-2789). The body of a <c>401</c> the request is sent again to
+    /// answer is ignored: neither written nor reported as received data, as curl 8.24.0 does (STD-510).
     /// </summary>
     /// <returns>How many body bytes were read.</returns>
-    private async ValueTask<long> ReadBodyAsync(IConnection connection, ITransferContext context, RtspReplyHead head) =>
+    private async ValueTask<long> ReadBodyAsync(IConnection connection, ITransferContext context, RtspReplyHead head, bool ignoresBody) =>
         plan.SkipsReplyBody
             ? 0
-            : await RtspReplyReader.ReadBodyAsync(connection, head.Remaining, head.ContentLength, plan.WritesReplyBody(context.NoBody) ? context.Output : null, context.Progress, context.Events, context.CancellationToken).ConfigureAwait(false);
+            : await RtspReplyReader.ReadBodyAsync(connection, head.Remaining, head.ContentLength, plan.WritesReplyBody(context.NoBody) && !ignoresBody ? context.Output : null, context.Progress, context.Events, context.CancellationToken, reportsData: !ignoresBody).ConfigureAwait(false);
 
     /// <summary>
     /// Hands the frames that came in the same read after the reply's body to the interleave sink, as curl 8.22.0's
@@ -583,17 +605,25 @@ public sealed class RtspProtocolHandler(
     /// body is read (BL-1292), else a status below 100 with 1. Reports the head's blank line to
     /// <c>-v</c> as curl 8.21.0 does: after the first two messages, before the last.
     /// </summary>
+    /// <param name="head">The reply's head.</param>
+    /// <param name="options">The options the status is checked with.</param>
+    /// <param name="maxFileSize">The <c>--max-filesize</c> limit, or <see langword="null" />.</param>
+    /// <param name="events">Where the <c>-v</c> lines go.</param>
+    /// <param name="ignoresBody">
+    /// <see langword="true" /> when the reply is a <c>401</c> the request is sent again to answer: its
+    /// <c>Ignoring the response-body</c> lines come before the blank line, as curl writes them (STD-510).
+    /// </param>
     /// <returns>The failure, or <see langword="null" /> when the head is accepted.</returns>
-    private static TransferResult? StatusFailure(RtspReplyHead head, HttpRequestOptions options, long? maxFileSize, ITransferEvents events)
+    private static TransferResult? StatusFailure(RtspReplyHead head, HttpRequestOptions options, long? maxFileSize, ITransferEvents events, bool ignoresBody)
     {
         if (head.EndLine is not { } endLine)
         {
+            ReportIgnoredBodyWhen(ignoresBody, events, head);
             return null;
         }
 
-        TransferResult? refused = options.Fail != HttpFailMode.None && head.StatusCode >= LowestErrorStatusCode
-            ? Fail(events, CurlExitCode.HttpReturnedError, RequestedUrlReturnedError(head.StatusCode))
-            : SizeFailure(head.ContentLength, maxFileSize, events);
+        TransferResult? refused = RefusedStatus(head, options, maxFileSize, events);
+        ReportIgnoredBodyWhen(ignoresBody && refused is null, events, head);
         events.ReportResponseHeader(endLine);
         if (refused is not null)
         {
@@ -603,6 +633,21 @@ public sealed class RtspProtocolHandler(
         return head.StatusCode < LowestStatusCode
             ? Fail(events, CurlExitCode.UnsupportedProtocol, UnsupportedResponseCode)
             : null;
+    }
+
+    /// <summary>Fails a status of 400 or more under <c>-f</c> with 22, else a <c>Content-Length</c> over the <c>--max-filesize</c> limit with 63.</summary>
+    /// <returns>The failure, or <see langword="null" /> when neither refuses the head.</returns>
+    private static TransferResult? RefusedStatus(RtspReplyHead head, HttpRequestOptions options, long? maxFileSize, ITransferEvents events) =>
+        options.Fail != HttpFailMode.None && head.StatusCode >= LowestErrorStatusCode
+            ? Fail(events, CurlExitCode.HttpReturnedError, RequestedUrlReturnedError(head.StatusCode))
+            : SizeFailure(head.ContentLength, maxFileSize, events);
+
+    private static void ReportIgnoredBodyWhen(bool ignoresBody, ITransferEvents events, RtspReplyHead head)
+    {
+        if (ignoresBody)
+        {
+            RtspVerboseLines.ReportIgnoredBody(events, head);
+        }
     }
 
     /// <summary>Fails a known <c>Content-Length</c> over a <c>--max-filesize</c> limit above 0 with 63.</summary>

@@ -372,6 +372,8 @@ public sealed partial class ScpFileDownloadTests
     {
         Diagnostics.AssertText("message", new SshTransferException(CurlExitCode.RemoteFileNotFound, message).Message, outcome.Failure?.Message ?? "(none)");
         Assert.AreEqual(new SshTransferException(CurlExitCode.RemoteFileNotFound, message).Message, outcome.Failure?.Message, "message");
+        Assert.IsNotNull(outcome.Failure);
+        Assert.AreEqual(CurlExitCode.RemoteFileNotFound, outcome.Failure.ExitCode, "exit code");
     }
 
     private static byte[] ExecCommand(Outcome outcome)

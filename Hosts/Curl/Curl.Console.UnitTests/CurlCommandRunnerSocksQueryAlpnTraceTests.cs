@@ -12,7 +12,7 @@ namespace Curl.Console;
 /// Pins the <c>[SOCKS] query ALPN</c> line of a plain HTTP transfer through a SOCKS proxy, against
 /// curl 8.21.0 (mingw, Schannel) measured on 2026-10-02 with <c>Record-CurlExchange.ps1 -Script</c>
 /// playing a SOCKS5h proxy (BL-1246 Notes): after <c>Established connection</c> and before
-/// <c>using HTTP/1.x</c> under <c>socks</c>, <c>proxy</c> and a named <c>all</c>, and no
+/// the request under <c>socks</c>, <c>proxy</c> and a named <c>all</c>, and no
 /// <c>query ALPN</c> line at all under <c>network</c>. The transfer runs through the production
 /// handler set over a real <see cref="TcpConnector" /> dialing a <see cref="ScriptedTcpDialer" />.
 /// </summary>
@@ -47,8 +47,7 @@ public sealed class CurlCommandRunnerSocksQueryAlpnTraceTests
         Assert.IsTrue(established > 0);
         Diagnostics.Diff("line after Established connection", "* [SOCKS] query ALPN", LineAt(lines, established + 1));
         Assert.AreEqual("* [SOCKS] query ALPN", lines[established + 1]);
-        Diagnostics.Diff("second line after Established connection", "* using HTTP/1.x", LineAt(lines, established + 2));
-        Assert.AreEqual("* using HTTP/1.x", lines[established + 2]);
+        Assert.DoesNotContain("* using HTTP/1.x", lines);
     }
 
     [TestMethod]

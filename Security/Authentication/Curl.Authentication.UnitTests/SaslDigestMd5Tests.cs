@@ -90,6 +90,39 @@ public sealed class SaslDigestMd5Tests
         Assert.AreEqual("DIGEST-MD5 handshake failure (empty challenge message)", exchange.CancelReason);
     }
 
+    // BL-6892 (STD-486): curl's own code cancels with * and writes no -v line, so the handler
+    // goes on to the next mechanism rather than failing with exit 67.
+    [TestMethod]
+    [DataRow("realm=\"r\",nonce=\"n1\",qop=\"auth-int\",algorithm=md5-sess", DisplayName = "qop without auth")]
+    [DataRow("realm=\"r\",qop=\"auth-int\",algorithm=md5-sess", DisplayName = "No nonce")]
+    [DataRow("realm=\"r\",nonce=\"n1\",qop=\"auth-int\"", DisplayName = "No algorithm")]
+    public async Task Begin_DigestMd5ChallengeCurlCannotUseCurlBuild_AnswersNullWithAnEmptyCancelReason(string challenge)
+    {
+        var diagnostics = TestDiagnostics.For(TestContext);
+        diagnostics.Arrange("challenge", challenge);
+        Curl.Protocol.Abstractions.ISaslExchange exchange = new SaslAuthenticator(Encoding.UTF8, () => "c", answerDigestMd5AsSspi: false, securityContexts: null)
+            .Begin("DIGEST-MD5", new Curl.Protocol.Abstractions.SaslRequest(new System.Net.NetworkCredential("u", "s3cret"), null, null, null, "smtp", "127.0.0.1"));
+
+        byte[]? answer = await exchange.RespondAsync(Encoding.ASCII.GetBytes(challenge), CancellationToken.None);
+
+        diagnostics.Act("answer", answer is null ? "(null)" : "bytes");
+        diagnostics.Act("cancel reason", exchange.CancelReason ?? "(null)");
+        Assert.IsNull(answer);
+        Assert.AreEqual(string.Empty, exchange.CancelReason);
+    }
+
+    [TestMethod]
+    public async Task Begin_DigestMd5EmptyChallengeCurlBuild_KeepsCurlsEmptyChallengeLine()
+    {
+        Curl.Protocol.Abstractions.ISaslExchange exchange = new SaslAuthenticator(Encoding.UTF8, () => "c", answerDigestMd5AsSspi: false, securityContexts: null)
+            .Begin("DIGEST-MD5", new Curl.Protocol.Abstractions.SaslRequest(new System.Net.NetworkCredential("u", "s3cret"), null, null, null, "smtp", "127.0.0.1"));
+
+        byte[]? answer = await exchange.RespondAsync(Array.Empty<byte>(), CancellationToken.None);
+
+        Assert.IsNull(answer);
+        Assert.AreEqual("DIGEST-MD5 handshake failure (empty challenge message)", exchange.CancelReason);
+    }
+
     [TestMethod]
     public async Task Begin_DigestMd5ReadableChallengeCurlBuild_AnswersWithoutACancelReason()
     {

@@ -33,7 +33,7 @@ internal static class StompRun
     public const string Receipt = "RECEIPT\nreceipt-id:disconnect\n\n\0";
 
     /// <summary>The SUBSCRIBE frame curl sends for the destination <c>/q</c>.</summary>
-    public const string SubscribeQ = "SUBSCRIBE\nid:0\ndestination:q\nack:auto\n\n\0";
+    public const string SubscribeQ = "SUBSCRIBE\nid:0\ndestination:q\nack:client-individual\n\n\0";
 
     private static readonly InProcessCurlRunner Curl = InProcessCurl.RunAsync;
 
@@ -47,7 +47,7 @@ internal static class StompRun
     /// <param name="frames">What the server sends once curl has subscribed, after which it closes.</param>
     /// <returns>The script.</returns>
     public static ScriptStep[] SubscribeAnswered(string connected, params string[] frames) =>
-        [ScriptStep.ReceiveUntil("\0"), ScriptStep.Send(connected), ScriptStep.ReceiveUntil("ack:auto\n\n\0"), .. frames.Select(ScriptStep.Send)];
+        [ScriptStep.ReceiveUntil("\0"), ScriptStep.Send(connected), ScriptStep.ReceiveUntil("ack:client-individual\n\n\0"), .. frames.Select(ScriptStep.Send)];
 
     /// <summary>Gets a server script that answers CONNECT and then the DISCONNECT with <paramref name="receipt" />.</summary>
     /// <param name="receipt">The server's answer to DISCONNECT, or none to close without one.</param>

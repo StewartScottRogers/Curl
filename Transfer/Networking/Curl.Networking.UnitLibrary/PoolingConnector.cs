@@ -209,7 +209,8 @@ public sealed class PoolingConnector : IConnector, IAsyncDisposable
     /// it (<see cref="IConnection.HasPeerClosed" />) or, unless it multiplexes, has bytes waiting
     /// (<see cref="IConnection.HasInputPending" />), however short a time it sat idle, as
     /// curl 8.24.0 asks every idle connection before it reuses it (ADR-1650, which replaced
-    /// ADR-0467's one-second rule).
+    /// ADR-0467's one-second rule). An <c>rtsp</c> or <c>rtsps</c> connection is never asked: curl 8.24.0
+    /// reuses it and the request fails on it (ADR-1671).
     /// <para>
     /// Before any of that, a connection in use with the key whose session carries several
     /// transfers at once (<see cref="IConnectionSession.ConcurrentTransferLimit" />, once
@@ -555,7 +556,7 @@ public sealed class PoolingConnector : IConnector, IAsyncDisposable
         }
 
         var match = await TakeMatchAsync(key);
-        while (match is not null && (IsTooOld(match, events) || IsFoundDead(match, events)))
+        while (match is not null && (IsTooOld(match, events) || (!IsRtspKey(key) && IsFoundDead(match, events))))
         {
             await match.CloseAsync();
             match = await TakeMatchAsync(key);
@@ -575,6 +576,13 @@ public sealed class PoolingConnector : IConnector, IAsyncDisposable
         events.ReportInfo($"shutting down connection #{match.ConnectionNumber}");
         return true;
     }
+
+    /// <summary>
+    /// Tells whether the key is an RTSP one, whose idle connection curl 8.24.0 never asks whether its peer closed
+    /// it: it reuses the connection and the request fails on it (<c>Empty reply from server</c>), measured against
+    /// a server that closes after each reply while the same exchange over HTTP reports the connection dead (BL-6916).
+    /// </summary>
+    private static bool IsRtspKey(ConnectionPoolKey key) => key.Scheme is "rtsp" or "rtsps";
 
     private bool IsFoundDead(PoolEntry match, ITransferEvents events)
     {

@@ -32,8 +32,73 @@ public sealed partial class TcpConnectorTests
         Assert.IsNull(result.Connection);
         Assert.AreEqual(0, result.ConnectionNumber);
         CollectionAssert.AreEqual(
-            new[] { "  Trying 10.255.255.1:80...", "Connection timeout after 1001 ms" },
+            new[] { "  Trying 10.255.255.1:80...", "Connection timeout after 1001 ms", "Failed to connect to 10.255.255.1:80 after 1001 ms: Timeout was reached" },
             events.Info);
+    }
+
+    [TestMethod]
+    public async Task ConnectAsync_WhenTheConnectLimitIsMaxTime_WritesNoFailedToConnectLine()
+    {
+        // curl 8.24.0 -m 1 http://10.255.255.1/ ends at "Connection timed out after 1000 milliseconds" with no Failed to connect line (BL-6907).
+        var events = new RecordingTransferEvents();
+        var time = new ManualTimeProvider();
+        var dialer = new StallingTcpDialer { OnStalled = () => time.Advance(1001) };
+        var connector = new TcpConnector(new FakeDnsResolver(IPAddress.Parse("10.255.255.1")), dialer, new FakeTlsProvider(), time, connectTimeout: OneSecond) { IsConnectLimitMaxTime = true };
+
+        await ConnectLoggedAsync(connector, new ConnectTarget("10.255.255.1", 80, UseTls: false) { Events = events });
+
+        Assert.DoesNotContain(info => info.StartsWith("Failed to connect", StringComparison.Ordinal), events.Info);
+    }
+
+    [TestMethod]
+    public async Task ConnectAsync_WhenTheConnectTimeoutEndsAMappedDial_NamesTheDestinationAndTheAddressTriedVia()
+    {
+        // curl 8.24.0 --connect-timeout 1 --connect-to h.example:80:10.255.255.1:81 http://h.example/ (BL-6907, STD-488).
+        var events = new RecordingTransferEvents();
+        var time = new ManualTimeProvider();
+        var dialer = new StallingTcpDialer { OnStalled = () => time.Advance(1001) };
+        var connector = new TcpConnector(
+            new FakeDnsResolver(IPAddress.Parse("10.255.255.1")),
+            dialer,
+            new FakeTlsProvider(),
+            time,
+            connectTimeout: OneSecond,
+            connectToMappings: new ConnectToMappings(["h.example:80:10.255.255.1:81"]));
+
+        await ConnectLoggedAsync(connector, new ConnectTarget("h.example", 80, UseTls: false) { Events = events });
+
+        Assert.AreEqual("Failed to connect to h.example:80 via 10.255.255.1:81 after 1001 ms: Timeout was reached", events.Info[^1]);
+    }
+
+    [TestMethod]
+    [DataRow(ProxyKind.Http, DisplayName = "an HTTP proxy tunnel")]
+    [DataRow(ProxyKind.Socks5, DisplayName = "a SOCKS5 proxy")]
+    public async Task ConnectAsync_WhenTheConnectTimeoutEndsTheDialOfAProxy_NamesTheDestinationOverTheProxy(ProxyKind kind)
+    {
+        // curl 8.24.0 --connect-timeout 1 -p -x http://10.255.255.1:3128 http://h.example/ and -x socks5h://10.255.255.1:1080 (BL-6907, STD-488).
+        var events = new RecordingTransferEvents();
+        var time = new ManualTimeProvider();
+        var dialer = new StallingTcpDialer { OnStalled = () => time.Advance(1001) };
+        var connector = new TcpConnector(new FakeDnsResolver(IPAddress.Parse("10.255.255.1")), dialer, new FakeTlsProvider(), time, connectTimeout: OneSecond);
+        var target = new ConnectTarget("h.example", 80, UseTls: false) { Events = events, Proxy = new ProxyEndpoint(kind, "10.255.255.1", 3128, null) };
+
+        var result = await ConnectLoggedAsync(connector, target);
+
+        Assert.AreEqual("Connection timeout after 1001 ms", result.ErrorMessage);
+        Assert.AreEqual("Failed to connect to h.example:80 over proxy 10.255.255.1 after 1001 ms: Timeout was reached", events.Info[^1]);
+    }
+
+    [TestMethod]
+    public async Task ConnectAsync_WhenTheConnectTimeoutEndsTheDialOfAUnixSocket_WritesNoFailedToConnectLine()
+    {
+        var events = new RecordingTransferEvents();
+        var time = new ManualTimeProvider();
+        var dialer = new StallingTcpDialer { OnStalled = () => time.Advance(1001) };
+        var connector = new TcpConnector(new FakeDnsResolver(), dialer, new FakeTlsProvider(), time, connectTimeout: OneSecond, unixSocket: new UnixSocketAddress("s.sock", IsAbstract: false));
+
+        await ConnectLoggedAsync(connector, new ConnectTarget("localhost", 80, UseTls: false) { Events = events });
+
+        Assert.DoesNotContain(info => info.StartsWith("Failed to connect", StringComparison.Ordinal), events.Info);
     }
 
     [TestMethod]

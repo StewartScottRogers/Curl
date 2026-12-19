@@ -289,7 +289,7 @@ public sealed class ManagedCurlEngine : ICurlEngine
     {
         LateBoundConnector hooksConnector = new();
         IConnectionListener listener = ListenerOf(options, shared);
-        EngineExtensionHooks hooks = ExtensionHooksOf(new EngineExtensionTransfer(options, hooksConnector, listener), extensionHooksFor);
+        EngineExtensionHooks hooks = ExtensionHooksOf(new EngineExtensionTransfer(options, hooksConnector, listener) { ProxySelector = shared.ProxySelector }, extensionHooksFor);
         CurlTransports transports = CreateTransports(options, shared, hooks);
         IConnector connector = PrerequestConnector.Over(PoolOf(transports, transports.TcpConnector, options.Callbacks, shared), options.Callbacks.Prerequest);
         hooksConnector.Bind(connector);

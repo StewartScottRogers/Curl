@@ -112,7 +112,6 @@ public sealed class EngineCompositionDohSubTransferTraceTests
             "* [DoH] Established connection to 127.0.0.1 (127.0.0.1 port 47112) from 127.0.0.1 port 50000 ",
             "* [DoH] [DNS] removing connected setup filter",
             "* [DoH] [DNS] destroy",
-            "* [DoH] using HTTP/1.x",
             "> POST /dns-query HTTP/1.1",
             "> Host: 127.0.0.1:47112",
             "> Accept: */*",

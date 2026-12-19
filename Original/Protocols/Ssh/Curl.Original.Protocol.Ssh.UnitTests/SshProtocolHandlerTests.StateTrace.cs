@@ -32,7 +32,7 @@ public sealed partial class SshProtocolHandlerTests
 
         AssertCheckedOutcomeDiagnostic();
         Assert.AreEqual(
-            $"{Start} | {TracedKeyLogin} | "
+            $"{KeyedStart} | {TracedKeyLogin} | "
             + "* [SSH] [SSH_AUTH_DONE] -> [SSH_SFTP_INIT] | * [SSH] [SSH_SFTP_INIT] -> [SSH_SFTP_REALPATH] | "
             + $"* [SSH] [SSH_SFTP_REALPATH] -> [SSH_STOP] | * [SSH] CONNECT phase done | {Rested} | * [SSH] DO phase starts | "
             + "* [SSH] [SSH_STOP] -> [SSH_SFTP_QUOTE_INIT] | * [SSH] [SSH_SFTP_QUOTE_INIT] -> [SSH_SFTP_GETINFO] | "
@@ -51,7 +51,7 @@ public sealed partial class SshProtocolHandlerTests
 
         AssertCheckedOutcomeDiagnostic();
         Assert.AreEqual(
-            $"{Start} | {TracedKeyLogin} | * SSH: connection established | * [SSH] [SSH_AUTH_DONE] -> [SSH_STOP] | {Rested} | "
+            $"{KeyedStart} | {TracedKeyLogin} | * SSH: connection established | * [SSH] [SSH_AUTH_DONE] -> [SSH_STOP] | {Rested} | "
             + "* [SSH] DO phase starts | * [SSH] [SSH_STOP] -> [SSH_SCP_TRANS_INIT] | * [SSH] [SSH_SCP_TRANS_INIT] -> [SSH_SCP_DOWNLOAD_INIT] | "
             + $"* [SSH] [SSH_SCP_DOWNLOAD_INIT] -> [SSH_STOP] | {Rested} | * [SSH] DO phase is complete | <= hello world | "
             + "* [SSH] [SSH_STOP] -> [SSH_SCP_DONE] | * [SSH] [SSH_SCP_DONE] -> [SSH_SCP_CHANNEL_FREE] | * [SSH] SCP DONE phase complete | "

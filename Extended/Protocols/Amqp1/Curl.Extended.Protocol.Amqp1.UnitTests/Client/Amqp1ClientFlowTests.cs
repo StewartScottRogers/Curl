@@ -291,6 +291,18 @@ public sealed class Amqp1ClientFlowTests
     }
 
     [TestMethod]
+    public async Task RunAsync_OutputFailsAtFlush_SettlesTheDeliveryReleasedSoTheMessageIsNotConsumed_Ext217()
+    {
+        ScriptedAmqp1Connection connection = new([.. Authenticated, .. Opened(false), .. Transfer(DataMessage("abc"))]);
+
+        var failure = await RunAsync(connection, new UnflushableStream());
+
+        Assert.AreEqual(CurlExitCode.WriteError, failure!.ExitCode);
+        var disposition = Written(connection).Single(frame => frame.Performative?.Type == Amqp1CompositeType.Disposition).Performative!;
+        Assert.AreEqual(Amqp1CompositeType.Released, Amqp1Composite.Read(disposition["state"]).Type);
+    }
+
+    [TestMethod]
     public void OutputBytesOf_EachValueKind_WritesItsText()
     {
         Assert.AreEqual("ab", Text(new byte[] { (byte)'a', (byte)'b' }));
@@ -469,5 +481,10 @@ public sealed class Amqp1ClientFlowTests
         public override Task WriteAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken) => throw new IOException("full");
 
         public override ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken = default) => throw new IOException("full");
+    }
+
+    private sealed class UnflushableStream : MemoryStream
+    {
+        public override Task FlushAsync(CancellationToken cancellationToken) => throw new IOException("pipe closed");
     }
 }

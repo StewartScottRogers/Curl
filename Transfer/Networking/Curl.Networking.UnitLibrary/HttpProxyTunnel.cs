@@ -193,7 +193,23 @@ internal static class HttpProxyTunnel
     /// <see cref="UnsupportedContentLength" />, its head ending with that field's line; a header
     /// line holding a NUL byte is exit 8 <see cref="NulByteInHeader" />, its head the lines before it.
     /// </returns>
-    public static async ValueTask<HttpProxyTunnelReply> ReadReplyAsync(IConnection connection, bool forConnectUdp, bool ignoresHeaderLinesWithoutColon, CancellationToken cancellationToken)
+    public static ValueTask<HttpProxyTunnelReply> ReadReplyAsync(IConnection connection, bool forConnectUdp, bool ignoresHeaderLinesWithoutColon, CancellationToken cancellationToken) =>
+        ReadReplyAsync(connection, forConnectUdp, ignoresHeaderLinesWithoutColon, resendsOnSameConnection: false, cancellationToken);
+
+    /// <summary>
+    /// Reads the proxy's reply to CONNECT as <see cref="ReadReplyAsync(IConnection, bool, bool, CancellationToken)" /> does.
+    /// </summary>
+    /// <param name="connection">The connection to the proxy.</param>
+    /// <param name="forConnectUdp"><see langword="true" /> for a CONNECT-UDP reply.</param>
+    /// <param name="ignoresHeaderLinesWithoutColon"><see langword="true" /> when a header line with no colon is skipped.</param>
+    /// <param name="resendsOnSameConnection">
+    /// <see langword="true" /> when this CONNECT answers a challenge on the connection the refused one used, which the proxy
+    /// closed after a refusal with no body length: a read that fails with a socket error before its first byte is then
+    /// <c>Proxy CONNECT aborted</c> and not <c>Recv failure: ...</c>, as curl 8.24.0 words it on every platform (STD-494).
+    /// </param>
+    /// <param name="cancellationToken">Cancels the read.</param>
+    /// <returns>The reply.</returns>
+    public static async ValueTask<HttpProxyTunnelReply> ReadReplyAsync(IConnection connection, bool forConnectUdp, bool ignoresHeaderLinesWithoutColon, bool resendsOnSameConnection, CancellationToken cancellationToken)
     {
         var header = new List<byte>();
         var oneByte = new byte[1];
@@ -209,7 +225,7 @@ internal static class HttpProxyTunnel
                 }
             }
         }
-        catch (IOException failure) when (ResetBeforeFirstLineEnded(header, failure) && ReadFailureText(failure) is { } receiveFailure)
+        catch (IOException failure) when (ResetBeforeFirstLineEnded(header, failure, resendsOnSameConnection) && ReadFailureText(failure) is { } receiveFailure)
         {
             return HttpProxyTunnelReply.Failed(receiveFailure);
         }
@@ -224,10 +240,12 @@ internal static class HttpProxyTunnel
     // Whether the read failed before the reply's first line ended: a socket reset then discards
     // whatever the system had buffered, which curl's one large read would have lost whole, so it
     // reports the reset as a failed first read, not as a cut-short head (STD-262, measured with
-    // curl 8.23.0 against a proxy that sends junk and resets at once). A TLS end without
-    // close_notify keeps "Proxy CONNECT aborted" once a byte has arrived.
-    private static bool ResetBeforeFirstLineEnded(List<byte> header, IOException failure) =>
-        header.Count == 0 || (failure is not MissingCloseNotifyException && !header.Contains((byte)'\n'));
+    // curl 8.23.0 against a proxy that sends junk and resets at once). A TLS end without close_notify keeps
+    // "Proxy CONNECT aborted" once a byte has arrived; so does any reset on a connection the proxy closed after refusing the
+    // CONNECT this one resends, whatever it had left unread of the refusal's body (STD-494, measured with curl 8.24.0).
+    private static bool ResetBeforeFirstLineEnded(List<byte> header, IOException failure, bool resendsOnSameConnection) =>
+        !resendsOnSameConnection
+        && (header.Count == 0 || (failure is not MissingCloseNotifyException && !header.Contains((byte)'\n')));
 
     // The text curl reports for a failed read of the reply, or null when the failure is neither
     // a socket error nor a TLS end without close_notify (BL-5092: that is exit 56, not 2).
@@ -520,8 +538,11 @@ internal static class HttpProxyTunnel
         {
         }
 
-        return "Proxy CONNECT aborted";
+        return ConnectAbortedMessage;
     }
+
+    /// <summary>The message curl prints, with exit 56, when the proxy closes or fails mid-reply.</summary>
+    internal const string ConnectAbortedMessage = "Proxy CONNECT aborted";
 
     internal static string FormatAuthority(string host, int port) =>
         host.Contains(':', StringComparison.Ordinal) && !host.StartsWith('[')

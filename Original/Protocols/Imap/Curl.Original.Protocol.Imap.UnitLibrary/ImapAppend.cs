@@ -112,6 +112,7 @@ internal sealed class ImapAppend(ImapControlChannel channel, ITransferContext co
     {
         byte[] buffer = new byte[ReadBufferSize];
         int read;
+        context.Progress.ReportDataPhaseBegan();
         while ((read = await upload.ReadAsync(buffer, context.CancellationToken).ConfigureAwait(false)) > 0)
         {
             await channel.SendBytesAsync(buffer.AsMemory(0, read)).ConfigureAwait(false);
@@ -119,14 +120,18 @@ internal sealed class ImapAppend(ImapControlChannel channel, ITransferContext co
             context.Progress.ReportUploaded(uploaded, size);
         }
 
+        // curl applies --speed-limit to the data only, not to the wait for the APPEND's completion (STD-485).
+        context.Progress.ReportControlPhaseBegan();
+
         context.Events.ReportInfo(uploaded == 0 ? ImapInfoLines.RequestSent : ImapInfoLines.UploadSent(uploaded));
         await channel.SendLineAsync(string.Empty).ConfigureAwait(false);
         IsMessageSent = true;
     }
 
     /// <summary>
-    /// Reads the <c>APPEND</c>'s completion. <c>-m</c> passing during this wait is curl's pingpong timeout, exit 28
-    /// <c>server response timeout</c>, not the transfer's own <c>Operation timed out</c> (STD-468).
+    /// Reads the <c>APPEND</c>'s completion. <c>-m</c> passing during this wait, like the pingpong timeout, is exit 28
+    /// <c>Timeout was reached</c> in curl 8.24.0, not the transfer's own <c>Operation timed out</c> (STD-468) and not
+    /// <c>server response timeout</c> (STD-515).
     /// </summary>
     private async ValueTask<ImapResponse> ReadCompletionAsync()
     {
@@ -134,9 +139,13 @@ internal sealed class ImapAppend(ImapControlChannel channel, ITransferContext co
         {
             return await ReadResponseAsync(acceptsContinuation: false).ConfigureAwait(false);
         }
+        catch (ServerResponseTimeoutException)
+        {
+            throw new ReplyToMessageTimeoutException();
+        }
         catch (OperationCanceledException) when (context.CancellationToken.IsCancellationRequested)
         {
-            throw new ServerResponseTimeoutException();
+            throw new ReplyToMessageTimeoutException();
         }
     }
 

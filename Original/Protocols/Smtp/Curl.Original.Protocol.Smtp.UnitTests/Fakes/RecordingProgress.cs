@@ -24,4 +24,13 @@ public sealed class RecordingProgress : ITransferProgress
 
     /// <inheritdoc />
     public void ReportUploaded(long bytesSoFar, long? expectedTotal) => Uploaded.Add((bytesSoFar, expectedTotal));
+
+    /// <summary>Gets the phase reports, in order: <c>control</c> or <c>data</c>.</summary>
+    public List<string> Phases { get; } = [];
+
+    /// <inheritdoc />
+    public void ReportControlPhaseBegan() => Phases.Add("control");
+
+    /// <inheritdoc />
+    public void ReportDataPhaseBegan() => Phases.Add("data");
 }
