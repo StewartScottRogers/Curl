@@ -520,8 +520,11 @@ internal static class HttpProxyTunnel
         {
         }
 
-        return "Proxy CONNECT aborted";
+        return ConnectAbortedMessage;
     }
+
+    /// <summary>The message curl prints, with exit 56, when the proxy closes or fails mid-reply.</summary>
+    internal const string ConnectAbortedMessage = "Proxy CONNECT aborted";
 
     internal static string FormatAuthority(string host, int port) =>
         host.Contains(':', StringComparison.Ordinal) && !host.StartsWith('[')

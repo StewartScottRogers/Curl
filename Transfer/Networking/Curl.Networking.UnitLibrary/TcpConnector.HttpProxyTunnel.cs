@@ -123,7 +123,7 @@ public sealed partial class TcpConnector
             if (failure is not null)
             {
                 await connection.DisposeAsync().ConfigureAwait(false);
-                return (failure, null);
+                return (WithConnectReply(failure, dialed, new ConnectReply(reply.StatusCode, reply.HeaderCount, tunnel.ReplyHeadBytes.Value)), null);
             }
 
             if (!onThisConnection)

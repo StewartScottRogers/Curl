@@ -70,7 +70,7 @@ public sealed partial class TcpConnectorTests
     }
 
     [TestMethod]
-    public async Task ConnectAsync_AfterAnUnanswered407WithABodyCutShort_FailsAsTheTunnel()
+    public async Task ConnectAsync_AfterAnUnanswered407WithABodyCutShort_FailsAsAnAbortedConnect()
     {
         var reply = "HTTP/1.1 407 P\r\nProxy-Authenticate: Basic realm=\"p\"\r\nContent-Length: 30\r\n\r\nabc";
         var (connector, _) = CreateAuthenticatingConnector(HttpAuthSchemes.Basic, new ScriptedConnection(Encoding.Latin1.GetBytes(reply)));
@@ -78,7 +78,10 @@ public sealed partial class TcpConnectorTests
 
         var result = await ConnectLoggedAsync(connector, target);
 
-        Assert.AreEqual(CurlExitCode.CouldntConnect, result.ExitCode);
-        Assert.AreEqual("CONNECT tunnel failed, response 407", result.ErrorMessage);
+        // STD-476: curl 8.24.0 measured exit 56 "Proxy CONNECT aborted", [000 407 1 56].
+        Assert.AreEqual(CurlExitCode.RecvError, result.ExitCode);
+        Assert.AreEqual("Proxy CONNECT aborted", result.ErrorMessage);
+        Assert.AreEqual(407, result.ProxyConnectResponseCode);
+        Assert.IsTrue(result.IsTcpConnectedBeforeFailure);
     }
 }

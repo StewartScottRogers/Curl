@@ -63,9 +63,10 @@ public sealed partial class TcpConnector
             }
 
             // curl 8.24.0 reads the body of a 407 that answered no credential, under the transfer's timeouts, so a body
-            // that keeps arriving ends with exit 28 (upstream test5032); a body cut short ends the exchange as before.
-            await HttpProxyTunnel.DiscardBodyAsync(connection, reply.ContentLength, cancellationToken).ConfigureAwait(false);
-            return (null, false, null);
+            // that keeps arriving ends with exit 28 (upstream test5032); a body the proxy cuts short is exit 56
+            // "Proxy CONNECT aborted" (measured, STD-476).
+            var bodyRead = await HttpProxyTunnel.DiscardBodyAsync(connection, reply.ContentLength, cancellationToken).ConfigureAwait(false);
+            return (null, false, bodyRead ? null : ConnectResult.Failed(CurlExitCode.RecvError, HttpProxyTunnel.ConnectAbortedMessage));
         }
 
         return (null, false, await DiscardChunkedBodyAsync(connection, tunnel.Target.Events, cancellationToken).ConfigureAwait(false));

@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Networking/Curl.Networking.UnitLibrary/HttpProxyTunnel.cs]
 requirement: none
 created: 2026-12-18
-completed:
+completed: 2026-12-18
 ---
 # BL-6894 — Fix fitness finding STD-476: CONNECT 407 with a Content-Length body cut short by the proxy: the port exits 7; curl exits 56 "Proxy CONNECT aborted"
 
@@ -36,15 +36,18 @@ The `touches` above are the review's "Likely location" files (checked to exist);
 
 ## Acceptance criteria
 
-- [ ] The finding's acceptance check holds on the platforms it names.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482); it must not need `TestCategory=Integration`.
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] The finding's acceptance check holds on the platforms it names.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482); it must not need `TestCategory=Integration`.
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+Measured curlimages/curl:8.24.0 via Record-CurlExchange.ps1: `[000 407 1 56]`, `curl: (56) Proxy CONNECT aborted`; -v adds `* Ignore 10000 bytes of response-body` then `* Proxy CONNECT aborted`. Cause: GiveUpOnUnanswered407Async ignored DiscardBodyAsync result. Fix: cut-short body returns exit 56; failures from the challenge step now carry the 407 status and tcp-connected flag. Tests: Networking.UnitTests 5890 passed, 0 failed; Measure-CodeQuality -Library Curl.Networking.UnitLibrary: 0 failing members.
 
 ## Log
 
 - 2026-12-18: Created.
 - 2026-12-18: Backlog -> Doing. Criteria at claim: 690bfec8 7a2e9792 06ae493a c271975f efc6e1b7.
+- 2026-12-18: Doing -> Done. Cut-short 407 Content-Length body now exits 56 Proxy CONNECT aborted, carrying 407 and the connection count; measured against curl 8.24.0.
