@@ -135,7 +135,7 @@ public sealed class TransferWriteOutVariables : IWriteOutVariableSource
         ["method"] = variables => WriteOutValue.FromText(variables.info.EffectiveMethod),
         ["content_type"] = variables => WriteOutValue.FromText(MarkHeaderBytes(variables.info.ContentType)),
         ["redirect_url"] = variables => WriteOutValue.FromText(variables.info.RedirectUrl),
-        ["url_effective"] = variables => WriteOutValue.FromText(variables.info.EffectiveUrl),
+        ["url_effective"] = variables => WriteOutValue.FromText(variables.EffectiveUrlWasNeverSet ? null : variables.info.EffectiveUrl),
         ["num_redirects"] = variables => WriteOutValue.FromNumber(variables.info.RedirectCount),
         ["size_header"] = variables => WriteOutValue.FromNumber(variables.info.HeaderSize),
         ["size_request"] = variables => WriteOutValue.FromNumber(variables.info.RequestSize),
@@ -280,6 +280,13 @@ public sealed class TransferWriteOutVariables : IWriteOutVariableSource
     /// measured 2026-11-29, BL-6157). <see langword="false" /> by default.
     /// </summary>
     public bool GivenUrlWasNeverSet { get; init; }
+
+    /// <summary>
+    /// Gets whether curl refused the URL before its handle held one (exit 3, <c>URL rejected: ...</c>): <c>%{url_effective}</c>
+    /// then prints nothing and <c>%{json}</c> prints it as <c>null</c> (curl 8.24.0, measured 2026-12-18, STD-491).
+    /// <see langword="false" /> by default.
+    /// </summary>
+    public bool EffectiveUrlWasNeverSet { get; init; }
 
     /// <summary>
     /// Gets whether <c>--path-as-is</c> was given, so <c>%{url.path}</c> and <c>%{urle.path}</c> keep the dot

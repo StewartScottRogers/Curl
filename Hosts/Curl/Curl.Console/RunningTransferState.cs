@@ -123,6 +123,13 @@ internal sealed class RunningTransferState(
     internal bool EndedBeforeLibcurlWasSetUp { get; set; }
 
     /// <summary>
+    /// Gets or sets whether curl refused the transfer's URL, or the query appended to it, before it set the URL on its
+    /// handle (exit 3, <c>URL rejected: ...</c>): <c>%{url_effective}</c> then prints nothing, as the handle holds no URL
+    /// (curl 8.24.0, measured 2026-12-18, STD-491).
+    /// </summary>
+    internal bool UrlWasRejected { get; set; }
+
+    /// <summary>
     /// Gets or sets whether the transfer ended without being performed (a <c>-T</c> file that cannot be opened, a
     /// refused option, a <c>-Z</c> transfer never started), so its report writes no <c>-c</c> jar (BL-6109).
     /// </summary>
