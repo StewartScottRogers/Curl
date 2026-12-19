@@ -10,11 +10,11 @@ requirement: none
 created: 2026-12-18
 completed:
 ---
-#  — Fix fitness finding STD-476: CONNECT 407 with a Content-Length body cut short by the proxy: the port exits 7; curl exits 56 "Proxy CONNECT aborted"
+#  — Fix fitness finding STD-475: CONNECT with proxy credentials: a 407 whose body keeps arriving is drained until `-m` (exit 28); curl gives up at once with exit 7
 
 ## Goal
 
-STD-476 from the outside fitness review of 2026-12-18T1524 no longer reproduces: CONNECT 407 with a Content-Length body cut short by the proxy: the port exits 7; curl exits 56 "Proxy CONNECT aborted". Curl behaves as the finding's acceptance check states.
+STD-475 from the outside fitness review of 2026-12-18T1524 no longer reproduces: CONNECT with proxy credentials: a 407 whose body keeps arriving is drained until `-m` (exit 28); curl gives up at once with exit 7. Curl behaves as the finding's acceptance check states.
 
 ## Context
 
@@ -25,12 +25,14 @@ Re-measure with curl 8.24.0 (`Record-CurlExchange.ps1`) before pinning any text.
 The finding, verbatim:
 
 - **Severity:** Medium · **Confidence:** Confirmed · **Area:** HTTP proxy CONNECT · **Platform:** Windows, Linux
-- **Server:** a mock proxy answering a CONNECT with `HTTP/1.1 407 P\r\nContent-Length: 10000\r\n\r\nabc` and then closing.
-- **Repro:** `curl -sS -p -x http://127.0.0.1:PX -m 2 -w "[%{http_code} %{http_connect} %{num_connects} %{exitcode}]" http://h.example/`
-- **Expected (official curl 8.24.0 Windows, byo-curl 8.24.0):** `curl: (56) Proxy CONNECT aborted`, `[000 407 1 56]`.
-- **Actual:** `curl: (7) CONNECT tunnel failed, response 407`, `[000 407 1 7]`.
-- **Likely location:** `Transfer/Networking/Curl.Networking.UnitLibrary/HttpProxyTunnel.cs`, `DiscardBodyAsync`: its result for a body cut short is mapped to the 407 refusal instead of the abort.
-- **Acceptance check:** the repro prints `curl: (56) Proxy CONNECT aborted` and `[000 407 1 56]`.
+- **Server:** a mock proxy answering a CONNECT with `HTTP/1.1 407 Proxy Auth\r\nProxy-Authenticate: Basic realm="p"\r\nContent-Length: 100000\r\n\r\n`, then 10 bytes every 0.5 s.
+- **Repro:**
+  1. `curl -sS -p -x http://127.0.0.1:PX -U a:b -m 20 -o /dev/null -w "[%{http_connect} %{exitcode} %{time_total}]\n" http://slow407.example/`
+  2. The same without `-U`, with `-m 2`.
+- **Expected (official curl 8.24.0 Windows, byo-curl 8.24.0):** 1: `curl: (7) CONNECT tunnel failed, response 407` and `[407 7 0.0016]`, at once. 2: exit 28 with `%{http_connect}` = 407.
+- **Actual:** 1: `curl: (28) Connection timed out after 20002 milliseconds` and `[000 28 20.0…]`; without `-m` the port waits until the proxy ends the body. 2: exit 28 but `%{http_connect}` = `000`.
+- **Likely location:** `Transfer/Networking/Curl.Networking.UnitLibrary/TcpConnector.ProxyChallenge.cs` (`DiscardRejectedBodyAsync` → `HttpProxyTunnel.DiscardBodyAsync`): it drains the body even when no further auth round will follow, and the 407 is not kept when the drain times out.
+- **Acceptance check:** repro 1 prints `[407 7 …]` in well under 1 s; repro 2 prints `[407 28]`.
 
 The `touches` above are the review's "Likely location" files (checked to exist); add the new test file and widen them as the lane rules allow when the real cause sits elsewhere.
 
@@ -43,6 +45,8 @@ The `touches` above are the review's "Likely location" files (checked to exist);
 - [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+- 2026-12-18: body replaced with STD-475's verbatim finding; the filer had pasted STD-476's (BL-6894).
 
 ## Log
 
