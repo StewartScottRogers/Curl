@@ -206,4 +206,19 @@ public sealed class Lib1925Tests
         Assert.AreEqual((int)LibTestErrorCodes.RunsForever, result.ExitCode);
         StringAssert.Contains(run.Error.ToString(), "ABORTING TEST, since it seems that it would have run forever");
     }
+
+    [TestMethod]
+    public async Task Run_WhenThePollTakesTooLong_AbortsAtOnceWithoutPerformingAgain()
+    {
+        var time = new ManualTimeProvider(DateTimeOffset.UnixEpoch);
+        var engine = new FakeCurlEngine();
+        int performs = 0;
+        engine.Multi.Performing = () => performs++;
+        engine.Multi.Polling = () => time.Advance(TimeSpan.FromSeconds(61));
+
+        var (result, _) = await RunAsync(engine, time);
+
+        Assert.AreEqual((int)LibTestErrorCodes.RunsForever, result.ExitCode);
+        Assert.AreEqual(1, performs);
+    }
 }

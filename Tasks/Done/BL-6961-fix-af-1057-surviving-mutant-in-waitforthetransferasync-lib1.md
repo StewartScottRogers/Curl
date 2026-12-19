@@ -8,7 +8,7 @@ depends-on: []
 touches: [Conformance/LibTest/Curl.Conformance.LibTest.UnitLibrary/Lib1925.cs]
 requirement: none
 created: 2026-12-19
-completed:
+completed: 2026-12-19
 ---
 # BL-6961 — Fix AF-1057: Surviving mutant in WaitForTheTransferAsync (Lib1925.cs:110): || !steps.AbortOnTestTimeout(clock) -> && !steps.AbortOnTestTimeout(clock)
 
@@ -32,12 +32,15 @@ The finding closes only when a later re-audit by the quality auditor confirms th
 
 ## Acceptance criteria
 
-- [ ] With the mutant the evidence describes applied by hand at `Conformance/LibTest/Curl.Conformance.LibTest.UnitLibrary/Lib1925.cs line 110`, at least one fast test fails, and with it reverted they all pass; Notes name the test that kills it.
-- [ ] `dotnet build` and the fast tests (`dotnet test --filter "TestCategory!=Integration"`) pass.
+- [x] With the mutant the evidence describes applied by hand at `Conformance/LibTest/Curl.Conformance.LibTest.UnitLibrary/Lib1925.cs line 110`, at least one fast test fails, and with it reverted they all pass; Notes name the test that kills it.
+- [x] `dotnet build` and the fast tests (`dotnet test --filter "TestCategory!=Integration"`) pass.
 
 ## Notes
+
+The existing slowPerform/slowPoll test passed under the mutant because, after the poll at line 110 no longer ended the loop, the next iteration's perform check at line 92 aborted with the same result code and message. The difference is one extra perform. New test `Lib1925Tests.Run_WhenThePollTakesTooLong_AbortsAtOnceWithoutPerformingAgain` counts performs (expects 1). Applied the mutant by hand: that test failed (1 of 16 failed); reverted: all 1564 fast tests in Curl.Conformance.LibTest.UnitTests pass. No production code changed.
 
 ## Log
 
 - 2026-12-19: Created.
 - 2026-12-19: Backlog -> Doing. Criteria at claim: fc3bd95e 9742157d.
+- 2026-12-19: Doing -> Done. Test added that kills the mutant
