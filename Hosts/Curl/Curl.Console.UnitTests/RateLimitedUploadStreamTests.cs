@@ -212,6 +212,46 @@ public sealed class RateLimitedUploadStreamTests
         Assert.IsEmpty(clock.Waits);
     }
 
+    [TestMethod]
+    public async Task RunAsync_FileUrlDownloadToStandardOutputUnderLimitRate_WritesTheBodyWithoutWaiting()
+    {
+        RecordingProtocolHandler handler = WritingBody("file");
+
+        int exitCode = await RunAsync(new InMemoryFileSystem(), handler, "-s", "--limit-rate", "1", "file:///dir/source.bin");
+
+        Assert.AreEqual(0, exitCode);
+        Assert.IsEmpty(clock.Waits, WaitsText);
+    }
+
+    [TestMethod]
+    public async Task RunAsync_FileUrlDownloadToOutputFileUnderLimitRate_WritesTheBodyWithoutWaiting()
+    {
+        RecordingProtocolHandler handler = WritingBody("file");
+
+        int exitCode = await RunAsync(new InMemoryFileSystem(), handler, "-s", "--limit-rate", "1", "-o", "out.bin", "file:///dir/source.bin");
+
+        Assert.AreEqual(0, exitCode);
+        Assert.IsEmpty(clock.Waits, WaitsText);
+    }
+
+    [TestMethod]
+    public async Task RunAsync_HttpDownloadUnderLimitRate_StillWaitsBetweenSeconds()
+    {
+        RecordingProtocolHandler handler = WritingBody("http");
+
+        int exitCode = await RunAsync(new InMemoryFileSystem(), handler, "-s", "--limit-rate", "10", "http://h/x");
+
+        Assert.AreEqual(0, exitCode);
+        Assert.IsNotEmpty(clock.Waits);
+    }
+
+    private static RecordingProtocolHandler WritingBody(string scheme) =>
+        new(scheme, async context =>
+        {
+            await context.Output.WriteAsync(Body, context.CancellationToken);
+            return TransferResult.Success(Body.Length);
+        });
+
     private string WaitsText => string.Join(", ", clock.Waits.Select(wait => (long)wait.TotalMilliseconds));
 
     private static async Task<(List<int> Pieces, byte[] Read)> ReadAllAsync(Stream upload)

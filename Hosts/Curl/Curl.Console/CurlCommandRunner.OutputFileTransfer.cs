@@ -193,7 +193,7 @@ internal sealed partial class CurlCommandRunner
                     new TransferAttemptPieces(
                         url,
                         transferOptions,
-                        () => new EngineToolTransferOutputs(RateLimited(options, FlushedEachWriteUnderNoBuffer(options, output)), headerOutput, watchHeaderOutput),
+                        () => new EngineToolTransferOutputs(RateLimited(options, url, FlushedEachWriteUnderNoBuffer(options, output)), headerOutput, watchHeaderOutput),
                         attemptResumeFrom =>
                         {
                             rewinder.Rewind();
