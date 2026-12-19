@@ -8,7 +8,7 @@ depends-on: []
 touches: [Original/Protocols/Ws/Curl.Original.Protocol.Ws.UnitLibrary/WsFrameReceiver.cs]
 requirement: none
 created: 2026-12-18
-completed:
+completed: 2026-12-18
 ---
 #  — Fix fitness finding STD-477: WebSocket: a server CLOSE frame does not end the transfer; the port waits for the TCP close and exits 28 (or 56), where curl 8.24.0 exits 0
 
@@ -55,3 +55,4 @@ The `touches` above are the review's "Likely location" files (checked to exist);
 
 - 2026-12-18: Created.
 - 2026-12-18: Backlog -> Doing. Criteria at claim: 690bfec8 7a2e9792 06ae493a c271975f efc6e1b7.
+- 2026-12-18: Doing -> Done. Receiver stops at a whole CLOSE frame as curl 8.24.0 does; tests and gates green
