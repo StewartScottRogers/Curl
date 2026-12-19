@@ -8,7 +8,7 @@ depends-on: []
 touches: [Original/Protocols/Ssh/Curl.Original.Protocol.Ssh.UnitTests/Scp/ScpFileDownloadTests.cs]
 requirement: none
 created: 2026-12-19
-completed:
+completed: 2026-12-19
 ---
 # BL-6929 — Fix AF-1025: DownloadAsync_FirstLineIsNotATimesLine_FailsWithExit78AndOneAcknowledgementAsMeasured promises exit 78 but its helper asserts only the message text
 
@@ -41,12 +41,15 @@ The finding closes only when a later re-audit by the quality auditor confirms th
 
 ## Acceptance criteria
 
-- [ ] The finding's reproduction, run from the repository root, gives the expected result, not the actual one it recorded.
-- [ ] `dotnet build` and the fast tests (`dotnet test --filter "TestCategory!=Integration"`) pass.
+- [x] The finding's reproduction, run from the repository root, gives the expected result, not the actual one it recorded.
+- [x] `dotnet build` and the fast tests (`dotnet test --filter "TestCategory!=Integration"`) pass.
 
 ## Notes
+
+AssertFailure now also asserts Assert.AreEqual(CurlExitCode.RemoteFileNotFound, outcome.Failure.ExitCode). Proved by hand: changed SshTransferException.ScpProtocolError (Wire/Ssh) to use CurlExitCode.Ssh with the same message; 30 of 66 ScpFileDownloadTests failed on the exit-code assertion (including DownloadAsync_FirstLineIsNotATimesLine_...), where before they passed. Reverted; Curl.Original.Protocol.Ssh.UnitTests fast tests 982 passed, build -warnaserror clean. No production code changed, so no Measure-CodeQuality run.
 
 ## Log
 
 - 2026-12-19: Created.
 - 2026-12-19: Backlog -> Doing. Criteria at claim: b49d23ab 9742157d.
+- 2026-12-19: Doing -> Done. AssertFailure asserts exit code 78; proved against a mutated exit code
