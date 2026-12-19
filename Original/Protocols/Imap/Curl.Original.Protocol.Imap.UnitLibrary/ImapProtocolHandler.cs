@@ -155,6 +155,7 @@ public sealed class ImapProtocolHandler : IProtocolHandler
         }
 
         context.Progress.ReportTransferStarted();
+        context.Progress.ReportControlPhaseBegan();
         return await OpenOnlyAsync(context, connectPhase, connection, target, connected.ConnectionNumber, connectEvents.Opened).ConfigureAwait(false);
     }
 
@@ -234,6 +235,7 @@ public sealed class ImapProtocolHandler : IProtocolHandler
 
         long connectEnded = context.TimeProvider.GetTimestamp();
         context.Progress.ReportTransferStarted();
+        context.Progress.ReportControlPhaseBegan();
         await using (connection.ConfigureAwait(false))
         {
             ImapKeptConnection? reused = connected.IsReused ? connection.Session as ImapKeptConnection : null;

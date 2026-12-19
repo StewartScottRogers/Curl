@@ -208,6 +208,7 @@ public sealed class SmtpProtocolHandler : IProtocolHandler
 
         long connectEnded = context.TimeProvider.GetTimestamp();
         context.Progress.ReportTransferStarted();
+        context.Progress.ReportControlPhaseBegan();
         await using (connection.ConfigureAwait(false))
         {
             var channel = new SmtpControlChannel(

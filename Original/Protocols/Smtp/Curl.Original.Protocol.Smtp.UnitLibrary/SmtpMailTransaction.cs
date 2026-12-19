@@ -226,6 +226,7 @@ internal sealed class SmtpMailTransaction(
         // and so does an upload of unknown size such as standard input, whose end curl learns only
         // from a read that returns nothing (BL-1198).
         SmtpStateTrace trace = channel.Trace;
+        context.Progress.ReportDataPhaseBegan();
         bool sendsEachRead = trace.Enabled || expected is null;
         var stuffer = new SmtpDotStuffer(context.ConvertLineEndings, expected);
         byte[] buffer = new byte[ReadBufferSize];
@@ -247,6 +248,9 @@ internal sealed class SmtpMailTransaction(
         await SendMessageBytesAsync([.. pending, .. stuffer.EndOfData], expected).ConfigureAwait(false);
         context.Events.ReportInfo(SmtpConnectionInfoLines.UploadSent(uploaded));
         trace.Enter(PostData);
+
+        // curl applies --speed-limit to the data only, not to the wait for the reply to it (STD-485).
+        context.Progress.ReportControlPhaseBegan();
 
         // Measured (curl 8.23.0): when the server closes instead of answering the message, curl keeps the 354 of DATA as the response code.
         SmtpReply reply = await ReadEndOfDataReplyAsync().ConfigureAwait(false);

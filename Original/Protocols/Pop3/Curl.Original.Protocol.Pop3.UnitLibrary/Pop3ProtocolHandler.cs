@@ -129,6 +129,7 @@ public sealed class Pop3ProtocolHandler : IProtocolHandler
 
         long connectEnded = context.TimeProvider.GetTimestamp();
         context.Progress.ReportTransferStarted();
+        context.Progress.ReportControlPhaseBegan();
         await using (connection.ConfigureAwait(false))
         {
             Pop3KeptConnection? reused = connected.IsReused ? (connection.Session as Pop3KeptConnection)?.ResumedOn(connection) : null;

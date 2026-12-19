@@ -112,12 +112,16 @@ internal sealed class ImapAppend(ImapControlChannel channel, ITransferContext co
     {
         byte[] buffer = new byte[ReadBufferSize];
         int read;
+        context.Progress.ReportDataPhaseBegan();
         while ((read = await upload.ReadAsync(buffer, context.CancellationToken).ConfigureAwait(false)) > 0)
         {
             await channel.SendBytesAsync(buffer.AsMemory(0, read)).ConfigureAwait(false);
             uploaded += read;
             context.Progress.ReportUploaded(uploaded, size);
         }
+
+        // curl applies --speed-limit to the data only, not to the wait for the APPEND's completion (STD-485).
+        context.Progress.ReportControlPhaseBegan();
 
         context.Events.ReportInfo(uploaded == 0 ? ImapInfoLines.RequestSent : ImapInfoLines.UploadSent(uploaded));
         await channel.SendLineAsync(string.Empty).ConfigureAwait(false);

@@ -66,6 +66,16 @@ public sealed class Pop3ProtocolHandlerTransferTests
     }
 
     [TestMethod]
+    public async Task ExecuteAsync_Retr_MeasuresTheSpeedOnlyWhileTheBodyComes()
+    {
+        // STD-485: curl applies --speed-limit to the data transfer, not to the wait for a command's reply.
+        Pop3Run run = await RunAsync(Url + "1", Opening, RetrReply, Bye);
+
+        Diagnostics.Act("phases", string.Join(", ", run.Progress.Phases));
+        CollectionAssert.AreEqual(new[] { "control", "data", "control" }, run.Progress.Phases);
+    }
+
+    [TestMethod]
     public async Task ExecuteAsync_Retr_ReportsStartAndEachChunkDownloaded()
     {
         Pop3Run run = await RunAsync(Url + "1", Opening, RetrReply, Bye);

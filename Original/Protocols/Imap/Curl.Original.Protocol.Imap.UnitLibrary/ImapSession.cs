@@ -840,6 +840,7 @@ internal sealed class ImapSession(
     private async ValueTask<TransferResult> DownloadAsync(long size)
     {
         Phase = ImapSessionPhase.Transferring;
+        context.Progress.ReportDataPhaseBegan();
         if (await CopyLiteralAsync(size, 0, reportsProgress: true).ConfigureAwait(false) is { } failure)
         {
             // -I refusing the literal sends LOGOUT unless the server has already hung up (CGR-233, BL-4935); --max-filesize cutting it
@@ -850,6 +851,7 @@ internal sealed class ImapSession(
         }
 
         Phase = ImapSessionPhase.Completing;
+        context.Progress.ReportControlPhaseBegan();
         ImapResponse completion = await channel.ReadFetchCompletionAsync(ignoresContinuation: false).ConfigureAwait(false)
             ?? throw new ImapResponseMissingException(channel.LastReadFailure);
         if (completion.Status != ImapResponseStatus.Ok)

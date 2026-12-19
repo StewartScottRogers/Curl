@@ -15,7 +15,9 @@ namespace Curl.Core;
 /// that never reaches the limit ends <c>-y</c> seconds after it started (BL-3163). A check at
 /// or above the limit ends the spell, the next check below it starts another, and a check that
 /// finds the spell has lasted the whole speed time sets <see cref="IsTooSlow" /> and cancels
-/// <see cref="Token" />. The timer starts when the watchdog is created.
+/// <see cref="Token" />. The timer starts when the watchdog is created. A mail or POP3 handler
+/// pauses the measuring while it waits for the server's command replies and resumes it for the data
+/// (<see cref="PauseForControlPhase" />, <see cref="ResumeForDataPhase" />), as curl checks the speed only in its data state (STD-485).
 /// </summary>
 public sealed class LowSpeedWatchdog : IDisposable
 {
@@ -63,6 +65,8 @@ public sealed class LowSpeedWatchdog : IDisposable
     private long? slowSince;
 
     private bool stopped;
+
+    private bool inControlPhase;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="LowSpeedWatchdog" /> class and starts its
@@ -157,6 +161,42 @@ public sealed class LowSpeedWatchdog : IDisposable
     public ITransferProgress WatchProgress(ITransferProgress progress) => new UploadWatchingProgress(progress, this);
 
     /// <summary>
+    /// Stops measuring the speed while the handler exchanges commands and replies with the server
+    /// rather than moving data, as curl runs its speed check only in the data state (STD-485). The
+    /// slow spell ends; the checks go on but find nothing to measure until <see cref="ResumeForDataPhase" />.
+    /// </summary>
+    public void PauseForControlPhase()
+    {
+        lock (gate)
+        {
+            inControlPhase = true;
+            slowSince = null;
+        }
+    }
+
+    /// <summary>
+    /// Starts measuring the speed again after <see cref="PauseForControlPhase" />, from now: the samples
+    /// of before the pause are dropped and a slow spell starts, as it does when the watchdog is created.
+    /// Does nothing when the speed is being measured already.
+    /// </summary>
+    public void ResumeForDataPhase()
+    {
+        lock (gate)
+        {
+            if (!inControlPhase)
+            {
+                return;
+            }
+
+            inControlPhase = false;
+            long now = timeProvider.GetTimestamp();
+            samples.Clear();
+            samples.Enqueue(new(now, Interlocked.Read(ref bytesDownloaded), Interlocked.Read(ref bytesUploaded)));
+            slowSince = now;
+        }
+    }
+
+    /// <summary>
     /// Stops the checks. <see cref="Token" />'s source is not disposed: cancelling it may run the
     /// cancelled attempt on to the end on the timer's thread, which then disposes this
     /// watchdog, and disposing a source from inside its own cancellation is not safe.
@@ -193,7 +233,7 @@ public sealed class LowSpeedWatchdog : IDisposable
     {
         lock (gate)
         {
-            if (stopped || IsTooSlow)
+            if (stopped || IsTooSlow || inControlPhase)
             {
                 return false;
             }
@@ -295,6 +335,18 @@ public sealed class LowSpeedWatchdog : IDisposable
         public void ReportDownloaded(long bytesSoFar, long? expectedTotal) => inner.ReportDownloaded(bytesSoFar, expectedTotal);
 
         public void ReportTransferDone() => inner.ReportTransferDone();
+
+        public void ReportControlPhaseBegan()
+        {
+            watchdog.PauseForControlPhase();
+            inner.ReportControlPhaseBegan();
+        }
+
+        public void ReportDataPhaseBegan()
+        {
+            watchdog.ResumeForDataPhase();
+            inner.ReportDataPhaseBegan();
+        }
 
         public void ReportUploaded(long bytesSoFar, long? expectedTotal)
         {

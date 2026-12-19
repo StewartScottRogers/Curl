@@ -337,6 +337,7 @@ internal sealed class Pop3Session(
     private async ValueTask<TransferResult> ReceiveBodyAsync()
     {
         context.Progress.ReportTransferStarted();
+        context.Progress.ReportDataPhaseBegan();
         var decoder = new Pop3BodyDecoder();
         var pieces = new Pop3BodyPieces();
         bool ended = false;
@@ -371,6 +372,7 @@ internal sealed class Pop3Session(
             }
         }
 
+        context.Progress.ReportControlPhaseBegan();
         return TransferResult.Success(written);
     }
 
