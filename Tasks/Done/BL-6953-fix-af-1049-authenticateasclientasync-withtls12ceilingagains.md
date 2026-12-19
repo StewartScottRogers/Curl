@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Networking/Curl.Networking.UnitTests/SslStreamTlsProviderTests.cs]
 requirement: none
 created: 2026-12-19
-completed:
+completed: 2026-12-19
 ---
 # BL-6953 — Fix AF-1049: AuthenticateAsClientAsync_WithTls12CeilingAgainstATls13OnlyServerInTheSchannelBuildOnWindows_ReportsTheMeasuredUnsupportedFunction ends in Assert.Inconclusive, so it can pass as skipped
 
@@ -41,12 +41,15 @@ The finding closes only when a later re-audit by the quality auditor confirms th
 
 ## Acceptance criteria
 
-- [ ] The finding's reproduction, run from the repository root, gives the expected result, not the actual one it recorded.
-- [ ] `dotnet build` and the fast tests (`dotnet test --filter "TestCategory!=Integration"`) pass.
+- [x] The finding's reproduction, run from the repository root, gives the expected result, not the actual one it recorded.
+- [x] `dotnet build` and the fast tests (`dotnet test --filter "TestCategory!=Integration"`) pass.
 
 ## Notes
+
+Removed the Diagnostics lines and Assert.Inconclusive; the test now carries [OSCondition(OperatingSystems.Windows)] and runs its check on Windows (it passes there). The other Assert.Inconclusive hits left in the file are BL-6954's Linux test and the TLS 1.3 availability probe, not this test. Proved by hand: renaming SEC_E_UNSUPPORTED_FUNCTION in TlsFailureMessages' status-name table made this test fail; reverted. Curl.Networking.UnitTests fast: 5924 passed, 0 failed. No production change.
 
 ## Log
 
 - 2026-12-19: Created.
 - 2026-12-19: Backlog -> Doing. Criteria at claim: b49d23ab 9742157d.
+- 2026-12-19: Doing -> Done. Inconclusive replaced by an OSCondition; proven by renaming the status

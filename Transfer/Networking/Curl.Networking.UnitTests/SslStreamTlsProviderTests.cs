@@ -368,17 +368,10 @@ public sealed partial class SslStreamTlsProviderTests
     }
 
     [TestMethod]
+    [OSCondition(OperatingSystems.Windows)] // Only Windows' Schannel returns a security status; other platforms have no Win32Exception to name.
     public async Task AuthenticateAsClientAsync_WithTls12CeilingAgainstATls13OnlyServerInTheSchannelBuildOnWindows_ReportsTheMeasuredUnsupportedFunction()
     {
         // curl 8.22.0 (Schannel) --tls-max 1.2 against a TLS 1.3-only server (BL-3235's tls-max-1.2-vs-1.3 case).
-        Diagnostics.Arrange("platform", "Windows only");
-        Diagnostics.Act("running on Windows", OperatingSystem.IsWindows());
-        Diagnostics.Assert("running on Windows", true, OperatingSystem.IsWindows());
-        if (!OperatingSystem.IsWindows())
-        {
-            Assert.Inconclusive("Only Windows' Schannel returns a security status; other platforms have no Win32Exception to name.");
-        }
-
         await AssertTls13IsAvailableAsync();
 
         var result = await HandshakeAsync(
