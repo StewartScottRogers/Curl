@@ -80,7 +80,7 @@ internal sealed class ExtensionHookActivation(
     /// <summary>
     /// The extension option values the hooks read, as <c>Curl.Console</c>'s <c>ExtensionOptionValuesOf</c> gives an option
     /// group's: the request's, with the transfer's TLS trust settings (<c>-k</c>, <c>--cacert</c> and the rest), its
-    /// <c>--resolve</c> and <c>--connect-to</c> entries, its client certificates (<c>--cert</c>, <c>--key</c>,
+    /// <c>--resolve</c>, <c>--connect-to</c> and <c>--preproxy</c> values, its client certificates (<c>--cert</c>, <c>--key</c>,
     /// <c>--proxy-cert</c> and their types) and its SSH trust (<c>--knownhosts</c>, <c>--hostpubsha256</c>) (BL-6726).
     /// </summary>
     /// <param name="options">The transfer's options.</param>
@@ -89,7 +89,7 @@ internal sealed class ExtensionHookActivation(
         new(
             options.ExtensionOptions,
             TlsTrustOf(options.Tls),
-            new ExtensionConnectionOverrides(options.Network.Resolve, options.Network.ConnectTo),
+            new ExtensionConnectionOverrides(options.Network.Resolve, options.Network.ConnectTo, options.Proxy.PreProxy),
             ClientCertificatesOf(options.Tls),
             new ExtensionSshTrust(options.Protocols.Ssh.KnownHostsFile, options.Protocols.Ssh.HostPublicKeySha256));
 

@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Net;
+using Curl.Core;
 using Curl.Extension.Abstractions;
 using Curl.Extension.Abstractions.Connection;
 using Curl.Extension.Abstractions.Transfer;
@@ -55,8 +56,17 @@ internal sealed record OAuth2Configuration(OAuth2FlowKind Flow, OAuth2FlowReques
             RefuseSecretOverPlainHttp(clientSecret, OAuth2Options.DeviceUrl, flowEndpoint!, values.ConnectionOverrides);
         }
 
-        return new(kind, request, flowEndpoint, ReadRedirectPort(values), ReadCacheDirectory(values, defaultCacheDirectory));
+        return new(kind, request, flowEndpoint, ReadRedirectPort(values), ReadCacheDirectory(values, defaultCacheDirectory))
+        {
+            ConnectionOverrides = values.ConnectionOverrides,
+        };
     }
+
+    /// <summary>
+    /// Gets the transfer's <c>--resolve</c>, <c>--connect-to</c> and <c>--preproxy</c> values, which decide where the
+    /// flow's proxied requests really go (EXT-216).
+    /// </summary>
+    public ExtensionConnectionOverrides ConnectionOverrides { get; init; } = ExtensionConnectionOverrides.None;
 
     /// <summary>Makes the flow the options ask for.</summary>
     /// <param name="httpClient">Sends the flow's requests.</param>
@@ -113,14 +123,44 @@ internal sealed record OAuth2Configuration(OAuth2FlowKind Flow, OAuth2FlowReques
     /// <summary>
     /// Gives why the flow must not run through the transfer's <paramref name="proxy" />, or <see langword="null" /> when it
     /// may: with a client secret, a plain-<c>http</c> token or device endpoint the <paramref name="noProxy" /> list does not
-    /// exempt would reach a proxy whose host is not a loopback address in cleartext, so the secret would leave the machine
-    /// (ADR-1621). An <c>https</c> endpoint is tunnelled through any proxy and stays allowed.
+    /// exempt would be sent in cleartext along a proxy route that leaves the machine (ADR-1621): a proxy, or the
+    /// <c>--preproxy</c> the connector dials first on the way to it, that is not at a loopback address, or that a
+    /// <c>--resolve</c> entry pins to an address that is not loopback (EXT-216, ADR-1658). An <c>https</c> endpoint is
+    /// tunnelled through any proxy and stays allowed.
     /// </summary>
     /// <param name="proxy">The transfer's proxy, or <see langword="null" /> for none.</param>
     /// <param name="noProxy">The transfer's no-proxy list, or <see langword="null" />.</param>
     /// <returns>The <c>needs an https URL</c> message naming the endpoint's option, or <see langword="null" />.</returns>
     internal string? ProxiedPlainHttpSecretRefusal(ProxyEndpoint? proxy, string? noProxy) =>
-        Request.Client.ClientSecret is null || proxy is null || IsLoopbackAddress(proxy.Host) ? null : CleartextEndpointRefusal(noProxy);
+        Request.Client.ClientSecret is null || proxy is null || ProxyRouteStaysOnLoopback(proxy) ? null : CleartextEndpointRefusal(noProxy);
+
+    /// <summary>
+    /// Gives whether every hop of the route to <paramref name="proxy" /> stays on this machine: the proxy, and the
+    /// <c>--preproxy</c> when one was given. With a pre-proxy and no <c>-x</c> the transfer's proxy is the pre-proxy itself;
+    /// with an HTTP or HTTPS <c>-x</c> the connector reaches that proxy through it. A pre-proxy that does not parse never
+    /// reaches the hook, as the transfer fails choosing its proxy, so it counts as leaving the machine.
+    /// </summary>
+    private bool ProxyRouteStaysOnLoopback(ProxyEndpoint proxy)
+    {
+        var resolveOverrides = ResolveOverrides.Parse(ConnectionOverrides.ResolveEntries);
+        if (!HostStaysOnLoopback(proxy.Host, proxy.Port, resolveOverrides))
+        {
+            return false;
+        }
+
+        return string.IsNullOrEmpty(ConnectionOverrides.PreProxy)
+            || (ProxyUrlParser.TryParse(ConnectionOverrides.PreProxy, ProxyKind.Socks4, out var preProxy, out _)
+                && HostStaysOnLoopback(preProxy.Host, preProxy.Port, resolveOverrides));
+    }
+
+    /// <summary>
+    /// Gives whether a connection to <paramref name="host" /> and <paramref name="port" /> stays on loopback: the
+    /// addresses a <c>--resolve</c> entry pins it to, when one does, are all loopback; else the host is a loopback IP literal.
+    /// </summary>
+    private static bool HostStaysOnLoopback(string host, int port, ResolveOverrides resolveOverrides) =>
+        resolveOverrides.Find(host, port) is { } pinned
+            ? pinned.All(IPAddress.IsLoopback)
+            : IsLoopbackAddress(host);
 
     /// <summary>Gives the refusal for the first endpoint, token then device, that would be sent through the proxy in cleartext, or <see langword="null" />.</summary>
     private string? CleartextEndpointRefusal(string? noProxy)
@@ -155,9 +195,7 @@ internal sealed record OAuth2Configuration(OAuth2FlowKind Flow, OAuth2FlowReques
         }
 
         var destination = new ConnectToMappings(overrides.ConnectToMappings).Map(endpoint.Host, endpoint.Port);
-        return ResolveOverrides.Parse(overrides.ResolveEntries).Find(destination.Host, destination.Port) is { } pinned
-            ? pinned.All(IPAddress.IsLoopback)
-            : IPAddress.TryParse(destination.Host.Trim('[', ']'), out var address) && IPAddress.IsLoopback(address);
+        return HostStaysOnLoopback(destination.Host, destination.Port, ResolveOverrides.Parse(overrides.ResolveEntries));
     }
 
     private static bool IsLoopbackAddressLiteral(Uri endpoint) =>

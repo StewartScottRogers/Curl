@@ -87,6 +87,16 @@ public sealed class ExtensionCommandLineOptionTests
         Assert.AreEqual(0, exitCode);
         CollectionAssert.AreEqual(new[] { "a.test:443:127.0.0.1", "b.test:80:127.0.0.2" }, transferValues!.ConnectionOverrides.ResolveEntries.ToArray());
         CollectionAssert.AreEqual(new[] { "c.test:443:d.test:8443" }, transferValues.ConnectionOverrides.ConnectToMappings.ToArray());
+        Assert.IsNull(transferValues.ConnectionOverrides.PreProxy);
+    }
+
+    [TestMethod]
+    public async Task RunAsync_PreProxy_ReachesTheExtensionsAsTheTransfersConnectionOverrides()
+    {
+        int exitCode = await RunAsync(["--preproxy", "socks5://192.0.2.7:1080", "file:///x"], _ => null);
+
+        Assert.AreEqual(0, exitCode);
+        Assert.AreEqual("socks5://192.0.2.7:1080", transferValues!.ConnectionOverrides.PreProxy);
     }
 
     [TestMethod]
