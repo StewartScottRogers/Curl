@@ -344,6 +344,20 @@ public sealed class Amqp0ProtocolHandlerTests
     }
 
     [TestMethod]
+    public async Task ExecuteAsync_OutputFailsAtFlush_RejectsTheDeliveryWithRequeueSoTheMessageIsNotLost_Ext217()
+    {
+        ScriptedAmqp0Connection connection = new(
+            [.. Handshake(0, 0), .. Frame(new Amqp0BasicGetOk(9, false, string.Empty, "q", 0), 1),
+             .. Amqp0Content.ToFrames(1, 60, Amqp0BasicProperties.None, "abc"u8.ToArray(), 0).SelectMany(frame => frame.ToBytes())]);
+
+        TransferResult result = await ExecuteAsync(connection, "amqp://broker/v/q", new UnflushableOutputStream());
+
+        Assert.AreEqual(CurlExitCode.WriteError, result.ExitCode);
+        Assert.AreEqual(new Amqp0BasicReject(9, Requeue: true), Method(connection.Writes[7], 1));
+        Assert.IsFalse(connection.Writes.Any(write => write.Length > 8 && write[0] == 1 && Amqp0MethodReader.Read(Frames(write)[0]) is Amqp0BasicAck));
+    }
+
+    [TestMethod]
     [DataRow("amqp://broker/v/q", false, 5672)]
     [DataRow("amqps://broker/v/q", true, 5671)]
     [DataRow("AMQPS://broker:9999/v/q", true, 9999)]

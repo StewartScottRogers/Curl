@@ -293,6 +293,7 @@ internal sealed class Amqp1ClientFlow(IConnection transport, Stream output, ITra
         try
         {
             await output.WriteAsync(bytes, cancellationToken).ConfigureAwait(false);
+            await output.FlushAsync(cancellationToken).ConfigureAwait(false); // a buffered output fails here, still before the settle (EXT-217)
         }
         catch (IOException)
         {
