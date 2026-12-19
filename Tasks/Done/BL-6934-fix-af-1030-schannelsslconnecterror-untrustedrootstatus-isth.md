@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Networking/Curl.Networking.UnitTests/SchannelUntrustedRootHandshakeMappingTests.cs]
 requirement: none
 created: 2026-12-19
-completed:
+completed: 2026-12-19
 ---
 # BL-6934 — Fix AF-1030: SchannelSslConnectError_UntrustedRootStatus_IsTheMeasuredExit60Line never checks exit 60
 
@@ -41,12 +41,15 @@ The finding closes only when a later re-audit by the quality auditor confirms th
 
 ## Acceptance criteria
 
-- [ ] The finding's reproduction, run from the repository root, gives the expected result, not the actual one it recorded.
-- [ ] `dotnet build` and the fast tests (`dotnet test --filter "TestCategory!=Integration"`) pass.
+- [x] The finding's reproduction, run from the repository root, gives the expected result, not the actual one it recorded.
+- [x] `dotnet build` and the fast tests (`dotnet test --filter "TestCategory!=Integration"`) pass.
 
 ## Notes
+
+The test now also asserts `SchannelSslConnectExitCode` is `CurlExitCode.PeerFailedVerification` and that its value is 60, next to the message line. Proved by hand: with `TlsFailureMessages.SchannelSslConnectExitCode` changed so the untrusted-root message no longer maps to exit 60, the test failed (actual: SslConnectError); the change was reverted. Production code is unchanged, so no Measure-CodeQuality run applies. Curl.Networking.UnitTests fast tests: 5924 passed, 0 failed, 34 skipped.
 
 ## Log
 
 - 2026-12-19: Created.
 - 2026-12-19: Backlog -> Doing. Criteria at claim: b49d23ab 9742157d.
+- 2026-12-19: Doing -> Done. Test now asserts exit 60 next to the message; mutation proven
