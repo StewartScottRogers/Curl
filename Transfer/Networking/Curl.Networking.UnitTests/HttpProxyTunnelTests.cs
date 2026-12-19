@@ -353,6 +353,39 @@ public sealed class HttpProxyTunnelTests
     }
 
     [TestMethod]
+    [DataRow(SocketError.ConnectionReset)]
+    [DataRow(SocketError.ConnectionAborted)]
+    public async Task ReadReplyAsync_WhenAResentConnectsReadFailsBeforeAnyReplyByte_ReturnsProxyConnectAborted(SocketError socketError)
+    {
+        // STD-494: curl 8.24.0 words a CONNECT resent on the connection the proxy closed after its 407 as Proxy CONNECT aborted, not Recv failure.
+        var failure = new IOException("Unable to read data from the transport connection.", new SocketException((int)socketError));
+        var connection = new ScriptedConnection([]) { ReadException = failure };
+
+        var result = await HttpProxyTunnel.ReadReplyAsync(connection, forConnectUdp: false, ignoresHeaderLinesWithoutColon: false, resendsOnSameConnection: true, CancellationToken.None);
+
+        ActReply(result);
+        Assert.AreEqual(CurlExitCode.RecvError, result.FailureExitCode);
+        Assert.AreEqual("Proxy CONNECT aborted", result.FailureMessage);
+    }
+
+    [TestMethod]
+    [DataRow(false, "Recv failure: Connection was reset", DisplayName = "a first CONNECT")]
+    [DataRow(true, "Proxy CONNECT aborted", DisplayName = "a CONNECT resent on the connection the proxy closed")]
+    public async Task ReadReplyAsync_WhenTheRefusalsBodyLeftBytesAndTheReadThenResets_WordsItByWhetherTheConnectIsResent(bool resends, string expectedMessage)
+    {
+        // curl 8.24.0 against a 407 with no body length that the proxy follows with its body and a close (STD-494): the
+        // resent CONNECT reads the body's bytes, then the reset, and curl says Proxy CONNECT aborted on every platform.
+        var failure = new IOException("Unable to read data from the transport connection.", new SocketException((int)SocketError.ConnectionReset));
+        var connection = new ScriptedConnection(Encoding.Latin1.GetBytes("closebody")) { ExceptionAfterScript = failure };
+
+        var result = await HttpProxyTunnel.ReadReplyAsync(connection, forConnectUdp: false, ignoresHeaderLinesWithoutColon: false, resends, CancellationToken.None);
+
+        ActReply(result);
+        Assert.AreEqual(CurlExitCode.RecvError, result.FailureExitCode);
+        Assert.AreEqual(expectedMessage, result.FailureMessage);
+    }
+
+    [TestMethod]
     public async Task ReadReplyAsync_WhenTheReadFailsWithoutASocketError_LetsTheExceptionEscape()
     {
         var connection = new ScriptedConnection([]) { ReadException = new IOException("The stream was closed.") };

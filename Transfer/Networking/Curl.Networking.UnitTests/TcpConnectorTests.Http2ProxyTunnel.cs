@@ -119,7 +119,7 @@ public sealed partial class TcpConnectorTests
         CollectionAssert.AreEqual(new[] { "h2", "http/1.1" }, tlsProvider.ReceivedApplicationProtocols.ToArray());
         CollectionAssert.AreEqual(
             ProxyResolvedAndTriedLines
-                .Concat(["CONNECT: 'http/1.1' negotiated", "allocate connect buffer", "Establishing HTTP proxy tunnel to example.test:80"])
+                .Concat(["CONNECT: 'http/1.1' negotiated", "Establishing HTTP proxy tunnel to example.test:80"])
                 .Concat(["CONNECT phase completed for HTTP proxy", "CONNECT tunnel established, response 200"])
                 .ToArray(),
             events.Info);
@@ -173,7 +173,7 @@ public sealed partial class TcpConnectorTests
             new FakeTcpDialer { DialOutcome = _ => new ScriptedConnection([]) },
             tlsProvider,
             new ManualTimeProvider(),
-            HttpProxyTunnelOptions.Default with { MatchesSchannelBuild = false, ProxyHttp2 = proxyHttp2 });
+            HttpProxyTunnelOptions.Default with { ProxyHttp2 = proxyHttp2 });
 
     /// <summary>A TLS provider whose one handshake returns <paramref name="secured" /> agreeing on <paramref name="agreedProtocol" />, recording the offer.</summary>
     private sealed class AlpnRecordingTlsProvider(IConnection secured, string agreedProtocol) : IHandshakeReportingTlsProvider

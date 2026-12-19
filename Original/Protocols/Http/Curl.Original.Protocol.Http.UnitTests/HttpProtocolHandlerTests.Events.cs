@@ -38,7 +38,6 @@ public sealed partial class HttpProtocolHandlerTests
         WriteExpectedLines(
             "events",
             [
-                "* using HTTP/1.x",
                 "> " + EventsGetHead,
                 "* Request completely sent off",
                 "< HTTP/1.1 200 OK\r\n",
@@ -52,7 +51,6 @@ public sealed partial class HttpProtocolHandlerTests
         CollectionAssert.AreEqual(
             new[]
             {
-                "* using HTTP/1.x",
                 "> " + EventsGetHead,
                 "* Request completely sent off",
                 "< HTTP/1.1 200 OK\r\n",
@@ -144,7 +142,6 @@ public sealed partial class HttpProtocolHandlerTests
         WriteExpectedLines(
             "events",
             [
-                "* using HTTP/1.x",
                 "> " + head,
                 "} hi",
                 "* upload completely sent off: 2 bytes",
@@ -158,7 +155,6 @@ public sealed partial class HttpProtocolHandlerTests
         CollectionAssert.AreEqual(
             new[]
             {
-                "* using HTTP/1.x",
                 "> " + head,
                 "} hi",
                 "* upload completely sent off: 2 bytes",
@@ -194,11 +190,11 @@ public sealed partial class HttpProtocolHandlerTests
         Assert.AreEqual(CurlExitCode.Ok, result.ExitCode);
         WriteExpectedLines(
             "first 4 events",
-            ["* using HTTP/1.x", "> " + head, "* Request completely sent off", "< HTTP/1.1 200 OK\r\n"],
-            events.Events.Take(4).ToArray());
+            ["> " + head, "* Request completely sent off", "< HTTP/1.1 200 OK\r\n"],
+            events.Events.Take(3).ToArray());
         CollectionAssert.AreEqual(
-            new[] { "* using HTTP/1.x", "> " + head, "* Request completely sent off", "< HTTP/1.1 200 OK\r\n" },
-            events.Events.Take(4).ToArray(),
+            new[] { "> " + head, "* Request completely sent off", "< HTTP/1.1 200 OK\r\n" },
+            events.Events.Take(3).ToArray(),
             string.Join('\n', events.Events));
     }
 
@@ -229,11 +225,11 @@ public sealed partial class HttpProtocolHandlerTests
         Assert.AreEqual(CurlExitCode.Ok, result.ExitCode);
         WriteExpectedLines(
             "first 4 events",
-            ["* using HTTP/1.x", "> " + head, "* Request completely sent off", "< HTTP/1.1 200 OK\r\n"],
-            events.Events.Take(4).ToArray());
+            ["> " + head, "* Request completely sent off", "< HTTP/1.1 200 OK\r\n"],
+            events.Events.Take(3).ToArray());
         CollectionAssert.AreEqual(
-            new[] { "* using HTTP/1.x", "> " + head, "* Request completely sent off", "< HTTP/1.1 200 OK\r\n" },
-            events.Events.Take(4).ToArray(),
+            new[] { "> " + head, "* Request completely sent off", "< HTTP/1.1 200 OK\r\n" },
+            events.Events.Take(3).ToArray(),
             string.Join('\n', events.Events));
     }
 
@@ -273,10 +269,10 @@ public sealed partial class HttpProtocolHandlerTests
         WriteExpectedLines(
             "events 1 to 5",
             ["> " + head, "* Done waiting for 100-continue", "} 5\r\nabcde\r\n", "} 0\r\n\r\n", "* upload completely sent off: 15 bytes"],
-            events.Events.Skip(1).Take(5).ToArray());
+            events.Events.Skip(0).Take(5).ToArray());
         CollectionAssert.AreEqual(
             new[] { "> " + head, "* Done waiting for 100-continue", "} 5\r\nabcde\r\n", "} 0\r\n\r\n", "* upload completely sent off: 15 bytes" },
-            events.Events.Skip(1).Take(5).ToArray());
+            events.Events.Skip(0).Take(5).ToArray());
     }
 
     [TestMethod]
@@ -302,10 +298,10 @@ public sealed partial class HttpProtocolHandlerTests
         WriteExpectedLines(
             "events 2 to 4",
             ["} 5\r\nabcde\r\n", "} 0\r\n\r\n", "* upload completely sent off: 15 bytes"],
-            events.Events.Skip(2).Take(3).ToArray());
+            events.Events.Skip(1).Take(3).ToArray());
         CollectionAssert.AreEqual(
             new[] { "} 5\r\nabcde\r\n", "} 0\r\n\r\n", "* upload completely sent off: 15 bytes" },
-            events.Events.Skip(2).Take(3).ToArray());
+            events.Events.Skip(1).Take(3).ToArray());
     }
 
     [TestMethod]
@@ -327,10 +323,10 @@ public sealed partial class HttpProtocolHandlerTests
         WriteExpectedLines(
             "events 5 to 7",
             ["< Trailer: X-T\r\n", "< \r\n", "{ " + body],
-            events.Events.Skip(5).Take(3).ToArray());
+            events.Events.Skip(4).Take(3).ToArray());
         CollectionAssert.AreEqual(
             new[] { "< Trailer: X-T\r\n", "< \r\n", "{ " + body },
-            events.Events.Skip(5).Take(3).ToArray());
+            events.Events.Skip(4).Take(3).ToArray());
     }
 
     [TestMethod]

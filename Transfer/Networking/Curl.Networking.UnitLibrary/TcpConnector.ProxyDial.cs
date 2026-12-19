@@ -45,14 +45,20 @@ public sealed partial class TcpConnector
     private ConnectResult ProxyDialFailure(TunnelRequest tunnel, ProxyEndpoint firstHop, SocketError lastDialError, LocalBindFailure? lastBindFailure)
     {
         var (target, _, proxy, started, nameResolved, _, _) = tunnel;
-        var reached = ReferenceEquals(firstHop, proxy) ? $"{target.Host}:{target.Port}" : $"{proxy.Host}:{proxy.Port}";
         var elapsedMilliseconds = (long)timeProvider.GetElapsedTime(nameResolved).TotalMilliseconds;
         return DialFailure(
             target.Events,
             lastDialError,
             lastBindFailure,
             new ConnectTimings(started, nameResolved, null, null),
-            $"Failed to connect to {reached} over proxy {firstHop.Host} after {elapsedMilliseconds} ms: {DialFailureText(lastBindFailure)}");
+            FailedToConnectOverProxy(target, proxy, firstHop, elapsedMilliseconds, DialFailureText(lastBindFailure)));
+    }
+
+    // curl's closing line of a connect that dialled a proxy's first hop: it names the destination, or through a pre-proxy the proxy.
+    private static string FailedToConnectOverProxy(ConnectTarget target, ProxyEndpoint proxy, ProxyEndpoint firstHop, long elapsedMilliseconds, string reason)
+    {
+        var reached = ReferenceEquals(firstHop, proxy) ? $"{target.Host}:{target.Port}" : $"{proxy.Host}:{proxy.Port}";
+        return $"Failed to connect to {reached} over proxy {firstHop.Host} after {elapsedMilliseconds} ms: {reason}";
     }
 
     /// <summary>

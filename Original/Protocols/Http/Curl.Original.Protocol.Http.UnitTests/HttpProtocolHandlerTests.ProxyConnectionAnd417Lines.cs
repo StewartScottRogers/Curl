@@ -182,7 +182,6 @@ public sealed partial class HttpProtocolHandlerTests
                     "< \r\n",
                     "* shutting down connection #0",
                     $"* Issue another request to this URL: '{ExpectUrl}'",
-                    "* using HTTP/1.x",
                 },
                 lines[start..resend],
                 $"Chunk size {chunkSize}: {string.Join(" | ", lines[start..resend])}");

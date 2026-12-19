@@ -8,7 +8,7 @@ depends-on: []
 touches: [Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary/HttpProtocolHandler.HeadExchange.cs, Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary/HttpLine.cs, Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary/HttpResponseHeadReader.cs, Transfer/Networking/Curl.Networking.UnitLibrary/TcpConnector.OpenedConnection.cs, Transfer/Networking/Curl.Networking.UnitLibrary/HttpProxyTunnelOptions.cs, Transfer/Networking/Curl.Networking.UnitLibrary/ConnectTunnelVerboseLines.cs, Transfer/Networking/Curl.Networking.UnitLibrary/HttpProxyTunnel.cs]
 requirement: none
 created: 2026-12-18
-completed:
+completed: 2026-12-19
 ---
 # BL-6907 - Fix fitness findings: HTTP/1.1 and proxy -v lines differ from curl 8.24.0 (STD-487, 488, 492, 494)
 
@@ -69,20 +69,23 @@ The `touches` above are the review's "Likely location" files (checked to exist);
 
 ## Acceptance criteria
 
-- [ ] STD-487's acceptance check holds on the platforms it names.
-- [ ] STD-488's acceptance check holds on the platforms it names.
-- [ ] STD-492's acceptance check holds on the platforms it names.
-- [ ] STD-494's acceptance check holds on the platforms it names.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] STD-487's acceptance check holds on the platforms it names.
+- [x] STD-488's acceptance check holds on the platforms it names.
+- [x] STD-492's acceptance check holds on the platforms it names.
+- [x] STD-494's acceptance check holds on the platforms it names.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
 
 BCL survey: no new universal primitive is needed; these are curl's own output and error texts, hand-built in the existing libraries. Platform-bound code stays behind its existing interface.
 
+Measured with curlimages/curl:8.24.0 against loopback mocks: no `using HTTP/1.x` line anywhere (WS upgrade, DoH included); `* Invalid header termination` before `closing connection #0`; connect timeout writes `Connection timeout after N ms` then `Failed to connect to <names> after N ms: Timeout was reached` (none with `-m`); HTTP/0.9 refusal writes `Received HTTP/0.9 when not allowed` once; no `allocate connect buffer` with `-p`; a CONNECT resent after a 407 on a closed connection gives `Proxy CONNECT aborted`, exit 56. The same cases run through the rebuilt curl.exe gave the same lines (HTTP/0.9 cut-off tail `< hello worldclosing connection #0`). ADR-1667. Multi-state trace now ends its connect groups at the request when no `using HTTP/` line comes.
+
 ## Log
 
 - 2026-12-18: Created.
 - 2026-12-19: Backlog -> Doing. Criteria at claim: e1273469 60ad743e 4f24a339 048ef2aa be179a8f 06ae493a c271975f efc6e1b7.
+- 2026-12-19: Doing -> Done. STD-487/488/492/494 fixed to curl 8.24.0's measured lines; ADR-1667; gates green

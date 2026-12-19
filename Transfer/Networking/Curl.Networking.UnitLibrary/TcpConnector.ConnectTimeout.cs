@@ -64,11 +64,34 @@ public sealed partial class TcpConnector
             // curl 8.24.0 prints "Connection timeout after N ms" only while the TCP connect is pending (lib/cf-ip-happy.c);
             // a limit that passes once the TCP connection is open, as in the TLS handshake, is multi.c's "Connection timed out after N milliseconds" (BL-6861).
             var isTcpConnected = ConnectResult.CarriedBy(canceled)?.IsTcpConnectedBeforeFailure == true;
-            var message = ConnectionTimeoutMessage(TimedOutMilliseconds(started, connectLimit), IsConnectLimitMaxTime || isTcpConnected);
+            var isEndedByMaxTime = IsConnectLimitMaxTime || isTcpConnected;
+            var milliseconds = TimedOutMilliseconds(started, connectLimit);
+            var message = ConnectionTimeoutMessage(milliseconds, isEndedByMaxTime);
             target.Events.ReportInfo(message);
+            if (!isEndedByMaxTime)
+            {
+                ReportFailedToConnectAtLimit(target, destination, milliseconds);
+            }
+
             return TimedOutFailure(canceled, message);
         }
     }
+
+    // curl 8.24.0 follows "Connection timeout after N ms" with its closing line, the reason "Timeout was reached", for a
+    // connect that dialled the destination, a forward proxy or a proxy's first hop; the exit 28 message stays the first line (BL-6907).
+    private void ReportFailedToConnectAtLimit(ConnectTarget target, ConnectDestination destination, long milliseconds)
+    {
+        if (UnixSocket is not null)
+        {
+            return;
+        }
+
+        target.Events.ReportInfo(TunnelProxyOf(target) is { } proxy
+            ? FailedToConnectOverProxy(target, proxy, FirstHopTo(proxy), milliseconds, ConnectLimitReason)
+            : FailedToConnectDirectly(target, destination, milliseconds, ConnectLimitReason));
+    }
+
+    private const string ConnectLimitReason = "Timeout was reached";
 
     // The exit 28 failure of a connect its limit ended, carrying the resolve's timings and whatever the cancellation
     // carried: that the TCP connection was open (STD-231), its end points, and a proxy's reply to the CONNECT (STD-238).

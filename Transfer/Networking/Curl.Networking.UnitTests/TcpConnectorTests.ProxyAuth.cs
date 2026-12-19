@@ -177,10 +177,11 @@ public sealed partial class TcpConnectorTests
     [TestMethod]
     [DataRow(SocketError.ConnectionReset)]
     [DataRow(SocketError.ConnectionAborted)]
-    public async Task ConnectAsync_WithProxyAnyAuth_WhenTheSecondConnectsReplyReadFails_FailsWithTheRecvFailure(SocketError socketError)
+    public async Task ConnectAsync_WithProxyAnyAuth_WhenTheSecondConnectsReplyReadFailsBeforeAnyByte_FailsWithProxyConnectAborted(SocketError socketError)
     {
-        // BL-1449: a 407 with no Content-Length leaves the connection reusable, so curl 8.21.0 sends the
-        // answer on it; the proxy had closed it, and curl: (56) Recv failure: Connection was reset.
+        // BL-1449: a 407 with no Content-Length leaves the connection reusable, so curl sends the answer on it; the
+        // proxy had closed it. curl 8.21.0 said Recv failure: Connection was reset; curl 8.24.0 says
+        // curl: (56) Proxy CONNECT aborted on every platform (measured in curlimages/curl:8.24.0, BL-6907, STD-494).
         var failure = new IOException("Unable to read data from the transport connection.", new SocketException((int)socketError));
         var connection = new ScriptedConnection(Encoding.Latin1.GetBytes(
             "HTTP/1.1 407 Need\r\nProxy-Authenticate: Basic realm=\"r\"\r\n\r\n"))
@@ -193,7 +194,7 @@ public sealed partial class TcpConnectorTests
 
         Diagnostics.Assert("exit code", CurlExitCode.RecvError, result.ExitCode);
         Assert.AreEqual(CurlExitCode.RecvError, result.ExitCode);
-        Assert.AreEqual(CurlSocketErrorText.ReceiveFailure(failure), result.ErrorMessage);
+        Assert.AreEqual("Proxy CONNECT aborted", result.ErrorMessage);
         Assert.AreEqual(UnauthenticatedConnect + BasicConnect, Encoding.Latin1.GetString([.. connection.Written]));
         Assert.IsTrue(connection.IsDisposed);
         Assert.HasCount(1, dialer.DialedEndPoints);
@@ -264,12 +265,10 @@ public sealed partial class TcpConnectorTests
     }
 
     // The proxy authenticator the composition builds, with the measured cnonce.
-    // The Schannel build's -v lines unless matchesSchannelBuild says otherwise, so a transcript pins one build on every platform.
-    private static HttpProxyTunnelOptions AuthenticatingOptions(HttpAuthSchemes schemes, bool matchesSchannelBuild = true) =>
+    private static HttpProxyTunnelOptions AuthenticatingOptions(HttpAuthSchemes schemes) =>
         HttpProxyTunnelOptions.Default with
         {
             ProxyAuthSchemes = schemes,
-            MatchesSchannelBuild = matchesSchannelBuild,
             ProxyAuthenticator = new RankedHttpAuthenticator(
                 new BasicAndBearerAuthenticator(Encoding.UTF8),
                 new DigestAuthenticator(Encoding.UTF8, () => MeasuredClientNonce),

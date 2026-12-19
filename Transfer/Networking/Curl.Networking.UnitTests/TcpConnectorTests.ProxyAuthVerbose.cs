@@ -236,11 +236,10 @@ public sealed partial class TcpConnectorTests
 
 
     [TestMethod]
-    public async Task ConnectAsync_InTheOpenSslBuild_ReportsAllocateConnectBufferOnEachProxyConnection()
+    public async Task ConnectAsync_AfterARedial_ReportsNoAllocateConnectBufferOnAnyProxyConnection()
     {
-        // curl 8.18.0 (OpenSSL) -v -p -x http://127.0.0.1:18966 --proxy-anyauth -U u:p: allocate
-        // connect buffer before the first CONNECT's lines; a redial opens a new tunnel filter, so
-        // it comes again (BL-964 Notes).
+        // curl 8.24.0 -v -p -x http://127.0.0.1:18966 --proxy-anyauth -U u:p writes no allocate
+        // connect buffer line, which 8.18.0 (OpenSSL) wrote before each connection's first CONNECT (BL-964, BL-6907).
         var events = new RecordingTransferEvents();
         var queue = new Queue<ScriptedConnection>([
             new ScriptedConnection(Encoding.Latin1.GetBytes(DigestChallengeClosing)),
@@ -250,26 +249,25 @@ public sealed partial class TcpConnectorTests
             new FakeTcpDialer { DialOutcome = _ => queue.Dequeue() },
             new FakeTlsProvider(),
             new ManualTimeProvider(),
-            AuthenticatingOptions(HttpAuthSchemes.Digest, matchesSchannelBuild: false));
+            AuthenticatingOptions(HttpAuthSchemes.Digest));
 
         await ConnectLoggedAsync(connector, AuthenticatingTarget with { Events = events });
 
         AssertTranscript(
             Lines(
-                [Trying, NoAlpnNegotiated, "* allocate connect buffer", "* Proxy auth using Digest with user 'u'", Establishing],
+                [Trying, NoAlpnNegotiated, "* Proxy auth using Digest with user 'u'", Establishing],
                 RequestLines(UnauthenticatedConnect),
                 DigestChallengeLines,
-                ["* Connect me again please", Trying, NoAlpnNegotiated, "* allocate connect buffer", "* Proxy auth using Digest with user 'u'", Establishing],
+                ["* Connect me again please", Trying, NoAlpnNegotiated, "* Proxy auth using Digest with user 'u'", Establishing],
                 RequestLines(DigestConnect),
                 EstablishedLines),
             events.Transcript);
     }
 
     [TestMethod]
-    public async Task ConnectAsync_InTheOpenSslBuildOnAKeptOpenConnection_ReportsAllocateConnectBufferOnce()
+    public async Task ConnectAsync_OnAKeptOpenConnection_ReportsNoAllocateConnectBuffer()
     {
-        // A second CONNECT on the same connection reuses curl's tunnel state (tunnel_reinit), so
-        // allocate connect buffer is not written again (curl 8.21.0's lib/cf-h1-proxy.c).
+        // curl 8.24.0 writes no allocate connect buffer line before a CONNECT, resent on a kept open connection or not (BL-6907).
         var events = new RecordingTransferEvents();
         var connection = new ScriptedConnection(Encoding.Latin1.GetBytes(
             "HTTP/1.1 407 Proxy Authentication Required\r\nProxy-Authenticate: Digest realm=\"r\", nonce=\"abc\", qop=\"auth\"\r\nContent-Length: 0\r\n\r\n"
@@ -279,13 +277,12 @@ public sealed partial class TcpConnectorTests
             new FakeTcpDialer { DialOutcome = _ => connection },
             new FakeTlsProvider(),
             new ManualTimeProvider(),
-            AuthenticatingOptions(HttpAuthSchemes.Digest, matchesSchannelBuild: false));
+            AuthenticatingOptions(HttpAuthSchemes.Digest));
 
         await ConnectLoggedAsync(connector, AuthenticatingTarget with { Events = events });
 
-        Diagnostics.Assert("allocate connect buffer lines", 1, events.Transcript.Count(line => line == "* allocate connect buffer"));
-        Assert.AreEqual(1, events.Transcript.Count(line => line == "* allocate connect buffer"));
-        Assert.AreEqual("* allocate connect buffer", events.Transcript[2]);
+        Diagnostics.Assert("allocate connect buffer lines", 0, events.Transcript.Count(line => line == "* allocate connect buffer"));
+        Assert.AreEqual(0, events.Transcript.Count(line => line == "* allocate connect buffer"));
         CollectionAssert.AreEqual(EstablishedLines, events.Transcript.TakeLast(4).ToArray());
     }
 

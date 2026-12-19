@@ -68,7 +68,7 @@ internal readonly struct HttpLine
     {
         if (line[0] == (byte)'\r' && line.Length != 2)
         {
-            throw new HttpTransferException(CurlExitCode.WeirdServerReply, HttpTransferMessages.InvalidHeaderTermination);
+            throw HttpTransferException.Failf(CurlExitCode.WeirdServerReply, HttpTransferMessages.InvalidHeaderTermination);
         }
 
         return Split(line);

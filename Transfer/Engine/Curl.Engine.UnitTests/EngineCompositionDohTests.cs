@@ -139,7 +139,6 @@ public sealed class EngineCompositionDohTests
                 "[DNS] created DNS filter for example.test:48712, transport=3, queries=3",
                 "[DNS] added",
                 "[DNS] cf_dns_start host example.test:48712",
-                "[DoH] using HTTP/1.x",
                 "[DoH] upload completely sent off: 30 bytes",
                 "[DoH] Connection #1 to host 127.0.0.1:48711 left intact",
                 "[DoH] [DoH] [AAAA] error decoding response: Unexpected TYPE",

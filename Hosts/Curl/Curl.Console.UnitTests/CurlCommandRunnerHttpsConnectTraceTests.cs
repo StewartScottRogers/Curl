@@ -52,10 +52,9 @@ public sealed class CurlCommandRunnerHttpsConnectTraceTests
             "* Established connection to 127.0.0.1 (127.0.0.1 port 18443) from 127.0.0.1 port 50000 ",
             "* [HTTPS-CONNECT] removing connected setup filter",
             "* [HTTPS-CONNECT] destroy",
-            "* using HTTP/1.x",
         ];
-        string[] actualLines = [.. lines.Take(lines.IndexOf("* using HTTP/1.x") + 1)];
-        Diagnostics.Diff("stderr lines up to the HTTP/1.x line", Lf(expectedLines), Lf(actualLines));
+        string[] actualLines = [.. lines.Take(lines.IndexOf(expectedLines[^1]) + 1)];
+        Diagnostics.Diff("stderr lines up to the last expected line", Lf(expectedLines), Lf(actualLines));
         CollectionAssert.AreEqual(expectedLines, actualLines);
     }
 
@@ -303,10 +302,9 @@ public sealed class CurlCommandRunnerHttpsConnectTraceTests
             "* Established connection to 127.0.0.1 (127.0.0.1 port 18443) from 127.0.0.1 port 50000 ",
             "* [SSL] query ALPN",
             "* [SSL] query ALPN: returning '(nil)'",
-            "* using HTTP/1.x",
         ];
-        string[] actualLines = [.. lines.Take(lines.IndexOf("* using HTTP/1.x") + 1)];
-        Diagnostics.Diff("stderr lines up to the HTTP/1.x line", Lf(expectedLines), Lf(actualLines));
+        string[] actualLines = [.. lines.Take(lines.IndexOf(expectedLines[^1]) + 1)];
+        Diagnostics.Diff("stderr lines up to the last expected line", Lf(expectedLines), Lf(actualLines));
         CollectionAssert.AreEqual(expectedLines, actualLines);
     }
 

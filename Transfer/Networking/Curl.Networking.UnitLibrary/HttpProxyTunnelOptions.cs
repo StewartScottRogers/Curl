@@ -60,14 +60,6 @@ public sealed record HttpProxyTunnelOptions(string? UserAgent, Encoding Credenti
     public IHttpAuthenticator? ProxyAuthenticator { get; init; }
 
     /// <summary>
-    /// Gets a value indicating whether the tunnel's <c>-v</c> lines are curl's Schannel build's,
-    /// which print no <c>allocate connect buffer</c> before a proxy connection's first CONNECT,
-    /// rather than its OpenSSL build's, which do (BL-964 Notes, ADR-0342). The platform's build
-    /// by default: Schannel on Windows, OpenSSL elsewhere.
-    /// </summary>
-    public bool MatchesSchannelBuild { get; init; } = OperatingSystem.IsWindows();
-
-    /// <summary>
     /// Gets a value indicating whether <c>--proxy-http2</c> asked for an HTTP/2 tunnel: an
     /// <c>https://</c> proxy's handshake then offers <c>h2,http/1.1</c> instead of <c>http/1.1</c>
     /// alone, and a proxy that picks <c>h2</c> is tunnelled through over an HTTP/2 <c>CONNECT</c>

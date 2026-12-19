@@ -25,7 +25,6 @@ public sealed partial class HttpProtocolHandlerTests
         CollectionAssert.AreEqual(
             new[]
             {
-                "* using HTTP/1.x",
                 "* [READ] add buf reader, len=2 -> 0",
                 "* [READ] cr_buf_read(len=65388) -> 0, nread=2, eos=1",
                 "* [READ] client_read(len=65388) -> 0, nread=2, eos=1",
@@ -33,7 +32,7 @@ public sealed partial class HttpProtocolHandlerTests
                 "} ab",
                 "* upload completely sent off: 2 bytes",
             },
-            events.Events.Take(7).ToArray(),
+            events.Events.Take(6).ToArray(),
             string.Join('\n', events.Events));
     }
 
@@ -75,7 +74,6 @@ public sealed partial class HttpProtocolHandlerTests
         CollectionAssert.AreEqual(
             new[]
             {
-                "* using HTTP/1.x",
                 "* [READ] add fread reader, len=3 -> 0",
                 "* [READ] cr_in_read(len=3, total=3, read=3) -> 0, nread=3, eos=1",
                 "* [READ] client_read(len=65432) -> 0, nread=3, eos=1",
@@ -83,7 +81,7 @@ public sealed partial class HttpProtocolHandlerTests
                 "} abc",
                 "* upload completely sent off: 3 bytes",
             },
-            events.Events.Take(7).ToArray(),
+            events.Events.Take(6).ToArray(),
             string.Join('\n', events.Events));
     }
 
@@ -121,7 +119,6 @@ public sealed partial class HttpProtocolHandlerTests
         CollectionAssert.AreEqual(
             new[]
             {
-                "* using HTTP/1.x",
                 "* [READ] add fread reader, len=-1 -> 0",
                 "* [READ] client_read(len=65405) -> 0, nread=0, eos=0",
                 "> " + head,
@@ -137,7 +134,7 @@ public sealed partial class HttpProtocolHandlerTests
                 "} 0\r\n\r\n",
                 "* upload completely sent off: 13 bytes",
             },
-            events.Events.Take(15).ToArray(),
+            events.Events.Take(14).ToArray(),
             string.Join('\n', events.Events));
     }
 
@@ -161,18 +158,17 @@ public sealed partial class HttpProtocolHandlerTests
         WriteResult(result);
         WriteEvents("events", events.Events);
         Diagnostics.Assert("exit code", CurlExitCode.Ok, result.ExitCode);
-        Diagnostics.Assert("first mime read line", "* [READ] cr_mime_read(len=149), mime_read() -> 149", events.Events.ElementAtOrDefault(1));
+        Diagnostics.Assert("first mime read line", "* [READ] cr_mime_read(len=149), mime_read() -> 149", events.Events.ElementAtOrDefault(0));
         Assert.AreEqual(CurlExitCode.Ok, result.ExitCode);
         CollectionAssert.AreEqual(
             new[]
             {
-                "* using HTTP/1.x",
                 "* [READ] cr_mime_read(len=149), mime_read() -> 149",
                 "* [READ] cr_mime_read(len=149, total=149, read=149) -> 0, 149, 1",
                 "* [READ] client_read(len=65343) -> 0, nread=149, eos=1",
                 "> " + head,
             },
-            events.Events.Take(5).ToArray(),
+            events.Events.Take(4).ToArray(),
             string.Join('\n', events.Events));
     }
 

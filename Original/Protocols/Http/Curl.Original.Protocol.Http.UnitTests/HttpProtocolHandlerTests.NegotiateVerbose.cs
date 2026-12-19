@@ -82,7 +82,6 @@ public sealed partial class HttpProtocolHandlerTests
         CollectionAssert.AreEqual(
             new[]
             {
-                "* using HTTP/1.x",
                 SspiNoCredentials,
                 "* Server auth using Negotiate with user ''",
                 "> " + NegotiateVerboseRequest,
@@ -141,7 +140,6 @@ public sealed partial class HttpProtocolHandlerTests
 
     private static string[] ExpectedNegotiateWithoutATicketEvents(string failure, string quotedUser) =>
     [
-        "* using HTTP/1.x",
         failure,
         "* Server auth using Negotiate with user " + quotedUser,
         "> " + NegotiateVerboseRequest,

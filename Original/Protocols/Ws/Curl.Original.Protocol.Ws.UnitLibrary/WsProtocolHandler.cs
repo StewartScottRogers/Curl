@@ -173,7 +173,6 @@ public sealed class WsProtocolHandler(
         }
 
         context.Progress.ReportTransferStarted();
-        context.Events.ReportInfo(WsInfoLines.UsingHttp1);
         var authLines = new WsInfoLineRecorder();
         var lease = new WsConnectionLease(connection);
         var connected = new TransferTimings(started, connect.Timings, null, null, null, started);

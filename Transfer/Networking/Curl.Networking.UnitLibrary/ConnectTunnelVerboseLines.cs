@@ -12,8 +12,8 @@ namespace Curl.Networking;
 /// <c>407</c>'s <c>Proxy-Authenticate</c> line, when the CONNECT sent a Basic or Digest value,
 /// <c>&lt;scheme&gt; authentication problem, ignoring.</c> once for each challenge offering that
 /// scheme. After a <c>2xx</c> come <c>CONNECT phase completed for HTTP proxy</c> and
-/// <c>CONNECT tunnel established, response &lt;code&gt;</c>, and the OpenSSL build writes
-/// <c>allocate connect buffer</c> before a proxy connection's first CONNECT (BL-964, ADR-0342).
+/// <c>CONNECT tunnel established, response &lt;code&gt;</c> (curl 8.24.0 writes no
+/// <c>allocate connect buffer</c> line in either build, BL-6907).
 /// A non-<c>2xx</c> chunked reply adds <c>CONNECT responded chunked</c> after its
 /// <c>Transfer-Encoding</c> line, and a discarded chunked body <c>Ignore chunked response-body</c>
 /// and how it ended (BL-1144); a discarded <c>Content-Length</c> body that is not empty
@@ -29,12 +29,6 @@ internal static class ConnectTunnelVerboseLines
     /// through a plain HTTP proxy, and through an HTTPS proxy that selected no protocol (BL-872, BL-1145).
     /// </summary>
     internal const string NoAlpnNegotiated = "CONNECT: no ALPN negotiated";
-
-    /// <summary>
-    /// The line curl's OpenSSL build writes once per proxy connection, before its first CONNECT's
-    /// lines; the Schannel build writes none (measured, BL-964 Notes).
-    /// </summary>
-    internal const string AllocateConnectBuffer = "allocate connect buffer";
 
     /// <summary>The line curl writes after a <c>407</c>'s head, before it discards the chunked body (BL-1144 Notes).</summary>
     internal const string IgnoreChunkedBody = "Ignore chunked response-body";
@@ -70,20 +64,6 @@ internal static class ConnectTunnelVerboseLines
         if (failure != HttpProxyTunnelChunkedBody.ReceiveFailureMessage)
         {
             events.ReportInfo(failure ?? ChunkReadingDone);
-        }
-    }
-
-    /// <summary>
-    /// Reports the line curl writes once a proxy connection is ready for its first CONNECT:
-    /// <see cref="AllocateConnectBuffer" /> in the OpenSSL build, nothing in the Schannel build.
-    /// </summary>
-    /// <param name="events">Where the line goes.</param>
-    /// <param name="matchesSchannelBuild">Whether the lines are the Schannel build's.</param>
-    internal static void ReportNewProxyConnection(ITransferEvents events, bool matchesSchannelBuild)
-    {
-        if (!matchesSchannelBuild)
-        {
-            events.ReportInfo(AllocateConnectBuffer);
         }
     }
 

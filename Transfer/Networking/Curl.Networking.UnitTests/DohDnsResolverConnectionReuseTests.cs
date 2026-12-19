@@ -91,7 +91,6 @@ public sealed class DohDnsResolverConnectionReuseTests
         CollectionAssert.AreEqual(
             new[]
             {
-                "* using HTTP/1.x",
                 "* Connection #1 to host 127.0.0.1:28443 left intact",
                 "* DoH request complete, 1 to go",
                 Reusing,
@@ -105,7 +104,6 @@ public sealed class DohDnsResolverConnectionReuseTests
                 Reusing,
                 "* Connection #1 to host 127.0.0.1:28443 left intact",
                 "* DoH request complete, 1 to go",
-                "* using HTTP/1.x",
                 "* Connection #3 to host 127.0.0.1:28443 left intact",
                 "* DoH request complete, 0 to go",
             },

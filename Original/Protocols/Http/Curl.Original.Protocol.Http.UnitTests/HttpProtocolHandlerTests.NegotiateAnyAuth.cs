@@ -127,7 +127,6 @@ public sealed partial class HttpProtocolHandlerTests
     /// </summary>
     private static string[] ExpectedAnyAuthWithoutATicketEvents(string failure) =>
     [
-        "* using HTTP/1.x",
         "> " + AnyAuthRequest,
         "* Request completely sent off",
         "< HTTP/1.1 401 Unauthorized\r\n",
