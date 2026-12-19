@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Engine/Curl.Engine.UnitLibrary/TransferProgressRecorder.cs, Transfer/Engine/Curl.Engine.UnitTests/TransferProgressRecorderTests.cs, Hosts/Curl/Curl.Console/CurlCommandRunner.ProgressMeter.cs]
 requirement: none
 created: 2026-12-18
-completed:
+completed: 2026-12-18
 ---
 # BL-6920 — Close GF-0159: The progress meter's once-a-second tick can write a status line before the meter's header lines
 
@@ -36,14 +36,32 @@ In Curl.Engine.UnitLibrary, TransferProgressRecorder.StartRequest (reached from 
 
 ## Acceptance criteria
 
-- [ ] `behaviour:test344`: Curl answers what curl 8.24.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
-- [ ] `dotnet build -warnaserror` is clean and the fast tests (`dotnet test --filter "TestCategory!=Integration"`) are green.
-- [ ] When an option is added or changed, `curl --ai-help` is kept right (CLAUDE.md).
+- [x] `behaviour:test344`: Curl answers what curl 8.24.0 answers, `reference curl exits 0; stdout 0 bytes: `, so the item measures `match`.
+- [x] `dotnet build -warnaserror` is clean and the fast tests (`dotnet test --filter "TestCategory!=Integration"`) are green.
+- [x] When an option is added or changed, `curl --ai-help` is kept right (CLAUDE.md).
 
 ## Notes
+
+- Cause verified: `StartRequest` set `HasTransferStarted` and called `WriteLive` outside `gate`. The
+  ticker's `ReportTimePassed` (under `gate`) could then see the transfer started, draw the 00:01 line and
+  hand it to `CurlCommandRunner.WriteProgressMeterLive` while the main thread's call was between
+  `TakeProgressMeterHeaderLines` (header claimed) and its `standardError.Write`, so the tick's header-less
+  line reached stderr first - exactly test344's recorded stderr.
+- Fix: `StartRequest`, `ReportTransferDone` and `FinishRedirectHop` now hold `gate`, so every call of the
+  live writer (header claim and write) is serialised with the tick. `CurlCommandRunner.ProgressMeter.cs`
+  needed no change: its claim and write already run inside one `writeLive` call, now always under `gate`.
+- Focused test (ADR-0482): `TransferProgressRecorderTests.ReportTransferStarted_TickLandsWhileTheLiveWriterWrites_TheTickWritesOnlyAfterTheStartsWrite`
+  fires the `ManualTimerTimeProvider` tick on a second thread from inside the start's live write and holds
+  that write until the tick thread has either finished (the race) or is blocked waiting (`WaitSleepJoin`);
+  the outcome decides the order, not thread speed. It fails on the old code (tick line written first) and
+  passes with the fix.
+- Measure-CodeQuality -Library Curl.Engine.UnitLibrary: 100% line, 100% branch, max complexity 10, 0 failing members. Fast tests: Curl.Engine.UnitTests 3586 passed, Curl.Console.UnitTests 3813 passed. No option changed, so `--ai-help` is unchanged.
+- Upstream case 344 rerun with `Gap/Tools/Measure-UpstreamCases.cs`: 1/1 run, Passed 1. The item's gap
+  came from the reference cross-check's stderr comparison, which only a later gap analysis re-measures.
 
 ## Log
 
 - 2026-12-18: Created.
 - 2026-12-18: touches narrowed from whole projects to the files GF-0159 names, so it can run beside other Engine and Console tasks.
 - 2026-12-18: Backlog -> Doing. Criteria at claim: 7f0ae169 1fd5de8c 28346828.
+- 2026-12-18: Doing -> Done. StartRequest, ReportTransferDone and FinishRedirectHop hold the gate the tick holds; deterministic race test added; gates and fast tests green
