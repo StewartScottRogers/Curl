@@ -389,16 +389,9 @@ public sealed partial class SslStreamTlsProviderTests
     }
 
     [TestMethod]
+    [OSCondition(OperatingSystems.Linux)] // Only Linux's SslStream runs on OpenSSL and carries an OpenSSL error string.
     public async Task AuthenticateAsClientAsync_WithTls13MinimumAgainstATls12OnlyServerInTheOpenSslBuildOnLinux_ReportsTheOpenSslErrorString()
     {
-        Diagnostics.Arrange("platform", "Linux only");
-        Diagnostics.Act("running on Linux", OperatingSystem.IsLinux());
-        Diagnostics.Assert("running on Linux", true, OperatingSystem.IsLinux());
-        if (!OperatingSystem.IsLinux())
-        {
-            Assert.Inconclusive("Only Linux's SslStream runs on OpenSSL and carries an OpenSSL error string.");
-        }
-
         await AssertTls13IsAvailableAsync();
 
         var result = await HandshakeAsync(
