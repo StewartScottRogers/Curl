@@ -76,6 +76,16 @@ public sealed class HarTransferHookTests
     }
 
     [TestMethod]
+    public async Task ExecuteAsync_AHeaderLineStartingWithAColon_KeepsItsValueUnderAnEmptyName()
+    {
+        var http = new HttpRequestOptions { UserAgent = "mine/1", Headers = [":value"] };
+
+        var request = (await EntryOfAsync(Context(http), Origin(200, string.Empty))).GetProperty("request");
+
+        CollectionAssert.AreEqual(new[] { "User-Agent: mine/1", ": value" }, NameValues(request.GetProperty("headers")));
+    }
+
+    [TestMethod]
     public async Task ExecuteAsync_ADataBodyWithHeaders_WritesTheRequestsMethodUrlHeadersQueryAndPostData_Har12Request()
     {
         var http = new HttpRequestOptions

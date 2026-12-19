@@ -32,10 +32,12 @@ The finding closes only when a later re-audit by the quality auditor confirms th
 
 ## Acceptance criteria
 
-- [ ] With the mutant the evidence describes applied by hand at `Extended/Features/Har/Curl.Extension.Har.UnitLibrary/HarTransferHook.cs line 110`, at least one fast test fails, and with it reverted they all pass; Notes name the test that kills it.
-- [ ] `dotnet build` and the fast tests (`dotnet test --filter "TestCategory!=Integration"`) pass.
+- [x] With the mutant the evidence describes applied by hand at `Extended/Features/Har/Curl.Extension.Har.UnitLibrary/HarTransferHook.cs line 110`, at least one fast test fails, and with it reverted they all pass; Notes name the test that kills it.
+- [x] `dotnet build` and the fast tests (`dotnet test --filter "TestCategory!=Integration"`) pass.
 
 ## Notes
+
+Killed by `HarTransferHookTests.ExecuteAsync_AHeaderLineStartingWithAColon_KeepsItsValueUnderAnEmptyName` (new; header `:value` must list as `: value`). Checked by hand: with `colon <= 0` at line 110 that test fails (header dropped, "Different number of elements"); reverted, the Har fast tests pass 47, skipped 1. Test only, no production change.
 
 ## Log
 
