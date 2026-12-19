@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Networking/Curl.Networking.UnitTests/TcpConnectorQuicTests.LocalBinding.cs]
 requirement: none
 created: 2026-12-19
-completed:
+completed: 2026-12-19
 ---
 # BL-6955 — Fix AF-1051: UdpChannelOpener_OpenFrom_WritesEachBusyPortThenTheLocalPortBound ends in Assert.Inconclusive, so it can pass as skipped
 
@@ -41,12 +41,15 @@ The finding closes only when a later re-audit by the quality auditor confirms th
 
 ## Acceptance criteria
 
-- [ ] The finding's reproduction, run from the repository root, gives the expected result, not the actual one it recorded.
-- [ ] `dotnet build` and the fast tests (`dotnet test --filter "TestCategory!=Integration"`) pass.
+- [x] The finding's reproduction, run from the repository root, gives the expected result, not the actual one it recorded.
+- [x] `dotnet build` and the fast tests (`dotnet test --filter "TestCategory!=Integration"`) pass.
 
 ## Notes
+
+The test no longer ends in Assert.Inconclusive. A new helper, OpenFromAHeldPortWithAFreeOneAfter, holds a port, opens the two-port range through UdpChannelOpener.OpenFrom, and when another process took the next port in the moment between probe and open it starts again with a new pair; twenty lost races in a row throw AssertFailedException, so the test can only pass or fail. The remaining Assert.Inconclusive in that file (line 483) is BL-6956's test, done next. Proved by hand: removing the "trying next" report from TcpDialer.BindLocalEnd made the test fail; reverted. Curl.Networking.UnitTests fast: 5924 passed, 0 failed. No production change.
 
 ## Log
 
 - 2026-12-19: Created.
 - 2026-12-19: Backlog -> Doing. Criteria at claim: b49d23ab 9742157d.
+- 2026-12-19: Doing -> Done. Inconclusive replaced by a retrying helper; proven by dropping the trying-next line
