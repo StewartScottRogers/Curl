@@ -54,3 +54,4 @@ Root cause: `SaslAuthenticator.BeginDigestMd5` set a cancel reason only for an e
 - 2026-12-18: Created.
 - 2026-12-18: Backlog -> Doing. Criteria at claim: 690bfec8 7a2e9792 06ae493a c271975f efc6e1b7.
 - 2026-12-18: Doing -> Done. DIGEST-MD5 challenge curl cannot use now cancels with * (no -v line) so IMAP/POP3 fall back and SMTP ends 67 Authentication cancelled; gates 0 failing for Authentication, Imap, Pop3, Smtp
+- 2026-12-18: Not measured: real curl 8.24.0 was not run; that the cancel writes no -v line rests on a reading of curl's digest.c. An audit should measure it.
