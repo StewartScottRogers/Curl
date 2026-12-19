@@ -42,6 +42,8 @@ powershell -NoProfile -File Audit/Tools/Measure-FactoryProcess.ps1 -Since 2026-1
 
 ## Re-audits
 
+- 2026-12-19 | 2026-12-19_0307.md | reproduces: yes | In this window, run 50461287509 was not filed or green within 30 minutes (65.5 to file, 91.2 to green).
+
 ## Log
 
 - 2026-12-04: filed proposed.

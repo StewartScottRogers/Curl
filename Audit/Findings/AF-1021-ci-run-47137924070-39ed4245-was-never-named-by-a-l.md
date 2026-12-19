@@ -42,6 +42,8 @@ powershell -NoProfile -File Audit/Tools/Measure-FactoryProcess.ps1 -Since 2026-1
 
 ## Re-audits
 
+- 2026-12-19 | 2026-12-19_0307.md | reproduces: yes | In this window, runs 50449939945 and 50451336496 are named by no log, task or commit; green came 55.4 and 33.9 minutes after they ended.
+
 ## Log
 
 - 2026-12-04: filed proposed.

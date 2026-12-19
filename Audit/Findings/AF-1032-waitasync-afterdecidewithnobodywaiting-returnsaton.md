@@ -1,0 +1,47 @@
+---
+id: AF-1032
+title: WaitAsync_AfterDecideWithNobodyWaiting_ReturnsAtOnce never checks the "at once" it names
+auditor: quality
+severity: Low
+status: proposed
+reason:
+key: quality:Transfer/Networking/Curl.Networking.UnitTests/MultiplexingNegotiationTests.cs:WaitAsync_AfterDecideWithNobodyWaiting_ReturnsAtOnce:no-assertion
+reproduction: none
+task: none
+tasks:
+found: 2026-12-19
+found-at: 2370b0128cc2bff505670b5ff81808bfc598d8c6
+scorecard: 2026-12-19_0307.md
+duplicate-of:
+closed:
+closed-how:
+closed-by:
+---
+# AF-1032 - WaitAsync_AfterDecideWithNobodyWaiting_ReturnsAtOnce never checks the "at once" it names
+
+## Summary
+
+Low finding from the quality auditor at `Transfer/Networking/Curl.Networking.UnitTests/MultiplexingNegotiationTests.cs:46`: WaitAsync_AfterDecideWithNobodyWaiting_ReturnsAtOnce never checks the "at once" it names. Reported by an auditor flagged unreliable in 2026-12-19_0307.md.
+
+## Evidence
+
+Location: `Transfer/Networking/Curl.Networking.UnitTests/MultiplexingNegotiationTests.cs:46`
+
+The test has no assertion. It only awaits the wait with .WaitAsync(TimeSpan.FromSeconds(30)), so a WaitAsync that blocks for up to 30 seconds after Decide still passes. The name promises an immediate return, which an Assert.IsTrue(task.IsCompletedSuccessfully) before awaiting would check.
+
+## Reproduction
+
+Run from the repository root:
+
+```powershell
+Select-String -Path Transfer/Networking/Curl.Networking.UnitTests/MultiplexingNegotiationTests.cs -Pattern 'TimeSpan.FromSeconds(30)' -SimpleMatch
+```
+
+- Expected: The test asserts that the task returned by WaitAsync has already completed.
+- Actual: Only a 30-second bound; no assertion.
+
+## Re-audits
+
+## Log
+
+- 2026-12-19: filed proposed.

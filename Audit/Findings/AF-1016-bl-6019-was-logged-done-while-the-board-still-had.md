@@ -3,8 +3,8 @@ id: AF-1016
 title: BL-6019 was logged DONE while the board still had it in Doing; its Done move stayed in an unapplied stash and the task was blocked and re-run
 auditor: process
 severity: High
-status: accepted
-reason: Accepted under Stewart's standing accept of 2026-11-02.
+status: closed
+reason: Re-audit 2026-12-19_0307.md: the reproduction no longer reproduces.
 key: process:logs:BL-6019:lost-work
 reproduction: none
 task: BL-6366
@@ -13,9 +13,9 @@ found: 2026-12-04
 found-at: f039550068ef06ade31c27347dd15b363f7bbddd
 scorecard: 2026-12-04_1412.md
 duplicate-of:
-closed:
-closed-how:
-closed-by:
+closed: 2026-12-19
+closed-how: reliable-reaudit
+closed-by: 2026-12-19_0307.md
 ---
 # AF-1016 - BL-6019 was logged DONE while the board still had it in Doing; its Done move stayed in an unapplied stash and the task was blocked and re-run
 
@@ -42,6 +42,9 @@ Select-String -Path Z:\repos\Curl.audit\20261204-141225\logs\DarkFactory-2026112
 
 ## Re-audits
 
+- 2026-12-19 | 2026-12-19_0307.md | reproduces: no | Run over this audit's log copy (-Since 2026-12-18): no BL-6019 line. The one DONE task, BL-6918, is in Done on the board with its commit 4b5f133edd, and no stash names BL-6918 or BL-6920. The old BL-6019 stash 6e44fcdde5 is still listed, which is the past incident and not a recurrence.
+
 ## Log
 
 - 2026-12-04: filed proposed.
+- 2026-12-19: accepted -> closed. Re-audit 2026-12-19_0307.md: the reproduction no longer reproduces.
