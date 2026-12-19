@@ -438,14 +438,15 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
 
     // The OpenSSL build's verify result is 1 for a setup step that fails and for a failure that sends an alert
     // in place of the ClientHello alike, since curl sets it to 1 before either; only the OpenSSL build sends such
-    // an alert, and the Schannel build reports no verify result.
+    // an alert, and the Schannel build reports no verify result. A failure that sent the alert is echoed as curl's
+    // failf writes it, after the trust anchors (curl 8.24.0, STD-499, BL-6911).
     // The Schannel build writes the failure's message too, as curl's failf does (STD-441).
     private ConnectResult ReportPreparationFailure(ITransferEvents events, ConnectResult failure, bool sentAlert, bool isProxy, IReadOnlyList<string> offeredApplicationProtocols)
     {
         if (sentAlert)
         {
             events.ReportCertificateVerifyResult(OpenSslVerifyResult.Unspecified, isProxy);
-            return failure;
+            return TlsFailureEcho.ReportSetupFailure(events, failure);
         }
 
         return SslStreamTlsProvider.FailSetup(events, failure, offeredApplicationProtocols, isProxy, _matchesSchannelBuild);
@@ -484,6 +485,7 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
     {
         var (handshake, thrown) = await TryHandshakeAsync(run.Plaintext, run.Prepared, run.MessageTrace, earlyData, cancellationToken).ConfigureAwait(false);
         TraceAlertOfChainRefusedInHandshake(run);
+        HoldAlertTheClientSentOfItsOwn(run, handshake?.Failure);
         run.MessageTrace?.ReportHeld(Completed(handshake) ? handshake.ProtocolVersion : HandBuiltHandshake.NegotiatedBy(run.Prepared.Verifier.Presented).ProtocolVersion);
         ReportVerifyResult(run, Completed(handshake));
         if (!Completed(handshake))
@@ -508,6 +510,42 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
         run.Events.ReportTlsHandshake(run.ReportedHandshake);
         CertificateStatusText.Report(run.Events, handshake.CertificateStatus);
         return (handshake, null);
+    }
+
+    // curl 8.24.0's OpenSSL build traces the alert it sends for a failure it finds itself: an unexpected_message for a record
+    // it cannot accept, a decode_error for a record or message the server cut short (measured with curl 8.24.0 on OpenSSL
+    // 3.5.10, STD-434, BL-6911). A record naming another major version is no TLS, so nothing is sent for it, and the alert
+    // that refuses a certificate is traced where the verifier refuses it.
+    private static void HoldAlertTheClientSentOfItsOwn(HandshakeRun run, TlsHandshakeFailure? failure)
+    {
+        if (run.MessageTrace is not { } trace)
+        {
+            return;
+        }
+
+        if (failure is { ReceivedRecordOfAnotherMajorVersion: true })
+        {
+            trace.DropRecordHeaderOfSentAlert();
+        }
+        else if (AlertTheClientSentOfItsOwn(failure) is { } alert)
+        {
+            trace.HoldAlertOfItsOwn(alert);
+        }
+    }
+
+    private static TlsAlertDescription? AlertTheClientSentOfItsOwn(TlsHandshakeFailure? failure)
+    {
+        if (failure is null or { CertificateRejection: not null } or { CertificateStatusRejection: not null })
+        {
+            return null;
+        }
+
+        return failure switch
+        {
+            { Origin: TlsHandshakeFailureOrigin.AlertSent } => failure.Alert,
+            { ClosedInsideRecordOrMessage: true } => TlsAlertDescription.DecodeError,
+            _ => null,
+        };
     }
 
     // curl 8.24.0's OpenSSL build traces the alert that refuses the server's chain right after the server's Certificate

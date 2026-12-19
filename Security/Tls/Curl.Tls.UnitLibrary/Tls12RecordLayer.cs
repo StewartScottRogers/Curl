@@ -59,8 +59,10 @@ internal sealed class Tls12RecordLayer(Stream transport, TlsProtocolVersion firs
     public async Task<Tls12RecordContent?> ReceiveAsync(CancellationToken cancellationToken)
     {
         byte[] header = new byte[Tls12RecordWriteState.RecordHeaderLength];
-        if (await transport.ReadAtLeastAsync(header, header.Length, false, cancellationToken).ConfigureAwait(false) < header.Length)
+        int headerRead = await transport.ReadAtLeastAsync(header, header.Length, false, cancellationToken).ConfigureAwait(false);
+        if (headerRead < header.Length)
         {
+            EndedInsideRecord = headerRead > 0;
             return null;
         }
 
@@ -71,6 +73,7 @@ internal sealed class Tls12RecordLayer(Stream transport, TlsProtocolVersion firs
         byte[] fragment = new byte[length];
         if (await transport.ReadAtLeastAsync(fragment, length, false, cancellationToken).ConfigureAwait(false) < length)
         {
+            EndedInsideRecord = true;
             return null;
         }
 
@@ -78,6 +81,9 @@ internal sealed class Tls12RecordLayer(Stream transport, TlsProtocolVersion firs
         TlsDecodeResult<byte[]> content = reader.Unprotect(type, fragment);
         return content.Succeeded ? new Tls12RecordContent(type, content.Value, recordVersion) : throw new TlsAlertException(content.Alert!.Value, false);
     }
+
+    /// <summary>Gets a value indicating whether the last <see cref="ReceiveAsync" /> ended with the transport closed inside a record.</summary>
+    public bool EndedInsideRecord { get; private set; }
 
     /// <summary>Protects and sends <paramref name="content" /> as records of <paramref name="contentType" />.</summary>
     public async Task SendAsync(TlsContentType contentType, ReadOnlyMemory<byte> content, CancellationToken cancellationToken)

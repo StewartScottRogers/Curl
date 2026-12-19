@@ -997,7 +997,7 @@ public sealed partial class TlsFailureMessagesTests
 
         var failure = await Assert.ThrowsExactlyAsync<MissingCloseNotifyException>(async () => await connection.ReadAsync(new byte[8], CancellationToken.None));
 
-        Assert.AreEqual("OpenSSL SSL_read: OpenSSL/3.5.5: error:0A000416:SSL routines::sslv3 alert certificate unknown, errno 0", failure.Message);
+        Assert.AreEqual("OpenSSL SSL_read: OpenSSL/3.5.5: error:0A000416:SSL routines::ssl/tls alert certificate unknown, errno 0", failure.Message);
     }
 
     [TestMethod]

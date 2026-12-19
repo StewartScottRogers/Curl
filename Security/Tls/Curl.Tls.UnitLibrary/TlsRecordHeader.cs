@@ -14,12 +14,12 @@ internal static class TlsRecordHeader
     {
         if (header[0] is < (byte)TlsContentType.ChangeCipherSpec or > (byte)TlsContentType.ApplicationData)
         {
-            throw new TlsAlertException(TlsAlertDescription.UnexpectedMessage, false) { IsMalformedRecord = true };
+            throw new TlsAlertException(TlsAlertDescription.UnexpectedMessage, false) { IsMalformedRecord = true, IsRecordOfAnotherMajorVersion = header[1] != 3 };
         }
 
         if (header[1] != 3)
         {
-            throw new TlsAlertException(TlsAlertDescription.ProtocolVersion, false) { IsMalformedRecord = true, IsRecordVersionAboveTls = header[1] > 3, MalformedRecordContentType = (TlsContentType)header[0] };
+            throw new TlsAlertException(TlsAlertDescription.ProtocolVersion, false) { IsMalformedRecord = true, IsRecordVersionAboveTls = header[1] > 3, MalformedRecordContentType = (TlsContentType)header[0], IsRecordOfAnotherMajorVersion = true };
         }
     }
 }

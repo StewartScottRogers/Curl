@@ -52,8 +52,10 @@ internal sealed class Tls13RecordLayer(Stream transport, Tls13ClientHandshake ha
     public async Task<byte[]?> ReceiveAsync(CancellationToken cancellationToken)
     {
         byte[] header = new byte[Tls13RecordProtection.RecordHeaderLength];
-        if (await transport.ReadAtLeastAsync(header, header.Length, false, cancellationToken).ConfigureAwait(false) < header.Length)
+        int headerRead = await transport.ReadAtLeastAsync(header, header.Length, false, cancellationToken).ConfigureAwait(false);
+        if (headerRead < header.Length)
         {
+            EndedInsideRecord = headerRead > 0;
             return null;
         }
 
@@ -67,8 +69,12 @@ internal sealed class Tls13RecordLayer(Stream transport, Tls13ClientHandshake ha
         byte[] record = new byte[header.Length + length];
         header.CopyTo(record, 0);
         int read = await transport.ReadAtLeastAsync(record.AsMemory(header.Length), length, false, cancellationToken).ConfigureAwait(false);
+        EndedInsideRecord = read < length;
         return read < length ? null : record;
     }
+
+    /// <summary>Gets a value indicating whether the last <see cref="ReceiveAsync" /> ended with the transport closed inside a record.</summary>
+    public bool EndedInsideRecord { get; private set; }
 
     /// <summary>Removes the read protection from a protected record.</summary>
     /// <exception cref="TlsAlertException">The record fails its checks; the exception carries the alert to send.</exception>

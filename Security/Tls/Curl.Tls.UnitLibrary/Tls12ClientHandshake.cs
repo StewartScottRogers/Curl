@@ -91,6 +91,9 @@ public sealed class Tls12ClientHandshake
     /// <summary>Gets a value indicating whether the handshake has completed.</summary>
     public bool IsComplete => state == State.Connected;
 
+    /// <summary>Gets a value indicating whether the server has sent part of a handshake message whose rest has not arrived.</summary>
+    public bool HoldsPartialMessage => received.Count > 0;
+
     /// <summary>Gets why the handshake failed, or <see langword="null" /> while it has not.</summary>
     public TlsHandshakeFailure? Failure { get; private set; }
 

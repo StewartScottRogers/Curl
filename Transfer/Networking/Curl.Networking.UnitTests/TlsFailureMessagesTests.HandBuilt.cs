@@ -55,7 +55,16 @@ public sealed partial class TlsFailureMessagesTests
     [DataRow(TlsHandshakeFailureOrigin.AlertReceived, TlsAlertDescription.HandshakeFailure, "TLS connect error: error:0A000410:SSL routines::ssl/tls alert handshake failure")]
     [DataRow(TlsHandshakeFailureOrigin.AlertReceived, TlsAlertDescription.ProtocolVersion, "TLS connect error: error:0A00042E:SSL routines::tlsv1 alert protocol version")]
     [DataRow(TlsHandshakeFailureOrigin.AlertSent, TlsAlertDescription.ProtocolVersion, "TLS connect error: error:0A000102:SSL routines::unsupported protocol")]
-    [DataRow(TlsHandshakeFailureOrigin.AlertSent, TlsAlertDescription.DecodeError, "TLS connect error: error:0A00041A:SSL routines::tlsv1 alert decode error")]
+    [DataRow(TlsHandshakeFailureOrigin.AlertReceived, TlsAlertDescription.DecodeError, "TLS connect error: error:0A00041A:SSL routines::tlsv1 alert decode error")]
+    [DataRow(TlsHandshakeFailureOrigin.AlertSent, TlsAlertDescription.DecodeError, "TLS connect error: error:0A00009F:SSL routines::length mismatch")]
+    [DataRow(TlsHandshakeFailureOrigin.AlertSent, TlsAlertDescription.HandshakeFailure, "TLS connect error: error:0A000410:SSL routines::ssl/tls alert handshake failure")]
+    [DataRow(TlsHandshakeFailureOrigin.AlertSent, TlsAlertDescription.UnexpectedMessage, "TLS connect error: error:0A0000F4:SSL routines::unexpected message")]
+    [DataRow(TlsHandshakeFailureOrigin.AlertReceived, TlsAlertDescription.UnexpectedMessage, "TLS connect error: error:0A0003F2:SSL routines::ssl/tls alert unexpected message")]
+    [DataRow(TlsHandshakeFailureOrigin.AlertReceived, TlsAlertDescription.BadRecordMac, "TLS connect error: error:0A0003FC:SSL routines::ssl/tls alert bad record mac")]
+    [DataRow(TlsHandshakeFailureOrigin.AlertReceived, TlsAlertDescription.UnsupportedCertificate, "TLS connect error: error:0A000413:SSL routines::ssl/tls alert unsupported certificate")]
+    [DataRow(TlsHandshakeFailureOrigin.AlertReceived, TlsAlertDescription.CertificateRevoked, "TLS connect error: error:0A000414:SSL routines::ssl/tls alert certificate revoked")]
+    [DataRow(TlsHandshakeFailureOrigin.AlertReceived, TlsAlertDescription.CertificateUnknown, "TLS connect error: error:0A000416:SSL routines::ssl/tls alert certificate unknown")]
+    [DataRow(TlsHandshakeFailureOrigin.AlertReceived, TlsAlertDescription.IllegalParameter, "TLS connect error: error:0A000417:SSL routines::ssl/tls alert illegal parameter")]
     [DataRow(TlsHandshakeFailureOrigin.AlertReceived, TlsAlertDescription.UnknownPskIdentity, "TLS connect error: error:0A00045B:SSL routines::tlsv1 alert unknown psk identity")]
     [DataRow(TlsHandshakeFailureOrigin.AlertReceived, TlsAlertDescription.EchRequired, "TLS connect error: error:0A000461:SSL routines::reason(1121)")]
     public void OpenSslHandBuiltHandshakeFailure_IsOpenSslsErrorStringForTheFailure(
@@ -73,5 +82,22 @@ public sealed partial class TlsFailureMessagesTests
         Diagnostics.Assert("message", expected, message);
 
         Assert.AreEqual(expected, TlsFailureMessages.OpenSslHandBuiltHandshakeFailure(failure));
+    }
+
+    // An HTTP reply on a TLS port names no TLS record; the OpenSSL build words it, with or without -v, as a wrong version number,
+    // not as the unexpected_message alert the client answers it with (STD-434, BL-6911).
+    [TestMethod]
+    [DataRow(TlsAlertDescription.UnexpectedMessage)]
+    [DataRow(TlsAlertDescription.ProtocolVersion)]
+    public void OpenSslHandBuiltHandshakeFailure_ARecordOfAnotherMajorVersion_IsAWrongVersionNumber(TlsAlertDescription alert)
+    {
+        var failure = new TlsHandshakeFailure(alert, null) { ReceivedMalformedRecord = true, ReceivedRecordOfAnotherMajorVersion = true };
+
+        var message = TlsFailureMessages.OpenSslHandBuiltHandshakeFailure(failure);
+
+        Diagnostics.Act("message", message);
+        Diagnostics.Assert("message", "TLS connect error: error:0A00010B:SSL routines::wrong version number", message);
+
+        Assert.AreEqual("TLS connect error: error:0A00010B:SSL routines::wrong version number", message);
     }
 }

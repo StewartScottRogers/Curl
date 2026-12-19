@@ -94,9 +94,12 @@ public sealed class Tls12ClientConnection
         catch (TlsAlertException alert)
         {
             await layer.SendAlertAsync(alert.Alert, cancellationToken).ConfigureAwait(false);
-            return new TlsHandshakeFailure(alert.Alert, null) { ReceivedMalformedRecord = alert.IsMalformedRecord, ReceivedRecordVersionAboveTls = alert.IsRecordVersionAboveTls, MalformedRecordContentType = alert.MalformedRecordContentType, ReceivedUnacceptableRecord = alert.IsUnacceptableRecord };
+            return new TlsHandshakeFailure(alert.Alert, null) { ReceivedMalformedRecord = alert.IsMalformedRecord, ReceivedRecordVersionAboveTls = alert.IsRecordVersionAboveTls, MalformedRecordContentType = alert.MalformedRecordContentType, ReceivedUnacceptableRecord = alert.IsUnacceptableRecord, ReceivedRecordOfAnotherMajorVersion = alert.IsRecordOfAnotherMajorVersion };
         }
     }
+
+    private TlsHandshakeFailure TransportClosedFailure() =>
+        new(TlsAlertDescription.CloseNotify, null) { Origin = TlsHandshakeFailureOrigin.TransportClosed, ClosedInsideRecordOrMessage = layer.EndedInsideRecord || handshake.HoldsPartialMessage };
 
     private async Task<TlsHandshakeFailure?> ExchangeAsync(CancellationToken cancellationToken)
     {
@@ -106,7 +109,7 @@ public sealed class Tls12ClientConnection
             Tls12RecordContent? record = await layer.ReceiveAsync(cancellationToken).ConfigureAwait(false);
             if (record is null)
             {
-                return new TlsHandshakeFailure(TlsAlertDescription.CloseNotify, null) { Origin = TlsHandshakeFailureOrigin.TransportClosed };
+                return TransportClosedFailure();
             }
 
             Tls12HandshakeOutput output = Receive(record);

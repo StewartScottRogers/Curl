@@ -39,8 +39,10 @@ public sealed partial class HandBuiltTlsProviderTests
         Assert.IsTrue(message.Sent);
         Assert.AreEqual(0x0304, message.ProtocolVersion);
         CollectionAssert.AreEqual(new byte[] { 0x02, 0x50 }, message.Bytes.ToArray());
-        CollectionAssert.Contains(events.Info, "ALPN: curl offers http/1.1");
-        CollectionAssert.AreEqual(new[] { "message", "trust" }, events.TlsOrder);
+        CollectionAssert.AreEqual(new[] { "TLS 1.3 cipher selection: TLS_AES_128_CCM_8_SHA256", "ALPN: curl offers http/1.1", NoCiphersAvailable }, events.Info);
+        CollectionAssert.AreEqual(new[] { "header", "message", "trust" }, events.TlsOrder);
+        CollectionAssert.AreEqual(InternalErrorAlert[..5], events.TlsRecordHeaders.Single().Bytes.ToArray());
+        Assert.IsTrue(events.TlsRecordHeaders.Single().Sent);
     }
 
     [TestMethod]

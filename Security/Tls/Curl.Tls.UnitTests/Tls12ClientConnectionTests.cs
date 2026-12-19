@@ -261,6 +261,7 @@ public sealed class Tls12ClientConnectionTests
         Diagnostics.Assert("failure", $"{TlsAlertDescription.CloseNotify} {TlsHandshakeFailureOrigin.TransportClosed}", $"{result.Failure?.Alert} {result.Failure?.Origin}");
         Assert.AreEqual(TlsHandshakeFailureOrigin.TransportClosed, result.Failure!.Origin);
         Assert.AreEqual(TlsAlertDescription.CloseNotify, result.Failure.Alert);
+        Assert.IsFalse(result.Failure.ClosedInsideRecordOrMessage);
     }
 
     [TestMethod]
@@ -278,6 +279,44 @@ public sealed class Tls12ClientConnectionTests
 
         Diagnostics.Assert("failure origin", TlsHandshakeFailureOrigin.TransportClosed, result.Failure?.Origin);
         Assert.AreEqual(TlsHandshakeFailureOrigin.TransportClosed, result.Failure!.Origin);
+        Assert.IsTrue(result.Failure.ClosedInsideRecordOrMessage);
+    }
+
+    // The OpenSSL build answers a transport that closes inside a record header or a handshake message with a decode_error alert (STD-434, BL-6911).
+    [TestMethod]
+    [DataRow("16-03-03", DisplayName = "inside a record header")]
+    [DataRow("16-03-03-00-02-02-00", DisplayName = "inside a handshake message")]
+    public async Task TransportClosingInsideARecordHeaderOrAMessageIsReportedAsClosedInsideIt(string replyHex)
+    {
+        (Task<Tls12ConnectResult> pending, Tls12RecordTestServer server, Stream serverEnd) = Start();
+        await server.AnswerClientHelloAsync();
+        Diagnostics.Arrange("server sends, then closes", replyHex);
+        await server.SendRawAsync(Convert.FromHexString(replyHex.Replace("-", string.Empty, StringComparison.Ordinal)));
+        await serverEnd.DisposeAsync();
+
+        Tls12ConnectResult result = await pending;
+        WriteFailure(result);
+
+        Diagnostics.Assert("closed inside", true, result.Failure?.ClosedInsideRecordOrMessage);
+        Assert.IsTrue(result.Failure!.ClosedInsideRecordOrMessage);
+    }
+
+    // A record of an unknown content type under major version 3 names no other major version (STD-434, BL-6911).
+    [TestMethod]
+    [DataRow("63-03-03-00-02-00-00", false)]
+    [DataRow("48-54-54-50-2F-31-2E-31-20-34-30-30", true)]
+    public async Task ReplyThatIsNoTlsRecordAfterTheServerHelloSaysWhetherItNamedAnotherMajorVersion(string replyHex, bool namedAnotherMajorVersion)
+    {
+        (Task<Tls12ConnectResult> pending, Tls12RecordTestServer server, _) = Start();
+        await server.AnswerClientHelloAsync();
+        Diagnostics.Arrange("server sends", replyHex);
+        await server.SendRawAsync(Convert.FromHexString(replyHex.Replace("-", string.Empty, StringComparison.Ordinal)));
+
+        Tls12ConnectResult result = await pending;
+        WriteFailure(result);
+
+        Diagnostics.Assert("another major version", namedAnotherMajorVersion, result.Failure?.ReceivedRecordOfAnotherMajorVersion);
+        Assert.AreEqual(namedAnotherMajorVersion, result.Failure!.ReceivedRecordOfAnotherMajorVersion);
     }
 
     [TestMethod]

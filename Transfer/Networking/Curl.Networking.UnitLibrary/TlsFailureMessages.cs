@@ -359,19 +359,21 @@ internal static class TlsFailureMessages
 
     // OpenSSL 3's reason strings for an alert, each its reason code 1000 plus the alert
     // (ssl/ssl_err.c): handshake_failure (ADR-0140), protocol_version (BL-502) and
-    // unknown_psk_identity (BL-712, an SRP server that does not know the user) measured.
+    // unknown_psk_identity (BL-712, an SRP server that does not know the user) measured. curl 8.24.0's
+    // OpenSSL 3.5.10 words the SSLv3 alerts (10 to 47) "ssl/tls alert ...", not "sslv3 alert ..." as the
+    // OpenSSL 3.5.5 of curl 8.18.0 did; measured by sending every alert to curl 8.24.0 (STD-434, BL-6911).
     private static readonly FrozenDictionary<TlsAlertDescription, string> OpenSslAlertReasons = new Dictionary<TlsAlertDescription, string>
     {
-        [TlsAlertDescription.UnexpectedMessage] = "sslv3 alert unexpected message",
-        [TlsAlertDescription.BadRecordMac] = "sslv3 alert bad record mac",
+        [TlsAlertDescription.UnexpectedMessage] = "ssl/tls alert unexpected message",
+        [TlsAlertDescription.BadRecordMac] = "ssl/tls alert bad record mac",
         [TlsAlertDescription.RecordOverflow] = "tlsv1 alert record overflow",
         [TlsAlertDescription.HandshakeFailure] = "ssl/tls alert handshake failure",
         [TlsAlertDescription.BadCertificate] = "ssl/tls alert bad certificate",
-        [TlsAlertDescription.UnsupportedCertificate] = "sslv3 alert unsupported certificate",
-        [TlsAlertDescription.CertificateRevoked] = "sslv3 alert certificate revoked",
-        [TlsAlertDescription.CertificateExpired] = "sslv3 alert certificate expired",
-        [TlsAlertDescription.CertificateUnknown] = "sslv3 alert certificate unknown",
-        [TlsAlertDescription.IllegalParameter] = "sslv3 alert illegal parameter",
+        [TlsAlertDescription.UnsupportedCertificate] = "ssl/tls alert unsupported certificate",
+        [TlsAlertDescription.CertificateRevoked] = "ssl/tls alert certificate revoked",
+        [TlsAlertDescription.CertificateExpired] = "ssl/tls alert certificate expired",
+        [TlsAlertDescription.CertificateUnknown] = "ssl/tls alert certificate unknown",
+        [TlsAlertDescription.IllegalParameter] = "ssl/tls alert illegal parameter",
         [TlsAlertDescription.UnknownCa] = "tlsv1 alert unknown ca",
         [TlsAlertDescription.AccessDenied] = "tlsv1 alert access denied",
         [TlsAlertDescription.DecodeError] = "tlsv1 alert decode error",
@@ -524,28 +526,53 @@ internal static class TlsFailureMessages
     /// The OpenSSL build's message for exit 35 when the hand-built client's handshake fails
     /// for a reason other than verification: the server closing is OpenSSL's unexpected-EOF
     /// error string, a <c>protocol_version</c> alert the client sent is OpenSSL's
-    /// <c>unsupported protocol</c>, and any other alert is OpenSSL's error string for it, reason code 1000 plus the
-    /// alert, named as OpenSSL 3 names it, or <c>reason(N)</c> as OpenSSL prints a reason it
-    /// has no string for.
+    /// <c>unsupported protocol</c>, a record naming a major version other than 3 (an HTTP reply on a TLS port) is
+    /// <c>wrong version number</c>, an <c>unexpected_message</c> or <c>decode_error</c> alert the client sent is the local
+    /// reason OpenSSL gave for it (<c>unexpected message</c>, <c>length mismatch</c>), and any other alert is OpenSSL's
+    /// error string for it, reason code 1000 plus the alert, named as OpenSSL 3 names it, or <c>reason(N)</c> as OpenSSL
+    /// prints a reason it has no string for.
     /// </summary>
     /// <param name="failure">Why the hand-built handshake failed.</param>
     /// <returns>The message curl prints.</returns>
     public static string OpenSslHandBuiltHandshakeFailure(TlsHandshakeFailure failure)
     {
-        if (failure.Origin == TlsHandshakeFailureOrigin.TransportClosed)
+        if (OpenSslLocalFailureError(failure) is { } localError)
         {
-            return $"TLS connect error: {OpenSslUnexpectedEof}";
-        }
-
-        if (failure is { Origin: TlsHandshakeFailureOrigin.AlertSent, Alert: TlsAlertDescription.ProtocolVersion })
-        {
-            return $"TLS connect error: {OpenSslUnsupportedProtocol}";
+            return $"TLS connect error: {localError}";
         }
 
         var reason = 1000 + (int)failure.Alert;
         var text = OpenSslAlertReasons.GetValueOrDefault(failure.Alert, $"reason({reason})");
         return $"TLS connect error: error:{0x0A000000 | reason:X8}:SSL routines::{text}";
     }
+
+    // The error OpenSSL queues for a failure it found itself, as opposed to the text of an alert the server sent
+    // (measured with curl 8.24.0 on OpenSSL 3.5.10, STD-434, BL-6911): an HTTP reply to the ClientHello is a wrong version
+    // number, a record the client cannot accept is an unexpected message, and a ServerHello it cannot decode is a length mismatch.
+    private static string? OpenSslLocalFailureError(TlsHandshakeFailure failure)
+    {
+        if (failure.Origin == TlsHandshakeFailureOrigin.TransportClosed)
+        {
+            return OpenSslUnexpectedEof;
+        }
+
+        if (failure.ReceivedRecordOfAnotherMajorVersion)
+        {
+            return OpenSslWrongVersionNumber;
+        }
+
+        return failure.Origin == TlsHandshakeFailureOrigin.AlertSent ? OpenSslErrorsOfAlertsSent.GetValueOrDefault(failure.Alert) : null;
+    }
+
+    // The error OpenSSL queues when the client sends the alert, not the text of the alert as a server sends it.
+    private static readonly FrozenDictionary<TlsAlertDescription, string> OpenSslErrorsOfAlertsSent = new Dictionary<TlsAlertDescription, string>
+    {
+        [TlsAlertDescription.ProtocolVersion] = OpenSslUnsupportedProtocol,
+        [TlsAlertDescription.UnexpectedMessage] = OpenSslUnexpectedMessage,
+        [TlsAlertDescription.DecodeError] = OpenSslLengthMismatch,
+    }.ToFrozenDictionary();
+
+    private const string OpenSslLengthMismatch = "error:0A00009F:SSL routines::length mismatch";
 
     /// <summary>
     /// The Schannel build's message for exit 60: the server certificate or its host name

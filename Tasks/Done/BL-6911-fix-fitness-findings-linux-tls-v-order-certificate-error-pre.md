@@ -8,7 +8,7 @@ depends-on: []
 touches: [CommandLine/Output/Curl.Output.UnitLibrary/OpenSslTrustText.cs, Transfer/Networking/Curl.Networking.UnitLibrary/ServerCertificateVerification.cs, Transfer/Networking/Curl.Networking.UnitLibrary/TcpConnector.TlsHandshake.cs]
 requirement: none
 created: 2026-12-18
-completed:
+completed: 2026-12-19
 ---
 # BL-6911 - Fix fitness findings: Linux TLS -v order, certificate-error precedence and trace-dependent errors differ from curl 8.24.0 (STD-499, 512, re-fix STD-434)
 
@@ -61,19 +61,26 @@ The `touches` above are the review's "Likely location" files (checked to exist);
 
 ## Acceptance criteria
 
-- [ ] STD-499's acceptance check holds on the platforms it names.
-- [ ] STD-512's acceptance check holds on the platforms it names.
-- [ ] STD-434's acceptance check holds on the platforms it names.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] STD-499's acceptance check holds on the platforms it names.
+- [x] STD-512's acceptance check holds on the platforms it names.
+- [x] STD-434's acceptance check holds on the platforms it names.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
 
 BCL survey: no new universal primitive is needed; these are curl's own output and error texts, hand-built in the existing libraries. Platform-bound code stays behind its existing interface.
 
+- STD-512: already fixed before this task by BL-6880 and BL-6918 (ADR-1661, ADR-1666): measured curl 8.24.0 (`curlimages/curl:8.24.0`, openssl s_server with a self-signed CN=localhost certificate) prints `SSL certificate problem: self-signed certificate` for both a host name that does not match and one that does; Curl's OpenSSL build gives the same text in `SslStreamTlsProviderTests` (`...ReportsWhatTheBuildChecksFirst`, `...ReportsVerifyResult18`) and `HandBuiltTlsProviderTests` (self-signed chain). No further change.
+- STD-499: curl 8.24.0 writes `Cipher selection` / `TLS 1.3 cipher selection` right after `Trying`, before `ALPN: curl offers`; the hand-built trace now reports them as info lines ahead of the ALPN offer and holds the trust without them. The alert sent in place of the hello (`--tls13-ciphers TLS_AES_128_CCM_8_SHA256` alone, `--tls-max 1.1`) is traced behind its record header (`} [5 bytes data]`) and its `TLS connect error:` text is echoed after the trust anchors.
+- STD-434: measured every alert 10 to 120 against curl 8.24.0 (OpenSSL 3.5.10): alerts 10 to 47 read `ssl/tls alert ...`, not `sslv3 alert ...`; an HTTP reply on a TLS port is `wrong version number` with no alert traced; a transport closing inside a record header, a record or a handshake message traces `TLSv1.3 (OUT), TLS alert, decode error (562)` before `unexpected eof while reading`; an unknown record type or application data before the handshake ends traces `TLSv1.2 (OUT), TLS alert, unexpected message (522)` (no header line) and says `unexpected message`; an empty ServerHello traces the decode_error and says `length mismatch`. All now match (ADR-1670). Curl.Tls gained `ReceivedRecordOfAnotherMajorVersion` and `ClosedInsideRecordOrMessage` on `TlsHandshakeFailure`.
+- Not changed, seen while measuring: a server's `certificate_expired` alert (45) is curl exit 60 (`SSL certificate verification failed`) in curl 8.24.0; the hand-built client still reports exit 35 for it.
+- Tests: `HandBuiltTlsProviderTests.FitnessStd434Std499.cs`, `HandBuiltHandshakeMessageTraceSentAlertTests`, `TlsFailureMessagesTests.HandBuilt` (Curl.Networking.UnitTests) and `Tls12ClientConnectionTests`, `Tls13ClientConnectionTests` (Curl.Tls.UnitTests). Both builds are reached through the `OpenSslBuild` / `SchannelBuild` flags; only Curl's own text is pinned, never OpenSSL error codes beyond the ones OpenSSL's reason numbers fix (reason code is part of the printed text).
+
 ## Log
 
 - 2026-12-18: Created.
 - 2026-12-19: Backlog -> Doing. Criteria at claim: f80a6b0a ff074d80 714628e7 be179a8f 06ae493a c271975f efc6e1b7.
+- 2026-12-19: Doing -> Done. STD-512 already fixed by BL-6918; STD-434 and STD-499 fixed in the hand-built OpenSSL trace (ADR-1670)
