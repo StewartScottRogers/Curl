@@ -52,3 +52,4 @@ the refusal being a name refusal, finishes the handshake before refusing. Start 
 ## Log
 
 - 2026-12-18: Created.
+- 2026-12-19: Backlog -> Doing. Criteria at claim: 3bf71fa5 144078ad 2c14afd7.
