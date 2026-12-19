@@ -591,6 +591,20 @@ public sealed class Lib1978To2306Tests
     }
 
     [TestMethod]
+    public async Task Lib2032_WhenMultiTimeoutFails_StopsBeforeWritingTheTimeoutLineOrWaiting()
+    {
+        var engine = new FakeCurlEngine();
+        engine.Multi.TimeoutResult = (CurlMultiCode.BadHandle, 0);
+        var run = new PortRun(engine, 2032, "http://x/2032");
+
+        LibTestResult result = await new Lib2032(TimeProvider.System).RunAsync(run.Context, CancellationToken.None);
+
+        Assert.AreNotEqual(0, result.ExitCode);
+        Assert.DoesNotContain("lib2032.c:189", run.Error.ToString());
+        Assert.AreEqual(1, run.Error.ToString().Split("lib2032.c:156").Length - 1);
+    }
+
+    [TestMethod]
     public async Task Lib2032_WhenMultiPerformFails_StopsBeforeWritingTheRunningLine()
     {
         var engine = new FakeCurlEngine();
