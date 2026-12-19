@@ -34,3 +34,4 @@ CI run 50531413413 (head 61df6508fd, 2026-12-19 19:50Z) passed on Windows and fa
 ## Log
 
 - 2026-12-19: Created.
+- 2026-12-19: Backlog -> Doing. Criteria at claim: 43fa6c20 de163ae2 bee915e7.
