@@ -29,6 +29,9 @@ internal sealed class NatsSession(IConnection connection, ITransferContext conte
     /// <summary>Gets the payload bytes the session wrote to the connection: <c>0</c> until the PUB line is sent, so a payload refused for the server's <c>max_payload</c> sent none (BL-6669).</summary>
     public long PayloadBytesSent { get; private set; }
 
+    /// <summary>Gets the clock stamp at which the in-stream TLS handshake finished, or <see langword="null"/> when the session started none or it failed (EXT-227).</summary>
+    public long? TlsUpgradeCompletedAt { get; private set; }
+
     private int received;
 
     /// <summary>Gets the connection the transfer runs over now: the TLS one once the session upgraded it, so the caller disposes the right one.</summary>
@@ -107,6 +110,7 @@ internal sealed class NatsSession(IConnection connection, ITransferContext conte
         }
 
         Connection = secureConnection;
+        TlsUpgradeCompletedAt = context.TimeProvider.GetTimestamp();
         reader = new NatsWireReader(secureConnection);
     }
 

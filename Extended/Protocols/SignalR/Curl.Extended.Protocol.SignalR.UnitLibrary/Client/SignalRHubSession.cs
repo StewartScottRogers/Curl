@@ -33,6 +33,9 @@ internal sealed class SignalRHubSession(SignalRWebSocketSession session, byte[]?
 
     private long lastSentAt;
 
+    /// <summary>Gets a value indicating whether the call record has been written to the hub (a handshake the hub refused leaves it <see langword="false"/>).</summary>
+    public bool CallWasSent { get; private set; }
+
     /// <summary>Runs the session and gives the number of bytes written to the output.</summary>
     /// <exception cref="SignalRHubException">The hub refused the handshake, failed the call or closed with an error (exit 22).</exception>
     /// <exception cref="SignalRTransportException">The WebSocket closed before the handshake response.</exception>
@@ -50,6 +53,7 @@ internal sealed class SignalRHubSession(SignalRWebSocketSession session, byte[]?
         if (callRecord is not null)
         {
             await SendAsync(callRecord, cancellationToken);
+            CallWasSent = true;
         }
 
         using var stopPinging = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);

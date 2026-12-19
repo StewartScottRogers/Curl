@@ -169,7 +169,7 @@ internal sealed class GrpcProtocolHandler(IConnector connector) : IProtocolHandl
         try
         {
             GrpcCallResult result = await GrpcHttp2Call.RunAsync(session, headers, request, async message => written += await WriteMessageAsync(context, method.Output, message, written).ConfigureAwait(false), context.CancellationToken).ConfigureAwait(false);
-            return IsCutOffByOwnDeadline(context, started, result.Status.Code) ? TimedOut(context, started, written) : Finish(result, written);
+            return IsCutOffByOwnDeadline(context, started, result.Status.Code) ? TimedOut(context, started, written) : Finish(result, written, body?.Length ?? 0);
         }
         catch (Http2StreamResetException reset) when (IsCutOffByOwnDeadline(context, started, StatusOfReset(reset.ErrorCode)))
         {
@@ -241,10 +241,10 @@ internal sealed class GrpcProtocolHandler(IConnector connector) : IProtocolHandl
         return json.Length;
     }
 
-    /// <summary>Ends the transfer by the call's status, the messages having been written already.</summary>
-    private static TransferResult Finish(GrpcCallResult result, long written)
+    /// <summary>Ends the transfer by the call's status, the messages having been written already; the report carries the request body bytes sent, so a call the server refused still counts them (EXT-224).</summary>
+    private static TransferResult Finish(GrpcCallResult result, long written, long bodyBytesSent)
     {
-        TransferReport report = result.Report with { DownloadSize = written };
+        TransferReport report = result.Report with { DownloadSize = written, UploadSize = bodyBytesSent };
         GrpcStatus status = result.Status;
         return status.Code == GrpcStatusCode.Ok
             ? TransferResult.Success(written) with { Report = report }

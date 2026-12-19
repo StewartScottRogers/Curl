@@ -111,6 +111,8 @@ public sealed class EndPointReportingProtocolHandlerConnectFailureTimingTests
     [DataRow("wss", CurlExitCode.PeerFailedVerification)]
     [DataRow("ftps", CurlExitCode.SslConnectError)]
     [DataRow("ftps", CurlExitCode.PeerFailedVerification)]
+    [DataRow("ftps", CurlExitCode.SslPinnedPubKeyNotMatch)]
+    [DataRow("stomps", CurlExitCode.SslPinnedPubKeyNotMatch)]
     public async Task ExecuteAsync_TlsHandshakeFails_ReportsTheConnectTimingsTheElapsedTimesAndOneConnection(string scheme, CurlExitCode exitCode)
     {
         TransferResult result = await FailToConnectAfterSevenTicksAsync(scheme, exitCode, connected: true);

@@ -36,6 +36,47 @@ public sealed class EndPointReportingProtocolHandlerTimingsTests
         Assert.AreEqual(2, result.Report.DownloadSize);
     }
 
+    // EXT-227 (BL-6905): a handler that upgrades its own connection in-stream reports when, and that is %{time_appconnect}.
+    [TestMethod]
+    public async Task ExecuteAsync_HandlerReportsAnInStreamTlsUpgrade_StampsItAsTheHandshakeEndAndTheTransferReadyAfterIt()
+    {
+        ManualTimeProvider time = new();
+        ConnectionEndPointRecorder recorder = new();
+        EndPointReportingProtocolHandler handler = new(
+            new RecordingProtocolHandler("nats", _ =>
+            {
+                recorder.Record(null, Remote, false, new ConnectTimings(0, 1, 5, null));
+                time.Advance(20);
+                return ValueTask.FromResult(TransferResult.Success(0) with { Report = new TransferReport { TlsUpgradeCompletedAt = 12 } });
+            }),
+            recorder);
+
+        TransferResult result = await handler.ExecuteAsync(ContextOf(time));
+
+        TransferTimings timings = result.Report!.Timings!;
+        Assert.AreEqual(12, timings.Connect!.TlsHandshakeCompleted);
+        Assert.AreEqual(12, timings.RequestReady);
+    }
+
+    [TestMethod]
+    public async Task ExecuteAsync_ConnectorSecuredTheConnectionItself_KeepsItsHandshakeEnd()
+    {
+        ManualTimeProvider time = new();
+        ConnectionEndPointRecorder recorder = new();
+        EndPointReportingProtocolHandler handler = new(
+            new RecordingProtocolHandler("nats", _ =>
+            {
+                recorder.Record(null, Remote, false, new ConnectTimings(0, 1, 5, 8));
+                time.Advance(20);
+                return ValueTask.FromResult(TransferResult.Success(0) with { Report = new TransferReport { TlsUpgradeCompletedAt = 12 } });
+            }),
+            recorder);
+
+        TransferResult result = await handler.ExecuteAsync(ContextOf(time));
+
+        Assert.AreEqual(8, result.Report!.Timings!.Connect!.TlsHandshakeCompleted);
+    }
+
     [TestMethod]
     public async Task ExecuteAsync_UploadStream_CountsTheBytesItGave()
     {

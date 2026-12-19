@@ -41,6 +41,9 @@ internal sealed class XmppClientFlow(IConnection connection, ITlsProvider tlsPro
     /// <summary>The bytes written to the output so far.</summary>
     internal long BytesWritten { get; private set; }
 
+    /// <summary>The clock stamp at which the <c>STARTTLS</c> handshake finished, or <see langword="null"/> when the stream was secure from the start or the handshake failed (EXT-227).</summary>
+    internal long? TlsUpgradeCompletedAt { get; private set; }
+
     /// <summary>Gives the client's stream header to <paramref name="serverDomain"/> (RFC 6120, 4.7 and 4.8).</summary>
     internal static string StreamHeader(string serverDomain) =>
         $"<?xml version='1.0'?><stream:stream to='{System.Security.SecurityElement.Escape(serverDomain)}' version='1.0' xml:lang='en' xmlns='jabber:client' xmlns:stream='http://etherx.jabber.org/streams'>";
@@ -99,6 +102,7 @@ internal sealed class XmppClientFlow(IConnection connection, ITlsProvider tlsPro
         await ExpectAsync(XmppNamespaces.Tls + "proceed").ConfigureAwait(false);
         ConnectResult secured = await tlsProvider.AuthenticateAsClientAsync(transport, domain, cancellationToken).ConfigureAwait(false);
         transport = secured.Connection ?? throw new XmppClientException(secured.ExitCode, secured.ErrorMessage!);
+        TlsUpgradeCompletedAt = timeProvider.GetTimestamp();
         return await OpenStreamAsync().ConfigureAwait(false);
     }
 

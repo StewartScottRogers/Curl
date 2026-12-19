@@ -244,6 +244,14 @@ public sealed record TransferReport
     public TransferTimings? Timings { get; init; }
 
     /// <summary>
+    /// Gets the clock stamp (<see cref="TimeProvider.GetTimestamp" /> of the transfer's context) at which a handler's in-stream
+    /// TLS upgrade, such as NATS's or XMPP's <c>STARTTLS</c>, finished its handshake, or <see langword="null" /> when it made none.
+    /// The engine reports it as <c>%{time_appconnect}</c> of a transfer whose connector did not secure the connection itself
+    /// and whose handler leaves <see cref="Timings" /> unset.
+    /// </summary>
+    public long? TlsUpgradeCompletedAt { get; init; }
+
+    /// <summary>
     /// Gets the DER encoding of every certificate the server sent in the TLS handshake,
     /// its own first, copied from <see cref="ConnectResult.PeerCertificates" />, the source
     /// of <c>%{certs}</c> and <c>%{num_certs}</c> (ADR-0054); empty for a transfer without
