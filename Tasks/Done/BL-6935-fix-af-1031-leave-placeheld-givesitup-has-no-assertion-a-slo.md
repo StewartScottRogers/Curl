@@ -8,7 +8,7 @@ depends-on: []
 touches: [Hosts/Curl/Curl.Console.UnitTests/ParallelHostSlotTests.cs]
 requirement: none
 created: 2026-12-19
-completed:
+completed: 2026-12-19
 ---
 # BL-6935 — Fix AF-1031: Leave_PlaceHeld_GivesItUp has no assertion: a slot that keeps its place hangs the test instead of failing it
 
@@ -41,12 +41,15 @@ The finding closes only when a later re-audit by the quality auditor confirms th
 
 ## Acceptance criteria
 
-- [ ] The finding's reproduction, run from the repository root, gives the expected result, not the actual one it recorded.
-- [ ] `dotnet build` and the fast tests (`dotnet test --filter "TestCategory!=Integration"`) pass.
+- [x] The finding's reproduction, run from the repository root, gives the expected result, not the actual one it recorded.
+- [x] `dotnet build` and the fast tests (`dotnet test --filter "TestCategory!=Integration"`) pass.
 
 ## Notes
+
+Added two assertions to Leave_PlaceHeld_GivesItUp: the waiter is not completed before the slot leaves, and IsCompletedSuccessfully after Leave plus StartReleased, before the await. Proved by hand: with the hosts.Leave call in ParallelHostSlot.Leave disabled the test failed with a message (previously it hung); reverted. Curl.Console.UnitTests fast: 3824 passed, 0 failed. No production change.
 
 ## Log
 
 - 2026-12-19: Created.
 - 2026-12-19: Backlog -> Doing. Criteria at claim: b49d23ab 9742157d.
+- 2026-12-19: Doing -> Done. Added assertions that the waiter queues, then gets the place; proven by breaking Leave
