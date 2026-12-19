@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Networking/Curl.Networking.UnitLibrary/ServerCertificateVerification.cs, Transfer/Networking/Curl.Networking.UnitLibrary/ServerCertificateVerification.NameChecks.cs]
 requirement: none
 created: 2026-12-18
-completed:
+completed: 2026-12-19
 ---
 # BL-6918 — OpenSSL build: a chain refusal outranks a host name mismatch since curl 8.24.0
 
@@ -39,17 +39,20 @@ the refusal being a name refusal, finishes the handshake before refusing. Start 
 
 ## Acceptance criteria
 
-- [ ] In the OpenSSL build without `-k`, a chain that fails verification together with a host name mismatch is
+- [x] In the OpenSSL build without `-k`, a chain that fails verification together with a host name mismatch is
       refused with the chain's `SSL certificate problem: <reason>` text and its verify result, inside the handshake
       with the chain's alert, pinned by a unit test in `Curl.Networking.UnitTests`.
-- [ ] A name mismatch on a chain that verifies still finishes the handshake and keeps its `SSL: no alternative
+- [x] A name mismatch on a chain that verifies still finishes the handshake and keeps its `SSL: no alternative
       certificate subject name matches ...` text, and the Schannel build's order is unchanged.
-- [ ] `dotnet build -warnaserror` is clean, the fast tests are green and `Curl.Networking.UnitLibrary` stays inside
+- [x] `dotnet build -warnaserror` is clean, the fast tests are green and `Curl.Networking.UnitLibrary` stays inside
       the four quality gates.
 
 ## Notes
+
+- 2026-12-19: Re-measured with curlimages/curl:8.24.0: untrusted chain + name mismatch -> exit 60 "SSL certificate problem: unable to get local issuer certificate", verify result 20. Fix in ServerCertificateVerification.NameChecks.cs (WithoutNameMismatchAFailingChainOutranks); ADR-1666. Updated 6 old-order test rows; new ServerCertificateVerificationTests.ChainOutranksName.cs. Networking.UnitTests 5915 passed; Measure-CodeQuality -Library Curl.Networking.UnitLibrary: 0 failing members.
 
 ## Log
 
 - 2026-12-18: Created.
 - 2026-12-19: Backlog -> Doing. Criteria at claim: 3bf71fa5 144078ad 2c14afd7.
+- 2026-12-19: Doing -> Done. OpenSSL build refuses a failing chain before a name mismatch (ADR-1666)

@@ -17,7 +17,16 @@ internal sealed partial class ServerCertificateVerification
     private SslPolicyErrors WithTheNameCheckCurlRuns(SslPolicyErrors errors, X509Chain? chain, string targetHost) =>
         matchesSchannelBuild
             ? WithoutNameMismatchSchannelAccepts(errors, chain, targetHost)
-            : WithNameMismatchOpenSslFinds(errors, chain, targetHost);
+            : WithoutNameMismatchAFailingChainOutranks(WithNameMismatchOpenSslFinds(errors, chain, targetHost));
+
+    // curl 8.24.0's OpenSSL build refuses a failing chain inside the handshake, before its own host name
+    // check runs, so a chain that fails outranks a name that does not match: the refusal is the chain's
+    // (measured with curl 8.24.0 on OpenSSL, an untrusted chain and a name mismatch: "SSL certificate
+    // problem: unable to get local issuer certificate", verify result 20; BL-6918, ADR-1666).
+    private SslPolicyErrors WithoutNameMismatchAFailingChainOutranks(SslPolicyErrors errors) =>
+        VerifiesChainInHandshake && (errors & SslPolicyErrors.RemoteCertificateChainErrors) != 0
+            ? errors & ~SslPolicyErrors.RemoteCertificateNameMismatch
+            : errors;
 
     // curl 8.24.0's OpenSSL build never matches a host name by the common name, which .NET
     // does when the subjectAltName holds no name of the target's kind (BL-460, BL-6745).

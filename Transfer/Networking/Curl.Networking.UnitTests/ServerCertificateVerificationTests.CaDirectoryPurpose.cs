@@ -114,7 +114,7 @@ public sealed class ServerCertificateVerificationCaDirectoryPurposeTests
     }
 
     [TestMethod]
-    public void VerifyPeer_CaDirectoryAnchorAndClientAuthenticationLeafForAnotherName_ReportsTheNameFirst()
+    public void VerifyPeer_CaDirectoryAnchorAndClientAuthenticationLeafForAnotherName_ReportsThePurposeBeforeTheName()
     {
         using var root = CreateRoot();
         using var leaf = CreateLeaf(root, ClientAuthentication);
@@ -126,8 +126,7 @@ public sealed class ServerCertificateVerificationCaDirectoryPurposeTests
         var failure = verification.VerifyPeer(
             SslPolicyErrors.RemoteCertificateChainErrors | SslPolicyErrors.RemoteCertificateNameMismatch, chain, "other.test", anchors);
 
-        Assert.AreNotEqual(UnsuitablePurpose, failure?.Message);
-        Assert.IsNotNull(failure);
+        Assert.AreEqual(UnsuitablePurpose, failure?.Message);
     }
 
     [TestMethod]

@@ -289,7 +289,7 @@ public sealed partial class SslStreamTlsProviderTests
     // build the chain before the name.
     [TestMethod]
     [DataRow(SchannelBuild, "schannel: SEC_E_UNTRUSTED_ROOT (0x80090325) - The certificate chain was issued by an authority that is not trusted.")]
-    [DataRow(OpenSslBuild, "SSL: no alternative certificate subject name matches target hostname 'wrong.example'")]
+    [DataRow(OpenSslBuild, "SSL certificate problem: self-signed certificate")]
     public async Task AuthenticateAsClientAsync_WithUntrustedCertificateNotNamingTheTargetHost_ReportsWhatTheBuildChecksFirst(
         bool matchesSchannelBuild,
         string expected)
