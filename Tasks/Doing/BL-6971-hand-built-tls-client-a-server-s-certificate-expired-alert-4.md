@@ -31,3 +31,4 @@ Found by BL-6911 (2026-12-19) while measuring curl 8.24.0 (`curlimages/curl:8.24
 ## Log
 
 - 2026-12-19: Created.
+- 2026-12-19: Backlog -> Doing. Criteria at claim: ac5c9a34 cc686d7a e9a3f0ad.
