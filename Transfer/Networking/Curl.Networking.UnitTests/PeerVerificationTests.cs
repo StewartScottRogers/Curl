@@ -138,4 +138,24 @@ public sealed class PeerVerificationTests
 
         CollectionAssert.AreEqual(new[] { "SSL: public key does not match pinned public key" }, events.Info);
     }
+
+    [TestMethod]
+    public void WithPinnedPublicKeyRefusalEchoed_PinRefused_MarksTheFailureAsEchoed()
+    {
+        var failure = Curl.Protocol.Abstractions.ConnectResult.Failed(Curl.Protocol.Abstractions.CurlExitCode.SslPinnedPubKeyNotMatch, "SSL: public key does not match pinned public key");
+
+        var marked = new PeerVerification(true, 0, []) { PinnedPublicKeyRefused = true }.WithPinnedPublicKeyRefusalEchoed(failure);
+
+        Assert.IsTrue(marked.IsErrorMessageEchoed);
+    }
+
+    [TestMethod]
+    public void WithPinnedPublicKeyRefusalEchoed_PinNotRefused_LeavesTheFailureAsItIs()
+    {
+        var failure = Curl.Protocol.Abstractions.ConnectResult.Failed(Curl.Protocol.Abstractions.CurlExitCode.PeerFailedVerification, "schannel: untrusted");
+
+        var marked = new PeerVerification(true, 0, []).WithPinnedPublicKeyRefusalEchoed(failure);
+
+        Assert.IsFalse(marked.IsErrorMessageEchoed);
+    }
 }

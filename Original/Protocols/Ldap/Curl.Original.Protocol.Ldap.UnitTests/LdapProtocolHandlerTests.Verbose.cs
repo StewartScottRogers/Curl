@@ -88,16 +88,16 @@ public sealed partial class LdapProtocolHandlerTests
     }
 
     [TestMethod]
-    public async Task ExecuteAsync_OpenLdapSearch_ReportsTheUrlOnceBoundTheDataAndLeavesTheConnectionIntact()
+    public async Task ExecuteAsync_OpenLdapSearch_ReportsTheUrlOnceBoundTheDataAndShutsTheConnectionDown()
     {
         List<string> lines = await VerboseLinesAsync(LdapDialect.OpenLdap, Url, BindSuccess1, EntryOuX2, SearchDone2);
 
         Diagnostics.Assert("first line", "LDAP local: ldap://127.0.0.1:18389/dc=example", lines[0]);
-        Diagnostics.Assert("last line", "Connection #0 to host 127.0.0.1:18389 left intact", lines[^1]);
+        Diagnostics.Assert("last line", "shutting down connection #0", lines[^1]);
         Assert.AreEqual("LDAP local: ldap://127.0.0.1:18389/dc=example", lines[0]);
         Assert.AreEqual("{ [4 bytes data]", lines[1]);
         Assert.IsTrue(lines[1..^1].All(line => line.StartsWith('{')));
-        Assert.AreEqual("Connection #0 to host 127.0.0.1:18389 left intact", lines[^1]);
+        Assert.AreEqual("shutting down connection #0", lines[^1]);
     }
 
     [TestMethod]

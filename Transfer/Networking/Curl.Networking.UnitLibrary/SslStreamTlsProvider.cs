@@ -575,6 +575,7 @@ public sealed class SslStreamTlsProvider : IHandshakeReportingTlsProvider, ITlsP
                 VerifiedHostName = VerifiedHostName(targetHost, _options.Insecure),
                 CaCertificateFile = _options.CaCertificateFile,
                 CaCertificateCount = CustomTrustCertificateCount(chainPolicy),
+                SentCertificates = peerCertificates,
             };
             events.ReportTlsHandshake(handshake);
             NameRenegotiatedHandshake(transport.TicketRecords, handshake);
@@ -674,9 +675,9 @@ public sealed class SslStreamTlsProvider : IHandshakeReportingTlsProvider, ITlsP
             events, judgedHandshake, verificationFailure.HasValue, peerVerification, peerCertificates, isProxy, targetHost, caCertificateCount);
         peerVerification.ReportPinnedPublicKeyRefusal(events, _matchesSchannelBuild);
 
-        return TlsFailureEcho.Report(events, _matchesSchannelBuild, verificationFailure is { } rejected
+        return peerVerification.WithPinnedPublicKeyRefusalEchoed(TlsFailureEcho.Report(events, _matchesSchannelBuild, verificationFailure is { } rejected
             ? ConnectResult.Failed(rejected.ExitCode, rejected.Message)
-            : ConnectResult.Failed(SslConnectExitCode(failure), SslConnectError(failure)));
+            : ConnectResult.Failed(SslConnectExitCode(failure), SslConnectError(failure))));
     }
 
     // Schannel's UNTRUSTED_ROOT and WRONG_PRINCIPAL handshake statuses are exit 60 (STD-282).

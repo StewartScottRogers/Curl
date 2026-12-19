@@ -44,6 +44,9 @@ public sealed class TraceTransferEventWriter(
 {
     private const byte CarriageReturn = 0x0D;
     private const byte LineFeed = 0x0A;
+
+    /// <summary>Gets a value indicating whether certificate info is on (<c>-w</c>), so the Schannel build echoes the certificates it extracts (BL-6912, STD-495).</summary>
+    public bool EchoesCertificateInfo { get; init; }
     private const char UnprintableByte = '.';
 
     private readonly int bytesPerLine = format == TraceDumpFormat.HexAndText ? 0x10 : 0x40;
@@ -97,7 +100,7 @@ public sealed class TraceTransferEventWriter(
     /// <inheritdoc />
     public void ReportTlsHandshake(TlsHandshakeEvent handshake)
     {
-        foreach (string line in TransferEventInfoText.TlsHandshake(handshake, tlsBackend))
+        foreach (string line in TransferEventInfoText.TlsHandshake(handshake, tlsBackend, EchoesCertificateInfo))
         {
             WriteInfoLine(line);
         }
@@ -125,7 +128,7 @@ public sealed class TraceTransferEventWriter(
     /// </remarks>
     public void ReportTlsMessage(TlsMessageEvent message)
     {
-        foreach (string line in TransferEventInfoText.TlsMessage(message, tlsBackend))
+        foreach (string line in TransferEventInfoText.TlsMessage(message, tlsBackend, EchoesCertificateInfo))
         {
             WriteInfoLine(line);
         }

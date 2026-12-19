@@ -490,7 +490,7 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
         {
             ReportFailedHandshake(run, handshake, PeerEnded(handshake, thrown));
             run.Prepared.Verifier.Observed.ReportPinnedPublicKeyRefusal(run.Events, _matchesSchannelBuild);
-            return (null, await FailAsync(run, handshake?.Failure, thrown).ConfigureAwait(false));
+            return (null, run.Prepared.Verifier.Observed.WithPinnedPublicKeyRefusalEchoed(await FailAsync(run, handshake?.Failure, thrown).ConfigureAwait(false)));
         }
 
         KeepReceivedSessions(run.PeerKey, handshake.Stream!);
@@ -840,6 +840,7 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
             CipherSuite = (TlsCipherSuite)handshake.CipherSuite,
             NegotiatedApplicationProtocol = handshake.ApplicationProtocol,
             OfferedApplicationProtocols = offeredApplicationProtocols,
+            SentCertificates = verifier.PeerCertificates,
             ServerCertificate = ServerCertificateOf(verifier.PeerCertificates),
             CertificateVerified = verifier.Observed.Verified,
             CertificateVerifyResult = verifier.Observed.VerifyResult,

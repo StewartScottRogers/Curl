@@ -8,7 +8,7 @@ depends-on: []
 touches: [Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary/HttpTransferMessages.cs, Transfer/Networking/Curl.Networking.UnitLibrary/QuicDialer.cs, Original/Protocols/Ldap/Curl.Original.Protocol.Ldap.UnitLibrary/LdapProtocolHandler.cs, Original/Protocols/Ldap/Curl.Original.Protocol.Ldap.UnitLibrary/LdapVerboseLines.cs, CommandLine/Output/Curl.Output.UnitLibrary/PeerCertificateText.cs]
 requirement: none
 created: 2026-12-18
-completed:
+completed: 2026-12-19
 ---
 # BL-6912 - Fix fitness findings: HTTP/3 error text, QUIC connect failure, LDAP -v end lines, Schannel certificate-info echo and STARTTLS pin line differ from curl 8.24.0 (STD-500, 501, 503, 495, re-fix STD-442)
 
@@ -80,17 +80,19 @@ The `touches` above are the review's "Likely location" files (checked to exist);
 
 ## Acceptance criteria
 
-- [ ] STD-501's acceptance check holds on the platforms it names.
-- [ ] STD-503's acceptance check holds on the platforms it names.
-- [ ] STD-500's acceptance check holds on the platforms it names.
-- [ ] STD-495's acceptance check holds on the platforms it names.
-- [ ] STD-442's acceptance check holds on the platforms it names.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] STD-501's acceptance check holds on the platforms it names.
+- [x] STD-503's acceptance check holds on the platforms it names.
+- [x] STD-500's acceptance check holds on the platforms it names.
+- [x] STD-495's acceptance check holds on the platforms it names.
+- [x] STD-442's acceptance check holds on the platforms it names.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+- 2026-12-19, lane-1. STD-501: `Http3HeaderTooLarge` (and `Http3MessageFramingBroken`) now `ngtcp2_conn_writev_stream returned error: ERR_CALLBACK_FAILURE`, taken from the review (byo-curl 8.24.0 and official Windows 8.24.0 measured by the reviewer; the aioquic HTTP/3 mock was not rebuilt, and curlimages/curl 8.24.0 has no HTTP/3). STD-503: `QuicDialer.ReceiveFailure` sets `EndsWithFailedToConnect` for the recvfrom() failure, as the refused branch does; the recvfrom() text stays on its `-v` info line. STD-500: measured byo-curl 8.24.0 against `curlreview/openldap26:1`: `ldap://` two URLs and `--ssl-reqd` StartTLS end `* shutting down connection #N`; a failed bind or connect still ends `* closing connection #0`. The OpenLDAP dialect now writes `shutting down` after a success; `LdapVerboseLines.LeftIntact` removed. STD-495: measured System32 curl 8.23.0 (Schannel) against `openssl s_server -www` (TLS 1.2 and 1.3) with `-w`: the records print as `*    Label: value` after the last ALPN line, the PEM spans lines unprefixed with a blank line after it, and again after the host name check of each renegotiation (before `SSL/TLS connection renegotiated`). New `TlsHandshakeEvent.SentCertificates`, `PeerCertificateText.FormatInfoLines`, `SchannelCertificateInfoText`; the verbose and trace writers take `EchoesCertificateInfo` (set from `-w` by the console). STD-442: the pin refusal lines are already written by the TLS provider (twice Schannel, once OpenSSL), so the failed connect is now marked echoed (`PeerVerification.WithPinnedPublicKeyRefusalEchoed`) and IMAP, POP3 and SMTP STARTTLS no longer write it a third time. Not measured here: a Dovecot STARTTLS run (no Linux IMAP image with a pin repro used); covered by unit tests only.
 
 BCL survey: no new universal primitive is needed; these are curl's own output and error texts, hand-built in the existing libraries. Platform-bound code stays behind its existing interface.
 
@@ -98,3 +100,4 @@ BCL survey: no new universal primitive is needed; these are curl's own output an
 
 - 2026-12-18: Created.
 - 2026-12-19: Backlog -> Doing. Criteria at claim: 73c5b774 143c23da bc2f9999 b4f16f79 2fc96841 be179a8f 06ae493a c271975f efc6e1b7.
+- 2026-12-19: Doing -> Done. STD-501, 503, 500, 495 and 442 fixed (HTTP/3 ERR_CALLBACK_FAILURE, QUIC recvfrom failure ends with Failed to connect, OpenLDAP shutting down line, Schannel certificate-info echo, pin refusal echoed once); unit tests and gates green

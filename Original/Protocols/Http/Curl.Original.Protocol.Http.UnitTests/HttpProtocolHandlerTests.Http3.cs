@@ -286,7 +286,7 @@ public sealed partial class HttpProtocolHandlerTests
         WriteResult(result);
         Diagnostics.Assert("exit code", CurlExitCode.RecvError, result.ExitCode);
         Assert.AreEqual(CurlExitCode.RecvError, result.ExitCode);
-        Assert.AreEqual("ngtcp2_conn_writev_stream returned error: ERR_CLOSING", result.ErrorMessage);
+        Assert.AreEqual("ngtcp2_conn_writev_stream returned error: ERR_CALLBACK_FAILURE", result.ErrorMessage);
         Assert.AreEqual(0x10eL, stream.AbortCode, "H3_MESSAGE_ERROR");
     }
 
@@ -629,8 +629,8 @@ public sealed partial class HttpProtocolHandlerTests
         WriteResult(result);
         Diagnostics.Assert("exit code", CurlExitCode.RecvError, result.ExitCode);
         Assert.AreEqual(CurlExitCode.RecvError, result.ExitCode);
-        Diagnostics.Assert("error text", "ngtcp2_conn_writev_stream returned error: ERR_CLOSING", result.ErrorMessage);
-        Assert.AreEqual("ngtcp2_conn_writev_stream returned error: ERR_CLOSING", result.ErrorMessage);
+        Diagnostics.Assert("error text", "ngtcp2_conn_writev_stream returned error: ERR_CALLBACK_FAILURE", result.ErrorMessage);
+        Assert.AreEqual("ngtcp2_conn_writev_stream returned error: ERR_CALLBACK_FAILURE", result.ErrorMessage);
     }
 
     /// <summary>Writes a QPACK string length of <paramref name="value" /> with an N-bit prefix, <paramref name="flags" /> above it.</summary>

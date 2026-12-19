@@ -152,16 +152,16 @@ internal static class HttpTransferMessages
     /// <summary>
     /// The exit 56 message for an HTTP/3 field section whose header name or value is longer than
     /// nghttp3 allows: nghttp3 fails the read, curl closes the QUIC connection, and the error its
-    /// closing connection then reports is the one curl 8.23.0 prints (BL-6517; inferred from
-    /// <c>cf-ngtcp2-cmn.c</c>, the review quotes only its ending <c>ERR_CLOSING</c>).
+    /// closing connection then reports is the one curl 8.24.0 prints, <c>ERR_CALLBACK_FAILURE</c>
+    /// (curl 8.23.0 printed <c>ERR_CLOSING</c>; BL-6517, BL-6912, STD-501).
     /// </summary>
-    internal const string Http3HeaderTooLarge = "ngtcp2_conn_writev_stream returned error: ERR_CLOSING";
+    internal const string Http3HeaderTooLarge = "ngtcp2_conn_writev_stream returned error: ERR_CALLBACK_FAILURE";
 
     /// <summary>
     /// The exit 56 message for an HTTP/3 response body that breaks its head's framing (DATA past
     /// <c>content-length</c>, a body on a 204, a 304 or a response to HEAD, or a stream that ends
     /// short of it): the same closing-connection error as <see cref="Http3HeaderTooLarge" />, since
-    /// nghttp3 fails the read the same way (BL-6491, the review quotes only its ending <c>ERR_CLOSING</c>).
+    /// nghttp3 fails the read the same way (BL-6491, curl 8.24.0 ends it with <c>ERR_CALLBACK_FAILURE</c>).
     /// </summary>
     internal const string Http3MessageFramingBroken = Http3HeaderTooLarge;
 
