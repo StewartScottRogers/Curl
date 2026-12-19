@@ -50,6 +50,14 @@ public sealed record HttpAuthRequest(
     public ITransferEvents Events { get; init; } = NoTransferEvents.Instance;
 
     /// <summary>
+    /// Gets the Negotiate state of the connection the request goes over, which a Negotiate
+    /// authenticator marks <see cref="HttpNegotiateConnectionState.ClosesConnection" /> when its
+    /// context fails after a token was sent (curl 8.24.0's <c>http_auth_nego_fail</c>);
+    /// <see langword="null" />, the default, when the connection keeps no such state.
+    /// </summary>
+    public HttpNegotiateConnectionState? NegotiateConnection { get; init; }
+
+    /// <summary>
     /// Gets the DER of the TLS server certificate of the connection the request goes over;
     /// empty, the default, when it has no TLS. Negotiate turns it into channel bindings (BL-915).
     /// </summary>

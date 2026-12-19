@@ -9,7 +9,7 @@ touches: [Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary/HttpPr
 model: opus
 requirement: none
 created: 2026-12-18
-completed:
+completed: 2026-12-19
 ---
 # BL-6913 - Fix fitness findings: HTTP Negotiate on Linux keeps the connection after SPNEGO rejects the mechanism (STD-496)
 
@@ -39,17 +39,20 @@ The `touches` above are the review's "Likely location" files (checked to exist);
 
 ## Acceptance criteria
 
-- [ ] STD-496's acceptance check holds on the platforms it names.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] STD-496's acceptance check holds on the platforms it names.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
 
 BCL survey: no new universal primitive is needed; these are curl's own output and error texts, hand-built in the existing libraries. Platform-bound code stays behind its existing interface.
 
+Evidence (2026-12-19): the KDC and Apache images of the review are not available here and `curlimages/curl:8.24.0` has no GSS-API, so the behaviour was taken from curl 8.24.0's own source (`lib/http_negotiate.c`, `http_auth_nego_fail`) and the review's measured lines, per ADR-1672. Root cause: Curl never closed the connection when a Negotiate context failed after a token was sent, and the GSS-API line for a rejected SPNEGO mechanism lacked MIT's minor message. Fixed in `Curl.Protocol.Abstractions` (`HttpNegotiateConnectionState.FailAfterTokenSent`, `HttpAuthRequest.NegotiateConnection`), `Curl.Authentication` (`NegotiateHttpAuthenticator`, `NegotiateFailureLines`, hand-built reject is `NoMechanism`) and `Curl.Original.Protocol.Http` (bare challenge fails the same way, `KeepsUnlessNegotiateClosed`). Both platforms' wording is pinned on any host through `wordsFailuresAsSspi`. Quality: Curl.Authentication.UnitLibrary 100/100, no failing member; Abstractions and Http show no failing member in the changed code (the members still listed there are covered by other test projects, not by their own). Not done, filed in ADR-1672: upstream test4702 (connection tied to the credentials it authenticated) and `Negotiate re-authentication failed, closing connection`.
+
 ## Log
 
 - 2026-12-18: Created.
 - 2026-12-19: Backlog -> Doing. Criteria at claim: 8424c49e be179a8f 06ae493a c271975f efc6e1b7.
+- 2026-12-19: Doing -> Done. Fixed: Negotiate failure after a token was sent closes the connection and writes curl 8.24.0's lines (ADR-1672)

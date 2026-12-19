@@ -41,8 +41,34 @@ public sealed class HttpNegotiateConnectionState
     public bool HasPersistentAuthHeader { get; set; }
 
     /// <summary>
+    /// Gets or sets a value indicating whether the connection must not carry another request,
+    /// curl 8.24.0's <c>connclose</c> in <c>http_auth_nego_fail</c>: Negotiate failed after a token
+    /// was sent, so the server may regard the connection itself as authenticated whatever it
+    /// answered. <see cref="Reset" /> leaves it set, as the connection is closed all the same.
+    /// </summary>
+    public bool ClosesConnection { get; set; }
+
+    /// <summary>The <c>-v</c> line curl 8.24.0 writes when Negotiate fails on a connection that already sent a token.</summary>
+    public const string FailedAfterTokenLine = "Negotiate failed after a token was sent, closing connection";
+
+    /// <summary>
+    /// Fails the connection's Negotiate exchange as curl 8.24.0's <c>http_auth_nego_fail</c> does
+    /// once a token was sent: writes <see cref="FailedAfterTokenLine" /> to <paramref name="events" />,
+    /// sets <see cref="ClosesConnection" /> and starts the exchange over (<see cref="Reset" />).
+    /// </summary>
+    /// <param name="events">Where the line goes.</param>
+    public void FailAfterTokenSent(ITransferEvents events)
+    {
+        ArgumentNullException.ThrowIfNull(events);
+        events.ReportInfo(FailedAfterTokenLine);
+        ClosesConnection = true;
+        Reset();
+    }
+
+    /// <summary>
     /// Starts the connection over at <see cref="HttpNegotiateStage.None" /> with every flag
     /// cleared, as curl's <c>http_auth_nego_reset</c> does with the context it cleans up.
+    /// <see cref="ClosesConnection" /> stays as it is.
     /// </summary>
     public void Reset()
     {

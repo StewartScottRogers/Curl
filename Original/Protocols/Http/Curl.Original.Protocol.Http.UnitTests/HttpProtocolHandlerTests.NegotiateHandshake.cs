@@ -114,11 +114,14 @@ public sealed partial class HttpProtocolHandlerTests
         new() { Url = CurlUrl.Parse(AuthUrl), Output = output, Credentials = new NetworkCredential(string.Empty, string.Empty), Http = new HttpRequestOptions { AuthSchemes = HttpAuthSchemes.Negotiate } };
 
     private static HttpProtocolHandler NegotiateHandler(QueueConnector connector, ScriptedTokenSource tokens) =>
+        NegotiateHandler(connector, tokens, wordsFailuresAsSspi: null);
+
+    private static HttpProtocolHandler NegotiateHandler(QueueConnector connector, ScriptedTokenSource tokens, bool? wordsFailuresAsSspi) =>
         new(
             connector,
             new RankedHttpAuthenticator(
                 new BasicAndBearerAuthenticator(Encoding.UTF8),
                 new DigestAuthenticator(Encoding.UTF8, () => "0"),
-                new NegotiateHttpAuthenticator(tokens),
+                new NegotiateHttpAuthenticator(tokens, wordsFailuresAsSspi: wordsFailuresAsSspi),
                 new NtlmHttpAuthenticator(tokens, matchesSspiBuild: false)));
 }

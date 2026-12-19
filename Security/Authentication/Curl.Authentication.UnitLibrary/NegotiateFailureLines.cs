@@ -64,7 +64,7 @@ internal static class NegotiateFailureLines
     private static string GssApiMessagesOf(SecurityContextStatus status) => status switch
     {
         SecurityContextStatus.NoCredentials => "No credentials were supplied, or the credentials were unavailable or inaccessible. SPNEGO cannot find mechanisms to negotiate. ",
-        SecurityContextStatus.NoMechanism => "An unsupported mechanism was requested. ",
+        SecurityContextStatus.NoMechanism => "An unsupported mechanism was requested. SPNEGO failed to negotiate a mechanism. ",
         SecurityContextStatus.Refused => "Unspecified GSS failure.  Minor code may provide more information. ",
         _ => "Invalid token was supplied. ",
     };
