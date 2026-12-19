@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Networking/Curl.Networking.UnitLibrary/TlsFailureMessages.cs]
 requirement: none
 created: 2026-12-18
-completed:
+completed: 2026-12-19
 ---
 # BL-6910 - Fix fitness findings: TLS error text for malformed records, missing close_notify and revoked alerts differs from curl 8.24.0 (STD-497, 502, re-fix STD-444)
 
@@ -83,3 +83,4 @@ Evidence (ADR-1664, 2026-12-19): measured `curlimages/curl:8.24.0` (OpenSSL 3.5.
 
 - 2026-12-18: Created.
 - 2026-12-18: Backlog -> Doing. Criteria at claim: d5ef40a4 258cf605 fc1aed8a be179a8f 06ae493a c271975f efc6e1b7.
+- 2026-12-19: Doing -> Done. Windows texts now match System32 curl 8.23.0 (STD-497 a-b, STD-444); OpenSSL texts pinned from curl 8.24.0 measurements (ADR-1664); Networking gates 0 failing
