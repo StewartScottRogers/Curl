@@ -8,7 +8,7 @@ depends-on: []
 touches: [Original/Protocols/Ftp/Curl.Original.Protocol.Ftp.UnitLibrary/FtpSession.cs, Original/Protocols/Ftp/Curl.Original.Protocol.Ftp.UnitLibrary/FtpDataConnectLimit.cs]
 requirement: none
 created: 2026-12-18
-completed:
+completed: 2026-12-19
 ---
 # BL-6915 - Fix fitness findings: FTP -v closing lines, FTPS data-connect timeout and control-connection reuse error differ from curl 8.24.0 (STD-507, 508, 513)
 
@@ -62,19 +62,40 @@ The `touches` above are the review's "Likely location" files (checked to exist);
 
 ## Acceptance criteria
 
-- [ ] STD-507's acceptance check holds on the platforms it names.
-- [ ] STD-508's acceptance check holds on the platforms it names.
-- [ ] STD-513's acceptance check holds on the platforms it names.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] STD-507's acceptance check holds on the platforms it names.
+- [x] STD-508's acceptance check holds on the platforms it names.
+- [x] STD-513's acceptance check holds on the platforms it names.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
 
 BCL survey: no new universal primitive is needed; these are curl's own output and error texts, hand-built in the existing libraries. Platform-bound code stays behind its existing interface.
 
+Fixed 2026-12-19 (ADR-1669). Re-measured with `curlimages/curl:8.24.0` and `i81b4u/byo-curl:8.24.0-2026121601` against
+`curlreview/vsftpd:1` (STD-507; item 5 with curl sharing the server's network namespace for a matching EPRT peer) and a
+PowerShell mock FTP server (STD-513), Git for Windows' curl 8.22.0 for the Windows `Recv failure` text; every finding
+still reproduced on the branch first.
+
+- STD-507 items 1 to 4: the early returns now write curl's closing lines (`FtpSession.EndHeadOfDirectoryAsync`,
+  `EndAndSucceedAsync`, `ReportLeftIntact`, `SendPretAsync`, `EndWhenRangeTextNamesNoRange`); the older test that said
+  a refused post-transfer quote prints no left-intact line was wrong for 8.24.0 and is corrected.
+- STD-507 item 5: the platform is `FtpProtocolHandler.AcceptsDataConnectionBeforeTransferReply` (the engine sets it off
+  Windows), so Windows runs both orders in `FitnessStd507ActiveAcceptOrderTests`. The Windows order was not
+  re-measured here (the official Windows 8.24.0 build was not available, and vsftpd would not take a Windows EPRT peer).
+- STD-508: `FtpDataConnectLimit` also counts `-m` from the operation's start and reads the clock for `Expired`.
+- STD-513: curl 8.24.0 on Linux says `(errno: 11)` for every unreadable reply, not only a reused connection (8.23.0 said
+  115), so `ResponseReadingFailedWithErrno` changed for Linux (11) and macOS (35, unmeasured); a reset is told apart
+  (`ReadFailedByReset`) and says `Recv failure: ...`; closing or shutting-down lines follow. IMAP, POP3 and SMTP still pin
+  115 and were left alone.
+- Gates: `Measure-CodeQuality.ps1 -Library Curl.Original.Protocol.Ftp.UnitLibrary`: 100% line, 100% branch, 0 failing
+  members, worst CRAP 10. Ftp fast tests 1470 passed, 9 skipped (off-Windows ones), 0 failed.
+
 ## Log
 
 - 2026-12-18: Created.
 - 2026-12-19: Backlog -> Doing. Criteria at claim: e9dd4447 975650ad 7c7c0dde be179a8f 06ae493a c271975f efc6e1b7.
+- 2026-12-19: Done by lane-4; see ADR-1669.
+- 2026-12-19: Doing -> Done. STD-507, STD-508 and STD-513 fixed and re-measured against curl 8.24.0; ADR-1669; Ftp and Engine libraries 100% line and branch, 0 failing members

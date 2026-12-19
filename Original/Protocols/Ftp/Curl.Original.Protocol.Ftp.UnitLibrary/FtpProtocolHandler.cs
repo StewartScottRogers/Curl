@@ -249,6 +249,15 @@ public sealed class FtpProtocolHandler : IProtocolHandler
     /// </summary>
     public bool StopsBeforeEntryPath { get; init; }
 
+    /// <summary>
+    /// Gets a value indicating whether an active-mode data connection the server opens before it answers the transfer
+    /// command is accepted at once, its <c>Ready to accept data connection from server</c> and <c>Connection accepted
+    /// from server</c> lines written right after the command, with no <c>Data conn was not available immediately</c>
+    /// line, as curl 8.24.0's OpenSSL build on Linux does (measured against <c>vsftpd</c>, STD-507). <see langword="false" />,
+    /// the default, writes them after the reply, as the Windows build does; the engine sets it off Windows.
+    /// </summary>
+    public bool AcceptsDataConnectionBeforeTransferReply { get; init; }
+
     /// <inheritdoc />
     /// <exception cref="ArgumentNullException">
     /// <paramref name="context" /> is <see langword="null" />.
@@ -399,7 +408,7 @@ public sealed class FtpProtocolHandler : IProtocolHandler
     {
         var connections = new FtpSessionConnections(dataConnector, listener, tlsProvider, dnsResolver, interfaceLookup, controlOpened);
         using var connectPhase = new FtpConnectPhaseLimit(context, started);
-        var session = new FtpSession(connections, new FtpControlChannel(control, context.Events, connectPhase.Token, new FtpDiagnosticLog(context.DiagnosticLog), context.DumpHeaderOutput), name, context, implicitTls, connectPhase, trace, reused, WildcardHooks) { StopsBeforeEntryPath = StopsBeforeEntryPath, TransferStarted = started, ControlConnectTimings = controlConnectTimings };
+        var session = new FtpSession(connections, new FtpControlChannel(control, context.Events, connectPhase.Token, new FtpDiagnosticLog(context.DiagnosticLog), context.DumpHeaderOutput), name, context, implicitTls, connectPhase, trace, reused, WildcardHooks) { StopsBeforeEntryPath = StopsBeforeEntryPath, AcceptsDataConnectionBeforeTransferReply = AcceptsDataConnectionBeforeTransferReply, TransferStarted = started, ControlConnectTimings = controlConnectTimings };
         await using (session.ConfigureAwait(false))
         {
             return await run(session).ConfigureAwait(false);

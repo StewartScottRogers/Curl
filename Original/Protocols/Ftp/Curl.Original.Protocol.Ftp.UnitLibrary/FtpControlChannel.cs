@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Net.Sockets;
 using System.Text;
 using Curl.Protocol.Abstractions;
 
@@ -40,6 +41,13 @@ internal sealed class FtpControlChannel(IConnection connection, ITransferEvents 
     public List<KeyValuePair<string, string>> ColonReplyLines { get; } = [];
 
     private const int ReadBufferSize = 4096;
+
+    /// <summary>
+    /// Gets a value indicating whether the last read from the server failed because the peer reset the connection,
+    /// which curl words as <c>Recv failure</c>, rather than because it ended the connection, which curl words as
+    /// <c>response reading failed</c> (measured with curl 8.22.0 on Windows, STD-513).
+    /// </summary>
+    public bool ReadFailedByReset { get; private set; }
 
     /// <summary>
     /// Gets the connection commands are sent on and replies read from: the one the channel
@@ -355,13 +363,15 @@ internal sealed class FtpControlChannel(IConnection connection, ITransferEvents 
     {
         bufferStart = 0;
         bufferEnd = 0;
+        ReadFailedByReset = false;
         try
         {
             bufferEnd = await connection.ReadAsync(buffer, readToken).ConfigureAwait(false);
         }
-        catch (IOException)
+        catch (IOException failure)
         {
             bufferEnd = 0;
+            ReadFailedByReset = failure.InnerException is SocketException { SocketErrorCode: SocketError.ConnectionReset };
         }
 
         return bufferEnd > 0;
