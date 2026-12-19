@@ -55,3 +55,5 @@ Gap office (Gap/ is not editable by lanes): re-measure `environment:SSLKEYLOGFIL
 - 2026-12-18: Created.
 - 2026-12-18: Backlog -> Doing. Criteria at claim: 44ec901c 1fd5de8c 28346828.
 - 2026-12-18: Doing -> Deferred. GF-0158 does not reproduce deterministically (1 abort in 52 runs with SSLKEYLOGFILE, 0 in 39 without; upstream 8.24.0 Schannel never reads the variable); Curl already matches curl's code. Re-measure or exclude on Windows in the gap office
+- 2026-12-19: Evidence changed: gap run 2026-12-18_2049 measured environment:SSLKEYLOGFILE as a gap again on windows, so the gap harness has now hit it in 2 of 2 runs, not the 1 in 52 seen by hand. Look at how the gap tool measures the item (what it sets SSLKEYLOGFILE to, the load it runs under) before re-measuring or excluding. Gap/ changes go through the gap branch in an interactive session.
+- 2026-12-19: Deferred -> Backlog. GF-0158 reproduced in the second gap run too (2 of 2), so the transient-flake conclusion no longer holds
