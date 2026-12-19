@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Networking/Curl.Networking.UnitLibrary/TlsFailureMessages.cs]
 requirement: none
 created: 2026-12-19
-completed:
+completed: 2026-12-19
 ---
 # BL-6971 — Hand-built TLS client: a server's certificate_expired alert (45) ends with exit 60 as curl 8.24.0's OpenSSL build does
 
@@ -36,3 +36,4 @@ Found by BL-6911 (2026-12-19) while measuring curl 8.24.0 (`curlimages/curl:8.24
 
 - 2026-12-19: Created.
 - 2026-12-19: Backlog -> Doing. Criteria at claim: ac5c9a34 cc686d7a e9a3f0ad.
+- 2026-12-19: Doing -> Done. OpenSSL build maps a server's certificate_expired alert to exit 60 as curl 8.24.0; ADR-1673
