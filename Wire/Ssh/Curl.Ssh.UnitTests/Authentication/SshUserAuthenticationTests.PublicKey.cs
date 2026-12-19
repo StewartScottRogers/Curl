@@ -111,7 +111,7 @@ public sealed partial class SshUserAuthenticationTests
     public async Task AuthenticateAsync_EncryptedKeyNotOpenedOnOpenSsl_ReportsTheUnrecognizedKeyFileAsMeasured(string? passphrase)
     {
         KeyedPeer peer = await ConnectWithBackendAsync(
-            "OpenSSL", Keys(TestUserKeys.Ed25519OpenSshEncrypted["aes256-ctr"], passphrase: passphrase), Failure("publickey,password"), Failure("publickey,password"));
+            SshAlgorithmPreferences.OpenSslBackend, Keys(TestUserKeys.Ed25519OpenSshEncrypted["aes256-ctr"], passphrase: passphrase), Failure("publickey,password"), Failure("publickey,password"));
 
         SshTransferException failure = await Assert.ThrowsExactlyAsync<SshTransferException>(
             async () => await AuthenticateInPhaseAsync(peer));
@@ -131,7 +131,7 @@ public sealed partial class SshUserAuthenticationTests
     public async Task AuthenticateAsync_KeyFileUnreadableOnOpenSsl_ReportsTheUnrecognizedKeyFile(string? cipher)
     {
         SshUserKeySource keys = cipher is null ? Keys("not a key\n") : Keys(TestUserKeys.Ed25519OpenSshEncrypted[cipher], passphrase: TestUserKeys.Passphrase);
-        KeyedPeer peer = await ConnectWithBackendAsync("OpenSSL", keys, Failure("publickey,password"), Failure("publickey,password"));
+        KeyedPeer peer = await ConnectWithBackendAsync(SshAlgorithmPreferences.OpenSslBackend, keys, Failure("publickey,password"), Failure("publickey,password"));
 
         await Assert.ThrowsExactlyAsync<SshTransferException>(async () => await peer.Authentication.AuthenticateAsync(WrongPassword, CancellationToken.None));
 
@@ -145,7 +145,7 @@ public sealed partial class SshUserAuthenticationTests
     [TestMethod]
     public async Task AuthenticateAsync_KeyFileMissingOnOpenSsl_ReportsTheUnopenedKeyFile()
     {
-        KeyedPeer peer = await ConnectWithBackendAsync("OpenSSL", Keys(null), Failure("publickey,password"), Failure("publickey,password"));
+        KeyedPeer peer = await ConnectWithBackendAsync(SshAlgorithmPreferences.OpenSslBackend, Keys(null), Failure("publickey,password"), Failure("publickey,password"));
 
         await Assert.ThrowsExactlyAsync<SshTransferException>(async () => await peer.Authentication.AuthenticateAsync(WrongPassword, CancellationToken.None));
 
@@ -158,7 +158,7 @@ public sealed partial class SshUserAuthenticationTests
 
     [TestMethod]
     [DataRow("WinCNG", DisplayName = "WinCNG, as measured")]
-    [DataRow("OpenSSL", DisplayName = "OpenSSL")]
+    [DataRow(SshAlgorithmPreferences.OpenSslBackend, DisplayName = "OpenSSL")]
     public async Task AuthenticateAsync_PubkeyMissing_ReportsTheUnopenedPublicKeyFileOnEachBackend(string backend)
     {
         SshOptions options = new() { PrivateKeyPath = KeyPath, PublicKeyPath = PublicKeyPath };
@@ -175,7 +175,7 @@ public sealed partial class SshUserAuthenticationTests
 
     [TestMethod]
     [DataRow("WinCNG", DisplayName = "WinCNG")]
-    [DataRow("OpenSSL", DisplayName = "OpenSSL")]
+    [DataRow(SshAlgorithmPreferences.OpenSslBackend, DisplayName = "OpenSSL")]
     public async Task AuthenticateAsync_PubkeyMalformed_ReportsFileReadPublicKeysReasonOnEachBackend(string backend)
     {
         KeyedPeer peer = await ConnectWithBackendAsync(backend, Keys(TestUserKeys.RsaPkcs1, "not-a-public-key\n"), Failure("publickey,password"), Failure("publickey,password"));
@@ -190,7 +190,7 @@ public sealed partial class SshUserAuthenticationTests
 
     [TestMethod]
     [DataRow("WinCNG", DisplayName = "WinCNG, as measured")]
-    [DataRow("OpenSSL", DisplayName = "OpenSSL")]
+    [DataRow(SshAlgorithmPreferences.OpenSslBackend, DisplayName = "OpenSSL")]
     public async Task AuthenticateAsync_ServerSigAlgsNamesNoRsaAlgorithm_ReportsNoSigningSignatureMatchedOnEachBackend(string backend)
     {
         KeyedPeer peer = await ConnectWithBackendAsync(

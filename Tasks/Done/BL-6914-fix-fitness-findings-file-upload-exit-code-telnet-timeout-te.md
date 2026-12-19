@@ -8,7 +8,7 @@ depends-on: []
 touches: [Original/Protocols/File/Curl.Original.Protocol.File.UnitLibrary/FileProtocolHandler.cs, Original/Protocols/Telnet/Curl.Original.Protocol.Telnet.UnitLibrary/TelnetProtocolHandler.cs, Wire/Ssh/Curl.Ssh.UnitLibrary/Negotiation/SshAlgorithmPreferences.cs, Original/Protocols/Ssh/Curl.Original.Protocol.Ssh.UnitLibrary/SshKeptSession.cs]
 requirement: none
 created: 2026-12-18
-completed:
+completed: 2026-12-19
 ---
 # BL-6914 - Fix fitness findings: file upload exit code, TELNET timeout text and request size, and SSH -v start-up lines differ from curl 8.24.0 (STD-504, 505, 506, 511)
 
@@ -67,20 +67,27 @@ The `touches` above are the review's "Likely location" files (checked to exist);
 
 ## Acceptance criteria
 
-- [ ] STD-504's acceptance check holds on the platforms it names.
-- [ ] STD-505's acceptance check holds on the platforms it names.
-- [ ] STD-506's acceptance check holds on the platforms it names.
-- [ ] STD-511's acceptance check holds on the platforms it names.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] STD-504's acceptance check holds on the platforms it names.
+- [x] STD-505's acceptance check holds on the platforms it names.
+- [x] STD-506's acceptance check holds on the platforms it names.
+- [x] STD-511's acceptance check holds on the platforms it names.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
 
-BCL survey: no new universal primitive is needed; these are curl's own output and error texts, hand-built in the existing libraries. Platform-bound code stays behind its existing interface.
+Measured with curlimages/curl:8.24.0 in Docker against loopback mocks (2026-12-19) and fixed together (ADR-1666):
+- STD-504: flush the destination after a successful upload; a flush failure is exit 55 with size_upload 0 (`FileProtocolHandler.ResultAfterClose`); only a failed dispose stays exit 23. Test `FileUploadBufferedWriteFailureTests`.
+- STD-505: telnet -m with a non-empty -T file: `operation aborted by callback` then `Timeout was reached` (confirmed: mock sending hello, tel.txt 10 bytes); empty declared upload or none keeps `Time-out`. `TelnetUploadReader.IsDeclaredEmpty`.
+- STD-506: mock with IAC DO 24, WILL 1, DO 1f and a 10 byte upload: curl 8.24.0 prints `[0 30 10 40]` and sent WONT 24, DO 1, WILL 1f, SB NAWS (9 bytes), WILL/DO BINARY and SGA = 30 reply bytes. `TelnetOutbox.ReplyBytesSent` is added to RequestSize.
+- STD-511: linuxserver/openssh-server 10.3: curl 8.24.0 prints `SSH: private key file ''` before `Trying`, then `libssh2 cryptography backend: openssl compatible`, no user line. `SshProtocolHandler` now does the same; BL-6889 had already given Windows the OpenSSL list, so the publickey-denied text matches on both platforms.
+- Quality gates (Measure-CodeQuality -Library): File, Telnet, Ssh, Original.Protocol.Ssh all 0 failing members.
 
 ## Log
 
 - 2026-12-18: Created.
 - 2026-12-19: Backlog -> Doing. Criteria at claim: 552de14a 4ec3b752 2aedefa4 4f57db1d be179a8f 06ae493a c271975f efc6e1b7.
+- 2026-12-19: Done (BL-6914).
+- 2026-12-19: Doing -> Done. STD-504, 505, 506 and 511 fixed and measured against curl 8.24.0 (ADR-1666)

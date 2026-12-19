@@ -1029,6 +1029,8 @@ public sealed class FileProtocolHandler(IFileSystem fileSystem, IConnectionNumbe
             uploadFailure = failure;
         }
 
+        bool uploadSucceeded = uploaded?.ExitCode == CurlExitCode.Ok;
+        IOException? flushFailure = uploadSucceeded ? await FlushAsync(destination).ConfigureAwait(false) : null;
         IOException? closeFailure = await CloseAsync(destination).ConfigureAwait(false);
 
         if (uploadFailure is not null)
@@ -1036,9 +1038,47 @@ public sealed class FileProtocolHandler(IFileSystem fileSystem, IConnectionNumbe
             throw uploadFailure;
         }
 
-        return closeFailure is not null && uploaded!.ExitCode == CurlExitCode.Ok
+        return ResultAfterClose(uploaded!, flushFailure, closeFailure);
+    }
+
+    /// <summary>
+    /// Judges a finished upload by how its destination flushed and closed. Curl writes each chunk at
+    /// once, so bytes a buffered destination could not take are a failed write (exit 55, nothing
+    /// sent), not a failed close (STD-504, BL-6914); only a failed close is exit 23.
+    /// </summary>
+    /// <param name="uploaded">The outcome of moving the bytes.</param>
+    /// <param name="flushFailure">The failure of the flush, or <see langword="null" />.</param>
+    /// <param name="closeFailure">The failure of the close, or <see langword="null" />.</param>
+    /// <returns>The outcome of the upload.</returns>
+    private static TransferResult ResultAfterClose(TransferResult uploaded, IOException? flushFailure, IOException? closeFailure)
+    {
+        if (flushFailure is not null)
+        {
+            return new TransferResult(CurlExitCode.SendError, 0, FileTransferMessages.DestinationWriteFailed);
+        }
+
+        return closeFailure is not null && uploaded.ExitCode == CurlExitCode.Ok
             ? new TransferResult(CurlExitCode.WriteError, uploaded.BytesTransferred, FileTransferMessages.UploadCloseFailed)
-            : uploaded!;
+            : uploaded;
+    }
+
+    /// <summary>
+    /// Flushes the destination, which is where a buffered destination takes the bytes it could not write,
+    /// and reports the failure instead of throwing it.
+    /// </summary>
+    /// <param name="destination">The destination to flush.</param>
+    /// <returns>The failure of the flush, or <see langword="null" /> when it succeeded.</returns>
+    private static async ValueTask<IOException?> FlushAsync(Stream destination)
+    {
+        try
+        {
+            await destination.FlushAsync().ConfigureAwait(false);
+            return null;
+        }
+        catch (IOException failure)
+        {
+            return failure;
+        }
     }
 
     /// <summary>

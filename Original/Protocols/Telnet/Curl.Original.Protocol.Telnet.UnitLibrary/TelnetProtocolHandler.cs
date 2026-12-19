@@ -253,7 +253,7 @@ public sealed class TelnetProtocolHandler(IConnector connector) : IProtocolHandl
         {
             TransferResult ended = await ReceiveUntilClosedAsync(connection, context, receiver, outbox, upload, startedAt)
                 .ConfigureAwait(false);
-            return WithCurlsSizes(ended, upload?.BytesTaken ?? 0, receiver.BytesReceived, onWindows);
+            return WithCurlsSizes(ended, upload?.BytesTaken ?? 0, receiver.BytesReceived, onWindows, outbox.ReplyBytesSent);
         }
         finally
         {
@@ -268,10 +268,11 @@ public sealed class TelnetProtocolHandler(IConnector connector) : IProtocolHandl
     /// <c>%{size_download}</c> is the raw bytes received (command sequences included) plus the
     /// bytes written, and <c>%{size_upload}</c> is the upload bytes read; on Windows
     /// <c>%{size_upload}</c> is 0 whatever was sent and <c>%{size_download}</c> the bytes
-    /// written. <c>%{size_request}</c> is the upload bytes sent on both (STD-464, STD-465).
+    /// written. <c>%{size_request}</c> is the upload bytes sent plus the option-negotiation replies
+    /// sent, on both (STD-464, STD-465, STD-506).
     /// Any other result is left as it is.
     /// </summary>
-    internal static TransferResult WithCurlsSizes(TransferResult ended, long uploadBytes, long bytesReceived, bool onWindows)
+    internal static TransferResult WithCurlsSizes(TransferResult ended, long uploadBytes, long bytesReceived, bool onWindows, long replyBytes = 0)
     {
         if (ended.ExitCode is not (CurlExitCode.Ok or CurlExitCode.OperationTimedOut))
         {
@@ -285,7 +286,7 @@ public sealed class TelnetProtocolHandler(IConnector connector) : IProtocolHandl
                 DownloadSize = DownloadSizeCurlReports(ended.BytesTransferred, bytesReceived, onWindows),
                 UploadSize = UploadSizeCurlReports(uploadBytes, onWindows),
                 UploadSizeIsFinal = true,
-                RequestSize = uploadBytes,
+                RequestSize = uploadBytes + replyBytes,
             },
         };
     }
@@ -476,11 +477,12 @@ public sealed class TelnetProtocolHandler(IConnector connector) : IProtocolHandl
     /// curl tool's read callback is the one that notices <c>-m</c> and aborts, so curl 8.24.0 logs
     /// <c>operation aborted by callback</c> then <c>Time-out</c> at <c>-v</c>, and the tool clears the
     /// error buffer, so the error line says <c>Timeout was reached</c>
-    /// (measured, BL-6848). With no upload, or a sized one fully read, the loop's own <c>Time-out</c> stands.
+    /// (measured, BL-6848). With no upload, or a declared-size one that was empty, the loop's own
+    /// <c>Time-out</c> stands; a non-empty <c>-T</c> file aborts by callback too (STD-505, BL-6914).
     /// </summary>
     private static TransferResult TimedOutResult(TelnetOutbox outbox, long bytesWritten, TelnetUploadReader? upload)
     {
-        if (upload is null || upload.IsSizeKnownAndFullyRead)
+        if (upload is null || upload.IsDeclaredEmpty)
         {
             return new TransferResult(CurlExitCode.OperationTimedOut, bytesWritten, TimedOutMessage);
         }
@@ -760,10 +762,11 @@ public sealed class TelnetProtocolHandler(IConnector connector) : IProtocolHandl
 
         /// <summary>
         /// Gets a value indicating whether the upload has a declared size (a <c>-T</c> file has one, standard input
-        /// never does, even redirected from a file) and has been read to its end: the tool's read callback then
-        /// answers 0 before it ever looks at <c>-m</c>.
+        /// never does, even redirected from a file), was read to its end and held no byte: the tool's read callback
+        /// then answers 0 before it ever looks at <c>-m</c>. A non-empty <c>-T</c> file does not (curl 8.24.0,
+        /// STD-505).
         /// </summary>
-        public bool IsSizeKnownAndFullyRead => Finished && sizeIsDeclared;
+        public bool IsDeclaredEmpty => Finished && sizeIsDeclared && BytesTaken == 0;
 
         /// <summary>Gets the failure that ends the session, a read the callback aborted, or <see langword="null" /> when none did.</summary>
         public RequestBodyReadFailedException? ReadFailure { get; private set; }

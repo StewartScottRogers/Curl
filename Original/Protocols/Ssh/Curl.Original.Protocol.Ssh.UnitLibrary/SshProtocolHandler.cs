@@ -171,6 +171,8 @@ public sealed class SshProtocolHandler : IProtocolHandler
             DiagnosticLog = context.DiagnosticLog,
             PoolScheme = context.Url.Scheme,
         };
+        // curl 8.24.0 names the --key file as the connection is set up, before it connects (STD-511, BL-6914).
+        context.Events.ReportInfo(SshInfoLines.PrivateKeyFile(context.Ssh?.PrivateKeyPath ?? string.Empty));
         string loginKey = SshKeptSession.LoginKeyOf(context);
         ConnectResult connect = await ConnectServingAsync(connectTarget, loginKey, context.CancellationToken).ConfigureAwait(false);
         target.Clock.Connect = connect.Timings;
@@ -333,7 +335,7 @@ public sealed class SshProtocolHandler : IProtocolHandler
         }
     }
 
-    // libssh2.c ssh_connect's lines: the backend, the user, and, through an HTTPS proxy
+    // libssh2.c ssh_connect's lines: the backend (curl 8.24.0 prints no user line) and, through an HTTPS proxy
     // only, that libssh2 sends through the proxy's TLS tunnel (BL-1124).
     private void ReportSessionStart(ITransferContext context)
     {
@@ -343,7 +345,6 @@ public sealed class SshProtocolHandler : IProtocolHandler
             events.ReportInfo(SshInfoLines.CryptographyBackend(backend));
         }
 
-        events.ReportInfo(SshInfoLines.User(context.Credentials?.UserName ?? string.Empty));
         if (context.Proxy?.Kind == ProxyKind.Https)
         {
             events.ReportInfo(SshInfoLines.UsingHttpsProxy);

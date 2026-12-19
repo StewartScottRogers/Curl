@@ -38,7 +38,7 @@ public sealed class EngineCompositionPlatformLibraryTests
 
         Diagnostics.Assert("is the OpenSSL reference", true, ReferenceEquals(SshAlgorithmPreferences.OpenSslReference, preferences));
         Assert.AreSame(SshAlgorithmPreferences.OpenSslReference, preferences);
-        Assert.AreEqual("OpenSSL", preferences.CryptographyBackend);
+        Assert.AreEqual("openssl compatible", preferences.CryptographyBackend);
     }
 
     [TestMethod]
