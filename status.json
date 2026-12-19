@@ -1,0 +1,54 @@
+{
+  "schema": 1,
+  "shift": "session-20261218",
+  "branch": "work/dark-factory",
+  "state": "running",
+  "publishedAt": "2026-12-19T10:18:08Z",
+  "autoLanes": null,
+  "lanes": [
+    {
+      "lane": 1,
+      "task": "BL-6912",
+      "title": "Fix fitness findings: HTTP/3 error text, QUIC connect failure",
+      "model": "sonnet",
+      "modelWhy": "interactive session subagent",
+      "phase": "run",
+      "step": "implement",
+      "taskStartedAt": "2026-12-19T10:18:08Z",
+      "heartbeatAt": "2026-12-19T10:18:08Z"
+    },
+    {
+      "lane": 2,
+      "task": "BL-6907",
+      "title": "Fix fitness findings: HTTP/1.1 and proxy -v lines differ from curl",
+      "model": "sonnet",
+      "modelWhy": "interactive session subagent",
+      "phase": "run",
+      "step": "implement",
+      "taskStartedAt": "2026-12-19T10:18:08Z",
+      "heartbeatAt": "2026-12-19T10:18:08Z"
+    },
+    {
+      "lane": 4,
+      "task": "BL-6915",
+      "title": "Fix fitness findings: FTP -v closing lines, FTPS data connect timeout",
+      "model": "sonnet",
+      "modelWhy": "interactive session subagent",
+      "phase": "run",
+      "step": "implement",
+      "taskStartedAt": "2026-12-19T10:18:08Z",
+      "heartbeatAt": "2026-12-19T10:18:08Z"
+    },
+    {
+      "lane": 8,
+      "task": "BL-6879",
+      "title": "Close GF-0158: SSLKEYLOGFILE set, reference curl aborts the TLS connection (investigating)",
+      "model": "sonnet",
+      "modelWhy": "interactive session subagent",
+      "phase": "run",
+      "step": "investigate",
+      "taskStartedAt": "2026-12-19T10:18:08Z",
+      "heartbeatAt": "2026-12-19T10:18:08Z"
+    }
+  ]
+}
