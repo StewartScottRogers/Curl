@@ -6,8 +6,9 @@ namespace Curl.Extension.ResumableUpload.Transfer;
 
 /// <summary>
 /// Uploads an http or https transfer's <c>-T</c> body resumably in place of curl's handler: by tus 1.0 when the server's
-/// <c>OPTIONS</c> response offers version 1.0.0 with the "creation" extension, otherwise by the IETF resumable upload
-/// draft, resuming from the server's offset after a broken connection. Any other transfer goes to curl's handler unchanged.
+/// <c>OPTIONS</c> response offers version 1.0.0 with the "creation" extension, otherwise, when it states an <c>Upload-Limit</c>,
+/// by the IETF resumable upload draft, resuming from the server's offset after a broken connection. A server offering neither
+/// gets the plain <c>-T</c> upload of curl's handler (EXT-215). Any other transfer goes to curl's handler unchanged.
 /// </summary>
 /// <remarks>
 /// Both protocols announce the upload's length on creation and a resumption sends again from the server's offset, so a
@@ -84,8 +85,14 @@ public sealed class ResumableUploadTransferHook : ITransferHook
             return await ResumableUploadOutcome.HandToRedirectFollowerAsync(context, options);
         }
 
+        // The draft's creation has no body, so a server that knows no resumable upload would take it as a plain
+        // request and empty the existing resource (EXT-215, ADR-1658): upload as curl's handler does instead.
+        if (ProtocolOffered(context, options) is not { } protocol)
+        {
+            return await next(context);
+        }
+
         await using var body = await RereadableUpload.OpenAsync(context.Upload!, memoryLimit, createSpoolFile, context.CancellationToken);
-        IResumableUploadProtocol protocol = OffersTus(options) ? TusUploadProtocol.Instance : new IetfUploadProtocol(context.Http?.CustomMethod ?? "PUT");
         var response = await new ResumableUploadFlow(protocol, session, MaxResumptions).UploadAsync(target, body);
         return response.Redirect is null
             ? await ResumableUploadOutcome.WriteAsync(context, response, body.Length)
@@ -106,6 +113,14 @@ public sealed class ResumableUploadTransferHook : ITransferHook
 
     private static Uri TargetOf(CurlUrl url) =>
         new($"{url.Scheme.ToLowerInvariant()}://{url.Host}:{url.Port}{url.RequestPath}{(url.Query is null ? string.Empty : "?" + url.Query)}");
+
+    private static IResumableUploadProtocol? ProtocolOffered(ITransferContext context, ResumableUploadExchange options) =>
+        OffersTus(options) ? TusUploadProtocol.Instance
+        : OffersIetfDraft(options) ? new IetfUploadProtocol(context.Http?.CustomMethod ?? "PUT")
+        : null;
+
+    private static bool OffersIetfDraft(ResumableUploadExchange options) =>
+        options.IsSuccess && IetfUploadLimitField.TryParse(options.FindHeader(IetfUploadLimitField.Name), out _);
 
     private static bool OffersTus(ResumableUploadExchange options) =>
         options.IsSuccess

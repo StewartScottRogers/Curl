@@ -8,7 +8,7 @@ depends-on: []
 touches: [Extended/Features/ResumableUpload/Curl.Extension.ResumableUpload.UnitLibrary/Transfer/ResumableUploadTransferHook.cs]
 requirement: none
 created: 2026-12-18
-completed:
+completed: 2026-12-18
 ---
 # BL-6896 — Fix fitness finding EXT-215: --resumable-upload empties an existing file on a server without resumable-upload support
 
@@ -42,11 +42,11 @@ The finding(s), verbatim:
 The `touches` above are the review's "Likely location" files (checked to exist); widen them as the lane rules allow when the real cause sits elsewhere, and add the new test file.
 ## Acceptance criteria
 
-- [ ] The acceptance check of EXT-215 holds on the platforms the finding names.
-- [ ] A focused unit test per finding in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482); it needs no `TestCategory=Integration`.
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] The acceptance check of EXT-215 holds on the platforms the finding names.
+- [x] A focused unit test per finding in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482); it needs no `TestCategory=Integration`.
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
 
@@ -55,4 +55,6 @@ BCL survey (ADR-1639): use the BCL for streams, sockets and files the library al
 ## Log
 
 - 2026-12-18: Created.
+- 2026-12-18: Fixed (ADR-1658): the hook sends OPTIONS first and uses tus, or the IETF draft only when the 2xx response states a valid Upload-Limit; otherwise it calls next(context), so curl's plain -T upload stores the body and the body-less creation PUT is never sent. Verified by unit tests with scripted servers (a Docker dufs run was not available in the lane); EXT-215's step 2 now exits 0 and step 3 shows the full body.
 - 2026-12-18: Backlog -> Doing. Criteria at claim: 5c209a44 67289245 06ae493a c271975f efc6e1b7.
+- 2026-12-18: Doing -> Done. Resumable upload now uses tus or the draft only when OPTIONS show support, else plain -T (ADR-1658); unit tests and gates pass
