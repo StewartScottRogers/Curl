@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Core/Curl.Core.UnitLibrary/Multipart/MultipartFormBodyBuilder.cs]
 requirement: none
 created: 2026-12-18
-completed:
+completed: 2026-12-18
 ---
 # BL-6917 — Fix CI failure job Quality gates (windows-latest) step Measure coverage, complexity and CRAP: MultipartFormBodyBuilder.OpenFailure complexity 14
 
@@ -22,9 +22,9 @@ CI run 50422462203 on work/dark-factory failed at "Measure coverage, complexity 
 
 ## Acceptance criteria
 
-- [ ] `OpenFailure` and every member it is split into are within the gates (complexity at most 10, CRAP at most 30, 100% line and branch coverage).
-- [ ] Behaviour is unchanged and all Curl.Core.UnitTests fast tests are green.
-- [ ] `Measure-CodeQuality.ps1 -Library Curl.Core.UnitLibrary` reports 0 failing members.
+- [x] `OpenFailure` and every member it is split into are within the gates (complexity at most 10, CRAP at most 30, 100% line and branch coverage).
+- [x] Behaviour is unchanged and all Curl.Core.UnitTests fast tests are green.
+- [x] `Measure-CodeQuality.ps1 -Library Curl.Core.UnitLibrary` reports 0 failing members.
 
 ## Notes
 
@@ -32,3 +32,4 @@ CI run 50422462203 on work/dark-factory failed at "Measure coverage, complexity 
 
 - 2026-12-18: Created.
 - 2026-12-18: Backlog -> Doing. Criteria at claim: 25472b09 20521802 3cf3cecb.
+- 2026-12-18: Doing -> Done. OpenFailure split into IsReadError, ReadErrorFailure and AddPartHead; Measure-CodeQuality -Library Curl.Core.UnitLibrary: 0 failing members; Core 2202 and Cli multipart 305 tests green
