@@ -78,7 +78,7 @@ The `touches` above are the review's "Likely location" files (checked to exist);
 
 ## Notes
 
-Measured with curlimages/curl:8.24.0 in Docker against loopback mocks (2026-12-19) and fixed together (ADR-1666):
+Measured with curlimages/curl:8.24.0 in Docker against loopback mocks (2026-12-19) and fixed together (ADR-1667):
 - STD-504: flush the destination after a successful upload; a flush failure is exit 55 with size_upload 0 (`FileProtocolHandler.ResultAfterClose`); only a failed dispose stays exit 23. Test `FileUploadBufferedWriteFailureTests`.
 - STD-505: telnet -m with a non-empty -T file: `operation aborted by callback` then `Timeout was reached` (confirmed: mock sending hello, tel.txt 10 bytes); empty declared upload or none keeps `Time-out`. `TelnetUploadReader.IsDeclaredEmpty`.
 - STD-506: mock with IAC DO 24, WILL 1, DO 1f and a 10 byte upload: curl 8.24.0 prints `[0 30 10 40]` and sent WONT 24, DO 1, WILL 1f, SB NAWS (9 bytes), WILL/DO BINARY and SGA = 30 reply bytes. `TelnetOutbox.ReplyBytesSent` is added to RequestSize.
@@ -90,4 +90,4 @@ Measured with curlimages/curl:8.24.0 in Docker against loopback mocks (2026-12-1
 - 2026-12-18: Created.
 - 2026-12-19: Backlog -> Doing. Criteria at claim: 552de14a 4ec3b752 2aedefa4 4f57db1d be179a8f 06ae493a c271975f efc6e1b7.
 - 2026-12-19: Done (BL-6914).
-- 2026-12-19: Doing -> Done. STD-504, 505, 506 and 511 fixed and measured against curl 8.24.0 (ADR-1666)
+- 2026-12-19: Doing -> Done. STD-504, 505, 506 and 511 fixed and measured against curl 8.24.0 (ADR-1667)

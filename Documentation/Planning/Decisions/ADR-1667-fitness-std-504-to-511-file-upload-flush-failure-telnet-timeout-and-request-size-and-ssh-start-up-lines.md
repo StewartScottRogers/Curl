@@ -1,4 +1,4 @@
-# ADR-1666: File upload flush failure, TELNET timeout text and request size, and SSH start-up lines as curl 8.24.0
+# ADR-1667: File upload flush failure, TELNET timeout text and request size, and SSH start-up lines as curl 8.24.0
 
 - Status: Accepted
 - Date: 2026-12-19
