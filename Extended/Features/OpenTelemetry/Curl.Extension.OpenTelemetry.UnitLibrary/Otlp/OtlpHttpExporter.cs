@@ -10,7 +10,7 @@ namespace Curl.Extension.OpenTelemetry.Otlp;
 /// traces endpoint, used as given, over a connection curl's <see cref="IConnector" /> opens, with TLS for <c>https</c>
 /// that verifies the collector's certificate even when the transfer was given <c>-k</c> (EXT-191), and through the
 /// proxy curl's options choose for the collector's own URL unless the no-proxy list exempts it (EXT-202, ADR-1621,
-/// EXT-220, ADR-1661).
+/// EXT-220, ADR-1662).
 /// A 2xx status is success ("Full Success"); any other answer, or none, is a failure, reported and never retried.
 /// The rest of the answer is read before the connection is closed, and nothing in it changes the outcome (BL-6740).
 /// </summary>
@@ -24,7 +24,7 @@ internal sealed class OtlpHttpExporter(IConnector connector)
 
     /// <summary>
     /// Gets what chooses the proxy for the collector's own URL (<see cref="TransferHookServices.EndpointProxySelectorFor" />:
-    /// <c>-x</c>, else the proxy variable of the endpoint's scheme, ADR-1661), which the export goes through unless
+    /// <c>-x</c>, else the proxy variable of the endpoint's scheme, ADR-1662), which the export goes through unless
     /// <see cref="NoProxy" /> exempts the collector's host; by default none, to connect directly.
     /// </summary>
     internal EndpointProxySelector SelectProxy { get; init; } = EndpointProxySelection.Always(null);
@@ -48,7 +48,7 @@ internal sealed class OtlpHttpExporter(IConnector connector)
         }
 
         // The collector's trust never follows the transfer's -k, as curl keeps --doh-insecure and --proxy-insecure apart
-        // from it (EXT-191, ADR-1601); the export goes through the proxy chosen for its own URL (EXT-202, EXT-220, ADR-1621, ADR-1661).
+        // from it (EXT-191, ADR-1601); the export goes through the proxy chosen for its own URL (EXT-202, EXT-220, ADR-1621, ADR-1662).
         if (!SelectProxy(uri, out var proxy, out var unusableProxy))
         {
             return $"could not choose a proxy for {uri.IdnHost}: {unusableProxy.ErrorMessage}";

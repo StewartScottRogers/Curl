@@ -23,7 +23,7 @@ public sealed record EngineExtensionTransfer(EasyOptions Options, IConnector Con
 
     /// <summary>
     /// Chooses the proxy for a hook's own request to <paramref name="endpoint" /> as the engine chooses one for a URL the
-    /// handle fetches (<see cref="TransferProxySelection" />, EXT-220, ADR-1661): <see cref="EasyOptions.Proxy" /> when set,
+    /// handle fetches (<see cref="TransferProxySelection" />, EXT-220, ADR-1662): <see cref="EasyOptions.Proxy" /> when set,
     /// else the proxy variable of the endpoint's own scheme, with the handle's no-proxy list and proxy credential.
     /// </summary>
     /// <param name="endpoint">The endpoint, an absolute <c>http</c> or <c>https</c> URL.</param>

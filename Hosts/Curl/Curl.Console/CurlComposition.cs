@@ -811,7 +811,7 @@ internal static class CurlComposition
     /// <param name="standardInput">The run's standard input, lent to the hooks as <see cref="TransferHookServices.StandardInput" /> (ADR-1633); an empty stream when <see langword="null" />.</param>
     /// <param name="standardError">The run's standard error, lent to the hooks as <see cref="TransferHookServices.StandardError" /> (ADR-1635); <see cref="TextWriter.Null" /> when <see langword="null" />.</param>
     /// <returns><see cref="TransferHooks.Around" /> of the activated hooks, or <see langword="null" /> when the group activated none, so the engine runs no hook.</returns>
-    /// <param name="proxySelector">Reads the proxy environment variables for the hooks' own requests (<see cref="EndpointProxySelectorOf" />, ADR-1661); <see langword="null" /> lends the hooks none, so they go through the transfer's proxy.</param>
+    /// <param name="proxySelector">Reads the proxy environment variables for the hooks' own requests (<see cref="EndpointProxySelectorOf" />, ADR-1662); <see langword="null" /> lends the hooks none, so they go through the transfer's proxy.</param>
     internal static Func<IProtocolHandler, IProtocolHandler>? ExtensionTransferHooksOf(CommandLineOptions options, IEnumerable<Func<ExtensionOptionValues, ITransferHook?>> activators, IConnector connector, IConnectionListener listener, Stream? standardInput = null, TextWriter? standardError = null, ProxySelector? proxySelector = null)
     {
         try
@@ -832,7 +832,7 @@ internal static class CurlComposition
     }
 
     /// <summary>
-    /// Gives what chooses the proxy for an extension hook's own request by that request's URL (EXT-220, ADR-1661), as the
+    /// Gives what chooses the proxy for an extension hook's own request by that request's URL (EXT-220, ADR-1662), as the
     /// runner chooses one for each URL and redirect hop it fetches (<see cref="TransferProxySelection" />): the group's
     /// <c>-x</c> or SOCKS option, <c>--preproxy</c>, <c>--noproxy</c> and <c>-U</c>, else the proxy variable of the
     /// endpoint's own scheme, so an <c>https</c> token endpoint reads <c>HTTPS_PROXY</c> and an <c>http</c> collector
@@ -860,7 +860,7 @@ internal static class CurlComposition
     /// <param name="standardError">The run's standard error, lent to the hooks as <see cref="TransferHookServices.StandardError" /> (ADR-1635); <see cref="TextWriter.Null" /> when <see langword="null" />.</param>
     /// <returns>The hooks around a handler, or <see langword="null" /> when the group activated none.</returns>
     /// <exception cref="ExtensionOptionConflictException">Two of the group's extension options each serve a curl scheme.</exception>
-    /// <param name="proxySelector">Reads the proxy environment variables for the hooks' own requests (<see cref="EndpointProxySelectorOf" />, ADR-1661); <see langword="null" /> lends the hooks none, so they go through the transfer's proxy.</param>
+    /// <param name="proxySelector">Reads the proxy environment variables for the hooks' own requests (<see cref="EndpointProxySelectorOf" />, ADR-1662); <see langword="null" /> lends the hooks none, so they go through the transfer's proxy.</param>
     internal static Func<IProtocolHandler, IProtocolHandler>? ExtensionHandlerHooksOf(CommandLineOptions options, IConnector connector, IConnectionListener listener, Stream? standardInput = null, TextWriter? standardError = null, ProxySelector? proxySelector = null) =>
         HandlerHooksOver(ExtensionTransferHooksOf(options, ExtensionTransferHookCatalogue.Entries, connector, listener, standardInput, standardError, proxySelector), ExtensionSchemeHooksOf(options, ExtensionSchemeHookCatalogue.Entries, new TransferHookServices(connector, listener)));
 
@@ -878,7 +878,7 @@ internal static class CurlComposition
     /// <param name="standardError">The run's standard error, lent to the hooks as <see cref="TransferHookServices.StandardError" /> (ADR-1635); <see cref="TextWriter.Null" /> when <see langword="null" />.</param>
     /// <returns>The hooks around a handler, or <see langword="null" /> when the group activated none.</returns>
     /// <exception cref="ExtensionOptionConflictException">Two of the group's extension options each serve a curl scheme.</exception>
-    /// <param name="proxySelector">Reads the proxy environment variables for the hooks' own requests (<see cref="EndpointProxySelectorOf" />, ADR-1661); <see langword="null" /> lends the hooks none, so they go through the transfer's proxy.</param>
+    /// <param name="proxySelector">Reads the proxy environment variables for the hooks' own requests (<see cref="EndpointProxySelectorOf" />, ADR-1662); <see langword="null" /> lends the hooks none, so they go through the transfer's proxy.</param>
     internal static Func<IProtocolHandler, IProtocolHandler>? ExtensionHandlerHooksOf(CommandLineOptions options, IEnumerable<Func<ExtensionOptionValues, ITransferHook?>> transferActivators, IEnumerable<Func<ExtensionOptionValues, ISchemeHook?>> schemeActivators, IConnector connector, IConnectionListener listener, Stream? standardInput = null, TextWriter? standardError = null, ProxySelector? proxySelector = null) =>
         HandlerHooksOver(ExtensionTransferHooksOf(options, transferActivators, connector, listener, standardInput, standardError, proxySelector), ExtensionSchemeHooksOf(options, schemeActivators, new TransferHookServices(connector, listener)));
 

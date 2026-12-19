@@ -25,7 +25,7 @@ namespace Curl.Extension.OAuth2.Options;
 /// <c>az</c>, <c>abfs</c>, <c>abfss</c> and <c>gs</c> read their bearer token from <c>--oauth2-bearer</c> rather than a header, so the
 /// token is given to them there (and <c>--dpop</c> with them fails with <see cref="CurlExitCode.FailedInit"/>); <c>s3</c> and <c>oci</c>
 /// send no bearer token, so the flow fails with <see cref="CurlExitCode.FailedInit"/> before any endpoint is asked. The
-/// endpoints are asked through the proxy curl's options choose for each endpoint's own URL (ADR-1621, ADR-1661); with a client
+/// endpoints are asked through the proxy curl's options choose for each endpoint's own URL (ADR-1621, ADR-1662); with a client
 /// secret, a plain-<c>http</c> endpoint that would go through a proxy route that leaves the machine fails with
 /// <see cref="CurlExitCode.FailedInit"/> before it is asked (ADR-1660).
 /// </remarks>

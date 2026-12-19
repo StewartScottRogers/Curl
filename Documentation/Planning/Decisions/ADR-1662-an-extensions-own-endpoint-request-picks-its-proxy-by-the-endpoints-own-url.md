@@ -1,4 +1,4 @@
-# ADR-1661: An extension's own endpoint request picks its proxy by the endpoint's own URL
+# ADR-1662: An extension's own endpoint request picks its proxy by the endpoint's own URL
 
 - Status: Accepted
 - Date: 2026-12-18

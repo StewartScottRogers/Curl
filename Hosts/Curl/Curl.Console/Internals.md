@@ -363,7 +363,7 @@ from `-x` or a `--socks` option, `--noproxy` and the variables; `-U` replaces it
 it goes into `HttpRequestOptions.ForwardProxy` with `-p` as `ProxyTunnel`. The extension transfer hooks' own
 requests (OAuth 2.0 token endpoint, OTLP collector) get their proxy the same way, by the endpoint's own URL:
 `CurlComposition.EndpointProxySelectorOf` lends them that choice as `TransferHookServices.EndpointProxySelector`,
-over the run's `ProxySelector` (EXT-220, ADR-1661). A CONNECT tunnel
+over the run's `ProxySelector` (EXT-220, ADR-1662). A CONNECT tunnel
 authenticates with the scheme `--proxy-basic`, `--proxy-digest`, `--proxy-ntlm`, `--proxy-negotiate` and `--proxy-anyauth` pick,
 through the same `RankedHttpAuthenticator` the origin uses (`CreateProxyTunnelOptions`, ADR-0186), its contexts from ADR-0142's router through `Curl.Engine`'s `LateBoundSecurityContextFactory` bound once the connectors exist (ADR-0270),
 and a forward proxy's `407` is answered with the same pick, which `CreateProtocolHandlers` hands

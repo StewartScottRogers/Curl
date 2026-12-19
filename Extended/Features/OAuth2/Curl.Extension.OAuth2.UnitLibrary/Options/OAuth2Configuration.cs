@@ -124,7 +124,7 @@ internal sealed record OAuth2Configuration(OAuth2FlowKind Flow, OAuth2FlowReques
     /// Gives why the flow must not run through the proxies <paramref name="selectProxy" /> chooses, or <see langword="null" />
     /// when it may: with a client secret, a plain-<c>http</c> token or device endpoint the <paramref name="noProxy" /> list
     /// does not exempt would be sent in cleartext along a proxy route that leaves the machine (ADR-1621): the proxy chosen for
-    /// that endpoint's own URL (ADR-1661), or the <c>--preproxy</c> the connector dials first on the way to it, that is not
+    /// that endpoint's own URL (ADR-1662), or the <c>--preproxy</c> the connector dials first on the way to it, that is not
     /// at a loopback address, or that a <c>--resolve</c> entry pins to an address that is not loopback (EXT-216, ADR-1660).
     /// An <c>https</c> endpoint is tunnelled through any proxy and stays allowed, and an endpoint whose proxy text cannot be
     /// used is left to fail when it is asked, before any connection.

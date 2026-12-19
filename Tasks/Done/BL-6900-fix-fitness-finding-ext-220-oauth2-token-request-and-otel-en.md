@@ -53,7 +53,7 @@ BCL survey (ADR-1639): use the BCL for streams, sockets and files the library al
 
 Root cause: `OAuth2TransferHook` and `OpenTelemetryTransferHook` handed their clients `ITransferContext.Proxy`, the proxy
 selected for the main URL, so a scheme variable (`HTTPS_PROXY`, `http_proxy`) applied by the main URL's scheme, not the
-endpoint's; ADR-1660's refusal checked the same wrong proxy. Fix (ADR-1661, amends ADR-1621):
+endpoint's; ADR-1660's refusal checked the same wrong proxy. Fix (ADR-1662, amends ADR-1621):
 - `Curl.Extension.Abstractions`: `Connection/EndpointProxySelector` (delegate + `EndpointProxySelection.Always`),
   `TransferHookServices.EndpointProxySelector` (copied by `ForHandler`) and `EndpointProxySelectorFor(context)`, falling back
   to the transfer's proxy where a host gives none.
@@ -64,7 +64,7 @@ endpoint's; ADR-1660's refusal checked the same wrong proxy. Fix (ADR-1661, amen
 - `OAuth2HttpClient.SelectProxy` / `OtlpHttpExporter.SelectProxy` replace `Proxy`; an unusable proxy text fails the request
   before any connection. `OAuth2Configuration.ProxiedPlainHttpSecretRefusal` asks the selector per plain-http endpoint.
 - `touches` widened (lane rules): the two hooks' collaborators above, `Curl.Engine`, `Curl.Api`, `Curl.Console` composition,
-  docs (ADR-1661, README row, OAuth2 CLAUDE.md, Console Internals.md).
+  docs (ADR-1662, README row, OAuth2 CLAUDE.md, Console Internals.md).
 
 Acceptance check, measured 2026-12-18 on Windows with the built `curl.dll` and a PowerShell logging proxy on 127.0.0.1:27412:
 repro 1 (`HTTPS_PROXY` only, http main URL, `--oauth2-client-credentials https://127.0.0.1:27411/token`) -> proxy logged
@@ -84,4 +84,4 @@ Curl.Extension.OpenTelemetry.UnitLibrary, Curl.Engine.UnitLibrary, Curl.Api and 
 
 - 2026-12-18: Created.
 - 2026-12-18: Backlog -> Doing. Criteria at claim: fd0594e4 67289245 06ae493a c271975f efc6e1b7.
-- 2026-12-18: Doing -> Done. OAuth2 token/device requests and the OTLP export pick their proxy by their own URL (HTTPS_PROXY for https, http_proxy for http, -x still wins, NO_PROXY per host); ADR-1660's refusal sees that proxy (ADR-1661)
+- 2026-12-18: Doing -> Done. OAuth2 token/device requests and the OTLP export pick their proxy by their own URL (HTTPS_PROXY for https, http_proxy for http, -x still wins, NO_PROXY per host); ADR-1660's refusal sees that proxy (ADR-1662)

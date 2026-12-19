@@ -4,7 +4,7 @@ namespace Curl.Extension.Abstractions.Connection;
 
 /// <summary>
 /// Chooses the proxy an extension's own request to <paramref name="endpoint" /> goes through, as curl chooses one for a URL
-/// it fetches (ADR-1661): <c>-x</c> or a SOCKS option when given, else the proxy variable of the endpoint's own scheme
+/// it fetches (ADR-1662): <c>-x</c> or a SOCKS option when given, else the proxy variable of the endpoint's own scheme
 /// (<c>http_proxy</c> for <c>http</c>, <c>https_proxy</c> or <c>HTTPS_PROXY</c> for <c>https</c>), then <c>ALL_PROXY</c>;
 /// none for a host <c>--noproxy</c> or <c>NO_PROXY</c> exempts. The host fills it (<see cref="Transfer.TransferHookServices.EndpointProxySelector" />),
 /// so no extension reads an environment variable itself (ADR-1297).

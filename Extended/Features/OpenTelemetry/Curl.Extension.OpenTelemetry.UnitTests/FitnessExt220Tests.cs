@@ -6,7 +6,7 @@ using Curl.Extension.OpenTelemetry.Otlp;
 namespace Curl.Extension.OpenTelemetry.UnitTests;
 
 /// <summary>
-/// EXT-220 (ADR-1661): the <c>--otel-endpoint</c> export goes through the proxy the host chooses for the collector's own
+/// EXT-220 (ADR-1662): the <c>--otel-endpoint</c> export goes through the proxy the host chooses for the collector's own
 /// URL (<see cref="TransferHookServices.EndpointProxySelector" />: <c>http_proxy</c> for an <c>http</c> collector), not the
 /// one the transfer's URL selected, and a proxy text that cannot be used fails the export before any connection.
 /// </summary>

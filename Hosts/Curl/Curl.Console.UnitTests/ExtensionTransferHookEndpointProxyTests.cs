@@ -8,7 +8,7 @@ using Curl.Testing;
 namespace Curl.Console;
 
 /// <summary>
-/// EXT-220 (ADR-1661): the Console lends the transfer hooks a choice of proxy for their own endpoints made by each
+/// EXT-220 (ADR-1662): the Console lends the transfer hooks a choice of proxy for their own endpoints made by each
 /// endpoint's URL, so an <c>https</c> token endpoint reads <c>HTTPS_PROXY</c> and an <c>http</c> collector
 /// <c>http_proxy</c> whatever the transfer's URL is, and <c>-x</c> still wins for both.
 /// </summary>

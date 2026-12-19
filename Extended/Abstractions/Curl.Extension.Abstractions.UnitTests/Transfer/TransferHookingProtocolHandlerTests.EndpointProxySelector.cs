@@ -9,7 +9,7 @@ public sealed partial class TransferHookingProtocolHandlerTests
 
     private static readonly ProxyEndpoint EndpointProxy = new(ProxyKind.Http, "127.0.0.1", 8443, null);
 
-    // EXT-220 (ADR-1661): the host's choice of proxy for a hook's own endpoint reaches every hook, also when the services are copied.
+    // EXT-220 (ADR-1662): the host's choice of proxy for a hook's own endpoint reaches every hook, also when the services are copied.
     [TestMethod]
     public async Task ExecuteAsync_WithAHookHoldingADpopKey_LendsTheEndpointProxySelectorToTheOtherHooks()
     {

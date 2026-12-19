@@ -6,7 +6,7 @@ using Curl.Protocol.Abstractions;
 namespace Curl.Engine;
 
 /// <summary>
-/// EXT-220 (ADR-1661): <see cref="EngineExtensionTransfer.TrySelectEndpointProxy" /> chooses the proxy for a hook's own
+/// EXT-220 (ADR-1662): <see cref="EngineExtensionTransfer.TrySelectEndpointProxy" /> chooses the proxy for a hook's own
 /// endpoint by that endpoint's URL, as the engine chooses one for a URL a handle fetches: the handle's proxy when set, else
 /// the variable of the endpoint's own scheme, with the no-proxy list matched against the endpoint's host.
 /// </summary>

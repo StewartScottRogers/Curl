@@ -6,7 +6,7 @@ namespace Curl.Extension.OAuth2.Http;
 
 /// <summary>
 /// POSTs a form to a token or device authorization endpoint over a connection the <see cref="IConnector"/> opens, through
-/// the proxy curl's options choose for the endpoint's own URL unless the no-proxy list exempts it (ADR-1621, ADR-1661), with TLS
+/// the proxy curl's options choose for the endpoint's own URL unless the no-proxy list exempts it (ADR-1621, ADR-1662), with TLS
 /// for <c>https</c> that checks the server whatever <c>-k</c> says (ADR-1596), and reads the JSON response whole, whatever its status, so a 400 or 401 error response (RFC 6749
 /// §5.2) can be read (ADR-1030).
 /// </summary>
@@ -25,7 +25,7 @@ public sealed class OAuth2HttpClient(IConnector connector)
 
     /// <summary>
     /// Gets what chooses the proxy for each request by its endpoint's own URL (<c>-x</c>, else the proxy variable of the
-    /// endpoint's scheme, ADR-1661), which the request goes through unless <see cref="NoProxy" /> exempts its endpoint's
+    /// endpoint's scheme, ADR-1662), which the request goes through unless <see cref="NoProxy" /> exempts its endpoint's
     /// host; by default none, to connect directly (EXT-202, ADR-1621). A proxy it cannot use fails the request before any
     /// connection, with the selector's exit code.
     /// </summary>
@@ -88,7 +88,7 @@ public sealed class OAuth2HttpClient(IConnector connector)
 
     /// <summary>
     /// Gives the route to <paramref name="endpoint" />: through the proxy <see cref="SelectProxy" /> chooses for it unless
-    /// <see cref="NoProxy" /> exempts the endpoint's host (EXT-202, ADR-1621, EXT-220, ADR-1661), with TLS for <c>https</c>
+    /// <see cref="NoProxy" /> exempts the endpoint's host (EXT-202, ADR-1621, EXT-220, ADR-1662), with TLS for <c>https</c>
     /// that checks the server certificate and host name even under the transfer's <c>-k</c>, which names trust for the
     /// transfer's own server, not for the endpoints the client secret and the token travel to (EXT-189, ADR-1596).
     /// </summary>

@@ -48,7 +48,7 @@ public sealed class TransferHookServices(IConnector connector, IConnectionListen
 
     /// <summary>
     /// Gets what chooses the proxy for a hook's own request by that request's URL, as curl chooses one for a URL it fetches
-    /// (ADR-1661): <c>Curl.Console</c> and <c>Curl.Api</c> fill it from the transfer's proxy options and the proxy environment
+    /// (ADR-1662): <c>Curl.Console</c> and <c>Curl.Api</c> fill it from the transfer's proxy options and the proxy environment
     /// variables; <see langword="null" /> where the host has none, and then <see cref="EndpointProxySelectorFor" /> gives the
     /// transfer's own proxy for every endpoint.
     /// </summary>

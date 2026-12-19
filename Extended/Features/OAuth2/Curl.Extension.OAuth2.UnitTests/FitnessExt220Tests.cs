@@ -9,7 +9,7 @@ using Curl.Protocol.Abstractions;
 namespace Curl.Extension.OAuth2;
 
 /// <summary>
-/// Pins EXT-220 (ADR-1661): the token request goes through the proxy the host chooses for the token endpoint's own URL
+/// Pins EXT-220 (ADR-1662): the token request goes through the proxy the host chooses for the token endpoint's own URL
 /// (<see cref="TransferHookServices.EndpointProxySelector" />: <c>HTTPS_PROXY</c> for an <c>https</c> endpoint, whatever the
 /// transfer's URL selected), and ADR-1660's refusal of a client secret over plain <c>http</c> sees that same proxy.
 /// </summary>
