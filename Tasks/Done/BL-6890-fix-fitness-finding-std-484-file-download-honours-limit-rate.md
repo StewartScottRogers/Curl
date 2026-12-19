@@ -8,7 +8,7 @@ depends-on: []
 touches: [Original/Protocols/File/Curl.Original.Protocol.File.UnitLibrary/FileProtocolHandler.cs]
 requirement: none
 created: 2026-12-18
-completed:
+completed: 2026-12-18
 ---
 # BL-6890 — Fix fitness finding STD-484: file:// download honours `--limit-rate` (curl ignores it), so `-m` gives exit 28 and a partial file, with inconsistent sizes
 
@@ -52,3 +52,4 @@ Root cause was in Curl.Console, not the file handler: `CurlCommandRunner.RateLim
 
 - 2026-12-18: Created.
 - 2026-12-18: Backlog -> Doing. Criteria at claim: 690bfec8 7a2e9792 06ae493a c271975f efc6e1b7.
+- 2026-12-18: Doing -> Done. file:// downloads are no longer wrapped in the --limit-rate stream
