@@ -8,7 +8,7 @@ depends-on: []
 touches: [Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary/Http2StreamConnection.cs, Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary/Http2Session.cs]
 requirement: none
 created: 2026-12-18
-completed:
+completed: 2026-12-18
 ---
 # BL-6887 — Fix fitness finding STD-481: HTTP/2 DATA on a stream before any HEADERS: the port exits 92 with a stream error; curl exits 16 with a connection PROTOCOL_ERROR
 
@@ -36,15 +36,18 @@ The `touches` above are the review's "Likely location" files (checked to exist);
 
 ## Acceptance criteria
 
-- [ ] The finding's acceptance check holds on the platforms it names.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482); it must not need `TestCategory=Integration`.
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] The finding's acceptance check holds on the platforms it names.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482); it must not need `TestCategory=Integration`.
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+Re-measured with curl 8.24.0 (curlimages/curl:8.24.0, Record-CurlExchange -Http2Origin prior-knowledge -Http2Frames 'D! abc'): exit 16 "nghttp2 shuts down connection with error 1: PROTOCOL_ERROR", GOAWAY last stream 0 error 1 debug "DATA: stream not opened". DATA after a 103 head still resets the stream (exit 92, RST_STREAM). Fix: Http2StreamConnection tracks isAnyHeadReceived; DATA before any head calls Http2Session.ShutDownForDataOnUnopenedStreamAsync. Tests: Std481Tests (3) and the updated handler test. Measure-CodeQuality on Curl.Original.Protocol.Http.UnitLibrary: 0 failing members; fast tests 3244 passed.
 
 ## Log
 
 - 2026-12-18: Created.
 - 2026-12-18: Backlog -> Doing. Criteria at claim: 690bfec8 7a2e9792 06ae493a c271975f efc6e1b7.
+- 2026-12-18: Doing -> Done. STD-481 fixed: DATA before any HEADERS shuts the connection down, exit 16

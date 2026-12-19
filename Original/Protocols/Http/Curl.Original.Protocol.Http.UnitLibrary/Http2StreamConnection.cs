@@ -18,8 +18,8 @@ namespace Curl.Original.Protocol.Http;
 /// </summary>
 /// <remarks>
 /// Failures are the ones curl reports (measured, BL-658 Notes): a stream the peer resets,
-/// or a response with no valid <c>:status</c> or with DATA before its head, which this client
-/// resets with PROTOCOL_ERROR, is exit 92; a protocol error or an undecodable header block is
+/// or a response with no valid <c>:status</c> or with DATA after an informational head and before its final one, which this client
+/// resets with PROTOCOL_ERROR, is exit 92 (DATA before any head at all shuts the connection down, GOAWAY PROTOCOL_ERROR, exit 16, STD-481); a protocol error or an undecodable header block is
 /// exit 16 and a GOAWAY with an error before the final head exit 56 (part way through the body it is exit 18,
 /// like a closed connection, STD-315); a connection the peer closes before the final
 /// head is exit 16, and part way through the body exit 18. A response whose length does not add
@@ -80,6 +80,9 @@ internal sealed class Http2StreamConnection(Http2Session session, string scheme,
 
     /// <summary>Whether the response is being given up (<see cref="AbandonResponseAsync" />), whose body curl reports no data of.</summary>
     private bool isBodyAbandoned;
+
+    /// <summary>Whether a response head, informational or final, has been taken: DATA before one is a connection error, after an informational one a stream error (STD-481).</summary>
+    private bool isAnyHeadReceived;
 
     private bool isFinalHeadReceived;
 
@@ -985,6 +988,7 @@ internal sealed class Http2StreamConnection(Http2Session session, string scheme,
         }
 
         received.Enqueue(Http2ResponseHead.Format(session.VersionName, statusCode, fields));
+        isAnyHeadReceived = true;
         isFinalHeadReceived = statusCode >= 200;
         isErrorStatusReceived = statusCode >= 300;
         promisedBodyLength = PromisedBodyLengthOf(statusCode, fields);
@@ -1004,6 +1008,11 @@ internal sealed class Http2StreamConnection(Http2Session session, string scheme,
 
     private async ValueTask ReceiveDataAsync(Http2StreamFrame frame, CancellationToken cancellationToken)
     {
+        if (!isAnyHeadReceived)
+        {
+            throw await session.ShutDownForDataOnUnopenedStreamAsync(cancellationToken).ConfigureAwait(false);
+        }
+
         if (!isFinalHeadReceived)
         {
             throw await ResetMalformedAsync(frame, cancellationToken).ConfigureAwait(false);
@@ -1161,7 +1170,7 @@ internal sealed class Http2StreamConnection(Http2Session session, string scheme,
         string.Create(CultureInfo.InvariantCulture, $"Invalid HTTP header field was received: frame type: 1, stream: {streamId}, name: [{field.Name}], value: [{field.Value}]");
 
     /// <summary>
-    /// Resets the stream with PROTOCOL_ERROR for a malformed response - DATA before the head -
+    /// Resets the stream with PROTOCOL_ERROR for a malformed response - DATA after an informational head, before the final one -
     /// as nghttp2 does, and gives the exit 92 failure to throw: curl 8.23.0 prints the invalid-frame
     /// line (<c>error -505: Protocol error</c>, BL-6493) where 8.18.0 printed that the stream was not closed cleanly.
     /// </summary>

@@ -353,7 +353,7 @@ public sealed partial class HttpProtocolHandlerTests
     }
 
     [TestMethod]
-    public async Task ExecuteAsync_Http2DataBeforeTheHead_ResetsTheStreamAndFailsWithExit92()
+    public async Task ExecuteAsync_Http2DataBeforeTheHead_ShutsTheConnectionDownAndFailsWithExit16()
     {
         byte[] response = Http2Response(Http2FrameFactory.CreateData(1, "x"u8.ToArray(), isEndStream: true));
 
@@ -364,10 +364,10 @@ public sealed partial class HttpProtocolHandlerTests
             .ExecuteAsync(Http2Context("http://example.com/", new MemoryStream()));
 
         WriteResult(result);
-        Diagnostics.Assert("exit code", CurlExitCode.Http2Stream, result.ExitCode);
-        Assert.AreEqual(CurlExitCode.Http2Stream, result.ExitCode);
-        Diagnostics.Assert("error message", "[HTTP2] [1] received invalid frame: FRAME[DATA, len=1, eos=1, padlen=0], error -505: Protocol error", result.ErrorMessage);
-        Assert.AreEqual("[HTTP2] [1] received invalid frame: FRAME[DATA, len=1, eos=1, padlen=0], error -505: Protocol error", result.ErrorMessage);
+        Diagnostics.Assert("exit code", CurlExitCode.Http2, result.ExitCode);
+        Assert.AreEqual(CurlExitCode.Http2, result.ExitCode);
+        Diagnostics.Assert("error message", "nghttp2 shuts down connection with error 1: PROTOCOL_ERROR", result.ErrorMessage);
+        Assert.AreEqual("nghttp2 shuts down connection with error 1: PROTOCOL_ERROR", result.ErrorMessage);
     }
 
     [TestMethod]
