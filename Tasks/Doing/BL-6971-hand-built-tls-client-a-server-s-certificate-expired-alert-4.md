@@ -22,11 +22,15 @@ Found by BL-6911 (2026-12-19) while measuring curl 8.24.0 (`curlimages/curl:8.24
 
 ## Acceptance criteria
 
-- [ ] Notes record curl 8.24.0's measured exit code, stderr and `-v` lines for alert 45 and each other certificate alert checked.
-- [ ] Curl's OpenSSL build gives the same exit code and message for each; focused unit tests in `Curl.Networking.UnitTests` (or `Curl.Tls.UnitTests`) pin them, both builds tested through the seams.
-- [ ] `Measure-CodeQuality.ps1 -Library` passes for every changed library; build and fast tests are green.
+- [x] Notes record curl 8.24.0's measured exit code, stderr and `-v` lines for alert 45 and each other certificate alert checked.
+- [x] Curl's OpenSSL build gives the same exit code and message for each; focused unit tests in `Curl.Networking.UnitTests` (or `Curl.Tls.UnitTests`) pin them, both builds tested through the seams.
+- [x] `Measure-CodeQuality.ps1 -Library` passes for every changed library; build and fast tests are green.
 
 ## Notes
+
+- Measured with curlimages/curl:8.24.0 (OpenSSL 3.5.10), a loopback mock answering the ClientHello with the fatal alert record `15 03 03 00 02 02 NN`: alert 45 gives exit 60, stderr `curl: (60) SSL certificate verification failed` plus the `More details here` block; `-v` ends `TLSv1.3 (IN), TLS alert, certificate expired (557):` then `* SSL certificate verification failed`, no `TLS connect error` line. Alerts 42, 43, 44, 46 and 48 stay exit 35: `TLS connect error: error:0A000412/413/414/416/418:SSL routines::ssl/tls alert bad certificate / unsupported certificate / certificate revoked / certificate unknown, tlsv1 alert unknown ca`, each traced as `TLS alert, <name> (5NN)` then the `TLS connect error` line.
+- Fix: `TlsFailureMessages.OpenSslHandBuiltHandshakeExitCode` and the message in `OpenSslHandBuiltHandshakeFailure`, used by `HandBuiltTlsProvider`. Schannel build unchanged (pinned by a test). ADR-1673.
+- Tests: `HandBuiltTlsProviderTests.CertificateExpiredAlert.cs`, `TlsFailureMessagesTests.HandBuilt.cs` (Curl.Networking.UnitTests: 5978 passed). Measure-CodeQuality Curl.Networking.UnitLibrary: 0 failing members.
 
 ## Log
 

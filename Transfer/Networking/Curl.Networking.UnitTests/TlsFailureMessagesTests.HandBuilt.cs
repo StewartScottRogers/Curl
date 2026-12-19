@@ -1,3 +1,4 @@
+using Curl.Protocol.Abstractions;
 using Curl.Tls;
 
 namespace Curl.Networking;
@@ -99,5 +100,20 @@ public sealed partial class TlsFailureMessagesTests
         Diagnostics.Assert("message", "TLS connect error: error:0A00010B:SSL routines::wrong version number", message);
 
         Assert.AreEqual("TLS connect error: error:0A00010B:SSL routines::wrong version number", message);
+    }
+
+    // BL-6971: only a certificate_expired alert the server sent is exit 60; one the client sent, or any other alert, is exit 35.
+    [TestMethod]
+    [DataRow(TlsHandshakeFailureOrigin.AlertReceived, TlsAlertDescription.CertificateExpired, CurlExitCode.PeerFailedVerification)]
+    [DataRow(TlsHandshakeFailureOrigin.AlertSent, TlsAlertDescription.CertificateExpired, CurlExitCode.SslConnectError)]
+    [DataRow(TlsHandshakeFailureOrigin.AlertReceived, TlsAlertDescription.UnknownCa, CurlExitCode.SslConnectError)]
+    public void OpenSslHandBuiltHandshakeExitCode_IsSixtyOnlyForAServersCertificateExpiredAlert(TlsHandshakeFailureOrigin origin, TlsAlertDescription alert, CurlExitCode expected)
+    {
+        var failure = new TlsHandshakeFailure(alert, null) { Origin = origin };
+
+        var exitCode = TlsFailureMessages.OpenSslHandBuiltHandshakeExitCode(failure);
+
+        Diagnostics.Assert("exit code", expected, exitCode);
+        Assert.AreEqual(expected, exitCode);
     }
 }

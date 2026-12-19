@@ -536,6 +536,11 @@ internal static class TlsFailureMessages
     /// <returns>The message curl prints.</returns>
     public static string OpenSslHandBuiltHandshakeFailure(TlsHandshakeFailure failure)
     {
+        if (ServerSentCertificateExpired(failure))
+        {
+            return OpenSslCertificateVerificationFailed;
+        }
+
         if (OpenSslLocalFailureError(failure) is { } localError)
         {
             return $"TLS connect error: {localError}";
@@ -545,6 +550,24 @@ internal static class TlsFailureMessages
         var text = OpenSslAlertReasons.GetValueOrDefault(failure.Alert, $"reason({reason})");
         return $"TLS connect error: error:{0x0A000000 | reason:X8}:SSL routines::{text}";
     }
+
+    /// <summary>
+    /// The OpenSSL build's exit 60 message for a server's <c>certificate_expired</c> alert: curl 8.24.0 (OpenSSL 3.5.10)
+    /// reads that alert as a failed verification, where every other certificate alert is exit 35 (measured, BL-6971).
+    /// </summary>
+    internal const string OpenSslCertificateVerificationFailed = "SSL certificate verification failed";
+
+    /// <summary>
+    /// The exit code of the OpenSSL build's failed hand-built handshake: <see cref="CurlExitCode.PeerFailedVerification" />
+    /// for a server's <c>certificate_expired</c> alert, <see cref="CurlExitCode.SslConnectError" /> for every other failure.
+    /// </summary>
+    /// <param name="failure">Why the hand-built handshake failed.</param>
+    /// <returns>The exit code that goes with <see cref="OpenSslHandBuiltHandshakeFailure" />'s message.</returns>
+    public static CurlExitCode OpenSslHandBuiltHandshakeExitCode(TlsHandshakeFailure failure) =>
+        ServerSentCertificateExpired(failure) ? CurlExitCode.PeerFailedVerification : CurlExitCode.SslConnectError;
+
+    private static bool ServerSentCertificateExpired(TlsHandshakeFailure failure) =>
+        failure.Origin == TlsHandshakeFailureOrigin.AlertReceived && failure.Alert == TlsAlertDescription.CertificateExpired;
 
     // The error OpenSSL queues for a failure it found itself, as opposed to the text of an alert the server sent
     // (measured with curl 8.24.0 on OpenSSL 3.5.10, STD-434, BL-6911): an HTTP reply to the ClientHello is a wrong version
