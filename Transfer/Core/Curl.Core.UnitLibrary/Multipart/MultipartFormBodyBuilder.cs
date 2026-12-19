@@ -513,16 +513,9 @@ public sealed class MultipartFormBodyBuilder(
         bool forMail,
         MultipartPartEncoder? encoder)
     {
-        if (status == FileAccessStatus.IsDirectory || (status == FileAccessStatus.AccessDenied && UnreadableFileFailsTheRead))
+        if (IsReadError(status))
         {
-            if (!DirectoryReadFailsAtSend)
-            {
-                return TransferResult.Failure(CurlExitCode.ReadError, ReadFailedMessage);
-            }
-
-            segments.AddText(MultipartPartHeaders.Format(part, disposition, null, encoder?.Name, nameEscaping, forMail, out _));
-            segments.AddStream(new FailingReadStream(), null);
-            return null;
+            return ReadErrorFailure(segments, part, disposition, nameEscaping, forMail, encoder);
         }
 
         if (!part.SendsEmptyWhenMissing)
@@ -530,10 +523,46 @@ public sealed class MultipartFormBodyBuilder(
             return MissingFileFailure(segments, part, disposition, nameEscaping, forMail, encoder);
         }
 
-        segments.AddText(MultipartPartHeaders.Format(part with { Kind = MultipartFormPartKind.Text, FileName = null }, disposition, null, encoder?.Name, nameEscaping, forMail, out _));
+        AddPartHead(segments, part with { Kind = MultipartFormPartKind.Text, FileName = null }, disposition, nameEscaping, forMail, encoder);
         AddData(segments, [], encoder, forMail);
         return null;
     }
+
+    /// <summary>Whether a file that did not open with <paramref name="status" /> is a read error: a directory, or an unreadable file when that fails the read.</summary>
+    private bool IsReadError(FileAccessStatus status) =>
+        status == FileAccessStatus.IsDirectory || (status == FileAccessStatus.AccessDenied && UnreadableFileFailsTheRead);
+
+    /// <summary>
+    /// A directory or unreadable file: exit 26 "read error getting mime data" before anything is sent, or under
+    /// <see cref="DirectoryReadFailsAtSend" /> the part's head followed by a read that fails.
+    /// </summary>
+    private TransferResult? ReadErrorFailure(
+        MultipartBodySegments segments,
+        MultipartFormPart part,
+        string? disposition,
+        MultipartNameEscaping nameEscaping,
+        bool forMail,
+        MultipartPartEncoder? encoder)
+    {
+        if (!DirectoryReadFailsAtSend)
+        {
+            return TransferResult.Failure(CurlExitCode.ReadError, ReadFailedMessage);
+        }
+
+        AddPartHead(segments, part, disposition, nameEscaping, forMail, encoder);
+        segments.AddStream(new FailingReadStream(), null);
+        return null;
+    }
+
+    /// <summary>Adds the head (boundary, disposition and content headers) of <paramref name="part" /> as text.</summary>
+    private static void AddPartHead(
+        MultipartBodySegments segments,
+        MultipartFormPart part,
+        string? disposition,
+        MultipartNameEscaping nameEscaping,
+        bool forMail,
+        MultipartPartEncoder? encoder) =>
+        segments.AddText(MultipartPartHeaders.Format(part, disposition, null, encoder?.Name, nameEscaping, forMail, out _));
 
     /// <summary>
     /// A missing file that may not be sent empty: exit 26 before anything is sent, or under
@@ -552,7 +581,7 @@ public sealed class MultipartFormBodyBuilder(
             return TransferResult.Failure(CurlExitCode.ReadError, OpenFailedMessage);
         }
 
-        segments.AddText(MultipartPartHeaders.Format(part, disposition, null, encoder?.Name, nameEscaping, forMail, out _));
+        AddPartHead(segments, part, disposition, nameEscaping, forMail, encoder);
         segments.AddStream(new UnreadableFileStream(), null);
         return null;
     }
