@@ -8,7 +8,7 @@ depends-on: []
 touches: [Extended/Protocols/Plugin/Curl.Extended.Protocol.Plugin.UnitLibrary/HelperProtocolHandler.cs, Extended/Protocols/Coap/Curl.Extended.Protocol.Coap.UnitLibrary/Client/CoapProtocolHandler.cs, Extended/Protocols/DnsQuery/Curl.Extended.Protocol.DnsQuery.UnitLibrary/Client/DnsQueryProtocolHandler.cs, Extended/Protocols/McpClient/Curl.Extended.Protocol.McpClient.UnitLibrary/Client/McpProtocolHandler.cs]
 requirement: none
 created: 2026-12-18
-completed:
+completed: 2026-12-18
 ---
 # BL-6904 — Fix fitness findings: exit codes and refusal text of plugin, coap, dns and mcp (EXT-222, 223, 228)
 
@@ -77,3 +77,4 @@ BCL survey (ADR-1639): use the BCL for streams, sockets and files the library al
 
 - 2026-12-18: Created.
 - 2026-12-18: Backlog -> Doing. Criteria at claim: 019d7624 67289245 06ae493a c271975f efc6e1b7.
+- 2026-12-18: Doing -> Done. EXT-222, EXT-223, EXT-228 fixed; unit tests and quality gates green for plugin, coap, dns, mcp
