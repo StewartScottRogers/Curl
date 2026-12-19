@@ -46,3 +46,4 @@ In Curl.Engine.UnitLibrary, TransferProgressRecorder.StartRequest (reached from 
 
 - 2026-12-18: Created.
 - 2026-12-18: touches narrowed from whole projects to the files GF-0159 names, so it can run beside other Engine and Console tasks.
+- 2026-12-18: Backlog -> Doing. Criteria at claim: 7f0ae169 1fd5de8c 28346828.
