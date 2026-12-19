@@ -199,6 +199,8 @@ public sealed class TftpProtocolHandlerTests
     [DataRow("tsize\01234\0blksize\08\0", null, 8, DisplayName = "blksize after another option")]
     [DataRow("BLKSIZE\065464\0", 65464, 65464, DisplayName = "name is case-insensitive, largest size")]
     [DataRow("tsize\01234\0", null, 512, DisplayName = "no blksize keeps 512")]
+    [DataRow("tsize\00\0", null, 512, DisplayName = "tsize 0 is a known size of 0, not a failure (curl 8.24.0)")]
+    [DataRow("tsize\00abc\0", null, 512, DisplayName = "tsize 0 with trailing text is a known size of 0")]
     [DataRow("blksize\0512\0", null, 512, DisplayName = "blksize equal to the default 512 requested")]
     [DataRow("blksize\01024x\0", 1024, 1024, DisplayName = "1024x with --tftp-blksize 1024 is 1024")]
     [DataRow("tsize\0many\0", null, 512, DisplayName = "unparsable tsize is ignored")]
@@ -225,6 +227,24 @@ public sealed class TftpProtocolHandlerTests
     }
 
     /// <summary>
+    /// STD-482: curl 8.24.0 downloads a zero-length file whose server answers <c>tsize 0</c>
+    /// (exit 0, nothing written, empty stderr); 8.23.0 failed with exit 71.
+    /// </summary>
+    [TestMethod]
+    public async Task ExecuteAsync_ZeroLengthFileAnnouncedWithTsizeZero_SucceedsWithNothingTransferred()
+    {
+        var channel = Channel(OptionAcknowledgement("blksize\0512\0tsize\00\0timeout\06\0"), Data(1, string.Empty));
+
+        var result = await RunAsync(Connector(channel), Context("tftp://h/zero.txt"), channel);
+
+        Diagnostics.Assert("exit code", CurlExitCode.Ok, result.ExitCode);
+        Assert.AreEqual(CurlExitCode.Ok, result.ExitCode);
+        Assert.IsNull(result.ErrorMessage);
+        Assert.AreEqual(0, result.BytesTransferred);
+        CollectionAssert.AreEqual(new ushort[] { 0, 1 }, AcknowledgedBlocks(channel));
+    }
+
+    /// <summary>
     /// curl 8.21.0's <c>tftp_parse_option_ack</c> (<c>lib/tftp.c</c> lines 259-330 at tag
     /// <c>curl-8_21_0</c>) rejects these acknowledgements with exit 71 and returns at once
     /// from <c>tftp_receive_packet</c>, so neither an ACK nor an ERROR packet follows the
@@ -237,8 +257,6 @@ public sealed class TftpProtocolHandlerTests
     [DataRow("blksize\00\0", "invalid blocksize value in OACK packet", DisplayName = "blksize 0")]
     [DataRow("blksize\07\0", "blksize is smaller than min supported (8)", DisplayName = "blksize below 8")]
     [DataRow("blksize\01024\0", "server requested blksize larger than allocated (1024)", DisplayName = "blksize above the 512 requested")]
-    [DataRow("tsize\00\0", "invalid tsize -::- value in OACK packet", DisplayName = "tsize 0")]
-    [DataRow("tsize\00abc\0", "invalid tsize -:abc:- value in OACK packet", DisplayName = "tsize 0 with trailing text")]
     [DataRow("blksize\0512", "Malformed ACK packet, rejecting", DisplayName = "value without its terminator")]
     [DataRow("blksize\0", "Malformed ACK packet, rejecting", DisplayName = "name with no value after it")]
     [DataRow("blksize", "Malformed ACK packet, rejecting", DisplayName = "name without its terminator")]

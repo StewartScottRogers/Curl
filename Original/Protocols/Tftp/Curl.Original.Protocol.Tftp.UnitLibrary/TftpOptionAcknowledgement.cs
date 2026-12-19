@@ -161,13 +161,10 @@ internal sealed record TftpOptionAcknowledgement(
 
     private static (TftpAcknowledgedOption Option, string? Failure) ReadTransferSize(string name, string value)
     {
-        if (!TryReadLeadingNumber(value, long.MaxValue, out var transferSize, out var digitCount))
-        {
-            return (new(name, value, null, null), null);
-        }
-
-        return transferSize == 0
-            ? (new(name, value, null, null), $"invalid tsize -:{value[digitCount..]}:- value in OACK packet")
-            : (new(name, value, null, transferSize), null);
+        // curl 8.24.0 accepts 0 as a known size of 0 (an empty file); 8.23.0 and earlier
+        // rejected it with "invalid tsize" and exit 71.
+        return TryReadLeadingNumber(value, long.MaxValue, out var transferSize, out _)
+            ? (new(name, value, null, transferSize), null)
+            : (new(name, value, null, null), null);
     }
 }
