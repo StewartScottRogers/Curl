@@ -42,6 +42,8 @@ Select-String -Path Curl.Protocol.Abstractions.UnitTests/ProtocolHandlerChainFin
 
 ## Re-audits
 
+- 2026-12-19 | 2026-12-19_0307.md | reproduces: no | Ran the reproduction on the nested path Protocols/Abstractions/Curl.Protocol.Abstractions.UnitTests/ProtocolHandlerChainFinishedTests.cs: line 13 asserts Assert.IsTrue(finished.IsCompletedSuccessfully);.
+
 ## Log
 
 - 2026-12-04: filed proposed.

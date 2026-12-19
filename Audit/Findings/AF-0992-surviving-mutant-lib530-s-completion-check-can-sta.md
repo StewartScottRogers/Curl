@@ -44,6 +44,7 @@ powershell -NoProfile -File Audit/Tools/Invoke-MutationTest.ps1 -Site Curl.Confo
 
 - 2026-11-25 | 2026-11-25_1306.md | not re-audited | Ran the -Site command: outcome site-missing. CheckForCompletion now starts with 'bool? success = null' (Lib530Run.cs:208); there is no 'success = false' site. Not re-audited.
 - 2026-12-04 | 2026-12-04_1412.md | not re-audited | -Site Curl.Conformance.LibTest.UnitLibrary/Lib530Run.cs:209:false -Member CheckForCompletion gave outcome site-missing: CheckForCompletion now returns bool? with no 'false' literal. Not re-audited.
+- 2026-12-19 | 2026-12-19_0307.md | not re-audited | Ran the -Site command (Lib530Run.cs:209:false, -Member CheckForCompletion): outcome site-missing. Line 209 is now bool? success = null; not re-audited.
 
 ## Log
 

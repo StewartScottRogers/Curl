@@ -49,6 +49,7 @@ powershell -NoProfile -File Audit/Tools/Invoke-MutationTest.ps1 -Site Curl.Origi
 - 2026-11-22 | 2026-11-22_1817.md | reproduces: yes | Ran the -Site command: site-missing at line 93, because BuildPublish now calls IsOverPublishLimit(remainingLength). Re-ran at the moved site (MqttPackets.cs:102:> -Member IsOverPublishLimit): 'remainingLength > MaximumRemainingLength' -> '>= MaximumRemainingLength' survived, so a publish of exactly the limit can still be refused with exit 100.
 - 2026-11-25 | 2026-11-25_1306.md | not re-audited | Ran the -Site command: outcome site-missing. BuildPublish now calls IsOverPublishLimit(remainingLength) (line 93); the '>' moved to IsOverPublishLimit at MqttPackets.cs:107. Not re-audited.
 - 2026-12-04 | 2026-12-04_1412.md | not re-audited | -Site Curl.Original.Protocol.Mqtt.UnitLibrary/MqttPackets.cs:93:> -Member BuildPublish gave outcome site-missing: no '>' site left in BuildPublish. Not re-audited.
+- 2026-12-19 | 2026-12-19_0307.md | not re-audited | Ran the -Site command (MqttPackets.cs:93:>, -Member BuildPublish): outcome site-missing. The check now lives in IsOverPublishLimit; not re-audited.
 
 ## Log
 

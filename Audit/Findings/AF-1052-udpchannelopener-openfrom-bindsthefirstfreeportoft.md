@@ -1,0 +1,48 @@
+---
+id: AF-1052
+title: UdpChannelOpener_OpenFrom_BindsTheFirstFreePortOfTheRange ends in Assert.Inconclusive, so it can pass as skipped
+auditor: quality
+severity: Low
+status: accepted
+reason: Accepted under Stewart's standing accept of 2026-11-02.
+key: quality:Transfer/Networking/Curl.Networking.UnitTests/TcpConnectorQuicTests.LocalBinding.cs:UdpChannelOpener_OpenFrom_BindsTheFirstFreePortOfTheRange:ignored-test
+reproduction: none
+task: BL-6956
+tasks: BL-6956
+found: 2026-12-19
+found-at: 2370b0128cc2bff505670b5ff81808bfc598d8c6
+scorecard: 2026-12-19_0307.md
+duplicate-of:
+closed:
+closed-how:
+closed-by:
+---
+# AF-1052 - UdpChannelOpener_OpenFrom_BindsTheFirstFreePortOfTheRange ends in Assert.Inconclusive, so it can pass as skipped
+
+## Summary
+
+Low finding from the quality auditor at `Transfer/Networking/Curl.Networking.UnitTests/TcpConnectorQuicTests.LocalBinding.cs:471`: UdpChannelOpener_OpenFrom_BindsTheFirstFreePortOfTheRange ends in Assert.Inconclusive, so it can pass as skipped. Reported by an auditor flagged unreliable in 2026-12-19_0307.md.
+
+## Evidence
+
+Location: `Transfer/Networking/Curl.Networking.UnitTests/TcpConnectorQuicTests.LocalBinding.cs:471`
+
+Line 483: Assert.Inconclusive($"Port {takenPort + 1}, after the one taken, belongs to another process.");. Under that condition the test reports inconclusive and checks nothing; CI counts it as skipped, not failed.
+
+## Reproduction
+
+Run from the repository root:
+
+```powershell
+Select-String -Path Transfer/Networking/Curl.Networking.UnitTests/TcpConnectorQuicTests.LocalBinding.cs -Pattern 'Assert.Inconclusive' -SimpleMatch
+```
+
+- Expected: No Assert.Inconclusive: the test runs its check on every platform or is excluded by an OS condition attribute.
+- Actual: Assert.Inconclusive at line 483.
+
+## Re-audits
+
+## Log
+
+- 2026-12-19: filed proposed.
+- 2026-12-19: proposed -> accepted. Accepted under Stewart's standing accept of 2026-11-02.

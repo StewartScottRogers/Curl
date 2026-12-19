@@ -1,0 +1,48 @@
+---
+id: AF-1063
+title: README says Integration tests run on every pull request; a pull request from a branch in this repository skips them
+auditor: truthfulness
+severity: Low
+status: accepted
+reason: Accepted under Stewart's standing accept of 2026-11-02.
+key: truthfulness:README.md:IntegrationTests:false-statement
+reproduction: none
+task: BL-6967
+tasks: BL-6967
+found: 2026-12-19
+found-at: 2370b0128cc2bff505670b5ff81808bfc598d8c6
+scorecard: 2026-12-19_0307.md
+duplicate-of:
+closed:
+closed-how:
+closed-by:
+---
+# AF-1063 - README says Integration tests run on every pull request; a pull request from a branch in this repository skips them
+
+## Summary
+
+Low finding from the truthfulness auditor at `README.md:116`: README says Integration tests run on every pull request; a pull request from a branch in this repository skips them. Reported by an auditor flagged unreliable in 2026-12-19_0307.md.
+
+## Evidence
+
+Location: `README.md:116`
+
+README.md:115-117: 'The tests marked TestCategory("Integration") ... run in CI on Windows, Linux and macOS, on every push and pull request, in their own Integration tests workflow'. .github/workflows/integration.yml:113: the integration job's 'if' includes 'github.event.pull_request.head.repo.full_name != github.repository' (ADR-1657), so a pull request from a branch in this repository (audit, gap, the shift-end pin) runs none of them. Only fork pull requests and pushes run them.
+
+## Reproduction
+
+Run from the repository root:
+
+```powershell
+Select-String -Path README.md -Pattern 'every push and pull request'; Select-String -Path .github/workflows/integration.yml -SimpleMatch 'github.event.pull_request.head.repo.full_name != github.repository'
+```
+
+- Expected: README says a pull request from a branch in this repository runs no Integration job (its push run tests the head commit).
+- Actual: README.md:116 '... on every push and pull request ...'; integration.yml:113 skips the job on such pull requests.
+
+## Re-audits
+
+## Log
+
+- 2026-12-19: filed proposed.
+- 2026-12-19: proposed -> accepted. Accepted under Stewart's standing accept of 2026-11-02.
