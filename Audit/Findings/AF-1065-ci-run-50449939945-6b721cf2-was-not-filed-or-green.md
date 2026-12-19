@@ -3,12 +3,12 @@ id: AF-1065
 title: CI run 50449939945 (6b721cf2) was not filed or green within 30 minutes; red for 55.35 minutes
 auditor: process
 severity: Low
-status: proposed
-reason:
+status: accepted
+reason: Accepted under Stewart's standing accept of 2026-11-02.
 key: process:logs:50449939945:ci-red
 reproduction: none
-task: none
-tasks:
+task: BL-6969
+tasks: BL-6969
 found: 2026-12-19
 found-at: 2370b0128cc2bff505670b5ff81808bfc598d8c6
 scorecard: 2026-12-19_0307.md
@@ -45,3 +45,4 @@ powershell -NoProfile -File Audit/Tools/Measure-FactoryProcess.ps1 -Since 2026-1
 ## Log
 
 - 2026-12-19: filed proposed.
+- 2026-12-19: proposed -> accepted. Accepted under Stewart's standing accept of 2026-11-02.

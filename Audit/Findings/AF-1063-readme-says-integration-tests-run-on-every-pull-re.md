@@ -3,12 +3,12 @@ id: AF-1063
 title: README says Integration tests run on every pull request; a pull request from a branch in this repository skips them
 auditor: truthfulness
 severity: Low
-status: proposed
-reason:
+status: accepted
+reason: Accepted under Stewart's standing accept of 2026-11-02.
 key: truthfulness:README.md:IntegrationTests:false-statement
 reproduction: none
-task: none
-tasks:
+task: BL-6967
+tasks: BL-6967
 found: 2026-12-19
 found-at: 2370b0128cc2bff505670b5ff81808bfc598d8c6
 scorecard: 2026-12-19_0307.md
@@ -45,3 +45,4 @@ Select-String -Path README.md -Pattern 'every push and pull request'; Select-Str
 ## Log
 
 - 2026-12-19: filed proposed.
+- 2026-12-19: proposed -> accepted. Accepted under Stewart's standing accept of 2026-11-02.

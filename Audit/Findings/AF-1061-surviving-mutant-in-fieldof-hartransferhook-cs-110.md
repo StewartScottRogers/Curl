@@ -3,12 +3,12 @@ id: AF-1061
 title: Surviving mutant in FieldOf (HarTransferHook.cs:110): colon < 0 ? string.Empty -> colon <= 0 ? string.Empty
 auditor: quality
 severity: High
-status: proposed
-reason:
+status: accepted
+reason: Accepted under Stewart's standing accept of 2026-11-02.
 key: quality:Extended/Features/Har/Curl.Extension.Har.UnitLibrary/HarTransferHook.cs:FieldOf-lt:surviving-mutant
 reproduction: mutation Extended/Features/Har/Curl.Extension.Har.UnitLibrary/HarTransferHook.cs:110:<
-task: none
-tasks:
+task: BL-6965
+tasks: BL-6965
 found: 2026-12-19
 found-at: 2370b0128cc2bff505670b5ff81808bfc598d8c6
 scorecard: 2026-12-19_0307.md
@@ -45,3 +45,4 @@ powershell -NoProfile -File Audit/Tools/Invoke-MutationTest.ps1 -Site Extended/F
 ## Log
 
 - 2026-12-19: filed proposed.
+- 2026-12-19: proposed -> accepted. Accepted under Stewart's standing accept of 2026-11-02.

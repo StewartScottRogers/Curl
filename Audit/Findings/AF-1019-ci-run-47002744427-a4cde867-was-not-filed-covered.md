@@ -7,8 +7,8 @@ status: accepted
 reason: Accepted under Stewart's standing accept of 2026-11-02.
 key: process:logs:run-47002744427:ci-red
 reproduction: none
-task: BL-6369
-tasks: BL-6369
+task: BL-6924
+tasks: BL-6369, BL-6924
 found: 2026-12-04
 found-at: f039550068ef06ade31c27347dd15b363f7bbddd
 scorecard: 2026-12-04_1412.md

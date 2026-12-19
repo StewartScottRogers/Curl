@@ -3,12 +3,12 @@ id: AF-1026
 title: DownloadAsync_FileLineRefused_FailsWithExit78AndLibssh2sMessage promises exit 78 but its helper asserts only the message text
 auditor: quality
 severity: High
-status: proposed
-reason:
+status: accepted
+reason: Accepted under Stewart's standing accept of 2026-11-02.
 key: quality:Original/Protocols/Ssh/Curl.Original.Protocol.Ssh.UnitTests/Scp/ScpFileDownloadTests.cs:DownloadAsync_FileLineRefused_FailsWithExit78AndLibssh2sMessage:name-lies
 reproduction: none
-task: none
-tasks:
+task: BL-6930
+tasks: BL-6930
 found: 2026-12-19
 found-at: 2370b0128cc2bff505670b5ff81808bfc598d8c6
 scorecard: 2026-12-19_0307.md
@@ -45,3 +45,4 @@ Select-String -Path Original/Protocols/Ssh/Curl.Original.Protocol.Ssh.UnitTests/
 ## Log
 
 - 2026-12-19: filed proposed.
+- 2026-12-19: proposed -> accepted. Accepted under Stewart's standing accept of 2026-11-02.

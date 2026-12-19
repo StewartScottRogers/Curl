@@ -3,12 +3,12 @@ id: AF-1029
 title: ExecuteAsync_ReplyCSeqAtLongMaxValue_FailsWith85NamingIt only logs the exit 85 it names
 auditor: quality
 severity: High
-status: proposed
-reason:
+status: accepted
+reason: Accepted under Stewart's standing accept of 2026-11-02.
 key: quality:Original/Protocols/Rtsp/Curl.Original.Protocol.Rtsp.UnitTests/RtspProtocolHandlerAdversarialTests.cs:ExecuteAsync_ReplyCSeqAtLongMaxValue_FailsWith85NamingIt:name-lies
 reproduction: none
-task: none
-tasks:
+task: BL-6933
+tasks: BL-6933
 found: 2026-12-19
 found-at: 2370b0128cc2bff505670b5ff81808bfc598d8c6
 scorecard: 2026-12-19_0307.md
@@ -45,3 +45,4 @@ Select-String -Path Original/Protocols/Rtsp/Curl.Original.Protocol.Rtsp.UnitTest
 ## Log
 
 - 2026-12-19: filed proposed.
+- 2026-12-19: proposed -> accepted. Accepted under Stewart's standing accept of 2026-11-02.

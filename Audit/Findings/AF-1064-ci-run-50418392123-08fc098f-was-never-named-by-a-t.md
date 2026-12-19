@@ -3,12 +3,12 @@ id: AF-1064
 title: CI run 50418392123 (08fc098f) was never named by a task and CI stayed red for 152.7 minutes
 auditor: process
 severity: Low
-status: proposed
-reason:
+status: accepted
+reason: Accepted under Stewart's standing accept of 2026-11-02.
 key: process:logs:50418392123:ci-red
 reproduction: none
-task: none
-tasks:
+task: BL-6968
+tasks: BL-6968
 found: 2026-12-19
 found-at: 2370b0128cc2bff505670b5ff81808bfc598d8c6
 scorecard: 2026-12-19_0307.md
@@ -45,3 +45,4 @@ git log --all --grep=50418392123 --oneline; Select-String -Path Tasks\*\*.md,Tas
 ## Log
 
 - 2026-12-19: filed proposed.
+- 2026-12-19: proposed -> accepted. Accepted under Stewart's standing accept of 2026-11-02.

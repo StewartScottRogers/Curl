@@ -3,12 +3,12 @@ id: AF-1062
 title: Find-AdrNumberMismatches.ps1 says exit values come from CurlExitCode.cs in the tree, but its depth-2 search no longer finds the file, so two of its three checks never fire
 auditor: truthfulness
 severity: High
-status: proposed
-reason:
+status: accepted
+reason: Accepted under Stewart's standing accept of 2026-11-02.
 key: truthfulness:Audit/Tools/Find-AdrNumberMismatches.ps1:Get-ExitCodeValues:false-statement
 reproduction: none
-task: none
-tasks:
+task: BL-6966
+tasks: BL-6966
 found: 2026-12-19
 found-at: 2370b0128cc2bff505670b5ff81808bfc598d8c6
 scorecard: 2026-12-19_0307.md
@@ -45,3 +45,4 @@ powershell -NoProfile -File Audit/Tools/Find-AdrNumberMismatches.ps1 -Root . -Ou
 ## Log
 
 - 2026-12-19: filed proposed.
+- 2026-12-19: proposed -> accepted. Accepted under Stewart's standing accept of 2026-11-02.

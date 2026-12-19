@@ -3,12 +3,12 @@ id: AF-1057
 title: Surviving mutant in WaitForTheTransferAsync (Lib1925.cs:110): || !steps.AbortOnTestTimeout(clock) -> && !steps.AbortOnTestTimeout(clock)
 auditor: quality
 severity: Medium
-status: proposed
-reason:
+status: accepted
+reason: Accepted under Stewart's standing accept of 2026-11-02.
 key: quality:Conformance/LibTest/Curl.Conformance.LibTest.UnitLibrary/Lib1925.cs:WaitForTheTransferAsync-or:surviving-mutant
 reproduction: mutation Conformance/LibTest/Curl.Conformance.LibTest.UnitLibrary/Lib1925.cs:110:||
-task: none
-tasks:
+task: BL-6961
+tasks: BL-6961
 found: 2026-12-19
 found-at: 2370b0128cc2bff505670b5ff81808bfc598d8c6
 scorecard: 2026-12-19_0307.md
@@ -45,3 +45,4 @@ powershell -NoProfile -File Audit/Tools/Invoke-MutationTest.ps1 -Site Conformanc
 ## Log
 
 - 2026-12-19: filed proposed.
+- 2026-12-19: proposed -> accepted. Accepted under Stewart's standing accept of 2026-11-02.

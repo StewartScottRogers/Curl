@@ -3,12 +3,12 @@ id: AF-1045
 title: InProcessCurl_ConnectionReuseCase_Passes ends in Assert.Inconclusive, so it can pass as skipped
 auditor: quality
 severity: Low
-status: proposed
-reason:
+status: accepted
+reason: Accepted under Stewart's standing accept of 2026-11-02.
 key: quality:Conformance/Harness/Curl.Conformance.UnitTests/UpstreamConformanceTests.ConnectionReuseCases.cs:InProcessCurl_ConnectionReuseCase_Passes:ignored-test
 reproduction: none
-task: none
-tasks:
+task: BL-6949
+tasks: BL-6949
 found: 2026-12-19
 found-at: 2370b0128cc2bff505670b5ff81808bfc598d8c6
 scorecard: 2026-12-19_0307.md
@@ -45,3 +45,4 @@ Select-String -Path Conformance/Harness/Curl.Conformance.UnitTests/UpstreamConfo
 ## Log
 
 - 2026-12-19: filed proposed.
+- 2026-12-19: proposed -> accepted. Accepted under Stewart's standing accept of 2026-11-02.
