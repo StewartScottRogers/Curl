@@ -100,8 +100,8 @@ internal sealed class SmtpSession(
         }
         catch (ServerResponseTimeoutException timedOut)
         {
-            // curl's pingpong timeout: no QUIT, and the report keeps the last complete reply's code (STD-439).
-            return TransferResult.Failure(CurlExitCode.OperationTimedOut, timedOut.Message) with { Report = new TransferReport { ResponseCode = channel.LastReplyCode } };
+            // curl's pingpong timeout: no QUIT (STD-439), and curl 8.24.0 reports 000, not the last reply's code (STD-514).
+            return TransferResult.Failure(CurlExitCode.OperationTimedOut, timedOut.Message) with { Report = new TransferReport { ResponseCode = channel.ReplyCodeKeptByTimeout } };
         }
         catch (SmtpNulByteInReplyException)
         {

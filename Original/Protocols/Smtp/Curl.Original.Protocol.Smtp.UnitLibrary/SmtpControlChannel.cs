@@ -93,6 +93,14 @@ internal sealed class SmtpControlChannel(
     /// </summary>
     public int LastReplyCode { get; private set; }
 
+    /// <summary>
+    /// Gets the code <c>%{response_code}</c> keeps when a wait for the server times out, as curl 8.24.0
+    /// reports it: the <c>354</c> that accepted <c>DATA</c>, and 0 (<c>000</c>) after any other reply (STD-514).
+    /// </summary>
+    public int ReplyCodeKeptByTimeout => LastReplyCode == DataAcceptedCode ? DataAcceptedCode : 0;
+
+    private const int DataAcceptedCode = 354;
+
     /// <summary>Gets what the last read from the connection threw, or <see langword="null" /> when it did not throw (STD-414).</summary>
     public IOException? LastReadFailure { get; private set; }
 

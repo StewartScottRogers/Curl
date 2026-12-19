@@ -129,8 +129,9 @@ internal sealed class ImapAppend(ImapControlChannel channel, ITransferContext co
     }
 
     /// <summary>
-    /// Reads the <c>APPEND</c>'s completion. <c>-m</c> passing during this wait is curl's pingpong timeout, exit 28
-    /// <c>server response timeout</c>, not the transfer's own <c>Operation timed out</c> (STD-468).
+    /// Reads the <c>APPEND</c>'s completion. <c>-m</c> passing during this wait, like the pingpong timeout, is exit 28
+    /// <c>Timeout was reached</c> in curl 8.24.0, not the transfer's own <c>Operation timed out</c> (STD-468) and not
+    /// <c>server response timeout</c> (STD-515).
     /// </summary>
     private async ValueTask<ImapResponse> ReadCompletionAsync()
     {
@@ -138,9 +139,13 @@ internal sealed class ImapAppend(ImapControlChannel channel, ITransferContext co
         {
             return await ReadResponseAsync(acceptsContinuation: false).ConfigureAwait(false);
         }
+        catch (ServerResponseTimeoutException)
+        {
+            throw new ReplyToMessageTimeoutException();
+        }
         catch (OperationCanceledException) when (context.CancellationToken.IsCancellationRequested)
         {
-            throw new ServerResponseTimeoutException();
+            throw new ReplyToMessageTimeoutException();
         }
     }
 

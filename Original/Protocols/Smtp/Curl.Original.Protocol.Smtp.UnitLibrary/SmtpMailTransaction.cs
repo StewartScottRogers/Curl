@@ -78,7 +78,8 @@ internal sealed class SmtpMailTransaction(
         }
         catch (ServerResponseTimeoutException timedOut)
         {
-            // curl's pingpong timeout: no QUIT (STD-439).
+            // curl's pingpong timeout: no QUIT (STD-439), and %{response_code} is 000, or 354 once DATA was accepted (STD-514).
+            responseCode = channel.ReplyCodeKeptByTimeout;
             result = TransferResult.Failure(CurlExitCode.OperationTimedOut, timedOut.Message);
         }
         catch (SmtpNulByteInReplyException)
@@ -307,8 +308,9 @@ internal sealed class SmtpMailTransaction(
     }
 
     /// <summary>
-    /// Reads the reply to the end of the message. <c>-m</c> passing during this wait is curl's pingpong timeout, exit 28
-    /// <c>server response timeout</c>, not the transfer's own <c>Operation timed out</c> (STD-468).
+    /// Reads the reply to the end of the message. <c>-m</c> passing during this wait, like the pingpong timeout, is exit 28
+    /// <c>Timeout was reached</c> in curl 8.24.0, not the transfer's own <c>Operation timed out</c> (STD-468) and not
+    /// <c>server response timeout</c> (STD-515).
     /// </summary>
     private async ValueTask<SmtpReply> ReadEndOfDataReplyAsync()
     {
@@ -316,9 +318,13 @@ internal sealed class SmtpMailTransaction(
         {
             return await ReadReplyAsync().ConfigureAwait(false);
         }
+        catch (ServerResponseTimeoutException)
+        {
+            throw new ReplyToMessageTimeoutException();
+        }
         catch (OperationCanceledException) when (context.CancellationToken.IsCancellationRequested)
         {
-            throw new ServerResponseTimeoutException();
+            throw new ReplyToMessageTimeoutException();
         }
     }
 
