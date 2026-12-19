@@ -8,7 +8,7 @@ depends-on: []
 touches: [Extended/Features/Har/Curl.Extension.Har.UnitLibrary/HarTransferHook.cs]
 requirement: none
 created: 2026-12-19
-completed:
+completed: 2026-12-19
 ---
 # BL-6965 — Fix AF-1061: Surviving mutant in FieldOf (HarTransferHook.cs:110): colon < 0 ? string.Empty -> colon <= 0 ? string.Empty
 
@@ -43,3 +43,4 @@ Killed by `HarTransferHookTests.ExecuteAsync_AHeaderLineStartingWithAColon_Keeps
 
 - 2026-12-19: Created.
 - 2026-12-19: Backlog -> Doing. Criteria at claim: ec31507a 9742157d.
+- 2026-12-19: Doing -> Done. Test added that kills the colon <= 0 mutant; verified by hand
