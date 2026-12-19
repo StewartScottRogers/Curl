@@ -1,4 +1,4 @@
-# ADR-1670: RTSP reuses a connection the server closed, and writes curl 8.24.0's reply-error and auth `-v` lines
+# ADR-1671: RTSP reuses a connection the server closed, and writes curl 8.24.0's reply-error and auth `-v` lines
 
 - Status: Accepted
 - Date: 2026-12-19

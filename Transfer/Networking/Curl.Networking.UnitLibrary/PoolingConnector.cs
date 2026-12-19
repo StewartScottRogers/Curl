@@ -210,7 +210,7 @@ public sealed class PoolingConnector : IConnector, IAsyncDisposable
     /// (<see cref="IConnection.HasInputPending" />), however short a time it sat idle, as
     /// curl 8.24.0 asks every idle connection before it reuses it (ADR-1650, which replaced
     /// ADR-0467's one-second rule). An <c>rtsp</c> or <c>rtsps</c> connection is never asked: curl 8.24.0
-    /// reuses it and the request fails on it (ADR-1670).
+    /// reuses it and the request fails on it (ADR-1671).
     /// <para>
     /// Before any of that, a connection in use with the key whose session carries several
     /// transfers at once (<see cref="IConnectionSession.ConcurrentTransferLimit" />, once
