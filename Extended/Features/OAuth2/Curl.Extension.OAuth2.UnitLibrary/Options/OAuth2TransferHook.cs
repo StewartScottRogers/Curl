@@ -25,8 +25,9 @@ namespace Curl.Extension.OAuth2.Options;
 /// <c>az</c>, <c>abfs</c>, <c>abfss</c> and <c>gs</c> read their bearer token from <c>--oauth2-bearer</c> rather than a header, so the
 /// token is given to them there (and <c>--dpop</c> with them fails with <see cref="CurlExitCode.FailedInit"/>); <c>s3</c> and <c>oci</c>
 /// send no bearer token, so the flow fails with <see cref="CurlExitCode.FailedInit"/> before any endpoint is asked. The
-/// endpoints are asked through the transfer's proxy (ADR-1621); with a client secret, a plain-<c>http</c> endpoint that would
-/// go through a proxy that is not on a loopback address fails with <see cref="CurlExitCode.FailedInit"/> before it is asked.
+/// endpoints are asked through the proxy curl's options choose for each endpoint's own URL (ADR-1621, ADR-1661); with a client
+/// secret, a plain-<c>http</c> endpoint that would go through a proxy route that leaves the machine fails with
+/// <see cref="CurlExitCode.FailedInit"/> before it is asked (ADR-1660).
 /// </remarks>
 /// <param name="configuration">What the options ask for, or <see langword="null"/> when they are wrong.</param>
 /// <param name="optionError">What is wrong with the options, when <paramref name="configuration"/> is <see langword="null"/>.</param>
@@ -161,7 +162,7 @@ internal sealed class OAuth2TransferHook(OAuth2Configuration? configuration, str
     private async ValueTask<TransferResult> AuthorizeAsync(
         ITransferContext context, TransferHookServices services, IDpopKey? key, Func<ITransferContext, ValueTask<TransferResult>> next)
     {
-        if (AuthorizationRefusalFor(context, key) is { } refusal)
+        if (AuthorizationRefusalFor(context, services, key) is { } refusal)
         {
             return refusal;
         }
@@ -182,14 +183,14 @@ internal sealed class OAuth2TransferHook(OAuth2Configuration? configuration, str
     }
 
     /// <summary>Gives the failure for a token request that must not be made (a DPoP key for a scheme that sends only a Bearer token, or a client secret sent in plain <c>http</c> through a proxy), or <see langword="null"/> for one that may.</summary>
-    private TransferResult? AuthorizationRefusalFor(ITransferContext context, IDpopKey? key)
+    private TransferResult? AuthorizationRefusalFor(ITransferContext context, TransferHookServices services, IDpopKey? key)
     {
         if (key is not null && TakesBearerFromOptions(context))
         {
             return TransferResult.Failure(CurlExitCode.FailedInit, $"--dpop cannot be used with {context.Url.Scheme}://: that scheme sends only a Bearer token.");
         }
 
-        return configuration!.ProxiedPlainHttpSecretRefusal(context.Proxy, context.NoProxy) is { } refusal
+        return configuration!.ProxiedPlainHttpSecretRefusal(services.EndpointProxySelectorFor(context), context.NoProxy) is { } refusal
             ? TransferResult.Failure(CurlExitCode.FailedInit, refusal)
             : null;
     }
@@ -212,7 +213,7 @@ internal sealed class OAuth2TransferHook(OAuth2Configuration? configuration, str
         var request = configuration!.Request with { DpopKeyThumbprint = key?.Thumbprint };
         OAuth2HttpClient httpClient = new(services.Connector)
         {
-            Proxy = context.Proxy,
+            SelectProxy = services.EndpointProxySelectorFor(context),
             NoProxy = context.NoProxy,
             DpopProver = key is null ? null : new OAuth2DpopTokenProver(key, request.TokenEndpoint, context.TimeProvider),
         };

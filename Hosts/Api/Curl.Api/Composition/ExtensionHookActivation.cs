@@ -58,7 +58,10 @@ internal sealed class ExtensionHookActivation(
             certificateCheckActivators);
     }
 
-    /// <summary>The hooks the engine puts <paramref name="transfer"/> through, the transfer hooks lent its connector and listener (ADR-1039).</summary>
+    /// <summary>
+    /// The hooks the engine puts <paramref name="transfer"/> through, the transfer hooks lent its connector and listener
+    /// (ADR-1039) and its proxy choice for their own requests (<see cref="EngineExtensionTransfer.TrySelectEndpointProxy"/>, ADR-1661).
+    /// </summary>
     /// <param name="transfer">The transfer.</param>
     /// <returns>The hooks.</returns>
     /// <exception cref="CurlException">The composition refuses the transfer's extension options.</exception>
@@ -69,6 +72,7 @@ internal sealed class ExtensionHookActivation(
             {
                 StandardInput = transfer.Options.ExtensionStandardInput ?? Stream.Null,
                 StandardError = transfer.Options.ExtensionStandardError ?? TextWriter.Null,
+                EndpointProxySelector = transfer.TrySelectEndpointProxy,
             });
 
     /// <summary>Activates the hooks for <paramref name="options"/> and drops them, so a request the composition refuses fails before its transfer starts.</summary>

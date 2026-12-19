@@ -121,18 +121,41 @@ internal sealed record OAuth2Configuration(OAuth2FlowKind Flow, OAuth2FlowReques
     }
 
     /// <summary>
-    /// Gives why the flow must not run through the transfer's <paramref name="proxy" />, or <see langword="null" /> when it
-    /// may: with a client secret, a plain-<c>http</c> token or device endpoint the <paramref name="noProxy" /> list does not
-    /// exempt would be sent in cleartext along a proxy route that leaves the machine (ADR-1621): a proxy, or the
-    /// <c>--preproxy</c> the connector dials first on the way to it, that is not at a loopback address, or that a
-    /// <c>--resolve</c> entry pins to an address that is not loopback (EXT-216, ADR-1660). An <c>https</c> endpoint is
-    /// tunnelled through any proxy and stays allowed.
+    /// Gives why the flow must not run through the proxies <paramref name="selectProxy" /> chooses, or <see langword="null" />
+    /// when it may: with a client secret, a plain-<c>http</c> token or device endpoint the <paramref name="noProxy" /> list
+    /// does not exempt would be sent in cleartext along a proxy route that leaves the machine (ADR-1621): the proxy chosen for
+    /// that endpoint's own URL (ADR-1661), or the <c>--preproxy</c> the connector dials first on the way to it, that is not
+    /// at a loopback address, or that a <c>--resolve</c> entry pins to an address that is not loopback (EXT-216, ADR-1660).
+    /// An <c>https</c> endpoint is tunnelled through any proxy and stays allowed, and an endpoint whose proxy text cannot be
+    /// used is left to fail when it is asked, before any connection.
     /// </summary>
-    /// <param name="proxy">The transfer's proxy, or <see langword="null" /> for none.</param>
+    /// <param name="selectProxy">Chooses the proxy for each endpoint, the one the flow's requests go through.</param>
     /// <param name="noProxy">The transfer's no-proxy list, or <see langword="null" />.</param>
     /// <returns>The <c>needs an https URL</c> message naming the endpoint's option, or <see langword="null" />.</returns>
-    internal string? ProxiedPlainHttpSecretRefusal(ProxyEndpoint? proxy, string? noProxy) =>
-        Request.Client.ClientSecret is null || proxy is null || ProxyRouteStaysOnLoopback(proxy) ? null : CleartextEndpointRefusal(noProxy);
+    internal string? ProxiedPlainHttpSecretRefusal(EndpointProxySelector selectProxy, string? noProxy)
+    {
+        if (Request.Client.ClientSecret is null)
+        {
+            return null;
+        }
+
+        if (SendsInCleartextOffTheMachine(Request.TokenEndpoint, selectProxy, noProxy))
+        {
+            return PlainHttpSecretMessage(FlowOption, Request.TokenEndpoint);
+        }
+
+        return Flow == OAuth2FlowKind.Device && SendsInCleartextOffTheMachine(FlowEndpoint!, selectProxy, noProxy)
+            ? PlainHttpSecretMessage(OAuth2Options.DeviceUrl, FlowEndpoint!)
+            : null;
+    }
+
+    /// <summary>Gives whether a request to <paramref name="endpoint" /> would carry the secret in cleartext through a proxy route that leaves the machine.</summary>
+    private bool SendsInCleartextOffTheMachine(Uri endpoint, EndpointProxySelector selectProxy, string? noProxy) =>
+        endpoint.Scheme == Uri.UriSchemeHttp
+        && !NoProxyList.Exempts(endpoint.IdnHost, noProxy)
+        && selectProxy(endpoint, out var proxy, out _)
+        && proxy is not null
+        && !ProxyRouteStaysOnLoopback(proxy);
 
     /// <summary>
     /// Gives whether every hop of the route to <paramref name="proxy" /> stays on this machine: the proxy, and the
@@ -162,24 +185,8 @@ internal sealed record OAuth2Configuration(OAuth2FlowKind Flow, OAuth2FlowReques
             ? pinned.All(IPAddress.IsLoopback)
             : IsLoopbackAddress(host);
 
-    /// <summary>Gives the refusal for the first endpoint, token then device, that would be sent through the proxy in cleartext, or <see langword="null" />.</summary>
-    private string? CleartextEndpointRefusal(string? noProxy)
-    {
-        if (SendsInCleartextThroughProxy(Request.TokenEndpoint, noProxy))
-        {
-            return PlainHttpSecretMessage(FlowOption, Request.TokenEndpoint);
-        }
-
-        return Flow == OAuth2FlowKind.Device && SendsInCleartextThroughProxy(FlowEndpoint!, noProxy)
-            ? PlainHttpSecretMessage(OAuth2Options.DeviceUrl, FlowEndpoint!)
-            : null;
-    }
-
     /// <summary>Gets the option that chose the flow, which names the token endpoint.</summary>
     private ExtensionOption FlowOption => OAuth2Options.Flows.First(flow => flow.Kind == Flow).Option;
-
-    private static bool SendsInCleartextThroughProxy(Uri endpoint, string? noProxy) =>
-        endpoint.Scheme == Uri.UriSchemeHttp && !NoProxyList.Exempts(endpoint.IdnHost, noProxy);
 
     private static bool IsLoopbackAddress(string host) =>
         IPAddress.TryParse(host.Trim('[', ']'), out var address) && IPAddress.IsLoopback(address);
