@@ -8,7 +8,7 @@ depends-on: []
 touches: [Extended/Abstractions/Curl.Extension.Abstractions.UnitLibrary/ExtensionTlsTrust.cs]
 requirement: none
 created: 2026-12-19
-completed:
+completed: 2026-12-19
 ---
 # BL-6959 — Fix AF-1055: Surviving mutant in ExtensionTlsTrust (ExtensionTlsTrust.cs:23): bool SkipRevocationCheck = false -> bool SkipRevocationCheck = true
 
@@ -32,12 +32,15 @@ The finding closes only when a later re-audit by the quality auditor confirms th
 
 ## Acceptance criteria
 
-- [ ] With the mutant the evidence describes applied by hand at `Extended/Abstractions/Curl.Extension.Abstractions.UnitLibrary/ExtensionTlsTrust.cs line 23`, at least one fast test fails, and with it reverted they all pass; Notes name the test that kills it.
-- [ ] `dotnet build` and the fast tests (`dotnet test --filter "TestCategory!=Integration"`) pass.
+- [x] With the mutant the evidence describes applied by hand at `Extended/Abstractions/Curl.Extension.Abstractions.UnitLibrary/ExtensionTlsTrust.cs line 23`, at least one fast test fails, and with it reverted they all pass; Notes name the test that kills it.
+- [x] `dotnet build` and the fast tests (`dotnet test --filter "TestCategory!=Integration"`) pass.
 
 ## Notes
+
+Added `ExtensionTlsTrustTests` in Curl.Extension.Abstractions.UnitTests. Applied the mutant by hand (`SkipRevocationCheck = true` at line 23): `Default_VerifiesCertificatesAndChecksRevocation` and `NoTrustGiven_OptionValuesUseTheVerifyingDefault` fail (2 failed, 190 passed); reverted, 192 of 192 pass. Test-only change; no production code touched.
 
 ## Log
 
 - 2026-12-19: Created.
 - 2026-12-19: Backlog -> Doing. Criteria at claim: 9f4224b9 9742157d.
+- 2026-12-19: Doing -> Done. Test pins ExtensionTlsTrust defaults; mutant killed by hand
