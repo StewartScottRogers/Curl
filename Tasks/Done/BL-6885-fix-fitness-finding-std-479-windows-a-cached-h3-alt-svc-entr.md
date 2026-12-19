@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Engine/Curl.Engine.UnitLibrary/AltSvcTransferCache.cs]
 requirement: none
 created: 2026-12-18
-completed:
+completed: 2026-12-18
 ---
 # BL-6885 — Fix fitness finding STD-479: Windows: a cached `h3` alt-svc entry is never used without a version option; curl 8.24.0 switches to HTTP/3
 
@@ -36,15 +36,18 @@ The `touches` above are the review's "Likely location" files (checked to exist);
 
 ## Acceptance criteria
 
-- [ ] The finding's acceptance check holds on the platforms it names.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482); it must not need `TestCategory=Integration`.
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] The finding's acceptance check holds on the platforms it names.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482); it must not need `TestCategory=Integration`.
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+Root cause: AltSvcTransferCache.LookupOf allowed h1 alone on Windows with no version option (ADR-1313, modelled on the System32 Schannel build). Official curl 8.24.0 Windows has HTTP2 and HTTP3, and Curl on Windows runs both (ADR-0871, ADR-1282), so every platform now allows h1/h2/h3. Decision in ADR-1659 (supersedes ADR-1313). The isWindows/onWindows parameters are removed. Measured evidence is the finding's own run against official 8.24.0 (second run prints 3); not re-recorded here. Engine fast tests 3578 passed; Console alt-svc tests 93 passed; Measure-CodeQuality -Library Curl.Engine.UnitLibrary: 0 failing members.
 
 ## Log
 
 - 2026-12-18: Created.
 - 2026-12-18: Backlog -> Doing. Criteria at claim: 690bfec8 7a2e9792 06ae493a c271975f efc6e1b7.
+- 2026-12-18: Doing -> Done. Alt-svc h2/h3 entries are followed on Windows with no version option; ADR-1659; gates green
