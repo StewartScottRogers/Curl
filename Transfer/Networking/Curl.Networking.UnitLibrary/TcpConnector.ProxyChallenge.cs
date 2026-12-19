@@ -36,28 +36,34 @@ public sealed partial class TcpConnector
         }
 
         return string.IsNullOrEmpty(answer)
-            ? await GiveUpOnUnanswered407Async(connection, reply, tunnel, cancellationToken).ConfigureAwait(false)
+            ? await GiveUpOnUnanswered407Async(connection, reply, tunnel, sentAuthorization is not null, cancellationToken).ConfigureAwait(false)
             : await SendAnswerAfterRejectedBodyAsync(connection, reply, tunnel, answer, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>
     /// Ends the exchange for a <c>407</c> nothing answers, after reading its chunked body: curl 8.21.0
     /// reads an unanswered 407's chunked body before it gives up, so a malformed one is exit 56, not
-    /// exit 7 (measured, upstream test1715, BL-1857).
+    /// exit 7 (measured, upstream test1715, BL-1857). A <c>Content-Length</c> body is read only when the
+    /// CONNECT sent no credential; one that sent a credential gives up at once, as curl does (STD-475).
     /// </summary>
     private static async ValueTask<(string? Answer, bool OnThisConnection, ConnectResult? Failure)> GiveUpOnUnanswered407Async(
         IConnection connection,
         HttpProxyTunnelReply reply,
         TunnelRequest tunnel,
+        bool sentCredential,
         CancellationToken cancellationToken)
     {
         if (!reply.IsChunked)
         {
             // curl 8.23.0 says it ignores the unanswered 407's Content-Length body too (measured, STD-395).
             ConnectTunnelVerboseLines.ReportIgnoredBody(tunnel.Target.Events, reply.ContentLength);
+            if (sentCredential)
+            {
+                return (null, false, null);
+            }
 
-            // curl 8.24.0 reads the body whatever the answer, under the transfer's timeouts, so a body that keeps
-            // arriving ends with exit 28 (upstream test5032); a body cut short ends the exchange as before.
+            // curl 8.24.0 reads the body of a 407 that answered no credential, under the transfer's timeouts, so a body
+            // that keeps arriving ends with exit 28 (upstream test5032); a body cut short ends the exchange as before.
             await HttpProxyTunnel.DiscardBodyAsync(connection, reply.ContentLength, cancellationToken).ConfigureAwait(false);
             return (null, false, null);
         }

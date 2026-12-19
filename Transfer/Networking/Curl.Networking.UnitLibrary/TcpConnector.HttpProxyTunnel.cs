@@ -118,7 +118,7 @@ public sealed partial class TcpConnector
             }
 
             var (answer, onThisConnection, failure) = exception is null
-                ? await AnswerProxyChallengeAsync(connection, reply, tunnel, proxyAuthorization, answersChallenge, triedSchemes, cancellationToken).ConfigureAwait(false)
+                ? await AnswerProxyChallengeCarryingReplyAsync(dialed, reply, tunnel, proxyAuthorization, answersChallenge, triedSchemes, cancellationToken).ConfigureAwait(false)
                 : (null, false, null);
             if (failure is not null)
             {
@@ -134,6 +134,32 @@ public sealed partial class TcpConnector
             proxyAuthorization = answer;
             answersChallenge = true;
             triedSchemes |= ProxyAuthSchemeRetry.SchemeSent(answer);
+        }
+    }
+
+    /// <summary>
+    /// Answers the proxy's challenge as <see cref="AnswerProxyChallengeAsync" /> does; a cancellation while it
+    /// reads the refusal's body, such as <c>-m</c> passing, carries the reply's status and the open connection, so the
+    /// timeout's failure still reports <c>%{http_connect}</c> and counts the connection in <c>%{num_connects}</c> (STD-475).
+    /// </summary>
+    private async ValueTask<(string? Answer, bool OnThisConnection, ConnectResult? Failure)> AnswerProxyChallengeCarryingReplyAsync(
+        DialedSocket dialed,
+        HttpProxyTunnelReply reply,
+        TunnelRequest tunnel,
+        string? proxyAuthorization,
+        bool answersChallenge,
+        HttpAuthSchemes triedSchemes,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await AnswerProxyChallengeAsync(dialed.Connection, reply, tunnel, proxyAuthorization, answersChallenge, triedSchemes, cancellationToken).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException canceled)
+        {
+            var carried = ConnectResult.Failed(CurlExitCode.OperationTimedOut, canceled.Message);
+            canceled.Data[ConnectResult.TcpConnectedOnCancellationKey] = WithConnectReply(carried, dialed, new ConnectReply(reply.StatusCode, reply.HeaderCount, tunnel.ReplyHeadBytes.Value));
+            throw;
         }
     }
 
