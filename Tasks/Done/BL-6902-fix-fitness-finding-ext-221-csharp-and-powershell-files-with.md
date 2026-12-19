@@ -8,7 +8,7 @@ depends-on: []
 touches: [Extended/Features/CodeGeneration/Curl.Extension.CodeGeneration.UnitLibrary/CodeFile.cs]
 requirement: none
 created: 2026-12-18
-completed:
+completed: 2026-12-18
 ---
 # BL-6902 — Fix fitness finding EXT-221: --csharp and --powershell files with credentials are created 644 on Linux
 
@@ -55,3 +55,4 @@ Fixed: CodeGenerationTransferHook creates each file with UnixCreateMode 0600 off
 
 - 2026-12-18: Created.
 - 2026-12-18: Backlog -> Doing. Criteria at claim: 5157eedc 67289245 06ae493a c271975f efc6e1b7.
+- 2026-12-18: Doing -> Done. EXT-221 fixed: code files created 0600 off Windows; unit tests and gates green
