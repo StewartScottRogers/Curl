@@ -43,6 +43,7 @@ No change to Curl's product code: Curl already does what upstream 8.23.0's case 
 - 2026-12-16_1923: 1 of 543 items are gaps. 1 not in this run's measurement.
 - 2026-12-17_1320: 0 of 542 items are gaps.
 - 2026-12-18_1134: 1 of 542 items are gaps.
+- 2026-12-18_2049: 1 of 542 items are gaps.
 
 ## Log
 
