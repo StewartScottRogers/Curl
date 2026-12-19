@@ -75,15 +75,17 @@ The finding(s), verbatim:
 The `touches` above are the review's "Likely location" files (checked to exist); widen them as the lane rules allow when the real cause sits elsewhere, and add the new test file.
 ## Acceptance criteria
 
-- [ ] The acceptance check of EXT-224, EXT-225, EXT-226, EXT-227 holds on the platforms the finding names.
-- [ ] A focused unit test per finding in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482); it needs no `TestCategory=Integration`.
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] The acceptance check of EXT-224, EXT-225, EXT-226, EXT-227 holds on the platforms the finding names.
+- [x] A focused unit test per finding in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482); it needs no `TestCategory=Integration`.
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
 
 BCL survey (ADR-1639): use the BCL for streams, sockets and files the library already uses; the fix is curl-port behaviour in the library's own code; platform code stays behind its existing interfaces.
+
+Evidence (no live servers; each finding pinned by a focused unit test, ADR-0482): EXT-224 grpc/signalr/mcp report the -d body length on a failure after the call was sent (FitnessExt224Tests, SignalRProtocolHandlerTests, McpProtocolHandlerTests). EXT-225 Kafka falls back to SCRAM-SHA-256 when SCRAM-SHA-512 credentials are refused and both are enabled (KafkaScramSha256FallbackTests); --login-options is not carried to extensions, so the fallback was chosen. EXT-226 the engine recorder keeps timings for exit 90 (Engine tests). EXT-227 TransferReport.TlsUpgradeCompletedAt set by Nats and Xmpp, reported as time_appconnect by the engine. ADR-1664. Mcp failure write-out now carries timings (0.000001 pin updated in McpStdioTransferCases). Quality: Grpc, SignalR, Kafka, McpClient, Nats, Xmpp, Protocol.Abstractions and Engine libraries all 0 failing members.
 
 ## Log
 

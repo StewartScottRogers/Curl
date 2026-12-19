@@ -27,6 +27,9 @@ internal sealed class McpClientFlow(IMcpSession session, Stream output, Cancella
     /// <summary>Gets how many bytes have been written to the output.</summary>
     public long BytesWritten { get; private set; }
 
+    /// <summary>Gets a value indicating whether the <c>tools/call</c> request has been sent, so the <c>-d</c> body has left (EXT-224).</summary>
+    public bool ToolCallWasSent { get; private set; }
+
     /// <summary>
     /// Sends <c>initialize</c>, takes the server's protocol version for the session, and sends <c>notifications/initialized</c>.
     /// A version curl does not support ends the exchange before the notification with exit 8 ("Lifecycle &gt; Version
@@ -84,6 +87,7 @@ internal sealed class McpClientFlow(IMcpSession session, Stream output, Cancella
     /// <returns><see langword="false"/> when the result has <c>isError</c> set (a tool execution error, "Error Handling").</returns>
     public async Task<bool> CallToolAsync(McpToolCall call)
     {
+        ToolCallWasSent = true;
         JsonElement response = await RequestAsync(writer.WriteCallTool(call.Name, call.ArgumentsJson)).ConfigureAwait(false);
         McpCallToolResult result = McpResponseReader.ReadCallToolResult(response);
         foreach (McpContent item in result.Content)

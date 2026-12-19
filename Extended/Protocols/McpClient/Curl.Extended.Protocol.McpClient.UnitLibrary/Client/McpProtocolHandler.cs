@@ -53,9 +53,13 @@ internal sealed class McpProtocolHandler(IConnector connector, IMcpServerProcess
         await using (session.ConfigureAwait(false))
         {
             var flow = new McpClientFlow(session, context.Output, context.CancellationToken);
-            return await TransferAsync(flow, session, call, context.CancellationToken).ConfigureAwait(false);
+            return await TransferAsync(flow, session, call, context.PostData?.Length ?? 0, context.CancellationToken).ConfigureAwait(false);
         }
     }
+
+    // A tool call the server received and then refused still sent its body: %{size_upload} counts it (EXT-224, BL-6905).
+    private static TransferReport UploadReportOf(McpClientFlow flow, long bodyLength) =>
+        new() { UploadSize = flow.ToolCallWasSent ? bodyLength : 0 };
 
     /// <summary>Gives the exit code an exception from the exchange ends the transfer with, or <see langword="null"/> for one it does not handle.</summary>
     internal static CurlExitCode? ExitCodeOf(Exception exception) => exception switch
@@ -70,7 +74,7 @@ internal sealed class McpProtocolHandler(IConnector connector, IMcpServerProcess
     private static CurlExitCode ExitCodeOfHttp(McpHttpException exception) =>
         exception.StatusCode == 401 ? CurlExitCode.LoginDenied : CurlExitCode.WeirdServerReply;
 
-    private static async Task<TransferResult> TransferAsync(McpClientFlow flow, IMcpSession session, McpToolCall? call, CancellationToken cancellationToken)
+    private static async Task<TransferResult> TransferAsync(McpClientFlow flow, IMcpSession session, McpToolCall? call, long bodyLength, CancellationToken cancellationToken)
     {
         try
         {
@@ -88,11 +92,11 @@ internal sealed class McpProtocolHandler(IConnector connector, IMcpServerProcess
             await session.EndAsync(cancellationToken).ConfigureAwait(false);
             return succeeded
                 ? TransferResult.Success(flow.BytesWritten)
-                : new TransferResult(CurlExitCode.HttpReturnedError, flow.BytesWritten, ToolReportedError);
+                : new TransferResult(CurlExitCode.HttpReturnedError, flow.BytesWritten, ToolReportedError) { Report = UploadReportOf(flow, bodyLength) with { DownloadSize = flow.BytesWritten } };
         }
         catch (Exception failure) when (ExitCodeOf(failure) is { } exitCode)
         {
-            return new TransferResult(exitCode, flow.BytesWritten, failure.Message);
+            return new TransferResult(exitCode, flow.BytesWritten, failure.Message) { Report = UploadReportOf(flow, bodyLength) with { DownloadSize = flow.BytesWritten } };
         }
     }
 
