@@ -8,7 +8,7 @@ depends-on: []
 touches: [Original/Protocols/Smtp/Curl.Original.Protocol.Smtp.UnitLibrary/SmtpSession.cs, Original/Protocols/Smtp/Curl.Original.Protocol.Smtp.UnitLibrary/SmtpMailTransaction.cs, Original/Protocols/Smtp/Curl.Original.Protocol.Smtp.UnitLibrary/SmtpSaslAuthentication.cs, Original/Protocols/Imap/Curl.Original.Protocol.Imap.UnitLibrary/ImapAppend.cs]
 requirement: none
 created: 2026-12-18
-completed:
+completed: 2026-12-19
 ---
 # BL-6906 - Fix fitness findings: SMTP and IMAP timeout text, response_code after a timeout, and login-option error line differ from curl 8.24.0 (STD-514, 515, 516)
 
@@ -58,15 +58,21 @@ The `touches` above are the review's "Likely location" files (checked to exist);
 
 ## Acceptance criteria
 
-- [ ] STD-514's acceptance check holds on the platforms it names.
-- [ ] STD-515's acceptance check holds on the platforms it names.
-- [ ] STD-516's acceptance check holds on the platforms it names.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] STD-514's acceptance check holds on the platforms it names.
+- [x] STD-515's acceptance check holds on the platforms it names.
+- [x] STD-516's acceptance check holds on the platforms it names.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+Measured with curlimages/curl:8.24.0 against a PowerShell loopback mock (all three findings reproduced on the branch first):
+- STD-514: stalls at EHLO, MAIL, RCPT, DATA, AUTH, with and without -m, give `[28 000]`; the end-of-data stall gives `[28 354]`. Curl now reports 0, or 354 once DATA was accepted (`SmtpControlChannel.ReplyCodeKeptByTimeout`).
+- STD-515: SMTP end-of-data and IMAP APPEND completion stalls say `Timeout was reached` with -m and without it (60 s); every other stall keeps `Operation timed out ...` (-m) or `server response timeout` (no -m). New `ReplyToMessageTimeoutException` (Curl.Protocol.Abstractions) derives from `ServerResponseTimeoutException`.
+- STD-516: curl 8.24.0 writes no `* URL using bad/illegal format` line for refused login options, nor for a path decoding to CR/NUL (also measured); both now set `IsErrorMessageEchoed`.
+- Gates: Smtp 100/100, Imap pass, Abstractions 100/100, worst CRAP 10. Fast tests: Smtp 516, Imap 656, Abstractions green. Real Curl built and re-run against the mock gives the same bytes as curl 8.24.0.
 
 BCL survey: no new universal primitive is needed; these are curl's own output and error texts, hand-built in the existing libraries. Platform-bound code stays behind its existing interface.
 
@@ -74,3 +80,4 @@ BCL survey: no new universal primitive is needed; these are curl's own output an
 
 - 2026-12-18: Created.
 - 2026-12-19: Backlog -> Doing. Criteria at claim: 6bf0e338 0a9ea6b8 e904ab75 be179a8f 06ae493a c271975f efc6e1b7.
+- 2026-12-19: Doing -> Done. SMTP/IMAP timeout text, response_code after a timeout and login-option error line match curl 8.24.0
