@@ -78,6 +78,7 @@ internal static class RtspReplyReader
                 // curl does not skip a 101 as it does the other 1xx heads: it is not the reply it waits for, so the transfer
                 // ends empty-handed with the 101 as its status (STD-438).
                 events.ReportResponseHeader(head.EndLine);
+                ReportReceived(events, head.Remaining);
                 log.HeaderRead(head.EndLine);
                 throw new RtspTransferException(CurlExitCode.GotNothing, EmptyReply) { StatusCode = head.StatusCode, HeaderLength = head.Length + interimLength };
             }
@@ -108,7 +109,13 @@ internal static class RtspReplyReader
         }
         catch (RtspTransferException failure) when (interim is not null)
         {
-            throw FailureAfterInterim(failure, interim);
+            RtspTransferException carried = FailureAfterInterim(failure, interim);
+            if (carried.RefusedLine is { } refusedLine)
+            {
+                await WriteAsync(headerOutput, refusedLine, cancellationToken).ConfigureAwait(false);
+            }
+
+            throw carried;
         }
         catch (OperationCanceledException cancelled) when (interim is not null)
         {
@@ -120,7 +127,7 @@ internal static class RtspReplyReader
     private static RtspTransferException FailureAfterInterim(RtspTransferException failure, RtspReplyHead interim)
     {
         bool statusLineRefused = failure.ExitCode == CurlExitCode.WeirdServerReply && failure.StatusCode == 0;
-        RtspTransferException carried = statusLineRefused ? new(failure.ExitCode, InvalidStatusLine) : failure;
+        RtspTransferException carried = statusLineRefused ? new(failure.ExitCode, InvalidStatusLine) { RefusedLine = failure.RefusedLine } : failure;
         carried.StatusCode = failure.StatusCode == 0 ? interim.StatusCode : failure.StatusCode;
         carried.HeaderLength = failure.HeaderLength + interim.Length;
         return carried;
@@ -130,7 +137,7 @@ internal static class RtspReplyReader
         => statusCode is < 100 or > 199;
 
     /// <summary>Hands a line to <paramref name="parser" />; a refusal after the status line carries that status, which curl reports as the response code (STD-431), and the head bytes before the refused line, which it reports as <c>%{size_header}</c> (STD-463).</summary>
-    private static void AcceptLine(RtspReplyHeadParser parser, byte[] line, int lineStart, int lineEnd)
+    private static void AcceptLine(RtspReplyHeadParser parser, byte[] line, int lineStart, int lineEnd, bool keepsRefusedStatusLine)
     {
         try
         {
@@ -140,6 +147,7 @@ internal static class RtspReplyReader
         {
             refusal.StatusCode = parser.HasStatus ? parser.StatusCode : 0;
             refusal.HeaderLength = parser.HasStatus ? lineStart : lineEnd;
+            refusal.RefusedLine = keepsRefusedStatusLine && !parser.HasStatus ? line : null;
             throw;
         }
     }
@@ -159,7 +167,7 @@ internal static class RtspReplyReader
             while ((lineEnd = ReadableLineEnd(parser, buffer.AsSpan(0, received), processed)) > 0)
             {
                 byte[] line = RtspHeaderFolding.Unfold(buffer.AsSpan(processed, lineEnd - processed));
-                AcceptLine(parser, line, processed, lineEnd);
+                AcceptLine(parser, line, processed, lineEnd, statusLineFollowsInterim);
                 ReportOverflow(parser, events);
                 await WriteAsync(headerOutput, line, cancellationToken).ConfigureAwait(false);
                 if (parser.IsComplete)
@@ -196,6 +204,7 @@ internal static class RtspReplyReader
     /// <param name="progress">Where the running count is reported.</param>
     /// <param name="events">Where each piece of the body is reported as received data, for <c>-v</c> and <c>--trace</c>.</param>
     /// <param name="cancellationToken">Cancels the read.</param>
+    /// <param name="reportsData"><see langword="false" /> to read the body without reporting it as received data (a <c>401</c>'s ignored body).</param>
     /// <returns>How many body bytes were read.</returns>
     /// <exception cref="RtspTransferException">A read failed (56), or a write to <paramref name="bodyOutput" /> (23).</exception>
     internal static async ValueTask<long> ReadBodyAsync(
@@ -205,10 +214,12 @@ internal static class RtspReplyReader
         Stream? bodyOutput,
         ITransferProgress progress,
         ITransferEvents events,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        bool reportsData = true)
     {
+        ITransferEvents? dataEvents = reportsData ? events : null;
         long bodyRead = Math.Min(alreadyReceived.Length, contentLength);
-        ReportReceived(events, alreadyReceived.AsSpan(0, (int)bodyRead));
+        ReportReceived(dataEvents, alreadyReceived.AsSpan(0, (int)bodyRead));
         await WriteAsync(bodyOutput, alreadyReceived.AsMemory(0, (int)bodyRead), cancellationToken).ConfigureAwait(false);
         byte[] buffer = new byte[BufferSize];
         int read = 1;
@@ -216,7 +227,7 @@ internal static class RtspReplyReader
         {
             progress.ReportDownloaded(bodyRead, contentLength);
             read = await ReceiveAsync(connection, buffer.AsMemory(0, (int)Math.Min(buffer.Length, contentLength - bodyRead)), cancellationToken).ConfigureAwait(false);
-            ReportReceived(events, buffer.AsSpan(0, read));
+            ReportReceived(dataEvents, buffer.AsSpan(0, read));
             await WriteAsync(bodyOutput, buffer.AsMemory(0, read), cancellationToken).ConfigureAwait(false);
             bodyRead += read;
         }
@@ -237,9 +248,9 @@ internal static class RtspReplyReader
         }
     }
 
-    private static void ReportReceived(ITransferEvents events, ReadOnlySpan<byte> bytes)
+    private static void ReportReceived(ITransferEvents? events, ReadOnlySpan<byte> bytes)
     {
-        if (!bytes.IsEmpty)
+        if (events is not null && !bytes.IsEmpty)
         {
             events.ReportDataReceived(bytes);
         }
