@@ -1,4 +1,4 @@
-# ADR-1670: The OpenSSL build's traced handshake words its failures and orders its lines as curl 8.24.0 does
+# ADR-1672: The OpenSSL build's traced handshake words its failures and orders its lines as curl 8.24.0 does
 
 - Status: Accepted
 - Date: 2026-12-19

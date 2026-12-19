@@ -97,7 +97,7 @@ decoded and signature-checked by `CertificateRevocationList`, exit 60 with OpenS
 the Schannel build ignores `--crlfile`. Per ADR-1484 (BL-6105, STD-233) those lists also look up,
 per certificate, the `<issuer hash>.r<n>` files of the `--capath` directories, and of the lists from
 one issuer the valid one with the newest `thisUpdate` is used. The hand-built path's other exit 35 texts are
-`TlsFailureMessages.SchannelHandBuiltHandshakeFailure` and `OpenSslHandBuiltHandshakeFailure`. Per ADR-1670 (BL-6911)
+`TlsFailureMessages.SchannelHandBuiltHandshakeFailure` and `OpenSslHandBuiltHandshakeFailure`. Per ADR-1672 (BL-6911)
 the OpenSSL one words a failure the client found itself by OpenSSL's own error (`wrong version number` for a record of
 another major version, `unexpected message`, `length mismatch`), and its trace holds the alert the client sent of its own in
 place of its record header (`HoldAlertOfItsOwn`), reports the cipher selection ahead of the ALPN offer
