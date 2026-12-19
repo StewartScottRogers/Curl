@@ -36,13 +36,15 @@ The `touches` above are the review's "Likely location" files (checked to exist);
 
 ## Acceptance criteria
 
-- [ ] The finding's acceptance check holds on the platforms it names.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482); it must not need `TestCategory=Integration`.
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] The finding's acceptance check holds on the platforms it names.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482); it must not need `TestCategory=Integration`.
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+Cause: RemoteHeaderNamePath refused any all-blank -J name (BL-5016). curl 8.24.0 differs by platform: Windows sanitizing trims trailing blanks so the name is empty and the URL name is kept; Linux keeps the blank name. Fix: RemoteHeaderNamePath returns null on Windows when SanitizeRemoteName is empty (RemoteHeaderNameStream keeps the URL name); elsewhere the blank name is opened. Removed RemoteHeaderNameWasBlank and its retry/refusal code. Replaced the three BL-5016 blank-name tests with per-platform tests (runsOnWindows injected) plus two stream tests. Console.UnitTests 3813 passed; Measure-CodeQuality -Library Curl.Console: 0 failing members. Not re-measured against curl 8.24.0 binaries here; behaviour taken from the finding.
 
 ## Log
 

@@ -143,9 +143,7 @@ internal sealed partial class CurlCommandRunner
                 StartTransferProgress(options, attemptResumeFrom, toStandardOutput: outputFile is null);
             }
 
-            TransferResult performed = await PerformThroughEasyAsync(easy, follower, attempt, attemptResumeFrom).ConfigureAwait(false);
-            // A blank -J name refuses the transfer whatever its attempt's result, so it is never retried (BL-5064).
-            return Running.RemoteHeaderNameWasBlank ? TransferResult.Success(0) : performed;
+            return await PerformThroughEasyAsync(easy, follower, attempt, attemptResumeFrom).ConfigureAwait(false);
         });
 
         TransferResult result = await retrier
