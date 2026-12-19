@@ -140,7 +140,6 @@ public sealed class CurlCommandRunnerAltSvcVersionTests
     }
 
     [TestMethod]
-    [OSCondition(ConditionMode.Exclude, OperatingSystems.Windows)]
     public async Task RunAsync_H2EntryForAnotherPortAndAlpnAgreesH2_ConnectsThereOverHttp2()
     {
         CacheFileHolds(OtherPortH2Entry);
@@ -159,7 +158,6 @@ public sealed class CurlCommandRunnerAltSvcVersionTests
     }
 
     [TestMethod]
-    [OSCondition(ConditionMode.Exclude, OperatingSystems.Windows)]
     public async Task RunAsync_H2EntryForAnotherPortWithoutAVersionOption_OffersH2AloneAndSpeaksHttp2()
     {
         // curl.se 8.18.0, "h1 127.0.0.1 18736 h2 127.0.0.1 18735 ...": * ALPN: curl offers h2 (BL-733 Notes case 4).
