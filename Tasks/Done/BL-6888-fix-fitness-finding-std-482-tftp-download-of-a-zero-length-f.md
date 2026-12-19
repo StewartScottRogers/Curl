@@ -8,7 +8,7 @@ depends-on: []
 touches: [Original/Protocols/Tftp/Curl.Original.Protocol.Tftp.UnitLibrary/TftpOptionAcknowledgement.cs]
 requirement: none
 created: 2026-12-18
-completed:
+completed: 2026-12-18
 ---
 # BL-6888 — Fix fitness finding STD-482: TFTP download of a zero-length file fails with exit 71; curl 8.24.0 succeeds
 
@@ -50,3 +50,4 @@ Root cause: ReadTransferSize treated tsize 0 as exit 71; curl 8.24.0 accepts it 
 
 - 2026-12-18: Created.
 - 2026-12-18: Backlog -> Doing. Criteria at claim: 690bfec8 7a2e9792 06ae493a c271975f efc6e1b7.
+- 2026-12-18: Doing -> Done. tsize 0 in an OACK is now accepted as a known size of 0 (curl 8.24.0); unit tests and quality gate green
