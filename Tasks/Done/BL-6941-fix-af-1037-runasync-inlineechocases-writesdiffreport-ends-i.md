@@ -8,7 +8,7 @@ depends-on: []
 touches: [Conformance/Differential/Curl.Conformance.Differential.IntegrationTests/Host/DifferentialHostTests.cs]
 requirement: none
 created: 2026-12-19
-completed:
+completed: 2026-12-19
 ---
 # BL-6941 — Fix AF-1037: RunAsync_InlineEchoCases_WritesDiffReport ends in Assert.Inconclusive, so it can pass as skipped
 
@@ -41,12 +41,15 @@ The finding closes only when a later re-audit by the quality auditor confirms th
 
 ## Acceptance criteria
 
-- [ ] The finding's reproduction, run from the repository root, gives the expected result, not the actual one it recorded.
-- [ ] `dotnet build` and the fast tests (`dotnet test --filter "TestCategory!=Integration"`) pass.
+- [x] The finding's reproduction, run from the repository root, gives the expected result, not the actual one it recorded.
+- [x] `dotnet build` and the fast tests (`dotnet test --filter "TestCategory!=Integration"`) pass.
 
 ## Notes
+
+Same fix as BL-6937 (see its Notes for the decision and the shared-file remark). This is the test the three-way proof was run on: with `CURL_DIFFERENTIAL_REFERENCE` unset it fails with "is not set, so there is no real curl to compare Curl with"; with the reference set to the installed curl 8.22.0 and Curl under test it fails ("Curl differs from the reference curl in 2 case(s): echo-silent, echo-verbose"); with `CURL_DIFFERENTIAL_OURS` and `CURL_DIFFERENTIAL_REFERENCE` both set to the same curl it passes (1 passed). `[TestCategory("Integration")]` stays. Build with -warnaserror: clean. The reproduction `Select-String ... -Pattern 'Assert.Inconclusive'` on this file finds nothing.
 
 ## Log
 
 - 2026-12-19: Created.
 - 2026-12-19: Backlog -> Doing. Criteria at claim: b49d23ab 9742157d.
+- 2026-12-19: Doing -> Done. Assert.Inconclusive replaced by Assert.Fail and a fail on any differing case; proved by hand
