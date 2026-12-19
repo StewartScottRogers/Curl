@@ -481,19 +481,23 @@ public sealed class MultipartFormBodyBuilderTests
     }
 
     [TestMethod]
-    [DataRow(FileAccessStatus.NotFound)]
-    [DataRow(FileAccessStatus.AccessDenied)]
-    [DataRow(FileAccessStatus.IoError)]
-    public async Task AFileThatCannotBeOpenedIsReadErrorBeforeAnythingIsSent(FileAccessStatus status)
+    [DataRow(FileAccessStatus.NotFound, false)]
+    [DataRow(FileAccessStatus.AccessDenied, false)]
+    [DataRow(FileAccessStatus.IoError, false)]
+    [DataRow(FileAccessStatus.IoError, true)]
+    public async Task AFileThatCannotBeOpenedIsReadErrorBeforeAnythingIsSent(FileAccessStatus status, bool unreadableFileFailsTheRead)
     {
         // Measured: -F a=b -F f=@nope.txt and -F f=<nope.txt both exit 26 with
         // "curl: (26) Failed to open/read local data from file/application" and no connection.
+        // A refused file reads like this on Windows only (STD-474): off Windows it is the read error.
         FormFileSystem files = new FormFileSystem().WithFile("t.txt", "tt").WithFailure("nope.txt", status);
-        MultipartFormBuildResult result = await BuildAsync(
-            files,
-            ["------------------------0000000000000000000000"],
-            File("a", MultipartFormPartKind.FileUpload, "t.txt"),
-            File("f", MultipartFormPartKind.FileContent, "nope.txt"));
+        MultipartFormBodyBuilder builder = new(files, Encoding.UTF8, () => "------------------------0000000000000000000000")
+        {
+            UnreadableFileFailsTheRead = unreadableFileFailsTheRead,
+        };
+        MultipartFormBuildResult result = await builder.BuildAsync(
+            [File("a", MultipartFormPartKind.FileUpload, "t.txt"), File("f", MultipartFormPartKind.FileContent, "nope.txt")],
+            TestContext.CancellationToken);
 
         TestDiagnostics diagnostics = TestDiagnostics.For(TestContext);
         diagnostics.Arrange("failure status", status);
@@ -512,10 +516,10 @@ public sealed class MultipartFormBodyBuilderTests
     }
 
     [TestMethod]
-    [OSCondition(OperatingSystems.Windows)]
     public async Task ADirectoryIsReadErrorWithCurlsReadMessage()
     {
-        // Measured: -F f=@<a directory> exits 26 with "curl: (26) read error getting mime data".
+        // Measured: -F f=@<a directory> exits 26 with "curl: (26) read error getting mime data"
+        // on Windows, and with curl 8.24.0 on Linux too (STD-474, BL-6882).
         FormFileSystem files = new FormFileSystem().WithFailure("dir", FileAccessStatus.IsDirectory);
         MultipartFormBuildResult result = await BuildAsync(
             files,

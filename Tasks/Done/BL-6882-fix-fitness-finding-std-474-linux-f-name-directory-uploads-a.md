@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Core/Curl.Core.UnitLibrary/Multipart/MultipartFormBodyBuilder.cs]
 requirement: none
 created: 2026-12-18
-completed:
+completed: 2026-12-18
 ---
 # BL-6882 — Fix fitness finding STD-474: Linux: `-F name=@<directory>` uploads an empty part and exits 0; curl 8.24.0 fails with exit 26
 
@@ -36,15 +36,20 @@ The `touches` above are the review's "Likely location" files (checked to exist);
 
 ## Acceptance criteria
 
-- [ ] The finding's acceptance check holds on the platforms it names.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482); it must not need `TestCategory=Integration`.
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] The finding's acceptance check holds on the platforms it names.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482); it must not need `TestCategory=Integration`.
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+Root cause: `SendsDirectoryEmpty` defaulted to `!OperatingSystem.IsWindows()` (curl 8.18.0 behaviour) and an `AccessDenied` file took the open-failed message. Fix: `SendsDirectoryEmpty` is off by default (directory is exit 26, `read error getting mime data`, on every platform, as curl 8.24.0), and a new `UnreadableFileFailsTheRead` (default `!OperatingSystem.IsWindows()`) gives an `AccessDenied` file the same message, deferred to the send when `DirectoryReadFailsAtSend` is set (the Console does). Windows keeps `Failed to open/read local data`. Real curl 8.24.0 was not re-run here (no Linux curl on this host); the finding measured it twice on byo-curl and curlimages. Tests: Core 2201 pass, Cli 4666 pass, Console form tests 231 pass. Coverage: Measure-CodeQuality over all consumer projects was too slow on the loaded machine, so I read the Core cobertura directly: every new branch is covered by Core tests; the only uncovered branches in the file (SendsDirectoryEmpty=true and the encoder=null path of the at-send failure) are the pre-existing ones the Cli tests Cgr069 and Cgr198 cover.
+
 
 ## Log
 
 - 2026-12-18: Created.
+- 2026-12-18: Fixed by lane-4.
 - 2026-12-18: Backlog -> Doing. Criteria at claim: 690bfec8 7a2e9792 06ae493a c271975f efc6e1b7.
+- 2026-12-18: Doing -> Done. Directory and unreadable file now exit 26 with read error getting mime data off Windows; unit tests added

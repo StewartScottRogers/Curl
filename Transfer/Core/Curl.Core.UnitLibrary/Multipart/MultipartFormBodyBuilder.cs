@@ -111,10 +111,17 @@ public sealed class MultipartFormBodyBuilder(
     /// Gets a value indicating whether a file part naming a directory is sent as a part with its
     /// file name and no data, the body's length unknown (chunked), as curl 8.18.0 on Linux sends
     /// <c>-F f=@dir</c> and exits 0 (measured, CGR-069, BL-3896), instead of failing with exit 26,
-    /// <see cref="ReadFailedMessage" />, as curl's Windows build does. Defaults to the platform
-    /// curl's: <see langword="true" /> off Windows.
+    /// <see cref="ReadFailedMessage" />, as curl 8.24.0 does on every platform (STD-474, BL-6882). Off by default.
     /// </summary>
-    public bool SendsDirectoryEmpty { get; init; } = !OperatingSystem.IsWindows();
+    public bool SendsDirectoryEmpty { get; init; }
+
+    /// <summary>
+    /// Gets a value indicating whether a file the process may not read (<see cref="FileAccessStatus.AccessDenied" />) fails
+    /// with exit 26 and <see cref="ReadFailedMessage" />, as curl 8.24.0 does off Windows (STD-474, BL-6882) where it opens
+    /// the file and then fails the read, instead of <see cref="OpenFailedMessage" />. Defaults to the platform curl's:
+    /// <see langword="true" /> off Windows.
+    /// </summary>
+    public bool UnreadableFileFailsTheRead { get; init; } = !OperatingSystem.IsWindows();
 
     /// <summary>The message curl 8.21.0 gives, with exit 26, for a form file it cannot open.</summary>
     public const string OpenFailedMessage = "Failed to open/read local data from file/application";
@@ -506,7 +513,7 @@ public sealed class MultipartFormBodyBuilder(
         bool forMail,
         MultipartPartEncoder? encoder)
     {
-        if (status == FileAccessStatus.IsDirectory)
+        if (status == FileAccessStatus.IsDirectory || (status == FileAccessStatus.AccessDenied && UnreadableFileFailsTheRead))
         {
             if (!DirectoryReadFailsAtSend)
             {
