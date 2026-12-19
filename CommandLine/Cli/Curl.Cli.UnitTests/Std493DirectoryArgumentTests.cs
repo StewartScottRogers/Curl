@@ -90,8 +90,12 @@ public sealed class Std493DirectoryArgumentTests
 
         CommandLineParseResult result = Parse(["--variable", "v@" + scratch.Path, Url], isWindows: true);
 
+        // curl wraps the Failed to open message at 79 columns, so where it breaks depends on the scratch path's length:
+        // the message is put back together from its lines before the reason is checked.
         Assert.AreEqual(CurlExitCode.ReadError, result.Refusal!.ExitCode);
-        Assert.Contains("Permission denied", string.Concat(result.Refusal.StandardErrorLines));
+        string failedToOpen = string.Concat(result.Refusal.StandardErrorLines.Take(result.Refusal.StandardErrorLines.Count - 2).Select(line => line["curl: ".Length..]));
+        Assert.AreEqual($"Failed to open {scratch.Path}: Permission denied", failedToOpen);
+        Assert.AreEqual("curl: option --variable: error encountered when reading a file", result.Refusal.StandardErrorLines[^2]);
     }
 
     private static CommandLineParseResult Parse(string[] arguments, bool isWindows) =>

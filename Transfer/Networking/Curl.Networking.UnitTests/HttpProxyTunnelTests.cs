@@ -369,14 +369,17 @@ public sealed class HttpProxyTunnelTests
     }
 
     [TestMethod]
-    [DataRow(false, "Recv failure: Connection was reset", DisplayName = "a first CONNECT")]
-    [DataRow(true, "Proxy CONNECT aborted", DisplayName = "a CONNECT resent on the connection the proxy closed")]
-    public async Task ReadReplyAsync_WhenTheRefusalsBodyLeftBytesAndTheReadThenResets_WordsItByWhetherTheConnectIsResent(bool resends, string expectedMessage)
+    [DataRow(false, DisplayName = "a first CONNECT")]
+    [DataRow(true, DisplayName = "a CONNECT resent on the connection the proxy closed")]
+    public async Task ReadReplyAsync_WhenTheRefusalsBodyLeftBytesAndTheReadThenResets_WordsItByWhetherTheConnectIsResent(bool resends)
     {
         // curl 8.24.0 against a 407 with no body length that the proxy follows with its body and a close (STD-494): the
-        // resent CONNECT reads the body's bytes, then the reset, and curl says Proxy CONNECT aborted on every platform.
+        // resent CONNECT reads the body's bytes, then the reset, and curl says Proxy CONNECT aborted on every platform; a
+        // first CONNECT says Recv failure with the platform's own words for the reset (Connection was reset on Windows,
+        // Connection reset by peer elsewhere), which CurlSocketErrorText gives.
         var failure = new IOException("Unable to read data from the transport connection.", new SocketException((int)SocketError.ConnectionReset));
         var connection = new ScriptedConnection(Encoding.Latin1.GetBytes("closebody")) { ExceptionAfterScript = failure };
+        string? expectedMessage = resends ? "Proxy CONNECT aborted" : CurlSocketErrorText.ReceiveFailure(failure);
 
         var result = await HttpProxyTunnel.ReadReplyAsync(connection, forConnectUdp: false, ignoresHeaderLinesWithoutColon: false, resends, CancellationToken.None);
 
