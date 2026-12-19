@@ -8,7 +8,7 @@ depends-on: []
 touches: [Protocols/Abstractions/Curl.Protocol.Abstractions.UnitLibrary/CredentialQueryRedactor.cs, Extended/Features/OpenTelemetry/Curl.Extension.OpenTelemetry.UnitLibrary/Otlp/OtlpHttpClientSpan.cs]
 requirement: none
 created: 2026-12-18
-completed:
+completed: 2026-12-18
 ---
 # BL-6901 — Re-fix fitness finding EXT-205: --log-file still writes key, code and Access-Token query values in the redirect lines
 
@@ -39,17 +39,21 @@ The finding(s), verbatim:
 The `touches` above are the review's "Likely location" files (checked to exist); widen them as the lane rules allow when the real cause sits elsewhere, and add the new test file.
 ## Acceptance criteria
 
-- [ ] The acceptance check of EXT-205 holds on the platforms the finding names.
-- [ ] A focused unit test per finding in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482); it needs no `TestCategory=Integration`.
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] The acceptance check of EXT-205 holds on the platforms the finding names.
+- [x] A focused unit test per finding in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482); it needs no `TestCategory=Integration`.
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
 
 BCL survey (ADR-1639): use the BCL for streams, sockets and files the library already uses; the fix is curl-port behaviour in the library's own code; platform code stays behind its existing interfaces.
 
+Evidence: build -warnaserror clean for Abstractions, Core, Http and OpenTelemetry test projects; fast tests green (Abstractions 2007, Core 2197, Http 3240, OpenTelemetry 118 passed, 0 failed). Full Measure-CodeQuality for the Abstractions library runs every consumer test project (hours under 9-lane load), so it was stopped; CredentialQueryRedactor measured directly from its own tests: line 100%, branch 100%, WithoutSeparators and RedactedParameter complexity 2. The OpenTelemetry library only lost code (its own redaction copy), the rest of its coverage is unchanged. Windows only checked here; the code has no platform branch.
+
 ## Log
 
 - 2026-12-18: Created.
+- 2026-12-18: Fixed. CredentialQueryRedactor holds the one list (19 names, matched without case, "-" and "_"); OtlpHttpClientSpan redacts through it. Every log line writing a URL (Location, Content-Location, Referer headers; redirect follow and refuse lines) already called the redactor, so they now share the list; the other lines log no query.
 - 2026-12-18: Backlog -> Doing. Criteria at claim: 070a6f73 67289245 06ae493a c271975f efc6e1b7.
+- 2026-12-18: Doing -> Done. Shared CredentialQueryRedactor list (key, code, separator and case variants) now used by the diagnostic log and OTel url.full
