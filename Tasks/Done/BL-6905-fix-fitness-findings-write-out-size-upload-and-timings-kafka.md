@@ -85,10 +85,11 @@ The `touches` above are the review's "Likely location" files (checked to exist);
 
 BCL survey (ADR-1639): use the BCL for streams, sockets and files the library already uses; the fix is curl-port behaviour in the library's own code; platform code stays behind its existing interfaces.
 
-Evidence (no live servers; each finding pinned by a focused unit test, ADR-0482): EXT-224 grpc/signalr/mcp report the -d body length on a failure after the call was sent (FitnessExt224Tests, SignalRProtocolHandlerTests, McpProtocolHandlerTests). EXT-225 Kafka falls back to SCRAM-SHA-256 when SCRAM-SHA-512 credentials are refused and both are enabled (KafkaScramSha256FallbackTests); --login-options is not carried to extensions, so the fallback was chosen. EXT-226 the engine recorder keeps timings for exit 90 (Engine tests). EXT-227 TransferReport.TlsUpgradeCompletedAt set by Nats and Xmpp, reported as time_appconnect by the engine. ADR-1664. Mcp failure write-out now carries timings (0.000001 pin updated in McpStdioTransferCases). Quality: Grpc, SignalR, Kafka, McpClient, Nats, Xmpp, Protocol.Abstractions and Engine libraries all 0 failing members.
+Evidence (no live servers; each finding pinned by a focused unit test, ADR-0482): EXT-224 grpc/signalr/mcp report the -d body length on a failure after the call was sent (FitnessExt224Tests, SignalRProtocolHandlerTests, McpProtocolHandlerTests). EXT-225 Kafka falls back to SCRAM-SHA-256 when SCRAM-SHA-512 credentials are refused and both are enabled (KafkaScramSha256FallbackTests); --login-options is not carried to extensions, so the fallback was chosen. EXT-226 the engine recorder keeps timings for exit 90 (Engine tests). EXT-227 TransferReport.TlsUpgradeCompletedAt set by Nats and Xmpp, reported as time_appconnect by the engine. ADR-1665. Mcp failure write-out now carries timings (0.000001 pin updated in McpStdioTransferCases). Quality: Grpc, SignalR, Kafka, McpClient, Nats, Xmpp, Protocol.Abstractions and Engine libraries all 0 failing members.
 
 ## Log
 
 - 2026-12-18: Created.
 - 2026-12-18: Backlog -> Doing. Criteria at claim: a9852510 67289245 06ae493a c271975f efc6e1b7.
 - 2026-12-19: Doing -> Done. EXT-224 to EXT-227 fixed and pinned by unit tests; gates green
+- 2026-12-19: ADR-1664 renumbered ADR-1665 (BL-6910 took ADR-1664 first).

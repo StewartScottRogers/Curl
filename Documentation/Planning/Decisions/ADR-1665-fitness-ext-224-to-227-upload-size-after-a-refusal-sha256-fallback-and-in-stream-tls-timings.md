@@ -1,4 +1,4 @@
-# ADR-1664: A refused call still reports its upload size, Kafka falls back to SCRAM-SHA-256, in-stream TLS and a pin mismatch report their times
+# ADR-1665: A refused call still reports its upload size, Kafka falls back to SCRAM-SHA-256, in-stream TLS and a pin mismatch report their times
 
 Status: Accepted. Decided by Claude under Stewart's delegation (BL-6905; fitness findings EXT-224, EXT-225, EXT-226, EXT-227). Builds on ADR-1317 and ADR-1610.
 
