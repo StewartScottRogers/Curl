@@ -73,3 +73,4 @@ BCL survey: no new universal primitive is needed; these are curl's own output an
 ## Log
 
 - 2026-12-18: Created.
+- 2026-12-19: Backlog -> Doing. Criteria at claim: 6bf0e338 0a9ea6b8 e904ab75 be179a8f 06ae493a c271975f efc6e1b7.
