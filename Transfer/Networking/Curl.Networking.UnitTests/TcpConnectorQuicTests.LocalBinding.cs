@@ -462,19 +462,13 @@ public sealed partial class TcpConnectorQuicTests
     [TestMethod]
     public async Task UdpChannelOpener_OpenFrom_BindsTheFirstFreePortOfTheRange()
     {
-        using var taken = BindUdpSocketWhosePortIsFollowedByAFreeOne();
-        var takenPort = ((IPEndPoint)taken.LocalEndPoint!).Port;
         Diagnostics.Arrange("port range", "the taken port and the one after it");
 
-        await using var channel = OpenFromOrNull(new IPEndPoint(IPAddress.Loopback, takenPort), 2);
+        var (taken, takenPort, channel, _) = OpenFromAHeldPortWithAFreeOneAfter();
+        using var heldSocket = taken;
+        await using var openedChannel = channel;
 
-        Diagnostics.Act("channel opened", channel is not null);
-        Diagnostics.Assert("channel opened (inconclusive when not)", true, channel is not null);
-        if (channel is null)
-        {
-            Assert.Inconclusive($"Port {takenPort + 1}, after the one taken, belongs to another process.");
-        }
-
+        Diagnostics.Act("channel opened", true);
         Diagnostics.Assert("bound port is the one after the taken one", true, ((IPEndPoint)channel.LocalEndPoint!).Port == takenPort + 1);
         Assert.AreEqual(new IPEndPoint(IPAddress.Loopback, takenPort + 1), channel.LocalEndPoint);
     }

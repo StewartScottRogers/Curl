@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Networking/Curl.Networking.UnitTests/TcpConnectorQuicTests.LocalBinding.cs]
 requirement: none
 created: 2026-12-19
-completed:
+completed: 2026-12-19
 ---
 # BL-6956 — Fix AF-1052: UdpChannelOpener_OpenFrom_BindsTheFirstFreePortOfTheRange ends in Assert.Inconclusive, so it can pass as skipped
 
@@ -41,12 +41,15 @@ The finding closes only when a later re-audit by the quality auditor confirms th
 
 ## Acceptance criteria
 
-- [ ] The finding's reproduction, run from the repository root, gives the expected result, not the actual one it recorded.
-- [ ] `dotnet build` and the fast tests (`dotnet test --filter "TestCategory!=Integration"`) pass.
+- [x] The finding's reproduction, run from the repository root, gives the expected result, not the actual one it recorded.
+- [x] `dotnet build` and the fast tests (`dotnet test --filter "TestCategory!=Integration"`) pass.
 
 ## Notes
+
+The test now uses the OpenFromAHeldPortWithAFreeOneAfter helper BL-6955 added (a lost port race starts again with a new pair; twenty in a row fail, never inconclusive). The reproduction now finds no Assert.Inconclusive in TcpConnectorQuicTests.LocalBinding.cs. Proved by hand: making TcpDialer.BindLocalEnd step the port by 2 made the test fail; reverted. Curl.Networking.UnitTests fast: 5924 passed, 0 failed. No production change.
 
 ## Log
 
 - 2026-12-19: Created.
 - 2026-12-19: Backlog -> Doing. Criteria at claim: b49d23ab 9742157d.
+- 2026-12-19: Doing -> Done. Inconclusive replaced by the retrying helper; proven by stepping the port by 2
