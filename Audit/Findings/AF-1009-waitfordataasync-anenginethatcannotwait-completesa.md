@@ -42,6 +42,8 @@ Select-String -Path Curl.Api.UnitTests/WebSockets/IEasyWebSocketWaitForDataTests
 
 ## Re-audits
 
+- 2026-12-19 | 2026-12-19_0307.md | reproduces: no | The flat path no longer exists (ADR-1540 layout). Ran the same Select-String on Hosts/Api/Curl.Api.UnitTests/WebSockets/IEasyWebSocketWaitForDataTests.cs: line 16 now asserts Assert.IsTrue(waiting.IsCompletedSuccessfully). The weak check is gone.
+
 ## Log
 
 - 2026-12-04: filed proposed.

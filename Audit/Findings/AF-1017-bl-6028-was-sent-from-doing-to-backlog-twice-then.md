@@ -7,8 +7,8 @@ status: accepted
 reason: Accepted under Stewart's standing accept of 2026-11-02.
 key: process:logs:BL-6028:redone-work
 reproduction: none
-task: BL-6367
-tasks: BL-6367
+task: BL-6922
+tasks: BL-6367, BL-6922
 found: 2026-12-04
 found-at: f039550068ef06ade31c27347dd15b363f7bbddd
 scorecard: 2026-12-04_1412.md
@@ -41,6 +41,8 @@ powershell -NoProfile -File Audit/Tools/Measure-FactoryProcess.ps1 -Since 2026-1
 - Actual: BL-6028 claims 2; two 'Doing -> Backlog' log lines (2026-11-26 and 2026-11-27).
 
 ## Re-audits
+
+- 2026-12-19 | 2026-12-19_0307.md | reproduces: yes | The redone-work rule is crossed again: lane 9 sent BL-6918 back to Backlog at 18:48:05, 19:48:05 and 20:48:05 and claimed it a 4th time, with no split or block. The logged reason is 'run ended without FACTORY: DONE', not BL-6028's held file. The task's own Log does not record these moves.
 
 ## Log
 
