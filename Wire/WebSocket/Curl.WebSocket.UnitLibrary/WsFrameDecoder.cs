@@ -73,6 +73,12 @@ public sealed class WsFrameDecoder(IWsFrameDecodeObserver? observer = null, bool
     /// </summary>
     public bool EndsInsideFrame => headCount > 0 || isFrameOpen;
 
+    /// <summary>
+    /// Gets whether a close frame has been decoded in full. curl 8.24.0 then stops receiving, so the
+    /// transfer ends although the server keeps the connection open (<c>seen_close</c>, BL-6884).
+    /// </summary>
+    public bool HasSeenClose { get; private set; }
+
     /// <summary>The message curl 8.23.0 fails with when the connection ends inside a frame.</summary>
     public const string IncompleteFrameMessage = "[WS] decode ended with incomplete frame";
 
@@ -288,6 +294,7 @@ public sealed class WsFrameDecoder(IWsFrameDecodeObserver? observer = null, bool
         }
         else if (opcode == WsOpcode.Close)
         {
+            HasSeenClose = true;
             observer.CloseReceived(controlPayload.WrittenSpan);
         }
     }

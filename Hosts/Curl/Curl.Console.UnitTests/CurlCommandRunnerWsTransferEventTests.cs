@@ -99,7 +99,6 @@ public sealed class CurlCommandRunnerWsTransferEventTests
             + "* [WS] decoded passing [TEXT payload=2/2]" + InfoEnd
             + "* [WS] decoded decoded [CLOSE payload=0/0]" + InfoEnd
             + "* [WS] websocket established, callback mode" + InfoEnd
-            + "{ [0 bytes data]" + InfoEnd
             + "* shutting down connection #0" + InfoEnd);
         Assert.AreEqual("hi", Encoding.Latin1.GetString(standardOutput.ToArray()));
     }
@@ -196,7 +195,6 @@ public sealed class CurlCommandRunnerWsTransferEventTests
             + "<= Recv data, 11 bytes (0xb)\n"
             + "0000: ..hello....\n"
             + "hello\x03\xe8"
-            + "<= Recv data, 0 bytes (0x0)\n"
             + "* shutting down connection #0\n",
             WithMeasuredKey(Encoding.Latin1.GetString(standardOutput.ToArray())));
     }

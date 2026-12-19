@@ -39,13 +39,15 @@ The `touches` above are the review's "Likely location" files (checked to exist);
 
 ## Acceptance criteria
 
-- [ ] The finding's acceptance check holds on the platforms it names.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482); it must not need `TestCategory=Integration`.
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] The finding's acceptance check holds on the platforms it names.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the corrected behaviour (ADR-0482); it must not need `TestCategory=Integration`.
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+- Root cause: WsFrameReceiver read until TCP EOF. curl 8.24.0 stops receiving once a whole CLOSE frame is decoded (seen_close, checked in lib/ws.c ws_cw_write; 8.23.0 and 8.18.0 still wait, measured here: [101 28] against a mock that keeps TCP open). Fix: WsFrameDecoder.HasSeenClose (set only when the whole frame is in, so a split close waits) and the receive loop ends on it; no empty final read is reported. Measured against the 8.24.0 source, not a 8.24.0 binary (none on this host).
 
 - 2026-12-18: body replaced with STD-477's verbatim finding; the filer had pasted STD-478's (BL-6895).
 

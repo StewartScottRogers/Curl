@@ -41,8 +41,9 @@ namespace Curl.Original.Protocol.Ws;
 /// <see langword="null" /> writes each read's payload in one write.
 /// </param>
 /// <remarks>
-/// Measured against curl 8.21.0 (BL-581): a close frame is neither answered nor the end, so
-/// reading goes on until the connection closes; every ping answered is echoed in one pong,
+/// Measured against curl 8.21.0 (BL-581): a close frame is not answered; curl 8.24.0 ends the
+/// transfer once a close frame is decoded (<c>seen_close</c>, BL-6884), so the read that holds it is the last,
+/// where 8.21.0 read on until the connection closed. Every ping answered is echoed in one pong,
 /// but when several pings complete in the bytes of one read only the last is answered, as
 /// curl replaces a pong it has not yet sent. A protocol violation fails with 56 after the
 /// payload decoded before it has been handed on, and no pong is sent for that read.
@@ -112,7 +113,7 @@ internal sealed class WsFrameReceiver(IConnection connection, IWebSocketRandomSo
         CancellationToken cancellationToken)
     {
         byte[] buffer = new byte[ReadBufferSize];
-        while (true)
+        while (rawMode || !decoder.HasSeenClose)
         {
             int read = await ReadAsync(buffer, cancellationToken).ConfigureAwait(false);
             if (read == 0)
