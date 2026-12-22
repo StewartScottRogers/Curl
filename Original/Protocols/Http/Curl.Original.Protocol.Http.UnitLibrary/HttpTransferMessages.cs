@@ -426,19 +426,8 @@ internal static class HttpTransferMessages
     internal static string Http3ReadStreamFailed(string errorName) =>
         $"nghttp3_conn_read_stream returned error: {errorName}";
 
-    /// <summary>
-    /// Gives an HTTP/2 error code's name as nghttp2's <c>nghttp2_http2_strerror</c> gives it,
-    /// <c>unknown</c> for a code RFC 9113 does not list.
-    /// </summary>
-    internal static string Http2ErrorName(Curl.Http2.Http2ErrorCode errorCode) =>
-        (uint)errorCode < Http2ErrorNames.Length ? Http2ErrorNames[(uint)errorCode] : "unknown";
-
-    private static readonly string[] Http2ErrorNames =
-    [
-        "NO_ERROR", "PROTOCOL_ERROR", "INTERNAL_ERROR", "FLOW_CONTROL_ERROR", "SETTINGS_TIMEOUT",
-        "STREAM_CLOSED", "FRAME_SIZE_ERROR", "REFUSED_STREAM", "CANCEL", "COMPRESSION_ERROR",
-        "CONNECT_ERROR", "ENHANCE_YOUR_CALM", "INADEQUATE_SECURITY", "HTTP_1_1_REQUIRED",
-    ];
+    /// <summary>Gives an HTTP/2 error code's name as curl prints it (<see cref="Curl.Http2.Http2ErrorCodeName.Of" />).</summary>
+    internal static string Http2ErrorName(Curl.Http2.Http2ErrorCode errorCode) => Curl.Http2.Http2ErrorCodeName.Of(errorCode);
 
     /// <summary>
     /// The exit 100 message for one head line, or one header with its continuation lines

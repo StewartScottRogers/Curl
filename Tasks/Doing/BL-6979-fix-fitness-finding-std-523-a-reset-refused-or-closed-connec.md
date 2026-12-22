@@ -44,13 +44,37 @@ The `touches` above are the review's likely source files, or the nearest match w
 
 ## Acceptance criteria
 
-- [ ] STD-523's acceptance check holds on the platforms it names.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] STD-523's acceptance check holds on the platforms it names.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 - [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+Root cause: `Http2StreamResetException`, `Http2GoAwayException`, `Http2ProtocolException` and `HpackDecodingException` are not
+`IOException`s, and failed reads during the CONNECT were not turned into a `ConnectResult`, so both reached the console's
+last-resort handler: exit 2, no `-w`, no further URL. Confirmed on the claimed tree for every form the finding lists.
+
+Measured 2026-12-22 against a mock TLS proxy that negotiates h2 (C#, 127.0.0.1, kept outside the repository), with curl 8.24.0
+(official Windows LibreSSL build, and `curlimages/curl:8.24.0`, OpenSSL 3.5.10) and with this tree's `curl` on Windows and, in the
+`dotnet/sdk:10.0` container, on Linux. The table is in ADR-1686. After the fix:
+
+- The repro prints `[000 56]`, `ok`, `[200 0]` and exits 0; `https://bad.test/` alone exits 56. `-Z` gives the same lines and exit 56,
+  as curl's does. `--retry 1` does not retry and `--retry 1 --retry-all-errors` retries once, as curl does.
+- RST_STREAM (error 0, 2, 7, 8), GOAWAY with last stream 0, a close with and without `close_notify`, a TCP reset, a reply without
+  `:status` and a reset in mid-tunnel (`-p http://` and in the target's TLS handshake) give curl's exit code and text on both platforms.
+- Left different, exit 28 in curl: a proxy that ends the stream with END_STREAM, sends DATA before its answer, or a header block that
+  cannot be decoded (ADR-1686). On Linux a tunnel closed with `close_notify` after the target's handshake is exit 56 in both, but
+  curl's text is `OpenSSL SSL_read: SSL_ERROR_SYSCALL, errno 0` and ours is `Failure when receiving data from the peer`.
+
+Found, not fixed here: an upload of more than 64 KiB through an HTTP/2 tunnel (`-T big -p http://...`) ends the run with exit 2,
+`This method may not be called when another read operation is pending.`, because the tunnel's write reads the proxy's frames for window
+while the handler's own read is pending. curl uploads it. An upload whose tunnel is reset can meet the same race.
+
+Quality: the four changed libraries (`Curl.Protocol.Abstractions`, `Curl.Http2`, `Curl.Networking`, `Curl.Original.Protocol.Http`) have 0 failing
+members in `Measure-CodeQuality.ps1 -SkipTestRun`, scored on the coverage of 13 test projects that reach them, not of every one: a
+library's coverage is the merge of its reports, so the rest could only add to it.
 
 ## Log
 

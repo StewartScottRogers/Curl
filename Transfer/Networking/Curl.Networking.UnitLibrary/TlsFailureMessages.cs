@@ -912,11 +912,12 @@ internal static class TlsFailureMessages
         : null;
 
     // The error string an exception of the handshake's chain carries, as curl prints it. .NET's OpenSSL words an oversized
-    // record "packet length too long", where curl's says "data length too long"; the server's close_notify is an empty error queue.
+    // record "packet length too long", where curl's says "data length too long"; the server's close_notify is an empty error queue,
+    // and so is a proxy that closed the HTTP/2 tunnel under the handshake (STD-523, measured with curl 8.24.0).
     private static string? OpenSslNamedError(Exception exception) =>
         exception.Message.StartsWith(OpenSslPacketLengthTooLongCode, StringComparison.Ordinal) ? OpenSslDataLengthTooLong
         : exception.Message.StartsWith(OpenSslErrorStringPrefix, StringComparison.Ordinal) ? exception.Message
-        : exception.Message.Contains(OpenSslZeroReturnNamed, StringComparison.Ordinal) ? OpenSslEmptyErrorQueue
+        : exception is HttpProxyTunnelEndedException || exception.Message.Contains(OpenSslZeroReturnNamed, StringComparison.Ordinal) ? OpenSslEmptyErrorQueue
         : null;
 
     /// <summary>
@@ -1401,8 +1402,15 @@ internal static class TlsFailureMessages
     private static X509SubjectAlternativeNameExtension? FindAlternativeNames(X509Certificate2 certificate) =>
         certificate.Extensions.OfType<X509SubjectAlternativeNameExtension>().FirstOrDefault();
 
+    // The message of the failed read that ended the handshake: the proxy's end of the HTTP/2 tunnel it ran in (STD-523),
+    // or a socket error.
     private static string? RecvFailure(Exception exception, FrozenDictionary<SocketError, string> socketErrorTexts)
     {
+        if (FindInnerException<HttpProxyTunnelEndedException>(exception) is { } tunnelEnd)
+        {
+            return tunnelEnd.CurlMessage;
+        }
+
         var socketError = FindInnerException<SocketException>(exception);
         return socketError is null
             ? null
