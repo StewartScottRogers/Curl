@@ -71,6 +71,32 @@ public sealed class CertificateCheckHooks
         return CheckedAsync(result, target.Host, target.Port, handshook, cancellationToken);
     }
 
+    /// <summary>
+    /// Runs every check on the chain of the TLS an earlier transfer put on a kept connection in place, unless these checks
+    /// accepted it before (ADR-1715), and closes the connection when one refuses. An accepted one's later data
+    /// connections are checked with the port of <paramref name="target" />.
+    /// </summary>
+    /// <param name="result">The connect's result.</param>
+    /// <param name="target">The host and port the connect was made to.</param>
+    /// <param name="cancellationToken">Cancels the checks.</param>
+    /// <returns><see langword="true" /> when a check refused the chain and the connection was closed; <see langword="false" /> when it may be used, or holds no such TLS.</returns>
+    internal async ValueTask<bool> ClosesRefusedUpgradeAsync(ConnectResult result, ConnectTarget target, CancellationToken cancellationToken)
+    {
+        if (result.Connection is not { Session.TlsUpgrade: { } upgrade } connection)
+        {
+            return false;
+        }
+
+        if (!IsAccepted(upgrade.PeerCertificates)
+            && await RefusalAfterDisposingAsync(upgrade.PeerCertificates, connection, target.Host, target.Port, cancellationToken).ConfigureAwait(false) is not null)
+        {
+            return true;
+        }
+
+        _targetsOfConnections.AddOrUpdate(upgrade.Connection, target);
+        return false;
+    }
+
     /// <summary>Runs every check on the chain of a QUIC connect curl accepted, one that reported no certificate included (ADR-1682).</summary>
     /// <param name="result">The connect's result.</param>
     /// <param name="target">The host and port the connect was made to.</param>
@@ -130,7 +156,11 @@ public sealed class CertificateCheckHooks
     private bool IsUnchecked(ConnectResult result, bool handshook) =>
         result.PeerCertificates.Count == 0
             ? !handshook
-            : result.IsReused && _acceptedChains.TryGetValue(result.PeerCertificates, out _);
+            : result.IsReused && IsAccepted(result.PeerCertificates);
+
+    /// <summary>Whether these checks let this very chain stand before. An empty chain never counts: one empty list serves every connection.</summary>
+    private bool IsAccepted(IReadOnlyList<ReadOnlyMemory<byte>> peerCertificates) =>
+        peerCertificates.Count > 0 && _acceptedChains.TryGetValue(peerCertificates, out _);
 
     /// <summary>Runs the checks in order until one refuses, disposing <paramref name="connection" /> when one refuses or throws.</summary>
     /// <returns>The first refusal, or <see langword="null" /> when every check let the chain stand.</returns>

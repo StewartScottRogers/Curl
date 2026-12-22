@@ -156,6 +156,14 @@ public sealed class IConnectionTests
     }
 
     [TestMethod]
+    public void TlsUpgrade_WhenNotOverridden_IsNull()
+    {
+        IConnectionSession session = new UnusedSession();
+
+        Assert.IsNull(session.TlsUpgrade);
+    }
+
+    [TestMethod]
     public async Task WriteWithoutBlockingAsync_WhenNotOverridden_WritesAndFlushesTheWholeBufferAndAnswersItsLength()
     {
         TestDiagnostics diagnostics = TestDiagnostics.For(TestContext);

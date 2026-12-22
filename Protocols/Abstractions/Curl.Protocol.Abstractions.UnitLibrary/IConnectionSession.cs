@@ -39,4 +39,12 @@ public interface IConnectionSession
     /// curl's do until its <c>notify MAX_CONCURRENT_STREAMS</c> (measured, BL-6234 Notes).
     /// </summary>
     Task ConcurrentTransferLimitSettled => Task.CompletedTask;
+
+    /// <summary>
+    /// Gets the TLS the session put on the connection after it was opened in plaintext, or
+    /// <see langword="null" />, the default, when it put none. The pool knows such a connection only as the
+    /// plaintext one, so a session that keeps one for a later transfer must give it here: a certificate check
+    /// that has not judged its chain judges it before the connection is reused (ADR-1715).
+    /// </summary>
+    InPlaceTlsUpgrade? TlsUpgrade => null;
 }

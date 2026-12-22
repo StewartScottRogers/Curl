@@ -56,10 +56,14 @@ internal sealed class FtpKeptConnection(string loginKey) : IConnectionSession
     /// <summary>
     /// Gets or sets the connection <c>AUTH</c> secured over the pooled one, which a reused
     /// transfer talks on, as curl 8.22.0 keeps an explicit FTPS
-    /// control connection in TLS for the next URL (CGR-165, BL-3694); <see langword="null" />
+    /// control connection in TLS for the next URL (CGR-165, BL-3694), and the chain its handshake reported,
+    /// which a certificate check judges before the reuse (ADR-1715); <see langword="null" />
     /// when the session talks on the pooled connection itself.
     /// </summary>
-    public IConnection? SecuredControl { get; set; }
+    public InPlaceTlsUpgrade? SecuredControl { get; set; }
+
+    /// <inheritdoc />
+    InPlaceTlsUpgrade? IConnectionSession.TlsUpgrade => SecuredControl;
 
     /// <summary>Tells whether the connection was made for the login <paramref name="key" /> names.</summary>
     /// <param name="key">A transfer's <see cref="LoginKeyOf" />.</param>

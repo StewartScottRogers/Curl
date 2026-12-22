@@ -250,6 +250,9 @@ internal sealed class FtpSession(
     /// <summary>The control connection <c>AUTH</c> upgraded to TLS, which the session owns.</summary>
     private IConnection? securedControl;
 
+    /// <summary>The TLS <c>AUTH</c> put on the control connection, by this transfer or by the one that kept it.</summary>
+    private InPlaceTlsUpgrade? controlUpgrade = reused?.SecuredControl;
+
     /// <summary>Whether <c>CCC</c> cleared TLS from the control connection, which is then never kept (CGR-165).</summary>
     private bool controlCleared;
 
@@ -592,7 +595,7 @@ internal sealed class FtpSession(
         connectPhaseFinished = true;
         if (reused.SecuredControl is { } secured)
         {
-            control.SwitchTo(secured);
+            control.SwitchTo(secured.Connection);
         }
 
         control.ReadFirst(reused.UnreadBytes);
@@ -834,6 +837,7 @@ internal sealed class FtpSession(
         }
 
         securedControl = connection;
+        controlUpgrade = new InPlaceTlsUpgrade(connection, secured.PeerCertificates);
         control.SwitchTo(connection);
         controlSecured = true;
         log.ControlSecured();
@@ -3339,7 +3343,7 @@ internal sealed class FtpSession(
             return false;
         }
 
-        kept.SecuredControl = ReferenceEquals(control.Connection, originalControl) ? null : control.Connection;
+        kept.SecuredControl = controlUpgrade;
 
         // The kept session owns AUTH's secured connection now, so disposing the session leaves it open.
         securedControl = null;

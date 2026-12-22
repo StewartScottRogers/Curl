@@ -1,6 +1,6 @@
 # ADR-1682: Certificate checks run on every QUIC connect, and on a reused or resumed connection they have not accepted
 
-- **Status:** Accepted; extended by ADR-1695 to the handshakes extensions run themselves
+- **Status:** Accepted; extended by ADR-1695 to the handshakes extensions run themselves and by ADR-1715 to kept connections secured in place
 - **Date:** 2026-12-21
 
 Decided by Claude under Stewart's delegation (root `CLAUDE.md`, "Decisions"), in BL-6982 (EXT-229). It replaces what
@@ -52,7 +52,7 @@ A refusal keeps ADR-1016's shape: the connection is closed with nothing sent and
   | Connection | Checked | DANE name |
   | --- | --- | --- |
   | TLS over TCP through the connector, the origin behind a proxy included | when connected, and when reused unless accepted before | `_tcp` |
-  | In-place upgrade (STARTTLS, `AUTH TLS`) | after the handshake | `_tcp` |
+  | In-place upgrade (STARTTLS, `AUTH TLS`) | after the handshake, and when reused unless accepted before (ADR-1715) | `_tcp` |
   | FTPS data connections | after the handshake, resumed or not, on the control connection's port (ADR-1690) | `_tcp` |
   | HTTP/3: `--http3`, `--http3-only`, Alt-Svc | when connected, and when reused unless accepted before | `_tcp` |
   | Connections transfer and scheme hooks open through the lent connector | as the connector's | `_tcp` |
@@ -61,5 +61,5 @@ A refusal keeps ADR-1016's shape: the connection is closed with nothing sent and
   | `coaps://` | after the server's flight, before the key exchange | `_udp` |
   | The `--dns-over-quic` resolver | after the QUIC handshake, before the first query; a refusal ends as exit 6 | `_udp` |
 
-- Not covered: a reused connection that was secured in place (STARTTLS), and the TLS connections over TCP to a
+- Not covered: the TLS connections over TCP to a
   `--dns-over-tls`, Oblivious DoH or `--doh-url` resolver (ADR-1695).
