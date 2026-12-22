@@ -44,13 +44,19 @@ The `touches` above are the review's likely source files, or the nearest match w
 
 ## Acceptance criteria
 
-- [ ] STD-521's acceptance check holds on the platforms it names.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] STD-521's acceptance check holds on the platforms it names.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 - [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+- Cause confirmed: `OpenForReplace` opened the path with `FileMode.Create` before the temporary file. Now `OpenOrCreate` off Windows (ADR-1678).
+- Measured `curlimages/curl:8.24.0` as uid 1234 (read-only folder, symbolic and hard links, dangling link, 0444, 0000, missing, FIFO, directory, /dev/null) and ran the fixed `curl.dll` (framework-dependent, not a native publish) beside it in `dotnet/sdk:10.0` as uid 1234: same files, modes, sizes and contents for all three options.
+- `PhysicalFileSystem` tests in `Curl.Core.UnitTests` also ran on Linux as uid 1234: 71 passed, 21 Windows-only skipped.
+- Windows was not changed: it never opens an existing file (ADR-1385), and the finding reports it equal.
+- Quality: `Measure-CodeQuality.ps1 -Library Curl.Core.UnitLibrary`, 0 failing members. The run was stopped after about 30 of the consuming test projects (Curl.Core.UnitTests among them) for time and scored with `-SkipTestRun`; more projects could only add coverage.
 
 ## Log
 

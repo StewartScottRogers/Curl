@@ -32,12 +32,82 @@ public sealed class PhysicalFileSystemReplaceTests
             content.Write("er"u8.ToArray(), 0, 2);
             await content.FlushAsync();
 
-            Assert.AreEqual(string.Empty, File.ReadAllText(path));
+            Assert.AreEqual("old", File.ReadAllText(path));
             Assert.HasCount(2, Directory.GetFiles(directory, "*"));
         }
 
         Assert.AreEqual("newer", File.ReadAllText(path));
         CollectionAssert.AreEqual(new[] { path }, Directory.GetFiles(directory));
+    }
+
+    [TestMethod]
+    public async Task OpenForWriteAsync_ReplaceWhoseTemporaryFileCannotBeCreated_KeepsTheOldContent()
+    {
+        string folder = Directory.CreateDirectory(Path.Combine(directory, "gone-soon")).FullName;
+        string moved = Path.Combine(directory, "moved");
+        string path = Path.Combine(folder, "jar.txt");
+        File.WriteAllText(path, "old");
+
+        // Moving the folder away between the path's open and the temporary file's stands in for
+        // a folder that refuses a new file, which a test cannot arrange on every platform.
+        PhysicalFileSystem fileSystem = new(setsUnixCreateMode: false, readReplaceableMode: handle =>
+        {
+            handle.Dispose();
+            Directory.Move(folder, moved);
+            return Mode0666;
+        });
+
+        FileOpenResult opened = await OpenForReplaceAsync(fileSystem, path);
+
+        Assert.IsFalse(opened.IsOpen);
+        Assert.AreEqual("old", File.ReadAllText(Path.Combine(moved, "jar.txt")));
+    }
+
+    [TestMethod]
+    [OSCondition(ConditionMode.Exclude, OperatingSystems.Windows)]
+    public async Task TryReplaceFileAsync_FileInAFolderNotWritableOffWindows_KeepsItsContent()
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        if (Environment.IsPrivilegedProcess)
+        {
+            Assert.Inconclusive("Root may create a file in a folder that is not writable.");
+        }
+
+        string path = FileHolding("jar.txt", "old");
+        UnixFileMode folderMode = File.GetUnixFileMode(directory);
+        File.SetUnixFileMode(directory, UnixFileMode.UserRead | UnixFileMode.UserExecute);
+
+        try
+        {
+            bool replaced = await new PhysicalFileSystem().TryReplaceFileAsync(path, "new"u8.ToArray(), Mode0666, CancellationToken.None);
+
+            Assert.IsFalse(replaced);
+            Assert.AreEqual("old", File.ReadAllText(path));
+        }
+        finally
+        {
+            File.SetUnixFileMode(directory, folderMode);
+        }
+    }
+
+    [TestMethod]
+    [OSCondition(ConditionMode.Exclude, OperatingSystems.Windows)]
+    public async Task TryReplaceFileAsync_LinkToAFileOffWindows_IsReplacedAndItsTargetKeepsItsContent()
+    {
+        string target = FileHolding("real", "KEEP");
+        string link = Path.Combine(directory, "jar.txt");
+        File.CreateSymbolicLink(link, "real");
+
+        bool replaced = await new PhysicalFileSystem().TryReplaceFileAsync(link, "b=1"u8.ToArray(), Mode0666, CancellationToken.None);
+
+        Assert.IsTrue(replaced);
+        Assert.IsNull(new FileInfo(link).LinkTarget);
+        Assert.AreEqual("b=1", File.ReadAllText(link));
+        Assert.AreEqual("KEEP", File.ReadAllText(target));
     }
 
     [TestMethod]
@@ -112,7 +182,7 @@ public sealed class PhysicalFileSystemReplaceTests
 
     [TestMethod]
     [OSCondition(ConditionMode.Exclude, OperatingSystems.Windows)]
-    public async Task TryReplaceFileAsync_SymbolicLinkOffWindows_IsReplacedAndItsTargetGetsNothing()
+    public async Task TryReplaceFileAsync_DanglingLinkOffWindows_IsReplacedAndItsTargetIsCreatedEmpty()
     {
         string target = Path.Combine(directory, "victim.txt");
         string link = Path.Combine(directory, "jar.txt");
