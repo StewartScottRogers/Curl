@@ -1,0 +1,36 @@
+using System.Security.Cryptography;
+using System.Security.Cryptography.X509Certificates;
+
+namespace Curl.Extension.Sigstore;
+
+/// <summary>A trusted Fulcio or timestamp authority's certificates: self-signed roots, and the intermediates beside them.</summary>
+/// <param name="Certificates">The certificates, in any order.</param>
+/// <param name="ValidFor">When the authority was in use.</param>
+internal sealed record TrustedCertificateAuthority(X509Certificate2Collection Certificates, ValidityPeriod ValidFor)
+{
+    /// <summary>Tells whether <paramref name="certificate" /> chains to one of the authority's roots at <paramref name="time" />.</summary>
+    /// <param name="certificate">The certificate.</param>
+    /// <param name="time">The moment every certificate of the chain, and the authority, must be valid.</param>
+    /// <param name="extendedKeyUsage">The object identifier of the extended key usage the chain must allow.</param>
+    /// <returns><see langword="true" /> when it does. Revocation is not checked and nothing is downloaded.</returns>
+    public bool Issued(X509Certificate2 certificate, DateTimeOffset time, string extendedKeyUsage)
+    {
+        if (!ValidFor.Contains(time))
+        {
+            return false;
+        }
+
+        using X509Chain chain = new();
+        chain.ChainPolicy.TrustMode = X509ChainTrustMode.CustomRootTrust;
+        chain.ChainPolicy.RevocationMode = X509RevocationMode.NoCheck;
+        chain.ChainPolicy.DisableCertificateDownloads = true;
+        chain.ChainPolicy.VerificationTime = time.UtcDateTime;
+        chain.ChainPolicy.ApplicationPolicy.Add(new Oid(extendedKeyUsage));
+        foreach (var authority in Certificates)
+        {
+            (authority.SubjectName.RawData.AsSpan().SequenceEqual(authority.IssuerName.RawData) ? chain.ChainPolicy.CustomTrustStore : chain.ChainPolicy.ExtraStore).Add(authority);
+        }
+
+        return chain.Build(certificate);
+    }
+}

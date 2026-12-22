@@ -36,7 +36,7 @@ public sealed class SigstoreVerificationTests
         using var other = ECDsa.Create(ECCurve.NamedCurves.nistP256);
         using var intermediate = fulcio.Issue(other);
 
-        Assert.IsNull(SigstoreVerification.FailureOf(Artifact, Bundle(certificate), [fulcio.Root, intermediate], SigstoreFixture.Email, null));
+        Assert.IsNull(SigstoreVerification.FailureOf(Artifact, Bundle(certificate), fulcio.TrustedRoot with { CertificateAuthorities = [new([fulcio.Root, intermediate], ValidityPeriod.Always)] }, SigstoreFixture.Email, null));
     }
 
     [TestMethod]
@@ -60,7 +60,7 @@ public sealed class SigstoreVerificationTests
     public void FailureOf_LoggedAfterTheCertificateExpired_Fails_FulcioShortLivedCertificates()
     {
         using var certificate = fulcio.Issue(signer);
-        var late = SigstoreBundle.Parse(Encoding.UTF8.GetBytes(SigstoreFixture.Bundle(certificate, Artifact, SigstoreFixture.Sign(signer, Artifact), integratedTime: "1790857000")))!;
+        var late = SigstoreBundle.Parse(Encoding.UTF8.GetBytes(fulcio.Bundle(certificate, Artifact, SigstoreFixture.Sign(signer, Artifact), integratedTime: "1790857000")))!;
 
         StringAssert.Contains(Verify(late, SigstoreFixture.Email, null), "chain");
     }
@@ -68,9 +68,12 @@ public sealed class SigstoreVerificationTests
     [TestMethod]
     public void FailureOf_AnUnreadableCertificate_Fails()
     {
-        var bundle = new SigstoreBundle([1, 2, 3], "SHA2_256", SHA256.HashData(Artifact), [], SigstoreFixture.IssuedAt);
+        using var certificate = fulcio.Issue(signer);
+        using TimestampAuthorityFixture authority = new();
+        var bundle = Bundle(certificate);
+        bundle = bundle with { Certificate = [1, 2, 3], LogEntries = [], TimestampResponses = [authority.Respond(bundle.Signature)] };
 
-        StringAssert.Contains(Verify(bundle, SigstoreFixture.Email, null), "chain");
+        StringAssert.Contains(SigstoreVerification.FailureOf(Artifact, bundle, fulcio.TrustedRoot with { TimestampAuthorities = [authority.Trusted] }, SigstoreFixture.Email, null), "chain");
     }
 
     [TestMethod]
@@ -108,8 +111,8 @@ public sealed class SigstoreVerificationTests
     }
 
     private SigstoreBundle Bundle(X509Certificate2 certificate, byte[]? signature = null, string algorithm = "SHA2_256") =>
-        SigstoreBundle.Parse(Encoding.UTF8.GetBytes(SigstoreFixture.Bundle(certificate, Artifact, signature ?? SigstoreFixture.Sign(signer, Artifact), algorithm: algorithm)))!;
+        SigstoreBundle.Parse(Encoding.UTF8.GetBytes(fulcio.Bundle(certificate, Artifact, signature ?? SigstoreFixture.Sign(signer, Artifact), algorithm: algorithm)))!;
 
     private string? Verify(SigstoreBundle bundle, string identity, string? issuer) =>
-        SigstoreVerification.FailureOf(Artifact, bundle, [fulcio.Root], identity, issuer);
+        SigstoreVerification.FailureOf(Artifact, bundle, fulcio.TrustedRoot, identity, issuer);
 }

@@ -15,13 +15,13 @@ public sealed class SigstoreBundleTests
         using var key = ECDsa.Create(ECCurve.NamedCurves.nistP256);
         using var certificate = fulcio.Issue(key);
 
-        var bundle = SigstoreBundle.Parse(Encoding.UTF8.GetBytes(SigstoreFixture.Bundle(certificate, Artifact, [9, 8, 7])))!;
+        var bundle = SigstoreBundle.Parse(Encoding.UTF8.GetBytes(fulcio.Bundle(certificate, Artifact, [9, 8, 7])))!;
 
         CollectionAssert.AreEqual(certificate.RawData, bundle.Certificate);
         Assert.AreEqual("SHA2_256", bundle.DigestAlgorithm);
         CollectionAssert.AreEqual(SHA256.HashData(Artifact), bundle.Digest);
         CollectionAssert.AreEqual(new byte[] { 9, 8, 7 }, bundle.Signature);
-        Assert.AreEqual(SigstoreFixture.IssuedAt.AddMinutes(5), bundle.IntegratedTime);
+        Assert.AreEqual(SigstoreFixture.IssuedAt.AddMinutes(5), bundle.LogEntries.Single().IntegratedTime);
         Assert.IsTrue(bundle.DigestMatches(Artifact));
         Assert.IsFalse(bundle.DigestMatches([1]));
     }
@@ -33,10 +33,25 @@ public sealed class SigstoreBundleTests
         using var key = ECDsa.Create(ECCurve.NamedCurves.nistP256);
         using var certificate = fulcio.Issue(key);
 
-        var bundle = SigstoreBundle.Parse(Encoding.UTF8.GetBytes(SigstoreFixture.Bundle(certificate, Artifact, [1], "v0.2", integratedTime: "1790856300")))!;
+        var bundle = SigstoreBundle.Parse(Encoding.UTF8.GetBytes(fulcio.Bundle(certificate, Artifact, [1], "v0.2", integratedTime: "1790856300")))!;
 
         CollectionAssert.AreEqual(certificate.RawData, bundle.Certificate);
-        Assert.AreEqual(SigstoreFixture.IssuedAt.AddMinutes(5), bundle.IntegratedTime);
+        Assert.AreEqual(SigstoreFixture.IssuedAt.AddMinutes(5), bundle.LogEntries.Single().IntegratedTime);
+    }
+
+    [TestMethod]
+    public void Parse_ARekorV2BundleWithATimestamp_LeavesAbsentPartsEmpty_Proto3Json()
+    {
+        const string json = "{\"mediaType\": \"application/vnd.dev.sigstore.bundle.v0.3+json\", \"verificationMaterial\": {\"certificate\": {\"rawBytes\": \"AA==\"}, \"tlogEntries\": [{\"logId\": {}}], \"timestampVerificationData\": {\"rfc3161Timestamps\": [{\"signedTimestamp\": \"AQI=\"}]}}, \"messageSignature\": {\"messageDigest\": {\"algorithm\": \"SHA2_256\", \"digest\": \"AA==\"}, \"signature\": \"AA==\"}}";
+
+        var bundle = SigstoreBundle.Parse(Encoding.UTF8.GetBytes(json))!;
+
+        var entry = bundle.LogEntries.Single();
+        Assert.IsEmpty(entry.LogId);
+        Assert.IsEmpty(entry.CanonicalizedBody);
+        Assert.IsEmpty(entry.SignedTimestamp);
+        Assert.AreEqual((0L, DateTimeOffset.UnixEpoch), (entry.LogIndex, entry.IntegratedTime));
+        CollectionAssert.AreEqual(new byte[] { 1, 2 }, bundle.TimestampResponses.Single());
     }
 
     [TestMethod]
