@@ -8,7 +8,7 @@ depends-on: []
 touches: [Hosts/Curl/Curl.Console/CurlComposition.cs, Extended/Features/EncryptedDns/Curl.Extension.EncryptedDns.UnitLibrary, Extended/Features/ObliviousDoh/Curl.Extension.ObliviousDoh.UnitLibrary]
 requirement: none
 created: 2026-12-22
-completed:
+completed: 2026-12-22
 ---
 # BL-7088 — Run the certificate-check extensions on --doh-url, --dns-over-tls and Oblivious DoH resolver connections
 
@@ -25,7 +25,7 @@ Reported by the lane that fixed BL-7068 (c958e37ba8, ADR-1695), which covered `-
 - [x] A test through the console's production composition pins, for each of the three resolvers, that a failing check stops the lookup, or that the help states the exception.
 - [x] A refusal names the option, for `--dns-over-quic` too.
 - [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
 
@@ -45,8 +45,10 @@ Reported by the lane that fixed BL-7068 (c958e37ba8, ADR-1695), which covered `-
     runs a QUIC resolver through the whole composition to read the message.
   - `Curl.Api` did not limit session resumption under a check; it does now.
   - Follow-up: BL-7106.
+- 2026-12-22: CI run 51183685704 (d16bf36f1a): Build and test passed on Windows and Linux, and Quality gates (windows-latest) passed. macOS had not run yet.
 
 ## Log
 
 - 2026-12-22: Created.
 - 2026-12-22: Backlog -> Doing. Criteria at claim: aa2d3bc5 9221c113 c271975f efc6e1b7.
+- 2026-12-22: Doing -> Done. Fixed and pushed; CI run 51183685704 (d16bf36f1a) passed the build, fast tests and quality gates on Windows and the build and fast tests on Linux.
