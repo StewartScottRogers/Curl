@@ -48,7 +48,7 @@ The `touches` above are the review's likely source files, or the nearest match w
 
 - 2026-12-22: Reproduced on Windows with a loopback TLS 1.2 and 1.3 server: `[0]` when both records came in one segment, `12345[5]` when they came
   300 ms apart. Git for Windows curl 8.22.0 and Windows' curl 8.23.0 print `12345[5]`, exit 56, either way. Cause: `SslStream.ReadAsync` decrypts
-  every whole record it holds and throws away the earlier ones' plaintext when a later one fails. Fixed (ADR-1719): `ConnectionStream` ends each
+  every whole record it holds and throws away the earlier ones' plaintext when a later one fails. Fixed in `98934e8393` (ADR-1719): `ConnectionStream` ends each
   read at a record's end and `SslStreamConnection` goes through the held records itself, keeping the failure for the next read. The repro now prints
   `12345[5]`, exit 56, in 8 of 8 runs. Tests: `FitnessStd530Tests.cs`, `TlsRecordBoundaryFinderTests.cs`. Left as it is: a bad record received
   in the same segment as the server's last handshake message. The official 8.24.0 build and Linux were not run here; the fix is platform-neutral.
