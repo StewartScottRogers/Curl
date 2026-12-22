@@ -46,6 +46,8 @@ The `touches` above are the review's likely source files, or the nearest match w
 
 ## Notes
 
+- 2026-12-22: Lead from BL-6999's lane, nothing changed yet. Measured on Windows: curl 8.22.0 and 8.23.0 replace a custom `Host` after a redirect to another port; 8.23.0 does so even with `--location-trusted`. Read, not tested: the likely fix is in `RedirectFollower.cs` (about line 1080), comparing the whole origin with `IsSameOrigin` instead of the host name alone.
+
 ## Log
 
 - 2026-12-21: Created.
