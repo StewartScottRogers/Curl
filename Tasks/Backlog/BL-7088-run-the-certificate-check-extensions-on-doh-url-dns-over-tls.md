@@ -29,6 +29,14 @@ Reported by the lane that fixed BL-7068 (c958e37ba8, ADR-1695), which covered `-
 
 ## Notes
 
+- 2026-12-22: Not started. Design from BL-6991's lane, by reading only. ADR-1703 is reserved for it.
+  - Which checks: all three fit. `--dane` looks its TLSA records up through its own named resolver, so it cannot recurse, and it lets an IP address host stand.
+  - `--dns-over-tls`: `ResolverHooks.CheckedBy` already lends `ResolverHookServices.CertificateChecks`. In `DnsOverTlsResolverHook`, wrap the `TcpConnector` with `ConnectorOver` and the TLS provider with `TlsProviderOver`, both from the same hooks, or the check does not learn the port.
+  - Oblivious DoH: wrap the connector in `ObliviousDohResolverHook` with `ConnectorOver`.
+  - `--doh-url`: wrap what `EngineComposition.CreateDohConnector` returns, in `CreateDnsResolver`, `DialingResolverOf` and `CurlComposition.DialingDohResolverOf`, through a function passed in like `EngineExtensionHooks.CertificateCheckingConnectorOver`.
+  - Trap: `KeptDohResolver` (Curl.Api, libcurl) keeps a DoH resolver by its network and TLS options alone. A resolver kept from a transfer without a check would then serve one with a check, unchecked, so the checks must be part of that key.
+  - Naming the option: refusal texts such as `DANE: no TLSA record of ...` do not name it, and a resolver drops the text. `Curl.Networking` need not change: `CertificateCheckingConnector` already wraps the transfer's connector whenever a check is active, so it can collect a refusal made during its own connect and append ` (--dane: <refusal>)` to the failure's message. A `tftp://` or other datagram transfer does not go through it and needs the same.
+
 ## Log
 
 - 2026-12-22: Created.
