@@ -46,6 +46,8 @@ The `touches` above are the review's likely source files, or the nearest match w
 
 ## Notes
 
+- 2026-12-22: From BL-6990 (d4a57d8b16, ADR-1694), by reading only: these object stores have no plain append, so refuse `-a` with `-T` with exit 4 before connecting, using `context.Append` in `UnsentRequestOptionRefusal`.
+
 ## Log
 
 - 2026-12-21: Created.

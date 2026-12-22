@@ -45,7 +45,10 @@ The `touches` above are the review's likely source files, or the nearest match w
 
 ## Notes
 
+- 2026-12-22: Cause confirmed by reading, nothing changed yet: `ObliviousDohResolverHook` builds its own `TcpConnector` with no proxy, `--preproxy` or proxy TLS settings. Plan: (1) let the resolver hook receive the `EndpointProxySelector`, by a default method on `IResolverHook` plus `ResolverHooks.Through(selector)`, set in `CurlComposition` (`CreateNetworkTransferDispatch` and the dialing runner) and `ExtensionHookActivation.HooksOf`; (2) in `ObliviousDohHttpClient` route each URL with `ProxiedEndpointRoute.For`, with `IgnoresInsecure` false or ODoH's documented `-k` stops working; (3) give the connector `preProxy` and a proxy TLS provider from the `Proxy*` fields of `ExtensionTlsTrust`; (4) a selector failure leaves names unresolved, with no direct connection. Keep curl's plain resolver inside that connector, so resolving the proxy's name cannot recurse. See BL-6987 (0b4549f4ba, ADR-1691).
+
 ## Log
 
 - 2026-12-21: Created.
 - 2026-12-22: Backlog -> Doing. Criteria at claim: d94065bf be179a8f 06ae493a c271975f efc6e1b7.
+- 2026-12-22: Doing -> Backlog. Not started: the PC was rebooted. The cause and the plan are in Notes.
