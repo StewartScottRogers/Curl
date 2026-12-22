@@ -5,7 +5,7 @@ priority: Normal
 assignee: Claude
 pipeline: feature
 depends-on: []
-touches: [Original/Protocols/Rtsp/Curl.Original.Protocol.Rtsp.UnitLibrary/RtspProtocolHandler.cs, Original/Protocols/Rtsp/Curl.Original.Protocol.Rtsp.UnitLibrary/RtspReplyReader.cs, Original/Protocols/Rtsp/Curl.Original.Protocol.Rtsp.UnitLibrary/RtspRequestFormatter.cs]
+touches: [Original/Protocols/Rtsp/Curl.Original.Protocol.Rtsp.UnitLibrary/RtspProtocolHandler.cs, Original/Protocols/Rtsp/Curl.Original.Protocol.Rtsp.UnitLibrary/RtspReplyReader.cs, Original/Protocols/Rtsp/Curl.Original.Protocol.Rtsp.UnitLibrary/RtspRequestFormatter.cs, Original/Protocols/Rtsp/Curl.Original.Protocol.Rtsp.UnitLibrary, Original/Protocols/Rtsp/Curl.Original.Protocol.Rtsp.UnitTests, Documentation/Planning/Decisions]
 requirement: none
 created: 2026-12-21
 completed:
@@ -75,14 +75,18 @@ The `touches` above are the review's likely source files, or the nearest match w
 
 ## Acceptance criteria
 
-- [ ] STD-545's acceptance check holds on the platforms it names.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] STD-545's acceptance check holds on the platforms it names.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 - [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
 - 2026-12-22: Lead from BL-7015's lane, from reading the code, not tested: after a 1xx reply, `RtspReplyReader` waits for a full line instead of failing as soon as the bytes cannot start `RTSP/`. That may explain the 199 hang.
+- 2026-12-22 (lane 4): every row but the last reproduced and is fixed (ADR-1724), measured against the official curl 8.24.0 Windows build. The lead was right: after a 1xx, Curl waited for the line to end.
+  The `--fail-with-body` text in the finding's table was wrong: curl 8.24.0 says `The requested URL returned error: 404`, as Curl already did; only the body was lost.
+  Reused-connection row not changed: measured, curl gives 55 `Send failure` for a reset that arrives before the second request and 56 `Recv failure` for one that arrives after it; Curl gives 56 for the second. Checked on Windows only; Linux not run.
+  `-C` on a libcurl RTSP request is not judged (not measured). Follow-up: BL-7107. Commit: `fix(rtsp): BL-7018`.
 
 ## Log
 

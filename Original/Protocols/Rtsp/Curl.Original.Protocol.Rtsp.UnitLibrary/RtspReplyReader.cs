@@ -8,7 +8,7 @@ namespace Curl.Original.Protocol.Rtsp;
 /// counted and either discarded (ADR-0169) or written to the body output (BL-2789).
 /// </summary>
 /// <remarks>
-/// Measured on curl 8.21.0 (BL-591). A header line is read only once a byte after it has
+/// Measured on curl 8.21.0 (BL-591). The status line is read as soon as it ends (curl 8.24.0, BL-7018). A header line is read only once a byte after it has
 /// arrived, or when it is the blank line that ends the head: a server that closes after
 /// <c>RTSP/1.0 200 OK\r\nCSeq: 1\r\n</c> leaves the <c>CSeq</c> line unread, so the reply's
 /// <c>CSeq</c> is 0, while one that closes after <c>…CSeq: 1\r\nPubl</c> has sent a <c>CSeq</c>
@@ -146,7 +146,8 @@ internal static class RtspReplyReader
         catch (RtspTransferException refusal)
         {
             refusal.StatusCode = parser.HasStatus ? parser.StatusCode : 0;
-            refusal.HeaderLength = parser.HasStatus ? lineStart : lineEnd;
+            // curl counts a refused status line in %{size_header} only when it writes it, after an interim reply (BL-7018).
+            refusal.HeaderLength = parser.HasStatus ? lineStart : (keepsRefusedStatusLine ? lineEnd : 0);
             refusal.RefusedLine = keepsRefusedStatusLine && !parser.HasStatus ? line : null;
             throw;
         }
@@ -180,6 +181,11 @@ internal static class RtspReplyReader
                 processed = lineEnd;
             }
 
+            if (statusLineFollowsInterim && frames is null)
+            {
+                RefuseWhatCannotBeginStatusLine(parser, buffer.AsSpan(0, received));
+            }
+
             buffer = MakeRoom(buffer, received);
             int read = await ReceiveAsync(connection, buffer.AsMemory(received, Math.Min(buffer.Length, MaximumHeadLength) - received), cancellationToken).ConfigureAwait(false);
             if (read == 0)
@@ -188,6 +194,18 @@ internal static class RtspReplyReader
             }
 
             received += read;
+        }
+    }
+
+    /// <summary>
+    /// After an interim reply, refuses bytes that cannot begin a status line as soon as they arrive, without waiting
+    /// for their line to end, as curl 8.24.0 does (BL-7018).
+    /// </summary>
+    private static void RefuseWhatCannotBeginStatusLine(RtspReplyHeadParser parser, ReadOnlySpan<byte> received)
+    {
+        if (!parser.HasStatus && !received.IsEmpty && !RtspInterleavedFrameFilter.CouldStartReply(received))
+        {
+            throw new RtspTransferException(CurlExitCode.WeirdServerReply, InvalidStatusLine) { HeaderLength = received.Length, RefusedLine = received.ToArray() };
         }
     }
 
@@ -326,20 +344,20 @@ internal static class RtspReplyReader
     }
 
     /// <summary>
-    /// Finds the end of the next line that can be read: the blank line that ends the head, or a
-    /// line a byte has arrived after that does not begin a continuation line. A header line's
+    /// Finds the end of the next line that can be read: the status line or the blank line that ends the head, or a
+    /// header line a byte has arrived after that does not begin a continuation line. A header line's
     /// continuation lines are part of it, so it ends where its last continuation line ends.
     /// </summary>
     /// <returns>The offset just past the line's last line feed, or 0 when no line can be read yet.</returns>
     private static int ReadableLineEnd(RtspReplyHeadParser parser, ReadOnlySpan<byte> received, int processed)
     {
         int lineEnd = LineEnd(received, processed);
-        if (lineEnd > 0 && IsBlankLine(parser, received[processed..lineEnd]))
+        if (!parser.HasStatus || (lineEnd > 0 && IsBlankLine(received[processed..lineEnd])))
         {
             return lineEnd;
         }
 
-        lineEnd = parser.HasStatus ? EndOfContinuations(received, lineEnd) : lineEnd;
+        lineEnd = EndOfContinuations(received, lineEnd);
         return lineEnd < received.Length ? lineEnd : 0;
     }
 
@@ -369,8 +387,8 @@ internal static class RtspReplyReader
     }
 
     /// <summary>Determines whether <paramref name="line" /> is the blank line that ends the head.</summary>
-    private static bool IsBlankLine(RtspReplyHeadParser parser, ReadOnlySpan<byte> line) =>
-        parser.HasStatus && (line.Length == 1 || (line.Length == 2 && line[0] == '\r'));
+    private static bool IsBlankLine(ReadOnlySpan<byte> line) =>
+        line.Length == 1 || (line.Length == 2 && line[0] == '\r');
 
     /// <summary>
     /// Ends a head the server closed before its blank line: 52 when nothing, or nothing that can
@@ -394,7 +412,11 @@ internal static class RtspReplyReader
 
         byte[] lines = parser.HasStatus ? RtspHeaderFolding.Unfold(unread.Span) : unread.ToArray();
         await WriteAsync(headerOutput, lines, cancellationToken).ConfigureAwait(false);
-        events.ReportResponseHeader(lines);
+        if (lines.Length > 0)
+        {
+            events.ReportResponseHeader(lines);
+        }
+
         return Head(parser, received, endLine: null, []);
     }
 

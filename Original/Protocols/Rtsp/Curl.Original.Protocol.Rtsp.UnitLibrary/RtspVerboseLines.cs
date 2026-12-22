@@ -60,6 +60,14 @@ internal static class RtspVerboseLines
     internal static void ReportIgnoredBody(ITransferEvents events, RtspReplyHead head)
     {
         events.ReportInfo("Ignoring the response-body");
+        ReportIgnoredBodySize(events, head);
+    }
+
+    /// <summary>Reports the size set while ignoring a reply's body, when a <c>Content-Length</c> gave one.</summary>
+    /// <param name="events">The transfer's events.</param>
+    /// <param name="head">The reply's head.</param>
+    internal static void ReportIgnoredBodySize(ITransferEvents events, RtspReplyHead head)
+    {
         if (head.HeaderLines.Any(line => line.Key.Equals("Content-Length", StringComparison.OrdinalIgnoreCase)))
         {
             events.ReportInfo("setting size while ignoring");
