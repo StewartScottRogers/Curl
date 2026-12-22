@@ -21,6 +21,9 @@ internal sealed record ResumableUploadExchange(
     /// <summary>Gets a value indicating whether the status code is 2xx (RFC 9110 §15.3).</summary>
     public bool IsSuccess => StatusCode is >= 200 and < 300;
 
+    /// <summary>Gets a value indicating whether an upload resource exists and, its append or offset retrieval refused, does not hold the whole upload.</summary>
+    public bool LeavesUploadIncomplete { get; init; }
+
     /// <summary>Finds a header field's value, its name compared case-insensitively.</summary>
     /// <param name="name">The field name.</param>
     /// <returns>The first field's value, or <see langword="null" /> when the response has none.</returns>

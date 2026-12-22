@@ -39,13 +39,17 @@ The `touches` above are the review's likely source files, or the nearest match w
 
 ## Acceptance criteria
 
-- [ ] EXT-233's acceptance check holds on the platforms it names.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] EXT-233's acceptance check holds on the platforms it names.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 - [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+- Reproduced on Windows: the engine resent the append at offset 0 on its dead reused connection (`retry count: 1`). Fixed by `HttpRequestOptions.ResendsOnDeadReusedConnection`, `409` resumption and exit 22 for a refused append (ADR-1685).
+- Verified with a C# loopback mock, tus and IETF draft, FIN and RST: 170000 bytes stored, exit 0 (HEAD, then PATCH from 100000). Not run: Linux, real tusd.
+Quality: `Measure-CodeQuality.ps1` on the three changed libraries, 0 failing members.
 
 ## Log
 
