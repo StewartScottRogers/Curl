@@ -269,6 +269,7 @@ public sealed class TlsClientRoutingTests
         [new TlsClientOptions(SslSessionsFile: "sessions.txt"), "--ssl-sessions imports and exports sessions"],
         [new TlsClientOptions(Ech: "grease"), "--ech offers Encrypted Client Hello"],
         [new TlsClientOptions(NoSessionId: true), "--no-sessionid turns off the session cache"],
+        [new TlsClientOptions(ResumesOnlyFtpControlSession: true), "a certificate check lets no session but an FTP control connection's be resumed"],
         [new TlsClientOptions(AllowBeast: true, MinimumVersion: TlsVersion.Tls10), "--ssl-allow-beast with a TLS 1.0 minimum turns off the CBC split"],
         [new TlsClientOptions(AllowEarlyData: true), "--tls-earlydata sends 0-RTT early data"],
         [new TlsClientOptions(MinimumVersion: TlsVersion.Tls11), "--tlsv1.0 or --tlsv1.1 lets the versions reach below TLS 1.2"],

@@ -87,11 +87,11 @@ public sealed class ExtensionCertificateCheckHookTests
     [TestMethod]
     [DataRow(true)]
     [DataRow(false)]
-    public void TlsOptionsUnderChecks_ResumesSessionsOnlyWithoutACheck(bool isCheckActive)
+    public void TlsOptionsUnderChecks_LetsOnlyAnFtpControlSessionBeResumedUnderACheck(bool isCheckActive)
     {
         CertificateCheckHooks hooks = CurlComposition.ExtensionCertificateCheckHooksOf(new CommandLineOptions(), [_ => isCheckActive ? new RecordingCheck(DaneOption, null, checkedHosts) : null]);
 
-        Assert.AreEqual(!isCheckActive, CurlComposition.TlsOptionsUnderChecks(new CommandLineOptions(), hooks).SessionIdCache);
+        Assert.AreEqual(isCheckActive, CurlComposition.TlsOptionsUnderChecks(new CommandLineOptions(), hooks).ResumesOnlyFtpControlSession);
     }
 
     private ICertificateCheckHook? ActivatedByDane(ExtensionOptionValues values) =>

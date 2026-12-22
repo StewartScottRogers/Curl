@@ -30,10 +30,19 @@ internal sealed class LegacyTlsTestServer(Stream transport, TlsProtocolVersion v
     /// <summary>Gets or sets a value indicating whether the server answers the client's Finished with a fatal <c>handshake_failure</c> alert, as one that requires a client certificate does (STD-401).</summary>
     public bool AlertsInsteadOfFinishing { get; init; }
 
+    /// <summary>Gets or sets the finished server whose session this one resumes, sending no certificate; the client must offer it.</summary>
+    public LegacyTlsTestServer? ResumedServer { get; init; }
+
+    /// <summary>Gets the session ID the server gave.</summary>
+    public byte[] SessionId { get; private set; } = [];
+
+    /// <summary>Gets the master secret of the session.</summary>
+    public byte[] MasterSecret { get; private set; } = [];
+
     /// <summary>Gets the version of every record the client sent, in order.</summary>
     public List<ushort> RecordVersions { get; } = [];
 
-    /// <summary>Runs the server's side of a full handshake, through its Finished.</summary>
+    /// <summary>Runs the server's side of a full handshake, or of one that resumes <see cref="ResumedServer" />, through its last message.</summary>
     public async Task HandshakeAsync()
     {
         var clientHello = await ReceiveHandshakeMessageAsync();
@@ -41,8 +50,15 @@ internal sealed class LegacyTlsTestServer(Stream transport, TlsProtocolVersion v
         var serverRandom = RandomNumberGenerator.GetBytes(32);
         var parameters = _suite.RecordProtectionFor(version, encryptThenMac: false);
         var prf = _suite.PrfFor(version);
+        if (ResumedServer is not null)
+        {
+            await ResumeAsync(hello, ResumedServer, serverRandom, parameters, prf);
+            return;
+        }
 
-        var flight = Add(new ServerHello((ushort)version, serverRandom, RandomNumberGenerator.GetBytes(32), RsaWithAes128CbcSha, 0, [RenegotiationInfoExtension.Encode([])]).Encode())
+        SessionId = RandomNumberGenerator.GetBytes(32);
+
+        var flight = Add(new ServerHello((ushort)version, serverRandom, SessionId, RsaWithAes128CbcSha, 0, [RenegotiationInfoExtension.Encode([])]).Encode())
             .Concat(Add(new Tls12CertificateMessage([certificate]).Encode()))
             .Concat(Add(new HandshakeMessage(HandshakeType.ServerHelloDone, []).Encode()));
         await SendAsync(TlsContentType.Handshake, [.. flight]);
@@ -50,6 +66,7 @@ internal sealed class LegacyTlsTestServer(Stream transport, TlsProtocolVersion v
         var clientKeyExchange = await ReceiveHandshakeMessageAsync();
         var encrypted = Tls12ClientKeyExchange.Decode(clientKeyExchange.Body, Tls12KeyExchange.Rsa).Value.ExchangeKeys;
         var masterSecret = prf.ComputeMasterSecret(rsaKey.Decrypt(encrypted, RSAEncryptionPadding.Pkcs1), hello.Random, serverRandom);
+        MasterSecret = masterSecret;
         var keyBlock = Tls12KeyBlock.Partition(parameters, prf.ComputeKeyBlock(masterSecret, serverRandom, hello.Random, parameters.KeyBlockLength));
 
         var (changeCipherSpecType, _) = await ReceiveRecordAsync();
@@ -68,6 +85,26 @@ internal sealed class LegacyTlsTestServer(Stream transport, TlsProtocolVersion v
         await SendAsync(TlsContentType.ChangeCipherSpec, Tls12OutgoingMessage.ChangeCipherSpec.Bytes);
         _writer = Tls12RecordWriteState.Create(parameters, keyBlock.ServerWrite, SystemTlsRandomSource.Instance);
         await SendAsync(TlsContentType.Handshake, new Finished(prf.ComputeServerVerifyData(masterSecret, HashTranscript())).Encode());
+    }
+
+    // The abbreviated handshake (RFC 4346 section 7.3): the server's Finished goes first, and no certificate is sent.
+    private async Task ResumeAsync(ClientHello hello, LegacyTlsTestServer resumed, byte[] serverRandom, Tls12RecordProtectionParameters parameters, TlsPrf prf)
+    {
+        CollectionAssert.AreEqual(resumed.SessionId, hello.LegacySessionId, "the client offers the earlier session");
+        SessionId = resumed.SessionId;
+        MasterSecret = resumed.MasterSecret;
+        var keyBlock = Tls12KeyBlock.Partition(parameters, prf.ComputeKeyBlock(MasterSecret, serverRandom, hello.Random, parameters.KeyBlockLength));
+        await SendAsync(TlsContentType.Handshake, Add(new ServerHello((ushort)version, serverRandom, SessionId, RsaWithAes128CbcSha, 0, [RenegotiationInfoExtension.Encode([])]).Encode()));
+        await SendAsync(TlsContentType.ChangeCipherSpec, Tls12OutgoingMessage.ChangeCipherSpec.Bytes);
+        _writer = Tls12RecordWriteState.Create(parameters, keyBlock.ServerWrite, SystemTlsRandomSource.Instance);
+        await SendAsync(TlsContentType.Handshake, Add(new Finished(prf.ComputeServerVerifyData(MasterSecret, HashTranscript())).Encode()));
+
+        var (changeCipherSpecType, _) = await ReceiveRecordAsync();
+        Assert.AreEqual(TlsContentType.ChangeCipherSpec, changeCipherSpecType);
+        _reader = Tls12RecordReadState.Create(parameters, keyBlock.ClientWrite);
+        var expectedClientVerifyData = prf.ComputeClientVerifyData(MasterSecret, HashTranscript());
+        var finished = await ReceiveHandshakeMessageAsync();
+        CollectionAssert.AreEqual(expectedClientVerifyData, finished.Body);
     }
 
     /// <summary>Reads application data until <paramref name="length" /> bytes have arrived.</summary>

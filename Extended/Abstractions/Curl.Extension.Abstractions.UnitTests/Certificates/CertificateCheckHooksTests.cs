@@ -323,6 +323,40 @@ public sealed class CertificateCheckHooksTests
     }
 
     [TestMethod]
+    public async Task TlsProviderOver_FtpDataConnection_GivesTheCheckTheControlConnectionsPortAndChain()
+    {
+        TrackedConnection plaintextControl = new();
+        TrackedConnection securedControl = new();
+        ExampleHook dane = new(Dane, null);
+        CertificateCheckHooks hooks = HooksOf(dane);
+        await hooks.ConnectorOver(new FixedConnector(ConnectResult.Connected(plaintextControl))).ConnectAsync(new ConnectTarget("ftp.example.com", 2121, UseTls: false), CancellationToken.None);
+
+        await hooks.TlsProviderOver(new FixedTlsProvider(ConnectResult.Connected(securedControl, null, peerCertificates: Chain)))
+            .AuthenticateAsClientResumingSessionOfAsync(plaintextControl, plaintextControl, "ftp.example.com", NoTransferEvents.Instance, CancellationToken.None);
+        int? controlPort = dane.GivenPort;
+        ConnectResult data = await hooks.TlsProviderOver(new FixedTlsProvider(ConnectResult.Connected(new TrackedConnection(), null, peerCertificates: Chain)))
+            .AuthenticateAsClientResumingSessionOfAsync(new TrackedConnection(), securedControl, "ftp.example.com", NoTransferEvents.Instance, CancellationToken.None);
+
+        Assert.AreEqual(2121, controlPort);
+        Assert.AreEqual(2121, dane.GivenPort);
+        Assert.AreEqual(2, dane.CheckCount);
+        Assert.AreSame(Chain, dane.GivenChain);
+        Assert.IsNotNull(data.Connection);
+    }
+
+    [TestMethod]
+    public async Task TlsProviderOver_FtpDataConnectionOfAControlConnectionOnAnUnknownPort_GivesTheCheckNoPort()
+    {
+        ExampleHook dane = new(Dane, null);
+
+        await HooksOf(dane).TlsProviderOver(new FixedTlsProvider(ConnectResult.Connected(new TrackedConnection(), null, peerCertificates: Chain)))
+            .AuthenticateAsClientResumingSessionOfAsync(new TrackedConnection(), new TrackedConnection(), "ftp.example.com", NoTransferEvents.Instance, CancellationToken.None);
+
+        Assert.AreEqual(1, dane.CheckCount);
+        Assert.IsNull(dane.GivenPort);
+    }
+
+    [TestMethod]
     public async Task TlsProviderOver_WithEvents_ChecksTheUpgradeAndKeepsAnAcceptedOne()
     {
         ConnectResult accepted = ConnectResult.Connected(new TrackedConnection(), null, peerCertificates: Chain);

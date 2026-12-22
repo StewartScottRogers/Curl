@@ -1042,8 +1042,9 @@ internal static class CurlComposition
         CertificateCheckHooks.ActivatedBy(ExtensionOptionValuesOf(options), activators);
 
     /// <summary>
-    /// Gives an option group's TLS options, with session resumption off when a certificate check is active: a resumed
-    /// handshake carries no certificate to check, so each connection makes a full one (ADR-1682).
+    /// Gives an option group's TLS options. While a certificate check is active only an FTP data connection resumes a
+    /// session, its own control connection's, whose chain the check has judged: any other resumed handshake carries no
+    /// certificate to check, so each other connection makes a full one (ADR-1682, ADR-1690).
     /// </summary>
     /// <param name="options">The option group.</param>
     /// <param name="checks">The group's certificate checks.</param>
@@ -1051,7 +1052,7 @@ internal static class CurlComposition
     internal static EasyTlsOptions TlsOptionsUnderChecks(CommandLineOptions options, CertificateCheckHooks checks)
     {
         EasyTlsOptions tls = EasyOptionsFromCommandLine.TlsOf(options);
-        return checks.Hooks.Count == 0 ? tls : tls with { SessionIdCache = false };
+        return checks.Hooks.Count == 0 ? tls : tls with { ResumesOnlyFtpControlSession = true };
     }
 
     /// <summary>Gives the engine's <c>extensionCertificateConnector</c> for an option group's certificate checks.</summary>

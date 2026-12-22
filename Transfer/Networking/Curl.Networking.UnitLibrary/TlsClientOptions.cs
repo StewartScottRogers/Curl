@@ -174,6 +174,12 @@ namespace Curl.Networking;
 /// process-wide session cache, so <see cref="TlsClientRouting" /> sends such a connection to
 /// <see cref="HandBuiltTlsProvider" />, which then neither offers nor keeps a session (ADR-0151, BL-713).
 /// </param>
+/// <param name="ResumesOnlyFtpControlSession">
+/// <see langword="true" /> while a certificate check of an extension is active: the only session offered is an FTP
+/// control connection's, to the data connections of that very connection, and the run's session cache is neither
+/// read nor added to (ADR-1690). <see cref="TlsClientRouting" /> sends such a connection to
+/// <see cref="HandBuiltTlsProvider" />, as it does under <paramref name="NoSessionId" />, which still resumes nothing.
+/// </param>
 /// <param name="AllowBeast">
 /// <see langword="true" /> for curl's <c>--ssl-allow-beast</c> (<c>--proxy-ssl-allow-beast</c> for an HTTPS
 /// proxy): a TLS 1.0 CBC write goes out whole, without the empty application data record OpenSSL sends
@@ -245,7 +251,8 @@ public sealed record TlsClientOptions(
     IPemPassPhrasePrompt? PemPassPhrasePrompt = null,
     bool TracesHandshakeMessages = false,
     ReadOnlyMemory<byte>? ClientCertificateBlob = null,
-    ReadOnlyMemory<byte>? PrivateKeyBlob = null)
+    ReadOnlyMemory<byte>? PrivateKeyBlob = null,
+    bool ResumesOnlyFtpControlSession = false)
 {
     /// <summary>
     /// Whether the chain must lead to roots of the handshake's own, a <see cref="CaCertificateFile" />

@@ -24,4 +24,5 @@ versions below TLS 1.3. The Schannel build is unchanged: Windows resumes by itse
 Explicit FTPS on Linux and macOS uses the hand-built client with or without `-v`. Implicit
 `ftps://` still handshakes its control connection through the connector, so under the
 `SslStream` route its data connections have no session to resume (filed as follow-up work).
-`--no-sessionid` resumes nothing.
+`--no-sessionid` resumes nothing. Under a certificate check of an extension only the control connection's own
+session is offered (ADR-1690).

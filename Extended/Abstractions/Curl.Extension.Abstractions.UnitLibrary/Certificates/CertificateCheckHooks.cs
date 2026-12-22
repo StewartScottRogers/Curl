@@ -94,6 +94,20 @@ public sealed class CertificateCheckHooks
     internal int? PortOf(IConnection connection) =>
         _targetsOfConnections.TryGetValue(connection, out ConnectTarget? target) ? target.Port : null;
 
+    /// <summary>
+    /// Has <paramref name="receiver" /> checked with the port of <paramref name="holder" />, an FTPS control connection
+    /// and its data connection or the same connection before and after its upgrade (ADR-1690).
+    /// </summary>
+    /// <param name="holder">The connection whose port is passed on; nothing is when its port is unknown.</param>
+    /// <param name="receiver">The connection to check with that port.</param>
+    internal void PassPortOn(IConnection holder, IConnection receiver)
+    {
+        if (_targetsOfConnections.TryGetValue(holder, out ConnectTarget? target))
+        {
+            _targetsOfConnections.AddOrUpdate(receiver, target);
+        }
+    }
+
     /// <summary>Runs every check on the chain of a connect curl accepted.</summary>
     /// <param name="result">The connect's result.</param>
     /// <param name="host">The host name the chain was verified against.</param>

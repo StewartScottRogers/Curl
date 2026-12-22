@@ -24,9 +24,10 @@ Linux a TLS session resumed from `--ssl-sessions` over TCP carries no certificat
 - **A connect with TLS is checked even when it reported no certificate**: every QUIC connect, and a TCP one to a TLS target.
   The hook is given an empty chain, which `--mldsa-verify` and `--require-sct` refuse and `--dane` refuses when it finds usable
   TLSA records. A connector that forgets to report its chain cannot let it through.
-- **No session is resumed while a check is active.** The curl tool turns session resumption off for the option group, as
-  `--no-sessionid` does, so each new connection sends a certificate to check. `Curl.Api` does not, so there a session its hand-built
-  TLS client resumed is judged on the empty chain.
+- **No session is resumed while a check is active**, except an FTPS control connection's by its own data connections
+  (ADR-1690, which replaced turning resumption off as `--no-sessionid` does). Every other new connection sends a certificate to
+  check. `Curl.Api` does not limit resumption, so there a session its hand-built TLS client took from its cache is judged on
+  the empty chain.
 - **A reused connection is checked unless these checks already accepted it.** `CertificateCheckHooks` remembers each
   chain it let stand by the list the connect reported, which the pool hands back on each reuse. A connection opened by
   a group without the option, or still being checked for a parallel transfer, is therefore checked for itself, and a
@@ -52,6 +53,7 @@ A refusal keeps ADR-1016's shape: the connection is closed with nothing sent and
   | --- | --- | --- |
   | TLS over TCP through the connector, the origin behind a proxy included | when connected, and when reused unless accepted before | `_tcp` |
   | In-place upgrade (STARTTLS, `AUTH TLS`) | after the handshake | `_tcp` |
+  | FTPS data connections | after the handshake, resumed or not, on the control connection's port (ADR-1690) | `_tcp` |
   | HTTP/3: `--http3`, `--http3-only`, Alt-Svc | when connected, and when reused unless accepted before | `_tcp` |
   | Connections transfer and scheme hooks open through the lent connector | as the connector's | `_tcp` |
   | `webtransport://` | after the QUIC handshake, before the first stream | `_tcp` |
@@ -59,5 +61,5 @@ A refusal keeps ADR-1016's shape: the connection is closed with nothing sent and
   | `coaps://` | after the server's flight, before the key exchange | `_udp` |
   | The `--dns-over-quic` resolver | after the QUIC handshake, before the first query; a refusal ends as exit 6 | `_udp` |
 
-- Not covered: a reused connection that was secured in place (STARTTLS), FTPS data connections (ADR-1016), and the TLS
-  connections over TCP to a `--dns-over-tls`, Oblivious DoH or `--doh-url` resolver (ADR-1695).
+- Not covered: a reused connection that was secured in place (STARTTLS), and the TLS connections over TCP to a
+  `--dns-over-tls`, Oblivious DoH or `--doh-url` resolver (ADR-1695).

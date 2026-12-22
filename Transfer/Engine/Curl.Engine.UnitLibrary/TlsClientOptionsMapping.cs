@@ -42,7 +42,8 @@ internal static class TlsClientOptionsMapping
     /// <see cref="SslOptions.EarlyData" />, <see cref="SslOptions.AutoClientCert" /> and
     /// <see cref="SslOptions.AllowBeast" />); and the record's <see cref="EasyTlsOptions.EllipticCurves" />,
     /// <see cref="EasyTlsOptions.SignatureAlgorithms" />, the three Encrypted Client Hello members,
-    /// <see cref="EasyTlsOptions.Engine" />, <see cref="EasyTlsOptions.VerifyStatus" /> and
+    /// <see cref="EasyTlsOptions.Engine" />, <see cref="EasyTlsOptions.VerifyStatus" />,
+    /// <see cref="EasyTlsOptions.ResumesOnlyFtpControlSession" /> and
     /// <see cref="EasyTlsOptions.SessionIdCache" /> negated as <see cref="TlsClientOptions.NoSessionId" />.
     /// <see cref="SslOptions.NativeCa" /> (<c>--ca-native</c>) maps to nothing: without <c>--cacert</c>
     /// the provider already verifies against the operating system's store, and with it curl 8.21.0
@@ -100,7 +101,8 @@ internal static class TlsClientOptionsMapping
             TerminalPemPassPhrasePrompt.Instance,
             tracesHandshakeMessages,
             origin.CertificateBlob,
-            origin.KeyBlob);
+            origin.KeyBlob,
+            tls.ResumesOnlyFtpControlSession);
     }
 
     /// <summary>
@@ -110,7 +112,7 @@ internal static class TlsClientOptionsMapping
     /// types and pass phrase, cipher lists, pinned public key, revocation list, minimum version
     /// (<c>--proxy-tlsv1</c>) and its <see cref="SslOptions.AutoClientCert" /> and
     /// <see cref="SslOptions.AllowBeast" /> bits; <see cref="EasyTlsOptions.SessionIdCache" /> negated as
-    /// <see cref="TlsClientOptions.NoSessionId" />, as for the target (BL-713); and
+    /// <see cref="TlsClientOptions.NoSessionId" />, and <see cref="EasyTlsOptions.ResumesOnlyFtpControlSession" />, as for the target (BL-713, ADR-1690); and
     /// <paramref name="useAlpn" />, since curl 8.21.0 offers no ALPN to the proxy under <c>--no-alpn</c>
     /// (measured, ADR-0190, BL-871). <c>--proxy-ca-native</c> maps to nothing, as <c>--ca-native</c> does
     /// (ADR-0124); every other setting is its default. Neither the target's minimum nor <c>--tls-max</c>
@@ -147,7 +149,8 @@ internal static class TlsClientOptionsMapping
             ChecksHostNameWhenInsecure: ChecksHostNameWhenInsecure(proxy),
             CaCertificateBlob: proxy.CertificateAuthorityBlob,
             PemPassPhrasePrompt: TerminalPemPassPhrasePrompt.Instance,
-            TracesHandshakeMessages: tracesHandshakeMessages);
+            TracesHandshakeMessages: tracesHandshakeMessages,
+            ResumesOnlyFtpControlSession: tls.ResumesOnlyFtpControlSession);
     }
 
     /// <summary>

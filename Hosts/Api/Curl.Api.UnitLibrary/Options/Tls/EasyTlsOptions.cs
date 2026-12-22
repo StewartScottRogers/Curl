@@ -76,6 +76,14 @@ public sealed record EasyTlsOptions
     public bool SessionIdCache { get; init; } = true;
 
     /// <summary>
+    /// Whether the only TLS session resumed is an FTP control connection's, by the data connections of that same
+    /// control connection, and no session is taken from or added to a cache. A host sets it while a certificate check
+    /// it adds is active, since a resumed handshake carries no certificate (ADR-1690); libcurl has no such option.
+    /// Default <see langword="false"/>. <see cref="SessionIdCache"/> <see langword="false"/> still resumes nothing at all.
+    /// </summary>
+    public bool ResumesOnlyFtpControlSession { get; init; }
+
+    /// <summary>
     /// <c>CURLOPT_SSL_FALSESTART</c>: whether TLS False Start is used. Default
     /// <see langword="false"/> (0). The Schannel build does not support it.
     /// </summary>

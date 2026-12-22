@@ -228,6 +228,17 @@ public sealed class TlsClientOptionsMappingTests
     }
 
     [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public void OfAndProxyOf_ResumesOnlyFtpControlSession_ReachesTheTargetsAndTheProxysHandshakes(bool resumesOnlyFtpControlSession)
+    {
+        var tls = new EasyTlsOptions { ResumesOnlyFtpControlSession = resumesOnlyFtpControlSession };
+
+        Assert.AreEqual(resumesOnlyFtpControlSession, TlsClientOptionsMapping.Of(tls, useAlpn: true, sslSessionsFile: null).ResumesOnlyFtpControlSession);
+        Assert.AreEqual(resumesOnlyFtpControlSession, TlsClientOptionsMapping.ProxyOf(tls, useAlpn: true).ResumesOnlyFtpControlSession);
+    }
+
+    [TestMethod]
     public void ProxyFromCommandLine_NoSessionIdAndProxySslAllowBeast_SetNoSessionIdAndAllowBeast()
     {
         Assert.AreEqual(Expect(new TlsClientOptions(NoSessionId: true)), MapProxy("--no-sessionid", Url));

@@ -38,5 +38,5 @@ extension may add a refusal but never overrule curl's verification.
 ## Consequences
 
 A host still has to build `CertificateCheckHooks` from its option group and pass both functions to the
-engine; that wiring is its own task, as BL-4192 is for connection hooks. FTPS data connections opened
-through `ftpDataConnector` are not checked yet.
+engine; that wiring is its own task, as BL-4192 is for connection hooks. FTPS data connections are
+opened through `ftpDataConnector`, which no check wraps, but secured through `extensionTlsProvider`, which checks them (ADR-1690).

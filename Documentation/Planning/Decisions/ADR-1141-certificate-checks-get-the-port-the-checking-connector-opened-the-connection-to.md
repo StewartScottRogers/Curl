@@ -27,7 +27,7 @@ provider cannot tell a tunnelled connection from a direct one.
   one the engine wrapped after the connector, or a stand-in in a test - is checked with `null`, meaning
   "unknown"; a check that needs the port (DANE) decides what an unknown port means. The engine applies the
   checking connector outermost of the connectors (`EngineComposition`), so a protocol's control connection is
-  the object the table holds. FTP's `AUTH TLS` on a data connection gets that data connection's own port.
+  the object the table holds. An FTPS data connection is checked with its control connection's port (ADR-1690).
 - The table is weak, so an entry goes with its connection and nothing is disposed or removed by hand.
 
 ## Consequences

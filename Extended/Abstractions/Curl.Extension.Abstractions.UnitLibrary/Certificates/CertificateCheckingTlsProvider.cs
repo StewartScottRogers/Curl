@@ -21,9 +21,31 @@ internal sealed class CertificateCheckingTlsProvider(ITlsProvider inner, Certifi
     public async ValueTask<ConnectResult> AuthenticateAsClientAsync(IConnection plaintext, string targetHost, ITransferEvents events, IReadOnlyList<string> applicationProtocols, CancellationToken cancellationToken) =>
         await hooks.CheckedAsync(await inner.AuthenticateAsClientAsync(plaintext, targetHost, events, applicationProtocols, cancellationToken).ConfigureAwait(false), targetHost, hooks.PortOf(plaintext), handshook: true, cancellationToken).ConfigureAwait(false);
 
-    /// <inheritdoc />
-    public async ValueTask<ConnectResult> AuthenticateAsClientResumingSessionOfAsync(IConnection plaintext, IConnection sessionSource, string targetHost, ITransferEvents events, CancellationToken cancellationToken) =>
-        await hooks.CheckedAsync(await inner.AuthenticateAsClientResumingSessionOfAsync(plaintext, sessionSource, targetHost, events, cancellationToken).ConfigureAwait(false), targetHost, hooks.PortOf(plaintext), handshook: true, cancellationToken).ConfigureAwait(false);
+    /// <summary>
+    /// Secures an FTPS connection and checks it with the port of its control connection (ADR-1690): the server's TLSA
+    /// records name the port the service listens on, not the passive or active port one transfer used. The port goes from
+    /// <paramref name="sessionSource" /> to <paramref name="plaintext" /> and on to the secured connection, so a control
+    /// connection keeps its port through <c>AUTH TLS</c>. A session source whose port is unknown passes none on, and
+    /// the check decides what an unknown port means (ADR-1141).
+    /// </summary>
+    /// <param name="plaintext">The connection to secure.</param>
+    /// <param name="sessionSource">The connection whose session to resume: the control connection, which names itself.</param>
+    /// <param name="targetHost">The host name to validate the server certificate against.</param>
+    /// <param name="events">Where the handshake is reported.</param>
+    /// <param name="cancellationToken">Cancels the handshake and the checks.</param>
+    /// <returns>The secured connection, or exit 60 with the refusal of curl or of a check.</returns>
+    public async ValueTask<ConnectResult> AuthenticateAsClientResumingSessionOfAsync(IConnection plaintext, IConnection sessionSource, string targetHost, ITransferEvents events, CancellationToken cancellationToken)
+    {
+        hooks.PassPortOn(sessionSource, plaintext);
+        ConnectResult secured = await inner.AuthenticateAsClientResumingSessionOfAsync(plaintext, sessionSource, targetHost, events, cancellationToken).ConfigureAwait(false);
+        ConnectResult result = await hooks.CheckedAsync(secured, targetHost, hooks.PortOf(plaintext), handshook: true, cancellationToken).ConfigureAwait(false);
+        if (result.Connection is { } connection)
+        {
+            hooks.PassPortOn(plaintext, connection);
+        }
+
+        return result;
+    }
 
     /// <summary>
     /// Gives curl's refusal of a chain, and refuses one curl accepts: a check may be asynchronous and needs the server's
