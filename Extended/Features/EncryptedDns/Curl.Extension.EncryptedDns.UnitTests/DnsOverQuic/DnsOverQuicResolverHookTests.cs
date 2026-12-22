@@ -1,4 +1,6 @@
 using System.Net;
+using Curl.Extension.Abstractions;
+using Curl.Extension.Abstractions.Certificates;
 using Curl.Protocol.Abstractions;
 
 namespace Curl.Extension.EncryptedDns.DnsOverQuic;
@@ -21,6 +23,23 @@ public sealed class DnsOverQuicResolverHookTests
     }
 
     [TestMethod]
+    public async Task ServerJudgeUnder_ACertificateCheck_RunsIt()
+    {
+        CertificateCheckHooks checks = CertificateCheckHooks.ActivatedBy(ExtensionOptionValues.None, [_ => new RefusingCheck()]);
+
+        Assert.AreEqual("refused", await DnsOverQuicResolverHook.ServerJudgeUnder(checks).RefusalOfChecksAsync([], "doq.example", 853, ServerTransport.Udp, CancellationToken.None));
+        Assert.IsNull(await DnsOverQuicResolverHook.ServerJudgeUnder(CertificateCheckHooks.None).RefusalOfChecksAsync([], "doq.example", 853, ServerTransport.Udp, CancellationToken.None));
+    }
+
+    [TestMethod]
     public void ResolverOver_NullResolver_Throws() =>
         Assert.ThrowsExactly<ArgumentNullException>(() => new DnsOverQuicResolverHook(new DnsOverQuicServer("doq.example")).ResolverOver(null!));
+
+    private sealed class RefusingCheck : ICertificateCheckHook
+    {
+        public ExtensionOption Option { get; } = new("test-dane", ExtensionOptionArgument.None, "Test DANE");
+
+        public ValueTask<string?> RefusalOfAsync(IReadOnlyList<ReadOnlyMemory<byte>> peerCertificates, string host, int? port, CancellationToken cancellationToken) =>
+            ValueTask.FromResult<string?>("refused");
+    }
 }

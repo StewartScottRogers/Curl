@@ -4,9 +4,12 @@ using Curl.Api.Options;
 using Curl.Cli;
 using Curl.Engine;
 using Curl.Extension.Abstractions;
+using Curl.Extension.Abstractions.Certificates;
 using Curl.Extension.Abstractions.Connection;
+using Curl.Extension.Abstractions.Resolution;
 using Curl.Extension.Abstractions.Transfer;
 using Curl.Extension.Composition;
+using Curl.Extension.EncryptedDns;
 using Curl.Extension.NamedPipe;
 using Curl.Protocol.Abstractions;
 
@@ -67,6 +70,23 @@ public sealed class CurlRequestExtensionOptionsTests
         Assert.AreSame(handler, hooks.HandlerHooks!(handler));
         Assert.AreSame(connector, hooks.ConnectorOver!(connector, new UnusedTlsProvider()));
         Assert.AreSame(connector, hooks.CertificateCheckingConnectorOver!(connector));
+    }
+
+    [TestMethod]
+    public void HooksFor_CertificateCheckOption_HandsTheChecksToTheResolverHook()
+    {
+        UnusedResolver resolver = new();
+        CheckTakingResolverHook hook = new(resolver);
+        ExtensionHookActivation activation = new(
+            ExtensionTransferHookCatalogue.Entries,
+            ExtensionConnectionHookCatalogue.Entries,
+            [_ => hook],
+            ExtensionCertificateCheckHookCatalogue.Entries);
+
+        EngineExtensionHooks hooks = activation.HooksFor(Transfer(new Dictionary<string, string> { ["mldsa-verify"] = "" }));
+
+        Assert.AreSame(resolver, hooks.ResolverOver!(new UnusedResolver()));
+        Assert.AreEqual("mldsa-verify", hook.GivenChecks!.Hooks.Single().Option.Name);
     }
 
     [TestMethod]
@@ -347,6 +367,27 @@ public sealed class CurlRequestExtensionOptionsTests
         public ExtensionOption Option => NamedPipeExtension.Option;
 
         public IConnector ConnectorOver(IConnector curlConnector) => connector;
+    }
+
+    private sealed class CheckTakingResolverHook(IDnsResolver resolver) : IResolverHook
+    {
+        public ExtensionOption Option => EncryptedDnsExtension.DnsOverQuicOption;
+
+        public CertificateCheckHooks? GivenChecks { get; private set; }
+
+        public IDnsResolver ResolverOver(IDnsResolver curlResolver) => throw new AssertFailedException("the checks were dropped");
+
+        public IDnsResolver ResolverOver(IDnsResolver curlResolver, CertificateCheckHooks certificateChecks)
+        {
+            GivenChecks = certificateChecks;
+            return resolver;
+        }
+    }
+
+    private sealed class UnusedResolver : IDnsResolver
+    {
+        public ValueTask<IReadOnlyList<System.Net.IPAddress>> ResolveAsync(string host, CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
     }
 
     private sealed class PlainExpander : Curl.Extension.Abstractions.Arguments.IArgumentExpander

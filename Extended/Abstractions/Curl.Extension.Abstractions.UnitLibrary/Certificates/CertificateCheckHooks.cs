@@ -20,6 +20,9 @@ public sealed class CertificateCheckHooks
     /// <summary>Gets the activated hooks, in the order their checks run.</summary>
     public IReadOnlyList<ICertificateCheckHook> Hooks { get; }
 
+    /// <summary>Gets the activated hooks' options as the command line gives them, such as <c>--dane and --require-sct</c>.</summary>
+    internal string OptionNames => string.Join(" and ", Hooks.Select(hook => $"--{hook.Option.Name}"));
+
     /// <summary>Gives the hooks the extensions' activators return for <paramref name="values" />.</summary>
     /// <param name="values">The extension options the option group gave.</param>
     /// <param name="activators">One per extension: its hook when its option was given, otherwise <see langword="null" />.</param>
@@ -123,7 +126,7 @@ public sealed class CertificateCheckHooks
         string? refusal = null;
         try
         {
-            refusal = await FirstRefusalAsync(peerCertificates, host, port, cancellationToken).ConfigureAwait(false);
+            refusal = await FirstRefusalAsync(peerCertificates, host, port, ServerTransport.Tcp, cancellationToken).ConfigureAwait(false);
         }
         catch (Exception exception)
         {
@@ -140,11 +143,18 @@ public sealed class CertificateCheckHooks
         return thrown is null ? refusal : throw thrown;
     }
 
-    private async ValueTask<string?> FirstRefusalAsync(IReadOnlyList<ReadOnlyMemory<byte>> peerCertificates, string host, int? port, CancellationToken cancellationToken)
+    /// <summary>Runs the checks in order until one refuses.</summary>
+    /// <param name="peerCertificates">The DER certificates the server sent, its own first.</param>
+    /// <param name="host">The host name the chain was verified against.</param>
+    /// <param name="port">The server's port, or <see langword="null" /> when it is unknown.</param>
+    /// <param name="transport">The transport protocol the service is named by.</param>
+    /// <param name="cancellationToken">Cancels the checks.</param>
+    /// <returns>The first refusal, or <see langword="null" /> when every check let the chain stand.</returns>
+    internal async ValueTask<string?> FirstRefusalAsync(IReadOnlyList<ReadOnlyMemory<byte>> peerCertificates, string host, int? port, ServerTransport transport, CancellationToken cancellationToken)
     {
         foreach (ICertificateCheckHook hook in Hooks)
         {
-            if (await hook.RefusalOfAsync(peerCertificates, host, port, cancellationToken).ConfigureAwait(false) is { } refusal)
+            if (await hook.RefusalOfAsync(peerCertificates, host, port, transport, cancellationToken).ConfigureAwait(false) is { } refusal)
             {
                 return refusal;
             }

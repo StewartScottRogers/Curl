@@ -980,7 +980,7 @@ internal static class CurlComposition
     {
         try
         {
-            return ResolverHooks.ActivatedBy(ExtensionOptionValuesOf(options), activators, options.DohUrl is not null);
+            return ResolverHooks.ActivatedBy(ExtensionOptionValuesOf(options), activators, options.DohUrl is not null).CheckedBy(ExtensionCertificateCheckHooksOf(options));
         }
         catch (ExtensionHookConflictException conflict)
         {

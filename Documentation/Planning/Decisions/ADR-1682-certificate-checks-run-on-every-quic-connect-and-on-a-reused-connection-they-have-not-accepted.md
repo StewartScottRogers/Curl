@@ -1,6 +1,6 @@
 # ADR-1682: Certificate checks run on every QUIC connect, and on a reused or resumed connection they have not accepted
 
-- **Status:** Accepted
+- **Status:** Accepted; extended by ADR-1695 to the handshakes extensions run themselves
 - **Date:** 2026-12-21
 
 Decided by Claude under Stewart's delegation (root `CLAUDE.md`, "Decisions"), in BL-6982 (EXT-229). It replaces what
@@ -46,4 +46,18 @@ A refusal keeps ADR-1016's shape: the connection is closed with nothing sent and
 - `%{num_certs}`, `%{certs}` and `CURLINFO_CERTINFO` now describe the server's chain over HTTP/3, as curl 8.24.0's do (measured:
   `--http3-only -w '%{num_certs}'` prints 1 for a one-certificate chain); the QUIC connect result had no certificates to report before.
 - A group with a check neither reads nor adds sessions of its connections to the `--ssl-sessions` file.
-- Not covered here: a reused connection that was secured in place (STARTTLS) and FTPS data connections (ADR-1016).
+- The routes the checks cover, after BL-7068 (ADR-1695):
+
+  | Connection | Checked | DANE name |
+  | --- | --- | --- |
+  | TLS over TCP through the connector, the origin behind a proxy included | when connected, and when reused unless accepted before | `_tcp` |
+  | In-place upgrade (STARTTLS, `AUTH TLS`) | after the handshake | `_tcp` |
+  | HTTP/3: `--http3`, `--http3-only`, Alt-Svc | when connected, and when reused unless accepted before | `_tcp` |
+  | Connections transfer and scheme hooks open through the lent connector | as the connector's | `_tcp` |
+  | `webtransport://` | after the QUIC handshake, before the first stream | `_tcp` |
+  | `dns://` with `--dns-transport quic` | after the QUIC handshake, before the query | `_udp` |
+  | `coaps://` | after the server's flight, before the key exchange | `_udp` |
+  | The `--dns-over-quic` resolver | after the QUIC handshake, before the first query; a refusal ends as exit 6 | `_udp` |
+
+- Not covered: a reused connection that was secured in place (STARTTLS), FTPS data connections (ADR-1016), and the TLS
+  connections over TCP to a `--dns-over-tls`, Oblivious DoH or `--doh-url` resolver (ADR-1695).

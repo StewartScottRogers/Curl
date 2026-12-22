@@ -25,7 +25,36 @@ internal sealed class CertificateCheckingTlsProvider(ITlsProvider inner, Certifi
     public async ValueTask<ConnectResult> AuthenticateAsClientResumingSessionOfAsync(IConnection plaintext, IConnection sessionSource, string targetHost, ITransferEvents events, CancellationToken cancellationToken) =>
         await hooks.CheckedAsync(await inner.AuthenticateAsClientResumingSessionOfAsync(plaintext, sessionSource, targetHost, events, cancellationToken).ConfigureAwait(false), targetHost, hooks.PortOf(plaintext), handshook: true, cancellationToken).ConfigureAwait(false);
 
-    /// <inheritdoc />
-    public ServerCertificateChainVerdict VerifyServerCertificateChain(IReadOnlyList<ReadOnlyMemory<byte>> certificates, string targetHost) =>
+    /// <summary>
+    /// Gives curl's refusal of a chain, and refuses one curl accepts: a check may be asynchronous and needs the server's
+    /// port, neither of which this method has, so a handshake that asks nothing else never passes unchecked. One that runs
+    /// the checks asks <see cref="HandshakeCertificateChecks" /> instead (ADR-1695).
+    /// </summary>
+    /// <param name="certificates">The DER certificates in the order the server sent them, its own first.</param>
+    /// <param name="targetHost">The host name the certificate is checked against.</param>
+    /// <returns>A rejection, always: curl's, or exit 60 naming the options whose checks cannot run.</returns>
+    public ServerCertificateChainVerdict VerifyServerCertificateChain(IReadOnlyList<ReadOnlyMemory<byte>> certificates, string targetHost)
+    {
+        ServerCertificateChainVerdict verdict = CurlVerdictOn(certificates, targetHost);
+        return verdict.IsAccepted
+            ? ServerCertificateChainVerdict.Rejected(CurlExitCode.PeerFailedVerification, $"{hooks.OptionNames} cannot check the server certificate of this connection")
+            : verdict;
+    }
+
+    /// <summary>Gives curl's own verdict on a chain, which the checks have not seen.</summary>
+    /// <param name="certificates">The DER certificates in the order the server sent them, its own first.</param>
+    /// <param name="targetHost">The host name the certificate is checked against.</param>
+    /// <returns>curl's verdict.</returns>
+    internal ServerCertificateChainVerdict CurlVerdictOn(IReadOnlyList<ReadOnlyMemory<byte>> certificates, string targetHost) =>
         inner.VerifyServerCertificateChain(certificates, targetHost);
+
+    /// <summary>Runs the checks on a chain curl accepted until one refuses.</summary>
+    /// <param name="certificates">The DER certificates the server sent, its own first.</param>
+    /// <param name="targetHost">The host name the chain was verified against.</param>
+    /// <param name="port">The server's port.</param>
+    /// <param name="transport">The transport protocol the service is named by.</param>
+    /// <param name="cancellationToken">Cancels the checks.</param>
+    /// <returns>The first refusal, or <see langword="null" />.</returns>
+    internal ValueTask<string?> FirstRefusalAsync(IReadOnlyList<ReadOnlyMemory<byte>> certificates, string targetHost, int port, ServerTransport transport, CancellationToken cancellationToken) =>
+        hooks.FirstRefusalAsync(certificates, targetHost, port, transport, cancellationToken);
 }

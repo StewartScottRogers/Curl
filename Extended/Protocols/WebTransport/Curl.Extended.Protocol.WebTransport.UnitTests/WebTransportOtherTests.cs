@@ -182,5 +182,5 @@ public sealed class WebTransportQuicDialerTests
     }
 
     private static WebTransportQuicDialer Dialer(FakeDatagramConnector connector) =>
-        new(connector, _ => new QuicTestVerifier(), TimeProvider.System);
+        new(connector, host => new TlsProviderCertificateVerifier(new AcceptingTlsProvider(), host), TimeProvider.System);
 }

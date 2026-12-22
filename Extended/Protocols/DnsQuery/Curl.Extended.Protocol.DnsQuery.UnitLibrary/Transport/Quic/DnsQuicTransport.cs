@@ -69,7 +69,8 @@ internal sealed class DnsQuicTransport(IDatagramConnector connector, ITlsProvide
             throw new DnsQueryException(open.ExitCode, open.ErrorMessage!);
         }
 
-        QuicClientConnectionState state = new(CreateQuicSettings(host), SystemTlsRandomSource.Instance, new DnsQuicCertificateVerifier(tlsProvider, host), context.TimeProvider);
+        DnsQuicCertificateVerifier verifier = new(tlsProvider, host);
+        QuicClientConnectionState state = new(CreateQuicSettings(host), SystemTlsRandomSource.Instance, verifier, context.TimeProvider);
         if (await new QuicClientConnector(context.TimeProvider).RunHandshakeAsync(state, channel, null, context.CancellationToken).ConfigureAwait(false) is { } failure)
         {
             state.Dispose();
@@ -80,6 +81,11 @@ internal sealed class DnsQuicTransport(IDatagramConnector connector, ITlsProvide
         QuicConnection connection = new(state, channel, context.TimeProvider);
         await using (connection.ConfigureAwait(false))
         {
+            if (await verifier.RefusalOfChecksAsync(port, context.CancellationToken).ConfigureAwait(false) is { } refusal)
+            {
+                throw new DnsQueryException(CurlExitCode.PeerFailedVerification, refusal);
+            }
+
             byte[] answer = await AskAsync(connection, query, context.CancellationToken).ConfigureAwait(false);
             query.AsSpan(0, MessageIdLength).CopyTo(answer);
             return answer;

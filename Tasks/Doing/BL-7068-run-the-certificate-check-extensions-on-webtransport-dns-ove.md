@@ -22,13 +22,24 @@ Security. Found by the review of BL-6982 (ADR-1682) and confirmed in the code: `
 
 ## Acceptance criteria
 
-- [ ] Tests show each of the three routes ends with exit 60 (or a refusal naming the option) when an active check fails, and still connects when it passes.
-- [ ] Without an active check, the three routes behave as before.
-- [ ] ADR-1682 states every route the checks cover.
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] Tests show each of the three routes ends with exit 60 (or a refusal naming the option) when an active check fails, and still connects when it passes.
+- [x] Without an active check, the three routes behave as before.
+- [x] ADR-1682 states every route the checks cover.
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 - [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+- Cause: `CertificateCheckingTlsProvider.VerifyServerCertificateChain` passed curl's verdict on without asking a check, and a
+  handshake an extension runs itself asks nothing else. It now refuses (exit 60, naming the options) under an active check, and those
+  handshakes run the checks through `HandshakeCertificateChecks` before they send anything (ADR-1695).
+- A fourth caller the task did not name in its text, the `--dns-over-quic` resolver, had the same hole and is covered; a refusal there is
+  exit 6, as an untrusted certificate there already was.
+- `CertificateChecksOnExtensionHandshakesTests` runs the real `--mldsa-verify`, `--require-sct` and `--dane` through the console's
+  composition. With the checks switched off in `HandshakeCertificateChecks`, its six refusal cases fail and its three passing cases pass.
+- `Measure-CodeQuality.ps1 -SkipTestRun` over fresh coverage: 0 failing members in the eight changed production assemblies.
+- Not measured against real curl: these options and schemes are extensions curl does not have.
+- Not covered, for follow-up tasks: the TCP TLS connections to a `--dns-over-tls`, Oblivious DoH or `--doh-url` resolver.
 
 ## Log
 

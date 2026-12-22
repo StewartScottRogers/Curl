@@ -4,7 +4,10 @@ using System.Text;
 using Curl.Cli;
 using Curl.Engine;
 using Curl.Extension.Abstractions;
+using Curl.Extension.Abstractions.Certificates;
 using Curl.Extension.Abstractions.Resolution;
+using Curl.Extension.EncryptedDns;
+using Curl.Extension.MlDsaCertificates;
 using Curl.Networking;
 using Curl.Protocol.Abstractions;
 
@@ -78,6 +81,26 @@ public sealed class ExtensionResolverHookTests
     }
 
     [TestMethod]
+    public async Task RunAsync_CertificateCheckOptionGiven_HandsTheChecksToTheResolverHook()
+    {
+        CheckTakingResolverHook hook = new(hookResolver);
+
+        int exitCode = await CurlComposition.CreateRunner(
+                standardOutput,
+                standardError,
+                new MemoryStream(),
+                dialer,
+                curlResolver,
+                new NoDatagramConnector(),
+                extensionOptions: [MlDsaCertificatesExtension.Option],
+                extensionResolverHookActivators: [_ => hook])
+            .RunAsync(["-s", "--mldsa-verify", "http://site.example:47114/"]);
+
+        Assert.AreEqual((int)CurlExitCode.CouldntConnect, exitCode);
+        Assert.AreEqual("mldsa-verify", hook.GivenChecks!.Hooks.Single().Option.Name);
+    }
+
+    [TestMethod]
     public void ExtensionResolverHooksOf_ActivatorThrowsPlainArgumentException_IsReportedAsAnOptionError()
     {
         ExtensionOptionConflictException failure = Assert.ThrowsExactly<ExtensionOptionConflictException>(() => CurlComposition.ExtensionResolverHooksOf(
@@ -129,6 +152,21 @@ public sealed class ExtensionResolverHookTests
         public ExtensionOption Option => option;
 
         public IDnsResolver ResolverOver(IDnsResolver curlResolver) => resolver;
+    }
+
+    private sealed class CheckTakingResolverHook(IDnsResolver resolver) : IResolverHook
+    {
+        public ExtensionOption Option => EncryptedDnsExtension.DnsOverQuicOption;
+
+        public CertificateCheckHooks? GivenChecks { get; private set; }
+
+        public IDnsResolver ResolverOver(IDnsResolver curlResolver) => throw new AssertFailedException("the checks were dropped");
+
+        public IDnsResolver ResolverOver(IDnsResolver curlResolver, CertificateCheckHooks certificateChecks)
+        {
+            GivenChecks = certificateChecks;
+            return resolver;
+        }
     }
 
     /// <summary>A resolver answering every name with one address and recording each name it was asked.</summary>

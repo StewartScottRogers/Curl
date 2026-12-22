@@ -288,7 +288,7 @@ public sealed class DtlsClientHandshakeTests
     private static async Task<DtlsClientSession> RunAsync(DtlsTestServerChannel channel, ITlsProvider provider, TimeProvider? clock = null)
     {
         using CancellationTokenSource deadline = new(TimeSpan.FromSeconds(30));
-        return await new DtlsClientHandshake(channel, provider, Host, clock ?? new SilentTimeProvider()).RunAsync(deadline.Token);
+        return await new DtlsClientHandshake(channel, provider, Host, 5684, clock ?? new SilentTimeProvider()).RunAsync(deadline.Token);
     }
 
     private static byte[] Record(TlsContentType contentType, ushort epoch, byte[] fragment) =>

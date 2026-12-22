@@ -31,6 +31,6 @@ that extension's own, so this one is separate.
     registers in its option, description and certificate check hook catalogues; `LookupThrough` builds the networked
     `TlsaLookup` (system resolver for the resolver's own name, UDP then TCP, five seconds a query, root trust anchors).
   - `DaneResolverAddress.Parse` reads the `--dane` value: `host`, `host:port`, a bare IPv6 address or `[IPv6]:port`.
-  - `DaneCheckHook` refuses a chain curl accepted (exit 60) when the TLSA RRset is bogus, gets no usable answer, or
+  - `DaneCheckHook` refuses a chain curl accepted (exit 60) when the TLSA RRset (`_<port>._tcp.<host>`, or `_udp` for a UDP service, ADR-1695) is bogus, gets no usable answer, or
     is secure with usable records none of which matches; an insecure zone, a proved absence, no usable records or a
     server named by an IP address let it stand. An unknown port or a resolver value that is not an address refuses.

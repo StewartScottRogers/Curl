@@ -126,8 +126,8 @@ internal sealed class ExtensionHookActivation(
         TransferHooks transferHooks = TransferHooks.ActivatedBy(values, transferActivators, services);
         ConnectionHooks connectionHooks = ConnectionHooks.ActivatedBy(values, connectionActivators);
         CurlSocketConnectionConflict.RefuseBesideCurlSocket(connectionHooks, CurlSocketOptionOf(network));
-        ResolverHooks resolverHooks = ResolverHooks.ActivatedBy(values, resolverActivators, network.DohUrl is not null);
         CertificateCheckHooks certificateChecks = CertificateCheckHooks.ActivatedBy(values, certificateCheckActivators);
+        ResolverHooks resolverHooks = ResolverHooks.ActivatedBy(values, resolverActivators, network.DohUrl is not null).CheckedBy(certificateChecks);
         return new EngineExtensionHooks
         {
             HandlerHooks = transferHooks.Around,

@@ -102,7 +102,7 @@ resends them on a timer that starts at 1 second and doubles up to 60 seconds on 
   server_name for a host name), again with a HelloVerifyRequest's cookie; takes ServerHello, Certificate,
   ServerKeyExchange and ServerHelloDone through `DtlsHandshakeMessageReader` (message_seq order, fragments rebuilt,
   repeats dropped); hands the chain to `ITlsProvider.VerifyServerCertificateChain` (a rejection fails with its exit
-  code, 60 for an untrusted chain; `-k` accepts); checks the ECDHE signature with `DtlsServerKeyExchangeSignature`;
+  code, 60 for an untrusted chain; `-k` accepts), then to the certificate checks (ADR-1695); checks the ECDHE signature with `DtlsServerKeyExchangeSignature`;
   sends ClientKeyExchange, ChangeCipherSpec and the protected Finished and checks the server's Finished over the
   transcript of section 4.2.6. Each flight goes through `DtlsFlightRetransmitter`; a fatal alert from the server ends
   the handshake at once, sending nothing more (section 4.2.7; a warning alert is ignored); every other failure is exit 35.

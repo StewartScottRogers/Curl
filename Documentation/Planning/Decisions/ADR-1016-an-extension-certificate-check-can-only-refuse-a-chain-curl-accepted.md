@@ -1,6 +1,6 @@
 # ADR-1016: An extension certificate check can only refuse a chain curl accepted
 
-- Status: Accepted; amended by ADR-1682 for QUIC connects and reused connections
+- Status: Accepted; amended by ADR-1682 for QUIC connects and reused connections, and by ADR-1695 for handshakes extensions run
 - Date: 2026-10-29
 - Decided by Claude under Stewart's delegation (BL-4097)
 

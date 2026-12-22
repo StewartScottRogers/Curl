@@ -17,4 +17,17 @@ public interface ICertificateCheckHook
     /// <param name="cancellationToken">Cancels the check.</param>
     /// <returns><see langword="null" /> to let the chain stand, otherwise the message the transfer fails with, as exit 60.</returns>
     ValueTask<string?> RefusalOfAsync(IReadOnlyList<ReadOnlyMemory<byte>> peerCertificates, string host, int? port, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Checks the chain curl accepted from a server whose service <paramref name="transport" /> names (ADR-1695). Only a
+    /// check that looks the service up by its transport, as DANE does, tells them apart; by default the transport is ignored.
+    /// </summary>
+    /// <param name="peerCertificates">The DER encoding of every certificate the server sent, its own first.</param>
+    /// <param name="host">The host name curl verified the chain against.</param>
+    /// <param name="port">The server's port, or <see langword="null" /> when it is unknown.</param>
+    /// <param name="transport">The transport protocol the service is named by.</param>
+    /// <param name="cancellationToken">Cancels the check.</param>
+    /// <returns><see langword="null" /> to let the chain stand, otherwise the message the transfer fails with, as exit 60.</returns>
+    ValueTask<string?> RefusalOfAsync(IReadOnlyList<ReadOnlyMemory<byte>> peerCertificates, string host, int? port, ServerTransport transport, CancellationToken cancellationToken) =>
+        RefusalOfAsync(peerCertificates, host, port, cancellationToken);
 }

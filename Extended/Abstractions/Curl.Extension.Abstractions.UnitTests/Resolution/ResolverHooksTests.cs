@@ -1,4 +1,5 @@
 using System.Net;
+using Curl.Extension.Abstractions.Certificates;
 
 namespace Curl.Extension.Abstractions.Resolution;
 
@@ -68,6 +69,30 @@ public sealed class ResolverHooksTests
         StringAssert.StartsWith(failure.Message, "the options --example-dot and --example-odoh each supply the resolver a transfer looks host names up with; give only one of them");
     }
 
+    [TestMethod]
+    public void CheckedBy_AHookThatTakesTheCertificateChecks_IsHandedThem()
+    {
+        NamedResolver curls = new();
+        CertificateCheckHooks checks = CertificateCheckHooks.ActivatedBy(ExtensionOptionValues.None, []);
+        CheckTakingHook hook = new();
+
+        IDnsResolver resolver = ResolverHooks.ActivatedBy(ExtensionOptionValues.None, [_ => hook], dohUrlGiven: false).CheckedBy(checks).ResolverOver(curls);
+
+        Assert.AreSame(curls, resolver);
+        Assert.AreSame(checks, hook.GivenChecks);
+    }
+
+    [TestMethod]
+    public void CheckedBy_AHookThatIgnoresTheCertificateChecks_StillGivesItsResolver()
+    {
+        ExampleHook hook = new(Dot);
+
+        ResolverHooks hooks = ResolverHooks.ActivatedBy(ValuesOf(Dot), [ExampleHook.ActivatedBy(Dot, hook)], dohUrlGiven: false).CheckedBy(CertificateCheckHooks.None);
+
+        Assert.AreSame(hook, hooks.Hook);
+        Assert.AreSame(hook.Resolver, hooks.ResolverOver(new NamedResolver()));
+    }
+
     private static ExtensionOptionValues ValuesOf(params ExtensionOption[] options) =>
         new(options.ToDictionary(option => option.Name, _ => ""));
 
@@ -86,6 +111,21 @@ public sealed class ResolverHooksTests
         {
             GivenResolver = curlResolver;
             return Resolver;
+        }
+    }
+
+    private sealed class CheckTakingHook : IResolverHook
+    {
+        public ExtensionOption Option => Dot;
+
+        public CertificateCheckHooks? GivenChecks { get; private set; }
+
+        public IDnsResolver ResolverOver(IDnsResolver curlResolver) => throw new AssertFailedException("the checks were dropped");
+
+        public IDnsResolver ResolverOver(IDnsResolver curlResolver, CertificateCheckHooks certificateChecks)
+        {
+            GivenChecks = certificateChecks;
+            return curlResolver;
         }
     }
 

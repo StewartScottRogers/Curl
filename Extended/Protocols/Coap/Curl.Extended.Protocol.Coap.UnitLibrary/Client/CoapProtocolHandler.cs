@@ -177,7 +177,7 @@ internal sealed class CoapProtocolHandler(IDatagramConnector connector, Func<int
     /// <summary>Runs the DTLS 1.2 handshake over <paramref name="transport" /> and the exchange over the secured channel (RFC 7252 section 9.1).</summary>
     private async ValueTask<TransferResult> SecureExchangeAsync(ITransferContext context, IDatagramChannel transport, CoapMessage request)
     {
-        DtlsDatagramChannel secured = await DtlsDatagramChannel.OpenAsync(transport, tlsProvider, context.Url.IdnHost, context.TimeProvider, context.CancellationToken).ConfigureAwait(false);
+        DtlsDatagramChannel secured = await DtlsDatagramChannel.OpenAsync(transport, tlsProvider, context.Url.IdnHost, CoapRequest.PortOf(context.Url), context.TimeProvider, context.CancellationToken).ConfigureAwait(false);
         await using (secured.ConfigureAwait(false))
         {
             context.Events.ReportInfo($"SSL connection using DTLSv1.2 / {secured.CipherName}");

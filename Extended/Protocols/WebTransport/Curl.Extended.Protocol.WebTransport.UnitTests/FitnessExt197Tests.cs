@@ -76,7 +76,7 @@ public sealed class FitnessExt197Tests
     }
 
     private static WebTransportQuicDialer Dialer(IDatagramConnector connector) =>
-        new(connector, _ => new QuicTestVerifier(), TimeProvider.System);
+        new(connector, host => new TlsProviderCertificateVerifier(new AcceptingTlsProvider(), host), TimeProvider.System);
 
     /// <summary>The port-unreachable refusal a connector's channel throws as its own <see cref="SocketException" /> subclass.</summary>
     private sealed class RefusalAtAddress() : SocketException((int)SocketError.ConnectionReset);

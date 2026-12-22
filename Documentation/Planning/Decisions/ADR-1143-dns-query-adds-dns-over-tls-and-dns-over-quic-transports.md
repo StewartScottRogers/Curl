@@ -30,7 +30,7 @@ shared layers `Curl.Networking.UnitLibrary` and `Curl.Quic.UnitLibrary`.
 - **DNS over QUIC.** `Curl.Quic`'s client over curl's datagram connector, with OpenSSL's QUIC hello offering only the
   ALPN token `doq` and the URL's host as the server name. The certificate chain is judged by
   `ITlsProvider.VerifyServerCertificateChain` through the extension's own `DnsQuicCertificateVerifier` (written here
-  after EncryptedDns's, ADR-1052), so a DoQ server is trusted exactly when curl's TLS would trust it. The query goes
+  after EncryptedDns's, ADR-1052), then by the group's certificate checks (ADR-1695), so a DoQ server is trusted exactly when curl's TLS would trust it. The query goes
   on the first client bidirectional stream, length-prefixed and ended with FIN (section 4.2), with its Message ID set
   to 0 (section 4.2.1); the answer is handed back with the query's own ID put back, so the handler checks every
   transport's answer the same way. An answer that is not exactly one length-prefixed message with Message ID 0 closes
