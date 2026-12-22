@@ -155,6 +155,68 @@ public sealed class MultipartFormBodyBuilderMailTests
         Assert.AreEqual(expected, actual);
     }
 
+    // Each row is the -H list (split at '|') and the message headers curl 8.24.0 sent for it with
+    // -F "=hi;type=text/html" to smtp:// and imap:// on 2026-12-21 (BL-6981); {B} is the boundary.
+    [TestMethod]
+    [DataRow("Subject: x|MIME-Version: 1.0|Content-Type: multipart/related", "Content-Type: multipart/related; boundary={B}\r\nSubject: x\r\nMIME-Version: 1.0\r\n")]
+    [DataRow("Content-Type: multipart/alternative", "Content-Type: multipart/alternative; boundary={B}\r\nMime-Version: 1.0\r\n")]
+    [DataRow("Content-Type: multipart/mixed", "Content-Type: multipart/mixed; boundary={B}\r\nMime-Version: 1.0\r\n")]
+    [DataRow("Content-Type: text/plain", "Content-Type: text/plain; boundary={B}\r\nMime-Version: 1.0\r\n")]
+    [DataRow("Content-Type:|Subject: x", "Content-Type: ; boundary={B}\r\nMime-Version: 1.0\r\nSubject: x\r\n")]
+    [DataRow("MIME-Version:|Subject: x", "Content-Type: multipart/mixed; boundary={B}\r\nMIME-Version:\r\nSubject: x\r\n")]
+    [DataRow("Subject: x|mime-version: 2.0", "Content-Type: multipart/mixed; boundary={B}\r\nSubject: x\r\nmime-version: 2.0\r\n")]
+    [DataRow("MIME-Version;", "Content-Type: multipart/mixed; boundary={B}\r\nMIME-Version;\r\n")]
+    [DataRow("A: 1|content-type:   multipart/related; type=x|B: 2", "Content-Type: multipart/related; type=x; boundary={B}\r\nMime-Version: 1.0\r\nA: 1\r\nB: 2\r\n")]
+    [DataRow("Content-Type:a/b|Content-Type: c/d", "Content-Type: a/b; boundary={B}\r\nMime-Version: 1.0\r\n")]
+    [DataRow("Content-Type;", "Content-Type: multipart/mixed; boundary={B}\r\nMime-Version: 1.0\r\nContent-Type;\r\n")]
+    [DataRow("Content-Type : a/b", "Content-Type: multipart/mixed; boundary={B}\r\nMime-Version: 1.0\r\nContent-Type : a/b\r\n")]
+    public async Task MessageHeadersReplaceTheDefaultContentTypeAndMimeVersionAsCurlDoes(string headers, string expectedHeaders)
+    {
+        const string B = "------------------------zCFu35LjhswOB0c57qdUCb";
+
+        MultipartFormBuildResult result = await BuildMailAsync(
+            [B],
+            headers.Split('|'),
+            new MultipartFormPart(null, MultipartFormPartKind.Text, "hi", "text/html", null, NoHeaders, NoParts));
+
+        string expected = expectedHeaders.Replace("{B}", B, StringComparison.Ordinal)
+            + $"\r\n--{B}\r\nContent-Type: text/html\r\nContent-Transfer-Encoding: 8bit\r\n\r\nhi\r\n--{B}--\r\n";
+        await AssertMessageTextAsync(result, expected);
+    }
+
+    [TestMethod]
+    public async Task FormDataMessageContentTypeGivesThePartsAFormDataDisposition()
+    {
+        // -H "Content-Type: multipart/form-data" -F "=hi;type=text/html", measured with curl 8.24.0 (BL-6981).
+        const string B = "------------------------zCFu35LjhswOB0c57qdUCb";
+
+        MultipartFormBuildResult result = await BuildMailAsync(
+            [B],
+            ["Content-Type: multipart/form-data"],
+            new MultipartFormPart(null, MultipartFormPartKind.Text, "hi", "text/html", null, NoHeaders, NoParts));
+
+        await AssertMessageTextAsync(
+            result,
+            $"Content-Type: multipart/form-data; boundary={B}\r\nMime-Version: 1.0\r\n\r\n--{B}\r\n"
+            + $"Content-Disposition: form-data\r\nContent-Type: text/html\r\nContent-Transfer-Encoding: 8bit\r\n\r\nhi\r\n--{B}--\r\n");
+    }
+
+    private async Task AssertMessageTextAsync(MultipartFormBuildResult result, string expected)
+    {
+        TestDiagnostics diagnostics = TestDiagnostics.For(TestContext);
+        Assert.IsTrue(result.IsBuilt);
+        using MemoryStream copy = new();
+        await using (result.Body.Content)
+        {
+            await result.Body.Content.CopyToAsync(copy, TestContext.CancellationToken);
+        }
+
+        string actual = Encoding.Latin1.GetString(copy.ToArray());
+        diagnostics.Diff("message", expected, actual);
+        Assert.AreEqual(expected, actual);
+        Assert.AreEqual(expected.Length, result.Body.Length);
+    }
+
     private async Task AssertSentBeforeRefusalAsync(MultipartFormBuildResult result, string expectedBeforeRefusal)
     {
         TestDiagnostics diagnostics = TestDiagnostics.For(TestContext);

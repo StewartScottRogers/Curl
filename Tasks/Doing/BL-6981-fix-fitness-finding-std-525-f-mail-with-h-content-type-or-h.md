@@ -5,7 +5,7 @@ priority: High
 assignee: Claude
 pipeline: feature
 depends-on: []
-touches: [Transfer/Core/Curl.Core.UnitLibrary/Multipart/MultipartFormBodyBuilder.cs]
+touches: [Transfer/Core/Curl.Core.UnitLibrary/Multipart, Transfer/Core/Curl.Core.UnitLibrary/Internals.md, Transfer/Core/Curl.Core.UnitTests/Multipart/MultipartFormBodyBuilderMailTests.cs]
 requirement: none
 created: 2026-12-21
 completed:
@@ -41,13 +41,18 @@ The `touches` above are the review's likely source files, or the nearest match w
 
 ## Acceptance criteria
 
-- [ ] STD-525's acceptance check holds on the platforms it names.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] STD-525's acceptance check holds on the platforms it names.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 - [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+- Root cause: `BuildMailMessageAsync` always wrote `multipart/mixed` and `Mime-Version: 1.0` and appended every `-H` header. New `MultipartMailMessageHeaders` applies curl's rule; `MimePostForm` (libcurl engine) uses the same builder.
+- Measured with `Record-CurlExchange.ps1 -Smtp` and `-Imap`, curl 8.24.0 (LibreSSL, Windows), and `-Smtp` with System32 8.23.0: same headers on all; Docker `curlimages/curl:8.24.0` (Linux, `-Smtp`) sent the same for all 16 header sets. `-H "Content-Type:"` sends `Content-Type: ; boundary=...`; `-H "MIME-Version:"` sends that empty line in place of curl's; a `multipart/form-data` type gives the parts `Content-Disposition: form-data`.
+- No ADR: this only matches curl, so reserved ADR-1681 is unused. HTTP `-F` path untouched.
+- Evidence: the built `curl.exe` output matched curl 8.24.0 byte for byte (boundaries aside) for all 16 header sets on SMTP and IMAP APPEND. `Measure-CodeQuality.ps1 -Library Curl.Core.UnitLibrary`: 0 failing members; 40 test projects passed, 0 failed.
 
 ## Log
 

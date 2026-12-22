@@ -129,6 +129,12 @@ callback once per fill: a fill it stops with nothing yet given starts again, as 
 `STOP_FILLING`, and `Base64DataEncoding` encodes each complete 3-byte group at once (upstream test667 and test668,
 BL-2630).
 
+`BuildMailMessageAsync` builds the MIME mail message `smtp` and `imap` URLs upload instead (BL-1988). Its header
+block is `MultipartMailMessageHeaders`: `Content-Type` is the first `-H "Content-Type:..."` value, even an empty
+one, or `multipart/mixed`, always with the boundary; `Mime-Version: 1.0` is written only when no `-H` header names
+`Mime-Version` followed by `:` or `;`; then the `-H` headers as given, every `Content-Type:` left out. A message
+typed `multipart/form-data` gives its parts a `form-data` disposition (curl 8.24.0, BL-6981).
+
 `Globbing\UrlGlob` is curl 8.21.0's URL globbing (ADR-0032): `TryParse` reads `{a,b}` sets
 and `[1-10]`, `[01-10]`, `[a-z:2]` ranges as `tool_urlglob.c` does, failing with exit 3 and
 curl's `<reason> in position N:` message, caret and all; `Unglobbed` is the URL under `-g`.

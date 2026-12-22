@@ -209,13 +209,13 @@ internal static class MultipartPartHeaders
             .Replace("\r", "%0D", StringComparison.Ordinal)
             .Replace("\n", "%0A", StringComparison.Ordinal);
 
-    private static string? FindHeaderValue(IReadOnlyList<string> headers, string label)
+    internal static string? FindHeaderValue(IReadOnlyList<string> headers, string label)
     {
         string? header = headers.FirstOrDefault(candidate => IsHeader(candidate, label));
         return header?[(label.Length + 1)..].TrimStart(' ');
     }
 
-    private static bool IsHeader(string header, string label) =>
+    internal static bool IsHeader(string header, string label) =>
         header.Length > label.Length
         && header[label.Length] == ':'
         && header.StartsWith(label, StringComparison.OrdinalIgnoreCase);
