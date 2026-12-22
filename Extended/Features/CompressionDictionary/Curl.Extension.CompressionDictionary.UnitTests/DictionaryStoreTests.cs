@@ -68,6 +68,59 @@ public sealed class DictionaryStoreTests
         Assert.IsNull(noMatch);
     }
 
+    // EXT-255: a dictionary is a response body, so it is kept from other users, as --cache-dir's entries are.
+    [TestMethod]
+    public async Task StoreAsync_OwnerOnlyModes_CreatesTheDirectory0700_Ext255()
+    {
+        List<(string Path, UnixFileMode Mode)> created = [];
+        var store = new DictionaryStore(_directory, _time, setsOwnerOnlyModes: true, (path, mode) =>
+        {
+            created.Add((path, mode));
+            return Directory.CreateDirectory(path);
+        });
+
+        // The files ask for a Unix mode, which Windows refuses; elsewhere the store succeeds.
+        try
+        {
+            await store.StoreAsync(DictionaryUrl, new UseAsDictionary("/*", [], ""), new byte[] { 1 }, TestContext.CancellationToken);
+        }
+        catch (PlatformNotSupportedException) when (OperatingSystem.IsWindows())
+        {
+        }
+
+        CollectionAssert.AreEqual(new[] { (_directory, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute) }, created);
+    }
+
+    [TestMethod]
+    public void FileCreateOptions_WithoutOwnerOnlyModes_AsksForNoUnixMode_Ext255() =>
+        Assert.IsNull(new DictionaryStore(_directory, _time, setsOwnerOnlyModes: false).FileCreateOptions().UnixCreateMode);
+
+    [TestMethod]
+    [OSCondition(OperatingSystems.Windows)]
+    public void FileCreateOptions_OwnerOnlyModesOnWindows_ReachesTheUnixFileMode_Ext255() =>
+        Assert.ThrowsExactly<PlatformNotSupportedException>(() => new DictionaryStore(_directory, _time, setsOwnerOnlyModes: true).FileCreateOptions());
+
+    [TestMethod]
+    [OSCondition(ConditionMode.Exclude, OperatingSystems.Windows)]
+    [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
+    public async Task StoreAsync_OffWindows_Makes0700And0600AndReplacesAWiderFile_Ext255()
+    {
+        var store = new DictionaryStore(_directory, _time);
+        var stored = await store.StoreAsync(DictionaryUrl, new UseAsDictionary("/*", [], ""), new byte[] { 1 }, TestContext.CancellationToken);
+        var content = Path.Combine(_directory, Convert.ToHexStringLower(stored.Hash) + ".dictionary");
+        File.SetUnixFileMode(content, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.OtherRead);
+
+        await store.StoreAsync(DictionaryUrl, new UseAsDictionary("/*", [], ""), new byte[] { 1 }, TestContext.CancellationToken);
+
+        Assert.AreEqual(UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute, File.GetUnixFileMode(_directory));
+        var files = Directory.GetFiles(_directory);
+        Assert.AreEqual(2, files.Length);
+        foreach (var file in files)
+        {
+            Assert.AreEqual(UnixFileMode.UserRead | UnixFileMode.UserWrite, File.GetUnixFileMode(file), file);
+        }
+    }
+
     [TestMethod]
     public async Task FindBestMatchAsync_NoDirectory_ReturnsNull() =>
         Assert.IsNull(await new DictionaryStore(_directory, _time).FindBestMatchAsync(DictionaryUrl, TestContext.CancellationToken));

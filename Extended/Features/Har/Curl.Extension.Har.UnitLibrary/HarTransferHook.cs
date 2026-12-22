@@ -1,4 +1,5 @@
 using System.Runtime.Versioning;
+using Curl.Core.FileSystem;
 using Curl.Extension.Abstractions.Transfer;
 
 namespace Curl.Extension.Har;
@@ -12,11 +13,14 @@ namespace Curl.Extension.Har;
 /// </summary>
 /// <param name="path">The file the archive is written to.</param>
 /// <param name="setsOwnerOnlyMode">Whether a file this hook creates gets the owner-only Unix mode <c>0600</c>, which throws on Windows.</param>
-internal sealed class HarTransferHook(string path, bool setsOwnerOnlyMode) : ITransferHook
+/// <param name="restrictToOwner">Restricts the opened file, which may have existed with a wider mode; <see cref="OwnerOnlyFile.RestrictToOwner(Stream)"/> when <see langword="null"/>.</param>
+internal sealed class HarTransferHook(string path, bool setsOwnerOnlyMode, Action<Stream>? restrictToOwner = null) : ITransferHook
 {
+    private readonly Action<Stream> _restrictToOwner = restrictToOwner ?? OwnerOnlyFile.RestrictToOwner;
+
     private const UnixFileMode OwnerReadWrite = UnixFileMode.UserRead | UnixFileMode.UserWrite;
 
-    /// <summary>Initializes a new instance of the <see cref="HarTransferHook"/> class; the file is owner-only (<c>0600</c>) wherever the platform has Unix modes (EXT-206).</summary>
+    /// <summary>Initializes a new instance of the <see cref="HarTransferHook"/> class; the file, new or existing, is owner-only (<c>0600</c>) wherever the platform has Unix modes (EXT-206, EXT-221).</summary>
     /// <param name="path">The file the archive is written to.</param>
     public HarTransferHook(string path)
         : this(path, !OperatingSystem.IsWindows())
@@ -132,6 +136,7 @@ internal sealed class HarTransferHook(string path, bool setsOwnerOnlyMode) : ITr
             _exchanges.Add(exchange);
             await using (var stream = new FileStream(path, ArchiveCreateOptions()))
             {
+                _restrictToOwner(stream);
                 await stream.WriteAsync(HarDocument.Write(_exchanges), cancellationToken);
             }
 

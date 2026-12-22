@@ -28,6 +28,10 @@ and run in the fast suite, so the coverage gate measures every line of it.
 It is also the `IFileTimeSetter` `Curl.Console` stamps an `-o` file's last-write time
 through under `-R`; a time it cannot set comes back as `false`, never as an exception.
 
+`FileSystem\OwnerOnlyFile.RestrictToOwner` sets an open output that receives credentials to `0600` off
+Windows (ADR-1705): regular files only, and a refusal (another user's file) leaves the file as it is.
+`--har`, `--csharp`, `--powershell` and `--log-file` call it after opening and before writing.
+
 `ProtocolDispatcher` hands a transfer to the `IProtocolHandler` registered for its URL's
 scheme (case-insensitive) and returns exit 1, `Protocol "<scheme>" not supported`, when
 none is, or `Protocol "<scheme>" is disabled` when `--proto` excludes it; either refusal is

@@ -23,6 +23,17 @@ public sealed class FitnessExt192LogFileModeTests
     }
 
     [TestMethod]
+    public async Task OpenAsync_LogFile_RestrictsTheOpenedFileToItsOwner_Ext221()
+    {
+        List<Stream> restricted = [];
+
+        await using RunDiagnosticLog log = await RunDiagnosticLog.OpenAsync(
+            DiagnosticLogLevel.Verbose, "d.log", files, () => new MemoryStream(), TimeProvider.System, "\n", new WriteGate(), restricted.Add);
+
+        Assert.AreEqual(1, restricted.Count);
+    }
+
+    [TestMethod]
     [OSCondition(ConditionMode.Exclude, OperatingSystems.Windows)]
     [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
     public async Task OpenAsync_LogFileOnDisk_HasMode600UnderUmask022()

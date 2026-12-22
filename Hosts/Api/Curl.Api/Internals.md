@@ -144,7 +144,7 @@ options, and `ExtensionHookActivation` activates the transfer, connection, resol
 for a transfer, as `Curl.Console`'s `CurlComposition` does (BL-6724, ADR-1625). Tests in
 `Hosts/Api/Curl.Api.UnitTests/Composition`.
 
-`Composition/` also holds the client's diagnostic log (BL-6733, ADR-1631): `CurlClientOptions.LogLevel` and `LogFile` (`CurlLogLevel`), opened by `CurlClient.Create` as `ClientDiagnosticLog` (the console's `--log-level`/`--log-file` rules over `Curl.Output`'s `DiagnosticLogWriter`), handed to `ManagedCurlEngine`, closed by `DisposeAsync`; `CurlClient.LogFileOpenFailed` replaces the tool's warning. An extension's write-out values reach `TransferInfo.ExtensionResults` and the live `CurlResponse.ExtensionResults` (`ResponseBodyStream` fills it before the body ends); its `-v` info lines already reach `CurlRequest.Debug` as `Text` pieces without the tool's `* `.
+`Composition/` also holds the client's diagnostic log (BL-6733, ADR-1631): `CurlClientOptions.LogLevel` and `LogFile` (`CurlLogLevel`), opened by `CurlClient.Create` as `ClientDiagnosticLog` (the console's `--log-level`/`--log-file` rules over `Curl.Output`'s `DiagnosticLogWriter`), handed to `ManagedCurlEngine`, closed by `DisposeAsync`, the file `0600` off Windows whether it existed or not (ADR-1705); `CurlClient.LogFileOpenFailed` replaces the tool's warning. An extension's write-out values reach `TransferInfo.ExtensionResults` and the live `CurlResponse.ExtensionResults` (`ResponseBodyStream` fills it before the body ends); its `-v` info lines already reach `CurlRequest.Debug` as `Text` pieces without the tool's `* `.
 
 Held to the four quality gates in the root `CLAUDE.md`. Its tests live in `Curl.Api.UnitTests`.
 

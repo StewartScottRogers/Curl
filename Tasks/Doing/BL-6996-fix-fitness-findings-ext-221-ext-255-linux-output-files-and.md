@@ -5,7 +5,7 @@ priority: High
 assignee: Claude
 pipeline: feature
 depends-on: []
-touches: [Extended/Features/Har/Curl.Extension.Har.UnitLibrary/HarTransferHook.cs, CommandLine/Output/Curl.Output.UnitLibrary/DiagnosticLogWriter.cs, Extended/Features/CodeGeneration/Curl.Extension.CodeGeneration.UnitLibrary/CodeFile.cs, Extended/Features/CompressionDictionary/Curl.Extension.CompressionDictionary.UnitLibrary/DictionaryStore.cs]
+touches: [Extended/Features/Har/Curl.Extension.Har.UnitLibrary/HarTransferHook.cs, CommandLine/Output/Curl.Output.UnitLibrary/DiagnosticLogWriter.cs, Extended/Features/CodeGeneration/Curl.Extension.CodeGeneration.UnitLibrary/CodeFile.cs, Extended/Features/CompressionDictionary/Curl.Extension.CompressionDictionary.UnitLibrary/DictionaryStore.cs, Extended/Features/CodeGeneration/Curl.Extension.CodeGeneration.UnitLibrary/CodeGenerationTransferHook.cs, Transfer/Core/Curl.Core.UnitLibrary/FileSystem/OwnerOnlyFile.cs, Hosts/Curl/Curl.Console/RunDiagnosticLog.cs, Hosts/Api/Curl.Api/Composition/ClientDiagnosticLog.cs]
 requirement: none
 created: 2026-12-21
 completed:
@@ -46,14 +46,33 @@ The `touches` above are the review's likely source files, or the nearest match w
 
 ## Acceptance criteria
 
-- [ ] EXT-221's acceptance check holds on the platforms it names.
-- [ ] EXT-255's acceptance check holds on the platforms it names.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] EXT-221's acceptance check holds on the platforms it names.
+- [x] EXT-255's acceptance check holds on the platforms it names.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 - [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+Commit `fix(security): BL-6996 ...`. Both findings reproduced by reading: `UnixCreateMode` applies only to a file the
+open creates, and `DictionaryStore.StoreAsync` set no mode.
+
+- EXT-221 (ADR-1705): `--har`, `--csharp`, `--powershell` and `--log-file` (the console's and `Curl.Api`'s) call
+  `Curl.Core`'s `OwnerOnlyFile.RestrictToOwner` on the open handle before writing. It changes regular files only and
+  ignores a refused `chmod`. Not the token cache's temp-and-rename, which would replace `/dev/stdout`, a fifo or a link.
+- EXT-255 (ADR-1706): the dictionary directory is created `0700` and files written `0600` to a temporary file that
+  replaces the old one, as `--cache-dir` does.
+
+Run on real Linux (Docker, `dotnet/sdk:10.0`, uncommitted tree, before the `ClientDiagnosticLog` method split):
+existing `0644` and new files give `600`; `dd` `700` and its files `600`; as root `/dev/null` stays `666`; a fifo and
+`/dev/stdout` piped still transfer; a `666` file owned by root, written by uid 65534, is written and left `666`.
+macOS was not run.
+
+Gates (Windows): Core, Har, CodeGeneration, CompressionDictionary, Console and Api at 100% lines and branches, no
+failing member (Api re-measured after the split). `Curl.Extended.Protocol.S3.UnitTests` was left out of the coverage
+run: it hangs under the collector (BL-7093). Core's five IDN tests fail on Linux only with no locale set (BL-7094). The full merged measurement on the rebased
+tree is left to CI's quality job.
 
 ## Log
 

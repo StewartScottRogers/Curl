@@ -691,7 +691,8 @@ composition, because its level and file come from the command line: after an acc
 at `--log-level none` (no file created, no byte changed), otherwise a `Curl.Output`
 `DiagnosticLogWriter` over `StandardErrorLogTarget` (the runner's standard error at each write, so
 it follows `--stderr`) or over the `--log-file`, truncated, UTF-8 without a byte order mark, and
-closed when the run ends. Every line goes through `GatedDiagnosticLog`, which takes the run's
+closed when the run ends. Off Windows the `--log-file`, new or existing, is left `0600`
+(`OwnerOnlyFile.RestrictToOwner`, ADR-1705). Every line goes through `GatedDiagnosticLog`, which takes the run's
 `WriteGate` before the writer's lock. A `--log-file` that cannot be opened prints
 `Warning: Failed to open the --log-file <path>`, even under `-s`, and the run carries on without a
 log. `Curl.Engine`'s `TransferContextFactory.DiagnosticLog` puts the log on every transfer's context. The runner
