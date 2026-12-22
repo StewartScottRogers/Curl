@@ -1,5 +1,5 @@
 ---
-id: BL-7093
+id: BL-7099
 title: Curl.Extended.Protocol.S3.UnitTests hangs under code coverage on the Windows lane PC
 priority: Low
 assignee: Claude
@@ -10,7 +10,7 @@ requirement: none
 created: 2026-12-22
 completed:
 ---
-# BL-7093 — Curl.Extended.Protocol.S3.UnitTests hangs under code coverage on the Windows lane PC
+# BL-7099 — Curl.Extended.Protocol.S3.UnitTests hangs under code coverage on the Windows lane PC
 
 ## Goal
 

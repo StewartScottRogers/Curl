@@ -71,7 +71,7 @@ macOS was not run.
 
 Gates (Windows): Core, Har, CodeGeneration, CompressionDictionary, Console and Api at 100% lines and branches, no
 failing member (Api re-measured after the split). `Curl.Extended.Protocol.S3.UnitTests` was left out of the coverage
-run: it hangs under the collector (BL-7093). Core's five IDN tests fail on Linux only with no locale set (BL-7094). The full merged measurement on the rebased
+run: it hangs under the collector (BL-7099). Core's five IDN tests fail on Linux only with no locale set (BL-7100). The full merged measurement on the rebased
 tree is left to CI's quality job.
 
 ## Log

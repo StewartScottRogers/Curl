@@ -1,5 +1,5 @@
 ---
-id: BL-7094
+id: BL-7100
 title: Five Curl.Core IDN tests fail on Linux under the POSIX locale
 priority: Low
 assignee: Claude
@@ -10,7 +10,7 @@ requirement: none
 created: 2026-12-22
 completed:
 ---
-# BL-7094 — Five Curl.Core IDN tests fail on Linux under the POSIX locale
+# BL-7100 — Five Curl.Core IDN tests fail on Linux under the POSIX locale
 
 ## Goal
 
