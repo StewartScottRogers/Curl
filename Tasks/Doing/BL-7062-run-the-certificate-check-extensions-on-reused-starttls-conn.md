@@ -34,3 +34,4 @@ Found while fixing BL-6982 (ADR-1682), which made these checks run over HTTP/3 a
 ## Log
 
 - 2026-12-22: Created.
+- 2026-12-22: Backlog -> Doing. Criteria at claim: b192ca8e 2b7e776f c271975f efc6e1b7.
