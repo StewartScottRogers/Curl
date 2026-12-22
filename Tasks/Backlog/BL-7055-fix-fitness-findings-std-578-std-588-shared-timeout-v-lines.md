@@ -1,0 +1,66 @@
+---
+id: BL-7055
+title: Fix fitness findings STD-578, STD-588: shared timeout -v lines, MQTT write-out, and Linux --speed-time on uploads
+priority: Low
+assignee: Claude
+pipeline: feature
+depends-on: []
+touches: [Transfer/Core/Curl.Core.UnitLibrary/LowSpeedWatchdog.cs, Transfer/Core/Curl.Core.UnitLibrary/MaxTimeWatchdog.cs]
+requirement: none
+created: 2026-12-21
+completed:
+---
+# BL-7055 — Fix fitness findings STD-578, STD-588: shared timeout -v lines, MQTT write-out, and Linux --speed-time on uploads
+
+## Goal
+
+Findings STD-578, STD-588 from the outside fitness review of 2026-12-21T1902 no longer reproduce. They are one task because each is a small, Low difference in a related area (Stewart, 2026-12-10: merge the Low findings into clusters).
+
+## Context
+
+From the outside fitness review of 2026-12-21T1902, run against commit `f741b75131` (the `preview` release binaries, Windows x64 and Linux x64), targeting curl 8.24.0 (ADR-1641). STD- findings compare with curl 8.24.0: the official Windows build (`curl-8.24.0_1-win64-mingw`, LibreSSL) and, on Linux, `curlimages/curl:8.24.0` and `i81b4u/byo-curl:8.24.0-2026121601`. No Schannel build of 8.24.0 exists, so Schannel-only text was judged against Windows' own curl 8.23.0 and Git for Windows curl 8.22.0. Re-measure with curl 8.24.0 (`Record-CurlExchange.ps1`) before pinning any text. If curl's behaviour turns out to be a plain curl defect that Curl rightly does not copy, record it in `Documentation/Known-Upstream-Curl-Defects.md` instead (ADR-1611).
+
+Check first that it still reproduces on the current branch. `P`, `P1` and `P2` are free local ports. Rebuild any mock you need in PowerShell or C#, never Python; Python shown below is the reviewer's evidence, not code to commit.
+
+The findings, verbatim:
+
+### STD-578: Shared `-v` and write-out differences, plus MQTT
+
+- **Severity / confidence:** Low, Confirmed. **Platform:** Windows and Linux.
+
+1. When `-m` or `-Y`/`-y` ends a transfer, `-v` lacks curl's `* Operation timed out after ...` (or `* Operation too slow ...`) and `* closing connection #0` lines, or says `shutting down`. Seen on DICT, GOPHER, TFTP, SFTP, HTTP (`-Y`/`-y`), WebSocket, SMTP, IMAP and POP3, so one shared cause in `Transfer/Engine` or `LowSpeedWatchdog.cs` is likely.
+2. `%{size_request}` is 0 on failed DICT and GOPHER transfers; curl reports the bytes sent.
+3. MQTT through a proxy that never answers: `%{num_connects}` is 0 (curl 1). With an HTTP proxy, `%{size_request}` is the CONNECT size (curl 0).
+4. `--proto-default mqtt` lacks `* Applied default protocol 'mqtt'`.
+5. MQTT reading a reply in pieces prints extra `EEEE AAAAGAIN` lines.
+
+- **Acceptance:** the outputs equal curl 8.24.0's.
+
+### STD-588: on Linux `--speed-time` ends a stalled upload about 12 s earlier than curl
+
+- **Confidence:** Confirmed.
+- **Severity:** Low. **Area:** `-Y`/`-y` on uploads (SMTP and IMAP; HTTP `-T` too). **Platform:** Linux.
+- **Server:** accepts the upload and stops reading.
+- **Repro:** `curl -sS -Y 1 -y 2 -m 60 --mail-from a@b --mail-rcpt c@d -T big.bin smtp://127.0.0.1:P/h -w "[%{exitcode} %{time_total}]\n"` with a 30 MB file.
+- **Expected** (three Linux 8.24 builds): `[28 20.07]`, and about 23 s with `-y 5`. If the server resumes after 12 s the upload succeeds.
+- **Actual:** `[28 8.00]`, and about 11 s with `-y 5`. The upload that resumes after 12 s fails with exit 28.
+- **Note:** Windows matches its reference (8 s and 11 s).
+- **Source:** `Transfer/Core/Curl.Core.UnitLibrary/LowSpeedWatchdog.cs`. I did not find why curl waits longer on Linux.
+- **Acceptance check:** the server that pauses 12 s receives the whole message and curl exits 0.
+
+The `touches` above are the review's likely source files, or the nearest match where it named none (all checked to exist); widen them if the real cause sits elsewhere.
+
+## Acceptance criteria
+
+- [ ] STD-578's acceptance check holds on the platforms it names.
+- [ ] STD-588's acceptance check holds on the platforms it names.
+- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
+- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+
+## Notes
+
+## Log
+
+- 2026-12-21: Created.

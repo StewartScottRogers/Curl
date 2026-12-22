@@ -1,0 +1,71 @@
+---
+id: BL-7058
+title: Fix fitness findings STD-589, STD-590: mail -v lines around failures and small -w differences
+priority: Low
+assignee: Claude
+pipeline: feature
+depends-on: []
+touches: [Original/Protocols/Smtp/Curl.Original.Protocol.Smtp.UnitLibrary/SmtpConnectionInfoLines.cs, Original/Protocols/Imap/Curl.Original.Protocol.Imap.UnitLibrary/ImapInfoLines.cs, Original/Protocols/Pop3/Curl.Original.Protocol.Pop3.UnitLibrary/Pop3ConnectionInfoLines.cs, CommandLine/Output/Curl.Output.UnitLibrary/TransferWriteOutVariables.cs]
+requirement: none
+created: 2026-12-21
+completed:
+---
+# BL-7058 — Fix fitness findings STD-589, STD-590: mail -v lines around failures and small -w differences
+
+## Goal
+
+Findings STD-589, STD-590 from the outside fitness review of 2026-12-21T1902 no longer reproduce. They are one task because each is a small, Low difference in a related area (Stewart, 2026-12-10: merge the Low findings into clusters).
+
+## Context
+
+From the outside fitness review of 2026-12-21T1902, run against commit `f741b75131` (the `preview` release binaries, Windows x64 and Linux x64), targeting curl 8.24.0 (ADR-1641). STD- findings compare with curl 8.24.0: the official Windows build (`curl-8.24.0_1-win64-mingw`, LibreSSL) and, on Linux, `curlimages/curl:8.24.0` and `i81b4u/byo-curl:8.24.0-2026121601`. No Schannel build of 8.24.0 exists, so Schannel-only text was judged against Windows' own curl 8.23.0 and Git for Windows curl 8.22.0. Re-measure with curl 8.24.0 (`Record-CurlExchange.ps1`) before pinning any text. If curl's behaviour turns out to be a plain curl defect that Curl rightly does not copy, record it in `Documentation/Known-Upstream-Curl-Defects.md` instead (ADR-1611).
+
+Check first that it still reproduces on the current branch. `P`, `P1` and `P2` are free local ports. Rebuild any mock you need in PowerShell or C#, never Python; Python shown below is the reviewer's evidence, not code to commit.
+
+The findings, verbatim:
+
+### STD-589: `-v` differences around failures
+
+- **Confidence:** Confirmed.
+- **Severity:** Low. **Area:** `-v`. **Platform:** Windows and Linux unless noted.
+
+| Case | curl 8.24.0 | Port |
+|---|---|---|
+| Second URL with another user, password or bearer token (IMAP, POP3, SMTP) | no reuse line | false `* Reusing existing imap: connection with host 127.0.0.1`; it does open a new connection and logs in correctly |
+| DIGEST-MD5 challenge `=`, and an empty challenge on Linux | no line | extra `* DIGEST-MD5 handshake failure (empty challenge message)` |
+| DIGEST-MD5 challenge SSPI refuses (Windows, exit 94) | `* schannel: InitializeSecurityContext failed: SEC_E_... ` | missing; IMAP and POP3 print `* An authentication function returned an error` instead |
+| SMTP offering only GSSAPI, no ticket | `* SASL: no auth mechanism offered could be selected` | `* SASL: no overlap between offered and configured auth mechanisms` |
+| SMTP failure at MAIL, RCPT or DATA | `* shutting down connection #0` | `* closing connection #0` |
+| SMTP failure at end-of-data | `* Connection #0 to host ... left intact` | `* closing connection #0` or `* shutting down ...`; a timeout adds `* Timeout was reached` |
+| POP3 body cut off; IMAP `-o` write error | `* closing connection #0` | `* shutting down connection #0` |
+| Reply line too long (SMTP) | no `*` line | extra `* A value or data field grew larger than allowed` |
+| CR or LF in `-u` (exit 43) | `* control code detected in credentials` | missing |
+| Extra data after the SMTP STARTTLS reply (exit 8) | `* closing connection #0` | `* Connection #0 ... left intact` |
+
+- **Source:** the info-line classes of the three handlers, and `Transfer/Engine` for the timeout and reuse lines.
+- **Acceptance check:** each row's `-v` output matches the curl column.
+
+### STD-590: smaller `-w` differences
+
+- **Confidence:** Confirmed.
+- **Severity:** Low.
+- `%{num_connects}` is 0 where curl gives 1 when implicit TLS fails on `--cert nofile` (Windows, Linux) or `--cert-status` (Linux), for `smtps`, `imaps` and `pop3s`. HTTPS gives 1 for `--cert nofile`.
+- `%{scheme}` is `smtp` where curl prints nothing when `-F "=x;encoder=foo"` fails with exit 43.
+- **Acceptance check:** the values match curl.
+
+The `touches` above are the review's likely source files, or the nearest match where it named none (all checked to exist); widen them if the real cause sits elsewhere.
+
+## Acceptance criteria
+
+- [ ] STD-589's acceptance check holds on the platforms it names.
+- [ ] STD-590's acceptance check holds on the platforms it names.
+- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
+- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+
+## Notes
+
+## Log
+
+- 2026-12-21: Created.

@@ -1,0 +1,54 @@
+---
+id: BL-6994
+title: Re-fix fitness finding EXT-205: Some credential query names are still written in clear to `--log-file` redirect lines and otel `url.full`
+priority: High
+assignee: Claude
+pipeline: feature
+depends-on: []
+touches: [Protocols/Abstractions/Curl.Protocol.Abstractions.UnitLibrary/CredentialQueryRedactor.cs]
+requirement: none
+created: 2026-12-21
+completed:
+---
+# BL-6994 — Re-fix fitness finding EXT-205: Some credential query names are still written in clear to `--log-file` redirect lines and otel `url.full`
+
+## Goal
+
+Finding EXT-205 from the outside fitness review of 2026-12-21T1902 no longer reproduces: Curl behaves as its acceptance check states.
+
+## Context
+
+From the outside fitness review of 2026-12-21T1902, run against commit `f741b75131` (the `preview` release binaries, Windows x64 and Linux x64), targeting curl 8.24.0 (ADR-1641). EXT- findings are judged against the port's own help and ADRs and the protocol's specification, never against curl. The review lists this as a security blocker, to be fixed before any release, so its priority is High whatever its severity.
+
+Check first that it still reproduces on the current branch. `P`, `P1` and `P2` are free local ports. Rebuild any mock you need in PowerShell or C#, never Python; Python shown below is the reviewer's evidence, not code to commit. For a finding marked PARTLY FIXED or NOT FIXED, read the Notes of the earlier task that names the same ID (under `Tasks/Done/`) first.
+
+The finding, verbatim:
+
+### EXT-205 (PARTLY FIXED): Some credential query names are still written in clear to `--log-file` redirect lines and otel `url.full`
+
+- **Severity / confidence:** Low, Confirmed. Area: log/otel redaction.
+- Repro: a server answering 302 with `Location: http://127.0.0.1:P/x?access%5Ftoken=SECRET&private_token=SECRET&client_assertion=SECRET`, then `curl -sS -L --log-level verbose --log-file l.txt http://127.0.0.1:P/redir`.
+- Expected (ADR-1617): "replaces the value of each credential query parameter".
+- Actual: `SECRET` appears in `l.txt`. The names that leak are:
+  - percent-encoded: `access%5Ftoken`, `ap%69key`
+  - tokens and OAuth: `private_token`, `job_token`, `oauth_token`, `client_assertion`, `code_verifier`, `jwt`, `bearer`, `auth`
+  - passwords and keys: `passwd`, `pwd`, `session`, `secret_key`, `subscription-key`, `x-functions-key`
+  - `;token=`
+- Source: `Protocols/Abstractions/Curl.Protocol.Abstractions.UnitLibrary/CredentialQueryRedactor.cs`; it compares undecoded names with a fixed list.
+- Acceptance: `grep SECRET l.txt` is empty, and so is the exported span.
+
+The `touches` above are the review's likely source files, or the nearest match where it named none (all checked to exist); widen them if the real cause sits elsewhere.
+
+## Acceptance criteria
+
+- [ ] EXT-205's acceptance check holds on the platforms it names.
+- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
+- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+
+## Notes
+
+## Log
+
+- 2026-12-21: Created.

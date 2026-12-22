@@ -1,0 +1,57 @@
+---
+id: BL-6977
+title: Fix fitness finding STD-521: Saving cookies, HSTS or alt-svc empties the existing file when it cannot be replaced
+priority: High
+assignee: Claude
+pipeline: feature
+depends-on: []
+touches: [Transfer/Core/Curl.Core.UnitLibrary/FileSystem/PhysicalFileSystem.cs]
+requirement: none
+created: 2026-12-21
+completed:
+---
+# BL-6977 — Fix fitness finding STD-521: Saving cookies, HSTS or alt-svc empties the existing file when it cannot be replaced
+
+## Goal
+
+Finding STD-521 from the outside fitness review of 2026-12-21T1902 no longer reproduces: Curl behaves as its acceptance check states.
+
+## Context
+
+From the outside fitness review of 2026-12-21T1902, run against commit `f741b75131` (the `preview` release binaries, Windows x64 and Linux x64), targeting curl 8.24.0 (ADR-1641). STD- findings compare with curl 8.24.0: the official Windows build (`curl-8.24.0_1-win64-mingw`, LibreSSL) and, on Linux, `curlimages/curl:8.24.0` and `i81b4u/byo-curl:8.24.0-2026121601`. No Schannel build of 8.24.0 exists, so Schannel-only text was judged against Windows' own curl 8.23.0 and Git for Windows curl 8.22.0. Re-measure with curl 8.24.0 (`Record-CurlExchange.ps1`) before pinning any text. If curl's behaviour turns out to be a plain curl defect that Curl rightly does not copy, record it in `Documentation/Known-Upstream-Curl-Defects.md` instead (ADR-1611).
+
+Check first that it still reproduces on the current branch. `P`, `P1` and `P2` are free local ports. Rebuild any mock you need in PowerShell or C#, never Python; Python shown below is the reviewer's evidence, not code to commit.
+
+The finding, verbatim:
+
+### STD-521: Saving cookies, HSTS or alt-svc empties the existing file when it cannot be replaced
+
+- **Severity:** High. **Confidence:** Confirmed. **Area:** `-c`, `--hsts`, `--alt-svc`. **Platform:** Linux only (Windows equal, including with create denied on the folder).
+- **Set-up:** HTTP server on P answering 200 with `Set-Cookie: s=1; path=/` and `Content-Length: 1`. Run as a non-root user.
+- **Repro 1, folder not writable:**
+  ```
+  mkdir d; printf 'other.example\tFALSE\t/\tFALSE\t0\tk\tv\n' > d/jar; chmod 555 d
+  curl -sS -c d/jar http://127.0.0.1:P/ -o /dev/null; wc -c d/jar
+  ```
+- **Repro 2, link:** `echo KEEP > real; ln -s real jar; curl -sS -c jar http://127.0.0.1:P/ -o /dev/null; cat real` (a hard link behaves the same).
+- **Expected:** exit 0. In repro 1 the old jar keeps its content. In repro 2 `real` still holds `KEEP` and `jar` becomes a new regular file.
+- **Actual:** exit 0, no message. In repro 1 `d/jar` is 0 bytes. In repro 2 `real` is 0 bytes. `--hsts` and `--alt-svc` do the same.
+- **Cause:** the file is opened with truncation before the temporary file is made. ADR-1368 copied this from curl 8.18; 8.24.0 no longer does it.
+- **Source:** `Transfer/Core/Curl.Core.UnitLibrary/FileSystem/PhysicalFileSystem.cs`, `OpenForReplace`.
+- **Acceptance:** both repros keep the old content for all three options, and a normal save still works.
+
+The `touches` above are the review's likely source files, or the nearest match where it named none (all checked to exist); widen them if the real cause sits elsewhere.
+
+## Acceptance criteria
+
+- [ ] STD-521's acceptance check holds on the platforms it names.
+- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
+- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+
+## Notes
+
+## Log
+
+- 2026-12-21: Created.

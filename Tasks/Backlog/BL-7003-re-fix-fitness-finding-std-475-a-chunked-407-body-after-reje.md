@@ -1,0 +1,51 @@
+---
+id: BL-7003
+title: Re-fix fitness finding STD-475: A chunked 407 body after rejected proxy credentials is still read to the end
+priority: Normal
+assignee: Claude
+pipeline: feature
+depends-on: []
+touches: [Transfer/Networking/Curl.Networking.UnitLibrary/TcpConnector.ProxyChallenge.cs]
+requirement: none
+created: 2026-12-21
+completed:
+---
+# BL-7003 — Re-fix fitness finding STD-475: A chunked 407 body after rejected proxy credentials is still read to the end
+
+## Goal
+
+Finding STD-475 from the outside fitness review of 2026-12-21T1902 no longer reproduces: Curl behaves as its acceptance check states.
+
+## Context
+
+From the outside fitness review of 2026-12-21T1902, run against commit `f741b75131` (the `preview` release binaries, Windows x64 and Linux x64), targeting curl 8.24.0 (ADR-1641). STD- findings compare with curl 8.24.0: the official Windows build (`curl-8.24.0_1-win64-mingw`, LibreSSL) and, on Linux, `curlimages/curl:8.24.0` and `i81b4u/byo-curl:8.24.0-2026121601`. No Schannel build of 8.24.0 exists, so Schannel-only text was judged against Windows' own curl 8.23.0 and Git for Windows curl 8.22.0. Re-measure with curl 8.24.0 (`Record-CurlExchange.ps1`) before pinning any text. If curl's behaviour turns out to be a plain curl defect that Curl rightly does not copy, record it in `Documentation/Known-Upstream-Curl-Defects.md` instead (ADR-1611).
+
+Check first that it still reproduces on the current branch. `P`, `P1` and `P2` are free local ports. Rebuild any mock you need in PowerShell or C#, never Python; Python shown below is the reviewer's evidence, not code to commit. For a finding marked PARTLY FIXED or NOT FIXED, read the Notes of the earlier task that names the same ID (under `Tasks/Done/`) first.
+
+The finding, verbatim:
+
+### STD-475 (PARTLY FIXED): A chunked 407 body after rejected proxy credentials is still read to the end
+
+- **Severity:** Medium. **Confidence:** Confirmed. **Area:** CONNECT. **Platform:** both. Remainder of STD-475.
+- **Set-up:** proxy on P answers CONNECT with `407`, `Proxy-Authenticate: Basic realm="p"`, `Transfer-Encoding: chunked`, then sends `5\r\nhello\r\n` every 0.3 s forever.
+- **Repro:** `curl -sS -p -x http://127.0.0.1:P -U a:b -m 5 -w "[%{http_connect} %{exitcode}]" http://s.example/`
+- **Expected:** at once `curl: (7) CONNECT tunnel failed, response 407`, `[407 7]`.
+- **Actual:** after 5 s `curl: (28) Connection timed out after N milliseconds`, `[407 28]`. A truncated chunked body or a bad chunk size gives exit 56 instead of 7.
+- **Source:** `Transfer/Networking/Curl.Networking.UnitLibrary/TcpConnector.ProxyChallenge.cs`, `GiveUpOnUnanswered407Async` (skips the body only when `!reply.IsChunked`).
+- **Acceptance:** endless, truncated and malformed chunked bodies all give exit 7 at once.
+
+The `touches` above are the review's likely source files, or the nearest match where it named none (all checked to exist); widen them if the real cause sits elsewhere.
+
+## Acceptance criteria
+
+- [ ] STD-475's acceptance check holds on the platforms it names.
+- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
+- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+
+## Notes
+
+## Log
+
+- 2026-12-21: Created.

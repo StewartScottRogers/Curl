@@ -1,0 +1,55 @@
+---
+id: BL-7000
+title: Fix fitness finding STD-529: `%{num_certs}` and `%{certs}` are wrong for reused connections, FTPS, and refused certificates
+priority: Normal
+assignee: Claude
+pipeline: feature
+depends-on: []
+touches: [CommandLine/Output/Curl.Output.UnitLibrary/TransferWriteOutVariables.cs]
+requirement: none
+created: 2026-12-21
+completed:
+---
+# BL-7000 — Fix fitness finding STD-529: `%{num_certs}` and `%{certs}` are wrong for reused connections, FTPS, and refused certificates
+
+## Goal
+
+Finding STD-529 from the outside fitness review of 2026-12-21T1902 no longer reproduces: Curl behaves as its acceptance check states.
+
+## Context
+
+From the outside fitness review of 2026-12-21T1902, run against commit `f741b75131` (the `preview` release binaries, Windows x64 and Linux x64), targeting curl 8.24.0 (ADR-1641). STD- findings compare with curl 8.24.0: the official Windows build (`curl-8.24.0_1-win64-mingw`, LibreSSL) and, on Linux, `curlimages/curl:8.24.0` and `i81b4u/byo-curl:8.24.0-2026121601`. No Schannel build of 8.24.0 exists, so Schannel-only text was judged against Windows' own curl 8.23.0 and Git for Windows curl 8.22.0. Re-measure with curl 8.24.0 (`Record-CurlExchange.ps1`) before pinning any text. If curl's behaviour turns out to be a plain curl defect that Curl rightly does not copy, record it in `Documentation/Known-Upstream-Curl-Defects.md` instead (ADR-1611).
+
+Check first that it still reproduces on the current branch. `P`, `P1` and `P2` are free local ports. Rebuild any mock you need in PowerShell or C#, never Python; Python shown below is the reviewer's evidence, not code to commit.
+
+The finding, verbatim:
+
+### STD-529: `%{num_certs}` and `%{certs}` are wrong for reused connections, FTPS, and refused certificates
+
+- **Certificates:** `root.pem` signs `int.pem`, which signs the leaf for `localhost` and `127.0.0.1`; `leaf.pem` holds the leaf plus the intermediate, unless stated otherwise.
+- **Severity:** Medium. **Confidence:** Confirmed. **Area:** `--write-out`. **Platform:** Windows and Linux (3 is Linux only).
+- **Server:** any TLS server that sends 2 certificates.
+- **Repro:**
+  1. `curl -sS -k https://localhost:P/a https://localhost:P/b -o /dev/null -o /dev/null -w "%{num_certs} %{num_connects}\n"`
+  2. `curl -sS -k --ssl-reqd ftp://localhost:P/ -Q NOOP -I -w "%{num_certs}\n"`
+  3. `curl -sS --cacert root.pem https://localhost:P/ -w "%{num_certs} %{certs}\n"` with a certificate for another name; also with a wrong `--pinnedpubkey`, and with `--cert-status` when nothing is stapled.
+- **Expected (Linux reference builds for all three; Windows' own curl 8.23.0 and Git for Windows curl 8.22.0 for 1 and 2):** (1) `2 1`, then `0 0`; (2) `2`; (3) `2` and the certificate text.
+- **Actual:** (1) `2 1`, then `2 0`; (2) `0`; (3) `0` and nothing. Exit codes match (0, 60, 90, 91).
+- **Likely source:** `TransferWriteOutVariables.cs`, and the handshake report of a refused connection.
+- **Acceptance check:** the three repros print the expected values.
+
+The `touches` above are the review's likely source files, or the nearest match where it named none (all checked to exist); widen them if the real cause sits elsewhere.
+
+## Acceptance criteria
+
+- [ ] STD-529's acceptance check holds on the platforms it names.
+- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
+- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+
+## Notes
+
+## Log
+
+- 2026-12-21: Created.
