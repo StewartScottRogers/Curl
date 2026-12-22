@@ -45,6 +45,9 @@ Curl did reuse it: the new tests failed on the code before the fix with a second
 Cause: `OptionGroupConnectionSettings.ComparedFor` left the TLS options out for every target not opened with TLS. It now
 compares them for an `ftp://` target of a group that asks for TLS at any level. curl does the same, so no ADR.
 
+Fixed in `dcdd73336b`. Fast tests on Windows: Curl.Engine 3606, Curl.Console 3871, Curl.Conformance 4710, Curl.Conformance.UnitProgram 343
+passed, none failed. `Measure-CodeQuality.ps1 -Library Curl.Engine.UnitLibrary`: no failing member. The solution-wide box waits for CI.
+
 SMTP, IMAP and POP3 are not affected: they never keep a connection `STARTTLS` secured (pinned by `ReusedStartTlsCertificateCheckTests`).
 
 ## Log
