@@ -6,7 +6,8 @@ namespace Curl.Networking;
 /// <summary>
 /// BL-6971: a server's <c>certificate_expired</c> alert (45) answering the ClientHello ends with exit 60,
 /// <c>SSL certificate verification failed</c>, in the OpenSSL build (measured with curl 8.24.0, <c>curlimages/curl:8.24.0</c>);
-/// every other certificate alert (42, 43, 44, 46, 48) stays exit 35 with OpenSSL's error string.
+/// <c>certificate_required</c> (116) ends with exit 98, <c>TLS cert problem: ...</c> (STD-526, BL-6997); every other
+/// certificate alert (42, 43, 44, 46, 48) stays exit 35 with OpenSSL's error string.
 /// </summary>
 public sealed partial class HandBuiltTlsProviderTests
 {
@@ -21,6 +22,18 @@ public sealed partial class HandBuiltTlsProviderTests
 
         Assert.AreEqual(CurlExitCode.PeerFailedVerification, result.ExitCode);
         Assert.AreEqual("SSL certificate verification failed", result.ErrorMessage);
+    }
+
+    [TestMethod]
+    public async Task AuthenticateAsClientAsync_OpenSslBuildServerSendsCertificateRequiredAlert_IsExitNinetyEightTlsCertProblem()
+    {
+        var events = new RecordingTransferEvents();
+
+        var (result, _) = await HandshakeWithServerAnsweringAsync(OpenSslBuild, FatalAlertRecord(116), DefaultRangeInsecure, events);
+
+        Assert.AreEqual(CurlExitCode.SslClientCert, result.ExitCode);
+        Assert.AreEqual("TLS cert problem: error:0A00045C:SSL routines::tlsv13 alert certificate required", result.ErrorMessage);
+        Assert.Contains(result.ErrorMessage!, events.Info);
     }
 
     [TestMethod]

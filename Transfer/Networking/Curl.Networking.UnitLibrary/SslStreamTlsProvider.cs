@@ -680,10 +680,11 @@ public sealed class SslStreamTlsProvider : IHandshakeReportingTlsProvider, ITlsP
             : ConnectResult.Failed(SslConnectExitCode(failure), SslConnectError(failure))));
     }
 
-    // Schannel's UNTRUSTED_ROOT and WRONG_PRINCIPAL handshake statuses are exit 60 (STD-282).
+    // Schannel's UNTRUSTED_ROOT and WRONG_PRINCIPAL handshake statuses are exit 60 (STD-282); in the OpenSSL build a
+    // received certificate_expired alert is exit 60 and certificate_required exit 98 (STD-526).
     private CurlExitCode SslConnectExitCode(Exception failure) => _matchesSchannelBuild
         ? TlsFailureMessages.SchannelSslConnectExitCode(failure, _offeredMaximumVersion)
-        : CurlExitCode.SslConnectError;
+        : TlsFailureMessages.OpenSslSslConnectExitCode(failure);
 
     /// <inheritdoc />
     ITlsProvider ITlsProviderWithHandBuiltRedial.ProviderFor(string targetHost) =>

@@ -1318,7 +1318,8 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
         : TlsFailureMessages.OpenSslHandBuiltHandshakeFailure(failure);
 
     // Exit 35, except that the Schannel build reads a server's unknown_ca alert as SEC_E_UNTRUSTED_ROOT, exit 60 (STD-331),
-    // and the OpenSSL build reads a server's certificate_expired alert as a failed verification, exit 60 (BL-6971).
+    // and the OpenSSL build reads a server's certificate_expired alert as a failed verification, exit 60 (BL-6971), and its
+    // certificate_required alert as a client-certificate problem, exit 98 (STD-526).
     private CurlExitCode HandshakeFailureExitCode(TlsHandshakeFailure failure) =>
         _matchesSchannelBuild ? TlsFailureMessages.SchannelHandBuiltHandshakeExitCode(failure, _options.MinimumVersion, _options.MaximumVersion)
         : TlsFailureMessages.OpenSslHandBuiltHandshakeExitCode(failure);

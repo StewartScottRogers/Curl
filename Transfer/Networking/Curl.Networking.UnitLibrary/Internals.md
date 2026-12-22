@@ -182,7 +182,7 @@ and below a TLS 1.3 ceiling the Schannel build's hello is in a record of the cei
 (`ClientHelloProfile.Tls12RecordVersionIsTheCeiling`), OpenSSL's in a TLS 1.0 one.
 The messages for its exit 35, exit 43, exit 58, exit 59, exit 60 and exit 77 live in
 `TlsFailureMessages` and nowhere else; the `More details here` block after an exit 60 is
-the console's to print. Only `RevocationListDownload` constructs an `HttpClient`, to fetch a certificate revocation list from a CRL distribution point (ADR-1294) or an OCSP response. Below a non-self-signed `--cacert` or `--proxy-cacert` anchor each certificate is asked about by OCSP first (`ServerCertificateVerification.AnchorOcsp.cs`, an RFC 6960 GET checked by `OcspStapleVerifier`) and looked up in its CRL only when no responder says good or revoked (ADR-1355, BL-5877).
+the console's to print. In the OpenSSL build a server's `certificate_expired` alert that ends the handshake is exit 60 and its `certificate_required` alert exit 98 with `TLS cert problem:`, on both clients: `TlsFailureMessages` tells them apart by OpenSSL's reason code (ADR-1711). Only `RevocationListDownload` constructs an `HttpClient`, to fetch a certificate revocation list from a CRL distribution point (ADR-1294) or an OCSP response. Below a non-self-signed `--cacert` or `--proxy-cacert` anchor each certificate is asked about by OCSP first (`ServerCertificateVerification.AnchorOcsp.cs`, an RFC 6960 GET checked by `OcspStapleVerifier`) and looked up in its CRL only when no responder says good or revoked (ADR-1355, BL-5877).
 
 `TcpConnector` dials a host's or proxy's addresses through `AddressFamilyRace` (ADR-0254): the
 first address's family in turn, the other family beside it once `happyEyeballsTimeout`
