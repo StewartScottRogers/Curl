@@ -40,3 +40,4 @@ Reported by the lane that fixed BL-7068 (c958e37ba8, ADR-1695), which covered `-
 ## Log
 
 - 2026-12-22: Created.
+- 2026-12-22: Backlog -> Doing. Criteria at claim: aa2d3bc5 9221c113 c271975f efc6e1b7.

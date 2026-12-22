@@ -33,3 +33,4 @@ SMTP, IMAP and POP3 are not affected: they never keep a connection `STARTTLS` se
 ## Log
 
 - 2026-12-22: Created.
+- 2026-12-22: Backlog -> Doing. Criteria at claim: fe86f188 cac6216f efc6e1b7.
