@@ -28,6 +28,8 @@ During BL-6978 it took 31 s against its 20 s limit on a busy machine, then passe
 
 ## Notes
 
+- 2026-12-22 (from BL-6979): `ServeAsync_CurlClosingBeforeTheRequestEnds_Throws` uses a real `-m 1` and also failed once under load. Treat it the same way.
+
 ## Log
 
 - 2026-12-22: Created.

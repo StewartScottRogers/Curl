@@ -33,3 +33,4 @@ A regression from BL-6982, found by its review and confirmed in the code: `CurlC
 ## Log
 
 - 2026-12-22: Created.
+- 2026-12-22: Backlog -> Doing. Criteria at claim: eb2ef07b fe9ad901 cc4a0425 c271975f efc6e1b7.
