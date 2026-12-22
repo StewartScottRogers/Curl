@@ -42,10 +42,10 @@ The `touches` above are the review's likely source files, or the nearest match w
 
 ## Acceptance criteria
 
-- [ ] STD-529's acceptance check holds on the platforms it names.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] STD-529's acceptance check holds on the platforms it names.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 - [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
@@ -53,7 +53,8 @@ The `touches` above are the review's likely source files, or the nearest match w
 - Reproduced and fixed. Cause: `%{certs}` came from the connection, not from the transfer's handshake; FTP set none; a failed handshake dropped what the server had sent. Rule and measurements in ADR-1713.
 - Measured with curl 8.24.0 (`curlimages/curl:8.24.0`) against nginx and vsftpd in Docker; Curl's build run on Linux (`dotnet/sdk:10.0`) against the same servers printed the same `%{num_certs}` in every case, before the commit.
 - Refused certificates carry them in the OpenSSL build only (the finding names Linux for that repro). A chain refused inside the handshake lists none, as curl.
-- Follow-ups: BL-7097 (gophers, ldaps, mqtts, wss list none), BL-7098 (HTTP/3 refusal).
+- Gates: measured on the eight changed libraries from their own `UnitTests` coverage only; every changed member is inside them (other listed members were not changed here). The full merged run is left to CI's quality job. `dotnet format --verify-no-changes` reports pre-existing encoding and final-newline findings (BL-7093).
+- Follow-ups: BL-7101 (gophers, ldaps, mqtts, wss list none), BL-7102 (HTTP/3 refusal).
 
 ## Log
 

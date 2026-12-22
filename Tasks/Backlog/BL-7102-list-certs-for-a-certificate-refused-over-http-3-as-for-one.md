@@ -1,5 +1,5 @@
 ---
-id: BL-7098
+id: BL-7102
 title: List %{certs} for a certificate refused over HTTP/3 as for one refused over TCP
 priority: Low
 assignee: Claude
@@ -10,7 +10,7 @@ requirement: none
 created: 2026-12-22
 completed:
 ---
-# BL-7098 — List %{certs} for a certificate refused over HTTP/3 as for one refused over TCP
+# BL-7102 — List %{certs} for a certificate refused over HTTP/3 as for one refused over TCP
 
 ## Goal
 
