@@ -197,28 +197,20 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
     // build has nothing to offer under a lower ceiling (measured, BL-1152, ADR-0364), unless
     // --ciphers ends at @SECLEVEL=0 (measured against curl 8.18.0 OpenSSL 3.5.5, BL-3879, ADR-0364).
     private bool RefusesItsVersionRange =>
-        !_matchesSchannelBuild && OffersOnlyVersionsBelowTls12 && !LowersSecurityLevelToZero(_options.Ciphers);
+        !_matchesSchannelBuild && OffersOnlyVersionsBelowTls12 && OpenSslSecurityLevel.Of(_options) != 0;
 
     // Under a TLS 1.2 or later ceiling, the same security level raises a --tlsv1.0 or
     // --tlsv1.1 minimum to TLS 1.2 in the OpenSSL build, unless --ciphers ends at
     // @SECLEVEL=0: a server speaking only TLS 1.1 then alerts protocol_version (measured
     // against curl 8.18.0 OpenSSL 3.5.5, BL-3623, ADR-0364).
     private static TlsClientOptions WithSecurityLevelMinimum(TlsClientOptions options, bool matchesSchannelBuild) =>
-        !matchesSchannelBuild && HasALegacyMinimumUnderAModernCeiling(options) && !LowersSecurityLevelToZero(options.Ciphers)
+        !matchesSchannelBuild && HasALegacyMinimumUnderAModernCeiling(options) && OpenSslSecurityLevel.Of(options) != 0
             ? options with { MinimumVersion = TlsVersion.Tls12 }
             : options;
 
     private static bool HasALegacyMinimumUnderAModernCeiling(TlsClientOptions options) =>
         options.MinimumVersion is TlsVersion.Tls10 or TlsVersion.Tls11
         && options.MaximumVersion is not (TlsVersion.Tls10 or TlsVersion.Tls11);
-
-    // OpenSSL applies a cipher string's @SECLEVEL=n commands in turn, so the last one counts.
-    private static bool LowersSecurityLevelToZero(string? ciphers)
-    {
-        const string command = "@SECLEVEL=";
-        var at = ciphers?.LastIndexOf(command, StringComparison.Ordinal) ?? -1;
-        return at >= 0 && ciphers!.AsSpan(at + command.Length).StartsWith("0", StringComparison.Ordinal);
-    }
 
     /// <inheritdoc />
     public ValueTask<ConnectResult> AuthenticateAsClientAsync(

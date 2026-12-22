@@ -307,7 +307,8 @@ internal sealed partial class ServerCertificateVerification(TlsClientOptions opt
     /// exception: it judges the pin first, so a certificate that fails both is exit 90
     /// (ADR-0504, BL-2270). Before the pin, a certificate
     /// <see cref="VerifyPeer" /> accepts is checked against the <c>--crlfile</c> lists, when
-    /// there are any: a refusal is exit 60 with OpenSSL's verify result (ADR-0197, BL-609).
+    /// there are any: a refusal is exit 60 with OpenSSL's verify result (ADR-0197, BL-609). The OpenSSL
+    /// build also refuses a key or signature below <see cref="SecurityLevel" />, exit 60 (ADR-1684, BL-6975).
     /// </summary>
     /// <param name="errors">What was found wrong with the chain, as <see cref="SslStream" /> reports it.</param>
     /// <param name="chain">The chain built, if a certificate was presented.</param>
@@ -324,7 +325,22 @@ internal sealed partial class ServerCertificateVerification(TlsClientOptions opt
         X509Certificate2Collection anchorsBesideSystemStore,
         CertificateRevocationListFile? revocationLists,
         ReadOnlyMemory<byte>[] peerCertificates,
-        byte[]? stapledResponse = null)
+        byte[]? stapledResponse = null) =>
+        WithSecurityLevelRefusal(
+            JudgeAtAnySecurityLevel(errors, chain, targetHost, anchorsBesideSystemStore, revocationLists, peerCertificates, stapledResponse),
+            chain,
+            anchorsBesideSystemStore,
+            peerCertificates);
+
+    // Every check but OpenSSL's security level.
+    private (PeerVerification Observed, (CurlExitCode ExitCode, string Message)? Failure) JudgeAtAnySecurityLevel(
+        SslPolicyErrors errors,
+        X509Chain? chain,
+        string targetHost,
+        X509Certificate2Collection anchorsBesideSystemStore,
+        CertificateRevocationListFile? revocationLists,
+        ReadOnlyMemory<byte>[] peerCertificates,
+        byte[]? stapledResponse)
     {
         if (RelyingOnAnUnsentIntermediate(chain, anchorsBesideSystemStore, peerCertificates))
         {

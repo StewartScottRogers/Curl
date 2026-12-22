@@ -60,6 +60,7 @@ internal sealed class OpenSslCipherString
     private readonly List<TlsCipherSuite> _active = [];
     private readonly HashSet<TlsCipherSuite> _killed = [];
     private int _position;
+    private int? _securityLevel;
 
     private OpenSslCipherString(string value) => _value = value;
 
@@ -85,6 +86,20 @@ internal sealed class OpenSslCipherString
     {
         var expansion = new OpenSslCipherString(value);
         return expansion.ApplyAllRules() ? expansion._active : null;
+    }
+
+    /// <summary>
+    /// Returns the level the last <c>@SECLEVEL=</c> command OpenSSL applies in a <c>--ciphers</c> value sets. A
+    /// command in the skipped rest of an element, after an unknown alias or another command, sets nothing
+    /// (measured with curl 8.24.0, BL-6975).
+    /// </summary>
+    /// <param name="value">The option value.</param>
+    /// <returns>The level, 0 to 5, or <see langword="null" /> when no command sets one.</returns>
+    public static int? SecurityLevelIn(string value)
+    {
+        var expansion = new OpenSslCipherString(value);
+        expansion.ApplyAllRules();
+        return expansion._securityLevel;
     }
 
     private static bool IsEcdhe(string name) => name.StartsWith("ECDHE-", StringComparison.Ordinal);
@@ -250,7 +265,13 @@ internal sealed class OpenSslCipherString
     private bool ApplyCommand()
     {
         var word = ReadWord();
-        var valid = word == StrengthCommand || IsSecurityLevel(word);
+        var setsSecurityLevel = IsSecurityLevel(word);
+        var valid = word == StrengthCommand || setsSecurityLevel;
+        if (setsSecurityLevel)
+        {
+            _securityLevel = word[^1] - '0';
+        }
+
         if (word == StrengthCommand)
         {
             var sorted = _active.OrderByDescending(StrengthBitsOf).ToArray();
@@ -263,7 +284,8 @@ internal sealed class OpenSslCipherString
         return valid;
     }
 
-    // @SECLEVEL=0 to 5; every suite in the table passes levels 0 to 2, so the level is not kept.
+    // @SECLEVEL=0 to 5. The level removes no suite from the list, though OpenSSL's levels above 2 do; the server's
+    // certificates are held to it (ServerCertificateVerification.SecurityLevel).
     private static bool IsSecurityLevel(string word) =>
         word.Length == SecurityLevelCommand.Length + 1
         && word.StartsWith(SecurityLevelCommand, StringComparison.Ordinal)

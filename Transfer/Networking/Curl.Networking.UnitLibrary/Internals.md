@@ -65,6 +65,12 @@ inside the handshake, as curl 8.24.0's `SSL_VERIFY_PEER` does: `Judge` words its
 `AlertRefusingChainInHandshake`, so the `-v` trace holds the sent alert in place of its record header
 (`HoldAlertRefusingChainInHandshake`, `HoldSentAlertInPlaceOfItsRecordHeader`) and the
 failed handshake reports nothing negotiated; a name or pin refusal is still held back until the handshake ends.
+Per ADR-1684 (BL-6975, STD-519) the OpenSSL build's `Judge` also holds the chain to `SecurityLevel`, OpenSSL's
+level 2 or what `@SECLEVEL=` in the handshake's own `--ciphers` sets (`OpenSslSecurityLevel`; HTTP/3 always runs at 2):
+`CertificateSecurityLevel` rates each key and signature, and one below the level is exit 60 with verify result 66 (the
+server's key, ahead of every other fault, and reported under `-k` too), 67 (an issuer's key) or 68 (a signature below
+the trust anchor's), ahead of dates, names, name constraints and `--crlfile` lists but after an untrusted chain, a wrong purpose and a
+non-CA issuer.
 Every chain build this project makes
 itself goes through `CertificateChainBuild`: .NET on Linux throws for OpenSSL's error 1 (a name
 constraint that does not decode), which it answers as a refused, empty chain whose verify result is
@@ -152,7 +158,7 @@ it. `--ciphers` and `--tls13-ciphers` (`TlsClientOptions.Ciphers`, `Tls13Ciphers
 ADR-0011: the Schannel build reads `--ciphers` as ALG_IDs through `SchannelAlgorithmList` (ADR-0896: an entry naming none is exit 59, a list Schannel accepts none of exit 35, and a list stops the range at TLS 1.2) and ignores `--tls13-ciphers`;
 the OpenSSL build turns both into one `CipherSuitesPolicy` through `OpenSslCipherSuites`,
 the hand-written OpenSSL-name table in OpenSSL's `ALL` order, `--ciphers` expanded as an OpenSSL
-cipher string by `OpenSslCipherString` (ADR-0817), and a list left with no suite is exit 59. On
+cipher string by `OpenSslCipherString` (ADR-0817; its `@SECLEVEL=` cuts no suite), and a list left with no suite is exit 59. On
 Windows `CipherSuitesPolicy` cannot be constructed, so there the OpenSSL build (reached
 only from tests) reports exit 59 instead of throwing. The provider builds the policy through
 `ICipherSuitesPolicyFactory` (`CipherSuitesPolicyFactory.ForThisPlatform` in production, whose

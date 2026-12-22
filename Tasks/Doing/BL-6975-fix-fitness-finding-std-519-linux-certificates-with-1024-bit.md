@@ -43,13 +43,28 @@ The `touches` above are the review's likely source files, or the nearest match w
 
 ## Acceptance criteria
 
-- [ ] STD-519's acceptance check holds on the platforms it names.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] STD-519's acceptance check holds on the platforms it names.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 - [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+- Cause: .NET's chain engine has no OpenSSL security level, and Curl had no check of its own. Decision and the
+  measured table: ADR-1684.
+- Fix: `ServerCertificateVerification.SecurityLevel.cs` holds the chain to `OpenSslSecurityLevel` through the ratings
+  of `CertificateSecurityLevel`. Tests: `ServerCertificateVerificationTests.SecurityLevel.cs`,
+  `CertificateSecurityLevelTests.cs` and one HTTP/3 case in `TcpConnectorQuicTests.VerifyResult.cs`. With the level
+  forced to 0, 15 of them fail.
+- Ran on Linux too: a linux-x64 (JIT) build in the .NET SDK image (OpenSSL 3.0.13) against 47 `openssl s_server`
+  chains, beside `curlimages/curl:8.24.0`, by default, with `-k` and at `@SECLEVEL=` 0, 1, 3 and 4, and through
+  HTTPS proxies. Exit codes, texts and verify results agree, except ML-DSA chains, which that image's OpenSSL
+  cannot verify, and P-256 and Ed25519 leaves at level 4 (exit 60 for curl's 35: Curl still offers the signature
+  algorithms OpenSSL drops there).
+- macOS never ran: it takes the OpenSSL build's branch. HTTP/3 was measured on real curl; Curl's is covered by a unit test only.
+- Quality: the full run over all 23 consumer test projects (30,468 tests passed) left two members outside a gate, both new here;
+  they were then simplified and pass, measured from `Curl.Networking.UnitTests` alone.
 
 ## Log
 

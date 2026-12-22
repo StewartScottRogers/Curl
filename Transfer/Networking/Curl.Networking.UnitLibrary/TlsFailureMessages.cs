@@ -330,6 +330,14 @@ internal static class TlsFailureMessages
         [OpenSslVerifyResult.InvalidCaCertificate] = "invalid CA certificate",
     }.ToFrozenDictionary();
 
+    // OpenSSL's X509_verify_cert_error_string for each security level refusal, measured with curl 8.24.0 (STD-519, BL-6975).
+    private static readonly FrozenDictionary<long, string> OpenSslSecurityLevelErrorTexts = new Dictionary<long, string>
+    {
+        [OpenSslVerifyResult.ServerKeyTooWeak] = "EE certificate key too weak",
+        [OpenSslVerifyResult.IssuerKeyTooWeak] = "CA certificate key too weak",
+        [OpenSslVerifyResult.SignatureDigestTooWeak] = "CA signature digest algorithm too weak",
+    }.ToFrozenDictionary();
+
     private const int SecEIllegalMessage = unchecked((int)0x80090326);
 
     private const int SecEUntrustedRoot = unchecked((int)0x80090325);
@@ -977,6 +985,14 @@ internal static class TlsFailureMessages
     /// <returns>The message curl prints.</returns>
     public static string OpenSslRevocationListRefusal(long verifyResult) =>
         $"SSL certificate OpenSSL verify result: {OpenSslRevocationListErrorTexts[verifyResult]} ({verifyResult})";
+
+    /// <summary>
+    /// OpenSSL's text for a chain with a key or signature below the security level, e.g.
+    /// <c>EE certificate key too weak</c> (STD-519, BL-6975).
+    /// </summary>
+    /// <param name="verifyResult">The refusal's <see cref="OpenSslVerifyResult" /> code, 66, 67 or 68.</param>
+    /// <returns>The text, without the code.</returns>
+    internal static string OpenSslSecurityLevelError(long verifyResult) => OpenSslSecurityLevelErrorTexts[verifyResult];
 
     /// <summary>
     /// The Schannel build's message for exit 58 when the <c>--cert</c> file cannot be opened:

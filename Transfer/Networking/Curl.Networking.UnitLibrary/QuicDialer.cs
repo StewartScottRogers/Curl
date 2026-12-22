@@ -103,7 +103,12 @@ public sealed class QuicDialer
         _timeProvider = timeProvider ?? throw new ArgumentNullException(nameof(timeProvider));
         _random = random ?? throw new ArgumentNullException(nameof(random));
         _matchesSchannelBuild = matchesSchannelBuild;
-        _verification = new ServerCertificateVerification(options, matchesSchannelBuild, timeProvider);
+        // curl gives a QUIC handshake no --ciphers list, so its @SECLEVEL= command does not reach one (measured
+        // with curl 8.24.0 on ngtcp2, BL-6975, ADR-1684).
+        _verification = new ServerCertificateVerification(options, matchesSchannelBuild, timeProvider)
+        {
+            SecurityLevel = matchesSchannelBuild ? 0 : OpenSslSecurityLevel.Default,
+        };
     }
 
     /// <summary>
