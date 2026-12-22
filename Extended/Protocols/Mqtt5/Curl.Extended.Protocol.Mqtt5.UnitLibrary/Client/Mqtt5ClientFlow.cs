@@ -254,7 +254,7 @@ internal sealed class Mqtt5ClientFlow(IConnection transport, Stream output, ITra
         {
             case Mqtt5Publish publish:
                 ThrowIfTopicAlias(publish);
-                await WriteOutputAsync(publish.Payload).ConfigureAwait(false);
+                await WriteOutputAsync(publish.Payload, publish.Retain).ConfigureAwait(false);
                 await AcknowledgeAsync(publish).ConfigureAwait(false);
                 return false;
             case Mqtt5Disconnect disconnect:
@@ -303,11 +303,19 @@ internal sealed class Mqtt5ClientFlow(IConnection transport, Stream output, ITra
     private ValueTask SendPublishResponseAsync(Mqtt5PacketType packetType, ushort packetIdentifier) =>
         channel.SendAsync(new Mqtt5PublishResponse(packetType) { PacketIdentifier = packetIdentifier, ReasonCode = Mqtt5ReasonCode.Success });
 
-    private async ValueTask WriteOutputAsync(byte[] payload)
+    /// <summary>
+    /// Writes a payload to the output. One that is not <paramref name="retained"/> is declared unrepeatable, since a new
+    /// subscription is not sent it again, so <c>--retry</c> keeps it; a retained one is sent again (ADR-1692).
+    /// </summary>
+    private async ValueTask WriteOutputAsync(byte[] payload, bool retained)
     {
         try
         {
             await output.WriteAsync(payload, cancellationToken).ConfigureAwait(false);
+            if (!retained)
+            {
+                await UnrepeatableOutput.FlushDeclaringUnrepeatableAsync(output, cancellationToken).ConfigureAwait(false);
+            }
         }
         catch (IOException)
         {

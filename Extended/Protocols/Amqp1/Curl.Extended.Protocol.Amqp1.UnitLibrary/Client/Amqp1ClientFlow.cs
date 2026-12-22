@@ -239,6 +239,12 @@ internal sealed class Amqp1ClientFlow(IConnection transport, Stream output, ITra
             writeFailure = failure;
         }
 
+        if (writeFailure is null)
+        {
+            // Accepting the delivery takes the message off its node, so --retry must not empty it from the output (ADR-1692).
+            await UnrepeatableOutput.FlushDeclaringUnrepeatableAsync(output, cancellationToken).ConfigureAwait(false);
+        }
+
         await SettleAsync(firstTransfer, writeFailure is null ? Amqp1CompositeType.Accepted : Amqp1CompositeType.Released).ConfigureAwait(false);
         if (writeFailure is not null)
         {

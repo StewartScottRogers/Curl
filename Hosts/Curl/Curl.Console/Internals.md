@@ -416,7 +416,10 @@ whose `-o` file could not be opened is reported for itself (`DeferredOutputFileS
 its `Warning: Failed to open the file` line and `client returned ERROR on write of N bytes`, before
 the retry warning. A `-J` name lasts for the whole transfer (`NamedByContentDisposition`, curl's
 `honor_cd_filename`), so a later attempt opens that file at its first body write. Each attempt's
-progress meter starts once the retry wait is over (upstream test 3036, BL-1849).
+progress meter starts once the retry wait is over (upstream test 3036, BL-1849). The attempt's
+`-o` bytes are cut back before the next one, as curl does, unless a `-C -` resume keeps them or the
+handler declared them unrepeatable (`UnrepeatableOutput`, `DeferredOutputFileStream.HoldsUnrepeatableBytes`;
+ADR-1692): then the next attempt writes after them.
 
 `Curl.Engine`'s `TransferPerformer` is libcurl's half of an attempt, split out of the runner (ADR-0506, BL-2282) and moved to the engine (BL-2291):
 it performs one attempt through `RedirectFollower` under the attempt's `-Y`/`-y` and `-m` watchdogs

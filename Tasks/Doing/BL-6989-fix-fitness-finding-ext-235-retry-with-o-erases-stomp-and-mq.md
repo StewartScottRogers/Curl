@@ -43,14 +43,25 @@ The `touches` above are the review's likely source files, or the nearest match w
 
 ## Acceptance criteria
 
-- [ ] EXT-235's acceptance check holds on the platforms it names.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] EXT-235's acceptance check holds on the platforms it names.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
 - [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 - [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
 
+- Reproduced in unit form first: three of the four new runner tests failed before the fix.
+- Fix (ADR-1692): a handler declares unrepeatable bytes (`UnrepeatableOutput`), and `--retry` keeps them in the
+  `-o` file. Declared by stomp, mqtt5 (not retained messages), amqp, amqp1 and nats subscriptions; not kafka or redis.
+- RabbitMQ 4 in Docker, `-o` with `--retry 1`: Windows build and the same `curl.dll` on Linux (`dotnet/sdk:10.0`)
+  both left `msg1 msg2 msg3 ` (stomp) and `mm` (mqtt5, `-m 6`/`-m 8`) in the file.
+- Tests (fast): Abstractions 2033, Stomp 103, Mqtt5 255, Nats 117, Amqp0 152, Amqp1 248, Conformance.Extended 1740,
+  Curl.Console 3842 passed, none failed. `dotnet format --verify-no-changes` clean on the changed files.
+- Quality: scored (`-SkipTestRun`) from the coverage of the seven changed libraries' own test projects, not a full
+  `-Library` run. The five protocol libraries are at 100/100 with no failing member. Curl.Console (10) and
+  Protocol.Abstractions (8) list members this change does not touch, which other test projects cover; no member it
+  touches fails. CI scores the whole.
 ## Log
 
 - 2026-12-21: Created.

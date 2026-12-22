@@ -54,3 +54,9 @@ A handler that tells a server to drop a message calls
 and acknowledges only when it returns; an ordinary write and flush can hide a loss. A stream put
 around a transfer's output forwards `FlushAsync`; one that itself hides or buffers a failed write
 throws from a flush made while `OutputDeliveryConfirmation.IsRequested`.
+
+## Declare bytes that cannot be fetched again (ADR-1692)
+
+A handler whose repeat cannot get the same bytes, such as a subscribed message, calls
+`UnrepeatableOutput.FlushDeclaringUnrepeatableAsync` on the output after writing them and before
+acknowledging them; `--retry` then keeps them in the `-o` file. curl's own protocols never call it.

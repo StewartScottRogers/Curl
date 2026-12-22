@@ -331,4 +331,43 @@ public sealed class NatsProtocolHandlerTests
 
         public ValueTask DisposeAsync() => ValueTask.CompletedTask;
     }
+
+    [TestMethod]
+    public async Task ExecuteAsync_SubscribedMessages_AreDeclaredUnrepeatableSoRetryKeepsThem_Ext235()
+    {
+        ScriptedConnection connection = ScriptedConnection.Of(Info, "PONG\r\nMSG a.b 1 2\r\nhi\r\n");
+        DeclaredOutputStream output = new();
+
+        await ExecuteAsync(connection, "nats://example.com/a.b", output);
+
+        Assert.AreEqual("hi\n", output.Declared);
+    }
+
+    [TestMethod]
+    public async Task ExecuteAsync_ARequestsReply_IsNotDeclaredSinceARepeatAsksAgain_Ext235()
+    {
+        ScriptedConnection connection = ScriptedConnection.Of(Info, "PONG\r\n", "MSG _INBOX.t 1 4\r\npong\r\n");
+        DeclaredOutputStream output = new();
+
+        await ExecuteAsync(connection, "nats://example.com/svc.echo?request", output, "ping");
+
+        Assert.AreEqual(4, output.Length);
+        Assert.AreEqual(string.Empty, output.Declared);
+    }
+
+    /// <summary>Records what was written when the bytes were declared unrepeatable (ADR-1692).</summary>
+    private sealed class DeclaredOutputStream : MemoryStream
+    {
+        public string Declared { get; private set; } = string.Empty;
+
+        public override Task FlushAsync(CancellationToken cancellationToken)
+        {
+            if (UnrepeatableOutput.IsDeclared)
+            {
+                Declared = System.Text.Encoding.UTF8.GetString(ToArray());
+            }
+
+            return Task.CompletedTask;
+        }
+    }
 }

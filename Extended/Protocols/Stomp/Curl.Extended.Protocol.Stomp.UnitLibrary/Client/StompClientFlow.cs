@@ -186,6 +186,8 @@ internal sealed class StompClientFlow(IConnection transport, Stream output, ITra
             await output.WriteAsync(body, cancellationToken).ConfigureAwait(false);
             // The ACK follows, so a loss the output would report only at the transfer's end must show now (ADR-1688).
             await OutputDeliveryConfirmation.FlushConfirmingDeliveryAsync(output, cancellationToken).ConfigureAwait(false);
+            // The broker drops the message once it is acknowledged, so --retry must not empty it from the output (ADR-1692).
+            await UnrepeatableOutput.FlushDeclaringUnrepeatableAsync(output, cancellationToken).ConfigureAwait(false);
         }
         catch (IOException)
         {

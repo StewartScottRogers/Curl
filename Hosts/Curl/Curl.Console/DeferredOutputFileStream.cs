@@ -128,6 +128,12 @@ internal sealed class DeferredOutputFileStream(IFileSystem fileSystem, string pa
     private long bytesLeftByEarlierAttempts;
 
     /// <summary>
+    /// Gets a value indicating whether this attempt wrote bytes its handler declared unrepeatable
+    /// (<see cref="UnrepeatableOutput" />, ADR-1692), so <c>--retry</c> keeps them. <see cref="KeepForRetry" /> clears it.
+    /// </summary>
+    internal bool HoldsUnrepeatableBytes { get; private set; }
+
+    /// <summary>
     /// Gets the file this stream writes: the path it was created with, until
     /// <see cref="TryOpenUnderNameAsync" /> renames it for <c>-J</c>.
     /// </summary>
@@ -222,11 +228,13 @@ internal sealed class DeferredOutputFileStream(IFileSystem fileSystem, string pa
     /// <remarks>
     /// A file a failed flush has already closed is left alone; <see cref="CompleteAsync" /> reports it.
     /// A flush that asks for confirmed delivery (<see cref="OutputDeliveryConfirmation" />, ADR-1688) instead
-    /// throws for such a file, and for one a flush after an earlier write failed on.
+    /// throws for such a file, and for one a flush after an earlier write failed on. A flush that declares the bytes
+    /// unrepeatable (<see cref="UnrepeatableOutput" />, ADR-1692) is recorded in <see cref="HoldsUnrepeatableBytes" />.
     /// </remarks>
     /// <exception cref="IOException">The flush failed, or confirmed delivery was asked for and bytes were lost.</exception>
     public override Task FlushAsync(CancellationToken cancellationToken)
     {
+        HoldsUnrepeatableBytes |= UnrepeatableOutput.IsDeclared;
         if (file is not { } open)
         {
             return Task.CompletedTask;
@@ -647,6 +655,7 @@ internal sealed class DeferredOutputFileStream(IFileSystem fileSystem, string pa
     {
         lengthAtAttemptStart += BytesPastAttemptStart;
         bytesLeftByEarlierAttempts = 0;
+        HoldsUnrepeatableBytes = false;
     }
 
     /// <summary>

@@ -487,4 +487,31 @@ public sealed class Amqp1ClientFlowTests
     {
         public override Task FlushAsync(CancellationToken cancellationToken) => throw new IOException("pipe closed");
     }
+
+    [TestMethod]
+    public async Task RunAsync_AcceptedMessage_IsDeclaredUnrepeatableSoRetryKeepsIt_Ext235()
+    {
+        ScriptedAmqp1Connection connection = new([.. Authenticated, .. Opened(false), .. Transfer(DataMessage("abc")), .. Closed]);
+        DeclaredOutputStream output = new();
+
+        Assert.IsNull(await RunAsync(connection, output));
+
+        Assert.AreEqual("abc", output.Declared);
+    }
+
+    /// <summary>Records what was written when the bytes were declared unrepeatable (ADR-1692).</summary>
+    private sealed class DeclaredOutputStream : MemoryStream
+    {
+        public string Declared { get; private set; } = string.Empty;
+
+        public override Task FlushAsync(CancellationToken cancellationToken)
+        {
+            if (UnrepeatableOutput.IsDeclared)
+            {
+                Declared = System.Text.Encoding.UTF8.GetString(ToArray());
+            }
+
+            return Task.CompletedTask;
+        }
+    }
 }

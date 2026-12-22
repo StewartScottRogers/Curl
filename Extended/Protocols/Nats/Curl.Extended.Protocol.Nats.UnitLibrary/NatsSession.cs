@@ -182,6 +182,8 @@ internal sealed class NatsSession(IConnection connection, ITransferContext conte
         }
 
         await context.Output.WriteAsync("\n"u8.ToArray(), context.CancellationToken).ConfigureAwait(false);
+        // Core NATS keeps no message for a later subscriber, so --retry must not empty it from the output (ADR-1692).
+        await UnrepeatableOutput.FlushDeclaringUnrepeatableAsync(context.Output, context.CancellationToken).ConfigureAwait(false);
         written++;
         context.Progress.ReportDownloaded(written, null);
         received++;

@@ -179,4 +179,47 @@ public sealed class Mqtt5ProtocolHandlerTests
 
     private static TransferContext Context(string url, Stream output, string? body = null) =>
         new() { Url = CurlUrl.Parse(url), Output = output, PostData = body is null ? null : (ReadOnlyMemory<byte>?)System.Text.Encoding.UTF8.GetBytes(body) };
+
+    [TestMethod]
+    public async Task ExecuteAsync_PublishedMessages_AreDeclaredUnrepeatableSoRetryKeepsThem_Ext235()
+    {
+        ScriptedMqtt5Connection connection = new(
+            [.. ConnAck(), .. SubAck(Mqtt5ReasonCode.GrantedQos0), .. Publish("mm"), .. new Mqtt5Disconnect().ToBytes()]);
+        DeclaredOutputStream output = new();
+
+        await ExecuteAsync(connection, "mqtt5://broker/t", output);
+
+        Assert.AreEqual("mm", output.Declared);
+    }
+
+    [TestMethod]
+    public async Task ExecuteAsync_RetainedMessage_IsNotDeclaredSinceANewSubscriptionSendsItAgain_Ext235()
+    {
+        byte[] retained = Publish("mm");
+        retained[0] |= 1;
+        ScriptedMqtt5Connection connection = new(
+            [.. ConnAck(), .. SubAck(Mqtt5ReasonCode.GrantedQos0), .. retained, .. new Mqtt5Disconnect().ToBytes()]);
+        DeclaredOutputStream output = new();
+
+        await ExecuteAsync(connection, "mqtt5://broker/t", output);
+
+        Assert.AreEqual(2, output.Length);
+        Assert.AreEqual(string.Empty, output.Declared);
+    }
+
+    /// <summary>Records what was written when the bytes were declared unrepeatable (ADR-1692).</summary>
+    private sealed class DeclaredOutputStream : MemoryStream
+    {
+        public string Declared { get; private set; } = string.Empty;
+
+        public override Task FlushAsync(CancellationToken cancellationToken)
+        {
+            if (UnrepeatableOutput.IsDeclared)
+            {
+                Declared = System.Text.Encoding.UTF8.GetString(ToArray());
+            }
+
+            return Task.CompletedTask;
+        }
+    }
 }
