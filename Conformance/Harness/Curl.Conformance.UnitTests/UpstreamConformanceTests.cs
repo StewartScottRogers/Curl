@@ -173,7 +173,15 @@ public sealed partial class UpstreamConformanceTests
         return await runCase();
     }
 
+    // A failure after the first sample says what the thread pool was doing at half of curl's limit, at that limit and at
+    // the case's own, so a hang only CI meets names whether it waited on the pool (BL-7071, ADR-1709).
     private static async Task<UpstreamCaseOutcome> RunCaseOnceAsync(int testNumber, byte[] testFile)
+    {
+        using CaseThreadPoolSampler sampler = new(TimeProvider.System, TimeLimit / 2, TimeLimit, CaseHangLimit);
+        return sampler.AddSamplesTo(await RunCaseWithinHangLimitAsync(testNumber, testFile));
+    }
+
+    private static async Task<UpstreamCaseOutcome> RunCaseWithinHangLimitAsync(int testNumber, byte[] testFile)
     {
         DirectoryInfo logDirectory = Directory.CreateDirectory(Path.Combine(LogFolder, $"test{testNumber}-{Guid.NewGuid():N}"));
         try
