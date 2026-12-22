@@ -46,3 +46,11 @@ A request body's stream that throws a plain `IOException` has reached its end, a
 a failed file read. Only `RequestBodyReadFailedException` fails the send: the handler stops
 with exit 26 and the exception's message. `Curl.Core`'s `EncodedReadStream` throws it with
 `read error getting mime data` at a byte a multipart encoder refuses (ADR-0093).
+
+## Acknowledge a message only after a confirming flush (ADR-1688)
+
+A handler that tells a server to drop a message calls
+`OutputDeliveryConfirmation.FlushConfirmingDeliveryAsync` on the output after writing the body,
+and acknowledges only when it returns; an ordinary write and flush can hide a loss. A stream put
+around a transfer's output forwards `FlushAsync`; one that itself hides or buffers a failed write
+throws from a flush made while `OutputDeliveryConfirmation.IsRequested`.

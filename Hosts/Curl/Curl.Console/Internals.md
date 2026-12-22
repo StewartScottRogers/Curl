@@ -619,7 +619,10 @@ a runner given none uses `RefusingWriteOutFileOpener`, which opens none.
 A URL with no `-o` writes through `StandardOutputFailureDeferringStream`, which
 models curl's 4096-byte stdio buffer: a failed standard output is reported as
 `curl: Failed writing body` (exit 23) while the body fits the buffer, and as the
-handler's own `(23)` write failure once it would not.
+handler's own `(23)` write failure once it would not. A flush that asks for confirmed delivery
+(`OutputDeliveryConfirmation`, which `stomp` makes before it acknowledges a message, ADR-1688) is
+the exception: there that stream throws once standard output has failed, and
+`DeferredOutputFileStream` throws once a flush of the `-o` file has failed.
 
 `Program.Main` opens standard output with `StandardOutputOpener`, not
 `System.Console.OpenStandardOutput()`, because the latter hides both failures that

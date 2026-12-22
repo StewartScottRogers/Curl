@@ -6,7 +6,7 @@ namespace Curl.Extended.Protocol.Stomp.Client;
 /// <summary>
 /// The STOMP 1.2 exchange over any byte transport (ADR-1059): <c>CONNECT</c> and <c>CONNECTED</c>, then with a body
 /// <c>SEND</c> (asking for a <c>RECEIPT</c>, so a message the broker refuses ends the transfer with exit 8, and one that answers nothing within five seconds with exit 28) and a <c>DISCONNECT</c> whose <c>RECEIPT</c> confirms the server processed it, otherwise
-/// <c>SUBSCRIBE</c> and each <c>MESSAGE</c> body written to the output until the server closes the connection.
+/// <c>SUBSCRIBE</c> and each <c>MESSAGE</c> body written to the output, its delivery confirmed (ADR-1688) and then acknowledged, until the server closes the connection.
 /// An <c>ERROR</c> frame answering CONNECT ends the transfer with exit 67 (ADR-1251); any other <c>ERROR</c> frame, or any frame the exchange does not expect, with exit 8.
 /// </summary>
 internal sealed class StompClientFlow(IConnection transport, Stream output, ITransferProgress progress, TimeProvider timeProvider, CancellationToken cancellationToken)
@@ -184,6 +184,8 @@ internal sealed class StompClientFlow(IConnection transport, Stream output, ITra
         try
         {
             await output.WriteAsync(body, cancellationToken).ConfigureAwait(false);
+            // The ACK follows, so a loss the output would report only at the transfer's end must show now (ADR-1688).
+            await OutputDeliveryConfirmation.FlushConfirmingDeliveryAsync(output, cancellationToken).ConfigureAwait(false);
         }
         catch (IOException)
         {
