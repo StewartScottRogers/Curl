@@ -4,7 +4,7 @@ title: Run the certificate-check extensions on reused STARTTLS connections and F
 priority: High
 assignee: Claude
 pipeline: feature
-depends-on: []
+depends-on: [BL-7069]
 touches: [Extended/Abstractions/Curl.Extension.Abstractions.UnitLibrary/Certificates/CertificateCheckingConnector.cs]
 requirement: none
 created: 2026-12-22

@@ -8,7 +8,7 @@ depends-on: []
 touches: [Extended/Abstractions/Curl.Extension.Abstractions.UnitLibrary/Certificates/CertificateCheckHooks.cs, Extended/Abstractions/Curl.Extension.Abstractions.UnitLibrary/Certificates/CertificateCheckingConnector.cs, Hosts/Curl/Curl.Console/CurlComposition.cs, Protocols/Abstractions/Curl.Protocol.Abstractions.UnitLibrary/MultiplexedConnectResult.cs, Transfer/Engine/Curl.Engine.UnitLibrary/ManagedCurlEngine.cs, Transfer/Engine/Curl.Engine.UnitLibrary/SocketCallbackConnector.cs, Transfer/Networking/Curl.Networking.UnitLibrary/QuicDialer.cs]
 requirement: none
 created: 2026-12-21
-completed:
+completed: 2026-12-22
 ---
 # BL-6982 — Fix fitness finding EXT-229: `--mldsa-verify`, `--require-sct` and `--dane` are silently skipped over HTTP/3, including when the server's own Alt-Svc moves the client there
 
@@ -48,8 +48,8 @@ The `touches` above are the review's likely source files, or the nearest match w
 - [x] EXT-229's acceptance check holds on the platforms it names.
 - [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
 - [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
 
@@ -71,3 +71,4 @@ The `touches` above are the review's likely source files, or the nearest match w
 
 - 2026-12-21: Created.
 - 2026-12-21: Backlog -> Doing. Criteria at claim: 353d0a06 be179a8f 06ae493a c271975f efc6e1b7.
+- 2026-12-22: Doing -> Done. The certificate-check extensions run over HTTP/3, Alt-Svc and reused connections (ADR-1682); gaps on other routes are filed. CI run 50993672562 (d67ed52d02) passed build, tests (Windows, Linux, macOS) and quality.
