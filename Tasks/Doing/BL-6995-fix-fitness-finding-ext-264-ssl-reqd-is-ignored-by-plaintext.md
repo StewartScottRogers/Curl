@@ -48,7 +48,7 @@ The `touches` above are the review's likely source files, or the nearest match w
 
 - Reproduced by reading the handlers: none of the cleartext extension schemes read `SslLevel`; the new tests pin the fix. Commit `fix(extensions): BL-6995 ...`.
 - Cause: only `xmpp://` honoured `--ssl-reqd`. Fixed with the shared `SslRequiredRefusal` (ADR-1704) in nats, redis, stomp, amqp, amqp1, mqtt5 (and mqtt5+ws), kafka, coap, grpc, mcp, signalr and socketio; `nats://` upgrades when the server's INFO offers TLS.
-- `smb://` is left as curl 8.22.0 behaved (ADR-1704). HTTPS schemes pointed at an `http://` endpoint, `dns://` and plugin schemes: BL-7093 (read, not measured).
+- `smb://` is left as curl 8.22.0 behaved (ADR-1704). HTTPS schemes pointed at an `http://` endpoint, `dns://` and plugin schemes: BL-7105 (read, not measured).
 - Gates: measured from each changed library's own UnitTests only (17 changed library files, 1085 lines, no uncovered line or partial branch, complexity at most 10); the full Measure-CodeQuality run over every consuming test project was stopped for a reboot and is left to CI's quality job.
 
 ## Log

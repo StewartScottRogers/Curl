@@ -1,5 +1,5 @@
 ---
-id: BL-7093
+id: BL-7105
 title: Apply --ssl-reqd to extension schemes that can reach a cleartext endpoint: s3, gs, az, abfs, oci, dns and plugin schemes
 priority: Normal
 assignee: Claude
@@ -10,7 +10,7 @@ requirement: none
 created: 2026-12-22
 completed:
 ---
-# BL-7093 — Apply --ssl-reqd to extension schemes that can reach a cleartext endpoint: s3, gs, az, abfs, oci, dns and plugin schemes
+# BL-7105 — Apply --ssl-reqd to extension schemes that can reach a cleartext endpoint: s3, gs, az, abfs, oci, dns and plugin schemes
 
 ## Goal
 
