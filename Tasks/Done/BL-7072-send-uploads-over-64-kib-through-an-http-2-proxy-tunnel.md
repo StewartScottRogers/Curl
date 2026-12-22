@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Networking/Curl.Networking.UnitLibrary/Http2ProxyTunnelConnection.cs, Transfer/Networking/Curl.Networking.UnitLibrary/Http2TunnelFrameConnection.cs, Transfer/Networking/Curl.Networking.UnitTests/Http2ProxyTunnelDuplexTests.cs, Transfer/Networking/Curl.Networking.UnitTests/Fakes/LiveProxyConnection.cs, Record-CurlExchange.ps1]
 requirement: none
 created: 2026-12-22
-completed:
+completed: 2026-12-22
 ---
 # BL-7072 — Send uploads over 64 KiB through an HTTP/2 proxy tunnel
 
@@ -25,7 +25,7 @@ Found and measured while fixing BL-6979: Curl exits 2 with `another read operati
 - [x] A 1 MB upload through an HTTP/2 proxy tunnel arrives whole with exit 0, for http and https targets.
 - [x] A tunnel reset during the upload gives curl 8.24.0's exit code.
 - [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
 
@@ -51,3 +51,4 @@ Measured 2026-12-22, a 1,048,576-byte `-T` through `--proxy-insecure -k --proxy-
 
 - 2026-12-22: Created.
 - 2026-12-22: Backlog -> Doing. Criteria at claim: c15db578 799f64d3 c271975f efc6e1b7.
+- 2026-12-22: Doing -> Done. CI run 51153840884 (6589ce7658) passed build, fast tests and quality on Windows and build and tests on Linux. macOS is not yet run: no runner was free.

@@ -8,7 +8,7 @@ depends-on: []
 touches: [Extended/Features/ObliviousHttp/Curl.Extension.ObliviousHttp.UnitLibrary/Relay, Extended/Abstractions/Curl.Extension.Abstractions.UnitLibrary/Transfer/TransferContextRequests.cs, Extended/Abstractions/Curl.Extension.Abstractions.UnitLibrary/Transfer/RetargetedTransferContext.cs]
 requirement: none
 created: 2026-12-21
-completed:
+completed: 2026-12-22
 ---
 # BL-6992 — Fix fitness finding EXT-238: `--ohttp-relay` picks its proxy by the hidden target's URL, not the relay's
 
@@ -43,7 +43,7 @@ The `touches` above are the review's likely source files, or the nearest match w
 - [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
 - [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
 - [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
 
@@ -58,3 +58,4 @@ The `touches` above are the review's likely source files, or the nearest match w
 - 2026-12-22: Backlog -> Doing. Criteria at claim: 9c045c56 be179a8f 06ae493a c271975f efc6e1b7.
 - 2026-12-22: Doing -> Backlog. Not started: the PC was rebooted.
 - 2026-12-22: Backlog -> Doing. Criteria at claim: 9c045c56 be179a8f 06ae493a c271975f efc6e1b7.
+- 2026-12-22: Doing -> Done. CI run 51153840884 (6589ce7658) passed build, fast tests and quality on Windows and build and tests on Linux. macOS is not yet run: no runner was free.

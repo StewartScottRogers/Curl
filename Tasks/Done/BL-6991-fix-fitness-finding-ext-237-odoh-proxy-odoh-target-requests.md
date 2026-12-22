@@ -8,7 +8,7 @@ depends-on: []
 touches: [Extended/Features/ObliviousDoh/Curl.Extension.ObliviousDoh.UnitLibrary/Http/ObliviousDohHttpClient.cs, Extended/Features/ObliviousDoh/Curl.Extension.ObliviousDoh.UnitLibrary/ObliviousDohResolverHook.cs, Extended/Abstractions/Curl.Extension.Abstractions.UnitLibrary/Resolution, Hosts/Curl/Curl.Console/CurlComposition.cs, Hosts/Api/Curl.Api/Composition/ExtensionHookActivation.cs]
 requirement: none
 created: 2026-12-21
-completed:
+completed: 2026-12-22
 ---
 # BL-6991 — Fix fitness finding EXT-237: `--odoh-proxy`/`--odoh-target` requests bypass a SOCKS proxy given with `-x`
 
@@ -41,7 +41,7 @@ The `touches` above are the review's likely source files, or the nearest match w
 - [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
 - [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
 - [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
 
@@ -57,3 +57,4 @@ The `touches` above are the review's likely source files, or the nearest match w
 - 2026-12-22: Backlog -> Doing. Criteria at claim: d94065bf be179a8f 06ae493a c271975f efc6e1b7.
 - 2026-12-22: Doing -> Backlog. Not started: the PC was rebooted. The cause and the plan are in Notes.
 - 2026-12-22: Backlog -> Doing. Criteria at claim: d94065bf be179a8f 06ae493a c271975f efc6e1b7.
+- 2026-12-22: Doing -> Done. CI run 51153840884 (6589ce7658) passed build, fast tests and quality on Windows and build and tests on Linux. macOS is not yet run: no runner was free.
