@@ -25,7 +25,17 @@ public sealed record EngineExtensionHooks
     /// <summary>Gets what gives the activated resolver hook's resolver over curl's (ADR-1012).</summary>
     public Func<IDnsResolver, IDnsResolver>? ResolverOver { get; init; }
 
-    /// <summary>Gets what puts the connector through the activated certificate checks (ADR-1016).</summary>
+    /// <summary>
+    /// Gets the options of the activated certificate checks, each followed by its value, such as <c>--dane</c> and
+    /// <c>192.0.2.53</c>; empty when none is active. While one is, the transfer's TLS resumes no session but an FTP
+    /// control connection's (ADR-1690), and only a <c>--doh-url</c> connection the same options judged is used again (ADR-1703).
+    /// </summary>
+    public IReadOnlyList<string> CertificateCheckOptions { get; init; } = [];
+
+    /// <summary>Gets what names the option whose certificate check refused the DNS resolver's own server in a datagram transfer's failure (ADR-1703).</summary>
+    public Func<IDatagramConnector, IDatagramConnector>? ResolverRefusalNamingDatagramConnectorOver { get; init; }
+
+    /// <summary>Gets what puts the connector, and the <c>--doh-url</c> resolver's, through the activated certificate checks (ADR-1016, ADR-1703).</summary>
     public Func<IConnector, IConnector>? CertificateCheckingConnectorOver { get; init; }
 
     /// <summary>Gets what puts the TLS provider through the activated certificate checks, for in-place upgrades (ADR-1016).</summary>

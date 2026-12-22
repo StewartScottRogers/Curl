@@ -61,6 +61,23 @@ public sealed class CertificateCheckWiringTests
         Assert.AreEqual(0, await dialer.BytesReceivedAsync(), "no request reached the refused server");
     }
 
+    [TestMethod]
+    public async Task RunAsync_DialingRunnerWithADohUrlUnderACheck_RefusesTheDohServerAndNamesTheOption()
+    {
+        using X509Certificate2 certificate = TestCertificate();
+        TlsServingDialer dialer = new(certificate);
+        MemoryStream standardError = new();
+
+        int exitCode = await CurlComposition
+            .CreateRunner(new MemoryStream(), standardError, new MemoryStream(), dialer, new LoopbackDnsResolver(), new RecordingDatagramConnector(CurlExitCode.CouldntConnect, "unused"))
+            .RunAsync(["-sS", "--doh-insecure", "--mldsa-verify", "--doh-url", "https://doh.example/dns-query", "http://site.example/file"]);
+
+        string error = Encoding.UTF8.GetString(standardError.ToArray());
+        Assert.AreEqual(6, exitCode, error);
+        StringAssert.Contains(error, "(DNS resolver refused: --mldsa-verify: the server's certificate is not signed with ML-DSA (RFC 9881))");
+        Assert.AreEqual(0, await dialer.BytesReceivedAsync(), "no query reached the refused DoH server");
+    }
+
     private static CommandLineOptions Parse(string[] arguments) =>
         CommandLineParser.Parse(arguments, _ => true, new EmptyPasswordPrompt(), DiskDataFileReader.ForProcess, new DefaultConfigFileSearch(_ => null, isWindows: false, null, null), isWindows: false, _ => null, false, false, false, [new CommandLineExtensionOption("mldsa-verify", TakesValue: false)]).Options!;
 

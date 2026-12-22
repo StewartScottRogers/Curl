@@ -571,6 +571,24 @@ public sealed class EngineCompositionDohTests
         Assert.AreSame(kept, again);
     }
 
+    // A resolver whose connections no check judged must not serve a transfer with one (ADR-1703).
+    [TestMethod]
+    public async Task ResolverFor_OtherCertificateChecks_BuildsAnotherResolver()
+    {
+        await using KeptDohResolver keeper = new();
+        EasyNetworkOptions network = new() { DohUrl = PlainDohUrl };
+        Func<IDnsResolver> create = () => EngineComposition.CreateDohResolver(PlainDohUrl, new ScriptedConnector([]), AddressFamily.Unspecified, readEnvironmentVariable: _ => null);
+
+        IDnsResolver withoutCheck = keeper.ResolverFor(network, new EasyTlsOptions(), create);
+        IDnsResolver daneOverOne = keeper.ResolverFor(network, new EasyTlsOptions(), create, ["--dane", "192.0.2.1"]);
+        IDnsResolver daneOverTwo = keeper.ResolverFor(network, new EasyTlsOptions(), create, ["--dane", "192.0.2.2"]);
+
+        Assert.AreNotSame(withoutCheck, daneOverOne);
+        Assert.AreNotSame(daneOverOne, daneOverTwo);
+        Assert.AreSame(daneOverOne, keeper.ResolverFor(network, new EasyTlsOptions(), create, ["--dane", "192.0.2.1"]));
+        Assert.AreSame(withoutCheck, keeper.ResolverFor(network, new EasyTlsOptions(), create, []));
+    }
+
     [TestMethod]
     public async Task PerformAsync_ByASecondHandleInTheSameMulti_OpensNoNewDohConnection()
     {

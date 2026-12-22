@@ -79,6 +79,16 @@ public sealed class TlsClientOptionsMappingTests
     }
 
     [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public void DohOf_ResumesOnlyFtpControlSession_IsCarried(bool resumesOnlyFtpControlSession)
+    {
+        TlsClientOptions doh = TlsClientOptionsMapping.DohOf(new EasyTlsOptions { ResumesOnlyFtpControlSession = resumesOnlyFtpControlSession });
+
+        Assert.AreEqual(resumesOnlyFtpControlSession, doh.ResumesOnlyFtpControlSession);
+    }
+
+    [TestMethod]
     public void Of_ClientCertificateAndKeyBlobs_CarryTheOriginsBlobs()
     {
         byte[] certificate = [1, 2];

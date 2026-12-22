@@ -50,17 +50,17 @@ The contract for extensions that need more than a URL scheme (ADR-0999). Namespa
   `extensionResolver` (ADR-1012), which keeps curl's resolver when no hook is active. `CheckedBy` and `Through`
   lend the hook `ResolverHookServices`: the certificate checks and the proxy selector (ADR-1701).
 - `Certificates/ICertificateCheckHook` adds a check to a server's certificate chain after curl's own
-  verification accepted it (DANE/TLSA, Certificate Transparency, ML-DSA): it returns `null` to let the
+  verification accepted it (DANE, SCTs, ML-DSA): it returns `null` to let the
   chain stand or the message the transfer fails with as exit 60. `CertificateCheckHooks.ActivatedBy` keeps
   every hook whose option was given, run in order until one refuses; a host passes `ConnectorOver` and
-  `TlsProviderOver` to the engine's `extensionCertificateConnector` and `extensionTlsProvider` (ADR-1016).
+  `TlsProviderOver` to the engine (ADR-1016).
   A chain curl refused, a reused connection the checks accepted and a connection without TLS pass through, so a
   check can only add a refusal; a connect with TLS, QUIC included, is always checked, on an empty chain if it reported none (ADR-1682).
   A kept connection's in-place TLS is judged by its session's `TlsUpgrade`; a refused one is replaced (ADR-1715).
   An extension that runs its own handshake asks `HandshakeCertificateChecks`: `VerifyChainBeforeChecks` in it, then
-  `RefusalOfChecksAsync` before sending anything; `VerifyServerCertificateChain` refuses under a check (ADR-1695). A check is given the host and the port the connection was made to: the connect's
-  target port, or for an in-place upgrade (STARTTLS) the port the checking connector opened the plaintext connection
-  to, or `null` when it did not open it (ADR-1141).
+  `RefusalOfChecksAsync` before sending anything; `VerifyServerCertificateChain` refuses under a check (ADR-1695). A check is given the host and port connected to,
+  for an in-place upgrade the port the checking connector opened, or `null` when it did not (ADR-1141).
+  A refused DNS resolver is named in the unresolved host's message (ADR-1703).
 - `Arguments/IArgumentExpander` turns one extension option's value into curl command-line arguments (URLs, `-X`,
   `-H`, `--data-binary`, `--next`), so an extension can supply whole requests. `ArgumentExpansion.Expand` replaces
   each expander's `--name value` or `--name=value` in the top-level arguments with them (not after a bare `--`, not in

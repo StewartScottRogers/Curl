@@ -1,6 +1,6 @@
 # ADR-1682: Certificate checks run on every QUIC connect, and on a reused or resumed connection they have not accepted
 
-- **Status:** Accepted; extended by ADR-1695 to the handshakes extensions run themselves and by ADR-1715 to kept connections secured in place
+- **Status:** Accepted; extended by ADR-1695 to the handshakes extensions run themselves, by ADR-1715 to kept connections secured in place and by ADR-1703 to DNS resolvers over TLS
 - **Date:** 2026-12-21
 
 Decided by Claude under Stewart's delegation (root `CLAUDE.md`, "Decisions"), in BL-6982 (EXT-229). It replaces what
@@ -26,8 +26,7 @@ Linux a TLS session resumed from `--ssl-sessions` over TCP carries no certificat
   TLSA records. A connector that forgets to report its chain cannot let it through.
 - **No session is resumed while a check is active**, except an FTPS control connection's by its own data connections
   (ADR-1690, which replaced turning resumption off as `--no-sessionid` does). Every other new connection sends a certificate to
-  check. `Curl.Api` does not limit resumption, so there a session its hand-built TLS client took from its cache is judged on
-  the empty chain.
+  check. `Curl.Api` limits resumption too since ADR-1703.
 - **A reused connection is checked unless these checks already accepted it.** `CertificateCheckHooks` remembers each
   chain it let stand by the list the connect reported, which the pool hands back on each reuse. A connection opened by
   a group without the option, or still being checked for a parallel transfer, is therefore checked for itself, and a
@@ -47,7 +46,7 @@ A refusal keeps ADR-1016's shape: the connection is closed with nothing sent and
 - `%{num_certs}`, `%{certs}` and `CURLINFO_CERTINFO` now describe the server's chain over HTTP/3, as curl 8.24.0's do (measured:
   `--http3-only -w '%{num_certs}'` prints 1 for a one-certificate chain); the QUIC connect result had no certificates to report before.
 - A group with a check neither reads nor adds sessions of its connections to the `--ssl-sessions` file.
-- The routes the checks cover, after BL-7068 (ADR-1695):
+- The routes the checks cover, after BL-7088 (ADR-1703):
 
   | Connection | Checked | DANE name |
   | --- | --- | --- |
@@ -60,6 +59,4 @@ A refusal keeps ADR-1016's shape: the connection is closed with nothing sent and
   | `dns://` with `--dns-transport quic` | after the QUIC handshake, before the query | `_udp` |
   | `coaps://` | after the server's flight, before the key exchange | `_udp` |
   | The `--dns-over-quic` resolver | after the QUIC handshake, before the first query; a refusal ends as exit 6 | `_udp` |
-
-- Not covered: the TLS connections over TCP to a
-  `--dns-over-tls`, Oblivious DoH or `--doh-url` resolver (ADR-1695).
+  | The `--doh-url`, `--dns-over-tls` and Oblivious DoH resolvers | after the TLS handshake, before the query; a refusal ends as exit 6 (ADR-1703) | `_tcp` |

@@ -190,7 +190,7 @@ internal static class TlsClientOptionsMapping
     /// Schannel build, which ignores <c>--doh-cert-status</c> as it does <c>--cert-status</c> (measured, CGR-154, ADR-0795),
     /// and the origin's CA file and directory, revocation list, <see cref="SslOptions.NoRevoke" />,
     /// <see cref="SslOptions.RevokeBestEffort" /> and <see cref="SslOptions.AutoClientCert" />, and
-    /// <see cref="EasyTlsOptions.EllipticCurves" />, verbatim; every other setting is its default, so ALPN
+    /// <see cref="EasyTlsOptions.EllipticCurves" /> and <see cref="EasyTlsOptions.ResumesOnlyFtpControlSession" /> (ADR-1703), verbatim; every other setting is its default, so ALPN
     /// offers <c>http/1.1</c> only.
     /// </returns>
     internal static TlsClientOptions DohOf(EasyTlsOptions tls)
@@ -207,7 +207,8 @@ internal static class TlsClientOptionsMapping
             AutoClientCertificate: origin.SslOptions.HasFlag(SslOptions.AutoClientCert),
             CertificateRevocationListFile: origin.RevocationListFile,
             KeyLogFile: KeyLogFile(null),
-            CaCertificateBlob: origin.CertificateAuthorityBlob);
+            CaCertificateBlob: origin.CertificateAuthorityBlob,
+            ResumesOnlyFtpControlSession: tls.ResumesOnlyFtpControlSession);
     }
 
     /// <summary>Maps a lowest TLS version from the record onto the one the TLS provider applies.</summary>

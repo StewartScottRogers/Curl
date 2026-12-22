@@ -89,6 +89,19 @@ public sealed class CurlRequestExtensionOptionsTests
         Assert.AreEqual("mldsa-verify", hook.GivenChecks!.Hooks.Single().Option.Name);
     }
 
+    // ADR-1703: what tells the engine that checks are active, and which.
+    [TestMethod]
+    public void HooksFor_CertificateCheckOptions_GivesTheEngineTheirNamesAndValues()
+    {
+        ExtensionHookActivation registered = ExtensionHookActivation.Registered;
+
+        EngineExtensionHooks hooks = registered.HooksFor(Transfer(new Dictionary<string, string> { ["mldsa-verify"] = "", ["dane"] = "192.0.2.53" }));
+
+        CollectionAssert.AreEquivalent(new[] { "--mldsa-verify", "", "--dane", "192.0.2.53" }, hooks.CertificateCheckOptions.ToArray());
+        Assert.IsNotNull(hooks.ResolverRefusalNamingDatagramConnectorOver);
+        Assert.IsEmpty(registered.HooksFor(Transfer(new Dictionary<string, string>())).CertificateCheckOptions);
+    }
+
     // EXT-237 (ADR-1701): the handle's proxy reaches the resolver's own requests.
     [TestMethod]
     public void HooksFor_ProxyOption_LendsTheResolverHookTheProxyForEachUrl()

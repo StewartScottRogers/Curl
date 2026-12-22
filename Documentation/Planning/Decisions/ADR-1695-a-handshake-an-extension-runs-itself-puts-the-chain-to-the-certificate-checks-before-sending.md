@@ -1,6 +1,6 @@
 # ADR-1695: A handshake an extension runs itself puts the chain to the certificate checks before it sends anything
 
-- **Status:** Accepted
+- **Status:** Accepted; extended by ADR-1703 to the resolvers over TLS, whose refusal now names the option
 - **Date:** 2026-12-22
 
 Decided by Claude under Stewart's delegation (root `CLAUDE.md`, "Decisions"), in BL-7068. It extends ADR-1682 to the QUIC
@@ -33,7 +33,7 @@ That method cannot run a check. It is synchronous, a check may do DNS or file wo
   ports. `webtransport://` keeps `_tcp`, as HTTP/3 does (ADR-1682), because it addresses an `https` service.
 - **The `--dns-over-quic` resolver is checked too.** `ResolverHooks.CheckedBy` hands a resolver hook the group's checks. A
   refused resolver is sent no query and gives no address, so the transfer ends with exit 6, as it does when the resolver's
-  certificate is untrusted (ADR-1029); the message does not name the option.
+  certificate is untrusted (ADR-1029). ADR-1703 later made the message name the option.
 
 HTTP/3 for `http(s)://` is untouched: the checking connector already checks it, and `QuicDialer` judges the chain with the
 engine's own verifier, so no check runs twice.
@@ -41,5 +41,5 @@ engine's own verifier, so no check runs twice.
 ## Consequences
 
 - A refusal on the three schemes is exit 60 with the check's message.
-- Not covered: the TLS connections over TCP that `--dns-over-tls`, Oblivious DoH and `--doh-url` make to a resolver, which use
-  TLS providers of their own; and FTPS data connections (ADR-1016).
+- The `--dns-over-tls`, Oblivious DoH and `--doh-url` resolvers were left uncovered here; ADR-1703 covers them, and ADR-1690
+  covers FTPS data connections.

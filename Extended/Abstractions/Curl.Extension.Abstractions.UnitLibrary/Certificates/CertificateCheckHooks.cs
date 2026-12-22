@@ -43,6 +43,15 @@ public sealed class CertificateCheckHooks
         Hooks.Count == 0 ? curlTlsProvider : new CertificateCheckingTlsProvider(curlTlsProvider, this);
 
     /// <summary>
+    /// Gives the datagram connector whose unresolved host names the option of the check that refused the DNS resolver's
+    /// own server (ADR-1703).
+    /// </summary>
+    /// <param name="curlDatagramConnector">The datagram connector the transfer would use.</param>
+    /// <returns><paramref name="curlDatagramConnector" /> itself without a hook, otherwise a connector that adds the refusal to its failure.</returns>
+    public IDatagramConnector DatagramConnectorOver(IDatagramConnector curlDatagramConnector) =>
+        Hooks.Count == 0 ? curlDatagramConnector : new ResolverRefusalNamingDatagramConnector(curlDatagramConnector);
+
+    /// <summary>
     /// Keeps the port of each connection the checking connector opened, so an in-place upgrade of it is
     /// checked with that port (ADR-1141). Weak, so a connection's entry goes with the connection.
     /// </summary>
@@ -187,7 +196,10 @@ public sealed class CertificateCheckHooks
         return thrown is null ? refusal : throw thrown;
     }
 
-    /// <summary>Runs the checks in order until one refuses.</summary>
+    /// <summary>
+    /// Runs the checks in order until one refuses, and notes the refusal for the transfer whose host name was being looked
+    /// up when the server is its DNS resolver's (ADR-1703).
+    /// </summary>
     /// <param name="peerCertificates">The DER certificates the server sent, its own first.</param>
     /// <param name="host">The host name the chain was verified against.</param>
     /// <param name="port">The server's port, or <see langword="null" /> when it is unknown.</param>
@@ -200,6 +212,7 @@ public sealed class CertificateCheckHooks
         {
             if (await hook.RefusalOfAsync(peerCertificates, host, port, transport, cancellationToken).ConfigureAwait(false) is { } refusal)
             {
+                ResolverCertificateRefusal.Note(hook.Option, refusal);
                 return refusal;
             }
         }

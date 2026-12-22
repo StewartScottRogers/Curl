@@ -9,7 +9,7 @@ RFC 7858 and RFC 9250, not against curl.
   and `--dns-over-quic <host[:port]>` (port 853 by default, read by the internal `EncryptedDnsServerAddress`), each
   with its own resolver hook activator in `Curl.Extension.Composition`'s `ExtensionResolverHookCatalogue`
   (ADR-1012). `DnsOverTlsResolverHook` verifies the server certificate with the transfer's `--cacert`, `--capath`, `-k` and `--ssl-no-revoke` (`ExtensionOptionValues.TlsTrust`, as `--doh-url` does; no `--dns-over-tls` override exists) and builds the DoT resolver over `Curl.Networking.UnitLibrary`'s `TcpConnector`
-  and `SslStreamTlsProvider`; `DnsOverQuicResolverHook` builds the DoQ resolver over `UdpDatagramConnector`, its
+  and `SslStreamTlsProvider`, or under the group's certificate checks, which then judge the server, `HandBuiltTlsProvider` without session resumption (ADR-1703); `DnsOverQuicResolverHook` builds the DoQ resolver over `UdpDatagramConnector`, its
   certificate judged by `TlsProviderCertificateVerifier` as curl's TLS does and then by the group's certificate checks (ADR-1695). Both
   resolve the server's own name with curl's resolver.
 
