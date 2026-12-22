@@ -72,7 +72,7 @@ namespace Curl.Output;
 /// <para>
 /// <c>num_certs</c> counts <see cref="TransferReport.PeerCertificates"/> and <c>certs</c>
 /// prints each with <see cref="PeerCertificateText"/> in the layout of <see cref="TlsBackend"/>'s curl build, one after another; a transfer
-/// without TLS has none, so <c>0</c> and nothing, as measured on 2026-09-26 against curl
+/// without a TLS handshake of its own, a reused connection included (ADR-1713), has none, so <c>0</c> and nothing, as measured on 2026-09-26 against curl
 /// 8.21.0 (mingw, Schannel) for file:// and http://. See ADR-0054 and BL-303.
 /// </para>
 /// <para>

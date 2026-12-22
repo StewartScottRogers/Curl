@@ -226,9 +226,25 @@ public sealed class ConnectResult
     /// Gets the DER encoding of every certificate the server sent in the TLS handshake,
     /// its own certificate first and the rest in the order sent, the source of
     /// <c>%{certs}</c> and <c>%{num_certs}</c> (ADR-0054); empty for a connection without
-    /// TLS or a failed connect.
+    /// TLS, and for a failed connect except one <see cref="WithPeerCertificates" /> marked.
     /// </summary>
-    public IReadOnlyList<ReadOnlyMemory<byte>> PeerCertificates { get; private init; } = [];
+    public IReadOnlyList<ReadOnlyMemory<byte>> PeerCertificates { get; private set; } = [];
+
+    /// <summary>
+    /// Returns a copy of this result with <see cref="PeerCertificates" /> set to
+    /// <paramref name="peerCertificates" />, every other property as it is. A handshake that fails after
+    /// curl has listed the server's certificates carries them this way, so <c>%{certs}</c> still prints
+    /// them (ADR-1713).
+    /// </summary>
+    /// <param name="peerCertificates">The DER of what the server sent, its own certificate first.</param>
+    /// <returns>The copy.</returns>
+    public ConnectResult WithPeerCertificates(IReadOnlyList<ReadOnlyMemory<byte>> peerCertificates)
+    {
+        ArgumentNullException.ThrowIfNull(peerCertificates);
+        var copy = (ConnectResult)MemberwiseClone();
+        copy.PeerCertificates = peerCertificates;
+        return copy;
+    }
 
     /// <summary>
     /// Gets a value indicating whether the connection was taken from a pool rather than

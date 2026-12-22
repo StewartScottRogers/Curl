@@ -423,6 +423,13 @@ internal sealed class FtpSession(
         };
     }
 
+    /// <summary>
+    /// Gets what the server sent in the control connection's handshake, <c>%{certs}</c> (STD-529, ADR-1713):
+    /// the implicit TLS connect's, or <c>AUTH</c>'s; none for a plaintext or a reused control connection. A data
+    /// connection's handshake, which resumes this one's session, adds none, as curl 8.24.0's does not.
+    /// </summary>
+    internal IReadOnlyList<ReadOnlyMemory<byte>> ControlPeerCertificates { get; set; } = [];
+
     /// <summary>The report of a transfer that ended with <paramref name="result" />.</summary>
     private TransferReport EndedReport(TransferResult result)
     {
@@ -432,6 +439,7 @@ internal sealed class FtpSession(
             ResponseCode = lastReplyCode,
             FtpEntryPath = entryPath,
             PseudoHeaders = CountedPseudoHeaders(),
+            PeerCertificates = ControlPeerCertificates,
             DownloadSize = uploaded ? 0 : result.BytesTransferred,
             UploadSize = uploaded ? result.BytesTransferred : 0,
             RequestSize = uploaded ? result.BytesTransferred : 0,
@@ -508,7 +516,7 @@ internal sealed class FtpSession(
             failed = lost.Result;
         }
 
-        var report = new TransferReport { ResponseCode = lastReplyCode, FtpEntryPath = entryPath };
+        var report = new TransferReport { ResponseCode = lastReplyCode, FtpEntryPath = entryPath, PeerCertificates = ControlPeerCertificates };
         if (failed is not null)
         {
             trace.Ended(failed.ExitCode);
@@ -826,6 +834,7 @@ internal sealed class FtpSession(
         ConnectResult secured = await connections.TlsProvider
             .AuthenticateAsClientResumingSessionOfAsync(control.Connection, control.Connection, context.Url.IdnHost, context.Events, control.CancellationToken)
             .ConfigureAwait(false);
+        ControlPeerCertificates = secured.PeerCertificates;
         if (secured.Connection is not { } connection)
         {
             return TransferResult.Failure(secured.ExitCode, secured.ErrorMessage!);

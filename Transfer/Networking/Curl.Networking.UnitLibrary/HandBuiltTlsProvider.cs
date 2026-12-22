@@ -497,7 +497,8 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
         {
             ReportFailedHandshake(run, handshake, PeerEnded(handshake, thrown));
             run.Prepared.Verifier.Observed.ReportPinnedPublicKeyRefusal(run.Events, _matchesSchannelBuild);
-            return (null, run.Prepared.Verifier.Observed.WithPinnedPublicKeyRefusalEchoed(await FailAsync(run, handshake?.Failure, thrown).ConfigureAwait(false)));
+            var failed = run.Prepared.Verifier.Observed.WithPinnedPublicKeyRefusalEchoed(await FailAsync(run, handshake?.Failure, thrown).ConfigureAwait(false));
+            return (null, _matchesSchannelBuild ? failed : ServerCertificateVerification.ListingCertificatesRefusedAfterHandshake(failed, run.Prepared.Verifier.PeerCertificates));
         }
 
         KeepReceivedSessions(run.PeerKey, handshake.Stream!);

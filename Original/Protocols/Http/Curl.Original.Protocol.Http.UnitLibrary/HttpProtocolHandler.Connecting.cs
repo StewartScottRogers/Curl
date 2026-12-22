@@ -264,6 +264,7 @@ public sealed partial class HttpProtocolHandler
             ConnectReplyHeaderCount = connect.ConnectReplyHeadersStored,
             Timings = new TransferTimings(plan.Started, connect.Timings, null, null, null, failed),
             ConnectionCount = ReachedAPeer(connect) ? 1 : 0,
+            PeerCertificates = connect.PeerCertificates,
         };
     }
 

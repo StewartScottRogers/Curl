@@ -319,7 +319,8 @@ public sealed class SslStreamTlsProvider : IHandshakeReportingTlsProvider, ITlsP
     /// certificate and then the others it sent, in the order sent, as curl's Schannel build
     /// lists them for <c>%{certs}</c> (ADR-0054). They are taken in the validation callback,
     /// whether or not the certificate is verified, since <see cref="SslStream" /> hands the
-    /// rest of what the server sent to that callback alone.
+    /// rest of what the server sent to that callback alone. The OpenSSL build's failure carries them
+    /// too when it refuses the certificate after the handshake (ADR-1713).
     /// </para>
     /// </remarks>
     public ValueTask<ConnectResult> AuthenticateAsClientAsync(
@@ -675,9 +676,10 @@ public sealed class SslStreamTlsProvider : IHandshakeReportingTlsProvider, ITlsP
             events, judgedHandshake, verificationFailure.HasValue, peerVerification, peerCertificates, isProxy, targetHost, caCertificateCount);
         peerVerification.ReportPinnedPublicKeyRefusal(events, _matchesSchannelBuild);
 
-        return peerVerification.WithPinnedPublicKeyRefusalEchoed(TlsFailureEcho.Report(events, _matchesSchannelBuild, verificationFailure is { } rejected
+        var failed = peerVerification.WithPinnedPublicKeyRefusalEchoed(TlsFailureEcho.Report(events, _matchesSchannelBuild, verificationFailure is { } rejected
             ? ConnectResult.Failed(rejected.ExitCode, rejected.Message)
             : ConnectResult.Failed(SslConnectExitCode(failure), SslConnectError(failure))));
+        return _matchesSchannelBuild ? failed : ServerCertificateVerification.ListingCertificatesRefusedAfterHandshake(failed, peerCertificates);
     }
 
     // Schannel's UNTRUSTED_ROOT and WRONG_PRINCIPAL handshake statuses are exit 60 (STD-282); in the OpenSSL build a

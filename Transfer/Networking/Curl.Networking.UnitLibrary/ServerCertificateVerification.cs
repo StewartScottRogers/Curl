@@ -387,6 +387,22 @@ internal sealed partial class ServerCertificateVerification(TlsClientOptions opt
     internal static bool IsRefusedInHandshake(string message) =>
         message.StartsWith(OpenSslHandshakeVerifyFailurePrefix, StringComparison.Ordinal);
 
+    /// <summary>
+    /// Returns <paramref name="failed" /> carrying <paramref name="peerCertificates" /> when curl's OpenSSL build
+    /// has listed them before the refusal it gives: a certificate for another name, a public key that is not
+    /// pinned or an OCSP status <c>--cert-status</c> refuses, all judged once the handshake is over. A chain
+    /// refused inside the handshake, and any other failure, lists none (measured with curl 8.24.0, STD-529,
+    /// ADR-1713).
+    /// </summary>
+    /// <param name="failed">The failed handshake's result.</param>
+    /// <param name="peerCertificates">The DER of what the server sent, its own certificate first.</param>
+    /// <returns>The result, with the certificates or as it was.</returns>
+    internal static ConnectResult ListingCertificatesRefusedAfterHandshake(ConnectResult failed, IReadOnlyList<ReadOnlyMemory<byte>> peerCertificates) =>
+        failed.ExitCode is CurlExitCode.PeerFailedVerification or CurlExitCode.SslPinnedPubKeyNotMatch or CurlExitCode.SslInvalidCertStatus
+            && !IsRefusedInHandshake(failed.ErrorMessage!)
+            ? failed.WithPeerCertificates(peerCertificates)
+            : failed;
+
     // curl 8.24.0's OpenSSL build refuses a chain inside the handshake, so OpenSSL's verify result is worded
     // "SSL certificate problem: <reason>", without the code, in place of the "SSL certificate OpenSSL verify
     // result: <reason> (<code>)" curl 8.23.0 wrote once the handshake was over (measured with curl 8.24.0 on

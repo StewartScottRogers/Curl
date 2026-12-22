@@ -1,6 +1,6 @@
 # ADR-0054 — The peer certificate chain is captured in the TLS provider and printed by a port of curl's certinfo
 
-- **Status:** Accepted
+- **Status:** Accepted; which handshake's certificates are listed is ADR-1713's
 - **Date:** 2026-09-26
 - **Decided by Claude under Stewart's delegation** (root `CLAUDE.md`, "Decisions").
 

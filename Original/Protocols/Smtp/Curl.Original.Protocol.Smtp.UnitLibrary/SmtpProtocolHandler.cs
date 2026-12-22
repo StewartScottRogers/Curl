@@ -299,7 +299,12 @@ public sealed class SmtpProtocolHandler : IProtocolHandler
             return TransferResult.Failure(CurlExitCode.HttpReturnedError, message);
         }
 
-        return new TransferResult(connected.ExitCode, 0, connected.ErrorMessage) { IsConnectionRefused = connected.IsConnectionRefused };
+        return new TransferResult(connected.ExitCode, 0, connected.ErrorMessage)
+        {
+            IsConnectionRefused = connected.IsConnectionRefused,
+            // A refused certificate's chain is still %{certs} (STD-529, ADR-1713).
+            Report = connected.PeerCertificates.Count > 0 ? new TransferReport { PeerCertificates = connected.PeerCertificates } : null,
+        };
     }
 
     /// <summary>
@@ -388,6 +393,6 @@ public sealed class SmtpProtocolHandler : IProtocolHandler
 
         long completed = context.TimeProvider.GetTimestamp();
         var timings = MailTransferTimings.Of(started, connected.Timings, connectEnded, connectPhaseEnded, upgradeHandshakeEnded, completed);
-        return result with { Report = result.Report! with { Timings = timings, PeerCertificates = result.Report.PeerCertificates.Count > 0 ? result.Report.PeerCertificates : connected.PeerCertificates } };
+        return result with { Report = result.Report! with { Timings = timings, PeerCertificates = result.Report.PeerCertificates.Count > 0 ? result.Report.PeerCertificates : connected.IsReused ? [] : connected.PeerCertificates } };
     }
 }
