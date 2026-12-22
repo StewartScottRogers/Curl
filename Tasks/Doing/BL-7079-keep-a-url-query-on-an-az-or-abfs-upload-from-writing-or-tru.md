@@ -32,3 +32,4 @@ The Azure form of EXT-230 (BL-6983, ADR-1687), reported by that task's lane from
 ## Log
 
 - 2026-12-22: Created.
+- 2026-12-22: Backlog -> Doing. Criteria at claim: af3709a8 61ab77ee c271975f efc6e1b7.
