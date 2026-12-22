@@ -45,13 +45,18 @@ The `touches` above are the review's likely source files, or the nearest match w
 
 ## Acceptance criteria
 
-- [ ] STD-517's acceptance check holds on the platforms it names.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] STD-517's acceptance check holds on the platforms it names.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 - [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+- Measured 2026-12-21 against `curlreview/openldap26:1` with a certificate naming only `other.example`: official curl 8.24.0 (Windows), System32 curl 8.23.0 and Curl now agree (exit 0) for repros 1 and 2, and on 60 without `-k`. Before the fix Curl exited 38.
+- BL-6881 is undone (ADR-1675). Its test file went with it; `LdapsUnnamedHostCertificateTests` pins the new behaviour (red before the revert). The stale "`-k` does not help" comment and an ADR-0166 line were corrected.
+- `-k --resolve zz.example:P:127.0.0.1` now exits 0, where the references exit 38 because WinLDAP resolves the name itself. The acceptance check makes keeping it optional; it is the same for plain `ldap://` and is a follow-up.
+- Quality: `Curl.Original.Protocol.Ldap.UnitLibrary` 100% line, 100% branch, 0 failing members; Ldap unit tests 1019 passed.
 
 ## Log
 
