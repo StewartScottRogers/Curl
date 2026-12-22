@@ -72,6 +72,36 @@ internal sealed record PoolEntry(
     public HttpNegotiateConnectionState NegotiateState { get; } = new();
 
     /// <summary>
+    /// Gets or sets the identity NTLM or Negotiate authenticated the connection for at the origin, whose
+    /// requests alone it then carries, or <see langword="null" /> while any request may use it (ADR-1677).
+    /// </summary>
+    public ConnectionAuthentication? AuthenticatedAs { get; set; }
+
+    /// <summary>
+    /// Gets or sets a value indicating whether Negotiate authenticated the connection to its proxy, so it
+    /// carries only transfers that may answer the proxy with Negotiate (ADR-1677). The proxy's credential is
+    /// part of the <see cref="Key" />.
+    /// </summary>
+    public bool IsProxyAuthenticatedWithNegotiate { get; set; }
+
+    /// <summary>
+    /// Gets a value indicating whether the origin or the proxy knows the connection by an identity, which
+    /// a transfer that may use it takes before one nobody authenticated on, as curl 8.24.0 does (ADR-1677).
+    /// </summary>
+    public bool IsAuthenticated => AuthenticatedAs is not null || IsProxyAuthenticatedWithNegotiate;
+
+    /// <summary>
+    /// Tells whether a transfer may use the connection without acting as the identity another transfer
+    /// authenticated it for, at the origin or at the proxy (STD-520, ADR-1677).
+    /// </summary>
+    /// <param name="target">The target a connection is asked for.</param>
+    /// <param name="proxyAuthSchemes">The schemes the transfer may answer its proxy with.</param>
+    /// <returns><see langword="true" /> when it may.</returns>
+    public bool ServesIdentityOf(ConnectTarget target, HttpAuthSchemes proxyAuthSchemes) =>
+        AuthenticatedAs?.Serves(target) != false
+            && (!IsProxyAuthenticatedWithNegotiate || (proxyAuthSchemes & HttpAuthSchemes.Negotiate) != 0);
+
+    /// <summary>
     /// Gets a value indicating whether the connection spoke HTTP/2 from when it was opened: it agreed
     /// <c>h2</c> with ALPN, or a connector allowing HTTP/2 alone (prior knowledge) opened it over
     /// cleartext straight to the origin, with no proxy and no ALPN protocol.

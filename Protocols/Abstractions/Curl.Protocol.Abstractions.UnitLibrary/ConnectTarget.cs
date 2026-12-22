@@ -75,6 +75,20 @@ public sealed record ConnectTarget(string Host, int Port, bool UseTls)
     public string? ConnectFailureDestination { get; init; }
 
     /// <summary>
+    /// Gets who the HTTP request the connection is for acts as at the origin, or <see langword="null" />,
+    /// the default, for a transfer that acts as nobody. A connection pool hands out a connection NTLM or
+    /// Negotiate authenticated only for the identity it was authenticated for (STD-520, ADR-1677).
+    /// </summary>
+    public HttpRequestIdentity? RequestIdentity { get; init; }
+
+    /// <summary>
+    /// Gets a value indicating whether the request may answer the origin with Negotiate
+    /// (<c>--negotiate</c>, <c>--anyauth</c>); <see langword="false" /> by default. A connection pool hands
+    /// out a connection Negotiate authenticated for no other request (ADR-1677).
+    /// </summary>
+    public bool AllowsNegotiate { get; init; }
+
+    /// <summary>
     /// Gets the forward proxy <see cref="Host" /> and <see cref="Port" /> name when
     /// <see cref="IsForwardProxy" /> is set, with the credential each request is sent it, or
     /// <see langword="null" />, the default, when the pool need not tell its users apart.

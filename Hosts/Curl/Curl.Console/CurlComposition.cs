@@ -624,7 +624,7 @@ internal static class CurlComposition
         EngineToolOptions tool = EasyOptionsFromCommandLine.ToolOptionsOf(options);
         QuicDialer quicDialer = CreateDatagramConnectorQuicDialer(traces, tlsClientOptions, connectionHooks.DatagramConnectorOver(datagramConnector), clock);
         TcpConnector tcpConnector = CreateTcpConnector(tool, traces, network, http, proxy, authentication, dnsResolver, tcpDialer, tlsProvider, clock, proxyTunnelOptions, proxyTlsProvider, quicDialer, socks5SecurityContexts: proxyContexts, featureMask: featureMask);
-        PoolingConnector poolingConnector = CreatePoolingConnector(tool, network, tls, http, proxy, tcpConnector, clock, runConnections, featureMask);
+        PoolingConnector poolingConnector = CreatePoolingConnector(tool, network, tls, http, proxy, authentication, tcpConnector, clock, runConnections, featureMask);
         ISecurityContextFactory securityContexts = givenSecurityContexts ?? CreateDialingSecurityContextFactory(poolingConnector, datagramConnector, diagnosticLog, usesHandBuiltNtlm, clock);
         proxyContexts.Bind(securityContexts);
         return new(
@@ -668,7 +668,7 @@ internal static class CurlComposition
     /// <param name="runConnections">The run's connection cache, or <see langword="null" />.</param>
     /// <returns>The group's connector.</returns>
     private static IConnector GroupConnectorOf(CommandLineOptions options, IConnector connector, ConnectionCache? runConnections) =>
-        runConnections is null ? connector : CreatePoolingConnector(EasyOptionsFromCommandLine.ToolOptionsOf(options), EasyOptionsFromCommandLine.NetworkOf(options), EasyOptionsFromCommandLine.TlsOf(options), EasyOptionsFromCommandLine.HttpOf(options), EasyOptionsFromCommandLine.ProxyOf(options), connector, TimeProvider.System, runConnections);
+        runConnections is null ? connector : CreatePoolingConnector(EasyOptionsFromCommandLine.ToolOptionsOf(options), EasyOptionsFromCommandLine.NetworkOf(options), EasyOptionsFromCommandLine.TlsOf(options), EasyOptionsFromCommandLine.HttpOf(options), EasyOptionsFromCommandLine.ProxyOf(options), EasyOptionsFromCommandLine.AuthenticationOf(options), connector, TimeProvider.System, runConnections);
 
     /// <summary>
     /// The C runtime whose <c>strftime</c> a <c>-w</c> <c>%time{format}</c> follows on the

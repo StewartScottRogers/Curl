@@ -5,7 +5,7 @@ priority: High
 assignee: Claude
 pipeline: feature
 depends-on: []
-touches: [Transfer/Networking/Curl.Networking.UnitLibrary/PooledConnection.cs, Transfer/Networking/Curl.Networking.UnitLibrary/PoolEntry.cs]
+touches: [Transfer/Networking/Curl.Networking.UnitLibrary/PooledConnection.cs, Transfer/Networking/Curl.Networking.UnitLibrary/PoolEntry.cs, Transfer/Networking/Curl.Networking.UnitLibrary/PoolingConnector.cs, Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary/HttpProtocolHandler.ConnectionIdentity.cs, Protocols/Abstractions/Curl.Protocol.Abstractions.UnitLibrary/HttpRequestIdentity.cs]
 requirement: none
 created: 2026-12-21
 completed:
@@ -41,13 +41,26 @@ The `touches` above are the review's likely source files, or the nearest match w
 
 ## Acceptance criteria
 
-- [ ] STD-520's acceptance check holds on the platforms it names.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] STD-520's acceptance check holds on the platforms it names.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 - [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+Root cause: the pool matched an idle or shared connection by address and options only. Nothing recorded that a Negotiate or NTLM `Authorization` authenticates the connection itself, so any later request got it. Fixed per ADR-1677: the HTTP handler names who each request acts as (`ConnectTarget.RequestIdentity`) and marks the connection when it sends such a value; `PoolingConnector` hands a marked connection only to the same identity. A Negotiate-authenticated proxy connection, forwarded or tunnelled, goes only to a transfer that may answer the proxy with Negotiate.
+
+Measured 2026-12-21 on Linux against `curlreview/apache-gssapi:1` with `curlreview/krb5-kdc:1`, with `byo-curl` 8.24.0 and with this Curl (published self-contained, not native AOT, linux-x64). The acceptance check with this Curl, second request: no credentials `401 1`, `-u a:b` `401 1`, `--negotiate -u x:` `200 1`, `--negotiate -u :` `200 0`. The two agree on every line of a 35-line matrix of origin and forward-proxy pairs. Of 29 further pairs (tunnel, URL credentials, service name, bearer) they differ on four:
+
+- `--delegation always` on the second request: curl opens a new connection, for plain requests too; Curl reuses.
+- `--negotiate -H "Authorization: x"` (also `Authorization:` and `Authorization;`), three pairs: curl 8.24.0 sends no Negotiate token, so its connection serves anyone; Curl sends the token beside the header, so it marks the connection.
+
+Upstream case test4702 still fails: curl 8.24.0 also closes a connection whose `401` carries the final token (`Negotiate failed after a token was sent, closing connection`, measured against Apache too); Curl now opens the second connection but leaves the first open.
+
+With the pool's identity comparison removed, 12 of the 24 `PoolingConnectorIdentityTests` fail. NTLM's answers follow curl 8.21.0, the last measured with NTLM; Curl's own NTLM and its QUIC-through-a-proxy case are pinned by unit tests only.
+
+Quality: 0 failing members in the five changed libraries (Abstractions, Networking, Original.Protocol.Http, Engine, Curl.Console); green `.UnitTests`: those five, Libcurl, Curl.Api, Curl.Conformance and Curl.Conformance.Extended.
 
 ## Log
 

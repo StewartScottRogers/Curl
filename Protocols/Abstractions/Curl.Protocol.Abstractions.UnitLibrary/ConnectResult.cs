@@ -203,6 +203,26 @@ public sealed class ConnectResult
     }
 
     /// <summary>
+    /// Gets a value indicating whether the CONNECT that opened the connection's tunnel carried a Negotiate
+    /// value, so the proxy knows the connection by that identity and a pool hands it out only to a transfer
+    /// that may answer the proxy with Negotiate (ADR-1677); <see langword="false" /> otherwise.
+    /// </summary>
+    public bool IsProxyAuthenticatedWithNegotiate { get; private set; }
+
+    /// <summary>
+    /// Returns a copy of this result with <see cref="IsProxyAuthenticatedWithNegotiate" /> set to
+    /// <paramref name="isProxyAuthenticatedWithNegotiate" />, every other property as it is.
+    /// </summary>
+    /// <param name="isProxyAuthenticatedWithNegotiate">Whether the CONNECT carried a Negotiate value.</param>
+    /// <returns>The copy.</returns>
+    public ConnectResult WithProxyAuthenticatedWithNegotiate(bool isProxyAuthenticatedWithNegotiate)
+    {
+        var copy = (ConnectResult)MemberwiseClone();
+        copy.IsProxyAuthenticatedWithNegotiate = isProxyAuthenticatedWithNegotiate;
+        return copy;
+    }
+
+    /// <summary>
     /// Gets the DER encoding of every certificate the server sent in the TLS handshake,
     /// its own certificate first and the rest in the order sent, the source of
     /// <c>%{certs}</c> and <c>%{num_certs}</c> (ADR-0054); empty for a connection without

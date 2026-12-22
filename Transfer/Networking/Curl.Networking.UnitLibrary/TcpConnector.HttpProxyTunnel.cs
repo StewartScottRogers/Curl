@@ -1,4 +1,4 @@
-﻿using System.Net;
+using System.Net;
 using System.Runtime.ExceptionServices;
 using Curl.Protocol.Abstractions;
 
@@ -114,7 +114,8 @@ public sealed partial class TcpConnector
             if (exception is null && reply.OpensTunnel)
             {
                 var securing = SecureOpenedTunnelAsync(dialed, trace, tunnel, reply.StatusCode, proxyAuthorization, cancellationToken);
-                return (await CarryingConnectReplyAsync(securing, dialed, new ConnectReply(reply.StatusCode, reply.HeaderCount, tunnel.ReplyHeadBytes.Value)).ConfigureAwait(false), null);
+                var opened = await CarryingConnectReplyAsync(securing, dialed, new ConnectReply(reply.StatusCode, reply.HeaderCount, tunnel.ReplyHeadBytes.Value)).ConfigureAwait(false);
+                return (opened.WithProxyAuthenticatedWithNegotiate(IsNegotiateValue(proxyAuthorization)), null);
             }
 
             var (answer, onThisConnection, failure) = exception is null

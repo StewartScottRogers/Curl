@@ -35,6 +35,7 @@ public sealed partial class HttpProtocolHandler
         HttpNegotiateConnectionState? negotiateState = transport.NegotiateState;
         (plan, bool cleansUpNegotiateContext) = PlanForNegotiateState(plan, negotiateState);
         plan.TakeNegotiateConnectionFrom(negotiateState);
+        MarkAuthenticatedConnection(plan, transport);
         HttpRequestFraming framing = plan.Framing;
         byte[] request = FormatRequestHead(plan, streams, connection is HttpH2cUpgradeConnection, options.EarlierResponseWasHttp10 || Http1VersionSeen.DowngradesToHttp10(transport));
         HttpFirstByteTimingConnection timedConnection = new(connection, context.TimeProvider);

@@ -60,6 +60,7 @@ public sealed partial class TcpConnector
         var timings = new ConnectTimings(tunnel.Started, tunnel.NameResolved, timeProvider.GetTimestamp(), null);
         new NetworkDiagnosticLog(tunnel.Target.DiagnosticLog).TunnelEstablished(tunnel.Proxy, tunnel.Destination.Host, tunnel.Destination.Port, statusCode);
         var securing = SecureWhenAskedAsync(dialed with { Connection = tunnelConnection }, tunnel.Target, timings, NoRecordedConnectCode, cancellationToken);
-        return await CarryingConnectReplyAsync(securing, dialed, new ConnectReply(NoRecordedConnectCode, 0, 0)).ConfigureAwait(false);
+        var secured = await CarryingConnectReplyAsync(securing, dialed, new ConnectReply(NoRecordedConnectCode, 0, 0)).ConfigureAwait(false);
+        return secured.WithProxyAuthenticatedWithNegotiate(IsNegotiateValue(proxyAuthorization));
     }
 }
