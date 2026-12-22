@@ -124,7 +124,7 @@ if not defined GIT (
     goto :die
 )
 REM  Claude Code looks for git, and the Git Bash beside it, on PATH.
-set "PATH=%GIT_DIR%;%PATH%"
+set "PATH=%GIT_BIN%;%PATH%"
 
 REM -----------------------------------------------------------------------------
 REM  [2/8]  Ensure Node.js / npm, and update it  (needed to install Claude Code)
@@ -495,14 +495,14 @@ goto :eof
 
 
 REM -----------------------------------------------------------------------------
-REM  :find_git  --  set GIT and GIT_DIR to the first git that runs
+REM  :find_git  --  set GIT and GIT_BIN to the first git that runs
 REM
 REM  Looks on PATH, then in the default install folder, then in this script's own
 REM  download folder. Leaves both variables undefined when none runs.
 REM -----------------------------------------------------------------------------
 :find_git
 set "GIT="
-set "GIT_DIR="
+set "GIT_BIN="
 for /f "delims=" %%G in ('where git.exe 2^>nul') do if not defined GIT call :try_git_dir "%%~dpG"
 if not defined GIT call :try_git_dir "%ProgramFiles%\Git\cmd"
 if not defined GIT call :try_git_dir "%GIT_PRIVATE_DIR%\cmd"
@@ -514,7 +514,7 @@ if "%TRY_DIR:~-1%"=="\" set "TRY_DIR=%TRY_DIR:~0,-1%"
 if not exist "%TRY_DIR%\git.exe" goto :eof
 "%TRY_DIR%\git.exe" --version >nul 2>nul
 if errorlevel 1 goto :eof
-set "GIT_DIR=%TRY_DIR%"
+set "GIT_BIN=%TRY_DIR%"
 set "GIT=%TRY_DIR%\git.exe"
 goto :eof
 
