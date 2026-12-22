@@ -20,7 +20,7 @@ REM
 REM  It performs these steps, each a no-op if already satisfied:
 REM
 REM      [1/8] Ensure git            (installs via winget if missing)
-REM      [2/8] Ensure Node.js / npm  (installs via winget if missing)
+REM      [2/8] Ensure Node.js / npm  (installs, repairs or updates it)
 REM      [3/8] Ensure Claude Code    (installs/updates via npm)
 REM      [4/8] Ensure ByteRover MCP  (installs/updates brv, registers it with Claude)
 REM      [5/8] Ensure herdr          (installs/updates the terminal multiplexer)
@@ -43,7 +43,8 @@ REM
 REM  REQUIREMENTS ON A BARE MACHINE
 REM  ------------------------------
 REM  * winget (ships with Windows 10 1809+ / Windows 11) is used to install git
-REM    and Node.js when they are absent; those MSI installs may raise a UAC prompt.
+REM    when it is absent, and to install or update Node.js; those MSI installs may
+REM    raise a UAC prompt. Without winget, Node.js is downloaded from nodejs.org.
 REM  * The repo is public, so cloning needs no credentials.
 REM  * Claude Code will ask you to sign in on first run -- that cannot be baked in.
 REM
@@ -123,37 +124,47 @@ if not defined GIT (
 
 
 REM -----------------------------------------------------------------------------
-REM  [2/8]  Ensure Node.js / npm  (needed to install Claude Code)
+REM  [2/8]  Ensure Node.js / npm, and update it  (needed to install Claude Code)
 REM -----------------------------------------------------------------------------
+REM  Node counts as present only when node.exe AND its npm both run, so a broken or
+REM  half-removed install is repaired rather than trusted.
+REM
+REM      present -> update it (best-effort; see :update_node)
+REM      missing -> install the LTS release through winget
+REM      still missing (no winget, UAC declined, install failed)
+REM              -> download the LTS zip from nodejs.org into NODE_PRIVATE_DIR,
+REM                 which needs no administrator rights
+REM
+REM  Only when all of that fails does the script stop.
 echo [2/8] Checking for Node.js / npm ...
-set "NPM="
-where npm >nul 2>nul && set "NPM=npm"
-if not defined NPM if exist "%ProgramFiles%\nodejs\npm.cmd" set "NPM=%ProgramFiles%\nodejs\npm.cmd"
-if defined NPM goto :node_ready
+set "NODE_PRIVATE_DIR=%LOCALAPPDATA%\hrdrClaudeNative\nodejs"
+call :find_node
+if defined NODE_DIR call :update_node
+if defined NODE_DIR goto :node_ready
 
+if not defined WINGET goto :node_download
 echo       Node.js not found - installing via winget ...
-if not defined WINGET (
-    set "ERRMSG=winget is unavailable, so Node.js cannot be auto-installed. Install Node.js LTS from nodejs.org, then retry."
-    goto :die
-)
 winget install -e --id OpenJS.NodeJS.LTS --silent --accept-package-agreements --accept-source-agreements
-REM  Extend PATH to Node's install dir (winget will not refresh it this session),
-REM  then locate npm (by PATH lookup, or the known path).
-set "PATH=%PATH%;%ProgramFiles%\nodejs"
-where npm >nul 2>nul && set "NPM=npm"
-if not defined NPM if exist "%ProgramFiles%\nodejs\npm.cmd" set "NPM=%ProgramFiles%\nodejs\npm.cmd"
+call :find_node
+if defined NODE_DIR goto :node_ready
+
+:node_download
+echo       downloading Node.js LTS from nodejs.org ...
+call :download_node
+call :find_node
 
 :node_ready
-if not defined NPM (
-    set "ERRMSG=npm could not be installed or located. Install Node.js LTS from nodejs.org, then retry."
+if not defined NODE_DIR (
+    set "ERRMSG=Node.js could not be installed, downloaded or located. Check your network connection, or install Node.js LTS from nodejs.org, then retry."
     goto :die
 )
 
-REM  Put Node and the npm global-bin directory on THIS session's PATH. This matters
-REM  twice over: `claude` resolves here, and it also resolves inside the herdr
-REM  server (and its panes) that we launch later, because a freshly started server
-REM  inherits this console's environment.
-set "PATH=%PATH%;%ProgramFiles%\nodejs;%APPDATA%\npm"
+REM  Put the Node just checked FIRST on THIS session's PATH, and the npm global-bin
+REM  directory after it. This matters twice over: `claude` resolves here, and it also
+REM  resolves inside the herdr server (and its panes) that we launch later, because
+REM  a freshly started server inherits this console's environment.
+set "PATH=%NODE_DIR%;%PATH%;%APPDATA%\npm"
+for /f "delims=" %%V in ('node --version') do echo       using Node.js %%V from "%NODE_DIR%"
 
 
 REM -----------------------------------------------------------------------------
@@ -435,4 +446,113 @@ if not errorlevel 1 (
 )
 echo       installing herdr %~1 integration hook ...
 "%HERDR%" integration install %~1
+goto :eof
+
+
+REM -----------------------------------------------------------------------------
+REM  :find_node  --  set NODE_DIR and NPM to the first Node.js that works
+REM
+REM  Looks on PATH, then in the default install folder, then in this script's own
+REM  download folder (a fresh install does not update THIS session's PATH). Leaves
+REM  both variables undefined when none works.
+REM -----------------------------------------------------------------------------
+:find_node
+set "NODE_DIR="
+set "NPM="
+for /f "delims=" %%N in ('where node.exe 2^>nul') do if not defined NODE_DIR call :try_node_dir "%%~dpN"
+if not defined NODE_DIR call :try_node_dir "%ProgramFiles%\nodejs"
+if not defined NODE_DIR call :try_node_dir "%NODE_PRIVATE_DIR%"
+goto :eof
+
+:try_node_dir
+set "TRY_DIR=%~1"
+if "%TRY_DIR:~-1%"=="\" set "TRY_DIR=%TRY_DIR:~0,-1%"
+if not exist "%TRY_DIR%\node.exe" goto :eof
+if not exist "%TRY_DIR%\npm.cmd" goto :eof
+"%TRY_DIR%\node.exe" --version >nul 2>nul
+if errorlevel 1 goto :eof
+call "%TRY_DIR%\npm.cmd" --version >nul 2>nul
+if errorlevel 1 goto :eof
+set "NODE_DIR=%TRY_DIR%"
+set "NPM=%TRY_DIR%\npm.cmd"
+goto :eof
+
+
+REM -----------------------------------------------------------------------------
+REM  :update_node  --  bring the Node.js in NODE_DIR up to the newest LTS release
+REM
+REM  NODE_STATE compares it with nodejs.org's list: current (the newest LTS or
+REM  later), old, busy (old, but a program such as another Claude's MCP server is
+REM  running on that node.exe, and the installer would close it or fail), or unknown
+REM  (nodejs.org did not answer). Only an old one is updated. "winget install" is
+REM  used, not "winget upgrade", because winget files an older Node.js under another
+REM  id (OpenJS.NodeJS.22) and would find nothing to upgrade.
+REM
+REM  Best-effort: a declined UAC prompt or a failed update keeps the installed
+REM  version, and NODE_DIR is looked up again afterwards, so an update that broke it
+REM  leads to a fresh install. A Node.js from another tool (nvm, fnm, scoop) is left
+REM  to that tool.
+REM -----------------------------------------------------------------------------
+:update_node
+set "NODE_STATE=unknown"
+for /f "usebackq delims=" %%S in (`powershell -NoProfile -Command "$ProgressPreference = 'SilentlyContinue'; [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12; $exe = Join-Path $env:NODE_DIR 'node.exe'; try { $releases = Invoke-RestMethod -UseBasicParsing -TimeoutSec 20 'https://nodejs.org/dist/index.json' -ErrorAction Stop; $newest = @($releases | Where-Object { $_.lts })[0].version; if ([version](& $exe --version).TrimStart('v') -ge [version]$newest.TrimStart('v')) { 'current' } elseif (@(Get-Process node -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $exe }).Count) { 'busy' } else { 'old' } } catch { 'unknown' }"`) do set "NODE_STATE=%%S"
+if "%NODE_STATE%"=="current" goto :eof
+if "%NODE_STATE%"=="unknown" (
+    echo       could not ask nodejs.org for the newest version - keeping the installed Node.js
+    goto :eof
+)
+if "%NODE_STATE%"=="busy" (
+    echo       a newer Node.js LTS exists, but programs are running on this one - close them and rerun to update
+    goto :eof
+)
+if /I "%NODE_DIR%"=="%NODE_PRIVATE_DIR%" (
+    echo       updating Node.js ...
+    call :download_node
+    call :find_node
+    goto :eof
+)
+if /I not "%NODE_DIR%"=="%ProgramFiles%\nodejs" goto :eof
+if not defined WINGET goto :eof
+echo       updating Node.js via winget ...
+winget install -e --id OpenJS.NodeJS.LTS --silent --accept-package-agreements --accept-source-agreements
+call :find_node
+goto :eof
+
+REM -----------------------------------------------------------------------------
+REM  :download_node  --  put the newest LTS release from nodejs.org in
+REM  NODE_PRIVATE_DIR, for this user only
+REM
+REM  The zip's SHA-256 must match nodejs.org's SHASUMS256.txt, and an old copy is
+REM  replaced only once the new one is unpacked. npm's global folder is set to %APPDATA%\npm, as Node's own
+REM  installer does, and both folders are added to the user's PATH for later
+REM  consoles. The PowerShell text is passed through the environment; it must hold
+REM  no double quote, percent sign or exclamation mark. It uses .NET for the checksum
+REM  and the zip because Get-FileHash and Expand-Archive can be missing when this
+REM  script is started from PowerShell 7.
+REM -----------------------------------------------------------------------------
+:download_node
+set "NODE_PS=$ErrorActionPreference = 'Stop'; $ProgressPreference = 'SilentlyContinue'; [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12;"
+set "NODE_PS=!NODE_PS! $dir = $env:NODE_PRIVATE_DIR; $new = $dir + '.new'; $old = $dir + '.old';"
+set "NODE_PS=!NODE_PS! $arch = 'x64'; if ($env:PROCESSOR_ARCHITECTURE -eq 'ARM64' -or $env:PROCESSOR_ARCHITEW6432 -eq 'ARM64') { $arch = 'arm64' };"
+set "NODE_PS=!NODE_PS! try { $releases = Invoke-RestMethod -UseBasicParsing 'https://nodejs.org/dist/index.json';"
+set "NODE_PS=!NODE_PS! $version = @($releases | Where-Object { $_.lts -and $_.files -contains ('win-' + $arch + '-zip') })[0].version;"
+set "NODE_PS=!NODE_PS! foreach ($path in $new, $old) { if (Test-Path $path) { Remove-Item $path -Recurse -Force } }; New-Item -ItemType Directory -Force $new | Out-Null;"
+set "NODE_PS=!NODE_PS! $name = 'node-' + $version + '-win-' + $arch; $zip = Join-Path $new 'node.zip'; $site = 'https://nodejs.org/dist/' + $version + '/';"
+set "NODE_PS=!NODE_PS! Invoke-WebRequest -UseBasicParsing ($site + $name + '.zip') -OutFile $zip;"
+set "NODE_PS=!NODE_PS! $sums = (Invoke-WebRequest -UseBasicParsing ($site + 'SHASUMS256.txt')).Content; if ($sums -is [byte[]]) { $sums = [Text.Encoding]::ASCII.GetString($sums) };"
+set "NODE_PS=!NODE_PS! $line = @($sums -split '\r?\n' | Where-Object { $_.EndsWith('  ' + $name + '.zip') })[0];"
+set "NODE_PS=!NODE_PS! $hash = [BitConverter]::ToString([Security.Cryptography.SHA256]::Create().ComputeHash([IO.File]::ReadAllBytes($zip))) -replace '-';"
+set "NODE_PS=!NODE_PS! if (-not $line -or ($line -split ' ')[0] -ne $hash) { throw 'the download does not match its published checksum' };"
+set "NODE_PS=!NODE_PS! Add-Type -AssemblyName System.IO.Compression.FileSystem; [IO.Compression.ZipFile]::ExtractToDirectory($zip, $new); $unpacked = Join-Path $new $name;"
+set "NODE_PS=!NODE_PS! Set-Content -Encoding ASCII (Join-Path $unpacked 'node_modules\npm\npmrc') 'prefix=${APPDATA}\npm';"
+set "NODE_PS=!NODE_PS! New-Item -ItemType Directory -Force (Join-Path $env:APPDATA 'npm') | Out-Null;"
+set "NODE_PS=!NODE_PS! if (Test-Path $dir) { Move-Item $dir $old }; try { Move-Item $unpacked $dir } catch { if (Test-Path $old) { Move-Item $old $dir }; throw };"
+set "NODE_PS=!NODE_PS! foreach ($path in $new, $old) { if (Test-Path $path) { Remove-Item $path -Recurse -Force -ErrorAction SilentlyContinue } };"
+set "NODE_PS=!NODE_PS! $key = [Microsoft.Win32.Registry]::CurrentUser.CreateSubKey('Environment'); $userPath = [string]$key.GetValue('Path', '', 'DoNotExpandEnvironmentNames');"
+set "NODE_PS=!NODE_PS! $known = $userPath -split ';' | ForEach-Object { [Environment]::ExpandEnvironmentVariables($_).TrimEnd('\') };"
+set "NODE_PS=!NODE_PS! $add = @($dir, (Join-Path $env:APPDATA 'npm') | Where-Object { $known -notcontains $_ });"
+set "NODE_PS=!NODE_PS! if ($add) { $key.SetValue('Path', ((@($userPath.TrimEnd(';')) + $add | Where-Object { $_ }) -join ';'), 'ExpandString') };"
+set "NODE_PS=!NODE_PS! Write-Host ('      downloaded Node.js ' + $version) } catch { Write-Host ('      Node.js download failed: ' + $_.Exception.Message); exit 1 }"
+powershell -NoProfile -ExecutionPolicy Bypass -Command "& ([scriptblock]::Create($env:NODE_PS))"
+set "NODE_PS="
 goto :eof
