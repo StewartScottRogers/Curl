@@ -423,8 +423,8 @@ internal static class HttpRequestHeadFormatter
     }
 
     /// <summary>
-    /// Appends the authenticator's <c>Authorization</c> value as curl 8.21.0 does: a Digest, NTLM
-    /// or Negotiate value always, before any <c>-H</c> one, and any other (Basic, Bearer,
+    /// Appends the authenticator's <c>Authorization</c> value as curl 8.21.0 does: a Digest or
+    /// NTLM value always, before any <c>-H</c> one, and any other (Basic, Bearer, Negotiate,
     /// <c>--aws-sigv4</c>) only when no <c>-H</c> value names <c>Authorization</c>, because
     /// libcurl's <c>output_auth_headers</c> checks the custom headers for Basic and Bearer alone
     /// (measured, BL-986 Notes). An <c>--httpsig-*</c> request's value is whole header lines,
@@ -451,10 +451,10 @@ internal static class HttpRequestHeadFormatter
 
     /// <summary>
     /// Tells whether curl sends an <c>Authorization</c> value even when an <c>-H</c> value names
-    /// <c>Authorization</c>: when its scheme is Digest, NTLM or Negotiate.
+    /// <c>Authorization</c>: when its scheme is Digest or NTLM.
     /// </summary>
     private static bool IsSentBesideAuthorizationHeader(string? authorization) =>
-        authorization?.Split(' ', 2)[0] is "Digest" or "NTLM" or "Negotiate";
+        authorization?.Split(' ', 2)[0] is "Digest" or "NTLM";
 
     /// <summary>
     /// Appends the authenticator's <c>Proxy-Authorization</c> value as curl 8.24.0 does: a Digest

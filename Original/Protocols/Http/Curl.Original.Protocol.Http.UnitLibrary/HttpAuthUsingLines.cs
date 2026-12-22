@@ -38,7 +38,7 @@ internal static class HttpAuthUsingLines
     /// </summary>
     private static string? PickedScheme(HttpAuthRequest request, string? authorization, bool answersChallenge, bool headerNamesAuthorization, bool ntlmType3WentOut)
     {
-        if (HttpNegotiateInfoLines.PicksNegotiate(request, authorization, answersChallenge))
+        if (HttpNegotiateInfoLines.PicksNegotiate(request, authorization, answersChallenge) && (request.IsProxy || !headerNamesAuthorization))
         {
             return "Negotiate";
         }

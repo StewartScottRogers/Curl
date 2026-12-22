@@ -83,6 +83,7 @@ public sealed partial class HttpProtocolHandler
             return plan.WithAuthorizationFailure(failure, retryLines.Lines, RepeatProxyAuthorization(plan));
         }
 
+        (authorization, retryLines) = WithoutNegotiateReplacedByHeader(plan, authorization, retryLines);
         if (authorization is null)
         {
             ReportInfoLines(plan.Context.Events, retryLines.Lines);
@@ -92,6 +93,23 @@ public sealed partial class HttpProtocolHandler
         HttpRequestPlan retry = plan.WithAuthorization(authorization, retryLines.Lines, RepeatProxyAuthorization(plan)).HoldingDigestNonceAfter(head);
         retry.RereadsUrl = true;
         return retry;
+    }
+
+    /// <summary>
+    /// Gives the retry's <c>Authorization</c> value and lines, or, where the value is a Negotiate
+    /// token that an <c>-H</c> value naming <c>Authorization</c> replaces
+    /// (<see cref="NamesAuthorizationHeader" />), no token and no lines, as curl makes none (BL-6999):
+    /// with <c>--negotiate</c> the one scheme allowed no value, so the request is not sent again,
+    /// and otherwise an empty one, so it is.
+    /// </summary>
+    private static (string? Authorization, HttpInfoLineRecorder Lines) WithoutNegotiateReplacedByHeader(HttpRequestPlan plan, string? authorization, HttpInfoLineRecorder lines)
+    {
+        if (SchemeOfAuthorization(authorization) != HttpAuthSchemes.Negotiate || !NamesAuthorizationHeader(plan.Options))
+        {
+            return (authorization, lines);
+        }
+
+        return (plan.AuthRequest.AllowedSchemes == HttpAuthSchemes.Negotiate ? null : string.Empty, new HttpInfoLineRecorder());
     }
 
     /// <summary>

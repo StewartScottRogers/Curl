@@ -92,7 +92,7 @@ public sealed partial class HttpProtocolHandler
             return CountedOnIfResent(retry, resentAfterConnectionDied);
         }
 
-        (string? first, HttpTransferException? failure) = await CreateFirstAuthorizationAsync(retry.AuthRequest, CancellationToken.None).ConfigureAwait(false);
+        (string? first, HttpTransferException? failure) = await CreateFirstAuthorizationAsync(retry.AuthRequest, retry.Options, CancellationToken.None).ConfigureAwait(false);
         return failure is null ? retry.WithHandshakeRestarted(first) : CountedOnIfResent(retry, resentAfterConnectionDied);
     }
 

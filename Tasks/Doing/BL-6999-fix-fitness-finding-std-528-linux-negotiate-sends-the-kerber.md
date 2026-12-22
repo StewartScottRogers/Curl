@@ -39,13 +39,18 @@ The `touches` above are the review's likely source files, or the nearest match w
 
 ## Acceptance criteria
 
-- [ ] STD-528's acceptance check holds on the platforms it names.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] STD-528's acceptance check holds on the platforms it names.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 - [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+- Cause: `HttpRequestHeadFormatter` sent a Negotiate value beside an `-H` `Authorization` (ADR-0272 chose that from reading source), and the handler made the token. Fixed in the HTTP handler and formatter; ADR-1721.
+- Measured 2026-12-22 on Windows (Git curl 8.22.0, system curl 8.23.0) against a loopback `401 Negotiate`: curl does the same there, so the change is on every platform. The Linux Kerberos repro itself was not re-run (no KDC here); the fake-authenticator tests pin it.
+- Files beyond `touches`: `HttpProtocolHandler*.cs`, `HttpAuthUsingLines.cs`.
+- The commit is the `fix(http): BL-6999` one. Solution-wide build/test box left for the coordinator.
 
 ## Log
 

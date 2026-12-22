@@ -446,19 +446,19 @@ public sealed partial class HttpRequestHeadFormatterTests
 
     /// <summary>
     /// Measured (BL-986 Notes): beside an <c>-H Authorization</c> value, curl still sends its
-    /// Digest and NTLM values after <c>Host</c>, and Negotiate too as libcurl's
-    /// <c>output_auth_headers</c> checks the custom headers for Basic and Bearer alone; Basic,
+    /// Digest and NTLM values after <c>Host</c>, as libcurl's
+    /// <c>output_auth_headers</c> writes those two whatever the custom headers name; Negotiate (BL-6999), Basic,
     /// Bearer and an <c>--aws-sigv4</c> value are dropped.
     /// </summary>
     [TestMethod]
     [DataRow("Digest username=\"u\"", true, DisplayName = "Digest")]
     [DataRow("NTLM dHlwZTE=", true, DisplayName = "NTLM")]
-    [DataRow("Negotiate dG9rZW4=", true, DisplayName = "Negotiate")]
+    [DataRow("Negotiate dG9rZW4=", false, DisplayName = "Negotiate")]
     [DataRow("Basic dTpw", false, DisplayName = "Basic")]
     [DataRow("Bearer tok", false, DisplayName = "Bearer")]
     [DataRow("AWS4-HMAC-SHA256 Credential=k", false, DisplayName = "AWS SigV4")]
     [DataRow("NTLMish", false, DisplayName = "Scheme only starting NTLM")]
-    public void Format_AuthorizationBesideAnAuthorizationHeader_SendsOnlyDigestNtlmAndNegotiate(string authorization, bool sent)
+    public void Format_AuthorizationBesideAnAuthorizationHeader_SendsOnlyDigestAndNtlm(string authorization, bool sent)
     {
         HttpRequestOptions options = new() { Headers = ["Authorization: x"] };
 

@@ -108,4 +108,65 @@ public sealed partial class HttpProtocolHandlerTests
             Assert.AreEqual(AuthorizationHeaderRequest, connection.Written, $"Chunk size {chunkSize}");
         }
     }
+
+    /// <summary>
+    /// Measured (BL-6999 Notes): <c>curl --negotiate -u u:p -H "Authorization: x"</c>, or
+    /// <c>-H "Authorization:"</c>, makes no token, names no Negotiate in <c>-v</c> and ends on the
+    /// <c>401</c> after one request.
+    /// </summary>
+    [TestMethod]
+    [DataRow("Authorization: x", "Authorization: x\r\n")]
+    [DataRow("Authorization:", "")]
+    public async Task ExecuteAsync_NegotiateWithAnAuthorizationHeader_SendsNoTokenAndAsksOnce(string header, string sentLine)
+    {
+        TurnTakingConnection connection = new(65536, NegotiateDenied, NegotiateDenied);
+        ScriptedAuthenticator authenticator = new("Negotiate T1", "Negotiate T2");
+        RecordingTransferEvents events = new();
+
+        TransferResult result = await new HttpProtocolHandler(QueueConnector.For(connection), authenticator)
+            .ExecuteAsync(NegotiateBesideHeaderContext(HttpAuthSchemes.Negotiate, header, events));
+
+        Assert.AreEqual(CurlExitCode.Ok, result.ExitCode);
+        Assert.AreEqual(BesideHeaderRequest(sentLine), connection.Written);
+        Assert.IsTrue(authenticator.Calls.All(call => call.Challenges.Count > 0), "no token is made before the challenge");
+        Assert.IsFalse(events.Events.Any(line => line.Contains("Server auth using", StringComparison.Ordinal)));
+    }
+
+    /// <summary>
+    /// Measured (BL-6999 Notes): <c>curl --anyauth -u u:p -H "Authorization: x"</c> against a
+    /// <c>401 Negotiate</c> sends the request again, with the <c>-H</c> value and no token.
+    /// </summary>
+    [TestMethod]
+    public async Task ExecuteAsync_AnyAuthNegotiateWithAnAuthorizationHeader_SendsItAgainWithoutAToken()
+    {
+        TurnTakingConnection connection = new(65536, NegotiateDenied, NegotiateDenied, NegotiateDenied);
+        HandshakeAnswerAuthenticator authenticator = new("Negotiate T1");
+        RecordingTransferEvents events = new();
+
+        TransferResult result = await new HttpProtocolHandler(QueueConnector.For(connection), authenticator)
+            .ExecuteAsync(NegotiateBesideHeaderContext(HttpAuthSchemes.Any, "Authorization: x", events));
+
+        Assert.AreEqual(CurlExitCode.Ok, result.ExitCode);
+        Assert.AreEqual(BesideHeaderRequest("Authorization: x\r\n") + BesideHeaderRequest("Authorization: x\r\n"), connection.Written);
+        Assert.IsFalse(events.Events.Any(line => line.Contains("Server auth using", StringComparison.Ordinal)));
+    }
+
+    private static string BesideHeaderRequest(string sentLine) =>
+        "GET /a HTTP/1.1\r\nHost: 127.0.0.1:18183\r\nUser-Agent: curl/8.24.0\r\nAccept: */*\r\n" + sentLine + "\r\n";
+
+    private static TransferContext NegotiateBesideHeaderContext(HttpAuthSchemes schemes, string header, ITransferEvents events) => new()
+    {
+        Url = CurlUrl.Parse(AuthUrl),
+        Output = new MemoryStream(),
+        Credentials = new NetworkCredential("u", "p"),
+        Http = new HttpRequestOptions { AuthSchemes = schemes, Headers = [header] },
+        Events = events,
+    };
+
+    /// <summary>Gives no value before a challenge, <paramref name="answer" /> to a challenge and nothing to continue with.</summary>
+    private sealed class HandshakeAnswerAuthenticator(string answer) : IHttpAuthenticator
+    {
+        public string? CreateAuthorization(HttpAuthRequest request, IReadOnlyList<string> challenges) =>
+            challenges.Count == 0 ? null : answer;
+    }
 }
