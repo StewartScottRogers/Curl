@@ -12,6 +12,11 @@ namespace Curl.Networking;
 /// target's bytes both ways (ADR-0408 decision 4). Presented as an <see cref="IConnection" />,
 /// so the target's TLS and every protocol run over it as over the HTTP/1.1 tunnel.
 /// </summary>
+/// <remarks>
+/// A read and a write may run at the same time, as over a socket (BL-7072, ADR-1710). The proxy's frames are taken in by one
+/// receive at a time (<see cref="JoinReceive" />), which every read without data and every write without window waits for
+/// together; it belongs to the tunnel, so a caller that is cancelled leaves it running and loses no part of a frame.
+/// </remarks>
 internal sealed class Http2ProxyTunnelConnection : IConnection
 {
     /// <summary>curl's text for exit 56 when it has no message of its own for the failure.</summary>
@@ -21,15 +26,23 @@ internal sealed class Http2ProxyTunnelConnection : IConnection
     private const string HeaderBeforeStatus = "process_pending_input: nghttp2_session_mem_recv() returned -902:The user callback function failed";
 
     private readonly IConnection _proxyConnection;
+    private readonly Http2TunnelFrameConnection _frames;
     private readonly Http2Connection _http2;
     private readonly int _streamId;
-    private ReadOnlyMemory<byte> _received;
-    private bool _ended;
-    private HttpProxyTunnelEndedException? _failure;
 
-    private Http2ProxyTunnelConnection(IConnection proxyConnection, Http2Connection http2, int streamId)
+    // Taken for every use of _http2, of the queue in _frames and of the fields below; never held while waiting for the network.
+    private readonly SemaphoreSlim _stateTurn = new(1, 1);
+    private readonly CancellationTokenSource _disposing = new();
+    private readonly Queue<ReadOnlyMemory<byte>> _received = new();
+    private ReadOnlyMemory<byte> _partlyRead;
+    private Task _receiving = Task.CompletedTask;
+    private bool _ended;
+    private IOException? _failure;
+
+    private Http2ProxyTunnelConnection(IConnection proxyConnection, Http2TunnelFrameConnection frames, Http2Connection http2, int streamId)
     {
         _proxyConnection = proxyConnection;
+        _frames = frames;
         _http2 = http2;
         _streamId = streamId;
     }
@@ -93,24 +106,25 @@ internal sealed class Http2ProxyTunnelConnection : IConnection
         IReadOnlyList<HeaderField> headerFields,
         CancellationToken cancellationToken)
     {
-        var http2 = new Http2Connection(new ConnectionStream(proxyConnection));
-        var streamId = await SendConnectAsync(proxyConnection, http2, headerFields, cancellationToken).ConfigureAwait(false);
-        var statusCode = await ReadConnectStatusAsync(http2, cancellationToken).ConfigureAwait(false);
+        var frames = new Http2TunnelFrameConnection(proxyConnection);
+        var http2 = new Http2Connection(new ConnectionStream(frames));
+        var streamId = await SendConnectAsync(proxyConnection, frames, http2, headerFields, cancellationToken).ConfigureAwait(false);
+        var statusCode = await ReadConnectStatusAsync(frames, http2, cancellationToken).ConfigureAwait(false);
         return statusCode is >= 200 and < 300
-            ? (statusCode, new Http2ProxyTunnelConnection(proxyConnection, http2, streamId))
+            ? (statusCode, new Http2ProxyTunnelConnection(proxyConnection, frames, http2, streamId))
             : (statusCode, null);
     }
 
     // A failed send is exit 56 too, unlike the HTTP/1.1 CONNECT's 55: with the TLS alert still waiting on the
     // connection when there is one, else curl's "Send failure: ..." (measured with curl 8.24.0, BL-6979 Notes).
-    private static async ValueTask<int> SendConnectAsync(IConnection proxyConnection, Http2Connection http2, IReadOnlyList<HeaderField> headerFields, CancellationToken cancellationToken)
+    private static async ValueTask<int> SendConnectAsync(IConnection proxyConnection, Http2TunnelFrameConnection frames, Http2Connection http2, IReadOnlyList<HeaderField> headerFields, CancellationToken cancellationToken)
     {
         try
         {
             await http2.SendPrefaceAsync(cancellationToken).ConfigureAwait(false);
             var streamId = http2.OpenStream();
             await http2.WriteHeadersAsync(streamId, new HpackEncoder().Encode(headerFields), isEndStream: false, cancellationToken).ConfigureAwait(false);
-            await proxyConnection.FlushAsync(cancellationToken).ConfigureAwait(false);
+            await frames.FlushAsync(cancellationToken).ConfigureAwait(false);
             return streamId;
         }
         catch (IOException failure)
@@ -123,11 +137,11 @@ internal sealed class Http2ProxyTunnelConnection : IConnection
     }
 
     /// <summary>Reads the CONNECT's final status, turning every way the proxy can end the exchange without one into curl's failure.</summary>
-    private static async ValueTask<int> ReadConnectStatusAsync(Http2Connection http2, CancellationToken cancellationToken)
+    private static async ValueTask<int> ReadConnectStatusAsync(Http2TunnelFrameConnection frames, Http2Connection http2, CancellationToken cancellationToken)
     {
         try
         {
-            return await ReadFinalStatusAsync(http2, cancellationToken).ConfigureAwait(false);
+            return await ReadFinalStatusAsync(frames, http2, cancellationToken).ConfigureAwait(false);
         }
         catch (EndOfStreamException)
         {
@@ -149,13 +163,17 @@ internal sealed class Http2ProxyTunnelConnection : IConnection
     /// block so the HPACK table stays in step.
     /// </summary>
     /// <returns>The status, or <c>0</c> when the proxy closed the connection between frames.</returns>
-    private static async ValueTask<int> ReadFinalStatusAsync(Http2Connection http2, CancellationToken cancellationToken)
+    private static async ValueTask<int> ReadFinalStatusAsync(Http2TunnelFrameConnection frames, Http2Connection http2, CancellationToken cancellationToken)
     {
         var decoder = new HpackDecoder();
         var isFirstBlock = true;
         while (!http2.IsClosedByPeer)
         {
-            var frame = await ReadFramePastCoveringGoAwayAsync(http2, cancellationToken).ConfigureAwait(false);
+            await frames.BufferFrameAsync(cancellationToken).ConfigureAwait(false);
+            var frame = await HandleFramePastCoveringGoAwayAsync(http2, cancellationToken).ConfigureAwait(false);
+
+            // An acknowledgement still going out would be cancelled with the connect, and every send behind it.
+            await frames.LastSend.ConfigureAwait(false);
             if (frame is { Type: Http2FrameType.Headers })
             {
                 var statusCode = StatusOf(decoder.Decode(frame.Content.Span), isFirstBlock);
@@ -172,10 +190,10 @@ internal sealed class Http2ProxyTunnelConnection : IConnection
     }
 
     /// <summary>
-    /// Reads one frame. A GOAWAY that covers the CONNECT stream changes nothing for it, whatever error it carries: curl
+    /// Handles the buffered frame. A GOAWAY that covers the CONNECT stream changes nothing for it, whatever error it carries: curl
     /// goes on waiting for the proxy (measured, ADR-1686), so only one that refused the stream is thrown on.
     /// </summary>
-    private static async ValueTask<Http2StreamFrame?> ReadFramePastCoveringGoAwayAsync(Http2Connection http2, CancellationToken cancellationToken)
+    private static async ValueTask<Http2StreamFrame?> HandleFramePastCoveringGoAwayAsync(Http2Connection http2, CancellationToken cancellationToken)
     {
         try
         {
@@ -218,73 +236,121 @@ internal sealed class Http2ProxyTunnelConnection : IConnection
     /// </exception>
     public async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken)
     {
-        while (_received.IsEmpty && !_ended)
+        while (true)
         {
-            ThrowIfFailed();
-            await ReceiveAsync(cancellationToken).ConfigureAwait(false);
+            Task receiving;
+            await _stateTurn.WaitAsync(cancellationToken).ConfigureAwait(false);
+            try
+            {
+                if (_ended || HasReceivedData)
+                {
+                    return TakeReceived(buffer.Span);
+                }
+
+                receiving = _failure is null ? JoinReceive() : throw _failure;
+            }
+            finally
+            {
+                _ = _stateTurn.Release();
+            }
+
+            await receiving.WaitAsync(cancellationToken).ConfigureAwait(false);
+        }
+    }
+
+    private bool HasReceivedData => !_partlyRead.IsEmpty || _received.Count > 0;
+
+    private int TakeReceived(Span<byte> buffer)
+    {
+        var taken = 0;
+        while (taken < buffer.Length && (!_partlyRead.IsEmpty || _received.TryDequeue(out _partlyRead)))
+        {
+            var count = Math.Min(buffer.Length - taken, _partlyRead.Length);
+            _partlyRead.Span[..count].CopyTo(buffer[taken..]);
+            _partlyRead = _partlyRead[count..];
+            taken += count;
         }
 
-        var count = Math.Min(buffer.Length, _received.Length);
-        _received[..count].CopyTo(buffer);
-        _received = _received[count..];
-        return count;
+        return taken;
     }
 
     /// <summary>
     /// Sends <paramref name="buffer" /> in DATA frames, as much as the flow-control windows let
-    /// through at a time, reading the proxy's frames for its WINDOW_UPDATE when they are spent
-    /// and keeping any DATA that arrives meanwhile for <see cref="ReadAsync" />. Bytes for a stream the
+    /// through at a time, waiting for the proxy's WINDOW_UPDATE when they are spent; DATA that
+    /// arrives meanwhile is kept for <see cref="ReadAsync" />. Bytes for a stream the
     /// proxy closed without an error are dropped: the next read reports the end.
     /// </summary>
     /// <exception cref="HttpProxyTunnelEndedException">
-    /// The proxy ended the tunnel, or its connection failed, while the windows were spent or before.
+    /// The proxy ended the tunnel, or a read of its connection failed, while the windows were spent or before.
     /// </exception>
     public async ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken)
     {
-        ThrowIfFailed();
-        while (!buffer.IsEmpty && IsStreamOpen(_http2))
+        while (!buffer.IsEmpty)
         {
-            var sent = await _http2.WriteDataAsync(_streamId, buffer, isEndStream: false, cancellationToken).ConfigureAwait(false);
-            buffer = buffer[sent..];
-            if (sent == 0)
+            Task sentOrReceived;
+            await _stateTurn.WaitAsync(cancellationToken).ConfigureAwait(false);
+            try
             {
-                await ReceiveWhileSendingAsync(cancellationToken).ConfigureAwait(false);
+                ThrowIfReceiveFailed();
+                if (!IsStreamOpen(_http2))
+                {
+                    return;
+                }
+
+                var sent = await _http2.WriteDataAsync(_streamId, buffer, isEndStream: false, _disposing.Token).ConfigureAwait(false);
+                buffer = buffer[sent..];
+
+                // Joined before the turn is given up: a WINDOW_UPDATE handled after this look at the windows ends the
+                // very receive that is waited for, so it cannot be missed.
+                sentOrReceived = sent == 0 ? JoinReceive() : _frames.LastSend;
             }
+            finally
+            {
+                _ = _stateTurn.Release();
+            }
+
+            await sentOrReceived.WaitAsync(cancellationToken).ConfigureAwait(false);
         }
     }
 
     // A receive that fails under a send is the receive's failure, exit 56, not the send's.
-    private async ValueTask ReceiveWhileSendingAsync(CancellationToken cancellationToken)
+    private void ThrowIfReceiveFailed()
     {
-        try
+        if (_failure is not null)
         {
-            await ReceiveAsync(cancellationToken).ConfigureAwait(false);
-        }
-        catch (IOException failure)
-        {
-            throw new HttpProxyTunnelEndedException(HttpProxyTunnel.ReadFailureText(failure));
-        }
-
-        ThrowIfFailed();
-    }
-
-    private void ThrowIfFailed()
-    {
-        if (_failure is { } failure)
-        {
-            throw failure;
+            throw _failure as HttpProxyTunnelEndedException ?? new HttpProxyTunnelEndedException(HttpProxyTunnel.ReadFailureText(_failure));
         }
     }
 
     /// <summary>
-    /// Reads one frame and keeps what it brought: DATA, the stream's end, or how the proxy failed the tunnel, which
-    /// is thrown only after the DATA before it was read.
+    /// Gives the receive of the proxy's next frame, starting it when none is running; the caller holds the turn. Frames
+    /// are read only while someone waits for one, so TCP holds back a proxy that sends to a tunnel nobody uses.
     /// </summary>
-    private async ValueTask ReceiveAsync(CancellationToken cancellationToken)
+    private Task JoinReceive() => _receiving = _receiving.IsCompleted ? ReceiveAsync() : _receiving;
+
+    private async Task ReceiveAsync()
+    {
+        await _frames.BufferFrameAsync(_disposing.Token).ConfigureAwait(false);
+        await _stateTurn.WaitAsync(CancellationToken.None).ConfigureAwait(false);
+        try
+        {
+            await HandleFrameAsync().ConfigureAwait(false);
+        }
+        finally
+        {
+            _ = _stateTurn.Release();
+        }
+    }
+
+    /// <summary>
+    /// Handles the buffered frame and keeps what it brought: DATA, the stream's end, or how the proxy or its connection
+    /// failed the tunnel, which is thrown only after the DATA before it was read.
+    /// </summary>
+    private async Task HandleFrameAsync()
     {
         try
         {
-            Accept(await ReadFramePastCoveringGoAwayAsync(_http2, cancellationToken).ConfigureAwait(false));
+            Accept(await HandleFramePastCoveringGoAwayAsync(_http2, _disposing.Token).ConfigureAwait(false));
         }
         catch (Http2StreamResetException reset) when (reset.ErrorCode == Http2ErrorCode.NoError)
         {
@@ -303,6 +369,10 @@ internal sealed class Http2ProxyTunnelConnection : IConnection
         {
             _failure = new HttpProxyTunnelEndedException(null);
         }
+        catch (IOException failure)
+        {
+            _failure = failure;
+        }
     }
 
     private HttpProxyTunnelEndedException StreamReset(Http2ErrorCode errorCode) =>
@@ -310,9 +380,9 @@ internal sealed class Http2ProxyTunnelConnection : IConnection
 
     private void Accept(Http2StreamFrame? frame)
     {
-        if (frame is { Type: Http2FrameType.Data })
+        if (frame is { Type: Http2FrameType.Data, Content.IsEmpty: false })
         {
-            _received = _received.IsEmpty ? frame.Content : (byte[])[.. _received.Span, .. frame.Content.Span];
+            _received.Enqueue(frame.Content);
         }
 
         _ended |= frame is { IsEndStream: true };
@@ -323,8 +393,32 @@ internal sealed class Http2ProxyTunnelConnection : IConnection
     }
 
     /// <inheritdoc />
-    public ValueTask FlushAsync(CancellationToken cancellationToken) => _proxyConnection.FlushAsync(cancellationToken);
+    public async ValueTask FlushAsync(CancellationToken cancellationToken)
+    {
+        Task flushing;
+        await _stateTurn.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            flushing = _frames.FlushAsync(_disposing.Token).AsTask();
+        }
+        finally
+        {
+            _ = _stateTurn.Release();
+        }
 
-    /// <inheritdoc />
-    public ValueTask DisposeAsync() => _proxyConnection.DisposeAsync();
+        await flushing.WaitAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Cancels the receive and the sends still running, waits until they have let go of the proxy's connection, and
+    /// disposes it.
+    /// </summary>
+    /// <returns>A task that completes when the connection is disposed.</returns>
+    public async ValueTask DisposeAsync()
+    {
+        await _disposing.CancelAsync().ConfigureAwait(false);
+        await _receiving.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+        await _frames.LastSend.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+        await _frames.DisposeAsync().ConfigureAwait(false);
+    }
 }

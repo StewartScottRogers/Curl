@@ -10,7 +10,9 @@ production implementations of the transport contracts in
 `Curl.Tls.UnitLibrary`, the hand-built TLS client (ADR-0120, ADR-0140), `Curl.Quic.UnitLibrary`,
 the hand-built QUIC client (ADR-0180), `Curl.Http2.UnitLibrary`, whose `Http2Connection` carries the CONNECT stream of
 an h2 HTTPS proxy tunnel (`Http2ProxyTunnelConnection`; a proxy that resets, refuses or closes that stream fails the connect with
-exit 56 or 7, or an open tunnel's reads and writes with `HttpProxyTunnelEndedException`, ADR-1686), and `Curl.Kerberos.UnitLibrary`, whose KDC transport and SRV lookup it implements, and nothing
+exit 56 or 7, or an open tunnel's reads and writes with `HttpProxyTunnelEndedException`, ADR-1686; a read and a write may run at
+the same time: both wait on the tunnel's one receive of the next frame, a write for window and a read for data, and
+`Http2TunnelFrameConnection` queues what is sent so that no receive waits for a send, ADR-1710), and `Curl.Kerberos.UnitLibrary`, whose KDC transport and SRV lookup it implements, and nothing
 else: `KerberosKdcSocketTransport` moves a KDC's UDP datagram through an `IDatagramConnector`
 (one-second reply wait) and its TCP stream through an `IConnector` (the stream owns and
 disposes the connection, `ConnectionStream`'s `ownsConnection`), and `KerberosDnsSrvLookup`
