@@ -1,20 +1,20 @@
 ---
-id: BL-6992
-title: Fix fitness finding EXT-238: `--ohttp-relay` picks its proxy by the hidden target's URL, not the relay's
+id: BL-6991
+title: Fix fitness finding EXT-237: `--odoh-proxy`/`--odoh-target` requests bypass a SOCKS proxy given with `-x`
 priority: High
 assignee: Claude
 pipeline: feature
 depends-on: []
-touches: [Extended/Features/ObliviousHttp/Curl.Extension.ObliviousHttp.UnitLibrary/Relay/ObliviousHttpTransferHook.cs]
+touches: [Extended/Features/ObliviousDoh/Curl.Extension.ObliviousDoh.UnitLibrary/Http/ObliviousDohHttpClient.cs, Extended/Features/ObliviousDoh/Curl.Extension.ObliviousDoh.UnitLibrary/ObliviousDohResolverHook.cs]
 requirement: none
 created: 2026-12-21
 completed:
 ---
-# BL-6992 — Fix fitness finding EXT-238: `--ohttp-relay` picks its proxy by the hidden target's URL, not the relay's
+# BL-6991 — Fix fitness finding EXT-237: `--odoh-proxy`/`--odoh-target` requests bypass a SOCKS proxy given with `-x`
 
 ## Goal
 
-Finding EXT-238 from the outside fitness review of 2026-12-21T1902 no longer reproduces: Curl behaves as its acceptance check states.
+Finding EXT-237 from the outside fitness review of 2026-12-21T1902 no longer reproduces: Curl behaves as its acceptance check states.
 
 ## Context
 
@@ -24,22 +24,20 @@ Check first that it still reproduces on the current branch. `P`, `P1` and `P2` a
 
 The finding, verbatim:
 
-### EXT-238: `--ohttp-relay` picks its proxy by the hidden target's URL, not the relay's
+### EXT-237: `--odoh-proxy`/`--odoh-target` requests bypass a SOCKS proxy given with `-x`
 
 - **Severity / confidence:** Medium, Confirmed.
-- Repro: relay at `http://127.0.0.1:PR/`, key file `k.bin`, logging proxy `PX`.
-  - a. `http_proxy=http://127.0.0.1:PX curl --ohttp-relay http://127.0.0.1:PR/ --ohttp-keys k.bin https://target/a`
-  - b. `NO_PROXY=127.0.0.1 http_proxy=http://127.0.0.1:PX curl --ohttp-relay http://127.0.0.1:PR/ --ohttp-keys k.bin http://target/a`
-- Expected (ADR-1662): "curl itself picks a proxy for each URL it fetches by that URL's scheme"; `NO_PROXY` is matched against the endpoint's host.
-- Actual: in a the relay is contacted directly, bypassing `http_proxy`. In b the relay request goes through the proxy although `NO_PROXY` names it. With `https_proxy` set and an https target, the http relay request goes through `https_proxy`.
-- Source: `ObliviousHttpTransferHook`.
-- Acceptance: a appears in the proxy log; b does not.
+- Repro: `curl --odoh-proxy http://127.0.0.1:P/proxy --odoh-target http://127.0.0.1:P -x socks5://127.0.0.1:PS http://www.example.test/`.
+- Expected: requests go through the selected proxy (ADR-1546's rule). ADR-0904 has DoH requests choose a proxy for their own URL.
+- Actual: `GET /.well-known/odohconfigs` reaches P directly, and the SOCKS log shows no connection to it.
+- Source: `Extended/Features/ObliviousDoh/.../Http/ObliviousDohHttpClient.cs` and `ObliviousDohResolverHook.cs`.
+- Acceptance: the SOCKS log shows the ODoH connections.
 
 The `touches` above are the review's likely source files, or the nearest match where it named none (all checked to exist); widen them if the real cause sits elsewhere.
 
 ## Acceptance criteria
 
-- [ ] EXT-238's acceptance check holds on the platforms it names.
+- [ ] EXT-237's acceptance check holds on the platforms it names.
 - [ ] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
 - [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
 - [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
@@ -50,3 +48,4 @@ The `touches` above are the review's likely source files, or the nearest match w
 ## Log
 
 - 2026-12-21: Created.
+- 2026-12-22: Backlog -> Doing. Criteria at claim: d94065bf be179a8f 06ae493a c271975f efc6e1b7.

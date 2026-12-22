@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Networking/Curl.Networking.UnitLibrary/TcpConnector.Http2ProxyTunnel.cs, Wire/Http2/Curl.Http2.UnitLibrary/Http2StreamResetException.cs, Wire/Http2/Curl.Http2.UnitLibrary/Http2GoAwayException.cs]
 requirement: none
 created: 2026-12-21
-completed:
+completed: 2026-12-22
 ---
 # BL-6979 — Fix fitness finding STD-523: A reset, refused or closed CONNECT stream on an HTTP/2 proxy ends the whole run with exit 2
 
@@ -48,7 +48,7 @@ The `touches` above are the review's likely source files, or the nearest match w
 - [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
 - [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
 - [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
 
@@ -80,3 +80,4 @@ library's coverage is the merge of its reports, so the rest could only add to it
 
 - 2026-12-21: Created.
 - 2026-12-22: Backlog -> Doing. Criteria at claim: 55fb949c be179a8f 06ae493a c271975f efc6e1b7.
+- 2026-12-22: Doing -> Done. A CONNECT stream that an HTTP/2 proxy ends fails only its own transfer (0f13ed4c0b, ADR-1686); the CI hang seen there is BL-7071. CI run 51042655719 (68acf30af4; build, tests on all three systems and quality passed, two macOS side jobs were cancelled) passed build, tests (Windows, Linux, macOS) and quality.
