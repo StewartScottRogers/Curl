@@ -82,6 +82,7 @@ The `touches` above are the review's likely source files, or the nearest match w
 - [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+- 2026-12-22: Lead from BL-7015's lane, from reading the code, not tested: after a 1xx reply, `RtspReplyReader` waits for a full line instead of failing as soon as the bytes cannot start `RTSP/`. That may explain the 199 hang.
 
 ## Log
 
