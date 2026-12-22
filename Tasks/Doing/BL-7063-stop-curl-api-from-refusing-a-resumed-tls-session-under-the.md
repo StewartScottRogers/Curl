@@ -5,7 +5,7 @@ priority: Normal
 assignee: Claude
 pipeline: feature
 depends-on: []
-touches: [Hosts/Api/Curl.Api.UnitLibrary]
+touches: [Hosts/Api/Curl.Api.UnitTests, Transfer/Engine/Curl.Engine.UnitLibrary/Curl.Engine.UnitLibrary.csproj]
 requirement: none
 created: 2026-12-22
 completed:
@@ -22,11 +22,22 @@ Found while fixing BL-6982 (ADR-1682): every TLS connect is now checked, even wi
 
 ## Acceptance criteria
 
-- [ ] A test makes two connections with a check on and resumption possible, and both pass for a valid chain and both fail for an invalid one.
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] A test makes two connections with a check on and resumption possible, and both pass for a valid chain and both fail for an invalid one.
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 - [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+- 2026-12-22: Done in the session lane, commit ee989f6af9 (tests, one `InternalsVisibleTo`, a correction to ADR-1690). No product code changed:
+  BL-7088 (4a53af5d35, ADR-1703) had fixed it, by setting `ResumesOnlyFtpControlSession` in `ManagedCurlEngine.CreateTransports`.
+  - `CertificateCheckSessionResumptionTests`: two requests of one `CurlClient` on the real engine, over an in-memory TLS 1.3 server that
+    sends tickets. Accepted chain: both pass. Refused chain: both fail. No check: the second connection resumes.
+  - With BL-7088's line taken out, the three tests with a check fail; the valid server's second request ends in
+    "the server sent no certificate", the defect this task describes.
+  - The tests' handles share a TLS session cache (`CURL_LOCK_DATA_SSL_SESSION`), because a client's requests otherwise each start
+    with an empty one. The check here is a stand-in; `--dane`, `--require-sct` and `--mldsa-verify` were not run through Curl.Api.
+  - Whether `SslStream`, which carried these transfers before BL-7088, ever reported no certificate on resuming was not measured.
+  - Fast tests: Curl.Api 1146 passed. Quality gate on Curl.Engine: 0 failing members.
 
 ## Log
 
