@@ -495,10 +495,7 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
         ReportVerifyResult(run, Completed(handshake));
         if (!Completed(handshake))
         {
-            ReportFailedHandshake(run, handshake, PeerEnded(handshake, thrown));
-            run.Prepared.Verifier.Observed.ReportPinnedPublicKeyRefusal(run.Events, _matchesSchannelBuild);
-            var failed = run.Prepared.Verifier.Observed.WithPinnedPublicKeyRefusalEchoed(await FailAsync(run, handshake?.Failure, thrown).ConfigureAwait(false));
-            return (null, _matchesSchannelBuild ? failed : ServerCertificateVerification.ListingCertificatesRefusedAfterHandshake(failed, run.Prepared.Verifier.PeerCertificates));
+            return (null, await RefuseHandshakeAsync(run, handshake, thrown).ConfigureAwait(false));
         }
 
         KeepReceivedSessions(run.PeerKey, handshake.Stream!);
@@ -516,6 +513,15 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
         run.Events.ReportTlsHandshake(run.ReportedHandshake);
         CertificateStatusText.Report(run.Events, handshake.CertificateStatus);
         return (handshake, null);
+    }
+
+    // The OpenSSL build lists the certificates a server sent even when they are refused after the handshake (ADR-1713).
+    private async ValueTask<ConnectResult> RefuseHandshakeAsync(HandshakeRun run, HandBuiltHandshake? handshake, Exception? thrown)
+    {
+        ReportFailedHandshake(run, handshake, PeerEnded(handshake, thrown));
+        run.Prepared.Verifier.Observed.ReportPinnedPublicKeyRefusal(run.Events, _matchesSchannelBuild);
+        var failed = run.Prepared.Verifier.Observed.WithPinnedPublicKeyRefusalEchoed(await FailAsync(run, handshake?.Failure, thrown).ConfigureAwait(false));
+        return _matchesSchannelBuild ? failed : ServerCertificateVerification.ListingCertificatesRefusedAfterHandshake(failed, run.Prepared.Verifier.PeerCertificates);
     }
 
     // curl 8.24.0's OpenSSL build traces the alert it sends for a failure it finds itself: an unexpected_message for a record
