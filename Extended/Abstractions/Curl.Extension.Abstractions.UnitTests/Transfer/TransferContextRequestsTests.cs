@@ -143,6 +143,65 @@ public sealed class TransferContextRequestsTests
     }
 
     [TestMethod]
+    [DataRow(true, DisplayName = "through another proxy")]
+    [DataRow(false, DisplayName = "directly")]
+    public void RoutedThrough_HttpTransferWithAProxyAndAnAlternative_TakesOnlyTheGivenRoute(bool isProxied)
+    {
+        ProxyEndpoint? route = isProxied ? new ProxyEndpoint(ProxyKind.Socks5, "other.example", 2, null) : null;
+        ProxyEndpoint ownProxy = new(ProxyKind.Http, "own.example", 1, null);
+        TransferContext own = new()
+        {
+            Url = CurlUrl.Parse("http://example.com/"),
+            Output = new MemoryStream(),
+            PostData = new byte[] { 1 },
+            Credentials = new System.Net.NetworkCredential("u", "p"),
+            Proxy = ownProxy,
+            Http = new HttpRequestOptions
+            {
+                Headers = ["X-Own: 1"],
+                ForwardProxy = ownProxy,
+                AltSvcRoute = new AltSvcRoute("h1", new AltSvcAlternative("h1", "alternative.example", 444)),
+            },
+        };
+
+        ITransferContext given = own.RoutedThrough(route);
+
+        Assert.AreEqual(route, given.Proxy);
+        Assert.AreEqual(route, given.Http!.ForwardProxy);
+        Assert.IsNull(given.Http.AltSvcRoute);
+        Assert.AreSame(own.Url, given.Url);
+        Assert.AreSame(own.Credentials, given.Credentials);
+        Assert.AreEqual(1, given.PostData!.Value.Length);
+        Assert.HasCount(1, given.Http.Headers);
+        Assert.AreEqual(ownProxy, own.Proxy);
+        Assert.AreEqual(ownProxy, own.Http.ForwardProxy);
+    }
+
+    [TestMethod]
+    public void RoutedThrough_FollowedByOtherChanges_KeepsTheRoute()
+    {
+        ProxyEndpoint route = new(ProxyKind.Socks5, "other.example", 2, null);
+        TransferContext own = new() { Url = CurlUrl.Parse("http://example.com/"), Output = new MemoryStream(), Http = new HttpRequestOptions() };
+
+        ITransferContext given = own.RoutedThrough(route).WithoutOwnHeaders().WithRequest(CurlUrl.Parse("http://relay.example/"), "POST", null);
+
+        Assert.AreEqual(route, given.Proxy);
+        Assert.AreEqual(route, given.Http!.ForwardProxy);
+    }
+
+    [TestMethod]
+    public void RoutedThrough_TransferThatIsNotHttp_HasNoHttpOptions()
+    {
+        TransferContext own = new() { Url = CurlUrl.Parse("ftp://example.com/"), Output = new MemoryStream() };
+
+        Assert.IsNull(own.RoutedThrough(null).Http);
+    }
+
+    [TestMethod]
+    public void RoutedThrough_WithoutAContext_Throws() =>
+        Assert.ThrowsExactly<ArgumentNullException>(() => TransferContextRequests.RoutedThrough(null!, null));
+
+    [TestMethod]
     public void WithRequest_EveryOtherMember_IsTheTransfersOwn()
     {
         TransferContext context = new() { Url = CurlUrl.Parse("http://example.com/"), Output = new MemoryStream(), HeaderOutput = new MemoryStream(), DumpHeaderOutput = new MemoryStream(), ReceiveBufferSize = 4096 };

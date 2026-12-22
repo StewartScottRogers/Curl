@@ -21,7 +21,7 @@ The contract for extensions that need more than a URL scheme (ADR-0999). Namespa
   `context.WithOutputs(...)` (`TransferContextOutputs`) to capture curl's response and write a different
   one (a stored response for a 304), or with `context.WithRequest(url, method, body)`
   (`TransferContextRequests`) to send a request of its own (a WebDAV `PROPFIND`) through curl's HTTP stack; a
-  null method or body keeps the transfer's own. By default it calls `next` unchanged. A hook adds `-w`
+  null method or body keeps the transfer's own; `RoutedThrough(proxy)` replaces its proxy (ADR-1702). By default it calls `next` unchanged. A hook adds `-w`
   variables by returning a `TransferResult` whose `Report` carries `ExtensionWriteOutValues` (name to
   text, `result with { Report = result.Report with { ExtensionWriteOutValues = ... } }`): `%{name}` prints
   the value only for a name curl has no variable of, so a curl variable is never shadowed, and a name

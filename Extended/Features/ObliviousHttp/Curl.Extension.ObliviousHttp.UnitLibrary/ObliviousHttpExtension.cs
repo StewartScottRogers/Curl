@@ -9,6 +9,7 @@ namespace Curl.Extension.ObliviousHttp;
 /// The <c>--ohttp-relay</c> extension (ADR-1157): sends an HTTP transfer as an Oblivious HTTP request
 /// (RFC 9458) through the named relay, encapsulated to the gateway key configuration <c>--ohttp-keys</c>
 /// names, or to the one the target's <c>/.well-known/ohttp-gateway</c> serves (RFC 9540).
+/// The relay and the keys' server are each reached through the proxy their own URL selects (ADR-1702).
 /// <c>Curl.Extension.Composition</c> registers its options, description and transfer hook.
 /// </summary>
 public static class ObliviousHttpExtension
@@ -17,7 +18,7 @@ public static class ObliviousHttpExtension
     public static ExtensionOption RelayOption { get; } = new(
         "ohttp-relay",
         ExtensionOptionArgument.Value,
-        "Send the HTTP request as an Oblivious HTTP request (RFC 9458) through the relay at <url>");
+        "Send the HTTP request as an Oblivious HTTP request (RFC 9458) through the relay at <url>, reached through the proxy that URL selects");
 
     /// <summary>Gets the <c>--ohttp-keys &lt;file|url&gt;</c> option.</summary>
     public static ExtensionOption KeysOption { get; } = new(

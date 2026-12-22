@@ -1,3 +1,4 @@
+using Curl.Extension.Abstractions.Connection;
 using Curl.Extension.ObliviousHttp.Encapsulation;
 
 namespace Curl.Extension.ObliviousHttp.Relay;
@@ -16,17 +17,18 @@ internal static class KeyConfigurationSource
     /// <summary>Gives the key configuration bytes from <paramref name="keys" />.</summary>
     /// <param name="keys">The file or URL <c>--ohttp-keys</c> gave, or <see langword="null" /> for the target's well-known gateway.</param>
     /// <param name="context">The transfer.</param>
+    /// <param name="selectProxy">Chooses the proxy a URL is fetched through.</param>
     /// <param name="next">Curl's handler, which fetches a URL.</param>
     /// <exception cref="ObliviousTransferException">The file cannot be read (exit 26) or the fetch failed.</exception>
-    public static async Task<byte[]> ReadAsync(string? keys, ITransferContext context, Func<ITransferContext, ValueTask<TransferResult>> next)
+    public static async Task<byte[]> ReadAsync(string? keys, ITransferContext context, EndpointProxySelector selectProxy, Func<ITransferContext, ValueTask<TransferResult>> next)
     {
         if (keys is null)
         {
-            return await FetchAsync(WellKnownGatewayOf(context.Url), context, next);
+            return await FetchAsync(WellKnownGatewayOf(context.Url), context, selectProxy, next);
         }
 
         return IsUrl(keys)
-            ? await FetchAsync(HookRequest.ParseUrl(keys, ObliviousHttpExtension.KeysOption.Name), context, next)
+            ? await FetchAsync(HookRequest.ParseUrl(keys, ObliviousHttpExtension.KeysOption.Name), context, selectProxy, next)
             : await ReadFileAsync(keys, context.CancellationToken);
     }
 
@@ -37,8 +39,8 @@ internal static class KeyConfigurationSource
     private static bool IsUrl(string keys) =>
         keys.StartsWith("http://", StringComparison.OrdinalIgnoreCase) || keys.StartsWith("https://", StringComparison.OrdinalIgnoreCase);
 
-    private static Task<byte[]> FetchAsync(CurlUrl url, ITransferContext context, Func<ITransferContext, ValueTask<TransferResult>> next) =>
-        HookRequest.SendAsync(new HookRequest("gateway", url, "GET", [], null, ObliviousHttpMediaTypes.KeyConfigurations), context, next);
+    private static Task<byte[]> FetchAsync(CurlUrl url, ITransferContext context, EndpointProxySelector selectProxy, Func<ITransferContext, ValueTask<TransferResult>> next) =>
+        HookRequest.SendAsync(new HookRequest("gateway", url, "GET", [], null, ObliviousHttpMediaTypes.KeyConfigurations), context, selectProxy, next);
 
     private static async Task<byte[]> ReadFileAsync(string path, CancellationToken cancellationToken)
     {

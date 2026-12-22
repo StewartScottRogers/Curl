@@ -3,14 +3,16 @@ namespace Curl.Extension.Abstractions.Transfer;
 /// <summary>
 /// The context a hook's <see cref="TransferContextRequests.WithRequest" /> gives: the transfer's own context,
 /// but sent to another URL with another HTTP method and request body, so an extension's own request (a WebDAV
-/// <c>PROPFIND</c>, a sync <c>GET</c>) goes through curl's HTTP stack (TLS, proxy, <c>--user</c>, redirects).
+/// <c>PROPFIND</c>, a sync <c>GET</c>) goes through curl's HTTP stack (TLS, proxy, <c>--user</c>, redirects); and
+/// through another proxy after <see cref="TransferContextRequests.RoutedThrough" />.
 /// </summary>
 /// <param name="inner">The transfer's own context.</param>
 /// <param name="url">The URL the request goes to.</param>
 /// <param name="http">The HTTP options with the request's method, or <see langword="null" /> for a transfer that has none.</param>
 /// <param name="postData">The request body.</param>
 /// <param name="credentials">The credentials to send, or <see langword="null" /> for none.</param>
-internal sealed class RetargetedTransferContext(ITransferContext inner, CurlUrl url, HttpRequestOptions? http, ReadOnlyMemory<byte>? postData, System.Net.NetworkCredential? credentials) : IWrappingTransferContext
+/// <param name="proxy">The proxy to go through, or <see langword="null" /> to connect directly.</param>
+internal sealed class RetargetedTransferContext(ITransferContext inner, CurlUrl url, HttpRequestOptions? http, ReadOnlyMemory<byte>? postData, System.Net.NetworkCredential? credentials, ProxyEndpoint? proxy) : IWrappingTransferContext
 {
     public ITransferContext Inner => inner;
     public CurlUrl Url => url;
@@ -56,7 +58,7 @@ internal sealed class RetargetedTransferContext(ITransferContext inner, CurlUrl 
     public TimeSpan? ConnectTimeout => inner.ConnectTimeout;
     public TimeSpan? MaxTime => inner.MaxTime;
     public long? OperationStarted => inner.OperationStarted;
-    public ProxyEndpoint? Proxy => inner.Proxy;
+    public ProxyEndpoint? Proxy => proxy;
     public string? NoProxy => inner.NoProxy;
     public MailRequestOptions? Mail => inner.Mail;
     public SshOptions? Ssh => inner.Ssh;

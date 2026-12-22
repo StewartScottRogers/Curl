@@ -5,7 +5,7 @@ priority: High
 assignee: Claude
 pipeline: feature
 depends-on: []
-touches: [Extended/Features/ObliviousHttp/Curl.Extension.ObliviousHttp.UnitLibrary/Relay/ObliviousHttpTransferHook.cs]
+touches: [Extended/Features/ObliviousHttp/Curl.Extension.ObliviousHttp.UnitLibrary/Relay, Extended/Abstractions/Curl.Extension.Abstractions.UnitLibrary/Transfer/TransferContextRequests.cs, Extended/Abstractions/Curl.Extension.Abstractions.UnitLibrary/Transfer/RetargetedTransferContext.cs]
 requirement: none
 created: 2026-12-21
 completed:
@@ -39,15 +39,18 @@ The `touches` above are the review's likely source files, or the nearest match w
 
 ## Acceptance criteria
 
-- [ ] EXT-238's acceptance check holds on the platforms it names.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] EXT-238's acceptance check holds on the platforms it names.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 - [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
 
 - 2026-12-22: Not started. From BL-6987's lane, by reading only: use the same `EndpointProxySelector`, applied to the relay URL and the gateway key fetch. These go through curl's handler with the target's proxy, so the request context's proxy must be replaced rather than a route built.
+- 2026-12-22: Cause: the hook hands curl's handler the transfer with another URL, and the proxy curl chose for the hidden target came along. Fixed in FIXCOMMIT (ADR-1702): the relay and the key fetch each ask the host's `EndpointProxySelector` for their own URL, and `TransferContextRequests.RoutedThrough` replaces the route. A proxy that cannot be used, or does not answer, ends the transfer with nothing sent directly.
+- 2026-12-22: Measured on Windows with the built curl, before and after, with a key file. Case a: the relay POST went direct, now it is in the proxy log. Case b: it went through the proxy although `NO_PROXY` named the relay, now it goes direct. The key fetch behaved and is fixed the same way. Not run on Linux; no code here depends on the platform.
+- 2026-12-22: Unit tests: ObliviousHttp 172, Extension.Abstractions 221, Conformance.Extended 1749, Extension.Composition 90, all passing. Gates: 0 failing members in both libraries, measured on their own unit tests alone. Leaving the route unreplaced fails the new tests. The solution-wide build and test were not run in the lane, so that box is left to CI.
 
 ## Log
 
