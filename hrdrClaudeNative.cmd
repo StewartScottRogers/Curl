@@ -19,7 +19,7 @@ REM  for the Curl project -- no other files required.
 REM
 REM  It performs these steps, each a no-op if already satisfied:
 REM
-REM      [1/8] Ensure git            (installs via winget if missing)
+REM      [1/8] Ensure git            (installs via winget, or downloads it)
 REM      [2/8] Ensure Node.js / npm  (installs, repairs or updates it)
 REM      [3/8] Ensure Claude Code    (installs/updates via npm)
 REM      [4/8] Ensure ByteRover MCP  (installs/updates brv, registers it with Claude)
@@ -42,9 +42,12 @@ REM    %USERPROFILE%\Curl.
 REM
 REM  REQUIREMENTS ON A BARE MACHINE
 REM  ------------------------------
-REM  * winget (ships with Windows 10 1809+ / Windows 11) is used to install git
-REM    when it is absent, and to install or update Node.js; those MSI installs may
-REM    raise a UAC prompt. Without winget, Node.js is downloaded from nodejs.org.
+REM  * An internet connection. Nothing has to be installed first: git, Node.js,
+REM    Claude Code, ByteRover and every npm library they need are downloaded here.
+REM  * winget (ships with Windows 10 1809+ / Windows 11) is used when present to
+REM    install git and to install or update Node.js; those installers may raise a
+REM    UAC prompt. Without winget, or when it fails or is refused, git is downloaded
+REM    from github.com and Node.js from nodejs.org, with no administrator rights.
 REM  * The repo is public, so cloning needs no credentials.
 REM  * Claude Code will ask you to sign in on first run -- that cannot be baked in.
 REM
@@ -86,8 +89,8 @@ if "%SELF_DIR:~-1%"=="\" set "SELF_DIR=%SELF_DIR:~0,-1%"
 set "REPO_DIR=%DEFAULT_REPO_DIR%"
 if exist "%SELF_DIR%\.git" set "REPO_DIR=%SELF_DIR%"
 
-REM  winget is our fallback installer for git and Node.js. Locate it once; a blank
-REM  WINGET means "not available", which is only fatal if a tool actually needs it.
+REM  winget is our first choice of installer for git and Node.js. Locate it once; a
+REM  blank WINGET means "not available", and both are then downloaded instead.
 set "WINGET="
 where winget >nul 2>nul && set "WINGET=winget"
 
@@ -95,39 +98,40 @@ where winget >nul 2>nul && set "WINGET=winget"
 REM -----------------------------------------------------------------------------
 REM  [1/8]  Ensure git  (needed to clone the repo)
 REM -----------------------------------------------------------------------------
-REM  Prefer git on PATH; otherwise try its default install location. Only if both
-REM  miss do we install it, then look again (a fresh winget install does not update
-REM  THIS session's PATH, so we must probe the known path directly).
+REM  git counts as present only when it runs. A missing one is installed through
+REM  winget and, failing that (no winget, UAC declined, install failed), downloaded
+REM  from git-for-windows into GIT_PRIVATE_DIR. :find_git probes the known folders
+REM  directly, because a fresh install does not update THIS session's PATH.
 echo [1/8] Checking for git ...
-set "GIT="
-where git >nul 2>nul && set "GIT=git"
-if not defined GIT if exist "%ProgramFiles%\Git\cmd\git.exe" set "GIT=%ProgramFiles%\Git\cmd\git.exe"
+set "GIT_PRIVATE_DIR=%LOCALAPPDATA%\hrdrClaudeNative\git"
+call :find_git
 if defined GIT goto :git_ready
 
+if not defined WINGET goto :git_download
 echo       git not found - installing via winget ...
-if not defined WINGET (
-    set "ERRMSG=winget is unavailable, so git cannot be auto-installed. Install Git for Windows from git-scm.com, then retry."
-    goto :die
-)
 winget install -e --id Git.Git --silent --accept-package-agreements --accept-source-agreements
-REM  A fresh winget install does not refresh THIS session's PATH, so extend it to
-REM  git's install dir and then locate git (by PATH lookup, or the known path).
-set "PATH=%PATH%;%ProgramFiles%\Git\cmd"
-where git >nul 2>nul && set "GIT=git"
-if not defined GIT if exist "%ProgramFiles%\Git\cmd\git.exe" set "GIT=%ProgramFiles%\Git\cmd\git.exe"
+call :find_git
+if defined GIT goto :git_ready
+
+:git_download
+echo       downloading git from github.com ...
+call :download_git
+call :find_git
 
 :git_ready
 if not defined GIT (
-    set "ERRMSG=git could not be installed or located. Install Git for Windows from git-scm.com, then retry."
+    set "ERRMSG=git could not be installed, downloaded or located. Check your network connection, or install Git for Windows from git-scm.com, then retry."
     goto :die
 )
-
+REM  Claude Code looks for git, and the Git Bash beside it, on PATH.
+set "PATH=%GIT_DIR%;%PATH%"
 
 REM -----------------------------------------------------------------------------
 REM  [2/8]  Ensure Node.js / npm, and update it  (needed to install Claude Code)
 REM -----------------------------------------------------------------------------
-REM  Node counts as present only when node.exe AND its npm both run, so a broken or
-REM  half-removed install is repaired rather than trusted.
+REM  Node counts as present only when node.exe AND its npm both run and it is at
+REM  least NODE_MIN_MAJOR, so a broken, half-removed or too old install is replaced
+REM  rather than trusted. ByteRover's libraries need Node.js 22.
 REM
 REM      present -> update it (best-effort; see :update_node)
 REM      missing -> install the LTS release through winget
@@ -138,6 +142,7 @@ REM
 REM  Only when all of that fails does the script stop.
 echo [2/8] Checking for Node.js / npm ...
 set "NODE_PRIVATE_DIR=%LOCALAPPDATA%\hrdrClaudeNative\nodejs"
+set "NODE_MIN_MAJOR=22"
 call :find_node
 if defined NODE_DIR call :update_node
 if defined NODE_DIR goto :node_ready
@@ -163,33 +168,47 @@ REM  Put the Node just checked FIRST on THIS session's PATH, and the npm global-
 REM  directory after it. This matters twice over: `claude` resolves here, and it also
 REM  resolves inside the herdr server (and its panes) that we launch later, because
 REM  a freshly started server inherits this console's environment.
+REM  npm fails when its global folder does not exist, and that folder can be moved by
+REM  npm's "prefix" setting, so create the usual one and ask npm for the real one.
+if not exist "%APPDATA%\npm" mkdir "%APPDATA%\npm"
 set "PATH=%NODE_DIR%;%PATH%;%APPDATA%\npm"
+for /f "delims=" %%P in ('npm prefix -g 2^>nul') do set "PATH=!PATH!;%%P"
 for /f "delims=" %%V in ('node --version') do echo       using Node.js %%V from "%NODE_DIR%"
 
 
 REM -----------------------------------------------------------------------------
 REM  [3/8]  Ensure Claude Code  (npm global package), then update it
 REM -----------------------------------------------------------------------------
-REM  Missing  -> install. Present -> best-effort update (an offline failure is
-REM  swallowed so the launch still proceeds on the version already installed).
+REM  Missing, or present but not running -> install. Present -> best-effort update
+REM  (an offline failure is swallowed so the launch still proceeds on the version
+REM  already installed), then check that it still runs.
+REM
+REM  NPM_ALL_LIBRARIES overrides npm settings that would leave libraries out: Claude
+REM  Code's program itself is an optional package put in place by an install script,
+REM  which --allow-scripts approves because newer npm versions ask for that.
 echo [3/8] Checking for Claude Code ...
-where claude >nul 2>nul
-if not errorlevel 1 goto :claude_update
+set "NPM_ALL_LIBRARIES=--include=optional --ignore-scripts=false"
+call claude --version >nul 2>nul
+if errorlevel 1 goto :claude_install
+echo       updating Claude Code ...
+call claude update 2>nul
+call claude --version >nul 2>nul
+if not errorlevel 1 goto :claude_ready
 
+:claude_install
 echo       installing Claude Code via npm ...
-call "%NPM%" install -g @anthropic-ai/claude-code
+call "%NPM%" install -g @anthropic-ai/claude-code@latest %NPM_ALL_LIBRARIES% --allow-scripts=@anthropic-ai/claude-code
 if errorlevel 1 (
     set "ERRMSG=npm could not install Claude Code ^(exit code !ERRORLEVEL!^). Check your network connection and npm's output above, then retry."
     goto :die
 )
-goto :claude_ready
-
-:claude_update
-echo       updating Claude Code ...
-call claude update 2>nul
+call claude --version >nul 2>nul
+if errorlevel 1 (
+    set "ERRMSG=Claude Code was installed but does not run. Run claude --version to see why, then retry."
+    goto :die
+)
 
 :claude_ready
-
 
 REM -----------------------------------------------------------------------------
 REM  [4/8]  Ensure the ByteRover MCP server, update it, register it with Claude
@@ -201,6 +220,9 @@ REM  installed into its own folder, not npm's global one: a global install of a
 REM  large tree on Windows fails with ENOTEMPTY. Every launch reinstalls @latest,
 REM  so it stays current (the first install takes several minutes).
 REM
+REM  The install is then run once, because a download that was cut short leaves
+REM  libraries out; if it does not run, it is deleted and downloaded again.
+REM
 REM  Claude is pointed at node and brv's script by full path, so nothing depends
 REM  on PATH. The registration is user-wide and redone on every launch, so it
 REM  always names the current install; the old "cipher" registration is removed.
@@ -210,18 +232,20 @@ echo [4/8] Ensuring the ByteRover MCP server ...
 set "BRV_DIR=%LOCALAPPDATA%\byterover-cli"
 set "BRV_ENTRY=%BRV_DIR%\node_modules\byterover-cli\bin\run.js"
 if not exist "%BRV_DIR%" mkdir "%BRV_DIR%"
-REM  A quoted bare "npm" makes npm.cmd look for npm in the CURRENT folder, so
-REM  call npm by its full path (NPM is just "npm" when it was found on PATH).
-set "BRV_NPM=%NPM%"
-if /I "%NPM%"=="npm" for /f "delims=" %%N in ('where npm.cmd 2^>nul') do if /I "!BRV_NPM!"=="npm" set "BRV_NPM=%%N"
-call "%BRV_NPM%" install --prefix "%BRV_DIR%" byterover-cli@latest --no-audit --no-fund --loglevel=error
-if not exist "%BRV_ENTRY%" (
-    echo       WARNING: ByteRover could not be installed; Claude will start without it.
-    goto :byterover_ready
-)
+call :install_byterover
+if defined BRV_RUNS goto :byterover_register
+echo       ByteRover does not run - downloading it again ...
+if exist "%BRV_DIR%\node_modules" rmdir /s /q "%BRV_DIR%\node_modules"
+if exist "%BRV_DIR%\package-lock.json" del /q "%BRV_DIR%\package-lock.json"
+call :install_byterover
+if defined BRV_RUNS goto :byterover_register
+echo       WARNING: ByteRover could not be installed; Claude will start without it.
+goto :byterover_ready
+
+:byterover_register
 call claude mcp remove cipher -s user >nul 2>nul
 call claude mcp remove byterover -s user >nul 2>nul
-call claude mcp add byterover -s user -- node "%BRV_ENTRY%" mcp >nul
+call claude mcp add byterover -s user -- "%NODE_DIR%\node.exe" "%BRV_ENTRY%" mcp >nul
 if errorlevel 1 echo       WARNING: ByteRover could not be registered with Claude.
 
 :byterover_ready
@@ -369,8 +393,14 @@ REM  ("Curl"), never into whichever workspace happens to be focused. If that
 REM  workspace does not exist yet it is created, and its own first tab hosts
 REM  Claude (renamed to the agent label) so no empty tab is left behind. Either
 REM  way the workspace is then focused so Claude is on screen.
+REM
+REM  The pane's shell may be Windows PowerShell, whose default policy refuses every
+REM  script, npm's claude.ps1 included. PANE_POLICY is set when neither the user nor
+REM  the machine has allowed local scripts, and allows them in Claude's pane only.
+set "PANE_POLICY="
+for /f "usebackq delims=" %%P in (`powershell -NoProfile -Command "$set = @('HKEY_CURRENT_USER', 'HKEY_LOCAL_MACHINE' | ForEach-Object { [Microsoft.Win32.Registry]::GetValue($_ + '\SOFTWARE\Microsoft\PowerShell\1\ShellIds\Microsoft.PowerShell', 'ExecutionPolicy', $null) } | Where-Object { $_ -and $_ -ne 'Undefined' })[0]; if ($set -notin 'RemoteSigned', 'Unrestricted', 'Bypass') { 'RemoteSigned' }"`) do set "PANE_POLICY=%%P"
 set "PANE_ID="
-for /f "usebackq delims=" %%P in (`powershell -NoProfile -Command "$ws = @((& $env:HERDR workspace list | ConvertFrom-Json).result.workspaces | Where-Object { $_.label -eq $env:HERDR_WORKSPACE_LABEL })[0]; if ($ws) { $r = (& $env:HERDR tab create --workspace $ws.workspace_id --cwd $env:REPO_DIR --env ('CLAUDE_MODEL=' + $env:CLAUDE_MODEL) --env ('MCP_TIMEOUT=' + $env:MCP_TIMEOUT) --label $env:AGENT_LABEL --focus | ConvertFrom-Json).result } else { $r = (& $env:HERDR workspace create --cwd $env:REPO_DIR --env ('CLAUDE_MODEL=' + $env:CLAUDE_MODEL) --env ('MCP_TIMEOUT=' + $env:MCP_TIMEOUT) --label $env:HERDR_WORKSPACE_LABEL --focus | ConvertFrom-Json).result; & $env:HERDR tab rename $r.tab.tab_id $env:AGENT_LABEL | Out-Null }; & $env:HERDR workspace focus $r.root_pane.workspace_id | Out-Null; $r.root_pane.pane_id"`) do set "PANE_ID=%%P"
+for /f "usebackq delims=" %%P in (`powershell -NoProfile -Command "$vars = @('--env', ('CLAUDE_MODEL=' + $env:CLAUDE_MODEL), '--env', ('MCP_TIMEOUT=' + $env:MCP_TIMEOUT)); if ($env:PANE_POLICY) { $vars += '--env', ('PSExecutionPolicyPreference=' + $env:PANE_POLICY) }; $ws = @((& $env:HERDR workspace list | ConvertFrom-Json).result.workspaces | Where-Object { $_.label -eq $env:HERDR_WORKSPACE_LABEL })[0]; if ($ws) { $r = (& $env:HERDR tab create --workspace $ws.workspace_id --cwd $env:REPO_DIR $vars --label $env:AGENT_LABEL --focus | ConvertFrom-Json).result } else { $r = (& $env:HERDR workspace create --cwd $env:REPO_DIR $vars --label $env:HERDR_WORKSPACE_LABEL --focus | ConvertFrom-Json).result; & $env:HERDR tab rename $r.tab.tab_id $env:AGENT_LABEL | Out-Null }; & $env:HERDR workspace focus $r.root_pane.workspace_id | Out-Null; $r.root_pane.pane_id"`) do set "PANE_ID=%%P"
 if not defined PANE_ID (
     set "ERRMSG=herdr could not create a pane for Claude."
     goto :die
@@ -450,6 +480,74 @@ goto :eof
 
 
 REM -----------------------------------------------------------------------------
+REM  :install_byterover  --  install the newest byterover-cli into BRV_DIR
+REM
+REM  Sets BRV_RUNS when the installed copy then runs, whether or not npm could
+REM  update it, so an offline launch keeps using the copy already there.
+REM -----------------------------------------------------------------------------
+:install_byterover
+set "BRV_RUNS="
+call "%NPM%" install --prefix "%BRV_DIR%" byterover-cli@latest %NPM_ALL_LIBRARIES% --no-audit --no-fund --loglevel=error
+if not exist "%BRV_ENTRY%" goto :eof
+"%NODE_DIR%\node.exe" "%BRV_ENTRY%" --version >nul 2>nul
+if not errorlevel 1 set "BRV_RUNS=1"
+goto :eof
+
+
+REM -----------------------------------------------------------------------------
+REM  :find_git  --  set GIT and GIT_DIR to the first git that runs
+REM
+REM  Looks on PATH, then in the default install folder, then in this script's own
+REM  download folder. Leaves both variables undefined when none runs.
+REM -----------------------------------------------------------------------------
+:find_git
+set "GIT="
+set "GIT_DIR="
+for /f "delims=" %%G in ('where git.exe 2^>nul') do if not defined GIT call :try_git_dir "%%~dpG"
+if not defined GIT call :try_git_dir "%ProgramFiles%\Git\cmd"
+if not defined GIT call :try_git_dir "%GIT_PRIVATE_DIR%\cmd"
+goto :eof
+
+:try_git_dir
+set "TRY_DIR=%~1"
+if "%TRY_DIR:~-1%"=="\" set "TRY_DIR=%TRY_DIR:~0,-1%"
+if not exist "%TRY_DIR%\git.exe" goto :eof
+"%TRY_DIR%\git.exe" --version >nul 2>nul
+if errorlevel 1 goto :eof
+set "GIT_DIR=%TRY_DIR%"
+set "GIT=%TRY_DIR%\git.exe"
+goto :eof
+
+
+REM -----------------------------------------------------------------------------
+REM  :download_git  --  put the newest portable Git for Windows, Git Bash included,
+REM  in GIT_PRIVATE_DIR, for this user only
+REM
+REM  The download's SHA-256 must match the one GitHub publishes for it. Its cmd
+REM  folder is added to the user's PATH for later consoles. The rules for the
+REM  PowerShell text are those of :download_node.
+REM -----------------------------------------------------------------------------
+:download_git
+set "GIT_PS=$ErrorActionPreference = 'Stop'; $ProgressPreference = 'SilentlyContinue'; [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12;"
+set "GIT_PS=!GIT_PS! $dir = $env:GIT_PRIVATE_DIR; $new = $dir + '.new';"
+set "GIT_PS=!GIT_PS! $arch = '64-bit'; if ($env:PROCESSOR_ARCHITECTURE -eq 'ARM64' -or $env:PROCESSOR_ARCHITEW6432 -eq 'ARM64') { $arch = 'arm64' };"
+set "GIT_PS=!GIT_PS! try { $release = Invoke-RestMethod -UseBasicParsing 'https://api.github.com/repos/git-for-windows/git/releases/latest';"
+set "GIT_PS=!GIT_PS! $asset = @($release.assets | Where-Object { $_.name -like ('PortableGit-*-' + $arch + '.7z.exe') })[0]; if (-not $asset) { throw 'the newest release has no portable git' };"
+set "GIT_PS=!GIT_PS! foreach ($path in $new, $dir) { if (Test-Path $path) { Remove-Item $path -Recurse -Force } }; New-Item -ItemType Directory -Force $new | Out-Null;"
+set "GIT_PS=!GIT_PS! $exe = Join-Path $new 'PortableGit.exe'; Invoke-WebRequest -UseBasicParsing $asset.browser_download_url -OutFile $exe;"
+set "GIT_PS=!GIT_PS! $hash = [BitConverter]::ToString([Security.Cryptography.SHA256]::Create().ComputeHash([IO.File]::ReadAllBytes($exe))) -replace '-';"
+set "GIT_PS=!GIT_PS! if ($asset.digest -ne ('sha256:' + $hash)) { throw 'the download does not match its published checksum' };"
+set "GIT_PS=!GIT_PS! & $exe -y ('-o' + $dir) | Out-Null; if (-not (Test-Path (Join-Path $dir 'cmd\git.exe'))) { throw 'the download could not be unpacked' };"
+set "GIT_PS=!GIT_PS! Remove-Item $new -Recurse -Force -ErrorAction SilentlyContinue; $cmd = Join-Path $dir 'cmd';"
+set "GIT_PS=!GIT_PS! $key = [Microsoft.Win32.Registry]::CurrentUser.CreateSubKey('Environment'); $userPath = [string]$key.GetValue('Path', '', 'DoNotExpandEnvironmentNames');"
+set "GIT_PS=!GIT_PS! $known = $userPath -split ';' | ForEach-Object { [Environment]::ExpandEnvironmentVariables($_).TrimEnd('\') };"
+set "GIT_PS=!GIT_PS! if ($known -notcontains $cmd) { $key.SetValue('Path', ((@($userPath.TrimEnd(';'), $cmd) | Where-Object { $_ }) -join ';'), 'ExpandString') };"
+set "GIT_PS=!GIT_PS! Write-Host ('      downloaded git ' + $release.tag_name.TrimStart('v')) } catch { Write-Host ('      git download failed: ' + $_.Exception.Message); exit 1 }"
+powershell -NoProfile -ExecutionPolicy Bypass -Command "& ([scriptblock]::Create($env:GIT_PS))"
+set "GIT_PS="
+goto :eof
+
+REM -----------------------------------------------------------------------------
 REM  :find_node  --  set NODE_DIR and NPM to the first Node.js that works
 REM
 REM  Looks on PATH, then in the default install folder, then in this script's own
@@ -469,7 +567,7 @@ set "TRY_DIR=%~1"
 if "%TRY_DIR:~-1%"=="\" set "TRY_DIR=%TRY_DIR:~0,-1%"
 if not exist "%TRY_DIR%\node.exe" goto :eof
 if not exist "%TRY_DIR%\npm.cmd" goto :eof
-"%TRY_DIR%\node.exe" --version >nul 2>nul
+"%TRY_DIR%\node.exe" -e "process.exit(parseInt(process.versions.node) >= %NODE_MIN_MAJOR% ? 0 : 1)" >nul 2>nul
 if errorlevel 1 goto :eof
 call "%TRY_DIR%\npm.cmd" --version >nul 2>nul
 if errorlevel 1 goto :eof
