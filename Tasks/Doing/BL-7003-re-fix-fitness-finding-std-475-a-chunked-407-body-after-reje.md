@@ -56,7 +56,7 @@ The `touches` above are the review's likely source files, or the nearest match w
   fails with "NTLM handshake rejected" and `auth_ntlm` sets `authproblem`, so its body should be skipped. Next step: make
   `GiveUpOnUnanswered407Async` skip the body only when `DrawsAuthenticationProblem` says so, or a bare NTLM challenge refuses
   a Type 3, and read it otherwise.
-- 2026-12-22: Fixed (ADR-1718). Cause: a `Content-Length` body was skipped for any sent credential and a chunked one never.
+- 2026-12-22: Fixed in `063daca296` (ADR-1718). Cause: a `Content-Length` body was skipped for any sent credential and a chunked one never.
   `GiveUpOnUnanswered407Async` now skips the body, whatever its framing, exactly when `DrawsAuthenticationProblem` says so, and reads it otherwise.
   Measured with Git for Windows curl 8.22.0: with `--proxy-ntlm`, a bare `NTLM` to the second Type 1 ("NTLM handshake failure (internal error)") also
   exits 7 at once without reading an endless chunked body, and under `-f` prints exit 22 `HTTP response code said error`, so the rule covers a bare
