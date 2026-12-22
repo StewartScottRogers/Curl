@@ -38,13 +38,17 @@ The `touches` above are the review's likely source files, or the nearest match w
 
 ## Acceptance criteria
 
-- [ ] EXT-234's acceptance check holds on the platforms it names.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] EXT-234's acceptance check holds on the platforms it names.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 - [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+- Reproduced: the client built a `ConnectTarget` with no proxy. Fixed with `EndpointProxySelector` and `ProxiedEndpointRoute` (ADR-1691).
+- Windows run of the built `curl.dll` against loopback mocks: with `-x` and `ALL_PROXY` the proxy logs the directory GET and the token POST and the issuer logs nothing; dead `-x`, `ALL_PROXY`, SOCKS, `--preproxy` (exit 7) and unsupported `-x`/`https_proxy` (exit 7) reach the issuer with nothing. Not run on Linux.
+- `Measure-CodeQuality.ps1 -Library Curl.Extension.PrivacyPass.UnitLibrary`: 0 failing members; 131 tests pass.
 
 ## Log
 

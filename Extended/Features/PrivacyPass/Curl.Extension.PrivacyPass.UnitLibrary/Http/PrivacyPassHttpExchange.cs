@@ -1,3 +1,4 @@
+using Curl.Extension.Abstractions.Connection;
 using Curl.Protocol.Abstractions;
 
 namespace Curl.Extension.PrivacyPass.Http;
@@ -8,11 +9,12 @@ internal static class PrivacyPassHttpExchange
     /// <summary>Writes <paramref name="request"/>, skips any interim 1xx responses (RFC 9110 §15.2), and reads the final one.</summary>
     /// <param name="connection">The connection.</param>
     /// <param name="request">The request.</param>
+    /// <param name="route">How the request's URL is reached, directly or through a proxy.</param>
     /// <param name="cancellationToken">Cancels the exchange.</param>
     /// <returns>The response, whatever its status; a response to <c>HEAD</c> has no body (RFC 9110 §9.3.2).</returns>
-    public static async Task<PrivacyPassHttpResponse> ExchangeAsync(IConnection connection, PrivacyPassHttpRequest request, CancellationToken cancellationToken)
+    public static async Task<PrivacyPassHttpResponse> ExchangeAsync(IConnection connection, PrivacyPassHttpRequest request, ProxiedEndpointRoute route, CancellationToken cancellationToken)
     {
-        await connection.WriteAsync(PrivacyPassHttpRequestWriter.Write(request), cancellationToken);
+        await connection.WriteAsync(PrivacyPassHttpRequestWriter.Write(request, route), cancellationToken);
         await connection.FlushAsync(cancellationToken);
         var reader = new PrivacyPassHttpConnectionReader(connection);
         var statusLine = await reader.ReadLineAsync(cancellationToken)
