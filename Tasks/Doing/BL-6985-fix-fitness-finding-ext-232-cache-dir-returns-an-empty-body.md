@@ -38,13 +38,18 @@ The `touches` above are the review's likely source files, or the nearest match w
 
 ## Acceptance criteria
 
-- [ ] EXT-232's acceptance check holds on the platforms it names.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] EXT-232's acceptance check holds on the platforms it names.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 - [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+- Reproduced by the new tests before the fix. Decision in ADR-1683: a validator-less 304 selects the stored response unless the request carries its own condition.
+- Also: a request `max-age` now revalidates a fresh stored response older than it (it was answered from the cache).
+- Windows x64 end to end (built `curl.dll`, PowerShell loopback server sending a validator-less 304): `200 10` twice with `no-cache` and with `max-age=0`. Not run on Linux; the code has no platform branch.
+- `Measure-CodeQuality.ps1 -Library Curl.Extension.HttpCache.UnitLibrary`: 0 failing members.
 
 ## Log
 
