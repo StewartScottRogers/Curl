@@ -25,7 +25,7 @@ CI run 51029111015, commit 0f13ed4c0b (BL-6979), Windows: all three cases "did n
 - [ ] The cause of the hang is named in Notes, with how it was reproduced or why it cannot be.
 - [ ] A deterministic unit test pins it.
 - [x] The three cases pass 20 times in a row on Windows.
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 - [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
@@ -111,3 +111,4 @@ No cause was found. Measured 2026-12-22 at 724cee8b2a, Release build, on Windows
 - 2026-12-22: Backlog -> Doing. Criteria at claim: 36721a84 d8d42033 b867d7fa c271975f efc6e1b7.
 - 2026-12-22: Doing -> Backlog. Cause not proven; stopped for a reboot. Runs, what is ruled out and the next step are in Notes.
 - 2026-12-22: Backlog -> Doing. Criteria at claim: 36721a84 d8d42033 b867d7fa c271975f efc6e1b7.
+- 2026-12-22: Doing -> Blocked. The CI hang is not proven fixed. A defect that stalls HTTPS cases on Windows was found and removed (ADR-1709), but nothing shows it was what hung cases 2402, 2404 and 2406. Clears when 30 Windows CI runs in a row keep Curl.Conformance.UnitTests under 2 minutes, or when a new hang's failure text names the cause; any session that reads the CI logs can clear it.
