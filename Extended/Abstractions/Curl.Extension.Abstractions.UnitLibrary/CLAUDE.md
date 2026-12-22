@@ -56,7 +56,7 @@ The contract for extensions that need more than a URL scheme (ADR-0999). Namespa
   `TlsProviderOver` to the engine's `extensionCertificateConnector` and `extensionTlsProvider` (ADR-1016).
   A chain curl refused, a reused connection the checks accepted and a connection without TLS pass through, so a
   check can only add a refusal; a connect with TLS, QUIC included, is always checked, on an empty chain if it reported none (ADR-1682).
-  A kept connection secured in place is judged by its session's `TlsUpgrade` chain, and a refused one is closed and replaced (ADR-1715).
+  A kept connection's in-place TLS is judged by its session's `TlsUpgrade`; a refused one is replaced (ADR-1715).
   An extension that runs its own handshake asks `HandshakeCertificateChecks`: `VerifyChainBeforeChecks` in it, then
   `RefusalOfChecksAsync` before sending anything; `VerifyServerCertificateChain` refuses under a check (ADR-1695). A check is given the host and the port the connection was made to: the connect's
   target port, or for an in-place upgrade (STARTTLS) the port the checking connector opened the plaintext connection

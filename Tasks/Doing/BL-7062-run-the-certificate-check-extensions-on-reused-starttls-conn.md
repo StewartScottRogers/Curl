@@ -33,7 +33,7 @@ Found while fixing BL-6982 (ADR-1682), which made these checks run over HTTP/3 a
 - 2026-12-22: Fixed by the commit "fix(extensions): BL-7062 check a kept FTP control connection's chain before reusing it" (ADR-1715). Cause: the pool knows a connection `AUTH TLS` secured only as the plaintext one it was opened as, so the checks took its reuse for a connection without TLS. Before the fix, through the production composition, `--ftp-ssl-control` in a `--next` group with `--mldsa-verify` downloaded with exit 0, and `--ssl-reqd` sent `RETR` before the data connection was refused.
 - 2026-12-22: SMTP, IMAP and POP3 did not reproduce: they never keep a connection `STARTTLS` secured, which `ReusedStartTlsCertificateCheckTests` pins. LDAP, NATS and XMPP keep no connection either (read, not tested).
 - 2026-12-22: The FTPS data connection criterion is met by BL-7069's `FtpsCertificateCheckTests.RunAsync_CheckRefusesTheDataConnectionsChain_ExitsSixtyAndWritesNothing`, which passes.
-- 2026-12-22: Fast tests passed on Windows: Protocol.Abstractions 2107, Extension.Abstractions 219, Ftp 1474, Console 3861, Conformance.Extended 1749. `Curl.Conformance.UnitTests` was not run (stopped for a reboot). Gates were scored from the first four projects' coverage: every changed member is inside them. Follow-ups: BL-7093, BL-7094.
+- 2026-12-22: Fast tests passed on Windows: Protocol.Abstractions 2107, Extension.Abstractions 226, Ftp 1474, Console 3865, Conformance.Extended 1749. `Curl.Conformance.UnitTests` was not run (stopped for a reboot). Gates were scored from the three changed libraries' own UnitTests only: every changed member is inside them. The full measurement is left to CI's quality job. Follow-ups: BL-7097, BL-7098.
 
 ## Log
 

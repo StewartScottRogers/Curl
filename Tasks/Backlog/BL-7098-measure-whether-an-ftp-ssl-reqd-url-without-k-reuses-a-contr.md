@@ -1,5 +1,5 @@
 ---
-id: BL-7094
+id: BL-7098
 title: Measure whether an ftp:// --ssl-reqd URL without -k reuses a control connection opened with -k
 priority: High
 assignee: Claude
@@ -10,7 +10,7 @@ requirement: none
 created: 2026-12-22
 completed:
 ---
-# BL-7094 — Measure whether an ftp:// --ssl-reqd URL without -k reuses a control connection opened with -k
+# BL-7098 — Measure whether an ftp:// --ssl-reqd URL without -k reuses a control connection opened with -k
 
 ## Goal
 

@@ -1,5 +1,5 @@
 ---
-id: BL-7093
+id: BL-7097
 title: Give --dane the port of an ldap:// StartTLS connection
 priority: Normal
 assignee: Claude
@@ -10,7 +10,7 @@ requirement: none
 created: 2026-12-22
 completed:
 ---
-# BL-7093 — Give --dane the port of an ldap:// StartTLS connection
+# BL-7097 — Give --dane the port of an ldap:// StartTLS connection
 
 ## Goal
 
