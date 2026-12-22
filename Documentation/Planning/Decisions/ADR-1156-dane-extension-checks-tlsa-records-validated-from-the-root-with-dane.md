@@ -18,7 +18,7 @@ catalogue lines. Upstream curl does no DANE, so the behaviour follows RFC 4033-4
   `[IPv6]:port` (port 53 by default). A value always names its resolver: the system's resolver configuration is not
   portable to read from the BCL, and a validating stub needs a resolver that passes DNSSEC records through.
 - The hook (ADR-1016) runs after curl accepted the chain. It looks up `_<port>._tcp.<host>`'s TLSA RRset (RFC 6698
-  section 3) with DO and CD set and validates it itself from the IANA root trust anchors, never trusting AD
+  section 3; the same name over HTTP/3, ADR-1682) with DO and CD set and validates it itself from the IANA root trust anchors, never trusting AD
   (RFC 4035 section 4.9.3). Then, following RFC 6698 section 4.1 and RFC 7671 section 4:
   - secure records with a usable one matching the chain: the chain stands;
   - secure records none of which is usable: treated as no records, the chain stands (RFC 7671 section 4.1);

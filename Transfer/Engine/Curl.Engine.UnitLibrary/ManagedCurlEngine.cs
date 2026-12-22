@@ -282,7 +282,7 @@ public sealed class ManagedCurlEngine : ICurlEngine
     /// <param name="extensionHooksFor">
     /// Gives the hooks the transfer's <see cref="EasyOptions.ExtensionOptions" /> activate (ADR-1625), or <see langword="null" /> for none.
     /// It is asked before the transports are built, since its resolver and datagram hooks shape them (BL-6726), and lends the hooks a
-    /// <see cref="LateBoundConnector" /> bound to the pooling connector once that exists.
+    /// <see cref="LateBoundConnector" /> bound to the pooling connector, under the transfer's certificate checks (ADR-1682), once that exists.
     /// </param>
     /// <returns>The dispatcher.</returns>
     internal static ProtocolDispatcher CreateDispatcher(EasyOptions options, ManagedEngineSharedState shared, ICookieStore? cookieStore, IHttp2PushSink? pushSink = null, HandleRtspSession? rtspSession = null, WsPerformConnection? webSocketPerformConnection = null, Func<ProtocolHandlerServices, IEnumerable<IProtocolHandler>>? extensionHandlers = null, Func<EngineExtensionTransfer, EngineExtensionHooks>? extensionHooksFor = null)
@@ -292,7 +292,7 @@ public sealed class ManagedCurlEngine : ICurlEngine
         EngineExtensionHooks hooks = ExtensionHooksOf(new EngineExtensionTransfer(options, hooksConnector, listener) { ProxySelector = shared.ProxySelector }, extensionHooksFor);
         CurlTransports transports = CreateTransports(options, shared, hooks);
         IConnector connector = PrerequestConnector.Over(PoolOf(transports, transports.TcpConnector, options.Callbacks, shared), options.Callbacks.Prerequest);
-        hooksConnector.Bind(connector);
+        hooksConnector.Bind(EngineComposition.ThroughExtension(connector, hooks.CertificateCheckingConnectorOver));
         return new ProtocolDispatcher(EngineComposition.CreateProtocolHandlers(
             connector,
             transports.UdpDatagramConnector,

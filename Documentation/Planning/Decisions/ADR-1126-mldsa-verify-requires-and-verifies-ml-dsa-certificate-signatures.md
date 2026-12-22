@@ -41,5 +41,5 @@ check hook runs an extension's check on every chain curl's own verification acce
 - **HashML-DSA and composite signatures.** RFC 9881 uses pure ML-DSA only; pre-hash and composite (draft-ietf-lamps-
   pq-composite-sigs) identifiers are not ML-DSA signatures under it, so they count as signed otherwise.
 - **CRLs, OCSP responses and private keys** (RFC 9881 sections 3 and 6) are not part of a server's chain.
-- **QUIC.** A QUIC connection's chain is not reported to certificate check hooks (ADR-1016), so HTTP/3 connects pass
-  unchecked.
+
+HTTP/3 connects were left out at first; since ADR-1682 a QUIC connection's chain is checked as a TCP one's is.

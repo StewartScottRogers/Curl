@@ -590,7 +590,8 @@ public sealed class QuicDialer
 
         return MultiplexedConnectResult.Connected(
             new QuicConnection(handshake, channel, _timeProvider),
-            new ConnectTimings(request.Started, request.NameResolved, handshakeCompleted, handshakeCompleted));
+            new ConnectTimings(request.Started, request.NameResolved, handshakeCompleted, handshakeCompleted),
+            verifier.PeerCertificates);
     }
 
     // curl 8.18.0's ngtcp2 build's --trace-config http/3 lines once its handshake completes, as

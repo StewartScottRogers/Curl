@@ -45,19 +45,44 @@ public sealed class CertificateCheckHooks
     /// </summary>
     private readonly ConditionalWeakTable<IConnection, ConnectTarget> _targetsOfConnections = new();
 
+    /// <summary>
+    /// The chains every check let stand, by the list the connect reported. A pooled connection reports the list its
+    /// handshake did, so a reuse of a connection these checks accepted is not checked again, and one another option
+    /// group opened without them is (ADR-1682). Weak, so an entry goes with its connection.
+    /// </summary>
+    private readonly ConditionalWeakTable<IReadOnlyList<ReadOnlyMemory<byte>>, CertificateCheckHooks> _acceptedChains = new();
+
     /// <summary>Remembers the port of a connect the checking connector made, then runs every check on its chain.</summary>
     /// <param name="result">The connect's result.</param>
     /// <param name="target">The host and port the connect was made to.</param>
+    /// <param name="handshook">Whether the connect ran a TLS handshake even when it reported no certificate: one to a TLS target, and every QUIC one.</param>
     /// <param name="cancellationToken">Cancels the checks.</param>
     /// <returns>What <see cref="CheckedAsync" /> returns for <paramref name="result" />.</returns>
-    internal ValueTask<ConnectResult> CheckedConnectAsync(ConnectResult result, ConnectTarget target, CancellationToken cancellationToken)
+    internal ValueTask<ConnectResult> CheckedConnectAsync(ConnectResult result, ConnectTarget target, bool handshook, CancellationToken cancellationToken)
     {
         if (result.Connection is { } connection)
         {
             _targetsOfConnections.AddOrUpdate(connection, target);
         }
 
-        return CheckedAsync(result, target.Host, target.Port, handshook: false, cancellationToken);
+        return CheckedAsync(result, target.Host, target.Port, handshook, cancellationToken);
+    }
+
+    /// <summary>Runs every check on the chain of a QUIC connect curl accepted, one that reported no certificate included (ADR-1682).</summary>
+    /// <param name="result">The connect's result.</param>
+    /// <param name="target">The host and port the connect was made to.</param>
+    /// <param name="cancellationToken">Cancels the checks.</param>
+    /// <returns><paramref name="result" /> when it failed or every check let it stand; otherwise exit 60 with the refusal, after its connection is disposed.</returns>
+    internal async ValueTask<MultiplexedConnectResult> CheckedMultiplexedConnectAsync(MultiplexedConnectResult result, ConnectTarget target, CancellationToken cancellationToken)
+    {
+        if (result.Connection is not { } connection)
+        {
+            return result;
+        }
+
+        return await RefusalAfterDisposingAsync(result.PeerCertificates, connection, target.Host, target.Port, cancellationToken).ConfigureAwait(false) is { } refusal
+            ? MultiplexedConnectResult.Failed(CurlExitCode.PeerFailedVerification, refusal)
+            : result;
     }
 
     /// <summary>Gives the port the checking connector opened <paramref name="connection" /> to.</summary>
@@ -72,7 +97,7 @@ public sealed class CertificateCheckHooks
     /// <param name="port">The port the connection was made to, or <see langword="null" /> when it is unknown.</param>
     /// <param name="handshook">Whether the connect was a TLS handshake even when it reported no certificate.</param>
     /// <param name="cancellationToken">Cancels the checks.</param>
-    /// <returns><paramref name="result" /> when it failed, was reused, had no TLS or every check let it stand; otherwise exit 60 with the refusal, after its connection is disposed.</returns>
+    /// <returns><paramref name="result" /> when it failed, had no TLS, reused a connection these checks accepted or every check let it stand; otherwise exit 60 with the refusal, after its connection is disposed.</returns>
     internal async ValueTask<ConnectResult> CheckedAsync(ConnectResult result, string host, int? port, bool handshook, CancellationToken cancellationToken)
     {
         if (result.Connection is not { } connection || IsUnchecked(result, handshook))
@@ -80,40 +105,39 @@ public sealed class CertificateCheckHooks
             return result;
         }
 
-        if (await FirstRefusalOrDisposeAsync(result, connection, host, port, cancellationToken).ConfigureAwait(false) is not { } refusal)
-        {
-            return result;
-        }
-
-        await connection.DisposeAsync().ConfigureAwait(false);
-        return ConnectResult.Failed(CurlExitCode.PeerFailedVerification, refusal);
+        return await RefusalAfterDisposingAsync(result.PeerCertificates, connection, host, port, cancellationToken).ConfigureAwait(false) is { } refusal
+            ? ConnectResult.Failed(CurlExitCode.PeerFailedVerification, refusal)
+            : result;
     }
 
-    private static bool IsUnchecked(ConnectResult result, bool handshook) =>
-        result.IsReused || (!handshook && result.PeerCertificates.Count == 0);
+    private bool IsUnchecked(ConnectResult result, bool handshook) =>
+        result.PeerCertificates.Count == 0
+            ? !handshook
+            : result.IsReused && _acceptedChains.TryGetValue(result.PeerCertificates, out _);
 
-    /// <summary>Runs the checks in order until one refuses, disposing <paramref name="connection" /> when a check throws.</summary>
+    /// <summary>Runs the checks in order until one refuses, disposing <paramref name="connection" /> when one refuses or throws.</summary>
     /// <returns>The first refusal, or <see langword="null" /> when every check let the chain stand.</returns>
-    private async ValueTask<string?> FirstRefusalOrDisposeAsync(ConnectResult result, IConnection connection, string host, int? port, CancellationToken cancellationToken)
+    private async ValueTask<string?> RefusalAfterDisposingAsync(IReadOnlyList<ReadOnlyMemory<byte>> peerCertificates, IAsyncDisposable connection, string host, int? port, CancellationToken cancellationToken)
     {
         Exception? thrown = null;
         string? refusal = null;
         try
         {
-            refusal = await FirstRefusalAsync(result.PeerCertificates, host, port, cancellationToken).ConfigureAwait(false);
+            refusal = await FirstRefusalAsync(peerCertificates, host, port, cancellationToken).ConfigureAwait(false);
         }
         catch (Exception exception)
         {
             thrown = exception;
         }
 
-        if (thrown is not null)
+        if (thrown is null && refusal is null)
         {
-            await connection.DisposeAsync().ConfigureAwait(false);
-            throw thrown;
+            _acceptedChains.AddOrUpdate(peerCertificates, this);
+            return null;
         }
 
-        return refusal;
+        await connection.DisposeAsync().ConfigureAwait(false);
+        return thrown is null ? refusal : throw thrown;
     }
 
     private async ValueTask<string?> FirstRefusalAsync(IReadOnlyList<ReadOnlyMemory<byte>> peerCertificates, string host, int? port, CancellationToken cancellationToken)

@@ -165,8 +165,9 @@ public sealed class SocketCallbackConnectorTests
         List<string> calls = [];
         FakeMultiplexedConnection quic = new() { RemoteEndPoint = new IPEndPoint(IPAddress.Loopback, 443) };
         ConnectTimings timings = new(1, null, 2, 2);
+        IReadOnlyList<ReadOnlyMemory<byte>> chain = [new byte[] { 0x30 }];
         CurlSocketAddress? seen = null;
-        SocketCallbackConnector connector = Create(new FakeConnector(MultiplexedConnectResult.Connected(quic, timings)), new EasyCallbackOptions
+        SocketCallbackConnector connector = Create(new FakeConnector(MultiplexedConnectResult.Connected(quic, timings, chain)), new EasyCallbackOptions
         {
             OpenSocket = (purpose, address) =>
             {
@@ -192,6 +193,7 @@ public sealed class SocketCallbackConnectorTests
         await connection.DisposeAsync();
 
         Assert.AreSame(timings, connect.Timings);
+        Assert.AreSame(chain, connect.PeerCertificates);
         Assert.AreEqual(new CurlSocket(9), connection.Socket);
         Assert.IsTrue(quic.Disposed);
         CollectionAssert.AreEqual(new[] { "open IpConnection", "sockopt 9", "close 9" }, calls);

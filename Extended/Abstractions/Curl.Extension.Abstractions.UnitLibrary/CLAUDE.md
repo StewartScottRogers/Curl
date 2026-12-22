@@ -53,8 +53,8 @@ The contract for extensions that need more than a URL scheme (ADR-0999). Namespa
   chain stand or the message the transfer fails with as exit 60. `CertificateCheckHooks.ActivatedBy` keeps
   every hook whose option was given, run in order until one refuses; a host passes `ConnectorOver` and
   `TlsProviderOver` to the engine's `extensionCertificateConnector` and `extensionTlsProvider` (ADR-1016).
-  A chain curl refused, a reused connection and a connection without TLS pass through unchecked, so a
-  check can only add a refusal. A check is given the host and the port the connection was made to: the connect's
+  A chain curl refused, a reused connection the checks accepted and a connection without TLS pass through, so a
+  check can only add a refusal; a connect with TLS, QUIC included, is always checked, on an empty chain if it reported none (ADR-1682). A check is given the host and the port the connection was made to: the connect's
   target port, or for an in-place upgrade (STARTTLS) the port the checking connector opened the plaintext connection
   to, or `null` when it did not open it (ADR-1141).
 - `Arguments/IArgumentExpander` turns one extension option's value into curl command-line arguments (URLs, `-X`,

@@ -10,7 +10,7 @@ internal static partial class EngineComposition
     /// <param name="transport">The transport curl would use.</param>
     /// <param name="extension">Gives the extension's transport over curl's, or <see langword="null" /> when no extension supplies one.</param>
     /// <returns><paramref name="transport" /> itself without an extension, otherwise the extension's.</returns>
-    private static TTransport ThroughExtension<TTransport>(TTransport transport, Func<TTransport, TTransport>? extension) =>
+    internal static TTransport ThroughExtension<TTransport>(TTransport transport, Func<TTransport, TTransport>? extension) =>
         extension is null ? transport : extension(transport);
 
     /// <summary>Puts <paramref name="handler" />'s transfers through a host's extension transfer hooks (ADR-1007).</summary>

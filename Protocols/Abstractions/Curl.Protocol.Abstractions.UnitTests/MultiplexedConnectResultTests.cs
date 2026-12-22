@@ -37,6 +37,7 @@ public sealed class MultiplexedConnectResultTests
         diagnostics.Arrange("timings", timings);
 
         var result = MultiplexedConnectResult.Connected(connection, timings);
+        Assert.IsEmpty(result.PeerCertificates);
 
         diagnostics.Act("exit code", result.ExitCode);
         diagnostics.Act("error message", result.ErrorMessage);
@@ -103,10 +104,11 @@ public sealed class MultiplexedConnectResultTests
         var timings = new ConnectTimings(1, null, 2, 2);
         var session = new SessionConnection();
         IMultiplexedConnection? opened = null;
+        IReadOnlyList<ReadOnlyMemory<byte>> chain = [new byte[] { 0x30 }];
         diagnostics.Arrange("local end point", quic.LocalEndPoint);
         diagnostics.Arrange("timings", timings);
 
-        var result = MultiplexedConnectResult.Connected(quic, timings).ToConnectResult(connection =>
+        var result = MultiplexedConnectResult.Connected(quic, timings, chain).ToConnectResult(connection =>
         {
             opened = connection;
             return session;
@@ -119,6 +121,7 @@ public sealed class MultiplexedConnectResultTests
         Assert.AreSame(quic, opened);
         Assert.AreSame(session, result.Connection);
         Assert.AreSame(timings, result.Timings);
+        Assert.AreSame(chain, result.PeerCertificates);
         Assert.AreEqual(new IPEndPoint(IPAddress.Loopback, 4433), result.LocalEndPoint);
         Assert.AreEqual("h3", result.ApplicationProtocol);
         Assert.AreEqual(CurlExitCode.Ok, result.ExitCode);

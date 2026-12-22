@@ -5,7 +5,7 @@ priority: High
 assignee: Claude
 pipeline: feature
 depends-on: []
-touches: [Extended/Abstractions/Curl.Extension.Abstractions.UnitLibrary/Certificates/CertificateCheckingConnector.cs]
+touches: [Extended/Abstractions/Curl.Extension.Abstractions.UnitLibrary/Certificates/CertificateCheckHooks.cs, Extended/Abstractions/Curl.Extension.Abstractions.UnitLibrary/Certificates/CertificateCheckingConnector.cs, Hosts/Curl/Curl.Console/CurlComposition.cs, Protocols/Abstractions/Curl.Protocol.Abstractions.UnitLibrary/MultiplexedConnectResult.cs, Transfer/Engine/Curl.Engine.UnitLibrary/ManagedCurlEngine.cs, Transfer/Engine/Curl.Engine.UnitLibrary/SocketCallbackConnector.cs, Transfer/Networking/Curl.Networking.UnitLibrary/QuicDialer.cs]
 requirement: none
 created: 2026-12-21
 completed:
@@ -45,13 +45,27 @@ The `touches` above are the review's likely source files, or the nearest match w
 
 ## Acceptance criteria
 
-- [ ] EXT-229's acceptance check holds on the platforms it names.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] EXT-229's acceptance check holds on the platforms it names.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
 - [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 - [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+- Cause: a QUIC connect reported no certificates, and a connect that reported none was taken to have had no TLS, so the
+  checks were skipped. `MultiplexedConnectResult.PeerCertificates` now carries the chain and a connect with TLS is always
+  checked (ADR-1682).
+- Reproduced before the fix with Curl and Caddy 2.11.9 on loopback (ECDSA certificate, no SCT, no TLSA): `--http3`,
+  `--http3-only` and Alt-Svc with each of the three options printed the body over HTTP/3 and exited 0. After it all nine exit 60
+  on Windows; on Linux (.NET SDK container) all but Alt-Svc with `--mldsa-verify` and `--dane` were run, and exit 60.
+- Same cause, also fixed: a `--next` group with the option that reused an earlier group's connection (HTTP/2 and HTTP/3),
+  `--ws-extended-connect h3`, and on Linux a session resumed from `--ssl-sessions`. Each printed the body or went on before, and exits 60 now.
+- `%{num_certs}` over HTTP/3 is now 1 for that server, as curl 8.24.0 prints.
+- The quality box is unticked: `Measure-CodeQuality.ps1` was scored over the coverage of the five changed projects' own
+  `.UnitTests` only, since the tests that reach `Curl.Protocol.Abstractions` are nearly the whole solution. Scored so, it exits 1:
+  Extension.Abstractions and Networking have no failing member; Console has 10, Engine 7 and Protocol.Abstractions 3, none of them
+  a member this task changed. CI's quality job, which merges every test project, decides it.
 
 ## Log
 

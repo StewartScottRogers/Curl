@@ -605,6 +605,7 @@ to` and `Failed to connect to <host>:<port>` lines, and a socket error is exit 5
 recvfrom() ...`, except a refusal (`ECONNREFUSED`, the ICMP port unreachable on Linux and macOS), exit 7 ending with `Failed to connect to <host>:<port> after N ms: Could not connect to server` (BL-6516). This project therefore references `Curl.Quic.UnitLibrary`, which lets
 `Curl.Networking.UnitTests` see its internals: `Fakes/QuicTestServer` and `QuicTestTlsServer` are
 copies of `Curl.Quic.UnitTests`' in-memory server, reached through `Fakes/QuicServerChannelOpener`.
+A completed handshake's result carries `MultiplexedConnectResult.PeerCertificates`, what the server sent (ADR-1682).
 `PoolingConnector.ConnectMultiplexedAsync` passes straight through to its inner connector.
 Per BL-2260 `DatagramConnectorUdpChannelOpener` is the `IUdpChannelOpener` over an `IDatagramConnector`,
 which `QuicDialer`'s public `(IUdpChannelOpener, TlsClientOptions, TimeProvider)` constructor takes: each
