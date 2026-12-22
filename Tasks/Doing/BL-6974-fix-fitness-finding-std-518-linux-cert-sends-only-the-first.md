@@ -48,13 +48,24 @@ The `touches` above are the review's likely source files, or the nearest match w
 
 ## Acceptance criteria
 
-- [ ] STD-518's acceptance check holds on the platforms it names.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] STD-518's acceptance check holds on the platforms it names.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 - [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+- 2026-12-21 (lane 2): cause confirmed. `ClientCertificateLoader` kept only the first certificate of the file. It also
+  failed under `-k`, where `SslStream` ran the handshake. Fix and decision: ADR-1676.
+- Checked on Linux with a self-contained (not AOT) `linux-x64` build in `mcr.microsoft.com/dotnet/sdk:10.0`, before and
+  after, beside curl 8.24.0 (`curlimages/curl`, `i81b4u/byo-curl`) against `openssl s_server -Verify 5
+  -verify_return_error -CAfile root.pem -trace` over TLS 1.3 and TLS 1.2: PEM, P12, encrypted key, EC, Ed25519,
+  `--proxy-cert` (PEM and P12), `-k` and `--proxy-insecure`. Before: exit 56 (TLS 1.3) or 35 (TLS 1.2), leaf only.
+  After: exit 0 and the same certificates in the same order as curl. IMAP `--ssl-reqd`, PEM and P12, both versions: 56
+  before, 0 after, against a C# STARTTLS mock.
+- Still different from curl, not part of STD-518: a file holding one certificate does not get its issuers added from
+  `--cacert`, and a PEM file whose second certificate does not parse fails with other OpenSSL error text (exit 58).
 
 ## Log
 

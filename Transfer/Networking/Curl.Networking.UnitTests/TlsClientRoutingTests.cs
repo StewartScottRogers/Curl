@@ -353,14 +353,15 @@ public sealed class TlsClientRoutingTests
     }
 
     // STD-471 (BL-6880): curl 8.24.0's OpenSSL build refuses an unverified server before it sends the client certificate,
-    // which SslStream on Linux sends first, so a verified OpenSSL-build connection with --cert runs on the hand-built client.
+    // which SslStream on Linux sends first, so an OpenSSL-build connection with --cert runs on the
+    // hand-built client; under -k too, because SslStream leaves out the intermediates of the --cert file (STD-518, BL-6974).
     [TestMethod]
-    [DataRow(false, "cli.pem", false, false, "the OpenSSL build refuses an unverified server before it sends the client certificate, which SslStream does not")]
-    [DataRow(false, null, true, false, "the OpenSSL build refuses an unverified server before it sends the client certificate, which SslStream does not")]
-    [DataRow(false, "cli.pem", false, true, null)]
+    [DataRow(false, "cli.pem", false, false, "the OpenSSL build verifies the server before it sends the client certificate, and sends the certificate's whole chain, which SslStream does not")]
+    [DataRow(false, null, true, false, "the OpenSSL build verifies the server before it sends the client certificate, and sends the certificate's whole chain, which SslStream does not")]
+    [DataRow(false, "cli.pem", false, true, "the OpenSSL build verifies the server before it sends the client certificate, and sends the certificate's whole chain, which SslStream does not")]
     [DataRow(false, null, false, false, null)]
     [DataRow(true, "cli.pem", false, false, null)]
-    public void ReasonInBuild_WithAClientCertificate_RunsAVerifiedOpenSslBuildConnectionByHand(bool matchesSchannelBuild, string? clientCertificate, bool hasBlob, bool insecure, string? expected)
+    public void ReasonInBuild_WithAClientCertificate_RunsAnOpenSslBuildConnectionByHand(bool matchesSchannelBuild, string? clientCertificate, bool hasBlob, bool insecure, string? expected)
     {
         var options = new TlsClientOptions(ClientCertificate: clientCertificate, ClientCertificateBlob: hasBlob ? new ReadOnlyMemory<byte>([1]) : (ReadOnlyMemory<byte>?)null, Insecure: insecure);
         Diagnostics.Arrange("Schannel build", matchesSchannelBuild);

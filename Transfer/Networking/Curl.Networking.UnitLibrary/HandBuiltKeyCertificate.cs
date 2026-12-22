@@ -10,9 +10,10 @@ namespace Curl.Networking;
 /// certificate itself has no private key, so only the hand-built client can present it.
 /// </summary>
 /// <param name="certificate">The certificate, copied; the caller still disposes it.</param>
+/// <param name="furtherCertificates">The DER certificates sent after it, in the order they are sent.</param>
 /// <param name="signingKey">The signing key for the certificate's public key.</param>
-internal sealed class HandBuiltKeyCertificate(X509Certificate2 certificate, TlsSigningKey signingKey)
-    : X509Certificate2(certificate)
+internal sealed class HandBuiltKeyCertificate(X509Certificate2 certificate, IReadOnlyList<byte[]> furtherCertificates, TlsSigningKey signingKey)
+    : ClientCertificateWithChain(certificate, furtherCertificates)
 {
     /// <summary>The signing key for the certificate's public key.</summary>
     public TlsSigningKey SigningKey { get; } = signingKey;
