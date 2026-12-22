@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Networking/Curl.Networking.UnitLibrary/HandBuiltTlsProvider.cs, Security/Tls/Curl.Tls.UnitLibrary/TlsClientCertificate.cs, Transfer/Networking/Curl.Networking.UnitLibrary/ClientCertificateLoader.cs]
 requirement: none
 created: 2026-12-21
-completed:
+completed: 2026-12-22
 ---
 # BL-6974 — Fix fitness finding STD-518: Linux: `--cert` sends only the first certificate; the intermediates in the PEM or PKCS#12 file are dropped
 
@@ -52,7 +52,7 @@ The `touches` above are the review's likely source files, or the nearest match w
 - [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
 - [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
 - [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
 
@@ -71,3 +71,4 @@ The `touches` above are the review's likely source files, or the nearest match w
 
 - 2026-12-21: Created.
 - 2026-12-21: Backlog -> Doing. Criteria at claim: 639fd8af be179a8f 06ae493a c271975f efc6e1b7.
+- 2026-12-22: Doing -> Done. The OpenSSL build sends every certificate of the --cert file (22a77fc4d4, ADR-1676). CI run 50991033337 (07c415bbbf) passed build, tests (Windows, Linux, macOS) and quality.

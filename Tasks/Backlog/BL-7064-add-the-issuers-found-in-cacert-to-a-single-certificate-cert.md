@@ -1,0 +1,34 @@
+---
+id: BL-7064
+title: Add the issuers found in --cacert to a single-certificate --cert chain on the OpenSSL build
+priority: Normal
+assignee: Claude
+pipeline: feature
+depends-on: []
+touches: [Transfer/Networking/Curl.Networking.UnitLibrary/ClientCertificateLoader.cs]
+requirement: none
+created: 2026-12-22
+completed:
+---
+# BL-7064 — Add the issuers found in --cacert to a single-certificate --cert chain on the OpenSSL build
+
+## Goal
+
+With a `--cert` file holding one certificate, the OpenSSL build also sends the issuers it finds in `--cacert`, as curl 8.24.0 does.
+
+## Context
+
+Found while fixing BL-6974 (ADR-1676). Measured on Linux with curl 8.24.0: when `--cacert` holds the intermediate, curl completes the client chain and exits 0; Curl sends the leaf alone and exits 56 (TLS 1.3) or 35 (TLS 1.2). Also measured there: a PEM whose second certificate is malformed gives a different exit 58 text; match it in the same change.
+
+## Acceptance criteria
+
+- [ ] A client certificate issued by an intermediate that is only in `--cacert` is sent with that intermediate, pinned by a unit test in `Curl.Networking.UnitTests`.
+- [ ] A `--cert` PEM with a malformed second certificate prints curl 8.24.0's exit 58 text.
+- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+
+## Notes
+
+## Log
+
+- 2026-12-22: Created.

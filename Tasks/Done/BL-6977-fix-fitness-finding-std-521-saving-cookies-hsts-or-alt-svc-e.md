@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Core/Curl.Core.UnitLibrary/FileSystem/PhysicalFileSystem.cs]
 requirement: none
 created: 2026-12-21
-completed:
+completed: 2026-12-22
 ---
 # BL-6977 — Fix fitness finding STD-521: Saving cookies, HSTS or alt-svc empties the existing file when it cannot be replaced
 
@@ -48,7 +48,7 @@ The `touches` above are the review's likely source files, or the nearest match w
 - [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
 - [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
 - [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
 
@@ -62,3 +62,4 @@ The `touches` above are the review's likely source files, or the nearest match w
 
 - 2026-12-21: Created.
 - 2026-12-21: Backlog -> Doing. Criteria at claim: f4c7124a be179a8f 06ae493a c271975f efc6e1b7.
+- 2026-12-22: Doing -> Done. A cookie, HSTS or alt-svc file keeps its content when it cannot be replaced (85af385164, ADR-1678). CI run 50991033337 (07c415bbbf) passed build, tests (Windows, Linux, macOS) and quality.

@@ -8,7 +8,7 @@ depends-on: []
 touches: [Original/Protocols/Ftp/Curl.Original.Protocol.Ftp.UnitLibrary/FtpSession.cs]
 requirement: none
 created: 2026-12-21
-completed:
+completed: 2026-12-22
 ---
 # BL-6980 — Fix fitness finding STD-524: FTP download writes an empty file with exit 0 when `SIZE` answers `213 0` but the file has data (8.23.0 and 8.24.0 agree)
 
@@ -72,7 +72,7 @@ The `touches` above are the review's likely source files, or the nearest match w
 - [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
 - [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
 - [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
 
@@ -87,3 +87,4 @@ reply now announces `(0 bytes)` on the 150, where 8.23.0 takes nothing, so its a
 
 - 2026-12-21: Created.
 - 2026-12-21: Backlog -> Doing. Criteria at claim: 90bd0f08 be179a8f 06ae493a c271975f efc6e1b7.
+- 2026-12-22: Doing -> Done. An FTP download whose SIZE is 0 now takes the data (95d66e516a). CI run 50987040405 (95d66e516a) passed build, tests (Windows, Linux, macOS) and quality.
