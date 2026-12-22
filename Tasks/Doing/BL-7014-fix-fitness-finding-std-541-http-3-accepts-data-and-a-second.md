@@ -39,13 +39,15 @@ The `touches` above are the review's likely source files, or the nearest match w
 
 ## Acceptance criteria
 
-- [ ] STD-541's acceptance check holds on the platforms it names.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] STD-541's acceptance check holds on the platforms it names.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 - [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+- 2026-12-22: Fixed in `fix(http3): BL-7014`. Cause: `Http3StreamConnection` took `DATA` and more `HEADERS` after the trailers, and had no 204 `content-length` rule. All three cases now exit 56 with `ngtcp2_conn_writev_stream returned error: ERR_CALLBACK_FAILURE`, and a 204's `content-length: 0` is left out of the head. Measured with curl 8.24.0 (win64 mingw) and the built `curl.exe` using the new `Record-CurlExchange.ps1 -Http3Frames`; Linux is covered by the platform-neutral unit tests, not run there. Follow-ups: BL-7111 (204 over HTTP/2), BL-7110 (trailers of a failed response). No ADR: matches curl.
 
 ## Log
 
