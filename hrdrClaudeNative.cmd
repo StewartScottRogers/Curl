@@ -414,10 +414,17 @@ REM  the shell exactly as a human would, and herdr's integration hook then detec
 REM  it and tracks the pane. These are the flags the old RunClaude.cmd used, now
 REM  inlined so no companion file is needed.
 REM
+REM  Claude may also work in the folders beside the checkout that share its name and a
+REM  dot (Curl.lanes, Curl.audit, ... beside Curl): each one that exists now is passed
+REM  with --add-dir. The pattern also matches the checkout itself, which is left out.
+set "SIBLING_DIRS="
+for /d %%D in ("%REPO_DIR%.*") do if /i not "%%~fD"=="%REPO_DIR%" set "SIBLING_DIRS=!SIBLING_DIRS! \"%%~fD\""
+if defined SIBLING_DIRS set "SIBLING_DIRS= --add-dir!SIBLING_DIRS!"
+REM
 REM  wait-output first blocks until the pane's shell prints a prompt (a ">"), so we
 REM  do not fire keystrokes into a shell that has not finished starting.
 "%HERDR%" pane wait-output "%PANE_ID%" --match ">" --timeout 15000 >nul 2>nul
-"%HERDR%" pane send-text "%PANE_ID%" "claude --model %CLAUDE_MODEL% --dangerously-skip-permissions --verbose"
+"%HERDR%" pane send-text "%PANE_ID%" "claude --model %CLAUDE_MODEL%%SIBLING_DIRS% --dangerously-skip-permissions --verbose"
 "%HERDR%" pane send-keys "%PANE_ID%" Enter
 if errorlevel 1 (
     set "ERRMSG=herdr could not launch Claude in the pane."
