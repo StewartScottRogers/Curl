@@ -113,7 +113,8 @@ public sealed partial class HttpProtocolHandler
         IHttpStreamConnection? requestStream,
         HttpResponseBodyReader body,
         HttpRequestBodyWriter upload,
-        HttpNegotiateConnectionState? negotiateState)
+        HttpNegotiateConnectionState? negotiateState,
+        HttpNegotiateConnectionState? proxyNegotiateState)
     {
         ITransferContext context = plan.Context;
         HttpRequestOptions options = plan.Options;
@@ -132,6 +133,7 @@ public sealed partial class HttpProtocolHandler
                 ReportAuthProblemLines(plan, statusLine, header, originProblems, proxyProblems);
                 ReportNtlmAuthRestart(plan, statusLine, header);
                 ReadNegotiateHeader(plan, negotiateState, statusLine, header);
+                ReadProxyNegotiateHeader(plan, proxyNegotiateState, statusLine, header);
                 cookiesStored = StoreCookie(context, options, header, cookiesStored);
                 StoreAltSvc(context, options.AltSvcStore, statusLine.Version, header);
                 StoreHsts(context, options.HstsStore, header);
@@ -146,7 +148,8 @@ public sealed partial class HttpProtocolHandler
             IsSwitchedToHttp2 = () => IsSwitchedToHttp2(connection),
             HttpVersionSeenBefore = () => Http1VersionSeen.Of(connection) is not null,
             AsksH2cUpgrade = connection is HttpH2cUpgradeConnection,
-            DefersFrom = (statusLine, header) => plan.Framing.Body is not StreamBody && IsAuthChallenge(plan, statusLine, header),
+            DefersFrom = (statusLine, header) => plan.Framing.Body is not StreamBody
+                && (IsAuthChallenge(plan, statusLine, header) || IsProxyNegotiateRefusal(proxyNegotiateState, statusLine, header)),
         };
     }
 

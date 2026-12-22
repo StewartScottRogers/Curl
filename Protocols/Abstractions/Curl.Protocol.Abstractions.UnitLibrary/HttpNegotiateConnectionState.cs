@@ -66,6 +66,34 @@ public sealed class HttpNegotiateConnectionState
     }
 
     /// <summary>
+    /// Gets the token of the Negotiate challenge in a <c>WWW-Authenticate</c> or
+    /// <c>Proxy-Authenticate</c> value, read as curl 8.24.0's <c>Curl_http_input_auth</c> reads it: the
+    /// value is split at every comma, quoted or not, and the first element whose scheme is
+    /// <c>Negotiate</c>, in any case, followed by no letter or digit, is the challenge.
+    /// </summary>
+    /// <param name="headerValue">The header value, without the header's name.</param>
+    /// <returns>
+    /// The text after <c>Negotiate</c> in that element, trimmed; empty for a bare <c>Negotiate</c>;
+    /// <see langword="null" /> when the value offers no Negotiate.
+    /// </returns>
+    public static string? NegotiateTokenIn(string headerValue)
+    {
+        ArgumentNullException.ThrowIfNull(headerValue);
+        const string Scheme = "Negotiate";
+        foreach (string element in headerValue.Split(','))
+        {
+            string challenge = element.Trim();
+            if (challenge.StartsWith(Scheme, StringComparison.OrdinalIgnoreCase)
+                && (challenge.Length == Scheme.Length || !char.IsAsciiLetterOrDigit(challenge[Scheme.Length])))
+            {
+                return challenge[Scheme.Length..].Trim();
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>
     /// Starts the connection over at <see cref="HttpNegotiateStage.None" /> with every flag
     /// cleared, as curl's <c>http_auth_nego_reset</c> does with the context it cleans up.
     /// <see cref="ClosesConnection" /> stays as it is.

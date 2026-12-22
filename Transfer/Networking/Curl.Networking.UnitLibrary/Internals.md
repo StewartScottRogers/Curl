@@ -297,10 +297,10 @@ comes from `HttpProxyTunnelOptions.ProxyAuthenticator` (`PreemptiveBasicProxyAut
 when none is given) for `ProxyAuthSchemes`: asked first with no challenge, and after a `407` to a
 CONNECT that sent none with its `Proxy-Authenticate` values, the answer sent on the same
 connection after the `Content-Length` body unless the reply closes it or is chunked, else on a
-newly dialled one. A `407` to a CONNECT that sent a credential goes on through `ContinueAuthorizationAsync`, which only NTLM (Type 3 for the Type 2) and Negotiate (the next token) answer (ADR-0270, BL-604); otherwise it is exit 7, or the authenticator's exit code (94) when it fails. Per BL-863 each
+newly dialled one. A `407` to a CONNECT that sent a credential goes on through `ContinueAuthorizationAsync`, which only NTLM (Type 3 for the Type 2) and Negotiate (the next token) answer (ADR-0270, BL-604); otherwise it is exit 7, or the authenticator's exit code (94) when it fails. A `407` offering Negotiate to a CONNECT that sent a Negotiate token is stepped while its head is read (`StepProxyNegotiateAsync`): a bare challenge or a token the context cannot take writes `Negotiate failed after a token was sent, closing connection` after the `Proxy-Authenticate` line, after the context's own line, reads none of the body and fails as an authentication problem (ADR-1707, BL-6998). Per BL-863 each
 CONNECT reports curl 8.21.0's `-v` lines on the target's `Events` through `ConnectTunnelVerboseLines`:
-`Proxy auth using <scheme> with user '<user>'` when a scheme is picked (Digest before the first
-`--proxy-digest` CONNECT too), `Establishing HTTP proxy tunnel to <host>:<port>`, the request head
+`Proxy auth using <scheme> with user '<user>'` when a scheme is picked (Digest or Negotiate before the first
+`--proxy-digest` or `--proxy-negotiate` CONNECT too), `Establishing HTTP proxy tunnel to <host>:<port>`, the request head
 (`ReportRequestHeader`), each reply line (`ReportResponseHeader`) with `<scheme> authentication
 problem, ignoring.` after a `407`'s `Proxy-Authenticate` line refusing a sent Basic or Digest value,
 and `Connect me again please` before a redial. Per ADR-0342 (BL-964) a `2xx` reply is followed by

@@ -1,0 +1,31 @@
+---
+id: BL-7104
+title: Keep the forward proxy's Negotiate state across a connection's requests, as curl does
+priority: Low
+assignee: Claude
+pipeline: feature
+depends-on: []
+touches: [Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary/HttpProtocolHandler.NegotiateProxy.cs, Protocols/Abstractions/Curl.Protocol.Abstractions.UnitLibrary/IConnection.cs, Transfer/Networking/Curl.Networking.UnitLibrary/PoolEntry.cs, Transfer/Networking/Curl.Networking.UnitLibrary/PooledConnection.cs]
+requirement: none
+created: 2026-12-22
+completed:
+---
+# BL-7104 — Keep the forward proxy's Negotiate state across a connection's requests, as curl does
+
+## Goal
+
+A second request on one connection to a forward proxy with --proxy-negotiate behaves as curl 8.24.0 does.
+
+## Context
+
+curl keeps `proxy_negotiate_state` on the connection (`lib/http_negotiate.c`, `Curl_output_negotiate`), so after a successful request a second one writes `Curl_output_negotiate, no persistent authentication: cleanup existing context` or sends no header. The port keeps no proxy state across requests (ADR-1707). Read from source only, not measured.
+
+## Acceptance criteria
+
+- [ ] Measured curl 8.24.0 `-v` output for two URLs through an accepting Negotiate proxy is pinned by a unit test.
+
+## Notes
+
+## Log
+
+- 2026-12-22: Created.

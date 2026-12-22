@@ -111,11 +111,14 @@ internal static class ConnectTunnelVerboseLines
     /// <see langword="true" /> when the reply marks the Digest nonce stale, which curl answers
     /// again without a problem line (BL-864 Notes).
     /// </param>
-    internal static void ReportReplyHead(ITransferEvents events, ReadOnlySpan<byte> head, int statusCode, string? authorization, bool digestNonceIsStale = false) =>
-        ReportReplyHead(events, head, statusCode, authorization, digestNonceIsStale, forConnectUdp: false);
+    /// <param name="afterNegotiateChallenge">
+    /// Runs once, after the first <c>Proxy-Authenticate</c> line offering Negotiate, to write what Negotiate said of it.
+    /// </param>
+    internal static void ReportReplyHead(ITransferEvents events, ReadOnlySpan<byte> head, int statusCode, string? authorization, bool digestNonceIsStale = false, Action? afterNegotiateChallenge = null) =>
+        ReportReplyHead(events, head, statusCode, authorization, digestNonceIsStale, forConnectUdp: false, afterNegotiateChallenge);
 
     /// <summary>
-    /// Reports the reply head as <see cref="ReportReplyHead(ITransferEvents, ReadOnlySpan{byte}, int, string?, bool)" />
+    /// Reports the reply head as <see cref="ReportReplyHead(ITransferEvents, ReadOnlySpan{byte}, int, string?, bool, Action?)" />
     /// does, and after each <c>Content-Length</c> or <c>Transfer-Encoding</c> line of a reply whose
     /// status ignores them (<see cref="HttpProxyTunnel.IgnoresBodyFields" />) curl 8.21.0's
     /// <c>Ignoring &lt;field&gt; in CONNECT &lt;code&gt; response</c>, <c>CONNECT-UDP</c> when
@@ -127,7 +130,8 @@ internal static class ConnectTunnelVerboseLines
     /// <param name="authorization">The <c>Proxy-Authorization</c> value the request sent, or <see langword="null" />.</param>
     /// <param name="digestNonceIsStale"><see langword="true" /> when the reply marks the Digest nonce stale.</param>
     /// <param name="forConnectUdp"><see langword="true" /> for a reply to CONNECT-UDP.</param>
-    internal static void ReportReplyHead(ITransferEvents events, ReadOnlySpan<byte> head, int statusCode, string? authorization, bool digestNonceIsStale, bool forConnectUdp)
+    /// <param name="afterNegotiateChallenge">Runs once, after the first <c>Proxy-Authenticate</c> line offering Negotiate.</param>
+    internal static void ReportReplyHead(ITransferEvents events, ReadOnlySpan<byte> head, int statusCode, string? authorization, bool digestNonceIsStale, bool forConnectUdp, Action? afterNegotiateChallenge = null)
     {
         var refusedScheme = statusCode == 407 ? RefusedScheme(authorization, digestNonceIsStale) : null;
         var ignoredFieldLine = HttpProxyTunnel.IgnoresBodyFields(statusCode, forConnectUdp)
@@ -136,7 +140,9 @@ internal static class ConnectTunnelVerboseLines
         while (!head.IsEmpty)
         {
             var (unfolded, end) = UnfoldFirstLine(head);
-            ReportReplyLine(events, System.Runtime.InteropServices.CollectionsMarshal.AsSpan(unfolded), refusedScheme, ignoredFieldLine);
+            var line = System.Runtime.InteropServices.CollectionsMarshal.AsSpan(unfolded);
+            ReportReplyLine(events, line, refusedScheme, ignoredFieldLine);
+            afterNegotiateChallenge = RunAfterNegotiateChallenge(line, afterNegotiateChallenge);
             head = head[end..];
         }
     }
@@ -243,6 +249,22 @@ internal static class ConnectTunnelVerboseLines
         }
     }
 
+    // Runs report after a Proxy-Authenticate line offering Negotiate, once, and gives what is left to run.
+    private static Action? RunAfterNegotiateChallenge(ReadOnlySpan<byte> line, Action? report)
+    {
+        const string FieldName = "Proxy-Authenticate:";
+        var text = Encoding.Latin1.GetString(line);
+        if (report is null
+            || !text.StartsWith(FieldName, StringComparison.OrdinalIgnoreCase)
+            || HttpNegotiateConnectionState.NegotiateTokenIn(text[FieldName.Length..]) is null)
+        {
+            return report;
+        }
+
+        report();
+        return null;
+    }
+
     // The Ignoring line after a Content-Length or Transfer-Encoding line, the name compared
     // without regard to case as curl's checkprefix does; nothing after any other line.
     private static void ReportIgnoredField(ITransferEvents events, ReadOnlySpan<byte> line, string ignoredFieldLine)
@@ -259,7 +281,7 @@ internal static class ConnectTunnelVerboseLines
 
     /// <summary>
     /// Whether a reply draws the <c>&lt;scheme&gt; authentication problem, ignoring.</c> line
-    /// <see cref="ReportReplyHead(ITransferEvents, ReadOnlySpan{byte}, int, string?, bool)" />
+    /// <see cref="ReportReplyHead(ITransferEvents, ReadOnlySpan{byte}, int, string?, bool, Action?)" />
     /// writes: a <c>407</c> to a CONNECT that sent <paramref name="authorization" /> with a
     /// scheme curl gives up on, whose <c>Proxy-Authenticate</c> offers that scheme (curl's
     /// <c>authproblem</c>, STD-227).
@@ -291,19 +313,25 @@ internal static class ConnectTunnelVerboseLines
     }
 
     /// <summary>
-    /// The scheme curl names before a CONNECT: Digest for a first CONNECT with Digest the one
-    /// scheme allowed and a user, which sends no value yet; else the scheme the value starts with
-    /// when it is Basic, Digest or NTLM; else none.
+    /// The scheme curl names before a CONNECT: Digest or Negotiate for a first CONNECT with it the one
+    /// scheme allowed and a user, which sends no value yet (or whose context made no token); else the scheme the value starts with
+    /// when it is Basic, Digest, NTLM or Negotiate; else none.
     /// </summary>
     private static string? PickedScheme(HttpAuthRequest request, string? authorization, bool answersChallenge) =>
         authorization is null
-            ? PicksDigestBeforeAnyValue(request, answersChallenge) ? "Digest" : null
+            ? NamedBeforeAnyValue(request, answersChallenge)
             : NamedScheme(SchemeOf(authorization));
+
+    // curl names Digest or Negotiate before a first CONNECT with no value, when it is the one scheme allowed and -U is given.
+    private static string? NamedBeforeAnyValue(HttpAuthRequest request, bool answersChallenge) =>
+        PicksDigestBeforeAnyValue(request, answersChallenge)
+            ? "Digest"
+            : !answersChallenge && request.AllowedSchemes == HttpAuthSchemes.Negotiate && request.Credential is not null ? "Negotiate" : null;
 
     private static bool PicksDigestBeforeAnyValue(HttpAuthRequest request, bool answersChallenge) =>
         !answersChallenge && request.AllowedSchemes == HttpAuthSchemes.Digest && request.Credential is not null;
 
-    private static string? NamedScheme(string scheme) => scheme is "Basic" or "Digest" or "NTLM" ? scheme : null;
+    private static string? NamedScheme(string scheme) => scheme is "Basic" or "Digest" or "NTLM" or "Negotiate" ? scheme : null;
 
     /// <summary>
     /// The scheme a sent value starts with when a <c>407</c> to it is given up on: Basic, or

@@ -319,7 +319,7 @@ public sealed partial class TcpConnector
         (string? Sent, bool AnswersChallenge, HttpAuthSchemes TriedSchemes) authorization,
         CancellationToken cancellationToken) =>
         exchange.Exception is null
-            ? AnswerProxyChallengeAsync(connection, exchange.Reply, request, authorization.Sent, authorization.AnswersChallenge, authorization.TriedSchemes, cancellationToken)
+            ? AnswerProxyChallengeAsync(connection, exchange.Reply, request, authorization.Sent, authorization.AnswersChallenge, authorization.TriedSchemes, negotiate: null, cancellationToken)
             : ValueTask.FromResult<(string?, bool, ConnectResult?)>((null, false, null));
 
     /// <summary>
