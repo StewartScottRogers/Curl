@@ -1,5 +1,5 @@
 ---
-id: BL-7093
+id: BL-7094
 title: Send --dns-over-tls lookups through the proxy given with -x, or say in the help that they connect directly
 priority: High
 assignee: Claude
@@ -10,7 +10,7 @@ requirement: none
 created: 2026-12-22
 completed:
 ---
-# BL-7093 — Send --dns-over-tls lookups through the proxy given with -x, or say in the help that they connect directly
+# BL-7094 — Send --dns-over-tls lookups through the proxy given with -x, or say in the help that they connect directly
 
 ## Goal
 
