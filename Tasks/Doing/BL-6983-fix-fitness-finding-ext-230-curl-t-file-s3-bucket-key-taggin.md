@@ -38,13 +38,17 @@ The `touches` above are the review's likely source files, or the nearest match w
 
 ## Acceptance criteria
 
-- [ ] EXT-230's acceptance check holds on the platforms it names.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] EXT-230's acceptance check holds on the platforms it names.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 - [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+- 2026-12-22: `S3Operations.UploadAsync` had no query parameter. A query upload is now one signed PUT with `Content-MD5`; 8 MiB or more with a query exits 4 before connecting (ADR-1687).
+- Checked from the Windows build against versitygw v1.11.0 and pgsty/minio 2026-08-04 with made-up keys: after `-T tags.xml "s3://bkt/k?tagging"` the object is unchanged and `?tagging` returns the tag; `?retention` and `?legal-hold` succeed (MinIO refused both without `Content-MD5`). The Linux binary was not run; the change has no platform branch.
+- `FitnessExt230Tests` (7 results). S3 UnitTests 234, Conformance.Extended 1740 (1 skipped), Extension.Composition 90; `Measure-CodeQuality.ps1 -Library` S3: 100/100, 0 failing.
 
 ## Log
 
