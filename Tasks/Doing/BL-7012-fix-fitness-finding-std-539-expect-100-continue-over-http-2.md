@@ -39,13 +39,15 @@ The `touches` above are the review's likely source files, or the nearest match w
 
 ## Acceptance criteria
 
-- [ ] STD-539's acceptance check holds on the platforms it names.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] STD-539's acceptance check holds on the platforms it names.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 - [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+- 2026-12-22: Fixed in `fix(http): BL-7012`. Cause: the 417 resend asked HTTP/1.x persistence rules whether the connection stays open, so an HTTP/2 417 with no Content-Length counted as closing it. Over HTTP/2 and HTTP/3 it now always stays open, for the resend and for `Ignoring the response-body`. Measured with curl 8.24.0 and the built `curl.exe` against `-Http2Origin`: the same RST_STREAM and HEADERS/DATA frames, `num_redirects` 1. Linux is covered by the platform-neutral unit test, not run there. No ADR: matches curl.
 
 ## Log
 
