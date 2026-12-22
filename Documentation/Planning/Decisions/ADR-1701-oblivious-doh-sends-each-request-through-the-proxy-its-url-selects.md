@@ -31,4 +31,4 @@ target, which RFC 9230 keeps from learning the client's address, saw a direct `G
 - A proxy credential is sent as `Basic` only. `--proxy-digest`, `--proxy-ntlm`, `--proxy-anyauth`, `--proxy-header` and the
   `--socks5-gssapi` settings do not reach these requests; a proxy that insists on one refuses, and the lookup fails.
 - An HTTPS proxy whose certificate is refused is reported as the ODoH proxy's or target's certificate, whichever was asked for.
-- `--dns-over-tls` has its own connector and still ignores the proxy options.
+- `--dns-over-tls` and `--dns-over-quic` follow the same rule since ADR-1716.

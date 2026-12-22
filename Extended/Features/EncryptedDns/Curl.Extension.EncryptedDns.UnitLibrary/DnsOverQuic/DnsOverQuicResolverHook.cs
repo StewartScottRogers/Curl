@@ -11,6 +11,7 @@ namespace Curl.Extension.EncryptedDns.DnsOverQuic;
 /// that opens a UDP channel to the server, resolving the server's own name with curl's resolver, and checks its
 /// certificate against the system's trust store through <see cref="SslStreamTlsProvider" />,
 /// then with the option group's certificate checks (<c>--mldsa-verify</c>, <c>--require-sct</c>, <c>--dane</c>, ADR-1695).
+/// The datagrams go through the proxy the host's selector chooses for the server, and never directly when that proxy fails (ADR-1716).
 /// </summary>
 /// <param name="server">The server the option named.</param>
 internal sealed class DnsOverQuicResolverHook(DnsOverQuicServer server) : IResolverHook
@@ -21,6 +22,12 @@ internal sealed class DnsOverQuicResolverHook(DnsOverQuicServer server) : IResol
     /// <summary>Gets the server the option named.</summary>
     public DnsOverQuicServer Server => server;
 
+    /// <summary>Gets the settings a proxy is reached with.</summary>
+    public EncryptedDnsProxyAccess ProxyAccess { get; init; } = EncryptedDnsProxyAccess.Default;
+
+    /// <summary>Gets what opens the TCP connections to a proxy: the network, unless a test gives another.</summary>
+    internal ITcpDialer Dialer { get; init; } = new TcpDialer();
+
     /// <inheritdoc />
     public IDnsResolver ResolverOver(IDnsResolver curlResolver) =>
         ResolverOver(curlResolver, ResolverHookServices.None);
@@ -29,7 +36,12 @@ internal sealed class DnsOverQuicResolverHook(DnsOverQuicServer server) : IResol
     public IDnsResolver ResolverOver(IDnsResolver curlResolver, ResolverHookServices services)
     {
         ArgumentNullException.ThrowIfNull(curlResolver);
-        return new DnsOverQuicResolver(new UdpDatagramConnector(curlResolver, TimeProvider.System), ServerJudgeUnder(services.CertificateChecks), server, TimeProvider.System);
+        ProxySelectingDatagramConnector connector = new(
+            new UdpDatagramConnector(curlResolver, TimeProvider.System),
+            ProxyAccess.ConnectorOver(curlResolver, Dialer, new SslStreamTlsProvider(new TlsClientOptions(), TimeProvider.System)),
+            services.SelectProxy,
+            isBehindPreProxy: ProxyAccess.PreProxy is not null);
+        return new DnsOverQuicResolver(connector, ServerJudgeUnder(services.CertificateChecks), server, TimeProvider.System);
     }
 
     /// <summary>Gives the TLS provider that judges the server's chain: curl's defaults, then <paramref name="certificateChecks" />.</summary>

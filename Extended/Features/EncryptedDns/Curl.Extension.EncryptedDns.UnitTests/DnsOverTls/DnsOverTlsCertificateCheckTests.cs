@@ -1,10 +1,7 @@
 using System.Collections.Concurrent;
 using System.Net;
-using System.Net.Security;
-using System.Security.Authentication;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
-using Curl.Conformance;
 using Curl.Extension.Abstractions;
 using Curl.Extension.Abstractions.Certificates;
 using Curl.Extension.Abstractions.Connection;
@@ -38,7 +35,7 @@ public sealed class DnsOverTlsCertificateCheckTests
     [Timeout(30_000, CooperativeCancellation = true)]
     public async Task ResolveAsync_ACheckRefusesTheServer_SendsNoQueryAndFindsNothing()
     {
-        DotServerDialer dialer = new();
+        DotServerDialer dialer = new(s_certificate);
         RecordingCheck check = new("no TLSA record matches");
 
         IReadOnlyList<IPAddress> addresses = await ResolverUnder(check, dialer).ResolveAsync("api.example.test", CancellationToken.None);
@@ -53,7 +50,7 @@ public sealed class DnsOverTlsCertificateCheckTests
     public async Task ResolveAsync_TwoLookupsTheCheckLetsStand_ResolveAndShowItTheChainEachTime()
     {
         RecordingCheck check = new(null);
-        IDnsResolver resolver = ResolverUnder(check, new DotServerDialer());
+        IDnsResolver resolver = ResolverUnder(check, new DotServerDialer(s_certificate));
 
         IReadOnlyList<IPAddress> first = await resolver.ResolveAsync("api.example.test", CancellationToken.None);
         IReadOnlyList<IPAddress> second = await resolver.ResolveAsync("www.example.test", CancellationToken.None);
@@ -68,8 +65,8 @@ public sealed class DnsOverTlsCertificateCheckTests
     public async Task ConnectAsync_ACheckRefusesTheServerATransferLooksItsHostUpOn_NamesTheOption()
     {
         CertificateCheckHooks checks = Checks(new RecordingCheck("no TLSA record matches"));
-        IDnsResolver resolver = Hook(new DotServerDialer()).ResolverOver(new FixedDnsResolver(IPAddress.Loopback), new ResolverHookServices(checks, EndpointProxySelection.Always(null)));
-        IConnector transfers = checks.ConnectorOver(new TcpConnector(resolver, new DotServerDialer(), new SslStreamTlsProvider(new TlsClientOptions(), TimeProvider.System), TimeProvider.System));
+        IDnsResolver resolver = Hook(new DotServerDialer(s_certificate)).ResolverOver(new FixedDnsResolver(IPAddress.Loopback), new ResolverHookServices(checks, EndpointProxySelection.Always(null)));
+        IConnector transfers = checks.ConnectorOver(new TcpConnector(resolver, new DotServerDialer(s_certificate), new SslStreamTlsProvider(new TlsClientOptions(), TimeProvider.System), TimeProvider.System));
 
         ConnectResult result = await transfers.ConnectAsync(new ConnectTarget("api.example.test", 80, UseTls: false), CancellationToken.None);
 
@@ -97,50 +94,6 @@ public sealed class DnsOverTlsCertificateCheckTests
         {
             Given.Enqueue((host, port, peerCertificates.Count));
             return ValueTask.FromResult(refusal);
-        }
-    }
-
-    /// <summary>Dials an in-memory DNS-over-TLS server that answers each connection's queries and counts the bytes it was sent.</summary>
-    private sealed class DotServerDialer : ITcpDialer
-    {
-        public List<Task<int>> Served { get; } = [];
-
-        public ValueTask<DialedTcpConnection> DialAsync(IPEndPoint endPoint, CancellationToken cancellationToken)
-        {
-            (InMemoryDuplexStream client, InMemoryDuplexStream server) = InMemoryDuplexStream.CreatePair();
-            Served.Add(Task.Run(() => AnswerAsync(server), CancellationToken.None));
-            IPEndPoint local = new(IPAddress.Loopback, 50000);
-            return ValueTask.FromResult(new DialedTcpConnection(new StreamConnection(client, endPoint, local), local));
-        }
-
-        public ValueTask<DialedTcpConnection> DialFromAsync(IPEndPoint endPoint, IPEndPoint localEndPoint, int localPortCount, CancellationToken cancellationToken) =>
-            DialAsync(endPoint, cancellationToken);
-
-        public ValueTask<IConnection> DialUnixSocketAsync(UnixSocketAddress address, CancellationToken cancellationToken) =>
-            throw new AssertFailedException("No Unix socket is dialled.");
-
-        // Waits for a query, then answers AAAA with no address and A with 192.0.2.1.
-        private static async Task<int> AnswerAsync(InMemoryDuplexStream transport)
-        {
-            await using SslStream tls = new(transport);
-            try
-            {
-                await tls.AuthenticateAsServerAsync(new SslServerAuthenticationOptions { ServerCertificate = s_certificate });
-                int received = await tls.ReadAsync(new byte[1024]);
-                if (received > 0)
-                {
-                    byte[] aaaa = [0x00, 0x02, 0x81, 0x80, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00];
-                    byte[] a = [0x00, 0x01, 0x81, 0x80, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x00,
-                        0x00, 0x00, 0x01, 0x00, 0x01, 0x00, 0x00, 0x00, 0x3C, 0x00, 0x04, 192, 0, 2, 1];
-                    await tls.WriteAsync((byte[])[0, (byte)aaaa.Length, .. aaaa, 0, (byte)a.Length, .. a]);
-                }
-
-                return received;
-            }
-            catch (Exception failure) when (failure is AuthenticationException or IOException)
-            {
-                return 0;
-            }
         }
     }
 }
