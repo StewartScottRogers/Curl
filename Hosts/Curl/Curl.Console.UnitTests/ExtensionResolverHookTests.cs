@@ -2,9 +2,11 @@ using System.Net;
 using System.Net.Sockets;
 using System.Text;
 using Curl.Cli;
+using Curl.Core;
 using Curl.Engine;
 using Curl.Extension.Abstractions;
 using Curl.Extension.Abstractions.Certificates;
+using Curl.Extension.Abstractions.Connection;
 using Curl.Extension.Abstractions.Resolution;
 using Curl.Extension.EncryptedDns;
 using Curl.Extension.MlDsaCertificates;
@@ -26,6 +28,8 @@ public sealed class ExtensionResolverHookTests
     private static readonly ExtensionOption DoqOption = new("test-doq", ExtensionOptionArgument.None, "Test DNS-over-QUIC");
     private static readonly IPAddress CurlAddress = IPAddress.Parse("10.0.0.9");
     private static readonly IPAddress HookAddress = IPAddress.Parse("10.0.0.7");
+
+    private static readonly ProxySelector NoProxyVariables = new(_ => null);
 
     private readonly MemoryStream standardOutput = new();
     private readonly MemoryStream standardError = new();
@@ -100,11 +104,36 @@ public sealed class ExtensionResolverHookTests
         Assert.AreEqual("mldsa-verify", hook.GivenChecks!.Hooks.Single().Option.Name);
     }
 
+    // EXT-237 (ADR-1701): a resolver's own requests are lent -x, --noproxy and the proxy variables, each by its own URL.
+    [TestMethod]
+    [DataRow(new[] { "-x", "socks5://127.0.0.1:27021" }, "http://target.example/", 27021, DisplayName = "-x")]
+    [DataRow(new[] { "-x", "socks5://127.0.0.1:27021", "--noproxy", "target.example" }, "http://target.example/", null, DisplayName = "--noproxy")]
+    [DataRow(new string[0], "http://target.example/", 27022, DisplayName = "http_proxy for an http URL")]
+    [DataRow(new string[0], "https://target.example/", 27023, DisplayName = "https_proxy for an https URL")]
+    public async Task RunAsync_ProxySelected_LendsTheResolverHookTheProxyOfEachUrl(string[] proxyArguments, string url, int? expectedPort)
+    {
+        CheckTakingResolverHook hook = new(hookResolver);
+
+        _ = await CurlComposition.CreateRunner(
+                standardOutput,
+                standardError,
+                new MemoryStream(),
+                dialer,
+                curlResolver,
+                new NoDatagramConnector(),
+                readEnvironmentVariable: name => name switch { "http_proxy" => "http://127.0.0.1:27022", "https_proxy" => "http://127.0.0.1:27023", _ => null },
+                extensionResolverHookActivators: [_ => hook])
+            .RunAsync(["-s", .. proxyArguments, "http://site.example:47114/"]);
+
+        Assert.IsTrue(hook.GivenSelector!(new Uri(url), out ProxyEndpoint? proxy, out _));
+        Assert.AreEqual(expectedPort, proxy?.Port);
+    }
+
     [TestMethod]
     public void ExtensionResolverHooksOf_ActivatorThrowsPlainArgumentException_IsReportedAsAnOptionError()
     {
         ExtensionOptionConflictException failure = Assert.ThrowsExactly<ExtensionOptionConflictException>(() => CurlComposition.ExtensionResolverHooksOf(
-            new CommandLineOptions(), [_ => throw new ArgumentException("--odoh-config needs a value", "values")]));
+            new CommandLineOptions(), [_ => throw new ArgumentException("--odoh-config needs a value", "values")], NoProxyVariables));
 
         Assert.AreEqual("--odoh-config needs a value", failure.Message);
     }
@@ -112,19 +141,19 @@ public sealed class ExtensionResolverHookTests
     [TestMethod]
     public void ExtensionResolverHooksOf_NoExtensionOptionGiven_PassesNoResolverToTheEngine()
     {
-        ResolverHooks hooks = CurlComposition.ExtensionResolverHooksOf(new CommandLineOptions(), [ActivatedByDot, ActivatedByDoq]);
+        ResolverHooks hooks = CurlComposition.ExtensionResolverHooksOf(new CommandLineOptions(), [ActivatedByDot, ActivatedByDoq], NoProxyVariables);
 
         Assert.IsNull(hooks.Hook);
         Assert.AreSame(curlResolver, hooks.ResolverOver(curlResolver));
         Assert.IsNull(CurlComposition.ExtensionResolverOf(hooks));
         Assert.IsNull(CurlComposition.ExtensionResolverOf(null));
-        Assert.IsNull(CurlComposition.ExtensionResolverHooksOf(new CommandLineOptions()).Hook);
+        Assert.IsNull(CurlComposition.ExtensionResolverHooksOf(new CommandLineOptions(), NoProxyVariables).Hook);
     }
 
     [TestMethod]
     public void ExtensionResolverOf_HookActivated_GivesTheHooksResolver()
     {
-        ResolverHooks hooks = CurlComposition.ExtensionResolverHooksOf(new CommandLineOptions(), [_ => new ResolverReplacingHook(DotOption, hookResolver)]);
+        ResolverHooks hooks = CurlComposition.ExtensionResolverHooksOf(new CommandLineOptions(), [_ => new ResolverReplacingHook(DotOption, hookResolver)], NoProxyVariables);
 
         Assert.AreSame(hookResolver, CurlComposition.ExtensionResolverOf(hooks)!(curlResolver));
     }
@@ -160,11 +189,14 @@ public sealed class ExtensionResolverHookTests
 
         public CertificateCheckHooks? GivenChecks { get; private set; }
 
+        public EndpointProxySelector? GivenSelector { get; private set; }
+
         public IDnsResolver ResolverOver(IDnsResolver curlResolver) => throw new AssertFailedException("the checks were dropped");
 
-        public IDnsResolver ResolverOver(IDnsResolver curlResolver, CertificateCheckHooks certificateChecks)
+        public IDnsResolver ResolverOver(IDnsResolver curlResolver, ResolverHookServices services)
         {
-            GivenChecks = certificateChecks;
+            GivenChecks = services.CertificateChecks;
+            GivenSelector = services.SelectProxy;
             return resolver;
         }
     }

@@ -89,6 +89,22 @@ public sealed class CurlRequestExtensionOptionsTests
         Assert.AreEqual("mldsa-verify", hook.GivenChecks!.Hooks.Single().Option.Name);
     }
 
+    // EXT-237 (ADR-1701): the handle's proxy reaches the resolver's own requests.
+    [TestMethod]
+    public void HooksFor_ProxyOption_LendsTheResolverHookTheProxyForEachUrl()
+    {
+        CheckTakingResolverHook hook = new(new UnusedResolver());
+        ExtensionHookActivation activation = new([], [], [_ => hook], []);
+        EasyOptions options = new() { Proxy = new() { Proxy = "socks5://127.0.0.1:1080", NoProxy = "exempt.example" } };
+
+        _ = activation.HooksFor(new EngineExtensionTransfer(options, new RefusingConnector(), new UnusedListener())).ResolverOver!(new UnusedResolver());
+
+        Assert.IsTrue(hook.GivenSelector!(new Uri("http://target.example/"), out ProxyEndpoint? proxy, out _));
+        Assert.AreEqual((ProxyKind.Socks5, 1080), (proxy!.Kind, proxy.Port));
+        Assert.IsTrue(hook.GivenSelector!(new Uri("http://exempt.example/"), out ProxyEndpoint? exempt, out _));
+        Assert.IsNull(exempt);
+    }
+
     [TestMethod]
     public void HooksFor_Npipe_SelectsTheNamedPipeConnectionHook()
     {
@@ -375,11 +391,14 @@ public sealed class CurlRequestExtensionOptionsTests
 
         public CertificateCheckHooks? GivenChecks { get; private set; }
 
+        public EndpointProxySelector? GivenSelector { get; private set; }
+
         public IDnsResolver ResolverOver(IDnsResolver curlResolver) => throw new AssertFailedException("the checks were dropped");
 
-        public IDnsResolver ResolverOver(IDnsResolver curlResolver, CertificateCheckHooks certificateChecks)
+        public IDnsResolver ResolverOver(IDnsResolver curlResolver, ResolverHookServices services)
         {
-            GivenChecks = certificateChecks;
+            GivenChecks = services.CertificateChecks;
+            GivenSelector = services.SelectProxy;
             return resolver;
         }
     }

@@ -39,6 +39,7 @@ replaces the resolver a transfer looks host names up with, through a resolver ho
   `Curl.Networking`'s `TcpConnector` (TLS for `https`), the proxy's and target's own names resolved with curl's
   resolver. The response is read to the close, its body framed by chunked coding, `Content-Length` or the close,
   and limited to 1 MiB. The DNS messages are `Curl.Networking`'s public `DnsQueryEncoder` and `DnsAnswerDecoder`.
+  Since ADR-1701 each request goes through the proxy its URL selects.
 - **Failure.** Any failure (configs not served or unusable, a connection that fails, a status other than 200, a
   response that does not open) gives no addresses, which the connector reports as curl's exit 6.
 

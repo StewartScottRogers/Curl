@@ -100,7 +100,7 @@ internal static class CurlComposition
         TextWriter hookStandardError = HookStandardErrorOver(standardError);
         TransferPerformer performer = new(TimeProvider.System, EasyErrorText);
         return new(
-            SharingRunCookies((options, cookies) => CreateNetworkTransferDispatch(options, cookies, ExtensionResolverHooksOf(options), runConnections, tlsSessions, runLog, runDnsCache, performer, standardInput, hookStandardError)),
+            SharingRunCookies((options, cookies) => CreateNetworkTransferDispatch(options, cookies, ExtensionResolverHooksOf(options, new ProxySelector(ProcessEnvironmentVariable)), runConnections, tlsSessions, runLog, runDnsCache, performer, standardInput, hookStandardError)),
             new PhysicalFileSystem(),
             new PhysicalFileSystem(),
             standardOutput,
@@ -456,7 +456,7 @@ internal static class CurlComposition
             {
                 IDnsResolver serverResolver = DnsServerVariableResolverOf(EasyOptionsFromCommandLine.NetworkOf(options), dnsServer, dnsResolver, datagramConnector, clock);
                 IDnsResolver groupResolver = DialingDohResolverOf(options, tcpDialer, serverResolver, clock, DohConnectionNumbersOf(performer, runConnections));
-                return CreateDialingTransferDispatch(tcpDialer, ExtensionResolverHooksOf(options, resolverActivators).ResolverOver(groupResolver), datagramConnector, cookies, options, runConnections, runLog, usesHandBuiltNtlm, environment, ftpListener, signingClock, webSocketRandomSource, securityContexts, featureMask, digestRandomBytes, connectionActivators, clock, extensionProcessStarter, BuiltDohResolverOf(groupResolver, serverResolver), standardInput, hookStandardError);
+                return CreateDialingTransferDispatch(tcpDialer, ExtensionResolverHooksOf(options, resolverActivators, new ProxySelector(environment)).ResolverOver(groupResolver), datagramConnector, cookies, options, runConnections, runLog, usesHandBuiltNtlm, environment, ftpListener, signingClock, webSocketRandomSource, securityContexts, featureMask, digestRandomBytes, connectionActivators, clock, extensionProcessStarter, BuiltDohResolverOf(groupResolver, serverResolver), standardInput, hookStandardError);
             }),
             RunFileSystemOf(fileSystem),
             new PhysicalFileSystem(),
@@ -730,7 +730,7 @@ internal static class CurlComposition
     /// <param name="negotiateOptions">The service names and delegation the HTTP handler's Negotiate answers with; <see cref="NegotiateOptions.Default" /> when <see langword="null" />.</param>
     /// <param name="extensionTransferHooks">Puts each handler through the transfer hooks the option group's extension options activated (<see cref="ExtensionTransferHooksOf(CommandLineOptions, IConnector, IConnectionListener, Stream, TextWriter)" />), or <see langword="null" /> for none.</param>
     /// <param name="extensionConnectionHooks">The connection hook the option group's extension options activated (<see cref="ExtensionConnectionHooksOf(CommandLineOptions)" />), or <see langword="null" /> for none.</param>
-    /// <param name="extensionResolverHooks">The resolver hook the option group's extension options activated (<see cref="ExtensionResolverHooksOf(CommandLineOptions)" />), or <see langword="null" /> for none; it answers the handlers' look-ups, and the connectors' when <paramref name="transports" /> were built with its <see cref="ResolverHooks.ResolverOver" /> as their look-up wrapper.</param>
+    /// <param name="extensionResolverHooks">The resolver hook the option group's extension options activated (<see cref="ExtensionResolverHooksOf(CommandLineOptions, ProxySelector)" />), or <see langword="null" /> for none; it answers the handlers' look-ups, and the connectors' when <paramref name="transports" /> were built with its <see cref="ResolverHooks.ResolverOver" /> as their look-up wrapper.</param>
     /// <param name="extensionCertificateCheckHooks">The certificate checks the option group's extension options activated (<see cref="ExtensionCertificateCheckHooksOf(CommandLineOptions)" />), or <see langword="null" /> for none; they run on every chain curl accepted, and the first refusal fails the transfer with exit 60.</param>
     /// <returns>The dispatcher, the warning lines, the cookies, the proxy selector, the connection pool and the <c>--resolve</c> loader.</returns>
     internal static TransferDispatch CreateTransferDispatch(CurlTransports transports, CookieEngine? cookies = null, NegotiateOptions? negotiateOptions = null, Func<IProtocolHandler, IProtocolHandler>? extensionTransferHooks = null, ConnectionHooks? extensionConnectionHooks = null, ResolverHooks? extensionResolverHooks = null, CertificateCheckHooks? extensionCertificateCheckHooks = null) =>
@@ -963,24 +963,27 @@ internal static class CurlComposition
     /// group's extension options (ADR-1012).
     /// </summary>
     /// <param name="options">The option group.</param>
+    /// <param name="proxySelector">Reads the proxy environment variables for the resolver's own requests (<see cref="EndpointProxySelectorOf" />, ADR-1701).</param>
     /// <returns>The activated hook, or <see cref="ResolverHooks.None" />.</returns>
     /// <exception cref="ExtensionOptionConflictException">Two of the group's extension options, or one and <c>--doh-url</c>, each claim the resolver.</exception>
-    internal static ResolverHooks ExtensionResolverHooksOf(CommandLineOptions options) =>
-        ExtensionResolverHooksOf(options, ExtensionResolverHookCatalogue.Entries);
+    internal static ResolverHooks ExtensionResolverHooksOf(CommandLineOptions options, ProxySelector proxySelector) =>
+        ExtensionResolverHooksOf(options, ExtensionResolverHookCatalogue.Entries, proxySelector);
 
     /// <summary>
     /// Gives the resolver hook <paramref name="activators" /> activate for an option group's extension options,
-    /// checked against the group's <c>--doh-url</c> (ADR-1012).
+    /// checked against the group's <c>--doh-url</c> (ADR-1012), lent the group's certificate checks (ADR-1695) and its
+    /// choice of proxy for the resolver's own requests (ADR-1701).
     /// </summary>
     /// <param name="options">The option group.</param>
     /// <param name="activators">One per extension: its hook when its option was given, otherwise <see langword="null" />.</param>
+    /// <param name="proxySelector">Reads the proxy environment variables for the resolver's own requests (<see cref="EndpointProxySelectorOf" />).</param>
     /// <returns>The activated hook, or <see cref="ResolverHooks.None" />.</returns>
     /// <exception cref="ExtensionOptionConflictException">Two of the group's extension options, or one and <c>--doh-url</c>, each claim the resolver; the message names both.</exception>
-    internal static ResolverHooks ExtensionResolverHooksOf(CommandLineOptions options, IEnumerable<Func<ExtensionOptionValues, IResolverHook?>> activators)
+    internal static ResolverHooks ExtensionResolverHooksOf(CommandLineOptions options, IEnumerable<Func<ExtensionOptionValues, IResolverHook?>> activators, ProxySelector proxySelector)
     {
         try
         {
-            return ResolverHooks.ActivatedBy(ExtensionOptionValuesOf(options), activators, options.DohUrl is not null).CheckedBy(ExtensionCertificateCheckHooksOf(options));
+            return ResolverHooks.ActivatedBy(ExtensionOptionValuesOf(options), activators, options.DohUrl is not null).CheckedBy(ExtensionCertificateCheckHooksOf(options)).Through(EndpointProxySelectorOf(options, proxySelector));
         }
         catch (ExtensionHookConflictException conflict)
         {

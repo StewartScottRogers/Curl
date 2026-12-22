@@ -1,5 +1,3 @@
-using Curl.Extension.Abstractions.Certificates;
-
 namespace Curl.Extension.Abstractions.Resolution;
 
 /// <summary>
@@ -18,11 +16,12 @@ public interface IResolverHook
     IDnsResolver ResolverOver(IDnsResolver curlResolver);
 
     /// <summary>
-    /// Gives the resolver a transfer's host names are looked up with, whose connection to its own server
-    /// <paramref name="certificateChecks" /> check (ADR-1695). By default the checks are not used.
+    /// Gives the resolver a transfer's host names are looked up with, whose connections to its own servers use
+    /// <paramref name="services" />: their certificate checks (ADR-1695) and their choice of proxy (ADR-1701). By default
+    /// the services are not used.
     /// </summary>
     /// <param name="curlResolver">The resolver curl would use, for a hook that resolves its own server's name through it.</param>
-    /// <param name="certificateChecks">The certificate checks the option group activated.</param>
+    /// <param name="services">What the host gives the resolver's own connections.</param>
     /// <returns>The extension's resolver.</returns>
-    IDnsResolver ResolverOver(IDnsResolver curlResolver, CertificateCheckHooks certificateChecks) => ResolverOver(curlResolver);
+    IDnsResolver ResolverOver(IDnsResolver curlResolver, ResolverHookServices services) => ResolverOver(curlResolver);
 }

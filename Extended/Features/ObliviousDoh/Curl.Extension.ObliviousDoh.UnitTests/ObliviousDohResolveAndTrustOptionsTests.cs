@@ -34,6 +34,22 @@ public sealed class ObliviousDohResolveAndTrustOptionsTests
     }
 
     [TestMethod]
+    public void ActivateResolver_ProxyTrustAndCertificate_ReachTheHooksProxyTlsOptions()
+    {
+        ExtensionOptionValues values = new(
+            new Dictionary<string, string> { ["odoh-proxy"] = "https://p.test/p", ["odoh-target"] = "https://t.test/dns-query" },
+            new ExtensionTlsTrust(ProxyInsecure: true, ProxyCaCertificateFile: "pca.pem", ProxyCaCertificateDirectory: "pcadir", ProxyPinnedPublicKey: "sha256//x"),
+            clientCertificates: new ExtensionClientCertificates("c", "PEM", "k", "pc.p12", "P12", "pk"));
+
+        var hook = (ObliviousDohResolverHook)ObliviousDohExtension.ActivateResolver(values)!;
+
+        Assert.AreEqual(new TlsClientOptions(), hook.TlsOptions);
+        Assert.AreEqual(
+            new TlsClientOptions(true, CaCertificateFile: "pca.pem", CaCertificateDirectory: "pcadir", ClientCertificate: "pc.p12", PrivateKey: "pk", CertificateType: "P12", PinnedPublicKey: "sha256//x"),
+            hook.ProxyTlsOptions);
+    }
+
+    [TestMethod]
     public void ActivateResolver_NoTrustOrOverrides_UsesTheSystemStoreAndNoOverrides()
     {
         ExtensionOptionValues values = new(new Dictionary<string, string> { ["odoh-proxy"] = "https://p.test/p", ["odoh-target"] = "https://t.test/dns-query" });

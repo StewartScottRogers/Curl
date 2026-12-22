@@ -47,7 +47,8 @@ The contract for extensions that need more than a URL scheme (ADR-0999). Namespa
   of curl's (DNS-over-TLS, DNS-over-QUIC, Oblivious DoH), given curl's. `ResolverHooks.ActivatedBy`
   keeps the one hook whose option was given and throws an `ArgumentException` naming every option when
   two or more were, or one was beside `--doh-url`; a host passes `ResolverOver` to the engine's
-  `extensionResolver` (ADR-1012), which keeps curl's resolver when no hook is active.
+  `extensionResolver` (ADR-1012), which keeps curl's resolver when no hook is active. `CheckedBy` and `Through`
+  lend the hook `ResolverHookServices`: the certificate checks and the proxy selector (ADR-1701).
 - `Certificates/ICertificateCheckHook` adds a check to a server's certificate chain after curl's own
   verification accepted it (DANE/TLSA, Certificate Transparency, ML-DSA): it returns `null` to let the
   chain stand or the message the transfer fails with as exit 60. `CertificateCheckHooks.ActivatedBy` keeps

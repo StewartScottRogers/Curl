@@ -1,4 +1,5 @@
 using System.Text;
+using Curl.Extension.Abstractions.Connection;
 
 namespace Curl.Extension.ObliviousDoh.Http;
 
@@ -6,19 +7,20 @@ namespace Curl.Extension.ObliviousDoh.Http;
 public sealed class ObliviousDohHttpTests
 {
     private static readonly Uri ProxyUri = new("https://proxy.example/proxy?targethost=t.example&targetpath=/dns-query");
+    private static readonly Uri ConfigsUri = new("https://t.example:8443/.well-known/odohconfigs");
 
     [TestMethod]
     public void RequestHead_Post_CarriesTheMediaTypeOfRfc9230Section4_1() =>
         Assert.AreEqual(
             "POST /proxy?targethost=t.example&targetpath=/dns-query HTTP/1.1\r\nHost: proxy.example\r\nAccept: application/oblivious-dns-message\r\n"
             + "Content-Type: application/oblivious-dns-message\r\nContent-Length: 3\r\nConnection: close\r\n\r\n",
-            Encoding.ASCII.GetString(ObliviousDohHttpClient.RequestHead(ProxyUri, [1, 2, 3])));
+            Encoding.ASCII.GetString(ObliviousDohHttpClient.RequestHead(ProxyUri, [1, 2, 3], ProxiedEndpointRoute.For(ProxyUri, null, null))));
 
     [TestMethod]
     public void RequestHead_Get_AsksForAnything() =>
         Assert.AreEqual(
             "GET /.well-known/odohconfigs HTTP/1.1\r\nHost: t.example:8443\r\nAccept: */*\r\nConnection: close\r\n\r\n",
-            Encoding.ASCII.GetString(ObliviousDohHttpClient.RequestHead(new Uri("https://t.example:8443/.well-known/odohconfigs"), null)));
+            Encoding.ASCII.GetString(ObliviousDohHttpClient.RequestHead(ConfigsUri, null, ProxiedEndpointRoute.For(ConfigsUri, null, null))));
 
     [TestMethod]
     public async Task SendAsync_WritesTheRequestAndReadsTheResponseOverTls()

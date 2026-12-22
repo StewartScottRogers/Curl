@@ -5,7 +5,7 @@ priority: High
 assignee: Claude
 pipeline: feature
 depends-on: []
-touches: [Extended/Features/ObliviousDoh/Curl.Extension.ObliviousDoh.UnitLibrary/Http/ObliviousDohHttpClient.cs, Extended/Features/ObliviousDoh/Curl.Extension.ObliviousDoh.UnitLibrary/ObliviousDohResolverHook.cs]
+touches: [Extended/Features/ObliviousDoh/Curl.Extension.ObliviousDoh.UnitLibrary/Http/ObliviousDohHttpClient.cs, Extended/Features/ObliviousDoh/Curl.Extension.ObliviousDoh.UnitLibrary/ObliviousDohResolverHook.cs, Extended/Abstractions/Curl.Extension.Abstractions.UnitLibrary/Resolution, Hosts/Curl/Curl.Console/CurlComposition.cs, Hosts/Api/Curl.Api/Composition/ExtensionHookActivation.cs]
 requirement: none
 created: 2026-12-21
 completed:
@@ -37,15 +37,19 @@ The `touches` above are the review's likely source files, or the nearest match w
 
 ## Acceptance criteria
 
-- [ ] EXT-237's acceptance check holds on the platforms it names.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] EXT-237's acceptance check holds on the platforms it names.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 - [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
 
 - 2026-12-22: Cause confirmed by reading, nothing changed yet: `ObliviousDohResolverHook` builds its own `TcpConnector` with no proxy, `--preproxy` or proxy TLS settings. Plan: (1) let the resolver hook receive the `EndpointProxySelector`, by a default method on `IResolverHook` plus `ResolverHooks.Through(selector)`, set in `CurlComposition` (`CreateNetworkTransferDispatch` and the dialing runner) and `ExtensionHookActivation.HooksOf`; (2) in `ObliviousDohHttpClient` route each URL with `ProxiedEndpointRoute.For`, with `IgnoresInsecure` false or ODoH's documented `-k` stops working; (3) give the connector `preProxy` and a proxy TLS provider from the `Proxy*` fields of `ExtensionTlsTrust`; (4) a selector failure leaves names unresolved, with no direct connection. Keep curl's plain resolver inside that connector, so resolving the proxy's name cannot recurse. See BL-6987 (0b4549f4ba, ADR-1691).
+- 2026-12-22: Fixed as planned (ADR-1701), in the commit "fix(extensions): BL-6991 ...". The host lends a resolver hook `ResolverHookServices`, whose selector picks a proxy for the configs GET and the query POST by each one's own URL; `--preproxy` and the `--proxy-*` trust settings apply, and a proxy that fails is never replaced by a direct connection.
+- 2026-12-22: Measured on Windows with the built curl: the SOCKS listener was asked to connect to the target's port, the target's own listener saw no connection, and curl ended with exit 6. Not run on Linux; no code here depends on the platform. The old behaviour was seen only by taking the fix out, which fails two tests ("the target may not be dialled directly").
+- 2026-12-22: Unit tests: ObliviousDoh 128, EncryptedDns 110, Extension.Abstractions 216, Curl.Console 3854, Curl.Api 1140, Conformance.Extended 1749, Extension.Composition 90, all passing. Gates: 0 failing members in the three libraries, `Curl.Console` and `Curl.Api`. The solution-wide build and test were not run in the lane, so that box is left to CI.
+- 2026-12-22: `--dns-over-tls` ignores the proxy too, by reading; filed on its own.
 
 ## Log
 

@@ -1,5 +1,6 @@
 using System.Net;
 using Curl.Extension.Abstractions.Certificates;
+using Curl.Extension.Abstractions.Connection;
 
 namespace Curl.Extension.Abstractions.Resolution;
 
@@ -83,6 +84,35 @@ public sealed class ResolverHooksTests
     }
 
     [TestMethod]
+    public void Through_ASelector_IsHandedToTheHookBesideTheCertificateChecks()
+    {
+        CertificateCheckHooks checks = CertificateCheckHooks.ActivatedBy(ExtensionOptionValues.None, []);
+        EndpointProxySelector selector = EndpointProxySelection.Always(null);
+        CheckTakingHook hook = new();
+        ResolverHooks hooks = ResolverHooks.ActivatedBy(ExtensionOptionValues.None, [_ => hook], dohUrlGiven: false);
+
+        _ = hooks.CheckedBy(checks).Through(selector).ResolverOver(new NamedResolver());
+        Assert.AreSame(checks, hook.GivenChecks);
+        Assert.AreSame(selector, hook.GivenSelector);
+
+        _ = hooks.Through(selector).CheckedBy(checks).ResolverOver(new NamedResolver());
+        Assert.AreSame(checks, hook.GivenChecks);
+        Assert.AreSame(selector, hook.GivenSelector);
+    }
+
+    [TestMethod]
+    public void ResolverOver_AHookLentNothing_IsHandedADirectConnectionAndNoCheck()
+    {
+        CheckTakingHook hook = new();
+
+        _ = ResolverHooks.ActivatedBy(ExtensionOptionValues.None, [_ => hook], dohUrlGiven: false).ResolverOver(new NamedResolver());
+
+        Assert.IsEmpty(hook.GivenChecks!.Hooks);
+        Assert.IsTrue(hook.GivenSelector!(new Uri("https://resolver.example/"), out ProxyEndpoint? proxy, out _));
+        Assert.IsNull(proxy);
+    }
+
+    [TestMethod]
     public void CheckedBy_AHookThatIgnoresTheCertificateChecks_StillGivesItsResolver()
     {
         ExampleHook hook = new(Dot);
@@ -120,11 +150,14 @@ public sealed class ResolverHooksTests
 
         public CertificateCheckHooks? GivenChecks { get; private set; }
 
+        public EndpointProxySelector? GivenSelector { get; private set; }
+
         public IDnsResolver ResolverOver(IDnsResolver curlResolver) => throw new AssertFailedException("the checks were dropped");
 
-        public IDnsResolver ResolverOver(IDnsResolver curlResolver, CertificateCheckHooks certificateChecks)
+        public IDnsResolver ResolverOver(IDnsResolver curlResolver, ResolverHookServices services)
         {
-            GivenChecks = certificateChecks;
+            GivenChecks = services.CertificateChecks;
+            GivenSelector = services.SelectProxy;
             return curlResolver;
         }
     }

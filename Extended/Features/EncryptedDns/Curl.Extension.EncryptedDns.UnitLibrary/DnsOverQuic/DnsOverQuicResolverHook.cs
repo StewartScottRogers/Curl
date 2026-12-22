@@ -23,13 +23,13 @@ internal sealed class DnsOverQuicResolverHook(DnsOverQuicServer server) : IResol
 
     /// <inheritdoc />
     public IDnsResolver ResolverOver(IDnsResolver curlResolver) =>
-        ResolverOver(curlResolver, CertificateCheckHooks.None);
+        ResolverOver(curlResolver, ResolverHookServices.None);
 
     /// <inheritdoc />
-    public IDnsResolver ResolverOver(IDnsResolver curlResolver, CertificateCheckHooks certificateChecks)
+    public IDnsResolver ResolverOver(IDnsResolver curlResolver, ResolverHookServices services)
     {
         ArgumentNullException.ThrowIfNull(curlResolver);
-        return new DnsOverQuicResolver(new UdpDatagramConnector(curlResolver, TimeProvider.System), ServerJudgeUnder(certificateChecks), server, TimeProvider.System);
+        return new DnsOverQuicResolver(new UdpDatagramConnector(curlResolver, TimeProvider.System), ServerJudgeUnder(services.CertificateChecks), server, TimeProvider.System);
     }
 
     /// <summary>Gives the TLS provider that judges the server's chain: curl's defaults, then <paramref name="certificateChecks" />.</summary>
