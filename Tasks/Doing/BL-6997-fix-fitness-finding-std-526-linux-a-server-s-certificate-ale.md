@@ -53,7 +53,7 @@ The `touches` above are the review's likely source files, or the nearest match w
 - Cause: only the hand-built client (selected by `-v`) read a `certificate_expired` alert as exit 60; the `SslStream` client and the hand-built one for `certificate_required` gave exit 35. Fix: `TlsFailureMessages` tells the two received alerts apart by OpenSSL's reason code on both clients (ADR-1711), and `TlsFailureEcho` echoes the exit 98 line under `-v`. The commit is the `fix(tls): BL-6997` one.
 - Measured: curl 8.24.0 (`curlimages/curl:8.24.0`) and Curl's Debug build in `mcr.microsoft.com/dotnet/sdk:10.0`, both real Linux containers, against a PowerShell server answering the ClientHello with the alert. Alerts 45 and 116 now give identical stderr and exit code, with and without `-v`. Not run: macOS, and a published native-AOT Linux binary.
 - Gate: 100% line and branch from the projects run before the gate run was stopped at a `Libcurl.UnitTests` testhost that used no CPU for 12 minutes; the one failing member (`TlsFailureEcho.IsEchoed`, complexity 12) was then fixed, and the changed members pass on `Curl.Networking.UnitTests`' own coverage.
-- Follow-up: BL-7093 (OpenSSL 3.0 "sslv3 alert" wording).
+- Follow-up: BL-7095 (OpenSSL 3.0 "sslv3 alert" wording).
 
 ## Log
 

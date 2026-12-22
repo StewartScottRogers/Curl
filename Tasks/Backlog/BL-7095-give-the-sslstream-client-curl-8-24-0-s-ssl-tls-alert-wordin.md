@@ -1,5 +1,5 @@
 ---
-id: BL-7093
+id: BL-7095
 title: Give the SslStream client curl 8.24.0's ssl/tls alert wording on a system OpenSSL that says sslv3 alert
 priority: Low
 assignee: Claude
@@ -10,7 +10,7 @@ requirement: none
 created: 2026-12-22
 completed:
 ---
-# BL-7093 — Give the SslStream client curl 8.24.0's ssl/tls alert wording on a system OpenSSL that says sslv3 alert
+# BL-7095 — Give the SslStream client curl 8.24.0's ssl/tls alert wording on a system OpenSSL that says sslv3 alert
 
 ## Goal
 

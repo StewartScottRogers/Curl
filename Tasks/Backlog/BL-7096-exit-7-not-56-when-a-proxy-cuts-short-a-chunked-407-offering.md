@@ -1,5 +1,5 @@
 ---
-id: BL-7094
+id: BL-7096
 title: Exit 7, not 56, when a proxy cuts short a chunked 407 offering a scheme other than the Basic sent
 priority: Low
 assignee: Claude
@@ -10,7 +10,7 @@ requirement: none
 created: 2026-12-22
 completed:
 ---
-# BL-7094 — Exit 7, not 56, when a proxy cuts short a chunked 407 offering a scheme other than the Basic sent
+# BL-7096 — Exit 7, not 56, when a proxy cuts short a chunked 407 offering a scheme other than the Basic sent
 
 ## Goal
 
