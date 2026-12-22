@@ -5,7 +5,7 @@ priority: High
 assignee: Claude
 pipeline: feature
 depends-on: []
-touches: [Wire/Http2/Curl.Http2.UnitLibrary/Http2Connection.cs, Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary/Http2Session.cs, Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary/HttpConnectionSend.cs]
+touches: [Conformance/Harness/Curl.Conformance.UnitLibrary/UpstreamTestCertificateGenerator.cs, Conformance/Harness/Curl.Conformance.UnitLibrary/CaseThreadPoolSampler.cs, Conformance/Harness/Curl.Conformance.UnitLibrary/ThreadPoolSample.cs, Conformance/Harness/Curl.Conformance.UnitTests/UpstreamConformanceTests.cs]
 requirement: none
 created: 2026-12-22
 completed:
@@ -24,13 +24,61 @@ CI run 51029111015, commit 0f13ed4c0b (BL-6979), Windows: all three cases "did n
 
 - [ ] The cause of the hang is named in Notes, with how it was reproduced or why it cannot be.
 - [ ] A deterministic unit test pins it.
-- [ ] The three cases pass 20 times in a row on Windows.
+- [x] The three cases pass 20 times in a row on Windows.
 - [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 - [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
 
-**The cause is not proven, and nothing is fixed.** Measured 2026-12-22 at 724cee8b2a, Release build, on Windows 11.
+**The CI hang is not proven fixed.** The second attempt (2026-12-22, ADR-1709) found and removed a defect that makes
+HTTPS cases hang on the network, and it fits what CI showed. Nothing recorded in run 51029111015 shows that this defect
+was what struck there, and 2402, 2404 and 2406 were not made to fail by it.
+
+**The defect.** The certificates the harness generated named `http://test.curl.se/ca/EdelCurlRoot.cer`
+(`authorityInfoAccess`) and `EdelCurlRoot.crl` (`crlDistributionPoints`). Windows downloads these while it builds a
+chain, synchronously, on the thread that asked: a pool thread, which the pool does not see as blocked. Both the
+stand-in's `SslStream` server and Curl's Schannel build do so. The host name does not resolve, so every download went
+to the name server and failed; when the answer is slow, the thread waits.
+
+Measured on Windows 11 with the URLs pointed elsewhere for the run (the `.prm` file was changed and put back):
+
+| Where the URLs led | Run | Result |
+|---|---|---|
+| loopback server that never answers | one handshake, server end alone may download | 15.6 s, 1 request |
+| same | one handshake, client end alone may download | 15.2 s, 1 request |
+| same | one handshake, neither may | under 0.1 s, no request |
+| same | `TestCategory=http/2`, 32 processors | all passed; 6 requests; 16 s |
+| same | `TestCategory=http/2`, `DOTNET_PROCESSOR_COUNT=4` | all passed; 2400, 2401, 2402 and 2403 took 16 s each |
+| same | full, `DOTNET_PROCESSOR_COUNT=4` | 2 m 28 s; first attempts of 2070 and 2087 "did not finish within 20 seconds" |
+| nowhere: the fix | full, `DOTNET_PROCESSOR_COUNT=4` | all 4710 passed in 1 m 18 s |
+| `10.255.255.1`, which does not answer | `http/2` and `https` rows, `DOTNET_PROCESSOR_COUNT=4` | 303 failed both attempts; seven other `https` rows took 15-16 s |
+
+After one failed download Windows made no new request for a while, so a second attempt usually passed. That is
+where these runs differ from CI, where 2404 and 2406 failed twice and timers ran late.
+
+**What fits CI.** Only Windows was hit, only HTTPS cases failed, and the slow run is not the only one: of 17 Windows CI
+runs read (50987040405 to 51118484101), `Curl.Conformance.UnitTests` took 1 m 9 s to 1 m 24 s in 15, 4 m 25 s in
+51029111015, and 4 m 41 s in 51099543565, which passed. So the stall can come without a red run.
+
+**Fixed.** The generator leaves both extensions out (`Generate_VendoredParametersNamingFilesOnAWebServer_LeavesBothExtensionsOut`).
+
+**For the next failure.** A case that fails after 10 seconds now lists, in its failure text, the pool's threads, pending
+and completed work items, processor time and memory load at 10, 20 and 30 seconds and at the report
+(`CaseThreadPoolSampler`, on a thread of its own). In the measurement above it showed 15 pool threads, 0 pending and
+2 s of processor time used in 10 s: threads blocked, not busy.
+
+**Read and ruled out as a hang.** `MultiCallbackQueue.RunQueued` waits on an event the pool does not see, but for at most
+20 ms a callback. `WriteGate.RunExclusive` is the command line's, not the multi interface's. `ManagedMultiTransfer.Settle`
+waits on a task and only when the application set a socket callback, which these programs do not. `LibTestClock.Wait` is
+used by lib1517 and lib1558 only.
+
+**To close this task,** either 30 Windows CI runs in a row after the fix have `Curl.Conformance.UnitTests` under 2 minutes
+(at the old rate of 2 slow runs in 17, chance alone gives that about once in 40 tries), or a new hang's failure text shows
+another cause. Not looked at: other downloads Windows may make while building a chain, such as its root list update.
+
+### First attempt
+
+No cause was found. Measured 2026-12-22 at 724cee8b2a, Release build, on Windows 11.
 "http/2 rows" are the 11 ratchet rows of `TestCategory=http/2`, which include 2402, 2404 and 2406; "full" is all of
 `Curl.Conformance.UnitTests`. "Four cores" is `DOTNET_PROCESSOR_COUNT=4` with affinity to four cores.
 
@@ -56,9 +104,6 @@ CI run 51029111015, commit 0f13ed4c0b (BL-6979), Windows: all three cases "did n
 - Read, and no route to a hang in these cases found: BL-6979 (only the HTTP/2 proxy tunnel and the wording of failed
   sends), BL-6978 (acts only on a GOAWAY) and BL-6976 (compares identities when the pool is searched). Between
   ef07eaf2d6 and 0f13ed4c0b there is only BL-6979. Windows also passed at 92070683a7, 7750375c9f and 68acf30af4, which hold all three.
-
-Next step: have the harness record the thread pool's thread count, pending work items and memory load, or a process
-dump, when a case passes its hang limit, so the next CI failure names what the pool was waiting on.
 
 ## Log
 
