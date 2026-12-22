@@ -8,7 +8,7 @@ depends-on: []
 touches: [Original/Protocols/Rtsp/Curl.Original.Protocol.Rtsp.UnitLibrary/RtspReplyHeadParser.cs, Transfer/Networking/Curl.Networking.UnitLibrary/PoolingConnector.cs]
 requirement: none
 created: 2026-12-21
-completed:
+completed: 2026-12-22
 ---
 # BL-7015 — Fix fitness finding STD-542: RTSP reuses a connection after `Connection: close`, so the next URL fails (regression from ADR-1671)
 
@@ -71,7 +71,7 @@ The `touches` above are the review's likely source files, or the nearest match w
 - [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
 - [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
 - [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
 
@@ -79,6 +79,7 @@ The `touches` above are the review's likely source files, or the nearest match w
 - Criterion 1: the repro prints `hello[0 1]hello[0 1]` on Windows with the built `curl.exe` (server closing and holding open). Not run on Linux, so left unticked; the fix and its tests are platform-neutral.
 - Not measured here on curl 8.24.0 (no binary on this PC, Docker not running): how 8.24.0 splits the `Connection` value. The comma-separated reading matches what `HttpConnectionPersistence` does. curl 8.22.0 never reuses an RTSP connection, so it cannot settle it. Also not measured: a `401` carrying `Connection: close` that is then answered - Curl still sends the answer on the same connection (read from `RtspProtocolHandler.ExchangeAsync`).
 - 2026-12-22 (coordinator): criterion 1 on Linux: 9c84c0c877 published for linux-x64 (self-contained, not native AOT) and run under WSL2 Ubuntu against a C# mock of the finding's server prints `hello[0 1]hello[0 1]`, both when the server closes and when it says `close` but holds the connection open.
+- 2026-12-22: CI run 51176245761 (0606877673): Build and test passed on Windows and Linux, and Quality gates (windows-latest) passed. macOS had not run yet.
 
 ## Log
 
@@ -86,3 +87,4 @@ The `touches` above are the review's likely source files, or the nearest match w
 - 2026-12-22: Backlog -> Doing. Criteria at claim: 125ac210 be179a8f 06ae493a c271975f efc6e1b7.
 - 2026-12-22: Doing -> Backlog. Not started: lanes were cut to four because the PC was freezing.
 - 2026-12-22: Backlog -> Doing. Criteria at claim: 125ac210 be179a8f 06ae493a c271975f efc6e1b7.
+- 2026-12-22: Doing -> Done. Fixed and pushed; CI run 51176245761 (0606877673) passed the build, fast tests and quality gates on Windows and the build and fast tests on Linux.

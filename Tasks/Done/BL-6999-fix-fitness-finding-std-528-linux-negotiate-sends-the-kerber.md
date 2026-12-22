@@ -8,7 +8,7 @@ depends-on: []
 touches: [Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary/HttpRequestHeadFormatter.cs]
 requirement: none
 created: 2026-12-21
-completed:
+completed: 2026-12-22
 ---
 # BL-6999 — Fix fitness finding STD-528: Linux: `--negotiate` sends the Kerberos token even when `-H "Authorization: …"` replaces or removes the header
 
@@ -43,7 +43,7 @@ The `touches` above are the review's likely source files, or the nearest match w
 - [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
 - [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
 - [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
 
@@ -51,8 +51,10 @@ The `touches` above are the review's likely source files, or the nearest match w
 - Measured 2026-12-22 on Windows (Git curl 8.22.0, system curl 8.23.0) against a loopback `401 Negotiate`: curl does the same there, so the change is on every platform. The Linux Kerberos repro itself was not re-run (no KDC here); the fake-authenticator tests pin it.
 - Files beyond `touches`: `HttpProtocolHandler*.cs`, `HttpAuthUsingLines.cs`.
 - The commit is the `fix(http): BL-6999` one. Solution-wide build/test box left for the coordinator.
+- 2026-12-22: CI run 51176245761 (0606877673): Build and test passed on Windows and Linux, and Quality gates (windows-latest) passed. macOS had not run yet.
 
 ## Log
 
 - 2026-12-21: Created.
 - 2026-12-22: Backlog -> Doing. Criteria at claim: 9b9f4233 be179a8f 06ae493a c271975f efc6e1b7.
+- 2026-12-22: Doing -> Done. Fixed and pushed; CI run 51176245761 (0606877673) passed the build, fast tests and quality gates on Windows and the build and fast tests on Linux.

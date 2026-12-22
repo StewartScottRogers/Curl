@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Engine/Curl.Engine.UnitLibrary/OptionGroupConnectionSettings.cs, Transfer/Engine/Curl.Engine.UnitTests/OptionGroupConnectionSettingsFtpTests.cs, Hosts/Curl/Curl.Console.UnitTests/ReusedStartTlsCertificateCheckTests.cs, Hosts/Curl/Curl.Console/Internals.md]
 requirement: none
 created: 2026-12-22
-completed:
+completed: 2026-12-22
 ---
 # BL-7098 — Measure whether an ftp:// --ssl-reqd URL without -k reuses a control connection opened with -k
 
@@ -24,7 +24,7 @@ Found while working on BL-7062, by reading only; neither Curl nor curl was measu
 
 - [x] Notes record what curl does for `-k --ssl-reqd ftp://h/a --next --ssl-reqd ftp://h/b` against a self-signed server, measured with `Record-CurlExchange.ps1`.
 - [x] A test through the production composition pins Curl's answer. If curl reuses the unverified connection, an ADR states whether Curl does, and why.
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
 
@@ -49,8 +49,10 @@ Fixed in `dcdd73336b`. Fast tests on Windows: Curl.Engine 3606, Curl.Console 387
 passed, none failed. `Measure-CodeQuality.ps1 -Library Curl.Engine.UnitLibrary`: no failing member. The solution-wide box waits for CI.
 
 SMTP, IMAP and POP3 are not affected: they never keep a connection `STARTTLS` secured (pinned by `ReusedStartTlsCertificateCheckTests`).
+- 2026-12-22: CI run 51176245761 (0606877673): Build and test passed on Windows and Linux, and Quality gates (windows-latest) passed. macOS had not run yet.
 
 ## Log
 
 - 2026-12-22: Created.
 - 2026-12-22: Backlog -> Doing. Criteria at claim: fe86f188 cac6216f efc6e1b7.
+- 2026-12-22: Doing -> Done. Fixed and pushed; CI run 51176245761 (0606877673) passed the build, fast tests and quality gates on Windows and the build and fast tests on Linux.
