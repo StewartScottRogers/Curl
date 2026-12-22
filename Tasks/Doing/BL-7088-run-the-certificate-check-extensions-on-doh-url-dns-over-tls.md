@@ -22,9 +22,9 @@ Reported by the lane that fixed BL-7068 (c958e37ba8, ADR-1695), which covered `-
 
 ## Acceptance criteria
 
-- [ ] A test through the console's production composition pins, for each of the three resolvers, that a failing check stops the lookup, or that the help states the exception.
-- [ ] A refusal names the option, for `--dns-over-quic` too.
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] A test through the console's production composition pins, for each of the three resolvers, that a failing check stops the lookup, or that the help states the exception.
+- [x] A refusal names the option, for `--dns-over-quic` too.
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 - [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
@@ -36,6 +36,15 @@ Reported by the lane that fixed BL-7068 (c958e37ba8, ADR-1695), which covered `-
   - `--doh-url`: wrap what `EngineComposition.CreateDohConnector` returns, in `CreateDnsResolver`, `DialingResolverOf` and `CurlComposition.DialingDohResolverOf`, through a function passed in like `EngineExtensionHooks.CertificateCheckingConnectorOver`.
   - Trap: `KeptDohResolver` (Curl.Api, libcurl) keeps a DoH resolver by its network and TLS options alone. A resolver kept from a transfer without a check would then serve one with a check, unchecked, so the checks must be part of that key.
   - Naming the option: refusal texts such as `DANE: no TLSA record of ...` do not name it, and a resolver drops the text. `Curl.Networking` need not change: `CertificateCheckingConnector` already wraps the transfer's connector whenever a check is active, so it can collect a refusal made during its own connect and append ` (--dane: <refusal>)` to the failure's message. A `tftp://` or other datagram transfer does not go through it and needs the same.
+
+- 2026-12-22: Done in the session lane, commit 4a53af5d35, ADR-1703. Cause: each of the three resolvers built its own connector, which no check wrapped.
+  All three checks now judge all three resolvers; none needed an exception.
+  - `CurlResolverCertificateCheckIntegrationTests` runs `--mldsa-verify` through the production composition for each resolver.
+    Its five rows were seen failing with the wiring taken out: exit 6 without the option's name.
+  - For `--dns-over-quic` the naming rests on the shared code (`CertificateCheckHooks.FirstRefusalAsync`) and its unit tests; no test
+    runs a QUIC resolver through the whole composition to read the message.
+  - `Curl.Api` did not limit session resumption under a check; it does now.
+  - Follow-up: BL-7106.
 
 ## Log
 
