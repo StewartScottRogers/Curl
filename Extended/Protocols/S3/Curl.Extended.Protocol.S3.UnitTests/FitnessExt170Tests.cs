@@ -47,6 +47,20 @@ public sealed class FitnessExt170Tests
         Assert.IsEmpty(connector.Targets);
     }
 
+    [TestMethod]
+    [DataRow("s3", "s3://bkt/obj")]
+    public async Task ExecuteAsync_AppendUpload_FailsWithExit4NamingAppendOptionBeforeConnecting(string scheme, string url)
+    {
+        QueuedS3Connector connector = new();
+        TransferContext context = new() { Url = CurlUrl.Parse(url), Output = new MemoryStream(), Upload = new MemoryStream([1, 2, 3]), Append = true };
+
+        TransferResult result = await new S3ProtocolHandler(connector, _ => null, 8).ExecuteAsync(context);
+
+        Assert.AreEqual(CurlExitCode.NotBuiltIn, result.ExitCode);
+        StringAssert.Contains(result.ErrorMessage, scheme + ":// does not support -a/--append;");
+        Assert.IsEmpty(connector.Targets);
+    }
+
     private static TransferContext Context(Curl.Protocol.Abstractions.HttpRequestOptions? http, TimeCondition? timeCondition = null) =>
         new() { Url = CurlUrl.Parse("s3://bkt/obj"), Output = new MemoryStream(), Http = http, TimeCondition = timeCondition };
 }

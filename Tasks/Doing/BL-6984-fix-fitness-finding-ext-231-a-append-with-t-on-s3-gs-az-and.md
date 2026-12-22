@@ -38,15 +38,16 @@ The `touches` above are the review's likely source files, or the nearest match w
 
 ## Acceptance criteria
 
-- [ ] EXT-231's acceptance check holds on the platforms it names.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] EXT-231's acceptance check holds on the platforms it names.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 - [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
 
 - 2026-12-22: From BL-6990 (d4a57d8b16, ADR-1694), by reading only: these object stores have no plain append, so refuse `-a` with `-T` with exit 4 before connecting, using `context.Append` in `UnsentRequestOptionRefusal`.
+- 2026-12-22: Reproduced by test (s3, gs, az, abfs, abfss, oci handlers took `-a -T` as a plain upload). Cause: nothing read `context.Append`. Fixed in `UnsentRequestOptionRefusal` (exit 4 before connecting, only with `-T`; ADR-1699); the four `*RequestMethod` files already chain it, so they are unchanged. Commit: `fix(extensions): BL-6984`. Proven with fake connectors, not against versitygw, gcpemu, Azurite or floci-az. `Measure-CodeQuality.ps1 -Library Curl.Protocol.Abstractions.UnitLibrary`: 0 failing members.
 
 ## Log
 
