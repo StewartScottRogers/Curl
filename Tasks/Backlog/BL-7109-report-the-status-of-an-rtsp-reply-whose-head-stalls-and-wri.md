@@ -1,5 +1,5 @@
 ---
-id: BL-7107
+id: BL-7109
 title: Report the status of an RTSP reply whose head stalls, and write a partial RTSP/ after an interim reply
 priority: Low
 assignee: Claude
@@ -10,7 +10,7 @@ requirement: none
 created: 2026-12-22
 completed:
 ---
-# BL-7107 — Report the status of an RTSP reply whose head stalls, and write a partial RTSP/ after an interim reply
+# BL-7109 — Report the status of an RTSP reply whose head stalls, and write a partial RTSP/ after an interim reply
 
 ## Goal
 

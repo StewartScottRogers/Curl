@@ -86,7 +86,7 @@ The `touches` above are the review's likely source files, or the nearest match w
 - 2026-12-22 (lane 4): every row but the last reproduced and is fixed (ADR-1724), measured against the official curl 8.24.0 Windows build. The lead was right: after a 1xx, Curl waited for the line to end.
   The `--fail-with-body` text in the finding's table was wrong: curl 8.24.0 says `The requested URL returned error: 404`, as Curl already did; only the body was lost.
   Reused-connection row not changed: measured, curl gives 55 `Send failure` for a reset that arrives before the second request and 56 `Recv failure` for one that arrives after it; Curl gives 56 for the second. Checked on Windows only; Linux not run.
-  `-C` on a libcurl RTSP request is not judged (not measured). Follow-up: BL-7107. Commit: `fix(rtsp): BL-7018`.
+  `-C` on a libcurl RTSP request is not judged (not measured). Follow-up: BL-7109. Commit: `fix(rtsp): BL-7018`.
 
 ## Log
 
