@@ -31,3 +31,4 @@ Found while fixing BL-6982 (ADR-1682): every TLS connect is now checked, even wi
 ## Log
 
 - 2026-12-22: Created.
+- 2026-12-22: Backlog -> Doing. Criteria at claim: db664686 c271975f efc6e1b7.
