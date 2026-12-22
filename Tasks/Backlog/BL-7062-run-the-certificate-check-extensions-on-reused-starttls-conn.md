@@ -29,6 +29,8 @@ Found while fixing BL-6982 (ADR-1682), which made these checks run over HTTP/3 a
 
 ## Notes
 
+- 2026-12-22: BL-7069 (4c6fa1272d, ADR-1690) settled the FTPS half: a data connection is checked on its control connection's chain, and a refused one exits 60. Only reused STARTTLS connections are left.
+
 ## Log
 
 - 2026-12-22: Created.

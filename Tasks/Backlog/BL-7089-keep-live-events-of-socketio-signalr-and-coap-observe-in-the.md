@@ -1,0 +1,33 @@
+---
+id: BL-7089
+title: Keep live events of socketio, signalr and CoAP observe in the -o file across --retry
+priority: Normal
+assignee: Claude
+pipeline: feature
+depends-on: []
+touches: [Extended/Protocols/SocketIo, Extended/Protocols/SignalR, Extended/Protocols/Coap]
+requirement: none
+created: 2026-12-22
+completed:
+---
+# BL-7089 — Keep live events of socketio, signalr and CoAP observe in the -o file across --retry
+
+## Goal
+
+Events already received from a live stream stay in the `-o` file when `--retry` repeats the transfer.
+
+## Context
+
+Left over from BL-6989 (96060129f6, ADR-1692), which added `UnrepeatableOutput` for stomp, mqtt5, amqp, amqp1 and nats. These three also stream events that cannot be fetched again and do not declare it yet.
+
+## Acceptance criteria
+
+- [ ] A test for each scheme shows the received events are kept and the repeat appends after them.
+- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+
+## Notes
+
+## Log
+
+- 2026-12-22: Created.
