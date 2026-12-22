@@ -33,3 +33,4 @@ Found by reading while fixing BL-6991 (ADR-1701), not measured: `DnsOverTlsResol
 ## Log
 
 - 2026-12-22: Created.
+- 2026-12-22: Backlog -> Doing. Criteria at claim: 656d7046 2c11ed93 99e5bffd c271975f efc6e1b7.
