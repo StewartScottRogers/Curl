@@ -46,6 +46,8 @@ The `touches` above are the review's likely source files, or the nearest match w
 
 ## Notes
 
+- 2026-12-22: Measured against curl 8.24.0 on Linux by BL-6997's lane, nothing changed yet. (1) curl skips the 407 body and exits 7 at once only when the 407 offers the scheme just sent (its "authentication problem"), for chunked and `Content-Length` bodies alike, with no "Ignore ..." `-v` lines; `ConnectTunnelVerboseLines.DrawsAuthenticationProblem` already decides this for Basic and Digest. (2) Otherwise the body is still read: BL-6883 (STD-475) skips any `Content-Length` body once credentials were sent, so with `-U` and a 407 offering only Digest, another scheme or none, curl times out (exit 28) where Curl exits 7. (3) NTLM is unmeasured: neither Linux curl build tried supports it.
+
 ## Log
 
 - 2026-12-21: Created.
