@@ -37,7 +37,7 @@ public sealed class FtpFailedTransferTimingTests
 
     private const string UpToRetr = UpToType + "213 10\r\n150 Opening data connection\r\n";
 
-    private const string UpToEmptyRetr = UpToType + "213 0\r\n150 Opening data connection\r\n";
+    private const string UpToEmptyRetr = UpToType + "213 0\r\n150 Opening data connection (0 bytes)\r\n";
 
     [TestMethod]
     [DataRow("220 Ready\r\n331 Password required\r\n530 Login incorrect\r\n", CurlExitCode.LoginDenied)]

@@ -68,13 +68,20 @@ The `touches` above are the review's likely source files, or the nearest match w
 
 ## Acceptance criteria
 
-- [ ] STD-524's acceptance check holds on the platforms it names.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] STD-524's acceptance check holds on the platforms it names.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 - [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+Measured with `Record-CurlExchange.ps1 -Ftp` against curl 8.24.0 and 8.23.0: `213 0` gives `Getting file with size: -1`
+and all 26 bytes; an empty file exits 0 with 0 bytes; `-C`, `-r` past 0 and `-I` take the 0 as the size (unchanged).
+Curl.Console built here repeats the repro (`[0 26]`, size -1) on Windows. Linux was not run: the changed code has no
+platform branch. `FtpFailedTransferTimingTests` pinned "a `SIZE` 0 file takes no data", which curl contradicts; its
+reply now announces `(0 bytes)` on the 150, where 8.23.0 takes nothing, so its assertions stand.
+`Measure-CodeQuality.ps1 -Library` reported 0 failing members; all 17 test projects it ran passed.
 
 ## Log
 

@@ -2577,7 +2577,7 @@ internal sealed class FtpSession(
     {
         if (window.Offset == 0)
         {
-            expectedSize = LimitToWindow(fileSize);
+            expectedSize = LimitToWindow(SizeToExpect(fileSize));
             return null;
         }
 
@@ -2629,6 +2629,12 @@ internal sealed class FtpSession(
         long remaining = window.Offset < 0 ? -window.Offset : size - window.Offset;
         return remaining < 0 || remaining > size ? null : remaining;
     }
+
+    /// <summary>
+    /// The bytes a download from the start expects for a <c>SIZE</c> count of <paramref name="size" />: a count of
+    /// 0 is unknown, so the data is read to its end, as curl 8.24.0 and 8.23.0 do (measured, BL-6980).
+    /// </summary>
+    private static long? SizeToExpect(long? size) => size is 0 ? null : size;
 
     private long? LimitToWindow(long? count) =>
         count is { } known && window.MaxDownload is { } max ? Math.Min(known, max) : count;
@@ -2725,8 +2731,8 @@ internal sealed class FtpSession(
         expectedSize == 0 ? AwaitEmptyDownloadAsync() : CopyDataAsync();
 
     /// <summary>
-    /// Waits for the data connection of a file <c>SIZE</c> announced as 0 bytes to send or end, and
-    /// takes none of what it sends, as curl 8.22.0 does (measured, BL-6125).
+    /// Waits for the data connection of a file the opening reply announced as <c>(0 bytes)</c> to send or end,
+    /// and takes none of what it sends, as curl 8.23.0 does (measured, BL-6980).
     /// </summary>
     private async ValueTask<TransferResult?> AwaitEmptyDownloadAsync()
     {
