@@ -260,7 +260,9 @@ that group's options through a `Curl.Engine` `TransferDispatch` the factory buil
 disposes when the group ends. Every group's `PoolingConnector` shares the run's one
 `ConnectionCache` (`EngineComposition.CreatePoolingConnector`), keyed on the group's
 `Curl.Engine`'s `OptionGroupConnectionSettings`, so a later group reuses an earlier group's connection when their
-TLS, proxy TLS and other connection settings are equal, and the runner closes the cache when the
+TLS, proxy TLS and other connection settings are equal - the TLS options only for a target that uses TLS, or an
+`ftp://` one of a group asking for TLS, whose kept control connection `AUTH` has secured, so a verifying group never
+runs on one a `-k` group opened (BL-7098) - and the runner closes the cache when the
 run ends (ADR-0285, BL-754).
 `%{urlnum}` (`UrlTransfer.UrlNumber`), `%{xfer_id}` and `%{conn_id}` count on across groups, the
 `-v`/trace output stays open for the whole run, `--fail-early` stops every group, and the exit

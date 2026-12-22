@@ -5,7 +5,7 @@ priority: High
 assignee: Claude
 pipeline: feature
 depends-on: []
-touches: [Transfer/Engine/Curl.Engine.UnitLibrary/OptionGroupConnectionSettings.cs]
+touches: [Transfer/Engine/Curl.Engine.UnitLibrary/OptionGroupConnectionSettings.cs, Transfer/Engine/Curl.Engine.UnitTests/OptionGroupConnectionSettingsFtpTests.cs, Hosts/Curl/Curl.Console.UnitTests/ReusedStartTlsCertificateCheckTests.cs, Hosts/Curl/Curl.Console/Internals.md]
 requirement: none
 created: 2026-12-22
 completed:
@@ -22,11 +22,28 @@ Found while working on BL-7062, by reading only; neither Curl nor curl was measu
 
 ## Acceptance criteria
 
-- [ ] Notes record what curl does for `-k --ssl-reqd ftp://h/a --next --ssl-reqd ftp://h/b` against a self-signed server, measured with `Record-CurlExchange.ps1`.
-- [ ] A test through the production composition pins Curl's answer. If curl reuses the unverified connection, an ADR states whether Curl does, and why.
+- [x] Notes record what curl does for `-k --ssl-reqd ftp://h/a --next --ssl-reqd ftp://h/b` against a self-signed server, measured with `Record-CurlExchange.ps1`.
+- [x] A test through the production composition pins Curl's answer. If curl reuses the unverified connection, an ADR states whether Curl does, and why.
 - [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+Measured with `Record-CurlExchange.ps1 -Ftp`, `-k --ssl-reqd ftp://h/a --next --ssl-reqd ftp://h/b` against its self-signed server:
+
+- curl 8.24.0 (official Windows build, LibreSSL) and 8.23.0 (Windows, Schannel): the second group did not take the kept control
+  connection; it opened a new one. The recorder serves one session, so that connection ended on `-m` (exit 28) before any
+  certificate was judged. With `-k` in both groups the connection was reused (one `AUTH`, two `RETR`, exit 0).
+- Both also opened a new connection when the second group differed only by `--cacert` or `--pinnedpubkey` (`-k` in both), and with
+  `--ftp-ssl-control` or `--ssl` in place of `--ssl-reqd`; 8.23.0 also for `--tls-max 1.2` (not run on 8.24.0). Without any of the
+  three, `ftp://` was reused though `-k` differed. 8.22.0 (Git for Windows) agreed in every case it was run on: all but
+  `--tls-max` and the reuse with `-k` in both groups.
+- curl 8.18.0 did reuse the unverified connection, and sent the second transfer's commands over it.
+
+Curl did reuse it: the new tests failed on the code before the fix with a second `RETR` on the unverified connection (`--ssl-reqd`,
+`--ssl`, `--ftp-ssl-control`, `--pinnedpubkey`, `--cacert`). With `--ftp-ssl-control` it exited 0, downloading the file from the unverified server.
+
+Cause: `OptionGroupConnectionSettings.ComparedFor` left the TLS options out for every target not opened with TLS. It now
+compares them for an `ftp://` target of a group that asks for TLS at any level. curl does the same, so no ADR.
 
 SMTP, IMAP and POP3 are not affected: they never keep a connection `STARTTLS` secured (pinned by `ReusedStartTlsCertificateCheckTests`).
 

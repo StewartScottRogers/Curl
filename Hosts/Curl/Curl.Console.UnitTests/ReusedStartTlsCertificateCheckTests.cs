@@ -15,7 +15,7 @@ namespace Curl.Console;
 /// <summary>
 /// Pins that no transfer of an option group with a certificate check runs on a connection an earlier group secured in
 /// place without that check (BL-7062, ADR-1715). FTP keeps such a connection, so the check judges it before it is
-/// reused; SMTP, IMAP and POP3 never keep one, so each of their transfers has a handshake of its own to check.
+/// reused, and a group whose TLS options differ never takes it (BL-7098); SMTP, IMAP and POP3 never keep one, so each of their transfers has a handshake of its own to check.
 /// </summary>
 [TestClass]
 public sealed class ReusedStartTlsCertificateCheckTests
@@ -93,6 +93,49 @@ public sealed class ReusedStartTlsCertificateCheckTests
         Assert.AreEqual(0, exitCode, StandardErrorText);
         CollectionAssert.AreEqual(new[] { 2 }, server.CountOverTls("RETR"));
         Assert.HasCount(1, check.Checked);
+    }
+
+    /// <summary>
+    /// curl 8.24.0 opened a second control connection for each of these second groups, measured with
+    /// <c>Record-CurlExchange.ps1 -Ftp</c> (BL-7098). The certificate is self-signed and the pin is wrong, so each ends
+    /// on the handshake of its own connection.
+    /// </summary>
+    [TestMethod]
+    [DataRow("--ssl-reqd", 60)]
+    [DataRow("--ftp-ssl-control", 60)]
+    [DataRow("--ssl", 60)]
+    [DataRow("--ssl-reqd", 90, "-k", "--pinnedpubkey", "sha256//AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=")]
+    public async Task RunAsync_SecondGroupVerifiesWhatTheInsecureFirstDidNot_OpensAConnectionItRefuses(string tlsOption, int expectedExitCode, params string[] secondGroupOptions)
+    {
+        using X509Certificate2 certificate = TestCertificate();
+        StartTlsServer server = new("ftp", certificate);
+
+        int exitCode = await RunAsync(server, ["-sS", "-k", "-m", "60", tlsOption, UrlOf("ftp"), "--next", "-sS", "-m", "60", tlsOption, .. secondGroupOptions, UrlOf("ftp")]);
+
+        Assert.AreEqual(expectedExitCode, exitCode, StandardErrorText);
+        CollectionAssert.AreEqual(new[] { 1, 0 }, server.CountOverTls("RETR"), "only the insecure group ran its transfer");
+        Assert.IsEmpty(server.CommandsOverTls[1], "the unverified server was sent nothing");
+    }
+
+    [TestMethod]
+    public async Task RunAsync_SecondGroupNamesAnotherCaFile_OpensItsOwnControlConnection()
+    {
+        using X509Certificate2 certificate = TestCertificate();
+        StartTlsServer server = new("ftp", certificate);
+        string caFile = Path.GetTempFileName();
+        try
+        {
+            await File.WriteAllTextAsync(caFile, certificate.ExportCertificatePem());
+
+            int exitCode = await RunAsync(server, ["-sS", "-k", "-m", "60", "--ssl-reqd", UrlOf("ftp"), "--next", "-sS", "-k", "-m", "60", "--ssl-reqd", "--cacert", caFile, UrlOf("ftp")]);
+
+            Assert.AreEqual(0, exitCode, StandardErrorText);
+            CollectionAssert.AreEqual(new[] { 1, 1 }, server.CountOverTls("RETR"));
+        }
+        finally
+        {
+            File.Delete(caFile);
+        }
     }
 
     private static string UrlOf(string scheme) => $"{scheme}://localhost:{ControlPort}/{(scheme == "ftp" ? "file.txt" : string.Empty)}";
