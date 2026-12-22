@@ -1,5 +1,5 @@
 ---
-id: BL-7093
+id: BL-7097
 title: List %{certs} for gophers://, ldaps://, mqtts:// and wss:// transfers
 priority: Low
 assignee: Claude
@@ -10,7 +10,7 @@ requirement: none
 created: 2026-12-22
 completed:
 ---
-# BL-7093 — List %{certs} for gophers://, ldaps://, mqtts:// and wss:// transfers
+# BL-7097 — List %{certs} for gophers://, ldaps://, mqtts:// and wss:// transfers
 
 ## Goal
 

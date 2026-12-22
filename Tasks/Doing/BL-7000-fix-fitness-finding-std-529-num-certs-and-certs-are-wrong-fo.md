@@ -53,7 +53,7 @@ The `touches` above are the review's likely source files, or the nearest match w
 - Reproduced and fixed. Cause: `%{certs}` came from the connection, not from the transfer's handshake; FTP set none; a failed handshake dropped what the server had sent. Rule and measurements in ADR-1713.
 - Measured with curl 8.24.0 (`curlimages/curl:8.24.0`) against nginx and vsftpd in Docker; Curl's build run on Linux (`dotnet/sdk:10.0`) against the same servers printed the same `%{num_certs}` in every case, before the commit.
 - Refused certificates carry them in the OpenSSL build only (the finding names Linux for that repro). A chain refused inside the handshake lists none, as curl.
-- Follow-ups: BL-7093 (gophers, ldaps, mqtts, wss list none), BL-7094 (HTTP/3 refusal).
+- Follow-ups: BL-7097 (gophers, ldaps, mqtts, wss list none), BL-7098 (HTTP/3 refusal).
 
 ## Log
 
