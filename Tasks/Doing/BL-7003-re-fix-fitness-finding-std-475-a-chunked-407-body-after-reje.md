@@ -38,10 +38,10 @@ The `touches` above are the review's likely source files, or the nearest match w
 
 ## Acceptance criteria
 
-- [ ] STD-475's acceptance check holds on the platforms it names.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] STD-475's acceptance check holds on the platforms it names.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 - [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
@@ -56,6 +56,12 @@ The `touches` above are the review's likely source files, or the nearest match w
   fails with "NTLM handshake rejected" and `auth_ntlm` sets `authproblem`, so its body should be skipped. Next step: make
   `GiveUpOnUnanswered407Async` skip the body only when `DrawsAuthenticationProblem` says so, or a bare NTLM challenge refuses
   a Type 3, and read it otherwise.
+- 2026-12-22: Fixed (ADR-1718). Cause: a `Content-Length` body was skipped for any sent credential and a chunked one never.
+  `GiveUpOnUnanswered407Async` now skips the body, whatever its framing, exactly when `DrawsAuthenticationProblem` says so, and reads it otherwise.
+  Measured with Git for Windows curl 8.22.0: with `--proxy-ntlm`, a bare `NTLM` to the second Type 1 ("NTLM handshake failure (internal error)") also
+  exits 7 at once without reading an endless chunked body, and under `-f` prints exit 22 `HTTP response code said error`, so the rule covers a bare
+  `NTLM` to any sent NTLM value. A refused Type 3 is still **not measured** (only read in curl's source; the antivirus blocked the script).
+  Tests: `FitnessStd475Tests.cs` and rows in `TcpConnectorProxyAuthProblemTests.cs`. BL-7108 is filed for `--proxy-anyauth` sending a second Type 1.
 
 ## Log
 
