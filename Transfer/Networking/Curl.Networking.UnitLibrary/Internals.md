@@ -127,7 +127,9 @@ UDP `Socket`; `DnsSocketOpener` (behind `IDnsSocketOpener`) also constructs the 
 `NetworkStream` a truncated DNS reply is asked again over. `SslStreamTlsProvider` (behind `ITlsProvider`, configured by
 `TlsClientOptions`) and `KerberosKdcProxyTlsClient` (below) are the only types that construct an `SslStream`; the provider runs the
 handshake over the plaintext `IConnection` through the internal `ConnectionStream`
-adapter and returns an `SslStreamConnection`. With `--cacert` (`TlsClientOptions.CaCertificateFile`)
+adapter and returns an `SslStreamConnection`. After the handshake `ConnectionStream` ends each read at a TLS record's end
+(`TlsRecordBoundaryFinder`) and holds what came after it; `SslStreamConnection` goes through the held records itself, so plaintext before a
+record that fails is returned and the next read throws the failure (ADR-1719, BL-7001). With `--cacert` (`TlsClientOptions.CaCertificateFile`)
 it trusts only the certificates in that PEM file, which the Schannel build reads through
 `SchannelCaCertificateFile` as curl's `schannel_verify.c` walks it, a `CERTIFICATE` block without
 its end line or yielding no certificate refusing the whole file with exit 77 through

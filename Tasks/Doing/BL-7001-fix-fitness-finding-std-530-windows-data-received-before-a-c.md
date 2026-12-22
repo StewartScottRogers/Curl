@@ -5,7 +5,7 @@ priority: Normal
 assignee: Claude
 pipeline: feature
 depends-on: []
-touches: [Transfer/Networking/Curl.Networking.UnitLibrary/SslStreamTlsProvider.cs]
+touches: [Transfer/Networking/Curl.Networking.UnitLibrary/SslStreamConnection.cs, Transfer/Networking/Curl.Networking.UnitLibrary/ConnectionStream.cs, Transfer/Networking/Curl.Networking.UnitLibrary/TlsRecordBoundaryFinder.cs]
 requirement: none
 created: 2026-12-21
 completed:
@@ -38,13 +38,20 @@ The `touches` above are the review's likely source files, or the nearest match w
 
 ## Acceptance criteria
 
-- [ ] STD-530's acceptance check holds on the platforms it names.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] STD-530's acceptance check holds on the platforms it names.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 - [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+- 2026-12-22: Reproduced on Windows with a loopback TLS 1.2 and 1.3 server: `[0]` when both records came in one segment, `12345[5]` when they came
+  300 ms apart. Git for Windows curl 8.22.0 and Windows' curl 8.23.0 print `12345[5]`, exit 56, either way. Cause: `SslStream.ReadAsync` decrypts
+  every whole record it holds and throws away the earlier ones' plaintext when a later one fails. Fixed (ADR-1719): `ConnectionStream` ends each
+  read at a record's end and `SslStreamConnection` goes through the held records itself, keeping the failure for the next read. The repro now prints
+  `12345[5]`, exit 56, in 8 of 8 runs. Tests: `FitnessStd530Tests.cs`, `TlsRecordBoundaryFinderTests.cs`. Left as it is: a bad record received
+  in the same segment as the server's last handshake message. The official 8.24.0 build and Linux were not run here; the fix is platform-neutral.
 
 ## Log
 

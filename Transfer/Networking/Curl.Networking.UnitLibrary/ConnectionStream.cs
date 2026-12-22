@@ -123,14 +123,78 @@ internal sealed class ConnectionStream(IConnection connection, bool ownsConnecti
     public bool HasReadAheadBytes => _readAhead is not null || !_readAheadBytes.IsEmpty;
 
     /// <summary>
-    /// Reads what the read-ahead read first, then the connection, once TLS has ended: the bytes that follow
-    /// <c>close_notify</c> are plain text, and the read-ahead's posted read may already have taken them (STD-429).
+    /// Gets or sets whether a read ends at the end of a TLS record, the bytes received past it held for the next read.
+    /// <see cref="System.Net.Security.SslStream" /> decrypts every whole record it holds in one read and drops what it has
+    /// decrypted when one of them fails, so <see cref="SslStreamConnection" /> hands it one record at a time (STD-530, ADR-1719).
+    /// </summary>
+    public bool EndsReadsAtRecordEnds { get; set; }
+
+    /// <summary>
+    /// Gets or sets whether a read takes held bytes only, failing with a <see cref="NoHeldBytesException" /> where it
+    /// would wait on the connection.
+    /// </summary>
+    public bool ReadsHeldBytesOnly { get; set; }
+
+    // Received past the end of the record the last read ended at, from a record's first byte on.
+    private ReadOnlyMemory<byte> _heldBytes;
+
+    private readonly TlsRecordBoundaryFinder _receivedRecords = new();
+
+    /// <summary>Gets whether bytes received past the end of the last record read are held.</summary>
+    public bool HoldsBytes => !_heldBytes.IsEmpty;
+
+    /// <summary>Gets whether <see cref="ReadPlaintextAsync" /> may have bytes to read that the connection no longer has.</summary>
+    public bool MayHavePlaintextBeforeConnection => HoldsBytes || HasReadAheadBytes;
+
+    /// <summary>Gets whether the held bytes begin with a whole record of content type <c>application_data</c>.</summary>
+    public bool HoldsWholeApplicationDataRecord => TlsRecordBoundaryFinder.StartsWithWholeApplicationDataRecord(_heldBytes.Span);
+
+    private int TakeHeldBytes(Span<byte> buffer)
+    {
+        var taken = Math.Min(buffer.Length, _heldBytes.Length);
+        _heldBytes.Span[..taken].CopyTo(buffer);
+        _heldBytes = _heldBytes[taken..];
+        return taken;
+    }
+
+    private int TakeHeldBytesToRecordEnd(Span<byte> buffer)
+    {
+        if (!HoldsBytes)
+        {
+            throw new NoHeldBytesException();
+        }
+
+        var available = _heldBytes.Span[..Math.Min(buffer.Length, _heldBytes.Length)];
+        return TakeHeldBytes(buffer[.._receivedRecords.TakeToRecordEnd(available)]);
+    }
+
+    // Follows the records in what the connection delivered, and holds what is past the end of the first when reads end there.
+    private int EndAtRecordEnd(ReadOnlySpan<byte> received)
+    {
+        var end = _receivedRecords.TakeToRecordEnd(received);
+        if (EndsReadsAtRecordEnds)
+        {
+            _heldBytes = received[end..].ToArray();
+            return end;
+        }
+
+        while (end < received.Length)
+        {
+            end += _receivedRecords.TakeToRecordEnd(received[end..]);
+        }
+
+        return end;
+    }
+
+    /// <summary>
+    /// Reads the held bytes first, then what the read-ahead read, then the connection, once TLS has ended: the bytes that follow
+    /// <c>close_notify</c> are plain text, and the read that took it, or the read-ahead's posted read, may already have taken them (STD-429).
     /// </summary>
     /// <param name="buffer">Where the bytes go.</param>
     /// <param name="cancellationToken">Cancels the read.</param>
     /// <returns>The number of bytes read; 0 at the end of the connection.</returns>
     public ValueTask<int> ReadPlaintextAsync(Memory<byte> buffer, CancellationToken cancellationToken) =>
-        ReadConnectionAsync(buffer, cancellationToken);
+        HoldsBytes ? ValueTask.FromResult(TakeHeldBytes(buffer.Span)) : ReadConnectionAsync(buffer, cancellationToken);
 
     /// <summary>
     /// Returns, without taking them, the bytes the read-ahead has already read that no read has taken, in the order
@@ -215,6 +279,14 @@ internal sealed class ConnectionStream(IConnection connection, bool ownsConnecti
             throw new IOException("The trust anchors failed to load before the answer was read.");
         }
 
+        return HoldsBytes || ReadsHeldBytesOnly
+            ? TakeHeldBytesToRecordEnd(buffer.Span)
+            : await ReceiveAsync(buffer, cancellationToken).ConfigureAwait(false);
+    }
+
+    // Reads the connection, after sending the writes held back, and shows what arrived to everything watching the records.
+    private async ValueTask<int> ReceiveAsync(Memory<byte> buffer, CancellationToken cancellationToken)
+    {
         await SendHeldWritesAsync(cancellationToken).ConfigureAwait(false);
         _hasRead = true;
         var read = await ReadConnectionAsync(buffer, cancellationToken).ConfigureAwait(false);
@@ -223,7 +295,7 @@ internal sealed class ConnectionStream(IConnection connection, bool ownsConnecti
         ReceivedRecordHeaders?.Observe(buffer.Span[..read]);
         TicketRecords?.ObserveReceived(buffer.Span[..read]);
         HandshakeRecords?.Append(buffer.Span[..read]);
-        return read;
+        return EndAtRecordEnd(buffer.Span[..read]);
     }
 
     // The first five bytes the connection delivered: the first record's header, its content type, version and length.

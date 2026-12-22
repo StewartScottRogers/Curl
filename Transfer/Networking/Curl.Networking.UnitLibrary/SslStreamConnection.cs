@@ -2,6 +2,7 @@ using System.Diagnostics.CodeAnalysis;
 using System.Net;
 using System.Net.Security;
 using System.Net.Sockets;
+using System.Runtime.ExceptionServices;
 using System.Security.Cryptography.X509Certificates;
 
 using Curl.Protocol.Abstractions;
@@ -138,7 +139,7 @@ internal sealed class SslStreamConnection(
         int read;
         try
         {
-            read = await sslStream.ReadAsync(buffer, cancellationToken).ConfigureAwait(false);
+            read = await ReadRecordsAsync(buffer, cancellationToken).ConfigureAwait(false);
         }
         catch (IOException) when (transport.TransportEnded)
         {
@@ -162,6 +163,46 @@ internal sealed class SslStreamConnection(
         ReportShutdownAfterCloseNotify(read, buffer.IsEmpty, TicketRecords, TicketEvents);
         TicketRecords?.ReportCloseNotifyAlert(TicketEvents);
         return read;
+    }
+
+    // What a record after the last plaintext returned failed with; every later read fails with it.
+    private ExceptionDispatchInfo? _failureAfterPlaintext;
+
+    // Reads one record's plaintext, then that of each whole record received with it. SslStream would do so itself, but
+    // drops what it has decrypted when a later record fails, where curl writes it and then exits 56 (STD-530, ADR-1719).
+    private async ValueTask<int> ReadRecordsAsync(Memory<byte> buffer, CancellationToken cancellationToken)
+    {
+        _failureAfterPlaintext?.Throw();
+        transport.EndsReadsAtRecordEnds = true;
+        var read = await sslStream.ReadAsync(buffer, cancellationToken).ConfigureAwait(false);
+        return read == 0 ? 0 : read + await ReadHeldRecordsAsync(buffer[read..], cancellationToken).ConfigureAwait(false);
+    }
+
+    private async ValueTask<int> ReadHeldRecordsAsync(Memory<byte> buffer, CancellationToken cancellationToken)
+    {
+        var total = 0;
+        transport.ReadsHeldBytesOnly = true;
+        try
+        {
+            for (var read = 1; read > 0 && total < buffer.Length && transport.HoldsWholeApplicationDataRecord; total += read)
+            {
+                read = await sslStream.ReadAsync(buffer[total..], cancellationToken).ConfigureAwait(false);
+            }
+        }
+        catch (NoHeldBytesException)
+        {
+            // The held records left carry no plaintext, as a TLS 1.3 session ticket does; the next read waits for more.
+        }
+        catch (IOException failure)
+        {
+            _failureAfterPlaintext = ExceptionDispatchInfo.Capture(failure);
+        }
+        finally
+        {
+            transport.ReadsHeldBytesOnly = false;
+        }
+
+        return total;
     }
 
     /// <summary>
@@ -275,7 +316,7 @@ internal sealed class SslStreamConnection(
                 TicketEvents.ReportInfo(SchannelCloseNotifyReceivedLine);
             }
 
-            return transport.HasReadAheadBytes ? new ReadAheadServedConnection(plaintext, transport) : plaintext;
+            return transport.MayHavePlaintextBeforeConnection ? new ReadAheadServedConnection(plaintext, transport) : plaintext;
         }
         catch (IOException)
         {
