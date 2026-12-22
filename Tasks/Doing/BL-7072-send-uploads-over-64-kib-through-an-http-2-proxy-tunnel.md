@@ -32,3 +32,4 @@ Found and measured while fixing BL-6979: Curl exits 2 with `another read operati
 ## Log
 
 - 2026-12-22: Created.
+- 2026-12-22: Backlog -> Doing. Criteria at claim: c15db578 799f64d3 c271975f efc6e1b7.

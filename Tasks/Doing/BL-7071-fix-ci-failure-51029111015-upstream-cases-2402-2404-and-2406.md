@@ -65,3 +65,4 @@ dump, when a case passes its hang limit, so the next CI failure names what the p
 - 2026-12-22: Created.
 - 2026-12-22: Backlog -> Doing. Criteria at claim: 36721a84 d8d42033 b867d7fa c271975f efc6e1b7.
 - 2026-12-22: Doing -> Backlog. Cause not proven; stopped for a reboot. Runs, what is ruled out and the next step are in Notes.
+- 2026-12-22: Backlog -> Doing. Criteria at claim: 36721a84 d8d42033 b867d7fa c271975f efc6e1b7.

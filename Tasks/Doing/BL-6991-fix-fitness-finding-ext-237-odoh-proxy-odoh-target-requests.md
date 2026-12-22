@@ -52,3 +52,4 @@ The `touches` above are the review's likely source files, or the nearest match w
 - 2026-12-21: Created.
 - 2026-12-22: Backlog -> Doing. Criteria at claim: d94065bf be179a8f 06ae493a c271975f efc6e1b7.
 - 2026-12-22: Doing -> Backlog. Not started: the PC was rebooted. The cause and the plan are in Notes.
+- 2026-12-22: Backlog -> Doing. Criteria at claim: d94065bf be179a8f 06ae493a c271975f efc6e1b7.
