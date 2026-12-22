@@ -1,4 +1,4 @@
-﻿using System.Collections.Concurrent;
+using System.Collections.Concurrent;
 using System.Globalization;
 using System.Net;
 using Curl.Http2;
@@ -282,7 +282,7 @@ internal sealed class Http2StreamConnection(Http2Session session, string scheme,
             return;
         }
 
-        _ = await session.WriteDataAsync(streamId, ReadOnlyMemory<byte>.Empty, isEndStream: true, cancellationToken).ConfigureAwait(false);
+        await FailingAtGoAwayAsync(session.WriteDataAsync(streamId, ReadOnlyMemory<byte>.Empty, isEndStream: true, cancellationToken).AsTask()).ConfigureAwait(false);
         FrameLog.FrameSent("DATA", streamId, 0);
         isRequestEnded = true;
         await GrowReceiveWindowOnceAsync(cancellationToken).ConfigureAwait(false);
@@ -442,14 +442,21 @@ internal sealed class Http2StreamConnection(Http2Session session, string scheme,
     /// </summary>
     /// <param name="frame">The DATA frame or completed header block.</param>
     /// <param name="fields">The decoded header block, or <see langword="null" /> for DATA.</param>
-    internal void Take(Http2StreamFrame frame, IReadOnlyList<HeaderField>? fields) => inbox.Enqueue(new ReceivedFrame(frame, fields, null));
+    internal void Take(Http2StreamFrame frame, IReadOnlyList<HeaderField>? fields) => inbox.Enqueue(new ReceivedFrame(frame, fields, null, null));
 
     /// <summary>
     /// Hands the stream the peer's reset of it, read while another stream was reading; the
     /// stream's next read fails with it (exit 92).
     /// </summary>
     /// <param name="reset">The reset.</param>
-    internal void TakeReset(Http2StreamResetException reset) => inbox.Enqueue(new ReceivedFrame(null, null, reset));
+    internal void TakeReset(Http2StreamResetException reset) => inbox.Enqueue(new ReceivedFrame(null, null, reset, null));
+
+    /// <summary>
+    /// Hands the stream a GOAWAY that leaves it unprocessed; once the stream has taken the frames it already holds, its
+    /// next read fails with it (STD-522).
+    /// </summary>
+    /// <param name="goAway">The GOAWAY.</param>
+    internal void TakeGoAway(Http2GoAwayException goAway) => inbox.Enqueue(new ReceivedFrame(null, null, null, goAway));
 
     /// <summary>
     /// Hands the stream the fields of a response head the connection failed in the middle of: curl has
@@ -491,6 +498,11 @@ internal sealed class Http2StreamConnection(Http2Session session, string scheme,
             isRequestEnded = bodyLength == 0 && !fields.Exists(field => field.Name == "content-length");
             isHeadRequest = fields.Contains(new HeaderField(":method", "HEAD"));
             streamId = await session.StartStreamAsync(this, fields, isRequestEnded, cancellationToken).ConfigureAwait(false);
+        }
+        catch (InvalidOperationException) when (session.Frames.PeerGoAway is not null)
+        {
+            // The GOAWAY came between the pool sharing the connection and this stream's start: nothing was sent (STD-522).
+            throw new HttpTransferException(CurlExitCode.RecvError, HttpTransferMessages.ReceiveFailed) { IsStreamRefused = true };
         }
         catch (InvalidOperationException)
         {
@@ -598,7 +610,23 @@ internal sealed class Http2StreamConnection(Http2Session session, string scheme,
         }
 
         isReceiveWindowGrown = true;
-        await session.GrowStreamReceiveWindowAsync(streamId, ReceiveBytesPerSecond, cancellationToken).ConfigureAwait(false);
+        await FailingAtGoAwayAsync(session.GrowStreamReceiveWindowAsync(streamId, ReceiveBytesPerSecond, cancellationToken).AsTask()).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Awaits a write on the stream. When another stream has read a GOAWAY that leaves this one unprocessed, the write
+    /// fails the transfer as reading that GOAWAY does (STD-522).
+    /// </summary>
+    private async ValueTask FailingAtGoAwayAsync(Task write)
+    {
+        try
+        {
+            await write.ConfigureAwait(false);
+        }
+        catch (Http2GoAwayException goAway)
+        {
+            throw FailureOf(goAway)!;
+        }
     }
 
     // BL-5312: a request with a -H Content-Length and no body never reaches the body writer, so
@@ -682,7 +710,9 @@ internal sealed class Http2StreamConnection(Http2Session session, string scheme,
     private async ValueTask<int> WriteDataFrameAsync(ReadOnlyMemory<byte> data, CancellationToken cancellationToken)
     {
         bool isLast = bodyBytesSent + data.Length == bodyLength;
-        int sent = await session.WriteBodyDataAsync(this, data, isLast, cancellationToken).ConfigureAwait(false);
+        Task<int> write = session.WriteBodyDataAsync(this, data, isLast, cancellationToken).AsTask();
+        await FailingAtGoAwayAsync(write).ConfigureAwait(false);
+        int sent = await write.ConfigureAwait(false);
         bodyBytesSent += sent;
         isRequestEnded = isLast && sent == data.Length;
         if (sent > 0)
@@ -725,6 +755,10 @@ internal sealed class Http2StreamConnection(Http2Session session, string scheme,
         if (next.Reset is { } reset)
         {
             EndOnCleanReset(reset);
+        }
+        else if (next.GoAway is { } goAway)
+        {
+            throw FailureOf(goAway)!;
         }
         else if (next.Frame!.Type == Http2FrameType.Headers)
         {

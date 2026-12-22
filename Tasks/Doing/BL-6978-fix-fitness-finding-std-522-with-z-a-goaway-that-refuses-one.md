@@ -5,7 +5,7 @@ priority: High
 assignee: Claude
 pipeline: feature
 depends-on: []
-touches: [Wire/Http2/Curl.Http2.UnitLibrary/Http2Connection.cs, Wire/Http2/Curl.Http2.UnitLibrary/Http2GoAwayException.cs, Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary/Http2Session.cs]
+touches: [Wire/Http2/Curl.Http2.UnitLibrary/Http2Connection.cs, Wire/Http2/Curl.Http2.UnitLibrary/Http2GoAwayException.cs, Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary/Http2Session.cs, Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary/Http2StreamConnection.cs, Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary/ReceivedFrame.cs]
 requirement: none
 created: 2026-12-21
 completed:
@@ -45,13 +45,18 @@ The `touches` above are the review's likely source files, or the nearest match w
 
 ## Acceptance criteria
 
-- [ ] STD-522's acceptance check holds on the platforms it names.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] STD-522's acceptance check holds on the platforms it names.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 - [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+- Cause: `Http2Connection` threw one `Http2GoAwayException` whether the GOAWAY refused a stream or ended the connection, and `Http2Session` kept it as the connection's failure, so every stream failed. Now the frame layer forgets only the streams above the last stream ID and says with `EndsConnection` whether the rest can go on; the session hands the GOAWAY to the refused streams, which retry as before (ADR-0900). An error GOAWAY before a covered stream's head still ends the connection (BL-7009).
+- Two races closed too: a write on a stream refused by a GOAWAY another stream read, and a request started on a shared connection after its GOAWAY (it failed with exit 16), are both retried.
+- Tests: `Std522GoAwayTests`, `FitnessStd522Tests` (failing before the fix). `Measure-CodeQuality.ps1` on both libraries: 0 failing members.
+- Measured with `nginx:1.30.8-alpine`, files compared with `f.bin` by hash. Finding's set-up, TLS: before, 7 and 5 of 10 files truncated on Windows and 4 of 10 twice on Linux; after, ten times `0:300000` in 5 of 5 runs on Windows and 5 of 5 on Linux (the built `curl.dll` in `dotnet/sdk:10.0`). h2c: 3 of 3 on Windows. Default nginx, 1100 URLs: 3 of 3 on each. curl 8.24.0 on Windows: ten times `0:300000` too.
 
 ## Log
 
