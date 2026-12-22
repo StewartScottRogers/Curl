@@ -75,6 +75,8 @@ The `touches` above are the review's likely source files, or the nearest match w
 
 ## Notes
 
+- 2026-12-22 (from BL-6980, measured on curl 8.24.0): when the size comes from the `150` reply instead of SIZE, the same rule holds: `150 ... (0 bytes)` with data writes everything and exits 18, and a non-zero `150` hint shorter than the data does too. Curl still takes nothing for the first (`AwaitEmptyDownloadAsync`, 8.23.0 behaviour). Cover both here.
+
 ## Log
 
 - 2026-12-21: Created.

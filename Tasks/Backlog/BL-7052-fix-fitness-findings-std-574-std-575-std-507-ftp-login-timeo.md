@@ -105,6 +105,8 @@ The `touches` above are the review's likely source files, or the nearest match w
 
 ## Notes
 
+- 2026-12-22 (from BL-6980, measured on curl 8.24.0): `-r 0-4` on an empty file of unknown size sends no `ABOR`; check it with STD-507 item 4.
+
 ## Log
 
 - 2026-12-21: Created.
