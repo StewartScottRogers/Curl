@@ -27,6 +27,17 @@ internal sealed class AzureStorageClient(IConnector connector, ITransferContext 
     internal static AzureStorageEndpoint Operation(AzureStorageEndpoint endpoint, string path, string operationQuery) =>
         endpoint with { Path = path, Query = string.Join('&', new[] { operationQuery, endpoint.Query }.Where(part => part.Length > 0)) };
 
+    /// <summary>Gives the first of <paramref name="selectors"/> that names a parameter of <paramref name="query"/>, whatever its case and percent-encoding.</summary>
+    /// <param name="query">The URL's query, percent-encoded, without a <c>?</c>.</param>
+    /// <param name="selectors">The parameter names to look for, in lower case.</param>
+    /// <returns>The name found, or <see langword="null"/> when the query has none of them.</returns>
+    /// <exception cref="AzureStorageTransferException">Exit 3 when a name is not valid UTF-8 once decoded.</exception>
+    internal static string? SelectorIn(string query, IReadOnlyList<string> selectors)
+    {
+        string[] names = [.. query.Split('&').Select(pair => TextOf(pair.Split('=')[0], "query"))];
+        return selectors.FirstOrDefault(selector => names.Contains(selector, StringComparer.OrdinalIgnoreCase));
+    }
+
     /// <summary>Sends a request and reads its successful response.</summary>
     /// <typeparam name="T">What the response gives.</typeparam>
     /// <param name="method">The method.</param>

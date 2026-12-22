@@ -22,12 +22,13 @@ The Azure form of EXT-230 (BL-6983, ADR-1687), reported by that task's lane from
 
 ## Acceptance criteria
 
-- [ ] Tests show an upload with a sub-resource query leaves the object's data alone, below and above the block-upload size, for `az://` and `abfs://`.
-- [ ] A SAS token in the query still works for an ordinary upload.
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] Tests show an upload with a sub-resource query leaves the object's data alone, below and above the block-upload size, for `az://` and `abfs://`.
+- [x] A SAS token in the query still works for an ordinary upload.
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 - [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+- 2026-12-22: Confirmed from the requests the library records (fake connector, not Azure or an emulator): a block upload sent the URL's `comp` beside its own on every block, and a Data Lake upload sent it on the truncating Path Create. Fixed in `AzureBlobOperations` and `AzureDataLakeOperations` (ADR-1700): `az://` below the block size still PUTs to the sub-resource; the rest is refused with exit 4 before connecting, and a SAS token still passes. Commit: `fix(extensions): BL-7079`. `Measure-CodeQuality.ps1 -Library` for the library: 0 failing members.
 
 ## Log
 

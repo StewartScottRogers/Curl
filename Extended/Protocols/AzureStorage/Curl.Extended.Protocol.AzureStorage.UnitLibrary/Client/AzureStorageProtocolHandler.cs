@@ -60,7 +60,7 @@ internal sealed class AzureStorageProtocolHandler(IConnector connector, Func<str
     {
         if (context.Url.Scheme != "az")
         {
-            return new AzureDataLakeOperations(client, blockSize).TransferAsync(endpoint, context.Upload, output);
+            return new AzureDataLakeOperations(client, blockSize, context.Url.Scheme).TransferAsync(endpoint, context.Upload, output);
         }
 
         AzureBlobOperations operations = new(client, blockSize, maxBlockCount);
