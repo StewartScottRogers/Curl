@@ -8,7 +8,7 @@ depends-on: []
 touches: [Extended/Features/Har/Curl.Extension.Har.UnitLibrary/HarTransferHook.cs, CommandLine/Output/Curl.Output.UnitLibrary/DiagnosticLogWriter.cs, Extended/Features/CodeGeneration/Curl.Extension.CodeGeneration.UnitLibrary/CodeFile.cs, Extended/Features/CompressionDictionary/Curl.Extension.CompressionDictionary.UnitLibrary/DictionaryStore.cs, Extended/Features/CodeGeneration/Curl.Extension.CodeGeneration.UnitLibrary/CodeGenerationTransferHook.cs, Transfer/Core/Curl.Core.UnitLibrary/FileSystem/OwnerOnlyFile.cs, Hosts/Curl/Curl.Console/RunDiagnosticLog.cs, Hosts/Api/Curl.Api/Composition/ClientDiagnosticLog.cs]
 requirement: none
 created: 2026-12-21
-completed:
+completed: 2026-12-22
 ---
 # BL-6996 — Fix fitness findings EXT-221, EXT-255: Linux output files and dictionaries holding private data stay world-readable
 
@@ -51,7 +51,7 @@ The `touches` above are the review's likely source files, or the nearest match w
 - [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
 - [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
 - [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
 
@@ -73,8 +73,10 @@ Gates (Windows): Core, Har, CodeGeneration, CompressionDictionary, Console and A
 failing member (Api re-measured after the split). `Curl.Extended.Protocol.S3.UnitTests` was left out of the coverage
 run: it hangs under the collector (BL-7099). Core's five IDN tests fail on Linux only with no locale set (BL-7100). The full merged measurement on the rebased
 tree is left to CI's quality job.
+- 2026-12-22: CI run 51168249836 (18a2f634ab): Build and test passed on Windows and Linux, and Quality gates (windows-latest) passed. macOS had not run yet.
 
 ## Log
 
 - 2026-12-21: Created.
 - 2026-12-22: Backlog -> Doing. Criteria at claim: 7129ec14 cb1a1c89 be179a8f 06ae493a c271975f efc6e1b7.
+- 2026-12-22: Doing -> Done. Fixed and pushed; CI run 51168249836 (18a2f634ab) passed the build, fast tests and quality gates on Windows and the build and fast tests on Linux.

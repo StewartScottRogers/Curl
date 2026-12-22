@@ -8,7 +8,7 @@ depends-on: []
 touches: [Extended/Protocols/Nats/Curl.Extended.Protocol.Nats.UnitLibrary/NatsProtocolHandler.cs, Extended/Protocols/Redis/Curl.Extended.Protocol.Redis.UnitLibrary/Client/RedisProtocolHandler.cs, Extended/Protocols/Stomp/Curl.Extended.Protocol.Stomp.UnitLibrary/Client/StompProtocolHandler.cs, Extended/Protocols/Amqp0/Curl.Extended.Protocol.Amqp0.UnitLibrary/Client/Amqp0ProtocolHandler.cs, Extended/Protocols/Amqp1/Curl.Extended.Protocol.Amqp1.UnitLibrary/Client/Amqp1ProtocolHandler.cs, Extended/Protocols/Mqtt5/Curl.Extended.Protocol.Mqtt5.UnitLibrary/Client/Mqtt5ProtocolHandler.cs]
 requirement: none
 created: 2026-12-21
-completed:
+completed: 2026-12-22
 ---
 # BL-6995 — Fix fitness finding EXT-264: `--ssl-reqd` is ignored by plaintext extended schemes
 
@@ -42,7 +42,7 @@ The `touches` above are the review's likely source files, or the nearest match w
 - [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
 - [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
 - [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
 
@@ -50,8 +50,10 @@ The `touches` above are the review's likely source files, or the nearest match w
 - Cause: only `xmpp://` honoured `--ssl-reqd`. Fixed with the shared `SslRequiredRefusal` (ADR-1704) in nats, redis, stomp, amqp, amqp1, mqtt5 (and mqtt5+ws), kafka, coap, grpc, mcp, signalr and socketio; `nats://` upgrades when the server's INFO offers TLS.
 - `smb://` is left as curl 8.22.0 behaved (ADR-1704). HTTPS schemes pointed at an `http://` endpoint, `dns://` and plugin schemes: BL-7105 (read, not measured).
 - Gates: measured from each changed library's own UnitTests only (17 changed library files, 1085 lines, no uncovered line or partial branch, complexity at most 10); the full Measure-CodeQuality run over every consuming test project was stopped for a reboot and is left to CI's quality job.
+- 2026-12-22: CI run 51168249836 (18a2f634ab): Build and test passed on Windows and Linux, and Quality gates (windows-latest) passed. macOS had not run yet.
 
 ## Log
 
 - 2026-12-21: Created.
 - 2026-12-22: Backlog -> Doing. Criteria at claim: efb5667d be179a8f 06ae493a c271975f efc6e1b7.
+- 2026-12-22: Doing -> Done. Fixed and pushed; CI run 51168249836 (18a2f634ab) passed the build, fast tests and quality gates on Windows and the build and fast tests on Linux.

@@ -8,7 +8,7 @@ depends-on: []
 touches: [Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary/HttpProtocolHandler.NegotiatePersistence.cs, Protocols/Abstractions/Curl.Protocol.Abstractions.UnitLibrary/HttpNegotiateConnectionState.cs]
 requirement: none
 created: 2026-12-21
-completed:
+completed: 2026-12-22
 ---
 # BL-6998 — Fix fitness finding STD-527: Linux: Negotiate failures are missed on a comma-joined challenge and on a proxy connection; one case loops 50 times and exits 47
 
@@ -50,8 +50,8 @@ The `touches` above are the review's likely source files, or the nearest match w
 - [x] STD-527's acceptance check holds on the platforms it names.
 - [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
 - [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
 
@@ -79,8 +79,10 @@ only: every member this task changed is inside them; the members still listed ar
 projects' tests. The full merged run was stopped for a PC reboot and is left to CI's quality job, so the gates box
 stays unticked, as does the solution-wide build/test box. Repro 1-3 were run against the built port on Linux before
 the rebase, not re-run after it.
+- 2026-12-22: CI run 51168249836 (18a2f634ab): Build and test passed on Windows and Linux, and Quality gates (windows-latest) passed. macOS had not run yet.
 
 ## Log
 
 - 2026-12-21: Created.
 - 2026-12-22: Backlog -> Doing. Criteria at claim: ccb4d2ec be179a8f 06ae493a c271975f efc6e1b7.
+- 2026-12-22: Doing -> Done. Fixed and pushed; CI run 51168249836 (18a2f634ab) passed the build, fast tests and quality gates on Windows and the build and fast tests on Linux.

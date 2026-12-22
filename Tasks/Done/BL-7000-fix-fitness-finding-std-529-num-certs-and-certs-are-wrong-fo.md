@@ -8,7 +8,7 @@ depends-on: []
 touches: [CommandLine/Output/Curl.Output.UnitLibrary/TransferWriteOutVariables.cs]
 requirement: none
 created: 2026-12-21
-completed:
+completed: 2026-12-22
 ---
 # BL-7000 — Fix fitness finding STD-529: `%{num_certs}` and `%{certs}` are wrong for reused connections, FTPS, and refused certificates
 
@@ -46,7 +46,7 @@ The `touches` above are the review's likely source files, or the nearest match w
 - [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
 - [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
 - [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
 
@@ -55,8 +55,10 @@ The `touches` above are the review's likely source files, or the nearest match w
 - Refused certificates carry them in the OpenSSL build only (the finding names Linux for that repro). A chain refused inside the handshake lists none, as curl.
 - Gates: measured on the eight changed libraries from their own `UnitTests` coverage only; every changed member is inside them (other listed members were not changed here). The full merged run is left to CI's quality job. `dotnet format --verify-no-changes` reports pre-existing encoding and final-newline findings (BL-7093).
 - Follow-ups: BL-7101 (gophers, ldaps, mqtts, wss list none), BL-7102 (HTTP/3 refusal).
+- 2026-12-22: CI run 51168249836 (18a2f634ab): Build and test passed on Windows and Linux, and Quality gates (windows-latest) passed. macOS had not run yet.
 
 ## Log
 
 - 2026-12-21: Created.
 - 2026-12-22: Backlog -> Doing. Criteria at claim: 33f8f459 be179a8f 06ae493a c271975f efc6e1b7.
+- 2026-12-22: Doing -> Done. Fixed and pushed; CI run 51168249836 (18a2f634ab) passed the build, fast tests and quality gates on Windows and the build and fast tests on Linux.
