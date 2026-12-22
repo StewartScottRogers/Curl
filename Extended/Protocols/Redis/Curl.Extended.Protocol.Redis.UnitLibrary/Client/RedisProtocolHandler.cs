@@ -1,3 +1,4 @@
+using Curl.Extension.Abstractions;
 using Curl.Protocol.Abstractions;
 
 namespace Curl.Extended.Protocol.Redis.Client;
@@ -23,6 +24,11 @@ internal sealed class RedisProtocolHandler(IConnector connector) : IProtocolHand
     public async ValueTask<TransferResult> ExecuteAsync(ITransferContext context)
     {
         ArgumentNullException.ThrowIfNull(context);
+        if (SslRequiredRefusal.RefusalOf(context, SecureScheme) is { } refusal)
+        {
+            return refusal;
+        }
+
         return RedisUrlCommand.Parse(context.Url.AbsolutePath) is { } command
             ? await TransferAsync(context, command).ConfigureAwait(false)
             : TransferResult.Failure(CurlExitCode.UrlMalformat, RedisClientMessages.NoCommand);

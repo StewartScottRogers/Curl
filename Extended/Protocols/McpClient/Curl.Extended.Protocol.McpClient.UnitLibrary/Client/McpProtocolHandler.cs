@@ -1,6 +1,7 @@
 using Curl.Extended.Protocol.McpClient.Stdio;
 using Curl.Extended.Protocol.McpClient.StreamableHttp;
 using Curl.Extended.Protocol.McpClient.Wire;
+using Curl.Extension.Abstractions;
 using Curl.Protocol.Abstractions;
 
 namespace Curl.Extended.Protocol.McpClient.Client;
@@ -33,6 +34,11 @@ internal sealed class McpProtocolHandler(IConnector connector, IMcpServerProcess
     public async ValueTask<TransferResult> ExecuteAsync(ITransferContext context)
     {
         ArgumentNullException.ThrowIfNull(context);
+        if (RefusalUnderSslRequired(context) is { } refusal)
+        {
+            return refusal;
+        }
+
         McpToolCall? call = context.PostData is { } body ? McpToolCall.From(body) : null;
         if (context.PostData is not null && call is null)
         {
@@ -56,6 +62,12 @@ internal sealed class McpProtocolHandler(IConnector connector, IMcpServerProcess
             return await TransferAsync(flow, session, call, context.PostData?.Length ?? 0, context.CancellationToken).ConfigureAwait(false);
         }
     }
+
+    // mcp+stdio:// runs a local program and opens no connection, so there is nothing for TLS to protect.
+    private static TransferResult? RefusalUnderSslRequired(ITransferContext context) =>
+        string.Equals(context.Url.Scheme, StdioScheme, StringComparison.OrdinalIgnoreCase)
+            ? null
+            : SslRequiredRefusal.RefusalOf(context, McpHttpSession.SecureScheme);
 
     // A tool call the server received and then refused still sent its body: %{size_upload} counts it (EXT-224, BL-6905).
     private static TransferReport UploadReportOf(McpClientFlow flow, long bodyLength) =>

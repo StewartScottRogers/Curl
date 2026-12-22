@@ -1,3 +1,4 @@
+using Curl.Extension.Abstractions;
 using System.Buffers.Binary;
 using System.Net;
 using System.Net.Sockets;
@@ -43,6 +44,11 @@ internal sealed class CoapProtocolHandler(IDatagramConnector connector, Func<int
     public async ValueTask<TransferResult> ExecuteAsync(ITransferContext context)
     {
         ArgumentNullException.ThrowIfNull(context);
+        if (SslRequiredRefusal.RefusalOf(context, CoapRequest.SecureScheme) is { } refusal)
+        {
+            return refusal;
+        }
+
         try
         {
             return await TransferAsync(context).ConfigureAwait(false);

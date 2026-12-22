@@ -31,6 +31,11 @@ internal sealed class StompProtocolHandler(IConnector connector) : IProtocolHand
     public async ValueTask<TransferResult> ExecuteAsync(ITransferContext context)
     {
         ArgumentNullException.ThrowIfNull(context);
+        if (SslRequiredRefusal.RefusalOf(context, SecureScheme) is { } refusal)
+        {
+            return refusal;
+        }
+
         string path = context.Url.AbsolutePath;
         if (path.Length <= 1)
         {

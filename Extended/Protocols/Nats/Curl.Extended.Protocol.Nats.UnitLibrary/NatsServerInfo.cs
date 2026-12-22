@@ -5,11 +5,12 @@ namespace Curl.Extended.Protocol.Nats;
 
 /// <summary>
 /// The fields of a server's <c>INFO</c> the client acts on (NATS client protocol, "INFO"): whether it
-/// requires TLS and the largest payload it accepts.
+/// requires or offers TLS and the largest payload it accepts.
 /// </summary>
 /// <param name="TlsRequired">Whether <c>tls_required</c> is true.</param>
+/// <param name="TlsAvailable">Whether <c>tls_available</c> is true: the server takes TLS and plain clients alike.</param>
 /// <param name="MaxPayload">The <c>max_payload</c>, or <see cref="DefaultMaxPayload"/> when absent.</param>
-internal sealed record NatsServerInfo(bool TlsRequired, long MaxPayload)
+internal sealed record NatsServerInfo(bool TlsRequired, bool TlsAvailable, long MaxPayload)
 {
     /// <summary>The server's default <c>max_payload</c>, 1 MB, used when INFO leaves it out.</summary>
     public const long DefaultMaxPayload = 1048576;
@@ -40,7 +41,7 @@ internal sealed record NatsServerInfo(bool TlsRequired, long MaxPayload)
     }
 
     private static NatsServerInfo Of(JsonElement info) =>
-        new(IsTrue(info, "tls_required"), MaxPayloadOf(info));
+        new(IsTrue(info, "tls_required"), IsTrue(info, "tls_available"), MaxPayloadOf(info));
 
     private static bool IsTrue(JsonElement info, string name) =>
         info.TryGetProperty(name, out JsonElement value) && value.ValueKind == JsonValueKind.True;

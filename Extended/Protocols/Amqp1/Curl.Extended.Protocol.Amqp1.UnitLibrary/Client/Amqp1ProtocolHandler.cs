@@ -36,6 +36,11 @@ public sealed class Amqp1ProtocolHandler : IProtocolHandler
     public async ValueTask<TransferResult> ExecuteAsync(ITransferContext context)
     {
         ArgumentNullException.ThrowIfNull(context);
+        if (SslRequiredRefusal.RefusalOf(context, SecureScheme) is { } refusal)
+        {
+            return refusal;
+        }
+
         string path = context.Url.AbsolutePath;
         if (path.Length <= 1)
         {
