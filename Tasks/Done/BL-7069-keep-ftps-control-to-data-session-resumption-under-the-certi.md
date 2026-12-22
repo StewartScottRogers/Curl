@@ -8,7 +8,7 @@ depends-on: []
 touches: [Hosts/Curl/Curl.Console/CurlComposition.cs, Transfer/Networking/Curl.Networking.UnitLibrary/HandBuiltTlsProvider.cs]
 requirement: none
 created: 2026-12-22
-completed:
+completed: 2026-12-22
 ---
 # BL-7069 — Keep FTPS control-to-data session resumption under the certificate-check extensions
 
@@ -26,7 +26,7 @@ A regression from BL-6982, found by its review and confirmed in the code: `CurlC
 - [x] A session from `--ssl-sessions` or another transfer still never skips a check.
 - [x] A test fails if the console's composition stops applying `TlsOptionsUnderChecks` or the checking connector.
 - [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
 
@@ -41,3 +41,4 @@ A regression from BL-6982, found by its review and confirmed in the code: `CurlC
 
 - 2026-12-22: Created.
 - 2026-12-22: Backlog -> Doing. Criteria at claim: eb2ef07b fe9ad901 cc4a0425 c271975f efc6e1b7.
+- 2026-12-22: Doing -> Done. CI run 51099543565 (40e81d530a) passed build, fast tests and quality on Windows and the build and tests on Linux. GitHub had no macOS runner, so macOS is not yet run.
