@@ -1,6 +1,6 @@
+using System.Net;
 using Curl.Protocol.Abstractions;
 using Curl.WebSocket;
-using System.Net;
 
 namespace Curl.Extended.Protocol.SignalR.Client;
 

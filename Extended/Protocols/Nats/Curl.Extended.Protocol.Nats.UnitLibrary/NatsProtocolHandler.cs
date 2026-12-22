@@ -37,6 +37,12 @@ public sealed class NatsProtocolHandler(IConnector connector, Func<string> newIn
     public async ValueTask<TransferResult> ExecuteAsync(ITransferContext context)
     {
         ArgumentNullException.ThrowIfNull(context);
+        // Without a TLS provider nats:// can never upgrade, so --ssl-reqd is refused before connecting.
+        if (tlsProvider is null && SslRequiredRefusal.RefusalOf(context, SecureScheme) is { } refusal)
+        {
+            return refusal;
+        }
+
         try
         {
             return await TransferAsync(context).ConfigureAwait(false);
@@ -53,12 +59,6 @@ public sealed class NatsProtocolHandler(IConnector connector, Func<string> newIn
 
     private async ValueTask<TransferResult> TransferAsync(ITransferContext context)
     {
-        // Without a TLS provider nats:// can never upgrade, so --ssl-reqd is refused before connecting.
-        if (tlsProvider is null && SslRequiredRefusal.RefusalOf(context, SecureScheme) is { } refusal)
-        {
-            return refusal;
-        }
-
         NatsRequest request = NatsRequest.Of(context.Url, await RequestBodyAsync(context).ConfigureAwait(false));
         if (request.Kind != NatsRequestKind.Subscribe)
         {
@@ -75,7 +75,7 @@ public sealed class NatsProtocolHandler(IConnector connector, Func<string> newIn
 
         context.Progress.ReportTransferStarted();
         var session = new NatsSession(connection, context, newInbox);
-        NatsTlsUpgrade? upgrade = isSecure || context.SslLevel == TransportSecurityLevel.Required ? UpgradeFor(context, onlyWhenOffered: !isSecure) : null;
+        NatsTlsUpgrade? upgrade = UpgradeFor(context, isSecure);
         TransferResult result = await ExchangeAsync(session, request, isSecure, upgrade).ConfigureAwait(false);
         await session.Connection.DisposeAsync().ConfigureAwait(false);
         return result;
@@ -92,9 +92,11 @@ public sealed class NatsProtocolHandler(IConnector connector, Func<string> newIn
         };
     }
 
-    private NatsTlsUpgrade? UpgradeFor(ITransferContext context, bool onlyWhenOffered) => tlsProvider is null
-        ? null
-        : new NatsTlsUpgrade(tlsProvider, context.Url.IdnHost, context.Events, SilenceMeansHandshakeFirst, timeProvider ?? TimeProvider.System, onlyWhenOffered);
+    // natss:// always starts TLS itself; nats:// does so only under --ssl-reqd, and only when the server offers it.
+    private NatsTlsUpgrade? UpgradeFor(ITransferContext context, bool isSecure) =>
+        tlsProvider is not null && (isSecure || context.SslLevel == TransportSecurityLevel.Required)
+            ? new NatsTlsUpgrade(tlsProvider, context.Url.IdnHost, context.Events, SilenceMeansHandshakeFirst, timeProvider ?? TimeProvider.System, OnlyWhenOffered: !isSecure)
+            : null;
 
     /// <summary>
     /// Gives the payload to publish: <c>-d</c>'s data when there is any, otherwise the whole

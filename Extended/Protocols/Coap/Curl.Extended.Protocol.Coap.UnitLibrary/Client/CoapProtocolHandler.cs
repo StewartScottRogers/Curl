@@ -1,4 +1,3 @@
-using Curl.Extension.Abstractions;
 using System.Buffers.Binary;
 using System.Net;
 using System.Net.Sockets;
@@ -7,6 +6,7 @@ using Curl.Extended.Protocol.Coap.Blockwise;
 using Curl.Extended.Protocol.Coap.Observe;
 using Curl.Extended.Protocol.Coap.Secure;
 using Curl.Extended.Protocol.Coap.Wire;
+using Curl.Extension.Abstractions;
 using Curl.Protocol.Abstractions;
 
 namespace Curl.Extended.Protocol.Coap.Client;

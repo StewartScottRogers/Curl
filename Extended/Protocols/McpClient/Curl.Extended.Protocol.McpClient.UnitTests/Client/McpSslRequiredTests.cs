@@ -1,6 +1,6 @@
+using System.Net;
 using Curl.Extended.Protocol.McpClient.Stdio;
 using Curl.Protocol.Abstractions;
-using System.Net;
 
 namespace Curl.Extended.Protocol.McpClient.Client;
 

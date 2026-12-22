@@ -1,5 +1,5 @@
-using Curl.Protocol.Abstractions;
 using System.Net;
+using Curl.Protocol.Abstractions;
 
 namespace Curl.Extended.Protocol.Kafka.Client;
 

@@ -1,6 +1,6 @@
-using Curl.Extension.Abstractions;
 using System.Runtime.CompilerServices;
 using Curl.Extended.Protocol.SignalR.Transport;
+using Curl.Extension.Abstractions;
 using Curl.Protocol.Abstractions;
 using Curl.WebSocket;
 

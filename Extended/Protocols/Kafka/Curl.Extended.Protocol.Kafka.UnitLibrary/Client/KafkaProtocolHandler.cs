@@ -1,7 +1,7 @@
-using Curl.Extension.Abstractions;
 using System.Runtime.CompilerServices;
 using Curl.Extended.Protocol.Kafka.Wire;
 using Curl.Extended.Protocol.Kafka.Wire.KafkaSasl;
+using Curl.Extension.Abstractions;
 using Curl.Protocol.Abstractions;
 
 namespace Curl.Extended.Protocol.Kafka.Client;

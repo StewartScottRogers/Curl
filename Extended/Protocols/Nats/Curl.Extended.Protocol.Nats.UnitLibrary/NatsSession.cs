@@ -1,5 +1,5 @@
-using Curl.Extension.Abstractions;
 using System.Globalization;
+using Curl.Extension.Abstractions;
 using Curl.Protocol.Abstractions;
 
 namespace Curl.Extended.Protocol.Nats;
