@@ -26,6 +26,10 @@ namespace Curl.Extended.Protocol.Smb;
 /// A download honours <c>-C</c> and <c>-r</c> (BL-6381, <see cref="SmbReadWindow" />): it reads from the offset,
 /// stops at the range's last byte or the end of the file, and counts only those bytes; a resume past the end
 /// of the file is exit 36 and a range starting past it exit 33, with nothing written.
+/// An upload replaces the remote file unless it has <c>-a</c> or <c>-C</c> (BL-6990, ADR-1694): then the file is
+/// opened without truncation and the source is written at its end, never over its bytes. <c>-C</c> first skips
+/// that many bytes of the source, and <c>-C -</c> as many as the remote file holds, as curl's FTP upload does; with
+/// nothing left to send no write is made, and a negative file size is exit 8 with nothing written.
 /// </remarks>
 /// <param name="connection">The connection the session was set up on.</param>
 /// <param name="reader">Reads the server's messages from <paramref name="connection" />.</param>
@@ -94,7 +98,7 @@ internal sealed class SmbFileTransfer(IConnection connection, SmbMessageReader r
 
     private async ValueTask<TransferResult> OpenAsync(ushort treeId, byte[] filePath)
     {
-        if (SmbOpenRequest.Encode(filePath, userId, treeId, context.Upload is not null) is not { } open)
+        if (SmbOpenRequest.Encode(filePath, userId, treeId, OpenPurpose()) is not { } open)
         {
             return MessageTooLarge();
         }
@@ -117,18 +121,45 @@ internal sealed class SmbFileTransfer(IConnection connection, SmbMessageReader r
         return frameRefused ? outcome : await CloseAsync(treeId, file!.FileId, outcome).ConfigureAwait(false);
     }
 
+    private bool AddsToRemoteFile => context.Append || context.ResumeUploadFromUnknownOffset || context.ResumeFrom > 0;
+
+    private SmbOpenPurpose OpenPurpose() =>
+        context.Upload is null ? SmbOpenPurpose.Read
+        : AddsToRemoteFile ? SmbOpenPurpose.Append
+        : SmbOpenPurpose.Overwrite;
+
     // The outcome, and whether it is a frame the reader refused, which ends the transfer
     // without closing the file.
     private async ValueTask<(TransferResult Outcome, bool FrameRefused)> MoveFileAsync(ushort treeId, SmbOpenResponse file)
     {
         if (context.Upload is { } upload)
         {
-            return await WriteFileAsync(treeId, file.FileId, upload).ConfigureAwait(false);
+            return AddsToRemoteFile
+                ? await AppendFileAsync(treeId, file, upload).ConfigureAwait(false)
+                : await WriteFileAsync(treeId, file.FileId, upload, 0).ConfigureAwait(false);
         }
 
         return file.EndOfFile < 0
-            ? (TransferResult.Failure(CurlExitCode.WeirdServerReply, SmbMessages.WeirdServerReply), false)
+            ? (UnusableFileSize(), false)
             : await ReadFileAsync(treeId, file).ConfigureAwait(false);
+    }
+
+    private static TransferResult UnusableFileSize() =>
+        TransferResult.Failure(CurlExitCode.WeirdServerReply, SmbMessages.WeirdServerReply);
+
+    // Writes the source, less what -C says the server already holds, at the end of the remote file.
+    private async ValueTask<(TransferResult Outcome, bool FrameRefused)> AppendFileAsync(ushort treeId, SmbOpenResponse file, Stream upload)
+    {
+        if (file.EndOfFile < 0)
+        {
+            return (UnusableFileSize(), false);
+        }
+
+        long offset = context.ResumeUploadFromUnknownOffset ? file.EndOfFile : context.ResumeFrom.GetValueOrDefault();
+        upload.Position += Math.Clamp(offset, 0, Math.Max(0, upload.Length - upload.Position));
+        return upload.Position < upload.Length
+            ? await WriteFileAsync(treeId, file.FileId, upload, file.EndOfFile).ConfigureAwait(false)
+            : (Uploaded(TransferResult.Success(0), 0), false);
     }
 
     private async ValueTask<(TransferResult Outcome, bool FrameRefused)> ReadFileAsync(ushort treeId, SmbOpenResponse file)
@@ -205,10 +236,10 @@ internal sealed class SmbFileTransfer(IConnection connection, SmbMessageReader r
             ? TransferResult.Failure(exitCode, SmbMessages.BadDownloadResume)
             : TransferResult.Failure(exitCode, SmbMessages.RangeNotDelivered);
 
-    // Writes the source from where it stands to its end, one piece of at most
-    // SmbWriteRequest.MaxDataLength bytes per request, each from where the server's count
-    // of bytes written so far ends; the handler has checked the source can seek.
-    private async ValueTask<(TransferResult Outcome, bool FrameRefused)> WriteFileAsync(ushort treeId, ushort fileId, Stream upload)
+    // Writes the source from where it stands to its end into the file from fileOffset on, one
+    // piece of at most SmbWriteRequest.MaxDataLength bytes per request, each from where the
+    // server's count of bytes written so far ends; the handler has checked the source can seek.
+    private async ValueTask<(TransferResult Outcome, bool FrameRefused)> WriteFileAsync(ushort treeId, ushort fileId, Stream upload, long fileOffset)
     {
         long size = Math.Max(0, upload.Length - upload.Position);
         byte[] buffer = new byte[SmbWriteRequest.MaxDataLength];
@@ -218,7 +249,7 @@ internal sealed class SmbFileTransfer(IConnection connection, SmbMessageReader r
             int dataLength = (int)Math.Min(size - written, SmbWriteRequest.MaxDataLength);
             int read = await upload.ReadAtLeastAsync(buffer.AsMemory(0, dataLength), dataLength, throwOnEndOfStream: false, context.CancellationToken)
                 .ConfigureAwait(false);
-            SmbReceivedMessage reply = await ExchangeAsync(SmbWriteRequest.Encode(userId, treeId, fileId, written, dataLength, buffer.AsSpan(0, read)))
+            SmbReceivedMessage reply = await ExchangeAsync(SmbWriteRequest.Encode(userId, treeId, fileId, fileOffset + written, dataLength, buffer.AsSpan(0, read)))
                 .ConfigureAwait(false);
             if (reply.Bytes is not { } answered)
             {

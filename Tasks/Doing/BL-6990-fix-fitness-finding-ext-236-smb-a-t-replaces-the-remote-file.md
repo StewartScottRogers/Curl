@@ -39,13 +39,17 @@ The `touches` above are the review's likely source files, or the nearest match w
 
 ## Acceptance criteria
 
-- [ ] EXT-236's acceptance check holds on the platforms it names.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] EXT-236's acceptance check holds on the platforms it names.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 - [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+- 2026-12-22: Cause: every `-T` upload opened the file with `FILE_OVERWRITE_IF`. smb is wholly an extension (curl 8.24.0 has none), so `-a` and `-C` are honoured (ADR-1694): `FILE_OPEN_IF`, writes at the end only.
+- Measured against Samba (NT1) with the Debug build on Windows: `-a` on an existing and a missing file, `-a` with an empty upload, `-a -C 3`, `-C 1`, `-C -`, `-C 99`, plain upload, `CURL_EXTENSIONS=0` (exit 1). `-a` on an existing file also run on Linux (.NET SDK container). `smbs` shares the code and was not run; the refusal of a file another client holds open for writing was not run.
+- `Measure-CodeQuality.ps1 -Library Curl.Extended.Protocol.Smb.UnitLibrary`: 0 failing members, 100/100; Smb.UnitTests 233 passed, 10 skipped; Conformance.UnitTests (Smb, ExtendedCases) 17 passed; Conformance.Extended.UnitTests 1740 passed, 1 skipped.
 
 ## Log
 

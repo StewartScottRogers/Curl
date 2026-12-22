@@ -8,8 +8,9 @@ namespace Curl.Extended.Protocol.Smb;
 /// SMBv1 (ADR-0200) to download a file, or with <c>-T</c> to upload one: parses the share
 /// and file from the URL's path, connects, negotiates the <c>NT LM 0.12</c> dialect, sets
 /// up a session authenticated with NTLMv1 responses, then connects to the share, reads the
-/// file to the output or writes the upload source to it, created or truncated, and
-/// disconnects (<see cref="SmbFileTransfer" />).
+/// file to the output or writes the upload source to it, created or truncated (added to,
+/// never truncated, under <c>-a</c> or <c>-C</c>), and disconnects
+/// (<see cref="SmbFileTransfer" />).
 /// </summary>
 /// <remarks>
 /// The connector supplies the connection to the URL's host and port, in TLS from the
