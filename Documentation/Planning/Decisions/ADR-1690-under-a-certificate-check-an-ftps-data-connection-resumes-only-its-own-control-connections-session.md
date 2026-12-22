@@ -37,5 +37,5 @@ Leaving the data connection unchecked because it resumed was the alternative; it
 - `--require-sct` transfers over explicit and implicit FTPS, with TLS 1.3 and with TLS 1.2, work against vsftpd 3.0.3 with
   `require_ssl_reuse=YES` (measured 2026-12-22, on Windows); under `--no-sessionid` the same server still ends them with exit 18.
 - A data connection whose own chain fails a check ends the transfer with exit 60.
-- `Curl.Api` does not set the option: there a data connection may resume a session of another control connection to the same
-  host and port, and is judged on that session's chain.
+- `Curl.Api` sets the option too since ADR-1703, so there as well a data connection resumes only its own control
+  connection's session, and no other connection resumes one (BL-7063).
