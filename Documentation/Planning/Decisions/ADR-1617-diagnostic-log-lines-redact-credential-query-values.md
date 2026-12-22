@@ -1,6 +1,6 @@
 # ADR-1617: Diagnostic log lines redact credential query values
 
-Status: Accepted. Date: 2026-12-10. Decided by Claude under Stewart's delegation.
+Status: Accepted. Date: 2026-12-10. Decided by Claude under Stewart's delegation. The list of names and the places that redact are replaced by ADR-1689.
 
 ## Context
 

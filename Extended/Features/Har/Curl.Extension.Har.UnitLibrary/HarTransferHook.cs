@@ -29,9 +29,9 @@ internal sealed class HarTransferHook(string path, bool setsOwnerOnlyMode) : ITr
     /// <summary>What a recorded URL puts in place of a user and password (ADR-1134 uses the same text for <c>url.full</c>).</summary>
     internal const string RedactedUserInfo = "REDACTED:REDACTED";
 
-    /// <summary>Puts <see cref="RedactedUserInfo" /> in place of any user information in <paramref name="url" />.</summary>
+    /// <summary>Puts <see cref="RedactedUserInfo" /> in place of any user information in <paramref name="url" />, and redacts its credential parameters (ADR-1689).</summary>
     /// <param name="url">The URL as given.</param>
-    /// <returns>The URL with no credentials; a URL with no user information is returned unchanged.</returns>
+    /// <returns>The URL with no credentials; a URL with none is returned unchanged.</returns>
     internal static string Redacted(string url)
     {
         var schemeEnd = url.IndexOf("://", StringComparison.Ordinal);
@@ -40,7 +40,8 @@ internal sealed class HarTransferHook(string path, bool setsOwnerOnlyMode) : ITr
         var authorityEnd = url.IndexOfAny(['/', '?', '#'], authorityStart);
         var authority = authorityEnd < 0 ? url[authorityStart..] : url[authorityStart..authorityEnd];
         var at = authority.LastIndexOf('@');
-        return at < 0 ? url : url[..authorityStart] + RedactedUserInfo + url[(authorityStart + at)..];
+        var withoutUserInfo = at < 0 ? url : url[..authorityStart] + RedactedUserInfo + url[(authorityStart + at)..];
+        return CredentialQueryRedactor.Redacted(withoutUserInfo);
     }
 
     private readonly List<HarExchange> _exchanges = [];

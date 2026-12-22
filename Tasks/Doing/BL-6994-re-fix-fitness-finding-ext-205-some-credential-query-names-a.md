@@ -41,13 +41,25 @@ The `touches` above are the review's likely source files, or the nearest match w
 
 ## Acceptance criteria
 
-- [ ] EXT-205's acceptance check holds on the platforms it names.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] EXT-205's acceptance check holds on the platforms it names.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 - [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+- Fixed in `CredentialQueryRedactor` (ADR-1689): names percent-decoded and matched by word, `;` and `#` parameters,
+  nested encoded URLs; `DiagnosticLogWriter` redacts every line, so the WebSocket upgrade line (which leaked its
+  query) is covered; `url.full`, span status, `--har` and `--record` use the same redactor. Fragment parameters are
+  now redacted, which changes two `FitnessExt165Tests` rows.
+- Repro with the built `curl.exe` on Windows: no `SECRET` in the `--log-file`, the HAR or the exported span.
+  Not run on Linux; the code has no platform branch.
+- Tests green: Abstractions 2102, Output 977, Har 49, OpenTelemetry 121, RecordReplay 70, Core 2221, Http 3293,
+  Ws 459, Conformance.Extended 1740, Console 3838.
+- Quality measured from the changed libraries' own tests (`-SkipTestRun`), not the full consumer run: 0 failing for
+  Output, Har, OpenTelemetry and RecordReplay. Abstractions shows 17 members only its consumers cover, none in
+  `CredentialQueryRedactor`.
 
 ## Log
 

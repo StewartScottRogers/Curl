@@ -26,6 +26,22 @@ public sealed class DiagnosticLogWriterTests
     }
 
     [TestMethod]
+    public void Write_AMessageHoldingACredentialQueryValue_WritesItRedacted_Adr1689()
+    {
+        TestDiagnostics diagnostics = TestDiagnostics.For(TestContext);
+        diagnostics.Arrange("message", "upgrade request sent: GET /chat?private_token=SECRET&x=1");
+        DiagnosticLogWriter log = new(output, DiagnosticLogLevel.Verbose, Clock, "\n");
+
+        log.Write(DiagnosticLogLevel.Info, DiagnosticLogComponents.Ws, "upgrade request sent: GET /chat?private_token=SECRET&x=1");
+
+        string expectedText = "[2026-09-29T14:03:07.123Z] [info] [ws] upgrade request sent: GET /chat?private_token=REDACTED&x=1\n";
+        string actualText = output.ToString();
+        WriteTextDiagnostics(diagnostics, "output", expectedText, actualText);
+
+        Assert.AreEqual(expectedText, actualText);
+    }
+
+    [TestMethod]
     public void Write_Info_WritesTimestampLevelComponentMessageAndLineEnd()
     {
         TestDiagnostics diagnostics = TestDiagnostics.For(TestContext);

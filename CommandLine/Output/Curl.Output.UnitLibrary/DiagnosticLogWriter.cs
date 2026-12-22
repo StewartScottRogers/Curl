@@ -13,7 +13,9 @@ namespace Curl.Output;
 /// or <c>\n</c>, so one call is always one line. Each line is flushed as it is written, so
 /// a crash keeps the log up to the failure. The first <see cref="IOException" /> from the
 /// target stops the writer: it and every later line are dropped, because the log must never
-/// change a transfer's exit code.
+/// change a transfer's exit code. Every message passes through
+/// <see cref="CredentialQueryRedactor.RedactedInText" />, so no component can write a URL's
+/// credential parameter to the log, whether or not it redacted the URL itself (ADR-1689).
 /// </remarks>
 public sealed class DiagnosticLogWriter : IDiagnosticLog
 {
@@ -94,7 +96,7 @@ public sealed class DiagnosticLogWriter : IDiagnosticLog
     private string FormatLine(DiagnosticLogLevel level, string component, string message)
     {
         string timestamp = timeProvider.GetUtcNow().UtcDateTime.ToString(TimestampFormat, CultureInfo.InvariantCulture);
-        string escapedMessage = message.Replace("\r", "\\r", StringComparison.Ordinal).Replace("\n", "\\n", StringComparison.Ordinal);
+        string escapedMessage = CredentialQueryRedactor.RedactedInText(message).Replace("\r", "\\r", StringComparison.Ordinal).Replace("\n", "\\n", StringComparison.Ordinal);
         return $"[{timestamp}] [{LevelTexts[(int)level - 1]}] [{component}] {escapedMessage}{lineEnd}";
     }
 }
