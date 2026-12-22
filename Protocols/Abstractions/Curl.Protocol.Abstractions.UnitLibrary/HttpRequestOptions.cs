@@ -93,12 +93,12 @@ public sealed record HttpRequestOptions
     public bool AutoReferer { get; init; }
 
     /// <summary>
-    /// Gets a value indicating whether this request is a followed redirect to a host other
-    /// than the first URL's, which sends the URL's own <c>Host</c> and matches cookies against
-    /// it, leaving out any <c>-H</c> <c>Host</c> value, as curl 8.21.0's <c>http_host</c> does
-    /// (upstream test184, BL-1845).
+    /// Gets a value indicating whether this request is a followed redirect to a scheme, host or
+    /// port other than the first URL's, which sends the URL's own <c>Host</c> and matches cookies
+    /// against it, leaving out any <c>-H</c> <c>Host</c> value, even with
+    /// <c>--location-trusted</c>, as curl 8.24.0 does (upstream test184, BL-7002).
     /// </summary>
-    public bool FollowedToAnotherHost { get; init; }
+    public bool FollowedToAnotherOrigin { get; init; }
 
     /// <summary>
     /// Gets a value indicating whether the user's credentials may go to another scheme, host or port than the

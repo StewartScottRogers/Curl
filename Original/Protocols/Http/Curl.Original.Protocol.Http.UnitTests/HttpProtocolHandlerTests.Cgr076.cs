@@ -14,7 +14,7 @@ public sealed partial class HttpProtocolHandlerTests
     [TestMethod]
     public async Task ExecuteAsync_AuthorizationHeaderWithheldVerbose_WritesNoServerAuthUsingLine()
     {
-        HttpRequestOptions options = new() { FollowedToAnotherHost = true, AuthorizationHeaderWithheld = true };
+        HttpRequestOptions options = new() { FollowedToAnotherOrigin = true, AuthorizationHeaderWithheld = true };
 
         List<string> events = await AuthUsingEventsAsync(options, new NetworkCredential("x", "y"), OkHead + "ok");
 

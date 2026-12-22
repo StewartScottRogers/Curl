@@ -1,4 +1,4 @@
-﻿using System.Diagnostics.CodeAnalysis;
+using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Net;
 using Curl.Core.Hsts;
@@ -1077,7 +1077,7 @@ public sealed class RedirectFollower(
             Proxy = hopProxy.Proxy,
             Http = HopAltSvc(first.Url, url, HopHttp(previousUrl, http, hopProxy.ForwardProxy, bodyDropped, sendCredentials, credentials is not null), selectHopAltSvc) with
             {
-                FollowedToAnotherHost = !string.Equals(first.Url.Host, url.Host, StringComparison.OrdinalIgnoreCase),
+                FollowedToAnotherOrigin = !IsSameOrigin(first.Url, url),
             },
             TimeProvider = first.TimeProvider,
             CancellationToken = first.CancellationToken,

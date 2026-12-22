@@ -50,7 +50,8 @@ successful 3xx hop's `TransferReport.RedirectUrl` under a `RedirectPolicy`
 (`--max-redirs`, `--post301/302/303`, `--location-trusted`, allowed redirect schemes),
 rewriting POST to GET and dropping credentials to another host, port or scheme as curl
 8.21.0 does - except that each hop sends its own URL's user information unless `-u`
-credentials go to it (ADR-0240, BL-814) - and returns the last hop's result with one merged report (redirect count,
+credentials go to it (ADR-0240, BL-814); a hop to another host, port or scheme than the first URL's also drops a `-H`
+`Host` value, even with `--location-trusted`, and matches cookies against its own URL's host, as curl 8.24.0 does (BL-7002) - and returns the last hop's result with one merged report (redirect count,
 effective URL, summed header/request/connection counts, timings from the first hop with
 `RedirectDuration` - counted from `-m`'s start when a followed hop ends with exit 28, ADR-1472;
 a followed hop that fails with no HTTP response keeps the followed response's code, HTTP version

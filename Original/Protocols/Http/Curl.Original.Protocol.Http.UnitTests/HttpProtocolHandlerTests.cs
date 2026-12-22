@@ -1257,11 +1257,11 @@ public sealed partial class HttpProtocolHandlerTests
     }
 
     [TestMethod]
-    public void CookieUrlOf_FollowedToAnotherHost_MatchesCookiesAgainstTheUrlsHost()
+    public void CookieUrlOf_FollowedToAnotherOrigin_MatchesCookiesAgainstTheUrlsHost()
     {
         CurlUrl url = CurlUrl.Parse("http://yet.another.host/184");
 
-        CurlUrl cookieUrl = HttpProtocolHandler.CookieUrlOf(url, new HttpRequestOptions { Headers = ["Host: another.visitor"], FollowedToAnotherHost = true });
+        CurlUrl cookieUrl = HttpProtocolHandler.CookieUrlOf(url, new HttpRequestOptions { Headers = ["Host: another.visitor"], FollowedToAnotherOrigin = true });
 
         Assert.AreSame(url, cookieUrl);
     }
