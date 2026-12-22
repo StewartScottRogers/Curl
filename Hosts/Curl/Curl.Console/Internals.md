@@ -100,7 +100,10 @@ gateway or not: `curl: Failed to extract a filename from the URL to use for stor
 `-1`, exit 1, and the run ends (BL-372 Notes). A URL still without a
 scheme gets the one `UrlSchemeGuesser` guesses (`http`, or `ftp` for `ftp.` and so on), which
 `%{url_effective}` shows while `%{url}` keeps the URL as typed - unless `-G` or `--url-query` appends a query, when `%{url}` and `%{url.*}` read the URL with it, normalised as `%{url_effective}` is, still without a guessed scheme (CGR-089, BL-3618). Measured on curl 8.21.0
-(BL-240 Notes). `%{url_effective}` prints the URL `Curl.Engine`'s `UrlEffective` rebuilds: the scheme in
+(BL-240 Notes). A URL the `-G` / `--url-query` query cannot be set on (`curl: (3) Could not parse the URL,
+failed to set query`, not under `-s` alone) and one the `-T` file name cannot be appended to end the run
+with exit 3; in a `-Z` run's first batch either one starts none of its transfers (STD-532, BL-7004).
+`%{url_effective}` prints the URL `Curl.Engine`'s `UrlEffective` rebuilds: the scheme in
 lower case, the user info and host name as typed, an IP address and the port as curl 8.22.0
 holds them (`0x7f.1:09` prints `127.0.0.1:9`, an empty port is dropped), and the path as curl
 sends it - `/` when empty, dot segments removed unless `--path-as-is` - before the query and

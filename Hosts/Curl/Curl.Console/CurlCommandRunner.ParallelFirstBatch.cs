@@ -73,6 +73,13 @@ internal sealed partial class CurlCommandRunner
             return true;
         }
 
+        if (await UrlSetupFailureAsync(options, transfer, state).ConfigureAwait(false) is { } urlFailure)
+        {
+            // As curl 8.24.0's create_transfer returns its failure, no transfer of the batch is performed (BL-7004).
+            await run.AbandonFirstBatchAsync(urlFailure).ConfigureAwait(false);
+            return true;
+        }
+
         if (await OutputDirectorySetupFailureAsync(options, transfer, state).ConfigureAwait(false) is { } directoryFailure)
         {
             stateWhoseSetupAbandonedFirstBatch = state;
@@ -111,6 +118,33 @@ internal sealed partial class CurlCommandRunner
         }
 
         return batchIsComplete && await run.StartHeldAsync().ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// The failure of a URL curl refuses while setting a transfer up, ending the run: a <c>-T</c> URL the file name
+    /// cannot be appended to, or one a <c>-G</c> / <c>--url-query</c> query cannot be set on, whose line is written here.
+    /// </summary>
+    /// <param name="options">The transfer's option group.</param>
+    /// <param name="transfer">The transfer.</param>
+    /// <param name="state">The transfer's state.</param>
+    /// <returns>The failure, or <see langword="null" /> when the URL passes both.</returns>
+    private async Task<TransferResult?> UrlSetupFailureAsync(CommandLineOptions options, UrlTransfer transfer, RunningTransferState state)
+    {
+        if (!TryResolveTransferUrl(options, transfer.Url, transfer.UploadFile, out string transferUrl))
+        {
+            return UploadUrlMalformedFailure;
+        }
+
+        if (!QueryRejected(transferUrl, QueryUrl.Append(transferUrl, options)))
+        {
+            return null;
+        }
+
+        runningTransfer.Value = state;
+        state.UrlWasRejected = true;
+        state.EndedBeforeLibcurlWasSetUp = true;
+        await WriteQueryRejectedLineAsync(options, transfer, state).ConfigureAwait(false);
+        return QueryRejectedFailure;
     }
 
     /// <summary>

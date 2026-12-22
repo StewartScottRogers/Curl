@@ -5,7 +5,7 @@ priority: Normal
 assignee: Claude
 pipeline: feature
 depends-on: []
-touches: [Hosts/Curl/Curl.Console/CurlCommandRunner.UrlChecks.cs]
+touches: [Hosts/Curl/Curl.Console/CurlCommandRunner.cs, Hosts/Curl/Curl.Console/CurlCommandRunner.UrlChecks.cs, Hosts/Curl/Curl.Console/CurlCommandRunner.Upload.cs, Hosts/Curl/Curl.Console/CurlCommandRunner.FailureLines.cs, Hosts/Curl/Curl.Console/CurlCommandRunner.ParallelFirstBatch.cs, Hosts/Curl/Curl.Console/CurlCommandRunner.ParallelSkippedTransfers.cs, Hosts/Curl/Curl.Console/Internals.md, Hosts/Curl/Curl.Console.UnitTests/RejectedUrlEndsTheRunTests.cs]
 requirement: none
 created: 2026-12-21
 completed:
@@ -39,13 +39,15 @@ The `touches` above are the review's likely source files, or the nearest match w
 
 ## Acceptance criteria
 
-- [ ] STD-532's acceptance check holds on the platforms it names.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] STD-532's acceptance check holds on the platforms it names.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 - [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+Still reproduced. Cause: the query rejection and the `-T` URL failure were not in `RunEndingFailures`, and a `-Z` first batch did not check either. Both now end the run; measured on curl 8.23.0 Schannel and read in curl 8.24.0's `tool_operate.c` (no 8.24.0 binary here). `%{errormsg}` for a rejected query is now curl's generic URL text, as measured. No ADR: curl's behaviour, no decision. Pinned by `RejectedUrlEndsTheRunTests`.
 
 ## Log
 

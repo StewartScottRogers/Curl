@@ -20,7 +20,7 @@ internal sealed partial class CurlCommandRunner
         if (QueryRejected(url, queriedUrl))
         {
             transferUrl = null;
-            failure = TransferResult.Failure(CurlExitCode.UrlMalformat, "Could not parse the URL, failed to set query");
+            failure = QueryRejectedFailure;
             return false;
         }
 
@@ -38,6 +38,23 @@ internal sealed partial class CurlCommandRunner
 
         failure = TransferPerformer.ReportUrlRejected(rejection, EventsBeforeConnecting(transfer));
         return false;
+    }
+
+    /// <summary>
+    /// Prints curl's <c>failed to set query</c> line unless <c>-s</c> was given without <c>-S</c>, as curl's
+    /// <c>errorf</c> does, and names the <c>-o</c> file, which curl has done by then for <c>%{filename_effective}</c>.
+    /// </summary>
+    /// <param name="options">The transfer's option group.</param>
+    /// <param name="transfer">The transfer, which names its output.</param>
+    /// <param name="state">The transfer's state.</param>
+    /// <returns>A task that completes when the line is written.</returns>
+    private async Task WriteQueryRejectedLineAsync(CommandLineOptions options, UrlTransfer transfer, RunningTransferState state)
+    {
+        state.OutputFileName = NamedOutputFileOf(options, transfer);
+        if (ShowsErrors(options))
+        {
+            await WriteErrorLineAsync("curl: (3) Could not parse the URL, failed to set query").ConfigureAwait(false);
+        }
     }
 
     /// <summary>
