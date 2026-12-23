@@ -8,7 +8,7 @@ depends-on: []
 touches: [Extended/Features/Sigstore, Extended/Features/CertificateTransparency, Extended/Abstractions/Curl.Extension.Abstractions.UnitLibrary/CertificateTransparency]
 requirement: none
 created: 2026-12-22
-completed:
+completed: 2026-12-22
 ---
 # BL-7121 — Verify the certificate transparency timestamp in --sigstore-bundle's signing certificate
 
@@ -25,7 +25,7 @@ Found in BL-7081. Measured: sigstore-conformance (commit c1624868) `test/assets/
 - [x] Tests refuse `invalid-ct-key_fail`, a certificate without an SCT, and one whose SCT is by an unknown log, and accept `bundle-with-sct-with-extensions` and the genuine bundles in `Samples`.
 - [x] The option help and `--ai-help` state what is checked.
 - [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
 
@@ -37,3 +37,4 @@ Measured with sigstore-conformance c1624868: 76 of its 80 bundles are judged rig
 
 - 2026-12-22: Created.
 - 2026-12-22: Backlog -> Doing. Criteria at claim: 81b5b20f 3e40fe86 c271975f efc6e1b7.
+- 2026-12-22: Doing -> Done. CI run 51258512249 passed on Windows, Linux and quality; macOS tests are skipped

@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Networking/Curl.Networking.UnitLibrary/ClientCertificateIssuer.cs, Transfer/Networking/Curl.Networking.UnitLibrary/ServerCertificateVerification.ClientCertificateIssuer.cs, Transfer/Networking/Curl.Networking.UnitLibrary/QuicDialer.cs, Wire/Quic/Curl.Quic.UnitLibrary/QuicHandshakeFailures.cs]
 requirement: none
 created: 2026-12-22
-completed:
+completed: 2026-12-22
 ---
 # BL-7118 — Add the issuer from the default trust store to a lone --cert certificate on the OpenSSL build
 
@@ -54,3 +54,4 @@ bundle built in). Several issuers of one name are pinned by a BL-7064 unit test 
 
 - 2026-12-22: Created.
 - 2026-12-22: Backlog -> Doing. Criteria at claim: b235269d 3e946c8d d7b65310 c271975f.
+- 2026-12-22: Doing -> Done. CI run 51258512249 passed on Windows, Linux and quality; macOS tests are skipped
