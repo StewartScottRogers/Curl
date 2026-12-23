@@ -47,7 +47,7 @@ checked on its own and taken; ADR-0842 point 3 is reworded, no new ADR.
   first, the listener also got 45 and waited undisturbed.
 - Three tests fail on the old libraries and pass now: two in `CurlSocketCloserTests`, one in `TcpConnectorTests.HappyEyeballs`.
 - The order callback, connection, socket keeps ADR-0610 and ADR-0842 point 2: the callback still sees the socket open.
-- Engine 3,633 passed, Networking 6,601, Console 3,927, Conformance 4,712; no failing member in the Engine and Networking gates. All on Windows:
+- Engine 3,634 passed, Networking 6,605, Console 3,927, Conformance 4,712; no failing member in the Engine and Networking gates. All on Windows:
   the engine tests were not run on Linux here. `Cgr145Tests` is unchanged, with no catch or retry.
 Findings of session lane 3 (2026-12-23), which had worked on this before it became lane 4's. Nothing of it is on the branch yet.
 
