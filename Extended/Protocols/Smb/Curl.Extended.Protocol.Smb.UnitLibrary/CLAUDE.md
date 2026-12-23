@@ -17,8 +17,8 @@ whose NTLMv1 LM and NT responses come from `Curl.Ntlm`'s
 `SmbWriteRequest` until `SmbWriteResponse`'s counts reach the source's size, then
 `SmbCloseRequest` and `SmbTreeDisconnectRequest`, each framed by `SmbMessageHeader`.
 `SmbMessageReader` frames every reply as curl's `smb_recv_message` does. A share or file name
-outside ASCII goes to a server offering `CAP_UNICODE` as UTF-16LE (`SmbUnicodeName`, ADR-1745);
-every other string is sent as bytes. An upload source
+outside ASCII goes to a server offering `CAP_UNICODE` as UTF-16LE (`SmbUnicodeName`, ADR-1745), as do
+the session setup's strings for such a user or domain (ADR-1768); every other string is sent as bytes. An upload source
 that cannot seek (`-T -`) is refused with exit 55, as curl refuses an upload of unknown
 size.
 An upload with `-a` or `-C` must never truncate or overwrite the remote file: it is opened with

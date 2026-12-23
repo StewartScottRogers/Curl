@@ -9,7 +9,8 @@ namespace Curl.Extended.Protocol.Smb;
 /// The SMB_COM_SESSION_SETUP_ANDX request curl 8.21.0 sends after the negotiate
 /// (<c>smb_send_setup</c>): thirteen parameter words, then the 24-byte LM and NT
 /// responses to the server's challenge (NTLMv1, <see cref="NtlmResponseComputation.ComputeV1" />,
-/// not NTLMSSP), the user, the domain, curl's host triple and <c>curl</c>, each ended by a NUL.
+/// not NTLMSSP), the user, the domain, curl's host triple and <c>curl</c>, each ended by a NUL;
+/// all four as UTF-16LE for a user or domain outside ASCII sent to a Unicode server (ADR-1768).
 /// </summary>
 internal static class SmbSessionSetupRequest
 {
@@ -45,30 +46,40 @@ internal static class SmbSessionSetupRequest
     /// <param name="negotiate">The challenge and session key the negotiate response carried.</param>
     /// <param name="declaresUnicode">
     /// Whether to declare <c>CAP_UNICODE</c>, for a transfer whose names are sent as UTF-16LE
-    /// (ADR-1745). The strings of this request are bytes either way.
+    /// (ADR-1745).
     /// </param>
     /// <returns>The bytes to send, or <see langword="null" /> when they would not fit.</returns>
+    /// <remarks>
+    /// The strings are bytes, as curl 8.21.0 sends them, unless the server takes Unicode and the
+    /// user or domain is outside ASCII: then the message is flagged <c>SMB_FLAGS2_UNICODE</c>,
+    /// declares <c>CAP_UNICODE</c> and sends every string as UTF-16LE (ADR-1768).
+    /// </remarks>
     public static byte[]? Encode(string password, SmbIdentity identity, string operatingSystem, SmbNegotiateResponse negotiate, bool declaresUnicode = false)
     {
         byte[] user = Encoding.UTF8.GetBytes(identity.User);
         byte[] domain = Encoding.UTF8.GetBytes(identity.Domain);
-        int byteCount = (2 * ResponseLength) + user.Length + domain.Length + operatingSystem.Length + ClientName.Length + 4;
+        bool unicode = negotiate.TakesUnicode && (SmbUnicodeName.IsNeeded(user) || SmbUnicodeName.IsNeeded(domain));
+        byte[] strings = EncodeStrings([user, domain, Encoding.ASCII.GetBytes(operatingSystem), Encoding.ASCII.GetBytes(ClientName)], unicode);
+        int byteCount = (2 * ResponseLength) + strings.Length;
         if (byteCount > MaxByteCount)
         {
             return null;
         }
 
-        var message = new byte[SmbMessageHeader.Length + ParametersLength + byteCount];
-        SmbMessageHeader.Write(message, SmbMessageHeader.SessionSetupAndXCommand, 0, 0, ParametersLength + byteCount);
-        WriteParameters(message.AsSpan(SmbMessageHeader.Length, ParametersLength), negotiate.SessionKey, byteCount, declaresUnicode ? LargeFilesCapability | UnicodeCapability : LargeFilesCapability);
-        Span<byte> bytes = message.AsSpan(SmbMessageHeader.Length + ParametersLength);
+        var body = new byte[ParametersLength + byteCount];
+        WriteParameters(body.AsSpan(0, ParametersLength), negotiate.SessionKey, byteCount, declaresUnicode || unicode ? LargeFilesCapability | UnicodeCapability : LargeFilesCapability);
+        Span<byte> bytes = body.AsSpan(ParametersLength);
         WriteResponses(bytes, password, negotiate.Challenge);
-        int offset = 2 * ResponseLength;
-        offset = AppendTerminated(bytes, offset, user);
-        offset = AppendTerminated(bytes, offset, domain);
-        offset = AppendTerminated(bytes, offset, Encoding.ASCII.GetBytes(operatingSystem));
-        AppendTerminated(bytes, offset, Encoding.ASCII.GetBytes(ClientName));
-        return message;
+        strings.CopyTo(bytes[(2 * ResponseLength)..]);
+        return SmbMessageHeader.Frame(SmbMessageHeader.SessionSetupAndXCommand, 0, 0, body, unicode);
+    }
+
+    // Each string with its NUL; as UTF-16LE, after the byte that puts the first on an even
+    // offset from the SMB header, the responses before it being of even length.
+    private static byte[] EncodeStrings(byte[][] texts, bool unicode)
+    {
+        byte[] joined = [.. texts.SelectMany(text => (byte[])[.. text, 0])];
+        return unicode ? [0, .. SmbUnicodeName.ToUtf16(joined)] : joined;
     }
 
     private static void WriteParameters(Span<byte> parameters, uint sessionKey, int byteCount, uint capabilities)
@@ -94,11 +105,5 @@ internal static class SmbSessionSetupRequest
         CryptographicOperations.ZeroMemory(responses.NtChallengeResponse);
         CryptographicOperations.ZeroMemory(responses.SessionBaseKey);
         CryptographicOperations.ZeroMemory(responses.KeyExchangeKey);
-    }
-
-    private static int AppendTerminated(Span<byte> bytes, int offset, byte[] text)
-    {
-        text.CopyTo(bytes[offset..]);
-        return offset + text.Length + 1;
     }
 }
