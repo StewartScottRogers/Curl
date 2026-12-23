@@ -38,13 +38,15 @@ The `touches` above are the review's likely source files, or the nearest match w
 
 ## Acceptance criteria
 
-- [ ] STD-537's acceptance check holds on the platforms it names.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] STD-537's acceptance check holds on the platforms it names.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 - [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+- 2026-12-22 (lane 3): fixed in `fix(ws): BL-7010` (d0a2482301 before rebase). Cause: under `-I` the handler failed with 52 without reading after the `101`. curl reads once when nothing came with the head (close or data then gives 52, silence waits for `-m`); with bytes in the head's read it ends at once. Measured with Git for Windows curl 8.22.0, which agrees with the finding's 8.24.0 repro; the built `curl.exe` gives `[101 28]` for the held case and the same `-w` line for four others on `ws`. `wss` is pinned by the unit test only, not replayed, and Linux is left to CI. Passed: Ws 468 (5 skipped), Conformance 4710; library inside the four gates. `dotnet format` still reports the charset error `WsProtocolHandler.cs` had before. No ADR: parity with curl.
 
 ## Log
 
