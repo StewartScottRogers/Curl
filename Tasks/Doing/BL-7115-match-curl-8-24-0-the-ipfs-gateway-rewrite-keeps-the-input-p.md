@@ -29,3 +29,4 @@ Found during BL-7019, read but not measured: curl 8.24.0's `ipfs_url_rewrite` (`
 ## Log
 
 - 2026-12-22: Created.
+- 2026-12-23: Backlog -> Doing. Criteria at claim: 408a06a5.
