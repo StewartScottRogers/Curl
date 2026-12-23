@@ -11,12 +11,14 @@ namespace Curl.Extension.Dane.Tlsa;
 [TestClass]
 public sealed class TlsaCertificateMatcherTests
 {
+    private const string ServerName = "example.com";
+
     private static readonly GeneratedChain Chain = GeneratedChain.Create();
 
     [TestMethod]
     public void Match_Rfc7671Section5_1_DaneEeFullCertificateExactMatchesTheServerCertificate()
     {
-        TlsaMatchResult result = TlsaCertificateMatcher.Match(Chain.Der, [new TlsaRecordData(3, 0, 0, Chain.LeafDer)], DateTimeOffset.UtcNow);
+        TlsaMatchResult result = TlsaCertificateMatcher.Match(Chain.Der, [new TlsaRecordData(3, 0, 0, Chain.LeafDer)], ServerName, DateTimeOffset.UtcNow);
 
         Assert.AreEqual(TlsaMatchResult.Match, result);
     }
@@ -25,7 +27,7 @@ public sealed class TlsaCertificateMatcherTests
     public void Match_Rfc7671Section5_1_DaneEeSpkiSha256MatchesTheServerKey()
     {
         TlsaMatchResult result = TlsaCertificateMatcher.Match(
-            Chain.Der, [new TlsaRecordData(3, 1, 1, SHA256.HashData(Chain.LeafSpki))], DateTimeOffset.UtcNow);
+            Chain.Der, [new TlsaRecordData(3, 1, 1, SHA256.HashData(Chain.LeafSpki))], ServerName, DateTimeOffset.UtcNow);
 
         Assert.AreEqual(TlsaMatchResult.Match, result);
     }
@@ -36,7 +38,7 @@ public sealed class TlsaCertificateMatcherTests
         GeneratedChain expired = GeneratedChain.Create(DateTimeOffset.UnixEpoch);
 
         TlsaMatchResult result = TlsaCertificateMatcher.Match(
-            expired.Der, [new TlsaRecordData(3, 1, 2, SHA512.HashData(expired.LeafSpki))], DateTimeOffset.UtcNow);
+            expired.Der, [new TlsaRecordData(3, 1, 2, SHA512.HashData(expired.LeafSpki))], ServerName, DateTimeOffset.UtcNow);
 
         Assert.AreEqual(TlsaMatchResult.Match, result);
     }
@@ -44,7 +46,7 @@ public sealed class TlsaCertificateMatcherTests
     [TestMethod]
     public void Match_Rfc7671Section5_1_DaneEeDoesNotMatchTheIssuer()
     {
-        TlsaMatchResult result = TlsaCertificateMatcher.Match(Chain.Der, [new TlsaRecordData(3, 0, 0, Chain.IssuerDer)], DateTimeOffset.UtcNow);
+        TlsaMatchResult result = TlsaCertificateMatcher.Match(Chain.Der, [new TlsaRecordData(3, 0, 0, Chain.IssuerDer)], ServerName, DateTimeOffset.UtcNow);
 
         Assert.AreEqual(TlsaMatchResult.NoMatch, result);
     }
@@ -53,7 +55,7 @@ public sealed class TlsaCertificateMatcherTests
     public void Match_Rfc7671Section5_2_DaneTaFullCertificateSha256MatchesTheIssuer()
     {
         TlsaMatchResult result = TlsaCertificateMatcher.Match(
-            Chain.Der, [new TlsaRecordData(2, 0, 1, SHA256.HashData(Chain.IssuerDer))], DateTimeOffset.UtcNow);
+            Chain.Der, [new TlsaRecordData(2, 0, 1, SHA256.HashData(Chain.IssuerDer))], ServerName, DateTimeOffset.UtcNow);
 
         Assert.AreEqual(TlsaMatchResult.Match, result);
     }
@@ -61,7 +63,7 @@ public sealed class TlsaCertificateMatcherTests
     [TestMethod]
     public void Match_Rfc7671Section5_2_DaneTaDoesNotMatchTheServerCertificate()
     {
-        TlsaMatchResult result = TlsaCertificateMatcher.Match(Chain.Der, [new TlsaRecordData(2, 0, 0, Chain.LeafDer)], DateTimeOffset.UtcNow);
+        TlsaMatchResult result = TlsaCertificateMatcher.Match(Chain.Der, [new TlsaRecordData(2, 0, 0, Chain.LeafDer)], ServerName, DateTimeOffset.UtcNow);
 
         Assert.AreEqual(TlsaMatchResult.NoMatch, result);
     }
@@ -69,7 +71,7 @@ public sealed class TlsaCertificateMatcherTests
     [TestMethod]
     public void Match_Rfc7671Section5_3_PkixEeSpkiExactMatchesTheServerKey()
     {
-        TlsaMatchResult result = TlsaCertificateMatcher.Match(Chain.Der, [new TlsaRecordData(1, 1, 0, Chain.LeafSpki)], DateTimeOffset.UtcNow);
+        TlsaMatchResult result = TlsaCertificateMatcher.Match(Chain.Der, [new TlsaRecordData(1, 1, 0, Chain.LeafSpki)], ServerName, DateTimeOffset.UtcNow);
 
         Assert.AreEqual(TlsaMatchResult.Match, result);
     }
@@ -78,7 +80,7 @@ public sealed class TlsaCertificateMatcherTests
     public void Match_Rfc7671Section5_4_PkixTaSpkiSha512MatchesTheIssuerKey()
     {
         TlsaMatchResult result = TlsaCertificateMatcher.Match(
-            Chain.Der, [new TlsaRecordData(0, 1, 2, SHA512.HashData(Chain.IssuerSpki))], DateTimeOffset.UtcNow);
+            Chain.Der, [new TlsaRecordData(0, 1, 2, SHA512.HashData(Chain.IssuerSpki))], ServerName, DateTimeOffset.UtcNow);
 
         Assert.AreEqual(TlsaMatchResult.Match, result);
     }
@@ -87,7 +89,7 @@ public sealed class TlsaCertificateMatcherTests
     public void Match_Rfc6698Section2_1_3_ADigestOfOtherDataIsNoMatch()
     {
         TlsaMatchResult result = TlsaCertificateMatcher.Match(
-            Chain.Der, [new TlsaRecordData(3, 0, 1, SHA256.HashData(Chain.IssuerDer))], DateTimeOffset.UtcNow);
+            Chain.Der, [new TlsaRecordData(3, 0, 1, SHA256.HashData(Chain.IssuerDer))], ServerName, DateTimeOffset.UtcNow);
 
         Assert.AreEqual(TlsaMatchResult.NoMatch, result);
     }
@@ -96,7 +98,7 @@ public sealed class TlsaCertificateMatcherTests
     public void Match_Rfc6698Section2_1_AnyMatchingRecordInTheSetIsAMatch()
     {
         TlsaMatchResult result = TlsaCertificateMatcher.Match(
-            Chain.Der, [new TlsaRecordData(3, 0, 0, [1, 2, 3]), new TlsaRecordData(2, 1, 0, Chain.IssuerSpki)], DateTimeOffset.UtcNow);
+            Chain.Der, [new TlsaRecordData(3, 0, 0, [1, 2, 3]), new TlsaRecordData(2, 1, 0, Chain.IssuerSpki)], ServerName, DateTimeOffset.UtcNow);
 
         Assert.AreEqual(TlsaMatchResult.Match, result);
     }
@@ -108,7 +110,7 @@ public sealed class TlsaCertificateMatcherTests
     public void Match_Rfc6698Section4_1_OnlyUnusableRecordsAreNoUsableRecords(byte usage, byte selector, byte matchingType)
     {
         TlsaMatchResult result = TlsaCertificateMatcher.Match(
-            Chain.Der, [new TlsaRecordData(usage, selector, matchingType, Chain.LeafDer)], DateTimeOffset.UtcNow);
+            Chain.Der, [new TlsaRecordData(usage, selector, matchingType, Chain.LeafDer)], ServerName, DateTimeOffset.UtcNow);
 
         Assert.AreEqual(TlsaMatchResult.NoUsableRecords, result);
     }
@@ -116,7 +118,7 @@ public sealed class TlsaCertificateMatcherTests
     [TestMethod]
     public void Match_Rfc6698Section4_1_AnEmptySetIsNoUsableRecords()
     {
-        TlsaMatchResult result = TlsaCertificateMatcher.Match(Chain.Der, [], DateTimeOffset.UtcNow);
+        TlsaMatchResult result = TlsaCertificateMatcher.Match(Chain.Der, [], ServerName, DateTimeOffset.UtcNow);
 
         Assert.AreEqual(TlsaMatchResult.NoUsableRecords, result);
     }
@@ -125,7 +127,7 @@ public sealed class TlsaCertificateMatcherTests
     public void Match_Rfc6698Section4_1_UnusableRecordsAreIgnoredBesideAUsableOne()
     {
         TlsaMatchResult result = TlsaCertificateMatcher.Match(
-            Chain.Der, [new TlsaRecordData(255, 0, 0, Chain.LeafDer), new TlsaRecordData(3, 0, 0, [1, 2, 3])], DateTimeOffset.UtcNow);
+            Chain.Der, [new TlsaRecordData(255, 0, 0, Chain.LeafDer), new TlsaRecordData(3, 0, 0, [1, 2, 3])], ServerName, DateTimeOffset.UtcNow);
 
         Assert.AreEqual(TlsaMatchResult.NoMatch, result);
     }
@@ -138,7 +140,7 @@ public sealed class TlsaCertificateMatcherTests
         GeneratedChain impostor = GeneratedChain.Create();
 
         TlsaMatchResult result = TlsaCertificateMatcher.Match(
-            [.. impostor.Der, Chain.IssuerDer], [new TlsaRecordData(usage, 1, 0, Chain.IssuerSpki)], DateTimeOffset.UtcNow);
+            [.. impostor.Der, Chain.IssuerDer], [new TlsaRecordData(usage, 1, 0, Chain.IssuerSpki)], ServerName, DateTimeOffset.UtcNow);
 
         Assert.AreEqual(TlsaMatchResult.NoMatch, result);
     }
@@ -147,7 +149,7 @@ public sealed class TlsaCertificateMatcherTests
     public void Match_Rfc7671Section5_2_AnExpiredTrustAnchorIsNoMatch()
     {
         TlsaMatchResult result = TlsaCertificateMatcher.Match(
-            Chain.Der, [new TlsaRecordData(2, 1, 0, Chain.IssuerSpki)], DateTimeOffset.UtcNow.AddDays(60));
+            Chain.Der, [new TlsaRecordData(2, 1, 0, Chain.IssuerSpki)], ServerName, DateTimeOffset.UtcNow.AddDays(60));
 
         Assert.AreEqual(TlsaMatchResult.NoMatch, result);
     }
@@ -155,13 +157,19 @@ public sealed class TlsaCertificateMatcherTests
     [TestMethod]
     public void Match_NullChain_ThrowsArgumentNullException()
     {
-        Assert.ThrowsExactly<ArgumentNullException>(() => TlsaCertificateMatcher.Match(null!, [], DateTimeOffset.UtcNow));
+        Assert.ThrowsExactly<ArgumentNullException>(() => TlsaCertificateMatcher.Match(null!, [], ServerName, DateTimeOffset.UtcNow));
     }
 
     [TestMethod]
     public void Match_NullRecords_ThrowsArgumentNullException()
     {
-        Assert.ThrowsExactly<ArgumentNullException>(() => TlsaCertificateMatcher.Match(Chain.Der, null!, DateTimeOffset.UtcNow));
+        Assert.ThrowsExactly<ArgumentNullException>(() => TlsaCertificateMatcher.Match(Chain.Der, null!, ServerName, DateTimeOffset.UtcNow));
+    }
+
+    [TestMethod]
+    public void Match_NullServerName_ThrowsArgumentNullException()
+    {
+        Assert.ThrowsExactly<ArgumentNullException>(() => TlsaCertificateMatcher.Match(Chain.Der, [], null!, DateTimeOffset.UtcNow));
     }
 
     private sealed record GeneratedChain(byte[] LeafDer, byte[] LeafSpki, byte[] IssuerDer, byte[] IssuerSpki)

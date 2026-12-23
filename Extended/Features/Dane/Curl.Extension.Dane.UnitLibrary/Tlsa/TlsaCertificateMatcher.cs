@@ -7,7 +7,7 @@ namespace Curl.Extension.Dane.Tlsa;
 /// <summary>
 /// The <c>Tlsa/</c> folder's matcher: decides whether a server's certificate chain matches a TLSA record set
 /// (RFC 6698 section 2.1, RFC 7671 sections 5.1 to 5.4). It runs after Curl's own PKIX verification has accepted the
-/// chain (ADR-1016), so it checks neither the server's name nor its certificate's expiry (RFC 7671 section 5.1). It
+/// chain (ADR-1016), so it does not check that the certificate names the server, nor its expiry (RFC 7671 section 5.1). It
 /// compares each usable record with the certificates its usage names: the server's own, or the sent ones on its
 /// certification path, which <see cref="ServerCertificateIssuers" /> finds (ADR-1803).
 /// </summary>
@@ -30,19 +30,21 @@ public static class TlsaCertificateMatcher
     /// </summary>
     /// <param name="chain">The certificates as DER, the server's own first, each parseable as an X.509 certificate.</param>
     /// <param name="records">The TLSA records to match.</param>
+    /// <param name="serverName">The DNS name of the server connected to, which an issuing certificate's name constraints must allow (ADR-1821).</param>
     /// <param name="now">The time an issuing certificate must be valid at.</param>
     /// <returns><see cref="TlsaMatchResult.NoUsableRecords" /> when no record is usable, otherwise whether one matched.</returns>
-    public static TlsaMatchResult Match(IReadOnlyList<byte[]> chain, IEnumerable<TlsaRecordData> records, DateTimeOffset now)
+    public static TlsaMatchResult Match(IReadOnlyList<byte[]> chain, IEnumerable<TlsaRecordData> records, string serverName, DateTimeOffset now)
     {
         ArgumentNullException.ThrowIfNull(chain);
         ArgumentNullException.ThrowIfNull(records);
+        ArgumentNullException.ThrowIfNull(serverName);
         List<TlsaRecordData> usable = [.. records.Where(IsUsable)];
         if (usable.Count == 0)
         {
             return TlsaMatchResult.NoUsableRecords;
         }
 
-        return usable.Any(record => MatchesChain(chain, record, now)) ? TlsaMatchResult.Match : TlsaMatchResult.NoMatch;
+        return usable.Any(record => MatchesChain(chain, record, serverName, now)) ? TlsaMatchResult.Match : TlsaMatchResult.NoMatch;
     }
 
     private static bool IsUsable(TlsaRecordData record) =>
@@ -50,11 +52,11 @@ public static class TlsaCertificateMatcher
         && record.Selector <= SubjectPublicKeyInfo
         && record.MatchingType <= Sha512Match;
 
-    private static bool MatchesChain(IReadOnlyList<byte[]> chain, TlsaRecordData record, DateTimeOffset now) =>
-        CandidatesFor(chain, record.CertificateUsage, now).Any(certificate => MatchesCertificate(certificate, record));
+    private static bool MatchesChain(IReadOnlyList<byte[]> chain, TlsaRecordData record, string serverName, DateTimeOffset now) =>
+        CandidatesFor(chain, record.CertificateUsage, serverName, now).Any(certificate => MatchesCertificate(certificate, record));
 
-    private static IEnumerable<byte[]> CandidatesFor(IReadOnlyList<byte[]> chain, byte usage, DateTimeOffset now) =>
-        usage is PkixEndEntity or DaneEndEntity ? chain.Take(1) : ServerCertificateIssuers.Among(chain, now);
+    private static IEnumerable<byte[]> CandidatesFor(IReadOnlyList<byte[]> chain, byte usage, string serverName, DateTimeOffset now) =>
+        usage is PkixEndEntity or DaneEndEntity ? chain.Take(1) : ServerCertificateIssuers.Among(chain, serverName, now);
 
     private static bool MatchesCertificate(byte[] certificate, TlsaRecordData record) =>
         Digest(Select(certificate, record.Selector), record.MatchingType)

@@ -55,14 +55,14 @@ internal sealed class DaneCheckHook(string resolver, TimeProvider timeProvider, 
             return $"DANE: {name} is not a DNS name, so its TLSA records cannot be looked up";
         }
 
-        return RefusalOf(result, peerCertificates, name);
+        return RefusalOf(result, peerCertificates, host, name);
     }
 
-    private string? RefusalOf(TlsaLookupResult result, IReadOnlyList<ReadOnlyMemory<byte>> peerCertificates, string name)
+    private string? RefusalOf(TlsaLookupResult result, IReadOnlyList<ReadOnlyMemory<byte>> peerCertificates, string host, string name)
     {
         if (result.Status == TlsaLookupStatus.Secure)
         {
-            return TlsaCertificateMatcher.Match([.. peerCertificates.Select(certificate => certificate.ToArray())], result.Records, timeProvider.GetUtcNow()) == TlsaMatchResult.NoMatch
+            return TlsaCertificateMatcher.Match([.. peerCertificates.Select(certificate => certificate.ToArray())], result.Records, host, timeProvider.GetUtcNow()) == TlsaMatchResult.NoMatch
                 ? $"DANE: no TLSA record of {name} matches the server's certificate chain"
                 : null;
         }
