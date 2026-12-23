@@ -575,7 +575,8 @@
     With -Http2Origin, answer the request with these frames instead of the HEADERS frame
     -ProxyStatus gives, so a malformed response can be measured (BL-3664). Each entry is one
     frame: 'H' for HEADERS or 'D' for DATA, then '!' when it ends the stream, a blank, and the
-    content. A HEADERS frame's content is fields separated by '|', each 'name: value', sent
+    content. 'B' and hex digits sends those bytes as they are, for any other frame or a cut one
+    (BL-7048), and 'C -' closes the server's side of the connection. A HEADERS frame's content is fields separated by '|', each 'name: value', sent
     as literals with a new name exactly as written (so upper case reaches curl); a DATA
     frame's content is text, with \r and \n as CR and LF.
     Example: pwsh -File .\Record-CurlExchange.ps1 -Http2Origin prior-knowledge -Http2Frames 'H :status: 200|X-Upper: v','D! hello h2\n' -Port 18080 -Response 'HTTP/1.1 200 OK\r\n\r\n' -Curl <nghttp2 curl> -CurlArgs '--http2-prior-knowledge','-sS','-i','http://127.0.0.1:18080/x' -OutDirectory fixtures\h2-upper
@@ -2788,7 +2789,22 @@ public sealed class RecorderHttp2Proxy
             string kind = entry.Substring(0, blank);
             string content = entry.Substring(blank + 1);
             byte endStream = (byte)(kind.EndsWith("!") ? 0x01 : 0x00);
-            if (kind.StartsWith("H"))
+            if (kind == "B")
+            {
+                var raw = new byte[content.Length / 2];
+                for (int index = 0; index < raw.Length; index++) { raw[index] = Convert.ToByte(content.Substring(index * 2, 2), 16); }
+                stream.Write(raw, 0, raw.Length);
+                stream.Flush();
+                Note("< bytes " + content);
+            }
+            else if (kind == "C")
+            {
+                Note("< closed");
+                var network = stream as System.Net.Sockets.NetworkStream;
+                if (network != null) { network.Socket.Shutdown(System.Net.Sockets.SocketShutdown.Send); } else { stream.Close(); }
+                return;
+            }
+            else if (kind.StartsWith("H"))
             {
                 var block = new List<byte>();
                 foreach (string field in content.Split('|'))
