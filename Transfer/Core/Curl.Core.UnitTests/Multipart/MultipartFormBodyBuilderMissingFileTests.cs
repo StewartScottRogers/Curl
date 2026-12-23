@@ -117,7 +117,7 @@ public sealed class MultipartFormBodyBuilderMissingFileTests
             new FormFileSystem().WithFailure("nope.txt", FileAccessStatus.AccessDenied), Encoding.UTF8, () => Boundary)
         {
             UnreadableFileFailsTheRead = true,
-            DirectoryReadFailsAtSend = true,
+            ReadFailureWaitsForSend = true,
         };
 
         MultipartFormBuildResult result = await builder.BuildAsync([FilePart(sendsEmptyWhenMissing: false)], TestContext.CancellationToken);

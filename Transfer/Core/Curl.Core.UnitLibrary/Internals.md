@@ -106,7 +106,9 @@ libcurl's `Curl_mime_prepare_headers` chooses them, files opened through `IFileS
 building so `Content-Length` is known (a build handed `takeFileOpenedBeforeTrace` reads the open it gives
 for a path, as `Curl.Console` keeps a named pipe's under `--trace`, ADR-1523), then streamed; an unopenable file is exit 26 before
 anything is sent, and a directory (and, off Windows, a file the process may not read,
-`UnreadableFileFailsTheRead`) is exit 26 with `read error getting mime data`, as curl 8.24.0 gives it (STD-474, BL-6882);
+`UnreadableFileFailsTheRead`) is exit 26 with `read error getting mime data`, as curl 8.24.0 gives it (STD-474, BL-6882); under `ReadFailureWaitsForSend`, which
+`Curl.Console` sets, a directory and a file that exists but does not open (unreadable or locked) fail only at the send,
+the latter's `stat` size (`UnopenedFileLength`) counted in `Content-Length` (ADR-1773);
 `SendsDirectoryEmpty`, off by default, sends a directory as a part with its file name and no data, the body chunked, as
 curl 8.18.0 on Linux sent it (CGR-069, BL-3896). The text encoding and the boundary source are injected. A part's
 `Encoder` (`;encoder=`) goes through `MultipartPartEncoder`: every file part streams, and
@@ -117,7 +119,8 @@ read that reaches such a byte with a `RequestBodyReadFailedException`, which the
 into exit 26. An unknown name is exit 43 (ADR-0041, ADR-0076, ADR-0093). An `@-` or `<-` part reads the standard-input `Stream` the
 builder is given whole, never closing it, so the body keeps its `Content-Length`; without
 one it opens the path `-` as before (BL-275). A file that cannot seek declares the length
-`UnseekableFileLength` gives it (ADR-0097); one that can declares its length, except a device
+`UnseekableFileLength` gives it (ADR-0097, ADR-1773: none for `NUL`); an encoded file is read no further than its declared
+length; one that can seek declares its length, except a device
 under `/dev/` off Windows, which `SeekableFileLength` sends chunked as libcurl does
 (ADR-0104). Names and file names are escaped as `MultipartNameEscaping` says: `%22`, `%0D`, `%0A` by default, `\\` and `\"` under `--form-escape` (BL-625). `Curl.Console` builds every `-F` body with it. Two kinds no command line gives serve
 libcurl's MIME API (BL-2470, ADR-0627): a `Bytes` part sends `MultipartFormPart.Bytes` verbatim, and a `Reader`

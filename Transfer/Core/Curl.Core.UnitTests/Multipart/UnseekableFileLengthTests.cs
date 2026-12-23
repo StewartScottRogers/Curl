@@ -28,7 +28,7 @@ public sealed class UnseekableFileLengthTests
     }
 
     [TestMethod]
-    public void ForPlatform_OnWindows_DeclaresWhatWindowsStatReports()
+    public void ForPlatform_OnWindows_DeclaresNoLengthForTheNullDevice()
     {
         var diagnostics = TestDiagnostics.For(TestContext);
         diagnostics.Arrange("platform", "Windows");
@@ -37,8 +37,8 @@ public sealed class UnseekableFileLengthTests
         long? length = UnseekableFileLength.ForPlatform(runsOnWindows: true)("NUL");
 
         diagnostics.Act("declared length", length?.ToString() ?? "null");
-        diagnostics.Assert("declared length", 0, length);
-        Assert.AreEqual(0, UnseekableFileLength.ForPlatform(runsOnWindows: true)("NUL"));
+        diagnostics.Assert("declared length", null, length);
+        Assert.IsNull(UnseekableFileLength.ForPlatform(runsOnWindows: true)("NUL"));
     }
 
     [TestMethod]
@@ -46,7 +46,7 @@ public sealed class UnseekableFileLengthTests
     [DataRow(@"CON")]
     [DataRow(@"\\.\pipe\")]
     [DataRow(@"\\server\pipe\name")]
-    public void AsWindowsStatReportsIt_AnythingButALocalPipe_IsZero(string path)
+    public void AsWindowsStatReportsIt_AnythingButALocalPipe_DeclaresNone(string path)
     {
         var diagnostics = TestDiagnostics.For(TestContext);
         diagnostics.Arrange("path", path);
@@ -54,8 +54,8 @@ public sealed class UnseekableFileLengthTests
         long? length = UnseekableFileLength.AsWindowsStatReportsIt(path);
 
         diagnostics.Act("declared length", length?.ToString() ?? "null");
-        diagnostics.Assert("declared length", 0, length);
-        Assert.AreEqual(0, UnseekableFileLength.AsWindowsStatReportsIt(path));
+        diagnostics.Assert("declared length", null, length);
+        Assert.IsNull(UnseekableFileLength.AsWindowsStatReportsIt(path));
     }
 
     [TestMethod]
@@ -147,7 +147,7 @@ public sealed class UnseekableFileLengthTests
         long? length = UnseekableFileLength.AsWindowsStatReportsIt($@"\\.\pipe\bl401-missing-{Guid.NewGuid():N}");
 
         diagnostics.Act("declared length", length?.ToString() ?? "null");
-        diagnostics.Assert("declared length", 0, length);
+        diagnostics.Assert("declared length", null, length);
         Assert.AreEqual(0, length);
     }
 }

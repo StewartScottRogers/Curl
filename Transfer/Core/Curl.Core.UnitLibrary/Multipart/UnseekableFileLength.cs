@@ -12,10 +12,9 @@ namespace Curl.Core.Multipart;
 /// libcurl's <c>curl_mime_filedata</c> gives a file part the size <c>stat</c> reports when
 /// <c>stat</c> calls it a regular file, and an unknown size, so a chunked body, otherwise. On
 /// Linux and macOS a FIFO or a character device is not a regular file, so the body goes
-/// chunked. On Windows the C runtime's <c>_wstati64</c> calls a named pipe and <c>NUL</c> regular
-/// files: <c>NUL</c> has the size 0, and a named pipe the size its directory entry in
-/// <c>\\.\pipe\</c> reports, which is the number of instances its server has created. The
-/// body then declares that length and is cut off at it, whatever the pipe delivers. See ADR-0097.
+/// chunked. On Windows curl 8.24.0 sends <c>NUL</c> chunked too (BL-7043). A named pipe declares the
+/// size its directory entry in <c>\\.\pipe\</c> reports, which is the number of instances its server has
+/// created, as measured with curl 8.21.0; the body is cut off at it, whatever the pipe delivers. See ADR-0097.
 /// </para>
 /// </remarks>
 public static class UnseekableFileLength
@@ -34,13 +33,13 @@ public static class UnseekableFileLength
     public static long? Unknown(string path) => null;
 
     /// <summary>
-    /// The size the Windows C runtime's <c>stat</c> reports for <paramref name="path" />: a named
-    /// pipe's instance count, and zero for any other file that cannot seek, such as <c>NUL</c>.
+    /// The size curl declares on Windows for <paramref name="path" />: a named pipe's instance
+    /// count, and none for any other file that cannot seek, such as <c>NUL</c>.
     /// </summary>
     /// <param name="path">The path the part names, such as <c>\\.\pipe\name</c> or <c>NUL</c>.</param>
-    /// <returns>The size in bytes curl declares for it.</returns>
+    /// <returns>The size in bytes curl declares for it, or <see langword="null" /> for none, which sends the body chunked.</returns>
     public static long? AsWindowsStatReportsIt(string path) =>
-        TryGetLocalPipeName(path, out string? name) ? PipeInstanceCount(name) : 0;
+        TryGetLocalPipeName(path, out string? name) ? PipeInstanceCount(name) : null;
 
     /// <summary>Finds the pipe name in a <c>\\.\pipe\</c> or <c>\\?\pipe\</c> path, with either slash.</summary>
     /// <param name="path">The path.</param>

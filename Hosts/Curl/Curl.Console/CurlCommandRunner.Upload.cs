@@ -1,6 +1,7 @@
 using System.Diagnostics.CodeAnalysis;
 using Curl.Cli;
 using Curl.Core;
+using Curl.Core.Multipart;
 using Curl.Engine;
 using Curl.Protocol.Abstractions;
 using EasyAuthenticationOptions = Curl.Api.Options.Authentication.EasyAuthenticationOptions;
@@ -66,10 +67,20 @@ internal sealed partial class CurlCommandRunner
         UpdateLibcurlTransfer(entry => entry with { UploadFileSize = uploadLength });
         await using (sizedUpload.ConfigureAwait(false))
         {
-            return await TransferUploadingAsync(dispatch, options, url, sizedUpload, transfer, headerOutput)
+            return await TransferUploadingAsync(dispatch, options, url, UnsizedWhenDevice(uploadFile, sizedUpload), transfer, headerOutput)
                 .ConfigureAwait(false);
         }
     }
+
+    /// <summary>
+    /// Hides the size of a <c>-T</c> device off Windows, such as <c>/dev/null</c>: it seeks, but curl's <c>stat</c> finds no
+    /// regular file, so curl 8.24.0 uploads it as data of unknown size (HTTP sends it chunked), as
+    /// <see cref="SeekableFileLength" /> tells a device by its path (BL-7043).
+    /// </summary>
+    private Stream UnsizedWhenDevice(string uploadFile, Stream upload) =>
+        !runsOnWindows && SeekableFileLength.AsPosixStatReportsIt(uploadFile, 0) is null
+            ? new StandardInputUploadStream(upload)
+            : upload;
 
     /// <summary>
     /// Handles a <c>-T</c> path that failed to open: a directory off Windows is uploaded as an empty stream

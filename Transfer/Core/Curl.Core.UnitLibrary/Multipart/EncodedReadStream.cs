@@ -26,6 +26,10 @@ internal sealed class EncodedReadStream : Stream
 
     private readonly long sourceStart;
 
+    private readonly long sourceLimit;
+
+    private long sourceRead;
+
     private readonly byte[] input = new byte[InputBufferSize];
 
     private readonly ArrayBufferWriter<byte> output = new();
@@ -68,8 +72,13 @@ internal sealed class EncodedReadStream : Stream
     /// <param name="source">The part's data.</param>
     /// <param name="createEncoding">Starts an encoding of the data from its beginning.</param>
     /// <param name="length">The encoded size in bytes when it is known beforehand; otherwise it is measured when asked for.</param>
-    internal EncodedReadStream(Stream source, Func<MultipartDataEncoding> createEncoding, long? length)
+    /// <param name="dataLength">
+    /// The size the data declared, or <see langword="null" /> when unknown. No more than it is read from the source, as
+    /// curl reads a part no further than its <c>datasize</c>: a Linux <c>/proc</c> file declares none and is sent empty.
+    /// </param>
+    internal EncodedReadStream(Stream source, Func<MultipartDataEncoding> createEncoding, long? length, long? dataLength = null)
     {
+        sourceLimit = dataLength ?? long.MaxValue;
         this.source = source;
         this.createEncoding = createEncoding;
         this.length = length;
@@ -110,7 +119,7 @@ internal sealed class EncodedReadStream : Stream
         int sourceReads = 0;
         while (NeedsInput && MayReadSource(readsSourceOnce, sourceReads++))
         {
-            EncodeInput(source.Read(input.AsSpan(inputCount)));
+            EncodeInput(source.Read(input.AsSpan(inputCount, SourceRoom)));
         }
 
         return CopyOutput(buffer);
@@ -134,7 +143,7 @@ internal sealed class EncodedReadStream : Stream
         int sourceReads = 0;
         while (NeedsInput && MayReadSource(ReadsSourceOncePerRead, sourceReads++))
         {
-            EncodeInput(await source.ReadAsync(input.AsMemory(inputCount), cancellationToken).ConfigureAwait(false));
+            EncodeInput(await source.ReadAsync(input.AsMemory(inputCount, SourceRoom), cancellationToken).ConfigureAwait(false));
         }
 
         return CopyOutput(buffer.Span);
@@ -177,6 +186,9 @@ internal sealed class EncodedReadStream : Stream
 
     private bool OutputIsEmpty => outputOffset == output.WrittenCount;
 
+    /// <summary>How much of the input buffer the next source read may fill: the declared data left, at most.</summary>
+    private int SourceRoom => (int)Math.Min(input.Length - inputCount, sourceLimit - sourceRead);
+
     /// <summary>
     /// Gets a value indicating whether a read must take more of the source before it can give
     /// anything: once the bytes encoded before refused data are all read, the next read throws
@@ -203,6 +215,7 @@ internal sealed class EncodedReadStream : Stream
     private void EncodeInput(int read)
     {
         inputCount += read;
+        sourceRead += read;
         sourceEnded = read == 0;
         output.ResetWrittenCount();
         outputOffset = 0;
@@ -230,6 +243,7 @@ internal sealed class EncodedReadStream : Stream
         source.Position = sourceStart;
         encoding = createEncoding();
         inputCount = 0;
+        sourceRead = 0;
         output.ResetWrittenCount();
         outputOffset = 0;
         sourceEnded = false;

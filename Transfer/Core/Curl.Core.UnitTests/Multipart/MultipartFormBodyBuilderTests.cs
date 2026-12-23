@@ -407,9 +407,9 @@ public sealed class MultipartFormBodyBuilderTests
     }
 
     [TestMethod]
-    public async Task TheNullDeviceDeclaresNoBytesOnWindowsAsCurlSendsIt()
+    public async Task TheNullDeviceDeclaresNoLengthOnWindowsAsCurlSendsItChunked()
     {
-        // Measured (BL-401 Notes): -F f=@NUL sent Content-Length: 204 and the whole body.
+        // Measured (BL-7043): curl 8.24.0 sends -F a=@NUL with Transfer-Encoding: chunked.
         const string B = "------------------------XM7E1XhXQENTASVd3j0BuN";
         FormFileSystem files = new FormFileSystem().WithUnseekableFile("NUL", string.Empty);
         MultipartFormBuildResult result = await BuildAsync(
@@ -421,7 +421,8 @@ public sealed class MultipartFormBodyBuilderTests
         string expected =
             $"--{B}\r\nContent-Disposition: form-data; name=\"f\"; filename=\"NUL\"\r\nContent-Type: application/octet-stream\r\n\r\n"
             + $"\r\n--{B}--\r\n";
-        await AssertBodyAsync(result, expected, 204, B);
+        Assert.IsNull(result.Body!.Length);
+        Assert.AreEqual(expected, Encoding.Latin1.GetString(await ReadAllAsync(result.Body.Content)));
     }
 
     [TestMethod]

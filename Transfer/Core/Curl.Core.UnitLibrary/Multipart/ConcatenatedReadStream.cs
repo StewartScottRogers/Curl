@@ -111,7 +111,7 @@ internal sealed class ConcatenatedReadStream : Stream
         }
         catch (IOException failure) when (FailsAsAFileReadError(failure))
         {
-            throw new RequestBodyReadFailedException(failure.Message);
+            throw new RequestBodyReadFailedException(MultipartFormBodyBuilder.ReadFailedMessage);
         }
 
         ThrowWhenFileEndedEarly(read, limited.Length);
@@ -129,7 +129,7 @@ internal sealed class ConcatenatedReadStream : Stream
         }
         catch (IOException failure) when (FailsAsAFileReadError(failure))
         {
-            throw new RequestBodyReadFailedException(failure.Message);
+            throw new RequestBodyReadFailedException(MultipartFormBodyBuilder.ReadFailedMessage);
         }
 
         ThrowWhenFileEndedEarly(read, limited.Length);

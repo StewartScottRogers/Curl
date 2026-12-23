@@ -45,13 +45,17 @@ The `touches` above are the review's likely source files, or the nearest match w
 
 ## Acceptance criteria
 
-- [ ] STD-553's acceptance check holds on the platforms it names.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] STD-553's acceptance check holds on the platforms it names.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 - [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+- 2026-12-22 (session lane 1): fixed, see ADR-1773. Cause: `-F` took an unopenable file's size as unknown (or refused it before connecting), declared 0 for `NUL` on Windows, read an encoded file past its declared size, and `-T` gave `/dev/null` the size 0.
+- Measured with curl 8.24.0 (Windows): locked and `NUL` rows as the finding says. The Linux rows were not re-measured; they rest on the review and unit tests with injected platform rules.
+- Seen, not changed: curl 8.24.0 refused a named pipe under `-F` with exit 26, where ADR-0097 sends it; needs its own measurement.
 
 ## Log
 
