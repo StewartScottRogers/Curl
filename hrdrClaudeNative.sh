@@ -432,6 +432,9 @@ if [ "$REPO_DIR" = "$DEFAULT_REPO_DIR" ]; then
 fi
 [ -e "$REPO_DIR/.git" ] || die "no repo checkout found at $REPO_DIR."
 
+#  List the messages from the linked repositories (Messages/README.md). This never stops the launch.
+[ ! -f "$REPO_DIR/Messages/messages.sh" ] || sh "$REPO_DIR/Messages/messages.sh" check || true
+
 
 # -----------------------------------------------------------------------------
 #  [7/8]  Make sure any running herdr server is COMPATIBLE

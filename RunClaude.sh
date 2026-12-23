@@ -6,4 +6,6 @@
 # hrdrClaudeNative.sh forwards it into the herdr pane), which allows pinning an exact
 # id such as claude-opus-5-5 or claude-sonnet-5.
 cd "$(dirname "${BASH_SOURCE[0]}")" || exit 1
+# List the messages from the linked repositories (Messages/README.md). This never stops the launch.
+[ ! -f Messages/messages.sh ] || sh Messages/messages.sh check || true
 exec claude --model "${CLAUDE_MODEL:-opus}" --dangerously-skip-permissions --verbose
