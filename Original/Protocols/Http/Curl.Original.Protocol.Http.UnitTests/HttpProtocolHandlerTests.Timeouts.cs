@@ -138,6 +138,8 @@ public sealed partial class HttpProtocolHandlerTests
         OperationCanceledException cancelled = await Assert.ThrowsAsync<OperationCanceledException>(() => transfer);
         TransferReport report = (TransferReport)cancelled.Data["Curl.Engine.TransferReport"]!;
         Assert.AreEqual(200, report.ResponseCode);
+        // curl 8.24.0 -Y: "* Operation too slow. ..." then this line (STD-578).
+        Assert.AreEqual("closing connection #0", cancelled.Data["Curl.Engine.ClosingConnectionLine"]);
     }
     [TestMethod]
     public async Task ExecuteAsync_ServerStallsPastMaxTime_ClosesTheConnectionRatherThanLeavingItIntact()

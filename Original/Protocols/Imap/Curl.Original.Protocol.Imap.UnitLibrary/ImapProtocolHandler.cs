@@ -259,7 +259,16 @@ public sealed class ImapProtocolHandler : IProtocolHandler
             TransferResult result;
             await using (session.ConfigureAwait(false))
             {
-                result = await session.RunAsync().ConfigureAwait(false);
+                try
+                {
+                    result = await session.RunAsync().ConfigureAwait(false);
+                }
+                catch (OperationCanceledException cancelled)
+                {
+                    // -m or -Y ended the transfer: the engine writes this after its own line, as curl does (STD-578).
+                    cancelled.Data["Curl.Engine.ClosingConnectionLine"] = string.Create(System.Globalization.CultureInfo.InvariantCulture, $"closing connection #{connected.ConnectionNumber}");
+                    throw;
+                }
             }
 
             ReportConnectionEnd(context.Events, result, session.Phase, target, connected.ConnectionNumber);

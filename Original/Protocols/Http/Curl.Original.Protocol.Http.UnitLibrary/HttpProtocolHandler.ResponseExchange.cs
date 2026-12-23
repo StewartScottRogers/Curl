@@ -126,6 +126,8 @@ public sealed partial class HttpProtocolHandler
         {
             // A cancellation that is not this exchange's own limit (the -Y/-y watchdog) ends the transfer in the engine, which reads the report as far as the exchange got from the exception (BL-5862).
             canceled.Data[CancelledReportDataKey] = exchange.Report(body);
+            // The engine writes this after its own line, as curl does (STD-578).
+            canceled.Data["Curl.Engine.ClosingConnectionLine"] = HttpConnectionInfoLines.Closing(connect.ConnectionNumber);
             throw;
         }
 

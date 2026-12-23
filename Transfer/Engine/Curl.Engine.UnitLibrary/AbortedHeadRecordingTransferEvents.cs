@@ -124,12 +124,13 @@ internal sealed class AbortedHeadRecordingTransferEvents(ITransferEvents inner) 
     }
 
     // An HTTP or RTSP head comes whole, its request line naming the version. An FTP or mail command names none,
-    // and curl 8.22.0 counts none of them in %{size_request} (BL-6064).
+    // and curl 8.22.0 counts none of them in %{size_request} (BL-6064). Nor does curl 8.24.0 count the CONNECT
+    // that asks a proxy for a tunnel (STD-578).
     private static bool IsARequestHead(ReadOnlySpan<byte> bytes)
     {
         int lineEnd = bytes.IndexOf((byte)'\n');
         ReadOnlySpan<byte> requestLine = lineEnd < 0 ? bytes : bytes[..lineEnd];
-        return requestLine.IndexOf(" HTTP/"u8) >= 0 || requestLine.IndexOf(" RTSP/"u8) >= 0;
+        return !requestLine.StartsWith("CONNECT "u8) && (requestLine.IndexOf(" HTTP/"u8) >= 0 || requestLine.IndexOf(" RTSP/"u8) >= 0);
     }
 
     /// <inheritdoc />
