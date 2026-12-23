@@ -53,7 +53,7 @@ public sealed class NatsProtocolHandlerTests
 
         Assert.AreEqual(CurlExitCode.Ok, result.ExitCode);
         Assert.AreEqual("x\ny\n", Encoding.UTF8.GetString(output.ToArray()));
-        Assert.AreEqual(Connect + "SUB a 1\r\nUNSUB 1 2\r\nPING\r\n", connection.Sent);
+        Assert.AreEqual(Connect + "SUB a 1\r\nPING\r\n", connection.Sent);
     }
 
     [TestMethod]

@@ -8,7 +8,8 @@ namespace Curl.Extended.Protocol.Nats;
 /// <summary>
 /// Runs one NATS transfer over an open connection (NATS client protocol): reads INFO, sends CONNECT,
 /// the request's SUB, UNSUB and PUB lines and a PING, answers the server's PINGs, and writes the
-/// messages the request asks for to the output (ADR-1065). A request sets no <c>UNSUB</c> limit and passes over a status 100 message (ADR-1764).
+/// messages the request asks for to the output (ADR-1065). A status 100 message is neither written nor counted, its reply subject is answered, and so no
+/// subscription sets an <c>UNSUB</c> limit (ADR-1764, ADR-1777).
 /// </summary>
 /// <param name="connection">The connection.</param>
 /// <param name="context">The transfer, for its credentials, output and cancellation.</param>
@@ -146,13 +147,11 @@ internal sealed class NatsSession(IConnection connection, ITransferContext conte
             : new NatsException(CurlExitCode.WeirdServerReply, $"NATS server error: {text}");
     }
 
-    private static byte[] SubscribeLines(string subject, int? maxMessages) => maxMessages is { } count
-        ? [.. NatsConnect.Line($"SUB {subject} {SubscriptionId}"), .. NatsConnect.Line(string.Create(CultureInfo.InvariantCulture, $"UNSUB {SubscriptionId} {count}"))]
-        : NatsConnect.Line($"SUB {subject} {SubscriptionId}");
+    private static byte[] SubscribeLines(string subject) => NatsConnect.Line($"SUB {subject} {SubscriptionId}");
 
     private byte[] OpeningLinesOf(NatsRequest request) => request.Kind switch
     {
-        NatsRequestKind.Subscribe => SubscribeLines(request.Subject, request.MaxMessages),
+        NatsRequestKind.Subscribe => SubscribeLines(request.Subject),
         NatsRequestKind.Publish => PublishLines(request.Subject, null, request.Payload!.Value),
         _ => RequestLines(request),
     };
@@ -160,7 +159,7 @@ internal sealed class NatsSession(IConnection connection, ITransferContext conte
     private byte[] RequestLines(NatsRequest request)
     {
         string inbox = newInbox();
-        return [.. SubscribeLines(inbox, null), .. PublishLines(request.Subject, inbox, request.Payload ?? ReadOnlyMemory<byte>.Empty)];
+        return [.. SubscribeLines(inbox), .. PublishLines(request.Subject, inbox, request.Payload ?? ReadOnlyMemory<byte>.Empty)];
     }
 
     private byte[] PublishLines(string subject, string? replyTo, ReadOnlyMemory<byte> payload) =>
@@ -197,7 +196,10 @@ internal sealed class NatsSession(IConnection connection, ITransferContext conte
             : null;
     }
 
-    /// <summary>Gives whether a message is a status to wait past for the reply; a status that is a failure throws.</summary>
+    /// <summary>
+    /// Gives whether a message is a status to wait past; a status that is a failure throws. A status 100 message is the
+    /// server's own (a JetStream idle heartbeat or flow control), never one that was published (ADR-1777).
+    /// </summary>
     private static bool IsPassedOver(ReadOnlySpan<byte> headers, NatsRequestKind kind)
     {
         if (headers.StartsWith(NoRespondersStatus))
@@ -205,18 +207,12 @@ internal sealed class NatsSession(IConnection connection, ITransferContext conte
             throw new NatsException(CurlExitCode.RecvError, NatsMessages.NoResponders);
         }
 
-        if (kind != NatsRequestKind.Request)
-        {
-            return false;
-        }
-
-        if (ErrorStatusOf(headers) is { } status)
+        if (kind == NatsRequestKind.Request && ErrorStatusOf(headers) is { } status)
         {
             // A JetStream pull that ends without a message answers 404 or 408, which is not an empty message (ADR-1749).
             throw new NatsException(CurlExitCode.RecvError, $"NATS server answered the request with status {status}");
         }
 
-        // A JetStream idle heartbeat is not the reply, which is still to come (ADR-1764).
         return headers.StartsWith("NATS/1.0 100"u8);
     }
 
@@ -225,6 +221,7 @@ internal sealed class NatsSession(IConnection connection, ITransferContext conte
         byte[] body = await reader.ReadPayloadAsync(message.HeaderLength + message.PayloadLength, context.CancellationToken).ConfigureAwait(false);
         if (IsPassedOver(body.AsSpan(0, message.HeaderLength), request.Kind))
         {
+            await AnswerFlowControlAsync(message, body.AsMemory(0, message.HeaderLength)).ConfigureAwait(false);
             return false;
         }
 
@@ -238,6 +235,23 @@ internal sealed class NatsSession(IConnection connection, ITransferContext conte
         await WriteOutputAsync("\n"u8.ToArray(), endsMessage: true).ConfigureAwait(false);
         received++;
         return received == request.MaxMessages;
+    }
+
+    // A JetStream flow control message names the subject to answer in its reply subject; a heartbeat to a stalled consumer
+    // names it in a Nats-Consumer-Stalled header. The server holds back messages until an empty one is published there.
+    private async ValueTask AnswerFlowControlAsync(NatsMessageLine status, ReadOnlyMemory<byte> headers)
+    {
+        if ((status.ReplyTo ?? StalledSubjectOf(headers.Span)) is { } subject)
+        {
+            await SendAsync(NatsConnect.Publish(subject, null, [])).ConfigureAwait(false);
+        }
+    }
+
+    private static string? StalledSubjectOf(ReadOnlySpan<byte> headers)
+    {
+        const string stalled = "Nats-Consumer-Stalled:";
+        string? line = Array.Find(Encoding.ASCII.GetString(headers).Split("\r\n"), header => header.StartsWith(stalled, StringComparison.OrdinalIgnoreCase));
+        return line?[stalled.Length..].Trim();
     }
 
     /// <summary>Writes bytes of a message to the output; a failed write is curl's write error, not a lost connection.

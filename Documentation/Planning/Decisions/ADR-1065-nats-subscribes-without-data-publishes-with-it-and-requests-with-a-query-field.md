@@ -36,8 +36,8 @@ CRLF-ended text lines with length-prefixed payloads, so the wire code is written
   and a user name with no password gives `auth_token`, as the NATS URL convention `nats://token@host`.
 - The transfer is chosen from `-d` and the URL query (`&`-separated fields, anything else exit 3):
   - no `-d`: `SUB subject 1`; each `MSG` payload is written to the output followed by `\n`; the transfer
-    ends with exit 0 when the server closes, or after N messages with `?count=N` (sent as `UNSUB 1 N`, so
-    the server stops too). `--max-time` bounds a subscription that never ends.
+    ends with exit 0 when the server closes, or after N messages with `?count=N` (no `UNSUB` limit is sent,
+    ADR-1777). `--max-time` bounds a subscription that never ends.
   - `-d data`: `PUB subject n` and the data, then `PING`; the server's `PONG` confirms it was processed
     and ends the transfer with exit 0 and no output. Data over the INFO's `max_payload` is exit 63 before
     anything is sent.

@@ -23,9 +23,11 @@ Read from `NatsSession.IsPassedOver` while doing BL-7120, not measured: a subscr
 
 ## Acceptance criteria
 
-- [ ] A unit test in `Curl.Extended.Protocol.Nats.UnitTests` pins what a subscription does with a 100 status message.
+- [x] A unit test in `Curl.Extended.Protocol.Nats.UnitTests` pins what a subscription does with a 100 status message.
 
 ## Notes
+
+Measured with the new tests before the fix: a subscription wrote an empty line for a status 100 message and counted it. It now writes and counts nothing, answers flow control, and sends no UNSUB limit (ADR-1777). No live nats-server was used.
 
 ## Log
 
