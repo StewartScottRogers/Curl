@@ -29,4 +29,5 @@ exit 0 with an incomplete upload.
 
 This amends ADR-1103's "Outcome" for the append and offset retrieval. A refused `OPTIONS` or creation is unchanged:
 no upload resource holds part of the content, and the response is the transfer's as curl gives a refused upload's.
+(ADR-1743 since made a refused creation exit 22 too.)
 A 2xx append that states an offset short of the length is EXT-240 (BL-7022), not decided here.

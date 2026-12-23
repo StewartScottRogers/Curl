@@ -8,7 +8,7 @@ namespace Curl.Extension.ResumableUpload.Transfer;
 /// broken connection, or an append answered 409 (a mismatched offset), retrieves the server's offset and appends from
 /// there, resuming at most a fixed number of times. After a 2xx append stating an offset short of the whole upload, the
 /// rest is appended from it while it advances (ADR-1742). An append or offset retrieval refused for good, or a last
-/// append that leaves the upload short, leaves it incomplete (ADR-1685, ADR-1742). No append is larger than the <c>max-append-size</c> the server last stated
+/// append that leaves the upload short, leaves it incomplete (ADR-1685, ADR-1742), as does a refused creation (ADR-1743). No append is larger than the <c>max-append-size</c> the server last stated
 /// (ADR-1742).
 /// </summary>
 /// <param name="protocol">What tus or the IETF draft sends at each step.</param>
@@ -27,7 +27,7 @@ internal sealed class ResumableUploadFlow(IResumableUploadProtocol protocol, Res
         var creation = await CreateAsync(target, body.Length);
         if (!creation.IsSuccess)
         {
-            return creation;
+            return creation with { LeavesUploadIncomplete = true };
         }
 
         var maxAppendSize = protocol.StatedMaxAppendSize(creation) ?? protocol.StatedMaxAppendSize(options);

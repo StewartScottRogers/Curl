@@ -5,7 +5,7 @@ priority: Normal
 assignee: Claude
 pipeline: feature
 depends-on: []
-touches: [Extended/Features/ResumableUpload/Curl.Extension.ResumableUpload.UnitLibrary/Transfer/ResumableUploadOutcome.cs]
+touches: [Extended/Features/ResumableUpload/Curl.Extension.ResumableUpload.UnitLibrary, Extended/Features/ResumableUpload/Curl.Extension.ResumableUpload.UnitTests, Documentation/Planning/Decisions]
 requirement: none
 created: 2026-12-22
 completed:
@@ -22,11 +22,14 @@ Left over from BL-6986 (ADR-1685), which made a refused append or HEAD exit 22 w
 
 ## Acceptance criteria
 
-- [ ] A test pins the exit code for a 403, 413 and 500 creation, with and without `-f`, and ADR-1685 or its successor states the rule.
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] A test pins the exit code for a 403, 413 and 500 creation, with and without `-f`, and ADR-1685 or its successor states the rule.
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 - [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+A creation not answered 2xx was returned as the transfer's success without `-f`; it now ends with exit 22
+(ADR-1743, amending ADR-1685). Commit `fix(resumable-upload): BL-7077`.
 
 ## Log
 
