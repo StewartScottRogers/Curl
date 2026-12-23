@@ -23,11 +23,13 @@ What remains of EXT-301 after BL-7167, which fixed `--graphql`, `--connect-rpc s
 ## Acceptance criteria
 
 - [ ] No byte below 0x20 from the server appears inside an extension's error message.
-- [ ] A focused unit test in the changed library's own `.UnitTests` project pins the behaviour.
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] A focused unit test in the changed library's own `.UnitTests` project pins the behaviour.
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 - [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+Fixed in commits a48f8913b8 and, for the Plugin helper, 67466216de, using ServerTextEscaping.EscapeControlCharacters. Changed: AzureStorage, S3, GoogleCloudStorage, Grpc, SignalR, Nats, Amqp1, Plugin, WebTransport, OciRegistry, SocketIo, Redis, STOMP, MQTT5 and OAuth2 (more than the touches list). Not changed, by reading only: XMPP (conditions are element names), Amqp0 and Kafka (already escape), CoAP, DNS and SMB (no free server text). One test per changed library. Only Redis was reproduced end to end (no raw ESC). The first criterion stays unticked: it was not proved for every extension message. Listings are BL-7250.
 
 ## Log
 

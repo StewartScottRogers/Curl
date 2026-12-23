@@ -1,0 +1,33 @@
+---
+id: BL-7250
+title: Extension listings print server names one per line, so a newline in a name forges a line
+priority: Normal
+assignee: Claude
+pipeline: feature
+depends-on: []
+touches: [Extended/Protocols/S3, Extended/Protocols/AzureStorage, Extended/Protocols/GoogleCloudStorage, Extended/Protocols/OciRegistry]
+requirement: none
+created: 2026-12-23
+completed:
+---
+# BL-7250 — Extension listings print server names one per line, so a newline in a name forges a line
+
+## Goal
+
+A server-supplied name cannot forge a line in an extension listing.
+
+## Context
+
+Related to BL-7228. Read in the code only, not measured: object keys, blob names and similar are printed one per line, so a newline inside a name looks like two entries. Decide the escaping in an ADR, since a script may read these names back.
+
+## Acceptance criteria
+
+- [ ] A name containing CR or LF occupies exactly one line in each listing.
+- [ ] A focused unit test in each changed library's own `.UnitTests` project pins the behaviour.
+- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+
+## Notes
+
+## Log
+
+- 2026-12-23: Created.

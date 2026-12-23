@@ -37,12 +37,14 @@ The finding, verbatim:
 ## Acceptance criteria
 
 - [ ] EXT-293's acceptance check holds on the platforms it names.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 - [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+Fixed in commit 67466216de. Cause: neither handler looked at -r or -C. Both now exit 4 before the helper or server is used; -C 0 is still allowed. Reproduced end to end on Windows only (helper and mcp://, part still holds BO; no MCP "everything" server was run, only the refusal was shown). Linux was not reproduced, so the first criterion stays unticked; the unit tests are platform-neutral.
 
 ## Log
 
