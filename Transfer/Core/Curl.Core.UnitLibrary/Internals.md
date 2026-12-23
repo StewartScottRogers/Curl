@@ -161,11 +161,12 @@ writes to: as written under `-g`, otherwise substituted and, when the caller pas
 Windows build does (control characters and `| < > " ? *` become `_`; BL-283).
 
 `IpfsGatewayRewriter` turns an `ipfs://<cid>/<path>` or `ipns://<name>/<path>` URL into the
-gateway URL curl 8.21.0 fetches: gateway from `--ipfs-gateway`, else `IPFS_GATEWAY`, else
+gateway URL curl fetches: gateway from `--ipfs-gateway`, else `IPFS_GATEWAY`, else
 the first line of `$IPFS_PATH/gateway` or `$HOME/.ipfs/gateway` (never `USERPROFILE`). It
 reads the environment and the file only through the two `Func<string, string?>` it is
 constructed with. No gateway is `IpfsGatewayFailure.GatewayDetectionFailed` (exit 37,
-`IPFS automatic gateway detection failed`); an unusable gateway or path is
+`IPFS automatic gateway detection failed`); the input's path goes on without percent-decoding, hex digits upper-cased (curl 8.24.0,
+BL-7115); an unusable gateway is
 `MalformedTargetUrl` (exit 3, `malformed target URL`); both are tool messages, printed as
 `curl: <message>` with no `(<code>)`. `Curl.Console` uses it for `ipfs://` and `ipns://` URLs, and
 `--ipfs-gateway` is parsed by `Curl.Cli.UnitLibrary`'s option table (BL-240, BL-353).
