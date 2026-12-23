@@ -1,0 +1,39 @@
+---
+id: BL-7226
+title: s3:// -T or -X DELETE with a sub-resource query can overwrite or delete the object
+priority: High
+assignee: Claude
+pipeline: feature
+depends-on: []
+touches: [Extended/Protocols/S3]
+requirement: none
+created: 2026-12-23
+completed:
+---
+# BL-7226 — s3:// -T or -X DELETE with a sub-resource query can overwrite or delete the object
+
+## Goal
+
+s3:// -T or -X DELETE with a sub-resource query can overwrite or delete the object no longer happens.
+
+## Context
+
+Found while working BL-7163. Measured on 2026-12-23 with MinIO (`pgsty/minio:RELEASE.2026-08-04T00-00-00Z`), the requests sent by curl 8.24.0 `--aws-sigv4` to `/bkt/k` (not by Curl itself; `S3Operations` sends the URL's query on its one request, as read in the code). Real AWS S3 was not tried.
+
+- DELETE deleted the object with `?retention`, `?legal-hold`, `?attributes`, `?versioning`, `?uploads`, `?restore`, `?select`, `?policy`, `?lifecycle`, `?partNumber=1`, `?nonsense` and an all-zero `?versionId`. It kept it with `?acl` (501), `?torrent` (501), `?tagging`, `?uploadId=abc`.
+- PUT with a Content-MD5 replaced the object with the body for `?attributes`, `?versioning`, `?uploads`, `?restore`, `?select`, `?policy`, `?lifecycle`, `?partNumber=1`, `?uploadId=abc`, `?nonsense`.
+
+Decide which queries each verb sends (S3 operations that exist on an object: `tagging`, `acl`, `retention`, `legal-hold` for PUT; `tagging`, `versionId`, `uploadId` for DELETE) and refuse the rest with exit 4, keeping presigned and vendor parameters that select nothing in mind (ADR-1315, ADR-1687). `az://` took the same course in ADR-1799.
+
+## Acceptance criteria
+
+- [ ] No query listed above can overwrite or delete the object; each refusal ends with exit 4 before any connection.
+- [ ] A focused unit test in the changed library's own `.UnitTests` project pins the behaviour.
+- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+
+## Notes
+
+## Log
+
+- 2026-12-23: Created.
