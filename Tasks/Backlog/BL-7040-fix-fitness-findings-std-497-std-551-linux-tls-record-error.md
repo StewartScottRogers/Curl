@@ -117,7 +117,36 @@ The review of 2026-12-23T0615, run against `23b14fca0e` (`v0.4.0-preview.30`), f
 
 ## Notes
 
+2026-12-23, session lane 1. Partly done (`fix(tls): BL-7040 ...`): STD-497 cases (a), (b), (c) and (e) under `-v`.
+STD-497's other cases and all of STD-551 are not done.
+
+Measured with curl 8.24.0 (`curlimages/curl:8.24.0`, OpenSSL 3.5.10) and this build in
+`mcr.microsoft.com/dotnet/runtime:10.0`, both against a raw TLS mock on the host, reached with
+`--connect-to localhost:P:host.docker.internal:P`:
+
+- Without `-v`, (a) (b) (c) (e) (g) (h) (i) (j) and a missing close_notify all matched already. Only `-v`, which takes the
+  hand-built client, differed.
+- Fixed: (a) and (b) now trace the sent alert and word `SSL_read`'s error; (c) `data length too long`; (e)
+  `error:00000000:lib(0)::reason(0)`.
+- (g), an empty handshake record `16 03 03 00 00`: curl sends `decode error (562)` and says
+  `0A000126 ... unexpected eof while reading`; Curl sends `unexpected message` and says `0A0000F4 unexpected message`.
+- (h), alert record `15 03 03 00 01 02`: curl sends `unexpected message (522)`, `0A0000CD ... invalid alert`; Curl traces
+  a `Truncated message (0)` read and says `0A00009F length mismatch`.
+- (i), `15 03 03 00 02 05 28`: curl traces the received `handshake failure`, sends `illegal parameter (559)` and says
+  `0A0000F6 ... unknown alert type`; Curl says `ssl/tls alert handshake failure`.
+- (j), six `15 03 03 00 02 01 5A`: curl traces five, sends `unexpected message (522)` and says
+  `0A000199 ... too many warn alerts`; Curl fails at the first with `tlsv1 alert user cancelled`.
+- Missing close_notify: curl traces `(OUT), TLS alert, decode error (562)` and
+  `* OpenSSL SSL_read: ... 0A000126 ... unexpected eof while reading` before the closing line; Curl traces neither.
+- (e) curl also writes `* OpenSSL SSL_connect: SSL_ERROR_ZERO_RETURN in connection to localhost:P `; Curl's run showed none.
+
+Next step: (g) to (j) need the record parsing in `Curl.Tls` (`TlsAlertRecord`, `Tls13ClientConnection`,
+`HandshakeMessageReader`) to count warning alerts and to carry OpenSSL's reason for a record it refuses, without moving
+the Schannel build's texts, which use the same client. The missing close_notify lines belong in
+`HandBuiltTlsConnection.ThrowWhenEndedWithoutCloseNotify`. STD-551 was not measured or read.
+
 ## Log
 
 - 2026-12-21: Created.
 - 2026-12-23: Backlog -> Doing. Criteria at claim: d5ef40a4 c777b69e be179a8f 06ae493a c271975f efc6e1b7.
+- 2026-12-23: Doing -> Backlog. Partly done: STD-497 (g) to (j), the close_notify lines and STD-551 remain; see Notes.
